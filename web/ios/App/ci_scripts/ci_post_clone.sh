@@ -16,9 +16,10 @@ npm ci
 npx vite build
 npx cap sync ios
 
-# Xcode Cloud will not work out package versions by itself: it wants the list (Package.resolved) to be
-# there already. If it was not committed, write it now.
+# Xcode Cloud will not work out package versions by itself: it needs the list (Package.resolved) to be in
+# the repository, written by Xcode on a Mac. It cannot be made here; trying to fails the build.
 cd ios/App
 if [ ! -f App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ]; then
-  xcodebuild -resolvePackageDependencies -project App.xcodeproj
+  echo "Package.resolved is not in the repository. On a Mac, open the project in Xcode once, then commit"
+  echo "web/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved (git add -f)."
 fi
