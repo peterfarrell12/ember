@@ -2,6 +2,8 @@
 
 The detailed plan for building out coaching in Ember, written 26 November 2026 from Cillian's two walkthroughs (1FIT and Trainerize as a coach; his own MVP as a client app) and what is already in the repo. `docs/COACH_PLAN.md` holds the history and what was built in the first round. This file is the plan from here.
 
+From 1 December 2026 the order of work is in `docs/COACH_UPGRADE_PLAN.md`, which takes every part of the coach side further and absorbs what is listed below as not built. This file remains the record of what is built.
+
 ## Where it stands (26 November 2026)
 
 Built means both sides work between two real accounts and are covered by `supabase/tests/coach.e2e.mjs` (two browsers against a local database), the policy checks and unit tests. Nothing here has been tried on a phone yet.

@@ -1,0 +1,106 @@
+# Coach upgrade plan
+
+Written 1 December 2026 at the owner's request: take the coach side from a first version of everything to the best coaching platform there is. This file is the working copy for build sessions. The full plan, with the audit, the read of competing platforms and the sources, is the document "Ember for coaches: the upgrade plan" (https://claude.ai/artifact/7XbCzDf4m7pzokbQLpuWfC). Where the two differ, the document is the one the owner and Cillian have read and marked.
+
+`docs/COACH_BUILD_PLAN.md` says what is built today. What it lists as not built is absorbed into the phases below.
+
+## What Ember is trying to be best at
+
+1. **One app, not two.** The client logs food, training, weight, steps and sleep in the app the coach works in.
+2. **The coach knows which numbers to trust.** Database, label, Recalled and Estimate markers show on the coach's side too.
+3. **A check-in reviewed in three minutes.** One screen, in the order coaches review, numbers already there, reply drafted.
+4. **Ember AI prepares, the coach decides.** Nothing it writes is sent by itself; nothing it suggests is applied by itself.
+5. **The client is in charge of their data.** Shared by area and by photo; they keep the app and their history when coaching ends.
+6. **It works every time.** Nothing a client logs is lost. Lost data is the commonest complaint about the other platforms.
+7. **Simple to buy, easy to leave.** The price is the owner's decision; export of everything is part of the plan.
+
+Design for a coach with 5 to 50 clients first.
+
+## Phases
+
+Each phase ends with the coach's side and the client's side both working between two real accounts, reachable from the desktop workspace and the phone layout, tests green, and Cillian using it before the next begins.
+
+### 1 The desk (waits on nothing)
+
+- Client page rebuilt with its own sections: Overview, Calendar, Nutrition, Training, Check-ins, Progress, Habits, Messages, Files, Notes, Billing; the conversation one click away
+- Overview: the week at a glance, a timeline of everything with filters, week against week for twelve weeks, goals, pinned note
+- The food diary for the coach (from the shared copy only): day by day, meal by meal, against target, with the markers
+- Client's month as a calendar; change history for targets, programme and plan; "what they share" panel with a request the client can decline
+- Clients: tags, chosen columns, saved views, bulk actions, board by stage, pause and archive, import from a spreadsheet
+- Dashboard as a work queue: ranked, each row actionable in place, flags with the reason in words, wins, the business strip
+- One inbox across clients; command bar, search across everything, keyboard shortcuts, undo and kept drafts
+- Coach on a phone: a triage screen (reply, review a check-in, log an in-person session)
+
+### 2 Check-ins in three minutes (push keys set up once by the owner)
+
+- Review mode: a queue; answers beside last time's; the week's data in review order (weight trend, measurements, steps and wearables, photos, training, nutrition, then scores and words) against the last three or four weeks; next with one key
+- Check-ins Ember fills in: the form shows the client their week and asks only what Ember cannot know
+- Photos inside a check-in, with last time's outline; each still a `coach_photos` row under the same rule
+- Scores (hunger, energy, stress, sleep) as trends; conditional questions; file answers; reminders, and "missed" as a state in the queue; optional daily pulse
+- Reply with changes: targets, programme or habit carried in the reply as offers
+- A recording link played inside a reply (uploads are phase 6)
+- Comments and reactions on a meal, a session, a weigh-in or a photo, shown on the item and in the conversation
+- Saved replies, scheduled messages, messages to a tag, read receipts, office hours, push notifications
+- Notifications bell and optional daily email (email needs the sender, phase 5)
+
+### 3 Coaching depth (waits on: the lower calorie limit; a qualified read of the safeguarding wording)
+
+Nutrition first:
+
+- Diary patterns: weekday against weekend, where calories come from, most and least logged, timing, a twelve-week adherence grid
+- Targets: training and rest days, weekly budget, ranges, protein per kilo, diet breaks tied to phases
+- A maintenance estimate from intake and weight trend, marked Estimate, shown to the coach, never applied by itself
+- Meal plan builder from Ember's food list and recipes, kept at calorie levels, swaps, shopping list; an AI draft the coach edits
+- A mode without numbers: photos and comments only
+- Flags for very low intake or fast loss
+
+Then training:
+
+- Programme calendar, copy a week, deloads, blocks lined up with phases; pause and resume
+- Builder: supersets, circuits, timed work, tempo, effort, percentage loads, alternatives the client may pick, reusable named blocks; usable on a phone
+- Progression rules proposed from what was lifted, approved in bulk
+- Session review: planned against done, bests, volume per muscle group, estimated bests (Estimate), effort and pain notes
+- Master programmes; coach-led sessions; cardio plans ticked off by Apple Health; a session in progress is never lost; sessions in the client's own calendar
+- A lighter session offered when shared recovery is low: a fixed rule on the phone, not AI
+
+And:
+
+- Habits that tick themselves from what Ember measures; a library; days of the week; streak and grid for the coach
+- Courses: lessons in order, released over time, with who opened what
+- One progress page; photo tools; the monthly or end-of-phase progress report; milestones
+- Phases: a template applied in one step, all clients on one timeline, a phase ending puts a review in the queue
+- Wearable trends and plain flags for the coach, where shared
+
+### 4 Ember AI and automations (waits on: consent wording; a coach's AI allowance)
+
+- Morning and weekly brief; client brief before a call; check-in assistant; diary insights
+- Ask anything across clients, answered as a list that can be saved as a view
+- Voice for coaches; the coach's tone on a page they can edit
+- Automations: when / do, "ask me first" by default, ready-made sets, a log; quiet hours and mute on the client's side
+- Ember AI for the client inside the coach's plan, labelled Ember AI, passing anything outside the plan to the coach
+
+### 5 The business (waits on: Stripe account; an email sender; what coaches pay; a check of terms against consumer law)
+
+- Stripe switched on (built already; this part can move earlier the day the account exists)
+- Packages, discount codes, what payment unlocks; income over time and a file for the accountant
+- Leads list; booking and the coach calendar feed; screening form and agreement signed in the app; onboarding sequences
+- The public page as a one-page site; testimonials only from real clients who agreed; referrals; invitations by email; QR code
+- Export of a coach's clients, programmes and forms; a closing report when coaching ends
+
+### 6 Scale (waits on: storage cost; advice on clients seeing each other; which wearable is next)
+
+- Uploads: voice notes, video, files, technique videos
+- Groups and challenges on squads, opt-in, chosen display names
+- Teams: roles, shared templates, a handover the client agrees to
+- Logo, branded emails, a custom address for the public page
+- Android's Health Connect; coaches found inside Ember
+
+## Decisions that are the owner's
+
+Pricing for coaches; a coach's AI allowance; the wording that tells a client Ember AI may read what they share on their coach's behalf (today it is only in the privacy notice's paragraph for coaches); an email sender; storage; the lower calorie limit and whether a stall suggestion ever goes to a client; who reads the safeguarding wording; cycle tracking; groups; several coaches under one business; the next wearable; stock exercise videos; restaurant chain figures; a coach directory.
+
+Needing advice before coaches beyond Cillian take paying clients: a data protection impact assessment for the coach side; whether a coach is a controller with Ember as processor, and the agreement that follows; consumer law on the terms a coach sells under. "Dietitian" is a protected title in Ireland and the UK: a coach's public page must not use it unless they are registered.
+
+## Rules this plan does not loosen
+
+Every rule in `CLAUDE.md` holds. The ones this plan touches most: a coach sees only what a client's app sends, and no path is added by which a coach reads a client's rows; photos are shared one at a time; WHOOP figures never go to Ember AI; Strava activities are never shown to a coach, sent to AI or stored on the server; Estimate, Recalled, Label and Sample markers stay; nothing fake is presented as real; health content is general guidance; nothing is sold inside the phone apps; what Ember AI writes is sent by a person.
