@@ -316,6 +316,15 @@ function coWins() {
         'Food logged every day this week',
         `Seven days out of seven logged, ${first}. That makes my job easy.`,
       );
+    // a weigh-in today or yesterday, where they share weight: coaches ask to be told
+    const D = cvData(c),
+      w = D.shares('weight') ? D.wts[D.wts.length - 1] : null;
+    if (w && w.d >= addDays(today(), -1))
+      add(
+        'wt:' + w.d,
+        'Weighed in ' + inDate(w.d) + ': ' + w.kg + ' kg',
+        `Saw your weigh-in, ${first}. Thanks for keeping it going.`,
+      );
   }
   return out.slice(0, 6);
 }
