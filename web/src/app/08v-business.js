@@ -1,0 +1,341 @@
+/* ================= the business side (upgrade plan, phase 5) =================
+   Leads, a coaching agreement signed in the app, a health screening form, packs of sessions that count
+   down, income month by month with a file for the accountant, and an export of everything a coach has made.
+   Nothing here sells anything: prices and paying stay where they are (08o-pay.js), on the web. */
+
+/* ---------- leads: people who might become clients, before they are ---------- */
+const LEAD_STAGES = [
+  ['new', 'New'],
+  ['talk', 'Talking'],
+  ['invited', 'Invited'],
+  ['won', 'Became a client'],
+  ['lost', 'Not now'],
+];
+const leadOpen = l => l.stage !== 'won' && l.stage !== 'lost';
+function coLeadsHtml() {
+  const leads = CO.leads || [],
+    apps = coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new') : [],
+    inv = coachingOn() ? CG.clients.filter(l => l.status === 'invited') : [],
+    row = l =>
+      `<button class="crow" data-act="leadEdit" data-id="${l.id}"><span class="av sm">${esc(initials(l.n))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(l.n)}</b><span class="pill ${l.stage === 'won' ? 'good' : ''}">${(LEAD_STAGES.find(s => s[0] === l.stage) || LEAD_STAGES[0])[1]}</span></span><span class="small muted ell" style="display:block">${esc([l.contact, l.note].filter(Boolean).join(' · ') || 'No notes yet')}</span></span>${l.follow && leadOpen(l) ? `<span class="tiny ${l.follow <= today() ? '' : 'muted'}" style="white-space:nowrap;${l.follow <= today() ? 'color:var(--bad)' : ''}">Follow up ${inDate(l.follow)}</span>` : ''}</button>`;
+  const open = leads.filter(leadOpen).sort((a, b) => ((a.follow || '9') < (b.follow || '9') ? -1 : 1)),
+    closed = leads.filter(l => !leadOpen(l));
+  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Leads</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add</button></div>
+    <p class="small muted">People who have asked about coaching, before they are clients: who they are, where things stand and when to get back to them. This list is yours alone.</p>
+    ${cgApplicationsCard()}${inv.length ? cgInvitesCard() : ''}
+    <section class="card" id="leadList" style="padding:4px 14px">${open.map(row).join('') || `<p class="empty">Nobody here yet. Add someone who has asked about working with you${apps.length ? ', or answer the applications above' : ''}.</p>`}</section>
+    ${closed.length ? `<div class="grp">Closed</div><section class="card" style="padding:4px 14px">${closed.map(row).join('')}</section>` : ''}`;
+}
+let LEAD = null;
+A.coLeads = () => openSheet(`${sh('Leads')}<div class="sheet-b" id="leadsBody">${coLeadsHtml()}</div>`, true);
+const leadsRedraw = () => {
+  const b = $('#leadsBody');
+  if (b) b.innerHTML = coLeadsHtml();
+  render(); // the queue behind the sheet shows a lead whose day has come
+};
+A.leadEdit = ({ id } = {}) => {
+  const l = (CO.leads || []).find(x => x.id === id) || {
+    id: '',
+    n: '',
+    contact: '',
+    note: '',
+    stage: 'new',
+    follow: '',
+  };
+  LEAD = { ...l };
+  openSheet(
+    `${sh(l.id ? l.n : 'A new lead')}<div class="sheet-b"><label class="f">Name<input class="inp" id="ldN" maxlength="50" value="${esc(l.n)}" autocomplete="off"></label><label class="f">How to reach them<input class="inp" id="ldC" maxlength="80" value="${esc(l.contact || '')}" placeholder="Phone, email or where you met" autocomplete="off"></label>${segHtml('ldStage', LEAD_STAGES, l.stage)}<label class="f">Get back to them on<input class="inp" type="date" id="ldF" value="${esc(l.follow || '')}"></label><label class="f">Notes<textarea class="inp" id="ldNote" rows="4" maxlength="800" placeholder="What they want, what you said, what you agreed">${esc(l.note || '')}</textarea></label>${l.id && coachingOn() ? `<button class="btn ghost" data-act="leadInvite">${ic('link')} Invite them to Ember</button>` : ''}</div><div class="sheet-f">${l.id ? `<button class="btn ghost" data-act="leadDel">Remove</button>` : ''}<button class="btn" data-act="leadSave">Save</button></div>`,
+    true,
+  );
+  SEG.ldStage = v => (LEAD.stage = v);
+  if (!l.id) $('#ldN').focus();
+};
+function leadRead() {
+  const n = ($('#ldN').value || '').trim().slice(0, 50);
+  if (!n) return (toast('Give them a name.'), null);
+  return {
+    id: LEAD.id || newId(),
+    n,
+    contact: ($('#ldC').value || '').trim().slice(0, 80),
+    note: ($('#ldNote').value || '').trim().slice(0, 800),
+    stage: LEAD.stage || 'new',
+    follow: $('#ldF').value || '',
+    at: LEAD.at || today(),
+  };
+}
+A.leadSave = () => {
+  const l = leadRead();
+  if (!l) return;
+  CO.leads = (CO.leads || [])
+    .filter(x => x.id !== l.id)
+    .concat([l])
+    .slice(-200);
+  saveCO();
+  closeSheet();
+  leadsRedraw();
+};
+A.leadDel = () => {
+  CO.leads = (CO.leads || []).filter(x => x.id !== LEAD.id);
+  saveCO();
+  closeSheet();
+  leadsRedraw();
+};
+A.leadInvite = () => {
+  const l = leadRead();
+  if (!l) return;
+  l.stage = 'invited';
+  CO.leads = (CO.leads || []).filter(x => x.id !== l.id).concat([l]);
+  saveCO();
+  closeSheet();
+  leadsRedraw();
+  A.cgInvite();
+  setTimeout(() => {
+    if ($('#ciName')) $('#ciName').value = l.n;
+    const mail = (l.contact.match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0];
+    if (mail && $('#ciMail')) $('#ciMail').value = mail;
+  }, 60);
+};
+/* leads whose day to get back to them has come: for the queue */
+const leadsDue = () => (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());
+
+/* ---------- a coaching agreement, signed in the app by typing a name ---------- */
+const AGREE_START = `What we are agreeing to
+
+I will coach you towards the goals we set together: training and nutrition guidance, a weekly check-in, and answers to your messages on working days.
+
+You will tell me about any injury, illness or medical condition, and about anything that changes. My guidance is general fitness and nutrition guidance. It is not medical advice, and it does not replace your doctor.
+
+You train at your own pace and stop if something hurts or feels wrong.
+
+Either of us can end this at any time by telling the other.`;
+A.coAgree = () => {
+  const c = getClient(CC),
+    rec = CO.clients[c.id] || {};
+  openSheet(
+    `${sh('An agreement for ' + c.name.split(' ')[0])}<div class="sheet-b"><label class="f">The agreement<textarea class="inp" id="agT" rows="14" maxlength="6000">${esc((rec.agree && rec.agree.text) || CO.agreeText || AGREE_START)}</textarea></label><p class="tiny muted">${esc(c.name.split(' ')[0])} reads this in their app and signs by typing their name. The words are yours: what Ember starts you with is a plain starter, not legal advice. Have your insurer or a solicitor read your own version, and remember that a signature does not remove your duty of care.</p></div><div class="sheet-f"><button class="btn" data-act="coAgreeSend">Send it to sign</button></div>`,
+    true,
+  );
+};
+A.coAgreeSend = async () => {
+  const c = getClient(CC),
+    text = ($('#agT').value || '').trim().slice(0, 6000);
+  if (text.length < 40) return toast('Write the agreement first.');
+  if (!(await pushAssign(c.uid, 'agree', { text }))) return;
+  CO.agreeText = text; // the coach's own wording, ready for the next client
+  recOf(c.id).agree = { text, d: today() };
+  saveCO();
+  cvLog(c.id, 'Sent an agreement to sign');
+  closeSheet();
+  renderClient();
+  toast('Sent. You will see it here when they sign.');
+};
+function cgAgreeCard(c) {
+  if (c.kind !== 'live' || !c.link) return '';
+  const rec = CO.clients[c.id] || {},
+    signed = ((CG.ck || {})[c.link] || []).find(k => k.kind === 'agree'),
+    who = signed && (signed.answers.find(a => a.q === 'Signed by') || {}).a;
+  return `<section class="card stack" id="cgAgree"><div class="between"><h2>Agreement</h2><button class="link" data-act="coAgree">${rec.agree ? 'Send a new one' : 'Write one'}</button></div><p class="small muted">${signed ? 'Signed by ' + esc(who || c.name) + ' ' + inDate(dkey(new Date(signed.created_at))) + '.' : rec.agree ? 'Sent ' + inDate(rec.agree.d) + '. Waiting for them to sign.' : 'What you each agree to, in your own words, signed in their app by typing their name.'}</p>${signed ? `<button class="btn sm ghost" data-act="cgCkOpen" data-id="${signed.id}" style="align-self:flex-start">Read what was signed</button>` : ''}</section>`;
+}
+/* the client: read it, type a name, sign */
+const agreeDue = () => coached() && P.co && P.co.agree && P.co.agree.text && P.agreeSent !== P.co.agree.v;
+function agreeCard() {
+  return agreeDue()
+    ? `<section class="card stack" id="agreeCard"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>An agreement to read and sign</h2></div><p class="small muted">What you and your coach each agree to. It takes a minute.</p><button class="btn sm" data-act="agreeOpen" style="align-self:flex-start">Read it</button></section>`
+    : '';
+}
+A.agreeOpen = () => {
+  if (!agreeDue()) return;
+  openSheet(
+    `${sh('Your agreement with ' + CG.coach.coach_name)}<div class="sheet-b"><p class="small" style="white-space:pre-wrap">${esc(P.co.agree.text)}</p><label class="f">Type your full name to sign<input class="inp" id="agName" maxlength="60" autocomplete="name"></label><p class="tiny muted">Signing sends your name and today's date to your coach with these words, and both of you keep a copy. These are your coach's words, not Ember's.</p></div><div class="sheet-f"><button class="btn ember" data-act="agreeSign" id="agGo">I agree</button></div>`,
+    true,
+  );
+};
+A.agreeSign = async () => {
+  const name = ($('#agName').value || '').trim().slice(0, 60);
+  if (name.split(/\s+/).length < 2) return toast('Type your first and last name.');
+  const go = $('#agGo');
+  go.disabled = true;
+  try {
+    await (
+      await cgApi()
+    ).checkinSend(
+      today(),
+      [
+        { q: 'Agreement', a: P.co.agree.text.slice(0, 6000) },
+        { q: 'Signed by', a: name },
+        { q: 'On', a: longDate(today()) },
+      ],
+      {},
+      'agree',
+      'Agreement',
+    );
+    P.agreeSent = P.co.agree.v;
+    P.agreeKept = { text: P.co.agree.text, name, d: today() };
+    saveProfile();
+    closeAll();
+    render();
+    toast('Signed. Your coach has it, and it is kept in your Coach space.', 'good');
+  } catch (e) {
+    go.disabled = false;
+    toast(cgWhy(e));
+  }
+};
+
+/* ---------- a pack of sessions that counts down ---------- */
+function cgPackCard(c) {
+  if (c.kind === 'me') return '';
+  const pk = (CO.clients[c.id] || {}).pack;
+  return `<section class="card stack" id="cgPack"><div class="between"><h2>Sessions pack</h2><button class="link" data-act="coPack">${pk ? 'Change' : 'Set'}</button></div>${
+    pk
+      ? `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${Math.max(0, pk.of - pk.used)}</span><span class="muted small">of ${pk.of} sessions left</span></div><div class="bar ${pk.of - pk.used <= 1 ? 'ember' : ''}"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div><div class="row" style="gap:10px"><button class="btn sm" data-act="coPackUse" ${pk.used >= pk.of ? 'disabled' : ''}>${ic('check')} One done</button>${pk.used ? `<button class="link" data-act="coPackUndo">Take one back</button>` : ''}</div>`
+      : `<p class="small muted">For in-person or call sessions bought as a block: how many there are and how many are left. They see the count too.</p>`
+  }</section>`;
+}
+async function packSave(c, pk) {
+  const r = recOf(c.id);
+  if (c.kind === 'live' && c.link && !(await pushAssign(c.uid, 'pack', pk || { of: 0, used: 0 }))) return false;
+  if (pk) r.pack = pk;
+  else delete r.pack;
+  saveCO();
+  renderClient();
+  return true;
+}
+A.coPack = () => {
+  const c = getClient(CC),
+    pk = (CO.clients[c.id] || {}).pack;
+  openSheet(
+    `${sh('Sessions pack for ' + c.name.split(' ')[0])}<div class="sheet-b"><div class="grid2"><label class="f">Sessions in the pack<input class="inp" id="pkOf" inputmode="numeric" value="${pk ? pk.of : 10}"></label><label class="f">Already done<input class="inp" id="pkUsed" inputmode="numeric" value="${pk ? pk.used : 0}"></label></div><p class="tiny muted">Set the pack to 0 to remove it. Ember only counts: paying for a pack happens where you take payment.</p></div><div class="sheet-f"><button class="btn" data-act="coPackSave">Save</button></div>`,
+  );
+};
+A.coPackSave = async () => {
+  const of = clamp(r0(num($('#pkOf').value)), 0, 200),
+    used = clamp(r0(num($('#pkUsed').value)), 0, of),
+    c = getClient(CC);
+  if (await packSave(c, of ? { of, used } : null)) closeSheet();
+};
+A.coPackUse = async () => {
+  const c = getClient(CC),
+    pk = (CO.clients[c.id] || {}).pack;
+  if (!pk || pk.used >= pk.of) return;
+  if (!(await packSave(c, { of: pk.of, used: pk.used + 1 }))) return;
+  toast(pk.of - pk.used - 1 ? pk.of - pk.used - 1 + ' left in the pack.' : 'That was the last one in the pack.');
+};
+A.coPackUndo = async () => {
+  const c = getClient(CC),
+    pk = (CO.clients[c.id] || {}).pack;
+  if (pk && pk.used > 0) await packSave(c, { of: pk.of, used: pk.used - 1 });
+};
+/* the client's Coach space: how many are left */
+const packLine = () => {
+  const pk = coached() && P.co && P.co.pack;
+  return pk && pk.of
+    ? `<div class="grp">Your sessions</div><section class="card stack"><div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:30px;line-height:1">${Math.max(0, pk.of - pk.used)}</span><span class="muted small">of ${pk.of} sessions left in your pack</span></div><div class="bar"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div></section>`
+    : '';
+};
+
+/* ---------- income, month by month, and a file for the accountant ---------- */
+let INC = null;
+A.payIncome = async () => {
+  const box = openSheet(
+    `${sh('Income, month by month')}<div class="sheet-b" id="incBody"><div class="busy"><div class="spinner"></div>Adding it up</div></div>`,
+    true,
+  );
+  try {
+    const d = new Date(),
+      since = new Date(d.getFullYear(), d.getMonth() - 11, 1).toISOString(),
+      rows = await (await payApiNow()).receipts(since),
+      byMonth = {};
+    INC = rows;
+    for (const r of rows) {
+      const k = String(r.at).slice(0, 7);
+      (byMonth[k] = byMonth[k] || {})[r.currency] = ((byMonth[k] || {})[r.currency] || 0) + r.amount;
+    }
+    const months = Object.keys(byMonth).sort().reverse(),
+      b = box.querySelector('#incBody');
+    if (!b) return;
+    b.innerHTML = months.length
+      ? `<section class="card" style="padding:6px 14px"><table class="mini"><tr><th>Month</th><th>Paid to you</th></tr>${months.map(m => `<tr><td>${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}</td><td>${esc(incomeWords(byMonth[m]))}</td></tr>`).join('')}</table></section><button class="btn ghost" data-act="payIncomeCsv">${ic('book')} Save as a spreadsheet</button><p class="tiny muted">What Stripe has told Ember was paid to you in the last twelve months, with refunds taken off the month they were given back. Stripe's own fees and your payouts are in your Stripe dashboard, which is the record to give your accountant.</p>`
+      : `<p class="empty">No payments have come in yet.</p>`;
+  } catch (e) {
+    const b = box.querySelector('#incBody');
+    if (b)
+      b.innerHTML = `<div class="banner">${ic('label')}<span>That could not be read just now. Check your connection and try again.</span></div>`;
+  }
+};
+A.payIncomeCsv = () => {
+  if (!INC) return;
+  const name = id => (PAY.reqs.find(r => r.id === id) || {}).name || '',
+    lines = [['Date', 'For', 'Amount', 'Currency']].concat(
+      INC.map(r => [
+        String(r.at).slice(0, 10),
+        name(r.request_id),
+        (r.amount / 100).toFixed(2),
+        String(r.currency).toUpperCase(),
+      ]),
+    );
+  saveFile('ember-income.csv', csv(lines), 'text/csv');
+  toast('Saved as ember-income.csv.');
+};
+
+/* ---------- everything a coach has made, to keep or to take elsewhere ---------- */
+A.coExport = () =>
+  openSheet(
+    `${sh('Export your work')}<div class="sheet-b"><p class="small">Your client list, your programmes, your forms, your saved replies and your rules are yours. Save them whenever you like.</p><button class="btn ghost" data-act="coExportGo" data-what="clients">${ic('users')} Client list, as a spreadsheet</button><button class="btn ghost" data-act="coExportGo" data-what="work">${ic('book')} Programmes, forms, replies and rules</button><p class="tiny muted">The client list holds names, tags, goals and your own notes, with the figures each client shares with you as they stand today. Treat the file as you would any record about a person's health. What a client logs in their own diary is theirs: they can export it themselves under You.</p></div>`,
+  );
+A.coExportGo = async ({ what }) => {
+  if (what === 'clients') {
+    const cs = clientList().filter(c => c.kind !== 'me' && c.kind !== 'sample'),
+      lines = [
+        [
+          'Name',
+          'Kind',
+          'Tags',
+          'Goal',
+          'Programme',
+          'Sessions in 7 days',
+          'Food logged in 7 days',
+          'Weight kg',
+          'Last active',
+          'Archived',
+          'Notes',
+        ],
+      ].concat(
+        cs.map(c => [
+          c.name,
+          c.kind === 'live' ? 'Own Ember account' : 'Tracked by you',
+          coTagsOf(c).join('; '),
+          c.goal || '',
+          c.st.progN || '',
+          c.st.plan7 ? c.st.sess7 + ' of ' + c.st.plan7 : '',
+          c.st.logged7 ?? '',
+          c.st.kg ?? '',
+          c.st.upd || '',
+          coArchived(c) ? 'yes' : '',
+          (c.notes || []).map(n => n.d + ': ' + n.t).join(' | '),
+        ]),
+      );
+    if (!cs.length) return toast('There are no clients to export yet.');
+    saveFile('ember-clients.csv', csv(lines), 'text/csv');
+    return toast('Saved as ember-clients.csv.');
+  }
+  await formsLoad();
+  saveFile(
+    'ember-coach-work.json',
+    JSON.stringify(
+      {
+        exported: new Date().toISOString(),
+        programmes: Object.values(S.progs),
+        forms: FORMS || [],
+        savedReplies: CO.snips || [],
+        rules: CO.rules || [],
+        vault: (CO.vault && CO.vault.list) || [],
+        agreement: CO.agreeText || '',
+        tone: CO.tone || '',
+      },
+      null,
+      2,
+    ),
+    'application/json',
+  );
+  toast('Saved as ember-coach-work.json.');
+};

@@ -465,7 +465,7 @@ function cvTraining(c, D) {
         ${nx ? `<p class="small">Next: <b>${esc(nx.n)}</b>${nx.focus ? ' · ' + esc(nx.focus) : ''}</p><button class="btn ember" data-act="coStart">${ic('play', 'fill')} Run this session with ${esc(D.first)}</button><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="coEditProg">Edit for ${esc(D.first)}</button><button class="link" data-act="coCopyPlan">Copy plan as text</button></div>` : ''}${D.live && c.link && (st.progN || rec.hold) ? `<div class="between"><span class="small ${rec.hold ? '' : 'muted'}">${rec.hold ? 'Paused ' + inDate(rec.hold.d) + (rec.hold.why ? ': ' + esc(rec.hold.why) : '') : 'Away or ill? Pause it and it carries on from the same session.'}</span><button class="link" data-act="coHold" id="coHold">${rec.hold ? 'Start it again' : 'Pause'}</button></div>` : ''}</section>
       <section class="card stack"><div class="between"><h2>Rehab</h2><button class="link" data-act="coPick" data-what="rehab">${st.rehabN ? 'Change' : 'Assign'}</button></div><p class="small ${st.rehabN ? '' : 'muted'}">${st.rehabN ? esc(st.rehabN) + ' · phase ' + st.rehabPh + (rp ? ' of ' + rp.phases.length + ': ' + esc(rp.phases[rec.rehab.phase].n) : '') + (st.pain != null ? ' · last pain score ' + st.pain + '/10' : '') : 'No rehab plan.'}</p>
         ${rp ? `<button class="btn" data-act="coRehabGo">${ic('play', 'fill')} Run the rehab session</button><div class="row" style="gap:16px;flex-wrap:wrap">${rec.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="coRehabPhase" data-n="1">Move to phase ${rec.rehab.phase + 2}</button>` : ''}${rec.rehab.phase > 0 ? `<button class="link" data-act="coRehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="coRehabPhase" data-n="0" style="color:var(--muted)">End rehab</button></div>` : ''}</section>
-      ${cgStepsCard(c)}${cvTrainReview(c, D)}
+      ${cgStepsCard(c)}${cgPackCard(c)}${cvTrainReview(c, D)}
       ${D.own ? `<div class="two"><button class="btn sm ghost" data-act="coQuick">${ic('play', 'fill')} Quick session</button><button class="btn sm ghost" data-act="coLogSess">${ic('edit')} Add one by hand</button></div>` : ''}
       <section class="card" id="cvSess"><h2>Sessions</h2>${
         !D.shares('training')
@@ -598,7 +598,7 @@ A.cvCalNav = ({ n }) => {
 /* ---------- check-ins, progress, habits, files, notes, billing ---------- */
 function cvCheckins(c, D) {
   const cks = D.rec.checks || [];
-  return `${cgCkPlanCard(c)}${cgPulseCard(c)}${cgClientCheckins(c, 30)}${
+  return `${cgCkPlanCard(c)}${cgAgreeCard(c)}${cgPulseCard(c)}${cgClientCheckins(c, 30)}${
     D.own
       ? `<section class="card stack wide"><div class="between"><h2>Check-ins</h2><button class="btn sm ghost" data-act="coCheckin">${ic('plus')} Log one</button></div>${
           cks.length

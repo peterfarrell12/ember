@@ -102,7 +102,7 @@ function coQueue() {
     add = q => !queueHidden(q.id) && out.push(q);
   if (coachingOn()) {
     // 1. check-ins waiting for an answer, oldest first
-    for (const k of (CG.inbox2 || []).filter(k => !k.feedback && k.kind !== 'self' && byLink[k.link_id])) {
+    for (const k of (CG.inbox2 || []).filter(k => ckWaits(k) && byLink[k.link_id])) {
       const c = byLink[k.link_id],
         age = daysAgo(dkey(new Date(k.created_at))) || 0;
       add({
@@ -255,6 +255,17 @@ function coQueue() {
           act: `data-act="chat" data-id="${c.id}"`,
         });
   }
+  for (const l of leadsDue())
+    add({
+      id: 'lead:' + l.id + ':' + l.follow,
+      pri: 45,
+      name: l.n,
+      tone: 'gold',
+      what: 'Get back to this lead',
+      why: l.note.slice(0, 90) || l.contact,
+      go: 'Open',
+      act: `data-act="leadEdit" data-id="${l.id}"`,
+    });
   // what the coach's own rules have prepared and are waiting to be told to send
   for (const p of rulesPending().filter(x => x.r.ask))
     out.push({
@@ -310,7 +321,7 @@ function coWins() {
 }
 function coQueueCard(limit) {
   const all = coQueue(),
-    q = limit ? all.slice(0, limit) : all,
+    q = limit && !QALL ? all.slice(0, limit) : all,
     wins = coWins().slice(0, limit ? 3 : 6);
   const row = x => {
     const name = x.c ? x.c.name : x.name || '';
@@ -320,7 +331,7 @@ function coQueueCard(limit) {
     q.length
       ? q.map(row).join('') +
         (all.length > q.length
-          ? `<button class="link" data-act="tab" data-tab="${coDesk() ? 'home' : 'feed'}" style="margin-top:8px">${all.length - q.length} more</button>`
+          ? `<button class="link" data-act="cqAll" style="margin-top:8px">${all.length - q.length} more</button>`
           : '')
       : `<p class="empty">Nothing is waiting for you. Check-ins to answer, unread messages, clients who are slipping and plans about to end show here.</p>`
   }</section>${
@@ -334,6 +345,12 @@ function coQueueCard(limit) {
       : ''
   }`;
 }
+/* on a phone the queue shows its first few; "more" opens the rest in place */
+let QALL = false;
+A.cqAll = () => {
+  QALL = true;
+  render();
+};
 A.cqLater = ({ id, days }) => {
   queueHide(id, +days || 1);
   render();
@@ -371,7 +388,7 @@ A.coClientAt = ({ id, t }) => {
 /* how quickly the coach answers: check-ins answered within a day, over the last four weeks */
 function coService() {
   const from = Date.now() - 28 * 864e5,
-    rows = (CG.inbox2 || []).filter(k => k.kind !== 'self' && Date.parse(k.created_at) >= from),
+    rows = (CG.inbox2 || []).filter(k => k.kind !== 'self' && k.kind !== 'agree' && Date.parse(k.created_at) >= from),
     done = rows.filter(k => k.feedback && k.feedback_at),
     fast = done.filter(k => Date.parse(k.feedback_at) - Date.parse(k.created_at) <= 864e5);
   return rows.length ? { of: rows.length, done: done.length, fast: fast.length } : null;
@@ -678,6 +695,8 @@ const CK_DO = [
   ['cgPage', 'Your page', 'flag'],
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
+  ['coLeads', 'Leads', 'users'],
+  ['coExport', 'Export your work', 'book'],
   ['coRules', 'Automations', 'bolt'],
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],

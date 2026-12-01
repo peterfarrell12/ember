@@ -283,7 +283,7 @@ function fbCard(text) {
 const RVW = { q: [], targets: false };
 const rvQueue = () =>
   (CG.inbox2 || [])
-    .filter(k => !k.feedback && k.kind !== 'self' && clientList().some(c => c.link === k.link_id))
+    .filter(k => ckWaits(k) && clientList().some(c => c.link === k.link_id))
     .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
 const spark = vals => {
   const vs = vals.filter(v => v != null);
@@ -429,7 +429,7 @@ function rvOpen(id) {
       : '';
   const box = openSheet(
     `<div class="sheet-h"><h3>${esc(first + ': ' + ckLabel(k))}</h3>${nav}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
-    <div class="sheet-b rv"><div class="rv-a"><div class="rv-h">Their answers</div>${rvAnswers(k, list)}</div>
+    <div class="sheet-b rv"><div class="rv-a"><div class="rv-h">Their answers</div>${(n => (k.kind === 'screen' && n ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>Answered yes to ${n} question${n === 1 ? '' : 's'}. Talk ${n === 1 ? 'it' : 'these'} through before training starts, and ask for a GP's go-ahead where it is called for. This is general guidance, not a medical assessment.</span></div>` : ''))(k.answers.filter(a => a.a === 'Yes').length)}${rvAnswers(k, list)}</div>
     ${k.kind === 'checkin' ? `<div class="rv-w" id="rvW">${rvWeekBox(c, k)}</div>` : ''}
     <div class="rv-r"><div class="rv-h">Your reply</div><div id="ckSum"></div>
     <textarea class="inp" id="ckReply" rows="7" maxlength="4000" autocapitalize="sentences" aria-label="Your reply" placeholder="One thing that went well, one thing to work on, and the plan for next week.">${esc((k.feedback || '').replace(REC_LINE, ''))}</textarea>

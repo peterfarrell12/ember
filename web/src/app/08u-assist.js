@@ -26,7 +26,7 @@ const aiWeek = w =>
 function aiClientLine(c) {
   const st = c.st || {},
     al = alertsFor(st).filter(a => !/recovery/i.test(a)), // a recovery score may come from a watch: not sent on
-    waiting = (CG.inbox2 || []).filter(k => k.link_id === c.link && !k.feedback && k.kind !== 'self').length,
+    waiting = (CG.inbox2 || []).filter(k => k.link_id === c.link && ckWaits(k)).length,
     un = unreadFrom(c),
     pr = (c.ev || []).find(e => e.k === 'trophy' && (daysAgo(e.d) || 0) <= 3);
   return (
@@ -155,7 +155,7 @@ function findRows() {
           kg30: st.kg30 ?? null,
           idle: st.upd ? daysAgo(st.upd) : null,
           unread: unreadFrom(c),
-          waiting: (CG.inbox2 || []).filter(k => k.link_id === c.link && !k.feedback && k.kind !== 'self').length,
+          waiting: (CG.inbox2 || []).filter(k => k.link_id === c.link && ckWaits(k)).length,
           late:
             f && f.qs && f.qs.length
               ? weeksSince(last) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1

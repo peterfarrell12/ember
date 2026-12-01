@@ -13,7 +13,7 @@ matchMedia(CO_WIDE).addEventListener('change', () => {
 });
 // search, filter, tag, the column sorted by, whether it is the board, and the clients ticked
 const CD = { q: '', f: 'all', tag: '', s: '', up: false, board: false, view: '', sel: new Set() };
-const cdToAnswer = () => (CG.inbox2 || []).filter(k => !k.feedback && k.kind !== 'self').length;
+const cdToAnswer = () => (CG.inbox2 || []).filter(k => ckWaits(k)).length;
 const cdUnread = () =>
   clientList()
     .filter(c => c.kind !== 'me')
@@ -45,8 +45,12 @@ function coSidebar() {
     ${tool('coRules', 'bolt', 'Automations')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
+    ${tool('coLeads', 'users', 'Leads')}
+    ${tool('coExport', 'book', 'Export your work')}
     ${PAY.srv && PAY.srv.set_up ? tool('payHome', 'card', 'Payments') : ''}`
-        : ''
+        : `<div class="sb-g">Your business</div>
+    ${tool('coLeads', 'users', 'Leads')}
+    ${tool('coExport', 'book', 'Export your work')}`
     }
     <div class="sb-sp"></div>
     <button class="btn ember sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`;
@@ -151,7 +155,7 @@ const CD_COLS = {
     x => cdLastCk(x.c) || null,
     c => {
       const w = cdLastCk(c),
-        wait = c.link && (CG.inbox2 || []).some(k => k.link_id === c.link && !k.feedback && k.kind !== 'self');
+        wait = c.link && (CG.inbox2 || []).some(k => k.link_id === c.link && ckWaits(k));
       return w
         ? `<span class="small">Week of ${wkDate(w)}</span>${wait ? '<span class="pill gold" style="margin-left:6px">To answer</span>' : ''}`
         : '<span class="muted">–</span>';

@@ -1725,6 +1725,104 @@ try {
       await closeSheets(a);
     },
   );
+  await step(
+    "the business side: a lead to get back to, an agreement signed by typing a name, a health screening that flags a yes, a pack of sessions that counts down, and an export",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      const assign = async () => {
+        const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
+        return ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data;
+      };
+      const today = new Date().toLocaleDateString("en-CA");
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="clients"]');
+      // a lead, with a day to get back to them: it is the coach's own list, and it lands in the queue on the day
+      await a.click('#main [data-act="coLeads"]');
+      await a.click('#leadsBody [data-act="leadEdit"]');
+      await a.fill("#ldN", "Fiona Kelly");
+      await a.fill("#ldC", "fiona@example.test");
+      await a.fill("#ldF", today);
+      await a.fill("#ldNote", "Wants to run a 10 km in the spring");
+      await a.click('[data-act="leadSave"]');
+      assert.match(await text(a, "#leadList"), /Fiona Kelly \| New \| fiona@example\.test · Wants to run a 10 km in the spring \| Follow up today/);
+      await shot(a, "coach-leads", true);
+      await closeSheets(a);
+      // the queue on a phone shows its first few; "more" opens the rest in place
+      if (await a.locator('#coQueue [data-act="cqAll"]').count()) await a.click('#coQueue [data-act="cqAll"]');
+      await a.waitForSelector('#coQueue .q-row:has-text("Fiona Kelly")');
+      assert.match(await text(a, '#coQueue .q-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
+      // an agreement in the coach's own words
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await a.click('#cgAgree [data-act="coAgree"]');
+      assert.match(await a.inputValue("#agT"), /What we are agreeing to[\s\S]*not medical advice/);
+      await a.fill("#agT", "I coach you towards the goals we set. You tell me about any injury or illness. Either of us can end this at any time.");
+      await a.click('[data-act="coAgreeSend"]');
+      await until("the agreement in what the client has been given", async () => /Either of us can end this/.test(((await assign()).agree || {}).text || ""));
+      // and a health screening, asked once
+      await a.click('[data-act="cgCkForm"][data-kind="screen"]');
+      assert.match(await a.locator("#ckPick option:checked").innerText(), /Ember's starter: Health screening/);
+      assert.equal(await a.locator("#ckEvery").count(), 0, "a screening is asked once, with no schedule");
+      await a.click('[data-act="cgCkFormSave"]');
+      await until("the screening on the server", async () => (((await assign()).screen || {}).form || { qs: [] }).qs.length === 9);
+      await closeSheets(a);
+      // the client signs with their full name, and answers the screening with one yes
+      await d.reload();
+      await d.waitForSelector("#agreeCard", { timeout: 25000 });
+      await d.click('[data-act="agreeOpen"]');
+      assert.match(await text(d, ".sheet >> nth=-1"), /Your agreement with Coach Ann \| I coach you towards the goals we set[\s\S]*Type your full name to sign[\s\S]*your coach's words, not Ember's/);
+      await d.fill("#agName", "Dee");
+      await d.click("#agGo");
+      assert.equal((await admin.from("coach_checkins").select("id").eq("kind", "agree")).data.length, 0, "a first name alone does not sign it");
+      await d.fill("#agName", "Dee Murphy");
+      await shot(d, "client-agreement");
+      await d.click("#agGo");
+      await until("the signed agreement on the server", async () => {
+        const { data } = await admin.from("coach_checkins").select("answers").eq("kind", "agree");
+        return data.length === 1 && data[0].answers[1].a === "Dee Murphy" && /Either of us can end this/.test(data[0].answers[0].a);
+      });
+      await d.waitForFunction(() => !document.querySelector("#agreeCard"));
+      await d.click('[data-act="cgCheckin"][data-kind="screen"]');
+      assert.match(await text(d, ".sheet >> nth=-1"), /Health screening for Coach Ann[\s\S]*heart condition/);
+      for (let i = 0; i < 7; i++) await d.click(`#ckA${i} [data-v="${i === 2 ? "Yes" : "No"}"]`);
+      await d.fill("#ckA7", "Old knee injury, fine day to day");
+      await d.click("#ckGo");
+      await until("the screening answers on the server", async () => (await admin.from("coach_checkins").select("id").eq("kind", "screen")).data.length === 1);
+      await clear(d);
+      // the coach: the screening waits in the queue and says there was a yes; the agreement is on record and asks for no reply
+      await a.reload();
+      await a.waitForSelector('#coQueue .q-row:has-text("Health screening")', { timeout: 20000 });
+      assert.equal(await a.locator('#coQueue .q-row:has-text("Agreement")').count(), 0);
+      await a.click('#coQueue .q-row:has-text("Health screening") .q-main');
+      await a.waitForSelector("#ckReply", { timeout: 15000 });
+      assert.match(await text(a, ".sheet >> nth=-1"), /Dee: Health screening[\s\S]*Answered yes to 1 question\. Talk it through before training starts[\s\S]*not a medical assessment[\s\S]*bone, joint or muscle problem[^|]*\| Yes/);
+      await shot(a, "coach-screening", true);
+      await a.keyboard.press("Escape");
+      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await a.waitForFunction(() => /Signed by Dee Murphy today/.test(document.querySelector("#cgAgree").innerText));
+      // a pack of ten sessions, one done
+      await a.click('[data-act="ccTab"][data-t="train"]');
+      await a.click('#cgPack [data-act="coPack"]');
+      await a.fill("#pkOf", "10");
+      await a.click('[data-act="coPackSave"]');
+      await a.waitForSelector('#cgPack [data-act="coPackUse"]');
+      await a.click('#cgPack [data-act="coPackUse"]');
+      await until("the pack counted down for the client to see", async () => {
+        const pk = (await assign()).pack;
+        return !!(pk && pk.of === 10 && pk.used === 1);
+      });
+      assert.match(await text(a, "#cgPack"), /Sessions pack \| Change \| 9 \| of 10 sessions left/);
+      // the coach's own work, as files
+      await closeSheets(a);
+      await a.click('#main [data-act="coExport"]');
+      const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
+      assert.equal(file.suggestedFilename(), "ember-clients.csv");
+      const csvText = (await import("node:fs")).readFileSync(await file.path(), "utf8");
+      assert.match(csvText, /^\uFEFF?Name,Kind,Tags,Goal/);
+      assert.match(csvText, /Dee,Own Ember account,January intake/);
+      await closeSheets(a);
+    },
+  );
   // ---- the first run for a coach and for a coach's client (onboarding phase 1b)
   let code2 = "";
   await step(

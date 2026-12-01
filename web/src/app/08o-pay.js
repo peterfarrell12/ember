@@ -155,7 +155,7 @@ function payHomeHtml() {
     const mine = PAY.reqs.filter(r => r.coach_id === Store.uid),
       inc = income(PAY.receipts, Date.now()),
       paying = mine.filter(stillPaying).length;
-    out.push(`<div class="grp">Income</div><div class="two"><section class="card"><div class="tiny muted">This month</div><b class="pay-sum">${esc(incomeWords(inc.now))}</b></section><section class="card"><div class="tiny muted">Last month</div><b class="pay-sum">${esc(incomeWords(inc.last))}</b></section></div>
+    out.push(`<div class="grp between"><span>Income</span><button class="link" data-act="payIncome" style="text-transform:none;letter-spacing:0">Month by month</button></div><div class="two"><section class="card"><div class="tiny muted">This month</div><b class="pay-sum">${esc(incomeWords(inc.now))}</b></section><section class="card"><div class="tiny muted">Last month</div><b class="pay-sum">${esc(incomeWords(inc.last))}</b></section></div>
       <p class="tiny muted">${paying} client${paying === 1 ? '' : 's'} paying by subscription. Figures are payments made through Ember, less refunds, before Stripe's fees. Your Stripe dashboard is the full record.</p>`);
     const shownReqs = mine.filter(r => r.status !== 'withdrawn').slice(0, 30);
     out.push(

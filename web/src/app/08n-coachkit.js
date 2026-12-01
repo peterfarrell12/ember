@@ -260,7 +260,7 @@ function cgInboxCard() {
       const l = CG.clients.find(x => x.id === id);
       return l ? l.client_name || 'Client' : '';
     };
-  const toAnswer = rows.filter(k => !k.feedback && k.kind !== 'self' && name(k.link_id)).slice(0, 8);
+  const toAnswer = rows.filter(k => ckWaits(k) && name(k.link_id)).slice(0, 8);
   // overdue: a check-in is set, its day has passed this week, and nothing has come in for the period
   const overdue = clientList()
     .filter(c => c.kind === 'live' && c.link && !c.paused)
@@ -1059,6 +1059,11 @@ function coachSpaceHtml() {
       `<div class="grp">${esc(co.menu.title || 'Menu of the week')}</div><section class="card" style="padding:4px 14px">${co.menu.meals.map(x => `<div class="entry" style="cursor:default"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k * sv)}</span><span class="s">${MEALS[x.m]} · ${sv === 1 ? '1 serving' : sv + ' servings'} · ${r0(x.p * sv)} g protein${full ? ' ' + srcBadge('AI') : ''}</span></div>`).join('')}</section><p class="tiny muted">${full ? `Sized to your ${fmt(P.t.k)} kcal target by scaling the servings to the nearest quarter, so the figures are estimates.` : `As your coach wrote it: ${fmt(co.menu.total)} kcal in all.`}</p>`,
     );
   }
+  if (packLine()) out.push(packLine());
+  if (P.agreeKept && P.agreeKept.text)
+    out.push(
+      `<div class="grp">Your agreement with ${who}</div><section class="card stack"><p class="small" style="white-space:pre-wrap">${esc(P.agreeKept.text)}</p><p class="tiny muted">Signed by ${esc(P.agreeKept.name)} ${inDate(P.agreeKept.d)}.</p></section>`,
+    );
   if (co.report && co.report.weeks)
     out.push(`<div class="grp">Your ${co.report.weeks} weeks, from ${who}</div>${reportBody(co.report)}`);
   if (co.mealplan && co.mealplan.days && co.mealplan.days.length)

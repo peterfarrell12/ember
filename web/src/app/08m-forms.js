@@ -22,7 +22,11 @@ const Q_KINDS = {
   meas: 'Measurement, cm',
   photo: 'Progress photos',
 };
-const FORM_KINDS = { consult: 'Consultation', checkin: 'Check-in', self: 'Self check-in' };
+const FORM_KINDS = { consult: 'Consultation', checkin: 'Check-in', self: 'Self check-in', screen: 'Health screening' };
+/* is a form answer waiting for the coach: not the client's own check-in, and not an agreement, which needs no reply */
+const ckWaits = k => !k.feedback && k.kind !== 'self' && k.kind !== 'agree';
+/* forms asked once rather than on a schedule */
+const FORM_ONCE = ['consult', 'screen'];
 const qNorm = q => (typeof q === 'string' ? { t: q, k: 'long' } : { k: 'long', ...q });
 const FORM_STARTERS = {
   consult: {
@@ -50,6 +54,26 @@ const FORM_STARTERS = {
       { t: 'How was your energy?', k: 'scale5' },
       { t: 'How was your sleep?', k: 'scale5' },
       { t: 'Anything you want to change next week?', k: 'long' },
+    ],
+  },
+  // Ember's own plain questions, for a coach to check with their insurer and change. General guidance: it is
+  // not a medical assessment, and a "yes" is something to talk through, not a verdict.
+  screen: {
+    title: 'Health screening',
+    qs: [
+      {
+        t: 'Has a doctor ever said you have a heart condition, or that you should only exercise under medical advice?',
+        k: 'yn',
+        r: 1,
+      },
+      { t: 'Do you get chest pain, or feel faint or dizzy, when you are active?', k: 'yn', r: 1 },
+      { t: 'Do you have a bone, joint or muscle problem that exercise could make worse?', k: 'yn', r: 1 },
+      { t: 'Are you taking medication for blood pressure, your heart or diabetes?', k: 'yn', r: 1 },
+      { t: 'Are you pregnant, or have you given birth in the last six months?', k: 'yn', r: 1 },
+      { t: 'Have you had an operation or been in hospital in the last year?', k: 'yn', r: 1 },
+      { t: 'Have you ever been told you have an eating disorder, or do you worry about your eating?', k: 'yn', r: 1 },
+      { t: 'If you answered yes to any of these, tell me a little more', k: 'long' },
+      { t: 'Anything else about your health I should know before we start?', k: 'long' },
     ],
   },
   self: {
@@ -345,6 +369,9 @@ A.cfDelete = () => {
 /* ---------- what a coach sets arrives in the client's app ---------- */
 /* Everything set for a client beyond a programme and targets is kept as it came, under P.co, newest wins. */
 const CO_PARTS = [
+  'screen',
+  'agree',
+  'pack',
   'pulse',
   'hours',
   'report',
@@ -421,6 +448,12 @@ function formsDue() {
     co = P.co || {};
   if (co.consult && co.consult.form && P.consultSent !== co.consult.v)
     out.push({ kind: 'consult', form: co.consult.form, note: 'Your coach reads this before building your plan.' });
+  if (co.screen && co.screen.form && co.screen.form.qs.length && P.screenSent !== co.screen.v)
+    out.push({
+      kind: 'screen',
+      form: co.screen.form,
+      note: 'Your coach asks this before you train with them. It is not a medical assessment: if anything worries you, see your GP first.',
+    });
   const f = P.ckForm;
   if (f && f.qs.length && weeksSince(P.ckSent) >= (f.every || 1) && wdOf(today()) >= (f.wd || 0))
     out.push({ kind: 'checkin', form: f, note: 'Your figures for the week are filled in for you.' });
@@ -504,7 +537,7 @@ A.cgCheckinSend = async () => {
   const go = $('#ckGo');
   go.disabled = true;
   try {
-    const week = d.kind === 'consult' ? '1970-01-01' : ckWeek();
+    const week = d.kind === 'consult' ? '1970-01-01' : d.kind === 'screen' ? '1970-01-02' : ckWeek();
     await (
       await cgApi()
     ).checkinSend(
@@ -515,6 +548,7 @@ A.cgCheckinSend = async () => {
       d.form.title || '',
     );
     if (d.kind === 'consult') P.consultSent = P.co.consult.v;
+    else if (d.kind === 'screen') P.screenSent = P.co.screen.v;
     else if (d.kind === 'self') P.selfSent = week;
     else P.ckSent = week;
     // a measurement asked for in a form is also kept with the person's own measurements
@@ -552,6 +586,13 @@ function cgCkPlanCard(c) {
       'Sent once. They are asked to fill it in when they next open the app.',
     ) +
     row(
+      'screen',
+      'Health screening',
+      f =>
+        `${esc(f.title)}: ${f.qs.length} questions. ${((CG.ck || {})[c.link] || []).some(k => k.kind === 'screen') ? 'Answered.' : 'Waiting for their answers.'}`,
+      'Asked once, before they train with you: plain yes or no questions about their health. A starter to check with your insurer and make your own; it is not a medical assessment.',
+    ) +
+    row(
       'self',
       'Self check-in',
       f => `${esc(f.title)}: ${f.qs.length} questions, ${(EVERY[f.every || 1] || '').toLowerCase()}.`,
@@ -575,7 +616,7 @@ A.cgCkForm = async ({ kind } = {}) => {
   openSheet(
     `${sh(FORM_KINDS[fk] + ' for ' + c.name)}<div class="sheet-b"><label class="f">Which form<select class="inp" id="ckPick">${ckPickOpts(fk, cur && cur.title)}</select></label>
     ${
-      fk === 'consult'
+      FORM_ONCE.includes(fk)
         ? ''
         : `<div class="two"><label class="f">How often<select class="inp" id="ckEvery">${Object.entries(EVERY)
             .map(([n, l]) => `<option value="${n}" ${+n === ((cur && cur.every) || 1) ? 'selected' : ''}>${l}</option>`)
@@ -624,7 +665,14 @@ async function cgCkLoad(c) {
     if ($('#ccBody') && CC === c.id) renderClient();
   } catch (e) {}
 }
-const ckLabel = k => (k.kind === 'consult' ? 'Consultation' : (k.title || 'Check-in') + ', week of ' + wkDate(k.week));
+const ckLabel = k =>
+  k.kind === 'consult'
+    ? 'Consultation'
+    : k.kind === 'screen'
+      ? 'Health screening'
+      : k.kind === 'agree'
+        ? 'Agreement, signed ' + inDate(dkey(new Date(k.created_at)))
+        : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
 function cgClientCheckins(c, n = 6) {
   if (c.kind !== 'live' || !c.link) return '';
   const list = (CG.ck || {})[c.link];

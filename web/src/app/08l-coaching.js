@@ -64,7 +64,19 @@ async function cgLoad(force) {
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
     if (!coach && (P.co || P.ckForm || P.coachBrand)) {
-      for (const k of ['co', 'ckForm', 'coachBrand', 'asg', 'offer', 'evSeen', 'consultSent', 'selfSent', 'ckSent'])
+      for (const k of [
+        'co',
+        'ckForm',
+        'coachBrand',
+        'asg',
+        'offer',
+        'evSeen',
+        'consultSent',
+        'selfSent',
+        'ckSent',
+        'screenSent',
+        'agreeSent',
+      ])
         delete P[k];
       saveProfile();
     }
@@ -96,7 +108,7 @@ async function cgLoad(force) {
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);
       if (set) applyAssign(set, true);
-      if (P.ckForm || (P.co && (P.co.consult || P.co.self))) CG.cks = await api.checkins(coach.id, 4);
+      if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
       cgPublish();
       cgWeeksSend();
     }
