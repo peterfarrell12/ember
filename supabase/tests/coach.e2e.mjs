@@ -1831,8 +1831,11 @@ try {
       });
       await a.waitForFunction(() => /\b9\b/.test(document.querySelector("#cgPack .num").textContent));
       assert.match(await text(a, "#cgPack"), /Sessions pack \| Change \| 9 \| of 10 sessions left/);
-      // the coach's own work, as files
+      // the fortnight ahead: the lead to get back to today, and the check-in that falls due
       await closeSheets(a);
+      await a.waitForSelector("#coAgenda");
+      assert.match(await text(a, "#coAgenda"), /The fortnight ahead[\s\S]*Today \| Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
+      // the coach's own work, as files
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
       assert.equal(file.suggestedFilename(), "ember-clients.csv");

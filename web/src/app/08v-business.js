@@ -349,3 +349,81 @@ A.coRecommend = () => {
     'Link copied. Send it to your friend.',
   );
 };
+
+/* ---------- the fortnight ahead, across every client: calls, check-ins due, phases ending, leads to get back to ---------- */
+function coAgenda() {
+  const out = [],
+    tk = today(),
+    end = addDays(tk, 13);
+  for (const c of clientList()) {
+    if (c.kind === 'me' || coArchived(c)) continue;
+    const rec = coMeta(c.id),
+      resp = c.resp || {};
+    for (const e of rec.calls || [])
+      if (e.d >= tk && e.d <= end) {
+        const r = resp['ev' + e.id];
+        if (!r || r.yes)
+          out.push({
+            d: e.d,
+            tm: e.tm || '',
+            icon: 'clock',
+            t: e.t + ' with ' + c.name.split(' ')[0],
+            s: r ? 'In their calendar' : 'Offered, not answered yet',
+            id: c.id,
+            tab: 'cal',
+          });
+      }
+    const f = rec.ck;
+    if (c.kind === 'live' && f && f.qs && f.qs.length && !c.paused) {
+      // its day in each week it falls due, counting on from the last one that came in; one already late is in the queue
+      const step = 7 * (f.every || 1),
+        last = cdLastCk(c);
+      let w = last ? addDays(last, step) : weekStart(tk);
+      while (w < weekStart(tk)) w = addDays(w, step);
+      for (; w <= end; w = addDays(w, step)) {
+        const k = addDays(w, f.wd || 0);
+        if (k >= tk && k <= end)
+          out.push({
+            d: k,
+            tm: '',
+            icon: 'edit',
+            t: 'Check-in due from ' + c.name.split(' ')[0],
+            s: f.title || 'Check-in',
+            id: c.id,
+            tab: 'ck',
+          });
+      }
+    }
+    const p = cdPhase(c);
+    if (p && p.to >= tk && p.to <= end)
+      out.push({
+        d: p.to,
+        tm: '',
+        icon: 'flag',
+        t: c.name.split(' ')[0] + "'s phase ends",
+        s: p.n,
+        id: c.id,
+        tab: 'prog',
+      });
+  }
+  for (const l of CO.leads || [])
+    if (leadOpen(l) && l.follow && l.follow >= tk && l.follow <= end)
+      out.push({ d: l.follow, tm: '', icon: 'users', t: 'Get back to ' + l.n, s: 'Lead', lead: l.id });
+  return out.sort((a, b) => (a.d + (a.tm || '99') < b.d + (b.tm || '99') ? -1 : 1));
+}
+function coAgendaCard() {
+  const items = coAgenda();
+  if (!items.length) return '';
+  let last = '';
+  return `<section class="card" id="coAgenda"><div class="between"><h2>The fortnight ahead</h2><span class="muted small">${items.length} thing${items.length === 1 ? '' : 's'}</span></div>${items
+    .slice(0, 14)
+    .map(x => {
+      const head =
+        x.d !== last
+          ? `<div class="tiny muted" style="padding:8px 0 2px;font-weight:700">${x.d === today() ? 'Today' : longDate(x.d)}</div>`
+          : '';
+      last = x.d;
+      return `${head}<button class="crow" ${x.lead ? `data-act="leadEdit" data-id="${x.lead}"` : `data-act="coClientAt" data-id="${x.id}" data-t="${x.tab}"`}><span class="av sm">${ic(x.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.t)}</b><span class="small muted ell" style="display:block">${esc([x.tm, x.s].filter(Boolean).join(' · '))}</span></span></button>`;
+    })
+    .join('')}</section>`;
+}
