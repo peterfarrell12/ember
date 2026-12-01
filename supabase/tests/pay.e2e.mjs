@@ -279,7 +279,7 @@ const openClient = async (pg) => {
   await pg.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
   await pg.click('[data-act="coClient"][data-id^="u:"]');
   await pg.waitForSelector("#ccBody");
-  await pg.click('[data-act="ccTab"][data-t="plan"]');
+  await pg.click('[data-act="ccTab"][data-t="bill"]');
   await pg.waitForSelector("#payClient");
 };
 const openCoachSpace = async (pg) => {
@@ -450,10 +450,10 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Library[\s\S]*Activity[\s\S]*Forms[\s\S]*Vault[\s\S]*Recipes and menu[\s\S]*Message everyone[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
+      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Library[\s\S]*Activity[\s\S]*Forms[\s\S]*Vault[\s\S]*Recipes and menu[\s\S]*Message everyone[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
     );
     await a.click('nav.tabs .sb-i[data-tab="home"]');
-    assert.match(await text(a, "#main"), /Dashboard[\s\S]*Clients[\s\S]*Need a look[\s\S]*Check-ins to answer[\s\S]*Paying by subscription[\s\S]*Needs a look[\s\S]*Recent activity/i);
+    assert.match(await text(a, "#main"), /Dashboard[\s\S]*Clients[\s\S]*Need a look[\s\S]*Check-ins to answer[\s\S]*Paying by subscription[\s\S]*To do[\s\S]*Recent activity/i);
     await shot(a, "desk-home", true);
     await a.click('nav.tabs .sb-i[data-tab="clients"]');
     await a.waitForSelector("table.ctab");
@@ -468,13 +468,59 @@ try {
     const firstName = () => a.evaluate(() => document.querySelector("#cdBody tr[data-act] b").textContent);
     await a.click('#cdHead [data-k="name"]');
     const az = await firstName();
-    assert.equal(await a.getAttribute("#cdHead th >> nth=0", "aria-sort"), "ascending");
+    assert.equal(await a.getAttribute("#cdHead th >> nth=1", "aria-sort"), "ascending");
     await a.click('#cdHead [data-k="name"]');
-    assert.equal(await a.getAttribute("#cdHead th >> nth=0", "aria-sort"), "descending");
+    assert.equal(await a.getAttribute("#cdHead th >> nth=1", "aria-sort"), "descending");
     assert.notEqual(await firstName(), az);
     await a.click('#cdHead [data-k="look"]');
     assert.match(await text(a, "#cdBody tr >> nth=0"), /Food logged on|Pain at|No activity|Behind on sessions/, "the ones who need a look come first");
     await shot(a, "desk-clients", true);
+    // ticking clients brings up what can be done to several at once
+    await a.click('#cdBody input[data-act="cdPick"] >> nth=0');
+    await a.click('#cdBody input[data-act="cdPick"] >> nth=1');
+    assert.match(await text(a, "#cdBulk"), /2 selected \| Message \| Tag \| Programme \| Archive \| Clear/);
+    await a.click('[data-act="bulkTag"]');
+    await a.fill("#tgNew", "Monday group");
+    await a.click('[data-act="tagAdd"]');
+    await a.click('.sheet >> nth=-1 >> .sheet-f [data-act="close"]');
+    await a.click('[data-act="bulkClear"]');
+    assert.equal(await a.locator("#cdBulk").count(), 0);
+    // the tag filters the list, and the filter can be kept as a view
+    await a.click('#cdBar [data-act="cdTag"]:has-text("Monday group")');
+    await a.waitForFunction(() => document.querySelectorAll("#cdBody tr[data-act]").length === 2);
+    await a.click('[data-act="cdViewSave"]');
+    await a.fill("#cvwN", "Mondays");
+    await a.click('[data-act="cdViewSaveGo"]');
+    await a.waitForSelector('#cdBar [data-act="cdView"][aria-pressed="true"]:has-text("Mondays")');
+    await a.click('#cdBar [data-act="cdView"]:has-text("Mondays")'); // off again: everyone
+    await a.waitForFunction(() => document.querySelectorAll("#cdBody tr[data-act]").length > 2);
+    // the same clients as a board, each in the column their state puts them in
+    await a.click('[data-seg="cdB"] [data-val="b"]');
+    assert.match(await text(a, "#cdBoard"), /Invited and applied[\s\S]*First fortnight[\s\S]*Active[\s\S]*Need a look[\s\S]*Paused/i);
+    await shot(a, "desk-board", true);
+    await a.click('[data-seg="cdB"] [data-val="t"]');
+    await a.waitForSelector("table.ctab");
+    // the command bar: a key opens it, typing finds a client, Escape closes it
+    await a.keyboard.press("Control+k");
+    await a.waitForSelector("#cmdk #ckQ");
+    await a.fill("#ckQ", "message conor");
+    assert.match(await text(a, "#ckList"), /Message Conor/);
+    await shot(a, "desk-command-bar", true);
+    await a.keyboard.press("Escape");
+    assert.equal(await a.locator("#cmdk").count(), 0);
+    // every conversation on one page: the threads, the conversation, and that client's week beside it
+    await a.click('nav.tabs .sb-i[data-tab="msgs"]');
+    await a.waitForSelector(".mx #chT");
+    assert.match(await text(a, ".mx"), /Aoife Brennan[\s\S]*Days of food logged/);
+    await a.fill("#chT", "A note half written");
+    await a.click('.mx-t >> nth=1');
+    await a.click('.mx-t >> nth=0');
+    await a.waitForSelector(".mx #chT");
+    assert.equal(await a.inputValue("#chT"), "A note half written", "what was being typed is kept");
+    await a.fill("#chT", "");
+    await shot(a, "desk-messages", true);
+    await a.click('nav.tabs .sb-i[data-tab="clients"]');
+    await a.waitForSelector("table.ctab");
     // a client opens as a page of the workspace, with the side bar still there
     await a.click('#cdBody tr[data-act="coClient"][data-id^="u:"]'); // the real client, not the sample of the same first name
     await a.waitForSelector(".scrim.pg #ccBody");
@@ -482,7 +528,7 @@ try {
     const box = await a.locator(".scrim.pg .sheet").boundingBox();
     assert.ok(box.x >= 230 && box.width > 900, "beside the side bar, filling the rest");
     // something done from that page opens in the middle, over it
-    await a.click('[data-act="ccTab"][data-t="plan"]');
+    await a.click('[data-act="ccTab"][data-t="bill"]');
     await a.click('#payClient [data-act="payAsk"]');
     await a.waitForSelector("#payPick");
     const dlg = await a.locator(".scrim:not(.pg) .sheet").boundingBox();

@@ -4,6 +4,13 @@ Written 1 December 2026 at the owner's request: take the coach side from a first
 
 `docs/COACH_BUILD_PLAN.md` says what is built today. What it lists as not built is absorbed into the phases below.
 
+## Where it stands
+
+| Phase | State | Not built yet |
+|---|---|---|
+| 1 The desk | Built, 1 December 2026 | A calendar feed for the coach's own calendar (with booking, phase 5); a notifications bell (with push, phase 2); undo beyond archiving; dragging on the calendar (with the programme calendar, phase 3) |
+| 2 to 6 | Not started | |
+
 ## What Ember is trying to be best at
 
 1. **One app, not two.** The client logs food, training, weight, steps and sleep in the app the coach works in.

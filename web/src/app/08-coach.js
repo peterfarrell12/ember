@@ -492,26 +492,29 @@ function renderChrome() {
 }
 function viewCoach() {
   if (coDesk()) return coDeskView();
+  mxStop();
   return S.tab === 'library' ? coLibrary() : S.tab === 'feed' ? coFeed() : coClients();
 }
 
 /* ---------- clients ---------- */
 function coClients() {
-  const cs = clientList(),
+  const cs = clientList().filter(c => !coArchived(c)),
+    arch = clientList().filter(coArchived),
     withAl = cs.map(c => ({ c, al: alertsFor(c.st) }));
   const flagged = withAl.filter(x => x.al.length),
     ad = cs.map(c => adher(c.st)).filter(v => v != null);
   const row = ({ c, al }) => {
     const a = adher(c.st);
-    return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No program')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
+    return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No program')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
   };
   const tc = trustChecks(coachProfile());
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Clients</h2><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></div>
   ${WK ? `<section class="card stack" style="border-color:var(--ember)"><div class="between"><b>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</b><span class="pill gold">In progress</span></div><div class="two"><button class="btn sm ember" data-act="wkResume">Resume</button><button class="btn sm ghost" data-act="wkDiscard">Discard</button></div></section>` : ''}
-  <div class="two">${coachingOn() ? `<button class="act" data-act="cgPage">${ic('flag')}<span>Your page<small>${CG.page ? 'Your link ends #c=' + esc(CG.page.slug) : 'A link people can apply from'}</small></span></button>` : `<button class="act" data-act="coProfile">${ic('shield')}<span>Your profile<small>${tc.filter(t => t[1]).length} of ${tc.length} trust checks</small></span></button>`}${FEATURES.community ? `<button class="act" data-act="catalogue">${ic('search')}<span>Coach catalogue<small>How clients find you</small></span></button>` : `<button class="act" data-act="cgInvite">${ic('link')}<span>Invite a client<small>They choose what you see</small></span></button>`}</div>${cgInvitesCard()}${cgApplicationsCard()}${cgInboxCard()}
+  <div class="two">${coachingOn() ? `<button class="act" data-act="cgPage">${ic('flag')}<span>Your page<small>${CG.page ? 'Your link ends #c=' + esc(CG.page.slug) : 'A link people can apply from'}</small></span></button>` : `<button class="act" data-act="coProfile">${ic('shield')}<span>Your profile<small>${tc.filter(t => t[1]).length} of ${tc.length} trust checks</small></span></button>`}${FEATURES.community ? `<button class="act" data-act="catalogue">${ic('search')}<span>Coach catalogue<small>How clients find you</small></span></button>` : `<button class="act" data-act="cgInvite">${ic('link')}<span>Invite a client<small>They choose what you see</small></span></button>`}</div>${cgInvitesCard()}${coQueueCard(6)}
   <div class="grid3"><div class="stat"><div class="num">${cs.length}</div><span>Clients</span></div><div class="stat"><div class="num">${ad.length ? r0(ad.reduce((a, b) => a + b, 0) / ad.length) + '%' : 'n/a'}</div><span>Sessions done</span></div><div class="stat"><div class="num">${flagged.length}</div><span>Need a look</span></div></div>
-  ${flagged.length ? `<section class="card"><h2>Needs a look</h2>${flagged.map(({ c, al }) => `<button class="entry" data-act="coClient" data-id="${c.id}"><span class="n">${esc(c.name)}</span><span class="k">${ic('chev-r')}</span><span class="s" style="white-space:normal;color:var(--bad)">${esc(al.join(' · '))}</span></button>`).join('')}</section>` : ''}
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
+  ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
+  <button class="link" data-act="cdMany" style="align-self:flex-start">Add several clients at once</button>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
@@ -535,7 +538,11 @@ A.coDemoOn = () => {
 };
 const recOf = id => CO.clients[id] || (CO.clients[id] = { id, kind: 'live', msgs: [], notes: [] });
 async function pushAssign(uid, part, val) {
-  if (coachingOn()) return cgAssign(uid, part, val);
+  if (coachingOn()) {
+    const ok = await cgAssign(uid, part, val);
+    if (ok && CV_PART[part]) cvLog('u:' + uid, CV_PART[part]); // the coach's own record of what they changed
+    return ok;
+  }
   try {
     const ref = Store.db.doc('assign/' + uid);
     const cur = await ref.get();

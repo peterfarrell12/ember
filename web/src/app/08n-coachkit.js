@@ -224,40 +224,19 @@ function cgClientEngage(c) {
     cgWeeksLoad(c);
     return '';
   }
-  const e = engOf(c),
-    v = c.view && c.view.profile,
-    ws = v && weightStats(v.wts),
-    last4 = weeks.slice(-4).reverse();
-  // a figure, "none" when the area is shared but the week has nothing, "not shared" when it is not shared
-  const off = '<span class="muted">not shared</span>',
-    none = '<span class="muted">none</span>',
-    wkRow = d => {
-      const food = d.days != null,
-        wt = d.weighs != null,
-        tr = d.sess != null;
-      return [
-        food ? (d.days ? fmt(d.kcal) : none) : off,
-        food ? (d.days ? d.prot + ' g' : none) : off,
-        wt ? (d.weighs ? d.kg + ' kg' : none) : off,
-        tr ? d.sess + (d.plan ? ' of ' + d.plan : '') : off,
-        d.steps ? fmt(d.steps) : tr || c.share.recovery ? none : off,
-        d.hab ? d.hab.done + ' of ' + d.hab.of : '',
-      ]
-        .map(x => `<td>${x}</td>`)
-        .join('');
-    };
-  return `${cgStallCard(c, weeks)}<section class="card stack"><div class="between"><h2>Engagement</h2>${e.score == null ? '<span class="pill">Not enough yet</span>' : `<span class="pill ${ENG_TONE[e.state] || ''}">${e.state}</span>`}</div>
-    ${e.score == null ? `<p class="small muted">Nothing to judge yet: this fills in from what they share and what you have asked for.</p>` : `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:38px;line-height:1">${e.score}</span><span class="muted small">out of 100, from what you asked for and they share</span></div>${e.parts.map(p => `<div><div class="between small"><span>${p.label}</span><b class="tn">${p.done} of ${p.of}</b></div><div class="bar ${p.done / p.of >= 0.8 ? 'good' : ''}" style="margin-top:4px"><i style="width:${Math.round((p.done / p.of) * 100)}%"></i></div></div>`).join('')}`}</section>
-    ${
-      last4.length
-        ? `<section class="card" style="overflow-x:auto"><h2>The last weeks</h2><table class="mini" style="margin-top:8px"><tr><th>Week of</th><th>kcal</th><th>Protein</th><th>Weight</th><th>Sessions</th><th>Steps</th><th>Habits</th></tr>${last4.map(w => `<tr><td class="muted">${wkDate(w.week)}</td>${wkRow(w.data)}</tr>`).join('')}</table></section>`
-        : ''
-    }
-    ${
-      ws
-        ? `<section class="card stack"><h2>Physique</h2><div class="stat4"><div class="stat"><div class="num">${ws.latest.kg} kg</div><span>Latest, ${inDate(ws.latest.d)}</span></div><div class="stat"><div class="num">${ws.avg == null ? 'n/a' : ws.avg + ' kg'}</div><span>7-day average${ws.n ? ', ' + ws.n + ' weigh-in' + (ws.n === 1 ? '' : 's') : ''}</span></div><div class="stat"><div class="num">${ws.high == null ? 'n/a' : ws.high + ' kg'}</div><span>7-day high</span></div><div class="stat"><div class="num">${ws.low == null ? 'n/a' : ws.low + ' kg'}</div><span>7-day low</span></div></div>${measTable((v && v.meas) || [])}</section>`
-        : ''
-    }`;
+  const e = engOf(c);
+  return `<section class="card stack"><div class="between"><h2>Engagement</h2>${e.score == null ? '<span class="pill">Not enough yet</span>' : `<span class="pill ${ENG_TONE[e.state] || ''}">${e.state}</span>`}</div>
+    ${e.score == null ? `<p class="small muted">Nothing to judge yet: this fills in from what they share and what you have asked for.</p>` : `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:38px;line-height:1">${e.score}</span><span class="muted small">out of 100, from what you asked for and they share</span></div>${e.parts.map(p => `<div><div class="between small"><span>${p.label}</span><b class="tn">${p.done} of ${p.of}</b></div><div class="bar ${p.done / p.of >= 0.8 ? 'good' : ''}" style="margin-top:4px"><i style="width:${Math.round((p.done / p.of) * 100)}%"></i></div></div>`).join('')}`}</section>`;
+}
+
+/* the latest weigh-in, the week's average, high and low, and their measurements: with weight shared */
+function cgPhysique(c) {
+  if (c.kind !== 'live' || !c.link || c.paused) return '';
+  const v = c.view && c.view.profile,
+    ws = v && weightStats(v.wts);
+  return ws
+    ? `<section class="card stack"><h2>Physique</h2><div class="stat4"><div class="stat"><div class="num">${ws.latest.kg} kg</div><span>Latest, ${inDate(ws.latest.d)}</span></div><div class="stat"><div class="num">${ws.avg == null ? 'n/a' : ws.avg + ' kg'}</div><span>7-day average${ws.n ? ', ' + ws.n + ' weigh-in' + (ws.n === 1 ? '' : 's') : ''}</span></div><div class="stat"><div class="num">${ws.high == null ? 'n/a' : ws.high + ' kg'}</div><span>7-day high</span></div><div class="stat"><div class="num">${ws.low == null ? 'n/a' : ws.low + ' kg'}</div><span>7-day low</span></div></div>${measTable((v && v.meas) || [])}</section>`
+    : '';
 }
 
 /* ---------- the inbox: every client's check-ins in one place ---------- */
@@ -548,18 +527,23 @@ const hashStr = t => {
   for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return h.toString(36);
 };
-function cgListCards(c) {
-  if (c.kind !== 'live' || !c.link) return '';
-  const rec = CO.clients[c.id] || {},
-    card = k => {
-      const cur = rec[k];
-      return `<section class="card stack"><div class="between"><h2>${LISTS[k].title}</h2><button class="link" data-act="coList" data-k="${k}">${cur && cur.length ? 'Change' : 'Set'}</button></div><p class="small muted">${cur && cur.length ? cur.map(x => esc(x.n)).join(' · ') : LISTS[k].blank}</p></section>`;
-    },
-    st = rec.steps;
-  const evs = (rec.calls || []).filter(e => e.d >= today()),
+/* what a coach sets for one client, a card each: the client page puts each in the section it belongs to */
+const cgLinked = c => c.kind === 'live' && !!c.link;
+function cgListCard(c, k) {
+  if (!cgLinked(c)) return '';
+  const cur = (CO.clients[c.id] || {})[k];
+  return `<section class="card stack"><div class="between"><h2>${LISTS[k].title}</h2><button class="link" data-act="coList" data-k="${k}">${cur && cur.length ? 'Change' : 'Set'}</button></div><p class="small muted">${cur && cur.length ? cur.map(x => esc(x.n)).join(' · ') : LISTS[k].blank}</p></section>`;
+}
+function cgMealCard(c) {
+  if (!cgLinked(c)) return '';
+  const mp = (CO.clients[c.id] || {}).mealplan;
+  return `<section class="card stack"><div class="between"><h2>Meal plan</h2><button class="link" data-act="coMeal">${mp ? 'Change' : 'Write'}</button></div><p class="small muted">${mp ? esc(mp.title) + ': ' + mp.days.map(d => esc(d.n) + ', ' + fmt(d.items.reduce((n, x) => n + x.k, 0)) + ' kcal').join(' · ') : 'Write their days of eating here instead of sending a file. They can log each meal in one tap.'}</p></section>`;
+}
+function cgCallsCard(c) {
+  if (!cgLinked(c)) return '';
+  const evs = ((CO.clients[c.id] || {}).calls || []).filter(e => e.d >= today()),
     resp = c.resp || {};
-  const mp = rec.mealplan;
-  return `<section class="card stack"><div class="between"><h2>Meal plan</h2><button class="link" data-act="coMeal">${mp ? 'Change' : 'Write'}</button></div><p class="small muted">${mp ? esc(mp.title) + ': ' + mp.days.map(d => esc(d.n) + ', ' + fmt(d.items.reduce((n, x) => n + x.k, 0)) + ' kcal').join(' · ') : 'Write their days of eating here instead of sending a file. They can log each meal in one tap.'}</p></section>${card('habits')}${card('supps')}<section class="card stack"><div class="between"><h2>Calls and events</h2><button class="link" data-act="coEv">Add</button></div>${
+  return `<section class="card stack"><div class="between"><h2>Calls and events</h2><button class="link" data-act="coEv">Add</button></div>${
     evs.length
       ? evs
           .map(e => {
@@ -568,7 +552,12 @@ function cgListCards(c) {
           })
           .join('')
       : `<p class="small muted">Suggest a call, a review or an event. It goes into their calendar only if they accept.</p>`
-  }</section><section class="card stack"><div class="between"><h2>Steps and cardio</h2><button class="link" data-act="coSteps">${st ? 'Change' : 'Set'}</button></div><p class="small muted">${st ? [st.goal ? fmt(st.goal) + ' steps a day' : '', st.cardio].filter(Boolean).map(esc).join(' · ') : 'A daily step target and any cardio you want done.'}</p></section>${card('extras')}`;
+  }</section>`;
+}
+function cgStepsCard(c) {
+  if (!cgLinked(c)) return '';
+  const st = (CO.clients[c.id] || {}).steps;
+  return `<section class="card stack"><div class="between"><h2>Steps and cardio</h2><button class="link" data-act="coSteps">${st ? 'Change' : 'Set'}</button></div><p class="small muted">${st ? [st.goal ? fmt(st.goal) + ' steps a day' : '', st.cardio].filter(Boolean).map(esc).join(' · ') : 'A daily step target and any cardio you want done.'}</p></section>`;
 }
 let LK = '';
 A.coList = ({ k }) => {
@@ -644,10 +633,10 @@ A.coMealSave = async () => {
   renderClient();
   toast(days.length ? 'Meal plan sent.' : 'Meal plan removed.');
 };
-A.coEv = () => {
+A.coEv = ({ date } = {}) => {
   const c = getClient(CC);
   openSheet(
-    `${sh('A call or event for ' + c.name)}<div class="sheet-b"><label class="f">What is it<input class="inp" id="ceT" maxlength="60" value="Call with ${esc(P.coachName || 'your coach')}"></label><label class="f">Date<input class="inp" type="date" id="ceD" value="${addDays(today(), 1)}" min="${today()}"></label><div class="grid2"><label class="f">Time, optional<input class="inp" type="time" id="ceTm"></label><label class="f">Minutes<input class="inp" id="ceMin" inputmode="numeric" value="30"></label></div><p class="tiny muted">They are asked first. It goes into their calendar only if they accept, and you see their answer.</p></div><div class="sheet-f"><button class="btn" data-act="coEvSave">Offer it</button></div>`,
+    `${sh('A call or event for ' + c.name)}<div class="sheet-b"><label class="f">What is it<input class="inp" id="ceT" maxlength="60" value="Call with ${esc(P.coachName || 'your coach')}"></label><label class="f">Date<input class="inp" type="date" id="ceD" value="${/^\d{4}-\d\d-\d\d$/.test(date || '') && date >= today() ? date : addDays(today(), 1)}" min="${today()}"></label><div class="grid2"><label class="f">Time, optional<input class="inp" type="time" id="ceTm"></label><label class="f">Minutes<input class="inp" id="ceMin" inputmode="numeric" value="30"></label></div><p class="tiny muted">They are asked first. It goes into their calendar only if they accept, and you see their answer.</p></div><div class="sheet-f"><button class="btn" data-act="coEvSave">Offer it</button></div>`,
     true,
   );
 };

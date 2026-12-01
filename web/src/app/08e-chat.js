@@ -44,12 +44,10 @@ const CHAT_QUICK = {
 
 let CH = null,
   chTimer = 0;
-A.chat = ({ id } = {}) => {
-  const coach = isCoach() && !!id,
-    c = coach ? getClient(id) : null;
-  if (coach && !c) return;
+/* the conversation: who it is with, the messages, and the box to write in. In a sheet, or in the middle pane
+   of the inbox on a computer (pane). */
+function chatInner(coach, c, pane) {
   const own = c && (c.kind === 'manual' || c.kind === 'sample');
-  CH = { side: coach ? 'coach' : 'me', cid: id || '', as: 'c' };
   const sub = !coach
     ? (coachingOn() ? !hasCoach() : Store.owner !== false)
       ? 'This thread is with yourself in coach view. Switch views to answer as the coach.'
@@ -61,8 +59,7 @@ A.chat = ({ id } = {}) => {
         : c.kind === 'sample'
           ? 'Sample client. Nothing is sent anywhere.'
           : 'Not on Ember. Sending keeps a record and copies the message for WhatsApp or a text.';
-  openSheet(
-    `<div class="sheet-h"><div class="grow" style="min-width:0"><h3 class="ell">${coach ? esc(c.name) : 'Your coach'}</h3><div class="tiny muted" style="line-height:1.3">${sub}</div></div><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
+  return `<div class="sheet-h"><div class="grow" style="min-width:0"><h3 class="ell">${coach ? esc(c.name) : 'Your coach'}</h3><div class="tiny muted" style="line-height:1.3">${sub}</div></div>${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button>`}</div>
     <div class="sheet-b chat" id="chBody"></div>
     <div class="chat-f"><div class="also ch-q">${CHAT_QUICK[coach ? 'c' : 'u'].map(q => `<button data-act="chatQuick">${esc(q)}</button>`).join('')}</div>
       ${
@@ -77,9 +74,19 @@ A.chat = ({ id } = {}) => {
             )
           : ''
       }
-      <div class="row" style="align-items:flex-end;gap:8px"><textarea class="inp" id="chT" rows="1" placeholder="Write a message" autocapitalize="sentences"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`,
-    true,
-  );
+      <div class="row" style="align-items:flex-end;gap:8px"><textarea class="inp" id="chT" rows="1" placeholder="Write a message" autocapitalize="sentences"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`;
+}
+A.chat = ({ id } = {}) => {
+  const coach = isCoach() && !!id,
+    c = coach ? getClient(id) : null;
+  if (coach && !c) return;
+  // on the inbox page of the workspace a conversation opens in the page, not over it
+  if (coach && coDesk() && S.tab === 'msgs' && !$('#ccBody')) {
+    MX.cid = id;
+    return render();
+  }
+  CH = { side: coach ? 'coach' : 'me', cid: id || '', as: 'c' };
+  openSheet(chatInner(coach, c), true);
   SEG.chatAs = v => {
     CH.as = v;
     $('#chT').placeholder = v === 'u' ? 'Type what they said' : 'Write a message';

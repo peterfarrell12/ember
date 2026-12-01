@@ -1,0 +1,848 @@
+/* ================= the coach's desk: the queue, tags, the inbox, the command bar =================
+   What turns a list of clients into a place to work from.
+   - The queue: one ranked list of what needs the coach today, each row dealt with where it sits. It shows on
+     the dashboard on a computer and at the top of Clients on a phone, from the same function.
+   - Tags, archiving and a few things done to several clients at once.
+   - One inbox for every conversation (a page on a computer; the Feed on a phone already lists threads).
+   - A command bar and a few keys, on a computer.
+   Nothing here reads anything new: it is all worked out from the coach's own record and what clients send. */
+
+/* ---------- tags and archiving: the coach's own labels ---------- */
+const coMeta = id => (id === 'me' ? {} : CO.clients[id] || {});
+const coTagsOf = c => coMeta(c.id).tags || [];
+const coArchived = c => !!coMeta(c.id).arch;
+function coAllTags() {
+  const seen = new Set(CO.tags || []);
+  for (const r of Object.values(CO.clients)) for (const t of r.tags || []) seen.add(t);
+  return [...seen].sort((a, b) => a.localeCompare(b));
+}
+const tagPills = c =>
+  coTagsOf(c)
+    .map(t => `<span class="pill tag">${esc(t)}</span>`)
+    .join('');
+let TGS = null; // the clients a tag sheet is for
+function tagSheet(ids) {
+  TGS = ids.filter(id => id !== 'me');
+  if (!TGS.length) return toast('Tags are for your clients.');
+  const all = coAllTags(),
+    on = t => TGS.every(id => (coMeta(id).tags || []).includes(t)),
+    who = TGS.length === 1 ? getClient(TGS[0]).name : TGS.length + ' clients';
+  openSheet(
+    `${sh('Tags for ' + who)}<div class="sheet-b"><div class="chips" id="tgList">${all.map(t => `<button class="chip-b" data-act="tagFlip" data-t="${esc(t)}" aria-pressed="${on(t)}">${esc(t)}</button>`).join('') || '<span class="small muted">No tags yet. Add your first below.</span>'}</div><label class="f">A new tag<span class="row" style="gap:8px"><input class="inp" id="tgNew" maxlength="24" placeholder="January intake" autocomplete="off"><button class="btn sm" data-act="tagAdd">Add</button></span></label><p class="tiny muted">Tags are yours: clients never see them. Use them to filter the list, and to message or set something for a group at once.</p></div><div class="sheet-f"><button class="btn" data-act="close">Done</button></div>`,
+  );
+}
+A.coTag = () => tagSheet([CC]);
+function tagSet(t, on) {
+  for (const id of TGS) {
+    const r = recOf(id);
+    r.tags = (r.tags || [])
+      .filter(x => x !== t)
+      .concat(on ? [t] : [])
+      .slice(0, 8);
+  }
+  CO.tags = [...new Set((CO.tags || []).concat([t]))].slice(0, 40);
+  saveCO();
+}
+A.tagFlip = ({ t }, el) => {
+  const on = el.getAttribute('aria-pressed') !== 'true';
+  el.setAttribute('aria-pressed', on);
+  tagSet(t, on);
+  cdRefresh();
+};
+A.tagAdd = () => {
+  const t = ($('#tgNew').value || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  if (!t) return;
+  tagSet(t, true);
+  const ids = TGS;
+  closeSheet();
+  tagSheet(ids);
+  cdRefresh();
+};
+/* whatever is showing a client's tags is drawn again */
+function cdRefresh() {
+  if ($('#ccBody')) renderClient();
+  if ($('#cdBody') || $('#cdBoard')) cdRedrawRows();
+}
+let ARCH_LAST = '';
+A.coArchiveUndo = () => ARCH_LAST && A.coArchive({ id: ARCH_LAST });
+A.coArchive = ({ id } = {}) => {
+  const cid = id || CC,
+    c = getClient(cid);
+  if (!c || c.kind === 'me') return;
+  const r = recOf(cid),
+    was = !!r.arch;
+  r.arch = !was;
+  saveCO();
+  closeAll();
+  render();
+  toast(
+    was
+      ? c.name + ' is back in your list.'
+      : c.name + ' is archived: kept, with everything in their record, and out of your list and queue.',
+    '',
+    was ? null : { label: 'Undo', act: 'coArchiveUndo' },
+  );
+  ARCH_LAST = was ? '' : cid;
+};
+
+/* ---------- the queue ---------- */
+const QUEUE_KEEP = 60; // days a "later" or "done" is remembered
+function queueHide(id, days) {
+  CO.qs = CO.qs || {};
+  CO.qs[id] = addDays(today(), days);
+  for (const k of Object.keys(CO.qs)) if (CO.qs[k] < addDays(today(), -QUEUE_KEEP)) delete CO.qs[k];
+  saveCO();
+}
+const queueHidden = id => !!(CO.qs && CO.qs[id] && CO.qs[id] > today());
+/** Everything that needs the coach, most pressing first. Each: who, what in words, and what to do about it. */
+function coQueue() {
+  const out = [],
+    cs = clientList().filter(c => !coArchived(c)),
+    byLink = Object.fromEntries(cs.filter(c => c.link).map(c => [c.link, c])),
+    add = q => !queueHidden(q.id) && out.push(q);
+  if (coachingOn()) {
+    // 1. check-ins waiting for an answer, oldest first
+    for (const k of (CG.inbox2 || []).filter(k => !k.feedback && k.kind !== 'self' && byLink[k.link_id])) {
+      const c = byLink[k.link_id],
+        age = daysAgo(dkey(new Date(k.created_at))) || 0;
+      add({
+        id: 'ck:' + k.id,
+        pri: 100 + Math.min(age, 20),
+        c,
+        tone: age >= 2 ? 'bad' : 'gold',
+        what: ckLabel(k),
+        why: age ? 'Waiting ' + age + ' day' + (age === 1 ? '' : 's') + ' for your reply' : 'Came in today',
+        go: 'Review',
+        act: `data-act="cgInboxOpen" data-link="${k.link_id}" data-id="${k.id}"`,
+      });
+    }
+    // 2. a check-in that has not come in
+    for (const c of cs.filter(c => c.kind === 'live' && c.link && !c.paused)) {
+      const f = coMeta(c.id).ck;
+      if (!f || !f.qs || !f.qs.length) continue;
+      const last = (CG.inbox2 || [])
+        .filter(k => k.link_id === c.link && k.kind === 'checkin')
+        .map(k => k.week)
+        .sort()
+        .pop();
+      if (weeksSince(last) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1)
+        add({
+          id: 'late:' + c.id + ':' + ckWeek(),
+          pri: 60,
+          c,
+          tone: 'bad',
+          what: 'Check-in not in',
+          why: last ? 'The last one was for the week of ' + wkDate(last) : 'None has come in yet',
+          go: 'Nudge',
+          act: `data-act="cqNudge" data-id="${c.id}" data-k="late"`,
+        });
+    }
+    // applications from the coach's page
+    for (const a of (CG.inbox || []).filter(a => a.status === 'new'))
+      add({
+        id: 'app:' + a.id,
+        pri: 70,
+        name: a.name,
+        tone: 'gold',
+        what: 'Applied from your page',
+        why: (a.note || '').slice(0, 90) || 'No note',
+        go: 'Accept',
+        act: `data-act="cgAppYes" data-id="${a.id}"`,
+        alt: `<button class="btn sm ghost" data-act="cgAppNo" data-id="${a.id}">Decline</button>`,
+        fixed: true,
+      });
+    // a payment that failed
+    for (const r of PAY.reqs.filter(r => r.coach_id === Store.uid && r.status === 'late')) {
+      const c = cs.find(x => x.uid === r.client_id);
+      add({
+        id: 'pay:' + r.id,
+        pri: 65,
+        c,
+        name: c ? c.name : 'A client',
+        tone: 'bad',
+        what: 'A payment did not go through',
+        why: r.name + ', ' + termsWords(r),
+        go: 'Open',
+        act: `data-act="payHome"`,
+      });
+    }
+  }
+  for (const c of cs) {
+    if (c.kind === 'me') continue;
+    // 3. messages not read
+    const un = unreadFrom(c);
+    if (un) {
+      const th = threadOf(c),
+        m = th[th.length - 1];
+      out.push({
+        id: 'msg:' + c.id,
+        pri: 90,
+        c,
+        tone: 'ice',
+        what: un + ' unread message' + (un === 1 ? '' : 's'),
+        why: m ? m.t.slice(0, 90) : '',
+        go: 'Reply',
+        act: `data-act="chat" data-id="${c.id}"`,
+        fixed: true,
+      });
+    }
+    // 4. slipping, with the reason in words
+    const al = alertsFor(c.st),
+      e = c.kind === 'live' && c.link && !c.paused && coachingOn() ? engOf(c) : null;
+    if (al.length || (e && (e.state === 'Slipping' || e.state === 'Behind')))
+      add({
+        id: 'flag:' + c.id,
+        pri: 40 + al.length * 3 + (e && e.state === 'Behind' ? 6 : 0),
+        c,
+        tone: 'bad',
+        what: al[0] || 'Engagement is ' + e.state.toLowerCase(),
+        why:
+          al.slice(1).join(' · ') || (e && e.score != null && al.length ? 'Engagement ' + e.score + ' out of 100' : ''),
+        go: 'Open',
+        act: `data-act="coClient" data-id="${c.id}"`,
+        alt: `<button class="btn sm ghost opt" data-act="cqNudge" data-id="${c.id}" data-k="flag">Message</button>`,
+      });
+    // 5. a programme or a phase about to end
+    const st = c.st || {};
+    if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)
+      add({
+        id: 'prog:' + c.id + ':' + st.progN,
+        pri: 30,
+        c,
+        tone: 'gold',
+        what: 'Programme is in its last week',
+        why: st.progN + ', week ' + st.progWk + ' of ' + st.progWeeks,
+        go: 'Plan next',
+        act: `data-act="coClientAt" data-id="${c.id}" data-t="train"`,
+      });
+    const ph = coMeta(c.id).phases,
+      now = ph && phaseNow(ph);
+    if (now && now.to <= addDays(today(), 7))
+      add({
+        id: 'phase:' + c.id + ':' + now.to,
+        pri: 28,
+        c,
+        tone: 'gold',
+        what: 'Phase "' + now.n + '" ends ' + inDate(now.to),
+        why: 'A good moment to review and agree what comes next',
+        go: 'Open',
+        act: `data-act="coClientAt" data-id="${c.id}" data-t="prog"`,
+      });
+    // an offer they turned down
+    for (const [k, r] of Object.entries(c.resp || {}))
+      if ((k === 'prog' || k === 't') && r && r.yes === false && r.d >= addDays(today(), -7))
+        add({
+          id: 'no:' + c.id + ':' + k + ':' + r.v,
+          pri: 35,
+          c,
+          tone: 'gold',
+          what: 'Declined the ' + (k === 'prog' ? 'programme' : 'targets') + ' you sent',
+          why: niceDate(r.d),
+          go: 'Message',
+          act: `data-act="chat" data-id="${c.id}"`,
+        });
+  }
+  return out.sort((a, b) => b.pri - a.pri);
+}
+/* what went well, so that getting in touch is not only about problems */
+const STREAK_MARKS = [7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
+function coWins() {
+  const out = [],
+    wk = ckWeek();
+  for (const c of clientList()) {
+    if (c.kind === 'me' || coArchived(c)) continue;
+    const st = c.st || {},
+      first = c.name.split(' ')[0],
+      add = (k, what, say) => {
+        const id = 'win:' + c.id + ':' + k;
+        if (!queueHidden(id) && !out.some(w => w.c.id === c.id)) out.push({ id, c, what, say }); // one a client: the best of them
+      };
+    const pr = (c.ev || []).find(e => e.k === 'trophy' && (daysAgo(e.d) || 0) <= 3);
+    if (pr)
+      add(
+        'pr:' + pr.d,
+        pr.s.replace(/^Finished /, ''),
+        `Saw the record${/2|3|4/.test(pr.s) ? 's' : ''} in your session, ${first}. That is real progress.`,
+      );
+    if (STREAK_MARKS.includes(st.streak))
+      add(
+        'st:' + st.streak,
+        st.streak + '-day streak',
+        `${st.streak} days in a row, ${first}. That consistency is what gets results.`,
+      );
+    if (st.plan7 >= 3 && st.sess7 >= st.plan7)
+      add('ss:' + wk, 'Every planned session done this week', `Every session done this week, ${first}. Well done.`);
+    if (st.logged7 === 7)
+      add(
+        'fd:' + wk,
+        'Food logged every day this week',
+        `Seven days out of seven logged, ${first}. That makes my job easy.`,
+      );
+  }
+  return out.slice(0, 6);
+}
+function coQueueCard(limit) {
+  const all = coQueue(),
+    q = limit ? all.slice(0, limit) : all,
+    wins = coWins().slice(0, limit ? 3 : 6);
+  const row = x => {
+    const name = x.c ? x.c.name : x.name || '';
+    return `<div class="q-row" data-q="${esc(x.id)}"><button class="q-main" ${x.act}><span class="av sm">${esc(initials(name))}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(name)}</b><span class="row small" style="gap:6px"><span class="q-dot ${x.tone || ''}"></span><span class="ell">${esc(x.what)}${x.why ? `<span class="muted"> · ${esc(x.why)}</span>` : ''}</span></span></span></button><span class="q-act">${x.alt || ''}<button class="btn sm" ${x.act}>${x.go}</button>${x.fixed ? '' : `<button class="icon-btn" data-act="cqLater" data-id="${esc(x.id)}" aria-label="Later: hide until tomorrow" title="Later">${ic('clock')}</button>`}</span></div>`;
+  };
+  return `<section class="card" id="coQueue"><div class="between"><h2>To do</h2><span class="muted small">${all.length ? all.length + ' waiting' : ''}</span></div>${
+    q.length
+      ? q.map(row).join('') +
+        (all.length > q.length
+          ? `<button class="link" data-act="tab" data-tab="${coDesk() ? 'home' : 'feed'}" style="margin-top:8px">${all.length - q.length} more</button>`
+          : '')
+      : `<p class="empty">Nothing is waiting for you. Check-ins to answer, unread messages, clients who are slipping and plans about to end show here.</p>`
+  }</section>${
+    wins.length
+      ? `<section class="card" id="coWins"><div class="between"><h2>Wins</h2><span class="muted small">Worth a word</span></div>${wins
+          .map(
+            w =>
+              `<div class="q-row"><button class="q-main" data-act="cqCheer" data-id="${esc(w.id)}" data-cid="${w.c.id}" data-say="${esc(w.say)}"><span class="av sm">${ic('trophy')}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(w.c.name)}</b><span class="small ell" style="display:block">${esc(w.what)}</span></span></button><span class="q-act"><button class="btn sm ghost opt" data-act="cqCheer" data-id="${esc(w.id)}" data-cid="${w.c.id}" data-say="${esc(w.say)}">Say well done</button><button class="icon-btn" data-act="cqLater" data-id="${esc(w.id)}" data-days="14" aria-label="Dismiss">${ic('x')}</button></span></div>`,
+          )
+          .join('')}</section>`
+      : ''
+  }`;
+}
+A.cqLater = ({ id, days }) => {
+  queueHide(id, +days || 1);
+  render();
+};
+/* open the conversation with a message written and ready to edit; nothing is sent until the coach sends it */
+function chatWith(cid, text) {
+  A.chat({ id: cid });
+  setTimeout(() => {
+    const t = $('#chT');
+    if (t && !t.value) {
+      t.value = text;
+      t.focus();
+    }
+  }, 120);
+}
+A.cqNudge = ({ id, k }) => {
+  const c = getClient(id);
+  if (!c) return;
+  const first = c.name.split(' ')[0];
+  chatWith(
+    id,
+    k === 'late'
+      ? `Hi ${first}, your check-in for this week has not come in yet. Send it over when you get a minute and I will go through it.`
+      : `Hi ${first}, just checking in. How has the week been going?`,
+  );
+};
+A.cqCheer = ({ id, cid, say }) => {
+  queueHide(id, 14);
+  chatWith(cid, say);
+};
+A.coClientAt = ({ id, t }) => {
+  A.coClient({ id });
+  A.ccTab({ t });
+};
+/* how quickly the coach answers: check-ins answered within a day, over the last four weeks */
+function coService() {
+  const from = Date.now() - 28 * 864e5,
+    rows = (CG.inbox2 || []).filter(k => k.kind !== 'self' && Date.parse(k.created_at) >= from),
+    done = rows.filter(k => k.feedback && k.feedback_at),
+    fast = done.filter(k => Date.parse(k.feedback_at) - Date.parse(k.created_at) <= 864e5);
+  return rows.length ? { of: rows.length, done: done.length, fast: fast.length } : null;
+}
+
+/* ---------- asking a client to share more: they decide ---------- */
+A.coAskShare = () => {
+  const c = getClient(CC);
+  if (!c || !c.link) return;
+  const off = SHARE_AREAS.filter(a => !(c.share && c.share[a]));
+  if (!off.length) return toast(c.name.split(' ')[0] + ' already shares everything.');
+  openSheet(
+    `${sh('Ask ' + c.name.split(' ')[0] + ' to share more')}<div class="sheet-b"><p class="small">Choose what you would like to see. They are asked in their app and can say no; nothing changes unless they agree.</p>${off.map(a => `<button class="chk" data-act="cgPageOpen" data-area="${a}" aria-pressed="false"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`).join('')}<label class="f">Why, in a line<input class="inp" id="asWhy" maxlength="120" placeholder="So I can set your calories properly" autocomplete="off"></label></div><div class="sheet-f"><button class="btn" data-act="coAskShareGo">Ask</button></div>`,
+    true,
+  );
+};
+A.coAskShareGo = async () => {
+  const c = getClient(CC),
+    areas = [...document.querySelectorAll('.sheet .chk[data-area][aria-pressed="true"]')].map(el => el.dataset.area);
+  if (!areas.length) return toast('Choose at least one.');
+  if (!(await pushAssign(c.uid, 'ask', { areas, why: ($('#asWhy').value || '').trim().slice(0, 120) }))) return;
+  cvLog(c.id, 'Asked to see ' + cgList(areas.map(a => SHARE_LABEL[a][0].toLowerCase())));
+  closeSheet();
+  renderClient();
+  toast('Asked. You will see it here if they agree.');
+};
+/* the client's side: the question, on Today with the other things from their coach */
+function cgAskCard() {
+  const a = P.offer && P.offer.ask;
+  if (!hasCoach() || !a) return '';
+  const areas = (a.areas || []).filter(x => SHARE_AREAS.includes(x) && !(CG.coach.share && CG.coach.share[x]));
+  if (!areas.length) return '';
+  return `<section class="card stack" style="border-color:var(--ember)" id="cgAsk"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>Share ${esc(cgList(areas.map(x => SHARE_LABEL[x][0].toLowerCase())))} too?</h2></div><p class="small">${a.why ? '"' + esc(a.why) + '" ' : ''}${areas
+    .map(x => SHARE_LABEL[x][0] + ': ' + SHARE_LABEL[x][1].charAt(0).toLowerCase() + SHARE_LABEL[x][1].slice(1))
+    .map(esc)
+    .join(
+      ' ',
+    )} You can switch it off again at any time under You, Your coach.</p><div class="two"><button class="btn sm ember" data-act="cgAskYes">Share</button><button class="btn sm ghost" data-act="cgAskNo">Not now</button></div></section>`;
+}
+async function cgAskAnswer(yes) {
+  const a = P.offer && P.offer.ask,
+    l = CG.coach;
+  if (!a || !l) return;
+  if (yes) {
+    const share = { ...l.share };
+    for (const x of a.areas || []) if (SHARE_AREAS.includes(x)) share[x] = true;
+    try {
+      await (await cgApi()).setShare(l.id, share);
+      l.share = share;
+      CG.sent = '';
+      CG.wkSent = {};
+    } catch (e) {
+      return toast(cgWhy(e));
+    }
+  }
+  delete P.offer.ask;
+  P.offerResp = { ...(P.offerResp || {}), ask: { v: a.v, yes: !!yes, d: today() } };
+  saveProfile();
+  lastPub = 0;
+  cgPublish();
+  render();
+  toast(yes ? 'Shared with your coach.' : 'Left as it was. Your coach will see that.');
+}
+A.cgAskYes = () => cgAskAnswer(true);
+A.cgAskNo = () => cgAskAnswer(false);
+
+/* ---------- several clients at once ---------- */
+function bulkBar() {
+  const n = CD.sel.size;
+  return n
+    ? `<div class="bulk" id="cdBulk"><b>${n} selected</b><button class="btn sm ghost" data-act="bulkMsg">${ic('chat')} Message</button><button class="btn sm ghost" data-act="bulkTag">${ic('flag')} Tag</button><button class="btn sm ghost" data-act="bulkProg">${ic('dumbbell')} Programme</button><button class="btn sm ghost" data-act="bulkArch">${ic('db')} Archive</button><button class="link" data-act="bulkClear">Clear</button></div>`
+    : '';
+}
+const bulkIds = () => [...CD.sel].filter(id => getClient(id) && id !== 'me');
+A.cdPick = ({ id }) => {
+  if (CD.sel.has(id)) CD.sel.delete(id);
+  else CD.sel.add(id);
+  const b = $('#cdBulkAt');
+  if (b) b.innerHTML = bulkBar();
+};
+A.cdPickAll = (_, el) => {
+  const rows = cdRows().map(x => x.c.id);
+  CD.sel = new Set(el.checked ? rows.filter(id => id !== 'me') : []);
+  cdRedrawRows();
+};
+A.bulkClear = () => {
+  CD.sel.clear();
+  cdRedrawRows();
+};
+A.bulkTag = () => tagSheet(bulkIds());
+A.bulkArch = () => {
+  const ids = bulkIds();
+  for (const id of ids) recOf(id).arch = true;
+  saveCO();
+  CD.sel.clear();
+  render();
+  toast(ids.length + ' archived. They are kept, and out of your list and queue.');
+};
+A.bulkMsg = () => {
+  const ids = bulkIds();
+  if (!ids.length) return;
+  openSheet(
+    `${sh('Message ' + ids.length + ' client' + (ids.length === 1 ? '' : 's'))}<div class="sheet-b"><label class="f">Your message<textarea class="inp" id="bmT" rows="5" maxlength="2000" autocapitalize="sentences" placeholder="Hi {name}, a reminder that check-ins move to Sunday from this week."></textarea></label><p class="tiny muted">Each gets it in their own conversation with you; nobody sees who else received it. Write {name} and each client sees their own first name.</p></div><div class="sheet-f"><button class="btn ember" data-act="bulkMsgGo" id="bmGo">Send to ${ids.length}</button></div>`,
+    true,
+  );
+};
+A.bulkMsgGo = async () => {
+  const text = ($('#bmT').value || '').trim();
+  if (text.length < 2) return toast('Write the message first.');
+  $('#bmGo').disabled = true;
+  let sent = 0;
+  const api = coachingOn() ? await cgApi() : null;
+  for (const id of bulkIds()) {
+    const c = getClient(id),
+      body = text.replace(/\{name\}/gi, c.name.split(' ')[0]);
+    try {
+      if (c.kind === 'live' && c.link && api) await api.send(c.link, body);
+      else {
+        const r = recOf(id);
+        r.thread = (r.thread || (c.kind === 'sample' ? threadOf(c) : legacyMsgs(r.msgs)))
+          .concat([mkMsg('c', body)])
+          .slice(-CHAT_MAX);
+        r.seen = Date.now();
+      }
+      sent++;
+    } catch (e) {}
+  }
+  saveCO();
+  if (api) await cgMsgs();
+  CD.sel.clear();
+  closeSheet();
+  render();
+  toast(
+    sent
+      ? `Sent to ${sent} client${sent === 1 ? '' : 's'}.`
+      : 'That did not send. Check your connection and try again.',
+  );
+};
+A.bulkProg = () => {
+  const ids = bulkIds();
+  if (!ids.length) return;
+  openSheet(
+    `${sh('A programme for ' + ids.length + ' client' + (ids.length === 1 ? '' : 's'))}<div class="sheet-b"><div class="list">${Object.values(
+      S.progs,
+    )
+      .concat(TEMPLATES)
+      .map(
+        p =>
+          `<button class="res" data-act="bulkProgGo" data-id="${p.id}"><span class="n">${esc(p.n)}</span><span class="k muted small">${p.days.length} days</span><span class="s" style="white-space:normal">${esc(p.about || '')}</span></button>`,
+      )
+      .join(
+        '',
+      )}</div><p class="tiny muted">A client with their own account is asked before it replaces the programme they are on.</p></div>`,
+    true,
+  );
+};
+A.bulkProgGo = async ({ id }) => {
+  const ids = bulkIds();
+  closeSheet();
+  for (const cid of ids) await assignItem(cid, 'prog', id);
+  CD.sel.clear();
+  render();
+  toast('Sent to ' + ids.length + ' client' + (ids.length === 1 ? '' : 's') + '.');
+};
+/* add several clients from a list: a name a line, with an email if there is one */
+A.cdMany = () =>
+  openSheet(
+    `${sh('Add several clients')}<div class="sheet-b"><label class="f">One client a line: a name, then an email if you have it<textarea class="inp" id="cmyT" rows="8" placeholder="Aoife Brennan, aoife@example.com\nConor Walsh"></textarea></label><p class="tiny muted">Paste from a spreadsheet: a comma or a tab between the name and the email works. ${coachingOn() ? 'With an email, an invitation is waiting for that person when they sign in to Ember with that address, and they choose what to share. Ember does not email them for you yet, so tell them to sign up. Without an email' : 'Each'} is added as a client you track yourself.</p></div><div class="sheet-f"><button class="btn" data-act="cdManyGo" id="cmyGo">Add them</button></div>`,
+    true,
+  );
+A.cdManyGo = async () => {
+  const lines = ($('#cmyT').value || '')
+    .split('\n')
+    .map(l => l.split(/[,\t;]/).map(x => x.trim()))
+    .filter(p => p[0])
+    .slice(0, 100);
+  if (!lines.length) return toast('Add at least one name.');
+  $('#cmyGo').disabled = true;
+  let invited = 0,
+    added = 0;
+  const api = coachingOn() ? await cgApi() : null,
+    me = P.coachName || 'Your coach';
+  for (const p of lines) {
+    const name = p[0].slice(0, 40),
+      mail = (p.find(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) || '').toLowerCase();
+    if (api && mail) {
+      try {
+        await api.invite(me, name, mail);
+        invited++;
+      } catch (e) {}
+      continue;
+    }
+    const id = 'm' + newId();
+    CO.clients[id] = {
+      id,
+      kind: 'manual',
+      name,
+      goal: '',
+      since: today(),
+      pf: {},
+      prog: null,
+      progAt: 0,
+      rehab: null,
+      tasks: ['train', 'protein'],
+      t: null,
+      notes: [],
+      msgs: [],
+      wts: [],
+      sess: [],
+      checks: [],
+      lifts: {},
+      st: { upd: today(), logged7: null },
+      ev: [{ d: today(), k: 'user', s: 'Joined' }],
+    };
+    added++;
+  }
+  saveCO();
+  if (invited) await cgLoad(true);
+  closeSheet();
+  render();
+  toast(
+    [invited ? invited + ' invited' : '', added ? added + ' added' : ''].filter(Boolean).join(', ') ||
+      'Nothing was added.',
+  );
+};
+
+/* ---------- one inbox: every conversation, on a computer ---------- */
+const MX = { cid: '', draft: {}, live: false, fast: 0 };
+function mxThreads() {
+  return clientList()
+    .filter(c => c.kind !== 'me' && !coArchived(c))
+    .map(c => ({ c, th: threadOf(c), n: unreadFrom(c) }))
+    .sort(
+      (a, b) =>
+        (b.n > 0) - (a.n > 0) ||
+        (b.th.length ? b.th[b.th.length - 1].ts : 0) - (a.th.length ? a.th[a.th.length - 1].ts : 0),
+    );
+}
+function mxStop() {
+  if (!MX.live) return;
+  clearInterval(MX.fast);
+  MX.live = false;
+  if (CH && CH.pane) CH = null;
+}
+function coMessagesDesk() {
+  const rows = mxThreads(),
+    cur = rows.find(x => x.c.id === MX.cid) || rows[0],
+    c = cur && cur.c;
+  if (c) MX.cid = c.id;
+  setTimeout(mxMount, 0);
+  const list = rows
+    .map(({ c: x, th, n }) => {
+      const m = th[th.length - 1];
+      return `<button class="mx-t" data-act="mxOpen" data-id="${x.id}" aria-current="${c && x.id === c.id}"><span class="av sm">${esc(initials(x.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(x.name)}</b>${m ? `<span class="tiny muted" style="margin-left:auto;white-space:nowrap">${niceDate(dkey(new Date(m.ts)))}</span>` : ''}</span><span class="small ${n ? '' : 'muted'} ell" style="display:block">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span></span>${n ? `<span class="pill bad">${n}</span>` : ''}</button>`;
+    })
+    .join('');
+  return `${cdHead('Messages', rows.filter(x => x.n).length + ' unread')}
+  <div class="mx">${rows.length ? `<div class="mx-l card">${list}</div><div class="mx-c card" id="mxConv"></div><div class="mx-s stack">${c ? `<section class="card stack"><div class="between"><h2>${esc(c.name)}</h2><button class="link" data-act="coClient" data-id="${c.id}">Open</button></div><div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${tagPills(c)}</div>${(a => (a.length ? `<p class="small" style="color:var(--bad)">${esc(a.join(' · '))}</p>` : ''))(alertsFor(c.st))}${coMeta(c.id).pin ? `<p class="small" style="white-space:pre-wrap">${esc(coMeta(c.id).pin)}</p>` : ''}</section>${cvWeekTiles(c, cvData(c))}` : ''}</div>` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p></section>`}</div>`;
+}
+/* the conversation is drawn into the middle pane after the page is; what was being typed is kept */
+function mxMount() {
+  const box = $('#mxConv'),
+    c = getClient(MX.cid);
+  if (!box || !c || S.tab !== 'msgs') return;
+  CH = { side: 'coach', cid: c.id, as: 'c', pane: true };
+  box.innerHTML = chatInner(true, c, true);
+  SEG.chatAs = v => {
+    CH.as = v;
+    $('#chT').placeholder = v === 'u' ? 'Type what they said' : 'Write a message';
+  };
+  const t = $('#chT');
+  t.value = MX.draft[c.id] || '';
+  t.addEventListener('input', () => (MX.draft[c.id] = t.value));
+  if (!MX.live) {
+    MX.live = true;
+    MX.fast = coachingOn() ? setInterval(cgMsgs, 5000) : 0;
+  }
+  chatSeen();
+  renderChat();
+}
+A.mxOpen = ({ id }) => {
+  MX.cid = id;
+  render();
+};
+
+/* ---------- the command bar: find a client, go somewhere, do something ---------- */
+const CK = { open: false, i: 0, items: [] };
+const CK_GO = [
+  ['home', 'Dashboard', 'home'],
+  ['clients', 'Clients', 'users'],
+  ['inbox', 'Check-ins', 'edit'],
+  ['msgs', 'Messages', 'chat'],
+  ['library', 'Library', 'book'],
+  ['feed', 'Activity', 'pulse'],
+];
+const CK_DO = [
+  ['coAdd', 'Add a client', 'plus'],
+  ['cdMany', 'Add several clients', 'plus'],
+  ['cgInvite', 'Invite a client', 'link'],
+  ['coAll', 'Message everyone', 'send'],
+  ['cfForms', 'Forms', 'pen'],
+  ['coVault', 'Vault', 'db'],
+  ['coMenu', 'Recipes and menu', 'fork'],
+  ['cgPage', 'Your page', 'flag'],
+  ['progNew', 'Write a programme', 'edit'],
+  ['progAI', 'Build a programme with Ember AI', 'spark'],
+  ['ckKeys', 'Keyboard shortcuts', 'bolt'],
+];
+function ckFind(q) {
+  const s = q.trim().toLowerCase(),
+    out = [],
+    cs = clientList().filter(c => c.kind !== 'me'),
+    verb = /^(message|msg|text|write to|chat with)\s+/.exec(s),
+    name = verb ? s.slice(verb[0].length) : s;
+  for (const c of cs) {
+    if (name && !c.name.toLowerCase().includes(name) && !coTagsOf(c).some(t => t.toLowerCase().includes(name)))
+      continue;
+    if (verb) out.push({ icon: 'chat', t: 'Message ' + c.name, s: '', act: 'chat', d: { id: c.id } });
+    else {
+      out.push({
+        icon: 'user',
+        t: c.name,
+        s: coArchived(c) ? 'Archived' : c.st.progN || 'Client',
+        act: 'coClient',
+        d: { id: c.id },
+      });
+      if (s.length > 1) out.push({ icon: 'chat', t: 'Message ' + c.name, s: '', act: 'chat', d: { id: c.id } });
+    }
+  }
+  if (!verb) {
+    for (const [tab, l, icon] of CK_GO)
+      if (
+        (!s || l.toLowerCase().includes(s)) &&
+        (coachingOn() || (tab !== 'inbox' && tab !== 'msgs') || tab === 'msgs')
+      )
+        out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
+    for (const [act, l, icon] of CK_DO)
+      if (
+        (!s || l.toLowerCase().includes(s)) &&
+        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|cgPage)$/.test(act))
+      )
+        out.push({ icon, t: l, s: 'Do', act, d: {} });
+    // what the coach wrote: notes, and what was said in a conversation
+    if (s.length > 2)
+      for (const c of cs) {
+        const n = (c.notes || []).find(x => x.t.toLowerCase().includes(s));
+        if (n)
+          out.push({
+            icon: 'pen',
+            t: n.t.slice(0, 70),
+            s: 'Note on ' + c.name,
+            act: 'coClientAt',
+            d: { id: c.id, t: 'notes' },
+          });
+        const m = threadOf(c)
+          .reverse()
+          .find(x => x.t.toLowerCase().includes(s));
+        if (m)
+          out.push({
+            icon: 'chat',
+            t: m.t.slice(0, 70),
+            s: (m.f === 'c' ? 'You to ' : 'From ') + c.name,
+            act: 'chat',
+            d: { id: c.id },
+          });
+      }
+  }
+  // nothing typed yet: where to go first, then a few clients, then what can be done
+  if (!s)
+    return out
+      .filter(x => x.act === 'tab')
+      .concat(
+        out.filter(x => x.act === 'coClient').slice(0, 5),
+        out.filter(x => x.s === 'Do'),
+      )
+      .slice(0, 16);
+  return out.slice(0, 12);
+}
+function ckDraw() {
+  const box = $('#ckList');
+  if (!box) return;
+  CK.items = ckFind($('#ckQ').value);
+  CK.i = clamp(CK.i, 0, Math.max(0, CK.items.length - 1));
+  box.innerHTML = CK.items.length
+    ? CK.items
+        .map(
+          (x, i) =>
+            `<button class="ck-i" data-act="ckRun" data-i="${i}" aria-selected="${i === CK.i}">${ic(x.icon)}<span class="grow ell">${esc(x.t)}</span><span class="tiny muted">${esc(x.s)}</span></button>`,
+        )
+        .join('')
+    : `<p class="empty">Nothing matches that.</p>`;
+}
+function ckClose() {
+  const el = $('#cmdk');
+  if (el) el.remove();
+  CK.open = false;
+}
+A.cmdk = () => {
+  if (CK.open) return ckClose();
+  if (!isCoach()) return;
+  CK.open = true;
+  CK.i = 0;
+  const el = document.createElement('div');
+  el.id = 'cmdk';
+  el.className = 'cmdk';
+  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="Find a client, go somewhere, or type message and a name" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
+  document.body.appendChild(el);
+  el.addEventListener('mousedown', e => e.target === el && ckClose());
+  const q = $('#ckQ');
+  q.addEventListener('input', () => {
+    CK.i = 0;
+    ckDraw();
+  });
+  q.focus();
+  ckDraw();
+};
+A.ckRun = ({ i }) => {
+  const x = CK.items[+i];
+  ckClose();
+  if (x && A[x.act]) A[x.act](x.d);
+};
+A.ckKeys = () =>
+  openSheet(
+    `${sh('Keyboard shortcuts')}<div class="sheet-b"><table class="mini keys">${[
+      ['Ctrl K, or /', 'Search and commands'],
+      ['G then D', 'Dashboard'],
+      ['G then C', 'Clients'],
+      ['G then I', 'Check-ins'],
+      ['G then M', 'Messages'],
+      ['G then L', 'Library'],
+      ['J and K', 'Next and previous client, with a client open'],
+      ['M', 'Message the client who is open'],
+      ['Esc', 'Close what is open'],
+      ['?', 'This list'],
+    ]
+      .map(([k, l]) => `<tr><td><kbd>${k}</kbd></td><td>${l}</td></tr>`)
+      .join('')}</table><p class="tiny muted">On a Mac, Cmd K works as well as Ctrl K.</p></div>`,
+  );
+let ckG = 0;
+document.addEventListener(
+  'keydown',
+  e => {
+    if (!S.ready || !isCoach() || isNative()) return;
+    const k = e.key,
+      el = /** @type {HTMLElement} */ (e.target),
+      typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+    if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'k') {
+      e.preventDefault();
+      return A.cmdk();
+    }
+    if (CK.open) {
+      if (k === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        return ckClose();
+      }
+      if (k === 'ArrowDown' || k === 'ArrowUp') {
+        e.preventDefault();
+        CK.i = clamp(CK.i + (k === 'ArrowDown' ? 1 : -1), 0, Math.max(0, CK.items.length - 1));
+        ckDraw();
+        const on = $('#ckList [aria-selected="true"]');
+        if (on) on.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (k === 'Enter') {
+        e.preventDefault();
+        return A.ckRun({ i: CK.i });
+      }
+      return;
+    }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey || !coDesk()) return;
+    if (k === '/') {
+      e.preventDefault();
+      return A.cmdk();
+    }
+    if (k === '?') return void (!sheets.some(s => s.querySelector('.keys')) && A.ckKeys());
+    const open = !!$('#ccBody');
+    if (Date.now() - ckG < 1200) {
+      ckG = 0;
+      const tab = { d: 'home', c: 'clients', i: 'inbox', m: 'msgs', l: 'library', a: 'feed' }[k.toLowerCase()];
+      if (tab && (tab !== 'inbox' || coachingOn())) {
+        closeAll();
+        A.tab({ tab });
+      }
+      return;
+    }
+    if (k.toLowerCase() === 'g' && !sheets.some(s => !s.classList.contains('pg'))) return void (ckG = Date.now());
+    if (open && sheets.length === 1 && (k === 'j' || k === 'k')) {
+      const ids = cdRows().map(x => x.c.id),
+        at = ids.indexOf(CC),
+        next = ids[at + (k === 'j' ? 1 : -1)];
+      if (next) A.coClient({ id: next });
+      return;
+    }
+    if (open && sheets.length === 1 && k === 'm') {
+      e.preventDefault();
+      A.chat({ id: CC });
+    }
+  },
+  true,
+);

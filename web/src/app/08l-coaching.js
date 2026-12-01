@@ -228,6 +228,12 @@ function cgOffers(a, seen) {
     seen[k] = a[k].v;
     changed = true;
   }
+  // the coach asks to see more: a question to answer, never a change (08r-desk.js)
+  if (a.ask && a.ask.v > (seen.ask || 0)) {
+    P.offer.ask = { areas: (a.ask.areas || []).slice(0, 4), why: String(a.ask.why || '').slice(0, 120), v: a.ask.v };
+    seen.ask = a.ask.v;
+    changed = true;
+  }
   return changed;
 }
 /* a set of targets in words: 2,200 kcal a day, 150 g protein, 60 g fat… */
@@ -275,6 +281,7 @@ function cgOfferCard() {
     out.push(
       `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${esc(e.t)}</h2></div><p class="small">${longDate(e.d)}${e.tm ? ' at ' + e.tm : ''}${e.min ? ', ' + e.min + ' minutes' : ''}. Add it to your calendar?</p><div class="two"><button class="btn sm ember" data-act="cgEvYes" data-id="${e.id}">Add to my calendar</button><button class="btn sm ghost" data-act="cgEvNo" data-id="${e.id}">Not for me</button></div></section>`,
     );
+  out.push(cgAskCard());
   return out.join('');
 }
 /* a call or an event the coach suggests: added to the calendar only if the client says so */
@@ -663,7 +670,7 @@ function cgClientNote(c) {
         `${k === 'prog' ? 'The programme you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
     )
     .join(' ');
-  return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}</p>${c.view ? `<button class="btn sm ghost" data-act="coViewAs" style="align-self:flex-start">${ic('search')} See their app</button>` : ''}</div>`;
+  return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${niceDate(r.d).toLowerCase()}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;
 }
 
 /* ---------- see their app: the client's own screens, from the copy they share, read-only ---------- */

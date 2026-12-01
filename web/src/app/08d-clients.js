@@ -242,7 +242,10 @@ let CC = null,
 /* a wide screen in coach view: the list stays on the left and whatever is opened shows on the right */
 const deskWide = () => document.body.classList.contains('desk') && matchMedia('(min-width: 1000px)').matches;
 A.coClient = ({ id }) => {
-  if (CC !== id) CT = 'over';
+  if (CC !== id) {
+    CT = 'over';
+    cvReset();
+  }
   const page = coDesk(); // on a computer a client is a page of the workspace, not a sheet over it
   if (deskWide() || page) closeAll(); // one client at a time
   CC = id;
@@ -291,116 +294,12 @@ function renderClient() {
   const b = $('#ccBody'),
     c = getClient(CC);
   if (!b || !c) return;
-  const st = c.st,
-    al = alertsFor(st),
-    a = adher(st),
-    rec = CO.clients[c.id] || {},
-    own = c.kind === 'manual' || c.kind === 'sample',
-    first = c.name.split(' ')[0];
   $('#ccName').textContent = c.name;
-  const tabs = [
-    ['over', 'Overview'],
-    ['plan', 'Plan'],
-  ].concat(c.kind === 'live' ? [] : [['sess', 'Sessions']], [
-    ['photos', 'Photos'],
-    ['notes', 'Notes'],
-  ]);
-  if (!tabs.some(t => t[0] === CT)) CT = 'over';
-  const head = `<div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${st.streak ? `<span class="pill">${st.streak}-day streak</span>` : ''}</div><div class="seg">${tabs.map(([k, l]) => `<button data-act="ccTab" data-t="${k}" aria-pressed="${CT === k}">${l}</button>`).join('')}</div>`;
-  let body = '';
-  if (CT === 'over') {
-    const sg = v => (v == null ? '' : (v > 0 ? '+' : '') + v + ' kg in a month'),
-      wts =
-        c.kind === 'me'
-          ? trendSeries()
-              .slice(-12)
-              .map(w => ({ d: w.d, v: r1(w.t) }))
-          : ((c.kind === 'live' && c.view && c.view.profile.wts) || rec.wts || [])
-              .slice(-12)
-              .map(w => ({ d: w.d, v: w.kg }));
-    body = `${cgClientNote(c)}${cgClientCheckins(c)}${cgClientEngage(c)}${al.length ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>${esc(al.join('. '))}.</span></div>${c.kind !== 'me' && AI.sample ? `<button class="btn sm ghost" data-act="coBriefDraft" style="align-self:flex-start">${ic('spark')} Draft a message about this</button>` : ''}` : ''}
-      <div class="stat4"><div class="stat"><div class="num">${a == null ? 'n/a' : a + '%'}</div><span>${st.plan7 ? st.sess7 + ' of ' + st.plan7 + ' sessions in 7 days' : 'No sessions planned'}</span></div><div class="stat"><div class="num">${st.ready == null ? 'n/a' : st.ready}</div><span>Recovery score</span></div>
-        <div class="stat"><div class="num">${st.kg == null ? 'n/a' : st.kg + ' kg'}</div><span>${sg(st.kg30) || 'Weight'}</span></div><div class="stat"><div class="num">${st.kcalAvg ? fmt(st.kcalAvg) : 'n/a'}</div><span>${st.kcalAvg ? 'kcal a day against ' + fmt(st.kcalT || 0) + (st.protAvg ? ', protein ' + st.protAvg + ' of ' + (st.protT || 0) + ' g' : '') : 'No food data this week'}</span></div></div>
-      <section class="card stack"><div class="between"><h2>Weight</h2>${own ? `<button class="btn sm ghost" data-act="coWeigh">${ic('plus')} Weigh-in</button>` : ''}</div>${miniLine(wts, 'Weight over time') || `<p class="small muted">${wts.length ? 'One weigh-in so far: ' + wts[0].v + ' kg.' : 'No weigh-ins yet.'}</p>`}</section>
-      ${
-        (c.ev || []).length
-          ? `<section class="card"><h2>Recent activity</h2>${c.ev
-              .slice(0, 6)
-              .map(
-                e =>
-                  `<div class="entry" style="cursor:default"><span class="n" style="white-space:normal;font-weight:500">${esc(e.s)}</span><span class="k"></span><span class="s">${niceDate(e.d)}</span></div>`,
-              )
-              .join('')}</section>`
-          : ''
-      }
-      ${c.kind === 'me' ? `<button class="btn ghost" data-act="modeToggle">${ic('swap')} Open my own view</button>` : ''}`;
-  } else if (CT === 'plan') {
-    const tasks =
-        c.kind === 'me'
-          ? P.tasks.map(t => (t.auto ? TASK_AUTO[t.auto][0] : t.t))
-          : (rec.tasks || []).map(k => (TASK_AUTO[k] ? TASK_AUTO[k][0] : k)),
-      tg = c.kind === 'me' ? P.t : rec.t,
-      nx = own && rec.prog ? rec.prog.days[(rec.progAt || 0) % rec.prog.days.length] : null,
-      rp = own && rec.rehab ? rehabPlan(rec.rehab.id) : null;
-    body = `<section class="card stack"><div class="between"><h2>Program</h2><button class="link" data-act="coPick" data-what="prog">${st.progN ? 'Change' : 'Assign'}</button></div><p class="small ${st.progN ? '' : 'muted'}">${st.progN ? esc(st.progN) + ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : 'Nothing assigned yet.'}</p>
-        ${nx ? `<p class="small">Next: <b>${esc(nx.n)}</b>${nx.focus ? ' · ' + esc(nx.focus) : ''}</p><button class="btn ember" data-act="coStart">${ic('play', 'fill')} Run this session with ${esc(first)}</button><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="coEditProg">Edit for ${esc(first)}</button><button class="link" data-act="coCopyPlan">Copy plan as text</button></div>` : ''}</section>
-      <section class="card stack"><div class="between"><h2>Rehab</h2><button class="link" data-act="coPick" data-what="rehab">${st.rehabN ? 'Change' : 'Assign'}</button></div><p class="small ${st.rehabN ? '' : 'muted'}">${st.rehabN ? esc(st.rehabN) + ' · phase ' + st.rehabPh + (rp ? ' of ' + rp.phases.length + ': ' + esc(rp.phases[rec.rehab.phase].n) : '') + (st.pain != null ? ' · last pain score ' + st.pain + '/10' : '') : 'No rehab plan.'}</p>
-        ${rp ? `<button class="btn" data-act="coRehabGo">${ic('play', 'fill')} Run the rehab session</button><div class="row" style="gap:16px;flex-wrap:wrap">${rec.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="coRehabPhase" data-n="1">Move to phase ${rec.rehab.phase + 2}</button>` : ''}${rec.rehab.phase > 0 ? `<button class="link" data-act="coRehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="coRehabPhase" data-n="0" style="color:var(--muted)">End rehab</button></div>` : ''}</section>
-      <section class="card stack"><div class="between"><h2>Daily tasks</h2><button class="link" data-act="coTasks">Set</button></div><p class="small ${tasks.length ? '' : 'muted'}">${tasks.length ? esc(tasks.join(' · ')) : 'None set.'}${c.kind === 'me' && st.tasksTot ? ' Today: ' + st.tasksDone + ' of ' + st.tasksTot + '.' : ''}</p></section>
-      ${cgPhasesCard(c)}${cgCkPlanCard(c)}${cgListCards(c)}${payClientCard(c)}<section class="card stack"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">Set</button></div><p class="small ${tg ? '' : 'muted'}">${tg ? (c.kind === 'live' ? esc(tgWords(tg)) : fmt(tg.k) + ' kcal · ' + tg.p + ' g protein') : 'None set.'}</p></section>`;
-  } else if (CT === 'sess') {
-    const ss = c.kind === 'me' ? TR.sess : rec.sess || [],
-      lf = c.kind === 'me' ? TR.lifts : rec.lifts || {},
-      prs = Object.entries(lf)
-        .filter(([id, L]) => L.pr && isLift(id))
-        .sort((x, y) => y[1].pr - x[1].pr)
-        .slice(0, 6);
-    body = `${own ? `<div class="two"><button class="btn sm ghost" data-act="coQuick">${ic('play', 'fill')} Quick session</button><button class="btn sm ghost" data-act="coLogSess">${ic('edit')} Add one by hand</button></div>` : ''}
-      <section class="card"><h2>Sessions</h2>${
-        ss.length
-          ? ss
-              .slice(0, 14)
-              .map(
-                (s, k) =>
-                  `<button class="entry" data-act="${c.kind === 'me' ? 'sessView' : 'coSess'}" data-id="${c.kind === 'me' ? s.id : k}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur} min</span><span class="s">${niceDate(s.d)}${s.sets ? ' · ' + s.sets + ' sets' : ''}${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`,
-              )
-              .join('')
-          : `<p class="empty">No sessions logged yet.</p>`
-      }</section>
-      <section class="card"><h2>Strongest lifts</h2>${prs.length ? prs.map(([id, L]) => `<div class="entry" style="cursor:default"><span class="n">${esc(exn(id))}</span><span class="k">${r0(L.pr)} kg</span><span class="s">Estimated one-rep max${L.last && L.last[0] ? ' · last ' + L.last[0][0] + ' kg × ' + L.last[0][1] : ''}</span></div>`).join('') : `<p class="empty">Records appear once weighted sets are logged.</p>`}</section>`;
-  } else if (CT === 'photos') {
-    body = clientPhotos(c);
-  } else {
-    const log = (c.notes || [])
-        .map(n => ({ ...n, w: 'Note' }))
-        .sort((x, y) => (x.d < y.d ? 1 : -1))
-        .slice(0, 10),
-      cks = rec.checks || [],
-      th = threadOf(c),
-      lm = th[th.length - 1],
-      un = unreadFrom(c);
-    body = `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')}<span class="grow" style="min-width:0"><b>${un ? un + ' unread from ' + esc(first) : 'Messages'}</b><small class="ell">${lm ? esc((lm.f === 'c' ? 'You: ' : first + ': ') + lm.t) : 'Start the thread with ' + esc(c.kind === 'me' ? 'yourself' : first)}</small></span>${un ? `<span class="pill bad">${un}</span>` : ic('chev-r')}</button>
-      <section class="card stack"><h2>Private notes</h2><textarea class="inp" id="ccMsg" style="min-height:72px" placeholder="Only you see these"></textarea>
-        <button class="btn sm" data-act="coSend" data-as="note" style="align-self:flex-start">Save note</button>
-        ${log.map(m => `<div class="entry" style="cursor:default"><span class="n" style="white-space:normal;font-weight:500">${esc(m.t)}</span><span class="k"></span><span class="s">${niceDate(m.d)}</span></div>`).join('')}</section>
-      ${
-        own
-          ? `<section class="card stack"><div class="between"><h2>Check-ins</h2><button class="btn sm ghost" data-act="coCheckin">${ic('plus')} Log one</button></div>${
-              cks.length
-                ? cks
-                    .slice(0, 8)
-                    .map(
-                      k =>
-                        `<div class="entry" style="cursor:default"><span class="n" style="white-space:normal;font-weight:500">${esc([k.sess != null ? k.sess + ' sessions on their own' : '', k.kg != null ? k.kg + ' kg' : '', k.ready != null ? 'recovery ' + k.ready : '', k.pain != null ? 'pain ' + k.pain + '/10' : '', k.kcal != null ? fmt(k.kcal) + ' kcal a day' : ''].filter(Boolean).join(' · ') || 'Check-in')}</span><span class="k"></span><span class="s" style="white-space:normal">${niceDate(k.d)}${k.note ? ' · ' + esc(k.note) : ''}</span></div>`,
-                    )
-                    .join('')
-                : `<p class="small muted">Log what ${esc(first)} tells you each week: sessions done alone, weight, how they feel.</p>`
-            }</section>
-      <button class="btn ghost" data-act="coRemove">${ic('trash')} Remove ${esc(first)}</button>`
-          : ''
-      }`;
-  }
-  b.innerHTML = head + body;
+  if (!cvTabs(c).some(t => t[0] === CT)) CT = 'over';
+  b.innerHTML = cvHead(c) + cvBody(c, CT);
+  // the open section stays in sight when the strip of sections is wider than a phone
+  const on = b.querySelector('.ctabs [aria-selected="true"]');
+  if (on) on.parentElement.scrollLeft = Math.max(0, on.offsetLeft - 60);
 }
 
 /* ---------- running the client's plan ---------- */

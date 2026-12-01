@@ -548,7 +548,7 @@ async function cgCkLoad(c) {
   } catch (e) {}
 }
 const ckLabel = k => (k.kind === 'consult' ? 'Consultation' : (k.title || 'Check-in') + ', week of ' + wkDate(k.week));
-function cgClientCheckins(c) {
+function cgClientCheckins(c, n = 6) {
   if (c.kind !== 'live' || !c.link) return '';
   const list = (CG.ck || {})[c.link];
   if (list === undefined) {
@@ -557,7 +557,7 @@ function cgClientCheckins(c) {
   }
   if (!list.length) return '';
   return `<section class="card"><h2>Check-ins and forms</h2>${list
-    .slice(0, 6)
+    .slice(0, n)
     .map(
       k =>
         `<button class="entry" data-act="cgCkOpen" data-id="${k.id}"><span class="n">${esc(ckLabel(k))}</span><span class="k">${k.feedback || k.kind === 'self' ? '' : '<span class="pill gold">To answer</span>'}</span><span class="s" style="white-space:normal">${esc(((k.answers.find(a => a.a.length > 3) || k.answers.find(a => a.a) || {}).a || '').slice(0, 110))}</span></button>`,
