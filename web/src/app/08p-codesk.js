@@ -42,6 +42,7 @@ function coSidebar() {
     ${tool('coVault', 'db', 'Vault')}
     ${tool('coMenu', 'fork', 'Recipes and menu')}
     ${tool('coAll', 'send', 'Message everyone')}
+    ${tool('coRules', 'bolt', 'Automations')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
     ${PAY.srv && PAY.srv.set_up ? tool('payHome', 'card', 'Payments') : ''}`
@@ -75,7 +76,7 @@ function coDashboard() {
   <div class="dash-stats">${stat(cs.filter(c => c.kind !== 'me').length, 'Clients', 'clients')}${stat(ad.length ? r0(ad.reduce((a, b) => a + b, 0) / ad.length) + '%' : 'n/a', 'Sessions done, 7 days', 'clients')}${stat(flagged.length, 'Need a look', 'clients')}${coachingOn() ? stat(due, 'Check-ins to answer', 'inbox') : ''}${stat(cdUnread(), 'Unread conversations', 'msgs')}${PAY.srv && PAY.srv.set_up ? `<button class="stat" data-act="payHome"><div class="num">${paying}</div><span>Paying by subscription</span></button>` : ''}</div>
   ${WK ? `<section class="card stack" style="border-color:var(--ember)"><div class="between"><b>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</b><span class="pill gold">In progress</span></div><div class="row" style="gap:10px"><button class="btn sm ember" data-act="wkResume">Resume</button></div></section>` : ''}
   <div class="dash">
-    <div class="stack">${coQueueCard()}</div>
+    <div class="stack">${coBriefCard()}${coQueueCard()}</div>
     <div class="stack">
       ${cgApplicationsCard()}${cgInvitesCard()}${coPhasesCard()}
       ${sv ? `<section class="card stack" id="cdService"><h2>Your replies</h2><div><div class="between small"><span>Check-ins answered within a day</span><b class="tn">${sv.fast} of ${sv.of}</b></div><div class="bar ${sv.fast / sv.of >= 0.8 ? 'good' : ''}" style="margin-top:4px"><i style="width:${Math.round((sv.fast / sv.of) * 100)}%"></i></div></div><p class="tiny muted">The last four weeks. ${sv.of - sv.done ? sv.of - sv.done + ' still waiting for you.' : 'None waiting.'}</p></section>` : ''}

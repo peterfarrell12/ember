@@ -213,6 +213,61 @@ Reply with only JSON: {"text": the message}
 Client: ${v.name}. Goal: ${v.p1}. Sessions in the last 7 days: ${v.p2} of ${v.p3} planned on "${v.p4}". Food logged ${v.p5} of 7 days, averaging ${v.p6} kcal against ${v.p7}. Weight trend ${v.p8} kg. Recovery score ${v.p9}. Flags: ${v.p10}.
 Recent messages, oldest first:\n${v.p11}`,
   },
+  // The coach's day in a few lines, from what their clients share. It prepares; the coach decides and sends.
+  coach_brief: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    vars: ['day', 'clients'],
+    build: v =>
+      `You help a coach start their day. From the notes on their clients below, write three to five short lines on what most needs them today: who is waiting on a reply, who is slipping and why, and who has earned a word of praise. Name the clients. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or mention its absence. No medical advice, no diagnosis, no emoji, no markdown.
+Reply with only JSON: {"lines": [each line as a string]}
+Today is ${v.day}.
+Clients, one on each line:
+${v.clients}`,
+  },
+  // What a coach should have in mind before talking to one client: a short reading of their last weeks.
+  client_brief: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    vars: ['name', 'goal', 'weeks', 'notes', 'last'],
+    build: v =>
+      `You help a coach prepare to talk to a client. From the last weeks of this client's figures, the coach's own notes and the client's last check-in, write what the coach should have in mind. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or comment on its absence. No medical advice, no diagnosis, no emoji, no markdown.
+Reply with only JSON: {"summary": two or three sentences on how the last weeks have gone, "wins": [up to three short things that went well], "stuck": [up to three short things that are not moving], "ask": [up to three questions worth asking them]}
+Client: ${v.name}. Goal: ${v.goal}.
+Weekly figures, oldest first:
+${v.weeks}
+The coach's own notes:
+${v.notes}
+Their last check-in:
+${v.last}`,
+  },
+  // Turns a coach's question about their clients into a filter the app applies itself. No client data is sent:
+  // only the question. The app works out who matches from what it already holds.
+  coach_find: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    vars: ['question'],
+    build: v =>
+      `A coach is asking which of their clients match something. Turn the question into one filter. You are not given any client data and must not invent any.
+Fields you can filter on:
+- "logged7": days of food logged in the last 7 (0 to 7)
+- "kcalPct": average calories as a percentage of their target
+- "protPct": average protein as a percentage of their target
+- "sess7": training sessions done in the last 7 days
+- "adher": sessions done as a percentage of sessions planned
+- "kg30": change in weight over a month, in kg (negative is down)
+- "idle": days since they last did anything in the app
+- "unread": messages from them the coach has not read
+- "waiting": check-ins from them waiting for the coach's reply
+- "late": 1 if their check-in is late, otherwise 0
+- "stalled": 1 if their weight has held for three weeks, otherwise 0
+- "streak": their current streak in days
+Reply with only JSON: {"field": one of the field names above, "op": "lt" or "gt" or "eq", "value": a number, "words": the filter in plain words, starting with "Clients"} or, if the question cannot be answered with one of these fields, {"field": "none", "words": one sentence saying what can be asked instead}
+The question: ${v.question}`,
+  },
   // New in the web app: a coach's reading of a client's weekly check-in, with a reply the coach edits before sending.
   checkin_read: {
     tier: 'default',

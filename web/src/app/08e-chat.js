@@ -231,10 +231,10 @@ A.chatDraft = async () => {
           p9: st.ready ?? 'not checked in',
           p10: alertsFor(st).join('; ') || 'none',
           p11:
-            threadOf(c)
+            (threadOf(c)
               .slice(-6)
               .map(m => (m.f === 'c' ? 'Coach: ' : 'Client: ') + m.t)
-              .join('\n') || 'none',
+              .join('\n') || 'none') + coTone(),
         },
       ],
       { cache: false },

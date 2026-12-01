@@ -255,6 +255,20 @@ function coQueue() {
           act: `data-act="chat" data-id="${c.id}"`,
         });
   }
+  // what the coach's own rules have prepared and are waiting to be told to send
+  for (const p of rulesPending().filter(x => x.r.ask))
+    out.push({
+      id: 'rule:' + p.key,
+      pri: 50,
+      c: p.c,
+      tone: 'gold',
+      what: RULE_KINDS[p.r.when].n + ': your message is ready',
+      why: p.text.slice(0, 90),
+      go: 'Send',
+      act: `data-act="ruleDo" data-key="${esc(p.key)}"`,
+      alt: `<button class="btn sm ghost opt" data-act="ruleEdit" data-key="${esc(p.key)}">Change</button><button class="btn sm ghost" data-act="ruleSkip" data-key="${esc(p.key)}">Skip</button>`,
+      fixed: true,
+    });
   return out.sort((a, b) => b.pri - a.pri);
 }
 /* what went well, so that getting in touch is not only about problems */
@@ -664,14 +678,22 @@ const CK_DO = [
   ['cgPage', 'Your page', 'flag'],
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
+  ['coRules', 'Automations', 'bolt'],
+  ['snips', 'Saved replies', 'book'],
+  ['coHours', 'When you reply', 'clock'],
+  ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
 ];
 function ckFind(q) {
   const s = q.trim().toLowerCase(),
     out = [],
     cs = clientList().filter(c => c.kind !== 'me'),
+    asks = AI.sample && s.length > 8 && (/^(who|whose|which|show|find|list|anyone|clients)\b/.test(s) || /\?$/.test(s)),
     verb = /^(message|msg|text|write to|chat with)\s+/.exec(s),
     name = verb ? s.slice(verb[0].length) : s;
+  // a question about the whole list goes to Ember AI, which answers with a filter the app applies itself
+  if (asks)
+    out.push({ icon: 'spark', t: 'Ask: ' + q.trim().slice(0, 70), s: 'Ember AI', act: 'coAsk', d: { q: q.trim() } });
   for (const c of cs) {
     if (name && !c.name.toLowerCase().includes(name) && !coTagsOf(c).some(t => t.toLowerCase().includes(name)))
       continue;
@@ -763,7 +785,7 @@ A.cmdk = () => {
   const el = document.createElement('div');
   el.id = 'cmdk';
   el.className = 'cmdk';
-  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="Find a client, go somewhere, or type message and a name" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
+  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="Find a client, go somewhere, or ask: who has missed protein this week?" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
   document.body.appendChild(el);
   el.addEventListener('mousedown', e => e.target === el && ckClose());
   const q = $('#ckQ');

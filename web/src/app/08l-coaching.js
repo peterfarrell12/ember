@@ -91,6 +91,7 @@ async function cgLoad(force) {
       for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
       await outboxLoad(); // messages written for later
+      rulesRun(); // the coach's own rules that send without asking
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);

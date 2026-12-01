@@ -660,7 +660,7 @@ A.cgCkDraft = async () => {
             .map(([l, v]) => l + ': ' + v)
             .join('; ') || 'none shared',
         answers: k.answers.map(a => a.q + '\n' + (a.a || '(no answer)')).join('\n\n'),
-        last: prev ? prev.feedback.slice(0, 600) : '',
+        last: (prev ? prev.feedback.slice(0, 600) : '') + coTone(),
       },
     ]);
     if (!$('#ckSum')) return;

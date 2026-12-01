@@ -660,7 +660,7 @@ function cvNotes(c, D) {
     log = (D.rec.log || []).slice(0, 20);
   return `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')}<span class="grow" style="min-width:0"><b>${un ? un + ' unread from ' + esc(D.first) : 'Messages'}</b><small class="ell">${lm ? esc((lm.f === 'c' ? 'You: ' : D.first + ': ') + lm.t) : 'Start the thread with ' + esc(D.me ? 'yourself' : D.first)}</small></span>${un ? `<span class="pill bad">${un}</span>` : ic('chev-r')}</button>
       <section class="card stack"><h2>Private notes</h2><textarea class="inp" id="ccMsg" style="min-height:72px" placeholder="Only you see these"></textarea>
-        <button class="btn sm" data-act="coSend" data-as="note" style="align-self:flex-start">Save note</button>
+        <div class="row" style="gap:8px"><button class="btn sm" data-act="coSend" data-as="note">Save note</button>${dictBtn('#ccMsg')}</div>
         ${notes.map((m, i) => `<div class="entry" style="cursor:default"><span class="n" style="white-space:pre-wrap;font-weight:500">${esc(m.t)}</span><span class="k">${D.me ? '' : `<button class="link" data-act="cvPin" data-i="${i}">${D.rec.pin === m.t ? 'Pinned' : 'Pin'}</button>`}</span><span class="s">${niceDate(m.d)}</span></div>`).join('')}</section>
       ${
         D.me
@@ -709,7 +709,7 @@ function cvHead(c) {
     un = unreadFrom(c),
     live = c.kind === 'live' && c.link;
   return `<div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${st.streak ? `<span class="pill">${st.streak}-day streak</span>` : ''}${c.kind === 'me' ? '' : tagPills(c) + `<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>`}${coArchived(c) ? '<span class="pill">Archived</span>' : ''}</div>
-    <div class="cv-qa"><button class="btn sm ${un ? 'ember' : 'ghost'}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button><button class="btn sm ghost" data-act="coTargets">${ic('fork')} Targets</button><button class="btn sm ghost" data-act="coPick" data-what="prog">${ic('dumbbell')} Programme</button>${live ? `<button class="btn sm ghost" data-act="coEv">${ic('clock')} Call</button>` : ''}${c.kind === 'manual' || c.kind === 'sample' ? `<button class="btn sm ghost" data-act="coWeigh">${ic('scale')} Weigh-in</button><button class="btn sm ghost" data-act="coCheckin">${ic('edit')} Check-in</button>` : ''}</div>
+    <div class="cv-qa"><button class="btn sm ${un ? 'ember' : 'ghost'}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample && c.kind !== 'me' ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="coTargets">${ic('fork')} Targets</button><button class="btn sm ghost" data-act="coPick" data-what="prog">${ic('dumbbell')} Programme</button>${live ? `<button class="btn sm ghost" data-act="coEv">${ic('clock')} Call</button>` : ''}${c.kind === 'manual' || c.kind === 'sample' ? `<button class="btn sm ghost" data-act="coWeigh">${ic('scale')} Weigh-in</button><button class="btn sm ghost" data-act="coCheckin">${ic('edit')} Check-in</button>` : ''}</div>
     <div class="ctabs" role="tablist">${cvTabs(c)
       .map(
         ([k, l]) =>

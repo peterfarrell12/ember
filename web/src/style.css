@@ -6870,3 +6870,8 @@ i.ag-k.m3 {
 .entry.lesson.wait small {
   color: var(--muted);
 }
+
+.dict-b.on {
+  background: var(--ember);
+  color: #fff;
+}

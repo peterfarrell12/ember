@@ -10,6 +10,8 @@ import {
   stall,
   maintenance,
   intakeFlags,
+  findFilter,
+  findMatch,
 } from '../src/app/coaching.js';
 
 const full = () => ({
@@ -368,4 +370,34 @@ test('intake flags: a logged week under the floor, and weight falling faster tha
     [],
     'a kilogram in a fortnight is within it',
   );
+});
+
+test('a filter from Ember AI is checked before use, and a client with no figure for it never matches', () => {
+  assert.deepEqual(
+    findFilter({ field: 'protPct', op: 'lt', value: '80', words: 'Clients under 80% of their protein' }),
+    {
+      field: 'protPct',
+      op: 'lt',
+      value: 80,
+      words: 'Clients under 80% of their protein',
+    },
+  );
+  for (const bad of [
+    null,
+    {},
+    { field: 'email', op: 'lt', value: 1 },
+    { field: 'idle', op: 'like', value: 1 },
+    { field: 'idle', op: 'gt', value: 'x' },
+    { field: 'none', words: 'Try asking about protein' },
+  ])
+    assert.equal(findFilter(bad), null);
+  const rows = [
+    { id: 'a', vals: { protPct: 60, idle: 0 } },
+    { id: 'b', vals: { protPct: 95, idle: 5 } },
+    { id: 'c', vals: { protPct: null, idle: 9 } }, // food not shared
+    { id: 'd', vals: { idle: 5 } },
+  ];
+  assert.deepEqual(findMatch({ field: 'protPct', op: 'lt', value: 80 }, rows), ['a']);
+  assert.deepEqual(findMatch({ field: 'idle', op: 'gt', value: 3 }, rows), ['b', 'c', 'd']);
+  assert.deepEqual(findMatch({ field: 'idle', op: 'eq', value: 5 }, rows), ['b', 'd']);
 });

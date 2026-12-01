@@ -119,6 +119,9 @@ declare global {
   const stall: typeof m18.stall;
   const maintenance: typeof m18.maintenance;
   const intakeFlags: typeof m18.intakeFlags;
+  const FIND_FIELDS: typeof m18.FIND_FIELDS;
+  const findFilter: typeof m18.findFilter;
+  const findMatch: typeof m18.findMatch;
   const coachingApi: typeof m18.coachingApi;
   const MIN_AGE: typeof m19.MIN_AGE;
   const CONSENT_VERSION: typeof m19.CONSENT_VERSION;

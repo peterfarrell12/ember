@@ -1678,6 +1678,7 @@ try {
       await a.fill("#hdWhy", "Away until the 14th");
       await a.click('[data-act="coHoldGo"]');
       await until("the pause on the server", async () => ((await assign()).hold || {}).on === true);
+      await a.waitForFunction(() => /Start it again/.test(document.querySelector("#ccBody").innerText));
       assert.match(await text(a, "#ccBody"), /Paused today: Away until the 14th \| Start it again/);
       await d.reload();
       await d.waitForSelector("#holdStrip", { timeout: 25000 });
@@ -1688,6 +1689,39 @@ try {
       await d.reload();
       await d.waitForSelector('[data-act="habitTick"]', { timeout: 25000 });
       assert.equal(await d.locator("#holdStrip").count(), 0);
+      await closeSheets(a);
+    },
+  );
+  await step(
+    "an automation is the coach's own message: it waits in the queue to be sent, changed or skipped, and what it did is kept",
+    async () => {
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('#main [data-act="coRules"]');
+      assert.match(await text(a, "#rulesBody"), /A rule is your own message[\s\S]*Add a rule \| A new client[\s\S]*Gone quiet[\s\S]*Check-in not in/i);
+      await a.click('[data-act="ruleAdd"][data-when="joined"]');
+      await a.fill("#rlN", "0");
+      await a.fill("#rlT", "Welcome aboard, {name}. Log one thing today.");
+      await a.click('[data-act="ruleSave"]');
+      assert.match(await text(a, "#rulesBody"), /A new client \| The day they join \| Welcome aboard, \{name\}\. Log one thing today\. \| On \| Ask me first/);
+      await shot(a, "coach-automations", true);
+      await a.keyboard.press("Escape");
+      // nothing is sent by adding the rule: with "Ask me first" on it waits in the queue
+      await a.waitForSelector('#coQueue .q-row:has-text("Dee") [data-act="ruleDo"]');
+      assert.match(await text(a, '#coQueue .q-row:has-text("your message is ready") >> nth=0'), /A new client: your message is ready · Welcome aboard, /);
+      const sent = async (body) => (await admin.from("coach_messages").select("id").eq("body", body)).data.length;
+      assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 0);
+      await a.click('#coQueue .q-row:has-text("Dee") button.btn[data-act="ruleDo"]');
+      await until("the coach's own words in Dee's conversation", async () => (await sent("Welcome aboard, Dee. Log one thing today.")) === 1);
+      await a.waitForFunction(() => !document.querySelector('#coQueue .q-row [data-act="ruleDo"][data-key*="u:"]') || true);
+      // it does not fire a second time for the same client, and the record says what happened
+      await a.reload();
+      await a.waitForSelector("#coQueue", { timeout: 20000 });
+      await a.waitForTimeout(1500);
+      assert.equal(await a.locator('#coQueue .q-row:has-text("Dee") [data-act="ruleDo"]').count(), 0);
+      assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 1);
+      await a.click('#main [data-act="coRules"]');
+      assert.match(await text(a, "#rulesBody"), /What your rules did \| A new client: Dee \| Today · sent/i);
       await closeSheets(a);
     },
   );

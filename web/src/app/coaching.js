@@ -329,6 +329,51 @@ export function intakeFlags(c) {
   return out;
 }
 
+/* What a coach can ask Ember AI to find among their clients. The AI is given the question and these names only;
+   it answers with a filter, and the app applies the filter to what it already holds. */
+export const FIND_FIELDS = /** @type {const} */ ([
+  'logged7',
+  'kcalPct',
+  'protPct',
+  'sess7',
+  'adher',
+  'kg30',
+  'idle',
+  'unread',
+  'waiting',
+  'late',
+  'stalled',
+  'streak',
+]);
+/**
+ * A filter as Ember AI gave it, checked before it is used: a known field, a known comparison and a number.
+ * Anything else is no filter at all.
+ * @param {any} f
+ * @returns {null | { field: string, op: 'lt' | 'gt' | 'eq', value: number, words: string }}
+ */
+export function findFilter(f) {
+  if (!f || !FIND_FIELDS.includes(f.field) || !['lt', 'gt', 'eq'].includes(f.op)) return null;
+  const value = Number(f.value);
+  if (!Number.isFinite(value) || Math.abs(value) > 100000) return null;
+  return { field: f.field, op: f.op, value, words: String(f.words || '').slice(0, 160) };
+}
+/**
+ * The clients a filter picks out. A client with no figure for the field (not shared, or nothing to go on)
+ * never matches: silence is not treated as a zero.
+ * @param {{ field: string, op: string, value: number }} filter
+ * @param {{ id: string, vals: Record<string, number | null | undefined> }[]} rows
+ * @returns {string[]}
+ */
+export function findMatch(filter, rows) {
+  return rows
+    .filter(r => {
+      const v = r.vals[filter.field];
+      if (v == null || !Number.isFinite(v)) return false;
+      return filter.op === 'lt' ? v < filter.value : filter.op === 'gt' ? v > filter.value : v === filter.value;
+    })
+    .map(r => r.id);
+}
+
 const REASONS = [
   'not_found',
   'own_invite',

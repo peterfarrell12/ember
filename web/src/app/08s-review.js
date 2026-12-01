@@ -433,7 +433,7 @@ function rvOpen(id) {
     ${k.kind === 'checkin' ? `<div class="rv-w" id="rvW">${rvWeekBox(c, k)}</div>` : ''}
     <div class="rv-r"><div class="rv-h">Your reply</div><div id="ckSum"></div>
     <textarea class="inp" id="ckReply" rows="7" maxlength="4000" autocapitalize="sentences" aria-label="Your reply" placeholder="One thing that went well, one thing to work on, and the plan for next week.">${esc((k.feedback || '').replace(REC_LINE, ''))}</textarea>
-    <div class="row" style="gap:14px;flex-wrap:wrap">${AI.sample ? `<button class="link" data-act="cgCkDraft">${ic('spark')} Summarise and draft a reply</button>` : ''}<button class="link" data-act="snips">Saved replies</button></div>
+    <div class="row" style="gap:14px;flex-wrap:wrap">${AI.sample ? `<button class="link" data-act="cgCkDraft">${ic('spark')} Summarise and draft a reply</button>` : ''}<button class="link" data-act="snips">Saved replies</button>${dictBtn('#ckReply')}</div>
     <label class="f">A link to a recording, if you made one<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
     ${
       k.kind === 'checkin'

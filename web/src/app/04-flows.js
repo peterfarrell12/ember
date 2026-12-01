@@ -1013,6 +1013,7 @@ function wireDictation() {
   });
   AI.dict.onFinal(({ text }) => {
     asDict('final', text);
+    coDictHeard('final', text);
     const t = $('#sayText');
     if (t && text) t.value = (t.value ? t.value.replace(/\s+$/, '') + ' ' : '') + text;
     const l = $('#sayLive');
@@ -1020,6 +1021,7 @@ function wireDictation() {
   });
   AI.dict.onState(({ state }) => {
     asDict('state', state);
+    coDictHeard('state', state);
     if (SAY) SAY.listening = state === 'listening';
     const b = $('#micBtn');
     if (b) b.classList.toggle('on', state === 'listening');

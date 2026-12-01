@@ -340,3 +340,25 @@ test('lookups stop at the person`s daily number and at the day`s spending ceilin
   assert.equal(down.recorded.length, 0);
   assert.equal(products.rows.size, 0, 'a failure is not remembered as a miss');
 });
+
+test('the coach assistant: each task builds from its values, and finding clients is given the question and nothing else', async () => {
+  const { handle } = setup();
+  for (const name of ['coach_brief', 'client_brief', 'coach_find']) {
+    const task = TASKS[name];
+    assert.equal(task.feature, 'coach', name + ' goes with the coach feature');
+    assert.equal(task.json, true);
+    const vars = Object.fromEntries(task.vars.map(n => [n, 'value-of-' + n]));
+    const prompt = task.build(vars);
+    for (const n of task.vars) assert.ok(prompt.includes('value-of-' + n), name + ' uses ' + n);
+    assert.match(prompt, /Reply with only JSON/);
+    assert.equal((await ask(handle, { task: name, vars })).status, 200);
+  }
+  // the two that read about clients are told not to guess what is not shared, and not to give medical advice
+  for (const name of ['coach_brief', 'client_brief']) {
+    const prompt = TASKS[name].build(Object.fromEntries(TASKS[name].vars.map(n => [n, 'x'])));
+    assert.match(prompt, /chosen not to share/);
+    assert.match(prompt, /No medical advice, no diagnosis/);
+  }
+  assert.deepEqual(TASKS.coach_find.vars, ['question'], 'no client data is part of the request');
+  assert.match(TASKS.coach_find.build({ question: 'q' }), /not given any client data and must not invent any/);
+});
