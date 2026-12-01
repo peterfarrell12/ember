@@ -34,7 +34,12 @@ export function nativeDictation(plugin, opts = {}) {
     reason = 'stopped',
     ending = 0,
     quiet = 0;
-  const load = async () => sr || (sr = (await import('@capgo/capacitor-speech-recognition')).SpeechRecognition);
+  // Loads the phone's plugin into `sr`. It must not RETURN the plugin: an async function that returns one
+  // makes the promise ask the plugin for a method called "then", which the phone does not have, and the
+  // call never finishes. That is what kept the microphone from ever starting in the first phone build.
+  const load = async () => {
+    if (!sr) sr = (await import('@capgo/capacitor-speech-recognition')).SpeechRecognition;
+  };
   const finish = () => {
     clearTimeout(ending);
     clearTimeout(quiet);

@@ -20,10 +20,14 @@ function openAdd(ctx = {}) {
     ${
       ADD.pick
         ? ''
-        : `<div class="stack" id="addTiles" style="gap:8px">
+        : `<div class="stack" id="addTiles">
       <button class="say" data-act="say"><span class="say-i">${ic('mic')}</span><span class="grow"><b>Say or type what you ate</b><small>"Two eggs on buttered toast and a flat white"</small></span>${ic('chev-r')}</button>
       <div class="tiles t3"><button class="tile" data-act="photo">${ic('camera')}Photo</button><button class="tile" data-act="barcode">${ic('barcode')}Barcode</button><button class="tile" data-act="quick">${ic('bolt')}Quick add</button></div>
-      <div class="also"><button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}Water</button><button data-act="addOther" data-k="caf">${ic('cup')}Caffeine</button><button data-act="addOther" data-k="ex">${ic('pulse')}Exercise</button><button data-act="addOther" data-k="wt">${ic('scale')}Weight</button></div>
+      ${
+        ctx.first
+          ? '' // the first log asks one thing, what they have eaten: water, caffeine, exercise and weight wait on Today
+          : `<div class="also"><button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}Water</button><button data-act="addOther" data-k="caf">${ic('cup')}Caffeine</button><button data-act="addOther" data-k="ex">${ic('pulse')}Exercise</button><button data-act="addOther" data-k="wt">${ic('scale')}Weight</button></div>`
+      }
     </div>`
     }
     <div id="addList"></div>${ctx.first ? obAddLinks() : ''}</div>

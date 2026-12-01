@@ -143,3 +143,17 @@ test('a second listen straight after the first works, and starting twice does no
   ]);
   assert.equal(p.calls.filter(c => Array.isArray(c)).length, 2);
 });
+
+test('a real phone plugin answers to any method name, "then" included, and listening still starts', async () => {
+  // Capacitor plugins are proxies: asking for a method the phone does not have gives a call that fails,
+  // and for "then" that makes a promise wait for ever if the plugin is ever returned from an async function.
+  const p = phone(),
+    real = new Proxy(p, {
+      get: (t, k) => (k in t ? t[k] : () => Promise.reject(new Error(String(k) + ' is not implemented'))),
+    }),
+    { d, seen } = listen(real);
+  const started = await Promise.race([d.start().then(() => 'started'), sleep(400).then(() => 'never started')]);
+  assert.equal(started, 'started');
+  assert.deepEqual(seen, ['listening']);
+  await d.stop();
+});
