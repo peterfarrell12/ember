@@ -1,0 +1,93 @@
+name: iPhone build to TestFlight
+# Builds the iPhone app from the web build and uploads it to App Store Connect, where it shows under
+# TestFlight a few minutes later. Run it by hand: Actions, "iPhone build to TestFlight", Run workflow.
+#
+# NOT YET RUN: this was written without an Apple account to try it against. Expect the first run to need
+# a fix. Uploading once by hand from Xcode (Product, Archive, Distribute App) is the sure way meanwhile.
+#
+# Before the first run:
+#   1. The app must exist in App Store Connect with the bundle id ie.ember.app.
+#   2. Make an App Store Connect API key (Users and Access, Integrations, App Store Connect API), with
+#      the Admin role so it may sign the build. Download the .p8 file once; it cannot be downloaded again.
+#   3. Add four repository secrets (Settings, Secrets and variables, Actions). Never commit any of them:
+#        APPLE_TEAM_ID    the ten-character team id (developer.apple.com, Membership details)
+#        ASC_KEY_ID       the key's id
+#        ASC_ISSUER_ID    the issuer id shown above the list of keys
+#        ASC_PRIVATE_KEY  the whole contents of the .p8 file
+on:
+  workflow_dispatch:
+concurrency: ios-testflight
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret $name is not set. See the notes at the top of this workflow."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the web app and copy it into the iPhone project
+        working-directory: web
+        run: |
+          npm ci
+          npx vite build
+          npx cap sync ios
+      - name: Put the App Store Connect key where Xcode can read it
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          # every upload needs a build number higher than the last: the date and time always is
+          echo "BUILD_NUMBER=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_ENV"
+      - name: Archive
+        working-directory: web/ios/App
+        run: |
+          xcodebuild archive \
+            -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Ember.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+      - name: Upload to App Store Connect
+        working-directory: web/ios/App
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Ember.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
