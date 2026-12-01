@@ -1079,6 +1079,11 @@ try {
       await a.click('[data-act="peItem"] >> nth=0');
       await a.fill("#piN", "Slow on the way down");
       await a.fill("#piU", "example.com/squat-demo");
+      // how fast, how hard, what it can be swapped for, and a superset with the next exercise
+      await a.fill("#piTp", "3-1-1");
+      await a.fill("#piE", "RPE 8");
+      await a.fill("#piA", "Goblet squat, Leg press");
+      await a.click("#piSS");
       await a.click('[data-act="piOk"]');
       await a.click('[data-act="peSave"]');
       await closeSheets(a);
@@ -1108,7 +1113,11 @@ try {
         await d.getAttribute('a:has-text("Watch your coach\'s demo")', "href"),
         "https://example.com/squat-demo",
       );
-      assert.match(await text(d, ".sheet >> nth=-1"), /Slow on the way down/);
+      assert.match(
+        await text(d, ".sheet >> nth=-1"),
+        /Slow on the way down[\s\S]*Tempo 3-1-1 · RPE 8 · Superset: go straight to the next exercise \| Your coach says you can swap it for Goblet squat, Leg press\./,
+      );
+      await shot(d, "client-workout-cues");
     },
   );
   await step(

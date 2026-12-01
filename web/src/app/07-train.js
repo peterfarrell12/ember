@@ -285,7 +285,7 @@ A.peAdd = ({ i }) =>
 A.peItem = ({ i, j }) => {
   const it = PE.p.days[+i].items[+j];
   openSheet(`${sh(exn(it))}<div class="sheet-b"><div class="grid3"><label class="f">Sets<input class="inp" id="piS" inputmode="numeric" value="${it.sets}"></label><label class="f">Reps or time<input class="inp" id="piR" value="${esc(it.reps)}"></label><label class="f">Rest, s<input class="inp" id="piT" inputmode="numeric" value="${it.rest || 0}"></label></div>
-    <label class="f">Note, optional<input class="inp" id="piN" value="${esc(it.note || '')}" autocomplete="off"></label>${isCoach() && coachingOn() ? `<label class="f">Your video of this exercise, optional<input class="inp" id="piU" value="${esc(it.url || '')}" maxlength="300" placeholder="A link to your own demo" autocomplete="off" autocapitalize="none"></label>` : ''}<p class="tiny muted">Reps can be a number, a range like 8-12, a hold like 30s, or a distance like 400 m.</p></div>
+    <label class="f">Note, optional<input class="inp" id="piN" value="${esc(it.note || '')}" autocomplete="off"></label>${isCoach() && coachingOn() ? `<label class="f">Your video of this exercise, optional<input class="inp" id="piU" value="${esc(it.url || '')}" maxlength="300" placeholder="A link to your own demo" autocomplete="off" autocapitalize="none"></label><div class="grid2"><label class="f">Tempo, optional<input class="inp" id="piTp" maxlength="16" value="${esc(it.tempo || '')}" placeholder="3-1-1" autocomplete="off"></label><label class="f">Effort, optional<input class="inp" id="piE" maxlength="24" value="${esc(it.effort || '')}" placeholder="RPE 8, or 2 in reserve" autocomplete="off"></label></div><label class="f">They can swap it for, optional<input class="inp" id="piA" maxlength="120" value="${esc((it.alt || []).join(', '))}" placeholder="Goblet squat, leg press" autocomplete="off"></label><button class="chk" id="piSS" data-act="cgPageOpen" aria-pressed="${it.ss ? 'true' : 'false'}"><span class="tb"></span><span>Superset with the next exercise</span></button>` : ''}<p class="tiny muted">Reps can be a number, a range like 8-12, a hold like 30s, or a distance like 400 m.</p></div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="piDel" aria-label="Remove exercise">${ic('trash')}</button><button class="btn" data-act="piOk">Done</button></div>`);
   A.piOk = () => {
     it.sets = clamp(r0(num($('#piS').value, 3)), 1, 12);
@@ -298,6 +298,19 @@ A.peItem = ({ i, j }) => {
       const u = safeUrl($('#piU').value.trim());
       if (u) it.url = u;
       else delete it.url;
+      // what a coach adds to an exercise: how fast, how hard, what it can be swapped for, and whether it pairs with the next
+      const put = (k, v) => (v && (!Array.isArray(v) || v.length) ? (it[k] = v) : delete it[k]);
+      put('tempo', $('#piTp').value.trim().slice(0, 16));
+      put('effort', $('#piE').value.trim().slice(0, 24));
+      put(
+        'alt',
+        $('#piA')
+          .value.split(',')
+          .map(x => x.trim().slice(0, 40))
+          .filter(Boolean)
+          .slice(0, 4),
+      );
+      put('ss', $('#piSS').getAttribute('aria-pressed') === 'true' ? 1 : 0);
     }
     closeSheet();
     renderEditor();
@@ -522,7 +535,16 @@ const mkItem = it => {
   return {
     ex: it.ex,
     sets: Array.from({ length: it.sets || 3 }, () => ({ w: s.w, r: '', done: 0 })),
-    t: { reps: it.reps || '', rest: it.rest || 0, note: it.note || '', ...(it.url ? { url: it.url } : {}) },
+    t: {
+      reps: it.reps || '',
+      rest: it.rest || 0,
+      note: it.note || '',
+      ...(it.url ? { url: it.url } : {}),
+      ...(it.tempo ? { tempo: String(it.tempo).slice(0, 16) } : {}),
+      ...(it.effort ? { effort: String(it.effort).slice(0, 24) } : {}),
+      ...(Array.isArray(it.alt) && it.alt.length ? { alt: it.alt.slice(0, 4).map(x => String(x).slice(0, 40)) } : {}),
+      ...(it.ss ? { ss: 1 } : {}),
+    },
     tip: s.tip,
   };
 };
@@ -638,7 +660,7 @@ function renderPlayer() {
         const showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps') || it.sets.some(s => s.w !== '');
         const hold = rp.u === 's' || rp.u === 'min';
         return `<section class="card"><div class="between"><button class="wkn" data-act="exInfo" data-id="${it.ex}">${esc(exn(it.ex))}</button><button class="icon-btn" data-act="wkMenu" data-i="${i}" aria-label="Options">${ic('more', 'fill')}</button></div>
-      <div class="small muted">${it.t.reps ? esc(it.sets.length + ' × ' + it.t.reps) : ''}${it.t.rest ? ' · rest ' + it.t.rest + ' s' : ''}${it.t.note ? ' · ' + esc(it.t.note) : ''}</div>${it.t.url && safeUrl(it.t.url) ? `<a class="link small" href="${esc(safeUrl(it.t.url))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px">${ic('play')} Watch your coach's demo</a>` : ''}
+      <div class="small muted">${it.t.reps ? esc(it.sets.length + ' × ' + it.t.reps) : ''}${it.t.rest ? ' · rest ' + it.t.rest + ' s' : ''}${it.t.note ? ' · ' + esc(it.t.note) : ''}</div>${coachCues(it.t)}${it.t.url && safeUrl(it.t.url) ? `<a class="link small" href="${esc(safeUrl(it.t.url))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px">${ic('play')} Watch your coach's demo</a>` : ''}
       ${L && L.last ? `<div class="tiny muted" style="margin-top:3px">Last time: ${esc(L.last.map(s => (s[0] ? s[0] + ' × ' : '') + s[1]).join(', '))}</div>` : ''}${L && L.note ? `<div class="tiny" style="margin-top:3px">${ic('pen')} ${esc(L.note)}</div>` : ''}${it.tip ? `<div class="pill good" style="margin-top:6px;white-space:normal">${ic('chart')} ${esc(it.tip)}</div>` : ''}
       <div class="sets"><div class="sethead" aria-hidden="true"><span class="w22"></span>${showW ? '<span>kg</span>' : ''}<span>${hold ? 'seconds' : 'reps'}</span>${hold ? '<span class="w38"></span>' : ''}<span class="w44"></span></div>${it.sets.map((s, j) => `<div class="setrow ${s.done ? 'on' : ''}"><span class="sn">${j + 1}</span>${showW ? `<input class="inp" inputmode="decimal" placeholder="kg" value="${s.w}" data-on="wk" data-i="${i}" data-j="${j}" data-f="w" aria-label="Weight, set ${j + 1}">` : ''}<input class="inp" inputmode="decimal" placeholder="${esc(it.t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="${j}" data-f="r" aria-label="${hold ? 'Time' : 'Reps'}, set ${j + 1}">${hold ? `<button class="icon-btn solid" data-act="wkHold" data-i="${i}" data-j="${j}" aria-label="Start the timer">${ic('timer')}</button>` : ''}<button class="tick" data-act="wkTick" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} done" aria-pressed="${!!s.done}">${ic('check')}</button></div>`).join('')}</div>
       <button class="link" data-act="wkAddSet" data-i="${i}" style="font-size:13px">+ Add a set</button></section>`;
@@ -1423,4 +1445,19 @@ function trainContext() {
     .slice(-7)
     .map(k => TR.rlog[k].pain);
   return `\nTraining: ${p ? 'on the program "' + p.n + '" (' + p.days.length + ' sessions a week), ' : 'no program set, '}${ss.filter(s => s.kind === 'train').length} strength sessions and ${ss.filter(s => s.kind === 'rehab').length} rehab sessions in the last 14 days, ${ss.reduce((a, s) => a + (s.prs || 0), 0)} personal records.${rd.length ? ' Recovery check-in scores (0 to 100): ' + rd.join(', ') + '.' : ''}${TR.rehab && rehabPlan(TR.rehab.id) ? ' Doing a rehab plan for: ' + rehabPlan(TR.rehab.id).n + ', phase ' + (TR.rehab.phase + 1) + (rl.length ? ', recent pain scores out of 10: ' + rl.join(', ') : '') + '.' : ''}`;
+}
+
+/* what a coach added to an exercise, under it in the workout: tempo, effort, a superset, and what it can be swapped for */
+function coachCues(t) {
+  const a = [
+    t.tempo ? 'Tempo ' + t.tempo : '',
+    t.effort || '',
+    t.ss ? 'Superset: go straight to the next exercise' : '',
+  ].filter(Boolean);
+  return (
+    (a.length ? `<div class="tiny" style="margin-top:3px">${esc(a.join(' · '))}</div>` : '') +
+    (t.alt && t.alt.length
+      ? `<div class="tiny muted" style="margin-top:3px">Your coach says you can swap it for ${esc(t.alt.join(', '))}.</div>`
+      : '')
+  );
 }
