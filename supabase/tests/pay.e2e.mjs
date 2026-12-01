@@ -263,7 +263,8 @@ const step = async (name, run) => {
     await run();
     results.push(["ok  ", name]);
   } catch (e) {
-    results.push(["FAIL", name + "\n      " + String(e && e.message).split("\n").slice(0, 5).join(" | ")]);
+    const at = String((e && e.stack) || "").split("\n").find((l) => /pay\.e2e\.mjs/.test(l)) || "";
+    results.push(["FAIL", name + "\n      " + String(e && e.message).split("\n").slice(0, 5).join(" | ") + (at ? " |" + at : "")]);
   }
 };
 const openPayments = async (pg) => {
@@ -439,6 +440,54 @@ try {
     assert.match(await text(a, "#payBody"), /This month \| €120 \| Last month \| Nothing yet \| 1 client paying by subscription/);
     assert.match(await text(a, '[data-act="payHome"]'), /1 client paying/);
     await shot(a, "pay-home-income", true);
+  });
+
+  await step("on a computer the coach view is a workspace: a side bar, a dashboard, a table of clients, a client's own page", async () => {
+    await closeSheets(a);
+    await a.setViewportSize({ width: 1280, height: 800 });
+    await a.waitForSelector('nav.tabs .sb-i[data-tab="home"]');
+    assert.equal(await a.evaluate(() => document.body.classList.contains("cow")), true);
+    assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
+    assert.match(
+      await text(a, "nav.tabs"),
+      /Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Library[\s\S]*Activity[\s\S]*Forms[\s\S]*Vault[\s\S]*Recipes and menu[\s\S]*Message everyone[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
+    );
+    await a.click('nav.tabs .sb-i[data-tab="home"]');
+    assert.match(await text(a, "#main"), /Dashboard[\s\S]*Clients[\s\S]*Need a look[\s\S]*Check-ins to answer[\s\S]*Paying by subscription[\s\S]*Needs a look[\s\S]*Recent activity/i);
+    await shot(a, "desk-home", true);
+    await a.click('nav.tabs .sb-i[data-tab="clients"]');
+    await a.waitForSelector("table.ctab");
+    assert.match(await text(a, "table.ctab"), /Client[\s\S]*Programme[\s\S]*Sessions, 7 days[\s\S]*Food logged[\s\S]*Weight[\s\S]*Status[\s\S]*Aoife/i);
+    await a.fill("#cdQ", "zzz");
+    await a.waitForFunction(() => /No client matches that/.test(document.querySelector("#cdBody").innerText));
+    await a.fill("#cdQ", "conor"); // one of the labelled sample clients
+    await a.waitForFunction(() => document.querySelectorAll("#cdBody tr[data-act]").length === 1);
+    assert.equal(await a.evaluate(() => document.activeElement.id), "cdQ", "typing is not interrupted by the list redrawing");
+    await a.fill("#cdQ", "");
+    await shot(a, "desk-clients", true);
+    // a client opens as a page of the workspace, with the side bar still there
+    await a.click('#cdBody tr[data-act="coClient"][data-id^="u:"]'); // the real client, not the sample of the same first name
+    await a.waitForSelector(".scrim.pg #ccBody");
+    assert.equal(await a.getAttribute('nav.tabs .sb-i[data-tab="clients"]', "aria-current"), "page");
+    const box = await a.locator(".scrim.pg .sheet").boundingBox();
+    assert.ok(box.x >= 230 && box.width > 900, "beside the side bar, filling the rest");
+    // something done from that page opens in the middle, over it
+    await a.click('[data-act="ccTab"][data-t="plan"]');
+    await a.click('#payClient [data-act="payAsk"]');
+    await a.waitForSelector("#payPick");
+    const dlg = await a.locator(".scrim:not(.pg) .sheet").boundingBox();
+    assert.ok(dlg.width <= 760 && dlg.x > 250 && dlg.y > 20, "a dialog, not a sheet from the bottom");
+    await shot(a, "desk-client", true);
+    await a.keyboard.press("Escape");
+    await a.click('.scrim.pg [data-act="close"]');
+    await a.waitForFunction(() => !document.querySelector(".scrim.pg"));
+    await a.waitForSelector("table.ctab");
+    // the same account in a narrow window, as on a phone: the phone layout, on the same section
+    await a.setViewportSize({ width: 390, height: 844 });
+    await a.waitForSelector('nav.tabs .tab[data-tab="clients"]');
+    assert.equal(await a.evaluate(() => document.body.classList.contains("cow")), false);
+    assert.equal(await a.locator("table.ctab").count(), 0);
+    await a.waitForSelector('[data-act="coClient"][data-id^="u:"]');
   });
 
   await step("a client cannot mark anything as paid, read another's requests, or see Stripe's identifiers", async () => {

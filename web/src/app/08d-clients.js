@@ -243,12 +243,23 @@ let CC = null,
 const deskWide = () => document.body.classList.contains('desk') && matchMedia('(min-width: 1000px)').matches;
 A.coClient = ({ id }) => {
   if (CC !== id) CT = 'over';
-  if (deskWide()) closeAll(); // one client at a time in the right-hand pane
+  const page = coDesk(); // on a computer a client is a page of the workspace, not a sheet over it
+  if (deskWide() || page) closeAll(); // one client at a time
   CC = id;
-  openSheet(
-    `<div class="sheet-h"><h3 id="ccName"></h3><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
+  const box = openSheet(
+    page
+      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3></div><div class="sheet-b" id="ccBody"></div>`
+      : `<div class="sheet-h"><h3 id="ccName"></h3><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
+  if (page) {
+    box.parentElement.classList.add('pg');
+    // a client's page belongs to Clients: the side bar says so, and going back lands on the list
+    if (S.tab !== 'clients') {
+      S.tab = 'clients';
+      render();
+    }
+  }
   renderClient();
 };
 /* from a flagged client: open the conversation with a message already drafted, for the coach to edit and send */

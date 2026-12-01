@@ -8,7 +8,7 @@ Built means both sides work between two real accounts and are covered by `supaba
 
 | Step | State | What is there, and what is not |
 |---|---|---|
-| 1 Coach workspace | Part | Clients, Library and Feed tabs, the client page at desk width, an inbox of check-ins to answer and overdue ones, a "For all your clients" shelf (forms, vault, recipes and menu). Not built: separate Inbox and Business sections, saved filters. |
+| 1 Coach workspace | Built | On a computer (2 December 2026): a side bar (Dashboard, Clients, Check-ins, Library, Activity; Forms, Vault, Recipes and menu, Message everyone; Your page, Payments), a dashboard, a table of clients with search and filters, a client's own page with dialogs in the middle (`08p-codesk.js`). On a phone and in the phone app: the Clients, Library and Feed tabs as before. Not built: saved filters, sorting the table by a column. |
 | 2 Client's Coach space | Built | Opens from the coach's name in the header: forms due, messages, roadmap, steps, supplements, menu, recipes, vault, measurements, what the coach can see. It is a sheet, not a fifth tab: the tab bar and the voice button stay as they are. |
 | 3 Forms per coach | Built | A builder with ten kinds of answer, needed questions, preview; consultation, check-in and self check-in kinds; Ember's starters to copy. Answers keep the question as asked. Not built: file upload answers, sharing templates across a business. |
 | 4 Getting a client in | Part | Invitation by code or link, the coach's page with applications, and an email on the invitation that is found when that person signs in with the confirmed address. The consultation form, check-in, welcome and vault go to each new client. Not built: Ember emailing the invitation (needs an email sender), bulk import. |

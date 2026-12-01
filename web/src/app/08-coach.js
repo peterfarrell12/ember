@@ -430,7 +430,7 @@ A.modeToggle = () => {
   if (P.mode === 'coach' && needSeed()) seedSamples();
   saveProfile();
   closeAll();
-  S.tab = P.mode === 'coach' ? 'clients' : 'today';
+  S.tab = P.mode === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today';
   render();
   $('#main').scrollTop = 0;
   toast(P.mode === 'coach' ? 'Coach view' : 'Your view');
@@ -445,7 +445,11 @@ function renderChrome() {
   $('#chipYou').classList.toggle('hide', co);
   $('#chipCal').classList.toggle('hide', co);
   $('#brandTag').classList.toggle('hide', !co);
-  document.body.classList.toggle('desk', co); // on a wide screen the coach and gym views use two panes (style.css)
+  // on a wide screen in a browser the coach view is a workspace with a side bar (08p-codesk.js, body.cow);
+  // the gym view, and a coach in a narrow window, keep the two panes (body.desk)
+  const wide = coDesk();
+  document.body.classList.toggle('cow', wide);
+  document.body.classList.toggle('desk', co && !wide);
   const m = $('#chipMode');
   m.classList.toggle('hide', Store.owner === false || !co);
   {
@@ -466,25 +470,28 @@ function renderChrome() {
   cgBrandTag();
   const tab = (t, i, l) =>
     `<button class="tab" data-act="tab" data-tab="${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
-  $('nav.tabs').innerHTML = gy
-    ? tab('gday', 'home', 'Today') +
-      tab('gtime', 'cal', 'Timetable') +
-      `<button class="fab" data-act="gAdd" aria-label="Add a class, member or announcement">${ic('plus')}</button>` +
-      tab('gpeople', 'users', 'People') +
-      `<button class="tab" data-act="modeBack">${ic('swap')}My view</button>`
-    : co
-      ? tab('clients', 'users', 'Clients') +
-        tab('library', 'book', 'Library') +
-        `<button class="fab" data-act="coAdd" aria-label="Add a client">${ic('plus')}</button>` +
-        tab('feed', 'pulse', 'Feed') +
-        `<button class="tab" data-act="modeToggle">${ic('swap')}My view</button>`
-      : tab('today', 'home', 'Today') +
-        tab('train', 'dumbbell', 'Train') +
-        `<button class="fab" data-act="add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
-        tab('progress', 'chart', 'Progress') +
-        tab('quests', 'trophy', 'Quests');
+  $('nav.tabs').innerHTML = wide
+    ? coSidebar()
+    : gy
+      ? tab('gday', 'home', 'Today') +
+        tab('gtime', 'cal', 'Timetable') +
+        `<button class="fab" data-act="gAdd" aria-label="Add a class, member or announcement">${ic('plus')}</button>` +
+        tab('gpeople', 'users', 'People') +
+        `<button class="tab" data-act="modeBack">${ic('swap')}My view</button>`
+      : co
+        ? tab('clients', 'users', 'Clients') +
+          tab('library', 'book', 'Library') +
+          `<button class="fab" data-act="coAdd" aria-label="Add a client">${ic('plus')}</button>` +
+          tab('feed', 'pulse', 'Feed') +
+          `<button class="tab" data-act="modeToggle">${ic('swap')}My view</button>`
+        : tab('today', 'home', 'Today') +
+          tab('train', 'dumbbell', 'Train') +
+          `<button class="fab" data-act="add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
+          tab('progress', 'chart', 'Progress') +
+          tab('quests', 'trophy', 'Quests');
 }
 function viewCoach() {
+  if (coDesk()) return coDeskView();
   return S.tab === 'library' ? coLibrary() : S.tab === 'feed' ? coFeed() : coClients();
 }
 
