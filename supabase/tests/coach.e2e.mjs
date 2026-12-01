@@ -1715,6 +1715,20 @@ try {
       await d.reload();
       await d.waitForSelector('[data-act="habitTick"]', { timeout: 25000 });
       assert.equal(await d.locator("#holdStrip").count(), 0);
+      // the days of the week to train on: suggested by the coach, set only if the client says so
+      await a.click('#cgDays [data-act="coDays"]');
+      for (const b of await a.locator('#dyPick [aria-pressed="true"]').all()) await b.click();
+      await a.click('#dyPick [data-n="0"]');
+      await a.click('#dyPick [data-n="3"]');
+      await a.click('[data-act="coDaysSend"]');
+      await until("the days offered on the server", async () => JSON.stringify(((await assign()).days || {}).days) === "[0,3]");
+      await d.reload();
+      await d.waitForSelector('[data-act="cgOfferYes"][data-k="days"]', { timeout: 25000 });
+      assert.match(await text(d, "#main"), /Training days \| Your coach suggests training on Monday and Thursday\./);
+      const before = (await docs(people[3], "profile"))[0].data.plan;
+      assert.notDeepEqual((before || {}).days, [0, 3], "nothing changes until they accept");
+      await d.click('[data-act="cgOfferYes"][data-k="days"]');
+      await until("the days in the client's own calendar", async () => JSON.stringify(((await docs(people[3], "profile"))[0].data.plan || {}).days) === "[0,3]");
       await closeSheets(a);
     },
   );

@@ -4,6 +4,8 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'coDays',
+    'coDaysSend',
     'peBlockAdd',
     'peBlockDel',
     'peBlockSave',

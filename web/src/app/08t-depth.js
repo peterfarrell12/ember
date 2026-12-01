@@ -538,3 +538,30 @@ A.peBlockDel = ({ id }) => {
   if (CO.blocks.length) A.peBlockAdd({ i: PEB });
   renderEditor();
 };
+
+/* ---------- the days of the week a client trains on: the coach suggests, the client decides ---------- */
+function cgDaysCard(c) {
+  if (c.kind !== 'live' || !c.link) return '';
+  const rec = CO.clients[c.id] || {},
+    theirs = (c.view && c.view.profile.plan && c.view.profile.plan.days) || [],
+    r = (c.resp || {}).days;
+  return `<section class="card stack" id="cgDays"><div class="between"><h2>Training days</h2><button class="link" data-act="coDays">${rec.days ? 'Change' : 'Suggest'}</button></div><p class="small muted">${theirs.length && cvData(c).shares('training') ? 'They train on ' + esc(cgList(theirs.map(n => CK_DAYS[n]))) + '.' : 'The days their programme is planned on in their calendar.'}${rec.days ? ' You suggested ' + esc(cgList(rec.days.map(n => CK_DAYS[n]))) + (r ? ': ' + (r.yes ? 'accepted' : 'declined') + ' ' + inDate(r.d) + '.' : ', not answered yet.') : ''}</p></section>`;
+}
+A.coDays = () => {
+  const c = getClient(CC),
+    cur = (CO.clients[c.id] || {}).days || (c.view && c.view.profile.plan && c.view.profile.plan.days) || [];
+  openSheet(
+    `${sh('Training days for ' + c.name.split(' ')[0])}<div class="sheet-b"><div class="chips" id="dyPick">${CK_DAYS.map((d, i) => `<button class="chip-b" data-act="cgPageOpen" data-n="${i}" aria-pressed="${cur.includes(i)}">${d.slice(0, 3)}</button>`).join('')}</div><p class="tiny muted">${esc(c.name.split(' ')[0])} is asked before anything changes. If they accept, their programme is planned on these days in their calendar; they can still move or skip a session.</p></div><div class="sheet-f"><button class="btn" data-act="coDaysSend">Suggest these days</button></div>`,
+  );
+};
+A.coDaysSend = async () => {
+  const c = getClient(CC),
+    days = $$('#dyPick [aria-pressed="true"]').map(b => +b.dataset.n);
+  if (!days.length) return toast('Choose at least one day.');
+  if (!(await pushAssign(c.uid, 'days', { days }))) return;
+  recOf(c.id).days = days;
+  saveCO();
+  closeSheet();
+  renderClient();
+  toast('Sent. You will see their answer here.');
+};

@@ -244,6 +244,13 @@ function cgOffers(a, seen) {
     seen[k] = a[k].v;
     changed = true;
   }
+  // the days of the week the coach suggests training on: an offer like the others
+  if (a.days && a.days.v > (seen.days || 0)) {
+    const days = [...new Set((a.days.days || []).map(Number).filter(n => n >= 0 && n <= 6))].sort();
+    if (days.length) P.offer.days = { days, v: a.days.v };
+    seen.days = a.days.v;
+    changed = true;
+  }
   // the coach asks to see more: a question to answer, never a change (08r-desk.js)
   if (a.ask && a.ask.v > (seen.ask || 0)) {
     P.offer.ask = { areas: (a.ask.areas || []).slice(0, 4), why: String(a.ask.why || '').slice(0, 120), v: a.ask.v };
@@ -298,6 +305,17 @@ function cgOfferCard() {
     out.push(
       `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${esc(e.t)}</h2></div><p class="small">${longDate(e.d)}${e.tm ? ' at ' + e.tm : ''}${e.min ? ', ' + e.min + ' minutes' : ''}. Add it to your calendar?</p><div class="two"><button class="btn sm ember" data-act="cgEvYes" data-id="${e.id}">Add to my calendar</button><button class="btn sm ghost" data-act="cgEvNo" data-id="${e.id}">Not for me</button></div></section>`,
     );
+  const dy = P.offer.days;
+  if (dy)
+    out.push(
+      card(
+        'days',
+        'Training days',
+        `Your coach suggests training on ${esc(cgList(dy.days.map(n => CK_DAYS[n])))}. Using them sets the days your programme is planned on in your calendar; you can still move or skip any session.`,
+        'Use these days',
+        'Keep mine',
+      ),
+    );
   out.push(cgAskCard());
   return out.join('');
 }
@@ -344,6 +362,11 @@ function cgAnswer(k, yes) {
     if (o.kT) P.t.kT = o.kT;
     else delete P.t.kT;
   }
+  if (yes && k === 'days') {
+    const pl = plan();
+    pl.days = o.days.slice();
+    if (!pl.since) pl.since = today();
+  }
   delete P.offer[k];
   P.offerResp = { ...(P.offerResp || {}), [k]: { v: o.v, yes: !!yes, d: today() } };
   saveProfile();
@@ -354,7 +377,9 @@ function cgAnswer(k, yes) {
     yes
       ? k === 'prog'
         ? 'Programme set. It is on the Train tab.'
-        : 'Targets updated.'
+        : k === 'days'
+          ? 'Training days set. They are in your calendar.'
+          : 'Targets updated.'
       : 'Left as it was. Your coach will see that.',
   );
 }
