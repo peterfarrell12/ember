@@ -27,7 +27,7 @@ Built means both sides work between two real accounts and are covered by `supaba
 | 17 Vault | Part | Titles, links and notes shared with every client, including new ones. Links only: files and videos stay where the coach hosts them. Not built: uploads, folders, per-client items. |
 | 18 Group chat | Not built | Needs advice first: one coach's clients seeing each other is a consent question. |
 | 19 Coaches under one business | Not built | |
-| 20 Payments | Not built | Needs a payment provider account and a pricing decision. |
+| 20 Payments | Part | Built against a stand-in for Stripe, off until the owner's Stripe account and keys exist: a coach connects their own Stripe account, keeps a price list (monthly, weekly or one-off, with a free trial), and asks a client to pay with a link; the client pays on the web and can stop from inside Ember; the coach sees who is paying and this month's income. Ember takes no cut. Not built: a client's access to paid content ending when payment stops, packages of sessions, retention figures, and anything sold inside the phone apps. |
 | 21 Brand | Part | The coach's name and colour in the client's header (first round). Not built: logo, custom domain. |
 
 How the pieces cross between accounts is unchanged in principle: the client's app writes what the coach may see (`coach_status`, and now `coach_weeks`, form answers in `coach_checkins`, and the names of shared photos in `coach_photos`), the coach writes what they set (`coach_assign`), and neither reads the other's rows.
@@ -93,7 +93,7 @@ Every new table gets database rules and a test that a third account sees nothing
 | A service that sends email from Ember (invites, form reminders) | Step 4. Costs a little each month | Owner |
 | Storage for files and photos, and whether video is uploaded or linked | Steps 14 and 17. Upload storage costs money as it grows | Owner; recommend links for video first |
 | Apple and Google developer accounts | Phone notifications (step 6) and store builds | Owner |
-| Stripe, and pricing | Step 20 | Owner and Cillian |
+| A Stripe account and its keys; what the coach tools cost, if anything | Step 20, built and waiting | Owner and Cillian |
 | A minimum age and calorie floors | Steps 9 and 12 | Owner, with advice |
 | Wording for sharing health data with a coach, and for the consultation form | Steps 3 and 4 | Owner, with advice |
 | A source for restaurant chain nutrition | Step 13 | Owner; see that step |

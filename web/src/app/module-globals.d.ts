@@ -22,6 +22,7 @@ import * as m19 from './onboarding.js';
 import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
+import * as m23 from './pay.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -88,6 +89,8 @@ declare global {
   const describeError: typeof m10.describeError;
   const reportErrors: typeof m10.reportErrors;
   const isNative: typeof m11.isNative;
+  const SITE_URL: typeof m11.SITE_URL;
+  const siteBase: typeof m11.siteBase;
   const nativePlatform: typeof m11.nativePlatform;
   const NATIVE_SIGNIN_URL: typeof m11.NATIVE_SIGNIN_URL;
   const tokensFrom: typeof m11.tokensFrom;
@@ -146,4 +149,15 @@ declare global {
   const stravaFresh: typeof m22.stravaFresh;
   const stravaForDay: typeof m22.stravaForDay;
   const stravaLink: typeof m22.stravaLink;
+  const payCall: typeof m23.payCall;
+  const payResult: typeof m23.payResult;
+  const money: typeof m23.money;
+  const toMinor: typeof m23.toMinor;
+  const PAY_EVERY: typeof m23.PAY_EVERY;
+  const termsWords: typeof m23.termsWords;
+  const offerProblem: typeof m23.offerProblem;
+  const income: typeof m23.income;
+  const incomeWords: typeof m23.incomeWords;
+  const stillPaying: typeof m23.stillPaying;
+  const payApi: typeof m23.payApi;
 }

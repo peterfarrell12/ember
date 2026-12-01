@@ -1,0 +1,504 @@
+/* ================= payments =================
+   Money between a coach and a client, and between an account and Ember, all through Stripe. The server
+   function is supabase/functions/pay; pay.js holds the words and sums. This file is the screens.
+
+   A coach    Library, Payments: connect a Stripe account of their own, keep a price list, see income.
+              On a client: ask for payment, which makes a link to send them; see whether it is paid; stop it.
+   A client   In their Coach space and under You, Payments: what they pay, when the next payment is, and a
+              way to stop it that is as easy as starting. On the website an unpaid request has a Pay button.
+
+   The rules that must hold:
+   - Only Stripe's signed notice to the server marks anything as paid. The app reads the result; it cannot
+     write it, and coming back from Stripe's page proves nothing.
+   - Nothing is sold inside the iPhone or Android app (payCanBuy). There, an unpaid request is not shown to
+     the person asked to pay, no price is offered and no link leads to a payment page. What is already
+     being paid is shown, with the way to stop it. A coach's own tools (their price list, making a link to
+     send) are the coach's business records and are shown everywhere.
+   - Stopping payment and ending the coaching are separate, and each says so about the other. Ending the
+     coaching does stop the payments for it.
+   - Ember holds no card or bank details: people type those on Stripe's pages. */
+const PAY = { at: 0, busy: false, acct: null, offers: [], reqs: [], receipts: [], srv: null, plans: null };
+const payAccess = { ...aiAccess, url: aiAccess.url.replace(/\/ai$/, '/pay') };
+const payHere = () => coachingOn();
+const payCanBuy = () => !isNative();
+const payApiNow = async () => payApi(await supabaseClient(), Store.uid);
+const PAY_WHY = {
+  not_set_up: 'Card payments are not switched on for Ember yet.',
+  not_ready: 'Finish setting up Stripe first, under Library, Payments.',
+  not_found: 'That is no longer there. Close this and look again.',
+  not_allowed: 'That can no longer be changed here.',
+  stripe_busy: 'Stripe is busy. Try again in a minute.',
+  stripe_refused: 'Stripe did not accept that. Try again, or check your Stripe account.',
+  stripe_unreachable: 'Stripe did not answer. Try again in a minute.',
+  session_expired: 'Sign in to Ember again first.',
+};
+const payWhy = e => PAY_WHY[e && e.code] || 'That did not go through. Check your connection and try again.';
+const payDay = when => (when ? new Date(when).toLocaleDateString('en-IE', { day: 'numeric', month: 'long' }) : '');
+const payLink = code => siteBase() + 'pay.html?c=' + encodeURIComponent(code);
+const payClientName = r => {
+  const l = r.link_id && CG.clients.find(x => x.id === r.link_id);
+  return l ? l.client_name || 'Client' : r.client_id ? 'A former client' : 'Someone not on Ember yet';
+};
+
+/* What the database holds for this person, under its own rules: read here, never written. */
+async function payLoad(force) {
+  if (!payHere() || PAY.busy || DEMO || (!force && Date.now() - PAY.at < 20000)) return;
+  PAY.busy = true;
+  try {
+    const api = await payApiNow(),
+      d = new Date(),
+      since = new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString();
+    const [acct, offers, reqs, receipts] = await Promise.all([
+      api.account(),
+      api.offers(),
+      api.requests(),
+      api.receipts(since),
+    ]);
+    Object.assign(PAY, { acct, offers, reqs, receipts, at: Date.now() });
+    // a coach's way in is shown only once the server says card payments are switched on: asked once
+    if (!PAY.srv && isCoach()) PAY.srv = await payCall(payAccess, 'account').catch(() => null);
+  } catch (e) {
+    /* shown as it was last known */
+  } finally {
+    PAY.busy = false;
+  }
+}
+/* what this person is asked to pay, or is paying, as a client */
+const payMine = () =>
+  PAY.reqs.filter(r => r.client_id === Store.uid && r.status !== 'withdrawn' && (payCanBuy() || r.status !== 'open'));
+
+function payState(r, who) {
+  const end = payDay(r.period_end);
+  switch (r.status) {
+    case 'open':
+      return ['', who === 'coach' ? 'Waiting to be paid' : 'Not paid yet'];
+    case 'paid':
+      return ['good', 'Paid'];
+    case 'active':
+      return ['good', end ? 'Paying. Next payment ' + end : 'Paying'];
+    case 'cancelling':
+      return ['', end ? 'Stops on ' + end + '. No more payments are taken.' : 'Stopping. No more payments are taken.'];
+    case 'late':
+      return ['bad', 'The last payment did not go through'];
+    case 'ended':
+      return ['', 'Ended'];
+    default:
+      return ['', 'Withdrawn'];
+  }
+}
+/* one request: what it is, its terms, where it stands, and what can be done about it */
+function payRow(r, who) {
+  const [tone, state] = payState(r, who),
+    acts = [];
+  if (who === 'coach') {
+    if (r.status === 'open')
+      acts.push(
+        `<button class="link" data-act="payCopy" data-code="${esc(r.code)}">Copy link</button>`,
+        `<button class="link" data-act="payWithdraw" data-id="${r.id}">Withdraw</button>`,
+      );
+    if (r.status === 'active' || r.status === 'late')
+      acts.push(`<button class="link" data-act="payStop" data-id="${r.id}">Stop</button>`);
+  } else {
+    if (r.status === 'open' && payCanBuy())
+      acts.push(
+        `<a class="btn sm ember" href="${esc(payLink(r.code))}" target="_blank" rel="noopener">Pay by card</a>`,
+      );
+    if (r.status === 'active' || r.status === 'late')
+      acts.push(`<button class="link" data-act="payStop" data-id="${r.id}">Stop payments</button>`);
+    if (r.status === 'cancelling')
+      acts.push(`<button class="link" data-act="payKeep" data-id="${r.id}">Keep it going</button>`);
+  }
+  return `<div class="pay-row"><div class="grow" style="min-width:0"><b class="ell">${esc(r.name)}</b><small>${esc((who === 'coach' ? payClientName(r) + ' · ' : r.coach_name ? r.coach_name + ' · ' : '') + termsWords(r))}</small><small class="pay-st ${tone}">${esc(state)}</small></div>${acts.length ? `<div class="pay-acts">${acts.join('')}</div>` : ''}</div>`;
+}
+
+/* ---------- the coach: Library, Payments ---------- */
+function payKitTile() {
+  // hidden until Ember's own Stripe account exists, like any feature that is waiting for its switch
+  if (!payHere() || !PAY.srv || !PAY.srv.set_up) return '';
+  const paying = PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length;
+  return `<button class="act" data-act="payHome" style="width:100%">${ic('card')}<span>Payments<small>${PAY.acct && PAY.acct.ready ? (paying ? paying + ' client' + (paying === 1 ? '' : 's') + ' paying' : 'Ready to take payments') : 'Get paid by card'}</small></span></button>`;
+}
+function payHomeHtml() {
+  const s = PAY.srv,
+    out = [];
+  if (!s) return `<div class="busy"><div class="spinner"></div>Checking with Stripe</div>`;
+  const cut = s.fee > 0 ? `Ember keeps ${s.fee}% of each payment.` : 'Ember takes no cut.';
+  if (!s.set_up)
+    out.push(
+      `<div class="banner">${ic('label')}<span>Card payments are not switched on for Ember yet. Nothing here can be used until they are.</span></div>`,
+    );
+  else if (!s.connected)
+    out.push(`<section class="card stack"><h2>Get paid by card</h2>
+      <p class="small">Your clients pay you directly. The money goes to a Stripe account of your own and from there to your bank. Ember never holds it. ${cut} Stripe, the payment company, charges its own fee on each payment.</p>
+      <button class="btn ember" data-act="payConnect" id="payGo">Set up with Stripe</button>
+      <p class="tiny muted">You fill in Stripe's own form: who you are and where to pay you. Ember does not see your bank details. You are the seller, so receipts, refunds and tax on what you charge are yours to look after.</p><div id="payOut"></div></section>`);
+  else if (!s.ready)
+    out.push(`<section class="card stack"><h2>Stripe needs a little more</h2>
+      <p class="small">Your Stripe account exists, but Stripe will not take payments for it until its form is finished.</p>
+      <button class="btn ember" data-act="payConnect" id="payGo">Continue with Stripe</button><div id="payOut"></div></section>`);
+  else
+    out.push(`<section class="card stack"><div class="between"><h2>Stripe</h2><span class="pill good">Ready</span></div>
+      <p class="small muted">Payments go to your own Stripe account. ${cut} Payouts, receipts and refunds are in your Stripe dashboard.</p>
+      <a class="link" href="https://dashboard.stripe.com/" target="_blank" rel="noopener" style="align-self:flex-start">Open my Stripe dashboard</a></section>`);
+  if (s.set_up && (s.ready || PAY.offers.length)) {
+    out.push(
+      `<div class="grp">What you sell</div><section class="card stack" id="payOffers">${
+        PAY.offers
+          .map(
+            o =>
+              `<div class="pay-row"><div class="grow" style="min-width:0"><b class="ell">${esc(o.name)}</b><small>${esc(termsWords(o))}</small></div><div class="pay-acts"><button class="link" data-act="payOfferDel" data-id="${o.id}" aria-label="Remove ${esc(o.name)}">Remove</button></div></div>`,
+          )
+          .join('') ||
+        `<p class="small muted">Nothing yet. Add what you charge, such as monthly coaching or a six-week plan.</p>`
+      }<button class="btn ghost" data-act="payOfferNew">${ic('plus')} Add a price</button></section>`,
+    );
+    const mine = PAY.reqs.filter(r => r.coach_id === Store.uid),
+      inc = income(PAY.receipts, Date.now()),
+      paying = mine.filter(stillPaying).length;
+    out.push(`<div class="grp">Income</div><div class="two"><section class="card"><div class="tiny muted">This month</div><b class="pay-sum">${esc(incomeWords(inc.now))}</b></section><section class="card"><div class="tiny muted">Last month</div><b class="pay-sum">${esc(incomeWords(inc.last))}</b></section></div>
+      <p class="tiny muted">${paying} client${paying === 1 ? '' : 's'} paying by subscription. Figures are payments made through Ember, less refunds, before Stripe's fees. Your Stripe dashboard is the full record.</p>`);
+    const shownReqs = mine.filter(r => r.status !== 'withdrawn').slice(0, 30);
+    out.push(
+      `<div class="grp">Requests</div><section class="card stack" id="payReqs">${shownReqs.map(r => payRow(r, 'coach')).join('') || `<p class="small muted">Ask a client to pay from their page: Clients, the client, Plan, Payment.</p>`}${s.ready ? `<button class="btn ghost" data-act="payAsk">${ic('link')} A payment link for a new client</button>` : ''}</section>`,
+    );
+  }
+  out.push(payPlanCard('coach'));
+  return out.join('');
+}
+const payRedraw = () => {
+  const b = $('#payBody');
+  if (b) b.innerHTML = payHomeHtml();
+  const m = $('#payMineBody');
+  if (m) m.innerHTML = payMineHtml();
+  if ($('#csBody')) coachSpaceRedraw();
+};
+const paySay = text => {
+  const o = $('#payOut');
+  if (o) o.innerHTML = text ? `<div class="banner">${ic('label')}<span>${esc(text)}</span></div>` : '';
+};
+/* ask the server where things stand (it asks Stripe), then read what the database holds */
+async function payRefresh() {
+  try {
+    PAY.srv = await payCall(payAccess, 'account');
+  } catch (e) {
+    PAY.srv = PAY.srv || { set_up: false, connected: false, ready: false, submitted: false, fee: 0 };
+  }
+  try {
+    PAY.plans = await payCall(payAccess, 'plans');
+  } catch (e) {
+    PAY.plans = PAY.plans || null;
+  }
+  await payLoad(true);
+  payRedraw();
+}
+A.payHome = async () => {
+  if (!payHere()) return;
+  openSheet(`${sh('Payments')}<div class="sheet-b" id="payBody">${payHomeHtml()}</div>`, true);
+  await payRefresh();
+};
+A.payConnect = async () => {
+  const go = $('#payGo');
+  if (go) go.disabled = true;
+  try {
+    const r = await payCall(payAccess, 'connect', { back: isNative() ? 'app' : location.origin + location.pathname });
+    // the phone app hands over to the phone's browser and comes back by its own link; the website goes there itself
+    if (isNative()) {
+      window.open(r.url, '_blank');
+      if (go) go.disabled = false;
+      paySay("Finish Stripe's form in your browser. Ember carries on when you come back.");
+    } else location.href = r.url;
+  } catch (e) {
+    if (go) go.disabled = false;
+    paySay(payWhy(e));
+  }
+};
+
+/* the price list */
+const PO = { currency: 'eur', every: 'month', trial: '0' };
+A.payOfferNew = () => {
+  const lastOne = PAY.offers[PAY.offers.length - 1];
+  Object.assign(PO, { currency: lastOne ? lastOne.currency : 'eur', every: 'month', trial: '0' });
+  openSheet(
+    `${sh('Add a price')}<div class="sheet-b stack">
+    <label class="f">What it is<input class="inp" id="poName" maxlength="60" autocomplete="off" autocapitalize="sentences" placeholder="Monthly coaching"></label>
+    <div class="grid2"><label class="f">Price<input class="inp" id="poAmt" inputmode="decimal" autocomplete="off" placeholder="120"></label><div><div class="tiny muted" style="font-weight:700;margin-bottom:5px">Currency</div>${segHtml(
+      'poCur',
+      [
+        ['eur', 'Euro'],
+        ['gbp', 'Pounds'],
+      ],
+      PO.currency,
+    )}</div></div>
+    <div><div class="tiny muted" style="font-weight:700;margin-bottom:5px">How it is paid</div>${segHtml(
+      'poEvery',
+      [
+        ['month', PAY_EVERY.month],
+        ['week', PAY_EVERY.week],
+        ['once', PAY_EVERY.once],
+      ],
+      PO.every,
+    )}</div>
+    <div id="poTrialWrap"><div class="tiny muted" style="font-weight:700;margin-bottom:5px">Free trial before the first payment</div>${segHtml(
+      'poTrial',
+      [
+        ['0', 'None'],
+        ['7', '7 days'],
+        ['14', '14 days'],
+        ['30', '30 days'],
+      ],
+      PO.trial,
+    )}</div>
+    <p class="tiny muted">The price is what your client is charged, including any tax you have to charge. Changing your list later does not change what someone already agreed to pay.</p><div id="payOut"></div></div>
+    <div class="sheet-f"><button class="btn ember" data-act="payOfferSave" id="poGo">Add to my prices</button></div>`,
+  );
+  SEG.poCur = v => (PO.currency = v);
+  SEG.poTrial = v => (PO.trial = v);
+  SEG.poEvery = v => {
+    PO.every = v;
+    $('#poTrialWrap').classList.toggle('hide', v === 'once');
+  };
+};
+A.payOfferSave = async () => {
+  const o = {
+      name: $('#poName').value,
+      amount: toMinor($('#poAmt').value),
+      currency: PO.currency,
+      every: PO.every,
+      trial_days: PO.every === 'once' ? 0 : +PO.trial,
+    },
+    wrong = offerProblem(o);
+  if (wrong) return paySay(wrong);
+  const go = $('#poGo');
+  go.disabled = true;
+  try {
+    await (await payApiNow()).addOffer(o);
+    await payLoad(true);
+    closeSheet();
+    payRedraw();
+    toast('Added to your prices.', 'good');
+  } catch (e) {
+    go.disabled = false;
+    paySay(payWhy(e));
+  }
+};
+A.payOfferDel = async ({ id }) => {
+  try {
+    await (await payApiNow()).removeOffer(id);
+    await payLoad(true);
+    payRedraw();
+    toast('Removed. Anyone already paying is not affected.');
+  } catch (e) {
+    toast(payWhy(e));
+  }
+};
+
+/* asking someone to pay: pick from the price list, get a link to send */
+A.payAsk = async ({ link } = {}) => {
+  if (!payHere()) return;
+  if (!PAY.at) await payLoad(true);
+  if (!PAY.acct || !PAY.acct.ready) {
+    toast('Set up Stripe first.');
+    return A.payHome();
+  }
+  if (!PAY.offers.length) {
+    toast('Add what you charge first.');
+    return A.payHome();
+  }
+  const l = link && CG.clients.find(x => x.id === link),
+    who = l ? l.client_name || 'your client' : '';
+  openSheet(
+    `${sh(l ? 'Ask ' + who + ' to pay' : 'A payment link')}<div class="sheet-b"><p class="small muted">${l ? 'Choose what it is for. You get a link to send them.' : 'For someone who is not your client on Ember yet. Choose what it is for.'}</p><div class="list" id="payPick">${PAY.offers.map(o => `<button class="res" data-act="payAskGo" data-offer="${o.id}" data-link="${l ? l.id : ''}"><span class="n">${esc(o.name)}</span><span class="k">${ic('chev-r')}</span><span class="s">${esc(termsWords(o))}</span></button>`).join('')}</div><div id="payOut"></div></div>`,
+  );
+};
+A.payAskGo = async ({ offer, link }) => {
+  $$('#payPick button').forEach(b => (b.disabled = true));
+  try {
+    const r = await payCall(payAccess, 'request', { offer, link: link || undefined, coach_name: P.coachName || '' });
+    await payLoad(true);
+    closeSheet();
+    const l = link && CG.clients.find(x => x.id === link),
+      who = l ? l.client_name || 'your client' : 'them';
+    openSheet(
+      `${sh('Send this link to ' + who)}<div class="sheet-b stack"><p class="small"><b>${esc(r.request.name)}</b>, ${esc(termsWords(r.request))}.</p>
+      <input class="inp" id="payUrl" readonly value="${esc(payLink(r.request.code))}" aria-label="Payment link">
+      <button class="btn ember" data-act="payCopy" data-code="${esc(r.request.code)}">${ic('copy')} Copy link</button>
+      <p class="tiny muted">Send it however you usually talk: a text, WhatsApp, an email. They see what it is for and pay on Stripe's own page. ${l ? 'On the website it also shows in their Coach space. ' : ''}Ember marks it as paid when Stripe confirms it, usually within a minute.</p></div>`,
+    );
+    payRedraw();
+    render();
+  } catch (e) {
+    $$('#payPick button').forEach(b => (b.disabled = false));
+    paySay(payWhy(e));
+  }
+};
+A.payCopy = ({ code }) => copyText(payLink(code), 'Link copied. Send it to the person paying.');
+async function payDo(action, id, done) {
+  try {
+    await payCall(payAccess, action, { id });
+    await payLoad(true);
+    while (sheets.length && $('#payConfirm')) closeSheet();
+    payRedraw();
+    render();
+    toast(done);
+  } catch (e) {
+    await payLoad(true);
+    payRedraw();
+    toast(payWhy(e));
+  }
+}
+A.payWithdraw = ({ id }) => payDo('withdraw', id, 'Withdrawn. The link no longer works.');
+A.payKeep = ({ id }) => payDo('keep', id, 'Your payments carry on as before.');
+A.payStop = ({ id }) => {
+  const r = PAY.reqs.find(x => x.id === id);
+  if (!r) return;
+  const mine = r.client_id === Store.uid,
+    end = payDay(r.period_end),
+    until = r.status === 'late' ? 'It ends straight away.' : end ? `What is already paid for runs until ${end}.` : '';
+  openSheet(
+    `${sh(mine ? 'Stop these payments?' : 'Stop taking these payments?')}<div class="sheet-b stack" id="payConfirm"><p><b>${esc(r.name)}</b>, ${esc(termsWords(r))}${mine ? '' : ', from ' + esc(payClientName(r))}.</p><p>No more payments are taken. ${until}</p>
+    <p class="small muted">${mine ? `This stops the payments only. ${esc(r.coach_name || 'Your coach')} can still see what you share until you end that under You, Your coach.` : 'This stops the payments only. It does not end your coaching link with them, and it does not give anything back: refunds are made in your Stripe dashboard.'}</p></div>
+    <div class="sheet-f"><button class="btn ghost" data-act="close">Keep paying</button><button class="btn ember" data-act="payStopGo" data-id="${r.id}">Stop payments</button></div>`,
+  );
+};
+A.payStopGo = ({ id }) => payDo('stop', id, 'Stopped. No more payments are taken.');
+
+/* a card on the coach's page for one client */
+function payClientCard(c) {
+  if (!payHere() || c.kind !== 'live' || !c.link) return '';
+  const list = PAY.reqs
+    .filter(r => r.link_id === c.link && r.coach_id === Store.uid && r.status !== 'withdrawn')
+    .slice(0, 4);
+  return `<section class="card stack" id="payClient"><div class="between"><h2>Payment</h2><button class="link" data-act="payAsk" data-link="${c.link}">Ask for payment</button></div>${list.map(r => payRow(r, 'coach')).join('') || `<p class="small muted">Nothing asked for yet. They pay you by card on a secure page, and the money goes to your own Stripe account.</p>`}</section>`;
+}
+
+/* ---------- the client ---------- */
+/* in the Coach space: what this coach has asked for, or is being paid */
+function payCoachSpace() {
+  if (!payHere() || !CG.coach) return '';
+  const list = payMine()
+    .filter(r => r.link_id === CG.coach.id && r.status !== 'ended')
+    .slice(0, 4);
+  if (!list.length) return '';
+  return `<div class="grp">Payment</div><section class="card stack" id="payCs">${list.map(r => payRow(r, 'client')).join('')}<p class="tiny muted">You pay ${esc(CG.coach.coach_name)} directly, by card, through Stripe. Ember does not hold your card details.</p></section>`;
+}
+const payYouRow = row => {
+  if (!payHere()) return '';
+  const list = payMine(),
+    on = list.filter(stillPaying).length;
+  return list.length
+    ? row(
+        'payMine',
+        'card',
+        'Payments',
+        on
+          ? on + ' being paid'
+          : list.some(r => r.status === 'open')
+            ? 'One waiting for you'
+            : 'What you have paid a coach',
+      )
+    : '';
+};
+function payMineHtml() {
+  const list = payMine();
+  return `${list.length ? `<section class="card stack">${list.map(r => payRow(r, 'client')).join('')}</section>` : `<p class="empty">Nothing here.</p>`}<p class="tiny muted">You pay your coach directly, by card, through Stripe; your coach is the seller. Ember does not hold your card details. For a refund or a receipt, ask your coach: Stripe emails a receipt for each payment if they have that switched on.</p>${payPlanCard('plus')}`;
+}
+A.payMine = async () => {
+  if (!payHere()) return;
+  openSheet(`${sh('Payments')}<div class="sheet-b" id="payMineBody">${payMineHtml()}</div>`);
+  await payLoad(true);
+  payRedraw();
+};
+
+/* ---------- paying Ember ----------
+   A product is on sale only when the server has a price for it, and only on the website. What is already
+   held is shown anywhere, with the way to stop it. */
+const PLAN_NAME = { coach: 'Ember for coaches', plus: 'Ember paid plan' };
+function payPlanCard(product) {
+  const pl = PAY.plans;
+  if (!pl) return '';
+  const ent = (pl.mine || []).find(e => e.product === product && e.status !== 'ended'),
+    price = pl[product];
+  if (ent) {
+    const end = payDay(ent.period_end),
+      line =
+        ent.status === 'active'
+          ? end
+            ? 'Next payment ' + end + '.'
+            : 'Active.'
+          : ent.status === 'cancelling'
+            ? end
+              ? 'Stops on ' + end + '. No more payments are taken.'
+              : 'Stopping.'
+            : 'The last payment did not go through.';
+    const mayChange = ent.source === 'stripe';
+    return `<div class="grp">${PLAN_NAME[product]}</div><section class="card stack" id="payPlan"><p class="small">${price ? esc(termsWords(price)) + '. ' : ''}${line}</p>${
+      mayChange
+        ? ent.status === 'cancelling'
+          ? `<button class="link" data-act="payResub" data-product="${product}" style="align-self:flex-start">Keep it going</button>`
+          : `<button class="link" data-act="payUnsub" data-product="${product}" style="align-self:flex-start">Stop this subscription</button>`
+        : `<p class="tiny muted">Bought in the ${ent.source === 'apple' ? 'App Store' : 'Play Store'}: change or stop it in your subscriptions there.</p>`
+    }</section>`;
+  }
+  if (!price || !payCanBuy() || product !== 'coach') return '';
+  return `<div class="grp">${PLAN_NAME[product]}</div><section class="card stack" id="payPlan"><p class="small">${esc(termsWords(price))}, paid to Ember by card. Stop whenever you like, from this screen.</p><button class="btn" data-act="paySub" data-product="${product}" id="paySubGo">Subscribe</button><div id="paySubOut"></div></section>`;
+}
+A.paySub = async ({ product }) => {
+  const go = $('#paySubGo');
+  if (go) go.disabled = true;
+  try {
+    const r = await payCall(payAccess, 'subscribe', { product, back: location.origin + location.pathname });
+    location.href = r.url;
+  } catch (e) {
+    if (go) go.disabled = false;
+    const o = $('#paySubOut');
+    if (o) o.innerHTML = `<div class="banner">${ic('label')}<span>${esc(payWhy(e))}</span></div>`;
+  }
+};
+const paySubChange =
+  (action, done) =>
+  async ({ product }) => {
+    try {
+      await payCall(payAccess, action, { product });
+      toast(done);
+    } catch (e) {
+      toast(payWhy(e));
+    }
+    await payRefresh();
+  };
+A.payUnsub = paySubChange('unsubscribe', 'Stopped. No more payments are taken.');
+A.payResub = paySubChange('resubscribe', 'Your subscription carries on.');
+
+/* ---------- coming back from one of Stripe's pages ---------- */
+async function payBack(result) {
+  if (!payHere()) return;
+  await A.payHome();
+  const s = PAY.srv || {};
+  if (result === 'connected')
+    toast(
+      s.ready ? 'Stripe is ready. Add what you charge.' : 'Stripe still needs a few details from you.',
+      s.ready ? 'good' : '',
+    );
+  else if (result === 'again') toast('That Stripe page had run out of time. Start it again.');
+  else if (result === 'subscribed')
+    toast('Thank you. It shows here once Stripe confirms it, usually within a minute.', 'good');
+}
+// the website: the browser comes back to this page with #pay=connected
+(() => {
+  const r = payResult(location.hash);
+  if (!r) return;
+  LS.set('ember:payback', r);
+  history.replaceState(null, '', location.pathname + location.search + '#today');
+})();
+function payAuto() {
+  if (!payHere() || !S.ready || !P.onboarded || document.hidden) return;
+  const back = LS.get('ember:payback');
+  if (!back) return;
+  LS.del('ember:payback');
+  payBack(back);
+}
+document.addEventListener('visibilitychange', payAuto);
+setTimeout(payAuto, 3000);
+setInterval(payAuto, 30000);
+
+/* coach and client have parted: the server stops any payments for that coaching */
+const payLinkEnded = link => payCall(payAccess, 'link_ended', { link }).catch(() => {});

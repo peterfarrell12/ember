@@ -1,0 +1,598 @@
+// Payments in real browsers against the LOCAL Supabase, with the test playing Stripe.
+//
+// The real `pay` handler and its real database code run inside this test, so the tables, their rules and
+// the screens are all exercised together. Only Stripe itself is stood in for: its API, its set-up form, its
+// payment page and the signed notices it sends. No network beyond this machine, and no money.
+//   cd supabase && npm run start && npm run test:pay
+import { execFileSync, spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { createHmac } from "node:crypto";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { createHandler } from "../functions/pay/handler.js";
+import { payDb } from "../functions/pay/db.js";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const web = fileURLToPath(new URL("../../web", import.meta.url));
+const env = Object.fromEntries(
+  execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" })
+    .split("\n")
+    .map((l) => l.match(/^(\w+)="?(.*?)"?$/))
+    .filter(Boolean)
+    .map((m) => [m[1], m[2]]),
+);
+assert.match(env.API_URL || "", /^http:\/\/(127\.0\.0\.1|localhost):/, "this test only runs against a local Supabase");
+
+execFileSync("npx", ["vite", "build", "--outDir", "dist-local", "--logLevel", "error"], {
+  cwd: web,
+  env: { ...process.env, VITE_SUPABASE_URL: env.API_URL, VITE_SUPABASE_KEY: env.ANON_KEY },
+  stdio: "inherit",
+});
+const server = spawn("python3", ["-m", "http.server", "8765"], { cwd: web + "/dist-local", stdio: "ignore" });
+const SITE = "http://127.0.0.1:8765/";
+const APP = SITE + "index.html";
+await new Promise((r) => setTimeout(r, 1000));
+
+const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+/* ---------- Stripe, played by the test ---------- */
+const KEY = "sk_test_only_in_this_test";
+const HOOK = "whsec_platform_e2e",
+  HOOK_CONNECT = "whsec_connect_e2e";
+const S = { accounts: {}, subs: {}, sessions: {}, n: 0, calls: [] };
+const MONTH = () => Math.floor(Date.now() / 1000) + 30 * 86400;
+const stripe = async (url, init = {}) => {
+  const path = new URL(url).pathname.replace(/^\/v1/, ""),
+    body = Object.fromEntries(new URLSearchParams(init.body || "")),
+    account = (init.headers && init.headers["Stripe-Account"]) || "";
+  const reply = (status, out) => ({ ok: status < 300, status, json: async () => out });
+  S.calls.push({ method: init.method, path, body, account });
+  if (!init.headers || init.headers.Authorization !== "Bearer " + KEY) return reply(401, { error: {} });
+  if (path === "/accounts") {
+    const id = "acct_e2e" + ++S.n;
+    S.accounts[id] = { id, charges_enabled: false, details_submitted: false };
+    return reply(200, S.accounts[id]);
+  }
+  if (path.startsWith("/accounts/")) return reply(200, S.accounts[path.slice(10)] || {});
+  if (path === "/account_links")
+    return reply(200, {
+      url: "https://connect.stripe.example/setup/" + body.account + "?return=" + encodeURIComponent(body.return_url),
+    });
+  if (path === "/checkout/sessions") {
+    const id = "cs_e2e" + ++S.n;
+    S.sessions[id] = { id, account, body };
+    return reply(200, { id, url: "https://checkout.stripe.example/c/" + id });
+  }
+  if (path === "/prices/price_coach")
+    return reply(200, { id: "price_coach", active: true, unit_amount: 2900, currency: "eur", recurring: { interval: "month" } });
+  if (path.startsWith("/subscriptions/")) {
+    const sub = S.subs[path.slice(15)];
+    if (!sub) return reply(404, { error: {} });
+    if (init.method === "DELETE") sub.status = "canceled";
+    if (init.method === "POST") sub.cancel_at_period_end = body.cancel_at_period_end === "true";
+    return reply(200, sub);
+  }
+  return reply(404, { error: {} });
+};
+const handler = createHandler({
+  fetch: stripe,
+  secretKey: KEY,
+  hookSecrets: [HOOK, HOOK_CONNECT],
+  selfUrl: env.API_URL + "/functions/v1/pay",
+  appUrls: [SITE, APP],
+  prices: { coach: "price_coach" },
+  whoIs: async (token) => {
+    const { data, error } = await admin.auth.getUser(token);
+    return error || !data.user ? null : { id: data.user.id };
+  },
+  db: payDb(admin),
+});
+let seq = 0;
+/** a notice as Stripe would send it, signed for the right endpoint */
+const notice = async (type, object, account) => {
+  const raw = JSON.stringify({
+      id: "evt_e2e_" + Date.now() + "_" + ++seq,
+      type,
+      created: Math.floor(Date.now() / 1000),
+      ...(account ? { account } : {}),
+      data: { object },
+    }),
+    ts = Math.floor(Date.now() / 1000),
+    v1 = createHmac("sha256", account ? HOOK_CONNECT : HOOK).update(ts + "." + raw).digest("hex");
+  const r = await handler.hook({ raw, signature: `t=${ts},v1=${v1}` });
+  assert.equal(r.status, 200, "the notice was accepted");
+};
+/** somebody completes Stripe's payment page: Stripe tells Ember, then sends the browser back */
+const paid = async (id) => {
+  const s = S.sessions[id],
+    b = s.body,
+    acct = s.account || undefined;
+  const meta = b["metadata[request]"]
+    ? { request: b["metadata[request]"] }
+    : { product: b["metadata[product]"], user: b["metadata[user]"] };
+  if (b.mode === "subscription") {
+    const sub = "sub_e2e" + ++S.n,
+      trial = !!b["subscription_data[trial_period_days]"];
+    S.subs[sub] = {
+      id: sub,
+      status: trial ? "trialing" : "active",
+      cancel_at_period_end: false,
+      items: { data: [{ current_period_end: MONTH() }] },
+      metadata: meta,
+    };
+    s.sub = sub;
+    await notice("checkout.session.completed", { id, mode: "subscription", subscription: sub, customer: "cus_e2e" + S.n, client_reference_id: b.client_reference_id, metadata: meta }, acct);
+    await notice("invoice.paid", { id: "in_e2e" + ++S.n, amount_paid: trial ? 0 : Number(b["line_items[0][price_data][unit_amount]"] || 2900), currency: b["line_items[0][price_data][currency]"] || "eur", parent: { subscription_details: { subscription: sub } } }, acct);
+  } else
+    await notice("checkout.session.completed", { id, mode: "payment", payment_status: "paid", payment_intent: "pi_e2e" + ++S.n, customer: "cus_e2e" + S.n, amount_total: Number(b["line_items[0][price_data][unit_amount]"]), currency: b["line_items[0][price_data][currency]"], client_reference_id: b.client_reference_id, metadata: meta }, acct);
+  return b.success_url;
+};
+
+const cors = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+};
+const go = (route, location) =>
+  route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: `<!doctype html><script>location.replace(${JSON.stringify(location)})</script>`,
+  });
+/** the `pay` function, Stripe's set-up form and Stripe's payment page, for one browser */
+async function wire(ctx) {
+  await ctx.route("**/functions/v1/pay**", async (route) => {
+    const req = route.request(),
+      u = new URL(req.url());
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors });
+    const json = (r) =>
+      route.fulfill({ status: r.status, headers: cors, contentType: "application/json", body: JSON.stringify(r.body) });
+    if (req.method() === "GET") {
+      if (u.pathname.endsWith("/back"))
+        return go(route, handler.back({ to: u.searchParams.get("to") || "", r: u.searchParams.get("r") || "" }).location);
+      const r = await handler.page({ code: u.searchParams.get("c") || "", info: u.searchParams.get("info") === "1" });
+      return r.status === 302 ? go(route, r.location) : json(r);
+    }
+    const token = (req.headers().authorization || "").replace(/^Bearer\s+/i, "");
+    return json(await handler.handle({ token, body: JSON.parse(req.postData() || "{}") }));
+  });
+  // the coach fills in Stripe's form: the account can now take payments
+  await ctx.route("https://connect.stripe.example/**", async (route) => {
+    const u = new URL(route.request().url());
+    Object.assign(S.accounts[u.pathname.split("/").pop()], { charges_enabled: true, details_submitted: true });
+    return go(route, u.searchParams.get("return"));
+  });
+  await ctx.route("https://checkout.stripe.example/**", async (route) =>
+    go(route, await paid(new URL(route.request().url()).pathname.split("/").pop())),
+  );
+}
+
+const people = [];
+const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox"] });
+const errs = [];
+const clear = async (pg) => {
+  for (let i = 0; i < 6; i++) {
+    await pg.waitForTimeout(300);
+    if (await pg.locator('[data-act="celeNext"]').count()) await pg.click('[data-act="celeNext"]');
+    else break;
+  }
+};
+const closeSheets = async (pg) => {
+  for (let i = 0; i < 6 && (await pg.locator(".sheet").count()); i++) {
+    await pg.keyboard.press("Escape");
+    await pg.waitForTimeout(300);
+  }
+};
+/** A browser signed in as `email` through an emailed link. `native` makes the page believe it is the phone app. */
+async function signIn(tag, email, { native = false } = {}) {
+  const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: APP } });
+  if (link.error) throw link.error;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: native ? ["notifications"] : [] });
+  if (native)
+    await ctx.addInitScript(() => {
+      const cap = {};
+      Object.defineProperty(cap, "isNativePlatform", { get: () => () => true, set() {}, enumerable: true });
+      window.Capacitor = cap;
+    });
+  await wire(ctx);
+  const pg = await ctx.newPage();
+  pg.on("pageerror", (e) => errs.push(tag + ": " + String(e)));
+  await pg.goto(link.data.properties.action_link);
+  return pg;
+}
+/** A new person, signed in and through setup. */
+async function person(tag) {
+  const email = `pay-${tag}-${Date.now()}@example.test`;
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  people.push(data.user.id);
+  const pg = await signIn(tag, email);
+  await pg.waitForSelector("#hcGo", { timeout: 20000 });
+  await pg.fill("#hcD", "03");
+  await pg.fill("#hcM", "03");
+  await pg.fill("#hcY", "1992");
+  await pg.click("#hcGo");
+  await pg.waitForSelector("#tgBody", { timeout: 20000 });
+  await pg.click('#tgBody button:has-text("Male")');
+  for (const [k, v] of [
+    ["cm", "183"],
+    ["kg", "86"],
+  ])
+    await pg.fill(`#tgBody [data-k="${k}"]`, v);
+  await pg.click('[data-act="saveTargets"]');
+  await pg.waitForSelector("#obLinks");
+  await pg.click('#obLinks [data-act="close"]');
+  await pg.waitForTimeout(300);
+  await clear(pg);
+  return { pg, id: data.user.id, email };
+}
+const shot = async (pg, name, desk) => {
+  if (!process.env.SHOTS) return;
+  const was = pg.viewportSize();
+  for (const [width, height, colorScheme] of desk
+    ? [
+        [390, 844, "light"],
+        [1280, 800, "dark"],
+      ]
+    : [
+        [320, 700, "dark"],
+        [390, 844, "light"],
+      ]) {
+    await pg.setViewportSize({ width, height });
+    await pg.emulateMedia({ colorScheme });
+    await pg.waitForTimeout(300);
+    await pg.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png` });
+  }
+  await pg.setViewportSize(was);
+  await pg.emulateMedia({ colorScheme: "light" });
+};
+const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, " | ");
+const until = async (what, test, ms = 15000) => {
+  for (const end = Date.now() + ms; Date.now() < end; ) {
+    if (await test()) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error("timed out waiting for: " + what);
+};
+const requests = async () => (await admin.from("pay_requests").select("*").order("created_at")).data;
+const results = [];
+const step = async (name, run) => {
+  if (process.env.TRACE) console.error("…", name);
+  try {
+    await run();
+    results.push(["ok  ", name]);
+  } catch (e) {
+    results.push(["FAIL", name + "\n      " + String(e && e.message).split("\n").slice(0, 5).join(" | ")]);
+  }
+};
+const openPayments = async (pg) => {
+  await closeSheets(pg);
+  await pg.click('nav.tabs [data-tab="library"]');
+  await pg.click('[data-act="payHome"]');
+  await pg.waitForFunction(() => document.querySelector("#payBody") && !document.querySelector("#payBody .busy"));
+};
+const openClient = async (pg) => {
+  await closeSheets(pg);
+  await pg.click('nav.tabs [data-tab="clients"]');
+  await pg.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
+  await pg.click('[data-act="coClient"][data-id^="u:"]');
+  await pg.waitForSelector("#ccBody");
+  await pg.click('[data-act="ccTab"][data-t="plan"]');
+  await pg.waitForSelector("#payClient");
+};
+const openCoachSpace = async (pg) => {
+  await closeSheets(pg);
+  await pg.reload();
+  await pg.waitForSelector("#brandTag:not(.hide)", { timeout: 20000 });
+  await pg.click("#brandTag");
+  await pg.waitForSelector("#csBody");
+};
+
+try {
+  const coach = await person("coach"),
+    client = await person("client"),
+    a = coach.pg,
+    b = client.pg;
+  // the two are coach and client already: that part is coach.e2e.mjs's to prove
+  const link = (
+    await admin
+      .from("coach_links")
+      .insert({ coach_id: coach.id, client_id: client.id, code: "PAY" + String(Date.now()).slice(-5), status: "active", coach_name: "Cillian", client_name: "Aoife", share: { food: true }, accepted_at: new Date().toISOString() })
+      .select()
+      .single()
+  ).data;
+  let subUrl = "";
+
+  await step("a coach sets up to be paid: Stripe's own form, an account of their own, and Ember taking no cut", async () => {
+    await a.click("#chipYou");
+    await a.click('[data-act="modeGo"][data-m="coach"]');
+    await a.waitForSelector('[data-act="coachSetupLater"]');
+    await a.click('[data-act="coachSetupLater"]');
+    await a.waitForFunction(() => !document.querySelector(".sheet"));
+    await a.click('nav.tabs [data-tab="library"]');
+    await a.waitForSelector('[data-act="payHome"]', { timeout: 30000 }); // shown once the server says payments are on
+    assert.match(await text(a, '[data-act="payHome"]'), /Payments \| Get paid by card/);
+    await shot(a, "pay-library", true);
+    await a.click('[data-act="payHome"]');
+    await a.waitForSelector('#payBody [data-act="payConnect"]');
+    assert.match(
+      await text(a, "#payBody"),
+      /Get paid by card[\s\S]*Your clients pay you directly[\s\S]*Ember never holds it\. Ember takes no cut\.[\s\S]*Ember does not see your bank details/,
+    );
+    assert.equal(await a.locator("#payOffers").count(), 0, "nothing to sell until Stripe is ready");
+    await shot(a, "pay-setup");
+    await a.click('[data-act="payConnect"]'); // off to "Stripe", which sends the browser back when the form is done
+    await a.waitForSelector("#payBody .pill.good", { timeout: 30000 });
+    assert.match(await text(a, "#payBody"), /Stripe \| Ready[\s\S]*Payments go to your own Stripe account/);
+    assert.ok(!/#pay=/.test(a.url()), "the result is taken out of the address");
+    const made = S.calls.find((c) => c.path === "/accounts");
+    assert.deepEqual(
+      [made.body["controller[fees][payer]"], made.body["controller[losses][payments]"], made.body["controller[stripe_dashboard][type]"]],
+      ["account", "stripe", "full"],
+    );
+    const row = (await admin.from("pay_accounts").select("*").eq("coach_id", coach.id)).data[0];
+    assert.deepEqual([row.ready, row.submitted, /^acct_e2e/.test(row.stripe_account)], [true, true, true]);
+  });
+
+  await step("the coach keeps a price list, and a price that is not a price is not saved", async () => {
+    await a.click('[data-act="payOfferNew"]');
+    await a.fill("#poName", "Monthly coaching");
+    await a.click('[data-act="payOfferSave"]');
+    assert.match(await text(a, "#payOut"), /Enter the price as a number/);
+    await a.fill("#poAmt", "120");
+    assert.match(await text(a, '[data-seg="poEvery"]'), /Every month \| Every week \| One payment/);
+    await a.click('[data-seg="poTrial"] button[data-val="7"]');
+    await shot(a, "pay-price");
+    await a.click('[data-act="payOfferSave"]');
+    await a.waitForFunction(() => /Monthly coaching/.test((document.querySelector("#payOffers") || {}).innerText || ""));
+    await a.click('[data-act="payOfferNew"]');
+    await a.fill("#poName", "Six-week plan");
+    await a.fill("#poAmt", "90");
+    await a.click('[data-seg="poCur"] button[data-val="gbp"]');
+    await a.click('[data-seg="poEvery"] button[data-val="once"]');
+    assert.equal(await a.isVisible("#poTrialWrap"), false, "a single payment has no trial");
+    await a.click('[data-act="payOfferSave"]');
+    await a.waitForFunction(() => /Six-week plan/.test((document.querySelector("#payOffers") || {}).innerText || ""));
+    assert.match(
+      await text(a, "#payOffers"),
+      /Monthly coaching \| €120 a month, first 7 days free[\s\S]*Six-week plan \| £90, one payment/,
+    );
+    const offers = (await admin.from("pay_offers").select("name, amount, currency, every, trial_days").order("created_at")).data;
+    assert.deepEqual(offers, [
+      { name: "Monthly coaching", amount: 12000, currency: "eur", every: "month", trial_days: 7 },
+      { name: "Six-week plan", amount: 9000, currency: "gbp", every: "once", trial_days: 0 },
+    ]);
+    await shot(a, "pay-home", true);
+  });
+
+  await step("asking a client to pay makes a link to send them, and nothing is paid yet", async () => {
+    await openClient(a);
+    assert.match(await text(a, "#payClient"), /Payment \| Ask for payment \| Nothing asked for yet/);
+    await a.click('#payClient [data-act="payAsk"]');
+    await a.waitForSelector("#payPick");
+    assert.match(await text(a, ".sheet >> nth=-1"), /Ask Aoife to pay/);
+    await a.click('#payPick button:has-text("Monthly coaching")');
+    await a.waitForSelector("#payUrl");
+    subUrl = await a.inputValue("#payUrl");
+    assert.match(subUrl, /^http:\/\/127\.0\.0\.1:8765\/pay\.html\?c=[a-z0-9]{24}$/);
+    assert.match(await text(a, ".sheet >> nth=-1"), /Send this link to Aoife[\s\S]*Monthly coaching, €120 a month, first 7 days free/);
+    await shot(a, "pay-link");
+    const r = (await requests())[0];
+    assert.deepEqual(
+      [r.status, r.coach_id, r.client_id, r.link_id, r.coach_name, r.amount, r.currency, r.every, r.trial_days, r.stripe_subscription],
+      ["open", coach.id, client.id, link.id, "Cillian", 12000, "eur", "month", 7, null],
+    );
+    await openClient(a);
+    assert.match(await text(a, "#payClient"), /Monthly coaching \| Aoife · €120 a month, first 7 days free \| Waiting to be paid/);
+  });
+
+  await step("the client sees what it is for and who is paid, pays on Stripe's page, and only Stripe's word marks it paid", async () => {
+    await openCoachSpace(b);
+    assert.match(await text(b, "#payCs"), /Monthly coaching \| Cillian · €120 a month, first 7 days free \| Not paid yet \| Pay by card/);
+    assert.equal(await b.getAttribute("#payCs a.btn", "href"), subUrl);
+    await shot(b, "pay-coachspace-open");
+    const pp = await b.context().newPage();
+    pp.on("pageerror", (e) => errs.push("pay page: " + String(e)));
+    await pp.goto(subUrl);
+    await pp.waitForSelector("#payGo");
+    assert.match(
+      await text(pp, "main"),
+      /Cillian has asked you to pay[\s\S]*Monthly coaching \| €120 a month, first 7 days free \| Continue to payment[\s\S]*Your payment goes to Cillian, who is the seller[\s\S]*never holds your money or your card details[\s\S]*every month until it is stopped\. You can stop it at any time/,
+    );
+    await shot(pp, "pay-page");
+    // coming back from Stripe's page without Stripe's notice proves nothing
+    const fake = await b.context().newPage();
+    await fake.goto(subUrl + "&done=1");
+    await fake.waitForFunction(() => /Stripe is confirming your payment/.test(document.body.innerText));
+    assert.equal((await requests())[0].status, "open");
+    await fake.close();
+    await pp.click("#payGo"); // to "Stripe", which tells Ember and sends the browser back
+    await pp.waitForFunction(() => /Paid\. Thank you\. Next payment/.test(document.body.innerText), null, { timeout: 30000 });
+    await shot(pp, "pay-page-paid");
+    const session = Object.values(S.sessions)[0];
+    assert.equal(session.account, Object.keys(S.accounts)[0], "charged on the coach's own Stripe account");
+    assert.equal(session.body["subscription_data[trial_period_days]"], "7");
+    assert.ok(!Object.keys(session.body).some((k) => /application_fee/.test(k)), "Ember takes no cut");
+    const r = (await requests())[0];
+    assert.deepEqual([r.status, r.stripe_subscription, !!r.period_end], ["active", session.sub, true]);
+    assert.equal((await admin.from("pay_receipts").select("id")).data.length, 0, "a free trial's nil invoice is not income");
+    await pp.close();
+  });
+
+  await step("both sides see it being paid; the first real payment shows in the coach's income", async () => {
+    await openCoachSpace(b);
+    assert.match(await text(b, "#payCs"), /Monthly coaching[\s\S]*Paying\. Next payment \d+ \w+ \| Stop payments/);
+    assert.equal(await b.locator("#payCs a.btn").count(), 0, "nothing left to pay");
+    await closeSheets(b);
+    await b.click("#chipYou");
+    assert.match(await text(b, '[data-act="payMine"]'), /Payments \| 1 being paid/);
+    // the trial ends and Stripe takes the first payment
+    const sub = Object.keys(S.subs)[0];
+    S.subs[sub].status = "active";
+    await notice("invoice.paid", { id: "in_first", amount_paid: 12000, currency: "eur", subscription: sub }, Object.keys(S.accounts)[0]);
+    await a.reload();
+    await openClient(a);
+    assert.match(await text(a, "#payClient"), /Monthly coaching \| Aoife · €120 a month, first 7 days free \| Paying\. Next payment \d+ \w+ \| Stop/);
+    await shot(a, "pay-client-card", true);
+    await openPayments(a);
+    assert.match(await text(a, "#payBody"), /This month \| €120 \| Last month \| Nothing yet \| 1 client paying by subscription/);
+    assert.match(await text(a, '[data-act="payHome"]'), /1 client paying/);
+    await shot(a, "pay-home-income", true);
+  });
+
+  await step("a client cannot mark anything as paid, read another's requests, or see Stripe's identifiers", async () => {
+    const anon = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false } });
+    const session = await b.evaluate(() => {
+      const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x));
+      return k ? JSON.parse(localStorage.getItem(k)) : null;
+    });
+    assert.ok(session && session.access_token, "the client's own session");
+    await anon.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
+    const mine = await anon.from("pay_requests").select("id, status, amount");
+    assert.equal(mine.data.length, 1);
+    assert.ok((await anon.from("pay_requests").select("stripe_subscription")).error, "Stripe's ids are not readable");
+    const id = mine.data[0].id;
+    await anon.from("pay_requests").update({ status: "ended", amount: 100 }).eq("id", id);
+    await anon.from("pay_requests").delete().eq("id", id);
+    assert.ok((await anon.from("pay_requests").insert({ code: "x".repeat(24), coach_id: coach.id, client_id: client.id, name: "Free", amount: 100, currency: "eur", every: "once", status: "paid" })).error);
+    assert.deepEqual((await requests()).map((r) => [r.status, r.amount]), [["active", 12000]], "nothing changed");
+    assert.equal((await anon.from("pay_receipts").select("id")).data.length, 0, "the coach's income is the coach's");
+    assert.equal((await anon.from("pay_offers").select("id")).data.length, 0);
+    assert.equal((await anon.from("pay_accounts").select("coach_id")).data.length, 0);
+    assert.ok((await anon.from("entitlements").insert({ user_id: client.id, product: "plus", source: "stripe", status: "active" })).error);
+  });
+
+  await step("stopping is as easy as starting: no more payments, and it says what stopping does not do", async () => {
+    await openCoachSpace(b);
+    await b.click('#payCs [data-act="payStop"]');
+    await b.waitForSelector("#payConfirm");
+    assert.match(
+      await text(b, ".sheet >> nth=-1"),
+      /Stop these payments\?[\s\S]*Monthly coaching, €120 a month, first 7 days free\.[\s\S]*No more payments are taken\. What is already paid for runs until \d+ \w+\.[\s\S]*This stops the payments only\. Cillian can still see what you share/,
+    );
+    await shot(b, "pay-stop");
+    await b.click('[data-act="payStopGo"]');
+    await b.waitForFunction(() => /Stops on \d+ \w+\. No more payments are taken\./.test((document.querySelector("#payCs") || {}).innerText || ""));
+    const sub = Object.keys(S.subs)[0];
+    assert.equal(S.subs[sub].cancel_at_period_end, true);
+    assert.equal((await requests())[0].status, "cancelling");
+    // and thinking better of it
+    await b.click('#payCs [data-act="payKeep"]');
+    await b.waitForFunction(() => /Paying\. Next payment/.test((document.querySelector("#payCs") || {}).innerText || ""));
+    assert.equal(S.subs[sub].cancel_at_period_end, false);
+  });
+
+  await step("in the phone app nothing is offered for sale: an unpaid request is not shown, what is being paid is", async () => {
+    // the coach asks for a second, one-off payment
+    await openClient(a);
+    await a.click('#payClient [data-act="payAsk"]');
+    await a.click('#payPick button:has-text("Six-week plan")');
+    await a.waitForSelector("#payUrl");
+    await closeSheets(a);
+    await openCoachSpace(b);
+    assert.match(await text(b, "#payCs"), /Six-week plan \| Cillian · £90, one payment \| Not paid yet \| Pay by card/, "on the website it is offered");
+    await shot(b, "pay-coachspace");
+    const phone = await signIn("phone", client.email, { native: true });
+    await phone.waitForSelector("#brandTag:not(.hide)", { timeout: 30000 });
+    await phone.click("#brandTag");
+    await phone.waitForSelector("#payCs");
+    const t = await text(phone, "#csBody");
+    assert.match(t, /Monthly coaching[\s\S]*Paying\. Next payment[\s\S]*Stop payments/);
+    assert.doesNotMatch(t, /Six-week plan|£90|Pay by card|Not paid yet/);
+    assert.equal(await phone.locator('#csBody a[href*="pay.html"]').count(), 0, "no link to a payment page");
+    await closeSheets(phone);
+    await phone.click("#chipYou");
+    await phone.click('[data-act="payMine"]');
+    await phone.waitForSelector("#payMineBody .pay-row");
+    assert.doesNotMatch(await text(phone, "#payMineBody"), /Six-week plan|Pay by card/);
+    await phone.context().close();
+  });
+
+  await step("when the client ends the coaching, the payments for it stop and the unpaid request is withdrawn", async () => {
+    await closeSheets(b);
+    await b.click("#chipYou");
+    await b.click('[data-act="myCoach"]');
+    await b.click('[data-act="cgEnd"]');
+    assert.match(await text(b, ".sheet >> nth=-1"), /Any payments you make them through Ember stop too: no more are taken\./);
+    await b.click('[data-act="cgEndGo"]');
+    await until("the payments stopped", async () => {
+      const rs = await requests();
+      return rs[0].status === "cancelling" && rs[1].status === "withdrawn";
+    });
+    assert.equal(S.subs[Object.keys(S.subs)[0]].cancel_at_period_end, true);
+    // the link the coach sent no longer takes a payment
+    const pp = await b.context().newPage();
+    await pp.goto(SITE + "pay.html?c=" + (await requests())[1].code);
+    await pp.waitForFunction(() => /This link is no longer open/.test(document.body.innerText));
+    assert.equal(await pp.locator("#payGo").count(), 0);
+    await pp.close();
+    // the client can still see, under You, what runs to the end of the month
+    await closeSheets(b);
+    await b.reload();
+    await b.waitForSelector("#chipYou");
+    await b.click("#chipYou");
+    await b.waitForSelector('[data-act="payMine"]', { timeout: 20000 });
+    await b.click('[data-act="payMine"]');
+    await b.waitForSelector("#payMineBody .pay-row");
+    assert.match(await text(b, "#payMineBody"), /Monthly coaching \| Cillian · €120 a month, first 7 days free \| Stops on \d+ \w+\. No more payments are taken\./);
+    await shot(b, "pay-mine");
+  });
+
+  await step("a made-up or mistyped link says so and offers nothing", async () => {
+    const pp = await b.context().newPage();
+    await pp.goto(SITE + "pay.html?c=" + "z".repeat(24));
+    await pp.waitForFunction(() => /This payment link is not valid/.test(document.body.innerText));
+    await pp.goto(SITE + "pay.html");
+    await pp.waitForFunction(() => /This payment link is not valid/.test(document.body.innerText));
+    assert.equal(await pp.locator("#payGo").count(), 0);
+    await pp.close();
+  });
+
+  await step("a coach pays Ember: on sale only because a price is set, and granted only by Stripe's notice", async () => {
+    await openPayments(a);
+    await a.waitForSelector("#payPlan");
+    assert.match(await text(a, "#payPlan"), /€29 a month, paid to Ember by card\. Stop whenever you like/);
+    assert.equal((await admin.from("entitlements").select("user_id")).data.length, 0);
+    await a.click('[data-act="paySub"]'); // to "Stripe" and back
+    await a.waitForFunction(() => /Next payment \d+ \w+/.test((document.querySelector("#payPlan") || {}).innerText || ""), null, { timeout: 30000 });
+    const session = Object.values(S.sessions).at(-1);
+    assert.equal(session.account, "", "on Ember's own Stripe account");
+    assert.equal(session.body["line_items[0][price]"], "price_coach");
+    const ent = (await admin.from("entitlements").select("*")).data[0];
+    assert.deepEqual([ent.user_id, ent.product, ent.source, ent.status, ent.stripe_subscription], [coach.id, "coach", "stripe", "active", session.sub]);
+    await shot(a, "pay-plan", true);
+    await a.click('[data-act="payUnsub"]');
+    await a.waitForFunction(() => /Stops on \d+ \w+\. No more payments are taken\./.test((document.querySelector("#payPlan") || {}).innerText || ""));
+    assert.equal(S.subs[session.sub].cancel_at_period_end, true);
+    assert.equal((await admin.from("entitlements").select("status")).data[0].status, "cancelling");
+  });
+
+  await step("deleting an account stops what it pays and what it is paid", async () => {
+    S.subs[Object.values(S.sessions).at(-1).sub].cancel_at_period_end = false;
+    await admin.from("entitlements").update({ status: "active" }).eq("user_id", coach.id);
+    await closeSheets(a);
+    await a.click('nav.tabs [data-act="modeToggle"]'); // out of the coach view, to their own
+    await a.waitForSelector('nav.tabs [data-tab="today"]');
+    await a.click("#chipYou");
+    await a.click('[data-act="openData"]');
+    await a.click('[data-act="deleteAccount"]');
+    await a.fill("#daText", "DELETE");
+    await a.click("#daGo");
+    await a.waitForSelector(".gate-signin", { timeout: 30000 });
+    assert.equal(S.subs[Object.values(S.sessions).at(-1).sub].status, "canceled", "Ember stops charging an account that is gone");
+    assert.equal((await admin.from("pay_accounts").select("coach_id")).data.length, 0, "and its rows go with it");
+    assert.equal((await admin.from("pay_offers").select("id")).data.length, 0);
+    assert.equal((await requests()).length, 0);
+  });
+
+  await step("no page errors", async () => assert.deepEqual(errs, []));
+} finally {
+  await browser.close();
+  server.kill();
+  for (const id of people) await admin.auth.admin.deleteUser(id).catch(() => {});
+}
+for (const [s, n] of results) console.log(s, n);
+const failed = results.filter((r) => r[0] === "FAIL").length;
+console.log(failed ? `${failed} of ${results.length} steps failed` : `all ${results.length} steps passed`);
+process.exit(failed ? 1 : 0);

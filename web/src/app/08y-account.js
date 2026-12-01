@@ -516,6 +516,7 @@ A.deleteAccountGo = async () => {
     const client = await supabaseClient();
     if (P.wh && P.wh.on) await whoopCall(whoopAccess, 'disconnect').catch(() => {}); // the tokens go with the account either way
     if (P.sv && P.sv.on) await stravaCall(stravaAccess, 'disconnect').catch(() => {}); // Strava is told the access is withdrawn
+    if (payHere()) await payCall(payAccess, 'leaving').catch(() => {}); // nobody is charged for, or by, an account that is gone
     await supabasePhotos(client, Store.uid).removeAll();
     await deleteAccount(client);
   } catch (e) {
@@ -622,6 +623,8 @@ nativeStart({
     if (whoop) return void whBack(whoop);
     const strava = stravaResult(url); // back from Strava's sign-in page
     if (strava) return void svBack(strava);
+    const pay = payResult(url); // back from one of Stripe's pages
+    if (pay) return void payBack(pay);
     const ok = await signInFromLink(url);
     if (ok && /[#&?]type=recovery\b/.test(url)) LS.set('ember:recover', 1); // a reset link: ask for the new password next
     if (ok) location.reload();

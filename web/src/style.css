@@ -766,6 +766,67 @@ a.entry {
   color: inherit;
   text-decoration: none;
 }
+/* payments: one request or price to a row */
+.pay-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0;
+}
+.pay-row + .pay-row {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.pay-row b,
+.pay-row small {
+  display: block;
+}
+.pay-row small {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.pay-row .pay-st.good {
+  color: var(--good);
+  font-weight: 600;
+}
+.pay-row .pay-st.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+.pay-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: none;
+}
+.pay-acts .link {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pay-acts a.btn {
+  text-decoration: none;
+}
+@media (max-width: 359px) {
+  /* on the narrowest phones the words keep the full width and what can be done sits beneath */
+  .pay-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .pay-acts {
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+  }
+}
+.pay-sum {
+  display: block;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
 .entry .s .sv-view {
   margin-left: auto;
   flex: none;

@@ -8,6 +8,14 @@ export const isNative = () => {
   return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform());
 };
 
+/** The website's own address, for pages that are opened outside the app (a payment page sent to a client). */
+export const SITE_URL = 'https://ember.peterfarrell2712.workers.dev/';
+/**
+ * The folder the website is served from. In a browser that is where this page came from; inside the phone
+ * app the page's address is the app's own, which nobody else can open, so the website's is given.
+ */
+export const siteBase = () => (isNative() ? SITE_URL : location.origin + location.pathname.replace(/[^/]*$/, ''));
+
 /** 'ios', 'android' or 'web'. */
 export const nativePlatform = () => {
   const c = /** @type {any} */ (globalThis).Capacitor;

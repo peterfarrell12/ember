@@ -1,0 +1,501 @@
+// The `pay` server function against a stand-in for Stripe: a coach's own Stripe account, asking someone to
+// pay, the hand-over to Stripe's page, Stripe's signed notices, stopping, and Ember's own subscriptions.
+// No network, no database, no money.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import {
+  createHandler,
+  signedByStripe,
+  formFields,
+  subState,
+  invoiceSub,
+  API,
+  VERSION,
+} from "../functions/pay/handler.js";
+
+const KEY = "sk_test_the_secret_key";
+const HOOK = "whsec_platform";
+const HOOK_CONNECT = "whsec_connect";
+const APP = "https://ember.example/";
+const SELF = "https://project.example/functions/v1/pay";
+const NOW = Date.parse("2026-12-02T10:00:00Z");
+const END = Math.floor(Date.parse("2027-01-02T10:00:00Z") / 1000);
+const U = (n) => `00000000-0000-4000-8000-00000000000${n}`;
+const COACH = U(1),
+  CLIENT = U(2),
+  OTHER = U(3),
+  OFFER = U(4),
+  LINK = U(5),
+  ONCE = U(6);
+
+function setup({ set = true, prices = { coach: "price_coach" }, feePercent = 0 } = {}) {
+  const t = {
+    accounts: new Map(), // coach id -> row
+    offers: new Map([
+      [OFFER, { id: OFFER, coach_id: COACH, name: "Monthly coaching", amount: 12000, currency: "eur", every: "month", trial_days: 7 }],
+      [ONCE, { id: ONCE, coach_id: COACH, name: "Six-week plan", amount: 9000, currency: "gbp", every: "once", trial_days: 0 }],
+    ]),
+    links: new Map([[LINK, { id: LINK, coach_id: COACH, client_id: CLIENT, status: "active", coach_name: "Cillian" }]]),
+    requests: new Map(),
+    receipts: new Map(),
+    ents: new Map(),
+    events: new Set(),
+    calls: [],
+    // Stripe's side
+    stripe: { accounts: {}, subs: {}, n: 0 },
+    clock: { now: NOW },
+  };
+  let n = 0;
+  const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  const find = (map, test) => [...map.values()].find(test) || null;
+  const copy = (x) => (x ? { ...x } : null);
+  const h = createHandler({
+    secretKey: set ? KEY : "",
+    hookSecrets: [HOOK, HOOK_CONNECT],
+    selfUrl: SELF,
+    appUrls: [APP, "http://localhost:8765/"],
+    prices,
+    feePercent,
+    now: () => t.clock.now,
+    random: () => "codecodecodecodecode" + String(1000 + n++),
+    whoIs: async (token) => ({ "coach-token": { id: COACH }, "client-token": { id: CLIENT }, "other-token": { id: OTHER } })[token] || null,
+    db: {
+      getAccount: async (id) => copy(t.accounts.get(id)),
+      accountByStripe: async (acct) => copy(find(t.accounts, (a) => a.stripe_account === acct)),
+      putAccount: async (id, a) => void t.accounts.set(id, { coach_id: id, ...a }),
+      setAccountState: async (acct, s) => {
+        const a = find(t.accounts, (x) => x.stripe_account === acct);
+        if (a) Object.assign(a, s);
+      },
+      getOffer: async (id) => copy(t.offers.get(id)),
+      getLink: async (id) => copy(t.links.get(id)),
+      addRequest: async (row) => {
+        const r = { id: U(String.fromCharCode(97 + t.requests.size)), ...row };
+        t.requests.set(r.id, r);
+        return copy(r);
+      },
+      getRequest: async (id) => copy(t.requests.get(id)),
+      requestByCode: async (code) => copy(find(t.requests, (r) => r.code === code)),
+      requestBySub: async (sub) => copy(find(t.requests, (r) => r.stripe_subscription === sub)),
+      requestByPayment: async (pi) => copy(find(t.requests, (r) => r.stripe_payment === pi)),
+      requestsOfLink: async (link) => [...t.requests.values()].filter((r) => r.link_id === link).map(copy),
+      requestsOf: async (u) => [...t.requests.values()].filter((r) => r.coach_id === u || r.client_id === u).map(copy),
+      setRequest: async (id, patch) => void Object.assign(t.requests.get(id), patch),
+      putReceipt: async (r) => void t.receipts.set(r.id, { ...r }),
+      getEntitlement: async (u, p) => copy(t.ents.get(u + ":" + p)),
+      entitlementBySub: async (sub) => copy(find(t.ents, (e) => e.stripe_subscription === sub)),
+      entitlementsOf: async (u) => [...t.ents.values()].filter((e) => e.user_id === u).map(copy),
+      putEntitlement: async (e) => void t.ents.set(e.user_id + ":" + e.product, { ...e }),
+      seenEvent: async (id) => t.events.has(id),
+      markEvent: async (id) => void t.events.add(id),
+    },
+    fetch: async (url, init = {}) => {
+      const body = Object.fromEntries(new URLSearchParams(init.body || ""));
+      const path = url.replace(API, "").split("?")[0];
+      t.calls.push({ method: init.method, path, body, headers: init.headers, url });
+      const S = t.stripe;
+      if (S.down) throw new Error("network");
+      if (path === "/accounts") {
+        const id = "acct_" + ++S.n;
+        S.accounts[id] = { id, charges_enabled: false, details_submitted: false };
+        return reply(200, S.accounts[id]);
+      }
+      if (path.startsWith("/accounts/")) return reply(200, S.accounts[path.slice(10)] || {});
+      if (path === "/account_links") return reply(200, { url: "https://connect.stripe.example/setup/" + body.account });
+      if (path === "/checkout/sessions") return reply(200, { id: "cs_" + ++S.n, url: "https://checkout.stripe.example/c/cs_" + S.n });
+      if (path === "/prices/price_coach") return reply(200, { id: "price_coach", active: true, unit_amount: 2900, currency: "eur", recurring: { interval: "month" } });
+      if (path.startsWith("/subscriptions/")) {
+        const id = path.slice(15),
+          sub = S.subs[id];
+        if (!sub) return reply(404, { error: { message: "No such subscription" } });
+        if (init.method === "DELETE") Object.assign(sub, { status: "canceled" });
+        if (init.method === "POST") sub.cancel_at_period_end = body.cancel_at_period_end === "true";
+        return reply(200, sub);
+      }
+      return reply(404, { error: { message: "unknown" } });
+    },
+  });
+  /** a notice as Stripe would send it, signed for one of Ember's endpoints */
+  const notice = (event, { secret = HOOK_CONNECT, at = t.clock.now, tamper = false } = {}) => {
+    const raw = JSON.stringify(event),
+      ts = Math.floor(at / 1000);
+    const v1 = createHmac("sha256", secret).update(ts + "." + raw).digest("hex");
+    return h.hook({ raw: tamper ? raw.replace("12000", "1") : raw, signature: `t=${ts},v1=${v1},v0=ignored` });
+  };
+  /** the coach has a Stripe account that takes payments */
+  const withAccount = (ready = true) => {
+    t.stripe.accounts.acct_9 = { id: "acct_9", charges_enabled: ready, details_submitted: ready };
+    t.accounts.set(COACH, { coach_id: COACH, stripe_account: "acct_9", ready, submitted: ready });
+  };
+  return { h, t, notice, withAccount };
+}
+const post = (h, token, body) => h.handle({ token, body });
+const last = (t, path) => t.calls.filter((c) => c.path === path).at(-1);
+let seq = 0;
+const ev = (type, object, account) => ({ id: "evt_" + ++seq, type, created: Math.floor(NOW / 1000), ...(account ? { account } : {}), data: { object } });
+
+test("a notice counts only if Stripe signed that exact body, recently, for one of Ember's endpoints", async () => {
+  const raw = '{"id":"evt_1","amount":12000}',
+    ts = Math.floor(NOW / 1000),
+    sign = (secret, t = ts, body = raw) => createHmac("sha256", secret).update(t + "." + body).digest("hex");
+  assert.equal(await signedByStripe(raw, `t=${ts},v1=${sign(HOOK)}`, [HOOK, HOOK_CONNECT], NOW), true);
+  assert.equal(await signedByStripe(raw, `t=${ts},v1=${sign(HOOK_CONNECT)},v0=old`, [HOOK, HOOK_CONNECT], NOW), true);
+  assert.equal(await signedByStripe(raw, `t=${ts},v1=${sign("whsec_someone_else")}`, [HOOK, HOOK_CONNECT], NOW), false);
+  assert.equal(await signedByStripe(raw.replace("12000", "1"), `t=${ts},v1=${sign(HOOK)}`, [HOOK], NOW), false, "a changed body");
+  assert.equal(await signedByStripe(raw, `t=${ts},v1=${sign(HOOK)}`, [HOOK], NOW + 6 * 60 * 1000), false, "an old notice replayed");
+  assert.equal(await signedByStripe(raw, `t=${ts},v0=${sign(HOOK)}`, [HOOK], NOW), false, "only v1 counts");
+  assert.equal(await signedByStripe(raw, "", [HOOK], NOW), false);
+  assert.equal(await signedByStripe(raw, `t=${ts},v1=${sign("")}`, ["", ""], NOW), false, "no secret set means nothing is trusted");
+});
+
+test("Stripe's form fields, and reading a subscription from an older or a newer version of its interface", () => {
+  assert.equal(
+    decodeURIComponent(formFields({ mode: "payment", line_items: [{ quantity: 1, price_data: { currency: "eur" } }], skip: "", none: null }).toString()),
+    "mode=payment&line_items[0][quantity]=1&line_items[0][price_data][currency]=eur",
+  );
+  assert.deepEqual(subState({ status: "active", current_period_end: END }), { status: "active", period_end: END * 1000 });
+  assert.deepEqual(subState({ status: "trialing", items: { data: [{ current_period_end: END }] } }), { status: "active", period_end: END * 1000 });
+  assert.equal(subState({ status: "active", cancel_at_period_end: true }).status, "cancelling");
+  assert.equal(subState({ status: "past_due" }).status, "late");
+  assert.equal(subState({ status: "unpaid" }).status, "late");
+  assert.equal(subState({ status: "canceled" }).status, "ended");
+  assert.equal(invoiceSub({ subscription: "sub_1" }), "sub_1");
+  assert.equal(invoiceSub({ parent: { subscription_details: { subscription: "sub_2" } } }), "sub_2");
+  assert.equal(invoiceSub({}), "");
+});
+
+test("nothing works without being signed in to Ember, and nothing is on sale until Stripe is set up", async () => {
+  const { h } = setup();
+  for (const action of ["account", "connect", "request", "stop", "leaving", "plans", "subscribe"])
+    assert.equal((await post(h, "", { action })).status, 401);
+  const off = setup({ set: false });
+  assert.deepEqual((await post(off.h, "coach-token", { action: "account" })).body, { set_up: false, connected: false, ready: false, submitted: false, fee: 0 });
+  assert.equal((await post(off.h, "coach-token", { action: "connect" })).body.error.code, "not_set_up");
+  assert.equal((await post(off.h, "coach-token", { action: "subscribe", product: "coach" })).body.error.code, "not_set_up");
+  assert.equal((await off.notice(ev("account.updated", { id: "acct_1" }))).status, 400);
+  assert.equal(off.t.calls.length, 0, "Stripe is never called");
+});
+
+test("a coach connects a Stripe account of their own: they pay Stripe's fees, Stripe carries the risk, and it is made once", async () => {
+  const { h, t } = setup();
+  const r = await post(h, "coach-token", { action: "connect", back: "https://evil.example/" });
+  assert.equal(r.body.url, "https://connect.stripe.example/setup/acct_1");
+  const made = t.calls[0];
+  assert.deepEqual([made.method, made.path], ["POST", "/accounts"]);
+  assert.equal(made.body["controller[fees][payer]"], "account");
+  assert.equal(made.body["controller[losses][payments]"], "stripe");
+  assert.equal(made.body["controller[stripe_dashboard][type]"], "full");
+  assert.equal(made.body["metadata[ember_user]"], COACH);
+  assert.equal(made.headers.Authorization, "Bearer " + KEY);
+  assert.equal(made.headers["Stripe-Version"], VERSION);
+  assert.equal(made.headers["Idempotency-Key"], "ember-account-" + COACH);
+  const link = last(t, "/account_links").body;
+  assert.equal(link.type, "account_onboarding");
+  assert.equal(link.return_url, SELF + "/back?" + new URLSearchParams({ to: APP, r: "connected" }), "only ever back to Ember");
+  assert.equal(link.refresh_url, SELF + "/back?" + new URLSearchParams({ to: APP, r: "again" }));
+  assert.ok(!JSON.stringify(r.body).includes(KEY), "the secret key never leaves the server");
+  assert.deepEqual(t.accounts.get(COACH), { coach_id: COACH, stripe_account: "acct_1", ready: false, submitted: false });
+  // going back to finish the form does not make a second account
+  await post(h, "coach-token", { action: "connect", back: "app" });
+  assert.equal(t.calls.filter((c) => c.path === "/accounts").length, 1);
+  assert.match(last(t, "/account_links").body.return_url, /to=app&r=connected$/);
+  // back from Stripe's form: the app asks, and Ember asks Stripe
+  assert.equal((await post(h, "coach-token", { action: "account" })).body.ready, false);
+  Object.assign(t.stripe.accounts.acct_1, { charges_enabled: true, details_submitted: true });
+  assert.deepEqual((await post(h, "coach-token", { action: "account" })).body, { set_up: true, connected: true, ready: true, submitted: true, fee: 0 });
+  assert.equal(t.accounts.get(COACH).ready, true);
+  // someone else has none
+  assert.equal((await post(h, "other-token", { action: "account" })).body.connected, false);
+});
+
+test("asking a client to pay copies the terms from the coach's own price list, and only for the coach's own client", async () => {
+  const { h, t, withAccount } = setup();
+  assert.equal((await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.error.code, "not_ready");
+  withAccount(false);
+  assert.equal((await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.error.code, "not_ready");
+  withAccount();
+  const r = await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.request, {
+    id: r.body.request.id,
+    code: "codecodecodecodecode1000",
+    coach_id: COACH,
+    link_id: LINK,
+    client_id: CLIENT,
+    coach_name: "Cillian",
+    name: "Monthly coaching",
+    amount: 12000,
+    currency: "eur",
+    every: "month",
+    trial_days: 7,
+    status: "open",
+    period_end: null,
+  });
+  assert.equal(r.body.url, APP + "pay.html?c=codecodecodecodecode1000");
+  // for someone who is not a client yet: no link, and the coach's name as given
+  const p = await post(h, "coach-token", { action: "request", offer: ONCE, coach_name: "Cillian" });
+  assert.deepEqual([p.body.request.client_id, p.body.request.link_id, p.body.request.every, p.body.request.trial_days], [null, null, "once", 0]);
+  // not with somebody else's price, client or account
+  assert.equal((await post(h, "other-token", { action: "request", offer: OFFER })).body.error.code, "not_ready");
+  t.accounts.set(OTHER, { coach_id: OTHER, stripe_account: "acct_7", ready: true, submitted: true });
+  assert.equal((await post(h, "other-token", { action: "request", offer: OFFER })).body.error.code, "not_found");
+  t.offers.set(U(7), { id: U(7), coach_id: OTHER, name: "Theirs", amount: 5000, currency: "eur", every: "once", trial_days: 0 });
+  assert.equal((await post(h, "other-token", { action: "request", offer: U(7), link: LINK })).body.error.code, "not_found");
+  t.links.get(LINK).status = "ended";
+  assert.equal((await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.error.code, "not_found");
+  assert.equal(t.requests.size, 2);
+});
+
+test("the link: anyone holding it sees what it is for, and is handed to Stripe's page on the coach's own account", async () => {
+  const { h, t, withAccount } = setup();
+  withAccount();
+  const code = (await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.request.code;
+  const info = await h.page({ code, info: true });
+  assert.deepEqual(info.body, {
+    coach_name: "Cillian",
+    name: "Monthly coaching",
+    amount: 12000,
+    currency: "eur",
+    every: "month",
+    trial_days: 7,
+    status: "open",
+    period_end: null,
+    can_pay: true,
+  });
+  const go = await h.page({ code });
+  assert.equal(go.status, 302);
+  assert.match(go.location, /^https:\/\/checkout\.stripe\.example\/c\/cs_/);
+  const s = last(t, "/checkout/sessions");
+  assert.equal(s.headers["Stripe-Account"], "acct_9", "a direct charge: the coach is the seller");
+  const id = [...t.requests.keys()][0];
+  assert.deepEqual(s.body, {
+    mode: "subscription",
+    success_url: APP + "pay.html?c=" + code + "&done=1",
+    cancel_url: APP + "pay.html?c=" + code,
+    client_reference_id: id,
+    "metadata[request]": id,
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": "eur",
+    "line_items[0][price_data][unit_amount]": "12000",
+    "line_items[0][price_data][product_data][name]": "Monthly coaching",
+    "line_items[0][price_data][recurring][interval]": "month",
+    "subscription_data[metadata][request]": id,
+    "subscription_data[trial_period_days]": "7",
+  });
+  assert.ok(!Object.keys(s.body).some((k) => /application_fee/.test(k)), "Ember takes no cut");
+  // a one-off
+  const once = (await post(h, "coach-token", { action: "request", offer: ONCE })).body.request;
+  await h.page({ code: once.code });
+  const o = last(t, "/checkout/sessions").body;
+  assert.deepEqual([o.mode, o["line_items[0][price_data][unit_amount]"], o["line_items[0][price_data][currency]"], o["payment_intent_data[metadata][request]"]], ["payment", "9000", "gbp", once.id]);
+  assert.equal(o["line_items[0][price_data][recurring][interval]"], undefined);
+  // a made-up code, a withdrawn request, and a coach whose Stripe account has stopped taking payments
+  assert.equal((await h.page({ code: "nope", info: true })).status, 404);
+  assert.equal((await h.page({ code: "x".repeat(24) })).location, APP + "pay.html?c=&e=gone");
+  await post(h, "coach-token", { action: "withdraw", id: once.id });
+  assert.equal((await h.page({ code: once.code, info: true })).body.can_pay, false);
+  assert.equal((await h.page({ code: once.code })).location, APP + "pay.html?c=" + once.code);
+  t.accounts.get(COACH).ready = false;
+  assert.equal((await h.page({ code })).location, APP + "pay.html?c=" + code + "&e=later");
+  assert.equal(t.calls.filter((c) => c.path === "/checkout/sessions").length, 2);
+});
+
+test("a share for Ember is taken only if the owner sets one", async () => {
+  const { h, t, withAccount } = setup({ feePercent: 5 });
+  withAccount();
+  assert.equal((await post(h, "coach-token", { action: "account" })).body.fee, 5);
+  const sub = (await post(h, "coach-token", { action: "request", offer: OFFER })).body.request;
+  await h.page({ code: sub.code });
+  assert.equal(last(t, "/checkout/sessions").body["subscription_data[application_fee_percent]"], "5");
+  const once = (await post(h, "coach-token", { action: "request", offer: ONCE })).body.request;
+  await h.page({ code: once.code });
+  assert.equal(last(t, "/checkout/sessions").body["payment_intent_data[application_fee_amount]"], "450");
+});
+
+test("only Stripe's signed notice marks a one-off as paid, once, and for the right coach", async () => {
+  const { h, t, notice, withAccount } = setup();
+  withAccount();
+  const r = (await post(h, "coach-token", { action: "request", offer: ONCE, link: LINK })).body.request;
+  const done = ev("checkout.session.completed", { id: "cs_1", mode: "payment", payment_status: "paid", payment_intent: "pi_1", customer: "cus_1", amount_total: 9000, currency: "gbp", client_reference_id: r.id, metadata: { request: r.id } }, "acct_9");
+  // unsigned, signed by someone else, or changed on the way: nothing happens
+  assert.equal((await h.hook({ raw: JSON.stringify(done), signature: "" })).status, 400);
+  assert.equal((await notice(done, { secret: "whsec_guess" })).status, 400);
+  assert.equal(t.requests.get(r.id).status, "open");
+  // a session that names this request but comes from a different Stripe account
+  await notice({ ...done, id: "evt_other", account: "acct_someone_else" });
+  assert.equal(t.requests.get(r.id).status, "open");
+  assert.equal((await notice(done)).status, 200);
+  assert.equal(t.requests.get(r.id).status, "paid");
+  assert.equal(t.requests.get(r.id).stripe_payment, "pi_1");
+  assert.deepEqual([...t.receipts.values()], [{ id: "pi_1", request_id: r.id, coach_id: COACH, amount: 9000, currency: "gbp", at: NOW }]);
+  // Stripe sends the same notice again
+  assert.deepEqual((await notice(done)).body, { seen: true });
+  assert.equal(t.receipts.size, 1);
+  // not paid yet (a bank transfer still on its way) is not paid
+  const slow = (await post(h, "coach-token", { action: "request", offer: ONCE })).body.request;
+  await notice(ev("checkout.session.completed", { id: "cs_2", mode: "payment", payment_status: "unpaid", metadata: { request: slow.id } }, "acct_9"));
+  assert.equal(t.requests.get(slow.id).status, "open");
+  // a refund shows as money back, counted once however many times Stripe says so
+  const refund = { id: "ch_1", payment_intent: "pi_1", amount_refunded: 4000, currency: "gbp" };
+  await notice(ev("charge.refunded", refund, "acct_9"));
+  await notice(ev("charge.refunded", { ...refund, amount_refunded: 9000 }, "acct_9"));
+  assert.deepEqual(t.receipts.get("refund:ch_1"), { id: "refund:ch_1", request_id: r.id, coach_id: COACH, amount: -9000, currency: "gbp", at: NOW });
+  assert.equal(t.receipts.size, 2);
+  // the paid request is still what it was in what the app is told: no Stripe identifier
+  const told = (await post(h, "coach-token", { action: "withdraw", id: r.id })).body;
+  assert.equal(told.error.code, "not_allowed", "a paid request cannot be withdrawn");
+});
+
+test("a subscription follows Stripe: active, each payment counted, a failed payment, and the end", async () => {
+  const { h, t, notice, withAccount } = setup();
+  withAccount();
+  const r = (await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.request;
+  t.stripe.subs.sub_1 = { id: "sub_1", status: "trialing", items: { data: [{ current_period_end: END }] }, metadata: { request: r.id } };
+  // the first invoice can arrive before the notice that the page was completed: Stripe is asked whose it is
+  await notice(ev("invoice.paid", { id: "in_0", amount_paid: 0, currency: "eur", parent: { subscription_details: { subscription: "sub_1" } } }, "acct_9"));
+  assert.deepEqual([t.requests.get(r.id).status, t.requests.get(r.id).period_end, t.requests.get(r.id).stripe_subscription], ["active", END * 1000, "sub_1"]);
+  assert.equal(t.receipts.size, 0, "a free trial's nil invoice is not income");
+  await notice(ev("checkout.session.completed", { id: "cs_1", mode: "subscription", subscription: "sub_1", customer: "cus_1", metadata: { request: r.id } }, "acct_9"));
+  assert.equal(t.requests.get(r.id).stripe_customer, "cus_1");
+  assert.equal(last(t, "/subscriptions/sub_1").headers["Stripe-Account"], "acct_9");
+  // the first real payment, then the next month's
+  t.stripe.subs.sub_1.status = "active";
+  await notice(ev("invoice.paid", { id: "in_1", amount_paid: 12000, currency: "eur", subscription: "sub_1", status_transitions: { paid_at: END - 100 } }, "acct_9"));
+  await notice(ev("invoice.paid", { id: "in_2", amount_paid: 12000, currency: "eur", subscription: "sub_1" }, "acct_9"));
+  assert.deepEqual(
+    [...t.receipts.values()].map((x) => [x.id, x.request_id, x.coach_id, x.amount, x.at]),
+    [
+      ["in_1", r.id, COACH, 12000, (END - 100) * 1000],
+      ["in_2", r.id, COACH, 12000, NOW],
+    ],
+  );
+  // a payment fails
+  t.stripe.subs.sub_1.status = "past_due";
+  await notice(ev("invoice.payment_failed", { id: "in_3", amount_paid: 0, subscription: "sub_1" }, "acct_9"));
+  assert.equal(t.requests.get(r.id).status, "late");
+  assert.equal(t.receipts.size, 2);
+  // and Stripe gives up
+  t.stripe.subs.sub_1.status = "canceled";
+  await notice(ev("customer.subscription.deleted", { id: "sub_1", metadata: { request: r.id } }, "acct_9"));
+  assert.equal(t.requests.get(r.id).status, "ended");
+  // a notice about a subscription Ember knows nothing of is let pass
+  assert.equal((await notice(ev("customer.subscription.updated", { id: "sub_unknown", metadata: {} }, "acct_9"))).status, 200);
+  // Stripe cannot be reached while a notice is being handled: Stripe is asked to send it again, and does
+  t.stripe.subs.sub_1.status = "active";
+  const again = ev("customer.subscription.updated", { id: "sub_1", metadata: { request: r.id } }, "acct_9");
+  t.stripe.down = true;
+  assert.equal((await notice(again)).status, 500);
+  assert.equal(t.requests.get(r.id).status, "ended", "nothing is guessed");
+  t.stripe.down = false;
+  assert.deepEqual((await notice(again)).body, { received: true });
+  assert.equal(t.requests.get(r.id).status, "active");
+});
+
+test("the person paying can stop and restart; the coach can stop but never restart; a stranger can do neither", async () => {
+  const { h, t, notice, withAccount } = setup();
+  withAccount();
+  const r = (await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.request;
+  t.stripe.subs.sub_1 = { id: "sub_1", status: "active", current_period_end: END, metadata: { request: r.id } };
+  await notice(ev("checkout.session.completed", { id: "cs_1", mode: "subscription", subscription: "sub_1", customer: "cus_1", metadata: { request: r.id } }, "acct_9"));
+  assert.equal((await post(h, "other-token", { action: "stop", id: r.id })).body.error.code, "not_found");
+  assert.equal((await post(h, "client-token", { action: "keep", id: r.id })).body.error.code, "not_allowed", "nothing to restart yet");
+  const stopped = await post(h, "client-token", { action: "stop", id: r.id });
+  assert.deepEqual([stopped.body.request.status, stopped.body.request.period_end], ["cancelling", END * 1000]);
+  assert.equal(t.stripe.subs.sub_1.cancel_at_period_end, true, "no more payments, and what is paid for runs its course");
+  assert.equal(JSON.stringify(stopped.body).includes("sub_1") || JSON.stringify(stopped.body).includes("cus_1"), false);
+  assert.equal((await post(h, "coach-token", { action: "keep", id: r.id })).body.error.code, "not_allowed");
+  assert.equal(t.stripe.subs.sub_1.cancel_at_period_end, true);
+  assert.equal((await post(h, "client-token", { action: "keep", id: r.id })).body.request.status, "active");
+  assert.equal(t.stripe.subs.sub_1.cancel_at_period_end, false);
+  // the coach stops it
+  assert.equal((await post(h, "coach-token", { action: "stop", id: r.id })).body.request.status, "cancelling");
+  // a payment owed and somebody wants out: it ends at once
+  Object.assign(t.stripe.subs.sub_1, { status: "past_due", cancel_at_period_end: false });
+  t.requests.get(r.id).status = "late";
+  assert.equal((await post(h, "client-token", { action: "stop", id: r.id })).body.request.status, "ended");
+  assert.equal(last(t, "/subscriptions/sub_1").method, "GET");
+  assert.ok(t.calls.some((c) => c.method === "DELETE" && c.path === "/subscriptions/sub_1"));
+});
+
+test("when coach and client part, or an account is deleted, nothing more is taken", async () => {
+  const { h, t, notice, withAccount } = setup();
+  withAccount();
+  const sub = (await post(h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.request;
+  const open = (await post(h, "coach-token", { action: "request", offer: ONCE, link: LINK })).body.request;
+  t.stripe.subs.sub_1 = { id: "sub_1", status: "active", current_period_end: END, metadata: { request: sub.id } };
+  await notice(ev("checkout.session.completed", { id: "cs_1", mode: "subscription", subscription: "sub_1", metadata: { request: sub.id } }, "acct_9"));
+  // not while the coaching is still going, and not by a stranger
+  assert.equal((await post(h, "client-token", { action: "link_ended", link: LINK })).body.error.code, "not_allowed");
+  t.links.get(LINK).status = "ended";
+  assert.equal((await post(h, "other-token", { action: "link_ended", link: LINK })).body.error.code, "not_found");
+  assert.deepEqual((await post(h, "client-token", { action: "link_ended", link: LINK })).body, { stopped: 2 });
+  assert.deepEqual([t.requests.get(sub.id).status, t.requests.get(open.id).status], ["cancelling", "withdrawn"]);
+
+  // deleting an account: what the person pays a coach stops, and so does what they pay Ember
+  const d = setup();
+  d.withAccount();
+  const mine = (await post(d.h, "coach-token", { action: "request", offer: OFFER, link: LINK })).body.request;
+  d.t.stripe.subs.sub_2 = { id: "sub_2", status: "active", current_period_end: END, metadata: { request: mine.id } };
+  d.t.stripe.subs.sub_e = { id: "sub_e", status: "active", current_period_end: END };
+  await d.notice(ev("checkout.session.completed", { id: "cs_2", mode: "subscription", subscription: "sub_2", metadata: { request: mine.id } }, "acct_9"));
+  d.t.ents.set(CLIENT + ":plus", { user_id: CLIENT, product: "plus", source: "stripe", status: "active", stripe_subscription: "sub_e" });
+  assert.deepEqual((await post(d.h, "client-token", { action: "leaving" })).body, { stopped: 2 });
+  assert.equal(d.t.stripe.subs.sub_2.cancel_at_period_end, true);
+  assert.equal(d.t.stripe.subs.sub_e.status, "canceled");
+  assert.deepEqual((await post(d.h, "other-token", { action: "leaving" })).body, { stopped: 0 });
+});
+
+test("paying Ember: a product is on sale only with a price set, and only Stripe's notice grants it", async () => {
+  const { h, t, notice } = setup();
+  const plans = (await post(h, "coach-token", { action: "plans" })).body;
+  assert.deepEqual(plans, { coach: { amount: 2900, currency: "eur", every: "month" }, plus: null, mine: [] });
+  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "plus" })).body.error.code, "not_set_up");
+  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "everything" })).body.error.code, "bad_request");
+  const r = await post(h, "coach-token", { action: "subscribe", product: "coach", back: "http://localhost:8765/" });
+  assert.match(r.body.url, /^https:\/\/checkout\.stripe\.example/);
+  const s = last(t, "/checkout/sessions");
+  assert.equal(s.headers["Stripe-Account"], undefined, "on Ember's own account");
+  assert.deepEqual(s.body, {
+    mode: "subscription",
+    success_url: SELF + "/back?" + new URLSearchParams({ to: "http://localhost:8765/", r: "subscribed" }),
+    cancel_url: SELF + "/back?" + new URLSearchParams({ to: "http://localhost:8765/", r: "unchanged" }),
+    client_reference_id: COACH,
+    "metadata[product]": "coach",
+    "metadata[user]": COACH,
+    "line_items[0][quantity]": "1",
+    "line_items[0][price]": "price_coach",
+    "subscription_data[metadata][product]": "coach",
+    "subscription_data[metadata][user]": COACH,
+  });
+  assert.equal(t.ents.size, 0, "coming back from the page grants nothing");
+  t.stripe.subs.sub_c = { id: "sub_c", status: "active", items: { data: [{ current_period_end: END }] }, metadata: { product: "coach", user: COACH } };
+  await notice(ev("checkout.session.completed", { id: "cs_9", mode: "subscription", subscription: "sub_c", customer: "cus_c", client_reference_id: COACH, metadata: { product: "coach", user: COACH } }), { secret: HOOK });
+  assert.deepEqual(t.ents.get(COACH + ":coach"), { user_id: COACH, product: "coach", source: "stripe", stripe_customer: "cus_c", stripe_subscription: "sub_c", status: "active", period_end: END * 1000 });
+  assert.deepEqual((await post(h, "coach-token", { action: "plans" })).body.mine, [{ product: "coach", source: "stripe", status: "active", period_end: END * 1000 }]);
+  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "coach" })).body.error.code, "not_allowed", "not twice");
+  // stopping and thinking better of it
+  assert.equal((await post(h, "coach-token", { action: "unsubscribe", product: "coach" })).body.status, "cancelling");
+  assert.equal(t.stripe.subs.sub_c.cancel_at_period_end, true);
+  assert.equal((await post(h, "coach-token", { action: "resubscribe", product: "coach" })).body.status, "active");
+  assert.equal((await post(h, "other-token", { action: "unsubscribe", product: "coach" })).body.error.code, "not_allowed");
+  // a failed renewal, then the end
+  t.stripe.subs.sub_c.status = "past_due";
+  await notice(ev("invoice.payment_failed", { id: "in_9", subscription: "sub_c" }), { secret: HOOK });
+  assert.equal(t.ents.get(COACH + ":coach").status, "late");
+  t.stripe.subs.sub_c.status = "canceled";
+  await notice(ev("customer.subscription.deleted", { id: "sub_c", metadata: { product: "coach", user: COACH } }), { secret: HOOK });
+  assert.equal(t.ents.get(COACH + ":coach").status, "ended");
+  // and it can be bought again, by the same Stripe customer
+  await post(h, "coach-token", { action: "subscribe", product: "coach" });
+  assert.equal(last(t, "/checkout/sessions").body.customer, "cus_c");
+});
+
+test("coming back from one of Stripe's pages only ever lands in Ember, and changes nothing", () => {
+  const { h, t } = setup();
+  assert.equal(h.back({ to: APP, r: "connected" }).location, APP + "#pay=connected");
+  assert.equal(h.back({ to: "app", r: "subscribed" }).location, "ie.ember.app://pay?result=subscribed");
+  assert.equal(h.back({ to: "https://evil.example/", r: "connected" }).location, APP + "#pay=connected");
+  assert.equal(h.back({ to: APP, r: "<script>" }).location, APP + "#pay=unchanged");
+  assert.equal(t.calls.length, 0);
+});

@@ -108,3 +108,53 @@ td {
 th {
   font-weight: 700;
 }
+
+/* the page a payment link opens (pay.html) */
+.paycard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px 20px 16px;
+  margin: 22px 0 14px;
+}
+.paycard .what {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 0 0 4px;
+}
+.paycard .terms {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.paycard .state {
+  margin: 0;
+  font-weight: 600;
+}
+.paybtn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background: var(--ember);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  border: 0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.paynote {
+  font-size: 14px;
+  color: var(--muted);
+}
+.payalert {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ember);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin: 16px 0 0;
+}

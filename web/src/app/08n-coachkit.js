@@ -796,7 +796,7 @@ function cgKitCard() {
   if (!coachingOn()) return '';
   const v = ((CO.vault && CO.vault.list) || []).length,
     r = ((CO.recipes && CO.recipes.list) || []).length;
-  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="coVault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides and videos'}</small></span></button></div><div class="two"><button class="act" data-act="coMenu">${ic('fork')}<span>Recipes and menu<small>${r ? r + ' shared' : 'From your recipe book'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Message everyone<small>One note to each client</small></span></button></div>`;
+  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="coVault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides and videos'}</small></span></button></div><div class="two"><button class="act" data-act="coMenu">${ic('fork')}<span>Recipes and menu<small>${r ? r + ' shared' : 'From your recipe book'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Message everyone<small>One note to each client</small></span></button></div>${payKitTile()}`;
 }
 
 /* one message to every client: each gets it in their own conversation, and replies come back there */
@@ -959,6 +959,7 @@ function coachSpaceHtml() {
   out.push(
     `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat">${ic('chat')}<span class="grow" style="min-width:0"><b>Messages${un ? ' · ' + un + ' new' : ''}</b><small class="ell" style="display:block">${lastMsg ? esc(lastMsg.t.slice(0, 70)) : 'Ask ' + who + ' anything about your plan'}</small></span>${ic('chev-r')}</button>`,
   );
+  out.push(payCoachSpace());
   if (co.phases && co.phases.list && co.phases.list.length) {
     const now = phaseNow(co.phases);
     out.push(

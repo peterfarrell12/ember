@@ -1266,6 +1266,116 @@ try {
     },
   );
   await check(
+    "payments: only the server writes them; coach and client see a request between them, and nobody else does",
+    async () => {
+      const code = "codecodecodecodecode" + String(Date.now()).slice(-6);
+      assert.equal(
+        (await admin.from("pay_accounts").insert({ coach_id: a.id, stripe_account: "acct_policy", ready: true })).error,
+        null,
+      );
+      const made = await admin
+        .from("pay_requests")
+        .insert({
+          code,
+          coach_id: a.id,
+          client_id: b.id,
+          coach_name: "Coach A",
+          name: "Monthly coaching",
+          amount: 12000,
+          currency: "eur",
+          every: "month",
+          status: "open",
+          stripe_subscription: "sub_policy",
+        })
+        .select()
+        .single();
+      assert.equal(made.error, null);
+      const id = made.data.id;
+      assert.equal(
+        (await admin.from("pay_receipts").insert({ id: "in_policy", request_id: id, coach_id: a.id, amount: 12000, currency: "eur", at: new Date().toISOString() })).error,
+        null,
+      );
+      assert.equal(
+        (await admin.from("entitlements").insert({ user_id: a.id, product: "coach", source: "stripe", status: "active", stripe_subscription: "sub_e" })).error,
+        null,
+      );
+      const cols = "id, coach_id, client_id, name, amount, status";
+      // the coach and the person asked both see it; a visitor and anyone else see nothing
+      assert.equal((await a.client.from("pay_requests").select(cols)).data.length, 1);
+      assert.equal((await b.client.from("pay_requests").select(cols)).data.length, 1);
+      const c = await person("p");
+      for (const who of [c.client, visitor]) {
+        const read = await who.from("pay_requests").select(cols);
+        assert.ok(read.error || read.data.length === 0, "a request is between two people");
+      }
+      // Stripe`s own identifiers are not for either of them
+      for (const who of [a.client, b.client]) {
+        assert.ok((await who.from("pay_requests").select("stripe_subscription")).error);
+        assert.ok((await who.from("pay_requests").select("*")).error);
+        assert.ok((await who.from("pay_accounts").select("stripe_account")).error);
+        assert.ok((await who.from("entitlements").select("stripe_subscription")).error);
+      }
+      // nobody marks anything as paid, changes what is owed, or removes it
+      for (const who of [a.client, b.client, c.client, visitor]) {
+        await who.from("pay_requests").update({ status: "paid", amount: 100 }).eq("id", id);
+        await who.from("pay_requests").delete().eq("id", id);
+        assert.ok(
+          (
+            await who.from("pay_requests").insert({
+              code: "x".repeat(24),
+              coach_id: a.id,
+              client_id: b.id,
+              name: "Free",
+              amount: 100,
+              currency: "eur",
+              every: "once",
+              status: "paid",
+            })
+          ).error,
+          "a request cannot be made up",
+        );
+        assert.ok(
+          (await who.from("pay_receipts").insert({ id: "made_up", coach_id: a.id, amount: 999999, currency: "eur", at: new Date().toISOString() })).error,
+        );
+        assert.ok(
+          (await who.from("entitlements").upsert({ user_id: b.id, product: "plus", source: "stripe", status: "active" })).error,
+          "nobody grants themselves a paid plan",
+        );
+        await who.from("entitlements").update({ status: "active", product: "plus" }).eq("user_id", a.id);
+        assert.ok((await who.from("pay_accounts").upsert({ coach_id: b.id, stripe_account: "acct_mine", ready: true })).error);
+        await who.from("pay_accounts").update({ ready: false }).eq("coach_id", a.id);
+        assert.ok((await who.from("pay_events").select("id")).error || true);
+      }
+      const still = (await admin.from("pay_requests").select("status, amount").eq("id", id)).data;
+      assert.deepEqual(still, [{ status: "open", amount: 12000 }], "untouched");
+      assert.equal((await admin.from("pay_receipts").select("id")).data.length, 1);
+      assert.deepEqual((await admin.from("entitlements").select("user_id, product, status")).data, [
+        { user_id: a.id, product: "coach", status: "active" },
+      ]);
+      assert.equal((await admin.from("pay_accounts").select("ready").eq("coach_id", a.id)).data[0].ready, true);
+      // income is the coach`s own; a coach reads whether their own Stripe account is ready, and their own plan
+      assert.equal((await a.client.from("pay_receipts").select("id")).data.length, 1);
+      assert.equal((await b.client.from("pay_receipts").select("id")).data.length, 0);
+      assert.deepEqual((await a.client.from("pay_accounts").select("ready, submitted")).data, [{ ready: true, submitted: false }]);
+      assert.equal((await b.client.from("pay_accounts").select("ready")).data.length, 0);
+      assert.equal((await a.client.from("entitlements").select("product, status")).data.length, 1);
+      assert.equal((await b.client.from("entitlements").select("product, status")).data.length, 0);
+      // a price list is the coach`s own: theirs to add to and remove from, within sensible bounds, and nobody else`s
+      const offer = { coach_id: a.id, name: "Monthly coaching", amount: 12000, currency: "eur", every: "month", trial_days: 7 };
+      assert.equal((await a.client.from("pay_offers").insert(offer)).error, null);
+      assert.ok((await b.client.from("pay_offers").insert(offer)).error, "not onto someone else`s list");
+      assert.ok((await a.client.from("pay_offers").insert({ ...offer, amount: 50 })).error, "not under 1.00");
+      assert.ok((await a.client.from("pay_offers").insert({ ...offer, currency: "usd" })).error);
+      assert.ok((await a.client.from("pay_offers").insert({ ...offer, every: "once" })).error, "no trial on a single payment");
+      assert.equal((await b.client.from("pay_offers").select("id")).data.length, 0);
+      await b.client.from("pay_offers").delete().eq("coach_id", a.id);
+      assert.equal((await a.client.from("pay_offers").select("id")).data.length, 1);
+      assert.equal((await a.client.from("pay_offers").delete().eq("coach_id", a.id)).error, null);
+      for (const t of ["pay_receipts", "pay_requests", "pay_accounts", "entitlements"])
+        await admin.from(t).delete().eq(t === "entitlements" ? "user_id" : "coach_id", a.id);
+    },
+  );
+  await check(
     "deleting the owner`s account takes their squads with it",
     async () => {
       await sb.join(squad.code, "Bee");

@@ -25,3 +25,25 @@ test('no action name is defined twice by accident', () => {
     'an action is defined in two places; rename the newer one',
   );
 });
+
+// A module's export reaches the numbered files as an import; a numbered file that declares the same name at
+// its top level hides it from every other numbered file, with no error. (The price form's "how often"
+// choices read "undefined" that way: pay.js exported a name the forms file already used.)
+test('no numbered file declares a name that a module exports', async () => {
+  const { MODULES } = await import('../build/app-source.js');
+  const exported = {};
+  for (const m of MODULES)
+    for (const x of readFileSync(new URL(m, dir), 'utf8').matchAll(
+      /^export (?:async )?(?:const|let|function|class) ([A-Za-z0-9_$]+)/gm,
+    ))
+      exported[x[1]] = m;
+  const clashes = [];
+  for (const f of readdirSync(dir)
+    .filter(n => /^0.*\.js$/.test(n))
+    .sort())
+    for (const d of readFileSync(new URL(f, dir), 'utf8').matchAll(
+      /^(?:const|let|var|async function|function|class) ([A-Za-z0-9_$]+)/gm,
+    ))
+      if (exported[d[1]]) clashes.push(`${d[1]}: ${f} and ${exported[d[1]]}`);
+  assert.deepEqual(clashes, [], 'rename one of them');
+});

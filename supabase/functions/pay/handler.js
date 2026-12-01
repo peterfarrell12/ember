@@ -1,0 +1,661 @@
+// The `pay` server function: everything Ember does with Stripe.
+//
+// Two kinds of payment, kept apart (see the payments migration):
+//
+//   A client pays their coach. The coach connects a Stripe account of their own; a payment is a "direct
+//   charge" on that account, so the coach is the seller, the money goes to the coach's bank, and Stripe's
+//   card fees are the coach's. Ember takes nothing unless the owner sets a percentage. The coach makes a
+//   request for one person; that person opens a link, sees what it is for, and pays on Stripe's own page.
+//
+//   An account pays Ember. A subscription on Ember's own Stripe account, for the coach tools or a paid tier.
+//   Which price each one is, is a setting on the server; with no price set, that product is not on sale.
+//
+// What decides that somebody has paid is never the app and never the page the browser comes back to: it is
+// Stripe's notice, signed with a secret only Stripe and this function hold. A notice is treated as a nudge
+// to go and ask Stripe for the current state, so one arriving twice, late or out of order does no harm.
+//
+// Ember's Stripe secret key exists only here. No card number or bank detail passes through this function
+// at all: people type those on Stripe's pages.
+//
+// Requests:
+//   from the app, signed in     account, connect, request, withdraw, stop, keep, link_ended, leaving,
+//                               plans, subscribe, unsubscribe, resubscribe
+//   from anyone with a link     what a request is for, and the hand-over to Stripe's payment page
+//   from Stripe                 its notices
+
+export const API = "https://api.stripe.com/v1";
+export const VERSION = "2026-11-18.endive";
+export const APP_SCHEME = "ie.ember.app://pay";
+export const PRODUCTS = ["coach", "plus"];
+const TOLERANCE = 5 * 60 * 1000;
+const PRICE_LIFE = 10 * 60 * 1000;
+
+const fail = (status, code, message) => ({ status, body: { error: { code, message } } });
+const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+const sameText = (a, b) => {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
+
+/**
+ * Is this notice really from Stripe? Stripe signs the time and the exact body with the endpoint's secret
+ * (HMAC SHA-256, in hex) and sends both in the Stripe-Signature header as t=... and v1=....
+ * @param {string} raw the request body, untouched
+ * @param {string} header the Stripe-Signature header
+ * @param {string[]} secrets the signing secrets of Ember's endpoints
+ * @param {number} now
+ */
+export async function signedByStripe(raw, header, secrets, now) {
+  const parts = String(header || "").split(",").map((p) => p.trim().split("="));
+  const t = (parts.find((p) => p[0] === "t") || [])[1] || "";
+  const sent = parts.filter((p) => p[0] === "v1" && p[1]).map((p) => p[1]);
+  if (!/^\d+$/.test(t) || !sent.length || Math.abs(now - Number(t) * 1000) > TOLERANCE) return false;
+  for (const secret of secrets.filter(Boolean)) {
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const want = hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(t + "." + raw)));
+    if (sent.some((s) => sameText(s, want))) return true;
+  }
+  return false;
+}
+
+/** { a: { b: [1, { c: 2 }] } } as Stripe's form fields: a[b][0]=1, a[b][1][c]=2. Empty values are left out. */
+export function formFields(params, prefix = "", out = new URLSearchParams()) {
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v === undefined || v === null || v === "") continue;
+    const key = prefix ? prefix + "[" + k + "]" : k;
+    if (typeof v === "object") formFields(v, key, out);
+    else out.append(key, String(v));
+  }
+  return out;
+}
+
+/**
+ * What a Stripe subscription amounts to for Ember. Older versions of Stripe's interface give the end of
+ * the period on the subscription, newer ones on its first item; both are read.
+ * @returns {{ status: 'active' | 'late' | 'cancelling' | 'ended', period_end: number | null }}
+ */
+export function subState(sub) {
+  const s = String((sub && sub.status) || "");
+  const live = s === "active" || s === "trialing";
+  const status = live
+    ? sub.cancel_at_period_end || sub.cancel_at
+      ? "cancelling"
+      : "active"
+    : s === "canceled" || s === "incomplete_expired"
+      ? "ended"
+      : "late";
+  const item = sub && sub.items && Array.isArray(sub.items.data) ? sub.items.data[0] : null;
+  const end = (sub && sub.current_period_end) || (item && item.current_period_end) || (sub && sub.trial_end) || 0;
+  return { status, period_end: end > 0 ? end * 1000 : null };
+}
+/** The subscription an invoice belongs to, wherever this version of Stripe's interface puts it. */
+export const invoiceSub = (inv) => {
+  const p = inv && inv.parent && inv.parent.subscription_details;
+  const id = (inv && inv.subscription) || (p && p.subscription) || "";
+  return typeof id === "string" ? id : (id && id.id) || "";
+};
+
+/** What either side may be told about a request: never Stripe's identifiers. */
+const shown = (r) => ({
+  id: r.id,
+  code: r.code,
+  coach_id: r.coach_id,
+  link_id: r.link_id || null,
+  client_id: r.client_id || null,
+  coach_name: r.coach_name || "",
+  name: r.name,
+  amount: r.amount,
+  currency: r.currency,
+  every: r.every,
+  trial_days: r.trial_days || 0,
+  status: r.status,
+  period_end: r.period_end || null,
+});
+
+/**
+ * @param {{
+ *   fetch: (url: string, init?: any) => Promise<{ ok: boolean, status: number, json: () => Promise<any> }>,
+ *   secretKey: string,                 // Ember's Stripe secret key
+ *   hookSecrets: string[],             // the signing secrets of the endpoints Stripe sends notices to
+ *   selfUrl: string,                   // this function's own address
+ *   appUrls: string[],                 // the web addresses a browser may be sent back to; the first is the default
+ *   prices?: { coach?: string, plus?: string },   // Stripe price ids for what Ember itself sells
+ *   feePercent?: number,               // Ember's share of what a client pays a coach; 0 unless the owner sets it
+ *   whoIs: (token: string) => Promise<{ id: string } | null>,
+ *   db: Record<string, (...args: any[]) => Promise<any>>,   // see index.ts for each
+ *   now?: () => number, random?: () => string,
+ * }} deps
+ */
+export function createHandler(deps) {
+  const now = deps.now || (() => Date.now());
+  const db = deps.db;
+  const prices = deps.prices || {};
+  const fee = Math.min(30, Math.max(0, Number(deps.feePercent) || 0));
+  const ready = () => !!deps.secretKey;
+  const newCode =
+    deps.random ||
+    (() => {
+      const a = new Uint8Array(24);
+      crypto.getRandomValues(a);
+      return Array.from(a, (b) => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+    });
+  const web = (back) => (deps.appUrls.includes(back) ? back : deps.appUrls[0]);
+  /** the address of the function's own "send the browser back to the app" stop */
+  const backVia = (back, result) =>
+    deps.selfUrl + "/back?" + new URLSearchParams({ to: back === "app" ? "app" : web(back), r: result }).toString();
+  const payPage = (code) => deps.appUrls[0] + "pay.html?c=" + encodeURIComponent(code);
+
+  /** one call to Stripe; `account` makes it on a coach's connected account */
+  const stripe = async (method, path, params, account, once) => {
+    const headers = { Authorization: "Bearer " + deps.secretKey, "Stripe-Version": VERSION };
+    if (account) headers["Stripe-Account"] = account;
+    if (once) headers["Idempotency-Key"] = once;
+    let url = API + path,
+      body;
+    if (params && method === "GET") url += "?" + formFields(params).toString();
+    else if (params) {
+      headers["Content-Type"] = "application/x-www-form-urlencoded";
+      body = formFields(params).toString();
+    }
+    let res, out;
+    try {
+      res = await deps.fetch(url, { method, headers, body });
+      out = await res.json().catch(() => null);
+    } catch (e) {
+      throw { code: "stripe_unreachable" };
+    }
+    if (!res.ok || !out) throw { code: res.status === 429 ? "stripe_busy" : res.status === 404 ? "stripe_gone" : "stripe_refused" };
+    return out;
+  };
+
+  /* ---------- a client pays their coach ---------- */
+  const accountState = (a) => ({ ready: !!a.charges_enabled, submitted: !!a.details_submitted });
+  /** bring a request into line with its subscription at Stripe */
+  const syncRequest = async (r, subId, account) => {
+    let state;
+    try {
+      state = subState(await stripe("GET", "/subscriptions/" + encodeURIComponent(subId), null, account));
+    } catch (e) {
+      if (e.code !== "stripe_gone") throw e;
+      state = { status: "ended", period_end: null };
+    }
+    await db.setRequest(r.id, {
+      status: state.status,
+      period_end: state.period_end,
+      stripe_subscription: subId,
+    });
+    return state;
+  };
+  /** stop a request taking any more money: at the end of what is paid for, or at once if a payment is owed */
+  const stopRequest = async (r) => {
+    if (r.status === "open") return void (await db.setRequest(r.id, { status: "withdrawn" }));
+    if (!["active", "late", "cancelling"].includes(r.status) || !r.stripe_subscription) return;
+    const acct = await db.getAccount(r.coach_id);
+    if (!acct) return;
+    const path = "/subscriptions/" + encodeURIComponent(r.stripe_subscription);
+    try {
+      if (r.status === "late") await stripe("DELETE", path, null, acct.stripe_account);
+      else if (r.status === "active") await stripe("POST", path, { cancel_at_period_end: true }, acct.stripe_account);
+    } catch (e) {
+      if (e.code !== "stripe_gone") throw e;
+    }
+    await syncRequest(r, r.stripe_subscription, acct.stripe_account);
+  };
+  const checkoutFor = async (r, acct) => {
+    const sub = r.every !== "once";
+    const meta = { request: r.id };
+    const page = payPage(r.code);
+    const s = await stripe(
+      "POST",
+      "/checkout/sessions",
+      {
+        mode: sub ? "subscription" : "payment",
+        success_url: page + "&done=1",
+        cancel_url: page,
+        client_reference_id: r.id,
+        metadata: meta,
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: r.currency,
+              unit_amount: r.amount,
+              product_data: { name: r.name },
+              ...(sub ? { recurring: { interval: r.every } } : {}),
+            },
+          },
+        ],
+        ...(sub
+          ? {
+              subscription_data: {
+                metadata: meta,
+                ...(r.trial_days > 0 ? { trial_period_days: r.trial_days } : {}),
+                ...(fee > 0 ? { application_fee_percent: fee } : {}),
+              },
+            }
+          : {
+              payment_intent_data: {
+                metadata: meta,
+                ...(fee > 0 ? { application_fee_amount: Math.round((r.amount * fee) / 100) } : {}),
+              },
+            }),
+      },
+      acct.stripe_account,
+    );
+    return s.url;
+  };
+
+  /* ---------- an account pays Ember ---------- */
+  const priceSeen = {};
+  /** what a product costs, read from Stripe so the app never shows a price Stripe would not charge */
+  const priceOf = async (product) => {
+    const id = prices[product];
+    if (!ready() || !id) return null;
+    const had = priceSeen[product];
+    if (had && now() - had.at < PRICE_LIFE) return had.price;
+    try {
+      const p = await stripe("GET", "/prices/" + encodeURIComponent(id));
+      const price =
+        p.active !== false && p.unit_amount > 0 && p.recurring
+          ? { amount: p.unit_amount, currency: String(p.currency), every: String(p.recurring.interval) }
+          : null;
+      priceSeen[product] = { at: now(), price };
+      return price;
+    } catch (e) {
+      return null;
+    }
+  };
+  const syncEntitlement = async (ent, subId) => {
+    let state;
+    try {
+      state = subState(await stripe("GET", "/subscriptions/" + encodeURIComponent(subId)));
+    } catch (e) {
+      if (e.code !== "stripe_gone") throw e;
+      state = { status: "ended", period_end: null };
+    }
+    await db.putEntitlement({ ...ent, source: "stripe", stripe_subscription: subId, ...state });
+    return state;
+  };
+
+  /* ---------- Stripe's notices ---------- */
+  const onSession = async (s, account, at) => {
+    const meta = s.metadata || {};
+    if (account) {
+      const r = await db.getRequest(String(meta.request || s.client_reference_id || ""));
+      const acct = r ? await db.getAccount(r.coach_id) : null;
+      if (!r || !acct || acct.stripe_account !== account) return; // not one of Ember's, or not this coach's
+      if (s.mode === "subscription" && s.subscription) {
+        await db.setRequest(r.id, { stripe_customer: s.customer || null });
+        await syncRequest(r, String(s.subscription), account);
+      } else if (s.mode === "payment" && s.payment_status === "paid") {
+        await db.setRequest(r.id, {
+          status: "paid",
+          stripe_customer: s.customer || null,
+          stripe_payment: s.payment_intent || null,
+        });
+        await db.putReceipt({
+          id: String(s.payment_intent || s.id),
+          request_id: r.id,
+          coach_id: r.coach_id,
+          amount: Number(s.amount_total) || r.amount,
+          currency: String(s.currency || r.currency),
+          at,
+        });
+      }
+      return;
+    }
+    const user = String(meta.user || s.client_reference_id || "");
+    if (!PRODUCTS.includes(meta.product) || !user || !s.subscription) return;
+    await syncEntitlement(
+      { user_id: user, product: meta.product, stripe_customer: s.customer || null },
+      String(s.subscription),
+    );
+  };
+  const onSub = async (subId, meta, account) => {
+    if (account) {
+      const r = (await db.requestBySub(subId)) || (meta && meta.request ? await db.getRequest(String(meta.request)) : null);
+      const acct = r ? await db.getAccount(r.coach_id) : null;
+      if (r && acct && acct.stripe_account === account) await syncRequest(r, subId, account);
+      return r;
+    }
+    const ent =
+      (await db.entitlementBySub(subId)) ||
+      (meta && PRODUCTS.includes(meta.product) && meta.user ? { user_id: String(meta.user), product: meta.product } : null);
+    if (ent) await syncEntitlement(ent, subId);
+    return null;
+  };
+  const onInvoice = async (inv, account, paid, at) => {
+    const subId = invoiceSub(inv);
+    if (!subId) return;
+    let meta = null;
+    // the invoice can arrive before the notice that the payment page was completed: ask Stripe whose it is
+    if (account ? !(await db.requestBySub(subId)) : !(await db.entitlementBySub(subId))) {
+      try {
+        meta = (await stripe("GET", "/subscriptions/" + encodeURIComponent(subId), null, account || undefined)).metadata;
+      } catch (e) {
+        if (e.code !== "stripe_gone") throw e;
+      }
+    }
+    const r = await onSub(subId, meta, account);
+    if (r && paid && inv.amount_paid > 0) {
+      const when = inv.status_transitions && inv.status_transitions.paid_at;
+      await db.putReceipt({
+        id: String(inv.id),
+        request_id: r.id,
+        coach_id: r.coach_id,
+        amount: Number(inv.amount_paid),
+        currency: String(inv.currency || r.currency),
+        at: when > 0 ? when * 1000 : at,
+      });
+    }
+  };
+  const onRefund = async (charge, account, at) => {
+    const acct = account ? await db.accountByStripe(account) : null;
+    if (!acct || !(charge.amount_refunded > 0)) return;
+    const r = charge.payment_intent ? await db.requestByPayment(String(charge.payment_intent)) : null;
+    // one line for a charge's refunds, holding the total given back so far
+    await db.putReceipt({
+      id: "refund:" + charge.id,
+      request_id: r ? r.id : null,
+      coach_id: acct.coach_id,
+      amount: -Number(charge.amount_refunded),
+      currency: String(charge.currency || "eur"),
+      at,
+    });
+  };
+
+  return {
+    /**
+     * A request from the app.
+     * @param {{ token: string, body: any }} req
+     */
+    async handle(req) {
+      const user = req.token ? await deps.whoIs(req.token) : null;
+      if (!user) return fail(401, "session_expired", "Sign in again.");
+      const body = req.body || {};
+      const action = String(body.action || "");
+      const ok = (out) => ({ status: 200, body: out });
+      try {
+        /* --- the coach's own Stripe account --- */
+        if (action === "account") {
+          let a = await db.getAccount(user.id);
+          if (a && !a.ready && ready()) {
+            // back from Stripe's form: ask Stripe rather than wait for its notice
+            try {
+              const state = accountState(await stripe("GET", "/accounts/" + encodeURIComponent(a.stripe_account)));
+              if (state.ready !== a.ready || state.submitted !== a.submitted) {
+                await db.setAccountState(a.stripe_account, state);
+                a = { ...a, ...state };
+              }
+            } catch (e) {
+              /* shown as it was last known */
+            }
+          }
+          return ok({ set_up: ready(), connected: !!a, ready: !!(a && a.ready), submitted: !!(a && a.submitted), fee });
+        }
+        if (action === "connect") {
+          if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
+          let a = await db.getAccount(user.id);
+          if (!a) {
+            // the coach's own account: they pay Stripe's fees, Stripe carries the risk, and they get Stripe's
+            // full dashboard. Ember can make charges on it and nothing more.
+            const made = await stripe(
+              "POST",
+              "/accounts",
+              {
+                controller: {
+                  fees: { payer: "account" },
+                  losses: { payments: "stripe" },
+                  stripe_dashboard: { type: "full" },
+                  requirement_collection: "stripe",
+                },
+                metadata: { ember_user: user.id },
+              },
+              undefined,
+              "ember-account-" + user.id,
+            );
+            a = { stripe_account: String(made.id), ...accountState(made) };
+            await db.putAccount(user.id, a);
+          }
+          const link = await stripe("POST", "/account_links", {
+            account: a.stripe_account,
+            type: "account_onboarding",
+            refresh_url: backVia(body.back, "again"),
+            return_url: backVia(body.back, "connected"),
+          });
+          return ok({ url: link.url });
+        }
+
+        /* --- asking someone to pay --- */
+        if (action === "request") {
+          if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
+          const acct = await db.getAccount(user.id);
+          if (!acct || !acct.ready) return fail(409, "not_ready", "Finish setting up Stripe first.");
+          const offer = await db.getOffer(String(body.offer || ""));
+          if (!offer || offer.coach_id !== user.id) return fail(404, "not_found", "That price is no longer on your list.");
+          let link = null;
+          if (body.link) {
+            link = await db.getLink(String(body.link));
+            if (!link || link.coach_id !== user.id || !link.client_id || !["active", "paused"].includes(link.status))
+              return fail(404, "not_found", "That client is no longer linked with you.");
+          }
+          const r = await db.addRequest({
+            code: newCode(),
+            coach_id: user.id,
+            link_id: link ? link.id : null,
+            client_id: link ? link.client_id : null,
+            coach_name: String((link && link.coach_name) || body.coach_name || "").slice(0, 40),
+            name: offer.name,
+            amount: offer.amount,
+            currency: offer.currency,
+            every: offer.every,
+            trial_days: offer.every === "once" ? 0 : offer.trial_days || 0,
+            status: "open",
+          });
+          return ok({ request: shown(r), url: payPage(r.code) });
+        }
+        if (action === "withdraw" || action === "stop" || action === "keep") {
+          const r = await db.getRequest(String(body.id || ""));
+          const mine = r && (r.coach_id === user.id || r.client_id === user.id);
+          if (!mine) return fail(404, "not_found", "That payment was not found.");
+          if (action === "withdraw") {
+            if (r.coach_id !== user.id || r.status !== "open") return fail(409, "not_allowed", "That can no longer be withdrawn.");
+            await db.setRequest(r.id, { status: "withdrawn" });
+          } else if (action === "stop") {
+            if (!["active", "late"].includes(r.status)) return fail(409, "not_allowed", "There is nothing to stop.");
+            await stopRequest(r);
+          } else {
+            // only the person paying can set their own payments going again
+            if (r.client_id !== user.id || r.status !== "cancelling" || !r.stripe_subscription)
+              return fail(409, "not_allowed", "That cannot be restarted. Ask your coach for a new link.");
+            const acct = await db.getAccount(r.coach_id);
+            if (!acct) return fail(409, "not_allowed", "Your coach no longer takes payments through Ember.");
+            await stripe(
+              "POST",
+              "/subscriptions/" + encodeURIComponent(r.stripe_subscription),
+              { cancel_at_period_end: false },
+              acct.stripe_account,
+            );
+            await syncRequest(r, r.stripe_subscription, acct.stripe_account);
+          }
+          return ok({ request: shown(await db.getRequest(r.id)) });
+        }
+        if (action === "link_ended") {
+          // coach and client have parted: nothing more is taken for that coaching
+          const link = await db.getLink(String(body.link || ""));
+          if (!link || (link.coach_id !== user.id && link.client_id !== user.id)) return fail(404, "not_found", "Not found.");
+          if (link.status !== "ended") return fail(409, "not_allowed", "That coaching has not ended.");
+          let stopped = 0;
+          for (const r of await db.requestsOfLink(link.id))
+            if (["open", "active", "late"].includes(r.status)) {
+              await stopRequest(r);
+              stopped++;
+            }
+          return ok({ stopped });
+        }
+        if (action === "leaving") {
+          // the account is about to be deleted: nobody is charged for it afterwards, and it charges nobody
+          let stopped = 0;
+          for (const r of await db.requestsOf(user.id))
+            if (["open", "active", "late"].includes(r.status)) {
+              try {
+                await stopRequest(r);
+                stopped++;
+              } catch (e) {
+                /* the rest are still tried */
+              }
+            }
+          for (const ent of await db.entitlementsOf(user.id))
+            if (ent.source === "stripe" && ent.stripe_subscription && ent.status !== "ended") {
+              try {
+                await stripe("DELETE", "/subscriptions/" + encodeURIComponent(ent.stripe_subscription));
+                stopped++;
+              } catch (e) {
+                /* gone already */
+              }
+            }
+          return ok({ stopped });
+        }
+
+        /* --- paying Ember --- */
+        if (action === "plans") {
+          const mine = (await db.entitlementsOf(user.id)).map((e) => ({
+            product: e.product,
+            source: e.source,
+            status: e.status,
+            period_end: e.period_end || null,
+          }));
+          return ok({ coach: await priceOf("coach"), plus: await priceOf("plus"), mine });
+        }
+        if (action === "subscribe" || action === "unsubscribe" || action === "resubscribe") {
+          const product = String(body.product || "");
+          if (!PRODUCTS.includes(product)) return fail(400, "bad_request", "Unknown product.");
+          const ent = await db.getEntitlement(user.id, product);
+          if (action === "subscribe") {
+            if (!ready() || !prices[product] || !(await priceOf(product)))
+              return fail(503, "not_set_up", "That is not on sale yet.");
+            if (ent && ent.status !== "ended") return fail(409, "not_allowed", "You already have this.");
+            const meta = { product, user: user.id };
+            const s = await stripe("POST", "/checkout/sessions", {
+              mode: "subscription",
+              success_url: backVia(body.back, "subscribed"),
+              cancel_url: backVia(body.back, "unchanged"),
+              client_reference_id: user.id,
+              metadata: meta,
+              line_items: [{ quantity: 1, price: prices[product] }],
+              subscription_data: { metadata: meta },
+              ...(ent && ent.stripe_customer ? { customer: ent.stripe_customer } : {}),
+            });
+            return ok({ url: s.url });
+          }
+          const stopping = action === "unsubscribe";
+          if (!ent || ent.source !== "stripe" || !ent.stripe_subscription || ent.status !== (stopping ? "active" : "cancelling")) {
+            // a payment owed and the person wants out: end it now
+            if (stopping && ent && ent.source === "stripe" && ent.stripe_subscription && ent.status === "late") {
+              await stripe("DELETE", "/subscriptions/" + encodeURIComponent(ent.stripe_subscription));
+              return ok(await syncEntitlement(ent, ent.stripe_subscription));
+            }
+            return fail(409, "not_allowed", "There is nothing to change.");
+          }
+          await stripe("POST", "/subscriptions/" + encodeURIComponent(ent.stripe_subscription), {
+            cancel_at_period_end: stopping,
+          });
+          return ok(await syncEntitlement(ent, ent.stripe_subscription));
+        }
+        return fail(400, "bad_request", "Unknown action.");
+      } catch (e) {
+        const code = (e && e.code) || "stripe_unreachable";
+        return fail(code === "stripe_busy" ? 429 : 502, code, "Stripe could not be reached.");
+      }
+    },
+
+    /**
+     * The link a coach sends. With `info`, what the request is for, as data for Ember's payment page;
+     * without, the hand-over to Stripe's own page. Nobody is signed in here: the code is what was sent.
+     * @param {{ code?: string, info?: boolean }} q
+     */
+    async page(q) {
+      const code = String(q.code || "");
+      const r = /^[a-z0-9]{20,64}$/.test(code) ? await db.requestByCode(code) : null;
+      if (q.info) {
+        if (!r) return { status: 404, body: { error: { code: "not_found" } } };
+        const acct = await db.getAccount(r.coach_id);
+        return {
+          status: 200,
+          body: {
+            coach_name: r.coach_name || "",
+            name: r.name,
+            amount: r.amount,
+            currency: r.currency,
+            every: r.every,
+            trial_days: r.trial_days || 0,
+            status: r.status,
+            period_end: r.period_end || null,
+            can_pay: r.status === "open" && ready() && !!(acct && acct.ready),
+          },
+        };
+      }
+      const to = (extra) => ({ status: 302, location: (r ? payPage(r.code) : deps.appUrls[0] + "pay.html?c=") + extra });
+      if (!r) return to("&e=gone");
+      if (r.status !== "open") return to("");
+      const acct = await db.getAccount(r.coach_id);
+      if (!ready() || !acct || !acct.ready) return to("&e=later");
+      try {
+        return { status: 302, location: await checkoutFor(r, acct) };
+      } catch (e) {
+        return to("&e=later");
+      }
+    },
+
+    /**
+     * Stripe sends the browser here after its own pages (setting up an account, subscribing to Ember); this
+     * sends it on into the app. It carries no secret and changes nothing.
+     * @param {{ to?: string, r?: string }} q
+     */
+    back(q) {
+      const result = ["connected", "again", "subscribed", "unchanged"].includes(String(q.r)) ? String(q.r) : "unchanged";
+      return {
+        status: 302,
+        location: q.to === "app" ? APP_SCHEME + "?result=" + result : web(String(q.to || "")) + "#pay=" + result,
+      };
+    },
+
+    /**
+     * A notice from Stripe.
+     * @param {{ raw: string, signature: string }} req
+     */
+    async hook(req) {
+      if (!ready() || !(await signedByStripe(req.raw, req.signature, deps.hookSecrets || [], now())))
+        return { status: 400, body: { error: "signature" } };
+      let event;
+      try {
+        event = JSON.parse(req.raw);
+      } catch (e) {
+        return { status: 400, body: { error: "body" } };
+      }
+      const o = (event && event.data && event.data.object) || {};
+      const account = event.account ? String(event.account) : "";
+      const at = event.created > 0 ? event.created * 1000 : now();
+      try {
+        if (event.id && (await db.seenEvent(String(event.id)))) return { status: 200, body: { seen: true } };
+        const type = String(event.type || "");
+        if (type === "account.updated") await db.setAccountState(String(o.id), accountState(o));
+        else if (type === "account.application.deauthorized" && account)
+          await db.setAccountState(account, { ready: false, submitted: false }); // the coach has cut Ember off
+        else if (type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded")
+          await onSession(o, account, at);
+        else if (type === "invoice.paid" || type === "invoice.payment_failed")
+          await onInvoice(o, account, type === "invoice.paid", at);
+        else if (/^customer\.subscription\.(created|updated|deleted|paused|resumed)$/.test(type))
+          await onSub(String(o.id), o.metadata, account);
+        else if (type === "charge.refunded") await onRefund(o, account, at);
+        if (event.id) await db.markEvent(String(event.id));
+      } catch (e) {
+        return { status: 500, body: { error: "later" } }; // Stripe sends the notice again
+      }
+      return { status: 200, body: { received: true } };
+    },
+  };
+}

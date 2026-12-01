@@ -26,10 +26,15 @@ export default defineConfig({
     foodData({ dir: here('../prototype/app'), own: here('./data') }),
     serviceWorker(),
   ],
-  // the app, and the two plain reading pages beside it
+  // the app, the two plain reading pages beside it, and the page a payment link opens
   build: {
     rollupOptions: {
-      input: { app: here('./index.html'), privacy: here('./privacy.html'), terms: here('./terms.html') },
+      input: {
+        app: here('./index.html'),
+        privacy: here('./privacy.html'),
+        terms: here('./terms.html'),
+        pay: here('./pay.html'),
+      },
     },
   },
   server: { port: 8765, strictPort: true },
