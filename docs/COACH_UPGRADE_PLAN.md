@@ -9,7 +9,8 @@ Written 1 December 2026 at the owner's request: take the coach side from a first
 | Phase | State | Not built yet |
 |---|---|---|
 | 1 The desk | Built, 1 December 2026 | A calendar feed for the coach's own calendar (with booking, phase 5); a notifications bell (with push, phase 2); undo beyond archiving; dragging on the calendar (with the programme calendar, phase 3) |
-| 2 to 6 | Not started | |
+| 2 Check-ins in three minutes | Built, 1 December 2026 | Push notifications (need Apple and Google keys and a new phone build) and a notifications bell; the outline of last time's photo when taking a new one; comments on a weigh-in or a photo; file answers (with uploads, phase 6); a daily email (needs the email sender) |
+| 3 to 6 | Not started | |
 
 ## What Ember is trying to be best at
 

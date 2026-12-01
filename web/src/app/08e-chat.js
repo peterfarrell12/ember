@@ -51,15 +51,15 @@ function chatInner(coach, c, pane) {
   const sub = !coach
     ? (coachingOn() ? !hasCoach() : Store.owner !== false)
       ? 'This thread is with yourself in coach view. Switch views to answer as the coach.'
-      : 'Your coach sees replies the next time they open Ember.'
+      : (P.co && P.co.hours && P.co.hours.t) || 'Your coach sees replies the next time they open Ember.'
     : c.kind === 'live'
-      ? 'Uses Ember. Messages arrive in their app.'
+      ? 'Uses Ember. Messages arrive in their app.' + (CO.hours ? ' They see: "' + CO.hours + '"' : '')
       : c.kind === 'me'
         ? 'You, as your own client. Switch to My view to see it arrive.'
         : c.kind === 'sample'
           ? 'Sample client. Nothing is sent anywhere.'
           : 'Not on Ember. Sending keeps a record and copies the message for WhatsApp or a text.';
-  return `<div class="sheet-h"><div class="grow" style="min-width:0"><h3 class="ell">${coach ? esc(c.name) : 'Your coach'}</h3><div class="tiny muted" style="line-height:1.3">${sub}</div></div>${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button>`}</div>
+  return `<div class="sheet-h"><div class="grow" style="min-width:0"><h3 class="ell">${coach ? esc(c.name) : 'Your coach'}</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div>${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button>`}</div>
     <div class="sheet-b chat" id="chBody"></div>
     <div class="chat-f"><div class="also ch-q">${CHAT_QUICK[coach ? 'c' : 'u'].map(q => `<button data-act="chatQuick">${esc(q)}</button>`).join('')}</div>
       ${
@@ -74,6 +74,7 @@ function chatInner(coach, c, pane) {
             )
           : ''
       }
+      ${coach && c.kind !== 'me' ? `<div class="ch-x"><button class="link" data-act="snips">Saved replies</button>${c.kind === 'live' && c.link && coachingOn() ? `<button class="link" data-act="chatLater">Send later</button>` : ''}</div>` : ''}
       <div class="row" style="align-items:flex-end;gap:8px"><textarea class="inp" id="chT" rows="1" placeholder="Write a message" autocapitalize="sentences"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`;
 }
 A.chat = ({ id } = {}) => {
@@ -114,6 +115,9 @@ A.chat = ({ id } = {}) => {
 };
 function chatSeen() {
   if (!CH) return;
+  // the other person can see that the conversation was read
+  if (CH.side === 'me' && hasCoach()) cgMarkRead(CG.coach.id);
+  if (CH.side === 'coach') cgMarkRead((getClient(CH.cid) || {}).link);
   if (CH.side === 'me') {
     if (myUnread() || P.coachMsg) {
       P.seenC = Date.now();
@@ -135,7 +139,8 @@ function chatSeen() {
 function renderChat() {
   const b = $('#chBody');
   if (!b || !CH) return;
-  const th = CH.side === 'coach' ? threadOf(getClient(CH.cid)) : myThread(),
+  const cl = CH.side === 'coach' ? getClient(CH.cid) : null,
+    th = cl ? threadOf(cl) : myThread(),
     mine = CH.side === 'coach' ? 'c' : 'u';
   let last = '';
   b.innerHTML = th.length
@@ -146,10 +151,10 @@ function renderChat() {
           last = dk;
           return (
             sep +
-            `<div class="bub ${m.f === mine ? 'me' : ''}"><p>${esc(m.t)}</p><span class="tn">${hm(m.ts)}</span></div>`
+            `<div class="bub ${m.f === mine ? 'me' : ''}">${m.ref ? `<small class="bub-ref">${esc(refWords(m.ref, CH.side === 'me'))}</small>` : ''}<p>${esc(m.t)}</p><span class="tn">${hm(m.ts)}</span></div>`
           );
         })
-        .join('')
+        .join('') + (cl ? chatTail(cl, th) : '')
     : `<p class="empty" style="text-align:center;padding:40px 12px">${CH.side === 'coach' ? 'No messages yet. A short note after a session goes a long way.' : 'No messages yet. Ask your coach anything about your plan.'}</p>`;
   b.scrollTop = b.scrollHeight;
 }

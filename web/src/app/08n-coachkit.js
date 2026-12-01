@@ -56,13 +56,26 @@ const myWeek = week => {
 async function cgMsgs() {
   if (!coachingOn() || DEMO) return;
   try {
-    const rows = await (await cgApi()).messagesAll(CG.mid || 0);
+    const api = await cgApi();
+    // a message written for later is delivered by whichever of the two opens Ember after its time
+    if (Date.now() - (CG.flushAt || 0) > 30000) {
+      CG.flushAt = Date.now();
+      await api.flush().catch(() => 0);
+    }
+    // when the other person last read: looked up while a conversation is open
+    if ($('#chBody') && Date.now() - (CG.readsAt || 0) > 8000) {
+      CG.readsAt = Date.now();
+      const was = JSON.stringify(CG.reads || {});
+      CG.reads = await api.reads().catch(() => CG.reads || {});
+      if (JSON.stringify(CG.reads) !== was) renderChat();
+    }
+    const rows = await api.messagesAll(CG.mid || 0);
     if (!rows.length) return;
     CG.mid = rows[rows.length - 1].id;
     let mine = false,
       theirs = false;
     for (const m of rows) {
-      const msg = { id: 'm' + m.id, t: m.body, ts: Date.parse(m.created_at) };
+      const msg = { id: 'm' + m.id, t: m.body, ts: Date.parse(m.created_at), ...(m.ref ? { ref: m.ref } : {}) };
       if (CG.coach && m.link_id === CG.coach.id) {
         const th = myThread();
         if (th.some(x => x.id === msg.id)) continue;
@@ -85,9 +98,9 @@ async function cgMsgs() {
   } catch (e) {}
 }
 /* send on the link; returns false (with a message) if it did not go */
-async function cgSendMsg(linkId, text) {
+async function cgSendMsg(linkId, text, ref) {
   try {
-    await (await cgApi()).send(linkId, text);
+    await (await cgApi()).send(linkId, text, ref || null);
     await cgMsgs();
     return true;
   } catch (e) {

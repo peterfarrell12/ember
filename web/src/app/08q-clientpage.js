@@ -338,8 +338,18 @@ A.cvMore = () => {
   renderClient();
 };
 A.cvSess = ({ i }) => {
-  const s = cvData(getClient(CC)).sess[+i];
-  if (s) sessSheet(s);
+  const c = getClient(CC),
+    s = cvData(c).sess[+i];
+  if (!s) return;
+  sessSheet(s);
+  // what the coach has said about this session, and a way to say something
+  if (c.link && s.id)
+    topSheet()
+      .querySelector('.sheet-b')
+      .insertAdjacentHTML(
+        'beforeend',
+        `${cmtMine(c, 'sess', s.id)}<button class="btn sm ghost" data-act="cmtOn" data-k="sess" data-d="${s.d}" data-id="${esc(s.id)}" data-n="${esc(s.n)}" style="align-self:flex-start">${ic('chat')} Comment on this session</button>`,
+      );
 };
 A.cvDay = ({ d }) => {
   CV.day = d;
@@ -385,7 +395,7 @@ function cvDiary(c, D) {
           e =>
             `<div class="entry" style="cursor:default"><span class="n">${esc(e.n)}</span><span class="k">${fmt(e.k)}</span><span class="s">${srcBadge(e.src)}<span class="ell">${esc(
               [e.b, e.u || (e.g ? e.g + ' g' : ''), r0(e.p || 0) + ' g protein'].filter(Boolean).join(' · '),
-            )}</span></span></div>`,
+            )}</span></span></div>${cmtMine(c, 'meal', e.id)}${D.live && c.link ? `<button class="link cmt-b" data-act="cmtOn" data-k="meal" data-d="${sel}" data-id="${esc(e.id)}" data-n="${esc(e.n)}">Comment</button>` : ''}`,
         )
         .join('')}`;
     })
@@ -404,7 +414,7 @@ function cvDiary(c, D) {
   return `<section class="card wide stack" id="cvDiary"><div class="between"><h2>Food diary</h2><span class="muted small">The last fortnight, as ${esc(D.first)} logged it</span></div>
     <div class="dstrip">${strip}</div>
     <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><p class="small muted" style="margin-top:4px">${line}</p></div>
-    <div>${meals}</div>
+    <div>${meals}</div>${cmtMine(c, 'day', sel)}${D.live && c.link ? `<button class="btn sm ghost" data-act="cmtOn" data-k="day" data-d="${sel}" data-id="${sel}" data-n="" style="align-self:flex-start">${ic('chat')} Comment on this day</button>` : ''}
     <p class="tiny muted">${est ? est + ' of ' + d.e.length + ' entries ' + (est === 1 ? 'is' : 'are') + ' marked Estimate or Recalled: Ember AI or the person worked those figures out, they were not read from a label or a food table. ' : ''}The badge beside each entry says where its figures came from.</p></section>`;
 }
 A.cvDaySel = ({ d }) => {
@@ -588,7 +598,7 @@ A.cvCalNav = ({ n }) => {
 /* ---------- check-ins, progress, habits, files, notes, billing ---------- */
 function cvCheckins(c, D) {
   const cks = D.rec.checks || [];
-  return `${cgCkPlanCard(c)}${cgClientCheckins(c, 30)}${
+  return `${cgCkPlanCard(c)}${cgPulseCard(c)}${cgClientCheckins(c, 30)}${
     D.own
       ? `<section class="card stack wide"><div class="between"><h2>Check-ins</h2><button class="btn sm ghost" data-act="coCheckin">${ic('plus')} Log one</button></div>${
           cks.length

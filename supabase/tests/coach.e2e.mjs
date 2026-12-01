@@ -502,20 +502,29 @@ try {
       const got = await text(a, ".sheet >> nth=-1");
       assert.match(
         got,
-        /Their week, from their diary[\s\S]*Food logged[\s\S]*How was the week\? \| 8[\s\S]*Good, three sessions done[\s\S]*Waist \| 84\.5 cm/,
+        // one screen: the answers, then their week in the order a coach reviews it, then the reply
+        /Bee: Ann's Friday check-in[\s\S]*Their answers \| How was the week\? \| 8[\s\S]*Good, three sessions done[\s\S]*Waist \| 84\.5 cm[\s\S]*Their week, [\s\S]*Weight \| Not shared\.[\s\S]*Steps and sleep \| Not shared\.[\s\S]*Training[\s\S]*Food \| 1 of 7 days logged[\s\S]*Your reply/i,
       );
       await a.fill("#ckReply", "Strong week. Same again.");
+      await a.fill("#ckRec", "not a link");
+      await a.click("#ckSend");
+      assert.equal(await a.locator("#ckReply").count(), 1, "a recording link that is not a link stops the reply");
+      await a.fill("#ckRec", "https://example.com/rec/1");
       await a.click("#ckSend");
       await until("the reply on the server", async () => {
         const { data } = await admin.from("coach_checkins").select("feedback");
-        return data[0].feedback === "Strong week. Same again.";
+        return data[0].feedback === "Strong week. Same again.\n\nRecording: https://example.com/rec/1";
       });
       await closeSheets(a);
       await b.reload();
       await b.waitForSelector('[data-act="cgCkRead"]', { timeout: 20000 });
       assert.match(
         await text(b, "#main"),
-        /A reply to your check-in \| Strong week\. Same again\./,
+        /A reply to your check-in \| Strong week\. Same again\. \| Your coach's recording \| Opens on example\.com, outside Ember\./,
+      );
+      assert.equal(
+        await b.getAttribute('#main a:has-text("Your coach\'s recording")', "href"),
+        "https://example.com/rec/1",
       );
       assert.equal(await b.innerText("#brandTag"), "Coach Ann");
       assert.equal(
@@ -1347,6 +1356,191 @@ try {
       // the tag stayed on the coach's side
       const { data: sent } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
       assert.doesNotMatch(JSON.stringify(sent), /January intake/);
+      await closeSheets(a);
+    },
+  );
+  await step(
+    "a comment on a meal shows under it for the client and in the conversation; a saved reply; a message for later that can be taken back; seen; a daily pulse",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      await closeSheets(a);
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="ccTab"][data-t="food"]');
+      await a.waitForSelector('#cvDiary [data-act="cmtOn"][data-k="meal"]');
+      await a.click('#cvDiary [data-act="cmtOn"][data-k="meal"]');
+      assert.match(await text(a, ".sheet >> nth=-1"), /Comment for Dee \| On Porridge with berries, /);
+      await a.fill("#cmtT", "Good start to the day");
+      await a.click("#cmtGo");
+      await until("the comment on the server, saying what it is about", async () => {
+        const { data } = await admin.from("coach_messages").select("body, ref").eq("body", "Good start to the day");
+        return data.length === 1 && data[0].ref.k === "meal" && data[0].ref.n === "Porridge with berries";
+      });
+      await a.waitForSelector("#cvDiary .cmt");
+      assert.match(await text(a, "#cvDiary"), /You Good start to the day/);
+      // the client: under the meal on Today, and in the conversation with what it was about
+      await d.reload();
+      await d.waitForSelector("#main .cmt", { timeout: 25000 });
+      assert.match(await text(d, "#main"), /Porridge with berries[\s\S]*Coach Ann Good start to the day/);
+      await shot(d, "client-meal-comment");
+      await d.click("#main .cmt");
+      await d.waitForSelector("#chBody .bub-ref");
+      assert.match(await text(d, "#chBody"), /On Porridge with berries, [^|]*\| Good start to the day/);
+      await until("the client's read time on the server", async () =>
+        (await admin.from("coach_reads").select("user_id")).data.some((r) => r.user_id === people[3]),
+      );
+      await closeSheets(d);
+      // the coach: the conversation says it was seen
+      await a.click('#ccBody .cv-qa [data-act="chat"]');
+      await a.waitForSelector("#chBody .ch-seen", { timeout: 25000 });
+      // a saved reply, with the client's name filled in
+      await a.click('.ch-x [data-act="snips"]');
+      await a.fill("#snN", "Missed check-in");
+      await a.fill("#snT", "Hi {name}, I have not had your check-in yet.");
+      await a.click('[data-act="snipAdd"]');
+      await a.click('[data-act="snipUse"]');
+      assert.equal(await a.inputValue("#chT"), "Hi Dee, I have not had your check-in yet.");
+      // written now, sent later; the client sees nothing of it, and it can be taken back
+      await a.click('.ch-x [data-act="chatLater"]');
+      await a.click("#clGo");
+      await until("the message waiting on the server", async () => (await admin.from("coach_outbox").select("id")).data.length === 1);
+      await a.waitForSelector("#chBody .bub.later");
+      assert.match(await text(a, "#chBody"), /Hi Dee, I have not had your check-in yet\. \| Goes tomorrow at 07:00 · Take back/);
+      assert.equal(await a.inputValue("#chT"), "");
+      assert.equal(
+        (await admin.from("coach_messages").select("id").eq("body", "Hi Dee, I have not had your check-in yet.")).data.length,
+        0,
+        "nothing is in the conversation before its time",
+      );
+      await shot(a, "coach-chat-later", true);
+      await a.click('#chBody [data-act="outCancel"]');
+      await until("the message taken back", async () => (await admin.from("coach_outbox").select("id")).data.length === 0);
+      await a.keyboard.press("Escape");
+      // a daily pulse: the coach asks, the client taps three times, the coach sees a line
+      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await a.click('#cgPulse [data-act="coPulse"]');
+      await until("the pulse asked for on the server", async () => {
+        const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
+        const as = [].concat(data[0].coach_assign || [])[0];
+        return !!(as && as.data.pulse && as.data.pulse.on === true);
+      });
+      await d.reload();
+      await d.waitForSelector("#pulseCard [data-act='pulseSet']", { timeout: 25000 });
+      assert.match(await text(d, "#pulseCard"), /For your coach, Coach Ann \| How are you today\? \| Mood[\s\S]*Energy[\s\S]*Hunger/);
+      await shot(d, "client-pulse");
+      for (const [k, n] of [["m", 4], ["e", 3], ["h", 2]]) await d.click(`#pulseCard [data-k="${k}"][data-n="${n}"]`);
+      await d.waitForSelector("button#pulseCard");
+      assert.match(await text(d, "#pulseCard"), /Today's pulse sent \| Mood 4 · Energy 3 · Hunger 2 out of 5/);
+      await d.reload();
+      await until(
+        "the pulse in the copy the coach may see",
+        async () => {
+          const { data } = await admin.from("coach_links").select("coach_status(data)").eq("client_id", people[3]);
+          const st = [].concat(data[0].coach_status || [])[0];
+          return !!(st && Object.values(st.data.view.profile.hist || {}).some((h) => h.pm === 4 && h.pe === 3 && h.ph === 2));
+        },
+        75000,
+      );
+      await closeSheets(a);
+      await a.reload();
+      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="ccTab"][data-t="ck"]');
+      assert.match(await text(a, "#cgPulse"), /Daily pulse \| Stop asking \| Mood \| 4\.0 \| Energy \| 3\.0 \| Hunger \| 2\.0/);
+      await shot(a, "coach-pulse", true);
+      await closeSheets(a);
+    },
+  );
+  await step(
+    "a form with a question that hangs on another and a photo question; the reply carries new targets as an offer",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      await closeSheets(a);
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await a.click('[data-act="cgCkForm"][data-kind="ck"]');
+      await a.click('.sheet >> nth=-1 >> [data-act="cfForms"]');
+      await a.click('[data-act="cfNew"][data-kind="checkin"]');
+      await a.fill("#feTitle", "Dee's check-in");
+      await a.fill("#feQ0", "Any pain this week?");
+      await a.selectOption("#feK0", "yn");
+      while ((await a.locator('[id^="feQ"]').count()) > 1) await a.click('[data-act="feDel"] >> nth=-1');
+      await a.click('[data-act="feAdd"]');
+      await a.fill("#feQ1", "Where, and how bad?");
+      await a.selectOption("#feK1", "long");
+      await a.selectOption("#feIf1", "0|Yes");
+      await a.click('[data-act="feAdd"]');
+      await a.fill("#feQ2", "This week's photos");
+      await a.selectOption("#feK2", "photo");
+      await a.click('[data-act="cfSave"]');
+      await a.waitForFunction(() => !document.querySelector("#feTitle"));
+      await a.keyboard.press("Escape"); // the list of forms
+      await a.waitForFunction(() => /Dee's check-in/.test(document.querySelector("#ckPick option:checked").textContent));
+      await a.selectOption("#ckWd", "0");
+      await a.click('[data-act="cgCkFormSave"]');
+      await until("the form on the server, with its condition", async () => {
+        const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
+        const ck = ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data.checkin;
+        return !!(ck && ck.form.title === "Dee's check-in" && ck.form.qs[1].if && ck.form.qs[1].if.v === "Yes" && ck.form.qs[2].k === "photo");
+      });
+      await closeSheets(a);
+      // the client: the second question appears only on Yes; a photo is shared by its own button
+      await d.reload();
+      await d.waitForSelector('[data-act="cgCheckin"][data-kind="checkin"]', { timeout: 25000 });
+      await d.click('[data-act="cgCheckin"][data-kind="checkin"]');
+      assert.equal(await d.locator("#ckA1").isVisible(), false);
+      await d.click('#ckA0 [data-v="Yes"]');
+      assert.equal(await d.locator("#ckA1").isVisible(), true);
+      await d.fill("#ckA1", "Left knee, mild");
+      await d.click('#ckA0 [data-v="No"]');
+      assert.equal(await d.locator("#ckA1").isVisible(), false);
+      const before = (await admin.from("coach_photos").select("path")).data.length;
+      const [chooser] = await Promise.all([d.waitForEvent("filechooser"), d.click('#ckA2 [data-act="fmPhoto"][data-pose="side"]')]);
+      await chooser.setFiles(fileURLToPath(new URL("../../prototype/test/p1.jpg", import.meta.url)));
+      await d.waitForSelector("#phGoBtn");
+      assert.match(await text(d, ".sheet >> nth=-1"), /For your check-in\. Sharing it lets your coach see this one photo[\s\S]*Keep it private \| Save and share with my coach/);
+      assert.equal(await d.locator('.sheet >> nth=-1 >> [data-seg="phPose"] [aria-pressed="true"]').innerText(), "Side");
+      await shot(d, "client-checkin-photo");
+      await d.click("#phGoBtn");
+      await d.waitForFunction(() => !document.querySelector("#phGoBtn"));
+      await until("the photo shared by name", async () => (await admin.from("coach_photos").select("path")).data.length === before + 1);
+      assert.match(await text(d, "#ckA2"), /Front \| Side shared \| Back/);
+      await d.click("#ckGo");
+      await until("the check-in on the server, without the question that was not asked", async () => {
+        const { data } = await admin.from("coach_checkins").select("answers, title").eq("title", "Dee's check-in");
+        return (
+          data.length === 1 &&
+          data[0].answers[0].a === "No" &&
+          data[0].answers[1].a === "" &&
+          data[0].answers[1].skip === 1 &&
+          data[0].answers[2].a === "Side"
+        );
+      });
+      await clear(d);
+      // the coach: the review leaves out what was not asked, shows the photo, and sends targets with the reply
+      await a.reload();
+      await a.waitForSelector('.q-main[data-act="cgInboxOpen"]', { timeout: 20000 });
+      await a.click('.q-main[data-act="cgInboxOpen"]');
+      await a.waitForSelector("#ckReply", { timeout: 15000 });
+      await a.waitForSelector(".rv-w .pht img", { timeout: 15000 });
+      const rv = await text(a, ".sheet >> nth=-1");
+      assert.match(rv, /Dee: Dee's check-in[\s\S]*Any pain this week\? \| No \| This week's photos \| Side[\s\S]*Their week[\s\S]*Photos[\s\S]*Your reply/i);
+      assert.doesNotMatch(rv, /Where, and how bad/);
+      await shot(a, "coach-review", true);
+      await a.fill("#ckReply", "Good week. Calories come down a touch.");
+      await a.click("#rvTgOn");
+      await a.fill("#rvK", "2050");
+      await a.fill("#rvP", "150");
+      await a.click("#ckSend");
+      await until("the targets offered and the reply sent", async () => {
+        const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
+        const t = ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data.t;
+        const ck = (await admin.from("coach_checkins").select("feedback").eq("title", "Dee's check-in")).data[0];
+        return !!(t && t.k === 2050 && t.p === 150 && ck.feedback === "Good week. Calories come down a touch.");
+      });
+      await d.reload();
+      await d.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 25000 });
+      assert.match(await text(d, "#main"), /New targets \| 2,050 kcal a day, 150 g protein[\s\S]*A reply to your check-in \| Good week\. Calories come down a touch\./);
+      await d.click('[data-act="cgOfferNo"][data-k="t"]');
       await closeSheets(a);
     },
   );

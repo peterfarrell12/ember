@@ -738,6 +738,8 @@ function setHist(d) {
         }
       : {}),
     ...(d.done ? { d: 1, zn: d.zone ? 1 : 0 } : {}),
+    // how the person said they felt (mood, energy, hunger, 1 to 5), when their coach asks for a daily pulse
+    ...(d.pu ? { pm: d.pu.m || 0, pe: d.pu.e || 0, ph: d.pu.h || 0 } : {}),
   };
 }
 function commitDay(d, opts = {}) {

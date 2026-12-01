@@ -36,8 +36,22 @@ const EVENT_AREA = { dumbbell: 'training', trophy: 'training', pulse: 'training'
 const HIST_BY_AREA = {
   food: ['k', 'p', 'c', 'f', 'n', 'w', 'm3', 'cf', 'd', 'zn', 'im'],
   training: ['ex', 'xm', 'ts'],
-  recovery: ['rd', 'sl', 'hv', 'rh', 'sn', 'bk', 'st', 'ab'],
+  recovery: ['rd', 'sl', 'hv', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph'],
 };
+/**
+ * What a message is about, cut to a small label: the kind of thing, its day, its id and its name. Nothing
+ * of the thing itself travels with a message.
+ * @param {{ k?: string, d?: string, id?: string, n?: string }} ref
+ */
+export function msgRef(ref) {
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck'].includes(String(ref.k)) ? String(ref.k) : 'day';
+  return {
+    k,
+    d: /^\d{4}-\d\d-\d\d$/.test(String(ref.d || '')) ? String(ref.d) : '',
+    id: String(ref.id || '').slice(0, 60),
+    n: String(ref.n || '').slice(0, 80),
+  };
+}
 const pick = (from, keys) => {
   const out = {};
   for (const k of keys) if (from && from[k] !== undefined) out[k] = from[k];
@@ -350,16 +364,53 @@ export function coachingApi(client, userId) {
     async messagesAll(afterId = 0) {
       const { data, error } = await client
         .from('coach_messages')
-        .select('id, link_id, sender, body, created_at')
+        .select('id, link_id, sender, body, ref, created_at')
         .gt('id', afterId)
         .order('id')
         .limit(500);
       if (error) fail(error);
       return data.map(m => ({ ...m, mine: m.sender === userId }));
     },
-    async send(linkId, body) {
-      const { error } = await client.from('coach_messages').insert({ link_id: linkId, body });
+    /** Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. */
+    async send(linkId, body, ref = null) {
+      const { error } = await client
+        .from('coach_messages')
+        .insert({ link_id: linkId, body, ...(ref ? { ref: msgRef(ref) } : {}) });
       if (error) fail(error);
+    },
+    /** Coach: a message written now and delivered at `at` (an ISO time within three months). */
+    async sendLater(linkId, body, at) {
+      const { error } = await client.from('coach_outbox').insert({ link_id: linkId, body, send_at: at });
+      if (error) fail(error);
+    },
+    /** Coach: their messages still waiting for their time, soonest first. */
+    async outbox() {
+      const { data, error } = await client
+        .from('coach_outbox')
+        .select('id, link_id, body, send_at')
+        .order('send_at')
+        .limit(200);
+      if (error) fail(error);
+      return data;
+    },
+    async outboxCancel(id) {
+      const { error } = await client.from('coach_outbox').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    /** Deliver whatever is due on the caller's links. Either person's app calls it; returns how many arrived. */
+    flush: () => rpc('coach_outbox_flush', {}),
+    /** Mark the conversation on a link as read by the caller, now. */
+    read: linkId => rpc('coach_read', { p_link: linkId }),
+    /** When each person last read each conversation the caller is in: { [linkId]: { mine, theirs } } as times in ms. */
+    async reads() {
+      const { data, error } = await client.from('coach_reads').select('link_id, user_id, read_at');
+      if (error) fail(error);
+      const out = {};
+      for (const r of data) {
+        const o = (out[r.link_id] = out[r.link_id] || { mine: 0, theirs: 0 });
+        o[r.user_id === userId ? 'mine' : 'theirs'] = Date.parse(r.read_at);
+      }
+      return out;
     },
     /* ----- check-ins ----- */
     /** Client: send this week's check-in. Returns its id. */

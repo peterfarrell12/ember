@@ -17,8 +17,9 @@ const at = (date, hhmm) => {
 /**
  * @typedef {{ date: string, logged: boolean, onBreak: boolean, session: { name: string, time: string, minutes: number } | null }} ReminderDay
  * @typedef {{ id: number, at: Date, title: string, body: string }} Reminder
- * @param {{ log: { on: boolean, time: string }, train: { on: boolean, lead: number }, streak: number, days: ReminderDay[] }} input
- *   days: today first, then the days after it
+ * @param {{ log: { on: boolean, time: string }, train: { on: boolean, lead: number }, streak: number, days: ReminderDay[],
+ *   checkin?: { date: string, coach: string } | null }} input
+ *   days: today first, then the days after it; checkin: the day a coach's check-in is next due, if one is set
  * @param {Date} [now]
  * @returns {Reminder[]}
  */
@@ -54,6 +55,18 @@ export function reminderPlan(input, now = new Date()) {
         });
     }
   });
+  // a check-in for a coach: once, on the day it is due, in the evening
+  const ck = input.checkin;
+  if (ck && /^\d{4}-\d\d-\d\d$/.test(ck.date)) {
+    const when = at(ck.date, '18:00');
+    if (when > now)
+      out.push({
+        id: FIRST_ID + 90,
+        at: when,
+        title: 'Your check-in for ' + (ck.coach || 'your coach'),
+        body: 'A couple of minutes. Your figures for the week are already filled in.',
+      });
+  }
   return out;
 }
 

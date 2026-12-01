@@ -248,7 +248,7 @@ function mealsCard(d) {
         name = MEALS[m].toLowerCase();
       return `<div class="ml"><div class="ml-h"><button class="ml-t" data-act="add" data-meal="${m}"><h2>${MEALS[m]}</h2><small>${es.length ? es.length + (es.length === 1 ? ' food, ' : ' foods, ') + r0(mp) + ' g protein' : 'Nothing yet'}</small></button>
       ${es.length ? `<span class="ml-k tn">${fmt(mk)}<small> kcal</small></span>` : ''}<button class="icon-btn" data-act="mealMenu" data-meal="${m}" aria-label="${MEALS[m]} options">${ic('more', 'fill')}</button><button class="ml-add" data-act="add" data-meal="${m}" aria-label="Add to ${name}">${ic('plus')}</button></div>
-      ${es.map(e => `<button class="entry" data-act="editEntry" data-id="${e.id}"><span class="n">${esc(e.n)}</span><span class="k">${fmt(e.k)}</span><span class="s">${srcBadge(e.src)}<span class="ell">${esc([e.b, e.u || (e.g ? e.g + ' g' : '')].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>`;
+      ${es.map(e => `<button class="entry" data-act="editEntry" data-id="${e.id}"><span class="n">${esc(e.n)}</span><span class="k">${fmt(e.k)}</span><span class="s">${srcBadge(e.src)}<span class="ell">${esc([e.b, e.u || (e.g ? e.g + ' g' : '')].filter(Boolean).join(' · '))}</span></span></button>${cmtNotes('meal', e.id)}`).join('')}</div>`;
     })
     .join('')}</section>`;
 }
@@ -334,7 +334,7 @@ function viewToday() {
   ${exTop ? exerciseCard(d, t) : ''}
   ${isToday && myUnread() ? msgStrip() : ''}
   ${planStrip(S.date)}
-  ${cgOfferCard()}${cgCheckinCard()}${habitsCard()}${hkNudge()}${weekReviewCard()}
+  ${cgOfferCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${habitsCard()}${hkNudge()}${weekReviewCard()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}

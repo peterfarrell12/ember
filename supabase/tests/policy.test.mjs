@@ -835,6 +835,46 @@ try {
     },
   );
   await check(
+    "a message can say what it is about; one written for later is seen by nobody but the coach until its time, then either app delivers it; each sees when the other last read",
+    async () => {
+      await ca.send(linkId, "Good choice at lunch", { k: "meal", d: "2026-12-01", id: "e1", n: "Chicken wrap", extra: "dropped" });
+      const about = (await cb.messagesAll(0)).pop();
+      assert.deepEqual(about.ref, { k: "meal", d: "2026-12-01", id: "e1", n: "Chicken wrap" });
+      assert.ok(
+        (await a.client.from("coach_messages").insert({ link_id: linkId, body: "x", ref: { n: "y".repeat(700) } })).error,
+        "a reference stays small",
+      );
+      // for later: the client cannot write one, and cannot see the coach's
+      const soon = new Date(Date.now() + 2500).toISOString();
+      await ca.sendLater(linkId, "Monday: weigh in before breakfast", soon);
+      await assert.rejects(cb.sendLater(linkId, "from the client", soon));
+      await assert.rejects(ca.sendLater(linkId, "too far off", new Date(Date.now() + 200 * 864e5).toISOString()));
+      assert.equal((await ca.outbox()).length, 1);
+      assert.deepEqual(await cb.outbox(), []);
+      const before = (await cb.messagesAll(0)).length;
+      assert.equal(await cb.flush(), 0, "nothing is delivered before its time");
+      assert.equal((await cb.messagesAll(0)).length, before);
+      await new Promise((r) => setTimeout(r, 3000));
+      assert.equal(await cb.flush(), 1, "the client's own app delivers what is due");
+      const got = (await cb.messagesAll(0)).pop();
+      assert.equal(got.body, "Monday: weigh in before breakfast");
+      assert.equal(got.mine, false);
+      assert.deepEqual(await ca.outbox(), []);
+      // one that is taken back never arrives
+      await ca.sendLater(linkId, "changed my mind", new Date(Date.now() + 60000).toISOString());
+      const [waiting] = await ca.outbox();
+      assert.ok((await b.client.from("coach_outbox").delete().eq("id", waiting.id)).error === null);
+      assert.equal((await ca.outbox()).length, 1, "the client cannot take the coach's message back");
+      await ca.outboxCancel(waiting.id);
+      assert.deepEqual(await ca.outbox(), []);
+      // read times
+      await cb.read(linkId);
+      const forCoach = await ca.reads();
+      assert.ok(forCoach[linkId].theirs > Date.now() - 60000 && forCoach[linkId].mine === 0);
+      assert.ok((await b.client.from("coach_reads").insert({ link_id: linkId, user_id: a.id })).error, "a read time is not written by hand");
+    },
+  );
+  await check(
     "a third person sees no link, status, assignment or message, and cannot post into the conversation",
     async () => {
       const c = await person("coach-c");
@@ -843,6 +883,10 @@ try {
       assert.deepEqual(await cc.statuses(), {});
       assert.equal(await cc.assigned(linkId), null);
       assert.deepEqual(await cc.messages(linkId), []);
+      assert.deepEqual(await cc.reads(), {});
+      assert.deepEqual(await cc.outbox(), []);
+      await assert.rejects(cc.read(linkId), (e) => e.code === "not_found");
+      await assert.rejects(cc.sendLater(linkId, "hello", new Date(Date.now() + 60000).toISOString()));
       await assert.rejects(cc.send(linkId, "hello"));
       await assert.rejects(cc.end(linkId), (e) => e.code === "not_found");
       await assert.rejects(

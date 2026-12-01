@@ -90,6 +90,7 @@ async function cgLoad(force) {
       const wk = Object.fromEntries(linked.map(l => [l.id, []]));
       for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
+      await outboxLoad(); // messages written for later
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);
@@ -144,6 +145,7 @@ async function cgWelcome(api, linked) {
           return { title: f.title, qs: clone(f.qs) };
         };
       if (st.msg) await api.assign(l.id, 'msg', { d: today(), t: st.msg });
+      if (CO.hours) await api.assign(l.id, 'hours', { t: CO.hours });
       if (st.consult) {
         const form = await pick('consult');
         await api.assign(l.id, 'consult', { form, wd: 0, every: 1 });

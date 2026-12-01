@@ -539,7 +539,20 @@ function remInput() {
         session: it ? { name: it.t, time: it.tm || '', minutes: it.min || 0 } : null,
       };
     }),
+    checkin: ckNextDue(),
   };
+}
+/* the next day a coach's check-in falls due in the coming week, if it has not been sent for that week */
+function ckNextDue() {
+  const f = P.ckForm;
+  if (!coached() || !f || !f.qs || !f.qs.length) return null;
+  for (let i = 0; i < 7; i++) {
+    const k = addDays(today(), i),
+      wk = weekStart(k),
+      gap = P.ckSent ? Math.round((pdate(wk) - pdate(P.ckSent)) / 6048e5) : 999;
+    if (gap >= (f.every || 1) && wdOf(k) >= (f.wd || 0)) return { date: k, coach: CG.coach.coach_name || '' };
+  }
+  return null;
 }
 let remTimer = 0;
 function remSync() {

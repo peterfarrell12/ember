@@ -20,6 +20,7 @@ const Q_KINDS = {
   yn: 'Yes or no',
   date: 'Date',
   meas: 'Measurement, cm',
+  photo: 'Progress photos',
 };
 const FORM_KINDS = { consult: 'Consultation', checkin: 'Check-in', self: 'Self check-in' };
 const qNorm = q => (typeof q === 'string' ? { t: q, k: 'long' } : { k: 'long', ...q });
@@ -62,10 +63,29 @@ const FORM_STARTERS = {
   },
 };
 /* ---------- drawing a form and reading it back ---------- */
+/* a question asked only when an earlier one was answered a certain way: which question that is, by its place */
+const qIfAt = (qs, i) => {
+  const q = qNorm(qs[i]);
+  if (!q.if || !q.if.q) return -1;
+  const at = qs.findIndex(x => qNorm(x).t === q.if.q);
+  return at >= 0 && at < i ? at : -1;
+};
 function formFields(qs, pre) {
   return qs
     .map(qNorm)
     .map((q, i) => {
+      const html = formFieldInner(q, i, pre),
+        at = qIfAt(qs, i);
+      // hidden until the answer it depends on is given; fmPick shows and hides it
+      return at >= 0
+        ? `<div class="fq-if" data-if="${pre + at}" data-v="${esc(String(q.if.v))}" hidden>${html}</div>`
+        : html;
+    })
+    .join('');
+}
+function formFieldInner(q0, i, pre) {
+  return [q0]
+    .map(q => {
       const id = pre + i,
         label = `${esc(q.t)}${q.r ? ' <span class="muted">(needed)</span>' : ''}`,
         pick = (opts, many, cls = '') =>
@@ -82,6 +102,8 @@ function formFields(qs, pre) {
       if (q.k === 'num' || q.k === 'meas')
         return `<label class="f">${label}<span class="row" style="gap:8px"><input class="inp" id="${id}" inputmode="decimal" style="max-width:140px"><span class="muted small">${esc(q.k === 'meas' ? 'cm' : q.u || '')}</span></span></label>`;
       if (q.k === 'date') return `<label class="f">${label}<input class="inp" id="${id}" type="date"></label>`;
+      if (q.k === 'photo')
+        return `<div class="f">${label}<div class="fq-ph" id="${id}" data-photo="1">${fmPhotoRow(id)}</div></div>`;
       return `<label class="f">${label}<textarea class="inp" id="${id}" rows="2" maxlength="1500" autocapitalize="sentences"></textarea></label>`;
     })
     .join('');
@@ -91,14 +113,46 @@ A.fmPick = (d, el) => {
     on = el.getAttribute('aria-pressed') !== 'true';
   if (box.dataset.many !== '1') $$('button', box).forEach(b => b.setAttribute('aria-pressed', 'false'));
   el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  // questions that hang on this answer
+  const picked = $$('button[aria-pressed="true"]', box).map(b => b.dataset.v);
+  $$(`.fq-if[data-if="${box.id}"]`).forEach(w => (w.hidden = !picked.includes(w.dataset.v)));
 };
+/* progress photos asked for in a form: each is added through the usual photo sheet, and the person chooses,
+   photo by photo, to share it with their coach. What the answer records is which poses were shared today. */
+const FMP = {}; // by field id: the poses shared from this form
+function fmPhotoRow(id) {
+  const got = FMP[id] || {};
+  return `<div class="row" style="gap:8px;flex-wrap:wrap">${Object.entries(POSES)
+    .map(
+      ([k, l]) =>
+        `<button type="button" class="btn sm ${got[k] ? '' : 'ghost'}" data-act="fmPhoto" data-id="${id}" data-pose="${k}">${ic(got[k] ? 'check' : 'camera')} ${l}${got[k] ? ' shared' : ''}</button>`,
+    )
+    .join(
+      '',
+    )}</div><p class="tiny muted" style="margin-top:6px">Each photo is yours. Your coach sees only the ones you share here, and you can unshare any of them later under Progress photos.</p>`;
+}
+A.fmPhoto = ({ id, pose }) => {
+  PHO.pend = { cid: '', form: id, pose };
+  $('#fileProg').click();
+};
+/* called when a photo added from a form has been saved */
+function fmPhotoDone(id, pose, shared) {
+  if (shared) (FMP[id] = FMP[id] || {})[pose] = 1;
+  const box = $('#' + id);
+  if (box) box.innerHTML = fmPhotoRow(id);
+}
 /* the answers, each with the question as asked; `missing` is the first needed question left empty */
 function formRead(qs, pre) {
   let missing = '';
   const answers = qs.map(qNorm).map((q, i) => {
     const el = $('#' + pre + i);
     let a = '';
-    if (el && el.classList.contains('opts'))
+    if (el && el.closest('.fq-if[hidden]')) return { q: q.t, a: '', skip: 1 }; // not asked this time
+    if (el && el.dataset.photo)
+      a = Object.keys(FMP[el.id] || {})
+        .map(k => POSES[k])
+        .join(', ');
+    else if (el && el.classList.contains('opts'))
       a = $$('button[aria-pressed="true"]', el)
         .map(b => b.dataset.v)
         .join(', ');
@@ -109,13 +163,6 @@ function formRead(qs, pre) {
   });
   return { answers, missing };
 }
-const formAnswers = (answers, prev) =>
-  answers
-    .map(a => {
-      const was = prev && (prev.answers.find(p => p.q === a.q) || {}).a;
-      return `<div class="card stack" style="gap:4px"><b class="small">${esc(a.q)}</b><p class="small" style="white-space:pre-wrap">${a.a ? esc(a.a) : '<span class="muted">No answer</span>'}</p>${was && was !== a.a ? `<p class="tiny muted">Last time: ${esc(was.slice(0, 200))}</p>` : ''}</div>`;
-    })
-    .join('');
 
 /* ---------- the coach's forms ---------- */
 let FORMS = null,
@@ -185,6 +232,32 @@ function feKeep() {
     if (u) q.u = u.value.trim().slice(0, 12);
     q.r = $('#feR' + i).getAttribute('aria-pressed') === 'true' ? 1 : 0;
   });
+  // "only if": read after every question's wording is, since it names the question it hangs on
+  FE.qs.forEach((q, i) => {
+    const el = $('#feIf' + i),
+      [j, v] = el && el.value ? el.value.split('|') : [];
+    if (el && el.value && FE.qs[+j]) q.if = { q: FE.qs[+j].t, v };
+    else delete q.if;
+  });
+}
+/* the earlier questions a question can hang on (yes or no, or one choice), as the options of a select */
+function feIfOpts(i) {
+  const q = qNorm(FE.qs[i]),
+    at = qIfAt(FE.qs, i);
+  const opts = FE.qs
+    .slice(0, i)
+    .map(qNorm)
+    .flatMap((p, j) =>
+      p.t.trim() && (p.k === 'yn' || p.k === 'one')
+        ? (p.k === 'yn' ? ['Yes', 'No'] : p.o || []).map(
+            v =>
+              `<option value="${j}|${esc(v)}" ${at === j && q.if.v === v ? 'selected' : ''}>Only if "${esc(p.t.slice(0, 40))}" is ${esc(v)}</option>`,
+          )
+        : [],
+    );
+  return opts.length
+    ? `<select class="inp" id="feIf${i}" aria-label="When to ask question ${i + 1}"><option value="">Always ask</option>${opts.join('')}</select>`
+    : '';
 }
 function feDraw() {
   const b = $('#feBody');
@@ -205,7 +278,7 @@ function feDraw() {
           .join(
             '',
           )}</select><button class="chk" id="feR${i}" data-act="cgPageOpen" aria-pressed="${q.r ? 'true' : 'false'}"><span class="tb"></span><span>Needed</span></button></div>
-        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit">` : ''}</div>`;
+        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit">` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
       })
       .join('')}
     <button class="addline" data-act="feAdd">${ic('plus')} Add a question</button>`;
@@ -272,6 +345,8 @@ A.cfDelete = () => {
 /* ---------- what a coach sets arrives in the client's app ---------- */
 /* Everything set for a client beyond a programme and targets is kept as it came, under P.co, newest wins. */
 const CO_PARTS = [
+  'pulse',
+  'hours',
   'consult',
   'self',
   'phases',
@@ -386,7 +461,7 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div><p class="small" style="white-space:pre-wrap">${esc(last.feedback)}</p><button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -565,24 +640,7 @@ function cgClientCheckins(c, n = 6) {
     .join('')}</section>`;
 }
 let CKO = null;
-A.cgCkOpen = ({ id }) => {
-  const c = getClient(CC),
-    list = (c && (CG.ck || {})[c.link]) || [],
-    k = list.find(x => x.id === id);
-  if (!k) return;
-  const prev = list.find(x => x.kind === k.kind && x.week < k.week),
-    figs = Object.entries(k.figures || {});
-  CKO = { id, c: c.id, link: c.link };
-  openSheet(
-    `${sh(c.name.split(' ')[0] + ': ' + ckLabel(k))}<div class="sheet-b">${figs.length ? `<div class="card" style="padding:6px 14px"><div class="tiny muted" style="padding-top:6px">Their week, from their diary</div>${ckFigureRows(figs)}</div>` : ''}
-    ${formAnswers(k.answers, prev)}
-    <div id="ckSum"></div>
-    <label class="f">Your reply<textarea class="inp" id="ckReply" rows="5" maxlength="4000" autocapitalize="sentences">${esc(k.feedback || '')}</textarea></label>
-    ${AI.sample ? `<button class="btn ghost" data-act="cgCkDraft">${ic('spark')} Summarise and draft a reply</button>` : ''}</div>
-    <div class="sheet-f"><button class="btn ember" data-act="cgCkReply" id="ckSend">${k.feedback ? 'Send the changed reply' : 'Send reply'}</button></div>`,
-    true,
-  );
-};
+A.cgCkOpen = ({ id }) => rvOpen(id);
 A.cgCkDraft = async () => {
   const c = getClient(CKO.c),
     list = (CG.ck || {})[CKO.link] || [],
@@ -617,15 +675,35 @@ A.cgCkDraft = async () => {
 A.cgCkReply = async () => {
   const text = ($('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
-  const go = $('#ckSend');
+  const go = $('#ckSend'),
+    rec = ($('#ckRec') ? $('#ckRec').value : '').trim(),
+    c = getClient(CKO.c),
+    id = CKO.id;
+  if (rec && !/^https:\/\/[^\s<>"']{4,290}$/.test(rec)) return toast('The recording link should start with https://');
+  // new targets sent with the reply go as an offer, as they always do
+  let t = null;
+  if (RVW.targets) {
+    const k = r0(num($('#rvK').value)),
+      pr = r0(num($('#rvP').value));
+    if (k < 800 || k > 7000) return toast('Enter the calories for the new targets, or untick them.');
+    t = { ...(recOf(c.id).t || {}), k, p: pr > 0 ? pr : (recOf(c.id).t || {}).p || 0 };
+  }
   go.disabled = true;
   try {
-    await (await cgApi()).checkinReply(CKO.id, text);
-    const c = getClient(CKO.c);
+    if (t) {
+      if (!(await pushAssign(c.uid, 't', t))) return void (go.disabled = false);
+      recOf(c.id).t = t;
+      saveCO();
+    }
+    await (await cgApi()).checkinReply(id, text + (rec ? '\n\nRecording: ' + rec : ''));
     closeSheet();
     CG.inboxAt = 0;
+    CG.inbox2 = (CG.inbox2 || []).map(k =>
+      k.id === id ? { ...k, feedback: text, feedback_at: new Date().toISOString() } : k,
+    );
     await cgCkLoad(c);
-    toast('Reply sent.', 'good');
+    toast(t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.', 'good');
+    rvAfter(id);
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));

@@ -58,6 +58,25 @@ test('later days get a plain nudge, every reminder has its own id, and only a we
   assert.equal(new Set(r.map(x => x.id)).size, 7);
 });
 
+test("a coach's check-in is announced once, on the evening it is due, and not after that time", () => {
+  const off = {
+    log: { on: false, time: '20:00' },
+    train: { on: false, lead: 30 },
+    streak: 0,
+    days: [day('2026-11-24')],
+  };
+  const r = reminderPlan({ ...off, checkin: { date: '2026-11-27', coach: 'Coach Ann' } }, noon);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].title, 'Your check-in for Coach Ann');
+  assert.equal(r[0].at.getDate(), 27);
+  assert.equal(r[0].at.getHours(), 18);
+  assert.deepEqual(
+    reminderPlan({ ...off, checkin: { date: '2026-11-24', coach: 'Coach Ann' } }, new Date(2026, 10, 24, 19, 0)),
+    [],
+  );
+  assert.deepEqual(reminderPlan({ ...off, checkin: null }, noon), []);
+});
+
 test('switched off means nothing is planned; in a browser nothing is scheduled', async () => {
   const off = { log: { on: false, time: '20:00' }, train: { on: false, lead: 30 }, streak: 3 };
   assert.deepEqual(

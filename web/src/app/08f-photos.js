@@ -163,12 +163,12 @@ $('#fileProg').addEventListener('change', e => {
 });
 let PN = null;
 function phNew(file) {
-  PN = { file, cid: PHO.pend.cid, pose: 'front', sh: false };
+  PN = { file, cid: PHO.pend.cid, pose: PHO.pend.pose || 'front', sh: false, form: PHO.pend.form || '' };
   const url = URL.createObjectURL(file);
   openSheet(`${sh('New progress photo')}<div class="sheet-b"><img class="phprev" alt="The photo you picked" src="${url}">
-    ${segHtml('phPose', Object.entries(POSES), 'front')}<label class="f">Date<input class="inp" type="date" id="phD" value="${today()}" max="${today()}"></label>
-    ${PN.cid || !FEATURES.coach || (Store.durable && !coached()) ? '' : `<button class="chk" data-act="phShareNew" aria-pressed="false"><span class="tb"></span><span>Let my coach see this one</span></button>`}</div>
-    <div class="sheet-f"><button class="btn ember" data-act="phSave" id="phGoBtn">Save photo</button></div>`);
+    ${segHtml('phPose', Object.entries(POSES), PN.pose)}<label class="f">Date<input class="inp" type="date" id="phD" value="${today()}" max="${today()}"></label>
+    ${PN.form ? `<p class="small muted">For your check-in. Sharing it lets your coach see this one photo; you can unshare it at any time.</p>` : PN.cid || !FEATURES.coach || (Store.durable && !coached()) ? '' : `<button class="chk" data-act="phShareNew" aria-pressed="false"><span class="tb"></span><span>Let my coach see this one</span></button>`}</div>
+    <div class="sheet-f">${PN.form ? `<button class="btn ghost" data-act="phSave">Keep it private</button>` : ''}<button class="btn ember" data-act="${PN.form ? 'phSaveShare' : 'phSave'}" id="phGoBtn">${PN.form ? 'Save and share with my coach' : 'Save photo'}</button></div>`);
   SEG.phPose = v => {
     PN.pose = v;
   };
@@ -178,6 +178,10 @@ A.phShareNew = (_, el) => {
   PN.sh = !PN.sh;
   el.setAttribute('aria-pressed', PN.sh);
   el.querySelector('.tb').innerHTML = PN.sh ? ic('check') : '';
+};
+A.phSaveShare = () => {
+  PN.sh = true;
+  return A.phSave();
 };
 A.phSave = async () => {
   const d = $('#phD').value || today(),
@@ -194,6 +198,7 @@ A.phSave = async () => {
     PHO[key] = [doc].concat(PHO[key] || []).sort((a, b) => (a.d < b.d ? 1 : -1));
     const first = !PN.cid && PHO.list.length === 1;
     closeSheet();
+    if (PN.form) fmPhotoDone(PN.form, PN.pose, !!doc.sh);
     if (!PN.cid) {
       P.st.photos = (P.st.photos || 0) + 1;
       grant(10, 0, null, 'Progress photo');
@@ -265,6 +270,7 @@ async function cgPhotosLoad(c) {
     CG.ph[c.link] = [];
   }
   if ($('#ccBody') && CC === c.id) renderClient();
+  rvRedraw(c.id); // a check-in open in review shows that week's photos
 }
 let PV = null;
 A.phView = ({ id, cid }) => {
