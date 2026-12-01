@@ -71,6 +71,90 @@ const sportMet = n => {
 };
 const xk = (met, mult, min) => Math.max(0, r0(((met * mult - 1) * P.kg * min) / 60));
 const XSRC = { m: '', ad: 'Device', ah: 'Health', wh: 'WHOOP', csv: 'Import' };
+/* ---------- a workout on the day ----------
+   One that a watch or strap recorded says when it began and what the body did (xRich): its row shows that,
+   and opens the whole of it. One logged by hand or from a file stays the plain row it always was. */
+const xRich = x => !!(x.at || x.sid || x.hr || x.sn);
+/* who recorded it, in a word: the app that wrote it into Apple Health if that is known */
+const xFrom = x => x.via || XSRC[x.src] || '';
+const xClock = (at, addMin) => {
+  const m = xMinsOf(at);
+  if (m == null) return '';
+  const t = (m + addMin) % 1440;
+  return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+};
+function xRow(x) {
+  if (!xRich(x))
+    return `<button class="entry" data-act="delExercise" data-id="${x.id}"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k)}</span><span class="s">${XSRC[x.src] ? `<span class="src l">${XSRC[x.src]}</span>` : ''}${x.min ? x.min + ' min · ' : ''}${x.km ? x.km + ' km · ' : ''}tap to remove</span></button>`;
+  const bits = [
+    x.at || '',
+    x.min ? x.min + ' min' : '',
+    x.km ? x.km + ' km' : '',
+    x.hr ? x.hr + ' bpm' : '',
+    x.sn ? 'strain ' + (+x.sn).toFixed(1) : '',
+  ].filter(Boolean);
+  return `<button class="entry" data-act="xOpen" data-id="${x.id}" aria-label="${esc(x.n)}, open the details"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k)}</span><span class="s">${xFrom(x) ? `<span class="src l">${esc(xFrom(x))}</span>` : ''}<span class="ell">${bits.join(' · ')}</span></span></button>`;
+}
+function exerciseCard(d, t) {
+  return d.x.length
+    ? `<section class="card" id="exCard"><div class="meal-h"><h2>Exercise</h2><span class="k">${fmt(t.ex)} kcal</span></div>${d.x.map(xRow).join('')}</section>`
+    : '';
+}
+const Z_NAME = ['Below zone 1', 'Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5'];
+A.xOpen = async ({ id }) => {
+  const d = await loadDay(S.date),
+    x = d.x.find(v => v.id === id);
+  if (!x) return;
+  const phone = x.via === 'Apple Watch' || x.via === 'iPhone',
+    from =
+      x.src === 'wh'
+        ? 'From WHOOP'
+        : x.src === 'ah'
+          ? x.via && !phone
+            ? 'Recorded by ' + x.via + ', read from Apple Health'
+            : 'From Apple Health' + (phone ? ', recorded on your ' + x.via : '')
+          : XSRC[x.src]
+            ? 'From ' + (x.src === 'csv' ? 'a file you brought in' : 'your device')
+            : 'Logged by you',
+    to = x.at && x.min ? xClock(x.at, x.min) : '';
+  const stats = [
+    x.min ? [x.min + '<small> min</small>', 'Duration'] : null,
+    [fmt(x.k) + '<small> kcal</small>', x.ke ? 'Active energy, estimate' : 'Active energy'],
+    x.km ? [x.km + '<small> km</small>', 'Distance'] : null,
+    x.hr ? [x.hr + '<small> bpm</small>', 'Average heart rate'] : null,
+    x.hx ? [x.hx + '<small> bpm</small>', 'Highest heart rate'] : null,
+    x.sn ? [(+x.sn).toFixed(1), 'Strain, out of 21'] : null,
+    x.up ? [fmt(x.up) + '<small> m</small>', 'Climbed'] : null,
+  ].filter(Boolean);
+  const z = Array.isArray(x.z) && x.z.some(m => m > 0) ? x.z : null,
+    zt = z ? z.reduce((a, b) => a + b, 0) : 0;
+  openSheet(
+    `${sh(x.n)}<div class="sheet-b stack" id="xBody"><p class="small muted">${niceDate(d.date)}${x.at ? ', ' + x.at + (to ? ' to ' + to : '') : ''} · ${esc(from)}</p>
+    <div class="xstats">${stats.map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>
+    ${
+      z
+        ? `<section class="card stack"><h2>Time in heart-rate zones</h2><div class="zbar" role="img" aria-label="${esc(z.map((m, i) => Z_NAME[i] + ' ' + m + ' minutes').join(', '))}">${z.map((m, i) => (m > 0 ? `<i class="z${i}" style="flex:${m}"></i>` : '')).join('')}</div><div class="zleg">${z
+            .map((m, i) => [m, i])
+            .filter(v => v[0] > 0)
+            .reverse()
+            .map(
+              ([m, i]) =>
+                `<div><i class="z${i}"></i><span>${Z_NAME[i]}</span><b class="tn">${m} min</b><span class="muted tn">${Math.round((m / zt) * 100)}%</span></div>`,
+            )
+            .join(
+              '',
+            )}</div><p class="tiny muted">The zones are WHOOP's own, set from your highest heart rate.</p></section>`
+        : ''
+    }
+    ${x.ke ? `<p class="tiny muted">The source gave no energy figure, so this one is worked out by Ember from the activity, your weight and the time.</p>` : ''}
+    ${x.src === 'wh' ? `<p class="tiny muted">WHOOP's figures stay with your diary and are not sent to Ember AI.</p>` : ''}</div>
+    <div class="sheet-f"><button class="btn ghost" data-act="xRemove" data-id="${x.id}">${ic('trash')} Remove from this day</button></div>`,
+  );
+};
+A.xRemove = async ({ id }) => {
+  closeSheet();
+  await A.delExercise({ id });
+};
 function xlogAdd(d, x) {
   P.xlog = [{ d, n: x.n, min: x.min || 0, k: x.k, src: x.src || 'm' }]
     .concat(P.xlog)
@@ -140,12 +224,36 @@ A.delExercise = async ({ id }) => {
   const x = d.x.find(v => v.id === id);
   if (!x) return;
   d.x = d.x.filter(v => v.id !== id);
+  if (x.sid) d.xr = (d.xr || []).concat([x.sid]).slice(-40); // a device's record: the next sync leaves it out
   const i = P.xlog.findIndex(l => l.d === d.date && l.n === x.n && l.min === (x.min || 0));
   if (i >= 0) P.xlog.splice(i, 1);
   commitDay(d);
   toast('Workout removed');
 };
-/* Bulk add from a device or a file. Skips sessions already on that day. */
+/* Bulk add from a device or a file.
+
+   A session can reach Ember more than once: WHOOP sends it, and WHOOP also writes it into Apple Health, which
+   sends it again with less to say (often no more than "Workout"). So:
+   - the same record from the same source (its own id, `sid`) is brought up to date, not added again: a sport
+     named later on the watch, or a score that arrived late, shows here at the next sync;
+   - a session already on the day from a poorer source is replaced by the richer account of it (WHOOP's own
+     over the copy that came through Apple Health, either over a file), keeping its place;
+   - anything the person logged by hand, and any training session done in Ember, is never touched;
+   - a session the person removed stays removed (the day remembers its id in `xr`).
+   Returns how many were added; an improved copy is not counted as new. */
+const X_RANK = { wh: 3, ah: 2, ad: 1, csv: 1 };
+const X_DETAIL = ['at', 'hr', 'hx', 'sn', 'up', 'z', 'via', 'sid'];
+const xMinsOf = at => (/^\d\d:\d\d$/.test(at || '') ? +at.slice(0, 2) * 60 + +at.slice(3) : null);
+/* is this the same session as one already there? By the clock when both say when they began; otherwise,
+   as before, by name and length. */
+function xSame(x, w, n, min) {
+  const a = xMinsOf(x.at),
+    b = xMinsOf(w.at);
+  if (a != null && b != null) return Math.abs(a - b) <= 20 && Math.abs((x.min || 0) - min) <= Math.max(5, min * 0.25);
+  return (
+    (x.n === n && Math.abs((x.min || 0) - min) <= 2) || (min > 0 && x.min > 0 && Math.abs(x.min - min) / min < 0.15)
+  );
+}
 async function addWorkouts(list, src) {
   const tk = today(),
     cut = addDays(tk, -120);
@@ -158,22 +266,37 @@ async function addWorkouts(list, src) {
   for (const date of Object.keys(byD).sort()) {
     const d = await loadDay(date);
     let ch = false;
-    const before = d.x.slice();
+    const before = d.x.slice(),
+      gone = d.xr || [];
     for (const w of byD[date]) {
       const min = r0(w.min || 0);
-      let k = r0(w.k || 0);
+      let k = r0(w.k || 0),
+        ke = 0;
       const n = String(w.n || 'Workout').slice(0, 60);
-      if (!k && min) k = xk(sportMet(n), 1, min);
+      if (!k && min) {
+        k = xk(sportMet(n), 1, min);
+        ke = 1; // Ember's own estimate: the source gave no figure
+      }
       if (!k && !min) continue;
-      if (
-        before.some(
-          x =>
-            (x.n === n && Math.abs((x.min || 0) - min) <= 2) ||
-            (min > 0 && x.min > 0 && Math.abs(x.min - min) / min < 0.15),
-        )
-      )
+      if (w.sid && gone.includes(w.sid)) continue;
+      const detail = {};
+      for (const f of X_DETAIL) if (w[f] != null && w[f] !== '') detail[f] = w[f];
+      const fresh = { n, k, min, ...(w.km ? { km: r1(w.km) } : {}), ...(ke ? { ke: 1 } : {}), ...detail, src };
+      const mine = w.sid ? d.x.find(x => x.sid === w.sid && x.src === src) : null,
+        like = mine || before.find(x => xSame(x, w, n, min));
+      if (like) {
+        const own = !like.src || like.src === 'm' || like.tr; // the person's own entry, or a session done in Ember
+        if (own || !(mine || (X_RANK[src] || 0) > (X_RANK[like.src] || 0) || (like.src === src && w.sid && !like.sid)))
+          continue;
+        const was = JSON.stringify(like),
+          log = P.xlog.find(l => l.d === date && l.n === like.n && l.min === (like.min || 0));
+        for (const f of ['km', 'ke'].concat(X_DETAIL)) delete like[f];
+        Object.assign(like, fresh);
+        if (log) Object.assign(log, { n: like.n, min: like.min, k: like.k, src: like.src });
+        if (JSON.stringify(like) !== was) ch = true;
         continue;
-      const x = { id: newId(), n, k, min, ...(w.km ? { km: r1(w.km) } : {}), src };
+      }
+      const x = { id: newId(), ...fresh };
       d.x.push(x);
       xlogAdd(date, x);
       ch = true;
@@ -872,11 +995,24 @@ function applyDeviceDays(days, end) {
       ['hrvMs', 'hv', 0],
       ['restingHr', 'rh', 0],
       ['strain', 'sn', 1],
+      ['avgHr', 'da', 0],
+      ['maxHr', 'dx', 0],
+      ['spo2', 'ox', 0],
+      ['skinTemp', 'tc', 1],
+      ['sleepNeed', 'sq', 1],
+      ['sleepPerf', 'sp', 0],
+      ['sleepEff', 'se', 0],
+      ['respRate', 'rr', 1],
     ])
       if (d[from] > 0) {
         h[to] = dp ? r1(d[from]) : r0(d[from]);
         any = true;
       }
+    // the night in stages: minutes light, deep, REM and awake
+    if (Array.isArray(d.stages) && d.stages.length === 4 && d.stages.some(m => m > 0)) {
+      h.ss = d.stages.map(m => Math.max(0, r0(m)));
+      any = true;
+    }
     if (any) nd++;
   }
   return nd;
@@ -982,7 +1118,7 @@ function coachContext() {
         (h && h.n
           ? `${h.k} kcal, protein ${h.p} g, carbs ${h.c} g, fat ${h.f} g, ${h.n} items${h.d ? (h.zn ? ', closed in zone' : ', closed outside zone') : ''}`
           : 'no food logged') +
-        (h && h.xm ? `, exercise ${h.xm} min (${h.ex} kcal)` : '') +
+        (h && h.xm - (h.wm || 0) > 0 ? `, exercise ${h.xm - (h.wm || 0)} min (${h.ex - (h.wk || 0)} kcal)` : '') + // less WHOOP's own workouts (wm, wk)
         (h && h.bk && !h.ws ? `, devices say ${h.bk} kcal burned` : '') + // WHOOP's figures are not passed on (ws)
         (h && h.st && !h.ws ? `, ${h.st} steps` : '') +
         (h && h.cf ? `, caffeine ${h.cf} mg` : '') +

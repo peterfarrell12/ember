@@ -20,6 +20,15 @@ async function hkSync() {
   if (!hkOn() || hkBusy || DEMO) return null;
   hkBusy = true;
   try {
+    // a phone connected before Ember read heart rate during workouts is asked about that once, by its own sheet
+    if ((P.hk.rv || 1) < HEALTH_READ_V) {
+      try {
+        await hkApi().connect(!!P.hk.write);
+      } catch (e) {
+        /* carries on with what it may already read */
+      }
+      P.hk.rv = HEALTH_READ_V;
+    }
     const end = today(),
       start = addDays(end, -13),
       r = await hkApi().read(start, end),
@@ -30,7 +39,18 @@ async function hkSync() {
     // a weigh-in that came from Apple Health must never be saved back to it
     P.hk.wr = [...new Set((P.hk.wr || []).concat(weighed.filter(d => !had.has(d.date)).map(d => d.date)))].slice(-120);
     const nx = await addWorkouts(
-      r.workouts.map(w => ({ d: w.date, n: w.name, min: w.minutes, k: w.kcal, km: w.km })),
+      r.workouts.map(w => ({
+        d: w.date,
+        n: w.name,
+        min: w.minutes,
+        k: w.kcal,
+        km: w.km,
+        at: w.start,
+        hr: w.avgHr,
+        hx: w.maxHr,
+        via: w.by,
+        sid: w.id,
+      })),
       'ah',
     );
     Object.assign(P.hk, { at: new Date().toISOString(), nx, nw, nd, missing: r.missing });
@@ -129,6 +149,7 @@ async function hkTurnOn(write) {
   P.hk = {
     ...(P.hk || {}),
     on: true,
+    rv: HEALTH_READ_V,
     write: write && r.canWrite.length > 0,
     since: today(),
     w: (P.hk && P.hk.w) || {},

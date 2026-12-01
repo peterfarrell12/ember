@@ -700,6 +700,7 @@ function checkAch() {
     }
   }
 }
+const HIST_DEVICE = ['da', 'dx', 'ox', 'tc', 'sq', 'sp', 'se', 'rr', 'ss'];
 /* Recompute the day's summary line, run game checks, persist, redraw. */
 function setHist(d) {
   const t = totals(d),
@@ -727,6 +728,15 @@ function setHist(d) {
     ...(prev.hv != null ? { hv: prev.hv } : {}),
     ...(prev.rh != null ? { rh: prev.rh } : {}),
     ...(prev.sn != null ? { sn: prev.sn } : {}),
+    // the rest of what a wearable said about the day (see applyDeviceDays), kept as it was
+    ...Object.fromEntries(HIST_DEVICE.filter(f => prev[f] != null).map(f => [f, prev[f]])),
+    // WHOOP's own workouts, in minutes and calories: taken off what Ember AI is told about the day
+    ...(d.x.some(x => x.src === 'wh')
+      ? {
+          wm: r0(d.x.filter(x => x.src === 'wh').reduce((s, x) => s + (x.min || 0), 0)),
+          wk: r0(d.x.filter(x => x.src === 'wh').reduce((s, x) => s + (x.k || 0), 0)),
+        }
+      : {}),
     ...(d.done ? { d: 1, zn: d.zone ? 1 : 0 } : {}),
   };
 }

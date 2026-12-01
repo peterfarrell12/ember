@@ -35,7 +35,20 @@ async function whSync() {
       nd = applyDeviceDays(days, end);
     for (const d of days) if (P.hist[d.date]) P.hist[d.date].ws = 1; // WHOOP supplied part of this day
     const nx = await addWorkouts(
-      (r.workouts || []).map(w => ({ d: w.date, n: w.name, min: w.minutes, k: w.kcal, km: w.km })),
+      (r.workouts || []).map(w => ({
+        d: w.date,
+        n: w.name,
+        min: w.minutes,
+        k: w.kcal,
+        km: w.km,
+        at: w.start,
+        hr: w.avgHr,
+        hx: w.maxHr,
+        sn: w.strain,
+        up: w.climbM,
+        z: w.zones,
+        sid: w.id,
+      })),
       'wh',
     );
     Object.assign(P.wh, { at: new Date().toISOString(), nd, nx });
@@ -156,9 +169,7 @@ A.whSyncNow = async () => {
 function whForget() {
   for (const h of Object.values(P.hist)) {
     if (!h || !h.ws) continue;
-    delete h.rd;
-    delete h.sn;
-    delete h.ws;
+    for (const f of ['rd', 'sn', 'ws', 'da', 'dx', 'ox', 'tc', 'sq', 'sp', 'se', 'rr', 'ss']) delete h[f];
   }
 }
 A.whOff = async () => {

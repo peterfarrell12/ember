@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {
   appleHealth,
   sleepByDay,
+  sleepNights,
+  recordedBy,
   workoutName,
   dayOf,
   OWN_SOURCE,
@@ -29,7 +31,19 @@ function phone(data = {}, { refuse = [] } = {}) {
       { writeAuthorized: o.write || [], readAuthorized: o.read || [] }
     ),
     queryAggregated: async o => {
+      calls.push(['aggregate', o]);
       if (refuse.includes(o.dataType)) throw new Error('not allowed');
+      if (o.dataType === 'heartRate')
+        return {
+          samples: (data.heartRate || [])
+            .filter(s => s.startDate >= o.startDate && s.startDate < o.endDate)
+            .map(s => ({
+              startDate: s.startDate,
+              endDate: o.endDate,
+              value: s.average,
+              values: { average: s.average, max: s.max },
+            })),
+        };
       return { samples: (data[o.dataType] || []).filter(s => s.startDate >= o.startDate && s.startDate <= o.endDate) };
     },
     readSamples: async o => {
@@ -91,6 +105,44 @@ test('sleep: a night counts for the day it ends on, overlapping records once, an
   assert.deepEqual(sleepByDay([]), {});
 });
 
+test('a night comes with its stages when the chosen source recorded them, and without when it did not', () => {
+  const watch = (h1, m1, h2, m2, state, d1 = '2026-12-01', d2 = '2026-12-02') => ({
+    startDate: at(d1, h1, m1),
+    endDate: at(d2, h2, m2),
+    sleepState: state,
+    sourceId: 'com.whoop.iphone',
+  });
+  const night = [
+    watch(23, 0, 1, 0, 'light'),
+    watch(1, 0, 2, 30, 'deep', '2026-12-02'),
+    watch(2, 30, 2, 50, 'awake', '2026-12-02'),
+    watch(2, 50, 4, 30, 'rem', '2026-12-02'),
+    watch(4, 30, 6, 45, 'light', '2026-12-02'),
+    // the phone's own guess at the same night, longer and with no stages: not used
+    {
+      startDate: at('2026-12-01', 22, 40),
+      endDate: at('2026-12-02', 7, 10),
+      sleepState: 'asleep',
+      sourceId: 'com.apple.Health',
+    },
+  ];
+  assert.deepEqual(sleepNights(night), { '2026-12-02': { minutes: 445, stages: [255, 90, 100, 20] } });
+  // only the phone's record: the length, and no stages made up
+  assert.deepEqual(sleepNights(night.slice(-1)), { '2026-12-02': { minutes: 510 } });
+  // time awake alone is not a night
+  assert.deepEqual(sleepNights([watch(3, 0, 3, 30, 'awake', '2026-12-02')]), {});
+});
+
+test('who recorded something in Apple Health is said in a word', () => {
+  assert.equal(recordedBy('WHOOP', 'com.whoop.iphone'), 'WHOOP');
+  assert.equal(recordedBy('Connect', 'com.garmin.connect.mobile'), 'Garmin');
+  assert.equal(recordedBy("Peter's Apple Watch", 'com.apple.health.3F2A'), 'Apple Watch');
+  assert.equal(recordedBy("Peter's iPhone", 'com.apple.health.9B1C'), 'iPhone');
+  assert.equal(recordedBy('Strava', 'com.strava.stravaride'), 'Strava');
+  assert.equal(recordedBy('Hevy — Workout Tracker <b>', 'com.hevy'), 'Hevy  Workout Tracke');
+  assert.equal(recordedBy('', ''), '');
+});
+
 test('workout names read as words', () => {
   assert.equal(workoutName('running'), 'Run');
   assert.equal(workoutName('traditionalStrengthTraining'), 'Weights');
@@ -106,6 +158,7 @@ test('a sync reads each kind of data onto its own day, and leaves out what Ember
     ],
     calories: [{ startDate: at('2026-11-30', 0), value: 512.7 }],
     restingHeartRate: [{ startDate: at('2026-11-30', 0), value: 54.4 }],
+    heartRate: [{ startDate: at('2026-11-30', 18, 2), average: 148.3, max: 171.2 }],
     'heartRateVariability:samples': [
       { startDate: at('2026-11-30', 3), value: 60 },
       { startDate: at('2026-11-30', 5), value: 70 },
@@ -122,8 +175,22 @@ test('a sync reads each kind of data onto its own day, and leaves out what Ember
         duration: 1830,
         totalEnergyBurned: 402.6,
         totalDistance: 5210,
-        startDate: at('2026-11-30', 18),
+        startDate: at('2026-11-30', 18, 2),
+        endDate: at('2026-11-30', 18, 33),
+        sourceName: 'Connect',
         sourceId: 'com.garmin.connect.mobile',
+        platformId: 'A1B2-C3',
+      },
+      // what WHOOP writes into Apple Health for a session nobody has named: a type of "other", and no more
+      {
+        workoutType: 'other',
+        duration: 2700,
+        totalEnergyBurned: 290,
+        startDate: at('2026-11-30', 7, 30),
+        endDate: at('2026-11-30', 8, 15),
+        sourceName: 'WHOOP',
+        sourceId: 'com.whoop.iphone',
+        platformId: 'D4E5-F6',
       },
       { workoutType: 'walking', duration: 30, startDate: at('2026-11-30', 9), sourceId: 'com.apple.health' },
       { workoutType: 'yoga', duration: 1200, startDate: at('2026-12-01', 9), sourceId: OWN_SOURCE },
@@ -134,8 +201,31 @@ test('a sync reads each kind of data onto its own day, and leaves out what Ember
     { date: '2026-11-30', steps: 8432, activeKcal: 513, restingHr: 54, hrvMs: 65, sleepHours: 7.5, weightKg: 84 },
     { date: '2026-12-01', steps: 3010 },
   ]);
-  assert.deepEqual(r.workouts, [{ date: '2026-11-30', name: 'Run', minutes: 31, kcal: 403, km: 5.2 }]);
+  assert.deepEqual(r.workouts, [
+    {
+      date: '2026-11-30',
+      name: 'Run',
+      minutes: 31,
+      kcal: 403,
+      km: 5.2,
+      start: '18:02',
+      by: 'Garmin',
+      id: 'A1B2-C3',
+      avgHr: 148,
+      maxHr: 171,
+    },
+    { date: '2026-11-30', name: 'Workout', minutes: 45, kcal: 290, km: 0, start: '07:30', by: 'WHOOP', id: 'D4E5-F6' },
+  ]);
   assert.deepEqual(r.missing, []);
+  // heart rate is asked for across a workout's own minutes and nothing wider
+  const asked = p.calls.filter(c => c[0] === 'aggregate' && c[1].dataType === 'heartRate').map(c => c[1]);
+  assert.deepEqual(
+    asked.map(o => [o.startDate, o.endDate, o.aggregation]),
+    [
+      [at('2026-11-30', 18, 2), at('2026-11-30', 18, 33), ['average', 'max']],
+      [at('2026-11-30', 7, 30), at('2026-11-30', 8, 15), ['average', 'max']],
+    ],
+  );
 });
 
 test('a kind of data the phone will not give is named, and the rest still arrives', async () => {
@@ -150,6 +240,7 @@ test('permission: reading is always asked for, saving only when the person wants
   assert.equal(await soon(appleHealth(p).available()), true);
   assert.deepEqual(await appleHealth(p).connect(false), { canWrite: [] });
   assert.deepEqual(p.calls[0], ['ask', { read: HEALTH_READ, write: [] }]);
+  assert.ok(HEALTH_READ.includes('heartRate'), 'heart rate, for the minutes of a workout');
   assert.deepEqual((await appleHealth(p).connect(true)).canWrite, HEALTH_WRITE);
 });
 

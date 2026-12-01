@@ -135,10 +135,13 @@ declare global {
   const rankTemplates: typeof m19.rankTemplates;
   const OWN_SOURCE: typeof m20.OWN_SOURCE;
   const HEALTH_READ: typeof m20.HEALTH_READ;
+  const HEALTH_READ_V: typeof m20.HEALTH_READ_V;
   const HEALTH_WRITE: typeof m20.HEALTH_WRITE;
   const dayOf: typeof m20.dayOf;
   const sleepByDay: typeof m20.sleepByDay;
+  const sleepNights: typeof m20.sleepNights;
   const workoutName: typeof m20.workoutName;
+  const recordedBy: typeof m20.recordedBy;
   const appleHealth: typeof m20.appleHealth;
   const whoopCall: typeof m21.whoopCall;
   const whoopResult: typeof m21.whoopResult;

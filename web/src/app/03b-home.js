@@ -309,6 +309,9 @@ function viewToday() {
   }).join('');
   const ts = isToday ? tasksFor(d) : [],
     p = activeProg();
+  // a day a watch or strap recorded workouts on has them at the top, with the body's figures: what you did
+  // beside how you are. Otherwise the exercise list stays below the trackers, where it has always been.
+  const exTop = d.x.some(xRich);
   const closeBtn = d.done
     ? `<div class="between card"><span class="row">${ic('check')}<b>Day closed</b></span><span class="pill ${d.zone ? 'good' : ''}">${d.zone ? 'In your zone' : 'Outside your zone'}</span></div>`
     : d.e.length
@@ -320,6 +323,7 @@ function viewToday() {
   <div class="week">${week}</div>
   ${heroCard(d, t, z)}
   ${bodyCard(S.date)}
+  ${exTop ? exerciseCard(d, t) : ''}
   ${isToday && myUnread() ? msgStrip() : ''}
   ${planStrip(S.date)}
   ${cgOfferCard()}${cgCheckinCard()}${habitsCard()}${hkNudge()}${weekReviewCard()}
@@ -328,7 +332,7 @@ function viewToday() {
   ${againRail(d)}
   ${mealsCard(d)}
   ${trackers(d, t, isToday)}
-  ${d.x.length ? `<section class="card"><div class="meal-h"><h2>Exercise</h2><span class="k">${fmt(t.ex)} kcal</span></div>${d.x.map(x => `<button class="entry" data-act="delExercise" data-id="${x.id}"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k)}</span><span class="s">${XSRC[x.src] ? `<span class="src l">${XSRC[x.src]}</span>` : ''}${x.min ? x.min + ' min · ' : ''}${x.km ? x.km + ' km · ' : ''}tap to remove</span></button>`).join('')}</section>` : ''}${svSection(d)}
+  ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
   ${isToday ? questStrip(d, t) : ''}
   <div class="two"><button class="act" style="grid-column:1/-1" data-act="tab" data-tab="train">${ic('dumbbell')}<span>${WK ? 'Session in progress: ' + esc(WK.name) : p ? 'Next session: ' + esc(p.days[P.prog.at % p.days.length].n) : 'Training, rehab and recovery'}<small>${ts.length ? ts.filter(x => x.done).length + ' of ' + ts.length + ' tasks done today' : 'Programs, routines and tasks'}</small></span></button>
     <button class="act" data-act="coach">${ic('chat')}<span>Coach<small>Review and questions</small></span></button><button class="act" data-act="ideas">${ic('spark')}<span>What can I eat?<small>${fmt(Math.max(0, r0(z.b - t.k)))} kcal left</small></span></button></div>

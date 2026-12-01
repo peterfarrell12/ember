@@ -59,6 +59,8 @@ const open = async ({ health = true } = {}) => {
         ],
         calories: [{ startDate: at(1, 0), value: 512 }],
         restingHeartRate: [{ startDate: at(1, 0), value: 54 }],
+        // asked for only across a workout's own minutes
+        heartRate: [{ startDate: at(1, 18), value: 150, values: { average: 150.4, max: 176 } }],
       };
       const samples = {
         heartRateVariability: [{ startDate: at(1, 4), value: 66 }],
@@ -78,7 +80,10 @@ const open = async ({ health = true } = {}) => {
               totalEnergyBurned: 402,
               totalDistance: 5210,
               startDate: at(1, 18),
+              endDate: at(1, 18, 31),
+              sourceName: 'Connect',
               sourceId: 'com.garmin.connect.mobile',
+              platformId: 'HK-RUN-1',
             },
           ],
         }),
@@ -169,11 +174,26 @@ try {
         key(1),
       );
       assert.deepEqual(
-        day.x.map(x => [x.n, x.min, x.k, x.km, x.src]),
-        [['Run', 31, 402, 5.2, 'ah']],
+        day.x.map(x => [x.n, x.min, x.k, x.km, x.src, x.at, x.via, x.hr, x.hx, x.sid]),
+        [['Run', 31, 402, 5.2, 'ah', '18:00', 'Garmin', 150, 176, 'HK-RUN-1']],
       );
       await closeSheets(pg);
       await pg.click('nav.tabs [data-tab="today"]');
+      // the day it happened: what it was, who recorded it, when, and the heart rate across it
+      await pg.click('[data-act="shiftDate"][data-n="-1"]');
+      await pg.waitForSelector('#exCard');
+      assert.match(
+        await text(pg, '#exCard'),
+        /Exercise \| 402 kcal \| Run \| 402 \| Garmin \| 18:00 · 31 min · 5\.2 km · 150 bpm/i,
+      );
+      await pg.click('#exCard [data-act="xOpen"]');
+      await pg.waitForSelector('#xBody');
+      assert.match(
+        await text(pg, '.sheet >> nth=-1'),
+        /Run[\s\S]*18:00 to 18:31 · Recorded by Garmin, read from Apple Health \| 31 min \| Duration \| 402 kcal \| Active energy \| 5\.2 km \| Distance \| 150 bpm \| Average heart rate \| 176 bpm \| Highest heart rate/,
+      );
+      await closeSheets(pg);
+      await pg.click('[data-act="shiftDate"][data-n="1"]');
       assert.match(await text(pg, '#main'), /2,100 steps/);
       assert.doesNotMatch(
         await text(pg, '#main'),

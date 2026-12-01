@@ -25,10 +25,73 @@ function bodyCard(k) {
   const h = P.hist[k] || {};
   if (!hasBody(h)) return '';
   const b = h.rd ? recBand(h.rd) : null;
-  return `<button class="card body" data-act="body" data-date="${k}"><div class="between"><h2>Body</h2><span class="pill ${DEMO ? 'gold' : ''}">${DEMO ? 'Sample data' : 'From your wearable'}</span></div>
-    <div class="rings">${h.rd ? ring2(h.rd / 100, b[0], r0(h.rd) + '%', 'Recovery') : ''}${h.sn ? ring2(h.sn / 21, 'ice', (+h.sn).toFixed(1), 'Strain') : ''}${h.sl ? ring2(h.sl / 8, 'slp', sleepTxt(h.sl), 'Sleep') : ''}</div>
+  return `<button class="card body" data-act="body" data-date="${k}"><div class="between"><h2>Body</h2><span class="pill ${DEMO ? 'gold' : ''}">${DEMO ? 'Sample data' : h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'From your wearable'}</span></div>
+    <div class="rings">${h.rd ? ring2(h.rd / 100, b[0], r0(h.rd) + '%', 'Recovery') : ''}${h.sn ? ring2(h.sn / 21, 'ice', (+h.sn).toFixed(1), 'Strain') : ''}${h.sl ? ring2(h.sl / (h.sq || 8), 'slp', sleepTxt(h.sl), 'Sleep') : ''}</div>
     <p class="small" style="text-align:left">${b ? `<b>${b[1]}.</b> ` : ''}${bodyTip(h)}</p>
     <div class="bstats tn">${h.hv ? `<span><b>${r0(h.hv)}</b> ms HRV</span>` : ''}${h.rh ? `<span><b>${r0(h.rh)}</b> resting HR</span>` : ''}${h.st ? `<span><b>${fmt(h.st)}</b> steps</span>` : ''}${h.bk ? `<span><b>${fmt(h.bk)}</b> kcal burned</span>` : ''}</div></button>`;
+}
+/* The day itself, in the detail a strap or watch gives: the night in stages and against what was needed,
+   what the morning's recovery was worked out from, and the day's heart. Shown only when a source sent that
+   detail; the fortnight below it is there for everyone. */
+const STAGES = [
+  ['Awake', 3, 'aw'],
+  ['Light', 0, 'li'],
+  ['Deep', 1, 'de'],
+  ['REM', 2, 're'],
+];
+const minsTxt = m => (m >= 60 ? Math.floor(m / 60) + 'h ' + pad(m % 60) : m + ' min');
+function bodyToday(h, k) {
+  if (!['ss', 'sq', 'sp', 'se', 'rr', 'ox', 'tc', 'da', 'dx'].some(f => h[f] != null)) return '';
+  const out = [],
+    fact = (v, l) => `<div><b class="num">${v}</b><span>${l}</span></div>`,
+    isT = k === today();
+  if (h.sl) {
+    const ss = Array.isArray(h.ss) && h.ss.some(m => m > 0) ? h.ss : null,
+      tot = ss ? ss.reduce((a, b) => a + b, 0) : 0;
+    const facts = [
+      h.sq ? fact(sleepTxt(h.sq), 'Needed') : '',
+      h.sp ? fact(h.sp + '<small>%</small>', 'Of what you needed') : '',
+      h.se ? fact(h.se + '<small>%</small>', 'Of time in bed asleep') : '',
+      h.rr ? fact(h.rr, 'Breaths a minute') : '',
+    ].join('');
+    out.push(`<section class="card stack" id="bdSleep"><div class="between"><h2>${isT ? 'Last night' : 'The night before'}</h2><b class="tn">${sleepTxt(h.sl)} asleep</b></div>
+      ${
+        ss
+          ? `<div class="zbar" role="img" aria-label="${esc(STAGES.map(([n, i]) => n + ' ' + minsTxt(ss[i])).join(', '))}">${STAGES.map(([, i, c]) => (ss[i] > 0 ? `<i class="s-${c}" style="flex:${ss[i]}"></i>` : '')).join('')}</div><div class="zleg">${STAGES.filter(
+              ([, i]) => ss[i] > 0,
+            )
+              .map(
+                ([n, i, c]) =>
+                  `<div><i class="s-${c}"></i><span>${n}</span><b class="tn">${minsTxt(ss[i])}</b><span class="muted tn">${Math.round((ss[i] / tot) * 100)}%</span></div>`,
+              )
+              .join('')}</div>`
+          : ''
+      }
+      ${facts ? `<div class="xstats">${facts}</div>` : ''}</section>`);
+  }
+  const morning = [
+    h.rd ? fact(r0(h.rd) + '<small>%</small>', 'Recovery') : '',
+    h.hv ? fact(r0(h.hv) + '<small> ms</small>', 'Heart-rate variability') : '',
+    h.rh ? fact(r0(h.rh) + '<small> bpm</small>', 'Resting heart rate') : '',
+    h.ox ? fact(h.ox + '<small>%</small>', 'Blood oxygen') : '',
+    h.tc ? fact(h.tc + '<small> °C</small>', 'Skin temperature') : '',
+  ].join('');
+  if (h.ox || h.tc)
+    out.push(
+      `<section class="card stack" id="bdMorning"><h2>${isT ? 'This morning' : 'That morning'}</h2><div class="xstats">${morning}</div><p class="tiny muted">General information from your strap, not a medical reading.</p></section>`,
+    );
+  const dayF = [
+    h.sn ? fact((+h.sn).toFixed(1), 'Strain, out of 21') : '',
+    h.da ? fact(h.da + '<small> bpm</small>', 'Average heart rate') : '',
+    h.dx ? fact(h.dx + '<small> bpm</small>', 'Highest heart rate') : '',
+    h.bk ? fact(fmt(h.bk) + '<small> kcal</small>', 'Burned') : '',
+    h.st ? fact(fmt(h.st), 'Steps') : '',
+  ].join('');
+  if (h.da || h.dx)
+    out.push(
+      `<section class="card stack" id="bdDay"><h2>${isT ? 'Today so far' : 'The day'}</h2><div class="xstats">${dayF}</div></section>`,
+    );
+  return out.join('');
 }
 A.body = ({ date } = {}) => {
   const tk = date || today(),
@@ -42,7 +105,7 @@ A.body = ({ date } = {}) => {
     `<div class="gbars">${hs.map((h, i) => `<i class="${typeof cls === 'function' ? cls(h[f] || 0) : cls}" style="height:${h[f] ? Math.max(4, Math.min(100, (h[f] / max) * 100)) : 2}%" title="${niceDate(days[i])}: ${h[f] || 'no data'}"></i>`).join('')}</div>`;
   const h = P.hist[tk] || {};
   openSheet(
-    `${sh('Body')}<div class="sheet-b">${DEMO ? `<div class="banner">${ic('alert')}<span>Sample data, to show what a connected wearable looks like.</span></div>` : ''}
+    `${sh('Body')}<div class="sheet-b">${DEMO ? `<div class="banner">${ic('alert')}<span>Sample data, to show what a connected wearable looks like.</span></div>` : ''}${bodyToday(h, tk)}${bodyToday(h, tk) ? '<div class="grp">The last fortnight</div>' : ''}
     <section class="card"><div class="between"><h2>Recovery</h2><span class="muted small tn">${h.rd ? r0(h.rd) + '% today, ' : ''}${r0(avg('rd'))}% two-week average</span></div>${bars('rd', 100, v => 'b-' + recBand(v)[0])}<p class="small muted" style="margin-top:8px">How ready your body is, from heart rate variability, resting heart rate and sleep. Green is 67 and over, amber 34 to 66, red below that.</p></section>
     <section class="card"><div class="between"><h2>Strain</h2><span class="muted small tn">${h.sn ? (+h.sn).toFixed(1) + ' today, ' : ''}${avg('sn').toFixed(1)} average</span></div>${bars('sn', 21, 'b-ice')}<p class="small muted" style="margin-top:8px">How hard the day was on a scale to 21. Matching strain to recovery is the point: push on green days, back off on red.</p></section>
     <section class="card"><div class="between"><h2>Sleep</h2><span class="muted small tn">${h.sl ? sleepTxt(h.sl) + ' last night, ' : ''}${sleepTxt(avg('sl'))} average</span></div>${bars('sl', 10, 'b-slp')}</section>

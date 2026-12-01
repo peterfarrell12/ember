@@ -23,7 +23,10 @@ export const HEALTH_READ = [
   'restingHeartRate',
   'heartRateVariability',
   'workouts',
+  'heartRate', // only ever read for the minutes of a workout: its average and its highest
 ];
+/** Goes up when HEALTH_READ gains a kind, so a phone connected before then is asked once about the new one. */
+export const HEALTH_READ_V = 2;
 export const HEALTH_WRITE = ['dietaryEnergyConsumed', 'dietaryWater', 'weight'];
 
 const two = n => String(n).padStart(2, '0');
@@ -49,16 +52,28 @@ const STAGED = new Set(['rem', 'deep', 'light']);
  * @returns {Record<string, number>}
  */
 export function sleepByDay(samples) {
-  /** @type {Record<string, Record<string, { spans: [number, number][], staged: boolean }>>} */
+  return Object.fromEntries(Object.entries(sleepNights(samples)).map(([day, n]) => [day, n.minutes]));
+}
+/**
+ * The same, with the night in stages where the chosen source recorded them: minutes light, deep, REM and
+ * awake, in that order.
+ * @param {Parameters<typeof sleepByDay>[0]} samples
+ * @returns {Record<string, { minutes: number, stages?: [number, number, number, number] }>}
+ */
+export function sleepNights(samples) {
+  /** @type {Record<string, Record<string, { spans: [number, number][], staged: boolean, by: Record<string, [number, number][]> }>>} */
   const days = {};
   const add = (from, to, state, source) => {
     const a = Date.parse(from),
-      b = Date.parse(to);
-    if (!ASLEEP.has(String(state)) || !(b > a) || b - a > 20 * 3600e3) return;
+      b = Date.parse(to),
+      st = String(state);
+    if (!(ASLEEP.has(st) || st === 'awake') || !(b > a) || b - a > 20 * 3600e3) return;
     const day = (days[dayOf(b + 6 * 3600e3)] = days[dayOf(b + 6 * 3600e3)] || {}),
-      src = (day[source] = day[source] || { spans: [], staged: false });
+      src = (day[source] = day[source] || { spans: [], staged: false, by: {} });
+    (src.by[st] = src.by[st] || []).push([a, b]);
+    if (!ASLEEP.has(st)) return; // time awake is kept for the stages, and never counted as sleep
     src.spans.push([a, b]);
-    if (STAGED.has(String(state))) src.staged = true;
+    if (STAGED.has(st)) src.staged = true;
   };
   for (const s of samples || []) {
     if (!s) continue;
@@ -78,12 +93,24 @@ export function sleepByDay(samples) {
     }
     return Math.round(total / 60000);
   };
-  /** @type {Record<string, number>} */
+  /** @type {Record<string, { minutes: number, stages?: [number, number, number, number] }>} */
   const out = {};
   for (const [day, sources] of Object.entries(days)) {
-    const all = Object.values(sources).map(x => ({ staged: x.staged, min: minutes(x.spans) })),
+    const all = Object.values(sources)
+        .map(x => ({ ...x, min: minutes(x.spans) }))
+        .filter(x => x.min > 0),
       pool = all.some(x => x.staged) ? all.filter(x => x.staged) : all;
-    out[day] = Math.max(...pool.map(x => x.min));
+    if (!pool.length) continue;
+    const best = pool.reduce((a, b) => (b.min > a.min ? b : a)),
+      of = st => minutes(best.by[st] || []);
+    out[day] = {
+      minutes: best.min,
+      ...(best.staged
+        ? {
+            stages: /** @type {[number, number, number, number]} */ ([of('light'), of('deep'), of('rem'), of('awake')]),
+          }
+        : {}),
+    };
   }
   return out;
 }
@@ -125,6 +152,40 @@ export const workoutName = type =>
     .replace(/ (.)/g, (m, c) => ' ' + c.toLowerCase());
 
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+
+/** @type {[RegExp, string][]} */
+const MAKERS = [
+  [/whoop/i, 'WHOOP'],
+  [/garmin/i, 'Garmin'],
+  [/strava/i, 'Strava'],
+  [/oura/i, 'Oura'],
+  [/polar/i, 'Polar'],
+  [/fitbit/i, 'Fitbit'],
+  [/suunto/i, 'Suunto'],
+  [/coros/i, 'COROS'],
+  [/zwift/i, 'Zwift'],
+  [/peloton/i, 'Peloton'],
+  [/runna/i, 'Runna'],
+  [/watch/i, 'Apple Watch'],
+  [/iphone/i, 'iPhone'],
+];
+/**
+ * Who recorded something in Apple Health, as a short name: "WHOOP", "Garmin", "Apple Watch". Apple Health
+ * gives the app's or device's own name ("Connect", "Peter's Apple Watch") and its identifier.
+ */
+export function recordedBy(sourceName, sourceId) {
+  const both = String(sourceName || '') + ' ' + String(sourceId || '');
+  const hit = MAKERS.find(m => m[0].test(both));
+  if (hit) return hit[1];
+  return String(sourceName || '')
+    .replace(/[^\p{L}\p{N} .&'-]/gu, '')
+    .trim()
+    .slice(0, 20);
+}
+const clock = when => {
+  const d = new Date(when);
+  return Number.isFinite(d.getTime()) ? two(d.getHours()) + ':' + two(d.getMinutes()) : '';
+};
 
 /**
  * @param {any} [plugin] the Health plugin; passed in by the tests
@@ -171,8 +232,8 @@ export function appleHealth(plugin) {
     },
     /**
      * Everything Ember reads, for the days from `start` to `end` (YYYY-MM-DD, the person's own calendar).
-     * @returns {Promise<{ days: { date: string, steps?: number, activeKcal?: number, sleepHours?: number, hrvMs?: number, restingHr?: number, weightKg?: number }[],
-     *   workouts: { date: string, name: string, minutes: number, kcal: number, km: number }[], missing: string[] }>}
+     * @returns {Promise<{ days: { date: string, steps?: number, activeKcal?: number, sleepHours?: number, stages?: number[], hrvMs?: number, restingHr?: number, weightKg?: number }[],
+     *   workouts: { date: string, name: string, minutes: number, kcal: number, km: number, start: string, by: string, id: string, avgHr?: number, maxHr?: number }[], missing: string[] }>}
      */
     async read(start, end) {
       await load();
@@ -216,9 +277,11 @@ export function appleHealth(plugin) {
           hk.readSamples({ dataType: 'sleep', startDate: at(start, -12).toISOString(), endDate: to, limit: 5000 }),
         ),
       );
-      for (const [k, minutes] of Object.entries(sleepByDay(sleep.samples || []))) {
+      for (const [k, night] of Object.entries(sleepNights(sleep.samples || []))) {
         const d = day(k);
-        if (d && minutes >= 30) d.sleepHours = Math.round(minutes / 6) / 10;
+        if (!d || night.minutes < 30) continue;
+        d.sleepHours = Math.round(night.minutes / 6) / 10;
+        if (night.stages) d.stages = night.stages;
       }
       // weigh-ins from scales and other apps; what Ember saved itself is left out. The latest of a day wins.
       const wt = note(
@@ -230,16 +293,46 @@ export function appleHealth(plugin) {
         if (d) d.weightKg = Math.round(s.value * 10) / 10;
       }
       const wk = note(await ask('workouts', () => hk.queryWorkouts({ ...range, limit: 200 })));
-      const workouts = (wk.workouts || [])
+      const found = (wk.workouts || [])
         .filter(w => w && w.sourceId !== OWN_SOURCE && w.duration >= 60)
-        .map(w => ({
+        .filter(w => dayOf(w.startDate) >= start && dayOf(w.startDate) <= end);
+      const workouts = [];
+      // heart rate is asked for only across each workout's own minutes, and only for the latest thirty
+      const recent = new Set(
+        found
+          .slice()
+          .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))
+          .slice(0, 30),
+      );
+      for (const w of found) {
+        const out = {
           date: dayOf(w.startDate),
           name: workoutName(w.workoutType),
           minutes: Math.round(w.duration / 60),
           kcal: Math.round(w.totalEnergyBurned || 0),
           km: Math.round((w.totalDistance || 0) / 100) / 10,
-        }))
-        .filter(w => w.date >= start && w.date <= end);
+          start: clock(w.startDate),
+          by: recordedBy(w.sourceName, w.sourceId),
+          id: String(w.platformId || ''),
+        };
+        if (recent.has(w) && w.endDate) {
+          const hr = await ask('heartRate', () =>
+            hk.queryAggregated({
+              dataType: 'heartRate',
+              startDate: w.startDate,
+              endDate: w.endDate,
+              bucket: 'day',
+              aggregation: ['average', 'max'],
+            }),
+          );
+          const got = (hr.samples || []).map(s => s.values || {}),
+            avg = got.map(v => v.average).filter(v => v > 0),
+            top = got.map(v => v.max).filter(v => v > 0);
+          if (avg.length) out.avgHr = Math.round(mean(avg));
+          if (top.length) out.maxHr = Math.round(Math.max(...top));
+        }
+        workouts.push(out);
+      }
       return { days: Object.values(days).sort((a, b) => (a.date < b.date ? -1 : 1)), workouts, missing };
     },
     /** Save a weigh-in. */

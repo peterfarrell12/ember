@@ -358,13 +358,55 @@ try {
         if (body.action === 'start') return reply({ url: APP + '?from=whoop#whoop=ok' });
         if (body.action === 'sync')
           return reply({
-            days: [{ date: yesterday, recovery: 67, strain: 12.3, sleepHours: 7.3, hrvMs: 72, restingHr: 52, steps: 9120 }],
-            workouts: [{ date: yesterday, name: 'Running', minutes: 31, kcal: 402, km: 5.2 }],
+            days: [
+              {
+                date: yesterday,
+                recovery: 67,
+                strain: 12.3,
+                sleepHours: 7.3,
+                hrvMs: 72,
+                restingHr: 52,
+                steps: 9120,
+                avgHr: 68,
+                maxHr: 171,
+                spo2: 96,
+                skinTemp: 33.7,
+                stages: [240, 90, 105, 60],
+                sleepNeed: 8,
+                sleepPerf: 91,
+                sleepEff: 88,
+                respRate: 15.2,
+              },
+            ],
+            workouts: [
+              { id: 'w-1', date: yesterday, start: '18:02', name: 'Running', minutes: 31, kcal: 402, km: 5.2, strain: 10.4, avgHr: 148, maxHr: 171, climbM: 47, zones: [1, 2, 8, 12, 7, 2] },
+              { id: 'w-2', date: yesterday, start: '07:00', name: 'Weightlifting', minutes: 50, kcal: 290, km: 0, strain: 6.1, avgHr: 112, maxHr: 150 },
+            ],
           });
         return reply({ connected: false });
       });
       const profile = async () => (await rows()).find(x => x.kind === 'profile').data;
+      // yesterday's run is already in the diary the way it arrives through Apple Health when WHOOP wrote it
+      // there: a "Workout" and little else
       await closeSheets(a);
+      assert.equal(
+        (
+          await admin.from('user_docs').upsert({
+            user_id: uid,
+            kind: 'days',
+            id: yesterday,
+            data: { date: yesterday, e: [], x: [{ id: 'hk1', n: 'Workout', k: 300, min: 31, src: 'ah', via: 'WHOOP', at: '18:04', sid: 'HK-1' }] },
+          })
+        ).error,
+        null,
+      );
+      await a.reload();
+      await ready(a);
+      await a.click('nav.tabs .tab[data-tab="today"]');
+      await a.click('[data-act="shiftDate"][data-n="-1"]');
+      await a.waitForFunction(() => /Workout/.test(document.querySelector('#main').innerText), null, { timeout: 20000 });
+      assert.match((await a.innerText('#exCard')).replace(/\s*\n+\s*/g, ' | '), /Workout \| 300 \| WHOOP \| 18:04 · 31 min/);
+      await a.click('[data-act="shiftDate"][data-n="1"]');
       await a.click('#chipYou');
       await a.click('[data-act="openConnections"]');
       await a.waitForSelector('[data-act="whConnect"]');
@@ -378,13 +420,84 @@ try {
       const p = await profile(),
         h = p.hist[yesterday];
       assert.deepEqual([h.rd, h.sn, h.sl, h.hv, h.rh, h.st, h.ws], [67, 12.3, 7.3, 72, 52, 9120, 1]);
+      assert.deepEqual([h.da, h.dx, h.ox, h.tc, h.sq, h.sp, h.se, h.rr, h.ss], [68, 171, 96, 33.7, 8, 91, 88, 15.2, [240, 90, 105, 60]]);
+      assert.deepEqual([h.wm, h.wk], [81, 692], 'what WHOOP`s own workouts add up to, kept apart so Ember AI is not told it');
       assert.equal(p.wh.on, true);
       assert.ok(!/#whoop/.test(a.url()), 'the result is taken out of the address');
       const day = (await rows()).find(x => x.kind === 'days' && x.id === yesterday).data;
+      // WHOOP's own account of the run replaces the bare copy that came through Apple Health, in its place;
+      // the session only WHOOP knew of is added
       assert.deepEqual(
-        day.x.map(x => [x.n, x.min, x.k, x.src]),
-        [['Running', 31, 402, 'wh']],
+        day.x.map(x => [x.id === 'hk1', x.n, x.min, x.k, x.src, x.at, x.hr, x.hx, x.sn, x.up, x.sid, x.via]),
+        [
+          [true, 'Running', 31, 402, 'wh', '18:02', 148, 171, 10.4, 47, 'w-1', undefined],
+          [false, 'Weightlifting', 50, 290, 'wh', '07:00', 112, 150, 6.1, undefined, 'w-2', undefined],
+        ],
       );
+      assert.deepEqual(day.x[0].z, [1, 2, 8, 12, 7, 2]);
+      // on the day: the workouts sit with the body's figures, say what they were and where they came from
+      await a.click('[data-act="shiftDate"][data-n="-1"]');
+      await a.waitForFunction(() => /Running/.test(document.querySelector('#main').innerText));
+      const flat = async sel => (await a.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
+      assert.match(await flat('#exCard'), /Exercise \| 692 kcal \| Running \| 402 \| WHOOP \| 18:02 · 31 min · 5\.2 km · 148 bpm · strain 10\.4 \| Weightlifting \| 290 \| WHOOP \| 07:00 · 50 min · 112 bpm · strain 6\.1/);
+      assert.ok(
+        await a.evaluate(() => {
+          const body = document.querySelector('.card.body'),
+            ex = document.querySelector('#exCard'),
+            meals = [...document.querySelectorAll('#main h2')].find(h => /Breakfast/.test(h.textContent));
+          return body && ex && meals && body.getBoundingClientRect().top < ex.getBoundingClientRect().top && ex.getBoundingClientRect().top < meals.getBoundingClientRect().top;
+        }),
+        'above the meals, under the Body card',
+      );
+      assert.match(await flat('.card.body'), /Body \| WHOOP/);
+      const shots = async name => {
+        if (!process.env.SHOTS) return;
+        for (const [width, colorScheme] of [
+          [320, 'dark'],
+          [390, 'light'],
+        ]) {
+          await a.setViewportSize({ width, height: 760 });
+          await a.emulateMedia({ colorScheme });
+          await a.waitForTimeout(300);
+          await a.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png` });
+          await a.evaluate(() => {
+            const b = [...document.querySelectorAll('.sheet .sheet-b')].pop();
+            (b || document.querySelector('#main')).scrollTop = 420;
+          });
+          await a.waitForTimeout(200);
+          await a.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}-b.png` });
+          await a.evaluate(() => {
+            const b = [...document.querySelectorAll('.sheet .sheet-b')].pop();
+            (b || document.querySelector('#main')).scrollTop = 0;
+          });
+        }
+        await a.setViewportSize(phone.viewport);
+        await a.emulateMedia({ colorScheme: 'light' });
+      };
+      await shots('wh-day');
+      await a.click('#exCard [data-act="xOpen"] >> nth=0');
+      await a.waitForSelector('#xBody');
+      assert.match(
+        await flat('.sheet >> nth=-1'),
+        /Running[\s\S]*18:02 to 18:33 · From WHOOP \| 31 min \| Duration \| 402 kcal \| Active energy \| 5\.2 km \| Distance \| 148 bpm \| Average heart rate \| 171 bpm \| Highest heart rate \| 10\.4 \| Strain, out of 21 \| 47 m \| Climbed \| Time in heart-rate zones[\s\S]*Zone 5 \| 2 min \| 6%[\s\S]*Zone 3 \| 12 min \| 38%[\s\S]*not sent to Ember AI/,
+      );
+      await shots('wh-workout');
+      await closeSheets(a);
+      // the night and the morning in detail, from the Body card
+      await a.click('.card.body');
+      await a.waitForSelector('#bdSleep');
+      assert.match(
+        await flat('.sheet >> nth=-1'),
+        /The night before \| 7h 18 asleep \| Awake \| 1h 00 \| 12% \| Light \| 4h 00 \| 48% \| Deep \| 1h 30 \| 18% \| REM \| 1h 45 \| 21% \| 8h 00 \| Needed \| 91% \| Of what you needed \| 88% \| Of time in bed asleep \| 15\.2 \| Breaths a minute[\s\S]*96% \| Blood oxygen \| 33\.7 °C \| Skin temperature[\s\S]*68 bpm \| Average heart rate \| 171 bpm \| Highest heart rate[\s\S]*The last fortnight/i,
+      );
+      await shots('wh-body');
+      await closeSheets(a);
+      // a session taken off the day stays off it: the next sync does not bring it back
+      await a.click('#exCard [data-act="xOpen"] >> nth=1');
+      await a.waitForSelector('#xBody');
+      await a.click('[data-act="xRemove"]');
+      await a.waitForFunction(() => !/Weightlifting/.test(document.querySelector('#main').innerText));
+      await a.click('[data-act="shiftDate"][data-n="1"]');
       assert.deepEqual(asked, ['start', 'sync']);
       // disconnecting
       await closeSheets(a);
@@ -392,6 +505,10 @@ try {
       await a.click('[data-act="openConnections"]');
       await a.waitForSelector('[data-act="whOff"]');
       assert.match(await a.innerText('#whCard'), /Last time: 1 workout, and recovery, strain or sleep for 1 day/);
+      await a.click('[data-act="whSyncNow"]');
+      await a.waitForFunction(() => /Last time: 0 workouts/.test(document.querySelector('#whCard').innerText));
+      const again = (await rows()).find(x => x.kind === 'days' && x.id === yesterday).data;
+      assert.deepEqual([again.x.map(x => x.n), again.xr], [['Running'], ['w-2']], 'the one taken off stays off, the other is not doubled');
       if (process.env.SHOTS) {
         // pictures of the card for a look at phone widths, light and dark
         for (const [width, colorScheme] of [
@@ -411,6 +528,7 @@ try {
       await until('WHOOP`s figures gone from the diary', async () => (await profile()).hist[yesterday].rd === undefined);
       const after = (await profile()).hist[yesterday];
       assert.deepEqual([after.rd, after.sn, after.ws], [undefined, undefined, undefined]);
+      assert.deepEqual([after.ss, after.sp, after.ox, after.da], [undefined, undefined, undefined, undefined]);
       assert.equal(asked.at(-1), 'disconnect');
       await a.unroute('**/functions/v1/whoop');
       await closeSheets(a);
