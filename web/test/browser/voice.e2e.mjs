@@ -253,6 +253,42 @@ try {
     },
   );
 
+  await step('several foods logged together can be kept as a meal: by the button, or by saying so', async () => {
+    const p6 = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          if (/assistant built into Ember/.test(input) && /create a meal out of this/i.test(last))
+            return { say: 'Saved.', actions: [{ do: 'save_meal' }], chips: [] };
+          return was(input, o);
+        };
+      });
+    });
+    const saved = () =>
+      p6.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
+        return Object.keys(db)
+          .filter(k => /\/recipes\//.test(k))
+          .map(k => [db[k].n, db[k].items.length]);
+      });
+    const before = (await saved()).length;
+    await say(p6, 'two rashers two sausages an egg and toast');
+    await p6.click('#asFab');
+    await p6.waitForSelector('.vo-names');
+    assert.match(await panel(p6), /Save as a meal/, 'offered once the foods are in');
+    // said aloud: it is saved under a name of its own, with every food in it
+    await say(p6, 'create a meal out of this');
+    await p6.click('#asMic');
+    await p6.waitForFunction(() => /Saved "My usual/.test(document.querySelector('#vo').innerText));
+    const now = await saved();
+    assert.equal(now.length, before + 1);
+    const made = now.find(r => /^My usual /.test(r[0]));
+    assert.ok(made && made[1] >= 3, 'the meal holds the foods that were logged');
+    assert.match(await panel(p6), /It is under Recipes when you add food/);
+    await p6.close();
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

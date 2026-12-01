@@ -63,6 +63,55 @@ A.range = ({ n }) => {
   render();
 };
 
+/* ---------- a meal from what was just logged ----------
+   Several foods logged together are usually a meal the person will have again. Straight after such a log
+   Ember offers to keep it as a saved meal (a recipe of one serving), which then logs in one tap; saying
+   "create a meal out of this" to Ember AI does the same. Nothing is saved without the person choosing to. */
+let lastMulti = null; // { date, ids } of the last several foods logged in one go
+const mealItemOf = e => ({
+  n: e.n,
+  b: e.b,
+  g: e.g,
+  k: e.k,
+  p: e.p,
+  c: e.c,
+  f: e.f,
+  fi: e.fi,
+  su: e.su,
+  sf: e.sf,
+  na: e.na,
+  src: e.src,
+});
+/* "My usual breakfast", or "My usual breakfast 2" if that is taken */
+function mealNameFor(meal) {
+  const base = 'My usual ' + (MEALS[meal] || 'meal').toLowerCase(),
+    have = new Set(Object.values(S.recipes).map(r => String(r.n).toLowerCase()));
+  let n = base;
+  for (let i = 2; have.has(n.toLowerCase()); i++) n = base + ' ' + i;
+  return n;
+}
+/* is there already a saved meal made of exactly these foods? */
+const mealKnown = es => {
+  const key = list =>
+    list
+      .map(e => String(e.n).toLowerCase())
+      .sort()
+      .join('|');
+  const k = key(es);
+  return Object.values(S.recipes).some(r => key(r.items || []) === k);
+};
+async function lastMultiEntries() {
+  if (!lastMulti) return [];
+  const d = await loadDay(lastMulti.date);
+  return d.e.filter(e => lastMulti.ids.includes(e.id) && e.g > 0);
+}
+A.mealFromLast = async () => {
+  const es = await lastMultiEntries();
+  if (!es.length) return toast('There is nothing just logged to make a meal from.');
+  if (AS && AS.ov) A.voClose();
+  openRecipe({ id: '', n: mealNameFor(es[0].m), sv: 1, items: es.map(mealItemOf) });
+};
+
 /* ---------- logging ---------- */
 const STREAK_MILESTONES = [1, 3, 7, 14, 30, 50, 100, 200, 365];
 async function logEntries(entries, via, opts = {}) {
@@ -83,6 +132,8 @@ async function logEntries(entries, via, opts = {}) {
     // opts.at: the time the person said they had it, when that is today and not still to come
     d.e.push({ ...e, id, t: opts.at && d.date === tk ? opts.at : Date.now(), ...(via ? { via } : {}) });
   }
+  const whole = entries.filter(e => e.g > 0);
+  lastMulti = whole.length >= 2 && via !== 'caf' ? { date: d.date, ids: ids.slice() } : null;
   const askCaf = opts.noCaf ? null : cafFromFoods(d, d.e.slice(-entries.length));
   P.st.logs += entries.length;
   if (via === 'say') P.st.say++;
@@ -103,6 +154,9 @@ async function logEntries(entries, via, opts = {}) {
     );
   else if (!opts.quiet) toast(entries.length > 1 ? entries.length + ' foods logged' : 'Logged');
   if (!opts.keep) closeAll();
+  // several foods at once, not already a saved meal: offer to keep them as one
+  if (lastMulti && !opts.quiet && !mealKnown(whole))
+    toast('Have this often?', '', { act: 'mealFromLast', label: 'Save as a meal' });
   commitDay(d, {
     onHist: () => {
       if (first && milestone) {

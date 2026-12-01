@@ -743,6 +743,54 @@ function portion(food, grams) {
     ...(food.liq != null ? { liq: !!food.liq } : {}),
   };
 }
+/* What was logged around this time of day on earlier days, nearest in time and most recent first:
+   [{ r, t }], r one of P.rec and t when it was logged. It reads the times kept on P.rec and, for days already
+   in memory (yesterday always is), the entries themselves, at the time each was logged. An entry added
+   afterwards to a past day (its time is not on that day) says nothing about when it was eaten, so is left out. */
+function aroundNow(max, within = 90) {
+  const now = new Date(),
+    nowMin = now.getHours() * 60 + now.getMinutes(),
+    tk = today(),
+    keyOf = r => (r.n + '|' + (r.b || '')).toLowerCase(),
+    best = {};
+  const note = (r, t) => {
+    const d = new Date(t),
+      dk = dkey(d);
+    if (!(t > 0) || dk >= tk) return;
+    const ago = Math.round((pdate(tk).getTime() - pdate(dk).getTime()) / 864e5);
+    if (ago > 14) return;
+    let gap = Math.abs(d.getHours() * 60 + d.getMinutes() - nowMin);
+    gap = Math.min(gap, 1440 - gap);
+    if (gap > within) return;
+    const score = gap + ago * 25,
+      k = keyOf(r);
+    if (!best[k] || score < best[k].score) best[k] = { r, t, score };
+  };
+  for (const r of P.rec) for (const t of r.ts || []) note(r, t);
+  const byKey = new Map(P.rec.map(r => [keyOf(r), r]));
+  for (const d of Object.values(S.days)) {
+    if (!d || d.date >= tk) continue;
+    for (const e of d.e) {
+      const r = e.t && dkey(new Date(e.t)) === d.date ? byKey.get(keyOf(e)) : null;
+      if (r) note(r, e.t);
+    }
+  }
+  return Object.values(best)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, max);
+}
+/* "Yesterday at 14:05", "Monday at 13:50", "Fri 20 Nov at 14:10" */
+function whenWords(t) {
+  const d = new Date(t),
+    ago = Math.round((pdate(today()).getTime() - pdate(dkey(d)).getTime()) / 864e5),
+    day =
+      ago === 1
+        ? 'Yesterday'
+        : ago < 7
+          ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]
+          : niceDate(dkey(d));
+  return day + ' at ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
 function remember(food, qty, unit, meal, sv) {
   const key = (food.n + '|' + (food.b || '')).toLowerCase();
   const old = P.rec.find(r => (r.n + '|' + (r.b || '')).toLowerCase() === key),
@@ -771,6 +819,13 @@ function remember(food, qty, unit, meal, sv) {
     ...(food.nog ? { nog: true } : {}),
     ...(food.mi ? { mi: food.mi } : {}),
     ...(old && old.fav ? { fav: 1 } : {}),
+    // when it was last logged, the latest four times: lets the Add sheet offer what you had around this
+    // time on earlier days. Only a log to today counts, so filling in a past day does not skew it.
+    ...(meal && S.date === today()
+      ? { ts: [Date.now()].concat((old && old.ts) || []).slice(0, 4) }
+      : old && old.ts
+        ? { ts: old.ts }
+        : {}),
   };
   // the sixty most recent foods are kept; a favourite is never one of those dropped
   let room = 60;

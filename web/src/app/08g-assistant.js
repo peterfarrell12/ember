@@ -522,6 +522,29 @@ async function asDo(a) {
       AS.pend = { kind: 'food', items, meal: MEALS[a.meal] ? a.meal : mealNow(), at: asAt(a.time) };
       return '';
     }
+    case 'save_meal': {
+      // what was just logged, or today's foods in the meal named, or failing both the meal it is time for
+      let es = MEALS[a.meal] ? d.e.filter(e => e.m === a.meal && e.g > 0) : await lastMultiEntries();
+      if (!es.length) es = d.e.filter(e => e.m === mealNow() && e.g > 0);
+      if (!es.length) return 'There is nothing logged to make a meal from yet.';
+      const name =
+          String(a.name || '')
+            .trim()
+            .slice(0, 60) || mealNameFor(es[0].m),
+        r = { id: newId(), n: name, sv: 1, items: es.map(mealItemOf) };
+      S.recipes[r.id] = clone(r);
+      Store.put('recipes', r.id, r);
+      checkAch();
+      saveProfile();
+      return (
+        'Saved "' +
+        name +
+        '" as a meal with ' +
+        es.length +
+        (es.length === 1 ? ' food' : ' foods') +
+        '. It is under Recipes when you add food.'
+      );
+    }
     case 'remove_food': {
       const q = String(a.match || '')
           .toLowerCase()
@@ -998,6 +1021,9 @@ function renderVo() {
     h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${esc(v.names.join(', '))}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
     acts =
       (v.undo ? `<button class="btn sm ghost" data-act="voUndo">${ic('undo')} Undo</button>` : '') +
+      (v.names && v.names.length >= 2 && lastMulti
+        ? `<button class="btn sm ghost" data-act="mealFromLast">${ic('book')} Save as a meal</button>`
+        : '') +
       (v.xp ? `<span class="pill gold">${ic('bolt', 'fill')}+${v.xp} XP</span>` : '');
   } else if (v.say || v.bad.length) {
     // a question comes with its likely answers as choices: tap one, or say it

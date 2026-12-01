@@ -293,6 +293,67 @@ try {
     assert.doesNotMatch(await text(pg, '#main'), /Fill in your day from Apple Health/);
   });
 
+  await step(
+    'the Add sheet and Today lead with what was had around this time on an earlier day, and say when',
+    async () => {
+      const p2 = await open({ health: false });
+      await p2.click('.fab');
+      await p2.click('[data-act="addGo"][data-k="food"], #addTiles [data-k="food"], #q').catch(() => {});
+      await p2.waitForSelector('#q');
+      await p2.fill('#q', 'porridge');
+      await p2.waitForSelector('.qadd[data-act="quickPick"]');
+      await p2.click('.qadd[data-act="quickPick"]');
+      await p2.waitForTimeout(400);
+      await closeSheets(p2);
+      await clear(p2);
+      // as if the porridge had been logged yesterday ten minutes from now, and another food yesterday five hours off
+      const names = await p2.evaluate(() => {
+        const two = n => String(n).padStart(2, '0'),
+          d = new Date(),
+          tk = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+        const pk = Object.keys(localStorage).find(k => /^ember:profile/.test(k)),
+          p = JSON.parse(localStorage.getItem(pk));
+        const near = p.rec.find(r => /porridge/i.test(r.n)),
+          far = { ...near, n: 'Banana, test copy', ms: { ...near.ms } };
+        p.rec.push(far);
+        near.ts = [Date.now() - 86400000 + 10 * 60000];
+        far.ts = [Date.now() - 86400000 + 5 * 3600000];
+        localStorage.setItem(pk, JSON.stringify(p));
+        // today's diary is empty again, so nothing is held back as already logged
+        for (const k of Object.keys(localStorage)) if (k.includes('days') && k.includes(tk)) localStorage.removeItem(k);
+        return [near.n, far.n];
+      });
+      await p2.reload();
+      await p2.waitForSelector('.hero2');
+      const when = new Date(Date.now() - 86400000 + 10 * 60000),
+        hhmm = String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0');
+      // unless that lands on the far side of midnight, where "yesterday" is no longer the day before
+      if (when.getDate() !== new Date().getDate()) {
+        const rail = await text(p2, '.rail-w');
+        assert.match(rail, /Around this time/);
+        assert.ok(
+          rail.indexOf(names[0]) > 0 && rail.indexOf(names[0]) < rail.indexOf(names[1]),
+          'it comes first on Today',
+        );
+        await p2.click('.fab');
+        await p2.waitForSelector('#q');
+        await p2.waitForSelector('#addNear');
+        const list = await text(p2, '#addBody');
+        const at = list.search(/around this time/i),
+          rec = list.search(/\| Recent \|/);
+        assert.ok(at >= 0 && rec > at, 'before the Recent list');
+        assert.ok(list.slice(at, rec).includes(names[0]), 'the food had around now');
+        assert.ok(list.slice(at, rec).includes('Yesterday at ' + hhmm), 'and when it was had');
+        assert.equal(
+          (list.match(/Yesterday at/g) || []).length,
+          1,
+          'something had five hours from now is not offered as around this time',
+        );
+      }
+      await p2.context().close();
+    },
+  );
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

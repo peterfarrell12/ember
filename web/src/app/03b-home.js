@@ -212,8 +212,11 @@ function nextCard(n) {
 }
 function againRail(d) {
   const m = mealNow(),
-    us = usuals(m, 8),
     keyOf = r => (r.n + '|' + (r.b || '')).toLowerCase(),
+    // what you had around this time on earlier days comes first, then what you usually have at this meal
+    near = d.date === today() ? aroundNow(4).map(x => x.r) : [],
+    nearKeys = new Set(near.map(keyOf)),
+    us = near.concat(usuals(m, 8).filter(r => !nearKeys.has(keyOf(r)))),
     seen = new Set(us.map(keyOf));
   // what is already in this meal today is not offered again: the strip is for what is still to log
   const have = new Set(d.e.filter(e => e.m === m).map(keyOf));
@@ -222,9 +225,9 @@ function againRail(d) {
     .filter(r => !have.has(keyOf(r)))
     .slice(0, 8);
   if (!list.length) return '';
-  const strong = us.length && us[0].ms[m] >= 2;
+  const strong = !near.length && us.length && us[0].ms && us[0].ms[m] >= 2;
   HOME.rows = [];
-  return `<div class="rail-w"><div class="rail-h"><h2>${strong ? 'Your usual ' + MEALS[m].toLowerCase() : 'Log again'}</h2><span class="muted tiny">One tap adds it to ${MEALS[m].toLowerCase()}</span></div>
+  return `<div class="rail-w"><div class="rail-h"><h2>${near.length && !have.has(keyOf(near[0])) ? 'Around this time' : strong ? 'Your usual ' + MEALS[m].toLowerCase() : 'Log again'}</h2><span class="muted tiny">One tap adds it to ${MEALS[m].toLowerCase()}</span></div>
     <div class="rail">${list
       .map(r => {
         const f = resolveRecent(r),

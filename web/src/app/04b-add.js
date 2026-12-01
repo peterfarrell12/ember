@@ -180,7 +180,13 @@ function renderAddList() {
           .map(e => e.n)
           .join(', '),
       )}${ys.length > 3 ? ' and ' + (ys.length - 3) + ' more' : ''}</small></div><span class="tn">${fmt(ys.reduce((s, e) => s + e.k, 0))}<small> kcal</small></span><button class="btn sm ember" data-act="copyYesterday" data-meal="${ADD.meal}">Add all</button></div>`;
-    const us = ADD.tab === 'recent' ? usuals(ADD.meal, 5, 2) : [];
+    // what you had around this time on earlier days, with when: only while adding to today
+    const near = ADD.tab === 'recent' && S.date === today() ? aroundNow(4) : [];
+    if (near.length) {
+      near.forEach(x => shown.add(keyOf(x.r)));
+      top += `<div class="grp" id="addNear">Around this time</div><div class="list">${near.map(x => foodRow(resolveRecent(x.r), whenWords(x.t))).join('')}</div>`;
+    }
+    const us = ADD.tab === 'recent' ? usuals(ADD.meal, 5, 2).filter(r => !shown.has(keyOf(r))) : [];
     if (us.length) {
       us.forEach(r => shown.add(keyOf(r)));
       top += `<div class="grp">Your usual ${name}</div><div class="list">${us.map(r => foodRow(resolveRecent(r), r.ms[ADD.meal] + ' times')).join('')}</div>`;
