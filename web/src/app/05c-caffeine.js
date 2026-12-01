@@ -131,8 +131,10 @@ function dropEntries(d, ids) {
 }
 const cafStamp = d => (d.date === today() ? Date.now() : pdate(d.date).getTime());
 const cafLink = (d, hits) => {
+  // a food logged for an earlier time today carries that time (e.t): its caffeine counts from then
+  const when = e => (d.date === today() && e.t > 0 && e.t <= Date.now() ? e.t : cafStamp(d));
   d.cf = cafOf(d)
-    .concat(hits.map(([e, mg]) => ({ id: newId(), n: e.n.slice(0, 40), mg, t: cafStamp(d), src: 'food', eid: e.id })))
+    .concat(hits.map(([e, mg]) => ({ id: newId(), n: e.n.slice(0, 40), mg, t: when(e), src: 'food', eid: e.id })))
     .sort((a, b) => a.t - b.t);
 };
 /* Called when foods are logged. Coffee, tea, cola and energy drinks can count towards caffeine: automatically, never, or after asking. */
@@ -182,14 +184,16 @@ A.cafAskYes = async () => {
 };
 /* Log a drink from the caffeine side. s is how it is made; with s.cal its calories go into the food diary as a linked entry. */
 let lastCaf = null;
-async function cafLog(dr, s, meal) {
+/* `at` is when it was drunk, if that was said and is today; otherwise now. The time matters here more than
+   anywhere: it is what the caffeine curve and "still active at bedtime" are worked out from. */
+async function cafLog(dr, s, meal, at) {
   const d = await loadDay(S.date),
     nut = s ? drinkNut(dr, s) : { k: 0 },
     cid = newId(),
     withCal = !!(s && s.cal && nut.k >= 5),
     made = s ? drinkMade(dr, s) : '';
   d.cf = cafOf(d)
-    .concat([{ id: cid, n: dr.n, mg: dr.mg, t: cafStamp(d), src: 'drink', dr: dr.id }])
+    .concat([{ id: cid, n: dr.n, mg: dr.mg, t: at && d.date === today() ? at : cafStamp(d), src: 'drink', dr: dr.id }])
     .sort((a, b) => a.t - b.t);
   P.dr = P.dr || {};
   P.dr[dr.id] = {
@@ -219,7 +223,7 @@ async function cafLog(dr, s, meal) {
         },
       ],
       'caf',
-      { keep: true, quiet: true, noCaf: true },
+      { keep: true, quiet: true, noCaf: true, at },
     );
   else commitDay(d);
   lastCaf = { date: d.date, id: cid };

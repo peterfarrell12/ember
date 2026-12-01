@@ -80,7 +80,8 @@ async function logEntries(entries, via, opts = {}) {
     }
     const id = newId();
     ids.push(id);
-    d.e.push({ ...e, id, t: Date.now(), ...(via ? { via } : {}) });
+    // opts.at: the time the person said they had it, when that is today and not still to come
+    d.e.push({ ...e, id, t: opts.at && d.date === tk ? opts.at : Date.now(), ...(via ? { via } : {}) });
   }
   const askCaf = opts.noCaf ? null : cafFromFoods(d, d.e.slice(-entries.length));
   P.st.logs += entries.length;

@@ -37,11 +37,12 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
-const open = async (width = 390, height = 844) => {
+const open = async (width = 390, height = 844, extra) => {
   const ctx = await browser.newContext({ viewport: { width, height } });
   await ctx.addInitScript(() => localStorage.setItem('ember:device-only', '1'));
   for (const f of ['seed.js', 'seed3.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
   await ctx.addInitScript({ path: stub });
+  if (extra) await ctx.addInitScript(extra); // a change to the stand-in assistant, in place before the app starts
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto(APP);
@@ -199,6 +200,58 @@ try {
     assert.equal(await p2.$('#vo'), null);
     assert.equal(await p2.isVisible('#asFab'), true, 'the talk button is back');
   });
+
+  await step(
+    'a drink said to be from earlier today is logged at that time, not now; a time still to come is not believed',
+    async () => {
+      // the stand-in assistant passes on the time it was given, as the real one is told to
+      const p5 = await open(390, 844, () => {
+        window.claude.use('sample').then(sample => {
+          const was = sample.json;
+          sample.json = async (input, o) => {
+            const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+            const time = (last.match(/\bat (\d\d:\d\d)\b/) || [])[1];
+            if (/assistant built into Ember/.test(input) && time)
+              return { say: 'Done.', actions: [{ do: 'caffeine', drink: 'amer', time }], chips: [] };
+            return was(input, o);
+          };
+        });
+      });
+      const hhmm = d => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      const now = new Date(),
+        earlier = new Date(Math.max(new Date(now).setHours(0, 0, 0, 0), now.getTime() - 95 * 60000)),
+        said = hhmm(earlier);
+      await say(p5, 'I had an americano at ' + said);
+      await p5.click('#asFab');
+      await p5.waitForSelector('.vo-tick');
+      assert.match(await panel(p5), new RegExp('Logged Americano at ' + said + ' \\| \\d+ mg of caffeine'));
+      await p5.keyboard.press('Escape');
+      await p5.waitForFunction(() => !document.querySelector('#vo'));
+      await p5.evaluate(() => document.querySelector('[data-act="caf"]').click()); // the caffeine sheet, whatever card is passing
+      await p5.waitForSelector('#cfBody');
+      assert.match(
+        (await p5.innerText('#cfBody')).replace(/\s*\n+\s*/g, ' | '),
+        new RegExp('Americano \\| \\d+ mg \\| ' + said),
+        'the caffeine list and its curve start from when it was drunk',
+      );
+      await p5.evaluate(() => document.querySelector('#sheets [data-act="close"]')?.click());
+      await p5.waitForFunction(() => !document.querySelector('#cfBody'));
+      // "at 23:59" said earlier in the day cannot have happened yet: it is logged as now, and says no time
+      if (now.getHours() < 23) {
+        await say(p5, 'and another americano at 23:59');
+        for (let i = 0; i < 6 && (await p5.locator('[data-act="celeNext"]').count()); i++) {
+          await p5.click('[data-act="celeNext"]'); // a quest card earned by the first coffee
+          await p5.waitForTimeout(300);
+        }
+        await p5.evaluate(() => document.querySelector('#asFab').click());
+        await p5.waitForSelector('.vo-tick');
+        const t = await panel(p5);
+        assert.match(t, /Logged Americano \| \d+ mg of caffeine/);
+        assert.doesNotMatch(t, /Logged Americano at/);
+      }
+      await p5.close();
+    },
+  );
 
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {

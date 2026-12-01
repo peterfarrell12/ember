@@ -461,7 +461,7 @@ async function asCommit(yes) {
     p.items.forEach(it => {
       if (it.food.src !== 'AI') remember(it.food, it.g, 'g', p.meal);
     });
-    await logEntries(es, 'say', { keep: true, quiet: true });
+    await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
     AS.names = es.map(e => e.n);
     const l = leftNow();
     note =
@@ -502,6 +502,15 @@ async function asCommit(yes) {
 }
 const asDate = v => (/^\d{4}-\d\d-\d\d$/.test(String(v || '')) ? v : '');
 /* one requested action; returns a line telling Claude and the person what happened */
+/* A time the assistant passes on ("10:00") as a moment today; null if it is not a time or has not happened
+   yet, in which case now is used. Only today is ever logged to this way. */
+function asAt(time) {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(time == null ? '' : time).trim());
+  if (!m) return null;
+  const d = new Date();
+  d.setHours(+m[1], +m[2], 0, 0);
+  return d.getTime() <= Date.now() ? d.getTime() : null;
+}
 async function asDo(a) {
   const tk = today(),
     d = await loadDay(tk);
@@ -510,7 +519,7 @@ async function asDo(a) {
       await ensureDB();
       const items = await matchAll((Array.isArray(a.items) ? a.items : []).slice(0, 15));
       if (!items.length) return 'No foods could be worked out from that.';
-      AS.pend = { kind: 'food', items, meal: MEALS[a.meal] ? a.meal : mealNow() };
+      AS.pend = { kind: 'food', items, meal: MEALS[a.meal] ? a.meal : mealNow(), at: asAt(a.time) };
       return '';
     }
     case 'remove_food': {
@@ -554,10 +563,18 @@ async function asDo(a) {
             }
           : null;
       if (s && s.milk !== 'none' && !(s.ml > 0)) s.ml = dr.ml || 30;
-      const k = s ? drinkNut(dr, s).k : 0;
-      await cafLog(dr, s);
+      const k = s ? drinkNut(dr, s).k : 0,
+        at = asAt(a.time);
+      await cafLog(dr, s, undefined, at);
       return (
-        'Logged ' + dr.n + ': ' + dr.mg + ' mg of caffeine' + (s && s.cal && k >= 5 ? ' and ' + k + ' kcal' : '') + '.'
+        'Logged ' +
+        dr.n +
+        (at ? ' at ' + hm(at) : '') +
+        ': ' +
+        dr.mg +
+        ' mg of caffeine' +
+        (s && s.cal && k >= 5 ? ' and ' + k + ' kcal' : '') +
+        '.'
       );
     }
     case 'weight': {
@@ -587,11 +604,12 @@ async function asDo(a) {
           num(a.kcal) > 0
             ? r0(num(a.kcal))
             : xk(sp ? sp[1] : 5, a.effort === 'easy' ? 0.85 : a.effort === 'hard' ? 1.2 : 1, min),
-        x = { id: newId(), n: sp ? sp[0] : nm, k, min, src: 'm' };
+        at = asAt(a.time),
+        x = { id: newId(), n: sp ? sp[0] : nm, k, min, src: 'm', ...(at ? { at: hm(at) } : {}) };
       d.x.push(x);
       xlogAdd(d.date, x);
       commitDay(d);
-      return 'Logged ' + x.n + ': ' + min + ' minutes, about ' + k + ' kcal.';
+      return 'Logged ' + x.n + (at ? ' at ' + hm(at) : '') + ': ' + min + ' minutes, about ' + k + ' kcal.';
     }
     case 'checkin': {
       const v = {
