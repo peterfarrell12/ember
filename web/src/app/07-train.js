@@ -895,6 +895,7 @@ A.wkFinish = async () => {
   d.x.push(x);
   xlogAdd(d.date, x);
   P.st.work++;
+  usageCount('workout_done');
   if (kind === 'rehab') {
     TR.rlog[d.date] = { pain: WK.pain || 0, done: 1 };
     P.st.rehab = (P.st.rehab || 0) + 1;

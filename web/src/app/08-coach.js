@@ -812,7 +812,7 @@ function coLibrary() {
         `<button class="res" data-act="rehabView" data-id="${r.id}"><span class="n">${esc(r.n)}</span><span class="k muted small">${r.phases.length} phases</span><span class="s" style="white-space:normal">${esc(r.intro || '')}</span></button>`,
     )
     .join('')}</div>
-  <button class="btn ghost" data-act="exLib">${ic('search')} Exercise library</button>`;
+  <button class="btn ghost" data-act="exLib">${ic('search')} Exercise library</button>${feedbackOn() ? `<button class="btn ghost" data-act="feedback">${ic('chat')} Send feedback</button>` : ''}`;
 }
 function coFeed() {
   const ev = clientList()

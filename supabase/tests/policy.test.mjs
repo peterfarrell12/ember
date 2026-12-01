@@ -8,6 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseBackend } from "../../web/src/app/backend-supabase.js";
 import { squadsApi } from "../../web/src/app/squads.js";
 import { roadmapApi } from "../../web/src/app/roadmap.js";
+import { usageApi } from "../../web/src/app/usage.js";
 import { coachingApi } from "../../web/src/app/coaching.js";
 
 const env = Object.fromEntries(
@@ -928,11 +929,20 @@ try {
   await check(
     "a consultation form and a check-in are kept apart; weekly summaries reach the coach and go when sharing changes",
     async () => {
-      await cb.checkinSend("1970-01-01", [{ q: "Any injuries?", a: "No" }], {}, "consult", "Consultation");
+      await cb.checkinSend(
+        "1970-01-01",
+        [{ q: "Any injuries?", a: "No" }],
+        {},
+        "consult",
+        "Consultation",
+      );
       const kinds = (await ca.checkins(linkId)).map((k) => k.kind).sort();
       assert.deepEqual(kinds, ["checkin", "consult"]);
       assert.equal((await ca.inbox()).length, 2);
-      await assert.rejects(cb.checkinSend("2026-11-23", [], {}, "other"), (e) => e.code === "not_allowed");
+      await assert.rejects(
+        cb.checkinSend("2026-11-23", [], {}, "other"),
+        (e) => e.code === "not_allowed",
+      );
       await cb.weekPut("2026-11-16", { kcal: 2100, kg: 80.4 });
       await cb.weekPut("2026-11-23", { kcal: 2050, kg: 80.1 });
       await cb.weekPut("2026-11-23", { kcal: 2060, kg: 80.0 });
@@ -943,13 +953,20 @@ try {
           ["2026-11-23", 2060],
         ],
       );
-      await assert.rejects(ca.weekPut("2026-11-23", { kcal: 1 }), (e) => e.code === "no_coach");
+      await assert.rejects(
+        ca.weekPut("2026-11-23", { kcal: 1 }),
+        (e) => e.code === "no_coach",
+      );
       const c = await person("weeks-c");
       assert.deepEqual(await coachingApi(c.client, c.id).weeks(linkId), []);
       assert.deepEqual(await coachingApi(c.client, c.id).inbox(), []);
       await admin.auth.admin.deleteUser(c.id);
       await cb.setShare(linkId, { food: true, training: true });
-      assert.deepEqual(await ca.weeks(linkId), [], "changing what is shared removes the summaries");
+      assert.deepEqual(
+        await ca.weeks(linkId),
+        [],
+        "changing what is shared removes the summaries",
+      );
       await cb.weekPut("2026-11-23", { kcal: 2060 });
     },
   );
@@ -958,15 +975,30 @@ try {
     async () => {
       const mailC = `invited-${Date.now()}@example.test`;
       await ca.invite("Coach A", "Dee", mailC.toUpperCase());
-      const made = await admin.auth.admin.createUser({ email: mailC, password: "pw-Invited-1x", email_confirm: true });
+      const made = await admin.auth.admin.createUser({
+        email: mailC,
+        password: "pw-Invited-1x",
+        email_confirm: true,
+      });
       const dc = createClient(url, env.ANON_KEY, opts);
-      await dc.auth.signInWithPassword({ email: mailC, password: "pw-Invited-1x" });
+      await dc.auth.signInWithPassword({
+        email: mailC,
+        password: "pw-Invited-1x",
+      });
       const forD = await coachingApi(dc, made.data.user.id).invitesForMe();
       assert.equal(forD.length, 1);
       assert.equal(forD[0].coach_name, "Coach A");
       assert.match(forD[0].code, /^[A-HJ-NP-Z2-9]{8}$/);
-      assert.deepEqual(await cb.invitesForMe(), [], "another person sees none of it");
-      assert.deepEqual(await ca.invitesForMe(), [], "nor does the coach who sent it");
+      assert.deepEqual(
+        await cb.invitesForMe(),
+        [],
+        "another person sees none of it",
+      );
+      assert.deepEqual(
+        await ca.invitesForMe(),
+        [],
+        "nor does the coach who sent it",
+      );
       await admin.auth.admin.deleteUser(made.data.user.id);
     },
   );
@@ -1209,11 +1241,17 @@ try {
       for (const who of [a.client, b.client, visitor]) {
         for (const table of ["whoop_links", "whoop_states"]) {
           const read = await who.from(table).select("*");
-          assert.ok(read.error || read.data.length === 0, table + " is not readable");
+          assert.ok(
+            read.error || read.data.length === 0,
+            table + " is not readable",
+          );
         }
         assert.ok(
-          (await who.from("whoop_links").upsert({ ...row, access_token: "theirs" }))
-            .error,
+          (
+            await who
+              .from("whoop_links")
+              .upsert({ ...row, access_token: "theirs" })
+          ).error,
           "and not writable",
         );
         assert.ok(
@@ -1221,7 +1259,8 @@ try {
             true,
         );
       }
-      const still = (await admin.from("whoop_links").select("access_token")).data;
+      const still = (await admin.from("whoop_links").select("access_token"))
+        .data;
       assert.deepEqual(still, [{ access_token: "access" }], "untouched");
       await admin.from("whoop_links").delete().eq("user_id", a.id);
       await admin.from("whoop_states").delete().eq("state", "abcd1234");
@@ -1250,16 +1289,23 @@ try {
       for (const who of [a.client, b.client, visitor]) {
         for (const table of ["strava_links", "strava_states"]) {
           const read = await who.from(table).select("*");
-          assert.ok(read.error || read.data.length === 0, table + " is not readable");
+          assert.ok(
+            read.error || read.data.length === 0,
+            table + " is not readable",
+          );
         }
         assert.ok(
-          (await who.from("strava_links").upsert({ ...row, access_token: "theirs" }))
-            .error,
+          (
+            await who
+              .from("strava_links")
+              .upsert({ ...row, access_token: "theirs" })
+          ).error,
           "and not writable",
         );
         await who.from("strava_links").delete().eq("user_id", a.id);
       }
-      const still = (await admin.from("strava_links").select("access_token")).data;
+      const still = (await admin.from("strava_links").select("access_token"))
+        .data;
       assert.deepEqual(still, [{ access_token: "access" }], "untouched");
       await admin.from("strava_links").delete().eq("user_id", a.id);
       await admin.from("strava_states").delete().eq("state", state);
@@ -1270,7 +1316,13 @@ try {
     async () => {
       const code = "codecodecodecodecode" + String(Date.now()).slice(-6);
       assert.equal(
-        (await admin.from("pay_accounts").insert({ coach_id: a.id, stripe_account: "acct_policy", ready: true })).error,
+        (
+          await admin.from("pay_accounts").insert({
+            coach_id: a.id,
+            stripe_account: "acct_policy",
+            ready: true,
+          })
+        ).error,
         null,
       );
       const made = await admin
@@ -1292,32 +1344,67 @@ try {
       assert.equal(made.error, null);
       const id = made.data.id;
       assert.equal(
-        (await admin.from("pay_receipts").insert({ id: "in_policy", request_id: id, coach_id: a.id, amount: 12000, currency: "eur", at: new Date().toISOString() })).error,
+        (
+          await admin.from("pay_receipts").insert({
+            id: "in_policy",
+            request_id: id,
+            coach_id: a.id,
+            amount: 12000,
+            currency: "eur",
+            at: new Date().toISOString(),
+          })
+        ).error,
         null,
       );
       assert.equal(
-        (await admin.from("entitlements").insert({ user_id: a.id, product: "coach", source: "stripe", status: "active", stripe_subscription: "sub_e" })).error,
+        (
+          await admin.from("entitlements").insert({
+            user_id: a.id,
+            product: "coach",
+            source: "stripe",
+            status: "active",
+            stripe_subscription: "sub_e",
+          })
+        ).error,
         null,
       );
       const cols = "id, coach_id, client_id, name, amount, status";
       // the coach and the person asked both see it; a visitor and anyone else see nothing
-      assert.equal((await a.client.from("pay_requests").select(cols)).data.length, 1);
-      assert.equal((await b.client.from("pay_requests").select(cols)).data.length, 1);
+      assert.equal(
+        (await a.client.from("pay_requests").select(cols)).data.length,
+        1,
+      );
+      assert.equal(
+        (await b.client.from("pay_requests").select(cols)).data.length,
+        1,
+      );
       const c = await person("p");
       for (const who of [c.client, visitor]) {
         const read = await who.from("pay_requests").select(cols);
-        assert.ok(read.error || read.data.length === 0, "a request is between two people");
+        assert.ok(
+          read.error || read.data.length === 0,
+          "a request is between two people",
+        );
       }
       // Stripe`s own identifiers are not for either of them
       for (const who of [a.client, b.client]) {
-        assert.ok((await who.from("pay_requests").select("stripe_subscription")).error);
+        assert.ok(
+          (await who.from("pay_requests").select("stripe_subscription")).error,
+        );
         assert.ok((await who.from("pay_requests").select("*")).error);
-        assert.ok((await who.from("pay_accounts").select("stripe_account")).error);
-        assert.ok((await who.from("entitlements").select("stripe_subscription")).error);
+        assert.ok(
+          (await who.from("pay_accounts").select("stripe_account")).error,
+        );
+        assert.ok(
+          (await who.from("entitlements").select("stripe_subscription")).error,
+        );
       }
       // nobody marks anything as paid, changes what is owed, or removes it
       for (const who of [a.client, b.client, c.client, visitor]) {
-        await who.from("pay_requests").update({ status: "paid", amount: 100 }).eq("id", id);
+        await who
+          .from("pay_requests")
+          .update({ status: "paid", amount: 100 })
+          .eq("id", id);
         await who.from("pay_requests").delete().eq("id", id);
         assert.ok(
           (
@@ -1335,44 +1422,148 @@ try {
           "a request cannot be made up",
         );
         assert.ok(
-          (await who.from("pay_receipts").insert({ id: "made_up", coach_id: a.id, amount: 999999, currency: "eur", at: new Date().toISOString() })).error,
+          (
+            await who.from("pay_receipts").insert({
+              id: "made_up",
+              coach_id: a.id,
+              amount: 999999,
+              currency: "eur",
+              at: new Date().toISOString(),
+            })
+          ).error,
         );
         assert.ok(
-          (await who.from("entitlements").upsert({ user_id: b.id, product: "plus", source: "stripe", status: "active" })).error,
+          (
+            await who.from("entitlements").upsert({
+              user_id: b.id,
+              product: "plus",
+              source: "stripe",
+              status: "active",
+            })
+          ).error,
           "nobody grants themselves a paid plan",
         );
-        await who.from("entitlements").update({ status: "active", product: "plus" }).eq("user_id", a.id);
-        assert.ok((await who.from("pay_accounts").upsert({ coach_id: b.id, stripe_account: "acct_mine", ready: true })).error);
-        await who.from("pay_accounts").update({ ready: false }).eq("coach_id", a.id);
+        await who
+          .from("entitlements")
+          .update({ status: "active", product: "plus" })
+          .eq("user_id", a.id);
+        assert.ok(
+          (
+            await who.from("pay_accounts").upsert({
+              coach_id: b.id,
+              stripe_account: "acct_mine",
+              ready: true,
+            })
+          ).error,
+        );
+        await who
+          .from("pay_accounts")
+          .update({ ready: false })
+          .eq("coach_id", a.id);
         assert.ok((await who.from("pay_events").select("id")).error || true);
       }
-      const still = (await admin.from("pay_requests").select("status, amount").eq("id", id)).data;
+      const still = (
+        await admin.from("pay_requests").select("status, amount").eq("id", id)
+      ).data;
       assert.deepEqual(still, [{ status: "open", amount: 12000 }], "untouched");
-      assert.equal((await admin.from("pay_receipts").select("id")).data.length, 1);
-      assert.deepEqual((await admin.from("entitlements").select("user_id, product, status")).data, [
-        { user_id: a.id, product: "coach", status: "active" },
-      ]);
-      assert.equal((await admin.from("pay_accounts").select("ready").eq("coach_id", a.id)).data[0].ready, true);
+      assert.equal(
+        (await admin.from("pay_receipts").select("id")).data.length,
+        1,
+      );
+      assert.deepEqual(
+        (await admin.from("entitlements").select("user_id, product, status"))
+          .data,
+        [{ user_id: a.id, product: "coach", status: "active" }],
+      );
+      assert.equal(
+        (await admin.from("pay_accounts").select("ready").eq("coach_id", a.id))
+          .data[0].ready,
+        true,
+      );
       // income is the coach`s own; a coach reads whether their own Stripe account is ready, and their own plan
-      assert.equal((await a.client.from("pay_receipts").select("id")).data.length, 1);
-      assert.equal((await b.client.from("pay_receipts").select("id")).data.length, 0);
-      assert.deepEqual((await a.client.from("pay_accounts").select("ready, submitted")).data, [{ ready: true, submitted: false }]);
-      assert.equal((await b.client.from("pay_accounts").select("ready")).data.length, 0);
-      assert.equal((await a.client.from("entitlements").select("product, status")).data.length, 1);
-      assert.equal((await b.client.from("entitlements").select("product, status")).data.length, 0);
+      assert.equal(
+        (await a.client.from("pay_receipts").select("id")).data.length,
+        1,
+      );
+      assert.equal(
+        (await b.client.from("pay_receipts").select("id")).data.length,
+        0,
+      );
+      assert.deepEqual(
+        (await a.client.from("pay_accounts").select("ready, submitted")).data,
+        [{ ready: true, submitted: false }],
+      );
+      assert.equal(
+        (await b.client.from("pay_accounts").select("ready")).data.length,
+        0,
+      );
+      assert.equal(
+        (await a.client.from("entitlements").select("product, status")).data
+          .length,
+        1,
+      );
+      assert.equal(
+        (await b.client.from("entitlements").select("product, status")).data
+          .length,
+        0,
+      );
       // a price list is the coach`s own: theirs to add to and remove from, within sensible bounds, and nobody else`s
-      const offer = { coach_id: a.id, name: "Monthly coaching", amount: 12000, currency: "eur", every: "month", trial_days: 7 };
-      assert.equal((await a.client.from("pay_offers").insert(offer)).error, null);
-      assert.ok((await b.client.from("pay_offers").insert(offer)).error, "not onto someone else`s list");
-      assert.ok((await a.client.from("pay_offers").insert({ ...offer, amount: 50 })).error, "not under 1.00");
-      assert.ok((await a.client.from("pay_offers").insert({ ...offer, currency: "usd" })).error);
-      assert.ok((await a.client.from("pay_offers").insert({ ...offer, every: "once" })).error, "no trial on a single payment");
-      assert.equal((await b.client.from("pay_offers").select("id")).data.length, 0);
+      const offer = {
+        coach_id: a.id,
+        name: "Monthly coaching",
+        amount: 12000,
+        currency: "eur",
+        every: "month",
+        trial_days: 7,
+      };
+      assert.equal(
+        (await a.client.from("pay_offers").insert(offer)).error,
+        null,
+      );
+      assert.ok(
+        (await b.client.from("pay_offers").insert(offer)).error,
+        "not onto someone else`s list",
+      );
+      assert.ok(
+        (await a.client.from("pay_offers").insert({ ...offer, amount: 50 }))
+          .error,
+        "not under 1.00",
+      );
+      assert.ok(
+        (
+          await a.client
+            .from("pay_offers")
+            .insert({ ...offer, currency: "usd" })
+        ).error,
+      );
+      assert.ok(
+        (await a.client.from("pay_offers").insert({ ...offer, every: "once" }))
+          .error,
+        "no trial on a single payment",
+      );
+      assert.equal(
+        (await b.client.from("pay_offers").select("id")).data.length,
+        0,
+      );
       await b.client.from("pay_offers").delete().eq("coach_id", a.id);
-      assert.equal((await a.client.from("pay_offers").select("id")).data.length, 1);
-      assert.equal((await a.client.from("pay_offers").delete().eq("coach_id", a.id)).error, null);
-      for (const t of ["pay_receipts", "pay_requests", "pay_accounts", "entitlements"])
-        await admin.from(t).delete().eq(t === "entitlements" ? "user_id" : "coach_id", a.id);
+      assert.equal(
+        (await a.client.from("pay_offers").select("id")).data.length,
+        1,
+      );
+      assert.equal(
+        (await a.client.from("pay_offers").delete().eq("coach_id", a.id)).error,
+        null,
+      );
+      for (const t of [
+        "pay_receipts",
+        "pay_requests",
+        "pay_accounts",
+        "entitlements",
+      ])
+        await admin
+          .from(t)
+          .delete()
+          .eq(t === "entitlements" ? "user_id" : "coach_id", a.id);
     },
   );
   await check(
@@ -1418,6 +1609,169 @@ try {
       );
     },
   );
+  // ---- usage counts and feedback: counted only when switched on, never readable by the app, wiped on request
+  {
+    const u2 = await person("usage");
+    const ua = usageApi(a.client),
+      ub = usageApi(u2.client);
+    const rows = async (id) =>
+      (
+        await admin
+          .from("usage_daily")
+          .select("role,name,n,platform")
+          .eq("user_id", id)
+          .order("name")
+      ).data;
+    const batch = (counts, role = "self") => ({
+      counts,
+      role,
+      platform: "web",
+      version: "test",
+    });
+    await check(
+      "usage is not counted for someone who has not switched it on",
+      async () => {
+        await ua.add(batch({ food_logged: 2 }));
+        assert.deepEqual(await rows(a.id), []);
+        await a.store.set("meta", "consent", { health: true, use: false });
+        await ua.add(batch({ food_logged: 2 }));
+        assert.deepEqual(await rows(a.id), []);
+      },
+    );
+    await check(
+      "switched on, counts add up by day, role and name, capped at 1000",
+      async () => {
+        await a.store.set("meta", "consent", { health: true, use: true });
+        await ua.add(batch({ food_logged: 2, app_open: 1 }));
+        await ua.add(batch({ food_logged: 3 }));
+        await ua.add(batch({ client_invited: 1 }, "coach"));
+        await ua.add(batch({ checkin_replied: 5000 }, "coach"));
+        assert.deepEqual(await rows(a.id), [
+          { role: "self", name: "app_open", n: 1, platform: "web" },
+          { role: "coach", name: "checkin_replied", n: 1000, platform: "web" },
+          { role: "coach", name: "client_invited", n: 1, platform: "web" },
+          { role: "self", name: "food_logged", n: 5, platform: "web" },
+        ]);
+      },
+    );
+    await check(
+      "a name that is not a plain label, a role or a platform off the list is refused",
+      async () => {
+        for (const bad of [
+          batch({ "porridge with honey": 1 }),
+          batch({ "Weight 86": 1 }),
+          batch({ food_logged: "lots" }),
+          batch({ food_logged: 0 }),
+          batch({ food_logged: 1 }, "gym"),
+          { ...batch({ food_logged: 1 }), platform: "windows" },
+          batch(
+            Object.fromEntries(
+              Array.from({ length: 41 }, (_, i) => ["e" + i, 1]),
+            ),
+          ),
+        ])
+          await assert.rejects(ua.add(bad));
+      },
+    );
+    await check(
+      "nobody can read or write the counts directly, and a visitor cannot count at all",
+      async () => {
+        assert.ok((await a.client.from("usage_daily").select("n")).error);
+        assert.ok(
+          (
+            await a.client.from("usage_daily").insert({
+              user_id: a.id,
+              day: "2026-12-01",
+              role: "self",
+              name: "x1",
+              n: 1,
+            })
+          ).error,
+        );
+        assert.ok(
+          (
+            await visitor.rpc("usage_add", {
+              p_counts: { app_open: 1 },
+              p_role: "self",
+              p_platform: "web",
+              p_version: "",
+            })
+          ).error,
+        );
+        // B's counts are B's alone: A's call adds nothing to B
+        await u2.store.set("meta", "consent", { health: true, use: true });
+        await ub.add(batch({ app_open: 1 }));
+        assert.equal((await rows(u2.id)).length, 1);
+        assert.equal((await rows(a.id)).length, 4);
+      },
+    );
+    await check(
+      "switching off wipes that person's counts and nobody else's",
+      async () => {
+        await ua.forget();
+        assert.deepEqual(await rows(a.id), []);
+        assert.equal((await rows(u2.id)).length, 1);
+      },
+    );
+    await check("the pilot views are not served to the app", async () => {
+      for (const c of [a.client, visitor]) {
+        const r = await c.schema("pilot").from("weekly").select("*");
+        assert.ok(r.error, "pilot.weekly must not be reachable");
+      }
+      const { error } = await admin.schema("pilot").from("weekly").select("*");
+      assert.ok(
+        error,
+        "not even with the service key: the owner reads them in the SQL editor",
+      );
+    });
+    await check(
+      "feedback: sent through the function, five a day, the writer reads only their own",
+      async () => {
+        const fb = (body, kind = "idea") => ({
+          kind,
+          body,
+          role: "client",
+          screen: "you",
+          platform: "ios",
+          version: "test",
+          contact: false,
+        });
+        await ua.feedback(fb("The check-in form is great", "like"));
+        await assert.rejects(ua.feedback(fb("no", "idea")));
+        await assert.rejects(ua.feedback(fb("A real note", "rant")));
+        await assert.rejects(
+          ua.feedback({ ...fb("A real note"), role: "boss" }),
+        );
+        assert.ok(
+          (
+            await a.client
+              .from("feedback")
+              .insert({ kind: "idea", body: "direct write" })
+          ).error,
+        );
+        for (let i = 0; i < 4; i++) await ua.feedback(fb("Note number " + i));
+        await assert.rejects(ua.feedback(fb("One too many")), {
+          code: "too_much_feedback",
+        });
+        const mine = (
+          await a.client.from("feedback").select("body,kind,contact")
+        ).data;
+        assert.equal(mine.length, 5);
+        assert.equal(
+          (await u2.client.from("feedback").select("body")).data.length,
+          0,
+        );
+        assert.ok(
+          (await visitor.from("feedback").select("body")).error || true,
+        );
+        assert.deepEqual(
+          (await visitor.from("feedback").select("body")).data || [],
+          [],
+        );
+      },
+    );
+    await admin.auth.admin.deleteUser(u2.id).catch(() => {});
+  }
   await check("deleting an account removes its rows", async () => {
     const { error } = await admin.auth.admin.deleteUser(a.id);
     assert.equal(error, null);

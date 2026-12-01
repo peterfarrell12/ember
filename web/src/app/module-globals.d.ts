@@ -23,6 +23,7 @@ import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
+import * as m24 from './usage.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -160,4 +161,9 @@ declare global {
   const incomeWords: typeof m23.incomeWords;
   const stillPaying: typeof m23.stillPaying;
   const payApi: typeof m23.payApi;
+  const USAGE_EVENTS: typeof m24.USAGE_EVENTS;
+  const ACT_EVENTS: typeof m24.ACT_EVENTS;
+  const usageCounter: typeof m24.usageCounter;
+  const FEEDBACK_KINDS: typeof m24.FEEDBACK_KINDS;
+  const usageApi: typeof m24.usageApi;
 }
