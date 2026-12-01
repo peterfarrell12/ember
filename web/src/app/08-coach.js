@@ -32,7 +32,7 @@ function myStatus() {
     upd: tk,
     streak: streak().count,
     sess7: TR.sess.filter(s => s.kind === 'train' && s.d >= addDays(tk, -6)).length,
-    plan7: p ? p.days.length : 0,
+    plan7: p && !progHeld() ? p.days.length : 0,
     lastSess: TR.sess.length ? TR.sess[0].d : null,
     kcalAvg: avg('k'),
     kcalT: P.t.k,
@@ -396,6 +396,7 @@ function clientList() {
             share: d.share || null,
             view: d.view || null,
             resp: d.resp || {},
+            less: d.less || {},
           }
         : {}),
       msgs: c.msgs || [],

@@ -29,7 +29,7 @@ function planSave() {
 /* Is a program session planned for this date: a chosen weekday, or the day one was moved to; not a day it was moved from or skipped. */
 function trainPlanned(k) {
   const pl = plan();
-  if (!activeProg() || !pl.since) return false;
+  if (!activeProg() || !pl.since || progHeld()) return false;
   if (Object.keys(pl.moved).some(f => pl.moved[f] === k)) return true;
   if (pl.moved[k] || pl.skip[k] || k < pl.since) return false;
   return pl.days.includes(wdOf(k));

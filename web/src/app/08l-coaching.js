@@ -196,6 +196,7 @@ async function cgPublish() {
       l.share,
     );
     copy.resp = P.offerResp || {};
+    copy.less = lessonCounts(); // how far through each of the coach's courses
     const same = JSON.stringify({ ...copy, v: 0 });
     if (same === CG.sent) return;
     await (await cgApi()).publish(copy);

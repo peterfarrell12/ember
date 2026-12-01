@@ -1539,6 +1539,7 @@ try {
       });
       await d.reload();
       await d.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 25000 });
+      await d.waitForSelector('[data-act="cgCkRead"]', { timeout: 25000 });
       assert.match(await text(d, "#main"), /New targets \| 2,050 kcal a day, 150 g protein[\s\S]*A reply to your check-in \| Good week\. Calories come down a touch\./);
       await d.click('[data-act="cgOfferNo"][data-k="t"]');
       await closeSheets(a);
@@ -1630,6 +1631,63 @@ try {
       await shot(d, "client-report");
       await d.click('[data-act="reportSeen"]');
       assert.equal(await d.locator("#reportCard").count(), 0);
+      await closeSheets(a);
+    },
+  );
+  await step(
+    "a course is lessons done in order, and the coach sees how far along; a programme paused by the coach plans nothing until it is started again",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      const assign = async () => {
+        const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
+        return ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data;
+      };
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="coVault"]');
+      await a.fill("#vtT", "# Course: Basics\nWhat a calorie is | example.com/one | Start here\nProtein | example.com/two | Then this\n# Extras\nA night out | example.com/night");
+      await a.click('[data-act="coVaultSave"]');
+      await until("the course in what the client has been given", async () => {
+        const v = (await assign()).vault;
+        return !!(v && v.list.length === 3 && v.list[0].f === "Course: Basics");
+      });
+      await d.reload();
+      await d.waitForSelector("#brandTag[data-act]", { timeout: 25000 });
+      await d.click("#brandTag");
+      await d.waitForSelector("#csBody .lesson");
+      assert.match(await text(d, "#csBody"), /Basics \| 0 of 2 done \| 1\. What a calorie is \| Start here \| Open \| 2\. Protein \| After the one before[\s\S]*Extras \| A night out/i);
+      assert.equal(await d.locator("#csBody .lesson >> nth=1 >> [data-act='lessonDone']").isDisabled(), true);
+      await shot(d, "client-course");
+      await d.click("#csBody .lesson >> nth=0 >> [data-act='lessonDone']");
+      await d.waitForFunction(() => /1 of 2 done/i.test(document.querySelector("#csBody").innerText));
+      assert.equal(await d.locator("#csBody .lesson >> nth=1 >> [data-act='lessonDone']").isDisabled(), false);
+      await until("how far along, in the copy the coach may see", async () => {
+        const { data } = await admin.from("coach_links").select("coach_status(data)").eq("client_id", people[3]);
+        const st = [].concat(data[0].coach_status || [])[0];
+        return !!(st && st.data.less && st.data.less.Basics && st.data.less.Basics[0] === 1 && st.data.less.Basics[1] === 2);
+      });
+      await closeSheets(d);
+      await a.reload();
+      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="ccTab"][data-t="files"]');
+      assert.match(await text(a, "#cvCourses"), /Courses \| Basics \| 1 of 2 lessons/);
+      // pausing the programme
+      await a.click('[data-act="ccTab"][data-t="train"]');
+      await a.click("#coHold");
+      await a.fill("#hdWhy", "Away until the 14th");
+      await a.click('[data-act="coHoldGo"]');
+      await until("the pause on the server", async () => ((await assign()).hold || {}).on === true);
+      assert.match(await text(a, "#ccBody"), /Paused today: Away until the 14th \| Start it again/);
+      await d.reload();
+      await d.waitForSelector("#holdStrip", { timeout: 25000 });
+      assert.match(await text(d, "#holdStrip"), /Your programme is paused by Coach Ann: Away until the 14th\. Nothing is planned or counted as missed/);
+      await shot(d, "client-hold");
+      await a.click("#coHold");
+      await until("the programme running again", async () => ((await assign()).hold || {}).on === false);
+      await d.reload();
+      await d.waitForSelector('[data-act="habitTick"]', { timeout: 25000 });
+      assert.equal(await d.locator("#holdStrip").count(), 0);
       await closeSheets(a);
     },
   );

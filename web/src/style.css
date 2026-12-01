@@ -6865,3 +6865,8 @@ i.ag-k.m3 {
   color: var(--muted);
   white-space: nowrap;
 }
+
+.entry.lesson.wait b,
+.entry.lesson.wait small {
+  color: var(--muted);
+}

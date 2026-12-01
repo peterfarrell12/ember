@@ -407,3 +407,83 @@ A.reportSeen = () => {
   render();
   toast('Kept in your Coach space.');
 };
+
+/* ---------- courses: a vault folder whose lessons are done in order ---------- */
+const COURSE_RE = /^course:\s*/i;
+const lessonKey = v => 'l' + hashStr((v.f || '') + '|' + v.t);
+/* a course for the client: each lesson opens once the one before is marked done */
+function courseHtml(g) {
+  const done = P.lessons || {},
+    n = g.list.filter(v => done[lessonKey(v)]).length;
+  let open = true; // the first lesson not yet done is the one to do; those after it wait
+  return `<div class="grp between"><span>${esc(g.f.replace(COURSE_RE, ''))}</span><span class="tn">${n} of ${g.list.length} done</span></div><section class="card" style="padding:4px 14px">${g.list
+    .map((v, i) => {
+      const k = lessonKey(v),
+        is = !!done[k],
+        can = open;
+      if (!is) open = false;
+      return `<div class="entry lesson ${can || is ? '' : 'wait'}" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px"><button class="tick sm" data-act="lessonDone" data-k="${k}" aria-pressed="${is}" aria-label="Done" ${can || is ? '' : 'disabled'}>${ic('check')}</button><span style="min-width:0"><b style="display:block">${i + 1}. ${esc(v.t)}</b><small class="muted" style="white-space:normal">${can || is ? esc(v.note || '') : 'After the one before'}</small></span>${v.url && (can || is) ? `<a class="btn sm ghost" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : '<span></span>'}</div>`;
+    })
+    .join('')}</section>`;
+}
+A.lessonDone = ({ k }) => {
+  P.lessons = { ...(P.lessons || {}) };
+  if (P.lessons[k]) delete P.lessons[k];
+  else P.lessons[k] = today();
+  saveProfile();
+  lastPub = 0;
+  cgPublish(); // the coach sees how far along the course is, not when or what else was opened
+  coachSpaceRedraw();
+};
+/* how far a client is through each course, to send with the copy: { course name: [done, of] } */
+function lessonCounts() {
+  const all = ((P.co || {}).vault || {}).list || [],
+    out = {};
+  for (const v of all)
+    if (COURSE_RE.test(v.f || '')) {
+      const o = (out[v.f.replace(COURSE_RE, '').slice(0, 60)] = out[v.f.replace(COURSE_RE, '').slice(0, 60)] || [0, 0]);
+      o[1]++;
+      if ((P.lessons || {})[lessonKey(v)]) o[0]++;
+    }
+  return out;
+}
+function cvCourses(c) {
+  const rows = Object.entries(c.less || {});
+  return rows.length
+    ? `<section class="card stack" id="cvCourses"><h2>Courses</h2>${rows.map(([n, [d, of]]) => `<div><div class="between small"><span>${esc(n)}</span><b class="tn">${d} of ${of} lessons</b></div><div class="bar ${d === of ? 'good' : ''}" style="margin-top:4px"><i style="width:${of ? Math.round((d / of) * 100) : 0}%"></i></div></div>`).join('')}<p class="tiny muted">You see how far along they are. Name a folder in your vault "Course: ..." and its lines become lessons done in order.</p></section>`
+    : '';
+}
+
+/* ---------- a programme on hold: paused by the coach, picked up where it was left ---------- */
+const progHeld = () => coached() && !!(P.co && P.co.hold && P.co.hold.on);
+function holdStrip() {
+  return progHeld()
+    ? `<div class="banner" id="holdStrip">${ic('clock')}<span>Your programme is paused by ${esc(CG.coach.coach_name)}${P.co.hold.why ? ': ' + esc(P.co.hold.why) : ''}. Nothing is planned or counted as missed, and it starts again where you left off.</span></div>`
+    : '';
+}
+A.coHold = async () => {
+  const c = getClient(CC),
+    r = recOf(c.id);
+  if (r.hold) {
+    if (!(await pushAssign(c.uid, 'hold', { on: false }))) return;
+    delete r.hold;
+    saveCO();
+    cvLog(c.id, 'Started their programme again');
+    renderClient();
+    return toast('Their programme is running again, from where they left off.');
+  }
+  openSheet(
+    `${sh('Pause the programme for ' + c.name.split(' ')[0])}<div class="sheet-b"><label class="f">Why, in a few words (they see this)<input class="inp" id="hdWhy" maxlength="80" placeholder="Away until the 14th" autocomplete="off"></label><p class="small muted">While it is paused nothing is planned in their calendar and no session counts as missed. When you start it again it carries on from the same session.</p></div><div class="sheet-f"><button class="btn" data-act="coHoldGo">Pause it</button></div>`,
+  );
+};
+A.coHoldGo = async () => {
+  const c = getClient(CC),
+    why = ($('#hdWhy').value || '').trim().slice(0, 80);
+  if (!(await pushAssign(c.uid, 'hold', { on: true, why }))) return;
+  recOf(c.id).hold = { why, d: today() };
+  saveCO();
+  cvLog(c.id, 'Paused their programme' + (why ? ': ' + why : ''));
+  closeSheet();
+  renderClient();
+  toast('Paused. They are told in their app.');
+};

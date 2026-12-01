@@ -4,6 +4,9 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'coHold',
+    'coHoldGo',
+    'lessonDone',
     'cmFood',
     'cmPick',
     'coHabitAdd',

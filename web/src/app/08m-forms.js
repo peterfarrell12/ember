@@ -348,6 +348,7 @@ const CO_PARTS = [
   'pulse',
   'hours',
   'report',
+  'hold',
   'consult',
   'self',
   'phases',

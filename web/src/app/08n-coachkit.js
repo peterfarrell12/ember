@@ -752,9 +752,10 @@ function vaultHtml(co) {
   return (
     (mine.length ? `<div class="grp">Just for you</div>${box(mine)}` : '') +
     folders
-      .map(
-        (g, i) =>
-          `<div class="grp">${esc(g.f || (i || mine.length ? (folders.length > 1 ? 'More in the vault' : 'Vault') : 'Vault'))}</div>${box(g.list)}`,
+      .map((g, i) =>
+        COURSE_RE.test(g.f)
+          ? courseHtml(g)
+          : `<div class="grp">${esc(g.f || (i || mine.length ? (folders.length > 1 ? 'More in the vault' : 'Vault') : 'Vault'))}</div>${box(g.list)}`,
       )
       .join('')
   );
@@ -762,7 +763,7 @@ function vaultHtml(co) {
 A.coVault = () => {
   const cur = (CO.vault && CO.vault.list) || [];
   openSheet(
-    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder.</p>
+    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder. Call a folder "Course: ..." and its lines become lessons your clients do in order, and you see how far along each one is.</p>
     <label class="f">Items<textarea class="inp" id="vtT" rows="11" maxlength="6000" placeholder="# Start here&#10;Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(vaultText(cur))}</textarea></label>
     <p class="tiny muted">Every client you have, and each new one, sees these in their Coach space. Videos and files stay where you host them; Ember keeps the link.</p></div><div class="sheet-f"><button class="btn" data-act="coVaultSave">Save and share</button></div>`,
     true,
