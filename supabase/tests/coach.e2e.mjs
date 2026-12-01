@@ -1085,6 +1085,14 @@ try {
       await a.fill("#piA", "Goblet squat, Leg press");
       await a.click("#piSS");
       await a.click('[data-act="piOk"]');
+      // the day's exercises saved as a block, and the block dropped back in
+      await a.click('[data-act="peBlockSave"]');
+      await a.fill("#pbN", "Opening block");
+      await a.click('[data-act="peBlockSaveGo"]');
+      await a.click('[data-act="peBlockAdd"]');
+      assert.match(await text(a, ".sheet >> nth=-1"), /Your blocks \| Opening block/);
+      await a.click('[data-act="peBlockUse"]');
+      await a.waitForFunction(() => document.querySelectorAll('#peBody [data-act="peItem"]').length === 2);
       await a.click('[data-act="peSave"]');
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
@@ -1097,7 +1105,7 @@ try {
           .select("coach_assign(data)")
           .eq("client_id", people[3]);
         const prog = data[0].coach_assign && data[0].coach_assign.data.prog;
-        return !!(prog && prog.p && prog.p.days[0].items[0].url === "https://example.com/squat-demo");
+        return !!(prog && prog.p && prog.p.days[0].items.length === 2 && prog.p.days[0].items[0].url === "https://example.com/squat-demo");
       });
       await a.click('nav.tabs [data-tab="clients"]');
       await closeSheets(d);

@@ -257,7 +257,7 @@ function renderEditor() {
           i,
         ) => `<div class="card stack"><input class="inp" value="${esc(d.n)}" data-on="peDay" data-i="${i}" aria-label="Name of this ${w}">
       <div>${d.items.map((it, j) => `<button class="entry" data-act="peItem" data-i="${i}" data-j="${j}"><span class="n">${esc(exn(it))}</span><span class="k muted small">${ic('edit')}</span><span class="s">${esc(itemLine(it))}${it.note ? ' · ' + esc(it.note) : ''}</span></button>`).join('') || `<p class="empty">No exercises yet.</p>`}</div>
-      <button class="addline" data-act="peAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${PE.p.days.length > 1 ? `<button class="link" data-act="peDelDay" data-i="${i}" style="align-self:flex-start;color:var(--muted)">Remove this ${w}</button>` : ''}</div>`,
+      <button class="addline" data-act="peAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${peBlockLinks(d, i)}${PE.p.days.length > 1 ? `<button class="link" data-act="peDelDay" data-i="${i}" style="align-self:flex-start;color:var(--muted)">Remove this ${w}</button>` : ''}</div>`,
       )
       .join('')}
     <button class="btn ghost" data-act="peAddDay">${ic('plus')} Add a ${w}</button>`;

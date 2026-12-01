@@ -4,6 +4,11 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'peBlockAdd',
+    'peBlockDel',
+    'peBlockSave',
+    'peBlockSaveGo',
+    'peBlockUse',
     'coRecommend',
     'cqAll',
     'agreeOpen',

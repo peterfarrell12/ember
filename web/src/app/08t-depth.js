@@ -487,3 +487,54 @@ A.coHoldGo = async () => {
   renderClient();
   toast('Paused. They are told in their app.');
 };
+
+/* ---------- reusable blocks: a warm-up, a finisher or a circuit saved once and dropped into any day ---------- */
+function peBlockLinks(d, i) {
+  if (!isCoach() || PE.kind === 'rehab') return '';
+  const have = (CO.blocks || []).length;
+  return have || d.items.length
+    ? `<div class="row" style="gap:16px;flex-wrap:wrap">${have ? `<button class="link" data-act="peBlockAdd" data-i="${i}">Add one of your blocks</button>` : ''}${d.items.length ? `<button class="link" data-act="peBlockSave" data-i="${i}">Save these as a block</button>` : ''}</div>`
+    : '';
+}
+let PEB = 0;
+A.peBlockSave = ({ i }) => {
+  PEB = +i;
+  const d = PE.p.days[PEB];
+  openSheet(
+    `${sh('Save as a block')}<div class="sheet-b"><label class="f">Call it<input class="inp" id="pbN" maxlength="40" placeholder="Warm-up, finisher, core circuit" autocomplete="off"></label><p class="small muted">${d.items.map(it => esc(exn(it))).join(' · ')}</p><p class="tiny muted">A block is these exercises with their sets, reps, rest and notes. Add it to any day of any programme; changing it there does not change the block.</p></div><div class="sheet-f"><button class="btn" data-act="peBlockSaveGo">Save</button></div>`,
+  );
+  $('#pbN').focus();
+};
+A.peBlockSaveGo = () => {
+  const n = ($('#pbN').value || '').trim().slice(0, 40);
+  if (!n) return toast('Give the block a name.');
+  CO.blocks = (CO.blocks || [])
+    .filter(b => b.n !== n)
+    .concat([{ id: newId(), n, items: clone(PE.p.days[PEB].items).slice(0, 20) }])
+    .slice(-30);
+  saveCO();
+  closeSheet();
+  renderEditor();
+  toast('Saved. It is under "Add one of your blocks" in any programme.');
+};
+A.peBlockAdd = ({ i }) => {
+  PEB = +i;
+  openSheet(
+    `${sh('Your blocks')}<div class="sheet-b"><div class="list">${(CO.blocks || []).map(b => `<div class="res" style="grid-template-columns:1fr auto;cursor:default"><button class="n" data-act="peBlockUse" data-id="${b.id}" style="text-align:left;white-space:normal">${esc(b.n)}<span class="small muted" style="display:block;font-weight:400">${b.items.map(it => esc(exn(it))).join(' · ')}</span></button><button class="icon-btn" data-act="peBlockDel" data-id="${b.id}" aria-label="Remove ${esc(b.n)}">${ic('x')}</button></div>`).join('')}</div></div>`,
+    true,
+  );
+};
+A.peBlockUse = ({ id }) => {
+  const b = (CO.blocks || []).find(x => x.id === id);
+  if (!b) return;
+  PE.p.days[PEB].items.push(...clone(b.items));
+  closeSheet();
+  renderEditor();
+};
+A.peBlockDel = ({ id }) => {
+  CO.blocks = (CO.blocks || []).filter(x => x.id !== id);
+  saveCO();
+  closeSheet();
+  if (CO.blocks.length) A.peBlockAdd({ i: PEB });
+  renderEditor();
+};
