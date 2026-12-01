@@ -439,7 +439,9 @@ try {
       'sessions',
       'train',
     ]);
-    assert.equal(Object.values(out.days)[0].e.length, 6);
+    // the day with the food on it (WHOOP's workout, in the step above, made a day of its own for yesterday)
+    assert.equal(Math.max(...Object.values(out.days).map(d => d.e.length)), 6);
+    assert.ok(Object.values(out.days).some(d => d.x.some(x => x.src === 'wh')), 'the workout WHOOP brought in is in the export');
     assert.equal(Object.keys(out.photos).length, 1);
     await closeSheets(a);
   });
