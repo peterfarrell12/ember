@@ -520,9 +520,10 @@ function viewProgress() {
     ['move', 'Activity'],
     ['train', 'Training'],
   ]
+    .concat(mineOn() ? [['ins', 'Insights']] : [])
     .map(([k, l]) => `<button data-act="pview" data-v="${k}" aria-pressed="${v === k}">${l}</button>`)
     .join('')}</div>
-  ${v === 'weight' ? viewWeight() + photoCard() : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
+  ${v === 'ins' && mineOn() ? viewInsights() : v === 'weight' ? viewWeight() + photoCard() : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
 function viewWeight() {
   const ts = trendSeries(),

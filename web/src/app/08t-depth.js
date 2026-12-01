@@ -132,6 +132,36 @@ A.csShopCopy = () => {
 
 /* ---------- training: what the log says ---------- */
 /* sessions and volume by week, how the main lifts are moving, and which are ready to go up */
+/* sets a week for each muscle group: the last four weeks beside the four before (a session keeps the count) */
+function cvMuscles(D) {
+  const wk0 = ckWeek(),
+    from = addDays(wk0, -21),
+    before = addDays(wk0, -49),
+    now = {},
+    was = {};
+  for (const s of D.sess) {
+    if (!s.mg || s.d < before) continue;
+    for (const [g, n] of Object.entries(s.mg)) {
+      if (!GROUPS[g] || g === 'rehab' || g === 'mobility') continue;
+      const to = s.d >= from ? now : was;
+      to[g] = (to[g] || 0) + n;
+    }
+  }
+  const rows = Object.keys(GROUPS)
+    .filter(g => now[g] || was[g])
+    .map(g => ({ g, n: Math.round(((now[g] || 0) / 4) * 10) / 10, p: Math.round(((was[g] || 0) / 4) * 10) / 10 }));
+  if (!rows.some(r => r.n)) return '';
+  const top = Math.max(...rows.map(r => r.n), 1),
+    anyWas = rows.some(r => r.p);
+  return `<div id="cvMuscles"><b class="small">Sets a week by muscle group</b>${rows
+    .map(r => {
+      const d = Math.round((r.n - r.p) * 10) / 10;
+      return `<div class="mg-row"><span>${GROUPS[r.g]}</span><span class="bar"><i style="width:${Math.round((r.n / top) * 100)}%"></i></span><b class="tn">${r.n}</b><small class="muted tn">${anyWas ? (d ? (d > 0 ? '+' : '') + d : 'level') : ''}</small></div>`;
+    })
+    .join(
+      '',
+    )}<p class="tiny muted" style="margin-top:6px">Working sets, averaged over the last four weeks${anyWas ? ', with the change from the four before' : ''}.</p></div>`;
+}
 function cvTrainReview(c, D) {
   if (!D.shares('training') || !D.sess.length) return '';
   const wk0 = ckWeek(),
@@ -159,8 +189,9 @@ function cvTrainReview(c, D) {
             .join(', ')}, the last four.</p>`
         : ''
     }
-    ${lifts.length ? `<div><div class="between"><b class="small">Main lifts</b>${srcBadge('AI')}</div>${lifts.map(l => `<div class="between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${esc(exn(l.id))}</span><span class="row" style="gap:8px">${spark(l.e)}<b class="tn">${l.e[l.e.length - 1]} kg</b><span class="muted">${l.d ? (l.d > 0 ? '+' : '') + l.d + ' kg' : 'level'}</span></span></div>`).join('')}<p class="tiny muted" style="margin-top:6px">One-rep best worked out from the sets they logged, not tested.</p></div>` : ''}
-    ${ready.length ? `<div id="cvReady"><b class="small">Ready to go up</b>${ready.map(r => `<div class="small" style="padding:6px 0;border-top:1px solid var(--line)">${esc(r.n)}: ${r.w} kg for ${r.reps.join(', ')}, the top of the range in every set. Next time: <b>${r.next} kg</b>.</div>`).join('')}<p class="tiny muted" style="margin-top:6px">A suggestion from their last session, for you to decide. Nothing is changed in their programme.</p></div>` : ''}</section>`;
+    ${cvMuscles(D)}
+    ${lifts.length ? `<div><div class="between"><b class="small">Main lifts</b>${srcBadge('AI')}</div>${lifts.map(l => `<div class="between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${esc(exn(l.id))}</span><span class="row" style="gap:8px">${spark(l.e)}<b class="tn">${l.e[l.e.length - 1]} kg</b><span class="muted">${l.d ? (l.d > 0 ? '+' : '') + l.d + ' kg' : 'level'}</span></span></div>`).join('')}<p class="tiny muted" style="margin-top:6px">One-rep best worked out from the sets ${D.me ? 'you' : 'they'} logged, not tested.</p></div>` : ''}
+    ${ready.length ? `<div id="cvReady"><b class="small">Ready to go up</b>${ready.map(r => `<div class="small" style="padding:6px 0;border-top:1px solid var(--line)">${esc(r.n)}: ${r.w} kg for ${r.reps.join(', ')}, the top of the range in every set. Next time: <b>${r.next} kg</b>.</div>`).join('')}<p class="tiny muted" style="margin-top:6px">${D.me ? 'A suggestion from your last session. Nothing is changed in your programme.' : 'A suggestion from their last session, for you to decide. Nothing is changed in their programme.'}</p></div>` : ''}</section>`;
 }
 /* lifts where every set last time reached the top of the programme's rep range at the same weight */
 function cvReady(c, D) {
@@ -274,7 +305,7 @@ function cvRecovery(c, D) {
       .slice(-3),
     short = last3.length === 3 && last3.every(v => v < 6);
   if (!rows) return '';
-  return `<section class="card stack" id="cvRecovery"><div class="between"><h2>Recovery</h2><span class="muted small">The last four weeks, from their watch</span></div>${short ? `<p class="small" style="color:var(--bad)">Under six hours of sleep three nights running.</p>` : ''}<div>${rows}</div></section>`;
+  return `<section class="card stack" id="cvRecovery"><div class="between"><h2>Recovery</h2><span class="muted small">The last four weeks${D.me ? '' : ', from their watch'}</span></div>${short ? `<p class="small" style="color:var(--bad)">Under six hours of sleep three nights running.</p>` : ''}<div>${rows}</div></section>`;
 }
 
 /* ---------- phases: every client on one list ---------- */

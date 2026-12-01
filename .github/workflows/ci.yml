@@ -31,6 +31,7 @@ jobs:
           npm run test:voice
           npm run test:onboarding
           npm run test:health
+          npm run test:mine
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4

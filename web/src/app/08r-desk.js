@@ -713,6 +713,7 @@ const CK_DO = [
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
 ];
 function ckFind(q) {
+  if (!isCoach()) return ckFindMe(q);
   const s = q.trim().toLowerCase(),
     out = [],
     cs = clientList().filter(c => c.kind !== 'me'),
@@ -807,13 +808,13 @@ function ckClose() {
 }
 A.cmdk = () => {
   if (CK.open) return ckClose();
-  if (!isCoach()) return;
+  if (!isCoach() && !meDesk()) return;
   CK.open = true;
   CK.i = 0;
   const el = document.createElement('div');
   el.id = 'cmdk';
   el.className = 'cmdk';
-  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="Find a client, go somewhere, or ask: who has missed protein this week?" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
+  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="${isCoach() ? 'Find a client, go somewhere, or ask: who has missed protein this week?' : 'Find a food, go somewhere, or do something'}" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
   document.body.appendChild(el);
   el.addEventListener('mousedown', e => e.target === el && ckClose());
   const q = $('#ckQ');
@@ -850,7 +851,7 @@ let ckG = 0;
 document.addEventListener(
   'keydown',
   e => {
-    if (!S.ready || !isCoach() || isNative()) return;
+    if (!S.ready || isNative() || !(isCoach() || meDesk())) return;
     const k = e.key,
       el = /** @type {HTMLElement} */ (e.target),
       typing = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
@@ -875,6 +876,14 @@ document.addEventListener(
       if (k === 'Enter') {
         e.preventDefault();
         return A.ckRun({ i: CK.i });
+      }
+      return;
+    }
+    if (!isCoach()) {
+      // an everyday user on a computer: the search, and nothing else on the keyboard
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && k === '/' && !sheets.length) {
+        e.preventDefault();
+        A.cmdk();
       }
       return;
     }

@@ -202,7 +202,9 @@ const PULSE = [
   ['e', 'Energy'],
   ['h', 'Hunger'],
 ];
-const pulseOn = () => coached() && !!(P.co && P.co.pulse && P.co.pulse.on);
+const pulseCoach = () => coached() && !!(P.co && P.co.pulse && P.co.pulse.on);
+/* asked for by a coach, or switched on by the person for themselves (08w-mine.js) */
+const pulseOn = () => pulseCoach() || (guided() && !!P.pulseSelf);
 /* on Today: three taps, for clients whose coach asked for it */
 function pulseCard() {
   if (!pulseOn() || S.date !== today() || LENS) return '';
@@ -210,13 +212,13 @@ function pulseCard() {
     pu = d.pu || {},
     done = PULSE.every(([k]) => pu[k]);
   if (done && !S.puEdit)
-    return `<button class="pstrip" data-act="pulseEdit" id="pulseCard">${ic('pulse')}<span class="grow"><b>Today's pulse sent</b><small>${PULSE.map(([k, l]) => l + ' ' + pu[k]).join(' · ')} out of 5</small></span>${ic('chev-r')}</button>`;
-  return `<section class="card stack" id="pulseCard"><div><div class="tiny muted">For your coach, ${esc(CG.coach.coach_name)}</div><h2>How are you today?</h2></div>${PULSE.map(
+    return `<button class="pstrip" data-act="pulseEdit" id="pulseCard">${ic('pulse')}<span class="grow"><b>${pulseCoach() ? "Today's pulse sent" : 'How you feel today'}</b><small>${PULSE.map(([k, l]) => l + ' ' + pu[k]).join(' · ')} out of 5</small></span>${ic('chev-r')}</button>`;
+  return `<section class="card stack" id="pulseCard"><div>${pulseCoach() ? `<div class="tiny muted">For your coach, ${esc(CG.coach.coach_name)}</div>` : ''}<h2>How are you today?</h2></div>${PULSE.map(
     ([k, l]) =>
       `<div class="f">${l}<div class="opts scale" data-many="0">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="pulseSet" data-k="${k}" data-n="${n}" aria-pressed="${pu[k] === n}">${n}</button>`).join('')}</div></div>`,
   ).join(
     '',
-  )}<p class="tiny muted">1 is low, 5 is high. ${CG.coach.share && CG.coach.share.recovery ? 'Your coach sees these as a line over the weeks.' : 'Your coach sees these only if you share Recovery with them.'}</p></section>`;
+  )}<p class="tiny muted">1 is low, 5 is high. ${!coached() ? 'Kept in your diary, and shown as a line over the weeks under Progress.' : CG.coach.share && CG.coach.share.recovery ? 'Your coach sees these as a line over the weeks.' : 'Your coach sees these only if you share Recovery with them.'}</p></section>`;
 }
 A.pulseSet = ({ k, n }) => {
   const d = day();

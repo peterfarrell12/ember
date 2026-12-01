@@ -18,6 +18,7 @@
     "test:onboarding": "vite build --logLevel error && node test/browser/onboarding.e2e.mjs",
     "test:voice": "vite build --logLevel error && node test/browser/voice.e2e.mjs",
     "test:health": "vite build --logLevel error && node test/browser/health.e2e.mjs",
+    "test:mine": "vite build --logLevel error && node test/browser/mine.e2e.mjs",
     "native:assets": "capacitor-assets generate --ios --android --iconBackgroundColor \"#0f3d2e\" --iconBackgroundColorDark \"#0f3d2e\" --splashBackgroundColor \"#0f3d2e\" --splashBackgroundColorDark \"#0f3d2e\"",
     "native:sync": "vite build && cap sync"
   },

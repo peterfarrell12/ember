@@ -441,7 +441,7 @@ function cvGrid(c, D) {
       })
       .join('')}</div></div>
     <div class="row tiny muted" style="gap:12px;flex-wrap:wrap"><span class="row" style="gap:5px"><i class="ag-k in"></i>Within 10%</span><span class="row" style="gap:5px"><i class="ag-k under"></i>Under</span><span class="row" style="gap:5px"><i class="ag-k over"></i>Over</span><span class="row" style="gap:5px"><i class="ag-k none"></i>Not logged</span></div>
-    <p class="tiny muted">Each day against the target they have today${tg ? ', ' + fmt(tg) + ' kcal' : ''}. A day brought in from another app is not counted.</p></section>`;
+    <p class="tiny muted">Each day against the target ${D.me ? 'you' : 'they'} have today${tg ? ', ' + fmt(tg) + ' kcal' : ''}. A day brought in from another app is not counted.</p></section>`;
 }
 function cvTargetsCard(c, D) {
   const tg = D.me ? P.t : D.rec.t;

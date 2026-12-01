@@ -6875,3 +6875,127 @@ i.ag-k.m3 {
   background: var(--ember);
   color: #fff;
 }
+
+/* ---------- your own insights (08w-mine.js): the coach's cards at a phone's width ---------- */
+#cvWeeks > .between,
+#cvGrid > .between,
+#cvTrainReview > .between,
+#cvRecovery > .between,
+#cvPatterns > .between {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+#cvWeeks > .between h2,
+#cvGrid > .between h2,
+#cvTrainReview > .between h2,
+#cvRecovery > .between h2 {
+  white-space: nowrap;
+}
+.mg-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 34px 40px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.mg-row b,
+.mg-row small {
+  text-align: right;
+}
+
+/* ---------- the everyday app on a computer (08w-mine.js, body.mew) ----------
+   The sections down the side, the cards in columns at the width they were drawn for, dialogs in the middle. */
+@media (min-width: 1000px) {
+  body.mew #app {
+    --sbw: 236px;
+    max-width: none;
+    display: grid;
+    grid-template-columns: var(--sbw) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    border: 0;
+  }
+  body.mew header.top {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    padding-inline: 20px;
+  }
+  body.mew nav.tabs {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 16px 12px;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  body.mew .sb-log {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+  body.mew #main {
+    grid-column: 2;
+    grid-row: 2;
+    display: block;
+    padding: 24px 32px 56px;
+  }
+  body.mew .mw {
+    max-width: 1080px;
+    margin-inline: auto;
+    column-count: 2;
+    column-gap: 22px;
+  }
+  body.mew .mw > * {
+    break-inside: avoid;
+    margin-bottom: 14px;
+  }
+  body.mew .mw > .datenav,
+  body.mew .mw > .week,
+  body.mew .mw > .seg,
+  body.mew .mw > .banner,
+  body.mew .mw > .between:first-child {
+    column-span: all;
+    max-width: 529px;
+  }
+  body.mew .asfab {
+    right: 28px;
+    bottom: 28px;
+  }
+  /* a row that scrolls sideways bleeds to the screen's edge on a phone; in a column it stays inside it */
+  body.mew .mw .rail {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  body.mew .scrim {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  body.mew .scrim .sheet {
+    max-width: 560px;
+    max-height: 88%;
+    border-radius: 20px;
+    overflow: hidden;
+    animation: fade 0.15s;
+    box-shadow: 0 24px 60px rgba(8, 16, 13, 0.25);
+  }
+  body.mew .scrim .sheet.full {
+    max-width: 760px;
+    height: auto;
+  }
+  body.mew .toasts {
+    left: var(--sbw);
+    right: 0;
+    bottom: 28px;
+  }
+}
+@media (min-width: 1760px) {
+  body.mew .mw {
+    max-width: 1640px;
+    column-count: 3;
+  }
+}

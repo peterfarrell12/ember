@@ -191,7 +191,9 @@ function render() {
   const m = $('#main');
   $('#chipYou').classList.toggle('on', S.tab === 'you');
   applyTheme();
+  const cols = meDesk();
   m.innerHTML =
+    (cols ? '<div class="mw">' : '') +
     demoBanner() +
     (isGym()
       ? viewGym()
@@ -205,7 +207,8 @@ function render() {
               ? viewProgress()
               : S.tab === 'quests'
                 ? viewQuests()
-                : viewMore());
+                : viewMore()) +
+    (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {
   return `<div class="bar ${cls}"><i style="width:${clamp(goal ? (cur / goal) * 100 : 0, 0, 100)}%"></i></div>`;
