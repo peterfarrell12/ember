@@ -705,6 +705,7 @@ const CK_DO = [
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
   ['coLeads', 'Leads', 'users'],
+  ['coSlots', 'Times you are free for calls', 'clock'],
   ['coExport', 'Export your work', 'book'],
   ['coRules', 'Automations', 'bolt'],
   ['snips', 'Saved replies', 'book'],
@@ -748,7 +749,7 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|cgPage)$/.test(act))
+        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|cgPage|coSlots)$/.test(act))
       )
         out.push({ icon, t: l, s: 'Do', act, d: {} });
     // what the coach wrote: notes, and what was said in a conversation

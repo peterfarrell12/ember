@@ -875,6 +875,42 @@ try {
     },
   );
   await check(
+    "times for a call: the coach puts them up, only their own client books, a time is not taken twice, and nobody else reads them",
+    async () => {
+      const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
+      await ca.slotAdd([
+        { starts_at: at(30), mins: 30, label: "Check-in call" },
+        { starts_at: at(54), mins: 45, label: "" },
+      ]);
+      const mine = await ca.slots();
+      assert.equal(mine.length, 2);
+      assert.ok((await a.client.from("coach_slots").insert({ starts_at: at(-2), mins: 30 })).error, "not a time that has passed");
+      assert.ok((await a.client.from("coach_slots").insert({ starts_at: at(24 * 200), mins: 30 })).error, "not more than three months off");
+      assert.ok((await a.client.from("coach_slots").insert({ starts_at: at(80), mins: 30, link_id: linkId })).error, "not already booked");
+      // the client never reads the table, only the open times of their own coach
+      assert.deepEqual((await b.client.from("coach_slots").select("id")).data, []);
+      const open = await cb.slotsFor(linkId);
+      assert.deepEqual(open.map((x) => [x.mins, x.label, x.mine]), [[30, "Check-in call", false], [45, "", false]]);
+      assert.equal(await cb.slotBook(open[0].id, linkId), true);
+      assert.equal(await cb.slotBook(open[0].id, linkId), false, "a time is taken once");
+      assert.deepEqual((await cb.slotsFor(linkId)).map((x) => x.mine), [true, false]);
+      assert.equal((await ca.slots()).find((x) => x.id === open[0].id).link_id, linkId, "the coach sees who booked");
+      // someone with no link to this coach sees nothing and books nothing
+      const o = await person("coach-o");
+      const co2 = coachingApi(o.client, o.id);
+      assert.deepEqual(await co2.slotsFor(linkId), []);
+      await assert.rejects(co2.slotBook(open[1].id, linkId));
+      assert.equal(await co2.slotFree(open[0].id), false, "and cannot give back someone else's");
+      assert.ok((await b.client.from("coach_slots").update({ link_id: null }).eq("id", open[0].id)).error, "a booking is not edited by hand");
+      // the client gives it back; the coach takes the other down
+      assert.equal(await cb.slotFree(open[0].id), true);
+      assert.deepEqual((await cb.slotsFor(linkId)).map((x) => x.mine), [false, false]);
+      await ca.slotDel(open[1].id);
+      assert.equal((await cb.slotsFor(linkId)).length, 1);
+      await ca.slotDel(open[0].id);
+    },
+  );
+  await check(
     "a third person sees no link, status, assignment or message, and cannot post into the conversation",
     async () => {
       const c = await person("coach-c");

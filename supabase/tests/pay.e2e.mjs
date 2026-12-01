@@ -498,6 +498,12 @@ try {
     await a.click('[data-seg="cdB"] [data-val="b"]');
     assert.match(await text(a, "#cdBoard"), /Invited and applied[\s\S]*First fortnight[\s\S]*Active[\s\S]*Need a look[\s\S]*Paused/i);
     await shot(a, "desk-board", true);
+    // and as a fortnight: a row a client, a square a day, with what is not shared said so
+    await a.click('[data-seg="cdB"] [data-val="h"]');
+    await a.waitForSelector("#cdHeat tbody tr[data-act]");
+    assert.equal(await a.locator("#cdHeat tbody tr >> nth=0 >> td.hc").count(), 14);
+    assert.match(await text(a, "#cdHeat"), /Client[\s\S]*Food\s+Sessions[\s\S]*0 of 14[\s\S]*A dot is a session/);
+    await shot(a, "desk-fortnight", true);
     await a.click('[data-seg="cdB"] [data-val="t"]');
     await a.waitForSelector("table.ctab");
     // the command bar: a key opens it, typing finds a client, Escape closes it

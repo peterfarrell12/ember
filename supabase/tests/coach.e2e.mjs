@@ -1082,6 +1082,7 @@ try {
       // how fast, how hard, what it can be swapped for, and a superset with the next exercise
       await a.fill("#piTp", "3-1-1");
       await a.fill("#piE", "RPE 8");
+      await a.fill("#piPc", "75");
       await a.fill("#piA", "Goblet squat, Leg press");
       await a.click("#piSS");
       await a.click('[data-act="piOk"]');
@@ -1123,7 +1124,7 @@ try {
       );
       assert.match(
         await text(d, ".sheet >> nth=-1"),
-        /Slow on the way down[\s\S]*Tempo 3-1-1 · RPE 8 · Superset: go straight to the next exercise \| Your coach says you can swap it for Goblet squat, Leg press\./,
+        /Slow on the way down[\s\S]*75% of your best: log this lift once and Ember works the weight out · Tempo 3-1-1 · RPE 8 · Superset: go straight to the next exercise \| Your coach says you can swap it for Goblet squat, Leg press\./,
       );
       await shot(d, "client-workout-cues");
     },
@@ -1671,11 +1672,11 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
       await a.click('[data-act="coVault"]');
-      await a.fill("#vtT", "# Course: Basics\nWhat a calorie is | example.com/one | Start here\nProtein | example.com/two | Then this\n# Extras\nA night out | example.com/night");
+      await a.fill("#vtT", "# Course: Basics\nWhat a calorie is | example.com/one | Start here\nProtein | example.com/two | Then this\n# Extras\nA night out | example.com/night\n# Course: Sleep, one a day\nWind down | example.com/a | First\nLight | example.com/b | Second");
       await a.click('[data-act="coVaultSave"]');
       await until("the course in what the client has been given", async () => {
         const v = (await assign()).vault;
-        return !!(v && v.list.length === 3 && v.list[0].f === "Course: Basics");
+        return !!(v && v.list.length === 5 && v.list[0].f === "Course: Basics");
       });
       await d.reload();
       await d.waitForSelector("#brandTag[data-act]", { timeout: 25000 });
@@ -1687,6 +1688,11 @@ try {
       await d.click("#csBody .lesson >> nth=0 >> [data-act='lessonDone']");
       await d.waitForFunction(() => /1 of 2 done/i.test(document.querySelector("#csBody").innerText));
       assert.equal(await d.locator("#csBody .lesson >> nth=1 >> [data-act='lessonDone']").isDisabled(), false);
+      // a course with a pace: the next lesson opens the day after the one before is done
+      assert.match(await text(d, "#csBody"), /Sleep \| 0 of 2 done \| 1\. Wind down \| First/i);
+      await d.click("#csBody .lesson >> nth=2 >> [data-act='lessonDone']");
+      await d.waitForFunction(() => /2\. Light\s*Opens tomorrow/i.test(document.querySelector("#csBody").innerText));
+      assert.equal(await d.locator("#csBody .lesson >> nth=3 >> [data-act='lessonDone']").isDisabled(), true);
       await until("how far along, in the copy the coach may see", async () => {
         const { data } = await admin.from("coach_links").select("coach_status(data)").eq("client_id", people[3]);
         const st = [].concat(data[0].coach_status || [])[0];
@@ -1697,7 +1703,8 @@ try {
       await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="files"]');
-      assert.match(await text(a, "#cvCourses"), /Courses \| Basics \| 1 of 2 lessons/);
+      assert.match(await text(a, "#cvCourses"), /Courses[\s\S]*Basics \| 1 of 2 lessons/);
+      assert.match(await text(a, "#cvCourses"), /Sleep \| 1 of 2 lessons/, "a course's pace is not part of its name");
       // pausing the programme
       await a.click('[data-act="ccTab"][data-t="train"]');
       await a.click("#coHold");
@@ -1869,6 +1876,62 @@ try {
   );
   // ---- the first run for a coach and for a coach's client (onboarding phase 1b)
   let code2 = "";
+  await step(
+    "booking a call: the coach puts up times, the client books one into their calendar, and gives it back",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      const slots = async () => (await admin.from("coach_slots").select("id, link_id, mins, label").order("starts_at")).data;
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('#main [data-act="coSlots"]');
+      await a.waitForSelector("#slBody #slD");
+      await a.fill("#slD", new Date(Date.now() + 2 * 864e5).toLocaleDateString("en-CA"));
+      await a.fill("#slT", "18:00");
+      await a.selectOption("#slW", "2");
+      await a.fill("#slL", "Check-in call");
+      await a.click('[data-act="slotAdd"]');
+      await a.waitForSelector("#slList");
+      await until("two open times", async () => (await a.locator('#slList .pill:has-text("Open")').count()) === 2);
+      assert.equal((await slots()).length, 2);
+      await shot(a, "coach-slots", true);
+      // the client sees the open times in their Coach space and takes the first
+      await closeSheets(d);
+      await d.click("#brandTag");
+      await d.waitForSelector('#cgSlots [data-act="slotBook"]', { timeout: 20000 });
+      assert.match(await text(d, "#cgSlots"), /Pick a time that suits you[\s\S]*18:00 30 min/);
+      await d.click('#cgSlots [data-act="slotBook"] >> nth=0');
+      await d.waitForSelector('#cgSlots [data-act="slotCancel"]');
+      assert.match(await text(d, "#cgSlots"), /at 18:00 \| Check-in call, 30 minutes\. It is in your calendar\./);
+      await shot(d, "client-slots", true);
+      await until("the booking on the server", async () => (await slots()).filter((x) => x.link_id).length === 1);
+      await until("the call in the client's own calendar", async () =>
+        ((await docs(people[3], "profile"))[0].data.plan.ev || []).some((e) => /^sl/.test(e.id) && e.tm === "18:00" && /Check-in call with/.test(e.t)),
+      );
+      // the coach sees who booked, on their list and in the fortnight ahead
+      await closeSheets(a);
+      await a.click('#main [data-act="coSlots"]');
+      await a.waitForSelector('#slList .pill.good:has-text("Dee")');
+      // and can save the booked calls as a calendar file
+      const [cal] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="slotsIcs"]')]);
+      assert.equal(cal.suggestedFilename(), "ember-calls.ics");
+      const ics = (await import("node:fs")).readFileSync(await cal.path(), "utf8");
+      assert.match(ics, /^BEGIN:VCALENDAR[\s\S]*BEGIN:VEVENT[\s\S]*DTSTART:\d{8}T\d{6}Z[\s\S]*SUMMARY:Check-in call with Dee[\s\S]*END:VCALENDAR$/);
+      assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1, "only the booked time, not the open one");
+      await closeSheets(a);
+      await until("the call in the fortnight ahead", async () => /Check-in call with Dee \| 18:00 · Booked by them, 30 min/.test(await text(a, "#main")));
+      // and it is said in the conversation, by the client
+      await until("the booking as a message from the client", async () =>
+        ((await admin.from("coach_messages").select("body").ilike("body", "Booked a call:%")).data || []).length === 1,
+      );
+      // giving it back opens the time again and takes it out of the calendar
+      await d.click('#cgSlots [data-act="slotCancel"]');
+      await until("the time open again", async () => (await slots()).every((x) => !x.link_id));
+      await until("gone from the calendar", async () =>
+        !((await docs(people[3], "profile"))[0].data.plan.ev || []).some((e) => /^sl/.test(e.id)),
+      );
+      await closeSheets(d);
+    },
+  );
   await step(
     "the link for coaches: sign in, health information, no targets, the set-up sheet, then an invitation",
     async () => {

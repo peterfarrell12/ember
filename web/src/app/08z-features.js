@@ -4,6 +4,14 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'coHeat',
+    'coSlots',
+    'slotAdd',
+    'slotBook',
+    'slotCancel',
+    'slotDel',
+    'slotsMore',
+    'slotsIcs',
     'coDays',
     'coDaysSend',
     'peBlockAdd',

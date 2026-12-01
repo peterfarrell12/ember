@@ -442,18 +442,27 @@ A.reportSeen = () => {
 /* ---------- courses: a vault folder whose lessons are done in order ---------- */
 const COURSE_RE = /^course:\s*/i;
 const lessonKey = v => 'l' + hashStr((v.f || '') + '|' + v.t);
-/* a course for the client: each lesson opens once the one before is marked done */
+/* a course whose name ends ", one a day" or ", one a week" releases a lesson that long after the one before */
+const COURSE_PACE = /,\s*one a (day|week)\s*$/i;
+const coursePace = f => ((COURSE_PACE.exec(f || '') || [])[1] || '').toLowerCase();
+const courseName = f => (f || '').replace(COURSE_RE, '').replace(COURSE_PACE, '');
+/* a course for the client: each lesson opens once the one before is marked done, and after its wait if it has one */
 function courseHtml(g) {
   const done = P.lessons || {},
-    n = g.list.filter(v => done[lessonKey(v)]).length;
-  let open = true; // the first lesson not yet done is the one to do; those after it wait
-  return `<div class="grp between"><span>${esc(g.f.replace(COURSE_RE, ''))}</span><span class="tn">${n} of ${g.list.length} done</span></div><section class="card" style="padding:4px 14px">${g.list
+    n = g.list.filter(v => done[lessonKey(v)]).length,
+    pace = coursePace(g.f),
+    gap = pace === 'week' ? 7 : pace === 'day' ? 1 : 0;
+  let open = true, // the first lesson not yet done is the one to do; those after it wait
+    opens = ''; // the day the next one is released, when the course has a pace
+  return `<div class="grp between"><span>${esc(courseName(g.f))}</span><span class="tn">${n} of ${g.list.length} done</span></div><section class="card" style="padding:4px 14px">${g.list
     .map((v, i) => {
       const k = lessonKey(v),
         is = !!done[k],
-        can = open;
+        due = opens && opens > today() ? opens : '',
+        can = open && !due;
       if (!is) open = false;
-      return `<div class="entry lesson ${can || is ? '' : 'wait'}" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px"><button class="tick sm" data-act="lessonDone" data-k="${k}" aria-pressed="${is}" aria-label="Done" ${can || is ? '' : 'disabled'}>${ic('check')}</button><span style="min-width:0"><b style="display:block">${i + 1}. ${esc(v.t)}</b><small class="muted" style="white-space:normal">${can || is ? esc(v.note || '') : 'After the one before'}</small></span>${v.url && (can || is) ? `<a class="btn sm ghost" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : '<span></span>'}</div>`;
+      else opens = gap && /^\d{4}-\d\d-\d\d$/.test(done[k]) ? addDays(done[k], gap) : '';
+      return `<div class="entry lesson ${can || is ? '' : 'wait'}" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px"><button class="tick sm" data-act="lessonDone" data-k="${k}" aria-pressed="${is}" aria-label="Done" ${can || is ? '' : 'disabled'}>${ic('check')}</button><span style="min-width:0"><b style="display:block">${i + 1}. ${esc(v.t)}</b><small class="muted" style="white-space:normal">${can || is ? esc(v.note || '') : due && i && done[lessonKey(g.list[i - 1])] ? 'Opens ' + inDate(due) : 'After the one before'}</small></span>${v.url && (can || is) ? `<a class="btn sm ghost" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : '<span></span>'}</div>`;
     })
     .join('')}</section>`;
 }
@@ -472,7 +481,8 @@ function lessonCounts() {
     out = {};
   for (const v of all)
     if (COURSE_RE.test(v.f || '')) {
-      const o = (out[v.f.replace(COURSE_RE, '').slice(0, 60)] = out[v.f.replace(COURSE_RE, '').slice(0, 60)] || [0, 0]);
+      const nm = courseName(v.f).slice(0, 60),
+        o = (out[nm] = out[nm] || [0, 0]);
       o[1]++;
       if ((P.lessons || {})[lessonKey(v)]) o[0]++;
     }
@@ -481,7 +491,7 @@ function lessonCounts() {
 function cvCourses(c) {
   const rows = Object.entries(c.less || {});
   return rows.length
-    ? `<section class="card stack" id="cvCourses"><h2>Courses</h2>${rows.map(([n, [d, of]]) => `<div><div class="between small"><span>${esc(n)}</span><b class="tn">${d} of ${of} lessons</b></div><div class="bar ${d === of ? 'good' : ''}" style="margin-top:4px"><i style="width:${of ? Math.round((d / of) * 100) : 0}%"></i></div></div>`).join('')}<p class="tiny muted">You see how far along they are. Name a folder in your vault "Course: ..." and its lines become lessons done in order.</p></section>`
+    ? `<section class="card stack" id="cvCourses"><h2>Courses</h2>${rows.map(([n, [d, of]]) => `<div><div class="between small"><span>${esc(n)}</span><b class="tn">${d} of ${of} lessons</b></div><div class="bar ${d === of ? 'good' : ''}" style="margin-top:4px"><i style="width:${of ? Math.round((d / of) * 100) : 0}%"></i></div></div>`).join('')}<p class="tiny muted">You see how far along they are. Name a folder in your vault "Course: ..." and its lines become lessons done in order. End the name with ", one a day" or ", one a week" to release them at that pace.</p></section>`
     : '';
 }
 

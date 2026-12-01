@@ -517,6 +517,35 @@ export function coachingApi(client, userId) {
       }
       return out;
     },
+    /* ----- times for a call ----- */
+    /** Coach: the times they have put up, from yesterday on, with the link that took each. */
+    async slots() {
+      const { data, error } = await client
+        .from('coach_slots')
+        .select('id, starts_at, mins, label, link_id')
+        .gte('starts_at', new Date(Date.now() - 864e5).toISOString())
+        .order('starts_at')
+        .limit(400);
+      if (error) fail(error);
+      return data;
+    },
+    /** Coach: put up times. A time already up is left as it is. */
+    async slotAdd(rows) {
+      const { error } = await client
+        .from('coach_slots')
+        .upsert(rows, { onConflict: 'coach_id,starts_at', ignoreDuplicates: true });
+      if (error) fail(error);
+    },
+    async slotDel(id) {
+      const { error } = await client.from('coach_slots').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    /** Client: their coach's open times and the ones they hold: [{ id, starts_at, mins, label, mine }]. */
+    slotsFor: linkId => rpc('coach_slots_for', { p_link: linkId }),
+    /** Client: take an open time. False when someone else got there first. */
+    slotBook: (slot, linkId) => rpc('coach_slot_book', { p_slot: slot, p_link: linkId }),
+    /** Either: give a booked time back. */
+    slotFree: slot => rpc('coach_slot_free', { p_slot: slot }),
     /* ----- check-ins ----- */
     /** Client: send this week's check-in. Returns its id. */
     checkinSend: (week, answers, figures, kind = 'checkin', title = '') =>

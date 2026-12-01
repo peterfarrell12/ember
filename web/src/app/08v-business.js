@@ -355,6 +355,24 @@ function coAgenda() {
   const out = [],
     tk = today(),
     end = addDays(tk, 13);
+  // calls booked into the times the coach put up
+  if (coachingOn() && Store.durable) {
+    if (!SL.list) slotsLoad();
+    for (const x of SL.list || []) {
+      const w = slotWhen(x.starts_at),
+        c = x.link_id && clientList().find(k => k.link === x.link_id);
+      if (c && w.d >= tk && w.d <= end)
+        out.push({
+          d: w.d,
+          tm: w.tm,
+          icon: 'clock',
+          t: (x.label || 'Call') + ' with ' + c.name.split(' ')[0],
+          s: 'Booked by them, ' + x.mins + ' min',
+          id: c.id,
+          tab: 'cal',
+        });
+    }
+  }
   for (const c of clientList()) {
     if (c.kind === 'me' || coArchived(c)) continue;
     const rec = coMeta(c.id),
@@ -427,3 +445,238 @@ function coAgendaCard() {
     })
     .join('')}</section>`;
 }
+
+/* ---------- times for a call: the coach puts them up, a client books one ----------
+   The coach's own list (coach_slots). A client never reads it: their app asks for the open times of their own
+   coach and the ones they hold. Booking is one statement on the server, so a time cannot be taken twice. */
+const SL = { list: null, busy: false };
+const slotWhen = iso => {
+  const d = new Date(iso);
+  return { d: dkey(d), tm: pad(d.getHours()) + ':' + pad(d.getMinutes()) };
+};
+const slotWords = x => {
+  const w = slotWhen(x.starts_at);
+  return shortDate(w.d) + ' at ' + w.tm;
+};
+async function slotsLoad() {
+  if (SL.busy || !Store.durable) return;
+  SL.busy = true;
+  try {
+    SL.list = await (await cgApi()).slots();
+  } catch (e) {
+    SL.list = SL.list || [];
+  }
+  SL.busy = false;
+  if ($('#slBody')) $('#slBody').innerHTML = coSlotsHtml();
+  if (isCoach() && (!sheets.length || $('#slBody'))) render(); // the fortnight ahead, behind the sheet, shows a booking
+}
+function coSlotsHtml() {
+  const list = (SL.list || []).filter(x => Date.parse(x.starts_at) > Date.now() - 36e5),
+    who = id => (clientList().find(c => c.link === id) || {}).name;
+  let last = '';
+  return `<div class="card stack"><b>Put up a time</b><div class="grid2"><label class="f">Day<input class="inp" type="date" id="slD" min="${today()}" value="${addDays(today(), 1)}"></label><label class="f">Time<input class="inp" type="time" id="slT" value="18:00"></label></div>
+      <div class="grid2"><label class="f">Length<select class="inp" id="slM">${[15, 20, 30, 45, 60].map(m => `<option value="${m}" ${m === 30 ? 'selected' : ''}>${m} minutes</option>`).join('')}</select></label><label class="f">Each week for<select class="inp" id="slW">${[1, 2, 4, 8, 12].map(n => `<option value="${n}">${n === 1 ? 'Just this once' : n + ' weeks'}</option>`).join('')}</select></label></div>
+      <label class="f">What it is, optional<input class="inp" id="slL" maxlength="40" placeholder="Check-in call" autocomplete="off"></label><button class="btn" data-act="slotAdd">Put it up</button></div>
+    ${
+      SL.list === null
+        ? `<div class="busy"><div class="spinner"></div>Loading your times</div>`
+        : list.length
+          ? `<div class="card" style="padding:4px 14px" id="slList">${list
+              .map(x => {
+                const w = slotWhen(x.starts_at),
+                  head =
+                    w.d !== last
+                      ? `<div class="tiny muted" style="padding:10px 0 2px;font-weight:700">${longDate(w.d)}</div>`
+                      : '';
+                last = w.d;
+                return `${head}<div class="between small" style="padding:8px 0;border-top:1px solid var(--line)"><span><b class="tn">${w.tm}</b> · ${x.mins} min${x.label ? ' · ' + esc(x.label) : ''}</span><span class="row" style="gap:8px">${x.link_id ? `<span class="pill good">${esc(who(x.link_id) || 'Booked')}</span>` : `<span class="pill">Open</span>`}<button class="icon-btn" data-act="slotDel" data-id="${x.id}" aria-label="Take this time down">${ic('x')}</button></span></div>`;
+              })
+              .join('')}</div>`
+          : `<p class="empty">No times up yet. Put some up and your clients can book a call from their Coach space.</p>`
+    }
+    ${list.some(x => x.link_id) ? `<button class="btn ghost" data-act="slotsIcs">${ic('cal')} Save booked calls to your calendar</button>` : ''}
+    <p class="tiny muted">Times are shown in each person's own time zone. Your clients see only the times that are still open and the ones they hold themselves, never who else has booked. Taking down a booked time removes it for the client too, so tell them first.</p>`;
+}
+A.coSlots = () => {
+  if (!coachingOn() || !Store.durable) return toast('Booking works between real accounts, signed in.');
+  openSheet(`${sh('Times you are free for calls')}<div class="sheet-b" id="slBody">${coSlotsHtml()}</div>`, true);
+  slotsLoad();
+};
+A.slotAdd = async () => {
+  const d = $('#slD').value,
+    t = $('#slT').value,
+    mins = +$('#slM').value || 30,
+    weeks = +$('#slW').value || 1,
+    label = ($('#slL').value || '').trim().slice(0, 40);
+  if (!/^\d{4}-\d\d-\d\d$/.test(d) || !/^\d\d:\d\d$/.test(t)) return toast('Pick a day and a time.');
+  const rows = [];
+  for (let i = 0; i < weeks; i++) {
+    const at = new Date(addDays(d, 7 * i) + 'T' + t + ':00');
+    if (at.getTime() > Date.now() && at.getTime() < Date.now() + 91 * 864e5)
+      rows.push({ starts_at: at.toISOString(), mins, label });
+  }
+  if (!rows.length) return toast('That time has passed, or is more than three months away.');
+  try {
+    await (await cgApi()).slotAdd(rows);
+  } catch (e) {
+    return toast(cgWhy(e));
+  }
+  toast(rows.length === 1 ? 'It is up. Your clients can book it.' : rows.length + ' times are up.', 'good');
+  SL.list = null;
+  slotsLoad();
+};
+A.slotDel = async ({ id }) => {
+  const x = (SL.list || []).find(s => s.id === id);
+  if (!x) return;
+  try {
+    await (await cgApi()).slotDel(id);
+  } catch (e) {
+    return toast(cgWhy(e));
+  }
+  SL.list = SL.list.filter(s => s.id !== id);
+  $('#slBody').innerHTML = coSlotsHtml();
+  toast(x.link_id ? 'Taken down. It is gone from their Coach space too.' : 'Taken down.');
+};
+/* the booked calls as a calendar file, for the coach's own calendar: a file to open, not a feed that updates */
+A.slotsIcs = () => {
+  const booked = (SL.list || []).filter(x => x.link_id && Date.parse(x.starts_at) > Date.now());
+  if (!booked.length) return toast('No calls are booked yet.');
+  const stamp = t => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''),
+    who = id => (clientList().find(c => c.link === id) || {}).name || 'a client',
+    text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ember//Calls//EN']
+      .concat(
+        booked.flatMap(x => [
+          'BEGIN:VEVENT',
+          'UID:' + x.id + '@ember',
+          'DTSTAMP:' + stamp(Date.now()),
+          'DTSTART:' + stamp(x.starts_at),
+          'DTEND:' + stamp(Date.parse(x.starts_at) + x.mins * 60000),
+          'SUMMARY:' + ((x.label || 'Call') + ' with ' + who(x.link_id)).replace(/[\\;,]/g, ' '),
+          'END:VEVENT',
+        ]),
+        ['END:VCALENDAR'],
+      )
+      .join('\r\n'),
+    a = document.createElement('a');
+  a.href = URL.createObjectURL(new File([text], 'ember-calls.ics', { type: 'text/calendar' }));
+  a.download = 'ember-calls.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(
+    booked.length +
+      (booked.length === 1 ? ' call' : ' calls') +
+      ' saved as ember-calls.ics. Open it to add them to your calendar.',
+  );
+};
+/* on a client's calendar section: the calls they have booked */
+function slotsOfClient(c) {
+  if (!c.link || !Store.durable) return '';
+  if (!SL.list) slotsLoad();
+  const mine = (SL.list || []).filter(x => x.link_id === c.link && Date.parse(x.starts_at) > Date.now());
+  return `<div id="slClient">${mine.map(x => `<div class="between small"><span>${esc(x.label || 'Call')}, ${slotWords(x)}, ${x.mins} min</span><span class="pill good">Booked by them</span></div>`).join('')}<button class="link small" data-act="coSlots" style="align-self:flex-start">Times you are free for calls</button></div>`;
+}
+
+/* the client: book one of the coach's open times, from the Coach space */
+async function cgSlotsLoad() {
+  if (CG.slotsBusy || !coached() || !Store.durable) return;
+  CG.slotsBusy = true;
+  try {
+    CG.slots = (await (await cgApi()).slotsFor(CG.coach.id)) || [];
+  } catch (e) {
+    CG.slots = CG.slots || [];
+  }
+  CG.slotsBusy = false;
+  CG.slotsAt = Date.now();
+  coachSpaceRedraw();
+}
+function cgSlotsBlock() {
+  if (!coached() || !Store.durable) return '';
+  if (!CG.slots || Date.now() - (CG.slotsAt || 0) > 60000) cgSlotsLoad();
+  const all = (CG.slots || []).filter(x => Date.parse(x.starts_at) > Date.now()),
+    mine = all.filter(x => x.mine),
+    open = all.filter(x => !x.mine);
+  if (!all.length) return '';
+  const days = [...new Set(open.map(x => slotWhen(x.starts_at).d))].slice(0, CG.slotsAll ? 30 : 4);
+  return `<div class="grp">A call with ${esc(CG.coach.coach_name)}</div><section class="card stack" id="cgSlots">${mine
+    .map(
+      x =>
+        `<div class="between"><span><b>${slotWords(x)}</b><small class="muted" style="display:block">${esc(x.label || 'Call')}, ${x.mins} minutes. It is in your calendar.</small></span><button class="btn sm ghost" data-act="slotCancel" data-id="${x.id}">Cancel</button></div>`,
+    )
+    .join('')}${
+    open.length
+      ? `${mine.length ? '<hr class="hr">' : ''}<div class="small muted">${mine.length ? 'Other times that are open' : 'Pick a time that suits you'}</div>${days
+          .map(
+            d =>
+              `<div><div class="tiny muted" style="font-weight:700;margin-bottom:6px">${longDate(d)}</div><div class="chips">${open
+                .filter(x => slotWhen(x.starts_at).d === d)
+                .map(
+                  x =>
+                    `<button class="chip-b" data-act="slotBook" data-id="${x.id}">${slotWhen(x.starts_at).tm}<small class="muted"> ${x.mins} min</small></button>`,
+                )
+                .join('')}</div></div>`,
+          )
+          .join(
+            '',
+          )}${!CG.slotsAll && new Set(open.map(x => slotWhen(x.starts_at).d)).size > 4 ? `<button class="link small" data-act="slotsMore" style="align-self:flex-start">More days</button>` : ''}`
+      : ''
+  }<p class="tiny muted">Times are in your own time zone.</p></section>`;
+}
+A.slotsMore = () => {
+  CG.slotsAll = true;
+  coachSpaceRedraw();
+};
+A.slotBook = async ({ id }) => {
+  const x = (CG.slots || []).find(s => s.id === id);
+  if (!x) return;
+  let ok = false;
+  try {
+    ok = await (await cgApi()).slotBook(id, CG.coach.id);
+  } catch (e) {
+    return toast(
+      /too_many/.test(String(e && e.message)) ? 'You hold four times already. Cancel one to book another.' : cgWhy(e),
+    );
+  }
+  if (!ok) {
+    toast('That time has just been taken. Pick another.');
+    return cgSlotsLoad();
+  }
+  x.mine = true;
+  const w = slotWhen(x.starts_at),
+    pl = plan();
+  pl.ev = pl.ev
+    .filter(e => e.id !== 'sl' + id)
+    .concat([
+      {
+        id: 'sl' + id,
+        k: 'appt',
+        t: (x.label || 'Call') + ' with ' + CG.coach.coach_name,
+        tm: w.tm,
+        min: x.mins,
+        wd: null,
+        d: w.d,
+      },
+    ]);
+  saveProfile();
+  coachSpaceRedraw();
+  toast('Booked for ' + slotWords(x) + '. It is in your calendar.', 'good');
+  cgSendMsg(CG.coach.id, 'Booked a call: ' + longDate(w.d) + ' at ' + w.tm + '.').catch(() => {});
+};
+A.slotCancel = async ({ id }) => {
+  const x = (CG.slots || []).find(s => s.id === id);
+  if (!x) return;
+  try {
+    await (await cgApi()).slotFree(id);
+  } catch (e) {
+    return toast(cgWhy(e));
+  }
+  x.mine = false;
+  const w = slotWhen(x.starts_at),
+    pl = plan();
+  pl.ev = pl.ev.filter(e => e.id !== 'sl' + id);
+  saveProfile();
+  coachSpaceRedraw();
+  toast('Cancelled. The time is open again.');
+  cgSendMsg(CG.coach.id, 'Cancelled the call on ' + longDate(w.d) + ' at ' + w.tm + '.').catch(() => {});
+};

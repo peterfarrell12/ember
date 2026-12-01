@@ -45,6 +45,7 @@ function coSidebar() {
     ${tool('coRules', 'bolt', 'Automations')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
+    ${tool('coSlots', 'clock', 'Times for calls')}
     ${tool('coLeads', 'users', 'Leads')}
     ${tool('coExport', 'book', 'Export your work')}
     ${PAY.srv && PAY.srv.set_up ? tool('payHome', 'card', 'Payments') : ''}`
@@ -259,6 +260,44 @@ function cdTableBody() {
     })
     .join('');
 }
+/* the fortnight: everyone on one screen, a row a client and a square a day. Food against target where it is
+   shared, a dot for a session; a client tracked by hand has sessions only. Read from what is already here. */
+function cdHeat(all) {
+  const tk = today(),
+    keys = Array.from({ length: 14 }, (_, i) => addDays(tk, i - 13)),
+    rows = (all ? clientList().map(c => ({ c })) : cdRows()).filter(
+      x => x.c.kind !== 'me' && (all ? !coArchived(x.c) : true),
+    );
+  if (!rows.length) return `<section class="card"><p class="empty">No client matches that.</p></section>`;
+  return `<section class="card ctab-w" id="cdHeat"><table class="ctab heat"><thead><tr><th>Client</th>${keys.map(k => `<th class="hd${wdOf(k) === 0 ? ' mon' : ''}">${WD[wdOf(k)].slice(0, 1)}<small>${pdate(k).getDate()}</small></th>`).join('')}<th>Food</th><th>Sessions</th></tr></thead><tbody>${rows
+    .map(({ c }) => {
+      const D = cvData(c),
+        food = D.shares('food') && !D.own,
+        train = D.shares('training'),
+        tg = (D.t || {}).k;
+      let nf = 0,
+        nt = 0;
+      const cells = keys
+        .map(k => {
+          const h = D.hist[k],
+            on = food && h && h.n > 0 && !h.im,
+            tr = train && D.sess.some(s => s.d === k && s.kind !== 'rehab');
+          if (on) nf++;
+          if (tr) nt++;
+          return `<td class="hc${wdOf(k) === 0 ? ' mon' : ''}"><i class="${!food ? 'ns' : on ? cvNear(h.k, tg) : 'none'}${tr ? ' tr' : ''}" title="${shortDate(k)}: ${!food ? 'food not shown' : on ? fmt(h.k) + ' kcal' : 'nothing logged'}${tr ? ', trained' : ''}"></i></td>`;
+        })
+        .join('');
+      return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}"><td><b class="ell" style="display:block;max-width:180px">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}</td>${cells}<td class="tn">${food ? nf + ' of 14' : '<span class="muted">' + (D.own ? 'By hand' : 'Not shared') + '</span>'}</td><td class="tn">${train ? nt : '<span class="muted">Not shared</span>'}</td></tr>`;
+    })
+    .join('')}</tbody></table>
+    <div class="row tiny muted" style="gap:12px;flex-wrap:wrap;padding:10px 14px"><span class="row" style="gap:5px"><i class="ag-k in"></i>Within 10% of target</span><span class="row" style="gap:5px"><i class="ag-k under"></i>Under</span><span class="row" style="gap:5px"><i class="ag-k over"></i>Over</span><span class="row" style="gap:5px"><i class="ag-k none"></i>Not logged</span><span class="row" style="gap:5px"><i class="ag-k tr"></i>A dot is a session</span></div></section>`;
+}
+/* the same on a phone, from the clients list */
+A.coHeat = () =>
+  openSheet(
+    `${sh('The fortnight')}<div class="sheet-b"><div style="overflow-x:auto">${cdHeat(true)}</div><p class="tiny muted">Everyone's last 14 days. Tap a row to open the client.</p></div>`,
+    true,
+  );
 /* the board: every client in the column their state puts them in, worked out, not dragged */
 const CD_STAGES = [
   ['lead', 'Invited and applied'],
@@ -336,8 +375,9 @@ function coClientsDesk() {
       [
         ['t', 'Table'],
         ['b', 'Board'],
+        ['h', 'Fortnight'],
       ],
-      CD.board ? 'b' : 't',
+      CD.heat ? 'h' : CD.board ? 'b' : 't',
     )}<button class="btn sm ember" data-act="coAdd">${ic('plus')} Add a client</button>`,
   )}
   <div id="cdBarAt">${cdViewsBar()}</div><div id="cdBulkAt">${bulkBar()}</div>
@@ -346,9 +386,11 @@ function coClientsDesk() {
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you: a figure they do not share shows as not shared.' : 'Everyone you add here is tracked by you.'}</p>`;
 }
 const cdMain = () =>
-  CD.board
-    ? cdBoard()
-    : `<section class="card ctab-w"><table class="ctab"><thead><tr id="cdHead">${cdHeadCells()}</tr></thead><tbody id="cdBody">${cdTableBody()}</tbody></table></section>`;
+  CD.heat
+    ? cdHeat()
+    : CD.board
+      ? cdBoard()
+      : `<section class="card ctab-w"><table class="ctab"><thead><tr id="cdHead">${cdHeadCells()}</tr></thead><tbody id="cdBody">${cdTableBody()}</tbody></table></section>`;
 function cdHeadCells() {
   const th = (k, l, sortable) =>
     `<th aria-sort="${CD.s === k ? (CD.up ? 'ascending' : 'descending') : 'none'}">${sortable ? `<button class="th-b" data-act="cdSort" data-k="${k}">${l}${CD.s === k ? `<span aria-hidden="true">${CD.up ? ' ↑' : ' ↓'}</span>` : ''}</button>` : `<span class="th-b" style="cursor:default">${l}</span>`}</th>`;
@@ -387,6 +429,7 @@ SEG.cdF = v => {
 };
 SEG.cdB = v => {
   CD.board = v === 'b';
+  CD.heat = v === 'h';
   cdRedrawRows();
 };
 A.cdTag = ({ t }) => {

@@ -565,7 +565,7 @@ function cgCallsCard(c) {
           })
           .join('')
       : `<p class="small muted">Suggest a call, a review or an event. It goes into their calendar only if they accept.</p>`
-  }</section>`;
+  }${slotsOfClient(c)}</section>`;
 }
 function cgStepsCard(c) {
   if (!cgLinked(c)) return '';
@@ -769,7 +769,7 @@ function vaultHtml(co) {
 A.coVault = () => {
   const cur = (CO.vault && CO.vault.list) || [];
   openSheet(
-    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder. Call a folder "Course: ..." and its lines become lessons your clients do in order, and you see how far along each one is.</p>
+    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder. Call a folder "Course: ..." and its lines become lessons your clients do in order, and you see how far along each one is. End the name with ", one a day" or ", one a week" and each lesson opens that long after the one before is done.</p>
     <label class="f">Items<textarea class="inp" id="vtT" rows="11" maxlength="6000" placeholder="# Start here&#10;Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(vaultText(cur))}</textarea></label>
     <p class="tiny muted">Every client you have, and each new one, sees these in their Coach space. Videos and files stay where you host them; Ember keeps the link.</p></div><div class="sheet-f"><button class="btn" data-act="coVaultSave">Save and share</button></div>`,
     true,
@@ -1032,6 +1032,7 @@ function coachSpaceHtml() {
     `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat">${ic('chat')}<span class="grow" style="min-width:0"><b>Messages${un ? ' · ' + un + ' new' : ''}</b><small class="ell" style="display:block">${lastMsg ? esc(lastMsg.t.slice(0, 70)) : 'Ask ' + who + ' anything about your plan'}</small></span>${ic('chev-r')}</button>`,
   );
   out.push(payCoachSpace());
+  out.push(cgSlotsBlock()); // a call to book, or one already booked: near the top, since it has a time on it
   if (co.phases && co.phases.list && co.phases.list.length) {
     const now = phaseNow(co.phases);
     out.push(
