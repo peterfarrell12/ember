@@ -37,6 +37,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Ember uses the camera to scan barcodes and to photograph meals, labels and your progress.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Ember reads your steps, workouts, weight, sleep and heart rate from Apple Health so your day is filled in without typing.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Ember saves the calories and water you log, and your weigh-ins, to Apple Health so your other apps can see them.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ember uses the microphone so you can describe a meal or talk to the assistant.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

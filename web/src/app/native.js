@@ -8,6 +8,12 @@ export const isNative = () => {
   return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform());
 };
 
+/** 'ios', 'android' or 'web'. */
+export const nativePlatform = () => {
+  const c = /** @type {any} */ (globalThis).Capacitor;
+  return isNative() && typeof c.getPlatform === 'function' ? String(c.getPlatform()) : 'web';
+};
+
 /** Where an emailed sign-in link should land so that it opens the app instead of a browser tab. */
 export const NATIVE_SIGNIN_URL = 'ie.ember.app://signin';
 

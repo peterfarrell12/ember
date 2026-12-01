@@ -17,6 +17,7 @@
     "test:scanner": "vite build --logLevel error && node test/browser/scanner.e2e.mjs",
     "test:onboarding": "vite build --logLevel error && node test/browser/onboarding.e2e.mjs",
     "test:voice": "vite build --logLevel error && node test/browser/voice.e2e.mjs",
+    "test:health": "vite build --logLevel error && node test/browser/health.e2e.mjs",
     "native:assets": "capacitor-assets generate --ios --android --iconBackgroundColor \"#0f3d2e\" --iconBackgroundColorDark \"#0f3d2e\" --splashBackgroundColor \"#0f3d2e\" --splashBackgroundColorDark \"#0f3d2e\"",
     "native:sync": "vite build && cap sync"
   },
@@ -42,6 +43,7 @@
     "@capacitor/keyboard": "8.0.6",
     "@capacitor/local-notifications": "8.3.1",
     "@capacitor/status-bar": "8.0.4",
+    "@capgo/capacitor-health": "8.13.0",
     "@capgo/capacitor-speech-recognition": "8.6.0",
     "@supabase/supabase-js": "2.119.2",
     "@zxing/library": "0.21.3",

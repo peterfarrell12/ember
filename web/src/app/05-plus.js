@@ -855,6 +855,32 @@ async function adCall(tool, input) {
   return r.payload !== undefined ? r.payload : (r.content || []).map(c => c.text || '').join('\n');
 }
 const isData = v => v && typeof v === 'object';
+/* What a device, or Apple Health, says about each day goes onto that day's line: steps, energy, sleep and
+   the rest. The same for every source. Returns how many days gained something. */
+function applyDeviceDays(days, end) {
+  let nd = 0;
+  for (const d of days) {
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.date || '') || d.date > end) continue;
+    const h = P.hist[d.date] || (P.hist[d.date] = { k: 0, p: 0, c: 0, f: 0, n: 0 });
+    let any = false;
+    for (const [from, to, dp] of [
+      ['steps', 'st', 0],
+      ['activeKcal', 'ab', 0],
+      ['burnKcal', 'bk', 0],
+      ['recovery', 'rd', 0],
+      ['sleepHours', 'sl', 1],
+      ['hrvMs', 'hv', 0],
+      ['restingHr', 'rh', 0],
+      ['strain', 'sn', 1],
+    ])
+      if (d[from] > 0) {
+        h[to] = dp ? r1(d[from]) : r0(d[from]);
+        any = true;
+      }
+    if (any) nd++;
+  }
+  return nd;
+}
 A.adSync = async () => {
   if (!sheets.length || !$('#adOut')) A.openConnections();
   const out = h => {
@@ -893,45 +919,7 @@ A.adSync = async () => {
     );
     const days = Array.isArray(r && r.days) ? r.days : [],
       wk = Array.isArray(r && r.workouts) ? r.workouts : [];
-    let nd = 0;
-    for (const d of days) {
-      if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.date || '') || d.date > end) continue;
-      const h = P.hist[d.date] || (P.hist[d.date] = { k: 0, p: 0, c: 0, f: 0, n: 0 });
-      let any = false;
-      if (d.steps > 0) {
-        h.st = r0(d.steps);
-        any = true;
-      }
-      if (d.activeKcal > 0) {
-        h.ab = r0(d.activeKcal);
-        any = true;
-      }
-      if (d.burnKcal > 0) {
-        h.bk = r0(d.burnKcal);
-        any = true;
-      }
-      if (d.recovery > 0) {
-        h.rd = r0(d.recovery);
-        any = true;
-      }
-      if (d.sleepHours > 0) {
-        h.sl = r1(d.sleepHours);
-        any = true;
-      }
-      if (d.hrvMs > 0) {
-        h.hv = r0(d.hrvMs);
-        any = true;
-      }
-      if (d.restingHr > 0) {
-        h.rh = r0(d.restingHr);
-        any = true;
-      }
-      if (d.strain > 0) {
-        h.sn = r1(d.strain);
-        any = true;
-      }
-      if (any) nd++;
-    }
+    const nd = applyDeviceDays(days, end);
     const nw = addWeights(days.filter(d => d && d.weightKg > 0).map(d => ({ d: d.date, kg: d.weightKg })));
     const nx = await addWorkouts(
       wk.filter(w => w && w.date).map(w => ({ d: w.date, n: w.name, min: w.minutes, k: w.kcal, km: w.km })),
@@ -955,7 +943,7 @@ A.adSync = async () => {
 };
 A.openConnections = () => {
   openSheet(
-    `${sh(AI.mcp ? 'Connections and import' : 'Import')}<div class="sheet-b">
+    `${sh(AI.mcp || hkHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}
     <div class="card stack${AI.mcp ? '' : ' hide'}"><div class="between"><h2>Apple Health, Garmin, WHOOP</h2>${P.ad ? `<span class="pill good">Synced ${niceDate(P.ad.at.slice(0, 10))}</span>` : ''}</div>
       <p class="small muted">Through your athletedata connector. Ember pulls the last 14 days of workouts, weigh-ins, steps and energy burned, and counts a session once even if two devices recorded it. Strava sessions arrive the same way once Strava is linked in athletedata.</p>
       <button class="btn" data-act="adSync">${ic('pulse')} Sync devices</button><div id="adOut"></div></div>

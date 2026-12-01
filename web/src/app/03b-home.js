@@ -322,7 +322,7 @@ function viewToday() {
   ${bodyCard(S.date)}
   ${isToday && myUnread() ? msgStrip() : ''}
   ${planStrip(S.date)}
-  ${cgOfferCard()}${cgCheckinCard()}${habitsCard()}${weekReviewCard()}
+  ${cgOfferCard()}${cgCheckinCard()}${habitsCard()}${hkNudge()}${weekReviewCard()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}

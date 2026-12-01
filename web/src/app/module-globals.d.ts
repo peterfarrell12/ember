@@ -19,6 +19,7 @@ import * as m16 from './recipe-server.js';
 import * as m17 from './native-dictation.js';
 import * as m18 from './coaching.js';
 import * as m19 from './onboarding.js';
+import * as m20 from './health.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -85,6 +86,7 @@ declare global {
   const describeError: typeof m10.describeError;
   const reportErrors: typeof m10.reportErrors;
   const isNative: typeof m11.isNative;
+  const nativePlatform: typeof m11.nativePlatform;
   const NATIVE_SIGNIN_URL: typeof m11.NATIVE_SIGNIN_URL;
   const tokensFrom: typeof m11.tokensFrom;
   const nativeStart: typeof m11.nativeStart;
@@ -126,4 +128,11 @@ declare global {
   const TRAIN_FOR: typeof m19.TRAIN_FOR;
   const TRAIN_KIT: typeof m19.TRAIN_KIT;
   const rankTemplates: typeof m19.rankTemplates;
+  const OWN_SOURCE: typeof m20.OWN_SOURCE;
+  const HEALTH_READ: typeof m20.HEALTH_READ;
+  const HEALTH_WRITE: typeof m20.HEALTH_WRITE;
+  const dayOf: typeof m20.dayOf;
+  const sleepByDay: typeof m20.sleepByDay;
+  const workoutName: typeof m20.workoutName;
+  const appleHealth: typeof m20.appleHealth;
 }

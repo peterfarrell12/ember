@@ -31,6 +31,7 @@ export const MODULES = [
   'native-dictation.js',
   'coaching.js',
   'onboarding.js',
+  'health.js',
 ];
 
 export const numbered = dir =>

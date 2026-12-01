@@ -9,6 +9,18 @@ const config: CapacitorConfig = {
   plugins: {
     Keyboard: { resize: 'body' }, // the page shrinks above the keyboard, so sheets and their buttons stay in view
   },
+  android: {
+    // Apple Health is iPhone only for now. The health plugin's Android half (Health Connect) needs a newer
+    // minimum Android version than the app has and adds a long list of health permissions to the Play
+    // listing, so it is left out of the Android build until that is decided on purpose.
+    includePlugins: [
+      '@capacitor/app',
+      '@capacitor/keyboard',
+      '@capacitor/local-notifications',
+      '@capacitor/status-bar',
+      '@capgo/capacitor-speech-recognition',
+    ],
+  },
 };
 
 export default config;
