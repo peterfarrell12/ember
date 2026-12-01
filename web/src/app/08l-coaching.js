@@ -242,6 +242,7 @@ function cgOffers(a, seen) {
 const tgWords = t =>
   [
     fmt(t.k) + ' kcal a day',
+    t.kT ? fmt(t.kT) + ' kcal on training days' : '',
     t.p ? t.p + ' g protein' : '',
     t.c ? t.c + ' g carbohydrate' : '',
     t.f ? t.f + ' g fat' : '',
@@ -326,6 +327,8 @@ function cgAnswer(k, yes) {
     if (o.w) P.t.w = o.w;
     if (o.fi) P.t.fi = o.fi;
     else delete P.t.fi;
+    if (o.kT) P.t.kT = o.kT;
+    else delete P.t.kT;
   }
   delete P.offer[k];
   P.offerResp = { ...(P.offerResp || {}), [k]: { v: o.v, yes: !!yes, d: today() } };

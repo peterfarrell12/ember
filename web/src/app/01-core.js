@@ -485,7 +485,10 @@ function totals(d) {
   for (const x of d.x) t.ex += x.k || 0;
   return t;
 }
-const budget = d => P.t.k + (P.exAdd ? totals(d).ex : 0);
+/* A coach can set different calories for training days: a day with a programme session planned, or one trained. */
+const trainDay = d => !!(P.t.kT && d && (d.x.some(x => x.tr === 'train') || trainPlanned(d.date)));
+const dayKcal = d => (trainDay(d) ? P.t.kT : P.t.k);
+const budget = d => dayKcal(d) + (P.exAdd ? totals(d).ex : 0);
 function zone(d) {
   const b = budget(d);
   const [lo, hi] = P.goal === 'gain' ? [0.95, 1.1] : P.goal === 'keep' ? [0.92, 1.08] : [0.9, 1.05];

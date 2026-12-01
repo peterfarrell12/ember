@@ -1,0 +1,409 @@
+/* ================= coaching depth (upgrade plan, phase 3) =================
+   What a coach reads out of the diary and the training log, and a few things that save them typing.
+   Everything a coach sees here is worked out from the copy a client shares and their weekly summaries, by
+   cvData; anything worked out rather than measured is marked Estimate and is never applied by itself. */
+
+/* ---------- nutrition: what the diary says ---------- */
+const cvWeeksOf = c => (c.kind === 'live' && c.link && !c.paused ? (CG.wk || {})[c.link] || null : null);
+const cvFloor = c => kcalFloor((c.view && c.view.profile && c.view.profile.sex) || 'f');
+/* low intake or fast loss, for the coach to raise: general guidance, never a diagnosis */
+function cvIntakeFlags(c) {
+  const weeks = cvWeeksOf(c);
+  return weeks ? intakeFlags({ weeks, thisWeek: ckWeek(), floor: cvFloor(c) }) : [];
+}
+function cvFlagsCard(c) {
+  const fl = cvIntakeFlags(c);
+  return fl.length
+    ? `<div class="banner wide" id="cvFlags" style="background:var(--ember-soft)">${ic('alert')}<span>${fl.map(esc).join('. ')}. Worth a conversation before anything else changes. This is general guidance, not a diagnosis: a GP or a registered dietitian is the person for anything medical.</span></div>`
+    : '';
+}
+/* what holds their weight level, from weeks of intake and weight: for the coach, marked as an estimate */
+function cvMaintCard(c, D) {
+  const weeks = cvWeeksOf(c),
+    m = weeks && D.shares('food') && D.shares('weight') ? maintenance({ weeks, thisWeek: ckWeek() }) : null;
+  if (!m) return '';
+  const tg = (D.t || {}).k,
+    gap = tg ? tg - m.kcal : 0,
+    rate = Math.round(((Math.abs(gap) * 7) / 7700) * 10) / 10;
+  return `<section class="card stack" id="cvMaint"><div class="between"><h2>Maintenance</h2>${srcBadge('AI')}</div><div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${fmt(m.kcal)}</span><span class="muted small">kcal a day would hold their weight level</span></div>
+    <p class="small">Over ${m.weeks} logged weeks they ate about ${fmt(m.intake)} kcal a day and their weekly average went from ${m.from} kg to ${m.to} kg.${tg && Math.abs(gap) >= 50 ? ` Their target of ${fmt(tg)} is ${fmt(Math.abs(gap))} ${gap < 0 ? 'under' : 'over'} that, which works out at about ${rate} kg a week ${gap < 0 ? 'down' : 'up'}.` : tg ? ' Their target is about level with it.' : ''}</p>
+    <p class="tiny muted">Worked out from what they logged and weighed, not measured, and only as good as the logging. It is yours to weigh up; nothing changes by itself.</p></section>`;
+}
+/* the fortnight of entries and eight weeks of days, read for patterns */
+function cvPatterns(c, D) {
+  if (!D.shares('food') || D.own) return '';
+  const days = Object.values(D.days).filter(d => (d.e || []).length),
+    es = days.flatMap(d => d.e);
+  if (days.length < 3) return '';
+  const kc = list => list.reduce((n, e) => n + (e.k || 0), 0),
+    total = kc(es) || 1,
+    byMeal = Object.keys(MEALS)
+      .map(m => [
+        MEALS[m],
+        kc(es.filter(e => e.m === m)),
+        es.filter(e => e.m === m).reduce((n, e) => n + (e.p || 0), 0),
+      ])
+      .filter(x => x[1] > 0),
+    guess = kc(es.filter(e => e.src === 'AI' || e.src === 'R')),
+    counts = {};
+  for (const e of es) counts[e.n] = (counts[e.n] || 0) + 1;
+  const top = Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+  // weekdays against the weekend, over the days logged in the last eight weeks
+  const hist = Object.entries(D.hist).filter(([k, h]) => h.n > 0 && !h.im && k >= addDays(today(), -56)),
+    avg = xs => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length / 10) * 10 : null),
+    wkd = avg(hist.filter(([k]) => wdOf(k) < 5).map(([, h]) => h.k)),
+    wke = avg(hist.filter(([k]) => wdOf(k) >= 5).map(([, h]) => h.k)),
+    row = (l, v) =>
+      `<div class="between small"><span class="muted">${l}</span><b style="text-align:right">${v}</b></div>`;
+  return `<section class="card stack" id="cvPatterns"><div class="between"><h2>Patterns</h2><span class="muted small">${days.length} days of entries</span></div>
+    ${wkd && wke ? row('Monday to Friday', fmt(wkd) + ' kcal a day') + row('Saturday and Sunday', fmt(wke) + ' kcal a day' + (Math.abs(wke - wkd) >= 150 ? `, ${fmt(Math.abs(wke - wkd))} ${wke > wkd ? 'more' : 'less'}` : '')) : ''}
+    <div><div class="tiny muted" style="margin-bottom:4px">Where the calories come from</div><div class="mbar">${byMeal.map(([l, k], i) => `<i class="m${i}" style="width:${Math.round((k / total) * 100)}%" title="${l}"></i>`).join('')}</div><div class="row tiny muted" style="gap:10px;flex-wrap:wrap;margin-top:6px">${byMeal.map(([l, k, p], i) => `<span class="row" style="gap:4px"><i class="ag-k m${i}"></i>${l} ${Math.round((k / total) * 100)}%, ${Math.round(p / days.length)} g protein a day</span>`).join('')}</div></div>
+    <div><div class="tiny muted" style="margin-bottom:4px">Logged most often</div>${top.map(([n, x]) => row(esc(n), x + ' time' + (x === 1 ? '' : 's'))).join('')}</div>
+    ${guess ? `<p class="tiny muted">${Math.round((guess / total) * 100)}% of the calories in these entries are marked Estimate or Recalled rather than read from a label or a food table.</p>` : `<p class="tiny muted">Every figure in these entries came from a label, a food table or was typed by hand.</p>`}</section>`;
+}
+
+/* ---------- a meal plan built from Ember's food list ---------- */
+let MPK = null; // which day of the plan a food is being added to
+/* a day's meals as typed, added up */
+function cmTotals(i) {
+  const items = ($('#cmD' + i).value || '').split('\n').map(mealLine).filter(Boolean),
+    el = $('#cmTot' + i),
+    k = items.reduce((n, x) => n + x.k, 0),
+    p = items.reduce((n, x) => n + x.p, 0),
+    tg = MPK && MPK.t;
+  if (el)
+    el.textContent = items.length
+      ? `${fmt(k)} kcal and ${p} g protein in ${items.length} meal${items.length === 1 ? '' : 's'}` +
+        (tg && tg.k ? `, against ${fmt(tg.k)} kcal${tg.p ? ' and ' + tg.p + ' g' : ''}` : '')
+      : '';
+}
+I.cmDay = el => cmTotals(+el.dataset.i);
+A.cmFood = ({ i }) => {
+  MPK = { ...(MPK || {}), day: +i, meal: 'b' };
+  openSheet(
+    `${sh('Add from the food list')}<div class="sheet-b"><input class="inp" id="cmQ" type="search" placeholder="Porridge, chicken breast, a brand" data-on="cmQ" autocomplete="off" aria-label="Search foods">${segHtml('cmMeal', Object.entries(MEALS), 'b')}<div class="list" id="cmRes"></div><p class="tiny muted">Figures from Ember's food data for a usual portion. You can change the line afterwards.</p></div>`,
+    true,
+  );
+  SEG.cmMeal = v => (MPK.meal = v);
+  $('#cmQ').focus();
+};
+I.cmQ = el => {
+  const q = el.value.trim(),
+    box = $('#cmRes');
+  // the same search as the Add sheet: the person's own foods, then everyday foods, then branded ones
+  const r = q.length < 2 ? { mine: [], gen: [], br: [] } : searchAll(q, 8);
+  MPK.rows = [...r.mine, ...r.gen, ...r.br].map(x => x.food).slice(0, 16);
+  box.innerHTML = MPK.rows
+    .map((f, i) => {
+      const a = defAmount(f),
+        pt = portion(f, a.g);
+      return `<button class="res" data-act="cmPick" data-i="${i}"><span class="n">${esc(f.n)}</span><span class="k tn">${fmt(pt.k)}<small> kcal</small></span><span class="s">${srcBadge(f.src)}<span class="ell">${esc([f.b, a.label, r0(pt.p) + ' g protein'].filter(Boolean).join(' · '))}</span></span></button>`;
+    })
+    .join('');
+};
+A.cmPick = ({ i }) => {
+  const f = MPK.rows[+i];
+  if (!f) return;
+  const a = defAmount(f),
+    pt = portion(f, a.g),
+    box = $('#cmD' + MPK.day),
+    line = `${MEALS[MPK.meal]}: ${f.n.replace(/[|:]/g, ' ')}${a.label ? ', ' + a.label.replace(/[|:]/g, ' ') : ''} | ${r0(pt.k)} | ${r0(pt.p)}`;
+  closeSheet();
+  box.value = (box.value.trim() ? box.value.replace(/\s*$/, '\n') : '') + line;
+  cmTotals(MPK.day);
+};
+/* the client: everything in their coach's plan as a list to shop from */
+A.csShop = () => {
+  const mp = (P.co || {}).mealplan;
+  if (!mp || !mp.days) return;
+  const names = [...new Set(mp.days.flatMap(d => d.items.map(x => x.n)))];
+  openSheet(
+    `${sh('Shopping list')}<div class="sheet-b"><p class="small muted">Everything in ${esc(mp.title || 'your meal plan')}, once each. Amounts are in the plan.</p><div class="list">${names.map(n => `<div class="res" style="cursor:default"><span class="n" style="white-space:normal">${esc(n)}</span></div>`).join('')}</div></div><div class="sheet-f"><button class="btn" data-act="csShopCopy">${ic('copy')} Copy the list</button></div>`,
+    true,
+  );
+};
+A.csShopCopy = () => {
+  const mp = (P.co || {}).mealplan,
+    names = [...new Set(mp.days.flatMap(d => d.items.map(x => x.n)))];
+  copyText(names.join('\n'), 'Shopping list copied.');
+};
+
+/* ---------- training: what the log says ---------- */
+/* sessions and volume by week, how the main lifts are moving, and which are ready to go up */
+function cvTrainReview(c, D) {
+  if (!D.shares('training') || !D.sess.length) return '';
+  const wk0 = ckWeek(),
+    weeks = Array.from({ length: 8 }, (_, i) => addDays(wk0, -7 * (7 - i))),
+    inWeek = (s, w) => s.d >= w && s.d <= addDays(w, 6),
+    n = weeks.map(w => D.sess.filter(s => inWeek(s, w) && s.kind !== 'rehab').length),
+    vol = weeks.map(w => D.sess.filter(s => inWeek(s, w)).reduce((a, s) => a + (s.vol || 0), 0)),
+    top = Math.max(1, ...n),
+    lifts = Object.entries(D.lifts)
+      .filter(([id, L]) => isLift(id) && (L.h || []).length > 1)
+      .map(([id, L]) => {
+        const e = L.h.map(h => Math.round(h[1] * (1 + h[2] / 30)));
+        return { id, e, d: e[e.length - 1] - e[0] };
+      })
+      .sort((a, b) => b.e[b.e.length - 1] - a.e[a.e.length - 1])
+      .slice(0, 5),
+    ready = cvReady(c, D);
+  return `<section class="card stack wide" id="cvTrainReview"><div class="between"><h2>The last eight weeks</h2><span class="muted small">${n.reduce((a, b) => a + b, 0)} sessions</span></div>
+    <div class="tr-wk">${weeks.map((w, i) => `<div><span class="tr-b"><i style="height:${Math.round((n[i] / top) * 100)}%"></i></span><b class="tn">${n[i]}</b><small>${wkDate(w)}</small></div>`).join('')}</div>
+    ${
+      vol.some(Boolean)
+        ? `<p class="small muted">Weight lifted each week: ${vol
+            .slice(-4)
+            .map(v => fmt(v) + ' kg')
+            .join(', ')}, the last four.</p>`
+        : ''
+    }
+    ${lifts.length ? `<div><div class="between"><b class="small">Main lifts</b>${srcBadge('AI')}</div>${lifts.map(l => `<div class="between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${esc(exn(l.id))}</span><span class="row" style="gap:8px">${spark(l.e)}<b class="tn">${l.e[l.e.length - 1]} kg</b><span class="muted">${l.d ? (l.d > 0 ? '+' : '') + l.d + ' kg' : 'level'}</span></span></div>`).join('')}<p class="tiny muted" style="margin-top:6px">One-rep best worked out from the sets they logged, not tested.</p></div>` : ''}
+    ${ready.length ? `<div id="cvReady"><b class="small">Ready to go up</b>${ready.map(r => `<div class="small" style="padding:6px 0;border-top:1px solid var(--line)">${esc(r.n)}: ${r.w} kg for ${r.reps.join(', ')}, the top of the range in every set. Next time: <b>${r.next} kg</b>.</div>`).join('')}<p class="tiny muted" style="margin-top:6px">A suggestion from their last session, for you to decide. Nothing is changed in their programme.</p></div>` : ''}</section>`;
+}
+/* lifts where every set last time reached the top of the programme's rep range at the same weight */
+function cvReady(c, D) {
+  const v = c.view,
+    pr = D.me ? activeProg() : v && v.profile.prog && (v.progs || {})[v.profile.prog.id],
+    prog = D.own ? D.rec.prog : pr;
+  if (!prog || !prog.days) return [];
+  const out = [];
+  for (const it of prog.days.flatMap(d => d.items)) {
+    const L = D.lifts[it.ex],
+      hi = parseReps(it.reps).hi || parseReps(it.reps).lo;
+    if (!L || !L.last || L.last.length < 2 || !hi || parseReps(it.reps).u !== 'reps' || out.some(x => x.id === it.ex))
+      continue;
+    const w = L.last[0][0];
+    if (w > 0 && L.last.every(s => s[0] === w && s[1] >= hi))
+      out.push({ id: it.ex, n: exn(it.ex), w, reps: L.last.map(s => s[1]), next: round25(w + 2.5) });
+  }
+  return out.slice(0, 6);
+}
+/* a programme in the library was changed: the clients it was sent to can be sent the change */
+let PROG_PUSH = '';
+function progChanged(id) {
+  if (!isCoach()) return;
+  const on = Object.values(CO.clients).filter(r => r.progId === id && r.kind !== 'sample' && !r.arch);
+  if (!on.length) return;
+  PROG_PUSH = id;
+  setTimeout(
+    () =>
+      toast(on.length + ' client' + (on.length === 1 ? ' is' : 's are') + ' on this programme.', '', {
+        label: 'Send them the change',
+        act: 'progPush',
+      }),
+    600,
+  );
+}
+A.progPush = async () => {
+  const id = PROG_PUSH,
+    ids = Object.values(CO.clients)
+      .filter(r => r.progId === id && !r.arch)
+      .map(r => r.id);
+  for (const cid of ids) if (getClient(cid)) await assignItem(cid, 'prog', id);
+  render();
+  toast('Sent to ' + ids.length + '. A client with their own account is asked before it replaces theirs.');
+};
+
+/* ---------- habits that tick themselves ---------- */
+const HABIT_AUTO = [
+  ['protein', /^(hit|reach)( your)? protein/i, 'Hit your protein target'],
+  ['steps', /^([\d,.]+)\s*k?\s*steps/i, '8,000 steps'],
+  ['water', /^drink ([\d.]+)\s*(l|litres?)\b/i, 'Drink 2 litres of water'],
+  ['log', /^log (breakfast, lunch and dinner|three meals|every meal)/i, 'Log breakfast, lunch and dinner'],
+  ['weigh', /^weigh in/i, 'Weigh in'],
+];
+/* which kind of self-ticking habit a line is, from its wording, with its number if it has one */
+function habitKind(n) {
+  for (const [k, re] of HABIT_AUTO) {
+    const m = re.exec(n);
+    if (!m) continue;
+    if (k === 'steps')
+      return { auto: k, v: clamp(r0(num(m[1].replace(/[,.]/g, ''))) * (/k\s*steps/i.test(n) ? 1000 : 1), 500, 60000) };
+    if (k === 'water') return { auto: k, v: clamp(Math.round(num(m[1]) * 1000), 250, 8000) };
+    return { auto: k };
+  }
+  return {};
+}
+/* is a habit done on a day: ticked by hand, or met by what the diary already holds */
+function habitDone(h, d) {
+  if (!d) return false;
+  if ((d.hb || {})[h.id]) return true;
+  const hist = P.hist[d.date] || {};
+  return h.auto === 'protein'
+    ? P.t.p > 0 && totals({ e: d.e || [], x: [] }).p >= P.t.p
+    : h.auto === 'steps'
+      ? (hist.st || 0) >= (h.v || 8000)
+      : h.auto === 'water'
+        ? (d.w || 0) >= (h.v || 2000)
+        : h.auto === 'log'
+          ? ['b', 'l', 'd'].every(m => (d.e || []).some(e => e.m === m))
+          : h.auto === 'weigh'
+            ? P.wts.some(w => w.d === d.date)
+            : false;
+}
+A.coHabitAdd = (_, el) => {
+  const box = $('#clT');
+  box.value = (box.value.trim() ? box.value.replace(/\s*$/, '\n') : '') + el.textContent;
+};
+
+/* ---------- recovery: what a watch says, over four weeks ---------- */
+function cvRecovery(c, D) {
+  if (!D.shares('recovery') || D.own) return '';
+  const days = Array.from({ length: 28 }, (_, i) => addDays(today(), i - 27)),
+    series = f => days.map(k => (D.hist[k] || {})[f] || null),
+    rows = [
+      ['sl', 'Sleep', v => sleepTxt(v)],
+      ['rh', 'Resting heart rate', v => r0(v) + ' bpm'],
+      ['hv', 'Heart rate variability', v => r0(v) + ' ms'],
+      ['st', 'Steps', v => fmt(r0(v))],
+    ]
+      .map(([f, l, show]) => {
+        const s = series(f),
+          got = s.filter(v => v != null);
+        return got.length >= 3
+          ? `<div class="between small" style="padding:6px 0;border-top:1px solid var(--line)"><span>${l}</span><span class="row" style="gap:8px">${spark(s)}<b class="tn">${show(got.reduce((a, b) => a + b, 0) / got.length)}</b><span class="muted">average</span></span></div>`
+          : '';
+      })
+      .join(''),
+    last3 = days
+      .slice(-4)
+      .map(k => (D.hist[k] || {}).sl)
+      .filter(v => v != null)
+      .slice(-3),
+    short = last3.length === 3 && last3.every(v => v < 6);
+  if (!rows) return '';
+  return `<section class="card stack" id="cvRecovery"><div class="between"><h2>Recovery</h2><span class="muted small">The last four weeks, from their watch</span></div>${short ? `<p class="small" style="color:var(--bad)">Under six hours of sleep three nights running.</p>` : ''}<div>${rows}</div></section>`;
+}
+
+/* ---------- phases: every client on one list ---------- */
+function coPhasesCard() {
+  const rows = clientList()
+    .filter(c => !coArchived(c))
+    .map(c => ({ c, p: cdPhase(c) }))
+    .filter(x => x.p)
+    .sort((a, b) => (a.p.to < b.p.to ? -1 : 1));
+  if (!rows.length) return '';
+  return `<section class="card" id="coPhases"><div class="between"><h2>Phases</h2><span class="muted small">Soonest to end first</span></div>${rows
+    .map(({ c, p }) => {
+      const wk = Math.floor((pdate(today()) - pdate(p.from)) / 6048e5) + 1,
+        of = p.w || 1;
+      return `<button class="crow" data-act="coClientAt" data-id="${c.id}" data-t="prog"><span class="grow" style="min-width:0"><span class="between"><b class="ell">${esc(c.name)}</b><span class="tiny muted" style="white-space:nowrap">ends ${inDate(p.to)}</span></span><span class="small muted ell" style="display:block">${esc(p.n)}, week ${wk} of ${of}</span><span class="bar" style="margin-top:5px;display:block"><i style="width:${Math.min(100, Math.round((wk / of) * 100))}%"></i></span></span></button>`;
+    })
+    .join('')}</section>`;
+}
+
+/* ---------- a progress report: the client's own figures over a stretch, with a few lines from the coach ---------- */
+let RP = null;
+function reportFigures(c, n) {
+  const D = cvData(c),
+    rows = (cvWeeksRows(c, D) || []).filter(w => w.week < ckWeek()).slice(-n),
+    out = [],
+    mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null),
+    wt = rows.filter(w => w.weighs > 0);
+  if (wt.length > 1) {
+    const d = Math.round((wt[wt.length - 1].kg - wt[0].kg) * 10) / 10;
+    out.push(['Weight', `${wt[0].kg} kg to ${wt[wt.length - 1].kg} kg (${d > 0 ? '+' : ''}${d} kg)`]);
+  }
+  const food = rows.filter(w => w.days != null);
+  if (food.length) {
+    out.push(['Food logged', Math.round(mean(food.map(w => w.days)) * 10) / 10 + ' days a week']);
+    const kc = food.filter(w => w.days > 0);
+    if (kc.length)
+      out.push([
+        'Calories',
+        fmt(Math.round(mean(kc.map(w => w.kcal)) / 10) * 10) + ' kcal a day',
+        'Protein',
+        Math.round(mean(kc.map(w => w.prot))) + ' g a day',
+      ]);
+  }
+  const tr = rows.filter(w => w.sess != null);
+  if (tr.length) {
+    const done = tr.reduce((a, w) => a + w.sess, 0),
+      plan = tr.reduce((a, w) => a + (w.plan || 0), 0);
+    out.push(['Sessions', done + (plan ? ' of ' + plan + ' planned' : '')]);
+  }
+  const st = rows.filter(w => w.steps);
+  if (st.length) out.push(['Steps', fmt(Math.round(mean(st.map(w => w.steps)) / 100) * 100) + ' a day']);
+  const hb = rows.filter(w => w.hab && w.hab.of);
+  if (hb.length)
+    out.push([
+      'Habits',
+      Math.round((hb.reduce((a, w) => a + w.hab.done, 0) / hb.reduce((a, w) => a + w.hab.of, 0)) * 100) + '% ticked',
+    ]);
+  const prs = D.sess.filter(s => rows.length && s.d >= rows[0].week).reduce((a, s) => a + (s.prs || 0), 0);
+  if (prs) out.push(['Records', String(prs)]);
+  // pairs of label and value, flattened where two were pushed together
+  return {
+    figs: out.flatMap(r =>
+      r.length === 4
+        ? [
+            [r[0], r[1]],
+            [r[2], r[3]],
+          ]
+        : [r],
+    ),
+    from: rows.length ? rows[0].week : '',
+    to: rows.length ? addDays(rows[rows.length - 1].week, 6) : '',
+    weeks: rows.length,
+  };
+}
+A.coReport = ({ n } = {}) => {
+  const c = getClient(CC);
+  if (!c || !c.link) return;
+  RP = { n: +n || 8 };
+  const r = reportFigures(c, RP.n);
+  if (n) closeSheet();
+  openSheet(
+    `${sh('A progress report for ' + c.name.split(' ')[0])}<div class="sheet-b">${segHtml(
+      'rpN',
+      [
+        [4, '4 weeks'],
+        [8, '8 weeks'],
+        [12, '12 weeks'],
+      ],
+      RP.n,
+    )}
+    ${r.weeks ? `<div class="card" style="padding:6px 14px"><div class="tiny muted" style="padding-top:6px">${wkDate(r.from)} to ${wkDate(r.to)}, from what ${esc(c.name.split(' ')[0])} shares</div>${ckFigureRows(r.figs)}</div>` : `<p class="empty">There are no finished weeks to report on yet.</p>`}
+    <label class="f">From you<textarea class="inp" id="rpNote" rows="5" maxlength="1500" autocapitalize="sentences" placeholder="What changed, what you are proud of them for, and what comes next."></textarea></label>
+    <p class="tiny muted">These are their own figures, laid out for them to keep. They see it in their app, with your words.</p></div><div class="sheet-f"><button class="btn ember" data-act="coReportSend" ${r.weeks ? '' : 'disabled'}>Send it</button></div>`,
+    true,
+  );
+  SEG.rpN = v => A.coReport({ n: v });
+};
+A.coReportSend = async () => {
+  const c = getClient(CC),
+    r = reportFigures(c, RP.n),
+    note = ($('#rpNote').value || '').trim().slice(0, 1500);
+  if (note.length < 2) return toast('Add a few words of your own.');
+  const rep = { figs: r.figs.slice(0, 12), from: r.from, to: r.to, weeks: r.weeks, note, d: today() };
+  if (!(await pushAssign(c.uid, 'report', rep))) return;
+  const rec = recOf(c.id);
+  rec.reports = [{ d: today(), weeks: r.weeks }].concat(rec.reports || []).slice(0, 12);
+  saveCO();
+  cvLog(c.id, 'Sent a progress report for ' + r.weeks + ' weeks');
+  closeSheet();
+  renderClient();
+  toast('Sent. It is in their app now.', 'good');
+};
+function cvReportCard(c) {
+  if (c.kind !== 'live' || !c.link) return '';
+  const last = ((CO.clients[c.id] || {}).reports || [])[0];
+  return `<section class="card stack" id="cvReport"><div class="between"><h2>Progress report</h2><button class="link" data-act="coReport">Write one</button></div><p class="small muted">${last ? 'The last one went ' + inDate(last.d) + ', covering ' + last.weeks + ' weeks.' : 'Their figures over four, eight or twelve weeks, laid out for them to keep, with a few lines from you.'}</p></section>`;
+}
+/* the client: the report as a card on Today until it is put away, and kept in the Coach space */
+function reportBody(r) {
+  return `<div class="card" style="padding:6px 14px"><div class="tiny muted" style="padding-top:6px">${wkDate(r.from)} to ${wkDate(r.to)}</div>${ckFigureRows((r.figs || []).filter(f => Array.isArray(f) && f.length === 2))}</div><p class="small" style="white-space:pre-wrap">${esc(r.note || '')}</p>`;
+}
+function reportCard() {
+  const r = coached() && P.co && P.co.report;
+  if (!r || !r.weeks || P.reportSeen === r.v) return '';
+  return `<section class="card stack" style="border-color:var(--ember)" id="reportCard"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>Your ${r.weeks} weeks</h2></div>${reportBody(r)}<button class="btn sm ghost" data-act="reportSeen" style="align-self:flex-start">Got it</button></section>`;
+}
+A.reportSeen = () => {
+  P.reportSeen = P.co.report.v;
+  saveProfile();
+  render();
+  toast('Kept in your Coach space.');
+};

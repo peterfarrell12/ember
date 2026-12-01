@@ -117,6 +117,8 @@ declare global {
   const weekSummary: typeof m18.weekSummary;
   const engagement: typeof m18.engagement;
   const stall: typeof m18.stall;
+  const maintenance: typeof m18.maintenance;
+  const intakeFlags: typeof m18.intakeFlags;
   const coachingApi: typeof m18.coachingApi;
   const MIN_AGE: typeof m19.MIN_AGE;
   const CONSENT_VERSION: typeof m19.CONSENT_VERSION;

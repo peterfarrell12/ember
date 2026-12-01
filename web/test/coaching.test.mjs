@@ -2,7 +2,15 @@
 // coach side, so every area is checked on and off.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sharedCopy, SHARE_AREAS, weekSummary, engagement, stall } from '../src/app/coaching.js';
+import {
+  sharedCopy,
+  SHARE_AREAS,
+  weekSummary,
+  engagement,
+  stall,
+  maintenance,
+  intakeFlags,
+} from '../src/app/coaching.js';
 
 const full = () => ({
   name: 'Aoife',
@@ -309,4 +317,55 @@ test('weekSummary: habits travel as a count and nothing else', () => {
   const own = { week: '2026-11-23', hist: {}, wts: [], sess: [], habits: { done: 9, of: 12 } };
   assert.deepEqual(weekSummary(own, {}), { week: '2026-11-23', hab: { done: 9, of: 12 } });
   assert.equal(weekSummary({ ...own, habits: { done: 0, of: 0 } }, {}).hab, undefined, 'no habits set: nothing sent');
+});
+
+test('maintenance: intake less the energy in the weight lost, from three or more logged and weighed weeks', () => {
+  const wk = (week, kg, kcal, days = 6, weighs = 3) => ({ week, data: { kg, kcal, days, weighs } });
+  // four weeks at 2,000 kcal a day, down 1.5 kg over 21 days: 1.5 x 7,700 / 21 = 550 a day above intake
+  const weeks = [
+    wk('2026-10-26', 86, 2000),
+    wk('2026-11-02', 85.5, 2000),
+    wk('2026-11-09', 85, 2000),
+    wk('2026-11-16', 84.5, 2000),
+  ];
+  assert.deepEqual(maintenance({ weeks, thisWeek: '2026-11-23' }), {
+    kcal: 2550,
+    intake: 2000,
+    from: 86,
+    to: 84.5,
+    weeks: 4,
+    days: 21,
+  });
+  // gaining on 3,000: maintenance is under intake
+  const up = [wk('2026-11-02', 70, 3000), wk('2026-11-09', 70.3, 3000), wk('2026-11-16', 70.6, 3000)];
+  assert.equal(maintenance({ weeks: up, thisWeek: '2026-11-23' }).kcal, 2670);
+  // two weeks, a week of thin logging among three, or the current unfinished week: nothing rather than a guess
+  assert.equal(maintenance({ weeks: weeks.slice(2), thisWeek: '2026-11-23' }), null);
+  assert.equal(
+    maintenance({ weeks: [weeks[1], wk('2026-11-09', 85, 2000, 2), weeks[3]], thisWeek: '2026-11-23' }),
+    null,
+  );
+  assert.equal(
+    maintenance({ weeks: weeks.slice(1).concat([wk('2026-11-23', 84, 2000)]), thisWeek: '2026-11-23' }).weeks,
+    3,
+  );
+  assert.equal(maintenance({ weeks: [], thisWeek: '2026-11-23' }), null);
+});
+
+test('intake flags: a logged week under the floor, and weight falling faster than 1% a week', () => {
+  const wk = (week, kg, kcal, days = 6, weighs = 3) => ({ week, data: { kg, kcal, days, weighs } });
+  const c = weeks => intakeFlags({ weeks, thisWeek: '2026-11-23', floor: 1200 });
+  assert.deepEqual(c([wk('2026-11-09', 80, 1900), wk('2026-11-16', 79.7, 1900)]), []);
+  assert.deepEqual(c([wk('2026-11-16', 80, 1050)]), [
+    'Logged about 1050 kcal a day last week, under the 1200 kcal Ember treats as the lowest daily target',
+  ]);
+  assert.deepEqual(c([wk('2026-11-16', 80, 1050, 2)]), [], 'a thinly logged week says nothing about intake');
+  assert.deepEqual(c([wk('2026-11-09', 80, 1900), wk('2026-11-16', 78.9, 1900)]), [
+    'Weight is falling about 1.1 kg a week, more than 1% of body weight',
+  ]);
+  assert.deepEqual(
+    c([wk('2026-11-02', 80, 1900), wk('2026-11-16', 79, 1900)]),
+    [],
+    'a kilogram in a fortnight is within it',
+  );
 });

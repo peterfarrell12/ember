@@ -77,7 +77,7 @@ function coDashboard() {
   <div class="dash">
     <div class="stack">${coQueueCard()}</div>
     <div class="stack">
-      ${cgApplicationsCard()}${cgInvitesCard()}
+      ${cgApplicationsCard()}${cgInvitesCard()}${coPhasesCard()}
       ${sv ? `<section class="card stack" id="cdService"><h2>Your replies</h2><div><div class="between small"><span>Check-ins answered within a day</span><b class="tn">${sv.fast} of ${sv.of}</b></div><div class="bar ${sv.fast / sv.of >= 0.8 ? 'good' : ''}" style="margin-top:4px"><i style="width:${Math.round((sv.fast / sv.of) * 100)}%"></i></div></div><p class="tiny muted">The last four weeks. ${sv.of - sv.done ? sv.of - sv.done + ' still waiting for you.' : 'None waiting.'}</p></section>` : ''}
       <section class="card" id="cdAct"><div class="between"><h2>Recent activity</h2><button class="link" data-act="tab" data-tab="feed">All activity</button></div>${
         ev.length

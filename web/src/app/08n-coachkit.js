@@ -22,13 +22,13 @@ async function cgWeeksSend() {
     api = await cgApi(),
     days = await cgRecentDays(),
     hb = (P.co && P.co.habits) || {},
-    hs = (hb.list || []).map(h => h.id),
+    hs = hb.list || [],
     hbFrom = hb.v ? dkey(new Date(hb.v)) : ''; // only days since the coach set them count
   for (const week of [addDays(ckWeek(), -7), ckWeek()]) {
     // habits: ticks out of the habits there were to tick on the days of that week so far
     const dates = Array.from({ length: 7 }, (x, i) => addDays(week, i)).filter(d => d <= today() && d >= hbFrom),
       habits = {
-        done: dates.reduce((n, d) => n + hs.filter(id => ((days[d] || {}).hb || {})[id]).length, 0),
+        done: dates.reduce((n, d) => n + hs.filter(h => habitDone(h, days[d])).length, 0),
         of: hs.length * dates.length,
       };
     const data = weekSummary(
@@ -516,7 +516,7 @@ const LISTS = {
     blank: 'Small things to tick off each day. They show on their Today screen.',
     parse: l => {
       const [n, why] = l.split('|').map(x => x.trim());
-      return n ? { id: 'h' + hashStr(n), n: n.slice(0, 80), why: (why || '').slice(0, 140) } : null;
+      return n ? { id: 'h' + hashStr(n), n: n.slice(0, 80), why: (why || '').slice(0, 140), ...habitKind(n) } : null;
     },
     show: x => x.n + (x.why ? ' | ' + x.why : ''),
     starter: HABIT_START,
@@ -579,7 +579,7 @@ A.coList = ({ k }) => {
     L = LISTS[k];
   LK = k;
   openSheet(
-    `${sh(L.title + ' for ' + c.name)}<div class="sheet-b"><label class="f">${L.lead}<textarea class="inp" id="clT" rows="8" maxlength="2000">${esc(cur.map(L.show).join('\n'))}</textarea></label>${L.starter ? `<button class="link" data-act="coListStart" style="align-self:flex-start">Start from the mindful eating set</button>` : ''}<p class="tiny muted">Leave it empty to remove the list.</p></div><div class="sheet-f"><button class="btn" data-act="coListSave">Save and send</button></div>`,
+    `${sh(L.title + ' for ' + c.name)}<div class="sheet-b"><label class="f">${L.lead}<textarea class="inp" id="clT" rows="8" maxlength="2000">${esc(cur.map(L.show).join('\n'))}</textarea></label>${L.starter ? `<button class="link" data-act="coListStart" style="align-self:flex-start">Start from the mindful eating set</button><div><div class="tiny muted" style="margin-bottom:6px">These tick themselves from what Ember already records. Tap to add one, and change the number if you like.</div><div class="chips">${HABIT_AUTO.map(h => `<button class="chip-b" data-act="coHabitAdd">${h[2]}</button>`).join('')}</div></div>` : ''}<p class="tiny muted">Leave it empty to remove the list.</p></div><div class="sheet-f"><button class="btn" data-act="coListSave">Save and send</button></div>`,
     true,
   );
 };
@@ -610,13 +610,15 @@ A.coMeal = () => {
   const c = getClient(CC),
     mp = (CO.clients[c.id] || {}).mealplan || { title: '', days: [], note: '' },
     day = i => mp.days[i] || { n: i === 0 ? 'Training day' : i === 1 ? 'Rest day' : '', items: [] };
+  MPK = { t: (CO.clients[c.id] || {}).t || cvData(c).t || null };
+  setTimeout(() => [0, 1, 2].forEach(cmTotals), 0);
   openSheet(
     `${sh('Meal plan for ' + c.name)}<div class="sheet-b"><label class="f">Title<input class="inp" id="cmT" maxlength="60" value="${esc(mp.title)}" placeholder="Your days of eating"></label>
     <p class="small muted">One meal on each line: the meal, what it is, calories and protein. For example: Breakfast: Porridge with berries | 350 | 20.</p>
     ${[0, 1, 2]
       .map(
         i =>
-          `<div class="card stack" style="gap:8px"><input class="inp" id="cmN${i}" maxlength="30" value="${esc(day(i).n)}" placeholder="${i === 2 ? 'A third day, optional' : 'Name of this day'}" aria-label="Name of day ${i + 1}"><textarea class="inp" id="cmD${i}" rows="5" maxlength="1500" aria-label="Meals for day ${i + 1}" placeholder="Breakfast: Porridge with berries | 350 | 20">${esc(day(i).items.map(mealLineOut).join('\n'))}</textarea></div>`,
+          `<div class="card stack" style="gap:8px"><input class="inp" id="cmN${i}" maxlength="30" value="${esc(day(i).n)}" placeholder="${i === 2 ? 'A third day, optional' : 'Name of this day'}" aria-label="Name of day ${i + 1}"><textarea class="inp" id="cmD${i}" rows="5" maxlength="1500" aria-label="Meals for day ${i + 1}" placeholder="Breakfast: Porridge with berries | 350 | 20" data-on="cmDay" data-i="${i}">${esc(day(i).items.map(mealLineOut).join('\n'))}</textarea><div class="between"><button class="link" data-act="cmFood" data-i="${i}">${ic('search')} Add from the food list</button><span class="tiny muted" id="cmTot${i}" style="text-align:right"></span></div></div>`,
       )
       .join('')}
     <label class="f">A note, optional<textarea class="inp" id="cmNote" rows="2" maxlength="400" placeholder="Swap any dinner for another. Eat out once a week and enjoy it.">${esc(mp.note || '')}</textarea></label>
@@ -907,13 +909,17 @@ function habitsCard() {
     wk = Array.from({ length: 7 }, (x, i) => S.days[addDays(ckWeek(), i)]).filter(Boolean);
   return `<section class="card stack"><div class="between"><h2>Habits</h2><span class="muted small">from ${esc(CG.coach.coach_name)}</span></div><p class="tiny muted" style="margin-top:-6px">Your coach sees how many you tick each week, not which days.</p>${hs
     .map(h => {
-      const n = wk.filter(x => (x.hb || {})[h.id]).length;
-      return `<button class="chk" data-act="habitTick" data-id="${h.id}" aria-pressed="${done[h.id] ? 'true' : 'false'}"><span class="tb"></span><span>${esc(h.n)}<small class="muted" style="display:block;font-weight:400">${h.why ? esc(h.why) + ' · ' : ''}${n} day${n === 1 ? '' : 's'} this week</small></span></button>`;
+      const n = wk.filter(x => habitDone(h, x)).length,
+        on = habitDone(h, d);
+      return `<button class="chk" data-act="habitTick" data-id="${h.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tb">${on && h.auto && !done[h.id] ? ic('check') : ''}</span><span>${esc(h.n)}<small class="muted" style="display:block;font-weight:400">${h.why ? esc(h.why) + ' · ' : ''}${h.auto ? 'Ticks itself · ' : ''}${n} day${n === 1 ? '' : 's'} this week</small></span></button>`;
     })
     .join('')}</section>`;
 }
 A.habitTick = async ({ id }) => {
-  const d = await loadDay(S.date);
+  const d = await loadDay(S.date),
+    h = (((P.co || {}).habits || {}).list || []).find(x => x.id === id);
+  if (h && h.auto && !(d.hb || {})[id])
+    return toast(habitDone(h, d) ? 'Done already: this one ticks itself.' : 'This one ticks itself when you do it.');
   d.hb = { ...(d.hb || {}) };
   if (d.hb[id]) delete d.hb[id];
   else d.hb[id] = 1;
@@ -1052,6 +1058,8 @@ function coachSpaceHtml() {
       `<div class="grp">${esc(co.menu.title || 'Menu of the week')}</div><section class="card" style="padding:4px 14px">${co.menu.meals.map(x => `<div class="entry" style="cursor:default"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k * sv)}</span><span class="s">${MEALS[x.m]} · ${sv === 1 ? '1 serving' : sv + ' servings'} · ${r0(x.p * sv)} g protein${full ? ' ' + srcBadge('AI') : ''}</span></div>`).join('')}</section><p class="tiny muted">${full ? `Sized to your ${fmt(P.t.k)} kcal target by scaling the servings to the nearest quarter, so the figures are estimates.` : `As your coach wrote it: ${fmt(co.menu.total)} kcal in all.`}</p>`,
     );
   }
+  if (co.report && co.report.weeks)
+    out.push(`<div class="grp">Your ${co.report.weeks} weeks, from ${who}</div>${reportBody(co.report)}`);
   if (co.mealplan && co.mealplan.days && co.mealplan.days.length)
     out.push(
       `<div class="grp">${esc(co.mealplan.title || 'Your meal plan')}</div>${co.mealplan.days
@@ -1062,7 +1070,7 @@ function coachSpaceHtml() {
         })
         .join(
           '',
-        )}${co.mealplan.note ? `<p class="small">${esc(co.mealplan.note)}</p>` : ''}<p class="tiny muted">These are ${who}'s figures, typed by them. Your own target is ${fmt(P.t.k)} kcal. A meal you log from here is marked as entered by hand.</p>`,
+        )}${co.mealplan.note ? `<p class="small">${esc(co.mealplan.note)}</p>` : ''}<button class="btn sm ghost" data-act="csShop" style="align-self:flex-start">${ic('book')} Shopping list</button><p class="tiny muted">These are ${who}'s figures, typed by them. Your own target is ${fmt(P.t.k)} kcal. A meal you log from here is marked as entered by hand.</p>`,
     );
   if (co.recipes && co.recipes.list && co.recipes.list.length)
     out.push(

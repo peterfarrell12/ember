@@ -589,11 +589,16 @@ async function assignItem(cid, what, id) {
       ))
     )
       return;
+    if (prog) {
+      recOf(cid).progId = id;
+      saveCO();
+    }
   } else {
     const r = CO.clients[cid];
     if (prog) {
       r.prog = clone({ n: prog.n, weeks: prog.weeks || 0, days: prog.days });
       r.progAt = 0;
+      r.progId = id;
     } else r.rehab = { id, n: plan.n, phase: 0 };
     r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name }].concat(r.ev || []).slice(0, 12);
     saveCO();
@@ -686,6 +691,7 @@ A.coTargets = () => {
     `${sh('Targets for ' + c.name)}<div class="sheet-b"><div class="grid2"><label class="f">Calories a day<input class="inp" id="ctK" inputmode="numeric" value="${t.k}"></label><label class="f">Protein, g<input class="inp" id="ctP" inputmode="numeric" value="${t.p}"></label></div>${
       c.kind === 'live'
         ? `<div class="grid2">${[
+            ['KT', 'Calories on training days', t.kT],
             ['C', 'Carbohydrate, g', t.c],
             ['F', 'Fat, g', t.f],
             ['Fi', 'Fibre, g', t.fi],
@@ -718,7 +724,15 @@ A.coTargetsSave = async () => {
         const v = r0(num(($('#ct' + id) || {}).value));
         return v >= lo && v <= hi ? v : 0;
       },
-      t = { k, p, c: opt('C', 20, 900), f: opt('F', 15, 300), fi: opt('Fi', 5, 80), w: opt('W', 500, 6000) };
+      t = {
+        k,
+        p,
+        kT: opt('KT', 1000, 6000),
+        c: opt('C', 20, 900),
+        f: opt('F', 15, 300),
+        fi: opt('Fi', 5, 80),
+        w: opt('W', 500, 6000),
+      };
     for (const key of Object.keys(t)) if (!t[key]) delete t[key];
     if (t.p * 4 + (t.c || 0) * 4 + (t.f || 0) * 9 > k * 1.1)
       return toast('Those grams add up to more than the calories. Check the figures.');

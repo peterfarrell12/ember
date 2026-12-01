@@ -4,6 +4,15 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'cmFood',
+    'cmPick',
+    'coHabitAdd',
+    'coReport',
+    'coReportSend',
+    'csShop',
+    'csShopCopy',
+    'progPush',
+    'reportSeen',
     'fmPhoto',
     'chatLater',
     'chatLaterGo',

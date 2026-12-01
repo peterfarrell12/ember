@@ -269,6 +269,66 @@ export function stall(c) {
   };
 }
 
+/**
+ * What a client burns in a day, worked out from what they logged and how their weight moved. Uses the finished
+ * weeks, out of the last six, in which they logged food on most days and weighed in; it needs three of them,
+ * at least a fortnight apart from first to last. Intake less the energy in the weight that was lost (7,700
+ * kcal to a kilogram) is what held them level. An estimate, and only as good as the logging.
+ * @param {{ weeks: { week: string, data: any }[], thisWeek: string }} c
+ * @returns {null | { kcal: number, intake: number, from: number, to: number, weeks: number, days: number }}
+ */
+export function maintenance(c) {
+  const ok = [6, 5, 4, 3, 2, 1]
+    .map(i => (c.weeks || []).find(x => x.week === plusDays(c.thisWeek, -7 * i)))
+    .filter(w => w && w.data.weighs > 0 && w.data.days >= 5 && w.data.kcal > 0 && w.data.kg > 0);
+  if (ok.length < 3) return null;
+  const first = ok[0],
+    last = ok[ok.length - 1],
+    days = Math.round((Date.parse(last.week) - Date.parse(first.week)) / 864e5);
+  if (days < 14) return null;
+  const intake = mean(ok.map(w => w.data.kcal)),
+    kcal = Math.round((intake - ((last.data.kg - first.data.kg) * 7700) / days) / 10) * 10;
+  if (!(kcal >= 1000 && kcal <= 6000)) return null;
+  return { kcal, intake: Math.round(intake / 10) * 10, from: first.data.kg, to: last.data.kg, weeks: ok.length, days };
+}
+
+/**
+ * Two things about intake worth a coach's attention, in words: a logged week under the lowest daily target
+ * Ember sets, and weight falling faster than 1% of body weight a week over the last fortnight or more.
+ * General guidance for the coach to weigh up, not a diagnosis.
+ * @param {{ weeks: { week: string, data: any }[], thisWeek: string, floor: number }} c
+ * @returns {string[]}
+ */
+export function intakeFlags(c) {
+  const out = [],
+    done = [3, 2, 1].map(i => (c.weeks || []).find(x => x.week === plusDays(c.thisWeek, -7 * i))).filter(Boolean),
+    last = done[done.length - 1];
+  if (
+    last &&
+    last.week === plusDays(c.thisWeek, -7) &&
+    last.data.days >= 5 &&
+    last.data.kcal > 0 &&
+    last.data.kcal < c.floor
+  )
+    out.push(
+      'Logged about ' +
+        Math.round(last.data.kcal / 10) * 10 +
+        ' kcal a day last week, under the ' +
+        c.floor +
+        ' kcal Ember treats as the lowest daily target',
+    );
+  const w = done.filter(x => x.data.weighs > 0 && x.data.kg > 0);
+  if (w.length >= 2) {
+    const a = w[0],
+      b = w[w.length - 1],
+      wks = Math.round((Date.parse(b.week) - Date.parse(a.week)) / 6048e5),
+      rate = wks > 0 ? (a.data.kg - b.data.kg) / wks : 0;
+    if (wks >= 1 && rate > a.data.kg * 0.01)
+      out.push('Weight is falling about ' + Math.round(rate * 10) / 10 + ' kg a week, more than 1% of body weight');
+  }
+  return out;
+}
+
 const REASONS = [
   'not_found',
   'own_invite',

@@ -347,6 +347,7 @@ A.cfDelete = () => {
 const CO_PARTS = [
   'pulse',
   'hours',
+  'report',
   'consult',
   'self',
   'phases',

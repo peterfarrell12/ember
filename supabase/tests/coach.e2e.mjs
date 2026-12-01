@@ -1352,7 +1352,7 @@ try {
       await shot(d, "client-ask-share");
       await d.click('[data-act="cgAskYes"]');
       await until("recovery shared, by the client's own choice", shared);
-      assert.equal(await d.locator("#cgAsk").count(), 0);
+      await d.waitForFunction(() => !document.querySelector("#cgAsk"));
       // the tag stayed on the coach's side
       const { data: sent } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
       assert.doesNotMatch(JSON.stringify(sent), /January intake/);
@@ -1541,6 +1541,95 @@ try {
       await d.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 25000 });
       assert.match(await text(d, "#main"), /New targets \| 2,050 kcal a day, 150 g protein[\s\S]*A reply to your check-in \| Good week\. Calories come down a touch\./);
       await d.click('[data-act="cgOfferNo"][data-k="t"]');
+      await closeSheets(a);
+    },
+  );
+  await step(
+    "depth: a maintenance estimate from their weeks, calories for training days, a habit that ticks itself, a meal plan line from the food list, and a progress report",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      await closeSheets(a);
+      // three finished weeks, logged and weighed: 2,000 kcal a day while the average fell 0.6 kg in a fortnight
+      const link = (await admin.from("coach_links").select("id").eq("client_id", people[3])).data[0].id;
+      const monday = (n) => {
+        const t = new Date();
+        t.setDate(t.getDate() - ((t.getDay() + 6) % 7) - 7 * n);
+        return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+      };
+      for (const [n, kg] of [
+        [4, 86.6],
+        [3, 86.3],
+        [2, 86.0],
+      ])
+        await admin.from("coach_weeks").upsert({
+          link_id: link,
+          week: monday(n),
+          data: { week: monday(n), kg, kcal: 2000, prot: 130, days: 6, weighs: 3, sess: 3, plan: 3 },
+        });
+      await admin.from("coach_weeks").delete().eq("link_id", link).eq("week", monday(1));
+      await a.reload();
+      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="ccTab"][data-t="food"]');
+      // intake less the energy in the weight lost: 0.6 kg x 7,700 over 14 days is 330 a day above what they ate
+      await a.waitForSelector("#cvMaint", { timeout: 15000 });
+      assert.match(
+        await text(a, "#cvMaint"),
+        /Maintenance \| Estimate \| 2,330 \| kcal a day would hold their weight level \| Over 3 logged weeks they ate about 2,000 kcal a day and their weekly average went from 86\.6 kg to 86 kg\.[\s\S]*not measured/i,
+      );
+      await shot(a, "coach-nutrition", true);
+      // targets with a different figure for training days: an offer, as ever
+      await a.click('#ccBody section [data-act="coTargets"]');
+      await a.fill("#ctK", "2100");
+      await a.fill("#ctP", "150");
+      await a.fill("#ctKT", "2400");
+      await a.click('[data-act="coTargetsSave"]');
+      await d.reload();
+      await d.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 25000 });
+      assert.match(await text(d, "#main"), /New targets \| 2,100 kcal a day, 2,400 kcal on training days, 150 g protein/);
+      await d.click('[data-act="cgOfferYes"][data-k="t"]');
+      await until("the training-day calories in the client's own targets", async () => {
+        const t = (await docs(people[3], "profile"))[0].data.t;
+        return t.k === 2100 && t.kT === 2400;
+      });
+      // a meal plan line picked from Ember's food list, with its figures
+      await a.click('[data-act="coMeal"]');
+      await a.click('[data-act="cmFood"][data-i="2"]');
+      await a.fill("#cmQ", "porridge");
+      await a.waitForSelector('#cmRes [data-act="cmPick"]');
+      await a.click('#cmRes [data-act="cmPick"] >> nth=0');
+      assert.match(await a.inputValue("#cmD2"), /^Breakfast: [^|]*orridge[^|]* \| \d+ \| \d+$/i);
+      assert.match(await text(a, "#cmTot2"), /\d+ kcal and \d+ g protein in 1 meal, against 2,100 kcal and 150 g/);
+      await a.keyboard.press("Escape");
+      // a habit that ticks itself
+      await a.click('[data-act="ccTab"][data-t="habits"]');
+      await a.click('[data-act="coList"][data-k="habits"]');
+      await a.fill("#clT", "");
+      await a.click('[data-act="coHabitAdd"]:has-text("Hit your protein target")');
+      await a.click('[data-act="coHabitAdd"]:has-text("Weigh in")');
+      await a.click('[data-act="coListSave"]');
+      await until("the habits on the server, each knowing it ticks itself", async () => {
+        const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
+        const h = ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data.habits;
+        return !!(h && h.list.length === 2 && h.list[0].auto === "protein" && h.list[1].auto === "weigh");
+      });
+      // a progress report: their own figures, with the coach's words
+      await a.click('[data-act="ccTab"][data-t="prog"]');
+      await a.click('#cvReport [data-act="coReport"]');
+      assert.match(await text(a, ".sheet >> nth=-1"), /A progress report for Dee[\s\S]*from what Dee shares[\s\S]*Weight \| 86\.6 kg to 86 kg \(-0\.6 kg\)[\s\S]*Calories \| 2,000 kcal a day/);
+      await a.fill("#rpNote", "Three steady weeks. Proud of the consistency.");
+      await shot(a, "coach-report", true);
+      await a.click('[data-act="coReportSend"]');
+      await d.reload();
+      await d.waitForSelector("#reportCard", { timeout: 25000 });
+      const home = await text(d, "#main");
+      assert.match(home, /From your coach, Coach Ann \| Your \d weeks[\s\S]*Weight \| 86\.6 kg to 86 kg \(-0\.6 kg\)[\s\S]*Three steady weeks\. Proud of the consistency\./);
+      // the weigh-in habit is already done today (Dee weighed in), and says it ticks itself
+      assert.match(home, /Habits[\s\S]*Weigh in \| Ticks itself · \d days? this week/);
+      assert.equal(await d.getAttribute('[data-act="habitTick"]:has-text("Weigh in")', "aria-pressed"), "true");
+      await shot(d, "client-report");
+      await d.click('[data-act="reportSeen"]');
+      assert.equal(await d.locator("#reportCard").count(), 0);
       await closeSheets(a);
     },
   );

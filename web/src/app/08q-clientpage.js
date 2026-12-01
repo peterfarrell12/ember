@@ -359,7 +359,7 @@ function cvOverview(c, D) {
   const al = alertsFor(c.st),
     pin = D.rec.pin;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}${al.length ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>${esc(al.join('. '))}.${c.kind !== 'me' && AI.sample ? ` <button class="link" data-act="coBriefDraft">Draft a message about this</button>` : ''}</span></div>` : ''}
-    ${cvWeekTiles(c, D)}${cvStall(c, D)}${cgClientCheckins(c)}${cgClientEngage(c)}${cvGoals(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}
+    ${cvWeekTiles(c, D)}${cvFlagsCard(c)}${cvStall(c, D)}${cgClientCheckins(c)}${cgClientEngage(c)}${cvGoals(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}
     ${c.kind === 'me' ? `<button class="btn ghost" data-act="modeToggle">${ic('swap')} Open my own view</button>` : ''}`;
 }
 
@@ -448,7 +448,7 @@ function cvTargetsCard(c, D) {
 }
 const cvStall = (c, D) => (D.live && c.link && !c.paused && (CG.wk || {})[c.link] ? cgStallCard(c, CG.wk[c.link]) : '');
 function cvNutrition(c, D) {
-  return `${cvStall(c, D)}${cvTargetsCard(c, D)}${cgMealCard(c)}${cvDiary(c, D)}${cvGrid(c, D)}${cgListCard(c, 'supps')}`;
+  return `${cvFlagsCard(c)}${cvStall(c, D)}${cvTargetsCard(c, D)}${cvMaintCard(c, D)}${cgMealCard(c)}${cvDiary(c, D)}${cvPatterns(c, D)}${cvGrid(c, D)}${cgListCard(c, 'supps')}`;
 }
 
 /* ---------- training ---------- */
@@ -465,7 +465,7 @@ function cvTraining(c, D) {
         ${nx ? `<p class="small">Next: <b>${esc(nx.n)}</b>${nx.focus ? ' · ' + esc(nx.focus) : ''}</p><button class="btn ember" data-act="coStart">${ic('play', 'fill')} Run this session with ${esc(D.first)}</button><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="coEditProg">Edit for ${esc(D.first)}</button><button class="link" data-act="coCopyPlan">Copy plan as text</button></div>` : ''}</section>
       <section class="card stack"><div class="between"><h2>Rehab</h2><button class="link" data-act="coPick" data-what="rehab">${st.rehabN ? 'Change' : 'Assign'}</button></div><p class="small ${st.rehabN ? '' : 'muted'}">${st.rehabN ? esc(st.rehabN) + ' · phase ' + st.rehabPh + (rp ? ' of ' + rp.phases.length + ': ' + esc(rp.phases[rec.rehab.phase].n) : '') + (st.pain != null ? ' · last pain score ' + st.pain + '/10' : '') : 'No rehab plan.'}</p>
         ${rp ? `<button class="btn" data-act="coRehabGo">${ic('play', 'fill')} Run the rehab session</button><div class="row" style="gap:16px;flex-wrap:wrap">${rec.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="coRehabPhase" data-n="1">Move to phase ${rec.rehab.phase + 2}</button>` : ''}${rec.rehab.phase > 0 ? `<button class="link" data-act="coRehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="coRehabPhase" data-n="0" style="color:var(--muted)">End rehab</button></div>` : ''}</section>
-      ${cgStepsCard(c)}
+      ${cgStepsCard(c)}${cvTrainReview(c, D)}
       ${D.own ? `<div class="two"><button class="btn sm ghost" data-act="coQuick">${ic('play', 'fill')} Quick session</button><button class="btn sm ghost" data-act="coLogSess">${ic('edit')} Add one by hand</button></div>` : ''}
       <section class="card" id="cvSess"><h2>Sessions</h2>${
         !D.shares('training')
@@ -628,7 +628,7 @@ function cvProgress(c, D) {
       ? `<p class="small muted">Weight is not shared with you.</p>`
       : miniLine(wts, 'Weight over time') ||
         `<p class="small muted">${wts.length ? 'One weigh-in so far: ' + wts[0].v + ' kg.' : 'No weigh-ins yet.'}</p>`
-  }</section>${cgPhysique(c)}${cgPhasesCard(c)}<div class="grp">Photos</div>${clientPhotos(c)}`;
+  }</section>${cgPhysique(c)}${cvRecovery(c, D)}${cvReportCard(c)}${cgPhasesCard(c)}<div class="grp">Photos</div>${clientPhotos(c)}`;
 }
 function cvHabits(c, D) {
   const tasks = D.me

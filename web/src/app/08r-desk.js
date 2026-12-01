@@ -202,6 +202,19 @@ function coQueue() {
         act: `data-act="coClient" data-id="${c.id}"`,
         alt: `<button class="btn sm ghost opt" data-act="cqNudge" data-id="${c.id}" data-k="flag">Message</button>`,
       });
+    // low intake or fast loss, from their weekly summaries
+    const fl = cvIntakeFlags(c);
+    if (fl.length)
+      add({
+        id: 'intake:' + c.id + ':' + ckWeek(),
+        pri: 58,
+        c,
+        tone: 'bad',
+        what: fl[0],
+        why: fl.slice(1).join(' · '),
+        go: 'Open',
+        act: `data-act="coClientAt" data-id="${c.id}" data-t="food"`,
+      });
     // 5. a programme or a phase about to end
     const st = c.st || {};
     if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)

@@ -6794,3 +6794,74 @@ svg.spark {
 #rvTg[hidden] {
   display: none;
 }
+
+/* ---------- coaching depth: patterns, the training review (08t-depth.js) ---------- */
+.mbar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.mbar i {
+  display: block;
+  height: 100%;
+}
+.mbar i.m0,
+i.ag-k.m0 {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.mbar i.m1,
+i.ag-k.m1 {
+  background: var(--ember);
+  border-color: var(--ember);
+}
+.mbar i.m2,
+i.ag-k.m2 {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.mbar i.m3,
+i.ag-k.m3 {
+  background: var(--ice);
+  border-color: var(--ice);
+}
+.tr-wk {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  align-items: end;
+}
+.tr-wk > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.tr-b {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 34px;
+  height: 56px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.tr-b i {
+  display: block;
+  width: 100%;
+  background: var(--primary);
+  border-radius: 6px 6px 0 0;
+  min-height: 2px;
+}
+.tr-wk b {
+  font-size: 13px;
+}
+.tr-wk small {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}

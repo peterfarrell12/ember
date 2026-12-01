@@ -341,6 +341,7 @@ A.peSave = () => {
   if (!p.id) p.id = newId();
   saveProg(p);
   saveTR();
+  progChanged(p.id); // a coach's clients on this programme can be sent the change
   if (!activeProg()) P.prog = { id: p.id, at: 0, n: 0, started: today() };
   saveProfile();
   closeAll();
