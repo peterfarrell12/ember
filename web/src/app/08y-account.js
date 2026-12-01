@@ -154,18 +154,104 @@ A.signIn = () => {
    localStorage key ember:device-only; it only ever shows that device's own data.) */
 const mustSignIn = () => Store.mode === 'local' && authConfigured() && !LS.get('ember:device-only');
 function signInGate() {
-  document.body.classList.add('gate');
+  document.body.classList.add('gate', 'gate-signin');
   SI.invited = !!LS.get('ember:join'); // arrived by a squad's invite link: it is offered once they are in
   SI.coach = !!LS.get('ember:coachcode') && FEATURES.coach; // arrived by a coach's invite link: the same
   SI.asCoach = !!LS.get('ember:ascoach') && FEATURES.coach; // arrived by the link for coaches (#coach-start)
-  const point = (icon, text) => `<li>${ic(icon)}<span>${text}</span></li>`;
-  $('#main').innerHTML = `<div class="gate-wrap"><div class="gate-pitch"><h1>Say what you ate. Ember does the rest.</h1>
-    <ul>${point('mic', 'Log a meal by talking, a photo, a barcode or a search, with Irish and UK foods and portions.')}${point('dumbbell', 'Follow a training programme and log your sets.')}${point('flame', 'Keep a streak going with quests, and a weekly board with your friends.')}</ul>
-    <p class="small muted">Free to use. No adverts and no trackers.</p></div>
-    <div class="card stack gate-card"><h2 id="siTitle">Sign in to Ember</h2>
-    <div class="stack" id="siBody"></div><div class="stack" id="siFoot"></div></div></div>`;
+  const point = (icon, text) => `<li>${ic(icon)}<span>${text}</span></li>`,
+    back = siMode() === 'in'; // someone who has used this device before: the form comes first, the tour is kept short
+  $('#main').innerHTML = `<div class="gate-wrap${back ? ' is-back' : ''}">
+    <section class="gate-hero"><div class="gate-brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle class="dot" cx="18.1" cy="5.9" r="2.5"/></svg><span>Ember</span></div>
+      <h1>${back ? 'Welcome back.' : 'Say what you ate. Ember does the rest.'}</h1>
+      ${gateDemoHtml()}</section>
+    <div class="gate-form"><div class="card stack gate-card"><h2 id="siTitle">Sign in to Ember</h2>
+      <div class="stack" id="siBody"></div><div class="stack" id="siFoot"></div></div></div>
+    <div class="gate-pitch"><ul>${point('mic', 'Log a meal by talking, a photo, a barcode or a search, with Irish and UK foods and portions.')}${point('dumbbell', 'Follow a training programme and log your sets.')}${point('flame', 'Keep a streak going with quests, and a weekly board with your friends.')}</ul>
+      <p class="small gate-free">Free to use. No adverts and no trackers.</p></div></div>`;
   siDraw();
+  gateDemoRun();
   if (signInLinkFailed) toast('That link has expired or was already used. Ask for a new one.');
+}
+/* ---------- the picture on the sign-in screen: a day being logged, three ways ----------
+   An illustration, and labelled as one: the foods and figures are examples, not anyone's diary. It shows
+   what the headline says. Each scene is a way of logging, then what lands in the diary, with the same
+   Estimate and Label marks the app itself uses. */
+const GD_BUDGET = 2100;
+const GD_SCENES = [
+  {
+    icon: 'mic',
+    say: 'Two eggs on toast and a flat white',
+    rows: [
+      ['Eggs on toast', 380, ''],
+      ['Flat white', 120, ''],
+    ],
+  },
+  { icon: 'camera', say: 'A photo of your lunch', rows: [['Chicken wrap', 520, 'AI']] },
+  { icon: 'barcode', say: 'A barcode from the fridge', rows: [['Protein yoghurt', 150, 'B']] },
+];
+const gdRow = ([n, k, src]) =>
+  `<div class="gd-row"><span class="n">${esc(n)}</span>${src ? srcBadge(src) : ''}<span class="k tn">${k} kcal</span></div>`;
+const gateDemoHtml = () =>
+  `<div class="gd" id="gateDemo" aria-hidden="true"><div class="gd-top"><span class="gd-tag">Example day</span><span class="gd-streak">${ic('flame')}<b>12</b> day streak</span></div>
+    <div class="gd-num"><b class="num" id="gdLeft">${fmt(GD_BUDGET)}</b><span>kcal left of ${fmt(GD_BUDGET)}</span></div>
+    <div class="gd-bar"><i id="gdBar"></i></div>
+    <div class="gd-say"><span id="gdIcon">${ic('mic')}</span><span id="gdSay"></span></div>
+    <div class="gd-rows" id="gdRows"></div></div>`;
+function gateDemoRun() {
+  const el = $('#gateDemo');
+  if (!el) return;
+  const left = $('#gdLeft'),
+    bar = $('#gdBar'),
+    say = $('#gdSay'),
+    icon = $('#gdIcon'),
+    rows = $('#gdRows'),
+    all = GD_SCENES.flatMap(sc => sc.rows),
+    set = eaten => {
+      left.textContent = fmt(GD_BUDGET - eaten);
+      bar.style.width = Math.round((eaten / GD_BUDGET) * 100) + '%';
+    };
+  // no motion wanted: show the finished day and leave it still
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    say.textContent = 'Say it, snap it or scan it';
+    rows.innerHTML = all.map(gdRow).join('');
+    $$('.gd-row', rows).forEach(r => r.classList.add('in'));
+    return set(all.reduce((n, r) => n + r[1], 0));
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms)),
+    live = () => el.isConnected;
+  (async () => {
+    while (live()) {
+      let eaten = 0;
+      rows.innerHTML = '';
+      set(0);
+      for (const sc of GD_SCENES) {
+        icon.innerHTML = ic(sc.icon);
+        say.textContent = '';
+        say.classList.add('typing');
+        for (const ch of sc.say) {
+          if (!live()) return;
+          say.textContent += ch;
+          await wait(28);
+        }
+        say.classList.remove('typing');
+        await wait(450);
+        for (const r of sc.rows) {
+          if (!live()) return;
+          rows.insertAdjacentHTML('beforeend', gdRow(r));
+          const added = rows.lastElementChild;
+          await wait(30);
+          added.classList.add('in');
+          eaten += r[1];
+          set(eaten);
+          await wait(520);
+        }
+        await wait(900);
+      }
+      await wait(3200);
+      $$('.gd-row', rows).forEach(r => r.classList.remove('in'));
+      await wait(450);
+    }
+  })();
 }
 A.signInAgain = () => {
   SI.mode = 'in';

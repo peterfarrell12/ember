@@ -4781,35 +4781,233 @@ svg .hit {
   font-weight: 650;
 }
 
-/* ---------- signed out: what Ember is, above the sign-in form ---------- */
+/* ---------- signed out: the sign-in screen ----------
+   A full-width panel in the app's own deep green with the name, the promise and a small picture of a day
+   being logged; the form sits over its lower edge. On a wide screen the panel takes the left half. */
+body.gate-signin header.top {
+  display: none;
+}
+body.gate-signin #app {
+  max-width: none;
+  border: 0;
+  padding-top: 0;
+}
+body.gate-signin main {
+  padding: 0;
+  gap: 0;
+}
 .gate-wrap {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 20px;
-  width: min(380px, 100%);
-  margin: 0 auto;
-  padding: 8px 0 24px;
 }
-.gate-pitch h1 {
+.gate-hero {
+  background: var(--hero);
+  color: var(--hero-ink);
+  padding: calc(18px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 58px
+    max(20px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gate-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.gate-brand .mark {
+  width: 22px;
+  height: 22px;
+}
+.gate-brand .mark .dot {
+  fill: var(--hero-fill);
+}
+.gate-hero h1 {
   font-family: var(--display);
   font-weight: 750;
-  font-size: clamp(26px, 8vw, 32px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
+  font-size: clamp(28px, 8.6vw, 38px);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
   text-wrap: balance;
+  max-width: 13em;
+}
+/* the picture: an example day */
+.gd {
+  border: 1px solid var(--hero-line);
+  border-radius: 20px;
+  padding: 14px 16px 10px;
+  max-width: 440px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.gd-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hero-mute);
+}
+.gd-tag {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+.gd-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gd-streak .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--hero-fill);
+  fill: var(--hero-fill);
+}
+.gd-streak b {
+  color: var(--hero-ink);
+}
+.gd-num {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+}
+.gd-num .num {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.gd-num span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hero-mute);
+}
+.gd-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--hero-line);
+  margin-top: 10px;
+  overflow: hidden;
+}
+.gd-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 99px;
+  background: var(--hero-fill);
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gd-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gd-say .ic {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--hero-fill);
+}
+.gd-say #gdIcon {
+  display: inline-flex;
+}
+.gd-say .typing::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--hero-ink);
+  animation: pulse 0.9s infinite;
+}
+.gd-rows {
+  min-height: 132px;
+  margin-top: 4px;
+}
+.gd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--hero-line);
+  font-size: 14px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+.gd-row:last-child {
+  border-bottom: 0;
+}
+.gd-row.in {
+  opacity: 1;
+  transform: none;
+}
+.gd-row .n {
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gd-row .k {
+  margin-left: auto;
+  flex: none;
+  color: var(--hero-mute);
+  font-weight: 600;
+}
+.gd-row .src {
+  flex: none;
+}
+/* the form, lifted over the panel's lower edge */
+.gate-form {
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  margin-top: -40px;
+}
+.gate-card {
+  text-align: left;
+  width: min(420px, 100%);
+  margin: 0 auto;
+  padding: 20px 18px 14px;
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.gate-card h2 {
+  font-size: 20px;
+}
+.gate-pitch {
+  width: min(420px, 100%);
+  margin: 0 auto;
+  padding: 20px max(20px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
 }
 .gate-pitch ul {
   list-style: none;
   display: grid;
-  gap: 10px;
-  margin: 16px 0 12px;
+  gap: 12px;
+  margin: 0 0 14px;
   padding: 0;
 }
 .gate-pitch li {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
   font-size: 15px;
   line-height: 1.4;
@@ -4821,8 +5019,75 @@ svg .hit {
   margin-top: 1px;
   color: var(--ember-ink);
 }
-.gate-card {
-  text-align: left;
+.gate-free {
+  color: var(--muted);
+}
+/* someone coming back on a phone gets to the form at once: the picture is left out */
+@media (max-width: 899px) {
+  .gate-wrap.is-back .gd {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .gd-rows {
+    min-height: 0;
+  }
+  .gd-num .num {
+    font-size: 36px;
+  }
+}
+/* a wide screen: the panel on the left at full height, the form on the right */
+@media (min-width: 900px) {
+  .gate-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(400px, 0.9fr);
+    grid-template-rows: 1fr auto;
+    min-height: 100%;
+    background: var(--bg);
+  }
+  .gate-wrap::before {
+    content: '';
+    grid-column: 1;
+    grid-row: 1 / -1;
+    background: var(--hero);
+  }
+  .gate-hero {
+    grid-column: 1;
+    grid-row: 1;
+    background: none;
+    padding: 56px clamp(40px, 6vw, 96px) 12px;
+    gap: 22px;
+    justify-content: center;
+  }
+  .gate-hero h1 {
+    font-size: clamp(40px, 4.2vw, 60px);
+  }
+  .gate-pitch {
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+    max-width: 560px;
+    margin: 0;
+    padding: 12px clamp(40px, 6vw, 96px) 56px;
+    color: var(--hero-ink);
+  }
+  .gate-pitch li .ic {
+    color: var(--hero-fill);
+  }
+  .gate-free {
+    color: var(--hero-mute);
+  }
+  .gate-form {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    margin: 0;
+    padding: 40px;
+    display: grid;
+    place-items: center;
+  }
+  .gate-card {
+    padding: 28px 26px 20px;
+  }
 }
 
 /* ---------- sign-in form: password box with its Show button, and the other ways in ---------- */
