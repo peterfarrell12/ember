@@ -1811,6 +1811,7 @@ try {
         const pk = (await assign()).pack;
         return !!(pk && pk.of === 10 && pk.used === 1);
       });
+      await a.waitForFunction(() => /\b9\b/.test(document.querySelector("#cgPack .num").textContent));
       assert.match(await text(a, "#cgPack"), /Sessions pack \| Change \| 9 \| of 10 sessions left/);
       // the coach's own work, as files
       await closeSheets(a);
