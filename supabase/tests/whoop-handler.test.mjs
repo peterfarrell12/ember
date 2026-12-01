@@ -7,6 +7,7 @@ import {
   whoopDays,
   whoopWorkouts,
   localDay,
+  localTime,
   sportName,
   AUTH_URL,
   TOKEN_URL,
@@ -126,36 +127,90 @@ test("days: a WHOOP day belongs to the morning the person woke, where they were"
   assert.equal(localDay("2026-12-01T03:00:00.000Z", "-05:00"), "2026-11-30");
   const days = whoopDays({
     cycles: [
-      { id: 11, start: "2026-11-30T23:10:00.000Z", timezone_offset: "+00:00", step_count: 9120, score_state: "SCORED", score: { strain: 12.34, kilojoule: 10460 } },
+      { id: 11, start: "2026-11-30T23:10:00.000Z", timezone_offset: "+00:00", step_count: 9120, score_state: "SCORED", score: { strain: 12.34, kilojoule: 10460, average_heart_rate: 68.4, max_heart_rate: 171 } },
       { id: 10, start: "2026-11-29T22:50:00.000Z", timezone_offset: "+00:00", score_state: "PENDING_SCORE" },
     ],
     recoveries: [
-      { cycle_id: 11, score_state: "SCORED", score: { recovery_score: 67, resting_heart_rate: 52, hrv_rmssd_milli: 71.6 } },
+      { cycle_id: 11, score_state: "SCORED", score: { recovery_score: 67, resting_heart_rate: 52, hrv_rmssd_milli: 71.6, spo2_percentage: 95.6875, skin_temp_celsius: 33.74 } },
       { cycle_id: 10, score_state: "SCORED", score: { user_calibrating: true, recovery_score: 20 } },
       { cycle_id: 99, score_state: "SCORED", score: { recovery_score: 80 } },
     ],
     sleeps: [
-      { end: "2026-12-01T07:05:00.000Z", timezone_offset: "+00:00", nap: false, score_state: "SCORED", score: { stage_summary: { total_light_sleep_time_milli: 4 * 3600e3, total_slow_wave_sleep_time_milli: 1.5 * 3600e3, total_rem_sleep_time_milli: 1.75 * 3600e3, total_awake_time_milli: 3600e3 } } },
+      { end: "2026-12-01T07:05:00.000Z", timezone_offset: "+00:00", nap: false, score_state: "SCORED", score: { stage_summary: { total_light_sleep_time_milli: 4 * 3600e3, total_slow_wave_sleep_time_milli: 1.5 * 3600e3, total_rem_sleep_time_milli: 1.75 * 3600e3, total_awake_time_milli: 3600e3 }, sleep_needed: { baseline_milli: 7.5 * 3600e3, need_from_sleep_debt_milli: 0.4 * 3600e3, need_from_recent_strain_milli: 0.2 * 3600e3, need_from_recent_nap_milli: -0.1 * 3600e3 }, respiratory_rate: 15.234, sleep_performance_percentage: 91, sleep_efficiency_percentage: 87.9 } },
       { end: "2026-12-01T15:00:00.000Z", timezone_offset: "+00:00", nap: true, score_state: "SCORED", score: { stage_summary: { total_light_sleep_time_milli: 3600e3 } } },
     ],
   });
   assert.deepEqual(days, [
-    { date: "2026-12-01", steps: 9120, strain: 12.3, burnKcal: 2500, recovery: 67, restingHr: 52, hrvMs: 72, sleepHours: 7.3 },
+    {
+      date: "2026-12-01",
+      steps: 9120,
+      strain: 12.3,
+      burnKcal: 2500,
+      avgHr: 68,
+      maxHr: 171,
+      recovery: 67,
+      restingHr: 52,
+      hrvMs: 72,
+      spo2: 96,
+      skinTemp: 33.7,
+      sleepHours: 7.3,
+      stages: [240, 90, 105, 60],
+      sleepNeed: 8,
+      sleepPerf: 91,
+      sleepEff: 88,
+      respRate: 15.2,
+    },
   ]);
+  // an older strap, and a night WHOOP gave no extras for: only what is there is passed on
+  assert.deepEqual(
+    whoopDays({
+      cycles: [{ id: 1, start: "2026-11-30T23:10:00.000Z", timezone_offset: "+00:00", score_state: "SCORED", score: { strain: 9 } }],
+      recoveries: [{ cycle_id: 1, score_state: "SCORED", score: { recovery_score: 50 } }],
+      sleeps: [{ end: "2026-12-01T07:00:00.000Z", timezone_offset: "+00:00", nap: false, score_state: "SCORED", score: { stage_summary: { total_light_sleep_time_milli: 6 * 3600e3 } } }],
+    }),
+    [{ date: "2026-12-01", strain: 9, recovery: 50, sleepHours: 6, stages: [360, 0, 0, 0] }],
+  );
 });
 
-test("workouts: named in words, with minutes, kilocalories and kilometres; an unscored one keeps its time", () => {
+test("workouts: what it was, when, and WHOOP's own figures for it; an unscored one keeps its time", () => {
   assert.equal(sportName("functional-fitness"), "Functional fitness");
   assert.equal(sportName("weightlifting_msk"), "Weightlifting");
+  assert.equal(sportName("Hiking/Rucking"), "Hiking");
+  assert.equal(sportName("HIIT"), "HIIT");
+  assert.equal(sportName("activity"), "Activity", "what WHOOP calls a session nobody has named yet");
+  assert.equal(sportName(""), "Workout");
+  assert.equal(localTime("2026-12-01T18:02:30.000Z", "+00:00"), "18:02");
+  assert.equal(localTime("2026-12-01T03:05:00.000Z", "-05:00"), "22:05");
+  assert.equal(localTime("nonsense", "+00:00"), "");
   assert.deepEqual(
     whoopWorkouts([
-      { start: "2026-12-01T18:00:00.000Z", end: "2026-12-01T18:31:00.000Z", timezone_offset: "+00:00", sport_name: "running", score_state: "SCORED", score: { kilojoule: 1680, distance_meter: 5210 } },
-      { start: "2026-12-01T07:00:00.000Z", end: "2026-12-01T07:45:00.000Z", timezone_offset: "+00:00", sport_name: "yoga", score_state: "PENDING_SCORE" },
+      {
+        id: "1043f3d5-8d1b-4a2c-9c6e-000000000001",
+        start: "2026-12-01T18:02:00.000Z",
+        end: "2026-12-01T18:33:00.000Z",
+        timezone_offset: "+00:00",
+        sport_name: "running",
+        score_state: "SCORED",
+        score: {
+          strain: 10.42,
+          average_heart_rate: 148.2,
+          max_heart_rate: 171,
+          kilojoule: 1680,
+          percent_recorded: 100,
+          distance_meter: 5210,
+          altitude_gain_meter: 46.6,
+          altitude_change_meter: -0.8,
+          zone_durations: { zone_zero_milli: 30000, zone_one_milli: 120000, zone_two_milli: 480000, zone_three_milli: 720000, zone_four_milli: 420000, zone_five_milli: 90000 },
+        },
+      },
+      { id: "w2", start: "2026-12-01T07:00:00.000Z", end: "2026-12-01T07:45:00.000Z", timezone_offset: "+00:00", sport_name: "yoga", score_state: "PENDING_SCORE" },
+      { id: "w3", start: "2026-12-01T12:00:00.000Z", end: "2026-12-01T12:50:00.000Z", timezone_offset: "+00:00", sport_name: "weightlifting", score_state: "SCORED", score: { strain: 6.1, average_heart_rate: 112, max_heart_rate: 150, kilojoule: 1213.4, distance_meter: 0, altitude_gain_meter: 0 } },
       { start: "2026-12-01T07:00:00.000Z", timezone_offset: "+00:00", sport_name: "broken" },
     ]),
     [
-      { date: "2026-12-01", name: "Running", minutes: 31, kcal: 402, km: 5.2 },
-      { date: "2026-12-01", name: "Yoga", minutes: 45, kcal: 0, km: 0 },
+      { id: "1043f3d5-8d1b-4a2c-9c6e-000000000001", date: "2026-12-01", start: "18:02", name: "Running", minutes: 31, kcal: 402, km: 5.2, strain: 10.4, avgHr: 148, maxHr: 171, climbM: 47, zones: [1, 2, 8, 12, 7, 2] },
+      { id: "w2", date: "2026-12-01", start: "07:00", name: "Yoga", minutes: 45, kcal: 0, km: 0 },
+      { id: "w3", date: "2026-12-01", start: "12:00", name: "Weightlifting", minutes: 50, kcal: 290, km: 0, strain: 6.1, avgHr: 112, maxHr: 150 },
     ],
   );
 });
@@ -180,7 +235,7 @@ test("sync reads four kinds of record with the person's own token, page by page,
   const r = await post(h, "ann-token", { action: "sync" });
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.days, [{ date: "2026-12-01", strain: 9.9 }]);
-  assert.deepEqual(r.body.workouts, [{ date: "2026-12-01", name: "Cycling", minutes: 30, kcal: 200, km: 0 }]);
+  assert.deepEqual(r.body.workouts, [{ id: "", date: "2026-12-01", start: "08:00", name: "Cycling", minutes: 30, kcal: 200, km: 0 }]);
   assert.deepEqual(seen.map((s) => s[0]), ["/cycle", "/cycle", "/recovery", "/activity/sleep", "/activity/workout"]);
   assert.equal(seen[1][1], "page-2");
   assert.ok(seen.every((s) => s[2] === "Bearer ann-access"));

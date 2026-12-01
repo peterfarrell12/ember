@@ -45,10 +45,25 @@ export function localDay(iso, offset, shiftHours = 0) {
 }
 const scored = (r) => r && r.score_state === "SCORED" && r.score;
 const round = (x, dp = 0) => Math.round(x * 10 ** dp) / 10 ** dp;
+const mins = (milli) => Math.round((Number(milli) || 0) / 60000);
+/** The time of day a moment fell on where the person was, as "18:02". */
+export function localTime(iso, offset) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const m = /^([+-])(\d\d):?(\d\d)$/.exec(String(offset || "+00:00"));
+  const shift = m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0;
+  const d = new Date(t + shift * 60000);
+  return two(d.getUTCHours()) + ":" + two(d.getUTCMinutes());
+}
 
 /**
- * WHOOP's cycles, recoveries and sleeps as one line a day.
- * @returns {{ date: string, recovery?: number, strain?: number, burnKcal?: number, steps?: number, restingHr?: number, hrvMs?: number, sleepHours?: number }[]}
+ * WHOOP's cycles, recoveries and sleeps as one line a day: the day's strain and heart rate, the morning's
+ * recovery and what it was worked out from, and the night's sleep with its stages, how it measured up to
+ * what WHOOP says was needed, and breathing.
+ * @returns {{ date: string, recovery?: number, strain?: number, burnKcal?: number, steps?: number, restingHr?: number,
+ *   hrvMs?: number, sleepHours?: number, avgHr?: number, maxHr?: number, spo2?: number, skinTemp?: number,
+ *   sleepPerf?: number, sleepEff?: number, sleepNeed?: number, respRate?: number,
+ *   stages?: [number, number, number, number] }[]}   stages: minutes light, deep, REM and awake
  */
 export function whoopDays({ cycles = [], recoveries = [], sleeps = [] }) {
   /** @type {Record<string, any>} */
@@ -66,6 +81,8 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [] }) {
     if (!scored(c)) continue;
     if (c.score.strain > 0) d.strain = round(c.score.strain, 1);
     if (c.score.kilojoule > 0) d.burnKcal = Math.round(c.score.kilojoule / 4.184);
+    if (c.score.average_heart_rate > 0) d.avgHr = Math.round(c.score.average_heart_rate);
+    if (c.score.max_heart_rate > 0) d.maxHr = Math.round(c.score.max_heart_rate);
   }
   for (const r of recoveries) {
     if (!scored(r) || r.score.user_calibrating) continue;
@@ -74,6 +91,9 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [] }) {
     if (r.score.recovery_score > 0) d.recovery = Math.round(r.score.recovery_score);
     if (r.score.resting_heart_rate > 0) d.restingHr = Math.round(r.score.resting_heart_rate);
     if (r.score.hrv_rmssd_milli > 0) d.hrvMs = Math.round(r.score.hrv_rmssd_milli);
+    // blood oxygen and skin temperature come only from the straps that measure them
+    if (r.score.spo2_percentage > 0) d.spo2 = Math.round(r.score.spo2_percentage);
+    if (r.score.skin_temp_celsius > 0) d.skinTemp = round(r.score.skin_temp_celsius, 1);
   }
   for (const s of sleeps) {
     if (!scored(s) || s.nap || !s.end) continue;
@@ -83,33 +103,73 @@ export function whoopDays({ cycles = [], recoveries = [], sleeps = [] }) {
       (st.total_slow_wave_sleep_time_milli || 0) +
       (st.total_rem_sleep_time_milli || 0);
     const d = day(localDay(s.end, s.timezone_offset));
-    if (d && asleep > 0) d.sleepHours = round(asleep / 3600000, 1);
+    if (!d || !(asleep > 0)) continue;
+    d.sleepHours = round(asleep / 3600000, 1);
+    d.stages = [
+      mins(st.total_light_sleep_time_milli),
+      mins(st.total_slow_wave_sleep_time_milli),
+      mins(st.total_rem_sleep_time_milli),
+      mins(st.total_awake_time_milli),
+    ];
+    const need = s.score.sleep_needed || {};
+    const needed =
+      (need.baseline_milli || 0) +
+      (need.need_from_sleep_debt_milli || 0) +
+      (need.need_from_recent_strain_milli || 0) +
+      (need.need_from_recent_nap_milli || 0);
+    if (needed > 0) d.sleepNeed = round(needed / 3600000, 1);
+    if (s.score.sleep_performance_percentage > 0) d.sleepPerf = Math.round(s.score.sleep_performance_percentage);
+    if (s.score.sleep_efficiency_percentage > 0) d.sleepEff = Math.round(s.score.sleep_efficiency_percentage);
+    if (s.score.respiratory_rate > 0) d.respRate = round(s.score.respiratory_rate, 1);
   }
   return Object.values(days)
     .filter((d) => Object.keys(d).length > 1)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-/** "functional-fitness" or "weightlifting_msk" as words. */
+const SPORT_WORDS = { hiit: "HIIT", "jiu jitsu": "Jiu-jitsu", stairmaster: "Stair climber", "hiking/rucking": "Hiking" };
+/**
+ * WHOOP's name for a sport as words: "functional-fitness" or "weightlifting_msk" or "Hiking/Rucking".
+ * WHOOP calls a session it noticed by itself, and that the person has not yet named, "activity".
+ */
 export const sportName = (raw) => {
   const t = String(raw || "workout")
     .replace(/_msk$/, "")
     .replace(/[-_]+/g, " ")
-    .trim();
+    .trim()
+    .toLowerCase();
+  if (SPORT_WORDS[t]) return SPORT_WORDS[t];
   return t ? t[0].toUpperCase() + t.slice(1) : "Workout";
 };
-/** WHOOP's workouts in the shape the app merges. */
+/**
+ * WHOOP's workouts in the shape the app merges: what it was, when it began by the person's own clock, how
+ * long, and WHOOP's own figures for it. `zones` is minutes in each of WHOOP's six heart-rate zones, from
+ * below zone 1 up to zone 5.
+ * @returns {{ id: string, date: string, start: string, name: string, minutes: number, kcal: number, km: number,
+ *   strain?: number, avgHr?: number, maxHr?: number, climbM?: number, zones?: number[] }[]}
+ */
 export function whoopWorkouts(list = []) {
   return list
     .filter((w) => w && w.start && w.end)
     .map((w) => {
       const s = scored(w) || {};
+      const z = s.zone_durations || s.zone_duration;
+      const zones = z
+        ? ["zero", "one", "two", "three", "four", "five"].map((n) => mins(z["zone_" + n + "_milli"]))
+        : null;
       return {
+        id: String(w.id || ""),
         date: localDay(w.start, w.timezone_offset),
+        start: localTime(w.start, w.timezone_offset),
         name: sportName(w.sport_name),
         minutes: Math.round((Date.parse(w.end) - Date.parse(w.start)) / 60000),
         kcal: s.kilojoule > 0 ? Math.round(s.kilojoule / 4.184) : 0,
         km: s.distance_meter > 0 ? round(s.distance_meter / 1000, 1) : 0,
+        ...(s.strain > 0 ? { strain: round(s.strain, 1) } : {}),
+        ...(s.average_heart_rate > 0 ? { avgHr: Math.round(s.average_heart_rate) } : {}),
+        ...(s.max_heart_rate > 0 ? { maxHr: Math.round(s.max_heart_rate) } : {}),
+        ...(s.altitude_gain_meter >= 1 ? { climbM: Math.round(s.altitude_gain_meter) } : {}),
+        ...(zones && zones.some((m) => m > 0) ? { zones } : {}),
       };
     })
     .filter((w) => w.date && w.minutes >= 1 && w.minutes < 24 * 60);
