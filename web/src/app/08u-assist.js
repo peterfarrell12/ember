@@ -345,14 +345,22 @@ function ruleMark(key, did, p) {
 /* send what a rule prepared: the coach's own words, in the client's own conversation */
 async function ruleSend(p) {
   const c = p.c;
+  // marked as done before it goes: a tab closed in the middle of sending must not send it a second time
+  ruleMark(p.key, 'sent', p);
   if (c.kind === 'live' && c.link && coachingOn()) {
-    if (!(await cgSendMsg(c.link, p.text))) return false;
+    if (!(await cgSendMsg(c.link, p.text))) {
+      // it did not go: the occasion is open again, and the record does not claim otherwise
+      delete CO.ruleDone[p.key];
+      CO.ruleLog = (CO.ruleLog || []).slice(1);
+      saveCO();
+      return false;
+    }
   } else {
     const r = recOf(c.id);
     r.thread = (r.thread || legacyMsgs(r.msgs)).concat([mkMsg('c', p.text)]).slice(-CHAT_MAX);
   }
   recOf(c.id).seen = Date.now();
-  ruleMark(p.key, 'sent', p);
+  saveCO();
   return true;
 }
 A.ruleDo = async ({ key }) => {
