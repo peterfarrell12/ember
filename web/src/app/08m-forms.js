@@ -403,6 +403,7 @@ function cgApplyMore(a, seen) {
   }
   if (a.brand && a.brand.v > (seen.brand || 0)) {
     P.coachBrand = a.brand.colour || '';
+    P.coachPage = /^[a-z0-9][a-z0-9-]{2,29}$/.test(a.brand.slug || '') ? a.brand.slug : '';
     seen.brand = a.brand.v;
     changed = true;
   }

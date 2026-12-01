@@ -4,6 +4,7 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'coRecommend',
     'cqAll',
     'agreeOpen',
     'agreeSign',

@@ -741,13 +741,24 @@ function cgLeaveLens(o) {
    to share, exactly as with a code. The page's colour also marks the coach's name in their clients' apps. */
 const cgPageLink = slug => location.origin + location.pathname + '#c=' + slug;
 A.cgPage = () => {
-  const p = CG.page || { slug: '', name: P.coachName || '', about: '', offers: '', open: true, brand: '' };
+  const p = CG.page || {
+    slug: '',
+    name: P.coachName || '',
+    about: '',
+    offers: '',
+    how: '',
+    book: '',
+    open: true,
+    brand: '',
+  };
   openSheet(
     `${sh('Your page')}<div class="sheet-b"><p class="small">A short page people reach from a link, in your bio for example. They sign in to Ember, read it and apply; you choose who to take on.</p>
     <label class="f">Your name<input class="inp" id="pgName" maxlength="40" value="${esc(p.name)}"></label>
     <label class="f">Address<input class="inp" id="pgSlug" maxlength="30" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" placeholder="your-name"><small class="muted">Small letters, numbers and hyphens. Your link ends with #c= and this.</small></label>
     <label class="f">About you<textarea class="inp" id="pgAbout" rows="3" maxlength="600" placeholder="Who you coach and how">${esc(p.about)}</textarea></label>
     <label class="f">What you offer<textarea class="inp" id="pgOffers" rows="3" maxlength="600" placeholder="Online coaching, programmes, in person">${esc(p.offers)}</textarea></label>
+    <label class="f">How it works<textarea class="inp" id="pgHow" rows="3" maxlength="800" placeholder="A first call, a plan within the week, a check-in every Sunday and messages answered on working days">${esc(p.how || '')}</textarea></label>
+    <label class="f">A link to book a first call, if you have one<input class="inp" id="pgBook" type="url" maxlength="300" value="${esc(p.book || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own booking page. It opens outside Ember.</small></label>
     <label class="f">Your colour<input class="inp" id="pgBrand" type="color" value="${esc(p.brand || '#0f3d2e')}" style="height:48px;padding:6px"><small class="muted">Shown beside your name in your clients' apps.</small></label>
     <button class="chk" id="pgOpen" data-act="cgPageOpen" aria-pressed="${p.open ? 'true' : 'false'}"><span class="tb"></span><span>Taking applications</span></button>
     <div class="card stack"><h2>For each new client</h2><label class="f">A welcome message<textarea class="inp" id="pgHello" rows="3" maxlength="600" placeholder="Welcome. Here is how we will work together.">${esc((CO.starter || {}).msg || '')}</textarea></label>
@@ -766,12 +777,16 @@ A.cgPageSave = async () => {
     slug: ($('#pgSlug').value || '').trim().toLowerCase(),
     about: ($('#pgAbout').value || '').trim(),
     offers: ($('#pgOffers').value || '').trim(),
+    how: ($('#pgHow').value || '').trim(),
+    book: ($('#pgBook').value || '').trim(),
     brand: $('#pgBrand').value,
     open: $('#pgOpen').getAttribute('aria-pressed') === 'true',
   };
   if (!page.name) return toast('Add your name.');
   if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(page.slug))
     return toast('The address needs 3 to 30 small letters, numbers or hyphens.');
+  if (page.book && !/^https:\/\/[^\s<>"']{4,290}$/.test(page.book))
+    return toast('The booking link should start with https://');
   const go = $('#pgGo');
   go.disabled = true;
   try {
@@ -790,7 +805,9 @@ A.cgPageSave = async () => {
     saveCO();
     // the colour and name travel to every client with what the coach sets
     for (const l of CG.clients.filter(x => x.client_id && x.status !== 'invited'))
-      await api.assign(l.id, 'brand', { name: page.name, colour: page.brand }).catch(() => {});
+      await api
+        .assign(l.id, 'brand', { name: page.name, colour: page.brand, slug: page.open ? page.slug : '' })
+        .catch(() => {});
     closeSheet();
     render();
     toast('Saved. Your link is ready to copy.', 'good');
@@ -827,9 +844,11 @@ A.cgAppYes = cgAppAnswer(true);
 A.cgAppNo = cgAppAnswer(false);
 /* a link to a coach's page: …#c=their-address. Kept through sign-in and setup, then shown once the app is open. */
 function cgNotePage() {
-  const m = /^#c=([a-z0-9][a-z0-9-]{2,29})$/i.exec(location.hash);
+  const m = /^#c=([a-z0-9][a-z0-9-]{2,29})(?:&by=([^&]{1,60}))?$/i.exec(location.hash);
   if (!m) return;
   LS.set('ember:coachpage', m[1].toLowerCase());
+  if (m[2]) LS.set('ember:coachby', decodeURIComponent(m[2]).replace(/[<>]/g, '').slice(0, 40));
+  else LS.del('ember:coachby');
   history.replaceState(null, '', location.pathname + location.search + '#today');
 }
 cgNotePage();
@@ -864,10 +883,10 @@ A.cgApply = async ({ slug }) => {
         : page.applied === 'new'
           ? 'You have applied. They will answer in the app.'
           : '';
-  b.innerHTML = `${page.about ? `<div class="card stack" style="gap:4px"><h2>About</h2><p class="small" style="white-space:pre-wrap">${esc(page.about)}</p></div>` : ''}${page.offers ? `<div class="card stack" style="gap:4px"><h2>What they offer</h2><p class="small" style="white-space:pre-wrap">${esc(page.offers)}</p></div>` : ''}
+  b.innerHTML = `${page.about ? `<div class="card stack" style="gap:4px"><h2>About</h2><p class="small" style="white-space:pre-wrap">${esc(page.about)}</p></div>` : ''}${page.offers ? `<div class="card stack" style="gap:4px"><h2>What they offer</h2><p class="small" style="white-space:pre-wrap">${esc(page.offers)}</p></div>` : ''}${page.how ? `<div class="card stack" style="gap:4px"><h2>How it works</h2><p class="small" style="white-space:pre-wrap">${esc(page.how)}</p></div>` : ''}${page.book ? `<a class="btn ghost" href="${esc(page.book)}" target="_blank" rel="noopener noreferrer" id="apBook">${ic('clock')} Book a first call</a><p class="tiny muted">Opens ${esc(page.book.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}
     <p class="tiny muted">This page is written by the coach. Ember has not checked their qualifications.</p>
     ${page.own ? `<div class="banner">${ic('flag')}<span>This is your own page, as others see it.</span></div>` : said ? `<div class="banner">${ic('check')}<span>${said}</span></div>` : ''}
-    ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with"></textarea></label><p class="tiny muted">They see your name and this note, nothing else. If they accept, you choose what to share.</p>`}`;
+    ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with">${(by => (by ? 'Recommended by ' + esc(by) + '. ' : ''))(LS.get('ember:coachby'))}</textarea></label><p class="tiny muted">They see your name and this note, nothing else. If they accept, you choose what to share.</p>`}`;
   $('#apFoot').innerHTML = $('#apName')
     ? `<button class="btn ember" data-act="cgApplyGo" data-slug="${esc(page.slug)}" id="apGo">${page.applied === 'new' ? 'Send again' : 'Apply'}</button>`
     : `<button class="btn ghost" data-act="close">Close</button>`;

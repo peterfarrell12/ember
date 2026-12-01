@@ -1022,8 +1022,15 @@ try {
         name: "Coach A",
         about: "Strength for field sports",
         offers: "Online coaching",
+        how: "A first call, then a plan",
+        book: "https://cal.example.test/a",
         brand: "#0f3d2e",
       });
+      // a booking link is an https address or nothing
+      await assert.rejects(
+        ca.savePage({ slug: "coach-a", name: "Coach A", book: "javascript:alert(1)" }),
+        (e) => e.code === "bad_page",
+      );
       const c = await person("apply-c");
       const cc = coachingApi(c.client, c.id);
       const page = await cc.page("Coach-A");
@@ -1032,6 +1039,8 @@ try {
         name: "Coach A",
         about: "Strength for field sports",
         offers: "Online coaching",
+        how: "A first call, then a plan",
+        book: "https://cal.example.test/a",
         open: true,
         own: false,
         applied: null,

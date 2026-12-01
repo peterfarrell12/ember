@@ -607,6 +607,8 @@ export function coachingApi(client, userId) {
         name: page.name,
         about: page.about || '',
         offers: page.offers || '',
+        how: page.how || '',
+        book: page.book || '',
         open: page.open !== false,
         brand: page.brand || null,
         updated_at: new Date().toISOString(),

@@ -710,6 +710,12 @@ async function cgSendAll(part, val) {
 /* what every client gets, sent again to someone who has just joined */
 async function cgShareKit(api, linkId) {
   for (const k of ['vault', 'recipes', 'menu']) if (CO[k]) await api.assign(linkId, k, CO[k]).catch(() => {});
+  // the coach's name, colour and page address, so a new client has them from the start
+  const pg = CG.page || (await api.myPage().catch(() => null));
+  if (pg)
+    await api
+      .assign(linkId, 'brand', { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '' })
+      .catch(() => {});
 }
 const safeUrl = u => {
   try {
@@ -1060,6 +1066,10 @@ function coachSpaceHtml() {
     );
   }
   if (packLine()) out.push(packLine());
+  if (P.coachPage)
+    out.push(
+      `<button class="btn ghost" data-act="coRecommend" id="coRecommend">${ic('link')} Recommend ${who} to a friend</button><p class="tiny muted">Copies a link to their page. If your friend applies, your name is in their note unless they take it out.</p>`,
+    );
   if (P.agreeKept && P.agreeKept.text)
     out.push(
       `<div class="grp">Your agreement with ${who}</div><section class="card stack"><p class="small" style="white-space:pre-wrap">${esc(P.agreeKept.text)}</p><p class="tiny muted">Signed by ${esc(P.agreeKept.name)} ${inDate(P.agreeKept.d)}.</p></section>`,

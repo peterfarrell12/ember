@@ -754,6 +754,11 @@ try {
       assert.equal(await a.inputValue("#pgName"), "Coach Ann");
       await a.fill("#pgSlug", "coach-ann");
       await a.fill("#pgAbout", "Strength for field sports.");
+      await a.fill("#pgHow", "A first call, then a plan within the week.");
+      await a.fill("#pgBook", "cal.example.test/ann");
+      await a.click("#pgGo");
+      assert.equal(await a.locator("#pgGo").count(), 1, "a booking link that is not an https link stops the save");
+      await a.fill("#pgBook", "https://cal.example.test/ann");
       await a.fill("#pgHello", "Welcome aboard.");
       await a.click("#pgCk");
       await a.click("#pgGo");
@@ -763,12 +768,16 @@ try {
           (await admin.from("coach_pages").select("slug")).data.length === 1,
       );
       const c = await person("cee");
-      await c.goto(APP + "#c=coach-ann");
+      // the link a client passes on says who recommended the coach
+      await c.goto(APP + "#c=coach-ann&by=Bee");
       await c.waitForSelector("#apName", { timeout: 15000 });
       assert.match(
         await text(c, ".sheet >> nth=-1"),
-        /Coach Ann[\s\S]*Strength for field sports\.[\s\S]*Ember has not checked their qualifications/,
+        /Coach Ann[\s\S]*Strength for field sports\.[\s\S]*How it works \| A first call, then a plan within the week\. \| Book a first call \| Opens cal\.example\.test, outside Ember\.[\s\S]*Ember has not checked their qualifications/,
       );
+      assert.equal(await c.getAttribute("#apBook", "href"), "https://cal.example.test/ann");
+      assert.equal(await c.inputValue("#apNote"), "Recommended by Bee. ");
+      await shot(c, "coach-page-apply");
       await c.fill("#apName", "Cee");
       await c.fill("#apNote", "I play hurling");
       await c.click("#apGo");

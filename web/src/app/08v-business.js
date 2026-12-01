@@ -339,3 +339,13 @@ A.coExportGo = async ({ what }) => {
   );
   toast('Saved as ember-coach-work.json.');
 };
+
+/* ---------- a client recommends their coach: a link to the coach's page that says who sent it ---------- */
+A.coRecommend = () => {
+  if (!P.coachPage) return;
+  const by = (P.coachName || (CG.coach && CG.coach.client_name) || '').split(' ')[0];
+  copyText(
+    cgPageLink(P.coachPage) + (by ? '&by=' + encodeURIComponent(by) : ''),
+    'Link copied. Send it to your friend.',
+  );
+};
