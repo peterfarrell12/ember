@@ -513,6 +513,7 @@ A.deleteAccountGo = async () => {
   go.textContent = 'Deleting…';
   try {
     const client = await supabaseClient();
+    if (P.wh && P.wh.on) await whoopCall(whoopAccess, 'disconnect').catch(() => {}); // the tokens go with the account either way
     await supabasePhotos(client, Store.uid).removeAll();
     await deleteAccount(client);
   } catch (e) {
@@ -615,6 +616,8 @@ nativeStart({
     return false;
   },
   onLink: async url => {
+    const whoop = whoopResult(url); // back from WHOOP's sign-in page
+    if (whoop) return void whBack(whoop);
     const ok = await signInFromLink(url);
     if (ok && /[#&?]type=recovery\b/.test(url)) LS.set('ember:recover', 1); // a reset link: ask for the new password next
     if (ok) location.reload();

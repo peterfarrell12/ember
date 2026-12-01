@@ -337,6 +337,85 @@ try {
       await closeSheets(b);
     },
   );
+  await step(
+    'WHOOP: connecting comes back to the app, a sync fills in the day, and disconnecting takes WHOOP`s figures away',
+    async () => {
+      // the `whoop` server function is stood in for here; its own behaviour is tested in whoop-handler.test.mjs
+      const asked = [];
+      const y = new Date(Date.now() - 864e5),
+        yesterday = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+      const cors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*',
+        'access-control-allow-methods': 'POST, OPTIONS',
+      };
+      await a.route('**/functions/v1/whoop', async route => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+        const body = JSON.parse(route.request().postData() || '{}');
+        asked.push(body.action);
+        const reply = out =>
+          route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(out) });
+        if (body.action === 'start') return reply({ url: APP + '?from=whoop#whoop=ok' });
+        if (body.action === 'sync')
+          return reply({
+            days: [{ date: yesterday, recovery: 67, strain: 12.3, sleepHours: 7.3, hrvMs: 72, restingHr: 52, steps: 9120 }],
+            workouts: [{ date: yesterday, name: 'Running', minutes: 31, kcal: 402, km: 5.2 }],
+          });
+        return reply({ connected: false });
+      });
+      const profile = async () => (await rows()).find(x => x.kind === 'profile').data;
+      await closeSheets(a);
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.waitForSelector('[data-act="whConnect"]');
+      assert.match(
+        await a.innerText('#whCard'),
+        /You sign in on WHOOP's own page[\s\S]*are not sent to Ember AI[\s\S]*only through the areas you share/,
+      );
+      await a.click('[data-act="whConnect"]'); // off to "WHOOP", which sends the browser straight back
+      await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
+      await until('WHOOP`s day in the diary', async () => ((await profile()).hist[yesterday] || {}).rd === 67, 20000);
+      const p = await profile(),
+        h = p.hist[yesterday];
+      assert.deepEqual([h.rd, h.sn, h.sl, h.hv, h.rh, h.st, h.ws], [67, 12.3, 7.3, 72, 52, 9120, 1]);
+      assert.equal(p.wh.on, true);
+      assert.ok(!/#whoop/.test(a.url()), 'the result is taken out of the address');
+      const day = (await rows()).find(x => x.kind === 'days' && x.id === yesterday).data;
+      assert.deepEqual(
+        day.x.map(x => [x.n, x.min, x.k, x.src]),
+        [['Running', 31, 402, 'wh']],
+      );
+      assert.deepEqual(asked, ['start', 'sync']);
+      // disconnecting
+      await closeSheets(a);
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.waitForSelector('[data-act="whOff"]');
+      assert.match(await a.innerText('#whCard'), /Last time: 1 workout, and recovery, strain or sleep for 1 day/);
+      if (process.env.SHOTS) {
+        // pictures of the card for a look at phone widths, light and dark
+        for (const [width, colorScheme] of [
+          [320, 'dark'],
+          [390, 'light'],
+        ]) {
+          await a.setViewportSize({ width, height: 760 });
+          await a.emulateMedia({ colorScheme });
+          await a.waitForTimeout(300);
+          await a.screenshot({ path: `${process.env.SHOTS}/whoop-${width}-${colorScheme}.png` });
+        }
+        await a.setViewportSize(phone.viewport);
+        await a.emulateMedia({ colorScheme: 'light' });
+      }
+      await a.click('[data-act="whOff"]');
+      await a.waitForSelector('[data-act="whConnect"]');
+      await until('WHOOP`s figures gone from the diary', async () => (await profile()).hist[yesterday].rd === undefined);
+      const after = (await profile()).hist[yesterday];
+      assert.deepEqual([after.rd, after.sn, after.ws], [undefined, undefined, undefined]);
+      assert.equal(asked.at(-1), 'disconnect');
+      await a.unroute('**/functions/v1/whoop');
+      await closeSheets(a);
+    },
+  );
   await step('the export holds everything', async () => {
     const out = await a.evaluate(async () => {
       let text = '';

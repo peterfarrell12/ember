@@ -438,3 +438,6 @@ verify_jwt = false
 
 [functions.recipe]
 verify_jwt = false
+
+[functions.whoop]
+verify_jwt = false

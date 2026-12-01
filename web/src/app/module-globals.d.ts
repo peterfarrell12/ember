@@ -20,6 +20,7 @@ import * as m17 from './native-dictation.js';
 import * as m18 from './coaching.js';
 import * as m19 from './onboarding.js';
 import * as m20 from './health.js';
+import * as m21 from './whoop.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -135,4 +136,6 @@ declare global {
   const sleepByDay: typeof m20.sleepByDay;
   const workoutName: typeof m20.workoutName;
   const appleHealth: typeof m20.appleHealth;
+  const whoopCall: typeof m21.whoopCall;
+  const whoopResult: typeof m21.whoopResult;
 }

@@ -70,7 +70,7 @@ const sportMet = n => {
   return k ? k[1] : 5;
 };
 const xk = (met, mult, min) => Math.max(0, r0(((met * mult - 1) * P.kg * min) / 60));
-const XSRC = { m: '', ad: 'Device', ah: 'Health', csv: 'Import' };
+const XSRC = { m: '', ad: 'Device', ah: 'Health', wh: 'WHOOP', csv: 'Import' };
 function xlogAdd(d, x) {
   P.xlog = [{ d, n: x.n, min: x.min || 0, k: x.k, src: x.src || 'm' }]
     .concat(P.xlog)
@@ -943,7 +943,7 @@ A.adSync = async () => {
 };
 A.openConnections = () => {
   openSheet(
-    `${sh(AI.mcp || hkHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}
+    `${sh(AI.mcp || hkHere() || whHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}${whHere() ? `<div id="whCard">${whCard()}</div>` : ''}
     <div class="card stack${AI.mcp ? '' : ' hide'}"><div class="between"><h2>Apple Health, Garmin, WHOOP</h2>${P.ad ? `<span class="pill good">Synced ${niceDate(P.ad.at.slice(0, 10))}</span>` : ''}</div>
       <p class="small muted">Through your athletedata connector. Ember pulls the last 14 days of workouts, weigh-ins, steps and energy burned, and counts a session once even if two devices recorded it. Strava sessions arrive the same way once Strava is linked in athletedata.</p>
       <button class="btn" data-act="adSync">${ic('pulse')} Sync devices</button><div id="adOut"></div></div>
@@ -983,8 +983,8 @@ function coachContext() {
           ? `${h.k} kcal, protein ${h.p} g, carbs ${h.c} g, fat ${h.f} g, ${h.n} items${h.d ? (h.zn ? ', closed in zone' : ', closed outside zone') : ''}`
           : 'no food logged') +
         (h && h.xm ? `, exercise ${h.xm} min (${h.ex} kcal)` : '') +
-        (h && h.bk ? `, devices say ${h.bk} kcal burned` : '') +
-        (h && h.st ? `, ${h.st} steps` : '') +
+        (h && h.bk && !h.ws ? `, devices say ${h.bk} kcal burned` : '') + // WHOOP's figures are not passed on (ws)
+        (h && h.st && !h.ws ? `, ${h.st} steps` : '') +
         (h && h.cf ? `, caffeine ${h.cf} mg` : '') +
         (k === tk ? ' (today, still in progress)' : ''),
     );

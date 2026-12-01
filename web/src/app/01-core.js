@@ -722,6 +722,7 @@ function setHist(d) {
     ...(prev.ab != null ? { ab: prev.ab } : {}),
     ...(prev.bk != null ? { bk: prev.bk } : {}),
     ...(prev.rd != null ? { rd: prev.rd } : {}),
+    ...(prev.ws ? { ws: 1 } : {}),
     ...(prev.sl != null ? { sl: prev.sl } : {}),
     ...(prev.hv != null ? { hv: prev.hv } : {}),
     ...(prev.rh != null ? { rh: prev.rh } : {}),

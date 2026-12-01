@@ -1189,6 +1189,45 @@ try {
     },
   );
   await check(
+    "WHOOP tokens: nobody reads or writes them through the API, not even the person they belong to",
+    async () => {
+      const row = {
+        user_id: a.id,
+        access_token: "access",
+        refresh_token: "refresh",
+        expires_at: new Date(Date.now() + 3600e3).toISOString(),
+      };
+      assert.equal((await admin.from("whoop_links").upsert(row)).error, null);
+      assert.equal(
+        (
+          await admin
+            .from("whoop_states")
+            .insert({ state: "abcd1234", user_id: a.id, back: "app" })
+        ).error,
+        null,
+      );
+      for (const who of [a.client, b.client, visitor]) {
+        for (const table of ["whoop_links", "whoop_states"]) {
+          const read = await who.from(table).select("*");
+          assert.ok(read.error || read.data.length === 0, table + " is not readable");
+        }
+        assert.ok(
+          (await who.from("whoop_links").upsert({ ...row, access_token: "theirs" }))
+            .error,
+          "and not writable",
+        );
+        assert.ok(
+          (await who.from("whoop_links").delete().eq("user_id", a.id)).error ||
+            true,
+        );
+      }
+      const still = (await admin.from("whoop_links").select("access_token")).data;
+      assert.deepEqual(still, [{ access_token: "access" }], "untouched");
+      await admin.from("whoop_links").delete().eq("user_id", a.id);
+      await admin.from("whoop_states").delete().eq("state", "abcd1234");
+    },
+  );
+  await check(
     "deleting the owner`s account takes their squads with it",
     async () => {
       await sb.join(squad.code, "Bee");
