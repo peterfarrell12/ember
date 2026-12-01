@@ -83,10 +83,13 @@ async function usageForgetPending() {
 /* ---------- asked once, on a visit after the first run ---------- */
 function usageAsk() {
   if (!guided() || !Store.durable || !authConfigured() || DEMO || !CONSENT || !P.onboarded) return;
-  if (CONSENT.use !== undefined || CONSENT.useAsked) return;
+  // asked once per account, and once per device in case the answer has not reached the account yet; the other
+  // browser tests set ember:usage:asked so the question does not sit over the screens they are checking
+  if (CONSENT.use !== undefined || CONSENT.useAsked || LS.get('ember:usage:asked')) return;
   setTimeout(() => {
     if (sheets.length || celeOpen || !S.ready || CONSENT.useAsked) return; // never on top of something else
     saveConsent({ useAsked: 1 });
+    LS.set('ember:usage:asked', 1);
     openSheet(
       `${sh('Help shape Ember')}<div class="sheet-b stack">
       <p>Ember is new, and we would like to see which parts of it people use. May we count how often you use each one? For example, that you logged food three times today or opened your weekly review.</p>

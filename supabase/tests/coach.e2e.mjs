@@ -51,6 +51,17 @@ const browser = await chromium.launch({
   channel: "chrome",
   args: ["--no-sandbox"],
 });
+// the question about sharing usage (usage.e2e.mjs checks it) is marked as asked, so it does not cover these screens
+const quietContext = async (o) => {
+  const ctx = await browser.newContext(o);
+  await ctx.addInitScript(() => {
+    // once per tab, so a device the app has wiped (signing out, deleting the account) stays wiped
+    if (sessionStorage.getItem("quiet")) return;
+    sessionStorage.setItem("quiet", "1");
+    localStorage.setItem("ember:usage:asked", "1");
+  });
+  return ctx;
+};
 const errs = [];
 const clear = async (pg) => {
   for (let i = 0; i < 6; i++) {
@@ -81,7 +92,7 @@ async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
   });
   if (link.error) throw link.error;
   const pg = await (
-    await browser.newContext({ viewport: { width: 390, height: 844 } })
+    await quietContext({ viewport: { width: 390, height: 844 } })
   ).newPage();
   pg.on("pageerror", (e) => errs.push(tag + ": " + String(e)));
   await pg.goto(link.data.properties.action_link);
@@ -1261,7 +1272,7 @@ try {
       const { data } = await admin.auth.admin.createUser({ email, email_confirm: true });
       people.push(data.user.id);
       const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: APP } });
-      const e = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      const e = await (await quietContext({ viewport: { width: 390, height: 844 } })).newPage();
       e.on("pageerror", (x) => errs.push("eve: " + String(x)));
       await e.goto(APP + "#coach-start");
       await e.waitForSelector("#siEmail");
@@ -1297,7 +1308,7 @@ try {
       const { data } = await admin.auth.admin.createUser({ email, email_confirm: true });
       people.push(data.user.id);
       const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: APP } });
-      const f = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      const f = await (await quietContext({ viewport: { width: 390, height: 844 } })).newPage();
       f.on("pageerror", (x) => errs.push("fay: " + String(x)));
       await f.goto(APP + "#coach=" + code2);
       await f.waitForSelector("#siEmail");
@@ -1336,7 +1347,7 @@ try {
       const { data } = await admin.auth.admin.createUser({ email, email_confirm: true });
       people.push(data.user.id);
       const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: APP } });
-      const g = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      const g = await (await quietContext({ viewport: { width: 390, height: 844 } })).newPage();
       g.on("pageerror", (x) => errs.push("gus: " + String(x)));
       await g.goto(APP);
       await g.waitForSelector('[data-act="gateRole"]');

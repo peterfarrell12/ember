@@ -71,6 +71,7 @@ jobs:
           npm install --no-save playwright
           npm run test:squads
           npm run test:coach
+          npm run test:usage
       - name: Payments in a real browser, with the test playing Stripe (set up, ask, pay, stop, end)
         run: |
           cd supabase
