@@ -36,7 +36,7 @@ const step = async (name, run) => {
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
 /** A new person on a new device. `phone` makes the page believe it is inside the phone app. */
-const open = async ({ width = 390, phone = false, ai = false } = {}) => {
+const open = async ({ width = 390, phone = false, ai = false, health = false } = {}) => {
   const ctx = await browser.newContext({
     viewport: { width, height: 844 },
     permissions: phone ? ['notifications'] : [],
@@ -46,6 +46,23 @@ const open = async ({ width = 390, phone = false, ai = false } = {}) => {
     localStorage.setItem('ember:guided', '1');
   });
   if (ai) await ctx.addInitScript({ path: proto + 'mock.js' });
+  if (health)
+    await ctx.addInitScript(() => {
+      // a stand-in for an iPhone's Apple Health: it notes what Ember asks leave for, and has today's steps
+      const log = (window.__hk = { asks: [] });
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      window.EMBER_HEALTH_STUB = {
+        isAvailable: async () => ({ available: true, platform: 'ios' }),
+        requestAuthorization: async o => (log.asks.push(o), { writeAuthorized: o.write || [] }),
+        queryAggregated: async o => ({
+          samples: o.dataType === 'steps' ? [{ startDate: midnight.toISOString(), value: 4321 }] : [],
+        }),
+        readSamples: async () => ({ samples: [] }),
+        queryWorkouts: async () => ({ workouts: [] }),
+        saveSample: async () => {},
+      };
+    });
   if (phone)
     await ctx.addInitScript(() => {
       // the Capacitor runtime sets isNativePlatform itself when it loads, so the stub holds on to its answer;
@@ -74,6 +91,24 @@ const details = async (pg, { sex = 'Female', cm = '168', kg = '74' } = {}) => {
   await pg.fill('[data-k="kg"]', kg);
 };
 const stored = (pg, key) => pg.evaluate(k => JSON.parse(localStorage.getItem('ember:' + k) || 'null'), key);
+/** Tap through the Day 1 cards until the sheet that says `re` is up; false if it never comes. */
+const sheetAfterDayOne = async (p, re) => {
+  for (let i = 0; i < 12; i++) {
+    if (re.test(await p.innerText('#sheets'))) return true;
+    const next = await p.$('.cele [data-act="celeNext"]');
+    if (next) await next.click();
+    else await p.evaluate(() => document.querySelector('#sheets .scrim:last-child [data-act="close"]')?.click());
+    await p.waitForTimeout(400);
+  }
+  return false;
+};
+const firstLogDone = async p => {
+  await born(p, '03', '03', '1990');
+  await details(p);
+  await p.click('[data-act="saveTargets"]');
+  await logFirstFood(p);
+  await p.waitForSelector('.cele');
+};
 const logFirstFood = async pg => {
   await pg.waitForSelector('#addBody');
   await pg.fill('#q', 'porridge');
@@ -232,6 +267,109 @@ try {
     assert.equal((await stored(p, 'meta:onboarding')).step, 'reminder');
     const prof = await stored(p, 'profile');
     if (prof && prof.rem) assert.equal(prof.rem.log.time, '21:00');
+    await p.context().close();
+  });
+
+  await step(
+    'on an iPhone, Apple Health is offered once the first thing is logged, with nothing ticked, and "Not now" is the end of it',
+    async () => {
+      const p = await open({ health: true });
+      assert.doesNotMatch(await text(p, 'body'), /Apple Health/, 'not before the first log');
+      await firstLogDone(p);
+      assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/), 'the offer follows Day 1');
+      const t = await text(p, '#sheets');
+      assert.match(t, /Steps, workouts, weigh-ins and sleep/);
+      assert.match(t, /Your phone asks what Ember may read/);
+      assert.match(t, /Other devices and apps/);
+      assert.equal(await p.getAttribute('#obHkW', 'aria-pressed'), 'false', 'saving back is not ticked for them');
+      if (process.env.SHOTS)
+        for (const [width, colorScheme] of [
+          [320, 'dark'],
+          [390, 'light'],
+        ]) {
+          await p.setViewportSize({ width, height: 760 });
+          await p.emulateMedia({ colorScheme });
+          await p.waitForTimeout(300);
+          await p.screenshot({ path: `${process.env.SHOTS}/ob-health-${width}-${colorScheme}.png` });
+        }
+      await p.click('[data-act="obHkNo"]');
+      await p.waitForFunction(() => !document.querySelector('.sheet'));
+      assert.deepEqual(await p.evaluate(() => window.__hk.asks), [], 'the phone was never asked');
+      assert.equal((await stored(p, 'meta:onboarding')).hk, 'off');
+      assert.equal((await stored(p, 'meta:onboarding')).step, 'reminder', 'the step reached is as before');
+      assert.doesNotMatch(await text(p, '#main'), /Apple Health/, 'Today does not ask a second time');
+      // nor after closing and opening the app again
+      await p.reload();
+      await p.waitForSelector('.hero2');
+      await p.waitForTimeout(600);
+      assert.doesNotMatch(await text(p, 'body'), /Fill in your day from Apple Health/);
+      await p.context().close();
+    },
+  );
+
+  await step('connecting there asks the phone only to read, and the day fills in', async () => {
+    const p = await open({ health: true });
+    await firstLogDone(p);
+    assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/));
+    await p.click('[data-act="obHkGo"]');
+    await p.waitForFunction(() => !document.querySelector('.sheet'));
+    const asks = await p.evaluate(() => window.__hk.asks);
+    assert.equal(asks.length, 1);
+    assert.deepEqual(asks[0].write, [], 'nothing to save was asked for');
+    assert.ok(asks[0].read.includes('steps') && asks[0].read.includes('workouts'));
+    await p.waitForFunction(() => /4,321/.test(document.querySelector('#main').innerText));
+    const prof = await stored(p, 'profile');
+    assert.equal(prof.hk.on, true);
+    assert.equal(prof.hk.write, false);
+    assert.equal((await stored(p, 'meta:onboarding')).hk, 'on');
+    assert.doesNotMatch(await text(p, '#main'), /Fill in your day from Apple Health/);
+    await p.context().close();
+  });
+
+  await step('ticking the box asks to save as well; "Other devices and apps" opens the connections', async () => {
+    const p = await open({ health: true });
+    await firstLogDone(p);
+    assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/));
+    await p.click('#obHkW');
+    await p.click('[data-act="obHkGo"]');
+    await p.waitForFunction(() => !document.querySelector('.sheet'));
+    const asks = await p.evaluate(() => window.__hk.asks);
+    assert.deepEqual(asks[0].write, ['dietaryEnergyConsumed', 'dietaryWater', 'weight']);
+    assert.equal((await stored(p, 'profile')).hk.write, true);
+    await p.context().close();
+
+    const q = await open({ health: true });
+    await firstLogDone(q);
+    assert.ok(await sheetAfterDayOne(q, /Fill in your day from Apple Health/));
+    await q.click('[data-act="obHkMore"]');
+    await q.waitForSelector('[data-act="hkConnect"]');
+    assert.equal((await stored(q, 'meta:onboarding')).hk, 'more');
+    assert.deepEqual(await q.evaluate(() => window.__hk.asks), []);
+    await q.context().close();
+  });
+
+  await step('in the phone app the reminder is asked first, then Apple Health, one at a time', async () => {
+    const p = await open({ phone: true, health: true });
+    await firstLogDone(p);
+    assert.ok(await sheetAfterDayOne(p, /A nudge if you forget/));
+    assert.doesNotMatch(await text(p, '#sheets'), /Apple Health/);
+    await p.click('[data-act="obRemNo"]');
+    await p.waitForFunction(() =>
+      /Fill in your day from Apple Health/.test(document.querySelector('#sheets').innerText),
+    );
+    assert.equal(await p.locator('.sheet').count(), 1);
+    await p.click('[data-act="obHkNo"]');
+    await p.waitForFunction(() => !document.querySelector('.sheet'));
+    const rec = await stored(p, 'meta:onboarding');
+    assert.deepEqual([rec.step, rec.rem, rec.hk], ['reminder', 'off', 'off']);
+    await p.context().close();
+  });
+
+  await step('with no Apple Health (the website, Android) the first run ends as it did', async () => {
+    const p = await open();
+    await firstLogDone(p);
+    assert.equal(await sheetAfterDayOne(p, /Apple Health/), false);
+    assert.equal((await stored(p, 'meta:onboarding')).hk, undefined);
     await p.context().close();
   });
 

@@ -121,31 +121,39 @@ const hkSay = text => {
   if (o) o.innerHTML = text ? `<div class="banner">${ic('label')}<span>${esc(text)}</span></div>` : '';
 };
 A.hkTick = (d, el) => el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+/* Ask the phone, then switch reading on (and saving, if asked for and allowed). False if this device has no
+   Apple Health; throws if the phone will not have it. Used by the card and by the first run. */
+async function hkTurnOn(write) {
+  if (!(await hkApi().available())) return false;
+  const r = await hkApi().connect(write);
+  P.hk = {
+    ...(P.hk || {}),
+    on: true,
+    write: write && r.canWrite.length > 0,
+    since: today(),
+    w: (P.hk && P.hk.w) || {},
+    wr: (P.hk && P.hk.wr) || [],
+  };
+  P.hkNo = 1;
+  saveProfile();
+  return true;
+}
+const HK_NOT_HERE = 'Apple Health is not available on this device.',
+  HK_REFUSED = 'Apple Health did not connect. Try again, and allow Ember when your phone asks.';
 A.hkConnect = async () => {
   const write = !!$('#hkW') && $('#hkW').getAttribute('aria-pressed') === 'true',
     go = $('#hkGo');
   if (go) go.disabled = true;
   try {
-    if (!(await hkApi().available())) {
+    if (!(await hkTurnOn(write))) {
       if (go) go.disabled = false;
-      return hkSay('Apple Health is not available on this device.');
+      return hkSay(HK_NOT_HERE);
     }
-    const r = await hkApi().connect(write);
-    P.hk = {
-      ...(P.hk || {}),
-      on: true,
-      write: write && r.canWrite.length > 0,
-      since: today(),
-      w: (P.hk && P.hk.w) || {},
-      wr: (P.hk && P.hk.wr) || [],
-    };
-    P.hkNo = 1;
-    saveProfile();
     hkRedraw();
     await A.hkSyncNow();
   } catch (e) {
     if (go) go.disabled = false;
-    hkSay('Apple Health did not connect. Try again, and allow Ember when your phone asks.');
+    hkSay(HK_REFUSED);
   }
 };
 A.hkSyncNow = async () => {

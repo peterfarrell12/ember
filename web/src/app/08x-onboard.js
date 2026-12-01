@@ -6,7 +6,8 @@
      health information     its own screen, with a date of birth (18 and over)
      targets                the existing sheet (04-flows.js), then
      log one thing now      the Add sheet with a heading, or a training set-up for people here to train
-     day one                the celebration moves to after that first log, then a reminder time (phone app)
+     day one                the celebration moves to after that first log, then a reminder time (phone app),
+                            then, on an iPhone, the offer to fill the day in from Apple Health
 
    A coach's client (arriving by an invitation) chooses what the coach may see before the set-up, and on day one
    Today points at the Coach space. A coach (arriving by #coach-start, or opening the coach view for the first
@@ -22,7 +23,7 @@
 const guided = () => Store.durable || !!LS.get('ember:guided');
 /** @type {{ v?: string, at?: string, health?: boolean, ai?: boolean, aiAt?: string, mkt?: boolean, mktAt?: string } | null} */
 let CONSENT = null;
-const OB = { rec: null, askRem: false, day1: false, time: '19:30' };
+const OB = { rec: null, askRem: false, askHk: false, day1: false, time: '19:30' };
 const nowIso = () => new Date().toISOString();
 function saveConsent(patch) {
   CONSENT = { ...(CONSENT || {}), ...patch };
@@ -238,15 +239,23 @@ function obFirstUse(d) {
       rewards: ['1 streak freeze to begin with'],
     });
   OB.askRem = canRemind() && !remState().log.on;
+  OB.askHk = hkHere() && !hkOn() && !P.hkNo; // an iPhone, and Apple Health neither connected nor already declined
   obStep('first_log', { first: food ? 'food' : 'training' });
   if (!OB.askRem) obStep('reminder', { rem: 'na' });
 }
-/* Nothing is open any more: the moment to ask about a reminder, if one is owed. */
+/* Nothing is open any more: the moment to ask about a reminder, if one is owed, and after that about
+   Apple Health. One question at a time, each with its own way to say no. */
 function obIdle() {
-  if (!OB.askRem || celeOpen || sheets.length || !S.ready) return;
-  OB.askRem = false;
-  obReminder();
+  if ((!OB.askRem && !OB.askHk) || celeOpen || sheets.length || !S.ready) return;
+  if (OB.askRem) {
+    OB.askRem = false;
+    return obReminder();
+  }
+  OB.askHk = false;
+  obHealth();
 }
+/* add to the record of the first run without moving its step on */
+const obNote = extra => obStep((OB.rec && OB.rec.step) || 'first_log', extra);
 /* What Today suggests on the first day: the first log, then the next one. */
 function obNext(d) {
   if (!P.ob || P.obDay !== today() || d.date !== today()) return null;
@@ -326,6 +335,61 @@ A.obRemGo = async () => {
 A.obRemNo = () => {
   closeSheet();
   obStep('reminder', { rem: 'off' });
+};
+
+/* ---------- Apple Health, offered once the first thing is logged (the iPhone app only) ----------
+   Asked after the first log and not before it: by then the person has seen what Ember does with a day.
+   It is one tap and the phone's own sheet, and the person never leaves the app, which is why it is the only
+   connection offered here; WHOOP and Strava mean signing in on another site, so they stay under You.
+   Saving back to Apple Health is a tick the person makes themselves. Answering either way, or going to look
+   at the other connections, is the end of the offer: the card on Today (05g-health.js) is not shown as well. */
+function obHealth() {
+  openSheet(
+    `${sh('Fill in your day from Apple Health')}<div class="sheet-b stack"><p>Steps, workouts, weigh-ins and sleep from your phone, watch or ring come into Ember without typing. A Garmin, WHOOP or Oura that writes to Apple Health comes in the same way.</p>
+    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to Apple Health: calories, water and weigh-ins</span></button>
+    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under You, ${whHere() ? 'Connections and imports' : 'Apple Health and imports'}.</p>
+    <button class="link" data-act="obHkMore" style="align-self:flex-start">Other devices and apps</button><div id="obHkOut"></div></div>
+    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect Apple Health</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
+  );
+}
+A.obHkGo = async () => {
+  const go = $('#obHkGo'),
+    write = $('#obHkW').getAttribute('aria-pressed') === 'true';
+  const say = text => {
+    const o = $('#obHkOut');
+    if (o) o.innerHTML = `<div class="banner">${ic('label')}<span>${esc(text)}</span></div>`;
+    if (go) go.disabled = false;
+  };
+  go.disabled = true;
+  try {
+    if (!(await hkTurnOn(write))) return say(HK_NOT_HERE);
+  } catch (e) {
+    return say(HK_REFUSED);
+  }
+  closeSheet();
+  obNote({ hk: 'on' });
+  toast('Apple Health connected.', 'good');
+  try {
+    await hkSync();
+    await hkSaveDays();
+  } catch (e) {}
+  if (!sheets.length) render();
+  flushCele();
+};
+const obHkAnswered = how => {
+  P.hkNo = 1;
+  saveProfile();
+  obNote({ hk: how });
+};
+A.obHkNo = () => {
+  obHkAnswered('off');
+  closeSheet();
+  render();
+};
+A.obHkMore = () => {
+  obHkAnswered('more');
+  closeAll();
+  A.openConnections();
 };
 
 /* ---------- Ember AI: asked the first time a photo, voice or chat feature is used ----------

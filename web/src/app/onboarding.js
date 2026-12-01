@@ -71,7 +71,9 @@ export const canLose = (kg, cm) => !(bmiOf(kg, cm) <= BMI_FLOOR);
 export const goalWeightOk = (goalKg, cm) => !(cm > 0) || goalKg >= lowestHealthyKg(cm) - 1e-9;
 
 /* The steps of the first run, in order. The furthest one each account reached is kept on the account (meta,
-   onboarding) so the owner can count where people stop, from Ember's own database and nothing else. */
+   onboarding) so the owner can count where people stop, from Ember's own database and nothing else. Beside
+   the step the record holds what was answered along the way: `first` (food or training), `rem` (the
+   reminder) and, on an iPhone, `hk` (Apple Health: on, off, or more for "other devices and apps"). */
 export const STEPS = /** @type {const} */ (['account', 'consent', 'targets', 'first_log', 'reminder']);
 /**
  * The later of two steps.
