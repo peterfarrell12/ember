@@ -26,7 +26,7 @@ function openAdd(ctx = {}) {
       ${
         ctx.first
           ? '' // the first log asks one thing, what they have eaten: water, caffeine, exercise and weight wait on Today
-          : `<div class="also"><button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}Water</button><button data-act="addOther" data-k="caf">${ic('cup')}Caffeine</button><button data-act="addOther" data-k="ex">${ic('pulse')}Exercise</button><button data-act="addOther" data-k="wt">${ic('scale')}Weight</button></div>`
+          : `<div class="also"><button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}Water</button><button data-act="addOther" data-k="caf">${ic('cup')}Caffeine</button><button data-act="addOther" data-k="ex">${ic('pulse')}Exercise</button><button data-act="addOther" data-k="wt">${ic('scale')}Weight</button>${guided() ? `<button data-act="addDrinks">${ic('cup')}Drinks</button>` : ''}</div>`
       }
     </div>`
     }
@@ -275,6 +275,35 @@ A.addUndo = async () => {
     addLeft();
   }
   toast(x.n + ' removed');
+};
+/* ---------- drinks ----------
+   A pint, a bottle of cider, a glass of wine: one tap to the ordinary search for that drink, so the figures
+   are the food tables' own and the amount is chosen in the usual way (pints for beer). Coffee and tea have
+   their own tracker, which also counts the caffeine. */
+const DRINK_FINDS = [
+  ['Beer and cider', ['Stout', 'Lager', 'Ale', 'Cider', 'Alcohol free beer']],
+  ['Wine', ['Red wine', 'White wine', 'Rosé wine', 'Prosecco']],
+  ['Spirits and mixers', ['Gin', 'Whiskey', 'Vodka', 'Tonic water', 'Cola']],
+  ['Soft drinks', ['Orange juice', 'Lemonade', 'Diet cola', 'Smoothie', 'Milk']],
+];
+A.addDrinks = () => {
+  openSheet(
+    `${sh('Drinks')}<div class="sheet-b stack" id="drBody"><p class="small muted">Pick a drink to find it in the food list, then choose how much: a pint, a bottle, a glass.</p>${DRINK_FINDS.map(
+      ([g, list]) =>
+        `<div><div class="grp">${g}</div><div class="chips">${list.map(n => `<button class="chip-b" data-act="addDrink" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`,
+    ).join(
+      '',
+    )}<button class="btn ghost" data-act="addOther" data-k="caf">${ic('cup')} Coffee, tea and energy drinks</button></div>`,
+  );
+};
+A.addDrink = ({ q }) => {
+  closeSheet();
+  const box = $('#q');
+  if (!box || !ADD) return;
+  ADD.q = q;
+  box.value = q;
+  renderAddList();
+  box.focus();
 };
 A.addOther = async ({ k }) => {
   if (k === 'water') {

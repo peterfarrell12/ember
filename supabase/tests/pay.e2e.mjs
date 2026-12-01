@@ -464,6 +464,16 @@ try {
     await a.waitForFunction(() => document.querySelectorAll("#cdBody tr[data-act]").length === 1);
     assert.equal(await a.evaluate(() => document.activeElement.id), "cdQ", "typing is not interrupted by the list redrawing");
     await a.fill("#cdQ", "");
+    // a column heading sorts by it, and again turns it round
+    const firstName = () => a.evaluate(() => document.querySelector("#cdBody tr[data-act] b").textContent);
+    await a.click('#cdHead [data-k="name"]');
+    const az = await firstName();
+    assert.equal(await a.getAttribute("#cdHead th >> nth=0", "aria-sort"), "ascending");
+    await a.click('#cdHead [data-k="name"]');
+    assert.equal(await a.getAttribute("#cdHead th >> nth=0", "aria-sort"), "descending");
+    assert.notEqual(await firstName(), az);
+    await a.click('#cdHead [data-k="look"]');
+    assert.match(await text(a, "#cdBody tr >> nth=0"), /Food logged on|Pain at|No activity|Behind on sessions/, "the ones who need a look come first");
     await shot(a, "desk-clients", true);
     // a client opens as a page of the workspace, with the side bar still there
     await a.click('#cdBody tr[data-act="coClient"][data-id^="u:"]'); // the real client, not the sample of the same first name

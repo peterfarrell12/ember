@@ -11,7 +11,7 @@ const coDesk = () => isCoach() && !isNative() && matchMedia(CO_WIDE).matches;
 matchMedia(CO_WIDE).addEventListener('change', () => {
   if (S.ready && isCoach()) render();
 });
-const CD = { q: '', f: 'all' };
+const CD = { q: '', f: 'all', s: '', up: false }; // search, filter, and the column the table is sorted by
 const cdToAnswer = () => (CG.inbox2 || []).filter(k => !k.feedback && k.kind !== 'self').length;
 
 /* the side bar: where the tab bar is on a phone */
@@ -101,13 +101,30 @@ function coDashboard() {
 /* ---------- clients: a table ---------- */
 function cdRows() {
   const q = CD.q.trim().toLowerCase();
-  return clientList()
+  const rows = clientList()
     .map(c => ({ c, al: alertsFor(c.st) }))
     .filter(
       ({ c, al }) =>
         (!q || c.name.toLowerCase().includes(q) || (c.st.progN || '').toLowerCase().includes(q)) &&
         (CD.f === 'all' || (CD.f === 'look' && al.length) || (CD.f === 'live' && c.kind === 'live')),
     );
+  // sorted by the column chosen; a client with no figure for it goes last either way
+  const val = {
+    name: x => x.c.name.toLowerCase(),
+    prog: x => (x.c.st.progN || '').toLowerCase() || null,
+    sess: x => adher(x.c.st),
+    food: x => (x.c.st.logged7 != null ? x.c.st.logged7 : null),
+    kg: x => (x.c.st.kg30 != null ? x.c.st.kg30 : null),
+    look: x => x.al.length,
+  }[CD.s];
+  if (val)
+    rows.sort((a, b) => {
+      const x = val(a),
+        y = val(b);
+      if (x == null || y == null) return (x == null) - (y == null);
+      return (x < y ? -1 : x > y ? 1 : 0) * (CD.up ? 1 : -1);
+    });
+  return rows;
 }
 function cdTableBody() {
   const rows = cdRows();
@@ -143,13 +160,35 @@ function coClientsDesk() {
       CD.f,
     )}<button class="btn sm ember" data-act="coAdd">${ic('plus')} Add a client</button>`,
   )}
-  <section class="card ctab-w"><table class="ctab"><thead><tr><th>Client</th><th>Programme</th><th>Sessions, 7 days</th><th>Food logged</th><th>Weight</th><th>Status</th></tr></thead><tbody id="cdBody">${cdTableBody()}</tbody></table></section>
+  <section class="card ctab-w"><table class="ctab"><thead><tr id="cdHead">${cdHeadCells()}</tr></thead><tbody id="cdBody">${cdTableBody()}</tbody></table></section>
   ${cdSampleNote(cs)}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you: a figure they do not share shows as not shared.' : 'Everyone you add here is tracked by you.'}</p>`;
 }
+const CD_COLS = [
+  ['name', 'Client'],
+  ['prog', 'Programme'],
+  ['sess', 'Sessions, 7 days'],
+  ['food', 'Food logged'],
+  ['kg', 'Weight'],
+  ['look', 'Status'],
+];
+function cdHeadCells() {
+  return CD_COLS.map(
+    ([k, l]) =>
+      `<th aria-sort="${CD.s === k ? (CD.up ? 'ascending' : 'descending') : 'none'}"><button class="th-b" data-act="cdSort" data-k="${k}">${l}${CD.s === k ? `<span aria-hidden="true">${CD.up ? ' ↑' : ' ↓'}</span>` : ''}</button></th>`,
+  ).join('');
+}
 const cdRedrawRows = () => {
-  const b = $('#cdBody');
+  const b = $('#cdBody'),
+    h = $('#cdHead');
   if (b) b.innerHTML = cdTableBody();
+  if (h) h.innerHTML = cdHeadCells();
+};
+/* a column heading: sort by it; again to turn it round. Names start A to Z, figures highest first. */
+A.cdSort = ({ k }) => {
+  if (CD.s === k) CD.up = !CD.up;
+  else Object.assign(CD, { s: k, up: k === 'name' || k === 'prog' });
+  cdRedrawRows();
 };
 I.cdQ = el => {
   CD.q = el.value;

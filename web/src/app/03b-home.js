@@ -64,6 +64,8 @@ function usualDrink() {
   return best;
 }
 const HOME = { rows: [] };
+/* grams of fibre a day: the adult guideline in the UK (SACN, 2015) and the figure used in Ireland */
+const FIBRE_GUIDE = 30;
 
 function heroCard(d, t, z) {
   const left = r0(z.b - t.k),
@@ -257,6 +259,9 @@ function trackers(d, t, isToday) {
     mins = xmin(d);
   const lw = P.wts.length ? P.wts[P.wts.length - 1] : null,
     pace = lw ? weeklyPace(trendSeries()) : null;
+  // fibre: a coach's target if one is set; otherwise the guideline for adults in Ireland and the UK. (The
+  // browser tests' device-only mode keeps Today as the prototype had it, without the tile.)
+  const fiT = P.t.fi || (guided() ? FIBRE_GUIDE : 0);
   const tile = (icon, name, val, unit, sub, extra, acts, open, wide) => {
     const head = `<${open ? `button data-act="${open}"` : 'div'} class="trk-h">${ic(icon)}<span>${name}</span></${open ? 'button' : 'div'}><div class="trk-v"><b class="num">${val}</b> ${unit}</div>${extra}<div class="trk-s">${sub}</div>`;
     return wide
@@ -266,7 +271,7 @@ function trackers(d, t, isToday) {
   return `<div class="trks">
     ${tile('drop', 'Water', fmt(d.w), '/ ' + fmt(P.t.w) + ' ml', d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + ' ml to go', bar(d.w, P.t.w, 'ice'), `<button class="tkb" data-act="water" data-n="-250" aria-label="Remove 250 ml">${ic('minus')}</button><button class="tkb w" data-act="water" data-n="250">${ic('plus')} 250 ml</button>`, 'waterSheet', true)}
     ${fastTile(tile)}
-    ${P.t.fi ? tile('fork', 'Fibre', r0(t.fi), '/ ' + P.t.fi + ' g', t.fi >= P.t.fi ? 'Target reached' : r0(P.t.fi - t.fi) + ' g to go, set by your coach', bar(t.fi, P.t.fi, 'gold'), `<button class="tkb w" data-act="dayNut">The day's nutrition</button>`, 'dayNut', true) : ''}
+    ${fiT ? tile('fork', 'Fibre', r0(t.fi), '/ ' + fiT + ' g', t.fi >= fiT ? 'Target reached' : r0(fiT - t.fi) + ' g to go, ' + (P.t.fi ? 'set by your coach' : 'the guideline for adults'), bar(t.fi, fiT, 'gold'), `<button class="tkb w" data-act="dayNut">The day's nutrition</button>`, 'dayNut', true) : ''}
     ${tile('cup', 'Caffeine', fmt(tot), '/ ' + CAF_MAX + ' mg', tot ? (atBed > 50 ? 'About ' + atBed + ' mg still active at ' + P.bed : 'About ' + atBed + ' mg left by ' + P.bed) : S.date === today() ? 'None today' : 'None that day', bar(tot, CAF_MAX, tot > CAF_MAX ? 'ember' : 'gold'), `<button class="tkb" data-act="caf" aria-label="All drinks and your caffeine curve">${ic('chart')}</button><button class="tkb w" data-act="cafAdd" data-id="${usualDrink().id}">${ic('plus')}<span class="ell">${esc(usualDrink().s || usualDrink().n)}</span></button>`, 'caf', true)}
     ${tile('pulse', 'Exercise', fmt(t.ex), 'kcal', [mins ? mins + ' min' : '', h.st ? fmt(h.st) + (stepGoal() ? ' of ' + fmt(stepGoal()) : '') + ' steps' : stepGoal() ? 'Step target ' + fmt(stepGoal()) : ''].filter(Boolean).join(', ') || (d.x.length ? d.x.length + (d.x.length === 1 ? ' activity' : ' activities') : 'Nothing yet'), '', `<button class="tkb w" data-act="addExercise">${ic('plus')} Add</button>`)}
     ${tile('scale', 'Weight', lw ? lw.kg : '–', 'kg', lw ? (lw.d === today() ? 'Weighed in today' : 'Last ' + niceDate(lw.d)) + (pace != null && Math.abs(pace) >= 0.05 ? ', ' + (pace < 0 ? 'down ' : 'up ') + Math.abs(r1(pace)) + ' kg a week' : '') : 'No weigh-ins yet', '', `<button class="tkb" data-act="tab" data-tab="progress" aria-label="Weight trend">${ic('chart')}</button><button class="tkb w" data-act="addWeight">${ic('plus')} Weigh in</button>`)}

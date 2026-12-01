@@ -5759,6 +5759,18 @@ body.gate-signin main {
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
+  table.ctab th .th-b {
+    font: inherit;
+    color: inherit;
+    white-space: nowrap;
+  }
+  table.ctab th .th-b:hover {
+    color: var(--ink);
+  }
+  table.ctab th[aria-sort='ascending'],
+  table.ctab th[aria-sort='descending'] {
+    color: var(--ink);
+  }
   table.ctab td {
     padding: 12px 16px;
     border-bottom: 1px solid var(--line);
@@ -6019,6 +6031,22 @@ table.mini td {
 #addTiles .also {
   gap: 4px;
   padding-top: 2px;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+/* a row of choices that wraps: the drinks sheet */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip-b {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 14px;
 }
 #addTiles .also button {
   flex-direction: column;

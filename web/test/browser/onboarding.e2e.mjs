@@ -373,6 +373,33 @@ try {
     await p.context().close();
   });
 
+  await step(
+    'Today has fibre against the guideline for adults, and the Add sheet has drinks by the pint, bottle and glass',
+    async () => {
+      const p = await open();
+      await firstLogDone(p);
+      assert.equal(await sheetAfterDayOne(p, /never shown/), false);
+      await p.waitForSelector('.hero2');
+      assert.match(await text(p, '#main'), /Fibre \| [\d.]+ \/ 30 g \| [\d.]+ g to go, the guideline for adults/);
+      await p.click('.fab');
+      await p.waitForSelector('#addTiles [data-act="addDrinks"]');
+      await p.click('[data-act="addDrinks"]');
+      await p.waitForSelector('#drBody');
+      assert.match(
+        await text(p, '#drBody'),
+        /Beer and cider \| Stout \| Lager \| Ale \| Cider[\s\S]*Wine \| Red wine[\s\S]*Spirits and mixers[\s\S]*Soft drinks[\s\S]*Coffee, tea and energy drinks/i,
+      );
+      await p.click('#drBody [data-q="Stout"]');
+      await p.waitForFunction(() => !document.querySelector('#drBody'));
+      assert.equal(await p.inputValue('#q'), 'Stout');
+      await p.waitForSelector('#addList .res');
+      const found = await text(p, '#addList');
+      assert.match(found, /stout/i, 'the ordinary search, with the food tables` own figures');
+      assert.match(found, /pint/i, 'offered by the pint');
+      await p.context().close();
+    },
+  );
+
   await step('Ember AI asks the first time it is used, and "Not now" sends nothing', async () => {
     const p = await open({ ai: true });
     await born(p, '03', '03', '1990');
