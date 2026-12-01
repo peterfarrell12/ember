@@ -58,7 +58,7 @@ The phone apps are the web build inside a Capacitor shell (`web/android`, `web/i
 
 `prototype/` is now a frozen reference: do not change its source. Where the web app is meant to behave differently from the prototype, the difference is recorded as a test baseline in `prototype/test/golden/web/`.
 
-Everyone signs in before using the web app (owner's decision): signed out, the only screen is the sign-in screen. People sign in with an email and a password, or with an emailed link; a password can be set, changed or reset by email (owner's decision, November 2026). The browser tests ask for the old device-only mode with the `localStorage` key `ember:device-only`; accounts are tested in `supabase/tests/`.
+Everyone signs in before using the web app (owner's decision): signed out, the only screen is the sign-in screen. A first visit is asked how the person will use Ember (for myself, with my coach, I am a coach) before any form, and the panel above shows feature pictures for that audience, each labelled Example (owner's request, December 2026). People sign in with an email and a password, or with an emailed link; a password can be set, changed or reset by email (owner's decision, November 2026). The browser tests ask for the old device-only mode with the `localStorage` key `ember:device-only`; accounts are tested in `supabase/tests/`.
 
 The first run follows the onboarding requirements (phase 1a, November 2026): sign in, then health information on its own screen with a date of birth (18 and over), then targets, then one thing logged straight away. Nothing is pre-ticked. `web/src/app/08x-onboard.js` holds the screens and `onboarding.js` the rules. The device-only tests keep the older first run unless they set `ember:guided`.
 

@@ -335,6 +335,20 @@ window.addEventListener('hashchange', () => {
 });
 function cgOfferInvite() {
   const code = LS.get('ember:coachcode');
+  // someone already set up who said "With my coach" when signing in: ask for the code once
+  if (
+    !code &&
+    LS.get('ember:askcoach') &&
+    coachingOn() &&
+    S.ready &&
+    P.onboarded &&
+    !sheets.length &&
+    !celeOpen &&
+    !DEMO
+  ) {
+    LS.del('ember:askcoach');
+    if (!hasCoach() && !isCoach()) return void A.cgJoin({});
+  }
   if (!code || !coachingOn() || !S.ready || !P.onboarded || sheets.length || celeOpen || DEMO || isCoach()) return;
   LS.del('ember:coachcode');
   A.cgJoin({ code });

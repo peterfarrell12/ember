@@ -1329,6 +1329,34 @@ try {
       await until("Today pointing at the Coach space", async () => /See what Coach Eve has set for you/.test(await text(f, "#main")));
     },
   );
+  await step(
+    "the welcome screen: someone who says they have a coach, with no link, is asked for the code on their first run",
+    async () => {
+      const email = `coach-gus-${Date.now()}@example.test`;
+      const { data } = await admin.auth.admin.createUser({ email, email_confirm: true });
+      people.push(data.user.id);
+      const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: APP } });
+      const g = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+      g.on("pageerror", (x) => errs.push("gus: " + String(x)));
+      await g.goto(APP);
+      await g.waitForSelector('[data-act="gateRole"]');
+      await g.click('[data-act="gateRole"][data-role="client"]');
+      await g.waitForSelector("#siEmail");
+      assert.match(await text(g, "#main"), /Create your account to join your coach[\s\S]*Ember asks for the code your coach gave you/);
+      await g.goto(link.data.properties.action_link);
+      await g.waitForSelector("#hcGo", { timeout: 20000 });
+      await g.fill("#hcD", "04");
+      await g.fill("#hcM", "04");
+      await g.fill("#hcY", "1991");
+      await g.click("#hcGo");
+      await g.waitForSelector("#cjCode", { timeout: 20000 });
+      assert.equal(await g.inputValue("#cjCode"), "", "the code is theirs to type");
+      assert.equal(await g.locator("#tgBody").count(), 0, "asked before the set-up");
+      await g.click('.sheet [data-act="close"]:has-text("Not now")');
+      await g.waitForSelector("#tgBody", { timeout: 20000 });
+      assert.equal(await g.evaluate(() => localStorage.getItem("ember:askcoach")), null, "asked once");
+    },
+  );
   await step("no page errors", async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

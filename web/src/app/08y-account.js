@@ -29,7 +29,16 @@ const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
      reset  an emailed link to choose a new password
    Someone who has used this device before starts on "in"; anyone else on "new". */
 const PASSWORD_MIN = 8;
-const SI = { mode: '', invited: false, coach: false };
+const SI = {
+  mode: '',
+  invited: false,
+  coach: false,
+  asCoach: false,
+  wantCoach: false,
+  picked: false,
+  scenes: null,
+  run: 0,
+};
 const siMode = () => SI.mode || (LS.get('ember:consent') || LS.get('ember:known') ? 'in' : 'new');
 const SI_FORM = {
   in: { title: 'Sign in to Ember', lead: 'Sign in with your email and password.', go: 'Sign in' },
@@ -82,7 +91,7 @@ function siDraw() {
         : mode === 'new'
           ? 'Create your coach account'
           : f.title
-      : SI.coach
+      : SI.coach || SI.wantCoach
         ? mode === 'in'
           ? 'Sign in to join your coach'
           : mode === 'new'
@@ -97,11 +106,13 @@ function siDraw() {
               : f.title;
   const invite = SI.asCoach
     ? 'Set up your coaching on Ember: your clients, their plans and their check-ins in one place. '
-    : SI.coach
-      ? 'Your coach has invited you to work with them on Ember. '
-      : SI.invited
-        ? 'You have been invited to a squad. '
-        : '';
+    : SI.wantCoach
+      ? 'Once you are in, Ember asks for the code your coach gave you. '
+      : SI.coach
+        ? 'Your coach has invited you to work with them on Ember. '
+        : SI.invited
+          ? 'You have been invited to a squad. '
+          : '';
   body.innerHTML = `<p class="small">${invite}${f.lead}</p>${mode === 'in' || mode === 'new' || mode === 'link' ? `<p class="small muted">${SI_WHY_ACCOUNT}</p>` : ''}
     <label class="f">Email<input class="inp" id="siEmail" name="email" type="email" inputmode="email" autocomplete="${mode === 'new' ? 'email' : 'username'}" autocapitalize="off" spellcheck="false" value="${esc(email)}"></label>
     ${mode === 'in' || mode === 'new' ? passField('siPass', 'Password', mode === 'new') : ''}${mode === 'new' || mode === 'link' ? termsHtml() : ''}<div id="siMsg" role="alert"></div>`;
@@ -157,27 +168,82 @@ function signInGate() {
   document.body.classList.add('gate', 'gate-signin');
   SI.invited = !!LS.get('ember:join'); // arrived by a squad's invite link: it is offered once they are in
   SI.coach = !!LS.get('ember:coachcode') && FEATURES.coach; // arrived by a coach's invite link: the same
-  SI.asCoach = !!LS.get('ember:ascoach') && FEATURES.coach; // arrived by the link for coaches (#coach-start)
+  SI.asCoach = !!LS.get('ember:ascoach') && FEATURES.coach; // the link for coaches (#coach-start), or chose "I am a coach"
+  SI.wantCoach = !!LS.get('ember:askcoach') && FEATURES.coach && !SI.coach; // chose "With my coach", no code yet
+  const role = SI.asCoach ? 'coach' : SI.coach || SI.wantCoach ? 'client' : '',
+    back = siMode() === 'in', // someone who has used this device before: the form comes first
+    // a first visit with nothing to say who they are: ask, before any form
+    choose = FEATURES.coach && !back && !role && !SI.picked && !SI.invited,
+    canGoBack = FEATURES.coach && !SI.coach && !SI.invited && (SI.picked || !!role);
   const point = (icon, text) => `<li>${ic(icon)}<span>${text}</span></li>`,
-    back = siMode() === 'in'; // someone who has used this device before: the form comes first, the tour is kept short
-  $('#main').innerHTML = `<div class="gate-wrap${back ? ' is-back' : ''}">
+    pick = (r, icon, title, sub) =>
+      `<button class="gate-role" data-act="gateRole" data-role="${r}">${ic(icon)}<span><b>${title}</b><small>${sub}</small></span>${ic('chev-r')}</button>`;
+  SI.scenes = GATE_SCENES[back ? 'self' : role || (choose ? 'all' : 'self')];
+  $('#main').innerHTML = `<div class="gate-wrap si${back ? ' is-back' : ''}">
     <section class="gate-hero"><div class="gate-brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle class="dot" cx="18.1" cy="5.9" r="2.5"/></svg><span>Ember</span></div>
-      <h1>${back ? 'Welcome back.' : 'Say what you ate. Ember does the rest.'}</h1>
-      ${gateDemoHtml()}</section>
-    <div class="gate-form"><div class="card stack gate-card"><h2 id="siTitle">Sign in to Ember</h2>
-      <div class="stack" id="siBody"></div><div class="stack" id="siFoot"></div></div></div>
-    <div class="gate-pitch"><ul>${point('mic', 'Log a meal by talking, a photo, a barcode or a search, with Irish and UK foods and portions.')}${point('dumbbell', 'Follow a training programme and log your sets.')}${point('flame', 'Keep a streak going with quests, and a weekly board with your friends.')}</ul>
+      <h1 id="gateHead">${back ? 'Welcome back.' : SI.scenes[0].h}</h1>
+      <div class="gate-show"><div class="gd" id="gateDemo" aria-hidden="true"></div>
+      <div class="gate-dots" id="gateDots">${SI.scenes.map((sc, i) => `<button data-act="gateScene" data-i="${i}" aria-label="Show: ${esc(sc.h)}"></button>`).join('')}</div></div></section>
+    <div class="gate-form"><div class="card stack gate-card">${canGoBack && !choose ? `<button class="link gate-back" type="button" data-act="gateBack">${ic('chev-l')} Back</button>` : ''}<h2 id="siTitle">${choose ? 'How will you use Ember?' : 'Sign in to Ember'}</h2>
+      ${
+        choose
+          ? `<div class="stack gate-roles">${pick('self', 'user', 'For myself', 'Food, training and streaks. Free.')}${pick('client', 'users', 'With my coach', 'My coach invited me.')}${pick('coach', 'chart', 'I am a coach', 'Set up my clients and their plans.')}</div>
+             <button class="link" type="button" data-act="gateHave" style="align-self:center;min-height:40px">I already have an account</button>`
+          : `<div class="stack" id="siBody"></div><div class="stack" id="siFoot"></div>`
+      }</div></div>
+    <div class="gate-pitch"><ul>${
+      role === 'coach'
+        ? point('users', 'Invite clients by link. Each one chooses what you can see.') +
+          point('edit', 'Build your own consultation forms and check-ins, and reply in one place.') +
+          point('target', 'Set phases, targets, meal plans, habits and programmes for each client.')
+        : role === 'client'
+          ? point(
+              'target',
+              'Everything your coach sets is in one place: your plan, your check-ins and your messages.',
+            ) +
+            point('lock', 'You choose what your coach sees, and can change it or stop at any time.') +
+            point('mic', 'Log a meal by talking, a photo, a barcode or a search, with Irish and UK foods and portions.')
+          : point(
+              'mic',
+              'Log a meal by talking, a photo, a barcode or a search, with Irish and UK foods and portions.',
+            ) +
+            point('dumbbell', 'Follow a training programme and log your sets.') +
+            point('flame', 'Keep a streak going with quests, and a weekly board with your friends.')
+    }</ul>
       <p class="small gate-free">Free to use. No adverts and no trackers.</p></div></div>`;
   siDraw();
-  gateDemoRun();
+  gateShow(0, true);
   if (signInLinkFailed) toast('That link has expired or was already used. Ask for a new one.');
 }
-/* ---------- the picture on the sign-in screen: a day being logged, three ways ----------
-   An illustration, and labelled as one: the foods and figures are examples, not anyone's diary. It shows
-   what the headline says. Each scene is a way of logging, then what lands in the diary, with the same
-   Estimate and Label marks the app itself uses. */
+/* the three ways in, chosen on the first screen */
+A.gateRole = ({ role }) => {
+  LS.del('ember:ascoach');
+  LS.del('ember:askcoach');
+  if (role === 'coach') LS.set('ember:ascoach', 1); // the first run then opens the coach's desk (08x-onboard.js)
+  if (role === 'client') LS.set('ember:askcoach', 1); // the first run then asks for the coach's code
+  SI.picked = true;
+  SI.mode = 'new';
+  signInGate();
+};
+A.gateBack = () => {
+  LS.del('ember:ascoach');
+  LS.del('ember:askcoach');
+  SI.picked = false;
+  SI.mode = LS.get('ember:consent') || LS.get('ember:known') ? 'new' : '';
+  signInGate();
+};
+A.gateHave = () => {
+  SI.picked = true;
+  SI.mode = 'in';
+  signInGate();
+};
+
+/* ---------- the pictures on the sign-in screen ----------
+   Each is a headline and a small moving example of one thing Ember does. They are illustrations, and every
+   one is labelled Example: the people, foods and figures are made up to show the screen, not anyone's data.
+   Which set shows depends on who is arriving: someone on their own, someone with a coach, or a coach. */
 const GD_BUDGET = 2100;
-const GD_SCENES = [
+const GD_LOG = [
   {
     icon: 'mic',
     say: 'Two eggs on toast and a flat white',
@@ -189,68 +255,139 @@ const GD_SCENES = [
   { icon: 'camera', say: 'A photo of your lunch', rows: [['Chicken wrap', 520, 'AI']] },
   { icon: 'barcode', say: 'A barcode from the fridge', rows: [['Protein yoghurt', 150, 'B']] },
 ];
-const gdRow = ([n, k, src]) =>
-  `<div class="gd-row"><span class="n">${esc(n)}</span>${src ? srcBadge(src) : ''}<span class="k tn">${k} kcal</span></div>`;
-const gateDemoHtml = () =>
-  `<div class="gd" id="gateDemo" aria-hidden="true"><div class="gd-top"><span class="gd-tag">Example day</span><span class="gd-streak">${ic('flame')}<b>12</b> day streak</span></div>
-    <div class="gd-num"><b class="num" id="gdLeft">${fmt(GD_BUDGET)}</b><span>kcal left of ${fmt(GD_BUDGET)}</span></div>
-    <div class="gd-bar"><i id="gdBar"></i></div>
-    <div class="gd-say"><span id="gdIcon">${ic('mic')}</span><span id="gdSay"></span></div>
-    <div class="gd-rows" id="gdRows"></div></div>`;
-function gateDemoRun() {
-  const el = $('#gateDemo');
-  if (!el) return;
-  const left = $('#gdLeft'),
-    bar = $('#gdBar'),
-    say = $('#gdSay'),
-    icon = $('#gdIcon'),
-    rows = $('#gdRows'),
-    all = GD_SCENES.flatMap(sc => sc.rows),
-    set = eaten => {
-      left.textContent = fmt(GD_BUDGET - eaten);
-      bar.style.width = Math.round((eaten / GD_BUDGET) * 100) + '%';
-    };
-  // no motion wanted: show the finished day and leave it still
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    say.textContent = 'Say it, snap it or scan it';
-    rows.innerHTML = all.map(gdRow).join('');
-    $$('.gd-row', rows).forEach(r => r.classList.add('in'));
-    return set(all.reduce((n, r) => n + r[1], 0));
-  }
-  const wait = ms => new Promise(r => setTimeout(r, ms)),
-    live = () => el.isConnected;
+const gdTop = (tag, right) =>
+  `<div class="gd-top"><span class="gd-tag">${tag}</span><span class="gd-right">${right || ''}</span></div>`;
+const gdLine = (name, value, extra = '') =>
+  `<div class="gd-row"><span class="n">${name}</span>${extra}<span class="k tn">${value}</span></div>`;
+const gdPill = (text, tone = '') => `<span class="gd-pill ${tone}">${text}</span>`;
+const GD = {
+  log: () =>
+    `${gdTop('Example day', `${ic('flame')}<b>12</b> day streak`)}<div class="gd-num"><b class="num" id="gdLeft">${fmt(GD_BUDGET)}</b><span>kcal left of ${fmt(GD_BUDGET)}</span></div>
+     <div class="gd-bar"><i id="gdBar"></i></div><div class="gd-say"><span id="gdIcon">${ic('mic')}</span><span id="gdSay"></span></div><div class="gd-rows" id="gdRows"></div>`,
+  train: () =>
+    `${gdTop('Example session', 'Upper body')}<div class="gd-rows">${gdLine('Bench press', '3 × 8 · 60 kg', gdPill('New best', 'hot'))}${gdLine('Seated row', '3 × 10 · 50 kg')}${gdLine('Shoulder press', '3 × 8 · 30 kg')}${gdLine('Plank', '3 × 40 s')}</div>
+     <div class="gd-foot">Next session: Thursday, lower body</div>`,
+  streak: () =>
+    `${gdTop('Example week', '')}<div class="gd-num"><b class="num">12</b><span>day streak</span></div>
+     <div class="gd-week">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => `<span class="gd-row gd-day${i < 5 ? ' on' : ''}">${i < 5 ? ic('flame') : ''}<small>${d}</small></span>`).join('')}</div>
+     <div class="gd-rows">${gdLine('Quest: log five foods', '4 of 5')}${gdLine('Squad board this week', '2nd of 6')}</div>`,
+  plan: () =>
+    `${gdTop('Example', 'From your coach')}<div class="gd-phase"><b>Ignite</b><span>Week 2 of 4</span></div>
+     <div class="gd-rows">${gdLine('Check-in', 'Due Friday', gdPill('To do', 'hot'))}${gdLine('Targets', '2,100 kcal · 140 g protein')}${gdLine('Sessions this week', '2 of 3')}${gdLine('Habits today', '3 of 4')}</div>`,
+  share: () =>
+    `${gdTop('Example', 'You decide')}<div class="gd-rows">${[
+      ['Food', 1],
+      ['Training', 1],
+      ['Weight', 0],
+      ['Recovery', 0],
+    ]
+      .map(([n, on]) => gdLine(n, on ? 'Shared' : 'Private', `<span class="gd-sw${on ? ' on' : ''}"></span>`))
+      .join('')}</div><div class="gd-foot">Progress photos are shared one at a time, only if you choose.</div>`,
+  clients: () =>
+    `${gdTop('Example clients', '3 of 24')}<div class="gd-rows">${gdLine('Aoife B.', '6 of 7 days logged', gdPill('On track', 'good'))}${gdLine('Conor D.', '1 of 3 sessions', gdPill('Slipping', 'warn'))}${gdLine('Niamh K.', 'Check-in sent today', gdPill('To answer', 'hot'))}</div>
+     <div class="gd-foot">You see only what each client chooses to share.</div>`,
+  checkin: () =>
+    `${gdTop('Example check-in', 'Your own questions')}<div class="gd-rows">${gdLine('How was the week?', '8 out of 10')}${gdLine('Food logged', '6 of 7 days')}${gdLine('Average', '2,080 kcal · 138 g protein')}${gdLine('Weight', '84.1 kg')}</div>
+     <div class="gd-foot">Their week's figures arrive with their answers.</div>`,
+  kit: () =>
+    `${gdTop('Example plan', 'For one client')}<div class="gd-rows">${gdLine('Phase', 'Transform, 12 weeks', gdPill('Sent', 'good'))}${gdLine('Targets', '2,100 kcal · 140 g', gdPill('Accepted', 'good'))}${gdLine('Meal plan', '2 days', gdPill('Sent', 'good'))}${gdLine('Habits', '4 a day', gdPill('Sent', 'good'))}</div>`,
+};
+const GATE_SCENES = {
+  all: [
+    { h: 'Say it, snap it or scan it.', k: 'log' },
+    { h: 'Train with a plan that fits.', k: 'train' },
+    { h: 'Keep the streak alive.', k: 'streak' },
+    { h: 'Coach, or be coached, in the same app.', k: 'plan' },
+  ],
+  self: [
+    { h: 'Say it, snap it or scan it.', k: 'log' },
+    { h: 'Train with a plan that fits.', k: 'train' },
+    { h: 'Keep the streak alive.', k: 'streak' },
+  ],
+  client: [
+    { h: 'Your coach’s plan, in your pocket.', k: 'plan' },
+    { h: 'Log it your way.', k: 'log' },
+    { h: 'You choose what your coach sees.', k: 'share' },
+  ],
+  coach: [
+    { h: 'Every client on one screen.', k: 'clients' },
+    { h: 'Your forms. Your check-ins.', k: 'checkin' },
+    { h: 'Phases, plans and habits, sent in a tap.', k: 'kit' },
+  ],
+};
+A.gateScene = ({ i }) => gateShow(+i, false);
+/* Show one picture. `auto` moves on to the next by itself; tapping a dot stops that. */
+function gateShow(i, auto) {
+  const el = $('#gateDemo'),
+    scenes = SI.scenes || [],
+    sc = scenes[i];
+  if (!el || !sc) return;
+  const run = (SI.run = (SI.run || 0) + 1),
+    live = () => el.isConnected && SI.run === run,
+    wait = ms => new Promise(r => setTimeout(r, ms)),
+    still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+    head = $('#gateHead'),
+    back = !!$('.gate-wrap.is-back');
+  el.dataset.k = sc.k;
+  el.innerHTML = GD[sc.k]();
+  if (head && !back) head.textContent = sc.h;
+  $$('#gateDots button').forEach((b, n) => b.setAttribute('aria-current', n === i ? 'true' : 'false'));
+  const rows = () => $$('.gd-row', el);
   (async () => {
-    while (live()) {
+    if (sc.k === 'log') {
+      const left = $('#gdLeft'),
+        bar = $('#gdBar'),
+        say = $('#gdSay'),
+        icon = $('#gdIcon'),
+        list = $('#gdRows'),
+        all = GD_LOG.flatMap(x => x.rows),
+        set = eaten => {
+          left.textContent = fmt(GD_BUDGET - eaten);
+          bar.style.width = Math.round((eaten / GD_BUDGET) * 100) + '%';
+        },
+        row = ([n, k, src]) => gdLine(esc(n), k + ' kcal', src ? srcBadge(src) : '');
+      if (still) {
+        say.textContent = 'Say it, snap it or scan it';
+        list.innerHTML = all.map(row).join('');
+        rows().forEach(r => r.classList.add('in'));
+        return set(all.reduce((n, r) => n + r[1], 0));
+      }
       let eaten = 0;
-      rows.innerHTML = '';
-      set(0);
-      for (const sc of GD_SCENES) {
-        icon.innerHTML = ic(sc.icon);
+      for (const step of GD_LOG) {
+        icon.innerHTML = ic(step.icon);
         say.textContent = '';
         say.classList.add('typing');
-        for (const ch of sc.say) {
+        for (const ch of step.say) {
           if (!live()) return;
           say.textContent += ch;
-          await wait(28);
+          await wait(26);
         }
         say.classList.remove('typing');
-        await wait(450);
-        for (const r of sc.rows) {
+        await wait(400);
+        for (const r of step.rows) {
           if (!live()) return;
-          rows.insertAdjacentHTML('beforeend', gdRow(r));
-          const added = rows.lastElementChild;
+          list.insertAdjacentHTML('beforeend', row(r));
+          const added = list.lastElementChild;
           await wait(30);
           added.classList.add('in');
           eaten += r[1];
           set(eaten);
-          await wait(520);
+          await wait(480);
         }
-        await wait(900);
+        await wait(700);
       }
-      await wait(3200);
-      $$('.gd-row', rows).forEach(r => r.classList.remove('in'));
-      await wait(450);
+      await wait(1800);
+    } else {
+      if (still) return rows().forEach(r => r.classList.add('in'));
+      await wait(60);
+      for (const r of rows()) {
+        if (!live()) return;
+        r.classList.add('in');
+        await wait(sc.k === 'streak' ? 140 : 320);
+      }
+      await wait(3600);
     }
+    if (live() && auto && scenes.length > 1) gateShow((i + 1) % scenes.length, true);
   })();
 }
 A.signInAgain = () => {

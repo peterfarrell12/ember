@@ -4781,6 +4781,21 @@ svg .hit {
   font-weight: 650;
 }
 
+/* ---------- a question that must be answered first (health information, the age stop): one card, centred ---------- */
+.gate-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  width: min(380px, 100%);
+  margin: 0 auto;
+  padding: 8px 0 24px;
+}
+.gate-card {
+  text-align: left;
+}
+
 /* ---------- signed out: the sign-in screen ----------
    A full-width panel in the app's own deep green with the name, the promise and a small picture of a day
    being logged; the form sits over its lower edge. On a wide screen the panel takes the left half. */
@@ -4796,10 +4811,15 @@ body.gate-signin main {
   padding: 0;
   gap: 0;
 }
-.gate-wrap {
+.gate-wrap.si {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
 }
 .gate-hero {
   background: var(--hero);
@@ -4834,13 +4854,16 @@ body.gate-signin main {
   letter-spacing: -0.025em;
   text-wrap: balance;
   max-width: 13em;
+  min-height: 2.08em; /* two lines, so the picture below does not move when the headline changes */
+}
+.gate-wrap.si.is-back .gate-hero h1 {
+  min-height: 0;
 }
 /* the picture: an example day */
 .gd {
   border: 1px solid var(--hero-line);
   border-radius: 20px;
-  padding: 14px 16px 10px;
-  max-width: 440px;
+  padding: 14px 16px 12px;
   background: rgba(255, 255, 255, 0.04);
 }
 .gd-top {
@@ -4937,8 +4960,212 @@ body.gate-signin main {
   animation: pulse 0.9s infinite;
 }
 .gd-rows {
-  min-height: 132px;
   margin-top: 4px;
+}
+.gd {
+  min-height: 262px;
+  display: flex;
+  flex-direction: column;
+}
+.gd[data-k='log'] .gd-rows {
+  min-height: 132px;
+}
+.gd-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gd-right .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--hero-fill);
+  fill: var(--hero-fill);
+}
+.gd-right b {
+  color: var(--hero-ink);
+}
+.gd-pill {
+  flex: none;
+  font-size: 11px;
+  font-weight: 750;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--hero-ink);
+}
+.gd-pill.good {
+  color: var(--hero-good);
+}
+.gd-pill.warn {
+  color: #ffd27a;
+}
+.gd-pill.hot {
+  color: var(--hero-fill);
+}
+.gd-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 12.5px;
+  color: var(--hero-mute);
+}
+.gd-phase {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 8px;
+}
+.gd-phase b {
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.gd-phase span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hero-mute);
+}
+.gd-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin: 12px 0 6px;
+}
+.gd-week .gd-day {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  padding: 6px 0 4px;
+  border: 1px solid var(--hero-line);
+  border-radius: 12px;
+  min-height: 46px;
+}
+.gd-week .gd-day.on {
+  background: rgba(255, 255, 255, 0.08);
+}
+.gd-week .gd-day .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--hero-fill);
+  fill: var(--hero-fill);
+}
+.gd-week .gd-day small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--hero-mute);
+}
+.gd-sw {
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--hero-line);
+  position: relative;
+}
+.gd-sw::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--hero-mute);
+}
+.gd-sw.on {
+  background: var(--hero-good);
+}
+.gd-sw.on::after {
+  left: 14px;
+  background: var(--hero);
+}
+.gate-show {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 440px;
+}
+.gate-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.gate-dots button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+.gate-dots button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--hero-line);
+  transition:
+    width 0.25s ease,
+    background 0.25s ease;
+}
+.gate-dots button[aria-current='true']::after {
+  width: 20px;
+  background: var(--hero-ink);
+}
+.gate-roles {
+  gap: 10px;
+}
+.gate-role {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.gate-role:hover,
+.gate-role:focus-visible {
+  border-color: var(--ember);
+}
+.gate-role > .ic:first-child {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--ember-ink);
+}
+.gate-role > .ic:last-child {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.gate-role span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.gate-role b {
+  font-size: 16px;
+}
+.gate-role small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.gate-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  margin: -6px 0 -4px -6px;
+}
+.gate-back .ic {
+  width: 16px;
+  height: 16px;
 }
 .gd-row {
   display: flex;
@@ -4981,7 +5208,7 @@ body.gate-signin main {
   padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   margin-top: -40px;
 }
-.gate-card {
+.si .gate-card {
   text-align: left;
   width: min(420px, 100%);
   margin: 0 auto;
@@ -4989,7 +5216,7 @@ body.gate-signin main {
   border-radius: 22px;
   box-shadow: var(--shadow);
 }
-.gate-card h2 {
+.si .gate-card h2 {
   font-size: 20px;
 }
 .gate-pitch {
@@ -5024,7 +5251,7 @@ body.gate-signin main {
 }
 /* someone coming back on a phone gets to the form at once: the picture is left out */
 @media (max-width: 899px) {
-  .gate-wrap.is-back .gd {
+  .gate-wrap.si.is-back .gate-show {
     display: none;
   }
 }
@@ -5038,14 +5265,14 @@ body.gate-signin main {
 }
 /* a wide screen: the panel on the left at full height, the form on the right */
 @media (min-width: 900px) {
-  .gate-wrap {
+  .gate-wrap.si {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(400px, 0.9fr);
     grid-template-rows: 1fr auto;
     min-height: 100%;
     background: var(--bg);
   }
-  .gate-wrap::before {
+  .gate-wrap.si::before {
     content: '';
     grid-column: 1;
     grid-row: 1 / -1;
@@ -5085,7 +5312,7 @@ body.gate-signin main {
     display: grid;
     place-items: center;
   }
-  .gate-card {
+  .si .gate-card {
     padding: 28px 26px 20px;
   }
 }

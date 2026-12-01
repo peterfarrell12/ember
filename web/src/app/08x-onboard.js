@@ -126,10 +126,12 @@ function obNoteCoachLink() {
 obNoteCoachLink();
 function obStart() {
   if (guided() && !DEMO && FEATURES.coach && LS.get('ember:ascoach')) return coachStart();
-  const code = LS.get('ember:coachcode');
-  if (guided() && !DEMO && code && coachingOn() && !hasCoach()) {
+  const code = LS.get('ember:coachcode'),
+    asked = LS.get('ember:askcoach'); // chose "With my coach" on the welcome screen, with no link: the code is asked for
+  LS.del('ember:askcoach');
+  if (guided() && !DEMO && (code || asked) && coachingOn() && !hasCoach()) {
     LS.del('ember:coachcode');
-    return void A.cgJoin({ code, first: true });
+    return void A.cgJoin({ code: code || '', first: true });
   }
   openTargets(true);
 }

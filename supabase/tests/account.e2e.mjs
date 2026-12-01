@@ -142,8 +142,31 @@ try {
 
   await step('before sign-in there is only the sign-in screen', async () => {
     await a.goto(APP);
+    // a device that has never signed in is first asked how the person will use Ember
+    await a.waitForSelector('[data-act="gateRole"]');
+    assert.equal(await a.locator('#siEmail').count(), 0, 'no form until they have said');
+    assert.match(
+      await a.innerText('#main'),
+      /How will you use Ember\?[\s\S]*For myself[\s\S]*With my coach[\s\S]*I am a coach[\s\S]*I already have an account/,
+    );
+    assert.match(await a.innerText('#gateDemo'), /Example/i, 'the picture is labelled as an example');
+    await a.click('[data-act="gateRole"][data-role="coach"]');
+    assert.match(await a.innerText('#main'), /Every client on one screen[\s\S]*Create your coach account/);
+    await a.click('[data-act="gateBack"]');
+    await a.click('[data-act="gateRole"][data-role="client"]');
+    assert.match(await a.innerText('#main'), /Create your account to join your coach/);
+    await a.click('[data-act="gateBack"]');
+    await a.click('[data-act="gateHave"]');
+    assert.match(await a.innerText('#main'), /Welcome back[\s\S]*Sign in to Ember/);
+    await a.click('[data-act="gateBack"]');
+    await a.click('[data-act="gateRole"][data-role="self"]');
     await a.waitForSelector('#siEmail');
-    // a device that has never signed in is offered a new account first, with the other ways in one tap away
+    assert.deepEqual(
+      await a.evaluate(() => [localStorage.getItem('ember:ascoach'), localStorage.getItem('ember:askcoach')]),
+      [null, null],
+      'choosing again clears the earlier choice',
+    );
+    // then a new account is offered first, with the other ways in one tap away
     assert.match(
       await a.innerText('#main'),
       /Create your account[\s\S]*Email[\s\S]*Password[\s\S]*At least 8 characters[\s\S]*Create account[\s\S]*Already have an account\? Sign in[\s\S]*Use an emailed link instead/,
@@ -357,7 +380,8 @@ try {
       assert.equal(await b.isDisabled('#daGo'), true, 'lower case is not enough');
       await b.fill('#daText', 'DELETE');
       await b.click('#daGo');
-      await b.waitForSelector('#siEmail');
+      // the device is wiped with the account, so it is back at the welcome screen like a new one
+      await b.waitForSelector('[data-act="gateRole"]');
       assert.deepEqual(await rows(), []);
       assert.deepEqual((await admin.storage.from('photos').list(uid)).data, []);
       assert.ok((await admin.auth.admin.getUserById(uid)).error, 'the sign-in record is gone');
@@ -446,6 +470,7 @@ try {
     'an account is created with an email and a password, not with a short one; health consent is recorded after its own screen',
     async () => {
       await d.goto(APP);
+      await d.click('[data-act="gateRole"][data-role="self"]');
       await d.waitForSelector('#siPass');
       await d.fill('#siEmail', mail);
       await d.fill('#siPass', 'short');
