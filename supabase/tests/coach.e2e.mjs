@@ -551,6 +551,12 @@ try {
       await a.fill("#clT", "Creatine | 5 g | with breakfast");
       await a.click('[data-act="coListSave"]');
       await set("supps", (x) => x.list[0].amt === "5 g");
+      // something for this client alone, beside the vault every client gets
+      await a.click('[data-act="coList"][data-k="extras"]');
+      assert.match(await text(a, ".sheet >> nth=-1"), /Their own vault for Bee[\s\S]*for this client only/);
+      await a.fill("#clT", "Your trip plan | example.com/bee-trip | Read before you fly");
+      await a.click('[data-act="coListSave"]');
+      await set("extras", (x) => x.list.length === 1 && x.list[0].url === "https://example.com/bee-trip");
       await a.click('[data-act="coSteps"]');
       await a.fill("#csG", "8000");
       await a.fill("#csC", "20 minutes easy after training");
@@ -565,10 +571,22 @@ try {
       await a.click('[data-act="coVault"]');
       await a.fill(
         "#vtT",
-        "Managing a night out | example.com/night-out | Watch before the weekend\nBad link | javascript:alert(1) | never a script",
+        "# Start here\nManaging a night out | example.com/night-out | Watch before the weekend\nBad link | javascript:alert(1) | never a script\n# Nutrition basics\nWhat a calorie is | example.com/calorie",
       );
       await a.click('[data-act="coVaultSave"]');
-      await set("vault", (v) => v.list.length === 2);
+      await set("vault", (v) => v.list.length === 3);
+      // folders are kept, and come back as the coach typed them
+      assert.deepEqual(
+        (await admin.from("coach_assign").select("data")).data[0].data.vault.list.map((v) => [v.t, v.f]),
+        [
+          ["Managing a night out", "Start here"],
+          ["Bad link", "Start here"],
+          ["What a calorie is", "Nutrition basics"],
+        ],
+      );
+      await a.click('[data-act="coVault"]');
+      assert.match(await a.inputValue("#vtT"), /^# Start here\nManaging a night out \| https:\/\/example\.com\/night-out \| Watch before the weekend\nBad link[^\n]*\n# Nutrition basics\nWhat a calorie is/);
+      await a.keyboard.press("Escape");
       const vault = (await admin.from("coach_assign").select("data")).data[0]
         .data.vault.list;
       assert.equal(vault[0].url, "https://example.com/night-out");
@@ -641,13 +659,13 @@ try {
       );
       assert.match(
         space,
-        /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g, with breakfast[\s\S]*not medical advice[\s\S]*Vault \| Managing a night out/i,
+        /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g, with breakfast[\s\S]*not medical advice[\s\S]*Just for you \| Your trip plan[\s\S]*Read before you fly[\s\S]*Start here \| Managing a night out[\s\S]*Nutrition basics \| What a calorie is/i,
       );
       assert.equal(
         await b.getAttribute('.sheet a.entry:has-text("night out")', "href"),
         "https://example.com/night-out",
       );
-      assert.equal(await b.locator(".sheet a.entry").count(), 1);
+      assert.equal(await b.locator(".sheet a.entry").count(), 3, "the trip plan, the night out and the calorie guide; the script link is not a link");
       // the menu sized to their own 2,100 kcal target and marked as an estimate; the recipe to keep
       assert.match(
         space,

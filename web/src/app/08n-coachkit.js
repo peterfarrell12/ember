@@ -497,7 +497,27 @@ const HABIT_START = [
   'Eat something you enjoy, on purpose | No food is off limits',
   'Drink a glass of water with each meal',
 ];
+/* "Title | link | a line about it" as one thing in a vault */
+const vaultItem = l => {
+  const [t, url, note] = l.split('|').map(x => x.trim());
+  return t
+    ? {
+        id: 'v' + hashStr(t + (url || '')),
+        t: t.slice(0, 80),
+        url: safeUrl(url || ''),
+        note: (note || '').slice(0, 160),
+      }
+    : null;
+};
+const vaultLine = v => [v.t, v.url, v.note].filter(Boolean).join(' | ');
 const LISTS = {
+  extras: {
+    title: 'Their own vault',
+    lead: 'Guides, videos or files for this client only, beside the vault every client gets. One on each line: title | link | a line about it.',
+    blank: 'Links only this client sees: a plan for their trip, a video you made for them.',
+    parse: vaultItem,
+    show: vaultLine,
+  },
   habits: {
     title: 'Habits',
     lead: 'One habit on each line. Add a short reason after a bar if you want: Walk after dinner | Helps you wind down.',
@@ -548,7 +568,7 @@ function cgListCards(c) {
           })
           .join('')
       : `<p class="small muted">Suggest a call, a review or an event. It goes into their calendar only if they accept.</p>`
-  }</section><section class="card stack"><div class="between"><h2>Steps and cardio</h2><button class="link" data-act="coSteps">${st ? 'Change' : 'Set'}</button></div><p class="small muted">${st ? [st.goal ? fmt(st.goal) + ' steps a day' : '', st.cardio].filter(Boolean).map(esc).join(' · ') : 'A daily step target and any cardio you want done.'}</p></section>`;
+  }</section><section class="card stack"><div class="between"><h2>Steps and cardio</h2><button class="link" data-act="coSteps">${st ? 'Change' : 'Set'}</button></div><p class="small muted">${st ? [st.goal ? fmt(st.goal) + ' steps a day' : '', st.cardio].filter(Boolean).map(esc).join(' · ') : 'A daily step target and any cardio you want done.'}</p></section>${card('extras')}`;
 }
 let LK = '';
 A.coList = ({ k }) => {
@@ -695,31 +715,68 @@ const safeUrl = u => {
     return '';
   }
 };
+/* a vault as the lines a coach types: folders as # headings, in the order they were written */
+function vaultText(list) {
+  const out = [];
+  let folder = '';
+  for (const v of list) {
+    if ((v.f || '') !== folder) {
+      folder = v.f || '';
+      out.push('# ' + (folder || 'Everything else'));
+    }
+    out.push(vaultLine(v));
+  }
+  return out.join('\n');
+}
+/* what a client sees: their own items first, then the vault by folder */
+function vaultHtml(co) {
+  const row = v =>
+      v.url
+        ? `<a class="entry" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit"><span class="n">${esc(v.t)}</span><span class="k">${ic('chev-r')}</span><span class="s" style="white-space:normal">${esc(v.note || '')}</span></a>`
+        : `<div class="entry" style="cursor:default"><span class="n">${esc(v.t)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(v.note || '')}</span></div>`,
+    box = list => `<section class="card" style="padding:4px 14px">${list.map(row).join('')}</section>`,
+    mine = (co.extras && co.extras.list) || [],
+    all = (co.vault && co.vault.list) || [];
+  if (!mine.length && !all.length) return '';
+  const folders = [];
+  for (const v of all) {
+    const f = v.f || '';
+    let g = folders.find(x => x.f === f);
+    if (!g) folders.push((g = { f, list: [] }));
+    g.list.push(v);
+  }
+  return (
+    (mine.length ? `<div class="grp">Just for you</div>${box(mine)}` : '') +
+    folders
+      .map(
+        (g, i) =>
+          `<div class="grp">${esc(g.f || (i || mine.length ? (folders.length > 1 ? 'More in the vault' : 'Vault') : 'Vault'))}</div>${box(g.list)}`,
+      )
+      .join('')
+  );
+}
 A.coVault = () => {
   const cur = (CO.vault && CO.vault.list) || [];
   openSheet(
-    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it.</p>
-    <label class="f">Items<textarea class="inp" id="vtT" rows="9" maxlength="6000" placeholder="Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(cur.map(v => [v.t, v.url, v.note].filter(Boolean).join(' | ')).join('\n'))}</textarea></label>
+    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder.</p>
+    <label class="f">Items<textarea class="inp" id="vtT" rows="11" maxlength="6000" placeholder="# Start here&#10;Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(vaultText(cur))}</textarea></label>
     <p class="tiny muted">Every client you have, and each new one, sees these in their Coach space. Videos and files stay where you host them; Ember keeps the link.</p></div><div class="sheet-f"><button class="btn" data-act="coVaultSave">Save and share</button></div>`,
     true,
   );
 };
 A.coVaultSave = async () => {
-  const list = ($('#vtT').value || '')
-    .split('\n')
-    .map(l => {
-      const [t, url, note] = l.split('|').map(x => x.trim());
-      return t
-        ? {
-            id: 'v' + hashStr(t + (url || '')),
-            t: t.slice(0, 80),
-            url: safeUrl(url || ''),
-            note: (note || '').slice(0, 160),
-          }
-        : null;
-    })
-    .filter(Boolean)
-    .slice(0, 60);
+  // a line beginning # names a folder; what follows belongs to it until the next one
+  let folder = '';
+  const list = [];
+  for (const line of ($('#vtT').value || '').split('\n')) {
+    const head = /^\s*#+\s*(.*)$/.exec(line);
+    if (head) {
+      folder = head[1].trim().slice(0, 40);
+      continue;
+    }
+    const v = vaultItem(line);
+    if (v && list.length < 60) list.push(folder ? { ...v, f: folder } : v);
+  }
   CO.vault = { list };
   saveCO();
   const n = await cgSendAll('vault', CO.vault);
@@ -1009,10 +1066,7 @@ function coachSpaceHtml() {
     out.push(
       `<div class="grp">Recipes from ${who}</div><section class="card" style="padding:4px 14px">${co.recipes.list.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(r.n)}</span><span class="k">${fmt(r.per.k)}</span>${S.recipes['co' + r.id] ? '<span class="pill good">Saved</span>' : `<button class="btn sm ghost" data-act="coRecipeKeep" data-id="${r.id}">Save</button>`}<span class="s">kcal a serving · ${r.per.p} g protein · makes ${r.sv}</span></div>`).join('')}</section>`,
     );
-  if (co.vault && co.vault.list && co.vault.list.length)
-    out.push(
-      `<div class="grp">Vault</div><section class="card" style="padding:4px 14px">${co.vault.list.map(v => (v.url ? `<a class="entry" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit"><span class="n">${esc(v.t)}</span><span class="k">${ic('chev-r')}</span><span class="s" style="white-space:normal">${esc(v.note || '')}</span></a>` : `<div class="entry" style="cursor:default"><span class="n">${esc(v.t)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(v.note || '')}</span></div>`)).join('')}</section>`,
-    );
+  out.push(vaultHtml(co));
   out.push(
     `<div class="grp">You and ${who}</div><button class="btn ghost" data-act="measSheet">${ic('scale')} Measurements</button><button class="btn ghost" data-act="myCoach">${ic('lock')} What ${who} can see</button>`,
   );
