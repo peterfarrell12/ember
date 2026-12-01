@@ -87,6 +87,8 @@ Make the prototype a normal project without changing what it does.
 
 - WHOOP through its OAuth API: recovery, strain, sleep, workouts. A new WHOOP app is limited to a small number of members until WHOOP approves it, so apply at the start of Phase 5. **Verify** the limit and the review process.
 - Garmin through its health API, which needs an application to Garmin's developer programme. **Verify**.
+  - December 2026: the programme was reported closed to new applications, so nothing direct can be built yet. Garmin data comes in through Apple Health on an iPhone and through Garmin Connect's CSV export. Check again before Android launches, where there is no Apple Health.
+- Strava through its OAuth API: built in December 2026 within Strava's API Policy, which limits it to showing a person their own recent activities (see `CLAUDE.md`). It needs the owner's Strava API application, which Strava ties to a paid Strava subscription, and starts limited to one athlete.
 - Or one aggregator service covering many devices for a monthly fee. Put both options and prices to the owner.
 - Fill the body card, readiness and exercise from real data. The sample preview stays, labelled as sample.
 

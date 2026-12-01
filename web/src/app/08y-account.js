@@ -478,6 +478,7 @@ A.signOut = async () => {
   for (let i = 0; i < 40 && Store.busy; i++) await sleep(100); // let queued saves finish first
   // the copy of the diary kept for opening offline does not stay on a device after its owner signs out
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
+  svDrop(); // nor does what Strava supplied
   try {
     await signOut();
   } catch (e) {}
@@ -514,6 +515,7 @@ A.deleteAccountGo = async () => {
   try {
     const client = await supabaseClient();
     if (P.wh && P.wh.on) await whoopCall(whoopAccess, 'disconnect').catch(() => {}); // the tokens go with the account either way
+    if (P.sv && P.sv.on) await stravaCall(stravaAccess, 'disconnect').catch(() => {}); // Strava is told the access is withdrawn
     await supabasePhotos(client, Store.uid).removeAll();
     await deleteAccount(client);
   } catch (e) {
@@ -618,6 +620,8 @@ nativeStart({
   onLink: async url => {
     const whoop = whoopResult(url); // back from WHOOP's sign-in page
     if (whoop) return void whBack(whoop);
+    const strava = stravaResult(url); // back from Strava's sign-in page
+    if (strava) return void svBack(strava);
     const ok = await signInFromLink(url);
     if (ok && /[#&?]type=recovery\b/.test(url)) LS.set('ember:recover', 1); // a reset link: ask for the new password next
     if (ok) location.reload();

@@ -416,6 +416,157 @@ try {
       await closeSheets(a);
     },
   );
+  await step(
+    'Strava: activities are shown on their day to the person only, never reach the server, and go after a week or on disconnecting',
+    async () => {
+      // the `strava` server function is stood in for here; its own behaviour is tested in strava-handler.test.mjs
+      const asked = [];
+      let answer = 'ok';
+      const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const todayKey = key(new Date()),
+        yesterday = key(new Date(Date.now() - 864e5));
+      const cors = {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*',
+        'access-control-allow-methods': 'POST, OPTIONS',
+      };
+      await a.route('**/functions/v1/strava', async route => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+        const body = JSON.parse(route.request().postData() || '{}');
+        asked.push(body.action);
+        const reply = (out, status = 200) =>
+          route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(out) });
+        // a different address each time, so the browser loads the page afresh as it does coming back from Strava
+        if (body.action === 'start') return reply({ url: APP + '?from=strava' + asked.length + '#strava=ok' });
+        if (body.action === 'sync') {
+          if (answer === 'down') return reply({ error: { code: 'strava_unreachable' } }, 502);
+          if (answer === 'withdrawn') return reply({ error: { code: 'reconnect' } }, 409);
+          return reply({
+            days: 30,
+            workouts: [
+              // the same half-hour run WHOOP put in yesterday's diary in the step above: not listed twice
+              { id: '9002', date: yesterday, name: 'Run', title: 'Evening Run', minutes: 31, km: 5.2, kj: 0 },
+              { id: '9001', date: todayKey, name: 'Run', title: 'Zebra Loop', minutes: 42, km: 8.1, kj: 0 },
+            ],
+          });
+        }
+        return reply({ connected: false });
+      });
+      const profile = async () => (await rows()).find(x => x.kind === 'profile').data;
+      const kept = () =>
+        a.evaluate(() => {
+          const k = Object.keys(localStorage).find(x => x.startsWith('ember:strava:'));
+          return k ? JSON.parse(localStorage.getItem(k)) : null;
+        });
+      const before = (await profile()).hist[todayKey] || {};
+      const toToday = async () => {
+        await closeSheets(a);
+        await a.click('nav.tabs .tab[data-tab="today"]');
+        await a.waitForSelector('#main .h-kv, #main .hero', { timeout: 10000 }).catch(() => {});
+      };
+      await closeSheets(a);
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.waitForSelector('[data-act="svConnect"]');
+      assert.match(
+        await a.innerText('#svCard'),
+        /You sign in on Strava's own page[\s\S]*for your eyes only[\s\S]*never sent to Ember AI[\s\S]*never shown to a coach or a squad[\s\S]*a week at most/,
+      );
+      assert.match(await a.innerText('.sheet'), /Garmin[\s\S]*does not connect to Garmin directly yet[\s\S]*Export CSV/);
+      await a.click('[data-act="svConnect"]'); // off to "Strava", which sends the browser straight back
+      await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
+      await a.waitForSelector('#svDay', { timeout: 20000 });
+      assert.match(await a.innerText('#svDay'), /From Strava[\s\S]*Only you see this[\s\S]*Zebra Loop[\s\S]*42 min[\s\S]*8\.1 km[\s\S]*View on Strava/);
+      assert.equal(await a.getAttribute('#svDay a.entry', 'href'), 'https://www.strava.com/activities/9001');
+      assert.ok(!/#strava/.test(a.url()), 'the result is taken out of the address');
+      assert.deepEqual(asked, ['start', 'sync']);
+      assert.equal((await kept()).list.length, 2);
+      // nothing of it is in the account: not the profile, not the day, not any figure worked out from it
+      await until('the connection saved', async () => ((await profile()).sv || {}).on === true);
+      assert.deepEqual((await profile()).sv, { on: true });
+      const all = JSON.stringify(await rows());
+      assert.ok(!/Zebra Loop|Evening Run|9001|9002/.test(all), 'no Strava activity is stored on the server');
+      const now = (await profile()).hist[todayKey] || {};
+      assert.deepEqual([now.ex, now.xm], [before.ex, before.xm], 'and the day`s exercise figures have not moved');
+      // yesterday already holds that run from WHOOP, so Strava's copy of it is not listed again
+      await a.click('[data-act="shiftDate"][data-n="-1"]');
+      await a.waitForFunction(() => /Running/.test(document.querySelector('#main').innerText));
+      assert.equal(await a.locator('#svDay').count(), 0);
+      await a.click('[data-act="shiftDate"][data-n="1"]');
+      await a.waitForSelector('#svDay');
+      if (process.env.SHOTS) {
+        for (const [width, colorScheme] of [
+          [320, 'dark'],
+          [390, 'light'],
+        ]) {
+          await a.setViewportSize({ width, height: 760 });
+          await a.emulateMedia({ colorScheme });
+          await toToday();
+          await a.locator('#svDay').scrollIntoViewIfNeeded();
+          await a.waitForTimeout(300);
+          await a.screenshot({ path: `${process.env.SHOTS}/strava-day-${width}-${colorScheme}.png` });
+          await a.click('#chipYou');
+          await a.click('[data-act="openConnections"]');
+          await a.locator('#svCard').scrollIntoViewIfNeeded();
+          await a.waitForTimeout(300);
+          await a.screenshot({ path: `${process.env.SHOTS}/strava-card-${width}-${colorScheme}.png` });
+          await a.locator('#svCard + .card').scrollIntoViewIfNeeded();
+          await a.waitForTimeout(200);
+          await a.screenshot({ path: `${process.env.SHOTS}/garmin-card-${width}-${colorScheme}.png` });
+          await closeSheets(a);
+        }
+        await a.setViewportSize(phone.viewport);
+        await a.emulateMedia({ colorScheme: 'light' });
+      }
+      // a copy that has reached a week old is not shown and is removed, even when Strava cannot be reached
+      answer = 'down';
+      await a.evaluate(() => {
+        const k = Object.keys(localStorage).find(x => x.startsWith('ember:strava:'));
+        const copy = JSON.parse(localStorage.getItem(k));
+        copy.at = Date.now() - 7 * 864e5 - 60000;
+        localStorage.setItem(k, JSON.stringify(copy));
+      });
+      await a.reload();
+      await ready(a);
+      await toToday();
+      assert.match(await a.innerText('#main'), /Budget/);
+      assert.equal(await a.locator('#svDay').count(), 0);
+      assert.equal(await kept(), null, 'the old copy is gone from the device');
+      // back within reach: the card says what it holds, and the day shows it again
+      answer = 'ok';
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.waitForSelector('[data-act="svSyncNow"]');
+      await a.click('[data-act="svSyncNow"]');
+      await a.waitForFunction(() => /2 activities from the last 30 days/.test(document.querySelector('#svCard').innerText));
+      // disconnecting removes them at once
+      await a.click('[data-act="svOff"]');
+      await a.waitForSelector('[data-act="svConnect"]');
+      assert.equal(asked.at(-1), 'disconnect');
+      assert.equal(await kept(), null);
+      await until('the connection saved as off', async () => (await profile()).sv.on === false);
+      await toToday();
+      assert.match(await a.innerText('#main'), /Budget/);
+      assert.equal(await a.locator('#svDay').count(), 0);
+      // access withdrawn on Strava's own site: at the next sync Ember drops what it holds and asks to connect again
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.click('[data-act="svConnect"]');
+      await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
+      await a.waitForSelector('#svDay', { timeout: 20000 });
+      answer = 'withdrawn';
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.waitForSelector('[data-act="svSyncNow"]');
+      await a.click('[data-act="svSyncNow"]');
+      await a.waitForFunction(() => /Strava needs you to connect again/.test(document.querySelector('#svCard').innerText));
+      assert.equal(await kept(), null);
+      await toToday();
+      assert.match(await a.innerText('#main'), /Budget/);
+      assert.equal(await a.locator('#svDay').count(), 0);
+      await a.unroute('**/functions/v1/strava');
+    },
+  );
   await step('the export holds everything', async () => {
     const out = await a.evaluate(async () => {
       let text = '';

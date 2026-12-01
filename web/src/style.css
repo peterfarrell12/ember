@@ -762,6 +762,17 @@ nav.tabs button.tab[aria-current='page'] svg {
 .entry .s span.ell {
   min-width: 0;
 }
+a.entry {
+  color: inherit;
+  text-decoration: none;
+}
+.entry .s .sv-view {
+  margin-left: auto;
+  flex: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .empty {
   color: var(--muted);
   font-size: 13px;

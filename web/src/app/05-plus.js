@@ -943,7 +943,7 @@ A.adSync = async () => {
 };
 A.openConnections = () => {
   openSheet(
-    `${sh(AI.mcp || hkHere() || whHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}${whHere() ? `<div id="whCard">${whCard()}</div>` : ''}
+    `${sh(AI.mcp || hkHere() || whHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}${whHere() ? `<div id="whCard">${whCard()}</div>` : ''}${svHere() ? `<div id="svCard">${svCard()}</div>${garminCard()}` : ''}
     <div class="card stack${AI.mcp ? '' : ' hide'}"><div class="between"><h2>Apple Health, Garmin, WHOOP</h2>${P.ad ? `<span class="pill good">Synced ${niceDate(P.ad.at.slice(0, 10))}</span>` : ''}</div>
       <p class="small muted">Through your athletedata connector. Ember pulls the last 14 days of workouts, weigh-ins, steps and energy burned, and counts a session once even if two devices recorded it. Strava sessions arrive the same way once Strava is linked in athletedata.</p>
       <button class="btn" data-act="adSync">${ic('pulse')} Sync devices</button><div id="adOut"></div></div>

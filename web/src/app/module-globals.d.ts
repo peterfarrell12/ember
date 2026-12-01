@@ -21,6 +21,7 @@ import * as m18 from './coaching.js';
 import * as m19 from './onboarding.js';
 import * as m20 from './health.js';
 import * as m21 from './whoop.js';
+import * as m22 from './strava.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -138,4 +139,11 @@ declare global {
   const appleHealth: typeof m20.appleHealth;
   const whoopCall: typeof m21.whoopCall;
   const whoopResult: typeof m21.whoopResult;
+  const STRAVA_KEEP_MS: typeof m22.STRAVA_KEEP_MS;
+  const stravaCall: typeof m22.stravaCall;
+  const stravaResult: typeof m22.stravaResult;
+  const stravaCopy: typeof m22.stravaCopy;
+  const stravaFresh: typeof m22.stravaFresh;
+  const stravaForDay: typeof m22.stravaForDay;
+  const stravaLink: typeof m22.stravaLink;
 }

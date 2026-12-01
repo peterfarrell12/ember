@@ -33,6 +33,7 @@ export const MODULES = [
   'onboarding.js',
   'health.js',
   'whoop.js',
+  'strava.js',
 ];
 
 export const numbered = dir =>

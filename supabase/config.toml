@@ -441,3 +441,6 @@ verify_jwt = false
 
 [functions.whoop]
 verify_jwt = false
+
+[functions.strava]
+verify_jwt = false
