@@ -17,9 +17,13 @@ npx vite build
 npx cap sync ios
 
 # Xcode Cloud will not work out package versions by itself: it needs the list (Package.resolved) to be in
-# the repository, written by Xcode on a Mac. It cannot be made here; trying to fails the build.
+# the repository. The project has one package fetched from the internet, capacitor-swift-pm, at the exact
+# version CapApp-SPM/Package.swift names; every plugin is read from node_modules. So the list is one entry:
+# that version and the commit its tag points at. When Capacitor is upgraded both change together
+# (web/test/ios-packages.test.mjs fails until they match; `git ls-remote --tags` on the package gives the commit).
 cd ios/App
-if [ ! -f App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ]; then
-  echo "Package.resolved is not in the repository. On a Mac, open the project in Xcode once, then commit"
-  echo "web/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved (git add -f)."
+WANT=$(sed -n 's/.*capacitor-swift-pm.git", exact: "\([^"]*\)".*/\1/p' CapApp-SPM/Package.swift)
+if ! grep -q "\"version\" : \"$WANT\"" App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved 2>/dev/null; then
+  echo "Package.resolved does not name capacitor-swift-pm $WANT. Update its version and revision and commit it:"
+  echo "web/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 fi
