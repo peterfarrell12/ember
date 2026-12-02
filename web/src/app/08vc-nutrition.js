@@ -403,6 +403,7 @@ function nuTrend(c, D) {
     <div><div class="nu-wk"><div class="nu-wkb">${tg.k ? `<span class="nu-tg" style="bottom:${Math.round((tg.k / top) * 100)}%"><small>Target ${fmt(tg.k)}</small></span>` : ''}${weeks.map(x => `<span><i class="${x.n ? cvNear(x.k, tg.k) : ''}" style="height:${Math.round((x.k / top) * 100)}%"></i></span>`).join('')}</div>
     <div class="nu-wkl">${weeks.map(x => `<div><b class="tn">${x.n ? fmt(Math.round(x.k / 10) * 10) : 'n/a'}</b><small class="tn ${tg.p && x.n && x.p >= tg.p ? 'hit' : ''}">${x.n ? r0(x.p) + ' g' : ''}</small><small>${wkDate(x.w)}</small><small>${x.n} of 7</small></div>`).join('')}</div></div>
     <div class="nu-wr">${weeks.map(x => `<div><span class="muted">${wkDate(x.w)}</span><span class="bar ${x.n ? { in: 'good', under: 'ice', over: 'gold' }[cvNear(x.k, tg.k)] : ''}"><i style="width:${Math.round((x.k / top) * 100)}%"></i></span><b class="tn">${x.n ? fmt(Math.round(x.k / 10) * 10) : 'n/a'}</b><small class="tn ${tg.p && x.n && x.p >= tg.p ? 'hit' : ''}">${x.n ? r0(x.p) + ' g' : ''}</small><small class="tn">${x.n} of 7</small></div>`).join('')}</div></div>
+    ${nuWeightLine(c, D)}
     ${wkd && wke ? `<p class="small">Over these weeks, Monday to Friday came to ${fmt(Math.round(wkd / 10) * 10)} kcal a day and Saturday and Sunday to ${fmt(Math.round(wke / 10) * 10)}${Math.abs(wke - wkd) >= 150 ? `, ${fmt(Math.round(Math.abs(wke - wkd) / 10) * 10)} ${wke > wkd ? 'more' : 'less'}` : ''}.</p>` : ''}
     <p class="tiny muted">Calories in the bars, with protein, the week it began and the days logged beside each. A week with few days logged says less than its bar suggests.</p></section>`;
 }
@@ -421,8 +422,85 @@ function nuDrinks(c, D) {
 }
 
 /* ---------- the section ---------- */
+/* ---------- the fortnight as charts: calories and protein against their targets, and the split day by day ---------- */
+function nuCharts(c, D) {
+  const days = nuDays(D),
+    on = days.filter(d => d.t);
+  if (on.length < 2) return '';
+  const tg = D.t || {},
+    labels = chDayLabels(days.map(d => d.k)),
+    kcal = chBars(
+      days.map(d => ({
+        v: d.t ? d.t.k : null,
+        tone: d.t ? { in: 'good', under: 'ice', over: 'gold' }[cvNear(d.t.k, tg.k)] : '',
+        tip: shortDate(d.k) + ': ' + (d.t ? fmt(r0(d.t.k)) + ' kcal' : 'nothing logged'),
+      })),
+      {
+        guide: tg.k || 0,
+        guideLabel: tg.k ? 'Target ' + fmt(tg.k) : '',
+        labels,
+        say: 'Calories each day for the last fortnight',
+      },
+    ),
+    prot = chBars(
+      days.map(d => ({
+        v: d.t ? d.t.p : null,
+        tone: d.t && tg.p && d.t.p >= tg.p ? 'good' : '',
+        tip: shortDate(d.k) + ': ' + (d.t ? r0(d.t.p) + ' g protein' : 'nothing logged'),
+      })),
+      {
+        guide: tg.p || 0,
+        guideLabel: tg.p ? 'Target ' + tg.p + ' g' : '',
+        labels,
+        say: 'Protein each day for the last fortnight',
+      },
+    ),
+    // each day's calories shared out between protein, carbohydrate and fat
+    split = days
+      .map(d => {
+        if (!d.t) return `<span class="nu-sp none" title="${shortDate(d.k)}: nothing logged"></span>`;
+        const p = d.t.p * 4,
+          cb = d.t.c * 4,
+          f = d.t.f * 9,
+          all = p + cb + f || 1;
+        return `<span class="nu-sp" title="${shortDate(d.k)}: protein ${Math.round((p / all) * 100)}%, carbohydrate ${Math.round((cb / all) * 100)}%, fat ${Math.round((f / all) * 100)}%"><i class="m0" style="flex:${p}"></i><i class="m1" style="flex:${cb}"></i><i class="m2" style="flex:${f}"></i></span>`;
+      })
+      .join('');
+  return `<section class="card stack wide" id="nuCharts"><div class="between"><h2>The fortnight in charts</h2><span class="muted small">A bar a day, with today so far</span></div>
+    <div class="nu-ch2"><div><div class="between small"><b>Calories</b><span class="row tiny muted" style="gap:10px"><span class="row" style="gap:4px"><i class="ag-k in"></i>Within 10%</span><span class="row" style="gap:4px"><i class="ag-k under"></i>Under</span><span class="row" style="gap:4px"><i class="ag-k over"></i>Over</span></span></div>${chBox(kcal)}</div>
+    <div><div class="between small"><b>Protein</b><span class="row tiny muted" style="gap:4px"><i class="ag-k in"></i>Target met</span></div>${chBox(prot)}</div></div>
+    <div><div class="between small"><b>Where each day's calories came from</b><span class="row tiny muted" style="gap:10px"><span class="row" style="gap:4px"><i class="ag-k m0"></i>Protein</span><span class="row" style="gap:4px"><i class="ag-k m1"></i>Carbohydrate</span><span class="row" style="gap:4px"><i class="ag-k m2"></i>Fat</span></span></div><div class="nu-spl" role="img" aria-label="The share of each day's calories from protein, carbohydrate and fat">${split}</div><div class="ch-x">${labels.map(l => `<span>${esc(l)}</span>`).join('')}</div></div></section>`;
+}
+/* weight beside what was eaten: the weekly average of each, where weight is shared */
+function nuWeightLine(c, D) {
+  if (!D.shares('weight') || D.wts.length < 3) return '';
+  const wk0 = weekStart(today()),
+    weeks = Array.from({ length: 8 }, (_, i) => addDays(wk0, -7 * (7 - i))),
+    avg = w => {
+      const xs = D.wts.filter(x => x.d >= w && x.d <= addDays(w, 6)).map(x => x.kg);
+      return xs.length ? r1(nuAvg(xs)) : null;
+    },
+    vals = weeks.map(avg),
+    got = vals.filter(v => v != null);
+  if (got.length < 2) return '';
+  return `<div id="nuWt"><div class="between small"><b>Weight, weekly average</b><span class="tn">${got[0]} kg to ${got[got.length - 1]} kg</span></div>${chBox(chLine(vals, { h: 80, dots: 1, say: 'Weekly average weight over the same eight weeks', labels: [wkDate(weeks[0]), wkDate(weeks[7])] }))}</div>`;
+}
+/* the section's own strip: each part in a tap, so a long page is not one long scroll */
+const NU_PARTS = [
+  ['nuSum', 'In brief'],
+  ['nuCharts', 'Charts'],
+  ['nuTable', 'Day by day'],
+  ['cvDiary', 'Diary'],
+  ['nuMacros', 'Breakdown'],
+  ['nuTrend', 'Trends'],
+  ['cvTargets', 'Targets'],
+];
+A.nuJump = ({ to }) => {
+  const el = $('#' + to);
+  if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+};
 function cvNutrition(c, D) {
   const sample = c.kind === 'sample' && D.diary,
     maint = cvMaintCard(c, D); // where there is no estimate yet, water and caffeine sit beside the targets
-  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${cvFlagsCard(c)}${cvStall(c, D)}${nuSummary(c, D)}${cvTargetsCard(c, D)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}${cgMealCard(c)}${cgListCard(c, 'supps')}`;
+  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${D.diary && D.shares('food') ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`).join('')}</div>` : ''}${cvFlagsCard(c)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}${cgMealCard(c)}${cgListCard(c, 'supps')}`;
 }

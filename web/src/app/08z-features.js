@@ -4,6 +4,7 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'nuJump',
     'calWk',
     'setCols',
     'setNameSave',

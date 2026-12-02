@@ -105,6 +105,31 @@ try {
     assert.match(t, /\d+% \| Of calories from Estimate or Recalled entries/);
   });
 
+  await step("the fortnight in charts: calories and protein against target, and each day's split", async () => {
+    assert.equal(await pg.locator('#nuCharts svg.chart').count(), 2);
+    assert.equal(await pg.locator('#nuCharts svg.chart >> nth=0 >> rect').count(), 14);
+    assert.equal(await pg.locator('#nuCharts .nu-spl .nu-sp').count(), 14);
+    assert.match(
+      await text(pg, '#nuCharts'),
+      /The fortnight in charts[\s\S]*Calories[\s\S]*Target 2,200[\s\S]*Protein[\s\S]*Target 130 g[\s\S]*Where each day's calories came from/,
+    );
+    assert.match(
+      await pg.getAttribute('#nuCharts svg.chart >> nth=0', 'aria-label'),
+      /Calories each day for the last fortnight/,
+    );
+    // the strip at the top goes to each part
+    assert.match(
+      await text(pg, '#nuNav'),
+      /In brief \| Charts \| Day by day \| Diary \| Breakdown \| Trends \| Targets/,
+    );
+    await pg.click('#nuNav [data-to="nuTrend"]');
+    await pg.waitForFunction(() => {
+      const r = document.querySelector('#nuTrend').getBoundingClientRect();
+      return r.top < innerHeight && r.bottom > 0;
+    });
+    assert.equal(await pg.locator('#nuTrend #nuWt svg.chart').count(), 1, 'weight beside what was eaten');
+  });
+
   await step('fourteen days in a table, with averages for the week and the weekend', async () => {
     assert.equal(await pg.locator('#nuTable tbody tr:not(.avg)').count(), 14);
     const t = await pg.innerText('#nuTable');
