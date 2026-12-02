@@ -180,16 +180,19 @@ const CD_COLS = {
     x => (x.c.st.upd ? -daysAgo(x.c.st.upd) : null),
     (c, st) => (st.upd ? `<span class="small">${niceDate(st.upd)}</span>` : '<span class="muted">–</span>'),
   ],
+  // who has written: unread first, then the latest; the last line, and a button to answer beside the page
   msg: [
-    'Last message',
-    x => (t => (t.length ? t[t.length - 1].ts : null))(threadOf(x.c)),
+    'Messages',
+    x => (t => (t.length ? unreadFrom(x.c) * 1e13 + t[t.length - 1].ts : null))(threadOf(x.c)),
     c => {
       const th = threadOf(c),
         m = th[th.length - 1],
         n = unreadFrom(c);
-      return m
-        ? `<span class="small">${niceDate(dkey(new Date(m.ts)))}</span>${n ? `<span class="pill bad" style="margin-left:6px">${n}</span>` : ''}`
-        : '<span class="muted">–</span>';
+      return `<span class="row cd-msg" style="gap:8px">${c.kind === 'me' ? '' : cdMsgBtn(c, true)}${
+        m
+          ? `<span style="min-width:0"><span class="small ell" style="display:block;${n ? 'font-weight:600' : ''}">${esc((m.f === 'c' ? 'You: ' : '') + m.t)}</span><span class="tiny muted">${niceDate(dkey(new Date(m.ts)))}</span></span>${n ? `<b class="tab-n" style="position:static;flex:none">${n}</b>` : ''}`
+          : '<span class="muted">–</span>'
+      }</span>`;
     },
   ],
   phase: [
@@ -220,6 +223,11 @@ const CD_COLS = {
         ? `<span class="small" style="color:var(--bad)">${esc(al[0])}${al.length > 1 ? ' and ' + (al.length - 1) + ' more' : ''}</span>`
         : '<span class="muted small">On track</span>',
   ],
+};
+/* a client's conversation from their row, with what is unread on it: their page opens with the cursor in the box */
+const cdMsgBtn = (c, bare) => {
+  const n = unreadFrom(c);
+  return `<button class="icon-btn cd-mb" data-act="cpMsg" data-id="${c.id}" aria-label="Message ${esc(c.name)}${n ? ', ' + n + ' unread' : ''}">${ic('chat')}${n && !bare ? `<b class="tab-n">${n}</b>` : ''}</button>`;
 };
 const CD_DEFAULT = ['prog', 'ck', 'sess', 'food', 'kg', 'look'];
 const cdCols = () =>
@@ -272,7 +280,7 @@ function cdTableBody() {
       const st = c.st || {};
       return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}">
         <td class="pick">${c.kind === 'me' ? '' : `<input type="checkbox" data-act="cdPick" data-id="${c.id}" ${CD.sel.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.name)}">`}</td>
-        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${cols.includes('tags') ? '' : tagPills(c)}</span></span></span></td>
+        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${cols.includes('tags') ? '' : tagPills(c)}</span></span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}</span></td>
         ${cols.map(k => `<td>${CD_COLS[k][2](c, st, al)}</td>`).join('')}
       </tr>`;
     })

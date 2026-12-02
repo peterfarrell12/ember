@@ -1,0 +1,166 @@
+// Messages in a client's area, on sample clients, in a real browser (the guided first run already behind):
+// the conversation beside a client's page on a computer, folding it away, the clients table, and replying from a
+// client's Overview on a phone.
+//   node web/test/browser/messages.e2e.mjs  (after a build)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const web = fileURLToPath(new URL('../..', import.meta.url));
+const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
+
+const server = spawn('python3', ['-m', 'http.server', '8793'], { cwd: path.join(web, 'dist'), stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const APP = 'http://127.0.0.1:8793/index.html#today';
+const results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    results.push(['ok  ', name]);
+  } catch (e) {
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 4)
+          .join(' | '),
+    ]);
+  }
+};
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
+const errs = [];
+/* a person with a diary, past the first run, switched to the coach view with its sample clients */
+const coach = async (width, height = 900) => {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  await ctx.addInitScript(() => {
+    localStorage.setItem('ember:device-only', '1');
+    localStorage.setItem('ember:guided', '1');
+  });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(APP);
+  await pg.waitForSelector('#hcCard');
+  await pg.fill('#hcD', '12');
+  await pg.fill('#hcM', '6');
+  await pg.fill('#hcY', '1990');
+  await pg.click('#hcCard .btn');
+  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.click('#chipYou');
+  await pg.click('[data-act="modeGo"][data-m="coach"]');
+  await pg.waitForTimeout(600);
+  if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
+  return pg;
+};
+const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
+
+try {
+  const pg = await coach(1280);
+
+  await step('each row of the clients table has a button to answer', async () => {
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.waitForSelector('#cdBody tr');
+    assert.ok((await pg.locator('#cdBody [data-act="cpMsg"]').count()) >= 3);
+    await shot(pg, 'msg-clients');
+  });
+
+  await step('a client opens with the conversation down the right of the page, the cursor in the box', async () => {
+    await pg.click('#cdBody [data-act="cpMsg"][data-id="s0"]');
+    await pg.waitForSelector('#ccPn #chBody');
+    assert.match(await pg.innerText('#ccPn .ch-h'), /Messages[\s\S]*Sample client/);
+    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+    // the page and the conversation sit side by side
+    const a = await pg.locator('#ccBody').boundingBox(),
+      b = await pg.locator('#ccPn').boundingBox();
+    assert.ok(b.x >= a.x + a.width - 2 && b.width > 300, JSON.stringify([a, b]));
+    await shot(pg, 'msg-panel');
+  });
+
+  await step('sending from beside the page: it shows there, and the section stays where it was', async () => {
+    await pg.click('[data-act="ccTab"][data-t="food"]');
+    await pg.fill('#ccPn #chT', 'Lovely breakfast choices this week.');
+    await pg.click('#ccPn [data-act="chatGo"]');
+    await pg.waitForFunction(() =>
+      /Lovely breakfast choices/.test(document.querySelector('#ccPn #chBody').textContent),
+    );
+    assert.equal(await pg.inputValue('#ccPn #chT'), '');
+    assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="food"]', 'aria-selected'), 'true');
+  });
+
+  await step('what is being typed stays while the coach moves between sections', async () => {
+    await pg.fill('#ccPn #chT', 'Half written');
+    await pg.click('[data-act="ccTab"][data-t="train"]');
+    await pg.click('[data-act="ccTab"][data-t="over"]');
+    assert.equal(await pg.inputValue('#ccPn #chT'), 'Half written');
+    await pg.fill('#ccPn #chT', '');
+  });
+
+  await step('the Message button and the M key go to the box rather than over the page', async () => {
+    await pg.click('#ccBody').catch(() => {});
+    await pg.click('.cv-qa [data-act="chat"]');
+    assert.equal(await pg.locator('.chat-pg').count(), 0);
+    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+    await pg.locator('#ccPn #chT').blur();
+    await pg.keyboard.press('m');
+    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+    assert.equal(await pg.inputValue('#ccPn #chT'), '');
+  });
+
+  await step('it folds to a bar, stays folded on the next client, and opens again', async () => {
+    await pg.click('#ccPn [data-act="cpFlip"]');
+    await pg.waitForSelector('#ccPn .cp-bar');
+    assert.equal(await pg.locator('#ccPn #chBody').count(), 0);
+    await shot(pg, 'msg-folded');
+    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('[data-act="coClient"][data-id="s1"] >> nth=0');
+    await pg.waitForSelector('#ccPn .cp-bar');
+    await pg.click('#ccPn .cp-bar');
+    await pg.waitForSelector('#ccPn #chBody');
+    assert.doesNotMatch(await pg.innerText('#ccPn #chBody'), /Lovely breakfast choices/); // the next client's own
+  });
+
+  await step('the dashboard and the Messages page still work as before', async () => {
+    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('.sb-i[data-tab="msgs"]');
+    await pg.waitForSelector('#mxConv #chBody');
+    await pg.click('[data-act="mxOpen"]:has-text("Aoife Brennan")');
+    await pg.waitForFunction(() => /Lovely breakfast choices/.test(document.querySelector('#mxConv').textContent));
+  });
+
+  await step('on a phone, a client Overview has the last messages and a line to reply', async () => {
+    const ph = await coach(390, 844);
+    await ph.click('[data-act="coClient"][data-id="s0"] >> nth=0').catch(async () => {
+      await ph.click('.tabs [data-tab="clients"]');
+      await ph.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    });
+    await ph.waitForSelector('#ovMsg');
+    assert.equal(await ph.locator('#ccPn').count(), 0);
+    await shot(ph, 'msg-phone-overview');
+    await ph.fill('#ovMsgT', 'See you Thursday.');
+    await ph.click('[data-act="ovMsgGo"]');
+    await ph.waitForFunction(() => /See you Thursday/.test(document.querySelector('#ovMsg').textContent));
+    assert.equal(await ph.inputValue('#ovMsgT'), '');
+    // a tap on the messages opens the whole conversation
+    await ph.click('#ovMsg .ov-msg-th');
+    await ph.waitForSelector('.chat-pg #chBody');
+    assert.match(await ph.innerText('.chat-pg #chBody'), /See you Thursday/);
+    await shot(ph, 'msg-phone-chat');
+    await ph.context().close();
+  });
+
+  await step('no errors on the page', async () => assert.deepEqual(errs, []));
+} finally {
+  await browser.close();
+  server.kill();
+}
+for (const [s, n] of results) console.log(s, n);
+const failed = results.filter(r => r[0] === 'FAIL').length;
+console.log(`\n${results.length - failed} of ${results.length} steps passed`);
+process.exit(failed ? 1 : 0);
