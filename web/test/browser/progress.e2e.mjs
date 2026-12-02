@@ -94,7 +94,7 @@ try {
       assert.equal(await pg.locator('#pgMeas svg.chart').count(), 6);
       assert.match(await text(pg, '#pgStr'), /Strength \| Estimate[\s\S]*Weight lifted each week[\s\S]*not tested/i);
       assert.match(await text(pg, '#pgSleep'), /Sleep a night[\s\S]*Resting heart rate[\s\S]*not a diagnosis/);
-      assert.match(await text(pg, '#pgPhotos'), /No photos yet\.[\s\S]*Sample clients have no photos/);
+      assert.match(await text(pg, '#pgPhotos'), /No photos here yet\.[\s\S]*Sample clients have no photos/);
       await shot(pg, 'progress-coach-1280');
       // four weeks: the same parts over a shorter span
       await pg.click('[data-act="pgPer"][data-p="4"]');

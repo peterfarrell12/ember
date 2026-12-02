@@ -362,7 +362,7 @@ function pgMeasures(c, D, X, from) {
     .filter(Boolean);
   return `<section class="card stack" id="pgMeas"><div class="between"><h2>Measurements</h2>${log || (X.sample ? '<span class="pill">Sample</span>' : '')}</div>
     ${rows.length ? `<div class="pg-ms">${rows.join('')}</div>` : `<p class="small muted">None taken in this period.</p>`}
-    ${measTable(X.meas)}
+    ${D.live ? '' : measTable(X.meas)}
     <p class="tiny muted">${D.me ? 'Your own, in centimetres. Body fat is the figure you enter, from a scale or a test; Ember does not work it out.' : 'In centimetres, as ' + esc(D.first) + ' measured them. Body fat is their own figure, from a scale or a test.'}</p></section>`;
 }
 
@@ -382,7 +382,7 @@ function pgPhotos(c, D, X, from) {
       ? `<button class="btn sm ghost" data-act="phAdd" data-cid="${c.id}">${ic('camera')} Add</button>`
       : '';
   if (!ps.length)
-    return `<section class="card stack" id="pgPhotos"><div class="between"><h2>Photos</h2>${add}</div><p class="small muted">No photos yet.</p><p class="tiny muted">${ic('lock')} ${note}</p></section>`;
+    return `<section class="card stack" id="pgPhotos"><div class="between"><h2>Photos</h2>${add}</div><p class="small muted">No photos here yet.</p><p class="tiny muted">${ic('lock')} ${note}</p></section>`;
   const dates = [...new Set(ps.map(p => p.d))].sort(),
     inPer = dates.filter(d => d >= from),
     a = dates.includes(PG.a) ? PG.a : (inPer.length > 1 ? inPer : dates)[0],
@@ -438,7 +438,7 @@ function pgPhotos(c, D, X, from) {
     ${rows.join('')}
     <p class="small muted">${days} day${days === 1 ? '' : 's'} apart.</p>
     <button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" style="align-self:flex-start">${ic('swap')} Slide between two</button>`
-        : `<p class="small muted">One day of photos so far, ${niceDate(dates[0])}. A second set makes a comparison.</p><div class="pg-cmp">${cell(dates[0], '')}</div>`
+        : `<p class="small muted">One day of photos so far, ${niceDate(dates[0])}. A second set makes a comparison.</p>`
     }
     <div class="grp">Every photo, newest first</div>
     <div class="pg-tl">${dates
@@ -671,7 +671,7 @@ function cvProgressAll(c, D) {
     <div class="wide pg-top">${per}</div>
     ${pgStrip(c, D, X, from)}
     ${pgAskCard(c, D, X)}
-    ${pgWeight(c, D, X, from)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}
+    ${pgWeight(c, D, X, from)}${cgPhysique(c)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}
     ${cvReportCard(c)}${cgPhasesCard(c)}`;
 }
 /* the person's own Body view under Progress: the same parts, with their own weight chart and goal above */
