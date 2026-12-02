@@ -156,8 +156,15 @@ try {
     await pg.waitForSelector('.toast >> text=/Copied to/');
     assert.equal(await pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co >> text=Run, 25 min`).count(), 1);
     assert.equal(await pg.locator(`.cal-c[data-d="${k3}"] .cal-ch.co >> text=Run, 25 min`).count(), 1);
-    // a past day takes nothing
-    assert.equal(await pg.locator(`.cal-c[data-d="${plus(today(), -1)}"][data-drop]`).count(), 0);
+    // a past day takes nothing: dropped there, the item stays where it was and the coach is told why
+    const past = pg.locator(`.cal-c[data-d="${plus(today(), -1)}"]`);
+    if (await past.count()) {
+      const before = await past.locator('.cal-ch.co').count(); // a sample month has things on past days already
+      await pg.locator(`.cal-c[data-d="${k3}"] .cal-ch.co[draggable="true"]`, { hasText: 'Run, 25 min' }).dragTo(past);
+      await pg.waitForSelector('.toast >> text=/Move it to today or a day after/');
+      assert.equal(await past.locator('.cal-ch.co').count(), before);
+      assert.equal(await pg.locator(`.cal-c[data-d="${k3}"] .cal-ch.co >> text=Run, 25 min`).count(), 1);
+    }
   });
 
   await step('the week view: a plus on each day ahead, dragging between columns, and copying a week', async () => {
