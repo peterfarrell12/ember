@@ -631,6 +631,7 @@ function calMineOn(k) {
         .join('. '),
       done: st === 'done' ? 1 : 0,
       missed: st === 'missed' ? 1 : 0,
+      no: st === 'no' ? 1 : 0,
     };
   });
 }

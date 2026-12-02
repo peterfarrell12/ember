@@ -605,7 +605,7 @@ function planView() {
                 : it.type === 'rehab'
                   ? 'pulse'
                   : 'dumbbell';
-        rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
+        rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done && !it.no ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
       });
     }
     out += `<div class="pwk"><div class="between"><h2>${w === 0 ? 'This week' : w === 1 ? 'Next week' : w === -1 ? 'Last week' : pdate(ws).getDate() + ' ' + MONTHS[pdate(ws).getMonth()].slice(0, 3) + ' to ' + pdate(addDays(ws, 6)).getDate() + ' ' + MONTHS[pdate(addDays(ws, 6)).getMonth()].slice(0, 3)}</h2><span class="muted small">${n} session${n === 1 ? '' : 's'}${mins ? ', about ' + mins + ' min' : ''}</span></div><div class="card" style="padding:2px 14px">${rows}</div></div>`;

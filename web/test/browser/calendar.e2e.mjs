@@ -61,7 +61,6 @@ const coach = async (width, height = 900) => {
 const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
 
-
 const openCal = async pg => {
   await pg.click('.sb-i[data-tab="clients"], .tabs [data-tab="clients"]').catch(() => {});
   await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
@@ -137,16 +136,25 @@ try {
     await pg.click('[data-act="calKind"][data-k="form"]');
     await pg.click('#caGo');
     await pg.waitForSelector('.toast >> text=/One form a day/');
-    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('#sheets .scrim:last-child .sheet-h [data-act="close"]');
     await shot(pg, 'cal-day');
   });
 
   await step('dragging an item to another day moves it; with Ctrl it is copied', async () => {
     const k3 = plus(today(), 3),
-      chip = pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co[draggable="true"]`).first();
+      chip = pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co[draggable="true"]`, { hasText: 'Run, 25 min' });
     await chip.dragTo(pg.locator(`.cal-c[data-d="${k3}"]`));
     await pg.waitForSelector('.toast >> text=/Moved to/');
     assert.equal(await pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co >> text=Run, 25 min`).count(), 0);
+    assert.equal(await pg.locator(`.cal-c[data-d="${k3}"] .cal-ch.co >> text=Run, 25 min`).count(), 1);
+    // with Ctrl held it is copied back
+    await pg.keyboard.down('Control');
+    await pg
+      .locator(`.cal-c[data-d="${k3}"] .cal-ch.co[draggable="true"]`, { hasText: 'Run, 25 min' })
+      .dragTo(pg.locator(`.cal-c[data-d="${k1}"]`));
+    await pg.keyboard.up('Control');
+    await pg.waitForSelector('.toast >> text=/Copied to/');
+    assert.equal(await pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co >> text=Run, 25 min`).count(), 1);
     assert.equal(await pg.locator(`.cal-c[data-d="${k3}"] .cal-ch.co >> text=Run, 25 min`).count(), 1);
     // a past day takes nothing
     assert.equal(await pg.locator(`.cal-c[data-d="${plus(today(), -1)}"][data-drop]`).count(), 0);
@@ -209,8 +217,7 @@ try {
       await ph.click('[data-act="calMv"]:not([data-copy])');
       await ph.waitForSelector('.toast >> text=/Moved to/');
       await shot(ph, `cal-month-${w}`);
-      for (const t of ['dark'])
-        await ph.emulateMedia({ colorScheme: t }), await shot(ph, `cal-month-${w}-${t}`);
+      for (const t of ['dark']) (await ph.emulateMedia({ colorScheme: t }), await shot(ph, `cal-month-${w}-${t}`));
       await ph.context().close();
     });
   }

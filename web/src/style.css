@@ -8785,3 +8785,8 @@ u.cal-fd.over {
     display: block;
   }
 }
+@media (min-width: 1000px) {
+  body.cow .cal-st {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
