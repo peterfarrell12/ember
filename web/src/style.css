@@ -8772,3 +8772,47 @@ video.vid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+/* the Overview's area cards keep their own columns where they also carry the class the older tiles had */
+.ov-grid.stat4 {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.pg #ccBody > .ov-grid.stat4 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) and (max-width: 1340px) {
+  body.cow .scrim.pg #ccBody > .ov-grid.stat4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- supersets, a coach's video, and dragging a planned session (08vk-training.js, 08vj-calendar.js) ---------- */
+.ss-t {
+  display: inline-block;
+  min-width: 22px;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: 1px;
+}
+video.ex-vid {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: var(--r-sm);
+  background: #000;
+}
+[data-drag] {
+  cursor: grab;
+}
+.cal-over {
+  outline: 2px dashed var(--primary);
+  outline-offset: -2px;
+}

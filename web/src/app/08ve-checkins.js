@@ -12,7 +12,7 @@
 
    Also here: where each client stands with their check-in (to answer, answered, late, due, not set), for the
    clients table, the list on a phone and the client's own page. */
-const ckLink = c => (c ? c.link || (c.kind === 'sample' && guided() ? 'sample:' + c.id : '') : '');
+const ckLink = c => (c ? c.link || (c.kind === 'sample' ? 'sample:' + c.id : '') : '');
 const ckClient = link => clientList().find(c => ckLink(c) === link) || null;
 const ckSample = k => String((k && (k.link_id || k.id)) || '').startsWith('sample:');
 
@@ -107,7 +107,7 @@ const sampleMood = c => {
         : 'steady';
 };
 function sampleCheckins(c) {
-  if (!c || c.kind !== 'sample' || !guided()) return [];
+  if (!c || c.kind !== 'sample') return [];
   const key = c.id + '|' + ckWeek();
   if (!SAMPLE_CK[key]) {
     const st = c.st || {},
@@ -180,7 +180,7 @@ function sampleCheckins(c) {
 }
 /* a sample client's weeks, from their sample diary and their other sample figures: what a real client's app sends */
 function sampleWeeks(c) {
-  if (!c || c.kind !== 'sample' || !guided()) return [];
+  if (!c || c.kind !== 'sample') return [];
   const D = cvData(c),
     st = c.st || {};
   return Array.from({ length: 6 }, (_, i) => addDays(ckWeek(), -7 * (5 - i))).map((week, i) => {
@@ -206,11 +206,9 @@ function sampleWeeks(c) {
 const ckList = c => (c && c.kind === 'sample' ? sampleCheckins(c) : (c && (CG.ck || {})[c.link]) || []);
 const ckInbox = () =>
   (CG.inbox2 || []).concat(
-    guided()
-      ? clientList()
-          .filter(c => c.kind === 'sample' && !coArchived(c))
-          .flatMap(sampleCheckins)
-      : [],
+    clientList()
+      .filter(c => c.kind === 'sample' && !coArchived(c))
+      .flatMap(sampleCheckins),
   );
 const ckWeeks = c => (c && c.kind === 'sample' ? sampleWeeks(c) : (c && (CG.wk || {})[c.link]) || []);
 /* a reply to a sample check-in: kept with the sample on this device, and said to be so */
@@ -225,7 +223,7 @@ function sampleCkReply(c, id, text) {
    the form the coach set for them and what has come in; for a sample, from the sample check-ins. */
 function ckStatus(c) {
   if (!c || c.kind === 'me') return null;
-  const sample = c.kind === 'sample' && guided();
+  const sample = c.kind === 'sample';
   if (c.kind !== 'live' && !sample) return null;
   if (c.kind === 'live' && (!c.link || c.paused))
     return { k: 'off', label: c.paused ? 'Paused' : 'Not joined', tone: '', sort: 5, sub: '' };

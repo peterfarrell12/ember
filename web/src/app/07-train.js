@@ -82,7 +82,7 @@ function daysHtml(p, startable) {
         d,
         i,
       ) => `<div class="card"><div class="between"><h2>${esc(d.n)}</h2>${startable ? `<button class="btn sm ghost" data-act="trainDay" data-i="${i}">${ic('play', 'fill')} Start</button>` : `<span class="muted small">${d.items.length} exercises</span>`}</div>${d.focus || d.goal ? `<p class="small muted" style="margin-top:2px">${esc(d.focus || d.goal)}</p>` : ''}
-    ${d.items.map(it => `<div class="entry" style="cursor:default"><span class="n">${esc(exn(it))}</span><span class="k muted small">${esc(it.sets + ' × ' + it.reps)}</span>${it.note ? `<span class="s">${esc(it.note)}</span>` : ''}</div>`).join('')}</div>`,
+    ${d.items.map((it, j) => `<div class="entry" style="cursor:default"><span class="n">${ssTag(d.items, j)}${esc(exn(it))}</span><span class="k muted small">${esc(it.sets + ' × ' + it.reps)}</span>${it.note ? `<span class="s">${esc(it.note)}</span>` : ''}</div>`).join('')}${ssNote(d.items)}</div>`,
     )
     .join('');
 }
@@ -109,7 +109,7 @@ A.progView = ({ id }) => {
   if (!p) return;
   const act = activeProg() && P.prog.id === id;
   openSheet(
-    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete program">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit program">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my program</button>`}</div>`,
+    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete program">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit program">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my program</button>`}</div>`,
     true,
   );
 };
@@ -256,11 +256,11 @@ function renderEditor() {
           d,
           i,
         ) => `<div class="card stack"><input class="inp" value="${esc(d.n)}" data-on="peDay" data-i="${i}" aria-label="Name of this ${w}">
-      <div>${d.items.map((it, j) => `<button class="entry" data-act="peItem" data-i="${i}" data-j="${j}"><span class="n">${esc(exn(it))}</span><span class="k muted small">${ic('edit')}</span><span class="s">${esc(itemLine(it))}${it.note ? ' · ' + esc(it.note) : ''}</span></button>`).join('') || `<p class="empty">No exercises yet.</p>`}</div>
+      <div>${d.items.map((it, j) => `<button class="entry" data-act="peItem" data-i="${i}" data-j="${j}"><span class="n">${ssTag(d.items, j)}${esc(exn(it))}</span><span class="k muted small">${ic('edit')}</span><span class="s">${esc(itemLine(it))}${it.note ? ' · ' + esc(it.note) : ''}</span></button>`).join('') || `<p class="empty">No exercises yet.</p>`}</div>
       <button class="addline" data-act="peAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${peBlockLinks(d, i)}${PE.p.days.length > 1 ? `<button class="link" data-act="peDelDay" data-i="${i}" style="align-self:flex-start;color:var(--muted)">Remove this ${w}</button>` : ''}</div>`,
       )
       .join('')}
-    <button class="btn ghost" data-act="peAddDay">${ic('plus')} Add a ${w}</button>`;
+    <button class="btn ghost" data-act="peAddDay">${ic('plus')} Add a ${w}</button>${rh ? '' : ruleCard(PE.p)}`;
 }
 I.peName = el => (PE.p.n = el.value);
 I.peDay = el => (PE.p.days[+el.dataset.i].n = el.value);
@@ -533,7 +533,7 @@ function suggest(it) {
   return { w, tip: '' };
 }
 const mkItem = it => {
-  const s = suggest(it);
+  const s = ruleSuggest(it, suggest(it));
   return {
     ex: it.ex,
     sets: Array.from({ length: it.sets || 3 }, () => ({ w: s.w, r: '', done: 0 })),
@@ -547,6 +547,7 @@ const mkItem = it => {
       ...(it.pct >= 30 && it.pct <= 105 ? { pct: r0(it.pct) } : {}),
       ...(Array.isArray(it.alt) && it.alt.length ? { alt: it.alt.slice(0, 4).map(x => String(x).slice(0, 40)) } : {}),
       ...(it.ss ? { ss: 1 } : {}),
+      ...(it.vid ? { vid: String(it.vid).slice(0, 200) } : {}),
     },
     tip: s.tip,
   };
@@ -662,8 +663,11 @@ function renderPlayer() {
           g = exg(it.ex);
         const showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps') || it.sets.some(s => s.w !== '');
         const hold = rp.u === 's' || rp.u === 'min';
-        return `<section class="card"><div class="between"><button class="wkn" data-act="exInfo" data-id="${it.ex}">${esc(exn(it.ex))}</button><button class="icon-btn" data-act="wkMenu" data-i="${i}" aria-label="Options">${ic('more', 'fill')}</button></div>
-      <div class="small muted">${it.t.reps ? esc(it.sets.length + ' × ' + it.t.reps) : ''}${it.t.rest ? ' · rest ' + it.t.rest + ' s' : ''}${it.t.note ? ' · ' + esc(it.t.note) : ''}</div>${coachCues(it.t, it.ex)}${it.t.url && safeUrl(it.t.url) ? `<a class="link small" href="${esc(safeUrl(it.t.url))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px">${ic('play')} Watch your coach's demo</a>` : ''}
+        return `<section class="card"><div class="between"><button class="wkn" data-act="exInfo" data-id="${it.ex}">${ssTag(
+          WK.items.map(x => x.t),
+          i,
+        )}${esc(exn(it.ex))}</button><button class="icon-btn" data-act="wkMenu" data-i="${i}" aria-label="Options">${ic('more', 'fill')}</button></div>
+      <div class="small muted">${it.t.reps ? esc(it.sets.length + ' × ' + it.t.reps) : ''}${it.t.rest ? ' · rest ' + it.t.rest + ' s' : ''}${it.t.note ? ' · ' + esc(it.t.note) : ''}</div>${coachCues(it.t, it.ex)}${it.t.vid ? `<button class="link small" data-act="vidOpen" data-path="${esc(it.t.vid)}" data-n="${esc(exn(it.ex))}" style="display:block;margin-top:3px">${ic('play', 'fill')} Watch your coach's demonstration</button>` : ''}${it.t.url && safeUrl(it.t.url) ? `<a class="link small" href="${esc(safeUrl(it.t.url))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px">${ic('play')} Watch your coach's demo</a>` : ''}
       ${L && L.last ? `<div class="tiny muted" style="margin-top:3px">Last time: ${esc(L.last.map(s => (s[0] ? s[0] + ' × ' : '') + s[1]).join(', '))}</div>` : ''}${L && L.note ? `<div class="tiny" style="margin-top:3px">${ic('pen')} ${esc(L.note)}</div>` : ''}${it.tip ? `<div class="pill good" style="margin-top:6px;white-space:normal">${ic('chart')} ${esc(it.tip)}</div>` : ''}
       <div class="sets"><div class="sethead" aria-hidden="true"><span class="w22"></span>${showW ? '<span>kg</span>' : ''}<span>${hold ? 'seconds' : 'reps'}</span>${hold ? '<span class="w38"></span>' : ''}<span class="w44"></span></div>${it.sets.map((s, j) => `<div class="setrow ${s.done ? 'on' : ''}"><span class="sn">${j + 1}</span>${showW ? `<input class="inp" inputmode="decimal" placeholder="kg" value="${s.w}" data-on="wk" data-i="${i}" data-j="${j}" data-f="w" aria-label="Weight, set ${j + 1}">` : ''}<input class="inp" inputmode="decimal" placeholder="${esc(it.t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="${j}" data-f="r" aria-label="${hold ? 'Time' : 'Reps'}, set ${j + 1}">${hold ? `<button class="icon-btn solid" data-act="wkHold" data-i="${i}" data-j="${j}" aria-label="Start the timer">${ic('timer')}</button>` : ''}<button class="tick" data-act="wkTick" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} done" aria-pressed="${!!s.done}">${ic('check')}</button></div>`).join('')}</div>
       <button class="link" data-act="wkAddSet" data-i="${i}" style="font-size:13px">+ Add a set</button></section>`;
@@ -735,7 +739,10 @@ A.wkTick = ({ i, j }) => {
   }
   setDone(+i, +j);
   const lastOne = WK.items.every(x => x.sets.every(y => y.done));
-  if (it.t.rest > 0 && !lastOne) WK.timer = { end: Date.now() + it.t.rest * 1000, total: it.t.rest, label: 'Rest' };
+  // inside a superset or a circuit there is no rest until its last exercise: straight on to the next
+  if (it.t.ss && WK.items[+i + 1] && !lastOne) toast('Straight on to ' + exn(WK.items[+i + 1].ex) + '.');
+  else if (it.t.rest > 0 && !lastOne)
+    WK.timer = { end: Date.now() + it.t.rest * 1000, total: it.t.rest, label: 'Rest' };
   saveDraft();
   wkClock();
 };

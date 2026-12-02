@@ -481,7 +481,7 @@ A.ktNew = ({ kind, days } = {}) => {
     const b = (act, icon, t, s, data = '') =>
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${s}</small></span></button>`;
     return openSheet(
-      `${sh('Add to your recipes and menus')}<div class="sheet-b"><div class="grp" style="margin-top:0">A recipe</div>${b('ktNew', 'edit', 'Write a recipe', 'Ingredients, a method, what a serving comes to', 'data-kind="recipe"')}${b('ktLink', 'link', 'From a link', 'Ember reads the ingredients from the page')}${b('ktMine', 'book', 'From your own recipe book', 'Recipes you made under My view')}
+      `${sh('Add to your recipes and menus')}<div class="sheet-b"><div class="grp" style="margin-top:0">A recipe</div>${b('ktNew', 'edit', 'Write a recipe', 'Ingredients, a method, what a serving comes to', 'data-kind="recipe"')}${b('ktLink', 'link', 'From a link', 'Ember reads the ingredients from the page')}${b('ktMine', 'book', 'From your own recipe book', 'Recipes you made under My view')}${AI.sample ? b('ktPdf', 'spark', 'From a PDF', 'Ember AI lays out the recipes it finds in a document of yours') : ''}
       <div class="grp">More</div>${b('ktNew', 'book', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}${b('ktNew', 'cal', 'A menu', 'A day or a week of meals', 'data-kind="menu"')}${b('ktUpload', 'upload', 'Upload a file', 'A recipe book or a guide as a PDF, or a picture')}</div>`,
     );
   }
@@ -1209,7 +1209,7 @@ function ktFileEditor(it, file) {
     `${sh(it.id ? 'Change the file' : 'Upload a file')}<div class="sheet-b"><div class="row" style="gap:12px;align-items:center">${picHtml(b.type !== 'application/pdf' ? b.path : '', 'upload', 'sq')}<div style="min-width:0"><b class="ell" style="display:block">${esc(b.name || '')}</b><span class="small muted">${esc(ktFileWords(b))}</span></div></div>
       <label class="f">Title<input class="inp" id="ktT" maxlength="80" value="${esc(it.title)}" autocomplete="off" placeholder="Winter recipe book"></label>
       <label class="f">A line about it, optional<input class="inp" id="ktFN" maxlength="200" value="${esc(b.note || '')}" placeholder="Forty recipes, each under 500 kcal"></label>
-      ${it.id ? `<button class="btn sm ghost" data-act="foodOpen" data-id="${it.id}" style="align-self:flex-start">${ic('link')} Open the file</button>` : ''}
+      ${it.id ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="foodOpen" data-id="${it.id}" style="width:auto">${ic('link')} Open the file</button>${b.type === 'application/pdf' && AI.sample ? `<button class="btn sm ghost" data-act="ktPdf" data-id="${it.id}" style="width:auto" id="ktPdfFrom">${ic('spark')} Pull the recipes out of it</button>` : ''}</div>` : ''}
       ${ktSendCards(it, 'Finished')}
       <p class="tiny muted">Only you and the clients you send it to can open it, through a link that lasts a few hours. Upload only what you have the right to share.</p></div>
     <div class="sheet-f row" style="gap:8px">${it.id ? `<button class="btn ghost" style="width:auto" data-act="ktDel">Delete</button>` : ''}<button class="btn" data-act="ktSave" id="ktGo">${it.id ? 'Save' : 'Upload'}</button></div>`,
@@ -1487,4 +1487,240 @@ A.foodKeep = ({ id }, el) => {
   el.disabled = true;
   el.textContent = 'Saved';
   toast('Saved to your recipes. Log a serving from the Add sheet any time.', 'good');
+};
+
+/* ---------- the client: the day's meals from their coach's menu, on Today ---------- */
+/* which day of a menu a date falls on: a week-long menu follows the weekday, a shorter one goes round */
+const menuDayAt = (days, k) => (days.length === 7 ? wdOf(k) : wdOf(k) % days.length);
+function foodTodayCard() {
+  if (!hasCoach() || LENS || isCoach() || S.date > addDays(today(), 1)) return '';
+  const menus = foodMine().filter(x => x.kind === 'menu' && ((x.body || {}).days || []).length);
+  if (!menus.length) return '';
+  const it = menus[menus.length - 1], // the newest the coach sent
+    b = it.body,
+    di = menuDayAt(b.days, S.date),
+    d = b.days[di],
+    sv = ktMenuServings(b, d, P.t.k),
+    logged = x =>
+      day().e.some(
+        e => e.n === x.n && e.m === x.m && Math.abs((e.k || 0) - (x.k || 0) * sv) <= Math.max(5, x.k * sv * 0.02),
+      );
+  return `<section class="card" id="menuToday" style="padding:10px 14px 6px"><div class="between"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>${esc(d.n)}</h2></div><button class="link" data-act="foodOpen" data-id="${it.id}">${esc(it.title)}</button></div>${Object.keys(
+    MEALS,
+  )
+    .map(m =>
+      d.meals
+        .map((x, i) => [x, i])
+        .filter(([x]) => x.m === m)
+        .map(
+          ([x, i]) =>
+            `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k * sv)}</span>${logged(x) ? '<span class="pill good">Logged</span>' : `<button class="btn sm ghost" data-act="foodSlotLog" data-id="${it.id}" data-d="${di}" data-i="${i}">Log</button>`}<span class="s">${MEALS[m]} · ${sv === 1 ? '1 serving' : sv + ' servings'} · ${r0((x.p || 0) * sv)} g protein${sv !== 1 ? ' ' + srcBadge('AI') : ''}</span></div>`,
+        )
+        .join(''),
+    )
+    .join(
+      '',
+    )}<p class="tiny muted" style="padding:6px 0 4px">${sv !== 1 ? `Sized to your ${fmt(P.t.k)} kcal target, to the nearest quarter of a serving: an estimate of how much to eat. ` : ''}A plan to follow if it suits the day, not a rule. What you log is what counts.</p></section>`;
+}
+
+/* ---------- recipes read out of a PDF: the text is taken from it on the device, and Ember AI lays the recipes out ---------- */
+const PDF_PART = 12000; // the most text sent in one request
+const PDF_PARTS = 6; // and the most requests one document may take
+/* the words on each page of a PDF, read in the browser. A scanned book is pictures of pages and gives none. */
+async function pdfText(buf) {
+  const pdfjs = await import('pdfjs-dist');
+  if (!pdfjs.GlobalWorkerOptions.workerSrc)
+    pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  const doc = await pdfjs.getDocument({ data: buf }).promise,
+    pages = [];
+  for (let n = 1; n <= Math.min(doc.numPages, 200); n++) {
+    const page = await doc.getPage(n),
+      tc = await page.getTextContent();
+    pages.push(
+      tc.items
+        .map(i => (i.str || '') + (i.hasEOL ? '\n' : ' '))
+        .join('')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim(),
+    );
+  }
+  return { pages, total: doc.numPages };
+}
+/* pages gathered into parts no longer than one request takes, never splitting a page unless it alone is too long */
+function pdfParts(pages) {
+  const parts = [];
+  let cur = '';
+  for (const p of pages.filter(Boolean)) {
+    for (let at = 0; at < p.length; at += PDF_PART) {
+      const piece = p.slice(at, at + PDF_PART);
+      if (cur && cur.length + piece.length + 2 > PDF_PART) {
+        parts.push(cur);
+        cur = '';
+      }
+      cur += (cur ? '\n\n' : '') + piece;
+    }
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+let PDFR = null;
+A.ktPdf = async ({ id } = {}) => {
+  if (!libOn()) return toast('Sign in and invite a client first: recipes are kept with your account.');
+  if (!AI.sample) return toast('Reading recipes out of a document needs Ember AI, which is not available here.');
+  let buf = null,
+    name = '';
+  try {
+    if (id) {
+      const it = LIB.items.find(x => x.id === id),
+        b = (it && it.body) || {};
+      if (!it || b.type !== 'application/pdf') return;
+      name = it.title;
+      toast('Opening the document');
+      const url = (await (await cgApi()).fileUrls([b.path]))[b.path];
+      if (!url) throw new Error('gone');
+      buf = await (await fetch(url)).arrayBuffer();
+    } else {
+      const file = await pickFile('application/pdf');
+      if (!file) return;
+      if (file.type !== 'application/pdf') return toast('Choose a PDF.');
+      if (file.size > KT_FILE_MAX) return toast('That file is over 25 MB.');
+      name = file.name.replace(/\.pdf$/i, '');
+      buf = await file.arrayBuffer();
+    }
+  } catch (e) {
+    return toast('That document could not be opened. Check your connection and try again.');
+  }
+  closeAll();
+  openSheet(
+    `${sh('Recipes from a PDF')}<div class="sheet-b" id="pdfBody"><div class="busy"><div class="spinner"></div>Reading the pages</div></div>`,
+    true,
+  );
+  let read;
+  try {
+    read = await pdfText(buf);
+  } catch (e) {
+    if ($('#pdfBody'))
+      $('#pdfBody').innerHTML =
+        `<p class="empty">That PDF could not be read. If it is protected with a password, save a copy without one and try again.</p>`;
+    return;
+  }
+  if (!$('#pdfBody')) return;
+  const parts = pdfParts(read.pages),
+    chars = read.pages.join('').length;
+  if (chars < 200) {
+    $('#pdfBody').innerHTML =
+      `<p class="empty">No words could be read from that PDF. A scanned book is pictures of its pages, which cannot be read this way. You can still upload it as a file for your clients, and write the recipes you want in Ember.</p>`;
+    return;
+  }
+  PDFR = { name, parts: parts.slice(0, PDF_PARTS), all: parts.length, pages: read.total, found: [] };
+  $('#pdfBody').innerHTML =
+    `<p>${esc(name)}: ${read.total} page${read.total === 1 ? '' : 's'} with words on ${read.pages.filter(Boolean).length}.</p>
+    <p class="small">Ember AI reads the text and lays out each recipe it finds: its name, servings, ingredients and method, as the document has them. It adds no calories or nutrition; you work those out afterwards, recipe by recipe. Nothing is sent to a client.</p>
+    <p class="small muted">This takes ${PDFR.parts.length} of today's ${AI_DAILY} requests${parts.length > PDF_PARTS ? `, and reads the first ${PDF_PARTS} parts of ${parts.length}: a long book is read in more than one go` : ''}. The text of the document is sent to Ember AI to be read. Read a document only if it is yours to use.</p>
+    <button class="btn ember" data-act="ktPdfGo" id="pdfGo">${ic('spark')} Read the recipes</button>`;
+};
+A.ktPdfGo = async () => {
+  const body = $('#pdfBody');
+  if (!body || !PDFR) return;
+  const seen = new Set();
+  for (let i = 0; i < PDFR.parts.length; i++) {
+    if (!$('#pdfBody')) return; // closed part-way: what was read is dropped
+    body.innerHTML = `<div class="busy"><div class="spinner"></div>Reading part ${i + 1} of ${PDFR.parts.length}</div>${PDFR.found.length ? `<p class="small muted" style="text-align:center">${ktPlural(PDFR.found.length, 'recipe')} so far</p>` : ''}`;
+    try {
+      const r = await AI.sample.json(['recipes_from_text', { text: PDFR.parts[i] }], { cache: false });
+      for (const x of (r && Array.isArray(r.recipes) ? r.recipes : []).slice(0, 12)) {
+        const n = String((x && x.name) || '')
+            .trim()
+            .slice(0, 80),
+          items = (Array.isArray(x.ingredients) ? x.ingredients : [])
+            .map(s =>
+              String(s || '')
+                .trim()
+                .slice(0, 80),
+            )
+            .filter(Boolean)
+            .slice(0, 40),
+          steps = (Array.isArray(x.steps) ? x.steps : [])
+            .map(s =>
+              String(s || '')
+                .trim()
+                .slice(0, 400),
+            )
+            .filter(Boolean)
+            .slice(0, 40);
+        if (!n || (!items.length && !steps.length) || seen.has(n.toLowerCase())) continue;
+        seen.add(n.toLowerCase());
+        PDFR.found.push({
+          n,
+          items,
+          steps,
+          sv: clamp(num(x.servings, 0), 0, 100) || 0,
+          mins: clamp(r0(num(x.minutes, 0)), 0, 1440) || 0,
+          on: true,
+        });
+      }
+    } catch (e) {
+      if (!PDFR.found.length) {
+        if ($('#pdfBody')) body.innerHTML = `<p class="empty">${esc(aiError(e))}</p>`;
+        return;
+      }
+      toast(aiError(e));
+      break;
+    }
+  }
+  pdfFoundDraw();
+};
+function pdfFoundDraw() {
+  const body = $('#pdfBody');
+  if (!body) return;
+  const f = PDFR.found;
+  body.innerHTML = f.length
+    ? `<div class="banner">${ic('spark')}<span>Ember AI read these from <b>${esc(PDFR.name)}</b>. Check each against the document before you send it to anyone: a recipe can be read wrongly or cut short.</span></div>
+      <div class="stack" style="gap:6px" id="pdfList">${f.map((x, i) => `<button class="chk" data-act="ktPdfPick" data-i="${i}" aria-pressed="${x.on ? 'true' : 'false'}"><span class="tb"></span><span>${esc(x.n)}<small class="muted" style="display:block;font-weight:400">${ktPlural(x.items.length, 'ingredient')} · ${ktPlural(x.steps.length, 'step')}${x.sv ? ' · serves ' + x.sv : ''}</small></span></button>`).join('')}</div>
+      <button class="btn" data-act="ktPdfSave" id="pdfSave">Save the ticked recipes</button>
+      <p class="tiny muted">They are saved to your recipes with no calories yet and sent to nobody. Open one to have its nutrition worked out, add a photo and tags, and choose who gets it.</p>`
+    : `<p class="empty">No complete recipe was found in the words of that document. If it is laid out in pictures or tables, write the recipes you want in Ember instead.</p>`;
+}
+A.ktPdfPick = ({ i }, el) => {
+  PDFR.found[+i].on = !PDFR.found[+i].on;
+  el.setAttribute('aria-pressed', String(PDFR.found[+i].on));
+};
+A.ktPdfSave = async () => {
+  const picked = PDFR.found.filter(x => x.on);
+  if (!picked.length) return toast('Tick at least one.');
+  const go = $('#pdfSave');
+  go.disabled = true;
+  try {
+    const api = await cgApi(),
+      pos = LIB.items.reduce((m, x) => Math.max(m, x.pos), 0) + 1;
+    await api.itemsAdd(
+      picked.map((x, i) => ({
+        kind: 'recipe',
+        title: x.n,
+        body: {
+          sv: x.sv || 1,
+          ...(x.mins ? { mins: x.mins } : {}),
+          items: x.items.map(n => ({ n })),
+          steps: x.steps,
+          tags: [],
+          note: 'From ' + PDFR.name.slice(0, 80),
+        },
+        folder: '',
+        pos: pos + i,
+        to_all: false,
+      })),
+    );
+    await libRefresh();
+    closeAll();
+    KT.tab = 'recipe';
+    render();
+    toast(
+      `${ktPlural(picked.length, 'recipe')} saved, with no figures yet. Open one to work out its nutrition and send it.`,
+      'good',
+    );
+  } catch (e) {
+    go.disabled = false;
+    toast(cgWhy(e));
+  }
 };

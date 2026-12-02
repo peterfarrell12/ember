@@ -338,6 +338,87 @@ try {
     await pg.keyboard.press('Escape');
   });
 
+  await step('supersets and circuits, and how a programme moves on from week to week', async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="library"]');
+    await pg.click('#main [data-act="pbOpen"]');
+    await pg.waitForSelector('#pbBody .pb-day');
+    await pg.click('[data-seg="pbMode"] [data-val="ss"]');
+    await pg.click('#pbGo');
+    await pg.waitForSelector('#pbPrev .pb-pv');
+    // the lighter exercises after the two main lifts go in pairs, named the way a coach writes them
+    const tags = await pg.locator('#pbPrev .pb-pv >> nth=0 >> .ss-t').allInnerTexts();
+    assert.deepEqual(tags.slice(0, 2), ['A1', 'A2']);
+    assert.match(
+      await text(pg, '#pbPrev .pb-pv >> nth=0'),
+      /Superset A[\s\S]*one exercise straight after the other, and the rest comes after the last/,
+    );
+    // a pair is made or undone by hand
+    await pg.click('#pbPrev .pb-pv >> nth=0 >> [data-act="pbPair"] >> nth=0');
+    assert.deepEqual((await pg.locator('#pbPrev .pb-pv >> nth=0 >> .ss-t').allInnerTexts()).slice(0, 2), ['A1', 'A2']);
+    assert.match(await pg.innerText('#pbPrev .pb-pv >> nth=0 >> .pb-it >> nth=0'), /A1/);
+    // progression: add load each week, with a lighter week every fourth
+    await pg.click('#ruleCard [data-seg="ruleUp"] [data-val="load"]');
+    await pg.fill('#ruleKg', '5');
+    await pg.click('#ruleCard [data-seg="ruleDl"] [data-val="4"]');
+    await pg.fill('#pbN', 'Paired week');
+    await pg.click('[data-act="pbSave"]');
+    await pg.waitForSelector('.toast:has-text("Saved as")');
+    await pg.click('#main [data-act="progView"]:has-text("Paired week")');
+    await pg.waitForSelector('#ruleLine');
+    assert.match(
+      await text(pg, '.sheet >> nth=-1'),
+      /Progression: Add 5 kg each week once every set was done; every 4th week is a lighter one, at about 60%\.[\s\S]*A1[\s\S]*A2[\s\S]*Superset A/,
+    );
+    await pg.keyboard.press('Escape');
+    // a circuit: the whole session as rounds
+    await pg.click('#main [data-act="pbOpen"]');
+    await pg.click('[data-seg="pbMode"] [data-val="circuit"]');
+    await pg.click('#pbGo');
+    await pg.waitForSelector('#pbPrev .pb-pv');
+    const day = pg.locator('#pbPrev .pb-pv >> nth=0');
+    assert.equal(await day.locator('.ss-t').count(), await day.locator('.pb-it').count());
+    assert.match(await text(pg, '#pbPrev .pb-pv >> nth=0'), /Circuit A/);
+    await pg.keyboard.press('Escape');
+    await pg.keyboard.press('Escape');
+  });
+
+  await step('a planned session is moved to another day, by Move and by dragging it', async () => {
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s3"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="cal"]');
+    await pg.waitForSelector('#cvCal .cal-g');
+    await pg.click('[data-seg="calV"] [data-val="a"]');
+    await pg.waitForSelector('.cal-ag [data-act="calPlanAsk"]');
+    await pg.click('.cal-ag [data-act="calPlanAsk"] >> nth=0');
+    await pg.waitForSelector('#calMoveB .chip-b');
+    const to = await pg.innerText('#calMoveB .chip-b >> nth=0');
+    await pg.click('#calMoveB .chip-b >> nth=0');
+    await pg.waitForSelector('.toast:has-text("Moved.")');
+    assert.match(await pg.innerText('.toast >> nth=-1'), new RegExp('now trains on[\\s\\S]*' + to));
+    // and by dragging, in the month
+    await pg.click('[data-seg="calV"] [data-val="m"]');
+    await pg.waitForSelector('#cvCal .cal-c [data-drag]');
+    const from = await pg.getAttribute('#cvCal .cal-c [data-drag] >> nth=-1', 'data-drag');
+    const free = await pg.evaluate(f => {
+      const cells = [...document.querySelectorAll('#cvCal .cal-c[data-drop]')];
+      const c = cells
+        .reverse()
+        .find(
+          x =>
+            x.dataset.drop > f.slice(0, 8) + '00' &&
+            !x.querySelector('[data-drag]') &&
+            !x.classList.contains('out') &&
+            new Date(x.dataset.drop) > new Date(),
+        );
+      return c ? c.dataset.drop : '';
+    }, from);
+    assert.ok(free, 'a free day ahead to drop on');
+    await pg.dragAndDrop(`#cvCal .cal-c [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
+    await pg.waitForSelector('.toast:has-text("Moved."), .toast:has-text("already trains")');
+    await shot(pg, 'desk-calendar-move');
+  });
+
   await step('Settings gathers what a coach sets up: name, clients and samples, data, account', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="settings"]');

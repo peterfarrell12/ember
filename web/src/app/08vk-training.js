@@ -34,10 +34,13 @@ const TP_GOAL = [
 /* an area to work around, and the movements left out for it: the ones that most often aggravate it */
 const TP_LIMITS = {
   knee: ['Knee', /squat|lunge|step-up|leg extension|jump|wall sit|box|sprint|burpee/i],
-  back: ['Lower back', /deadlift|barbell row|good morning|back squat|superman|kettlebell swing|clean|snatch/i],
+  back: [
+    'Lower back',
+    /deadlift|barbell row|t-bar row|rack pull|good morning|back squat|superman|kettlebell swing|clean|snatch/i,
+  ],
   shoulder: [
     'Shoulder',
-    /overhead|shoulder press|military|dip|upright row|snatch|handstand|pull-up|chin-up|bench press/i,
+    /overhead|shoulder press|arnold|push press|kettlebell press|military|dip|upright row|snatch|handstand|wall walk|pull-up|chin-up|bench press/i,
   ],
   hamstring: ['Hamstring', /romanian|nordic|leg curl|deadlift|sprint|good morning|swing/i],
   wrist: ['Wrist or elbow', /push-up|barbell curl|skull|dip|front squat|clean|handstand|plank/i],
@@ -215,6 +218,21 @@ function pbBuild(opt) {
         }
       // the heavy lifts first, core and conditioning last
       items.sort((a, b) => (a.g === 'cond') - (b.g === 'cond') || (a.g === 'core') - (b.g === 'core'));
+      // supersets: the lighter exercises after the two main lifts go in pairs; a circuit: everything, as rounds
+      if (opt.mode === 'ss')
+        for (let i = 2; i + 1 < items.length; i += 2) {
+          if (items[i].g === 'cond' || items[i + 1].g === 'cond') continue;
+          Object.assign(items[i], { ss: 1, rest: 0 });
+          items[i + 1].rest = 75;
+        }
+      else if (opt.mode === 'circuit')
+        items.forEach((it, i) =>
+          Object.assign(it, {
+            sets: 3,
+            rest: i === items.length - 1 ? 90 : 0,
+            ...(i < items.length - 1 ? { ss: 1 } : {}),
+          }),
+        );
       return {
         n: opt.names[di] || 'Day ' + (di + 1),
         focus: mine.map(g => GROUPS[g]).join(', '),
@@ -296,6 +314,15 @@ function pbDraw() {
       .join(
         '',
       )}</div><small class="muted">Leaves out the movements that most often aggravate that area. General guidance, not a diagnosis or a rehab plan.</small></div>
+    <div class="f">How the sets are done${segHtml(
+      'pbMode',
+      [
+        ['straight', 'Straight sets'],
+        ['ss', 'Supersets'],
+        ['circuit', 'A circuit'],
+      ],
+      PB.mode || 'straight',
+    )}<small class="muted">Supersets pair the lighter exercises to save time. A circuit runs the whole session as rounds.</small></div>
     ${AI.sample ? `<div class="card stack"><b>Or describe it</b><textarea class="inp" id="pbSay" rows="3" maxlength="600" placeholder="Four days, upper and lower. She plays camogie on Sundays, so keep Saturday light. Glutes and hamstrings are the priority.">${esc(PB.say || '')}</textarea><button class="btn sm ghost" data-act="pbDescribe" style="align-self:flex-start">${ic('spark')} Write it with Ember AI</button><p class="tiny muted">Ember AI is sent what you write here and the choices above, and picks from the same exercise library. Counts as one of today's ${AI_DAILY} requests.</p></div>` : ''}`;
 }
 const pbRedraw = () => {
@@ -317,6 +344,7 @@ SEG.pbKit = v => (PB.kit = v);
 SEG.pbLvl = v => (PB.lvl = v);
 SEG.pbLen = v => (PB.len = +v);
 SEG.pbGoal = v => (PB.goal = v);
+SEG.pbMode = v => (PB.mode = v);
 A.pbPart = ({ d, g }, el) => {
   const parts = PB.parts[+d];
   PB.parts[+d] = parts.includes(g) ? parts.filter(x => x !== g) : parts.concat(g);
@@ -374,11 +402,12 @@ function pbPreview() {
           `<section class="card pb-pv"><div class="between"><h2>${esc(d.n)}</h2><span class="muted small">${esc(d.focus || '')}</span></div>${d.items
             .map(
               (it, i) =>
-                `<div class="pb-it"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(exn(it.ex))}</b><small class="muted">${it.sets} × ${esc(it.reps)}${it.rest ? ' · rest ' + it.rest + ' s' : ''} · ${EQUIP[(EXS[it.ex] || {}).eq] || 'Your exercise'}</small></span><button class="btn sm ghost" data-act="pbSwap" data-d="${di}" data-i="${i}">Swap</button><button class="icon-btn" data-act="pbDrop" data-d="${di}" data-i="${i}" aria-label="Remove ${esc(exn(it.ex))}">${ic('x')}</button></div>`,
+                `<div class="pb-it"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${ssTag(d.items, i)}${esc(exn(it.ex))}</b><small class="muted">${it.sets} × ${esc(it.reps)}${it.rest ? ' · rest ' + it.rest + ' s' : ''} · ${EQUIP[(EXS[it.ex] || {}).eq] || 'Your exercise'}</small></span>${i < d.items.length - 1 ? `<button class="link small" data-act="pbPair" data-d="${di}" data-i="${i}">${it.ss ? 'Unpair' : 'Pair with next'}</button>` : ''}<button class="btn sm ghost" data-act="pbSwap" data-d="${di}" data-i="${i}">Swap</button><button class="icon-btn" data-act="pbDrop" data-d="${di}" data-i="${i}" aria-label="Remove ${esc(exn(it.ex))}">${ic('x')}</button></div>`,
             )
-            .join('')}</section>`,
+            .join('')}${ssNote(d.items)}</section>`,
       )
       .join('')}
+    ${ruleCard(p)}
     ${
       Object.keys(leftBy).length
         ? `<div class="banner">${ic('alert')}<span>${Object.entries(leftBy)
@@ -401,6 +430,16 @@ A.pbSwap = ({ d, i }) => {
     pool = pbPool(g, PB).ids.filter(id => id === it.ex || !PB.prog.days[+d].items.some(x => x.ex === id));
   if (pool.length < 2) return toast('Nothing else in the library fits for that body part and kit.');
   it.ex = pool[(pool.indexOf(it.ex) + 1) % pool.length];
+  pbPreview();
+};
+/* run this exercise straight into the next, or take that back */
+A.pbPair = ({ d, i }) => {
+  const items = PB.prog.days[+d].items,
+    it = items[+i];
+  if (it.ss) {
+    delete it.ss;
+    if (!it.rest) it.rest = 60;
+  } else Object.assign(it, { ss: 1, rest: 0 });
   pbPreview();
 };
 A.pbDrop = ({ d, i }) => {
@@ -489,20 +528,11 @@ A.pbDescribe = async () => {
 
 /* ---------- the exercise library, as a page to browse ---------- */
 const XL = { g: '', eq: '', q: '' };
+/* every exercise there is: the coach's own first, so a new one is in sight, then the built-in ones */
 const xlAll = () =>
-  Object.values(EXS)
-    .map(e => ({ ...e }))
-    .concat(
-      Object.entries(TR.cx).map(([id, x]) => ({
-        id,
-        n: x.n,
-        g: x.g,
-        eq: x.eq || 'other',
-        cue: x.cue || '',
-        url: x.url || '',
-        mine: true,
-      })),
-    );
+  Object.entries(TR.cx)
+    .map(([id, x]) => ({ id, n: x.n, g: x.g, eq: x.eq || 'other', cue: x.cue || '', url: x.url || '', mine: true }))
+    .concat(Object.values(EXS).map(e => ({ ...e })));
 A.exLibrary = () => {
   openSheet(`${sh('Exercise library')}<div class="sheet-b" id="xlBody"></div>`, true);
   xlDraw();
@@ -532,7 +562,7 @@ function xlDraw() {
     <div class="between"><span class="small muted" id="xlN">${list.length} exercise${list.length === 1 ? '' : 's'}</span><button class="btn sm ghost" data-act="cxNew" style="width:auto">${ic('plus')} Add your own</button></div>
     <div class="list" id="xlList">${
       list
-        .slice(0, 120)
+        .slice(0, 400)
         .map(
           e =>
             `<button class="res" data-act="${e.mine ? 'cxEdit' : 'exInfo'}" data-id="${e.id}"><span class="n">${esc(e.n)}</span><span class="k"><span class="pill">${GROUPS[e.g] || 'Exercise'}</span></span><span class="s" style="white-space:normal">${e.mine ? '<span class="src m">Yours</span>' : ''}<span>${esc([EQUIP[e.eq] || '', e.cue].filter(Boolean).join(' · '))}</span></span></button>`,
@@ -574,7 +604,8 @@ function cxSheet(id) {
       .map(([k, l]) => `<option value="${k}" ${k === CXE.eq ? 'selected' : ''}>${l}</option>`)
       .join('')}</select></label>
     <label class="f">How to do it, in a line<textarea class="inp" id="cxCue" rows="2" maxlength="200" placeholder="One end of the bar in the corner, press up and across, ribs down.">${esc(x.cue || '')}</textarea></label>
-    <label class="f">A link to your demonstration, optional<input class="inp" id="cxUrl" type="url" maxlength="300" value="${esc(x.url || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own video, wherever you keep it. It opens outside Ember.</small></label></div>
+    <label class="f">A link to your demonstration, optional<input class="inp" id="cxUrl" type="url" maxlength="300" value="${esc(x.url || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own video, wherever you keep it. It opens outside Ember.</small></label>
+    ${id && libOn() ? `<div class="card stack" id="cxVid"><b>Your video, uploaded</b>${x.vid ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="vidOpen" data-path="${esc(x.vid)}" data-n="${esc(x.n)}" style="width:auto">${ic('play', 'fill')} Watch it</button><button class="btn sm ghost" data-act="cxVideo" id="cxVidGo" style="width:auto">Replace it</button><button class="link" data-act="cxVideoX">Remove</button></div>` : `<button class="btn sm ghost" data-act="cxVideo" id="cxVidGo" style="align-self:flex-start;width:auto">${ic('upload')} Upload a video</button>`}<p class="tiny muted">An MP4, MOV or WebM up to 50 MB. Only you and your clients can open it, and a client sees it on this exercise in their session.</p></div>` : id ? '' : `<p class="tiny muted">Save the exercise, then open it again to upload a video of it.</p>`}</div>
     <div class="sheet-f row" style="gap:8px">${id ? `<button class="btn ghost" style="width:auto" data-act="cxDel">Delete</button>` : ''}<button class="btn" data-act="cxSave">Save</button></div>`,
     true,
   );
@@ -616,4 +647,227 @@ function trTop(c, D) {
   return `<section class="card stack" id="trBuild"><h2>Build a programme for ${first}</h2><p class="small muted">${Object.keys(tpOf(c)).length ? esc(tpWords(tpOf(c))) : 'Tap the body parts for each day, or describe it. Fill in the training profile and it starts from that.'}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="pbClient" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="coPick" data-what="prog" style="width:auto">${ic('book')} From your library</button><button class="btn sm ghost" data-act="exLibrary" style="width:auto">${ic('search')} Exercises</button></div></section>
     ${tpCard(c)}`;
+}
+
+/* ---------- supersets and circuits ----------
+   An exercise marked `ss` runs straight into the next with no rest between. A run of two is a superset, a run
+   of three or more a circuit. They are named the way a coach writes them: A1, A2, then B1, B2. */
+function ssGroups(items) {
+  const out = [];
+  let n = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (!(items[i] && items[i].ss && items[i + 1])) continue;
+    let j = i;
+    while (items[j] && items[j].ss && items[j + 1]) j++;
+    out.push({ from: i, to: j, letter: String.fromCharCode(65 + (n++ % 26)) });
+    i = j;
+  }
+  return out;
+}
+const ssTag = (items, i) => {
+  const g = ssGroups(items).find(x => i >= x.from && i <= x.to);
+  return g ? `<span class="ss-t">${g.letter}${i - g.from + 1}</span>` : '';
+};
+const ssNote = items => {
+  const gs = ssGroups(items);
+  return gs.length
+    ? `<p class="tiny muted" style="padding:6px 0 2px">${gs.map(g => (g.to - g.from >= 2 ? 'Circuit ' : 'Superset ') + g.letter).join(', ')}: one exercise straight after the other, and the rest comes after the last.</p>`
+    : '';
+};
+
+/* ---------- progression: how a programme moves on from week to week ---------- */
+const RULE_UP = [
+  ['reps', 'Reps first'],
+  ['load', 'Add load'],
+  ['none', 'Leave it to them'],
+];
+const ruleWords = r =>
+  !r
+    ? ''
+    : [
+        r.up === 'load'
+          ? `add ${r.kg || 2.5} kg ${(r.every || 1) > 1 ? 'every ' + r.every + ' weeks' : 'each week'} once every set was done`
+          : r.up === 'none'
+            ? 'the weight stays where they left it'
+            : 'go up in weight once every set reaches the top of its reps',
+        r.deload ? `every ${ordinal(r.deload)} week is a lighter one, at about 60%` : '',
+      ]
+        .filter(Boolean)
+        .join('; ');
+function ruleLine(p) {
+  const w = ruleWords(p && p.rule);
+  return w
+    ? `<p class="small" id="ruleLine"><b>Progression:</b> ${esc(w.charAt(0).toUpperCase() + w.slice(1))}.</p>`
+    : '';
+}
+/* the programme whose rule is being set: the one in the builder's preview, else the one in the editor */
+const ruleTarget = () => ($('#pbPrev') && PB && PB.prog ? PB.prog : PE && PE.p);
+function ruleCard(p) {
+  if (!(isCoach() || guided())) return '';
+  const r = p.rule || {};
+  return `<div class="card stack" id="ruleCard"><h2>Progression</h2><div class="f">From week to week${segHtml('ruleUp', RULE_UP, r.up || 'reps')}</div>
+    <div class="grid2 ${r.up === 'load' ? '' : 'hide'}" id="ruleLoad"><label class="f">Add, kg<input class="inp" id="ruleKg" inputmode="decimal" value="${r.kg || 2.5}" data-on="ruleIn"></label><label class="f">Every how many weeks<input class="inp" id="ruleEv" inputmode="numeric" value="${r.every || 1}" data-on="ruleIn"></label></div>
+    <div class="f">A lighter week${segHtml(
+      'ruleDl',
+      [
+        [0, 'None'],
+        [4, 'Every 4th'],
+        [5, 'Every 5th'],
+        [6, 'Every 6th'],
+      ],
+      r.deload || 0,
+    )}</div>
+    <p class="tiny muted">Reps first: the weight goes up once every set reaches the top of its rep range. The weight Ember suggests at the start of each session follows this. It is a suggestion each time: the person lifting has the last word.</p></div>`;
+}
+const ruleSet = patch => {
+  const p = ruleTarget();
+  if (p) p.rule = { up: 'reps', ...(p.rule || {}), ...patch };
+};
+SEG.ruleUp = v => {
+  ruleSet({ up: v });
+  if ($('#ruleLoad')) $('#ruleLoad').classList.toggle('hide', v !== 'load');
+};
+SEG.ruleDl = v => ruleSet({ deload: +v });
+I.ruleIn = () =>
+  ruleSet({
+    kg: clamp(Math.round(num($('#ruleKg').value, 2.5) * 4) / 4, 0.5, 20),
+    every: clamp(r0(num($('#ruleEv').value, 1)), 1, 8),
+  });
+/* the weight suggested for an exercise at the start of a session, by the programme's own rule. `s` is what Ember
+   would suggest anyway (the last weight, or a step up when every set reached the top of its reps). */
+function ruleSuggest(it, s) {
+  const p = WK && WK.progId && !WK.client ? S.progs[WK.progId] : null,
+    r = p && p.rule,
+    L = lifts()[it.ex];
+  if (!r || s.w === '' || !L || !L.last) return s;
+  const ws = L.last.map(x => x[0]).filter(w => w > 0);
+  if (!ws.length) return s;
+  const base = Math.max(...ws),
+    start = (P.prog && P.prog.id === p.id && P.prog.started) || today(),
+    weekOf = d => Math.floor((pdate(d) - pdate(start)) / 6048e5) + 1,
+    week = weekOf(today());
+  if (r.deload && week > 1 && week % r.deload === 0) {
+    const w = Math.max(2.5, round25(base * 0.6));
+    return { w, tip: `A lighter week in your programme: about 60% of last time, ${w} kg.` };
+  }
+  if (r.up === 'none') return { w: base, tip: '' };
+  if (r.up === 'load') {
+    const lastD = L.h && L.h.length ? L.h[L.h.length - 1][0] : '',
+      since = lastD ? week - weekOf(lastD) : 0;
+    if (L.last.length >= (it.sets || 1) && since >= (r.every || 1)) {
+      const w = base + (r.kg || 2.5);
+      return {
+        w,
+        tip: `Your programme adds ${r.kg || 2.5} kg ${(r.every || 1) > 1 ? 'every ' + r.every + ' weeks' : 'each week'}: ${w} kg today.`,
+      };
+    }
+    return { w: base, tip: '' };
+  }
+  return s;
+}
+
+/* ---------- a coach's own demonstration video ----------
+   Uploaded to the coach's files and filed as a library item for every client (kind file, area ex), so a client
+   may open it and nobody else can. A programme given to a client carries the file's path on that exercise. */
+const VID_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+const VID_MAX = 50 * 1024 * 1024;
+const isExVideo = it => it.kind === 'file' && (it.body || {}).area === 'ex';
+A.cxVideo = async () => {
+  if (!libOn()) return toast('Sign in and invite a client first: videos are kept with your account.');
+  if (!CXE || !CXE.id) return toast('Save the exercise first, then add its video.');
+  const file = await pickFile(Object.keys(VID_TYPES).join(','));
+  if (!file) return;
+  if (!VID_TYPES[file.type]) return toast('Use an MP4, a MOV or a WebM video.');
+  if (file.size > VID_MAX)
+    return toast(
+      'That video is over 50 MB. Trim it, or record at a lower quality: a demonstration rarely needs more than 30 seconds.',
+    );
+  const go = $('#cxVidGo');
+  if (go) {
+    go.disabled = true;
+    go.textContent = 'Uploading…';
+  }
+  try {
+    const api = await cgApi(),
+      x = TR.cx[CXE.id],
+      path = await api.fileUp(file, VID_TYPES[file.type], file.type);
+    if (LIB.items === null) await libLoad();
+    try {
+      const made = await api.itemsAdd([
+        {
+          kind: 'file',
+          title: ('Demonstration: ' + x.n).slice(0, 80),
+          body: { path, name: file.name.slice(0, 120), size: file.size, type: file.type, area: 'ex' },
+          folder: '',
+          pos: 0,
+          to_all: true,
+        },
+      ]);
+      if (x.vid) await cxVideoDrop(api, x);
+      x.vid = path;
+      x.vidItem = made[0].id;
+    } catch (e) {
+      await api.filesDel([path]).catch(() => {});
+      throw e;
+    }
+    saveTR();
+    await libRefresh();
+    closeSheet();
+    cxSheet(CXE.id);
+    toast('Video saved. Your clients can watch it from the exercise in their session.', 'good');
+  } catch (e) {
+    if (go) {
+      go.disabled = false;
+      go.textContent = 'Upload a video';
+    }
+    toast(/exceed|too large|size/i.test((e && e.message) || '') ? 'That video is too large.' : cgWhy(e));
+  }
+};
+async function cxVideoDrop(api, x) {
+  if (x.vidItem) await api.itemsDel([x.vidItem]).catch(() => {});
+  if (x.vid) await api.filesDel([x.vid]).catch(() => {});
+  delete x.vid;
+  delete x.vidItem;
+}
+A.cxVideoX = async () => {
+  const x = CXE && TR.cx[CXE.id];
+  if (!x || !x.vid) return;
+  await cxVideoDrop(await cgApi(), x);
+  saveTR();
+  await libRefresh().catch(() => {});
+  closeSheet();
+  cxSheet(CXE.id);
+  toast('Video removed.');
+};
+/* watch one: the coach their own, a client the one their coach uploaded */
+A.vidOpen = async ({ path, n }) => {
+  openSheet(
+    `${sh(n || 'Demonstration')}<div class="sheet-b" id="vidBody"><div class="busy"><div class="spinner"></div>Getting it ready</div></div>`,
+  );
+  let url = '';
+  try {
+    url = (await (await cgApi()).fileUrls([path]))[path] || '';
+  } catch (e) {}
+  if (!$('#vidBody')) return;
+  $('#vidBody').innerHTML = url
+    ? `<video class="ex-vid" src="${esc(url)}" controls playsinline preload="metadata"></video><p class="tiny muted">${isCoach() ? 'Your own video. Only you and your clients can open it.' : 'From your coach.'}</p>`
+    : `<p class="empty">That video could not be opened. ${isCoach() ? 'Check your connection and try again.' : 'Your coach may have taken it down.'}</p>`;
+};
+/* a programme as it goes to a client: an exercise of the coach's own takes its name, and its video if it has one */
+function progForClient(prog) {
+  const out = clone({
+    n: prog.n,
+    about: prog.about || '',
+    weeks: prog.weeks || 0,
+    days: prog.days,
+    ...(prog.rule ? { rule: prog.rule } : {}),
+  });
+  for (const d of out.days)
+    for (const it of d.items) {
+      const x = TR.cx[it.ex];
+      if (!x) continue;
+      if (!it.name) it.name = x.n;
+      if (x.vid) it.vid = x.vid;
+    }
+  return out;
 }

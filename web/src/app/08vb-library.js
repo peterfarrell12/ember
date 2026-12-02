@@ -236,7 +236,7 @@ function libVaultPage() {
     return `${libHead('Vault', '', '')}<div class="busy"><div class="spinner"></div>Opening your vault</div>`;
   }
   const q = LIB.q.trim().toLowerCase(),
-    vault = LIB.items.filter(it => !isFood(it) && !isPkg(it)), // recipes, books, menus and packages have pages of their own
+    vault = LIB.items.filter(it => !isFood(it) && !isPkg(it) && !isExVideo(it)), // recipes, books, menus and packages have pages of their own, and a video sits with its exercise
     items = vault.filter(it => !q || (it.title + ' ' + it.folder + ' ' + libSub(it)).toLowerCase().includes(q)),
     folders = [];
   for (const it of items) {
@@ -515,6 +515,8 @@ async function libFromText(text) {
 async function cgLibLoad() {
   if (CG.libBusy || !hasCoach() || !Store.durable || DEMO) return;
   CG.libBusy = true;
+  const menus = () => JSON.stringify((CG.lib || []).filter(x => x.kind === 'menu').map(x => [x.id, x.body])),
+    was = menus();
   try {
     CG.lib = (await (await cgApi()).libraryFor(CG.coach.id)) || [];
   } catch (e) {
@@ -523,11 +525,13 @@ async function cgLibLoad() {
   CG.libBusy = false;
   CG.libAt = Date.now();
   coachSpaceRedraw();
+  // a menu that has arrived or changed shows on Today straight away
+  if (menus() !== was && S.tab === 'today' && !isCoach() && !sheets.length) render();
 }
 /* what the coach has given them: from the server when there is anything there, else the older list */
 function libMine() {
   if (hasCoach() && Store.durable && (!CG.lib || Date.now() - (CG.libAt || 0) > 60000)) cgLibLoad();
-  if (CG.lib && CG.lib.length) return CG.lib.filter(it => !isFood(it) && !isPkg(it)); // recipes, menus and packages are drawn in their own places
+  if (CG.lib && CG.lib.length) return CG.lib.filter(it => !isFood(it) && !isPkg(it) && !isExVideo(it)); // recipes, menus and packages are drawn in their own places, a video with its exercise
   return (((P.co || {}).vault || {}).list || []).map(v => ({
     id: '',
     kind: 'link',

@@ -151,6 +151,84 @@ hang|Dead hang|mobility|bw|Relax the shoulders, breathe.
 neck|Neck side stretch|mobility|bw|Ear towards the shoulder, opposite arm long.
 foamquad|Foam roll quads|mobility|other|Slow passes, pause on tender spots.
 foamcalf|Foam roll calves|mobility|other|Cross one leg over for more pressure.
+hacksq|Hack squat|legs|machine|Feet shoulder width, lower until thighs pass parallel, drive through the whole foot.
+smithsq|Smith machine squat|legs|machine|Feet slightly forward, sit down between your hips, stand tall.
+sumodl|Sumo deadlift|legs|bb|Wide stance, knees out over toes, chest up, push the floor apart.
+kbgoblet|Kettlebell goblet squat|legs|kb|Bell at your chest, elbows inside the knees at the bottom.
+latlunge|Lateral lunge|legs|db|Step wide, sit into one hip, the other leg stays straight.
+slrdl|Single-leg Romanian deadlift|legs|db|Hips square, reach the back leg long, soft standing knee.
+slcalf|Single-leg calf raise|legs|bw|Full stretch, pause at the top, hold something for balance.
+bandsq|Band squat|legs|band|Stand on the band, handles at the shoulders, sit back and stand tall.
+goodmorn|Good morning|legs|bb|Bar on the upper back, hips back with a flat spine, stand up through the hamstrings.
+cableabd|Cable hip abduction|glutes|cable|Stand tall, lift the leg out to the side without leaning.
+kickback|Cable glute kickback|glutes|cable|Hinge slightly, drive the heel back, squeeze at the top.
+dbhipthr|Dumbbell hip thrust|glutes|db|Shoulders on a bench, weight on the hips, pause at lockout.
+frogpump|Frog pump|glutes|bw|Soles together, knees wide, short fast bridges.
+bandwalk|Band lateral walk|glutes|band|Band above the knees, small steps, hips level.
+clamshell|Band clamshell|glutes|band|Feet together, lift the top knee without rolling back.
+bgbridge|Feet-elevated glute bridge|glutes|bw|Heels on a bench, drive the hips up, lower slowly.
+tbarrow|T-bar row|back|bb|Chest up, pull the handles to the lower ribs, control down.
+latpullca|Close-grip lat pulldown|back|cable|Lean back slightly, pull the handle to the upper chest.
+sacable|Single-arm cable row|back|cable|Square hips, pull the elbow past the ribs, slow return.
+meadows|Dumbbell seal row|back|db|Chest on an incline bench, pull both dumbbells to the hips.
+rackpull|Rack pull|back|bb|Bar at the knees, lats tight, stand tall and squeeze.
+assistpull|Assisted pull-up|back|machine|Full hang, chest to the bar, lower for three seconds.
+bandpulld|Band pulldown|back|band|Band overhead, pull the elbows down to the ribs.
+backext|Back extension|back|bw|Hinge at the hips, long spine, squeeze the glutes at the top.
+kbrow|Kettlebell row|back|kb|Flat back, pull the bell to the hip.
+machpress|Machine chest press|chest|machine|Shoulder blades back, press without locking hard, slow return.
+pecdeck|Pec deck|chest|machine|Slight bend in the elbows, squeeze together, open under control.
+dbfly|Dumbbell fly|chest|db|Soft elbows, open wide to a stretch, hug back up.
+declpush|Decline push-up|chest|bw|Feet on a bench, body straight, chest to the floor.
+inclpush|Incline push-up|chest|bw|Hands on a bench, body straight, chest to the edge.
+cgbench|Close-grip bench press|chest|bb|Hands shoulder width, elbows tucked, bar to the lower chest.
+lowfly|Low-to-high cable fly|chest|cable|Scoop up and in to chin height, slow return.
+kbfloor|Kettlebell floor press|chest|kb|Elbows touch the floor softly, press straight up.
+arnold|Arnold press|shoulders|db|Start palms in, rotate as you press, finish overhead.
+machshould|Machine shoulder press|shoulders|machine|Back against the pad, press up, stop short of lockout.
+cablelat|Cable lateral raise|shoulders|cable|Lead with the elbow to shoulder height, slow down.
+frontraise|Front raise|shoulders|db|Lift to eye level with soft elbows, lower slowly.
+upright|Upright row|shoulders|bb|Wide grip, pull to the chest, elbows no higher than the shoulders.
+revpec|Reverse pec deck|shoulders|machine|Arms long, open back in line with the shoulders.
+kbpress|Kettlebell press|shoulders|kb|Bell on the forearm, ribs down, press and lock out.
+bandraise|Band lateral raise|shoulders|band|Stand on the band, raise to shoulder height, slow return.
+handwalk|Wall walk|shoulders|bw|Walk the feet up the wall, hands in, stay tight.
+ezcurl|EZ-bar curl|arms|bb|Elbows by your sides, curl to the shoulders, lower for three.
+preacher|Preacher curl|arms|machine|Upper arms on the pad, full stretch, no swing.
+inccurl|Incline dumbbell curl|arms|db|Bench at 60 degrees, arms hang back, curl without the elbows drifting.
+cablecurl|Cable curl|arms|cable|Stand tall, elbows still, squeeze at the top.
+conccurl|Concentration curl|arms|db|Elbow on the thigh, curl up, lower slowly.
+bandcurl|Band curl|arms|band|Stand on the band, elbows pinned, curl to the shoulders.
+ropepush|Rope pushdown|arms|cable|Elbows pinned, spread the rope at the bottom.
+kickbk|Triceps kickback|arms|db|Upper arm level with the floor, straighten fully, pause.
+benchdip|Bench dip|arms|bw|Hands on a bench behind you, lower to 90 degrees, press up.
+dia|Diamond push-up|arms|bw|Hands together under the chest, elbows close, body straight.
+cableoh|Cable overhead triceps extension|arms|cable|Face away, elbows by the ears, extend fully.
+wristcurl|Wrist curl|arms|db|Forearms on the thighs, curl the wrists through the full range.
+crunch|Crunch|core|bw|Ribs to hips, lower back stays down, slow.
+revcrunch|Reverse crunch|core|bw|Knees to the chest, lift the hips, lower under control.
+legraise|Lying leg raise|core|bw|Lower back pressed down, lower the legs slowly.
+hollow|Hollow hold|core|bw|Lower back down, arms and legs long, hold.
+vup|V-up|core|bw|Reach hands to feet, lower both together.
+cablecr|Cable crunch|core|cable|Kneel, round the spine, ribs to hips.
+bicycle|Bicycle crunch|core|bw|Elbow to the opposite knee, slow and long.
+bearcrawl|Bear crawl|core|bw|Knees just off the floor, opposite hand and foot.
+kbhalo|Kettlebell halo|core|kb|Circle the bell close around the head, ribs down.
+toetouch|Hanging leg raise|core|bw|No swing, legs to hip height or higher, slow down.
+kbclean|Kettlebell clean|power|kb|Hips snap, bell close to the body, catch it softly.
+kbsnatch|Kettlebell snatch|power|kb|One smooth pull from hips to overhead, punch through.
+powerclean|Power clean|power|bb|Jump and shrug, fast elbows, catch on the shoulders.
+pushpress|Push press|power|bb|Dip and drive with the legs, finish with the arms.
+broadjump|Broad jump|power|bw|Swing the arms, jump long, land soft and hold.
+skater|Skater jump|power|bw|Bound side to side, stick each landing.
+battlerope|Battle ropes|cond|other|Tall chest, fast alternating waves.
+jumprope|Skipping|cond|other|Small jumps, wrists turn the rope.
+assault|Air bike|cond|machine|Push and pull the handles, steady breathing.
+stair|Stair climber|cond|machine|Stand tall, whole foot on each step.
+shuttle|Shuttle run|cond|bw|Touch the line, drive out low.
+incwalk|Incline walk|cond|machine|Steep incline, steady pace, no holding on.
+swim|Swim|cond|other|Steady lengths, breathe every third stroke.
+ellip|Cross-trainer|cond|machine|Tall posture, push and pull evenly.
 foamback|Foam roll upper back|mobility|other|Hands behind the head, extend over the roller.`;
 export const EXS = {};
 EX_RAW.split('\n').forEach(l => {

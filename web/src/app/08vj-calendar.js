@@ -19,6 +19,7 @@ const CAL_PLAN_DAYS = {
    sessions a week their sample programme has */
 function calPlanDays(c, D) {
   if (!D.shares('training')) return [];
+  if (D.own && (D.rec.planDays || []).length) return D.rec.planDays; // the days the coach has put them on, in the coach's own record
   if (D.plan && (D.plan.days || []).length) return D.plan.days;
   return c.kind === 'sample' ? CAL_PLAN_DAYS[(c.st || {}).plan7] || [] : [];
 }
@@ -58,7 +59,13 @@ function calDay(c, D, k, ctx) {
     });
   if (!sess.some(s => s.kind !== 'rehab') && ctx.planDays.includes(wdOf(k))) {
     if (k > tk)
-      out.push({ kind: 'train', icon: 'dumbbell', label: ctx.nextName(k) || 'Session planned', sub: 'Planned' });
+      out.push({
+        kind: 'train',
+        icon: 'dumbbell',
+        label: ctx.nextName(k) || 'Session planned',
+        sub: 'Planned',
+        plan: k,
+      });
     else if (k < tk && k >= addDays(tk, -28) && c.kind !== 'sample')
       // a sample's past sessions are a handful of invented ones, not a record to judge
       out.push({ kind: 'miss', icon: 'x', label: 'No session', sub: 'A training day with nothing logged' });
@@ -143,7 +150,7 @@ function calPage(c, D) {
       },
     },
     chip = it =>
-      `<span class="cal-ch ${it.kind} ${it.done ? 'done' : ''}"><i></i><span class="ell">${esc(it.label)}</span></span>`,
+      `<span class="cal-ch ${it.kind} ${it.done ? 'done' : ''}" ${it.plan ? `draggable="true" data-drag="${it.plan}" title="Drag to another day"` : ''}><i></i><span class="ell">${esc(it.label)}</span></span>`,
     first = esc(D.first);
   // this month in figures
   const inMonth = keys.filter(k => pdate(k).getMonth() === m && k <= tk),
@@ -171,7 +178,7 @@ function calPage(c, D) {
     const items = calDay(c, D, k, ctx),
       f = calFacts(D, k),
       row = it =>
-        `<${it.act ? 'button' : 'div'} class="cal-it ${it.kind} ${it.done ? 'done' : ''}" ${it.act || ''}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="${compact ? 'ell' : ''}" style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span></${it.act ? 'button' : 'div'}>`,
+        `<${it.act ? 'button' : 'div'} class="cal-it ${it.kind} ${it.done ? 'done' : ''}" ${it.act || ''} ${it.plan ? `draggable="true" data-drag="${it.plan}"` : ''}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="${compact ? 'ell' : ''}" style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span>${it.plan ? `<button class="link small" data-act="calPlanAsk" data-d="${it.plan}" style="flex:none">Move</button>` : ''}</${it.act ? 'button' : 'div'}>`,
       facts = [
         f.food
           ? `<span class="cal-f"><u class="cal-fd ${f.food.near}"></u>${fmt(f.food.k)} kcal${f.food.p ? ', ' + r0(f.food.p) + ' g protein' : ''}</span>`
@@ -191,7 +198,7 @@ function calPage(c, D) {
     body = `<div class="cal-wk">${days
       .map(
         k =>
-          `<div class="cal-wd ${k === tk ? 'now' : ''}"><button class="cal-wh" data-act="cvCalSel" data-d="${k}" aria-pressed="${k === sel}"><small>${WD[wdOf(k)]}</small><b class="tn">${pdate(k).getDate()}</b></button><div class="cal-wb">${dayFull(k, true) || `<span class="tiny muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}</div></div>`,
+          `<div class="cal-wd ${k === tk ? 'now' : ''}" data-drop="${k}"><button class="cal-wh" data-act="cvCalSel" data-d="${k}" aria-pressed="${k === sel}"><small>${WD[wdOf(k)]}</small><b class="tn">${pdate(k).getDate()}</b></button><div class="cal-wb">${dayFull(k, true) || `<span class="tiny muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}</div></div>`,
       )
       .join('')}</div>`;
   } else if (view === 'a') {
@@ -205,7 +212,7 @@ function calPage(c, D) {
               `<div class="cal-ad"><div class="cal-an"><b>${k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : WDL[wdOf(k)]}</b><small class="muted">${pdate(k).getDate()} ${MONTHS[pdate(k).getMonth()].slice(0, 3)}</small></div><div class="grow" style="min-width:0">${items
                 .map(
                   it =>
-                    `<${it.act ? 'button' : 'div'} class="cal-it ${it.kind} ${it.done ? 'done' : ''}" ${it.act || ''}><span class="cal-ic">${ic(it.icon)}</span><span class="grow"><b style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span></${it.act ? 'button' : 'div'}>`,
+                    `<${it.act ? 'button' : 'div'} class="cal-it ${it.kind} ${it.done ? 'done' : ''}" ${it.act || ''}><span class="cal-ic">${ic(it.icon)}</span><span class="grow"><b style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span>${it.plan ? `<button class="link small" data-act="calPlanAsk" data-d="${it.plan}" style="flex:none">Move</button>` : ''}</${it.act ? 'button' : 'div'}>`,
                 )
                 .join('')}</div></div>`,
           )
@@ -217,7 +224,7 @@ function calPage(c, D) {
         const items = calDay(c, D, k, ctx),
           f = calFacts(D, k),
           out = pdate(k).getMonth() !== m;
-        return `<button class="cal-c ${k === tk ? 'now' : ''} ${k === sel ? 'sel' : ''} ${out ? 'out' : ''}" data-act="cvCalSel" data-d="${k}" aria-label="${longDate(k)}${items.length ? ': ' + esc(items.map(i => i.label).join(', ')) : ''}"><span class="between"><b class="tn">${pdate(k).getDate()}</b>${f.food ? `<u class="cal-fd ${f.food.near}" title="${fmt(f.food.k)} kcal"></u>` : ''}</span><span class="cal-chs">${items.slice(0, 3).map(chip).join('')}${items.length > 3 ? `<span class="tiny muted">+${items.length - 3}</span>` : ''}</span></button>`;
+        return `<button class="cal-c ${k === tk ? 'now' : ''} ${k === sel ? 'sel' : ''} ${out ? 'out' : ''}" data-drop="${k}" data-act="cvCalSel" data-d="${k}" aria-label="${longDate(k)}${items.length ? ': ' + esc(items.map(i => i.label).join(', ')) : ''}"><span class="between"><b class="tn">${pdate(k).getDate()}</b>${f.food ? `<u class="cal-fd ${f.food.near}" title="${fmt(f.food.k)} kcal"></u>` : ''}</span><span class="cal-chs">${items.slice(0, 3).map(chip).join('')}${items.length > 3 ? `<span class="tiny muted">+${items.length - 3}</span>` : ''}</span></button>`;
       })
       .join('');
     body = `<div class="cal-m"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>${legend}</div>
@@ -225,5 +232,82 @@ function calPage(c, D) {
   }
   return `<div class="stat4 cal-st wide" id="calStats">${stat(sessN + (plannedN ? '<small> of ' + plannedN + '</small>' : ''), plannedN ? 'Sessions, of those planned in ' + MONTHS[m] : 'Sessions in ' + MONTHS[m])}${foodN != null ? stat(foodN + '<small> of ' + inMonth.length + '</small>', 'Days of food logged') : ''}${wN != null ? stat(wN, 'Weigh-ins') : ''}${stat(D.cks.filter(x => dkey(new Date(x.created_at)).slice(0, 7) === mon).length, 'Check-ins and forms')}</div>
     <section class="card wide stack" id="cvCal">${head}${body}
-    <p class="tiny muted">${D.live ? `Drawn from what ${first} shares: sessions and weigh-ins they logged, days with food in the diary, and the calls you offered.` : c.kind === 'sample' ? `${first} is a sample client: the days here are invented. Planned sessions are spread across the week from their sample programme.` : `Sessions, weigh-ins and check-ins from your record of ${first}.`} A planned session is a day they train on; it moves if they move it.</p></section>`;
+    <p class="tiny muted">${D.live ? `Drawn from what ${first} shares: sessions and weigh-ins they logged, days with food in the diary, and the calls you offered.` : c.kind === 'sample' ? `${first} is a sample client: the days here are invented. Planned sessions are spread across the week from their sample programme.` : `Sessions, weigh-ins and check-ins from your record of ${first}.`} A planned session is a day they train on: drag it to another day, or use Move, to change the days${D.live ? `, which ${first} is asked about first` : ''}.${D.live && D.rec.days && JSON.stringify(D.rec.days) !== JSON.stringify((D.plan || {}).days || []) ? ` You suggested ${esc(cgList(D.rec.days.map(n => CK_DAYS[n])))}; their calendar changes when they accept.` : ''}</p></section>`;
 }
+
+/* ---------- moving a planned session to another day ----------
+   A planned session stands for a day of the week the client trains on, so moving one changes those days. For a
+   client the coach tracks themselves it is changed in the coach's record. For a client with their own account
+   it is sent as a suggestion, as training days always are: their calendar changes only when they accept. */
+A.calPlanMove = async ({ from, to, wd }) => {
+  const c = getClient(CC);
+  if (!c || !from) return;
+  const D = cvData(c),
+    days = calPlanDays(c, D).slice(),
+    a = wdOf(from),
+    b = wd != null && wd !== '' ? +wd : wdOf(to);
+  if (to && to <= today()) return toast('Move it to a day that has not happened yet.');
+  if (a === b) return;
+  if (!days.includes(a)) return;
+  if (days.includes(b)) return toast(`${c.name.split(' ')[0]} already trains on ${CK_DAYS[b]}s.`);
+  const next = days
+    .filter(x => x !== a)
+    .concat(b)
+    .sort((x, y) => x - y);
+  if (D.live) {
+    if (!(await pushAssign(c.uid, 'days', { days: next }))) return;
+    recOf(c.id).days = next;
+    saveCO();
+    cvLog(c.id, 'Suggested training days: ' + cgList(next.map(n => CK_DAYS[n])));
+    closeSheet();
+    renderClient();
+    return toast(
+      `Suggested to ${c.name.split(' ')[0]}: ${cgList(next.map(n => CK_DAYS[n]))}. Their calendar changes when they accept.`,
+      'good',
+    );
+  }
+  recOf(c.id).planDays = next;
+  saveCO();
+  if ($('#calMoveB')) closeSheet();
+  renderClient();
+  toast(`Moved. ${c.name.split(' ')[0]} now trains on ${cgList(next.map(n => CK_DAYS[n]))}.`, 'good');
+};
+/* without a mouse: the same move, from a list of the days they do not train on */
+A.calPlanAsk = ({ d }) => {
+  const c = getClient(CC),
+    days = calPlanDays(c, cvData(c));
+  openSheet(
+    `${sh('Move the ' + CK_DAYS[wdOf(d)] + ' session')}<div class="sheet-b" id="calMoveB"><p class="small muted">Which day instead? This changes the day of the week they train on, from now on.</p><div class="chips">${CK_DAYS.map((n, i) => (days.includes(i) ? '' : `<button class="chip-b" data-act="calPlanMove" data-from="${d}" data-wd="${i}">${n}</button>`)).join('')}</div></div>`,
+  );
+};
+let CALDRAG = '';
+const calDropOf = e =>
+  CALDRAG && e.target instanceof Element ? /** @type {HTMLElement} */ (e.target.closest('[data-drop]')) : null;
+document.addEventListener('dragstart', e => {
+  const el = e.target instanceof Element ? /** @type {HTMLElement} */ (e.target.closest('[data-drag]')) : null;
+  CALDRAG = el ? el.dataset.drag : '';
+  if (el && e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', CALDRAG);
+  }
+});
+document.addEventListener('dragover', e => {
+  const el = calDropOf(e);
+  if (!el) return;
+  e.preventDefault();
+  $$('.cal-over').forEach(x => x !== el && x.classList.remove('cal-over'));
+  el.classList.add('cal-over');
+});
+document.addEventListener('drop', e => {
+  const el = calDropOf(e);
+  $$('.cal-over').forEach(x => x.classList.remove('cal-over'));
+  if (!el) return;
+  e.preventDefault();
+  const from = CALDRAG;
+  CALDRAG = '';
+  A.calPlanMove({ from, to: el.dataset.drop });
+});
+document.addEventListener('dragend', () => {
+  CALDRAG = '';
+  $$('.cal-over').forEach(x => x.classList.remove('cal-over'));
+});

@@ -4,6 +4,16 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'calPlanAsk',
+    'calPlanMove',
+    'cxVideo',
+    'cxVideoX',
+    'pbPair',
+    'vidOpen',
+    'ktPdf',
+    'ktPdfGo',
+    'ktPdfPick',
+    'ktPdfSave',
     'cxDel',
     'cxEdit',
     'cxNew',

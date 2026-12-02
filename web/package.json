@@ -50,6 +50,7 @@
     "@capgo/capacitor-speech-recognition": "8.6.0",
     "@supabase/supabase-js": "2.119.2",
     "@zxing/library": "0.21.3",
-    "fflate": "0.8.2"
+    "fflate": "0.8.2",
+    "pdfjs-dist": "6.5.438"
   }
 }

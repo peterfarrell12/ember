@@ -886,8 +886,7 @@ function pkgFormOpen(r, x) {
 }
 
 /* ---------- videos: uploaded by the coach, played in the app ---------- */
-const VID_TYPES = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
-const VID_MAX = 200 * 1024 * 1024;
+const LESSON_VID_MAX = 200 * 1024 * 1024;
 const vidMins = secs => (secs ? Math.max(1, Math.round(secs / 60)) + ' min' : '');
 /* how long a video runs, read from the file on the device */
 function vidLength(file) {
@@ -910,7 +909,7 @@ A.vidUpload = async ({ pk } = {}) => {
   const file = await pickFile(Object.keys(VID_TYPES).join(','));
   if (!file) return;
   if (!VID_TYPES[file.type]) return toast('That kind of video cannot be uploaded. Use MP4, MOV or WebM.');
-  if (file.size > VID_MAX)
+  if (file.size > LESSON_VID_MAX)
     return toast('That video is over 200 MB. Export it at 720p, or share it as a link in the vault.');
   if (pk) closeSheet(); // the list of lessons; the package editor stays open beneath
   PKG.vid = { file, secs: await vidLength(file), pk: !!pk };

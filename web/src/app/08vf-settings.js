@@ -150,7 +150,7 @@ function coSettings() {
       setCard(
         'setLib',
         'Library and files',
-        setRow('In your vault', `<b>${lib.filter(it => !isFood(it)).length}</b>`) +
+        setRow('In your vault', `<b>${lib.filter(it => !isFood(it) && !isExVideo(it)).length}</b>`) +
           setRow('Recipes, books and menus', `<b>${lib.filter(it => isFood(it) && it.kind !== 'file').length}</b>`) +
           setRow('Files uploaded', `<b>${files.length} of 300</b>${files.length ? ' · ' + r1(filesMb) + ' MB' : ''}`),
         setBtn('tab', 'Vault', 'db', 'data-tab="vault"') +
