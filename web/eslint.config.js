@@ -13,7 +13,7 @@ const shared = {
 };
 
 export default [
-  { ignores: ['dist/**', 'dist-local/**', 'android/**', 'ios/**'] },
+  { ignores: ['dist/**', 'dist-local/**', 'dist-pkg/**', 'android/**', 'ios/**'] },
   // a directive needed in the joined pass looks unused in the per-file pass
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   {

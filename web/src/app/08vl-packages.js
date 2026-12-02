@@ -68,7 +68,7 @@ function pkgSampleRun(c) {
   const steps = PK_SAMPLE_LESSONS.map((t, i) => ({ id: 's' + i, d: i * 2, k: 'lesson', iid: 'sample' + i }));
   steps.push({ id: 'h0', d: 0, k: 'habit', t: 'Protein at breakfast', len: 14 });
   steps.push({ id: 'n0', d: 7, k: 'note', t: 'One week in. Proud of you.' });
-  const seed = hashStr(c.id || 'x');
+  const seed = parseInt(hashStr(c.id || 'x'), 36);
   return {
     id: 'sample',
     title: 'Ignite phase',
