@@ -40,6 +40,7 @@ export const MODULES = [
   'usage.js',
   'bell.js',
   'migrate.js',
+  'habits.js',
 ];
 
 export const numbered = dir =>

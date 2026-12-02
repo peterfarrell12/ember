@@ -341,7 +341,8 @@ function viewToday() {
   ${exTop ? exerciseCard(d, t) : ''}
   ${isToday && myUnread() ? msgStrip() : ''}
   ${planStrip(S.date)}
-  ${cgOfferCard()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${habitsCard()}${myHabitsCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
+  ${todoCard()}
+  ${cgOfferCard()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${hkNudge()}${weekReviewCard()}${insightStrip()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}

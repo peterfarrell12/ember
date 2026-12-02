@@ -608,7 +608,8 @@ function cgCheckinCard() {
       : '';
   return (
     reply +
-    formsDue()
+    (guided() ? [] : formsDue()) // with an account, what is due is a row on To do today
+
       .map(
         d =>
           `<section class="card stack"><div><div class="tiny muted">For your coach, ${who}</div><h2>${esc(d.form.title || FORM_KINDS[d.kind])}</h2></div><p class="small muted">${d.form.qs.length} question${d.form.qs.length === 1 ? '' : 's'}. ${d.note}</p><button class="btn sm" data-act="cgCheckin" data-kind="${d.kind}" style="align-self:flex-start">Start</button></section>`,

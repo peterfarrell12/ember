@@ -57,7 +57,7 @@ function cvTabs(c) {
       (k !== 'files' || live) &&
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
-      (k !== 'habits' || c.kind !== 'sample') &&
+      (k !== 'habits' || c.kind !== 'sample' || guided()) && // sample habits show with an account
       (k !== 'well' || c.kind !== 'me'),
   );
 }
@@ -679,7 +679,7 @@ function cvHabits(c, D) {
     st = c.st || {},
     wk = (D.live && c.link && (CG.wk || {})[c.link]) || [],
     hab = wk.filter(w => w.data && w.data.hab).slice(-8);
-  return `<section class="card stack"><div class="between"><h2>Daily tasks</h2><button class="link" data-act="coTasks">Set</button></div><p class="small ${tasks.length ? '' : 'muted'}">${tasks.length ? esc(tasks.join(' · ')) : 'None set.'}${st.tasksTot ? ' Today: ' + st.tasksDone + ' of ' + st.tasksTot + '.' : ''}</p></section>${cgListCard(c, 'habits')}${
+  return `<section class="card stack"><div class="between"><h2>Daily tasks</h2><button class="link" data-act="coTasks">Set</button></div><p class="small ${tasks.length ? '' : 'muted'}">${tasks.length ? esc(tasks.join(' · ')) : 'None set.'}${st.tasksTot ? ' Today: ' + st.tasksDone + ' of ' + st.tasksTot + '.' : ''}</p></section>${cgHabitsCard(c, D)}${
     hab.length
       ? `<section class="card wide stack"><h2>Habits ticked, week by week</h2>${hab
           .reverse()

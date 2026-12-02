@@ -508,8 +508,10 @@ try {
         "asked once a week",
       );
       // the measurement asked for in the form is kept with the client's own, and is not shared without weight
-      const meas = (await docs(people[1], "profile"))[0].data.meas;
-      assert.equal(meas[0].v.Waist, 84.5);
+      await until("the measurement in the client's own profile", async () => {
+        const meas = ((await docs(people[1], "profile"))[0] || { data: {} }).data.meas;
+        return !!(meas && meas[0] && meas[0].v.Waist === 84.5);
+      });
       // it shows in the coach's inbox on the Clients screen, and opens from there
       await closeSheets(a);
       await a.reload();
@@ -576,10 +578,19 @@ try {
       await a.click('[data-act="rmSave"]');
       await set("phases", (p) => p.list.length === 3 && p.list[0].k === 2200);
       await a.click('[data-act="ccTab"][data-t="habits"]');
-      await a.click('[data-act="coList"][data-k="habits"]');
-      await a.click('[data-act="coListStart"]');
-      await a.click('[data-act="coListSave"]');
-      await set("habits", (h) => h.list.length === 4);
+      await a.click('#cvHab [data-act="coHabits"]');
+      // one at a time in the habit form: the four mindful eating starters, every day and ongoing
+      for (const n of [
+        "Sit down for one meal without a screen",
+        "Pause halfway through a meal",
+        "Eat something you enjoy, on purpose",
+        "Drink a glass of water with each meal",
+      ]) {
+        await a.click(`[data-act="hbNew"][data-n="${n}"]`);
+        await a.click('[data-act="hbDone"]');
+      }
+      await a.click('[data-act="hbSave"]');
+      await set("habits", (h) => h.list.length === 4 && h.list.every((x) => Array.isArray(x.days) && !x.days.length));
       await a.click('[data-act="ccTab"][data-t="food"]');
       await a.click('[data-act="coList"][data-k="supps"]');
       await a.fill("#clT", "Creatine | 5 g | with breakfast");
@@ -840,13 +851,14 @@ try {
       });
       await a.click('nav.tabs [data-tab="clients"]');
 
-      // the client: habits on Today, everything else behind the coach's name
+      // the client: habits first on To do today, everything else behind the coach's name
       await b.goto(APP + "#today");
       await b.reload();
-      await b.waitForSelector('[data-act="habitTick"]', { timeout: 20000 });
+      await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
+      assert.match(await text(b, "#todo"), /To do today \| 0 of \d+ done \| Sit down for one meal without a screen/);
       assert.match(
-        await text(b, "#main"),
-        /Habits \| from Coach Ann \| Your coach sees how many you tick each week, not which days\. \| Sit down for one meal without a screen/,
+        await text(b, "#todo"),
+        /Your coach sees how many days in a row and how many this week, not which days\./,
       );
       assert.match(
         await text(b, "#main"),
@@ -855,7 +867,7 @@ try {
       );
       assert.match(await text(b, "#main"), /Step target 8,000/);
       await shot(b, "client-today-habits");
-      await b.click('[data-act="habitTick"] >> nth=0');
+      await b.click('#todo [data-act="hbTick"] >> nth=0');
       await until("the habit ticked in the client's own diary", async () => {
         const day = (await docs(people[1], "days")).pop();
         return !!(day && day.data.hb && Object.keys(day.data.hb).length === 1);
@@ -955,8 +967,8 @@ try {
       await clear(b);
       await b.click("#brandTag");
       await b.waitForSelector('.sheet [data-act="suppTick"]');
-      await b.click('[data-act="suppTick"]');
-      await b.waitForSelector('[data-act="suppTick"][aria-pressed="true"]');
+      await b.click('.sheet [data-act="suppTick"]');
+      await b.waitForSelector('.sheet [data-act="suppTick"][aria-pressed="true"]');
       await clear(b); // the award for a first recipe can show now, over the sheet
       await b.click('[data-act="stepsToday"]');
       await b.fill("#stN", "9000");
@@ -1126,7 +1138,7 @@ try {
       const sees = await text(b, ".sheet >> nth=-1");
       assert.match(
         sees,
-        /Each week \| A summary of the week for what you share, and how many habits you ticked \| Progress photos \| None shared/,
+        /Each week \| A summary of the week for what you share, and for each habit how many days you ticked it and how many in a row, not which days \| Progress photos \| None shared/,
       );
       assert.match(
         sees,
@@ -1493,7 +1505,7 @@ try {
       await d.goto(APP + "#today");
       await d.reload();
       await d.waitForSelector('[data-act="cgCheckin"][data-kind="consult"]', { timeout: 20000 });
-      assert.match(await text(d, "#main"), /For your coach, Coach Ann \| Consultation \| 11 questions\. Your coach reads this before building your plan\./);
+      assert.match(await text(d, "#main"), /To do today[\s\S]*Consultation \| For Coach Ann · 11 questions\. Your coach reads this before building your plan\./);
       await d.click('[data-act="cgCheckin"][data-kind="consult"]');
       await d.click("#ckGo");
       assert.equal((await admin.from("coach_checkins").select("id").eq("kind", "consult")).data.length, 0, "needed questions first");
@@ -2009,11 +2021,13 @@ try {
       await a.keyboard.press("Escape");
       // a habit that ticks itself
       await a.click('[data-act="ccTab"][data-t="habits"]');
-      await a.click('[data-act="coList"][data-k="habits"]');
-      await a.fill("#clT", "");
-      await a.click('[data-act="coHabitAdd"]:has-text("Hit your protein target")');
-      await a.click('[data-act="coHabitAdd"]:has-text("Weigh in")');
-      await a.click('[data-act="coListSave"]');
+      await a.click('#cvHab [data-act="coHabits"]');
+      while (await a.locator('[data-act="hbDel"]').count()) await a.click('[data-act="hbDel"] >> nth=0');
+      await a.click('[data-act="hbNew"][data-n="Hit your protein target"]');
+      await a.click('[data-act="hbDone"]');
+      await a.click('[data-act="hbNew"][data-n="Weigh in"]');
+      await a.click('[data-act="hbDone"]');
+      await a.click('[data-act="hbSave"]');
       await until("the habits on the server, each knowing it ticks itself", async () => {
         const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
         const h = ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data.habits;
@@ -2031,8 +2045,9 @@ try {
       const home = await text(d, "#main");
       assert.match(home, /From your coach, Coach Ann \| Your \d weeks[\s\S]*Weight \| 86\.6 kg to 86 kg \(-0\.6 kg\)[\s\S]*Three steady weeks\. Proud of the consistency\./);
       // the weigh-in habit is already done today (Dee weighed in), and says it ticks itself
-      assert.match(home, /Habits[\s\S]*Weigh in \| Ticks itself · \d days? this week/);
-      assert.equal(await d.getAttribute('[data-act="habitTick"]:has-text("Weigh in")', "aria-pressed"), "true");
+      const weigh = '#todo [data-act="hbTick"]:has-text("Weigh in")';
+      assert.match(await d.textContent(weigh), /Weigh in\s*Ticks itself/);
+      assert.equal(await d.getAttribute(weigh, "aria-pressed"), "true");
       await shot(d, "client-report");
       await d.click('[data-act="reportSeen"]');
       assert.equal(await d.locator("#reportCard").count(), 0);
@@ -2099,7 +2114,7 @@ try {
       await a.click("#coHold");
       await until("the programme running again", async () => ((await assign()).hold || {}).on === false);
       await d.reload();
-      await d.waitForSelector('[data-act="habitTick"]', { timeout: 25000 });
+      await d.waitForSelector('#todo [data-act="hbTick"]', { timeout: 25000, state: "attached" });
       assert.equal(await d.locator("#holdStrip").count(), 0);
       // the days of the week to train on: suggested by the coach, set only if the client says so
       await a.click('#cgDays [data-act="coDays"]');

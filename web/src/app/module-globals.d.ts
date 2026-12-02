@@ -28,6 +28,7 @@ import * as m25 from './formdraft.js';
 import * as m26 from './usage.js';
 import * as m27 from './bell.js';
 import * as m28 from './migrate.js';
+import * as m29 from './habits.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -213,4 +214,26 @@ declare global {
   const cleanProgramme: typeof m28.cleanProgramme;
   const checkTargets: typeof m28.checkTargets;
   const readTargets: typeof m28.readTargets;
+  const addKey: typeof m29.addKey;
+  const weekdayOf: typeof m29.weekdayOf;
+  const DAY_SHORT: typeof m29.DAY_SHORT;
+  const LENGTHS: typeof m29.LENGTHS;
+  const MILESTONES: typeof m29.MILESTONES;
+  const isMilestone: typeof m29.isMilestone;
+  const isBig: typeof m29.isBig;
+  const WIN_RUNS: typeof m29.WIN_RUNS;
+  const runWords: typeof m29.runWords;
+  const cleanHabit: typeof m29.cleanHabit;
+  const isDue: typeof m29.isDue;
+  const daysLabel: typeof m29.daysLabel;
+  const endOf: typeof m29.endOf;
+  const runOf: typeof m29.runOf;
+  const bestRun: typeof m29.bestRun;
+  const missedOf: typeof m29.missedOf;
+  const countBetween: typeof m29.countBetween;
+  const isOver: typeof m29.isOver;
+  const perHabit: typeof m29.perHabit;
+  const putIn: typeof m29.putIn;
+  const endIn: typeof m29.endIn;
+  const markDone: typeof m29.markDone;
 }

@@ -112,54 +112,6 @@ A.myGoalDel = ({ id }) => {
 
 /* ---------- habits of your own: some tick themselves ---------- */
 const myHabits = () => (mineOn() ? P.habits || [] : []);
-function myHabitsCard() {
-  const hs = myHabits();
-  if (!hs.length || S.date > today()) return '';
-  const d = day(),
-    done = d.hb || {},
-    wk = Array.from({ length: 7 }, (x, i) => S.days[addDays(ckWeek(), i)]).filter(Boolean);
-  return `<section class="card stack" id="myHabits"><div class="between"><h2>Habits</h2><button class="link" data-act="myHabitsEdit">Change</button></div>${hs
-    .map(h => {
-      const n = wk.filter(x => habitDone(h, x)).length,
-        on = habitDone(h, d);
-      return `<button class="chk" data-act="myHabitTick" data-id="${h.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tb">${on && h.auto && !done[h.id] ? ic('check') : ''}</span><span>${esc(h.n)}<small class="muted" style="display:block;font-weight:400">${h.auto ? 'Ticks itself · ' : ''}${n} day${n === 1 ? '' : 's'} this week</small></span></button>`;
-    })
-    .join('')}</section>`;
-}
-A.myHabitTick = async ({ id }) => {
-  const d = await loadDay(S.date),
-    h = myHabits().find(x => x.id === id);
-  if (!h) return;
-  if (h.auto && !(d.hb || {})[id])
-    return toast(habitDone(h, d) ? 'Done already: this one ticks itself.' : 'This one ticks itself when you do it.');
-  d.hb = { ...(d.hb || {}) };
-  if (d.hb[id]) delete d.hb[id];
-  else d.hb[id] = 1;
-  commitDay(d);
-  render();
-};
-A.myHabitsEdit = () =>
-  openSheet(
-    `${sh('Your habits')}<div class="sheet-b"><label class="f">One habit on each line<textarea class="inp" id="mhT" rows="6" maxlength="800" placeholder="Walk after dinner">${esc((P.habits || []).map(h => h.n).join('\n'))}</textarea></label><div><div class="tiny muted" style="margin-bottom:6px">These tick themselves from what Ember already records. Tap to add one, and change the number if you like.</div><div class="chips">${HABIT_AUTO.map(h => `<button class="chip-b" data-act="myHabitAdd">${h[2]}</button>`).join('')}</div></div><p class="tiny muted">Small things to tick off each day, shown on Today. Leave it empty to have none.</p></div><div class="sheet-f"><button class="btn" data-act="myHabitsSave">Save</button></div>`,
-    true,
-  );
-A.myHabitAdd = (_, el) => {
-  const box = $('#mhT');
-  box.value = (box.value.trim() ? box.value.replace(/\s*$/, '\n') : '') + el.textContent;
-};
-A.myHabitsSave = () => {
-  P.habits = ($('#mhT').value || '')
-    .split('\n')
-    .map(l => l.trim().slice(0, 80))
-    .filter(Boolean)
-    .slice(0, 8)
-    .map(n => ({ id: 'm' + hashStr(n), n, ...habitKind(n) }));
-  saveProfile();
-  closeSheet();
-  render();
-  toast(P.habits.length ? 'Saved. They are on Today.' : 'Removed.');
-};
-
 /* ---------- how you feel, a line over the weeks ---------- */
 function myPulseCard(D) {
   const on = !!P.pulseSelf,

@@ -220,6 +220,20 @@ function coQueue() {
         go: 'Open',
         act: `data-act="coClientAt" data-id="${c.id}" data-t="food"`,
       });
+    // a habit the coach set, missed three practise days running
+    const hs = c.kind === 'live' && c.link ? hbSlipping(c) : null;
+    if (hs)
+      add({
+        id: 'hbm:' + c.id + ':' + hs.h.id + ':' + ckWeek(),
+        pri: 35,
+        c,
+        tone: 'gold',
+        what: 'A habit has slipped',
+        why: hs.h.n + ': missed the last ' + hs.x.m + ' practise days',
+        go: 'Open',
+        act: `data-act="coClientAt" data-id="${c.id}" data-t="habits"`,
+        alt: `<button class="btn sm ghost opt" data-act="cqNudge" data-id="${c.id}" data-k="flag">Message</button>`,
+      });
     // 5. a programme or a phase about to end
     const st = c.st || {};
     if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)
@@ -306,6 +320,13 @@ function coWins() {
         'pr:' + pr.d,
         pr.s.replace(/^Finished /, ''),
         `Saw the record${/2|3|4/.test(pr.s) ? 's' : ''} in your session, ${first}. That is real progress.`,
+      );
+    // a run of days on a habit the coach set
+    for (const { x, h } of c.kind === 'live' && c.link ? hbWins(c) : [])
+      add(
+        'hb:' + h.id + ':' + x.r,
+        h.n + ': ' + runWords(x.r).toLowerCase(),
+        `${runWords(x.r)} on ${h.n.charAt(0).toLowerCase() + h.n.slice(1)}, ${first}. That is how habits stick.`,
       );
     if (STREAK_MARKS.includes(st.streak))
       add(
