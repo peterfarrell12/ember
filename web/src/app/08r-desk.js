@@ -220,6 +220,8 @@ function coQueue() {
         go: 'Open',
         act: `data-act="coClientAt" data-id="${c.id}" data-t="food"`,
       });
+    // a package they have fallen behind on
+    for (const q of pkgQueue(c)) add(q);
     // 5. a programme or a phase about to end
     const st = c.st || {};
     if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)
@@ -715,6 +717,7 @@ const CK_GO = [
   ['library', 'Library', 'book'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
+  ['pkgs', 'Packages', 'cal'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'menu'],
@@ -727,6 +730,8 @@ const CK_DO = [
   ['coVault', 'Vault', 'db'],
   ['ktNewRecipe', 'Write a recipe', 'fork'],
   ['ktUpload', 'Upload a file', 'upload'],
+  ['pkgNew', 'Build a package', 'cal'],
+  ['vidUpload', 'Upload a video', 'upload'],
   ['cgPage', 'Your page', 'flag'],
   ['pbOpen', 'Build a programme by body part', 'bolt'],
   ['exLibrary', 'Exercise library', 'search'],
@@ -771,13 +776,14 @@ function ckFind(q) {
     for (const [tab, l, icon] of CK_GO)
       if (
         (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || !['inbox', 'vault', 'casts', 'recipes'].includes(tab))
+        (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs'].includes(tab))
       )
         out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
     for (const [act, l, icon] of CK_DO)
       if (
         (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots)$/.test(act))
+        (coachingOn() ||
+          !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload)$/.test(act))
       )
         out.push({ icon, t: l, s: 'Do', act, d: {} });
     // what the coach wrote: notes, and what was said in a conversation

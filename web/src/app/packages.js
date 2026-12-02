@@ -13,7 +13,7 @@
 /** @typedef {'lesson' | 'habit' | 'form' | 'note'} StepKind */
 /**
  * @typedef {{ id: string, d: number, k: StepKind, iid?: string, t?: string, why?: string, len?: number,
- *   fid?: string }} Step
+ *   fid?: string, qs?: any[] }} Step
  * id: short and stable; d: the day in the package, 0 is the first; iid: the library item a lesson opens;
  * t: the words of a habit, a form's title or a note; len: how many days a habit runs; fid: the coach's form.
  */
@@ -70,6 +70,8 @@ export function pkgClean(/** @type {any} */ b) {
       o.fid = str(s.fid, 40);
       o.t = str(s.t, 80);
       if (!o.fid) continue;
+      // the questions travel with the step, as they were when the package was saved
+      if (Array.isArray(s.qs)) o.qs = s.qs.slice(0, 30);
     } else {
       o.t = str(s.t, s.k === 'note' ? 400 : 80).trim();
       if (!o.t) continue;
@@ -133,8 +135,12 @@ export function pkgSteps(/** @type {PkgRun} */ run, /** @type {string} */ today)
  * @returns {{ kind: StepKind, title: string, done: boolean, open: boolean, late: boolean, pkg: string,
  *   pkgName: string, step: string, id: string, act: string, date: string }[]}
  */
-export function pkgOn(/** @type {PkgRun[]} */ runs, /** @type {string} */ k, /** @type {string} */ today,
-  /** @type {(iid: string) => string} */ titleOf = () => '') {
+export function pkgOn(
+  /** @type {PkgRun[]} */ runs,
+  /** @type {string} */ k,
+  /** @type {string} */ today,
+  /** @type {(iid: string) => string} */ titleOf = () => '',
+) {
   const out = [];
   for (const run of runs || [])
     for (const x of pkgSteps(run, today)) {

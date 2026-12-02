@@ -15,14 +15,16 @@
    - A form in a package is answered as a form of its own kind ('pkg'), so it never replaces a check-in.
    - Nothing here is written to a client's diary, and nothing here goes to Ember AI.
    - Videos a coach uploads live in the private coach-videos bucket, opened by links that last six hours. */
-const PK = { ed: null, startFor: null, open: {} };
+const PKG = { ed: null, startFor: null, open: {} };
 const isPkg = it => it.kind === 'package';
 const pkgList = () => (LIB.items || []).filter(isPkg);
 /* what can be a lesson: anything in the vault, and a file or a video */
 const pkgCanLesson = it => !isPkg(it) && !isFood(it);
 const PK_ICON = { lesson: 'book', habit: 'check', form: 'edit', note: 'chat' };
 const PK_NAME = { lesson: 'Lesson', habit: 'Habit', form: 'Form', note: 'Note' };
-const pkgEveryWords = n => (n === 1 ? 'every day' : n === 7 ? 'once a week' : 'every ' + (n === 2 ? 'second' : 'third') + ' day');
+const pkgEveryWords = n =>
+  n === 1 ? 'every day' : n === 7 ? 'once a week' : 'every ' + (n === 2 ? 'second' : 'third') + ' day';
+const PK_EVERY_SHORT = { 1: 'Daily', 2: 'Every 2nd day', 3: 'Every 3rd day', 7: 'Weekly' };
 const pkgDayWord = d => 'Day ' + (d + 1);
 
 /* ---------- the coach: who is on a package, as runs the schedule understands ---------- */
@@ -78,8 +80,7 @@ function pkgSampleRun(c) {
     titles: Object.fromEntries(PK_SAMPLE_LESSONS.map((t, i) => ['sample' + i, 'Sample lesson: ' + t])),
   };
 }
-const pkgRunsOf = c =>
-  c && c.kind === 'sample' && guided() ? [pkgSampleRun(c)] : coachingOn() ? pkgRunsFor(c) : [];
+const pkgRunsOf = c => (c && c.kind === 'sample' && guided() ? [pkgSampleRun(c)] : coachingOn() ? pkgRunsFor(c) : []);
 const pkgTitles = run => iid => (run.titles && run.titles[iid]) || pkgTitleOf(iid);
 
 /* ---------- the coach: the Packages page ---------- */
@@ -102,13 +103,7 @@ function pkgPage() {
       len = pkgLength(b);
     return `<button class="lib-i" data-act="pkgEdit" data-id="${it.id}"><span class="av sm">${ic('cal')}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="small muted ell" style="display:block">${b.steps.length} step${b.steps.length === 1 ? '' : 's'} over ${len} day${len === 1 ? '' : 's'} · lessons ${pkgEveryWords(b.every)}</span></span><span class="lib-m"><span class="pill ${on.length ? '' : 'bad'}">${on.length ? on.length + ' on it' : 'Nobody on it'}</span>${behind ? `<span class="pill gold">${behind} behind</span>` : ''}</span></button>`;
   };
-  const courses = [
-    ...new Set(
-      (LIB.items || [])
-        .filter(it => COURSE_RE.test(it.folder || ''))
-        .map(it => it.folder),
-    ),
-  ];
+  const courses = [...new Set((LIB.items || []).filter(it => COURSE_RE.test(it.folder || '')).map(it => it.folder))];
   return `${libHead(
     'Packages',
     list.length
@@ -151,9 +146,9 @@ A.pkgFromCourse = ({ f }) => {
   });
 };
 function pkgEditor(it) {
-  PK.ed = { id: it.id, title: it.title, ...pkgClean(it.body) };
+  PKG.ed = { id: it.id, title: it.title, ...pkgClean(it.body) };
   // a form step keeps the questions it was saved with; the coach's own form, when it is there, is used again
-  PK.ed.steps = PK.ed.steps.map(s => ({ ...s }));
+  PKG.ed.steps = PKG.ed.steps.map(s => ({ ...s }));
   formsLoad().catch(() => {});
   const box = openSheet(
     `${sh(it.id ? 'Change the package' : 'New package')}<div class="sheet-b" id="pkB"></div>
@@ -165,13 +160,13 @@ function pkgEditor(it) {
 }
 /* keep what was typed before the editor is drawn again */
 function pkgKeep() {
-  const ed = PK.ed;
+  const ed = PKG.ed;
   if (!ed || !$('#pkT')) return;
   ed.title = ($('#pkT').value || '').trim().slice(0, 80);
   ed.about = ($('#pkA').value || '').trim().slice(0, 300);
 }
 function pkgDraw() {
-  const ed = PK.ed,
+  const ed = PKG.ed,
     b = $('#pkB');
   if (!ed || !b) return;
   const at = b.scrollTop,
@@ -200,8 +195,19 @@ function pkgDraw() {
   b.innerHTML = `<div class="stack">
     <label class="f">Name<input class="inp" id="pkT" maxlength="80" value="${esc(ed.title)}" autocomplete="off" placeholder="Ignite phase"></label>
     <label class="f">What it is, for your clients, optional<textarea class="inp" id="pkA" rows="2" maxlength="300" placeholder="Four weeks to build the habits that make the rest easy.">${esc(ed.about)}</textarea></label>
-    <div class="f">Lessons come<div class="chips">${PKG_EVERY.map(n => `<button class="chip-b" data-act="pkgEvery" data-n="${n}" aria-pressed="${ed.every === n}">${pkgEveryWords(n).replace(/^./, m => m.toUpperCase())}</button>`).join('')}</div>${lessons > 1 ? `<button class="link" data-act="pkgSpace" style="align-self:flex-start;margin-top:6px">Space the lessons ${pkgEveryWords(ed.every)} again</button>` : ''}</div>
-    <div class="f">The days<div class="pk-tl" aria-label="Each day of the package">${Array.from({ length: weeks }, (_, w) => `<div class="pk-wk"><span class="tiny muted">Week ${w + 1}</span><div class="pk-row">${cells.split('</span>').slice(w * 7, w * 7 + 7).join('</span>')}</span></div></div>`).join('')}</div>
+    <div class="f">Lessons come${segHtml(
+      'pkgEvery',
+      PKG_EVERY.map(n => [n, PK_EVERY_SHORT[n]]),
+      ed.every,
+    )}${lessons > 1 ? `<button class="link" data-act="pkgSpace" style="align-self:flex-start;margin-top:6px">Space the lessons ${pkgEveryWords(ed.every)} again</button>` : ''}</div>
+    <div class="f">The days<div class="pk-tl" aria-label="Each day of the package">${Array.from(
+      { length: weeks },
+      (_, w) =>
+        `<div class="pk-wk"><span class="tiny muted">Week ${w + 1}</span><div class="pk-row">${cells
+          .split('</span>')
+          .slice(w * 7, w * 7 + 7)
+          .join('</span>')}</span></div></div>`,
+    ).join('')}</div>
       <div class="row tiny muted pk-lg"><span><i class="lesson"></i>Lesson</span><span><i class="form"></i>Form</span><span><i class="note"></i>Note</span><span><u></u>Habit running</span></div></div>
     <div class="grp" style="margin-top:4px">Steps</div>
     ${
@@ -222,48 +228,49 @@ function pkgDraw() {
 }
 A.pkgEvery = ({ n }) => {
   pkgKeep();
-  PK.ed.every = +n;
-  PK.ed.steps = pkgSpread(
-    PK.ed.steps.slice().sort((x, y) => x.d - y.d),
-    PK.ed.every,
-    Math.min(...PK.ed.steps.filter(s => s.k === 'lesson').map(s => s.d), 0),
+  PKG.ed.every = +n;
+  PKG.ed.steps = pkgSpread(
+    PKG.ed.steps.slice().sort((x, y) => x.d - y.d),
+    PKG.ed.every,
+    Math.min(...PKG.ed.steps.filter(s => s.k === 'lesson').map(s => s.d), 0),
   );
   pkgDraw();
 };
-A.pkgSpace = () => A.pkgEvery({ n: PK.ed.every });
+SEG.pkgEvery = v => A.pkgEvery({ n: v });
+A.pkgSpace = () => A.pkgEvery({ n: PKG.ed.every });
 I.pkgDay = el => {
-  const s = PK.ed.steps.find(x => x.id === el.dataset.id),
+  const s = PKG.ed.steps.find(x => x.id === el.dataset.id),
     v = Math.round(num(el.value));
   if (!s || !(v >= 1)) return;
   s.d = clamp(v - 1, 0, PKG_MAX_DAY);
-  clearTimeout(PK.redraw);
-  PK.redraw = setTimeout(() => {
+  clearTimeout(PKG.redraw);
+  PKG.redraw = setTimeout(() => {
     pkgKeep();
     pkgDraw();
   }, 700); // drawn again once the typing stops, so the field keeps its focus while a number is typed
 };
 A.pkgStepDel = ({ id }) => {
   pkgKeep();
-  PK.ed.steps = PK.ed.steps.filter(s => s.id !== id);
+  PKG.ed.steps = PKG.ed.steps.filter(s => s.id !== id);
   pkgDraw();
 };
 const pkgNextLessonDay = () => {
-  const ls = PK.ed.steps.filter(s => s.k === 'lesson');
-  return ls.length ? Math.min(PKG_MAX_DAY, Math.max(...ls.map(s => s.d)) + PK.ed.every) : 0;
+  const ls = PKG.ed.steps.filter(s => s.k === 'lesson');
+  return ls.length ? Math.min(PKG_MAX_DAY, Math.max(...ls.map(s => s.d)) + PKG.ed.every) : 0;
 };
 function pkgAddStep(s) {
-  if (PK.ed.steps.length >= PKG_MAX_STEPS) return toast('A package holds up to ' + PKG_MAX_STEPS + ' steps.');
-  PK.ed.steps.push({ id: stepId(), ...s });
+  if (PKG.ed.steps.length >= PKG_MAX_STEPS) return toast('A package holds up to ' + PKG_MAX_STEPS + ' steps.');
+  PKG.ed.steps.push({ id: stepId(), ...s });
   pkgDraw();
 }
 /* lessons: tick the ones to add, in the order they should come */
 A.pkgAddLessons = () => {
   pkgKeep();
-  const have = new Set(PK.ed.steps.filter(s => s.k === 'lesson').map(s => s.iid)),
+  const have = new Set(PKG.ed.steps.filter(s => s.k === 'lesson').map(s => s.iid)),
     its = (LIB.items || []).filter(pkgCanLesson);
-  PK.pick = [];
+  PKG.pick = [];
   openSheet(
-    `${sh('Add lessons')}<div class="sheet-b"><p class="small muted">Tick them in the order they should come. Each is laid out ${pkgEveryWords(PK.ed.every)} after the last lesson.</p>
+    `${sh('Add lessons')}<div class="sheet-b"><p class="small muted">Tick them in the order they should come. Each is laid out ${pkgEveryWords(PKG.ed.every)} after the last lesson.</p>
     <button class="act" data-act="vidUpload" data-pk="1">${ic('upload')}<span>Upload a video<small>MP4 or MOV, up to 200 MB</small></span></button>
     ${
       its.length
@@ -279,11 +286,11 @@ A.pkgAddLessons = () => {
   );
 };
 A.pkgPick = ({ id }, el) => {
-  const i = PK.pick.indexOf(id);
-  if (i >= 0) PK.pick.splice(i, 1);
-  else PK.pick.push(id);
+  const i = PKG.pick.indexOf(id);
+  if (i >= 0) PKG.pick.splice(i, 1);
+  else PKG.pick.push(id);
   el.setAttribute('aria-pressed', String(i < 0));
-  PK.pick.forEach((x, n) => {
+  PKG.pick.forEach((x, n) => {
     const p = $('#pkN' + x);
     if (p) {
       p.hidden = false;
@@ -294,11 +301,11 @@ A.pkgPick = ({ id }, el) => {
 };
 A.pkgPickDone = () => {
   closeSheet();
-  for (const iid of PK.pick) {
-    if (PK.ed.steps.length >= PKG_MAX_STEPS) break;
-    PK.ed.steps.push({ id: stepId(), d: pkgNextLessonDay(), k: 'lesson', iid });
+  for (const iid of PKG.pick) {
+    if (PKG.ed.steps.length >= PKG_MAX_STEPS) break;
+    PKG.ed.steps.push({ id: stepId(), d: pkgNextLessonDay(), k: 'lesson', iid });
   }
-  PK.pick = [];
+  PKG.pick = [];
   pkgDraw();
 };
 A.pkgAddHabit = () => {
@@ -330,7 +337,7 @@ A.pkgAddForm = async () => {
     starters = Object.entries(FORM_STARTERS);
   openSheet(
     `${sh('A form')}<div class="sheet-b"><label class="f">Which form<select class="inp" id="pfF">${forms.map(f => `<option value="${f.id}">${esc(f.title)}</option>`).join('')}${starters.map(([k, f]) => `<option value="starter:${k}">Ember's starter: ${esc(f.title)}</option>`).join('')}</select></label>
-    <label class="f">On day<input class="inp tn" id="pfD" type="number" inputmode="numeric" min="1" value="${Math.max(1, pkgLength({ steps: PK.ed.steps }))}"></label>
+    <label class="f">On day<input class="inp tn" id="pfD" type="number" inputmode="numeric" min="1" value="${Math.max(1, pkgLength({ steps: PKG.ed.steps }))}"></label>
     <p class="tiny muted">The questions go with the package as they are now. Answers come to you like a check-in, and never take the place of one. Make your own forms under Forms.</p></div>
     <div class="sheet-f"><button class="btn" data-act="pkgFormAdd">Add it</button></div>`,
   );
@@ -339,7 +346,7 @@ A.pkgFormAdd = () => {
   const v = $('#pfF').value,
     f = v.startsWith('starter:') ? FORM_STARTERS[v.slice(8)] : (FORMS || []).find(x => x.id === v);
   if (!f) return toast('Pick a form.');
-  if (PK.ed.steps.filter(s => s.k === 'form').length >= 4) return toast('A package holds up to four forms.');
+  if (PKG.ed.steps.filter(s => s.k === 'form').length >= 4) return toast('A package holds up to four forms.');
   closeSheet();
   pkgAddStep({
     d: clamp(Math.round(num($('#pfD') ? $('#pfD').value : 1)) - 1 || 0, 0, PKG_MAX_DAY),
@@ -353,7 +360,7 @@ A.pkgAddNote = () => {
   pkgKeep();
   openSheet(
     `${sh('A note')}<div class="sheet-b"><label class="f">What it says<textarea class="inp" id="pnT" rows="4" maxlength="400" placeholder="Halfway there. Look how far you have come."></textarea></label>
-    <label class="f">On day<input class="inp tn" id="pnD" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.ceil(pkgLength({ steps: PK.ed.steps }) / 2))}"></label></div>
+    <label class="f">On day<input class="inp tn" id="pnD" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.ceil(pkgLength({ steps: PKG.ed.steps }) / 2))}"></label></div>
     <div class="sheet-f"><button class="btn" data-act="pkgNoteAdd">Add it</button></div>`,
   );
 };
@@ -376,7 +383,7 @@ function pkgBodyOf(ed) {
 }
 A.pkgSave = async () => {
   pkgKeep();
-  const ed = PK.ed;
+  const ed = PKG.ed;
   if (!ed.title) return toast('Give the package a name.');
   if (!ed.steps.length) return toast('Add at least one step.');
   const body = pkgBodyOf(ed);
@@ -389,8 +396,7 @@ A.pkgSave = async () => {
     let id = ed.id;
     if (id) await api.itemSet(id, { title: row.title, body });
     else
-      id = (await api.itemsAdd([{ ...row, pos: (LIB.items || []).reduce((m, x) => Math.max(m, x.pos), 0) + 1 }]))[0]
-        .id;
+      id = (await api.itemsAdd([{ ...row, pos: (LIB.items || []).reduce((m, x) => Math.max(m, x.pos), 0) + 1 }]))[0].id;
     // clients already on it get any lesson that is new to them
     const links = LIB.sends.filter(s => s.item_id === id && s.direct).map(s => s.link_id);
     if (links.length) await pkgSendLessons(body, links);
@@ -399,7 +405,7 @@ A.pkgSave = async () => {
     render();
     if (!ed.id) {
       toast('Saved. Now start it for a client.', 'good', { label: 'Start it', act: 'pkgStartFor' });
-      PK.last = id;
+      PKG.last = id;
     } else toast(links.length ? 'Saved. Everyone on it sees the change from now on.' : 'Saved.', 'good');
   } catch (e) {
     go.disabled = false;
@@ -407,7 +413,7 @@ A.pkgSave = async () => {
   }
 };
 A.pkgDel = async () => {
-  const id = PK.ed && PK.ed.id;
+  const id = PKG.ed && PKG.ed.id;
   if (!id) return;
   if (!$('#pkGo').dataset.sure) {
     $('#pkGo').dataset.sure = '1';
@@ -428,7 +434,13 @@ A.pkgDel = async () => {
 };
 /* the lessons in a package go to the clients on it, so they can open them on the day */
 async function pkgSendLessons(body, links) {
-  const iids = [...new Set(pkgClean(body).steps.filter(s => s.k === 'lesson').map(s => s.iid))];
+  const iids = [
+    ...new Set(
+      pkgClean(body)
+        .steps.filter(s => s.k === 'lesson')
+        .map(s => s.iid),
+    ),
+  ];
   await ktSpread(iids, { all: false, tags: [], ids: links });
 }
 
@@ -457,12 +469,17 @@ function pkgWhere(r, p) {
   return pkgDayWord(p.day) + ' of ' + p.len + ' · ' + p.done + ' of ' + p.of + ' done' + (p.paused ? ' · paused' : '');
 }
 A.pkgStartFor = ({ id, c, date } = {}) => {
-  id = id || (PK.ed && PK.ed.id) || PK.last;
+  id = id || (PKG.ed && PKG.ed.id) || PKG.last;
   const it = pkgList().find(x => x.id === id);
   if (!it) {
     // from a client's page or a calendar day: choose the package first
     const list = pkgList();
-    if (!list.length) return toast('Make a package first, under Library, Packages.', '', { label: 'Packages', act: 'tab', data: { tab: 'pkgs' } });
+    if (!list.length)
+      return toast('Make a package first, under Library, Packages.', '', {
+        label: 'Packages',
+        act: 'tab',
+        data: { tab: 'pkgs' },
+      });
     return openSheet(
       `${sh('Start a package')}<div class="sheet-b">${list.map(p => `<button class="act" data-act="pkgStartFor" data-id="${p.id}" data-c="${esc(c || '')}" data-date="${esc(date || '')}">${ic('cal')}<span>${esc(p.title)}<small>${pkgClean(p.body).steps.length} steps over ${pkgLength(p.body)} days</small></span></button>`).join('')}</div>`,
     );
@@ -470,7 +487,7 @@ A.pkgStartFor = ({ id, c, date } = {}) => {
   const cs = libClients(),
     on = new Set(LIB.sends.filter(s => s.item_id === id && s.direct).map(s => s.link_id)),
     pre = c ? getClient(c) : null;
-  PK.startFor = { id, links: pre && pre.link && !on.has(pre.link) ? [pre.link] : [] };
+  PKG.startFor = { id, links: pre && pre.link && !on.has(pre.link) ? [pre.link] : [] };
   if (sheets.length && $('#pkSt')) closeSheet();
   openSheet(
     `${sh('Start ' + it.title)}<div class="sheet-b" id="pkSt"><label class="f">From<input class="inp" type="date" id="pkD" value="${esc(isDay(date) && date >= today() ? date : addDays(today(), 1))}" min="${addDays(today(), -30)}"></label>
@@ -478,7 +495,7 @@ A.pkgStartFor = ({ id, c, date } = {}) => {
       cs
         .map(
           x =>
-            `<button class="chk" data-act="pkgStartPick" data-l="${x.link}" aria-pressed="${PK.startFor.links.includes(x.link)}" ${on.has(x.link) ? 'disabled' : ''}><span class="tb"></span><span>${esc(x.name)}${on.has(x.link) ? '<small class="muted" style="display:block;font-weight:400">On it already</small>' : ''}</span></button>`,
+            `<button class="chk" data-act="pkgStartPick" data-l="${x.link}" aria-pressed="${PKG.startFor.links.includes(x.link)}" ${on.has(x.link) ? 'disabled' : ''}><span class="tb"></span><span>${esc(x.name)}${on.has(x.link) ? '<small class="muted" style="display:block;font-weight:400">On it already</small>' : ''}</span></button>`,
         )
         .join('') || '<p class="small muted">No clients with their own account yet.</p>'
     }</div></div>
@@ -487,14 +504,14 @@ A.pkgStartFor = ({ id, c, date } = {}) => {
   );
 };
 A.pkgStartPick = ({ l }, el) => {
-  const ls = PK.startFor.links,
+  const ls = PKG.startFor.links,
     i = ls.indexOf(l);
   if (i >= 0) ls.splice(i, 1);
   else ls.push(l);
   el.setAttribute('aria-pressed', String(i < 0));
 };
 A.pkgStartGo = async () => {
-  const st = PK.startFor,
+  const st = PKG.startFor,
     it = pkgList().find(x => x.id === st.id),
     start = ($('#pkD').value || '').trim();
   if (!it) return;
@@ -511,10 +528,7 @@ A.pkgStartGo = async () => {
     if ($('#pkB')) pkgDraw();
     else if ($('#ccBody')) renderClient();
     else render();
-    toast(
-      `Started for ${n} client${n === 1 ? '' : 's'} from ${start === today() ? 'today' : inDate(start)}.`,
-      'good',
-    );
+    toast(`Started for ${n} client${n === 1 ? '' : 's'} from ${start === today() ? 'today' : inDate(start)}.`, 'good');
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));
@@ -525,7 +539,7 @@ A.pkgClientMenu = ({ id, c }) => {
   const cl = getClient(c),
     r = cl && pkgRunsFor(cl).find(x => x.id === id);
   if (!r) return;
-  PK.cm = { id, c };
+  PKG.cm = { id, c };
   const p = pkgProgress(r, today());
   openSheet(
     `${sh(cl.name + ': ' + r.title)}<div class="sheet-b"><p class="small">${esc(pkgWhere(r, p))}${p.late ? '. ' + p.late + ' past their day and not marked done.' : '.'}</p>
@@ -536,7 +550,7 @@ A.pkgClientMenu = ({ id, c }) => {
   );
 };
 async function pkgDates(patch, msg) {
-  const { id, c } = PK.cm,
+  const { id, c } = PKG.cm,
     cl = getClient(c);
   try {
     await (await cgApi()).pkgDates(id, cl.link, patch);
@@ -556,16 +570,19 @@ A.pkgMove = () => {
   pkgDates({ start_on: v }, 'Day 1 is now ' + inDate(v) + '.');
 };
 A.pkgPause = ({ on }) => {
-  const { id, c } = PK.cm,
+  const { id, c } = PKG.cm,
     r = pkgRunsFor(getClient(c)).find(x => x.id === id);
   if (!r) return;
   if (on) return pkgDates({ paused_on: today() }, 'Paused. Nothing new arrives until you resume it.');
   // resuming: the days on pause are added to the start, so they pick up on the day they were on
   const gap = Math.max(0, dayDiff(r.paused, today()));
-  pkgDates({ start_on: dayAdd(r.start, gap), paused_on: null }, 'Resumed from ' + pkgDayWord(pkgDayNow(r, today())) + '.');
+  pkgDates(
+    { start_on: dayAdd(r.start, gap), paused_on: null },
+    'Resumed from ' + pkgDayWord(pkgDayNow(r, today())) + '.',
+  );
 };
 A.pkgStop = async () => {
-  const { id, c } = PK.cm,
+  const { id, c } = PKG.cm,
     cl = getClient(c);
   if (!$('#pkStop').dataset.sure) {
     $('#pkStop').dataset.sure = '1';
@@ -587,11 +604,14 @@ A.pkgStop = async () => {
   }
 };
 A.pkgNudgeIt = () => {
-  const { id, c } = PK.cm,
+  const { id, c } = PKG.cm,
     cl = getClient(c),
     it = pkgList().find(x => x.id === id);
   closeAll();
-  chatWith(cl.id, `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Today.`);
+  chatWith(
+    cl.id,
+    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Today.`,
+  );
 };
 
 /* ---------- the coach: a client's packages, on their page ---------- */
@@ -661,15 +681,21 @@ function pkgMine() {
   const done = P.pkgDone || {};
   return (CG.lib || [])
     .filter(it => isPkg(it) && isDay(it.start))
-    .map(it => ({ id: it.id, title: it.title, body: it.body, start: it.start, paused: it.paused || null, done: done[it.id] || {} }));
+    .map(it => ({
+      id: it.id,
+      title: it.title,
+      body: it.body,
+      start: it.start,
+      paused: it.paused || null,
+      done: done[it.id] || {},
+    }));
 }
 /* the lessons of a package that have not reached their day: kept out of the library until then */
 function pkgHidden() {
   const hide = new Set(),
     shown = new Set();
   for (const r of pkgMine())
-    for (const x of pkgSteps(r, today()))
-      if (x.step.k === 'lesson') (x.open ? shown : hide).add(x.step.iid);
+    for (const x of pkgSteps(r, today())) if (x.step.k === 'lesson') (x.open ? shown : hide).add(x.step.iid);
   for (const id of shown) hide.delete(id);
   return hide;
 }
@@ -682,7 +708,7 @@ function pkgSpaceHtml() {
     .map(r => {
       const p = pkgProgress(r, today()),
         all = pkgSteps(r, today()).filter(x => x.step.k !== 'habit'),
-        full = PK.open[r.id],
+        full = PKG.open[r.id],
         todayK = today(),
         // what is shown when folded: what is open and not done, the last two done, and the next two to come
         keep = full
@@ -695,7 +721,14 @@ function pkgSpaceHtml() {
             ),
         row = x => {
           const s = x.step,
-            t = s.k === 'lesson' ? pkgTitleOf(s.iid) || 'Lesson' : s.k === 'form' ? s.t || 'A form' : s.k === 'note' ? 'A note from your coach' : s.t;
+            t =
+              s.k === 'lesson'
+                ? pkgTitleOf(s.iid) || 'Lesson'
+                : s.k === 'form'
+                  ? s.t || 'A form'
+                  : s.k === 'note'
+                    ? 'A note from your coach'
+                    : s.t;
           return `<div class="entry pk-step ${x.open ? '' : 'wait'}" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px"><button class="tick sm" data-act="pkgDone" data-pkg="${r.id}" data-step="${s.id}" aria-pressed="${x.done}" aria-label="${pkgDoneWord(s.k)}" ${x.open ? '' : 'disabled'}>${ic('check')}</button><span style="min-width:0"><b style="display:block">${esc(t)}</b><small class="muted">${x.date === todayK ? 'Today' : x.open ? inDate(x.date).replace(/^./, m => m.toUpperCase()) : 'Opens ' + inDate(x.date)} · ${PK_NAME[s.k]}</small></span>${x.open ? `<button class="btn sm ghost" data-act="pkgStep" data-pkg="${r.id}" data-step="${s.id}">Open</button>` : '<span></span>'}</div>`;
         };
       return `<div class="grp between"><span>${esc(r.title)}</span><span class="tn">${esc(p.started ? (p.ended ? 'All days open' : pkgDayWord(p.day) + ' of ' + p.len) : 'Starts ' + inDate(r.start))}</span></div>${
@@ -705,7 +738,7 @@ function pkgSpaceHtml() {
     .join('');
 }
 A.pkgAll = ({ pkg }) => {
-  PK.open[pkg] = !PK.open[pkg];
+  PKG.open[pkg] = !PKG.open[pkg];
   coachSpaceRedraw();
 };
 /* Today: what the coach's packages hold for today, and anything to catch up on */
@@ -833,7 +866,10 @@ A.pkgDone = ({ pkg, step, close }) => {
   pkgRedraw();
   if (!x.done) {
     const p = pkgProgress({ ...r, done: (P.pkgDone || {})[pkg] || {} }, today());
-    toast(p.of && p.done === p.of ? 'All of ' + r.title + ' done. Your coach can see it.' : pkgDoneWord(x.step.k) + '.', 'good');
+    toast(
+      p.of && p.done === p.of ? 'All of ' + r.title + ' done. Your coach can see it.' : pkgDoneWord(x.step.k) + '.',
+      'good',
+    );
   }
 };
 /* a form on its day: the same sheet as any form from the coach, answered as a form of the package */
@@ -877,10 +913,15 @@ A.vidUpload = async ({ pk } = {}) => {
   if (file.size > VID_MAX)
     return toast('That video is over 200 MB. Export it at 720p, or share it as a link in the vault.');
   if (pk) closeSheet(); // the list of lessons; the package editor stays open beneath
-  PK.vid = { file, secs: await vidLength(file), pk: !!pk };
+  PKG.vid = { file, secs: await vidLength(file), pk: !!pk };
   openSheet(
-    `${sh('Upload a video')}<div class="sheet-b"><div class="row" style="gap:12px;align-items:center"><span class="av sm">${ic('play')}</span><div style="min-width:0"><b class="ell" style="display:block">${esc(file.name)}</b><span class="small muted">${ktSize(file.size)}${PK.vid.secs ? ' · ' + vidMins(PK.vid.secs) : ''}</span></div></div>
-    <label class="f">Title<input class="inp" id="viT" maxlength="80" autocomplete="off" value="${esc(file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').slice(0, 80))}"></label>
+    `${sh('Upload a video')}<div class="sheet-b"><div class="row" style="gap:12px;align-items:center"><span class="av sm">${ic('play')}</span><div style="min-width:0"><b class="ell" style="display:block">${esc(file.name)}</b><span class="small muted">${ktSize(file.size)}${PKG.vid.secs ? ' · ' + vidMins(PKG.vid.secs) : ''}</span></div></div>
+    <label class="f">Title<input class="inp" id="viT" maxlength="80" autocomplete="off" value="${esc(
+      file.name
+        .replace(/\.[a-z0-9]+$/i, '')
+        .replace(/[_-]+/g, ' ')
+        .slice(0, 80),
+    )}"></label>
     <label class="f">A line about it, optional<input class="inp" id="viN" maxlength="200" placeholder="Six minutes. Watch it before your first session."></label>
     <label class="f">Folder, optional<input class="inp" id="viF" maxlength="40" placeholder="Mindset"></label>
     <p class="tiny muted">${pk ? 'It goes into this package and your vault. Clients on the package get it on its day.' : 'It goes into your vault, sent to nobody yet. Put it in a package, or send it from the vault.'} Only you and the clients it is sent to can play it, through a link that lasts a few hours. Upload only what you have the right to share.</p></div>
@@ -889,7 +930,7 @@ A.vidUpload = async ({ pk } = {}) => {
   );
 };
 A.vidSave = async () => {
-  const v = PK.vid,
+  const v = PKG.vid,
     title = ($('#viT').value || '').trim().slice(0, 80);
   if (!v) return;
   if (!title) return toast('Give it a title.');
@@ -919,10 +960,10 @@ A.vidSave = async () => {
       },
     ]);
     await libRefresh();
-    PK.vid = null;
+    PKG.vid = null;
     closeSheet();
-    if (v.pk && PK.ed && $('#pkB')) {
-      PK.ed.steps.push({ id: stepId(), d: pkgNextLessonDay(), k: 'lesson', iid: it.id });
+    if (v.pk && PKG.ed && $('#pkB')) {
+      PKG.ed.steps.push({ id: stepId(), d: pkgNextLessonDay(), k: 'lesson', iid: it.id });
       pkgDraw();
     } else render();
     toast('Uploaded.', 'good');
@@ -942,7 +983,7 @@ A.vidSave = async () => {
 };
 /* the coach: a video in the vault, to change its words or delete it with its file */
 function vidEditor(it) {
-  PK.vEd = it;
+  PKG.vEd = it;
   const b = it.body || {};
   openSheet(
     `${sh('The video')}<div class="sheet-b"><label class="f">Title<input class="inp" id="viT" maxlength="80" value="${esc(it.title)}"></label>
@@ -955,11 +996,13 @@ function vidEditor(it) {
   );
 }
 A.vidKeep = async () => {
-  const it = PK.vEd,
+  const it = PKG.vEd,
     title = ($('#viT').value || '').trim().slice(0, 80);
   if (!title) return toast('Give it a title.');
   try {
-    await (await cgApi()).itemSet(it.id, {
+    await (
+      await cgApi()
+    ).itemSet(it.id, {
       title,
       folder: ($('#viF').value || '').trim().slice(0, 40),
       body: { ...it.body, note: ($('#viN').value || '').trim().slice(0, 200) },
@@ -973,7 +1016,7 @@ A.vidKeep = async () => {
   }
 };
 A.vidDel = async () => {
-  const it = PK.vEd;
+  const it = PKG.vEd;
   if (!$('#viDel').dataset.sure) {
     $('#viDel').dataset.sure = '1';
     return toast('This removes the video for your clients too, and from any package.', '', {
@@ -1016,6 +1059,5 @@ async function vidOpen(it, from) {
     ? `<video class="vid" controls playsinline preload="metadata" src="${esc(url)}"></video>${b.note ? `<p class="small">${esc(b.note)}</p>` : ''}<p class="tiny muted">${b.secs ? vidMins(b.secs) + '. ' : ''}${coach ? 'As your clients see it.' : 'From ' + esc(CG.coach.coach_name) + '. General guidance, not medical advice.'}</p>`
     : `<p class="empty">That video could not be played. ${coach ? 'Check your connection and try again.' : 'It may have been taken back. Ask ' + esc(CG.coach.coach_name) + '.'}</p>`;
   const v = /** @type {HTMLVideoElement} */ (box.querySelector('video'));
-  if (v && !coach && !from)
-    v.addEventListener('ended', () => libMark(it.id, true), { once: true }); // watched to the end: finished
+  if (v && !coach && !from) v.addEventListener('ended', () => libMark(it.id, true), { once: true }); // watched to the end: finished
 }

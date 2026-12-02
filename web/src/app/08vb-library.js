@@ -13,6 +13,8 @@ const LIB_KINDS = {
   guide: ['book', 'A guide', 'Written here, with headings and lists'],
   list: ['check', 'A checklist', 'Lines for the client to tick off'],
   file: ['upload', 'A file', 'A PDF or a picture you upload, up to 25 MB'],
+  video: ['play', 'A video', 'One you upload, up to 200 MB'],
+  package: ['cal', 'A package', ''], // under Packages (08vl-packages.js)
   // these three live under Recipes and menus (08vd-recipes.js); they are here so anything can draw their icon
   recipe: ['fork', 'A recipe', ''],
   book: ['book', 'A recipe book', ''],
@@ -50,7 +52,8 @@ async function libLoad(force) {
     LIB.items = LIB.items || [];
   }
   LIB.busy = false;
-  if (isCoach() && ['vault', 'casts', 'recipes'].includes(S.tab) && !sheets.length) render();
+  if (isCoach() && ['vault', 'casts', 'recipes', 'pkgs'].includes(S.tab) && !sheets.length) render();
+  else if (isCoach() && $('#ccBody')) renderClient(); // a client's page shows their packages once the library is in
 }
 /* who an item reaches: everyone who is a client now, or the ones it was sent to by name */
 const libReach = it =>
@@ -208,13 +211,17 @@ function libItemBody(it, ticks, live) {
   return `${b.note ? `<p class="small" style="white-space:pre-wrap">${esc(b.note)}</p>` : ''}${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ic('link')} Open it</a><p class="tiny muted">Opens ${esc(url.replace(/^https?:\/\//, '').split('/')[0])}, outside Ember.</p>` : ''}`;
 }
 const libSub = it =>
-  it.kind === 'file' || isFood(it)
-    ? ktSub(it)
-    : it.kind === 'guide'
-      ? 'Guide'
-      : it.kind === 'list'
-        ? 'Checklist · ' + libLines(it).length + ' line' + (libLines(it).length === 1 ? '' : 's')
-        : (it.body || {}).note || ((it.body || {}).url || '').replace(/^https?:\/\//, '').split('/')[0] || 'A note';
+  it.kind === 'video'
+    ? ['Video', vidMins((it.body || {}).secs)].filter(Boolean).join(' · ')
+    : it.kind === 'package'
+      ? 'Package'
+      : it.kind === 'file' || isFood(it)
+        ? ktSub(it)
+        : it.kind === 'guide'
+          ? 'Guide'
+          : it.kind === 'list'
+            ? 'Checklist · ' + libLines(it).length + ' line' + (libLines(it).length === 1 ? '' : 's')
+            : (it.body || {}).note || ((it.body || {}).url || '').replace(/^https?:\/\//, '').split('/')[0] || 'A note';
 
 /* ---------- the coach: the vault page ---------- */
 const libHead = (title, sub, right) =>
@@ -229,7 +236,7 @@ function libVaultPage() {
     return `${libHead('Vault', '', '')}<div class="busy"><div class="spinner"></div>Opening your vault</div>`;
   }
   const q = LIB.q.trim().toLowerCase(),
-    vault = LIB.items.filter(it => !isFood(it)), // recipes, books and menus have a page of their own
+    vault = LIB.items.filter(it => !isFood(it) && !isPkg(it)), // recipes, books, menus and packages have pages of their own
     items = vault.filter(it => !q || (it.title + ' ' + it.folder + ' ' + libSub(it)).toLowerCase().includes(q)),
     folders = [];
   for (const it of items) {
@@ -255,7 +262,7 @@ function libVaultPage() {
         ? folders
             .map(
               g =>
-                `<div class="grp">${esc(g.f || (folders.length > 1 ? 'No folder' : 'Everything'))}${COURSE_RE.test(g.f) ? ' <span class="pill">Course: done in order</span>' : ''}</div><section class="card lib-l">${g.list.map(card).join('')}</section>`,
+                `<div class="grp">${esc(g.f || (folders.length > 1 ? 'No folder' : 'Everything'))}${COURSE_RE.test(g.f) ? ` <span class="pill">Course: done in order</span> <button class="link" data-act="pkgFromCourse" data-f="${esc(g.f)}">Turn into a package</button>` : ''}</div><section class="card lib-l">${g.list.map(card).join('')}</section>`,
             )
             .join('')
         : `<p class="empty">${q ? 'Nothing matches that.' : 'Nothing here yet. Add a link to something you already have, or write a guide here.'}</p>`
@@ -285,10 +292,13 @@ A.libNew = ({ kind } = {}) => {
     );
   closeSheet();
   if (kind === 'file') return A.ktUploadVault();
+  if (kind === 'video') return A.vidUpload();
   libEditor({ id: '', kind, title: '', body: {}, folder: '', to_all: true, pinned: false });
 };
 A.libEdit = ({ id }) => {
   const it = (LIB.items || []).find(x => x.id === id);
+  if (it && it.kind === 'video') return vidEditor(it);
+  if (it && isPkg(it)) return A.pkgEdit({ id });
   if (it && (it.kind === 'file' || isFood(it))) return A.ktEdit({ id });
   if (it) libEditor(it);
 };
@@ -517,7 +527,7 @@ async function cgLibLoad() {
 /* what the coach has given them: from the server when there is anything there, else the older list */
 function libMine() {
   if (hasCoach() && Store.durable && (!CG.lib || Date.now() - (CG.libAt || 0) > 60000)) cgLibLoad();
-  if (CG.lib && CG.lib.length) return CG.lib.filter(it => !isFood(it)); // recipes and menus are drawn in their own place
+  if (CG.lib && CG.lib.length) return CG.lib.filter(it => !isFood(it) && !isPkg(it)); // recipes, menus and packages are drawn in their own places
   return (((P.co || {}).vault || {}).list || []).map(v => ({
     id: '',
     kind: 'link',
@@ -537,7 +547,8 @@ const libAsLesson = it => ({
 });
 function libClientHtml(co) {
   const mine = (co.extras && co.extras.list) || [],
-    all = libMine(),
+    hidden = pkgHidden(), // a package's lessons wait for their day
+    all = libMine().filter(it => !hidden.has(it.id)),
     q = (CG.libQ || '').trim().toLowerCase(),
     shown = all.filter(it => !q || (it.title + ' ' + it.folder).toLowerCase().includes(q));
   if (!mine.length && !all.length) return '';
@@ -609,6 +620,10 @@ A.libOpen = ({ id }) => {
   const it = (CG.lib || []).find(x => x.id === id);
   if (!it) return;
   if (it.kind === 'file' || isFood(it)) return A.foodOpen({ id });
+  if (it.kind === 'video') {
+    libMark(id);
+    return vidOpen(it);
+  }
   libMark(id);
   openSheet(
     `${sh(it.title)}<div class="sheet-b" id="libOpenB">${libItemBody(it, (P.libTicks || {})[id] || {}, true)}<p class="tiny muted">From ${esc(CG.coach.coach_name)}. General guidance, not medical advice.</p></div>`,

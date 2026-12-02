@@ -781,7 +781,7 @@ function cgKitCard() {
   if (!coachingOn()) return '';
   const v = (LIB.items || (CO.vault && CO.vault.list) || []).length,
     r = (LIB.items || []).filter(isFood).length;
-  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="recipes">${ic('fork')}<span>Recipes and menus<small>${r ? r + ' item' + (r === 1 ? '' : 's') : 'Recipes, books, menus, files'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div>${payKitTile()}`;
+  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="recipes">${ic('fork')}<span>Recipes and menus<small>${r ? r + ' item' + (r === 1 ? '' : 's') : 'Recipes, books, menus, files'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="pkgs">${ic('cal')}<span>Packages<small>${pkgList().length ? pkgList().length + ' package' + (pkgList().length === 1 ? '' : 's') : 'Lessons and habits by day'}</small></span></button><button class="act" data-act="vidUpload">${ic('play')}<span>Upload a video<small>For a lesson</small></span></button></div>${payKitTile()}`;
 }
 
 /* ================= the client's side: the Coach space ================= */
@@ -795,9 +795,11 @@ document.addEventListener('keydown', e => {
     el.click();
   }
 });
+/* the habits to tick today: the coach's own, and those of a package for the days it runs */
+const coHabitsNow = () => ((coached() && P.co && P.co.habits && P.co.habits.list) || []).concat(pkgHabitsToday());
 function habitsCard() {
-  const hs = coached() && P.co && P.co.habits && P.co.habits.list;
-  if (!hs || !hs.length) return '';
+  const hs = coHabitsNow();
+  if (!hs.length) return '';
   const d = day(),
     done = d.hb || {},
     wk = Array.from({ length: 7 }, (x, i) => S.days[addDays(ckWeek(), i)]).filter(Boolean);
@@ -805,13 +807,13 @@ function habitsCard() {
     .map(h => {
       const n = wk.filter(x => habitDone(h, x)).length,
         on = habitDone(h, d);
-      return `<button class="chk" data-act="habitTick" data-id="${h.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tb">${on && h.auto && !done[h.id] ? ic('check') : ''}</span><span>${esc(h.n)}<small class="muted" style="display:block;font-weight:400">${h.why ? esc(h.why) + ' · ' : ''}${h.auto ? 'Ticks itself · ' : ''}${n} day${n === 1 ? '' : 's'} this week</small></span></button>`;
+      return `<button class="chk" data-act="habitTick" data-id="${h.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tb">${on && h.auto && !done[h.id] ? ic('check') : ''}</span><span>${esc(h.n)}<small class="muted" style="display:block;font-weight:400">${h.why ? esc(h.why) + ' · ' : ''}${h.auto ? 'Ticks itself · ' : ''}${h.src ? esc(h.pkgName) + ', until ' + inDate(h.to) + ' · ' : ''}${n} day${n === 1 ? '' : 's'} this week</small></span></button>`;
     })
     .join('')}</section>`;
 }
 A.habitTick = async ({ id }) => {
   const d = await loadDay(S.date),
-    h = (((P.co || {}).habits || {}).list || []).find(x => x.id === id);
+    h = coHabitsNow().find(x => x.id === id);
   if (h && h.auto && !(d.hb || {})[id])
     return toast(habitDone(h, d) ? 'Done already: this one ticks itself.' : 'This one ticks itself when you do it.');
   d.hb = { ...(d.hb || {}) };
@@ -980,6 +982,7 @@ function coachSpaceHtml() {
     out.push(
       `<div class="grp">Recipes from ${who}</div><section class="card" style="padding:4px 14px">${co.recipes.list.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(r.n)}</span><span class="k">${fmt(r.per.k)}</span>${S.recipes['co' + r.id] ? '<span class="pill good">Saved</span>' : `<button class="btn sm ghost" data-act="coRecipeKeep" data-id="${r.id}">Save</button>`}<span class="s">kcal a serving · ${r.per.p} g protein · makes ${r.sv}</span></div>`).join('')}</section>`,
     );
+  out.push(pkgSpaceHtml());
   out.push(foodSpaceHtml(who));
   out.push(libClientHtml(co));
   out.push(

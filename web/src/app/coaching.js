@@ -600,9 +600,7 @@ export function coachingApi(client, userId) {
     /** Coach: store a file in their own folder. Returns its path, which the library item then names. */
     async fileUp(blob, ext, type, bucket = 'coach-files') {
       const path = userId + '/' + crypto.randomUUID() + '.' + ext;
-      const { error } = await client.storage
-        .from(bucket)
-        .upload(path, blob, { contentType: type, upsert: false });
+      const { error } = await client.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false });
       if (error) fail(error);
       return path;
     },

@@ -397,6 +397,7 @@ function clientList() {
             view: d.view || null,
             resp: d.resp || {},
             less: d.less || {},
+            pkg: d.pkg || {},
           }
         : {}),
       msgs: c.msgs || [],
@@ -512,11 +513,13 @@ function viewCoach() {
           ? libVaultPage()
           : S.tab === 'casts' && coachingOn()
             ? libCastsPage()
-            : S.tab === 'recipes' && coachingOn()
-              ? ktPage()
-              : S.tab === 'settings'
-                ? coSettings()
-                : coClients();
+            : S.tab === 'pkgs' && coachingOn()
+              ? pkgPage()
+              : S.tab === 'recipes' && coachingOn()
+                ? ktPage()
+                : S.tab === 'settings'
+                  ? coSettings()
+                  : coClients();
 }
 
 /* ---------- clients ---------- */

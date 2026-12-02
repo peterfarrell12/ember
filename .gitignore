@@ -20,3 +20,4 @@ supabase/.branches
 supabase/.temp
 
 web/dist-local/
+web/dist-pkg/

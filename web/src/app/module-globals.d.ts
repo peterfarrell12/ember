@@ -23,6 +23,7 @@ import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
+import * as m24 from './packages.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -170,4 +171,26 @@ declare global {
   const incomeWords: typeof m23.incomeWords;
   const stillPaying: typeof m23.stillPaying;
   const payApi: typeof m23.payApi;
+  const PKG_KINDS: typeof m24.PKG_KINDS;
+  const PKG_EVERY: typeof m24.PKG_EVERY;
+  const PKG_MAX_STEPS: typeof m24.PKG_MAX_STEPS;
+  const PKG_MAX_DAY: typeof m24.PKG_MAX_DAY;
+  const PKG_HABIT_MAX: typeof m24.PKG_HABIT_MAX;
+  const PKG_BEHIND: typeof m24.PKG_BEHIND;
+  const isDay: typeof m24.isDay;
+  const dayAdd: typeof m24.dayAdd;
+  const dayDiff: typeof m24.dayDiff;
+  const pkgClean: typeof m24.pkgClean;
+  const pkgLength: typeof m24.pkgLength;
+  const pkgSpread: typeof m24.pkgSpread;
+  const pkgUpTo: typeof m24.pkgUpTo;
+  const pkgDayNow: typeof m24.pkgDayNow;
+  const pkgSteps: typeof m24.pkgSteps;
+  const pkgOn: typeof m24.pkgOn;
+  const pkgHabits: typeof m24.pkgHabits;
+  const pkgHabitsOn: typeof m24.pkgHabitsOn;
+  const pkgProgress: typeof m24.pkgProgress;
+  const pkgFromCourse: typeof m24.pkgFromCourse;
+  const stepId: typeof m24.stepId;
+  const pkgCopy: typeof m24.pkgCopy;
 }

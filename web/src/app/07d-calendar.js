@@ -197,6 +197,7 @@ function planFor(k) {
       }),
     );
   gymMine(k).forEach(x => out.push(x));
+  pkgPlanFor(k).forEach(x => out.push(x)); // what a coach's package holds for the day
   return out.sort((a, b) => ((a.tm || '99') < (b.tm || '99') ? -1 : (a.tm || '99') > (b.tm || '99') ? 1 : 0));
 }
 /* Planned sessions kept since the pattern was set, looking back four weeks at most. */
@@ -355,6 +356,8 @@ function renderCal() {
     }
     if (it.type === 'act')
       return `<div class="ag done">${tm}<span class="ag-i train">${ic('check')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span></div>`;
+    if (it.type === 'pkg')
+      return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i pkg">${ic(it.done ? 'check' : 'book')}</span><button class="grow ag-t" data-act="pkgStep" data-pkg="${it.pkg}" data-step="${it.step}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button>${it.open ? `<button class="tick sm" data-act="pkgDone" data-pkg="${it.pkg}" data-step="${it.step}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>` : ''}</div>`;
     if (it.done)
       return `<div class="ag done">${tm}<span class="ag-i ${it.type}">${ic('check')}</span><button class="grow ag-t" data-act="sessView" data-id="${it.sid}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
     if (it.missed)
@@ -597,9 +600,11 @@ function planView() {
             ? 'alert'
             : it.type === 'ev'
               ? (PLAN_KINDS[it.k] || PLAN_KINDS.other)[1]
-              : it.type === 'rehab'
-                ? 'pulse'
-                : 'dumbbell';
+              : it.type === 'pkg'
+                ? 'book'
+                : it.type === 'rehab'
+                  ? 'pulse'
+                  : 'dumbbell';
         rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
       });
     }
@@ -620,6 +625,7 @@ A.calItem = ({ date, i }) => {
   const it = planFor(date).filter(x => !x.skipped)[+i],
     tk = today();
   if (!it) return;
+  if (it.type === 'pkg') return A.pkgStep({ pkg: it.pkg, step: it.step });
   if (it.type === 'ev') return A.calEv({ id: it.id, date });
   if (it.type === 'act') {
     closeAll();

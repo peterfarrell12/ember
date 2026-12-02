@@ -539,7 +539,8 @@ A.cgCheckinSend = async () => {
   const go = $('#ckGo');
   go.disabled = true;
   try {
-    const week = d.kind === 'consult' ? '1970-01-01' : d.kind === 'screen' ? '1970-01-02' : ckWeek();
+    const week =
+      d.kind === 'consult' ? '1970-01-01' : d.kind === 'screen' ? '1970-01-02' : d.kind === 'pkg' ? d.week : ckWeek();
     await (
       await cgApi()
     ).checkinSend(
@@ -552,6 +553,8 @@ A.cgCheckinSend = async () => {
     if (d.kind === 'consult') P.consultSent = P.co.consult.v;
     else if (d.kind === 'screen') P.screenSent = P.co.screen.v;
     else if (d.kind === 'self') P.selfSent = week;
+    else if (d.kind === 'pkg')
+      pkgMark(d.pkg, d.step, true); // a form in a package: that step is done
     else P.ckSent = week;
     // a measurement asked for in a form is also kept with the person's own measurements
     const cm = answers.filter(a => a.cm);
