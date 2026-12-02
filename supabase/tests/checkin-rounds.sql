@@ -5,6 +5,13 @@
 begin;
 set local client_min_messages = warning;
 
+-- act as a signed-in person: Supabase's auth.uid() reads the request's claims
+create function pg_temp.as_user(u text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', u, true),
+         set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true),
+         set_config('test.uid', u, true);
+$$;
+
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000c0ac', 'coach@test.invalid'),
   ('00000000-0000-0000-0000-0000000c1e01', 'aoife@test.invalid'),
@@ -51,7 +58,7 @@ begin
     then raise exception 'wrong reminder'; end if;
 
   -- the client opens it, then answers: the round says so
-  perform set_config('test.uid', '00000000-0000-0000-0000-0000000c1e01', true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-0000000c1e01');
   perform public.coach_ck_opened();
   perform public.coach_tz('Europe/London');
   perform public.coach_checkin_send(date_trunc('week', now() at time zone 'Europe/Dublin')::date, '[]'::jsonb, '{}'::jsonb, 'checkin', 'Weekly check-in');
@@ -80,11 +87,11 @@ begin
     then raise exception 'Niamh did not get hers'; end if;
 
   -- what each person can read: the coach their clients' rounds, a client only their own
-  perform set_config('test.uid', '00000000-0000-0000-0000-0000000c1e01', true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-0000000c1e01');
   set local role authenticated;
   if (select count(*) from public.coach_ck_rounds) <> 0 then raise exception 'Aoife can read Niamh''s round'; end if;
   reset role;
-  perform set_config('test.uid', '00000000-0000-0000-0000-00000000c0ac', true);
+  perform pg_temp.as_user('00000000-0000-0000-0000-00000000c0ac');
   set local role authenticated;
   if (select count(*) from public.coach_ck_rounds) <> 1 then raise exception 'the coach cannot read the round'; end if;
   begin
