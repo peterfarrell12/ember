@@ -207,6 +207,44 @@ try {
     );
   });
 
+  await step('Calendar: a month with what is on each day, a week in full, and what is coming up', async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="cal"]');
+    await pg.waitForSelector('#cvCal .cal-g');
+    assert.match(
+      await text(pg, '#calStats'),
+      /\d+ of \d+ \| Sessions, of those planned in \w+ \| \d+ of \d+ \| Days of food logged \| \d+ \| Weigh-ins \| \d+ \| Check-ins and forms/,
+    );
+    assert.ok((await pg.locator('#cvCal .cal-c').count()) >= 28);
+    // planned sessions carry the name of the programme's day, and the day a check-in is due is marked
+    assert.ok((await pg.locator('#cvCal .cal-c .cal-ch.train:not(.done)').count()) >= 1, 'a planned session ahead');
+    assert.ok((await pg.locator('#cvCal .cal-c .cal-ch.ck').count()) >= 1, 'a check-in day');
+    assert.match(await text(pg, '#calDay'), /Today[\s\S]*Session \| Weigh-in/);
+    await shot(pg, 'desk-calendar');
+    // the week, day by day
+    await pg.click('[data-seg="calV"] [data-val="w"]');
+    await pg.waitForSelector('.cal-wk');
+    assert.equal(await pg.locator('.cal-wd').count(), 7);
+    assert.match(await text(pg, '#cvCal'), /Week of \d+ \w+[\s\S]*Mon[\s\S]*Sun/);
+    assert.ok(
+      (await pg.locator('.cal-wd .cal-f').count()) >= 3,
+      'food, sleep and steps beside the days that have them',
+    );
+    await pg.click('[data-act="calWk"][data-n="1"]');
+    await pg.waitForSelector('[data-act="calWk"][data-n="0"]');
+    await pg.click('[data-act="calWk"][data-n="0"]');
+    // and what is ahead
+    await pg.click('[data-seg="calV"] [data-val="a"]');
+    await pg.waitForSelector('.cal-ag');
+    assert.match(
+      await text(pg, '.cal-ag'),
+      /(Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)[\s\S]*Planned[\s\S]*Check-in due/,
+    );
+    await pg.click('[data-seg="calV"] [data-val="m"]');
+  });
+
   await step('Settings gathers what a coach sets up: name, clients and samples, data, account', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="settings"]');

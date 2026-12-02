@@ -523,6 +523,8 @@ function cvTraining(c, D) {
 
 /* ---------- calendar: the client's month ---------- */
 function cvCalendar(c, D) {
+  // with an account the calendar is the fuller one (08vj-calendar.js); the device-only tests keep this one
+  if (guided() && c.kind !== 'me') return calPage(c, D);
   const tk = today(),
     mon = /^\d{4}-\d\d$/.test(CV.mon) ? CV.mon : tk.slice(0, 7),
     y = +mon.slice(0, 4),

@@ -297,7 +297,7 @@ try {
         seen,
         /Shares food and training\. Not shared: weight and recovery\./,
       );
-      assert.match(seen, /kcal a day against/);
+      assert.match(seen, /Nutrition \| [\s\S]*kcal a day[\s\S]*1 of 7 days logged/);
       assert.doesNotMatch(seen, /86 kg|@|example\.test/);
     },
   );
@@ -1053,7 +1053,7 @@ try {
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
       await a.waitForSelector("#ccBody");
       assert.match(await text(a, "#ccBody"), /Bee has paused sharing/);
-      assert.doesNotMatch(await text(a, "#ccBody"), /kcal a day against/);
+      assert.doesNotMatch(await text(a, "#ccBody"), /kcal a day|days logged/);
       await closeSheets(a);
     },
   );

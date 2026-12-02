@@ -23,9 +23,11 @@ function ovFood(c, D) {
       tg.k ? 'Target ' + fmt(tg.k) + ' kcal' + (tg.p ? ' · ' + tg.p + ' g protein' : '') : 'No targets set yet',
     );
   }
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 7)),
+  // the last seven days, today among them; the average leaves today out once there is a finished day to go on
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6)),
     lines = days.map(k => D.hist[k]).map(h => (h && h.n > 0 ? h : null)),
-    got = lines.filter(Boolean),
+    done = lines.slice(0, 6).filter(Boolean),
+    got = done.length ? done : lines.filter(Boolean),
     k = got.length ? got.reduce((n, h) => n + h.k, 0) / got.length : 0,
     p = got.length ? got.reduce((n, h) => n + (h.p || 0), 0) / got.length : 0,
     near = tg.k && got.length ? cvNear(k, tg.k) : '';
@@ -46,7 +48,7 @@ function ovFood(c, D) {
       ),
       'ov-ch',
     )}`,
-    `${got.length} of 7 days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}`,
+    `${lines.filter(Boolean).length} of 7 days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}`,
   );
 }
 function ovTrain(c, D) {
@@ -241,6 +243,6 @@ function ovPage(c, D) {
   const pin = D.rec.pin;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}
-    <div class="ov-grid wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>
+    ${c.paused ? '' : `<div class="ov-grid wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}
     ${ovAbout(c, D)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
 }
