@@ -420,7 +420,9 @@ export function coachingApi(client, userId) {
     async links() {
       const { data, error } = await client
         .from('coach_links')
-        .select('id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz')
+        .select(
+          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz',
+        )
         .neq('status', 'ended')
         .order('created_at');
       if (error) fail(error);

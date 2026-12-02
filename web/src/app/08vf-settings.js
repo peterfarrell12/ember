@@ -21,7 +21,7 @@ function coSettings() {
     name = P.coachName || (page && page.name) || '',
     starter = CO.starter || null,
     forms = Object.keys(CO.forms || {}).length,
-    rules = (CO.rules || []).filter(r => r.on !== false).length,
+    rules = auRules().filter(r => r.enabled).length,
     slots = (SL.list || []).filter(s => !s.link_id && Date.parse(s.starts_at) > Date.now()).length,
     lib = LIB.items || [],
     files = lib.filter(it => it.kind === 'file'),
@@ -104,9 +104,13 @@ function coSettings() {
         'setRules',
         'Automations',
         setRow('Rules switched on', `<b>${rules}</b>`) +
-          setRow('Sent or waiting so far', `<b>${(CO.ruleLog || []).length}</b>`),
+          setRow(
+            'Waiting for you',
+            `<b>${auRuns().filter(r => r.state === 'pending' || r.state === 'drafting').length}</b>`,
+          ) +
+          setRow('Sent so far', `<b>${auRuns().filter(r => r.state === 'sent').length}</b>`),
         setBtn('coRules', 'Your rules', 'bolt'),
-        'A rule sends your own words when something happens. They are checked while you have Ember open.',
+        'A rule acts when something happens: your message, a reminder, a form, a habit or a lesson. Ember AI drafts wait for you.',
       ),
     );
     out.push(

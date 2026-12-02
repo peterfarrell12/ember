@@ -35,6 +35,7 @@ export const MODULES = [
   'whoop.js',
   'strava.js',
   'pay.js',
+  'automations.js',
 ];
 
 export const numbered = dir =>

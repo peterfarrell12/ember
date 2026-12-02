@@ -327,7 +327,7 @@ A.coExportGo = async ({ what }) => {
         programmes: Object.values(S.progs),
         forms: FORMS || [],
         savedReplies: CO.snips || [],
-        rules: CO.rules || [],
+        rules: auRules(),
         vault: (CO.vault && CO.vault.list) || [],
         agreement: CO.agreeText || '',
         tone: CO.tone || '',

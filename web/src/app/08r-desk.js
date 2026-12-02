@@ -272,19 +272,8 @@ function coQueue() {
       act: `data-act="leadEdit" data-id="${l.id}"`,
     });
   // what the coach's own rules have prepared and are waiting to be told to send
-  for (const p of rulesPending().filter(x => x.r.ask))
-    out.push({
-      id: 'rule:' + p.key,
-      pri: 50,
-      c: p.c,
-      tone: 'gold',
-      what: RULE_KINDS[p.r.when].n + ': your message is ready',
-      why: p.text.slice(0, 90),
-      go: 'Send',
-      act: `data-act="ruleDo" data-key="${esc(p.key)}"`,
-      alt: `<button class="btn sm ghost opt" data-act="ruleEdit" data-key="${esc(p.key)}">Change</button><button class="btn sm ghost" data-act="ruleSkip" data-key="${esc(p.key)}">Skip</button>`,
-      fixed: true,
-    });
+  auLocalRun();
+  out.push(...auQueue());
   return out.sort((a, b) => b.pri - a.pri);
 }
 /* what went well, so that getting in touch is not only about problems */

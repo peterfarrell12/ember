@@ -21,9 +21,12 @@
 //   db.addRuns(rows)        -> the rows written (new occasions only), each with its id
 //   db.auto(id)             -> the state the run ends in, after the database did it
 //   db.fail(id)             -> marks a run that could not be done
-import { plan, localNow, isQuiet } from '../_shared/automations.js';
+import { plan, localNow, isQuiet } from "../_shared/automations.js";
 
-const fail = (status, code, message) => ({ status, body: { error: { code, message } } });
+const fail = (status, code, message) => ({
+  status,
+  body: { error: { code, message } },
+});
 
 /**
  * @param {{ db: any, now?: () => number }} deps
@@ -43,28 +46,39 @@ export function createHandler({ db, now = () => Date.now() }) {
     const links = {};
     let rows = [];
     for (const co of data.coaches) {
-      const clients = (data.clients[co.id] || []).map(c => {
+      const clients = (data.clients[co.id] || []).map((c) => {
         links[c.link.id] = c.link;
         return { ...c, today: localNow(t, c.link.tz).day };
       });
       rows = rows.concat(
-        plan({ rules: co.rules, clients, done: data.done, paused: co.paused, off: co.off }).map(r => ({ ...r, coach_id: co.id })),
+        plan({
+          rules: co.rules,
+          clients,
+          done: data.done,
+          paused: co.paused,
+          off: co.off,
+        }).map((r) => ({ ...r, coach_id: co.id })),
       );
     }
     const made = rows.length ? await db.addRuns(rows) : [];
-    const queued = (data.open || []).concat(made.filter(r => r.state === 'queued'));
+    const queued = (data.open || []).concat(
+      made.filter((r) => r.state === "queued"),
+    );
     const out = { made: made.length, sent: 0, muted: 0, held: 0, failed: 0 };
     for (const r of queued) {
       const l = links[r.link_id];
       // quiet hours are the client's: what is automatic waits until their morning
-      if (l && isQuiet(localNow(t, l.tz).hour, l.quiet_from ?? 21, l.quiet_to ?? 8)) {
+      if (
+        l &&
+        isQuiet(localNow(t, l.tz).hour, l.quiet_from ?? 21, l.quiet_to ?? 8)
+      ) {
         out.held++;
         continue;
       }
       try {
         const state = await db.auto(r.id);
-        if (state === 'sent') out.sent++;
-        else if (state === 'muted') out.muted++;
+        if (state === "sent") out.sent++;
+        else if (state === "muted") out.muted++;
       } catch (e) {
         out.failed++;
         await db.fail(r.id).catch(() => {});
@@ -78,12 +92,14 @@ export function createHandler({ db, now = () => Date.now() }) {
    */
   async function handle({ token, cron }) {
     if (cron) {
-      if (!(await db.cronOk(cron))) return fail(401, 'not_allowed', 'Not allowed.');
+      if (!(await db.cronOk(cron)))
+        return fail(401, "not_allowed", "Not allowed.");
       return { status: 200, body: await run(null) };
     }
     const user = token ? await db.whoIs(token) : null;
-    if (!user) return fail(401, 'not_signed_in', 'Sign in first.');
-    if (!(await db.touch(user.id))) return { status: 200, body: { recent: true } };
+    if (!user) return fail(401, "not_signed_in", "Sign in first.");
+    if (!(await db.touch(user.id)))
+      return { status: 200, body: { recent: true } };
     return { status: 200, body: await run(user.id) };
   }
 

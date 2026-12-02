@@ -7,8 +7,8 @@
    watch, which may be WHOOP's and may not be sent on. "Ask" sends only the coach's question: the app applies
    the filter that comes back to what it already holds.
 
-   Automations are the coach's own rules. They are checked whenever the coach has Ember open, from what the
-   coach's app already holds; by default a rule prepares its message and puts it in the queue to approve. */
+   Automations are the coach's own rules, run on Ember's server every fifteen minutes (see below). By default a
+   rule prepares what it does and puts it in the queue to approve; Ember AI's drafts always wait there. */
 
 /* ---------- what Ember AI is told about a client: Ember's own figures only ---------- */
 const aiWeek = w =>
@@ -254,218 +254,757 @@ const dictBtn = to =>
     ? `<button class="icon-btn solid dict-b" data-act="coDictate" data-to="${to}" aria-label="Dictate">${ic('mic')}</button>`
     : '';
 
-/* ---------- automations: the coach's own rules ---------- */
-const RULE_KINDS = {
-  joined: {
-    n: 'A new client',
-    when: n => (n ? n + ' day' + (n === 1 ? '' : 's') + ' after they join' : 'The day they join'),
-    d: 1,
-  },
-  quiet: { n: 'Gone quiet', when: n => 'Nothing from them for ' + n + ' days', d: 3 },
-  late: { n: 'Check-in not in', when: () => 'Their check-in is late', d: 0 },
-  streak: { n: 'A streak', when: () => 'They reach a streak of 7, 14, 30, 50 or 100 days', d: 0 },
-  progend: { n: 'Programme ending', when: () => 'Their programme is in its last week', d: 0 },
-  phaseend: { n: 'Phase ending', when: () => 'Their phase ends within a week', d: 0 },
+/* ---------- automations: the coach's own rules ----------
+   Signed in, a coach's rules live on Ember's server (coach_rules) and run there every fifteen minutes, whether
+   or not Ember is open (supabase/functions/automations); this screen keeps them, shows what they prepared and
+   did, and sends what waits for the coach. Clients the server cannot reach (sample clients, and clients the
+   coach tracks by hand) are worked out here on the device with the same logic (AUTO_*, from
+   supabase/functions/_shared/automations.js), and what a rule does for them stays on the device.
+
+   The rules that hold (owner's decision, 2 December 2026): a rule in the coach's own words may send by itself
+   when the coach turns "Ask me first" off; anything Ember AI writes always waits for the coach. A rule is
+   marked done before it acts, so it cannot act twice. What a rule sets reaches the client as something to see
+   or an offer, never as a change to their diary. */
+const AU = {
+  rules: null,
+  auto: { paused: false, off_links: [], moved: false },
+  runs: [],
+  busy: false,
+  drafting: false,
 };
-const RULE_START = [
-  {
-    when: 'joined',
-    n: 1,
-    text: 'Welcome aboard, {name}. Have a look around today and log one thing. I will check in with you at the end of the week.',
-  },
-  {
-    when: 'quiet',
-    n: 3,
-    text: 'Hi {name}, I have not seen anything from you for a few days. Everything all right? One meal logged today is enough to get going again.',
-  },
-  {
-    when: 'late',
-    n: 0,
-    text: 'Hi {name}, your check-in has not come in yet this week. Send it over when you get a minute and I will go through it.',
-  },
-  { when: 'streak', n: 0, text: 'That is some streak, {name}. The consistency is what gets results. Keep it going.' },
-  {
-    when: 'progend',
-    n: 0,
-    text: 'You are in the last week of your programme, {name}. Tell me how it has felt and I will get the next one ready.',
-  },
-  {
-    when: 'phaseend',
-    n: 0,
-    text: 'This phase finishes within the week, {name}. Let us look back at it together and agree what comes next.',
-  },
-];
-/* does a rule apply to a client now, and for which occasion (so it fires once for each) */
-function ruleHit(r, c) {
-  const st = c.st || {};
-  if (r.when === 'joined') {
-    const l = c.link ? CG.clients.find(x => x.id === c.link) : null,
-      since = l && l.accepted_at ? dkey(new Date(l.accepted_at)) : coMeta(c.id).since || '',
-      age = since ? daysAgo(since) : null;
-    return age != null && age >= (r.n || 0) && age < (r.n || 0) + 5 ? 'once' : '';
+const auServer = () => coachingOn() && Store.durable && !DEMO && !LENS;
+/* the rules kept on the device: device-only, and before they were moved to the server */
+function auLocalRules() {
+  if (!CO.autoRules && CO.rules && CO.rules.length) {
+    // the first version's rules: the coach's message on six occasions
+    CO.autoRules = CO.rules.map((r, i) => ({
+      id: r.id || newId(),
+      kind: r.when,
+      n: r.n || 0,
+      act: 'msg',
+      body: r.text || '',
+      arg: {},
+      enabled: r.on !== false,
+      ask: r.ask !== false,
+      pos: i,
+    }));
+    saveCO();
   }
-  if (r.when === 'quiet') return st.upd && daysAgo(st.upd) >= (r.n || 3) ? 'q' + st.upd : '';
-  if (r.when === 'late') {
-    const f = coMeta(c.id).ck;
-    return f && f.qs && f.qs.length && weeksSince(cdLastCk(c)) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1
-      ? 'w' + ckWeek()
-      : '';
-  }
-  if (r.when === 'streak') return [7, 14, 30, 50, 100].includes(st.streak) ? 's' + st.streak : '';
-  if (r.when === 'progend') return st.progN && st.progWeeks && st.progWk >= st.progWeeks ? 'p' + hashStr(st.progN) : '';
-  if (r.when === 'phaseend') {
-    const p = cdPhase(c);
-    return p && p.to <= addDays(today(), 7) ? 'e' + p.to : '';
-  }
-  return '';
+  return CO.autoRules || [];
 }
-/* what the rules have ready: one entry for each rule, client and occasion not yet dealt with */
-function rulesPending() {
-  const out = [],
-    done = CO.ruleDone || {};
-  for (const r of CO.rules || []) {
-    if (!r.on) continue;
-    for (const c of clientList()) {
-      if (c.kind === 'me' || c.kind === 'sample' || coArchived(c) || c.paused) continue;
-      const occ = ruleHit(r, c);
-      if (!occ) continue;
-      const key = r.id + ':' + c.id + ':' + occ;
-      if (!done[key]) out.push({ key, r, c, text: r.text.replace(/\{name\}/gi, c.name.split(' ')[0]) });
+const auRules = () => (auServer() ? AU.rules || [] : auLocalRules());
+const auPaused = () => (auServer() ? !!AU.auto.paused : !!CO.autoPaused);
+/* every run, the server's and the device's, newest first */
+const auRuns = () =>
+  (auServer() ? AU.runs : []).concat(CO.autoRuns || []).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+const auFind = id => auRuns().find(r => String(r.id) === String(id));
+/* a run's client: by their link on the server, by their own id on the device */
+const auKey = c => c.link || c.id;
+const auClient = key => clientList().find(c => c.kind !== 'me' && auKey(c) === key);
+/* the clients worked out on the device: everyone the server cannot reach */
+const auLocalClients = () =>
+  clientList().filter(
+    c =>
+      c.kind !== 'me' &&
+      !coArchived(c) &&
+      !c.paused &&
+      (c.kind === 'sample' || c.kind === 'manual' || (c.kind === 'live' && !auServer())),
+  );
+
+/* what the device knows of one client for the rules: the same things the server reads, from the shared copy */
+function auCtx(c) {
+  const rec = coMeta(c.id),
+    k = rec.ck,
+    l = c.link ? CG.clients.find(x => x.id === c.link) : null,
+    since = (l && l.accepted_at) || rec.since || '',
+    cks = c.kind === 'live' && c.link ? (CG.inbox2 || []).filter(x => x.link_id === c.link) : ckList(c),
+    view = c.view || {};
+  return {
+    link: {
+      id: auKey(c),
+      status: 'active',
+      accepted_at: since,
+      share: c.share || { food: true, training: true, weight: true, recovery: true },
+    },
+    name: c.name,
+    st: c.st || {},
+    wts: (view.profile && view.profile.wts) || [],
+    assign: {
+      checkin: k && k.qs && k.qs.length ? { form: { qs: k.qs }, wd: k.wd || 0, every: k.every || 1 } : null,
+      phases: rec.phases || null,
+    },
+    cks: cks.map(x => ({
+      id: x.id,
+      kind: x.kind,
+      week: x.week,
+      created_at: x.created_at,
+      feedback_at: x.feedback_at || (x.feedback ? x.created_at : null),
+    })),
+    lastPhoto: '',
+    today: today(),
+  };
+}
+/* who a rule would apply to today: for the rule's card, before and after it is switched on */
+const auWho = r =>
+  clientList()
+    .filter(c => c.kind !== 'me' && !coArchived(c) && !c.paused && (c.kind !== 'live' || c.link || !auServer()))
+    .filter(c => autoOccasion(r, auCtx(c)));
+
+/* ----- signed in: the server's rules and runs ----- */
+async function auLoad(force) {
+  if (!auServer() || AU.busy || (AU.rules && !force)) return;
+  AU.busy = true;
+  try {
+    const api = await cgApi();
+    let auto = await api.auto();
+    if (!auto.moved) {
+      // the rules this coach kept on the device move to the server, once
+      const old = auLocalRules();
+      if (old.length)
+        await api.rulesAdd(
+          old.slice(0, 30).map((r, i) => ({
+            kind: r.kind,
+            n: r.n || 0,
+            act: r.act,
+            body: r.body || '',
+            arg: r.arg || {},
+            enabled: !!r.enabled,
+            ask: r.act === 'draft' ? true : !!r.ask,
+            pos: i,
+          })),
+        );
+      await api.autoSet({ moved: true, paused: auto.paused, off_links: auto.off_links });
+      auto = { ...auto, moved: true };
     }
+    AU.auto = auto;
+    AU.rules = await api.rules();
+    // the server runs the rules every fifteen minutes; opening Ember asks it to look now as well
+    if (AU.rules.some(r => r.enabled) && !auto.paused) await api.rulesRunNow().catch(() => {});
+    AU.runs = await api.runs();
+    auMerge();
+  } catch (e) {}
+  AU.busy = false;
+  auDraftAll();
+}
+/* a form or habit a rule gave a live client is written into the coach's own record of them, as if set by hand */
+function auSet(c, rule) {
+  const rec = recOf(c.id),
+    a = rule.arg || {};
+  if (rule.act === 'habit' && a.h && a.h.id) {
+    rec.habits = rec.habits || [];
+    if (!rec.habits.some(h => h.id === a.h.id)) rec.habits = rec.habits.concat([a.h]).slice(0, 20);
+  }
+  if (rule.act === 'form' && a.form && a.fk)
+    rec[a.fk === 'checkin' ? 'ck' : a.fk] = { ...a.form, wd: a.wd || 0, every: a.every || 1 };
+}
+function auMerge() {
+  const seen = new Set(CO.autoMerged || []);
+  let ch = false;
+  for (const r of AU.runs) {
+    if (r.state !== 'sent' || (r.act !== 'habit' && r.act !== 'form') || seen.has(r.id)) continue;
+    seen.add(r.id);
+    ch = true;
+    const c = auClient(r.link_id),
+      rule = (AU.rules || []).find(x => x.id === r.rule_id);
+    if (c && rule) auSet(c, rule);
+  }
+  if (ch) {
+    CO.autoMerged = [...seen].slice(-300);
+    saveCO();
+  }
+}
+
+/* ----- on the device: sample clients, clients tracked by hand, and everyone when not signed in ----- */
+let AU_AT = 0;
+function auLocalRun() {
+  if (Date.now() - AU_AT < 30000) return false;
+  AU_AT = Date.now();
+  if (!isCoach() || DEMO || LENS || auPaused()) return false;
+  const rules = auRules().filter(r => r.enabled);
+  if (!rules.length) return false;
+  const runs = (CO.autoRuns = CO.autoRuns || []),
+    done = new Set(runs.map(r => r.rule_id + ':' + r.link_id + ':' + r.occ)),
+    made = autoPlan({ rules, clients: auLocalClients().map(auCtx), done, off: auOffAll() });
+  if (!made.length) return false;
+  const quiet = autoIsQuiet(new Date().getHours());
+  for (const m of made) {
+    const r = { ...m, id: 'l' + newId(), local: 1, auto: false, created_at: new Date().toISOString(), done_at: null };
+    runs.unshift(r);
+    if (r.state === 'queued' && !quiet) auLocalDo(r, null, true);
+  }
+  // anything held for quiet hours goes the next time the app looks outside them
+  if (!quiet) for (const r of runs) if (r.state === 'queued') auLocalDo(r, null, true);
+  CO.autoRuns = runs.slice(0, 150);
+  saveCO();
+  auDraftAll();
+  return true;
+}
+/* what a rule does for a client on the device: kept on the device, and for a sample client sent to nobody */
+function auLocalDo(r, body, auto) {
+  const c = auClient(r.link_id),
+    rule = auRules().find(x => x.id === r.rule_id) || {},
+    words = String(body != null ? body : r.body || '').trim();
+  r.done_at = new Date().toISOString();
+  if (!c) {
+    r.state = 'gone';
+    saveCO();
+    return 'gone';
+  }
+  // marked first: a tab closed in the middle must not do it twice
+  r.state = 'sent';
+  r.body = words;
+  r.auto = !!auto;
+  saveCO();
+  auSet(c, rule);
+  if (words) {
+    const rec = recOf(c.id),
+      base = c.kind === 'sample' ? threadOf(c) : rec.thread || legacyMsgs(rec.msgs);
+    rec.thread = base.concat([{ ...mkMsg('c', words), ...(auto ? { a: 1 } : {}) }]).slice(-CHAT_MAX);
+    rec.seen = Date.now();
+  }
+  saveCO();
+  return 'sent';
+}
+
+/* ----- Ember AI's drafts: written here, with the coach's own allowance, and always waiting for the coach ----- */
+async function auDraft(r) {
+  const c = auClient(r.link_id);
+  let text = '';
+  // only once the coach has said yes to Ember AI: a rule never asks them that question by itself
+  const aiOk = AI.sample && (consentOf(CONSENT).ai === true || !guided());
+  if (c && aiOk)
+    try {
+      if (r.kind === 'answered') {
+        if (c.kind === 'live') await cgCkLoad(c);
+        const list = ckList(c),
+          k = list.find(x => 'a' + x.id === r.occ),
+          prev = k && list.find(x => x.week < k.week && x.feedback);
+        if (k) {
+          const a = await AI.sample.json([
+            'checkin_read',
+            {
+              name: c.name,
+              figures:
+                Object.entries(k.figures || {})
+                  .map(([l, v]) => l + ': ' + v)
+                  .join('; ') || 'none shared',
+              answers: k.answers.map(x => x.q + '\n' + (x.a || '(no answer)')).join('\n\n'),
+              last: (prev ? prev.feedback.slice(0, 600) : '') + coTone(),
+            },
+          ]);
+          text = String((a && a.reply) || '');
+        }
+      } else {
+        const st = c.st || {},
+          rule = auRules().find(x => x.id === r.rule_id) || {},
+          why = AUTO_KINDS[r.kind] ? AUTO_KINDS[r.kind].when(rule.n || AUTO_KINDS[r.kind].n) : '';
+        const a = await AI.sample.json(
+          [
+            'chat_draft',
+            {
+              name: c.name,
+              p1: c.goal || 'not stated',
+              p2: st.sess7 ?? 'unknown',
+              p3: st.plan7 || 'none',
+              p4: st.progN || 'no program',
+              p5: st.logged7 ?? 'unknown',
+              p6: st.kcalAvg || 'unknown',
+              p7: st.kcalT || 'no target',
+              p8: st.kg ?? 'unknown',
+              p9: 'not given', // a recovery score may be a watch's: not sent on
+              p10:
+                [why]
+                  .concat(alertsFor(st).filter(x => !/recovery/i.test(x)))
+                  .filter(Boolean)
+                  .join('; ') || 'none',
+              p11:
+                (threadOf(c)
+                  .slice(-6)
+                  .map(m => (m.f === 'c' ? 'Coach: ' : 'Client: ') + m.t)
+                  .join('\n') || 'none') + coTone(),
+            },
+          ],
+          { cache: false },
+        );
+        text = String((a && a.text) || '');
+      }
+    } catch (e) {}
+  text = text.trim().slice(0, 4000);
+  if (r.local) {
+    r.state = 'pending';
+    r.body = text;
+    saveCO();
+  } else
+    try {
+      await (await cgApi()).runDrafted(r.id, text);
+      r.state = 'pending';
+      r.body = text;
+    } catch (e) {}
+}
+/* a few at a time, so one opening of Ember never spends much of the coach's allowance */
+async function auDraftAll() {
+  if (AU.drafting) return;
+  const todo = auRuns()
+    .filter(r => r.state === 'drafting')
+    .slice(0, 5);
+  if (!todo.length) return;
+  AU.drafting = true;
+  try {
+    for (const r of todo) await auDraft(r);
+  } catch (e) {}
+  AU.drafting = false;
+  if (!sheets.length) render();
+  else auRedraw();
+}
+
+/* ----- the queue: what the rules prepared and wait for the coach to send ----- */
+function auQueue() {
+  const out = [];
+  for (const r of auRuns()) {
+    if (r.state !== 'pending' && r.state !== 'drafting') continue;
+    const c = auClient(r.link_id);
+    if (!c || coArchived(c)) continue;
+    const k = AUTO_KINDS[r.kind] || { name: 'A rule' },
+      ai = r.act === 'draft',
+      key = esc(String(r.id)),
+      empty = !String(r.body || '').trim() && (ai || r.act === 'msg' || r.act === 'remind');
+    out.push({
+      id: 'rule:' + r.id,
+      pri: c.kind === 'sample' ? 8 : 50,
+      c,
+      tone: 'gold',
+      what:
+        k.name +
+        ': ' +
+        (r.state === 'drafting'
+          ? 'Ember AI is writing a reply'
+          : ai
+            ? empty
+              ? 'a reply to write'
+              : "Ember AI's draft is ready"
+            : AUTO_ACTS[r.act].name.toLowerCase() + ', ready to go'),
+      why:
+        r.state === 'drafting'
+          ? 'It will wait here for you.'
+          : String(r.body || '').slice(0, 90) ||
+            (ai ? 'Ember AI is off, or could not write it this time.' : 'Write it in your own words.'),
+      go: r.state === 'drafting' || empty ? 'Write it' : r.kind === 'answered' && ai ? 'Review' : 'Send',
+      act:
+        r.state === 'drafting' || empty || (r.kind === 'answered' && ai)
+          ? `data-act="runEdit" data-id="${key}"`
+          : `data-act="runSend" data-id="${key}"`,
+      alt: `${r.state === 'drafting' || empty || (r.kind === 'answered' && ai) ? '' : `<button class="btn sm ghost opt" data-act="runEdit" data-id="${key}">Change</button>`}<button class="btn sm ghost" data-act="runSkip" data-id="${key}">Skip</button>`,
+      fixed: true,
+    });
   }
   return out;
 }
-function ruleMark(key, did, p) {
-  CO.ruleDone = CO.ruleDone || {};
-  CO.ruleDone[key] = today();
-  for (const k of Object.keys(CO.ruleDone)) if (CO.ruleDone[k] < addDays(today(), -120)) delete CO.ruleDone[k];
-  CO.ruleLog = [{ ts: Date.now(), n: RULE_KINDS[p.r.when].n, c: p.c.name, did }].concat(CO.ruleLog || []).slice(0, 40);
-  saveCO();
-}
-/* true from the moment the page starts to close or reload: a request cut off then has an unknown outcome */
-let LEAVING = false;
-addEventListener('beforeunload', () => (LEAVING = true));
-addEventListener('pagehide', () => (LEAVING = true));
-addEventListener('pageshow', () => (LEAVING = false));
-/* send what a rule prepared: the coach's own words, in the client's own conversation */
-async function ruleSend(p) {
-  const c = p.c;
-  // marked as done before it goes: a tab closed in the middle of sending must not send it a second time
-  ruleMark(p.key, 'sent', p);
-  if (c.kind === 'live' && c.link && coachingOn()) {
-    if (!(await cgSendMsg(c.link, p.text))) {
-      // the page was closed or reloaded with the message on its way: it may well have arrived, so the occasion
-      // stays done. Opening it again here could send the same message twice.
-      if (LEAVING) return false;
-      // it did not go: the occasion is open again, and the record does not claim otherwise
-      delete CO.ruleDone[p.key];
-      CO.ruleLog = (CO.ruleLog || []).slice(1);
-      saveCO();
-      return false;
+A.runSend = async ({ id }) => {
+  const r = auFind(id);
+  if (!r || (r.state !== 'pending' && r.state !== 'queued')) return;
+  const c = auClient(r.link_id),
+    first = c ? c.name.split(' ')[0] : 'them';
+  let state;
+  if (r.local) state = auLocalDo(r, null, false);
+  else
+    try {
+      state = await (await cgApi()).runSend(r.id);
+      r.state = state;
+      if (state === 'sent' && c && (r.act === 'habit' || r.act === 'form')) {
+        const rule = (AU.rules || []).find(x => x.id === r.rule_id);
+        if (rule) auSet(c, rule);
+        CO.autoMerged = (CO.autoMerged || []).concat([r.id]).slice(-300);
+        saveCO();
+      }
+      if (c && c.link) cgMsgs().catch(() => {});
+    } catch (e) {
+      return toast('That could not be sent. Check your connection.');
     }
-  } else {
-    const r = recOf(c.id);
-    r.thread = (r.thread || legacyMsgs(r.msgs)).concat([mkMsg('c', p.text)]).slice(-CHAT_MAX);
+  toast(
+    state === 'sent'
+      ? c && c.kind === 'sample'
+        ? first + ' is a sample client, so it was kept on this device and sent to nobody.'
+        : 'Sent to ' + first + '.'
+      : state === 'gone'
+        ? first + ' is no longer linked to you, so it was not sent.'
+        : 'Not sent.',
+  );
+  auRedraw();
+};
+A.runSkip = async ({ id }) => {
+  const r = auFind(id);
+  if (!r) return;
+  if (r.local) {
+    r.state = 'skipped';
+    r.done_at = new Date().toISOString();
+    saveCO();
+  } else
+    try {
+      await (await cgApi()).runMark(r.id, 'skipped');
+      r.state = 'skipped';
+    } catch (e) {
+      return toast('That could not be changed. Check your connection.');
+    }
+  auRedraw();
+};
+/* take it to change in the coach's own words: a check-in reply opens the check-in, anything else the conversation */
+A.runEdit = async ({ id }) => {
+  const r = auFind(id),
+    c = r && auClient(r.link_id);
+  if (!r || !c) return;
+  if (r.local) {
+    r.state = 'edited';
+    r.done_at = new Date().toISOString();
+    saveCO();
+  } else
+    try {
+      await (await cgApi()).runMark(r.id, 'edited');
+      r.state = 'edited';
+    } catch (e) {
+      return toast('That could not be opened. Check your connection.');
+    }
+  const text = String(r.body || ''),
+    ckId = r.kind === 'answered' && /^a/.test(r.occ) ? r.occ.slice(1) : '';
+  if (ckId) {
+    closeAll();
+    await rvTo({ id: ckId, link_id: ckLink(c) });
+    const box = $('#ckReply');
+    if (box && text && !box.value.trim()) {
+      box.value = text;
+      const sum = $('#ckSum');
+      if (sum)
+        sum.innerHTML = `<p class="tiny muted">A draft reply is in the box below. It is Ember AI's wording: read it, change it, and send it only when it says what you mean.</p>`;
+    }
+    return;
   }
-  recOf(c.id).seen = Date.now();
-  saveCO();
-  return true;
+  closeAll();
+  chatWith(c.id, text);
+};
+
+/* ----- the Automations screen ----- */
+const auArgWords = r => {
+  const a = r.arg || {};
+  if (r.act === 'form') return a.form ? 'Form: ' + (a.form.title || FORM_KINDS[a.fk] || 'a form') : '';
+  if (r.act === 'habit') return a.h ? 'Habit: ' + a.h.n : '';
+  if (r.act === 'item') return a.title ? 'From your library: ' + a.title : '';
+  return '';
+};
+const auChk = (act, attrs, on, label, sub = '', off = false) =>
+  `<button class="chk" data-act="${act}" ${attrs} aria-pressed="${!!on}" ${off ? 'disabled' : ''}><span class="tb">${on ? ic('check') : ''}</span><span>${label}${sub ? `<small class="muted" style="display:block;font-weight:400">${sub}</small>` : ''}</span></button>`;
+function auRuleCard(r) {
+  const k = AUTO_KINDS[r.kind],
+    a = AUTO_ACTS[r.act];
+  if (!k || !a) return '';
+  const who = r.enabled && !auPaused() ? auWho(r) : [],
+    ai = r.act === 'draft';
+  return `<div class="card stack au-rule" style="gap:8px"><div class="between"><span><b>${esc(k.name)}</b><span class="muted"> · ${esc(a.name)}</span></span><button class="icon-btn" data-act="auDel" data-id="${esc(r.id)}" aria-label="Remove this rule">${ic('x')}</button></div>
+    <p class="tiny muted">${esc(k.when(r.n))}</p>
+    ${ai ? `<p class="small">${esc(a.does)}</p>` : r.body ? `<p class="small" style="white-space:pre-wrap">${esc(r.body)}</p>` : ''}
+    ${auArgWords(r) ? `<p class="small">${esc(auArgWords(r))}</p>` : ''}
+    ${r.enabled && !auPaused() ? `<p class="tiny muted">${who.length ? 'Applies today to ' + esc((names => (who.length > 4 ? names.join(', ') + ' and ' + (who.length - 4) + ' more' : cgList(names)))(who.slice(0, 4).map(c => c.name.split(' ')[0] + (c.kind === 'sample' ? ' (Sample)' : '')))) : 'Applies to nobody today.'}</p>` : ''}
+    <div class="two">${auChk('auFlip', `data-id="${esc(r.id)}" data-k="enabled"`, r.enabled, 'On')}${auChk('auFlip', `data-id="${esc(r.id)}" data-k="ask"`, ai || r.ask, 'Ask me first', ai ? 'Always, for Ember AI' : '', ai)}</div>
+    <button class="link" data-act="auEdit" data-id="${esc(r.id)}" style="align-self:flex-start">Change</button></div>`;
 }
-A.ruleDo = async ({ key }) => {
-  const p = rulesPending().find(x => x.key === key);
-  if (!p) return;
-  if (await ruleSend(p)) toast('Sent to ' + p.c.name.split(' ')[0] + '.');
-  render();
-};
-A.ruleEdit = ({ key }) => {
-  const p = rulesPending().find(x => x.key === key);
-  if (!p) return;
-  ruleMark(p.key, 'opened to edit', p);
-  chatWith(p.c.id, p.text);
-};
-A.ruleSkip = ({ key }) => {
-  const p = rulesPending().find(x => x.key === key);
-  if (p) ruleMark(p.key, 'skipped', p);
-  render();
-};
-/* rules that do not ask first send as soon as the coach's app sees the occasion */
-let rulesBusy = false;
-async function rulesRun() {
-  if (rulesBusy || !isCoach() || DEMO || LENS) return;
-  rulesBusy = true;
-  let any = false;
-  try {
-    for (const p of rulesPending()) if (!p.r.ask && (await ruleSend(p))) any = true;
-  } catch (e) {}
-  rulesBusy = false;
-  if (any && !sheets.length) render();
-}
-function rulesSheetBody() {
-  const rules = CO.rules || [],
-    log = CO.ruleLog || [];
-  return `<p class="small">A rule is your own message, sent when something happens. Rules are checked whenever you have Ember open. With "Ask me first" on, the message waits in your queue for you to send, change or skip.</p>
-    ${rules
+function auBody() {
+  const rules = auRules(),
+    runs = auRuns(),
+    srv = auServer(),
+    log = runs.filter(r => r.state !== 'pending' && r.state !== 'drafting').slice(0, 15),
+    off = new Set(auOffAll()),
+    people = clientList().filter(c => c.kind !== 'me' && !coArchived(c) && (c.kind !== 'live' || c.link || !srv));
+  return `<p class="small">${srv ? 'Your rules run on Ember every fifteen minutes, whether or not you have Ember open.' : 'Your rules are checked whenever you have Ember open.'} With "Ask me first" on, what a rule prepares waits in your To do list for you to send, change or skip. Ember AI's drafts always wait for you.</p>
+    ${auChk('auPause', '', auPaused(), 'Pause every rule', 'Nothing new is prepared or sent until you turn this off')}
+    ${rules.length ? `<div class="grp">Your rules</div>${rules.map(auRuleCard).join('')}` : ''}
+    <button class="btn" data-act="auEdit">${ic('plus')} Add a rule</button>
+    <div class="grp">Ready-made sets</div>
+    <p class="tiny muted">Each set adds its rules with "Ask me first" on and starter words to rewrite as your own.</p>
+    <div class="list">${Object.entries(AUTO_SETS)
       .map(
-        r =>
-          `<div class="card stack" style="gap:8px"><div class="between"><b>${RULE_KINDS[r.when].n}</b><button class="icon-btn" data-act="ruleDel" data-id="${r.id}" aria-label="Remove this rule">${ic('x')}</button></div><p class="tiny muted">${esc(RULE_KINDS[r.when].when(r.n))}</p><p class="small" style="white-space:pre-wrap">${esc(r.text)}</p><div class="two"><button class="chk" data-act="ruleFlip" data-id="${r.id}" data-k="on" aria-pressed="${!!r.on}"><span class="tb">${r.on ? ic('check') : ''}</span><span>On</span></button><button class="chk" data-act="ruleFlip" data-id="${r.id}" data-k="ask" aria-pressed="${!!r.ask}"><span class="tb">${r.ask ? ic('check') : ''}</span><span>Ask me first</span></button></div></div>`,
+        ([id, s]) =>
+          `<button class="res" data-act="auSet" data-id="${id}"><span class="n">${esc(s.name)}</span><span class="k">${ic('plus')}</span><span class="s" style="white-space:normal">${esc(s.about)}</span></button>`,
       )
-      .join('')}
-    <div class="grp">Add a rule</div><div class="list">${
-      RULE_START.filter(s => !rules.some(r => r.when === s.when))
-        .map(
-          s =>
-            `<button class="res" data-act="ruleAdd" data-when="${s.when}"><span class="n">${RULE_KINDS[s.when].n}</span><span class="k">${ic('plus')}</span><span class="s" style="white-space:normal">${esc(RULE_KINDS[s.when].when(s.n))}</span></button>`,
-        )
-        .join('') || '<p class="small muted">Every kind of rule is in your list.</p>'
-    }</div>
+      .join('')}</div>
+    ${
+      people.length
+        ? `<div class="grp">Who your rules leave alone</div><div class="card" style="padding:4px 14px">${people
+            .map(c =>
+              auChk(
+                'auOffFlip',
+                `data-key="${esc(auKey(c))}"`,
+                off.has(auKey(c)),
+                esc(c.name) + (c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''),
+              ),
+            )
+            .join('')}</div>`
+        : ''
+    }
     ${
       log.length
         ? `<div class="grp">What your rules did</div><section class="card" style="padding:4px 14px">${log
-            .slice(0, 12)
-            .map(
-              l =>
-                `<div class="entry" style="cursor:default"><span class="n" style="font-weight:500">${esc(l.n)}: ${esc(l.c)}</span><span class="k"></span><span class="s">${niceDate(dkey(new Date(l.ts)))} · ${esc(l.did)}</span></div>`,
-            )
+            .map(r => {
+              const c = auClient(r.link_id),
+                k = AUTO_KINDS[r.kind];
+              return `<div class="entry" style="cursor:default"><span class="n" style="font-weight:500">${esc((k ? k.name : 'A rule') + ': ' + (c ? c.name : 'a client who left'))}</span><span class="k"></span><span class="s">${niceDate(dkey(new Date(r.done_at || r.created_at)))} · ${esc(AUTO_RUN_WORDS[r.state] || r.state)}${r.state === 'sent' ? (r.auto ? ', by itself' : ', by you') : ''}${c && c.kind === 'sample' ? ' · Sample, sent to nobody' : ''}</span></div>`;
+            })
             .join('')}</section>`
         : ''
-    }`;
+    }
+    ${srv ? '<p class="tiny muted">Clients can mute what your rules send by themselves, and nothing automatic reaches them in their quiet hours (9 pm to 8 am unless they change it). A message a rule sent by itself is marked Scheduled for them.</p>' : ''}`;
 }
-A.coRules = () => openSheet(`${sh('Automations')}<div class="sheet-b" id="rulesBody">${rulesSheetBody()}</div>`, true);
-const rulesRedraw = () => {
-  const b = $('#rulesBody');
-  if (b) b.innerHTML = rulesSheetBody();
-  render();
+A.coRules = () => {
+  openSheet(`${sh('Automations')}<div class="sheet-b" id="rulesBody">${auBody()}</div>`, true);
+  if (auServer()) auLoad(true).then(auRedraw);
 };
-let RULE_NEW = null;
-A.ruleAdd = ({ when }) => {
-  const s = RULE_START.find(x => x.when === when);
+function auRedraw() {
+  AU_AT = 0; // the rules changed: the device looks again at once
+  const b = $('#rulesBody');
+  if (b) b.innerHTML = auBody();
+  render();
+}
+/* ----- changing the rules ----- */
+async function auSave(rule) {
+  if (auServer()) {
+    const api = await cgApi(),
+      row = {
+        kind: rule.kind,
+        n: rule.n,
+        act: rule.act,
+        body: rule.body,
+        arg: rule.arg || {},
+        enabled: rule.enabled,
+        ask: rule.act === 'draft' ? true : rule.ask,
+      };
+    if (rule.id && (AU.rules || []).some(r => r.id === rule.id)) await api.ruleSet(rule.id, row);
+    else await api.rulesAdd([{ ...row, pos: (AU.rules || []).length }]);
+    AU.rules = await api.rules();
+  } else {
+    const list = auLocalRules();
+    const at = list.findIndex(r => r.id === rule.id);
+    const row = {
+      ...rule,
+      id: rule.id || newId(),
+      ask: rule.act === 'draft' ? true : rule.ask,
+      pos: at >= 0 ? at : list.length,
+    };
+    if (at >= 0) list[at] = row;
+    else list.push(row);
+    CO.autoRules = list.slice(0, 40);
+    saveCO();
+  }
+}
+A.auFlip = async ({ id, k }) => {
+  const r = auRules().find(x => String(x.id) === id);
+  if (!r || (k === 'ask' && r.act === 'draft')) return;
+  try {
+    await auSave({ ...r, [k]: !r[k] });
+  } catch (e) {
+    return toast('That could not be saved. Check your connection.');
+  }
+  auRedraw();
+  if (k === 'ask' && r.ask)
+    toast(
+      auServer()
+        ? 'This rule now sends by itself, outside quiet hours.'
+        : 'This rule now sends by itself while you have Ember open.',
+    );
+};
+A.auDel = async ({ id }) => {
+  try {
+    if (auServer()) {
+      await (await cgApi()).ruleDel(id);
+      AU.rules = (AU.rules || []).filter(r => r.id !== id);
+      AU.runs = AU.runs.filter(r => r.rule_id !== id);
+    } else {
+      CO.autoRules = auLocalRules().filter(r => r.id !== id);
+      saveCO();
+    }
+  } catch (e) {
+    return toast('That could not be removed. Check your connection.');
+  }
+  auRedraw();
+};
+A.auPause = async () => {
+  const on = !auPaused();
+  try {
+    if (auServer()) {
+      await (await cgApi()).autoSet({ paused: on, off_links: AU.auto.off_links || [], moved: true });
+      AU.auto.paused = on;
+    } else {
+      CO.autoPaused = on;
+      saveCO();
+    }
+  } catch (e) {
+    return toast('That could not be saved. Check your connection.');
+  }
+  auRedraw();
+  toast(on ? 'Every rule is paused.' : 'Your rules are running again.');
+};
+A.auOffFlip = async ({ key }) => {
+  const off = new Set(auOffAll());
+  if (off.has(key)) off.delete(key);
+  else off.add(key);
+  try {
+    if (auServer()) {
+      // the server knows only clients with an account; the others are kept on the device
+      const live = [...off].filter(x => CG.clients.some(l => l.id === x));
+      await (await cgApi()).autoSet({ paused: !!AU.auto.paused, off_links: live, moved: true });
+      AU.auto.off_links = live;
+      CO.autoOff = [...off].filter(x => !live.includes(x));
+    } else CO.autoOff = [...off];
+    saveCO();
+  } catch (e) {
+    return toast('That could not be saved. Check your connection.');
+  }
+  auRedraw();
+};
+const auOffAll = () => (auServer() ? (AU.auto.off_links || []).concat(CO.autoOff || []) : CO.autoOff || []);
+A.auSet = async ({ id }) => {
+  const s = AUTO_SETS[id];
   if (!s) return;
-  RULE_NEW = { ...s };
+  const have = auRules(),
+    add = s.rules.filter(
+      x => !have.some(r => r.kind === x.kind && r.act === x.act && (r.n || 0) === (x.n ?? AUTO_KINDS[x.kind].n)),
+    );
+  if (!add.length) return toast('Every rule in that set is already in your list.');
+  try {
+    for (const x of add)
+      await auSave({
+        kind: x.kind,
+        n: x.n ?? AUTO_KINDS[x.kind].n,
+        act: x.act,
+        body: x.act === 'draft' ? '' : x.text || AUTO_START[x.kind],
+        arg: {},
+        enabled: true,
+        ask: true,
+      });
+  } catch (e) {
+    return toast('That could not be saved. Check your connection.');
+  }
+  auRedraw();
+  toast(add.length + ' rule' + (add.length === 1 ? '' : 's') + ' added, each asking you first.');
+};
+/* the editor: when, do, and the words */
+let AUE = null;
+A.auEdit = async ({ id } = {}) => {
+  const r = id ? auRules().find(x => String(x.id) === id) : null;
+  AUE = r
+    ? { ...r, arg: { ...(r.arg || {}) } }
+    : { kind: 'quiet', n: AUTO_KINDS.quiet.n, act: 'msg', body: AUTO_START.quiet, arg: {}, enabled: true, ask: true };
+  if (AUE.act === 'form') await formsLoad().catch(() => {});
+  if (AUE.act === 'item' && libOn()) await libLoad().catch(() => {});
   openSheet(
-    `${sh(RULE_KINDS[when].n)}<div class="sheet-b"><p class="small muted">${esc(RULE_KINDS[when].when(s.n))}</p>${when === 'joined' || when === 'quiet' ? `<label class="f">${when === 'joined' ? 'Days after they join' : 'Days with nothing from them'}<input class="inp" id="rlN" inputmode="numeric" value="${s.n}" style="max-width:120px"></label>` : ''}<label class="f">Your message<span class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="rlT" rows="4" maxlength="1200">${esc(s.text)}</textarea>${dictBtn('#rlT')}</span></label><p class="tiny muted">Write {name} where the client's first name goes. These are your words: Ember sends them as you wrote them and adds nothing.</p></div><div class="sheet-f"><button class="btn" data-act="ruleSave">Add the rule</button></div>`,
+    `${sh(r ? 'Change the rule' : 'A new rule')}<div class="sheet-b" id="aueBody">${auEditBody()}</div><div class="sheet-f"><button class="btn" data-act="auEditSave">${r ? 'Save' : 'Add the rule'}</button></div>`,
     true,
   );
 };
-A.ruleSave = () => {
-  const text = ($('#rlT').value || '').trim().slice(0, 1200);
-  if (text.length < 5) return toast('Write the message the rule sends.');
-  const n = $('#rlN') ? clamp(r0(num($('#rlN').value)), 0, 60) : RULE_NEW.n;
-  CO.rules = (CO.rules || []).concat([{ id: newId(), when: RULE_NEW.when, n, text, on: true, ask: true }]).slice(0, 12);
-  saveCO();
+function auEditBody() {
+  const e = AUE,
+    k = AUTO_KINDS[e.kind],
+    ai = e.act === 'draft',
+    forms = ['checkin', 'consult', 'self'].flatMap(fk =>
+      formsOf(fk)
+        .map(f => [fk + ':' + f.id, FORM_KINDS[fk] + ': ' + f.title])
+        .concat([[fk + ':starter', FORM_KINDS[fk] + ": Ember's starter"]]),
+    ),
+    items = (LIB.items || []).filter(i => !['book', 'menu'].includes(i.kind));
+  const pickForm = e.arg.fk ? e.arg.fk + ':' + (e.arg.id || 'starter') : '';
+  return `<label class="f">When<select class="inp" id="aueKind" data-on="aueKind">${Object.entries(AUTO_KINDS)
+    .map(([id, x]) => `<option value="${id}" ${id === e.kind ? 'selected' : ''}>${esc(x.name)}</option>`)
+    .join('')}</select></label>
+    ${k.nIs ? `<label class="f">${esc(k.nIs)}<input class="inp" id="aueN" inputmode="numeric" value="${e.n}" style="max-width:120px"></label>` : ''}
+    <p class="tiny muted">${esc(k.when(e.n))}${k.area ? '. Only for clients who share ' + esc(SHARE_LABEL[k.area][0].toLowerCase()) + '.' : '.'}</p>
+    <label class="f">Do<select class="inp" id="aueAct" data-on="aueAct">${Object.entries(AUTO_ACTS)
+      .map(([id, x]) => `<option value="${id}" ${id === e.act ? 'selected' : ''}>${esc(x.name)}</option>`)
+      .join('')}</select></label>
+    <p class="tiny muted">${esc(AUTO_ACTS[e.act].does)}</p>
+    ${
+      e.act === 'form'
+        ? `<label class="f">Which form<select class="inp" id="aueForm">${forms.map(([v, l]) => `<option value="${esc(v)}" ${v === pickForm ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
+        : ''
+    }
+    ${e.act === 'habit' ? `<label class="f">The habit<input class="inp" id="aueHabit" maxlength="200" placeholder="Walk after dinner | Helps you wind down" value="${esc(e.arg.h ? e.arg.h.n + (e.arg.h.why ? ' | ' + e.arg.h.why : '') : '')}"></label>` : ''}
+    ${
+      e.act === 'item'
+        ? items.length
+          ? `<label class="f">What to send<select class="inp" id="aueItem">${items.map(i => `<option value="${esc(i.id)}" ${i.id === e.arg.item ? 'selected' : ''}>${esc(i.title)}</option>`).join('')}</select></label>`
+          : `<p class="small muted">${libOn() ? 'Your library is empty. Add a lesson or guide to it first.' : 'Sending from your library needs your clients to have their own accounts.'}</p>`
+        : ''
+    }
+    ${
+      ai
+        ? `<p class="small">Ember AI writes a draft in the style you describe under How you write, from what this client shares. It waits in your To do list: nothing Ember AI writes is sent by itself.</p>`
+        : `<label class="f">${e.act === 'msg' || e.act === 'remind' ? 'Your message' : 'A line to go with it (optional)'}<span class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="aueT" rows="4" maxlength="1200">${esc(e.body || '')}</textarea>${dictBtn('#aueT')}</span></label>
+      <p class="tiny muted">Write {name} where the client's first name goes. These are your words: Ember sends them as you wrote them and adds nothing.</p>`
+    }
+    ${auChk('aueAsk', '', ai || e.ask, 'Ask me first', ai ? 'Always, for Ember AI' : 'It waits in your To do list until you send it', ai)}`;
+}
+/* keep what was typed when the editor is drawn again */
+function auEditKeep() {
+  const e = AUE;
+  if ($('#aueN')) e.n = clamp(r0(num($('#aueN').value)), 0, 90);
+  if ($('#aueT')) e.body = ($('#aueT').value || '').slice(0, 1200);
+  if ($('#aueForm')) {
+    const [fk, fid] = $('#aueForm').value.split(':');
+    e.arg = { ...e.arg, fk, id: fid };
+  }
+  if ($('#aueHabit')) e.arg = { ...e.arg, htext: $('#aueHabit').value };
+  if ($('#aueItem')) e.arg = { ...e.arg, item: $('#aueItem').value };
+}
+I.aueKind = el => {
+  auEditKeep();
+  const was = AUE.kind;
+  AUE.kind = el.value;
+  AUE.n = AUTO_KINDS[AUE.kind].n;
+  // starter words follow the occasion until the coach has written their own
+  if (!AUE.body || AUE.body === AUTO_START[was]) AUE.body = AUTO_START[AUE.kind];
+  $('#aueBody').innerHTML = auEditBody();
+};
+I.aueAct = async el => {
+  auEditKeep();
+  AUE.act = el.value;
+  if (AUE.act === 'form') await formsLoad().catch(() => {});
+  if (AUE.act === 'item' && libOn()) await libLoad().catch(() => {});
+  $('#aueBody').innerHTML = auEditBody();
+};
+A.aueAsk = (_, el) => {
+  if (AUE.act === 'draft') return;
+  AUE.ask = !AUE.ask;
+  el.setAttribute('aria-pressed', AUE.ask);
+  el.querySelector('.tb').innerHTML = AUE.ask ? ic('check') : '';
+};
+A.auEditSave = async () => {
+  auEditKeep();
+  const e = AUE,
+    arg = {};
+  if (e.act === 'form') {
+    const fk = e.arg.fk || 'checkin',
+      src = e.arg.id === 'starter' || !e.arg.id ? FORM_STARTERS[fk] : (FORMS || []).find(f => f.id === e.arg.id);
+    if (!src) return toast('Choose a form.');
+    Object.assign(arg, {
+      fk,
+      id: e.arg.id || 'starter',
+      form: { title: src.title, qs: clone(src.qs) },
+      wd: 0,
+      every: 1,
+    });
+  }
+  if (e.act === 'habit') {
+    const h = LISTS.habits.parse(String(e.arg.htext != null ? e.arg.htext : e.arg.h ? e.arg.h.n : '').trim());
+    if (!h) return toast('Write the habit.');
+    arg.h = h;
+  }
+  if (e.act === 'item') {
+    const it = (LIB.items || []).find(i => i.id === e.arg.item);
+    if (!it) return toast('Choose something from your library.');
+    Object.assign(arg, { item: it.id, title: it.title });
+  }
+  const body = e.act === 'draft' ? '' : String(e.body || '').trim();
+  if ((e.act === 'msg' || e.act === 'remind') && body.length < 5) return toast('Write the message the rule sends.');
+  try {
+    await auSave({ ...e, body, arg });
+  } catch (x) {
+    return toast('That could not be saved. Check your connection.');
+  }
   closeSheet();
-  rulesRedraw();
-};
-A.ruleFlip = ({ id, k }) => {
-  const r = (CO.rules || []).find(x => x.id === id);
-  if (!r) return;
-  r[k] = !r[k];
-  saveCO();
-  rulesRedraw();
-  if (k === 'ask' && !r.ask)
-    toast('This rule now sends by itself, the next time you have Ember open after it applies.');
-};
-A.ruleDel = ({ id }) => {
-  CO.rules = (CO.rules || []).filter(x => x.id !== id);
-  saveCO();
-  rulesRedraw();
+  auRedraw();
 };

@@ -988,6 +988,74 @@ try {
     },
   );
   await check(
+    "automations: a coach's rules and what they did are theirs alone; only the server runs them by itself; Ember AI's drafts always wait",
+    async () => {
+      const [r] = await ca.rulesAdd([{ kind: "quiet", n: 3, act: "msg", body: "Hi {name}", ask: false, pos: 0 }]);
+      assert.equal((await ca.rules()).length, 1);
+      assert.ok(
+        (await a.client.from("coach_rules").insert({ kind: "answered", act: "draft", ask: false })).error,
+        "a rule that drafts with Ember AI cannot be set to send by itself",
+      );
+      assert.ok((await a.client.from("coach_rules").insert({ kind: "nonsense", act: "msg" })).error, "only the occasions Ember knows");
+      // the client and anyone else see no rules, no runs and no switches
+      const o = await person("auto-o");
+      for (const who of [b.client, o.client]) {
+        assert.deepEqual((await who.from("coach_rules").select("id")).data, []);
+        assert.deepEqual((await who.from("coach_rule_runs").select("id")).data, []);
+        assert.deepEqual((await who.from("coach_auto").select("coach_id")).data, []);
+      }
+      assert.ok((await o.client.from("coach_rules").update({ body: "x" }).eq("id", r.id).select()).data.length === 0);
+      // nobody signed in can write a run, or send one by the server's route
+      assert.ok((await a.client.from("coach_rule_runs").insert({ rule_id: r.id, coach_id: a.id, link_id: linkId, occ: "x", kind: "quiet", act: "msg", state: "queued" })).error);
+      assert.ok((await a.client.rpc("coach_rule_auto", { p_run: 1 })).error, "only the server sends by itself");
+      // the server lines one up (as the automations function does); the coach sends it, once
+      const run = await admin
+        .from("coach_rule_runs")
+        .insert({ rule_id: r.id, coach_id: a.id, link_id: linkId, occ: "q-test", kind: "quiet", act: "msg", state: "pending", body: "Hi Bee" })
+        .select("id")
+        .single();
+      await assert.rejects(coachingApi(o.client, o.id).runSend(run.data.id), "not someone else's");
+      assert.equal(await ca.runSend(run.data.id), "sent");
+      assert.equal(await ca.runSend(run.data.id), "sent", "a second press does nothing more");
+      const sent = (await cb.messages(linkId)).filter((m) => m.body === "Hi Bee");
+      assert.equal(sent.length, 1);
+      // the server's own sending skips a client who muted automatic messages, and marks one it sent
+      await cb.autoPrefs({ mute: true, from: 22, to: 7, tz: "Europe/London" });
+      assert.equal((await ca.links()).clients.find((l) => l.id === linkId).auto_mute, true, "the coach sees it is muted");
+      const two = await admin
+        .from("coach_rule_runs")
+        .insert({ rule_id: r.id, coach_id: a.id, link_id: linkId, occ: "q-test-2", kind: "quiet", act: "msg", state: "queued", body: "Again" })
+        .select("id")
+        .single();
+      assert.equal((await admin.rpc("coach_rule_auto", { p_run: two.data.id })).data, "muted");
+      await cb.autoPrefs({ mute: false, from: 21, to: 8, tz: "Europe/Dublin" });
+      const three = await admin
+        .from("coach_rule_runs")
+        .insert({ rule_id: r.id, coach_id: a.id, link_id: linkId, occ: "q-test-3", kind: "quiet", act: "msg", state: "queued", body: "By itself" })
+        .select("id")
+        .single();
+      assert.equal((await admin.rpc("coach_rule_auto", { p_run: three.data.id })).data, "sent");
+      const all = await admin.from("coach_messages").select("body, ref").eq("link_id", linkId).eq("body", "By itself");
+      assert.deepEqual(all.data[0].ref, { k: "auto", a: 1 }, "a message sent by itself says so");
+      // a draft is never sent by the server
+      const [d] = await ca.rulesAdd([{ kind: "answered", act: "draft", body: "", ask: true, pos: 1 }]);
+      const dr = await admin
+        .from("coach_rule_runs")
+        .insert({ rule_id: d.id, coach_id: a.id, link_id: linkId, occ: "a-test", kind: "answered", act: "draft", state: "drafting" })
+        .select("id")
+        .single();
+      await ca.runDrafted(dr.data.id, "A draft");
+      assert.equal((await admin.rpc("coach_rule_auto", { p_run: dr.data.id })).data, "pending", "the server leaves a draft alone");
+      await ca.runMark(dr.data.id, "skipped");
+      assert.equal((await ca.runs()).find((x) => x.id === dr.data.id).state, "skipped");
+      // a client cannot set another client's quiet hours: the function only ever touches the caller's own link
+      await assert.rejects(coachingApi(o.client, o.id).autoPrefs({ mute: true, from: 1, to: 2, tz: "Europe/Dublin" }));
+      await ca.ruleDel(r.id);
+      await ca.ruleDel(d.id);
+      assert.deepEqual(await ca.runs(), [], "a rule's record goes with it");
+    },
+  );
+  await check(
     "a coach's files: kept in their own folder, opened by a client only while something that names the file is sent to them, and by nobody else",
     async () => {
       const pdf = new Blob(["%PDF-1.4\n% a test file\n"], { type: "application/pdf" });

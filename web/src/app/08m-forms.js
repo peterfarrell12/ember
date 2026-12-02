@@ -428,6 +428,16 @@ function cgApplyMore(a, seen) {
     seen.ev = a.ev.v;
     changed = true;
   }
+  // a reminder or a request for photos from one of the coach's rules: shown on Today until it is dealt with
+  for (const k of ['nudge', 'photos'])
+    if (a[k] && a[k].v > (seen[k] || 0)) {
+      P.coAsk = {
+        ...(P.coAsk || {}),
+        [k]: { t: String(a[k].t || '').slice(0, 600), kind: String(a[k].k || ''), v: a[k].v },
+      };
+      seen[k] = a[k].v;
+      changed = true;
+    }
   P.co = P.co || {};
   for (const k of CO_PARTS)
     if (a[k] && a[k].v > (seen[k] || 0)) {
@@ -510,6 +520,42 @@ function cgCheckinCard() {
       .join('')
   );
 }
+/* what one of the coach's rules asked for: a reminder, or progress photos. The client decides; nothing is shared by it */
+function cgAskCards() {
+  if (!hasCoach() || !P.coAsk) return '';
+  const who = esc(CG.coach.coach_name),
+    n = P.coAsk.nudge,
+    p = P.coAsk.photos,
+    card = (title, t, btns) =>
+      `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div>${t ? `<p class="small" style="white-space:pre-wrap">${esc(t)}</p>` : ''}<div class="row" style="gap:10px;flex-wrap:wrap">${btns}</div></section>`;
+  return (
+    (n
+      ? card(
+          n.kind === 'due' || n.kind === 'late' ? 'Your check-in' : 'A reminder',
+          n.t,
+          `<button class="btn sm ghost" data-act="cgAskDone" data-k="nudge">Got it</button>`,
+        )
+      : '') +
+    (p
+      ? card(
+          'Progress photos',
+          p.t,
+          `<button class="btn sm ember" data-act="cgAskPhotos">${ic('camera')} Add photos</button><button class="btn sm ghost" data-act="cgAskDone" data-k="photos">Not now</button>`,
+        ) + ''
+      : '')
+  );
+}
+A.cgAskDone = ({ k }) => {
+  if (P.coAsk) delete P.coAsk[k];
+  saveProfile();
+  render();
+};
+A.cgAskPhotos = () => {
+  if (P.coAsk) delete P.coAsk.photos;
+  saveProfile();
+  render();
+  A.photos();
+};
 A.cgCkRead = () => {
   P.ckSeen = new Date().toISOString();
   saveProfile();

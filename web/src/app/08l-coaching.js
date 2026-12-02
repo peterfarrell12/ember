@@ -66,6 +66,7 @@ async function cgLoad(force) {
     if (!coach && (P.co || P.ckForm || P.coachBrand)) {
       for (const k of [
         'co',
+        'coAsk',
         'ckForm',
         'coachBrand',
         'asg',
@@ -103,7 +104,9 @@ async function cgLoad(force) {
       for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
       await outboxLoad(); // messages written for later
-      rulesRun(); // the coach's own rules that send without asking
+      // the coach's own rules: run on the server, and on the device for the clients only it can reach
+      auLoad(true).then(() => !sheets.length && render());
+      auLocalRun();
       castsRun().catch(() => {}); // the next of each weekly broadcast is lined up
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
@@ -642,10 +645,47 @@ A.cgSees = async () => {
   const off = SHARE_AREAS.filter(a => !on[a]).map(a => SHARE_LABEL[a][0]);
   openSheet(
     `${sh('What your coach sees')}<div class="sheet-b">${l.status === 'paused' ? `<div class="banner">${ic('lock')}<span>Sharing is paused, so your coach sees nothing at the moment.</span></div>` : ''}<div class="card" style="padding:6px 14px">${rows.join('')}</div>
-    <p class="small muted">${off.length ? 'Not shared: ' + cgList(off).toLowerCase() + '. ' : ''}Your messages to your coach and the forms you fill in for them are always sent. A progress photo is sent only if you choose to share that photo. Notes, meal plans and anything not listed here are never sent.</p></div>`,
+    <p class="small muted">${off.length ? 'Not shared: ' + cgList(off).toLowerCase() + '. ' : ''}Your messages to your coach and the forms you fill in for them are always sent. A progress photo is sent only if you choose to share that photo. Notes, meal plans and anything not listed here are never sent.</p>
+    <div class="grp">Automatic messages</div><div id="cgAutoBox">${cgAutoBox(l)}</div></div>`,
     true,
   );
 };
+/* the client's say over what their coach's rules send by themselves */
+const HOURS = Array.from({ length: 24 }, (x, h) => [
+  h,
+  h === 0 ? 'Midnight' : h === 12 ? 'Noon' : (h % 12) + (h < 12 ? ' am' : ' pm'),
+]);
+function cgAutoBox(l) {
+  const sel = (id, v) =>
+    `<select class="inp" id="${id}" data-on="cgQuiet">${HOURS.map(([h, t]) => `<option value="${h}" ${h === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<p class="small muted">Your coach can set messages and reminders to go out by themselves, such as a reminder the day before your check-in. Those are marked Scheduled. Messages your coach writes and sends are not affected.</p>
+    <button class="chk" data-act="cgAutoMute" aria-pressed="${!!l.auto_mute}"><span class="tb">${l.auto_mute ? ic('check') : ''}</span><span>Mute automatic messages</span></button>
+    <div class="two"><label class="f">Quiet from${sel('cgQf', l.quiet_from ?? 21)}</label><label class="f">Until${sel('cgQt', l.quiet_to ?? 8)}</label></div>
+    <p class="tiny muted">Nothing automatic arrives in your quiet hours; it waits until they end.</p>`;
+}
+async function cgAutoSave(patch) {
+  const l = CG.coach;
+  if (!l) return;
+  const next = { mute: !!l.auto_mute, from: l.quiet_from ?? 21, to: l.quiet_to ?? 8, ...patch };
+  let tz = 'Europe/Dublin';
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz;
+  } catch (e) {}
+  try {
+    await (await cgApi()).autoPrefs({ ...next, tz });
+    Object.assign(l, { auto_mute: next.mute, quiet_from: next.from, quiet_to: next.to, tz });
+  } catch (e) {
+    toast('That could not be saved. Check your connection.');
+  }
+  const b = $('#cgAutoBox');
+  if (b) b.innerHTML = cgAutoBox(l);
+}
+A.cgAutoMute = async () => {
+  await cgAutoSave({ mute: !(CG.coach && CG.coach.auto_mute) });
+  toast(CG.coach && CG.coach.auto_mute ? 'Automatic messages are muted.' : 'Automatic messages are on.');
+};
+I.cgQuiet = () =>
+  cgAutoSave({ from: clamp(r0(num($('#cgQf').value)), 0, 23), to: clamp(r0(num($('#cgQt').value)), 0, 23) });
 
 /* ---------- the coach: invitations ---------- */
 const cgInviteLink = code => location.origin + location.pathname + '#coach=' + code;
