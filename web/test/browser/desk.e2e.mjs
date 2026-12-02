@@ -145,6 +145,37 @@ try {
     },
   );
 
+  await step('Wellness: sleep, steps, recovery and how they feel over four weeks, with what stands out', async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    assert.match(await text(pg, '#ccBody .ctabs'), /Overview \| Nutrition \| Training \| Wellness \| Calendar/);
+    await pg.click('[data-act="ccTab"][data-t="well"]');
+    await pg.waitForSelector('#wlTiles');
+    assert.match(
+      await text(pg, '#wlSample'),
+      /Sample figures\. Aoife is a sample client, so the sleep, steps, recovery and mood here are invented/,
+    );
+    assert.match(
+      await text(pg, '#wlTiles'),
+      /\dh \d\d \| Sleep a night[\s\S]*Steps a day[\s\S]*Recovery score, of 100[\s\S]*Resting heart rate[\s\S]*Heart rate variability[\s\S]*Mood, of 5[\s\S]*Energy, of 5/,
+    );
+    assert.equal(await pg.locator('#wlSleep svg.chart rect').count(), 28);
+    assert.equal(await pg.locator('#wlSteps svg.chart rect').count(), 28);
+    assert.equal(await pg.locator('#wlRec svg.chart').count(), 3);
+    assert.match(await text(pg, '#wlPulse'), /How they feel[\s\S]*Mood \| [\d.]+ \| Energy \| [\d.]+ \| Hunger/);
+    await shot(pg, 'desk-wellness');
+    // one finding it hard: what stands out is said as an observation, not a diagnosis
+    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('[data-act="coClient"][data-id="s2"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="well"]');
+    await pg.waitForSelector('#wlNotes');
+    assert.match(
+      await text(pg, '#wlNotes'),
+      /What stands out[\s\S]*(Under six hours of sleep|Mood has averaged|Recovery has been under)[\s\S]*General guidance, not a diagnosis/,
+    );
+  });
+
   await step('Settings gathers what a coach sets up: name, clients and samples, data, account', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="settings"]');

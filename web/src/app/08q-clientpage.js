@@ -26,7 +26,7 @@ function cvData(c) {
     diary: live || me || !!sd, // there is a diary to read: their own, a client's shared copy, or a sample
     first: c.name.split(' ')[0],
     shares: a => !live || !!sh[a],
-    hist: me ? P.hist : v ? v.profile.hist || {} : sd ? sd.hist : {},
+    hist: me ? P.hist : v ? v.profile.hist || {} : sd ? (guided() ? sampleHist(c, sd.hist) : sd.hist) : {},
     days: me ? S.days : v ? v.days || {} : sd ? sd.days : {},
     t: me ? P.t : (v && v.profile.t) || (sd && !rec.tSet ? { ...sd.t, ...rec.t } : rec.t) || null, // a sample client's targets are part of the sample until the coach sets their own
     sess: me ? TR.sess : live ? (v && v.train && v.train.sess) || [] : rec.sess || [],
@@ -41,6 +41,7 @@ const CV_SECS = [
   ['over', 'Overview'],
   ['food', 'Nutrition'],
   ['train', 'Training'],
+  ['well', 'Wellness'],
   ['cal', 'Calendar'],
   ['ck', 'Check-ins'],
   ['prog', 'Progress'],
@@ -56,7 +57,8 @@ function cvTabs(c) {
       (k !== 'files' || live) &&
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
-      (k !== 'habits' || c.kind !== 'sample'),
+      (k !== 'habits' || c.kind !== 'sample') &&
+      (k !== 'well' || (guided() && c.kind !== 'me')), // with an account; the device-only tests keep the prototype's sections
   );
 }
 
@@ -721,21 +723,23 @@ function cvBody(c, t) {
     ? cvNutrition(c, D)
     : t === 'train'
       ? cvTraining(c, D)
-      : t === 'cal'
-        ? cvCalendar(c, D) + cgCallsCard(c)
-        : t === 'ck'
-          ? cvCheckins(c, D)
-          : t === 'prog'
-            ? cvProgress(c, D)
-            : t === 'habits'
-              ? cvHabits(c, D)
-              : t === 'files'
-                ? cvFiles(c)
-                : t === 'notes'
-                  ? cvNotes(c, D)
-                  : t === 'bill'
-                    ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
-                    : cvOverview(c, D);
+      : t === 'well'
+        ? cvWellness(c, D)
+        : t === 'cal'
+          ? cvCalendar(c, D) + cgCallsCard(c)
+          : t === 'ck'
+            ? cvCheckins(c, D)
+            : t === 'prog'
+              ? cvProgress(c, D)
+              : t === 'habits'
+                ? cvHabits(c, D)
+                : t === 'files'
+                  ? cvFiles(c)
+                  : t === 'notes'
+                    ? cvNotes(c, D)
+                    : t === 'bill'
+                      ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
+                      : cvOverview(c, D);
 }
 /* the strip under the name: who they are, and the things a coach does most */
 function cvHead(c) {
