@@ -181,7 +181,7 @@ function renderChat(stick) {
     day = dk;
     return (
       sep +
-      `<div class="bub ${m.f === mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${m.id}" title="${hm(m.ts)}">${m.ref ? (m.ref.k === 'msg' ? `<small class="bub-q">${esc(m.ref.n || 'A message')}</small>` : m.ref.k === 'item' || m.ref.k === 'cast' ? '' : `<small class="bub-ref">${esc(refWords(m.ref, CH.side === 'me'))}</small>`) : ''}<p>${esc(m.t)}</p>${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
+      `<div class="bub ${m.f === mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${m.id}" title="${hm(m.ts)}">${m.ref ? (m.ref.k === 'msg' ? `<small class="bub-q">${esc(m.ref.n || 'A message')}</small>` : m.ref.k === 'item' || m.ref.k === 'cast' || ckAuto(m.ref) ? '' : `<small class="bub-ref">${esc(refWords(m.ref, CH.side === 'me'))}</small>`) : ''}<p>${esc(m.t)}</p>${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && ckAuto(m.ref) ? ckBubble(m.ref) : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
     );
   });
   // under the last message, when it is yours and it went between two accounts: sent, then seen
@@ -470,6 +470,12 @@ function msgNotice(fresh) {
     };
   } catch (e) {}
 }
+/* a check-in message the server sent on the coach's schedule, in the coach's own words (ref.auto: 1 ready, 2 the
+   reminder; a coach's own message about a check-in has no auto and keeps its usual label): marked Scheduled, and
+   for the client the "ready" one opens the check-in */
+const ckAuto = ref => ref.k === 'ck' && (ref.auto === 1 || ref.auto === 2);
+const ckBubble = ref =>
+  `${CH.side === 'me' && ref.auto === 1 ? `<button class="bub-card" data-act="cgCheckin" data-kind="checkin">${ic('edit')}<span class="grow ell">${esc(ref.n || 'Your check-in')}</span>${ic('chev-r')}</button>` : ''}<small class="bub-g">${CH.side === 'coach' ? (ref.auto === 2 ? 'Reminder sent by your schedule' : 'Sent by your schedule') : 'Scheduled'}</small>`;
 /* a tab in the background stops its usual refresh; this keeps looking for messages, and only for messages */
 setInterval(() => {
   if (S.ready && document.hidden && guided() && coachingOn() && !DEMO && (hasCoach() || (CG.clients || []).length))

@@ -99,6 +99,7 @@ async function cgLoad(force) {
       LIVE = next;
       await cgWelcome(api, linked);
       CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
+      CG.rounds = await api.rounds().catch(() => CG.rounds || []); // when each check-in went out, was opened, was reminded
       const wk = Object.fromEntries(linked.map(l => [l.id, []]));
       for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
@@ -109,6 +110,18 @@ async function cgLoad(force) {
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);
       if (set) applyAssign(set, true);
+      // the client's time zone, so a check-in the coach set for 09:00 comes at 09:00 where they are
+      const tz = (() => {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        } catch (e) {
+          return '';
+        }
+      })();
+      if (tz && CG.tzSent !== tz && coach.status === 'active') {
+        CG.tzSent = tz;
+        api.tz(tz).catch(() => {});
+      }
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
       cgPublish();
       cgWeeksSend();
@@ -167,8 +180,9 @@ async function cgWelcome(api, linked) {
       }
       if (st.ck) {
         const form = await pick('checkin');
-        await api.assign(l.id, 'checkin', { form, wd: 4, every: 1 });
-        rec().ck = { ...form, wd: 4, every: 1 };
+        const send = ckSendOf(CO.ckSend); // it sends itself, as the coach last chose
+        await api.assign(l.id, 'checkin', { form, wd: 4, every: 1, ...send });
+        rec().ck = { ...form, wd: 4, every: 1, ...send };
       }
       await cgShareKit(api, l.id);
       CO.welcomed[l.id] = 1;

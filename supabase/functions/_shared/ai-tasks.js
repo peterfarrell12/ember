@@ -9,6 +9,8 @@
 // how many photos it may carry, whether the reply streams, and build(v), which returns the prompt.
 // The wording is the prototype's, moved here unchanged.
 
+import { formDraftCheck } from './form-draft.js';
+
 export const ITEM_FORMAT = `Reply with only a JSON array, no other text. One object per distinct food or drink:
 {"name": short plain food name usable as a database search phrase, including cooking state where it matters (e.g. "white rice, cooked", "chicken breast, grilled"),
  "brand": brand name exactly as printed on the pack, or "" for unbranded food,
@@ -224,6 +226,36 @@ Recent messages, oldest first:\n${v.p11}`,
 Reply with only JSON: {"text": the guide}
 Title: ${v.title}
 The coach's outline or notes: ${v.outline}`,
+  },
+  // A form for a coach, drafted from what they say they want, or a change to one they have. Only the coach's own
+  // words, the kind, the length, their style and the form being changed are sent: never a client's data. The
+  // reply is checked (form-draft.js) on the server before it goes back, and the coach edits it before saving.
+  form_draft: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    check: formDraftCheck,
+    vars: ['kind', 'n', 'ask', 'current', 'tone'],
+    build: v =>
+      `You help a fitness and nutrition coach write a form their clients fill in inside a tracking app. The form is a ${v.kind}. ${
+        v.current === 'none'
+          ? `Write about ${v.n} questions from what the coach asks for.`
+          : `Change the coach's form below as they ask. Keep every question they did not ask to change, word for word and in its place. It has ${v.n} questions now; keep about that many unless they ask for more or fewer.`
+      }
+Rules: plain, warm, short questions a client can answer in a few seconds each. Ask one thing per question. General guidance only: no diagnosis, nothing about medication or doses, no question that pushes eating less, judges a body or asks the client to rate their appearance. Where health might matter, ask "anything I should know" rather than about a condition. No emoji.${
+        v.kind === 'check-in'
+          ? ' The app already sends these figures with every check-in, so do not ask for them: calories, protein, days logged, training sessions done, weight, streak and recovery score.'
+          : ''
+      }${v.tone}
+Each question has a kind, one of: "long" (a written answer), "text" (a few words), "num" (a number, give its unit in "u"), "scale" (1 to 10), "scale5" (1 to 5), "one" (one choice, list the choices in "o"), "many" (several choices, list them in "o"), "yn" (yes or no), "date", "meas" (a body measurement in cm), "photo" (progress photos; at most one, and only if the coach asks for photos).
+Set "r": 1 on the one to three questions that matter most.
+Reply with only JSON: {"title": a short title, "qs": [{"t": the question, "k": its kind, "o": [choices] if one or many, "u": unit if num, "r": 1 if it matters most}]}
+What the coach asks for: ${v.ask}${
+        v.current === 'none'
+          ? ''
+          : `
+The coach's form now, as JSON: ${v.current}`
+      }`,
   },
   // One message for a group of a coach's clients. Only the coach's own few words are sent here, never a client's data.
   cast_draft: {

@@ -284,7 +284,8 @@ export function createHandler({
               betas: ['server-side-fallback-2026-07-01'],
               fallbacks: 'default',
             });
-      if (onText) stream.on('text', delta => onText(delta));
+      // a reply that must pass a check is never streamed: nothing unchecked may reach the app
+      if (onText && !req.task.check) stream.on('text', delta => onText(delta));
       message = await stream.finalMessage();
     } catch (e) {
       return claudeError(e);
@@ -296,6 +297,12 @@ export function createHandler({
       .filter(b => b.type === 'text')
       .map(b => b.text)
       .join('');
+    if (req.task.check) {
+      // a task with a check sends back only what passes it, as JSON, or says it did not work
+      const ok = req.task.check(firstJson(text));
+      if (!ok) return fail(422, 'invalid_json', 'Ember AI did not come back with anything usable. Try again.');
+      return { status: 200, body: { text: JSON.stringify(ok), truncated: false } };
+    }
     return { status: 200, body: { text, truncated: message.stop_reason === 'max_tokens' } };
   };
 }

@@ -661,6 +661,26 @@ export function coachingApi(client, userId) {
       if (error) fail(error);
       return data;
     },
+    /** Coach: each client's last check-in rounds, opened on schedule by the server, newest first. */
+    async rounds(limit = 300) {
+      const { data, error } = await client
+        .from('coach_ck_rounds')
+        .select('link_id, week, due_at, sent_at, opened_at, answered_at, reminded_at')
+        .order('week', { ascending: false })
+        .limit(limit);
+      if (error) fail(error);
+      return data;
+    },
+    /** Client: they opened the check-in that is waiting (the coach sees Opened). */
+    async ckOpened() {
+      const { error } = await client.rpc('coach_ck_opened');
+      if (error) fail(error);
+    },
+    /** Client: their time zone, so a check-in comes at the coach's time where they are. */
+    async tz(zone) {
+      const { error } = await client.rpc('coach_tz', { p_tz: zone });
+      if (error) fail(error);
+    },
     /** Coach: every form answer from every client, newest first (for the inbox). */
     async inbox(limit = 200) {
       const { data, error } = await client

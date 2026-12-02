@@ -23,6 +23,7 @@ import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
+import * as m24 from './formdraft.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -170,4 +171,9 @@ declare global {
   const incomeWords: typeof m23.incomeWords;
   const stillPaying: typeof m23.stillPaying;
   const payApi: typeof m23.payApi;
+  const formDraftCheck: typeof m24.formDraftCheck;
+  const FORM_Q_KINDS: typeof m24.FORM_Q_KINDS;
+  const FORM_DRAFT_KINDS: typeof m24.FORM_DRAFT_KINDS;
+  const FORM_DRAFT_LENGTHS: typeof m24.FORM_DRAFT_LENGTHS;
+  const FORM_DRAFT_MAX: typeof m24.FORM_DRAFT_MAX;
 }

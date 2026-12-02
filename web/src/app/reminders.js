@@ -18,8 +18,9 @@ const at = (date, hhmm) => {
  * @typedef {{ date: string, logged: boolean, onBreak: boolean, session: { name: string, time: string, minutes: number } | null }} ReminderDay
  * @typedef {{ id: number, at: Date, title: string, body: string }} Reminder
  * @param {{ log: { on: boolean, time: string }, train: { on: boolean, lead: number }, streak: number, days: ReminderDay[],
- *   checkin?: { date: string, coach: string } | null }} input
- *   days: today first, then the days after it; checkin: the day a coach's check-in is next due, if one is set
+ *   checkin?: { date: string, coach: string, late?: string } | null }} input
+ *   days: today first, then the days after it; checkin: the day a coach's check-in is next due, if one is set,
+ *   and the day the coach reminds them if it is not in by then
  * @param {Date} [now]
  * @returns {Reminder[]}
  */
@@ -66,6 +67,17 @@ export function reminderPlan(input, now = new Date()) {
         title: 'Your check-in for ' + (ck.coach || 'your coach'),
         body: 'A couple of minutes. Your figures for the week are already filled in.',
       });
+    // the coach's reminder day: once more, in case it is still not in (sending it cancels this at the next sync)
+    if (ck.late && /^\d{4}-\d\d-\d\d$/.test(ck.late)) {
+      const again = at(ck.late, '18:00');
+      if (again > now && again > when)
+        out.push({
+          id: FIRST_ID + 91,
+          at: again,
+          title: 'Your check-in is still open',
+          body: (ck.coach || 'Your coach') + ' is waiting on it. It takes a couple of minutes.',
+        });
+    }
   }
   return out;
 }

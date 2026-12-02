@@ -550,7 +550,13 @@ function ckNextDue() {
     const k = addDays(today(), i),
       wk = weekStart(k),
       gap = P.ckSent ? Math.round((pdate(wk) - pdate(P.ckSent)) / 6048e5) : 999;
-    if (gap >= (f.every || 1) && wdOf(k) >= (f.wd || 0)) return { date: k, coach: CG.coach.coach_name || '' };
+    if (gap >= (f.every || 1) && wdOf(k) >= (f.wd || 0))
+      // with a reminder from the coach, the phone reminds once more on that day too
+      return {
+        date: k,
+        coach: CG.coach.coach_name || '',
+        ...(f.late ? { late: addDays(addDays(wk, f.wd || 0), f.late) } : {}),
+      };
   }
   return null;
 }

@@ -362,3 +362,51 @@ test('the coach assistant: each task builds from its values, and finding clients
   assert.deepEqual(TASKS.coach_find.vars, ['question'], 'no client data is part of the request');
   assert.match(TASKS.coach_find.build({ question: 'q' }), /not given any client data and must not invent any/);
 });
+
+test('a drafted form comes back only as what passes its check, never streamed, and nothing usable is an error', async () => {
+  const body = {
+    task: 'form_draft',
+    vars: { kind: 'check-in', n: '5', ask: 'hunger and stress', current: 'none', tone: '' },
+  };
+  const reply = JSON.stringify({
+    title: 'Weekly check-in',
+    qs: [
+      { t: 'How hungry were you this week?', k: 'scale5', r: 1 },
+      { t: 'Pick your mood', k: 'one', o: ['Good'] },
+      { t: 'Upload your bloods', k: 'file' },
+      { t: 'What got in the way?', k: 'long' },
+    ],
+  });
+  const { handle } = setup({ reply: { text: 'Here it is:\n' + reply } });
+  const got = [];
+  const r = await ask(handle, body, { onText: d => got.push(d) });
+  assert.equal(r.status, 200);
+  assert.equal(got.length, 0, 'nothing unchecked was passed on');
+  assert.deepEqual(JSON.parse(r.body.text), {
+    title: 'Weekly check-in',
+    qs: [
+      { t: 'How hungry were you this week?', k: 'scale5', r: 1 },
+      { t: 'What got in the way?', k: 'long' },
+    ],
+  });
+  const bad = await ask(setup({ reply: { text: 'I would ask about sleep.' } }).handle, body);
+  assert.equal(bad.status, 422);
+  assert.equal(bad.body.error.code, 'invalid_json');
+});
+
+test('a form draft is told only the coach`s words, and a check-in leaves out the figures Ember already sends', () => {
+  const r = readRequest({
+    task: 'form_draft',
+    vars: { kind: 'check-in', n: '8', ask: 'fat loss, short', current: 'none', tone: '' },
+  });
+  const text = r.messages[0].content;
+  assert.match(text, /What the coach asks for: fat loss, short/);
+  assert.match(text, /do not ask for them: calories, protein/);
+  assert.doesNotMatch(text, /The coach's form now/);
+  const c = readRequest({
+    task: 'form_draft',
+    vars: { kind: 'consultation form for a new client', n: '3', ask: 'shorter', current: '{"qs":[]}', tone: '' },
+  }).messages[0].content;
+  assert.match(c, /Change the coach's form[\s\S]*It has 3 questions now/);
+  assert.doesNotMatch(c, /do not ask for them/);
+});
