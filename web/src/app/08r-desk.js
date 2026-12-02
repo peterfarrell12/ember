@@ -574,25 +574,33 @@ A.cdMany = () =>
     true,
   );
 A.cdManyGo = async () => {
-  const lines = ($('#cmyT').value || '')
-    .split('\n')
-    .map(l => l.split(/[,\t;]/).map(x => x.trim()))
-    .filter(p => p[0])
-    .slice(0, 100);
-  if (!lines.length) return toast('Add at least one name.');
+  const list = readClients(pastedRows($('#cmyT').value)).clients.slice(0, 100);
+  if (!list.length) return toast('Add at least one name.');
   $('#cmyGo').disabled = true;
+  const r = await addClients(list);
+  closeSheet();
+  render();
+  toast(addedWords(r));
+};
+/* bring clients in: with an email (and an account) an invitation waits for them; without, a client the coach
+   tracks themselves. Used by "Add several clients" and by Moving to Ember. */
+async function addClients(list, from = '') {
   let invited = 0,
-    added = 0;
+    added = 0,
+    failed = 0;
   const api = coachingOn() ? await cgApi() : null,
     me = P.coachName || 'Your coach';
-  for (const p of lines) {
-    const name = p[0].slice(0, 40),
-      mail = (p.find(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)) || '').toLowerCase();
+  for (const p of list) {
+    const name = String(p.name || '').slice(0, 40),
+      mail = String(p.email || '').toLowerCase();
+    if (!name) continue;
     if (api && mail) {
       try {
         await api.invite(me, name, mail);
         invited++;
-      } catch (e) {}
+      } catch (e) {
+        failed++;
+      }
       continue;
     }
     const id = 'm' + newId();
@@ -615,19 +623,24 @@ A.cdManyGo = async () => {
       checks: [],
       lifts: {},
       st: { upd: today(), logged7: null },
-      ev: [{ d: today(), k: 'user', s: 'Joined' }],
+      ev: [{ d: today(), k: 'user', s: from ? 'Brought over from ' + from : 'Joined' }],
+      ...(from ? { from } : {}),
+      ...(mail ? { email: mail } : {}),
     };
     added++;
   }
   saveCO();
   if (invited) await cgLoad(true);
-  closeSheet();
-  render();
-  toast(
-    [invited ? invited + ' invited' : '', added ? added + ' added' : ''].filter(Boolean).join(', ') ||
-      'Nothing was added.',
-  );
-};
+  return { invited, added, failed };
+}
+const addedWords = r =>
+  [
+    r.invited ? r.invited + ' invited' : '',
+    r.added ? r.added + ' added' : '',
+    r.failed ? r.failed + ' could not be invited' : '',
+  ]
+    .filter(Boolean)
+    .join(', ') || 'Nothing was added.';
 
 /* ---------- one inbox: every conversation, on a computer ---------- */
 const MX = { cid: '', draft: {}, live: false, fast: 0 };
@@ -722,6 +735,7 @@ const CK_GO = [
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
+  ['mvOpen', 'Move clients from another app', 'swap'],
   ['cgInvite', 'Invite a client', 'link'],
   ['cfForms', 'Forms', 'pen'],
   ['coVault', 'Vault', 'db'],

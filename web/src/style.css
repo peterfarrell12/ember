@@ -8605,3 +8605,42 @@ u.cal-fd.over {
 .xl-ch .chip-b {
   flex: none;
 }
+
+/* moving to Ember: the client list to check (08vl-migrate.js) */
+.mv-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.mv-list {
+  padding: 2px 14px;
+}
+.mv-r {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.mv-r:first-child {
+  border-top: 0;
+}
+.mv-r input {
+  margin-top: 3px;
+}
+.mv-r.have {
+  opacity: 0.6;
+  cursor: default;
+}
+.mv-c {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mv-warn {
+  color: var(--gold);
+}

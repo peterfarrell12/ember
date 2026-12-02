@@ -1,0 +1,135 @@
+// Moving to Ember: a coach brings their client list over from another app, in a real browser (device-only, so
+// each client is one they track themselves). The reading itself is tested in test/migrate.test.mjs.
+//   node web/test/browser/migrate.e2e.mjs  (after a build)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const web = fileURLToPath(new URL('../..', import.meta.url));
+const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
+
+const server = spawn('python3', ['-m', 'http.server', '8793'], { cwd: path.join(web, 'dist'), stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const APP = 'http://127.0.0.1:8793/index.html#today';
+const results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    results.push(['ok  ', name]);
+  } catch (e) {
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 4)
+          .join(' | '),
+    ]);
+  }
+};
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
+const errs = [];
+/* a person with a diary, past the first run, switched to the coach view with its sample clients */
+const coach = async (width, height = 900) => {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  await ctx.addInitScript(() => {
+    localStorage.setItem('ember:device-only', '1');
+    localStorage.setItem('ember:guided', '1');
+  });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(APP);
+  await pg.waitForSelector('#hcCard');
+  await pg.fill('#hcD', '12');
+  await pg.fill('#hcM', '6');
+  await pg.fill('#hcY', '1990');
+  await pg.click('#hcCard .btn');
+  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.click('#chipYou');
+  await pg.click('[data-act="modeGo"][data-m="coach"]');
+  await pg.waitForTimeout(600);
+  if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
+  return pg;
+};
+const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
+
+const CSV =
+  'First Name,Last Name,Email,Phone,Status\n' +
+  'Ciara,Doyle,ciara@example.com,087 111 2222,Active\n' +
+  'Darragh,Keane,,,Active\n' +
+  'Old,Client,old@example.com,,Deactivated\n' +
+  'Ciara,Doyle,ciara@example.com,,Active\n';
+
+try {
+  for (const [w, dark] of [
+    [1280, false],
+    [390, false],
+    [320, true],
+  ]) {
+    const pg = await coach(w);
+    if (dark) await pg.emulateMedia({ colorScheme: 'dark' });
+    await step(`${w} wide: choose Trainerize and see how to export`, async () => {
+      if (w >= 1000) await pg.click('.sb-i[data-tab="clients"]');
+      else await pg.click('.tabs [data-tab="clients"]');
+      await pg.click('[data-act="mvOpen"]');
+      await pg.waitForSelector('[data-act="mvFrom"][data-id="trainerize"]');
+      assert.match(await pg.innerText('.sheet'), /never asks for your password/);
+      await shot(pg, `migrate-${w}-from`);
+      await pg.click('[data-act="mvFrom"][data-id="trainerize"]');
+      assert.match(await text(pg, '.sheet'), /open Clients[\s\S]*export button[\s\S]*cannot be exported/);
+      await shot(pg, `migrate-${w}-steps`);
+    });
+    await step(`${w} wide: the file is read and each client checked before anything is added`, async () => {
+      const chooser = pg.waitForEvent('filechooser');
+      await pg.click('[data-act="mvPick"]');
+      await (await chooser).setFiles({ name: 'clients.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
+      await pg.waitForSelector('.mv-r');
+      const t = await text(pg, '.sheet');
+      assert.match(t, /3 clients found in clients\.csv/);
+      assert.match(t, /1 row was left out/);
+      assert.match(t, /Darragh Keane[\s\S]*No email/);
+      assert.match(t, /Old Client[\s\S]*Marked deactivated/);
+      // the deactivated one is not ticked
+      assert.equal(await pg.locator('.mv-r input:checked').count(), 2);
+      assert.equal(await pg.innerText('#mvGo'), 'Bring 2 in');
+      const box = await pg.locator('.sheet').boundingBox();
+      assert.ok(box && box.width <= w, 'the sheet fits the screen');
+      assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await shot(pg, `migrate-${w}-review`);
+    });
+    await step(`${w} wide: bringing them in adds them, and a second go sees them already there`, async () => {
+      await pg.click('#mvGo');
+      await pg.waitForSelector('.sheet:has-text("2 added")');
+      await shot(pg, `migrate-${w}-done`);
+      await pg.click('.sheet [data-act="close"]');
+      const all = await pg.evaluate(() => document.body.innerText);
+      assert.match(all, /Ciara Doyle/);
+      await pg.click('[data-act="mvOpen"]');
+      await pg.click('[data-act="mvFrom"][data-id="sheet"]');
+      // the same email is the same client; the same name alone is only said
+      await pg.fill('#mvT', 'Ciara Doyle, ciara@example.com\nDarragh Keane, darragh@example.com\nNew Person');
+      await pg.click('[data-act="mvPaste"]');
+      await pg.waitForSelector('.mv-r');
+      const t = await text(pg, '.sheet');
+      assert.match(t, /Ciara Doyle[\s\S]*Already your client/);
+      assert.match(t, /Darragh Keane[\s\S]*already have a client with this name/);
+      assert.equal(await pg.innerText('#mvGo'), 'Bring 1 in');
+    });
+    await pg.context().close();
+  }
+  await step('no errors on the page', async () => assert.deepEqual(errs, []));
+} finally {
+  await browser.close();
+  server.kill();
+}
+for (const [s, n] of results) console.log(s, n);
+const failed = results.filter(r => r[0] === 'FAIL').length;
+console.log(`\n${results.length - failed} of ${results.length} steps passed`);
+process.exit(failed ? 1 : 0);
