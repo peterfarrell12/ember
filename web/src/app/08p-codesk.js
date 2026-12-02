@@ -32,6 +32,7 @@ function coSidebar() {
       'recipes',
       'pkgs',
       'groups',
+      'hbs',
       'settings',
     ].includes(S.tab)
       ? S.tab
@@ -47,6 +48,7 @@ function coSidebar() {
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
+    ${guided() ? item('hbs', 'check', 'Habits', hbSlipCount(), true) : ''}
     ${item('library', 'book', 'Library')}
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
     ${
@@ -538,11 +540,13 @@ function coDeskView() {
                 ? `<div class="pg-lib pg-kt">${ktPage()}</div>`
                 : S.tab === 'groups'
                   ? `<div class="pg-lib pg-gr">${grPage()}</div>`
-                  : S.tab === 'settings'
-                    ? `<div class="pg-set">${coSettings()}</div>`
-                    : S.tab === 'library'
-                      ? `<div class="pg-lib">${coLibrary()}</div>`
-                      : S.tab === 'feed'
-                        ? `<div class="pg-feed">${coFeed()}</div>`
-                        : coDashboard();
+                  : S.tab === 'hbs'
+                    ? `<div class="pg-lib pg-hb">${coHabitsPage()}</div>`
+                    : S.tab === 'settings'
+                      ? `<div class="pg-set">${coSettings()}</div>`
+                      : S.tab === 'library'
+                        ? `<div class="pg-lib">${coLibrary()}</div>`
+                        : S.tab === 'feed'
+                          ? `<div class="pg-feed">${coFeed()}</div>`
+                          : coDashboard();
 }

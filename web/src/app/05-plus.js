@@ -522,7 +522,15 @@ A.pview = ({ v }) => {
   S.pv = v;
   render();
   $('#main').scrollTop = 0;
+  segShow();
 };
+/* six views do not fit a narrow phone: the row scrolls, and the one chosen is brought into sight */
+function segShow() {
+  const on = $('.seg-x [aria-pressed="true"]'),
+    row = on && on.parentElement;
+  if (row && row.scrollWidth > row.clientWidth)
+    row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+}
 
 /* ---------- measured metabolism ---------- */
 function measuredTdee() {
@@ -570,16 +578,23 @@ A.retune = () => {
 function viewProgress() {
   const v = S.pv || 'food';
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>
-  <div class="seg">${[
+  <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
     ['weight', mineOn() ? 'Body' : 'Weight'],
     ['move', 'Activity'],
     ['train', 'Training'],
   ]
-    .concat(mineOn() ? [['ins', 'Insights']] : [])
+    .concat(
+      mineOn()
+        ? [
+            ['hab', 'Habits'],
+            ['ins', 'Insights'],
+          ]
+        : [],
+    )
     .map(([k, l]) => `<button data-act="pview" data-v="${k}" aria-pressed="${v === k}">${l}</button>`)
     .join('')}</div>
-  ${v === 'ins' && mineOn() ? viewInsights() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
+  ${v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
 function viewWeight() {
   const ts = trendSeries(),

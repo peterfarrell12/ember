@@ -520,11 +520,47 @@ try {
     await pg.waitForSelector('#cvHab');
     const t = await text(pg, '#cvHab');
     assert.match(t, /Habits \| Sample/);
-    assert.match(t, /Hit your protein target \| \d+ in a row \| Every day · until/);
-    assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · ongoing/);
+    assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself \| \d+ in a row/);
+    assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · evening · ongoing/);
+    assert.match(t, /Train three times \| 3 times a week · ongoing \| 2 weeks in a row \| \d of 3 times this week/);
     assert.match(t, /practise days this week · [\w ]+ days? in a row · best \d+/);
     assert.match(t, /You see counts and runs of days, not which days/);
+    assert.equal(await pg.locator('#cvHab .cv-hab >> nth=0').locator('.hb-wk i').count(), 8, 'eight weeks of bars');
+    assert.equal(await pg.locator('#cvHab [data-act="coHabits"]').count(), 0, 'a sample cannot be changed');
     await shot(pg, 'desk-habits');
+  });
+
+  await step('the Habits page: every habit of every client, filtered by how it is going', async () => {
+    await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.waitForSelector('#hbTable');
+    assert.match(await text(pg, '.pg-hb'), /Habits \| Every habit you have set, and how each is going\./);
+    assert.match(await text(pg, '#hbSample'), /Habits of clients marked Sample are invented/);
+    assert.match(await text(pg, '#hbFigs'), /\d+ \| Habits going \| \d+% \| Done this week \| \d+ \| Slipping/);
+    const all = await pg.locator('#hbTable .hbt-r[data-act]').count();
+    assert.ok(all >= 12, 'three habits or more for each sample client');
+    assert.equal(await pg.locator('#hbTable .hbt-r[data-act] .pill:has-text("Sample")').count(), all);
+    const slip = await pg.locator('#hbFilters [data-k="slip"]').count();
+    if (slip) {
+      await pg.click('#hbFilters [data-k="slip"]');
+      const rows = await pg.locator('#hbTable .hbt-r[data-act]').count();
+      assert.ok(rows > 0 && rows < all);
+      assert.equal(await pg.locator('#hbTable .hbt-r[data-act] .pill:has-text("Slipping")').count(), rows);
+      await pg.click('#hbFilters [data-k="all"]');
+    }
+    assert.match(await text(pg, '.pg-hb'), /never which days, the amounts or a client's own notes/);
+    await shot(pg, 'desk-habits-page');
+    // a row opens that client's habits
+    await pg.click('#hbTable .hbt-r[data-act] >> nth=0');
+    await pg.waitForSelector('#cvHab');
+    // and on a phone the same page is a list
+    const ph = await coach(390, 844);
+    await ph.click('.tabs [data-tab="clients"]');
+    await ph.click('[data-act="tab"][data-tab="hbs"]');
+    await ph.waitForSelector('#hbTable');
+    assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.equal(await ph.locator('#hbTable .hbt-r[data-act] >> nth=0').locator('[data-l="This week"]').count(), 1);
+    await shot(ph, 'phone-habits-page');
+    await ph.context().close();
   });
 
   await step('no errors on the page', async () => assert.deepEqual(errs, []));

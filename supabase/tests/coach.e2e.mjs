@@ -875,7 +875,7 @@ try {
       await b.goto(APP + "#today");
       await b.reload();
       await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
-      assert.match(await text(b, "#todo"), /To do today \| 0 of \d+ done \| Sit down for one meal without a screen/);
+      assert.match(await text(b, "#todo"), /To do today \| \d \| 0 of \d+ done \| Sit down for one meal without a screen/);
       assert.match(
         await text(b, "#todo"),
         /Your coach sees how many days in a row and how many this week, not which days\./,

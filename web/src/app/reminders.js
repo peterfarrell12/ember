@@ -18,9 +18,11 @@ const at = (date, hhmm) => {
  * @typedef {{ date: string, logged: boolean, onBreak: boolean, session: { name: string, time: string, minutes: number } | null }} ReminderDay
  * @typedef {{ id: number, at: Date, title: string, body: string }} Reminder
  * @param {{ log: { on: boolean, time: string }, train: { on: boolean, lead: number }, streak: number, days: ReminderDay[],
- *   checkin?: { date: string, coach: string, late?: string } | null }} input
+ *   checkin?: { date: string, coach: string, late?: string } | null,
+ *   habits?: { date: string, time: string, title: string, body: string }[] }} input
  *   days: today first, then the days after it; checkin: the day a coach's check-in is next due, if one is set,
- *   and the day the coach reminds them if it is not in by then
+ *   and the day the coach reminds them if it is not in by then; habits: a reminder the person set on a habit
+ *   of theirs, for each of its days this week, already left out for a day it is done
  * @param {Date} [now]
  * @returns {Reminder[]}
  */
@@ -79,6 +81,12 @@ export function reminderPlan(input, now = new Date()) {
         });
     }
   }
+  // a habit the person asked to be reminded of, on its days (ids 65 to 89: the day slots stop at 62)
+  (input.habits || []).slice(0, 25).forEach((h, i) => {
+    if (!/^\d{4}-\d\d-\d\d$/.test(h.date) || !/^\d\d:\d\d$/.test(h.time)) return;
+    const when = at(h.date, h.time);
+    if (when > now) out.push({ id: FIRST_ID + 65 + i, at: when, title: h.title, body: h.body });
+  });
   return out;
 }
 

@@ -1999,6 +1999,7 @@ let lastSync = 0,
 function dayChecks() {
   const used = applyFreezes(),
     lg = rollLeague();
+  hbSettle(); // a missed practise day of a habit, covered by a freeze that is left
   if (used)
     celeQ.push({
       icon: 'snow',

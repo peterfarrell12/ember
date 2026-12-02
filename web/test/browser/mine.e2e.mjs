@@ -109,7 +109,7 @@ try {
     await pg.waitForSelector('#todo');
     const card = await text(pg, '#todo');
     assert.match(card, /To do today/);
-    assert.match(card, /Hit your protein target \| Ticks itself/);
+    assert.match(card, /Hit your protein target \| 0 of 155 g protein · [^|]*Ticks itself/);
     assert.match(card, /Walk after dinner/);
     assert.doesNotMatch(card, /coach/i, 'nothing about a coach when there is none');
     await pg.click('#todo .todo-r:has-text("Walk after dinner")');
@@ -125,6 +125,175 @@ try {
       0,
       'the measured one is not ticked by hand',
     );
+  });
+
+  await step(
+    'an amount fills a ring, a weekly habit counts the week, and each habit has a page of its own',
+    async () => {
+      await pg.click('[data-act="myHabitsEdit"] >> nth=0');
+      await pg.click('.btn[data-act="hbNew"]');
+      await pg.fill('#hfN', 'Drink water');
+      await pg.click('#hfC [data-k="amt"]');
+      await pg.fill('#hfAm', '3');
+      await pg.fill('#hfU', 'glasses');
+      await pg.click('[data-act="hbDone"]');
+      await pg.click('.btn[data-act="hbNew"]');
+      await pg.fill('#hfN', 'Go to the gym');
+      await pg.click('#hfC [data-k="wk"]');
+      await pg.click('#hfX [data-x="2"]');
+      await pg.click('#hfT [data-k="eve"]');
+      await pg.click('[data-act="hbDone"]');
+      const list = await text(pg, '#hbBody');
+      assert.match(list, /Drink water \| Every day · 3 glasses a day/);
+      assert.match(list, /Go to the gym \| 2 times a week · evening/);
+      await pg.click('[data-act="hbSave"]');
+      await pg.waitForSelector('#todo .todo-g');
+      assert.match(await text(pg, '#todo'), /Evening \| Go to the gym \| 0 of 2 this week/i, 'laid out by time of day');
+      // the amount: a ring, one tap at a time
+      const water = '#todo .todo-r:has-text("Drink water")';
+      assert.equal(await pg.locator(water + ' .hb-ring').count(), 1);
+      await pg.click(water);
+      assert.match(await text(pg, water), /1 of 3 glasses/);
+      assert.equal(
+        await pg.locator(water + '[aria-pressed="true"]').count(),
+        0,
+        'not done until the amount is reached',
+      );
+      await pg.click(water);
+      await pg.click(water);
+      await award(pg);
+      await pg.waitForSelector('#todo .todo-done .todo-r[aria-pressed="true"]:has-text("Drink water")', {
+        state: 'attached',
+      });
+      // the weekly one: once is one of two, and the week is not met yet
+      await pg.click('#todo .todo-r:has-text("Go to the gym")');
+      await award(pg);
+      if (!(await pg.locator('#todo .todo-done[open]').count())) await pg.click('#todo .todo-done summary');
+      assert.match(await text(pg, '#todo .todo-done'), /Go to the gym \| 1 of 2 this week/);
+      // its page: the runs, the month, and a note nobody else sees
+      await pg.click('#todo .todo-w:has-text("Drink water") .todo-i');
+      await pg.waitForSelector('#hbPage .hb-grid');
+      const page = await text(pg, '#hbPage');
+      assert.match(page, /Drink water/);
+      assert.match(page, /1 \| days in a row/);
+      assert.match(page, /3 of 3 glasses today/);
+      assert.match(page, /Only you see your notes\. They are not sent to your coach or to Ember AI\./);
+      assert.equal(await pg.locator('#hbPage .hg-c.on.now').count(), 1, 'today is marked done in the month');
+      await pg.fill('#hbNote', 'Easy with a bottle on the desk');
+      await pg.locator('#hbNote').blur();
+      await pg.click('.sheet [data-act="close"]');
+      await pg.click('#todo .todo-w:has-text("Drink water") .todo-i');
+      await pg.waitForSelector('#hbNote');
+      assert.equal(await pg.inputValue('#hbNote'), 'Easy with a bottle on the desk');
+      // one less, from the page, and it is no longer done
+      await pg.click('#hbPage [data-act="hbTick"][data-by="-1"]');
+      assert.match(await text(pg, '#hbPage'), /2 of 3 glasses today/);
+      await pg.click('.sheet [data-act="close"]');
+      assert.equal(await pg.locator(water + '[aria-pressed="true"]').count(), 0);
+    },
+  );
+
+  await step('streak freezes are explained, and Habits under Progress shows how each is going', async () => {
+    await pg.click('#hbFr');
+    const fr = await text(pg, '.sheet');
+    assert.match(fr, /Streak freezes/);
+    assert.match(fr, /covers a practise day you miss/);
+    assert.match(fr, /every seven days in a row/);
+    await pg.click('.sheet [data-act="close"]');
+    await pg.click('[data-act="hbView"]');
+    await pg.waitForSelector('#hbCards .hb-card');
+    assert.equal(await pg.getAttribute('.seg [data-v="hab"]', 'aria-pressed'), 'true');
+    assert.equal(await pg.locator('#hbCards .hb-card').count(), 4);
+    assert.match(await text(pg, '#hbCards'), /Go to the gym \| Your own · 2 times a week/);
+    assert.equal(await pg.locator('#hbCards .hb-card >> nth=0').locator('.hb-wk i').count(), 8, 'eight weeks');
+    await pg.click('#hbCards .hb-card:has-text("Walk after dinner")');
+    await pg.waitForSelector('#hbPage .hb-grid');
+    await pg.click('.sheet [data-act="close"]');
+    await pg.click('.tabs [data-tab="today"]');
+  });
+
+  /* a week's run with yesterday missed, opened at an hour of the test's choosing */
+  const openMissed = async hour => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript({ path: proto + 'seed.js' });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem('hbSeeded')) return;
+      const db = JSON.parse(localStorage.getItem('mockdb') || '{}'),
+        p = db['data/users/u_test123/profile'],
+        D = n => {
+          const d = new Date();
+          d.setDate(d.getDate() - n);
+          return (
+            d.getFullYear() +
+            '-' +
+            String(d.getMonth() + 1).padStart(2, '0') +
+            '-' +
+            String(d.getDate()).padStart(2, '0')
+          );
+        };
+      p.habits = [{ id: 'm1', n: 'Walk after dinner', why: '', days: [], from: D(10), to: '' }];
+      p.hbd = { m1: [8, 7, 6, 5, 4, 3, 2].map(D) };
+      p.hbs = D(2);
+      p.fr = 1;
+      localStorage.setItem('mockdb', JSON.stringify(db));
+      localStorage.setItem('hbSeeded', '1');
+      localStorage.setItem('ember:device-only', '1');
+      localStorage.setItem('ember:guided', '1');
+    });
+    await ctx.addInitScript({ path: proto + 'mock.js' });
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', e => errs.push(String(e)));
+    const at = new Date();
+    at.setHours(hour, 5, 0, 0);
+    await p2.clock.install({ time: at });
+    await p2.goto(APP);
+    await p2.waitForSelector('#hcCard');
+    await p2.fill('#hcD', '12');
+    await p2.fill('#hcM', '6');
+    await p2.fill('#hcY', '1990');
+    await p2.click('#hcCard .btn');
+    return p2;
+  };
+  await step('a missed practise day: open until midday the next day, then covered by a streak freeze', async () => {
+    // in the morning yesterday can still be ticked, the run stands, and no freeze is spent
+    const am = await openMissed(10);
+    await am.waitForSelector('#todoY');
+    assert.match(await text(am, '#todoY'), /Yesterday, open until midday \| Walk after dinner \| Keeps your run of 7/);
+    assert.match(await text(am, '#hbFr'), /1/);
+    await am.click('#todoY [data-act="hbTick"]');
+    await am.waitForSelector('#todoY', { state: 'detached' });
+    await award(am);
+    await am.click('#todo .todo-w:has-text("Walk after dinner") .todo-i');
+    await am.waitForSelector('#hbPage .hb-grid');
+    assert.match(await text(am, '#hbPage'), /8 \| days in a row/);
+    assert.equal(await am.locator('#hbPage .hg-c.ice').count(), 0);
+    await am.context().close();
+    // after midday the day has closed: the freeze covers it, says so, and the run carries on
+    const pm = await openMissed(13);
+    await pm.waitForSelector('#cele .cele');
+    const said = await text(pm, '#cele');
+    assert.match(said, /Streak freeze used/);
+    assert.match(
+      said,
+      /It covered \w+day\. Your run of 7 on Walk after dinner is safe\. None left: seven days in a row earns another\./,
+    );
+    await pm.click('[data-act="celeNext"]');
+    await pm.waitForSelector('#todo');
+    assert.equal(await pm.locator('#todoY').count(), 0, 'yesterday is closed');
+    assert.match(await text(pm, '#hbFr'), /0/);
+    await pm.click('#todo .todo-w:has-text("Walk after dinner") .todo-i');
+    await pm.waitForSelector('#hbPage .hb-grid');
+    assert.match(await text(pm, '#hbPage'), /7 \| days in a row/);
+    assert.equal(await pm.locator('#hbPage .hg-c.ice').count(), 1, 'the covered day shows in the month');
+    await pm.click('.sheet [data-act="close"]');
+    // ticking today makes eight: the covered day did not break it
+    await pm.click('#todo .todo-r:has-text("Walk after dinner")');
+    await award(pm);
+    await pm.click('#todo .todo-done summary');
+    await pm.click('#todo .todo-w:has-text("Walk after dinner") .todo-i');
+    await pm.waitForSelector('#hbPage .hb-grid');
+    assert.match(await text(pm, '#hbPage'), /8 \| days in a row/);
+    await pm.context().close();
   });
 
   await step('how you feel: switched on by the person, three taps on Today, kept in the diary', async () => {

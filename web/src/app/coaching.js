@@ -204,6 +204,10 @@ export function weekSummary(own, share) {
       const n = v => Math.max(0, Math.min(999, Math.round(+v || 0))),
         o = { id: String(x.id).slice(0, 40), d: n(x.d), o: n(x.o), r: n(x.r), b: n(x.b), m: n(x.m) };
       if (x.of) Object.assign(o, { t: n(x.t), of: n(x.of) });
+      // marks, never dates or amounts: counted by the week, built, and freezes used this week
+      if (x.w) o.w = 1;
+      if (x.bu) o.bu = 1;
+      if (x.z) o.z = Math.min(7, n(x.z));
       return o;
     });
   if (per.length) out.hab = { ...(out.hab || { done: 0, of: 0 }), per };

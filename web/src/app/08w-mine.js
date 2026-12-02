@@ -226,6 +226,7 @@ function insightStrip() {
 A.myInsightsOpen = () => {
   S.pv = 'ins';
   A.tab({ tab: 'progress' });
+  segShow();
 };
 
 /* ---------- the Insights view, under Progress ---------- */
@@ -252,13 +253,15 @@ function meSidebar() {
       `<button class="sb-i" data-act="tab" data-tab="${tab}" ${on === undefined ? (S.tab === tab ? 'aria-current="page"' : '') : on ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
     tool = (act, icon, label, n) =>
       `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n hot">${n}</b>` : ''}</button>`,
-    ins = S.tab === 'progress' && S.pv === 'ins';
+    ins = S.tab === 'progress' && S.pv === 'ins',
+    hab = S.tab === 'progress' && S.pv === 'hab';
   return `<button class="btn ember sb-log" data-act="add">${ic('plus')} Log food</button>
     <button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Your diary</div>
     ${item('today', 'home', 'Today')}
     ${item('train', 'dumbbell', 'Train')}
-    ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins)}
+    ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins && !hab)}
+    <button class="sb-i" data-act="hbView" ${hab ? 'aria-current="page"' : ''}>${ic('check')}<span>Habits</span></button>
     <button class="sb-i" data-act="myInsightsOpen" ${ins ? 'aria-current="page"' : ''}>${ic('spark')}<span>Insights</span></button>
     ${item('quests', 'trophy', 'Quests')}
     <div class="sb-g">Tools</div>
@@ -284,6 +287,7 @@ const ME_DO = [
   ['cal', 'Calendar', 'cal'],
   ['myReport', 'Your report', 'chart'],
   ['myGoal', 'Add a goal', 'target'],
+  ['hbView', 'How your habits are going', 'check'],
   ['myHabitsEdit', 'Your habits', 'check'],
   ['openTargets', 'Your targets', 'target'],
   ['myTrainKcal', 'Calories on training days', 'dumbbell'],
