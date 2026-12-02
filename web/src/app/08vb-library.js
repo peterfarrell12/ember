@@ -52,7 +52,8 @@ async function libLoad(force) {
     LIB.items = LIB.items || [];
   }
   LIB.busy = false;
-  if (isCoach() && ['vault', 'casts', 'recipes', 'pkgs'].includes(S.tab) && !sheets.length) render();
+  if (isCoach() && ['vault', 'casts', 'recipes', 'pkgs', 'library', 'learn'].includes(S.tab) && !sheets.length)
+    render();
   else if (isCoach() && $('#ccBody')) renderClient(); // a client's page shows their packages once the library is in
 }
 /* who an item reaches: everyone who is a client now, or the ones it was sent to by name */

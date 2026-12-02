@@ -728,7 +728,9 @@ function cvBody(c, t) {
   return t === 'food'
     ? cvNutrition(c, D)
     : t === 'train'
-      ? cvTraining(c, D)
+      ? guided() && c.kind !== 'me'
+        ? cvTrainSec(c, D) // with an account; the device-only tests keep the prototype's section
+        : cvTraining(c, D)
       : t === 'well'
         ? cvWellness(c, D)
         : t === 'cal'

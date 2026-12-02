@@ -122,6 +122,14 @@ async function calEdDraw() {
           )
           .join(''),
       );
+    const wos = (CO.blocks || []).filter(b => b && b.items && b.items.length);
+    if (wos.length)
+      opts.push(
+        `<optgroup label="Your workouts">${wos
+          .slice(0, 40)
+          .map(b => `<option value="b:${esc(b.id)}">${esc(b.n || 'Workout')}</option>`)
+          .join('')}</optgroup>`,
+      );
     opts.push(`<option value="w">Write one out</option>`);
     body = `<label class="f">Which workout<select class="inp" id="caW" data-on="calW">${opts.join('')}</select></label>
       <div id="caWw" class="stack" style="gap:10px;display:none"><label class="f">Exercises, one on each line<textarea class="inp" id="caEx" rows="5" placeholder="Goblet squat 3 x 10\nPress-up 3 x 12\nPlank 3 x 30s">${esc((it.ex || []).join('\n'))}</textarea></label></div>`;
@@ -230,6 +238,9 @@ A.calSave = async () => {
       const [, pid, i] = v.split(':'),
         p = (S.progs || {})[pid];
       day = p && p.days[+i];
+    } else if (v.startsWith('b:')) {
+      const id = v.slice(2);
+      day = (CO.blocks || []).find(b => b && String(b.id) === id && b.items) || null;
     }
     if (day) {
       base.its = day.items.map(x => ({ ...x, name: exn(x) }));

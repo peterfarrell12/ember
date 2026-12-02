@@ -45,6 +45,7 @@ export const MODULES = [
   'packages.js',
   'groups.js',
   'calplan.js',
+  'library.js',
 ];
 
 export const numbered = dir =>

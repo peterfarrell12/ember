@@ -114,6 +114,7 @@ A.progView = ({ id }) => {
   );
 };
 function saveProg(p) {
+  p.ed = Date.now(); // when it was last changed, for the coach's Library
   S.progs[p.id] = p;
   Store.put('programs', p.id, p);
 }
@@ -246,7 +247,7 @@ function openEditor(pe) {
 }
 function renderEditor() {
   const b = $('#peBody');
-  if (!b) return;
+  if (!b) return lbAfterEdit(); // the Library's builder edits the same PE, on a page (08vn-library.js)
   const rh = PE.kind === 'rehab',
     w = rh ? 'phase' : 'day';
   b.innerHTML = `<label class="f">Name<input class="inp" value="${esc(PE.p.n)}" placeholder="${rh ? 'Physio plan' : 'My routine'}" data-on="peName" autocomplete="off"></label>
@@ -520,6 +521,8 @@ let WK = LS.get('ember:wk'),
   wkTimer = 0;
 const saveDraft = () => (WK ? LS.set('ember:wk', WK) : LS.del('ember:wk'));
 function suggest(it) {
+  const up = coachLoad(it.ex);
+  if (up) return { w: up.w, tip: 'Raised by ' + up.by + ' to ' + up.w + ' kg.', coach: 1 };
   const L = lifts()[it.ex];
   if (!L || !L.last || !L.last.length) return { w: '', tip: '' };
   const ws = L.last.map(s => s[0]).filter(w => w > 0);
@@ -559,6 +562,7 @@ function startSession(name, items, meta = {}) {
     start: Date.now(),
     kind: meta.kind || 'train',
     progId: meta.progId || '',
+    pd: typeof meta.pd === 'number' ? meta.pd : -1,
     client: meta.client || '',
     items: [],
     pain: 0,
@@ -573,13 +577,13 @@ A.trainStart = () => {
   const p = activeProg();
   if (!p) return A.progs();
   const d = p.days[P.prog.at % p.days.length];
-  startSession(d.n, d.items, { progId: p.id });
+  startSession(d.n, d.items, { progId: p.id, pd: P.prog.at % p.days.length });
 };
 A.trainDay = ({ i }) => {
   const p = activeProg();
   const d = p.days[+i];
   P.prog.at = +i;
-  startSession(d.n, d.items, { progId: p.id });
+  startSession(d.n, d.items, { progId: p.id, pd: +i });
 };
 /* a session already under way is never replaced without a word: it opens, and can be finished or discarded there */
 A.quickStart = () => {
@@ -613,6 +617,7 @@ function openPlayer() {
     <div class="sheet-f" style="flex-direction:column"><div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>
     ${WK.kind === 'rehab' ? `<label class="f">Pain during this session, 0 is none and 10 is the worst: <b id="wkPainV" style="color:var(--ink)">${WK.pain || 0}</b><input type="range" min="0" max="10" step="1" value="${WK.pain || 0}" id="wkPain" data-on="wkPain"></label>` : ''}
     ${WK.kind === 'train' ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
+    ${!WK.client && typeof hasCoach === 'function' && hasCoach() && guided() ? `<details class="wk-cn"><summary class="small">A note for ${esc(CG.coach.coach_name)}, optional</summary><textarea class="inp" id="wkCn" rows="2" maxlength="280" placeholder="Felt strong on the squats" data-on="wkCn">${esc(WK.cn || '')}</textarea><label class="row small" style="gap:8px"><input type="checkbox" id="wkHurt" data-on="wkHurt" ${WK.hurt ? 'checked' : ''}> Something hurt</label></details>` : ''}
     <button class="btn ember" data-act="wkFinish">${ic('check')} Finish session</button></div>`,
     true,
   );
@@ -711,6 +716,14 @@ A.wkRestAdj = ({ n }) => {
   WK.timer.end += +n * 1000;
   WK.timer.total = Math.max(5, WK.timer.total + +n);
   wkClock();
+};
+I.wkCn = el => {
+  WK.cn = String(el.value || '').slice(0, 280);
+  saveDraft();
+};
+I.wkHurt = el => {
+  WK.hurt = el.checked ? 1 : 0;
+  saveDraft();
 };
 I.wkPain = el => {
   WK.pain = +el.value;
@@ -859,7 +872,22 @@ A.wkFinish = async () => {
   }
   const rpe = kind === 'train' ? WK.rpe || 7 : 3,
     id = date + '-' + newId(),
-    sum = { id, d: date, n: WK.name, dur, vol: r0(vol), sets: nsets, prs: prs.length, kind, rpe, load: rpe * dur, mg };
+    sum = {
+      id,
+      d: date,
+      n: WK.name,
+      dur,
+      vol: r0(vol),
+      sets: nsets,
+      prs: prs.length,
+      kind,
+      rpe,
+      load: rpe * dur,
+      mg,
+      ...(WK.pd >= 0 ? { pd: WK.pd } : {}),
+      ...(!cl && WK.cn && WK.cn.trim() ? { cn: WK.cn.trim() } : {}),
+      ...(!cl && WK.hurt ? { hurt: 1 } : {}),
+    };
   const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets }));
   const cele = xp => ({
     icon: kind === 'rehab' ? 'pulse' : 'dumbbell',
@@ -957,6 +985,7 @@ function sessSheet(s) {
   SV = s;
   openSheet(
     `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
+    ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
     ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', '))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
     ${TR.sess.some(x => x.id === s.id) ? `<div class="row" style="gap:18px;justify-content:center"><button class="link" data-act="shareSession">Share this session</button><button class="link" data-act="sessDel" id="sessDel" style="color:var(--bad)">Delete this session</button></div>` : ''}</div>
     ${(s.items || []).length && !WK ? `<div class="sheet-f"><button class="btn" data-act="sessAgain">${ic('play', 'fill')} Do this session again</button></div>` : ''}`,

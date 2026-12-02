@@ -489,7 +489,7 @@ function renderChrome() {
           `<button class="tab" data-act="modeBack">${ic('swap')}My view</button>`
         : co
           ? tab('clients', 'users', 'Clients') +
-            tab('library', 'book', 'Library') +
+            `<button class="tab" data-act="tab" data-tab="library" ${lbIsTab(S.tab) ? 'aria-current="page"' : ''}>${ic('book')}Library</button>` +
             `<button class="fab" data-act="coAdd" aria-label="Add a client">${ic('plus')}</button>` +
             // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
             (guided()
@@ -505,25 +505,19 @@ function renderChrome() {
 function viewCoach() {
   if (coDesk()) return coDeskView();
   mxStop();
-  return S.tab === 'library'
-    ? coLibrary()
+  return lbIsTab(S.tab)
+    ? `<div class="pg-lb">${lbView(S.tab)}</div>`
     : S.tab === 'feed'
       ? coFeed()
       : S.tab === 'msgs' && guided()
         ? coMessagesPhone()
-        : S.tab === 'vault' && coachingOn()
-          ? libVaultPage()
-          : S.tab === 'casts' && coachingOn()
-            ? libCastsPage()
-            : S.tab === 'pkgs' && coachingOn()
-              ? pkgPage()
-              : S.tab === 'recipes' && coachingOn()
-                ? ktPage()
-                : S.tab === 'groups'
-                  ? grPage()
-                  : S.tab === 'settings'
-                    ? coSettings()
-                    : coClients();
+        : S.tab === 'casts' && coachingOn()
+          ? libCastsPage()
+          : S.tab === 'groups'
+            ? grPage()
+            : S.tab === 'settings'
+              ? coSettings()
+              : coClients();
 }
 
 /* ---------- clients ---------- */
@@ -935,22 +929,6 @@ A.coRemove = () => {
 };
 
 /* ---------- library and feed ---------- */
-function coLibrary() {
-  const mine = Object.values(S.progs);
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Library</h2></div>${cgKitCard()}
-  ${coachingOn() || grSample() ? `<button class="act" data-act="tab" data-tab="groups">${ic('users')}<span>Groups and journeys<small>A feed for a group of clients, and a route to travel together</small></span></button>` : ''}
-  <div class="two"><button class="act" data-act="pbOpen">${ic('bolt')}<span>Build by body part<small>Days, parts, kit: laid out at once</small></span></button><button class="act" data-act="exLibrary">${ic('search')}<span>Exercise library<small>By body part and kit, and your own</small></span></button></div>
-  <div class="two"><button class="act" data-act="progAI">${ic('spark')}<span>Build with Ember AI<small>Goal, days, kit</small></span></button><button class="act" data-act="progNew">${ic('edit')}<span>Write a program<small>From scratch</small></span></button></div>${guided() ? `<button class="link" data-act="mvProgs" style="align-self:flex-start">Bring programmes from another app</button>` : ''}
-  ${mine.length ? `<div class="grp">Your programs</div><div class="list">${mine.map(p => `<button class="res" data-act="progView" data-id="${p.id}"><span class="n">${esc(p.n)}</span><span class="k muted small">${p.days.length} days</span><span class="s" style="white-space:normal">${esc(p.about || '')}</span></button>`).join('')}</div>` : ''}
-  <div class="grp">Ready-made programs</div><div class="list">${TEMPLATES.map(t => `<button class="res" data-act="tplView" data-id="${t.id}"><span class="n">${esc(t.n)}</span><span class="k"><span class="pill">${esc(t.tag)}</span></span><span class="s" style="white-space:normal">${esc(t.about)}</span></button>`).join('')}</div>
-  <div class="grp">Rehab plans</div><div class="list">${REHAB.concat(Object.values(TR.rplans))
-    .map(
-      r =>
-        `<button class="res" data-act="rehabView" data-id="${r.id}"><span class="n">${esc(r.n)}</span><span class="k muted small">${r.phases.length} phases</span><span class="s" style="white-space:normal">${esc(r.intro || '')}</span></button>`,
-    )
-    .join('')}</div>
-  <button class="btn ghost" data-act="exLib">${ic('search')} Exercise library</button>${feedbackOn() ? `<button class="btn ghost" data-act="feedback">${ic('chat')} Send feedback</button>` : ''}`;
-}
 function coFeed() {
   const ev = clientList()
     .flatMap(c => (c.ev || []).map(e => ({ ...e, c })))

@@ -33,6 +33,7 @@ import * as m30 from './automations.js';
 import * as m31 from './packages.js';
 import * as m32 from './groups.js';
 import * as m33 from './calplan.js';
+import * as m34 from './library.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -124,6 +125,7 @@ declare global {
   const SHARE_LABEL: typeof m18.SHARE_LABEL;
   const photoOk: typeof m18.photoOk;
   const msgRef: typeof m18.msgRef;
+  const sessSets: typeof m18.sessSets;
   const sharedCopy: typeof m18.sharedCopy;
   const weekSummary: typeof m18.weekSummary;
   const engagement: typeof m18.engagement;
@@ -315,4 +317,19 @@ declare global {
   const calRespTrim: typeof m33.calRespTrim;
   const calTally: typeof m33.calTally;
   const rotationName: typeof m33.rotationName;
+  const LIB_AREAS: typeof m34.LIB_AREAS;
+  const PROG_GOALS: typeof m34.PROG_GOALS;
+  const progCounts: typeof m34.progCounts;
+  const progRow: typeof m34.progRow;
+  const libRows: typeof m34.libRows;
+  const libTags: typeof m34.libTags;
+  const weekKinds: typeof m34.weekKinds;
+  const moveItem: typeof m34.moveItem;
+  const adherenceGrid: typeof m34.adherenceGrid;
+  const liftTable: typeof m34.liftTable;
+  const setsDone: typeof m34.setsDone;
+  const plannedVsDone: typeof m34.plannedVsDone;
+  const balance: typeof m34.balance;
+  const SET_RANGE: typeof m34.SET_RANGE;
+  const setZone: typeof m34.setZone;
 }
