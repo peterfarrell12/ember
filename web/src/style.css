@@ -8735,6 +8735,7 @@ video.ex-vid {
   body.cow .scrim.pg #ccBody > .pg-strip {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
+}
 
 /* ---- the coach's bell (08vm-bell.js) ---- */
 .chip.bell {
@@ -8830,6 +8831,8 @@ video.ex-vid {
 }
 .sheet-b .bell-f {
   padding: 12px 8px 0;
+  border-top: 0;
+}
 
 /* moving to Ember: the client list to check (08vl-migrate.js) */
 .mv-steps {
