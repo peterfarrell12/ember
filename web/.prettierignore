@@ -4,6 +4,7 @@ package-lock.json
 .cache
 src/app/module-globals.d.ts
 dist-local
+dist-pkg
 android
 ios
 assets

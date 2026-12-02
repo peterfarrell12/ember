@@ -791,7 +791,7 @@ function asPrompt() {
         WD[wdOf(k)] +
         ': ' +
         (planFor(k)
-          .filter(x => !x.skipped)
+          .filter(x => !x.skipped && x.type !== 'pkg') // a coach's package is not sent to Ember AI
           .map(x => (x.tm ? x.tm + ' ' : '') + x.t + (x.done ? ' (done)' : ''))
           .join('; ') || 'nothing planned'),
     )

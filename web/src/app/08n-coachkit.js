@@ -783,7 +783,7 @@ function cgKitCard() {
   if (!coachingOn()) return '';
   const v = (LIB.items || (CO.vault && CO.vault.list) || []).length,
     r = (LIB.items || []).filter(isFood).length;
-  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="recipes">${ic('fork')}<span>Recipes and menus<small>${r ? r + ' item' + (r === 1 ? '' : 's') : 'Recipes, books, menus, files'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div>${payKitTile()}`;
+  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="recipes">${ic('fork')}<span>Recipes and menus<small>${r ? r + ' item' + (r === 1 ? '' : 's') : 'Recipes, books, menus, files'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="pkgs">${ic('cal')}<span>Packages<small>${pkgList().length ? pkgList().length + ' package' + (pkgList().length === 1 ? '' : 's') : 'Lessons and habits by day'}</small></span></button><button class="act" data-act="vidUpload">${ic('play')}<span>Upload a video<small>For a lesson</small></span></button></div>${payKitTile()}`;
 }
 
 /* ================= the client's side: the Coach space ================= */
@@ -955,6 +955,7 @@ function coachSpaceHtml() {
     out.push(
       `<div class="grp">Recipes from ${who}</div><section class="card" style="padding:4px 14px">${co.recipes.list.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(r.n)}</span><span class="k">${fmt(r.per.k)}</span>${S.recipes['co' + r.id] ? '<span class="pill good">Saved</span>' : `<button class="btn sm ghost" data-act="coRecipeKeep" data-id="${r.id}">Save</button>`}<span class="s">kcal a serving · ${r.per.p} g protein · makes ${r.sv}</span></div>`).join('')}</section>`,
     );
+  out.push(pkgSpaceHtml());
   out.push(foodSpaceHtml(who));
   out.push(libClientHtml(co));
   out.push(

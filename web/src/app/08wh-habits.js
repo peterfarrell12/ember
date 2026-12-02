@@ -1,7 +1,8 @@
 /* ================= habits with days to practise them, runs of days, and the one list for today =================
    The rules (which days count, runs, what a coach is sent) are in habits.js. This file holds:
-     - every habit a person has, wherever it came from: their coach (P.co.habits), a package or another
-       feature (P.hx, through habitPut and habitEnd) and their own (P.habits)
+     - every habit a person has, wherever it came from: their coach (P.co.habits), a package (worked out
+       from the package each time, pkgHabits, so a pause or a moved start is followed), another feature
+       (P.hx, through habitPut and habitEnd) and their own (P.habits)
      - the dates each was done (P.hbd), kept as the diary changes (checkHabits, from commitDay), and the
        moments: a note for each day in a row, a celebration card at a milestone
      - To do today, the one list on Today: habits first, then what other features add (todoFrom), then
@@ -16,6 +17,7 @@ function allHabits() {
   const co = coached() ? ((P.co || {}).habits || {}).list || [] : [];
   return [
     ...co.map(h => cleanHabit({ ...h, src: 'coach' })),
+    ...pkgHabits(pkgMine(), today()).map(cleanHabit), // a package's habits, for the run of days each is set for
     ...(P.hx || []).map(cleanHabit),
     ...myHabits().map(h => cleanHabit({ ...h, src: 'me' })),
   ].filter(Boolean);

@@ -963,7 +963,7 @@ try {
       await cb.itemMark(all.id, linkId, false);
       sends = await ca.itemSends();
       assert.equal(row(all.id).done_at, null);
-      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "opened_at", "sent_at"]);
+      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "opened_at", "paused_on", "sent_at", "start_on"]);
       // nobody else: not another coach's item, not another coach's client, not by hand
       const o = await person("lib-o");
       const co2 = coachingApi(o.client, o.id);
@@ -975,7 +975,7 @@ try {
       assert.equal(await co2.itemSend(theirs.id, [linkId]), 0, "an item goes only to the coach's own clients");
       assert.ok((await b.client.from("coach_item_sends").insert({ item_id: one.id, link_id: linkId })).error, "a client cannot send themselves anything");
       assert.ok((await a.client.from("coach_item_sends").update({ opened_at: new Date().toISOString() }).eq("item_id", one.id)).error, "the coach cannot write what came back");
-      assert.ok((await a.client.from("coach_items").insert({ kind: "video", title: "x", body: {} })).error, "only the kinds Ember knows");
+      assert.ok((await a.client.from("coach_items").insert({ kind: "podcast", title: "x", body: {} })).error, "only the kinds Ember knows");
       // taking it back, and deleting, removes it for the client
       await ca.itemUnsend(one.id, [linkId]);
       assert.deepEqual((await cb.libraryFor(linkId)).map((i) => i.title), ["For all"]);
@@ -1060,6 +1060,55 @@ try {
       await ca.ruleDel(r.id);
       await ca.ruleDel(d.id);
       assert.deepEqual(await ca.runs(), [], "a rule's record goes with it");
+    },
+  );
+  await check(
+    "packages: started for chosen clients from a day, with each client's start and pause given to them alone; a coach's videos opened only by the clients they were sent to",
+    async () => {
+      const [lesson, pkg] = await ca.itemsAdd([
+        { kind: "guide", title: "Lesson one", body: { text: "Hello" }, folder: "", pos: 1, to_all: false },
+        { kind: "package", title: "Ignite phase", body: { every: 2, steps: [] }, folder: "", pos: 2, to_all: false },
+      ]);
+      const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      // only the coach starts it, only for their own clients, only as a package
+      await assert.rejects(cb.pkgStart(pkg.id, [linkId], day(1)), "a client cannot start one");
+      await assert.rejects(ca.pkgStart(lesson.id, [linkId], day(1)), "only a package has a start");
+      await assert.rejects(ca.pkgStart(pkg.id, [linkId], day(800)), "a start within a year");
+      const o = await person("pkg-o");
+      const co2 = coachingApi(o.client, o.id);
+      await assert.rejects(co2.pkgStart(pkg.id, [linkId], day(1)), "not another coach's package");
+      assert.equal(await ca.pkgStart(pkg.id, [linkId], day(1)), 1);
+      let mine = (await cb.libraryFor(linkId)).find((i) => i.id === pkg.id);
+      assert.equal(mine.start, day(1));
+      assert.equal(mine.paused, null);
+      // the coach pauses and moves it; the client cannot
+      await ca.pkgDates(pkg.id, linkId, { paused_on: day(0) });
+      await b.client.from("coach_item_sends").update({ paused_on: null }).eq("item_id", pkg.id);
+      mine = (await cb.libraryFor(linkId)).find((i) => i.id === pkg.id);
+      assert.equal(mine.paused, day(0), "a client's attempt to change it changes nothing");
+      await ca.pkgDates(pkg.id, linkId, { start_on: day(3), paused_on: null });
+      mine = (await cb.libraryFor(linkId)).find((i) => i.id === pkg.id);
+      assert.deepEqual([mine.start, mine.paused], [day(3), null]);
+      await o.client.from("coach_item_sends").update({ start_on: day(9) }).eq("item_id", pkg.id);
+      assert.equal((await ca.itemSends()).find((x) => x.item_id === pkg.id).start_on, day(3), "nor can anyone else");
+      assert.ok((await a.client.from("coach_item_sends").update({ done_at: new Date().toISOString() }).eq("item_id", pkg.id)).error, "the coach still cannot write what came back");
+      // a video: into the coach's own folder of the videos bucket, opened by a client only once it is sent to them
+      const mp4 = new Blob([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], { type: "video/mp4" });
+      const path = await ca.fileUp(mp4, "mp4", "video/mp4", "coach-videos");
+      assert.ok((await a.client.storage.from("coach-videos").upload(a.id + "/x.pdf", new Blob(["%PDF"], { type: "application/pdf" }), { contentType: "application/pdf" })).error, "only videos");
+      assert.ok((await b.client.storage.from("coach-videos").upload(a.id + "/y.mp4", mp4, { contentType: "video/mp4" })).error, "a client cannot add to their coach's folder");
+      const [vid] = await ca.itemsAdd([{ kind: "video", title: "Why motivation fades", body: { path, type: "video/mp4", secs: 360 }, folder: "", pos: 3, to_all: false }]);
+      assert.deepEqual(await cb.fileUrls([path], "coach-videos").catch(() => ({})), {}, "not sent: no link");
+      await ca.itemSend(vid.id, [linkId]);
+      assert.ok((await cb.fileUrls([path], "coach-videos"))[path], "sent: the client can play it");
+      assert.deepEqual(await co2.fileUrls([path], "coach-videos").catch(() => ({})), {}, "nobody else");
+      assert.ok((await visitor.storage.from("coach-videos").createSignedUrl(path, 60)).error, "signed out: nothing");
+      // stopping it takes it away
+      await ca.itemUnsend(pkg.id, [linkId]);
+      assert.equal((await cb.libraryFor(linkId)).some((i) => i.id === pkg.id), false);
+      await ca.itemsDel([lesson.id, pkg.id, vid.id]);
+      await ca.filesRemoveAll();
+      assert.deepEqual((await admin.storage.from("coach-videos").list(a.id)).data, []);
     },
   );
   await check(

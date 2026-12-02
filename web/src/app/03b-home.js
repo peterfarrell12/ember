@@ -342,7 +342,7 @@ function viewToday() {
   ${isToday && myUnread() ? msgStrip() : ''}
   ${planStrip(S.date)}
   ${todoCard()}
-  ${cgOfferCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${hkNudge()}${weekReviewCard()}${insightStrip()}
+  ${cgOfferCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}

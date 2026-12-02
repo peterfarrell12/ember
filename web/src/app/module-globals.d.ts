@@ -30,6 +30,7 @@ import * as m27 from './bell.js';
 import * as m28 from './migrate.js';
 import * as m29 from './habits.js';
 import * as m30 from './automations.js';
+import * as m31 from './packages.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -245,4 +246,26 @@ declare global {
   const autoOccasion: typeof m30.autoOccasion;
   const autoPlan: typeof m30.autoPlan;
   const autoIsQuiet: typeof m30.autoIsQuiet;
+  const PKG_KINDS: typeof m31.PKG_KINDS;
+  const PKG_EVERY: typeof m31.PKG_EVERY;
+  const PKG_MAX_STEPS: typeof m31.PKG_MAX_STEPS;
+  const PKG_MAX_DAY: typeof m31.PKG_MAX_DAY;
+  const PKG_HABIT_MAX: typeof m31.PKG_HABIT_MAX;
+  const PKG_BEHIND: typeof m31.PKG_BEHIND;
+  const isDay: typeof m31.isDay;
+  const dayAdd: typeof m31.dayAdd;
+  const dayDiff: typeof m31.dayDiff;
+  const pkgClean: typeof m31.pkgClean;
+  const pkgLength: typeof m31.pkgLength;
+  const pkgSpread: typeof m31.pkgSpread;
+  const pkgUpTo: typeof m31.pkgUpTo;
+  const pkgDayNow: typeof m31.pkgDayNow;
+  const pkgSteps: typeof m31.pkgSteps;
+  const pkgOn: typeof m31.pkgOn;
+  const pkgHabits: typeof m31.pkgHabits;
+  const pkgHabitsOn: typeof m31.pkgHabitsOn;
+  const pkgProgress: typeof m31.pkgProgress;
+  const pkgFromCourse: typeof m31.pkgFromCourse;
+  const stepId: typeof m31.stepId;
+  const pkgCopy: typeof m31.pkgCopy;
 }

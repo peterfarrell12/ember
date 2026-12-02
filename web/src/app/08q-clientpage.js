@@ -692,7 +692,7 @@ function cvHabits(c, D) {
   }`;
 }
 function cvFiles(c) {
-  return `${cvCourses(c)}${cgListCard(c, 'extras')}<section class="card stack"><h2>Your vault</h2><p class="small muted">What every client of yours gets: links and notes in the folders you name.</p><button class="btn sm ghost" data-act="coVault" style="align-self:flex-start">${ic('db')} Open the vault</button></section>`;
+  return `${cvPackages(c)}${cvCourses(c)}${cgListCard(c, 'extras')}<section class="card stack"><h2>Your vault</h2><p class="small muted">What every client of yours gets: links and notes in the folders you name.</p><button class="btn sm ghost" data-act="coVault" style="align-self:flex-start">${ic('db')} Open the vault</button></section>`;
 }
 function cvNotes(c, D) {
   const notes = (c.notes || []).slice(0, 12),

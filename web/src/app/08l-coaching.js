@@ -234,6 +234,10 @@ async function cgPublish() {
     );
     copy.resp = P.offerResp || {};
     copy.less = lessonCounts(); // how far through each of the coach's courses
+    copy.pkg = pkgCopy(
+      P.pkgDone || {},
+      pkgMine().map(r => r.id),
+    ); // which steps of each package are done, and nothing else
     const same = JSON.stringify({ ...copy, v: 0 });
     if (same === CG.sent) return;
     await (await cgApi()).publish(copy);

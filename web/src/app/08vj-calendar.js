@@ -93,6 +93,7 @@ function calDay(c, D, k, ctx) {
     });
   if (ctx.ckDay != null && wdOf(k) === ctx.ckDay && k > tk)
     out.push({ kind: 'ck', icon: 'edit', label: 'Check-in due', sub: 'Their answers arrive with the week’s figures' });
+  out.push(...cvPkgDay(c, k)); // the steps of a package on the day
   const ph = ctx.phases.find(p => p.to === k);
   if (ph) out.push({ kind: 'ev', icon: 'flag', label: ph.n + ' ends', sub: 'A phase of their roadmap' });
   return out;

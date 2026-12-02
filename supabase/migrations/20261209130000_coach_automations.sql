@@ -180,6 +180,13 @@ begin
     update public.coach_rule_runs set state = 'muted', done_at = now() where id = p_run;
     return 'muted';
   end if;
+  -- a rule that sets up something new (a form, a habit, a library item) follows the same rule as the coach
+  -- doing it by hand (coach_assign_put and coach_item_send in 20261209100000_coach_plans.sql): not once the
+  -- coach's plan has lapsed past its days of grace. Messages and reminders are never stopped.
+  if run.act in ('form', 'habit', 'item') and not public.coach_may_send(run.coach_id) then
+    update public.coach_rule_runs set state = 'failed', done_at = now() where id = p_run;
+    return 'failed';
+  end if;
   words := btrim(coalesce(p_body, run.body));
   if char_length(words) > 4000 then raise exception 'too_large'; end if;
   if words = '' and run.act in ('msg', 'remind', 'draft') then raise exception 'empty'; end if;
