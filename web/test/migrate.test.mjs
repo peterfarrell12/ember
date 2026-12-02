@@ -10,6 +10,8 @@ import {
   platformOf,
   pastedRows,
   cleanProgramme,
+  checkTargets,
+  readTargets,
 } from '../src/app/migrate.js';
 
 test('a Trainerize-style export: first and last name, email, phone, trainer', () => {
@@ -127,4 +129,39 @@ test('a programme read by Ember AI: nothing filled in, doubts counted, unknown i
   assert.deepEqual(p.missed, ['Warm-up: 5 minutes on the bike']);
   assert.equal(cleanProgramme({ days: [] }, ids), null);
   assert.equal(cleanProgramme(null, ids), null);
+});
+
+test('targets are checked, never changed: the sums, kilojoules, and grams that cannot be grams', () => {
+  // 180 x 4 + 200 x 4 + 70 x 9 = 2,150
+  assert.deepEqual(checkTargets({ k: 2150, p: 180, c: 200, f: 70 }), {
+    made: 2150,
+    off: null,
+    kj: null,
+    ok: true,
+    says: [],
+  });
+  const off = checkTargets({ k: 2400, p: 180, c: 200, f: 70 });
+  assert.equal(off.ok, false);
+  assert.equal(off.off, -250);
+  assert.match(off.says[0], /make 2,150 kcal, not 2,400/);
+  // within 5% is a match
+  assert.equal(checkTargets({ k: 2200, p: 180, c: 200, f: 70 }).ok, true);
+  const kj = checkTargets({ k: 9000, p: 150 });
+  assert.equal(kj.kj, 2150);
+  assert.match(kj.says[0], /kilojoules/);
+  assert.match(checkTargets({ k: 2000, p: 1500 }).says[0], /check it is grams/);
+  assert.equal(checkTargets({ k: null, p: 150, c: null, f: null }).ok, false);
+});
+
+test('targets from a spreadsheet, by email or name', () => {
+  const r = readTargets(
+    parseCsv(
+      'Client Name,Email,Calories,Protein (g),Carbs,Fat\nAoife Brennan,aoife@x.ie,"2,150",180,200,70\nConor Walsh,,2400,160,,\n',
+    ),
+  );
+  assert.deepEqual(r, [
+    { name: 'Aoife Brennan', email: 'aoife@x.ie', t: { k: 2150, kT: null, p: 180, c: 200, f: 70 } },
+    { name: 'Conor Walsh', email: '', t: { k: 2400, kT: null, p: 160, c: null, f: null } },
+  ]);
+  assert.equal(readTargets(parseCsv('Name,Email\nA,a@x.ie\n')), null);
 });

@@ -8728,3 +8728,36 @@ u.cal-fd.over {
   display: inline-block;
   margin-top: 8px;
 }
+.mv-tg {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.mv-tg:first-child {
+  border-top: 0;
+}
+.mv-tgi {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  gap: 6px;
+}
+.mv-tgi .f {
+  margin: 0;
+  min-width: 0;
+  font-size: 11px;
+}
+.mv-tgi .inp {
+  padding-left: 8px;
+  padding-right: 6px;
+  min-width: 0;
+}
+.mv-tgc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mv-pick {
+  gap: 6px;
+  flex-wrap: wrap;
+}

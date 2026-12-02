@@ -71,7 +71,11 @@ const coach = async (width, height = 900) => {
     localStorage.setItem('ember:guided', '1');
   });
   const pg = await ctx.newPage();
-  pg.on('pageerror', e => errs.push(String(e)));
+  // The test's own start-up scripts (seed.js, mock.js) also run inside the frame that shows a PDF, where there is
+  // no localStorage; what they throw there is the harness's, not the app's.
+  pg.on('pageerror', e => {
+    if (!/Cannot read properties of null \(reading '(getItem|setItem)'\)/.test(String(e))) errs.push(String(e));
+  });
   await pg.goto(APP);
   await pg.waitForSelector('#hcCard');
   await pg.fill('#hcD', '12');
@@ -193,6 +197,34 @@ try {
           saved + JSON.stringify(await pg.evaluate(() => localStorage.getItem('mockdb'))),
           /Strength block A/,
         );
+      },
+    );
+    await step(
+      `${w} wide: targets are copied exactly; ones that do not add up wait for the coach to choose`,
+      async () => {
+        while (await pg.locator('.scrim').count())
+          await pg.locator('.scrim .sheet-h [data-act="close"]').last().click();
+        await pg.click('[data-act="mvOpen"]');
+        await pg.click('[data-act="mvFrom"][data-id="trainerize"]');
+        await pg.click('[data-act="mvTargets"]');
+        const row = pg.locator('.mv-tg', { hasText: 'Ciara Doyle' });
+        await row.locator('[data-k="k"]').fill('2400');
+        await row.locator('[data-k="p"]').fill('180');
+        await row.locator('[data-k="c"]').fill('200');
+        await row.locator('[data-k="f"]').fill('70');
+        assert.match(await row.innerText(), /make 2,150 kcal, not 2,400/);
+        assert.equal(await pg.isDisabled('#mvTgGo'), true);
+        // a figure in kilojoules is caught too
+        const other = pg.locator('.mv-tg', { hasText: 'Darragh Keane' });
+        await other.locator('[data-k="k"]').fill('9000');
+        assert.match(await other.innerText(), /looks like kilojoules: that is about 2,150 kcal/);
+        await shot(pg, `migrate-${w}-targets`);
+        await row.locator('[data-p="made"]').click();
+        assert.equal(await pg.innerText('#mvTgGo'), 'Save 1');
+        await pg.click('#mvTgGo');
+        await pg.waitForSelector('.toast:has-text("1 saved")');
+        const all = await pg.evaluate(() => Object.values(localStorage).join(' '));
+        assert.match(all, /"k":2150,"p":180,"c":200,"f":70/);
       },
     );
     await pg.context().close();

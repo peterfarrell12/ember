@@ -811,25 +811,31 @@ A.coTargetsSave = async () => {
       return toast('Those grams add up to more than the calories. Check the figures.');
     const steps = clamp(r0(num(($('#ctSt') || {}).value)), 0, 60000),
       was = (CO.clients[c.id] || {}).steps || {};
-    if (c.kind === 'live') {
-      if (!(await pushAssign(c.uid, 't', t))) return;
-      if (steps !== (was.goal || 0) && !(await pushAssign(c.uid, 'steps', { goal: steps, cardio: was.cardio || '' })))
-        return;
-    }
+    if (!(await setTargets(c, t))) return;
+    if (c.kind === 'live' && steps !== (was.goal || 0))
+      if (!(await pushAssign(c.uid, 'steps', { goal: steps, cardio: was.cardio || '' }))) return;
     const r = recOf(c.id);
-    r.t = t;
-    if (c.kind === 'sample') r.tSet = 1;
     if (steps !== (was.goal || 0)) r.steps = steps || was.cardio ? { goal: steps, cardio: was.cardio || '' } : null;
-    if (c.kind !== 'live' && r.st) {
-      r.st.kcalT = k;
-      r.st.protT = t.p || 0;
-    }
     saveCO();
   }
   closeSheet();
   renderClient();
   toast('Targets set');
 };
+/* a client's targets as the coach sets them: to a client with an account they go as an offer they accept;
+   for one the coach tracks, they are kept with the coach. Used by the targets sheet and by Moving to Ember. */
+async function setTargets(c, t) {
+  if (c.kind === 'live' && !(await pushAssign(c.uid, 't', t))) return false;
+  const r = recOf(c.id);
+  r.t = t;
+  if (c.kind === 'sample') r.tSet = 1;
+  if (c.kind !== 'live' && r.st) {
+    r.st.kcalT = t.k;
+    r.st.protT = t.p || 0;
+  }
+  saveCO();
+  return true;
+}
 A.coSend = async ({ as }) => {
   const t = ($('#ccMsg').value || '').trim();
   if (!t) return toast('Write something first.');

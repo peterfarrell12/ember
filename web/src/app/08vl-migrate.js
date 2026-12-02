@@ -15,7 +15,12 @@
      coach types it before the programme can be saved. An exercise not in Ember's list keeps the name the
      coach wrote, as one of their own exercises.
    - The coach sees the original beside Ember's reading, and nothing is saved until they press Save.
-     What was read but waits to be checked is kept for this visit, so the screen can be closed and opened. */
+     What was read but waits to be checked is kept for this visit, so the screen can be closed and opened.
+   Step 3, each client's targets (1Fit got a coach's macros wrong, so this is the careful part):
+   - The figures are the coach's, typed or from a spreadsheet, copied exactly. Ember never works one out.
+   - checkTargets says when protein, carbohydrate and fat do not make the calories, when a figure looks like
+     kilojoules, or when grams cannot be grams; the coach chooses which figure is right before it can go.
+   - Each set goes the way the targets sheet sends it (setTargets): an offer the client accepts. */
 const MV = {
   step: 'from',
   pf: '',
@@ -28,6 +33,9 @@ const MV = {
   q: [],
   busy: '',
   saved: 0,
+  box: null,
+  tg: {},
+  tgNote: '',
 };
 
 A.mvOpen = () => {
@@ -59,7 +67,9 @@ function mvHtml() {
     return `${sh('Moving from ' + (pf ? pf.n : 'another app'))}<div class="sheet-b">
       <div class="card stack"><h2>Your clients</h2><p class="small muted">Your client list, from a file or pasted. Each one is checked before they are added.</p><button class="btn" data-act="mvClients">Bring your clients</button></div>
       <div class="card stack"><h2>Your programmes</h2><p class="small muted">Ember AI reads each programme from a PDF, photos or text, and you check it against the original before it is saved.</p>${MV.saved ? `<p class="small">${MV.saved} programme${MV.saved === 1 ? '' : 's'} saved so far.</p>` : ''}<button class="btn" data-act="mvProgs">Bring your programmes</button></div>
+      <div class="card stack"><h2>Nutrition targets</h2><p class="small muted">Each client's calories, protein, carbohydrate and fat, as you had them. Ember copies them exactly, checks that they add up, and sends them for the client to accept.</p><button class="btn" data-act="mvTargets">Bring your targets</button></div>
       <button class="link" data-act="mvBack" style="align-self:center">Choose another app</button></div>`;
+  if (MV.step === 'targets') return mvTargetsHtml(pf);
   if (MV.step === 'progs') return mvProgsHtml(pf);
   if (MV.step === 'check') return mvCheckHtml();
   if (MV.step === 'clients')
@@ -437,4 +447,131 @@ A.mvSaveProg = () => {
   toast('Saved: ' + prog.n);
   mvDone();
   render();
+};
+
+/* ---------- step 3: each client's nutrition targets, copied exactly and checked ---------- */
+const mvTgClients = () => clientList().filter(c => (c.kind === 'live' || c.kind === 'manual') && !coArchived(c));
+const mvTgRow = id => MV.tg[id] || (MV.tg[id] = { k: null, p: null, c: null, f: null, pick: '' });
+/* the calories that would be sent, once the coach has chosen where the figures disagree */
+function mvTgFinal(r) {
+  const ck = checkTargets(r),
+    grams = ck.says.some(x => /check it is grams/.test(x));
+  // the coach's choice: the calories as written ('k'), converted from kilojoules ('kj'), or what the grams make
+  let k = ck.kj && r.pick === 'kj' ? ck.kj : r.k;
+  if (ck.off != null && r.pick === 'made') k = ck.made;
+  const chose = (ck.kj && r.pick === 'kj') || (ck.off != null && r.pick === 'made') || (!ck.kj && r.pick === 'k'),
+    needPick = (!!ck.kj || ck.off != null) && !chose;
+  const ok = !!k && k >= 1000 && k <= 6000 && !grams && !needPick;
+  return { ck, k: ok ? Math.round(k) : null, ok };
+}
+function mvTgCheck(id) {
+  const r = mvTgRow(id);
+  if (!r.k && !r.p && !r.c && !r.f) return '';
+  const { ck } = mvTgFinal(r);
+  const btn = (pick, label) =>
+    `<button class="chip-b" data-act="mvTgPick" data-id="${id}" data-p="${pick}" aria-pressed="${r.pick === pick}">${label}</button>`;
+  if (!ck.says.length) return `<span class="tiny muted">${ck.made ? 'Adds up.' : 'Copied as you typed it.'}</span>`;
+  return `<span class="tiny mv-warn">${ck.says.map(esc).join(' ')}</span>${
+    ck.kj || ck.off != null
+      ? `<span class="row mv-pick">${ck.kj ? btn('kj', 'Use ' + fmt(ck.kj) + ' kcal') : btn('k', 'Keep ' + fmt(r.k) + ' kcal')}${ck.off != null ? btn('made', 'Use ' + fmt(ck.made) + ' kcal, from the grams') : ''}</span>`
+      : ''
+  }`;
+}
+const mvTgReady = () => mvTgClients().filter(c => MV.tg[c.id] && mvTgFinal(MV.tg[c.id]).ok);
+function mvTargetsHtml() {
+  const list = mvTgClients(),
+    n = mvTgReady().length,
+    inp = (c, k, label, ph) =>
+      `<label class="f">${label}<input class="inp" inputmode="decimal" value="${MV.tg[c.id] && MV.tg[c.id][k] != null ? MV.tg[c.id][k] : ''}" placeholder="${ph}" data-on="mvTg" data-id="${c.id}" data-k="${k}" aria-label="${label} for ${esc(c.name)}"></label>`;
+  if (!list.length)
+    return `${sh('Nutrition targets')}<div class="sheet-b"><p class="small">Bring your clients over first, then their targets.</p><button class="btn" data-act="mvClients">Bring your clients</button><button class="link" data-act="mvBack" style="align-self:center">Back</button></div>`;
+  return `${sh('Nutrition targets')}<div class="sheet-b">
+    <p class="small">Type each client's targets as you had them, or bring a spreadsheet. Ember copies the figures exactly and checks that protein, carbohydrate and fat make the calories. Leave a client empty to skip them.</p>
+    <div class="card stack"><h2>From a spreadsheet</h2><p class="small muted">One client a row: a name or email, then calories, protein, carbs and fat.</p><button class="btn ghost" data-act="mvTgFile">${ic('upload')} Choose the file</button>${MV.tgNote ? `<p class="small" id="mvTgNote">${esc(MV.tgNote)}</p>` : ''}</div>
+    <div class="card mv-list">${list
+      .map(
+        c =>
+          `<div class="mv-tg"><b>${esc(c.name)}</b><span class="mv-tgi">${inp(c, 'k', 'kcal', 'Calories')}${inp(c, 'p', 'Protein g', '')}${inp(c, 'c', 'Carbs g', '')}${inp(c, 'f', 'Fat g', '')}</span><span class="mv-tgc" id="mvTc-${esc(c.id)}">${mvTgCheck(c.id)}</span></div>`,
+      )
+      .join('')}</div>
+    <p class="tiny muted">${coachingOn() ? 'A client with an account is asked before anything changes in their app, and you see their answer. ' : ''}Targets below the lowest daily figure Ember sets by itself carry the same warning the client always sees. General guidance, not medical advice.</p></div>
+    <div class="sheet-f"><button class="btn ghost" data-act="mvBack">Back</button><button class="btn ember" data-act="mvTgGo" id="mvTgGo" ${n ? '' : 'disabled'}>${mvTgGoLabel(n)}</button></div>`;
+}
+const mvTgGoLabel = n => (coachingOn() ? 'Send' : 'Save') + (n ? ' ' + n : '');
+const mvTgRefresh = id => {
+  const box = $('#mvTc-' + CSS.escape(id));
+  if (box) box.innerHTML = mvTgCheck(id);
+  const go = $('#mvTgGo'),
+    n = mvTgReady().length;
+  if (go) {
+    go.disabled = !n;
+    go.textContent = mvTgGoLabel(n);
+  }
+};
+A.mvTargets = () => {
+  MV.step = 'targets';
+  MV.err = '';
+  mvDraw();
+};
+I.mvTg = el => {
+  const r = mvTgRow(el.dataset.id),
+    v = parseFloat(String(el.value).replace(/,/g, ''));
+  r[el.dataset.k] = isFinite(v) && v > 0 ? v : null;
+  r.pick = '';
+  mvTgRefresh(el.dataset.id);
+};
+A.mvTgPick = ({ id, p }) => {
+  mvTgRow(id).pick = p;
+  mvTgRefresh(id);
+};
+A.mvTgFile = async () => {
+  const f = await pickFile('.csv,text/csv,.txt,text/plain');
+  if (!f) return;
+  let rows;
+  try {
+    rows = readTargets(parseCsv(await f.text()));
+  } catch (e) {
+    rows = null;
+  }
+  if (!rows) {
+    MV.tgNote = 'No targets found. The file needs a name or email column and a calories column.';
+    return mvDraw();
+  }
+  const list = mvTgClients(),
+    miss = [];
+  let hit = 0;
+  for (const row of rows) {
+    const c =
+      (row.email && list.find(x => ((CO.clients[x.id] || {}).email || (x.link && x.link.email) || '') === row.email)) ||
+      list.find(x => x.name.toLowerCase() === row.name.toLowerCase());
+    if (!c) {
+      miss.push(row.name || row.email);
+      continue;
+    }
+    MV.tg[c.id] = { ...row.t, pick: '' };
+    hit++;
+  }
+  MV.tgNote = `${hit} of ${rows.length} matched to your clients.${miss.length ? ' Not found: ' + miss.slice(0, 6).join(', ') + (miss.length > 6 ? ' and ' + (miss.length - 6) + ' more' : '') + '.' : ''}`;
+  mvDraw();
+};
+A.mvTgGo = async () => {
+  const go = $('#mvTgGo');
+  if (go) go.disabled = true;
+  let done = 0,
+    failed = 0;
+  for (const c of mvTgReady()) {
+    const r = MV.tg[c.id],
+      { k } = mvTgFinal(r),
+      t = { k };
+    for (const key of ['p', 'c', 'f']) if (r[key]) t[key] = Math.round(r[key]);
+    if (await setTargets(c, t)) {
+      done++;
+      delete MV.tg[c.id];
+    } else failed++;
+  }
+  MV.tgNote = '';
+  MV.step = 'hub';
+  mvDraw();
+  render();
+  toast((coachingOn() ? done + ' sent' : done + ' saved') + (failed ? ', ' + failed + ' could not be sent' : '') + '.');
 };

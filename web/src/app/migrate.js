@@ -313,3 +313,92 @@ export function cleanProgramme(r, ids) {
     doubts,
   };
 }
+
+/* ---------- nutrition targets: copied exactly, and checked ---------- */
+
+/**
+ * @typedef {{ k: number | null, kT?: number | null, p: number | null, c: number | null, f: number | null }} Tg
+ * @typedef {{ made: number | null, off: number | null, kj: number | null, ok: boolean, says: string[] }} TgCheck
+ */
+const num0 = (/** @type {any} */ x) => {
+  const n = typeof x === 'number' ? x : parseFloat(String(x == null ? '' : x).replace(/,/g, ''));
+  return isFinite(n) && n > 0 ? n : null;
+};
+
+/**
+ * Check a set of targets as the coach had them. Nothing is changed: what does not add up is said, with the
+ * two figures, for the coach to choose. Protein and carbohydrate count 4 kcal a gram and fat 9; within 5% is
+ * a match (labels and apps round).
+ * @param {Tg} t
+ * @returns {TgCheck}
+ */
+export function checkTargets(t) {
+  const says = [];
+  const k = num0(t.k),
+    p = num0(t.p),
+    c = num0(t.c),
+    f = num0(t.f);
+  let kj = null;
+  // a figure in kilojoules: too high for kcal, ordinary once divided by 4.184
+  if (k && k > 6000 && k / 4.184 >= 1000 && k / 4.184 <= 6000) {
+    kj = Math.round(k / 4.184 / 10) * 10;
+    says.push(
+      `${Math.round(k).toLocaleString('en-IE')} looks like kilojoules: that is about ${kj.toLocaleString('en-IE')} kcal.`,
+    );
+  } else if (k && (k < 1000 || k > 6000)) says.push('Calories should be between 1,000 and 6,000 a day.');
+  const made = p && c && f ? Math.round(p * 4 + c * 4 + f * 9) : null;
+  const base = kj || k;
+  let off = null;
+  if (made && base && Math.abs(made - base) > base * 0.05) {
+    off = made - base;
+    says.push(
+      `${p} g protein, ${c} g carbohydrate and ${f} g fat make ${made.toLocaleString('en-IE')} kcal, not ${Math.round(base).toLocaleString('en-IE')}.`,
+    );
+  }
+  for (const [v, n] of /** @type {[number | null, string][]} */ ([
+    [p, 'Protein'],
+    [c, 'Carbohydrate'],
+    [f, 'Fat'],
+  ]))
+    if (v && v > 600) says.push(`${n} of ${v} g a day is more than any target would be: check it is grams.`);
+  return { made, off, kj, ok: !!k && !says.length, says };
+}
+
+const TG_HEAD = {
+  k: ['calories', 'kcal', 'caloriesperday', 'dailycalories', 'calorietarget', 'energy', 'energykcal', 'kcaltarget'],
+  kT: ['trainingdaycalories', 'trainingcalories', 'kcaltrainingday', 'trainingdaykcal'],
+  p: ['protein', 'proteing', 'proteingrams', 'proteintarget'],
+  c: ['carbs', 'carbohydrate', 'carbohydrates', 'carbsg', 'carbohydrateg', 'carbtarget', 'carbstarget'],
+  f: ['fat', 'fats', 'fatg', 'fattarget'],
+};
+
+/**
+ * Targets from a spreadsheet: one client a row, found by email or name, with calories and grams as written.
+ * Returns null when the rows have no calories column.
+ * @param {string[][]} rows
+ */
+export function readTargets(rows) {
+  for (let i = 0; i < Math.min(rows.length, 5); i++) {
+    const keys = rows[i].map(norm);
+    /** @type {Record<string, number>} */
+    const at = {};
+    for (const [k, names] of Object.entries(TG_HEAD)) {
+      const j = keys.findIndex(x => names.includes(x));
+      if (j >= 0) at[k] = j;
+    }
+    const who = headingsOf(rows[i]);
+    if (at.k === undefined || !who) continue;
+    const out = [];
+    for (const row of rows.slice(i + 1)) {
+      const cells = row.map(x => String(x == null ? '' : x).trim());
+      const get = (/** @type {string} */ k) => (who[k] !== undefined ? cells[who[k]] || '' : '');
+      const name = tidyName(get('first') || get('last') ? get('first') + ' ' + get('last') : get('name')),
+        email = get('email').toLowerCase();
+      if (!name && !email) continue;
+      const v = (/** @type {string} */ k) => (at[k] !== undefined ? num0(cells[at[k]]) : null);
+      out.push({ name, email, t: { k: v('k'), kT: v('kT'), p: v('p'), c: v('c'), f: v('f') } });
+    }
+    return out;
+  }
+  return null;
+}

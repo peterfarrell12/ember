@@ -178,4 +178,6 @@ declare global {
   const alreadyHave: typeof m24.alreadyHave;
   const pastedRows: typeof m24.pastedRows;
   const cleanProgramme: typeof m24.cleanProgramme;
+  const checkTargets: typeof m24.checkTargets;
+  const readTargets: typeof m24.readTargets;
 }
