@@ -1,0 +1,10 @@
+// The Ember Train website (embertrain.com, embertrain.ie): static files only, no code runs on the server.
+// A second Cloudflare Worker beside the app's own ("ember"), so the site and the app deploy apart.
+{
+  "name": "embertrain-site",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  }
+}
