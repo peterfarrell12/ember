@@ -399,6 +399,7 @@ function clientList() {
             calr: d.calr || {},
             less: d.less || {},
             pkg: d.pkg || {},
+            pkr: d.pkr || {},
           }
         : {}),
       msgs: c.msgs || [],

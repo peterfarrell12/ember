@@ -667,7 +667,7 @@ export function coachingApi(client, userId) {
     async itemSends() {
       const { data, error } = await client
         .from('coach_item_sends')
-        .select('item_id, link_id, direct, sent_at, opened_at, done_at, start_on, paused_on')
+        .select('item_id, link_id, direct, sent_at, opened_at, done_at, start_on, paused_on, mods')
         .limit(5000);
       if (error) fail(error);
       return data;
@@ -676,13 +676,15 @@ export function coachingApi(client, userId) {
     /** Coach: start a package for some of their clients from a day (YYYY-MM-DD). Returns how many. */
     pkgStart: (itemId, linkIds, start) =>
       rpc('coach_package_start', { p_item: itemId, p_links: linkIds, p_start: start }),
-    /** Coach: move a client's start on a package, or pause it (a day) and resume it (null). */
+    /** Coach: move a client's start on a package, pause it (a day) and resume it (null), or change their own
+     * copy of it (mods: { skip, at }, or null for none). */
     async pkgDates(itemId, linkId, patch) {
       const { error } = await client
         .from('coach_item_sends')
         .update({
           ...('start_on' in patch ? { start_on: patch.start_on } : {}),
           ...('paused_on' in patch ? { paused_on: patch.paused_on } : {}),
+          ...('mods' in patch ? { mods: patch.mods } : {}),
         })
         .eq('item_id', itemId)
         .eq('link_id', linkId);
@@ -693,7 +695,7 @@ export function coachingApi(client, userId) {
       if (error) fail(error);
     },
     /** Client: what their coach has sent them or everyone: [{ id, kind, title, body, folder, pinned, opened, done,
-     * start, paused }]; start and paused are a package's days for them. */
+     * start, paused, mods }]; start and paused are a package's days for them, mods their own copy's changes. */
     libraryFor: linkId => rpc('coach_library_for', { p_link: linkId }),
     /** Client: an item was opened; `done` true or false also says whether it is finished. */
     itemMark: (itemId, linkId, done = null) => rpc('coach_item_mark', { p_item: itemId, p_link: linkId, p_done: done }),

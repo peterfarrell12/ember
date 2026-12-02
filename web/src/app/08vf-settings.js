@@ -67,7 +67,13 @@ function coSettings() {
         'For each new client',
         setRow('A welcome message', starter && starter.msg ? '<b>Written</b>' : '<span class="muted">None</span>') +
           setRow('Start them on the weekly check-in', setOn(!!(starter && starter.ck))) +
-          setRow('Send your consultation form', setOn(!!(starter && starter.consult))),
+          setRow('Send your consultation form', setOn(!!(starter && starter.consult))) +
+          setRow(
+            'Start a package',
+            starter && starter.pkg && typeof pkgList === 'function' && pkgList().some(x => x.id === starter.pkg)
+              ? `<b>${esc(pkgList().find(x => x.id === starter.pkg).title)}</b>`
+              : '<span class="muted">None</span>',
+          ),
         setBtn('cgPage', 'Change', 'edit'),
         'Sent once, when someone first becomes your client. It is set with your page.',
       ),
