@@ -153,7 +153,13 @@ function todoRows(k) {
           kind: 'form',
           title: f.form.title || FORM_KINDS[f.kind],
           sub:
-            'For ' + CG.coach.coach_name + ' · ' + f.form.qs.length + ' question' + (f.form.qs.length === 1 ? '' : 's'),
+            'For ' +
+            CG.coach.coach_name +
+            ' · ' +
+            f.form.qs.length +
+            ' question' +
+            (f.form.qs.length === 1 ? '' : 's') +
+            (f.note ? '. ' + f.note : ''),
           done: false,
           act: 'cgCheckin',
           data: { kind: f.kind },

@@ -497,8 +497,10 @@ try {
         "asked once a week",
       );
       // the measurement asked for in the form is kept with the client's own, and is not shared without weight
-      const meas = (await docs(people[1], "profile"))[0].data.meas;
-      assert.equal(meas[0].v.Waist, 84.5);
+      await until("the measurement in the client's own profile", async () => {
+        const meas = ((await docs(people[1], "profile"))[0] || { data: {} }).data.meas;
+        return !!(meas && meas[0] && meas[0].v.Waist === 84.5);
+      });
       // it shows in the coach's inbox on the Clients screen, and opens from there
       await closeSheets(a);
       await a.reload();
@@ -865,8 +867,8 @@ try {
       assert.equal((await fetch(fileLink.split("?")[0])).ok, false, "no way in without the signed part of the link");
       await shut();
       await shut();
-      await b.click('[data-act="suppTick"]');
-      await b.waitForSelector('[data-act="suppTick"][aria-pressed="true"]');
+      await b.click('.sheet [data-act="suppTick"]');
+      await b.waitForSelector('.sheet [data-act="suppTick"][aria-pressed="true"]');
       await clear(b); // the award for a first recipe can show now, over the sheet
       await b.click('[data-act="stepsToday"]');
       await b.fill("#stN", "9000");
@@ -1403,7 +1405,7 @@ try {
       await d.goto(APP + "#today");
       await d.reload();
       await d.waitForSelector('[data-act="cgCheckin"][data-kind="consult"]', { timeout: 20000 });
-      assert.match(await text(d, "#main"), /For your coach, Coach Ann \| Consultation \| 11 questions\. Your coach reads this before building your plan\./);
+      assert.match(await text(d, "#main"), /To do today[\s\S]*Consultation \| For Coach Ann · 11 questions\. Your coach reads this before building your plan\./);
       await d.click('[data-act="cgCheckin"][data-kind="consult"]');
       await d.click("#ckGo");
       assert.equal((await admin.from("coach_checkins").select("id").eq("kind", "consult")).data.length, 0, "needed questions first");
