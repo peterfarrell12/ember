@@ -1444,8 +1444,14 @@ try {
       // the conversation itself. The client gets to it from the button above the microphone, and it is a page
       // of its own, not a sheet
       await d.waitForSelector("#msgFab:not(.hide)");
+      // from the top of the page (wherever an earlier step left it): the button is in view
+      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
+      await d.waitForTimeout(200);
+      await d.waitForSelector("#msgFab:not(.tuck)");
       await shot(d, "client-chat-button");
       // reading down a page tucks the button away, so it is never over the control being reached for
+      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
+      await d.waitForTimeout(200);
       await d.evaluate(() => (document.querySelector("#main").scrollTop = 240));
       await d.waitForSelector("#msgFab.tuck");
       await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
