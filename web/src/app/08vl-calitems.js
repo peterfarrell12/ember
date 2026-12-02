@@ -585,6 +585,8 @@ function calTodayRows(k) {
       st,
       act: 'calGo',
       data: { id: it.id },
+      go: true, // the row opens the item
+      self: true, // and it ticks itself off from what is logged
     };
   });
 }
