@@ -390,7 +390,7 @@ const defaultProfile = () => ({
   goal: 'lose',
   rate: 0.5,
   t: { k: 2000, p: 140, c: 215, f: 65, w: 2500 },
-  exAdd: true,
+  exAdd: false, // only a coach turns this on, for one client (exBy); see fixProfile
   xp: 0,
   gems: 0,
   fr: 1,
@@ -451,6 +451,14 @@ const xmin = d => d.x.reduce((s, x) => s + (x.min || 0), 0);
 function fixProfile(p) {
   const d = defaultProfile();
   for (const k in d) if (p[k] === undefined) p[k] = d[k];
+  /* Exercise calories are not eaten back (owner's decision, December 2026): logged or synced exercise never
+     raises the day's budget, because the activity level already counts how much a person moves. Only a coach
+     can turn it on for a client, in the targets they send (exBy). A profile that had it on by itself is
+     switched off, and with an account the person is told once on Today (exNote). */
+  if (p.exAdd && p.exBy !== 'coach') {
+    p.exAdd = false;
+    if (Store.durable) p.exNote = 1;
+  }
   p.t = { ...d.t, ...p.t };
   p.st = { ...d.st, ...p.st };
   p.lg = { ...d.lg, ...p.lg };

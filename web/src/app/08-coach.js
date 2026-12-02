@@ -723,6 +723,9 @@ const TG_FIELDS = [
   ['caf', 'Caf', 'Caffeine, at most', 'mg', 50, 600],
 ];
 const TG_USUAL = { fi: 30, su: 90, sf: 20, sa: 6, caf: 400 };
+/* Exercise calories are never eaten back unless the coach turns it on for this client (owner's decision,
+   December 2026). It travels with the targets as t.ex and reaches the client as part of the same offer. */
+let CT_EX = false;
 A.coTargets = () => {
   const c = getClient(CC),
     me = c.kind === 'me',
@@ -738,9 +741,19 @@ A.coTargets = () => {
       return `<label class="f">${label}, ${unit}<input class="inp" id="ct${id}" inputmode="decimal" value="${t[key] || ''}" placeholder="${TG_USUAL[key] ? 'Usually ' + TG_USUAL[key] : 'Optional'}" data-on="tgSum"></label>`;
     },
     first = esc(c.name.split(' ')[0]);
+  CT_EX = !!t.ex;
+  SEG.ctEx = v => (CT_EX = v === '1');
   openSheet(
     `${sh('Targets for ' + c.name)}<div class="sheet-b"><div class="grp" style="margin-top:0">Energy</div>
     <div class="grid2 tg-g"><label class="f">Calories a day, kcal<input class="inp" id="ctK" inputmode="numeric" value="${t.k}" data-on="tgSum"></label>${inp('kT')}</div>
+    <div class="f"><span class="tiny muted" style="font-weight:700">Exercise calories</span>${segHtml(
+      'ctEx',
+      [
+        ['0', 'Record only'],
+        ['1', 'Add to their budget'],
+      ],
+      CT_EX ? '1' : '0',
+    )}<small class="muted tg-why">Off for everyone unless you turn it on. Their activity level already counts how much they move, so adding exercise back counts it twice. Turn it on only where the training needs the food, such as endurance work; calories on training days are usually the steadier way.</small></div>
     <div class="grp">Protein, carbohydrate and fat</div><div class="grid3 tg-g">${inp('p')}${inp('c')}${inp('f')}</div>
     <div class="card stack" style="gap:6px" id="tgSum"></div>
     <div class="grp">Fibre and water</div><div class="grid2 tg-g">${inp('fi')}${inp('w')}</div>
@@ -809,6 +822,7 @@ A.coTargetsSave = async () => {
     }
     if ((t.p || 0) * 4 + (t.c || 0) * 4 + (t.f || 0) * 9 > k * 1.1)
       return toast('Those grams add up to more than the calories. Check the figures.');
+    if (CT_EX) t.ex = 1;
     const steps = clamp(r0(num(($('#ctSt') || {}).value)), 0, 60000),
       was = (CO.clients[c.id] || {}).steps || {};
     if (c.kind === 'live') {

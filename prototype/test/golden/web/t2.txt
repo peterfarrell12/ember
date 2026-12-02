@@ -14,5 +14,5 @@ recipe log units: ['g', '1 serving (300 g)', 'kg', 'oz', 'lb'] 453
 padel 75min kcal: 500
 db paths: ['data/users/u_test123/profile', 'data/users/u_test123/profile/days/2026-11-19', 'data/users/u_test123/profile/foods/k7ffdan....', 'data/users/u_test123/profile/recipes/ykmrui0....']
 xp 180 gems 60 hist {'2026-11-19': {'k': 2085, 'p': 118, 'c': 224, 'f': 56, 'n': 9, 'w': 3000, 'ex': 500, 'xm': 75, 'ts': 0, 'cf': 0, 'm3': 0, 'd': 1, 'zn': 0}} st {'logs': 9, 'say': 1, 'photo': 0, 'scan': 1, 'zone': 0, 'prot': 0, 'water': 1, 'closed': 1, 'weigh': 1, 'quests': 2, 'work': 1, 'boss': 0, 'sess': 0, 'prs': 0, 'rehab': 0, 'mob': 0, 'ready': 0} writes 49
-reload kv: Eaten 2,085 Exercise +500 Budget 2,380
+reload kv: Eaten 2,085 Exercise 500 Budget 1,880
 ERRS []
