@@ -33,6 +33,7 @@ import * as m30 from './automations.js';
 import * as m31 from './packages.js';
 import * as m32 from './groups.js';
 import * as m33 from './calplan.js';
+import * as m34 from './ckweeks.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -315,4 +316,17 @@ declare global {
   const calRespTrim: typeof m33.calRespTrim;
   const calTally: typeof m33.calTally;
   const rotationName: typeof m33.rotationName;
+  const FORM_REC: typeof m34.FORM_REC;
+  const ckNum: typeof m34.ckNum;
+  const ckShape: typeof m34.ckShape;
+  const ckQuestions: typeof m34.ckQuestions;
+  const ckChanges: typeof m34.ckChanges;
+  const ckAddDays: typeof m34.ckAddDays;
+  const ckDayOf: typeof m34.ckDayOf;
+  const ckLateDays: typeof m34.ckLateDays;
+  const ckOnTime: typeof m34.ckOnTime;
+  const ckReplyHours: typeof m34.ckReplyHours;
+  const ckHoursWords: typeof m34.ckHoursWords;
+  const formQsKey: typeof m34.formQsKey;
+  const formHolders: typeof m34.formHolders;
 }
