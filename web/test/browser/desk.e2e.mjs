@@ -245,6 +245,99 @@ try {
     await pg.click('[data-seg="calV"] [data-val="m"]');
   });
 
+  await step("Training: a client's training profile, and a programme laid out from body parts around it", async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="train"]');
+    await pg.waitForSelector('#trBuild');
+    assert.match(
+      await text(pg, '#tpCard'),
+      /Training profile \| Fill in[\s\S]*Your own note\. It stays with you and is never sent to Aoife/,
+    );
+    // the profile: the coach's own note of how this client can train
+    await pg.click('#tpCard [data-act="tpEdit"]');
+    await pg.click('[data-seg="tpDays"] [data-val="4"]');
+    await pg.click('[data-seg="tpLen"] [data-val="45"]');
+    await pg.click('[data-seg="tpKit"] [data-val="db"]');
+    await pg.click('[data-seg="tpLvl"] [data-val="new"]');
+    await pg.click('#tpLim [data-k="knee"]');
+    await pg.fill('#tpNote', 'Left knee, cleared by her physio.');
+    await pg.click('[data-act="tpSave"]');
+    await pg.waitForFunction(() => /4 days a week/.test(document.querySelector('#tpCard').innerText));
+    assert.match(
+      await text(pg, '#tpCard'),
+      /4 days a week · 45 minutes · Dumbbells and a bench · New to lifting · work around: knee \| Left knee, cleared by her physio\./,
+    );
+    // the builder starts from it
+    await pg.click('#trBuild [data-act="pbClient"]');
+    await pg.waitForSelector('#pbBody .pb-day');
+    assert.match(await text(pg, '#pbBody'), /Starting from Aoife's training profile: 4 days a week/);
+    assert.equal(await pg.getAttribute('[data-seg="pbDays"] [data-val="4"]', 'aria-pressed'), 'true');
+    assert.equal(await pg.getAttribute('[data-seg="pbKit"] [data-val="db"]', 'aria-pressed'), 'true');
+    assert.equal(await pg.getAttribute('#pbBody [data-act="pbLimit"][data-k="knee"]', 'aria-pressed'), 'true');
+    assert.equal(await pg.locator('#pbBody .pb-day').count(), 4);
+    assert.match(await text(pg, '#pbDaysBox'), /Upper A[\s\S]*Lower A[\s\S]*Upper B[\s\S]*Lower B/);
+    await pg.click('#pbGo');
+    await pg.waitForSelector('#pbPrev .pb-pv');
+    assert.equal(await pg.locator('#pbPrev .pb-pv').count(), 4);
+    assert.equal(await pg.locator('#pbPrev .pb-pv >> nth=0 >> .pb-it').count(), 5, 'five exercises fit 45 minutes');
+    const names = await pg.locator('#pbPrev .pb-it b').allInnerTexts(),
+      kits = await pg.locator('#pbPrev .pb-it small').allInnerTexts();
+    assert.ok(names.length >= 16);
+    assert.ok(
+      !names.some(n => /squat|lunge|step-up|leg extension|jump/i.test(n)),
+      'nothing that loads the knee: ' + names.join(', '),
+    );
+    assert.ok(
+      kits.every(k => /Dumbbells|Bodyweight|Band|Other kit/.test(k)),
+      'only the kit they have',
+    );
+    assert.ok(
+      kits.slice(0, 2).every(k => /^3 × /.test(k)),
+      'three sets for someone new',
+    );
+    assert.match(
+      await text(pg, '#pbPrev'),
+      /Working around the knee: [\s\S]*left out\. General guidance for laying out a programme, not a diagnosis/,
+    );
+    // an exercise is swapped for the next that fits
+    const before = await pg.innerText('#pbPrev .pb-it >> nth=0 >> b');
+    await pg.click('#pbPrev [data-act="pbSwap"] >> nth=0');
+    await pg.waitForFunction(was => document.querySelector('#pbPrev .pb-it b').innerText !== was, before);
+    await shot(pg, 'desk-builder');
+    // and it goes to the client
+    await pg.click('#pbGive');
+    await pg.waitForFunction(() => !document.querySelector('#pbPrev'));
+    await pg.waitForFunction(() => /Aoife: Upper and lower, 4 days/.test(document.querySelector('#ccBody').innerText));
+  });
+
+  await step("the exercise library: by body part and kit, with exercises of the coach's own", async () => {
+    await pg.click('#trBuild [data-act="exLibrary"]');
+    await pg.waitForSelector('#xlList .res');
+    const all = +(await pg.innerText('#xlN')).match(/\d+/)[0];
+    assert.ok(all >= 100, all + ' exercises');
+    await pg.click('#xlBody [data-act="xlG"][data-g="chest"]');
+    await pg.click('#xlBody [data-act="xlEq"][data-eq="db"]');
+    const chest = +(await pg.innerText('#xlN')).match(/\d+/)[0];
+    assert.ok(chest > 0 && chest < 12);
+    assert.match(await text(pg, '#xlList'), /Dumbbell bench press \| Chest \| Dumbbells · Elbows about 45 degrees/);
+    await pg.click('[data-act="cxNew"]');
+    await pg.fill('#cxN', 'Landmine press');
+    await pg.fill('#cxCue', 'Press up and across, ribs down.');
+    await pg.fill('#cxUrl', 'example.com/landmine');
+    await pg.click('[data-act="cxSave"]');
+    await pg.waitForSelector('.toast:has-text("should start with https://")');
+    await pg.fill('#cxUrl', 'https://example.com/landmine');
+    await pg.click('[data-act="cxSave"]');
+    await pg.waitForFunction(() => /Landmine press/.test(document.querySelector('#xlList').innerText));
+    assert.match(
+      await text(pg, '#xlList'),
+      /Landmine press \| Chest \| Yours \| Dumbbells · Press up and across, ribs down\./i,
+    );
+    await pg.keyboard.press('Escape');
+  });
+
   await step('Settings gathers what a coach sets up: name, clients and samples, data, account', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="settings"]');
