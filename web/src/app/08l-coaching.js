@@ -322,6 +322,7 @@ function cgOfferCard() {
       ),
     );
   out.push(cgAskCard());
+  out.push(pgUpdCard());
   return out.join('');
 }
 /* a call or an event the coach suggests: added to the calendar only if the client says so */

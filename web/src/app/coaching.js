@@ -181,6 +181,18 @@ export function weekSummary(own, share) {
     const steps = lines.filter(h => h.st > 0).map(h => h.st);
     if (steps.length) out.steps = round(mean(steps));
   }
+  // the week's sleep, resting heart rate and heart rate variability, so Progress can look back past the
+  // sixty days of daily lines in the shared copy: averages only, and only with Recovery shared
+  if (on.recovery) {
+    for (const [f, dp] of /** @type {const} */ ([
+      ['sl', 1],
+      ['rh', 0],
+      ['hv', 0],
+    ])) {
+      const got = lines.filter(h => h[f] > 0).map(h => h[f]);
+      if (got.length) out[f] = round(mean(got), dp);
+    }
+  }
   // habits the coach set: how many were ticked, never which days or anything else from the diary
   if (own.habits && own.habits.of > 0) out.hab = { done: Math.min(own.habits.done, own.habits.of), of: own.habits.of };
   return out;

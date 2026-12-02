@@ -316,6 +316,18 @@ test('stall: three logged, weighed weeks with weight held give an intake estimat
   assert.equal(stall({ ...base, weeks: weeks.map(w => ({ week: w.week, data: { kcal: 2200, days: 7 } })) }), null);
 });
 
+test('weekSummary: sleep, resting heart rate and HRV as week averages, only with Recovery shared', () => {
+  const hist = {
+    '2026-11-23': { sl: 7, rh: 55, hv: 60 },
+    '2026-11-24': { sl: 8, rh: 57, hv: 70 },
+    '2026-11-25': { k: 2000, n: 3 },
+  };
+  const own = { week: '2026-11-23', hist, wts: [], sess: [] };
+  assert.deepEqual(weekSummary(own, { recovery: true }), { week: '2026-11-23', sl: 7.5, rh: 56, hv: 65 });
+  assert.equal(weekSummary(own, { training: true }).sl, undefined, 'not shared: not sent');
+  assert.equal(weekSummary({ ...own, hist: {} }, { recovery: true }).sl, undefined, 'no nights: nothing sent');
+});
+
 test('weekSummary: habits travel as a count and nothing else', () => {
   const own = { week: '2026-11-23', hist: {}, wts: [], sess: [], habits: { done: 9, of: 12 } };
   assert.deepEqual(weekSummary(own, {}), { week: '2026-11-23', hab: { done: 9, of: 12 } });
