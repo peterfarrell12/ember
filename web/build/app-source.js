@@ -39,6 +39,7 @@ export const MODULES = [
   'formdraft.js',
   'usage.js',
   'bell.js',
+  'migrate.js',
 ];
 
 export const numbered = dir =>

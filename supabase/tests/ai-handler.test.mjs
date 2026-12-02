@@ -131,6 +131,28 @@ test('photos are checked: count, type, encoding and size', async () => {
   assert.equal(claude.calls.length, 0);
 });
 
+test('a programme PDF goes as a document before the text; files are checked like photos', async () => {
+  const { handle, claude } = setup({ reply: { text: '{"days":[]}' } });
+  const pdf = { media_type: 'application/pdf', data: 'JVBERi0=' };
+  const vars = { intro: 'The document is', catalog: 'squat: Back squat', plan: '' };
+  const r = await ask(handle, { task: 'read_programme', vars, docs: [pdf] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(
+    claude.calls[0].messages[0].content.map(b => b.type),
+    ['document', 'text'],
+  );
+  assert.deepEqual(claude.calls[0].messages[0].content[0].source, { type: 'base64', ...pdf });
+  const cases = [
+    [{ task: 'parse_text', vars: { text: 'x' }, docs: [pdf] }, 400], // this task takes no files
+    [{ task: 'read_programme', vars, docs: [pdf, pdf] }, 400], // one at most
+    [{ task: 'read_programme', vars, docs: [{ media_type: 'text/html', data: 'AAAA' }] }, 400],
+    [{ task: 'read_programme', vars, docs: [{ media_type: 'application/pdf', data: 'not base64!' }] }, 400],
+    [{ task: 'read_programme', vars, docs: [{ media_type: 'application/pdf', data: 'A'.repeat(8_000_001) }] }, 413],
+  ];
+  for (const [body, status] of cases) assert.equal((await ask(handle, body)).status, status);
+  assert.equal(claude.calls.length, 1);
+});
+
 test('over-long values are refused', async () => {
   const { handle, claude } = setup();
   assert.equal((await ask(handle, { task: 'parse_text', vars: { text: 'x'.repeat(60001) } })).status, 413);

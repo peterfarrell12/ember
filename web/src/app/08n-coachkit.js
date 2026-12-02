@@ -983,7 +983,7 @@ function coachSpaceHtml() {
   out.push(foodSpaceHtml(who));
   out.push(libClientHtml(co));
   out.push(
-    `<div class="grp">You and ${who}</div><button class="btn ghost" data-act="measSheet">${ic('scale')} Measurements</button><button class="btn ghost" data-act="myCoach">${ic('lock')} What ${who} can see</button>`,
+    `<div class="grp">You and ${who}</div><button class="btn ghost" data-act="measSheet">${ic('scale')} Measurements</button>${guided() ? `<button class="btn ghost" data-act="histOpen">${ic('upload')} Bring your history from another app</button>` : ''}<button class="btn ghost" data-act="myCoach">${ic('lock')} What ${who} can see</button>`,
   );
   return out.join('');
 }

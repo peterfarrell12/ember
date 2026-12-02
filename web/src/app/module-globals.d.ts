@@ -27,6 +27,7 @@ import * as m24 from './plans.js';
 import * as m25 from './formdraft.js';
 import * as m26 from './usage.js';
 import * as m27 from './bell.js';
+import * as m28 from './migrate.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -203,4 +204,13 @@ declare global {
   const bellUnread: typeof m27.bellUnread;
   const bellSeen: typeof m27.bellSeen;
   const bellBadge: typeof m27.bellBadge;
+  const PLATFORMS: typeof m28.PLATFORMS;
+  const platformOf: typeof m28.platformOf;
+  const headingsOf: typeof m28.headingsOf;
+  const readClients: typeof m28.readClients;
+  const alreadyHave: typeof m28.alreadyHave;
+  const pastedRows: typeof m28.pastedRows;
+  const cleanProgramme: typeof m28.cleanProgramme;
+  const checkTargets: typeof m28.checkTargets;
+  const readTargets: typeof m28.readTargets;
 }

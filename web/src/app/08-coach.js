@@ -539,7 +539,7 @@ function coClients() {
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
   ${coAgendaCard()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="coHeat">The fortnight</button><button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Moving from another app</button><button class="link" data-act="coHeat">The fortnight</button><button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
@@ -826,25 +826,31 @@ A.coTargetsSave = async () => {
     if (CT_EX) t.ex = 1;
     const steps = clamp(r0(num(($('#ctSt') || {}).value)), 0, 60000),
       was = (CO.clients[c.id] || {}).steps || {};
-    if (c.kind === 'live') {
-      if (!(await pushAssign(c.uid, 't', t))) return;
-      if (steps !== (was.goal || 0) && !(await pushAssign(c.uid, 'steps', { goal: steps, cardio: was.cardio || '' })))
-        return;
-    }
+    if (!(await setTargets(c, t))) return;
+    if (c.kind === 'live' && steps !== (was.goal || 0))
+      if (!(await pushAssign(c.uid, 'steps', { goal: steps, cardio: was.cardio || '' }))) return;
     const r = recOf(c.id);
-    r.t = t;
-    if (c.kind === 'sample') r.tSet = 1;
     if (steps !== (was.goal || 0)) r.steps = steps || was.cardio ? { goal: steps, cardio: was.cardio || '' } : null;
-    if (c.kind !== 'live' && r.st) {
-      r.st.kcalT = k;
-      r.st.protT = t.p || 0;
-    }
     saveCO();
   }
   closeSheet();
   renderClient();
   toast('Targets set');
 };
+/* a client's targets as the coach sets them: to a client with an account they go as an offer they accept;
+   for one the coach tracks, they are kept with the coach. Used by the targets sheet and by Moving to Ember. */
+async function setTargets(c, t) {
+  if (c.kind === 'live' && !(await pushAssign(c.uid, 't', t))) return false;
+  const r = recOf(c.id);
+  r.t = t;
+  if (c.kind === 'sample') r.tSet = 1;
+  if (c.kind !== 'live' && r.st) {
+    r.st.kcalT = t.k;
+    r.st.protT = t.p || 0;
+  }
+  saveCO();
+  return true;
+}
 A.coSend = async ({ as }) => {
   const t = ($('#ccMsg').value || '').trim();
   if (!t) return toast('Write something first.');
@@ -927,7 +933,7 @@ function coLibrary() {
   const mine = Object.values(S.progs);
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Library</h2></div>${cgKitCard()}
   <div class="two"><button class="act" data-act="pbOpen">${ic('bolt')}<span>Build by body part<small>Days, parts, kit: laid out at once</small></span></button><button class="act" data-act="exLibrary">${ic('search')}<span>Exercise library<small>By body part and kit, and your own</small></span></button></div>
-  <div class="two"><button class="act" data-act="progAI">${ic('spark')}<span>Build with Ember AI<small>Goal, days, kit</small></span></button><button class="act" data-act="progNew">${ic('edit')}<span>Write a program<small>From scratch</small></span></button></div>
+  <div class="two"><button class="act" data-act="progAI">${ic('spark')}<span>Build with Ember AI<small>Goal, days, kit</small></span></button><button class="act" data-act="progNew">${ic('edit')}<span>Write a program<small>From scratch</small></span></button></div>${guided() ? `<button class="link" data-act="mvProgs" style="align-self:flex-start">Bring programmes from another app</button>` : ''}
   ${mine.length ? `<div class="grp">Your programs</div><div class="list">${mine.map(p => `<button class="res" data-act="progView" data-id="${p.id}"><span class="n">${esc(p.n)}</span><span class="k muted small">${p.days.length} days</span><span class="s" style="white-space:normal">${esc(p.about || '')}</span></button>`).join('')}</div>` : ''}
   <div class="grp">Ready-made programs</div><div class="list">${TEMPLATES.map(t => `<button class="res" data-act="tplView" data-id="${t.id}"><span class="n">${esc(t.n)}</span><span class="k"><span class="pill">${esc(t.tag)}</span></span><span class="s" style="white-space:normal">${esc(t.about)}</span></button>`).join('')}</div>
   <div class="grp">Rehab plans</div><div class="list">${REHAB.concat(Object.values(TR.rplans))

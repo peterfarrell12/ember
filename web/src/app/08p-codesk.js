@@ -358,7 +358,7 @@ function cdViewsBar() {
     )
     .join(
       '',
-    )}${tags.map(t => `<button class="chip-b tag" data-act="cdTag" data-t="${esc(t)}" aria-pressed="${CD.tag === t}">${esc(t)}</button>`).join('')}${arch ? `<button class="chip-b" data-act="cdArch" aria-pressed="${CD.f === 'arch'}">Archived</button>` : ''}</div><div class="row" style="gap:10px;margin-left:auto">${CD.view ? `<button class="link" data-act="cdViewDel">Remove this view</button>` : CD.q || CD.tag || CD.f !== 'all' || CD.s ? `<button class="link" data-act="cdViewSave">Save this view</button>` : ''}<button class="link" data-act="cdColsPick">Columns</button><button class="link" data-act="cdMany">Add several</button></div></div>`;
+    )}${tags.map(t => `<button class="chip-b tag" data-act="cdTag" data-t="${esc(t)}" aria-pressed="${CD.tag === t}">${esc(t)}</button>`).join('')}${arch ? `<button class="chip-b" data-act="cdArch" aria-pressed="${CD.f === 'arch'}">Archived</button>` : ''}</div><div class="row" style="gap:10px;margin-left:auto">${CD.view ? `<button class="link" data-act="cdViewDel">Remove this view</button>` : CD.q || CD.tag || CD.f !== 'all' || CD.s ? `<button class="link" data-act="cdViewSave">Save this view</button>` : ''}<button class="link" data-act="cdColsPick">Columns</button><button class="link" data-act="cdMany">Add several</button><button class="link" data-act="mvOpen">Move from another app</button></div></div>`;
 }
 function coClientsDesk() {
   const cs = clientList();

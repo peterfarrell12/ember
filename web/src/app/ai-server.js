@@ -91,12 +91,15 @@ const base64 = blob =>
  */
 export function serverSample(access) {
   const send = access.fetch || ((...a) => fetch(...a));
-  /** @param {[string, Record<string, any>]} input @param {{ images?: Blob[], onText?: (p: { text: string }) => void }} [o] */
+  /** @param {[string, Record<string, any>]} input @param {{ images?: Blob[], docs?: Blob[], onText?: (p: { text: string }) => void }} [o] */
   const sample = async (input, o = {}) => {
     const [task, values] = input;
     const vars = Object.fromEntries(Object.entries(values || {}).map(([k, v]) => [k, String(v)]));
     const images = await Promise.all(
       (o.images || []).map(async f => ({ media_type: f.type || 'image/jpeg', data: await base64(f) })),
+    );
+    const docs = await Promise.all(
+      (o.docs || []).map(async f => ({ media_type: f.type || 'application/pdf', data: await base64(f) })),
     );
     const token = await access.token();
     if (!token) throw { code: 'session_expired', message: 'Sign in again.' };
@@ -105,7 +108,7 @@ export function serverSample(access) {
       res = await send(access.url, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, apikey: access.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task, vars, images, stream: !!o.onText }),
+        body: JSON.stringify({ task, vars, images, ...(docs.length ? { docs } : {}), stream: !!o.onText }),
       });
     } catch (e) {
       throw { code: 'upstream_error', message: 'Could not reach the server.' };

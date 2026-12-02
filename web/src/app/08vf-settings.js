@@ -194,7 +194,8 @@ function coSettings() {
         setRow('Sample clients', samples ? `<b>${samples}</b> shown` : '<span class="muted">Hidden</span>'),
       (coDesk() ? setBtn('setCols', 'Columns in the table', 'menu') : '') +
         (samples ? setBtn('coDropSamples', 'Hide the samples', '') : setBtn('coDemoOn', 'Show sample clients', '')) +
-        (on ? setBtn('cgInvite', 'Invite a client', 'link') : ''),
+        (on ? setBtn('cgInvite', 'Invite a client', 'link') : '') +
+        setBtn('mvOpen', 'Move clients from another app', 'swap'),
       'Sample clients are invented, with made-up figures, a sample diary and sample check-ins, so you can see every screen working. They are always marked Sample.',
     ),
   );
