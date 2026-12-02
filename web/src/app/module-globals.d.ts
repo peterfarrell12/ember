@@ -33,6 +33,7 @@ import * as m30 from './automations.js';
 import * as m31 from './packages.js';
 import * as m32 from './groups.js';
 import * as m33 from './calplan.js';
+import * as m34 from './mealplan.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -315,4 +316,21 @@ declare global {
   const calRespTrim: typeof m33.calRespTrim;
   const calTally: typeof m33.calTally;
   const rotationName: typeof m33.rotationName;
+  const PLAN_WEEKS_MAX: typeof m34.PLAN_WEEKS_MAX;
+  const PLAN_ALTS_MAX: typeof m34.PLAN_ALTS_MAX;
+  const PLAN_MEALS_MAX: typeof m34.PLAN_MEALS_MAX;
+  const planDated: typeof m34.planDated;
+  const planBlank: typeof m34.planBlank;
+  const planDayAt: typeof m34.planDayAt;
+  const planEnd: typeof m34.planEnd;
+  const dayTotals: typeof m34.dayTotals;
+  const dayServings: typeof m34.dayServings;
+  const dayAgainst: typeof m34.dayAgainst;
+  const slotNames: typeof m34.slotNames;
+  const slotLogged: typeof m34.slotLogged;
+  const planFollowed: typeof m34.planFollowed;
+  const planShopping: typeof m34.planShopping;
+  const slotClean: typeof m34.slotClean;
+  const planClean: typeof m34.planClean;
+  const planCurrent: typeof m34.planCurrent;
 }

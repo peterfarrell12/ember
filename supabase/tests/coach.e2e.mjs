@@ -743,19 +743,21 @@ try {
       // a menu: a day of the coach's recipes and one typed line, sized to each client
       await a.click('[data-seg="ktTab"] [data-val="menu"]');
       await a.click('#ktList [data-act="ktNew"][data-days="1"]');
-      await a.fill("#ktT", "A day of eating");
+      await a.fill("#mpT", "A day of eating");
       for (const m of ["b", "l", "d"]) {
-        await a.click(`#ktDays [data-act="ktSlot"][data-m="${m}"]`);
-        await a.click('.sheet [data-act="ktSlotPick"]:has-text("Chicken and rice")');
+        await a.click(`#mpGrid [data-act="mpAdd"][data-m="${m}"]`);
+        await a.click('.sheet [data-act="mpPickRecipe"]:has-text("Chicken and rice")');
       }
-      await a.click('#ktDays [data-act="ktSlot"][data-m="s"]');
-      await a.fill("#ktSlN", "Greek yogurt");
-      await a.fill("#ktSlK", "150");
-      await a.fill("#ktSlP", "15");
-      await a.click('[data-act="ktSlotType"]');
-      assert.match(await text(a, "#ktDays"), /The day \| 1,674 kcal · 171 g protein/);
-      await everyone();
-      await a.click("#ktGo");
+      await a.click('#mpGrid [data-act="mpAdd"][data-m="s"]');
+      await a.fill("#mpPkN", "Greek yogurt");
+      await a.fill("#mpPkK", "150");
+      await a.fill("#mpPkP", "15");
+      await a.click('[data-act="mpPickType"]');
+      assert.match(await text(a, "#mpGrid"), /1,674 kcal \| 171 g protein/);
+      await a.click('[data-act="mpAud"]');
+      await a.click('[data-act="audAll"][data-v="1"]');
+      await a.click('[data-act="audDone"]');
+      await a.click("#mpGo");
       await item("menu", (m) => m.to_all && m.body.fit && m.body.days.length === 1 && m.body.days[0].meals.length === 4 && m.body.days[0].meals[0].rid);
       // a book of both recipes: whoever gets the book gets what is in it, so the oats now go to everyone too
       await a.click('[data-seg="ktTab"] [data-val="book"]');
@@ -780,7 +782,7 @@ try {
       await item("file", (f) => f.to_all && f.body.path.startsWith(people[0] + "/") && f.body.area === "food" && f.body.note === "Forty recipes");
       assert.equal((await admin.storage.from("coach-files").list(people[0])).data.length, 1);
       await a.waitForSelector('#ktList .kt-card:has-text("winter recipe book")');
-      assert.match(await text(a, "#main"), /2 recipes, 1 book, 1 menu, 1 file[\s\S]*winter recipe book \| PDF · 1 KB \| Everyone/);
+      assert.match(await text(a, "#main"), /2 recipes, 1 book, 1 meal plan, 1 file[\s\S]*winter recipe book \| PDF · 1 KB \| Everyone/);
       await shot(a, "coach-recipes", true);
       // recipes read out of a PDF: the words are taken from it in the browser, Ember AI lays them out (answered
       // here by a stand-in), the coach ticks which to keep, and they are saved with no figures and sent to nobody
@@ -910,26 +912,26 @@ try {
       assert.equal(await b.locator(".sheet a.entry").count(), 3, "the trip plan, the night out and the calorie guide; the script link is not a link");
       // what the coach built for everyone: a strip in the Coach space, and a page of its own behind it
       await b.waitForSelector("#cgFoodAll");
-      assert.match(await text(b, ".sheet >> nth=-1"), /Recipes and menus from Coach Ann[\s\S]*See all: 2 recipes, 1 book, 1 menu, 1 file · 5 new/i);
+      assert.match(await text(b, ".sheet >> nth=-1"), /Recipes and menus from Coach Ann[\s\S]*See all: 2 recipes, 1 book, 1 meal plan, 1 file · 5 new/i);
       await b.click("#cgFoodAll");
       await b.waitForSelector("#cfBody .kt-card");
       const shut = () => b.click('.scrim >> nth=-1 >> [data-act="close"]');
       // the menu, sized to their own 2,100 kcal target and marked as an estimate; a meal from it logged in one tap
       await b.click('[data-seg="cgFoodTab"] [data-val="menu"]');
       await b.click('#cfBody .kt-card:has-text("A day of eating")');
-      await b.waitForSelector("#foBody .kt-mday");
+      await b.waitForSelector("#mpPg #mpDayCard");
       assert.match(
-        await text(b, "#foBody"),
-        /A day of eating \| 2,093 kcal · 214 g protein \| Chicken and rice \| 635 \| Log \| Breakfast · 1\.25 servings · 65 g protein \| ESTIMATE[\s\S]*Greek yogurt \| 188 \| Log[\s\S]*Sized to your own target of 2,100 kcal a day, to the nearest quarter of a serving\. That is an estimate/i,
+        await text(b, "#mpPg"),
+        /2,093 kcal · 214 g protein \| Chicken and rice \| 635 \| Log \| Breakfast · 1\.25 servings · 65 g protein \| ESTIMATE[\s\S]*Greek yogurt \| 188 \| Log[\s\S]*Sized to your own target of 2,100 kcal a day, to the nearest quarter of a serving\. That is an estimate/i,
       );
-      await b.click('#foBody [data-act="foodSlotLog"] >> nth=0');
+      await b.click('#mpPg [data-act="mpLog"] >> nth=0');
       await until("the meal from the menu in the diary, with the recipe's own figures", async () => {
         const day = (await docs(people[1], "days")).pop();
         return !!day && day.data.e.some((e) => e.n === "Chicken and rice" && e.k === 635 && e.src === "R" && e.u === "1.25 servings" && e.m === "b");
       });
       await clear(b);
-      await b.click('#foBody [data-act="foodShop"]');
-      assert.match(await text(b, ".sheet >> nth=-1"), /Shopping list[\s\S]*Chicken breast \| 900 g \| Rice, cooked \| 1,200 g[\s\S]*Also on the menu \| Greek yogurt/i);
+      await b.click('.sheet >> nth=-1 >> [data-act="mpShop"]');
+      assert.match(await text(b, ".sheet >> nth=-1"), /Shopping list[\s\S]*Chicken breast \| 900 g \| Rice, cooked \| 1,200 g[\s\S]*Also on the plan \| Greek yogurt/i);
       await shut();
       await shut();
       // a recipe with the coach's own figures says whose they are, and a serving of it is logged as entered by hand
@@ -978,7 +980,7 @@ try {
         await text(b, "#menuToday"),
         /From your coach, Coach Ann \| A day of eating \| A day of eating \| Chicken and rice \| 635 \| Logged \| Breakfast · 1\.25 servings · 65 g protein \| ESTIMATE \| Chicken and rice \| 635 \| Log[\s\S]*Greek yogurt \| 188 \| Log[\s\S]*A plan to follow if it suits the day, not a rule/i,
       );
-      await b.click('#menuToday [data-act="foodSlotLog"] >> nth=-1');
+      await b.click('#menuToday [data-act="mpLogT"] >> nth=-1');
       await until("the yogurt from the menu in the diary, as entered by hand", async () => {
         const day = (await docs(people[1], "days")).pop();
         return !!day && day.data.e.some((e) => e.n === "Greek yogurt" && e.k === 188 && e.src === "Q" && e.m === "s");
