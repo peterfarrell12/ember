@@ -8605,3 +8605,183 @@ u.cal-fd.over {
 .xl-ch .chip-b {
   flex: none;
 }
+
+/* ---------- what a coach puts on a client's days (08vl-calitems.js) ---------- */
+.cal-ch.co i {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+.cal-ch.co i .ic {
+  width: 10px;
+  height: 10px;
+}
+.cal-ch.co.done i {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.cal-ch.co.missed i,
+.cal-ch.co.no i {
+  color: var(--bad);
+  border-style: dashed;
+  border-color: var(--bad);
+}
+.cal-ch.co.missed .ell,
+.cal-ch.co.no .ell {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.cal-ch.co[draggable='true'] {
+  cursor: grab;
+}
+.cal-it.co .cal-ic {
+  color: var(--primary);
+}
+.cal-it.co.done .cal-ic {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.cal-it.co.missed .cal-ic,
+.cal-it.co.no .cal-ic {
+  color: var(--bad);
+}
+.cal-it.co.missed b,
+.cal-it.co.no b {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.cal-it[role='button'] {
+  cursor: pointer;
+}
+.cal-it[draggable='true'] {
+  cursor: grab;
+}
+.cal-c {
+  cursor: pointer;
+  position: relative;
+}
+.cal-c:focus-visible,
+.cal-it[role='button']:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.cal-plus,
+.cal-add {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  flex: none;
+}
+.cal-plus .ic,
+.cal-add .ic {
+  width: 14px;
+  height: 14px;
+}
+.cal-plus:hover,
+.cal-add:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+/* on a phone the tile is small: the day panel below has the button */
+.cal-plus {
+  display: none;
+}
+.cal-add {
+  float: right;
+  margin: 0 0 4px 6px;
+}
+.cal-c.drop-on,
+.cal-wd.drop-on {
+  border-color: var(--primary);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.dragging {
+  opacity: 0.45;
+}
+.cal-kinds {
+  display: grid;
+  gap: 8px;
+}
+.cal-kind {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+  width: 100%;
+}
+.cal-kind:hover {
+  border-color: var(--primary);
+}
+.cal-kind b {
+  display: block;
+  font-size: 14px;
+}
+.cal-kind small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.cal-kind .cal-ic {
+  color: var(--primary);
+}
+#calToday .cal-it > .ic {
+  color: var(--muted);
+  width: 16px;
+  height: 16px;
+}
+.ag-i.coach {
+  background: var(--surface-2);
+  color: var(--primary);
+}
+.ag.done .ag-i.coach {
+  background: var(--good);
+  color: #fff;
+}
+.ag-i.coach.miss {
+  color: var(--bad);
+}
+.cm i.coach {
+  border-radius: 2px;
+}
+.cm i.coach.done {
+  background: var(--primary);
+}
+.cm i.coach.miss {
+  border-color: var(--bad);
+  border-style: dotted;
+}
+.pr-i .ic {
+  flex: none;
+}
+@media (min-width: 560px) {
+  .cal-kinds {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 1000px) {
+  body.cow .cal-plus {
+    display: grid;
+    opacity: 0;
+  }
+  body.cow .cal-c:hover .cal-plus,
+  body.cow .cal-c:focus-within .cal-plus {
+    opacity: 1;
+  }
+  body.cow .cal-ch.co .ell {
+    display: block;
+  }
+}

@@ -396,6 +396,7 @@ function clientList() {
             share: d.share || null,
             view: d.view || null,
             resp: d.resp || {},
+            calr: d.calr || {},
             less: d.less || {},
           }
         : {}),

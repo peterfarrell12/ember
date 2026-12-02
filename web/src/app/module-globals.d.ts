@@ -23,6 +23,7 @@ import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
+import * as m24 from './calplan.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -170,4 +171,27 @@ declare global {
   const incomeWords: typeof m23.incomeWords;
   const stillPaying: typeof m23.stillPaying;
   const payApi: typeof m23.payApi;
+  const CAL_KINDS: typeof m24.CAL_KINDS;
+  const CAL_ORDER: typeof m24.CAL_ORDER;
+  const CARDIO: typeof m24.CARDIO;
+  const MEAS_KEYS: typeof m24.MEAS_KEYS;
+  const POSE_KEYS: typeof m24.POSE_KEYS;
+  const CAL_BACK: typeof m24.CAL_BACK;
+  const CAL_AHEAD: typeof m24.CAL_AHEAD;
+  const CAL_MAX: typeof m24.CAL_MAX;
+  const REPEAT_MAX: typeof m24.REPEAT_MAX;
+  const calClean: typeof m24.calClean;
+  const calTitle: typeof m24.calTitle;
+  const calSub: typeof m24.calSub;
+  const repeatDates: typeof m24.repeatDates;
+  const calMake: typeof m24.calMake;
+  const calTrim: typeof m24.calTrim;
+  const calOn: typeof m24.calOn;
+  const calMove: typeof m24.calMove;
+  const calCopyWeek: typeof m24.calCopyWeek;
+  const calAuto: typeof m24.calAuto;
+  const calState: typeof m24.calState;
+  const calRespTrim: typeof m24.calRespTrim;
+  const calTally: typeof m24.calTally;
+  const rotationName: typeof m24.rotationName;
 }

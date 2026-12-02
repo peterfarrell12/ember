@@ -387,6 +387,7 @@ const CO_PARTS = [
   'menu',
   'steps',
   'mealplan',
+  'cal',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;
@@ -674,7 +675,9 @@ const ckLabel = k =>
       ? 'Health screening'
       : k.kind === 'agree'
         ? 'Agreement, signed ' + inDate(dkey(new Date(k.created_at)))
-        : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
+        : k.kind === 'form'
+          ? (k.title || 'Form') + ', for ' + inDate(k.week) // a form put on a day of their calendar (08vl-calitems.js)
+          : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
 function cgClientCheckins(c, n = 6) {
   const sample = c.kind === 'sample' && guided();
   if (!sample && (c.kind !== 'live' || !c.link)) return '';
