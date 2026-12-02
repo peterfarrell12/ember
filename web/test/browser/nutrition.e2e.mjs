@@ -242,6 +242,15 @@ try {
     assert.deepEqual(rows, Array(6).fill('none'));
   });
 
+  await step("from a client's page, an item in the side bar goes there and puts the page away", async () => {
+    assert.equal(await pg.locator('#ccBody').count(), 1);
+    await pg.click('.sb-i[data-tab="library"]');
+    await pg.waitForFunction(() => !document.querySelector('#ccBody'));
+    assert.match(await pg.innerText('#main'), /Library/);
+    assert.equal(await pg.getAttribute('.sb-i[data-tab="library"]', 'aria-current'), 'page');
+    await pg.click('.sb-i[data-tab="clients"]');
+  });
+
   await step('on a phone the section fits the screen, at 390 and 320 wide', async () => {
     for (const w of [390, 320]) {
       const ph = await coach(w, 844);

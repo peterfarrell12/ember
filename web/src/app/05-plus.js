@@ -84,7 +84,9 @@ const xClock = (at, addMin) => {
   return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
 };
 function xRow(x) {
-  if (!xRich(x))
+  // with an account, a tap on any workout opens it: nothing is removed by a single tap (owner's request,
+  // December 2026). The device-only tests keep the prototype's row for one logged by hand
+  if (!xRich(x) && !guided())
     return `<button class="entry" data-act="delExercise" data-id="${x.id}"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k)}</span><span class="s">${XSRC[x.src] ? `<span class="src l">${XSRC[x.src]}</span>` : ''}${x.min ? x.min + ' min · ' : ''}${x.km ? x.km + ' km · ' : ''}tap to remove</span></button>`;
   const bits = [
     x.at || '',
@@ -96,8 +98,13 @@ function xRow(x) {
   return `<button class="entry" data-act="xOpen" data-id="${x.id}" aria-label="${esc(x.n)}, open the details"><span class="n">${esc(x.n)}</span><span class="k">${fmt(x.k)}</span><span class="s">${xFrom(x) ? `<span class="src l">${esc(xFrom(x))}</span>` : ''}<span class="ell">${bits.join(' · ')}</span></span></button>`;
 }
 function exerciseCard(d, t) {
-  return d.x.length
-    ? `<section class="card" id="exCard"><div class="meal-h"><h2>Exercise</h2><span class="k">${fmt(t.ex)} kcal</span></div>${d.x.map(xRow).join('')}</section>`
+  // workouts from a device that were taken off this day can be asked for again
+  const gone = guided() ? (d.xr || []).length : 0,
+    back = gone
+      ? `<div class="x-gone"><span class="small muted">${gone} workout${gone === 1 ? '' : 's'} from a device ${gone === 1 ? 'was' : 'were'} removed from this day.</span><button class="link" data-act="xRestore">Bring ${gone === 1 ? 'it' : 'them'} back</button></div>`
+      : '';
+  return d.x.length || gone
+    ? `<section class="card" id="exCard"><div class="meal-h"><h2>Exercise</h2><span class="k">${fmt(t.ex)} kcal</span></div>${d.x.map(xRow).join('')}${back}</section>`
     : '';
 }
 const Z_NAME = ['Below zone 1', 'Zone 1', 'Zone 2', 'Zone 3', 'Zone 4', 'Zone 5'];
@@ -115,7 +122,9 @@ A.xOpen = async ({ id }) => {
             : 'From Apple Health' + (phone ? ', recorded on your ' + x.via : '')
           : XSRC[x.src]
             ? 'From ' + (x.src === 'csv' ? 'a file you brought in' : 'your device')
-            : 'Logged by you',
+            : x.tr
+              ? 'Trained in Ember'
+              : 'Logged by you',
     to = x.at && x.min ? xClock(x.at, x.min) : '';
   const stats = [
     x.min ? [x.min + '<small> min</small>', 'Duration'] : null,
@@ -228,7 +237,54 @@ A.delExercise = async ({ id }) => {
   const i = P.xlog.findIndex(l => l.d === d.date && l.n === x.n && l.min === (x.min || 0));
   if (i >= 0) P.xlog.splice(i, 1);
   commitDay(d);
-  toast('Workout removed');
+  if (!guided()) return toast('Workout removed');
+  // with an account it can be put straight back
+  XGONE = { date: d.date, x, log: i >= 0 };
+  toast('Workout removed', '', { label: 'Undo', act: 'xUndo' });
+};
+let XGONE = null;
+A.xUndo = async () => {
+  const g = XGONE;
+  XGONE = null;
+  if (!g) return;
+  const d = await loadDay(g.date);
+  if (d.x.some(v => v.id === g.x.id)) return;
+  d.x.push(g.x);
+  if (g.x.sid) d.xr = (d.xr || []).filter(s => s !== g.x.sid);
+  if (d.xr && !d.xr.length) delete d.xr;
+  if (g.log) xlogAdd(d.date, g.x);
+  commitDay(d);
+  render();
+  toast('Back on the day.', 'good');
+};
+/* workouts a device recorded that were taken off this day: forget that, and ask the devices again */
+A.xRestore = async (_, el) => {
+  const d = await loadDay(S.date);
+  if (!(d.xr || []).length) return;
+  if (el) el.disabled = true;
+  delete d.xr;
+  commitDay(d);
+  let asked = false;
+  try {
+    if (whOn()) {
+      await whSync();
+      asked = true;
+    }
+    if (hkOn()) {
+      await hkSync();
+      asked = true;
+    }
+  } catch (e) {}
+  render();
+  const old = d.date < addDays(today(), -13);
+  toast(
+    !asked
+      ? 'Sync the app or device it came from, under You, Connections, and it will be back.'
+      : old
+        ? 'Asked again. A workout from more than a fortnight ago may be too old for the device to send.'
+        : 'Asked your devices again. What they hold for this day is back.',
+    asked && !old ? 'good' : '',
+  );
 };
 /* Bulk add from a device or a file.
 

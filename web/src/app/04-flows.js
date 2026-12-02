@@ -40,6 +40,8 @@ A.celeNext = () => {
   obIdle();
 };
 A.tab = ({ tab }) => {
+  // on a computer a client's page lies over the workspace: going somewhere else puts it away first
+  if ($('.scrim.pg')) closeAll();
   S.tab = tab;
   try {
     history.replaceState(null, '', '#' + tab);

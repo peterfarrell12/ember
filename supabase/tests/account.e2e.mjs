@@ -493,10 +493,19 @@ try {
       await shots('wh-body');
       await closeSheets(a);
       // a session taken off the day stays off it: the next sync does not bring it back
+      // a tap only ever opens a workout; taking it off is a button inside, and can be undone at once
       await a.click('#exCard [data-act="xOpen"] >> nth=1');
       await a.waitForSelector('#xBody');
       await a.click('[data-act="xRemove"]');
-      await a.waitForFunction(() => !/Weightlifting/.test(document.querySelector('#main').innerText));
+      await a.waitForFunction(() => !/Weightlifting/.test(document.querySelector('#exCard').innerText));
+      await a.click('.toast [data-act="xUndo"]');
+      await a.waitForFunction(() => /Weightlifting/.test(document.querySelector('#exCard').innerText));
+      assert.equal(await a.locator('#exCard [data-act="delExercise"]').count(), 0, 'no row removes a workout by a single tap');
+      await a.click('#exCard [data-act="xOpen"]:has-text("Weightlifting")');
+      await a.waitForSelector('#xBody');
+      await a.click('[data-act="xRemove"]');
+      await a.waitForFunction(() => !/Weightlifting \|/.test(document.querySelector('#exCard').innerText.replace(/\n+/g, ' | ')));
+      assert.match(await a.innerText('#exCard'), /1 workout from a device was removed from this day\.\s+Bring it back/);
       await a.click('[data-act="shiftDate"][data-n="1"]');
       assert.deepEqual(asked, ['start', 'sync']);
       // disconnecting
@@ -507,8 +516,25 @@ try {
       assert.match(await a.innerText('#whCard'), /Last time: 1 workout, and recovery, strain or sleep for 1 day/);
       await a.click('[data-act="whSyncNow"]');
       await a.waitForFunction(() => /Last time: 0 workouts/.test(document.querySelector('#whCard').innerText));
-      const again = (await rows()).find(x => x.kind === 'days' && x.id === yesterday).data;
-      assert.deepEqual([again.x.map(x => x.n), again.xr], [['Running'], ['w-2']], 'the one taken off stays off, the other is not doubled');
+      const dayNow = async () => (await rows()).find(x => x.kind === 'days' && x.id === yesterday).data;
+      await until('the one taken off staying off, and the other not doubled', async () => {
+        const again = await dayNow();
+        return JSON.stringify([again.x.map(x => x.n), again.xr]) === JSON.stringify([['Running'], ['w-2']]);
+      });
+      // until the person asks for it back: the day forgets it was removed and WHOOP is asked again
+      await closeSheets(a);
+      await a.click('nav.tabs .tab[data-tab="today"]');
+      await a.click('[data-act="shiftDate"][data-n="-1"]');
+      await a.click('#exCard [data-act="xRestore"]');
+      await a.waitForFunction(() => /Weightlifting/.test(document.querySelector('#exCard').innerText), null, { timeout: 20000 });
+      await until('both workouts on the day again, and nothing remembered as removed', async () => {
+        const back = await dayNow();
+        return JSON.stringify([back.x.map(x => x.n).sort(), back.xr || null]) === JSON.stringify([['Running', 'Weightlifting'], null]);
+      });
+      await a.click('[data-act="shiftDate"][data-n="1"]');
+      await a.click('#chipYou');
+      await a.click('[data-act="openConnections"]');
+      await a.waitForSelector('[data-act="whOff"]');
       if (process.env.SHOTS) {
         // pictures of the card for a look at phone widths, light and dark
         for (const [width, colorScheme] of [

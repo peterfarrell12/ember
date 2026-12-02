@@ -7976,3 +7976,13 @@ section[id^='nu'] > .between,
   flex: 1 1 140px;
   width: auto;
 }
+/* workouts from a device that were taken off a day, and the way to ask for them again */
+.x-gone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+}
