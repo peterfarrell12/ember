@@ -76,6 +76,17 @@ const closeSheets = async (pg) => {
     await pg.waitForTimeout(300);
   }
 };
+// the question about sharing usage (usage.e2e.mjs checks it) is marked as asked, so it does not cover these screens
+const quietContext = async (o) => {
+  const ctx = await browser.newContext(o);
+  await ctx.addInitScript(() => {
+    // once per tab, so a device the app has wiped (signing out, deleting the account) stays wiped
+    if (sessionStorage.getItem("quiet")) return;
+    sessionStorage.setItem("quiet", "1");
+    localStorage.setItem("ember:usage:asked", "1");
+  });
+  return ctx;
+};
 /** A new person, signed in through an emailed link and through setup, on their own phone-sized browser. */
 async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
   const { data, error } = await admin.auth.admin.createUser({
@@ -91,7 +102,7 @@ async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
   });
   if (link.error) throw link.error;
   const pg = await (
-    await browser.newContext({ viewport: { width: 390, height: 844 } })
+    await quietContext({ viewport: { width: 390, height: 844 } })
   ).newPage();
   pg.on("pageerror", (e) => errs.push(tag + ": " + String(e)));
   await pg.goto(link.data.properties.action_link);
@@ -289,7 +300,8 @@ try {
     await b.reload();
     await b.waitForSelector("#pkToday", { timeout: 20000 });
     assert.match(await text(b, "#pkToday"), /From your coach[\s\S]*Why motivation fades/);
-    assert.match(await text(b, "#main"), /Habits[\s\S]*Protein at breakfast[\s\S]*Ignite phase, until/);
+    // the package's habit is in the one list for today (To do today), with the package's name and its last day
+    assert.match(await text(b, "#main"), /To do today[\s\S]*Protein at breakfast[\s\S]*Ignite phase · [\s\S]*until/);
     await shot(b, "pkg-today");
     await b.click('#pkToday [data-act="pkgStep"]');
     await b.waitForSelector("#libOpenB");

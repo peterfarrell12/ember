@@ -13,7 +13,8 @@
     "test:pay": "node tests/pay.e2e.mjs",
     "test:checkins": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/checkin-rounds.sql",
     "test:usage": "node tests/usage.e2e.mjs",
-    "test:groups": "node tests/groups.test.mjs && node tests/groups.e2e.mjs"
+    "test:groups": "node tests/groups.test.mjs && node tests/groups.e2e.mjs",
+    "test:packages": "node tests/packages.e2e.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.119.2",
