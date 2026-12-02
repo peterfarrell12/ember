@@ -512,7 +512,9 @@ function viewCoach() {
           ? libVaultPage()
           : S.tab === 'casts' && coachingOn()
             ? libCastsPage()
-            : coClients();
+            : S.tab === 'recipes' && coachingOn()
+              ? ktPage()
+              : coClients();
 }
 
 /* ---------- clients ---------- */

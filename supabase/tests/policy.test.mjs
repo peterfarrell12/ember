@@ -988,6 +988,55 @@ try {
     },
   );
   await check(
+    "a coach's files: kept in their own folder, opened by a client only while something that names the file is sent to them, and by nobody else",
+    async () => {
+      const pdf = new Blob(["%PDF-1.4\n% a test file\n"], { type: "application/pdf" });
+      const path = await ca.fileUp(pdf, "pdf", "application/pdf");
+      assert.ok(path.startsWith(a.id + "/"), "in the coach's own folder");
+      // only PDFs and plain pictures, and only into their own folder
+      assert.ok((await a.client.storage.from("coach-files").upload(a.id + "/x.html", new Blob(["<b>"], { type: "text/html" }), { contentType: "text/html" })).error, "no other kind of file");
+      assert.ok((await a.client.storage.from("coach-files").upload(b.id + "/x.pdf", pdf, { contentType: "application/pdf" })).error, "not into someone else's folder");
+      assert.ok((await b.client.storage.from("coach-files").upload(a.id + "/y.pdf", pdf, { contentType: "application/pdf" })).error, "a client cannot add to their coach's folder");
+      const [file, recipe] = await ca.itemsAdd([
+        { kind: "file", title: "Winter book", body: { path, name: "winter.pdf", size: 24, type: "application/pdf", area: "food" }, folder: "", pos: 1, to_all: false },
+        { kind: "recipe", title: "Oats", body: { sv: 1, items: [], steps: ["Soak."], photo: path }, folder: "", pos: 2, to_all: false },
+      ]);
+      // the coach can make a link to it; the client cannot until it is sent to them
+      assert.ok((await ca.fileUrls([path]))[path], "the coach opens their own file");
+      assert.deepEqual(await cb.fileUrls([path]).catch(() => ({})), {}, "not sent: no link for the client");
+      await ca.itemSend(file.id, [linkId]);
+      const mine = await cb.fileUrls([path]);
+      assert.ok(mine[path], "sent: the client can open it");
+      assert.equal((await fetch(mine[path])).status, 200);
+      assert.deepEqual((await cb.libraryFor(linkId)).map((i) => [i.kind, i.title]), [["file", "Winter book"]]);
+      // taken back: gone again. A recipe that shows the same file as its picture gives it back, and no more
+      await ca.itemUnsend(file.id, [linkId]);
+      assert.deepEqual(await cb.fileUrls([path]).catch(() => ({})), {});
+      await ca.itemSet(recipe.id, { to_all: true });
+      assert.ok((await cb.fileUrls([path]))[path], "the picture of a recipe sent to everyone");
+      await ca.itemSet(recipe.id, { to_all: false });
+      assert.deepEqual(await cb.fileUrls([path]).catch(() => ({})), {});
+      // nobody else: not a stranger, not signed out, and a client cannot remove or replace it
+      const o = await person("file-o");
+      assert.deepEqual(await coachingApi(o.client, o.id).fileUrls([path]).catch(() => ({})), {});
+      assert.ok((await visitor.storage.from("coach-files").createSignedUrl(path, 60)).error, "signed out: nothing");
+      assert.ok((await visitor.storage.from("coach-files").download(path)).error);
+      await ca.itemSend(file.id, [linkId]);
+      await b.client.storage.from("coach-files").remove([path]);
+      assert.ok((await ca.fileUrls([path]))[path], "still there after a client tried to remove it");
+      // listing the coach's folder shows a client the one file they were sent, and nothing once it is taken back
+      assert.deepEqual(((await b.client.storage.from("coach-files").list(a.id)).data || []).map((f) => f.name), [path.split("/")[1]]);
+      await ca.itemUnsend(file.id, [linkId]);
+      assert.deepEqual((await b.client.storage.from("coach-files").list(a.id)).data || [], []);
+      // the new kinds are kept like any other item, and an account with files cannot be deleted until they are gone
+      assert.deepEqual((await ca.items()).map((i) => i.kind).sort(), ["file", "recipe"]);
+      assert.ok((await a.client.rpc("delete_my_account")).error, "files must go first");
+      await ca.itemsDel([file.id, recipe.id]);
+      await ca.filesRemoveAll();
+      assert.deepEqual((await admin.storage.from("coach-files").list(a.id)).data, []);
+    },
+  );
+  await check(
     "a third person sees no link, status, assignment or message, and cannot post into the conversation",
     async () => {
       const c = await person("coach-c");

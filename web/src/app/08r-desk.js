@@ -710,6 +710,7 @@ const CK_GO = [
   ['library', 'Library', 'book'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
+  ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
 ];
 const CK_DO = [
@@ -718,7 +719,8 @@ const CK_DO = [
   ['cgInvite', 'Invite a client', 'link'],
   ['cfForms', 'Forms', 'pen'],
   ['coVault', 'Vault', 'db'],
-  ['coMenu', 'Recipes and menu', 'fork'],
+  ['ktNewRecipe', 'Write a recipe', 'fork'],
+  ['ktUpload', 'Upload a file', 'upload'],
   ['cgPage', 'Your page', 'flag'],
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
@@ -759,12 +761,15 @@ function ckFind(q) {
   }
   if (!verb) {
     for (const [tab, l, icon] of CK_GO)
-      if ((!s || l.toLowerCase().includes(s)) && (coachingOn() || !['inbox', 'vault', 'casts'].includes(tab)))
+      if (
+        (!s || l.toLowerCase().includes(s)) &&
+        (coachingOn() || !['inbox', 'vault', 'casts', 'recipes'].includes(tab))
+      )
         out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
     for (const [act, l, icon] of CK_DO)
       if (
         (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|cgPage|coSlots)$/.test(act))
+        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots)$/.test(act))
       )
         out.push({ icon, t: l, s: 'Do', act, d: {} });
     // what the coach wrote: notes, and what was said in a conversation

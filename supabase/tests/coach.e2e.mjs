@@ -615,7 +615,7 @@ try {
       });
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
-      // recipes and a menu of the week from the coach's own recipe book (a recipe put there for the test)
+      // recipes, a book, a menu and an uploaded file, built on a page of the coach's own
       await closeSheets(a);
       await admin.from("user_docs").upsert({
         user_id: people[0],
@@ -635,14 +635,102 @@ try {
       await a.waitForSelector('nav.tabs [data-tab="library"]', { timeout: 20000 });
       await a.waitForTimeout(2500);
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="coMenu"]');
-      assert.match(await text(a, ".sheet >> nth=-1"), /Chicken and rice \| 508 kcal a serving/);
+      await a.click('[data-act="tab"][data-tab="recipes"]');
+      await a.waitForSelector('#ktList [data-act="ktMine"]');
+      assert.match(
+        await text(a, "#main"),
+        /Recipes and menus[\s\S]*Write a recipe[\s\S]*From a link[\s\S]*From your own recipe book \| 1 recipe under My view[\s\S]*Upload a recipe book/,
+      );
+      const everyone = async () => {
+        await a.click('[data-act="ktAud"]');
+        await a.click('[data-act="audAll"][data-v="1"]');
+        await a.click('[data-act="audDone"]');
+      };
+      const item = async (kind, test) =>
+        until("the " + kind + " in the library", async () => {
+          const { data } = await admin.from("coach_items").select("id, kind, title, to_all, body").eq("coach_id", people[0]).eq("kind", kind);
+          return data.some(test);
+        });
+      // one brought in from their own book, with its figures from the ingredients, and not yet sent to anyone
+      await a.click('#ktList [data-act="ktMine"]');
       await a.click('.sheet [data-rid="rc1"]');
-      await a.fill("#mnT", "A day of eating");
-      for (const m of ["b", "l", "d"]) await a.selectOption("#mn" + m, "rc1");
-      await a.click('[data-act="coMenuSave"]');
-      await set("menu", (m) => m.meals.length === 3 && m.meals[0].k === 508 && m.meals[0].p === 51.9 && m.total === 1524);
-      await set("recipes", (r) => r.list.length === 1 && r.list[0].per.p === 51.9 && r.list[0].per.c === 56);
+      await a.click('[data-act="ktMineGo"]');
+      await a.waitForSelector('#ktList .kt-card:has-text("Chicken and rice")');
+      assert.match(await text(a, "#ktList"), /Chicken and rice \| 508 kcal · 52 g protein \| Not sent/);
+      // then given a method, a tag and a note of their own about allergens, and sent to everyone
+      await a.click('#ktList .kt-card:has-text("Chicken and rice")');
+      await a.fill("#ktSteps", "Cook the rice.\n2. Fry the chicken.");
+      await a.click('#ktTags [data-t="High protein"]');
+      await a.fill("#ktAl", "Check your stock cube for celery");
+      assert.match(
+        await text(a, "#ktPrev"),
+        /Chicken and rice \| Serves 2 \| High protein \| A serving \| 508 \| kcal \| 52 g \| protein[\s\S]*Worked out from the ingredients in Ember.s food data\.[\s\S]*Your note: Check your stock cube for celery[\s\S]*Ingredients \| Chicken breast \| 300 g[\s\S]*Method \| Cook the rice\. \| Fry the chicken\./i,
+      );
+      await everyone();
+      await a.click("#ktGo");
+      await item("recipe", (r) => r.to_all && r.body.steps.length === 2 && r.body.steps[1] === "Fry the chicken." && r.body.tags[0] === "High protein" && r.body.al === "Check your stock cube for celery");
+      // one written here from nothing, with figures the coach types: shown as theirs, never as Ember's
+      await a.click('.pg-a [data-act="ktNew"], #main [data-act="ktNew"]:not([data-kind]) >> nth=0');
+      await a.click('.sheet [data-act="ktNew"][data-kind="recipe"]');
+      await a.fill("#ktT", "Overnight oats");
+      await a.fill("#ktLn", "60 g oats");
+      await a.click('[data-act="ktLine"]');
+      await a.fill("#ktLn", "200 ml milk");
+      await a.press("#ktLn", "Enter");
+      assert.match(await text(a, "#ktIng"), /60 g oats \| No figures[\s\S]*200 ml milk \| No figures/);
+      assert.match(await text(a, "#ktPerBox"), /No figures yet/);
+      await a.click('[data-act="ktHand"]');
+      await a.fill("#ktPk", "420");
+      await a.fill("#ktPp", "24");
+      await a.fill("#ktPc", "55");
+      await a.fill("#ktPf", "11");
+      assert.match(await text(a, "#ktPrev"), /A serving \| 420 \| kcal \| 24 g \| protein[\s\S]*Your own figures, as typed\. Ember has not worked them out\./i);
+      await a.click("#ktGo");
+      await a.waitForSelector('.toast:has-text("It has not been sent to anyone yet")');
+      await item("recipe", (r) => r.title === "Overnight oats" && !r.to_all && r.body.hand === 1 && r.body.per.k === 420 && r.body.items.length === 2);
+      // a menu: a day of the coach's recipes and one typed line, sized to each client
+      await a.click('[data-seg="ktTab"] [data-val="menu"]');
+      await a.click('#ktList [data-act="ktNew"][data-days="1"]');
+      await a.fill("#ktT", "A day of eating");
+      for (const m of ["b", "l", "d"]) {
+        await a.click(`#ktDays [data-act="ktSlot"][data-m="${m}"]`);
+        await a.click('.sheet [data-act="ktSlotPick"]:has-text("Chicken and rice")');
+      }
+      await a.click('#ktDays [data-act="ktSlot"][data-m="s"]');
+      await a.fill("#ktSlN", "Greek yogurt");
+      await a.fill("#ktSlK", "150");
+      await a.fill("#ktSlP", "15");
+      await a.click('[data-act="ktSlotType"]');
+      assert.match(await text(a, "#ktDays"), /The day \| 1,674 kcal · 171 g protein/);
+      await everyone();
+      await a.click("#ktGo");
+      await item("menu", (m) => m.to_all && m.body.fit && m.body.days.length === 1 && m.body.days[0].meals.length === 4 && m.body.days[0].meals[0].rid);
+      // a book of both recipes: whoever gets the book gets what is in it, so the oats now go to everyone too
+      await a.click('[data-seg="ktTab"] [data-val="book"]');
+      await a.click('#ktList [data-act="ktNew"][data-kind="book"]');
+      await a.fill("#ktT", "Staples");
+      await a.click('.sheet [data-act="ktBkPick"]:has-text("Overnight oats")');
+      await a.click('.sheet [data-act="ktBkPick"]:has-text("Chicken and rice")');
+      await everyone();
+      await a.click("#ktGo");
+      await item("book", (k) => k.to_all && k.body.ids.length === 2);
+      await item("recipe", (r) => r.title === "Overnight oats" && r.to_all);
+      // a recipe book as a PDF, uploaded: kept in the coach's own folder, never public
+      await a.click('[data-seg="ktTab"] [data-val="file"]');
+      const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('#ktList [data-act="ktUpload"]')]);
+      await chooser.setFiles({ name: "winter-recipe_book.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a test file\n") });
+      await a.waitForSelector("#ktFN");
+      assert.equal(await a.inputValue("#ktT"), "winter recipe book");
+      assert.match(await text(a, ".sheet >> nth=-1"), /winter-recipe_book\.pdf \| PDF · 1 KB[\s\S]*Only you and the clients you send it to can open it/i);
+      await a.fill("#ktFN", "Forty recipes");
+      await everyone();
+      await a.click("#ktGo");
+      await item("file", (f) => f.to_all && f.body.path.startsWith(people[0] + "/") && f.body.area === "food" && f.body.note === "Forty recipes");
+      assert.equal((await admin.storage.from("coach-files").list(people[0])).data.length, 1);
+      await a.waitForSelector('#ktList .kt-card:has-text("winter recipe book")');
+      assert.match(await text(a, "#main"), /2 recipes, 1 book, 1 menu, 1 file[\s\S]*winter recipe book \| PDF · 1 KB \| Everyone/);
+      await shot(a, "coach-recipes", true);
+      await a.click('nav.tabs [data-tab="library"]');
       // one note to every client, each in their own conversation
       await a.click('[data-act="coAll"]');
       await a.waitForSelector("#caT");
@@ -652,6 +740,9 @@ try {
       await until("the note on the server", async () => {
         const { data } = await admin.from("coach_messages").select("body");
         return data.filter((m) => m.body === "No sessions on Monday.").length === 1;
+      }).catch(async (e) => {
+        console.error("DEBUG main:", (await text(a, "#main")).slice(0, 1500), "| toasts:", await a.locator(".toast").allInnerTexts(), "| msgs:", JSON.stringify((await admin.from("coach_messages").select("body")).data));
+        throw e;
       });
       await a.click('nav.tabs [data-tab="clients"]');
 
@@ -691,16 +782,69 @@ try {
         "https://example.com/night-out",
       );
       assert.equal(await b.locator(".sheet a.entry").count(), 3, "the trip plan, the night out and the calorie guide; the script link is not a link");
-      // the menu sized to their own 2,100 kcal target and marked as an estimate; the recipe to keep
+      // what the coach built for everyone: a strip in the Coach space, and a page of its own behind it
+      await b.waitForSelector("#cgFoodAll");
+      assert.match(await text(b, ".sheet >> nth=-1"), /Recipes and menus from Coach Ann[\s\S]*See all: 2 recipes, 1 book, 1 menu, 1 file · 5 new/i);
+      await b.click("#cgFoodAll");
+      await b.waitForSelector("#cfBody .kt-card");
+      const shut = () => b.click('.scrim >> nth=-1 >> [data-act="close"]');
+      // the menu, sized to their own 2,100 kcal target and marked as an estimate; a meal from it logged in one tap
+      await b.click('[data-seg="cgFoodTab"] [data-val="menu"]');
+      await b.click('#cfBody .kt-card:has-text("A day of eating")');
+      await b.waitForSelector("#foBody .kt-mday");
       assert.match(
-        space,
-        /A day of eating \| Chicken and rice \| 762 \| Breakfast · 1\.5 servings · 78 g protein \| ESTIMATE[\s\S]*Sized to your 2,100 kcal target by scaling the servings to the nearest quarter, so the figures are estimates\.[\s\S]*Recipes from Coach Ann \| Chicken and rice \| 508 \| Save \| kcal a serving · 51\.9 g protein · makes 2/i,
+        await text(b, "#foBody"),
+        /A day of eating \| 2,093 kcal · 214 g protein \| Chicken and rice \| 635 \| Log \| Breakfast · 1\.25 servings · 65 g protein \| ESTIMATE[\s\S]*Greek yogurt \| 188 \| Log[\s\S]*Sized to your own target of 2,100 kcal a day, to the nearest quarter of a serving\. That is an estimate/i,
       );
-      await b.click('[data-act="coRecipeKeep"]');
-      await until("the recipe kept in the client's own recipes", async () =>
-        (await docs(people[1], "recipes")).some((r) => r.data.n === "Chicken and rice" && r.data.items.length === 2),
+      await b.click('#foBody [data-act="foodSlotLog"] >> nth=0');
+      await until("the meal from the menu in the diary, with the recipe's own figures", async () => {
+        const day = (await docs(people[1], "days")).pop();
+        return !!day && day.data.e.some((e) => e.n === "Chicken and rice" && e.k === 635 && e.src === "R" && e.u === "1.25 servings" && e.m === "b");
+      });
+      await clear(b);
+      await b.click('#foBody [data-act="foodShop"]');
+      assert.match(await text(b, ".sheet >> nth=-1"), /Shopping list[\s\S]*Chicken breast \| 900 g \| Rice, cooked \| 1,200 g[\s\S]*Also on the menu \| Greek yogurt/i);
+      await shut();
+      await shut();
+      // a recipe with the coach's own figures says whose they are, and a serving of it is logged as entered by hand
+      await b.click('[data-seg="cgFoodTab"] [data-val="recipe"]');
+      await b.click('#cfBody .kt-card:has-text("Overnight oats")');
+      await b.waitForSelector("#foLog");
+      assert.match(await text(b, "#foBody"), /A serving \| 420 \| kcal \| 24 g \| protein[\s\S]*Your coach.s own figures, as typed\. Ember has not worked them out\.[\s\S]*60 g oats/i);
+      assert.equal(await b.locator("#foKeep").count(), 0, "nothing to keep as a recipe of their own without ingredients Ember knows");
+      await b.click('[data-seg="foodMeal"] [data-val="s"]');
+      await b.click("#foLog");
+      await until("a serving of the oats in the diary, marked as entered by hand", async () => {
+        const day = (await docs(people[1], "days")).pop();
+        return !!day && day.data.e.some((e) => e.n === "Overnight oats" && e.k === 420 && e.src === "Q" && e.m === "s");
+      });
+      await until("the coach told it was logged, and no more", async () => {
+        const { data } = await admin.from("coach_item_sends").select("opened_at, done_at, coach_items(title)");
+        return data.some((x) => x.coach_items.title === "Overnight oats" && x.opened_at && x.done_at);
+      });
+      await clear(b);
+      await shut();
+      // the other shows the coach's note on allergens as the coach's, and can be kept as a recipe of their own
+      await b.click('#cfBody .kt-card:has-text("Chicken and rice")');
+      await b.waitForSelector("#foKeep");
+      assert.match(
+        await text(b, "#foBody"),
+        /Worked out from the ingredients in Ember.s food data\.[\s\S]*From your coach: Check your stock cube for celery This is your coach.s own note\. Ember has not checked it, so read the labels on what you buy\.[\s\S]*Method \| Cook the rice\. \| Fry the chicken\./i,
       );
+      await shot(b, "client-recipe");
+      await b.click("#foKeep");
       await clear(b); // keeping a first recipe earns an award, which shows over the sheet
+      await shut();
+      // the uploaded book opens through a link that only they and the coach can make
+      await b.click('[data-seg="cgFoodTab"] [data-val="file"]');
+      await b.click('#cfBody .kt-card:has-text("winter recipe book")');
+      await b.waitForSelector("#foOpen");
+      const fileLink = await b.getAttribute("#foOpen", "href");
+      assert.match(fileLink, /\/storage\/v1\/object\/sign\/coach-files\//);
+      assert.equal((await fetch(fileLink)).status, 200);
+      assert.equal((await fetch(fileLink.split("?")[0])).ok, false, "no way in without the signed part of the link");
+      await shut();
+      await shut();
       await b.click('[data-act="suppTick"]');
       await b.waitForSelector('[data-act="suppTick"][aria-pressed="true"]');
       await clear(b); // the award for a first recipe can show now, over the sheet

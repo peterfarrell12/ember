@@ -12,6 +12,11 @@ const LIB_KINDS = {
   link: ['link', 'A link', 'A page, a video or a file that lives somewhere else'],
   guide: ['book', 'A guide', 'Written here, with headings and lists'],
   list: ['check', 'A checklist', 'Lines for the client to tick off'],
+  file: ['upload', 'A file', 'A PDF or a picture you upload, up to 25 MB'],
+  // these three live under Recipes and menus (08vd-recipes.js); they are here so anything can draw their icon
+  recipe: ['fork', 'A recipe', ''],
+  book: ['book', 'A recipe book', ''],
+  menu: ['cal', 'A menu', ''],
 };
 const libOn = () => coachingOn() && Store.durable && !DEMO;
 /* the clients a coach can send to: people with their own account who accepted */
@@ -45,7 +50,7 @@ async function libLoad(force) {
     LIB.items = LIB.items || [];
   }
   LIB.busy = false;
-  if (isCoach() && (S.tab === 'vault' || S.tab === 'casts') && !sheets.length) render();
+  if (isCoach() && ['vault', 'casts', 'recipes'].includes(S.tab) && !sheets.length) render();
 }
 /* who an item reaches: everyone who is a client now, or the ones it was sent to by name */
 const libReach = it =>
@@ -203,11 +208,13 @@ function libItemBody(it, ticks, live) {
   return `${b.note ? `<p class="small" style="white-space:pre-wrap">${esc(b.note)}</p>` : ''}${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ic('link')} Open it</a><p class="tiny muted">Opens ${esc(url.replace(/^https?:\/\//, '').split('/')[0])}, outside Ember.</p>` : ''}`;
 }
 const libSub = it =>
-  it.kind === 'guide'
-    ? 'Guide'
-    : it.kind === 'list'
-      ? 'Checklist · ' + libLines(it).length + ' line' + (libLines(it).length === 1 ? '' : 's')
-      : (it.body || {}).note || ((it.body || {}).url || '').replace(/^https?:\/\//, '').split('/')[0] || 'A note';
+  it.kind === 'file' || isFood(it)
+    ? ktSub(it)
+    : it.kind === 'guide'
+      ? 'Guide'
+      : it.kind === 'list'
+        ? 'Checklist · ' + libLines(it).length + ' line' + (libLines(it).length === 1 ? '' : 's')
+        : (it.body || {}).note || ((it.body || {}).url || '').replace(/^https?:\/\//, '').split('/')[0] || 'A note';
 
 /* ---------- the coach: the vault page ---------- */
 const libHead = (title, sub, right) =>
@@ -222,7 +229,8 @@ function libVaultPage() {
     return `${libHead('Vault', '', '')}<div class="busy"><div class="spinner"></div>Opening your vault</div>`;
   }
   const q = LIB.q.trim().toLowerCase(),
-    items = LIB.items.filter(it => !q || (it.title + ' ' + it.folder + ' ' + libSub(it)).toLowerCase().includes(q)),
+    vault = LIB.items.filter(it => !isFood(it)), // recipes, books and menus have a page of their own
+    items = vault.filter(it => !q || (it.title + ' ' + it.folder + ' ' + libSub(it)).toLowerCase().includes(q)),
     folders = [];
   for (const it of items) {
     let g = folders.find(x => x.f === it.folder);
@@ -236,12 +244,12 @@ function libVaultPage() {
   };
   return `${libHead(
     'Vault',
-    LIB.items.length
-      ? LIB.items.length + ' item' + (LIB.items.length === 1 ? '' : 's') + ' for your clients'
-      : 'Guides, links and checklists for your clients',
+    vault.length
+      ? vault.length + ' item' + (vault.length === 1 ? '' : 's') + ' for your clients'
+      : 'Guides, links, checklists and files for your clients',
     `<button class="btn sm ghost" data-act="coVault">Edit links as a list</button><button class="btn sm ember" data-act="libNew">${ic('plus')} New</button>`,
   )}
-    ${LIB.items.length > 6 ? `<div class="searchbar">${ic('search')}<input id="libQ" type="text" placeholder="Search your vault" autocomplete="off" data-on="libQ" value="${esc(LIB.q)}"></div>` : ''}
+    ${vault.length > 6 ? `<div class="searchbar">${ic('search')}<input id="libQ" type="text" placeholder="Search your vault" autocomplete="off" data-on="libQ" value="${esc(LIB.q)}"></div>` : ''}
     <div id="libList">${
       folders.length
         ? folders
@@ -268,19 +276,20 @@ A.libNew = ({ kind } = {}) => {
   if (!kind)
     return openSheet(
       `${sh('Add to your vault')}<div class="sheet-b">${Object.entries(LIB_KINDS)
+        .filter(([, v]) => v[2])
         .map(
           ([k, [icon, name, sub]]) =>
             `<button class="act" data-act="libNew" data-kind="${k}">${ic(icon)}<span>${name}<small>${sub}</small></span></button>`,
         )
-        .join(
-          '',
-        )}<p class="tiny muted">Uploading a file is not built yet. Until it is, a file goes in as a link to where you keep it.</p></div>`,
+        .join('')}</div>`,
     );
   closeSheet();
+  if (kind === 'file') return A.ktUploadVault();
   libEditor({ id: '', kind, title: '', body: {}, folder: '', to_all: true, pinned: false });
 };
 A.libEdit = ({ id }) => {
   const it = (LIB.items || []).find(x => x.id === id);
+  if (it && (it.kind === 'file' || isFood(it))) return A.ktEdit({ id });
   if (it) libEditor(it);
 };
 function libEditor(it) {
@@ -508,7 +517,7 @@ async function cgLibLoad() {
 /* what the coach has given them: from the server when there is anything there, else the older list */
 function libMine() {
   if (hasCoach() && Store.durable && (!CG.lib || Date.now() - (CG.libAt || 0) > 60000)) cgLibLoad();
-  if (CG.lib && CG.lib.length) return CG.lib;
+  if (CG.lib && CG.lib.length) return CG.lib.filter(it => !isFood(it)); // recipes and menus are drawn in their own place
   return (((P.co || {}).vault || {}).list || []).map(v => ({
     id: '',
     kind: 'link',
@@ -599,6 +608,7 @@ A.libSeen = ({ id }) => {
 A.libOpen = ({ id }) => {
   const it = (CG.lib || []).find(x => x.id === id);
   if (!it) return;
+  if (it.kind === 'file' || isFood(it)) return A.foodOpen({ id });
   libMark(id);
   openSheet(
     `${sh(it.title)}<div class="sheet-b" id="libOpenB">${libItemBody(it, (P.libTicks || {})[id] || {}, true)}<p class="tiny muted">From ${esc(CG.coach.coach_name)}. General guidance, not medical advice.</p></div>`,
@@ -906,13 +916,15 @@ async function castsRun() {
 /* the card in a message: opens what it carries, for the client; the coach is taken to it in the vault */
 A.libOpenRef = async ({ id }) => {
   if (isCoach()) {
+    const mine = (LIB.items || []).find(x => x.id === id);
     closeAll();
-    A.tab({ tab: 'vault' });
+    A.tab({ tab: mine && isFood(mine) ? 'recipes' : 'vault' });
     return setTimeout(() => A.libEdit({ id }), 60);
   }
   if (!(CG.lib || []).some(x => x.id === id)) await cgLibLoad();
   const it = (CG.lib || []).find(x => x.id === id);
   if (!it) return toast('That is no longer in your library.');
+  if (it.kind === 'file' || isFood(it)) return A.foodOpen({ id });
   if (it.kind !== 'link') return A.libOpen({ id });
   const url = safeUrl((it.body || {}).url || '');
   libMark(id);

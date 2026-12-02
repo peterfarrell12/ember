@@ -518,6 +518,7 @@ A.deleteAccountGo = async () => {
     if (P.sv && P.sv.on) await stravaCall(stravaAccess, 'disconnect').catch(() => {}); // Strava is told the access is withdrawn
     if (payHere()) await payCall(payAccess, 'leaving').catch(() => {}); // nobody is charged for, or by, an account that is gone
     await supabasePhotos(client, Store.uid).removeAll();
+    await coachingApi(client, Store.uid).filesRemoveAll(); // what a coach uploaded for their clients goes too
     await deleteAccount(client);
   } catch (e) {
     go.disabled = false;

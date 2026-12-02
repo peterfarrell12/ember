@@ -541,7 +541,7 @@ export function coachingApi(client, userId) {
         .select('id, kind, title, body, folder, pos, to_all, pinned')
         .order('pos')
         .order('created_at')
-        .limit(400);
+        .limit(1000);
       if (error) fail(error);
       return data;
     },
@@ -580,6 +580,41 @@ export function coachingApi(client, userId) {
     libraryFor: linkId => rpc('coach_library_for', { p_link: linkId }),
     /** Client: an item was opened; `done` true or false also says whether it is finished. */
     itemMark: (itemId, linkId, done = null) => rpc('coach_item_mark', { p_item: itemId, p_link: linkId, p_done: done }),
+    /* ----- files a coach uploads for their clients: a private bucket, one folder for each coach ----- */
+    /** Coach: store a file in their own folder. Returns its path, which the library item then names. */
+    async fileUp(blob, ext, type) {
+      const path = userId + '/' + crypto.randomUUID() + '.' + ext;
+      const { error } = await client.storage
+        .from('coach-files')
+        .upload(path, blob, { contentType: type, upsert: false });
+      if (error) fail(error);
+      return path;
+    },
+    async filesDel(paths) {
+      if (!paths.length) return;
+      const { error } = await client.storage.from('coach-files').remove(paths);
+      if (error) fail(error);
+    },
+    /**
+     * Signed links for files, as { path: link }, lasting six hours. A coach gets links to their own files; a
+     * client only to files in something sent to them. A file the caller may not open is simply left out.
+     */
+    async fileUrls(paths) {
+      if (!paths.length) return {};
+      const { data, error } = await client.storage.from('coach-files').createSignedUrls(paths, 6 * 3600);
+      if (error) fail(error);
+      return Object.fromEntries((data || []).filter(r => r.signedUrl).map(r => [r.path, r.signedUrl]));
+    },
+    /** Coach: remove every file they keep. Used when they delete their account. */
+    async filesRemoveAll() {
+      for (;;) {
+        const { data, error } = await client.storage.from('coach-files').list(userId, { limit: 100 });
+        if (error) fail(error);
+        if (!data || !data.length) return;
+        const gone = await client.storage.from('coach-files').remove(data.map(f => userId + '/' + f.name));
+        if (gone.error) fail(gone.error);
+      }
+    },
     /* ----- times for a call ----- */
     /** Coach: the times they have put up, from yesterday on, with the link that took each. */
     async slots() {

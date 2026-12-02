@@ -770,76 +770,17 @@ A.coVaultSave = async () => {
   render();
   toast(`Saved${n ? ' and shared with ' + n + ' client' + (n === 1 ? '' : 's') : ''}.`);
 };
-/* recipes from the coach's own book, and a menu of the week built from them */
+/* recipes and menus have a page of their own now (08vd-recipes.js); the old name still leads there */
 A.coMenu = () => {
-  const mine = Object.values(S.recipes),
-    shared = new Set(((CO.recipes && CO.recipes.list) || []).map(r => r.id)),
-    menu = (CO.menu && CO.menu.meals) || [];
-  if (!mine.length) return toast('Add recipes of your own first, under My view, You, Recipes. Then share them here.');
-  openSheet(
-    `${sh('Recipes and menu of the week')}<div class="sheet-b"><div class="f">Recipes your clients can see<div class="stack" style="gap:6px;margin-top:6px">${mine.map(r => `<button class="chk" data-act="cgPageOpen" data-rid="${r.id}" aria-pressed="${shared.has(r.id) ? 'true' : 'false'}"><span class="tb"></span><span>${esc(r.n)}<small class="muted" style="display:block;font-weight:400">${fmt(perServing(r).k)} kcal a serving</small></span></button>`).join('')}</div></div>
-    <div class="card stack"><h2>Menu of the week</h2><label class="f">Title<input class="inp" id="mnT" maxlength="60" value="${esc((CO.menu && CO.menu.title) || '')}" placeholder="A day of eating"></label>
-    ${Object.entries(MEALS)
-      .map(
-        ([m, label]) =>
-          `<label class="f">${label}<select class="inp" id="mn${m}"><option value="">None</option>${mine.map(r => `<option value="${r.id}" ${menu.some(x => x.m === m && x.rid === r.id) ? 'selected' : ''}>${esc(r.n)}</option>`).join('')}</select></label>`,
-      )
-      .join(
-        '',
-      )}<p class="tiny muted">Each client sees the day sized to their own calorie target, marked as an estimate.</p></div></div>
-    <div class="sheet-f"><button class="btn" data-act="coMenuSave">Save and share</button></div>`,
-    true,
-  );
-};
-/* one serving of a recipe: its ingredients added up and shared out */
-const perServing = r => {
-  const t = recipeTotals(r),
-    n = r.sv || 1;
-  return { k: r0(t.k / n), p: r1(t.p / n), c: r1(t.c / n), f: r1(t.f / n) };
-};
-const recipeOut = r => ({
-  id: r.id,
-  n: r.n,
-  sv: r.sv,
-  items: r.items,
-  per: perServing(r),
-  ...(r.from ? { from: r.from, url: r.url } : {}),
-});
-A.coMenuSave = async () => {
-  const picked = $$('.sheet [data-rid][aria-pressed="true"]')
-    .map(b => S.recipes[b.dataset.rid])
-    .filter(Boolean)
-    .slice(0, 20);
-  const meals = Object.keys(MEALS)
-    .map(m => {
-      const r = S.recipes[$('#mn' + m).value];
-      return r ? { m, rid: r.id, n: r.n, k: perServing(r).k, p: perServing(r).p } : null;
-    })
-    .filter(Boolean);
-  // a recipe on the menu is shared too, so a client can open it
-  for (const x of meals) if (!picked.some(r => r.id === x.rid)) picked.push(S.recipes[x.rid]);
-  CO.recipes = { list: picked.map(recipeOut) };
-  CO.menu = meals.length
-    ? {
-        title: ($('#mnT').value || '').trim().slice(0, 60) || 'Menu of the week',
-        meals,
-        total: meals.reduce((s, x) => s + x.k, 0),
-        d: today(),
-      }
-    : null;
-  saveCO();
-  await cgSendAll('recipes', CO.recipes);
-  const n = await cgSendAll('menu', CO.menu || { meals: [] });
-  closeSheet();
-  render();
-  toast(`Saved${n ? ' and shared with ' + n + ' client' + (n === 1 ? '' : 's') : ''}.`);
+  closeAll();
+  A.tab({ tab: 'recipes' });
 };
 /* the coach's own shelf, on the Clients screen */
 function cgKitCard() {
   if (!coachingOn()) return '';
   const v = (LIB.items || (CO.vault && CO.vault.list) || []).length,
-    r = ((CO.recipes && CO.recipes.list) || []).length;
-  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="coMenu">${ic('fork')}<span>Recipes and menu<small>${r ? r + ' shared' : 'From your recipe book'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div>${payKitTile()}`;
+    r = (LIB.items || []).filter(isFood).length;
+  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="recipes">${ic('fork')}<span>Recipes and menus<small>${r ? r + ' item' + (r === 1 ? '' : 's') : 'Recipes, books, menus, files'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div>${payKitTile()}`;
 }
 
 /* ================= the client's side: the Coach space ================= */
@@ -1001,7 +942,7 @@ function coachSpaceHtml() {
       `<div class="grp">Supplements</div><section class="card stack">${co.supps.list.map(s => `<button class="chk" data-act="suppTick" data-id="${s.id}" aria-pressed="${sp[s.id] ? 'true' : 'false'}"><span class="tb"></span><span>${esc(s.n)}<small class="muted" style="display:block;font-weight:400">${esc([s.amt, s.when].filter(Boolean).join(', '))}</small></span></button>`).join('')}<p class="tiny muted">General guidance from your coach, not medical advice. Check with a doctor or pharmacist first if you take medication, are pregnant or have a condition.</p></section>`,
     );
   }
-  if (co.menu && co.menu.meals && co.menu.meals.length) {
+  if (co.menu && !co.menu.lib && co.menu.meals && co.menu.meals.length) {
     // a menu that covers a whole day (three meals or more) is sized to the person's own calories, within
     // sensible bounds; a single meal or two is shown as the coach wrote it
     const full = co.menu.meals.length >= 3 && co.menu.total > 0,
@@ -1034,10 +975,11 @@ function coachSpaceHtml() {
           '',
         )}${co.mealplan.note ? `<p class="small">${esc(co.mealplan.note)}</p>` : ''}<button class="btn sm ghost" data-act="csShop" style="align-self:flex-start">${ic('book')} Shopping list</button><p class="tiny muted">These are ${who}'s figures, typed by them. Your own target is ${fmt(P.t.k)} kcal. A meal you log from here is marked as entered by hand.</p>`,
     );
-  if (co.recipes && co.recipes.list && co.recipes.list.length)
+  if (co.recipes && !co.recipes.lib && co.recipes.list && co.recipes.list.length)
     out.push(
       `<div class="grp">Recipes from ${who}</div><section class="card" style="padding:4px 14px">${co.recipes.list.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(r.n)}</span><span class="k">${fmt(r.per.k)}</span>${S.recipes['co' + r.id] ? '<span class="pill good">Saved</span>' : `<button class="btn sm ghost" data-act="coRecipeKeep" data-id="${r.id}">Save</button>`}<span class="s">kcal a serving · ${r.per.p} g protein · makes ${r.sv}</span></div>`).join('')}</section>`,
     );
+  out.push(foodSpaceHtml(who));
   out.push(libClientHtml(co));
   out.push(
     `<div class="grp">You and ${who}</div><button class="btn ghost" data-act="measSheet">${ic('scale')} Measurements</button><button class="btn ghost" data-act="myCoach">${ic('lock')} What ${who} can see</button>`,
