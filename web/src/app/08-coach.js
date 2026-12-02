@@ -608,7 +608,7 @@ async function assignItem(cid, what, id) {
         c.uid,
         what,
         prog
-          ? { p: clone({ n: prog.n, about: prog.about || '', weeks: prog.weeks || 0, days: prog.days }) }
+          ? { p: progForClient(prog) }
           : { plan: clone({ n: plan.n, intro: plan.intro || '', phases: plan.phases }) },
       ))
     )

@@ -740,6 +740,79 @@ try {
       await a.waitForSelector('#ktList .kt-card:has-text("winter recipe book")');
       assert.match(await text(a, "#main"), /2 recipes, 1 book, 1 menu, 1 file[\s\S]*winter recipe book \| PDF · 1 KB \| Everyone/);
       await shot(a, "coach-recipes", true);
+      // recipes read out of a PDF: the words are taken from it in the browser, Ember AI lays them out (answered
+      // here by a stand-in), the coach ticks which to keep, and they are saved with no figures and sent to nobody
+      const pdfOf = (lines) => {
+        const text = "BT /F1 11 Tf 50 780 Td 14 TL " + lines.map((l) => "(" + l.replace(/[()\\]/g, "") + ") Tj T*").join(" ") + " ET";
+        const objs = [
+          "<< /Type /Catalog /Pages 2 0 R >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+          "<< /Length " + text.length + " >>\nstream\n" + text + "\nendstream",
+          "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ];
+        let out = "%PDF-1.4\n";
+        const at = [];
+        objs.forEach((o, i) => {
+          at.push(out.length);
+          out += i + 1 + " 0 obj\n" + o + "\nendobj\n";
+        });
+        const xref = out.length;
+        out += "xref\n0 6\n0000000000 65535 f \n" + at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("") + "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+        return Buffer.from(out, "latin1");
+      };
+      const asked = [];
+      await a.route("**/functions/v1/ai", async (route) => {
+        const sent = JSON.parse(route.request().postData() || "{}");
+        asked.push(sent);
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            text: JSON.stringify({
+              recipes: [
+                { name: "Red lentil soup", servings: 4, minutes: 30, ingredients: ["200 g red lentils", "1 onion, chopped", "1 litre vegetable stock"], steps: ["Fry the onion until soft.", "Add the lentils and stock and simmer for 20 minutes."] },
+                { name: "Half a recipe", servings: null, minutes: null, ingredients: [], steps: [] },
+              ],
+            }),
+            truncated: false,
+          }),
+        });
+      });
+      await a.click('[data-seg="ktTab"] [data-val="recipe"]');
+      await a.click('.pg-a [data-act="ktNew"], #main [data-act="ktNew"]:not([data-kind]) >> nth=0');
+      const [pdfPick] = await Promise.all([a.waitForEvent("filechooser"), a.click('.sheet [data-act="ktPdf"]')]);
+      await pdfPick.setFiles({
+        name: "Winter soups.pdf",
+        mimeType: "application/pdf",
+        buffer: pdfOf([
+          "Winter soups, a small book of recipes for the cold months of the year",
+          "Red lentil soup. Serves 4. Ready in 30 minutes.",
+          "200 g red lentils",
+          "1 onion, chopped",
+          "1 litre vegetable stock",
+          "Fry the onion until soft.",
+          "Add the lentils and stock and simmer for 20 minutes.",
+          "Season well and serve with brown bread and butter on the side.",
+        ]),
+      });
+      await a.waitForSelector("#pdfGo", { timeout: 30000 });
+      assert.match(await text(a, "#pdfBody"), /Winter soups: 1 page with words on 1\.[\s\S]*It adds no calories or nutrition[\s\S]*This takes 1 of today's 40 requests[\s\S]*The text of the document is sent to Ember AI to be read/);
+      await a.click("#pdfGo");
+      // the first use of Ember AI on this account asks first
+      await Promise.race([a.waitForSelector('[data-act="aiYes"]'), a.waitForSelector("#pdfList")]);
+      if (await a.locator('[data-act="aiYes"]').count()) await a.click('[data-act="aiYes"]');
+      await a.waitForSelector("#pdfList");
+      assert.equal(asked.length, 1);
+      assert.equal(asked[0].task, "recipes_from_text");
+      assert.match(asked[0].vars.text, /Red lentil soup\. Serves 4[\s\S]*200 g red lentils[\s\S]*simmer for 20 minutes/);
+      assert.match(await text(a, "#pdfBody"), /Ember AI read these from Winter soups\. Check each against the document[\s\S]*Red lentil soup \| 3 ingredients · 2 steps · serves 4/);
+      assert.equal(await a.locator("#pdfList .chk").count(), 1, "a recipe with nothing in it is left out");
+      await a.click("#pdfSave");
+      await item("recipe", (r) => r.title === "Red lentil soup" && !r.to_all && r.body.sv === 4 && r.body.mins === 30 && r.body.items.length === 3 && r.body.items[0].n === "200 g red lentils" && r.body.items[0].k === undefined && r.body.steps.length === 2);
+      await a.waitForSelector('#ktList .kt-card:has-text("Red lentil soup")');
+      assert.match(await text(a, "#ktList"), /Red lentil soup \| 30 min \| Not sent/);
+      await a.unroute("**/functions/v1/ai");
       await a.click('nav.tabs [data-tab="library"]');
       // one note to every client, each in their own conversation
       await a.click('[data-act="coAll"]');
@@ -855,6 +928,22 @@ try {
       assert.equal((await fetch(fileLink.split("?")[0])).ok, false, "no way in without the signed part of the link");
       await shut();
       await shut();
+      await closeSheets(b);
+      // the day's meals from the coach's menu are on Today: what was logged from it says so, the rest is one tap
+      await b.waitForSelector("#menuToday");
+      assert.match(
+        await text(b, "#menuToday"),
+        /From your coach, Coach Ann \| A day of eating \| A day of eating \| Chicken and rice \| 635 \| Logged \| Breakfast · 1\.25 servings · 65 g protein \| ESTIMATE \| Chicken and rice \| 635 \| Log[\s\S]*Greek yogurt \| 188 \| Log[\s\S]*A plan to follow if it suits the day, not a rule/i,
+      );
+      await b.click('#menuToday [data-act="foodSlotLog"] >> nth=-1');
+      await until("the yogurt from the menu in the diary, as entered by hand", async () => {
+        const day = (await docs(people[1], "days")).pop();
+        return !!day && day.data.e.some((e) => e.n === "Greek yogurt" && e.k === 188 && e.src === "Q" && e.m === "s");
+      });
+      await b.waitForFunction(() => /Greek yogurt\s+188\s+Logged/.test(document.querySelector("#menuToday").innerText));
+      await clear(b);
+      await b.click("#brandTag");
+      await b.waitForSelector('.sheet [data-act="suppTick"]');
       await b.click('[data-act="suppTick"]');
       await b.waitForSelector('[data-act="suppTick"][aria-pressed="true"]');
       await clear(b); // the award for a first recipe can show now, over the sheet
@@ -2367,7 +2456,7 @@ try {
       const t = await text(a, "#main");
       assert.match(
         t,
-        /Settings[\s\S]*Your page \| Address \| [a-z0-9-]+ \| Applications \| (Open|Closed)[\s\S]*For each new client[\s\S]*Check-ins and forms[\s\S]*Ember AI[\s\S]*Requests a day \| 40[\s\S]*Automations[\s\S]*Calls[\s\S]*Messages[\s\S]*Library and files[\s\S]*Recipes, books and menus \| 4[\s\S]*Clients[\s\S]*Your data[\s\S]*Account \| Signed in as/,
+        /Settings[\s\S]*Your page \| Address \| [a-z0-9-]+ \| Applications \| (Open|Closed)[\s\S]*For each new client[\s\S]*Check-ins and forms[\s\S]*Ember AI[\s\S]*Requests a day \| 40[\s\S]*Automations[\s\S]*Calls[\s\S]*Messages[\s\S]*Library and files[\s\S]*Recipes, books and menus \| 5[\s\S]*Clients[\s\S]*Your data[\s\S]*Account \| Signed in as/,
       );
       // a photo: cut to a small square in the browser and kept with the page, as a plain picture
       const png = Buffer.from(
@@ -2402,6 +2491,40 @@ try {
         return !!data[0] && !data[0].photo;
       });
       await shot(a, "coach-settings", true);
+      await a.click('nav.tabs [data-tab="clients"]');
+    },
+  );
+  await step(
+    "an exercise of the coach's own with an uploaded video: filed for their clients, and kept out of the vault",
+    async () => {
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('#main [data-act="exLibrary"]');
+      await a.waitForSelector("#xlList .res");
+      await a.click('[data-act="cxNew"]');
+      await a.fill("#cxN", "Band pull-through");
+      await a.fill("#cxCue", "Hinge back, snap the hips through.");
+      await a.click('[data-act="cxSave"]');
+      await a.waitForFunction(() => /Band pull-through/.test(document.querySelector("#xlList").innerText));
+      await a.click('#xlList [data-act="cxEdit"]:has-text("Band pull-through")');
+      await a.waitForSelector("#cxVidGo");
+      const [pick] = await Promise.all([a.waitForEvent("filechooser"), a.click("#cxVidGo")]);
+      await pick.setFiles({ name: "pull-through.mp4", mimeType: "video/mp4", buffer: Buffer.from("not really a video") });
+      await until("the video filed for every client of this coach", async () => {
+        const { data } = await admin.from("coach_items").select("kind, to_all, body").eq("coach_id", people[0]).eq("kind", "file");
+        return data.some((f) => f.to_all && f.body.area === "ex" && f.body.type === "video/mp4" && f.body.path.startsWith(people[0] + "/"));
+      });
+      await a.waitForSelector('#cxVid [data-act="vidOpen"]');
+      assert.match(await text(a, "#cxVid"), /Your video, uploaded \| Watch it \| Replace it \| Remove/);
+      // it is the coach's own to watch
+      await a.click('#cxVid [data-act="vidOpen"]');
+      await a.waitForSelector("#vidBody video.ex-vid");
+      assert.match(await a.getAttribute("#vidBody video.ex-vid", "src"), /\/storage\/v1\/object\/sign\/coach-files\//);
+      await closeSheets(a);
+      // and it is not a thing in the vault
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.waitForSelector("#libList");
+      assert.doesNotMatch(await text(a, "#libList"), /Demonstration: Band pull-through/);
       await a.click('nav.tabs [data-tab="clients"]');
     },
   );

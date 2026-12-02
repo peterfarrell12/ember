@@ -8620,3 +8620,32 @@ u.cal-fd.over {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ---------- supersets, a coach's video, and dragging a planned session (08vk-training.js, 08vj-calendar.js) ---------- */
+.ss-t {
+  display: inline-block;
+  min-width: 22px;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: 1px;
+}
+video.ex-vid {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: var(--r-sm);
+  background: #000;
+}
+[data-drag] {
+  cursor: grab;
+}
+.cal-over {
+  outline: 2px dashed var(--primary);
+  outline-offset: -2px;
+}

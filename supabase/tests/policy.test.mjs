@@ -993,6 +993,10 @@ try {
       const pdf = new Blob(["%PDF-1.4\n% a test file\n"], { type: "application/pdf" });
       const path = await ca.fileUp(pdf, "pdf", "application/pdf");
       assert.ok(path.startsWith(a.id + "/"), "in the coach's own folder");
+      // a short video of the coach's own is taken too, for a demonstration of one of their exercises
+      const clip = await ca.fileUp(new Blob(["not really a video"], { type: "video/mp4" }), "mp4", "video/mp4");
+      assert.ok(clip.endsWith(".mp4"));
+      await ca.filesDel([clip]);
       // only PDFs and plain pictures, and only into their own folder
       assert.ok((await a.client.storage.from("coach-files").upload(a.id + "/x.html", new Blob(["<b>"], { type: "text/html" }), { contentType: "text/html" })).error, "no other kind of file");
       assert.ok((await a.client.storage.from("coach-files").upload(b.id + "/x.pdf", pdf, { contentType: "application/pdf" })).error, "not into someone else's folder");
