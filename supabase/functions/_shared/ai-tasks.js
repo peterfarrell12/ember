@@ -187,6 +187,23 @@ Reply with only JSON: {"name": short plan name, "phases": [{"name": phase name, 
 Catalog:
 ${v.catalog}${v.plan}`,
   },
+  // A coach moving to Ember brings a programme they wrote in another coaching app: a PDF it printed, photos
+  // of the pages, or pasted text. Laid out exactly as written; anything unclear is said, never filled in.
+  read_programme: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    images: 4,
+    docs: 1,
+    vars: ['intro', 'catalog', 'plan'],
+    build: v =>
+      `${v.intro} a training programme that a coach wrote in another coaching app and exported. Lay it out for a tracking app exactly as written: do not add, remove, reorder or change any day, exercise, set, rep, rest or instruction, and do not give advice. Each day is one session (for example "Day 1", "Upper A" or "Monday"). If the same week repeats, give it once with the number of weeks if stated.
+For each exercise use the catalog id when it is clearly the same movement, otherwise leave "ex" empty, give "name" as written, and give "group" as the closest of legs, glutes, chest, back, shoulders, arms, core, power, cond, mobility.
+Never fill in a missing figure: use null for sets or rest that are not given and "" for reps that are not given. If any part of an exercise is unclear or cannot be read, say what in "doubt", otherwise leave it "".
+Reply with only JSON: {"name": the programme's name as written, or a few words describing it, "weeks": number or null, "days": [{"name": day name as written, "items": [{"ex": catalog id or "", "name": exercise name as written, "group": group, "sets": number or null, "reps": "8-10" or "30s" or "", "rest": seconds or null, "note": tempo, load, superset or other instruction as written, or "", "doubt": "" or what is unclear}]}], "missed": [short descriptions of anything written in the programme that is not a day or an exercise and so was left out, such as warm-up text or general notes]}
+Catalog:
+${v.catalog}${v.plan}`,
+  },
   coach_draft: {
     tier: 'default',
     json: true,

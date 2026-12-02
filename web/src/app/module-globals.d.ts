@@ -177,4 +177,5 @@ declare global {
   const readClients: typeof m24.readClients;
   const alreadyHave: typeof m24.alreadyHave;
   const pastedRows: typeof m24.pastedRows;
+  const cleanProgramme: typeof m24.cleanProgramme;
 }

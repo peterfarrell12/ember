@@ -736,6 +736,7 @@ const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
+  ['mvProgs', 'Bring programmes from another app', 'swap'],
   ['cgInvite', 'Invite a client', 'link'],
   ['cfForms', 'Forms', 'pen'],
   ['coVault', 'Vault', 'db'],

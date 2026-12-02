@@ -8,7 +8,7 @@
 // Ember never asks for a coach's login to another app and never copies from one. Each platform's own help
 // pages say what a coach can take out (see the plan "Bring coaches over from Trainerize, Kahunas and 1Fit").
 
-/** @typedef {{ id: string, n: string, steps: string[], note: string }} Platform */
+/** @typedef {{ id: string, n: string, steps: string[], note: string, progSteps: string[], progNote: string }} Platform */
 
 /** Where a coach can be coming from, and how they get their client list out. @type {Platform[]} */
 export const PLATFORMS = [
@@ -22,6 +22,12 @@ export const PLATFORMS = [
       'A spreadsheet (CSV) downloads. Choose it below.',
     ],
     note: 'Trainerize lets a coach export a client list only: names and contact details. Their help pages say workout history, progress and body measurements cannot be exported.',
+    progSteps: [
+      'In Trainerize on a computer, open a programme from your master programmes.',
+      'Choose Print, then Save as PDF.',
+      'Do the same for each programme you want, then choose the PDFs below.',
+    ],
+    progNote: 'Trainerize cannot export a programme in any other way.',
   },
   {
     id: 'kahunas',
@@ -32,6 +38,12 @@ export const PLATFORMS = [
       'If not, copy the names and emails from wherever you keep them and paste them below.',
     ],
     note: 'Each client can ask Kahunas for a copy of their own data and bring their history into Ember themselves.',
+    progSteps: [
+      'Open a workout programme in Kahunas.',
+      'Download or print it as a PDF if you can, or take photos of the pages.',
+      'Choose the files below, or copy the programme and paste it as text.',
+    ],
+    progNote: 'Use your own templates rather than a client’s copy, so no client’s details go with it.',
   },
   {
     id: '1fit',
@@ -41,6 +53,12 @@ export const PLATFORMS = [
       'Choose the file below, or paste names and emails from wherever you keep them.',
     ],
     note: 'Ember has not yet seen a 1Fit export, so check the list below carefully before bringing anyone in.',
+    progSteps: [
+      'Open a programme in 1Fit.',
+      'Print it as a PDF, take photos of it, or copy it as text.',
+      'Choose the files below, or paste the text.',
+    ],
+    progNote: 'Use your own templates rather than a client’s copy, so no client’s details go with it.',
   },
   {
     id: 'sheet',
@@ -50,6 +68,11 @@ export const PLATFORMS = [
       'Choose the file below, or copy the rows and paste them.',
     ],
     note: 'Ember looks for columns headed name (or first and last name), email and phone.',
+    progSteps: [
+      'Save each programme as a PDF (File, Download or Print, PDF), or copy it as text.',
+      'Choose the PDFs below, or paste the text.',
+    ],
+    progNote: 'A programme laid out as days, exercises, sets and reps reads best.',
   },
   {
     id: 'other',
@@ -59,6 +82,11 @@ export const PLATFORMS = [
       'Choose the file below, or paste names and emails.',
     ],
     note: 'Ember reads most client lists that have a name and an email column.',
+    progSteps: [
+      'Print or save each programme as a PDF, take photos of it, or copy it as text.',
+      'Choose the files below, or paste the text.',
+    ],
+    progNote: 'Use your own templates rather than a client’s copy, so no client’s details go with it.',
   },
 ];
 
@@ -209,3 +237,79 @@ export const pastedRows = text =>
     .split(/\r?\n/)
     .map(l => l.split(/[,\t;]/).map(x => x.trim()))
     .filter(r => r.some(Boolean));
+
+/* ---------- a programme read by Ember AI from the coach's export ---------- */
+
+const GROUP_IDS = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core', 'power', 'cond', 'mobility'];
+const str = (/** @type {any} */ x, n = 60) =>
+  String(x == null ? '' : x)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, n);
+const whole = (/** @type {any} */ x, lo = 0, hi = 9999) => {
+  const n = typeof x === 'string' ? parseFloat(x) : x;
+  return typeof n === 'number' && isFinite(n) && n >= lo && n <= hi ? Math.round(n) : null;
+};
+
+/**
+ * @typedef {{ ex: string, name: string, g: string, sets: number | null, reps: string, rest: number | null,
+ *   note: string, doubt: string }} ReadItem
+ * @typedef {{ n: string, weeks: number | null, days: { n: string, items: ReadItem[] }[], missed: string[],
+ *   doubts: number }} ReadProgramme
+ */
+
+/**
+ * Check what Ember AI read from a programme. Nothing is filled in: a missing set count or rep range stays
+ * missing and becomes a doubt for the coach to settle; an exercise id that is not in the catalogue is kept
+ * as the name it was written under.
+ * @param {any} r what the AI replied
+ * @param {Set<string>} ids the catalogue's exercise ids
+ * @returns {ReadProgramme | null}
+ */
+export function cleanProgramme(r, ids) {
+  if (!r || !Array.isArray(r.days)) return null;
+  let doubts = 0;
+  const days = r.days
+    .slice(0, 14)
+    .map((/** @type {any} */ d, /** @type {number} */ i) => {
+      const items = (Array.isArray(d && d.items) ? d.items : [])
+        .slice(0, 40)
+        .map((/** @type {any} */ it) => {
+          if (!it) return null;
+          const ex = ids.has(String(it.ex || '')) ? String(it.ex) : '';
+          const name = str(it.name);
+          if (!ex && !name) return null;
+          const sets = whole(it.sets, 1, 50),
+            reps = str(it.reps, 14),
+            rest = whole(it.rest, 0, 900);
+          const why = [str(it.doubt, 120)].filter(Boolean);
+          if (sets === null) why.push('Sets not given.');
+          if (!reps) why.push('Reps not given.');
+          if (why.length) doubts++;
+          return {
+            ex,
+            name,
+            g: GROUP_IDS.includes(it.group) ? it.group : 'legs',
+            sets,
+            reps,
+            rest,
+            note: str(it.note, 90),
+            doubt: why.join(' '),
+          };
+        })
+        .filter(Boolean);
+      return { n: str(d && d.name, 40) || 'Day ' + (i + 1), items: /** @type {ReadItem[]} */ (items) };
+    })
+    .filter((/** @type {{ items: ReadItem[] }} */ d) => d.items.length);
+  if (!days.length) return null;
+  return {
+    n: str(r.name, 50) || 'Imported programme',
+    weeks: whole(r.weeks, 1, 52),
+    days,
+    missed: (Array.isArray(r.missed) ? r.missed : [])
+      .map((/** @type {any} */ m) => str(m, 160))
+      .filter(Boolean)
+      .slice(0, 10),
+    doubts,
+  };
+}

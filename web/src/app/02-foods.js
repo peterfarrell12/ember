@@ -937,6 +937,7 @@ const AI_MSG = {
   ai_off: 'Ember AI is switched off. Turn it on under You, Your data.',
   refused: 'Ember AI could not work with that. Try rewording it.',
   image_rejected: 'That image could not be read. Try another photo.',
+  file_rejected: 'That file could not be read. Try a PDF of the programme, or paste it as text.',
   invalid_json: 'The answer came back garbled. Try again.',
   upstream_error: 'Connection hiccup. Try again.',
 };

@@ -2,7 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCsv } from '../src/app/importer.js';
-import { readClients, headingsOf, alreadyHave, PLATFORMS, platformOf, pastedRows } from '../src/app/migrate.js';
+import {
+  readClients,
+  headingsOf,
+  alreadyHave,
+  PLATFORMS,
+  platformOf,
+  pastedRows,
+  cleanProgramme,
+} from '../src/app/migrate.js';
 
 test('a Trainerize-style export: first and last name, email, phone, trainer', () => {
   const r = readClients(
@@ -84,4 +92,39 @@ test('every platform has steps and a note', () => {
   }
   assert.equal(platformOf('trainerize')?.n, 'Trainerize');
   assert.equal(platformOf('nope'), null);
+});
+
+test('a programme read by Ember AI: nothing filled in, doubts counted, unknown ids kept as names', () => {
+  const ids = new Set(['squat', 'rdl']);
+  const p = cleanProgramme(
+    {
+      name: 'Hypertrophy block A',
+      weeks: 6,
+      days: [
+        {
+          name: 'Lower',
+          items: [
+            { ex: 'squat', name: 'Back squat', sets: 4, reps: '6-8', rest: 150, note: '3-1-1 tempo', doubt: '' },
+            { ex: 'made-up', name: 'Hack squat', group: 'legs', sets: null, reps: '10-12', rest: null, doubt: '' },
+            { ex: '', name: 'Reverse hyper', group: 'glutes', sets: 3, reps: '', rest: 60, doubt: 'Reps cut off.' },
+          ],
+        },
+        { name: 'Empty', items: [] },
+      ],
+      missed: ['Warm-up: 5 minutes on the bike'],
+    },
+    ids,
+  );
+  assert.ok(p);
+  assert.equal(p.n, 'Hypertrophy block A');
+  assert.equal(p.weeks, 6);
+  assert.equal(p.days.length, 1);
+  const [a, b, c] = p.days[0].items;
+  assert.deepEqual([a.ex, a.sets, a.reps, a.rest, a.note, a.doubt], ['squat', 4, '6-8', 150, '3-1-1 tempo', '']);
+  assert.deepEqual([b.ex, b.name, b.sets, b.doubt], ['', 'Hack squat', null, 'Sets not given.']);
+  assert.deepEqual([c.g, c.doubt], ['glutes', 'Reps cut off. Reps not given.']);
+  assert.equal(p.doubts, 2);
+  assert.deepEqual(p.missed, ['Warm-up: 5 minutes on the bike']);
+  assert.equal(cleanProgramme({ days: [] }, ids), null);
+  assert.equal(cleanProgramme(null, ids), null);
 });

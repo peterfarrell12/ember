@@ -38,6 +38,34 @@ const errs = [];
 const coach = async (width, height = 900) => {
   const ctx = await browser.newContext({ viewport: { width, height } });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  // Ember AI's reading of a programme, as it would come back: one exercise with no set count, one not in the list
+  await ctx.addInitScript(() => {
+    const use = window.claude.use;
+    window.claude.use = async n => {
+      const cap = await use(n);
+      if (n !== 'sample' || !cap) return cap;
+      const json = cap.json;
+      cap.json = async (input, o) => {
+        if (!/a coach wrote in another coaching app/.test(input)) return json(input, o);
+        window.__progRead = { docs: o && o.docs ? o.docs.length : 0, text: /Programme:/.test(input) };
+        return {
+          name: 'Strength block A',
+          weeks: 4,
+          days: [
+            {
+              name: 'Lower',
+              items: [
+                { ex: 'squat', name: 'Back squat', sets: 4, reps: '6-8', rest: 150, note: '3-1-1 tempo', doubt: '' },
+                { ex: '', name: 'Belt squat', group: 'legs', sets: null, reps: '10-12', rest: null, doubt: '' },
+              ],
+            },
+          ],
+          missed: ['Warm-up: 5 minutes on the bike'],
+        };
+      };
+      return cap;
+    };
+  });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
@@ -83,6 +111,7 @@ try {
       assert.match(await pg.innerText('.sheet'), /never asks for your password/);
       await shot(pg, `migrate-${w}-from`);
       await pg.click('[data-act="mvFrom"][data-id="trainerize"]');
+      await pg.click('[data-act="mvClients"]');
       assert.match(await text(pg, '.sheet'), /open Clients[\s\S]*export button[\s\S]*cannot be exported/);
       await shot(pg, `migrate-${w}-steps`);
     });
@@ -108,11 +137,12 @@ try {
       await pg.click('#mvGo');
       await pg.waitForSelector('.sheet:has-text("2 added")');
       await shot(pg, `migrate-${w}-done`);
-      await pg.click('.sheet [data-act="close"]');
+      await pg.click('.sheet .sheet-f [data-act="close"]');
       const all = await pg.evaluate(() => document.body.innerText);
       assert.match(all, /Ciara Doyle/);
       await pg.click('[data-act="mvOpen"]');
       await pg.click('[data-act="mvFrom"][data-id="sheet"]');
+      await pg.click('[data-act="mvClients"]');
       // the same email is the same client; the same name alone is only said
       await pg.fill('#mvT', 'Ciara Doyle, ciara@example.com\nDarragh Keane, darragh@example.com\nNew Person');
       await pg.click('[data-act="mvPaste"]');
@@ -122,9 +152,52 @@ try {
       assert.match(t, /Darragh Keane[\s\S]*already have a client with this name/);
       assert.equal(await pg.innerText('#mvGo'), 'Bring 1 in');
     });
+    await step(
+      `${w} wide: a programme PDF is read, checked beside the original, the gap filled, then saved`,
+      async () => {
+        while (await pg.locator('.scrim').count())
+          await pg.locator('.scrim .sheet-h [data-act="close"]').last().click();
+        await pg.click('[data-act="mvOpen"]');
+        await pg.click('[data-act="mvFrom"][data-id="trainerize"]');
+        await pg.click('[data-act="mvProgs"]');
+        assert.match(await text(pg, '.sheet'), /Choose Print, then Save as PDF/);
+        const chooser = pg.waitForEvent('filechooser');
+        await pg.click('[data-act="mvProgPick"]');
+        await (
+          await chooser
+        ).setFiles({ name: 'strength-a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+        // the first use of Ember AI asks first; the screen underneath is left as it was
+        await pg.waitForSelector('[data-act="aiYes"]');
+        await pg.click('[data-act="aiYes"]');
+        await pg.waitForSelector('.mv-cmp');
+        assert.deepEqual(await pg.evaluate(() => window.__progRead), { docs: 1, text: false });
+        const t = await text(pg, '.sheet');
+        assert.match(t, /The original[\s\S]*Ember’s reading/);
+        assert.match(t, /Back squat[\s\S]*4 × 6-8 · rest 150 s[\s\S]*3-1-1 tempo/);
+        assert.match(t, /Belt squat[\s\S]*Not in Ember’s exercise list/);
+        assert.match(t, /Not brought in[\s\S]*Warm-up/);
+        // nothing is filled in for it: the set count is asked for before saving
+        assert.equal(await pg.isDisabled('#mvSave'), true);
+        await shot(pg, `migrate-${w}-check`);
+        await pg.fill('.mv-it.need input[data-on="mvSets"]', '3');
+        assert.equal(await pg.isDisabled('#mvSave'), false);
+        await pg.click('#mvSave');
+        await pg.waitForSelector('.toast:has-text("Saved: Strength block A")');
+        const saved = await pg.evaluate(() =>
+          Object.keys(localStorage)
+            .filter(k => /programs/.test(k))
+            .map(k => localStorage.getItem(k))
+            .join(' '),
+        );
+        assert.match(
+          saved + JSON.stringify(await pg.evaluate(() => localStorage.getItem('mockdb'))),
+          /Strength block A/,
+        );
+      },
+    );
     await pg.context().close();
   }
-  await step('no errors on the page', async () => assert.deepEqual(errs, []));
+  await step('no errors on the page', async () => assert.deepEqual(errs, [], errs.join(' | ')));
 } finally {
   await browser.close();
   server.kill();

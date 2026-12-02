@@ -25,6 +25,8 @@ const MAX_VALUE_CHARS = 60000; // the longest single value a task takes (a fortn
 const MAX_TOTAL_CHARS = 120000;
 const MAX_IMAGE_BASE64 = 3_000_000; // about 2.2 MB; the app resizes photos to well under this
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_DOC_BASE64 = 8_000_000; // about 6 MB: a printed programme is far smaller
+const DOC_TYPES = ['application/pdf'];
 const MAX_OUTPUT_TOKENS = 8000;
 
 /** What a call cost, from the token counts Claude reports. */
@@ -139,14 +141,25 @@ export function readRequest(body) {
       return { error: fail(400, 'image_rejected', 'A photo could not be read.') };
     if (im.data.length > MAX_IMAGE_BASE64) return { error: fail(413, 'image_rejected', 'A photo is too large.') };
   }
+  const docs = Array.isArray(body.docs) ? body.docs : [];
+  if (docs.length > (task.docs || 0)) return { error: fail(400, 'bad_request', 'Too many files for this task.') };
+  for (const d of docs) {
+    if (!d || !DOC_TYPES.includes(d.media_type) || typeof d.data !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(d.data))
+      return { error: fail(400, 'file_rejected', 'A file could not be read.') };
+    if (d.data.length > MAX_DOC_BASE64) return { error: fail(413, 'file_rejected', 'A file is too large.') };
+  }
   const built = task.build(vars);
   const turns = typeof built === 'string' ? [{ role: 'user', content: built }] : built;
-  // photos go before the text of the first turn
+  // files and photos go before the text of the first turn
   const messages = turns.map((t, i) =>
-    i === 0 && images.length
+    i === 0 && (images.length || docs.length)
       ? {
           role: t.role,
           content: [
+            ...docs.map(d => ({
+              type: 'document',
+              source: { type: 'base64', media_type: d.media_type, data: d.data },
+            })),
             ...images.map(im => ({
               type: 'image',
               source: { type: 'base64', media_type: im.media_type, data: im.data },
