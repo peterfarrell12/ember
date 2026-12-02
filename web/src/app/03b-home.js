@@ -94,6 +94,13 @@ function heroCard(d, t, z) {
 function nextUp(d, t, z) {
   const first = obNext(d);
   if (first) return first;
+  if (P.exNote && d.date === today())
+    return {
+      i: 'pulse',
+      t: 'Exercise no longer adds to your budget',
+      s: 'Your activity level already counts how much you move, so eating exercise back counts it twice and stalls progress. Exercise is still recorded. A coach can turn this on for you if your training needs it.',
+      b: [['exNoteOk', 'Got it']],
+    };
   if (P.tgSkip && d.date === today())
     return {
       i: 'target',

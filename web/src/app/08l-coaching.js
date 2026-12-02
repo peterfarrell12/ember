@@ -63,7 +63,7 @@ async function cgLoad(force) {
     CG.clients = clients;
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
-    if (!coach && (P.co || P.ckForm || P.coachBrand)) {
+    if (!coach && (P.co || P.ckForm || P.coachBrand || P.exBy)) {
       for (const k of [
         'co',
         'ckForm',
@@ -76,8 +76,10 @@ async function cgLoad(force) {
         'ckSent',
         'screenSent',
         'agreeSent',
+        'exBy',
       ])
         delete P[k];
+      P.exAdd = false; // exercise calories were the coach's choice, so they go with the coach
       saveProfile();
     }
     CG.at = Date.now();
@@ -265,6 +267,7 @@ const tgWords = t =>
   [
     fmt(t.k) + ' kcal a day',
     t.kT ? fmt(t.kT) + ' kcal on training days' : '',
+    t.ex ? "exercise you log added to that day's budget" : '',
     t.p ? t.p + ' g protein' : '',
     t.c ? t.c + ' g carbohydrate' : '',
     t.f ? t.f + ' g fat' : '',
@@ -301,7 +304,7 @@ function cgOfferCard() {
       card(
         't',
         'New targets',
-        `${tgWords(t)}. Yours now: ${fmt(P.t.k)} kcal${t.p ? ' and ' + P.t.p + ' g of protein' : ''}.${t.k < kcalFloor(P.sex) ? ` This is below ${fmt(kcalFloor(P.sex))} kcal, the lowest daily target Ember sets by itself. Talk it through with your coach before using it, and with a doctor if you have a health condition.` : ''}`,
+        `${tgWords(t)}. Yours now: ${fmt(P.t.k)} kcal${t.p ? ' and ' + P.t.p + ' g of protein' : ''}.${P.exAdd && !t.ex ? ' Exercise you log would no longer be added to your budget.' : ''}${t.k < kcalFloor(P.sex) ? ` This is below ${fmt(kcalFloor(P.sex))} kcal, the lowest daily target Ember sets by itself. Talk it through with your coach before using it, and with a doctor if you have a health condition.` : ''}`,
         'Use these targets',
         'Keep mine',
       ),
@@ -366,6 +369,10 @@ function cgAnswer(k, yes) {
     else delete P.t.fi;
     if (o.kT) P.t.kT = o.kT;
     else delete P.t.kT;
+    // exercise calories are added back only when the coach says so in the targets they send
+    P.exAdd = !!o.ex;
+    if (o.ex) P.exBy = 'coach';
+    else delete P.exBy;
     // limits the coach set, or back to the reference figures
     for (const key of ['su', 'sf', 'sa', 'caf']) {
       if (o[key]) P.t[key] = o[key];

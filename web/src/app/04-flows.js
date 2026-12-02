@@ -191,9 +191,20 @@ A.water = async ({ n }) => {
   d.w = Math.max(0, d.w + +n);
   commitDay(d);
 };
+/* what happens to exercise calories, in words: the same on the add-exercise sheet and in Targets */
+const exWords = () =>
+  P.exAdd
+    ? `Your coach${hasCoach() ? ', ' + esc(CG.coach.coach_name) + ',' : ''} has set exercise you log to be added to that day's budget. Only your coach can change this.`
+    : 'Exercise is recorded but does not change your budget. Your activity level already counts how much you move, so eating it back would count it twice.';
+/* the one-time note on Today for someone who had exercise added to their budget by themselves (fixProfile) */
+A.exNoteOk = () => {
+  delete P.exNote;
+  saveProfile();
+  render();
+};
 A.addExercise = () => {
   openSheet(`${sh('Add exercise')}<div class="sheet-b"><label class="f">Activity<input class="inp" id="exName" placeholder="Padel, 60 minutes" autocomplete="off"></label><label class="f">Calories burned<input class="inp" id="exK" inputmode="numeric" placeholder="400"></label>
-  <p class="small muted">${P.exAdd ? 'Exercise calories are added to your budget for the day. You can turn that off in Targets.' : 'Exercise is recorded but does not change your budget.'}</p></div><div class="sheet-f"><button class="btn" data-act="saveExercise">Save</button></div>`);
+  <p class="small muted">${exWords()}</p></div><div class="sheet-f"><button class="btn" data-act="saveExercise">Save</button></div>`);
   $('#exName').focus();
 };
 A.saveExercise = async () => {
@@ -1701,7 +1712,6 @@ function openTargets(first) {
     act: P.act,
     goal: P.goal,
     rate: P.rate,
-    exAdd: P.exAdd,
     t: { ...P.t },
     orig: { ...P.t },
     auto: first,
@@ -1725,7 +1735,6 @@ function openTargets(first) {
     if (v !== 'keep' && !RATES[v].some(r => r[0] === TG.rate)) TG.rate = RATES[v][v === 'lose' ? 1 : 0][0];
     tgRecalc(true, true);
   };
-  SEG.tgEx = v => (TG.exAdd = v === '1');
 }
 function renderTargets() {
   const b = $('#tgBody');
@@ -1757,14 +1766,7 @@ function renderTargets() {
     <label class="f">Activity<select class="inp" data-on="tgSel" data-k="act">${ACTS.map(a => `<option value="${a[0]}" ${a[0] === TG.act ? 'selected' : ''}>${a[1]}</option>`).join('')}</select>${why('How much you move sets how much you burn.')}</label>
     ${tgGoal() !== 'keep' ? `<label class="f">Pace<select class="inp" data-on="tgSel" data-k="rate">${RATES[tgGoal()].map(a => `<option value="${a[0]}" ${a[0] === TG.rate ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></label>` : ''}
     <div id="tgCard">${tgCard()}</div>
-    <div><div class="tiny muted" style="font-weight:700;margin-bottom:5px">Exercise calories</div>${segHtml(
-      'tgEx',
-      [
-        ['1', 'Add to my budget'],
-        ['0', 'Record only'],
-      ],
-      TG.exAdd ? '1' : '0',
-    )}</div>`;
+    <div><div class="tiny muted" style="font-weight:700;margin-bottom:5px">Exercise calories</div><p class="small muted" id="tgEx">${exWords()}</p></div>`;
 }
 /* Ember does not set a weight-loss target for someone at or under a healthy weight for their height: the goal
    becomes holding steady, and the card says why and where to find support. */
@@ -1914,7 +1916,6 @@ A.saveTargets = () => {
         act: P.act,
         goal: P.goal,
         rate: P.rate,
-        exAdd: P.exAdd,
         t: { ...P.t },
       };
   Object.assign(P, {
@@ -1926,7 +1927,6 @@ A.saveTargets = () => {
     goal: tgGoal(),
     tgSkip: false,
     rate: TG.rate,
-    exAdd: TG.exAdd,
     t: { k: TG.t.k, p: TG.t.p || 0, c: TG.t.c || 0, f: TG.t.f || 0, w: TG.t.w || 2000 },
     onboarded: true,
   });
