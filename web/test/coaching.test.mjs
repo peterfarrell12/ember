@@ -12,6 +12,7 @@ import {
   intakeFlags,
   findFilter,
   findMatch,
+  photoOk,
 } from '../src/app/coaching.js';
 
 const full = () => ({
@@ -400,4 +401,16 @@ test('a filter from Ember AI is checked before use, and a client with no figure 
   assert.deepEqual(findMatch({ field: 'protPct', op: 'lt', value: 80 }, rows), ['a']);
   assert.deepEqual(findMatch({ field: 'idle', op: 'gt', value: 3 }, rows), ['b', 'c', 'd']);
   assert.deepEqual(findMatch({ field: 'idle', op: 'eq', value: 5 }, rows), ['b', 'd']);
+});
+
+test("a coach's photo is a small plain picture, never a link or SVG", () => {
+  assert.equal(photoOk('data:image/jpeg;base64,/9j/4AAQSkZJRg=='), true);
+  assert.equal(photoOk('data:image/png;base64,iVBORw0KGgo='), true);
+  assert.equal(photoOk('data:image/webp;base64,UklGRg=='), true);
+  assert.equal(photoOk('https://example.test/me.jpg'), false);
+  assert.equal(photoOk('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='), false);
+  assert.equal(photoOk('data:image/jpeg;base64,AAAA" onerror="x'), false);
+  assert.equal(photoOk('data:image/jpeg;base64,' + 'A'.repeat(70000)), false, 'nothing large');
+  assert.equal(photoOk(''), false);
+  assert.equal(photoOk(null), false);
 });

@@ -112,6 +112,7 @@ declare global {
   const nativeDictation: typeof m17.nativeDictation;
   const SHARE_AREAS: typeof m18.SHARE_AREAS;
   const SHARE_LABEL: typeof m18.SHARE_LABEL;
+  const photoOk: typeof m18.photoOk;
   const msgRef: typeof m18.msgRef;
   const sharedCopy: typeof m18.sharedCopy;
   const weekSummary: typeof m18.weekSummary;

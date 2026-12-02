@@ -720,7 +720,7 @@ async function cgShareKit(api, linkId) {
   const pg = CG.page || (await api.myPage().catch(() => null));
   if (pg)
     await api
-      .assign(linkId, 'brand', { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '' })
+      .assign(linkId, 'brand', { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '', photo: pg.photo || '' })
       .catch(() => {});
 }
 const safeUrl = u => {

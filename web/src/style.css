@@ -7361,3 +7361,45 @@ body.has-msgfab main {
 .ch-bell[aria-pressed='true'] {
   color: var(--ember);
 }
+
+/* a coach's photo: on their page, at the top of the conversation and on the client's chat button */
+img.av.ph {
+  object-fit: cover;
+  padding: 0;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.av.lg {
+  width: 64px;
+  height: 64px;
+  font-size: 20px;
+  flex: none;
+}
+.av.xl {
+  width: 96px;
+  height: 96px;
+}
+.pg-ph {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.asfab.msg.face {
+  padding: 0;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  overflow: visible;
+}
+.asfab.msg.face svg {
+  display: none;
+}
+.asfab.msg img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.asfab.msg img.hide {
+  display: none;
+}

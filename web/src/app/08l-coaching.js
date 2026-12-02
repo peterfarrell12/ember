@@ -776,8 +776,11 @@ A.cgPage = () => {
     open: true,
     brand: '',
   };
+  PG_PHOTO = undefined;
   openSheet(
     `${sh('Your page')}<div class="sheet-b"><p class="small">A short page people reach from a link, in your bio for example. They sign in to Ember, read it and apply; you choose who to take on.</p>
+    <div class="pg-ph"><span id="pgPhAt">${pgPhotoHtml(p.photo, p.name)}</span><span class="stack" style="gap:6px;align-items:flex-start"><b class="small">Your photo</b><span class="row" style="gap:14px"><button class="link" data-act="pgPhotoPick">${p.photo ? 'Change' : 'Add a photo'}</button><button class="link ${p.photo ? '' : 'hide'}" id="pgPhX" data-act="pgPhotoX">Remove</button></span><small class="muted">Shown on your page, and to your clients on their chat button and at the top of your conversation.</small></span></div>
+    <input type="file" id="pgPhFile" accept="image/jpeg,image/png,image/webp" class="hide">
     <label class="f">Your name<input class="inp" id="pgName" maxlength="40" value="${esc(p.name)}"></label>
     <label class="f">Address<input class="inp" id="pgSlug" maxlength="30" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" placeholder="your-name"><small class="muted">Small letters, numbers and hyphens. Your link ends with #c= and this.</small></label>
     <label class="f">About you<textarea class="inp" id="pgAbout" rows="3" maxlength="600" placeholder="Who you coach and how">${esc(p.about)}</textarea></label>
@@ -794,6 +797,55 @@ A.cgPage = () => {
     true,
   );
 };
+/* the photo on "Your page": chosen from the device, cut square and made small here, so what is kept is a few
+   kilobytes and nothing larger ever leaves the device */
+let PG_PHOTO; // undefined: untouched; '': removed; otherwise the new picture
+const pgPhotoHtml = (photo, name) =>
+  photoOk(photo)
+    ? `<img class="av ph lg" src="${photo}" alt="">`
+    : `<span class="av lg">${esc(initials(name || 'You'))}</span>`;
+function squarePhoto(file, size = 160) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file),
+      im = new Image();
+    im.onload = () => {
+      const side = Math.min(im.width, im.height),
+        c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.82));
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(url);
+      rej(new Error('read'));
+    };
+    im.src = url;
+  });
+}
+A.pgPhotoPick = () => {
+  const f = /** @type {HTMLInputElement} */ ($('#pgPhFile'));
+  f.onchange = async () => {
+    const file = f.files && f.files[0];
+    f.value = '';
+    if (!file) return;
+    try {
+      const got = await squarePhoto(file);
+      if (!photoOk(got)) throw new Error('size');
+      PG_PHOTO = got;
+      $('#pgPhAt').innerHTML = pgPhotoHtml(got, '');
+      $('#pgPhX').classList.remove('hide');
+    } catch (e) {
+      toast('That picture could not be read. Try a JPEG or a PNG.');
+    }
+  };
+  f.click();
+};
+A.pgPhotoX = () => {
+  PG_PHOTO = '';
+  $('#pgPhAt').innerHTML = pgPhotoHtml('', $('#pgName').value);
+  $('#pgPhX').classList.add('hide');
+};
 A.cgPageOpen = (d, el) =>
   el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
 A.cgPageSave = async () => {
@@ -806,6 +858,7 @@ A.cgPageSave = async () => {
     book: ($('#pgBook').value || '').trim(),
     brand: $('#pgBrand').value,
     open: $('#pgOpen').getAttribute('aria-pressed') === 'true',
+    photo: PG_PHOTO === undefined ? (CG.page || {}).photo || '' : PG_PHOTO,
   };
   if (!page.name) return toast('Add your name.');
   if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(page.slug))
@@ -831,7 +884,12 @@ A.cgPageSave = async () => {
     // the colour and name travel to every client with what the coach sets
     for (const l of CG.clients.filter(x => x.client_id && x.status !== 'invited'))
       await api
-        .assign(l.id, 'brand', { name: page.name, colour: page.brand, slug: page.open ? page.slug : '' })
+        .assign(l.id, 'brand', {
+          name: page.name,
+          colour: page.brand,
+          slug: page.open ? page.slug : '',
+          photo: page.photo || '',
+        })
         .catch(() => {});
     closeSheet();
     render();
@@ -900,6 +958,7 @@ A.cgApply = async ({ slug }) => {
   if (!b) return;
   if (!page) return void (b.innerHTML = `<p class="empty">There is no coach page at that address.</p>`);
   topSheet().querySelector('.sheet-h h3').textContent = page.name;
+  const face = photoOk(page.photo) ? `<img class="av ph xl" src="${page.photo}" alt="" style="align-self:center">` : '';
   const said =
     page.applied === 'accepted'
       ? 'They have accepted. Check Today for their invitation.'
@@ -908,7 +967,7 @@ A.cgApply = async ({ slug }) => {
         : page.applied === 'new'
           ? 'You have applied. They will answer in the app.'
           : '';
-  b.innerHTML = `${page.about ? `<div class="card stack" style="gap:4px"><h2>About</h2><p class="small" style="white-space:pre-wrap">${esc(page.about)}</p></div>` : ''}${page.offers ? `<div class="card stack" style="gap:4px"><h2>What they offer</h2><p class="small" style="white-space:pre-wrap">${esc(page.offers)}</p></div>` : ''}${page.how ? `<div class="card stack" style="gap:4px"><h2>How it works</h2><p class="small" style="white-space:pre-wrap">${esc(page.how)}</p></div>` : ''}${page.book ? `<a class="btn ghost" href="${esc(page.book)}" target="_blank" rel="noopener noreferrer" id="apBook">${ic('clock')} Book a first call</a><p class="tiny muted">Opens ${esc(page.book.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}
+  b.innerHTML = `${face}${page.about ? `<div class="card stack" style="gap:4px"><h2>About</h2><p class="small" style="white-space:pre-wrap">${esc(page.about)}</p></div>` : ''}${page.offers ? `<div class="card stack" style="gap:4px"><h2>What they offer</h2><p class="small" style="white-space:pre-wrap">${esc(page.offers)}</p></div>` : ''}${page.how ? `<div class="card stack" style="gap:4px"><h2>How it works</h2><p class="small" style="white-space:pre-wrap">${esc(page.how)}</p></div>` : ''}${page.book ? `<a class="btn ghost" href="${esc(page.book)}" target="_blank" rel="noopener noreferrer" id="apBook">${ic('clock')} Book a first call</a><p class="tiny muted">Opens ${esc(page.book.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}
     <p class="tiny muted">This page is written by the coach. Ember has not checked their qualifications.</p>
     ${page.own ? `<div class="banner">${ic('flag')}<span>This is your own page, as others see it.</span></div>` : said ? `<div class="banner">${ic('check')}<span>${said}</span></div>` : ''}
     ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with">${(by => (by ? 'Recommended by ' + esc(by) + '. ' : ''))(LS.get('ember:coachby'))}</textarea></label><p class="tiny muted">They see your name and this note, nothing else. If they accept, you choose what to share.</p>`}`;

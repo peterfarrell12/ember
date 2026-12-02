@@ -74,7 +74,7 @@ function chatInner(coach, c, pane) {
           ? 'Sample client. Nothing is sent anywhere.'
           : 'Not on Ember. Sending keeps a record and copies the message for WhatsApp or a text.';
   const who = coach ? c.name : hasCoach() ? CG.coach.coach_name : 'Your coach';
-  return `<div class="sheet-h ch-h">${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Back">${ic('chev-l')}</button>`}<span class="av sm">${esc(initials(who))}</span><div class="grow" style="min-width:0"><h3 class="ell">${esc(who)}</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div>${notifyCan() ? `<button class="icon-btn ch-bell" data-act="chNotify" aria-pressed="${notifyOn()}" aria-label="Notifications on this computer when a message arrives">${ic('bell')}</button>` : ''}</div>
+  return `<div class="sheet-h ch-h">${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Back">${ic('chev-l')}</button>`}${!coach && coached() && photoOk(P.coachPhoto) ? `<img class="av sm ph" src="${P.coachPhoto}" alt="">` : `<span class="av sm">${esc(initials(who))}</span>`}<div class="grow" style="min-width:0"><h3 class="ell">${esc(who)}</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div>${notifyCan() ? `<button class="icon-btn ch-bell" data-act="chNotify" aria-pressed="${notifyOn()}" aria-label="Notifications on this computer when a message arrives">${ic('bell')}</button>` : ''}</div>
     <div class="sheet-b chat" id="chBody"></div>
     <div class="chat-f"><div class="also ch-q">${CHAT_QUICK[coach ? 'c' : 'u'].map(q => `<button data-act="chatQuick">${esc(q)}</button>`).join('')}</div>
       ${
@@ -372,6 +372,12 @@ function msgFab() {
     n = on ? myUnread() : 0,
     mic = $('#asFab');
   b.classList.toggle('hide', !on);
+  // the coach's own photo, when they have added one, in place of the chat icon
+  const face = on && photoOk(P.coachPhoto) ? P.coachPhoto : '',
+    img = /** @type {HTMLImageElement} */ ($('#msgFabP'));
+  if (img.getAttribute('src') !== face) face ? img.setAttribute('src', face) : img.removeAttribute('src');
+  img.classList.toggle('hide', !face);
+  b.classList.toggle('face', !!face);
   if (($('#main') || {}).scrollTop < 40) b.classList.remove('tuck');
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);

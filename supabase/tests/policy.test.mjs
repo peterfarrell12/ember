@@ -1087,7 +1087,13 @@ try {
         how: "A first call, then a plan",
         book: "https://cal.example.test/a",
         brand: "#0f3d2e",
+        photo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       });
+      // a photo is a small plain picture kept with the page: not a link, not SVG, not something large
+      const setPhoto = (photo) => a.client.from("coach_pages").update({ photo }).eq("coach_id", a.id);
+      assert.ok((await setPhoto("https://example.test/me.jpg")).error, "not a link");
+      assert.ok((await setPhoto("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).error, "not SVG");
+      assert.ok((await setPhoto("data:image/jpeg;base64," + "A".repeat(70000))).error, "not large");
       // a booking link is an https address or nothing
       await assert.rejects(
         ca.savePage({ slug: "coach-a", name: "Coach A", book: "javascript:alert(1)" }),
@@ -1103,6 +1109,7 @@ try {
         offers: "Online coaching",
         how: "A first call, then a plan",
         book: "https://cal.example.test/a",
+        photo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
         open: true,
         own: false,
         applied: null,

@@ -43,6 +43,13 @@ const HIST_BY_AREA = {
  * of the thing itself travels with a message.
  * @param {{ k?: string, d?: string, id?: string, n?: string }} ref
  */
+/**
+ * Is this a small picture of the kind Ember keeps for a coach's photo: a JPEG, PNG or WebP as a data address,
+ * never SVG and never a link. Checked where it is saved and again where it is shown.
+ * @param {unknown} v
+ */
+export const photoOk = v =>
+  typeof v === 'string' && v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 export function msgRef(ref) {
   const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg'].includes(String(ref.k)) ? String(ref.k) : 'day';
   return {
@@ -644,6 +651,7 @@ export function coachingApi(client, userId) {
         book: page.book || '',
         open: page.open !== false,
         brand: page.brand || null,
+        photo: photoOk(page.photo) ? page.photo : null,
         updated_at: new Date().toISOString(),
       };
       const { error } = await client.from('coach_pages').upsert(row, { onConflict: 'coach_id' });

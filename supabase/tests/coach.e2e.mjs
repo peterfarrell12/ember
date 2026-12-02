@@ -761,12 +761,19 @@ try {
       await a.fill("#pgBook", "https://cal.example.test/ann");
       await a.fill("#pgHello", "Welcome aboard.");
       await a.click("#pgCk");
+      // a photo of the coach: chosen from the device and cut small before anything is saved
+      const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('[data-act="pgPhotoPick"]')]);
+      await chooser.setFiles({
+        name: "me.png",
+        mimeType: "image/png",
+        buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
+      });
+      await a.waitForSelector('#pgPhAt img[src^="data:image/jpeg"]');
       await a.click("#pgGo");
-      await until(
-        "the page on the server",
-        async () =>
-          (await admin.from("coach_pages").select("slug")).data.length === 1,
-      );
+      await until("the page on the server, with a small photo", async () => {
+        const { data } = await admin.from("coach_pages").select("slug, photo");
+        return data.length === 1 && /^data:image\/jpeg;base64,/.test(data[0].photo || "") && data[0].photo.length < 60000;
+      });
       const c = await person("cee");
       // the link a client passes on says who recommended the coach
       await c.goto(APP + "#c=coach-ann&by=Bee");
@@ -776,6 +783,7 @@ try {
         /Coach Ann[\s\S]*Strength for field sports\.[\s\S]*How it works \| A first call, then a plan within the week\. \| Book a first call \| Opens cal\.example\.test, outside Ember\.[\s\S]*Ember has not checked their qualifications/,
       );
       assert.equal(await c.getAttribute("#apBook", "href"), "https://cal.example.test/ann");
+      assert.equal(await c.locator('#apBody img.av.ph[src^="data:image/jpeg"]').count(), 1, "the coach's photo is on their page");
       assert.equal(await c.inputValue("#apNote"), "Recommended by Bee. ");
       await shot(c, "coach-page-apply");
       await c.fill("#apName", "Cee");
@@ -1444,6 +1452,8 @@ try {
       // the conversation itself. The client gets to it from the button above the microphone, and it is a page
       // of its own, not a sheet
       await d.waitForSelector("#msgFab:not(.hide)");
+      // the button is the coach's own photo, since they added one to their page
+      await d.waitForSelector('#msgFab.face img[src^="data:image/jpeg"]');
       // from the top of the page (wherever an earlier step left it): the button is in view
       await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
       await d.waitForTimeout(200);
@@ -1464,6 +1474,7 @@ try {
         "the conversation fills the screen",
       );
       assert.match(await text(d, ".ch-h"), /Coach Ann/);
+      assert.equal(await d.locator('.ch-h img.av.ph[src^="data:image/jpeg"]').count(), 1, "and it heads the conversation");
       assert.match(await text(d, "#chBody"), /Press and hold|Right-click/, "how to react is said once");
       // press and hold a message (a right-click here): a reaction, which the coach sees without doing anything
       const first = '#chBody .bub:has-text("Good start to the day") >> nth=0';
