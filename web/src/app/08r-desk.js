@@ -728,6 +728,8 @@ const CK_DO = [
   ['ktNewRecipe', 'Write a recipe', 'fork'],
   ['ktUpload', 'Upload a file', 'upload'],
   ['cgPage', 'Your page', 'flag'],
+  ['pbOpen', 'Build a programme by body part', 'bolt'],
+  ['exLibrary', 'Exercise library', 'search'],
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
   ['coLeads', 'Leads', 'users'],

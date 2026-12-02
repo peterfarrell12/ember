@@ -476,7 +476,8 @@ A.exLib = () => {
   PK.keep = true;
 };
 A.exInfo = ({ id }) => {
-  const e = EXS[id] || { n: exn(id), g: exg(id), eq: 'other', cue: '' },
+  const mine = TR.cx[id] || {},
+    e = EXS[id] || { n: exn(id), g: exg(id), eq: mine.eq || 'other', cue: mine.cue || '' },
     L = lifts()[id];
   let chart = '';
   if (L && L.h && L.h.length > 1) {

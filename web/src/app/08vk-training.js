@@ -1,0 +1,619 @@
+/* ================= training for coaches: a programme in a minute, a client's training profile, a library to browse =================
+   Building a programme was either a ready-made one, a blank editor, or Ember AI from six drop-downs. This adds
+   the quick way a coach asked for: say how many days, tap the body parts for each day (or pick a split), say
+   what kit there is and what to work around, and a programme is laid out at once from the exercise library,
+   with no wait and no AI. Each exercise can be swapped for the next best fit before it is saved. Or describe it
+   in a few lines and Ember AI writes it from the same library.
+
+   Built for a client, it starts from that client's training profile: how many days they can train, the kit
+   they have, their level, and anything to work around. The profile is the coach's own note about the client,
+   kept in the coach's documents and never sent to the client. "Work around" leaves out the movements that most
+   often aggravate that area; it is general guidance for laying out a programme, never a diagnosis or a rehab
+   plan, and the screen says so.
+
+   Also here: the exercise library as a page to browse (by body part and kit, with the coach's own exercises
+   and their demonstration links), and what a client's Training section shows above their programme. */
+const TP_LVL = [
+  ['new', 'New to lifting'],
+  ['mid', 'A year or more'],
+  ['adv', 'Several years'],
+];
+const TP_KIT = [
+  ['gym', 'Full gym'],
+  ['db', 'Dumbbells and a bench'],
+  ['band', 'Bands and bodyweight'],
+  ['bw', 'Bodyweight only'],
+];
+const TP_KIT_EQ = { gym: null, db: ['db', 'bw', 'band', 'other'], band: ['band', 'bw', 'other'], bw: ['bw'] };
+const TP_GOAL = [
+  ['muscle', 'Build muscle'],
+  ['strength', 'Get stronger'],
+  ['lean', 'Lose fat, keep muscle'],
+  ['fit', 'General fitness'],
+];
+/* an area to work around, and the movements left out for it: the ones that most often aggravate it */
+const TP_LIMITS = {
+  knee: ['Knee', /squat|lunge|step-up|leg extension|jump|wall sit|box|sprint|burpee/i],
+  back: ['Lower back', /deadlift|barbell row|good morning|back squat|superman|kettlebell swing|clean|snatch/i],
+  shoulder: [
+    'Shoulder',
+    /overhead|shoulder press|military|dip|upright row|snatch|handstand|pull-up|chin-up|bench press/i,
+  ],
+  hamstring: ['Hamstring', /romanian|nordic|leg curl|deadlift|sprint|good morning|swing/i],
+  wrist: ['Wrist or elbow', /push-up|barbell curl|skull|dip|front squat|clean|handstand|plank/i],
+  ankle: ['Ankle', /jump|calf raise|skipping|box|sprint|run|burpee/i],
+  hip: ['Hip', /lunge|split squat|hip thrust|sumo|step-up/i],
+};
+const PB_PARTS = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core', 'cond'];
+const PB_SPLITS = {
+  full: ['Full body', () => [['legs', 'chest', 'back', 'shoulders', 'core']]],
+  ul: [
+    'Upper and lower',
+    () => [
+      ['chest', 'back', 'shoulders', 'arms'],
+      ['legs', 'glutes', 'core'],
+    ],
+  ],
+  ppl: [
+    'Push, pull, legs',
+    () => [
+      ['chest', 'shoulders', 'arms'],
+      ['back', 'arms', 'core'],
+      ['legs', 'glutes', 'core'],
+    ],
+  ],
+  own: ['Your own', () => [[]]],
+};
+const PB_DAY_NAMES = {
+  full: ['Full body A', 'Full body B', 'Full body C', 'Full body D', 'Full body E', 'Full body F'],
+  ul: ['Upper A', 'Lower A', 'Upper B', 'Lower B', 'Upper C', 'Lower C'],
+  ppl: ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B'],
+};
+const tpOf = c => (c && c.kind !== 'me' ? (CO.clients[c.id] || {}).tp || {} : {});
+const tpWords = tp =>
+  [
+    tp.days ? tp.days + ' days a week' : '',
+    tp.len ? tp.len + ' minutes' : '',
+    tp.kit ? (TP_KIT.find(k => k[0] === tp.kit) || [])[1] : '',
+    tp.lvl ? (TP_LVL.find(k => k[0] === tp.lvl) || [])[1] : '',
+    (tp.limits || []).length ? 'work around: ' + tp.limits.map(l => TP_LIMITS[l][0].toLowerCase()).join(', ') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+/* ---------- a client's training profile: the coach's own note of how they can train ---------- */
+function tpCard(c) {
+  const tp = tpOf(c),
+    has = Object.keys(tp).length > 0;
+  return `<section class="card stack" id="tpCard"><div class="between"><h2>Training profile</h2><button class="link" data-act="tpEdit">${has ? 'Change' : 'Fill in'}</button></div>
+    ${has ? `<p class="small">${esc(tpWords(tp)) || 'Nothing set yet.'}</p>${tp.note ? `<p class="small muted" style="white-space:pre-wrap">${esc(tp.note)}</p>` : ''}` : `<p class="small muted">How many days they can train, the kit they have, their level and anything to work around. A programme you build for ${esc(c.name.split(' ')[0])} starts from this.</p>`}
+    <p class="tiny muted">Your own note. It stays with you and is never sent to ${esc(c.name.split(' ')[0])}.</p></section>`;
+}
+let TPE = null;
+A.tpEdit = () => {
+  const c = getClient(CC);
+  if (!c) return;
+  const tp = tpOf(c);
+  TPE = {
+    limits: (tp.limits || []).slice(),
+    lvl: tp.lvl || '',
+    kit: tp.kit || '',
+    days: tp.days || 0,
+    len: tp.len || 0,
+  };
+  openSheet(
+    `${sh('Training profile for ' + c.name)}<div class="sheet-b"><div class="f">Days a week they can train${segHtml(
+      'tpDays',
+      [2, 3, 4, 5, 6].map(n => [n, n]),
+      TPE.days,
+    )}</div>
+    <div class="f">A session, in minutes${segHtml(
+      'tpLen',
+      [30, 45, 60, 75].map(n => [n, n]),
+      TPE.len,
+    )}</div>
+    <div class="f">Kit they have${segHtml('tpKit', TP_KIT, TPE.kit)}</div>
+    <div class="f">Experience${segHtml('tpLvl', TP_LVL, TPE.lvl)}</div>
+    <div class="f">Anything to work around<div class="chips" id="tpLim">${Object.entries(TP_LIMITS)
+      .map(
+        ([k, [l]]) =>
+          `<button class="chip-b" data-act="tpLimit" data-k="${k}" aria-pressed="${TPE.limits.includes(k)}">${l}</button>`,
+      )
+      .join('')}</div></div>
+    <label class="f">A note, optional<textarea class="inp" id="tpNote" rows="3" maxlength="400" placeholder="Left knee after a ligament repair in 2024. Cleared to train by their physio. Matches on Sundays.">${esc(tp.note || '')}</textarea></label>
+    <p class="tiny muted">This is your note about ${esc(c.name.split(' ')[0])}, kept with you. An area to work around leaves out the movements that most often aggravate it when you build a programme. It is general guidance, not a diagnosis: for an injury, go by what their physio or doctor has said.</p></div>
+    <div class="sheet-f"><button class="btn" data-act="tpSave">Save</button></div>`,
+    true,
+  );
+};
+SEG.tpDays = v => (TPE.days = +v);
+SEG.tpLen = v => (TPE.len = +v);
+SEG.tpKit = v => (TPE.kit = v);
+SEG.tpLvl = v => (TPE.lvl = v);
+A.tpLimit = ({ k }, el) => {
+  TPE.limits = TPE.limits.includes(k) ? TPE.limits.filter(x => x !== k) : TPE.limits.concat(k);
+  el.setAttribute('aria-pressed', String(TPE.limits.includes(k)));
+};
+A.tpSave = () => {
+  const c = getClient(CC),
+    r = recOf(c.id);
+  r.tp = { ...TPE, note: ($('#tpNote').value || '').trim().slice(0, 400) };
+  for (const k of Object.keys(r.tp)) if (!r.tp[k] || (Array.isArray(r.tp[k]) && !r.tp[k].length)) delete r.tp[k];
+  saveCO();
+  closeSheet();
+  renderClient();
+  toast('Saved. It stays with you.');
+};
+
+/* ---------- a programme from body parts: laid out at once from the exercise library ---------- */
+let PB = null;
+/* the exercises for a body part that fit the kit and what is being worked around, best first */
+function pbPool(group, opt) {
+  const eqs = TP_KIT_EQ[opt.kit],
+    out = [],
+    left = [];
+  Object.values(EXS)
+    .filter(e => e.g === group)
+    .forEach((e, i) => {
+      if (eqs && !eqs.includes(e.eq)) return;
+      const hit = (opt.limits || []).find(l => TP_LIMITS[l][1].test(e.n));
+      if (hit) return left.push({ id: e.id, why: hit });
+      // someone new starts on machines, dumbbells and bodyweight before the barbell
+      out.push({
+        id: e.id,
+        rank: i + (opt.lvl === 'new' && e.eq === 'bb' ? 8 : 0) + (opt.lvl === 'adv' && e.eq === 'machine' ? 3 : 0),
+      });
+    });
+  return { ids: out.sort((a, b) => a.rank - b.rank).map(x => x.id), left };
+}
+/* sets, reps and rest for the place an exercise has in the session */
+function pbDose(group, at, opt, eq) {
+  const cap = n => (opt.lvl === 'new' ? Math.min(3, n) : n);
+  // a bodyweight or band movement is not loaded like a barbell: more reps, shorter rests
+  if ((eq === 'bw' || eq === 'band') && group !== 'core' && group !== 'cond')
+    return { sets: 3, reps: '8-12', rest: 75 };
+  if (group === 'cond') return { sets: 1, reps: opt.len >= 60 ? '12 min' : '8 min', rest: 0 };
+  if (group === 'core') return { sets: 3, reps: '12', rest: 45 };
+  const lead = at < 2;
+  return opt.goal === 'strength'
+    ? lead
+      ? { sets: cap(5), reps: '5', rest: 150 }
+      : { sets: 3, reps: '8', rest: 90 }
+    : opt.goal === 'lean'
+      ? { sets: 3, reps: lead ? '10-12' : '12-15', rest: 45 }
+      : opt.goal === 'fit'
+        ? { sets: 3, reps: '10', rest: 60 }
+        : lead
+          ? { sets: cap(4), reps: '6-8', rest: 120 }
+          : { sets: 3, reps: '10-12', rest: 75 };
+}
+function pbBuild(opt) {
+  const perDay = { 30: 4, 45: 5, 60: 6, 75: 7 }[opt.len] || 6,
+    pools = {},
+    used = {},
+    left = [];
+  for (const g of PB_PARTS) {
+    pools[g] = pbPool(g, opt);
+    used[g] = 0;
+    for (const x of pools[g].left) if (!left.some(y => y.id === x.id)) left.push(x);
+  }
+  const days = opt.parts
+    .map((parts, di) => {
+      const items = [],
+        mine = parts.filter(g => pools[g] && pools[g].ids.length);
+      if (!mine.length) return null;
+      // round the day's body parts in turn: the first lift of each, then the second, until the session is full
+      for (let round = 0; items.length < perDay && round < 6; round++)
+        for (const g of mine) {
+          if (items.length >= perDay) break;
+          if ((g === 'core' || g === 'cond') && round > 0) continue;
+          const pool = pools[g].ids,
+            id = pool[used[g] % pool.length];
+          used[g]++;
+          if (items.some(it => it.ex === id)) continue;
+          items.push({ ex: id, g, ...pbDose(g, round === 0 ? items.length : 9, opt, EXS[id].eq) });
+        }
+      // the heavy lifts first, core and conditioning last
+      items.sort((a, b) => (a.g === 'cond') - (b.g === 'cond') || (a.g === 'core') - (b.g === 'core'));
+      return {
+        n: opt.names[di] || 'Day ' + (di + 1),
+        focus: mine.map(g => GROUPS[g]).join(', '),
+        items: items.map(({ g, ...it }) => it), // eslint-disable-line no-unused-vars
+      };
+    })
+    .filter(Boolean);
+  return { days, left };
+}
+A.pbOpen = ({ client } = {}) => {
+  const c = client ? getClient(CC) : null,
+    tp = tpOf(c),
+    days = clamp(tp.days || (c && (c.st || {}).plan7) || 3, 2, 6);
+  PB = {
+    cid: c ? c.id : '',
+    days,
+    split: days <= 3 ? 'full' : days === 4 ? 'ul' : 'ppl',
+    parts: [],
+    kit: tp.kit || 'gym',
+    lvl: tp.lvl || 'mid',
+    len: tp.len || 60,
+    goal: 'muscle',
+    limits: (tp.limits || []).slice(),
+    prog: null,
+  };
+  pbSplit();
+  openSheet(
+    `${sh(c ? 'A programme for ' + c.name : 'Build a programme')}<div class="sheet-b" id="pbBody"></div><div class="sheet-f"><button class="btn ember" data-act="pbGo" id="pbGo">${ic('bolt')} Lay it out</button></div>`,
+    true,
+  );
+  pbDraw();
+};
+A.pbClient = () => A.pbOpen({ client: 1 });
+/* the body parts of each day, from the split chosen */
+function pbSplit() {
+  const tpl = PB_SPLITS[PB.split][1]();
+  PB.parts = Array.from({ length: PB.days }, (_, i) =>
+    PB.split === 'own' ? PB.parts[i] || [] : tpl[i % tpl.length].slice(),
+  );
+}
+function pbDraw() {
+  const b = $('#pbBody');
+  if (!b) return;
+  const c = PB.cid ? getClient(PB.cid) : null,
+    names = PB_DAY_NAMES[PB.split] || [];
+  b.innerHTML = `${c ? `<div class="banner">${ic('user')}<span>${Object.keys(tpOf(c)).length ? `Starting from ${esc(c.name.split(' ')[0])}'s training profile: ${esc(tpWords(tpOf(c)))}.` : `${esc(c.name.split(' ')[0])} has no training profile yet, so this starts from the usual. Fill it in on their Training page and the next one starts from it.`}</span></div>` : ''}
+    <div class="f">Days a week${segHtml(
+      'pbDays',
+      [2, 3, 4, 5, 6].map(n => [n, n]),
+      PB.days,
+    )}</div>
+    <div class="f">How the week is split${segHtml(
+      'pbSplit',
+      Object.entries(PB_SPLITS).map(([k, v]) => [k, v[0]]),
+      PB.split,
+    )}</div>
+    <div class="stack" style="gap:8px" id="pbDaysBox">${PB.parts
+      .map(
+        (parts, di) =>
+          `<div class="card pb-day"><b class="small">${esc(names[di] || 'Day ' + (di + 1))}</b><div class="chips">${PB_PARTS.map(g => `<button class="chip-b" data-act="pbPart" data-d="${di}" data-g="${g}" aria-pressed="${parts.includes(g)}">${GROUPS[g]}</button>`).join('')}</div></div>`,
+      )
+      .join('')}</div>
+    <div class="f">Kit${segHtml('pbKit', TP_KIT, PB.kit)}</div>
+    <div class="f">Experience${segHtml('pbLvl', TP_LVL, PB.lvl)}</div>
+    <div class="grid2"><div class="f">A session, minutes${segHtml(
+      'pbLen',
+      [30, 45, 60, 75].map(n => [n, n]),
+      PB.len,
+    )}</div><div class="f">Aim${segHtml(
+      'pbGoal',
+      TP_GOAL.map(([k, l]) => [k, l.split(',')[0]]),
+      PB.goal,
+    )}</div></div>
+    <div class="f">Work around<div class="chips">${Object.entries(TP_LIMITS)
+      .map(
+        ([k, [l]]) =>
+          `<button class="chip-b" data-act="pbLimit" data-k="${k}" aria-pressed="${PB.limits.includes(k)}">${l}</button>`,
+      )
+      .join(
+        '',
+      )}</div><small class="muted">Leaves out the movements that most often aggravate that area. General guidance, not a diagnosis or a rehab plan.</small></div>
+    ${AI.sample ? `<div class="card stack"><b>Or describe it</b><textarea class="inp" id="pbSay" rows="3" maxlength="600" placeholder="Four days, upper and lower. She plays camogie on Sundays, so keep Saturday light. Glutes and hamstrings are the priority.">${esc(PB.say || '')}</textarea><button class="btn sm ghost" data-act="pbDescribe" style="align-self:flex-start">${ic('spark')} Write it with Ember AI</button><p class="tiny muted">Ember AI is sent what you write here and the choices above, and picks from the same exercise library. Counts as one of today's ${AI_DAILY} requests.</p></div>` : ''}`;
+}
+const pbRedraw = () => {
+  const say = $('#pbSay');
+  if (say) PB.say = say.value;
+  pbDraw();
+};
+SEG.pbDays = v => {
+  PB.days = +v;
+  pbSplit();
+  pbRedraw();
+};
+SEG.pbSplit = v => {
+  PB.split = v;
+  pbSplit();
+  pbRedraw();
+};
+SEG.pbKit = v => (PB.kit = v);
+SEG.pbLvl = v => (PB.lvl = v);
+SEG.pbLen = v => (PB.len = +v);
+SEG.pbGoal = v => (PB.goal = v);
+A.pbPart = ({ d, g }, el) => {
+  const parts = PB.parts[+d];
+  PB.parts[+d] = parts.includes(g) ? parts.filter(x => x !== g) : parts.concat(g);
+  el.setAttribute('aria-pressed', String(PB.parts[+d].includes(g)));
+};
+A.pbLimit = ({ k }, el) => {
+  PB.limits = PB.limits.includes(k) ? PB.limits.filter(x => x !== k) : PB.limits.concat(k);
+  el.setAttribute('aria-pressed', String(PB.limits.includes(k)));
+};
+const pbName = () => {
+  const c = PB.cid ? getClient(PB.cid) : null;
+  return (
+    (c ? c.name.split(' ')[0] + ': ' : '') +
+    (PB.split === 'own' ? 'Programme' : PB_SPLITS[PB.split][0]) +
+    ', ' +
+    PB.days +
+    ' days'
+  ).slice(0, 50);
+};
+A.pbGo = () => {
+  if (!PB.parts.some(p => p.length)) return toast('Tap the body parts for at least one day.');
+  const names = PB_DAY_NAMES[PB.split] || [],
+    { days, left } = pbBuild({ ...PB, names });
+  if (!days.length)
+    return toast('Nothing in the library fits that kit for those body parts. Change the kit or the parts.');
+  PB.prog = {
+    id: '',
+    n: pbName(),
+    about: (TP_GOAL.find(g => g[0] === PB.goal) || [])[1] + ', about ' + PB.len + ' minutes a session.',
+    weeks: 8,
+    days,
+    src: 'quick',
+  };
+  PB.left = left;
+  pbPreview();
+};
+/* the programme laid out, to look over, swap from and save */
+function pbPreview() {
+  const p = PB.prog,
+    c = PB.cid ? getClient(PB.cid) : null,
+    leftBy = {};
+  for (const x of PB.left || []) (leftBy[x.why] = leftBy[x.why] || []).push(EXS[x.id].n);
+  if (!$('#pbPrev')) {
+    openSheet(
+      `${sh('Look it over')}<div class="sheet-b" id="pbPrev"></div><div class="sheet-f row" style="gap:8px;flex-wrap:wrap">${c ? `<button class="btn ember" data-act="pbGive" id="pbGive" style="flex:1 1 180px">Give it to ${esc(c.name.split(' ')[0])}</button>` : ''}<button class="btn ${c ? 'ghost' : ''}" data-act="pbSave" style="flex:1 1 140px">Save to your programmes</button><button class="btn ghost" data-act="pbEdit" style="flex:1 1 140px">Open in the editor</button></div>`,
+      true,
+    );
+  }
+  $('#pbPrev').innerHTML =
+    `<label class="f">Name<input class="inp" id="pbN" maxlength="50" value="${esc(p.n)}" data-on="pbN" autocomplete="off"></label>
+    ${p.src === 'ai' ? `<div class="banner">${ic('spark')}<span>Written by Ember AI from what you described. Read it through before it goes to anyone.</span></div>` : ''}
+    ${p.days
+      .map(
+        (d, di) =>
+          `<section class="card pb-pv"><div class="between"><h2>${esc(d.n)}</h2><span class="muted small">${esc(d.focus || '')}</span></div>${d.items
+            .map(
+              (it, i) =>
+                `<div class="pb-it"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(exn(it.ex))}</b><small class="muted">${it.sets} × ${esc(it.reps)}${it.rest ? ' · rest ' + it.rest + ' s' : ''} · ${EQUIP[(EXS[it.ex] || {}).eq] || 'Your exercise'}</small></span><button class="btn sm ghost" data-act="pbSwap" data-d="${di}" data-i="${i}">Swap</button><button class="icon-btn" data-act="pbDrop" data-d="${di}" data-i="${i}" aria-label="Remove ${esc(exn(it.ex))}">${ic('x')}</button></div>`,
+            )
+            .join('')}</section>`,
+      )
+      .join('')}
+    ${
+      Object.keys(leftBy).length
+        ? `<div class="banner">${ic('alert')}<span>${Object.entries(leftBy)
+            .map(
+              ([k, list]) =>
+                `<b>Working around the ${TP_LIMITS[k][0].toLowerCase()}:</b> ${esc(list.slice(0, 8).join(', '))}${list.length > 8 ? ' and ' + (list.length - 8) + ' more' : ''} left out.`,
+            )
+            .join(
+              ' ',
+            )} General guidance for laying out a programme, not a diagnosis: for an injury, go by what their physio or doctor has said.</span></div>`
+        : ''
+    }
+    <p class="tiny muted">${p.days.length} days a week for ${p.weeks} weeks. Every weight, set and rep can be changed in the editor, and ${c ? esc(c.name.split(' ')[0]) + ' is asked before a programme you give them replaces the one they are on' : 'a client is asked before a programme you give them replaces the one they are on'}.</p>`;
+}
+I.pbN = el => (PB.prog.n = el.value.slice(0, 50));
+/* the next exercise for the same body part that fits, round and round */
+A.pbSwap = ({ d, i }) => {
+  const it = PB.prog.days[+d].items[+i],
+    g = exg(it.ex),
+    pool = pbPool(g, PB).ids.filter(id => id === it.ex || !PB.prog.days[+d].items.some(x => x.ex === id));
+  if (pool.length < 2) return toast('Nothing else in the library fits for that body part and kit.');
+  it.ex = pool[(pool.indexOf(it.ex) + 1) % pool.length];
+  pbPreview();
+};
+A.pbDrop = ({ d, i }) => {
+  PB.prog.days[+d].items.splice(+i, 1);
+  PB.prog.days = PB.prog.days.filter(x => x.items.length);
+  if (!PB.prog.days.length) return closeSheet();
+  pbPreview();
+};
+function pbKeep() {
+  const p = { ...PB.prog, id: PB.prog.id || newId(), n: (PB.prog.n || '').trim() || pbName() };
+  PB.prog = p;
+  saveProg(p);
+  return p;
+}
+A.pbSave = () => {
+  const p = pbKeep();
+  closeSheet();
+  closeSheet();
+  render();
+  if ($('#ccBody')) renderClient();
+  toast(`Saved as "${p.n}". It is in your Library.`, 'good');
+};
+A.pbEdit = () => {
+  const p = pbKeep();
+  A.progEdit({ id: p.id });
+};
+A.pbGive = async () => {
+  const c = getClient(PB.cid);
+  if (!c) return;
+  const go = $('#pbGive');
+  go.disabled = true;
+  const p = pbKeep();
+  closeSheet();
+  closeSheet();
+  await assignItem(c.id, 'prog', p.id);
+  renderClient();
+  render();
+};
+/* described in the coach's own words: Ember AI writes it from the same library, and it is looked over the same way */
+A.pbDescribe = async () => {
+  if (!AI.sample) return toast('Ember AI is not available in this view. Lay it out from the body parts instead.');
+  const say = ($('#pbSay').value || '').trim();
+  if (say.length < 10) return toast('Describe the programme in a line or two first.');
+  PB.say = say;
+  const c = PB.cid ? getClient(PB.cid) : null,
+    tp = tpOf(c),
+    ask = `${say.slice(0, 600)} ${PB.days} sessions a week of about ${PB.len} minutes. Kit: ${(TP_KIT.find(k => k[0] === PB.kit) || [])[1]}. Experience: ${(TP_LVL.find(k => k[0] === PB.lvl) || [])[1]}.${PB.limits.length ? ' Work around: ' + PB.limits.map(l => TP_LIMITS[l][0].toLowerCase()).join(', ') + '.' : ''}${tp.note ? ' Coach’s note: ' + tp.note.slice(0, 300) : ''}`,
+    body = $('#pbBody'),
+    was = body.innerHTML;
+  body.innerHTML = `<div class="busy"><div class="spinner"></div>Writing the programme</div>`;
+  $('#pbGo').disabled = true;
+  try {
+    const r = await AI.sample.json(['build_program', { ask, catalog: CATALOG() }], {
+      cache: false,
+      modelTier: 'default',
+    });
+    const days = (r && Array.isArray(r.days) ? r.days : [])
+      .map((d, i) => ({
+        n: String(d.name || 'Day ' + (i + 1)).slice(0, 40),
+        focus: String(d.focus || '').slice(0, 80),
+        items: cleanItems(d.items),
+      }))
+      .filter(d => d.items.length);
+    if (!days.length) throw { code: 'invalid_json' };
+    saveTR(); // an exercise it named that is not in the library is kept as one of the coach's own
+    PB.prog = {
+      id: '',
+      n: String(r.name || pbName()).slice(0, 50),
+      about: String(r.about || '').slice(0, 200),
+      weeks: clamp(r0(num(r.weeks, 8)), 1, 26),
+      days,
+      src: 'ai',
+    };
+    PB.left = [];
+    body.innerHTML = was;
+    $('#pbGo').disabled = false;
+    pbPreview();
+  } catch (e) {
+    if ($('#pbBody')) {
+      body.innerHTML = was;
+      $('#pbGo').disabled = false;
+    }
+    toast(aiError(e));
+  }
+};
+
+/* ---------- the exercise library, as a page to browse ---------- */
+const XL = { g: '', eq: '', q: '' };
+const xlAll = () =>
+  Object.values(EXS)
+    .map(e => ({ ...e }))
+    .concat(
+      Object.entries(TR.cx).map(([id, x]) => ({
+        id,
+        n: x.n,
+        g: x.g,
+        eq: x.eq || 'other',
+        cue: x.cue || '',
+        url: x.url || '',
+        mine: true,
+      })),
+    );
+A.exLibrary = () => {
+  openSheet(`${sh('Exercise library')}<div class="sheet-b" id="xlBody"></div>`, true);
+  xlDraw();
+};
+function xlDraw() {
+  const b = $('#xlBody');
+  if (!b) return;
+  const q = XL.q.trim().toLowerCase(),
+    all = xlAll(),
+    list = all.filter(
+      e =>
+        (!XL.g || (XL.g === 'mine' ? e.mine : e.g === XL.g)) &&
+        (!XL.eq || e.eq === XL.eq) &&
+        (!q || e.n.toLowerCase().includes(q)),
+    );
+  b.innerHTML = `<div class="searchbar">${ic('search')}<input id="xlQ" type="text" placeholder="Search ${all.length} exercises" autocomplete="off" data-on="xlQ" value="${esc(XL.q)}"></div>
+    <div class="chips xl-ch">${[['', 'Every body part']]
+      .concat(Object.entries(GROUPS), [['mine', 'Your own']])
+      .map(([k, l]) => `<button class="chip-b" data-act="xlG" data-g="${k}" aria-pressed="${XL.g === k}">${l}</button>`)
+      .join('')}</div>
+    <div class="chips xl-ch">${[['', 'Any kit']]
+      .concat(Object.entries(EQUIP))
+      .map(
+        ([k, l]) => `<button class="chip-b" data-act="xlEq" data-eq="${k}" aria-pressed="${XL.eq === k}">${l}</button>`,
+      )
+      .join('')}</div>
+    <div class="between"><span class="small muted" id="xlN">${list.length} exercise${list.length === 1 ? '' : 's'}</span><button class="btn sm ghost" data-act="cxNew" style="width:auto">${ic('plus')} Add your own</button></div>
+    <div class="list" id="xlList">${
+      list
+        .slice(0, 120)
+        .map(
+          e =>
+            `<button class="res" data-act="${e.mine ? 'cxEdit' : 'exInfo'}" data-id="${e.id}"><span class="n">${esc(e.n)}</span><span class="k"><span class="pill">${GROUPS[e.g] || 'Exercise'}</span></span><span class="s" style="white-space:normal">${e.mine ? '<span class="src m">Yours</span>' : ''}<span>${esc([EQUIP[e.eq] || '', e.cue].filter(Boolean).join(' · '))}</span></span></button>`,
+        )
+        .join('') || '<p class="empty">Nothing matches that. Add it as one of your own.</p>'
+    }</div>`;
+}
+I.xlQ = el => {
+  XL.q = el.value;
+  const at = el.selectionStart;
+  xlDraw();
+  const again = /** @type {HTMLInputElement} */ ($('#xlQ'));
+  if (again) {
+    again.focus();
+    again.setSelectionRange(at, at);
+  }
+};
+A.xlG = ({ g }) => {
+  XL.g = g;
+  xlDraw();
+};
+A.xlEq = ({ eq }) => {
+  XL.eq = eq;
+  xlDraw();
+};
+/* one of the coach's own exercises: a name, where it belongs, the kit, a cue and a link to a demonstration */
+let CXE = null;
+function cxSheet(id) {
+  const x = id
+    ? TR.cx[id]
+    : { n: XL.q.trim(), g: XL.g && XL.g !== 'mine' ? XL.g : 'legs', eq: XL.eq || 'other', cue: '', url: '' };
+  CXE = { id: id || '', g: x.g || 'legs', eq: x.eq || 'other' };
+  openSheet(
+    `${sh(id ? 'Your exercise' : 'Add your own exercise')}<div class="sheet-b"><label class="f">Name<input class="inp" id="cxN" maxlength="60" value="${esc(x.n || '')}" autocomplete="off" placeholder="Landmine press"></label>
+    <label class="f">Body part<select class="inp" id="cxG">${Object.entries(GROUPS)
+      .map(([k, l]) => `<option value="${k}" ${k === CXE.g ? 'selected' : ''}>${l}</option>`)
+      .join('')}</select></label>
+    <label class="f">Kit<select class="inp" id="cxEq">${Object.entries(EQUIP)
+      .map(([k, l]) => `<option value="${k}" ${k === CXE.eq ? 'selected' : ''}>${l}</option>`)
+      .join('')}</select></label>
+    <label class="f">How to do it, in a line<textarea class="inp" id="cxCue" rows="2" maxlength="200" placeholder="One end of the bar in the corner, press up and across, ribs down.">${esc(x.cue || '')}</textarea></label>
+    <label class="f">A link to your demonstration, optional<input class="inp" id="cxUrl" type="url" maxlength="300" value="${esc(x.url || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own video, wherever you keep it. It opens outside Ember.</small></label></div>
+    <div class="sheet-f row" style="gap:8px">${id ? `<button class="btn ghost" style="width:auto" data-act="cxDel">Delete</button>` : ''}<button class="btn" data-act="cxSave">Save</button></div>`,
+    true,
+  );
+}
+A.cxNew = () => cxSheet('');
+A.cxEdit = ({ id }) => cxSheet(id);
+A.cxSave = () => {
+  const n = ($('#cxN').value || '').trim().slice(0, 60),
+    url = ($('#cxUrl').value || '').trim();
+  if (!n) return toast('Give it a name.');
+  if (url && !/^https:\/\/[^\s<>"']{4,290}$/.test(url)) return toast('The link should start with https://');
+  const id = CXE.id || 'x' + newId();
+  TR.cx[id] = {
+    n,
+    g: $('#cxG').value,
+    eq: $('#cxEq').value,
+    ...(($('#cxCue').value || '').trim() ? { cue: $('#cxCue').value.trim().slice(0, 200) } : {}),
+    ...(url ? { url } : {}),
+  };
+  saveTR();
+  closeSheet();
+  xlDraw();
+  toast('Saved to your exercises.', 'good');
+};
+A.cxDel = () => {
+  if (!CXE.id) return;
+  const used = Object.values(S.progs).some(p => p.days.some(d => d.items.some(it => it.ex === CXE.id)));
+  if (used) return toast('One of your programmes uses it. Take it out of the programme first.');
+  delete TR.cx[CXE.id];
+  saveTR();
+  closeSheet();
+  xlDraw();
+  toast('Deleted.');
+};
+
+/* ---------- a client's Training section: what sits above their programme ---------- */
+function trTop(c, D) {
+  const first = esc(D.first);
+  return `<section class="card stack" id="trBuild"><h2>Build a programme for ${first}</h2><p class="small muted">${Object.keys(tpOf(c)).length ? esc(tpWords(tpOf(c))) : 'Tap the body parts for each day, or describe it. Fill in the training profile and it starts from that.'}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="pbClient" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="coPick" data-what="prog" style="width:auto">${ic('book')} From your library</button><button class="btn sm ghost" data-act="exLibrary" style="width:auto">${ic('search')} Exercises</button></div></section>
+    ${tpCard(c)}`;
+}
