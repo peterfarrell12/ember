@@ -508,7 +508,11 @@ function viewCoach() {
       ? coFeed()
       : S.tab === 'msgs' && guided()
         ? coMessagesPhone()
-        : coClients();
+        : S.tab === 'vault' && coachingOn()
+          ? libVaultPage()
+          : S.tab === 'casts' && coachingOn()
+            ? libCastsPage()
+            : coClients();
 }
 
 /* ---------- clients ---------- */

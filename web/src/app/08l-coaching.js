@@ -104,6 +104,7 @@ async function cgLoad(force) {
       CG.wk = wk; // weekly summaries, for engagement, the last weeks and the roadmap
       await outboxLoad(); // messages written for later
       rulesRun(); // the coach's own rules that send without asking
+      castsRun().catch(() => {}); // the next of each weekly broadcast is lined up
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);

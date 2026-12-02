@@ -450,7 +450,7 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Library[\s\S]*Activity[\s\S]*Forms[\s\S]*Vault[\s\S]*Recipes and menu[\s\S]*Message everyone[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
+      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Library[\s\S]*Activity[\s\S]*Forms[\s\S]*Vault[\s\S]*Recipes and menu[\s\S]*Broadcasts[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
     );
     await a.click('nav.tabs .sb-i[data-tab="home"]');
     assert.match(await text(a, "#main"), /Dashboard[\s\S]*Clients[\s\S]*Need a look[\s\S]*Check-ins to answer[\s\S]*Paying by subscription[\s\S]*To do[\s\S]*Recent activity/i);

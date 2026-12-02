@@ -21,7 +21,7 @@ const cdUnread = () =>
 
 /* the side bar: where the tab bar is on a phone */
 function coSidebar() {
-  const here = ['library', 'feed', 'clients', 'inbox', 'msgs'].includes(S.tab) ? S.tab : 'home',
+  const here = ['library', 'feed', 'clients', 'inbox', 'msgs', 'vault', 'casts'].includes(S.tab) ? S.tab : 'home',
     item = (tab, icon, label, n, hot) =>
       `<button class="sb-i" data-act="tab" data-tab="${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
     tool = (act, icon, label) => `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span></button>`,
@@ -39,9 +39,9 @@ function coSidebar() {
       coachingOn()
         ? `<div class="sb-g">For all your clients</div>
     ${tool('cfForms', 'pen', 'Forms')}
-    ${tool('coVault', 'db', 'Vault')}
+    ${item('vault', 'db', 'Vault')}
     ${tool('coMenu', 'fork', 'Recipes and menu')}
-    ${tool('coAll', 'send', 'Message everyone')}
+    ${item('casts', 'send', 'Broadcasts')}
     ${tool('coRules', 'bolt', 'Automations')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
@@ -511,9 +511,13 @@ function coDeskView() {
       ? coInboxDesk()
       : S.tab === 'msgs'
         ? coMessagesDesk()
-        : S.tab === 'library'
-          ? `<div class="pg-lib">${coLibrary()}</div>`
-          : S.tab === 'feed'
-            ? `<div class="pg-feed">${coFeed()}</div>`
-            : coDashboard();
+        : S.tab === 'vault' && coachingOn()
+          ? `<div class="pg-lib">${libVaultPage()}</div>`
+          : S.tab === 'casts' && coachingOn()
+            ? `<div class="pg-lib">${libCastsPage()}</div>`
+            : S.tab === 'library'
+              ? `<div class="pg-lib">${coLibrary()}</div>`
+              : S.tab === 'feed'
+                ? `<div class="pg-feed">${coFeed()}</div>`
+                : coDashboard();
 }

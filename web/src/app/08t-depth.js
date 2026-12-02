@@ -462,14 +462,15 @@ function courseHtml(g) {
         can = open && !due;
       if (!is) open = false;
       else opens = gap && /^\d{4}-\d\d-\d\d$/.test(done[k]) ? addDays(done[k], gap) : '';
-      return `<div class="entry lesson ${can || is ? '' : 'wait'}" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px"><button class="tick sm" data-act="lessonDone" data-k="${k}" aria-pressed="${is}" aria-label="Done" ${can || is ? '' : 'disabled'}>${ic('check')}</button><span style="min-width:0"><b style="display:block">${i + 1}. ${esc(v.t)}</b><small class="muted" style="white-space:normal">${can || is ? esc(v.note || '') : due && i && done[lessonKey(g.list[i - 1])] ? 'Opens ' + inDate(due) : 'After the one before'}</small></span>${v.url && (can || is) ? `<a class="btn sm ghost" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : '<span></span>'}</div>`;
+      return `<div class="entry lesson ${can || is ? '' : 'wait'}" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px"><button class="tick sm" data-act="lessonDone" data-k="${k}" data-iid="${v.iid || ''}" aria-pressed="${is}" aria-label="Done" ${can || is ? '' : 'disabled'}>${ic('check')}</button><span style="min-width:0"><b style="display:block">${i + 1}. ${esc(v.t)}</b><small class="muted" style="white-space:normal">${can || is ? esc(v.note || '') : due && i && done[lessonKey(g.list[i - 1])] ? 'Opens ' + inDate(due) : 'After the one before'}</small></span>${(can || is) && v.iid && v.kind !== 'link' ? `<button class="btn sm ghost" data-act="libOpen" data-id="${v.iid}">Open</button>` : v.url && (can || is) ? `<a class="btn sm ghost" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" ${v.iid ? `data-act="libSeen" data-id="${v.iid}"` : ''}>Open</a>` : '<span></span>'}</div>`;
     })
     .join('')}</section>`;
 }
-A.lessonDone = ({ k }) => {
+A.lessonDone = ({ k, iid }) => {
   P.lessons = { ...(P.lessons || {}) };
   if (P.lessons[k]) delete P.lessons[k];
   else P.lessons[k] = today();
+  if (iid) libMark(iid, !!P.lessons[k]);
   saveProfile();
   lastPub = 0;
   cgPublish(); // the coach sees how far along the course is, not when or what else was opened
@@ -477,7 +478,7 @@ A.lessonDone = ({ k }) => {
 };
 /* how far a client is through each course, to send with the copy: { course name: [done, of] } */
 function lessonCounts() {
-  const all = ((P.co || {}).vault || {}).list || [],
+  const all = libMine().map(libAsLesson),
     out = {};
   for (const v of all)
     if (COURSE_RE.test(v.f || '')) {

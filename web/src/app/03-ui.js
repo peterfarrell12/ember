@@ -192,6 +192,21 @@ function render() {
   $('#chipYou').classList.toggle('on', S.tab === 'you');
   applyTheme();
   const cols = meDesk();
+  // a box being typed in on the page keeps its place when the page is drawn again under it
+  const at = /** @type {HTMLInputElement} */ (document.activeElement),
+    typing = at && at.id && m.contains(at) && /^(INPUT|TEXTAREA)$/.test(at.tagName) ? at.id : '';
+  let caret = null;
+  try {
+    if (typing) caret = [at.selectionStart, at.selectionEnd];
+  } catch (e) {}
+  setTimeout(() => {
+    const again = typing && /** @type {HTMLInputElement} */ (document.getElementById(typing));
+    if (!again || again === document.activeElement || sheets.length) return;
+    again.focus({ preventScroll: true });
+    try {
+      if (caret && caret[0] != null) again.setSelectionRange(caret[0], caret[1]);
+    } catch (e) {}
+  }, 0);
   m.innerHTML =
     (cols ? '<div class="mw">' : '') +
     demoBanner() +

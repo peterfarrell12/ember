@@ -181,7 +181,7 @@ function renderChat(stick) {
     day = dk;
     return (
       sep +
-      `<div class="bub ${m.f === mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${m.id}" title="${hm(m.ts)}">${m.ref ? (m.ref.k === 'msg' ? `<small class="bub-q">${esc(m.ref.n || 'A message')}</small>` : `<small class="bub-ref">${esc(refWords(m.ref, CH.side === 'me'))}</small>`) : ''}<p>${esc(m.t)}</p>${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
+      `<div class="bub ${m.f === mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${m.id}" title="${hm(m.ts)}">${m.ref ? (m.ref.k === 'msg' ? `<small class="bub-q">${esc(m.ref.n || 'A message')}</small>` : m.ref.k === 'item' || m.ref.k === 'cast' ? '' : `<small class="bub-ref">${esc(refWords(m.ref, CH.side === 'me'))}</small>`) : ''}<p>${esc(m.t)}</p>${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
     );
   });
   // under the last message, when it is yours and it went between two accounts: sent, then seen

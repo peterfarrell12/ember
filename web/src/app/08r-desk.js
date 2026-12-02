@@ -708,13 +708,14 @@ const CK_GO = [
   ['inbox', 'Check-ins', 'edit'],
   ['msgs', 'Messages', 'chat'],
   ['library', 'Library', 'book'],
+  ['vault', 'Vault', 'db'],
+  ['casts', 'Broadcasts', 'send'],
   ['feed', 'Activity', 'pulse'],
 ];
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
   ['cgInvite', 'Invite a client', 'link'],
-  ['coAll', 'Message everyone', 'send'],
   ['cfForms', 'Forms', 'pen'],
   ['coVault', 'Vault', 'db'],
   ['coMenu', 'Recipes and menu', 'fork'],
@@ -758,10 +759,7 @@ function ckFind(q) {
   }
   if (!verb) {
     for (const [tab, l, icon] of CK_GO)
-      if (
-        (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || (tab !== 'inbox' && tab !== 'msgs') || tab === 'msgs')
-      )
+      if ((!s || l.toLowerCase().includes(s)) && (coachingOn() || !['inbox', 'vault', 'casts'].includes(tab)))
         out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
     for (const [act, l, icon] of CK_DO)
       if (

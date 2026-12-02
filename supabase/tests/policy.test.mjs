@@ -937,6 +937,57 @@ try {
     },
   );
   await check(
+    "the library: kept by the coach, given to a client only when sent to them or to everyone, and what comes back is opened and finished",
+    async () => {
+      const [one, all] = await ca.itemsAdd([
+        { kind: "guide", title: "For one", body: { text: "# Hello" }, folder: "", pos: 1, to_all: false },
+        { kind: "link", title: "For all", body: { url: "https://example.test/a", note: "" }, folder: "Start", pos: 2, to_all: true },
+      ]);
+      // a client reads neither table, and is given only what goes to everyone until something is sent to them
+      assert.deepEqual((await b.client.from("coach_items").select("id")).data, []);
+      assert.deepEqual((await b.client.from("coach_item_sends").select("item_id")).data, []);
+      assert.deepEqual((await cb.libraryFor(linkId)).map((i) => i.title), ["For all"]);
+      await assert.rejects(cb.itemMark(one.id, linkId), "nothing to open that was not sent");
+      assert.equal(await ca.itemSend(one.id, [linkId]), 1);
+      const mine = await cb.libraryFor(linkId);
+      assert.deepEqual(mine.map((i) => [i.title, i.kind, i.opened, i.done]), [["For one", "guide", false, false], ["For all", "link", false, false]]);
+      assert.deepEqual(mine[0].body, { text: "# Hello" });
+      // opened, then finished, then not finished after all; the coach sees those and no more
+      await cb.itemMark(one.id, linkId);
+      await cb.itemMark(all.id, linkId, true);
+      let sends = await ca.itemSends();
+      const row = (id) => sends.find((x) => x.item_id === id);
+      assert.ok(row(one.id).direct && row(one.id).opened_at && !row(one.id).done_at);
+      assert.ok(row(all.id).direct === false && row(all.id).opened_at && row(all.id).done_at, "a row is made when something for everyone is opened");
+      await cb.itemMark(all.id, linkId, false);
+      sends = await ca.itemSends();
+      assert.equal(row(all.id).done_at, null);
+      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "opened_at", "sent_at"]);
+      // nobody else: not another coach's item, not another coach's client, not by hand
+      const o = await person("lib-o");
+      const co2 = coachingApi(o.client, o.id);
+      assert.deepEqual(await co2.items(), []);
+      await assert.rejects(co2.itemSend(one.id, [linkId]));
+      await assert.rejects(co2.libraryFor(linkId).then((r) => (r && r.length ? r : Promise.reject(new Error("nothing")))));
+      await assert.rejects(co2.itemMark(all.id, linkId));
+      const [theirs] = await co2.itemsAdd([{ kind: "link", title: "Theirs", body: {}, folder: "", pos: 1, to_all: false }]);
+      assert.equal(await co2.itemSend(theirs.id, [linkId]), 0, "an item goes only to the coach's own clients");
+      assert.ok((await b.client.from("coach_item_sends").insert({ item_id: one.id, link_id: linkId })).error, "a client cannot send themselves anything");
+      assert.ok((await a.client.from("coach_item_sends").update({ opened_at: new Date().toISOString() }).eq("item_id", one.id)).error, "the coach cannot write what came back");
+      assert.ok((await a.client.from("coach_items").insert({ kind: "video", title: "x", body: {} })).error, "only the kinds Ember knows");
+      // taking it back, and deleting, removes it for the client
+      await ca.itemUnsend(one.id, [linkId]);
+      assert.deepEqual((await cb.libraryFor(linkId)).map((i) => i.title), ["For all"]);
+      await ca.itemsDel([one.id, all.id]);
+      assert.deepEqual(await cb.libraryFor(linkId), []);
+      await co2.itemsDel([theirs.id]);
+      // a message for later can carry its mark
+      await ca.sendLater(linkId, "Later, to a group", new Date(Date.now() + 60000).toISOString(), { k: "cast", g: 1 });
+      const [w] = await ca.outbox();
+      await ca.outboxCancel(w.id);
+    },
+  );
+  await check(
     "a third person sees no link, status, assignment or message, and cannot post into the conversation",
     async () => {
       const c = await person("coach-c");

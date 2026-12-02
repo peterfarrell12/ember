@@ -582,6 +582,8 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
       await shot(a, "coach-library", true);
+      // the vault has a page of its own; its links can still be typed as a list
+      await a.click('[data-act="tab"][data-tab="vault"]');
       await a.click('[data-act="coVault"]');
       await a.fill(
         "#vtT",
@@ -605,6 +607,12 @@ try {
         .data.vault.list;
       assert.equal(vault[0].url, "https://example.com/night-out");
       assert.doesNotMatch(vault[1].url, /^javascript/i);
+      await until("the same three kept once in the library, for everyone", async () => {
+        const { data } = await admin.from("coach_items").select("kind, to_all, folder").eq("coach_id", people[0]);
+        return data.length === 3 && data.every((i) => i.kind === "link" && i.to_all);
+      });
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="library"]');
       // recipes and a menu of the week from the coach's own recipe book (a recipe put there for the test)
       await closeSheets(a);
       await admin.from("user_docs").upsert({
@@ -635,7 +643,8 @@ try {
       await set("recipes", (r) => r.list.length === 1 && r.list[0].per.p === 51.9 && r.list[0].per.c === 56);
       // one note to every client, each in their own conversation
       await a.click('[data-act="coAll"]');
-      assert.match(await text(a, ".sheet >> nth=-1"), /Goes to 1 client, each in their own conversation with you/);
+      await a.waitForSelector("#caT");
+      assert.match(await text(a, "#castNew"), /Who gets it \| Everyone[\s\S]*Send to 1/);
       await a.fill("#caT", "No sessions on Monday.");
       await a.click("#caGo");
       await until("the note on the server", async () => {
@@ -1779,6 +1788,7 @@ try {
       };
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="tab"][data-tab="vault"]');
       await a.click('[data-act="coVault"]');
       await a.fill("#vtT", "# Course: Basics\nWhat a calorie is | example.com/one | Start here\nProtein | example.com/two | Then this\n# Extras\nA night out | example.com/night\n# Course: Sleep, one a day\nWind down | example.com/a | First\nLight | example.com/b | Second");
       await a.click('[data-act="coVaultSave"]');
@@ -2043,6 +2053,146 @@ try {
         !((await docs(people[3], "profile"))[0].data.plan.ev || []).some((e) => /^sl/.test(e.id)),
       );
       await closeSheets(d);
+    },
+  );
+  await step(
+    "the library: a guide written in Ember for one client, opened and told to the coach; a checklist finished; a broadcast that carries the guide, says it went to several, and can be sent later and taken back",
+    async () => {
+      const d = browser.contexts().pop().pages()[0];
+      const itemOf = async (title) => (await admin.from("coach_items").select("id, kind, to_all, title")).data.find((i) => i.title === title);
+      const sendOf = async (id) => (await admin.from("coach_item_sends").select("item_id, direct, opened_at, done_at")).data.find((x) => x.item_id === id);
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.waitForSelector('[data-act="libNew"]');
+      // a guide, written here, with what the client will see shown beside it; sent to Dee alone
+      await a.click('[data-act="libNew"]');
+      await a.click('.sheet [data-act="libNew"][data-kind="guide"]');
+      await a.fill("#liT", "Eating out");
+      await a.fill("#liB", "# The short version\nPick the protein first.\n\n- One starter or one dessert\n- Water between drinks\n\nMore at https://example.com/eating-out");
+      assert.match(
+        await text(a, "#liPrev"),
+        /Eating out \| The short version \| Pick the protein first\. \| One starter or one dessert \| Water between drinks \| More at example\.com\/eating-out/,
+      );
+      await shot(a, "coach-vault-editor", true);
+      await a.click('[data-act="libAud"]');
+      await a.click('#audBody [data-act="audAll"][data-v=""]');
+      await a.click('#audBody [data-act="audOne"]:has-text("Dee")');
+      await a.click('[data-act="audDone"]');
+      assert.equal(await a.innerText("#liAud"), "1 client");
+      await a.click("#liGo");
+      await until("the guide on the server, sent to Dee by name and not to everyone", async () => {
+        const it = await itemOf("Eating out");
+        const s = it && (await sendOf(it.id));
+        return !!(it && it.kind === "guide" && it.to_all === false && s && s.direct && !s.opened_at);
+      });
+      await a.waitForSelector('#libList .lib-i:has-text("Eating out")');
+      assert.match(await text(a, '#libList .lib-i:has-text("Eating out")'), /Eating out \| Guide \| 1 client \| Opened by 0 of 1/);
+      // a checklist for everyone
+      await a.click('[data-act="libNew"]');
+      await a.click('.sheet [data-act="libNew"][data-kind="list"]');
+      await a.fill("#liT", "Before your first session");
+      await a.fill("#liL", "Fill in the consultation form\nBook your first call");
+      await a.click("#liGo");
+      await a.waitForSelector('#libList .lib-i:has-text("Before your first session")');
+      await shot(a, "coach-vault", true);
+      // the client: both are in their library, marked new. Opening the guide tells the coach, and nothing else does
+      await closeSheets(d);
+      await d.reload();
+      await d.waitForSelector("#brandTag[data-act]", { timeout: 25000 });
+      await d.click("#brandTag");
+      await d.waitForSelector('#cgLib [data-act="libOpen"]:has-text("Eating out")', { timeout: 20000 });
+      assert.match(await text(d, '#cgLib [data-act="libOpen"]:has-text("Eating out")'), /Eating out\s+New/);
+      await d.click('#cgLib [data-act="libOpen"]:has-text("Eating out")');
+      await d.waitForSelector(".sheet .guide");
+      assert.match(await text(d, ".sheet >> nth=-1"), /Eating out[\s\S]*The short version \| Pick the protein first\.[\s\S]*General guidance, not medical advice/);
+      assert.equal(await d.getAttribute(".sheet .guide a", "href"), "https://example.com/eating-out");
+      await shot(d, "client-guide");
+      await d.keyboard.press("Escape");
+      await until("the guide marked opened, and not finished", async () => {
+        const s = await sendOf((await itemOf("Eating out")).id);
+        return !!(s && s.opened_at && !s.done_at);
+      });
+      // a checklist is finished when every line is ticked
+      await d.click('#cgLib [data-act="libOpen"]:has-text("Before your first session")');
+      await d.click("#libOpenB .chk >> nth=0");
+      await d.click("#libOpenB .chk >> nth=1");
+      await until("the checklist marked finished", async () => {
+        const s = await sendOf((await itemOf("Before your first session")).id);
+        return !!(s && s.done_at && s.direct === false);
+      });
+      await d.keyboard.press("Escape");
+      await closeSheets(d);
+      // the coach sees who has opened what, and who has finished
+      await a.reload();
+      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.waitForSelector('#libList .lib-i:has-text("Eating out")', { timeout: 20000 });
+      assert.match(await text(a, '#libList .lib-i:has-text("Eating out")'), /Opened by 1 of 1/);
+      await a.click('#libList .lib-i:has-text("Before your first session")');
+      await a.waitForSelector("#liWho");
+      assert.match(await text(a, "#liWho"), /Dee \| Finished/);
+      await closeSheets(a);
+      // a broadcast to everyone that carries the checklist: each client's name in it, a card to open, and a line
+      // that says it went to several
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="coAll"]');
+      await a.waitForSelector("#caT");
+      await a.fill("#caT", "Morning {name}, one to tick off before the weekend.");
+      await a.selectOption("#caI", { label: "Before your first session" });
+      assert.match(await text(a, "#castNew"), /Who gets it \| Everyone[\s\S]*As \w+ will see it \| Morning \w+, one to tick off before the weekend\. \| Sent to several clients[\s\S]*Send to 2/);
+      // the guide went to Dee alone, so it cannot ride on a message to everyone
+      assert.equal(await a.locator('#caI option:has-text("Eating out")').count(), 0);
+      await shot(a, "coach-broadcast", true);
+      assert.equal(await a.inputValue("#caT"), "Morning {name}, one to tick off before the weekend.", "what was typed is kept when the page is drawn again");
+      assert.equal(await a.locator("#caI option:checked").innerText(), "Before your first session");
+      await a.click("#caGo");
+      await until("the broadcast on the server, saying what it carries and that it went to a group", async () => {
+        const { data } = await admin.from("coach_messages").select("ref").eq("body", "Morning Dee, one to tick off before the weekend.");
+        return data.length === 1 && data[0].ref.k === "item" && data[0].ref.g === 1 && data[0].ref.n === "Before your first session";
+      });
+      await a.waitForSelector("#castLog");
+      assert.match(await text(a, "#castLog"), /Morning \{name\}, one to tick off before the weekend\. \| Seen by 0 of 2[\s\S]*2 clients · with Before your first session/);
+      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
+      await d.waitForSelector("#msgFab:not(.hide):not(.tuck)");
+      await d.click("#msgFab");
+      await d.waitForSelector('#chBody .bub-card:has-text("Before your first session")', { timeout: 20000 });
+      assert.match(await text(d, "#chBody .bub:has(.bub-card)"), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
+      await shot(d, "client-broadcast");
+      await d.click("#chBody .bub-card");
+      await d.waitForSelector("#libOpenB .chk");
+      await closeSheets(d);
+      // to one client it is an ordinary message, and does not say otherwise
+      await a.fill("#caT", "Just for you, {name}.");
+      await a.click('[data-act="castAud"]');
+      await a.click('#audBody [data-act="audAll"][data-v=""]');
+      await a.click('#audBody [data-act="audOne"]:has-text("Dee")');
+      await a.click('[data-act="audDone"]');
+      assert.doesNotMatch(await text(a, "#castNew"), /Sent to several clients/);
+      await a.click("#caGo");
+      await until("a message to one client carries no group mark", async () => {
+        const { data } = await admin.from("coach_messages").select("ref").eq("body", "Just for you, Dee.");
+        return data.length === 1 && data[0].ref === null;
+      });
+      // written now, sent later to everyone, and taken back before anyone gets it
+      await a.click('[data-act="castAud"]');
+      await a.click('#audBody [data-act="audAll"][data-v="1"]');
+      await a.click('[data-act="audDone"]');
+      await a.fill("#caT", "See you on Friday.");
+      await a.click('[data-seg="castWhen"] [data-val="later"]');
+      await a.waitForSelector("#caAt");
+      assert.equal(await a.inputValue("#caT"), "See you on Friday.");
+      await a.click("#caGo");
+      await until("lined up for both with its mark, and not in any conversation", async () => {
+        const box = (await admin.from("coach_outbox").select("body, ref")).data;
+        const sent = (await admin.from("coach_messages").select("id").eq("body", "See you on Friday.")).data;
+        return box.length === 2 && box.every((o) => o.body === "See you on Friday." && o.ref.g === 1) && sent.length === 0;
+      });
+      await a.click('#castLog [data-act="castOpen"] >> nth=0');
+      await a.click('[data-act="castCancel"]');
+      await until("taken back", async () => (await admin.from("coach_outbox").select("id")).data.length === 0);
+      await a.click('nav.tabs [data-tab="clients"]');
     },
   );
   await step(

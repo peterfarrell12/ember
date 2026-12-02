@@ -213,6 +213,29 @@ Reply with only JSON: {"text": the message}
 Client: ${v.name}. Goal: ${v.p1}. Sessions in the last 7 days: ${v.p2} of ${v.p3} planned on "${v.p4}". Food logged ${v.p5} of 7 days, averaging ${v.p6} kcal against ${v.p7}. Weight trend ${v.p8} kg. Recovery score ${v.p9}. Flags: ${v.p10}.
 Recent messages, oldest first:\n${v.p11}`,
   },
+  // A guide for a coach's library, from their title and outline. The coach edits it before any client sees it.
+  guide_draft: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    vars: ['title', 'outline', 'tone'],
+    build: v =>
+      `You help a fitness and nutrition coach write a short guide for their clients. Write it in plain words a client can act on, 150 to 350 words. Use this format only: a line starting "# " for each heading, a line starting "- " for each point, and plain lines for sentences. No other markup, no emoji. It is general guidance: do not diagnose, do not promise results, do not name calorie numbers for an individual, and say to check with a doctor where a health condition might matter. Follow the coach's outline where they gave one and add nothing they would have to verify, such as statistics or study results.${v.tone}
+Reply with only JSON: {"text": the guide}
+Title: ${v.title}
+The coach's outline or notes: ${v.outline}`,
+  },
+  // One message for a group of a coach's clients. Only the coach's own few words are sent here, never a client's data.
+  cast_draft: {
+    tier: 'default',
+    json: true,
+    feature: 'coach',
+    vars: ['about', 'tone'],
+    build: v =>
+      `You help a coach write one message that goes to several of their clients at once. Write two to four sentences from what the coach says it is about. Start with "{name}" where a first name reads naturally, written exactly like that with the curly brackets: it is filled in for each client. Warm, direct, no emoji, no promises of results, and nothing the coach did not say.${v.tone}
+Reply with only JSON: {"text": the message}
+What it is about: ${v.about}`,
+  },
   // The coach's day in a few lines, from what their clients share. It prepares; the coach decides and sends.
   coach_brief: {
     tier: 'default',

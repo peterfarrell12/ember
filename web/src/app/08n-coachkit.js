@@ -744,59 +744,28 @@ function vaultText(list) {
   }
   return out.join('\n');
 }
-/* what a client sees: their own items first, then the vault by folder */
-function vaultHtml(co) {
-  const row = v =>
-      v.url
-        ? `<a class="entry" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit"><span class="n">${esc(v.t)}</span><span class="k">${ic('chev-r')}</span><span class="s" style="white-space:normal">${esc(v.note || '')}</span></a>`
-        : `<div class="entry" style="cursor:default"><span class="n">${esc(v.t)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(v.note || '')}</span></div>`,
-    box = list => `<section class="card" style="padding:4px 14px">${list.map(row).join('')}</section>`,
-    mine = (co.extras && co.extras.list) || [],
-    all = (co.vault && co.vault.list) || [];
-  if (!mine.length && !all.length) return '';
-  const folders = [];
-  for (const v of all) {
-    const f = v.f || '';
-    let g = folders.find(x => x.f === f);
-    if (!g) folders.push((g = { f, list: [] }));
-    g.list.push(v);
-  }
-  return (
-    (mine.length ? `<div class="grp">Just for you</div>${box(mine)}` : '') +
-    folders
-      .map((g, i) =>
-        COURSE_RE.test(g.f)
-          ? courseHtml(g)
-          : `<div class="grp">${esc(g.f || (i || mine.length ? (folders.length > 1 ? 'More in the vault' : 'Vault') : 'Vault'))}</div>${box(g.list)}`,
-      )
-      .join('')
-  );
-}
-A.coVault = () => {
-  const cur = (CO.vault && CO.vault.list) || [];
+A.coVault = async () => {
+  if (!libOn()) return toast('The vault works between real accounts, signed in.');
+  if (LIB.items === null) await libLoad();
+  while (LIB.busy) await sleep(120); // the page may already be opening the library: the list is drawn from what it finds
+  if (LIB.items === null) return toast('Your vault did not load. Check your connection and try again.');
   openSheet(
-    `${sh('Your vault')}<div class="sheet-b"><p class="small">Guides, videos and files your clients can open any time: how to handle a night out, what a calorie is. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder. Call a folder "Course: ..." and its lines become lessons your clients do in order, and you see how far along each one is. End the name with ", one a day" or ", one a week" and each lesson opens that long after the one before is done.</p>
-    <label class="f">Items<textarea class="inp" id="vtT" rows="11" maxlength="6000" placeholder="# Start here&#10;Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(vaultText(cur))}</textarea></label>
-    <p class="tiny muted">Every client you have, and each new one, sees these in their Coach space. Videos and files stay where you host them; Ember keeps the link.</p></div><div class="sheet-f"><button class="btn" data-act="coVaultSave">Save and share</button></div>`,
+    `${sh('Your links, as a list')}<div class="sheet-b"><p class="small">A quick way to add, reorder or remove many links at once. One on each line: title | link | a line about it. Start a line with # to begin a folder: everything under it goes in that folder. Call a folder "Course: ..." and its lines become lessons your clients do in order, and you see how far along each one is. End the name with ", one a day" or ", one a week" and each lesson opens that long after the one before is done.</p>
+    <label class="f">Links<textarea class="inp" id="vtT" rows="11" maxlength="8000" placeholder="# Start here&#10;Managing a night out | https://… | Ten minutes, watch before the weekend">${esc(vaultText(libLegacy()))}</textarea></label>
+    <p class="tiny muted">These are the links every client gets. Guides, checklists and anything sent to only some clients are not on this list and are not changed by it. A line taken off the list is removed for your clients too.</p></div><div class="sheet-f"><button class="btn" data-act="coVaultSave" id="vtGo">Save and share</button></div>`,
     true,
   );
 };
 A.coVaultSave = async () => {
-  // a line beginning # names a folder; what follows belongs to it until the next one
-  let folder = '';
-  const list = [];
-  for (const line of ($('#vtT').value || '').split('\n')) {
-    const head = /^\s*#+\s*(.*)$/.exec(line);
-    if (head) {
-      folder = head[1].trim().slice(0, 40);
-      continue;
-    }
-    const v = vaultItem(line);
-    if (v && list.length < 60) list.push(folder ? { ...v, f: folder } : v);
+  const go = $('#vtGo');
+  go.disabled = true;
+  try {
+    await libFromText($('#vtT').value || '');
+  } catch (e) {
+    go.disabled = false;
+    return toast(cgWhy(e));
   }
-  CO.vault = { list };
-  saveCO();
-  const n = await cgSendAll('vault', CO.vault);
+  const n = libClients().length;
   closeSheet();
   render();
   toast(`Saved${n ? ' and shared with ' + n + ' client' + (n === 1 ? '' : 's') : ''}.`);
@@ -868,40 +837,10 @@ A.coMenuSave = async () => {
 /* the coach's own shelf, on the Clients screen */
 function cgKitCard() {
   if (!coachingOn()) return '';
-  const v = ((CO.vault && CO.vault.list) || []).length,
+  const v = (LIB.items || (CO.vault && CO.vault.list) || []).length,
     r = ((CO.recipes && CO.recipes.list) || []).length;
-  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="coVault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides and videos'}</small></span></button></div><div class="two"><button class="act" data-act="coMenu">${ic('fork')}<span>Recipes and menu<small>${r ? r + ' shared' : 'From your recipe book'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Message everyone<small>One note to each client</small></span></button></div>${payKitTile()}`;
+  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="coMenu">${ic('fork')}<span>Recipes and menu<small>${r ? r + ' shared' : 'From your recipe book'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div>${payKitTile()}`;
 }
-
-/* one message to every client: each gets it in their own conversation, and replies come back there */
-A.coAll = () => {
-  const n = activeLinks().filter(l => l.status === 'active').length;
-  if (!n) return toast('You have no clients sharing with you yet.');
-  openSheet(
-    `${sh('Message everyone')}<div class="sheet-b"><label class="f">Your message<textarea class="inp" id="caT" rows="5" maxlength="2000" autocapitalize="sentences" placeholder="No sessions on the bank holiday Monday. Back as normal on Tuesday."></textarea></label><p class="tiny muted">Goes to ${n} client${n === 1 ? '' : 's'}, each in their own conversation with you. Nobody sees who else received it.</p></div><div class="sheet-f"><button class="btn ember" data-act="coAllGo" id="caGo">Send to ${n}</button></div>`,
-    true,
-  );
-};
-A.coAllGo = async () => {
-  const text = ($('#caT').value || '').trim();
-  if (text.length < 2) return toast('Write the message first.');
-  const go = $('#caGo'),
-    api = await cgApi();
-  go.disabled = true;
-  let sent = 0;
-  for (const l of activeLinks().filter(x => x.status === 'active'))
-    try {
-      await api.send(l.id, text);
-      sent++;
-    } catch (e) {}
-  await cgMsgs();
-  closeSheet();
-  toast(
-    sent
-      ? `Sent to ${sent} client${sent === 1 ? '' : 's'}.`
-      : 'That did not send. Check your connection and try again.',
-  );
-};
 
 /* ================= the client's side: the Coach space ================= */
 /* the daily step target a coach has set, if there is one */
@@ -1099,7 +1038,7 @@ function coachSpaceHtml() {
     out.push(
       `<div class="grp">Recipes from ${who}</div><section class="card" style="padding:4px 14px">${co.recipes.list.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(r.n)}</span><span class="k">${fmt(r.per.k)}</span>${S.recipes['co' + r.id] ? '<span class="pill good">Saved</span>' : `<button class="btn sm ghost" data-act="coRecipeKeep" data-id="${r.id}">Save</button>`}<span class="s">kcal a serving · ${r.per.p} g protein · makes ${r.sv}</span></div>`).join('')}</section>`,
     );
-  out.push(vaultHtml(co));
+  out.push(libClientHtml(co));
   out.push(
     `<div class="grp">You and ${who}</div><button class="btn ghost" data-act="measSheet">${ic('scale')} Measurements</button><button class="btn ghost" data-act="myCoach">${ic('lock')} What ${who} can see</button>`,
   );

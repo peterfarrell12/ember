@@ -51,12 +51,15 @@ const HIST_BY_AREA = {
 export const photoOk = v =>
   typeof v === 'string' && v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 export function msgRef(ref) {
-  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg'].includes(String(ref.k)) ? String(ref.k) : 'day';
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast'].includes(String(ref.k))
+    ? String(ref.k)
+    : 'day';
   return {
     k,
     d: /^\d{4}-\d\d-\d\d$/.test(String(ref.d || '')) ? String(ref.d) : '',
     id: String(ref.id || '').slice(0, 60),
     n: String(ref.n || '').slice(0, 80),
+    ...(ref.g ? { g: 1 } : {}), // sent to several clients at once, and said to be
   };
 }
 const pick = (from, keys) => {
@@ -491,8 +494,10 @@ export function coachingApi(client, userId) {
       if (error) fail(error);
     },
     /** Coach: a message written now and delivered at `at` (an ISO time within three months). */
-    async sendLater(linkId, body, at) {
-      const { error } = await client.from('coach_outbox').insert({ link_id: linkId, body, send_at: at });
+    async sendLater(linkId, body, at, ref = null) {
+      const { error } = await client
+        .from('coach_outbox')
+        .insert({ link_id: linkId, body, send_at: at, ...(ref ? { ref: msgRef(ref) } : {}) });
       if (error) fail(error);
     },
     /** Coach: their messages still waiting for their time, soonest first. */
@@ -528,6 +533,53 @@ export function coachingApi(client, userId) {
       }
       return out;
     },
+    /* ----- the library: guides, links and checklists kept once, and who each was sent to ----- */
+    /** Coach: every item they keep, in order. */
+    async items() {
+      const { data, error } = await client
+        .from('coach_items')
+        .select('id, kind, title, body, folder, pos, to_all, pinned')
+        .order('pos')
+        .order('created_at')
+        .limit(400);
+      if (error) fail(error);
+      return data;
+    },
+    /** Coach: add items. Returns them with their ids. */
+    async itemsAdd(rows) {
+      const { data, error } = await client
+        .from('coach_items')
+        .insert(rows)
+        .select('id, kind, title, body, folder, pos, to_all, pinned');
+      if (error) fail(error);
+      return data;
+    },
+    async itemSet(id, patch) {
+      const { error } = await client.from('coach_items').update(patch).eq('id', id);
+      if (error) fail(error);
+    },
+    async itemsDel(ids) {
+      const { error } = await client.from('coach_items').delete().in('id', ids);
+      if (error) fail(error);
+    },
+    /** Coach: who each of their items went to, and what came back: [{ item_id, link_id, direct, opened_at, done_at }]. */
+    async itemSends() {
+      const { data, error } = await client
+        .from('coach_item_sends')
+        .select('item_id, link_id, direct, sent_at, opened_at, done_at')
+        .limit(5000);
+      if (error) fail(error);
+      return data;
+    },
+    itemSend: (itemId, linkIds) => rpc('coach_item_send', { p_item: itemId, p_links: linkIds }),
+    async itemUnsend(itemId, linkIds) {
+      const { error } = await client.from('coach_item_sends').delete().eq('item_id', itemId).in('link_id', linkIds);
+      if (error) fail(error);
+    },
+    /** Client: what their coach has sent them or everyone: [{ id, kind, title, body, folder, pinned, opened, done }]. */
+    libraryFor: linkId => rpc('coach_library_for', { p_link: linkId }),
+    /** Client: an item was opened; `done` true or false also says whether it is finished. */
+    itemMark: (itemId, linkId, done = null) => rpc('coach_item_mark', { p_item: itemId, p_link: linkId, p_done: done }),
     /* ----- times for a call ----- */
     /** Coach: the times they have put up, from yesterday on, with the link that took each. */
     async slots() {
