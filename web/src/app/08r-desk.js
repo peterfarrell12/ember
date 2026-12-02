@@ -732,6 +732,7 @@ const CK_DO = [
   ['exLibrary', 'Exercise library', 'search'],
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
+  ['bell', 'Notifications', 'bell'],
   ['coLeads', 'Leads', 'users'],
   ['coSlots', 'Times you are free for calls', 'clock'],
   ['coExport', 'Export your work', 'book'],
@@ -770,12 +771,14 @@ function ckFind(q) {
   if (!verb) {
     for (const [tab, l, icon] of CK_GO)
       if (
+        !(tab === 'feed' && guided()) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes'].includes(tab))
       )
         out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
     for (const [act, l, icon] of CK_DO)
       if (
+        (act !== 'bell' || guided()) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots)$/.test(act))
       )
@@ -926,6 +929,7 @@ document.addEventListener(
     if (Date.now() - ckG < 1200) {
       ckG = 0;
       const tab = { d: 'home', c: 'clients', i: 'inbox', m: 'msgs', l: 'library', a: 'feed' }[k.toLowerCase()];
+      if (tab === 'feed' && guided()) return void A.bell();
       if (tab && (tab !== 'inbox' || coachingOn())) {
         closeAll();
         A.tab({ tab });

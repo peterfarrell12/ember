@@ -365,6 +365,72 @@ try {
     await shot(pg, 'desk-settings');
   });
 
+  await step(
+    'Activity is a bell in the header: its count, a panel of what is new, and it clears once opened',
+    async () => {
+      await pg.click('.sb-i[data-tab="home"]');
+      assert.equal(await pg.locator('.sb-i[data-tab="feed"]').count(), 0, 'no Activity in the side bar');
+      const n = Number(await pg.innerText('#chipBell .tab-n'));
+      assert.ok(n > 0, 'the sample clients bring something to look at');
+      assert.match(await pg.getAttribute('#chipBell', 'aria-label'), new RegExp('Notifications, ' + n + ' new'));
+      await pg.click('#chipBell');
+      await pg.waitForSelector('.bellp');
+      const t = await text(pg, '.bellp');
+      assert.match(t, /^Notifications \| Mark all as read \| New \|/);
+      assert.match(t, /Sent their check-in/);
+      assert.match(t, /Sample/);
+      assert.match(t, /Messages have their own count/);
+      assert.equal(await pg.locator('.bellp .bell-r.new').count(), n);
+      // opened, the count is gone; what was new stays under New until the panel closes
+      assert.equal(
+        await pg.locator('#chipBell .tab-n').count(),
+        0,
+        'the count clears: ' + (await pg.innerHTML('#chipBell')),
+      );
+      await shot(pg, 'desk-bell');
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      await shot(pg, 'desk-bell-1440');
+      await pg.setViewportSize({ width: 1280, height: 900 });
+      await pg.emulateMedia({ colorScheme: 'dark' });
+      await shot(pg, 'desk-bell-dark');
+      await pg.emulateMedia({ colorScheme: 'light' });
+      await pg.click('[data-act="bellRead"]');
+      assert.equal(await pg.locator('.bellp .bell-r.new').count(), 0, 'marked as read');
+      await pg.keyboard.press('Escape');
+      assert.equal(await pg.locator('.bellp').count(), 0, 'closed by Escape');
+      // a check-in in the bell opens it in review
+      await pg.click('#chipBell');
+      await pg.click('.bellp .bell-r:has-text("Sent their check-in") >> nth=0');
+      await pg.waitForSelector('.sheet [data-act="rvGo"], .sheet .rv-nav, .sheet:has-text("check-in")');
+      await pg.keyboard.press('Escape');
+      // the dashboard's All activity and the command bar open it too
+      await pg.click('.sb-i[data-tab="home"]');
+      await pg.click('#cdAct [data-act="bell"]');
+      await pg.waitForSelector('.bellp');
+      await pg.mouse.click(640, 600);
+      assert.equal(await pg.locator('.bellp').count(), 0, 'closed by a click outside');
+    },
+  );
+
+  await step('on a phone the bell opens as a sheet', async () => {
+    const ph = await coach(390, 844);
+    assert.ok(Number(await ph.innerText('#chipBell .tab-n')) > 0);
+    assert.equal(await ph.locator('[data-act="tab"][data-tab="feed"]').count(), 0);
+    await ph.click('#chipBell');
+    await ph.waitForSelector('.sheet #bellBody .bell-r');
+    await ph.waitForTimeout(400); // the sheet has risen
+    assert.match(await text(ph, '.sheet'), /Notifications[\s\S]*\d+ new \| Mark all as read \| New/);
+    await shot(ph, 'phone-bell');
+    await ph.emulateMedia({ colorScheme: 'dark' });
+    await shot(ph, 'phone-bell-dark');
+    await ph.setViewportSize({ width: 320, height: 700 });
+    await shot(ph, 'phone-bell-320');
+    await ph.click('.sheet [data-act="close"]');
+    await shot(ph, 'phone-head-320');
+    assert.equal(await ph.locator('#chipBell .tab-n').count(), 0);
+    await ph.context().close();
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

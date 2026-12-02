@@ -472,6 +472,7 @@ function renderChrome() {
   $('#brandTag').style.borderColor = '';
   for (const k of ['data-act', 'role', 'tabindex', 'aria-label']) $('#brandTag').removeAttribute(k);
   cgBrandTag();
+  bellChip();
   const tab = (t, i, l) =>
     `<button class="tab" data-act="tab" data-tab="${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
   $('nav.tabs').innerHTML = wide
@@ -538,7 +539,7 @@ function coClients() {
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
   ${coAgendaCard()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button>${guided() ? `<button class="link" data-act="tab" data-tab="feed">Activity</button>` : ''}<button class="link" data-act="coHeat">The fortnight</button>${guided() ? `<button class="link" data-act="tab" data-tab="settings">Settings</button>` : ''}<button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="coHeat">The fortnight</button>${guided() ? `<button class="link" data-act="tab" data-tab="settings">Settings</button>` : ''}<button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
