@@ -355,6 +355,7 @@ function viewMore() {
         Store.mode === 'cloud' ? 'Saved to your account' : 'Saved on this device only',
       ),
       roadmapOn() ? row('roadmap', 'flag', 'What should Ember build next?', 'Vote, or suggest something') : '',
+      feedbackOn() ? row('feedback', 'chat', 'Send feedback', 'A problem, an idea, or what you like') : '',
       `<div class="navrow" style="cursor:default"><span class="ni">${ic('moon')}</span><span class="grow"><b>Appearance</b><div style="margin-top:8px">${segHtml(
         'theme',
         [

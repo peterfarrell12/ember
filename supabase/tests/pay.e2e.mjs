@@ -180,6 +180,17 @@ async function wire(ctx) {
 
 const people = [];
 const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox"] });
+// the question about sharing usage (usage.e2e.mjs checks it) is marked as asked, so it does not cover these screens
+const quietContext = async (o) => {
+  const ctx = await browser.newContext(o);
+  await ctx.addInitScript(() => {
+    // once per tab, so a device the app has wiped (signing out, deleting the account) stays wiped
+    if (sessionStorage.getItem("quiet")) return;
+    sessionStorage.setItem("quiet", "1");
+    localStorage.setItem("ember:usage:asked", "1");
+  });
+  return ctx;
+};
 const errs = [];
 const clear = async (pg) => {
   for (let i = 0; i < 6; i++) {
@@ -198,7 +209,7 @@ const closeSheets = async (pg) => {
 async function signIn(tag, email, { native = false } = {}) {
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: APP } });
   if (link.error) throw link.error;
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: native ? ["notifications"] : [] });
+  const ctx = await quietContext({ viewport: { width: 390, height: 844 }, permissions: native ? ["notifications"] : [] });
   if (native)
     await ctx.addInitScript(() => {
       const cap = {};

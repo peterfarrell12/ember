@@ -21,7 +21,7 @@
    run is as it was (targets, then "You are set"). A test of the first run itself asks for it with the
    localStorage key ember:guided. */
 const guided = () => Store.durable || !!LS.get('ember:guided');
-/** @type {{ v?: string, at?: string, health?: boolean, ai?: boolean, aiAt?: string, mkt?: boolean, mktAt?: string } | null} */
+/** @type {{ v?: string, at?: string, health?: boolean, ai?: boolean, aiAt?: string, mkt?: boolean, mktAt?: string, use?: boolean, useAt?: string, useAsked?: number } | null} */
 let CONSENT = null;
 const OB = { rec: null, askRem: false, askHk: false, day1: false, time: '19:30' };
 const nowIso = () => new Date().toISOString();
@@ -428,23 +428,25 @@ function aiConsent(input) {
 function withAiConsent(sample) {
   const run = async (input, o) => {
     await aiConsent(input);
+    usageCount('ai_used');
     return sample(input, o);
   };
   run.json = async (input, o) => {
     await aiConsent(input);
+    usageCount('ai_used');
     return sample.json(input, o);
   };
   run.limits = () => sample.limits();
   return run;
 }
-/* the two choices under You, Your data */
+/* the choices under You, Your data */
 function consentRows() {
   if (!guided() || !CONSENT) return '';
   const ai = consentOf(CONSENT).ai === true,
     mkt = !!CONSENT.mkt;
   const row = (act, on, title, sub) =>
     `<div class="between"><span><b>${title}</b><small class="muted" style="display:block">${sub}</small></span><button class="btn sm ${on ? '' : 'ghost'}" data-act="${act}" aria-pressed="${on}" style="width:auto">${on ? 'On' : 'Off'}</button></div>`;
-  return `<div class="stack" id="consentRows" style="gap:10px">${row('aiToggle', ai, 'Ember AI', 'Photo, voice and chat features, processed by an outside AI service in the United States')}${row('mktToggle', mkt, 'Emails about Ember', 'News and tips now and then. Never needed to use the app')}</div>`;
+  return `<div class="stack" id="consentRows" style="gap:10px">${row('aiToggle', ai, 'Ember AI', 'Photo, voice and chat features, processed by an outside AI service in the United States')}${row('mktToggle', mkt, 'Emails about Ember', 'News and tips now and then. Never needed to use the app')}${Store.durable && authConfigured() ? row('useToggle', CONSENT.use === true, 'Share how you use Ember', USAGE_WHAT) : ''}</div>`;
 }
 const consentRedraw = () => {
   const el = $('#consentRows');

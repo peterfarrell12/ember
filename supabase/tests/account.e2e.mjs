@@ -97,6 +97,17 @@ const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--no-sandbox'],
 });
+// the question about sharing usage (usage.e2e.mjs checks it) is marked as asked, so it does not cover these screens
+const quietContext = async (o) => {
+  const ctx = await browser.newContext(o);
+  await ctx.addInitScript(() => {
+    // once per tab, so a device the app has wiped (signing out, deleting the account) stays wiped
+    if (sessionStorage.getItem('quiet')) return;
+    sessionStorage.setItem('quiet', '1');
+    localStorage.setItem('ember:usage:asked', '1');
+  });
+  return ctx;
+};
 const results = [];
 const step = async (name, run) => {
   if (process.env.TRACE) console.error('…', name);
@@ -117,7 +128,7 @@ const step = async (name, run) => {
 };
 try {
   const phone = { viewport: { width: 390, height: 844 } };
-  const a = await (await browser.newContext(phone)).newPage();
+  const a = await (await quietContext(phone)).newPage();
   const errs = [];
   a.on('pageerror', e => errs.push(String(e)));
   const setUp = async pg => {
@@ -280,7 +291,7 @@ try {
   );
   let b;
   await step('a second browser signed in as the same person sees the same diary, with no setup', async () => {
-    b = await (await browser.newContext(phone)).newPage();
+    b = await (await quietContext(phone)).newPage();
     b.on('pageerror', e => errs.push('second browser: ' + e));
     await b.goto(await link());
     await ready(b);
@@ -770,7 +781,7 @@ try {
   );
   await step('a device that already holds a diary is offered the move on first sign-in', async () => {
     // a diary made on the device before accounts existed (the device-only mode the tests and the prototype use)
-    const c = await (await browser.newContext(phone)).newPage();
+    const c = await (await quietContext(phone)).newPage();
     await c.goto(APP);
     // ember:guided gives it the same first run as an account, so the diary carries its health consent with it
     await c.evaluate(() => {
@@ -823,7 +834,7 @@ try {
     assert.ok(r.length >= 2, 'the rows are still there');
   });
   // ---- an email and a password
-  const d = await (await browser.newContext(phone)).newPage();
+  const d = await (await quietContext(phone)).newPage();
   d.on('pageerror', e => errs.push('password: ' + String(e)));
   const mail = `pw-${Date.now()}@example.test`;
   const signOutOf = async pg => {

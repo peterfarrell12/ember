@@ -7,6 +7,7 @@ document.addEventListener('click', e => {
   if (!el || el.disabled) return;
   const fn = A[el.dataset.act];
   if (fn) {
+    usageTap(el.dataset.act); // a count of the tap, for people who share usage (08w-usage.js)
     const r = fn(el.dataset, el, e);
     if (r && r.catch) r.catch(err => console.warn('action failed', el.dataset.act, err));
   }
@@ -138,6 +139,9 @@ async function logEntries(entries, via, opts = {}) {
   lastMulti = whole.length >= 2 && via !== 'caf' ? { date: d.date, ids: ids.slice() } : null;
   const askCaf = opts.noCaf ? null : cafFromFoods(d, d.e.slice(-entries.length));
   P.st.logs += entries.length;
+  usageCount('food_logged');
+  if (via === 'photo') usageCount('food_photo');
+  if (via === 'say') usageCount('food_voice');
   if (via === 'say') P.st.say++;
   if (via === 'photo') P.st.photo++;
   // the first log of the day carries the streak in the same line as the XP; the full-screen moment is kept for milestones
@@ -2065,6 +2069,9 @@ async function boot() {
   if (signInLinkFailed) toast('That sign-in link has expired or was already used. Ask for a new one.');
   if (Store.durable) setInterval(refresh, 8000); // another device's changes show within a few seconds
   recordConsent();
+  usageOpen();
+  usageForgetPending();
+  if (P.onboarded) usageAsk();
   if (Store.durable && !errorsWired) {
     // unexpected errors go to the project's own database, stripped of anything that could be diary content (errors.js)
     errorsWired = true;
