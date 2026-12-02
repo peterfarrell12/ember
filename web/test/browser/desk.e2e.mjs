@@ -145,6 +145,33 @@ try {
     },
   );
 
+  await step('Settings gathers what a coach sets up: name, clients and samples, data, account', async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="settings"]');
+    await pg.waitForSelector('#setYou');
+    const t = await text(pg, '#main');
+    assert.match(
+      t,
+      /Settings \| Everything you set up as a coach, in one place \| You \| \w+ \| Your name, as clients see it/,
+    );
+    assert.match(
+      t,
+      /Clients \| Clients with their own account \| 0 \| Sample clients \| \d+ shown \| Columns in the table \| Hide the samples/,
+    );
+    assert.match(t, /Your data[\s\S]*Export your work \| Privacy notice[\s\S]*Account[\s\S]*Open my own view/);
+    // the name is changed here
+    await pg.fill('#setName', 'Coach Peter');
+    await pg.click('#setNameGo');
+    await pg.waitForSelector('.toast:has-text("Saved")');
+    assert.equal(await pg.inputValue('#setName'), 'Coach Peter');
+    // sample clients are switched off and on from here
+    await pg.click('#setTable [data-act="coDropSamples"]');
+    await pg.waitForFunction(() => /Sample clients\s+Hidden/.test(document.querySelector('#setTable').innerText));
+    await pg.click('#setTable [data-act="coDemoOn"]');
+    await pg.waitForFunction(() => /Sample clients\s+\d+ shown/.test(document.querySelector('#setTable').innerText));
+    await shot(pg, 'desk-settings');
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

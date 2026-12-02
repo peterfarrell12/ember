@@ -60,6 +60,16 @@ const clear = async (pg) => {
     else break;
   }
 };
+/* a box on a page that is drawn again when something arrives in the background: typed again if the page was
+   redrawn under the typing, which a person never meets because their typing goes to the box in front of them */
+const fillSure = async (pg, sel, value) => {
+  for (let i = 0; i < 4; i++) {
+    await pg.fill(sel, value);
+    await pg.waitForTimeout(250);
+    if ((await pg.inputValue(sel).catch(() => "")) === value) return;
+  }
+  throw new Error("could not fill " + sel);
+};
 const closeSheets = async (pg) => {
   for (let i = 0; i < 6 && (await pg.locator(".sheet").count()); i++) {
     await pg.keyboard.press("Escape");
@@ -735,7 +745,7 @@ try {
       await a.click('[data-act="coAll"]');
       await a.waitForSelector("#caT");
       assert.match(await text(a, "#castNew"), /Who gets it \| Everyone[\s\S]*Send to 1/);
-      await a.fill("#caT", "No sessions on Monday.");
+      await fillSure(a, "#caT", "No sessions on Monday.");
       await a.click("#caGo");
       await until("the note on the server", async () => {
         const { data } = await admin.from("coach_messages").select("body");
@@ -2290,7 +2300,7 @@ try {
       await a.click('nav.tabs [data-tab="library"]');
       await a.click('[data-act="coAll"]');
       await a.waitForSelector("#caT");
-      await a.fill("#caT", "Morning {name}, one to tick off before the weekend.");
+      await fillSure(a, "#caT", "Morning {name}, one to tick off before the weekend.");
       await a.selectOption("#caI", { label: "Before your first session" });
       assert.match(await text(a, "#castNew"), /Who gets it \| Everyone[\s\S]*As \w+ will see it \| Morning \w+, one to tick off before the weekend\. \| Sent to several clients[\s\S]*Send to 2/);
       // the guide went to Dee alone, so it cannot ride on a message to everyone
@@ -2315,7 +2325,7 @@ try {
       await d.waitForSelector("#libOpenB .chk");
       await closeSheets(d);
       // to one client it is an ordinary message, and does not say otherwise
-      await a.fill("#caT", "Just for you, {name}.");
+      await fillSure(a, "#caT", "Just for you, {name}.");
       await a.click('[data-act="castAud"]');
       await a.click('#audBody [data-act="audAll"][data-v=""]');
       await a.click('#audBody [data-act="audOne"]:has-text("Dee")');
@@ -2330,7 +2340,7 @@ try {
       await a.click('[data-act="castAud"]');
       await a.click('#audBody [data-act="audAll"][data-v="1"]');
       await a.click('[data-act="audDone"]');
-      await a.fill("#caT", "See you on Friday.");
+      await fillSure(a, "#caT", "See you on Friday.");
       await a.click('[data-seg="castWhen"] [data-val="later"]');
       await a.waitForSelector("#caAt");
       assert.equal(await a.inputValue("#caT"), "See you on Friday.");
@@ -2343,6 +2353,55 @@ try {
       await a.click('#castLog [data-act="castOpen"] >> nth=0');
       await a.click('[data-act="castCancel"]');
       await until("taken back", async () => (await admin.from("coach_outbox").select("id")).data.length === 0);
+      await a.click('nav.tabs [data-tab="clients"]');
+    },
+  );
+  await step(
+    "settings: everything a coach sets up in one place; their name and their photo are changed there",
+    async () => {
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('#main [data-act="tab"][data-tab="settings"]');
+      await a.waitForSelector("#setLib");
+      await a.waitForFunction(() => /Files uploaded\s+1 of 300/.test(document.querySelector("#setLib").innerText), null, { timeout: 15000 });
+      const t = await text(a, "#main");
+      assert.match(
+        t,
+        /Settings[\s\S]*Your page \| Address \| [a-z0-9-]+ \| Applications \| (Open|Closed)[\s\S]*For each new client[\s\S]*Check-ins and forms[\s\S]*Ember AI[\s\S]*Requests a day \| 40[\s\S]*Automations[\s\S]*Calls[\s\S]*Messages[\s\S]*Library and files[\s\S]*Recipes, books and menus \| 4[\s\S]*Clients[\s\S]*Your data[\s\S]*Account \| Signed in as/,
+      );
+      // a photo: cut to a small square in the browser and kept with the page, as a plain picture
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGP8z8DAwMDAxAADhBkAOhoBD0XyJ3sAAAAASUVORK5CYII=",
+        "base64",
+      );
+      const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('[data-act="setPhoto"]')]);
+      await chooser.setFiles({ name: "me.png", mimeType: "image/png", buffer: png });
+      await until("the photo on the coach's page", async () => {
+        const { data } = await admin.from("coach_pages").select("photo").eq("coach_id", people[0]);
+        return !!data[0] && /^data:image\/jpeg;base64,/.test(data[0].photo || "");
+      });
+      await a.waitForSelector('[data-act="setPhotoX"]');
+      // the name: on the page too, and so beside it in each client's app
+      const was = await a.inputValue("#setName");
+      await a.fill("#setName", "Coach Ann B");
+      await a.click("#setNameGo");
+      await until("the new name on the page", async () => {
+        const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
+        return !!data[0] && data[0].name === "Coach Ann B";
+      });
+      await a.waitForSelector("#setNameGo:not([disabled])");
+      await a.fill("#setName", was);
+      await a.click("#setNameGo");
+      await until("the name put back", async () => {
+        const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
+        return !!data[0] && data[0].name === was;
+      });
+      await a.click('[data-act="setPhotoX"]');
+      await until("the photo taken off again", async () => {
+        const { data } = await admin.from("coach_pages").select("photo").eq("coach_id", people[0]);
+        return !!data[0] && !data[0].photo;
+      });
+      await shot(a, "coach-settings", true);
       await a.click('nav.tabs [data-tab="clients"]');
     },
   );

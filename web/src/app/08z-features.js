@@ -4,6 +4,11 @@
 const FEATURE_ACTIONS = {
   coach: [
     'modeToggle',
+    'setCols',
+    'setNameSave',
+    'setNotify',
+    'setPhoto',
+    'setPhotoX',
     'cgFood',
     'cgFoodTag',
     'foodKeep',

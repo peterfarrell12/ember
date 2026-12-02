@@ -717,6 +717,7 @@ const CK_GO = [
   ['casts', 'Broadcasts', 'send'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
+  ['settings', 'Settings', 'menu'],
 ];
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],

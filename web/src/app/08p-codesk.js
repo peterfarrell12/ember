@@ -21,7 +21,7 @@ const cdUnread = () =>
 
 /* the side bar: where the tab bar is on a phone */
 function coSidebar() {
-  const here = ['library', 'feed', 'clients', 'inbox', 'msgs', 'vault', 'casts', 'recipes'].includes(S.tab)
+  const here = ['library', 'feed', 'clients', 'inbox', 'msgs', 'vault', 'casts', 'recipes', 'settings'].includes(S.tab)
       ? S.tab
       : 'home',
     item = (tab, icon, label, n, hot) =>
@@ -55,6 +55,7 @@ function coSidebar() {
     ${tool('coLeads', 'users', 'Leads')}
     ${tool('coExport', 'book', 'Export your work')}`
     }
+    ${item('settings', 'menu', 'Settings')}
     <div class="sb-sp"></div>
     <button class="btn ember sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`;
 }
@@ -519,9 +520,11 @@ function coDeskView() {
             ? `<div class="pg-lib">${libCastsPage()}</div>`
             : S.tab === 'recipes' && coachingOn()
               ? `<div class="pg-lib pg-kt">${ktPage()}</div>`
-              : S.tab === 'library'
-                ? `<div class="pg-lib">${coLibrary()}</div>`
-                : S.tab === 'feed'
-                  ? `<div class="pg-feed">${coFeed()}</div>`
-                  : coDashboard();
+              : S.tab === 'settings'
+                ? `<div class="pg-set">${coSettings()}</div>`
+                : S.tab === 'library'
+                  ? `<div class="pg-lib">${coLibrary()}</div>`
+                  : S.tab === 'feed'
+                    ? `<div class="pg-feed">${coFeed()}</div>`
+                    : coDashboard();
 }
