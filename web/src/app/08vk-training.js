@@ -34,10 +34,13 @@ const TP_GOAL = [
 /* an area to work around, and the movements left out for it: the ones that most often aggravate it */
 const TP_LIMITS = {
   knee: ['Knee', /squat|lunge|step-up|leg extension|jump|wall sit|box|sprint|burpee/i],
-  back: ['Lower back', /deadlift|barbell row|good morning|back squat|superman|kettlebell swing|clean|snatch/i],
+  back: [
+    'Lower back',
+    /deadlift|barbell row|t-bar row|rack pull|good morning|back squat|superman|kettlebell swing|clean|snatch/i,
+  ],
   shoulder: [
     'Shoulder',
-    /overhead|shoulder press|military|dip|upright row|snatch|handstand|pull-up|chin-up|bench press/i,
+    /overhead|shoulder press|arnold|push press|kettlebell press|military|dip|upright row|snatch|handstand|wall walk|pull-up|chin-up|bench press/i,
   ],
   hamstring: ['Hamstring', /romanian|nordic|leg curl|deadlift|sprint|good morning|swing/i],
   wrist: ['Wrist or elbow', /push-up|barbell curl|skull|dip|front squat|clean|handstand|plank/i],

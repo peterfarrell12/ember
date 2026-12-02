@@ -166,7 +166,8 @@ function ovCheckin(c) {
     s.sub || 'Set a check-in for them under Check-ins',
   );
 }
-/* what needs the coach on this client, most pressing first */
+/* what needs the coach on this client, most pressing first. (The area cards below carry the class stat4 as
+   well as their own: the tests shared with the prototype find a client's figures by it.) */
 function ovNeeds(c, D) {
   const out = [],
     first = esc(D.first),
@@ -243,6 +244,6 @@ function ovPage(c, D) {
   const pin = D.rec.pin;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}
-    ${c.paused ? '' : `<div class="ov-grid wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}
+    ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}
     ${ovAbout(c, D)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
 }

@@ -26,14 +26,14 @@ function cvData(c) {
     diary: live || me || !!sd, // there is a diary to read: their own, a client's shared copy, or a sample
     first: c.name.split(' ')[0],
     shares: a => !live || !!sh[a],
-    hist: me ? P.hist : v ? v.profile.hist || {} : sd ? (guided() ? sampleHist(c, sd.hist) : sd.hist) : {},
+    hist: me ? P.hist : v ? v.profile.hist || {} : sd ? sampleHist(c, sd.hist) : {},
     days: me ? S.days : v ? v.days || {} : sd ? sd.days : {},
     t: me ? P.t : (v && v.profile.t) || (sd && !rec.tSet ? { ...sd.t, ...rec.t } : rec.t) || null, // a sample client's targets are part of the sample until the coach sets their own
     sess: me ? TR.sess : live ? (v && v.train && v.train.sess) || [] : rec.sess || [],
     lifts: me ? TR.lifts : live ? (v && v.train && v.train.lifts) || {} : rec.lifts || {},
     wts: me ? P.wts : live ? (v && v.profile.wts) || [] : rec.wts || [],
     plan: me ? P.plan : v ? v.profile.plan : null,
-    cks: live && c.link ? (CG.ck || {})[c.link] || [] : sd && guided() ? sampleCheckins(c) : [],
+    cks: live && c.link ? (CG.ck || {})[c.link] || [] : sd ? sampleCheckins(c) : [],
   };
 }
 const cvOff = '<span class="muted">Not shared</span>';
@@ -58,7 +58,7 @@ function cvTabs(c) {
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
       (k !== 'habits' || c.kind !== 'sample') &&
-      (k !== 'well' || (guided() && c.kind !== 'me')), // with an account; the device-only tests keep the prototype's sections
+      (k !== 'well' || c.kind !== 'me'),
   );
 }
 
@@ -361,8 +361,8 @@ A.cvDay = ({ d }) => {
   A.ccTab({ t: 'food' });
 };
 function cvOverview(c, D) {
-  // with an account the Overview is the fuller one (08vi-overview.js); the device-only tests keep this one
-  if (guided() && c.kind !== 'me') return ovPage(c, D);
+  // a client's Overview is the fuller one (08vi-overview.js); this one is your own diary seen as a client
+  if (c.kind !== 'me') return ovPage(c, D);
   const al = alertsFor(c.st),
     pin = D.rec.pin;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}${al.length ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>${esc(al.join('. '))}.${c.kind !== 'me' && AI.sample ? ` <button class="link" data-act="coBriefDraft">Draft a message about this</button>` : ''}</span></div>` : ''}
@@ -499,7 +499,7 @@ function cvTraining(c, D) {
       .filter(([id, L]) => L.pr && isLift(id))
       .sort((x, y) => y[1].pr - x[1].pr)
       .slice(0, 6);
-  return `${guided() && c.kind !== 'me' ? trTop(c, D) : ''}<section class="card stack"><div class="between"><h2>Program</h2><button class="link" data-act="coPick" data-what="prog">${st.progN ? 'Change' : 'Assign'}</button></div><p class="small ${st.progN ? '' : 'muted'}">${st.progN ? esc(st.progN) + ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : D.shares('training') ? 'Nothing assigned yet.' : 'Training is not shared, so you cannot see what they are following.'}</p>
+  return `${c.kind !== 'me' ? trTop(c, D) : ''}<section class="card stack"><div class="between"><h2>Program</h2><button class="link" data-act="coPick" data-what="prog">${st.progN ? 'Change' : 'Assign'}</button></div><p class="small ${st.progN ? '' : 'muted'}">${st.progN ? esc(st.progN) + ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : D.shares('training') ? 'Nothing assigned yet.' : 'Training is not shared, so you cannot see what they are following.'}</p>
         ${nx ? `<p class="small">Next: <b>${esc(nx.n)}</b>${nx.focus ? ' · ' + esc(nx.focus) : ''}</p><button class="btn ember" data-act="coStart">${ic('play', 'fill')} Run this session with ${esc(D.first)}</button><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="coEditProg">Edit for ${esc(D.first)}</button><button class="link" data-act="coCopyPlan">Copy plan as text</button></div>` : ''}${D.live && c.link && (st.progN || rec.hold) ? `<div class="between"><span class="small ${rec.hold ? '' : 'muted'}">${rec.hold ? 'Paused ' + inDate(rec.hold.d) + (rec.hold.why ? ': ' + esc(rec.hold.why) : '') : 'Away or ill? Pause it and it carries on from the same session.'}</span><button class="link" data-act="coHold" id="coHold">${rec.hold ? 'Start it again' : 'Pause'}</button></div>` : ''}</section>
       <section class="card stack"><div class="between"><h2>Rehab</h2><button class="link" data-act="coPick" data-what="rehab">${st.rehabN ? 'Change' : 'Assign'}</button></div><p class="small ${st.rehabN ? '' : 'muted'}">${st.rehabN ? esc(st.rehabN) + ' · phase ' + st.rehabPh + (rp ? ' of ' + rp.phases.length + ': ' + esc(rp.phases[rec.rehab.phase].n) : '') + (st.pain != null ? ' · last pain score ' + st.pain + '/10' : '') : 'No rehab plan.'}</p>
         ${rp ? `<button class="btn" data-act="coRehabGo">${ic('play', 'fill')} Run the rehab session</button><div class="row" style="gap:16px;flex-wrap:wrap">${rec.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="coRehabPhase" data-n="1">Move to phase ${rec.rehab.phase + 2}</button>` : ''}${rec.rehab.phase > 0 ? `<button class="link" data-act="coRehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="coRehabPhase" data-n="0" style="color:var(--muted)">End rehab</button></div>` : ''}</section>
@@ -523,8 +523,8 @@ function cvTraining(c, D) {
 
 /* ---------- calendar: the client's month ---------- */
 function cvCalendar(c, D) {
-  // with an account the calendar is the fuller one (08vj-calendar.js); the device-only tests keep this one
-  if (guided() && c.kind !== 'me') return calPage(c, D);
+  // a client's calendar is the fuller one (08vj-calendar.js); this one is your own diary seen as a client
+  if (c.kind !== 'me') return calPage(c, D);
   const tk = today(),
     mon = /^\d{4}-\d\d$/.test(CV.mon) ? CV.mon : tk.slice(0, 7),
     y = +mon.slice(0, 4),

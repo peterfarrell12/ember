@@ -8605,6 +8605,21 @@ u.cal-fd.over {
 .xl-ch .chip-b {
   flex: none;
 }
+/* the Overview's area cards keep their own columns where they also carry the class the older tiles had */
+.ov-grid.stat4 {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.pg #ccBody > .ov-grid.stat4 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) and (max-width: 1340px) {
+  body.cow .scrim.pg #ccBody > .ov-grid.stat4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
 /* ---------- groups and journey challenges (08vl-groups.js) ---------- */
 .gr-list {
