@@ -523,7 +523,9 @@ function viewCoach() {
                   ? grPage()
                   : S.tab === 'settings'
                     ? coSettings()
-                    : coClients();
+                    : S.tab === 'forms'
+                      ? fmPage()
+                      : coClients();
 }
 
 /* ---------- clients ---------- */

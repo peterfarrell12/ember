@@ -459,8 +459,7 @@ try {
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('[data-act="cgCkForm"][data-kind="ck"]');
       // the coach builds their own form: Ember's starter, cut down and reworded
-      await a.click('.sheet >> nth=-1 >> [data-act="cfForms"]');
-      await a.click('[data-act="cfNew"][data-kind="checkin"]');
+      await a.click('.sheet >> nth=-1 >> [data-act="cfNew"][data-kind="checkin"]');
       await a.fill("#feTitle", "Ann's Friday check-in");
       await a.fill("#feQ0", "How was the week?");
       await a.fill("#feQ1", "What got in the way?");
@@ -475,9 +474,8 @@ try {
         "the form kept with the coach's documents",
         async () => (await docs(people[0], "forms")).length === 1,
       );
-      // back out of the forms list: the picker underneath already has the new form chosen
-      await a.keyboard.press("Escape");
-      await a.waitForFunction(() => !document.querySelector("#fmsBody"));
+      // back in the picker underneath, with the new form already chosen
+      await a.waitForFunction(() => !document.querySelector("#feTitle"));
       assert.equal(
         await a.locator("#ckPick option:checked").innerText(),
         "Ann's Friday check-in",
@@ -491,6 +489,24 @@ try {
         return !!(ck && ck.form && ck.form.qs.length === 3 && ck.every === 1);
       });
       await closeSheets(a);
+      // the coach changes the form on the Forms page: Ember asks before sending the new questions to Bee, who has it
+      await a.evaluate(() =>
+        document.body.insertAdjacentHTML("beforeend", '<button id="__forms" data-act="cfForms">Forms</button>'),
+      );
+      await a.click("#__forms");
+      await a.click('#fmL-checkin [data-act="cfEdit"]');
+      await a.fill("#feQ0", "How was your week?");
+      await a.click('[data-act="cfSave"]');
+      await a.waitForSelector("#fmUpdGo");
+      assert.match(await text(a, ".sheet >> nth=-1"), /Update it for 1 client\?[\s\S]*Bee has Ann's Friday check-in/);
+      await a.click("#fmUpdGo");
+      await until("the new questions on the server, on the same day", async () => {
+        const { data } = await admin.from("coach_assign").select("data");
+        const ck = data[0].data.checkin;
+        return !!(ck && ck.form.qs[0].t === "How was your week?" && ck.wd === 0);
+      });
+      await a.click('[data-act="fmTab"][data-t="who"]');
+      assert.match(await text(a, "#fmWho"), /Bee[\s\S]*This form, every week from Monday[\s\S]*Has it/);
       await b.goto(APP + "#today");
       await b.reload();
       await b.waitForSelector('[data-act="cgCheckin"]', { timeout: 20000 });
@@ -498,7 +514,7 @@ try {
       const form = await text(b, ".sheet >> nth=-1");
       assert.match(
         form,
-        /Ann's Friday check-in for Coach Ann[\s\S]*Food logged \| 1 of 7 days[\s\S]*How was the week\?[\s\S]*What got in the way\?[\s\S]*Waist/,
+        /Ann's Friday check-in for Coach Ann[\s\S]*Food logged \| 1 of 7 days[\s\S]*How was your week\?[\s\S]*What got in the way\?[\s\S]*Waist/,
       );
       assert.doesNotMatch(
         form,
@@ -548,7 +564,7 @@ try {
       assert.match(
         got,
         // one screen: the answers, then their week in the order a coach reviews it, then the reply
-        /Bee: Ann's Friday check-in[\s\S]*Their answers \| How was the week\? \| 8[\s\S]*Good, three sessions done[\s\S]*Waist \| 84\.5 cm[\s\S]*Their week, [\s\S]*Weight \| Not shared\.[\s\S]*Steps and sleep \| Not shared\.[\s\S]*Training[\s\S]*Food \| 1 of 7 days logged[\s\S]*Your reply/i,
+        /Bee: Ann's Friday check-in[\s\S]*Their answers \| How was your week\? \| 8[\s\S]*Good, three sessions done[\s\S]*Waist \| 84\.5 cm[\s\S]*Their week, [\s\S]*Weight \| Not shared\.[\s\S]*Steps and sleep \| Not shared\.[\s\S]*Training[\s\S]*Food \| 1 of 7 days logged[\s\S]*Your reply/i,
       );
       await a.fill("#ckReply", "Strong week. Same again.");
       await a.fill("#ckRec", "not a link");
@@ -1895,8 +1911,7 @@ try {
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('[data-act="cgCkForm"][data-kind="ck"]');
-      await a.click('.sheet >> nth=-1 >> [data-act="cfForms"]');
-      await a.click('[data-act="cfNew"][data-kind="checkin"]');
+      await a.click('.sheet >> nth=-1 >> [data-act="cfNew"][data-kind="checkin"]');
       await a.fill("#feTitle", "Dee's check-in");
       await a.fill("#feQ0", "Any pain this week?");
       await a.selectOption("#feK0", "yn");
@@ -1910,7 +1925,6 @@ try {
       await a.selectOption("#feK2", "photo");
       await a.click('[data-act="cfSave"]');
       await a.waitForFunction(() => !document.querySelector("#feTitle"));
-      await a.keyboard.press("Escape"); // the list of forms
       await a.waitForFunction(() => /Dee's check-in/.test(document.querySelector("#ckPick option:checked").textContent));
       await a.selectOption("#ckWd", "0");
       await a.click('[data-act="cgCkFormSave"]');
