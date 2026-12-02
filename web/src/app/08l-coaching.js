@@ -168,7 +168,7 @@ async function cgLoad(force) {
 async function cgWelcome(api, linked) {
   const st = CO.starter || {},
     kit = CO.vault || CO.recipes || CO.menu;
-  if (!(st.msg || st.ck || st.consult || kit)) return;
+  if (!(st.msg || st.ck || st.consult || st.pkg || kit)) return;
   CO.welcomed = CO.welcomed || {};
   let any = false;
   for (const l of linked) {
@@ -194,6 +194,7 @@ async function cgWelcome(api, linked) {
         rec().ck = { ...form, wd: 4, every: 1, ...send };
       }
       await cgShareKit(api, l.id);
+      await pkgWelcome(api, l.id); // a package that starts for each new client
       CO.welcomed[l.id] = 1;
       any = true;
     } catch (e) {}
@@ -233,12 +234,16 @@ async function cgPublish() {
       l.share,
     );
     copy.resp = P.offerResp || {};
-    copy.calr = calRespTrim(P.calResp || {}, ((P.co || {}).cal || {}).list || []); // ticks on what the coach put on a day
+    copy.calr = calRespTrim(P.calResp || {}, [...(((P.co || {}).cal || {}).list || []), ...pkgCalMine()]); // ticks on what the coach put on a day, and a package's calendar steps
     copy.less = lessonCounts(); // how far through each of the coach's courses
     copy.pkg = pkgCopy(
       P.pkgDone || {},
       pkgMine().map(r => r.id),
     ); // which steps of each package are done, and nothing else
+    copy.pkr = pkgReflCopy(
+      P.pkgRefl || {},
+      pkgMine().map(r => r.id),
+    ); // only the reflections the client chose to send
     const same = JSON.stringify({ ...copy, v: 0 });
     if (same === CG.sent) return;
     await (await cgApi()).publish(copy);

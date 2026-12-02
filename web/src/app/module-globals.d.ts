@@ -249,6 +249,10 @@ declare global {
   const autoPlan: typeof m30.autoPlan;
   const autoIsQuiet: typeof m30.autoIsQuiet;
   const PKG_KINDS: typeof m31.PKG_KINDS;
+  const PKG_CAL: typeof m31.PKG_CAL;
+  const PKG_COVERS: typeof m31.PKG_COVERS;
+  const PKG_MAX_WK: typeof m31.PKG_MAX_WK;
+  const PKG_MAX_STAGES: typeof m31.PKG_MAX_STAGES;
   const PKG_EVERY: typeof m31.PKG_EVERY;
   const PKG_MAX_STEPS: typeof m31.PKG_MAX_STEPS;
   const PKG_MAX_DAY: typeof m31.PKG_MAX_DAY;
@@ -258,6 +262,10 @@ declare global {
   const dayAdd: typeof m31.dayAdd;
   const dayDiff: typeof m31.dayDiff;
   const pkgClean: typeof m31.pkgClean;
+  const pkgStepTitle: typeof m31.pkgStepTitle;
+  const PKG_KIND_NAME: typeof m31.PKG_KIND_NAME;
+  const pkgStepsOf: typeof m31.pkgStepsOf;
+  const pkgModsClean: typeof m31.pkgModsClean;
   const pkgLength: typeof m31.pkgLength;
   const pkgSpread: typeof m31.pkgSpread;
   const pkgUpTo: typeof m31.pkgUpTo;
@@ -270,6 +278,16 @@ declare global {
   const pkgFromCourse: typeof m31.pkgFromCourse;
   const stepId: typeof m31.stepId;
   const pkgCopy: typeof m31.pkgCopy;
+  const pkgSummary: typeof m31.pkgSummary;
+  const pkgStageOf: typeof m31.pkgStageOf;
+  const pkgFunnel: typeof m31.pkgFunnel;
+  const pkgCalId: typeof m31.pkgCalId;
+  const pkgCalItems: typeof m31.pkgCalItems;
+  const pkgDoneWith: typeof m31.pkgDoneWith;
+  const pkgChain: typeof m31.pkgChain;
+  const pkgCopyWeek: typeof m31.pkgCopyWeek;
+  const pkgExample: typeof m31.pkgExample;
+  const pkgReflCopy: typeof m31.pkgReflCopy;
   const HABITS: typeof m32.HABITS;
   const ALL_BIT: typeof m32.ALL_BIT;
   const ALL_KM: typeof m32.ALL_KM;

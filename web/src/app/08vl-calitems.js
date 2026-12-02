@@ -486,7 +486,8 @@ function calSampleResp(rec) {
 /* what the coach has put on my days */
 function calMine() {
   if (typeof coached !== 'function' || !coached()) return [];
-  return calTrim(((P.co || {}).cal || {}).list || [], today());
+  const pk = typeof pkgCalMine === 'function' ? pkgCalMine() : []; // a package's workouts, cardio, stats and photos
+  return calTrim([...(((P.co || {}).cal || {}).list || []), ...pk], today());
 }
 /* what I logged on a day, as calAuto reads it */
 function calFactsOn(k, it) {
