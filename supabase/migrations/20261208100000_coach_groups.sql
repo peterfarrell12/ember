@@ -25,7 +25,7 @@ create table public.coach_groups (
   coach_id   uuid not null default auth.uid() references auth.users on delete cascade,
   name       text not null check (char_length(name) between 2 and 40),
   about      text not null default '' check (char_length(about) <= 300),
-  colour     text not null default 'ember' check (colour in ('ember', 'gold', 'good', 'ice', 'plum', 'slate')),
+  colour     text not null default 'ember' check (colour in ('ember', 'gold', 'good', 'ice', 'primary')),
   to_all     boolean not null default false, -- every client is asked, new ones included
   closed     boolean not null default false, -- read only: the coach posts nothing new and no day is counted
   challenge  jsonb check (
@@ -378,10 +378,16 @@ begin
     end if;
     kept := kept & counts;
     if counts > 0 and kept = counts then kept := kept | 16; end if;
-    insert into public.coach_group_days (group_id, link_id, cid, day, kept, km, updated_at)
-      values (p_group, lk, ch ->> 'id', dd, kept, public.coach_group_km(kept, counts), now())
-      on conflict (group_id, link_id, cid, day) do update
-        set kept = excluded.kept, km = excluded.km, updated_at = now();
+    if kept = 0 then
+      -- a day with nothing kept is not stored: an entry taken back takes the day with it
+      delete from public.coach_group_days d
+        where d.group_id = p_group and d.link_id = lk and d.cid = ch ->> 'id' and d.day = dd;
+    else
+      insert into public.coach_group_days (group_id, link_id, cid, day, kept, km, updated_at)
+        values (p_group, lk, ch ->> 'id', dd, kept, public.coach_group_km(kept, counts), now())
+        on conflict (group_id, link_id, cid, day) do update
+          set kept = excluded.kept, km = excluded.km, updated_at = now();
+    end if;
     n := n + 1;
   end loop;
   return n;

@@ -37,7 +37,10 @@ test('a full day is 100 km; each habit and the balloon add what the plan says', 
 });
 
 test('the kilometres match the database`s own sum', () => {
-  const sql = fs.readFileSync(new URL('../../supabase/migrations/20261208100000_coach_groups.sql', import.meta.url), 'utf8');
+  const sql = fs.readFileSync(
+    new URL('../../supabase/migrations/20261208100000_coach_groups.sql', import.meta.url),
+    'utf8',
+  );
   for (const h of HABITS) assert.match(sql, new RegExp(`& ${h.bit} > 0 then ${h.km} else 0`), h.label);
   assert.match(sql, /then 35 else 0/);
 });

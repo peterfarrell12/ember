@@ -918,6 +918,7 @@ function coachSpaceHtml() {
   out.push(
     `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat">${ic('chat')}<span class="grow" style="min-width:0"><b>Messages${un ? ' · ' + un + ' new' : ''}</b><small class="ell" style="display:block">${lastMsg ? esc(lastMsg.t.slice(0, 70)) : 'Ask ' + who + ' anything about your plan'}</small></span>${ic('chev-r')}</button>`,
   );
+  out.push(grClientBlock());
   out.push(payCoachSpace());
   out.push(cgSlotsBlock()); // a call to book, or one already booked: near the top, since it has a time on it
   if (co.phases && co.phases.list && co.phases.list.length) {

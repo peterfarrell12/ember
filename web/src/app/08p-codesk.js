@@ -21,7 +21,18 @@ const cdUnread = () =>
 
 /* the side bar: where the tab bar is on a phone */
 function coSidebar() {
-  const here = ['library', 'feed', 'clients', 'inbox', 'msgs', 'vault', 'casts', 'recipes', 'settings'].includes(S.tab)
+  const here = [
+      'library',
+      'feed',
+      'clients',
+      'inbox',
+      'msgs',
+      'vault',
+      'casts',
+      'recipes',
+      'groups',
+      'settings',
+    ].includes(S.tab)
       ? S.tab
       : 'home',
     item = (tab, icon, label, n, hot) =>
@@ -44,6 +55,7 @@ function coSidebar() {
     ${item('vault', 'db', 'Vault')}
     ${item('recipes', 'fork', 'Recipes and menus')}
     ${item('casts', 'send', 'Broadcasts')}
+    ${item('groups', 'users', 'Groups')}
     ${tool('coRules', 'bolt', 'Automations')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
@@ -520,11 +532,13 @@ function coDeskView() {
             ? `<div class="pg-lib">${libCastsPage()}</div>`
             : S.tab === 'recipes' && coachingOn()
               ? `<div class="pg-lib pg-kt">${ktPage()}</div>`
-              : S.tab === 'settings'
-                ? `<div class="pg-set">${coSettings()}</div>`
-                : S.tab === 'library'
-                  ? `<div class="pg-lib">${coLibrary()}</div>`
-                  : S.tab === 'feed'
-                    ? `<div class="pg-feed">${coFeed()}</div>`
-                    : coDashboard();
+              : S.tab === 'groups'
+                ? `<div class="pg-lib pg-gr">${grPage()}</div>`
+                : S.tab === 'settings'
+                  ? `<div class="pg-set">${coSettings()}</div>`
+                  : S.tab === 'library'
+                    ? `<div class="pg-lib">${coLibrary()}</div>`
+                    : S.tab === 'feed'
+                      ? `<div class="pg-feed">${coFeed()}</div>`
+                      : coDashboard();
 }

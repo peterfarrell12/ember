@@ -159,6 +159,7 @@ function coSettings() {
         'PDFs and pictures, up to 25 MB each. Only you and the clients you send a file to can open it.',
       ),
     );
+    out.push(grSettingsCard());
   }
   out.push(
     setCard(

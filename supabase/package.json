@@ -11,7 +11,7 @@
     "test:squads": "node tests/squads.e2e.mjs",
     "test:coach": "node tests/coach.e2e.mjs",
     "test:pay": "node tests/pay.e2e.mjs",
-    "test:groups": "node tests/groups.test.mjs"
+    "test:groups": "node tests/groups.test.mjs && node tests/groups.e2e.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.119.2",

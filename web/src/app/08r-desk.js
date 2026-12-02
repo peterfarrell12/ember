@@ -715,6 +715,7 @@ const CK_GO = [
   ['library', 'Library', 'book'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
+  ['groups', 'Groups', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'menu'],
@@ -736,6 +737,7 @@ const CK_DO = [
   ['coSlots', 'Times you are free for calls', 'clock'],
   ['coExport', 'Export your work', 'book'],
   ['coRules', 'Automations', 'bolt'],
+  ['grNew', 'Make a group', 'users'],
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
@@ -777,7 +779,8 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots)$/.test(act))
+        (coachingOn() ||
+          !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|grNew)$/.test(act))
       )
         out.push({ icon, t: l, s: 'Do', act, d: {} });
     // what the coach wrote: notes, and what was said in a conversation

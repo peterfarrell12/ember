@@ -759,6 +759,7 @@ function commitDay(d, opts = {}) {
   publishStatus();
   publishSquad();
   sqPublishSoon();
+  grPublishSoon();
   if (!opts.quiet) render();
   flushCele();
 }

@@ -113,10 +113,16 @@ export function cleanChallenge(ch) {
   if (!start) return null;
   const days = Math.max(7, Math.min(90, Math.round(Number(ch.days) || 28))),
     counts = (Number(ch.counts) || 0) & 15 || 15,
-    finish = Math.max(10, Math.min(days * dayMax(counts), Math.round(Number(ch.finish) || 0) || Math.round(days * dayMax(counts) * 0.65)));
+    finish = Math.max(
+      10,
+      Math.min(days * dayMax(counts), Math.round(Number(ch.finish) || 0) || Math.round(days * dayMax(counts) * 0.65)),
+    );
   return {
     id: String(ch.id || '').slice(0, 40) || 'c' + start.replace(/-/g, ''),
-    name: String(ch.name || '').trim().slice(0, 60) || 'Journey',
+    name:
+      String(ch.name || '')
+        .trim()
+        .slice(0, 60) || 'Journey',
     route: Object.prototype.hasOwnProperty.call(ROUTES, ch.route) ? ch.route : 'waw',
     start,
     days,
@@ -207,7 +213,13 @@ export function cleanRef(ref) {
   }
   if (!url) return null;
   const video = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|loom\.com|wistia\.com)$/i.test(new URL(url).hostname);
-  return { k: ref.k === 'video' || video ? 'video' : 'link', url, n: String(ref.n || '').trim().slice(0, 80) };
+  return {
+    k: ref.k === 'video' || video ? 'video' : 'link',
+    url,
+    n: String(ref.n || '')
+      .trim()
+      .slice(0, 80),
+  };
 }
 
 const REASONS = ['not_found', 'name'];
@@ -272,12 +284,10 @@ export function groupsApi(client) {
     /** Ask some of their clients to a group. Someone already asked, or who said no, is left as they are. */
     async ask(groupId, linkIds) {
       if (!linkIds.length) return;
-      const { error } = await client
-        .from('coach_group_members')
-        .upsert(
-          linkIds.map(l => ({ group_id: groupId, link_id: l })),
-          { onConflict: 'group_id,link_id', ignoreDuplicates: true },
-        );
+      const { error } = await client.from('coach_group_members').upsert(
+        linkIds.map(l => ({ group_id: groupId, link_id: l })),
+        { onConflict: 'group_id,link_id', ignoreDuplicates: true },
+      );
       if (error) fail(error);
     },
     async remove(groupId, linkId) {
