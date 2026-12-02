@@ -8101,3 +8101,96 @@ svg.chart {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* ---------- a client's Overview (08vi-overview.js) ---------- */
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ov-a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.ov-a:hover {
+  border-color: var(--muted);
+}
+.ov-a .between {
+  gap: 8px;
+}
+.ov-big {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.ov-big small {
+  font-family: var(--body, inherit);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ov-ch {
+  display: block;
+  margin-top: 2px;
+  min-height: 44px;
+}
+.ov-f {
+  padding-right: 18px;
+  line-height: 1.35;
+}
+.ov-go {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  color: var(--muted);
+}
+.ov-go .ic {
+  width: 16px;
+  height: 16px;
+}
+.ov-n {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.ov-n:first-child {
+  border-top: 0;
+}
+.ov-n .btn {
+  width: auto;
+  flex: none;
+}
+.ov-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+  flex: none;
+}
+.ov-dot.gold {
+  background: var(--gold);
+}
+.ov-dot.bad {
+  background: var(--bad);
+}
+@media (min-width: 1000px) {
+  body.cow .ov-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) and (max-width: 1340px) {
+  body.cow .ov-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.ov-ch svg.chart {
+  height: 56px;
+}

@@ -87,6 +87,8 @@ function sampleDiary(c) {
     // someone whose protein runs high for their calories has a shake or a bar most days
     if (prot() < wantDay - 10) raw.push(prot() < wantDay - 30 ? F[19] : pick([F[15], F[19]]));
     if (prot() < wantDay - 22) raw.push(F[19]);
+    // someone who eats a lot has more on the day, not only bigger plates
+    for (const more of [F[3], F[15], F[16], F[17], F[19]]) if (sum(raw, 1) * 1.3 < aim) raw.push(more);
     const f = size(),
       base = pdate(k).setHours(0, 0, 0, 0),
       all = raw.map((x, j) => {

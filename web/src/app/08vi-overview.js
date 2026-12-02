@@ -1,0 +1,246 @@
+/* ================= a client's Overview: where they stand, and what needs the coach =================
+   The first thing a coach sees on a client's page. It answers three questions in order: does anything need me,
+   where do they stand in each area (food, training, weight, wellness, their check-in), and who are they. Each
+   area is a card with a small chart that opens its section. Below come the cards the Overview already had:
+   goals, engagement, week against week and the timeline.
+
+   Everything is read from what the client shares (cvData). An area they do not share says so and shows
+   nothing. With an account only: the device-only tests keep the Overview the prototype had. */
+const ovArea = (tab, title, pill, body, foot) =>
+  `<button class="card ov-a" data-act="ccTab" data-t="${tab}" id="ov-${tab}"><span class="between"><b>${title}</b>${pill || ''}</span>${body}<span class="small muted ov-f">${foot}</span><span class="ov-go">${ic('chev-r')}</span></button>`;
+const ovOff = (tab, title, why) =>
+  ovArea(tab, title, '<span class="pill">Not shared</span>', '<span class="ov-big muted">–</span>', why);
+function ovFood(c, D) {
+  const st = c.st || {},
+    tg = D.t || {};
+  if (!D.shares('food')) return ovOff('food', 'Nutrition', 'They have not switched food on for you.');
+  if (!D.diary) {
+    return ovArea(
+      'food',
+      'Nutrition',
+      '',
+      `<span class="ov-big">${st.kcalAvg ? fmt(st.kcalAvg) : '–'}<small>${st.kcalAvg ? ' kcal a day' : ''}</small></span>`,
+      tg.k ? 'Target ' + fmt(tg.k) + ' kcal' + (tg.p ? ' · ' + tg.p + ' g protein' : '') : 'No targets set yet',
+    );
+  }
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 7)),
+    lines = days.map(k => D.hist[k]).map(h => (h && h.n > 0 ? h : null)),
+    got = lines.filter(Boolean),
+    k = got.length ? got.reduce((n, h) => n + h.k, 0) / got.length : 0,
+    p = got.length ? got.reduce((n, h) => n + (h.p || 0), 0) / got.length : 0,
+    near = tg.k && got.length ? cvNear(k, tg.k) : '';
+  return ovArea(
+    'food',
+    'Nutrition',
+    got.length
+      ? `<span class="pill ${near === 'in' ? 'good' : near === 'over' ? 'gold' : ''}">${near === 'in' ? 'On target' : near === 'over' ? 'Over' : near === 'under' ? 'Under' : 'Logging'}</span>`
+      : '<span class="pill gold">Nothing logged</span>',
+    `<span class="ov-big">${got.length ? fmt(Math.round(k / 10) * 10) : '–'}<small>${got.length ? ' kcal a day' + (tg.k ? ' of ' + fmt(tg.k) : '') : ''}</small></span>${chBox(
+      chBars(
+        days.map((d, i) => ({
+          v: lines[i] ? lines[i].k : null,
+          tone: lines[i] ? { in: 'good', under: 'ice', over: 'gold' }[cvNear(lines[i].k, tg.k)] : '',
+          tip: shortDate(d) + ': ' + (lines[i] ? fmt(lines[i].k) + ' kcal' : 'nothing logged'),
+        })),
+        { guide: tg.k || 0, h: 70, say: 'Calories each day for the last seven days' },
+      ),
+      'ov-ch',
+    )}`,
+    `${got.length} of 7 days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}`,
+  );
+}
+function ovTrain(c, D) {
+  const st = c.st || {};
+  if (!D.shares('training')) return ovOff('train', 'Training', 'They have not switched training on for you.');
+  const wk0 = weekStart(today()),
+    weeks = Array.from({ length: 6 }, (_, i) => addDays(wk0, -7 * (5 - i))),
+    count = w => D.sess.filter(s => s.d >= w && s.d <= addDays(w, 6) && s.kind !== 'rehab').length,
+    per = weeks.map(count),
+    a = adher(st),
+    last = D.sess.filter(s => s.kind !== 'rehab').sort((x, y) => (x.d < y.d ? 1 : -1))[0];
+  return ovArea(
+    'train',
+    'Training',
+    a != null ? `<span class="pill ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'bad'}">${a}% done</span>` : '',
+    `<span class="ov-big">${st.plan7 ? (st.sess7 || 0) + '<small> of ' + st.plan7 + ' sessions in 7 days</small>' : (st.sess7 || per[5]) + '<small> sessions in 7 days</small>'}</span>${chBox(
+      chBars(
+        weeks.map((w, i) => ({
+          v: per[i] || null,
+          tone: st.plan7 && per[i] >= st.plan7 ? 'good' : '',
+          tip: 'Week of ' + wkDate(w) + ': ' + per[i] + ' sessions',
+        })),
+        { guide: st.plan7 || 0, h: 70, say: 'Sessions each week for six weeks' },
+      ),
+      'ov-ch',
+    )}`,
+    [st.progN ? esc(st.progN) : 'No programme', last ? 'last trained ' + inDate(last.d) : '']
+      .filter(Boolean)
+      .join(' · '),
+  );
+}
+function ovWeight(c, D) {
+  const st = c.st || {};
+  if (!D.shares('weight')) return ovOff('prog', 'Weight', 'They have not switched weight on for you.');
+  const wts = D.wts.slice(-40),
+    last = wts[wts.length - 1],
+    kg = last ? last.kg : st.kg;
+  return ovArea(
+    'prog',
+    'Weight',
+    st.kg30 != null ? `<span class="pill">${st.kg30 > 0 ? '+' : ''}${st.kg30} kg in a month</span>` : '',
+    `<span class="ov-big">${kg != null ? kg : '–'}<small>${kg != null ? ' kg' : ''}</small></span>${
+      wts.length >= 2
+        ? chBox(
+            chLine(
+              wts.map(w => w.kg),
+              { h: 70, say: 'Weight over their last ' + wts.length + ' weigh-ins' },
+            ),
+            'ov-ch',
+          )
+        : '<span class="ov-ch small muted">Two weigh-ins draw a line.</span>'
+    }`,
+    last ? 'Weighed in ' + inDate(last.d) + (c.goal ? ' · ' + esc(c.goal) : '') : 'No weigh-ins yet',
+  );
+}
+function ovWell(c, D) {
+  if (!D.shares('recovery')) return ovOff('well', 'Wellness', 'They have not switched recovery on for you.');
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13)),
+    ser = f => days.map(k => ((D.hist[k] || {})[f] > 0 ? D.hist[k][f] : null)),
+    sl = wlAvg(ser('sl').slice(-7)),
+    rd = wlAvg(ser('rd').slice(-7)),
+    md = wlAvg(ser('pm').slice(-7)),
+    st = c.st || {},
+    ready = rd != null ? r0(rd) : st.ready;
+  if (sl == null && ready == null && md == null)
+    return ovArea(
+      'well',
+      'Wellness',
+      '',
+      '<span class="ov-big muted">–</span>',
+      'Sleep, steps and recovery arrive from their watch or phone.',
+    );
+  return ovArea(
+    'well',
+    'Wellness',
+    ready != null
+      ? `<span class="pill ${ready >= 67 ? 'good' : ready >= 45 ? '' : 'bad'}">Recovery ${ready}</span>`
+      : '',
+    `<span class="ov-big">${sl != null ? sleepTxt(sl) : '–'}<small>${sl != null ? ' sleep a night' : ''}</small></span>${
+      ser('sl').some(v => v != null)
+        ? chBox(
+            chBars(
+              days.map((k, i) => ({
+                v: ser('sl')[i],
+                tone: ser('sl')[i] == null ? '' : ser('sl')[i] < 6 ? 'gold' : ser('sl')[i] >= 7 ? 'good' : 'ice',
+                tip: shortDate(k) + ': ' + (ser('sl')[i] ? sleepTxt(ser('sl')[i]) : 'nothing recorded'),
+              })),
+              { guide: 7, h: 70, say: 'Sleep each night for a fortnight' },
+            ),
+            'ov-ch',
+          )
+        : ''
+    }`,
+    [
+      wlAvg(ser('st').slice(-7)) ? fmt(Math.round(wlAvg(ser('st').slice(-7)) / 50) * 50) + ' steps a day' : '',
+      md != null ? 'mood ' + md.toFixed(1) + ' of 5' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'From their watch or phone',
+  );
+}
+function ovCheckin(c) {
+  const s = ckStatus(c);
+  if (!s) return '';
+  const list = ckList(c).filter(k => k.kind === 'checkin'),
+    scores = list
+      .slice(0, 6)
+      .reverse()
+      .map(k => (v => (/^\d{1,2}$/.test(v || '') ? +v : null))((k.answers[0] || {}).a));
+  return ovArea(
+    'ck',
+    'Check-in',
+    `<span class="pill ${s.tone}">${s.label}</span>`,
+    `<span class="ov-big">${list.length}<small> so far</small></span>${scores.filter(v => v != null).length >= 2 ? chBox(chLine(scores, { h: 70, min: 1, max: 5, dots: 1, say: 'How their week went, 1 to 5, over their last check-ins' }), 'ov-ch') : '<span class="ov-ch small muted">Their answers draw a line here.</span>'}`,
+    s.sub || 'Set a check-in for them under Check-ins',
+  );
+}
+/* what needs the coach on this client, most pressing first */
+function ovNeeds(c, D) {
+  const out = [],
+    first = esc(D.first),
+    s = ckStatus(c),
+    un = unreadFrom(c),
+    row = (tone, text, btn) =>
+      `<div class="ov-n"><i class="ov-dot ${tone}"></i><span class="grow small">${text}</span>${btn}</div>`;
+  if (s && s.k === 'wait')
+    out.push(
+      row(
+        'gold',
+        `${first}'s check-in is waiting for your reply.`,
+        `<button class="btn sm ember" data-act="cgCkOpen" data-id="${esc(s.id)}">Review</button>`,
+      ),
+    );
+  if (un)
+    out.push(
+      row(
+        'gold',
+        `${un} unread message${un === 1 ? '' : 's'} from ${first}.`,
+        `<button class="btn sm ghost" data-act="chat" data-id="${c.id}">Open</button>`,
+      ),
+    );
+  for (const a of alertsFor(c.st))
+    out.push(
+      row('bad', esc(a) + '.', `<button class="btn sm ghost" data-act="chat" data-id="${c.id}">Message</button>`),
+    );
+  if (s && s.k === 'late')
+    out.push(
+      row(
+        'bad',
+        `Their check-in is late. ${s.sub}.`,
+        `<button class="btn sm ghost" data-act="chat" data-id="${c.id}">Message</button>`,
+      ),
+    );
+  if (!(D.t && D.t.k))
+    out.push(
+      row(
+        '',
+        'No nutrition targets are set.',
+        `<button class="btn sm ghost" data-act="coTargets">Set targets</button>`,
+      ),
+    );
+  if (!(c.st || {}).progN)
+    out.push(
+      row(
+        '',
+        'They have no programme.',
+        `<button class="btn sm ghost" data-act="coPick" data-what="prog">Choose one</button>`,
+      ),
+    );
+  return `<section class="card stack wide" id="ovNeeds"><div class="between"><h2>Needs you</h2><span class="muted small">${out.length ? out.length + ' thing' + (out.length === 1 ? '' : 's') : 'All clear'}</span></div>${out.length ? `<div>${out.join('')}</div>` : `<p class="small muted">Nothing needs you for ${first} right now.</p>`}</section>`;
+}
+/* who they are: the few facts a coach wants before a call */
+function ovAbout(c, D) {
+  const st = c.st || {},
+    weeks = c.since ? Math.max(0, Math.floor((pdate(today()) - pdate(c.since)) / 6048e5)) : null,
+    ph = c.kind === 'me' ? null : cdPhase(c),
+    call = (D.rec.calls || []).filter(e => e.d >= today()).sort((a, b) => (a.d < b.d ? -1 : 1))[0],
+    row = (l, v) =>
+      v ? `<div class="between small set-r"><span class="muted">${l}</span><span class="set-v">${v}</span></div>` : '';
+  return `<section class="card stack" id="ovAbout"><div class="between"><h2>About ${esc(D.first)}</h2>${kindPill(c)}</div><div>
+    ${row('Working towards', c.goal ? '<b>' + esc(c.goal) + '</b>' : '<span class="muted">No goal written yet</span>')}
+    ${row('With you', weeks != null ? `<b>${weeks < 1 ? 'Since this week' : weeks + ' week' + (weeks === 1 ? '' : 's')}</b>` : '')}
+    ${row('Programme', st.progN ? `<b>${esc(st.progN)}</b>${st.progWk ? ', week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : ''}` : '<span class="muted">None</span>')}
+    ${row('Phase', ph ? `<b>${esc(ph.n)}</b>, to ${wkDate(ph.to)}` : '')}
+    ${row('Rehab', st.rehabN ? `<b>${esc(st.rehabN)}</b>` : '')}
+    ${row('Streak', st.streak ? `<b>${st.streak} day${st.streak === 1 ? '' : 's'}</b>` : '')}
+    ${row('Next call', call ? `<b>${shortDate(call.d)}${call.tm ? ' at ' + call.tm : ''}</b>` : '')}
+    ${row('Tags', tagPills(c) || '<span class="muted">None</span>')}
+    ${D.live ? row('Shares with you', `<b>${esc(['food', 'training', 'weight', 'recovery'].filter(a => D.shares(a)).join(', ') || 'nothing yet')}</b>`) : ''}</div></section>`;
+}
+function ovPage(c, D) {
+  const pin = D.rec.pin;
+  return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
+    ${ovNeeds(c, D)}
+    <div class="ov-grid wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>
+    ${ovAbout(c, D)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
+}

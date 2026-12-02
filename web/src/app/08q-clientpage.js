@@ -361,6 +361,8 @@ A.cvDay = ({ d }) => {
   A.ccTab({ t: 'food' });
 };
 function cvOverview(c, D) {
+  // with an account the Overview is the fuller one (08vi-overview.js); the device-only tests keep this one
+  if (guided() && c.kind !== 'me') return ovPage(c, D);
   const al = alertsFor(c.st),
     pin = D.rec.pin;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}${al.length ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>${esc(al.join('. '))}.${c.kind !== 'me' && AI.sample ? ` <button class="link" data-act="coBriefDraft">Draft a message about this</button>` : ''}</span></div>` : ''}

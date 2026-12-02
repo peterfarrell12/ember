@@ -145,6 +145,37 @@ try {
     },
   );
 
+  await step('Overview: what needs the coach, where the client stands in each area, and who they are', async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s1"] >> nth=0');
+    await pg.waitForSelector('#ovAreas');
+    assert.match(
+      await text(pg, '#ovNeeds'),
+      /Needs you \| \d things?[\s\S]*Conor's check-in is waiting for your reply\. \| Review[\s\S]*Pain at 5 out of 10\. \| Message/,
+    );
+    const areas = await text(pg, '#ovAreas');
+    assert.match(
+      areas,
+      /Nutrition \| (On target|Over|Under|Logging) \| [\d,]+ kcal a day of [\d,]+ \| \d of 7 days logged · \d+ g protein of \d+/,
+    );
+    assert.match(areas, /Training \| \d+% done \| \d of \d sessions in 7 days/);
+    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in a month \| [\d.]+ kg/);
+    assert.match(areas, /Wellness \| Recovery \d+ \| \dh \d\d sleep a night/);
+    assert.match(areas, /Check-in \| To answer \| 3 so far/);
+    assert.match(
+      await text(pg, '#ovAbout'),
+      /About Conor \| Sample \| Working towards \| Back playing after a hamstring strain \| With you \| \d+ weeks \| Programme[\s\S]*Rehab \| Hamstring/,
+    );
+    await shot(pg, 'desk-overview');
+    // an area opens its section
+    await pg.click('#ov-well');
+    await pg.waitForSelector('#wlTiles');
+    await pg.click('[data-act="ccTab"][data-t="over"]');
+    await pg.click('#ov-food');
+    await pg.waitForSelector('#nuSum');
+  });
+
   await step('Wellness: sleep, steps, recovery and how they feel over four weeks, with what stands out', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="clients"]');
