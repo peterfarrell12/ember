@@ -383,7 +383,7 @@ A.editEntry = async ({ id }) => {
   openSheet(`${sh(e.n)}<div class="sheet-b"><div class="row small muted">${srcBadge(e.src)}<span>${esc([e.b, (SRC[e.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}</span></div>
     ${e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
     ${segHtml('eeMeal', Object.entries(MEALS), e.m)}
-    <div class="card" id="eeNut">${nutTable(e)}</div></div>
+    <div class="card" id="eeNut">${nutTable(e)}</div>${askCoachBtn('meal', S.date, e.id, e.n)}</div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button><button class="btn" data-act="saveEntry">Save</button></div>`);
   SEG.eeMeal = v => (EE.m = v);
 };
@@ -778,7 +778,7 @@ function openFood(food, opts = {}) {
     <div class="chips" id="fdChips"></div>
     ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}
     <div class="card" id="fdNut"></div>${food.nog ? '' : `<p class="tiny muted" style="text-align:center">Per 100 ${FD.bw}: ${fmt(food.k)} kcal, protein ${r1(food.p)} g, carbs ${r1(food.c)} g, fat ${r1(food.f)} g</p>`}${Store.durable && /^[bmog]/.test(food.id || '') ? `<button class="link small" data-act="fdWrong" style="align-self:center">These figures are wrong</button>` : ''}
-    ${food.src === 'AI' ? `<div class="banner">${ic('spark')}<span>This is an estimate, not a database entry. Search for the food to use measured values.</span></div>` : ''}
+    ${food.src === 'AI' ? `<div class="banner">${ic('spark')}<span>This is an estimate, not a database entry. Search for the food to use measured values.</span></div>` : ''}${FD.edit ? askCoachBtn('meal', S.date, FD.edit.id, FD.edit.n) : ''}
   </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
   SEG.fdMeal = v => {
     FD.meal = v;
