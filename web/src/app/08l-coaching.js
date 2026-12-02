@@ -631,7 +631,11 @@ A.cgSees = async () => {
   if (l.status === 'active') {
     const hs = ((P.co && P.co.habits && P.co.habits.list) || []).length;
     rows.push(
-      line('Each week', 'A summary of the week for what you share' + (hs ? ', and how many habits you ticked' : '')),
+      line(
+        'Each week',
+        'A summary of the week for what you share' +
+          (hs ? ', and for each habit how many days you ticked it and how many in a row, not which days' : ''),
+      ),
     );
     let shared = 0;
     try {
