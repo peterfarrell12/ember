@@ -4,7 +4,7 @@
 //
 // The prices here are what the plans are meant to cost; the price a person is shown and charged is always
 // the one the server reads from Stripe, so a change at Stripe is never contradicted here. The client limits
-// are enforced on the server (supabase/migrations/20261208100000_coach_plans.sql) and must match LIMIT below;
+// are enforced on the server (supabase/migrations/20261209100000_coach_plans.sql) and must match LIMIT below;
 // web/test/plans.test.mjs reads both.
 
 export const TIERS = /** @type {const} */ (['starter', 'pro', 'unlimited']);

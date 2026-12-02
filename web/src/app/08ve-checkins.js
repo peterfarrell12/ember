@@ -242,7 +242,26 @@ function ckStatus(c) {
     since = weeksSince(last && last.week),
     // late: a whole period with nothing in it, or this period's day has passed with nothing in
     late = since > every || (since === every && wdOf(today()) > wd + 1);
-  if (late) return { k: 'late', label: 'Late', tone: 'bad', sort: 1, sub: last ? 'Last ' + when(last) : 'None yet' };
+  // the round the server opened on schedule, if this check-in sends itself and it is not answered yet
+  const r = !sample && ckSendOn(form) ? (CG.rounds || []).find(x => x.link_id === c.link && !x.answered_at) : null,
+    out = r && !(last && last.week >= r.week) ? r : null,
+    at = ts => inDate(dkey(new Date(ts))) + ' at ' + hm(new Date(ts).getTime());
+  if (late)
+    return {
+      k: 'late',
+      label: 'Late',
+      tone: 'bad',
+      sort: 1,
+      sub: out && out.reminded_at ? 'Reminded ' + at(out.reminded_at) : last ? 'Last ' + when(last) : 'None yet',
+    };
+  if (out && out.sent_at)
+    return {
+      k: 'sent',
+      label: out.opened_at ? 'Opened' : 'Sent',
+      tone: '',
+      sort: 2,
+      sub: out.opened_at ? 'Opened ' + at(out.opened_at) : 'Sent ' + at(out.sent_at),
+    };
   if (last)
     return {
       k: 'done',
@@ -274,9 +293,11 @@ function ckStatusCard(c) {
           ? `Nothing has come in for this period. ${s.sub}.`
           : s.k === 'done'
             ? `Nothing is waiting. ${s.sub}.`
-            : s.k === 'due'
-              ? `The first one is ${s.label.replace('Due', 'due')}.`
-              : 'No check-in is set for this client yet.'
+            : s.k === 'sent'
+              ? `It went out on schedule and nothing has come back yet. ${s.sub}.`
+              : s.k === 'due'
+                ? `The first one is ${s.label.replace('Due', 'due')}.`
+                : 'No check-in is set for this client yet.'
     }</p>
     ${list.length ? `<p class="tiny muted">${list.length} check-in${list.length === 1 ? '' : 's'} so far, ${answered} answered by you.</p>` : ''}
     ${s.k === 'wait' ? `<button class="btn sm ember" data-act="cgCkOpen" data-id="${esc(s.id)}" style="align-self:flex-start">${ic('edit')} Review and reply</button>` : s.k === 'late' ? `<button class="btn sm ghost" data-act="chat" data-id="${c.id}" style="align-self:flex-start">${ic('chat')} Message them</button>` : ''}

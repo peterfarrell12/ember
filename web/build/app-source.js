@@ -36,6 +36,7 @@ export const MODULES = [
   'strava.js',
   'pay.js',
   'plans.js',
+  'formdraft.js',
 ];
 
 export const numbered = dir =>

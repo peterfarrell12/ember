@@ -78,11 +78,18 @@ function coSettings() {
         'Check-ins and forms',
         setRow('Your forms', `<b>${forms || 'Ember’s starters'}</b>`) +
           setRow('Saved replies', `<b>${(CO.snips || []).length}</b>`) +
-          setRow('Waiting for your reply', `<b>${cdToAnswer()}</b>`),
+          setRow('Waiting for your reply', `<b>${cdToAnswer()}</b>`) +
+          setRow(
+            'New check-ins send themselves',
+            (() => {
+              const k = ckSendOf(CO.ckSend);
+              return `<b>${k.auto.on ? 'At ' + k.tm + (k.late.on ? ', reminder after ' + k.late.n + ' day' + (k.late.n === 1 ? '' : 's') : '') : 'Off'}</b>`;
+            })(),
+          ),
         setBtn('cfForms', 'Your forms', 'pen') +
           setBtn('snips', 'Saved replies', 'chat') +
           setBtn('tab', 'Open Check-ins', 'edit', 'data-tab="inbox"'),
-        'Each client has their own form, how often and on which day: open a client, then Check-ins.',
+        'Each client has their own form, how often, on which day and at what time: open a client, then Check-ins. Your ready message and reminder go in your own words even when Ember is closed, and new clients get what you chose last.',
       ),
     );
     out.push(

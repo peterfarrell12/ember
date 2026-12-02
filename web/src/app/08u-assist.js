@@ -307,6 +307,8 @@ function ruleHit(r, c) {
   if (r.when === 'quiet') return st.upd && daysAgo(st.upd) >= (r.n || 3) ? 'q' + st.upd : '';
   if (r.when === 'late') {
     const f = coMeta(c.id).ck;
+    // a check-in that sends itself carries its own reminder, sent by the server: this rule stands down for it
+    if (c.kind === 'live' && f && f.late && f.late.on && ckSendOn(f)) return '';
     return f && f.qs && f.qs.length && weeksSince(cdLastCk(c)) >= (f.every || 1) && wdOf(today()) > (f.wd || 0) + 1
       ? 'w' + ckWeek()
       : '';

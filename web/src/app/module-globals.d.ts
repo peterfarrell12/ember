@@ -24,6 +24,7 @@ import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
 import * as m24 from './plans.js';
+import * as m25 from './formdraft.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -182,4 +183,9 @@ declare global {
   const tierFor: typeof m24.tierFor;
   const coachPlanLine: typeof m24.coachPlanLine;
   const premiumLine: typeof m24.premiumLine;
+  const formDraftCheck: typeof m25.formDraftCheck;
+  const FORM_Q_KINDS: typeof m25.FORM_Q_KINDS;
+  const FORM_DRAFT_KINDS: typeof m25.FORM_DRAFT_KINDS;
+  const FORM_DRAFT_LENGTHS: typeof m25.FORM_DRAFT_LENGTHS;
+  const FORM_DRAFT_MAX: typeof m25.FORM_DRAFT_MAX;
 }

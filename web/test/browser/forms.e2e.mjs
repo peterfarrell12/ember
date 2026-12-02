@@ -1,0 +1,200 @@
+// Ember AI drafts a form for a coach, and changes one, in the form builder. Ember AI is a stand-in here.
+// Nothing reaches a client: the draft opens unsaved, marked, and saves like any other form.
+//   node web/test/browser/forms.e2e.mjs  (after a build)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const web = fileURLToPath(new URL('../..', import.meta.url));
+const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
+
+const server = spawn('python3', ['-m', 'http.server', '8793'], { cwd: path.join(web, 'dist'), stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const APP = 'http://127.0.0.1:8793/index.html#today';
+const results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    results.push(['ok  ', name]);
+  } catch (e) {
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 4)
+          .join(' | '),
+    ]);
+  }
+};
+
+/* the stand-in for Ember AI: a draft for a new form, a changed one for "shorter", and nonsense for "garbage" */
+const standIn = () => {
+  const use = window.claude.use;
+  window.claude.use = async n => {
+    const cap = await use(n);
+    if (n !== 'sample' || !cap) return cap;
+    const json = cap.json;
+    cap.json = async (input, o) => {
+      if (!/write a form their clients fill in/.test(input)) return json(input, o);
+      window.__formPrompts = (window.__formPrompts || []).concat([input]);
+      if (/garbage/.test(input)) return { title: 'x', qs: [{ t: 'Upload a file', k: 'file' }] };
+      if (/shorter/.test(input))
+        return {
+          title: 'Weekly check-in',
+          qs: [
+            { t: 'How did the week go overall?', k: 'scale', r: 1 },
+            { t: 'How was your digestion?', k: 'scale5' },
+          ],
+        };
+      return {
+        title: 'Fat-loss check-in',
+        qs: [
+          { t: 'How hungry were you most days?', k: 'scale5', r: 1 },
+          { t: 'How was your stress?', k: 'scale' },
+          { t: 'What got in the way?', k: 'long' },
+          { t: 'Where did you train?', k: 'many', o: ['Gym', 'Home', 'Outdoors'] },
+          { t: 'Send me your bloods', k: 'file' },
+        ],
+      };
+    };
+    return cap;
+  };
+};
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
+const errs = [];
+/* a person with a diary, past the first run, switched to the coach view with its sample clients */
+const coach = async (width, height = 900) => {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  await ctx.addInitScript(standIn);
+  await ctx.addInitScript(() => {
+    localStorage.setItem('ember:device-only', '1');
+    localStorage.setItem('ember:guided', '1');
+  });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(APP);
+  await pg.waitForSelector('#hcCard');
+  await pg.fill('#hcD', '12');
+  await pg.fill('#hcM', '6');
+  await pg.fill('#hcY', '1990');
+  await pg.click('#hcCard .btn');
+  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.click('#chipYou');
+  await pg.click('[data-act="modeGo"][data-m="coach"]');
+  await pg.waitForTimeout(600);
+  if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
+  return pg;
+};
+const shot = async (pg, name) =>
+  process.env.SHOTS && (await pg.waitForTimeout(700), pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
+const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
+
+/* ask Ember AI; the first time, it asks to be allowed, as it does for anyone */
+const go = async pg => {
+  await pg.click('#fdGo');
+  await pg.waitForTimeout(300);
+  if (await pg.locator('[data-act="aiYes"]').count()) await pg.click('[data-act="aiYes"]');
+};
+const openForms = async pg => {
+  await pg.evaluate(() =>
+    document.body.insertAdjacentHTML('beforeend', '<button id="__forms" data-act="cfForms">Forms</button>'),
+  );
+  await pg.click('#__forms');
+  await pg.waitForSelector('#fmsBody .opts');
+};
+
+try {
+  for (const [w, scheme] of [
+    [1280, 'light'],
+    [390, 'dark'],
+    [320, 'light'],
+  ]) {
+    const pg = await coach(w);
+    pg.setDefaultTimeout(8000);
+    await pg.emulateMedia({ colorScheme: scheme });
+    const tag = w + '-' + scheme;
+
+    await step(tag + ': Ember AI drafts a new form, which opens unsaved, marked and checked', async () => {
+      await openForms(pg);
+      await pg.click('#fdNew');
+      await pg.waitForSelector('#fdAsk');
+      assert.match(await pg.innerText('.sheet >> nth=-1'), /No client.s details are sent/);
+      await shot(pg, 'forms-ask-' + tag);
+      await pg.fill('#fdAsk', 'A weekly check-in for fat-loss clients. Ask about hunger and stress.');
+      await pg.selectOption('#fdLen', 'quick');
+      await go(pg);
+      await pg.waitForSelector('#fdStrip');
+      const prompt = await pg.evaluate(() => window.__formPrompts.at(-1));
+      assert.match(prompt, /about 5 questions/);
+      assert.match(prompt, /do not ask for them: calories/);
+      assert.equal(await pg.inputValue('#feTitle'), 'Fat-loss check-in');
+      // the question of a kind Ember does not have was dropped
+      assert.equal(await pg.locator('[id^="feQ"]').count(), 4);
+      assert.equal(await pg.locator('[data-changed]').count(), 4);
+      assert.equal(await pg.inputValue('#feO3'), 'Gym, Home, Outdoors');
+      await shot(pg, 'forms-draft-' + tag);
+      await pg.click('[data-act="cfSave"]');
+      await pg.waitForSelector('.toast:has-text("Form saved")');
+      assert.match(await pg.innerText('#fmsBody'), /Fat-loss check-in\s+Check-in · 4 questions/);
+    });
+
+    await step(tag + ': Ember AI changes a form, marking only what is new', async () => {
+      await pg.click('#fmsBody [data-act="cfNew"][data-kind="checkin"]');
+      await pg.waitForSelector('#fdEdit');
+      assert.match(await pg.innerText('#fdEdit'), /Change with Ember AI/);
+      await pg.click('#fdEdit');
+      await pg.fill('#fdAsk', 'Make it shorter and ask about digestion');
+      assert.equal(await pg.locator('#fdLen').count(), 0);
+      await go(pg);
+      await pg.waitForSelector('#fdStrip');
+      const prompt = await pg.evaluate(() => window.__formPrompts.at(-1));
+      assert.match(prompt, /It has 6 questions now/);
+      assert.match(prompt, /How did the week go overall\?/);
+      assert.equal(await pg.locator('[id^="feQ"]').count(), 2);
+      assert.equal(await pg.locator('[data-changed]').count(), 1);
+      await pg.click('[data-act="cfSave"]');
+      await pg.waitForSelector('#fmsBody');
+      const saved = await pg.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+      assert.doesNotMatch(saved, /"ai":1/, 'the markers are not saved');
+    });
+
+    await step(tag + ': nothing usable back says so and keeps the form as it was', async () => {
+      await pg.click('#fmsBody [data-act="cfNew"][data-kind="self"]');
+      await pg.click('#fdEdit');
+      await pg.fill('#fdAsk', 'garbage please');
+      await go(pg);
+      await pg.waitForSelector('.toast');
+      assert.equal(await pg.locator('#fdAsk').count(), 1, 'the ask stays open to try again');
+      await pg.keyboard.press('Escape');
+      assert.equal(await pg.locator('[id^="feQ"]').count(), 4);
+      await pg.keyboard.press('Escape');
+    });
+
+    await step(tag + ': a health screening offers no Ember AI', async () => {
+      await pg.click('#fmsBody [data-act="cfNew"][data-kind="screen"]');
+      await pg.waitForSelector('#feTitle');
+      assert.equal(await pg.locator('#fdEdit').count(), 0);
+      await pg.keyboard.press('Escape');
+    });
+
+    await step(tag + ': nothing runs off the side of the screen', async () => {
+      const over = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(over <= 0, over + ' px too wide');
+    });
+    await pg.context().close();
+  }
+  await step('no errors on the page', async () => assert.deepEqual(errs, []));
+} finally {
+  await browser.close();
+  server.kill();
+}
+for (const [s, n] of results) console.log(s, n);
+const failed = results.filter(r => r[0] === 'FAIL').length;
+console.log(`\n${results.length - failed} of ${results.length} steps passed`);
+process.exit(failed ? 1 : 0);

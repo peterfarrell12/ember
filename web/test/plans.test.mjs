@@ -35,7 +35,7 @@ test("the plans are the owner's: Starter 5 clients at €29.99, Pro 50 at €99,
 
 test("the server's limits are the same as the app's", () => {
   const sql = readFileSync(
-    new URL('../../supabase/migrations/20261208100000_coach_plans.sql', import.meta.url),
+    new URL('../../supabase/migrations/20261209100000_coach_plans.sql', import.meta.url),
     'utf8',
   );
   const m = /case p ->> 'tier' when 'starter' then (\d+) when 'pro' then (\d+) else null end/.exec(sql);

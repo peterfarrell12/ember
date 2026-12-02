@@ -14,7 +14,7 @@ Every coach plan includes Premium for the coach and for each client while they a
 ## Where it lives
 
 - `web/src/app/plans.js`: names, limits and the words for where a person stands. The client limits must match the migration (`web/test/plans.test.mjs` checks).
-- `supabase/migrations/20261208100000_coach_plans.sql`: the tier on `entitlements`, `my_plan()`, the limit in `coach_invite` and `coach_accept`, the lapse check in `coach_assign_put` and `coach_item_send`, `ember_settings` and `coach_founding`.
+- `supabase/migrations/20261209100000_coach_plans.sql`: the tier on `entitlements`, `my_plan()`, the limit in `coach_invite` and `coach_accept`, the lapse check in `coach_assign_put` and `coach_item_send`, `ember_settings` and `coach_founding`.
 - `supabase/functions/pay/handler.js`: subscribe (with the trial), change, billing (Stripe's own page for the card, invoices and VAT number), and reading each subscription's tier from Stripe.
 - `supabase/functions/pay/setup-prices.mjs`: makes the prices in a Stripe account by lookup key.
 - `web/src/app/08o-pay.js`: the plan card (Payments, Settings, and when an invitation would go over the limit) and Premium on the client's side.
