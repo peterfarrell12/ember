@@ -28,7 +28,7 @@ function cvData(c) {
     shares: a => !live || !!sh[a],
     hist: me ? P.hist : v ? v.profile.hist || {} : sd ? sd.hist : {},
     days: me ? S.days : v ? v.days || {} : sd ? sd.days : {},
-    t: me ? P.t : (v && v.profile.t) || (sd ? { ...sd.t, ...rec.t } : rec.t) || null,
+    t: me ? P.t : (v && v.profile.t) || (sd && !rec.tSet ? { ...sd.t, ...rec.t } : rec.t) || null, // a sample client's targets are part of the sample until the coach sets their own
     sess: me ? TR.sess : live ? (v && v.train && v.train.sess) || [] : rec.sess || [],
     lifts: me ? TR.lifts : live ? (v && v.train && v.train.lifts) || {} : rec.lifts || {},
     wts: me ? P.wts : live ? (v && v.profile.wts) || [] : rec.wts || [],
@@ -458,9 +458,29 @@ function cvGrid(c, D) {
     <div class="row tiny muted" style="gap:12px;flex-wrap:wrap"><span class="row" style="gap:5px"><i class="ag-k in"></i>Within 10%</span><span class="row" style="gap:5px"><i class="ag-k under"></i>Under</span><span class="row" style="gap:5px"><i class="ag-k over"></i>Over</span><span class="row" style="gap:5px"><i class="ag-k none"></i>Not logged</span></div>
     <p class="tiny muted">Each day against the target ${D.me ? 'you' : 'they'} have today${tg ? ', ' + fmt(tg) + ' kcal' : ''}. A day brought in from another app is not counted.</p></section>`;
 }
+/* every target set for this client, and what the main ones come to */
 function cvTargetsCard(c, D) {
-  const tg = D.me ? P.t : D.rec.t;
-  return `<section class="card stack"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">Set</button></div><p class="small ${tg ? '' : 'muted'}">${tg ? (D.live ? esc(tgWords(tg)) : fmt(tg.k) + ' kcal · ' + tg.p + ' g protein') : 'None set.'}</p>${D.live && D.t && tg && D.t.k !== tg.k ? `<p class="tiny muted">In their app today: ${esc(tgWords(D.t))}.</p>` : ''}</section>`;
+  const tg = D.me ? P.t : c.kind === 'sample' ? D.t : D.rec.t,
+    kg = D.wts.length ? D.wts[D.wts.length - 1].kg : (c.st || {}).kg || 0,
+    steps = (D.rec.steps || {}).goal,
+    cell = (v, l, sub) => `<div><b class="tn">${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`,
+    pct = x => (tg.k ? Math.round((x / tg.k) * 100) + '% of calories' : '');
+  if (!tg)
+    return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">Set</button></div><p class="small muted">None set. Calories, protein, carbohydrate, fat, fibre, water and the limits you want kept to.</p></section>`;
+  return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">${D.me ? 'Set' : 'Change'}</button></div>
+    <div class="tg-grid">${cell(fmt(tg.k), 'kcal a day', tg.kT ? fmt(tg.kT) + ' on training days' : '')}${tg.p ? cell(tg.p + ' g', 'Protein', [pct(tg.p * 4), kg ? r1(tg.p / kg) + ' g per kg' : ''].filter(Boolean).join(' · ')) : ''}${tg.c ? cell(tg.c + ' g', 'Carbohydrate', pct(tg.c * 4)) : ''}${tg.f ? cell(tg.f + ' g', 'Fat', pct(tg.f * 9)) : ''}${tg.fi ? cell(tg.fi + ' g', 'Fibre') : ''}${tg.w ? cell(fmt(tg.w) + ' ml', 'Water') : ''}${tg.su ? cell(tg.su + ' g', 'Sugars, at most') : ''}${tg.sf ? cell(tg.sf + ' g', 'Saturates, at most') : ''}${tg.sa ? cell(tg.sa + ' g', 'Salt, at most') : ''}${tg.caf ? cell(tg.caf + ' mg', 'Caffeine, at most') : ''}${steps ? cell(fmt(steps), 'Steps a day') : ''}</div>
+    ${D.live && D.t && D.t.k !== tg.k ? `<p class="tiny muted">In their app today: ${esc(tgWords(D.t))}. What you set is an offer until they accept it.</p>` : ''}${
+      !D.me && !(tg.c && tg.f && tg.fi && tg.w)
+        ? `<p class="tiny muted">${[
+            !tg.c || !tg.f ? 'carbohydrate and fat' : '',
+            !tg.fi ? 'fibre' : '',
+            !tg.w ? 'water' : '',
+          ]
+            .filter(Boolean)
+            .join(', ')
+            .replace(/^./, x => x.toUpperCase())} not set yet.</p>`
+        : ''
+    }</section>`;
 }
 const cvStall = (c, D) => (D.live && c.link && !c.paused && (CG.wk || {})[c.link] ? cgStallCard(c, CG.wk[c.link]) : '');
 /* the section itself, cvNutrition, is in 08vc-nutrition.js with the cards that go into depth */

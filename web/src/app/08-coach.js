@@ -704,30 +704,84 @@ A.coTasksSave = async () => {
   renderClient();
   toast('Tasks set');
 };
+/* every target a coach may want to set for a client. Calories are the only one that must be there; the
+   limits (sugars, saturates, salt, caffeine) stand at the usual references unless the coach sets their own */
+const TG_FIELDS = [
+  ['kT', 'KT', 'On training days', 'kcal', 1000, 6000],
+  ['p', 'P', 'Protein', 'g', 20, 400],
+  ['c', 'C', 'Carbohydrate', 'g', 20, 900],
+  ['f', 'F', 'Fat', 'g', 15, 300],
+  ['fi', 'Fi', 'Fibre', 'g', 5, 80],
+  ['w', 'W', 'Water', 'ml', 500, 6000],
+  ['su', 'Su', 'Sugars, at most', 'g', 10, 300],
+  ['sf', 'Sf', 'Saturates, at most', 'g', 5, 100],
+  ['sa', 'Sa', 'Salt, at most', 'g', 1, 15],
+  ['caf', 'Caf', 'Caffeine, at most', 'mg', 50, 600],
+];
+const TG_USUAL = { fi: 30, su: 90, sf: 20, sa: 6, caf: 400 };
 A.coTargets = () => {
   const c = getClient(CC),
-    t = (c.kind === 'me' ? P.t : recOf(c.id).t) || { k: '', p: '' };
+    me = c.kind === 'me',
+    t = (me ? P.t : c.kind === 'sample' ? cvData(c).t : recOf(c.id).t) || { k: '', p: '' },
+    steps = ((CO.clients[c.id] || {}).steps || {}).goal || '';
+  // your own diary seen as a client keeps the two figures it always had: the rest is under You
+  if (me)
+    return openSheet(
+      `${sh('Targets for ' + c.name)}<div class="sheet-b"><div class="grid2"><label class="f">Calories a day<input class="inp" id="ctK" inputmode="numeric" value="${t.k}"></label><label class="f">Protein, g<input class="inp" id="ctP" inputmode="numeric" value="${t.p}"></label></div></div><div class="sheet-f"><button class="btn" data-act="coTargetsSave">Save</button></div>`,
+    );
+  const inp = key => {
+      const [, id, label, unit] = TG_FIELDS.find(f => f[0] === key);
+      return `<label class="f">${label}, ${unit}<input class="inp" id="ct${id}" inputmode="decimal" value="${t[key] || ''}" placeholder="${TG_USUAL[key] ? 'Usually ' + TG_USUAL[key] : 'Optional'}" data-on="tgSum"></label>`;
+    },
+    first = esc(c.name.split(' ')[0]);
   openSheet(
-    `${sh('Targets for ' + c.name)}<div class="sheet-b"><div class="grid2"><label class="f">Calories a day<input class="inp" id="ctK" inputmode="numeric" value="${t.k}"></label><label class="f">Protein, g<input class="inp" id="ctP" inputmode="numeric" value="${t.p}"></label></div>${
-      c.kind === 'live'
-        ? `<div class="grid2">${[
-            ['KT', 'Calories on training days', t.kT],
-            ['C', 'Carbohydrate, g', t.c],
-            ['F', 'Fat, g', t.f],
-            ['Fi', 'Fibre, g', t.fi],
-            ['W', 'Water, ml', t.w],
-          ]
-            .map(
-              ([id, l, v]) =>
-                `<label class="f">${l}<input class="inp" id="ct${id}" inputmode="numeric" value="${v || ''}" placeholder="Optional"></label>`,
-            )
-            .join(
-              '',
-            )}</div><p class="tiny muted">Leave any of these empty to keep what they have. They are asked before anything changes, and you see their answer.</p>`
-        : ''
-    }</div><div class="sheet-f"><button class="btn" data-act="coTargetsSave">${c.kind === 'live' ? 'Send to ' + esc(c.name.split(' ')[0]) : 'Save'}</button></div>`,
-    c.kind === 'live',
+    `${sh('Targets for ' + c.name)}<div class="sheet-b"><div class="grp" style="margin-top:0">Energy</div>
+    <div class="grid2 tg-g"><label class="f">Calories a day, kcal<input class="inp" id="ctK" inputmode="numeric" value="${t.k}" data-on="tgSum"></label>${inp('kT')}</div>
+    <div class="grp">Protein, carbohydrate and fat</div><div class="grid3 tg-g">${inp('p')}${inp('c')}${inp('f')}</div>
+    <div class="card stack" style="gap:6px" id="tgSum"></div>
+    <div class="grp">Fibre and water</div><div class="grid2 tg-g">${inp('fi')}${inp('w')}</div>
+    <div class="grp">Limits</div><div class="grid2 tg-g">${inp('su')}${inp('sf')}${inp('sa')}${inp('caf')}</div>
+    <div class="grp">Movement</div><label class="f">Steps a day<input class="inp" id="ctSt" inputmode="numeric" value="${steps}" placeholder="Optional"></label>
+    <p class="tiny muted">${c.kind === 'live' ? `${first} is asked before any of this changes in their app, and you see their answer. Anything left empty goes back to what Ember uses for everyone: carbohydrate is what is left after protein and fat, and the limits are the reference figures printed on food labels.` : 'Anything left empty stands at what Ember uses for everyone: the limits are the reference figures printed on food labels.'} General guidance, not medical advice.</p></div>
+    <div class="sheet-f"><button class="btn" data-act="coTargetsSave">${c.kind === 'live' ? 'Send to ' + first : 'Save'}</button></div>`,
+    true,
   );
+  I.tgSum();
+};
+/* what the figures typed so far come to, said back as they are typed */
+I.tgSum = () => {
+  const box = $('#tgSum');
+  if (!box) return;
+  const v = id => num(($('#ct' + id) || {}).value),
+    k = v('K'),
+    p = v('P'),
+    cb = v('C'),
+    f = v('F'),
+    c = getClient(CC),
+    D = c ? cvData(c) : null,
+    kg = D && D.wts.length ? D.wts[D.wts.length - 1].kg : (c && c.st && c.st.kg) || 0,
+    made = p * 4 + cb * 4 + f * 9,
+    pct = x => (k ? Math.round((x / k) * 100) + '%' : ''),
+    lines = [];
+  if (k && p)
+    lines.push(
+      `Protein is ${pct(p * 4)} of the calories${kg ? ', ' + r1(p / kg) + ' g for each kg of body weight' : ''}.`,
+    );
+  if (k && cb && f)
+    lines.push(
+      `Protein, carbohydrate and fat come to ${fmt(made)} kcal, ${made > k * 1.1 ? 'more than' : Math.abs(made - k) <= k * 0.05 ? 'which matches' : made < k ? fmt(k - made) + ' under' : fmt(made - k) + ' over'} the ${fmt(k)}.`,
+    );
+  box.innerHTML = `${lines.map(l => `<p class="small">${l}</p>`).join('') || '<p class="small muted">Set calories and protein, and Ember says what they come to.</p>'}${k && p ? `<button class="link" data-act="tgFill" style="align-self:flex-start">Work out carbohydrate and fat from the calories</button>` : ''}`;
+};
+/* fat at 30% of the calories and carbohydrate as what is left: a starting point for the coach to change */
+A.tgFill = () => {
+  const k = num($('#ctK').value),
+    p = num($('#ctP').value);
+  if (!(k >= 1000) || !p) return;
+  const f = Math.round((k * 0.3) / 9 / 5) * 5;
+  $('#ctF').value = String(f);
+  $('#ctC').value = String(Math.max(20, Math.round((k - p * 4 - f * 9) / 4 / 5) * 5));
+  I.tgSum();
 };
 A.coTargetsSave = async () => {
   const c = getClient(CC),
@@ -739,31 +793,33 @@ A.coTargetsSave = async () => {
     P.t.p = p;
     P.t.c = Math.max(50, Math.round((k - p * 4 - P.t.f * 9) / 4 / 5) * 5);
     saveProfile();
-  } else if (c.kind === 'live') {
-    const opt = (id, lo, hi) => {
-        const v = r0(num(($('#ct' + id) || {}).value));
-        return v >= lo && v <= hi ? v : 0;
-      },
-      t = {
-        k,
-        p,
-        kT: opt('KT', 1000, 6000),
-        c: opt('C', 20, 900),
-        f: opt('F', 15, 300),
-        fi: opt('Fi', 5, 80),
-        w: opt('W', 500, 6000),
-      };
-    for (const key of Object.keys(t)) if (!t[key]) delete t[key];
-    if (t.p * 4 + (t.c || 0) * 4 + (t.f || 0) * 9 > k * 1.1)
-      return toast('Those grams add up to more than the calories. Check the figures.');
-    if (!(await pushAssign(c.uid, 't', t))) return;
-    recOf(c.id).t = t;
-    saveCO();
   } else {
-    const r = CO.clients[c.id];
-    r.t = { k, p };
-    r.st.kcalT = k;
-    r.st.protT = p;
+    const t = { k };
+    for (const [key, id, label, , lo, hi] of TG_FIELDS) {
+      const raw = (($('#ct' + id) || {}).value || '').trim(),
+        v = key === 'sa' ? r1(num(raw)) : r0(num(raw));
+      if (!raw || !v) continue;
+      if (v < lo || v > hi)
+        return toast(`${label.replace(', at most', '')} should be between ${fmt(lo)} and ${fmt(hi)}.`);
+      t[key] = v;
+    }
+    if ((t.p || 0) * 4 + (t.c || 0) * 4 + (t.f || 0) * 9 > k * 1.1)
+      return toast('Those grams add up to more than the calories. Check the figures.');
+    const steps = clamp(r0(num(($('#ctSt') || {}).value)), 0, 60000),
+      was = (CO.clients[c.id] || {}).steps || {};
+    if (c.kind === 'live') {
+      if (!(await pushAssign(c.uid, 't', t))) return;
+      if (steps !== (was.goal || 0) && !(await pushAssign(c.uid, 'steps', { goal: steps, cardio: was.cardio || '' })))
+        return;
+    }
+    const r = recOf(c.id);
+    r.t = t;
+    if (c.kind === 'sample') r.tSet = 1;
+    if (steps !== (was.goal || 0)) r.steps = steps || was.cardio ? { goal: steps, cardio: was.cardio || '' } : null;
+    if (c.kind !== 'live' && r.st) {
+      r.st.kcalT = k;
+      r.st.protT = t.p || 0;
+    }
     saveCO();
   }
   closeSheet();

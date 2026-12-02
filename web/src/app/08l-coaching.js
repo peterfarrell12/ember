@@ -270,6 +270,10 @@ const tgWords = t =>
     t.f ? t.f + ' g fat' : '',
     t.fi ? t.fi + ' g fibre' : '',
     t.w ? fmt(t.w) + ' ml water' : '',
+    t.su ? 'at most ' + t.su + ' g sugars' : '',
+    t.sf ? 'at most ' + t.sf + ' g saturates' : '',
+    t.sa ? 'at most ' + t.sa + ' g salt' : '',
+    t.caf ? 'at most ' + t.caf + ' mg caffeine' : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -362,6 +366,11 @@ function cgAnswer(k, yes) {
     else delete P.t.fi;
     if (o.kT) P.t.kT = o.kT;
     else delete P.t.kT;
+    // limits the coach set, or back to the reference figures
+    for (const key of ['su', 'sf', 'sa', 'caf']) {
+      if (o[key]) P.t[key] = o[key];
+      else delete P.t[key];
+    }
   }
   if (yes && k === 'days') {
     const pl = plan();

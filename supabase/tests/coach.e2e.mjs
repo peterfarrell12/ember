@@ -333,6 +333,8 @@ try {
       await a.fill("#ctP", "140");
       await a.fill("#ctFi", "30");
       await a.fill("#ctW", "2500");
+      await a.fill("#ctSa", "5");
+      await a.fill("#ctCaf", "300");
       await a.click('[data-act="coTargetsSave"]');
       await until("the targets on the server", async () => {
         const { data } = await admin.from("coach_assign").select("data");
@@ -351,7 +353,7 @@ try {
       });
       assert.match(
         await text(b, "#main"),
-        /From your coach, Coach Ann \| New targets \| 2,100 kcal a day, 140 g protein, 30 g fibre, 2,500 ml water\. Yours now/,
+        /From your coach, Coach Ann \| New targets \| 2,100 kcal a day, 140 g protein, 30 g fibre, 2,500 ml water, at most 5 g salt, at most 300 mg caffeine\. Yours now/,
       );
       await b.click('[data-act="cgOfferYes"][data-k="t"]');
       await until(
@@ -359,7 +361,7 @@ try {
         async () => (await docs(people[1], "profile"))[0].data.t.k === 2100,
       );
       const t = (await docs(people[1], "profile"))[0].data.t;
-      assert.deepEqual([t.p, t.fi, t.w], [140, 30, 2500]);
+      assert.deepEqual([t.p, t.fi, t.w, t.sa, t.caf, t.su], [140, 30, 2500, 5, 300, undefined]);
       assert.equal(t.c, Math.max(50, Math.round((2100 - 140 * 4 - t.f * 9) / 4 / 5) * 5), "carbohydrate is what is left");
       await until("the answer reaching the coach", async () => {
         const { data } = await admin.from("coach_status").select("data");

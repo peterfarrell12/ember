@@ -7798,3 +7798,31 @@ section[id^='nu'] > .between,
     display: block;
   }
 }
+
+/* every target set for a client, as a grid of figures */
+.tg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px 12px;
+}
+.tg-grid > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tg-grid b {
+  font-size: 18px;
+  line-height: 1.2;
+}
+.tg-grid span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tg-grid small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.tg-g {
+  align-items: end;
+}

@@ -187,6 +187,46 @@ try {
     );
   });
 
+  await step('targets: every one a coach may set, said back as they are typed, and shown on the page', async () => {
+    await pg.click('#cvTargets [data-act="coTargets"]');
+    await pg.waitForSelector('#ctK');
+    for (const id of ['K', 'KT', 'P', 'C', 'F', 'Fi', 'W', 'Su', 'Sf', 'Sa', 'Caf', 'St'])
+      assert.equal(await pg.locator('#ct' + id).count(), 1, 'a box for ' + id);
+    await pg.fill('#ctK', '2300');
+    await pg.fill('#ctP', '140');
+    await pg.click('[data-act="tgFill"]');
+    assert.equal(await pg.inputValue('#ctF'), '75'); // 30% of the calories
+    assert.equal(await pg.inputValue('#ctC'), '265'); // what is left
+    assert.match(
+      await text(pg, '#tgSum'),
+      /Protein is 24% of the calories, [\d.]+ g for each kg of body weight[\s\S]*come to [\d,]+ kcal, which matches the 2,300/,
+    );
+    // grams that cannot fit in the calories are refused
+    await pg.fill('#ctC', '600');
+    await pg.click('[data-act="coTargetsSave"]');
+    await pg.waitForSelector('.toast:has-text("add up to more than the calories")');
+    await pg.fill('#ctC', '265');
+    await pg.fill('#ctKT', '2500');
+    await pg.fill('#ctFi', '35');
+    await pg.fill('#ctSa', '5');
+    await pg.fill('#ctCaf', '300');
+    await pg.fill('#ctSt', '9000');
+    await pg.click('[data-act="coTargetsSave"]');
+    await pg.waitForFunction(() => /2,300/.test(document.querySelector('#cvTargets').innerText));
+    const t = await text(pg, '#cvTargets');
+    assert.match(
+      t,
+      /2,300 \| kcal a day \| 2,500 on training days \| 140 g \| Protein \| 24% of calories · [\d.]+ g per kg \| 265 g \| Carbohydrate \| 46% of calories \| 75 g \| Fat/,
+    );
+    assert.match(t, /35 g \| Fibre[\s\S]*5 g \| Salt, at most \| 300 mg \| Caffeine, at most \| 9,000 \| Steps a day/);
+    // and the cards measure against them
+    assert.match(await text(pg, '#nuSum'), /the 2,300 target[\s\S]*of 140 g/);
+    assert.match(
+      await text(pg, '#nuMicros'),
+      /Fibre \| \d+ g of 35 g[\s\S]*Salt \| [\d.]+ g of at most 5 g[\s\S]*a target or a limit of your own/,
+    );
+  });
+
   await step('the diary is the same each time, and a client who went quiet shows the gap', async () => {
     const first = await pg.innerText('#nuTable');
     await pg.reload();

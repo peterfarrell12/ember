@@ -351,13 +351,15 @@ function nuMicros(c, D) {
   if (!use.length) return '';
   const miss = k => es.filter(e => e[k] == null).length,
     gaps = Math.max(miss('su'), miss('sf'), miss('na')),
-    fT = (D.t || {}).fi || 30,
+    tg = D.t || {},
+    own = tg.su || tg.sf || tg.sa || tg.fi,
+    fT = tg.fi || 30,
     row = (l, v, u, ref, limit) =>
       `<div class="nu-mi"><div class="between small"><span>${l}</span><span class="tn"><b>${v} ${u}</b><span class="muted"> ${limit ? 'of at most' : 'of'} ${ref} ${u}</span></span></div><div class="bar ${limit ? (v > ref ? 'gold' : '') : v >= ref ? 'good' : ''}"><i style="width:${Math.min(100, Math.round((v / ref) * 100))}%"></i></div></div>`;
   if (gaps === es.length) return '';
   return `<section class="card stack" id="nuMicros"><h2>Fibre, sugars, saturates and salt</h2>
-    ${row('Fibre', r0(nuAvg(use.map(d => d.t.fi))), 'g', fT)}${row('Sugars', r0(nuAvg(use.map(d => d.t.su))), 'g', 90, 1)}${row('Saturates', r0(nuAvg(use.map(d => d.t.sf))), 'g', 20, 1)}${row('Salt', r1(nuAvg(use.map(d => NU_SALT(d.t.na)))), 'g', 6, 1)}
-    <p class="tiny muted">The average of a finished day. Sugars, saturates and salt are set against the reference intakes for an average adult printed on food labels; fibre against the 30 g a day advised for adults. General guidance, not medical advice.${gaps ? ` ${gaps} of the ${es.length} entries do not list sugars, saturates or salt, so those averages may be higher.` : ''}</p></section>`;
+    ${row('Fibre', r0(nuAvg(use.map(d => d.t.fi))), 'g', fT)}${row('Sugars', r0(nuAvg(use.map(d => d.t.su))), 'g', tg.su || 90, 1)}${row('Saturates', r0(nuAvg(use.map(d => d.t.sf))), 'g', tg.sf || 20, 1)}${row('Salt', r1(nuAvg(use.map(d => NU_SALT(d.t.na)))), 'g', tg.sa || 6, 1)}
+    <p class="tiny muted">The average of a finished day. Sugars, saturates and salt are set against the reference intakes for an average adult printed on food labels; fibre against the 30 g a day advised for adults.${own ? ' Where you have set a target or a limit of your own, that is the one shown.' : ''} General guidance, not medical advice.${gaps ? ` ${gaps} of the ${es.length} entries do not list sugars, saturates or salt, so those averages may be higher.` : ''}</p></section>`;
 }
 
 /* ---------- vitamins and minerals: only foods from the UK tables list them, so this is a floor ---------- */
@@ -413,7 +415,7 @@ function nuDrinks(c, D) {
     avgW = w.length ? nuAvg(w.map(h => h.w)) : 0,
     row = (l, v) =>
       `<div class="between small" style="padding:5px 0;border-top:1px solid var(--line)"><span class="muted">${l}</span><b class="tn" style="flex:none">${v}</b></div>`;
-  return `<section class="card stack" id="nuDrinks"><h2>Water and caffeine</h2><div>${w.length ? row('Water a day, on the days it was logged', fmt(Math.round(avgW / 50) * 50) + ' ml' + (tg ? ' of ' + fmt(tg) : '')) + row('Days water was logged', w.length + ' of ' + lines.length) : ''}${cf.length ? row('Caffeine on the days there was any', r0(nuAvg(cf.map(h => h.cf))) + ' mg') + row('Days with caffeine', cf.length + ' of ' + lines.length) : ''}</div></section>`;
+  return `<section class="card stack" id="nuDrinks"><h2>Water and caffeine</h2><div>${w.length ? row('Water a day, on the days it was logged', fmt(Math.round(avgW / 50) * 50) + ' ml' + (tg ? ' of ' + fmt(tg) : '')) + row('Days water was logged', w.length + ' of ' + lines.length) : ''}${cf.length ? row('Caffeine on the days there was any', r0(nuAvg(cf.map(h => h.cf))) + ' mg' + ((D.t || {}).caf ? ' of at most ' + D.t.caf : '')) + row('Days with caffeine', cf.length + ' of ' + lines.length) : ''}</div></section>`;
 }
 
 /* ---------- the section ---------- */
