@@ -124,8 +124,20 @@ try {
       await pg.waitForSelector('#ckStat');
       assert.match(
         await text(pg, '#ckStat'),
-        /Check-in \| Answered \| Nothing is waiting\.[\s\S]*3 check-ins so far, 3 answered by you[\s\S]*These check-ins are invented, like the client/i,
+        /Check-in \| Answered \| Nothing is waiting\.[\s\S]*Next one due[\s\S]*3 of 3 \| In on time, of the last 3[\s\S]*Your usual reply time[\s\S]*3 \| check-ins so far, 3 answered by you[\s\S]*These check-ins are invented, like the client/i,
       );
+      // what moved since last time, worked out from the answers; every answer week by week; any two side by side
+      assert.match(
+        await text(pg, '#ckChg'),
+        /What changed since last time[\s\S]*How did the week go, 1 to 5\? \| 4 \| to \| 5 \| up 1[\s\S]*not by Ember AI/,
+      );
+      assert.match(await text(pg, '#ckWeeks'), /Over the weeks[\s\S]*Energy, 1 to 5[\s\S]*What went well\?/);
+      assert.ok((await pg.locator('#ckWeeks svg.chart').count()) >= 3, 'a line for each number they answer');
+      assert.match(await text(pg, '#ckCmp'), /Two check-ins side by side/);
+      const other = await pg.locator('#ckCmp select >> nth=1').inputValue();
+      await pg.selectOption('#ckCmp select >> nth=1', { index: 1 });
+      assert.notEqual(await pg.locator('#ckCmp select >> nth=1').inputValue(), other);
+      await shot(pg, 'client-checkins');
       assert.match(
         await text(pg, '#ckForms'),
         /Check-ins and forms \| Sample[\s\S]*Weekly check-in, week of[\s\S]*Consultation/i,

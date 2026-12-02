@@ -685,7 +685,7 @@ function mxStop() {
   if (!MX.live) return;
   clearInterval(MX.fast);
   MX.live = false;
-  if (CH && CH.pane) CH = null;
+  if (CH && CH.pane && !CH.panel) CH = null;
 }
 function coMessagesDesk() {
   const rows = mxThreads(),
@@ -753,6 +753,7 @@ const CK_GO = [
   ['inbox', 'Check-ins', 'edit'],
   ['msgs', 'Messages', 'chat'],
   ['library', 'Library', 'book'],
+  ['forms', 'Forms', 'pen'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
@@ -768,7 +769,7 @@ const CK_DO = [
   ['mvOpen', 'Move clients from another app', 'swap'],
   ['mvProgs', 'Bring programmes from another app', 'swap'],
   ['cgInvite', 'Invite a client', 'link'],
-  ['cfForms', 'Forms', 'pen'],
+  ['cfNew', 'Write a new form', 'pen'],
   ['coVault', 'Vault', 'db'],
   ['ktNewRecipe', 'Write a recipe', 'fork'],
   ['ktUpload', 'Upload a file', 'upload'],
@@ -829,7 +830,7 @@ function ckFind(q) {
         (act !== 'bell' || guided()) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
-          !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(
+          !/^(cgInvite|coAll|cfNew|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(
             act,
           ))
       )

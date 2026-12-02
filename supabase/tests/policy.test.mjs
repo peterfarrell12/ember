@@ -963,7 +963,7 @@ try {
       await cb.itemMark(all.id, linkId, false);
       sends = await ca.itemSends();
       assert.equal(row(all.id).done_at, null);
-      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "opened_at", "paused_on", "sent_at", "start_on"]);
+      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "mods", "opened_at", "paused_on", "sent_at", "start_on"]);
       // nobody else: not another coach's item, not another coach's client, not by hand
       const o = await person("lib-o");
       const co2 = coachingApi(o.client, o.id);
@@ -1092,6 +1092,12 @@ try {
       await o.client.from("coach_item_sends").update({ start_on: day(9) }).eq("item_id", pkg.id);
       assert.equal((await ca.itemSends()).find((x) => x.item_id === pkg.id).start_on, day(3), "nor can anyone else");
       assert.ok((await a.client.from("coach_item_sends").update({ done_at: new Date().toISOString() }).eq("item_id", pkg.id)).error, "the coach still cannot write what came back");
+      // a client's own copy: the coach leaves a step out for them; the client is given it, and cannot change it
+      await ca.pkgDates(pkg.id, linkId, { mods: { skip: ["s1"], at: {} } });
+      assert.deepEqual((await cb.libraryFor(linkId)).find((i) => i.id === pkg.id).mods, { skip: ["s1"], at: {} });
+      await b.client.from("coach_item_sends").update({ mods: null }).eq("item_id", pkg.id);
+      assert.deepEqual((await cb.libraryFor(linkId)).find((i) => i.id === pkg.id).mods, { skip: ["s1"], at: {} }, "the client's attempt changes nothing");
+      assert.ok((await a.client.from("coach_item_sends").update({ mods: { skip: "x".repeat(5000) } }).eq("item_id", pkg.id)).error, "kept small");
       // a video: into the coach's own folder of the videos bucket, opened by a client only once it is sent to them
       const mp4 = new Blob([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], { type: "video/mp4" });
       const path = await ca.fileUp(mp4, "mp4", "video/mp4", "coach-videos");
@@ -2121,6 +2127,37 @@ try {
     );
     await admin.auth.admin.deleteUser(u2.id).catch(() => {});
   }
+  await check(
+    "the website's waitlist: anyone can join, nobody can read it, joining twice says the same",
+    async () => {
+      const em = `wl-${Date.now()}@example.ie`;
+      const join = (o) =>
+        visitor.rpc("waitlist_join", {
+          p_email: em,
+          p_kind: "coach",
+          p_consent: true,
+          p_name: "Test",
+          p_clients: "6-20",
+          p_app: "Trainerize",
+          ...o,
+        });
+      assert.equal((await join()).error, null);
+      assert.equal((await join({ p_email: em.toUpperCase() })).error, null);
+      assert.ok((await join({ p_consent: false })).error, "no consent, no row");
+      assert.ok((await join({ p_email: "not-an-email" })).error);
+      assert.ok((await join({ p_kind: "gym" })).error);
+      const read = await visitor.from("waitlist").select("email");
+      assert.ok(read.error || !(read.data || []).length, "a visitor reads nothing");
+      const ra = await a.client.from("waitlist").select("email");
+      assert.ok(ra.error || !(ra.data || []).length, "an account reads nothing");
+      const { data } = await admin
+        .from("waitlist")
+        .select("email, clients")
+        .ilike("email", em);
+      assert.equal(data.length, 1);
+      await admin.from("waitlist").delete().ilike("email", em);
+    },
+  );
   await check("deleting an account removes its rows", async () => {
     const { error } = await admin.auth.admin.deleteUser(a.id);
     assert.equal(error, null);

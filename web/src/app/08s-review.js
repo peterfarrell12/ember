@@ -22,6 +22,48 @@ function refWords(r, mine) {
   const what = r.n || (mine ? REF_WORD[r.k] : (REF_WORD[r.k] || '').replace('your', 'their')) || 'this';
   return 'On ' + what + (r.d ? ', ' + shortDate(r.d) : '');
 }
+/* the line above a message that is about something: a button that opens that thing, where it can be opened */
+const REF_GO = ['meal', 'day', 'sess', 'wt'];
+const refChip = (r, mine) =>
+  r.d && REF_GO.includes(r.k)
+    ? `<button class="bub-ref go" data-act="chRefGo" data-k="${esc(r.k)}" data-d="${esc(r.d)}" data-id="${esc(r.id || '')}">${esc(refWords(r, mine))}${ic('chev-r')}</button>`
+    : `<small class="bub-ref">${esc(refWords(r, mine))}</small>`;
+/* tapping it: for the person, that day in their diary, or the session itself; for the coach, the client's page
+   at that day's diary, or their training */
+A.chRefGo = ({ k, d, id }) => {
+  if (!CH) return;
+  if (CH.side === 'me') {
+    const s = k === 'sess' ? TR.sess.find(x => x.id === id) : null;
+    if (s) return sessSheet(s);
+    return goDate(d);
+  }
+  const cid = CH.cid,
+    panel = CH.panel;
+  if (!panel) {
+    closeAll();
+    A.coClient({ id: cid });
+  }
+  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : 'food';
+  if (CT === 'food') CV.day = d;
+  renderClient();
+  const b = $('#ccBody');
+  if (b) b.scrollTop = 0;
+};
+/* the person's own side: ask the coach about one of their things. The conversation opens with it attached;
+   the coach sees what it is about and can open it in the person's diary. */
+const askCoachBtn = (k, d, id, n) =>
+  hasCoach() && FEATURES.coach && coachingOn()
+    ? `<button class="link small" data-act="askCoach" data-k="${k}" data-d="${esc(d)}" data-id="${esc(id)}" data-n="${esc(n || '')}" style="align-self:center">${ic('chat')} Ask ${esc(CG.coach.coach_name.split(' ')[0])} about this</button>`
+    : '';
+A.askCoach = ({ k, d, id, n }) => {
+  if (!hasCoach()) return;
+  closeAll();
+  A.chat({});
+  if (!CH) return;
+  CH.about = { k, d: d || '', id: id || '', n: (n || '').slice(0, 80) };
+  chReplyDraw();
+  $('#chT').focus();
+};
 const refIs = (m, k, id) => !!(m.ref && m.ref.k === k && (m.ref.id || m.ref.d) === id);
 /* the coach's comments on one of the person's own things, as a line under it; tapping opens the conversation */
 function cmtNotes(k, id) {
@@ -44,6 +86,16 @@ A.cmtOn = ({ k, d, id, n }) => {
   const c = getClient(CC);
   if (!c || !c.link) return toast('Comments are for clients with their own Ember account.');
   CMT = { k, d: d || '', id: id || '', n: n || '' };
+  // on a computer the conversation is beside the page: the comment is written there, with what it is about
+  if (cpHere()) {
+    cpFocus();
+    if (CH && CH.panel) {
+      CH.about = CMT;
+      CH.reply = null;
+      chReplyDraw();
+    }
+    return;
+  }
   openSheet(
     `${sh('Comment for ' + c.name.split(' ')[0])}<div class="sheet-b"><p class="small muted">${esc(refWords(CMT, false))}</p><div class="also">${CMT_QUICK.map(q => `<button data-act="cmtQuick">${q}</button>`).join('')}</div><label class="f">Your comment<textarea class="inp" id="cmtT" rows="3" maxlength="600" autocapitalize="sentences"></textarea></label><p class="tiny muted">It shows beside this in their app, and in your conversation.</p></div><div class="sheet-f"><button class="btn ember" data-act="cmtGo" id="cmtGo">Send</button></div>`,
   );

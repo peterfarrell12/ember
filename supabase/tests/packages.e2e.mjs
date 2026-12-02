@@ -256,92 +256,109 @@ try {
     await a.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 15000 });
     assert.match(await text(a, "#main"), /Why motivation fades[\s\S]*Not sent/);
   });
-  await step("the coach builds a package: the lesson on day 1, a habit for a fortnight and a note on day 3", async () => {
+  await step("the coach builds a package on the board: the lesson with a question, a weigh-in, a habit and a note", async () => {
     await a.click('nav.tabs [data-tab="library"]');
     await a.click('[data-act="tab"][data-tab="pkgs"]');
-    await a.waitForSelector('#pkgList [data-act="pkgNew"]');
+    await a.waitForSelector('#pkgList [data-act="pkgNew"], [data-act="pkgNew"]');
     await shot(a, "pkg-empty", true);
-    await a.click('#pkgList [data-act="pkgNew"]');
+    await a.click('[data-act="pkgNew"]');
     await a.fill("#pkT", "Ignite phase");
     await a.fill("#pkA", "Four weeks to build the habits that make the rest easy.");
-    await a.click('[data-act="pkgAddLessons"]');
+    await a.click('[data-act="pkgCover"][data-c="sea"]');
+    // a lesson from the vault, picked; then given a question to reflect on
+    await a.click('[data-act="pkgAdd"][data-k="lesson"]');
     await a.click('[data-act="pkgPick"]:has-text("Why motivation fades")');
     await a.click('[data-act="pkgPickDone"]');
-    await a.click('[data-act="pkgAddHabit"]');
+    await a.click(".pk-chip.k-lesson");
+    await a.fill("#plQ", "What made you start?");
+    await a.fill("#pkSD", "1");
+    await a.click('[data-act="pkgStepSave"]');
+    // a weigh-in on day 1: a calendar step, on their calendar and To do today
+    await a.click('[data-act="pkgAdd"][data-k="stat"]');
+    await a.fill("#pkSD", "1");
+    await a.click('[data-act="pkgStepSave"]');
+    await a.click('[data-act="pkgAdd"][data-k="habit"]');
     await a.fill("#phT", "Protein at breakfast");
-    await a.click('[data-act="pkgHabitAdd"]');
-    await a.click('[data-act="pkgAddNote"]');
+    await a.fill("#pkSD", "1");
+    await a.click('[data-act="pkgStepSave"]');
+    await a.click('[data-act="pkgAdd"][data-k="note"]');
     await a.fill("#pnT", "Two days in. Proud of you.");
-    await a.fill("#pnD", "3");
-    await a.click('[data-act="pkgNoteAdd"]');
-    assert.match(
-      await text(a, "#pkSteps"),
-      /Why motivation fades[\s\S]*Protein at breakfast[\s\S]*Habit for 14 days[\s\S]*Two days in/,
-    );
+    await a.fill("#pkSD", "3");
+    await a.click('[data-act="pkgStepSave"]');
+    assert.equal(await a.locator(".pk-board .pk-chip").count(), 4);
+    assert.match(await text(a, ".pk-ed-main"), /2 weeks · 1 lesson · 1 habit · 1 body stat/);
     await shot(a, "pkg-editor", true);
     await a.click("#pkGo");
-    await a.waitForSelector('#pkgList [data-act="pkgEdit"]', { timeout: 15000 });
-    assert.match(await text(a, "#pkgList"), /Ignite phase[\s\S]*3 steps over 14 days[\s\S]*Nobody on it/);
+    await a.waitForSelector(".pk-view", { timeout: 15000 });
+    assert.match(await text(a, ".pk-view"), /Ignite phase[\s\S]*Who is on it/);
   });
   await step("the coach starts it for the client from today", async () => {
-    await a.click('#pkgList [data-act="pkgEdit"]');
-    await a.click('[data-act="pkgStartFor"]');
+    await a.click('.pk-view [data-act="pkgStartFor"]');
     await a.fill("#pkD", today());
     await a.click('[data-act="pkgStartPick"]');
     await a.click("#pkSGo");
-    await a.waitForSelector("#pkWho .pk-who", { timeout: 15000 });
-    assert.match(await text(a, "#pkWho"), /Bee[\s\S]*Day 1 of 14[\s\S]*0 of 2 done/);
-    await closeSheets(a);
+    await a.waitForFunction(() => /Bee/.test(document.querySelector(".pk-view")?.textContent || ""), null, { timeout: 15000 });
+    assert.match(await text(a, ".pk-view"), /Bee[\s\S]*Day 1 of 14 · 0 of 3 done/);
     const sends = (await admin.from("coach_item_sends").select("start_on, direct")).data;
     assert.ok(sends.some((s) => s.start_on === today()), "the start is on the send");
     assert.equal(sends.length, 2, "the package, and its lesson sent with it");
   });
-  await step("the client sees today's lesson on Today, opens it and marks it done; the habit is in their habits", async () => {
+  await step("the client sees today's lesson on Today, answers its question and sends it; the step is done", async () => {
     await b.reload();
     await b.waitForSelector("#pkToday", { timeout: 20000 });
-    assert.match(await text(b, "#pkToday"), /From your coach[\s\S]*Why motivation fades/);
-    // the package's habit is in the one list for today (To do today), with the package's name and its last day
-    assert.match(await text(b, "#main"), /To do today[\s\S]*Protein at breakfast[\s\S]*Ignite phase · [\s\S]*until/);
+    assert.match(await text(b, "#pkToday"), /Ignite phase[\s\S]*Why motivation fades/);
+    // the package's habit and its weigh-in are in the one list for today
+    assert.match(await text(b, "#main"), /To do today[\s\S]*Protein at breakfast/);
     await shot(b, "pkg-today");
-    await b.click('#pkToday [data-act="pkgStep"]');
-    await b.waitForSelector("#libOpenB");
-    assert.match(await text(b, "#libOpenB"), /Motivation comes and goes/);
+    await b.click("#pkToday .pk-hero");
+    await b.waitForSelector("#libOpenB .pk-q");
+    assert.match(await text(b, "#libOpenB"), /Motivation comes and goes[\s\S]*What made you start\?/);
+    await b.fill("#pkRf", "My daughter's wedding in June.");
     await shot(b, "pkg-lesson");
-    await b.click('#pkFoot [data-act="pkgDone"]');
-    await b.waitForFunction(() => !document.querySelector(".sheet"));
-    assert.equal(await b.getAttribute('#pkToday [data-act="pkgDone"]', "aria-pressed"), "true");
+    await b.click('[data-act="pkgRefl"][data-send="1"]');
+    await b.waitForSelector('#pkFoot :text("Done. Undo")');
+    await closeSheets(b);
+    // the lesson is done; the next thing of the day takes the top of the card
+    await b.waitForSelector('#pkToday .pk-hero.done, #pkToday [data-act="pkgDone"][aria-pressed="true"]');
   });
-  await step("the Coach space lays the package out: done, and the note still to come", async () => {
-    await b.click("#brandTag");
-    await b.waitForSelector("#csBody");
-    const cs = await text(b, "#csBody");
-    assert.match(cs, /Ignite phase[\s\S]*Day 1 of 14[\s\S]*Why motivation fades[\s\S]*A note from your coach[\s\S]*Opens/i);
-    assert.equal(await b.locator('#csBody [data-act="pkgStep"]').count(), 1, "only the open step can be opened");
-    await shot(b, "pkg-space");
+  await step("the weigh-in ticked itself off: the client weighed in today", async () => {
+    assert.equal(await b.getAttribute('[data-act="calGo"]:has-text("Weigh-in")', "aria-pressed"), "true");
+  });
+  await step("the journey lays the package out: done, and the note still to come", async () => {
+    await b.click("#pkToday .pk-today-h");
+    await b.waitForSelector("#pkJr .pk-cv");
+    const jr = await text(b, "#pkJr");
+    assert.match(jr, /Ignite phase[\s\S]*Day 1 of 14[\s\S]*2 of 3 done[\s\S]*Week 1[\s\S]*Why motivation fades[\s\S]*Weigh-in[\s\S]*A note from your coach/i);
+    await shot(b, "pkg-journey");
     await closeSheets(b);
   });
-  await step("the client's calendar has the note on its day, not yet open", async () => {
-    await b.click('[data-act="cal"]').catch(() => {});
-    await b.waitForTimeout(500);
-    const plan = await b.evaluate(() => document.body.innerText);
-    assert.ok(plan.length > 0);
-  });
-  await step("the coach sees the step done on the client's page and in the package", async () => {
-    await until("the client's copy with the step done", async () => {
+  await step("the coach sees both steps done and the reflection the client sent", async () => {
+    await until("the client's copy with two steps done and the reflection", async () => {
       const { data } = await admin.from("coach_status").select("data");
-      return data.length === 1 && Object.values(data[0].data.pkg || {}).some((x) => x.length === 1);
+      return data.length === 1 && Object.keys(data[0].data.pkr || {}).length === 1 && Object.keys(data[0].data.calr || {}).length === 1;
     });
     await openClient(a);
     await a.waitForFunction(() => /Ignite phase/.test(document.querySelector("#cvPkgs")?.textContent || ""), null, { timeout: 15000 });
-    assert.match(await text(a, "#cvPkgs"), /Packages[\s\S]*Ignite phase[\s\S]*Day 1 of 14 · 1 of 2 done/);
+    assert.match(await text(a, "#cvPkgs"), /Packages[\s\S]*Ignite phase[\s\S]*Day 1 of 14 · 2 of 3 done/);
     await shot(a, "pkg-client", true);
-    const sent = (await admin.from("coach_status").select("data")).data[0].data;
-    assert.deepEqual(Object.keys(sent.pkg), [(await admin.from("coach_items").select("id").eq("kind", "package")).data[0].id]);
+    const sent = (await admin.from("coach_status").select("data")).data[0].data,
+      pkgId = (await admin.from("coach_items").select("id").eq("kind", "package")).data[0].id;
+    assert.deepEqual(Object.keys(sent.pkg), [pkgId]);
+    assert.match(JSON.stringify(sent.pkr), /wedding in June/);
+    await closeSheets(a);
+    await a.click('nav.tabs [data-tab="library"]');
+    await a.click('[data-act="tab"][data-tab="pkgs"]');
+    await a.click('.pk-card:has-text("Ignite phase")');
+    await a.waitForSelector(".pk-refl");
+    assert.match(await text(a, ".pk-view"), /Bee[\s\S]*What made you start\?[\s\S]*wedding in June/);
+    await shot(a, "pkg-page", true);
+    await openClient(a);
+    await a.waitForSelector("#cvPkgs");
   });
   await step("pausing stops it, stopping takes it away", async () => {
     await a.click('#cvPkgs [data-act="pkgClientMenu"]');
     await a.click('[data-act="pkgPause"]');
-    await a.waitForSelector("#cvPkgs .pill", { timeout: 15000 });
+    await a.waitForFunction(() => /Paused/.test(document.querySelector("#cvPkgs")?.textContent || ""), null, { timeout: 15000 });
     assert.match(await text(a, "#cvPkgs"), /Paused/);
     await a.click('#cvPkgs [data-act="pkgClientMenu"]');
     await a.click("#pkStop");
