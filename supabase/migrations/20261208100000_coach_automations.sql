@@ -284,12 +284,32 @@ create function public.coach_auto_touch(p_coach uuid) returns boolean
   language plpgsql security definer set search_path = ''
 as $$
 begin
+  -- at most once a minute, unless the coach changed a rule or their settings since the last run: what they
+  -- just set up is looked at straight away
   insert into public.coach_auto (coach_id, ran_at) values (p_coach, now())
     on conflict (coach_id) do update set ran_at = now()
-    where public.coach_auto.ran_at is null or public.coach_auto.ran_at < now() - interval '1 minute';
+    where public.coach_auto.ran_at is null
+      or public.coach_auto.ran_at < now() - interval '1 minute'
+      or public.coach_auto.updated_at > public.coach_auto.ran_at
+      or exists (select 1 from public.coach_rules r
+                 where r.coach_id = p_coach and r.updated_at > public.coach_auto.ran_at);
   return found;
 end;
 $$;
+
+-- the time a rule or the settings changed is the database's own, whatever the app sends
+create function public.coach_auto_stamp() returns trigger
+  language plpgsql set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+create trigger coach_rules_stamp before insert or update on public.coach_rules
+  for each row execute function public.coach_auto_stamp();
+create trigger coach_auto_stamp before insert or update of paused, off_links, moved on public.coach_auto
+  for each row execute function public.coach_auto_stamp();
 revoke all on function public.coach_auto_touch(uuid) from public, anon, authenticated;
 grant execute on function public.coach_auto_touch(uuid) to service_role;
 

@@ -762,6 +762,7 @@ function auRedraw() {
   render();
 }
 /* ----- changing the rules ----- */
+let AU_SOON = 0;
 async function auSave(rule) {
   if (auServer()) {
     const api = await cgApi(),
@@ -777,6 +778,9 @@ async function auSave(rule) {
     if (rule.id && (AU.rules || []).some(r => r.id === rule.id)) await api.ruleSet(rule.id, row);
     else await api.rulesAdd([{ ...row, pos: (AU.rules || []).length }]);
     AU.rules = await api.rules();
+    // the server looks at a new or changed rule at once, so what it prepares is in the To do list now
+    clearTimeout(AU_SOON);
+    AU_SOON = setTimeout(() => auLoad(true).then(auRedraw), 400);
   } else {
     const list = auLocalRules();
     const at = list.findIndex(r => r.id === rule.id);
