@@ -691,7 +691,7 @@ try {
       await a.waitForSelector('#ktList [data-act="ktMine"]');
       assert.match(
         await text(a, "#main"),
-        /Recipes and menus[\s\S]*Write a recipe[\s\S]*From a link[\s\S]*From your own recipe book \| 1 recipe under My view[\s\S]*Upload a recipe book/,
+        /Recipes and meal plans[\s\S]*Write a recipe[\s\S]*From a link[\s\S]*From your own recipe book \| 1 recipe under My view[\s\S]*Upload a recipe book/,
       );
       const everyone = async () => {
         await a.click('[data-act="ktAud"]');
@@ -912,7 +912,7 @@ try {
       assert.equal(await b.locator(".sheet a.entry").count(), 3, "the trip plan, the night out and the calorie guide; the script link is not a link");
       // what the coach built for everyone: a strip in the Coach space, and a page of its own behind it
       await b.waitForSelector("#cgFoodAll");
-      assert.match(await text(b, ".sheet >> nth=-1"), /Recipes and menus from Coach Ann[\s\S]*See all: 2 recipes, 1 book, 1 meal plan, 1 file · 5 new/i);
+      assert.match(await text(b, ".sheet >> nth=-1"), /Recipes and meal plans from Coach Ann[\s\S]*See all: 2 recipes, 1 book, 1 meal plan, 1 file · 5 new/i);
       await b.click("#cgFoodAll");
       await b.waitForSelector("#cfBody .kt-card");
       const shut = () => b.click('.scrim >> nth=-1 >> [data-act="close"]');
