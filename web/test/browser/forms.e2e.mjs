@@ -106,7 +106,14 @@ const openForms = async pg => {
     document.body.insertAdjacentHTML('beforeend', '<button id="__forms" data-act="cfForms">Forms</button>'),
   );
   await pg.click('#__forms');
-  await pg.waitForSelector('#fmsBody .opts');
+  await pg.waitForSelector('#fmStart .opts');
+};
+/* back to the list of forms, leaving what is in the builder unsaved when it asks */
+const back = async pg => {
+  await pg.click('[data-act="fmBack"]');
+  await pg.waitForTimeout(200);
+  if (await pg.locator('[data-act="fmLeave"]').count()) await pg.click('[data-act="fmLeave"]');
+  await pg.waitForSelector('#fmStart');
 };
 
 try {
@@ -119,9 +126,16 @@ try {
     pg.setDefaultTimeout(8000);
     await pg.emulateMedia({ colorScheme: scheme });
     const tag = w + '-' + scheme;
+    const desk = w >= 1000;
 
-    await step(tag + ': Ember AI drafts a new form, which opens unsaved, marked and checked', async () => {
+    await step(tag + ': Forms is a page of its own, with a way in from the side bar or the Library', async () => {
       await openForms(pg);
+      assert.equal(await pg.locator('.sheet').count(), 0, 'no sheet: it is a page');
+      assert.match(await pg.innerText('#fmPage'), /Forms[\s\S]*Start a new form/);
+      await shot(pg, 'forms-page-empty-' + tag);
+    });
+
+    await step(tag + ': Ember AI drafts a new form, which opens unsaved on the page, marked and checked', async () => {
       await pg.click('#fdNew');
       await pg.waitForSelector('#fdAsk');
       assert.match(await pg.innerText('.sheet >> nth=-1'), /No client.s details are sent/);
@@ -130,6 +144,7 @@ try {
       await pg.selectOption('#fdLen', 'quick');
       await go(pg);
       await pg.waitForSelector('#fdStrip');
+      assert.equal(await pg.locator('.sheet').count(), 0, 'the draft opens on the page');
       const prompt = await pg.evaluate(() => window.__formPrompts.at(-1));
       assert.match(prompt, /about 5 questions/);
       assert.match(prompt, /do not ask for them: calories/);
@@ -138,14 +153,85 @@ try {
       assert.equal(await pg.locator('[id^="feQ"]').count(), 4);
       assert.equal(await pg.locator('[data-changed]').count(), 4);
       assert.equal(await pg.inputValue('#feO3'), 'Gym, Home, Outdoors');
+      // a new form has nobody and no answers yet
+      assert.ok(await pg.locator('[data-act="fmTab"][data-t="who"]').isDisabled());
       await shot(pg, 'forms-draft-' + tag);
       await pg.click('[data-act="cfSave"]');
       await pg.waitForSelector('.toast:has-text("Form saved")');
-      assert.match(await pg.innerText('#fmsBody'), /Fat-loss check-in\s+Check-in · 4 questions/);
+      assert.ok(!(await pg.locator('[data-act="fmTab"][data-t="who"]').isDisabled()), 'saved: the other parts open');
+      await back(pg);
+      assert.match(await pg.innerText('#fmL-checkin'), /Fat-loss check-in\s+4 questions/);
+      assert.match(await pg.innerText('#fmL-checkin'), /Not set/);
+    });
+
+    await step(
+      tag + ': what the client sees is beside the questions on a computer, and a tap away on a phone',
+      async () => {
+        await pg.click('#fmL-checkin [data-act="cfEdit"]');
+        await pg.waitForSelector('#feTitle');
+        if (desk) {
+          assert.match(await pg.innerText('#fmPv'), /How hungry were you most days\?/);
+          await pg.fill('#feQ0', 'How hungry were you, most evenings?');
+          await pg.waitForFunction(() => /most evenings/.test(document.querySelector('#fmPv').textContent));
+          await shot(pg, 'forms-edit-' + tag);
+        } else {
+          assert.equal(await pg.locator('#fmPv').count(), 0);
+          await pg.click('[data-act="cfPreview"]');
+          await pg.waitForSelector('.sheet .banner');
+          await shot(pg, 'forms-preview-' + tag);
+          await pg.keyboard.press('Escape');
+          await pg.fill('#feQ0', 'How hungry were you, most evenings?');
+        }
+        // leaving with a change asks first
+        await pg.click('[data-act="fmBack"]');
+        await pg.waitForSelector('[data-act="fmSaveLeave"]');
+        await pg.click('[data-act="fmSaveLeave"]');
+        await pg.waitForSelector('.toast:has-text("Form saved")');
+      },
+    );
+
+    await step(tag + ': Who gets it says who can have it; sample clients are sent nothing', async () => {
+      await pg.click('[data-act="fmTab"][data-t="who"]');
+      await pg.waitForSelector('#fmWho');
+      assert.match(await pg.innerText('#fmWho'), /Nobody to set it for yet/);
+      assert.match(await pg.innerText('#fmNew'), /For each new client/);
+      await pg.click('[data-act="fmNewFor"]');
+      assert.equal(await pg.getAttribute('[data-act="fmNewFor"]', 'aria-pressed'), 'true');
+      await shot(pg, 'forms-who-' + tag);
+    });
+
+    await step(tag + ': Duplicate makes an unsaved copy; Archive puts a form out of the way', async () => {
+      await pg.click('[data-act="fmTab"][data-t="q"]');
+      await pg.click('[data-act="fmCopy"]');
+      assert.equal(await pg.inputValue('#feTitle'), 'Fat-loss check-in (copy)');
+      await pg.click('[data-act="cfSave"]');
+      await pg.waitForSelector('.toast:has-text("Form saved")');
+      await pg.click('[data-act="fmArchive"]');
+      await back(pg);
+      assert.doesNotMatch(await pg.innerText('#fmL-checkin'), /\(copy\)/);
+      assert.match(await pg.innerText('#fmArch'), /Archived/);
+    });
+
+    await step(tag + ": Answers lays every client's answers to a form side by side", async () => {
+      // Ember's starter is called what the sample clients' check-ins are called, so its answers are theirs
+      await pg.click('#fmStart [data-act="cfNew"][data-kind="checkin"]');
+      await pg.fill('#feTitle', 'Weekly check-in');
+      await pg.click('[data-act="cfSave"]');
+      await pg.waitForSelector('.toast:has-text("Form saved")');
+      await pg.click('[data-act="fmTab"][data-t="ans"]');
+      await pg.waitForSelector('#fmAnsT');
+      const t = await pg.innerText('#fmPage');
+      assert.match(t, /Answers marked Sample are invented/);
+      if (desk) assert.match(await pg.innerText('#fmAnsT thead'), /Client\s+Week of\s+How did the week go/);
+      await shot(pg, 'forms-answers-' + tag);
+      await pg.click('#fmAnsT [data-act="fmAnsOpen"] >> nth=0');
+      await pg.waitForSelector('#ckReply');
+      await pg.keyboard.press('Escape');
+      await back(pg);
     });
 
     await step(tag + ': Ember AI changes a form, marking only what is new', async () => {
-      await pg.click('#fmsBody [data-act="cfNew"][data-kind="checkin"]');
+      await pg.click('#fmStart [data-act="cfNew"][data-kind="checkin"]');
       await pg.waitForSelector('#fdEdit');
       assert.match(await pg.innerText('#fdEdit'), /Change with Ember AI/);
       await pg.click('#fdEdit');
@@ -158,14 +244,16 @@ try {
       assert.match(prompt, /How did the week go overall\?/);
       assert.equal(await pg.locator('[id^="feQ"]').count(), 2);
       assert.equal(await pg.locator('[data-changed]').count(), 1);
+      await pg.fill('#feTitle', 'Short check-in');
       await pg.click('[data-act="cfSave"]');
-      await pg.waitForSelector('#fmsBody');
+      await pg.waitForSelector('.toast:has-text("Form saved")');
       const saved = await pg.evaluate(() => JSON.stringify(Object.entries(localStorage)));
       assert.doesNotMatch(saved, /"ai":1/, 'the markers are not saved');
+      await back(pg);
     });
 
     await step(tag + ': nothing usable back says so and keeps the form as it was', async () => {
-      await pg.click('#fmsBody [data-act="cfNew"][data-kind="self"]');
+      await pg.click('#fmStart [data-act="cfNew"][data-kind="self"]');
       await pg.click('#fdEdit');
       await pg.fill('#fdAsk', 'garbage please');
       await go(pg);
@@ -173,14 +261,14 @@ try {
       assert.equal(await pg.locator('#fdAsk').count(), 1, 'the ask stays open to try again');
       await pg.keyboard.press('Escape');
       assert.equal(await pg.locator('[id^="feQ"]').count(), 4);
-      await pg.keyboard.press('Escape');
+      await back(pg);
     });
 
     await step(tag + ': a health screening offers no Ember AI', async () => {
-      await pg.click('#fmsBody [data-act="cfNew"][data-kind="screen"]');
+      await pg.click('#fmStart [data-act="cfNew"][data-kind="screen"]');
       await pg.waitForSelector('#feTitle');
       assert.equal(await pg.locator('#fdEdit').count(), 0);
-      await pg.keyboard.press('Escape');
+      await back(pg);
     });
 
     await step(tag + ': nothing runs off the side of the screen', async () => {

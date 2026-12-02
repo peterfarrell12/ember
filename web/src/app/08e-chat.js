@@ -74,8 +74,15 @@ function chatInner(coach, c, pane) {
           ? 'Sample client. Nothing is sent anywhere.'
           : 'Not on Ember. Sending keeps a record and copies the message for WhatsApp or a text.';
   const who = coach ? c.name : hasCoach() ? CG.coach.coach_name : 'Your coach';
+  // beside a client's page the name is already the page's title: the panel is just Messages
+  if (pane === 'cp')
+    return `<div class="sheet-h ch-h"><div class="grow" style="min-width:0"><h3>Messages</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div>${notifyCan() ? `<button class="icon-btn ch-bell" data-act="chNotify" aria-pressed="${notifyOn()}" aria-label="Notifications on this computer when a message arrives">${ic('bell')}</button>` : ''}<button class="icon-btn" data-act="cpFlip" aria-label="Fold the conversation away">${ic('chev-r')}</button></div>${chatBody(coach, c, own)}`;
   return `<div class="sheet-h ch-h">${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Back">${ic('chev-l')}</button>`}${!coach && coached() && photoOk(P.coachPhoto) ? `<img class="av sm ph" src="${P.coachPhoto}" alt="">` : `<span class="av sm">${esc(initials(who))}</span>`}<div class="grow" style="min-width:0"><h3 class="ell">${esc(who)}</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div>${notifyCan() ? `<button class="icon-btn ch-bell" data-act="chNotify" aria-pressed="${notifyOn()}" aria-label="Notifications on this computer when a message arrives">${ic('bell')}</button>` : ''}</div>
-    <div class="sheet-b chat" id="chBody"></div>
+${chatBody(coach, c, own)}`;
+}
+/* the messages and the box to write in */
+function chatBody(coach, c, own) {
+  return `<div class="sheet-b chat" id="chBody"></div>
     <div class="chat-f"><div class="also ch-q">${CHAT_QUICK[coach ? 'c' : 'u'].map(q => `<button data-act="chatQuick">${esc(q)}</button>`).join('')}</div>
       ${
         own
@@ -97,6 +104,19 @@ A.chat = ({ id } = {}) => {
   const coach = isCoach() && !!id,
     c = coach ? getClient(id) : null;
   if (coach && !c) return;
+  // on a computer, a client's page has the conversation beside it: go there rather than over it (08vn-msgpanel.js).
+  // From a dialog it still opens over, as before, and the panel underneath steps aside until it closes.
+  if (
+    coach &&
+    c.kind !== 'me' &&
+    coDesk() &&
+    S.tab !== 'msgs' &&
+    (!sheets.length || (cpHere() && sheets.length === 1))
+  ) {
+    if (!cpHere() || CC !== id) A.coClient({ id });
+    if (cpHere()) return void setTimeout(cpFocus, 0);
+  }
+  cpPark();
   // on the inbox page of the workspace a conversation opens in the page, not over it
   if (coach && coDesk() && S.tab === 'msgs' && !$('#ccBody')) {
     MX.cid = id;
@@ -157,6 +177,33 @@ function chatSeen() {
     saveCO();
   }
 }
+/* ---------- drawing a conversation: shared by a client's conversation and a group's chat ----------
+   th: the messages, oldest first, each { id, f, t, ts }. o.mine: the f that is "me" (drawn on the right).
+   o.rx: reactions by message id ({ theirs, mine }). o.who(m): a name over the first of someone else's run, for a
+   chat with more than two people. o.head(m) and o.foot(m): what goes above and below the words. Messages from the
+   same person within CH_GAP of each other make a run; a gap, or a new day, puts the time between them. */
+function msgRuns(th, o = {}) {
+  const rx = o.rx || {};
+  let day = '';
+  return th.map((m, i) => {
+    const dk = dkey(new Date(m.ts)),
+      prev = th[i - 1],
+      next = th[i + 1],
+      gap = !prev || dk !== day || m.ts - prev.ts > CH_GAP,
+      run = !gap && prev.f === m.f,
+      tail = !next || next.f !== m.f || next.ts - m.ts > CH_GAP || dkey(new Date(next.ts)) !== dk,
+      r = rx[m.id],
+      me = m.f === o.mine,
+      who = !me && !run && o.who ? o.who(m) : '',
+      sep = gap ? `<div class="ch-d">${dk !== day ? niceDate(dk) + ' ' : ''}${hm(m.ts)}</div>` : '';
+    day = dk;
+    return (
+      sep +
+      (who ? `<small class="bub-who">${esc(who)}</small>` : '') +
+      `<div class="bub ${me ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${esc(m.id)}" title="${hm(m.ts)}">${o.head ? o.head(m) : ''}<p>${esc(m.t)}</p>${o.foot ? o.foot(m) : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
+    );
+  });
+}
 function renderChat(stick) {
   const b = $('#chBody');
   if (!b || !CH) return;
@@ -168,21 +215,19 @@ function renderChat(stick) {
     // new messages keep the end in view, unless the person has scrolled back to read
     near = stick || !b.dataset.n || b.scrollHeight - b.scrollTop - b.clientHeight < 140,
     last = th[th.length - 1];
-  let day = '';
-  const rows = th.map((m, i) => {
-    const dk = dkey(new Date(m.ts)),
-      prev = th[i - 1],
-      next = th[i + 1],
-      gap = !prev || dk !== day || m.ts - prev.ts > CH_GAP,
-      run = !gap && prev.f === m.f,
-      tail = !next || next.f !== m.f || next.ts - m.ts > CH_GAP || dkey(new Date(next.ts)) !== dk,
-      r = rx[m.id],
-      sep = gap ? `<div class="ch-d">${dk !== day ? niceDate(dk) + ' ' : ''}${hm(m.ts)}</div>` : '';
-    day = dk;
-    return (
-      sep +
-      `<div class="bub ${m.f === mine ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${m.id}" title="${hm(m.ts)}">${m.ref ? (m.ref.k === 'msg' ? `<small class="bub-q">${esc(m.ref.n || 'A message')}</small>` : m.ref.k === 'item' || m.ref.k === 'cast' || m.ref.k === 'auto' || ckAuto(m.ref) ? '' : `<small class="bub-ref">${esc(refWords(m.ref, CH.side === 'me'))}</small>`) : ''}<p>${esc(m.t)}</p>${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && ckAuto(m.ref) ? ckBubble(m.ref) : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${(m.ref && m.ref.a) || m.a ? `<small class="bub-g">${CH.side === 'me' ? 'Scheduled' : 'Sent by your rule'}</small>` : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
-    );
+  const rows = msgRuns(th, {
+    mine,
+    rx,
+    head: m =>
+      m.ref
+        ? m.ref.k === 'msg'
+          ? `<small class="bub-q">${esc(m.ref.n || 'A message')}</small>`
+          : m.ref.k === 'item' || m.ref.k === 'cast' || m.ref.k === 'auto' || ckAuto(m.ref)
+            ? ''
+            : refChip(m.ref, CH.side === 'me')
+        : '',
+    foot: m =>
+      `${m.ref && m.ref.k === 'item' ? `<button class="bub-card" data-act="libOpenRef" data-id="${esc(m.ref.id)}">${ic('book')}<span class="grow ell">${esc(m.ref.n || 'From your library')}</span>${ic('chev-r')}</button>` : ''}${m.ref && ckAuto(m.ref) ? ckBubble(m.ref) : ''}${m.ref && m.ref.g ? `<small class="bub-g">${CH.side === 'me' ? 'Sent to several clients' : 'A broadcast'}</small>` : ''}${(m.ref && m.ref.a) || m.a ? `<small class="bub-g">${CH.side === 'me' ? 'Scheduled' : 'Sent by your rule'}</small>` : ''}`,
   });
   // under the last message, when it is yours and it went between two accounts: sent, then seen
   const status =
@@ -333,9 +378,11 @@ function chReplyDraw() {
   const el = $('#chReply');
   if (el)
     el.innerHTML =
-      CH && CH.reply
-        ? `<div class="ch-rp"><span class="grow ell"><b>Replying to</b> ${esc(CH.reply.n)}</span><button class="icon-btn" data-act="chReplyX" aria-label="Cancel the reply">${ic('x')}</button></div>`
-        : '';
+      CH && CH.about
+        ? `<div class="ch-rp"><span class="grow ell"><b>About</b> ${esc(refWords(CH.about, CH.side === 'me').replace(/^On /, ''))}</span><button class="icon-btn" data-act="chReplyX" aria-label="Not about this">${ic('x')}</button></div>`
+        : CH && CH.reply
+          ? `<div class="ch-rp"><span class="grow ell"><b>Replying to</b> ${esc(CH.reply.n)}</span><button class="icon-btn" data-act="chReplyX" aria-label="Cancel the reply">${ic('x')}</button></div>`
+          : '';
 }
 A.chReply = ({ id }) => {
   const m = chThread().find(x => x.id === id);
@@ -346,7 +393,7 @@ A.chReply = ({ id }) => {
   $('#chT').focus();
 };
 A.chReplyX = () => {
-  if (CH) CH.reply = null;
+  if (CH) CH.reply = CH.about = null;
   chReplyDraw();
 };
 A.chCopy = ({ id }) => {
@@ -369,7 +416,7 @@ function msgFab() {
       !LENS &&
       !DEMO &&
       !(AS && AS.ov),
-    n = on ? myUnread() : 0,
+    n = on ? myUnread() + grcUnread() : 0,
     mic = $('#asFab');
   b.classList.toggle('hide', !on);
   // the coach's own photo, when they have added one, in place of the chat icon
@@ -381,6 +428,8 @@ function msgFab() {
   if (($('#main') || {}).scrollTop < 40) b.classList.remove('tuck');
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);
+  // with groups joined, the button opens a list of the conversations: the coach first, then each group
+  b.dataset.act = on && grcJoined().length ? 'msgHub' : 'chat';
   b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
   const badge = $('#msgFabN');
   badge.classList.toggle('hide', !n);
@@ -486,51 +535,63 @@ A.chatQuick = (_, el) => {
   t.value = el.textContent;
   t.focus();
 };
-A.chatGo = async () => {
-  const box = $('#chT'),
-    text = (box.value || '').trim();
-  if (!text || !CH) return;
-  let copy = '';
-  const about = CH.reply && chLink() ? { k: 'msg', id: CH.reply.id, n: CH.reply.n } : null;
-  if (CH.side === 'me' && hasCoach()) {
+/* send one message, from either side. coach: the client it goes to (null for the person writing to their coach).
+   about: what it is about or replies to (a ref). as: 'u' to log a reply from a client who is not on Ember.
+   Returns false when it did not go; otherwise what to copy for a client who is not on Ember ('' when nothing). */
+async function msgSend(c, text, about, as) {
+  if (!c && hasCoach()) {
     // two real accounts: the message goes on the conversation both of them read
-    if (!(await cgSendMsg(CG.coach.id, text, about))) return;
+    if (!(await cgSendMsg(CG.coach.id, text, about))) return false;
     P.seenC = Date.now();
     saveProfile();
-  } else if (CH.side === 'me') {
-    P.thread = myThread()
-      .concat([mkMsg('u', text)])
-      .slice(-CHAT_MAX);
+    return '';
+  }
+  const m = mkMsg(c && as === 'u' && c.kind !== 'me' && c.kind !== 'live' ? 'u' : c ? 'c' : 'u', text);
+  if (about && about.k !== 'msg') m.ref = about;
+  if (!c) {
+    P.thread = myThread().concat([m]).slice(-CHAT_MAX);
     P.seenC = Date.now();
     saveProfile();
     lastPub = 0;
     publishStatus();
-  } else {
-    const c = getClient(CH.cid),
-      m = mkMsg(CH.as === 'u' && c.kind !== 'me' && c.kind !== 'live' ? 'u' : 'c', text);
-    if (c.kind === 'live' && c.link && coachingOn()) {
-      if (!(await cgSendMsg(c.link, text, about))) return;
-      recOf(c.id).seen = Date.now();
-      saveCO();
-    } else if (c.kind === 'me') {
-      P.thread = threadOf(c).concat([m]).slice(-CHAT_MAX);
-      P.seenU = Date.now();
-      saveProfile();
-    } else {
-      const r = recOf(c.id),
-        th = (r.thread || (c.kind === 'sample' ? threadOf(c) : legacyMsgs(r.msgs))).concat([m]).slice(-CHAT_MAX);
-      if (c.kind === 'live' && !(await pushAssign(c.uid, 'chat', { list: th.filter(x => x.f === 'c').slice(-30) })))
-        return;
-      r.thread = th;
-      r.seen = Date.now();
-      saveCO();
-      if (m.f === 'c' && c.kind === 'manual') copy = m.t;
-    }
+    return '';
   }
+  if (c.kind === 'live' && c.link && coachingOn()) {
+    if (!(await cgSendMsg(c.link, text, about))) return false;
+    recOf(c.id).seen = Date.now();
+    saveCO();
+    return '';
+  }
+  if (c.kind === 'me') {
+    P.thread = threadOf(c).concat([m]).slice(-CHAT_MAX);
+    P.seenU = Date.now();
+    saveProfile();
+    return '';
+  }
+  const r = recOf(c.id),
+    th = (r.thread || (c.kind === 'sample' ? threadOf(c) : legacyMsgs(r.msgs))).concat([m]).slice(-CHAT_MAX);
+  if (c.kind === 'live' && !(await pushAssign(c.uid, 'chat', { list: th.filter(x => x.f === 'c').slice(-30) })))
+    return false;
+  r.thread = th;
+  r.seen = Date.now();
+  saveCO();
+  return m.f === 'c' && c.kind === 'manual' ? m.t : '';
+}
+A.chatGo = async () => {
+  const box = $('#chT'),
+    text = (box.value || '').trim();
+  if (!text || !CH) return;
+  const about = CH.about || (CH.reply && chLink() ? { k: 'msg', id: CH.reply.id, n: CH.reply.n } : null),
+    c = CH.side === 'coach' ? getClient(CH.cid) : null;
+  if (CH.side === 'coach' && !c) return;
+  const copy = await msgSend(c, text, about, CH.as);
+  if (copy === false) return;
   box.value = '';
   box.style.height = '';
+  if (c) delete MX.draft[c.id];
   if (CH) {
     CH.reply = null;
+    CH.about = null;
     CH.typed = 0;
   }
   chReplyDraw();

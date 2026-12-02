@@ -222,7 +222,19 @@ export function cleanRef(ref) {
   };
 }
 
-const REASONS = ['not_found', 'name'];
+const REASONS = [
+  'not_found',
+  'name',
+  'silenced',
+  'coach_only',
+  'slow',
+  'photo',
+  'empty',
+  'long',
+  'closed',
+  'ref',
+  'kind',
+];
 const fail = error => {
   const text = String((error && error.message) || '');
   throw { code: REASONS.find(r => text.includes(r)) || 'failed', message: text };
@@ -249,7 +261,7 @@ export function groupsApi(client) {
       rows(
         client
           .from('coach_groups')
-          .select('id, name, about, colour, to_all, closed, challenge, created_at')
+          .select('id, name, about, colour, to_all, closed, challenge, talk, created_at')
           .order('created_at')
           .limit(200),
       ),
@@ -257,7 +269,7 @@ export function groupsApi(client) {
       const { data, error } = await client
         .from('coach_groups')
         .insert(row)
-        .select('id, name, about, colour, to_all, closed, challenge, created_at')
+        .select('id, name, about, colour, to_all, closed, challenge, talk, created_at')
         .single();
       if (error) fail(error);
       return data;
@@ -278,7 +290,7 @@ export function groupsApi(client) {
       rows(
         client
           .from('coach_group_members')
-          .select('group_id, link_id, state, name, private, muted, asked_at, joined_at')
+          .select('group_id, link_id, state, name, private, muted, asked_at, joined_at, silenced_until')
           .limit(5000),
       ),
     /** Ask some of their clients to a group. Someone already asked, or who said no, is left as they are. */
@@ -341,6 +353,90 @@ export function groupsApi(client) {
           .eq('cid', cid)
           .limit(10000),
       ),
+    /* ----- the chat, for the coach and members alike ----- */
+    /**
+     * An open group's chat: { talk, closed, silenced, msgs: [{ id, coach, mine, name, l, body, ref, photo, pinned,
+     * at, reply, seen, reports }], rx: [[id, kind, mine]], typing: [name], last }. `after` asks only for newer
+     * messages; `typing` says the caller is writing now. Opening it marks the group read.
+     */
+    chat: (groupId, after = 0, typing = false) =>
+      rpc('coach_group_chat', { p_group: groupId, p_after: after, p_typing: typing }),
+    /** Write in a group. Pinning and a time for later are the coach's. Returns the message's id. */
+    say: (groupId, { body = '', ref = null, photo = null, reply = null, pinned = false, at = null } = {}) =>
+      rpc('coach_group_say', {
+        p_group: groupId,
+        p_body: body,
+        p_ref: ref ? cleanRef(ref) : null,
+        p_photo: photo,
+        p_reply: reply,
+        p_pinned: pinned,
+        p_at: at,
+      }),
+    /** Take a message away (its writer, or the coach). Returns the photo it carried, if any, to remove. */
+    unsay: postId => rpc('coach_group_unsay', { p_post: postId }),
+    pin: (postId, on) => rpc('coach_group_pin', { p_post: postId, p_on: on }),
+    report: (postId, reason = '') => rpc('coach_group_report', { p_post: postId, p_reason: reason }),
+    /** Coach: stop a member writing until a time; null lets them write again. */
+    silence: (groupId, linkId, until) =>
+      rpc('coach_group_silence', { p_group: groupId, p_link: linkId, p_until: until }),
+    /** Coach: what members reported in a group: [{ id, post_id, reason, at }]. */
+    reports: postIds =>
+      postIds.length
+        ? rows(client.from('coach_group_reports').select('id, post_id, reason, at').in('post_id', postIds))
+        : Promise.resolve([]),
+    async reportsClear(postId) {
+      const { error } = await client.from('coach_group_reports').delete().eq('post_id', postId);
+      if (error) fail(error);
+    },
+    /** Coach: for each of their groups, { new, reports, last }. */
+    unread: () => rpc('coach_groups_unread', {}),
+    /** A group's files, uploads and Library items: [{ id, name, mime, size, path, at, item }]. */
+    files: groupId => rpc('coach_group_files_for', { p_group: groupId }),
+    async fileAdd(row) {
+      const { error } = await client.from('coach_group_files').insert(row);
+      if (error) fail(error);
+    },
+    async fileDel(id) {
+      const { error } = await client.from('coach_group_files').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    /** Put a photo for a chat in the private group-photos store, under the person's own folder. Returns its path. */
+    async photoUp(userId, groupId, blob) {
+      const path = userId + '/' + groupId + '/' + crypto.randomUUID() + '.jpg';
+      const { error } = await client.storage
+        .from('group-photos')
+        .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) fail(error);
+      return path;
+    },
+    /** Links to photos, as { path: link }, lasting six hours; one the caller may not open is left out. */
+    async photoUrls(paths) {
+      if (!paths.length) return {};
+      const { data, error } = await client.storage.from('group-photos').createSignedUrls(paths, 6 * 3600);
+      if (error) fail(error);
+      return Object.fromEntries((data || []).filter(r => r.signedUrl).map(r => [r.path, r.signedUrl]));
+    },
+    async photosDel(paths) {
+      if (!paths.length) return;
+      const { error } = await client.storage.from('group-photos').remove(paths);
+      if (error) fail(error);
+    },
+    /** Every photo the person posted in any group, removed: used before their account is deleted. */
+    async photosRemoveAll(userId) {
+      const { data, error } = await client.storage.from('group-photos').list(userId, { limit: 1000 });
+      if (error) fail(error);
+      for (const d of data || []) {
+        for (;;) {
+          const r = await client.storage.from('group-photos').list(userId + '/' + d.name, { limit: 100 });
+          if (r.error) fail(r.error);
+          if (!r.data || !r.data.length) break;
+          const gone = await client.storage
+            .from('group-photos')
+            .remove(r.data.map(f => userId + '/' + d.name + '/' + f.name));
+          if (gone.error) fail(gone.error);
+        }
+      }
+    },
     /* ----- the client ----- */
     /** The groups they were asked to or joined: [{ id, name, about, colour, closed, challenge, state, me, private, muted, members, new }]. */
     groupsFor: linkId => rpc('coach_groups_for', { p_link: linkId }),

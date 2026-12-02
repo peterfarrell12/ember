@@ -154,7 +154,7 @@ const shot = async (pg, name, desk) => {
 const text = async (pg, sel) =>
   (await pg.innerText(sel)).replace(/\s*\n+\s*/g, " | ");
 const until = async (what, test, ms = 20000) => {
-  for (const end = Date.now() + ms; Date.now() < end;) {
+  for (const end = Date.now() + ms; Date.now() < end; ) {
     if (await test()) return;
     await new Promise((r) => setTimeout(r, 300));
   }
@@ -270,27 +270,52 @@ try {
     },
   );
 
+  const PNG = Buffer.from(
+    "89504e470d0a1a0a0000000d49484452000000100000001008020000009091683600000017494441547801" +
+      "63fccf4022604c2e18d5306aa061a4010023fc01ffd1b7e0a50000000049454e44ae426082",
+    "hex",
+  );
+  const menuOn = async (pg, text) => {
+    await pg
+      .locator("#gcBody .bub", { hasText: text })
+      .first()
+      .click({ button: "right" });
+    await pg.waitForSelector(".gc-menu");
+  };
+  const tab = async (pg, t) => {
+    await pg.click(`[data-act="gcTab"][data-t="${t}"]`);
+    await pg.waitForTimeout(250);
+  };
+
   await step(
-    "the coach posts a video by link; the feed says who has seen it",
+    "the coach writes the first message, with a video by link, and pins it",
     async () => {
+      await tab(a, "chat");
+      await a.waitForSelector("#gcT");
       await a.fill(
-        "#gpT",
+        "#gcT",
         "Welcome, everyone. Every habit you keep moves you along the coast.",
       );
-      await a.fill("#gpU", "https://youtu.be/abc123");
-      await a.fill("#gpN", "Week one: how the journey works");
-      await a.click('[data-act="grPost"]');
-      await a.waitForSelector(".gr-post");
+      await a.click('[data-act="gcLink"]');
+      await a.fill("#gqU", "https://youtu.be/abc123");
+      await a.fill("#gqN", "Week one: how the journey works");
+      await a.click('[data-act="gcLinkSave"]');
+      await a.click('[data-act="gcPinTog"]');
+      await a.click('[data-act="gcSend"]');
+      await a.waitForSelector("#gcBody .bub.me");
       assert.match(
-        await text(a, ".gr-post"),
-        /Welcome, everyone[\s\S]*Week one: how the journey works[\s\S]*youtu\.be[\s\S]*Seen by 0 of 0/,
+        await text(a, "#gcBody"),
+        /Welcome, everyone[\s\S]*Week one: how the journey works[\s\S]*youtu\.be[\s\S]*Pinned/,
       );
+      assert.match(await text(a, "#gcPins"), /Pinned Welcome, everyone/);
+      await tab(a, "members");
       assert.match(await text(a, "#main"), /Members[\s\S]*Not answered/);
+      await tab(a, "chat");
     },
   );
 
   await step(
-    "the client is asked in her Coach space, is told what others see, and joins under her own name",
+    "the client is asked, is told what others see, joins under her own name and writes",
     async () => {
       await b.reload();
       await b.waitForSelector("#brandTag[data-act='coachSpace']", {
@@ -306,9 +331,13 @@ try {
       const s = await text(b, ".sheet >> nth=-1");
       assert.match(
         s,
-        /Others in the group see the name you choose, your marker on the map and how you travel this week\. Nothing else about you: not your real name, food, weight or photos/,
+        /It is a chat: everyone in the group sees what you write and the photos you post there, under the name you choose, with your marker on the map and how you travel this week\. Nothing else about you: not your real name, or the food, weight or photos in your diary/,
       );
       assert.match(s, /Coach Ann also sees how far you go each day/);
+      assert.match(
+        s,
+        /Be kind\. Coach Ann can remove any message, and you can report one/,
+      );
       assert.equal(
         await b.inputValue("#gjN"),
         "",
@@ -322,20 +351,25 @@ try {
       await shot(b, "gr-client-invite");
       await b.fill("#gjN", "Bee");
       await b.click('[data-act="grJoin"]');
-      await b.waitForSelector("#grBody .gr-post", { timeout: 20000 });
+      await b.waitForSelector("#gcBody .bub", { timeout: 20000 });
       assert.match(
-        await text(b, "#grBody"),
-        /The Wild Atlantic Way, 28 days[\s\S]*km of 1,800[\s\S]*Welcome, everyone/,
+        await text(b, "#gcBody"),
+        /Coach Ann \| Coach[\s\S]*Welcome, everyone/,
       );
-      await b.click('#grBody [data-act="grReact"][data-k="flame"]');
-      await b.waitForSelector(
-        '#grBody [data-act="grReact"][data-k="flame"].on',
-      );
+      assert.match(await text(b, "#gcPins"), /Pinned Welcome/);
+      await b.fill("#gcT", "Hi all, first week for me");
+      await b.keyboard.press("Enter").catch(() => {});
+      if (!(await b.locator("#gcBody .bub.me").count()))
+        await b.click('[data-act="gcSend"]');
+      await b.waitForSelector("#gcBody .bub.me");
+      await menuOn(b, "Welcome, everyone");
+      await b.click('.gc-menu [data-act="gcReact"][data-k="flame"]');
+      await b.waitForSelector("#gcBody .bub .gc-rx span.on");
     },
   );
 
   await step(
-    "the second client joins and travels privately; the first never sees her",
+    "the second client joins privately, sees the first only as Bee, replies and posts a photo",
     async () => {
       await d.reload();
       await d.waitForSelector("#brandTag[data-act='coachSpace']", {
@@ -347,16 +381,66 @@ try {
       await d.fill("#gjN", "D");
       await d.click("#gjP");
       await d.click('[data-act="grJoin"]');
-      await d.waitForSelector("#grBody .gr-post", { timeout: 20000 });
-      await closeSheets(b);
-      await b.click('[data-act="grClient"]');
-      await b.waitForSelector("#grBody .jmap");
+      await d.waitForSelector("#gcBody .bub", { timeout: 20000 });
+      const seen = await text(d, "#gcBody");
+      assert.match(seen, /Bee[\s\S]*Hi all, first week for me/);
+      assert.doesNotMatch(seen, /Real-Surname/);
+      await menuOn(d, "Hi all, first week");
+      await d.click('.gc-menu [data-act="gcReply"]');
+      assert.match(
+        await text(d, "#gcRp"),
+        /Replying to Hi all, first week for me/,
+      );
+      await d.fill("#gcT", "Welcome Bee, same here");
+      await d.click('[data-act="gcSend"]');
+      await d.waitForSelector("#gcBody .bub.me .bub-q");
+      await d.setInputFiles("#gqF", {
+        name: "walk.png",
+        mimeType: "image/png",
+        buffer: PNG,
+      });
+      await d.waitForSelector("#gcPrev img");
+      await d.click('[data-act="gcSend"]');
+      await d.waitForSelector("#gcBody .bub.me img[src]", { timeout: 20000 });
+      // Bee sees both within a couple of seconds, by the name D chose
+      await until("Bee sees D", async () =>
+        /D[\s\S]*Welcome Bee, same here/.test(await text(b, "#gcBody")),
+      );
+      await b.waitForSelector("#gcBody .bub:not(.me) img[src]", {
+        timeout: 20000,
+      });
+      await shot(b, "gr-client-chat");
+      // the journey tab counts D without drawing her
+      await tab(b, "journey");
       await until("the private member counted", async () =>
         /1 more travelling privately/.test(await text(b, "#grBody")),
       );
-      const seen = await text(b, "#grBody");
-      assert.match(seen, /1 more travelling privately/);
-      assert.doesNotMatch(seen, /Real-Surname|Dee/);
+      assert.doesNotMatch(await text(b, "#grBody"), /Real-Surname|Dee/);
+      await tab(b, "chat");
+    },
+  );
+
+  await step(
+    "a member reports a message: it is hidden from her and reaches the coach",
+    async () => {
+      await b.waitForSelector("#gcBody .bub:not(.me) img[src]");
+      await b
+        .locator("#gcBody .bub:not(.me)", { has: b.locator("img") })
+        .first()
+        .click({ button: "right" });
+      await b.waitForSelector(".gc-menu");
+      await b.click('.gc-menu [data-act="gcReport"]');
+      await b.fill("#gqWhy", "Not for this group");
+      await b.click('[data-act="gcReportGo"]');
+      await until(
+        "hidden from Bee",
+        async () => !(await b.locator("#gcBody .bub img").count()),
+      );
+      assert.equal(
+        (await admin.from("coach_group_reports").select("reason")).data[0]
+          .reason,
+        "Not for this group",
+      );
     },
   );
 
@@ -391,7 +475,6 @@ try {
         /10 \| km of 1,800[\s\S]*Next: Slea Head, 440 km on[\s\S]*Today so far \| On foot/,
       );
       await shot(b, "gr-client-group");
-      // her own journey as a picture: her distance and how she travelled, nothing of anyone else's
       const [dl] = await Promise.all([
         b.waitForEvent("download"),
         b.click('#grBody [data-act="grShare"]'),
@@ -401,7 +484,7 @@ try {
   );
 
   await step(
-    "the coach sees who opened it, the reaction, each member's distance, and who travels privately",
+    "the coach sees who wrote, removes the reported photo, pauses a member and shares a file",
     async () => {
       await a.reload();
       await a.waitForSelector('[data-act="tab"][data-tab="library"]', {
@@ -409,23 +492,80 @@ try {
       });
       await a.click('[data-act="tab"][data-tab="library"]');
       await a.click('[data-act="tab"][data-tab="groups"]');
-      await a.waitForSelector('[data-act="grOpen"]', { timeout: 20000 });
+      await a.waitForSelector('[data-act="grOpen"]:not([data-id="sample"])', {
+        timeout: 20000,
+      });
+      assert.match(await text(a, '[data-act="grOpen"]'), /Reported/);
       await a.click('[data-act="grOpen"]');
-      await a.waitForSelector(".gr-post");
-      await until("seen by both", async () =>
-        /Seen by 2 of 2/.test(await text(a, ".gr-post")),
+      await a.waitForSelector("#gcBody .bub:not(.me)", { timeout: 20000 });
+      const chat = await text(a, "#gcBody");
+      assert.match(chat, /Bee[\s\S]*Bee Real-Surname[\s\S]*Hi all/);
+      assert.match(chat, /D[\s\S]*Dee Real-Surname/);
+      await a.waitForSelector(".gc-reps");
+      await a.click(".gc-reps");
+      assert.match(
+        await text(a, ".sheet >> nth=-1"),
+        /Said: Not for this group/,
       );
+      await shot(a, "gr-coach-reports");
+      await a.click('[data-act="gcRepRemove"]');
+      await until(
+        "the photo gone",
+        async () =>
+          !(await admin.from("coach_group_posts").select("photo")).data.some(
+            (r) => r.photo,
+          ),
+      );
+      // members: distance, travels privately, and D paused for a day
+      await tab(a, "members");
       const page = await text(a, "#main");
       assert.match(
         page,
         /Bee[\s\S]*Bee Real-Surname[\s\S]*10 km · 1 day counted/,
       );
       assert.match(page, /Travels privately/);
-      assert.equal(
-        await a.locator('.gr-post span.gr-rx[title="Fire"]').count(),
-        1,
-      );
+      await a.click('[data-act="grSilence"] >> nth=1');
+      await a.click('[data-act="grSilenceGo"][data-h="24"]');
+      await a.waitForSelector(".pill.bad");
+      await shot(a, "gr-coach-members");
+      // a file for the group
+      await tab(a, "files");
+      await a.setInputFiles("#gqUp", {
+        name: "Week one.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+      });
+      await a.waitForSelector('#gcFiles [data-act="gcFileOpen"]', {
+        timeout: 20000,
+      });
+      assert.match(await text(a, "#gcFiles"), /Week one\.pdf/);
+      await shot(a, "gr-coach-files", true);
+      await tab(a, "chat");
       await shot(a, "gr-coach-group", true);
+    },
+  );
+
+  await step(
+    "the paused member is told, and members open the group's file",
+    async () => {
+      await closeSheets(d);
+      await d.reload();
+      await d.waitForSelector("#brandTag[data-act='coachSpace']", {
+        timeout: 20000,
+      });
+      await d.click("#brandTag");
+      await d.click('.sheet [data-act="grClient"]');
+      await d.waitForSelector("#gcFoot p");
+      assert.match(
+        await text(d, "#gcFoot"),
+        /Coach Ann has paused your messages in this group until/,
+      );
+      await tab(d, "files");
+      await d.waitForSelector('#gcFiles [data-act="gcFileOpen"]', {
+        timeout: 20000,
+      });
+      assert.match(await text(d, "#gcFiles"), /Week one\.pdf/);
+      await shot(d, "gr-client-files");
     },
   );
 
@@ -439,19 +579,32 @@ try {
     );
   });
 
-  await step("leaving takes her days and her reaction with her", async () => {
-    await b.click('#grBody [data-act="grLeave"]');
-    await b.click('.sheet [data-act="grNo"]');
-    await until(
-      "her days gone",
-      async () =>
-        !(await admin.from("coach_group_days").select("km")).data.length,
-    );
-    assert.deepEqual(
-      (await admin.from("coach_group_reacts").select("kind")).data,
-      [],
-    );
-  });
+  await step(
+    "leaving takes her days and reactions; what she wrote stays, from a former member",
+    async () => {
+      await closeSheets(b);
+      await b.click("#brandTag");
+      await b.click('.sheet [data-act="grClient"]');
+      await tab(b, "you");
+      await b.click('#grBody [data-act="grLeave"]');
+      await b.click('.sheet [data-act="grNo"]');
+      await until(
+        "her days gone",
+        async () =>
+          !(await admin.from("coach_group_days").select("km")).data.length,
+      );
+      const rx = (
+        await admin.from("coach_group_reacts").select("kind, link_id")
+      ).data;
+      assert.ok(!rx.some((r) => r.link_id), "her reaction went with her");
+      await d.click('[data-act="gcTab"][data-t="chat"]');
+      await until("a former member", async () =>
+        /A former member[\s\S]*Hi all, first week for me/.test(
+          await text(d, "#gcBody"),
+        ),
+      );
+    },
+  );
 
   await step(
     "when the journey is over the coach alone sees how it went",
@@ -468,7 +621,11 @@ try {
       });
       await a.click('[data-act="tab"][data-tab="library"]');
       await a.click('[data-act="tab"][data-tab="groups"]');
-      await a.click('[data-act="grOpen"]');
+      await a.waitForSelector('[data-act="grOpen"]:not([data-id="sample"])', {
+        timeout: 20000,
+      });
+      await a.click('[data-act="grOpen"]:not([data-id="sample"])');
+      await a.click('[data-act="gcTab"][data-t="journey"]');
       await a.waitForSelector("#grSum");
       assert.match(
         await text(a, "#grSum"),
@@ -492,14 +649,21 @@ try {
       await s.click('[data-act="tab"][data-tab="library"]');
       await s.click('[data-act="tab"][data-tab="groups"]');
       await s.click('[data-act="grOpen"][data-id="sample"]');
+      await s.waitForSelector("#gcBody .bub");
+      assert.match(
+        await text(s, "#gcBody"),
+        /Welcome to the January reset[\s\S]*Logged everything yesterday/,
+      );
+      await shot(s, "gr-sample-chat", true);
+      await s.click('[data-act="gcTab"][data-t="journey"]');
       await s.waitForSelector("#grJourney");
       const page = await text(s, "#main");
       assert.match(
         page,
-        /January reset \(Sample\)[\s\S]*A sample group of your sample clients, with invented posts and an invented journey/,
+        /January reset \(Sample\)[\s\S]*A sample group of your sample clients, with invented messages and an invented journey/,
       );
       assert.equal(
-        await s.locator('[data-act="grPost"]').count(),
+        await s.locator("#gcT").count(),
         0,
         "nothing can be posted to a sample",
       );

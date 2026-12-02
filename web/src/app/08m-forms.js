@@ -195,43 +195,42 @@ async function formsLoad() {
   if (!FORMS) FORMS = (await Store.list('forms')).filter(f => f && f.id).sort((a, b) => (a.title < b.title ? -1 : 1));
   return FORMS;
 }
-const formsOf = kind => (FORMS || []).filter(f => f.kind === kind);
-A.cfForms = async () => {
-  openSheet(
-    `${sh('Your forms')}<div class="sheet-b" id="fmsBody"><div class="busy"><div class="spinner"></div>Loading</div></div>`,
-    true,
-  );
-  await formsLoad();
-  cfDraw();
+// an archived form stays on the Forms page, out of the way, and is not offered when a form is set for a client
+const formsOf = kind => (FORMS || []).filter(f => f.kind === kind && !f.arch);
+/* Forms is a page of its own (08vn-forms.js): the side bar, the Library and anywhere else that says Forms go to it */
+A.cfForms = () => {
+  closeAll();
+  FMV.id = '';
+  FMV.t = 'q';
+  A.tab({ tab: 'forms' });
 };
-function cfDraw() {
-  const b = $('#fmsBody');
-  if (!b) return;
-  b.innerHTML = `<p class="small muted">Your consultation form, your check-ins and anything else you ask clients. Each one is yours to change; clients get the questions as they are when you send them.</p>
-    ${
-      FORMS.length
-        ? `<div class="card" style="padding:4px 14px">${FORMS.map(f => `<button class="entry" data-act="cfEdit" data-id="${f.id}"><span class="n">${esc(f.title)}</span><span class="k">${ic('chev-r')}</span><span class="s">${FORM_KINDS[f.kind] || 'Form'} · ${f.qs.length} question${f.qs.length === 1 ? '' : 's'}</span></button>`).join('')}</div>`
-        : `<p class="empty">No forms yet. Start from one of these and make it yours.</p>`
-    }
-    <div class="f">Start a new form from<div class="opts">${Object.entries(FORM_KINDS)
-      .map(([k, l]) => `<button data-act="cfNew" data-kind="${k}">${l}</button>`)
-      .join('')}<button data-act="cfNew" data-kind="blank">A blank form</button></div></div>
-    ${AI.sample ? `<button class="btn ghost" data-act="formAiOpen" id="fdNew">${ic('spark')} Draft a form with Ember AI</button>` : ''}`;
-}
 A.cfNew = ({ kind }) => {
   const st = FORM_STARTERS[kind];
   FE = st
     ? { id: '', kind, title: st.title, qs: clone(st.qs) }
     : { id: '', kind: 'checkin', title: '', qs: [{ t: '', k: 'long' }] };
-  cfOpenEditor();
+  feOpen();
 };
 A.cfEdit = ({ id }) => {
   const f = (FORMS || []).find(x => x.id === id);
   if (!f) return;
   FE = clone(f);
-  cfOpenEditor();
+  feOpen();
 };
+/* the builder opens on the Forms page there, and over whatever is open anywhere else (such as setting a client's
+   check-in, where a new form is written without leaving the client) */
+let FEH = 'sheet';
+function feOpen() {
+  if (S.tab === 'forms' && !sheets.length) {
+    FEH = 'page';
+    FMV.id = FE.id || 'new';
+    FMV.t = 'q';
+    render();
+    $('#main').scrollTop = 0;
+  } else cfOpenEditor();
+}
 function cfOpenEditor() {
+  FEH = 'sheet';
   openSheet(
     `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">Save</button></div>`,
     true,
@@ -287,8 +286,12 @@ function feIfOpts(i) {
 function feDraw() {
   const b = $('#feBody');
   if (!b) return;
+  b.innerHTML = feHtml();
+  fmPreview();
+}
+function feHtml() {
   const canAi = AI.sample && FE.kind !== 'screen';
-  b.innerHTML = `${FE.ai ? `<div class="banner" id="fdStrip">${ic('spark')}<span>Drafted by Ember AI. Read every question before you use it: nothing reaches a client until you save the form and set it for them.</span></div>` : ''}
+  return `${FE.ai ? `<div class="banner" id="fdStrip">${ic('spark')}<span>Drafted by Ember AI. Read every question before you use it: nothing reaches a client until you save the form and set it for them.</span></div>` : ''}
     ${canAi ? `<button class="link" data-act="formAiOpen" data-in="1" id="fdEdit" style="align-self:flex-start">${ic('spark')} ${FE.qs.some(q => qNorm(q).t.trim()) ? 'Change with Ember AI' : 'Draft with Ember AI'}</button>` : ''}
     <label class="f">Title<input class="inp" id="feTitle" maxlength="60" value="${esc(FE.title)}" placeholder="Weekly check-in"></label>
     <label class="f">Used as<select class="inp" id="feKind">${Object.entries(FORM_KINDS)
@@ -346,6 +349,7 @@ A.cfPreview = () => {
 };
 A.cfSave = () => {
   feKeep();
+  const before = FE.id ? (FORMS || []).find(f => f.id === FE.id) : null;
   FE.title = FE.title.trim().slice(0, 60);
   FE.qs = FE.qs
     .map(qNorm)
@@ -359,12 +363,18 @@ A.cfSave = () => {
   Store.put('forms', FE.id, FE);
   FORMS = (FORMS || []).filter(f => f.id !== FE.id).concat([clone(FE)]);
   FORMS.sort((a, b) => (a.title < b.title ? -1 : 1));
-  closeSheet();
-  cfDraw();
-  if ($('#ccBody')) renderClient();
-  // a form picker open underneath shows the form just saved, already chosen
-  if ($('#ckPick') && CKF) $('#ckPick').innerHTML = ckPickOpts(CKF.fk, FE.kind === CKF.fk ? FE.title : '');
+  if (FEH === 'sheet') {
+    closeSheet();
+    if ($('#ccBody')) renderClient();
+    // a form picker open underneath shows the form just saved, already chosen
+    if ($('#ckPick') && CKF) $('#ckPick').innerHTML = ckPickOpts(CKF.fk, FE.kind === CKF.fk ? FE.id : '');
+  } else {
+    FMV.id = FE.id;
+    render();
+  }
   toast('Form saved.');
+  // clients who have this form keep the questions they were sent until the coach says to update them
+  fmAskUpdate(FE, before);
 };
 /* ---------- Ember AI drafts a form, or changes one, from what the coach asks for ---------- */
 /* Only the coach's own words, the kind, the length, their style and the form being changed go to Ember AI,
@@ -450,16 +460,19 @@ A.formAiGo = async () => {
     feDraw();
   } else {
     FE = { id: '', kind, title: got.title, qs: got.qs.map(q => ({ ...q, ai: 1 })), ai: 1 };
-    cfOpenEditor();
+    feOpen();
   }
   toast(FDR.change ? 'Changed. Check it, then save.' : 'Drafted. Check every question, then save.');
 };
 A.cfDelete = () => {
   Store.del('forms', FE.id);
   FORMS = FORMS.filter(f => f.id !== FE.id);
-  closeSheet();
-  cfDraw();
-  toast('Form deleted. Answers already given are kept.');
+  if (FEH === 'sheet') closeSheet();
+  else {
+    FMV.id = '';
+    render();
+  }
+  toast('Form deleted. Clients who have it keep it, and answers already given are kept.');
 };
 
 /* ---------- what a coach sets arrives in the client's app ---------- */
@@ -731,40 +744,6 @@ A.cgCheckinSend = async () => {
 
 /* ---------- the coach: setting forms for a client, and reading what comes back ---------- */
 const EVERY = { 1: 'Every week', 2: 'Every two weeks', 4: 'Every four weeks' };
-function cgCkPlanCard(c) {
-  if (c.kind !== 'live' || !c.link) return '';
-  const rec = CO.clients[c.id] || {},
-    row = (kind, title, on, off) =>
-      `<section class="card stack"><div class="between"><h2>${title}</h2><button class="link" data-act="cgCkForm" data-kind="${kind}">${rec[kind] ? 'Change' : 'Set'}</button></div><p class="small muted">${rec[kind] ? on(rec[kind]) : off}</p></section>`;
-  return (
-    row(
-      'ck',
-      'Check-in',
-      f =>
-        `${esc(f.title || 'Check-in')}: ${f.qs.length} question${f.qs.length === 1 ? '' : 's'}, ${(EVERY[f.every || 1] || '').toLowerCase()} from ${CK_DAYS[f.wd || 0]}. Their figures come with the answers.`,
-      'Ask your own questions on a schedule. Their figures for the week arrive with the answers, so they only write what the numbers cannot say.',
-    ) +
-    row(
-      'consult',
-      'Consultation form',
-      f => `${esc(f.title)}: ${f.qs.length} questions. ${rec.consultIn ? 'Answered.' : 'Waiting for their answers.'}`,
-      'Sent once. They are asked to fill it in when they next open the app.',
-    ) +
-    row(
-      'screen',
-      'Health screening',
-      f =>
-        `${esc(f.title)}: ${f.qs.length} questions. ${((CG.ck || {})[c.link] || []).some(k => k.kind === 'screen') ? 'Answered.' : 'Waiting for their answers.'}`,
-      'Asked once, before they train with you: plain yes or no questions about their health. A starter to check with your insurer and make your own; it is not a medical assessment.',
-    ) +
-    row(
-      'self',
-      'Self check-in',
-      f => `${esc(f.title)}: ${f.qs.length} questions, ${(EVERY[f.every || 1] || '').toLowerCase()}.`,
-      'A few questions they answer for themselves on a schedule, such as their relationship with food.',
-    )
-  );
-}
 /* ---------- a check-in that sends itself ----------
    The server's clock (coach_ck_tick, every 15 minutes) opens each round at the coach's day and time in the
    client's own time zone and, if the coach asked, puts their own "ready" message in the conversation, then their
@@ -819,9 +798,11 @@ function ckSendRead() {
 }
 let CKF = null;
 /* the coach's own forms of one kind, then Ember's starter, then off */
-const ckPickOpts = (fk, title) => {
-  const mine = formsOf(fk);
-  return `${mine.map(f => `<option value="${f.id}" ${title === f.title ? 'selected' : ''}>${esc(f.title)}</option>`).join('')}<option value="starter" ${mine.some(f => f.title === title) ? '' : 'selected'}>Ember's starter: ${esc(FORM_STARTERS[fk].title)}</option><option value="off">None: stop asking</option>`;
+/* the form chosen is found by its id (cur), or by its title for one set before forms were tracked */
+const ckPickOpts = (fk, cur) => {
+  const mine = formsOf(fk),
+    is = f => (cur && typeof cur === 'object' ? (cur.fid ? cur.fid === f.id : cur.title === f.title) : cur === f.id);
+  return `${mine.map(f => `<option value="${f.id}" ${is(f) ? 'selected' : ''}>${esc(f.title)}</option>`).join('')}<option value="starter" ${mine.some(is) ? '' : 'selected'}>Ember's starter: ${esc(FORM_STARTERS[fk].title)}</option><option value="off">None: stop asking</option>`;
 };
 A.cgCkForm = async ({ kind } = {}) => {
   kind = kind || 'ck';
@@ -831,7 +812,7 @@ A.cgCkForm = async ({ kind } = {}) => {
   await formsLoad();
   CKF = { kind, fk };
   openSheet(
-    `${sh(FORM_KINDS[fk] + ' for ' + c.name)}<div class="sheet-b"><label class="f">Which form<select class="inp" id="ckPick">${ckPickOpts(fk, cur && cur.title)}</select></label>
+    `${sh(FORM_KINDS[fk] + ' for ' + c.name)}<div class="sheet-b"><label class="f">Which form<select class="inp" id="ckPick">${ckPickOpts(fk, cur)}</select></label>
     ${
       FORM_ONCE.includes(fk)
         ? ''
@@ -842,8 +823,8 @@ A.cgCkForm = async ({ kind } = {}) => {
             )}</select></label><label class="f">Ready from<select class="inp" id="ckWd">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === ((cur && cur.wd) || 0) ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>`
     }
     ${fk === 'checkin' ? ckSendFields(cur) : ''}
-    <button class="link" data-act="cfForms" style="align-self:flex-start">Build or change your forms</button>
-    <p class="tiny muted">They get the questions as they are now. Changing the form later does not change what they have already answered.</p></div>
+    <div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="cfNew" data-kind="${fk}">${ic('plus')} Write a new form</button><button class="link" data-act="cfForms">All your forms</button></div>
+    <p class="tiny muted">They get the questions as they are now. When you change the form later, Ember asks whether to send them the new questions; what they have already answered stays as it was.</p></div>
     <div class="sheet-f"><button class="btn" data-act="cgCkFormSave">Save</button></div>`,
     true,
   );
@@ -863,23 +844,30 @@ A.cgCkFormSave = async () => {
     wd = $('#ckWd') ? clamp(r0(num($('#ckWd').value)), 0, 6) : 0;
   const send = fk === 'checkin' ? ckSendRead() : {};
   if (send === null) return;
-  if (!(await pushAssign(c.uid, fk, { form, wd, every, ...send }))) return;
-  const rec = recOf(c.id);
-  if (form.qs.length) rec[kind] = { ...form, wd, every, ...send };
+  if (!(await ckSetFor(c, fk, form, src.id || '', wd, every, send))) return;
   // what was chosen here is what each new client gets too
   if (fk === 'checkin' && form.qs.length) CO.ckSend = send;
-  else delete rec[kind];
   saveCO();
   closeSheet();
   renderClient();
   toast(form.qs.length ? FORM_KINDS[fk] + ' set.' : 'Switched off.');
 };
+/* Send one client a form of one kind, and keep with the coach which form it was (fid), so a later change to the
+   form can be offered to them. An empty form switches it off. */
+async function ckSetFor(c, fk, form, fid, wd, every, send) {
+  if (!(await pushAssign(c.uid, fk, { form, wd, every, ...send }))) return false;
+  const rec = recOf(c.id),
+    kind = FORM_REC[fk];
+  if (form.qs.length) rec[kind] = { ...form, fid, wd, every, ...send };
+  else delete rec[kind];
+  return true;
+}
 /* a client's answers, read when their workspace opens */
 async function cgCkLoad(c) {
   if (!c || !c.link) return;
   CG.ck = CG.ck || {};
   try {
-    CG.ck[c.link] = await (await cgApi()).checkins(c.link, 12);
+    CG.ck[c.link] = await (await cgApi()).checkins(c.link, 30);
     const rec = recOf(c.id),
       had = !!rec.consultIn;
     rec.consultIn = CG.ck[c.link].some(k => k.kind === 'consult');
@@ -989,6 +977,7 @@ A.cgCkReply = async () => {
       k.id === id ? { ...k, feedback: text, feedback_at: new Date().toISOString() } : k,
     );
     await cgCkLoad(c);
+    if (S.tab === 'forms' && !sheets.length) render(); // the Answers on the Forms page show it replied
     toast(t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.', 'good');
     rvAfter(id);
   } catch (e) {
