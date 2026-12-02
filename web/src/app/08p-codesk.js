@@ -33,6 +33,7 @@ function coSidebar() {
       'pkgs',
       'groups',
       'settings',
+      'forms',
     ].includes(S.tab)
       ? S.tab
       : 'home',
@@ -52,7 +53,7 @@ function coSidebar() {
     ${
       coachingOn()
         ? `<div class="sb-g">For all your clients</div>
-    ${tool('cfForms', 'pen', 'Forms')}
+    ${item('forms', 'pen', 'Forms')}
     ${item('vault', 'db', 'Vault')}
     ${item('pkgs', 'cal', 'Packages')}
     ${item('recipes', 'fork', 'Recipes and menus')}
@@ -548,9 +549,11 @@ function coDeskView() {
                   ? `<div class="pg-lib pg-gr">${grPage()}</div>`
                   : S.tab === 'settings'
                     ? `<div class="pg-set">${coSettings()}</div>`
-                    : S.tab === 'library'
-                      ? `<div class="pg-lib">${coLibrary()}</div>`
-                      : S.tab === 'feed'
-                        ? `<div class="pg-feed">${coFeed()}</div>`
-                        : coDashboard();
+                    : S.tab === 'forms'
+                      ? fmPage()
+                      : S.tab === 'library'
+                        ? `<div class="pg-lib">${coLibrary()}</div>`
+                        : S.tab === 'feed'
+                          ? `<div class="pg-feed">${coFeed()}</div>`
+                          : coDashboard();
 }

@@ -177,21 +177,23 @@ async function cgWelcome(api, linked) {
       const rec = () => recOf('u:' + l.client_id), // looked up each time: records can be re-read between sends
         pick = async kind => {
           await formsLoad();
-          const f = formsOf(kind)[0] || FORM_STARTERS[kind]; // the coach's own form if they have built one
-          return { title: f.title, qs: clone(f.qs) };
+          // the form the coach chose for new clients on the Forms page, else their own first one, else Ember's
+          const f =
+            formsOf(kind).find(x => x.id === (CO.newForm || {})[kind]) || formsOf(kind)[0] || FORM_STARTERS[kind];
+          return { title: f.title, qs: clone(f.qs), fid: f.id || '' };
         };
       if (st.msg) await api.assign(l.id, 'msg', { d: today(), t: st.msg });
       if (CO.hours) await api.assign(l.id, 'hours', { t: CO.hours });
       if (st.consult) {
-        const form = await pick('consult');
+        const { fid, ...form } = await pick('consult');
         await api.assign(l.id, 'consult', { form, wd: 0, every: 1 });
-        rec().consult = { ...form, wd: 0, every: 1 };
+        rec().consult = { ...form, fid, wd: 0, every: 1 };
       }
       if (st.ck) {
-        const form = await pick('checkin');
+        const { fid, ...form } = await pick('checkin');
         const send = ckSendOf(CO.ckSend); // it sends itself, as the coach last chose
         await api.assign(l.id, 'checkin', { form, wd: 4, every: 1, ...send });
-        rec().ck = { ...form, wd: 4, every: 1, ...send };
+        rec().ck = { ...form, fid, wd: 4, every: 1, ...send };
       }
       await cgShareKit(api, l.id);
       CO.welcomed[l.id] = 1;

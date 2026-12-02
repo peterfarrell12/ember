@@ -279,27 +279,3 @@ const ckPill = c => {
   const s = ckStatus(c);
   return s ? `<span class="pill ${s.tone}">${s.label}</span>` : '';
 };
-/* on a client's own page: where they stand, and the one waiting opened in a tap */
-function ckStatusCard(c) {
-  const s = ckStatus(c);
-  if (!s || s.k === 'off') return '';
-  const list = ckList(c).filter(k => k.kind === 'checkin'),
-    answered = list.filter(k => k.feedback).length;
-  return `<section class="card stack" id="ckStat"><div class="between"><h2>Check-in</h2><span class="pill ${s.tone}">${s.label}</span></div>
-    <p class="small">${
-      s.k === 'wait'
-        ? `${esc(c.name.split(' ')[0])}'s answers are in and waiting for your reply.`
-        : s.k === 'late'
-          ? `Nothing has come in for this period. ${s.sub}.`
-          : s.k === 'done'
-            ? `Nothing is waiting. ${s.sub}.`
-            : s.k === 'sent'
-              ? `It went out on schedule and nothing has come back yet. ${s.sub}.`
-              : s.k === 'due'
-                ? `The first one is ${s.label.replace('Due', 'due')}.`
-                : 'No check-in is set for this client yet.'
-    }</p>
-    ${list.length ? `<p class="tiny muted">${list.length} check-in${list.length === 1 ? '' : 's'} so far, ${answered} answered by you.</p>` : ''}
-    ${s.k === 'wait' ? `<button class="btn sm ember" data-act="cgCkOpen" data-id="${esc(s.id)}" style="align-self:flex-start">${ic('edit')} Review and reply</button>` : s.k === 'late' ? `<button class="btn sm ghost" data-act="chat" data-id="${c.id}" style="align-self:flex-start">${ic('chat')} Message them</button>` : ''}
-    ${c.kind === 'sample' ? `<p class="tiny muted">${srcBadge('Q').replace('Quick add', 'Sample')} These check-ins are invented, like the client. A reply you write is kept on this device and sent to nobody.</p>` : ''}</section>`;
-}

@@ -9706,6 +9706,142 @@ svg.way {
   }
 }
 
+/* ---------- Forms, a page of its own (08vn-forms.js) ---------- */
+.pg-fm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pg-fm #fmTabs {
+  max-width: 520px;
+}
+.pg-fm .seg button[disabled] {
+  opacity: 0.45;
+}
+.fm-who .chk {
+  flex: none;
+}
+.pg-fm details.card summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 0;
+}
+.pg-fm details.card summary::-webkit-details-marker {
+  display: none;
+}
+.pg-fm details[open] summary {
+  margin-bottom: 6px;
+}
+.pg-fm table.ctab td {
+  vertical-align: top;
+}
+@media (min-width: 1000px) {
+  body.cow .pg-fm {
+    max-width: 1180px;
+  }
+  body.cow .pg-fm .lib-ed {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+  body.cow .pg-fm .lib-pv {
+    position: sticky;
+    top: 0;
+  }
+  body.cow .pg-fm .phone .ph-b {
+    max-height: 560px;
+  }
+}
+
+/* ---------- a client's Check-ins (08vo-ckpage.js) ---------- */
+.ckp-cs {
+  display: flex;
+  flex-direction: column;
+}
+.ckp-c,
+.ckp-s {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.ckp-c:first-child,
+.ckp-s:first-of-type {
+  border-top: 0;
+}
+.ckp-c .grow {
+  min-width: 0;
+}
+.ckp-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px 18px;
+}
+.ckp-ch .ch-x {
+  display: flex;
+  justify-content: space-between;
+}
+.ckp-yn {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.ckp-yn i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.ckp-yn i.y {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.ckp-yn i.n {
+  background: var(--line);
+}
+table.mini.ckp-t td {
+  vertical-align: top;
+  min-width: 90px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+table.mini.ckp-t td:first-child {
+  min-width: 140px;
+  max-width: 220px;
+}
+table.mini.ckp-cmp tr.df td {
+  font-weight: 700;
+}
+table.mini.ckp-cmp td:first-child {
+  padding-left: 10px;
+}
+table.mini.ckp-cmp tr.df td:first-child {
+  box-shadow: inset 3px 0 0 var(--ember);
+}
+.pg-fm table.ctab td.tn,
+.pg-fm table.ctab .pill {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .ckp-yn {
+    display: none;
+  }
+  .ckp-c {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .ckp-c .grow {
+    flex-basis: 100%;
+  }
+  table.mini.ckp-t td:first-child {
+    min-width: 120px;
+  }
+  #ckCmp .two {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- messages in a client's area (08vn-msgpanel.js) ---------- */
 /* on a computer: the conversation down the right of a client's page */
 .cc-row {
