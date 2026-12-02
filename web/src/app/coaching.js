@@ -51,7 +51,7 @@ const HIST_BY_AREA = {
 export const photoOk = v =>
   typeof v === 'string' && v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 export function msgRef(ref) {
-  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast'].includes(String(ref.k))
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto'].includes(String(ref.k))
     ? String(ref.k)
     : 'day';
   return {
@@ -60,6 +60,7 @@ export function msgRef(ref) {
     id: String(ref.id || '').slice(0, 60),
     n: String(ref.n || '').slice(0, 80),
     ...(ref.g ? { g: 1 } : {}), // sent to several clients at once, and said to be
+    ...(ref.a ? { a: 1 } : {}), // sent by one of the coach's rules by itself, and said to be
   };
 }
 const pick = (from, keys) => {
@@ -445,7 +446,9 @@ export function coachingApi(client, userId) {
     async links() {
       const { data, error } = await client
         .from('coach_links')
-        .select('id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at')
+        .select(
+          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz',
+        )
         .neq('status', 'ended')
         .order('created_at');
       if (error) fail(error);
@@ -559,6 +562,78 @@ export function coachingApi(client, userId) {
       }
       return out;
     },
+    /* ----- automations: a coach's own rules, run on the server (supabase/functions/automations) ----- */
+    /** Coach: their rules, in order. */
+    async rules() {
+      const { data, error } = await client
+        .from('coach_rules')
+        .select('id, kind, n, act, body, arg, enabled, ask, pos')
+        .order('pos')
+        .order('created_at');
+      if (error) fail(error);
+      return data;
+    },
+    /** Coach: add rules. Returns them with their ids. */
+    async rulesAdd(rows) {
+      const { data, error } = await client
+        .from('coach_rules')
+        .insert(rows)
+        .select('id, kind, n, act, body, arg, enabled, ask, pos');
+      if (error) fail(error);
+      return data;
+    },
+    async ruleSet(id, patch) {
+      const { error } = await client
+        .from('coach_rules')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) fail(error);
+    },
+    async ruleDel(id) {
+      const { error } = await client.from('coach_rules').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    /** Coach: their switches for every rule: { paused, off_links, moved }, or the defaults. */
+    async auto() {
+      const { data, error } = await client
+        .from('coach_auto')
+        .select('paused, off_links, moved')
+        .eq('coach_id', userId)
+        .maybeSingle();
+      if (error) fail(error);
+      return data || { paused: false, off_links: [], moved: false };
+    },
+    async autoSet(patch) {
+      const { error } = await client
+        .from('coach_auto')
+        .upsert({ coach_id: userId, ...patch, updated_at: new Date().toISOString() });
+      if (error) fail(error);
+    },
+    /** Coach: what their rules did and have waiting, newest first. */
+    async runs(limit = 120) {
+      const { data, error } = await client
+        .from('coach_rule_runs')
+        .select('id, rule_id, link_id, occ, kind, act, state, body, auto, created_at, done_at')
+        .order('id', { ascending: false })
+        .limit(limit);
+      if (error) fail(error);
+      return data;
+    },
+    /** Coach: send what a rule prepared, as it is or in changed words. Returns the state it ends in. */
+    runSend: (id, body = null) => rpc('coach_rule_send', { p_run: id, p_body: body }),
+    /** Coach: 'skipped', or 'edited' when they take it to the conversation to change. */
+    runMark: (id, state) => rpc('coach_rule_mark', { p_run: id, p_state: state }),
+    /** Coach: Ember AI's draft for a run, written with their own allowance; it then waits for them. */
+    runDrafted: (id, body) => rpc('coach_rule_drafted', { p_run: id, p_body: body }),
+    /** Coach: ask the server to run their rules now (it does so at most once a minute). */
+    async rulesRunNow() {
+      const { data, error } = await client.functions.invoke('automations', { body: {} });
+      if (error) fail(error);
+      return data;
+    },
+    /** Client: mute what their coach's rules send by themselves, and the hours nothing automatic arrives. */
+    autoPrefs: ({ mute, from, to, tz }) =>
+      rpc('coach_auto_prefs', { p_mute: !!mute, p_quiet_from: from, p_quiet_to: to, p_tz: tz }),
     /* ----- the library: guides, links and checklists kept once, and who each was sent to ----- */
     /** Coach: every item they keep, in order. */
     async items() {

@@ -7,6 +7,8 @@ import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { createHandler as autoHandler } from "../functions/automations/handler.js";
+import { makeDb as autoDb } from "../functions/automations/db.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const web = fileURLToPath(new URL("../../web", import.meta.url));
@@ -101,8 +103,9 @@ async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
     options: { redirectTo: APP },
   });
   if (link.error) throw link.error;
+  // no service worker: it would stand between the page and the test's stand-in for the automations function
   const pg = await (
-    await quietContext({ viewport: { width: 390, height: 844 } })
+    await quietContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" })
   ).newPage();
   pg.on("pageerror", (e) => errs.push(tag + ": " + String(e)));
   await pg.goto(link.data.properties.action_link);
@@ -212,6 +215,23 @@ const openClient = async (pg) => {
 
 try {
   const a = await person("ann"); // the coach
+  // the automations server function is not served here: the test answers the coach's app with the same
+  // handler and tables, so what the function does with the real database is checked too
+  const autos = autoHandler({ db: autoDb(admin) });
+  const autoLog = [];
+  await a.route("**/functions/v1/automations", async (route) => {
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors, body: "ok" });
+    const token = (route.request().headers().authorization || "").replace(/^Bearer\s+/i, "");
+    let r;
+    try {
+      r = await autos.handle({ token });
+    } catch (e) {
+      r = { status: 500, body: { error: { code: "server", message: String((e && e.message) || e) } } };
+    }
+    autoLog.push(r.status + " " + JSON.stringify(r.body));
+    return route.fulfill({ status: r.status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(r.body) });
+  });
   const b = await person("bee"); // the client
   let code = "";
   await step(
@@ -2139,24 +2159,35 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
       await a.click('#main [data-act="coRules"]');
-      assert.match(await text(a, "#rulesBody"), /A rule is your own message[\s\S]*Add a rule \| A new client[\s\S]*Gone quiet[\s\S]*Check-in not in/i);
-      await a.click('[data-act="ruleAdd"][data-when="joined"]');
-      await a.fill("#rlN", "0");
-      await a.fill("#rlT", "Welcome aboard, {name}. Log one thing today.");
-      await a.click('[data-act="ruleSave"]');
-      assert.match(await text(a, "#rulesBody"), /A new client \| The day they join \| Welcome aboard, \{name\}\. Log one thing today\. \| On \| Ask me first/);
+      assert.match(await text(a, "#rulesBody"), /Your rules run on Ember every fifteen minutes[\s\S]*Pause every rule[\s\S]*Add a rule[\s\S]*Ready-made sets[\s\S]*First fortnight[\s\S]*Weekly rhythm/i);
+      await a.click('#rulesBody [data-act="auEdit"]:has-text("Add a rule")');
+      await a.selectOption("#aueKind", "joined");
+      await a.selectOption("#aueAct", "msg");
+      await a.fill("#aueN", "0");
+      await a.fill("#aueT", "Welcome aboard, {name}. Log one thing today.");
+      await a.click('[data-act="auEditSave"]');
+      await a.waitForSelector("#rulesBody .au-rule");
+      assert.match(await text(a, "#rulesBody .au-rule >> nth=0"), /A new client · Send my message[\s\S]*The day they join \| Welcome aboard, \{name\}\. Log one thing today\.[\s\S]*On \| Ask me first/);
       await shot(a, "coach-automations", true);
-      await a.keyboard.press("Escape");
-      // nothing is sent by adding the rule: with "Ask me first" on it waits in the queue
-      await a.waitForSelector('#coQueue .q-row:has-text("Dee") [data-act="ruleDo"]');
-      assert.match(await text(a, '#coQueue .q-row:has-text("your message is ready") >> nth=0'), /A new client: your message is ready · Welcome aboard, /);
+      await closeSheets(a);
+      // nothing is sent by adding the rule: with "Ask me first" on it waits in the queue, the client's name filled in
+      await until(
+        "the rule's run for Dee on the server",
+        async () => (await admin.from("coach_rule_runs").select("id").eq("kind", "joined").eq("state", "pending")).data.length > 0,
+        20000,
+      ).catch((e) => {
+        throw new Error(e.message + " | the function answered: " + autoLog.join(" ; "));
+      });
+      if (await a.locator('#coQueue [data-act="cqAll"]').count()) await a.click('#coQueue [data-act="cqAll"]');
+      await a.waitForSelector('#coQueue .q-row:has-text("Dee") button.btn[data-act="runSend"]', { timeout: 20000 });
+      assert.match(await text(a, '#coQueue .q-row:has-text("Dee"):has([data-act="runSend"])'), /A new client: send my message, ready to go · Welcome aboard, Dee\. Log one thing today\./);
       const sent = async (body) => (await admin.from("coach_messages").select("id").eq("body", body)).data.length;
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 0);
-      await a.click('#coQueue .q-row:has-text("Dee") button.btn[data-act="ruleDo"]');
+      await a.click('#coQueue .q-row:has-text("Dee") button.btn[data-act="runSend"]');
       await until("the coach's own words in Dee's conversation", async () => (await sent("Welcome aboard, Dee. Log one thing today.")) === 1);
       // the app has finished with it: the row has left the queue
       await a.waitForFunction(
-        () => ![...document.querySelectorAll("#coQueue .q-row")].some((r) => /Dee/.test(r.textContent) && r.querySelector('[data-act="ruleDo"]')),
+        () => ![...document.querySelectorAll("#coQueue .q-row")].some((r) => /Dee/.test(r.textContent) && r.querySelector('[data-act="runSend"]')),
         null,
         { timeout: 15000 },
       );
@@ -2164,10 +2195,11 @@ try {
       await a.reload();
       await a.waitForSelector("#coQueue", { timeout: 20000 });
       await a.waitForTimeout(1500);
-      assert.equal(await a.locator('#coQueue .q-row:has-text("Dee") [data-act="ruleDo"]').count(), 0);
+      assert.equal(await a.locator('#coQueue .q-row:has-text("Dee") [data-act="runSend"]').count(), 0);
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 1);
       await a.click('#main [data-act="coRules"]');
-      assert.match(await text(a, "#rulesBody"), /What your rules did \| A new client: Dee \| Today · sent/i);
+      await a.waitForFunction(() => /What your rules did/i.test(document.querySelector("#rulesBody")?.innerText || ""), null, { timeout: 15000 });
+      assert.match(await text(a, "#rulesBody"), /What your rules did \| A new client: Dee \| Today · Sent, by you/i);
       await closeSheets(a);
     },
   );

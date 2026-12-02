@@ -29,6 +29,7 @@ import * as m26 from './usage.js';
 import * as m27 from './bell.js';
 import * as m28 from './migrate.js';
 import * as m29 from './habits.js';
+import * as m30 from './automations.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -236,4 +237,12 @@ declare global {
   const putIn: typeof m29.putIn;
   const endIn: typeof m29.endIn;
   const markDone: typeof m29.markDone;
+  const AUTO_KINDS: typeof m30.AUTO_KINDS;
+  const AUTO_ACTS: typeof m30.AUTO_ACTS;
+  const AUTO_SETS: typeof m30.AUTO_SETS;
+  const AUTO_START: typeof m30.AUTO_START;
+  const AUTO_RUN_WORDS: typeof m30.AUTO_RUN_WORDS;
+  const autoOccasion: typeof m30.autoOccasion;
+  const autoPlan: typeof m30.autoPlan;
+  const autoIsQuiet: typeof m30.autoIsQuiet;
 }
