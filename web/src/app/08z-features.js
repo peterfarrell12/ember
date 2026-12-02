@@ -254,6 +254,7 @@ const FEATURE_ACTIONS = {
     'chReply',
     'chReplyX',
     'chCopy',
+    'chNotify',
     'chatDraft',
     'phShare',
     'phShareNew',

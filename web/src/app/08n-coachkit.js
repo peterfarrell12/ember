@@ -69,9 +69,11 @@ async function cgMsgs() {
       CG.reads = await api.reads().catch(() => CG.reads || {});
       if (JSON.stringify(CG.reads) !== was) renderChat();
     }
-    const rows = await api.messagesAll(CG.mid || 0);
+    const first = !CG.mid, // the first look loads the history, which is not news
+      rows = await api.messagesAll(CG.mid || 0);
     if (!rows.length) return;
     CG.mid = rows[rows.length - 1].id;
+    const fresh = [];
     let mine = false,
       theirs = false;
     for (const m of rows) {
@@ -81,6 +83,7 @@ async function cgMsgs() {
         if (th.some(x => x.id === msg.id)) continue;
         P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c' }]).slice(-CHAT_MAX);
         mine = true;
+        if (!m.mine && !first) fresh.push({ link: m.link_id, t: m.body, who: CG.coach.coach_name, cid: '' });
       } else {
         const l = CG.clients.find(x => x.id === m.link_id);
         if (!l || !l.client_id) continue;
@@ -89,12 +92,15 @@ async function cgMsgs() {
         if (th.some(x => x.id === msg.id)) continue;
         r.thread = th.concat([{ ...msg, f: m.mine ? 'c' : 'u' }]).slice(-CHAT_MAX);
         theirs = true;
+        if (!m.mine && !first)
+          fresh.push({ link: m.link_id, t: m.body, who: l.client_name || 'A client', cid: 'u:' + l.client_id });
       }
     }
     if (mine) saveProfile();
     if (theirs) saveCO();
     if ($('#chBody')) renderChat();
     else if ((mine || theirs) && !sheets.length && S.ready) render();
+    msgNotice(fresh);
   } catch (e) {}
 }
 /* send on the link; returns false (with a message) if it did not go */

@@ -7341,3 +7341,23 @@ body.has-msgfab main {
     padding-bottom: 56px;
   }
 }
+
+/* the chat button gives way while a page is read downwards (msgFab) */
+.asfab.msg {
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
+}
+.asfab.msg.tuck {
+  transform: translateX(84px);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .asfab.msg {
+    transition: none;
+  }
+}
+.ch-bell[aria-pressed='true'] {
+  color: var(--ember);
+}

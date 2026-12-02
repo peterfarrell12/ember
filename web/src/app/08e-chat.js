@@ -74,7 +74,7 @@ function chatInner(coach, c, pane) {
           ? 'Sample client. Nothing is sent anywhere.'
           : 'Not on Ember. Sending keeps a record and copies the message for WhatsApp or a text.';
   const who = coach ? c.name : hasCoach() ? CG.coach.coach_name : 'Your coach';
-  return `<div class="sheet-h ch-h">${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Back">${ic('chev-l')}</button>`}<span class="av sm">${esc(initials(who))}</span><div class="grow" style="min-width:0"><h3 class="ell">${esc(who)}</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div></div>
+  return `<div class="sheet-h ch-h">${pane ? '' : `<button class="icon-btn" data-act="close" aria-label="Back">${ic('chev-l')}</button>`}<span class="av sm">${esc(initials(who))}</span><div class="grow" style="min-width:0"><h3 class="ell">${esc(who)}</h3><div class="tiny muted" style="line-height:1.3">${esc(sub)}</div></div>${notifyCan() ? `<button class="icon-btn ch-bell" data-act="chNotify" aria-pressed="${notifyOn()}" aria-label="Notifications on this computer when a message arrives">${ic('bell')}</button>` : ''}</div>
     <div class="sheet-b chat" id="chBody"></div>
     <div class="chat-f"><div class="also ch-q">${CHAT_QUICK[coach ? 'c' : 'u'].map(q => `<button data-act="chatQuick">${esc(q)}</button>`).join('')}</div>
       ${
@@ -372,13 +372,103 @@ function msgFab() {
     n = on ? myUnread() : 0,
     mic = $('#asFab');
   b.classList.toggle('hide', !on);
+  if (($('#main') || {}).scrollTop < 40) b.classList.remove('tuck');
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);
   b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
   const badge = $('#msgFabN');
   badge.classList.toggle('hide', !n);
   badge.textContent = n > 9 ? '9+' : String(n || '');
+  if (n > msgFabWas) b.classList.remove('tuck'); // something new: back in view wherever the page is
+  msgFabWas = n;
+  msgTitle();
 }
+/* scrolling down a page tucks the chat button away, so it never sits over the control being reached for;
+   scrolling up, or the top of the page, brings it back. The microphone stays where it is. */
+let msgFabWas = 0,
+  msgFabY = 0;
+document.addEventListener(
+  'scroll',
+  e => {
+    const m = /** @type {HTMLElement} */ (e.target),
+      b = $('#msgFab');
+    if (!b || !m || m.id !== 'main') return;
+    const y = m.scrollTop;
+    if (y < 40 || y < msgFabY - 6) b.classList.remove('tuck');
+    else if (y > msgFabY + 6) b.classList.add('tuck');
+    msgFabY = y;
+  },
+  { capture: true, passive: true },
+);
+
+/* ---------- noticed when Ember is not in front: the web, while a tab with Ember is open ----------
+   The count of unread messages goes in the tab's title, and, if the person switches it on for this computer,
+   a new message shows as a notification. Both are made in the browser: nothing is sent to a push service.
+   A phone with the app closed is not reached by this; that needs push notifications. */
+function msgUnreadAll() {
+  if (!guided() || !coachingOn() || DEMO) return 0;
+  try {
+    return (
+      (coached() ? myUnread() : 0) +
+      clientList()
+        .filter(c => c.kind === 'live')
+        .reduce((n, c) => n + unreadFrom(c), 0)
+    );
+  } catch (e) {
+    return 0;
+  }
+}
+function msgTitle() {
+  if (!guided()) return;
+  const n = msgUnreadAll(),
+    t = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + 'Ember';
+  if (document.title !== t) document.title = t;
+}
+const notifyCan = () => guided() && coachingOn() && !isNative() && typeof Notification === 'function';
+const notifyOn = () => notifyCan() && !!LS.get('ember:notify') && Notification.permission === 'granted';
+A.chNotify = async (_, el) => {
+  if (!notifyCan()) return;
+  if (notifyOn()) {
+    LS.set('ember:notify', 0);
+    toast('Notifications are off on this computer.');
+  } else {
+    if (Notification.permission === 'denied')
+      return toast(
+        "Notifications are blocked for Ember in this browser. Allow them in the browser's site settings, then try again.",
+      );
+    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (p !== 'granted') return toast('Not switched on: the browser did not allow it.');
+    LS.set('ember:notify', 1);
+    toast(
+      'On for this computer. While Ember is open in a tab, a new message shows who wrote and the first line.',
+      'good',
+    );
+  }
+  if (el) el.setAttribute('aria-pressed', String(notifyOn()));
+};
+/* called when messages arrive from the server: `fresh` is the ones from the other person, newest last */
+function msgNotice(fresh) {
+  msgTitle();
+  if (!fresh.length || !notifyOn() || !(document.hidden || !document.hasFocus())) return;
+  const m = fresh[fresh.length - 1];
+  try {
+    const n = new Notification(m.who || 'Ember', {
+      body: (fresh.length > 1 ? fresh.length + ' new messages. ' : '') + String(m.t).slice(0, 140),
+      tag: 'ember-msg-' + m.link, // one notification a conversation, replaced by the next
+    });
+    n.onclick = () => {
+      window.focus();
+      n.close();
+      // a client's message opens their conversation in the coach view; a coach's opens "your coach" in your own
+      if (!CH && (m.cid ? isCoach() : !isCoach())) A.chat(m.cid ? { id: m.cid } : {});
+    };
+  } catch (e) {}
+}
+/* a tab in the background stops its usual refresh; this keeps looking for messages, and only for messages */
+setInterval(() => {
+  if (S.ready && document.hidden && guided() && coachingOn() && !DEMO && (hasCoach() || (CG.clients || []).length))
+    cgMsgs();
+}, 20000);
 A.chatQuick = (_, el) => {
   const t = $('#chT');
   t.value = el.textContent;

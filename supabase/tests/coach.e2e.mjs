@@ -1444,6 +1444,12 @@ try {
       // the conversation itself. The client gets to it from the button above the microphone, and it is a page
       // of its own, not a sheet
       await d.waitForSelector("#msgFab:not(.hide)");
+      await shot(d, "client-chat-button");
+      // reading down a page tucks the button away, so it is never over the control being reached for
+      await d.evaluate(() => (document.querySelector("#main").scrollTop = 240));
+      await d.waitForSelector("#msgFab.tuck");
+      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
+      await d.waitForSelector("#msgFab:not(.tuck)");
       await d.click("#msgFab");
       await d.waitForSelector('#chBody .bub[data-id^="m"]');
       assert.equal(
@@ -1486,6 +1492,21 @@ try {
       await d.click(first, { button: "right" });
       await d.click('.rx-menu [data-act="chReact"][data-k="heart"]');
       await until("the reaction gone from the server", async () => (await admin.from("coach_reactions").select("kind")).data.length === 0);
+      // notifications on this computer: off until the bell is pressed. (The browser's own notification is
+      // stood in for here, and the page is told it is not the window in front.)
+      await d.evaluate(() => {
+        window.__notes = [];
+        const N = function (title, o) {
+          window.__notes.push(title + ": " + o.body);
+        };
+        N.permission = "default";
+        N.requestPermission = async () => (N.permission = "granted");
+        window.Notification = N;
+        document.hasFocus = () => false;
+      });
+      assert.equal(await d.getAttribute(".ch-bell", "aria-pressed"), "false");
+      await d.click(".ch-bell");
+      await d.waitForSelector('.ch-bell[aria-pressed="true"]');
       await closeSheets(d);
       // a message the other person has not opened yet says Sent, not Seen; messages in a row sit as one run
       await a.fill("#chT", "Glad to hear it");
@@ -1495,6 +1516,12 @@ try {
       await a.click('[data-act="chatGo"]');
       await a.waitForSelector('#chBody .bub.me.run:has-text("Same again tomorrow")');
       assert.equal(await a.innerText("#chBody .ch-st"), "Sent");
+      // the client is somewhere else in Ember: the tab's title counts what is unread, and the notification they
+      // asked for says who wrote and the first line
+      await until("the unread count in the client's tab title", async () => /^\(2\) Ember$/.test(await d.title()), 45000);
+      const notes = await d.evaluate(() => window.__notes);
+      assert.ok(notes.length >= 1 && /^Coach Ann: .*Same again tomorrow/.test(notes[notes.length - 1]), JSON.stringify(notes));
+      assert.equal(await d.innerText("#msgFabN"), "2", "and the chat button carries the count");
       await shot(a, "coach-chat", true);
       await a.keyboard.press("Escape");
       // on a phone the coach has every conversation under one tab, unread first
