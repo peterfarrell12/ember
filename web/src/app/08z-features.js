@@ -204,6 +204,7 @@ const FEATURE_ACTIONS = {
     'mvTgPick',
     'mvTgFile',
     'mvTgGo',
+    'histOpen',
     'cdPick',
     'cdPickAll',
     'cdSort',

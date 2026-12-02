@@ -227,6 +227,28 @@ try {
         assert.match(all, /"k":2150,"p":180,"c":200,"f":70/);
       },
     );
+    await step(
+      `${w} wide: a client is shown how to get their history out, and it goes into the diary import`,
+      async () => {
+        while (await pg.locator('.scrim').count())
+          await pg.locator('.scrim .sheet-h [data-act="close"]').last().click();
+        // the button lives in a client's Coach space, which needs a coach's account; the action is the same
+        await pg.evaluate(() => {
+          const b = document.createElement('button');
+          b.dataset.act = 'histOpen';
+          b.id = 'histT';
+          document.body.appendChild(b);
+          b.click();
+          b.remove();
+        });
+        const t = await text(pg, '.sheet');
+        assert.match(t, /Bring your history[\s\S]*Kahunas[\s\S]*GDPR/);
+        await pg.waitForTimeout(500);
+      await shot(pg, `migrate-${w}-history`);
+        await pg.click('.sheet [data-act="importDiary"]');
+        await pg.waitForSelector('.sheet:has-text("Bring your diary with you")');
+      },
+    );
     await pg.context().close();
   }
   await step('no errors on the page', async () => assert.deepEqual(errs, [], errs.join(' | ')));

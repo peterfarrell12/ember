@@ -8761,3 +8761,12 @@ u.cal-fd.over {
   gap: 6px;
   flex-wrap: wrap;
 }
+.mv-h {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.mv-h:first-of-type {
+  border-top: 0;
+}

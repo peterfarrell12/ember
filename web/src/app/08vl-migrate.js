@@ -575,3 +575,25 @@ A.mvTgGo = async () => {
   render();
   toast((coachingOn() ? done + ' sent' : done + ' saved') + (failed ? ', ' + failed + ' could not be sent' : '') + '.');
 };
+
+/* ---------- step 4, the client's side: their own history, brought in by them ----------
+   A coach's old app holds the client's weigh-ins and diary, but the data is the client's: under GDPR they can
+   ask that app for a copy, and they bring it into their own diary here. The coach then sees it only through
+   what the client already shares. The reading is the diary import's (05f-import.js): food diaries, weigh-ins
+   and workouts in any spreadsheet, or a zip of them, marked Imported and never counted towards the streak. */
+A.histOpen = () => {
+  const who = esc((CG.coach && CG.coach.coach_name) || 'your coach');
+  const row = (n, t) => `<div class="mv-h"><b class="small">${n}</b><span class="small muted">${t}</span></div>`;
+  openSheet(
+    `${sh('Bring your history')}<div class="sheet-b">
+    <p class="small">If you tracked your food, weight or training in another app, you can bring it into your Ember diary. It stays yours: ${who} sees it only through what you already share.</p>
+    <div class="card stack"><h2>Get a copy from the other app</h2>
+      ${row('MyFitnessPal, Cronometer, Lose It!', 'Export your diary as a spreadsheet from the app’s settings.')}
+      ${row('Kahunas', 'Ask your old coach or Kahunas for a copy of your data. It comes as a zip file by email.')}
+      ${row('Trainerize, 1Fit and others', 'Ask the app’s support for a copy of your personal data. Under data protection law (GDPR) they have to give it to you, usually within a month.')}
+    </div>
+    <div class="card stack"><h2>Bring it in</h2><p class="small muted">Ember reads the spreadsheets (CSV) in what you get: food diaries, weigh-ins and workouts. You see what it found before anything is added. Other files in the copy, such as PDFs or photos, are left out.</p><button class="btn" data-act="importDiary">${ic('upload')} Choose the file</button></div>
+    <p class="tiny muted">The file is read on this device. Imported days are marked Imported and do not count towards your streak or XP.</p></div>`,
+    true,
+  );
+};
