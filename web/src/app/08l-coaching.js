@@ -30,6 +30,10 @@ const CG_WHY = {
   own_invite: 'That is your own invitation. Send it to your client.',
   already_coached: 'You already have a coach on Ember. End that first, under You, Your coach.',
   too_many_clients: 'You have reached the most clients one coach can have for now.',
+  plan_limit: 'Your plan is full. Invitations not yet accepted count too: cancel one, or move to a bigger plan.',
+  coach_full: 'Your coach cannot take on another client just now. Ask them to check their Ember plan.',
+  plan_lapsed:
+    'Your Ember plan needs paying before you can send anything new. You can still read everything and message clients.',
   too_large: 'That is too large to send.',
 };
 const cgWhy = e => CG_WHY[e && e.code] || 'That did not go through. Check your connection and try again.';
@@ -658,6 +662,7 @@ A.cgSees = async () => {
 const cgInviteLink = code => location.origin + location.pathname + '#coach=' + code;
 A.cgInvite = () => {
   if (!coachingOn()) return toast('Sign in to invite a client.');
+  if (!canAddClient(PAY.plan)) return A.payPlanFull();
   openSheet(
     `${sh('Invite a client')}<div class="sheet-b"><p class="small">They get a link or a code, sign in to Ember (it is free), and choose what you can see. You see nothing until they accept.</p>
     <label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label>

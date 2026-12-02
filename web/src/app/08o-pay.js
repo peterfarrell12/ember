@@ -17,7 +17,7 @@
    - Stopping payment and ending the coaching are separate, and each says so about the other. Ending the
      coaching does stop the payments for it.
    - Ember holds no card or bank details: people type those on Stripe's pages. */
-const PAY = { at: 0, busy: false, acct: null, offers: [], reqs: [], receipts: [], srv: null, plans: null };
+const PAY = { at: 0, busy: false, acct: null, offers: [], reqs: [], receipts: [], srv: null, plans: null, plan: null };
 const payAccess = { ...aiAccess, url: aiAccess.url.replace(/\/ai$/, '/pay') };
 const payHere = () => coachingOn();
 const payCanBuy = () => !isNative();
@@ -55,6 +55,9 @@ async function payLoad(force) {
       api.receipts(since),
     ]);
     Object.assign(PAY, { acct, offers, reqs, receipts, at: Date.now() });
+    // where this person stands with Ember's own plans; before that part of the server exists, nothing changes
+    PAY.plan = await api.myPlan().catch(() => PAY.plan);
+    if (!PAY.plans && isCoach()) PAY.plans = await payCall(payAccess, 'plans').catch(() => null);
     // a coach's way in is shown only once the server says card payments are switched on: asked once
     if (!PAY.srv && isCoach()) PAY.srv = await payCall(payAccess, 'account').catch(() => null);
   } catch (e) {
@@ -162,7 +165,7 @@ function payHomeHtml() {
       `<div class="grp">Requests</div><section class="card stack" id="payReqs">${shownReqs.map(r => payRow(r, 'coach')).join('') || `<p class="small muted">Ask a client to pay from their page: Clients, the client, Plan, Payment.</p>`}${s.ready ? `<button class="btn ghost" data-act="payAsk">${ic('link')} A payment link for a new client</button>` : ''}</section>`,
     );
   }
-  out.push(payPlanCard('coach'));
+  out.push(coachPlanHtml());
   return out.join('');
 }
 const payRedraw = () => {
@@ -170,6 +173,10 @@ const payRedraw = () => {
   if (b) b.innerHTML = payHomeHtml();
   const m = $('#payMineBody');
   if (m) m.innerHTML = payMineHtml();
+  const pp = $('#payPlanBody');
+  if (pp)
+    pp.innerHTML =
+      coachPlanHtml(true) || `<p class="empty">Plans are not switched on yet. Everything is free for now.</p>`;
   if ($('#csBody')) coachSpaceRedraw();
 };
 const paySay = text => {
@@ -384,8 +391,12 @@ function payCoachSpace() {
 const payYouRow = row => {
   if (!payHere()) return '';
   const list = payMine(),
-    on = list.filter(stillPaying).length;
-  return list.length
+    on = list.filter(stillPaying).length,
+    prem = PAY.plan && PAY.plan.premium && /^coach/.test(PAY.plan.premium_via || '') && !isCoach();
+  return (prem ? row('payMine', 'star', 'Premium', premiumLine(PAY.plan, payDay)) : '') + payYouPaid(row, list, on);
+};
+const payYouPaid = (row, list, on) =>
+  list.length
     ? row(
         'payMine',
         'card',
@@ -397,10 +408,9 @@ const payYouRow = row => {
             : 'What you have paid a coach',
       )
     : '';
-};
 function payMineHtml() {
   const list = payMine();
-  return `${list.length ? `<section class="card stack">${list.map(r => payRow(r, 'client')).join('')}</section>` : `<p class="empty">Nothing here.</p>`}<p class="tiny muted">You pay your coach directly, by card, through Stripe; your coach is the seller. Ember does not hold your card details. For a refund or a receipt, ask your coach: Stripe emails a receipt for each payment if they have that switched on.</p>${payPlanCard('plus')}`;
+  return `${list.length ? `<section class="card stack">${list.map(r => payRow(r, 'client')).join('')}</section>` : `<p class="empty">Nothing here.</p>`}<p class="tiny muted">You pay your coach directly, by card, through Stripe; your coach is the seller. Ember does not hold your card details. For a refund or a receipt, ask your coach: Stripe emails a receipt for each payment if they have that switched on.</p>${payPremiumNote()}${payPlanCard('plus')}`;
 }
 A.payMine = async () => {
   if (!payHere()) return;
@@ -412,7 +422,7 @@ A.payMine = async () => {
 /* ---------- paying Ember ----------
    A product is on sale only when the server has a price for it, and only on the website. What is already
    held is shown anywhere, with the way to stop it. */
-const PLAN_NAME = { coach: 'Ember for coaches', plus: 'Ember paid plan' };
+const PLAN_NAME = { coach: 'Ember for coaches', plus: 'Ember Premium' };
 function payPlanCard(product) {
   const pl = PAY.plans;
   if (!pl) return '';
@@ -439,14 +449,126 @@ function payPlanCard(product) {
         : `<p class="tiny muted">Bought in the ${ent.source === 'apple' ? 'App Store' : 'Play Store'}: change or stop it in your subscriptions there.</p>`
     }</section>`;
   }
-  if (!price || !payCanBuy() || product !== 'coach') return '';
-  return `<div class="grp">${PLAN_NAME[product]}</div><section class="card stack" id="payPlan"><p class="small">${esc(termsWords(price))}, paid to Ember by card. Stop whenever you like, from this screen.</p><button class="btn" data-act="paySub" data-product="${product}" id="paySubGo">Subscribe</button><div id="paySubOut"></div></section>`;
+  if (!price || !payCanBuy() || (PAY.plan && PAY.plan.premium)) return '';
+  return `<div class="grp">${PLAN_NAME[product]}</div><section class="card stack" id="payPlan"><p class="small">${esc(termsWords(price))}${price.vat === 'included' ? ', VAT included' : ''}, paid to Ember by card. Stop whenever you like, from this screen.</p><button class="btn" data-act="paySub" data-product="${product}" id="paySubGo">Subscribe</button><div id="paySubOut"></div></section>`;
 }
-A.paySub = async ({ product }) => {
+/* Premium that comes with a coach, said where a client looks at what they pay. A client who also pays for
+   Premium themselves is told, and stops it themselves: it is never stopped for them. */
+function payPremiumNote() {
+  const p = PAY.plan;
+  if (!p || !p.premium || !/^coach/.test(p.premium_via || '') || isCoach()) return '';
+  const own = p.own_plus
+    ? ` You also pay for Premium yourself, which you no longer need while you have a coach. Stop it below if you like; it is not stopped for you.`
+    : '';
+  return `<section class="card stack" id="payPrem"><div class="between"><h2>Premium</h2><span class="pill good">Included</span></div><p class="small">${esc(premiumLine(p, payDay))}${esc(own)}</p></section>`;
+}
+
+/* ---------- a coach's own plan: Starter, Pro or Unlimited ----------
+   Chosen on the website, never in the phone apps, where the plan and the count are shown and can be stopped.
+   The client limit is the database's (my_plan, coach_invite); this only says it. */
+const planIsOn = () => {
+  const p = PAY.plan;
+  return !!p && isCoach() && (p.limits || !!(p.coach && p.coach.tier) || !!(PAY.plans && PAY.plans.coach));
+};
+const planPrice = pr =>
+  money(pr.amount, pr.currency) +
+  ' a month' +
+  (pr.vat === 'added' ? ' plus VAT' : pr.vat === 'included' ? ', VAT included' : '');
+function coachPlanHtml(inSheet) {
+  if (!planIsOn()) return '';
+  const p = PAY.plan,
+    c = p.coach || {},
+    prices = (PAY.plans && PAY.plans.coach) || null,
+    mine = c.tier && c.status !== 'ended' ? c : null,
+    paying = !!(mine && mine.source === 'stripe'),
+    movable = paying && mine.status !== 'late',
+    st = coachPlanLine(c, payDay),
+    trial = c.source !== 'stripe',
+    days = (PAY.plans && PAY.plans.trial_days) || COACH_TRIAL_DAYS;
+  const options =
+    prices && payCanBuy() && (!paying || movable)
+      ? TIERS.filter(t => prices[t])
+          .map(t => {
+            const pr = prices[t],
+              here = mine && mine.tier === t,
+              lim = PLANS[t].clients;
+            const btn = here
+              ? `<span class="pill good">Your plan</span>`
+              : movable
+                ? `<button class="btn sm ghost" data-act="payChange" data-tier="${t}">Move to ${PLANS[t].name}</button>`
+                : `<button class="btn sm" data-act="paySub" data-product="coach" data-tier="${t}">${trial ? days + ' days free' : 'Choose'}</button>`;
+            return `<div class="pay-row" id="plan-${t}"><div class="grow" style="min-width:0"><b>${PLANS[t].name}</b><small>${lim == null ? 'No client limit' : 'Up to ' + lim + ' clients'} · ${esc(planPrice(pr))}</small></div><div class="pay-acts">${btn}</div></div>`;
+          })
+          .join('')
+      : '';
+  const notes = [];
+  if (options && !paying && trial)
+    notes.push(
+      `${days} days free, then paid monthly by card. Your card is taken at the start and nothing is charged before the trial ends. Stop whenever you like, from this screen.`,
+    );
+  if (options && movable)
+    notes.push(
+      'A move takes effect at once; Stripe works out the difference on your next payment. Moving to a smaller plan never removes a client: you keep everyone, and add more once you are under its limit.',
+    );
+  if (c.founding) notes.push('You are a founding coach: the price you start at is kept for a year.');
+  if (p.coach && p.coach.tier && !p.limits) notes.push('Client limits are not switched on yet.');
+  const manage = paying
+    ? `<div class="row" style="gap:14px;flex-wrap:wrap">${payCanBuy() ? `<button class="link" data-act="payBilling">${mine.status === 'late' ? 'Update your card' : 'Card, invoices and VAT number'}</button>` : ''}${
+        mine.status === 'cancelling'
+          ? `<button class="link" data-act="payResub" data-product="coach">Keep it going</button>`
+          : `<button class="link" data-act="payUnsub" data-product="coach">Stop this plan</button>`
+      }</div>`
+    : '';
+  return `${inSheet ? '' : `<div class="grp">Your Ember plan</div>`}<section class="card stack" id="payCoachPlan"><div class="between"><h2>${mine ? esc(PLANS[mine.tier] ? PLANS[mine.tier].name : 'Your plan') : 'Plans'}</h2>${mine || c.used ? `<span class="pill">${esc(clientsWords(c.used, p.limits && mine ? c.limit : null))}</span>` : ''}</div>${mine ? `<p class="small" id="payPlanLine">${esc(st.line)}</p>` : ''}<p class="tiny muted">Invitations not yet accepted count as clients. Sample clients never do. Clients have Premium included while you have a plan.</p>${options}${manage}${notes.map(n => `<p class="tiny muted">${esc(n)}</p>`).join('')}<div id="paySubOut"></div></section>`;
+}
+A.payPlan = async () => {
+  if (!payHere()) return;
+  openSheet(`${sh('Your Ember plan')}<div class="sheet-b" id="payPlanBody">${coachPlanHtml(true)}</div>`, true);
+  await payRefresh();
+};
+/* the limit, said before an invitation is made rather than after */
+A.payPlanFull = () => {
+  const p = PAY.plan || {},
+    c = p.coach || {},
+    name = c.tier && PLANS[c.tier] ? PLANS[c.tier].name : '';
+  const why = c.live
+    ? `Your ${name} plan is for up to ${c.limit} client${c.limit === 1 ? '' : 's'}, and you have ${c.used}, counting invitations not yet accepted. Nobody is removed. Cancel an invitation you no longer need, or move to a bigger plan.`
+    : c.tier
+      ? 'Your Ember plan needs paying before you can invite anyone new. You can still read everything and message your clients.'
+      : 'Choose a plan to invite real clients. Sample clients are free to try at any time.';
+  openSheet(
+    `${sh(c.live ? 'Your plan is full' : 'Choose a plan')}<div class="sheet-b" id="payPlanBody"><p class="small" id="payFullWhy">${esc(why)}</p>${coachPlanHtml(true)}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Close</button></div>`,
+    true,
+  );
+};
+A.payChange = async ({ tier }) => {
+  try {
+    await payCall(payAccess, 'change', { tier });
+    toast(`Moved to ${PLANS[tier].name}.`, 'good');
+  } catch (e) {
+    toast(payWhy(e));
+  }
+  await payRefresh();
+};
+A.payBilling = async () => {
+  if (!payCanBuy()) return;
+  try {
+    const r = await payCall(payAccess, 'billing', { back: location.origin + location.pathname });
+    location.href = r.url;
+  } catch (e) {
+    toast(payWhy(e));
+  }
+};
+A.paySub = async ({ product, tier }) => {
+  if (!payCanBuy()) return;
   const go = $('#paySubGo');
   if (go) go.disabled = true;
   try {
-    const r = await payCall(payAccess, 'subscribe', { product, back: location.origin + location.pathname });
+    const r = await payCall(payAccess, 'subscribe', {
+      product,
+      ...(tier ? { tier } : {}),
+      back: location.origin + location.pathname,
+    });
     location.href = r.url;
   } catch (e) {
     if (go) go.disabled = false;

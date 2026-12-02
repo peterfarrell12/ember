@@ -23,6 +23,7 @@ import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
+import * as m24 from './plans.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -170,4 +171,15 @@ declare global {
   const incomeWords: typeof m23.incomeWords;
   const stillPaying: typeof m23.stillPaying;
   const payApi: typeof m23.payApi;
+  const TIERS: typeof m24.TIERS;
+  const PLANS: typeof m24.PLANS;
+  const PREMIUM: typeof m24.PREMIUM;
+  const COACH_TRIAL_DAYS: typeof m24.COACH_TRIAL_DAYS;
+  const GRACE_DAYS: typeof m24.GRACE_DAYS;
+  const limitOf: typeof m24.limitOf;
+  const clientsWords: typeof m24.clientsWords;
+  const canAddClient: typeof m24.canAddClient;
+  const tierFor: typeof m24.tierFor;
+  const coachPlanLine: typeof m24.coachPlanLine;
+  const premiumLine: typeof m24.premiumLine;
 }

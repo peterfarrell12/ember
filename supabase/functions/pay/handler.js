@@ -7,8 +7,11 @@
 //   card fees are the coach's. Ember takes nothing unless the owner sets a percentage. The coach makes a
 //   request for one person; that person opens a link, sees what it is for, and pays on Stripe's own page.
 //
-//   An account pays Ember. A subscription on Ember's own Stripe account, for the coach tools or a paid tier.
-//   Which price each one is, is a setting on the server; with no price set, that product is not on sale.
+//   An account pays Ember. A subscription on Ember's own Stripe account: a coach plan (Starter, Pro or
+//   Unlimited, each with a client limit the database enforces) or Premium for everyday users. Each price is
+//   found at Stripe by its lookup key (PLAN_KEYS), which setup-prices.mjs creates in whichever Stripe
+//   account the keys belong to; with no price found, that plan is not on sale. A coach's first plan starts
+//   with a 14-day free trial, the card taken at the start (owner's decision, 2 December 2026).
 //
 // What decides that somebody has paid is never the app and never the page the browser comes back to: it is
 // Stripe's notice, signed with a secret only Stripe and this function hold. A notice is treated as a nudge
@@ -19,7 +22,7 @@
 //
 // Requests:
 //   from the app, signed in     account, connect, request, withdraw, stop, keep, link_ended, leaving,
-//                               plans, subscribe, unsubscribe, resubscribe
+//                               plans, subscribe, change, billing, unsubscribe, resubscribe
 //   from anyone with a link     what a request is for, and the hand-over to Stripe's payment page
 //   from Stripe                 its notices
 
@@ -27,6 +30,26 @@ export const API = "https://api.stripe.com/v1";
 export const VERSION = "2026-11-18.endive";
 export const APP_SCHEME = "ie.ember.app://pay";
 export const PRODUCTS = ["coach", "plus"];
+export const TIERS = ["starter", "pro", "unlimited"];
+/** What each plan's price is called at Stripe, unless the server is told a price id or another key. */
+export const PLAN_KEYS = {
+  coach_starter: "ember_coach_starter_month",
+  coach_pro: "ember_coach_pro_month",
+  coach_unlimited: "ember_coach_unlimited_month",
+  plus: "ember_plus_month",
+};
+export const COACH_TRIAL_DAYS = 14;
+/** Which plan a subscription is on: the tier of its price's lookup key, or the one Ember wrote on it. */
+export function tierOf(sub, prices = {}) {
+  const item = sub && sub.items && Array.isArray(sub.items.data) ? sub.items.data[0] : null;
+  const price = (item && item.price) || {};
+  for (const t of TIERS) {
+    const want = prices["coach_" + t] || PLAN_KEYS["coach_" + t];
+    if (price.id === want || price.lookup_key === want || price.lookup_key === PLAN_KEYS["coach_" + t]) return t;
+  }
+  const m = sub && sub.metadata && sub.metadata.tier;
+  return TIERS.includes(m) ? m : null;
+}
 const TOLERANCE = 5 * 60 * 1000;
 const PRICE_LIFE = 10 * 60 * 1000;
 
@@ -121,7 +144,9 @@ const shown = (r) => ({
  *   hookSecrets: string[],             // the signing secrets of the endpoints Stripe sends notices to
  *   selfUrl: string,                   // this function's own address
  *   appUrls: string[],                 // the web addresses a browser may be sent back to; the first is the default
- *   prices?: { coach?: string, plus?: string },   // Stripe price ids for what Ember itself sells
+ *   prices?: Record<string, string>,   // per plan (PLAN_KEYS), a Stripe price id or lookup key; defaults to PLAN_KEYS
+ *   tax?: boolean,                     // Stripe Tax works out VAT at checkout (once the owner is registered)
+ *   foundingCoupon?: string,           // the Stripe coupon a founding coach's plan gets, if any
  *   feePercent?: number,               // Ember's share of what a client pays a coach; 0 unless the owner sets it
  *   whoIs: (token: string) => Promise<{ id: string } | null>,
  *   db: Record<string, (...args: any[]) => Promise<any>>,   // see index.ts for each
@@ -131,7 +156,7 @@ const shown = (r) => ({
 export function createHandler(deps) {
   const now = deps.now || (() => Date.now());
   const db = deps.db;
-  const prices = deps.prices || {};
+  const prices = { ...PLAN_KEYS, ...Object.fromEntries(Object.entries(deps.prices || {}).filter(([, v]) => v)) };
   const fee = Math.min(30, Math.max(0, Number(deps.feePercent) || 0));
   const ready = () => !!deps.secretKey;
   const newCode =
@@ -250,18 +275,26 @@ export function createHandler(deps) {
   /* ---------- an account pays Ember ---------- */
   const priceSeen = {};
   /** what a product costs, read from Stripe so the app never shows a price Stripe would not charge */
-  const priceOf = async (product) => {
-    const id = prices[product];
+  const priceOf = async (plan) => {
+    const id = prices[plan];
     if (!ready() || !id) return null;
-    const had = priceSeen[product];
+    const had = priceSeen[plan];
     if (had && now() - had.at < PRICE_LIFE) return had.price;
     try {
-      const p = await stripe("GET", "/prices/" + encodeURIComponent(id));
+      const p = /^price_/.test(id)
+        ? await stripe("GET", "/prices/" + encodeURIComponent(id))
+        : ((await stripe("GET", "/prices", { lookup_keys: [id], active: true, limit: 1 })).data || [])[0] || {};
       const price =
         p.active !== false && p.unit_amount > 0 && p.recurring
-          ? { amount: p.unit_amount, currency: String(p.currency), every: String(p.recurring.interval) }
+          ? {
+              id: String(p.id),
+              amount: p.unit_amount,
+              currency: String(p.currency),
+              every: String(p.recurring.interval),
+              vat: p.tax_behavior === "inclusive" ? "included" : p.tax_behavior === "exclusive" ? "added" : "",
+            }
           : null;
-      priceSeen[product] = { at: now(), price };
+      priceSeen[plan] = { at: now(), price };
       return price;
     } catch (e) {
       return null;
@@ -270,10 +303,15 @@ export function createHandler(deps) {
   const syncEntitlement = async (ent, subId) => {
     let state;
     try {
-      state = subState(await stripe("GET", "/subscriptions/" + encodeURIComponent(subId)));
+      const sub = await stripe("GET", "/subscriptions/" + encodeURIComponent(subId));
+      state = {
+        ...subState(sub),
+        trial: sub.status === "trialing",
+        tier: ent.product === "coach" ? tierOf(sub, prices) || ent.tier || null : null,
+      };
     } catch (e) {
       if (e.code !== "stripe_gone") throw e;
-      state = { status: "ended", period_end: null };
+      state = { status: "ended", period_end: null, trial: false, tier: ent.tier || null };
     }
     await db.putEntitlement({ ...ent, source: "stripe", stripe_subscription: subId, ...state });
     return state;
@@ -526,27 +564,82 @@ export function createHandler(deps) {
             source: e.source,
             status: e.status,
             period_end: e.period_end || null,
+            tier: e.tier || null,
+            trial: !!e.trial,
           }));
-          return ok({ coach: await priceOf("coach"), plus: await priceOf("plus"), mine });
+          const coach = {};
+          for (const t of TIERS) coach[t] = await priceOf("coach_" + t);
+          const told = (p) => (p ? { amount: p.amount, currency: p.currency, every: p.every, vat: p.vat } : null);
+          return ok({
+            coach: Object.values(coach).some(Boolean) ? Object.fromEntries(TIERS.map((t) => [t, told(coach[t])])) : null,
+            plus: told(await priceOf("plus")),
+            trial_days: COACH_TRIAL_DAYS,
+            mine,
+          });
+        }
+        if (action === "change") {
+          // a coach moves between plans: at once, with Stripe working out the difference
+          const tier = String(body.tier || "");
+          if (!TIERS.includes(tier)) return fail(400, "bad_request", "Unknown plan.");
+          const ent = await db.getEntitlement(user.id, "coach");
+          if (!ent || ent.source !== "stripe" || !ent.stripe_subscription || !["active", "cancelling"].includes(ent.status))
+            return fail(409, "not_allowed", "There is nothing to change.");
+          const price = await priceOf("coach_" + tier);
+          if (!price) return fail(503, "not_set_up", "That is not on sale yet.");
+          const sub = await stripe("GET", "/subscriptions/" + encodeURIComponent(ent.stripe_subscription));
+          const item = sub.items && Array.isArray(sub.items.data) ? sub.items.data[0] : null;
+          if (!item) return fail(409, "not_allowed", "There is nothing to change.");
+          await stripe("POST", "/subscriptions/" + encodeURIComponent(ent.stripe_subscription), {
+            items: [{ id: item.id, price: price.id }],
+            proration_behavior: "create_prorations",
+            cancel_at_period_end: false,
+            metadata: { ...(sub.metadata || {}), tier },
+          });
+          return ok(await syncEntitlement(ent, ent.stripe_subscription));
+        }
+        if (action === "billing") {
+          // Stripe's own page for the card, invoices and VAT number
+          const ents = (await db.entitlementsOf(user.id)).filter((e) => e.source === "stripe" && e.stripe_customer);
+          const pick = ents.find((e) => e.product === String(body.product || "coach")) || ents[0];
+          if (!ready() || !pick) return fail(409, "not_allowed", "There is nothing to manage yet.");
+          const s = await stripe("POST", "/billing_portal/sessions", {
+            customer: pick.stripe_customer,
+            return_url: web(body.back),
+          });
+          return ok({ url: s.url });
         }
         if (action === "subscribe" || action === "unsubscribe" || action === "resubscribe") {
           const product = String(body.product || "");
           if (!PRODUCTS.includes(product)) return fail(400, "bad_request", "Unknown product.");
           const ent = await db.getEntitlement(user.id, product);
           if (action === "subscribe") {
-            if (!ready() || !prices[product] || !(await priceOf(product)))
-              return fail(503, "not_set_up", "That is not on sale yet.");
-            if (ent && ent.status !== "ended") return fail(409, "not_allowed", "You already have this.");
-            const meta = { product, user: user.id };
+            const tier = product === "coach" ? String(body.tier || "starter") : "";
+            if (product === "coach" && !TIERS.includes(tier)) return fail(400, "bad_request", "Unknown plan.");
+            const price = ready() ? await priceOf(product === "coach" ? "coach_" + tier : product) : null;
+            if (!price) return fail(503, "not_set_up", "That is not on sale yet.");
+            if (ent && ent.status !== "ended" && ent.source !== "gift") return fail(409, "not_allowed", "You already have this.");
+            const meta = { product, user: user.id, ...(tier ? { tier } : {}) };
+            // the first coach plan starts with a free fortnight; the card is taken at the start
+            const trial = product === "coach" && !(ent && ent.source === "stripe");
+            const founding = product === "coach" && deps.foundingCoupon && db.foundingOf ? await db.foundingOf(user.id) : null;
             const s = await stripe("POST", "/checkout/sessions", {
               mode: "subscription",
               success_url: backVia(body.back, "subscribed"),
               cancel_url: backVia(body.back, "unchanged"),
               client_reference_id: user.id,
               metadata: meta,
-              line_items: [{ quantity: 1, price: prices[product] }],
-              subscription_data: { metadata: meta },
-              ...(ent && ent.stripe_customer ? { customer: ent.stripe_customer } : {}),
+              line_items: [{ quantity: 1, price: price.id }],
+              subscription_data: {
+                metadata: meta,
+                ...(trial ? { trial_period_days: COACH_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}),
+              },
+              ...(trial ? { payment_method_collection: "always" } : {}),
+              ...(founding ? { discounts: [{ coupon: deps.foundingCoupon }] } : {}),
+              ...(product === "coach" ? { tax_id_collection: { enabled: true } } : {}),
+              ...(deps.tax ? { automatic_tax: { enabled: true }, billing_address_collection: "required" } : {}),
+              ...(ent && ent.stripe_customer
+                ? { customer: ent.stripe_customer, customer_update: { name: "auto", address: "auto" } }
+                : {}),
             });
             return ok({ url: s.url });
           }

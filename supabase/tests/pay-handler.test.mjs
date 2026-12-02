@@ -10,6 +10,8 @@ import {
   formFields,
   subState,
   invoiceSub,
+  tierOf,
+  PLAN_KEYS,
   API,
   VERSION,
 } from "../functions/pay/handler.js";
@@ -29,7 +31,13 @@ const COACH = U(1),
   LINK = U(5),
   ONCE = U(6);
 
-function setup({ set = true, prices = { coach: "price_coach" }, feePercent = 0 } = {}) {
+const PRICE = (id, lookup_key, unit_amount, tax_behavior) => ({ id, lookup_key, active: true, unit_amount, currency: "eur", recurring: { interval: "month" }, tax_behavior });
+const ON_SALE = [
+  PRICE("price_starter", "ember_coach_starter_month", 2999, "exclusive"),
+  PRICE("price_pro", "ember_coach_pro_month", 9900, "exclusive"),
+  PRICE("price_unlimited", "ember_coach_unlimited_month", 29900, "exclusive"),
+];
+function setup({ set = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false } = {}) {
   const t = {
     accounts: new Map(), // coach id -> row
     offers: new Map([
@@ -43,7 +51,7 @@ function setup({ set = true, prices = { coach: "price_coach" }, feePercent = 0 }
     events: new Set(),
     calls: [],
     // Stripe's side
-    stripe: { accounts: {}, subs: {}, n: 0 },
+    stripe: { accounts: {}, subs: {}, n: 0, prices: [...ON_SALE] },
     clock: { now: NOW },
   };
   let n = 0;
@@ -57,6 +65,8 @@ function setup({ set = true, prices = { coach: "price_coach" }, feePercent = 0 }
     appUrls: [APP, "http://localhost:8765/"],
     prices,
     feePercent,
+    foundingCoupon,
+    tax,
     now: () => t.clock.now,
     random: () => "codecodecodecodecode" + String(1000 + n++),
     whoIs: async (token) => ({ "coach-token": { id: COACH }, "client-token": { id: CLIENT }, "other-token": { id: OTHER } })[token] || null,
@@ -87,6 +97,7 @@ function setup({ set = true, prices = { coach: "price_coach" }, feePercent = 0 }
       entitlementBySub: async (sub) => copy(find(t.ents, (e) => e.stripe_subscription === sub)),
       entitlementsOf: async (u) => [...t.ents.values()].filter((e) => e.user_id === u).map(copy),
       putEntitlement: async (e) => void t.ents.set(e.user_id + ":" + e.product, { ...e }),
+      foundingOf: async (u) => (founding.includes(u) ? { coach_id: u } : null),
       seenEvent: async (id) => t.events.has(id),
       markEvent: async (id) => void t.events.add(id),
     },
@@ -104,13 +115,29 @@ function setup({ set = true, prices = { coach: "price_coach" }, feePercent = 0 }
       if (path.startsWith("/accounts/")) return reply(200, S.accounts[path.slice(10)] || {});
       if (path === "/account_links") return reply(200, { url: "https://connect.stripe.example/setup/" + body.account });
       if (path === "/checkout/sessions") return reply(200, { id: "cs_" + ++S.n, url: "https://checkout.stripe.example/c/cs_" + S.n });
-      if (path === "/prices/price_coach") return reply(200, { id: "price_coach", active: true, unit_amount: 2900, currency: "eur", recurring: { interval: "month" } });
+      if (path === "/prices") {
+        const key = new URL(url).searchParams.get("lookup_keys[0]");
+        return reply(200, { data: S.prices.filter((p) => p.lookup_key === key) });
+      }
+      if (path.startsWith("/prices/")) {
+        const p = S.prices.find((x) => x.id === path.slice(8));
+        return p ? reply(200, p) : reply(404, { error: { message: "No such price" } });
+      }
+      if (path === "/billing_portal/sessions") return reply(200, { url: "https://billing.stripe.example/" + body.customer });
       if (path.startsWith("/subscriptions/")) {
         const id = path.slice(15),
           sub = S.subs[id];
         if (!sub) return reply(404, { error: { message: "No such subscription" } });
         if (init.method === "DELETE") Object.assign(sub, { status: "canceled" });
-        if (init.method === "POST") sub.cancel_at_period_end = body.cancel_at_period_end === "true";
+        if (init.method === "POST") {
+          sub.cancel_at_period_end = body.cancel_at_period_end === "true";
+          if (body["items[0][price]"]) {
+            const p = S.prices.find((x) => x.id === body["items[0][price]"]);
+            sub.items = { data: [{ id: body["items[0][id]"], price: p, current_period_end: END }] };
+            sub.metadata = { ...sub.metadata, tier: body["metadata[tier]"] };
+            sub.proration = body.proration_behavior;
+          }
+        }
         return reply(200, sub);
       }
       return reply(404, { error: { message: "unknown" } });
@@ -446,13 +473,23 @@ test("when coach and client part, or an account is deleted, nothing more is take
   assert.deepEqual((await post(d.h, "other-token", { action: "leaving" })).body, { stopped: 0 });
 });
 
-test("paying Ember: a product is on sale only with a price set, and only Stripe's notice grants it", async () => {
+test("paying Ember: a plan is on sale only with a price at Stripe, and only Stripe's notice grants it", async () => {
   const { h, t, notice } = setup();
   const plans = (await post(h, "coach-token", { action: "plans" })).body;
-  assert.deepEqual(plans, { coach: { amount: 2900, currency: "eur", every: "month" }, plus: null, mine: [] });
-  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "plus" })).body.error.code, "not_set_up");
+  assert.deepEqual(plans, {
+    coach: {
+      starter: { amount: 2999, currency: "eur", every: "month", vat: "added" },
+      pro: { amount: 9900, currency: "eur", every: "month", vat: "added" },
+      unlimited: { amount: 29900, currency: "eur", every: "month", vat: "added" },
+    },
+    plus: null,
+    trial_days: 14,
+    mine: [],
+  });
+  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "plus" })).body.error.code, "not_set_up", "Premium waits on VAT");
   assert.equal((await post(h, "coach-token", { action: "subscribe", product: "everything" })).body.error.code, "bad_request");
-  const r = await post(h, "coach-token", { action: "subscribe", product: "coach", back: "http://localhost:8765/" });
+  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "coach", tier: "gold" })).body.error.code, "bad_request");
+  const r = await post(h, "coach-token", { action: "subscribe", product: "coach", tier: "pro", back: "http://localhost:8765/" });
   assert.match(r.body.url, /^https:\/\/checkout\.stripe\.example/);
   const s = last(t, "/checkout/sessions");
   assert.equal(s.headers["Stripe-Account"], undefined, "on Ember's own account");
@@ -463,16 +500,22 @@ test("paying Ember: a product is on sale only with a price set, and only Stripe'
     client_reference_id: COACH,
     "metadata[product]": "coach",
     "metadata[user]": COACH,
+    "metadata[tier]": "pro",
     "line_items[0][quantity]": "1",
-    "line_items[0][price]": "price_coach",
+    "line_items[0][price]": "price_pro",
     "subscription_data[metadata][product]": "coach",
     "subscription_data[metadata][user]": COACH,
+    "subscription_data[metadata][tier]": "pro",
+    "subscription_data[trial_period_days]": "14",
+    "subscription_data[trial_settings][end_behavior][missing_payment_method]": "cancel",
+    payment_method_collection: "always",
+    "tax_id_collection[enabled]": "true",
   });
   assert.equal(t.ents.size, 0, "coming back from the page grants nothing");
-  t.stripe.subs.sub_c = { id: "sub_c", status: "active", items: { data: [{ current_period_end: END }] }, metadata: { product: "coach", user: COACH } };
+  t.stripe.subs.sub_c = { id: "sub_c", status: "trialing", items: { data: [{ id: "si_1", price: ON_SALE[1], current_period_end: END }] }, metadata: { product: "coach", user: COACH, tier: "pro" } };
   await notice(ev("checkout.session.completed", { id: "cs_9", mode: "subscription", subscription: "sub_c", customer: "cus_c", client_reference_id: COACH, metadata: { product: "coach", user: COACH } }), { secret: HOOK });
-  assert.deepEqual(t.ents.get(COACH + ":coach"), { user_id: COACH, product: "coach", source: "stripe", stripe_customer: "cus_c", stripe_subscription: "sub_c", status: "active", period_end: END * 1000 });
-  assert.deepEqual((await post(h, "coach-token", { action: "plans" })).body.mine, [{ product: "coach", source: "stripe", status: "active", period_end: END * 1000 }]);
+  assert.deepEqual(t.ents.get(COACH + ":coach"), { user_id: COACH, product: "coach", source: "stripe", stripe_customer: "cus_c", stripe_subscription: "sub_c", status: "active", period_end: END * 1000, trial: true, tier: "pro" });
+  assert.deepEqual((await post(h, "coach-token", { action: "plans" })).body.mine, [{ product: "coach", source: "stripe", status: "active", period_end: END * 1000, tier: "pro", trial: true }]);
   assert.equal((await post(h, "coach-token", { action: "subscribe", product: "coach" })).body.error.code, "not_allowed", "not twice");
   // stopping and thinking better of it
   assert.equal((await post(h, "coach-token", { action: "unsubscribe", product: "coach" })).body.status, "cancelling");
@@ -486,9 +529,76 @@ test("paying Ember: a product is on sale only with a price set, and only Stripe'
   t.stripe.subs.sub_c.status = "canceled";
   await notice(ev("customer.subscription.deleted", { id: "sub_c", metadata: { product: "coach", user: COACH } }), { secret: HOOK });
   assert.equal(t.ents.get(COACH + ":coach").status, "ended");
-  // and it can be bought again, by the same Stripe customer
+  // and it can be bought again, by the same Stripe customer, with no second free trial
   await post(h, "coach-token", { action: "subscribe", product: "coach" });
-  assert.equal(last(t, "/checkout/sessions").body.customer, "cus_c");
+  const again = last(t, "/checkout/sessions").body;
+  assert.equal(again.customer, "cus_c");
+  assert.equal(again["line_items[0][price]"], "price_starter", "Starter unless another plan is asked for");
+  assert.equal(again["subscription_data[trial_period_days]"], undefined);
+  assert.equal(again["customer_update[name]"], "auto");
+});
+
+test("a coach moves between plans at once, Stripe works out the difference, and the plan follows Stripe", async () => {
+  const { h, t, notice } = setup();
+  assert.equal((await post(h, "coach-token", { action: "change", tier: "pro" })).body.error.code, "not_allowed", "nothing to change yet");
+  t.stripe.subs.sub_c = { id: "sub_c", status: "active", items: { data: [{ id: "si_1", price: ON_SALE[0], current_period_end: END }] }, metadata: { product: "coach", user: COACH, tier: "starter" } };
+  await notice(ev("customer.subscription.created", { id: "sub_c", metadata: { product: "coach", user: COACH } }), { secret: HOOK });
+  assert.equal(t.ents.get(COACH + ":coach").tier, "starter");
+  assert.equal((await post(h, "coach-token", { action: "change", tier: "huge" })).body.error.code, "bad_request");
+  const up = await post(h, "coach-token", { action: "change", tier: "unlimited" });
+  assert.equal(up.body.tier, "unlimited");
+  const call = t.calls.filter((c) => c.path === "/subscriptions/sub_c" && c.method === "POST").at(-1);
+  assert.equal(call.body["items[0][id]"], "si_1");
+  assert.equal(call.body["items[0][price]"], "price_unlimited");
+  assert.equal(call.body.proration_behavior, "create_prorations");
+  assert.equal(t.ents.get(COACH + ":coach").tier, "unlimited");
+  // moving down is allowed: the database keeps every client and only stops new ones over the limit
+  assert.equal((await post(h, "coach-token", { action: "change", tier: "starter" })).body.tier, "starter");
+  // the card, invoices and VAT number are on Stripe's own page
+  t.ents.get(COACH + ":coach").stripe_customer = "cus_c";
+  const b = await post(h, "coach-token", { action: "billing", back: "http://localhost:8765/" });
+  assert.equal(b.body.url, "https://billing.stripe.example/cus_c");
+  assert.equal(last(t, "/billing_portal/sessions").body.return_url, "http://localhost:8765/");
+  assert.equal((await post(h, "other-token", { action: "billing" })).body.error.code, "not_allowed");
+});
+
+test("the tier is read from the price at Stripe, so a change made in Stripe's dashboard is followed too", () => {
+  assert.equal(tierOf({ items: { data: [{ price: { id: "price_x", lookup_key: PLAN_KEYS.coach_pro } }] } }), "pro");
+  assert.equal(tierOf({ items: { data: [{ price: { id: "price_mine" } }] } }, { coach_unlimited: "price_mine" }), "unlimited");
+  assert.equal(tierOf({ items: { data: [{ price: { id: "price_other" } }] }, metadata: { tier: "starter" } }), "starter");
+  assert.equal(tierOf({ metadata: { tier: "everything" } }), null);
+});
+
+test("a founding coach's plan gets the founding coupon; a gifted pilot coach can start paying; VAT is added only once switched on", async () => {
+  const { h, t } = setup({ foundingCoupon: "FOUNDING", founding: [COACH], tax: true });
+  t.ents.set(COACH + ":coach", { user_id: COACH, product: "coach", source: "gift", status: "active", tier: "pro" });
+  await post(h, "coach-token", { action: "subscribe", product: "coach", tier: "pro" });
+  const s = last(t, "/checkout/sessions").body;
+  assert.equal(s["discounts[0][coupon]"], "FOUNDING");
+  assert.equal(s["automatic_tax[enabled]"], "true");
+  assert.equal(s.billing_address_collection, "required");
+  await post(h, "other-token", { action: "subscribe", product: "coach" });
+  assert.equal(last(t, "/checkout/sessions").body["discounts[0][coupon]"], undefined, "only founding coaches");
+  const plain = setup();
+  await post(plain.h, "coach-token", { action: "subscribe", product: "coach" });
+  assert.equal(last(plain.t, "/checkout/sessions").body["automatic_tax[enabled]"], undefined);
+});
+
+test("Premium goes on sale when its price exists at Stripe, as a consumer price including VAT, with no coach trial", async () => {
+  const { h, t } = setup();
+  t.stripe.prices.push(PRICE("price_plus", "ember_plus_month", 1499, "inclusive"));
+  assert.deepEqual((await post(h, "client-token", { action: "plans" })).body.plus, { amount: 1499, currency: "eur", every: "month", vat: "included" });
+  await post(h, "client-token", { action: "subscribe", product: "plus" });
+  const s = last(t, "/checkout/sessions").body;
+  assert.equal(s["line_items[0][price]"], "price_plus");
+  assert.equal(s["subscription_data[trial_period_days]"], undefined);
+  assert.equal(s["tax_id_collection[enabled]"], undefined);
+});
+
+test("a price id set on the server is used as it is", async () => {
+  const { h, t } = setup({ prices: { coach_starter: "price_starter" } });
+  await post(h, "coach-token", { action: "subscribe", product: "coach" });
+  assert.ok(t.calls.some((c) => c.path === "/prices/price_starter"));
 });
 
 test("coming back from one of Stripe's pages only ever lands in Ember, and changes nothing", () => {
@@ -498,4 +608,29 @@ test("coming back from one of Stripe's pages only ever lands in Ember, and chang
   assert.equal(h.back({ to: "https://evil.example/", r: "connected" }).location, APP + "#pay=connected");
   assert.equal(h.back({ to: APP, r: "<script>" }).location, APP + "#pay=unchanged");
   assert.equal(t.calls.length, 0);
+});
+
+test("the price setup makes the coach plans once, in whichever account the key belongs to, and Premium only when asked", async () => {
+  const { setupPrices } = await import("../functions/pay/setup-prices.mjs");
+  const have = [];
+  const calls = [];
+  const fetch = async (url, init) => {
+    const path = url.replace(API, "").split("?")[0];
+    calls.push({ method: init.method, path });
+    if (init.method === "GET") {
+      const key = new URL(url).searchParams.get("lookup_keys[0]");
+      return { ok: true, json: async () => ({ data: have.filter((p) => p.lookup_key === key) }) };
+    }
+    const body = Object.fromEntries(new URLSearchParams(init.body));
+    const p = { id: "price_" + have.length, lookup_key: body.lookup_key, unit_amount: Number(body.unit_amount), tax_behavior: body.tax_behavior };
+    have.push(p);
+    return { ok: true, json: async () => p };
+  };
+  await assert.rejects(setupPrices({ key: "", fetch, log: () => {} }), /STRIPE_SECRET_KEY/);
+  const first = await setupPrices({ key: "sk_test_x", fetch, log: () => {} });
+  assert.deepEqual(first.map((p) => p.key), [PLAN_KEYS.coach_starter, PLAN_KEYS.coach_pro, PLAN_KEYS.coach_unlimited]);
+  assert.deepEqual(have.map((p) => [p.unit_amount, p.tax_behavior]), [[2999, "exclusive"], [9900, "exclusive"], [29900, "exclusive"]]);
+  const again = await setupPrices({ key: "sk_test_x", fetch, log: () => {}, premium: true });
+  assert.deepEqual(again.map((p) => p.created), [false, false, false, true]);
+  assert.deepEqual([have[3].unit_amount, have[3].tax_behavior], [1499, "inclusive"]);
 });
