@@ -206,11 +206,18 @@ try {
   // the automations server function is not served here: the test answers the coach's app with the same
   // handler and tables, so what the function does with the real database is checked too
   const autos = autoHandler({ db: autoDb(admin) });
+  const autoLog = [];
   await a.route("**/functions/v1/automations", async (route) => {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 200, headers: cors, body: "ok" });
     const token = (route.request().headers().authorization || "").replace(/^Bearer\s+/i, "");
-    const r = await autos.handle({ token });
+    let r;
+    try {
+      r = await autos.handle({ token });
+    } catch (e) {
+      r = { status: 500, body: { error: { code: "server", message: String((e && e.message) || e) } } };
+    }
+    autoLog.push(r.status + " " + JSON.stringify(r.body));
     return route.fulfill({ status: r.status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(r.body) });
   });
   const b = await person("bee"); // the client
@@ -2048,6 +2055,14 @@ try {
       await shot(a, "coach-automations", true);
       await closeSheets(a);
       // nothing is sent by adding the rule: with "Ask me first" on it waits in the queue, the client's name filled in
+      await until(
+        "the rule's run for Dee on the server",
+        async () => (await admin.from("coach_rule_runs").select("id").eq("kind", "joined").eq("state", "pending")).data.length > 0,
+        20000,
+      ).catch((e) => {
+        throw new Error(e.message + " | the function answered: " + autoLog.join(" ; "));
+      });
+      if (await a.locator('#coQueue [data-act="cqAll"]').count()) await a.click('#coQueue [data-act="cqAll"]');
       await a.waitForSelector('#coQueue .q-row:has-text("Dee") button.btn[data-act="runSend"]', { timeout: 20000 });
       assert.match(await text(a, '#coQueue .q-row:has-text("Dee"):has([data-act="runSend"])'), /A new client: send my message, ready to go · Welcome aboard, Dee\. Log one thing today\./);
       const sent = async (body) => (await admin.from("coach_messages").select("id").eq("body", body)).data.length;
