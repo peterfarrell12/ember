@@ -674,7 +674,9 @@ const ckLabel = k =>
       ? 'Health screening'
       : k.kind === 'agree'
         ? 'Agreement, signed ' + inDate(dkey(new Date(k.created_at)))
-        : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
+        : k.kind === 'pkg'
+          ? (k.title || 'Form') + ', ' + inDate(k.week) // a form a package asked on that day
+          : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
 function cgClientCheckins(c, n = 6) {
   const sample = c.kind === 'sample' && guided();
   if (!sample && (c.kind !== 'live' || !c.link)) return '';
