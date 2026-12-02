@@ -9927,6 +9927,7 @@ svg.way {
   border-right: 0;
   border-bottom: 0;
   box-shadow: none;
+}
 /* ---------- messages in a client's area (08vn-msgpanel.js) ---------- */
 /* on a computer: the conversation down the right of a client's page */
 .cc-row {
