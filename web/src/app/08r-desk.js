@@ -670,7 +670,7 @@ function mxStop() {
   if (!MX.live) return;
   clearInterval(MX.fast);
   MX.live = false;
-  if (CH && CH.pane) CH = null;
+  if (CH && CH.pane && !CH.panel) CH = null;
 }
 function coMessagesDesk() {
   const rows = mxThreads(),

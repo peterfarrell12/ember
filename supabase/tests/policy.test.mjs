@@ -2127,6 +2127,37 @@ try {
     );
     await admin.auth.admin.deleteUser(u2.id).catch(() => {});
   }
+  await check(
+    "the website's waitlist: anyone can join, nobody can read it, joining twice says the same",
+    async () => {
+      const em = `wl-${Date.now()}@example.ie`;
+      const join = (o) =>
+        visitor.rpc("waitlist_join", {
+          p_email: em,
+          p_kind: "coach",
+          p_consent: true,
+          p_name: "Test",
+          p_clients: "6-20",
+          p_app: "Trainerize",
+          ...o,
+        });
+      assert.equal((await join()).error, null);
+      assert.equal((await join({ p_email: em.toUpperCase() })).error, null);
+      assert.ok((await join({ p_consent: false })).error, "no consent, no row");
+      assert.ok((await join({ p_email: "not-an-email" })).error);
+      assert.ok((await join({ p_kind: "gym" })).error);
+      const read = await visitor.from("waitlist").select("email");
+      assert.ok(read.error || !(read.data || []).length, "a visitor reads nothing");
+      const ra = await a.client.from("waitlist").select("email");
+      assert.ok(ra.error || !(ra.data || []).length, "an account reads nothing");
+      const { data } = await admin
+        .from("waitlist")
+        .select("email, clients")
+        .ilike("email", em);
+      assert.equal(data.length, 1);
+      await admin.from("waitlist").delete().ilike("email", em);
+    },
+  );
   await check("deleting an account removes its rows", async () => {
     const { error } = await admin.auth.admin.deleteUser(a.id);
     assert.equal(error, null);

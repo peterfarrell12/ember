@@ -10281,3 +10281,135 @@ svg.way {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
+
+/* ---------- messages in a client's area (08vn-msgpanel.js) ---------- */
+/* on a computer: the conversation down the right of a client's page */
+.cc-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.cc-row > #ccBody {
+  min-width: 0;
+}
+.cc-pn {
+  display: none;
+}
+.cc-row.cp-on .cc-pn,
+.cc-row.cp-fold .cc-pn {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+}
+.cc-row.cp-on .cc-pn {
+  width: 380px;
+}
+.cc-row.cp-fold .cc-pn {
+  width: 56px;
+}
+.cc-pn .sheet-h {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.cc-pn .sheet-h h3 {
+  font-size: 17px;
+}
+.cc-pn .sheet-b.chat {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
+}
+.cc-pn .chat-f {
+  padding: 10px 14px 14px;
+}
+.cp-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 20px 0;
+  color: var(--muted);
+}
+.cp-bar:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.cp-bar span {
+  writing-mode: vertical-rl;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 1279px) {
+  .cc-row.cp-on .cc-pn {
+    width: 330px;
+  }
+}
+/* the line above a message that is about something, when it opens that thing */
+button.bub-ref.go {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+button.bub-ref.go svg {
+  width: 12px;
+  height: 12px;
+}
+.bub-who {
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 8px 0 0 12px;
+}
+/* in the clients table */
+.cd-msg {
+  align-items: center;
+  min-width: 0;
+  max-width: 240px;
+}
+.cd-msg .icon-btn {
+  flex: none;
+}
+/* on a phone: the last few messages on a client's Overview */
+.ov-msg-th {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+.ov-msg-th .bub {
+  max-width: 88%;
+}
+.ov-msg-th .bub p {
+  font-size: 14px;
+}
+.ov-msg textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 120px;
+  resize: none;
+  padding: 10px 12px;
+}
+.ov-msg .btn.sm {
+  height: 44px;
+  width: 48px;
+  padding: 0;
+}
+.ctab .cd-mb {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}

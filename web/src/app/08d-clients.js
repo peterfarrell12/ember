@@ -251,12 +251,13 @@ A.coClient = ({ id }) => {
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3></div><div class="sheet-b" id="ccBody"></div>`
+      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" aria-label="Messages"></aside></div>`
       : `<div class="sheet-h"><h3 id="ccName"></h3><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
   if (page) {
     box.parentElement.classList.add('pg');
+    /** @type {any} */ (box.parentElement)._onClose = cpStop; // the conversation beside the page stops with it
     // a client's page belongs to Clients: the side bar says so, and going back lands on the list
     if (S.tab !== 'clients') {
       S.tab = 'clients';
@@ -304,6 +305,7 @@ function renderClient() {
   const day = b.querySelector('.dstrip [aria-pressed="true"]');
   if (day)
     day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
+  cpMount(); // the conversation beside the page, on a computer (08vn-msgpanel.js)
 }
 
 /* ---------- running the client's plan ---------- */
