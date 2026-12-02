@@ -101,7 +101,7 @@ function libHome() {
       ]
         .filter(Boolean)
         .join(' · '),
-      `<button class="btn sm ghost" data-act="lbNewProg">${ic('plus')} Programme</button><button class="btn sm ghost" data-act="lbKind" data-k="ex">${ic('search')} Exercises</button>`,
+      `<button class="btn sm ghost" data-act="lbNewProg">${ic('plus')} Programme</button><button class="btn sm ghost" data-act="pbOpen">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="lbKind" data-k="ex">${ic('search')} Exercises</button>`,
     )}
     ${card(
       'recipes',
@@ -122,7 +122,7 @@ function libHome() {
         ? [lbPl(n('package'), 'package'), lbPl(vault, 'item') + ' in the vault'].join(' · ')
         : 'Packages, lessons, guides and files, kept with your account',
       libOn()
-        ? `<button class="btn sm ghost" data-act="lbLearn" data-k="pkgs">${ic('cal')} Packages</button><button class="btn sm ghost" data-act="lbLearn" data-k="vault">${ic('db')} Vault</button>`
+        ? `<button class="btn sm ghost" data-act="tab" data-tab="pkgs">${ic('cal')} Packages</button><button class="btn sm ghost" data-act="tab" data-tab="vault">${ic('db')} Vault</button>`
         : '',
     )}</div>
   ${recent.length ? `<div class="grp">Recently changed</div><section class="card">${recent.map(r => `<button class="entry" data-act="lbOpen" data-id="${r.k}:${esc(r.id)}"><span class="n">${esc(r.n)}</span><span class="k muted small">${lbChanged(r.ed)}</span><span class="s">${r.k === 'w' ? 'Workout' : 'Programme · ' + lbPl(r.days, 'day') + ' a week'}</span></button>`).join('')}</section>` : ''}
@@ -502,7 +502,7 @@ function lbPage() {
         }${s.k === 'p' ? `<button class="link" data-act="lbDel" data-id="${esc(s.id)}" id="lbDel" style="align-self:flex-start;color:var(--muted)">Delete this programme</button>` : ''}</aside>`;
   return `${lbAreas('train')}<button class="link lb-back" data-act="lbBack">${ic('chev-l')} ${back}</button>
     ${lbHead(esc(s.n), [s.rehab ? lbPl(s.days.length, 'phase') : s.k === 'w' ? 'Workout' : lbPl(r.days, 'day') + ' a week', s.weeks ? s.weeks + ' weeks' : '', lbPl(r.ex, 'exercise'), r.sets + ' sets' + (s.k === 'p' || s.k === 't' ? ' a week' : '')].filter(Boolean).join(' · '), acts)}
-    ${s.about ? `<p class="lb-about">${esc(s.about)}</p>` : ''}${s.tags && s.tags.length ? `<div class="row" style="gap:4px;flex-wrap:wrap">${s.tags.map(t => `<span class="pill tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    ${s.about ? `<p class="lb-about">${esc(s.about)}</p>` : ''}${s.k === 'p' || s.k === 't' ? ruleLine(s) : ''}${s.tags && s.tags.length ? `<div class="row" style="gap:4px;flex-wrap:wrap">${s.tags.map(t => `<span class="pill tag">${esc(t)}</span>`).join('')}</div>` : ''}
     ${s.rehab ? `<p class="tiny muted">General guidance for a common problem, not a diagnosis. Anyone with pain that is getting worse should see a physio or doctor.</p>` : ''}
     ${weeks}
     <div class="lb-page"><div class="lb-days">${s.days.map((d, i) => lbDayCard(d, i, s, kinds[wk] === 'light')).join('')}</div>${clients}</div>`;

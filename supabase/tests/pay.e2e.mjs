@@ -471,7 +471,7 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Library[\s\S]*Forms[\s\S]*Vault[\s\S]*Recipes and menu[\s\S]*Broadcasts[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
+      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Reach your clients[\s\S]*Broadcasts[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
     );
     // Activity is the bell in the header now, not a side bar item
     assert.equal(await a.locator('nav.tabs .sb-i[data-tab="feed"]').count(), 0);
