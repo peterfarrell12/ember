@@ -244,7 +244,7 @@ try {
         const t = await text(pg, '.sheet');
         assert.match(t, /Bring your history[\s\S]*Kahunas[\s\S]*GDPR/);
         await pg.waitForTimeout(500);
-      await shot(pg, `migrate-${w}-history`);
+        await shot(pg, `migrate-${w}-history`);
         await pg.click('.sheet [data-act="importDiary"]');
         await pg.waitForSelector('.sheet:has-text("Bring your diary with you")');
       },
