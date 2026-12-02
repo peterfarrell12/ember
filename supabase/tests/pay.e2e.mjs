@@ -64,15 +64,25 @@ const stripe = async (url, init = {}) => {
     S.sessions[id] = { id, account, body };
     return reply(200, { id, url: "https://checkout.stripe.example/c/" + id });
   }
-  if (path === "/prices/price_coach")
-    return reply(200, { id: "price_coach", active: true, unit_amount: 2900, currency: "eur", recurring: { interval: "month" } });
+  if (path === "/prices") {
+    // the coach plans exist at this Stripe; Premium does not, as before VAT is settled
+    const key = new URL(url).searchParams.get("lookup_keys[0]");
+    const plans = { ember_coach_starter_month: ["price_starter", 2999], ember_coach_pro_month: ["price_pro", 9900], ember_coach_unlimited_month: ["price_unlimited", 29900] };
+    const p = plans[key];
+    return reply(200, { data: p ? [{ id: p[0], lookup_key: key, active: true, unit_amount: p[1], currency: "eur", recurring: { interval: "month" }, tax_behavior: "exclusive" }] : [] });
+  }
   if (path.startsWith("/subscriptions/")) {
     const sub = S.subs[path.slice(15)];
     if (!sub) return reply(404, { error: {} });
     if (init.method === "DELETE") sub.status = "canceled";
     if (init.method === "POST") sub.cancel_at_period_end = body.cancel_at_period_end === "true";
+    if (init.method === "POST" && body["items[0][price]"]) {
+      sub.items.data[0].price = { id: body["items[0][price]"] };
+      sub.metadata = { ...sub.metadata, tier: body["metadata[tier]"] };
+    }
     return reply(200, sub);
   }
+  if (path === "/billing_portal/sessions") return reply(200, { url: "https://billing.stripe.example/" + body.customer });
   return reply(404, { error: {} });
 };
 const handler = createHandler({
@@ -81,7 +91,7 @@ const handler = createHandler({
   hookSecrets: [HOOK, HOOK_CONNECT],
   selfUrl: env.API_URL + "/functions/v1/pay",
   appUrls: [SITE, APP],
-  prices: { coach: "price_coach" },
+  prices: { coach_starter: "ember_coach_starter_month", coach_pro: "ember_coach_pro_month", coach_unlimited: "ember_coach_unlimited_month" },
   whoIs: async (token) => {
     const { data, error } = await admin.auth.getUser(token);
     return error || !data.user ? null : { id: data.user.id };
@@ -118,8 +128,8 @@ const paid = async (id) => {
       id: sub,
       status: trial ? "trialing" : "active",
       cancel_at_period_end: false,
-      items: { data: [{ current_period_end: MONTH() }] },
-      metadata: meta,
+      items: { data: [{ id: "si_e2e" + S.n, price: { id: b["line_items[0][price]"] }, current_period_end: MONTH() }] },
+      metadata: { ...meta, ...(b["metadata[tier]"] ? { tier: b["metadata[tier]"] } : {}) },
     };
     s.sub = sub;
     await notice("checkout.session.completed", { id, mode: "subscription", subscription: sub, customer: "cus_e2e" + S.n, client_reference_id: b.client_reference_id, metadata: meta }, acct);
@@ -660,21 +670,39 @@ try {
     await pp.close();
   });
 
-  await step("a coach pays Ember: on sale only because a price is set, and granted only by Stripe's notice", async () => {
+  await step("a coach chooses a plan: on sale only because the prices exist at Stripe, granted only by Stripe's notice, with the limit kept by the database", async () => {
     await openPayments(a);
-    await a.waitForSelector("#payPlan");
-    assert.match(await text(a, "#payPlan"), /€29 a month, paid to Ember by card\. Stop whenever you like/);
+    await a.waitForSelector("#payCoachPlan");
+    assert.match(await text(a, "#payCoachPlan"), /Starter \| Up to 5 clients · €29\.99 a month plus VAT/);
+    assert.match(await text(a, "#payCoachPlan"), /Unlimited \| No client limit · €299 a month plus VAT/);
+    assert.match(await text(a, "#payCoachPlan"), /14 days free, then paid monthly by card/);
     assert.equal((await admin.from("entitlements").select("user_id")).data.length, 0);
-    await a.click('[data-act="paySub"]'); // to "Stripe" and back
-    await a.waitForFunction(() => /Next payment \d+ \w+/.test((document.querySelector("#payPlan") || {}).innerText || ""), null, { timeout: 30000 });
+    await a.click('[data-act="paySub"][data-tier="starter"]'); // to "Stripe" and back
+    await a.waitForFunction(() => /Free until \d+ \w+, then paid by card\./.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
     const session = Object.values(S.sessions).at(-1);
     assert.equal(session.account, "", "on Ember's own Stripe account");
-    assert.equal(session.body["line_items[0][price]"], "price_coach");
+    assert.equal(session.body["line_items[0][price]"], "price_starter");
+    assert.equal(session.body["subscription_data[trial_period_days]"], "14");
+    assert.equal(session.body.payment_method_collection, "always", "the card is taken at the start");
     const ent = (await admin.from("entitlements").select("*")).data[0];
-    assert.deepEqual([ent.user_id, ent.product, ent.source, ent.status, ent.stripe_subscription], [coach.id, "coach", "stripe", "active", session.sub]);
+    assert.deepEqual([ent.user_id, ent.product, ent.source, ent.status, ent.tier, ent.trial, ent.stripe_subscription], [coach.id, "coach", "stripe", "active", "starter", true, session.sub]);
     await shot(a, "pay-plan", true);
-    await a.click('[data-act="payUnsub"]');
-    await a.waitForFunction(() => /Stops on \d+ \w+\. No more payments are taken\./.test((document.querySelector("#payPlan") || {}).innerText || ""));
+    // with limits on, Starter holds five: the database refuses a sixth invitation, whatever the app does
+    await admin.from("ember_settings").update({ value: true }).eq("key", "coach_limits");
+    const used = (await admin.from("coach_links").select("id").eq("coach_id", coach.id).in("status", ["invited", "active", "paused"])).data.length;
+    for (let i = used; i < 5; i++) await admin.from("coach_links").insert({ coach_id: coach.id, code: "LIM" + i + Date.now().toString(36).toUpperCase(), coach_name: "Cillian", client_name: "Fill " + i });
+    await closeSheets(a);
+    await a.reload();
+    await a.waitForSelector("#chipYou", { timeout: 20000 });
+    await openPayments(a);
+    await a.waitForFunction(() => /5 of 5 clients/.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
+    // moving up is at once, through Ember, so the limit follows
+    await a.click('[data-act="payChange"][data-tier="pro"]');
+    await a.waitForFunction(() => /5 of 50 clients/.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
+    assert.equal((await admin.from("entitlements").select("tier")).data[0].tier, "pro");
+    await admin.from("ember_settings").update({ value: false }).eq("key", "coach_limits");
+    await a.click('[data-act="payUnsub"][data-product="coach"]');
+    await a.waitForFunction(() => /Stops on \d+ \w+\./.test((document.querySelector("#payCoachPlan") || {}).innerText || ""));
     assert.equal(S.subs[session.sub].cancel_at_period_end, true);
     assert.equal((await admin.from("entitlements").select("status")).data[0].status, "cancelling");
   });

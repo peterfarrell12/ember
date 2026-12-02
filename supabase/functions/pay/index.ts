@@ -5,8 +5,13 @@
 //   STRIPE_WEBHOOK_SECRET          the signing secret (whsec_...) of the endpoint for Ember's own account
 //   STRIPE_CONNECT_WEBHOOK_SECRET  the signing secret of the endpoint for connected accounts
 // Settings, not secret, set the same way:
-//   STRIPE_COACH_PRICE   the Stripe price id (price_...) of the coach subscription; unset = not on sale
-//   STRIPE_PLUS_PRICE    the Stripe price id of the paid tier for everyday users; unset = not on sale
+//   Prices are found at Stripe by lookup key (PLAN_KEYS in handler.js: ember_coach_starter_month,
+//   ember_coach_pro_month, ember_coach_unlimited_month, ember_plus_month), made once per Stripe account by
+//   setup-prices.mjs. A plan with no price at Stripe is not on sale. To use other prices, set
+//   STRIPE_COACH_STARTER_PRICE, STRIPE_COACH_PRO_PRICE, STRIPE_COACH_UNLIMITED_PRICE or STRIPE_PLUS_PRICE
+//   to a price id or a lookup key.
+//   STRIPE_TAX              "on" once the owner is registered for VAT: Stripe Tax works it out at checkout
+//   STRIPE_FOUNDING_COUPON  the Stripe coupon a founding coach's plan gets (coach_founding); unset = none
 //   EMBER_FEE_PERCENT    Ember's share of what a client pays a coach; unset = 0
 //   EMBER_APP_URLS       web addresses a browser may be sent back to, separated by commas; the first is the default
 //
@@ -45,7 +50,14 @@ const handler = createHandler({
   hookSecrets: [Deno.env.get("STRIPE_WEBHOOK_SECRET") || "", Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET") || ""],
   selfUrl: SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/pay",
   appUrls,
-  prices: { coach: Deno.env.get("STRIPE_COACH_PRICE") || "", plus: Deno.env.get("STRIPE_PLUS_PRICE") || "" },
+  prices: {
+    coach_starter: Deno.env.get("STRIPE_COACH_STARTER_PRICE") || "",
+    coach_pro: Deno.env.get("STRIPE_COACH_PRO_PRICE") || "",
+    coach_unlimited: Deno.env.get("STRIPE_COACH_UNLIMITED_PRICE") || "",
+    plus: Deno.env.get("STRIPE_PLUS_PRICE") || "",
+  },
+  tax: Deno.env.get("STRIPE_TAX") === "on",
+  foundingCoupon: Deno.env.get("STRIPE_FOUNDING_COUPON") || "",
   feePercent: Number(Deno.env.get("EMBER_FEE_PERCENT") || 0),
   async whoIs(token: string) {
     const { data, error } = await admin.auth.getUser(token);

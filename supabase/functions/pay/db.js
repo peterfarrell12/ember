@@ -90,8 +90,15 @@ export function payDb(admin) {
           period_end: iso(e.period_end),
           stripe_customer: e.stripe_customer || null,
           stripe_subscription: e.stripe_subscription || null,
+          tier: e.tier || null,
+          trial: !!e.trial,
           updated_at: stamp(),
         }),
+      ),
+    /** a pilot coach the owner has marked as founding, while that lasts */
+    foundingOf: async (userId) =>
+      must(
+        await admin.from("coach_founding").select("coach_id").eq("coach_id", userId).gt("until", stamp()).maybeSingle(),
       ),
 
     /* Stripe's notices already dealt with */

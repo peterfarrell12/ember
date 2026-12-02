@@ -163,5 +163,12 @@ export function payApi(client, userId) {
           .order('at', { ascending: false })
           .limit(1000),
       ),
+    /** Where this person stands with Ember's own plans (the database works it out): a coach's plan, its
+     * client limit and count, and whether they have Premium and through whom. */
+    async myPlan() {
+      const { data, error } = await client.rpc('my_plan');
+      if (error) fail(error);
+      return data || null;
+    },
   };
 }

@@ -131,6 +131,25 @@ function coSettings() {
         'While Ember is open in a tab, a new message shows who wrote and the first line. A message does not reach a closed app yet.',
       ),
     );
+    if (planIsOn()) {
+      const pc = PAY.plan.coach || {};
+      out.push(
+        setCard(
+          'setPlan',
+          'Your Ember plan',
+          setRow(
+            'Plan',
+            pc.tier && pc.status !== 'ended'
+              ? `<b>${esc(PLANS[pc.tier].name)}</b>`
+              : '<span class="muted">None yet</span>',
+          ) +
+            setRow('Clients', `<b>${esc(clientsWords(pc.used, PAY.plan.limits ? pc.limit : null))}</b>`) +
+            setRow('Status', esc(coachPlanLine(pc, payDay).line)),
+          setBtn('payPlan', 'Your plan', 'card'),
+          'Invitations not yet accepted count as clients; sample clients never do. Your clients have Premium included.',
+        ),
+      );
+    }
     if (PAY.srv)
       out.push(
         setCard(

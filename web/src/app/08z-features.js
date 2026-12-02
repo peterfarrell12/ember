@@ -365,6 +365,10 @@ const FEATURE_ACTIONS = {
     'paySub',
     'payUnsub',
     'payResub',
+    'payPlan',
+    'payPlanFull',
+    'payChange',
+    'payBilling',
   ],
   community: [
     'squad',
