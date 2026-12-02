@@ -32,6 +32,7 @@ jobs:
           npm run test:onboarding
           npm run test:health
           npm run test:mine
+          npm run test:nutrition
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4

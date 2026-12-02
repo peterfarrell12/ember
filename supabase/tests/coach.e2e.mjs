@@ -1359,6 +1359,11 @@ try {
         await text(a, "#cvDiary"),
         /Food diary[\s\S]*Breakfast \| 350 kcal · 20 g protein \| Porridge with berries \| 350 \| Quick add[\s\S]*The badge beside each entry says where its figures came from/i,
       );
+      // the section in depth is worked out from the same shared entries, and nothing here is a sample
+      assert.equal(await a.locator("#nuSample").count(), 0);
+      assert.match(await a.innerText("#nuTable"), /Day by day[\s\S]*so far\s+350\s/);
+      assert.match(await text(a, "#nuSources"), /How firm the figures are[\s\S]*Typed in by hand \| 100%/);
+      assert.match(await text(a, "#nuMacros"), /Where the calories come from[\s\S]*Breakfast/);
       await shot(a, "coach-client-diary", true);
       // a tag: the coach's own label, never sent to the client
       await a.click('[data-act="coTag"]');

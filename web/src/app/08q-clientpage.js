@@ -16,17 +16,19 @@ function cvData(c) {
     live = c.kind === 'live',
     me = c.kind === 'me',
     v = (live && c.view) || null,
+    sd = c.kind === 'sample' ? sampleDiary(c) : null, // a sample client has a sample diary, made on the device
     sh = c.share || {};
   return {
     rec,
     live,
     me,
     own: c.kind === 'manual' || c.kind === 'sample',
+    diary: live || me || !!sd, // there is a diary to read: their own, a client's shared copy, or a sample
     first: c.name.split(' ')[0],
     shares: a => !live || !!sh[a],
-    hist: me ? P.hist : v ? v.profile.hist || {} : {},
-    days: me ? S.days : v ? v.days || {} : {},
-    t: me ? P.t : (v && v.profile.t) || rec.t || null,
+    hist: me ? P.hist : v ? v.profile.hist || {} : sd ? sd.hist : {},
+    days: me ? S.days : v ? v.days || {} : sd ? sd.days : {},
+    t: me ? P.t : (v && v.profile.t) || (sd ? { ...sd.t, ...rec.t } : rec.t) || null,
     sess: me ? TR.sess : live ? (v && v.train && v.train.sess) || [] : rec.sess || [],
     lifts: me ? TR.lifts : live ? (v && v.train && v.train.lifts) || {} : rec.lifts || {},
     wts: me ? P.wts : live ? (v && v.profile.wts) || [] : rec.wts || [],
@@ -369,7 +371,7 @@ const cvNear = (k, t) => (t ? (k < t * 0.9 ? 'under' : k > t * 1.1 ? 'over' : 'i
 function cvDiary(c, D) {
   if (!D.shares('food'))
     return `<section class="card wide"><h2>Food diary</h2><p class="empty">${esc(D.first)} does not share food with you. They can switch it on under You, Your coach.</p></section>`;
-  if (D.own)
+  if (!D.diary)
     return `<section class="card wide"><h2>Food diary</h2><p class="empty">A food diary shows here for clients with their own Ember account who share food with you.</p></section>`;
   const keys = Object.keys(D.days)
     .filter(k => (D.days[k].e || []).length)
@@ -395,36 +397,49 @@ function cvDiary(c, D) {
         .map(
           e =>
             `<div class="entry" style="cursor:default"><span class="n">${esc(e.n)}</span><span class="k">${fmt(e.k)}</span><span class="s">${srcBadge(e.src)}<span class="ell">${esc(
-              [e.b, e.u || (e.g ? e.g + ' g' : ''), r0(e.p || 0) + ' g protein'].filter(Boolean).join(' · '),
+              [
+                e.t && dkey(new Date(e.t)) === sel ? hm(e.t) : '',
+                e.b,
+                e.g ? e.g + ' g' : e.u,
+                r0(e.p || 0) + ' g protein',
+                r0(e.c || 0) + ' g carbs',
+                r0(e.f || 0) + ' g fat',
+              ]
+                .filter(Boolean)
+                .join(' · '),
             )}</span></span></div>${cmtMine(c, 'meal', e.id)}${D.live && c.link ? `<button class="link cmt-b" data-act="cmtOn" data-k="meal" data-d="${sel}" data-id="${esc(e.id)}" data-n="${esc(e.n)}">Comment</button>` : ''}`,
         )
         .join('')}`;
     })
     .join('');
-  const est = d.e.filter(e => e.src === 'AI' || e.src === 'R').length,
+  const est = d.e.filter(e => e.src === 'AI' || e.src === 'AK').length,
+    bar = (l, v, tgt, u, cls) =>
+      `<div><div class="between small"><span>${l}</span><span class="tn"><b>${fmt(r0(v))}</b>${tgt ? '<span class="muted"> of ' + fmt(tgt) + '</span>' : ''} ${u}</span></div><div class="bar ${cls}"><i style="width:${tgt ? Math.min(100, Math.round((v / tgt) * 100)) : 0}%"></i></div></div>`,
     line = [
-      tg.k ? fmt(r0(t.k)) + ' of ' + fmt(tg.k) + ' kcal' : fmt(r0(t.k)) + ' kcal',
-      tg.p ? r0(t.p) + ' of ' + tg.p + ' g protein' : r0(t.p) + ' g protein',
-      r0(t.c) + ' g carbohydrate',
-      r0(t.f) + ' g fat',
-      t.fi ? r0(t.fi) + ' g fibre' : '',
+      r0(t.fi) + ' g fibre',
+      r0(t.su) + ' g sugars',
+      r0(t.sf) + ' g saturates',
+      r1((t.na * 2.5) / 1000) + ' g salt',
       d.w ? fmt(d.w) + ' ml water' : '',
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(' · '),
+    missing = Object.keys(MEALS).filter(m => !d.e.some(e => e.m === m));
   return `<section class="card wide stack" id="cvDiary"><div class="between"><h2>Food diary</h2><span class="muted small">The last fortnight, as ${esc(D.first)} logged it</span></div>
     <div class="dstrip">${strip}</div>
-    <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><p class="small muted" style="margin-top:4px">${line}</p></div>
+    <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><div class="nu-day">${bar('Calories', t.k, tg.k, 'kcal', cvNear(t.k, tg.k) === 'over' ? 'gold' : '')}${bar('Protein', t.p, tg.p, 'g', 'p')}${bar('Carbs', t.c, tg.c, 'g', 'c')}${bar('Fat', t.f, tg.f, 'g', 'f')}</div><p class="small muted" style="margin-top:8px">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p></div>
     <div>${meals}</div>${cmtMine(c, 'day', sel)}${D.live && c.link ? `<button class="btn sm ghost" data-act="cmtOn" data-k="day" data-d="${sel}" data-id="${sel}" data-n="" style="align-self:flex-start">${ic('chat')} Comment on this day</button>` : ''}
     <p class="tiny muted">${est ? est + ' of ' + d.e.length + ' entries ' + (est === 1 ? 'is' : 'are') + ' marked Estimate or Recalled: Ember AI or the person worked those figures out, they were not read from a label or a food table. ' : ''}The badge beside each entry says where its figures came from.</p></section>`;
 }
-A.cvDaySel = ({ d }) => {
+A.cvDaySel = ({ d, go }) => {
   CV.day = d;
   renderClient();
+  // from the table of days, go to the diary it opens
+  if (go && $('#cvDiary')) $('#cvDiary').scrollIntoView({ block: 'start', behavior: 'smooth' });
 };
 /* eight weeks of days, coloured by how close the day's calories came to today's target */
 function cvGrid(c, D) {
-  if (!D.shares('food') || D.own) return '';
+  if (!D.shares('food') || !D.diary) return '';
   const tg = (D.t || {}).k,
     end = addDays(weekStart(today()), 6),
     keys = Array.from({ length: 56 }, (_, i) => addDays(end, i - 55)),
@@ -448,9 +463,7 @@ function cvTargetsCard(c, D) {
   return `<section class="card stack"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">Set</button></div><p class="small ${tg ? '' : 'muted'}">${tg ? (D.live ? esc(tgWords(tg)) : fmt(tg.k) + ' kcal · ' + tg.p + ' g protein') : 'None set.'}</p>${D.live && D.t && tg && D.t.k !== tg.k ? `<p class="tiny muted">In their app today: ${esc(tgWords(D.t))}.</p>` : ''}</section>`;
 }
 const cvStall = (c, D) => (D.live && c.link && !c.paused && (CG.wk || {})[c.link] ? cgStallCard(c, CG.wk[c.link]) : '');
-function cvNutrition(c, D) {
-  return `${cvFlagsCard(c)}${cvStall(c, D)}${cvTargetsCard(c, D)}${cvMaintCard(c, D)}${cgMealCard(c)}${cvDiary(c, D)}${cvPatterns(c, D)}${cvGrid(c, D)}${cgListCard(c, 'supps')}`;
-}
+/* the section itself, cvNutrition, is in 08vc-nutrition.js with the cards that go into depth */
 
 /* ---------- training ---------- */
 function cvTraining(c, D) {

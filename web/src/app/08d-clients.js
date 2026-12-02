@@ -300,6 +300,10 @@ function renderClient() {
   // the open section stays in sight when the strip of sections is wider than a phone
   const on = b.querySelector('.ctabs [aria-selected="true"]');
   if (on) on.parentElement.scrollLeft = Math.max(0, on.offsetLeft - 60);
+  // and so does the day whose diary is open
+  const day = b.querySelector('.dstrip [aria-pressed="true"]');
+  if (day)
+    day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
 }
 
 /* ---------- running the client's plan ---------- */

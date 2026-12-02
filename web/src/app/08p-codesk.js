@@ -272,7 +272,7 @@ function cdHeat(all) {
   return `<section class="card ctab-w" id="cdHeat"><table class="ctab heat"><thead><tr><th>Client</th>${keys.map(k => `<th class="hd${wdOf(k) === 0 ? ' mon' : ''}">${WD[wdOf(k)].slice(0, 1)}<small>${pdate(k).getDate()}</small></th>`).join('')}<th>Food</th><th>Sessions</th></tr></thead><tbody>${rows
     .map(({ c }) => {
       const D = cvData(c),
-        food = D.shares('food') && !D.own,
+        food = D.shares('food') && D.diary,
         train = D.shares('training'),
         tg = (D.t || {}).k;
       let nf = 0,

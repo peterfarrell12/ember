@@ -31,7 +31,7 @@ function cvMaintCard(c, D) {
 }
 /* the fortnight of entries and eight weeks of days, read for patterns */
 function cvPatterns(c, D) {
-  if (!D.shares('food') || D.own) return '';
+  if (!D.shares('food') || !D.diary) return '';
   const days = Object.values(D.days).filter(d => (d.e || []).length),
     es = days.flatMap(d => d.e);
   if (days.length < 3) return '';
@@ -44,7 +44,7 @@ function cvPatterns(c, D) {
         es.filter(e => e.m === m).reduce((n, e) => n + (e.p || 0), 0),
       ])
       .filter(x => x[1] > 0),
-    guess = kc(es.filter(e => e.src === 'AI' || e.src === 'R')),
+    guess = kc(es.filter(e => e.src === 'AI' || e.src === 'AK')),
     counts = {};
   for (const e of es) counts[e.n] = (counts[e.n] || 0) + 1;
   const top = Object.entries(counts)
