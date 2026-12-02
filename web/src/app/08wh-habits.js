@@ -17,7 +17,11 @@ function allHabits() {
   const co = coached() ? ((P.co || {}).habits || {}).list || [] : [];
   return [
     ...co.map(h => cleanHabit({ ...h, src: 'coach' })),
-    ...pkgHabits(pkgMine(), today()).map(cleanHabit), // a package's habits, for the run of days each is set for
+    // a package's habits, for the run of days each is set for, with the package's name to show beside them
+    ...pkgHabits(pkgMine(), today()).map(h => {
+      const c = cleanHabit(h);
+      return c && { ...c, pkg: String(h.pkgName || '').slice(0, 80) };
+    }),
     ...(P.hx || []).map(cleanHabit),
     ...myHabits().map(h => cleanHabit({ ...h, src: 'me' })),
   ].filter(Boolean);
@@ -118,6 +122,7 @@ function habitRows(hs, d, k) {
       const done = habitDone(h, d),
         run = runOf(h, hbDates(h.id), k, hbHeld),
         sub = [
+          h.pkg,
           h.why,
           h.auto ? 'Ticks itself' : '',
           run > 1 ? runWords(run) : '',
