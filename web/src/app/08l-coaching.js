@@ -233,6 +233,7 @@ async function cgPublish() {
       l.share,
     );
     copy.resp = P.offerResp || {};
+    copy.calr = calRespTrim(P.calResp || {}, ((P.co || {}).cal || {}).list || []); // ticks on what the coach put on a day
     copy.less = lessonCounts(); // how far through each of the coach's courses
     copy.pkg = pkgCopy(
       P.pkgDone || {},

@@ -32,6 +32,7 @@ import * as m29 from './habits.js';
 import * as m30 from './automations.js';
 import * as m31 from './packages.js';
 import * as m32 from './groups.js';
+import * as m33 from './calplan.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -291,4 +292,27 @@ declare global {
   const REACTS: typeof m32.REACTS;
   const cleanRef: typeof m32.cleanRef;
   const groupsApi: typeof m32.groupsApi;
+  const CAL_KINDS: typeof m33.CAL_KINDS;
+  const CAL_ORDER: typeof m33.CAL_ORDER;
+  const CARDIO: typeof m33.CARDIO;
+  const MEAS_KEYS: typeof m33.MEAS_KEYS;
+  const POSE_KEYS: typeof m33.POSE_KEYS;
+  const CAL_BACK: typeof m33.CAL_BACK;
+  const CAL_AHEAD: typeof m33.CAL_AHEAD;
+  const CAL_MAX: typeof m33.CAL_MAX;
+  const REPEAT_MAX: typeof m33.REPEAT_MAX;
+  const calClean: typeof m33.calClean;
+  const calTitle: typeof m33.calTitle;
+  const calSub: typeof m33.calSub;
+  const repeatDates: typeof m33.repeatDates;
+  const calMake: typeof m33.calMake;
+  const calTrim: typeof m33.calTrim;
+  const calOn: typeof m33.calOn;
+  const calMove: typeof m33.calMove;
+  const calCopyWeek: typeof m33.calCopyWeek;
+  const calAuto: typeof m33.calAuto;
+  const calState: typeof m33.calState;
+  const calRespTrim: typeof m33.calRespTrim;
+  const calTally: typeof m33.calTally;
+  const rotationName: typeof m33.rotationName;
 }

@@ -198,6 +198,7 @@ function planFor(k) {
     );
   gymMine(k).forEach(x => out.push(x));
   pkgPlanFor(k).forEach(x => out.push(x)); // what a coach's package holds for the day
+  calMineOn(k).forEach(x => out.push(x)); // what a coach put on the day (08vl-calitems.js)
   return out.sort((a, b) => ((a.tm || '99') < (b.tm || '99') ? -1 : (a.tm || '99') > (b.tm || '99') ? 1 : 0));
 }
 /* Planned sessions kept since the pattern was set, looking back four weeks at most. */
@@ -354,6 +355,8 @@ function renderCal() {
       const K = PLAN_KINDS[it.k] || PLAN_KINDS.other;
       return `<div class="ag ${it.done ? 'done' : ''}">${tm}<button class="ag-i ev" data-act="calEv" data-id="${it.id}" data-date="${sel}" aria-label="Edit ${esc(it.t)}">${ic(K[1])}</button><button class="grow ag-t" data-act="calEv" data-id="${it.id}" data-date="${sel}"><b>${esc(it.t)}</b><small>${esc(it.sub || K[0])}</small></button>${it.k === 'rest' ? '' : `<button class="tick sm" data-act="calTick" data-id="${it.id}" data-date="${sel}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>`}</div>`;
     }
+    if (it.type === 'coach')
+      return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i coach ${it.missed ? 'miss' : ''}">${ic(it.done ? 'check' : CAL_KINDS[it.ck].ic)}</span><button class="grow ag-t" data-act="calGo" data-id="${esc(it.cid)}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
     if (it.type === 'act')
       return `<div class="ag done">${tm}<span class="ag-i train">${ic('check')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span></div>`;
     if (it.type === 'pkg')
@@ -545,7 +548,7 @@ A.calLog = async () => {
 
 /* what is on the plan for a day, in one line for Today */
 function planStrip(k) {
-  const items = planFor(k).filter(it => !it.skipped && it.type !== 'act');
+  const items = planFor(k).filter(it => !it.skipped && it.type !== 'act' && it.type !== 'coach'); // the coach's have their own card
   if (!items.length) return '';
   const left = items.filter(it => !it.done && !it.missed);
   return `<button class="pstrip" data-act="cal" data-date="${k}">${ic('cal')}<span class="grow"><b>${left.length ? 'On your plan' : 'Plan done for the day'}</b><small>${esc(
@@ -598,14 +601,16 @@ function planView() {
           ? 'check'
           : it.missed
             ? 'alert'
-            : it.type === 'ev'
-              ? (PLAN_KINDS[it.k] || PLAN_KINDS.other)[1]
-              : it.type === 'pkg'
-                ? 'book'
-                : it.type === 'rehab'
-                  ? 'pulse'
-                  : 'dumbbell';
-        rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
+            : it.type === 'coach'
+              ? CAL_KINDS[it.ck].ic
+              : it.type === 'ev'
+                ? (PLAN_KINDS[it.k] || PLAN_KINDS.other)[1]
+                : it.type === 'pkg'
+                  ? 'book'
+                  : it.type === 'rehab'
+                    ? 'pulse'
+                    : 'dumbbell';
+        rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done && !it.no ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
       });
     }
     out += `<div class="pwk"><div class="between"><h2>${w === 0 ? 'This week' : w === 1 ? 'Next week' : w === -1 ? 'Last week' : pdate(ws).getDate() + ' ' + MONTHS[pdate(ws).getMonth()].slice(0, 3) + ' to ' + pdate(addDays(ws, 6)).getDate() + ' ' + MONTHS[pdate(addDays(ws, 6)).getMonth()].slice(0, 3)}</h2><span class="muted small">${n} session${n === 1 ? '' : 's'}${mins ? ', about ' + mins + ' min' : ''}</span></div><div class="card" style="padding:2px 14px">${rows}</div></div>`;
@@ -627,6 +632,7 @@ A.calItem = ({ date, i }) => {
   if (!it) return;
   if (it.type === 'pkg') return A.pkgStep({ pkg: it.pkg, step: it.step });
   if (it.type === 'ev') return A.calEv({ id: it.id, date });
+  if (it.type === 'coach') return A.calGo({ id: it.cid });
   if (it.type === 'act') {
     closeAll();
     return goDate(date);
