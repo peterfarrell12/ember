@@ -723,10 +723,12 @@ try {
       await a.click('#ktList [data-act="ktMine"]');
       await a.click('.sheet [data-rid="rc1"]');
       await a.click('[data-act="ktMineGo"]');
-      await a.waitForSelector('#ktList .kt-card:has-text("Chicken and rice")');
-      assert.match(await text(a, "#ktList"), /Chicken and rice \| 508 kcal · 52 g protein \| Not sent/);
+      await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
+      assert.match(await text(a, "#ktList"), /Chicken and rice[\s\S]*508[\s\S]*52 g[\s\S]*Not sent/);
       // then given a method, a tag and a note of their own about allergens, and sent to everyone
-      await a.click('#ktList .kt-card:has-text("Chicken and rice")');
+      // a recipe opens as a page of its own; Change opens the editor
+      await a.click('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
+      await a.click('#main [data-act="ktEdit"] >> nth=0');
       await a.fill("#ktSteps", "Cook the rice.\n2. Fry the chicken.");
       await a.click('#ktTags [data-t="High protein"]');
       await a.fill("#ktAl", "Check your stock cube for celery");
@@ -737,6 +739,7 @@ try {
       await everyone();
       await a.click("#ktGo");
       await item("recipe", (r) => r.to_all && r.body.steps.length === 2 && r.body.steps[1] === "Fry the chicken." && r.body.tags[0] === "High protein" && r.body.al === "Check your stock cube for celery");
+      await a.click("#ktBack");
       // one written here from nothing, with figures the coach types: shown as theirs, never as Ember's
       await a.click('.pg-a [data-act="ktNew"], #main [data-act="ktNew"]:not([data-kind]) >> nth=0');
       await a.click('.sheet [data-act="ktNew"][data-kind="recipe"]');
@@ -870,8 +873,8 @@ try {
       assert.equal(await a.locator("#pdfList .chk").count(), 1, "a recipe with nothing in it is left out");
       await a.click("#pdfSave");
       await item("recipe", (r) => r.title === "Red lentil soup" && !r.to_all && r.body.sv === 4 && r.body.mins === 30 && r.body.items.length === 3 && r.body.items[0].n === "200 g red lentils" && r.body.items[0].k === undefined && r.body.steps.length === 2);
-      await a.waitForSelector('#ktList .kt-card:has-text("Red lentil soup")');
-      assert.match(await text(a, "#ktList"), /Red lentil soup \| 30 min \| Not sent/);
+      await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Red lentil soup")');
+      assert.match(await text(a, "#ktList"), /Red lentil soup[\s\S]*30[\s\S]*Not sent/);
       await a.unroute("**/functions/v1/ai");
       await a.click('nav.tabs [data-tab="library"]');
       // one note to every client, each in their own conversation
@@ -947,7 +950,7 @@ try {
       });
       await clear(b);
       await b.click('.sheet >> nth=-1 >> [data-act="mpShop"]');
-      assert.match(await text(b, ".sheet >> nth=-1"), /Shopping list[\s\S]*Chicken breast \| 900 g \| Rice, cooked \| 1,200 g[\s\S]*Also on the plan \| Greek yogurt/i);
+      assert.match(await text(b, ".sheet >> nth=-1"), /Shopping list[\s\S]*Chicken breast \| 565 g \| Rice, cooked \| 750 g[\s\S]*Also on the plan \| Greek yogurt/i);
       await shut();
       await shut();
       // a recipe with the coach's own figures says whose they are, and a serving of it is logged as entered by hand

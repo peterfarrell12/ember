@@ -807,7 +807,11 @@ function mpWeekCells(b, start, days, k0) {
   }).join('')}</div>`;
 }
 function mpClientCard(c) {
-  const old = cgLinked(c) && (CO.clients[c.id] || {}).mealplan ? cgMealCard(c) : '';
+  const old = cgLinked(c)
+    ? (CO.clients[c.id] || {}).mealplan
+      ? cgMealCard(c)
+      : `<p class="small muted" id="mpTyped">Only a few lines to give? <button class="link" data-act="coMeal">Type a short plan for ${esc(c.name.split(' ')[0])} alone</button></p>`
+    : '';
   if (c.kind === 'sample') return mpSampleCard(c);
   if (!cgLinked(c)) return '';
   if (LIB.items === null) libLoad();
