@@ -483,6 +483,7 @@ const CO_PARTS = [
   'menu',
   'steps',
   'mealplan',
+  'upd',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;

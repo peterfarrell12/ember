@@ -80,6 +80,7 @@ const CV_PART = {
   self: 'Set the self check-in',
   ev: 'Offered a call or event',
   days: 'Suggested training days',
+  upd: 'Asked for an update',
 };
 function cvLog(id, s) {
   if (!id || id === 'me' || !s) return;
@@ -735,7 +736,9 @@ function cvBody(c, t) {
           : t === 'ck'
             ? cvCheckins(c, D)
             : t === 'prog'
-              ? cvProgress(c, D)
+              ? guided()
+                ? cvProgressAll(c, D) // with an account; the device-only tests keep the prototype's section
+                : cvProgress(c, D)
               : t === 'habits'
                 ? cvHabits(c, D)
                 : t === 'files'

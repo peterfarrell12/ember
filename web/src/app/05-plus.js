@@ -572,14 +572,14 @@ function viewProgress() {
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>
   <div class="seg">${[
     ['food', 'Food'],
-    ['weight', 'Weight'],
+    ['weight', mineOn() ? 'Body' : 'Weight'],
     ['move', 'Activity'],
     ['train', 'Training'],
   ]
     .concat(mineOn() ? [['ins', 'Insights']] : [])
     .map(([k, l]) => `<button data-act="pview" data-v="${k}" aria-pressed="${v === k}">${l}</button>`)
     .join('')}</div>
-  ${v === 'ins' && mineOn() ? viewInsights() : v === 'weight' ? viewWeight() + photoCard() : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
+  ${v === 'ins' && mineOn() ? viewInsights() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
 function viewWeight() {
   const ts = trendSeries(),

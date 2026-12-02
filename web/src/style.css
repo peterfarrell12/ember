@@ -8649,3 +8649,90 @@ video.ex-vid {
   outline: 2px dashed var(--primary);
   outline-offset: -2px;
 }
+
+/* ---------- Progress: body, measurements, photos, strength and sleep (08vp-progress.js) ---------- */
+.pg-top .seg {
+  margin: 0;
+}
+.pg-strip {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.pg-t .num {
+  font-size: 22px;
+  margin-top: 2px;
+}
+.pg-t .num small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pg-t > span,
+.pg-t > small {
+  display: block;
+  line-height: 1.3;
+}
+.pg-t > small {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.pg-t .spark {
+  display: block;
+  margin-top: 6px;
+  color: var(--primary);
+}
+.pg-ms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 4px 16px;
+}
+.pg-m {
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--line);
+}
+.pg-m .between {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pg-up {
+  color: var(--good);
+}
+.pg-cmp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pg-cmp > * {
+  min-width: 0;
+}
+.pg-figs span {
+  color: var(--muted);
+}
+.pg-pose {
+  margin-top: 4px;
+}
+.pg-none {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 8px;
+}
+.pg-tl {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pg-tld .between {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.pg-pr {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.pg #ccBody > .pg-strip {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
