@@ -997,6 +997,12 @@ try {
         "a rule that drafts with Ember AI cannot be set to send by itself",
       );
       assert.ok((await a.client.from("coach_rules").insert({ kind: "nonsense", act: "msg" })).error, "only the occasions Ember knows");
+      // the coach's switches are saved twice the way the app saves them, and stay theirs
+      await ca.autoSet({ moved: true, paused: false, off_links: [] });
+      await ca.autoSet({ moved: true, paused: true, off_links: [] });
+      assert.equal((await ca.auto()).paused, true);
+      await ca.autoSet({ moved: true, paused: false, off_links: [] });
+      assert.ok((await a.client.from("coach_auto").update({ coach_id: b.id }).eq("coach_id", a.id)).error, "a coach's switches cannot be handed to someone else");
       // the client and anyone else see no rules, no runs and no switches
       const o = await person("auto-o");
       for (const who of [b.client, o.client]) {

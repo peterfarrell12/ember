@@ -78,7 +78,8 @@ create policy "auto: a coach changes their own" on public.coach_auto
 revoke all on public.coach_auto from anon, authenticated;
 grant select on public.coach_auto to authenticated;
 grant insert (coach_id, paused, off_links, moved, updated_at) on public.coach_auto to authenticated;
-grant update (paused, off_links, moved, updated_at) on public.coach_auto to authenticated;
+-- coach_id too, because the app saves with an upsert, which names every column it sends; the policy keeps it theirs
+grant update (coach_id, paused, off_links, moved, updated_at) on public.coach_auto to authenticated;
 
 create table public.coach_rule_runs (
   id         bigint generated always as identity primary key,
