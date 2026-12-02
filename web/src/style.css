@@ -10604,6 +10604,228 @@ body.mew .hb-cards {
   padding: 0 11px;
 }
 
+/* ---- a group's chat and files ---- */
+.pill.ember {
+  background: var(--ember);
+  color: #fff;
+}
+.gc-tabs {
+  flex: none;
+}
+.gc-tabs .gc-n {
+  font-weight: 700;
+  color: var(--muted);
+}
+.gc {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  height: min(72dvh, 760px);
+  min-height: 420px;
+}
+.gc-desk .gc {
+  height: calc(100dvh - 190px);
+  position: sticky;
+  top: 12px;
+}
+.gc-b {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 12px;
+  gap: 2px;
+}
+.gc .chat-f {
+  border-radius: 0;
+}
+.gc .gc-reps {
+  margin: 10px 12px 0;
+  text-align: left;
+  width: auto;
+}
+.gc-pin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 13px;
+  text-align: left;
+}
+.gc-pin svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ember);
+  flex: none;
+}
+.gc-who {
+  align-self: flex-start;
+  margin: 10px 0 -2px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gc-who .muted {
+  font-weight: 500;
+}
+.gc-who .pill {
+  font-size: 10.5px;
+  padding: 1px 7px;
+}
+.bub.gc-m a {
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.bub .gc-flag {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.bub .gc-flag svg {
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+.gc-rep {
+  color: var(--bad);
+}
+.bub.me .gc-rep {
+  color: inherit;
+}
+.bub .gc-ref.gr-ref {
+  margin-top: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+.bub .gc-rx span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.bub .gc-rx span.on {
+  color: var(--ink);
+}
+.bub .gc-rx b {
+  font-size: 11px;
+}
+.gc-ph {
+  display: block;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.bub .gc-ph {
+  margin: -2px -6px 4px;
+}
+.gc-ph img {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  max-height: 320px;
+  min-height: 80px;
+  min-width: 120px;
+  object-fit: cover;
+}
+.gc-full {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.bub.gc-hi {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+.gc-typing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.gc-typing small {
+  font-size: 12px;
+}
+.gc-up {
+  cursor: pointer;
+  flex: none;
+  height: 44px;
+  width: 44px;
+}
+.gc-prev:empty,
+#gcPrev:empty,
+#gcRp:empty {
+  display: none;
+}
+#gcPrev {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gc-prev {
+  position: relative;
+  align-self: flex-start;
+}
+.gc-prev img {
+  display: block;
+  height: 88px;
+  border-radius: 10px;
+}
+.gc-prev .icon-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--surface);
+}
+.gc-opts {
+  flex-wrap: wrap;
+}
+.gc-opts .link[aria-pressed='true'] {
+  color: var(--ember);
+}
+.gc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+.gc-grid .gc-ph img {
+  width: 100%;
+  min-width: 0;
+  height: 84px;
+  min-height: 0;
+}
+.gc-file .link-row {
+  text-align: left;
+  min-width: 0;
+}
+.scrim.gc-client .sheet-b.gc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 0;
+}
+.scrim.gc-client .gc-page .gc {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  margin: 0 -16px;
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  box-shadow: none;
+}
 /* ---------- Forms, a page of its own (08vn-forms.js) ---------- */
 .pg-fm {
   display: flex;
