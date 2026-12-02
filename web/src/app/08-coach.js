@@ -488,7 +488,10 @@ function renderChrome() {
           ? tab('clients', 'users', 'Clients') +
             tab('library', 'book', 'Library') +
             `<button class="fab" data-act="coAdd" aria-label="Add a client">${ic('plus')}</button>` +
-            tab('feed', 'pulse', 'Feed') +
+            // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
+            (guided()
+              ? `<button class="tab" data-act="tab" data-tab="msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>`
+              : tab('feed', 'pulse', 'Feed')) +
             `<button class="tab" data-act="modeToggle">${ic('swap')}My view</button>`
           : tab('today', 'home', 'Today') +
             tab('train', 'dumbbell', 'Train') +
@@ -499,7 +502,13 @@ function renderChrome() {
 function viewCoach() {
   if (coDesk()) return coDeskView();
   mxStop();
-  return S.tab === 'library' ? coLibrary() : S.tab === 'feed' ? coFeed() : coClients();
+  return S.tab === 'library'
+    ? coLibrary()
+    : S.tab === 'feed'
+      ? coFeed()
+      : S.tab === 'msgs' && guided()
+        ? coMessagesPhone()
+        : coClients();
 }
 
 /* ---------- clients ---------- */
@@ -521,7 +530,7 @@ function coClients() {
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
   ${coAgendaCard()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="coHeat">The fortnight</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button>${guided() ? `<button class="link" data-act="tab" data-tab="feed">Activity</button>` : ''}<button class="link" data-act="coHeat">The fortnight</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }

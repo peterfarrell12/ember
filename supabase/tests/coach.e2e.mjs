@@ -1441,7 +1441,71 @@ try {
       await shot(a, "coach-chat-later", true);
       await a.click('#chBody [data-act="outCancel"]');
       await until("the message taken back", async () => (await admin.from("coach_outbox").select("id")).data.length === 0);
+      // the conversation itself. The client gets to it from the button above the microphone, and it is a page
+      // of its own, not a sheet
+      await d.waitForSelector("#msgFab:not(.hide)");
+      await d.click("#msgFab");
+      await d.waitForSelector('#chBody .bub[data-id^="m"]');
+      assert.equal(
+        await d.evaluate(() => document.querySelector(".scrim.chat-pg .sheet").offsetHeight === document.querySelector("#app").offsetHeight),
+        true,
+        "the conversation fills the screen",
+      );
+      assert.match(await text(d, ".ch-h"), /Coach Ann/);
+      assert.match(await text(d, "#chBody"), /Press and hold|Right-click/, "how to react is said once");
+      // press and hold a message (a right-click here): a reaction, which the coach sees without doing anything
+      const first = '#chBody .bub:has-text("Good start to the day") >> nth=0';
+      await d.click(first, { button: "right" });
+      await d.waitForSelector(".rx-menu");
+      await d.click('.rx-menu [data-act="chReact"][data-k="heart"]');
+      await d.waitForSelector("#chBody .bub.has-rx .rx");
+      await until("the reaction on the server", async () =>
+        (await admin.from("coach_reactions").select("kind, user_id")).data.some((r) => r.kind === "heart" && r.user_id === people[3]),
+      );
+      await a.waitForSelector("#chBody .bub.has-rx .rx", { timeout: 15000 });
+      assert.equal(await d.locator("#chBody .ch-tip").count(), 0, "the line that says how is gone once it has been done");
+      // a reply to that one message, with typing shown to the coach while it is written
+      await d.click(first, { button: "right" });
+      await d.click('.rx-menu [data-act="chReply"]');
+      assert.match(await text(d, "#chReply"), /Replying to\s+Good start to the day/);
+      await d.type("#chT", "Thanks, it kept me full", { delay: 40 });
+      await a.waitForSelector("#chBody .typing", { timeout: 15000 });
+      await d.click('[data-act="chatGo"]');
+      await d.waitForSelector("#chBody .bub.me .bub-q");
+      assert.match(await text(d, "#chBody .bub.me >> nth=-1"), /Good start to the day \| Thanks, it kept me full/);
+      await until("the reply on the server, naming the message it answers", async () => {
+        const { data } = await admin.from("coach_messages").select("ref").eq("body", "Thanks, it kept me full");
+        return data.length === 1 && data[0].ref.k === "msg" && data[0].ref.n === "Good start to the day" && /^m\d+$/.test(data[0].ref.id);
+      });
+      // it arrives on the coach's side in a couple of seconds, and the client sees it was seen
+      await a.waitForSelector('#chBody .bub:has-text("Thanks, it kept me full")', { timeout: 15000 });
+      await a.waitForFunction(() => !document.querySelector("#chBody .typing"), null, { timeout: 15000 });
+      await d.waitForSelector("#chBody .ch-st.ch-seen", { timeout: 20000 });
+      await shot(d, "client-chat");
+      // the same reaction again takes it back
+      await d.click(first, { button: "right" });
+      await d.click('.rx-menu [data-act="chReact"][data-k="heart"]');
+      await until("the reaction gone from the server", async () => (await admin.from("coach_reactions").select("kind")).data.length === 0);
+      await closeSheets(d);
+      // a message the other person has not opened yet says Sent, not Seen; messages in a row sit as one run
+      await a.fill("#chT", "Glad to hear it");
+      await a.keyboard.press("Enter");
+      await a.waitForSelector('#chBody .bub.me:has-text("Glad to hear it")');
+      await a.fill("#chT", "Same again tomorrow");
+      await a.click('[data-act="chatGo"]');
+      await a.waitForSelector('#chBody .bub.me.run:has-text("Same again tomorrow")');
+      assert.equal(await a.innerText("#chBody .ch-st"), "Sent");
+      await shot(a, "coach-chat", true);
       await a.keyboard.press("Escape");
+      // on a phone the coach has every conversation under one tab, unread first
+      await closeSheets(a);
+      await a.click('nav.tabs [data-tab="msgs"]');
+      await a.waitForSelector("#mxPhone .crow");
+      assert.match(await text(a, "#mxPhone .crow >> nth=0"), /Dee[\s\S]*You: Same again tomorrow/);
+      await shot(a, "coach-messages-phone");
+      await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector("#ccBody");
       // a daily pulse: the coach asks, the client taps three times, the coach sees a line
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('#cgPulse [data-act="coPulse"]');

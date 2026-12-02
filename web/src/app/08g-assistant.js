@@ -1063,5 +1063,6 @@ function asFab() {
       'hide',
       !(S.ready && P && P.onboarded && !isCoach() && !isGym() && AI.sample) || !!(AS && AS.ov),
     );
+  msgFab(); // the chat button sits above this one, and gives way to the voice panel with it
 }
 document.addEventListener('aiready', asFab);

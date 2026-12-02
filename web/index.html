@@ -182,6 +182,12 @@
           />
         </symbol>
         <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24">
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z" />
+        </symbol>
+        <symbol id="i-thumb" viewBox="0 0 24 24">
+          <path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2 2v4h5a2 2 0 0 1 2 2.300l-1 6a2 2 0 0 1-2 1.700H7" />
+        </symbol>
         <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z" /></symbol>
         <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></symbol>
         <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></symbol>
@@ -245,6 +251,9 @@
       </main>
       <button class="asfab hide" id="asFab" data-act="voice" aria-label="Talk to the assistant">
         <svg class="ic"><use href="#i-mic" /></svg>
+      </button>
+      <button class="asfab msg hide" id="msgFab" data-act="chat" aria-label="Messages with your coach">
+        <svg class="ic"><use href="#i-chat" /></svg><b class="hide" id="msgFabN"></b>
       </button>
       <nav class="tabs" aria-label="Sections">
         <button class="tab" data-act="tab" data-tab="today">

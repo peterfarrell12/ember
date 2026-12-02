@@ -3417,7 +3417,7 @@ button.tw {
 
 /* ---- messages ---- */
 .sheet-b.chat {
-  gap: 6px;
+  gap: 2px;
   padding-bottom: 10px;
 }
 .ch-d {
@@ -3428,12 +3428,28 @@ button.tw {
   padding: 8px 0 2px;
 }
 .bub {
+  position: relative;
   max-width: 82%;
   align-self: flex-start;
   background: var(--surface);
   border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 8px 12px;
+  margin-top: 6px;
+  -webkit-touch-callout: none;
+}
+/* messages one after another from the same person sit close; only the last of a run has the tail */
+.bub.run {
+  margin-top: 0;
+}
+.bub.tail {
   border-radius: 18px 18px 18px 6px;
-  padding: 9px 12px 6px;
+}
+.bub.me.tail {
+  border-radius: 18px 18px 6px 18px;
+}
+.bub.has-rx {
+  margin-top: 16px;
 }
 .bub p {
   font-size: 15px;
@@ -3453,7 +3469,6 @@ button.tw {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--on-primary);
-  border-radius: 18px 18px 6px 18px;
 }
 .bub.me span {
   color: inherit;
@@ -7067,4 +7082,262 @@ i.ag-k.tr::after {
   width: 6px;
   height: 6px;
   box-shadow: none;
+}
+
+/* ---------- the conversation as a phone's messages (08e-chat.js) ---------- */
+.scrim.chat-pg .sheet {
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top);
+  animation: fade 0.15s;
+}
+.sheet-h.ch-h {
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-h.ch-h h3 {
+  font-size: 17px;
+}
+@media (pointer: coarse) {
+  .bub {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+.bub .bub-q {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 4px;
+  padding-left: 8px;
+  border-left: 2px solid currentColor;
+  font-size: 12px;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bub .rx {
+  position: absolute;
+  top: -13px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ember);
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1;
+}
+.bub.me .rx {
+  right: auto;
+  left: -6px;
+}
+.bub .rx svg {
+  width: 13px;
+  height: 13px;
+}
+.rx-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(5, 40px);
+  gap: 2px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  animation: fade 0.12s;
+}
+.bub.me .rx-menu {
+  left: auto;
+  right: 0;
+}
+.rx-menu.below {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.rx-menu > button {
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  color: var(--ink);
+}
+.rx-menu > button svg {
+  width: 20px;
+  height: 20px;
+}
+.rx-menu > button:hover {
+  background: var(--bg);
+}
+.rx-menu > button[aria-pressed='true'] {
+  background: var(--ember-soft);
+  color: var(--ember);
+}
+.rx-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.rx-acts button {
+  flex: 1;
+  height: 36px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rx-acts button:hover {
+  background: var(--bg);
+}
+.ch-st {
+  align-self: flex-end;
+  font-size: 11px;
+  color: var(--muted);
+  padding-top: 2px;
+}
+.ch-tip {
+  align-self: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding-top: 10px;
+  text-align: center;
+}
+.typing {
+  align-self: flex-start;
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 13px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+}
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing 1.2s infinite ease-in-out;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing i {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+.ch-rp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-left: 3px solid var(--ember);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.ch-rp b {
+  font-weight: 700;
+  margin-right: 4px;
+}
+/* the chat button above the microphone, for someone with a coach */
+.asfab.msg {
+  right: 18px;
+  bottom: calc(160px + var(--nav-extra));
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--line);
+  border-bottom: 3px solid var(--line);
+}
+.asfab.msg.solo {
+  bottom: calc(100px + var(--nav-extra));
+}
+.asfab.msg svg {
+  width: 21px;
+  height: 21px;
+}
+.asfab.msg:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+}
+.asfab.msg b,
+.tab-n {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--ember-ink);
+  color: var(--on-ember);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+}
+nav.tabs button.tab {
+  position: relative;
+}
+nav.tabs .tab .tab-n {
+  top: 2px;
+  right: calc(50% - 22px);
+}
+/* room at the end of a page so its last card can be scrolled clear of the two buttons */
+body.has-msgfab main {
+  padding-bottom: 84px;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.chat-pg .sheet.full,
+  body.mew .scrim.chat-pg .sheet.full {
+    height: 88%;
+    max-width: 560px;
+    border-radius: 20px;
+    padding-top: 0;
+  }
+  body.mew .asfab.msg,
+  body.mew .asfab.msg.solo {
+    right: 32px;
+    bottom: 92px;
+  }
+  body.mew .asfab.msg.solo {
+    bottom: 28px;
+  }
+  body.mew.has-msgfab main {
+    padding-bottom: 56px;
+  }
 }

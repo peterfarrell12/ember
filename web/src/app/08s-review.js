@@ -162,21 +162,20 @@ A.outCancel = async ({ id }) => {
 function chatTail(c, th) {
   if (!c || !c.link) return '';
   const wait = outboxFor(c.link)
-      .map(
-        o =>
-          `<div class="bub me later"><p>${esc(o.body)}</p><span class="tn">Goes ${esc(whenWordsAt(o.send_at))} · <button class="link" data-act="outCancel" data-id="${o.id}">Take back</button></span></div>`,
-      )
-      .join(''),
-    last = [...th].reverse().find(m => m.f === 'c'),
-    seen = last && ((CG.reads || {})[c.link] || {}).theirs >= last.ts;
-  return (seen ? `<div class="ch-seen">Seen</div>` : '') + wait;
+    .map(
+      o =>
+        `<div class="bub me later"><p>${esc(o.body)}</p><span class="tn">Goes ${esc(whenWordsAt(o.send_at))} · <button class="link" data-act="outCancel" data-id="${o.id}">Take back</button></span></div>`,
+    )
+    .join('');
+  return wait;
 }
 /* tell the server the conversation has been read, so the other person can see that it was */
-function cgMarkRead(link) {
+function cgMarkRead(link, upTo) {
   if (!link || !coachingOn() || DEMO || LENS) return;
   CG.readSent = CG.readSent || {};
-  if (Date.now() - (CG.readSent[link] || 0) < 15000) return;
-  CG.readSent[link] = Date.now();
+  // once for each message that arrives while the conversation is open, not on a timer
+  if ((CG.readSent[link] || 0) >= (upTo || 1)) return;
+  CG.readSent[link] = upTo || 1;
   cgApi()
     .then(api => api.read(link))
     .catch(() => {});

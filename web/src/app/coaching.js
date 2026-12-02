@@ -44,7 +44,7 @@ const HIST_BY_AREA = {
  * @param {{ k?: string, d?: string, id?: string, n?: string }} ref
  */
 export function msgRef(ref) {
-  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck'].includes(String(ref.k)) ? String(ref.k) : 'day';
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg'].includes(String(ref.k)) ? String(ref.k) : 'day';
   return {
     k,
     d: /^\d{4}-\d\d-\d\d$/.test(String(ref.d || '')) ? String(ref.d) : '',
@@ -506,6 +506,10 @@ export function coachingApi(client, userId) {
     flush: () => rpc('coach_outbox_flush', {}),
     /** Mark the conversation on a link as read by the caller, now. */
     read: linkId => rpc('coach_read', { p_link: linkId }),
+    /** Leave a reaction on a message ('heart', 'up', 'flame', 'tick', 'q'); an empty kind takes it back. */
+    react: (messageId, kind) => rpc('coach_react', { p_message: messageId, p_kind: kind || '' }),
+    /** What an open conversation needs: { typing, read (ms), rx: [[messageId, mine, kind]] }. Says the caller is typing. */
+    peek: (linkId, typing) => rpc('coach_peek', { p_link: linkId, p_typing: !!typing }),
     /** When each person last read each conversation the caller is in: { [linkId]: { mine, theirs } } as times in ms. */
     async reads() {
       const { data, error } = await client.from('coach_reads').select('link_id, user_id, read_at');

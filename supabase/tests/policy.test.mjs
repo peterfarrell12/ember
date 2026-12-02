@@ -872,6 +872,32 @@ try {
       const forCoach = await ca.reads();
       assert.ok(forCoach[linkId].theirs > Date.now() - 60000 && forCoach[linkId].mine === 0);
       assert.ok((await b.client.from("coach_reads").insert({ link_id: linkId, user_id: a.id })).error, "a read time is not written by hand");
+      // reactions and typing: only through the functions, only by the two people on the link
+      const target = (await ca.messagesAll(0)).pop().id;
+      await cb.react(target, "heart");
+      await ca.react(target, "up");
+      const peekA = await ca.peek(linkId, false);
+      assert.deepEqual(
+        peekA.rx.filter((r) => r[0] === target).sort((x, y) => String(x[2]).localeCompare(String(y[2]))),
+        [[target, false, "heart"], [target, true, "up"]],
+        "each sees both reactions, and which is their own",
+      );
+      assert.equal(peekA.typing, false);
+      assert.ok(peekA.read > Date.now() - 60000, "when the other person last read");
+      await cb.peek(linkId, true); // the client is typing
+      assert.equal((await ca.peek(linkId, false)).typing, true);
+      assert.equal((await cb.peek(linkId, false)).typing, false, "nobody is told they are typing themselves");
+      await cb.react(target, ""); // taken back
+      assert.deepEqual((await ca.peek(linkId, false)).rx.filter((r) => r[0] === target), [[target, true, "up"]]);
+      await assert.rejects(cb.react(target, "skull"), "only the kinds Ember draws");
+      assert.ok((await b.client.from("coach_reactions").insert({ message_id: target, user_id: b.id, kind: "heart" })).error, "not written by hand");
+      assert.deepEqual((await b.client.from("coach_typing").select("at")).data ?? [], [], "nobody reads the typing table");
+      const stranger = await person("coach-s");
+      const cs = coachingApi(stranger.client, stranger.id);
+      await assert.rejects(cs.react(target, "heart"));
+      await assert.rejects(cs.peek(linkId, true));
+      assert.deepEqual((await stranger.client.from("coach_reactions").select("kind")).data, []);
+      await ca.react(target, "");
     },
   );
   await check(
