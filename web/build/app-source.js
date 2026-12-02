@@ -43,6 +43,7 @@ export const MODULES = [
   'habits.js',
   'automations.js',
   'packages.js',
+  'groups.js',
 ];
 
 export const numbered = dir =>

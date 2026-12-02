@@ -31,6 +31,7 @@ import * as m28 from './migrate.js';
 import * as m29 from './habits.js';
 import * as m30 from './automations.js';
 import * as m31 from './packages.js';
+import * as m32 from './groups.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -268,4 +269,26 @@ declare global {
   const pkgFromCourse: typeof m31.pkgFromCourse;
   const stepId: typeof m31.stepId;
   const pkgCopy: typeof m31.pkgCopy;
+  const HABITS: typeof m32.HABITS;
+  const ALL_BIT: typeof m32.ALL_BIT;
+  const ALL_KM: typeof m32.ALL_KM;
+  const WAYS: typeof m32.WAYS;
+  const dayKm: typeof m32.dayKm;
+  const dayMax: typeof m32.dayMax;
+  const dayKept: typeof m32.dayKept;
+  const bestWay: typeof m32.bestWay;
+  const ROUTES: typeof m32.ROUTES;
+  const MARKS_AT: typeof m32.MARKS_AT;
+  const januaryTemplate: typeof m32.januaryTemplate;
+  const cleanChallenge: typeof m32.cleanChallenge;
+  const challengeEnd: typeof m32.challengeEnd;
+  const challengeState: typeof m32.challengeState;
+  const finishFor: typeof m32.finishFor;
+  const landmarks: typeof m32.landmarks;
+  const nextMark: typeof m32.nextMark;
+  const lastMark: typeof m32.lastMark;
+  const journeyOf: typeof m32.journeyOf;
+  const REACTS: typeof m32.REACTS;
+  const cleanRef: typeof m32.cleanRef;
+  const groupsApi: typeof m32.groupsApi;
 }
