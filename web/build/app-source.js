@@ -38,6 +38,7 @@ export const MODULES = [
   'plans.js',
   'formdraft.js',
   'usage.js',
+  'bell.js',
 ];
 
 export const numbered = dir =>

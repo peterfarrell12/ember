@@ -26,6 +26,7 @@ import * as m23 from './pay.js';
 import * as m24 from './plans.js';
 import * as m25 from './formdraft.js';
 import * as m26 from './usage.js';
+import * as m27 from './bell.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -194,4 +195,12 @@ declare global {
   const usageCounter: typeof m26.usageCounter;
   const FEEDBACK_KINDS: typeof m26.FEEDBACK_KINDS;
   const usageApi: typeof m26.usageApi;
+  const BELL_DAYS: typeof m27.BELL_DAYS;
+  const BELL_KEEP: typeof m27.BELL_KEEP;
+  const alertKind: typeof m27.alertKind;
+  const payNews: typeof m27.payNews;
+  const bellSort: typeof m27.bellSort;
+  const bellUnread: typeof m27.bellUnread;
+  const bellSeen: typeof m27.bellSeen;
+  const bellBadge: typeof m27.bellBadge;
 }
