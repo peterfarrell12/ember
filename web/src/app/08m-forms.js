@@ -676,14 +676,15 @@ const ckLabel = k =>
         ? 'Agreement, signed ' + inDate(dkey(new Date(k.created_at)))
         : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
 function cgClientCheckins(c, n = 6) {
-  if (c.kind !== 'live' || !c.link) return '';
-  const list = (CG.ck || {})[c.link];
+  const sample = c.kind === 'sample' && guided();
+  if (!sample && (c.kind !== 'live' || !c.link)) return '';
+  const list = sample ? sampleCheckins(c) : (CG.ck || {})[c.link];
   if (list === undefined) {
     cgCkLoad(c);
     return '';
   }
   if (!list.length) return '';
-  return `<section class="card"><h2>Check-ins and forms</h2>${list
+  return `<section class="card" id="ckForms"><div class="between"><h2>Check-ins and forms</h2>${sample ? '<span class="pill">Sample</span>' : ''}</div>${list
     .slice(0, n)
     .map(
       k =>
@@ -695,7 +696,7 @@ let CKO = null;
 A.cgCkOpen = ({ id }) => rvOpen(id);
 A.cgCkDraft = async () => {
   const c = getClient(CKO.c),
-    list = (CG.ck || {})[CKO.link] || [],
+    list = ckList(c),
     k = list.find(x => x.id === CKO.id),
     prev = list.find(x => x.week < k.week && x.feedback),
     out = $('#ckSum');
@@ -739,6 +740,16 @@ A.cgCkReply = async () => {
       pr = r0(num($('#rvP').value));
     if (k < 800 || k > 7000) return toast('Enter the calories for the new targets, or untick them.');
     t = { ...(recOf(c.id).t || {}), k, p: pr > 0 ? pr : (recOf(c.id).t || {}).p || 0 };
+  }
+  if (c.kind === 'sample') {
+    // a sample client: the reply stays with the sample on this device, and nothing is sent
+    if (t) recOf(c.id).t = t;
+    sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
+    closeSheet();
+    if ($('#ccBody')) renderClient();
+    render();
+    toast('Reply kept. This is a sample client, so nothing was sent.', 'good');
+    return rvAfter(id);
   }
   go.disabled = true;
   try {

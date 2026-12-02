@@ -33,7 +33,7 @@ function cvData(c) {
     lifts: me ? TR.lifts : live ? (v && v.train && v.train.lifts) || {} : rec.lifts || {},
     wts: me ? P.wts : live ? (v && v.profile.wts) || [] : rec.wts || [],
     plan: me ? P.plan : v ? v.profile.plan : null,
-    cks: live && c.link ? (CG.ck || {})[c.link] || [] : [],
+    cks: live && c.link ? (CG.ck || {})[c.link] || [] : sd && guided() ? sampleCheckins(c) : [],
   };
 }
 const cvOff = '<span class="muted">Not shared</span>';
@@ -632,7 +632,7 @@ A.cvCalNav = ({ n }) => {
 /* ---------- check-ins, progress, habits, files, notes, billing ---------- */
 function cvCheckins(c, D) {
   const cks = D.rec.checks || [];
-  return `${cgCkPlanCard(c)}${cgAgreeCard(c)}${cgPulseCard(c)}${cgClientCheckins(c, 30)}${
+  return `${ckStatusCard(c)}${cgCkPlanCard(c)}${cgAgreeCard(c)}${cgPulseCard(c)}${cgClientCheckins(c, 30)}${
     D.own
       ? `<section class="card stack wide"><div class="between"><h2>Check-ins</h2><button class="btn sm ghost" data-act="coCheckin">${ic('plus')} Log one</button></div>${
           cks.length

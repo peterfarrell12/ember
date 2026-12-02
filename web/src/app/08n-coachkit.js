@@ -260,12 +260,13 @@ function cgPhysique(c) {
 
 /* ---------- the inbox: every client's check-ins in one place ---------- */
 function cgInboxCard() {
-  if (!coachingOn()) return '';
-  const rows = CG.inbox2 || [],
-    name = id => {
-      const l = CG.clients.find(x => x.id === id);
-      return l ? l.client_name || 'Client' : '';
-    };
+  const rows = ckInbox();
+  if (!coachingOn() && !rows.length) return '';
+  const name = id => {
+    if (ckSample({ link_id: id })) return (ckClient(id) || {}).name || '';
+    const l = CG.clients.find(x => x.id === id);
+    return l ? l.client_name || 'Client' : '';
+  };
   const toAnswer = rows.filter(k => ckWaits(k) && name(k.link_id)).slice(0, 8);
   // overdue: a check-in is set, its day has passed this week, and nothing has come in for the period
   const overdue = clientList()
@@ -286,7 +287,7 @@ function cgInboxCard() {
   return `<section class="card"><h2>Check-ins</h2>${toAnswer
     .map(
       k =>
-        `<button class="entry" data-act="cgInboxOpen" data-link="${k.link_id}" data-id="${k.id}"><span class="n">${esc(name(k.link_id))}</span><span class="k"><span class="pill gold">To answer</span></span><span class="s">${esc(ckLabel(k))}</span></button>`,
+        `<button class="entry" data-act="cgInboxOpen" data-link="${k.link_id}" data-id="${k.id}"><span class="n">${esc(name(k.link_id))}</span><span class="k">${ckSample(k) ? '<span class="pill">Sample</span> ' : ''}<span class="pill gold">To answer</span></span><span class="s">${esc(ckLabel(k))}</span></button>`,
     )
     .join('')}${overdue
     .map(
@@ -296,7 +297,7 @@ function cgInboxCard() {
     .join('')}</section>`;
 }
 A.cgInboxOpen = async ({ link, id }) => {
-  const c = clientList().find(x => x.link === link);
+  const c = ckClient(link);
   if (!c) return;
   A.coClient({ id: c.id });
   await cgCkLoad(c);

@@ -283,9 +283,10 @@ function fbCard(text) {
 /* ---------- review ---------- */
 const RVW = { q: [], targets: false };
 const rvQueue = () =>
-  (CG.inbox2 || [])
-    .filter(k => ckWaits(k) && clientList().some(c => c.link === k.link_id))
-    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+  ckInbox()
+    .filter(k => ckWaits(k) && ckClient(k.link_id))
+    // oldest first, and a real client's always before a sample's
+    .sort((a, b) => ckSample(a) - ckSample(b) || (a.created_at < b.created_at ? -1 : 1));
 const spark = vals => {
   const vs = vals.filter(v => v != null);
   if (vs.length < 2) return '';
@@ -325,7 +326,9 @@ function rvWeek(c, k) {
     from = k.week,
     to = addDays(from, 6),
     days = Array.from({ length: 7 }, (_, i) => addDays(from, i)),
-    wkRows = ((CG.wk || {})[c.link] || []).filter(w => w.week <= from).slice(-5),
+    wkRows = ckWeeks(c)
+      .filter(w => w.week <= from)
+      .slice(-5),
     now = (wkRows.find(w => w.week === from) || {}).data || {},
     was = (wkRows.filter(w => w.week < from).pop() || {}).data || {},
     part = (title, body, area) =>
@@ -408,12 +411,12 @@ function rvWeekBox(c, k) {
 function rvRedraw(cid) {
   const box = $('#rvW'),
     c = CKO && CKO.c === cid ? getClient(cid) : null,
-    k = c && ((CG.ck || {})[c.link] || []).find(x => x.id === CKO.id);
+    k = c && ckList(c).find(x => x.id === CKO.id);
   if (box && k) box.innerHTML = rvWeekBox(c, k);
 }
 function rvOpen(id) {
   const c = getClient(CC),
-    list = (c && (CG.ck || {})[c.link]) || [],
+    list = ckList(c),
     k = list.find(x => x.id === id);
   if (!k) return;
   const q = rvQueue(),
@@ -421,7 +424,7 @@ function rvOpen(id) {
     first = c.name.split(' ')[0],
     rec = CO.clients[c.id] || {},
     tg = rec.t || cvData(c).t || {};
-  CKO = { id, c: c.id, link: c.link };
+  CKO = { id, c: c.id, link: ckLink(c) };
   RVW.q = q;
   RVW.targets = false;
   const nav =
@@ -454,7 +457,7 @@ A.rvTargets = (_, el) => {
 };
 /* to another check-in in the queue: its client is opened underneath, so everything about them is to hand */
 async function rvTo(k) {
-  const c = clientList().find(x => x.link === k.link_id);
+  const c = ckClient(k.link_id);
   if (!c) return;
   closeSheet();
   if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });

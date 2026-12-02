@@ -98,20 +98,25 @@ const queueHidden = id => !!(CO.qs && CO.qs[id] && CO.qs[id] > today());
 function coQueue() {
   const out = [],
     cs = clientList().filter(c => !coArchived(c)),
-    byLink = Object.fromEntries(cs.filter(c => c.link).map(c => [c.link, c])),
+    byLink = Object.fromEntries(cs.filter(c => ckLink(c)).map(c => [ckLink(c), c])),
     add = q => !queueHidden(q.id) && out.push(q);
-  if (coachingOn()) {
-    // 1. check-ins waiting for an answer, oldest first
-    for (const k of (CG.inbox2 || []).filter(k => ckWaits(k) && byLink[k.link_id])) {
+  if (coachingOn() || ckInbox().length) {
+    // 1. check-ins waiting for an answer, oldest first (a sample client's are sample check-ins)
+    for (const k of ckInbox().filter(k => ckWaits(k) && byLink[k.link_id])) {
       const c = byLink[k.link_id],
         age = daysAgo(dkey(new Date(k.created_at))) || 0;
+      const sample = ckSample(k); // a sample check-in never comes before anything real
       add({
         id: 'ck:' + k.id,
-        pri: 100 + Math.min(age, 20),
+        pri: sample ? 5 : 100 + Math.min(age, 20),
         c,
-        tone: age >= 2 ? 'bad' : 'gold',
+        tone: sample ? '' : age >= 2 ? 'bad' : 'gold',
         what: ckLabel(k),
-        why: age ? 'Waiting ' + age + ' day' + (age === 1 ? '' : 's') + ' for your reply' : 'Came in today',
+        why: sample
+          ? 'A sample check-in, to try the review on'
+          : age
+            ? 'Waiting ' + age + ' day' + (age === 1 ? '' : 's') + ' for your reply'
+            : 'Came in today',
         go: 'Review',
         act: `data-act="cgInboxOpen" data-link="${k.link_id}" data-id="${k.id}"`,
       });

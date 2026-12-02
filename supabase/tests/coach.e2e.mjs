@@ -492,13 +492,13 @@ try {
       // it shows in the coach's inbox on the Clients screen, and opens from there
       await closeSheets(a);
       await a.reload();
-      await a.waitForSelector('[data-act="cgInboxOpen"]', { timeout: 20000 });
+      await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
         /To do[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\| Review/,
       );
       await shot(a, "coach-clients-inbox", true);
-      await a.click('[data-act="cgInboxOpen"]');
+      await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
       await shot(a, "coach-checkin-read", true);
       const got = await text(a, ".sheet >> nth=-1");
@@ -1418,10 +1418,10 @@ try {
 
       // the coach: the consultation is in the inbox to answer; the self check-in is not something to answer
       await a.reload();
-      await a.waitForSelector('[data-act="cgInboxOpen"]', { timeout: 20000 });
+      await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(await text(a, "#main"), /To do[\s\S]*Dee \| Consultation[^|]*\| Review/);
-      assert.equal(await a.locator('.q-main[data-act="cgInboxOpen"]').count(), 1);
-      await a.click('[data-act="cgInboxOpen"]');
+      assert.equal(await a.locator('.q-main[data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
+      await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
       assert.match(await text(a, ".sheet >> nth=-1"), /Dee: Consultation[\s\S]*What do you want to achieve, and by when\? \| Lose 5 kg by the summer[\s\S]*Where will you train\? \| A gym, Outdoors[\s\S]*No answer/);
       await closeSheets(a);
@@ -1813,8 +1813,8 @@ try {
       await clear(d);
       // the coach: the review leaves out what was not asked, shows the photo, and sends targets with the reply
       await a.reload();
-      await a.waitForSelector('.q-main[data-act="cgInboxOpen"]', { timeout: 20000 });
-      await a.click('.q-main[data-act="cgInboxOpen"]');
+      await a.waitForSelector('.q-main[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
+      await a.click('.q-main[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
       await a.waitForSelector(".rv-w .pht img", { timeout: 15000 });
       const rv = await text(a, ".sheet >> nth=-1");

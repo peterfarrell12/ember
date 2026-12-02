@@ -1,0 +1,156 @@
+// The coach's workspace on sample clients, in a real browser, as someone with an account sees it (the guided
+// first run already behind): check-ins in action, and where each client stands with theirs.
+//   node web/test/browser/desk.e2e.mjs  (after a build)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const web = fileURLToPath(new URL('../..', import.meta.url));
+const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
+
+const server = spawn('python3', ['-m', 'http.server', '8792'], { cwd: path.join(web, 'dist'), stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const APP = 'http://127.0.0.1:8792/index.html#today';
+const results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    results.push(['ok  ', name]);
+  } catch (e) {
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 4)
+          .join(' | '),
+    ]);
+  }
+};
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
+const errs = [];
+/* a person with a diary, past the first run, switched to the coach view with its sample clients */
+const coach = async (width, height = 900) => {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  await ctx.addInitScript(() => {
+    localStorage.setItem('ember:device-only', '1');
+    localStorage.setItem('ember:guided', '1');
+  });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(APP);
+  await pg.waitForSelector('#hcCard');
+  await pg.fill('#hcD', '12');
+  await pg.fill('#hcM', '6');
+  await pg.fill('#hcY', '1990');
+  await pg.click('#hcCard .btn');
+  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.click('#chipYou');
+  await pg.click('[data-act="modeGo"][data-m="coach"]');
+  await pg.waitForTimeout(600);
+  if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
+  return pg;
+};
+const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
+
+try {
+  const pg = await coach(1280);
+
+  await step('the clients table says where each client stands with their check-in', async () => {
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.waitForSelector('#cdBody tr');
+    assert.match(await pg.innerText('#cdHead'), /Check-in/);
+    const t = await pg.innerText('#cdBody');
+    assert.match(t, /Aoife Brennan[\s\S]*To answer\s+Sent /);
+    assert.match(t, /Niamh Kilroy[\s\S]*Late\s+Last /);
+    // sorted by it, the ones to answer come first
+    await pg.click('[data-act="cdSort"][data-k="ck"]');
+    const first = await pg.innerText('#cdBody tr >> nth=0');
+    assert.match(first, /To answer/);
+    await shot(pg, 'desk-clients');
+  });
+
+  await step('the side bar counts what is waiting, and the Check-ins page lists it, marked Sample', async () => {
+    const n = +(await pg.innerText('.sb-i[data-tab="inbox"] .sb-n'));
+    assert.ok(n >= 2, n + ' waiting');
+    await pg.click('.sb-i[data-tab="inbox"]');
+    await pg.waitForSelector('[data-act="cgInboxOpen"]');
+    await shot(pg, 'desk-inbox');
+    assert.equal(await pg.locator('[data-act="cgInboxOpen"]').count(), n);
+    assert.match(await text(pg, '#main'), /Aoife Brennan \| Sample To answer \| Weekly check-in, week of/);
+  });
+
+  await step('a check-in opens in the review screen: their answers, their week beside them, and a reply', async () => {
+    await pg.click('[data-act="cgInboxOpen"]:has-text("Aoife Brennan")');
+    await pg.waitForSelector('#ckReply');
+    const t = await text(pg, '.sheet >> nth=-1');
+    assert.match(t, /Aoife: Weekly check-in, week of[\s\S]*1 of \d to answer/);
+    assert.match(
+      t,
+      /Their answers[\s\S]*How did the week go, 1 to 5\? \| 5[\s\S]*What went well\? \| Two records\. Food felt easy this week\.[\s\S]*Last time: Protein up most days/i,
+    );
+    assert.match(t, /Their week,[\s\S]*As sent with the check-in/i);
+    assert.match(t, /Your reply[\s\S]*Send, and open the next/i);
+    await shot(pg, 'desk-review');
+  });
+
+  await step('a reply to a sample is kept on the device, sent to nobody, and the next one opens', async () => {
+    await pg.fill('#ckReply', 'Great week Aoife. Add 5 kg to the sleds on Monday.');
+    await pg.click('#ckSend');
+    await pg.waitForSelector('.toast:has-text("This is a sample client, so nothing was sent")');
+    // the next in the queue is open now, for someone else
+    await pg.waitForFunction(() => {
+      const h = document.querySelector('.scrim.rvw h3');
+      return h && !/^Aoife/.test(h.textContent);
+    });
+    await pg.keyboard.press('Escape');
+    await pg.keyboard.press('Escape');
+    await pg.click('.sb-i[data-tab="clients"]');
+    assert.match(await pg.innerText('#cdBody'), /Aoife Brennan[\s\S]*Answered\s+You replied today, next Sun/);
+  });
+
+  await step(
+    "on the client's own page: where they stand, every check-in and form so far, and the reply that was written",
+    async () => {
+      await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+      await pg.click('[data-act="ccTab"][data-t="ck"]');
+      await pg.waitForSelector('#ckStat');
+      assert.match(
+        await text(pg, '#ckStat'),
+        /Check-in \| Answered \| Nothing is waiting\.[\s\S]*3 check-ins so far, 3 answered by you[\s\S]*These check-ins are invented, like the client/i,
+      );
+      assert.match(
+        await text(pg, '#ckForms'),
+        /Check-ins and forms \| Sample[\s\S]*Weekly check-in, week of[\s\S]*Consultation/i,
+      );
+      await pg.click('#ckForms [data-act="cgCkOpen"] >> nth=0');
+      await pg.waitForSelector('#ckReply');
+      assert.equal(await pg.inputValue('#ckReply'), 'Great week Aoife. Add 5 kg to the sleds on Monday.');
+      await pg.keyboard.press('Escape');
+      // one who went quiet: late, with a way to reach them
+      await pg.click('.sheet-h [data-act="close"]');
+      await pg.click('[data-act="coClient"][data-id="s2"] >> nth=0');
+      await pg.click('[data-act="ccTab"][data-t="ck"]');
+      assert.match(
+        await text(pg, '#ckStat'),
+        /Check-in \| Late \| Nothing has come in for this period\.[\s\S]*Message them/i,
+      );
+    },
+  );
+
+  await step('no errors on the page', async () => assert.deepEqual(errs, []));
+} finally {
+  await browser.close();
+  server.kill();
+}
+for (const [s, n] of results) console.log(s, n);
+const failed = results.filter(r => r[0] === 'FAIL').length;
+console.log(`\n${results.length - failed} of ${results.length} steps passed`);
+process.exit(failed ? 1 : 0);

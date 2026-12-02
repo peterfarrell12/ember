@@ -121,7 +121,7 @@ test('sharing nothing sends a name, a streak and messages, and no health figure 
   assert.deepEqual(c.view.days['2026-11-24'], { date: '2026-11-24' });
   assert.deepEqual(c.view.train, {});
   assert.deepEqual(c.view.progs, {});
-  const text = JSON.stringify(c);
+  const text = JSON.stringify({ ...c, v: 0 }); // the time it was made is a long number, which can hold any digits by chance
   for (const never of ['2100', '64.2', 'Porridge', 'Legs', '"ready"', 'Knee', 'goalKg', '"age"', 'Reach 62'])
     assert.equal(text.includes(never), false, never + ' was sent');
   assert.equal(c.msgs.length, 1, 'what the client wrote to the coach is always sent');

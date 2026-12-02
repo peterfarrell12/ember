@@ -13,7 +13,7 @@ matchMedia(CO_WIDE).addEventListener('change', () => {
 });
 // search, filter, tag, the column sorted by, whether it is the board, and the clients ticked
 const CD = { q: '', f: 'all', tag: '', s: '', up: false, board: false, view: '', sel: new Set() };
-const cdToAnswer = () => (CG.inbox2 || []).filter(k => ckWaits(k)).length;
+const cdToAnswer = () => ckInbox().filter(k => ckWaits(k)).length;
 const cdUnread = () =>
   clientList()
     .filter(c => c.kind !== 'me')
@@ -28,12 +28,12 @@ function coSidebar() {
       `<button class="sb-i" data-act="tab" data-tab="${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
     tool = (act, icon, label) => `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
-    due = coachingOn() ? cdToAnswer() : 0;
+    due = cdToAnswer();
   return `<button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}
-    ${coachingOn() ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
+    ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
     ${item('library', 'book', 'Library')}
     ${item('feed', 'pulse', 'Activity')}
@@ -70,7 +70,7 @@ function coDashboard() {
   const cs = clientList().filter(c => !coArchived(c)),
     flagged = cs.filter(c => alertsFor(c.st).length),
     ad = cs.map(c => adher(c.st)).filter(v => v != null),
-    due = coachingOn() ? cdToAnswer() : 0,
+    due = cdToAnswer(),
     paying = PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length,
     sv = coachingOn() ? coService() : null,
     stat = (v, l, tab) =>
@@ -106,6 +106,17 @@ function coDashboard() {
 /* the columns a coach can choose from; Client is always there */
 const CD_COLS = {
   tags: ['Tags', null, c => tagPills(c) || '<span class="muted">–</span>'],
+  // where they stand with their check-in: the ones to answer sort first
+  ck: [
+    'Check-in',
+    x => (s => (s ? -s.sort : null))(ckStatus(x.c)),
+    c => {
+      const s = ckStatus(c);
+      return s
+        ? `<span class="pill ${s.tone}">${s.label}</span>${s.sub ? `<span class="tiny muted" style="display:block">${esc(s.sub)}</span>` : ''}`
+        : '<span class="muted">–</span>';
+    },
+  ],
   prog: [
     'Programme',
     x => (x.c.st.progN || '').toLowerCase() || null,
@@ -153,17 +164,6 @@ const CD_COLS = {
     x => (x.c.st.upd ? -daysAgo(x.c.st.upd) : null),
     (c, st) => (st.upd ? `<span class="small">${niceDate(st.upd)}</span>` : '<span class="muted">–</span>'),
   ],
-  ck: [
-    'Last check-in',
-    x => cdLastCk(x.c) || null,
-    c => {
-      const w = cdLastCk(c),
-        wait = c.link && (CG.inbox2 || []).some(k => k.link_id === c.link && ckWaits(k));
-      return w
-        ? `<span class="small">Week of ${wkDate(w)}</span>${wait ? '<span class="pill gold" style="margin-left:6px">To answer</span>' : ''}`
-        : '<span class="muted">–</span>';
-    },
-  ],
   msg: [
     'Last message',
     x => (t => (t.length ? t[t.length - 1].ts : null))(threadOf(x.c)),
@@ -205,7 +205,7 @@ const CD_COLS = {
         : '<span class="muted small">On track</span>',
   ],
 };
-const CD_DEFAULT = ['prog', 'sess', 'food', 'kg', 'look'];
+const CD_DEFAULT = ['prog', 'ck', 'sess', 'food', 'kg', 'look'];
 const cdCols = () =>
   (CO.cols && CO.cols.length ? CO.cols : CD_DEFAULT).filter(
     k => CD_COLS[k] && (k !== 'pay' || (PAY.srv && PAY.srv.set_up)),
@@ -509,7 +509,7 @@ function coDeskView() {
   if (S.tab !== 'msgs') mxStop();
   return S.tab === 'clients'
     ? coClientsDesk()
-    : S.tab === 'inbox' && coachingOn()
+    : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
       ? coInboxDesk()
       : S.tab === 'msgs'
         ? coMessagesDesk()
