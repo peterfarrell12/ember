@@ -1868,7 +1868,12 @@ try {
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 0);
       await a.click('#coQueue .q-row:has-text("Dee") button.btn[data-act="ruleDo"]');
       await until("the coach's own words in Dee's conversation", async () => (await sent("Welcome aboard, Dee. Log one thing today.")) === 1);
-      await a.waitForFunction(() => !document.querySelector('#coQueue .q-row [data-act="ruleDo"][data-key*="u:"]') || true);
+      // the app has finished with it: the row has left the queue
+      await a.waitForFunction(
+        () => ![...document.querySelectorAll("#coQueue .q-row")].some((r) => /Dee/.test(r.textContent) && r.querySelector('[data-act="ruleDo"]')),
+        null,
+        { timeout: 15000 },
+      );
       // it does not fire a second time for the same client, and the record says what happened
       await a.reload();
       await a.waitForSelector("#coQueue", { timeout: 20000 });

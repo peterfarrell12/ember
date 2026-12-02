@@ -342,6 +342,11 @@ function ruleMark(key, did, p) {
   CO.ruleLog = [{ ts: Date.now(), n: RULE_KINDS[p.r.when].n, c: p.c.name, did }].concat(CO.ruleLog || []).slice(0, 40);
   saveCO();
 }
+/* true from the moment the page starts to close or reload: a request cut off then has an unknown outcome */
+let LEAVING = false;
+addEventListener('beforeunload', () => (LEAVING = true));
+addEventListener('pagehide', () => (LEAVING = true));
+addEventListener('pageshow', () => (LEAVING = false));
 /* send what a rule prepared: the coach's own words, in the client's own conversation */
 async function ruleSend(p) {
   const c = p.c;
@@ -349,6 +354,9 @@ async function ruleSend(p) {
   ruleMark(p.key, 'sent', p);
   if (c.kind === 'live' && c.link && coachingOn()) {
     if (!(await cgSendMsg(c.link, p.text))) {
+      // the page was closed or reloaded with the message on its way: it may well have arrived, so the occasion
+      // stays done. Opening it again here could send the same message twice.
+      if (LEAVING) return false;
       // it did not go: the occasion is open again, and the record does not claim otherwise
       delete CO.ruleDone[p.key];
       CO.ruleLog = (CO.ruleLog || []).slice(1);
