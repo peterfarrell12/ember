@@ -365,6 +365,21 @@ try {
     await shot(pg, 'desk-settings');
   });
 
+  await step('Habits: each habit with its practise days, the week and the run, marked Sample', async () => {
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="habits"]');
+    await pg.waitForSelector('#cvHab');
+    const t = await text(pg, '#cvHab');
+    assert.match(t, /Habits \| Sample/);
+    assert.match(t, /Hit your protein target \| \d+ in a row \| Every day · until/);
+    assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · ongoing/);
+    assert.match(t, /practise days this week · [\w ]+ days? in a row · best \d+/);
+    assert.match(t, /You see counts and runs of days, not which days/);
+    await shot(pg, 'desk-habits');
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

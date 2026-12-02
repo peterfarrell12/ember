@@ -87,6 +87,15 @@ function coSettings() {
     );
     out.push(
       setCard(
+        'setHabits',
+        'Habits',
+        setRow('Saved habits', `<b>${(CO.hlib || []).length}</b>`),
+        setBtn('coHabitLib', 'Saved habits', 'check'),
+        "Set a client's habits from their page, under Habits. Save one there to use it with others.",
+      ),
+    );
+    out.push(
+      setCard(
         'setAI',
         'Ember AI',
         setRow(

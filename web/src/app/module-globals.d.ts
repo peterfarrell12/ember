@@ -23,6 +23,7 @@ import * as m20 from './health.js';
 import * as m21 from './whoop.js';
 import * as m22 from './strava.js';
 import * as m23 from './pay.js';
+import * as m24 from './habits.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -170,4 +171,26 @@ declare global {
   const incomeWords: typeof m23.incomeWords;
   const stillPaying: typeof m23.stillPaying;
   const payApi: typeof m23.payApi;
+  const addKey: typeof m24.addKey;
+  const weekdayOf: typeof m24.weekdayOf;
+  const DAY_SHORT: typeof m24.DAY_SHORT;
+  const LENGTHS: typeof m24.LENGTHS;
+  const MILESTONES: typeof m24.MILESTONES;
+  const isMilestone: typeof m24.isMilestone;
+  const isBig: typeof m24.isBig;
+  const WIN_RUNS: typeof m24.WIN_RUNS;
+  const runWords: typeof m24.runWords;
+  const cleanHabit: typeof m24.cleanHabit;
+  const isDue: typeof m24.isDue;
+  const daysLabel: typeof m24.daysLabel;
+  const endOf: typeof m24.endOf;
+  const runOf: typeof m24.runOf;
+  const bestRun: typeof m24.bestRun;
+  const missedOf: typeof m24.missedOf;
+  const countBetween: typeof m24.countBetween;
+  const isOver: typeof m24.isOver;
+  const perHabit: typeof m24.perHabit;
+  const putIn: typeof m24.putIn;
+  const endIn: typeof m24.endIn;
+  const markDone: typeof m24.markDone;
 }

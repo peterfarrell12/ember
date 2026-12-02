@@ -750,6 +750,7 @@ function commitDay(d, opts = {}) {
   obFirstUse(d);
   if (opts.onHist) opts.onHist();
   checkTasks(d);
+  checkHabits(d);
   checkQuests(d);
   checkBoss();
   checkAch();

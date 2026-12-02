@@ -150,7 +150,7 @@ const plusDays = (key, n) => {
  * One week of a person's own data as a handful of averages, cut to what they share. Written by the client's
  * app for their coach, so a coach's phases and trends have history without the diary ever being read.
  * @param {{ week: string, hist: Record<string, any>, wts: { d: string, kg: number }[], sess: { d: string, kind?: string }[], planned?: number,
- *   habits?: { done: number, of: number } }} own
+ *   habits?: { done: number, of: number, per?: any[] } }} own
  *   week is the Monday; planned is how many sessions the programme asks for in a week; habits is how many of
  *   the coach's habits were ticked out of how many there were to tick (sent whatever is shared, like tasks)
  * @param {Partial<Record<'food' | 'training' | 'weight' | 'recovery', boolean>>} share
@@ -183,6 +183,17 @@ export function weekSummary(own, share) {
   }
   // habits the coach set: how many were ticked, never which days or anything else from the diary
   if (own.habits && own.habits.of > 0) out.hab = { done: Math.min(own.habits.done, own.habits.of), of: own.habits.of };
+  // and for each habit: counts and runs of days, never the dates (perHabit in habits.js)
+  const per = ((own.habits && own.habits.per) || [])
+    .filter(x => x && x.id)
+    .slice(0, 20)
+    .map(x => {
+      const n = v => Math.max(0, Math.min(999, Math.round(+v || 0))),
+        o = { id: String(x.id).slice(0, 40), d: n(x.d), o: n(x.o), r: n(x.r), b: n(x.b), m: n(x.m) };
+      if (x.of) Object.assign(o, { t: n(x.t), of: n(x.of) });
+      return o;
+    });
+  if (per.length) out.hab = { ...(out.hab || { done: 0, of: 0 }), per };
   return out;
 }
 

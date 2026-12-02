@@ -93,23 +93,36 @@ try {
     assert.match(await text(pg, '#myGoals'), /Reached today/i);
   });
 
-  await step('habits of your own are on Today: a plain one ticks, one Ember measures ticks itself', async () => {
-    await pg.click('[data-act="myHabitsEdit"]');
-    await pg.click('[data-act="myHabitAdd"] >> nth=0');
-    await pg.evaluate(() => (document.querySelector('#mhT').value += '\nWalk after dinner'));
-    await pg.click('[data-act="myHabitsSave"]');
+  await step('habits of your own are on To do today: a plain one ticks, one Ember measures ticks itself', async () => {
+    await pg.click('[data-act="myHabitsEdit"] >> nth=0');
+    await pg.click('[data-act="hbNew"][data-n="Hit your protein target"]');
+    await pg.click('[data-act="hbDone"]');
+    await pg.click('.btn[data-act="hbNew"]');
+    await pg.fill('#hfN', 'Walk after dinner');
+    await pg.click('[data-act="hbDays"][data-v="wk"]');
+    await pg.click('[data-act="hbDays"][data-v="all"]');
+    await pg.click('#hfL [data-w="2"]');
+    await pg.click('[data-act="hbDone"]');
+    assert.match(await text(pg, '#hbBody'), /Walk after dinner \| Every day · until/);
+    await pg.click('[data-act="hbSave"]');
     await pg.click('.tabs [data-tab="today"]');
-    await pg.waitForSelector('#myHabits');
-    const card = await text(pg, '#myHabits');
+    await pg.waitForSelector('#todo');
+    const card = await text(pg, '#todo');
+    assert.match(card, /To do today/);
     assert.match(card, /Hit your protein target \| Ticks itself/);
     assert.match(card, /Walk after dinner/);
-    await pg.click('#myHabits .chk >> nth=1');
+    assert.doesNotMatch(card, /coach/i, 'nothing about a coach when there is none');
+    await pg.click('#todo .todo-r:has-text("Walk after dinner")');
     await award(pg);
-    await pg.waitForSelector('#myHabits .chk[aria-pressed="true"]');
-    await pg.click('#myHabits .chk >> nth=0');
+    // done, it folds under the count of what is done
+    await pg.waitForSelector('#todo .todo-done .todo-r[aria-pressed="true"]:has-text("Walk after dinner")', {
+      state: 'attached',
+    });
+    assert.match(await text(pg, '#todo .todo-done summary'), /1 done/);
+    await pg.click('#todo .todo-r:has-text("Hit your protein target")');
     assert.equal(
-      await pg.locator('#myHabits .chk[aria-pressed="true"]').count(),
-      1,
+      await pg.locator('#todo .todo-r[aria-pressed="true"]:has-text("Hit your protein target")').count(),
+      0,
       'the measured one is not ticked by hand',
     );
   });

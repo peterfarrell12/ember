@@ -8605,3 +8605,61 @@ u.cal-fd.over {
 .xl-ch .chip-b {
   flex: none;
 }
+
+/* ---- To do today: one list, habits first (08wh-habits.js) ---- */
+#todo .todo-r {
+  width: 100%;
+  min-height: 44px;
+}
+#todo .todo-r small {
+  display: block;
+  font-weight: 400;
+  font-size: 12.5px;
+  margin-top: 1px;
+}
+#todo .todo-r > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  flex: none;
+}
+#todo .todo-done > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  list-style: none;
+}
+#todo .todo-done > summary::-webkit-details-marker {
+  display: none;
+}
+#todo .todo-done[open] > summary {
+  margin-bottom: 4px;
+}
+#todo .todo-done .todo-r .grow {
+  color: var(--muted);
+}
+#todo .todo-fin {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.cv-hab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.cv-hab:first-of-type {
+  border-top: 0;
+}
+#hbBody .chip-b[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+#hbBody .chip-b {
+  min-width: 52px;
+}

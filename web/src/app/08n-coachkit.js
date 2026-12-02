@@ -22,14 +22,15 @@ async function cgWeeksSend() {
     api = await cgApi(),
     days = await cgRecentDays(),
     hb = (P.co && P.co.habits) || {},
-    hs = hb.list || [],
+    hs = coachHabits(),
     hbFrom = hb.v ? dkey(new Date(hb.v)) : ''; // only days since the coach set them count
   for (const week of [addDays(ckWeek(), -7), ckWeek()]) {
     // habits: ticks out of the habits there were to tick on the days of that week so far
     const dates = Array.from({ length: 7 }, (x, i) => addDays(week, i)).filter(d => d <= today() && d >= hbFrom),
       habits = {
-        done: dates.reduce((n, d) => n + hs.filter(h => habitDone(h, days[d])).length, 0),
-        of: hs.length * dates.length,
+        done: dates.reduce((n, d) => n + hs.filter(h => isDue(h, d) && habitDone(h, days[d])).length, 0),
+        of: dates.reduce((n, d) => n + hs.filter(h => isDue(h, d)).length, 0),
+        per: perHabit(hs, week, P.hbd || {}, today(), hbHeld),
       };
     const data = weekSummary(
         { week, hist: P.hist, wts: P.wts, sess: TR.sess, planned: p ? p.days.length : 0, habits },
@@ -581,6 +582,7 @@ function cgStepsCard(c) {
 }
 let LK = '';
 A.coList = ({ k }) => {
+  if (k === 'habits') return A.coHabits();
   const c = getClient(CC),
     cur = (CO.clients[c.id] || {})[k] || [],
     L = LISTS[k];
@@ -795,33 +797,6 @@ document.addEventListener('keydown', e => {
     el.click();
   }
 });
-function habitsCard() {
-  const hs = coached() && P.co && P.co.habits && P.co.habits.list;
-  if (!hs || !hs.length) return '';
-  const d = day(),
-    done = d.hb || {},
-    wk = Array.from({ length: 7 }, (x, i) => S.days[addDays(ckWeek(), i)]).filter(Boolean);
-  return `<section class="card stack"><div class="between"><h2>Habits</h2><span class="muted small">from ${esc(CG.coach.coach_name)}</span></div><p class="tiny muted" style="margin-top:-6px">Your coach sees how many you tick each week, not which days.</p>${hs
-    .map(h => {
-      const n = wk.filter(x => habitDone(h, x)).length,
-        on = habitDone(h, d);
-      return `<button class="chk" data-act="habitTick" data-id="${h.id}" aria-pressed="${on ? 'true' : 'false'}"><span class="tb">${on && h.auto && !done[h.id] ? ic('check') : ''}</span><span>${esc(h.n)}<small class="muted" style="display:block;font-weight:400">${h.why ? esc(h.why) + ' · ' : ''}${h.auto ? 'Ticks itself · ' : ''}${n} day${n === 1 ? '' : 's'} this week</small></span></button>`;
-    })
-    .join('')}</section>`;
-}
-A.habitTick = async ({ id }) => {
-  const d = await loadDay(S.date),
-    h = (((P.co || {}).habits || {}).list || []).find(x => x.id === id);
-  if (h && h.auto && !(d.hb || {})[id])
-    return toast(habitDone(h, d) ? 'Done already: this one ticks itself.' : 'This one ticks itself when you do it.');
-  d.hb = { ...(d.hb || {}) };
-  if (d.hb[id]) delete d.hb[id];
-  else d.hb[id] = 1;
-  commitDay(d);
-  if (CG.recent) CG.recent[d.date] = d;
-  clearTimeout(CG.wkLater);
-  CG.wkLater = setTimeout(cgWeeksSend, 4000); // the week's count, once the ticking has stopped
-};
 A.suppTick = async ({ id }) => {
   const d = await loadDay(today());
   d.sp = { ...(d.sp || {}) };
@@ -935,7 +910,7 @@ function coachSpaceHtml() {
   }
   if (co.habits && co.habits.list && co.habits.list.length)
     out.push(
-      `<div class="grp">Habits</div><p class="small muted">${co.habits.list.length} from ${who}. Tick them on Today.</p>`,
+      `<div class="grp">Habits</div><p class="small muted">${co.habits.list.length} from ${who}. Tick them on To do today, on the days you practise them.</p>`,
     );
   if (co.supps && co.supps.list && co.supps.list.length) {
     const sp = day().sp || {};
