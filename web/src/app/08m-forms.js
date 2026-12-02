@@ -676,7 +676,7 @@ const ckLabel = k =>
         ? 'Agreement, signed ' + inDate(dkey(new Date(k.created_at)))
         : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
 function cgClientCheckins(c, n = 6) {
-  const sample = c.kind === 'sample' && guided();
+  const sample = c.kind === 'sample';
   if (!sample && (c.kind !== 'live' || !c.link)) return '';
   const list = sample ? sampleCheckins(c) : (CG.ck || {})[c.link];
   if (list === undefined) {
