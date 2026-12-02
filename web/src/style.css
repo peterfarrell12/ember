@@ -9698,3 +9698,10 @@ svg.way {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
+
+/* the calendar's figures on a client's page: five across when there are five (what the coach set is the fifth) */
+@media (min-width: 1000px) {
+  body.cow .scrim.pg #ccBody > .stat4.cal-st {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
