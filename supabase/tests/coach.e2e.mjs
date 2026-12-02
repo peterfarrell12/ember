@@ -92,8 +92,9 @@ async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
     options: { redirectTo: APP },
   });
   if (link.error) throw link.error;
+  // no service worker: it would stand between the page and the test's stand-in for the automations function
   const pg = await (
-    await browser.newContext({ viewport: { width: 390, height: 844 } })
+    await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" })
   ).newPage();
   pg.on("pageerror", (e) => errs.push(tag + ": " + String(e)));
   await pg.goto(link.data.properties.action_link);
