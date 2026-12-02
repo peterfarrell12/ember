@@ -369,7 +369,7 @@ function msgFab() {
       !LENS &&
       !DEMO &&
       !(AS && AS.ov),
-    n = on ? myUnread() : 0,
+    n = on ? myUnread() + grcUnread() : 0,
     mic = $('#asFab');
   b.classList.toggle('hide', !on);
   // the coach's own photo, when they have added one, in place of the chat icon
@@ -381,6 +381,8 @@ function msgFab() {
   if (($('#main') || {}).scrollTop < 40) b.classList.remove('tuck');
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);
+  // with groups joined, the button opens a list of the conversations: the coach first, then each group
+  b.dataset.act = on && grcJoined().length ? 'msgHub' : 'chat';
   b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
   const badge = $('#msgFabN');
   badge.classList.toggle('hide', !n);
