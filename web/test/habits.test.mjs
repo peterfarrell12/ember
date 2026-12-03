@@ -160,7 +160,7 @@ test('a habit keeps its kind, and only what that kind needs', () => {
   assert.equal(a.u, 'glasses');
   assert.equal(a.tod, 'am');
   assert.equal(H.cleanHabit({ id: 'a', n: 'x', k: 'amt', amt: 0 }).k, undefined);
-  const w = H.cleanHabit({ id: 'w', n: 'Gym', k: 'wk', x: 3, days: [0, 1] });
+  const w = H.cleanHabit({ id: 'w', n: 'Gym', k: 'wk', x: 3 });
   assert.equal(w.x, 3);
   assert.deepEqual(w.days, []);
   assert.equal(H.cleanHabit({ id: 'v', n: 'No phone in bed', k: 'avoid' }).k, 'avoid');
@@ -282,4 +282,36 @@ test('the coach is sent freezes used, weekly and built as marks, never dates', (
   assert.equal(per[1].w, 1);
   assert.deepEqual([per[1].d, per[1].o, per[1].r], [2, 2, 1]);
   assert.ok(!JSON.stringify(per).includes('2026-'));
+});
+
+/* ---- times a week on chosen days (coach habits, December 2026) ---- */
+test('times a week can be held to chosen days', () => {
+  const h = H.cleanHabit({ id: 'f', n: 'Walk', k: 'wk', x: 2, days: [0, 2, 4], from: '2026-11-02' });
+  assert.equal(h.k, 'wk');
+  assert.deepEqual(h.days, [0, 2, 4]);
+  assert.equal(H.whenLabel(h), '2 times a week, on Mon, Wed or Fri');
+  assert.equal(H.isDue(h, '2026-11-03'), false); // a Tuesday is not one of its days
+  // a tick on a day that is not one of its days does not count towards the week
+  assert.equal(H.weekCount(h, ['2026-11-02', '2026-11-03'], '2026-11-04'), 1);
+  assert.equal(H.weekMet(h, ['2026-11-02', '2026-11-06'], '2026-11-06'), true);
+  assert.deepEqual(H.oftenOf(h), { x: 2, days: [0, 2, 4] });
+  const wd = H.cleanHabit({ id: 'g', n: 'Gym', k: 'wk', x: 3, days: [0, 1, 2, 3, 4] });
+  assert.equal(H.whenLabel(wd), '3 times a week, on weekdays');
+});
+
+test('as many times a week as there are days is simply those days', () => {
+  const h = H.cleanHabit({ id: 's', n: 'Stretch', k: 'wk', x: 3, days: [0, 2, 4] });
+  assert.equal(h.k, undefined);
+  assert.deepEqual(h.days, [0, 2, 4]);
+  assert.equal(H.whenLabel(h), 'Mon, Wed, Fri');
+  assert.deepEqual(H.oftenOf(h), { x: 3, days: [0, 2, 4] });
+  const every = H.cleanHabit({ id: 'e', n: 'Walk', k: 'wk', x: 7 });
+  assert.equal(every.k, undefined);
+  assert.equal(H.whenLabel(every), 'Every day');
+  assert.deepEqual(H.oftenOf(every), { x: 7, days: [] });
+});
+
+test('a habit keeps the saved habit it was set from', () => {
+  assert.equal(H.cleanHabit({ id: 'a', n: 'Walk', lib: 'L123' }).lib, 'L123');
+  assert.equal(H.cleanHabit({ id: 'a', n: 'Walk' }).lib, undefined);
 });

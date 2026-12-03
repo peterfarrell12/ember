@@ -94,6 +94,9 @@ async function calEdDraw() {
       D.live && c.link
         ? `<button class="cal-kind" data-act="coEv" data-date="${ed.d}"><span class="cal-ic">${ic('clock')}</span><span class="grow"><b>A call or event</b><small class="muted">Offered first; it goes in only if they accept</small></span></button>`
         : '',
+      D.live && c.link
+        ? `<button class="cal-kind" data-act="hbFromDay" data-date="${ed.d}"><span class="cal-ic">${ic('flame')}</span><span class="grow"><b>A habit, from this day</b><small class="muted">From your habits, on the days and times a week you choose</small></span></button>`
+        : '',
       D.live && c.link && typeof A.pkgStartFor === 'function'
         ? `<button class="cal-kind" data-act="pkgStartFor" data-date="${ed.d}" data-c="${esc(c.link)}"><span class="cal-ic">${ic('star')}</span><span class="grow"><b>A package, from this day</b><small class="muted">Lessons, habits and forms on the days it sets</small></span></button>`
         : '',

@@ -337,16 +337,20 @@ function renderCal() {
   const cells = keys
     .map(k => {
       const items = planFor(k),
+        hb = calHabits(k),
         h = P.hist[k],
         out = mon >= 0 && pdate(k).getMonth() !== mon;
       return `<button class="cd ${k === tk ? 'now' : ''} ${k === sel ? 'sel' : ''} ${out ? 'out' : ''}" data-act="calSel" data-date="${k}" aria-label="${longDate(k)}${items.length ? ': ' + esc(items.map(i => i.t + (i.done ? ', done' : i.missed ? ', missed' : '')).join('; ')) : ''}"><b class="tn">${pdate(k).getDate()}</b><span class="cm">${items
         .slice(0, 3)
         .map(it => `<i class="${it.type} ${it.done ? 'done' : it.missed ? 'miss' : it.skipped ? 'skip' : ''}"></i>`)
-        .join('')}</span>${h && h.n ? `<u class="${h.zn ? 'zn' : ''}"></u>` : ''}</button>`;
+        .join(
+          '',
+        )}${hb ? `<i class="hab ${hb.done ? 'done' : ''}"></i>` : ''}</span>${h && h.n ? `<u class="${h.zn ? 'zn' : ''}"></u>` : ''}</button>`;
     })
     .join('');
   /* the selected day */
   const items = planFor(sel),
+    hbSel = calHabits(sel),
     h = P.hist[sel],
     w = P.wts.find(x => x.d === sel);
   const row = it => {
@@ -384,9 +388,9 @@ function renderCal() {
       : '';
   b.innerHTML = `<div class="between"><h2 class="sec-h" style="font-size:20px">${title}</h2><div class="row" style="gap:6px"><button class="icon-btn solid" data-act="calNav" data-n="-1" aria-label="Earlier">${ic('chev-l')}</button><button class="icon-btn solid" data-act="calNav" data-n="1" aria-label="Later">${ic('chev-r')}</button></div></div>
     <div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="calgrid">${cells}</div>
-      <div class="row tiny muted" style="gap:12px;margin-top:10px;flex-wrap:wrap"><span class="row cm" style="gap:5px;height:auto"><i class="train done"></i>Training</span><span class="row cm" style="gap:5px;height:auto"><i class="rehab done"></i>Rehab</span><span class="row cm" style="gap:5px;height:auto"><i class="ev done"></i>Your events</span><span class="row cm" style="gap:5px;height:auto"><i class="train"></i>Planned</span><span class="row" style="gap:5px"><u class="lg"></u>Food logged</span></div></div>
+      <div class="row tiny muted" style="gap:12px;margin-top:10px;flex-wrap:wrap"><span class="row cm" style="gap:5px;height:auto"><i class="train done"></i>Training</span><span class="row cm" style="gap:5px;height:auto"><i class="rehab done"></i>Rehab</span><span class="row cm" style="gap:5px;height:auto"><i class="ev done"></i>Your events</span><span class="row cm" style="gap:5px;height:auto"><i class="train"></i>Planned</span>${guided() && allHabits().length ? `<span class="row cm" style="gap:5px;height:auto"><i class="hab done"></i>Habits</span>` : ''}<span class="row" style="gap:5px"><u class="lg"></u>Food logged</span></div></div>
     <section class="card"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2><div class="row" style="gap:6px">${sel !== tk ? `<button class="btn sm ghost" data-act="calToday">Today</button>` : ''}<button class="btn sm" data-act="calEv" data-date="${sel}">${ic('plus')} Add</button></div></div>
-      <div style="margin-top:8px">${items.map(row).join('') || `<p class="empty">Nothing planned${sel < tk ? ' or logged' : ''}.</p>`}</div>
+      <div style="margin-top:8px">${items.map(row).join('')}${hbSel ? `<div class="ag ${hbSel.done ? 'done' : ''}"><span class="tm tn"></span><span class="ag-i hab">${ic(hbSel.done ? 'check' : 'flame')}</span><button class="grow ag-t" data-act="hbDayOpen" data-date="${sel}"><b>${esc(hbSel.t)}</b><small>${esc(hbSel.sub)}</small></button></div>` : ''}${items.length || hbSel ? '' : `<p class="empty">Nothing planned${sel < tk ? ' or logged' : ''}.</p>`}</div>
       ${facts ? `<p class="small muted" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">${facts.charAt(0).toUpperCase() + facts.slice(1)}.</p>` : ''}
       ${sel <= tk ? `<button class="link" data-act="goDate" data-date="${sel}" style="margin-top:10px">Open this day's diary</button>` : ''}</section>
     ${calPattern()}`;
@@ -587,8 +591,12 @@ function planView() {
     for (let i = 0; i < 7; i++) {
       const k = addDays(ws, i),
         items = planFor(k).filter(it => !it.skipped),
+        hb = calHabits(k),
         dn = `<span class="pd ${k === tk ? 'now' : ''}"><b>${WD[i]}</b><span class="tn">${pdate(k).getDate()}</span></span>`;
+      if (hb)
+        rows += `<button class="pr hab ${hb.done ? 'done' : ''}" data-act="hbDayOpen" data-date="${k}">${dn}<span class="pr-i">${ic(hb.done ? 'check' : 'flame')}</span><span class="grow" style="min-width:0"><b class="ell">${esc(hb.t)}</b><small class="ell">${esc(hb.sub)}</small></span>${ic('chev-r')}</button>`;
       if (!items.length) {
+        if (hb) continue;
         rows += `<button class="pr rest" data-act="calEv" data-date="${k}">${dn}<span class="grow">${k < tk ? 'Nothing logged' : 'Rest day'}</span>${k >= tk ? ic('plus') : ''}</button>`;
         continue;
       }
@@ -610,7 +618,7 @@ function planView() {
                   : it.type === 'rehab'
                     ? 'pulse'
                     : 'dumbbell';
-        rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done && !it.no ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
+        rows += `<button class="pr ${it.type} ${it.done ? 'done' : it.missed ? 'miss' : ''}" data-act="calItem" data-date="${k}" data-i="${j}">${j || hb ? '<span class="pd"></span>' : dn}<span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${k === tk && !it.done && !it.no ? `<span class="pill gold">Today</span>` : ''}${ic('chev-r')}</button>`;
       });
     }
     out += `<div class="pwk"><div class="between"><h2>${w === 0 ? 'This week' : w === 1 ? 'Next week' : w === -1 ? 'Last week' : pdate(ws).getDate() + ' ' + MONTHS[pdate(ws).getMonth()].slice(0, 3) + ' to ' + pdate(addDays(ws, 6)).getDate() + ' ' + MONTHS[pdate(addDays(ws, 6)).getMonth()].slice(0, 3)}</h2><span class="muted small">${n} session${n === 1 ? '' : 's'}${mins ? ', about ' + mins + ' min' : ''}</span></div><div class="card" style="padding:2px 14px">${rows}</div></div>`;

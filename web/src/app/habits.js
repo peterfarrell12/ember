@@ -10,8 +10,9 @@
      auto, v  the kinds that tick themselves (habitKind in 08t-depth.js)
      k     the kind, when it is more than a tick: 'amt' an amount to reach in the day (amt, u its unit, step
            what one tap adds), 'avoid' something to keep away from (a tick means the day was kept), 'wk' a
-           number of times a week (x), on whichever days suit
+           number of times a week (x), on whichever of its days suit (days empty: any day of the week)
      tod   when in the day it belongs: 'am', 'pm' or 'eve'
+     lib   the coach's saved habit it was set from, so the coach can see who has it
      off   on hold since this date; gaps the holds there have been, as [from, to] pairs
    The days a habit was done are kept as a list of dates for each habit, on the person's own device and
    account. A coach is sent counts worked out from them (perHabit), never the dates. */
@@ -79,6 +80,7 @@ export function cleanHabit(h) {
   if (h.src) out.src = String(h.src).slice(0, 60);
   if (h.auto) out.auto = String(h.auto);
   if (h.v) out.v = Number(h.v) || 0;
+  if (h.lib) out.lib = String(h.lib).slice(0, 24);
   if (KINDS.includes(h.k) && !out.auto) {
     if (h.k === 'amt') {
       const amt = Math.round((+h.amt || 0) * 10) / 10;
@@ -91,9 +93,13 @@ export function cleanHabit(h) {
         out.step = Math.min(amt, Math.max(0.1, Math.round((+h.step || 1) * 10) / 10));
       }
     } else if (h.k === 'wk') {
-      out.k = 'wk';
-      out.x = Math.min(6, Math.max(1, Math.round(+h.x || 3)));
-      out.days = [];
+      // times a week on chosen days: as many times as there are days is simply those days
+      const x = Math.min(7, Math.max(1, Math.round(+h.x || 3))),
+        open = days.length || 7;
+      if (x < open) {
+        out.k = 'wk';
+        out.x = x;
+      }
     } else out.k = 'avoid';
   }
   if (TODS.some(t => t[0] === h.tod)) out.tod = h.tod;
@@ -130,7 +136,19 @@ export function holdSet(h, on, today) {
 }
 
 /** How a habit's days read: "3 times a week", "Every day", "Weekdays", "Mon, Wed, Fri". */
-export const whenLabel = h => (isWk(h) ? h.x + (h.x === 1 ? ' time a week' : ' times a week') : daysLabel(h.days));
+export const whenLabel = h =>
+  isWk(h) ? h.x + (h.x === 1 ? ' time a week' : ' times a week') + onDays(h.days) : daysLabel(h.days);
+/** ", on weekdays", ", on Mon, Wed or Fri"; nothing when any day will do */
+function onDays(days) {
+  const ds = days || [],
+    l = daysLabel(ds);
+  if (!ds.length || ds.length === 7) return '';
+  if (l === 'Weekdays' || l === 'Weekends') return ', on ' + l.toLowerCase();
+  const n = ds.map(d => DAY_SHORT[d]);
+  return ', on ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] : n[0]);
+}
+/** How often a habit is asked, as the coach and the form put it: { x times a week, days }. */
+export const oftenOf = h => ({ x: isWk(h) ? h.x : (h.days || []).length || 7, days: h.days || [] });
 
 /** "Every day", "Weekdays", "Weekends" or "Mon, Wed, Fri". */
 export function daysLabel(days) {

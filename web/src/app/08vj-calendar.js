@@ -113,6 +113,7 @@ function calDay(c, D, k, ctx) {
     });
   if (ctx.ckDay != null && wdOf(k) === ctx.ckDay && k > tk)
     out.push({ kind: 'ck', icon: 'edit', label: 'Check-in due', sub: 'Their answers arrive with the week’s figures' });
+  out.push(...hbCalDay(c, D, k)); // the habits set for them (08wi-habitdesk.js)
   out.push(...cvPkgDay(c, k)); // the steps of a package on the day
   out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day
   const ph = ctx.phases.find(p => p.to === k);
@@ -199,7 +200,7 @@ function calPage(c, D) {
       ? ''
       : `${view === 'w' && canEdit && ctx.items.some(x => x.d >= weekStart(sel) && x.d < addDays(weekStart(sel), 7)) ? `<button class="btn sm ghost" data-act="calCopyWk" data-w="${weekStart(sel)}">${ic('copy')} Copy this week</button>` : ''}${(view === 'm' ? mon !== tk.slice(0, 7) : weekStart(sel) !== weekStart(tk)) ? `<button class="btn sm ghost" data-act="${view === 'm' ? 'cvCalNav' : 'calWk'}" data-n="0">Today</button>` : ''}<button class="icon-btn solid" data-act="${view === 'm' ? 'cvCalNav' : 'calWk'}" data-n="-1" aria-label="Earlier">${ic('chev-l')}</button><button class="icon-btn solid" data-act="${view === 'm' ? 'cvCalNav' : 'calWk'}" data-n="1" aria-label="Later">${ic('chev-r')}</button>`
   }</div></div>`;
-  const legend = `<div class="row tiny muted cal-lg"><span class="cal-ch train done"><i></i>Trained</span><span class="cal-ch train"><i></i>Planned</span><span class="cal-ch miss"><i></i>Missed</span><span class="cal-ch rehab done"><i></i>Rehab</span><span class="cal-ch ev done"><i></i>Call or event</span><span class="cal-ch ck done"><i></i>Check-in</span>${canEdit || ctx.items.length ? `<span class="cal-ch co done"><i>${ic('check')}</i>${D.me ? 'From your coach' : 'Set by you'}, done</span><span class="cal-ch co missed"><i>${ic('x')}</i>Not done</span>` : ''}<span class="row" style="gap:5px"><u class="cal-fd in"></u>Food logged</span></div>`;
+  const legend = `<div class="row tiny muted cal-lg"><span class="cal-ch train done"><i></i>Trained</span><span class="cal-ch train"><i></i>Planned</span><span class="cal-ch miss"><i></i>Missed</span><span class="cal-ch rehab done"><i></i>Rehab</span><span class="cal-ch ev done"><i></i>Call or event</span><span class="cal-ch ck done"><i></i>Check-in</span>${!D.me && (c.kind === 'sample' || cgLinked(c)) ? '<span class="cal-ch hab"><i></i>Habits</span>' : ''}${canEdit || ctx.items.length ? `<span class="cal-ch co done"><i>${ic('check')}</i>${D.me ? 'From your coach' : 'Set by you'}, done</span><span class="cal-ch co missed"><i>${ic('x')}</i>Not done</span>` : ''}<span class="row" style="gap:5px"><u class="cal-fd in"></u>Food logged</span></div>`;
   /* one day in full: used under the month, and for each day of the week */
   const dayFull = (k, compact) => {
     const items = calDay(c, D, k, ctx),
