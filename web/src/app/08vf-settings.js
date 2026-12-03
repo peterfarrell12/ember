@@ -58,7 +58,7 @@ function coSettings() {
               setRow('Your colour', `<i class="set-sw" style="background:${esc(page.brand || '#0f3d2e')}"></i>`)
           : `<p class="small muted">A short page people reach from a link, in your bio for example. They read it and apply; you choose who to take on.</p>`,
         setBtn('cgPage', page ? 'Edit your page' : 'Set up your page', 'flag') +
-          (page ? setBtn('cgPageCopy', 'Copy your link', 'copy') : ''),
+          (page ? setBtn('cgPageCopy', 'Copy your link', 'copy') + setBtn('csShare', 'Share it', 'send') : ''),
       ),
     );
     out.push(
@@ -89,7 +89,7 @@ function coSettings() {
             'New check-ins send themselves',
             (() => {
               const k = ckSendOf(CO.ckSend);
-              return `<b>${k.auto.on ? 'At ' + k.tm + (k.late.on ? ', reminder after ' + k.late.n + ' day' + (k.late.n === 1 ? '' : 's') : '') : 'Off'}</b>`;
+              return `<b>${k.auto.on ? CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm + (k.late.on ? ', reminder after ' + k.late.n + ' day' + (k.late.n === 1 ? '' : 's') : '') : 'Off'}</b>`;
             })(),
           ),
         setBtn('cfForms', 'Your forms', 'pen') +

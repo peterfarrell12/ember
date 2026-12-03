@@ -191,9 +191,10 @@ async function cgWelcome(api, linked) {
       }
       if (st.ck) {
         const { fid, ...form } = await pick('checkin');
-        const send = ckSendOf(CO.ckSend); // it sends itself, as the coach last chose
-        await api.assign(l.id, 'checkin', { form, wd: 4, every: 1, ...send });
-        rec().ck = { ...form, fid, wd: 4, every: 1, ...send };
+        const send = ckSendOf(CO.ckSend), // it sends itself, as the coach last chose
+          wd = ckNewDay(CO.ckSend);
+        await api.assign(l.id, 'checkin', { form, wd, every: 1, ...send });
+        rec().ck = { ...form, fid, wd, every: 1, ...send };
       }
       await cgShareKit(api, l.id);
       await pkgWelcome(api, l.id); // a package that starts for each new client
@@ -740,13 +741,18 @@ I.cgQuiet = () =>
   cgAutoSave({ from: clamp(r0(num($('#cgQf').value)), 0, 23), to: clamp(r0(num($('#cgQt').value)), 0, 23) });
 
 /* ---------- the coach: invitations ---------- */
-const cgInviteLink = code => location.origin + location.pathname + '#coach=' + code;
+// the website's address even inside the phone app, where location.origin is the app's own
+const cgInviteLink = code => siteBase() + '#coach=' + code;
 A.cgInvite = () => {
   if (!coachingOn()) return toast('Sign in to invite a client.');
   if (!canAddClient(PAY.plan)) return A.payPlanFull();
   openSheet(
     `${sh('Invite a client')}<div class="sheet-b"><p class="small">They get a link or a code, sign in to Ember (it is free), and choose what you can see. You see nothing until they accept.</p>
-    <label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label>
+    ${
+      P.coachName
+        ? `<p class="small muted" id="ciFrom">From <b>${esc(P.coachName)}</b>. <button class="link" data-act="cgInviteName">Change</button></p><label class="f hide" id="ciMeF">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName)}" autocomplete="name"></label>`
+        : `<label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="" autocomplete="name"></label>`
+    }
     <label class="f">Their name<input class="inp" id="ciName" maxlength="40" placeholder="So you know whose invitation it is" autocomplete="off"></label>
     <label class="f">Their email, if you have it<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none"></label>
     <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type. Ember does not email them for you yet, so tell them to sign up.</p><div id="ciOut"></div></div>
@@ -770,8 +776,12 @@ A.cgInviteGo = async () => {
     }
     await cgLoad(true);
     render(); // the invitation shows on the Clients screen behind this sheet
+    const msg = inviteMessage(name, me, cgInviteLink(inv.code));
     $('#ciOut').innerHTML =
-      `<div class="card stack" style="margin-top:10px"><div class="tiny muted">Their code</div><div class="sq-code">${esc(inv.code)}</div><button class="btn" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('copy')} Copy the invite link</button><p class="tiny muted">Send it however you like. It works once.</p></div>`;
+      `<div class="card stack" style="margin-top:10px"><div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
+      <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${navigator.share ? `<button class="btn ember" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ember" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
+      <div id="ciQr"></div><p class="tiny muted">Send it however you like: WhatsApp, a text or an email. It works once.</p></div>`;
     go.textContent = 'Make another';
     go.disabled = false;
     $('#ciName').value = '';
@@ -782,6 +792,28 @@ A.cgInviteGo = async () => {
   }
 };
 A.cgInviteCopy = ({ code }) => copyText(cgInviteLink(code), 'Link copied. Send it to your client.');
+A.cgInviteName = () => {
+  $('#ciMeF').classList.remove('hide');
+  $('#ciFrom').classList.add('hide');
+  $('#ciMe').focus();
+};
+/* the ready message, through the phone's own share sheet (WhatsApp, a text, an email), or copied on a computer */
+A.cgInviteShare = async ({ code, name }) => {
+  const text = inviteMessage(name, P.coachName, cgInviteLink(code));
+  try {
+    await navigator.share({ text });
+  } catch (e) {
+    if (e && e.name !== 'AbortError') copyText(text, 'Message copied. Paste it to your client.');
+  }
+};
+A.cgInviteCopyMsg = ({ code, name }) =>
+  copyText(inviteMessage(name, P.coachName, cgInviteLink(code)), 'Message copied. Paste it to your client.');
+/* for a client standing in front of the coach: they scan it with their phone's camera */
+A.cgInviteQr = async ({ code }) => {
+  const box = $('#ciQr');
+  if (!box) return;
+  box.innerHTML = `<div class="qr-box">${await qrSvg(cgInviteLink(code))}<p class="tiny muted">They point their phone's camera at it.</p></div>`;
+};
 A.cgInviteCancel = async ({ id }) => {
   try {
     await (await cgApi()).end(id);
@@ -867,7 +899,7 @@ function cgLeaveLens(o) {
    A coach publishes a short page under an address they choose. Someone with the link signs in, reads it and
    applies with a note. If the coach accepts, the applicant gets the invitation in their app and chooses what
    to share, exactly as with a code. The page's colour also marks the coach's name in their clients' apps. */
-const cgPageLink = slug => location.origin + location.pathname + '#c=' + slug;
+const cgPageLink = slug => siteBase() + '#c=' + slug;
 A.cgPage = () => {
   const p = CG.page || {
     slug: '',
@@ -982,7 +1014,7 @@ A.cgPageSave = async () => {
       CO.welcomed = CO.welcomed || {};
       for (const l of CG.clients) if (l.client_id) CO.welcomed[l.id] = 1;
     }
-    CO.starter = { msg: hello, ck, consult };
+    CO.starter = { ...(CO.starter || {}), msg: hello, ck, consult };
     saveCO();
     // the colour and name travel to every client with what the coach sets
     for (const l of CG.clients.filter(x => x.client_id && x.status !== 'invited'))

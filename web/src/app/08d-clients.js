@@ -242,6 +242,7 @@ let CC = null,
 /* a wide screen in coach view: the list stays on the left and whatever is opened shows on the right */
 const deskWide = () => document.body.classList.contains('desk') && matchMedia('(min-width: 1000px)').matches;
 A.coClient = ({ id }) => {
+  csSampleSeen(id); // opening a Sample client counts as looking round (Get set up)
   if (CC !== id) {
     CT = 'over';
     cvReset();

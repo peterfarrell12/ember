@@ -24,6 +24,7 @@ const payCanBuy = () => !isNative();
 const payApiNow = async () => payApi(await supabaseClient(), Store.uid);
 const PAY_WHY = {
   not_set_up: 'Card payments are not switched on for Ember yet.',
+  connect_off: 'Taking payments from clients in Ember is coming later.',
   not_ready: 'Finish setting up Stripe first, under Library, Payments.',
   not_found: 'That is no longer there. Close this and look again.',
   not_allowed: 'That can no longer be changed here.',
@@ -119,6 +120,8 @@ function payKitTile() {
   // hidden until Ember's own Stripe account exists, like any feature that is waiting for its switch
   if (!payHere() || !PAY.srv || !PAY.srv.set_up) return '';
   const paying = PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length;
+  if (PAY.srv.connect === false && !PAY.srv.connected)
+    return `<button class="act" data-act="payHome" style="width:100%">${ic('card')}<span>Payments<small>Your Ember plan</small></span></button>`;
   return `<button class="act" data-act="payHome" style="width:100%">${ic('card')}<span>Payments<small>${PAY.acct && PAY.acct.ready ? (paying ? paying + ' client' + (paying === 1 ? '' : 's') + ' paying' : 'Ready to take payments') : 'Get paid by card'}</small></span></button>`;
 }
 function payHomeHtml() {
@@ -130,6 +133,11 @@ function payHomeHtml() {
     out.push(
       `<div class="banner">${ic('label')}<span>Card payments are not switched on for Ember yet. Nothing here can be used until they are.</span></div>`,
     );
+  else if (s.connect === false && !s.connected)
+    // Connect is off (the owner's decision, December 2026): say so plainly rather than offer a button that fails
+    out.push(`<section class="card stack" id="payLater"><h2>Payments from your clients</h2>
+      <p class="small">Taking payment from your clients inside Ember is coming later. For now, bill your clients the way you do today.</p>
+      <p class="tiny muted">Your own Ember plan is below.</p></section>`);
   else if (!s.connected)
     out.push(`<section class="card stack"><h2>Get paid by card</h2>
       <p class="small">Your clients pay you directly. The money goes to a Stripe account of your own and from there to your bank. Ember never holds it. ${cut} Stripe, the payment company, charges its own fee on each payment.</p>
@@ -143,7 +151,7 @@ function payHomeHtml() {
     out.push(`<section class="card stack"><div class="between"><h2>Stripe</h2><span class="pill good">Ready</span></div>
       <p class="small muted">Payments go to your own Stripe account. ${cut} Payouts, receipts and refunds are in your Stripe dashboard.</p>
       <a class="link" href="https://dashboard.stripe.com/" target="_blank" rel="noopener" style="align-self:flex-start">Open my Stripe dashboard</a></section>`);
-  if (s.set_up && (s.ready || PAY.offers.length)) {
+  if (s.set_up && s.connect !== false && (s.ready || PAY.offers.length)) {
     out.push(
       `<div class="grp">What you sell</div><section class="card stack" id="payOffers">${
         PAY.offers
@@ -174,9 +182,19 @@ const payRedraw = () => {
   const m = $('#payMineBody');
   if (m) m.innerHTML = payMineHtml();
   const pp = $('#payPlanBody');
-  if (pp)
-    pp.innerHTML =
-      coachPlanHtml(true) || `<p class="empty">Plans are not switched on yet. Everything is free for now.</p>`;
+  if (pp) {
+    // the sheet that says why a plan is needed keeps its reason above the plans
+    const why = $('#payFullWhy'),
+      plans = coachPlanHtml(true);
+    if (why)
+      pp.innerHTML =
+        why.outerHTML +
+        (plans ||
+          (payCanBuy()
+            ? `<div class="banner" id="payNoPlans">${ic('label')}<span>The plans could not be loaded. Check your connection and try again.</span></div><button class="btn ghost" data-act="payPlanAgain">Try again</button>`
+            : ''));
+    else pp.innerHTML = plans || `<p class="empty">Plans are not switched on yet. Everything is free for now.</p>`;
+  }
   if ($('#csBody')) coachSpaceRedraw();
 };
 const paySay = text => {
@@ -474,6 +492,8 @@ const planPrice = pr =>
   money(pr.amount, pr.currency) +
   ' a month' +
   (pr.vat === 'added' ? ' plus VAT' : pr.vat === 'included' ? ', VAT included' : '');
+/* The plan to suggest, from how many clients the coach said they have in the first run (CO.about.size). */
+const planSuggested = () => (CO.about && suggestTier(CO.about.size)) || '';
 function coachPlanHtml(inSheet) {
   if (!planIsOn()) return '';
   const p = PAY.plan,
@@ -491,20 +511,21 @@ function coachPlanHtml(inSheet) {
           .map(t => {
             const pr = prices[t],
               here = mine && mine.tier === t,
-              lim = PLANS[t].clients;
+              lim = PLANS[t].clients,
+              sug = !mine && planSuggested() === t;
             const btn = here
               ? `<span class="pill good">Your plan</span>`
               : movable
                 ? `<button class="btn sm ghost" data-act="payChange" data-tier="${t}">Move to ${PLANS[t].name}</button>`
-                : `<button class="btn sm" data-act="paySub" data-product="coach" data-tier="${t}">${trial ? days + ' days free' : 'Choose'}</button>`;
-            return `<div class="pay-row" id="plan-${t}"><div class="grow" style="min-width:0"><b>${PLANS[t].name}</b><small>${lim == null ? 'No client limit' : 'Up to ' + lim + ' clients'} · ${esc(planPrice(pr))}</small></div><div class="pay-acts">${btn}</div></div>`;
+                : `<button class="btn sm${sug ? ' ember' : ''}" data-act="paySub" data-product="coach" data-tier="${t}">${trial ? days + ' days free' : 'Choose'}</button>`;
+            return `<div class="pay-row${sug ? ' sug' : ''}" id="plan-${t}"><div class="grow" style="min-width:0"><b>${PLANS[t].name}</b>${sug ? ' <span class="pill gold">Suggested</span>' : ''}<small>${lim == null ? 'No client limit' : 'Up to ' + lim + ' clients'} · ${esc(planPrice(pr))}</small></div><div class="pay-acts">${btn}</div></div>`;
           })
           .join('')
       : '';
   const notes = [];
   if (options && !paying && trial)
     notes.push(
-      `${days} days free, then paid monthly by card. Your card is taken at the start and nothing is charged before the trial ends. Stop whenever you like, from this screen.`,
+      `Free until ${payDay(Date.now() + days * 864e5)}, then paid monthly by card. Your card is taken now and nothing is charged before then. Stop whenever you like, from Settings.`,
     );
   if (options && movable)
     notes.push(
@@ -531,15 +552,28 @@ A.payPlanFull = () => {
   const p = PAY.plan || {},
     c = p.coach || {},
     name = c.tier && PLANS[c.tier] ? PLANS[c.tier].name : '';
+  // Inside the phone apps nothing is sold and no link leads to a payment page (Apple's rule): one neutral line,
+  // and the way back to the Sample clients, rather than a sheet with nothing in it
+  if (!payCanBuy() && !c.live)
+    return void openSheet(
+      `${sh('Inviting clients')}<div class="sheet-b" id="payPlanBody"><p class="small" id="payFullWhy">${c.tier ? 'Your coach plan needs attention before you can invite anyone new. You can still read everything and message your clients.' : 'Inviting clients opens once your coach plan is active. Your plan is managed on the Ember website.'}</p><p class="small muted">Meanwhile, the clients marked Sample show how everything works.</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Close</button></div>`,
+      true,
+    );
   const why = c.live
     ? `Your ${name} plan is for up to ${c.limit} client${c.limit === 1 ? '' : 's'}, and you have ${c.used}, counting invitations not yet accepted. Nobody is removed. Cancel an invitation you no longer need, or move to a bigger plan.`
     : c.tier
       ? 'Your Ember plan needs paying before you can invite anyone new. You can still read everything and message your clients.'
       : 'Choose a plan to invite real clients. Sample clients are free to try at any time.';
+  const plans = coachPlanHtml(true);
   openSheet(
-    `${sh(c.live ? 'Your plan is full' : 'Choose a plan')}<div class="sheet-b" id="payPlanBody"><p class="small" id="payFullWhy">${esc(why)}</p>${coachPlanHtml(true)}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Close</button></div>`,
+    `${sh(c.live ? 'Your plan is full' : 'Choose a plan')}<div class="sheet-b" id="payPlanBody"><p class="small" id="payFullWhy">${esc(why)}</p>${plans || `<div class="banner" id="payNoPlans">${ic('label')}<span>The plans could not be loaded. Check your connection and try again.</span></div><button class="btn ghost" data-act="payPlanAgain">Try again</button>`}</div><div class="sheet-f stack"><button class="btn ghost" data-act="close">${c.live ? 'Close' : 'Not yet: keep looking round with the Sample clients'}</button></div>`,
     true,
   );
+  if (!plans) payRefresh();
+};
+A.payPlanAgain = async () => {
+  await payRefresh();
+  if (!coachPlanHtml(true)) toast('Still could not load the plans. Try again in a minute.');
 };
 A.payChange = async ({ tier }) => {
   try {
