@@ -296,7 +296,8 @@ function wgInput() {
 let wgDue = true, // collect before the first hand-over, and again each time the app comes back to the front
   wgBusy = false;
 async function wgDrain() {
-  const acts = await widgetsDrain();
+  const { acts, link } = await widgetsDrain();
+  if (link) wgGo(link); // a control in Control Centre asked for a screen
   if (!acts.length) return;
   const days = {};
   let fast = false;

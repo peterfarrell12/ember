@@ -438,15 +438,19 @@ export async function widgetsPut(snap) {
   }
 }
 
-/** Take what was tapped on the widgets since the app was last open. The phone forgets them once they are taken. */
+/**
+ * Take what was tapped on the widgets since the app was last open, and where a control in Control Centre
+ * asked the app to open, if one did. The phone forgets both once they are taken.
+ * @returns {Promise<{ acts: ReturnType<typeof cleanActions>, link: ReturnType<typeof widgetLink> }>}
+ */
 export async function widgetsDrain() {
-  if (!widgetsOn()) return [];
+  if (!widgetsOn()) return { acts: [], link: null };
   try {
     const { w } = await plugin();
     const r = await /** @type {any} */ (w).drain();
-    return cleanActions(JSON.parse((r && r.json) || '[]'));
+    return { acts: cleanActions(JSON.parse((r && r.json) || '[]')), link: widgetLink((r && r.link) || '') };
   } catch (e) {
-    return [];
+    return { acts: [], link: null };
   }
 }
 

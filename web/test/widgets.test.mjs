@@ -287,5 +287,5 @@ test('the live session: the exercise in hand, the set, and the rest while one is
 test('in a browser the bridge does nothing', async () => {
   assert.equal(widgetsOn(), false);
   assert.equal(await widgetsPut(widgetSnapshot(client(), NOW)), 'unavailable');
-  assert.deepEqual(await widgetsDrain(), []);
+  assert.deepEqual(await widgetsDrain(), { acts: [], link: null });
 });
