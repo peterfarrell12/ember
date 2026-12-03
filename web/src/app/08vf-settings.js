@@ -555,11 +555,16 @@ function coSetAcct() {
 }
 
 /* ---------- saving ---------- */
-STV.setName = async el => {
+/* one save of the name at a time, in the order they were made, so a quick change back is not overtaken */
+let stNameQ = Promise.resolve();
+STV.setName = el => {
   const name = (el.value || '').trim().slice(0, 40);
   if (!name) return toast('Add your name.');
   stDone('setName');
-  if (name === (P.coachName || '')) return;
+  stNameQ = stNameQ.then(() => stNameSave(name)).catch(() => {});
+};
+async function stNameSave(name) {
+  if (name === (P.coachName || '') && (!coachingOn() || !CG.page || CG.page.name === name)) return;
   P.coachName = name;
   saveProfile();
   // a coach with a page: the name on it, and beside it in each client's app, follows
@@ -571,7 +576,7 @@ STV.setName = async el => {
     }
   }
   stOk('stName');
-};
+}
 STV.setBrand = async el => {
   if (!CG.page || !/^#[0-9a-f]{6}$/i.test(el.value)) return;
   try {

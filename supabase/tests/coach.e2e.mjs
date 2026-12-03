@@ -2566,9 +2566,10 @@ try {
         const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
         return !!data[0] && data[0].name === "Coach Ann B";
       });
+      await a.waitForSelector("#stName .st-ok");
       await a.fill("#setName", was);
       await a.press("#setName", "Enter");
-      await until("the name put back", async () => {
+      await until("the name put back to " + JSON.stringify(was), async () => {
         const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
         return !!data[0] && data[0].name === was;
       });
