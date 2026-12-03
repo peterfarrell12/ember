@@ -14,6 +14,9 @@
 /** How an amount was reached. */
 export const PHOTO_HOW = ['count', 'mound', 'mix', 'trace', 'pack', 'depth'];
 
+/** What the food stands on or in. Depth can only measure what stands on something flat. */
+export const PHOTO_ON = ['plate', 'board', 'table', 'bowl', 'pan', 'glass', 'pack', 'hand'];
+
 const str = (/** @type {unknown} */ x, /** @type {number} */ n) => (typeof x === 'string' ? x.trim().slice(0, n) : '');
 const fin = (/** @type {unknown} */ x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 
@@ -40,7 +43,7 @@ export function photoBox(b) {
  * What Ember AI said about one thing in a photo, beyond the food and its grams: cleaned, with anything
  * unexpected dropped.
  * @param {any} it one item of the reply
- * @returns {{ state: '' | 'raw' | 'cooked', how: string, count: number | null, alt: string, box: number[] | null, ml: number | null }}
+ * @returns {{ state: '' | 'raw' | 'cooked', how: string, count: number | null, alt: string, box: number[] | null, ml: number | null, on: string, gml: number | null }}
  */
 export function photoInfo(it) {
   const o = it && typeof it === 'object' ? it : {};
@@ -52,6 +55,7 @@ export function photoInfo(it) {
   if (!how) how = o.label || o.packaged ? 'pack' : 'mound';
   const name = str(o.name, 80).toLowerCase();
   const alt = str(o.alt, 80);
+  const g = fin(o.gml);
   return {
     state,
     how,
@@ -59,6 +63,8 @@ export function photoInfo(it) {
     alt: alt && alt.toLowerCase() !== name ? alt : '',
     box: photoBox(o.box),
     ml: null,
+    on: PHOTO_ON.includes(o.on) ? o.on : '',
+    gml: g != null && g >= 0.03 && g <= 2.5 ? g : null,
   };
 }
 

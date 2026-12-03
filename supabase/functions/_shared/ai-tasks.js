@@ -88,7 +88,9 @@ In a photo, every part of a dish you can see counts as named. For a photo each o
  "how": how you reached the grams: "count" for things you counted, "mound" for a heap, pile or piece sized by eye, "mix" for one ingredient of a mixed dish, "trace" for a garnish or a few leaves, "pack" for a packaged product or printed figures,
  "count": the number you counted when "how" is "count", else null,
  "alt": if you are not sure what the food is, the name of the most likely other food it could be, written as a second "name"; "" when you are sure,
- "box": where it is in the first photo, as [left, top, right, bottom], each a fraction of the picture from 0 to 1.`,
+ "box": where it is in the first photo, as [left, top, right, bottom], each a fraction of the picture from 0 to 1, drawn tightly round this food alone,
+ "on": what it stands on or in: "plate", "board", "table", "bowl", "pan", "glass", "pack" or "hand",
+ "gml": your estimate of how many grams one millilitre of this food weighs as it sits there, air gaps included (boiled rice about 0.75, salad leaves about 0.15, mince about 0.9).`,
   },
   read_label: {
     tier: "default",

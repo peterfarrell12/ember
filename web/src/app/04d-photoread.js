@@ -144,3 +144,49 @@ function photoShape(file) {
     im.src = url;
   });
 }
+
+/* ---------- measuring with the phone's depth sensor (an iPhone with LiDAR) ----------
+   The camera is depthcam.js and the sums are depthmeasure.js. Here: asking the phone once whether it can, the
+   measuring camera's button on the Meal photo sheet, and putting what was measured onto the items. The depth
+   map is used here on the phone and is not kept or sent. */
+depthCamReady();
+
+A.photoDepth = async () => {
+  const r = await depthCamTake();
+  if (!PH || !$('#phThumbs')) return;
+  if (r.status === 'ok') {
+    PH.files = [r.file].concat(PH.files.filter(f => f !== PH.depthFile)).slice(0, 3);
+    PH.depthFile = r.file;
+    PH.depth = r.depth;
+    onPhotos([]);
+  } else if (r.status === 'ordinary') $('#filePhoto').click();
+  else if (r.status === 'denied')
+    toast('Ember is not allowed to use the camera. Allow it in Settings, or choose a photo instead.');
+  else if (r.status !== 'cancelled') toast('The camera could not measure this time. Take an ordinary photo instead.');
+};
+
+/* Put the measured amounts onto a photo's items. Returns 'measured' when at least one amount was measured,
+   the reason in words when the picture could not be measured at all, or '' when there was nothing to measure. */
+function photoMeasure(items, sent) {
+  const blank = { how: '', box: null, on: '', gml: null };
+  const groups = depthRegions(items.map(it => it.ph || blank));
+  if (!groups.length) return '';
+  const r = measure(
+    depthUnpack(sent),
+    groups.map(g => g.map(i => items[i].ph.box)),
+  );
+  if (!r.ok) return depthWhy(r.why);
+  const got = depthGrams(
+    items.map(it => ({ grams: it.g, gml: it.ph ? it.ph.gml : null })),
+    groups,
+    r.items,
+  );
+  got.forEach((v, i) => {
+    const it = items[i];
+    it.ph.eye = it.g; // what it looked like, kept beside what was measured
+    it.g = v.grams;
+    it.ph.how = 'depth';
+    it.ph.ml = v.ml;
+  });
+  return got.size ? 'measured' : '';
+}

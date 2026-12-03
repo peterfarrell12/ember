@@ -1701,11 +1701,13 @@ A.photo = () => {
         ? 'Photo logging needs Ember AI, which is not available in this view.'
         : 'Still connecting. Try again in a moment.',
     );
-  PH = { files: [], meal: ADD ? ADD.meal : mealNow() };
-  openSheet(`${sh('Meal photo')}<div class="sheet-b"><button class="btn ghost" data-act="photoPick">${ic('camera')} Take or choose photos</button><div class="thumbs" id="phThumbs"></div>
+  PH = { files: [], meal: ADD ? ADD.meal : mealNow(), depth: null, depthFile: null };
+  const deep = depthCamOn();
+  openSheet(`${sh('Meal photo')}<div class="sheet-b">${deep ? `<button class="btn" data-act="photoDepth">${ic('camera')} Measure with the camera</button><p class="small muted" id="phDeep">This iPhone can measure the food as well as photograph it. Hold it above the plate. The measuring happens on your phone.</p>` : ''}<button class="btn ghost" data-act="photoPick">${ic('camera')} Take or choose photos</button><div class="thumbs" id="phThumbs"></div>
     <label class="f">Anything Ember AI should know, optional<input class="inp" id="phNote" placeholder="I ate half. Cooked in butter. Large plate." autocomplete="off"></label>
     <p class="small muted">Up to three photos. A second angle helps with portions. A photo of the pack or the shelf ticket works too: printed calories are used as they are.</p></div><div class="sheet-f"><button class="btn ember" data-act="photoGo" id="phGo" disabled>${ic('spark')} Work it out</button></div>`);
-  $('#filePhoto').click();
+  if (deep) A.photoDepth();
+  else $('#filePhoto').click();
 };
 A.photoPick = () => $('#filePhoto').click();
 function onPhotos(fs) {
@@ -1741,6 +1743,7 @@ A.photoGo = async () => {
     await ensureDB();
     const [items, photo] = await Promise.all([photoMatch(await aiParsePhoto(files, note)), photoShape(files[0])]);
     if (!sheets.includes(mine)) return;
+    const deep = PH.depth && files[0] === PH.depthFile ? photoMeasure(items, PH.depth) : '';
     if (!items.length)
       return back(
         'Ember AI could not find food or calorie figures in that photo. Try a closer, sharper shot, or add a line saying what it is.',
@@ -1753,7 +1756,12 @@ A.photoGo = async () => {
         ? 'Figures marked Label were read from the print in your photo. Check them against the pack.'
         : items.every(x => /^[bm]/.test(x.food.id))
           ? 'Matched to the product list, so the figures are from the label. Check the amount.'
-          : 'Amounts from a photo are estimates, and each says how it was reached. Change the grams if you weighed anything, and add oil, butter or sauces a photo cannot show.',
+          : (deep === 'measured'
+              ? 'Amounts marked Measured were sized by your phone’s depth sensor and turned into grams with an estimated density, so they are still estimates. '
+              : deep
+                ? deep + ' '
+                : '') +
+            'Amounts from a photo are estimates, and each says how it was reached. Change the grams if you weighed anything, and add oil, butter or sauces a photo cannot show.',
     });
   } catch (e) {
     back(aiError(e));

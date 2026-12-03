@@ -41,6 +41,8 @@ import * as m38 from './coachstart.js';
 import * as m39 from './coachsetup.js';
 import * as m40 from './widgets.js';
 import * as m41 from './photoread.js';
+import * as m42 from './depthmeasure.js';
+import * as m43 from './depthcam.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -448,9 +450,23 @@ declare global {
   const widgetsKey: typeof m40.widgetsKey;
   const workoutLive: typeof m40.workoutLive;
   const PHOTO_HOW: typeof m41.PHOTO_HOW;
+  const PHOTO_ON: typeof m41.PHOTO_ON;
   const photoBox: typeof m41.photoBox;
   const photoInfo: typeof m41.photoInfo;
   const howLine: typeof m41.howLine;
   const otherState: typeof m41.otherState;
   const sameEnergyGrams: typeof m41.sameEnergyGrams;
+  const DM_FLOOR: typeof m42.DM_FLOOR;
+  const DM_MIN_ML: typeof m42.DM_MIN_ML;
+  const DM_MAX_TILT: typeof m42.DM_MAX_TILT;
+  const depthUnpack: typeof m42.depthUnpack;
+  const boxToSensor: typeof m42.boxToSensor;
+  const findSurface: typeof m42.findSurface;
+  const measure: typeof m42.measure;
+  const depthRegions: typeof m42.depthRegions;
+  const depthGrams: typeof m42.depthGrams;
+  const depthWhy: typeof m42.depthWhy;
+  const depthCamReady: typeof m43.depthCamReady;
+  const depthCamOn: typeof m43.depthCamOn;
+  const depthCamTake: typeof m43.depthCamTake;
 }

@@ -18,9 +18,18 @@ test('a box that is not four numbers, or has no size, is dropped', () => {
 
 test('what Ember AI says about an item is cleaned, and anything unexpected is dropped', () => {
   const eggs = photoInfo({ name: 'eggs, raw', state: 'raw', how: 'count', count: 2, alt: '', box: [0, 0, 0.5, 0.5] });
-  assert.deepEqual(eggs, { state: 'raw', how: 'count', count: 2, alt: '', box: [0, 0, 0.5, 0.5], ml: null });
+  assert.deepEqual(eggs, {
+    state: 'raw',
+    how: 'count',
+    count: 2,
+    alt: '',
+    box: [0, 0, 0.5, 0.5],
+    ml: null,
+    on: '',
+    gml: null,
+  });
   const odd = photoInfo({ name: 'rice', state: 'fried', how: '<b>', count: 'two', alt: 7, box: 'left' });
-  assert.deepEqual(odd, { state: '', how: 'mound', count: null, alt: '', box: null, ml: null });
+  assert.deepEqual(odd, { state: '', how: 'mound', count: null, alt: '', box: null, ml: null, on: '', gml: null });
   assert.equal(photoInfo(null).how, 'mound');
 });
 
@@ -33,6 +42,12 @@ test('a count with no number falls back to "by eye", and a packaged item says it
 test('a reply cannot claim an amount was measured: only the phone can say that', () => {
   assert.equal(photoInfo({ how: 'depth', ml: 300 }).how, 'mound');
   assert.equal(photoInfo({ how: 'depth', ml: 300 }).ml, null);
+});
+
+test('what the food stands on and its density are kept only when they make sense', () => {
+  assert.deepEqual([photoInfo({ on: 'plate', gml: 0.8 }).on, photoInfo({ on: 'plate', gml: 0.8 }).gml], ['plate', 0.8]);
+  assert.equal(photoInfo({ on: 'the moon' }).on, '');
+  for (const g of [0, -1, 9, 'heavy', null]) assert.equal(photoInfo({ gml: g }).gml, null);
 });
 
 test('a second guess that is the same food as the first is not a second guess', () => {
@@ -87,7 +102,7 @@ test('the photo brief asks for every ingredient separately and keeps the words t
   const p = TASKS.parse_photo.build({ intro: 'This photo shows a meal or a food product', note: '' });
   assert.match(p, /every ingredient you can see as its own item/);
   assert.match(p, /raw or cooked/);
-  for (const f of ['"state"', '"how"', '"count"', '"alt"', '"box"']) assert.ok(p.includes(f), f);
+  for (const f of ['"state"', '"how"', '"count"', '"alt"', '"box"', '"on"', '"gml"']) assert.ok(p.includes(f), f);
   assert.match(p, /shelf ticket/);
   assert.match(p, /"label": true/);
 });

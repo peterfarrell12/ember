@@ -7,6 +7,8 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import { render, disc, dome, box, on } from '../depth-scene.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -119,6 +121,7 @@ const photo = async (pg, note) => {
   await pg.waitForSelector('#revBody .rev');
 };
 const rows = pg => pg.$$eval('#revBody .rev', els => els.map(e => e.innerText.replace(/\s*\n+\s*/g, ' | ')));
+const shot2 = (pg, name) => (SHOTS ? pg.screenshot({ path: path.join(SHOTS, name + '.png') }) : null);
 const shot = (pg, name) => (SHOTS ? pg.screenshot({ path: path.join(SHOTS, name + '.png') }) : null);
 
 try {
@@ -244,6 +247,104 @@ try {
       await shot(p, `photo-${w}-${scheme}`);
       await p.close();
     });
+
+  /* An iPhone with a depth sensor, stood in for: a plate with a mound of rice (134 ml) and a block of mince
+     (50 ml) on it, as the sensor would report them, and Ember AI placing a box round each. */
+  await step('on a phone that can measure, a mound is sized by the depth sensor and says so', async () => {
+    const plate = disc(0, 0, 0.13, 0.012);
+    const sc = render(on(plate, dome(-0.04, 0, 0.04), box(0.06, 0, 0.05, 0.05, 0.02)));
+    const shot = {
+      status: 'ok',
+      photo: fs.readFileSync(proto + 'p1.jpg').toString('base64'),
+      ...sc.sent,
+    };
+    const boxes = [sc.frame(-0.085, -0.045, 0.005, 0.045, 0.05), sc.frame(0.03, -0.03, 0.09, 0.03, 0.03)];
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(() => localStorage.setItem('ember:device-only', '1'));
+    for (const f of ['seed.js', 'seed3.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+    await ctx.addInitScript(
+      ({ shot, boxes }) => {
+        window.__emberDepthCam = { available: async () => ({ depth: true }), capture: async () => shot };
+        window.claude.use('sample').then(sample => {
+          const was = sample.json;
+          sample.json = async (input, o) => {
+            if (!/shelf ticket/.test(input) || !/on a plate/.test(input)) return was(input, o);
+            const it = (name, grams, k, more) => ({
+              name,
+              brand: '',
+              grams,
+              amount: '',
+              kcal100: k,
+              p100: 3,
+              c100: 20,
+              f100: 1,
+              meal: '',
+              ...more,
+            });
+            return [
+              it('white basmati rice, boiled', 60, 117, {
+                state: 'cooked',
+                how: 'mound',
+                box: boxes[0],
+                on: 'plate',
+                gml: 0.75,
+              }),
+              it('beef mince, stewed', 90, 139, {
+                state: 'cooked',
+                how: 'mound',
+                box: boxes[1],
+                on: 'plate',
+                gml: 0.9,
+              }),
+              it('eggs, chicken, whole, boiled', 100, 143, {
+                state: 'cooked',
+                how: 'count',
+                count: 2,
+                box: [0.8, 0.8, 0.95, 0.95],
+                on: 'plate',
+                gml: 1,
+              }),
+              it('soup, vegetable', 300, 40, {
+                state: 'cooked',
+                how: 'mound',
+                box: [0.02, 0.7, 0.2, 0.95],
+                on: 'bowl',
+                gml: 1,
+              }),
+            ];
+          };
+        });
+      },
+      { shot, boxes },
+    );
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errs.push(String(e)));
+    await p.goto(APP);
+    await p.waitForSelector('.hero2');
+    await p.waitForFunction(() => true);
+    await p.click('.fab');
+    await p.click('[data-act="photo"]'); // the measuring camera opens by itself and hands back its picture
+    await p.waitForSelector('#phThumbs img');
+    assert.match(await p.innerText('#phDeep'), /measuring happens on your phone/);
+    await p.fill('#phNote', 'on a plate');
+    await p.click('#phGo');
+    await p.waitForSelector('#revBody .rev');
+    const r = await rows(p);
+    /* 134 ml of rice at 0.75 g a ml is about 100 g, where the eye said 60 g; 50 ml of mince at 0.9 is about 45 g */
+    const ml = s => +(s.match(/Measured, (\d+) ml/) || [])[1];
+    const grams = i => p.$eval(`#revBody .rev >> nth=${i} >> input`, el => +el.value);
+    assert.ok(Math.abs(ml(r[0]) - 134) <= 17, 'rice volume: ' + r[0]);
+    assert.ok(Math.abs((await grams(0)) - 100) <= 13, 'rice grams: ' + (await grams(0)));
+    assert.ok(Math.abs(ml(r[1]) - 50) <= 8, 'mince volume: ' + r[1]);
+    assert.match(r[2], /2 counted/, 'a count stays a count');
+    assert.match(r[3], /By eye/, 'what is in a bowl is not measured');
+    assert.equal(await grams(3), 300);
+    assert.match(await p.innerText('#revBody'), /still estimates/);
+    await p.fill('#revBody .rev >> nth=0 >> input', '120');
+    assert.equal(await p.innerText('#revHow0'), 'Your figure');
+    await shot2(p, 'photo-390-measured');
+    await ctx.close();
+  });
 
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
