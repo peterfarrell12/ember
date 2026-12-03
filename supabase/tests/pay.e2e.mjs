@@ -689,7 +689,7 @@ try {
     await a.waitForSelector("#payCoachPlan");
     assert.match(await text(a, "#payCoachPlan"), /Starter \| Up to 5 clients · €29\.99 a month plus VAT/);
     assert.match(await text(a, "#payCoachPlan"), /Unlimited \| No client limit · €299 a month plus VAT/);
-    assert.match(await text(a, "#payCoachPlan"), /14 days free, then paid monthly by card/);
+    assert.match(await text(a, "#payCoachPlan"), /Free until \d+ \w+, then paid monthly by card\. Your card is taken now/);
     assert.equal((await admin.from("entitlements").select("user_id")).data.length, 0);
     await a.click('[data-act="paySub"][data-tier="starter"]'); // to "Stripe" and back
     await a.waitForFunction(() => /Free until \d+ \w+, then paid by card\./.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });

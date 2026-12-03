@@ -11,7 +11,8 @@
 
    A coach's client (arriving by an invitation) chooses what the coach may see before the set-up, and on day one
    Today points at the Coach space. A coach (arriving by #coach-start, or opening the coach view for the first
-   time) skips their own targets and gets one sheet: their name and what each new client is sent.
+   time) agrees to the coach terms in place of the health screen, skips their own targets and gets the coach's
+   first run (08xb-coachstart.js).
 
    Ember AI asks the first time a photo, voice or chat feature is used, and emails about Ember are an unticked
    choice under You. The furthest step each account reached is kept on the account, so where people stop can be
@@ -56,9 +57,12 @@ async function consentGate() {
     }
   }
   if (consentOf(CONSENT).health) return false;
+  // a coach agreed to the coach terms instead: their own diary's health question waits until they open it
+  if (CONSENT && CONSENT.coach && (P.mode === 'coach' || !P.onboarded)) return false;
   if (!P.onboarded) obStep('account');
   document.body.classList.add('gate');
   if (LS.get('ember:under18')) under18();
+  else if (!P.onboarded && LS.get('ember:ascoach') && FEATURES.coach && !DEMO) csAccountDraw();
   else consentDraw();
   return true;
 }
@@ -144,59 +148,14 @@ function obAfterJoin() {
 /* A coach's first minutes: no targets sheet (Today offers it later), the coach's desk, and one short sheet. */
 function coachStart() {
   LS.del('ember:ascoach');
+  CS.arrived = true;
   Object.assign(P, { onboarded: true, tgSkip: true, ob: '', mode: 'me' });
   saveProfile();
   obStep('targets', { as: 'coach' });
   dayChecks();
   A.modeToggle(); // into the coach view, which offers the set-up below
 }
-function coachSetupOffer() {
-  if (!coachingOn() || DEMO || P.coachSetup || CO.starter) return;
-  setTimeout(() => !sheets.length && A.coachSetup(), 0);
-}
-A.coachSetup = () => {
-  const st = CO.starter || { msg: '', ck: true, consult: true };
-  const chk = (id, on, title, sub) =>
-    `<button class="chk" id="${id}" data-act="cgPageOpen" aria-pressed="${on ? 'true' : 'false'}"><span class="tb"></span><span><b>${title}</b><small class="muted" style="display:block;font-weight:400">${sub}</small></span></button>`;
-  openSheet(
-    `${sh('Set up your coaching')}<div class="sheet-b"><p class="small">Two things before your first client: how they see you, and what each new client gets from you on day one. You can change all of it later.</p>
-    <label class="f">Your name, as clients will see it<input class="inp" id="csName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label>
-    <div class="card stack"><h2>For each new client</h2>
-    <label class="f">A welcome message<textarea class="inp" id="csHello" rows="3" maxlength="600" placeholder="Welcome. Here is how we will work together.">${esc(st.msg || '')}</textarea></label>
-    ${chk('csConsult', st.consult, 'A consultation form', "Ember's starter to begin with. Build your own under Library, Forms.")}
-    ${chk('csCk', st.ck, 'A weekly check-in', 'Their figures for the week arrive with their answers.')}
-    <p class="tiny muted">Sent once, when someone first becomes your client. You see nothing of theirs until they accept and choose what to share.</p></div>
-    <p class="tiny muted">The clients marked Sample on your desk are invented, so you can see how it works. Remove them whenever you like.</p></div>
-    <div class="sheet-f stack"><button class="btn ember" data-act="coachSetupGo">Save and invite a client</button><button class="link" data-act="coachSetupLater" style="align-self:center">Do this later</button></div>`,
-    true,
-  );
-};
-A.coachSetupGo = () => {
-  const name = ($('#csName').value || '').trim();
-  if (!name) return toast('Add the name your clients will see.');
-  P.coachName = name;
-  P.coachSetup = true;
-  saveProfile();
-  if (!CO.starter) {
-    // the clients already here are not new
-    CO.welcomed = CO.welcomed || {};
-    for (const l of CG.clients || []) if (l.client_id) CO.welcomed[l.id] = 1;
-  }
-  CO.starter = {
-    msg: ($('#csHello').value || '').trim().slice(0, 600),
-    ck: $('#csCk').getAttribute('aria-pressed') === 'true',
-    consult: $('#csConsult').getAttribute('aria-pressed') === 'true',
-  };
-  saveCO();
-  closeSheet();
-  render();
-  A.cgInvite();
-};
-A.coachSetupLater = () => {
-  P.coachSetup = true;
-  saveProfile();
-  closeSheet();
-};
+/* the set-up that follows is in 08xb-coachstart.js */
 
 /* ---------- log one thing now: straight after the targets are saved ---------- */
 function obAfterTargets() {

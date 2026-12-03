@@ -159,6 +159,10 @@ export function createHandler(deps) {
   const prices = { ...PLAN_KEYS, ...Object.fromEntries(Object.entries(deps.prices || {}).filter(([, v]) => v)) };
   const fee = Math.min(30, Math.max(0, Number(deps.feePercent) || 0));
   const ready = () => !!deps.secretKey;
+  // Taking payments from clients (Stripe Connect) is on only once its own notices have a signing secret
+  // (STRIPE_CONNECT_WEBHOOK_SECRET). The owner left it off in December 2026: Ember bills coaches for their
+  // plans, and coaches bill their clients themselves.
+  const connectOn = () => ready() && !!(deps.hookSecrets && deps.hookSecrets[1]);
   const newCode =
     deps.random ||
     (() => {
@@ -431,10 +435,11 @@ export function createHandler(deps) {
               /* shown as it was last known */
             }
           }
-          return ok({ set_up: ready(), connected: !!a, ready: !!(a && a.ready), submitted: !!(a && a.submitted), fee });
+          return ok({ set_up: ready(), connect: connectOn(), connected: !!a, ready: !!(a && a.ready), submitted: !!(a && a.submitted), fee });
         }
         if (action === "connect") {
           if (!ready()) return fail(503, "not_set_up", "Payments are not set up on this server yet.");
+          if (!connectOn()) return fail(503, "connect_off", "Taking payments from clients is not switched on yet.");
           let a = await db.getAccount(user.id);
           if (!a) {
             // the coach's own account: they pay Stripe's fees, Stripe carries the risk, and they get Stripe's

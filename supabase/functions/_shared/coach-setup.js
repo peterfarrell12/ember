@@ -1,0 +1,94 @@
+// @ts-check
+// A new coach's set-up, drafted by Ember AI from the coach's own description of their coaching (task coach_setup),
+// checked before anyone sees it. The server runs this on Ember AI's reply before sending it back, and the app runs
+// it again on what arrives (and keeps only habits that are in Ember's own habit library). Anything that does not
+// fit is dropped; a draft with nothing usable is refused (null), and the coach fills the screens in by hand.
+//
+// Only the coach's own words are sent for it: their description, their name, how many clients they said they
+// have and the app they come from. There are no clients yet, so no client's data can be in it.
+
+import { formDraftCheck } from './form-draft.js';
+
+const clean = (s, n) =>
+  String(s == null ? '' : s)
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, n);
+const line = (s, n) => clean(s, n).replace(/\s*\n\s*/g, ' ');
+const SIZES = ['none', 'few', 'some', 'many'],
+  FROMS = ['trainerize', 'kahunas', '1fit', 'everfit', 'truecoach', 'sheet', 'other', 'none'];
+// words that would make a promise or a medical claim on the coach's behalf: a lesson or caption holding one is dropped
+const CLAIMS =
+  /\b(guarantee[ds]?|cure[sd]?|diagnos\w*|prescri\w*|lose \d+ ?(kg|lbs?|pounds|stone) in|detox|miracle|clinically proven)\b/i;
+
+/**
+ * @param {any} raw what Ember AI sent back
+ * @returns {null | {
+ *   page: { about: string, offers: string, how: string },
+ *   welcome: string, hours: string,
+ *   ck: { wd: number, tm: string } | null,
+ *   consult: { title: string, qs: any[] } | null,
+ *   checkin: { title: string, qs: any[] } | null,
+ *   pkg: { title: string, about: string, lessons: { t: string, nt: string, key: string }[], habits: string[] } | null,
+ *   captions: string[], size: string, from: string }}
+ */
+export function coachSetupCheck(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw.page && typeof raw.page === 'object' ? raw.page : {};
+  const page = { about: clean(p.about, 600), offers: clean(p.offers, 600), how: clean(p.how, 800) };
+  const welcome = clean(raw.welcome, 600),
+    hours = line(raw.hours, 100);
+  let ck = null;
+  if (raw.ck && typeof raw.ck === 'object') {
+    const wd = Number(raw.ck.wd),
+      tm = String(raw.ck.tm || '');
+    if (Number.isInteger(wd) && wd >= 0 && wd <= 6 && /^([01]\d|2[0-3]):[0-5]\d$/.test(tm)) ck = { wd, tm };
+  }
+  // the forms pass the same check as any form Ember AI drafts; a screening is never among them
+  const consult = raw.consult ? formDraftCheck(raw.consult) : null,
+    checkin = raw.checkin ? formDraftCheck(raw.checkin) : null;
+  let pkg = null;
+  if (raw.pkg && typeof raw.pkg === 'object') {
+    const lessons = (Array.isArray(raw.pkg.lessons) ? raw.pkg.lessons : [])
+      .map(l => ({ t: line(l && l.t, 80), nt: clean(l && l.nt, 1200), key: line(l && l.key, 200) }))
+      .filter(l => l.t.length >= 3 && l.nt.length >= 40 && !CLAIMS.test(l.t + ' ' + l.nt + ' ' + l.key))
+      .slice(0, 4);
+    const habits = [
+      ...new Set(
+        (Array.isArray(raw.pkg.habits) ? raw.pkg.habits : []).map(h => line(h, 80)).filter(h => h.length >= 3),
+      ),
+    ].slice(0, 3);
+    const title = line(raw.pkg.title, 80);
+    if (title && (lessons.length || habits.length)) pkg = { title, about: clean(raw.pkg.about, 300), lessons, habits };
+  }
+  const captions = (Array.isArray(raw.captions) ? raw.captions : [])
+    .map(c => clean(c, 500))
+    .filter(c => c.length >= 20 && !CLAIMS.test(c))
+    .slice(0, 3);
+  const size = SIZES.includes(raw.size) ? raw.size : '',
+    from = FROMS.includes(raw.from) ? raw.from : '';
+  const any = page.about || page.offers || page.how || welcome || consult || checkin || pkg || captions.length;
+  return any ? { page, welcome, hours, ck, consult, checkin, pkg, captions, size, from } : null;
+}
+
+/* What "Stuck? Ask" answers from, and nothing else. Short and plain; each note is one thing a new coach asks. */
+export const COACH_HELP = `Inviting a client: Clients, Invite a client. Ember makes a link and a code; send the ready message by WhatsApp, a text or an email, or show the QR code. Ember does not email clients itself yet. The client signs up free and chooses what you can see; you see nothing until they accept.
+Sample clients: the clients marked Sample are invented so you can see every screen working. They never count towards your plan and nothing is sent to them. Remove them on the Dashboard or under Settings, Sample clients.
+Your plan: Starter is for up to 5 clients, Pro up to 50, Unlimited has no limit. The first 14 days are free; your card is taken at the start and nothing is charged before the trial ends. Invitations not yet accepted count as clients; Sample clients never do. Choosing a plan is done on the Ember website, not in the phone apps. Stop any time from Settings.
+Taking payment from clients: not in Ember yet. Bill your clients the way you do now.
+Check-ins: set under Forms. Choose the form, the day and time, "Send it for me" and "Remind them if it is not in". The server sends it at that time in the client's own time zone, even when Ember is closed. A client who never opens the app is not reached until push notifications exist.
+Consultation form: sent once when someone first becomes your client. Ember's starter is ready; change it or write your own under Forms. Ember AI can draft a form from what you describe, but never a health screening.
+What a client shares: each client chooses areas (Food, Training, Weight, Recovery and more) and can change them any time. You only ever see what they switch on.
+Your page: a short page people reach from a link, for example in your Instagram bio. They read it and apply; applications land in Leads and you choose who to take on.
+Packages: a phase of coaching built once from lessons, habits, forms and notes laid out by day, started for each client from a date of their own. A step opens on its day and never before.
+Habits: set from the habit library or your own words. Clients tick them on Today; you see how many days in a row and how many this week, not which days.
+Programmes: Library, Training. Build one in a minute by choosing days and body parts, describe one for Ember AI, or read one from a PDF or photos of another app's printout.
+Moving from another app: Clients, Moving to Ember. Export your client list and programmes from the other app as files and drop them in; Ember lists everything for you to tick before anyone is added. Ember never asks for your password to another app. A client's own history comes through the client.
+Calls: put up open times under Settings, Times for calls. Clients book them in their Coach space; nobody sees who else booked.
+Messages: each client has a conversation like a phone's messages. Set when you reply under Settings so clients know when to expect an answer.
+Automations: ready-made sets of rules (First fortnight, Weekly rhythm, Keep them going) send your own words at the right moment. With "Ask me first" on, each waits in To do for you. Anything Ember AI writes always waits for you.
+Ember AI: drafts replies, forms, check-in readings and programmes; it never sends anything by itself. What is sent goes to an outside AI service in the United States. Steps, sleep and recovery are never sent. Free use is up to 40 requests a day.
+The phone app: the same account on iPhone and Android. The coach view on a phone has Clients, Library, Messages and My view.
+Your own diary: "My view" is your own food and training diary, private to you and separate from your clients.`;

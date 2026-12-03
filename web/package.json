@@ -22,6 +22,7 @@
     "test:nutrition": "vite build --logLevel error && node test/browser/nutrition.e2e.mjs",
     "test:desk": "vite build --logLevel error && node test/browser/desk.e2e.mjs",
     "test:forms": "vite build --logLevel error && node test/browser/forms.e2e.mjs",
+    "test:coachstart": "vite build --logLevel error && node test/browser/coachstart.e2e.mjs",
     "test:progress": "vite build --logLevel error && node test/browser/progress.e2e.mjs",
     "test:migrate": "vite build --logLevel error && node test/browser/migrate.e2e.mjs",
     "test:calendar": "vite build --logLevel error && node test/browser/calendar.e2e.mjs",

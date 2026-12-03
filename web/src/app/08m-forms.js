@@ -770,6 +770,8 @@ const ckSendOf = cur => {
     late: { ...CK_SEND.late, ...(c.late || {}) },
   };
 };
+/* the day new clients' check-ins fall on (0 Monday to 6 Sunday): the coach's choice in their first run, else Friday */
+const ckNewDay = cur => (cur && Number.isInteger(cur.wd) && cur.wd >= 0 && cur.wd <= 6 ? cur.wd : 4);
 /* a check-in set before sending existed has no settings of its own: it keeps working as before, unsent */
 const ckSendOn = f => !!(f && f.auto && f.auto.on);
 function ckSendFields(cur) {
@@ -848,7 +850,7 @@ A.cgCkFormSave = async () => {
   if (send === null) return;
   if (!(await ckSetFor(c, fk, form, src.id || '', wd, every, send))) return;
   // what was chosen here is what each new client gets too
-  if (fk === 'checkin' && form.qs.length) CO.ckSend = send;
+  if (fk === 'checkin' && form.qs.length) CO.ckSend = { ...send, wd: (CO.ckSend || {}).wd };
   saveCO();
   closeSheet();
   renderClient();

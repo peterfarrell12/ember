@@ -19,6 +19,9 @@ function recordConsent() {
 /* What the account is for, in one line: shown wherever an account is made or signed in to. */
 const SI_WHY_ACCOUNT =
   'Your account keeps your diary safe and on every device, and is what links you to a coach or a squad.';
+/* the same line for a coach, who is here for their business rather than a diary */
+const SI_WHY_COACH =
+  'Your account holds your clients, forms and programmes on every device, and is how each client links to you.';
 const validEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
 /* ---------- the sign-in form ----------
@@ -105,7 +108,7 @@ function siDraw() {
               ? 'Create your account to join the squad'
               : f.title;
   const invite = SI.asCoach
-    ? 'Set up your coaching on Ember: your clients, their plans and their check-ins in one place. '
+    ? 'Set up your coaching on Ember Train: your clients, their plans and their check-ins in one place. '
     : SI.wantCoach
       ? 'Once you are in, Ember asks for the code your coach gave you. '
       : SI.coach
@@ -113,7 +116,7 @@ function siDraw() {
         : SI.invited
           ? 'You have been invited to a squad. '
           : '';
-  body.innerHTML = `<p class="small">${invite}${f.lead}</p>${mode === 'in' || mode === 'new' || mode === 'link' ? `<p class="small muted">${SI_WHY_ACCOUNT}</p>` : ''}
+  body.innerHTML = `<p class="small">${invite}${f.lead}</p>${mode === 'in' || mode === 'new' || mode === 'link' ? `<p class="small muted">${SI.asCoach ? SI_WHY_COACH : SI_WHY_ACCOUNT}</p>` : ''}
     <label class="f">Email<input class="inp" id="siEmail" name="email" type="email" inputmode="email" autocomplete="${mode === 'new' ? 'email' : 'username'}" autocapitalize="off" spellcheck="false" value="${esc(email)}"></label>
     ${mode === 'in' || mode === 'new' ? passField('siPass', 'Password', mode === 'new') : ''}${mode === 'new' || mode === 'link' ? termsHtml() : ''}<div id="siMsg" role="alert"></div>`;
   foot.innerHTML = `<button class="btn ember" data-act="signInGo" id="siGo">${f.go}</button>
@@ -180,7 +183,7 @@ function signInGate() {
       `<button class="gate-role" data-act="gateRole" data-role="${r}">${ic(icon)}<span><b>${title}</b><small>${sub}</small></span>${ic('chev-r')}</button>`;
   SI.scenes = GATE_SCENES[back ? 'self' : role || (choose ? 'all' : 'self')];
   $('#main').innerHTML = `<div class="gate-wrap si${back ? ' is-back' : ''}">
-    <section class="gate-hero"><div class="gate-brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle class="dot" cx="18.1" cy="5.9" r="2.5"/></svg><span>Ember</span></div>
+    <section class="gate-hero"><div class="gate-brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle class="dot" cx="18.1" cy="5.9" r="2.5"/></svg><span>Ember Train</span></div>
       <h1 id="gateHead">${back ? 'Welcome back.' : SI.scenes[0].h}</h1>
       <div class="gate-show"><div class="gd" id="gateDemo" aria-hidden="true"></div>
       <div class="gate-dots" id="gateDots">${SI.scenes.map((sc, i) => `<button data-act="gateScene" data-i="${i}" aria-label="Show: ${esc(sc.h)}"></button>`).join('')}</div></div></section>
@@ -210,7 +213,7 @@ function signInGate() {
             point('dumbbell', 'Follow a training programme and log your sets.') +
             point('flame', 'Keep a streak going with quests, and a weekly board with your friends.')
     }</ul>
-      <p class="small gate-free">Free to use. No adverts and no trackers.</p></div></div>`;
+      <p class="small gate-free">${role === 'coach' ? `${COACH_TRIAL_DAYS} days free to try. Your clients use Ember free. No adverts and no trackers.` : 'Free to use. No adverts and no trackers.'}</p></div></div>`;
   siDraw();
   gateShow(0, true);
   if (signInLinkFailed) toast('That link has expired or was already used. Ask for a new one.');
@@ -480,6 +483,8 @@ A.signOut = async () => {
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
   try {
+    await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
+    await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();
   } catch (e) {}
   location.reload();
@@ -531,6 +536,7 @@ A.deleteAccountGo = async () => {
   // nothing of theirs stays on this device either
   LS.keys('ember:').forEach(k => LS.del(k));
   try {
+    await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();
   } catch (e) {}
   location.reload();
@@ -627,6 +633,8 @@ nativeStart({
     if (strava) return void svBack(strava);
     const pay = payResult(url); // back from one of Stripe's pages
     if (pay) return void payBack(pay);
+    const widget = widgetLink(url); // a tap on a widget
+    if (widget) return void wgGo(widget);
     const ok = await signInFromLink(url);
     if (ok && /[#&?]type=recovery\b/.test(url)) LS.set('ember:recover', 1); // a reset link: ask for the new password next
     if (ok) location.reload();

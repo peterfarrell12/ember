@@ -176,6 +176,7 @@ function render() {
   renderChrome();
   asFab();
   remSync();
+  wgSync();
   setTimeout(sqOfferInvite, 0);
   setTimeout(cgOfferInvite, 0);
   setTimeout(cgOfferPage, 0);
