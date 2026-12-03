@@ -483,6 +483,7 @@ A.signOut = async () => {
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
   try {
+    await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();
   } catch (e) {}

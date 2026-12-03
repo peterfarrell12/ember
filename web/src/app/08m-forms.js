@@ -614,7 +614,7 @@ function ckFigures() {
       'Weight',
       st.kg + ' kg' + (st.kg30 != null ? ', ' + (st.kg30 > 0 ? '+' : '') + st.kg30 + ' kg in a month' : ''),
     ]);
-  if (st.ready != null) out.push(['Recovery today', String(st.ready)]);
+  if (st.ready != null) out.push(['Recovery today', readyWords(st)]);
   return out;
 }
 const ckFigureRows = figs =>

@@ -642,15 +642,17 @@ async function asDo(a) {
           en: clamp(r0(num(a.energy, 3)), 1, 5),
           st: clamp(r0(num(a.stress, 2)), 1, 5),
         },
-        first = !TR.ready[tk],
-        score = readyScore(v);
-      TR.ready[tk] = { ...v, score };
+        first = !TR.ready[tk];
+      const rec = (TR.ready[tk] = readyRec(v, {}, tk)),
+        score = rec.score;
       saveTR();
       if (first) {
         P.st.ready = (P.st.ready || 0) + 1;
         grant(5, 0, d, 'Check-in');
       }
       commitDay(d);
+      // a score moved by WHOOP's heart figures is not told to Ember AI (WHOOP's terms)
+      if (rec.ws) return 'Recovery check-in saved. The score is on the Train tab.';
       return 'Recovery check-in saved. Score ' + score + ': ' + readyBand(score)[0].toLowerCase() + '.';
     }
     case 'event': {

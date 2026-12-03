@@ -1239,33 +1239,75 @@ const deviceLine = h =>
         .filter(Boolean)
         .join(' · ')
     : '';
-let RD = null;
+let RD = null,
+  RD_SRCS = {};
+/* where a day's device figures came from: WHOOP marks the days it filled (ws) */
+const rdSrcOf = h => (h && h.ws ? 'wh' : typeof hkOn === 'function' && hkOn() ? 'hk' : 'dv');
+/* the check-in as it is kept: the five answers, which a device filled, the nudge from the heart figures and
+   the score. ws when any of it came from WHOOP, so it stays out of Ember AI and widgets. */
+function readyRec(v, src, tk) {
+  const h = P.hist[tk] || {},
+    hn = heartNudge(P.hist, tk, addDays),
+    nd = hn ? hn.n : 0,
+    srcs = Object.fromEntries(Object.entries(src || {}).filter(([k]) => RD_F.some(f => f[0] === k))),
+    ws = Object.values(srcs).includes('wh') || (nd !== 0 && !!h.ws);
+  return {
+    ...Object.fromEntries(RD_F.map(f => [f[0], v[f[0]]])),
+    score: clamp(readyScore(v) + nd, 0, 100),
+    ...(Object.keys(srcs).length ? { src: srcs } : {}),
+    ...(nd ? { nd } : {}),
+    ...(ws ? { ws: 1 } : {}),
+  };
+}
+/* today's recovery, from the check-in or a device's own score (recovery.js): what the coach's status, the
+   Train tab and the phone's widgets read */
+const recoveryToday = (tk = today()) => recoveryNow(TR.ready[tk], P.hist[tk]);
 A.ready = () => {
   const tk = today(),
-    h = P.hist[tk] || {};
-  RD = { ...(TR.ready[tk] || Object.fromEntries(RD_F.map(f => [f[0], f[5]]))) };
-  if (!TR.ready[tk] && h.sl) RD.h = clamp(Math.round(h.sl * 2) / 2, 3, 10);
-  openSheet(`${sh('Recovery check-in')}<div class="sheet-b">${RD_F.map(([k, l, mn, mx, st]) => `<label class="f">${l}: <b id="rdV-${k}" style="color:var(--ink)"></b><input type="range" min="${mn}" max="${mx}" step="${st}" value="${RD[k]}" data-on="rd" data-k="${k}"></label>`).join('')}
-    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}</div><div class="sheet-f"><button class="btn" data-act="readySave">Save check-in</button></div>`);
+    h = P.hist[tk] || {},
+    had = TR.ready[tk];
+  RD = { ...Object.fromEntries(RD_F.map(f => [f[0], f[5]])) };
+  RD_SRCS = {};
+  if (had) {
+    RD_F.forEach(f => had[f[0]] != null && (RD[f[0]] = had[f[0]]));
+    RD_SRCS = { ...(had.src || {}) };
+  } else {
+    const fill = readyFill(h, rdSrcOf(h));
+    Object.assign(RD, fill.v);
+    RD_SRCS = fill.src;
+  }
+  const hn = heartNudge(P.hist, tk, addDays),
+    filled = Object.keys(RD_SRCS).length;
+  openSheet(`${sh('Recovery check-in')}<div class="sheet-b">${filled ? `<p class="small muted">${'Sleep filled in from ' + RD_SRC[Object.values(RD_SRCS)[0]] + '. Move a slider if it is not right, then add how you feel.'}</p>` : ''}${RD_F.map(([k, l, mn, mx, st]) => `<label class="f">${l}: <span><b id="rdV-${k}" style="color:var(--ink)"></b> <span class="tiny muted" id="rdS-${k}"></span></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${RD[k]}" data-on="rd" data-k="${k}"></label>`).join('')}
+    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn" data-act="readySave">Save check-in</button></div>`);
   rdUpdate();
 };
 function rdUpdate() {
   RD_F.forEach(([k]) => {
     $('#rdV-' + k).textContent = k === 'h' ? RD.h + ' h' : RD_L[k][RD[k]];
+    const s = $('#rdS-' + k);
+    if (s) s.textContent = RD_SRCS[k] ? 'from ' + RD_SRC[RD_SRCS[k]] : '';
   });
-  const s = readyScore(RD),
-    b = readyBand(s);
+  const tk = today(),
+    hn = heartNudge(P.hist, tk, addDays),
+    s = readyRec(RD, RD_SRCS, tk).score,
+    b = readyBand(s),
+    why =
+      hn && hn.n
+        ? `Your heart figures moved this ${hn.n > 0 ? 'up' : 'down'} ${Math.abs(hn.n)}: ${[hn.hv ? 'HRV ' + hn.hv.now + ' ms against your usual ' + hn.hv.base : '', hn.rh ? 'resting heart rate ' + hn.rh.now + ' against ' + hn.rh.base : ''].filter(Boolean).join(', ')}.`
+        : '';
   $('#rdOut').innerHTML =
-    `<div class="row" style="align-items:baseline;gap:10px"><span class="num" style="font-size:40px;line-height:1">${s}</span><span class="pill ${b[1]}">${b[0]}</span></div><p class="small muted" style="margin-top:6px">${b[2]}</p>`;
+    `<div class="row" style="align-items:baseline;gap:10px"><span class="num" style="font-size:40px;line-height:1">${s}</span><span class="pill ${b[1]}">${b[0]}</span></div><p class="small muted" style="margin-top:6px">${b[2]}</p>${why ? `<p class="tiny muted" style="margin-top:6px">${why}</p>` : ''}`;
 }
 I.rd = el => {
   RD[el.dataset.k] = +el.value;
+  delete RD_SRCS[el.dataset.k]; // the person said otherwise: it is theirs now
   rdUpdate();
 };
 A.readySave = async () => {
   const tk = today(),
     first = !TR.ready[tk];
-  TR.ready[tk] = { ...RD, score: readyScore(RD) };
+  TR.ready[tk] = readyRec(RD, RD_SRCS, tk);
   const ks = Object.keys(TR.ready).sort();
   ks.slice(0, Math.max(0, ks.length - 120)).forEach(k => delete TR.ready[k]);
   saveTR();

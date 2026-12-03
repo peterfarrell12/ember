@@ -16,6 +16,7 @@ public class EmberWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "put", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drain", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "key", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "workout", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "endWorkout", returnType: CAPPluginReturnPromise),
     ]
@@ -23,6 +24,13 @@ public class EmberWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func put(_ call: CAPPluginCall) {
         guard let json = call.getString("json") else { return call.reject("json is missing") }
         EmberStore.putRaw(json)
+        WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
+    }
+
+    /// The counts-only key a coach's widgets ask the server with, or an empty string to take it away.
+    @objc func key(_ call: CAPPluginCall) {
+        EmberStore.setCounts(call.getString("json") ?? "")
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }

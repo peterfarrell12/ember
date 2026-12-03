@@ -672,7 +672,7 @@ A.cgSees = async () => {
       line('Weight', st.kg == null ? 'No weigh-ins' : st.kg + ' kg'),
       line('Goal', esc(copy.goal || 'None set')),
     );
-  if (on.recovery) rows.push(line('Recovery today', st.ready == null ? 'No check-in' : st.ready));
+  if (on.recovery) rows.push(line('Recovery today', st.ready == null ? 'No check-in' : esc(readyWords(st))));
   if (on.weight && (copy.view.profile.meas || []).length)
     rows.push(
       line(
