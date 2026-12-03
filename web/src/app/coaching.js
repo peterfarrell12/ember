@@ -29,7 +29,7 @@ const STATUS_BY_AREA = {
     'painPrev',
   ],
   weight: ['kg', 'kg30'],
-  recovery: ['ready'],
+  recovery: ['ready', 'readyK', 'readyWs'],
 };
 const EVENT_AREA = { dumbbell: 'training', trophy: 'training', pulse: 'training', scale: 'weight', alert: 'recovery' };
 /* the fields of a day's history line, by area */

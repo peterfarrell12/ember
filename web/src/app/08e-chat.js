@@ -619,8 +619,11 @@ A.chatDraft = async () => {
           p6: st.kcalAvg || 'unknown',
           p7: st.kcalT || 'no target',
           p8: st.kg ?? 'unknown',
-          p9: st.ready ?? 'not checked in',
-          p10: alertsFor(st).join('; ') || 'none',
+          p9: st.readyWs ? 'not given' : (readyWords(st) ?? 'not checked in'),
+          p10:
+            alertsFor(st)
+              .filter(a => !st.readyWs || !/recovery/i.test(a))
+              .join('; ') || 'none',
           p11:
             (threadOf(c)
               .slice(-6)

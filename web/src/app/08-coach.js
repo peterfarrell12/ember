@@ -41,7 +41,11 @@ function myStatus() {
     logged7: hs.length,
     kg: last ? r1(last.t) : null,
     kg30: last && b30 != null ? r1(last.t - b30) : null,
-    ready: TR.ready[tk] ? TR.ready[tk].score : null,
+    ...(rn => ({
+      ready: rn ? rn.score : null,
+      readyK: rn ? (rn.k === 'ck' ? 'ck' : rdSrcOf(P.hist[tk])) : null, // a check-in, or a device's own score
+      readyWs: rn && rn.ws ? 1 : 0, // some of it from WHOOP: left out of what Ember AI is told
+    }))(recoveryToday(tk)),
     pain: rl.length ? TR.rlog[rl[rl.length - 1]].pain : null,
     painPrev: rl.length > 1 ? TR.rlog[rl[rl.length - 2]].pain : null,
     rehabN: rp ? rp.n : '',
@@ -73,6 +77,16 @@ function myEvents() {
   Object.keys(TR.ready)
     .filter(k => k >= from && TR.ready[k].score < 40)
     .forEach(k => ev.push({ d: k, k: 'alert', s: 'Low recovery score: ' + TR.ready[k].score }));
+  // a device's own recovery score in its red band, on a day with no check-in
+  Object.keys(P.hist)
+    .filter(k => k >= from && !TR.ready[k] && P.hist[k].rd > 0 && P.hist[k].rd < 34)
+    .forEach(k =>
+      ev.push({
+        d: k,
+        k: 'alert',
+        s: 'Low recovery: ' + RD_SRC[rdSrcOf(P.hist[k])].replace(/^y/, 'Y') + ' ' + r0(P.hist[k].rd) + '%',
+      }),
+    );
   P.wts
     .filter(w => w.d >= from)
     .slice(-3)
@@ -90,7 +104,8 @@ function alertsFor(st) {
   else if (ls != null && ls >= 6) a.push('No session for ' + ls + ' days');
   if (st.pain != null && st.pain >= 5) a.push('Pain at ' + st.pain + ' out of 10');
   else if (st.pain != null && st.painPrev != null && st.pain > st.painPrev + 1) a.push('Pain is rising');
-  if (st.ready != null && st.ready < 40) a.push('Low recovery score: ' + st.ready);
+  if (readyLow(st))
+    a.push(st.readyK && st.readyK !== 'ck' ? 'Low recovery: ' + readyWords(st) : 'Low recovery score: ' + st.ready);
   if (st.logged7 != null && st.logged7 <= 2) a.push('Food logged on ' + st.logged7 + ' of the last 7 days');
   return a;
 }
@@ -902,7 +917,7 @@ A.coDraft = async () => {
           p10: st.protT || 'no target',
           p11: st.kg ?? 'unknown',
           p12: st.kg30 ?? 'unknown',
-          p13: st.ready ?? 'not checked in',
+          p13: st.readyWs ? 'not given' : (readyWords(st) ?? 'not checked in'),
           p14: st.rehabN
             ? 'Rehab: ' +
               st.rehabN +
@@ -914,7 +929,10 @@ A.coDraft = async () => {
               (st.painPrev ?? 'unknown') +
               '/10.'
             : 'No rehab plan.',
-          p15: alertsFor(st).join('; ') || 'none',
+          p15:
+            alertsFor(st)
+              .filter(a => !st.readyWs || !/recovery/i.test(a))
+              .join('; ') || 'none',
         },
       ],
       { cache: false },

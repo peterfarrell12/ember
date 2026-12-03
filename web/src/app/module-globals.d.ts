@@ -36,6 +36,7 @@ import * as m33 from './calplan.js';
 import * as m34 from './library.js';
 import * as m35 from './mealplan.js';
 import * as m36 from './ckweeks.js';
+import * as m37 from './recovery.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -396,4 +397,13 @@ declare global {
   const ckHoursWords: typeof m36.ckHoursWords;
   const formQsKey: typeof m36.formQsKey;
   const formHolders: typeof m36.formHolders;
+  const RD_NUDGE: typeof m37.RD_NUDGE;
+  const RD_BASE_MIN: typeof m37.RD_BASE_MIN;
+  const RD_SRC: typeof m37.RD_SRC;
+  const sleepQuality: typeof m37.sleepQuality;
+  const heartNudge: typeof m37.heartNudge;
+  const readyFill: typeof m37.readyFill;
+  const recoveryNow: typeof m37.recoveryNow;
+  const readyWords: typeof m37.readyWords;
+  const readyLow: typeof m37.readyLow;
 }

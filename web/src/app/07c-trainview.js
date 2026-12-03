@@ -44,6 +44,8 @@ function readyRow(tk) {
     const b = recBand(hd.rd);
     return `<button class="th-rd" data-act="body"><b class="num">${r0(hd.rd)}<small style="display:inline;font-size:16px">%</small></b><span class="grow"><b class="band ${b[0]}">${b[1]}, from your wearable</b><small>${bodyTip(hd)}</small></span>${ic('chev-r')}</button>`;
   }
+  if (hd.sl > 0)
+    return `<button class="th-rd" data-act="ready" id="rdFilled"><span class="th-rdi">${ic('pulse')}</span><span class="grow"><b>Recovery check-in</b><small>${esc(RD_SRC[rdSrcOf(hd)].replace(/^y/, 'Y'))} filled in your sleep. Add how you feel.</small></span>${ic('chev-r')}</button>`;
   return `<button class="th-rd" data-act="ready"><span class="th-rdi">${ic('pulse')}</span><span class="grow"><b>Recovery check-in</b><small>${dev ? 'Devices: ' + dev + '. ' : ''}Thirty seconds on sleep and soreness tells you whether to push or back off.</small></span>${ic('chev-r')}</button>`;
 }
 /* Recent sessions: gym sessions, and with them the runs, matches and cycles logged as activities, newest first.
