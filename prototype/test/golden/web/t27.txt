@@ -22,7 +22,7 @@ yesterday entries: 7
  legacy row: Porridge | 178 | USDA | 1 cup · 234 g
  LEGACY editor: {'qty': '234', 'sv': '1', 'unit': 'g', 'eq': '234 g', 'kcal': '178', 'go': 'Save'} ['g', 'kg', 'oz', 'lb']
 REVIEW amount opens {'qty': '1', 'sv': '1', 'unit': '1 serving (331.2 ml)', 'eq': '331 ml', 'kcal': '89', 'go': 'Use this amount'}
- review row: Heineken 0.0 | Heineken | LABEL | 153 kcal | 1 pint | Amount and unit | Swap food | ml | Log 1 item · 153 kcal
+ review row: Heineken 0.0 | Heineken | LABEL | 153 kcal | 1 pint | Amount and unit | Swap food | Your figure | ml | Log 1 item · 153 kcal
  diary: ('Heineken 0.0', '1 pint · 568 ml', 568, 153, 1, '1 pint', 1)
 CUSTOM {'qty': '1', 'sv': '1', 'unit': '1 bar (60 g)', 'eq': '60 g', 'kcal': '228', 'go': 'Log to breakfast'} ['g', '1 bar (60 g)', '1 pack (180 g)', 'kg', 'oz', 'lb']
  diary: ('Castlerea protein bar', '1 bar · 60 g', 60, 228, 1, '1 bar', 1)

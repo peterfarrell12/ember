@@ -78,8 +78,17 @@ If you cannot find a page that prints the figures for this exact product, reply 
     build: (v) =>
       `${v.intro} someone is logging in a calorie tracker. Identify each distinct food and how much of it was eaten, judging scale from plates, cutlery, hands and packaging.
 Read every word on any packaging before anything else: the brand and the exact product and variant matter more than how the food looks, because the tracker looks the product up in a database of 115,000 labelled products.
-If a photo shows packaging, a shelf ticket, a menu board or a nutrition panel instead of, or as well as, the food itself, trust the print over your own estimate: use the product name and brand exactly as printed, set "label": true on that item, and give "kcal", "protein", "carbs", "fat" for the whole portion eaten as printed, per pack, per sandwich or per item (null for a figure that is not printed). Still give "grams": the printed weight if shown, otherwise your estimate. A ticket that shows only calories is enough.${v.note}
-${ITEM_FORMAT}`,
+If a photo shows packaging, a shelf ticket, a menu board or a nutrition panel instead of, or as well as, the food itself, trust the print over your own estimate: use the product name and brand exactly as printed, set "label": true on that item, and give "kcal", "protein", "carbs", "fat" for the whole portion eaten as printed, per pack, per sandwich or per item (null for a figure that is not printed). Still give "grams": the printed weight if shown, otherwise your estimate. A ticket that shows only calories is enough.
+List every ingredient you can see as its own item, even when several are mixed in one dish or one pan: mince with peppers and mushrooms is three items, not one. Look closely before you name anything, going by shape, texture and colour, and do not give a food the name of the one beside it. Never fold an ingredient you can see into another, and never add one you cannot see, except a cooking fat when the food is plainly fried.
+Say whether each food is raw or cooked as it appears, in "name" and in "state": rice, pasta, meat and vegetables laid out before cooking are raw, and are logged raw.
+Count what can be counted (eggs, slices, rashers, sausages, whole fruit) and work its grams out as the count times the usual weight of one.${v.note}
+${ITEM_FORMAT}
+In a photo, every part of a dish you can see counts as named. For a photo each object also has:
+ "state": "raw" or "cooked" as it appears, or "" where that does not apply,
+ "how": how you reached the grams: "count" for things you counted, "mound" for a heap, pile or piece sized by eye, "mix" for one ingredient of a mixed dish, "trace" for a garnish or a few leaves, "pack" for a packaged product or printed figures,
+ "count": the number you counted when "how" is "count", else null,
+ "alt": if you are not sure what the food is, the name of the most likely other food it could be, written as a second "name"; "" when you are sure,
+ "box": where it is in the first photo, as [left, top, right, bottom], each a fraction of the picture from 0 to 1.`,
   },
   read_label: {
     tier: "default",

@@ -1739,7 +1739,7 @@ A.photoGo = async () => {
   };
   try {
     await ensureDB();
-    const items = await matchAll(await aiParsePhoto(files, note));
+    const [items, photo] = await Promise.all([photoMatch(await aiParsePhoto(files, note)), photoShape(files[0])]);
     if (!sheets.includes(mine)) return;
     if (!items.length)
       return back(
@@ -1748,11 +1748,12 @@ A.photoGo = async () => {
     openReview(items, {
       via: 'photo',
       meal,
+      photo,
       note: items.some(x => x.food.src === 'LB')
         ? 'Figures marked Label were read from the print in your photo. Check them against the pack.'
         : items.every(x => /^[bm]/.test(x.food.id))
           ? 'Matched to the product list, so the figures are from the label. Check the amount.'
-          : 'Portions from a photo are estimates. Adjust the grams if you weighed anything.',
+          : 'Amounts from a photo are estimates, and each says how it was reached. Change the grams if you weighed anything, and add oil, butter or sauces a photo cannot show.',
     });
   } catch (e) {
     back(aiError(e));

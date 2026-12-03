@@ -40,6 +40,7 @@ import * as m37 from './recovery.js';
 import * as m38 from './coachstart.js';
 import * as m39 from './coachsetup.js';
 import * as m40 from './widgets.js';
+import * as m41 from './photoread.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -446,4 +447,10 @@ declare global {
   const countsConfig: typeof m40.countsConfig;
   const widgetsKey: typeof m40.widgetsKey;
   const workoutLive: typeof m40.workoutLive;
+  const PHOTO_HOW: typeof m41.PHOTO_HOW;
+  const photoBox: typeof m41.photoBox;
+  const photoInfo: typeof m41.photoInfo;
+  const howLine: typeof m41.howLine;
+  const otherState: typeof m41.otherState;
+  const sameEnergyGrams: typeof m41.sameEnergyGrams;
 }
