@@ -668,7 +668,7 @@ function cvHabits(c, D) {
             w =>
               `<div><div class="between small"><span>Week of ${wkDate(w.week)}</span><b class="tn">${w.data.hab.done} of ${w.data.hab.of}</b></div><div class="bar ${w.data.hab.done / w.data.hab.of >= 0.8 ? 'good' : ''}" style="margin-top:4px"><i style="width:${Math.round((w.data.hab.done / w.data.hab.of) * 100)}%"></i></div></div>`,
           )
-          .join('')}<p class="tiny muted">You see how many were ticked, not which or on which days.</p></section>`
+          .join('')}<p class="tiny muted">Every habit you set, added up for each week.</p></section>`
       : ''
   }`;
 }

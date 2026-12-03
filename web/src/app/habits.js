@@ -15,7 +15,9 @@
      lib   the coach's saved habit it was set from, so the coach can see who has it
      off   on hold since this date; gaps the holds there have been, as [from, to] pairs
    The days a habit was done are kept as a list of dates for each habit, on the person's own device and
-   account. A coach is sent counts worked out from them (perHabit), never the dates. */
+   account. A coach is sent, for the habits the coach set and no others, counts worked out from them and
+   which days of the week each was done (perHabit, weekMarks; owner's decision, 3 December 2026). The
+   person's own habits, their notes and the amounts they reached never leave their account. */
 
 const KEY = /^\d{4}-\d{2}-\d{2}$/;
 const utc = key => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
@@ -329,9 +331,32 @@ export function freezePlan(list, doneMap, frozen, settled, today, hour, have, he
   return out;
 }
 
+/** The marks a week of a habit can carry, Monday first: 1 done, 0 a practise day not done, z a missed day a
+ * streak freeze covered, - nothing asked (not a practise day, on hold, before it began, or still to come). */
+export const MARKS = /^[01z-]{7}$/;
+/**
+ * One week of a habit as seven marks, Monday first. Today reads as still to come until it is done. A habit
+ * counted by the week has no missed days, since any of its days will do: a day is done or it is open.
+ * @param {any} h @param {Iterable<string>} done @param {string} week the Monday @param {string} today
+ * @param {string[]} [frozen] days a freeze covered @param {(k: string) => boolean} [held]
+ */
+export function weekMarks(h, done, week, today, frozen = [], held = () => false) {
+  const has = asSet(done);
+  let out = '';
+  for (let i = 0; i < 7; i++) {
+    const k = addKey(week, i);
+    if (k > today || !isDue(h, k)) out += '-';
+    else if (has.has(k)) out += '1';
+    else if (k === today || isWk(h) || held(k)) out += '-';
+    else out += frozen.includes(k) ? 'z' : '0';
+  }
+  return out;
+}
+
 /**
  * What a coach is sent for each habit for one week: done and practise days that week, the current run,
- * the best run, practise days missed in a row, and the total so far when it has an end. Never which days.
+ * the best run, practise days missed in a row, the total so far when it has an end, and the week's seven
+ * marks (weekMarks). Only ever called with the habits the coach set.
  * @param {any[]} list @param {string} week the Monday @param {Record<string, string[]>} doneMap
  * @param {string} today @param {(k: string) => boolean} [held] @param {string[]} [frozen] days a freeze covered
  */
@@ -361,6 +386,7 @@ export function perHabit(list, week, doneMap, today, held = () => false, frozen 
       if (isWk(h)) out.w = 1;
       const z = isWk(h) ? 0 : frozen.filter(k => k >= week && k <= end && isDue(h, k) && !done.includes(k)).length;
       if (z) out.z = z;
+      out.ds = weekMarks(h, done, week, today, frozen, held);
       return out;
     });
 }

@@ -896,7 +896,7 @@ try {
       assert.match(await text(b, "#todo"), /To do today \| \d \| 0 of \d+ done \| Sit down for one meal without a screen/);
       assert.match(
         await text(b, "#todo"),
-        /Your coach sees how many days in a row and how many this week, not which days\./,
+        /Your coach sees which days you did the habits they set, and how many in a row\. Your own habits and your notes stay with you\./,
       );
       assert.match(
         await text(b, "#main"),
@@ -1176,7 +1176,7 @@ try {
       const sees = await text(b, ".sheet >> nth=-1");
       assert.match(
         sees,
-        /Each week \| A summary of the week for what you share, and for each habit how many days you ticked it and how many in a row, not which days \| Progress photos \| None shared/,
+        /Each week \| A summary of the week for what you share, and for each habit your coach set, which days you did it and how many in a row \| Progress photos \| None shared/,
       );
       assert.match(
         sees,

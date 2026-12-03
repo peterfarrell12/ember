@@ -533,7 +533,7 @@ try {
     await ph.context().close();
   });
 
-  await step('Habits: each habit with its practise days, the week and the run, marked Sample', async () => {
+  await step("Habits: each habit's week day by day, with its count, run and eight weeks, marked Sample", async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="clients"]');
     await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
@@ -541,37 +541,75 @@ try {
     await pg.waitForSelector('#cvHab');
     const t = await text(pg, '#cvHab');
     assert.match(t, /Habits \| Sample/);
-    assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself \| \d+ in a row/);
+    assert.match(
+      await text(pg, '#cvHabFigs'),
+      /\d+% \| Done this week \| \d+ \| Best run \| \d+ \| Missed days \| \d \| Habits/,
+    );
+    assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself/);
     assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · evening · ongoing/);
-    assert.match(t, /Train three times \| 3 times a week · ongoing \| 2 weeks in a row \| \d of 3 times this week/);
-    assert.match(t, /practise days this week · [\w ]+ days? in a row · best \d+/);
-    assert.match(t, /You see counts and runs of days, not which days/);
-    assert.equal(await pg.locator('#cvHab .cv-hab >> nth=0').locator('.hb-wk i').count(), 8, 'eight weeks of bars');
+    assert.match(t, /Train three times \| 3 times a week · ongoing/);
+    assert.match(t, /You see the days of habits you set; their own habits, notes and amounts stay with them/);
+    const row = pg.locator('#cvHabGrid .cv-hab >> nth=0');
+    assert.equal(await row.locator('.hbw-c').count(), 7, 'seven days');
+    assert.equal(await row.locator('.hb-wk i').count(), 8, 'eight weeks of bars');
+    // the marks agree with the count beside them
+    const done = +(await row.locator('[data-l="Done"]').innerText()).split(' of ')[0];
+    assert.equal(await row.locator('.hbw-c.on').count(), done);
     assert.equal(await pg.locator('#cvHab [data-act="coHabits"]').count(), 0, 'a sample cannot be changed');
     await shot(pg, 'desk-habits');
+    // the week before, and back
+    await pg.click('#cvHab [data-act="hbWeek"][data-d="1"]');
+    assert.match(await text(pg, '#cvHab #hbWkOf'), /Week of/);
+    assert.equal(
+      await pg.locator('#cvHabGrid .cv-hab >> nth=0').locator('.hbw-c.on, .hbw-c.miss, .hbw-c.ice').count(),
+      7,
+    );
+    await pg.click('#cvHab [data-act="hbWeek"][data-d="-1"]');
+    assert.match(await text(pg, '#cvHab #hbWkOf'), /This week/);
   });
 
-  await step('the Habits page: every habit of every client, filtered by how it is going', async () => {
+  await step('Habits: a day opens a message about that day, sent with the habit attached', async () => {
+    await pg.click('#cvHabGrid button.hbw-c.on >> nth=0');
+    await pg.waitForSelector('#hbAbout');
+    assert.match(await text(pg, '#hbAbout .hba'), /Hit your protein target \| .+ · Done/);
+    await pg.click('#hbAbout [data-act="hbAboutQuick"] >> nth=0');
+    assert.equal(await pg.inputValue('#cmtT'), 'Great work on this one.');
+    assert.match(await text(pg, '#hbAbout'), /A sample client: it is kept on this device and sent to nobody/);
+    await shot(pg, 'desk-habit-reply');
+    await pg.click('#hbaGo');
+    await pg.waitForSelector('#hbAbout', { state: 'detached' });
+    await pg.waitForSelector('#cvHab');
+  });
+
+  await step('the Habits page: a row for each client with their week, opened to each habit', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
     await pg.waitForSelector('#hbTable');
-    assert.match(await text(pg, '.pg-hb'), /Habits \| Every habit you have set, and how each is going\./);
+    assert.match(await text(pg, '.pg-hb'), /Habits \| Who kept their habits, day by day\./);
     assert.match(await text(pg, '#hbSample'), /Habits of clients marked Sample are invented/);
-    assert.match(await text(pg, '#hbFigs'), /\d+ \| Habits going \| \d+% \| Done this week \| \d+ \| Slipping/);
-    const all = await pg.locator('#hbTable .hbt-r[data-act]').count();
-    assert.ok(all >= 12, 'three habits or more for each sample client');
-    assert.equal(await pg.locator('#hbTable .hbt-r[data-act] .pill:has-text("Sample")').count(), all);
-    const slip = await pg.locator('#hbFilters [data-k="slip"]').count();
-    if (slip) {
-      await pg.click('#hbFilters [data-k="slip"]');
-      const rows = await pg.locator('#hbTable .hbt-r[data-act]').count();
+    assert.match(await text(pg, '#hbFigs'), /\d+ \| Clients on habits \| \d+% \| Done this week \| \d+ \| Need a word/);
+    const all = await pg.locator('#hbTable .hbc-c').count();
+    assert.ok(all >= 4, 'a row for each sample client');
+    assert.equal(await pg.locator('#hbTable .hbc-c .hbc-m .pill:has-text("Sample")').count(), all);
+    assert.equal(await pg.locator('#hbTable .hbc-c >> nth=0').locator('.hbc-r .hbw-c').count(), 7);
+    const word = await pg.locator('#hbFilters [data-k="word"]').count();
+    if (word) {
+      await pg.click('#hbFilters [data-k="word"]');
+      const rows = await pg.locator('#hbTable .hbc-c').count();
       assert.ok(rows > 0 && rows < all);
-      assert.equal(await pg.locator('#hbTable .hbt-r[data-act] .pill:has-text("Slipping")').count(), rows);
+      assert.equal(await pg.locator('#hbTable .hbc-s .pill.gold').count(), rows);
       await pg.click('#hbFilters [data-k="all"]');
     }
-    assert.match(await text(pg, '.pg-hb'), /never which days, the amounts or a client's own notes/);
+    assert.match(
+      await text(pg, '#hbNote'),
+      /You see the days of habits you set; a client's own habits, notes and amounts stay with them/,
+    );
+    // a row opens to that client's habits, each with its own week
+    await pg.click('#hbTable .hbc-m >> nth=0');
+    await pg.waitForSelector('#hbTable .hbc-x');
+    assert.ok((await pg.locator('#hbTable .hbc-x .hbc-h').count()) >= 3);
+    assert.equal(await pg.locator('#hbTable .hbc-x .hbc-h >> nth=0').locator('.hbw-c').count(), 7);
     await shot(pg, 'desk-habits-page');
-    // a row opens that client's habits
-    await pg.click('#hbTable .hbt-r[data-act] >> nth=0');
+    await pg.click('#hbTable .hbc-x [data-act="coClientAt"]');
     await pg.waitForSelector('#cvHab');
     // and on a phone the same page is a list
     const ph = await coach(390, 844);
@@ -579,8 +617,14 @@ try {
     await ph.click('[data-act="tab"][data-tab="hbs"]');
     await ph.waitForSelector('#hbTable');
     assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await ph.locator('#hbTable .hbt-r[data-act] >> nth=0').locator('[data-l="This week"]').count(), 1);
+    assert.equal(await ph.locator('#hbTable .hbc-c .hbc-r >> nth=0').locator('[data-l="Done"]').count(), 1);
     await shot(ph, 'phone-habits-page');
+    await ph.click('#hbTable .hbc-m >> nth=0');
+    await ph.waitForSelector('#hbTable .hbc-x');
+    await shot(ph, 'phone-habits-open');
+    await ph.setViewportSize({ width: 320, height: 700 });
+    assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await shot(ph, 'phone-habits-320');
     await ph.context().close();
   });
 

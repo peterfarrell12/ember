@@ -259,6 +259,8 @@ declare global {
   const isBuilt: typeof m29.isBuilt;
   const canTick: typeof m29.canTick;
   const freezePlan: typeof m29.freezePlan;
+  const MARKS: typeof m29.MARKS;
+  const weekMarks: typeof m29.weekMarks;
   const perHabit: typeof m29.perHabit;
   const putIn: typeof m29.putIn;
   const endIn: typeof m29.endIn;

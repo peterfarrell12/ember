@@ -11,8 +11,9 @@
      - round two (December 2026): amounts with a ring, things to avoid, times a week, a streak freeze that
        covers a missed practise day (hbSettle; the same freezes as the diary's, P.fr), yesterday ticked until
        midday, a page for each habit with its month, a private note and a reminder, and Habits under Progress
-   What a coach is sent is counts and runs for each habit (perHabit), never the dates, the amounts or the
-   notes. The coach's side is in 08wi-habitdesk.js. */
+   What a coach is sent, for the habits the coach set, is counts, runs and which days of the week each was
+   done (perHabit; owner's decision, 3 December 2026), never the amounts or the notes, and nothing of the
+   person's own habits. The coach's side is in 08wi-habitdesk.js. */
 
 /* a day nothing is held against: a break, or a day a freeze already covered for the logging streak (one
    freeze covers the day, for the diary and for habits alike) */
@@ -435,7 +436,7 @@ function todoCard() {
         : ''
   }${yBox}${done.length ? `<details class="todo-done"${left.length ? '' : ' open'}><summary class="small muted">${done.length} done</summary>${done.map(todoRow).join('')}</details>` : ''}${
     hasCo
-      ? `<p class="tiny muted">Your coach sees how many days in a row and how many this week, not which days.</p>`
+      ? `<p class="tiny muted">Your coach sees which days you did the habits they set, and how many in a row. Your own habits and your notes stay with you.</p>`
       : ''
   }${mineOn() ? `<div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="myHabitsEdit">${(P.habits || []).length ? 'Change your habits' : 'Add a habit of your own'}</button>${anyHabit ? `<button class="link" data-act="hbView">How your habits are going</button>` : ''}</div>` : ''}</section>`;
 }
@@ -519,6 +520,7 @@ function hbPageDraw() {
     rem = (P.hbr || {})[h.id] || '',
     unit = st.wk ? 'weeks' : 'days';
   el.innerHTML = `<div class="stack" style="gap:4px"><h2 style="margin:0">${esc(h.n)}</h2><div class="small muted">${esc([from, whenLabel(h), h.tod ? TODS.find(x => x[0] === h.tod)[1] : '', h.to ? 'until ' + midDate(h.to) : 'ongoing', h.auto ? 'ticks itself' : ''].filter(Boolean).join(' · '))}</div>${h.why ? `<p class="small" style="margin:6px 0 0">${esc(h.why)}</p>` : ''}</div>
+  ${h.src === 'coach' ? cmtNotes('hb', h.id) : ''}
   <div class="hb-tiles"><div><b class="tn">${st.run}</b><small>${unit} in a row</small></div><div><b class="tn">${st.best}</b><small>best run</small></div><div><b class="tn">${st.four.o ? Math.round((st.four.d / st.four.o) * 100) + '%' : 'New'}</b><small>last 4 weeks</small></div></div>
   ${
     isDue(h, t) && h.k === 'amt'
@@ -539,7 +541,8 @@ function hbPageDraw() {
       ? `<label class="f">Remind me on its days<input class="inp" type="time" id="hbRem" value="${esc(rem)}"></label>${rem ? `<button class="link" data-act="hbRemOff" data-id="${esc(h.id)}" style="align-self:flex-start">Stop reminding me</button>` : ''}`
       : `<p class="tiny muted">A reminder for this habit can be set in the Ember phone app.</p>`
   }
-  ${h.src !== 'me' && hasCoach() ? `<p class="tiny muted">Your coach sees how many days in a row and how many this week, not which days.</p>` : ''}
+  ${h.src !== 'me' && hasCoach() ? `<p class="tiny muted">Your coach sees which days you did the habits they set, and how many in a row. Your own habits and your notes stay with you.</p>` : ''}
+  ${h.src === 'coach' ? askCoachBtn('hb', '', h.id, h.n) : ''}
   ${h.src === 'me' ? `<button class="link" data-act="myHabitsEdit" style="align-self:flex-start">Change or remove it</button>` : ''}`;
   $('#hbNote').addEventListener('change', e => {
     const v = /** @type {HTMLTextAreaElement} */ (e.target).value.trim().slice(0, 200),

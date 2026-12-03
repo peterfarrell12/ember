@@ -95,7 +95,7 @@ test('practise days missed in a row', () => {
   assert.equal(missedOf({ days: [], from: '2026-12-05' }, [], '2026-12-07'), 2);
 });
 
-test('what a coach is sent is counts, never dates', () => {
+test('what a coach is sent is counts and the seven marks of the week, never a date, an amount or a note', () => {
   const list = [
     { id: 'a', n: 'Protein', days: [], from: MON, to: '2026-12-13' },
     { id: 'b', n: 'Walk', days: [0, 2, 4] },
@@ -104,8 +104,9 @@ test('what a coach is sent is counts, never dates', () => {
   const doneMap = { a: range(MON, 5), b: ['2026-11-30', '2026-12-02'] };
   const per = perHabit(list, MON, doneMap, '2026-12-04');
   assert.equal(per.length, 2);
-  assert.deepEqual(per[0], { id: 'a', d: 5, o: 5, r: 5, b: 5, m: 0, t: 5, of: 14 });
-  assert.deepEqual(per[1], { id: 'b', d: 2, o: 3, r: 2, b: 2, m: 0 });
+  // Friday the 4th is today: done for the first, still open for the second
+  assert.deepEqual(per[0], { id: 'a', d: 5, o: 5, r: 5, b: 5, m: 0, t: 5, of: 14, ds: '11111--' });
+  assert.deepEqual(per[1], { id: 'b', d: 2, o: 3, r: 2, b: 2, m: 0, ds: '1-1----' });
   assert.deepEqual(countBetween(list[1], doneMap.b, MON, addKey(MON, 6), '2026-12-04'), { d: 2, o: 3 });
   const sum = weekSummary(
     {
@@ -314,4 +315,25 @@ test('as many times a week as there are days is simply those days', () => {
 test('a habit keeps the saved habit it was set from', () => {
   assert.equal(H.cleanHabit({ id: 'a', n: 'Walk', lib: 'L123' }).lib, 'L123');
   assert.equal(H.cleanHabit({ id: 'a', n: 'Walk' }).lib, undefined);
+});
+
+test('weekMarks: done, missed, covered by a freeze, and nothing asked', () => {
+  const h = { id: 'b', n: 'Walk', days: [0, 2, 4] },
+    week = '2026-11-23';
+  // Monday done, Wednesday missed and covered, Friday missed, seen from the week after
+  assert.equal(H.weekMarks(h, ['2026-11-23'], week, '2026-12-02', ['2026-11-25']), '1-z-0--');
+  // seen on the Wednesday itself: today is open until it is done, and Friday is still to come
+  assert.equal(H.weekMarks(h, ['2026-11-23'], week, '2026-11-25'), '1------');
+  assert.equal(H.weekMarks(h, ['2026-11-23', '2026-11-25'], week, '2026-11-25'), '1-1----');
+  // a day on hold asks nothing
+  assert.equal(
+    H.weekMarks(h, [], week, '2026-12-02', [], k => k === '2026-11-27'),
+    '0-0----',
+  );
+  // counted by the week: any day will do, so no day is a missed one
+  const w = { id: 'w', n: 'Train', k: 'wk', x: 3, days: [] };
+  assert.equal(H.weekMarks(w, ['2026-11-24', '2026-11-28'], week, '2026-12-02'), '-1---1-');
+  // before it began
+  assert.equal(H.weekMarks({ ...h, from: '2026-11-26' }, [], week, '2026-12-02'), '----0--');
+  for (const ds of ['1-z-0--', '-------']) assert.match(ds, H.MARKS);
 });

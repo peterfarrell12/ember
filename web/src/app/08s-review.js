@@ -15,6 +15,7 @@ const REF_WORD = {
   photo: 'your photo',
   day: 'your day',
   ck: 'your check-in',
+  hb: 'your habit',
 };
 /* what a message is about, in words: "On Chicken wrap, Tue 1 Dec" */
 function refWords(r, mine) {
@@ -23,9 +24,9 @@ function refWords(r, mine) {
   return 'On ' + what + (r.d ? ', ' + shortDate(r.d) : '');
 }
 /* the line above a message that is about something: a button that opens that thing, where it can be opened */
-const REF_GO = ['meal', 'day', 'sess', 'wt'];
+const REF_GO = ['meal', 'day', 'sess', 'wt', 'hb'];
 const refChip = (r, mine) =>
-  r.d && REF_GO.includes(r.k)
+  (r.d || r.k === 'hb') && REF_GO.includes(r.k)
     ? `<button class="bub-ref go" data-act="chRefGo" data-k="${esc(r.k)}" data-d="${esc(r.d)}" data-id="${esc(r.id || '')}">${esc(refWords(r, mine))}${ic('chev-r')}</button>`
     : `<small class="bub-ref">${esc(refWords(r, mine))}</small>`;
 /* tapping it: for the person, that day in their diary, or the session itself; for the coach, the client's page
@@ -35,6 +36,9 @@ A.chRefGo = ({ k, d, id }) => {
   if (CH.side === 'me') {
     const s = k === 'sess' ? TR.sess.find(x => x.id === id) : null;
     if (s) return sessSheet(s);
+    // a habit opens its own page; one that has since been taken away has nowhere to go
+    if (k === 'hb')
+      return allHabits().some(h => h.id === id) ? A.hbPage({ id }) : toast('That habit is no longer set.');
     return goDate(d);
   }
   const cid = CH.cid,
@@ -43,7 +47,7 @@ A.chRefGo = ({ k, d, id }) => {
     closeAll();
     A.coClient({ id: cid });
   }
-  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : 'food';
+  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : k === 'hb' ? 'habits' : 'food';
   if (CT === 'food') CV.day = d;
   renderClient();
   const b = $('#ccBody');
@@ -120,7 +124,7 @@ A.cmtGo = async () => {
 
 /* ---------- saved replies ---------- */
 /* where a saved reply or a draft goes: whichever box for writing is open */
-const writeBox = () => $('#ckReply') || $('#chT') || $('#cmtT');
+const writeBox = () => $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
 function snipFill(text) {
   const c = getClient((CH && CH.cid) || (CKO && CKO.c) || CC),
     box = writeBox();

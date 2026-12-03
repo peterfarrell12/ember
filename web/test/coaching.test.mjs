@@ -13,6 +13,7 @@ import {
   findFilter,
   findMatch,
   photoOk,
+  msgRef,
 } from '../src/app/coaching.js';
 
 const full = () => ({
@@ -332,6 +333,21 @@ test('weekSummary: habits travel as a count and nothing else', () => {
   const own = { week: '2026-11-23', hist: {}, wts: [], sess: [], habits: { done: 9, of: 12 } };
   assert.deepEqual(weekSummary(own, {}), { week: '2026-11-23', hab: { done: 9, of: 12 } });
   assert.equal(weekSummary({ ...own, habits: { done: 0, of: 0 } }, {}).hab, undefined, 'no habits set: nothing sent');
+});
+
+test('weekSummary: a habit the coach set carries the seven marks of its week, and only well-formed ones', () => {
+  const own = { week: '2026-11-23', hist: {}, wts: [], sess: [] },
+    per = ds =>
+      weekSummary({ ...own, habits: { done: 2, of: 3, per: [{ id: 'a', d: 2, o: 3, r: 2, b: 4, m: 0, ds }] } }, {}).hab
+        .per[0];
+  assert.equal(per('1-z-0--').ds, '1-z-0--');
+  for (const bad of ['1-1', '2026-11-23', '1-z-0--x', 1101000, undefined]) assert.equal('ds' in per(bad), false);
+  assert.equal(per('1-z-0--').note, undefined, 'nothing but the listed fields travels');
+});
+
+test('msgRef: a message can be about a habit', () => {
+  assert.equal(msgRef({ k: 'hb', id: 'h1', d: '2026-11-25', n: 'Walk' }).k, 'hb');
+  assert.equal(msgRef({ k: 'nope' }).k, 'day');
 });
 
 test('maintenance: intake less the energy in the weight lost, from three or more logged and weighed weeks', () => {
