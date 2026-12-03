@@ -110,9 +110,10 @@ A.csAccountGo = () => {
 };
 
 /* ---------- the run itself, over the desk ---------- */
+// with an account; on a device alone only for someone who arrived as a coach (the browser tests' way in)
+const csWillOpen = () => (coachingOn() || (guided() && CS.arrived)) && !DEMO && !P.coachSetup && !CO.starter;
 function coachSetupOffer() {
-  // with an account; on a device alone only for someone who arrived as a coach (the browser tests' way in)
-  if (!(coachingOn() || (guided() && CS.arrived)) || DEMO || P.coachSetup || CO.starter) return;
+  if (!csWillOpen()) return;
   setTimeout(() => !sheets.length && !$('#csRun') && csOpen(), 0);
 }
 A.coachSetup = () => csOpen();
@@ -131,7 +132,6 @@ function csOpen() {
   el.setAttribute('aria-labelledby', 'csT');
   $('#app').appendChild(el);
   document.body.classList.add('cs-on');
-  $('#toasts').innerHTML = ''; // "Coach view" says nothing the run does not
   csStep('coach_account');
   csDraw();
 }

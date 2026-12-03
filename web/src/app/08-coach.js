@@ -445,7 +445,7 @@ A.modeToggle = () => {
   S.tab = P.mode === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today';
   render();
   $('#main').scrollTop = 0;
-  toast(P.mode === 'coach' ? 'Coach view' : 'Your view');
+  if (!(P.mode === 'coach' && csWillOpen())) toast(P.mode === 'coach' ? 'Coach view' : 'Your view');
   if (P.mode === 'coach') loadLive();
   if (P.mode === 'coach') coachSetupOffer(); // the first time in: how clients see you and what each new one gets
 };
