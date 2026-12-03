@@ -119,6 +119,8 @@ function bellItems() {
       s: 'Day to get back to them',
       go: 'leads',
     });
+  // a Sample client's events are there to look at, never something waiting for the coach: listed, not counted
+  for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
   BELL.items = bellSort(out, tk);
   return BELL.items;
 }

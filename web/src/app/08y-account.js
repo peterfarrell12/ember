@@ -96,9 +96,9 @@ function siDraw() {
           : f.title
       : SI.coach || SI.wantCoach
         ? mode === 'in'
-          ? 'Sign in to join your coach'
+          ? 'Sign in to join ' + siFromWho()
           : mode === 'new'
-            ? 'Create your account to join your coach'
+            ? 'Create your account to join ' + siFromWho()
             : f.title
         : !SI.invited
           ? f.title
@@ -112,7 +112,9 @@ function siDraw() {
     : SI.wantCoach
       ? 'Once you are in, Ember asks for the code your coach gave you. '
       : SI.coach
-        ? 'Your coach has invited you to work with them on Ember. '
+        ? SI.from && SI.from.name
+          ? ''
+          : 'Your coach has invited you to work with them on Ember. '
         : SI.invited
           ? 'You have been invited to a squad. '
           : '';
@@ -184,10 +186,10 @@ function signInGate() {
   SI.scenes = GATE_SCENES[back ? 'self' : role || (choose ? 'all' : 'self')];
   $('#main').innerHTML = `<div class="gate-wrap si${back ? ' is-back' : ''}">
     <section class="gate-hero"><div class="gate-brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle class="dot" cx="18.1" cy="5.9" r="2.5"/></svg><span>Ember Train</span></div>
-      <h1 id="gateHead">${back ? 'Welcome back.' : SI.scenes[0].h}</h1>
+      <h1 id="gateHead">${SI.coach ? esc(siFromHead()) : back ? 'Welcome back.' : SI.scenes[0].h}</h1>
       <div class="gate-show"><div class="gd" id="gateDemo" aria-hidden="true"></div>
       <div class="gate-dots" id="gateDots">${SI.scenes.map((sc, i) => `<button data-act="gateScene" data-i="${i}" aria-label="Show: ${esc(sc.h)}"></button>`).join('')}</div></div></section>
-    <div class="gate-form"><div class="card stack gate-card">${canGoBack && !choose ? `<button class="link gate-back" type="button" data-act="gateBack">${ic('chev-l')} Back</button>` : ''}<h2 id="siTitle">${choose ? 'How will you use Ember?' : 'Sign in to Ember'}</h2>
+    <div class="gate-form"><div class="card stack gate-card">${canGoBack && !choose ? `<button class="link gate-back" type="button" data-act="gateBack">${ic('chev-l')} Back</button>` : ''}${SI.coach ? `<div id="siFrom">${siFromHtml()}</div>` : ''}<h2 id="siTitle">${choose ? 'How will you use Ember?' : 'Sign in to Ember'}</h2>
       ${
         choose
           ? `<div class="stack gate-roles">${pick('self', 'user', 'For myself', 'Food, training and streaks. Free.')}${pick('client', 'users', 'With my coach', 'My coach invited me.')}${pick('coach', 'chart', 'I am a coach', 'Set up my clients and their plans.')}</div>
@@ -216,7 +218,39 @@ function signInGate() {
       <p class="small gate-free">${role === 'coach' ? `${COACH_TRIAL_DAYS} days free to try. Your clients use Ember free. No adverts and no trackers.` : 'Free to use. No adverts and no trackers.'}</p></div></div>`;
   siDraw();
   gateShow(0, true);
+  if (SI.coach) siFromLoad();
   if (signInLinkFailed) toast('That link has expired or was already used. Ask for a new one.');
+}
+/* Arrived by a coach's invite link: the screen says who it is from, with the photo from their page, before
+   there is an account (coach_invite_peek gives the name and photo the coach chose to show, and nothing else).
+   A code that is not waiting any more says nothing here; accepting it later explains. */
+const siFromWho = () => (SI.coach && SI.from && SI.from.name ? SI.from.name.split(/\s+/)[0] : 'your coach');
+const siFromHead = () =>
+  SI.from && SI.from.name ? `Join ${SI.from.name} on Ember Train.` : 'Join your coach on Ember Train.';
+function siFromHtml() {
+  const f = SI.from;
+  if (!f || !f.name) return '';
+  return `<div class="gate-from">${f.photo ? `<img src="${esc(f.photo)}" alt="" width="44" height="44">` : `<span class="av">${esc(initials(f.name))}</span>`}<div><b>${esc(f.name)}</b><small>invited you to work with them on Ember Train</small></div></div>`;
+}
+async function siFromLoad() {
+  const code = LS.get('ember:coachcode');
+  if (!code || (SI.from && SI.from.code === code)) return;
+  try {
+    const c = await supabaseClient(),
+      { data } = await c.rpc('coach_invite_peek', { p_code: code });
+    const name = String((data && data.coach_name) || '')
+      .replace(/[<>]/g, '')
+      .trim()
+      .slice(0, 40);
+    if (!name) return;
+    SI.from = { code, name, photo: photoOk(data.photo) ? data.photo : '' };
+  } catch (e) {
+    return;
+  }
+  if (!SI.coach) return;
+  if ($('#gateHead')) $('#gateHead').textContent = siFromHead();
+  if ($('#siFrom')) $('#siFrom').innerHTML = siFromHtml();
+  siDraw();
 }
 /* the three ways in, chosen on the first screen */
 A.gateRole = ({ role }) => {
@@ -333,7 +367,7 @@ function gateShow(i, auto) {
     back = !!$('.gate-wrap.is-back');
   el.dataset.k = sc.k;
   el.innerHTML = GD[sc.k]();
-  if (head && !back) head.textContent = sc.h;
+  if (head && !back && !SI.coach) head.textContent = sc.h; // an invitation keeps saying who it is from
   $$('#gateDots button').forEach((b, n) => b.setAttribute('aria-current', n === i ? 'true' : 'false'));
   const rows = () => $$('.gd-row', el);
   (async () => {

@@ -471,7 +471,7 @@ export function coachingApi(client, userId) {
       const { data, error } = await client
         .from('coach_links')
         .select(
-          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz',
+          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at',
         )
         .neq('status', 'ended')
         .order('created_at');
@@ -492,6 +492,8 @@ export function coachingApi(client, userId) {
     },
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
+    /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
+    starterSave: kit => rpc('coach_starter_save', { p_kit: kit }),
     /** Who an invitation is from: { coach_name, own }. */
     inviteInfo: code => rpc('coach_invite_info', { p_code: code }),
     /** Accept an invitation. Returns the link's id. */

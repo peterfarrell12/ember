@@ -90,6 +90,7 @@ async function cgLoad(force) {
     CG.at = Date.now();
     await payLoad(force); // what is being paid between coach and client
     const linked = clients.filter(l => l.client_id);
+    if (P.mode === 'coach') cgKitSync(api); // what a new client gets the moment they accept, kept on the server
     if (linked.length && P.mode === 'coach') {
       const sent = await api.statuses();
       const next = {};
@@ -165,6 +166,64 @@ async function cgLoad(force) {
 /* A coach's starter for new clients (set on Your page): a welcome message, the consultation form and the
    check-in, sent once to each client when they first appear, along with what every client gets (the vault,
    recipes and the menu of the week). Nothing is sent to clients who were already linked when it was set. */
+/* the form a new client gets: the one the coach chose on the Forms page, else their own first one, else Ember's */
+async function cgNewForm(kind) {
+  await formsLoad();
+  const f = formsOf(kind).find(x => x.id === (CO.newForm || {})[kind]) || formsOf(kind)[0] || FORM_STARTERS[kind];
+  return { title: f.title, qs: clone(f.qs), fid: f.id || '' };
+}
+/* The same starter, kept on the server (coach_starter), so a new client has it the moment they accept and not
+   when the coach next opens Ember. It is built from what the coach has set, exactly as cgWelcome would send
+   it, and saved again whenever that changes. Nothing about any client is in it. */
+async function cgKitBuild() {
+  const st = CO.starter || {},
+    parts = {};
+  if (st.msg) parts.msg = { t: st.msg };
+  if (CO.hours) parts.hours = { t: CO.hours };
+  if (st.consult) {
+    const f = await cgNewForm('consult');
+    parts.consult = { form: { title: f.title, qs: f.qs }, wd: 0, every: 1 };
+  }
+  if (st.ck) {
+    const f = await cgNewForm('checkin');
+    parts.checkin = { form: { title: f.title, qs: f.qs }, wd: ckNewDay(CO.ckSend), every: 1, ...ckSendOf(CO.ckSend) };
+  }
+  for (const k of ['vault', 'recipes', 'menu']) if (CO[k]) parts[k] = CO[k];
+  const pg = CG.page;
+  if (pg) parts.brand = { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '', photo: pg.photo || '' };
+  const kit = { parts };
+  if (st.pkg) {
+    if (!LIB.items) await libLoad();
+    if (pkgList().some(x => x.id === st.pkg)) {
+      const chain = pkgChain(st.pkg, '2000-01-01', pkgBodyById),
+        iids = new Set();
+      for (const x of chain) {
+        const b = pkgClean(pkgBodyById(x.id));
+        for (const s of b.steps) if (s.iid) iids.add(s.iid);
+        if (b.welcome) iids.add(b.welcome);
+      }
+      kit.pkg = {
+        when: st.pkgWhen === 'mon' ? 'mon' : 'now',
+        chain: chain.map(x => ({
+          id: x.id,
+          off: Math.round((Date.parse(x.start) - Date.parse('2000-01-01')) / 864e5),
+        })),
+        iids: [...iids].slice(0, 200),
+      };
+    }
+  }
+  return kit;
+}
+async function cgKitSync(api) {
+  if (!coachingOn() || DEMO || !P.coachSetup) return;
+  try {
+    const kit = await cgKitBuild(),
+      sig = JSON.stringify(kit);
+    if (sig === CG.kitSig) return;
+    await api.starterSave(kit);
+    CG.kitSig = sig;
+  } catch (e) {}
+}
 async function cgWelcome(api, linked) {
   const st = CO.starter || {},
     kit = CO.vault || CO.recipes || CO.menu;
@@ -175,13 +234,21 @@ async function cgWelcome(api, linked) {
     if (l.status !== 'active' || CO.welcomed[l.id]) continue;
     try {
       const rec = () => recOf('u:' + l.client_id), // looked up each time: records can be re-read between sends
-        pick = async kind => {
-          await formsLoad();
-          // the form the coach chose for new clients on the Forms page, else their own first one, else Ember's
-          const f =
-            formsOf(kind).find(x => x.id === (CO.newForm || {})[kind]) || formsOf(kind)[0] || FORM_STARTERS[kind];
-          return { title: f.title, qs: clone(f.qs), fid: f.id || '' };
-        };
+        pick = cgNewForm;
+      if (l.welcomed_at) {
+        // the server handed the kit over when they accepted: only the coach's own record of it is left to keep
+        if (st.consult) {
+          const { fid, ...form } = await pick('consult');
+          rec().consult = { ...form, fid, wd: 0, every: 1 };
+        }
+        if (st.ck) {
+          const { fid, ...form } = await pick('checkin');
+          rec().ck = { ...form, fid, wd: ckNewDay(CO.ckSend), every: 1, ...ckSendOf(CO.ckSend) };
+        }
+        CO.welcomed[l.id] = 1;
+        any = true;
+        continue;
+      }
       if (st.msg) await api.assign(l.id, 'msg', { d: today(), t: st.msg });
       if (CO.hours) await api.assign(l.id, 'hours', { t: CO.hours });
       if (st.consult) {

@@ -324,7 +324,8 @@ A.csDraft = async () => {
   }
   CS.draft = got;
   CS.ai = true;
-  CS.keep = { page: true, welcome: true, consult: !!got.consult, checkin: !!got.checkin, pkg: !!got.pkg };
+  // a form Ember AI did not draft falls back to Ember's starter: a new client is never left with no form
+  CS.keep = { page: true, welcome: true, consult: true, checkin: true, pkg: !!got.pkg };
   if (!CS.about._size && got.size) CS.about.size = got.size;
   if (!CS.about._from && got.from) CS.about.from = got.from;
   if (got.ck && !Number.isInteger(CS.about.wd)) Object.assign(CS.week, { wd: got.ck.wd, tm: got.ck.tm });
@@ -709,10 +710,11 @@ async function csApply(/** @type {string[]} */ fails) {
   if (sets.length)
     try {
       await auLoad();
-      for (const id of sets) await A.auSet({ id });
+      for (const id of sets) await A.auSet({ id, noWelcome: !!(CO.starter && CO.starter.msg) });
     } catch (e) {
       fails.push('the rules');
     }
+  await cgKitSync(api); // so the first client invited has all of it the moment they accept
 }
 
 /* ---------- "Get set up": on the desk until each thing is done ---------- */
@@ -729,6 +731,8 @@ const csSetupState = () => {
     from: (CO.about && CO.about.from) || '',
     page: CG.page || null,
     progs: lbProgs().length,
+    nutOnly: nutritionOnly((CO.about && CO.about.desc) || ''),
+    recipes: (LIB.items || []).filter(x => x.kind === 'recipe' || x.kind === 'menu').length,
     app: isNative() || !!CO.appSeen,
   };
 };
@@ -761,7 +765,7 @@ function csSetupCard() {
           `<button class="cs-item ${x.done ? 'done' : ''} ${fresh.includes(x.k) ? 'just' : ''}" data-act="${x.act}" ${x.done ? 'aria-label="' + esc(x.t) + ', done"' : ''}><span class="cs-tick">${x.done ? ic('check') : ''}</span><span class="grow"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${x.done ? '' : ic('chev-r')}</button>`,
       )
       .join('')}</div>
-    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button>${P.coachSetup && !CO.starter ? '' : `<button class="link" data-act="coachSetup">Run the set-up again</button>`}</div></section>`;
+    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button><button class="link" data-act="coachSetup">${CO.starter ? 'Run the set-up again' : 'Run the set-up'}</button></div></section>`;
 }
 A.csHide = () => {
   CO.setupHide = 1;
@@ -777,6 +781,7 @@ A.csLook = () => {
 A.csPlan = () => A.payPlanFull();
 A.csBring = () => A.mvOpen();
 A.csProg = () => A.tab({ tab: 'ltrain' });
+A.csFood = () => A.tab({ tab: 'recipes' });
 A.csApp = () => {
   openSheet(
     `${sh('Ember on your phone')}<div class="sheet-b"><p>The same account on iPhone and Android: your clients, messages and check-ins wherever you are. On a phone the coach view has Clients, Library, Messages and My view.</p>

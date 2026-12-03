@@ -417,6 +417,7 @@ declare global {
   const WEEKDAYS: typeof m38.WEEKDAYS;
   const suggestTier: typeof m38.suggestTier;
   const aboutClean: typeof m38.aboutClean;
+  const nutritionOnly: typeof m38.nutritionOnly;
   const readAbout: typeof m38.readAbout;
   const inviteMessage: typeof m38.inviteMessage;
   const setupItems: typeof m38.setupItems;

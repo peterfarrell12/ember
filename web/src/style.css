@@ -5069,6 +5069,29 @@ body.gate-signin main {
 .gate-wrap.si.is-back .gate-hero h1 {
   min-height: 0;
 }
+/* who an invite link is from, above the form */
+.gate-from {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.gate-from img,
+.gate-from .av {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.gate-from b {
+  display: block;
+}
+.gate-from small {
+  color: var(--muted);
+  font-size: 13px;
+}
 /* the picture: an example day */
 .gd {
   border: 1px solid var(--hero-line);
@@ -5781,7 +5804,8 @@ body.gate-signin main {
   /* the table of clients */
   .ctab-w {
     padding: 0;
-    overflow: hidden;
+    overflow-x: auto; /* at 1280 with every column on, the last ones are reached by scrolling, never cut off */
+    overflow-y: hidden;
     margin-bottom: 14px;
   }
   table.ctab {
@@ -13120,6 +13144,22 @@ body.cs-on {
 @keyframes csFade {
   from {
     opacity: 0;
+  }
+}
+/* the times for calls: three fields that fit a phone (the last one used to be cut off at 390) */
+.cs-run .grid3 > * {
+  min-width: 0;
+}
+.cs-run .grid3 .inp {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 430px) {
+  .cs-run .grid3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cs-run .grid3 > :last-child {
+    grid-column: 1 / -1;
   }
 }
 .cs-days {

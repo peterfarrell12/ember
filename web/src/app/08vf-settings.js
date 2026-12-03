@@ -167,6 +167,7 @@ function coSetSecs() {
           (st.msg ? 'Welcome on, ' : '') +
           (st.ck ? 'check-in ' + CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm : 'no weekly check-in'),
         find: [
+          'Run the set-up',
           'Welcome message',
           'Consultation form',
           'Start a package',
@@ -323,6 +324,13 @@ function coSetNew() {
         '',
       )}<option value="" ${formsOf(kind).some(f => f.id === nf[kind]) ? '' : 'selected'}>Ember's starter: ${esc(FORM_STARTERS[kind].title)}</option></select>`;
   return (
+    stGroup('', [
+      stLink(
+        'coachSetup',
+        CO.starter ? 'Run the set-up again' : 'Run the set-up',
+        'Describe your coaching and Ember AI drafts your welcome, forms and a first package for you to check',
+      ),
+    ]) +
     stGroup('When someone becomes your client', [
       stRowHtml(
         'Welcome message',
