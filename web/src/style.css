@@ -3931,7 +3931,7 @@ button.tw {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.vo-names span {
+.vo-names > span {
   display: block;
   padding: 1px 0;
 }

@@ -134,6 +134,10 @@ declare global {
   const midSentence: typeof m18.midSentence;
   const quietFor: typeof m18.quietFor;
   const pastFoods: typeof m18.pastFoods;
+  const SAVED_MAX: typeof m18.SAVED_MAX;
+  const savedFoods: typeof m18.savedFoods;
+  const undoAsked: typeof m18.undoAsked;
+  const copyFrom: typeof m18.copyFrom;
   const pastLines: typeof m18.pastLines;
   const pastPick: typeof m18.pastPick;
   const SHARE_AREAS: typeof m19.SHARE_AREAS;

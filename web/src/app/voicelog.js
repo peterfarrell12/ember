@@ -48,16 +48,54 @@ export function pastFoods(rec, max = PAST_MAX) {
     .map(({ r }, n) => ({ key: 'p' + (n + 1), food: r }));
 }
 
+/** How many of the person's saved meals and recipes Ember AI is shown. */
+export const SAVED_MAX = 25;
+
+/**
+ * The person's saved meals and recipes, as foods Ember AI can name by key (s1, s2...), so "my protein oats"
+ * logs the one they saved. Only the name and figures go.
+ * @param {Record<string, any>} recipes S.recipes
+ * @param {(r: any) => any} toFood recipeFood
+ * @param {number} [max]
+ * @returns {{ key: string, food: any, saved: true }[]}
+ */
+export function savedFoods(recipes, toFood, max = SAVED_MAX) {
+  return Object.values(recipes || {})
+    .filter(r => r && r.n && Array.isArray(r.items) && r.items.length)
+    .slice(0, max)
+    .map((r, n) => ({ key: 's' + (n + 1), food: toFood(r), saved: /** @type {true} */ (true) }));
+}
+
+/** Words that only take back what was just logged ("scratch that", "undo"), so no Ember AI call is needed. */
+const UNDO =
+  /^(?:(?:no,?\s*)?(?:undo|undo that|scratch that|cancel that|take that (?:back|off)|take it (?:back|off)|delete that|remove that|forget that|ignore that|that'?s wrong,? (?:undo|take it off)))[.!]?$/i;
+/** Are these words only asking to take back the last log? */
+export function undoAsked(text) {
+  return UNDO.test(String(text || '').trim());
+}
+
+/**
+ * A day a past meal may be copied from: a date before today, at most 14 days back. Empty when it is not one.
+ * @param {string} date YYYY-MM-DD
+ * @param {string} today YYYY-MM-DD
+ */
+export function copyFrom(date, today) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/;
+  if (!m.test(String(date || '')) || !m.test(String(today || ''))) return '';
+  const back = (Date.parse(today + 'T12:00:00Z') - Date.parse(date + 'T12:00:00Z')) / 864e5;
+  return back >= 1 && back <= 14 ? date : '';
+}
+
 const one = x => Math.round(Number(x) || 0);
 
 /**
  * One line for each food, for Ember AI to choose from.
- * @param {{ key: string, food: any }[]} list from pastFoods
+ * @param {{ key: string, food: any, saved?: boolean }[]} list from pastFoods and savedFoods
  * @param {(food: any) => string} [usual] the amount the person usually logs, in words
  */
 export function pastLines(list, usual) {
   return list
-    .map(({ key, food: f }) => {
+    .map(({ key, food: f, saved }) => {
       const ports = (f.ports || [])
         .filter(p => Array.isArray(p) && p[0] && Number(p[1]) > 0)
         .slice(0, 3)
@@ -69,6 +107,7 @@ export function pastLines(list, usual) {
         ': ' +
         String(f.n).slice(0, 70) +
         (f.b ? ' (' + String(f.b).slice(0, 30) + ')' : '') +
+        (saved ? ' (saved meal or recipe)' : '') +
         ', ' +
         one(f.k) +
         ' kcal per 100 g' +

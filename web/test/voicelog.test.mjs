@@ -7,6 +7,9 @@ import {
   pastFoods,
   pastLines,
   pastPick,
+  savedFoods,
+  undoAsked,
+  copyFrom,
   VOICE_PAUSE,
   VOICE_PAUSE_MID,
   PAST_MAX,
@@ -56,4 +59,37 @@ test('an item names one of the foods by its key', () => {
   assert.equal(pastPick({ past: ' P2 ' }, list), oats);
   assert.equal(pastPick({ past: 'p9' }, list), null);
   assert.equal(pastPick({ name: 'egg' }, list), null);
+});
+
+test('saved meals and recipes are offered by their own keys, marked as saved, and picked like any other', () => {
+  const recipes = {
+    a: { id: 'a', n: 'Protein oats', sv: 1, items: [{ g: 350, k: 420 }] },
+    b: { id: 'b', n: 'Empty', sv: 1, items: [] },
+  };
+  const toFood = r => ({ id: 'r' + r.id, n: r.n, k: 120, ports: [['1 serving', 350]], src: 'R' });
+  const saved = savedFoods(recipes, toFood);
+  assert.equal(saved.length, 1, 'a recipe with no foods in it is left out');
+  assert.equal(saved[0].key, 's1');
+  const list = pastFoods([egg]).concat(saved);
+  assert.equal(
+    pastLines(list).split('\n')[1],
+    's1: Protein oats (saved meal or recipe), 120 kcal per 100 g; 1 serving = 350 g',
+  );
+  assert.equal(pastPick({ past: 's1' }, list).n, 'Protein oats');
+});
+
+test('only plain words for taking back the last log skip Ember AI', () => {
+  for (const t of ['undo', 'Scratch that.', 'take that off', 'No, delete that', 'take it back', 'cancel that'])
+    assert.equal(undoAsked(t), true, t);
+  for (const t of ['undo the toast and add beans', 'take the toast off', 'scratch that, it was three eggs', ''])
+    assert.equal(undoAsked(t), false, t);
+});
+
+test('a meal can be logged again from the last fortnight only', () => {
+  assert.equal(copyFrom('2026-12-02', '2026-12-03'), '2026-12-02');
+  assert.equal(copyFrom('2026-11-19', '2026-12-03'), '2026-11-19');
+  assert.equal(copyFrom('2026-11-18', '2026-12-03'), '');
+  assert.equal(copyFrom('2026-12-03', '2026-12-03'), '', 'not today');
+  assert.equal(copyFrom('2026-12-04', '2026-12-03'), '', 'not the future');
+  assert.equal(copyFrom('yesterday', '2026-12-03'), '');
 });

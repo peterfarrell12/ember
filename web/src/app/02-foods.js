@@ -989,7 +989,8 @@ async function aiParseText(text) {
 /* The person's own foods, offered to Ember AI by key so that "four eggs" is the egg they always log
    (voicelog.js). Only the food itself goes: its name, brand, figures, portions and usual amount. */
 function pastOffer() {
-  const list = pastFoods(P.rec);
+  // and their saved meals and recipes, so "my protein oats" is the one they saved
+  const list = pastFoods(P.rec).concat(savedFoods(S.recipes, recipeFood));
   return {
     list,
     text: pastLines(list, f => {
