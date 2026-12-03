@@ -763,7 +763,7 @@ const CK_GO = [
   ['hbs', 'Habits', 'check'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
-  ['settings', 'Settings', 'menu'],
+  ['settings', 'Settings', 'sliders'],
 ];
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],

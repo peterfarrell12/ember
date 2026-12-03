@@ -1958,14 +1958,21 @@ A.saveTargets = () => {
 };
 
 /* ---------- data + sources ---------- */
-A.openData = () => {
+/* the food database and where its figures come from: in Data and sources, and on its own from Settings */
+function dataSourcesHtml() {
   const cnt = k => (DB[k] ? fmt(DB[k].length) : DB.st[k] === 'loading' ? 'loading' : 'not loaded yet');
+  return `<div class="card stack"><h2>Food database</h2><div class="kv small"><span>Everyday foods, UK food tables and USDA FoodData Central</span><b>${cnt('gen')}</b><span>Branded products, Ireland and UK first</span><b>${cnt('br')}</b><span>More branded products</span><b>${cnt('more')}</b></div><p class="tiny muted">UK figures are from McCance and Widdowson's Composition of Foods Integrated Dataset. Contains public sector information licensed under the Open Government Licence v3.0.</p>
+      <p class="small muted">Everyday foods: U.S. Department of Agriculture, FoodData Central (Foundation Foods, FNDDS and SR Legacy), public domain. Branded products: <a href="https://world.openfoodfacts.org" class="link">Open Food Facts</a> contributors, Open Database Licence. Entries whose stated calories disagree with their macros by more than a fifth were left out.</p></div>
+    <div class="card stack"><h2>Targets</h2><p class="small muted">Suggested calories use the Mifflin-St Jeor equation and your activity level. They are a starting point, not medical advice.</p></div>`;
+}
+/* from Settings: the sources, with how Ember keeps its numbers honest (on the You page before Settings) */
+A.dataSources = () =>
+  openSheet(`${sh('Food data and sources')}<div class="sheet-b">${honestCard()}${dataSourcesHtml()}</div>`, true);
+A.openData = () => {
   openSheet(
     `${sh('Data and sources')}<div class="sheet-b">
     <div class="card stack"><h2>Your diary</h2><p class="small">${Store.mode === 'cloud' ? 'Saved to your account as you go, private to you, and available on any device where you sign in.' : 'Saved on this device only. Sign in to keep your diary safe and use it on your other devices.'}</p>${Store.account ? `<p class="small muted">Signed in as ${esc(Store.account)}</p>` : ''}${consentRows()}${Store.mode !== 'cloud' && authConfigured() ? `<button class="btn" data-act="signIn">Sign in</button>` : ''}<button class="btn ghost" data-act="copyData">${ic('copy')} Copy my data as JSON</button><div class="f">Download as a spreadsheet (CSV)<div class="opts"><button data-act="exportCsv" data-what="diary">Food diary</button><button data-act="exportCsv" data-what="weights">Weigh-ins</button><button data-act="exportCsv" data-what="sessions">Training</button></div></div>${Store.account ? `<button class="btn ghost" data-act="setPassword">Set or change your password</button><button class="btn ghost" data-act="signOut">Sign out</button><button class="link" data-act="deleteAccount" style="color:var(--bad);align-self:center">Delete my account</button>` : ''}<p class="small muted" style="text-align:center"><a class="link" href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a class="link" href="./terms.html" target="_blank" rel="noopener">Terms</a></p></div>
-    <div class="card stack"><h2>Food database</h2><div class="kv small"><span>Everyday foods, UK food tables and USDA FoodData Central</span><b>${cnt('gen')}</b><span>Branded products, Ireland and UK first</span><b>${cnt('br')}</b><span>More branded products</span><b>${cnt('more')}</b></div><p class="tiny muted">UK figures are from McCance and Widdowson's Composition of Foods Integrated Dataset. Contains public sector information licensed under the Open Government Licence v3.0.</p>
-      <p class="small muted">Everyday foods: U.S. Department of Agriculture, FoodData Central (Foundation Foods, FNDDS and SR Legacy), public domain. Branded products: <a href="https://world.openfoodfacts.org" class="link">Open Food Facts</a> contributors, Open Database Licence. Entries whose stated calories disagree with their macros by more than a fifth were left out.</p></div>
-    <div class="card stack"><h2>Targets</h2><p class="small muted">Suggested calories use the Mifflin-St Jeor equation and your activity level. They are a starting point, not medical advice.</p></div></div>`,
+    ${dataSourcesHtml()}</div>`,
     true,
   );
 };
@@ -2038,7 +2045,7 @@ function dayChecks() {
 let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'progress', 'quests', 'you'].includes(h)) S.tab = h;
+  if (['today', 'train', 'progress', 'quests', 'you', 'settings'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
   try {
@@ -2147,7 +2154,7 @@ const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'progress', 'quests', 'you'].includes(h) && h !== S.tab) {
+  if (['today', 'train', 'progress', 'quests', 'you', 'settings'].includes(h) && h !== S.tab) {
     S.tab = h;
     render();
   }

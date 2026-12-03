@@ -312,8 +312,19 @@ SEG.theme = v => {
   saveProfile();
 };
 
-/* ---------- the You page ---------- */
+/* how the figures are marked: on the You page, or in Food data and sources once Settings has its own page */
+const honestCard = () =>
+  `<section class="card"><h2>How Ember keeps numbers honest</h2><div class="stack small" style="margin-top:10px">
+      <div class="row" style="align-items:flex-start">${srcBadge('F')}<span>Everyday foods come from USDA FoodData Central, measured in a lab or a national survey.</span></div>
+      <div class="row" style="align-items:flex-start">${srcBadge('B')}<span>Branded products use the printed label, from Open Food Facts.</span></div>
+      <div class="row" style="align-items:flex-start">${srcBadge('AI')}<span>Anything Ember AI had to estimate is marked, so you know which numbers are measured and which are a best guess.</span></div></div></section>`;
+
+/* ---------- the You page ----------
+   With an account or the guided first run, what the person sets has moved to Settings (08wk-settings.js):
+   the You page keeps them, their plan and their tools, with a way into Settings. The device-only tests keep
+   the prototype's page. */
 function viewMore() {
+  const g = guided();
   const nr = Object.keys(S.recipes).length,
     nf = Object.keys(S.foods).length,
     own = Store.owner !== false,
@@ -328,47 +339,61 @@ function viewMore() {
     `<button class="navrow" data-act="${act}" ${attr || ''}><span class="ni">${ic(icon)}</span><span class="grow"><b>${title}</b><small>${sub}</small></span>${ic('chev-r')}</button>`;
   const grp = (title, rows) =>
     `<div class="mgrp"><h3>${title}</h3><div class="card mlist">${rows.filter(Boolean).join('')}</div></div>`;
-  return `<section class="phero"><button class="pav" data-act="setCoachName" aria-label="Change your name">${esc(initials(name))}</button><div class="grow" style="min-width:0"><h2 class="ell">${esc(name)}</h2><div class="small">Level ${L} · ${fmt(P.xp)} XP</div><div class="bar hb p" style="margin-top:8px"><i style="width:${clamp(((P.xp - lo) / (hi - lo)) * 100, 2, 100)}%"></i></div><div class="tiny" style="margin-top:5px;opacity:.75">${fmt(hi - P.xp)} XP to level ${L + 1}</div></div></section>
+  return `<section class="phero"><button class="pav" data-act="setCoachName" aria-label="Change your name">${esc(initials(name))}</button><div class="grow" style="min-width:0"><h2 class="ell">${esc(name)}</h2><div class="small">Level ${L} · ${fmt(P.xp)} XP</div><div class="bar hb p" style="margin-top:8px"><i style="width:${clamp(((P.xp - lo) / (hi - lo)) * 100, 2, 100)}%"></i></div><div class="tiny" style="margin-top:5px;opacity:.75">${fmt(hi - P.xp)} XP to level ${L + 1}</div></div>${g ? `<button class="phero-set" data-act="stOpen" aria-label="Settings">${ic('sliders')}</button>` : ''}</section>
     <div class="pstats"><div><b class="num">${st.count}</b><span>day streak</span></div><div><b class="num">${logged}</b><span>days logged</span></div><div><b class="num">${fmt(P.gems)}</b><span>gems</span></div><div><b class="num">${(P.ach || []).length || Object.keys(P.ach || {}).length}</b><span>awards</span></div></div>
     ${grp('Your plan', [row('openTargets', 'target', 'Targets and profile', fmt(P.t.k) + ' kcal, ' + P.t.p + ' g protein'), row('cal', 'cal', 'Calendar and schedule', 'Training days, matches and what you did'), row('photos', 'camera', 'Progress photos', 'Private, with before and after'), row('weekReview', 'chart', 'Last week in review', 'Averages, trend and whether your target still fits'), row(P.fast && P.fast.on ? 'fastSheet' : 'fastOn', 'clock', 'Fasting timer', P.fast && P.fast.on ? (P.fast.start ? 'Fasting now' : P.fast.goal + ' hour fasts, on Today') : 'Off. Turn on to time your fasts'), row('takeBreak', 'snow', 'Take a break', onBreak() ? breakLine() : 'Hold your streak while you are away or unwell')])}
     ${grp('Food', [row('openRecipes', 'book', 'Recipes and saved meals', nr ? nr + ' saved' : 'Build one once, log it in a tap'), row('openFoods', 'fork', 'My foods', nf ? nf + ' saved' : 'Add foods from a label'), row('importDiary', 'upload', 'Bring your diary from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at) : 'MyFitnessPal, Cronometer, Lose It! and others'), row('ideas', 'spark', 'What can I eat?', 'Dishes sized to what you have left'), row('mealPlan', 'book', 'Meal plan for the week', P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d) + ', with a shopping list' : 'Seven days to your targets, with a shopping list'), row('dailyNote', 'pen', 'Daily note', P.note && P.note.auto ? 'On, ' + (P.note.tone === 'straight' ? 'straight' : 'gentle') : 'A few lines each morning from your diary')])}
-    ${grp('Body and devices', [hkHere() ? row('openConnections', 'link', whHere() ? 'Connections and imports' : 'Apple Health and imports', hkOn() && P.hk.at ? 'Synced ' + niceDate(P.hk.at.slice(0, 10)).toLowerCase() : whHere() ? 'Apple Health, WHOOP, Strava, Garmin' : 'Steps, workouts, weight and sleep') : whHere() ? row('openConnections', 'link', 'Connections and imports', whOn() && P.wh.at ? 'WHOOP synced ' + niceDate(P.wh.at.slice(0, 10)).toLowerCase() : svOn() ? 'Strava connected' : 'WHOOP, Strava, Garmin and files') : row('openConnections', AI.mcp ? 'link' : 'upload', AI.mcp ? 'Connect a wearable' : 'Import from a wearable', P.ad ? 'Synced ' + niceDate(P.ad.at.slice(0, 10)) : AI.mcp ? 'WHOOP, Garmin, Apple Health, Strava' : 'Files from Apple Health, Garmin, Strava, WHOOP'), row('preview', 'spark', DEMO ? 'Exit the preview' : 'Preview with sample data', DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week')])}
+    ${g ? '' : grp('Body and devices', [hkHere() ? row('openConnections', 'link', whHere() ? 'Connections and imports' : 'Apple Health and imports', hkOn() && P.hk.at ? 'Synced ' + niceDate(P.hk.at.slice(0, 10)).toLowerCase() : whHere() ? 'Apple Health, WHOOP, Strava, Garmin' : 'Steps, workouts, weight and sleep') : whHere() ? row('openConnections', 'link', 'Connections and imports', whOn() && P.wh.at ? 'WHOOP synced ' + niceDate(P.wh.at.slice(0, 10)).toLowerCase() : svOn() ? 'Strava connected' : 'WHOOP, Strava, Garmin and files') : row('openConnections', AI.mcp ? 'link' : 'upload', AI.mcp ? 'Connect a wearable' : 'Import from a wearable', P.ad ? 'Synced ' + niceDate(P.ad.at.slice(0, 10)) : AI.mcp ? 'WHOOP, Garmin, Apple Health, Strava' : 'Files from Apple Health, Garmin, Strava, WHOOP'), row('preview', 'spark', DEMO ? 'Exit the preview' : 'Preview with sample data', DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week')])}
     ${FEATURES.coach || FEATURES.gym ? grp('People', [FEATURES.coach && coachingOn() ? cgYouRow(row) : '', FEATURES.coach ? payYouRow(row) : '', FEATURES.coach && (!coachingOn() || hasCoach()) ? row('chat', 'chat', 'Messages with your coach', un ? un + ' unread' : 'Ask about your plan') : '', FEATURES.community && own ? row('catalogue', 'search', 'Find a coach', 'Checked profiles, plans and reviews') : '', FEATURES.gym ? row('gym', 'home', 'My gym', 'Book classes, one-to-ones and spaces') : '']) : ''}
-    ${grp('App', [
-      row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
-      row(
-        'reminders',
-        'alert',
-        'Reminders',
-        !canRemind()
-          ? 'In the phone app'
-          : P.rem && (P.rem.log.on || P.rem.train.on)
-            ? [P.rem.log.on ? 'Log nudge at ' + P.rem.log.time : '', P.rem.train.on ? 'before sessions' : '']
-                .filter(Boolean)
-                .join(', ')
-            : 'Off',
-      ),
-      row(
-        'openData',
-        'db',
-        'Your data',
-        Store.mode === 'cloud' ? 'Saved to your account' : 'Saved on this device only',
-      ),
-      roadmapOn() ? row('roadmap', 'flag', 'What should Ember build next?', 'Vote, or suggest something') : '',
-      feedbackOn() ? row('feedback', 'chat', 'Send feedback', 'A problem, an idea, or what you like') : '',
-      `<div class="navrow" style="cursor:default"><span class="ni">${ic('moon')}</span><span class="grow"><b>Appearance</b><div style="margin-top:8px">${segHtml(
-        'theme',
-        [
-          ['auto', 'Match phone'],
-          ['light', 'Light'],
-          ['dark', 'Dark'],
-        ],
-        P.theme || 'auto',
-      )}</div></span></div>`,
-    ])}
+    ${
+      g
+        ? grp('More', [
+            row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
+            roadmapOn() ? row('roadmap', 'flag', 'What should Ember build next?', 'Vote, or suggest something') : '',
+            feedbackOn() ? row('feedback', 'chat', 'Send feedback', 'A problem, an idea, or what you like') : '',
+            row(
+              'preview',
+              'spark',
+              DEMO ? 'Exit the preview' : 'Preview with sample data',
+              DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week',
+            ),
+          ]) +
+          grp('Settings', [
+            row('stOpen', 'sliders', 'Settings', 'Connections, reminders, appearance, privacy and your account'),
+          ])
+        : grp('App', [
+            row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
+            row(
+              'reminders',
+              'alert',
+              'Reminders',
+              !canRemind()
+                ? 'In the phone app'
+                : P.rem && (P.rem.log.on || P.rem.train.on)
+                  ? [P.rem.log.on ? 'Log nudge at ' + P.rem.log.time : '', P.rem.train.on ? 'before sessions' : '']
+                      .filter(Boolean)
+                      .join(', ')
+                  : 'Off',
+            ),
+            row(
+              'openData',
+              'db',
+              'Your data',
+              Store.mode === 'cloud' ? 'Saved to your account' : 'Saved on this device only',
+            ),
+            roadmapOn() ? row('roadmap', 'flag', 'What should Ember build next?', 'Vote, or suggest something') : '',
+            feedbackOn() ? row('feedback', 'chat', 'Send feedback', 'A problem, an idea, or what you like') : '',
+            `<div class="navrow" style="cursor:default"><span class="ni">${ic('moon')}</span><span class="grow"><b>Appearance</b><div style="margin-top:8px">${segHtml(
+              'theme',
+              [
+                ['auto', 'Match phone'],
+                ['light', 'Light'],
+                ['dark', 'Dark'],
+              ],
+              P.theme || 'auto',
+            )}</div></span></div>`,
+          ])
+    }
     ${own && !DEMO && (FEATURES.coach || FEATURES.gym) ? grp('For professionals', [FEATURES.coach ? row('modeGo', 'users', 'Coach view', 'Clients, programs and messages', 'data-m="coach"') : '', FEATURES.gym ? row('modeGo', 'home', 'Gym view', 'Timetable, bookings and members', 'data-m="gym"') : '']) : ''}
-    <section class="card"><h2>How Ember keeps numbers honest</h2><div class="stack small" style="margin-top:10px">
-      <div class="row" style="align-items:flex-start">${srcBadge('F')}<span>Everyday foods come from USDA FoodData Central, measured in a lab or a national survey.</span></div>
-      <div class="row" style="align-items:flex-start">${srcBadge('B')}<span>Branded products use the printed label, from Open Food Facts.</span></div>
-      <div class="row" style="align-items:flex-start">${srcBadge('AI')}<span>Anything Ember AI had to estimate is marked, so you know which numbers are measured and which are a best guess.</span></div></div></section>`;
+    ${g ? '' : honestCard()}`;
 }

@@ -190,7 +190,7 @@ function render() {
     b.dataset.tab === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'),
   );
   const m = $('#main');
-  $('#chipYou').classList.toggle('on', S.tab === 'you');
+  $('#chipYou').classList.toggle('on', S.tab === 'you' || S.tab === 'settings');
   applyTheme();
   const cols = meDesk();
   // a box being typed in on the page keeps its place when the page is drawn again under it
@@ -223,7 +223,9 @@ function render() {
               ? viewProgress()
               : S.tab === 'quests'
                 ? viewQuests()
-                : viewMore()) +
+                : S.tab === 'settings' && guided()
+                  ? viewMySettings()
+                  : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

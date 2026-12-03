@@ -620,23 +620,6 @@ A.grChOffGo = async ({ id }) => {
   await grLoadOne(grFind(id));
 };
 
-/* the settings card for groups, on the coach's Settings page */
-function grSettingsCard() {
-  if (!coachingOn()) return '';
-  const n = (GR.list || []).length,
-    on = (GR.list || []).filter(
-      g => cleanChallenge(g.challenge) && challengeState(cleanChallenge(g.challenge), today()) === 'on',
-    ).length;
-  if (GR.list === null) grLoad();
-  return setCard(
-    'setGroups',
-    'Groups and journeys',
-    setRow('Groups', n ? String(n) : 'None yet') + setRow('Journeys under way', String(on)),
-    setBtn('tab', 'Open groups', 'users', 'data-tab="groups"'),
-    'Clients join by choice and see each other only by the name they choose.',
-  );
-}
-
 /* ================= the client ================= */
 const grcOn = () => hasCoach() && Store.durable && !DEMO && !LENS;
 async function grcLoad(force) {
