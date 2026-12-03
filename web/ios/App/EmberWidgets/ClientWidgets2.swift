@@ -45,12 +45,13 @@ struct TrendLine: View {
         GeometryReader { g in
             let lo = points.min() ?? 0, hi = points.max() ?? 1
             let span = max(hi - lo, 0.2)
-            let step = points.count > 1 ? g.size.width / CGFloat(points.count - 1) : 0
-            let y: (Double) -> CGFloat = { g.size.height - 4 - CGFloat(($0 - lo) / span) * (g.size.height - 8) }
+            let r: CGFloat = 4.5  // the end dot's radius: the line is inset by it so the dot stays inside
+            let step = points.count > 1 ? (g.size.width - 2 * r) / CGFloat(points.count - 1) : 0
+            let y: (Double) -> CGFloat = { g.size.height - r - CGFloat(($0 - lo) / span) * (g.size.height - 2 * r) }
             ZStack {
                 Path { p in
                     for (i, v) in points.enumerated() {
-                        let pt = CGPoint(x: CGFloat(i) * step, y: y(v))
+                        let pt = CGPoint(x: r + CGFloat(i) * step, y: y(v))
                         if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
                     }
                 }
@@ -58,7 +59,7 @@ struct TrendLine: View {
                 .widgetAccentable()
                 if let last = points.last {
                     Circle().fill(Brand.ember).frame(width: 9, height: 9)
-                        .position(x: CGFloat(points.count - 1) * step, y: y(last))
+                        .position(x: r + CGFloat(points.count - 1) * step, y: y(last))
                         .widgetAccentable()
                 }
             }
@@ -105,9 +106,9 @@ struct TrainingView: View {
     @Environment(\.widgetFamily) var family
     let entry: EmberEntry
 
-    private func detail(_ s: Snapshot.Session) -> String {
+    private func detail(_ s: Snapshot.Session, short: Bool = false) -> String {
         if s.done { return "Done today" }
-        return [s.time, s.n > 0 ? "\(s.n) exercises" : "", s.min > 0 ? "\(s.min) min" : ""]
+        return [s.time, s.n > 0 ? "\(s.n) exercises" : "", s.min > 0 && !short ? "\(s.min) min" : ""]
             .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -117,7 +118,7 @@ struct TrainingView: View {
             if let d = entry.snap?.day(at: entry.date), entry.snap?.signedIn == true {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.session?.name ?? "No session today").font(.headline).widgetAccentable()
-                    if let s = d.session { Text(detail(s)) }
+                    if let s = d.session { Text(detail(s, short: true)) }
                     if d.weekPlan > 0 { Text("\(d.weekDone) of \(d.weekPlan) this week") }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,7 +134,7 @@ struct TrainingView: View {
                         .font(Brand.display(19)).foregroundStyle(Brand.ink).lineLimit(2).minimumScaleFactor(0.8)
                         .padding(.top, 8)
                     if let s = d.session {
-                        Sub(detail(s))
+                        Sub(family == .systemSmall ? detail(s, short: true) : detail(s), lines: family == .systemSmall ? 1 : 2)
                     } else if d.weekPlan == 0 {
                         Sub("Choose a programme in Ember.")
                     }
@@ -232,7 +233,8 @@ struct MyCoachView: View {
                             .frame(width: 40, height: 40).background(Circle().fill(Brand.chip))
                         VStack(alignment: .leading, spacing: 1) {
                             Cap("My coach")
-                            Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(Brand.ink).lineLimit(1)
+                            Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(Brand.ink)
+                                .lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.8)
                         }
                         Spacer(minLength: 0)
                         if c.unread > 0, family == .systemMedium {

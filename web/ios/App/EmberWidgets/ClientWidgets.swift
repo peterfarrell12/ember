@@ -73,10 +73,16 @@ struct MacroRows: View {
 struct TodoList: View {
     let day: Snapshot.Day
     var limit: Int
+    /// When set, each row may grow up to this height, so a short list spreads over a tall widget.
+    var rowMax: CGFloat? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: rowMax == nil ? 7 : 0) {
             ForEach(Array(day.todo.prefix(limit))) { t in
-                TodoRow(todo: t)
+                if let rowMax {
+                    TodoRow(todo: t).frame(minHeight: 25, maxHeight: rowMax)
+                } else {
+                    TodoRow(todo: t)
+                }
             }
         }
     }
@@ -224,12 +230,18 @@ struct TodayView: View {
             }
             if d.todoAll > 0 {
                 Cap("To do today · \(d.todoDone) of \(d.todoAll)").padding(.top, 14)
-                TodoList(day: d, limit: 5).padding(.top, 8)
+                TodoList(day: d, limit: 7, rowMax: 30).padding(.top, 6)
+                if d.todo.count <= 5 {
+                    Spacer(minLength: 10)
+                    MacroRows(day: d)
+                }
             } else {
                 MacroRows(day: d).padding(.top, 16)
                 Sub("Water \(fmt(d.water)) / \(fmt(d.waterT)) ml").padding(.top, 10)
+                Spacer(minLength: 0)
+                StreakLine(day: d)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 10)
             HStack(spacing: 8) {
                 Link(destination: Brand.link("search")) { Chip(text: "Search") }
                 Link(destination: Brand.link("scan")) { Chip(text: "Scan") }
@@ -261,11 +273,16 @@ struct TodoView: View {
                     Spacer()
                     if d.todoAll > 0 { Sub("\(d.todoDone) of \(d.todoAll)") }
                 }
+                if family == .systemLarge, d.todoAll > 0 {
+                    Bar(value: Double(d.todoDone), total: Double(d.todoAll)).padding(.top, 8)
+                }
                 if d.todo.isEmpty {
                     Text("Nothing set for today. Add a habit in Ember.")
                         .font(.system(size: 13)).foregroundStyle(Brand.ink).padding(.top, 8)
+                } else if family == .systemLarge {
+                    TodoList(day: d, limit: 8, rowMax: 46).padding(.top, 6)
                 } else {
-                    TodoList(day: d, limit: family == .systemLarge ? 8 : 4).padding(.top, 9)
+                    TodoList(day: d, limit: 4).padding(.top, 9)
                 }
                 Spacer(minLength: 0)
                 if family == .systemLarge {
@@ -472,7 +489,8 @@ struct FastingView: View {
                                 .lineLimit(1).minimumScaleFactor(0.6).padding(.top, 8)
                             Sub(entry.date >= goal
                                 ? "Goal reached. End it when you eat."
-                                : "of \(f.goal) hours · until \(clock(goal.timeIntervalSince1970 * 1000))")
+                                : "of \(f.goal) h · until \(clock(goal.timeIntervalSince1970 * 1000))",
+                                lines: entry.date >= goal ? 2 : 1)
                             Spacer(minLength: 4)
                             ProgressView(timerInterval: start...max(goal, start.addingTimeInterval(1)), countsDown: false) {
                                 EmptyView()

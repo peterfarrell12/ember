@@ -28,13 +28,10 @@ private func updated(_ entry: EmberEntry) -> String {
     return Calendar.current.isDate(then, inSameDayAs: entry.date)
         ? "As of \(clock(at))" : "As of \(weekdayName(EmberStore.dayKey(then), now: entry.date))"
 }
-private func deskLine(_ k: Snapshot.Desk) -> String {
-    var parts: [String] = []
-    if k.ck > 0 { parts.append("\(k.ck) check-in\(k.ck == 1 ? "" : "s")") }
-    if k.msg > 0 { parts.append("\(k.msg) message\(k.msg == 1 ? "" : "s")") }
-    if k.late > 0 { parts.append("\(k.late) late") }
-    if k.other > 0 { parts.append("\(k.other) more") }
-    return parts.isEmpty ? "Nothing is waiting for you." : parts.joined(separator: " · ")
+/// The small widget's rows: each count that is not zero, as a number and what it counts.
+private func deskRows(_ k: Snapshot.Desk) -> [(n: Int, one: String, many: String)] {
+    [(k.ck, "check-in", "check-ins"), (k.msg, "message", "messages"), (k.late, "late", "late"), (k.other, "more", "more")]
+        .filter { $0.0 > 0 }.map { (n: $0.0, one: $0.1, many: $0.2) }
 }
 /// The share of this week's check-ins that are in, for the ring.
 private func deskRing(_ k: Snapshot.Desk) -> Double {
@@ -49,6 +46,20 @@ struct DeskWidget: Widget {
             .configurationDisplayName("Coach: Desk")
             .description("How many things need you: check-ins to review, messages, check-ins gone late.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+/// A number, then what it counts, as one short row.
+struct CountRow: View {
+    var n: Int
+    var one: String
+    var many: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text("\(n)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(Brand.ink)
+                .frame(minWidth: 14, alignment: .trailing)
+            Text(n == 1 ? one : many).font(.system(size: 12)).foregroundStyle(Brand.sub).lineLimit(1)
+        }
     }
 }
 
@@ -117,15 +128,22 @@ struct DeskView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Cap("Needs you")
                     HStack(spacing: 10) {
-                        Ring(progress: deskRing(k), width: 7).frame(width: 60, height: 60)
+                        Ring(progress: deskRing(k), width: 6).frame(width: 46, height: 46)
                         VStack(alignment: .leading, spacing: 1) {
                             Big("\(k.todo)", size: 24)
                             Sub("to do")
                         }
                     }
-                    .padding(.top, 8)
-                    Spacer(minLength: 0)
-                    Sub(deskLine(k))
+                    .padding(.top, 6)
+                    Spacer(minLength: 4)
+                    let rows = deskRows(k)
+                    if rows.isEmpty {
+                        Sub("Nothing is waiting for you.")
+                    } else {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(rows, id: \.one) { r in CountRow(n: r.n, one: r.one, many: r.many) }
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

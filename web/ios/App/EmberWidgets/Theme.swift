@@ -112,9 +112,13 @@ struct Big: View {
 
 struct Sub: View {
     var text: String
-    init(_ text: String) { self.text = text }
+    var lines: Int
+    init(_ text: String, lines: Int = 2) {
+        self.text = text
+        self.lines = lines
+    }
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(Brand.sub).lineLimit(2).minimumScaleFactor(0.85)
+        Text(text).font(.system(size: 12)).foregroundStyle(Brand.sub).lineLimit(lines).minimumScaleFactor(0.85)
     }
 }
 
