@@ -23,7 +23,7 @@ const cdUnread = () =>
 function coSidebar() {
   const here = lbIsTab(S.tab)
       ? 'library'
-      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'settings', 'forms'].includes(S.tab)
+      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'hbs', 'settings', 'forms'].includes(S.tab)
         ? S.tab
         : 'home',
     area = lbArea(S.tab) || (S.tab === 'library' ? 'home' : ''),
@@ -40,6 +40,7 @@ function coSidebar() {
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
+    ${guided() ? item('hbs', 'check', 'Habits', hbSlipCount(), true) : ''}
     ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
@@ -533,11 +534,13 @@ function coDeskView() {
             ? `<div class="pg-lib">${libCastsPage()}</div>`
             : S.tab === 'groups'
               ? `<div class="pg-lib pg-gr">${grPage()}</div>`
-              : S.tab === 'settings'
-                ? `<div class="pg-set">${coSettings()}</div>`
-                : S.tab === 'forms'
-                  ? fmPage()
-                  : S.tab === 'feed'
-                    ? `<div class="pg-feed">${coFeed()}</div>`
-                    : coDashboard();
+              : S.tab === 'hbs'
+                ? `<div class="pg-lib pg-hb">${coHabitsPage()}</div>`
+                : S.tab === 'settings'
+                  ? `<div class="pg-set">${coSettings()}</div>`
+                  : S.tab === 'forms'
+                    ? fmPage()
+                    : S.tab === 'feed'
+                      ? `<div class="pg-feed">${coFeed()}</div>`
+                      : coDashboard();
 }

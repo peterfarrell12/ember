@@ -1,6 +1,7 @@
 // Unit tests for habits with days to practise them: which days count, runs of days, what a coach is sent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as H from '../src/app/habits.js';
 import {
   addKey,
   weekdayOf,
@@ -149,4 +150,136 @@ test('milestones and their words', () => {
   );
   assert.equal(runWords(5), 'Five days in a row');
   assert.equal(runWords(14), '14 days in a row');
+});
+
+/* ---- round two: amounts, avoiding, times a week, holds, freezes, catching up, built ---- */
+test('a habit keeps its kind, and only what that kind needs', () => {
+  const a = H.cleanHabit({ id: 'a', n: 'Drink water', k: 'amt', amt: 8, u: 'glasses', step: 1, tod: 'am' });
+  assert.equal(a.k, 'amt');
+  assert.equal(a.amt, 8);
+  assert.equal(a.u, 'glasses');
+  assert.equal(a.tod, 'am');
+  assert.equal(H.cleanHabit({ id: 'a', n: 'x', k: 'amt', amt: 0 }).k, undefined);
+  const w = H.cleanHabit({ id: 'w', n: 'Gym', k: 'wk', x: 3, days: [0, 1] });
+  assert.equal(w.x, 3);
+  assert.deepEqual(w.days, []);
+  assert.equal(H.cleanHabit({ id: 'v', n: 'No phone in bed', k: 'avoid' }).k, 'avoid');
+  assert.equal(H.cleanHabit({ id: 'v', n: 'x', k: 'nonsense', tod: 'night' }).k, undefined);
+  assert.equal(H.whenLabel(w), '3 times a week');
+});
+
+test('a habit on hold asks nothing and its run waits', () => {
+  let h = H.cleanHabit({ id: 'h', n: 'Walk', from: '2026-11-02' });
+  const done = ['2026-11-02', '2026-11-03', '2026-11-04'];
+  h = H.holdSet(h, true, '2026-11-05');
+  assert.equal(H.isDue(h, '2026-11-06'), false);
+  assert.equal(H.runOf(h, done, '2026-11-08'), 3);
+  h = H.cleanHabit(H.holdSet(h, false, '2026-11-09'));
+  assert.deepEqual(h.gaps, [['2026-11-05', '2026-11-08']]);
+  assert.equal(h.off, undefined);
+  assert.equal(H.isDue(h, '2026-11-09'), true);
+  assert.equal(H.runOf(h, [...done, '2026-11-09'], '2026-11-09'), 4);
+});
+
+test('a weekly habit counts weeks, and this week is never against it', () => {
+  const h = H.cleanHabit({ id: 'w', n: 'Gym', k: 'wk', x: 2, from: '2026-11-02' }); // a Monday
+  const done = ['2026-11-03', '2026-11-05', '2026-11-10', '2026-11-14', '2026-11-17'];
+  assert.equal(H.weekCount(h, done, '2026-11-12'), 2);
+  assert.equal(H.runOf(h, done, '2026-11-18'), 2); // third week has one so far
+  assert.equal(H.runOf(h, [...done, '2026-11-19'], '2026-11-19'), 3);
+  assert.equal(H.bestRun(h, done, '2026-11-18'), 2);
+  assert.equal(H.missedOf(h, ['2026-11-03', '2026-11-05'], '2026-11-25'), 2);
+  assert.deepEqual(H.countBetween(h, done, '2026-11-16', '2026-11-22', '2026-11-18'), { d: 1, o: 2 });
+  assert.equal(H.runWords(3, true), 'Three weeks in a row');
+  // a week it began part way through is not held against it
+  const late = H.cleanHabit({ id: 'l', n: 'Gym', k: 'wk', x: 3, from: '2026-11-06' });
+  assert.equal(H.missedOf(late, [], '2026-11-10'), 0);
+});
+
+test('yesterday can be ticked until midday', () => {
+  assert.equal(H.canTick('2026-11-10', '2026-11-10', 23), true);
+  assert.equal(H.canTick('2026-11-09', '2026-11-10', 11), true);
+  assert.equal(H.canTick('2026-11-09', '2026-11-10', 12), false);
+  assert.equal(H.canTick('2026-11-08', '2026-11-10', 9), false);
+});
+
+test('a streak freeze covers a missed practise day, once it can no longer be ticked', () => {
+  const h = H.cleanHabit({ id: 'h', n: 'Walk', from: '2026-11-02' }),
+    done = { h: ['2026-11-02', '2026-11-03', '2026-11-04'] };
+  // the morning after the miss: yesterday can still be ticked, so nothing is spent
+  let p = H.freezePlan([h], done, [], '2026-11-04', '2026-11-06', 9, 1);
+  assert.deepEqual(p.days, []);
+  assert.equal(p.settled, '2026-11-04');
+  // after midday it is settled, and the freeze holds the run
+  p = H.freezePlan([h], done, [], '2026-11-04', '2026-11-06', 13, 1);
+  assert.deepEqual(p.days, ['2026-11-05']);
+  assert.equal(p.left, 0);
+  assert.deepEqual(p.saved, [{ id: 'h', day: '2026-11-05', run: 3 }]);
+  const held = k => p.days.includes(k);
+  assert.equal(H.runOf(h, [...done.h, '2026-11-06'], '2026-11-06', held), 4);
+  // with none left the run ends, and that is said
+  p = H.freezePlan([h], done, [], '2026-11-04', '2026-11-06', 13, 0);
+  assert.deepEqual(p.days, []);
+  assert.deepEqual(p.lost, [{ id: 'h', day: '2026-11-05', run: 3 }]);
+});
+
+test('a freeze is not spent on a run of one, a day off, or a weekly habit', () => {
+  const short = H.cleanHabit({ id: 's', n: 'Walk', from: '2026-11-04' }),
+    wk = H.cleanHabit({ id: 'w', n: 'Gym', k: 'wk', x: 2, from: '2026-11-02' }),
+    mwf = H.cleanHabit({ id: 'm', n: 'Stretch', days: [0, 2, 4], from: '2026-11-02' });
+  const p = H.freezePlan(
+    [short, wk, mwf],
+    { s: ['2026-11-04'], w: ['2026-11-02', '2026-11-03'], m: ['2026-11-02', '2026-11-04'] },
+    [],
+    '2026-11-04',
+    '2026-11-06',
+    13,
+    2,
+  );
+  assert.deepEqual(p.days, []); // the 5th is a Thursday: not a practise day for Mon, Wed, Fri
+  assert.equal(p.left, 2);
+});
+
+test('one freeze covers every habit missed that day, and two days take two', () => {
+  const a = H.cleanHabit({ id: 'a', n: 'Walk', from: '2026-11-02' }),
+    b = H.cleanHabit({ id: 'b', n: 'Read', from: '2026-11-02' }),
+    done = { a: ['2026-11-02', '2026-11-03'], b: ['2026-11-02', '2026-11-03'] };
+  const p = H.freezePlan([a, b], done, [], '2026-11-03', '2026-11-07', 13, 2);
+  assert.deepEqual(p.days, ['2026-11-04', '2026-11-05']);
+  assert.equal(p.saved.length, 4);
+  assert.equal(p.lost.length, 2); // the third day had nothing left to cover it
+  assert.equal(p.settled, '2026-11-06');
+});
+
+test('runs earn a freeze every seventh day', () => {
+  assert.equal(H.earnsFreeze(7), true);
+  assert.equal(H.earnsFreeze(14), true);
+  assert.equal(H.earnsFreeze(8), false);
+  assert.equal(H.earnsFreeze(4, true), true);
+  assert.equal(H.earnsFreeze(0), false);
+});
+
+test('a habit is built when most of its practise days were done', () => {
+  const h = H.cleanHabit({ id: 'h', n: 'Walk', from: '2026-11-02', to: '2026-11-08' }),
+    six = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'];
+  assert.equal(H.isBuilt(h, six, '2026-11-08'), false); // not over yet
+  assert.equal(H.isBuilt(h, six, '2026-11-09'), true);
+  assert.equal(H.isBuilt(h, six.slice(0, 4), '2026-11-09'), false);
+});
+
+test('the coach is sent freezes used, weekly and built as marks, never dates', () => {
+  const h = H.cleanHabit({ id: 'h', n: 'Walk', from: '2026-11-02', to: '2026-11-08' }),
+    w = H.cleanHabit({ id: 'w', n: 'Gym', k: 'wk', x: 2, from: '2026-11-02' }),
+    done = {
+      h: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-06', '2026-11-07', '2026-11-08'],
+      w: ['2026-11-03', '2026-11-05'],
+    },
+    frozen = ['2026-11-05'],
+    per = H.perHabit([h, w], '2026-11-02', done, '2026-11-09', k => frozen.includes(k), frozen);
+  assert.equal(per[0].z, 1);
+  assert.equal(per[0].bu, 1);
+  assert.equal(per[0].r, 6);
+  assert.equal(per[1].w, 1);
+  assert.deepEqual([per[1].d, per[1].o, per[1].r], [2, 2, 1]);
+  assert.ok(!JSON.stringify(per).includes('2026-'));
 });

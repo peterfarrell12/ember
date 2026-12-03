@@ -220,6 +220,21 @@ function coQueue() {
         go: 'Open',
         act: `data-act="coClientAt" data-id="${c.id}" data-t="food"`,
       });
+    // a habit that has run its course, with nothing set after it: the coach chooses what comes next
+    for (const { h, x, next } of hbNextDue(c))
+      add({
+        id: 'hbn:' + c.id + ':' + h.id,
+        pri: 30,
+        c,
+        tone: 'good',
+        what: x && x.bu ? 'A habit is built' : 'A habit has finished',
+        why:
+          h.n +
+          (x && x.of ? ': ' + x.t + ' of ' + x.of + (x.w ? ' times' : ' practise days') : '') +
+          (next ? '. Next could be: ' + next.n : '. Choose what comes next'),
+        go: 'Choose',
+        act: `data-act="coHabitNext" data-id="${c.id}" data-h="${esc(h.id)}"`,
+      });
     // a habit the coach set, missed three practise days running
     const hs = c.kind === 'live' && c.link ? hbSlipping(c) : null;
     if (hs)
@@ -745,6 +760,7 @@ const CK_GO = [
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
   ['groups', 'Groups', 'users'],
+  ['hbs', 'Habits', 'check'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'menu'],

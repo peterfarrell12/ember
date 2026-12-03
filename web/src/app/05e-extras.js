@@ -540,6 +540,7 @@ function remInput() {
       };
     }),
     checkin: ckNextDue(),
+    habits: hbReminders(),
   };
 }
 /* the next day a coach's check-in falls due in the coming week, if it has not been sent for that week */
@@ -567,7 +568,8 @@ function remSync() {
   clearTimeout(remTimer);
   remTimer = setTimeout(() => {
     const r = remState();
-    syncReminders(r.log.on || r.train.on ? reminderPlan(remInput()) : []);
+    const inp = remInput();
+    syncReminders(r.log.on || r.train.on || inp.habits.length ? reminderPlan(inp) : []);
   }, 800);
 }
 A.reminders = () => {

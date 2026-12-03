@@ -449,7 +449,7 @@ function coAgendaCard() {
 /* ---------- times for a call: the coach puts them up, a client books one ----------
    The coach's own list (coach_slots). A client never reads it: their app asks for the open times of their own
    coach and the ones they hold. Booking is one statement on the server, so a time cannot be taken twice. */
-const SL = { list: null, busy: false };
+const SL = { list: null, busy: false, again: false };
 const slotWhen = iso => {
   const d = new Date(iso);
   return { d: dkey(d), tm: pad(d.getHours()) + ':' + pad(d.getMinutes()) };
@@ -459,7 +459,9 @@ const slotWords = x => {
   return shortDate(w.d) + ' at ' + w.tm;
 };
 async function slotsLoad() {
-  if (SL.busy || !Store.durable) return;
+  if (!Store.durable) return;
+  // asked again while a load is under way (a time put up just after the sheet opened): load once more after it
+  if (SL.busy) return void (SL.again = true);
   SL.busy = true;
   try {
     SL.list = await (await cgApi()).slots();
@@ -467,7 +469,19 @@ async function slotsLoad() {
     SL.list = SL.list || [];
   }
   SL.busy = false;
-  if ($('#slBody')) $('#slBody').innerHTML = coSlotsHtml();
+  if (SL.again) {
+    SL.again = false;
+    return slotsLoad();
+  }
+  if ($('#slBody')) {
+    // the list arrives after the sheet opens: what the coach has already typed in the form stays
+    const ids = ['slD', 'slT', 'slM', 'slW', 'slL'],
+      was = ids.map(id => ($('#' + id) ? $('#' + id).value : null));
+    $('#slBody').innerHTML = coSlotsHtml();
+    ids.forEach((id, i) => {
+      if (was[i] !== null && $('#' + id)) $('#' + id).value = was[i];
+    });
+  }
   if (isCoach() && (!sheets.length || $('#slBody'))) render(); // the fortnight ahead, behind the sheet, shows a booking
 }
 function coSlotsHtml() {

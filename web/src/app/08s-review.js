@@ -452,7 +452,12 @@ function rvWeek(c, k) {
           `<p class="small">${pulse.map(([l, n]) => `${l} <b>${n.toFixed(1)}</b>`).join(' · ')} out of 5, from their daily pulse</p>`,
         )
       : '') +
-    (now.hab ? part('Habits', `<p class="small"><b>${now.hab.done} of ${now.hab.of}</b> ticked</p>`) : '')
+    (now.hab
+      ? part(
+          'Habits',
+          `<p class="small"><b>${now.hab.done} of ${now.hab.of}</b> ticked</p>${hbReviewLines(c, now.hab)}`,
+        )
+      : '')
   );
 }
 function rvWeekBox(c, k) {

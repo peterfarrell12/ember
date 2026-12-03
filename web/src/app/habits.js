@@ -8,6 +8,11 @@
      to    the last day; empty means it carries on
      src   where it came from: 'coach', 'pkg:<id>' for a package, 'me' for the person's own
      auto, v  the kinds that tick themselves (habitKind in 08t-depth.js)
+     k     the kind, when it is more than a tick: 'amt' an amount to reach in the day (amt, u its unit, step
+           what one tap adds), 'avoid' something to keep away from (a tick means the day was kept), 'wk' a
+           number of times a week (x), on whichever days suit
+     tod   when in the day it belongs: 'am', 'pm' or 'eve'
+     off   on hold since this date; gaps the holds there have been, as [from, to] pairs
    The days a habit was done are kept as a list of dates for each habit, on the person's own device and
    account. A coach is sent counts worked out from them (perHabit), never the dates. */
 
@@ -34,8 +39,29 @@ export const isBig = n => n === 7 || n === 14 || n === 21 || n >= 30;
 export const WIN_RUNS = [5, 10, 21, 30];
 
 const NUM_WORD = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-/** "Five days in a row", "14 days in a row". */
-export const runWords = n => (n <= 10 ? NUM_WORD[n] : String(n)) + (n === 1 ? ' day' : ' days') + ' in a row';
+/** "Five days in a row", "14 days in a row"; with wk, "Three weeks in a row".
+ * @param {number} n @param {any} [wk] */
+export const runWords = (n, wk) =>
+  (n <= 10 ? NUM_WORD[n] : String(n)) +
+  (wk ? (n === 1 ? ' week' : ' weeks') : n === 1 ? ' day' : ' days') +
+  ' in a row';
+
+export const KINDS = ['amt', 'avoid', 'wk'];
+export const TODS = /** @type {const} */ ([
+  ['am', 'Morning'],
+  ['pm', 'Afternoon'],
+  ['eve', 'Evening'],
+]);
+/** A run this long earns a streak freeze: every seventh day, or every fourth week of a weekly habit. */
+export const earnsFreeze = (n, wk) => n > 0 && n % (wk ? 4 : 7) === 0;
+/** The most streak freezes a person can hold. */
+export const FREEZE_MAX = 2;
+/** A run has to be this long before a freeze is spent on it. */
+export const FREEZE_MIN = 2;
+/** A habit with a length is built when this share of its practise days was done. */
+export const BUILT_AT = 0.8;
+const isWk = h => h.k === 'wk';
+const mondayOf = key => addKey(key, -weekdayOf(key));
 
 /** A habit as it may be kept: anything else is dropped, and what is there is cut to size. */
 export function cleanHabit(h) {
@@ -53,6 +79,30 @@ export function cleanHabit(h) {
   if (h.src) out.src = String(h.src).slice(0, 60);
   if (h.auto) out.auto = String(h.auto);
   if (h.v) out.v = Number(h.v) || 0;
+  if (KINDS.includes(h.k) && !out.auto) {
+    if (h.k === 'amt') {
+      const amt = Math.round((+h.amt || 0) * 10) / 10;
+      if (amt > 0 && amt <= 100000) {
+        out.k = 'amt';
+        out.amt = amt;
+        out.u = String(h.u || '')
+          .trim()
+          .slice(0, 12);
+        out.step = Math.min(amt, Math.max(0.1, Math.round((+h.step || 1) * 10) / 10));
+      }
+    } else if (h.k === 'wk') {
+      out.k = 'wk';
+      out.x = Math.min(6, Math.max(1, Math.round(+h.x || 3)));
+      out.days = [];
+    } else out.k = 'avoid';
+  }
+  if (TODS.some(t => t[0] === h.tod)) out.tod = h.tod;
+  if (KEY.test(h.off || '')) out.off = h.off;
+  const gaps = (Array.isArray(h.gaps) ? h.gaps : [])
+    .filter(g => Array.isArray(g) && KEY.test(g[0] || '') && KEY.test(g[1] || '') && g[0] <= g[1])
+    .slice(-6)
+    .map(g => [g[0], g[1]]);
+  if (gaps.length) out.gaps = gaps;
   return out;
 }
 
@@ -60,9 +110,27 @@ export function cleanHabit(h) {
 export function isDue(h, key) {
   if (h.from && key < h.from) return false;
   if (h.to && key > h.to) return false;
+  if (onHold(h, key)) return false;
   const ds = h.days || [];
   return !ds.length || ds.includes(weekdayOf(key));
 }
+
+/** Is a habit on hold on a day: nothing is asked, and the run waits. */
+export function onHold(h, key) {
+  if (h.off && key >= h.off) return true;
+  return (h.gaps || []).some(g => key >= g[0] && key <= g[1]);
+}
+/** Put a habit on hold from a day, or take it off hold (the days between are remembered as a gap). */
+export function holdSet(h, on, today) {
+  const { off, ...rest } = h;
+  if (on) return off ? h : { ...rest, off: today };
+  if (!off) return h;
+  const end = addKey(today, -1);
+  return end >= off ? { ...rest, gaps: [...(h.gaps || []), [off, end]].slice(-6) } : rest;
+}
+
+/** How a habit's days read: "3 times a week", "Every day", "Weekdays", "Mon, Wed, Fri". */
+export const whenLabel = h => (isWk(h) ? h.x + (h.x === 1 ? ' time a week' : ' times a week') : daysLabel(h.days));
 
 /** "Every day", "Weekdays", "Weekends" or "Mon, Wed, Fri". */
 export function daysLabel(days) {
@@ -85,6 +153,7 @@ const asSet = done => (done instanceof Set ? done : new Set(done || []));
  * @param {(k: string) => boolean} [held]
  */
 export function runOf(h, done, today, held = () => false) {
+  if (isWk(h)) return weekRuns(h, done, today).run;
   const has = asSet(done),
     end = h.to && h.to < today ? h.to : today;
   let k = end,
@@ -102,6 +171,7 @@ export function runOf(h, done, today, held = () => false) {
 /** The longest run there has been.
  * @param {any} h @param {Iterable<string>} done @param {string} today @param {(k: string) => boolean} [held] */
 export function bestRun(h, done, today, held = () => false) {
+  if (isWk(h)) return weekRuns(h, done, today).best;
   const has = asSet(done),
     dates = [...has].filter(k => KEY.test(k)).sort();
   if (!dates.length) return 0;
@@ -120,6 +190,7 @@ export function bestRun(h, done, today, held = () => false) {
 /** Practise days missed in a row before today (a held day is not missed).
  * @param {any} h @param {Iterable<string>} done @param {string} today @param {(k: string) => boolean} [held] */
 export function missedOf(h, done, today, held = () => false) {
+  if (isWk(h)) return weekRuns(h, done, today).missed;
   const has = asSet(done);
   let k = addKey(h.to && h.to < today ? addKey(h.to, 1) : today, -1),
     n = 0;
@@ -132,11 +203,58 @@ export function missedOf(h, done, today, held = () => false) {
   return n;
 }
 
-/** Practise days done out of practise days so far, between two dates. */
+/** Times done in the week of a day, for a habit counted by the week. */
+export function weekCount(h, done, key) {
+  const has = asSet(done),
+    mon = mondayOf(key);
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (has.has(addKey(mon, i)) && isDue(h, addKey(mon, i))) n++;
+  return n;
+}
+/** Is a weekly habit met for the week of a day. */
+export const weekMet = (h, done, key) => weekCount(h, done, key) >= (h.x || 1);
+/* A weekly habit's runs are counted in weeks: this week counts once it is met and never against it before
+   it is over; a week wholly on hold, or before it began, is passed over. */
+function weekRuns(h, done, today) {
+  const has = asSet(done),
+    dates = [...has].filter(k => KEY.test(k)).sort(),
+    end = mondayOf(h.to && h.to < today ? h.to : today),
+    first = mondayOf(h.from || dates[0] || today);
+  let run = 0,
+    best = 0;
+  /** @type {boolean[]} */
+  const met = [];
+  for (let w = first, i = 0; w <= end && i < 200; w = addKey(w, 7), i++) {
+    let open = false;
+    for (let j = 0; j < 7; j++) if (isDue(h, addKey(w, j))) open = true;
+    if (!open) continue;
+    const ok = weekMet(h, has, w),
+      part = !!h.from && h.from > w; // it began part way through this week: not held against it
+    if (ok) best = Math.max(best, ++run);
+    else if (w < mondayOf(today) && !part) run = 0;
+    if (w < mondayOf(today) && (ok || !part)) met.push(ok);
+  }
+  let missed = 0;
+  for (let i = met.length - 1; i >= 0 && !met[i]; i--) missed++;
+  return { run, best, missed };
+}
+
+/** Practise days done out of practise days so far, between two dates. For a weekly habit, times done out of
+ * the times asked in those weeks. */
 export function countBetween(h, done, a, b, today) {
   const has = asSet(done);
   let d = 0,
     o = 0;
+  if (isWk(h)) {
+    for (let w = mondayOf(a), i = 0; w <= b && w <= today && i < 200; w = addKey(w, 7), i++) {
+      let open = false;
+      for (let j = 0; j < 7; j++) if (isDue(h, addKey(w, j))) open = true;
+      if (!open) continue;
+      o += h.x || 1;
+      d += Math.min(h.x || 1, weekCount(h, has, w));
+    }
+    return { d, o };
+  }
   for (let k = a; k <= b && k <= today; k = addKey(k, 1))
     if (isDue(h, k)) {
       o++;
@@ -148,13 +266,58 @@ export function countBetween(h, done, a, b, today) {
 /** Has the habit's length run out. */
 export const isOver = (h, today) => !!h.to && h.to < today;
 
+/** A habit with a length that has run its course with most of its practise days done. */
+export function isBuilt(h, done, today) {
+  if (!h.to || !h.from || !isOver(h, today)) return false;
+  const c = countBetween(h, done, h.from, h.to, h.to);
+  return c.o >= 5 && c.d / c.o >= BUILT_AT;
+}
+
+/** May a day still be ticked by hand: today, or yesterday until midday. */
+export const canTick = (key, today, hour) => key === today || (key === addKey(today, -1) && hour < 12);
+
+/**
+ * Which missed practise days a streak freeze covers. A day is settled once it can no longer be ticked
+ * (yesterday settles at midday). One freeze covers a day, for every habit missed on it whose run was worth
+ * keeping; with none left, those runs end. Weekly habits are left out: their week already bends.
+ * @param {any[]} list @param {Record<string, string[]>} doneMap @param {string[]} frozen days already covered
+ * @param {string} settled the last day settled, '' for none @param {string} today @param {number} hour
+ * @param {number} have freezes held @param {(k: string) => boolean} [held]
+ * @returns {{ days: string[], settled: string, left: number, saved: {id: string, run: number, day: string}[], lost: {id: string, run: number, day: string}[] }}
+ */
+export function freezePlan(list, doneMap, frozen, settled, today, hour, have, held = () => false) {
+  const lim = addKey(today, hour >= 12 ? -1 : -2),
+    ice = new Set(frozen || []),
+    isHeld = k => ice.has(k) || held(k),
+    /** @type {{ days: string[], settled: string, left: number, saved: any[], lost: any[] }} */
+    out = { days: [], settled: settled || '', left: have, saved: [], lost: [] };
+  let k = settled && settled >= addKey(lim, -13) ? addKey(settled, 1) : addKey(lim, -6);
+  if (!settled) k = lim; // the first time, only the newest day: nothing older is raked up
+  for (; k <= lim; k = addKey(k, 1)) {
+    out.settled = k;
+    if (isHeld(k)) continue;
+    const need = (list || [])
+      .filter(h => !isWk(h) && isDue(h, k) && !((doneMap || {})[h.id] || []).includes(k))
+      .map(h => ({ id: h.id, day: k, run: runOf(h, (doneMap || {})[h.id] || [], k, isHeld) }))
+      .filter(x => x.run >= FREEZE_MIN);
+    if (!need.length) continue;
+    if (out.left > 0) {
+      out.left--;
+      ice.add(k);
+      out.days.push(k);
+      out.saved.push(...need);
+    } else out.lost.push(...need);
+  }
+  return out;
+}
+
 /**
  * What a coach is sent for each habit for one week: done and practise days that week, the current run,
  * the best run, practise days missed in a row, and the total so far when it has an end. Never which days.
  * @param {any[]} list @param {string} week the Monday @param {Record<string, string[]>} doneMap
- * @param {string} today @param {(k: string) => boolean} [held]
+ * @param {string} today @param {(k: string) => boolean} [held] @param {string[]} [frozen] days a freeze covered
  */
-export function perHabit(list, week, doneMap, today, held = () => false) {
+export function perHabit(list, week, doneMap, today, held = () => false, frozen = []) {
   const end = addKey(week, 6);
   return (list || [])
     .filter(h => (!h.from || h.from <= end) && (!h.to || h.to >= week))
@@ -175,7 +338,11 @@ export function perHabit(list, week, doneMap, today, held = () => false) {
         const all = countBetween(h, done, h.from, h.to, today);
         out.t = all.d;
         out.of = countBetween(h, [], h.from, h.to, h.to).o;
+        if (isBuilt(h, done, today)) out.bu = 1;
       }
+      if (isWk(h)) out.w = 1;
+      const z = isWk(h) ? 0 : frozen.filter(k => k >= week && k <= end && isDue(h, k) && !done.includes(k)).length;
+      if (z) out.z = z;
       return out;
     });
 }

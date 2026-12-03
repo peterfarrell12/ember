@@ -23,14 +23,27 @@ async function cgWeeksSend() {
     days = await cgRecentDays(),
     hb = (P.co && P.co.habits) || {},
     hs = coachHabits(),
+    daily = hs.filter(h => h.k !== 'wk'),
+    weekly = hs.filter(h => h.k === 'wk'),
     hbFrom = hb.v ? dkey(new Date(hb.v)) : ''; // only days since the coach set them count
   for (const week of [addDays(ckWeek(), -7), ckWeek()]) {
     // habits: ticks out of the habits there were to tick on the days of that week so far
     const dates = Array.from({ length: 7 }, (x, i) => addDays(week, i)).filter(d => d <= today() && d >= hbFrom),
       habits = {
-        done: dates.reduce((n, d) => n + hs.filter(h => isDue(h, d) && habitDone(h, days[d])).length, 0),
-        of: dates.reduce((n, d) => n + hs.filter(h => isDue(h, d)).length, 0),
-        per: perHabit(hs, week, P.hbd || {}, today(), hbHeld),
+        // a habit counted by the week adds the times asked that week, not one for every day
+        done:
+          dates.reduce((n, d) => n + daily.filter(h => isDue(h, d) && habitDone(h, days[d])).length, 0) +
+          weekly.reduce(
+            (n, h) => n + (dates.length ? countBetween(h, hbDates(h.id), week, addDays(week, 6), today()).d : 0),
+            0,
+          ),
+        of:
+          dates.reduce((n, d) => n + daily.filter(h => isDue(h, d)).length, 0) +
+          weekly.reduce(
+            (n, h) => n + (dates.length ? countBetween(h, hbDates(h.id), week, addDays(week, 6), today()).o : 0),
+            0,
+          ),
+        per: perHabit(hs, week, P.hbd || {}, today(), hbHeld, P.hbz || []),
       };
     const data = weekSummary(
         { week, hist: P.hist, wts: P.wts, sess: TR.sess, planned: p ? p.days.length : 0, habits },

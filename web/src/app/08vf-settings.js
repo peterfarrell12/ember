@@ -102,9 +102,10 @@ function coSettings() {
       setCard(
         'setHabits',
         'Habits',
-        setRow('Saved habits', `<b>${(CO.hlib || []).length}</b>`),
-        setBtn('coHabitLib', 'Saved habits', 'check'),
-        "Set a client's habits from their page, under Habits. Save one there to use it with others.",
+        setRow('Saved habits', `<b>${(CO.hlib || []).length}</b>`) +
+          setRow('In the library', `<b>${HABIT_LIB.length}</b>`),
+        setBtn('coHabitLib', 'Saved habits', 'check') + setBtn('hbsOpen', 'All habits', 'chart'),
+        "Set a client's habits from their page, or one habit for several clients from the Habits page. Save one in the habit form to use it with others.",
       ),
     );
     out.push(
