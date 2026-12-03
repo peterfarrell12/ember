@@ -487,6 +487,8 @@ const FORM_WORDS = {
   mash: ['mashed'],
   roast: ['roasted'],
   fried: ['fried', 'browned'],
+  light: ['light', 'reduced fat', 'low fat', 'half fat'],
+  lite: ['light', 'reduced fat', 'low fat', 'half fat'],
 };
 /* Core foods a search finds, best first. Every word typed has to be found in the food's name, in the other
    words for it, or in the label of one of its forms; a word found only in a form's label chooses that form.
@@ -494,11 +496,28 @@ const FORM_WORDS = {
    described meal, where the calories said choose between raw and cooked). */
 function searchCore(toks, raw, limit, opts = {}) {
   const out = [];
-  // a word counts where it starts a word of the name; a word typed in full counts for more than its first letters
-  const hit = (hay, w) => {
-    const at = hay.indexOf(w);
-    if (at < 0) return 0;
-    return /^(e?s)?( |$)/.test(hay.slice(at + w.length)) ? 2 : 1; // whole, or its plural
+  // an amount typed with the food ("2 eggs", "200g chicken breast") is not part of its name
+  const NUMBER = /^\d+(\.\d+)?(g|kg|ml|l)?$/,
+    AMOUNT = /^(\d+(\.\d+)?(g|kg|ml|l)?|g|kg|ml|grams?)$/;
+  if (raw.split(' ').some(w => NUMBER.test(w))) {
+    toks = toks.filter(t => !AMOUNT.test(t[0].trim()));
+    raw = raw
+      .split(' ')
+      .filter(w => !AMOUNT.test(w))
+      .join(' ');
+    if (!toks.length) return out;
+  }
+  /* A word counts where it is a whole word of the name, or its plural (2). The first letters of a longer word
+     count (1) only for the last word, while it is still being typed: "chick" finds chicken, but "peas" is not
+     pearl barley, nor "crisps" crispbread. */
+  const typed = ' ' + raw.trim() + ' ';
+  const hit = (hay, w, last) => {
+    let best = 0;
+    for (let at = hay.indexOf(w); at >= 0 && best < 2; at = hay.indexOf(w, at + 1)) {
+      if (/^(e?s|ies|y)?( |$)/.test(hay.slice(at + w.length))) best = 2;
+      else if (last && typed.indexOf(w + ' ') >= 0) best = 1;
+    }
+    return best;
   };
   for (let ci = 0; ci < DB.CL.length; ci++) {
     const L = DB.CL[ci];
@@ -512,13 +531,14 @@ function searchCore(toks, raw, limit, opts = {}) {
       const w = toks[i][0],
         formWord = FORM_WORDS[w.trim()];
       let best = -1;
-      const n = hit(L.name, w);
+      const last = i === toks.length - 1,
+        n = hit(L.name, w, last);
       if (n) {
         best = n === 2 ? (L.name.indexOf(w) === 0 ? (i === 0 ? 36 : 28) : 22) : 12; // the start of a longer word counts least
         inName++;
         found++;
       } else {
-        const a = Math.max(0, ...L.also.map(x => hit(x, w)));
+        const a = Math.max(0, ...L.also.map(x => hit(x, w, last)));
         if (a) {
           best = a === 2 ? 10 : 4;
           found++;

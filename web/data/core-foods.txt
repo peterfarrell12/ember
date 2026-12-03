@@ -53,6 +53,9 @@ meat | Ham | cooked ham, sliced ham | *=Ham | 1 slice:25, 2 slices:50
 meat | Gammon | gammon joint, gammon steak, bacon joint | Raw=Ham, gammon joint, raw ; *Boiled=Ham, gammon joint, boiled ; Grilled=Ham, gammon rashers, grilled | 1 portion:120
 meat | Chorizo | | *=Chorizo | 1 slice:5, 6 slices:30
 meat | Salami | | *=Salami | 1 slice:5, 6 slices:30
+meat | Black pudding | pudding | Raw=Black pudding, raw ; *Dry-fried=Black pudding, dry-fried | 1 slice:30, 2 slices:60
+meat | Turkey slices | sliced turkey, turkey ham | *=Turkey slices | 1 slice:25, 2 slices:50
+meat | Chicken slices | sliced chicken, cooked chicken slices | *=Chicken slices | 1 slice:25, 2 slices:50
 meat | Duck breast | duck | Raw=Duck, meat only, raw ; *Roasted=Duck, roasted, meat only | 1 breast:140
 meat | Venison | deer | Raw=Venison, meat only, raw ; *Roasted=Venison, roast | 1 portion:120
 meat | Lamb's liver | liver | *Raw=Liver, lamb, raw | 1 portion:100
@@ -90,6 +93,7 @@ fish | Fish fingers | | *Grilled or baked=Fish fingers, cod, grilled/baked | 1 f
 # ---------- eggs and dairy ----------
 egg | Egg | eggs, hen egg, chicken egg, whole egg | Raw=Eggs, chicken, whole, raw ; *Boiled=Eggs, chicken, whole, boiled ; Poached=Eggs, chicken, whole, poached ; Fried, no fat=Eggs, chicken, whole, fried, without fat ; Scrambled, no milk=Eggs, chicken, whole, scrambled, without milk | 1 medium egg:50, 1 large egg:57, 2 medium eggs:100, 2 large eggs:114, 3 medium eggs:150
 egg | Scrambled egg, with milk | scrambled eggs | *=Eggs, chicken, scrambled, with semi-skimmed milk | 2 eggs, scrambled:120, 1 egg, scrambled:60
+egg | Omelette | omelet, plain omelette | *=Omelette, plain, homemade | 2 egg omelette:120, 3 egg omelette:180
 egg | Egg white | egg whites, whites | *Raw=Eggs, chicken, white, raw ; Boiled=Eggs, chicken, white, boiled | 1 egg white:33, 2 egg whites:66, 3 egg whites:99
 egg | Egg yolk | egg yolks, yolk | *Raw=Eggs, chicken, yolk, raw ; Boiled=Eggs, chicken, yolk, boiled | 1 egg yolk:17
 egg | Semi-skimmed milk | milk, low fat milk, light milk, 2% milk | *=Milk, semi-skimmed, pasteurised, average | 1 glass:200, in tea or coffee:30, on cereal:125
@@ -188,9 +192,10 @@ veg | Rosemary | | *Fresh=Rosemary, fresh | 1 teaspoon:1
 veg | Dill | | *Fresh=Dill, fresh | 1 tablespoon, chopped:3
 
 # ---------- potatoes ----------
-potato | Potatoes | potato, spuds, spud, rooster potatoes, maris piper | Raw=Potatoes, old, raw, flesh only {1 medium potato:175, 1 large potato:250} ; *Boiled=Potatoes, old, boiled in unsalted water, flesh only {1 portion:175, 1 medium potato:80} ; Baked, with skin=Potatoes, old, baked, flesh and skin {1 medium baked potato:180, 1 large baked potato:300} ; Roasted=Potatoes, old, roasted in rapeseed oil {1 portion, 4 potatoes:200, 1 roast potato:50} ; Mashed with butter=Potatoes, old, mashed with butter {1 portion:180, 1 scoop:60}
+potato | Potatoes | potato, spuds, spud, rooster potatoes, maris piper, mash | Raw=Potatoes, old, raw, flesh only {1 medium potato:175, 1 large potato:250} ; *Boiled=Potatoes, old, boiled in unsalted water, flesh only {1 portion:175, 1 medium potato:80} ; Baked, with skin=Potatoes, old, baked, flesh and skin {1 medium baked potato:180, 1 large baked potato:300} ; Roasted=Potatoes, old, roasted in rapeseed oil {1 portion, 4 potatoes:200, 1 roast potato:50} ; Mashed with butter=Potatoes, old, mashed with butter {1 portion:180, 1 scoop:60}
 potato | Baby potatoes | new potatoes, salad potatoes | *Raw=Potatoes, new and salad, flesh only, raw | 1 portion:175, 1 new potato:40
 potato | Sweet potato | sweet potatoes | Raw=Sweet potato, raw, flesh only {1 medium sweet potato:200} ; *Baked=Sweet potato, baked {1 medium sweet potato:150} ; Boiled=Sweet potato, flesh only, boiled in unsalted water {1 portion:130} ; Steamed=Sweet potato, steamed {1 portion:130}
+potato | Potato wedges | wedges | *=Potato wedges, retail, cooked | 1 portion:150
 potato | Oven chips | chips, frozen chips | *Baked=Potato chips, oven ready, no batter, baked | 1 portion:165, 1 small portion:100
 
 # ---------- rice and grains ----------
@@ -206,11 +211,13 @@ grain | Microwave rice | pouch rice, ready rice, rice | *Heated=Rice, ready-cook
 grain | Porridge oats | oats, rolled oats, oat flakes, dry oats, oatmeal | *Dry=Porridge oats, unfortified | 1 portion, dry:40, 1 tablespoon:15, half a mug:50
 grain | Porridge | bowl of porridge, cooked oats, oatmeal | Made with water=Porridge, made with water ; *Made with whole milk=Porridge, made with whole milk ; Made with milk and water=Porridge, made with milk and water | 1 bowl:260, 1 small bowl:180
 grain | Couscous | cous cous | Raw=Couscous, plain, raw {1 portion, dry:60} ; *Cooked=Couscous, plain, cooked {1 portion:150, 1 tablespoon:30}
-grain | Quinoa | | *Raw=Quinoa, raw {1 portion, dry:60} ; Cooked=Quinoa, cooked {1 portion:180, 1 tablespoon:30}
+grain | Quinoa | | Raw=Quinoa, raw {1 portion, dry:60} ; *Cooked=Quinoa, cooked {1 portion:180, 1 tablespoon:30}
 grain | Bulgur wheat | bulgar, bulghur | *Raw=Wheat, bulgur, raw {1 portion, dry:60} ; Cooked=Bulgur, cooked {1 portion:180}
 grain | Pearl barley | barley | Raw=Barley, pearl, raw {1 portion, dry:50} ; *Boiled=Barley, pearl, boiled {1 portion:150}
 grain | Polenta | cornmeal | *Dry=Cornmeal, sifted | 1 portion, dry:60
 grain | Muesli, no added sugar | | *=Muesli, Swiss style, no added sugar or salt, unfortified | 1 bowl:50
+grain | Wheat biscuits | weetabix, wheat bisks | *=Breakfast cereal, wheat biscuits, Weetabix type, fortified | 1 biscuit:19, 2 biscuits:38, 3 biscuits:57
+grain | Cornflakes | corn flakes | *=Cereal, corn flakes, plain | 1 bowl:30
 
 # ---------- pasta and noodles ----------
 pasta | Pasta | white pasta, penne, fusilli, dried pasta, pasta shapes | Raw=Pasta, white, dried, raw {1 portion, dry:75, 1 large portion, dry:100} ; *Boiled=Pasta, white, dried, boiled in unsalted water {1 portion:220, 1 small portion:150}
@@ -226,6 +233,7 @@ bread | White bread | bread, sliced pan, white sliced pan, toast | *Fresh=Bread,
 bread | Brown bread | bread, sliced pan, brown sliced pan | *Fresh=Bread, brown, average ; Toasted=Bread, brown, toasted | 1 slice:36, 2 slices:72, 1 thick slice:44
 bread | Wholemeal bread | bread, wholegrain bread, whole wheat bread | *Fresh=Bread, wholemeal, average ; Toasted=Bread, wholemeal, toasted | 1 slice:36, 2 slices:72, 1 thick slice:44
 bread | Seeded bread | bread, multiseed | *=Bread, seeded | 1 slice:36, 2 slices:72
+bread | Soda bread | irish soda bread, white soda bread | *=Bread, soda, made with white flour, homemade | 1 slice:40, 2 slices:80
 bread | Ciabatta | bread | *=Bread, ciabatta | 1 roll:90, 1 slice:40
 bread | Baguette | french stick, bread | *=Bread, white, French stick | 5 cm piece:40, half a baguette:120
 bread | White roll | bread roll, bap, blaa | *Soft=Bread rolls, white, soft ; Crusty=Bread rolls, white, crusty | 1 roll:50, 1 large roll:80
@@ -325,12 +333,16 @@ oil | Maple syrup | syrup | *=Syrups, maple | 1 teaspoon:7, 1 tablespoon:20
 oil | Golden syrup | syrup | *=Syrup, golden | 1 teaspoon:7, 1 tablespoon:20
 oil | Jam | | *Standard=Jam, fruit with edible seeds ; Reduced sugar=Jam, reduced sugar | 1 teaspoon:8, 1 tablespoon:20
 oil | Marmalade | | *=Marmalade | 1 teaspoon:8, 1 tablespoon:20
-oil | Mayonnaise, reduced fat | light mayo, mayo | *=Mayonnaise, reduced fat | 1 teaspoon:5, 1 tablespoon:15
+oil | Mayonnaise | mayo | *Standard=Mayonnaise, standard, retail ; Reduced fat=Mayonnaise, reduced fat | 1 teaspoon:5, 1 tablespoon:15
 oil | Tomato ketchup | ketchup, red sauce | *=Tomato ketchup | 1 teaspoon:5, 1 tablespoon:15
 oil | Mustard | dijon | *Smooth=Mustard, smooth ; Wholegrain=Mustard, wholegrain | 1 teaspoon:5
 oil | Pesto | green pesto, basil pesto | *Green=Pesto, green ; Red=Pesto, red | 1 teaspoon:5, 1 tablespoon:15
+oil | Soy sauce | soya sauce | *=Soy sauce, light and dark varieties | 1 teaspoon:5, 1 tablespoon:15
+oil | Lemon juice | juice of a lemon | *=Lemon juice, fresh | 1 teaspoon:5, 1 tablespoon:15, juice of half a lemon:20
+oil | Lime juice | juice of a lime | *=Lime juice, fresh | 1 teaspoon:5, 1 tablespoon:15, juice of a lime:30
+oil | Gravy | gravy granules | *Made up=Gravy instant granules, made up with water {1 serving:70} ; Granules, dry=Gravy instant granules {1 teaspoon:5}
 oil | Vinegar | | *=Vinegar | 1 teaspoon:5, 1 tablespoon:15
 oil | Cocoa powder | cocoa | *=Cocoa powder | 1 teaspoon:3, 1 tablespoon:8
-oil | Coconut milk | | *=Coconut milk | half a tin:200, 1 tin:400
-oil | Stock gel | stock pot, stock cube | *=Stock gel | 1 pot:28
+oil | Coconut milk | tinned coconut milk, coconut cream | *Tinned=Coconut milk, retail ; Tinned, reduced fat=Coconut milk, reduced fat, retail | half a tin:200, 1 tin:400, 1 tablespoon:15
+oil | Stock pot | stock gel, stock cube, stock | *=Stock gel | 1 pot:28
 oil | Salt | | *=Salt | 1 pinch:0.5, 1 teaspoon:6

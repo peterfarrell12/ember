@@ -73,6 +73,7 @@ const handle = createHandler({
           'barcode,source,name,brand,kcal,protein,carbs,fat,saturates,sugars,fibre,salt,serving_g,pack_g,checked_at',
         )
         .eq('found', true)
+        .in('source', ['openfoodfacts', 'user']) // not what a web search found: those have no barcode to scan
         .not('barcode', 'is', null)
         .gt('checked_at', from)
         .order('checked_at', { ascending: true })

@@ -802,8 +802,11 @@ A.fdForm = ({ fi }) => {
   const was = FD;
   if (!was || was.food.core == null || +fi === was.food.form) return;
   const food = coreFood(was.food.core, +fi);
+  // grams the person typed are kept; a portion ("1 breast") is not, because each form has its own weight for it
+  const u = was.units[was.ui],
+    grams = u && u.base ? was.qty * u.g * was.sv : 0;
   closeSheet();
-  openFood(food, { meal: was.meal, pick: was.pick, depth: was.depth, via: was.via });
+  openFood(food, { meal: was.meal, pick: was.pick, depth: was.depth, via: was.via, ...(grams > 0 ? { grams } : {}) });
 };
 const fdGrams = () => r1(FD.qty * FD.units[FD.ui].g * FD.sv);
 /* The star on a food: favourites head the Add sheet and are never dropped from the remembered foods. */

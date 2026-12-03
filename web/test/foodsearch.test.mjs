@@ -91,3 +91,25 @@ test('foods-core.json is what core-foods.txt builds', async () => {
   );
   assert.equal(JSON.stringify(made) + '\n', read('../data/foods-core.json'));
 });
+
+test('a finished word is not the start of another food, but a word still being typed is', () => {
+  const X = loadSearch();
+  const names = q =>
+    X.searchAll(q, 8)
+      .gen.filter(x => x.food.core != null)
+      .map(x => x.food.n);
+  assert.ok(!names('peas').some(n => /barley/i.test(n)), 'peas is not pearl barley');
+  assert.ok(!names('crisps').some(n => /crispbread/i.test(n)), 'crisps is not crispbread');
+  assert.ok(!names('raisins').some(n => /flour/i.test(n)), 'raisins is not self-raising flour');
+  assert.match(names('chick')[0], /^Chicken/);
+  assert.match(names('chicken br')[0], /^Chicken breast/);
+});
+
+test('an amount typed with the food is not part of its name', () => {
+  const X = loadSearch();
+  const top = q => X.searchAll(q, 5).gen[0].food.n;
+  assert.equal(top('2 eggs'), 'Egg, boiled');
+  assert.equal(top('100 g rice'), 'Basmati rice, boiled');
+  assert.equal(top('5% mince'), 'Beef mince, 5% fat, browned in the pan');
+  assert.equal(top('1% milk'), '1% milk');
+});
