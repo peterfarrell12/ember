@@ -543,7 +543,7 @@ try {
     assert.match(t, /Habits \| Sample/);
     assert.match(
       await text(pg, '#cvHabFigs'),
-      /\d+% \| Done this week \| \d+ \| Best run \| \d+ \| Missed days \| \d \| Habits/,
+      /\d+% \| Done this week \| \d+% the week before \| \d+ \| Best run \| \d+ \| Missed days \| \d \| Habits/,
     );
     assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself/);
     assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · evening · ongoing/);
@@ -581,12 +581,74 @@ try {
     await pg.waitForSelector('#cvHab');
   });
 
+  await step('Habits: a habit opens its last six weeks day by day, with what stands out', async () => {
+    await pg.click('#cvHabGrid .cv-hab >> nth=1 >> [data-act="hbOne"]');
+    await pg.waitForSelector('#hbOne');
+    const t = await text(pg, '#hbOne');
+    assert.match(t, /Sample · Mon, Wed, Fri/);
+    assert.match(t, /Days in a row \| \d+ \| Best run \| \d of \d \| This week \| \d+% \| Six weeks/);
+    assert.equal(await pg.locator('#hb6 .hb6-r:not(.hb6-h)').count(), 6, 'six weeks');
+    assert.equal(await pg.locator('#hb6 .hbw-c').count(), 42);
+    // Monday, Wednesday and Friday are asked, the other days are not
+    assert.equal(await pg.locator('#hb6 .hb6-r >> nth=1').locator('.hbw-c.off').count(), 4);
+    assert.match(
+      t,
+      /What stands out \| .+ \| Counted from the days above\. An observation to talk about, nothing more\./,
+    );
+    await pg.waitForTimeout(500);
+    await shot(pg, 'desk-habit-six-weeks');
+    // a day in it opens the message, in place of the six weeks
+    await pg.click('#hb6 button.hbw-c >> nth=0');
+    await pg.waitForSelector('#hbAbout');
+    assert.equal(await pg.locator('#hbOne').count(), 0);
+    await pg.click('.sheet [data-act="close"] >> nth=-1');
+    await pg.waitForSelector('#hbAbout', { state: 'detached' });
+  });
+
+  await step('the Habits page: who needs a word and who earned a cheer, each one tap from a message', async () => {
+    await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.waitForSelector('#hbNudge');
+    assert.match(
+      await text(pg, '#hbAsk'),
+      /Needs a word \| \d+ \| .+ Sample \| Walk for 20 minutes after dinner · Missed Mon/,
+    );
+    assert.match(await text(pg, '#hbCheer'), /Worth a cheer/);
+    const n = await pg.locator('#hbAsk .hbn-i').count();
+    await pg.click('#hbAsk .hbn-i >> nth=0');
+    await pg.waitForSelector('#hbAbout');
+    assert.match(await pg.inputValue('#cmtT'), /^Hi \w+, how is "walk for 20 minutes after dinner" going\?/);
+    await pg.click('#hbaGo');
+    await pg.waitForSelector('#hbAbout', { state: 'detached' });
+    // written about: it is not asked for again
+    assert.equal(await pg.locator('#hbAsk .hbn-i').count(), n - 1);
+    await pg.waitForTimeout(3000);
+    await shot(pg, 'desk-habits-nudges');
+  });
+
+  await step('the Habits page by habit: one row for each habit, whoever has it', async () => {
+    await pg.click('#hbBy [data-k="habit"]');
+    assert.match(await text(pg, '#hbTable .hbc-hd'), /Habit \| .+ \| Done \| Kept \| How it is going/);
+    const first = pg.locator('#hbTable .hbc-c >> nth=0');
+    assert.match(await first.locator('.hbc-m').innerText(), /\d+ clients/);
+    assert.match(await first.locator('[data-l="Kept"]').innerText(), /^\d+%$/);
+    assert.equal(await pg.locator('#hbFilters').count(), 0);
+    await first.locator('.hbc-m').click();
+    assert.ok((await pg.locator('#hbTable .hbc-x .hbc-h').count()) >= 4, 'a row for each client who has it');
+    assert.match(await text(pg, '#hbTable .hbc-x .hbc-h >> nth=0'), /· Sample/);
+    await shot(pg, 'desk-habits-by-habit');
+    await first.locator('.hbc-m').click();
+    await pg.click('#hbBy [data-k="client"]');
+  });
+
   await step('the Habits page: a row for each client with their week, opened to each habit', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
     await pg.waitForSelector('#hbTable');
     assert.match(await text(pg, '.pg-hb'), /Habits \| Who kept their habits, day by day\./);
     assert.match(await text(pg, '#hbSample'), /Habits of clients marked Sample are invented/);
-    assert.match(await text(pg, '#hbFigs'), /\d+ \| Clients on habits \| \d+% \| Done this week \| \d+ \| Need a word/);
+    assert.match(
+      await text(pg, '#hbFigs'),
+      /\d+ \| Clients on habits \| \d+% \| Done this week \| \d+% the week before \| \d+ \| Need a word/,
+    );
     const all = await pg.locator('#hbTable .hbc-c').count();
     assert.ok(all >= 4, 'a row for each sample client');
     assert.equal(await pg.locator('#hbTable .hbc-c .hbc-m .pill:has-text("Sample")').count(), all);

@@ -261,6 +261,9 @@ declare global {
   const freezePlan: typeof m29.freezePlan;
   const MARKS: typeof m29.MARKS;
   const weekMarks: typeof m29.weekMarks;
+  const HIST_WEEKS: typeof m29.HIST_WEEKS;
+  const HIST: typeof m29.HIST;
+  const markStats: typeof m29.markStats;
   const perHabit: typeof m29.perHabit;
   const putIn: typeof m29.putIn;
   const endIn: typeof m29.endIn;

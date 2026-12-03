@@ -231,6 +231,8 @@ export function weekSummary(own, share) {
       if (x.z) o.z = Math.min(7, n(x.z));
       // which days of this week it was done (owner's decision, 3 December 2026): seven marks, nothing else
       if (typeof x.ds === 'string' && /^[01z-]{7}$/.test(x.ds)) o.ds = x.ds;
+      // and the five weeks before it, in the same marks
+      if (typeof x.hx === 'string' && /^[01z-]{35}$/.test(x.hx)) o.hx = x.hx;
       return o;
     });
   if (per.length) out.hab = { ...(out.hab || { done: 0, of: 0 }), per };

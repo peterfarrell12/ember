@@ -614,6 +614,26 @@ function hbWeeksStrip(h) {
   }).join('')}</div>`;
 }
 // eslint-disable-next-line no-unused-vars -- drawn by the Progress tab in 05-plus.js
+/* this week, every habit on one grid: the same seven marks a coach is shown for the habits they set, drawn
+   here from the person's own days for all of them. Worked out on the device. */
+function hbMyWeek(live) {
+  const t = today(),
+    week = weekStart(t),
+    rows = live.filter(h => !h.from || h.from <= addDays(week, 6));
+  if (!rows.length) return '';
+  let d = 0,
+    o = 0;
+  const html = rows
+    .map(h => {
+      const ds = weekMarks(h, hbDates(h.id), week, t, P.hbz || [], hbHeld),
+        wk = countBetween(h, hbDates(h.id), week, addDays(week, 6), t);
+      d += wk.d;
+      o += wk.o;
+      return `<div class="hbg-r"><button class="hbg-n" data-act="hbPage" data-id="${esc(h.id)}"><b class="small">${esc(h.n)}</b><small class="muted">${esc(whenLabel(h))}</small></button>${hbCells(ds, week)}<span class="tn" data-l="Done">${wk.d} of ${wk.o}</span></div>`;
+    })
+    .join('');
+  return `<section class="card stack" id="hbMyWeek"><div class="between"><h2>This week</h2><span class="tn muted">${d} of ${o} done</span></div><div class="hbg mine">${html}</div><div class="hb-key tiny muted"><span><i class="on"></i>Done</span><span><i class="miss"></i>Missed</span><span><i class="ice"></i>Freeze</span><span><i class="off"></i>Not a practise day, or still to come</span></div></section>`;
+}
 function viewHabits() {
   const t = today(),
     hs = allHabits(),
@@ -626,6 +646,7 @@ function viewHabits() {
   if (!hs.length)
     return `<section class="card stack" id="hbNone"><h2>Habits</h2><p class="small muted">Small things to practise on the days you choose. Each day in a row builds a run, and seven in a row earns a streak freeze.</p><button class="btn sm" data-act="myHabitsEdit" style="align-self:flex-start">${ic('plus')} Add a habit</button></section>`;
   return `<section class="card" id="hbTop"><div class="between"><span class="row small" style="gap:8px"><span class="pill ice" style="white-space:nowrap;flex:none">${ic('snow')} ${P.fr || 0} of ${FREEZE_MAX}</span>Streak freezes</span><button class="link" data-act="hbFreezes">How they work</button></div></section>
+  ${hbMyWeek(live)}
   <div class="hb-cards" id="hbCards">${live.map(card).join('')}</div>
   ${past.length ? `<div class="grp">Finished</div><div class="hb-cards">${past.map(card).join('')}</div>` : ''}
   <button class="link" data-act="myHabitsEdit" style="align-self:flex-start">${(P.habits || []).length ? 'Change your own habits' : 'Add a habit of your own'}</button>

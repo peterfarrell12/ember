@@ -353,10 +353,58 @@ export function weekMarks(h, done, week, today, frozen = [], held = () => false)
   return out;
 }
 
+/** How many earlier weeks of marks travel with a week's line (hx), and what they must look like. */
+export const HIST_WEEKS = 5;
+export const HIST = /^[01z-]{35}$/;
+const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/**
+ * What stands out in some weeks of marks, newest last: the sums, each weekday's own sum, the weekday most
+ * often missed and the one never missed (said only with three or more of that day asked), and the newer half
+ * against the older half. Plain counting, for a coach to read as an observation.
+ * @param {string[]} weeks each seven marks, Monday first
+ */
+export function markStats(weeks) {
+  const by = Array.from({ length: 7 }, () => ({ d: 0, o: 0 })),
+    sum = list => {
+      const t = { d: 0, o: 0, z: 0 };
+      for (const ds of list)
+        [...ds].forEach((m, i) => {
+          if (m === '-') return;
+          t.o++;
+          if (m === '1') t.d++;
+          if (m === 'z') t.z++;
+          if (list === weeks) {
+            by[i].o++;
+            if (m === '1') by[i].d++;
+          }
+        });
+      return t;
+    },
+    all = sum(weeks),
+    half = Math.floor(weeks.length / 2),
+    was = sum(weeks.slice(0, weeks.length - half)),
+    now = sum(weeks.slice(weeks.length - half)),
+    asked = by.map((x, i) => ({ ...x, i, miss: x.o - x.d })).filter(x => x.o >= 3),
+    worst = asked.filter(x => x.miss >= 2 && x.miss / x.o >= 0.5).sort((a, b) => b.miss / b.o - a.miss / a.o)[0],
+    best = asked.filter(x => x.miss === 0).sort((a, b) => b.o - a.o)[0],
+    pct = t => (t.o ? Math.round((t.d / t.o) * 100) : null);
+  return {
+    d: all.d,
+    o: all.o,
+    z: all.z,
+    pct: pct(all),
+    by,
+    worst: worst && asked.length > 1 ? { i: worst.i, day: DAY_NAME[worst.i], miss: worst.miss, o: worst.o } : null,
+    best: best && all.d < all.o ? { i: best.i, day: DAY_NAME[best.i], o: best.o } : null,
+    was: was.o >= 3 ? pct(was) : null,
+    now: now.o >= 3 ? pct(now) : null,
+  };
+}
+
 /**
  * What a coach is sent for each habit for one week: done and practise days that week, the current run,
- * the best run, practise days missed in a row, the total so far when it has an end, and the week's seven
- * marks (weekMarks). Only ever called with the habits the coach set.
+ * the best run, practise days missed in a row, the total so far when it has an end, the week's seven
+ * marks (weekMarks) and the five weeks of marks before it (hx). Only ever called with the habits the coach set.
  * @param {any[]} list @param {string} week the Monday @param {Record<string, string[]>} doneMap
  * @param {string} today @param {(k: string) => boolean} [held] @param {string[]} [frozen] days a freeze covered
  */
@@ -387,6 +435,10 @@ export function perHabit(list, week, doneMap, today, held = () => false, frozen 
       const z = isWk(h) ? 0 : frozen.filter(k => k >= week && k <= end && isDue(h, k) && !done.includes(k)).length;
       if (z) out.z = z;
       out.ds = weekMarks(h, done, week, today, frozen, held);
+      // and the five weeks before it, oldest first, so the coach has six weeks the first time this is sent
+      let hx = '';
+      for (let i = HIST_WEEKS; i >= 1; i--) hx += weekMarks(h, done, addKey(week, -7 * i), today, frozen, held);
+      if (/[01z]/.test(hx)) out.hx = hx;
       return out;
     });
 }

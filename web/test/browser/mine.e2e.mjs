@@ -205,6 +205,17 @@ try {
     assert.equal(await pg.locator('#hbCards .hb-card').count(), 4);
     assert.match(await text(pg, '#hbCards'), /Go to the gym \| Your own · 2 times a week/);
     assert.equal(await pg.locator('#hbCards .hb-card >> nth=0').locator('.hb-wk i').count(), 8, 'eight weeks');
+    // this week, every habit on one grid of seven days
+    assert.match(await text(pg, '#hbMyWeek'), /This week \| \d+ of \d+ done/);
+    assert.equal(await pg.locator('#hbMyWeek .hbg-r').count(), 4);
+    assert.equal(await pg.locator('#hbMyWeek .hbg-r >> nth=0').locator('.hbw-c').count(), 7);
+    assert.equal(
+      await pg.locator('#hbMyWeek button.hbw-c').count(),
+      0,
+      'nothing to message here: the days are not buttons',
+    );
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/mine-habits-week.png', fullPage: true });
     await pg.click('#hbCards .hb-card:has-text("Walk after dinner")');
     await pg.waitForSelector('#hbPage .hb-grid');
     await pg.click('.sheet [data-act="close"]');

@@ -106,7 +106,10 @@ test('what a coach is sent is counts and the seven marks of the week, never a da
   assert.equal(per.length, 2);
   // Friday the 4th is today: done for the first, still open for the second
   assert.deepEqual(per[0], { id: 'a', d: 5, o: 5, r: 5, b: 5, m: 0, t: 5, of: 14, ds: '11111--' });
-  assert.deepEqual(per[1], { id: 'b', d: 2, o: 3, r: 2, b: 2, m: 0, ds: '1-1----' });
+  // the second has no start, so the five weeks before are there too: every practise day missed
+  assert.deepEqual(per[1], { id: 'b', d: 2, o: 3, r: 2, b: 2, m: 0, ds: '1-1----', hx: '0-0-0--'.repeat(5) });
+  assert.match(per[1].hx, H.HIST);
+  assert.equal(per[0].hx, undefined, 'nothing was asked before it began, so nothing is sent');
   assert.deepEqual(countBetween(list[1], doneMap.b, MON, addKey(MON, 6), '2026-12-04'), { d: 2, o: 3 });
   const sum = weekSummary(
     {
@@ -336,4 +339,22 @@ test('weekMarks: done, missed, covered by a freeze, and nothing asked', () => {
   // before it began
   assert.equal(H.weekMarks({ ...h, from: '2026-11-26' }, [], week, '2026-12-02'), '----0--');
   for (const ds of ['1-z-0--', '-------']) assert.match(ds, H.MARKS);
+});
+
+test('markStats: the sums, the weekday most often missed, the one never missed, and newer against older', () => {
+  // four weeks of Monday, Wednesday, Friday: Fridays missed three times of four, Mondays never
+  const st = H.markStats(['1-1-0--', '1-0-0--', '1-1-1--', '1-1-z--']);
+  assert.equal(st.d, 8);
+  assert.equal(st.o, 12);
+  assert.equal(st.z, 1);
+  assert.equal(st.pct, 67);
+  assert.deepEqual(st.worst, { i: 4, day: 'Friday', miss: 3, o: 4 });
+  assert.deepEqual(st.best, { i: 0, day: 'Monday', o: 4 });
+  assert.equal(st.was, 50);
+  assert.equal(st.now, 83);
+  // too little asked to say anything about a weekday, and nothing asked at all
+  assert.equal(H.markStats(['1-0----']).worst, null);
+  assert.equal(H.markStats(['-------']).pct, null);
+  // every day done: nothing to single out
+  assert.equal(H.markStats(['1111111', '1111111', '1111111']).best, null);
 });

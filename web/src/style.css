@@ -11663,6 +11663,125 @@ button.hbw-c:focus-visible {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+.hbw-c.now::before,
+.hbw-h.now {
+  font-weight: 700;
+  color: var(--ink);
+}
+button.hbg-n {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.hbg-n:hover > :first-child {
+  text-decoration: underline;
+}
+.hb-was {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.hb-key i.miss {
+  border-color: var(--muted);
+}
+.hbc-r > [data-l='Kept'] {
+  grid-area: r;
+}
+.hbg.mine .hbg-r {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'n d' 'w w';
+}
+.hbg.mine .hbg-r:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+.hbg.mine .hbg-r > .tn[data-l]::before {
+  display: none;
+}
+.hbn-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.hbn-l {
+  display: flex;
+  flex-direction: column;
+}
+.hbn-i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+}
+.hbn-i:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.hbn-i > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.hbn-i small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.hbn-i > .ic {
+  color: var(--muted);
+  flex: none;
+}
+.hbn-i:hover > .ic {
+  color: var(--ink);
+}
+.hb6 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hb6-r {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.hb6-r > :last-child {
+  text-align: right;
+  white-space: nowrap;
+  min-width: 40px;
+}
+.hb6 .hbw {
+  grid-template-columns: repeat(7, minmax(0, 30px));
+  gap: 4px;
+}
+.hb6 .hbw-c {
+  margin-top: 0;
+}
+.hb6 .hbw-c::before {
+  display: none;
+}
+@media (min-width: 900px) {
+  .hbn-2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container hbg (min-width: 470px) {
+  .hbg.mine .hbg-r {
+    grid-template-columns: minmax(140px, 1fr) auto 64px;
+    grid-template-areas: 'n w d';
+  }
+  .hbg.mine .hbg-r > .tn {
+    text-align: right;
+  }
+}
 @container hbg (min-width: 470px) {
   .hbw {
     grid-template-columns: repeat(7, 32px);

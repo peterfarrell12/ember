@@ -343,6 +343,11 @@ test('weekSummary: a habit the coach set carries the seven marks of its week, an
   assert.equal(per('1-z-0--').ds, '1-z-0--');
   for (const bad of ['1-1', '2026-11-23', '1-z-0--x', 1101000, undefined]) assert.equal('ds' in per(bad), false);
   assert.equal(per('1-z-0--').note, undefined, 'nothing but the listed fields travels');
+  const hx = v =>
+    weekSummary({ ...own, habits: { done: 2, of: 3, per: [{ id: 'a', d: 2, o: 3, r: 2, b: 4, m: 0, hx: v }] } }, {}).hab
+      .per[0];
+  assert.equal(hx('1-z-0--'.repeat(5)).hx, '1-z-0--'.repeat(5));
+  for (const bad of ['1-z-0--', '1'.repeat(36), 'x'.repeat(35)]) assert.equal('hx' in hx(bad), false);
 });
 
 test('msgRef: a message can be about a habit', () => {
