@@ -16,11 +16,12 @@
    own words); lay out a programme or recipes itself (their own readers do, exactly as written); ask for a
    password or sign in anywhere; send anything to a client. Originals stay on the coach's computer.
 
-   It opens from the first run ("Already coaching? Bring what you already use"), where the welcome, the page
-   and the two forms go back to the set-up screen to be checked (csFromOwn), and from the desk afterwards
-   (Settings, New clients; the Library; the command bar), where everything ticked is saved at once. */
+   Two places use it. In the first run there is no sheet: files, links and a long paste are added in the one
+   box where a coach describes their coaching (08xb-coachstart.js), read by ctxReadAll, and checked on the
+   set-up screen itself, each part beside its original; what is kept is saved with the rest of the set-up
+   (ctxSavePieces). From the desk afterwards (Settings, New clients; Get set up; the command bar) it is this
+   sheet, where everything ticked is saved at once. */
 const CX = {
-  run: false,
   step: 'add', // add | read | found | done
   srcs: /** @type {any[]} */ ([]),
   pieces: /** @type {any[]} */ ([]),
@@ -32,17 +33,23 @@ const CX = {
   saved: /** @type {string[]} */ ([]),
   box: /** @type {any} */ (null),
   seq: 0,
+  changed: /** @type {null | (() => void)} */ (null), // the first run draws its own list of what was added
 };
-A.ctxOpen = ({ run } = {}) => {
+/* start again with nothing added */
+function ctxFresh() {
+  Object.assign(CX, { srcs: [], pieces: [], keep: new Set(), missed: [], step: 'add', err: '', open: '', saved: [] });
+}
+A.ctxOpen = () => {
   if (!AI.sample) return toast('Reading your material needs Ember AI, which is not available here.');
-  if (CX.step === 'done' || !!run !== CX.run) Object.assign(CX, { srcs: [], pieces: [], keep: new Set(), step: 'add' });
-  Object.assign(CX, { run: !!run, err: '', open: '', saved: [] });
+  if (CX.step === 'done' || CX.changed) ctxFresh();
+  Object.assign(CX, { changed: null, err: '', open: '', saved: [] });
   if (CX.step === 'read' && !CX.busy) CX.step = CX.pieces.length ? 'found' : 'add';
   CX.box = openSheet(ctxHtml(), true);
   sheets[sheets.length - 1]._onClose = () => (CX.box = null);
   ctxWire();
 };
 const ctxDraw = () => {
+  if (CX.changed) return CX.changed();
   if (CX.box && CX.box.isConnected) {
     CX.box.innerHTML = ctxHtml();
     ctxWire();
@@ -88,7 +95,7 @@ const ctxSrcState = s =>
               ? 'A link, read by Ember’s server'
               : 'Ready to read';
 function ctxHtml() {
-  const head = sh(CX.run ? 'Bring what you already use' : 'Set up from what you already use');
+  const head = sh('Set up from what you already use');
   if (CX.step === 'read')
     return `${head}<div class="sheet-b"><div class="busy"><div class="spinner"></div>${esc(CX.busy || 'Reading')}</div>
       <div class="stack cx-list">${CX.srcs
@@ -209,8 +216,8 @@ function ctxWords(src, text) {
   const { parts, more } = ctxParts(text);
   Object.assign(src, { text, parts, more, chars: text.length });
 }
-A.ctxPasteAdd = () => {
-  const t = (($('#cxPaste') || {}).value || '').trim();
+A.ctxPasteAdd = () => ctxAddText((($('#cxPaste') || {}).value || '').trim());
+function ctxAddText(/** @type {string} */ t) {
   if (t.length < 20) return toast('Paste the text first.');
   if (CX.srcs.length >= CTX_MAX_SOURCES) return toast('Read what you have added first.');
   const src = {
@@ -222,10 +229,13 @@ A.ctxPasteAdd = () => {
   ctxWords(src, t.slice(0, CTX_PART * CTX_PARTS_MAX));
   CX.srcs.push(src);
   ctxDraw();
-};
+}
 A.ctxLinkAdd = () => {
   const links = ctxLinks(($('#cxLinks') || {}).value || '');
   if (!links.length) return toast('Add a link that starts with https://');
+  ctxAddLinks(links);
+};
+function ctxAddLinks(/** @type {string[]} */ links) {
   for (const url of links) {
     if (CX.srcs.length >= CTX_MAX_SOURCES || CX.srcs.some(s => s.url === url)) continue;
     CX.srcs.push({
@@ -237,7 +247,7 @@ A.ctxLinkAdd = () => {
     });
   }
   ctxDraw();
-};
+}
 A.ctxDrop = ({ id }) => {
   CX.srcs = CX.srcs.filter(s => s.id !== id);
   CX.pieces = CX.pieces.filter(p => p.src !== id);
@@ -273,10 +283,17 @@ async function ctxFetch(src) {
 }
 A.ctxRead = async () => {
   if (CX.busy) return;
+  CX.step = 'read';
+  if (!(await ctxReadAll())) CX.step = CX.pieces.length ? 'found' : 'add';
+  else CX.step = CX.pieces.length ? 'found' : 'add';
+  if (CX.box && CX.box.isConnected) ctxDraw();
+  else if (CX.pieces.length) toast('Ember AI has read your material.', 'good', { label: 'Look', act: 'ctxOpen' });
+};
+/* read every source not yet read, one at a time. True when there was something to read. */
+async function ctxReadAll() {
   for (const s of CX.srcs) if (s.state === 'fail' || s.state === 'now') s.state = 'new';
   const todo = CX.srcs.filter(s => s.state === 'new');
-  if (!todo.length) return;
-  CX.step = 'read';
+  if (!todo.length) return false;
   CX.err = '';
   const habits = HABIT_LIB.map(h => h.n).join(' | ');
   let failed = 0,
@@ -331,17 +348,10 @@ A.ctxRead = async () => {
     CX.pieces.filter(p => !['screening', 'people', 'programme', 'recipes'].includes(p.kind)).map(p => p.id),
   );
   CX.err = failed ? (failed > 1 ? failed + ' could not be read. ' : '') + lastErr : '';
-  CX.step = CX.pieces.length ? 'found' : 'add';
   if (!CX.pieces.length && !CX.err)
     CX.err = 'Nothing Ember can use was found in that. Try the form or guide itself, as a PDF or pasted text.';
-  if (CX.box && CX.box.isConnected) ctxDraw();
-  else if (CX.pieces.length)
-    toast('Ember AI has read your material.', 'good', {
-      label: 'Look',
-      act: 'ctxOpen',
-      data: CX.run ? { run: 1 } : {},
-    });
-};
+  return true;
+}
 
 /* ---------- what was found ---------- */
 const CTX_KIND_T = {
@@ -441,7 +451,7 @@ function ctxFoundHtml() {
     }).join('')}
     ${CX.missed.length ? `<p class="tiny muted">Also in your material, and left out because it fits nothing above: ${esc(CX.missed.join('; '))}.</p>` : ''}
     <button class="link" data-act="ctxMore" style="align-self:flex-start">${ic('plus')} Add more material</button></div>
-    <div class="sheet-f stack"><button class="btn ember" data-act="ctxSave" id="cxSave" ${kept ? '' : 'disabled'}>${CX.run ? 'Use these in my set-up' : 'Save the ' + kept + ' ticked as my own'}</button><p class="tiny muted" style="text-align:center">Nothing reaches a client: what you keep is what each new client gets once they accept.</p></div>`;
+    <div class="sheet-f stack"><button class="btn ember" data-act="ctxSave" id="cxSave" ${kept ? '' : 'disabled'}>Save the ${kept} ticked as my own</button><p class="tiny muted" style="text-align:center">Nothing reaches a client: what you keep is what each new client gets once they accept.</p></div>`;
 }
 A.ctxKeep = ({ id }) => {
   if (CX.keep.has(id)) CX.keep.delete(id);
@@ -462,126 +472,120 @@ A.ctxMore = () => {
 /* ---------- saving ---------- */
 const ctxFormKind = k => (k === 'consult' || k === 'checkin' ? k : 'self');
 A.ctxSave = async () => {
-  const kept = CX.pieces.filter(p => CX.keep.has(p.id)),
-    of = k => kept.filter(p => p.kind === k);
+  const kept = CX.pieces.filter(p => CX.keep.has(p.id));
   if (!kept.length) return;
   const go = $('#cxSave');
   if (go) go.disabled = true;
-  const saved = [],
-    say = (n, one, many = one + 's') => n && saved.push(n + ' ' + (n === 1 ? one : many));
+  let saved;
   try {
-    await formsLoad().catch(() => {});
-    // in the first run the two starting forms, the welcome and the page go back to the set-up screen to check
-    const mine = CX.run ? of('form') : [...of('consult'), ...of('checkin'), ...of('form')];
-    for (const p of mine) {
-      const kind = ctxFormKind(p.kind),
-        form = { id: newId(), kind, title: p.title, qs: p.qs, at: today(), rd: 1 };
-      Store.put('forms', form.id, form);
-      if (Array.isArray(FORMS)) FORMS.push(form);
-      if (kind !== 'self') {
-        CO.newForm = { ...(CO.newForm || {}), [kind]: form.id };
-        CO.starter = { ...(CO.starter || {}), [kind === 'consult' ? 'consult' : 'ck']: true };
-      }
-    }
-    say(mine.length, 'form');
-    if (!CX.run && of('welcome')[0]) {
-      CO.starter = { ...(CO.starter || {}), msg: of('welcome')[0].text.slice(0, 600) };
-      saved.push('your welcome');
-    }
-    // habits: Ember's own where the name is one, else the coach's own words
-    const hs = of('habit');
-    if (hs.length) {
-      const list = (CO.hlib || []).slice();
-      for (const h of hs) {
-        if (list.some(x => x.n.toLowerCase() === h.name.toLowerCase())) continue;
-        const lib = HABIT_LIB.find(x => x.n === h.name);
-        list.unshift({
-          n: h.name,
-          why: lib ? lib.why || '' : '',
-          lid: 'L' + hashStr(h.name + ':' + Date.now()),
-          area: (lib && lib.area) || '',
-          len: 0,
-        });
-      }
-      CO.hlib = list.slice(0, 60);
-      say(hs.length, 'habit');
-    }
-    saveCO();
-    // the Library and the page are kept with the account
-    const lib = [...of('guide'), ...of('list'), ...of('link')],
-      about = !CX.run && of('about')[0];
-    if ((lib.length || about) && coachingOn() && Store.account) {
-      const api = await cgApi();
-      if (lib.length) {
-        if (!LIB.items) await libLoad().catch(() => {});
-        let pos = (LIB.items || []).reduce((m, x) => Math.max(m, x.pos), 0);
-        await api.itemsAdd(
-          lib.map(p => ({
-            kind: p.kind,
-            title: p.title,
-            body:
-              p.kind === 'guide'
-                ? { text: p.text }
-                : p.kind === 'list'
-                  ? { lines: p.lines }
-                  : { url: p.url, note: p.note || '' },
-            folder: '',
-            pinned: false,
-            to_all: false,
-            pos: ++pos,
-          })),
-        );
-        await libLoad(true).catch(() => {});
-        say(of('guide').length, 'guide');
-        say(of('list').length, 'checklist');
-        say(of('link').length, 'link');
-      }
-      if (about && (await csSavePage(api, P.coachName || CS.name, about))) saved.push('your page');
-      cgKitSync(api);
-    } else if (lib.length || about)
-      CX.err = 'Guides, links and your page are kept with your account: sign in, then add them again.';
+    saved = await ctxSavePieces(kept, true);
   } catch (e) {
     if (go) go.disabled = false;
     return toast(cgWhy(e));
-  }
-  if (CX.run) {
-    // back to the set-up screen with the coach's own welcome, page and forms to check
-    const pick = k => {
-      const p = of(k)[0];
-      return p ? { title: p.title, qs: p.qs } : null;
-    };
-    const about = of('about')[0],
-      got = {
-        consult: pick('consult'),
-        checkin: pick('checkin'),
-        ...(of('welcome')[0] ? { welcome: of('welcome')[0].text } : {}),
-        ...(about ? { page: { about: about.about, offers: about.offers, how: about.how } } : {}),
-      };
-    CX.step = 'done';
-    closeSheet();
-    csFromOwn(got);
-    if (saved.length) toast('Saved as your own: ' + saved.join(', ') + '.', 'good');
-    const rest = ctxHandOffList();
-    if (rest.length) CX.step = 'found'; // programmes and recipes wait here, from Get set up
-    return;
   }
   CX.saved = saved.length ? saved : ['nothing new'];
   CX.step = 'done';
   ctxDraw();
   render();
 };
+/* Keep these pieces as the coach's own. With `core`, the consultation, the check-in, the welcome and the
+   page's words are saved here too; the first run leaves those to its own set-up screen. Returns what was
+   saved, in words. */
+async function ctxSavePieces(/** @type {any[]} */ kept, /** @type {boolean} */ core) {
+  const of = k => kept.filter(p => p.kind === k),
+    saved = [],
+    say = (n, one, many = one + 's') => n && saved.push(n + ' ' + (n === 1 ? one : many));
+  await formsLoad().catch(() => {});
+  const mine = core ? [...of('consult'), ...of('checkin'), ...of('form')] : of('form');
+  for (const p of mine) {
+    const kind = ctxFormKind(p.kind),
+      form = { id: newId(), kind, title: p.title, qs: p.qs, at: today(), rd: 1 };
+    Store.put('forms', form.id, form);
+    if (Array.isArray(FORMS)) FORMS.push(form);
+    if (kind !== 'self') {
+      CO.newForm = { ...(CO.newForm || {}), [kind]: form.id };
+      CO.starter = { ...(CO.starter || {}), [kind === 'consult' ? 'consult' : 'ck']: true };
+    }
+  }
+  say(mine.length, 'form');
+  if (core && of('welcome')[0]) {
+    CO.starter = { ...(CO.starter || {}), msg: of('welcome')[0].text.slice(0, 600) };
+    saved.push('your welcome');
+  }
+  // habits: Ember's own where the name is one, else the coach's own words
+  const hs = of('habit');
+  if (hs.length) {
+    const list = (CO.hlib || []).slice();
+    for (const h of hs) {
+      if (list.some(x => x.n.toLowerCase() === h.name.toLowerCase())) continue;
+      const lib = HABIT_LIB.find(x => x.n === h.name);
+      list.unshift({
+        n: h.name,
+        why: lib ? lib.why || '' : '',
+        lid: 'L' + hashStr(h.name + ':' + Date.now()),
+        area: (lib && lib.area) || '',
+        len: 0,
+      });
+    }
+    CO.hlib = list.slice(0, 60);
+    say(hs.length, 'habit');
+  }
+  saveCO();
+  // the Library and the page are kept with the account
+  const lib = [...of('guide'), ...of('list'), ...of('link')],
+    about = core && of('about')[0];
+  if ((lib.length || about) && coachingOn() && Store.account) {
+    const api = await cgApi();
+    if (lib.length) {
+      if (!LIB.items) await libLoad().catch(() => {});
+      let pos = (LIB.items || []).reduce((m, x) => Math.max(m, x.pos), 0);
+      await api.itemsAdd(
+        lib.map(p => ({
+          kind: p.kind,
+          title: p.title,
+          body:
+            p.kind === 'guide'
+              ? { text: p.text }
+              : p.kind === 'list'
+                ? { lines: p.lines }
+                : { url: p.url, note: p.note || '' },
+          folder: '',
+          pinned: false,
+          to_all: false,
+          pos: ++pos,
+        })),
+      );
+      await libLoad(true).catch(() => {});
+      say(of('guide').length, 'guide');
+      say(of('list').length, 'checklist');
+      say(of('link').length, 'link');
+    }
+    if (about && (await csSavePage(api, P.coachName || CS.name, about))) saved.push('your page');
+    cgKitSync(api);
+  } else if (lib.length || about)
+    CX.err = 'Guides, links and your page are kept with your account: sign in, then add them again.';
+  return saved;
+}
 /* programmes and recipes found: handed to their own readers, which lay them out exactly as written */
 const ctxHandOffList = () => CX.pieces.filter(p => p.kind === 'programme' || p.kind === 'recipes');
 function ctxHandOff() {
   const ps = ctxHandOffList();
   if (!ps.length) return '';
-  return `<div class="grp">Also found</div><div class="stack cx-list">${ps
+  return `<div class="grp">${CX.changed ? 'Ready to read' : 'Also found'}</div><div class="stack cx-list">${ps
     .map(
       p =>
         `<div class="cx-src">${ic(p.kind === 'programme' ? 'dumbbell' : 'label')}<span class="grow"><b>${esc(p.title || CTX_KIND_T[p.kind])}</b><small>${esc(ctxPieceSub(p))}</small></span><button class="btn sm ghost" data-act="ctxHand" data-id="${p.id}" style="width:auto">Read it</button></div>`,
     )
     .join('')}</div>`;
 }
+/* after the first run: the programmes and recipes that were in the coach's material, each to its own reader */
+A.ctxRest = () => {
+  if (!ctxHandOffList().length) return;
+  openSheet(
+    `${sh('Also in your material')}<div class="sheet-b"><p class="small">Ember reads a programme and recipes with their own readers, exactly as written, and you check each one beside your original before it is saved.</p>${ctxHandOff()}</div>`,
+    true,
+  );
+};
 A.ctxHand = ({ id }) => {
   const p = CX.pieces.find(x => x.id === id),
     s = p && CX.srcs.find(x => x.id === p.src);

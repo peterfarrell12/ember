@@ -81,6 +81,16 @@ export function ctxParts(text, size = CTX_PART, max = CTX_PARTS_MAX) {
 }
 
 /**
+ * Is what was pasted a document (a form, a guide, a welcome pack) and not a few lines about someone's coaching?
+ * Long, and laid out over several lines. The first run then keeps it as something added, beside the box.
+ * @param {string} text
+ */
+export function pastedDoc(text) {
+  const t = String(text || '').trim();
+  return t.length >= 400 && t.split(/\n/).filter(l => l.trim()).length >= 5;
+}
+
+/**
  * Web addresses typed or pasted, one a line or separated by spaces: only plain https addresses, each once.
  * @param {string} text
  */

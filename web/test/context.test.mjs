@@ -8,6 +8,7 @@ import {
   peopleLike,
   ctxParts,
   ctxLinks,
+  pastedDoc,
   ctxMerge,
   ctxSummary,
   docxWords,
@@ -248,4 +249,18 @@ test('a link is read by the server, and what went wrong comes back as a code', a
   await assert.rejects(readContextLink({ ...access(200, {}), token: async () => undefined }, link), {
     code: 'unreachable',
   });
+});
+
+test('a long paste laid out over lines is a document; a few lines about your coaching are not', () => {
+  const form = Array.from(
+    { length: 12 },
+    (_, i) => `${i + 1}. A question that a coach asks a new client, number ${i + 1}?`,
+  ).join('\n');
+  assert.equal(pastedDoc(form), true);
+  assert.equal(
+    pastedDoc('I coach busy parents online, mostly fat loss. About 12 clients, check-ins on Sundays.'),
+    false,
+  );
+  assert.equal(pastedDoc('x'.repeat(900)), false, 'long, but one paragraph: their own words');
+  assert.equal(pastedDoc(''), false);
 });

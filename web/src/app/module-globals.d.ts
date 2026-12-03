@@ -468,6 +468,7 @@ declare global {
   const ctxType: typeof m42.ctxType;
   const peopleLike: typeof m42.peopleLike;
   const ctxParts: typeof m42.ctxParts;
+  const pastedDoc: typeof m42.pastedDoc;
   const ctxLinks: typeof m42.ctxLinks;
   const readContextLink: typeof m42.readContextLink;
   const zipTexts: typeof m42.zipTexts;

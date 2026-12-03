@@ -13488,9 +13488,6 @@ body.cs-on {
 }
 
 /* ---------- bring what you already use (08xc-context.js) ---------- */
-.cs-choice.cs-own {
-  margin-top: 6px;
-}
 .cx-drop {
   display: flex;
   flex-direction: column;
@@ -13651,4 +13648,133 @@ body.cs-on {
 }
 .fc .av {
   flex: none;
+}
+
+/* the first run's one box: a coach's words, and what they already use, together (08xb-coachstart.js) */
+.cs-box {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.cs-box:focus-within,
+.cs-box.over {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ember) 16%, transparent);
+}
+.cs-box .cs-desc {
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 14px 16px 6px;
+  min-height: 132px;
+  resize: none;
+  width: 100%;
+  border-radius: 16px 16px 0 0;
+}
+.cs-box .cs-desc::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+.cs-srcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px;
+}
+.cs-srcs:not(:empty) {
+  padding-bottom: 8px;
+}
+.cs-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 6px 5px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.cs-src > .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+.cs-src.done > .ic {
+  color: var(--good, var(--ember));
+}
+.cs-src.off b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.cs-src b {
+  font-weight: 600;
+  min-width: 0;
+  max-width: 220px;
+}
+.cs-src-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cs-src-x:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.cs-src-x .ic {
+  width: 12px;
+  height: 12px;
+}
+.cs-src-n {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+.cs-box-f {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.cs-box-f .btn {
+  width: auto;
+  flex: none;
+}
+.cs-box-f span {
+  min-width: 0;
+}
+.cs-part-h {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cs-orig-b {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+@media (max-width: 420px) {
+  .cs-box-f {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
 }
