@@ -2566,7 +2566,16 @@ try {
         const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
         return !!data[0] && data[0].name === "Coach Ann B";
       });
-      await a.waitForSelector("#stName .st-ok");
+      await a.waitForSelector("#stName .st-ok", { timeout: 20000 }).catch(async (e) => {
+        const seen = await a.evaluate(() => ({
+          toasts: [...document.querySelectorAll("#toasts .toast")].map((t) => t.innerText),
+          sheets: [...document.querySelectorAll(".sheet, dialog[open]")].map((t) => t.innerText.slice(0, 200)),
+          me: (document.querySelector("#st-me") || document.querySelector("#main")).innerText.slice(0, 400),
+          input: (document.querySelector("#setName") || {}).value,
+          focus: document.activeElement && document.activeElement.id,
+        }));
+        throw new Error("no Saved after the name: " + JSON.stringify(seen) + " " + e.message);
+      });
       await a.fill("#setName", was);
       await a.press("#setName", "Enter");
       await until("the name put back to " + JSON.stringify(was), async () => {
