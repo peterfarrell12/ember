@@ -70,6 +70,9 @@ jobs:
       - name: Check-ins that send themselves (the clock, against the real database)
         working-directory: supabase
         run: npm run test:checkins
+      - name: The key a coach's widgets use (counts only, replaced, dropped)
+        working-directory: supabase
+        run: npm run test:widgets
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

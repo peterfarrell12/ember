@@ -23,6 +23,8 @@ struct Snapshot: Codable {
     var rec: Rec?
     var journey: Journey?
     var desk: Desk?
+    /// When the coach's counts were last brought up to date from the server, if later than `at`.
+    var fresh: Double? = nil
 
     struct Day: Codable {
         var d: String
@@ -192,6 +194,7 @@ enum EmberStore {
     private static let snapKey = "snapshot"
     private static let queueKey = "queue"
     private static let linkKey = "link"
+    private static let countsKey = "counts"
 
     static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
 
@@ -220,6 +223,58 @@ enum EmberStore {
     /// The app's own words, stored as they came.
     static func putRaw(_ json: String) {
         defaults?.set(json, forKey: snapKey)
+    }
+
+    // MARK: a coach's counts, fresh from the server
+
+    /// Where to ask and the key to ask with (web/src/app/widgets.js, countsConfig). The key opens four counts
+    /// of the coach's own desk and nothing else; the app takes it away at sign-out.
+    struct CountsConfig: Codable {
+        var url: String
+        var apikey: String
+        var key: String
+    }
+    /// The server's whole reply: numbers and a time. No name, no message, nothing of a client's.
+    struct Counts: Codable {
+        var at: Double
+        var ck: Int
+        var msg: Int
+        var unread: Int
+        var calls: Int
+    }
+    static func setCounts(_ json: String) {
+        if json.isEmpty { defaults?.removeObject(forKey: countsKey) } else { defaults?.set(json, forKey: countsKey) }
+    }
+    static func countsConfig() -> CountsConfig? {
+        guard let s = defaults?.string(forKey: countsKey), let data = s.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(CountsConfig.self, from: data)
+    }
+    /// Ask the server for the counts. nil when there is no key, no connection, or the key is no longer known.
+    static func fetchCounts() async -> Counts? {
+        guard let cfg = countsConfig(), let url = URL(string: cfg.url), url.scheme == "https" else { return nil }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(cfg.apikey, forHTTPHeaderField: "apikey")
+        req.httpBody = try? JSONEncoder().encode(["p_key": cfg.key])
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+            (resp as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
+        return try? JSONDecoder().decode(Counts.self, from: data)
+    }
+    /// Put fresh counts into the summary. The names beside them are the app's, as of when it was last open.
+    /// A reply older than the summary is left out: the app knows more.
+    @discardableResult static func applyCounts(_ c: Counts) -> Snapshot? {
+        guard var snap = load(), snap.who == "coach", var k = snap.desk, c.at > snap.at else { return nil }
+        k.ck = max(0, c.ck)
+        k.msg = max(0, c.msg)
+        k.unread = max(0, c.unread)
+        if k.unread == 0 { k.from = [] }
+        k.todo = k.ck + k.msg + k.late + k.other
+        snap.desk = k
+        snap.fresh = c.at
+        save(snap)
+        return snap
     }
 
     // MARK: what was tapped on a widget

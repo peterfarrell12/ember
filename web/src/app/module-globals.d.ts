@@ -432,5 +432,7 @@ declare global {
   const widgetsPut: typeof m39.widgetsPut;
   const widgetsDrain: typeof m39.widgetsDrain;
   const widgetsClear: typeof m39.widgetsClear;
+  const countsConfig: typeof m39.countsConfig;
+  const widgetsKey: typeof m39.widgetsKey;
   const workoutLive: typeof m39.workoutLive;
 }
