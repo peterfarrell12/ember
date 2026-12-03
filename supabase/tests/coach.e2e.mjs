@@ -2677,7 +2677,9 @@ try {
       f.on("pageerror", (x) => errs.push("fay: " + String(x)));
       await f.goto(APP + "#coach=" + code2);
       await f.waitForSelector("#siEmail");
-      assert.match(await text(f, "#main"), /join your coach/);
+      // the screen names the coach who sent the invitation, before there is an account (coach_invite_peek)
+      await f.waitForFunction(() => /Join Coach Eve on Ember Train/.test(document.querySelector("#main").innerText));
+      assert.match(await text(f, "#main"), /Coach Eve[\s\S]*invited you to work with them on Ember Train/);
       await f.goto(link.data.properties.action_link);
       await f.waitForSelector("#hcGo", { timeout: 20000 });
       await f.fill("#hcD", "03");
