@@ -380,10 +380,14 @@ function renderAs() {
   if (p && p.kind === 'food') {
     const k = p.items.reduce((s, it) => s + (it.food.k * it.g) / 100, 0),
       pr = p.items.reduce((s, it) => s + (it.food.p * it.g) / 100, 0);
-    card = `<div class="as-card"><div class="between"><b>Log to ${MEALS[p.meal].toLowerCase()}?</b><span class="tn"><b>${fmt(k)}</b> kcal, ${r0(pr)} g protein</span></div>${p.items.map(it => `<div class="as-it"><span class="grow"><span class="ell" style="display:block;font-weight:600">${esc(it.food.n)}</span><span class="tiny muted row" style="gap:6px">${srcBadge(it.food.src)}${r0(it.g)} g</span></span><b class="tn">${fmt((it.food.k * it.g) / 100)}</b></div>`).join('')}
-      <div class="opts" style="margin-top:8px">${Object.entries(MEALS)
-        .map(([m, n]) => `<button data-act="asMeal" data-v="${m}" aria-pressed="${p.meal === m}">${n}</button>`)
-        .join('')}</div>
+    card = `<div class="as-card"><div class="between"><b>Log to ${asMealWords(p)}?</b><span class="tn"><b>${fmt(k)}</b> kcal, ${r0(pr)} g protein</span></div>${p.items.map(it => `<div class="as-it"><span class="grow"><span class="ell" style="display:block;font-weight:600">${esc(it.food.n)}</span><span class="tiny muted row" style="gap:6px">${srcBadge(it.food.src)}${r0(it.g)} g${p.multi ? ' · ' + MEALS[asMealOf(it, p)] : ''}</span></span><b class="tn">${fmt((it.food.k * it.g) / 100)}</b></div>`).join('')}
+      ${
+        p.multi
+          ? ''
+          : `<div class="opts" style="margin-top:8px">${Object.entries(MEALS)
+              .map(([m, n]) => `<button data-act="asMeal" data-v="${m}" aria-pressed="${p.meal === m}">${n}</button>`)
+              .join('')}</div>`
+      }
       <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="asEdit">Change amounts</button><button class="btn sm ghost" data-act="asNo">Cancel</button><button class="btn sm ember" style="flex:1" data-act="asYes">Log it</button></div></div>`;
   } else if (p) {
     const q =
@@ -474,6 +478,7 @@ async function asSend(text) {
   }
 }
 async function asHandle(r) {
+  AS.turn = (AS.turn || 0) + 1;
   const say = String(r.say || '').slice(0, 700),
     acts = Array.isArray(r.actions) ? r.actions.slice(0, 5) : [];
   AS.chips = Array.isArray(r.chips) ? r.chips.map(c => String(c).slice(0, 90)) : [];
@@ -525,15 +530,22 @@ async function asConfirm(yes) {
   renderAs();
   await asSpeak(note);
 }
+/* the meal a food on a card goes to: its own when several meals were said at once, else the card's */
+const asMealOf = (it, p) => (p.multi && MEALS[it.m] ? it.m : p.meal);
+/* "breakfast", or "breakfast and lunch" */
+function asMealWords(p) {
+  const ms = Object.keys(MEALS).filter(m => p.items.some(it => asMealOf(it, p) === m));
+  return (ms.length ? ms : [p.meal]).map(m => MEALS[m].toLowerCase()).join(' and ');
+}
 /* does what the waiting card offered, or drops it; returns the line that says what happened */
 async function asCommit(yes) {
   const p = AS.pend;
   AS.pend = null;
   let note = 'Cancelled. Nothing was saved.';
   if (yes && p.kind === 'food') {
-    const es = p.items.map(it => ({ ...portion(it.food, it.g), m: p.meal, u: r0(it.g) + ' g' }));
+    const es = p.items.map(it => ({ ...portion(it.food, it.g), m: asMealOf(it, p), u: r0(it.g) + ' g' }));
     p.items.forEach(it => {
-      if (it.food.src !== 'AI') remember(it.food, it.g, 'g', p.meal);
+      if (it.food.src !== 'AI') remember(it.food, it.g, 'g', asMealOf(it, p));
     });
     const ids = await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
     // each food with its amount, as said where Ember AI gave one ("4 eggs"), so it can be checked at a glance
@@ -555,7 +567,7 @@ async function asCommit(yes) {
       (p.fix ? ' instead, ' : ', ') +
       fmt(es.reduce((s, e) => s + e.k, 0)) +
       ' kcal, to ' +
-      MEALS[p.meal].toLowerCase() +
+      asMealWords(p) +
       '. You have ' +
       fmt(l.k) +
       ' kcal and ' +
@@ -606,11 +618,21 @@ async function asDo(a) {
         pastMark((Array.isArray(a.items) ? a.items : []).slice(0, 15), AS.past && AS.past.list),
       );
       if (!items.length) return 'No foods could be worked out from that.';
+      const meal = MEALS[a.meal] ? a.meal : mealNow(),
+        was = AS.pend;
+      items.forEach(it => (it.m = meal));
+      // more than one meal said at once ("porridge for breakfast and a wrap for lunch"): one card, each food to its meal
+      if (was && was.kind === 'food' && was.turn === AS.turn) {
+        was.items = was.items.concat(items);
+        if (meal !== was.meal) was.multi = true;
+        return '';
+      }
       AS.pend = {
         kind: 'food',
         items,
-        meal: MEALS[a.meal] ? a.meal : mealNow(),
+        meal,
         at: asAt(a.time),
+        turn: AS.turn,
         ...(a.replace && AS.fixed ? { fix: true } : {}),
       };
       return '';

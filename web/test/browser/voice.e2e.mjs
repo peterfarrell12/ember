@@ -439,6 +439,45 @@ try {
     await pc.close();
   });
 
+  await step('two meals said at once go to their own meals', async () => {
+    const pd = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          const it = (name, grams, k) => ({ name, grams, kcal100: k, p100: 5, c100: 10, f100: 3 });
+          if (/assistant built into Ember/.test(input) && /for breakfast and/i.test(last))
+            return {
+              say: 'Logged both.',
+              actions: [
+                { do: 'food', meal: 'b', items: [it('porridge', 250, 70)] },
+                { do: 'food', meal: 'l', items: [it('chicken wrap', 220, 210), it('apple', 120, 52)] },
+              ],
+              chips: [],
+            };
+          return was(input, o);
+        };
+      });
+    });
+    await say(pd, 'porridge for breakfast and a chicken wrap and an apple for lunch');
+    await pd.click('#asFab');
+    await pd.waitForSelector('.vo-names');
+    assert.match(await panel(pd), /Logged 3 items, [\d,]+ kcal, to breakfast and lunch/);
+    await pd.keyboard.press('Escape');
+    const meals = await pd.$$eval('.ml', els =>
+      els.map(el => el.innerText.replace(/\s+/g, ' ')).filter(t => /porridge|wrap|apple/i.test(t)),
+    );
+    assert.ok(
+      meals.some(t => /^Breakfast/i.test(t) && /porridge/i.test(t)),
+      'porridge at breakfast: ' + meals.join(' / '),
+    );
+    assert.ok(
+      meals.some(t => /^Lunch/i.test(t) && /wrap/i.test(t) && /apple/i.test(t)),
+      'wrap and apple at lunch',
+    );
+    await pd.close();
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();
