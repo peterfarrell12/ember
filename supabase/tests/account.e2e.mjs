@@ -126,6 +126,12 @@ const step = async (name, run) => {
     ]);
   }
 };
+/* what a person sets is under Settings, reached from the You page */
+const toSettings = async (pg, sec) => {
+  await pg.click('#chipYou');
+  await pg.click('.phero-set');
+  await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
+};
 try {
   const phone = { viewport: { width: 390, height: 844 } };
   const a = await (await quietContext(phone)).newPage();
@@ -418,8 +424,8 @@ try {
       await a.waitForFunction(() => /Workout/.test(document.querySelector('#main').innerText), null, { timeout: 20000 });
       assert.match((await a.innerText('#exCard')).replace(/\s*\n+\s*/g, ' | '), /Workout \| 300 \| WHOOP \| 18:04 · 31 min/);
       await a.click('[data-act="shiftDate"][data-n="1"]');
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.waitForSelector('[data-act="whConnect"]');
       assert.match(
         await a.innerText('#whCard'),
@@ -521,8 +527,8 @@ try {
       assert.deepEqual(asked, ['start', 'sync']);
       // disconnecting
       await closeSheets(a);
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.waitForSelector('[data-act="whOff"]');
       assert.match(await a.innerText('#whCard'), /Last time: 1 workout, and recovery, strain or sleep for 1 day/);
       await a.click('[data-act="whSyncNow"]');
@@ -543,8 +549,8 @@ try {
         return JSON.stringify([back.x.map(x => x.n).sort(), back.xr || null]) === JSON.stringify([['Running', 'Weightlifting'], null]);
       });
       await a.click('[data-act="shiftDate"][data-n="1"]');
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.waitForSelector('[data-act="whOff"]');
       if (process.env.SHOTS) {
         // pictures of the card for a look at phone widths, light and dark
@@ -620,8 +626,8 @@ try {
         await a.waitForSelector('#main .h-kv, #main .hero', { timeout: 10000 }).catch(() => {});
       };
       await closeSheets(a);
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.waitForSelector('[data-act="svConnect"]');
       assert.match(
         await a.innerText('#svCard'),
@@ -660,8 +666,8 @@ try {
           await a.locator('#svDay').scrollIntoViewIfNeeded();
           await a.waitForTimeout(300);
           await a.screenshot({ path: `${process.env.SHOTS}/strava-day-${width}-${colorScheme}.png` });
-          await a.click('#chipYou');
-          await a.click('[data-act="openConnections"]');
+          await toSettings(a, 'conn');
+          await a.click('#st-conn [data-act="openConnections"] >> nth=0');
           await a.locator('#svCard').scrollIntoViewIfNeeded();
           await a.waitForTimeout(300);
           await a.screenshot({ path: `${process.env.SHOTS}/strava-card-${width}-${colorScheme}.png` });
@@ -689,8 +695,8 @@ try {
       assert.equal(await kept(), null, 'the old copy is gone from the device');
       // back within reach: the card says what it holds, and the day shows it again
       answer = 'ok';
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.waitForSelector('[data-act="svSyncNow"]');
       await a.click('[data-act="svSyncNow"]');
       await a.waitForFunction(() => /2 activities from the last 30 days/.test(document.querySelector('#svCard').innerText));
@@ -704,14 +710,14 @@ try {
       assert.match(await a.innerText('#main'), /Budget/);
       assert.equal(await a.locator('#svDay').count(), 0);
       // access withdrawn on Strava's own site: at the next sync Ember drops what it holds and asks to connect again
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.click('[data-act="svConnect"]');
       await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
       await a.waitForSelector('#svDay', { timeout: 20000 });
       answer = 'withdrawn';
-      await a.click('#chipYou');
-      await a.click('[data-act="openConnections"]');
+      await toSettings(a, 'conn');
+      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
       await a.waitForSelector('[data-act="svSyncNow"]');
       await a.click('[data-act="svSyncNow"]');
       await a.waitForFunction(() => /Strava needs you to connect again/.test(document.querySelector('#svCard').innerText));
@@ -728,7 +734,9 @@ try {
       navigator.clipboard.writeText = async t => void (text = t);
       document.querySelector('#chipYou').click();
       await new Promise(r => setTimeout(r, 300));
-      document.querySelector('[data-act="openData"]').click();
+      document.querySelector('.phero-set').click();
+      await new Promise(r => setTimeout(r, 300));
+      document.querySelector('[data-act="stGo"][data-sec="priv"]').click();
       await new Promise(r => setTimeout(r, 300));
       document.querySelector('[data-act="copyData"]').click();
       await new Promise(r => setTimeout(r, 1500));
@@ -754,8 +762,7 @@ try {
   await step(
     'deleting the account removes every row, every photo and the sign-in, and returns to the sign-in screen',
     async () => {
-      await b.click('#chipYou');
-      await b.click('[data-act="openData"]');
+      await toSettings(b, 'acct');
       assert.match(await b.innerText('.sheet >> nth=-1'), new RegExp('Signed in as ' + email.replace(/[.+]/g, '\\$&')));
       await b.click('[data-act="deleteAccount"]');
       assert.match(
@@ -825,8 +832,7 @@ try {
   await step('signing out returns to the sign-in screen and leaves the account intact', async () => {
     const c = browser.contexts().at(-1).pages()[0];
     await closeSheets(c);
-    await c.click('#chipYou');
-    await c.click('[data-act="openData"]');
+    await toSettings(c, 'acct');
     await c.click('[data-act="signOut"]');
     await c.waitForSelector('#siEmail');
     assert.equal(await c.isVisible('nav.tabs'), false);
@@ -839,8 +845,7 @@ try {
   const mail = `pw-${Date.now()}@example.test`;
   const signOutOf = async pg => {
     await closeSheets(pg);
-    await pg.click('#chipYou');
-    await pg.click('[data-act="openData"]');
+    await toSettings(pg, 'acct');
     await pg.click('[data-act="signOut"]');
     await pg.waitForSelector('#siEmail');
     if (!(await pg.locator('#siPass').count()) || (await pg.locator('.si-terms').count()))
@@ -899,8 +904,7 @@ try {
   );
   await step('a signed-in person changes their password, and the old one stops working', async () => {
     await closeSheets(d);
-    await d.click('#chipYou');
-    await d.click('[data-act="openData"]');
+    await toSettings(d, 'acct');
     await d.click('[data-act="setPassword"]');
     await d.fill('#npPass', 'short');
     await d.click('#npGo');
