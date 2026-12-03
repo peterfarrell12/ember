@@ -479,6 +479,10 @@ async function asHandle(r) {
   AS.chips = Array.isArray(r.chips) ? r.chips.map(c => String(c).slice(0, 90)) : [];
   if (acts.some(a => a && ['food', 'remove_food', 'message_coach', 'set_target'].includes(a.do))) AS.pend = null;
   if (say) AS_LOG.push({ r: 'a', t: say });
+  // a correction of what was just logged ("no, three eggs"): the earlier log comes off before the right one goes on
+  AS.fixed = false;
+  if (acts.some(a => a && a.do === 'food' && a.replace)) AS.fixed = await asTakeBack();
+  if (!AS) return;
   const notes = [],
     snap = AS.ov ? await voSnap(acts) : null;
   if (!AS) return;
@@ -494,6 +498,7 @@ async function asHandle(r) {
   if (AS.ov && AS.pend && AS.pend.kind === 'food') {
     notes.push(await asCommit(true));
     if (!AS) return;
+    if (AS.last) AS.last.snap = snap;
   }
   notes.forEach(n => AS_LOG.push({ r: 'app', t: n }));
   if (AS.ov) return voAfter(say, notes, snap);
@@ -530,13 +535,24 @@ async function asCommit(yes) {
     p.items.forEach(it => {
       if (it.food.src !== 'AI') remember(it.food, it.g, 'g', p.meal);
     });
-    await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
-    AS.names = es.map(e => e.n);
+    const ids = await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
+    // each food with its amount, as said where Ember AI gave one ("4 eggs"), so it can be checked at a glance
+    AS.names = p.items.map(
+      it => it.food.n + ' (' + (it.amount ? String(it.amount).slice(0, 30) : r0(it.g) + ' g') + ')',
+    );
+    // what this conversation logged last, so "actually, three eggs" can take it back and log the right thing
+    AS.last = {
+      date: today(),
+      ids: Array.isArray(ids) ? ids : [],
+      what: p.items.map(it => it.food.n + ' ' + r0(it.g) + ' g').join('; '),
+      snap: null,
+    };
     const l = leftNow();
     note =
       'Logged ' +
       es.length +
-      (es.length === 1 ? ' item, ' : ' items, ') +
+      (es.length === 1 ? ' item' : ' items') +
+      (p.fix ? ' instead, ' : ', ') +
       fmt(es.reduce((s, e) => s + e.k, 0)) +
       ' kcal, to ' +
       MEALS[p.meal].toLowerCase() +
@@ -590,7 +606,13 @@ async function asDo(a) {
         pastMark((Array.isArray(a.items) ? a.items : []).slice(0, 15), AS.past && AS.past.list),
       );
       if (!items.length) return 'No foods could be worked out from that.';
-      AS.pend = { kind: 'food', items, meal: MEALS[a.meal] ? a.meal : mealNow(), at: asAt(a.time) };
+      AS.pend = {
+        kind: 'food',
+        items,
+        meal: MEALS[a.meal] ? a.meal : mealNow(),
+        at: asAt(a.time),
+        ...(a.replace && AS.fixed ? { fix: true } : {}),
+      };
       return '';
     }
     case 'save_meal': {
@@ -887,6 +909,7 @@ function asPrompt() {
     'assistant_turn',
     {
       ...(AS.past.text ? { past: AS.past.text } : {}),
+      ...(AS.last && AS.last.date === tk ? { last: AS.last.what } : {}),
       p0: FEATURES.gym
         ? `- {"do":"book_class","class": class name,"date":"YYYY-MM-DD","time":"HH:MM" optional} | {"do":"cancel_class","class","date"}: classes at their gym, from the timetable below.\n`
         : '',
@@ -1026,21 +1049,86 @@ async function voSnap(acts) {
     cele: celeQ.length,
   };
 }
-A.voUndo = async () => {
-  const sn = AS && AS.vo && AS.vo.undo;
-  if (!sn) return;
-  clearTimeout(AS.bye);
+/* today as it was before a spoken log, XP and all */
+function voRestore(sn) {
   P.xp = sn.xp;
   P.gems = sn.gems;
   P.lg.xp = sn.lg;
   Object.assign(P.st, sn.st);
   celeQ.length = Math.min(celeQ.length, sn.cele);
   commitDay(sn.d);
+}
+/* takes what this conversation logged last back off today; true when it did */
+async function asTakeBack() {
+  const l = AS && AS.last;
+  if (!l || l.date !== today()) return false;
+  AS.last = null;
+  if (l.snap) voRestore(l.snap);
+  else {
+    const d = await loadDay(today());
+    if (!dropEntries(d, l.ids)) return false;
+    commitDay(d);
+  }
+  return true;
+}
+A.voUndo = async () => {
+  const sn = AS && AS.vo && AS.vo.undo;
+  if (!sn) return;
+  clearTimeout(AS.bye);
+  voRestore(sn);
   if (!AS) return;
+  AS.last = null;
   AS_LOG.push({ r: 'app', t: 'Undone. That was taken back off today.' });
   AS.vo = { ok: [], bad: [], say: 'Undone. Nothing was added.', hint: true };
   renderVo();
   AS.bye = setTimeout(voEnd, 3500);
+};
+/* Misheard? Tap what was heard, put it right and do it again: what that log added comes off first. */
+A.voFix = () => {
+  if (!AS || !AS.ov || AS.busy) return;
+  const said = AS_LOG.slice(AS.from || 0)
+    .filter(m => m.r === 'u')
+    .pop();
+  if (!said) return;
+  clearTimeout(AS.bye);
+  if (AS.listening) {
+    AS.byHand = true;
+    asStopListening();
+  }
+  AS.fixing = true;
+  $('#voOut').innerHTML =
+    `<label class="small muted" for="voFixT">What you said</label><textarea class="inp vo-fixt" id="voFixT" rows="2" autocapitalize="sentences">${esc(said.t)}</textarea>`;
+  $('#voActs').innerHTML =
+    `<button class="btn sm ghost" data-act="voFixNo">Cancel</button><button class="btn sm ember" data-act="voRedo">${ic('spark')} Do it again</button>`;
+  const t = $('#voFixT');
+  if (t) {
+    t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
+  }
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.id === 'voFixT') {
+    e.preventDefault();
+    A.voRedo();
+  }
+});
+A.voFixNo = () => {
+  if (!AS) return;
+  AS.fixing = false;
+  renderVo();
+};
+A.voRedo = async () => {
+  const t = $('#voFixT'),
+    text = ((t && t.value) || '').trim();
+  if (!AS || !text) return;
+  AS.fixing = false;
+  // what the misheard words logged comes off today, then the corrected words go to Ember AI afresh
+  const back = await asTakeBack();
+  if (!AS) return;
+  AS.vo = null;
+  AS.voice = true;
+  if (back) AS_LOG.push({ r: 'app', t: 'Taken back off today: it was misheard.' });
+  asSend(text);
 };
 /* after a turn: a tick for what was done, the reply for a question, a card for what needs a yes */
 async function voAfter(say, notes, snap) {
@@ -1058,7 +1146,7 @@ async function voAfter(say, notes, snap) {
     say: quick ? '' : say,
     undo: quick ? snap : null,
     xp: Math.max(0, P.xp - (AS.xp0 == null ? P.xp : AS.xp0)),
-    names: quick && AS.names && AS.names.length > 1 ? AS.names : null,
+    names: quick && AS.names && AS.names.length ? AS.names : null,
   };
   AS.xp0 = AS.names = null;
   renderVo();
@@ -1076,7 +1164,7 @@ async function voAfter(say, notes, snap) {
 }
 function renderVo() {
   const out = $('#voOut');
-  if (!out || !AS) return;
+  if (!out || !AS || AS.fixing) return;
   const p = AS.pend,
     v = AS.vo || { ok: [], bad: [], say: '' };
   let h = '',
@@ -1098,7 +1186,7 @@ function renderVo() {
       cut = all.search(/[.:] /),
       head = cut > 0 ? all.slice(0, cut) : all.replace(/\.$/, ''),
       rest = cut > 0 ? all.slice(cut + 2) : '';
-    h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${esc(v.names.join(', '))}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
+    h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${v.names.map(n => `<span>${esc(n)}</span>`).join('')}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
     acts =
       (v.undo ? `<button class="btn sm ghost" data-act="voUndo">${ic('undo')} Undo</button>` : '') +
       (v.names && v.names.length >= 2 && lastMulti
@@ -1119,7 +1207,10 @@ function renderVo() {
     const said = AS_LOG.slice(AS.from || 0)
       .filter(m => m.r === 'u')
       .pop();
-    if (said && AS.voice) h = `<p class="vo-heard small">Heard: ${esc(said.t)}</p>` + h;
+    if (said && AS.voice)
+      h =
+        `<button class="vo-heard small" data-act="voFix" aria-label="Change what was heard">Heard: ${esc(said.t)}<span class="vo-fix">${ic('edit')} Fix</span></button>` +
+        h;
   }
   out.innerHTML = h;
   $('#voActs').innerHTML = acts + `<button class="link vo-chat" data-act="voChat">Open chat</button>`;

@@ -376,6 +376,69 @@ try {
     },
   );
 
+  await step('what was logged lists each food with its amount', async () => {
+    const pa = await open();
+    await say(pa, 'two rashers two sausages an egg and toast');
+    await pa.click('#asFab');
+    await pa.waitForSelector('.vo-names');
+    assert.equal((await pa.innerText('.vo-names')).match(/\(\d+ g\)/g).length, 5, 'five foods, each with grams');
+    await pa.close();
+  });
+
+  await step('a spoken correction replaces what was just logged instead of adding to it', async () => {
+    const pb = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          if (/assistant built into Ember/.test(input) && /^no, three eggs/i.test(last)) {
+            window.__fixSeen = String(input);
+            return {
+              say: 'Three eggs it is.',
+              actions: [
+                {
+                  do: 'food',
+                  meal: 'b',
+                  replace: true,
+                  items: [{ name: 'egg, fried', grams: 180, kcal100: 196, p100: 14, c100: 0, f100: 15 }],
+                },
+              ],
+              chips: [],
+            };
+          }
+          return was(input, o);
+        };
+      });
+    });
+    const before = await entries(pb);
+    await say(pb, 'two rashers two sausages an egg and toast');
+    await pb.click('#asFab');
+    await pb.waitForSelector('.vo-names');
+    assert.equal(await entries(pb), before + 5);
+    await say(pb, 'no, three eggs');
+    await pb.click('#asMic');
+    await pb.waitForFunction(() => /Logged 1 item instead/.test(document.querySelector('#vo').innerText));
+    assert.equal(await entries(pb), before + 1, 'the five foods came off and the egg went on');
+    assert.match(await pb.evaluate(() => window.__fixSeen), /Just logged in this conversation[^\n]*bacon, fried 50 g/);
+    await pb.close();
+  });
+
+  await step('a mishearing is put right by tapping what was heard: the wrong log comes off', async () => {
+    const pc = await open();
+    const before = await entries(pc);
+    await say(pc, 'two rashers two sausages an egg and toast');
+    await pc.click('#asFab');
+    await pc.waitForSelector('.vo-names');
+    await pc.click('[data-act="voFix"]');
+    await pc.waitForSelector('#voFixT');
+    assert.equal(await pc.inputValue('#voFixT'), 'two rashers two sausages an egg and toast');
+    await pc.fill('#voFixT', 'add some water');
+    await pc.click('[data-act="voRedo"]');
+    await pc.waitForFunction(() => /Added 500 ml of water/.test(document.querySelector('#vo').innerText));
+    assert.equal(await entries(pc), before, 'the misheard foods are off today');
+    await pc.close();
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();
