@@ -1,0 +1,338 @@
+import Foundation
+
+// What the widgets draw from, and what they hand back.
+//
+// The web app inside the shell writes a small summary as JSON (web/src/app/widgets.js, widgetSnapshot) into
+// the app group's defaults; the widgets read it here. A tap on a widget that changes something (a habit
+// ticked, water added, a fast started) changes the summary at once, so the widget shows it straight away,
+// and is also added to a queue the app collects the next time it opens. The shapes below must match
+// widgets.js: when one changes, WIDGET_V there and EmberStore.version here go up together.
+//
+// This file is compiled into both the app and the widget extension.
+
+struct Snapshot: Codable {
+    var v: Int
+    var at: Double
+    var who: String
+    var name: String
+    var days: [Day]?
+    var fast: Fast?
+    var weight: Weight?
+    var coach: Coach?
+    var meal: Meal?
+    var rec: Rec?
+    var journey: Journey?
+    var desk: Desk?
+
+    struct Day: Codable {
+        var d: String
+        var eaten: Int
+        var target: Int
+        var p: Int
+        var pT: Int
+        var c: Int
+        var cT: Int
+        var f: Int
+        var fT: Int
+        var water: Int
+        var waterT: Int
+        var logged: Bool
+        var streak: Int
+        var streakDone: Bool
+        var freezes: Int
+        var brk: Bool
+        var todo: [Todo]
+        var todoAll: Int
+        var todoDone: Int
+        var session: Session?
+        var week: [Int]
+        var weekDone: Int
+        var weekPlan: Int
+    }
+    struct Todo: Codable, Identifiable {
+        var id: String
+        var t: String
+        var s: String
+        var done: Bool
+        var k: String  // "tick", "amt" or "open"
+        var v: Double?
+        var of: Double?
+        var step: Double?
+        var u: String?
+    }
+    struct Session: Codable {
+        var name: String
+        var time: String
+        var min: Int
+        var n: Int
+        var done: Bool
+    }
+    struct Fast: Codable {
+        var on: Bool
+        var start: Double  // milliseconds; 0 when no fast is running
+        var goal: Int  // hours
+    }
+    struct Weight: Codable {
+        var kg: Double
+        var d: String
+        var pace: Double?
+        var pts: [Double]
+    }
+    struct Coach: Codable {
+        var name: String
+        var unread: Int
+        var ckDue: String
+        var call: Double
+        var pkg: Pkg?
+        struct Pkg: Codable {
+            var title: String
+            var day: Int
+            var len: Int
+            var step: String
+        }
+    }
+    struct Meal: Codable {
+        var plan: String
+        var name: String
+        var slot: String
+        var kcal: Int
+        var p: Int
+        var left: Int
+        var est: Bool
+    }
+    struct Rec: Codable {
+        var d: String
+        var score: Int  // -1 where the device gave none
+        var sleep: Double
+        var need: Double
+        var perf: Int
+        var hrv: Int
+        var rhr: Int
+        var strain: Double
+        var steps: Int
+        var stepGoal: Int
+        var src: String  // "whoop", "health" or ""
+        var scores: [Int]
+        var sleeps: [Double]
+    }
+    struct Journey: Codable {
+        var name: String
+        var km: Int
+        var finish: Int
+        var next: String
+        var nextKm: Int
+        var way: String
+        var streak: Int
+        var day: Int
+        var len: Int
+        var state: String  // "soon", "on" or "over"
+    }
+    struct Desk: Codable {
+        var todo: Int
+        var ck: Int
+        var msg: Int
+        var late: Int
+        var other: Int
+        var rows: [Row]
+        var calls: [Call]
+        var week: Week
+        var unread: Int
+        var from: [String]
+        var hab: Hab?
+        var clients: [Client]
+        struct Row: Codable {
+            var n: String
+            var what: String
+            var sample: Bool
+        }
+        struct Call: Codable {
+            var at: Double
+            var n: String
+            var label: String
+        }
+        struct Week: Codable {
+            var `in`: Int
+            var of: Int
+            var review: Int
+            var late: Int
+            var due: Int
+        }
+        struct Hab: Codable {
+            var set: Int
+            var run: Int
+            var slip: Int
+            var built: Int
+        }
+        struct Client: Codable {
+            var id: String
+            var n: String
+            var sample: Bool
+            var ck: String
+            var tone: String
+            var sess: Int  // -1 where the client does not share that area
+            var plan: Int
+            var logged: Int
+        }
+    }
+}
+
+/// Something tapped on a widget, waiting for the app to collect it.
+struct WidgetAction: Codable {
+    var k: String  // "water", "tick", "amt", "fastStart", "fastEnd"
+    var id: String?
+    var n: Int?
+    var by: Double?
+    var d: String?
+    var at: Double
+}
+
+enum EmberStore {
+    static let group = "group.ie.ember.app"
+    static let version = 1
+    private static let snapKey = "snapshot"
+    private static let queueKey = "queue"
+    private static let linkKey = "link"
+
+    static var defaults: UserDefaults? { UserDefaults(suiteName: group) }
+
+    static func dayKey(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+    static func date(_ key: String) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+    static var nowMs: Double { Date().timeIntervalSince1970 * 1000 }
+
+    // MARK: the summary
+
+    static func load() -> Snapshot? {
+        guard let s = defaults?.string(forKey: snapKey), let data = s.data(using: .utf8) else { return nil }
+        guard let snap = try? JSONDecoder().decode(Snapshot.self, from: data), snap.v == version else { return nil }
+        return snap
+    }
+    static func save(_ snap: Snapshot) {
+        guard let data = try? JSONEncoder().encode(snap), let s = String(data: data, encoding: .utf8) else { return }
+        defaults?.set(s, forKey: snapKey)
+    }
+    /// The app's own words, stored as they came.
+    static func putRaw(_ json: String) {
+        defaults?.set(json, forKey: snapKey)
+    }
+
+    // MARK: what was tapped on a widget
+
+    static func queue() -> [WidgetAction] {
+        guard let s = defaults?.string(forKey: queueKey), let data = s.data(using: .utf8) else { return [] }
+        return (try? JSONDecoder().decode([WidgetAction].self, from: data)) ?? []
+    }
+    private static func setQueue(_ q: [WidgetAction]) {
+        guard let data = try? JSONEncoder().encode(Array(q.suffix(200))), let s = String(data: data, encoding: .utf8)
+        else { return }
+        defaults?.set(s, forKey: queueKey)
+    }
+    /// Hand the queue to the app and forget it.
+    static func drain() -> String {
+        let s = defaults?.string(forKey: queueKey) ?? "[]"
+        defaults?.removeObject(forKey: queueKey)
+        return s
+    }
+    /// A place a control asked the app to open (ie.ember.app://w/scan), taken once.
+    static func takeLink() -> String {
+        let s = defaults?.string(forKey: linkKey) ?? ""
+        defaults?.removeObject(forKey: linkKey)
+        return s
+    }
+    static func setLink(_ name: String) {
+        defaults?.set("ie.ember.app://w/" + name, forKey: linkKey)
+    }
+
+    /// Change today's line of the summary. Returns false when there is no line for today (the app has not
+    /// been opened for days): then nothing is changed and the widget asks for Ember to be opened.
+    private static func today(_ change: (inout Snapshot.Day, String) -> WidgetAction?) -> Bool {
+        guard var snap = load(), var days = snap.days else { return false }
+        let key = dayKey(Date())
+        guard let i = days.firstIndex(where: { $0.d == key }) else { return false }
+        var q = queue()
+        if let a = change(&days[i], key) { q.append(a) }
+        snap.days = days
+        save(snap)
+        setQueue(q)
+        return true
+    }
+
+    /// Tick a habit, or take back a tick made on the widget. A tick made in the app is left alone here.
+    @discardableResult static func tick(_ id: String) -> Bool {
+        guard var snap = load(), var days = snap.days else { return false }
+        let key = dayKey(Date())
+        guard let i = days.firstIndex(where: { $0.d == key }),
+            let j = days[i].todo.firstIndex(where: { $0.id == id && $0.k == "tick" })
+        else { return false }
+        var q = queue()
+        if days[i].todo[j].done {
+            guard let at = q.lastIndex(where: { $0.k == "tick" && $0.id == id && $0.d == key }) else { return false }
+            q.remove(at: at)
+            days[i].todo[j].done = false
+            days[i].todoDone = max(0, days[i].todoDone - 1)
+        } else {
+            days[i].todo[j].done = true
+            days[i].todoDone = min(days[i].todoAll, days[i].todoDone + 1)
+            q.append(WidgetAction(k: "tick", id: id, d: key, at: nowMs))
+        }
+        snap.days = days
+        save(snap)
+        setQueue(q)
+        return true
+    }
+
+    /// Add one step to a habit that is an amount to reach.
+    @discardableResult static func addAmount(_ id: String) -> Bool {
+        today { day, key in
+            guard let j = day.todo.firstIndex(where: { $0.id == id && $0.k == "amt" }) else { return nil }
+            let step = day.todo[j].step ?? 1, of = day.todo[j].of ?? 0
+            let was = day.todo[j].v ?? 0
+            guard was < of else { return nil }
+            day.todo[j].v = was + step
+            if was + step >= of, !day.todo[j].done {
+                day.todo[j].done = true
+                day.todoDone = min(day.todoAll, day.todoDone + 1)
+            }
+            return WidgetAction(k: "amt", id: id, by: step, d: key, at: nowMs)
+        }
+    }
+
+    @discardableResult static func addWater(_ ml: Int) -> Bool {
+        today { day, key in
+            day.water += ml
+            return WidgetAction(k: "water", n: ml, d: key, at: nowMs)
+        }
+    }
+
+    /// Start a fast, or end the one running.
+    @discardableResult static func toggleFast() -> Bool {
+        guard var snap = load(), var f = snap.fast, f.on else { return false }
+        var q = queue()
+        if f.start > 0 {
+            f.start = 0
+            q.append(WidgetAction(k: "fastEnd", at: nowMs))
+        } else {
+            f.start = nowMs
+            q.append(WidgetAction(k: "fastStart", at: nowMs))
+        }
+        snap.fast = f
+        save(snap)
+        setQueue(q)
+        return true
+    }
+}
+
+extension Snapshot {
+    /// The day's line for a moment in time, or nil when the summary does not reach that far.
+    func day(at date: Date) -> Day? {
+        let key = EmberStore.dayKey(date)
+        return days?.first(where: { $0.d == key })
+    }
+    var signedIn: Bool { who == "client" || who == "coach" }
+}

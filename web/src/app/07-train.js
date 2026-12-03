@@ -519,7 +519,10 @@ A.exInfo = ({ id }) => {
 /* ---------- workout player ---------- */
 let WK = LS.get('ember:wk'),
   wkTimer = 0;
-const saveDraft = () => (WK ? LS.set('ember:wk', WK) : LS.del('ember:wk'));
+const saveDraft = () => {
+  WK ? LS.set('ember:wk', WK) : LS.del('ember:wk');
+  wgWorkout(); // the lock screen follows the session
+};
 function suggest(it) {
   const up = coachLoad(it.ex);
   if (up) return { w: up.w, tip: 'Raised by ' + up.by + ' to ' + up.w + ' kg.', coach: 1 };
@@ -716,6 +719,7 @@ A.wkRestAdj = ({ n }) => {
   WK.timer.end += +n * 1000;
   WK.timer.total = Math.max(5, WK.timer.total + +n);
   wkClock();
+  wgWorkout();
 };
 I.wkCn = el => {
   WK.cn = String(el.value || '').slice(0, 280);
@@ -767,10 +771,12 @@ A.wkHold = ({ i, j }) => {
   WK.timer = { end: Date.now() + secs * 1000, total: secs, label: 'Hold', then: [+i, +j] };
   beep(520, 120);
   wkClock();
+  wgWorkout();
 };
 A.wkSkip = () => {
   WK.timer = null;
   wkClock();
+  wgWorkout();
 };
 A.wkAddSet = ({ i }) => {
   const it = WK.items[+i],
