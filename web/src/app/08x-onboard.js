@@ -416,8 +416,13 @@ function aiConsent(input) {
       closeSheet();
     };
     openSheet(
-      `${sh('Use Ember AI?')}<div class="sheet-b"><p>Ember AI works out what is in a meal from a photo or from what you say, and answers your questions.</p>
-      <p class="small">To do that, what you send (photos, your words and the parts of your diary a question needs) is processed by an outside AI service in the United States. Results are marked Estimate.</p>
+      `${sh('Use Ember AI?')}<div class="sheet-b">${
+        isCoach()
+          ? `<p>Ember AI drafts replies, check-in readings and forms for you, and reads programmes and recipes from documents you choose. Nothing it writes reaches a client until you send it.</p>
+      <p class="small">To do that, what you send (your words, the documents you choose, and the client figures and check-in answers a draft needs) is processed by an outside AI service in the United States. Steps, sleep and recovery are never sent.</p>`
+          : `<p>Ember AI works out what is in a meal from a photo or from what you say, and answers your questions.</p>
+      <p class="small">To do that, what you send (photos, your words and the parts of your diary a question needs) is processed by an outside AI service in the United States. Results are marked Estimate.</p>`
+      }
       <p class="tiny muted">Search, barcode scanning and typing never use it. You can switch Ember AI off at any time under You, Your data. <a class="link" href="./privacy.html" target="_blank" rel="noopener">Privacy notice</a></p></div>
       <div class="sheet-f stack"><button class="btn ember" data-act="aiYes">Allow and continue</button><button class="btn ghost" data-act="close">Not now</button></div>`,
     );
