@@ -140,7 +140,7 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
         // how far the camera's line of sight is from straight down, and how far away the middle of the picture is
         let down = frame.camera.transform.columns.2.y
         var text = "Ready. Keep all of the food in view"
-        if down < 0.75 {
+        if down < 0.82 {
             text = "Hold the phone more directly above the food"
         } else if let depth = frame.sceneDepth?.depthMap, let metres = DepthCameraController.middle(of: depth) {
             if metres > 0.6 {

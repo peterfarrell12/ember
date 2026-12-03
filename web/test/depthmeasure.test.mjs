@@ -267,3 +267,66 @@ test('points the sensor was unsure of are counted, so a doubtful region is dropp
   const r = measure(depthUnpack(sent), [[frame(-0.05, -0.04, 0.05, 0.04, 0.03)]]);
   assert.equal(r.ok, false, 'with no sure points there is no surface to find');
 });
+
+/* A second round of harder meals. */
+const cone = (u, v, r, h) => (x, y) => {
+  const d = Math.hypot(x - u, y - v);
+  return d < r ? h * (1 - d / r) : 0;
+};
+const one = (shape, f, opts = {}) => {
+  const sc = render(onPlate(shape), opts);
+  return measure(depthUnpack(sc.sent), [[sc.frame(...f)]], [true]);
+};
+
+test('a mound is measured to within a few parts in a hundred: each point counts for where it really stands', () => {
+  const r = both({});
+  near(r.items[0].ml, 190.9, 3, 'a dome of rice');
+  near(one(cone(0, 0, 0.05, 0.06), [-0.05, -0.05, 0.05, 0.05, 0.06]).items[0].ml, 157, 4, 'a steep heap');
+  near(
+    one(cone(0, 0, 0.05, 0.06), [-0.05, -0.05, 0.05, 0.05, 0.06], { tilt: 30 }).items[0].ml,
+    157,
+    6,
+    'a steep heap, at an angle',
+  );
+});
+
+test('foods that touch are told apart by their boxes, tight or loose', () => {
+  const mince2 = box(0.04, 0, 0.05, 0.06, 0.025),
+    veg = dome(0.02, 0.055, 0.03);
+  const sc = render(onPlate(rice, mince2, veg));
+  for (const pad of [0, 0.01]) {
+    const r = measure(
+      depthUnpack(sc.sent),
+      [
+        [sc.frame(-0.075 - pad, -0.045 - pad, 0.015 + pad, 0.045 + pad, 0.045)],
+        [sc.frame(0.015 - pad, -0.03 - pad, 0.065 + pad, 0.03 + pad, 0.025)],
+        [sc.frame(-0.01 - pad, 0.025 - pad, 0.05 + pad, 0.085 + pad, 0.03)],
+      ],
+      [true, true, true],
+    );
+    near(r.items[0].ml, 190.9, 5, 'rice, pad ' + pad);
+    near(r.items[1].ml, 75, 8, 'mince, pad ' + pad);
+    near(r.items[2].ml, 56.5, 12, 'vegetables, pad ' + pad);
+  }
+});
+
+test('thin food lying on a plate does not hide the plate from the measuring', () => {
+  const r = one(disc(0.03, 0, 0.04, 0.006), [-0.01, -0.04, 0.07, 0.04, 0.006]); // 30 ml of leaves
+  assert.equal(r.items[0].flat, true);
+  near(r.items[0].ml, 30.2, 10, 'leaves');
+});
+
+test('something tall and straight-sided, seen a little from the side, is not counted twice for its side', () => {
+  const r = one(box(0, 0, 0.06, 0.06, 0.07), [-0.03, -0.03, 0.03, 0.03, 0.07], { tilt: 20 });
+  near(r.items[0].ml, 252, 8, 'a tall block');
+});
+
+test('a noisy sensor does not pull the level of the plate down', () => {
+  const r = both({ noise: 0.005 });
+  assert.ok(Math.abs(r.items[0].base - 0.008) < 0.002, 'the well is found: ' + r.items[0].base);
+  near(r.items[1].ml, 75, 10, 'mince');
+});
+
+test('beyond 40 degrees from straight down nothing is measured', () => {
+  assert.equal(both({ tilt: 44 }).why, 'sideon');
+});

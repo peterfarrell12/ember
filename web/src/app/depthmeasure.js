@@ -20,7 +20,7 @@ export const DM_FLOOR = 0.004;
 /** The smallest volume worth calling measured (millilitres). */
 export const DM_MIN_ML = 12;
 /** Past this angle from straight above, the far side of a mound hides too much (degrees). */
-export const DM_MAX_TILT = 50;
+export const DM_MAX_TILT = 40;
 /** Food may stand on a plate whose surface is up to this far above the table (metres). */
 const DISH_MAX = 0.035;
 
@@ -237,6 +237,12 @@ export function measure(m, regions, dish) {
   /* which region each point belongs to: where boxes overlap, the one whose middle is nearest */
   const own = new Int16Array(dw * dh).fill(-1);
   const h = new Float32Array(dw * dh);
+  /* where each point stands on the surface, along two directions that lie in it */
+  const gu = new Float32Array(dw * dh),
+    gv = new Float32Array(dw * dh);
+  const k0 = Math.hypot(1 - s.n[0] * s.n[0], s.n[0] * s.n[1], s.n[0] * s.n[2]) || 1;
+  const e1 = [(1 - s.n[0] * s.n[0]) / k0, (-s.n[0] * s.n[1]) / k0, (-s.n[0] * s.n[2]) / k0];
+  const e2 = [s.n[1] * e1[2] - s.n[2] * e1[1], s.n[2] * e1[0] - s.n[0] * e1[2], s.n[0] * e1[1] - s.n[1] * e1[0]];
   const ok = new Uint8Array(dw * dh);
   for (let y = 0; y < dh; y++)
     for (let x = 0; x < dw; x++) {
@@ -244,7 +250,11 @@ export function measure(m, regions, dish) {
         Z = z[i];
       if (!(Z > 0.1 && Z < 2.5)) continue;
       ok[i] = conf && conf[i] < 1 ? 1 : 2;
-      h[i] = s.n[0] * (((x - cx) * Z) / fx) + s.n[1] * (((y - cy) * Z) / fy) + s.n[2] * Z + s.d;
+      const X = ((x - cx) * Z) / fx,
+        Y = ((y - cy) * Z) / fy;
+      h[i] = s.n[0] * X + s.n[1] * Y + s.n[2] * Z + s.d;
+      gu[i] = e1[0] * X + e1[1] * Y + e1[2] * Z;
+      gv[i] = e2[0] * X + e2[1] * Y + e2[2] * Z;
       const u = (x + 0.5) / dw,
         v = (y + 0.5) / dh;
       let bestD = Infinity;
@@ -259,11 +269,30 @@ export function measure(m, regions, dish) {
           }
       });
     }
-  /* heights outside every region that could be the surface of a plate */
-  const lows = [];
-  for (let i = 0; i < own.length; i++)
-    if (ok[i] === 2 && own[i] < 0 && h[i] > 0.003 && h[i] < DISH_MAX) lows.push(h[i]);
-
+  /* The same heights with the sensor's noise averaged away over the points around each one, for finding
+     the level things stand on. The food itself is added up from the heights as they came. */
+  const hm = new Float32Array(dw * dh);
+  {
+    const W = dw + 1,
+      sum = new Float64Array(W * (dh + 1)),
+      cnt = new Int32Array(W * (dh + 1));
+    for (let y = 0; y < dh; y++)
+      for (let x = 0; x < dw; x++) {
+        const i = y * dw + x,
+          j = (y + 1) * W + x + 1;
+        sum[j] = (ok[i] ? h[i] : 0) + sum[j - 1] + sum[j - W] - sum[j - W - 1];
+        cnt[j] = (ok[i] ? 1 : 0) + cnt[j - 1] + cnt[j - W] - cnt[j - W - 1];
+      }
+    for (let y = 0; y < dh; y++)
+      for (let x = 0; x < dw; x++) {
+        const xa = Math.max(0, x - 2),
+          xb = Math.min(dw, x + 3),
+          ya = Math.max(0, y - 2),
+          yb = Math.min(dh, y + 3);
+        const n = cnt[yb * W + xb] - cnt[ya * W + xb] - cnt[yb * W + xa] + cnt[ya * W + xa];
+        hm[y * dw + x] = n ? (sum[yb * W + xb] - sum[ya * W + xb] - sum[yb * W + xa] + sum[ya * W + xa]) / n : 0;
+      }
+  }
   /* When something lies well below the surface that was found, that surface is itself a plate or a board
      seen from close up, with the table beyond it: the food stands on it directly. */
   let under = 0,
@@ -274,6 +303,17 @@ export function measure(m, regions, dish) {
       if (h[i] < -0.004) under++;
     }
   const raisedSurface = all > 0 && under / all > 0.015;
+  /* heights outside every region that could be the surface of a plate */
+  const lows = [];
+  for (let i = 0; i < own.length; i++)
+    if (ok[i] === 2 && own[i] < 0 && hm[i] > 0.003 && hm[i] < DISH_MAX) lows.push(hm[i]);
+
+  /* Each line of sight leaves the camera at its own angle, so on a slope, or up the side of something tall,
+     the points land closer together or further apart on the surface than they would on the flat. The volume
+     is therefore added up from where the points really stand (below), not by counting each as the same patch,
+     which would add to a tall food seen from the side and take from a mound. */
+  /* which way round the two directions run in the picture */
+  const turn = e1[0] * e2[1] - e1[1] * e2[0] >= 0 ? 1 : -1;
 
   const seen = new Int32Array(dw * dh).fill(-1);
   const items = boxes.map((bs, r) => {
@@ -303,8 +343,8 @@ export function measure(m, regions, dish) {
       for (let x = x0; x <= x1; x++) {
         const i = y * dw + x;
         if (ok[i] !== 2 || (own[i] !== r && own[i] >= 0)) continue;
-        if (own[i] < 0 && h[i] > -0.01 && h[i] < DISH_MAX) ring.push(h[i]);
-        if (h[i] > 0.003 && h[i] < DISH_MAX) near.push(h[i]);
+        if (own[i] < 0 && hm[i] > -0.01 && hm[i] < DISH_MAX) ring.push(hm[i]);
+        if (hm[i] > 0.003 && hm[i] < DISH_MAX) near.push(hm[i]);
       }
     let base = ring.length >= 25 ? pct(ring, 0.25) : 0;
     let flat = true;
@@ -354,12 +394,6 @@ export function measure(m, regions, dish) {
             py0 = (i - px0) / dw;
           px++;
           if (ok[i] === 2) good++;
-          const Z = z[i],
-            dx = (px0 - cx) / fx,
-            dy = (py0 - cy) / fy;
-          /* the patch of surface this point stands for, laid on the plane */
-          const area = (Z * Z) / (fx * fy) / Math.max(0.2, Math.abs(s.n[0] * dx + s.n[1] * dy + s.n[2]));
-          vol += Math.min(h[i] - base, 0.25) * area;
           for (const [ax, ay] of [
             [px0 - 1, py0],
             [px0 + 1, py0],
@@ -374,6 +408,51 @@ export function measure(m, regions, dish) {
           }
         }
       }
+    /* Add it up square by square: four neighbouring points, the patch of surface between where they stand,
+       and the food's height over it. */
+    const up = (/** @type {number} */ i) => (seen[i] === r ? Math.min(h[i] - base, 0.25) : 0);
+    for (let y = Math.max(0, y0 - 1); y <= Math.min(dh - 2, y1); y++)
+      for (let x = Math.max(0, x0 - 1); x <= Math.min(dw - 2, x1); x++) {
+        const a = y * dw + x,
+          b = a + 1,
+          c = a + dw + 1,
+          d = a + dw;
+        if (seen[a] !== r && seen[b] !== r && seen[c] !== r && seen[d] !== r) continue;
+        if (!ok[a] || !ok[b] || !ok[c] || !ok[d]) continue;
+        const area = (((gu[c] - gu[a]) * (gv[d] - gv[b]) - (gu[d] - gu[b]) * (gv[c] - gv[a])) / 2) * turn;
+        const ha = up(a),
+          hb = up(b),
+          hc = up(c),
+          hd = up(d);
+        const mean = (ha + hb + hc + hd) / 4,
+          low = Math.min(ha, hb, hc, hd);
+        const Z = z[a],
+          usual =
+            (Z * Z) / (fx * fy) / Math.max(0.2, Math.abs((s.n[0] * (x - cx)) / fx + (s.n[1] * (y - cy)) / fy + s.n[2]));
+        /* sensor noise moves points about; taken with its sign, what one square gains its neighbour loses */
+        if (area <= 2.5 * usual || Math.max(ha, hb, hc, hd) - low < 0.008) {
+          vol += area * mean;
+          continue;
+        }
+        /* A square far bigger than usual spans something the camera could not see: the far side of the food.
+           If the food was level right up to the edge it is a drop, and nothing is behind it; if it was rising
+           or falling there it is a mound, and its far side is taken to carry on as the near side did. */
+        const cs = [a, b, c, d],
+          hs = [ha, hb, hc, hd];
+        const hi = cs[hs.indexOf(Math.max(...hs))],
+          lo = cs[hs.indexOf(low)];
+        const sx = Math.sign((hi % dw) - (lo % dw)),
+          sy = Math.sign(Math.floor(hi / dw) - Math.floor(lo / dw));
+        const px = (hi % dw) + 3 * sx,
+          py = Math.floor(hi / dw) + 3 * sy;
+        let w = 0.5;
+        if (px >= 0 && px < dw && py >= 0 && py < dh) {
+          const q = py * dw + px;
+          const run = Math.hypot(gu[q] - gu[hi], gv[q] - gv[hi]);
+          if (ok[q] && run > 0) w = Math.min(1, Math.max(0, (Math.abs(h[q] - h[hi]) / run - 0.15) / 0.45));
+        }
+        vol += area * (low + w * (mean - low));
+      }
     return { ml: vol * 1e6, px, base, flat, sure: px ? good / px : 0 };
   });
   return { ok: true, why: '', tilt, far, items };
@@ -387,8 +466,12 @@ function level(/** @type {number[]} */ hs, /** @type {number} */ need, /** @type
   for (let k = 0; k < n - 3; k++) {
     const here = count[k] + count[k + 1];
     if (here < need) continue;
-    /* a flat surface gathers its points at one height; a slope, like a plate's rim, spreads them evenly */
-    if (flat && here < 1.8 * (count[k + 2] + count[k + 3])) continue;
+    /* a flat surface gathers its points at one height; a slope, like a plate's rim, spreads them evenly over
+       the heights above it (thin food lying on the plate is one more height, not a slope) */
+    if (flat && k + 5 < n && here < 1.8 * (count[k + 2] + count[k + 3]) && here < 1.8 * (count[k + 4] + count[k + 5]))
+      continue;
+    /* the first heights to pass are the low edge of the surface; move up to where most of its points are */
+    while (k + 2 < n && count[k + 1] + count[k + 2] > count[k] + count[k + 1]) k++;
     const lo = k * BIN,
       hi = (k + 2) * BIN;
     const inb = hs.filter(v => v >= lo && v < hi);
