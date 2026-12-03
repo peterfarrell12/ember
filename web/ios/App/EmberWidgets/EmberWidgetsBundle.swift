@@ -7,10 +7,11 @@ import WidgetKit
 @main
 struct EmberWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        ClientWidgets()
-        MoreClientWidgets()
-        CoachWidgets()
-        LiveAndControls()
+        // A bundle is not itself a Widget; its body is, and a bundle holds at most ten entries.
+        ClientWidgets().body
+        MoreClientWidgets().body
+        CoachWidgets().body
+        LiveAndControls().body
     }
 }
 
