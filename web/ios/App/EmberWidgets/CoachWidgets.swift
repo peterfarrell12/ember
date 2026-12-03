@@ -93,7 +93,7 @@ struct DeskView: View {
             if let k = desk {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(k.todo == 0 ? "Nothing waiting" : "\(k.todo) to do").font(.headline).widgetAccentable()
-                    Text("\(k.ck) check-in\(k.ck == 1 ? "" : "s") in · \(k.msg) message\(k.msg == 1 ? "" : "s")")
+                    Text("\(k.ck) to review · \(k.msg) unread")
                     if k.late > 0 { Text("\(k.late) late") }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
