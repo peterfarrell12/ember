@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const dir = new URL('../src/app/', import.meta.url);
 // later files that replace an earlier action on purpose
-const KNOWN = ['addExercise', 'delExercise', 'modeGo', 'modeMenu', 'photo', 'saveExercise', 'saveWeight'];
+const KNOWN = ['addExercise', 'delExercise', 'modeGo', 'modeMenu', 'photo', 'saveExercise', 'saveWeight', 'tab'];
 
 test('no action name is defined twice by accident', () => {
   const seen = {};

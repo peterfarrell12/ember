@@ -376,13 +376,15 @@ try {
     await pg.fill('#pbN', 'Paired week');
     await pg.click('[data-act="pbSave"]');
     await pg.waitForSelector('.toast:has-text("Saved as")');
-    await pg.click('#main [data-act="progView"]:has-text("Paired week")');
+    // its page in the Library
+    await pg.click('.sb-i[data-tab="library"]');
+    await pg.click('#main [data-act="lbOpen"]:has-text("Paired week")');
     await pg.waitForSelector('#ruleLine');
     assert.match(
-      await text(pg, '.sheet >> nth=-1'),
+      await text(pg, '#main'),
       /Progression: Add 5 kg each week once every set was done; every 4th week is a lighter one, at about 60%\.[\s\S]*A1[\s\S]*A2[\s\S]*Superset A/,
     );
-    await pg.keyboard.press('Escape');
+    await pg.click('.sb-i[data-tab="library"]');
     // a circuit: the whole session as rounds
     await pg.click('#main [data-act="pbOpen"]');
     await pg.click('[data-seg="pbMode"] [data-val="circuit"]');

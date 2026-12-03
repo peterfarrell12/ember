@@ -1392,12 +1392,13 @@ try {
     "a programme with the coach's own demo video: offered, accepted, and the link is there during the workout",
     async () => {
       const d = browser.contexts().pop().pages()[0];
+      // written in the Library's builder
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="progNew"]');
-      await a.fill('#peBody [data-on="peName"]', "Ann's strength block");
-      await a.click('[data-act="peAdd"] >> nth=0');
+      await a.click('#main [data-act="lbNewProg"]');
+      await a.fill("#lbBuild .lb-name", "Ann's strength block");
+      await a.click('#lbBuild [data-act="lbAdd"] >> nth=0');
       await a.click('#pkList [data-act="pkPick"] >> nth=0');
-      await a.click('[data-act="peItem"] >> nth=0');
+      await a.click('#lbBuild [data-act="peItem"] >> nth=0');
       await a.fill("#piN", "Slow on the way down");
       await a.fill("#piU", "example.com/squat-demo");
       // how fast, how hard, what it can be swapped for, and a superset with the next exercise
@@ -1408,19 +1409,21 @@ try {
       await a.click("#piSS");
       await a.click('[data-act="piOk"]');
       // the day's exercises saved as a block, and the block dropped back in
-      await a.click('[data-act="peBlockSave"]');
+      await a.click('#lbBuild [data-act="peBlockSave"] >> nth=0');
       await a.fill("#pbN", "Opening block");
       await a.click('[data-act="peBlockSaveGo"]');
-      await a.click('[data-act="peBlockAdd"]');
+      await a.click('#lbBuild [data-act="peBlockAdd"] >> nth=0');
       assert.match(await text(a, ".sheet >> nth=-1"), /Your blocks \| Opening block/);
       await a.click('[data-act="peBlockUse"]');
-      await a.waitForFunction(() => document.querySelectorAll('#peBody [data-act="peItem"]').length === 2);
-      await a.click('[data-act="peSave"]');
+      await a.waitForFunction(() => document.querySelectorAll('#lbBuild [data-act="peItem"]').length === 2);
+      await a.click('[data-act="lbEdSave"]');
       await closeSheets(a);
+      // given to Dee from its page
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="progView"]:has-text("strength block")');
-      await a.click('[data-act="coAssignFrom"]');
-      await a.click('[data-act="coAssignTo"]:has-text("Dee")');
+      await a.click('#main [data-act="lbOpen"]:has-text("strength block")');
+      await a.click('#main [data-act="lbGive"]');
+      await a.click('[data-act="lbGiveOne"]:has-text("Dee")');
+      await a.click("#lbGiveGo");
       await until("the programme offered on the server", async () => {
         const { data } = await admin
           .from("coach_links")
@@ -2570,8 +2573,8 @@ try {
     "an exercise of the coach's own with an uploaded video: filed for their clients, and kept out of the vault",
     async () => {
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('#main [data-act="exLibrary"]');
-      await a.waitForSelector("#xlList .res");
+      await a.click('#main [data-act="lbKind"][data-k="ex"]');
+      await a.waitForSelector("#xlList [data-act]");
       await a.click('[data-act="cxNew"]');
       await a.fill("#cxN", "Band pull-through");
       await a.fill("#cxCue", "Hinge back, snap the hips through.");

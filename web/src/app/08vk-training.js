@@ -537,9 +537,17 @@ A.exLibrary = () => {
   openSheet(`${sh('Exercise library')}<div class="sheet-b" id="xlBody"></div>`, true);
   xlDraw();
 };
+/* the library, in its sheet or on the Library's Exercises page (page: cards in a grid, with where each is used) */
 function xlDraw() {
   const b = $('#xlBody');
-  if (!b) return;
+  if (b) b.innerHTML = xlHtml(false);
+  const pg = $('#lbEx');
+  if (pg) pg.innerHTML = xlHtml(true);
+  if (LB.ed && $('#lbBuild')) render(); // an exercise added from the builder's panel shows in it
+}
+const xlUsed = id =>
+  Object.values(S.progs || {}).filter(p => p && p.days && p.days.some(d => d.items.some(it => it.ex === id))).length;
+function xlHtml(page) {
   const q = XL.q.trim().toLowerCase(),
     all = xlAll(),
     list = all.filter(
@@ -548,7 +556,11 @@ function xlDraw() {
         (!XL.eq || e.eq === XL.eq) &&
         (!q || e.n.toLowerCase().includes(q)),
     );
-  b.innerHTML = `<div class="searchbar">${ic('search')}<input id="xlQ" type="text" placeholder="Search ${all.length} exercises" autocomplete="off" data-on="xlQ" value="${esc(XL.q)}"></div>
+  const row = e =>
+    page
+      ? `<button class="card lb-pc lb-xc" data-act="${e.mine ? 'cxEdit' : 'exInfo'}" data-id="${e.id}"><span class="between" style="gap:8px"><b class="ell">${esc(e.n)}</b>${e.mine ? '<span class="src m">Yours</span>' : ''}</span><span class="small muted">${[GROUPS[e.g] || 'Exercise', EQUIP[e.eq] || ''].filter(Boolean).join(' · ')}</span>${e.cue ? `<span class="tiny muted">${esc(e.cue)}</span>` : ''}${e.mine ? `<span class="tiny ${xlUsed(e.id) ? '' : 'muted'}">${(TR.cx[e.id] || {}).vid ? 'Your video · ' : e.url ? 'Your demo link · ' : ''}${xlUsed(e.id) ? 'In ' + xlUsed(e.id) + ' programme' + (xlUsed(e.id) === 1 ? '' : 's') : 'Not in a programme yet'}</span>` : ''}</button>`
+      : `<button class="res" data-act="${e.mine ? 'cxEdit' : 'exInfo'}" data-id="${e.id}"><span class="n">${esc(e.n)}</span><span class="k"><span class="pill">${GROUPS[e.g] || 'Exercise'}</span></span><span class="s" style="white-space:normal">${e.mine ? '<span class="src m">Yours</span>' : ''}<span>${esc([EQUIP[e.eq] || '', e.cue].filter(Boolean).join(' · '))}</span></span></button>`;
+  return `<div class="searchbar">${ic('search')}<input id="xlQ" type="text" placeholder="Search ${all.length} exercises" autocomplete="off" data-on="xlQ" value="${esc(XL.q)}"></div>
     <div class="chips xl-ch">${[['', 'Every body part']]
       .concat(Object.entries(GROUPS), [['mine', 'Your own']])
       .map(([k, l]) => `<button class="chip-b" data-act="xlG" data-g="${k}" aria-pressed="${XL.g === k}">${l}</button>`)
@@ -560,13 +572,10 @@ function xlDraw() {
       )
       .join('')}</div>
     <div class="between"><span class="small muted" id="xlN">${list.length} exercise${list.length === 1 ? '' : 's'}</span><button class="btn sm ghost" data-act="cxNew" style="width:auto">${ic('plus')} Add your own</button></div>
-    <div class="list" id="xlList">${
+    <div class="${page ? 'lb-grid' : 'list'}" id="xlList">${
       list
-        .slice(0, 400)
-        .map(
-          e =>
-            `<button class="res" data-act="${e.mine ? 'cxEdit' : 'exInfo'}" data-id="${e.id}"><span class="n">${esc(e.n)}</span><span class="k"><span class="pill">${GROUPS[e.g] || 'Exercise'}</span></span><span class="s" style="white-space:normal">${e.mine ? '<span class="src m">Yours</span>' : ''}<span>${esc([EQUIP[e.eq] || '', e.cue].filter(Boolean).join(' · '))}</span></span></button>`,
-        )
+        .slice(0, page ? 240 : 400)
+        .map(row)
         .join('') || '<p class="empty">Nothing matches that. Add it as one of your own.</p>'
     }</div>`;
 }
@@ -739,7 +748,7 @@ function ruleSuggest(it, s) {
   const p = WK && WK.progId && !WK.client ? S.progs[WK.progId] : null,
     r = p && p.rule,
     L = lifts()[it.ex];
-  if (!r || s.w === '' || !L || !L.last) return s;
+  if (s.coach || !r || s.w === '' || !L || !L.last) return s;
   const ws = L.last.map(x => x[0]).filter(w => w > 0);
   if (!ws.length) return s;
   const base = Math.max(...ws),
