@@ -266,6 +266,9 @@ declare global {
   const putIn: typeof m29.putIn;
   const endIn: typeof m29.endIn;
   const markDone: typeof m29.markDone;
+  const sameKey: typeof m29.sameKey;
+  const habitsOnce: typeof m29.habitsOnce;
+  const habitTwins: typeof m29.habitTwins;
   const AUTO_KINDS: typeof m30.AUTO_KINDS;
   const AUTO_ACTS: typeof m30.AUTO_ACTS;
   const AUTO_SETS: typeof m30.AUTO_SETS;

@@ -13640,3 +13640,15 @@ body.cs-on {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* the coach's welcome on Today */
+.fc {
+  border-color: var(--ember);
+}
+.fc .fc-t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fc .av {
+  flex: none;
+}

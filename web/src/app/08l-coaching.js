@@ -82,6 +82,8 @@ async function cgLoad(force) {
         'screenSent',
         'agreeSent',
         'exBy',
+        'tBy',
+        'coachMsg',
       ])
         delete P[k];
       P.exAdd = false; // exercise calories were the coach's choice, so they go with the coach
@@ -392,6 +394,31 @@ const tgWords = t =>
     .filter(Boolean)
     .join(', ');
 /* the lowest daily calorie target Ember sets by itself (the same floor the retune uses) */
+/* The coach's welcome, at the top of Today until it is read: who it is from, their words, and the first thing
+   they ask for. It is there from the moment the invitation is accepted (coach_starter_apply). */
+// eslint-disable-next-line no-unused-vars -- drawn on Today (03b-home.js)
+function fromCoachCard() {
+  if (!hasCoach() || !P.coachMsg || !P.coachMsg.t || S.date !== today()) return '';
+  const who = CG.coach.coach_name || 'Your coach',
+    first = formsDue().find(f => f.kind === 'consult'),
+    face = photoOk(P.coachPhoto)
+      ? `<img class="av ph" src="${P.coachPhoto}" alt="">`
+      : `<span class="av">${esc(initials(who))}</span>`;
+  return `<section class="card stack fc" id="fromCoach"><div class="row" style="gap:10px">${face}<div class="grow" style="min-width:0"><div class="tiny muted">From your coach</div><h2 class="ell">${esc(who)}</h2></div></div><p class="small fc-t">${esc(P.coachMsg.t)}</p>${
+    first
+      ? `<button class="btn sm ember" data-act="cgCheckin" data-kind="consult">Fill in your consultation</button>`
+      : ''
+  }<div class="two"><button class="btn sm ${first ? 'ghost' : 'ember'}" data-act="chat">Reply</button><button class="btn sm ghost" data-act="coachMsgOk">Got it</button></div></section>`;
+}
+/* Targets a person set for themselves before their coach has sent any: said once under the day's figures, for
+   the first fortnight with a coach. The coach's own arrive as an offer, as always. */
+// eslint-disable-next-line no-unused-vars -- drawn on Today (03b-home.js)
+function ownTargetsNote() {
+  if (!coached() || P.tBy === 'coach' || (P.offer && P.offer.t) || S.date !== today()) return '';
+  const at = CG.coach.accepted_at ? new Date(CG.coach.accepted_at).getTime() : 0;
+  if (!at || Date.now() - at > 14 * 864e5) return '';
+  return `<p class="tiny muted" id="ownTg" style="margin:-4px 2px 0">These are the targets you set yourself, until ${esc(CG.coach.coach_name || 'your coach')} sends you theirs. You choose whether to use them.</p>`;
+}
 function cgOfferCard() {
   if (!hasCoach() || !P.offer) return '';
   const who = esc(CG.coach.coach_name),
@@ -483,6 +510,7 @@ function cgAnswer(k, yes) {
     else delete P.t.kT;
     // exercise calories are added back only when the coach says so in the targets they send
     P.exAdd = !!o.ex;
+    P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
     if (o.ex) P.exBy = 'coach';
     else delete P.exBy;
     // limits the coach set, or back to the reference figures

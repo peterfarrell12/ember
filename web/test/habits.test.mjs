@@ -315,3 +315,26 @@ test('a habit keeps the saved habit it was set from', () => {
   assert.equal(H.cleanHabit({ id: 'a', n: 'Walk', lib: 'L123' }).lib, 'L123');
   assert.equal(H.cleanHabit({ id: 'a', n: 'Walk' }).lib, undefined);
 });
+
+test('the same habit from the coach and from a package is one row, and its twin is ticked with it', () => {
+  const list = [
+    { id: 'a', n: 'Hit your protein target', src: 'coach' },
+    { id: 'b', n: 'hit your protein target ', src: 'pkg' },
+    { id: 'c', n: 'Hit your protein target', src: 'me' },
+    { id: 'd', n: 'Water', k: 'amt', amt: 2, src: 'coach' },
+    { id: 'e', n: 'Water', k: 'amt', amt: 3, src: 'pkg' },
+    { id: 'f', n: 'Hit your protein target', auto: 'protein', src: 'pkg' },
+    { id: 'g', n: 'Hit your protein target', src: 'pkg', days: [6] },
+  ];
+  const mon = '2026-12-07';
+  assert.deepEqual(
+    H.habitsOnce(list, mon).map(h => h.id),
+    ['a', 'c', 'd', 'e', 'f', 'g'],
+  );
+  assert.deepEqual(
+    H.habitTwins(list, list[0], mon).map(h => h.id),
+    ['b'],
+  );
+  assert.deepEqual(H.habitTwins(list, list[2], mon), []);
+  assert.deepEqual(H.habitTwins(list, list[3], mon), []);
+});
