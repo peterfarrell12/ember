@@ -850,7 +850,7 @@ A.cgCkFormSave = async () => {
   if (send === null) return;
   if (!(await ckSetFor(c, fk, form, src.id || '', wd, every, send))) return;
   // what was chosen here is what each new client gets too
-  if (fk === 'checkin' && form.qs.length) CO.ckSend = { ...send, wd };
+  if (fk === 'checkin' && form.qs.length) CO.ckSend = { ...send, wd: (CO.ckSend || {}).wd };
   saveCO();
   closeSheet();
   renderClient();
