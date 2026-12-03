@@ -215,7 +215,10 @@ try {
         (await admin.from("usage_daily").select("*").eq("user_id", uid)).data,
       );
       assert.ok(
-        !/porridge|banana|86|183/.test(raw.replace(/"user_id":"[^"]+"/g, "")),
+        // the version is the commit the build came from, which can hold "86" or "183" by chance
+        !/porridge|banana|86|183/.test(
+          raw.replace(/"(user_id|version)":"[^"]*"/g, ""),
+        ),
         "no food, weight or height in the rows",
       );
     },
