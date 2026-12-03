@@ -123,7 +123,11 @@ A.assistant = async () => {
     const a = AS;
     AS = null;
     clearTimeout(a.timer);
-    if (a.listening && AI.dict) AI.dict.stop().catch(() => {});
+    clearTimeout(a.ring);
+    if (a.listening && AI.dict) {
+      a.stopping = true;
+      AI.dict.stop().catch(() => {});
+    }
     try {
       if (TTS) TTS.stop();
       else if (synthOk()) speechSynthesis.cancel();
@@ -184,7 +188,33 @@ function asMic() {
   }
   if (AS.ov) voStatus();
 }
-A.asMic = () => asListen(false);
+A.asMic = () => {
+  if (AS && AS.skipTap) {
+    AS.skipTap = false; // the press already started listening: this click is the end of that press
+    return;
+  }
+  asListen(false);
+};
+/* Hold to talk: press the microphone, talk, and let go to send it. A quick tap starts listening as before and a
+   second tap finishes. */
+document.addEventListener('pointerdown', e => {
+  const b = e.target && e.target.closest ? e.target.closest('#asMic') : null;
+  if (!b || !AS || !AI.dict || AS.listening || AS.busy || AS.speaking) return;
+  AS.press = Date.now();
+  AS.skipTap = true;
+  asListen(false);
+});
+const asLetGo = () => {
+  if (!AS || !AS.press) return;
+  const held = Date.now() - AS.press;
+  AS.press = 0;
+  if (held >= 450 && AS.listening) {
+    AS.byHand = true;
+    asStopListening();
+  }
+};
+document.addEventListener('pointerup', asLetGo);
+document.addEventListener('pointercancel', asLetGo);
 /* auto: the app is opening the microphone itself, to hear the answer to a question it has just asked.
    Phones only allow that straight after a tap, so when it is refused nothing is made of it: the question
    and its answers stay on screen and the microphone waits to be tapped. */
@@ -193,11 +223,13 @@ function asListen(auto) {
   if (AS.speaking) return (asHush(), asMic());
   if (AS.listening) {
     AS.byHand = true; // stopped by the person: say nothing about not hearing anything
-    return void AI.dict.stop().catch(() => {});
+    return void asStopListening();
   }
   if (AS.busy) return;
   AS.buf = AS.part = '';
   AS.byHand = false;
+  AS.stopping = false;
+  AS.restarts = 0;
   const l = $('#asLive');
   if (l) l.textContent = '';
   if (AS.ov) {
@@ -205,9 +237,9 @@ function asListen(auto) {
     if (AS.vo && (AS.vo.ok.length || AS.vo.hint)) AS.vo = null;
     renderVo();
   }
-  // the panel listens for one thing said and lets the browser judge when it has been said; the chat keeps
-  // listening through pauses
-  AI.dict.start({ once: !!AS.ov }).catch(e => {
+  // listening carries on through pauses until the person taps to finish or lets go (voicelog.js); only a long
+  // quiet ends it by itself
+  AI.dict.start().catch(e => {
     if (auto) return; // see above
     if (e && e.code === 'not_granted') {
       AI.dict = null;
@@ -233,12 +265,26 @@ function asDict(kind, v) {
   if (!AS) return;
   const l = $('#asLive');
   if (kind === 'state') {
-    AS.listening = v === 'listening';
+    const on = v === 'listening';
+    if (!on && AS.listening && !AS.stopping && asHeard() && (AS.restarts || 0) < 6) {
+      // the browser or phone stopped by itself at a pause, mid-thought: carry on listening, keeping what was heard
+      AS.restarts = (AS.restarts || 0) + 1;
+      AS.buf = asHeard();
+      AS.part = '';
+      AI.dict.start().catch(() => {
+        if (!AS) return;
+        AS.stopping = true;
+        asDict('state', 'idle');
+      });
+      return;
+    }
+    AS.listening = on;
     asMic();
     if (!AS.listening) {
       clearTimeout(AS.timer);
+      clearTimeout(AS.ring);
       // some browsers never mark the words as final: what was heard last still counts
-      const t = (AS.buf + (AS.part && !AS.buf.endsWith(AS.part) ? ' ' + AS.part : '')).trim();
+      const t = asHeard();
       AS.buf = AS.part = '';
       if (t) {
         AS.voice = true;
@@ -260,25 +306,47 @@ function asDict(kind, v) {
   }
   if (!AS.listening) return;
   if (l && v) l.classList.remove('ph');
-  // a pause after the last thing heard, final or not, ends the listening
-  const quiet = ms => {
+  // only a long quiet after the last thing heard ends the listening by itself, longer when the words so far stop
+  // mid-sentence (voicelog.js); a ring closes in on the microphone for the last moment before it does
+  const quiet = () => {
     clearTimeout(AS.timer);
+    clearTimeout(AS.ring);
+    const ms = quietFor(asHeard()),
+      b = $('#asMic');
+    if (b) b.classList.remove('ending');
+    AS.ring = setTimeout(() => {
+      const m = $('#asMic');
+      if (m && AS && AS.listening) m.classList.add('ending');
+    }, ms - 1500);
     AS.timer = setTimeout(() => {
-      if (AS && AS.listening && AI.dict) AI.dict.stop().catch(() => {});
+      if (AS && AS.listening) asStopListening();
     }, ms);
   };
   if (kind === 'partial') {
     AS.part = v || '';
     if (l) l.textContent = (AS.buf + ' ' + (v || '')).trim() || 'Listening…';
-    if (v) quiet(2400);
+    if (v) quiet();
     return;
   }
   if (v) {
     AS.buf = (AS.buf + ' ' + v).trim();
     AS.part = '';
     if (l) l.textContent = AS.buf;
-    quiet(1600);
+    quiet();
   }
+}
+/* everything heard so far: the finished phrases and the one still being heard. Some browsers never mark the
+   words as final, so what was heard last still counts */
+function asHeard() {
+  return (AS.buf + (AS.part && !AS.buf.endsWith(AS.part) ? ' ' + AS.part : '')).trim();
+}
+/* listening ends because the person or the long quiet said so, not because the engine paused */
+function asStopListening() {
+  if (!AS || !AI.dict) return;
+  AS.stopping = true;
+  clearTimeout(AS.timer);
+  clearTimeout(AS.ring);
+  AI.dict.stop().catch(() => {});
 }
 A.asGo = () => {
   const b = $('#asT'),
@@ -291,7 +359,7 @@ A.asGo = () => {
 A.asChip = (_, el) => {
   if (AS.listening && AI.dict) {
     AS.byHand = true;
-    AI.dict.stop().catch(() => {});
+    asStopListening();
   }
   AS.voice = false;
   asSend(el.textContent);
@@ -438,7 +506,8 @@ async function asHandle(r) {
     closeAll();
     return fn();
   }
-  if (AS.voice && AI.dict && !AS.listening && !AS.busy && (AS.pend || /\?\s*$/.test(say))) asListen(true);
+  // the microphone opens again by itself only when Ember AI asked a question it needs answered; a card has its own buttons
+  if (AS.voice && AI.dict && !AS.listening && !AS.busy && !AS.pend && /\?\s*$/.test(say)) asListen(true);
 }
 async function asConfirm(yes) {
   if (!AS.pend) return;
@@ -517,7 +586,9 @@ async function asDo(a) {
   switch (a.do) {
     case 'food': {
       await ensureDB();
-      const items = await matchAll((Array.isArray(a.items) ? a.items : []).slice(0, 15));
+      const items = await matchAll(
+        pastMark((Array.isArray(a.items) ? a.items : []).slice(0, 15), AS.past && AS.past.list),
+      );
       if (!items.length) return 'No foods could be worked out from that.';
       AS.pend = { kind: 'food', items, meal: MEALS[a.meal] ? a.meal : mealNow(), at: asAt(a.time) };
       return '';
@@ -769,6 +840,7 @@ async function asDo(a) {
   return '';
 }
 function asPrompt() {
+  AS.past = pastOffer(); // the person's own foods, by key; asDo reads the same list back
   const tk = today(),
     d = S.days[tk] || newDay(tk),
     t = totals(d),
@@ -814,6 +886,7 @@ function asPrompt() {
   return [
     'assistant_turn',
     {
+      ...(AS.past.text ? { past: AS.past.text } : {}),
       p0: FEATURES.gym
         ? `- {"do":"book_class","class": class name,"date":"YYYY-MM-DD","time":"HH:MM" optional} | {"do":"cancel_class","class","date"}: classes at their gym, from the timetable below.\n`
         : '',
@@ -913,8 +986,12 @@ function voEnd() {
   if (!a || !a.ov) return;
   AS = null;
   clearTimeout(a.timer);
+  clearTimeout(a.ring);
   clearTimeout(a.bye);
-  if (a.listening && AI.dict) AI.dict.stop().catch(() => {});
+  if (a.listening && AI.dict) {
+    a.stopping = true;
+    AI.dict.stop().catch(() => {});
+  }
   try {
     if (TTS) TTS.stop();
     else if (synthOk()) speechSynthesis.cancel();
@@ -994,7 +1071,8 @@ async function voAfter(say, notes, snap) {
   }
   await asSpeak([say].concat(bad).join(' '));
   if (!AS) return;
-  if (AS.voice && AI.dict && !AS.listening && !AS.busy && (AS.pend || /\?\s*$/.test(say))) asListen(true);
+  // the microphone opens again by itself only when Ember AI asked a question it needs answered; a card has its own buttons
+  if (AS.voice && AI.dict && !AS.listening && !AS.busy && !AS.pend && /\?\s*$/.test(say)) asListen(true);
 }
 function renderVo() {
   const out = $('#voOut');
@@ -1055,7 +1133,9 @@ function voStatus() {
   if (st.dataset.now === now) return;
   st.dataset.now = now;
   st.innerHTML =
-    (AS.listening ? `<span class="vo-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : '') + now;
+    (AS.listening ? `<span class="vo-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : '') +
+    now +
+    (AS.listening ? `<span class="vo-done">Tap to finish</span>` : '');
 }
 /* the talk button that sits above the tab bar */
 function asFab() {

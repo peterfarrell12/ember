@@ -977,7 +977,39 @@ const asItems = raw =>
         ? [raw]
         : [];
 async function aiParseText(text) {
-  return AI.sample.json(['parse_text', { text: text.slice(0, 2000) }], { modelTier: 'default', cache: false });
+  const po = pastOffer();
+  return pastMark(
+    await AI.sample.json(['parse_text', { text: text.slice(0, 2000), ...(po.text ? { past: po.text } : {}) }], {
+      modelTier: 'default',
+      cache: false,
+    }),
+    po.list,
+  );
+}
+/* The person's own foods, offered to Ember AI by key so that "four eggs" is the egg they always log
+   (voicelog.js). Only the food itself goes: its name, brand, figures, portions and usual amount. */
+function pastOffer() {
+  const list = pastFoods(P.rec);
+  return {
+    list,
+    text: pastLines(list, f => {
+      try {
+        const a = defAmount(f);
+        return a.g > 0 ? a.label : '';
+      } catch (e) {
+        return '';
+      }
+    }),
+  };
+}
+/* the items Ember AI said are one of the person's own foods carry that food, for matchItem */
+function pastMark(raw, list) {
+  const items = asItems(raw);
+  for (const it of items) {
+    const f = it && typeof it === 'object' ? pastPick(it, list) : null;
+    if (f) it._past = f;
+  }
+  return items;
 }
 async function aiParsePhoto(files, note) {
   const imgs = await prepImages(files);
@@ -1221,6 +1253,8 @@ function matchItem(it) {
       src: 'LB',
     };
   }
+  // one of the person's own foods, when Ember AI named it by its key (voicelog.js)
+  if (!pick && it._past) pick = it._past;
   if (!pick && q) {
     const r = searchAll(q, 24);
     if (it.brand && r.mine.length) pick = r.mine[0].food;

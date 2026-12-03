@@ -13446,3 +13446,45 @@ body.cs-on {
   opacity: 0.35;
   cursor: default;
 }
+/* listening is about to end by itself after a long quiet: a ring closes in on the microphone, so it never surprises */
+.mic.on.ending {
+  position: relative;
+  animation: none;
+}
+.mic.on.ending::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--ember);
+  animation: micEnd 1.5s linear forwards;
+  pointer-events: none;
+}
+@keyframes micEnd {
+  from {
+    transform: scale(1.3);
+    opacity: 0.2;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic.on.ending::after {
+    animation: none;
+  }
+}
+.vo-done {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 0;
+}
+.mic.as-mic {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
