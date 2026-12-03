@@ -122,10 +122,11 @@ function bellItems() {
   BELL.items = bellSort(out, tk);
   return BELL.items;
 }
-// Sample clients' items are listed, marked Sample, but never counted: a new coach starts at nought
+// With an account, Sample clients' items are listed, marked Sample, but never counted: a new coach starts at
+// nought. On a device alone (the browser tests) the Sample clients are all there is, so they count.
 const bellCount = () =>
   bellUnread(
-    bellItems().filter(i => !(i.c && i.c.kind === 'sample')),
+    bellItems().filter(i => !(coachingOn() && i.c && i.c.kind === 'sample')),
     (CO.bell || {}).seen,
   ).length;
 
