@@ -1,6 +1,10 @@
 /* ---------- food database ---------- */
 const DB = {
   gen: null,
+  core: [],
+  CL: [],
+  coreRows: new Map(),
+  coreNames: null,
   br: null,
   more: null,
   L: {},
@@ -22,6 +26,7 @@ const norm = s =>
 const DBwait = {};
 function loadDB(which) {
   if (DBwait[which]) return DBwait[which];
+  if (which === 'br') sharedSync();
   DB.st[which] = 'loading';
   /* The everyday list is two lists joined: USDA, then the UK government's food tables (rashers, chips, a pint of
      stout, under the names and with the figures people here know). If the UK list fails to load, USDA alone still works. */
@@ -31,15 +36,25 @@ function loadDB(which) {
           .then(r => (r.ok ? r.json() : []))
           .catch(() => [])
       : Promise.resolve([]);
+  /* The core ingredients (web/data/core-foods.txt): the foods people cook with, under plain names, each with its
+     raw and cooked forms. Its figures are rows of the two lists above; without it search works as it did. */
+  const core =
+    which === 'gen' && FILES.core
+      ? fetch(FILES.core)
+          .then(r => (r.ok ? r.json() : []))
+          .catch(() => [])
+      : Promise.resolve([]);
   return (DBwait[which] = Promise.all([
     fetch(FILES[which]).then(r => {
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
     }),
     uk,
+    core,
   ])
-    .then(([list, extra]) => {
+    .then(([list, extra, coreList]) => {
       const rows = list.concat(extra);
+      if (which === 'gen') setCore(coreList);
       DB[which] = rows;
       DB.L[which] = which === 'gen' ? rows.map(r => norm(r[0])) : rows.map(r => norm(r[0] + ' ' + r[1]));
       if (which !== 'gen') DB.off[which] = new Set(rows.map((r, i) => (labelOff(r) ? i : -1)).filter(i => i >= 0));
@@ -67,6 +82,7 @@ const SRC = {
     "The maker's figures as Ember AI remembers them. Not in the product database, so check the pack",
   ],
   LB: ['Label', 'l', 'Read from the packaging or ticket in your photo'],
+  UB: ['Shared', 'e', 'Typed from the pack by another Ember user. Ember has not checked it: compare it with the pack'],
   WB: ['Web', 'e', "From the maker's or a shop's website, found by a web search. Check it against the pack"],
   DR: ['Standard', 'l', 'Worked out from standard values for milk and sugar'],
   Q: ['Quick add', '', 'Entered by hand'],
@@ -389,7 +405,174 @@ function searchSet(which, toks, raw, limit) {
     out.push([s, i]);
   }
   out.sort((a, b) => b[0] - a[0]);
-  return out.slice(0, limit).map(([s, i]) => ({ s, food: which === 'gen' ? genFood(i) : brFood(which, i) }));
+  return out
+    .slice(0, limit)
+    .map(([s, i]) => (which === 'gen' ? { s, food: genFood(i), row: rows[i][0] } : { s, food: brFood(which, i) }));
+}
+/* ---------- core ingredients ---------- */
+const CORE_GROUPS = [
+  ['meat', 'Meat and poultry'],
+  ['fish', 'Fish'],
+  ['egg', 'Eggs and dairy'],
+  ['veg', 'Vegetables and herbs'],
+  ['potato', 'Potatoes'],
+  ['grain', 'Rice and grains'],
+  ['pasta', 'Pasta and noodles'],
+  ['bread', 'Bread and flour'],
+  ['pulse', 'Beans and pulses'],
+  ['fruit', 'Fruit'],
+  ['nut', 'Nuts and seeds'],
+  ['oil', 'Oils and basics'],
+];
+const coreSlug = name => norm(name).trim().replace(/ /g, '-');
+function setCore(list) {
+  DB.core = Array.isArray(list) ? list : [];
+  // what each core food is found by: its name, the other words for it, and the labels of its forms
+  DB.CL = DB.core.map(c => ({
+    name: norm(c[0]),
+    also: c[2].map(a => norm(a)),
+    forms: c[3].map(f => norm(f[0])),
+  }));
+  DB.coreNames = null;
+  DB.coreRows = new Map();
+  DB.core.forEach((c, ci) => c[3].forEach(f => DB.coreRows.set(f[2], ci)));
+  VOCAB = null;
+}
+const isRawForm = label => /^(raw|dry|dried)\b|, raw$/i.test(label);
+/* The form a core food opens on: the one used last time on this device, else Raw where a recipe is being
+   built (a recipe is weighed before cooking), else the one the list marks. */
+function coreFormAt(ci, rawFirst) {
+  const c = DB.core[ci],
+    last = (LS.get('ember:coreForm') || {})[coreSlug(c[0])];
+  let fi = last ? c[3].findIndex(f => f[0] === last) : -1;
+  if (fi < 0 && rawFirst) fi = c[3].findIndex(f => isRawForm(f[0]));
+  if (fi < 0) fi = c[3].findIndex(f => f[1]);
+  return Math.max(0, fi);
+}
+function coreFood(ci, fi) {
+  const c = DB.core[ci],
+    f = c[3][fi];
+  return {
+    id: 'k' + coreSlug(c[0]) + '.' + fi,
+    n: c[0] + (c[3].length > 1 && f[0] ? ', ' + f[0][0].toLowerCase() + f[0].slice(1) : ''),
+    b: '',
+    k: f[4],
+    p: f[5],
+    c: f[6],
+    f: f[7],
+    fi: f[8],
+    su: f[9],
+    sf: f[10],
+    na: f[11],
+    ports: f[12],
+    src: f[3],
+    ...(f[13] ? { mi: f[13] } : {}),
+    core: ci,
+    form: fi,
+  };
+}
+/* Words that ask for a form and not a food: "basmati rice uncooked", "tinned chickpeas", "chicken breast cooked". */
+const FORM_WORDS = {
+  raw: ['raw', 'dry', 'dried'],
+  uncooked: ['raw', 'dry', 'dried'],
+  dry: ['dry', 'dried', 'raw'],
+  dried: ['dried', 'dry', 'raw'],
+  cooked: ['cooked', 'boiled', 'grilled', 'baked', 'roasted', 'stewed', 'browned', 'steamed', 'heated', 'braised'],
+  tinned: ['tinned'],
+  canned: ['tinned'],
+  tin: ['tinned'],
+  toast: ['toasted'],
+  toasted: ['toasted'],
+  mashed: ['mashed'],
+  mash: ['mashed'],
+  roast: ['roasted'],
+  fried: ['fried', 'browned'],
+};
+/* Core foods a search finds, best first. Every word typed has to be found in the food's name, in the other
+   words for it, or in the label of one of its forms; a word found only in a form's label chooses that form.
+   opts.rawFirst: a recipe is being built. opts.forms: return every form of each food found (for matching a
+   described meal, where the calories said choose between raw and cooked). */
+function searchCore(toks, raw, limit, opts = {}) {
+  const out = [];
+  // a word counts where it starts a word of the name; a word typed in full counts for more than its first letters
+  const hit = (hay, w) => {
+    const at = hay.indexOf(w);
+    if (at < 0) return 0;
+    return /^(e?s)?( |$)/.test(hay.slice(at + w.length)) ? 2 : 1; // whole, or its plural
+  };
+  for (let ci = 0; ci < DB.CL.length; ci++) {
+    const L = DB.CL[ci];
+    let s = 0,
+      want = -1,
+      ok = true,
+      inName = 0,
+      found = 0;
+    for (let i = 0; i < toks.length && ok; i++) {
+      // only the word as typed (less its plural): the American words in SYN are for the USDA rows
+      const w = toks[i][0],
+        formWord = FORM_WORDS[w.trim()];
+      let best = -1;
+      const n = hit(L.name, w);
+      if (n) {
+        best = n === 2 ? (L.name.indexOf(w) === 0 ? (i === 0 ? 36 : 28) : 22) : 12; // the start of a longer word counts least
+        inName++;
+        found++;
+      } else {
+        const a = Math.max(0, ...L.also.map(x => hit(x, w)));
+        if (a) {
+          best = a === 2 ? 10 : 4;
+          found++;
+        }
+      }
+      // a form word: "uncooked", "boiled", "tinned"
+      const fi = L.forms.findIndex(f => (formWord || [w.trim()]).some(x => f.indexOf(' ' + x) >= 0));
+      if (fi >= 0 && (best < 0 || formWord)) {
+        if (want < 0) want = fi;
+        if (best < 0) best = 6;
+      }
+      if (best < 0) ok = false;
+      s += best;
+    }
+    if (!ok || !found) continue; // a form word alone ("toasted") names no food
+    const tier = L.name.trim() === raw ? 3 : L.also.some(x => x.trim() === raw) ? 2 : inName ? 1 : 0;
+    // foods found by another word for them keep the order of the list, which puts the commonest first
+    s = tier * 1000 + (tier === 2 ? -ci * 0.5 : s + (inName === toks.length ? 40 : 0) - ci * 0.02);
+    out.push([s, ci, want, tier]);
+  }
+  out.sort((a, b) => b[0] - a[0]);
+  // "eggs" should not bring aubergine (eggplant) along: a food found only by the start of another word for it
+  // is left out when the search has found foods by name
+  const named = out.some(x => x[3] > 0);
+  const res = [];
+  for (const [s, ci, want, tier] of out.slice(0, limit)) {
+    if (named && tier === 0) continue;
+    if (opts.forms && want < 0) DB.core[ci][3].forEach((_, fi) => res.push({ s, tier, food: coreFood(ci, fi) }));
+    else res.push({ s, tier, asked: want >= 0, food: coreFood(ci, want >= 0 ? want : coreFormAt(ci, opts.rawFirst)) });
+  }
+  return res;
+}
+/* The same core food in another of its forms, for the Raw / Cooked switch on the food sheet. */
+function coreForms(food) {
+  const c = food && food.core != null ? DB.core[food.core] : null;
+  return c && c[3].length > 1 ? c[3].map((f, fi) => ({ label: f[0], fi, on: fi === food.form })) : [];
+}
+/* A food remembered by its name ("Basmati rice, raw"): which core food and form it is, so it keeps its switch. */
+function coreOf(name) {
+  if (!DB.core.length) return {};
+  if (!DB.coreNames) {
+    DB.coreNames = new Map();
+    DB.core.forEach((c, ci) => c[3].forEach((_, fi) => DB.coreNames.set(coreFood(ci, fi).n, { core: ci, form: fi })));
+  }
+  return DB.coreNames.get(name) || {};
+}
+function coreRemember(food) {
+  if (!food || food.core == null || !DB.core[food.core]) return;
+  const c = DB.core[food.core],
+    m = LS.get('ember:coreForm') || {},
+    keys = Object.keys(m);
+  if (keys.length >= 200) delete m[keys[0]];
+  m[coreSlug(c[0])] = c[3][food.form][0];
+  LS.set('ember:coreForm', m);
 }
 /* Everyday words mapped to the entry most people mean, shown first in results. */
 const STAPLE = {
@@ -622,14 +805,36 @@ function searchMine(toks, raw) {
   }
   return out.sort((a, b) => b.s - a.s);
 }
-function searchAll(q, n = 14) {
-  const toks = tokens(q);
+function searchAll(q, n = 14, opts = {}) {
+  let toks = tokens(q);
   if (!toks.length) return { mine: [], gen: [], br: [] };
-  const raw = norm(q).trim();
+  let raw = norm(q).trim();
+  const mine = searchMine(toks, raw).slice(0, 6);
+  // a product this person saved themselves is listed once, as theirs
+  const own = new Set(mine.map(x => stripCode(x.food.code)).filter(Boolean));
   const br = searchSet('br', toks, raw, n)
     .concat(searchSet('more', toks, raw, n))
+    .concat(searchShared(toks, raw, n).filter(x => !own.has(x.food.code)))
     .sort((a, b) => b.s - a.s)
     .slice(0, n);
+  let gen = searchGen(toks, raw, n, opts),
+    meant = '';
+  /* A slip of the thumb ("chiken breast", "brocoli") is forgiven whenever the everyday foods have nothing for
+     the words as typed, whatever a product happens to be called. Branded results stay as typed. */
+  if (!gen.length && !mine.length && !opts.exact) {
+    const fix = respell(q);
+    if (fix) {
+      const g2 = searchGen(tokens(fix), fix, n, opts);
+      if (g2.length) {
+        gen = g2;
+        meant = fix;
+      }
+    }
+  }
+  return { mine, gen, br, ...(meant ? { meant } : {}) };
+}
+/* The everyday foods for a search: core ingredients first, then the UK tables and USDA. */
+function searchGen(toks, raw, n, opts) {
   let gq = raw;
   for (const [re, to] of PHRASE) gq = gq.replace(re, to);
   if (/\btoast\b/.test(gq) && !/french|melba/.test(gq)) gq = gq.replace(/\btoast\b/, 'bread toasted');
@@ -657,18 +862,142 @@ function searchAll(q, n = 14) {
     );
     gen = top.concat(gen.filter(x => !seen.has(x.food.id))).slice(0, n);
   }
-  return { mine: searchMine(toks, raw).slice(0, 6), gen, br };
+  if (!DB.core.length) return gen;
+  const core = searchCore(toks, raw, opts.forms ? 4 : Math.min(8, n), opts);
+  if (!core.length) return gen;
+  /* One row per food: a row of the UK tables or USDA that is a form of a core food shown above is folded
+     into it. The rest follow, so nothing that was findable is lost. */
+  const shown = new Set(core.map(x => x.food.core)),
+    rest = gen.filter(x => !shown.has(DB.coreRows.get(x.row)));
+  if (opts.forms) {
+    // matching a described meal: the core forms stand level with the best everyday row, and the calories said decide
+    const top = rest.length ? rest[0].s : 100;
+    // a food found by its own name stands above one that only has the word in it (butter, not spreadable butter),
+    // unless the words also named one of its forms ("scrambled eggs" is the egg, scrambled)
+    return core.map(x => ({ ...x, s: top + 1 - (x.asked ? 0 : 30 * (core[0].tier - x.tier)) })).concat(rest);
+  }
+  const lead = (rest.length ? rest[0].s : 100) + 60;
+  return core
+    .map((x, i) => ({ ...x, s: lead + core.length - i }))
+    .concat(rest)
+    .slice(0, Math.max(n, core.length));
 }
 const stripCode = c =>
   String(c || '')
     .replace(/\D/g, '')
     .replace(/^0+/, '');
+/* ---------- the shared product database, kept on the device ----------
+   Products people scanned that the lists shipped with the app did not have: found on Open Food Facts by the
+   server, or typed from the label by whoever scanned them first. The app keeps a copy (the newest 3,000) and
+   searches it here, so what a person types never goes to the server. A row:
+   [barcode, name, brand, kcal, protein, carbohydrate, fat, fibre, sugars, saturates, salt, serving g, pack g, typed by a person]. */
+const SHARED = { rows: null, L: null, busy: false };
+function sharedRows() {
+  if (!SHARED.rows) {
+    SHARED.rows = LS.get('ember:shared') || [];
+    SHARED.L = SHARED.rows.map(r => norm(r[1] + ' ' + r[2]));
+  }
+  return SHARED.rows;
+}
+function sharedFood(r) {
+  const ports = [];
+  if (r[11] > 0) ports.push(['1 serving', r[11]]);
+  if (r[12] > 0 && r[12] !== r[11] && r[12] <= 1000) ports.push(['1 pack', r[12]]);
+  return {
+    id: 'o' + r[0],
+    n: calm(r[1]),
+    b: calm(r[2]),
+    k: r1(r[3]),
+    p: r1(r[4]),
+    c: r1(r[5]),
+    f: r1(r[6]),
+    fi: r[7] == null ? 0 : r1(r[7]),
+    su: r[8] == null ? null : r1(r[8]),
+    sf: r[9] == null ? null : r1(r[9]),
+    na: r[10] == null ? null : r0(r[10] * 400),
+    ports,
+    src: r[13] ? 'UB' : 'B',
+    code: r[0],
+  };
+}
+const sharedRow = p => [
+  stripCode(p.barcode),
+  String(p.name || ''),
+  String(p.brand || ''),
+  p.kcal,
+  p.p,
+  p.c,
+  p.f,
+  p.fi ?? null,
+  p.su ?? null,
+  p.sf ?? null,
+  p.salt ?? null,
+  p.serving_g || 0,
+  p.pack_g || 0,
+  p.source === 'user' ? 1 : 0,
+];
+function sharedKeep(list) {
+  const by = new Map(sharedRows().map(r => [r[0], r]));
+  for (const p of list) {
+    const r = sharedRow(p);
+    if (!r[0] || !r[1] || !(r[3] >= 0)) continue;
+    by.delete(r[0]);
+    by.set(r[0], r); // the newest last
+  }
+  SHARED.rows = [...by.values()].slice(-3000);
+  SHARED.L = SHARED.rows.map(r => norm(r[1] + ' ' + r[2]));
+  LS.set('ember:shared', SHARED.rows);
+}
+/* Bring the copy up to date: at most twice a day, and only with an account. */
+async function sharedSync(force) {
+  if (!Store.durable || SHARED.busy) return;
+  const at = LS.get('ember:sharedAt') || { asked: 0, since: '' };
+  if (!force && Date.now() - at.asked < 12 * 3600e3) return;
+  SHARED.busy = true;
+  try {
+    let since = at.since || '';
+    for (let page = 0; page < 6; page++) {
+      const out = await productsSince(productAccess, since);
+      if (!out) break;
+      if (out.products.length) {
+        sharedKeep(out.products);
+        since = out.products[out.products.length - 1].at || since;
+      }
+      LS.set('ember:sharedAt', { asked: Date.now(), since });
+      if (!out.more) break;
+    }
+  } finally {
+    SHARED.busy = false;
+  }
+}
+function searchShared(toks, raw, limit) {
+  const rows = sharedRows(),
+    out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const s = scoreName(SHARED.L[i], toks, raw);
+    if (s >= 0) out.push({ s: s + (rows[i][2] ? 0 : -6) - (rows[i][13] ? 10 : 0), food: sharedFood(rows[i]) });
+  }
+  return out.sort((a, b) => b.s - a.s).slice(0, limit);
+}
+/* A product just saved from its label with a barcode: offered to the shared database, so the next person who
+   scans it has it. Only the product goes (shareable() in product-server.js), never who added it. */
+async function shareFood(rec) {
+  const add = Store.durable && shareable(rec);
+  // a product the app's own lists already have is not offered: a person's copy must never stand in for it
+  if (!add || (await bundledCode(add.barcode).catch(() => null))) return;
+  const done = await shareProduct(productAccess, rec);
+  if (done === 'added') sharedKeep([{ ...shareable(rec), source: 'user' }]);
+}
 async function findBarcode(code) {
   const key = stripCode(code);
   if (!key) return null;
   for (const c of Object.values(S.foods)) if (c.code && stripCode(c.code) === key) return customFood(c);
   const seen = (LS.get('ember:barcodes') || {})[key]; // found online before, on this device: no need to ask again
   if (seen) return seen;
+  return (await bundledCode(key)) || sharedCode(key);
+}
+/* A barcode in the lists shipped with the app. */
+async function bundledCode(key) {
   await loadDB('br');
   if (DB.br && !DB.codes) {
     DB.codes = new Map();
@@ -682,6 +1011,11 @@ async function findBarcode(code) {
   }
   if (DB.codesMore && DB.codesMore.has(key)) return brFood('more', DB.codesMore.get(key));
   return null;
+}
+/* A barcode in this device's copy of the shared products. */
+function sharedCode(key) {
+  const kept = sharedRows().find(r => r[0] === key);
+  return kept ? sharedFood(kept) : null;
 }
 
 /* A barcode that is in none of the lists: ask the server, which checks the products it has saved and then
@@ -708,7 +1042,7 @@ async function findBarcodeOnline(code) {
     sf: r.sf == null ? null : r1(r.sf),
     na: r.salt == null ? null : r0(r.salt * 400),
     ports,
-    src: 'B',
+    src: r.source === 'user' ? 'UB' : 'B',
     code: key,
   };
   const seen = LS.get('ember:barcodes') || {};
@@ -792,6 +1126,7 @@ function whenWords(t) {
   return day + ' at ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 function remember(food, qty, unit, meal, sv) {
+  coreRemember(food);
   const key = (food.n + '|' + (food.b || '')).toLowerCase();
   const old = P.rec.find(r => (r.n + '|' + (r.b || '')).toLowerCase() === key),
     ms = { ...((old && old.ms) || {}) };
@@ -841,6 +1176,10 @@ function vocab() {
   if (VOCAB || !DB.L.gen) return VOCAB;
   VOCAB = new Map();
   for (const hay of DB.L.gen) for (const w of hay.split(' ')) if (w.length >= 4) VOCAB.set(w, (VOCAB.get(w) || 0) + 1);
+  // the core ingredients' own words count heavily: they are what most people mean
+  for (const L of DB.CL)
+    for (const hay of [L.name].concat(L.also))
+      for (const w of hay.split(' ')) if (w.length >= 4) VOCAB.set(w, (VOCAB.get(w) || 0) + 40);
   return VOCAB;
 }
 function oneAway(a, b) {
@@ -1222,7 +1561,7 @@ function matchItem(it) {
     };
   }
   if (!pick && q) {
-    const r = searchAll(q, 24);
+    const r = searchAll(q, 24, { forms: true, exact: true });
     if (it.brand && r.mine.length) pick = r.mine[0].food;
     const bf = !pick && it.brand ? brandFind(it.brand, it.name || '', est) : null;
     const strict = cands => {
@@ -1243,13 +1582,13 @@ function matchItem(it) {
         if (bf.cov >= 0.6) pick = bf.food;
       }
       if (!pick && !it.known) {
-        const g = searchAll(it.name || '', 12);
+        const g = searchAll(it.name || '', 12, { forms: true, exact: true });
         generic = strict(g.mine.concat(g.gen));
       }
     } else if (!pick) {
       let cands = r.mine.concat(it.brand ? r.br.concat(r.gen) : r.gen.concat(r.br.map(x => ({ ...x, s: x.s - 25 }))));
       if (!cands.length && it.brand) {
-        const r2 = searchAll(it.name, 8);
+        const r2 = searchAll(it.name, 8, { forms: true, exact: true });
         cands = r2.mine.concat(r2.gen, r2.br);
       }
       pick = strict(cands);

@@ -103,6 +103,9 @@ declare global {
   const browserDictation: typeof m7.browserDictation;
   const startScanner: typeof m8.startScanner;
   const lookupBarcode: typeof m9.lookupBarcode;
+  const shareable: typeof m9.shareable;
+  const shareProduct: typeof m9.shareProduct;
+  const productsSince: typeof m9.productsSince;
   const describeError: typeof m10.describeError;
   const reportErrors: typeof m10.reportErrors;
   const isNative: typeof m11.isNative;

@@ -771,6 +771,7 @@ function openFood(food, opts = {}) {
   const isFav = !!(lastUse(food) || {}).fav;
   openSheet(`${sh(food.n, `<button class="icon-btn fav" id="fdFav" data-act="fdFav" aria-pressed="${isFav}" aria-label="Favourite">${ic('star', isFav ? 'fill' : '')}</button>`)}<div class="sheet-b">
     <div class="row small muted">${srcBadge(food.src)}<span>${esc([food.b, (SRC[food.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}${webSource(food)}</span></div>
+    ${fdFormsHtml(food, opts)}
     <div class="amt"><label class="f">Serving size<input class="inp" id="fdQty" inputmode="decimal" value="${qty}" data-on="fd"></label>
       <label class="f">Unit<select class="inp" id="fdUnit" data-on="fdUnit">${units.map((u, i) => (u.alt ? '' : opt(u, i))).join('')}${grp('Weighed before cooking', 'raw')}${grp('Convert from', 'conv')}</select></label></div>
     <div class="amt"><div class="f"><label for="fdSv">Number of servings</label><div class="stp"><button data-act="fdStep" data-d="-1" aria-label="Fewer servings">${ic('minus')}</button><input class="inp" id="fdSv" inputmode="decimal" value="${sv}" data-on="fdSv"><button data-act="fdStep" data-d="1" aria-label="More servings">${ic('plus')}</button></div></div>
@@ -786,6 +787,24 @@ function openFood(food, opts = {}) {
   };
   fdUpdate();
 }
+/* Raw or cooked: a core ingredient's other forms, one tap away. Each form's figures are its own row of the
+   UK tables or USDA, so switching changes the figures and never works one out from the other. */
+function fdFormsHtml(food, opts) {
+  const fs = opts.edit ? [] : coreForms(food);
+  if (!fs.length) return '';
+  return `<div class="stack" id="fdForms" style="gap:6px"><span class="tiny muted">How it was when you weighed it</span><div class="chips">${fs
+    .map(
+      f => `<button class="chipb" data-act="fdForm" data-fi="${f.fi}" aria-pressed="${f.on}">${esc(f.label)}</button>`,
+    )
+    .join('')}</div></div>`;
+}
+A.fdForm = ({ fi }) => {
+  const was = FD;
+  if (!was || was.food.core == null || +fi === was.food.form) return;
+  const food = coreFood(was.food.core, +fi);
+  closeSheet();
+  openFood(food, { meal: was.meal, pick: was.pick, depth: was.depth, via: was.via });
+};
 const fdGrams = () => r1(FD.qty * FD.units[FD.ui].g * FD.sv);
 /* The star on a food: favourites head the Add sheet and are never dropped from the remembered foods. */
 A.fdFav = () => {
@@ -1422,6 +1441,7 @@ A.reDel = ({ i }) => {
 A.reAdd = () =>
   openAdd({
     title: 'Add an ingredient',
+    raw: true,
     pick: (food, g) => {
       RE.items.push(portion(food, g));
       renderRecipe();
@@ -1516,7 +1536,7 @@ function openFoodForm(c) {
       c.liq ? 'ml' : 'g',
     )}</div>
     <div class="grid2"><label class="f">One serving is called<input class="inp" id="cfSvN" value="${esc(v('svn'))}" placeholder="1 bar, 1 slice, 1 scoop" autocomplete="off"></label><label class="f">and weighs, g or ml<input class="inp" id="cfSv" inputmode="decimal" value="${v('svg')}"></label></div>
-    <div class="grid2"><label class="f">Whole pack, g or ml, optional<input class="inp" id="cfPk" inputmode="decimal" value="${v('pkg')}"></label><label class="f">Barcode, optional<input class="inp" id="cfCode" inputmode="numeric" value="${esc(v('code'))}"></label></div>
+    <div class="grid2"><label class="f">Whole pack, g or ml, optional<input class="inp" id="cfPk" inputmode="decimal" value="${v('pkg')}"></label><label class="f">Barcode, optional<input class="inp" id="cfCode" inputmode="numeric" value="${esc(v('code'))}"></label></div>${Store.durable ? `<p class="tiny muted" id="cfShare">With a barcode, this product is shared so the next person who scans it has it. Only the product is shared, never your name or what you ate.</p>` : ''}
     <p class="small muted">The serving and the pack become units you can pick when logging, next to g, kg and oz.</p>
   </div><div class="sheet-f">${c.id ? `<button class="btn ghost" style="width:auto" data-act="delFood" aria-label="Delete food">${ic('trash')}</button>` : ''}<button class="btn" data-act="saveFood">Save food</button></div>`,
     true,
@@ -1627,6 +1647,7 @@ A.saveFood = () => {
   };
   S.foods[id] = rec;
   Store.put('foods', id, rec);
+  shareFood(rec); // with a barcode, the product (never who saved it) joins the shared database
   const fresh = !CF.id;
   closeSheet();
   toast('Food saved');

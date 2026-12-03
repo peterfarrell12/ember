@@ -2,7 +2,15 @@
 // products and Open Food Facts. No network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHandler, fromOpenFoodFacts, cleanCode, OFF_AGENT } from '../functions/product/handler.js';
+import {
+  createHandler,
+  fromOpenFoodFacts,
+  fromLabel,
+  cleanCode,
+  OFF_AGENT,
+  ADDS_A_DAY,
+  LIST_MAX,
+} from '../functions/product/handler.js';
 
 const snickers = {
   code: '5000159461122',
@@ -40,6 +48,7 @@ const expected = {
 function setup(over = {}) {
   const rows = new Map();
   const calls = [];
+  const adds = {};
   let today = over.today || '2026-11-19T12:00:00Z';
   const handle = createHandler({
     whoIs: async t => (t === 'good' ? { id: 'u1' } : null),
@@ -47,6 +56,13 @@ function setup(over = {}) {
     products: {
       byBarcode: async c => rows.get(c) || null,
       put: async p => void rows.set(p.barcode, { ...p, checked_at: today }),
+      since: async (from, limit) =>
+        [...rows.values()]
+          .filter(r => r.found && new Date(r.checked_at) > new Date(from))
+          .sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))
+          .slice(0, limit)
+          .map(({ checked_at, found, ...r }) => ({ ...r, at: checked_at })),
+      addsToday: async id => (adds[id] = (adds[id] || 0) + 1),
     },
     fetch: async (url, init) => {
       calls.push({ url, init });
@@ -111,7 +127,7 @@ test('a signed-out request is refused, and so is anything that is not a barcode'
 test('the first scan asks Open Food Facts, identifying the app; the second is answered from the saved copy', async () => {
   const { handle, calls, rows } = setup();
   const first = await scan(handle);
-  assert.deepEqual(first.body, { ...expected, barcode: '5000159461122' });
+  assert.deepEqual(first.body, { ...expected, source: 'openfoodfacts', barcode: '5000159461122' });
   assert.match(calls[0].url, /^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\/5000159461122\?fields=/);
   assert.equal(calls[0].init.headers['User-Agent'], OFF_AGENT);
   assert.equal(rows.get('5000159461122').found, true);
@@ -141,4 +157,115 @@ test('when Open Food Facts is busy or unreachable the app is told to try again a
     assert.deepEqual([r.status, r.body.error.code], [502, 'upstream_error']);
     assert.equal(rows.size, 0);
   }
+});
+
+const label = {
+  barcode: '5391234567890',
+  name: '  Castlerea  Granola ',
+  brand: 'Local',
+  kcal: 452,
+  p: 10.2,
+  c: 60,
+  f: 17.5,
+  salt: 0.3,
+};
+const addIt = (h, add = label) => h({ token: 'good', body: { add } });
+
+test('a product typed from its label is cleaned, and one whose figures cannot be right is refused', () => {
+  const p = fromLabel(label);
+  assert.equal(p.name, 'Castlerea Granola');
+  assert.equal(p.kcal, 452);
+  assert.equal(p.salt, 0.3);
+  assert.equal(p.su, null);
+  assert.equal(fromLabel({ ...label, name: '' }), null);
+  assert.equal(fromLabel({ ...label, f: undefined }), null);
+  assert.equal(fromLabel({ ...label, kcal: 45 }), null, 'calories far below the macros');
+  assert.equal(fromLabel({ ...label, kcal: 1200 }), null);
+  assert.equal(fromLabel({ ...label, p: 60, c: 60 }), null);
+});
+
+test("a product nobody knew is kept for the next scan, as a person's entry and without who added it", async () => {
+  const { handle, rows, calls } = setup();
+  const out = await addIt(handle);
+  assert.deepEqual(out.body, { saved: 'added', barcode: '5391234567890' });
+  const row = rows.get('5391234567890');
+  assert.equal(row.source, 'user');
+  assert.ok(!JSON.stringify(row).includes('u1'), 'no person on the product');
+  const next = await scan(handle, '5391234567890');
+  assert.equal(next.body.found, true);
+  assert.equal(next.body.source, 'user');
+  assert.equal(next.body.name, 'Castlerea Granola');
+  assert.equal(calls.length, 0, 'answered from the saved copy');
+});
+
+test('an added product never replaces one already known, and a bad label or barcode is refused', async () => {
+  const { handle, rows } = setup();
+  await scan(handle);
+  const out = await addIt(handle, { ...label, barcode: '5000159461122' });
+  assert.equal(out.body.saved, 'kept');
+  assert.equal(rows.get('5000159461122').name, 'Snickers');
+  assert.equal((await addIt(handle, { ...label, kcal: 45 })).body.error.code, 'bad_label');
+  assert.equal((await addIt(handle, { ...label, barcode: 'abc' })).status, 400);
+  assert.equal((await handle({ token: '', body: { add: label } })).status, 401);
+});
+
+test('one person can add only so many products in a day', async () => {
+  const { handle, rows } = setup();
+  for (let i = 0; i < ADDS_A_DAY; i++)
+    assert.equal((await addIt(handle, { ...label, barcode: String(50000000 + i) })).status, 200);
+  const over = await addIt(handle, { ...label, barcode: '59999999' });
+  assert.equal(over.status, 429);
+  assert.equal(rows.has('59999999'), false);
+});
+
+test("a person's entry is checked against Open Food Facts after a month, which takes over if it has the product", async () => {
+  const { handle, rows, calls, setToday } = setup();
+  await addIt(handle, { ...label, barcode: '5000159461122' });
+  setToday('2026-12-10T12:00:00Z');
+  assert.equal((await scan(handle)).body.source, 'user');
+  assert.equal(calls.length, 0, 'not asked within the month');
+  setToday('2026-12-25T12:00:00Z');
+  const later = await scan(handle);
+  assert.equal(calls.length, 1);
+  assert.equal(later.body.name, 'Snickers');
+  assert.equal(rows.get('5000159461122').source, 'openfoodfacts');
+});
+
+test("a person's entry Open Food Facts still does not have is kept, and not asked about for another month", async () => {
+  const { handle, rows, calls, setToday } = setup({ off: { status: 0 } });
+  await addIt(handle);
+  setToday('2026-12-25T12:00:00Z');
+  const out = await scan(handle, '5391234567890');
+  assert.equal(out.body.name, 'Castlerea Granola');
+  assert.equal(rows.get('5391234567890').source, 'user');
+  await scan(handle, '5391234567890');
+  assert.equal(calls.length, 1);
+});
+
+test("a person's entry is still answered when Open Food Facts cannot be reached", async () => {
+  const { handle, setToday } = setup({ fetch: async () => new Response('busy', { status: 503 }) });
+  await addIt(handle);
+  setToday('2026-12-25T12:00:00Z');
+  assert.equal((await scan(handle, '5391234567890')).body.name, 'Castlerea Granola');
+});
+
+test('the products changed since a time are listed for the device copy, found ones only, a page at a time', async () => {
+  const { handle, setToday } = setup({ off: { status: 0 } });
+  await scan(handle, '50000001');
+  await addIt(handle);
+  setToday('2026-11-20T12:00:00Z');
+  await addIt(handle, { ...label, barcode: '5391234567891', name: 'Later' });
+  const all = (await handle({ token: 'good', body: { since: '' } })).body;
+  assert.deepEqual(
+    all.products.map(p => p.name),
+    ['Castlerea Granola', 'Later'],
+  );
+  assert.equal(all.more, false);
+  assert.ok(LIST_MAX > 0);
+  const after = (await handle({ token: 'good', body: { since: all.products[0].at } })).body;
+  assert.deepEqual(
+    after.products.map(p => p.name),
+    ['Later'],
+  );
+  assert.equal((await handle({ token: '', body: { since: '' } })).status, 401);
 });

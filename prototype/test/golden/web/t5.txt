@@ -19,8 +19,8 @@ COACH CONTEXT tail: hu: no food logged, exercise 55 min (310 kcal)
 2026-11-17 Tue: 1983 kcal, protein 137 g, carbs 210 g, fat 70 g, 7 items, closed in zone, devices say 2510 kcal burned, 7001 steps
 2026-11-18 Wed: no food logged, exercise 42 min (480 kcal), devices say 2740 kcal burned, 9412 steps
 2026-11-19 Thu: no food logged (today, still in progress)
-idea review: ['Chicken, breast, grilled, meat and skin', '1 breast', 'Rice, white, cooked, as ingredient', '1 cup']
-after fix: ['Eggs, chicken, whole, scrambled, without milk', '3 eggs']
+idea review: ['Chicken breast, with skin, grilled', '1 breast', 'Long grain rice, boiled', '1 cup']
+after fix: ['Egg, scrambled, no milk', '3 eggs']
   cele: 1-day streak
 photo prompt: These photos show one meal or product from different angles someone is logging in a calorie tracker. Identify each distinct food and how much of it was eaten, judging scale from plates, cutlery, hands and packaging.
 Read every word on any packaging before anyt

@@ -9,6 +9,7 @@ function openAdd(ctx = {}) {
     rows: [],
     depth: sheets.length,
     q: ctx.q || '',
+    raw: !!ctx.raw,
     added: [],
   };
   loadDB('gen');
@@ -99,7 +100,7 @@ function resolveRecent(r) {
     const x = S.foods[r.id.slice(1)];
     if (x) return { ...customFood(x), lq: r.lq, lu: r.lu, ...(r.ls != null ? { ls: r.ls } : {}) };
   }
-  return { ...r, id: '' };
+  return { ...r, id: '', ...coreOf(r.n) };
 }
 function renderAddList() {
   const box = $('#addList');
@@ -110,7 +111,9 @@ function renderAddList() {
   const tiles = $('#addTiles');
   if (tiles) tiles.classList.toggle('hide', !!q);
   if (q.length >= 2) {
-    let r = searchAll(q, ADD.more ? 40 : 14);
+    // an ingredient for a recipe is weighed before cooking, so its raw form leads there
+    const so = { rawFirst: !!ADD.raw };
+    let r = searchAll(q, ADD.more ? 40 : 14, so);
     // "a pint of guinness", "mug of tea", "2 slices of toast": when the words as typed find nothing, look for the food itself
     if (!r.mine.length && !r.gen.length && !r.br.length) {
       const bare = q
@@ -121,23 +124,11 @@ function renderAddList() {
         )
         .replace(/^(a|an|one|two|three|four|some|\d+)\s+/, '')
         .trim();
-      if (bare.length >= 2 && bare !== q.toLowerCase()) r = searchAll(bare, ADD.more ? 40 : 14);
+      if (bare.length >= 2 && bare !== q.toLowerCase()) r = searchAll(bare, ADD.more ? 40 : 14, so);
     }
-    // still nothing: a slip of the thumb? Look for the nearest words the food lists do have, and say so
-    let meant = '';
-    if (!r.mine.length && !r.gen.length && !r.br.length) {
-      const fix = respell(q);
-      if (fix) {
-        const r2 = searchAll(fix, ADD.more ? 40 : 14);
-        if (r2.mine.length || r2.gen.length || r2.br.length) {
-          r = r2;
-          meant = fix;
-        }
-      }
-    }
-    let h = meant
-      ? `<p class="small muted">Nothing for "${esc(q)}". Showing results for <b>${esc(meant)}</b>.</p>`
-      : '';
+    // a slip of the thumb ("brocoli"): the search looked for the nearest words the food lists do have, and says so
+    const meant = r.meant || '';
+    let h = meant ? `<p class="small muted" id="addMeant">Showing results for <b>${esc(meant)}</b>.</p>` : '';
     const ask =
       !ADD.pick && mealLike(q)
         ? `<button class="say slim" data-act="sayQ"><span class="say-i">${ic('spark')}</span><span class="grow"><b>Work this out as a meal</b><small>Splits "${esc(q.length > 44 ? q.slice(0, 42) + '…' : q)}" into foods and amounts</small></span>${ic('chev-r')}</button>`
@@ -198,6 +189,7 @@ function renderAddList() {
       ['recent', 'Recent'],
       ['foods', 'My foods'],
       ['recipes', 'Recipes'],
+      ...(DB.core.length ? [['browse', 'Browse']] : []),
     ],
     ADD.tab,
   );
@@ -214,6 +206,8 @@ function renderAddList() {
       : favs.length
         ? ''
         : `<p class="empty">${shown.size ? 'Everything else you log will be listed here.' : 'Foods you log are listed here, ready to add again in one tap.'}</p>`;
+  } else if (ADD.tab === 'browse') {
+    list = browseHtml();
   } else if (ADD.tab === 'foods') {
     const fs = Object.values(S.foods);
     list = `<button class="btn sm ghost" data-act="newFood" style="align-self:flex-start">${ic('plus')} New food from a label</button>${fs.length ? `<div class="list">${fs.map(c => foodRow(customFood(c))).join('')}</div>` : `<p class="empty">Save a food from its label once and it is here every time.</p>`}`;
@@ -223,6 +217,19 @@ function renderAddList() {
   }
   box.innerHTML = top + tabs + list;
 }
+/* Browse: the core ingredients by group, for looking through the library instead of searching it. */
+function browseHtml() {
+  const g = ADD.grp || CORE_GROUPS[0][0],
+    chips = CORE_GROUPS.map(
+      ([k, l]) => `<button class="chipb" data-act="addGrp" data-k="${k}" aria-pressed="${k === g}">${l}</button>`,
+    ).join(''),
+    rows = DB.core.map((c, ci) => (c[1] === g ? foodRow(coreFood(ci, coreFormAt(ci, !!ADD.raw))) : '')).join('');
+  return `<div class="chips" id="addGrps">${chips}</div><div class="list" id="addBrowse">${rows}</div><p class="tiny muted">Figures from the UK food tables and USDA. Portions are typical weights; grams always work.</p>`;
+}
+A.addGrp = ({ k }) => {
+  ADD.grp = k;
+  renderAddList();
+};
 A.moreRes = () => {
   ADD.more = true;
   renderAddList();

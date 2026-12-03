@@ -1,0 +1,336 @@
+# The core ingredients: the foods people cook with, under the names they use.
+#
+# One food per line:   group | name | other words people search by | forms | portions
+#
+# A form is  Label=Exact name of a row in the UK tables or the USDA list.  Every figure the app shows for a core
+# food is that row's own: nothing here is typed or worked out. A form may carry portions of its own in braces.
+# The form marked * is the one a diary search opens on; a recipe opens on Raw where there is one.
+# Portions are typical weights in grams (label:grams), there so nobody has to weigh an egg; grams always work.
+# web/scripts/build-core-foods.mjs turns this into foods-core.json and fails on a name it cannot find.
+
+# ---------- meat and poultry ----------
+meat | Beef mince | minced beef, ground beef, mince | *Raw=Beef, mince, raw {quarter of a 500 g pack:125} ; Microwaved=Beef, mince, microwaved {1 portion:100}
+meat | Beef mince, 5% fat | steak mince, lean mince, lean beef mince, minced beef, ground beef, 5% mince | Raw=Beef, ground, 95% lean meat / 5% fat, raw {quarter of a 500 g pack:125, half a 500 g pack:250} ; *Browned in the pan=Beef, ground, 95% lean meat / 5% fat, crumbles, cooked, pan-browned {1 portion:100}
+meat | Beef mince, 10% fat | lean mince, lean beef mince, minced beef, ground beef, 10% mince, 12% mince | Raw=Beef, ground, 90% lean meat / 10% fat, raw {quarter of a 500 g pack:125, half a 500 g pack:250} ; *Browned in the pan=Beef, ground, 90% lean meat / 10% fat, crumbles, cooked, pan-browned {1 portion:100}
+meat | Beef mince, 15% fat | minced beef, ground beef, 15% mince, 12% mince | Raw=Beef, ground, 85% lean meat / 15% fat, raw (Includes foods for USDA's Food Distribution Program) {quarter of a 500 g pack:125, half a 500 g pack:250} ; *Browned in the pan=Beef, ground, 85% lean meat / 15% fat, crumbles, cooked, pan-browned {1 portion:100}
+meat | Beef mince, 20% fat | minced beef, ground beef, 20% mince, regular mince | Raw=Beef, ground, 80% lean meat / 20% fat, raw {quarter of a 500 g pack:125, half a 500 g pack:250} ; *Browned in the pan=Beef, ground, 80% lean meat / 20% fat, crumbles, cooked, pan-browned {1 portion:100}
+meat | Beef mince, extra lean | minced beef, ground beef, lean mince, steak mince | Raw=Beef, mince, raw, extra lean {quarter of a 500 g pack:125} ; *Stewed=Beef, mince, extra lean, stewed {1 portion:140}
+meat | Sirloin steak | beef steak, steak, striploin | Raw=Beef, sirloin steak, raw, lean and fat ; *Grilled=Beef, sirloin steak, grilled medium-rare, lean and fat ; Grilled, fat trimmed=Beef, sirloin steak, grilled medium-rare, lean | 1 steak:180, 1 small steak:120
+meat | Rump steak | beef steak, steak | Raw=Beef, rump steak, raw, lean and fat ; *Grilled=Beef, rump steak, grilled, lean only | 1 steak:180, 1 small steak:120
+meat | Fillet steak | beef steak, steak, beef fillet | Raw=Beef, fillet steak, raw, lean and fat ; *Grilled=Beef, fillet steak, grilled, lean and fat | 1 steak:150
+meat | Ribeye steak | beef steak, steak, rib eye | *Raw=Beef, ribeye, steak, boneless, choice, raw | 1 steak:220
+meat | Stewing beef | braising steak, diced beef, beef pieces, casserole beef | Raw=Beef, braising steak, raw, lean and fat ; *Braised=Beef, braising steak, braised, lean and fat | 1 portion:140
+meat | Beef topside | roast beef, beef joint, silverside | Raw=Beef, topside, raw, lean and fat ; *Roasted=Beef, topside, roasted medium-rare, lean and fat | 1 slice:45, 3 slices:135
+meat | Beef brisket | | Raw=Beef, brisket, raw, lean and fat ; *Boiled=Beef, brisket, boiled, lean and fat | 1 portion:140
+meat | Chicken breast, no skin | chicken fillet, chicken fillets, skinless chicken breast, chicken | Raw=Chicken, breast, boneless, skinless, raw {1 breast:150, half a breast:75} ; *Grilled=Chicken, breast, grilled without skin, meat only {1 breast:130, half a breast:65}
+meat | Chicken breast, with skin | chicken fillet, chicken supreme | Raw=Chicken, breast, meat and skin, raw {1 breast:170} ; *Grilled=Chicken, breast, grilled, meat and skin {1 breast:145}
+meat | Chicken thigh, no skin | chicken thighs, boneless thigh, thigh fillet | *Raw=Chicken, thigh, boneless, skinless, raw | 1 thigh:90, 2 thighs:180
+meat | Chicken thigh, with skin | chicken thighs | *Raw=Chicken, thigh, meat and skin, raw | 1 thigh:110
+meat | Chicken drumstick | drumsticks, chicken leg | Raw=Chicken, drumstick, meat and skin, raw {1 drumstick:90} ; *Roasted=Chicken, drumsticks, roasted, meat and skin {1 drumstick:50}
+meat | Chicken wing | wings | *Raw=Chicken, wing, meat and skin, raw | 1 wing:50
+meat | Chicken meat | roast chicken, whole chicken, chicken | Raw=Chicken, meat, average, raw ; *Roasted=Chicken, meat, average, roasted | 1 portion:100
+meat | Chicken mince | minced chicken, ground chicken | *Raw=Chicken, ground, with additives, raw | quarter of a 500 g pack:125
+meat | Turkey mince | minced turkey, ground turkey, turkey breast mince | Raw=Turkey, ground, 93% lean/ 7% fat, raw {quarter of a 500 g pack:125} ; *Browned in the pan=Turkey, ground, 93% lean, 7% fat, pan-broiled crumbles {1 portion:100} ; Stewed=Turkey, mince, stewed {1 portion:140}
+meat | Turkey breast | turkey fillet, turkey steak | Raw=Turkey, light meat, raw ; *Grilled=Turkey, breast, fillet, grilled, meat only ; Roasted=Turkey, light meat, roasted | 1 portion:120
+meat | Pork mince | minced pork, ground pork | Raw=Pork, mince, raw {quarter of a 500 g pack:125} ; *Stewed=Pork, mince, stewed {1 portion:140}
+meat | Pork chop | pork loin chop, chops | Raw=Pork, loin chops, raw, lean and fat {1 chop:150} ; *Grilled=Pork, loin chops, grilled, lean and fat {1 chop:120}
+meat | Pork loin steak | pork steak | Raw=Pork, loin steaks, raw, lean and fat {1 steak:130} ; *Grilled=Pork, loin steaks, grilled, lean and fat {1 steak:100}
+meat | Pork fillet | pork tenderloin, pork medallions, pork steak | Raw=Pork, fillet medallions, raw, lean ; *Grilled=Pork, fillet medallions, grilled lean | 1 portion:120
+meat | Pork belly | belly slices | Raw=Pork, belly joint/slices, raw, lean and fat ; *Grilled=Pork, belly joint/slices, grilled, lean and fat | 1 slice:100
+meat | Pork shoulder | pulled pork, pork joint, collar | Raw=Pork, shoulder joint (collar), raw, lean and fat ; *Pot-roasted=Pork, shoulder joint (collar), pot-roasted, lean and fat | 1 portion:120
+meat | Diced pork | pork pieces | *Raw=Pork, diced, raw, lean | 1 portion:125
+meat | Lamb mince | minced lamb, ground lamb | Raw=Lamb, mince, raw {quarter of a 500 g pack:125} ; *Stewed=Lamb, mince, stewed {1 portion:140}
+meat | Lamb chop | loin chop, lamb cutlet, chops | Raw=Lamb, loin chops, raw, lean and fat {1 chop:120} ; *Grilled=Lamb, loin chops, grilled, lean and fat {1 chop:70}
+meat | Lamb leg steak | lamb steak | *Grilled=Lamb, leg steaks, grilled, lean and fat | 1 steak:110
+meat | Roast lamb | leg of lamb, lamb joint | *=Lamb, leg, whole, roasted, lean and fat | 1 slice:45, 3 slices:135
+meat | Lamb shoulder | | Raw=Lamb, shoulder, raw, lean and fat ; *Roasted=Lamb, shoulder, whole, roasted, lean and fat | 1 portion:120
+meat | Back rashers | bacon, rasher, rashers, back bacon | Raw=Bacon rashers, back, raw {1 rasher:35, 2 rashers:70} ; *Grilled=Bacon rashers, back, grilled {1 rasher:25, 2 rashers:50} ; Dry-fried=Bacon rashers, back, dry-fried {1 rasher:25, 2 rashers:50}
+meat | Back rashers, fat trimmed | bacon medallions, lean bacon, rasher, rashers | Raw=Bacon rashers, back, fat trimmed, raw {1 rasher:30} ; *Grilled=Bacon rashers, back, fat trimmed, grilled {1 rasher:22, 2 rashers:44}
+meat | Streaky rashers | streaky bacon, bacon, rasher, rashers | Raw=Bacon rashers, streaky, raw {1 rasher:15} ; *Grilled=Bacon rashers, streaky, grilled {1 rasher:10, 2 rashers:20}
+meat | Pork sausages | sausage, sausages, bangers | Raw=Sausages, pork, raw {1 sausage:57} ; *Grilled=Sausages, pork, chilled, grilled {1 sausage:40, 2 sausages:80} ; Fried=Sausages, pork, chilled, fried in vegetable oil {1 sausage:40, 2 sausages:80}
+meat | Pork sausages, reduced fat | sausage, sausages, low fat sausages | Raw=Sausages, pork, reduced fat, raw {1 sausage:57} ; *Grilled=Sausages, pork, reduced fat, grilled {1 sausage:40, 2 sausages:80}
+meat | Ham | cooked ham, sliced ham | *=Ham | 1 slice:25, 2 slices:50
+meat | Gammon | gammon joint, gammon steak, bacon joint | Raw=Ham, gammon joint, raw ; *Boiled=Ham, gammon joint, boiled ; Grilled=Ham, gammon rashers, grilled | 1 portion:120
+meat | Chorizo | | *=Chorizo | 1 slice:5, 6 slices:30
+meat | Salami | | *=Salami | 1 slice:5, 6 slices:30
+meat | Duck breast | duck | Raw=Duck, meat only, raw ; *Roasted=Duck, roasted, meat only | 1 breast:140
+meat | Venison | deer | Raw=Venison, meat only, raw ; *Roasted=Venison, roast | 1 portion:120
+meat | Lamb's liver | liver | *Raw=Liver, lamb, raw | 1 portion:100
+meat | Chicken liver | liver | *Raw=Liver, chicken, raw | 1 portion:100
+
+# ---------- fish ----------
+fish | Salmon fillet | salmon, salmon darne, salmon steak | Raw=Salmon, farmed, flesh only, raw ; *Baked=Salmon, farmed, flesh only, baked ; Grilled=Salmon, farmed, flesh only, grilled ; Steamed=Salmon, farmed, flesh only, steamed | 1 fillet:130
+fish | Salmon fillet, wild | salmon, wild salmon | Raw=Salmon, wild, flesh only, raw ; *Baked=Salmon, wild, baked ; Grilled=Salmon, wild, grilled | 1 fillet:130
+fish | Smoked salmon | | *=Salmon, smoked (cold-smoked) | 1 slice:25, half a 100 g pack:50
+fish | Tinned salmon | canned salmon, tin of salmon | *Pink, drained=Salmon, pink, canned in brine, drained ; Red, drained=Salmon, red, canned in brine, drained | 1 small tin, drained:105
+fish | Cod fillet | cod, white fish | Raw=Cod, flesh only, raw ; *Baked=Cod, flesh only, baked ; Grilled=Cod, flesh only, grilled ; Steamed=Cod, flesh only, steamed | 1 fillet:130
+fish | Haddock fillet | haddock, white fish | Raw=Haddock, flesh only, raw ; *Grilled=Haddock, flesh only, grilled ; Steamed=Haddock, flesh only, steamed | 1 fillet:130
+fish | Smoked haddock | | Raw=Haddock, flesh only, smoked, raw ; *Poached=Haddock, flesh only, smoked, poached | 1 fillet:130
+fish | Hake fillet | hake, white fish | Raw=Hake, flesh only, raw ; *Grilled=Hake, flesh only, grilled | 1 fillet:130
+fish | Plaice fillet | plaice | Raw=Plaice, flesh only, raw ; *Baked=Plaice, flesh only, baked | 1 fillet:120
+fish | Pollock fillet | pollock, coley, white fish | Raw=Pollock, Alaskan, flesh only, raw ; *Baked=Pollock, Alaskan, flesh only, baked | 1 fillet:130
+fish | Sea bass fillet | sea bass, seabass | Raw=Bass, sea, flesh only, raw ; *Baked=Bass, sea, flesh only, baked | 1 fillet:100
+fish | Mackerel fillet | mackerel | Raw=Mackerel, flesh only, raw ; *Grilled=Mackerel, flesh only, grilled | 1 fillet:80
+fish | Smoked mackerel | | *=Mackerel, flesh only, smoked | 1 fillet:80
+fish | Trout fillet | trout, rainbow trout | Raw=Trout, rainbow, flesh only, raw ; *Baked=Trout, rainbow, flesh only, baked | 1 fillet:120
+fish | Tuna steak | fresh tuna | Raw=Tuna, flesh only, raw ; *Baked=Tuna, flesh only, baked | 1 steak:140
+fish | Tinned tuna in brine | tuna, canned tuna, tin of tuna, tuna in spring water | *Drained=Tuna, canned in brine, drained | 1 small tin, drained:100, half a tin:50
+fish | Tinned tuna in oil | tuna, canned tuna, tin of tuna, tuna in sunflower oil | *Drained=Tuna, canned in sunflower oil, drained | 1 small tin, drained:100, half a tin:50
+fish | Tinned sardines | sardines, canned sardines | *In brine, drained=Sardines, canned in brine, drained ; In olive oil, drained=Sardines, canned in olive oil, drained | 1 tin, drained:90
+fish | Prawns | shrimp, cooked prawns | Raw=Prawns, king, raw ; *Cooked=Prawns, standard, purchased cooked | 1 portion:80, 1 pack:150
+fish | King prawns | shrimp, tiger prawns | Raw=Prawns, king, raw ; *Grilled=Prawns, king, grilled from raw ; Bought cooked=Prawns, king, purchased cooked | 1 portion:80, 1 pack:150
+fish | Mussels | | Raw=Mussels, raw ; *Cooked=Mussels, purchased cooked | 1 portion:100
+fish | Squid | calamari | *Raw=Squid, raw | 1 portion:100
+fish | Monkfish | | Raw=Monkfish, flesh only, raw ; *Grilled=Monkfish, flesh only, grilled | 1 portion:130
+fish | Kippers | kipper, smoked herring | *Grilled=Kippers, flesh only, grilled | 1 fillet:80
+fish | Crab meat | crab | *=Crab, purchased cooked | 1 portion:80
+fish | Anchovies | | *Tinned in oil, drained=Anchovies, canned in oil, drained | 1 anchovy:4, 1 small tin, drained:30
+fish | Fish fingers | | *Grilled or baked=Fish fingers, cod, grilled/baked | 1 fish finger:28, 3 fish fingers:84
+
+# ---------- eggs and dairy ----------
+egg | Egg | eggs, hen egg, chicken egg, whole egg | Raw=Eggs, chicken, whole, raw ; *Boiled=Eggs, chicken, whole, boiled ; Poached=Eggs, chicken, whole, poached ; Fried, no fat=Eggs, chicken, whole, fried, without fat ; Scrambled, no milk=Eggs, chicken, whole, scrambled, without milk | 1 medium egg:50, 1 large egg:57, 2 medium eggs:100, 2 large eggs:114, 3 medium eggs:150
+egg | Scrambled egg, with milk | scrambled eggs | *=Eggs, chicken, scrambled, with semi-skimmed milk | 2 eggs, scrambled:120, 1 egg, scrambled:60
+egg | Egg white | egg whites, whites | *Raw=Eggs, chicken, white, raw ; Boiled=Eggs, chicken, white, boiled | 1 egg white:33, 2 egg whites:66, 3 egg whites:99
+egg | Egg yolk | egg yolks, yolk | *Raw=Eggs, chicken, yolk, raw ; Boiled=Eggs, chicken, yolk, boiled | 1 egg yolk:17
+egg | Semi-skimmed milk | milk, low fat milk, light milk, 2% milk | *=Milk, semi-skimmed, pasteurised, average | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | Whole milk | milk, full fat milk, full cream milk | *=Milk, whole, pasteurised, average | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | Skimmed milk | milk, slimline milk, fat free milk, skim milk | *=Milk, skimmed, pasteurised, average | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | 1% milk | milk | *=Milk, 1% fat, pasteurised | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | Soya milk, unsweetened | soy milk, soya drink | *=Milk, soya, non-dairy alternative to milk, unsweetened, fortified | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | Almond milk, unsweetened | almond drink | *=Almond milk, unsweetened, plain, refrigerated | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | Oat milk, unsweetened | oat drink | *=Oat milk, unsweetened, plain, refrigerated | 1 glass:200, in tea or coffee:30, on cereal:125
+egg | Butter | salted butter, real butter | *Salted=Butter, salted ; Unsalted=Butter, unsalted | 1 thin spread, for a slice:7, 1 thick spread:12, 1 teaspoon:5, 1 tablespoon:15
+egg | Spreadable butter | butter spread | *Regular=Butter, spreadable (75-80% fat) ; Light=Butter, spreadable, light (60% fat) | 1 thin spread, for a slice:7, 1 thick spread:12, 1 teaspoon:5
+egg | Cheddar | cheddar cheese, cheese, red cheddar, white cheddar | *=Cheese, Cheddar, English | 1 matchbox piece:30, 1 slice:20, grated, 1 tablespoon:10, grated, 1 handful:30
+egg | Cheddar, 30% less fat | light cheddar, reduced fat cheddar, cheese | *=Cheese, Cheddar type, '30% less fat' | 1 matchbox piece:30, 1 slice:20, grated, 1 tablespoon:10
+egg | Cheddar, half fat | light cheddar, low fat cheddar, cheese | *=Cheese, Cheddar type, half fat | 1 matchbox piece:30, 1 slice:20, grated, 1 tablespoon:10
+egg | Mozzarella | fresh mozzarella, mozzarella ball | *=Cheese, Mozzarella, fresh | 1 ball, drained:125, half a ball:62, 1 slice:20
+egg | Feta | feta cheese | *=Cheese, Feta | 1 portion:30, half a 200 g pack:100
+egg | Halloumi | halloumi cheese | *=Cheese, Halloumi | 1 slice:30, 2 slices:60
+egg | Parmesan | parmesan cheese, parmigiano | *=Cheese, Parmesan, fresh | grated, 1 tablespoon:10, 1 small piece:20
+egg | Cottage cheese | | *Standard=Cheese, cottage, plain ; Reduced fat=Cheese, cottage, plain, reduced fat | 1 tablespoon:30, half a pot:150, 1 pot:300
+egg | Cream cheese | soft cheese, philadelphia | *Full fat=Cheese, spreadable, full fat, soft, white ; Medium fat=Cheese, spreadable, medium fat, soft, white ; Low fat=Cheese, spreadable, soft white, low fat | 1 tablespoon:30, spread on a slice:15
+egg | Quark | | *=Cheese, Quark | 1 tablespoon:30, 1 pot:250
+egg | Ricotta | | *=Cheese, Ricotta | 1 tablespoon:30
+egg | Brie | | *=Cheese, Brie, with outer rind removed | 1 wedge:40
+egg | Goat's cheese | goats cheese | *=Cheese, goats milk, full fat, soft, white rind | 1 slice:30
+egg | Paneer | | *=Cheese, Paneer | 1 portion:60
+egg | Natural yoghurt | plain yogurt, natural yogurt, plain yoghurt, yoghurt, yogurt | *Whole milk=Yogurt, whole milk, plain ; Low fat=Yogurt, low fat, plain ; Fat free=Yogurt, virtually fat free/diet, plain | 1 pot:125, 1 large pot:150, 1 tablespoon:40
+egg | Greek style yoghurt | greek yogurt, greek yoghurt, yoghurt, yogurt | *=Yogurt, Greek style, plain | 1 tablespoon:40, 1 small pot:150, half a large pot:250
+egg | Greek yoghurt, 0% fat | greek yogurt, fat free greek yoghurt, 0% yoghurt, 0% greek yoghurt, yoghurt, yogurt | *=Yogurt, Greek, plain, nonfat | 1 tablespoon:40, 1 small pot:170, half a large pot:250
+egg | Soya yoghurt | soy yogurt | *=Yogurt, soya, non-dairy alternative to yogurt, fruit, fortified | 1 pot:125
+egg | Single cream | cream, pouring cream | *=Cream, fresh, single | 1 tablespoon:15, 1 small pot:150
+egg | Double cream | cream, heavy cream | *=Cream, fresh, double, including Jersey cream | 1 tablespoon:15, 1 small pot:150
+egg | Whipping cream | cream, whipped cream | *=Cream, fresh, whipping | 1 tablespoon:15
+egg | Creme fraiche | crème fraîche | *Full fat=Creme fraiche, full fat ; Half fat=Creme fraiche, half fat | 1 tablespoon:15, 1 small pot:150
+egg | Sour cream | soured cream | *=Cream, sour, full fat | 1 tablespoon:15
+
+# ---------- vegetables ----------
+veg | Onion | onions, brown onion, white onion | *Raw=Onions, raw ; Boiled=Onions, boiled in unsalted water ; Fried=Onions, fried in rapeseed oil ; Baked=Onions, baked | 1 medium onion:150, half an onion:75, 1 small onion:90, 1 tablespoon, chopped:10
+veg | Red onion | onions | *Raw=Onions, red, raw | 1 medium onion:150, half an onion:75, 1 slice:10
+veg | Spring onion | scallion, scallions, spring onions, green onion | *Raw=Spring onions, bulbs and tops, raw | 1 spring onion:10, 1 bunch:100
+veg | Shallot | shallots | *Raw=Shallots, raw | 1 shallot:25
+veg | Garlic | garlic clove, cloves | *Raw=Garlic, raw | 1 clove:3, 2 cloves:6
+veg | Ginger | root ginger, fresh ginger | *Fresh=Ginger, fresh | 1 teaspoon, grated:5, thumb-sized piece:15
+veg | Red pepper | bell pepper, capsicum, sweet pepper, peppers, red bell pepper | *Raw=Pepper, capsicum, red, raw ; Boiled=Pepper, capsicum, red, boiled in unsalted water | 1 pepper:160, half a pepper:80
+veg | Yellow pepper | bell pepper, capsicum, sweet pepper, peppers | *Raw=Pepper, capsicum, yellow, raw ; Boiled=Pepper, capsicum, yellow, boiled in unsalted water | 1 pepper:160, half a pepper:80
+veg | Green pepper | bell pepper, capsicum, sweet pepper, peppers | *Raw=Peppers, capsicum, green, raw ; Boiled=Peppers, capsicum, green, boiled in unsalted water | 1 pepper:160, half a pepper:80
+veg | Orange pepper | bell pepper, capsicum, sweet pepper, peppers | *Raw=Peppers, bell, orange, raw | 1 pepper:160, half a pepper:80
+veg | Chilli | chili, chilli pepper, red chilli, chillies | *Red, raw=Peppers, capsicum, chilli, red, raw ; Green, raw=Peppers, capsicum, chilli, green, raw | 1 chilli:13
+veg | Mushrooms | white mushrooms, button mushrooms, closed cup mushrooms, mushroom | *Raw=Mushrooms, white, raw ; Fried=Mushrooms, white, fried in rapeseed oil ; Stewed=Mushrooms, white, stewed in unsalted water | 1 mushroom:15, 1 handful:80, half a 250 g punnet:125
+veg | Chestnut mushrooms | brown mushrooms, crimini, cremini | *Raw=Mushroom, crimini | 1 mushroom:15, 1 handful:80
+veg | Portobello mushroom | portabella, flat mushroom | *Raw=Mushroom, portabella | 1 mushroom:80
+veg | Tomato | tomatoes, tomatoe, salad tomato | *Raw=Tomatoes, standard, raw ; Grilled=Tomatoes, standard, grilled, flesh and seeds only ; Fried=Tomatoes, standard, fried in rapeseed oil | 1 tomato:85, 1 slice:17
+veg | Cherry tomatoes | tomato, tomatoes, baby tomatoes | *Raw=Tomatoes, cherry, raw | 1 cherry tomato:15, 1 handful:80
+veg | Tinned tomatoes | chopped tomatoes, canned tomatoes, plum tomatoes, tin of tomatoes | *=Tomatoes, canned, whole contents | 1 tin:400, half a tin:200
+veg | Tomato puree | tomato paste | *=Tomato puree | 1 tablespoon:15, 1 teaspoon:5
+veg | Carrot | carrots | *Raw=Carrots, old, raw ; Boiled=Carrots, old, boiled in unsalted water | 1 medium carrot:80, 1 large carrot:120, 1 tablespoon:30
+veg | Broccoli | brocolli, tenderstem | Raw=Broccoli, green, raw ; *Boiled=Broccoli, green, boiled in unsalted water ; Steamed=Broccoli, green, steamed | 1 portion:80, 1 floret:15, 1 head:300
+veg | Cauliflower | | Raw=Cauliflower, raw ; *Boiled=Cauliflower, boiled in unsalted water | 1 portion:80, 1 floret:15
+veg | Spinach | baby spinach, spinach leaves | *Raw=Spinach, mature, raw ; Boiled=Spinach, mature, boiled in unsalted water ; Frozen, boiled=Spinach, frozen, boiled in unsalted water | 1 handful:30, 1 portion:80, half a 200 g bag:100
+veg | Kale | curly kale | Raw=Curly kale, raw ; *Boiled=Curly kale, boiled in unsalted water | 1 portion:80, 1 handful:30
+veg | Cabbage | green cabbage, white cabbage | Raw=Cabbage, average, raw ; *Boiled=Cabbage, average, boiled in unsalted water | 1 portion:80
+veg | Red cabbage | | *Raw=Cabbage, red, raw ; Boiled=Cabbage, red, boiled in unsalted water | 1 portion:80
+veg | Brussels sprouts | sprouts | Raw=Brussels sprouts, raw ; *Boiled=Brussels sprouts, boiled in unsalted water | 1 portion:80, 1 sprout:10
+veg | Courgette | zucchini, courgettes | *Raw=Courgette, raw ; Boiled=Courgette, boiled in unsalted water ; Fried=Courgette, fried in rapeseed oil ; Roasted=Courgette, roasted in rapeseed oil | 1 courgette:200, half a courgette:100
+veg | Aubergine | eggplant | *Raw=Aubergine, raw ; Roasted=Aubergine, flesh and skin, roasted in rapeseed oil ; Boiled=Aubergine, flesh and skin, boiled in unsalted water | 1 aubergine:300, half an aubergine:150
+veg | Cucumber | | *Raw=Cucumber, raw, flesh and skin | 5 cm piece:60, half a cucumber:180, 1 slice:6
+veg | Lettuce | salad leaves, iceberg, mixed leaves | *Raw=Lettuce, average, raw | 1 portion:80, 1 leaf:10, 1 handful:25
+veg | Rocket | arugula | *Raw=Rocket, raw | 1 handful:20
+veg | Celery | | *Raw=Celery, raw ; Boiled=Celery, boiled in unsalted water | 1 stick:30
+veg | Leek | leeks | Raw=Leeks, raw ; *Boiled=Leeks, boiled in unsalted water ; Roasted=Leeks, roasted in rapeseed oil | 1 leek:160
+veg | Peas | garden peas, frozen peas, petits pois | Frozen, raw=Peas, frozen, raw ; *Frozen, boiled=Peas, frozen, boiled in unsalted water ; Fresh, boiled=Peas, boiled in unsalted water | 1 portion:80, 1 tablespoon:30
+veg | Mangetout | mange tout, snow peas | *Raw=Peas, mange-tout, raw ; Boiled=Peas, mange-tout, boiled in unsalted water | 1 portion:80
+veg | Sugar snap peas | sugarsnap | *Raw=Peas, sugar-snap, raw ; Boiled=Peas, sugar-snap, boiled in unsalted water | 1 portion:80
+veg | Green beans | french beans, fine beans, string beans | Raw=Beans, green, raw ; *Boiled=Beans, green, boiled in unsalted water | 1 portion:80
+veg | Sweetcorn | corn, tinned sweetcorn, corn on the cob | *Tinned, drained=Sweetcorn kernels, canned in water, drained ; Boiled on the cob=Sweetcorn, kernels, boiled 'on the cob' in unsalted water ; Raw=Sweetcorn, kernels, raw | 1 portion:80, 1 tablespoon:30, 1 small tin, drained:165
+veg | Asparagus | | Raw=Asparagus, raw ; *Steamed=Asparagus, steamed ; Grilled=Asparagus, grilled | 1 spear:20, 5 spears:100
+veg | Beetroot | beets | Raw=Beetroot, raw ; *Cooked=Beetroot, cooked in unsalted water | 1 beetroot:80, 1 slice:10
+veg | Parsnip | parsnips | Raw=Parsnip, raw ; *Boiled=Parsnip, boiled in unsalted water ; Roasted=Parsnip, roasted in rapeseed oil | 1 parsnip:90
+veg | Turnip | swede, turnips | Raw=Swede, flesh only, raw ; *Boiled=Swede, flesh only, boiled in unsalted water | 1 portion:80
+veg | Butternut squash | squash | *Raw=Squash, winter, butternut, raw | 1 portion:80, half a squash:400
+veg | Pak choi | bok choy | Raw=Cabbage, bok choy, raw ; *Steamed=Pak choi, steamed | 1 head:100
+veg | Beansprouts | bean sprouts | *Raw=Beansprouts, mung, raw ; Stir-fried=Beansprouts, mung, stir-fried in rapeseed oil | 1 handful:40
+veg | Fennel | | *Raw=Fennel, Florence, raw ; Boiled=Fennel, Florence, boiled in unsalted water | 1 bulb:230
+veg | Radish | radishes | *Raw=Radish, red, flesh and skin, raw | 1 radish:8
+veg | Watercress | | *Raw=Watercress, raw | 1 handful:20
+veg | Olives | green olives | *=Olives, green, in brine, drained, flesh and skin | 1 olive:3, 10 olives:30
+veg | Avocado | | *=Avocado, Hass, flesh only | half an avocado:75, 1 avocado:150
+veg | Mixed vegetables, frozen | frozen veg, mixed veg | *Boiled=Vegetables, mixed, frozen, boiled in unsalted water | 1 portion:80
+veg | Stir-fry vegetables | stir fry mix, stir fry veg | *Fried=Vegetable stir fry mix, fried in rapeseed oil | 1 portion:150
+veg | Parsley | fresh parsley | *Fresh=Parsley, fresh | 1 tablespoon, chopped:4
+veg | Coriander | cilantro, fresh coriander | *Fresh=Coriander leaves, fresh | 1 tablespoon, chopped:4
+veg | Basil | fresh basil | *Fresh=Basil, fresh | 1 tablespoon, chopped:3, 5 leaves:2
+veg | Mint | fresh mint | *Fresh=Mint, fresh ; Dried=Mint, dried | 1 tablespoon, chopped:3
+veg | Chives | | *Fresh=Chives, fresh | 1 tablespoon, chopped:3
+veg | Thyme | | *Fresh=Thyme, fresh | 1 teaspoon:1
+veg | Rosemary | | *Fresh=Rosemary, fresh | 1 teaspoon:1
+veg | Dill | | *Fresh=Dill, fresh | 1 tablespoon, chopped:3
+
+# ---------- potatoes ----------
+potato | Potatoes | potato, spuds, spud, rooster potatoes, maris piper | Raw=Potatoes, old, raw, flesh only {1 medium potato:175, 1 large potato:250} ; *Boiled=Potatoes, old, boiled in unsalted water, flesh only {1 portion:175, 1 medium potato:80} ; Baked, with skin=Potatoes, old, baked, flesh and skin {1 medium baked potato:180, 1 large baked potato:300} ; Roasted=Potatoes, old, roasted in rapeseed oil {1 portion, 4 potatoes:200, 1 roast potato:50} ; Mashed with butter=Potatoes, old, mashed with butter {1 portion:180, 1 scoop:60}
+potato | Baby potatoes | new potatoes, salad potatoes | *Raw=Potatoes, new and salad, flesh only, raw | 1 portion:175, 1 new potato:40
+potato | Sweet potato | sweet potatoes | Raw=Sweet potato, raw, flesh only {1 medium sweet potato:200} ; *Baked=Sweet potato, baked {1 medium sweet potato:150} ; Boiled=Sweet potato, flesh only, boiled in unsalted water {1 portion:130} ; Steamed=Sweet potato, steamed {1 portion:130}
+potato | Oven chips | chips, frozen chips | *Baked=Potato chips, oven ready, no batter, baked | 1 portion:165, 1 small portion:100
+
+# ---------- rice and grains ----------
+grain | Basmati rice | rice, white rice, white basmati | Raw=Rice, white, basmati, raw {1 portion, raw:75, half a mug, raw:100} ; *Boiled=Rice, white, basmati, boiled in unsalted water {1 portion:180, 1 tablespoon:30}
+grain | Brown basmati rice | rice, brown rice, wholegrain basmati | Raw=Rice, brown, basmati, raw {1 portion, raw:75} ; *Boiled=Rice, brown, basmati, boiled in unsalted water {1 portion:180, 1 tablespoon:30}
+grain | Long grain rice | rice, white rice, american rice | Raw=Rice, white, long grain, raw {1 portion, raw:75} ; *Boiled=Rice, white, long grain, boiled in unsalted water {1 portion:180, 1 tablespoon:30}
+grain | Easy cook rice | rice, white rice | Raw=Rice, white, long grain, easy cook, raw {1 portion, raw:75} ; *Boiled=Rice, white, long grain, easy cook, boiled in unsalted water {1 portion:180, 1 tablespoon:30}
+grain | Brown rice | rice, wholegrain rice | Raw=Rice, brown, wholegrain, raw {1 portion, raw:75} ; *Boiled=Rice, brown, wholegrain, boiled in unsalted water {1 portion:180, 1 tablespoon:30}
+grain | Jasmine rice | rice, thai rice, fragrant rice | Raw=Rice, Thai fragrant, raw {1 portion, raw:75} ; *Boiled=Rice, Thai fragrant, boiled in unsalted water {1 portion:180, 1 tablespoon:30}
+grain | Risotto rice | arborio, rice | *Raw=Rice, white, Italian Arborio risotto, raw | 1 portion, raw:75
+grain | Wild rice | rice | Raw=Rice, wild, raw {1 portion, raw:75} ; *Boiled=Rice, wild, boiled in unsalted water {1 portion:180}
+grain | Microwave rice | pouch rice, ready rice, rice | *Heated=Rice, ready-cooked, "plain", re-heated | half a pouch:125, 1 pouch:250
+grain | Porridge oats | oats, rolled oats, oat flakes, dry oats, oatmeal | *Dry=Porridge oats, unfortified | 1 portion, dry:40, 1 tablespoon:15, half a mug:50
+grain | Porridge | bowl of porridge, cooked oats, oatmeal | Made with water=Porridge, made with water ; *Made with whole milk=Porridge, made with whole milk ; Made with milk and water=Porridge, made with milk and water | 1 bowl:260, 1 small bowl:180
+grain | Couscous | cous cous | Raw=Couscous, plain, raw {1 portion, dry:60} ; *Cooked=Couscous, plain, cooked {1 portion:150, 1 tablespoon:30}
+grain | Quinoa | | *Raw=Quinoa, raw {1 portion, dry:60} ; Cooked=Quinoa, cooked {1 portion:180, 1 tablespoon:30}
+grain | Bulgur wheat | bulgar, bulghur | *Raw=Wheat, bulgur, raw {1 portion, dry:60} ; Cooked=Bulgur, cooked {1 portion:180}
+grain | Pearl barley | barley | Raw=Barley, pearl, raw {1 portion, dry:50} ; *Boiled=Barley, pearl, boiled {1 portion:150}
+grain | Polenta | cornmeal | *Dry=Cornmeal, sifted | 1 portion, dry:60
+grain | Muesli, no added sugar | | *=Muesli, Swiss style, no added sugar or salt, unfortified | 1 bowl:50
+
+# ---------- pasta and noodles ----------
+pasta | Pasta | white pasta, penne, fusilli, dried pasta, pasta shapes | Raw=Pasta, white, dried, raw {1 portion, dry:75, 1 large portion, dry:100} ; *Boiled=Pasta, white, dried, boiled in unsalted water {1 portion:220, 1 small portion:150}
+pasta | Spaghetti | white spaghetti, pasta, linguine | Raw=Pasta, white, dried, raw {1 portion, dry:75, 1 large portion, dry:100} ; *Boiled=Pasta, white, spaghetti, dried, boiled in unsalted water {1 portion:220, 1 small portion:150}
+pasta | Wholewheat pasta | wholemeal pasta, brown pasta, wholewheat spaghetti, pasta | Raw=Pasta, wholewheat, spaghetti, dried, raw {1 portion, dry:75} ; *Boiled=Pasta, wholewheat, spaghetti, dried, boiled in unsalted water {1 portion:220, 1 small portion:150}
+pasta | Fresh pasta | fresh egg pasta, tagliatelle | Raw=Pasta, egg, fresh, raw {1 portion:125} ; *Boiled=Pasta, egg, white, tagliatelle, fresh, boiled in unsalted water {1 portion:220}
+pasta | Egg noodles | noodles, medium egg noodles | Raw=Noodles, egg, dried, raw {1 nest:63, 1 portion, dry:75} ; *Boiled=Noodles, egg, medium, dried, boiled in unsalted water {1 portion:200}
+pasta | Rice noodles | noodles, vermicelli | *Boiled=Noodles, rice, fine, dried, boiled in unsalted water | 1 portion:200
+pasta | Gnocchi and filled pasta, cheese | tortellini, ravioli | *Boiled=Pasta, egg, fresh, filled with cheese only, boiled in unsalted water | 1 portion:250, half a pack:150
+
+# ---------- bread and flour ----------
+bread | White bread | bread, sliced pan, white sliced pan, toast | *Fresh=Bread, white, sliced ; Toasted=Bread, white, toasted | 1 slice:36, 2 slices:72, 1 thick slice:44
+bread | Brown bread | bread, sliced pan, brown sliced pan | *Fresh=Bread, brown, average ; Toasted=Bread, brown, toasted | 1 slice:36, 2 slices:72, 1 thick slice:44
+bread | Wholemeal bread | bread, wholegrain bread, whole wheat bread | *Fresh=Bread, wholemeal, average ; Toasted=Bread, wholemeal, toasted | 1 slice:36, 2 slices:72, 1 thick slice:44
+bread | Seeded bread | bread, multiseed | *=Bread, seeded | 1 slice:36, 2 slices:72
+bread | Ciabatta | bread | *=Bread, ciabatta | 1 roll:90, 1 slice:40
+bread | Baguette | french stick, bread | *=Bread, white, French stick | 5 cm piece:40, half a baguette:120
+bread | White roll | bread roll, bap, blaa | *Soft=Bread rolls, white, soft ; Crusty=Bread rolls, white, crusty | 1 roll:50, 1 large roll:80
+bread | Wholemeal roll | bread roll, brown roll | *=Bread rolls, wholemeal | 1 roll:50, 1 large roll:80
+bread | Pitta bread | pita | *=Bread, pitta, white | 1 pitta:60, 1 mini pitta:30
+bread | Wrap | tortilla, tortilla wrap, flour tortilla | *=Tortilla, wheat, soft | 1 wrap:60, 1 mini wrap:35
+bread | Bagel | bagels | *=Bagels, plain | 1 bagel:85
+bread | Croissant | | *=Croissants | 1 croissant:60
+bread | Crumpet | | *Toasted=Crumpets, toasted | 1 crumpet:50
+bread | Plain flour | flour, white flour, cream flour | *=Flour, wheat, white, plain, soft | 1 tablespoon:10, 100 g:100
+bread | Self-raising flour | flour, self raising | *=Flour, wheat, white, self raising | 1 tablespoon:10
+bread | Strong white flour | bread flour, flour | *=Flour, wheat, bread/strong, white | 1 tablespoon:10
+bread | Wholemeal flour | flour, whole wheat flour | *=Flour, wheat, wholemeal | 1 tablespoon:10
+bread | Cornflour | corn starch, cornstarch | *=Flour, corn | 1 teaspoon:3, 1 tablespoon:10
+bread | Rye crispbread | ryvita, crispbread | *=Crispbread, rye | 1 crispbread:10
+bread | Cream crackers | crackers | *=Cream crackers | 1 cracker:8, 2 crackers:16
+
+# ---------- beans and pulses ----------
+pulse | Chickpeas | chick peas, garbanzo, tinned chickpeas | *Tinned, drained=Beans, chick peas, canned, re-heated, drained {1 tin, drained:240, half a tin:120, 1 tablespoon:30} ; Dried, raw=Beans, chick peas, Kabuli, whole, dried, raw {1 portion, dry:50} ; Dried, boiled=Beans, chick peas, Kabuli, whole, dried, boiled in unsalted water {1 portion:120}
+pulse | Kidney beans | red kidney beans, tinned kidney beans | *Tinned, drained=Beans, red kidney, canned in water, re-heated, drained {1 tin, drained:240, half a tin:120, 1 tablespoon:30} ; Dried, raw=Beans, red kidney, dried, raw {1 portion, dry:50} ; Dried, boiled=Beans, red kidney, dried, boiled in unsalted water {1 portion:120}
+pulse | Butter beans | lima beans | *Tinned, drained=Beans, butter, canned, re-heated, drained {1 tin, drained:240, half a tin:120} ; Dried, raw=Beans, butter, dried, raw {1 portion, dry:50} ; Dried, boiled=Beans, butter, dried, boiled in unsalted water {1 portion:120}
+pulse | Cannellini beans | white beans | *Tinned, drained=Beans, cannellini, canned, re-heated, drained {1 tin, drained:240, half a tin:120}
+pulse | Haricot beans | navy beans | *Tinned, drained=Beans, haricot, canned, re-heated, drained {1 tin, drained:240, half a tin:120} ; Dried, raw=Beans, haricot, whole, dried, raw {1 portion, dry:50}
+pulse | Black beans | | *Tinned, drained=Beans, black, canned, sodium added, drained and rinsed {1 tin, drained:240, half a tin:120}
+pulse | Baked beans | beans, tin of beans | *=Baked beans, canned in tomato sauce | half a tin:200, 1 tin:415, 1 tablespoon:40
+pulse | Red lentils | lentils, split lentils | Raw=Lentils, red, split, dried, raw {1 portion, dry:50} ; *Boiled=Lentils, red, split, dried, boiled in unsalted water {1 portion:120, 1 tablespoon:40}
+pulse | Green or brown lentils | lentils, puy lentils | Raw=Lentils, green and brown, whole, dried, raw {1 portion, dry:50} ; *Boiled=Lentils, green and brown, whole, dried, boiled in unsalted water {1 portion:120, 1 tablespoon:40}
+pulse | Split peas | | Raw=Peas, split, dried, raw {1 portion, dry:50} ; *Boiled=Peas, split, dried, boiled in unsalted water {1 portion:120}
+pulse | Edamame beans | soya beans, edamame | *Boiled=Beans, edamame, frozen, boiled in unsalted water | 1 portion:80
+pulse | Tofu | bean curd | *Steamed=Tofu, soya bean, steamed ; Fried=Tofu, soya bean, steamed, fried | 1 portion:100, half a block:200
+pulse | Tempeh | | *=Tempeh | 1 portion:100
+pulse | Houmous | hummus, humus | *=Houmous | 1 tablespoon:30, half a pot:100
+pulse | Quorn pieces | quorn, mycoprotein | *=Quorn, pieces, as purchased | 1 portion:75
+
+# ---------- fruit ----------
+fruit | Banana | bananas | *=Bananas, flesh only | 1 banana:100, 1 small banana:80, 1 large banana:120
+fruit | Apple | apples, eating apple | *=Apples, eating, raw, flesh and skin | 1 apple:130, 1 small apple:100
+fruit | Pear | pears | *=Pears, raw, flesh and skin | 1 pear:150
+fruit | Orange | oranges | *=Oranges, flesh only | 1 orange:160
+fruit | Easy peeler | satsuma, clementine, mandarin, tangerine | *=Citrus fruit, soft/easy peelers, flesh only | 1 fruit:70, 2 fruits:140
+fruit | Grapes | | *=Grapes, average | 1 handful:80, 1 grape:5
+fruit | Strawberries | strawberry | *=Strawberries, raw | 1 strawberry:12, 1 handful:80, half a 400 g punnet:200
+fruit | Blueberries | blueberry | *=Blueberries | 1 handful:80, 1 tablespoon:15, half a 250 g punnet:125
+fruit | Raspberries | raspberry | *=Raspberries, raw | 1 handful:80, half a 250 g punnet:125
+fruit | Blackberries | blackberry | *=Blackberries, raw | 1 handful:80
+fruit | Kiwi | kiwi fruit | *=Kiwi fruit, flesh only, raw | 1 kiwi:60
+fruit | Mango | mangoes | *=Mangoes, ripe, flesh only, raw | 1 slice:40, half a mango:150
+fruit | Pineapple | | *=Pineapple, flesh only, raw | 1 slice:80
+fruit | Melon | honeydew, galia, cantaloupe | *=Melon, flesh only, average | 1 slice:150
+fruit | Watermelon | | *=Melon, watermelon, flesh only | 1 slice:200
+fruit | Peach | peaches | *=Peaches, raw, flesh and skin | 1 peach:110
+fruit | Nectarine | nectarines | *=Nectarines, flesh and skin, raw | 1 nectarine:110
+fruit | Plum | plums | *=Plums, Victoria, flesh and skin, raw | 1 plum:55
+fruit | Cherries | cherry | *=Cherries, flesh and skin, raw | 1 handful:80
+fruit | Grapefruit | | *=Grapefruit, flesh only, raw | half a grapefruit:80
+fruit | Lemon | lemons | *=Lemons, peeled, flesh only | 1 slice:8, half a lemon:30
+fruit | Lime | limes | *=Limes, flesh only | half a lime:20
+fruit | Pomegranate | pomegranate seeds | *=Pomegranate, flesh and pips | 1 tablespoon:15
+fruit | Raisins | | *=Raisins, dried | 1 tablespoon:30, 1 small box:14
+fruit | Sultanas | | *=Sultanas | 1 tablespoon:30
+fruit | Dates | medjool | *Dried=Dates, dried, flesh and skin | 1 date:15, 1 medjool date:20
+fruit | Dried apricots | apricots | *=Apricots, ready-to-eat, semi-dried | 1 apricot:8, 5 apricots:40
+fruit | Prunes | | *=Prunes, ready-to-eat, semi-dried | 1 prune:8, 5 prunes:40
+
+# ---------- nuts and seeds ----------
+nut | Almonds | almond, whole almonds | *Whole=Almonds, whole kernels ; Toasted=Almonds, toasted | 1 handful:30, 1 almond:1.2
+nut | Ground almonds | almond flour, flaked almonds | *=Almonds, flaked and ground | 1 tablespoon:10
+nut | Walnuts | walnut | *=Walnuts, kernel only | 1 handful:30, 1 walnut half:3
+nut | Cashew nuts | cashews | *Plain=Cashew nuts, kernel only, plain ; Roasted and salted=Cashew nuts, kernel only, roasted and salted | 1 handful:30
+nut | Peanuts | monkey nuts | *Plain=Peanuts, kernel only, plain, unsalted ; Roasted and salted=Peanuts, roasted and salted ; Dry roasted=Peanuts, dry roasted | 1 handful:30, 1 small bag:50
+nut | Hazelnuts | | *=Hazelnuts, kernel only | 1 handful:30
+nut | Brazil nuts | | *=Brazil nuts, kernel only | 1 nut:4, 1 handful:30
+nut | Pecans | pecan nuts | *=Pecan nuts, kernel only | 1 handful:30
+nut | Pistachios | pistachio nuts | *Roasted and salted=Pistachio nuts, kernel only, roasted and salted | 1 handful:30
+nut | Pine nuts | | *=Pine nuts, kernel only | 1 tablespoon:10
+nut | Mixed nuts | | *=Nuts, mixed | 1 handful:30
+nut | Peanut butter | | *Smooth=Peanut butter, smooth | 1 teaspoon:8, 1 tablespoon:16, thickly spread on a slice:20
+nut | Almond butter | | *=Almond butter, creamy | 1 teaspoon:8, 1 tablespoon:16
+nut | Tahini | sesame paste | *=Tahini paste | 1 teaspoon:6, 1 tablespoon:17
+nut | Chia seeds | chia | *=Chia seeds, dry, raw | 1 teaspoon:5, 1 tablespoon:12
+nut | Flaxseed, ground | linseed, milled flaxseed, flax | *=Flaxseed, ground | 1 teaspoon:3, 1 tablespoon:8
+nut | Pumpkin seeds | | *=Pumpkin seeds | 1 tablespoon:10, 1 handful:30
+nut | Sunflower seeds | | *=Sunflower seeds | 1 tablespoon:10, 1 handful:30
+nut | Sesame seeds | | *=Sesame seeds | 1 teaspoon:3, 1 tablespoon:9
+nut | Desiccated coconut | coconut | *=Coconut, desiccated | 1 tablespoon:6
+
+# ---------- oils and basics ----------
+oil | Olive oil | oil, extra virgin olive oil | *=Oil, olive | 1 teaspoon:5, 1 tablespoon:11
+oil | Rapeseed oil | oil, canola oil | *=Oil, rapeseed | 1 teaspoon:5, 1 tablespoon:11
+oil | Sunflower oil | oil | *=Oil, sunflower | 1 teaspoon:5, 1 tablespoon:11
+oil | Vegetable oil | oil, cooking oil | *=Oil, vegetable, average | 1 teaspoon:5, 1 tablespoon:11
+oil | Coconut oil | oil | *=Oil, coconut | 1 teaspoon:5, 1 tablespoon:11
+oil | Sesame oil | oil | *=Oil, sesame | 1 teaspoon:5, 1 tablespoon:11
+oil | Sugar | white sugar, caster sugar, granulated sugar | *White=Sugar, white ; Brown=Sugar, brown | 1 teaspoon:4, 1 heaped teaspoon:6, 1 tablespoon:12
+oil | Honey | | *=Honey | 1 teaspoon:8, 1 tablespoon:20
+oil | Maple syrup | syrup | *=Syrups, maple | 1 teaspoon:7, 1 tablespoon:20
+oil | Golden syrup | syrup | *=Syrup, golden | 1 teaspoon:7, 1 tablespoon:20
+oil | Jam | | *Standard=Jam, fruit with edible seeds ; Reduced sugar=Jam, reduced sugar | 1 teaspoon:8, 1 tablespoon:20
+oil | Marmalade | | *=Marmalade | 1 teaspoon:8, 1 tablespoon:20
+oil | Mayonnaise, reduced fat | light mayo, mayo | *=Mayonnaise, reduced fat | 1 teaspoon:5, 1 tablespoon:15
+oil | Tomato ketchup | ketchup, red sauce | *=Tomato ketchup | 1 teaspoon:5, 1 tablespoon:15
+oil | Mustard | dijon | *Smooth=Mustard, smooth ; Wholegrain=Mustard, wholegrain | 1 teaspoon:5
+oil | Pesto | green pesto, basil pesto | *Green=Pesto, green ; Red=Pesto, red | 1 teaspoon:5, 1 tablespoon:15
+oil | Vinegar | | *=Vinegar | 1 teaspoon:5, 1 tablespoon:15
+oil | Cocoa powder | cocoa | *=Cocoa powder | 1 teaspoon:3, 1 tablespoon:8
+oil | Coconut milk | | *=Coconut milk | half a tin:200, 1 tin:400
+oil | Stock gel | stock pot, stock cube | *=Stock gel | 1 pot:28
+oil | Salt | | *=Salt | 1 pinch:0.5, 1 teaspoon:6
