@@ -21,22 +21,14 @@ const cdUnread = () =>
 
 /* the side bar: where the tab bar is on a phone */
 function coSidebar() {
-  const here = [
-      'library',
-      'feed',
-      'clients',
-      'inbox',
-      'msgs',
-      'vault',
-      'casts',
-      'recipes',
-      'pkgs',
-      'groups',
-      'settings',
-      'forms',
-    ].includes(S.tab)
-      ? S.tab
-      : 'home',
+  const here = lbIsTab(S.tab)
+      ? 'library'
+      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'settings', 'forms'].includes(S.tab)
+        ? S.tab
+        : 'home',
+    area = lbArea(S.tab) || (S.tab === 'library' ? 'home' : ''),
+    sub = (tab, a, label) =>
+      `<button class="sb-i sb-sub" data-act="tab" data-tab="${tab}" ${area === a ? 'aria-current="true"' : ''}><span>${label}</span></button>`,
     item = (tab, icon, label, n, hot) =>
       `<button class="sb-i" data-act="tab" data-tab="${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
     tool = (act, icon, label) => `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span></button>`,
@@ -48,17 +40,15 @@ function coSidebar() {
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
-    ${item('library', 'book', 'Library')}
+    ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
+    ${item('library', 'book', 'Library')}
+    ${here === 'library' ? sub('ltrain', 'train', 'Training') + sub('recipes', 'food', 'Nutrition') + sub('learn', 'learn', 'Learning') : ''}
     ${
       coachingOn()
-        ? `<div class="sb-g">For all your clients</div>
-    ${item('forms', 'pen', 'Forms')}
-    ${item('vault', 'db', 'Vault')}
-    ${item('pkgs', 'cal', 'Packages')}
-    ${item('recipes', 'fork', 'Recipes and menus')}
-    ${item('casts', 'send', 'Broadcasts')}
+        ? `<div class="sb-g">Reach your clients</div>
     ${item('groups', 'users', 'Groups')}
+    ${item('casts', 'send', 'Broadcasts')}
     ${tool('coRules', 'bolt', 'Automations')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
@@ -537,23 +527,17 @@ function coDeskView() {
       ? coInboxDesk()
       : S.tab === 'msgs'
         ? coMessagesDesk()
-        : S.tab === 'vault' && coachingOn()
-          ? `<div class="pg-lib">${libVaultPage()}</div>`
+        : lbIsTab(S.tab)
+          ? `<div class="pg-lib pg-lb ${S.tab === 'recipes' ? 'pg-kt' : ''}">${lbView(S.tab)}</div>`
           : S.tab === 'casts' && coachingOn()
             ? `<div class="pg-lib">${libCastsPage()}</div>`
-            : S.tab === 'pkgs' && coachingOn()
-              ? `<div class="pg-lib">${pkgPage()}</div>`
-              : S.tab === 'recipes' && coachingOn()
-                ? `<div class="pg-lib pg-kt">${ktPage()}</div>`
-                : S.tab === 'groups'
-                  ? `<div class="pg-lib pg-gr">${grPage()}</div>`
-                  : S.tab === 'settings'
-                    ? `<div class="pg-set">${coSettings()}</div>`
-                    : S.tab === 'forms'
-                      ? fmPage()
-                      : S.tab === 'library'
-                        ? `<div class="pg-lib">${coLibrary()}</div>`
-                        : S.tab === 'feed'
-                          ? `<div class="pg-feed">${coFeed()}</div>`
-                          : coDashboard();
+            : S.tab === 'groups'
+              ? `<div class="pg-lib pg-gr">${grPage()}</div>`
+              : S.tab === 'settings'
+                ? `<div class="pg-set">${coSettings()}</div>`
+                : S.tab === 'forms'
+                  ? fmPage()
+                  : S.tab === 'feed'
+                    ? `<div class="pg-feed">${coFeed()}</div>`
+                    : coDashboard();
 }

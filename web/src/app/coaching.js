@@ -70,6 +70,22 @@ const pick = (from, keys) => {
 };
 const clean = share => Object.fromEntries(SHARE_AREAS.map(a => [a, !!(share && share[a])]));
 
+/* the sets of the last twelve sessions, for the coach's review: exercise, weight and reps only, kept small */
+export function sessSets(sx) {
+  return (Array.isArray(sx) ? sx : [])
+    .filter(s => s && s.id && Array.isArray(s.items))
+    .slice(0, 12)
+    .map(s => ({
+      id: String(s.id).slice(0, 40),
+      ...(typeof s.pd === 'number' && s.pd >= 0 && s.pd < 14 ? { pd: s.pd } : {}),
+      ...(s.cn ? { cn: String(s.cn).slice(0, 280) } : {}),
+      ...(s.hurt ? { hurt: 1 } : {}),
+      items: s.items.slice(0, 20).map(it => ({
+        ex: String(it.ex || '').slice(0, 60),
+        sets: (Array.isArray(it.sets) ? it.sets : []).slice(0, 12).map(x => [Number(x[0]) || 0, Number(x[1]) || 0]),
+      })),
+    }));
+}
 /**
  * What a client's app sends to their coach, cut down to what the client shares. Everything a coach can ever
  * see about a client passes through here, on the client's own device, before it leaves.
@@ -128,7 +144,11 @@ export function sharedCopy(full, share) {
     const t = full.train || {};
     const train = {
       ...(on.training
-        ? { ...pick(t, ['lifts', 'rehab', 'rplans', 'rlog', 'cx']), sess: (t.sess || []).slice(0, 30) }
+        ? {
+            ...pick(t, ['lifts', 'rehab', 'rplans', 'rlog', 'cx']),
+            sess: (t.sess || []).slice(0, 30),
+            sx: sessSets(t.sx),
+          }
         : {}),
       ...(on.recovery ? pick(t, ['ready']) : {}),
     };
