@@ -2528,13 +2528,24 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
       await a.click('#main [data-act="tab"][data-tab="settings"]');
-      await a.waitForSelector("#setLib");
-      await a.waitForFunction(() => /Files uploaded\s+1 of 300/.test(document.querySelector("#setLib").innerText), null, { timeout: 15000 });
-      const t = await text(a, "#main");
+      // on a phone: the sections as a grouped list, each opened on its own with a way back
+      await a.waitForSelector('[data-act="stGo"][data-sec="me"]');
       assert.match(
-        t,
-        /Settings[\s\S]*Your page \| Address \| [a-z0-9-]+ \| Applications \| (Open|Closed)[\s\S]*For each new client[\s\S]*Check-ins and forms[\s\S]*Ember AI[\s\S]*Requests a day \| 40[\s\S]*Automations[\s\S]*Calls[\s\S]*Messages[\s\S]*Library and files[\s\S]*Recipes, books and menus \| 5[\s\S]*Clients[\s\S]*Your data[\s\S]*Account \| Signed in as/,
+        await text(a, "#main"),
+        /Settings[\s\S]*Profile and page[\s\S]*New clients[\s\S]*Messages and calls[\s\S]*Ember AI and automations[\s\S]*Plan and payments[\s\S]*Clients and data[\s\S]*Account/,
       );
+      const open = async (sec) => {
+        if (await a.locator('[data-act="stBack"]').count()) await a.click('[data-act="stBack"]');
+        await a.click(`[data-act="stGo"][data-sec="${sec}"]`);
+        await a.waitForSelector(`#st-${sec}`);
+      };
+      await open("plan");
+      await a.waitForFunction(() => /Files uploaded[\s\S]*1 of 300/.test(document.querySelector("#st-plan").innerText), null, { timeout: 15000 });
+      await open("ai");
+      assert.match(await text(a, "#st-ai"), /Requests a day[\s\S]*40/);
+      await open("acct");
+      assert.match(await text(a, "#st-acct"), /Signed in as/);
+      await open("me");
       // a photo: cut to a small square in the browser and kept with the page, as a plain picture
       const png = Buffer.from(
         "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGP8z8DAwMDAxAADhBkAOhoBD0XyJ3sAAAAASUVORK5CYII=",
@@ -2550,14 +2561,13 @@ try {
       // the name: on the page too, and so beside it in each client's app
       const was = await a.inputValue("#setName");
       await a.fill("#setName", "Coach Ann B");
-      await a.click("#setNameGo");
+      await a.press("#setName", "Enter");
       await until("the new name on the page", async () => {
         const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
         return !!data[0] && data[0].name === "Coach Ann B";
       });
-      await a.waitForSelector("#setNameGo:not([disabled])");
       await a.fill("#setName", was);
-      await a.click("#setNameGo");
+      await a.press("#setName", "Enter");
       await until("the name put back", async () => {
         const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
         return !!data[0] && data[0].name === was;
