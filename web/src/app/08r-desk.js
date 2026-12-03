@@ -738,6 +738,7 @@ const CK_GO = [
   ['inbox', 'Check-ins', 'edit'],
   ['msgs', 'Messages', 'chat'],
   ['library', 'Library', 'book'],
+  ['forms', 'Forms', 'pen'],
   ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
   ['learn', 'Learning: packages and the vault', 'book'],
   ['vault', 'Vault', 'db'],
@@ -756,7 +757,7 @@ const CK_DO = [
   ['lbNewProg', 'Write a programme', 'dumbbell'],
   ['lbNewWo', 'Write a workout', 'dumbbell'],
   ['cgInvite', 'Invite a client', 'link'],
-  ['cfForms', 'Forms', 'pen'],
+  ['cfNew', 'Write a new form', 'pen'],
   ['coVault', 'Vault', 'db'],
   ['ktNewRecipe', 'Write a recipe', 'fork'],
   ['ktUpload', 'Upload a file', 'upload'],
@@ -817,7 +818,7 @@ function ckFind(q) {
         (act !== 'bell' || guided()) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
-          !/^(cgInvite|coAll|cfForms|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(
+          !/^(cgInvite|coAll|cfNew|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(
             act,
           ))
       )

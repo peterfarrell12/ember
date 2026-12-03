@@ -638,26 +638,7 @@ A.cvCalNav = ({ n }) => {
 };
 
 /* ---------- check-ins, progress, habits, files, notes, billing ---------- */
-function cvCheckins(c, D) {
-  const cks = D.rec.checks || [];
-  return `${ckStatusCard(c)}${cgCkPlanCard(c)}${cgAgreeCard(c)}${cgPulseCard(c)}${cgClientCheckins(c, 30)}${
-    D.own
-      ? `<section class="card stack wide"><div class="between"><h2>Check-ins</h2><button class="btn sm ghost" data-act="coCheckin">${ic('plus')} Log one</button></div>${
-          cks.length
-            ? cks
-                .slice(0, 12)
-                .map(
-                  k =>
-                    `<div class="entry" style="cursor:default"><span class="n" style="white-space:normal;font-weight:500">${esc([k.sess != null ? k.sess + ' sessions on their own' : '', k.kg != null ? k.kg + ' kg' : '', k.ready != null ? 'recovery ' + k.ready : '', k.pain != null ? 'pain ' + k.pain + '/10' : '', k.kcal != null ? fmt(k.kcal) + ' kcal a day' : ''].filter(Boolean).join(' · ') || 'Check-in')}</span><span class="k"></span><span class="s" style="white-space:normal">${niceDate(k.d)}${k.note ? ' · ' + esc(k.note) : ''}</span></div>`,
-                )
-                .join('')
-            : `<p class="small muted">Log what ${esc(D.first)} tells you each week: sessions done alone, weight, how they feel.</p>`
-        }</section>`
-      : D.live && !D.cks.length && !(D.rec.ck || D.rec.consult || D.rec.self)
-        ? `<p class="small muted">Nothing has come in yet. Set a check-in above and their answers arrive here with the week's figures.</p>`
-        : ''
-  }`;
-}
+/* cvCheckins: 08vo-ckpage.js */
 function cvProgress(c, D) {
   const sg = v => (v == null ? '' : (v > 0 ? '+' : '') + v + ' kg in a month'),
     wts = D.me

@@ -963,7 +963,7 @@ try {
       await cb.itemMark(all.id, linkId, false);
       sends = await ca.itemSends();
       assert.equal(row(all.id).done_at, null);
-      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "opened_at", "paused_on", "sent_at", "start_on"]);
+      assert.deepEqual(Object.keys(row(one.id)).sort(), ["direct", "done_at", "item_id", "link_id", "mods", "opened_at", "paused_on", "sent_at", "start_on"]);
       // nobody else: not another coach's item, not another coach's client, not by hand
       const o = await person("lib-o");
       const co2 = coachingApi(o.client, o.id);
@@ -1092,6 +1092,12 @@ try {
       await o.client.from("coach_item_sends").update({ start_on: day(9) }).eq("item_id", pkg.id);
       assert.equal((await ca.itemSends()).find((x) => x.item_id === pkg.id).start_on, day(3), "nor can anyone else");
       assert.ok((await a.client.from("coach_item_sends").update({ done_at: new Date().toISOString() }).eq("item_id", pkg.id)).error, "the coach still cannot write what came back");
+      // a client's own copy: the coach leaves a step out for them; the client is given it, and cannot change it
+      await ca.pkgDates(pkg.id, linkId, { mods: { skip: ["s1"], at: {} } });
+      assert.deepEqual((await cb.libraryFor(linkId)).find((i) => i.id === pkg.id).mods, { skip: ["s1"], at: {} });
+      await b.client.from("coach_item_sends").update({ mods: null }).eq("item_id", pkg.id);
+      assert.deepEqual((await cb.libraryFor(linkId)).find((i) => i.id === pkg.id).mods, { skip: ["s1"], at: {} }, "the client's attempt changes nothing");
+      assert.ok((await a.client.from("coach_item_sends").update({ mods: { skip: "x".repeat(5000) } }).eq("item_id", pkg.id)).error, "kept small");
       // a video: into the coach's own folder of the videos bucket, opened by a client only once it is sent to them
       const mp4 = new Blob([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], { type: "video/mp4" });
       const path = await ca.fileUp(mp4, "mp4", "video/mp4", "coach-videos");

@@ -399,6 +399,7 @@ function clientList() {
             calr: d.calr || {},
             less: d.less || {},
             pkg: d.pkg || {},
+            pkr: d.pkr || {},
           }
         : {}),
       msgs: c.msgs || [],
@@ -517,7 +518,9 @@ function viewCoach() {
             ? grPage()
             : S.tab === 'settings'
               ? coSettings()
-              : coClients();
+              : S.tab === 'forms'
+                ? fmPage()
+                : coClients();
 }
 
 /* ---------- clients ---------- */

@@ -519,6 +519,7 @@ A.deleteAccountGo = async () => {
     if (payHere()) await payCall(payAccess, 'leaving').catch(() => {}); // nobody is charged for, or by, an account that is gone
     await supabasePhotos(client, Store.uid).removeAll();
     await coachingApi(client, Store.uid).filesRemoveAll(); // what a coach uploaded for their clients goes too
+    await groupsApi(client).photosRemoveAll(Store.uid); // photos posted in a group chat go too
     await deleteAccount(client);
   } catch (e) {
     go.disabled = false;

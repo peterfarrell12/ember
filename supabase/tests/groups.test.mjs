@@ -161,7 +161,7 @@ try {
 
   let now, later;
   await check(
-    "only the coach posts; a post for later stays hidden until its time",
+    "members write only through the chat; a post for later stays hidden until its time",
     async () => {
       now = await a.gr.post({
         group_id: g.id,

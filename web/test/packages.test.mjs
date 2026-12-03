@@ -15,6 +15,18 @@ import {
   pkgFromCourse,
   pkgCopy,
   pkgUpTo,
+  pkgStepsOf,
+  pkgModsClean,
+  pkgCalItems,
+  pkgCalId,
+  pkgDoneWith,
+  pkgChain,
+  pkgCopyWeek,
+  pkgExample,
+  pkgSummary,
+  pkgStageOf,
+  pkgFunnel,
+  pkgReflCopy,
 } from '../src/app/packages.js';
 
 const lessons = n => Array.from({ length: n }, (_, i) => ({ id: 'l' + i, d: 0, k: 'lesson', iid: 'item' + i }));
@@ -168,4 +180,128 @@ test('the shared copy carries the steps done for the packages a client is on, an
     p1: ['a', 'b'],
     p2: [],
   });
+});
+
+test('a client’s own copy leaves steps out or moves them, and keeps only steps the package has', () => {
+  const b = pkgClean(ignite);
+  const m = pkgModsClean({ skip: ['l0', 'gone'], at: { l1: 5, gone: 3, n1: 'x' } }, b);
+  assert.deepEqual(m.skip, ['l0']);
+  assert.deepEqual(Object.keys(m.at), ['l1']);
+  const steps = pkgStepsOf(b, m);
+  assert.ok(!steps.some(s => s.id === 'l0'));
+  assert.equal(steps.find(s => s.id === 'l1').d, 5);
+  assert.equal(pkgStepsOf(b, null).length, b.steps.length);
+});
+
+test('one after another: a lesson waits for the one before it, even on its day', () => {
+  const body = {
+    order: 'seq',
+    steps: [
+      { id: 'a', d: 0, k: 'lesson', iid: 'i1' },
+      { id: 'b', d: 1, k: 'lesson', iid: 'i2' },
+    ],
+  };
+  const run = { id: 'p', start: '2026-12-01', body, done: {} };
+  const b = pkgSteps(run, '2026-12-05').find(x => x.step.id === 'b');
+  assert.equal(b.open, false);
+  assert.equal(b.wait, true);
+  assert.equal(b.late, false);
+  const after = pkgSteps({ ...run, done: { a: '2026-12-05' } }, '2026-12-05').find(x => x.step.id === 'b');
+  assert.equal(after.open, true);
+});
+
+test('workouts, cardio, stats and photos become calendar items, none after a pause, and a tick there counts', () => {
+  const body = {
+    steps: [
+      { id: 's1', d: 0, k: 'stat', w: 1 },
+      { id: 'c1', d: 2, k: 'cardio', ty: 'walk', min: 30 },
+      { id: 'p1', d: 9, k: 'photo', p: ['front'] },
+      { id: 'n1', d: 1, k: 'note', t: 'Hello' },
+    ],
+  };
+  const run = { id: 'abcd-1234-ef', start: '2026-12-01', body, done: {} };
+  const items = pkgCalItems([run], '2026-12-02');
+  assert.deepEqual(items.map(x => x.k).sort(), ['cardio', 'photo', 'stat']);
+  assert.equal(items.find(x => x.k === 'stat').id, pkgCalId(run.id, 's1'));
+  assert.equal(items.find(x => x.k === 'cardio').d, '2026-12-03');
+  const paused = pkgCalItems([{ ...run, paused: '2026-12-02' }], '2026-12-02');
+  assert.deepEqual(
+    paused.map(x => x.k),
+    ['stat'],
+  );
+  const done = pkgDoneWith(run, {}, { [pkgCalId(run.id, 's1')]: { done: 1 } });
+  assert.ok(done.s1);
+  assert.ok(!done.c1);
+});
+
+test('packages in a row start one after the other and never go round in a circle', () => {
+  const bodies = {
+    a: { next: 'b', steps: [{ id: 'x', d: 6, k: 'note', t: 'End' }] },
+    b: { next: 'a', steps: [{ id: 'y', d: 13, k: 'note', t: 'End' }] },
+  };
+  const chain = pkgChain('a', '2026-12-07', id => bodies[id] || null);
+  assert.deepEqual(chain, [
+    { id: 'a', start: '2026-12-07' },
+    { id: 'b', start: '2026-12-14' },
+  ]);
+  assert.deepEqual(
+    pkgChain('none', '2026-12-07', () => null),
+    [],
+  );
+});
+
+test('copying a week puts its steps seven days on, with new ids', () => {
+  let n = 0;
+  const steps = [
+    { id: 'a', d: 1, k: 'note', t: 'x' },
+    { id: 'b', d: 9, k: 'note', t: 'y' },
+  ];
+  const out = pkgCopyWeek(steps, 0, () => 'n' + n++);
+  assert.equal(out.length, 3);
+  assert.deepEqual(out[2], { id: 'n0', d: 8, k: 'note', t: 'x' });
+});
+
+test('an example is built only from weigh-ins, photos and the coach’s own check-in, with stages for a phase', () => {
+  let n = 0;
+  const ck = { id: 'f', title: 'Weekly check-in', qs: [{ q: 'How was the week?' }] };
+  const start = pkgExample('start', ck, () => 'e' + n++);
+  assert.ok(start.steps.every(s => ['stat', 'photo', 'form'].includes(s.k)));
+  assert.equal(start.steps.filter(s => s.k === 'form').length, 4);
+  const phase = pkgExample('phase', null, () => 'e' + n++);
+  assert.equal(phase.stages.length, 3);
+  assert.ok(!phase.steps.some(s => s.k === 'form'));
+  assert.equal(pkgStageOf(phase, 30), 'Weeks 5 to 8');
+  assert.match(pkgSummary(phase), /^12 weeks/);
+  assert.equal(pkgSummary({ steps: [] }), 'Nothing in it yet');
+});
+
+test('the funnel counts who reached each step and who did it', () => {
+  const body = {
+    steps: [
+      { id: 'a', d: 0, k: 'note', t: 'x' },
+      { id: 'b', d: 5, k: 'note', t: 'y' },
+      { id: 'm', d: 0, k: 'message', t: 'Hi' },
+    ],
+  };
+  const runs = [
+    { id: 'p', start: '2026-12-01', body, done: { a: '1' } },
+    { id: 'p', start: '2026-11-20', body, done: { a: '1', b: '1' } },
+  ];
+  const f = pkgFunnel(body, runs, '2026-12-02');
+  assert.equal(f.length, 2);
+  assert.deepEqual(
+    f.map(x => [x.step.id, x.reached, x.done]),
+    [
+      ['a', 2, 2],
+      ['b', 1, 1],
+    ],
+  );
+});
+
+test('only reflections the client chose to send travel, the newest 30', () => {
+  const refl = {
+    p: { a: { t: 'Kept', d: '2026-12-01' }, b: { t: 'Sent', d: '2026-12-02', sent: 1 } },
+    q: { c: { t: 'Not on it', d: '2026-12-02', sent: 1 } },
+  };
+  assert.deepEqual(pkgReflCopy(refl, ['p']), { p: { b: { t: 'Sent', d: '2026-12-02' } } });
 });
