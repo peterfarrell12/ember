@@ -139,7 +139,6 @@ try {
       await pg.click('[data-act="hbDone"]');
       await pg.click('.btn[data-act="hbNew"]');
       await pg.fill('#hfN', 'Go to the gym');
-      await pg.click('#hfC [data-k="wk"]');
       await pg.click('#hfX [data-x="2"]');
       await pg.click('#hfT [data-k="eve"]');
       await pg.click('[data-act="hbDone"]');
@@ -211,6 +210,26 @@ try {
     await pg.click('.sheet [data-act="close"]');
     await pg.click('.tabs [data-tab="today"]');
   });
+
+  await step(
+    'habits are on the calendar: the plan week by week, and the month, each day opening its habits',
+    async () => {
+      await pg.click('.datenav [data-act="cal"]');
+      await pg.waitForSelector('#calBody .pwk');
+      const row = '#calBody .pr.hab:has(.pd.now)';
+      assert.equal(await pg.locator(row).count(), 1, "today's habits in the plan");
+      assert.match(await text(pg, row), /Habits \| \d of \d done · Go to the gym 1 of 2 this week/);
+      await pg.click(row);
+      await pg.waitForSelector('#hbDay');
+      assert.match(await text(pg, '#hbDay'), /Walk after dinner \| Done[\s\S]*Go to the gym \| 1 of 2 this week/);
+      await pg.click('.sheet:has(#hbDay) [data-act="close"]');
+      await pg.click('[data-seg="calMode"] [data-val="month"]');
+      await pg.waitForSelector('#calBody .calgrid');
+      assert.ok((await pg.locator('#calBody .cd .cm i.hab').count()) >= 1, 'a mark on days with habits');
+      assert.match(await text(pg, '#calBody section.card'), /Habits \| \d of \d done/);
+      await pg.click('.sheet:has(#calBody) [data-act="close"]');
+    },
+  );
 
   /* a week's run with yesterday missed, opened at an hour of the test's choosing */
   const openMissed = async hour => {

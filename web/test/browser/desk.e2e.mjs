@@ -577,6 +577,73 @@ try {
     await ph.context().close();
   });
 
+  await step("Your habits: the coach's own, kept to set for any client, with how often and on which days", async () => {
+    await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.click('#hbView [data-k="mine"]');
+    await pg.waitForSelector('#hlStart');
+    assert.match(await text(pg, '#hlEmpty'), /No habits of your own yet/);
+    // one of Ember's starters, added to mine and worded my own way
+    await pg.click('#hlStart [data-act="hlNew"] >> nth=0');
+    await pg.waitForSelector('#hfN');
+    await pg.fill('#hfN', 'Stretch for ten minutes');
+    await pg.click('#hfC [data-k=""]');
+    await pg.click('[data-act="hbDays"][data-v="wk"]');
+    assert.match(await text(pg, '#hfOft'), /Weekdays, each week\./);
+    await pg.click('#hfX [data-x="3"]');
+    assert.match(
+      await text(pg, '#hfOft'),
+      /3 times a week, on weekdays, whichever of those suit\. The run counts weeks\./,
+    );
+    assert.equal(await pg.locator('#hfX [data-x="6"][disabled]').count(), 1, 'never more times than days');
+    // taking a day away keeps three times within the four days left
+    await pg.click('#hfD [data-i="4"]');
+    assert.match(await text(pg, '#hfOft'), /3 times a week, on Mon, Tue, Wed or Thu/);
+    await pg.click('#hfAr [data-k="movement"]');
+    await pg.click('#hfL [data-w="4"]');
+    await pg.click('[data-act="hbDone"]');
+    await pg.waitForSelector('.hl-g[data-area="movement"]');
+    assert.match(
+      await text(pg, '.hl-g[data-area="movement"]'),
+      /Stretch for ten minutes \| 3 times a week, on Mon, Tue, Wed or Thu · 4 weeks \| No clients \| Assign/,
+    );
+    // its page: what it is and who has it; duplicate, then change the copy to set days
+    await pg.click('.hl-g [data-act="hlOpen"] >> nth=0');
+    await pg.waitForSelector('#hlPage');
+    assert.match(await text(pg, '#hlPage'), /Who has it \| Nobody has it going yet/);
+    await pg.click('#hlPage [data-act="hlDup"]');
+    assert.equal(await pg.locator('.hl-g .hl-r').count(), 2);
+    await pg.click('.hl-g [data-act="hlOpen"]:has-text("(copy)")');
+    await pg.click('#hlPage [data-act="hlEdit"]');
+    await pg.waitForSelector('#hfN');
+    await pg.click('#hfX [data-x="4"]');
+    assert.match(await text(pg, '#hfOft'), /Mon, Tue, Wed, Thu, each week\./);
+    await pg.click('[data-act="hbDone"]');
+    assert.match(await text(pg, '.hl-g[data-area="movement"]'), /\(copy\) \| Mon, Tue, Wed, Thu · 4 weeks/);
+    await shot(pg, 'desk-your-habits');
+    // and gone again
+    await pg.click('.hl-g [data-act="hlOpen"]:has-text("(copy)")');
+    await pg.click('#hlPage [data-act="hlDel"]');
+    assert.equal(await pg.locator('.hl-g .hl-r').count(), 1);
+    // on a phone: no wider than the screen
+    const ph = await coach(390, 844);
+    await ph.click('.tabs [data-tab="clients"]');
+    await ph.click('[data-act="tab"][data-tab="hbs"]');
+    await ph.click('#hbView [data-k="mine"]');
+    await ph.waitForSelector('#hlStart');
+    assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await shot(ph, 'phone-your-habits');
+    await ph.context().close();
+  });
+
+  await step("a client's calendar shows the habits set for them on their practise days", async () => {
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="cal"]');
+    await pg.waitForSelector('#cvCal .cal-g');
+    assert.ok((await pg.locator('#cvCal .cal-c .cal-ch.hab').count()) >= 1, 'habits on the days ahead');
+    assert.match(await text(pg, '#calDay'), /Today[\s\S]*(Habit: |\d habits)/);
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

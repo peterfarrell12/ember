@@ -350,6 +350,14 @@ function hbManyWho() {
       ? cs.filter(c => coTagsOf(c).includes(HM.tag))
       : cs.filter(c => HM.ids[c.id]);
 }
+/** does a client already have one of these habits going: the same saved habit, or the same name */
+function hbHasAny(c, add) {
+  const t = today();
+  return ((CO.clients[c.id] || {}).habits || [])
+    .map(cleanHabit)
+    .filter(h => h && !isOver(h, t))
+    .some(h => add.some(a => (a.lib && h.lib === a.lib) || h.n.toLowerCase() === String(a.n).toLowerCase()));
+}
 // eslint-disable-next-line no-unused-vars -- drawn by hbDraw in 08wh-habits.js
 function hbManyPick() {
   const cs = clientList().filter(c => cgLinked(c) && !coArchived(c)),
@@ -369,11 +377,11 @@ function hbManyPick() {
       ? cs
           .map(
             c =>
-              `<button class="chk" data-act="hbManyId" data-id="${c.id}" aria-pressed="${HM.ids[c.id] ? 'true' : 'false'}"><span class="tb">${HM.ids[c.id] ? ic('check') : ''}</span><span>${esc(c.name)}</span></button>`,
+              `<button class="chk" data-act="hbManyId" data-id="${c.id}" aria-pressed="${HM.ids[c.id] ? 'true' : 'false'}"><span class="tb">${HM.ids[c.id] ? ic('check') : ''}</span><span class="grow">${esc(c.name)}</span>${hbHasAny(c, HF.list) ? '<small class="muted">Has it</small>' : ''}</button>`,
           )
           .join('')
       : ''
-  }<p class="tiny muted">${n} client${n === 1 ? '' : 's'}. ${HF.list.length === 1 ? 'It is' : 'They are'} added to the habits each already has, and each client sees ${HF.list.length === 1 ? 'it' : 'them'} first on their To do today.</p></div>`;
+  }<p class="tiny muted">${n} client${n === 1 ? '' : 's'}. Anyone who already has it going is left as they are. ${HF.list.length === 1 ? 'It is' : 'They are'} added to the habits each already has, and each client sees ${HF.list.length === 1 ? 'it' : 'them'} first on their To do today.</p></div>`;
 }
 A.hbManyTo = ({ k }) => {
   if (k.startsWith('tag:')) Object.assign(HM, { to: 'tag', tag: k.slice(4) });
@@ -390,8 +398,13 @@ async function hbManySend() {
     add = HF.list;
   if (!add.length) return toast('Add a habit first.');
   if (!who.length) return toast('Choose who gets it.');
-  let sent = 0;
+  let sent = 0,
+    had = 0;
   for (const c of who) {
+    if (hbHasAny(c, add)) {
+      had++;
+      continue;
+    }
     // each client gets a copy of their own, so changing it for one later changes it for nobody else
     let list = ((CO.clients[c.id] || {}).habits || []).map(cleanHabit).filter(Boolean);
     for (const h of add) list = putIn(list, { ...h, id: 'h' + hashStr(h.n + ':' + c.id + ':' + Date.now()) });
@@ -403,17 +416,27 @@ async function hbManySend() {
   saveCO();
   closeSheet();
   render();
-  toast(sent ? 'Sent to ' + sent + ' client' + (sent === 1 ? '' : 's') + '.' : 'Nothing was sent.');
+  toast(
+    (sent ? 'Sent to ' + sent + ' client' + (sent === 1 ? '' : 's') + '.' : 'Nothing was sent.') +
+      (had ? ' ' + had + (had === 1 ? ' already has it.' : ' already have it.') : ''),
+  );
 }
 
-/* ---------- the Habits page: every client's habits in one place ---------- */
-let HBF = 'all';
+/* ---------- the Habits page: every client's habits in one place, and the coach's own habits ---------- */
+let HBF = 'all',
+  HBV = 'clients'; // 'clients' or 'mine'
+A.hbsView = ({ k }) => {
+  HBV = k;
+  render();
+};
 A.hbFilter = ({ k }) => {
   HBF = k;
   render();
 };
 // eslint-disable-next-line no-unused-vars -- drawn as the hbs tab by 08-coach.js and 08p-codesk.js
 function coHabitsPage() {
+  const seg = `<div class="seg" id="hbView" role="tablist"><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients</button><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${(CO.hlib || []).length ? ' <span class="tn muted">' + CO.hlib.length + '</span>' : ''}</button></div>`;
+  if (HBV === 'mine') return hlPage(seg);
   const cs = clientList().filter(c => c.kind !== 'me' && !coArchived(c) && (cgLinked(c) || c.kind === 'sample')),
     rows = cs.flatMap(c => {
       const f = hbFor(c);
@@ -442,7 +465,7 @@ function coHabitsPage() {
           )
         : '';
   if (!filters.some(f => f[0] === HBF)) HBF = 'all';
-  return `${head}
+  return `${head}${seg}
   <div class="grid3" id="hbFigs"><div class="stat"><div class="num">${live.length}</div><span>Habits going</span></div><div class="stat"><div class="num">${wk.o ? Math.round((wk.d / wk.o) * 100) + '%' : 'n/a'}</div><span>Done this week</span></div><div class="stat"><div class="num">${counts('slip')}</div><span>Slipping</span></div></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner" id="hbSample">${ic('users')}<span>Habits of clients marked Sample are invented, so you can see this page working.</span></div>` : ''}
   ${
@@ -563,3 +586,349 @@ function hbSlipCount() {
       return n + f.set.filter(h => hbState(h, f.per[h.id]) === 'slip').length;
     }, 0);
 }
+
+/* ---------- the coach's own habits: a library kept in their coach record, on the server with their account ----------
+   A saved habit is what makes the habit (hbBare) with lid its id, area, and len its usual length in weeks.
+   A client's copy carries lib, the lid it was set from, so the coach can see who has it. Older saved habits,
+   from before December 2026, are given a lid the first time they are listed. */
+function hlList() {
+  const list = CO.hlib || [];
+  if (list.some(h => !h.lid)) {
+    CO.hlib = list.map(h => (h.lid ? h : { ...h, lid: 'L' + hashStr(h.n + ':' + Math.random()) }));
+    saveCO();
+  }
+  return CO.hlib || [];
+}
+const hlGet = lid => hlList().find(h => h.lid === lid);
+const hlArea = h =>
+  h.area || (HABIT_LIB.find(x => x.n.toLowerCase() === String(h.n || '').toLowerCase()) || {}).area || '';
+/** the clients who have a saved habit going now: { c, h } */
+function hlHolders(sv) {
+  const t = today(),
+    low = String(sv.n || '').toLowerCase();
+  return clientList()
+    .filter(c => c.kind !== 'me' && cgLinked(c) && !coArchived(c))
+    .flatMap(c => {
+      const h = ((CO.clients[c.id] || {}).habits || [])
+        .map(cleanHabit)
+        .filter(Boolean)
+        .find(x => !isOver(x, t) && (x.lib ? x.lib === sv.lid : x.n.toLowerCase() === low));
+      return h ? [{ c, h }] : [];
+    });
+}
+/** "A tick · 3 times a week, on weekdays · morning · 4 weeks" */
+function hlSub(sv) {
+  const h = cleanHabit({ ...sv, id: 'x' }) || {};
+  return [
+    h.auto || habitKind(sv.n).auto
+      ? 'Ticks itself'
+      : h.k === 'amt'
+        ? hbNum(h.amt) + (h.u ? ' ' + h.u : '') + ' a day'
+        : h.k === 'avoid'
+          ? 'To keep away from'
+          : '',
+    whenLabel(h),
+    h.tod ? TODS.find(x => x[0] === h.tod)[1].toLowerCase() : '',
+    sv.len ? sv.len + (sv.len === 1 ? ' week' : ' weeks') : 'ongoing',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+/** keep a habit set for a client in the coach's own habits, from the tick box on the form; returns its lid */
+// eslint-disable-next-line no-unused-vars -- called by A.hbDone in 08wh-habits.js
+function hlKeep(h, weeks) {
+  const was = hlList().find(x => x.lid === h.lib || x.n.toLowerCase() === h.n.toLowerCase()),
+    lid = was ? was.lid : 'L' + hashStr(h.n + ':' + Date.now());
+  CO.hlib = [
+    { ...hbBare(h), lid, area: (was && was.area) || hlArea(h) || HF.area || '', len: weeks || 0 },
+    ...hlList().filter(x => x.lid !== lid),
+  ].slice(0, 60);
+  saveCO();
+  return lid;
+}
+
+let HLQ = '';
+I.hlQ = el => {
+  HLQ = el.value;
+  const at = el.selectionStart;
+  render();
+  const again = /** @type {HTMLInputElement} */ ($('#hlQ'));
+  if (again) {
+    again.focus();
+    again.setSelectionRange(at, at);
+  }
+};
+function hlPage(seg) {
+  const list = hlList(),
+    q = HLQ.trim().toLowerCase(),
+    hit = h => !q || (h.n + ' ' + (h.why || '')).toLowerCase().includes(q),
+    mine = list.filter(hit),
+    starters = HABIT_LIB.map((h, i) => ({ h, i })).filter(({ h }) => hit(h) && !list.some(x => x.n === h.n)),
+    groups = [...HABIT_AREAS, ['', 'Other']],
+    head =
+      typeof libHead === 'function'
+        ? libHead(
+            'Habits',
+            'Your own habits, kept in your account, to set for any client.',
+            `<button class="btn sm" data-act="hlNew">${ic('plus')} New habit</button>`,
+          )
+        : '',
+    row = sv => {
+      const n = hlHolders(sv).length;
+      return `<div class="hl-r"><button class="grow hl-t" data-act="hlOpen" data-l="${esc(sv.lid)}"><b>${esc(sv.n)}</b><small class="muted">${esc(hlSub(sv))}</small></button><span class="tn small muted hl-n">${n ? n + (n === 1 ? ' client' : ' clients') : 'No clients'}</span><button class="btn sm ghost" data-act="hlAssign" data-l="${esc(sv.lid)}">Assign</button></div>`;
+    };
+  return `${head}${seg}
+  ${list.length > 4 || q ? `<div class="searchbar">${ic('search')}<input id="hlQ" type="text" placeholder="Search habits" autocomplete="off" data-on="hlQ" value="${esc(HLQ)}"></div>` : ''}
+  ${
+    mine.length
+      ? groups
+          .map(([k, l]) => {
+            const g = mine.filter(h => hlArea(h) === k);
+            return g.length
+              ? `<section class="card hl-g" data-area="${k}"><h2>${l}</h2>${g.map(row).join('')}</section>`
+              : '';
+          })
+          .join('')
+      : `<section class="card stack" id="hlEmpty"><h2>${q ? 'Nothing found in your habits' : 'No habits of your own yet'}</h2><p class="small muted">Write the habits you set most, with how often, which days and for how long, and assign any of them to one client or many. Each client gets a copy of their own.</p>${q ? '' : `<button class="btn sm" data-act="hlNew" style="align-self:flex-start">${ic('plus')} New habit</button>`}</section>`
+  }
+  ${
+    starters.length
+      ? `<section class="card stack" id="hlStart"><div><h2>Ember's starters</h2><p class="small muted">Add one to your habits to word it your own way.</p></div>${groups
+          .map(([k, l]) => {
+            const g = starters.filter(({ h }) => h.area === k);
+            return g.length
+              ? `<div class="tiny muted hl-a">${l}</div>${g
+                  .map(
+                    ({ h, i }) =>
+                      `<div class="hl-r"><span class="grow hl-t"><b>${esc(h.n)}</b>${h.why ? `<small class="muted">${esc(h.why)}</small>` : ''}</span><button class="btn sm ghost" data-act="hlNew" data-at="${i}" aria-label="Add ${esc(h.n)} to your habits">${ic('plus')}<span class="hl-bl"> Add to mine</span></button></div>`,
+                  )
+                  .join('')}`
+              : '';
+          })
+          .join('')}</section>`
+      : ''
+  }
+  <p class="tiny muted">Changing one of your habits changes nothing a client has unless you choose to update theirs too. You see counts and runs of days, never which days.</p>`;
+}
+
+/* the form for one of the coach's own habits: the habit form from 08wh-habits.js, in mode 'lib' */
+function hlForm(src, lid, title) {
+  const from = today();
+  HF = {
+    mode: 'lib',
+    list: [],
+    title,
+    lid,
+    area: hlArea(src) || HABIT_AREAS[0][0],
+    ed: { id: 'x', n: '', why: '', days: [], from, to: src.len ? endOf(from, src.len) : '', ...hbBare(src) },
+  };
+  openSheet(`${sh(title)}<div class="sheet-b" id="hbBody"></div><div class="sheet-f" id="hbFoot"></div>`, true);
+  hbDraw();
+}
+A.hlNew = ({ at } = {}) => {
+  closeSheet();
+  hlForm(at != null && at !== '' ? HABIT_LIB[+at] || {} : {}, '', 'New habit');
+};
+A.hlEdit = ({ l }) => {
+  const sv = hlGet(l);
+  if (!sv) return;
+  closeSheet();
+  hlForm(sv, sv.lid, 'Change habit');
+};
+A.hbAr = ({ k }, el) => {
+  HF.area = k;
+  $$('#hfAr .chip-b').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
+};
+let HLP = null; // a change waiting on "update theirs too"
+const HL_KEYS = ['n', 'why', 'k', 'amt', 'u', 'step', 'x', 'tod', 'days'];
+// eslint-disable-next-line no-unused-vars -- called by A.hbDone in 08wh-habits.js
+function hlSave(h, weeks) {
+  const old = HF.lid ? hlGet(HF.lid) : null,
+    sv = {
+      ...hbBare(h),
+      lid: old ? old.lid : 'L' + hashStr(h.n + ':' + Date.now()),
+      area: HF.area || '',
+      len: weeks || 0,
+    };
+  if (!old && hlList().some(x => x.n.toLowerCase() === sv.n.toLowerCase()))
+    return toast('You already have a habit with that name.');
+  CO.hlib = old ? hlList().map(x => (x.lid === old.lid ? sv : x)) : [sv, ...hlList()].slice(0, 60);
+  saveCO();
+  closeSheet();
+  HBV = 'mine';
+  render();
+  const same =
+      old && JSON.stringify(HL_KEYS.map(k => hbBare(old)[k])) === JSON.stringify(HL_KEYS.map(k => hbBare(sv)[k])),
+    who = old && !same ? hlHolders(old) : [];
+  if (!who.length) return toast(old ? 'Saved.' : 'Added to your habits.');
+  HLP = { lid: sv.lid, who: who.map(x => x.c.id) };
+  openSheet(
+    `${sh('Update it for your clients too?')}<div class="sheet-b" id="hlAsk"><p class="small">${who.length === 1 ? esc(who[0].c.name) + ' has' : who.length + ' clients have'} "${esc(sv.n)}" going. Saved, your habit has changed; theirs is as it was until you update it.</p><p class="small muted">Updating changes what to do, how often and which days. Their run carries on, and when it started and ends stay as they are.</p><div class="list">${who.map(x => `<div class="res"><span class="grow"><span class="n">${esc(x.c.name)}</span><span class="s">${esc(hbSub(x.h))}</span></span></div>`).join('')}</div></div><div class="sheet-f"><div class="row" style="gap:10px;width:100%"><button class="btn ghost" data-act="hlKeepTheirs" style="flex:1">Only my habit</button><button class="btn" data-act="hlPush" style="flex:1">Update theirs too</button></div></div>`,
+  );
+}
+A.hlKeepTheirs = () => {
+  HLP = null;
+  closeSheet();
+  toast('Saved. Your clients keep the version they have.');
+};
+A.hlPush = async () => {
+  if (!HLP) return;
+  const sv = hlGet(HLP.lid),
+    ids = HLP.who;
+  HLP = null;
+  closeSheet();
+  if (!sv) return;
+  let sent = 0;
+  for (const id of ids) {
+    const c = getClient(id);
+    if (!c) continue;
+    const mine = hlHolders(sv).find(x => x.c.id === id);
+    if (!mine) continue;
+    const { id: hid, from, to, off, gaps, src } = mine.h,
+      list = ((CO.clients[c.id] || {}).habits || []).map(cleanHabit).filter(Boolean);
+    const next = putIn(list, {
+      id: hid,
+      from,
+      to,
+      off,
+      gaps,
+      src,
+      lib: sv.lid,
+      ...hbBare(sv),
+      ...(sv.k ? {} : habitKind(sv.n)),
+    });
+    if (!(await pushAssign(c.uid, 'habits', { list: next }))) continue;
+    recOf(c.id).habits = next;
+    sent++;
+  }
+  saveCO();
+  render();
+  toast(sent ? 'Updated for ' + sent + ' client' + (sent === 1 ? '' : 's') + '.' : 'Nothing was sent.');
+};
+A.hlDup = ({ l }) => {
+  const sv = hlGet(l);
+  if (!sv) return;
+  let n = sv.n + ' (copy)';
+  for (let i = 2; hlList().some(x => x.n === n); i++) n = sv.n + ' (copy ' + i + ')';
+  CO.hlib = [{ ...sv, n: n.slice(0, 80), lid: 'L' + hashStr(n + ':' + Date.now()) }, ...hlList()].slice(0, 60);
+  saveCO();
+  closeSheet();
+  render();
+  toast('Duplicated.');
+};
+A.hlDel = ({ l }) => {
+  CO.hlib = hlList().filter(x => x.lid !== l);
+  saveCO();
+  closeSheet();
+  render();
+  toast('Removed from your habits. Clients who have it keep it.');
+};
+A.hlGo = ({ id }) => {
+  closeSheet();
+  A.coClientAt({ id, t: 'habits' });
+};
+/* one saved habit: what it is, and who has it going */
+A.hlOpen = ({ l }) => {
+  const sv = hlGet(l);
+  if (!sv) return;
+  const who = hlHolders(sv);
+  openSheet(
+    `${sh(esc(sv.n))}<div class="sheet-b" id="hlPage"><p class="small muted">${esc(hlSub(sv))}</p>${sv.why ? `<p class="small">${esc(sv.why)}</p>` : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="hlAssign" data-l="${esc(sv.lid)}">Assign</button><button class="btn sm ghost" data-act="hlEdit" data-l="${esc(sv.lid)}">Change</button><button class="btn sm ghost" data-act="hlDup" data-l="${esc(sv.lid)}">Duplicate</button><button class="btn sm ghost" data-act="hlDel" data-l="${esc(sv.lid)}">Delete</button></div>
+    <h3 style="margin-top:6px">Who has it</h3>${
+      who.length
+        ? `<div class="list" id="hlWho">${who
+            .map(({ c, h }) => {
+              const x = hbFor(c).per[h.id];
+              return `<button class="res" data-act="hlGo" data-id="${c.id}" style="text-align:left"><span class="grow"><span class="n">${esc(c.name)}</span><span class="s">${esc(hbLine(h, x))}</span></span>${hbPill(hbState(h, x))}</button>`;
+            })
+            .join('')}</div>`
+        : `<p class="small muted">Nobody has it going yet.</p>`
+    }<p class="tiny muted">You see counts and runs of days, never which days.</p></div>`,
+  );
+};
+/* assign: the habit, ready to change for this send, and who gets it */
+A.hlAssign = ({ l }) => {
+  const sv = hlGet(l);
+  if (!sv) return;
+  if (!clientList().some(cgLinked))
+    return toast('Habits are set for clients with their own Ember account. Invite one first.');
+  closeSheet();
+  const from = today();
+  HM = { to: 'pick', tag: '', ids: {} };
+  hbOpen(
+    'many',
+    [
+      {
+        id: 'h' + hashStr(sv.lid + ':' + Date.now()),
+        ...hbBare(sv),
+        lib: sv.lid,
+        from,
+        to: sv.len ? endOf(from, sv.len) : '',
+      },
+    ],
+    'Assign "' + sv.n + '"',
+  );
+  HF.lib = sv.lid;
+  hbDraw();
+};
+
+/* ---------- habits on the coach's calendar of a client (08vj-calendar.js) ----------
+   Ahead and today: the practise days of each habit the coach set. Before today the coach knows counts, never
+   which days (the line the client reads), so a past week shows its count once, on its Sunday. */
+// eslint-disable-next-line no-unused-vars -- drawn by calDay in 08vj-calendar.js
+function hbCalDay(c, D, k) {
+  if (D.me || !(c.kind === 'sample' || cgLinked(c))) return [];
+  const { set, weeks, sample } = hbFor(c),
+    tk = today(),
+    act = `data-act="ccTab" data-t="habits"`;
+  if (k >= tk) {
+    const hs = set.filter(h => isDue(h, k));
+    if (!hs.length) return [];
+    const wkPart = h =>
+      h.x +
+      (h.x === 1 ? ' time' : ' times') +
+      ' this week, on whichever ' +
+      (h.days.length ? 'of its days' : 'days') +
+      ' suit';
+    return [
+      {
+        kind: 'hab',
+        icon: 'flame',
+        label: hs.length === 1 ? 'Habit: ' + hs[0].n : hs.length + ' habits',
+        sub:
+          (hs.length === 1
+            ? hs[0].k === 'wk'
+              ? wkPart(hs[0])
+              : 'A practise day'
+            : hs.map(h => h.n + (h.k === 'wk' ? ' (' + h.x + ' this week)' : '')).join(', ')) +
+          (sample ? '. Sample' : ''),
+        act,
+      },
+    ];
+  }
+  if (wdOf(k) !== 6) return [];
+  const w = weeks.find(x => x.week === weekStart(k));
+  if (!w) return [];
+  const t = (w.data.hab.per || []).reduce((a, x) => ({ d: a.d + (x.d || 0), o: a.o + (x.o || 0) }), { d: 0, o: 0 });
+  if (!t.o) return [];
+  return [
+    {
+      kind: 'hab',
+      done: t.d >= t.o ? 1 : 0,
+      icon: 'flame',
+      label: 'Habits this week',
+      sub: t.d + ' of ' + t.o + ' done across the week' + (sample ? '. Sample' : ''),
+      act,
+    },
+  ];
+}
+/* from a day on the client's calendar: the habit sheet, with that day as the start */
+A.hbFromDay = ({ date }) => {
+  const c = getClient(CC);
+  if (!c || !cgLinked(c)) return;
+  closeSheet();
+  hbOpen('coach', (CO.clients[c.id] || {}).habits || [], 'Habits for ' + c.name);
+  HF.from = /^\d{4}-\d\d-\d\d$/.test(date || '') && date >= today() ? date : today();
+  hbDraw();
+};

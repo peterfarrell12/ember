@@ -672,7 +672,7 @@ function hbDraw() {
   const many = HF.mode === 'many',
     coach = HF.mode === 'coach' || many,
     saved = coach ? CO.hlib || [] : [],
-    area = HF.area || HABIT_AREAS[0][0],
+    area = HF.area || (saved.length ? 'mine' : HABIT_AREAS[0][0]),
     lib = [
       ...(area === 'mine' ? saved.map((h, i) => ({ ...h, at: 's' + i })) : []),
       ...HABIT_LIB.map((h, i) => ({ ...h, at: 'l' + i })).filter(h => h.area === area),
@@ -689,9 +689,9 @@ function hbDraw() {
   }
   ${HF.list.filter(h => !isOver(h, today())).length > 3 ? `<p class="tiny muted">Most people do best working on one or two habits at a time.</p>` : ''}
   <button class="btn sm ghost" data-act="hbNew" style="align-self:flex-start">${ic('plus')} Add a habit</button>
-  <div class="stack" style="gap:8px" id="hbLib"><div class="tiny muted">Or start from the library. Each one opens ready to change.</div><div class="chips">${[
+  <div class="stack" style="gap:8px" id="hbLib"><div class="tiny muted">${saved.length ? "Or start from your habits, or Ember's starters." : "Or start from Ember's starters."} Each one opens ready to change.</div><div class="chips">${[
+    ...(saved.length ? [['mine', 'Your habits']] : []),
     ...HABIT_AREAS,
-    ...(saved.length ? [['mine', 'Saved by you']] : []),
   ]
     .map(
       ([k, l]) =>
@@ -710,33 +710,35 @@ function hbFormDraw() {
   const h = HF.ed,
     b = $('#hbBody'),
     f = $('#hbFoot');
-  const lenNow = !h.to ? 0 : Math.round((Date.parse(h.to) - Date.parse(h.from || today())) / 864e5 + 1) / 7;
+  const lenNow = !h.to ? 0 : Math.round((Date.parse(h.to) - Date.parse(h.from || today())) / 864e5 + 1) / 7,
+    oft = oftenOf(h);
   b.innerHTML = `${HF.next ? `<div class="banner" id="hfNext">${ic('flag')}<span>What usually follows "${esc(HF.next)}". Change anything, or go back and pick another.</span></div>` : ''}<label class="f">What to do<input class="inp" id="hfN" maxlength="80" value="${esc(h.n)}" placeholder="Eat a portion of protein at every meal" autocomplete="off"></label>
   <label class="f">Why, optional<input class="inp" id="hfW" maxlength="140" value="${esc(h.why || '')}" placeholder="Protein keeps you full and protects your muscle" autocomplete="off"></label>
   <div class="f">How it is counted<div class="chips" id="hfC">${[
     ['', 'A tick'],
     ['amt', 'An amount'],
-    ['wk', 'Times a week'],
     ['avoid', 'Keeping away'],
   ]
     .map(
       ([k, l]) =>
-        `<button type="button" class="chip-b" data-act="hbKind" data-k="${k}" aria-pressed="${(h.k || '') === k ? 'true' : 'false'}">${l}</button>`,
+        `<button type="button" class="chip-b" data-act="hbKind" data-k="${k}" aria-pressed="${(h.k === 'wk' ? '' : h.k || '') === k ? 'true' : 'false'}">${l}</button>`,
     )
     .join('')}</div>${
     h.k === 'amt'
       ? `<div class="row" style="gap:8px;margin-top:8px"><label class="f" style="flex:1">Each day<input class="inp" id="hfAm" inputmode="decimal" value="${esc(h.amt || '')}" placeholder="8"></label><label class="f" style="flex:1.4">Of what<input class="inp" id="hfU" maxlength="12" value="${esc(h.u || '')}" placeholder="glasses" autocomplete="off"></label><label class="f" style="flex:1">One tap adds<input class="inp" id="hfS" inputmode="decimal" value="${esc(h.step || 1)}"></label></div><p class="tiny muted">${HF.mode === 'me' ? 'Tap it up through the day and watch the ring fill.' : 'They tap it up through the day and see a ring fill. You are told the days it was reached, not the amounts.'}</p>`
-      : h.k === 'wk'
-        ? `<div class="chips" id="hfX" style="margin-top:8px">${[1, 2, 3, 4, 5, 6].map(x => `<button type="button" class="chip-b" data-act="hbX" data-x="${x}" aria-pressed="${(h.x || 3) === x ? 'true' : 'false'}">${x}</button>`).join('')}</div><p class="tiny muted">On whichever days suit${HF.mode === 'me' ? '' : ' them'}. The run counts weeks.</p>`
-        : h.k === 'avoid'
-          ? `<p class="tiny muted">Worded as what to keep away from, like "No phone in bed". ${HF.mode === 'me' ? 'Tick the day when it was kept.' : 'They tick the day when it was kept.'}</p>`
-          : ''
+      : h.k === 'avoid'
+        ? `<p class="tiny muted">Worded as what to keep away from, like "No phone in bed". ${HF.mode === 'me' ? 'Tick the day when it was kept.' : 'They tick the day when it was kept.'}</p>`
+        : ''
   }</div>
-  <div class="f" ${h.k === 'wk' ? 'hidden' : ''}>Days to practise it<div class="chips" id="hfD">${DAY_SHORT.map((x, i) => `<button type="button" class="chip-b hf-d" data-act="hbDay" data-i="${i}" aria-pressed="${!h.days.length || h.days.includes(i) ? 'true' : 'false'}">${x}</button>`).join('')}</div><div class="row" style="gap:14px"><button class="link" data-act="hbDays" data-v="all">Every day</button><button class="link" data-act="hbDays" data-v="wk">Weekdays</button></div></div>
+  <div class="f" id="hfO">How often${
+    h.k === 'amt' || h.k === 'avoid'
+      ? ''
+      : `<div class="tiny muted">Times a week</div><div class="chips" id="hfX">${[1, 2, 3, 4, 5, 6, 7].map(x => `<button type="button" class="chip-b" data-act="hbX" data-x="${x}" aria-pressed="${oft.x === x ? 'true' : 'false'}">${x}</button>`).join('')}</div>`
+  }<div class="tiny muted">On which days</div><div class="chips" id="hfD">${DAY_SHORT.map((x, i) => `<button type="button" class="chip-b hf-d" data-act="hbDay" data-i="${i}" aria-pressed="${!h.days.length || h.days.includes(i) ? 'true' : 'false'}">${x}</button>`).join('')}</div><div class="row" style="gap:14px"><button class="link" data-act="hbDays" data-v="all">Every day</button><button class="link" data-act="hbDays" data-v="wk">Weekdays</button></div><p class="small" id="hfOft"></p></div>
   <div class="f">When in the day<div class="chips" id="hfT">${[['', 'Any time'], ...TODS].map(([k, l]) => `<button type="button" class="chip-b" data-act="hbTod" data-k="${k}" aria-pressed="${(h.tod || '') === k ? 'true' : 'false'}">${l}</button>`).join('')}</div></div>
-  <label class="f">Starts<input class="inp" type="date" id="hfF" value="${esc(h.from || today())}"></label>
-  <div class="f">For how long<div class="chips" id="hfL">${LENGTHS.map(w => `<button type="button" class="chip-b" data-act="hbLen" data-w="${w}" aria-pressed="${w === (LENGTHS.includes(lenNow) ? lenNow : 0) ? 'true' : 'false'}">${w ? w + (w === 1 ? ' week' : ' weeks') : 'Ongoing'}</button>`).join('')}</div></div>
-  ${HF.mode !== 'me' ? `<button class="chk" data-act="hbKeep" id="hfK" aria-pressed="false"><span class="tb"></span><span>Keep it in my saved habits, to use with others</span></button>` : ''}
+  ${HF.mode === 'lib' ? `<div class="f">Area<div class="chips" id="hfAr">${HABIT_AREAS.map(([k, l]) => `<button type="button" class="chip-b" data-act="hbAr" data-k="${k}" aria-pressed="${(HF.area || '') === k ? 'true' : 'false'}">${l}</button>`).join('')}</div></div>` : `<label class="f">Starts<input class="inp" type="date" id="hfF" value="${esc(h.from || today())}"></label>`}
+  <div class="f">${HF.mode === 'lib' ? 'Usual length' : 'For how long'}<div class="chips" id="hfL">${LENGTHS.map(w => `<button type="button" class="chip-b" data-act="hbLen" data-w="${w}" aria-pressed="${w === (LENGTHS.includes(lenNow) ? lenNow : 0) ? 'true' : 'false'}">${w ? w + (w === 1 ? ' week' : ' weeks') : 'Ongoing'}</button>`).join('')}</div></div>
+  ${HF.mode === 'coach' || HF.mode === 'many' ? `<button class="chk" data-act="hbKeep" id="hfK" aria-pressed="false"><span class="tb"></span><span>Keep it in my saved habits, to use with others</span></button>` : ''}
   <p class="tiny muted" id="hfA">${!h.k && habitKind(h.n).auto ? 'This one ticks itself from what Ember already records.' : ''}</p>`;
   f.innerHTML = `<div class="row" style="gap:10px;width:100%"><button class="btn ghost" data-act="hbBack" style="flex:1">Back</button><button class="btn" data-act="hbDone" style="flex:1">Done</button></div>`;
   $('#hfN').addEventListener('input', e => {
@@ -746,12 +748,57 @@ function hbFormDraw() {
         ? 'This one ticks itself from what Ember already records.'
         : '';
   });
+  hbOftSync();
   if (!h.n) $('#hfN').focus();
+}
+/* How often: the times a week never outnumber the days, and the line under it says what was chosen.
+   As many times as days is those days exactly; fewer is that many times on whichever of them suit. */
+function hbOftRead() {
+  const days = $$('#hfD .hf-d')
+      .map((el, i) => (el.getAttribute('aria-pressed') === 'true' ? i : -1))
+      .filter(i => i >= 0),
+    p = $('#hfX [aria-pressed="true"]');
+  return { days, x: p ? +(p.dataset.x || 7) : days.length };
+}
+function hbOftSync(fixed) {
+  const { days } = hbOftRead(),
+    n = days.length;
+  let { x } = hbOftRead();
+  if ($('#hfX')) {
+    if (fixed || x > n) x = n;
+    $$('#hfX .chip-b').forEach(el => {
+      const v = +(el.dataset.x || 0);
+      el.setAttribute('aria-pressed', String(v === x));
+      el.toggleAttribute('disabled', v > n);
+    });
+  }
+  const o = $('#hfOft');
+  if (!o) return;
+  if (!n) {
+    o.textContent = 'Pick at least one day.';
+    return;
+  }
+  const flex = $('#hfX') && x < n;
+  o.textContent = flex
+    ? whenLabel({ k: 'wk', x, days: n === 7 ? [] : days }) +
+      (n === 7 ? ', on whichever days suit' : ', whichever of those suit') +
+      '. The run counts weeks.'
+    : (n === 7 ? 'Every day' : daysLabel(days)) + ', each week.';
 }
 A.hbNew = ({ n, why, at }) => {
   // from the library or the coach's saved habits: it opens with its kind, amount and time of day filled in
-  const src = at ? (at[0] === 's' ? (CO.hlib || [])[+at.slice(1)] : HABIT_LIB[+at.slice(1)]) || {} : {};
-  HF.ed = { id: '', n: n || '', why: why || '', days: [], from: today(), to: '', ...hbBare(src) };
+  const src = at ? (at[0] === 's' ? (CO.hlib || [])[+at.slice(1)] : HABIT_LIB[+at.slice(1)]) || {} : {},
+    from = HF.from || today();
+  HF.ed = {
+    id: '',
+    n: n || '',
+    why: why || '',
+    days: [],
+    from,
+    to: src.len ? endOf(from, src.len) : '',
+    ...hbBare(src),
+    ...(src.lid ? { lib: src.lid } : {}),
+  };
   if (HF.next && !at) HF.next = null;
   hbDraw();
 };
@@ -761,7 +808,9 @@ A.hbArea = ({ k }) => {
 };
 /* what the form holds now, so a change of kind does not lose what was typed */
 function hbFormRead() {
-  const val = id => ($(id) ? $(id).value : ''),
+  const oft = hbOftRead(),
+    wk = !!$('#hfX') && !$('#hfC [aria-pressed="true"]:not([data-k=""])') && oft.x < oft.days.length,
+    val = id => ($(id) ? $(id).value : ''),
     press = sel => {
       const el = $(sel + ' [aria-pressed="true"]');
       return el ? el.dataset : {};
@@ -769,23 +818,25 @@ function hbFormRead() {
   return {
     n: val('#hfN').trim(),
     why: val('#hfW').trim(),
-    days: $$('#hfD .hf-d')
-      .map((el, i) => (el.getAttribute('aria-pressed') === 'true' ? i : -1))
-      .filter(i => i >= 0),
+    days: hbOftRead().days,
     from: /^\d{4}-\d{2}-\d{2}$/.test(val('#hfF')) ? val('#hfF') : today(),
     weeks: +(press('#hfL').w || 0),
-    k: press('#hfC').k || '',
+    k: press('#hfC').k || (wk ? 'wk' : ''),
     tod: press('#hfT').k || '',
     ...($('#hfAm') ? { amt: num(val('#hfAm')), u: val('#hfU').trim(), step: num(val('#hfS')) || 1 } : {}),
-    ...($('#hfX') ? { x: +(press('#hfX').x || 3) } : {}),
+    ...(wk ? { x: oft.x } : {}),
   };
 }
 A.hbKind = ({ k }) => {
   const { weeks, ...f } = hbFormRead();
-  HF.ed = { ...HF.ed, ...f, to: endOf(f.from, weeks), k };
+  HF.ed = { ...HF.ed, ...f, to: endOf(f.from, weeks), k: k || (f.k === 'wk' ? 'wk' : '') };
   hbDraw();
 };
-A.hbX = (_, el) => $$('#hfX .chip-b').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
+A.hbX = (_, el) => {
+  if (el.hasAttribute('disabled')) return;
+  $$('#hfX .chip-b').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
+  hbOftSync();
+};
 A.hbTod = (_, el) => $$('#hfT .chip-b').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
 A.hbHold = ({ id }) => {
   HF.list = HF.list.map(h => (h.id === id ? cleanHabit(holdSet(h, !onHold(h, today()), today())) : h));
@@ -800,22 +851,33 @@ A.hbDel = ({ id }) => {
   hbDraw();
 };
 A.hbBack = () => {
+  if (HF.mode === 'lib') return closeSheet();
   HF.ed = null;
   HF.next = null;
   hbDraw();
 };
-A.hbDay = (_, el) => {
-  el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+/* while the times match the days, the habit is those days, and adding a day keeps it so */
+const hbFixed = () => {
+  const { x, days } = hbOftRead();
+  return x >= days.length;
 };
-A.hbDays = ({ v }) =>
+A.hbDay = (_, el) => {
+  const fixed = hbFixed();
+  el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+  hbOftSync(fixed);
+};
+A.hbDays = ({ v }) => {
+  const fixed = hbFixed();
   $$('#hfD .hf-d').forEach((el, i) => el.setAttribute('aria-pressed', String(v === 'all' || i < 5)));
+  hbOftSync(fixed);
+};
 A.hbLen = (_, el) => $$('#hfL .chip-b').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
 A.hbKeep = (_, el) => el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
 A.hbDone = () => {
   const f = hbFormRead(),
     { n, days, from, weeks } = f;
   if (!n) return toast('Say what to do first.');
-  if (f.k !== 'wk' && !days.length) return toast('Pick at least one day.');
+  if (!days.length) return toast('Pick at least one day.');
   if (f.k === 'amt' && !(f.amt > 0)) return toast('Say how much each day.');
   const old = HF.ed,
     h = cleanHabit({
@@ -824,12 +886,11 @@ A.hbDone = () => {
       to: endOf(from, weeks),
       off: old.off,
       gaps: old.gaps,
+      lib: old.lib,
       ...(f.k ? {} : habitKind(n)),
     });
-  if (HF.mode !== 'me' && $('#hfK') && $('#hfK').getAttribute('aria-pressed') === 'true') {
-    CO.hlib = [hbBare(h), ...(CO.hlib || []).filter(x => x.n !== h.n)].slice(0, 40);
-    saveCO();
-  }
+  if (HF.mode === 'lib') return hlSave(h, weeks);
+  if (HF.mode !== 'me' && $('#hfK') && $('#hfK').getAttribute('aria-pressed') === 'true') h.lib = hlKeep(h, weeks);
   HF.list = putIn(HF.list, h);
   HF.ed = null;
   HF.next = null;
@@ -861,25 +922,10 @@ A.coHabits = () => {
   hbOpen('coach', (CO.clients[c.id] || {}).habits || [], 'Habits for ' + c.name);
 };
 
-/* ---------- a coach's saved habits, from Settings ---------- */
-A.coHabitLib = () =>
-  openSheet(
-    `${sh('Saved habits')}<div class="sheet-b"><p class="small muted">Habits you keep to set for any client. Save one from the habit form on a client's page.</p>${
-      (CO.hlib || []).length
-        ? `<div class="list">${CO.hlib
-            .map(
-              (h, i) =>
-                `<div class="res"><span class="grow"><span class="n">${esc(h.n)}</span>${h.why ? `<span class="s">${esc(h.why)}</span>` : ''}</span><button class="link" data-act="coHabitLibDel" data-i="${i}">Remove</button></div>`,
-            )
-            .join('')}</div>`
-        : `<p class="small muted">None saved yet.</p>`
-    }</div>`,
-  );
-A.coHabitLibDel = ({ i }) => {
-  CO.hlib = (CO.hlib || []).filter((x, j) => j !== +i);
-  saveCO();
-  closeSheet();
-  A.coHabitLib();
+/* ---------- a coach's saved habits: from Settings, they open on the Habits page (08wi-habitdesk.js) ---------- */
+A.coHabitLib = () => {
+  HBV = 'mine';
+  A.tab({ tab: 'hbs' });
 };
 
 /* ---------- a coach's dashboard: a run worth a word, a habit slipping ---------- */
@@ -894,3 +940,83 @@ function hbSlipping(c) {
     hit = set.map(h => ({ h, x: per[h.id] })).find(({ h, x }) => hbState(h, x) === 'slip');
   return hit || null;
 }
+
+/* ---------- habits on the person's own calendar (07d-calendar.js) ----------
+   A day ahead lists what is to practise; today and the days before say how many were done. A habit counted by
+   the week shows the week's count on each of its days. With an account only: the device-only tests keep the
+   prototype's calendar. */
+/** the habits on a day: { t, sub, done, fut } or null */
+// eslint-disable-next-line no-unused-vars -- drawn by renderCal and planView in 07d-calendar.js
+function calHabits(k) {
+  if (!guided()) return null;
+  const tk = today(),
+    hs = allHabits().filter(h => isDue(h, k));
+  if (!hs.length) return null;
+  const fixed = hs.filter(h => h.k !== 'wk'),
+    flex = hs.filter(h => h.k === 'wk'),
+    one = hs.length === 1 ? hs[0] : null;
+  if (k > tk)
+    return {
+      t: one ? one.n : hs.length + ' habits',
+      sub: one
+        ? one.k === 'wk'
+          ? one.x + (one.x === 1 ? ' time' : ' times') + ' this week'
+          : 'To practise'
+        : hs.map(h => h.n + (h.k === 'wk' ? ' (' + h.x + ' this week)' : '')).join(', '),
+      done: false,
+      fut: true,
+    };
+  const d = fixed.filter(h => hbDates(h.id).includes(k)).length,
+    met = flex.filter(h => weekMet(h, hbDates(h.id), k)).length,
+    parts = [
+      fixed.length
+        ? one
+          ? d
+            ? 'Done'
+            : k === tk
+              ? 'Not done yet'
+              : 'Not done'
+          : d + ' of ' + fixed.length + ' done'
+        : '',
+      ...flex.map(h => (one ? '' : h.n + ' ') + weekCount(h, hbDates(h.id), k) + ' of ' + h.x + ' this week'),
+    ];
+  return {
+    t: one ? one.n : 'Habits',
+    sub: parts.filter(Boolean).join(' · '),
+    done: d === fixed.length && met === flex.length,
+    fut: false,
+  };
+}
+/* a day's habits in full: each one, how it stood, and its page */
+A.hbDayOpen = ({ date }) => {
+  const k = /^\d{4}-\d\d-\d\d$/.test(date || '') ? date : today(),
+    tk = today(),
+    hs = allHabits().filter(h => isDue(h, k));
+  openSheet(
+    `${sh(k === tk ? 'Habits today' : 'Habits, ' + longDate(k))}<div class="sheet-b" id="hbDay">${
+      hs.length
+        ? `<div class="list">${hs
+            .map(h => {
+              const wk = h.k === 'wk',
+                on = hbDates(h.id).includes(k),
+                st =
+                  k > tk
+                    ? wk
+                      ? h.x + (h.x === 1 ? ' time' : ' times') + ' this week'
+                      : 'To practise'
+                    : wk
+                      ? weekCount(h, hbDates(h.id), k) + ' of ' + h.x + ' this week'
+                      : on
+                        ? 'Done'
+                        : (P.hbz || []).includes(k)
+                          ? 'Covered by a streak freeze'
+                          : k === tk
+                            ? 'Not done yet'
+                            : 'Not done';
+              return `<button class="res" data-act="hbPage" data-id="${esc(h.id)}" style="text-align:left"><span class="grow"><span class="n">${esc(h.n)}</span><span class="s">${esc([st, h.src === 'coach' ? 'from your coach' : h.pkg || ''].filter(Boolean).join(' · '))}</span></span>${ic('chev-r')}</button>`;
+            })
+            .join('')}</div>`
+        : `<p class="empty">No habits on this day.</p>`
+    }${k === tk ? `<p class="tiny muted">Tick them on To do today.</p>` : ''}</div>`,
+  );
+};

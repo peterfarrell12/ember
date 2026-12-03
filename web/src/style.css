@@ -13014,3 +13014,96 @@ body.cs-on {
     opacity: 1;
   }
 }
+
+/* ---------- habits on the calendar, and the coach's own habits (08wh-habits.js, 08wi-habitdesk.js) ---------- */
+.cm i.hab,
+.cal-ch.hab i {
+  border-color: var(--good);
+  width: 6px;
+  height: 6px;
+}
+.cm i.hab.done,
+.cal-ch.hab.done i {
+  background: var(--good);
+}
+.cal-it.hab .cal-ic {
+  color: var(--good);
+}
+.cal-it.hab.done .cal-ic {
+  background: var(--good);
+  color: #fff;
+}
+.ag-i.hab,
+.pr.hab .pr-i {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.ag.done .ag-i.hab,
+.pr.hab.done .pr-i {
+  background: var(--good);
+  color: #fff;
+}
+.hl-g,
+#hlStart {
+  display: grid;
+  gap: 2px;
+}
+.hl-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.hl-g h2 + .hl-r,
+.hl-a + .hl-r {
+  border-top: 0;
+}
+.hl-t {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.hl-t small {
+  font-size: 12px;
+}
+.hl-n {
+  flex: none;
+}
+.hl-a {
+  margin-top: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#hbView {
+  align-self: flex-start;
+}
+#hfO .tiny {
+  margin-top: 4px;
+}
+@media (max-width: 420px) {
+  .hl-n,
+  .hl-bl {
+    display: none;
+  }
+}
+#hfX,
+#hfD {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+#hfX .chip-b,
+#hfD .chip-b {
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  justify-content: center;
+  text-align: center;
+}
+#hfX .chip-b[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}

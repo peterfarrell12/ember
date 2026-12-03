@@ -245,6 +245,7 @@ declare global {
   const onHold: typeof m29.onHold;
   const holdSet: typeof m29.holdSet;
   const whenLabel: typeof m29.whenLabel;
+  const oftenOf: typeof m29.oftenOf;
   const daysLabel: typeof m29.daysLabel;
   const endOf: typeof m29.endOf;
   const runOf: typeof m29.runOf;
