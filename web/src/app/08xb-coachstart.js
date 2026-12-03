@@ -20,6 +20,7 @@ const CS = {
   step: 'about',
   draft: /** @type {any} */ (null),
   ai: false,
+  own: false, // the set-up came from the coach's own material (08xc-context.js)
   keep: { page: true, welcome: true, consult: true, checkin: true, pkg: true },
   about: /** @type {{ desc: string, size?: string, from?: string, wd?: number, tm?: string }} */ ({ desc: '' }),
   week: {
@@ -205,6 +206,11 @@ function csAboutStep() {
     <div class="f cs-f"><span>Where you coach them now</span>${chips('from', COACH_FROM, a.from)}</div>
     <div class="cs-acts"><button class="btn ember" data-act="csDraft" id="csDraftGo">${ic('spark')} Draft my set-up</button>
     <button class="link" data-act="csStarters">Skip this and start from Ember's starters</button></div>
+    ${
+      AI.sample
+        ? `<button class="cs-choice cs-own" data-act="csOwn" id="csOwnGo">${ic('upload')}<span><b>Already coaching? Bring what you already use</b><small>Your own forms, welcome pack, guides and links, as files, a Google Sheet or pasted text. Ember AI reads them and sets you up in your own words.</small></span>${ic('chev-r')}</button>`
+        : ''
+    }
     <p class="tiny muted">When you tap Draft, these words go to Ember AI, an outside AI service in the United States. Nothing about any client is sent.</p></div>`;
 }
 /* what was read from their words so far, said back to them */
@@ -273,10 +279,25 @@ function csStarterDraft() {
     from: '',
   };
 }
+/* their own material instead of a description: read in the context sheet (08xc-context.js), which hands the
+   welcome, the page and the two forms back here to check, and keeps the rest (Library, habits) itself */
+A.csOwn = () => {
+  if (!csAboutKeep()) return;
+  A.ctxOpen({ run: 1 });
+};
+function csFromOwn(/** @type {any} */ got) {
+  CS.draft = { ...csStarterDraft(), ...got };
+  CS.ai = false;
+  CS.own = true;
+  const pg = CS.draft.page || {};
+  CS.keep = { page: !!(pg.about || pg.offers || pg.how), welcome: true, consult: true, checkin: true, pkg: false };
+  csGo('setup');
+}
 A.csStarters = () => {
   if (!csAboutKeep()) return;
   CS.draft = csStarterDraft();
   CS.ai = false;
+  CS.own = false;
   CS.keep = { page: false, welcome: true, consult: true, checkin: true, pkg: false };
   csGo('setup');
 };
@@ -324,6 +345,7 @@ A.csDraft = async () => {
   }
   CS.draft = got;
   CS.ai = true;
+  CS.own = false;
   // a form Ember AI did not draft falls back to Ember's starter: a new client is never left with no form
   CS.keep = { page: true, welcome: true, consult: true, checkin: true, pkg: !!got.pkg };
   if (!CS.about._size && got.size) CS.about.size = got.size;
@@ -391,8 +413,8 @@ function csSetupStep() {
         'A first package. It starts for each new client the day they join; change it under Packages.',
       ),
     );
-  return `<div class="cs-split"><div class="cs-col"><div class="row" style="gap:8px;flex-wrap:wrap"><h1 id="csT">Your set-up</h1>${CS.ai ? `<span class="pill gold">Drafted by Ember AI</span>` : `<span class="pill">Ember's starters</span>`}</div>
-    <p class="cs-lead">${CS.ai ? 'Check each part. Change the words, or leave a part out. Nothing goes to anyone yet.' : 'Ember’s starters, ready for your first client. Change any of it later.'}</p>
+  return `<div class="cs-split"><div class="cs-col"><div class="row" style="gap:8px;flex-wrap:wrap"><h1 id="csT">Your set-up</h1>${CS.own ? `<span class="pill gold">From your own material</span>` : CS.ai ? `<span class="pill gold">Drafted by Ember AI</span>` : `<span class="pill">Ember's starters</span>`}</div>
+    <p class="cs-lead">${CS.own ? 'Read by Ember AI from what you brought, in your own words. Check each part against your original. Nothing goes to anyone yet.' : CS.ai ? 'Check each part. Change the words, or leave a part out. Nothing goes to anyone yet.' : 'Ember’s starters, ready for your first client. Change any of it later.'}</p>
     ${parts.join('')}
     <div class="cs-acts"><button class="btn ember" data-act="csSetupNext">Next: your week</button><button class="link" data-act="csBack">Back</button></div></div>
     <aside class="cs-side" aria-label="What a new client sees">${csPhone()}</aside></div>`;
@@ -594,6 +616,35 @@ A.csFinish = async ({ then }) => {
   else if (then === 'invite') A.cgInvite();
   else if (then === 'look') A.csLook();
 };
+/* a coach's page saved from words (the set-up, or their own material): at an address made from their name,
+   keeping whatever the page already has that these words do not replace */
+async function csSavePage(api, name, page) {
+  const cur = CG.page || {},
+    base = cur.slug || slugFrom(name) || 'coach';
+  let ok = false;
+  for (let i = 0; i < 5 && !ok; i++) {
+    const slug = i ? (base.slice(0, 26) + '-' + (i + 1)).replace(/--+/g, '-') : base;
+    if (!slugOk(slug)) continue;
+    try {
+      await api.savePage({
+        name: name || cur.name,
+        slug,
+        about: page.about || cur.about || '',
+        offers: page.offers || cur.offers || '',
+        how: page.how || cur.how || '',
+        book: cur.book || '',
+        brand: cur.brand || '#0f3d2e',
+        open: cur.open !== false,
+        photo: cur.photo || '',
+      });
+      ok = true;
+    } catch (e) {
+      if (!(e && e.code === 'taken')) break;
+    }
+  }
+  if (ok) CG.page = await api.myPage().catch(() => CG.page);
+  return ok;
+}
 async function csApply(/** @type {string[]} */ fails) {
   const d = CS.draft || csStarterDraft(),
     k = CS.keep,
@@ -612,7 +663,7 @@ async function csApply(/** @type {string[]} */ fails) {
   for (const kind of /** @type {const} */ (['consult', 'checkin'])) {
     const f = d[kind];
     if (!k[kind] || !f) continue;
-    const form = { id: newId(), kind, title: f.title, qs: f.qs, at: today(), ai: 1 };
+    const form = { id: newId(), kind, title: f.title, qs: f.qs, at: today(), ...(CS.own ? { rd: 1 } : { ai: 1 }) };
     Store.put('forms', form.id, form);
     if (Array.isArray(FORMS)) FORMS.push(form);
     CO.newForm = { ...(CO.newForm || {}), [kind]: form.id };
@@ -644,33 +695,8 @@ async function csApply(/** @type {string[]} */ fails) {
     return;
   }
   // the page, at an address made from their name, open for applications
-  if (k.page && d.page && (d.page.about || d.page.offers || d.page.how)) {
-    const cur = CG.page || {},
-      base = cur.slug || slugFrom(CS.name) || 'coach';
-    let ok = false;
-    for (let i = 0; i < 5 && !ok; i++) {
-      const slug = i ? (base.slice(0, 26) + '-' + (i + 1)).replace(/--+/g, '-') : base;
-      if (!slugOk(slug)) continue;
-      try {
-        await api.savePage({
-          name: CS.name,
-          slug,
-          about: d.page.about,
-          offers: d.page.offers,
-          how: d.page.how,
-          book: cur.book || '',
-          brand: cur.brand || '#0f3d2e',
-          open: cur.open !== false,
-          photo: cur.photo || '',
-        });
-        ok = true;
-      } catch (e) {
-        if (!(e && e.code === 'taken')) break;
-      }
-    }
-    if (ok) CG.page = await api.myPage().catch(() => CG.page);
-    else fails.push('your page');
-  }
+  if (k.page && d.page && (d.page.about || d.page.offers || d.page.how))
+    if (!(await csSavePage(api, CS.name, d.page))) fails.push('your page');
   // the first package, starting for each new client the day they join
   if (k.pkg && d.pkg) {
     try {
@@ -765,7 +791,7 @@ function csSetupCard() {
           `<button class="cs-item ${x.done ? 'done' : ''} ${fresh.includes(x.k) ? 'just' : ''}" data-act="${x.act}" ${x.done ? 'aria-label="' + esc(x.t) + ', done"' : ''}><span class="cs-tick">${x.done ? ic('check') : ''}</span><span class="grow"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${x.done ? '' : ic('chev-r')}</button>`,
       )
       .join('')}</div>
-    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button><button class="link" data-act="coachSetup">${CO.starter ? 'Run the set-up again' : 'Run the set-up'}</button></div></section>`;
+    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}${AI.sample ? `<button class="link" data-act="ctxOpen">${ic('upload')} Bring what you already use</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button><button class="link" data-act="coachSetup">${CO.starter ? 'Run the set-up again' : 'Run the set-up'}</button></div></section>`;
 }
 A.csHide = () => {
   CO.setupHide = 1;

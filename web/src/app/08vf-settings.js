@@ -168,6 +168,8 @@ function coSetSecs() {
           (st.ck ? 'check-in ' + CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm : 'no weekly check-in'),
         find: [
           'Run the set-up',
+          'Set up from what you already use',
+          'Upload your forms',
           'Welcome message',
           'Consultation form',
           'Start a package',
@@ -330,6 +332,13 @@ function coSetNew() {
         CO.starter ? 'Run the set-up again' : 'Run the set-up',
         'Describe your coaching and Ember AI drafts your welcome, forms and a first package for you to check',
       ),
+      AI.sample
+        ? stLink(
+            'ctxOpen',
+            'Set up from what you already use',
+            'Your own forms, welcome pack, guides and links, from files, a Google Sheet or pasted text',
+          )
+        : '',
     ]) +
     stGroup('When someone becomes your client', [
       stRowHtml(

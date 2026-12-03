@@ -40,6 +40,8 @@ import * as m37 from './recovery.js';
 import * as m38 from './coachstart.js';
 import * as m39 from './coachsetup.js';
 import * as m40 from './widgets.js';
+import * as m41 from './contextread.js';
+import * as m42 from './context.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -93,6 +95,7 @@ declare global {
   const aiAccess: typeof m4.aiAccess;
   const productAccess: typeof m4.productAccess;
   const recipeAccess: typeof m4.recipeAccess;
+  const contextAccess: typeof m4.contextAccess;
   const signInFromLink: typeof m4.signInFromLink;
   const signOut: typeof m4.signOut;
   const TASKS: typeof m5.TASKS;
@@ -447,4 +450,25 @@ declare global {
   const countsConfig: typeof m40.countsConfig;
   const widgetsKey: typeof m40.widgetsKey;
   const workoutLive: typeof m40.workoutLive;
+  const contextReadCheck: typeof m41.contextReadCheck;
+  const contextUrl: typeof m41.contextUrl;
+  const CONTEXT_FORM_MAX: typeof m41.CONTEXT_FORM_MAX;
+  const CTX_MAX_SOURCES: typeof m42.CTX_MAX_SOURCES;
+  const CTX_MAX_BYTES: typeof m42.CTX_MAX_BYTES;
+  const CTX_SCAN_MAX: typeof m42.CTX_SCAN_MAX;
+  const CTX_PART: typeof m42.CTX_PART;
+  const CTX_PARTS_MAX: typeof m42.CTX_PARTS_MAX;
+  const CTX_LINKS_MAX: typeof m42.CTX_LINKS_MAX;
+  const ctxType: typeof m42.ctxType;
+  const peopleLike: typeof m42.peopleLike;
+  const ctxParts: typeof m42.ctxParts;
+  const ctxLinks: typeof m42.ctxLinks;
+  const readContextLink: typeof m42.readContextLink;
+  const zipTexts: typeof m42.zipTexts;
+  const docxWords: typeof m42.docxWords;
+  const docxText: typeof m42.docxText;
+  const xlsxText: typeof m42.xlsxText;
+  const ctxMerge: typeof m42.ctxMerge;
+  const CTX_GROUPS: typeof m42.CTX_GROUPS;
+  const ctxSummary: typeof m42.ctxSummary;
 }

@@ -769,6 +769,7 @@ const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
+  ['ctxOpen', 'Set up from what you already use (your forms, guides, links)', 'upload'],
   ['mvProgs', 'Bring programmes from another app', 'swap'],
   ['lbNewProg', 'Write a programme', 'dumbbell'],
   ['lbNewWo', 'Write a workout', 'dumbbell'],
