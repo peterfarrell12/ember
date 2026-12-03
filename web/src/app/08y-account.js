@@ -483,6 +483,7 @@ A.signOut = async () => {
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
   try {
+    await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();
   } catch (e) {}
   location.reload();
@@ -534,6 +535,7 @@ A.deleteAccountGo = async () => {
   // nothing of theirs stays on this device either
   LS.keys('ember:').forEach(k => LS.del(k));
   try {
+    await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();
   } catch (e) {}
   location.reload();
@@ -630,6 +632,8 @@ nativeStart({
     if (strava) return void svBack(strava);
     const pay = payResult(url); // back from one of Stripe's pages
     if (pay) return void payBack(pay);
+    const widget = widgetLink(url); // a tap on a widget
+    if (widget) return void wgGo(widget);
     const ok = await signInFromLink(url);
     if (ok && /[#&?]type=recovery\b/.test(url)) LS.set('ember:recover', 1); // a reset link: ask for the new password next
     if (ok) location.reload();

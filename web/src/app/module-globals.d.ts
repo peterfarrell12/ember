@@ -38,6 +38,7 @@ import * as m35 from './mealplan.js';
 import * as m36 from './ckweeks.js';
 import * as m37 from './coachstart.js';
 import * as m38 from './coachsetup.js';
+import * as m39 from './widgets.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -418,4 +419,18 @@ declare global {
   const leadSources: typeof m37.leadSources;
   const qrSvg: typeof m37.qrSvg;
   const coachSetupCheck: typeof m38.coachSetupCheck;
+  const WIDGET_V: typeof m39.WIDGET_V;
+  const WIDGET_DAYS: typeof m39.WIDGET_DAYS;
+  const WIDGET_LINKS: typeof m39.WIDGET_LINKS;
+  const shortName: typeof m39.shortName;
+  const streakAhead: typeof m39.streakAhead;
+  const widgetSnapshot: typeof m39.widgetSnapshot;
+  const cleanActions: typeof m39.cleanActions;
+  const widgetLink: typeof m39.widgetLink;
+  const workoutState: typeof m39.workoutState;
+  const widgetsOn: typeof m39.widgetsOn;
+  const widgetsPut: typeof m39.widgetsPut;
+  const widgetsDrain: typeof m39.widgetsDrain;
+  const widgetsClear: typeof m39.widgetsClear;
+  const workoutLive: typeof m39.workoutLive;
 }

@@ -1,0 +1,6 @@
+BricolageGrotesque-Ember.ttf is Bricolage Grotesque fixed at weight 750 and optical size 48, the weight of
+the Ember Train wordmark, with the Latin letters and figures only.
+
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+
+Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org

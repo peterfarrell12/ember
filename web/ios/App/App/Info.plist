@@ -35,6 +35,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Ember uses the camera to scan barcodes and to photograph meals, labels and your progress.</string>
 	<key>NSHealthShareUsageDescription</key>

@@ -50,6 +50,7 @@ export const MODULES = [
   'ckweeks.js',
   'coachstart.js',
   'coachsetup.js',
+  'widgets.js',
 ];
 
 export const numbered = dir =>
