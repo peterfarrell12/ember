@@ -311,6 +311,12 @@ const openCoachSpace = async (pg) => {
   await pg.waitForSelector("#csBody");
 };
 
+/* what a person sets is under Settings, reached from the You page */
+const toSettings = async (pg, sec) => {
+  await pg.click("#chipYou");
+  await pg.click(".phero-set");
+  await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
+};
 try {
   const coach = await person("coach"),
     client = await person("client"),
@@ -727,8 +733,7 @@ try {
     await closeSheets(a);
     await a.click('nav.tabs [data-act="modeToggle"]'); // out of the coach view, to their own
     await a.waitForSelector('nav.tabs [data-tab="today"]');
-    await a.click("#chipYou");
-    await a.click('[data-act="openData"]');
+    await toSettings(a, "acct");
     await a.click('[data-act="deleteAccount"]');
     await a.fill("#daText", "DELETE");
     await a.click("#daGo");

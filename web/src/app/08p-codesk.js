@@ -61,7 +61,7 @@ function coSidebar() {
     ${tool('coLeads', 'users', 'Leads')}
     ${tool('coExport', 'book', 'Export your work')}`
     }
-    ${item('settings', 'menu', 'Settings')}
+    ${item('settings', 'sliders', 'Settings')}
     <div class="sb-sp"></div>
     <button class="btn ember sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`;
 }

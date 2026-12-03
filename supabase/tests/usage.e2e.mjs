@@ -142,6 +142,12 @@ const step = async (name, run) => {
     ]);
   }
 };
+/* what a person sets is under Settings, reached from the You page */
+const toSettings = async (pg, sec) => {
+  await pg.click("#chipYou");
+  await pg.click(".phero-set");
+  await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
+};
 try {
   const pg = await (
     await browser.newContext({ viewport: { width: 390, height: 844 } })
@@ -255,17 +261,15 @@ try {
   });
 
   await step(
-    "switching off under Your data deletes what was counted",
+    "switching off under Settings, Privacy and data deletes what was counted",
     async () => {
       await closeSheets(pg);
-      await pg.click('[data-act="openData"]');
-      await pg.waitForSelector('[data-act="useToggle"]');
+      await toSettings(pg, "priv");
+      const sw = '#st-priv [data-act="stConsent"][data-k="useToggle"]';
+      await pg.waitForSelector(sw);
       await shoot(pg, "your-data");
-      assert.equal(
-        await pg.getAttribute('[data-act="useToggle"]', "aria-pressed"),
-        "true",
-      );
-      await pg.click('[data-act="useToggle"]');
+      assert.equal(await pg.getAttribute(sw, "aria-checked"), "true");
+      await pg.click(sw);
       await until(
         "the counts gone",
         async () => Object.keys(await counts()).length === 0,

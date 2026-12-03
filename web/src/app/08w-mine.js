@@ -270,7 +270,8 @@ function meSidebar() {
     ${AI.sample ? tool('voice', 'mic', 'Talk to Ember AI') : ''}
     ${coached() ? tool('coachSpace', 'users', esc(CG.coach.coach_name || 'Your coach'), myUnread()) : ''}
     <div class="sb-g">You</div>
-    ${item('you', 'user', 'Settings')}`;
+    ${item('you', 'user', 'You')}
+    ${item('settings', 'sliders', 'Settings')}`;
 }
 /* the search for an everyday user: foods to log, places to go, things to do */
 const ME_GO = [
@@ -278,7 +279,8 @@ const ME_GO = [
   ['train', 'Train', 'dumbbell'],
   ['progress', 'Progress', 'chart'],
   ['quests', 'Quests', 'trophy'],
-  ['you', 'Settings and connections', 'user'],
+  ['you', 'You', 'user'],
+  ['settings', 'Settings and connections', 'sliders'],
 ];
 const ME_DO = [
   ['add', 'Log food', 'plus'],

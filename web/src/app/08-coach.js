@@ -490,6 +490,17 @@ function renderChrome() {
     y.style.setProperty('--p', clamp(((P.xp - lo) / (hi - lo)) * 100, 3, 100));
     y.innerHTML = `<span>${P.coachName ? esc(initials(P.coachName)) : ic('user')}</span>`;
     y.setAttribute('aria-label', 'You: level ' + L + ', settings and connections');
+    y.dataset.tab = 'you';
+    // a coach on a phone: their photo in the header opens Settings, one tap away (08vf-settings.js)
+    if (isCoach() && !wide && guided()) {
+      const ph = CG.page && CG.page.photo;
+      y.classList.remove('hide');
+      y.classList.add('co');
+      y.dataset.tab = 'settings';
+      y.style.setProperty('--p', 0);
+      y.innerHTML = photoOk(ph) ? `<img src="${ph}" alt="">` : `<span>${esc(initials(P.coachName || 'You'))}</span>`;
+      y.setAttribute('aria-label', 'Settings');
+    } else y.classList.remove('co');
   }
   m.innerHTML = co ? ic('user') + '<span>My view</span>' : ic('users');
   m.setAttribute('aria-label', co ? 'Switch to your own view' : 'Switch to coach or gym view');

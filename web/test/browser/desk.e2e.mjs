@@ -433,30 +433,37 @@ try {
     await shot(pg, 'desk-calendar-move');
   });
 
-  await step('Settings gathers what a coach sets up: name, clients and samples, data, account', async () => {
+  await step('Settings: sections down the side, each setting changed where it stands, and a search', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="settings"]');
-    await pg.waitForSelector('#setYou');
-    const t = await text(pg, '#main');
+    await pg.waitForSelector('#st-me');
+    const nav = await text(pg, '.st-nav');
     assert.match(
-      t,
-      /Settings \| Everything you set up as a coach, in one place \| You \| \w+ \| Your name, as clients see it/,
+      nav,
+      /Profile and page \| Messages and calls \| Ember AI and automations \| Clients and data \| Account/,
     );
-    assert.match(
-      t,
-      /Clients \| Clients with their own account \| 0 \| Sample clients \| \d+ shown \| Columns in the table \| Hide the samples/,
-    );
-    assert.match(t, /Your data[\s\S]*Export your work \| Privacy notice[\s\S]*Account[\s\S]*Open my own view/);
-    // the name is changed here
+    assert.match(await text(pg, '#st-me'), /Profile and page[\s\S]*Your name \| As clients see it/);
+    // the name saves itself when the field is left
     await pg.fill('#setName', 'Coach Peter');
-    await pg.click('#setNameGo');
-    await pg.waitForSelector('.toast:has-text("Saved")');
+    await pg.press('#setName', 'Tab');
+    await pg.waitForSelector('#stName .st-ok');
     assert.equal(await pg.inputValue('#setName'), 'Coach Peter');
-    // sample clients are switched off and on from here
-    await pg.click('#setTable [data-act="coDropSamples"]');
-    await pg.waitForFunction(() => /Sample clients\s+Hidden/.test(document.querySelector('#setTable').innerText));
-    await pg.click('#setTable [data-act="coDemoOn"]');
-    await pg.waitForFunction(() => /Sample clients\s+\d+ shown/.test(document.querySelector('#setTable').innerText));
+    // sample clients are a switch
+    await pg.click('.st-i[data-sec="cl"]');
+    const sw = '#stSamples .st-t';
+    assert.equal(await pg.getAttribute(sw, 'aria-checked'), 'true');
+    await pg.click(sw);
+    await pg.waitForFunction(s => document.querySelector(s).getAttribute('aria-checked') === 'false', sw);
+    await pg.click(sw);
+    await pg.waitForFunction(s => document.querySelector(s).getAttribute('aria-checked') === 'true', sw);
+    assert.match(await text(pg, '#st-cl'), /Export your work[\s\S]*Privacy notice/);
+    await pg.click('.st-i[data-sec="acct"]');
+    assert.match(await text(pg, '#st-acct'), /Open my own view/);
+    // a search finds a setting by name and opens its section
+    await pg.fill('#stQ', 'saved rep');
+    await pg.click('.st-hits [data-sec="msg"]');
+    await pg.waitForSelector('#st-msg');
+    assert.match(await text(pg, '#st-msg'), /Saved replies/);
     await shot(pg, 'desk-settings');
   });
 

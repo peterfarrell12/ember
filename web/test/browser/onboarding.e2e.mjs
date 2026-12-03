@@ -190,17 +190,19 @@ try {
     assert.match(await text(pg, '#main'), /Next: add your next meal/);
   });
 
-  await step('You, Your data has Ember AI and emails, both off until chosen', async () => {
+  await step('Settings, Privacy and data has Ember AI and emails, both off until chosen', async () => {
     await pg.click('#chipYou');
-    await pg.click('[data-act="openData"]');
-    await pg.waitForSelector('#consentRows');
-    const t = await text(pg, '#consentRows');
+    await pg.click('.phero-set');
+    await pg.click('[data-act="stGo"][data-sec="priv"]');
+    await pg.waitForSelector('#st-priv');
+    const t = await text(pg, '#st-priv');
     assert.match(t, /Ember AI/);
     assert.match(t, /Emails about Ember/);
-    assert.equal(await pg.getAttribute('[data-act="aiToggle"]', 'aria-pressed'), 'false');
-    assert.equal(await pg.getAttribute('[data-act="mktToggle"]', 'aria-pressed'), 'false');
-    await pg.click('[data-act="mktToggle"]');
-    assert.equal(await pg.getAttribute('[data-act="mktToggle"]', 'aria-pressed'), 'true');
+    const sw = k => `#st-priv [data-act="stConsent"][data-k="${k}"]`;
+    assert.equal(await pg.getAttribute(sw('aiToggle'), 'aria-checked'), 'false');
+    assert.equal(await pg.getAttribute(sw('mktToggle'), 'aria-checked'), 'false');
+    await pg.click(sw('mktToggle'));
+    await pg.waitForFunction(s => document.querySelector(s)?.getAttribute('aria-checked') === 'true', sw('mktToggle'));
     assert.equal((await stored(pg, 'meta:consent')).mkt, true);
   });
   await pg.context().close();
