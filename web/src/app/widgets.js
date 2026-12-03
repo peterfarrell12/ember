@@ -16,6 +16,7 @@
 //    figure, and a sample client is marked as a sample.
 //  - the summary stays on the phone. It is wiped when the person signs out (widgetsClear).
 import { isNative, nativePlatform } from './native.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 /** Goes up when the shape changes; the Swift side reads this and shows "Open Ember to update" for one it does not know. */
 export const WIDGET_V = 1;
@@ -462,7 +463,38 @@ export async function widgetsClear() {
     const { w } = await plugin();
     await /** @type {any} */ (w).put({ json: JSON.stringify(widgetSnapshot(null)) });
     await /** @type {any} */ (w).endWorkout();
+    await /** @type {any} */ (w).key({ json: '' }); // a coach's widgets stop asking the server too
   } catch (e) {}
+}
+
+/**
+ * What a coach's widgets need to ask Ember's server for fresh counts while the app is closed: where to ask,
+ * the app's public key, and the person's own counts-only key (made by `widget_key_make`, which opens four
+ * numbers and nothing else). null when any part is missing or misshapen.
+ * @param {string} key
+ * @param {string} [url]
+ * @param {string} [apikey]
+ */
+export function countsConfig(key, url = SUPABASE_URL, apikey = SUPABASE_KEY) {
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(String(url || ''))) return null;
+  if (!apikey || typeof apikey !== 'string' || !/^[0-9a-f]{64}$/.test(String(key || ''))) return null;
+  return { url: url + '/rest/v1/rpc/widget_counts', apikey, key };
+}
+
+/**
+ * Hand the phone the counts key, or take it away (null).
+ * @param {ReturnType<typeof countsConfig>} cfg
+ * @returns {Promise<boolean>} whether the phone has it
+ */
+export async function widgetsKey(cfg) {
+  if (!widgetsOn()) return false;
+  try {
+    const { w } = await plugin();
+    await /** @type {any} */ (w).key({ json: cfg ? JSON.stringify(cfg) : '' });
+    return !!cfg;
+  } catch (e) {
+    return false;
+  }
 }
 
 let lastLive = '';

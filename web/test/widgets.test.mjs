@@ -10,6 +10,8 @@ import {
   workoutState,
   widgetsOn,
   widgetsPut,
+  countsConfig,
+  widgetsKey,
   widgetsDrain,
   WIDGET_V,
 } from '../src/app/widgets.js';
@@ -288,4 +290,19 @@ test('in a browser the bridge does nothing', async () => {
   assert.equal(widgetsOn(), false);
   assert.equal(await widgetsPut(widgetSnapshot(client(), NOW)), 'unavailable');
   assert.deepEqual(await widgetsDrain(), { acts: [], link: null });
+});
+
+test('the counts key: only a well-formed key and an https address make a configuration', async () => {
+  const key = 'a'.repeat(64);
+  assert.deepEqual(countsConfig(key, 'https://x.supabase.co', 'pub'), {
+    url: 'https://x.supabase.co/rest/v1/rpc/widget_counts',
+    apikey: 'pub',
+    key,
+  });
+  assert.equal(countsConfig('short', 'https://x.supabase.co', 'pub'), null);
+  assert.equal(countsConfig(key, 'http://x.supabase.co', 'pub'), null);
+  assert.equal(countsConfig(key, 'https://x.supabase.co/evil?', 'pub'), null);
+  assert.equal(countsConfig(key, 'https://x.supabase.co', ''), null);
+  // outside the iPhone app there is nowhere to put it
+  assert.equal(await widgetsKey(countsConfig(key, 'https://x.supabase.co', 'pub')), false);
 });

@@ -16,7 +16,17 @@ struct SnapProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<EmberEntry>) -> Void) {
-        completion(Timeline(entries: emberEntries(EmberStore.load()), policy: .atEnd))
+        let snap = EmberStore.load()
+        // a coach's counts are asked of the server, so a check-in that arrives while Ember is closed shows;
+        // iOS decides how often a widget may really ask (a few times an hour at most)
+        guard snap?.who == "coach", EmberStore.countsConfig() != nil else {
+            return completion(Timeline(entries: emberEntries(snap), policy: .atEnd))
+        }
+        Task {
+            var now = snap
+            if let c = await EmberStore.fetchCounts(), let fresh = EmberStore.applyCounts(c) { now = fresh }
+            completion(Timeline(entries: emberEntries(now), policy: .after(Date().addingTimeInterval(15 * 60))))
+        }
     }
 }
 

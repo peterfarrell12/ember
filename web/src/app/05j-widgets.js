@@ -336,6 +336,35 @@ async function wgDrain() {
   }
 }
 let wgTimer = 0;
+/* A coach's widgets keep their counts fresh while Ember is closed by asking the server with a key of their
+   own, which opens four numbers and nothing else (widget_counts). It is made once for this phone, and the
+   phone is given it again each time the app starts, in case the widgets lost it. */
+let wgKeyed = false;
+async function wgKey() {
+  if (wgKeyed || !Store.durable || !Store.uid) return;
+  wgKeyed = true;
+  try {
+    const at = 'ember:wgKey:' + Store.uid;
+    let key = LS.get(at);
+    if (!key) {
+      const { data, error } = await (await supabaseClient()).rpc('widget_key_make');
+      if (error || !data) throw error || new Error('no key');
+      key = data;
+      LS.set(at, key);
+    }
+    if (!(await widgetsKey(countsConfig(key)))) wgKeyed = false;
+  } catch (e) {
+    wgKeyed = false;
+  }
+}
+/* signing out: the key stops working on the server, and the phone forgets it (widgetsClear) */
+async function wgKeyDrop() {
+  if (!wgHere() || !Store.uid || !LS.get('ember:wgKey:' + Store.uid)) return;
+  LS.del('ember:wgKey:' + Store.uid);
+  try {
+    await (await supabaseClient()).rpc('widget_key_drop');
+  } catch (e) {}
+}
 function wgSync() {
   if (!wgHere()) return;
   clearTimeout(wgTimer);
@@ -347,7 +376,9 @@ function wgSync() {
         wgDue = false;
         await wgDrain();
       }
-      await widgetsPut(widgetSnapshot(wgInput()));
+      const input = wgInput();
+      await widgetsPut(widgetSnapshot(input));
+      if (input.who === 'coach') await wgKey();
     } catch (e) {}
     wgBusy = false;
   }, 900);

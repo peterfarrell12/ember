@@ -23,7 +23,8 @@ struct DeskGate<Content: View>: View {
 }
 
 private func updated(_ entry: EmberEntry) -> String {
-    guard let at = entry.snap?.at else { return "" }
+    guard let snap = entry.snap else { return "" }
+    let at = max(snap.at, snap.fresh ?? 0)
     let then = Date(timeIntervalSince1970: at / 1000)
     return Calendar.current.isDate(then, inSameDayAs: entry.date)
         ? "As of \(clock(at))" : "As of \(weekdayName(EmberStore.dayKey(then), now: entry.date))"
