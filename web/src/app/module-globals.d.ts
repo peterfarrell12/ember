@@ -36,6 +36,7 @@ import * as m33 from './calplan.js';
 import * as m34 from './library.js';
 import * as m35 from './mealplan.js';
 import * as m36 from './ckweeks.js';
+import * as m37 from './widgets.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -396,4 +397,18 @@ declare global {
   const ckHoursWords: typeof m36.ckHoursWords;
   const formQsKey: typeof m36.formQsKey;
   const formHolders: typeof m36.formHolders;
+  const WIDGET_V: typeof m37.WIDGET_V;
+  const WIDGET_DAYS: typeof m37.WIDGET_DAYS;
+  const WIDGET_LINKS: typeof m37.WIDGET_LINKS;
+  const shortName: typeof m37.shortName;
+  const streakAhead: typeof m37.streakAhead;
+  const widgetSnapshot: typeof m37.widgetSnapshot;
+  const cleanActions: typeof m37.cleanActions;
+  const widgetLink: typeof m37.widgetLink;
+  const workoutState: typeof m37.workoutState;
+  const widgetsOn: typeof m37.widgetsOn;
+  const widgetsPut: typeof m37.widgetsPut;
+  const widgetsDrain: typeof m37.widgetsDrain;
+  const widgetsClear: typeof m37.widgetsClear;
+  const workoutLive: typeof m37.workoutLive;
 }

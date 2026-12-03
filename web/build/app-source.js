@@ -48,6 +48,7 @@ export const MODULES = [
   'library.js',
   'mealplan.js',
   'ckweeks.js',
+  'widgets.js',
 ];
 
 export const numbered = dir =>
