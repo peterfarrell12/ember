@@ -212,6 +212,16 @@ async function cgRecentDays() {
   }
   return { ...CG.recent, ...S.days };
 }
+/* the sets of my last twelve sessions, for my coach's review of them (shared with Training) */
+async function cgSessSets() {
+  try {
+    const ids = new Set(TR.sess.slice(0, 12).map(s => s.id)),
+      all = (await Store.list('sessions')).filter(s => s && ids.has(s.id));
+    return all.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : a.id < b.id ? 1 : -1));
+  } catch {
+    return [];
+  }
+}
 /* Send my coach the copy they may see. At most once a minute, and only when something has changed. */
 async function cgPublish() {
   const l = CG.coach;
@@ -230,7 +240,7 @@ async function cgPublish() {
         msgs: (P.thread || []).filter(m => m.f === 'u'),
         profile: P,
         days: await cgRecentDays(),
-        train: TR,
+        train: { ...TR, sx: await cgSessSets() },
         progs: S.progs,
       },
       l.share,
@@ -628,7 +638,7 @@ A.cgSees = async () => {
       ev: myEvents(),
       profile: P,
       days: await cgRecentDays(),
-      train: TR,
+      train: { ...TR, sx: await cgSessSets() },
       progs: S.progs,
     },
     l.status === 'paused' ? {} : l.share,

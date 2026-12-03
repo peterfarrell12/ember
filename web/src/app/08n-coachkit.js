@@ -779,13 +779,6 @@ A.coMenu = () => {
   A.tab({ tab: 'recipes' });
 };
 /* the coach's own shelf, on the Clients screen */
-function cgKitCard() {
-  if (!coachingOn()) return '';
-  const v = (LIB.items || (CO.vault && CO.vault.list) || []).length,
-    r = (LIB.items || []).filter(isFood).length;
-  return `<div class="grp">For all your clients</div><div class="two"><button class="act" data-act="cfForms">${ic('edit')}<span>Forms<small>Consultation, check-ins</small></span></button><button class="act" data-act="tab" data-tab="vault">${ic('book')}<span>Vault<small>${v ? v + ' item' + (v === 1 ? '' : 's') : 'Guides, links and checklists'}</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="recipes">${ic('fork')}<span>Recipes and menus<small>${r ? r + ' item' + (r === 1 ? '' : 's') : 'Recipes, books, menus, files'}</small></span></button><button class="act" data-act="coAll">${ic('send')}<span>Broadcasts<small>One message to a group</small></span></button></div><div class="two"><button class="act" data-act="tab" data-tab="pkgs">${ic('cal')}<span>Packages<small>${pkgList().length ? pkgList().length + ' package' + (pkgList().length === 1 ? '' : 's') : 'Lessons and habits by day'}</small></span></button><button class="act" data-act="vidUpload">${ic('play')}<span>Upload a video<small>For a lesson</small></span></button></div>${payKitTile()}`;
-}
-
 /* ================= the client's side: the Coach space ================= */
 /* the daily step target a coach has set, if there is one */
 const stepGoal = () => (coached() && P.co && P.co.steps && P.co.steps.goal) || 0;

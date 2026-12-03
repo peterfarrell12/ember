@@ -739,6 +739,8 @@ const CK_GO = [
   ['msgs', 'Messages', 'chat'],
   ['library', 'Library', 'book'],
   ['forms', 'Forms', 'pen'],
+  ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
+  ['learn', 'Learning: packages and the vault', 'book'],
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
@@ -752,6 +754,8 @@ const CK_DO = [
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
   ['mvProgs', 'Bring programmes from another app', 'swap'],
+  ['lbNewProg', 'Write a programme', 'dumbbell'],
+  ['lbNewWo', 'Write a workout', 'dumbbell'],
   ['cgInvite', 'Invite a client', 'link'],
   ['cfNew', 'Write a new form', 'pen'],
   ['coVault', 'Vault', 'db'],
@@ -806,7 +810,7 @@ function ckFind(q) {
       if (
         !(tab === 'feed' && guided()) &&
         (!s || l.toLowerCase().includes(s)) &&
-        (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs'].includes(tab))
+        (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
       )
         out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
     for (const [act, l, icon] of CK_DO)
