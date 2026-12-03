@@ -454,6 +454,7 @@ declare global {
   const photoBox: typeof m41.photoBox;
   const photoInfo: typeof m41.photoInfo;
   const howLine: typeof m41.howLine;
+  const howLineFull: typeof m41.howLineFull;
   const otherState: typeof m41.otherState;
   const sameEnergyGrams: typeof m41.sameEnergyGrams;
   const DM_FLOOR: typeof m42.DM_FLOOR;
@@ -464,6 +465,7 @@ declare global {
   const findSurface: typeof m42.findSurface;
   const measure: typeof m42.measure;
   const depthRegions: typeof m42.depthRegions;
+  const DM_AGREE: typeof m42.DM_AGREE;
   const depthGrams: typeof m42.depthGrams;
   const depthWhy: typeof m42.depthWhy;
   const depthCamReady: typeof m43.depthCamReady;

@@ -12,6 +12,7 @@ import {
   depthGrams,
   depthWhy,
   DM_MIN_ML,
+  DM_AGREE,
 } from '../src/app/depthmeasure.js';
 import { render, box, dome, disc, on } from './depth-scene.mjs';
 
@@ -145,7 +146,8 @@ test('ingredients mixed together in one place are one region; mixes in different
 test('a measured volume becomes grams by density, and a mix is shared out as Ember AI saw it', () => {
   /* rice judged at 150 g, density 0.75: the eye implied 200 ml, the sensor found 300 ml */
   const one = depthGrams([{ grams: 150, gml: 0.75 }], [[0]], [{ ml: 300, px: 900, sure: 1 }]);
-  assert.deepEqual(one.get(0), { grams: 225, ml: 300 });
+  assert.deepEqual(one.got.get(0), { grams: 225, ml: 300 });
+  assert.deepEqual(one.odd, []);
   /* a mix: mince 200 g at 1.0 (200 ml) and mushrooms 50 g at 0.5 (100 ml), measured together at 450 ml */
   const mix = depthGrams(
     [
@@ -155,8 +157,8 @@ test('a measured volume becomes grams by density, and a mix is shared out as Emb
     [[0, 1]],
     [{ ml: 450, px: 900, sure: 1 }],
   );
-  assert.deepEqual(mix.get(0), { grams: 300, ml: 300 });
-  assert.deepEqual(mix.get(1), { grams: 75, ml: 150 });
+  assert.deepEqual(mix.got.get(0), { grams: 300, ml: 300 });
+  assert.deepEqual(mix.got.get(1), { grams: 75, ml: 150 });
 });
 
 test('a measurement that cannot be trusted is not used', () => {
@@ -167,8 +169,97 @@ test('a measurement that cannot be trusted is not used', () => {
     { ml: 300, px: 900, sure: 0.3 },
     { ml: 9000, px: 900, sure: 1 },
   ])
-    assert.equal(depthGrams(it, [[0]], [m]).size, 0, JSON.stringify(m));
-  assert.equal(depthGrams([{ grams: 100, gml: null }], [[0]], [{ ml: 300, px: 900, sure: 1 }]).size, 0);
+    assert.equal(depthGrams(it, [[0]], [m]).got.size, 0, JSON.stringify(m));
+  assert.equal(depthGrams([{ grams: 100, gml: null }], [[0]], [{ ml: 300, px: 900, sure: 1 }]).got.size, 0);
+});
+
+test('when the sensor and the photo are far apart neither is believed over the other: by eye stands, and it is said', () => {
+  const it = [{ grams: 100, gml: 1 }]; // the photo suggested 100 ml
+  for (const ml of [100 * DM_AGREE + 5, 100 / DM_AGREE - 2]) {
+    const r = depthGrams(it, [[0]], [{ ml, px: 900, sure: 1 }]);
+    assert.equal(r.got.size, 0, String(ml));
+    assert.deepEqual(r.odd, [0]);
+  }
+  assert.equal(depthGrams(it, [[0]], [{ ml: 100 * DM_AGREE - 5, px: 900, sure: 1 }]).got.size, 1);
+});
+
+/* A dinner plate as plates are: a flat well 18 cm across, 8 mm above the table, and a rim rising to 22 mm. */
+const plate = (x, y) => {
+  const r = Math.hypot(x, y);
+  return r > 0.135 ? 0 : r < 0.09 ? 0.008 : 0.008 + ((r - 0.09) / 0.045) * 0.014;
+};
+const onPlate =
+  (...shapes) =>
+  (x, y) => {
+    const p = plate(x, y);
+    return p + (p > 0 ? Math.max(0, ...shapes.map(s => s(x, y))) : 0);
+  };
+const rice = dome(-0.03, 0, 0.045), // 190.9 ml
+  mince = box(0.045, 0.01, 0.05, 0.06, 0.025); // 75 ml
+const tight = f => [[f(-0.075, -0.045, 0.015, 0.045, 0.045)], [f(0.02, -0.02, 0.07, 0.04, 0.025)]];
+const grow = (b, by) => {
+  const w = (b[2] - b[0]) * by,
+    h = (b[3] - b[1]) * by;
+  return [b[0] - w, b[1] - h, b[2] + w, b[3] + h];
+};
+const both = (opts, shape = b => b) => {
+  const sc = render(onPlate(rice, mince), opts);
+  const regs = tight(sc.frame).map(r => r.map(shape));
+  return measure(depthUnpack(sc.sent), regs, [true, true]);
+};
+
+test('a plate with a rim: the boxes Ember AI draws may be loose or too small and the answer barely moves', () => {
+  for (const by of [0, 0.15, 0.3, -0.1]) {
+    const r = both({}, b => grow(b, by));
+    near(r.items[0].ml, 190.9, 12, 'rice, boxes ' + by);
+    near(r.items[1].ml, 75, 10, 'mince, boxes ' + by);
+    assert.ok(
+      r.items.every(x => x.flat),
+      'the well of the plate was found',
+    );
+  }
+});
+
+test('a box drawn round the whole plate still measures the food, not the plate and its rim', () => {
+  const sc = render(onPlate(rice));
+  const r = measure(depthUnpack(sc.sent), [[sc.frame(-0.135, -0.135, 0.135, 0.135, 0.05)]], [true]);
+  near(r.items[0].ml, 190.9, 12, 'whole-plate box');
+  assert.ok(r.items[0].base > 0.006 && r.items[0].base < 0.011, 'measured from the well of the plate');
+});
+
+test('a rimmed plate at an angle, further off, and with a noisy sensor', () => {
+  for (const [opts, pc] of [
+    [{ tilt: 35 }, 18],
+    [{ far: 0.55 }, 10],
+    [{ noise: 0.005 }, 18],
+  ]) {
+    const r = both(opts);
+    near(r.items[0].ml, 190.9, pc, 'rice ' + JSON.stringify(opts));
+    near(r.items[1].ml, 75, pc, 'mince ' + JSON.stringify(opts));
+  }
+});
+
+test('a plate photographed close up, with little table in view, is measured from the plate itself', () => {
+  const r = both({ far: 0.22 });
+  near(r.items[1].ml, 75, 10, 'mince, close up');
+  assert.ok(r.items[1].base < 0.003, 'the plate is the surface: ' + r.items[1].base);
+});
+
+test('food spread thin is still measured', () => {
+  const sc = render(onPlate(disc(0, 0, 0.07, 0.008))); // 123 ml
+  const r = measure(depthUnpack(sc.sent), [[sc.frame(-0.07, -0.07, 0.07, 0.07, 0.01)]], [true]);
+  near(r.items[0].ml, 123, 8, 'thin layer');
+});
+
+test('food that hides the whole of the plate under it cannot be measured rightly, and the guard catches it', () => {
+  const sc = render(onPlate(disc(0, 0, 0.09, 0.02))); // 509 ml, filling the well to the rim
+  const r = measure(depthUnpack(sc.sent), [[sc.frame(-0.09, -0.09, 0.09, 0.09, 0.03)]], [true]);
+  assert.ok(r.items[0].ml < 509 / 2, 'far too little is found: ' + r.items[0].ml.toFixed(0));
+  assert.equal(r.items[0].flat, false, 'no flat part of the plate was seen');
+  /* so the measurement is set aside, however well it happens to agree with the photo */
+  const g = depthGrams([{ grams: 160, gml: 0.8 }], [[0]], r.items);
+  assert.equal(g.got.size, 0);
+  assert.deepEqual(g.odd, [0]);
 });
 
 test('points the sensor was unsure of are counted, so a doubtful region is dropped', () => {

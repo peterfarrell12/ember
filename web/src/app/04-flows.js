@@ -1180,7 +1180,7 @@ I.rev = el => {
   it.g = Math.max(0, num(el.value));
   $('#revK' + el.dataset.i).textContent = fmt((it.food.k * it.g) / 100) + ' kcal';
   const how = $('#revHow' + el.dataset.i);
-  if (how && it.ph) how.textContent = it.g !== it.g0 ? 'Your figure' : howLine(it.ph);
+  if (how && it.ph) how.textContent = it.g !== it.g0 ? 'Your figure' : howLineFull(it.ph);
   revFoot();
 };
 A.revDel = ({ i }) => {

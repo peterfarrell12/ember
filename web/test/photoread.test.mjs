@@ -1,7 +1,7 @@
 // Reading a meal photo ingredient by ingredient: the rules in src/app/photoread.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { photoBox, photoInfo, howLine, otherState, sameEnergyGrams } from '../src/app/photoread.js';
+import { photoBox, photoInfo, howLine, howLineFull, otherState, sameEnergyGrams } from '../src/app/photoread.js';
 import { TASKS } from '../src/app/ai-tasks.js';
 
 test('a box is kept as fractions of the picture, whatever scale the reply used', () => {
@@ -62,6 +62,9 @@ test('each amount says how it was reached', () => {
   assert.equal(howLine({ how: 'trace' }), 'A little, by eye');
   assert.equal(howLine({ how: 'pack' }), 'From the pack');
   assert.equal(howLine({ how: 'depth', ml: 309.6 }), 'Measured, 310 ml');
+  assert.equal(howLine({ how: 'depth', ml: 309.6, eye: 180 }), 'Measured, 310 ml. By eye it looked like 180 g');
+  assert.equal(howLineFull({ how: 'mound', odd: true }), 'By eye. The measurement did not fit, so it was not used');
+  assert.equal(howLineFull({ how: 'mound' }), 'By eye');
   assert.equal(howLine({ how: 'yours' }), 'Added by you');
   assert.equal(howLine({ how: 'set' }), 'Your figure');
 });

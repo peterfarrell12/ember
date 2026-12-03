@@ -216,9 +216,10 @@ function solve3(/** @type {number[][]} */ A, /** @type {number[]} */ b) {
  * A region is one ingredient, or several mixed together: a list of boxes on the upright photo.
  * @param {DepthMap} m
  * @param {number[][][]} regions
- * @returns {{ ok: boolean, why: string, tilt: number, far: number, items: { ml: number, px: number, base: number, sure: number }[] }}
+ * @param {boolean[]} [dish] for each region, true when Ember AI saw it standing on a plate
+ * @returns {{ ok: boolean, why: string, tilt: number, far: number, items: { ml: number, px: number, base: number, flat: boolean, sure: number }[] }}
  */
-export function measure(m, regions) {
+export function measure(m, regions, dish) {
   const none = (/** @type {string} */ why, tilt = 0, far = 0) => ({ ok: false, why, tilt, far, items: [] });
   if (!m) return none('nodepth');
   const s = findSurface(m);
@@ -258,13 +259,25 @@ export function measure(m, regions) {
           }
       });
     }
-  /* the level of a plate, where the food is on one: the commonest low height outside every region */
+  /* heights outside every region that could be the surface of a plate */
   const lows = [];
   for (let i = 0; i < own.length; i++)
-    if (ok[i] === 2 && own[i] < 0 && h[i] > 0.002 && h[i] < DISH_MAX) lows.push(h[i]);
+    if (ok[i] === 2 && own[i] < 0 && h[i] > 0.003 && h[i] < DISH_MAX) lows.push(h[i]);
 
+  /* When something lies well below the surface that was found, that surface is itself a plate or a board
+     seen from close up, with the table beyond it: the food stands on it directly. */
+  let under = 0,
+    all = 0;
+  for (let i = 0; i < own.length; i++)
+    if (ok[i] === 2) {
+      all++;
+      if (h[i] < -0.004) under++;
+    }
+  const raisedSurface = all > 0 && under / all > 0.015;
+
+  const seen = new Int32Array(dw * dh).fill(-1);
   const items = boxes.map((bs, r) => {
-    /* the surface just around this region: a band outside its boxes, not inside anybody else's */
+    /* the part of the picture this region may draw on: its boxes and a band around them */
     let l = 1,
       t = 1,
       rr = 0,
@@ -277,41 +290,111 @@ export function measure(m, regions) {
     }
     const padX = Math.max((rr - l) * 0.2, 6 / dw),
       padY = Math.max((bb - t) * 0.2, 6 / dh);
-    const ring = [];
     const x0 = Math.max(0, Math.floor((l - padX) * dw)),
       x1 = Math.min(dw - 1, Math.ceil((rr + padX) * dw)),
       y0 = Math.max(0, Math.floor((t - padY) * dh)),
       y1 = Math.min(dh - 1, Math.ceil((bb + padY) * dh));
+    /* what the food stands on. Beside the boxes is the best witness. On a plate the table may be in the band
+       too, and a loose box may take in the whole plate, so there the plate's own level is looked for: the
+       lowest level above the table that a fair share of the points sit at. */
+    const ring = [],
+      near = [];
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const i = y * dw + x;
-        if (ok[i] === 2 && own[i] < 0 && h[i] > -0.01 && h[i] < DISH_MAX) ring.push(h[i]);
+        if (ok[i] !== 2 || (own[i] !== r && own[i] >= 0)) continue;
+        if (own[i] < 0 && h[i] > -0.01 && h[i] < DISH_MAX) ring.push(h[i]);
+        if (h[i] > 0.003 && h[i] < DISH_MAX) near.push(h[i]);
       }
-    let base = 0;
-    if (ring.length >= 25) base = pct(ring, 0.25);
-    else if (lows.length >= 200) base = pct(lows, 0.5);
+    let base = ring.length >= 25 ? pct(ring, 0.25) : 0;
+    let flat = true;
+    if (dish && dish[r] && !raisedSurface) {
+      const needNear = Math.max(25, (x1 - x0 + 1) * (y1 - y0 + 1) * 0.06),
+        needAll = Math.max(200, dw * dh * 0.03);
+      const flatLvl = level(near, needNear, true) ?? level(lows, needAll, true);
+      const lvl = flatLvl ?? level(near, needNear, false) ?? level(lows, needAll, false);
+      if (lvl != null) base = lvl;
+      /* The well of a plate is the lowest thing above the table, with the rim rising from it. When no flat
+         part is in view, or the only flat part stands well above the lowest points (the top of the rim), the
+         food may hide the well altogether and how deep it goes below the rim cannot be known. */
+      const from = near.length >= 25 ? near : lows;
+      flat = lvl == null || (flatLvl != null && (from.length < 25 || flatLvl - pct(from, 0.03) < 0.005));
+    }
     base = Math.min(DISH_MAX, Math.max(0, base));
+    /* the food itself: what rises above that surface in one piece from the middle of a box. A plate's rim at
+       the edge of a loose box is a piece of its own and is left out; food that runs a little past a tight
+       box is still part of its piece and is taken in. */
+    const mid = bs.map(b => {
+      const w = (b[2] - b[0]) * 0.2,
+        hh = (b[3] - b[1]) * 0.2;
+      return [b[0] + w, b[1] + hh, b[2] - w, b[3] - hh];
+    });
+    const raised = (/** @type {number} */ i) => ok[i] > 0 && (own[i] === r || own[i] < 0) && h[i] - base > DM_FLOOR;
     let vol = 0,
       px = 0,
       good = 0;
-    for (let y = 0; y < dh; y++)
-      for (let x = 0; x < dw; x++) {
-        const i = y * dw + x;
-        if (own[i] !== r || !ok[i]) continue;
-        px++;
-        if (ok[i] === 2) good++;
-        const up = h[i] - base;
-        if (up <= DM_FLOOR) continue;
-        const Z = z[i],
-          dx = (x - cx) / fx,
-          dy = (y - cy) / fy;
-        /* the patch of surface this point stands for, laid on the plane */
-        const area = (Z * Z) / (fx * fy) / Math.max(0.2, Math.abs(s.n[0] * dx + s.n[1] * dy + s.n[2]));
-        vol += Math.min(up, 0.25) * area;
+    const stack = [];
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i0 = y * dw + x;
+        if (seen[i0] === r || !raised(i0)) continue;
+        const u0 = (x + 0.5) / dw,
+          v0 = (y + 0.5) / dh;
+        if (
+          !mid.some(
+            b => Math.hypot((u0 - (b[0] + b[2]) / 2) / (b[2] - b[0]), (v0 - (b[1] + b[3]) / 2) / (b[3] - b[1])) <= 0.5,
+          )
+        )
+          continue;
+        stack.push(i0);
+        seen[i0] = r;
+        while (stack.length) {
+          const i = /** @type {number} */ (stack.pop());
+          const px0 = i % dw,
+            py0 = (i - px0) / dw;
+          px++;
+          if (ok[i] === 2) good++;
+          const Z = z[i],
+            dx = (px0 - cx) / fx,
+            dy = (py0 - cy) / fy;
+          /* the patch of surface this point stands for, laid on the plane */
+          const area = (Z * Z) / (fx * fy) / Math.max(0.2, Math.abs(s.n[0] * dx + s.n[1] * dy + s.n[2]));
+          vol += Math.min(h[i] - base, 0.25) * area;
+          for (const [ax, ay] of [
+            [px0 - 1, py0],
+            [px0 + 1, py0],
+            [px0, py0 - 1],
+            [px0, py0 + 1],
+          ]) {
+            if (ax < x0 || ax > x1 || ay < y0 || ay > y1) continue;
+            const j = ay * dw + ax;
+            if (seen[j] === r || !raised(j)) continue;
+            seen[j] = r;
+            stack.push(j);
+          }
+        }
       }
-    return { ml: vol * 1e6, px, base, sure: px ? good / px : 0 };
+    return { ml: vol * 1e6, px, base, flat, sure: px ? good / px : 0 };
   });
   return { ok: true, why: '', tilt, far, items };
+}
+/* The lowest height that a fair share of the points sit at: a flat surface above the table, such as a plate. */
+function level(/** @type {number[]} */ hs, /** @type {number} */ need, /** @type {boolean} */ flat) {
+  const BIN = 0.002,
+    n = Math.ceil(DISH_MAX / BIN) + 4;
+  const count = new Int32Array(n);
+  for (const v of hs) count[Math.min(n - 1, Math.max(0, Math.floor(v / BIN)))]++;
+  for (let k = 0; k < n - 3; k++) {
+    const here = count[k] + count[k + 1];
+    if (here < need) continue;
+    /* a flat surface gathers its points at one height; a slope, like a plate's rim, spreads them evenly */
+    if (flat && here < 1.8 * (count[k + 2] + count[k + 3])) continue;
+    const lo = k * BIN,
+      hi = (k + 2) * BIN;
+    const inb = hs.filter(v => v >= lo && v < hi);
+    return inb.length ? pct(inb, 0.5) : null;
+  }
+  return null;
 }
 function pct(/** @type {number[]} */ a, /** @type {number} */ p) {
   const s = Float64Array.from(a).sort();
@@ -359,16 +442,23 @@ function overlap(/** @type {number[]} */ a, /** @type {number[]} */ b) {
   return small > 0 ? (w * hgt) / small : 0;
 }
 
+/** A measured volume this many times larger or smaller than the photo suggested is not believed. */
+export const DM_AGREE = 2.5;
+
 /**
  * Grams for each measured item: the measured volume, shared between the items of a region in the proportions
- * Ember AI saw, times each one's density. An item that could not be measured is left out of the answer.
+ * Ember AI saw, times each one's density. An item that could not be measured is left out of the answer, and
+ * so is one whose measurement is far from what the photo suggested: one of the two is badly wrong and there
+ * is no telling which, so the amount by eye stands and `odd` names the item for the person to check.
  * @param {{ grams: number, gml: number | null }[]} items the amounts judged by eye, and each food's grams per millilitre
  * @param {number[][]} groups from depthRegions
- * @param {{ ml: number, px: number, sure: number }[]} measured from measure(), one for each group
- * @returns {Map<number, { grams: number, ml: number }>}
+ * @param {{ ml: number, px: number, sure: number, flat?: boolean }[]} measured from measure(), one for each group
+ * @returns {{ got: Map<number, { grams: number, ml: number }>, odd: number[] }}
  */
 export function depthGrams(items, groups, measured) {
-  const out = new Map();
+  const got = new Map(),
+    /** @type {number[]} */
+    odd = [];
   groups.forEach((g, k) => {
     const m = measured[k];
     if (!m || !(m.ml >= DM_MIN_ML) || m.ml > 4000 || m.px < 40 || m.sure < 0.6) return;
@@ -378,12 +468,13 @@ export function depthGrams(items, groups, measured) {
     });
     const sum = vols.reduce((a, b) => a + b, 0);
     if (vols.some(v => !(v > 0)) || !(sum > 0)) return;
+    if (m.flat === false || m.ml > sum * DM_AGREE || m.ml < sum / DM_AGREE) return void odd.push(...g);
     g.forEach((i, n) => {
       const ml = (m.ml * vols[n]) / sum;
-      out.set(i, { grams: Math.max(1, Math.round(ml * /** @type {number} */ (items[i].gml))), ml });
+      got.set(i, { grams: Math.max(1, Math.round(ml * /** @type {number} */ (items[i].gml))), ml });
     });
   });
-  return out;
+  return { got, odd };
 }
 
 /** What to tell the person when a measurement was not used. */

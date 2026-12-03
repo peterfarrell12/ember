@@ -70,11 +70,14 @@ export function photoInfo(it) {
 
 /**
  * The words beside an amount that say how it was reached.
- * @param {{ how: string, count?: number | null, ml?: number | null }} ph
+ * @param {{ how: string, count?: number | null, ml?: number | null, eye?: number | null, odd?: boolean }} ph
  */
 export function howLine(ph) {
   if (!ph) return '';
-  if (ph.how === 'depth' && ph.ml) return 'Measured, ' + Math.round(ph.ml) + ' ml';
+  if (ph.how === 'depth' && ph.ml)
+    return (
+      'Measured, ' + Math.round(ph.ml) + ' ml' + (ph.eye ? '. By eye it looked like ' + Math.round(ph.eye) + ' g' : '')
+    );
   if (ph.how === 'count' && ph.count) return ph.count + ' counted';
   if (ph.how === 'pack') return 'From the pack';
   if (ph.how === 'mix') return 'Part of a mix, by eye';
@@ -82,6 +85,11 @@ export function howLine(ph) {
   if (ph.how === 'yours') return 'Added by you';
   if (ph.how === 'set') return 'Your figure';
   return 'By eye';
+}
+/** The same, with a word when the phone measured this item and the measurement was not used. */
+export function howLineFull(/** @type {Parameters<typeof howLine>[0]} */ ph) {
+  const s = howLine(ph);
+  return ph && ph.odd && ph.how !== 'set' ? s + '. The measurement did not fit, so it was not used' : s;
 }
 
 /* Foods that only take up water when boiled, so the dry and the boiled food hold the same calories. Meat and fish

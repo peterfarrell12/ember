@@ -1756,8 +1756,11 @@ A.photoGo = async () => {
         ? 'Figures marked Label were read from the print in your photo. Check them against the pack.'
         : items.every(x => /^[bm]/.test(x.food.id))
           ? 'Matched to the product list, so the figures are from the label. Check the amount.'
-          : (deep === 'measured'
-              ? 'Amounts marked Measured were sized by your phone’s depth sensor and turned into grams with an estimated density, so they are still estimates. '
+          : (/^measured/.test(deep)
+              ? 'Amounts marked Measured were sized by your phone’s depth sensor and turned into grams with an estimated density, so they are still estimates. ' +
+                (deep === 'measured-some'
+                  ? 'Where the sensor and the photo disagreed the amount is by eye: check those. '
+                  : '')
               : deep
                 ? deep + ' '
                 : '') +

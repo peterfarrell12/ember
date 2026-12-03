@@ -65,7 +65,7 @@ function revPhotoRow(it, i) {
   const ph = it.ph;
   if (!ph) return '';
   const edited = it.g !== it.g0;
-  const how = edited ? 'Your figure' : howLine(ph);
+  const how = edited ? 'Your figure' : howLineFull(ph);
   const st = stateOther(it.food),
     eq = st ? sameEnergyGrams(it.g, it.food.k, st.food.k) : null;
   return `<div class="rev-x">
@@ -174,9 +174,10 @@ function photoMeasure(items, sent) {
   const r = measure(
     depthUnpack(sent),
     groups.map(g => g.map(i => items[i].ph.box)),
+    groups.map(g => g.some(i => items[i].ph.on === 'plate')),
   );
   if (!r.ok) return depthWhy(r.why);
-  const got = depthGrams(
+  const { got, odd } = depthGrams(
     items.map(it => ({ grams: it.g, gml: it.ph ? it.ph.gml : null })),
     groups,
     r.items,
@@ -185,8 +186,15 @@ function photoMeasure(items, sent) {
     const it = items[i];
     it.ph.eye = it.g; // what it looked like, kept beside what was measured
     it.g = v.grams;
+    it.g0 = v.grams;
+    it.amount = '';
+    it.us = null;
     it.ph.how = 'depth';
     it.ph.ml = v.ml;
   });
-  return got.size ? 'measured' : '';
+  odd.forEach(i => (items[i].ph.odd = true));
+  if (got.size) return odd.length ? 'measured-some' : 'measured';
+  return odd.length
+    ? 'The depth sensor and the photo disagreed about how much is there, so amounts are by eye. Check them.'
+    : '';
 }
