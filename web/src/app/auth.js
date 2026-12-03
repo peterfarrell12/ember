@@ -111,6 +111,9 @@ export const recipeAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/re
 /** How the app reaches the `context` server function (the words of a link a coach gave). */
 export const contextAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/context' };
 
+/** How the app reaches the `invite` server function (Ember emails a coach's invitation). */
+export const inviteAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/invite' };
+
 /**
  * Finish signing in from a link that opened the phone app. Returns true when the person is now signed in,
  * false when the link was a sign-in link that failed, and null when the link was something else.

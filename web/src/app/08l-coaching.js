@@ -850,7 +850,7 @@ A.cgInvite = () => {
     }
     <label class="f">Their name<input class="inp" id="ciName" maxlength="40" placeholder="So you know whose invitation it is" autocomplete="off"></label>
     <label class="f">Their email, if you have it<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none"></label>
-    <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type. Ember does not email them for you yet, so tell them to sign up.</p><div id="ciOut"></div></div>
+    <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type.</p><div id="ciOut"></div></div>
     <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Make the invitation</button></div>`,
     true,
   );
@@ -872,8 +872,10 @@ A.cgInviteGo = async () => {
     await cgLoad(true);
     render(); // the invitation shows on the Clients screen behind this sheet
     const msg = inviteMessage(name, me, cgInviteLink(inv.code));
+    // with an email, Ember sends the invitation itself once the owner has set up an email sender
+    const mailed = mail ? inviteEmailWords(await emailInvite(inviteAccess, inv.id), mail) : '';
     $('#ciOut').innerHTML =
-      `<div class="card stack" style="margin-top:10px"><div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
+      `<div class="card stack" style="margin-top:10px">${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
       <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap">${navigator.share ? `<button class="btn ember" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ember" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
       <div id="ciQr"></div><p class="tiny muted">Send it however you like: WhatsApp, a text or an email. It works once.</p></div>`;

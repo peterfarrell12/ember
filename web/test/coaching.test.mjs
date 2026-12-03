@@ -426,3 +426,30 @@ test("a coach's photo is a small plain picture, never a link or SVG", () => {
   assert.equal(photoOk(''), false);
   assert.equal(photoOk(null), false);
 });
+
+test('an invitation is emailed through the server, and the coach is told plainly whether it went', async () => {
+  const { emailInvite, inviteEmailWords } = await import('../src/app/coaching.js');
+  const asked = [];
+  const access = (status, body) => ({
+    url: 'https://x.test/functions/v1/invite',
+    key: 'pk',
+    token: async () => 'tok',
+    fetch: async (url, init) => {
+      asked.push([url, JSON.parse(init.body), init.headers.Authorization]);
+      return new Response(JSON.stringify(body), { status });
+    },
+  });
+  assert.deepEqual(await emailInvite(access(200, { sent: true }), 'L1'), { sent: true });
+  assert.deepEqual(asked[0], ['https://x.test/functions/v1/invite', { link: 'L1' }, 'Bearer tok']);
+  const off = await emailInvite(access(503, { error: { code: 'email_off' } }), 'L1');
+  assert.deepEqual(off, { sent: false, why: 'email_off' });
+  assert.deepEqual(await emailInvite({ ...access(200, {}), token: async () => undefined }, 'L1'), {
+    sent: false,
+    why: 'not_signed_in',
+  });
+  const down = await emailInvite({ ...access(200, {}), fetch: async () => Promise.reject(new Error('offline')) }, 'L1');
+  assert.deepEqual(down, { sent: false, why: 'unreachable' });
+  assert.match(inviteEmailWords({ sent: true }, 'a@b.ie'), /^Ember emailed the invitation to a@b\.ie/);
+  assert.match(inviteEmailWords(off, 'a@b.ie'), /^Ember has not emailed them/);
+  assert.match(inviteEmailWords(down, 'a@b.ie'), /could not be sent/);
+});

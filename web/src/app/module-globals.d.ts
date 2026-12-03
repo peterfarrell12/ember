@@ -96,6 +96,7 @@ declare global {
   const productAccess: typeof m4.productAccess;
   const recipeAccess: typeof m4.recipeAccess;
   const contextAccess: typeof m4.contextAccess;
+  const inviteAccess: typeof m4.inviteAccess;
   const signInFromLink: typeof m4.signInFromLink;
   const signOut: typeof m4.signOut;
   const TASKS: typeof m5.TASKS;
@@ -145,6 +146,8 @@ declare global {
   const findFilter: typeof m18.findFilter;
   const findMatch: typeof m18.findMatch;
   const coachingApi: typeof m18.coachingApi;
+  const emailInvite: typeof m18.emailInvite;
+  const inviteEmailWords: typeof m18.inviteEmailWords;
   const MIN_AGE: typeof m19.MIN_AGE;
   const CONSENT_VERSION: typeof m19.CONSENT_VERSION;
   const dobFrom: typeof m19.dobFrom;
