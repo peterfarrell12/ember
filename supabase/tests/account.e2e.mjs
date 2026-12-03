@@ -763,7 +763,7 @@ try {
     'deleting the account removes every row, every photo and the sign-in, and returns to the sign-in screen',
     async () => {
       await toSettings(b, 'acct');
-      assert.match(await b.innerText('.sheet >> nth=-1'), new RegExp('Signed in as ' + email.replace(/[.+]/g, '\\$&')));
+      assert.match(await b.innerText('#st-acct'), new RegExp('Signed in as\\s+' + email.replace(/[.+]/g, '\\$&')));
       await b.click('[data-act="deleteAccount"]');
       assert.match(
         await b.innerText('.sheet >> nth=-1'),
