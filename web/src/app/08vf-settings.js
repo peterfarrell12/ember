@@ -45,6 +45,14 @@ document.addEventListener('change', e => {
     k = el && el.dataset && el.dataset.save;
   if (k && STV[k]) STV[k](el);
 });
+/* a redraw while a field was being typed in gives it a fresh element already holding the draft, so leaving it
+   fires no change event: a draft still kept when the field is left is saved here (each save clears its draft,
+   so a field that did fire change is not saved twice) */
+document.addEventListener('focusout', e => {
+  const el = /** @type {HTMLInputElement} */ (e.target),
+    k = el && el.dataset && el.dataset.save;
+  if (k && STV[k] && el.isConnected && el.id && SET.d[el.id] != null) STV[k](el);
+});
 document.addEventListener('keydown', e => {
   const el = /** @type {HTMLInputElement} */ (e.target);
   if (e.key === 'Enter' && el && el.tagName === 'INPUT' && el.dataset && el.dataset.save) el.blur();
