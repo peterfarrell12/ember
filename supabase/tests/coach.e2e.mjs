@@ -239,14 +239,11 @@ try {
     async () => {
       await a.click("#chipYou");
       await a.click('[data-act="modeGo"][data-m="coach"]');
-      // the first time in, one sheet offers the set-up; this coach leaves it for later
-      await a.waitForSelector('[data-act="coachSetupGo"]');
-      assert.match(
-        await text(a, ".sheet >> nth=-1"),
-        /Set up your coaching[\s\S]*Your name, as clients will see it[\s\S]*For each new client[\s\S]*A consultation form[\s\S]*A weekly check-in/,
-      );
+      // the first time in, the coach's first run opens, asking for the coach terms; this coach leaves it for later
+      await a.waitForSelector("#csRun #csTerms");
+      assert.match(await text(a, "#csRun"), /Coaching on Ember[\s\S]*terms for coaches/);
       await a.click('[data-act="coachSetupLater"]');
-      await a.waitForFunction(() => !document.querySelector(".sheet"));
+      await a.waitForFunction(() => !document.querySelector("#csRun") && !document.querySelector(".sheet"));
       await a.waitForSelector('[data-act="cgInvite"]');
       assert.equal(
         await a.locator('[data-act="catalogue"]').count(),
@@ -2621,17 +2618,22 @@ try {
       await e.waitForSelector("#siEmail");
       assert.match(await text(e, "#main"), /Create your coach account|Sign in to set up your coaching/);
       await e.goto(link.data.properties.action_link);
-      await e.waitForSelector("#hcGo", { timeout: 20000 });
+      // a coach's account: their age and the coach terms, not the everyday health screen
+      await e.waitForSelector("#csAcct", { timeout: 20000 });
       await e.fill("#hcD", "03");
       await e.fill("#hcM", "03");
       await e.fill("#hcY", "1988");
-      await e.click("#hcGo");
-      await e.waitForSelector('[data-act="coachSetupGo"]', { timeout: 20000 });
+      await e.click("#csTerms");
+      await e.click("#csAcctGo");
+      await e.waitForSelector("#csRun #csName", { timeout: 20000 });
       assert.equal(await e.locator("#tgBody").count(), 0, "a coach is not asked for targets of their own");
       await e.fill("#csName", "Coach Eve");
+      await e.click('[data-act="csStarters"]');
       await e.fill("#csHello", "Welcome aboard.");
-      await e.click('[data-act="coachSetupGo"]');
-      await e.waitForSelector("#ciMe");
+      await e.click('[data-act="csSetupNext"]');
+      await e.click('[data-act="csWeekNext"]');
+      await e.click('[data-act="csFinish"][data-then="invite"]');
+      await e.waitForSelector("#ciMe", { state: "attached" });
       assert.equal(await e.inputValue("#ciMe"), "Coach Eve");
       await e.fill("#ciName", "Fay");
       await e.click("#ciGo");

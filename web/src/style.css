@@ -857,6 +857,12 @@ a.entry {
   gap: 12px;
   padding: 2px 0;
 }
+.pay-row.sug {
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
 .pay-row + .pay-row {
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -2844,6 +2850,24 @@ label.dim {
 .chk[aria-pressed='true'] .tb {
   background: var(--good);
   border-color: var(--good);
+}
+/* a tick drawn in the box when it has nothing of its own, drawn in as it is pressed */
+.chk .tb:empty::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-1px) rotate(45deg) scale(0);
+  transition: transform 0.18s ease-out;
+}
+.chk[aria-pressed='true'] .tb:empty::after {
+  transform: translateY(-1px) rotate(45deg) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chk .tb:empty::after {
+    transition: none;
+  }
 }
 .card > .frow:first-of-type {
   border-top: 0;
@@ -12434,4 +12458,559 @@ button.bub-ref.go svg {
 #trsProg > .between {
   flex-wrap: wrap;
   gap: 10px;
+}
+
+/* ---------- a coach's first run (08xb-coachstart.js) ----------
+   A full-screen layer over the desk, below sheets (which open above it). One column on a phone; on a computer
+   the client's view or the first fortnight sits beside the form. Steps slide in by a short distance. */
+.cs-run {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: var(--bg);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+body.cs-on {
+  overflow: hidden;
+}
+.cs-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.cs-top .link {
+  font-size: 14px;
+}
+.cs-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.cs-brand .mark {
+  width: 20px;
+  height: 20px;
+  color: var(--primary);
+}
+.cs-brand .mark .dot {
+  fill: var(--ember);
+}
+.cs-brand .pill {
+  font-family: var(--body);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.cs-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-dots li {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 0.25s ease;
+}
+.cs-dots li.done {
+  background: var(--primary);
+}
+.cs-dots li.on {
+  background: var(--ember);
+}
+.cs-body {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 24px 16px calc(40px + env(safe-area-inset-bottom));
+}
+.cs-body.in-r {
+  animation: csInR 0.22s ease-out;
+}
+.cs-body.in-l {
+  animation: csInL 0.22s ease-out;
+}
+@keyframes csInR {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes csInL {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+.cs-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+}
+.cs-col h1 {
+  font-family: var(--display);
+  font-size: clamp(26px, 6vw, 34px);
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  margin: 0;
+}
+.cs-lead {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 15.5px;
+  line-height: 1.45;
+}
+.cs-desc {
+  min-height: 140px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.cs-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.cs-making {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-making li {
+  font-size: 14px;
+  color: var(--muted);
+  padding-left: 22px;
+  position: relative;
+  opacity: 0.45;
+  animation: csMake 0.4s ease forwards;
+}
+.cs-making li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+}
+@keyframes csMake {
+  to {
+    opacity: 1;
+    color: var(--ink);
+  }
+}
+.cs-making li::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ember);
+  transform: scale(0);
+  animation: csDot 0.3s ease forwards;
+  animation-delay: inherit;
+}
+@keyframes csDot {
+  to {
+    transform: scale(0.72);
+  }
+}
+.cs-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 4px;
+}
+.cs-acts .link {
+  align-self: center;
+}
+.cs-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.cs-split > .cs-col {
+  margin: 0;
+  width: 100%;
+}
+.cs-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (min-width: 900px) {
+  .cs-split {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: 40px;
+  }
+  .cs-side {
+    position: sticky;
+    top: 84px;
+  }
+}
+.cs-part {
+  transition: opacity 0.2s ease;
+}
+.cs-part h2 {
+  margin: 0;
+}
+.cs-part.off .cs-in {
+  opacity: 0.4;
+}
+.cs-part.off .cs-in textarea {
+  pointer-events: none;
+}
+.cs-keep {
+  flex: none;
+  min-height: 0;
+  padding: 4px 0;
+  font-size: 14px;
+}
+.cs-qs {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.cs-ph-cap {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+.cs-phone {
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 10px;
+  overflow: hidden;
+}
+.cs-ph-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.cs-ph-top .av {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.cs-ph-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 4px 6px;
+}
+.cs-ph-msg {
+  align-self: flex-start;
+  max-width: 88%;
+  background: var(--surface-2);
+  border-radius: 16px 16px 16px 4px;
+  padding: 8px 12px;
+}
+.cs-ph-msg small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.cs-ph-msg p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+.cs-ph-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  animation: csFade 0.25s ease;
+}
+.cs-ph-row .ic {
+  color: var(--ember-ink);
+  flex: none;
+}
+.cs-ph-row b {
+  display: block;
+  font-size: 13.5px;
+}
+.cs-ph-row small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cs-ph-hours {
+  margin: 2px 4px 0;
+}
+@keyframes csFade {
+  from {
+    opacity: 0;
+  }
+}
+.cs-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cs-days button {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+}
+.cs-days button[aria-pressed='true'],
+.chips[data-cs] .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.cs-fort {
+  margin: 0;
+  padding: 0 0 0 14px;
+  list-style: none;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cs-fort li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.cs-f {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cs-f > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cs-fort li::before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--ember);
+}
+.cs-fort b {
+  font-size: 14px;
+}
+.cs-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease;
+}
+.cs-choice:active {
+  transform: scale(0.99);
+}
+.cs-choice > .ic:first-child {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--ember-ink);
+}
+.cs-choice span {
+  flex: 1;
+  min-width: 0;
+}
+.cs-choice b {
+  display: block;
+  font-size: 16px;
+}
+.cs-choice small {
+  display: block;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.cs-choice.pri {
+  border-color: var(--ember);
+  box-shadow:
+    0 0 0 1px var(--ember) inset,
+    var(--shadow);
+}
+.cs-choice:disabled {
+  opacity: 0.6;
+}
+
+/* "Get set up" on the desk: a ring of Ember's own, one segment for each thing, lit as each is done */
+.cs-setup h2 {
+  margin: 0;
+}
+.cs-ring {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+.cs-ring circle {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.cs-ring circle.on {
+  stroke: var(--ember);
+}
+.cs-ring circle.just {
+  animation: csLight 0.6s ease;
+}
+@keyframes csLight {
+  from {
+    stroke: var(--line);
+  }
+}
+.cs-items {
+  display: flex;
+  flex-direction: column;
+}
+.cs-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.cs-item:first-child {
+  border-top: 0;
+}
+.cs-setup {
+  container-type: inline-size;
+}
+@container (min-width: 760px) {
+  .cs-items {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+  }
+  .cs-item:nth-child(2) {
+    border-top: 0;
+  }
+}
+.cs-item b {
+  display: block;
+  font-size: 14.5px;
+}
+.cs-item small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cs-item > .ic {
+  color: var(--muted);
+  flex: none;
+}
+.cs-tick {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.cs-item.done .cs-tick {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.cs-item.done .cs-tick .ic {
+  width: 14px;
+  height: 14px;
+}
+.cs-item.done b {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--line);
+}
+.cs-item.just .cs-tick {
+  animation: csPop 0.45s ease;
+}
+@keyframes csPop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+.cs-qr svg {
+  width: 180px;
+  height: 180px;
+  display: block;
+  margin: 4px auto;
+  background: #fff;
+  padding: 8px;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-body.in-r,
+  .cs-body.in-l,
+  .cs-making li,
+  .cs-making li::after,
+  .cs-ph-row,
+  .cs-ring circle.just,
+  .cs-item.just .cs-tick {
+    animation: none;
+  }
+  .cs-making li {
+    opacity: 1;
+  }
 }

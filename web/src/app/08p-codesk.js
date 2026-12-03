@@ -82,11 +82,13 @@ function coDashboard() {
     sv = coachingOn() ? coService() : null,
     stat = (v, l, tab) =>
       `<button class="stat" data-act="tab" data-tab="${tab}"><div class="num">${v}</div><span>${l}</span></button>`;
+  // what clients did; the coach's own diary is not shown on their work screen
   const ev = cs
+    .filter(c => c.kind !== 'me')
     .flatMap(c => (c.ev || []).map(e => ({ ...e, c })))
     .sort((a, b) => (a.d < b.d ? 1 : -1))
     .slice(0, 9);
-  return `${cdHead('Dashboard', niceDate(today()))}
+  return `${cdHead('Dashboard', niceDate(today()))}${cdSampleNote(cs)}${csSetupCard()}
   <div class="dash-stats">${stat(cs.filter(c => c.kind !== 'me').length, 'Clients', 'clients')}${stat(ad.length ? r0(ad.reduce((a, b) => a + b, 0) / ad.length) + '%' : 'n/a', 'Sessions done, 7 days', 'clients')}${stat(flagged.length, 'Need a look', 'clients')}${coachingOn() ? stat(due, 'Check-ins to answer', 'inbox') : ''}${stat(cdUnread(), 'Unread conversations', 'msgs')}${PAY.srv && PAY.srv.set_up ? `<button class="stat" data-act="payHome"><div class="num">${paying}</div><span>Paying by subscription</span></button>` : ''}</div>
   ${WK ? `<section class="card stack" style="border-color:var(--ember)"><div class="between"><b>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</b><span class="pill gold">In progress</span></div><div class="row" style="gap:10px"><button class="btn sm ember" data-act="wkResume">Resume</button></div></section>` : ''}
   <div class="dash">
@@ -105,8 +107,7 @@ function coDashboard() {
           : `<p class="empty">What your clients do shows here as it happens.</p>`
       }</section>
     </div>
-  </div>
-  ${cdSampleNote(cs)}`;
+  </div>`;
 }
 
 /* ---------- clients: a table, or a board ---------- */

@@ -48,6 +48,8 @@ export const MODULES = [
   'library.js',
   'mealplan.js',
   'ckweeks.js',
+  'coachstart.js',
+  'coachsetup.js',
   'widgets.js',
 ];
 

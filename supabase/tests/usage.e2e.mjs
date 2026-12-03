@@ -282,7 +282,10 @@ try {
     await closeSheets(pg);
     await pg.click("#chipYou");
     await pg.click('[data-act="modeGo"][data-m="coach"]');
-    await pg.waitForTimeout(800);
+    // the coach's first run opens the first time; this coach leaves it for later
+    await pg.waitForSelector('[data-act="coachSetupLater"]');
+    await pg.click('[data-act="coachSetupLater"]');
+    await pg.waitForTimeout(400);
     await closeSheets(pg);
     await pg.click('nav.tabs [data-tab="library"]');
     await pg.waitForSelector('#main [data-act="feedback"]');

@@ -331,7 +331,7 @@ A.fmSetGo = async () => {
   go.disabled = true;
   let ok = 0;
   for (const c of cs) if (await ckSetFor(c, f.kind, { title: f.title, qs: clone(f.qs) }, f.id, wd, every, send)) ok++;
-  if (f.kind === 'checkin' && ok) CO.ckSend = send;
+  if (f.kind === 'checkin' && ok) CO.ckSend = { ...send, wd: (CO.ckSend || {}).wd };
   saveCO();
   closeSheet();
   FMV.sel.clear();

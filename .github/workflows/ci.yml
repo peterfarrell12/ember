@@ -30,6 +30,7 @@ jobs:
           npm run test:scanner
           npm run test:voice
           npm run test:onboarding
+          npm run test:coachstart
           npm run test:health
           npm run test:mine
           npm run test:nutrition

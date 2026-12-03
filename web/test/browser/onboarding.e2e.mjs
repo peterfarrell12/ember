@@ -456,13 +456,23 @@ try {
       const p = await ctx.newPage();
       p.on('pageerror', e => errs.push(String(e)));
       await p.goto(APP.replace('#today', '#coach-start'));
-      await p.waitForSelector('#hcCard');
-      await born(p, '03', '03', '1990');
+      // a coach agrees to the coach terms, not the everyday health screen, then the coach's first run opens
+      await p.waitForSelector('#csAcct');
+      await p.fill('#hcD', '03');
+      await p.fill('#hcM', '03');
+      await p.fill('#hcY', '1990');
+      await p.click('#csTerms');
+      await p.click('#csAcctGo');
+      await p.waitForSelector('#csRun');
+      await p.click('[data-act="coachSetupLater"]');
       await p.waitForFunction(() => /Clients/.test(document.querySelector('nav.tabs').innerText));
       assert.equal(await p.$('#tgBody'), null, 'no targets sheet for a coach');
       assert.match(await text(p, '#main'), /Sample/, 'the demo clients are marked');
       assert.equal((await stored(p, 'profile')).tgSkip, true);
       await p.click('[data-act="modeBack"]');
+      // their own diary asks about their health information first
+      await p.waitForSelector('#hcCard');
+      await born(p, '03', '03', '1990');
       await p.waitForSelector('.hero2');
       assert.match(await text(p, '#main'), /Set your own targets/);
       await p.click('.next [data-act="openTargets"]');
