@@ -34,9 +34,9 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
-const open = async ({ width = 390, guided = true } = {}) => {
+const open = async ({ width = 390, guided = true, seeds = ['seed.js'] } = {}) => {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
-  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  for (const f of [...seeds, 'mock.js']) await ctx.addInitScript({ path: proto + f });
   await ctx.addInitScript(g => {
     localStorage.setItem('ember:device-only', '1');
     if (g) localStorage.setItem('ember:guided', '1');
@@ -387,6 +387,53 @@ try {
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForSelector('nav.tabs .fab');
     assert.equal(await p.evaluate(() => document.body.classList.contains('mew')), false);
+    await p.context().close();
+  });
+
+  await step('search leads with what was had before, and an amount typed in front sets how much', async () => {
+    // seed3 is a diary with foods logged many times
+    const p = await open({ seeds: ['seed.js', 'seed3.js'] });
+    await p.click('nav.tabs .fab');
+    await p.waitForSelector('#q');
+    const rows = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll('#addList .grp, #addList .frow')].map(x =>
+          x.classList.contains('grp')
+            ? '# ' + x.textContent
+            : x.querySelector('.n').textContent + ' | ' + x.querySelector('.ell').textContent,
+        ),
+      );
+    await p.fill('#q', 'chick');
+    await p.waitForSelector('#addHad');
+    let r = await rows();
+    assert.equal(r[0], '# Had before');
+    assert.match(r[1], /^Chicken breast, grilled \| .*\d+ times$/, r[1]);
+    assert.equal(r.filter(x => x.startsWith('Chicken breast, grilled |')).length, 1, 'not listed a second time below');
+    // grams typed in front replace the usual amount, on the food had before too
+    await p.fill('#q', '200g chicken breast');
+    await p.waitForFunction(() => /200 g/.test(document.querySelector('#addList .frow .ell')?.textContent || ''));
+    r = await rows();
+    assert.match(r[1], /^Chicken breast, grilled \| 200 g/, r[1]);
+    // a count is that many of the everyday portion
+    await p.fill('#q', '2 eggs');
+    await p.waitForFunction(() => /^Egg/.test(document.querySelector('#addList .frow .n')?.textContent || ''));
+    r = (await rows()).filter(x => x[0] !== '#');
+    assert.match(r[0], /^Egg, boiled \| 2 × 1 medium egg · 100 g$/, r[0]);
+    // a product whose name starts with a number is searched as typed
+    await p.fill('#q', '7 up');
+    await p.waitForFunction(() => /7 ?up/i.test(document.querySelector('#addList .frow .n')?.textContent || ''));
+    assert.ok(!(await rows()).some(x => /7 × /.test(x)));
+    // the plus logs the amount typed
+    await p.fill('#q', '3 eggs');
+    await p.waitForFunction(() => /3 × /.test(document.querySelector('#addList .frow .ell')?.textContent || ''));
+    await p.click('#addList .frow .qadd');
+    await p.click('[data-act="closeSheet"]').catch(() => {});
+    await award(p);
+    await p.waitForFunction(() => /Egg, boiled/.test(document.body.innerText));
+    assert.match(
+      await p.evaluate(() => document.querySelector('#main, main, body').innerText.replace(/\s+/g, ' ')),
+      /Egg, boiled.{0,40}150 g/,
+    );
     await p.context().close();
   });
 

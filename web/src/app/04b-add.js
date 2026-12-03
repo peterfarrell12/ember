@@ -85,7 +85,44 @@ function addLeft() {
   const l = leftNow();
   el.textContent = fmt(l.k) + ' kcal left';
 }
+/* "2 eggs", "200g chicken breast", "1.5 kg of potatoes": an amount typed in front of a food. A count is at most
+   20; anything weighed is turned into grams or millilitres. Null when the words do not start with an amount. */
+function typedAmount(q) {
+  const m = q.trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)?\s+(?:of\s+)?(\S.+)$/i);
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.')),
+    unit = (m[2] || '').toLowerCase();
+  if (!(n > 0) || (unit ? n > 5000 : n > 20)) return null;
+  return { n: unit === 'kg' || unit === 'l' ? n * 1000 : n, weighed: !!unit, rest: m[3].trim() };
+}
+/* A food set to open at the amount typed: grams as typed, or that many of its everyday portion ("2" of "1 egg").
+   A food with no portion to count is left at its usual amount. */
+function withAmount(food, amt) {
+  const units = unitsFor(food);
+  if (amt.weighed) {
+    const b = units.find(u => u.base);
+    return b ? { ...food, lu: b.short, lq: amt.n, ls: 1 } : food;
+  }
+  let d = units[defUnit(units).ui];
+  // "2" of "2 slices" would be four: count in a portion of one, or leave the food as it is
+  if (!d || d.base || d.alt || !/^1 /.test(d.short)) d = units.find(u => !u.base && !u.alt && /^1 /.test(u.short));
+  return d ? { ...food, lu: d.short, lq: 1, ls: amt.n } : food;
+}
+/* Foods this person has logged before that match the words typed, the ones had most often first. */
+function searchHistory(q, max = 4) {
+  const toks = tokens(q),
+    raw = norm(q).trim();
+  if (!toks.length) return [];
+  return P.rec
+    .map(r => ({ r, s: scoreName(norm(r.n + ' ' + (r.b || '')), toks, raw) }))
+    .filter(x => x.s >= 0 && (x.r.ct || 0) > 0)
+    .map(x => ({ r: x.r, s: x.s + Math.min(x.r.ct, 20) * 3 }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, max)
+    .map(x => x.r);
+}
 function foodRow(food, note) {
+  if (ADD.amt) food = withAmount(food, ADD.amt);
   const i = ADD.rows.push(food) - 1,
     a = defAmount(food),
     k = portion(food, a.g).k;
@@ -107,13 +144,28 @@ function renderAddList() {
   if (!box || !ADD) return;
   const q = ADD.q.trim();
   ADD.rows = [];
+  ADD.amt = null;
   $('#qx').classList.toggle('hide', !q);
   const tiles = $('#addTiles');
   if (tiles) tiles.classList.toggle('hide', !!q);
   if (q.length >= 2) {
     // an ingredient for a recipe is weighed before cooking, so its raw form leads there
     const so = { rawFirst: !!ADD.raw };
-    let r = searchAll(q, ADD.more ? 40 : 14, so);
+    /* An amount in front ("2 eggs", "200g chicken breast") is taken off the words and set on each row, so the plus
+       logs that much. Only when what is left is one of the person's own foods or an everyday ingredient: "7 up"
+       and "3 bean salad" are searched as typed. */
+    const amt = typedAmount(q);
+    let r = null,
+      words = q;
+    if (amt && amt.rest.length >= 2) {
+      const r2 = searchAll(amt.rest, ADD.more ? 40 : 14, so);
+      if (r2.mine.length || (r2.gen[0] && r2.gen[0].food.core != null)) {
+        r = r2;
+        words = amt.rest;
+        ADD.amt = amt;
+      }
+    }
+    if (!r) r = searchAll(q, ADD.more ? 40 : 14, so);
     // "a pint of guinness", "mug of tea", "2 slices of toast": when the words as typed find nothing, look for the food itself
     if (!r.mine.length && !r.gen.length && !r.br.length) {
       const bare = q
@@ -133,6 +185,14 @@ function renderAddList() {
       !ADD.pick && mealLike(q)
         ? `<button class="say slim" data-act="sayQ"><span class="say-i">${ic('spark')}</span><span class="grow"><b>Work this out as a meal</b><small>Splits "${esc(q.length > 44 ? q.slice(0, 42) + '…' : q)}" into foods and amounts</small></span>${ic('chev-r')}</button>`
         : '';
+    // what they have logged before comes first, at the amount they had last time, and is not listed again below
+    const had = guided() && !ADD.raw ? searchHistory(words) : [];
+    if (had.length) {
+      const k = f => (f.n + '|' + (f.b || '')).toLowerCase(),
+        seen = new Set(had.map(k));
+      for (const g of ['mine', 'gen', 'br']) r[g] = r[g].filter(x => !seen.has(k(x.food)));
+      h += `<div class="grp" id="addHad">Had before</div><div class="list">${had.map(x => foodRow(resolveRecent(x), x.ct > 1 ? x.ct + ' times' : '')).join('')}</div>`;
+    }
     if (r.mine.length)
       h += `<div class="grp">Yours</div><div class="list">${r.mine.map(x => foodRow(x.food)).join('')}</div>`;
     if (r.gen.length)
@@ -140,7 +200,7 @@ function renderAddList() {
     if (r.br.length)
       h += `<div class="grp">Branded products</div><div class="list">${r.br.map(x => foodRow(x.food)).join('')}</div>`;
     const loading = DB.st.gen === 'loading' || DB.st.br === 'loading' || DB.st.more === 'loading';
-    const found = !!(r.mine.length || r.gen.length || r.br.length);
+    const found = !!(had.length || r.mine.length || r.gen.length || r.br.length);
     if (!found) h = '';
     if (!h && loading) h = `<div class="busy"><div class="spinner"></div>Loading the food database</div>`;
     else if (!h && ask)
