@@ -122,7 +122,12 @@ function bellItems() {
   BELL.items = bellSort(out, tk);
   return BELL.items;
 }
-const bellCount = () => bellUnread(bellItems(), (CO.bell || {}).seen).length;
+// Sample clients' items are listed, marked Sample, but never counted: a new coach starts at nought
+const bellCount = () =>
+  bellUnread(
+    bellItems().filter(i => !(i.c && i.c.kind === 'sample')),
+    (CO.bell || {}).seen,
+  ).length;
 
 /* the bell in the header: shown in the coach view with an account, with the count */
 function bellChip() {

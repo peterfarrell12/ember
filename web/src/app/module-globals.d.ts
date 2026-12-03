@@ -36,6 +36,8 @@ import * as m33 from './calplan.js';
 import * as m34 from './library.js';
 import * as m35 from './mealplan.js';
 import * as m36 from './ckweeks.js';
+import * as m37 from './coachstart.js';
+import * as m38 from './coachsetup.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -396,4 +398,24 @@ declare global {
   const ckHoursWords: typeof m36.ckHoursWords;
   const formQsKey: typeof m36.formQsKey;
   const formHolders: typeof m36.formHolders;
+  const COACH_STEPS: typeof m37.COACH_STEPS;
+  const coachFurthest: typeof m37.coachFurthest;
+  const COACH_SIZES: typeof m37.COACH_SIZES;
+  const COACH_FROM: typeof m37.COACH_FROM;
+  const WEEKDAYS: typeof m37.WEEKDAYS;
+  const suggestTier: typeof m37.suggestTier;
+  const aboutClean: typeof m37.aboutClean;
+  const readAbout: typeof m37.readAbout;
+  const inviteMessage: typeof m37.inviteMessage;
+  const setupItems: typeof m37.setupItems;
+  const firstFortnight: typeof m37.firstFortnight;
+  const slotPattern: typeof m37.slotPattern;
+  const SLUG_RESERVED: typeof m37.SLUG_RESERVED;
+  const slugOk: typeof m37.slugOk;
+  const slugFrom: typeof m37.slugFrom;
+  const LEAD_FROM: typeof m37.LEAD_FROM;
+  const leadFrom: typeof m37.leadFrom;
+  const leadSources: typeof m37.leadSources;
+  const qrSvg: typeof m37.qrSvg;
+  const coachSetupCheck: typeof m38.coachSetupCheck;
 }

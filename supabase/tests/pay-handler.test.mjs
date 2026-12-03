@@ -37,7 +37,7 @@ const ON_SALE = [
   PRICE("price_pro", "ember_coach_pro_month", 9900, "exclusive"),
   PRICE("price_unlimited", "ember_coach_unlimited_month", 29900, "exclusive"),
 ];
-function setup({ set = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false } = {}) {
+function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false } = {}) {
   const t = {
     accounts: new Map(), // coach id -> row
     offers: new Map([
@@ -60,7 +60,7 @@ function setup({ set = true, prices = {}, feePercent = 0, foundingCoupon = "", f
   const copy = (x) => (x ? { ...x } : null);
   const h = createHandler({
     secretKey: set ? KEY : "",
-    hookSecrets: [HOOK, HOOK_CONNECT],
+    hookSecrets: [HOOK, connect ? HOOK_CONNECT : ""],
     selfUrl: SELF,
     appUrls: [APP, "http://localhost:8765/"],
     prices,
@@ -192,12 +192,23 @@ test("Stripe's form fields, and reading a subscription from an older or a newer 
   assert.equal(invoiceSub({}), "");
 });
 
+test("with Connect left off, coaches cannot start taking payments from clients, and the app is told so", async () => {
+  const { h, t } = setup({ connect: false });
+  const acc = (await post(h, "coach-token", { action: "account" })).body;
+  assert.equal(acc.set_up, true);
+  assert.equal(acc.connect, false);
+  const r = await post(h, "coach-token", { action: "connect", back: APP });
+  assert.equal(r.status, 503);
+  assert.equal(r.body.error.code, "connect_off");
+  assert.equal(t.calls.length, 0, "Stripe is never asked to make an account");
+});
+
 test("nothing works without being signed in to Ember, and nothing is on sale until Stripe is set up", async () => {
   const { h } = setup();
   for (const action of ["account", "connect", "request", "stop", "leaving", "plans", "subscribe"])
     assert.equal((await post(h, "", { action })).status, 401);
   const off = setup({ set: false });
-  assert.deepEqual((await post(off.h, "coach-token", { action: "account" })).body, { set_up: false, connected: false, ready: false, submitted: false, fee: 0 });
+  assert.deepEqual((await post(off.h, "coach-token", { action: "account" })).body, { set_up: false, connect: false, connected: false, ready: false, submitted: false, fee: 0 });
   assert.equal((await post(off.h, "coach-token", { action: "connect" })).body.error.code, "not_set_up");
   assert.equal((await post(off.h, "coach-token", { action: "subscribe", product: "coach" })).body.error.code, "not_set_up");
   assert.equal((await off.notice(ev("account.updated", { id: "acct_1" }))).status, 400);
@@ -230,7 +241,7 @@ test("a coach connects a Stripe account of their own: they pay Stripe's fees, St
   // back from Stripe's form: the app asks, and Ember asks Stripe
   assert.equal((await post(h, "coach-token", { action: "account" })).body.ready, false);
   Object.assign(t.stripe.accounts.acct_1, { charges_enabled: true, details_submitted: true });
-  assert.deepEqual((await post(h, "coach-token", { action: "account" })).body, { set_up: true, connected: true, ready: true, submitted: true, fee: 0 });
+  assert.deepEqual((await post(h, "coach-token", { action: "account" })).body, { set_up: true, connect: true, connected: true, ready: true, submitted: true, fee: 0 });
   assert.equal(t.accounts.get(COACH).ready, true);
   // someone else has none
   assert.equal((await post(h, "other-token", { action: "account" })).body.connected, false);

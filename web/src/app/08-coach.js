@@ -430,6 +430,14 @@ const kindPill = c =>
 
 /* ---------- mode switch ---------- */
 A.modeToggle = () => {
+  // a coach who agreed only to the coach terms is asked about their own health information before their diary
+  if (P.mode === 'coach' && guided() && !DEMO && !consentOf(CONSENT).health) {
+    P.mode = 'me';
+    saveProfile();
+    closeAll();
+    document.body.classList.add('gate');
+    return consentDraw();
+  }
   P.mode = P.mode === 'coach' ? 'me' : 'coach';
   if (P.mode === 'coach' && needSeed()) seedSamples();
   saveProfile();
@@ -538,6 +546,7 @@ function coClients() {
   };
   const tc = trustChecks(coachProfile());
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Clients</h2><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></div>
+  ${csSetupCard()}
   ${WK ? `<section class="card stack" style="border-color:var(--ember)"><div class="between"><b>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</b><span class="pill gold">In progress</span></div><div class="two"><button class="btn sm ember" data-act="wkResume">Resume</button><button class="btn sm ghost" data-act="wkDiscard">Discard</button></div></section>` : ''}
   <div class="two">${coachingOn() ? `<button class="act" data-act="cgPage">${ic('flag')}<span>Your page<small>${CG.page ? 'Your link ends #c=' + esc(CG.page.slug) : 'A link people can apply from'}</small></span></button>` : `<button class="act" data-act="coProfile">${ic('shield')}<span>Your profile<small>${tc.filter(t => t[1]).length} of ${tc.length} trust checks</small></span></button>`}${FEATURES.community ? `<button class="act" data-act="catalogue">${ic('search')}<span>Coach catalogue<small>How clients find you</small></span></button>` : `<button class="act" data-act="cgInvite">${ic('link')}<span>Invite a client<small>They choose what you see</small></span></button>`}</div>${cgInvitesCard()}${coBriefCard()}${coQueueCard(6)}
   <div class="grid3"><div class="stat"><div class="num">${cs.length}</div><span>Clients</span></div><div class="stat"><div class="num">${ad.length ? r0(ad.reduce((a, b) => a + b, 0) / ad.length) + '%' : 'n/a'}</div><span>Sessions done</span></div><div class="stat"><div class="num">${flagged.length}</div><span>Need a look</span></div></div>
