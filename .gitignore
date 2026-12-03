@@ -22,3 +22,4 @@ supabase/.temp
 web/dist-local/
 web/dist-pkg/
 web/dist-mp/
+web/dist-seed/
