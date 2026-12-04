@@ -172,12 +172,12 @@ try {
       /Nutrition \| (On target|Over|Under|Logging) \| [\d,]+ kcal a day of [\d,]+ \| \d of 7 days logged · \d+ g protein of \d+/,
     );
     assert.match(areas, /Training \| \d+% done \| \d of \d sessions in 7 days/);
-    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in a month \| [\d.]+ kg/);
+    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in \d+ days \| [\d.]+ kg/);
     assert.match(areas, /Wellness \| Recovery \d+ \| \dh \d\d sleep a night/);
     assert.match(areas, /Check-in \| To answer \| 3 so far/);
     assert.match(
-      await text(pg, '#ovAbout'),
-      /About Conor \| Sample \| Working towards \| Back playing after a hamstring strain \| With you \| \d+ weeks \| Programme[\s\S]*Rehab \| Hamstring/,
+      await text(pg, '#chPlan'), // everything set for them, in one card (08vq-clienthub.js)
+      /Conor's plan \| Sample \| Targets \|[\s\S]*Programme[\s\S]*Rehab \| Hamstring[\s\S]*Working towards back playing after a hamstring strain, with you \d+ weeks/,
     );
     await shot(pg, 'desk-overview');
     // an area opens its section
@@ -429,7 +429,7 @@ try {
       return c ? c.dataset.drop : '';
     }, from);
     assert.ok(free, 'a free day ahead to drop on');
-    await pg.dragAndDrop(`#cvCal .cal-c [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
+    await pg.dragAndDrop(`#cvCal .cal-c:not(.out) [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
     await pg.waitForSelector('.toast:has-text("Moved."), .toast:has-text("already trains")');
     await shot(pg, 'desk-calendar-move');
   });

@@ -644,6 +644,7 @@ nativeStart({
     if (strava) return void svBack(strava);
     const pay = payResult(url); // back from one of Stripe's pages
     if (pay) return void payBack(pay);
+    if (isShareLink(url)) return void rsNative(); // something was shared to Ember from another app
     const widget = widgetLink(url); // a tap on a widget
     if (widget) return void wgGo(widget);
     const ok = await signInFromLink(url);

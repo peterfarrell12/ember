@@ -979,7 +979,7 @@ const asItems = raw =>
 async function aiParseText(text) {
   return AI.sample.json(['parse_text', { text: text.slice(0, 2000) }], { modelTier: 'default', cache: false });
 }
-async function aiParsePhoto(files, note) {
+async function aiParsePhoto(files, note, scale) {
   const imgs = await prepImages(files);
   return asItems(
     await AI.sample.json(
@@ -990,9 +990,10 @@ async function aiParsePhoto(files, note) {
             files.length > 1
               ? 'These photos show one meal or product from different angles'
               : 'This photo shows a meal or a food product',
-          note: note
-            ? ' The person adds: "' + note.slice(0, 400) + '". Treat that as fact about amounts and ingredients.'
-            : '',
+          note:
+            (note
+              ? ' The person adds: "' + note.slice(0, 400) + '". Treat that as fact about amounts and ingredients.'
+              : '') + (scale || ''),
         },
       ],
       { images: imgs, modelTier: 'default', cache: false },
