@@ -2060,6 +2060,7 @@ async function boot() {
     TR = { ...defaultTR(), ...(tr || {}) };
     ps.forEach(p => (S.progs[p.id] = p));
     await loadCO();
+    await cyLoad(); // her cycle record, a document of its own (08wl-cycle.js)
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {
@@ -2085,6 +2086,7 @@ async function boot() {
   usageOpen();
   usageForgetPending();
   if (P.onboarded) usageAsk();
+  cyOffer();
   if (Store.durable && !errorsWired) {
     // unexpected errors go to the project's own database, stripped of anything that could be diary content (errors.js)
     errorsWired = true;

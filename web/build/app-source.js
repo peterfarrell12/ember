@@ -52,6 +52,7 @@ export const MODULES = [
   'coachstart.js',
   'coachsetup.js',
   'widgets.js',
+  'cycle.js',
 ];
 
 export const numbered = dir =>

@@ -1,0 +1,441 @@
+// @ts-check
+/* Cycle tracking: the rules, worked out on the device from the dates a person logs.
+
+   The record is one document of its own (Store 'meta', 'cycle'), apart from the profile and the days, so that
+   nothing which reads those (what a coach is sent, what Ember AI is told, the phone's widgets, usage counts)
+   can pick it up by accident:
+     on    tracking is switched on
+     at    when the person agreed to Ember keeping it; cv the version of the wording they agreed to
+     kind  'reg' regular, 'irr' irregular, 'hc' on hormonal contraception, 'none' no periods at the moment.
+           Only 'reg' gets predictions and named parts of the cycle.
+     len   the cycle length the person gave at set-up, 0 for "not sure"
+     ps    the periods, each { s, e, x }: first day, last day ('' while it is still going), x when the last
+           day was assumed by Ember and not given by the person
+     d     what was logged on a day: { f: flow 1 to 3, s: [symptom keys], n: a note }
+     ask   the day "Not yet" was last answered, so the question is not asked twice in a day
+
+   Everything here is an estimate from a calendar, general guidance and never a diagnosis. It names no fertile
+   window and no ovulation day: it is not for contraception or for planning a pregnancy. */
+
+const KEY = /^\d{4}-\d{2}-\d{2}$/;
+const utc = key => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
+/** A date key moved by n days. @param {string} key @param {number} n */
+export const cyAdd = (key, n) => new Date(utc(key) + n * 864e5).toISOString().slice(0, 10);
+/** Days from a to b. @param {string} a @param {string} b */
+export const cyDiff = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+
+export const CY_CONSENT_V = 1;
+export const CY_KINDS = /** @type {const} */ ([
+  ['reg', 'Regular'],
+  ['irr', 'Irregular'],
+  ['hc', 'On hormonal contraception'],
+  ['none', 'No periods at the moment'],
+]);
+export const CY_FLOWS = /** @type {const} */ ([
+  [1, 'Light'],
+  [2, 'Medium'],
+  [3, 'Heavy'],
+]);
+export const CY_SYMPTOMS = /** @type {const} */ ([
+  ['cr', 'Cramps'],
+  ['bl', 'Bloating'],
+  ['hd', 'Headache'],
+  ['tb', 'Tender breasts'],
+  ['le', 'Low energy'],
+  ['cv', 'Cravings'],
+  ['ps', 'Poor sleep'],
+  ['lm', 'Low mood'],
+]);
+/** The parts of a cycle: the plain name, then the medical one for the small print. */
+export const CY_PARTS = {
+  period: ['Period', 'Menstrual phase'],
+  after: ['After your period', 'Follicular phase'],
+  mid: ['Mid-cycle', 'Ovulatory phase'],
+  before: ['Before your period', 'Luteal phase'],
+  due: ['Period expected', ''],
+};
+/** A cycle shorter or longer than this is taken as a gap in the logging, and left out of the sums. */
+export const CY_MIN = 15;
+export const CY_MAX = 60;
+/** A period still going is shown as going for this many days at most; after that Ember assumes it ended. */
+export const CY_OPEN_MAX = 10;
+const DEF_LEN = 28;
+const DEF_PLEN = 5;
+/** How many days before a period are shaded on the weight chart. */
+export const CY_PRE = 5;
+
+const SYM = new Set(CY_SYMPTOMS.map(s => s[0]));
+const isKey = k => typeof k === 'string' && KEY.test(k) && !Number.isNaN(utc(k));
+const median = xs => {
+  const s = xs.slice().sort((a, b) => a - b),
+    m = s.length >> 1;
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+};
+
+/** A record with nothing in it, switched off. */
+export const emptyCycle = () => ({ v: 1, on: false, at: '', cv: 0, kind: 'reg', len: 0, ps: [], d: {}, ask: '' });
+
+/**
+ * A record made safe to use: only the known fields, dates that are dates, periods in order and not overlapping.
+ * @param {any} c
+ */
+export function cleanCycle(c) {
+  const o = emptyCycle();
+  if (!c || typeof c !== 'object') return o;
+  o.on = !!c.on;
+  o.at = typeof c.at === 'string' ? c.at.slice(0, 30) : '';
+  o.cv = +c.cv || 0;
+  o.kind = CY_KINDS.some(k => k[0] === c.kind) ? c.kind : 'reg';
+  const len = Math.round(+c.len || 0);
+  o.len = len >= 21 && len <= 45 ? len : 0;
+  o.ask = isKey(c.ask) ? c.ask : '';
+  const ps = (Array.isArray(c.ps) ? c.ps : [])
+    .filter(p => p && isKey(p.s))
+    .map(p => {
+      const e = isKey(p.e) && p.e >= p.s ? (cyDiff(p.s, p.e) > 13 ? cyAdd(p.s, 13) : p.e) : '';
+      return /** @type {{ s: string, e: string, x?: number }} */ (e && p.x ? { s: p.s, e, x: 1 } : { s: p.s, e });
+    })
+    .sort((a, b) => (a.s < b.s ? -1 : 1));
+  for (const p of ps) {
+    const last = o.ps[o.ps.length - 1];
+    // a period that starts inside the one before, or the day after it, is the same period
+    const same = last && (last.e === '' ? cyDiff(last.s, p.s) < CY_OPEN_MAX : p.s <= cyAdd(last.e, 1));
+    if (same) {
+      if (last.e === '' || p.e === '') {
+        last.e = '';
+        delete last.x;
+      } else if (p.e > last.e) {
+        last.e = p.e;
+        if (p.x) last.x = 1;
+        else delete last.x;
+      }
+      continue;
+    }
+    o.ps.push(p);
+  }
+  // only the newest period can be still going
+  o.ps.forEach((p, i) => {
+    if (p.e === '' && i < o.ps.length - 1) {
+      p.e = cyAdd(p.s, Math.min(DEF_PLEN - 1, Math.max(0, cyDiff(p.s, o.ps[i + 1].s) - 2)));
+      p.x = 1;
+    }
+  });
+  if (c.d && typeof c.d === 'object')
+    for (const [k, v] of Object.entries(c.d)) {
+      if (!isKey(k) || !v || typeof v !== 'object') continue;
+      const day = cleanDay(v);
+      if (day) o.d[k] = day;
+    }
+  return o;
+}
+/** One day's log, or null when there is nothing in it. @param {any} v */
+function cleanDay(v) {
+  /** @type {{ f?: number, s?: string[], n?: string }} */
+  const day = {};
+  const f = Math.round(+v.f || 0);
+  if (f >= 1 && f <= 3) day.f = f;
+  const s = [...new Set((Array.isArray(v.s) ? v.s : []).filter(x => SYM.has(x)))];
+  if (s.length) day.s = s;
+  const n = typeof v.n === 'string' ? v.n.trim().slice(0, 200) : '';
+  if (n) day.n = n;
+  return day.f || day.s || day.n ? day : null;
+}
+
+/** How long her periods usually last: the middle of those she gave both ends of, else five days. @param {any} c */
+export function periodLen(c) {
+  const ls = (c.ps || []).filter(p => p.e && !p.x).map(p => cyDiff(p.s, p.e) + 1);
+  return ls.length ? median(ls.slice(-6)) : DEF_PLEN;
+}
+
+/**
+ * The periods with each one's last day settled: one still going runs to today for up to CY_OPEN_MAX days,
+ * and past that is taken to have lasted the usual length.
+ * @param {any} c @param {string} today
+ * @returns {{ s: string, e: string, open: boolean, x: boolean }[]}
+ */
+export function periods(c, today) {
+  const plen = periodLen(c);
+  return (c.ps || [])
+    .filter(p => p.s <= today)
+    .map(p => {
+      if (p.e) return { s: p.s, e: p.e, open: false, x: !!p.x };
+      const going = cyDiff(p.s, today) < CY_OPEN_MAX;
+      return { s: p.s, e: going ? today : cyAdd(p.s, plen - 1), open: going, x: !going };
+    });
+}
+
+/** The lengths of the cycles between one period's first day and the next, oldest first, gaps left out. @param {any} c */
+export function cycleLens(c) {
+  const ps = c.ps || [],
+    out = [];
+  for (let i = 1; i < ps.length; i++) {
+    const n = cyDiff(ps[i - 1].s, ps[i].s);
+    if (n >= CY_MIN && n <= CY_MAX) out.push(n);
+  }
+  return out;
+}
+
+/**
+ * What her cycle is usually like, from the last six cycles logged: typ the middle length, lo and hi the
+ * shortest and longest of them, n how many cycles that is based on. With none logged yet it is what she said
+ * at set-up, or 28 days.
+ * @param {any} c
+ */
+export function cycleStats(c) {
+  const ls = cycleLens(c).slice(-6);
+  if (!ls.length) {
+    const typ = c.len || DEF_LEN;
+    return { n: 0, typ, lo: typ, hi: typ, plen: periodLen(c) };
+  }
+  return { n: ls.length, typ: median(ls), lo: Math.min(...ls), hi: Math.max(...ls), plen: periodLen(c) };
+}
+
+/**
+ * When the next period is expected, for regular cycles only: on the likeliest day, from and to the span when
+ * her cycles vary (the same day as `on` until two cycles are logged), late the days past the end of the span.
+ * @param {any} c @param {string} today
+ * @returns {{ on: string, from: string, to: string, n: number, late: number } | null}
+ */
+export function nextPeriod(c, today) {
+  if (!c || c.kind !== 'reg') return null;
+  const ps = periods(c, today);
+  if (!ps.length) return null;
+  const last = ps[ps.length - 1],
+    st = cycleStats(c);
+  if (cyDiff(last.s, today) > CY_MAX) return null; // too long ago to say anything from
+  const on = cyAdd(last.s, st.typ),
+    vary = st.n >= 2 && st.hi - st.lo >= 2,
+    from = vary ? cyAdd(last.s, st.lo) : on,
+    to = vary ? cyAdd(last.s, st.hi) : on;
+  return { on, from, to, n: st.n, late: Math.max(0, cyDiff(to, today)) };
+}
+
+/**
+ * The days ahead a period is expected on, for the calendar: the next three cycles, each the usual length of
+ * a period. Nothing once the next one is late, because the days after it cannot be placed.
+ * @param {any} c @param {string} today
+ * @returns {Set<string>}
+ */
+export function expectedDays(c, today) {
+  const out = new Set(),
+    np = nextPeriod(c, today);
+  if (!np || np.late > 0) return out;
+  const st = cycleStats(c),
+    ps = periods(c, today),
+    last = ps[ps.length - 1].s;
+  for (let k = 1; k <= 3; k++)
+    for (let i = 0; i < st.plen; i++) {
+      const day = cyAdd(last, k * st.typ + i);
+      if (day > today) out.add(day);
+    }
+  return out;
+}
+
+/**
+ * Where a day (today or earlier) falls:
+ *   p     a period day, pd which day of the period
+ *   cd    the day of the cycle, counted from the first day of the last period
+ *   part  for regular cycles, the part of the cycle: 'period', 'after', 'mid', 'before', or 'due' once the
+ *         expected length has passed with no period logged
+ *   est   the part rests on an estimate (the cycle is not over yet, so its length is the usual one)
+ * @param {any} c @param {string} date @param {string} today
+ * @returns {{ p: boolean, pd: number, cd: number, part: string, est: boolean }}
+ */
+export function dayInfo(c, date, today) {
+  const none = { p: false, pd: 0, cd: 0, part: '', est: false };
+  if (!c || date > today) return none;
+  const ps = periods(c, today);
+  let i = -1;
+  for (let j = 0; j < ps.length; j++) if (ps[j].s <= date) i = j;
+  if (i < 0) return none;
+  const cur = ps[i],
+    cd = cyDiff(cur.s, date) + 1,
+    p = date <= cur.e,
+    pd = p ? cd : 0;
+  if (cd > CY_MAX) return none;
+  if (c.kind !== 'reg') return { p, pd, cd, part: p ? 'period' : '', est: false };
+  const next = ps[i + 1],
+    real = next ? cyDiff(cur.s, next.s) : 0,
+    known = real >= CY_MIN && real <= CY_MAX,
+    len = known ? real : cycleStats(c).typ;
+  let part;
+  if (p) part = 'period';
+  else if (cd > len) part = 'due';
+  else {
+    const mid = len - 14; // the middle of the cycle sits about two weeks before the next period
+    part = cd < mid - 2 ? 'after' : cd <= mid + 2 ? 'mid' : 'before';
+  }
+  return { p, pd, cd, part, est: !known && !p };
+}
+
+/**
+ * The few words beside the date: "Period, day 2", "Day 22 · Before your period", "Period expected".
+ * Empty when there is nothing to say (no period logged yet, or a kind with no predictions outside a period).
+ * @param {any} c @param {string} date @param {string} today
+ */
+export function cycleWords(c, date, today) {
+  if (!c) return '';
+  if (date > today) return expectedDays(c, today).has(date) ? 'Period expected' : '';
+  const d = dayInfo(c, date, today);
+  if (d.p) return 'Period, day ' + d.pd;
+  if (!d.cd) return '';
+  if (c.kind === 'reg') return 'Day ' + d.cd + ' · ' + CY_PARTS[d.part][0];
+  return c.kind === 'irr' ? 'Cycle day ' + d.cd : '';
+}
+
+/**
+ * What to ask today, if anything: 'start' on the days a period is expected (regular cycles, from the first
+ * day of the span to a week past its end), 'end' once a period still going has passed its usual length.
+ * Not asked again on a day she answered "Not yet".
+ * @param {any} c @param {string} today
+ * @returns {'start' | 'end' | ''}
+ */
+export function dueAsk(c, today) {
+  if (!c || !c.on || c.ask === today) return '';
+  const ps = periods(c, today),
+    last = ps[ps.length - 1];
+  if (last && last.open) return cyDiff(last.s, today) + 1 > periodLen(c) ? 'end' : '';
+  const np = nextPeriod(c, today);
+  return np && today >= np.from && np.late <= 7 ? 'start' : '';
+}
+
+/**
+ * A period started on a day. A day inside or beside a period already there changes nothing or moves its first
+ * day; a start today or in the last few days is still going; an older one is given the usual length.
+ * @param {any} c @param {string} date @param {string} today
+ */
+export function startPeriod(c, date, today) {
+  if (!isKey(date) || date > today) return c;
+  const plen = periodLen(c),
+    ps = (c.ps || []).map(p => ({ ...p }));
+  if (ps.some(p => p.s <= date && (p.e === '' ? cyDiff(p.s, date) < CY_OPEN_MAX : date <= p.e))) return c;
+  // the one still going is settled first, so two are never open
+  for (const p of ps)
+    if (p.e === '' && p.s < date) {
+      p.e = cyAdd(p.s, Math.max(0, Math.min(plen - 1, cyDiff(p.s, date) - 2)));
+      p.x = 1;
+    }
+  const soon = ps.find(p => p.s > date && cyDiff(date, p.s) <= CY_OPEN_MAX);
+  if (soon)
+    soon.s = date; // it began earlier than was logged
+  else if (cyDiff(date, today) < CY_OPEN_MAX) ps.push({ s: date, e: '' });
+  else ps.push({ s: date, e: cyAdd(date, plen - 1), x: 1 });
+  return cleanCycle({ ...c, ps, ask: '' });
+}
+/** The period still going ended on a day. @param {any} c @param {string} date @param {string} today */
+export function endPeriod(c, date, today) {
+  const ps = (c.ps || []).map(p => ({ ...p })),
+    open = ps.find(p => p.e === '');
+  if (!open || !isKey(date) || date > today || date < open.s) return c;
+  open.e = date;
+  delete open.x;
+  return cleanCycle({ ...c, ps, ask: '' });
+}
+/** Change a period's dates (found by its first day), or take it out with no dates. @param {any} c @param {string} was @param {string} [s] @param {string} [e] */
+export function setPeriod(c, was, s, e) {
+  const ps = (c.ps || []).filter(p => p.s !== was).map(p => ({ ...p }));
+  if (s && isKey(s)) ps.push(e && isKey(e) && e >= s ? { s, e } : { s, e: '' });
+  return cleanCycle({ ...c, ps });
+}
+
+/** Set part of a day's log; a day left with nothing in it is dropped. @param {any} c @param {string} date @param {any} patch */
+export function setDay(c, date, patch) {
+  if (!isKey(date)) return c;
+  const d = { ...(c.d || {}) },
+    day = cleanDay({ ...(d[date] || {}), ...patch });
+  if (day) d[date] = day;
+  else delete d[date];
+  return { ...c, d };
+}
+
+/**
+ * The stretches to shade on a weight chart between two days: 'period' days, and 'pre' the days before each
+ * period (CY_PRE of them), when water weight is commonest. The days before a period that has not come yet are
+ * shaded up to today, marked est.
+ * @param {any} c @param {string} from @param {string} to @param {string} today
+ * @returns {{ a: string, b: string, k: 'period' | 'pre', est?: boolean }[]}
+ */
+export function shadeBands(c, from, to, today) {
+  /** @type {{ a: string, b: string, k: 'period' | 'pre', est?: boolean }[]} */
+  const out = [];
+  if (!c) return out;
+  const ps = periods(c, today);
+  const push = (a, b, k, est) => {
+    if (a < from) a = from;
+    if (b > to) b = to;
+    if (a <= b) out.push(est ? { a, b, k, est: true } : { a, b, k });
+  };
+  ps.forEach((p, i) => {
+    const prev = ps[i - 1];
+    let a = cyAdd(p.s, -CY_PRE);
+    if (prev && a <= prev.e) a = cyAdd(prev.e, 1);
+    push(a, cyAdd(p.s, -1), 'pre');
+    push(p.s, p.e, 'period');
+  });
+  const np = nextPeriod(c, today),
+    last = ps[ps.length - 1];
+  if (np && last && !last.open && np.late <= 7) {
+    const a = cyAdd(np.on, -CY_PRE);
+    if (a <= today && a > last.e) push(a, today, 'pre', true);
+  }
+  return out;
+}
+
+/**
+ * The cycles for the list on the Cycle view, newest first: each period's first day, how long the period
+ * lasted, and how long the cycle was (0 for the one under way, or where the gap is too long to be one cycle).
+ * @param {any} c @param {string} today
+ */
+export function cycleList(c, today) {
+  const ps = periods(c, today);
+  return ps
+    .map((p, i) => {
+      const next = ps[i + 1],
+        n = next ? cyDiff(p.s, next.s) : 0;
+      return {
+        s: p.s,
+        e: p.e,
+        open: p.open,
+        x: p.x,
+        plen: cyDiff(p.s, p.e) + 1,
+        len: n >= CY_MIN && n <= CY_MAX ? n : 0,
+        now: !next,
+      };
+    })
+    .reverse();
+}
+
+/**
+ * How many days each symptom was logged on since a date, commonest first.
+ * @param {any} c @param {string} since
+ * @returns {[string, string, number][]} key, label, days
+ */
+export function symptomCounts(c, since) {
+  const n = {};
+  for (const [k, v] of Object.entries((c && c.d) || {}))
+    if (k >= since) for (const s of v.s || []) n[s] = (n[s] || 0) + 1;
+  return CY_SYMPTOMS.filter(s => n[s[0]])
+    .map(s => /** @type {[string, string, number]} */ ([s[0], s[1], n[s[0]]]))
+    .sort((a, b) => b[2] - a[2]);
+}
+
+/** Everything logged, a row a day, for the person's own export. @param {any} c @param {string} today */
+export function cycleRows(c, today) {
+  const days = new Set(Object.keys((c && c.d) || {}));
+  for (const p of periods(c || {}, today)) for (let k = p.s; k <= p.e; k = cyAdd(k, 1)) days.add(k);
+  const flow = Object.fromEntries(CY_FLOWS.map(f => [f[0], f[1]])),
+    sym = Object.fromEntries(CY_SYMPTOMS.map(s => [s[0], s[1]]));
+  return [['Date', 'Period day', 'Flow', 'Symptoms', 'Note']].concat(
+    [...days].sort().map(k => {
+      const d = (c.d || {})[k] || {},
+        info = dayInfo(c, k, today);
+      return [
+        k,
+        info.p ? String(info.pd) : '',
+        d.f ? flow[d.f] : '',
+        (d.s || []).map(s => sym[s]).join('; '),
+        d.n || '',
+      ];
+    }),
+  );
+}

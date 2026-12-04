@@ -32,6 +32,7 @@ jobs:
           npm run test:onboarding
           npm run test:coachstart
           npm run test:health
+          npm run test:cycle
           npm run test:mine
           npm run test:nutrition
           npm run test:desk
