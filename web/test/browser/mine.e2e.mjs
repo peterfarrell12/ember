@@ -510,7 +510,7 @@ try {
           await p.click('#quick [data-act="water"][data-n="250"]');
           await p.waitForFunction(() => /250\s*\/ 3,000 ml/.test(document.querySelector('#quick').innerText));
           await award(p);
-        // choosing the four: one off, another on, never more than four
+          // choosing the four: one off, another on, never more than four
           await p.click('[data-act="tilesPick"]');
           await p.waitForSelector('#tilesPick');
           assert.equal(await p.locator('#tilesPick [aria-pressed="true"]').count(), 4);
