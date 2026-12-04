@@ -373,6 +373,9 @@ function seedSamples() {
   saveCO();
 }
 const needSeed = () => CO.demo !== false && (CO.seedV || 0) < SEED_V;
+/* The clients a coach's lists show. With an account the coach's own diary is "My view", not a client in the
+   list with alerts of its own; on a device alone it stays, as in the prototype. */
+const clientsShown = () => clientList().filter(c => !(c.kind === 'me' && coachingOn()));
 /* Every client in one shape, whatever their source. */
 function clientList() {
   const out = [
@@ -563,8 +566,8 @@ function viewCoach() {
 
 /* ---------- clients ---------- */
 function coClients() {
-  const cs = clientList().filter(c => !coArchived(c)),
-    arch = clientList().filter(coArchived),
+  const cs = clientsShown().filter(c => !coArchived(c)),
+    arch = clientsShown().filter(coArchived),
     withAl = cs.map(c => ({ c, al: alertsFor(c.st) }));
   const flagged = withAl.filter(x => x.al.length),
     ad = cs.map(c => adher(c.st)).filter(v => v != null);

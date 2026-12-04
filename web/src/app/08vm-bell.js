@@ -119,6 +119,9 @@ function bellItems() {
       s: 'Day to get back to them',
       go: 'leads',
     });
+  // with an account, a Sample client's events are there to look at, never something waiting for the coach:
+  // listed, not counted (the device-only mode, where every client is a sample, keeps its count)
+  if (coachingOn()) for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
   BELL.items = bellSort(out, tk);
   return BELL.items;
 }

@@ -464,6 +464,8 @@ function questStrip(d, t) {
 function coBox() {
   const head = coachTodayCard(),
     parts = [
+      // the coach's first words to a new client lead the box until they are answered or put aside
+      fromCoachCard(),
       head || (S.date === today() && myUnread() ? msgStrip() : ''),
       cgOfferCard(),
       cgAskCards(),
@@ -482,7 +484,7 @@ function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
   return `
   ${banner}
   ${dates}
-  ${heroCard(d, t, z)}
+  ${heroCard(d, t, z)}${ownTargetsNote()}
   ${nextCard(nextUp(d, t, z), true)}
   ${exTop ? exerciseCard(d, t) : ''}
   ${coBox()}
@@ -544,7 +546,8 @@ function viewToday() {
   return `
   ${banner}
   ${dates}
-  ${heroCard(d, t, z)}
+  ${heroCard(d, t, z)}${ownTargetsNote()}
+  ${fromCoachCard()}
   ${bodyCard(S.date)}
   ${exTop ? exerciseCard(d, t) : ''}
   ${coachTodayCard() || (isToday && myUnread() ? msgStrip() : '')}

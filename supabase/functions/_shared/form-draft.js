@@ -19,17 +19,71 @@ const clean = (s, n) =>
     .trim()
     .slice(0, n);
 
+/* Ember AI now and then names a question's parts in its own way ("question" for "t", "type" for "k", "options"
+   for "o"). Those are read as what they plainly are, so a good draft is not thrown away for its spelling; the
+   kinds and limits below are checked all the same. */
+const KIND_ALIAS = {
+  textarea: 'long',
+  paragraph: 'long',
+  longtext: 'long',
+  long_text: 'long',
+  short: 'text',
+  string: 'text',
+  shorttext: 'text',
+  short_text: 'text',
+  number: 'num',
+  numeric: 'num',
+  scale10: 'scale',
+  rating: 'scale',
+  slider: 'scale',
+  single: 'one',
+  choice: 'one',
+  select: 'one',
+  radio: 'one',
+  multi: 'many',
+  multiple: 'many',
+  checkbox: 'many',
+  checkboxes: 'many',
+  yesno: 'yn',
+  yes_no: 'yn',
+  boolean: 'yn',
+  bool: 'yn',
+  measurement: 'meas',
+  measurements: 'meas',
+  photos: 'photo',
+  image: 'photo',
+};
+/** @param {any} q */
+function formQ(q) {
+  if (typeof q === 'string') return { t: q, k: 'long' };
+  if (!q || typeof q !== 'object') return null;
+  const k0 = String(q.k || q.kind || q.type || '')
+    .toLowerCase()
+    .trim();
+  return {
+    t: q.t != null ? q.t : q.q != null ? q.q : q.question != null ? q.question : q.text != null ? q.text : q.label,
+    k: KIND_ALIAS[k0] || k0,
+    o: Array.isArray(q.o) ? q.o : Array.isArray(q.options) ? q.options : q.choices,
+    u: q.u != null ? q.u : q.unit,
+    r: q.r != null ? q.r : q.required,
+  };
+}
+
 /**
  * @param {any} raw what Ember AI sent back: { title, qs: [{ t, k, o?, u?, r? }] }
+ * @param {number} [max] the most questions kept: twenty for a draft, thirty (the builder's limit) for a form read from the coach's own
  * @returns {{ title: string, qs: { t: string, k: string, o?: string[], u?: string, r?: number }[] } | null}
  */
-export function formDraftCheck(raw) {
-  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.qs)) return null;
+export function formDraftCheck(raw, max = FORM_DRAFT_MAX) {
+  if (!raw || typeof raw !== 'object') return null;
+  const list = Array.isArray(raw.qs) ? raw.qs : Array.isArray(raw.questions) ? raw.questions : null;
+  if (!list) return null;
   const seen = new Set(),
     qs = [];
-  for (const q of raw.qs) {
-    if (qs.length >= FORM_DRAFT_MAX) break;
-    if (!q || typeof q !== 'object') continue;
+  for (const q0 of list) {
+    if (qs.length >= max) break;
+    const q = formQ(q0);
+    if (!q) continue;
     const t = clean(q.t, 160),
       k = String(q.k || '');
     if (t.length < 3 || !FORM_Q_KINDS.includes(k) || seen.has(t.toLowerCase())) continue;

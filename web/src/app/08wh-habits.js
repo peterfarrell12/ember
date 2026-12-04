@@ -194,9 +194,12 @@ A.hbTick = async ({ id, y, by }) => {
     if (!next) delete d.ha[id];
   } else {
     d.hb = { ...(d.hb || {}) };
-    if (d.hb[id]) delete d.hb[id];
-    else d.hb[id] = 1;
-    if (d.hs) delete d.hs[id];
+    const on = !d.hb[id];
+    for (const x of [h, ...(h.auto ? [] : habitTwins(allHabits(), h, k))]) {
+      if (on) d.hb[x.id] = 1;
+      else delete d.hb[x.id];
+      if (d.hs) delete d.hs[x.id];
+    }
   }
   commitDay(d);
   if (CG.recent) CG.recent[d.date] = d;
@@ -368,7 +371,11 @@ function todoRows(k) {
     isT = k === today(),
     hs = allHabits(),
     rows = habitRows(
-      hs.filter(h => h.src !== 'me'),
+      // the same habit from the coach and from a package is one row, and one tick ticks both (habitsOnce)
+      habitsOnce(
+        hs.filter(h => h.src !== 'me'),
+        k,
+      ),
       d,
       k,
     );

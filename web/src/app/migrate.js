@@ -61,6 +61,36 @@ export const PLATFORMS = [
     progNote: 'Use your own templates rather than a client’s copy, so no client’s details go with it.',
   },
   {
+    id: 'everfit',
+    n: 'Everfit',
+    steps: [
+      'Look in Everfit for an export of your client list, usually under Clients or Settings, and download it as a spreadsheet (CSV).',
+      'Choose the file below, or paste names and emails from wherever you keep them.',
+    ],
+    note: 'Ember has not yet seen a Everfit export, so check the list below carefully before bringing anyone in.',
+    progSteps: [
+      'Open a programme in Everfit.',
+      'Print it as a PDF, take photos of it, or copy it as text.',
+      'Choose the files below, or paste the text.',
+    ],
+    progNote: 'Use your own templates rather than a client’s copy, so no client’s details go with it.',
+  },
+  {
+    id: 'truecoach',
+    n: 'TrueCoach',
+    steps: [
+      'Look in TrueCoach for an export of your client list, usually under Clients or Settings, and download it as a spreadsheet (CSV).',
+      'Choose the file below, or paste names and emails from wherever you keep them.',
+    ],
+    note: 'Ember has not yet seen a TrueCoach export, so check the list below carefully before bringing anyone in.',
+    progSteps: [
+      'Open a programme in TrueCoach.',
+      'Print it as a PDF, take photos of it, or copy it as text.',
+      'Choose the files below, or paste the text.',
+    ],
+    progNote: 'Use your own templates rather than a client’s copy, so no client’s details go with it.',
+  },
+  {
     id: 'sheet',
     n: 'A spreadsheet',
     steps: [
