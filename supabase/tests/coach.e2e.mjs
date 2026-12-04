@@ -2154,6 +2154,8 @@ try {
       await until("the programme running again", async () => ((await assign()).hold || {}).on === false);
       await d.reload();
       await d.waitForSelector('#todo [data-act="hbTick"]', { timeout: 25000, state: "attached" });
+      // the page may be drawn once from what the device remembered, before the server's answer arrives
+      await d.waitForSelector("#holdStrip", { state: "detached", timeout: 25000 });
       assert.equal(await d.locator("#holdStrip").count(), 0);
       // the days of the week to train on: suggested by the coach, set only if the client says so
       await a.click('#cgDays [data-act="coDays"]');
@@ -2311,9 +2313,10 @@ try {
       await a.waitForFunction(() => /\b9\b/.test(document.querySelector("#cgPack .num").textContent));
       assert.match(await text(a, "#cgPack"), /Sessions pack \| Change \| 9 \| of 10 sessions left/);
       // the fortnight ahead: the lead to get back to today, and the check-in that falls due
+      // (on a Friday another client's check-in is due today too, and is listed before the lead)
       await closeSheets(a);
       await a.waitForSelector("#coAgenda");
-      assert.match(await text(a, "#coAgenda"), /The fortnight ahead[\s\S]*Today \| Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
+      assert.match(await text(a, "#coAgenda"), /The fortnight ahead[\s\S]*Today \|[\s\S]*?Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
       // the coach's own work, as files
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
