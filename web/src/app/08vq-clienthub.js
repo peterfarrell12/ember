@@ -314,7 +314,9 @@ function chSince(c, D) {
    (D.me) it is their own diary. Habits are left out: a coach is told a habit's count, not its days. */
 function chFortnight(c, D) {
   const tk = today(),
-    days = Array.from({ length: 14 }, (_, i) => addDays(tk, i - 13)),
+    N = ovDays(),
+    days = ovSpan(N),
+    span = N === 7 ? 'week' : N === 14 ? 'fortnight' : 'last 30 days',
     tg = (D.t || {}).k || 0,
     who = D.me ? 'you' : 'they',
     rows = [],
@@ -346,7 +348,7 @@ function chFortnight(c, D) {
             );
           })
           .join(''),
-        on.length + ' of 14 days',
+        on.length + ' of ' + N + ' days',
       );
     }
   }
@@ -447,8 +449,8 @@ function chFortnight(c, D) {
     }
   }
   if (!rows.length) return '';
-  return `<section class="card wide stack" id="chFort"><div class="between"><h2>${D.me ? 'Your fortnight' : 'The fortnight, day by day'}</h2>${c.kind === 'sample' ? '<span class="pill">Sample</span>' : `<span class="muted small">${shortDate(days[0])} to today</span>`}</div>
-    <div class="fn"><div class="fn-r fn-hd"><span class="fn-l"></span><span class="fn-s"></span><div class="fn-d">${days.map(k => `<span class="${k === tk ? 'now' : ''} ${wdOf(k) >= 5 ? 'we' : ''}"><small>${WD[wdOf(k)].slice(0, 1)}</small><b class="tn">${pdate(k).getDate()}</b></span>`).join('')}</div></div>${rows.join('')}</div>
+  return `<section class="card wide stack" id="chFort"><div class="between"><h2>${D.me ? 'Your ' + span : 'The ' + span + ', day by day'}</h2>${D.me ? ovSeg() : c.kind === 'sample' ? '<span class="pill">Sample</span>' : `<span class="muted small">${shortDate(days[0])} to today</span>`}</div>
+    <div class="fn" style="--fn-n:${N}"><div class="fn-r fn-hd"><span class="fn-l"></span><span class="fn-s"></span><div class="fn-d">${days.map(k => `<span class="${k === tk ? 'now' : ''} ${wdOf(k) >= 5 ? 'we' : ''}"><small>${WD[wdOf(k)].slice(0, 1)}</small><b class="tn">${N > 14 && wdOf(k) && k !== tk ? '' : pdate(k).getDate()}</b></span>`).join('')}</div></div>${rows.join('')}</div>
     <div class="row tiny muted fn-k"><span><i class="fn-c good"></i>${tg ? 'Within 10% of ' + fmt(tg) + ' kcal' : 'On target'}</span><span><i class="fn-c ice"></i>Under</span><span><i class="fn-c gold"></i>Over, or short on sleep</span><span><i class="fn-c on"></i>Done</span><span><i class="fn-c on pr"></i>A record</span><span><i class="fn-c miss"></i>Planned, not logged</span></div>
     <p class="tiny muted">${D.me ? 'Worked out on your device from your own diary.' : D.live ? 'Drawn from what ' + esc(D.first) + ' shares. Food is each day against the target ' + who + ' have today.' : 'From your record of ' + esc(D.first) + '.'}${D.me ? '' : ' A day with food opens its diary.'}</p></section>`;
 }

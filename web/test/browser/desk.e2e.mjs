@@ -172,7 +172,7 @@ try {
       /Nutrition \| (On target|Over|Under|Logging) \| [\d,]+ kcal a day of [\d,]+ \| \d of 7 days logged · \d+ g protein of \d+/,
     );
     assert.match(areas, /Training \| \d+% done \| \d of \d sessions in 7 days/);
-    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in a month \| [\d.]+ kg/);
+    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in \d+ days \| [\d.]+ kg/);
     assert.match(areas, /Wellness \| Recovery \d+ \| \dh \d\d sleep a night/);
     assert.match(areas, /Check-in \| To answer \| 3 so far/);
     assert.match(

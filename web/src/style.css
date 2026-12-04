@@ -11852,10 +11852,96 @@ table.mini.ckp-cmp tr.df td:first-child {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
   .cc-row.cp-on .cc-pn {
     width: 330px;
   }
+}
+/* the conversation beside the page is a card of its own: a small heading, the newest messages at the foot as
+   in a phone's messages, and one box to write in with everything else tucked beside it */
+body.cow .scrim.pg .cc-row.cp-on .cc-pn {
+  margin: 0 16px 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+  position: sticky;
+  top: 0;
+}
+body.cow .scrim.pg .cc-pn .sheet-h.ch-h {
+  padding: 12px 10px 10px 16px;
+  gap: 6px;
+  background: none;
+}
+body.cow .scrim.pg .cc-pn .sheet-h h3 {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.cc-pn .sheet-h .tiny {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-pn .sheet-h .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+.cc-row.cp-on .cc-pn .sheet-b.chat {
+  background: none;
+  padding: 8px 14px 10px;
+}
+.cc-row.cp-on .cc-pn .sheet-b.chat > :first-child {
+  margin-top: auto;
+}
+.cc-row.cp-on .cc-pn .bub:not(.me) {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+.cc-row.cp-on .cc-pn .bub p {
+  font-size: 14px;
+}
+.cc-row.cp-on .cc-pn .chat-f {
+  background: none;
+  padding: 10px 12px 12px;
+  gap: 6px;
+}
+/* ready-made lines are under Saved replies here; the row of them is for the wider conversation */
+.cc-row.cp-on .cc-pn .also.ch-q {
+  display: none;
+}
+.cc-row.cp-on .cc-pn .ch-x {
+  order: 3;
+  justify-content: flex-end;
+  padding: 0 2px;
+}
+.cc-row.cp-on .cc-pn .ch-x .link {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cc-row.cp-on .cc-pn .ch-x .link:hover {
+  color: var(--ember-ink);
+}
+.cc-row.cp-on .cc-pn .seg {
+  align-self: flex-start;
+  width: auto;
+}
+.cc-row.cp-on .cc-pn .seg button {
+  font-size: 12px;
+  padding: 5px 10px;
+  min-height: 0;
+  height: auto;
+}
+.cc-row.cp-on .cc-pn .chat-f textarea {
+  min-height: 40px;
+  font-size: 14px;
+}
+.cc-row.cp-on .cc-pn .chat-f .btn.sm {
+  height: 40px;
+  width: 42px;
+}
+.cc-row.cp-on .cc-pn .chat-f .icon-btn {
+  width: 40px;
+  height: 40px;
 }
 /* the line above a message that is about something, when it opens that thing */
 button.bub-ref.go {
@@ -13712,8 +13798,39 @@ button.fn-l[disabled] {
 .fn-d {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--fn-n, 14), minmax(0, 1fr));
   gap: 3px;
+}
+.fn[style*='30'] .fn-d {
+  gap: 2px;
+}
+.fn[style*='30'] .fn-c {
+  border-radius: 3px;
+}
+.fn[style*='30'] .fn-hd small {
+  visibility: hidden;
+}
+.fn-hd .fn-d span b {
+  min-height: 1.2em;
+  white-space: nowrap;
+}
+/* the days the charts cover */
+.ov-per {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ov-per h2 {
+  margin: 0;
+}
+.ov-per .seg,
+#chFort .between .seg {
+  width: auto;
+  flex: none;
+}
+.ov-cap {
+  display: block;
+  margin-top: -2px;
 }
 .fn-hd .fn-d span {
   display: flex;

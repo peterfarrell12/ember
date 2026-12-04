@@ -146,6 +146,29 @@ try {
     assert.match(await text(pg, '#chSince'), /^Since you last looked \| Earlier today/);
   });
 
+  await step('the charts cover 7, 14 or 30 days, as the coach chooses, and the choice is kept', async () => {
+    const pressed = () => pg.getAttribute('#ovPer [aria-pressed="true"]', 'data-val');
+    assert.equal(await pressed(), '7');
+    assert.match(await text(pg, '#ov-food'), /\d of 7 days logged/);
+    assert.match(await text(pg, '#chFort'), /The week, day by day \| Sample/);
+    assert.equal(await pg.locator('#chFort .fn-r:not(.fn-hd) >> nth=0 >> .fn-c').count(), 7);
+    await pg.click('#ovPer [data-val="30"]');
+    await pg.waitForFunction(() => /of 30 days logged/.test(document.querySelector('#ov-food').textContent));
+    assert.match(await text(pg, '#ov-train'), /\d+ of \d+ sessions in 30 days/);
+    assert.match(await text(pg, '#ov-prog'), /kg in 30 days/);
+    assert.match(await pg.getAttribute('#ov-well svg.chart', 'aria-label'), /last 30 days/);
+    assert.match(await text(pg, '#chFort'), /The last 30 days, day by day \| Sample[\s\S]*\d+ of 30 days/);
+    assert.equal(await pg.locator('#chFort .fn-r:not(.fn-hd) >> nth=0 >> .fn-c').count(), 30);
+    await shot(pg, 'client-30-days');
+    // going to another client and coming back keeps it
+    await pg.keyboard.press('k');
+    await pg.keyboard.press('j');
+    await pg.waitForSelector('#ovPer');
+    assert.equal(await pressed(), '30');
+    await pg.click('#ovPer [data-val="14"]');
+    await pg.waitForFunction(() => /of 14 days logged/.test(document.querySelector('#ov-food').textContent));
+  });
+
   await step('the fortnight is one grid: a row an area, a column a day, and a day opens its diary', async () => {
     assert.match(await text(pg, '#chFort'), /The fortnight, day by day \| Sample/);
     assert.deepEqual(await pg.locator('#chFort .fn-r:not(.fn-hd) .fn-l').allInnerTexts(), [
@@ -256,7 +279,9 @@ try {
     if (!(await p.locator('#chFort').count())) await p.locator('button:has-text("Insights")').first().click();
     await p.waitForSelector('#chFort');
     const t = await text(p, '#chFort');
-    assert.match(t, /^Your fortnight/);
+    assert.match(t, /^Your week \| 7 days \| 14 days \| 30 days/);
+    await p.click('#chFort [data-val="14"]');
+    await p.waitForFunction(() => /^Your fortnight/.test(document.querySelector('#chFort').innerText));
     assert.match(t, /Worked out on your device from your own diary/);
     assert.equal(await p.locator('#chFort button.fn-c').count(), 0);
     await p.locator('#chFort').scrollIntoViewIfNeeded();

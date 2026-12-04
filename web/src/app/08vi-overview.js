@@ -6,6 +6,26 @@
 
    Everything is read from what the client shares (cvData). An area they do not share says so and shows
    nothing. With an account only: the device-only tests keep the Overview the prototype had. */
+/* the days the Overview's charts cover: 7, 14 or 30, the coach's choice, kept on this computer. The device-only
+   tests keep the prototype's seven. The person's own Insights use it too. */
+const OV_DAYS = [7, 14, 30];
+const ovDays = () => {
+  const v = guided() ? +LS.get('ember:ovDays') : 0;
+  return OV_DAYS.includes(v) ? v : 7;
+};
+const ovSpan = n => Array.from({ length: n }, (_, i) => addDays(today(), i - (n - 1)));
+const ovBefore = n => (n === 7 ? 'the week before' : n === 14 ? 'the fortnight before' : 'the 30 days before');
+const ovSeg = () =>
+  segHtml(
+    'ovDays',
+    OV_DAYS.map(n => [String(n), n + ' days']),
+    String(ovDays()),
+  );
+SEG.ovDays = v => {
+  LS.set('ember:ovDays', +v);
+  if (CC && $('#ccBody')) renderClient();
+  else render();
+};
 const ovArea = (tab, title, pill, body, foot) =>
   `<button class="card ov-a" data-act="ccTab" data-t="${tab}" id="ov-${tab}"><span class="between"><b>${title}</b>${pill || ''}</span>${body}<span class="small muted ov-f">${foot}</span><span class="ov-go">${ic('chev-r')}</span></button>`;
 const ovOff = (tab, title, why) =>
@@ -23,16 +43,17 @@ function ovFood(c, D) {
       tg.k ? 'Target ' + fmt(tg.k) + ' kcal' + (tg.p ? ' · ' + tg.p + ' g protein' : '') : 'No targets set yet',
     );
   }
-  // the last seven days, today among them; the average leaves today out once there is a finished day to go on
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6)),
+  // the days chosen, today among them; the average leaves today out once there is a finished day to go on
+  const N = ovDays(),
+    days = ovSpan(N),
     lines = days.map(k => D.hist[k]).map(h => (h && h.n > 0 ? h : null)),
-    done = lines.slice(0, 6).filter(Boolean),
+    done = lines.slice(0, N - 1).filter(Boolean),
     got = done.length ? done : lines.filter(Boolean),
     k = got.length ? got.reduce((n, h) => n + h.k, 0) / got.length : 0,
     p = got.length ? got.reduce((n, h) => n + (h.p || 0), 0) / got.length : 0,
     near = tg.k && got.length ? cvNear(k, tg.k) : '',
-    // the seven days before those, for the change on the week before
-    was = Array.from({ length: 7 }, (_, i) => D.hist[addDays(today(), i - 13)]).filter(h => h && h.n > 0),
+    // as many days before those, for the change on the time before
+    was = Array.from({ length: N }, (_, i) => D.hist[addDays(days[0], i - N)]).filter(h => h && h.n > 0),
     kWas = was.length >= 3 ? was.reduce((n, h) => n + h.k, 0) / was.length : 0,
     dk = kWas && got.length ? Math.round((k - kWas) / 10) * 10 : 0;
   return ovArea(
@@ -48,11 +69,11 @@ function ovFood(c, D) {
           tone: lines[i] ? { in: 'good', under: 'ice', over: 'gold' }[cvNear(lines[i].k, tg.k)] : '',
           tip: shortDate(d) + ': ' + (lines[i] ? fmt(lines[i].k) + ' kcal' : 'nothing logged'),
         })),
-        { guide: tg.k || 0, h: 70, say: 'Calories each day for the last seven days' },
+        { guide: tg.k || 0, h: 70, say: 'Calories each day for the last ' + N + ' days' },
       ),
       'ov-ch',
     )}`,
-    `${lines.filter(Boolean).length} of 7 days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}${guided() && Math.abs(dk) >= 50 ? ' · ' + (dk > 0 ? '+' : '−') + fmt(Math.abs(dk)) + ' kcal on the week before' : ''}`,
+    `${lines.filter(Boolean).length} of ${N} days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}${guided() && Math.abs(dk) >= 50 ? ' · ' + (dk > 0 ? '+' : '−') + fmt(Math.abs(dk)) + ' kcal on ' + ovBefore(N) : ''}`,
   );
 }
 function ovTrain(c, D) {
@@ -64,6 +85,44 @@ function ovTrain(c, D) {
     per = weeks.map(count),
     a = adher(st),
     last = D.sess.filter(s => s.kind !== 'rehab').sort((x, y) => (x.d < y.d ? 1 : -1))[0];
+  // 14 or 30 days: a bar a day, and the count against what the programme plans over that long
+  const N = ovDays();
+  if (N !== 7) {
+    const days = ovSpan(N),
+      on = k => D.sess.filter(s => s.d === k && s.kind !== 'rehab'),
+      cnt = days.reduce((n, k) => n + on(k).length, 0),
+      prev = D.sess.filter(s => s.kind !== 'rehab' && s.d < days[0] && s.d >= addDays(days[0], -N)).length,
+      plan = st.plan7 ? Math.round((st.plan7 * N) / 7) : 0,
+      pct = plan ? Math.min(100, Math.round((cnt / plan) * 100)) : null;
+    return ovArea(
+      'train',
+      'Training',
+      pct != null ? `<span class="pill ${pct >= 75 ? 'good' : pct >= 50 ? 'gold' : 'bad'}">${pct}% done</span>` : '',
+      `<span class="ov-big">${cnt}<small>${plan ? ' of ' + plan : ''} sessions in ${N} days</small></span>${chBox(
+        chBars(
+          days.map(k => ({
+            v: on(k).length || null,
+            tone: 'good',
+            tip:
+              shortDate(k) +
+              ': ' +
+              (on(k)
+                .map(s => s.n)
+                .join(', ') || 'no session'),
+          })),
+          { h: 70, max: 1, say: 'Sessions each day for the last ' + N + ' days' },
+        ),
+        'ov-ch',
+      )}`,
+      [
+        st.progN ? esc(st.progN) : 'No programme',
+        last ? 'last trained ' + inDate(last.d) : '',
+        prev ? prev + ' in ' + ovBefore(N) : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    );
+  }
   return ovArea(
     'train',
     'Training',
@@ -91,25 +150,44 @@ function ovTrain(c, D) {
 function ovWeight(c, D) {
   const st = c.st || {};
   if (!D.shares('weight')) return ovOff('prog', 'Weight', 'They have not switched weight on for you.');
-  const wts = D.wts.slice(-40),
-    last = wts[wts.length - 1],
+  // the weigh-ins in the days chosen; where those are too few to draw, the shortest longer stretch that has two
+  const N = ovDays(),
+    inLast = n => D.wts.filter(w => w.d >= addDays(today(), 1 - n)),
+    shown = guided() ? [N, 14, 30, 60].filter(n => n >= N).find(n => inLast(n).length >= 2) || 0 : 0,
+    wts = shown ? inLast(shown) : D.wts.slice(-40),
+    dKg = shown ? r1(wts[wts.length - 1].kg - wts[0].kg) : null,
+    last = D.wts[D.wts.length - 1],
     kg = last ? last.kg : st.kg,
     // against the last weigh-in at least a week before the newest one
-    base = last ? wts.filter(w => w.d <= addDays(last.d, -6)).slice(-1)[0] : null,
+    base = last ? D.wts.filter(w => w.d <= addDays(last.d, -6)).slice(-1)[0] : null,
     wk7 = base && daysAgo(base.d) <= 21 ? r1(last.kg - base.kg) : null;
   return ovArea(
     'prog',
     'Weight',
-    st.kg30 != null ? `<span class="pill">${st.kg30 > 0 ? '+' : ''}${st.kg30} kg in a month</span>` : '',
+    !guided()
+      ? st.kg30 != null
+        ? `<span class="pill">${st.kg30 > 0 ? '+' : ''}${st.kg30} kg in a month</span>`
+        : ''
+      : dKg != null
+        ? `<span class="pill">${dKg > 0 ? '+' : ''}${dKg} kg in ${shown} days</span>`
+        : '',
     `<span class="ov-big">${kg != null ? kg : '–'}<small>${kg != null ? ' kg' : ''}</small></span>${
       wts.length >= 2
         ? chBox(
             chLine(
               wts.map(w => w.kg),
-              { h: 70, say: 'Weight over their last ' + wts.length + ' weigh-ins' },
+              {
+                h: 70,
+                say: shown
+                  ? 'Weight over the last ' + shown + ' days, ' + wts.length + ' weigh-ins'
+                  : 'Weight over their last ' + wts.length + ' weigh-ins',
+              },
             ),
             'ov-ch',
-          )
+          ) +
+          (shown && shown !== N
+            ? `<span class="tiny muted ov-cap">Shown over ${shown} days: too few weigh-ins in ${N}</span>`
+            : '')
         : '<span class="ov-ch small muted">Two weigh-ins draw a line.</span>'
     }`,
     last
@@ -124,11 +202,14 @@ function ovWeight(c, D) {
 }
 function ovWell(c, D) {
   if (!D.shares('recovery')) return ovOff('well', 'Wellness', 'They have not switched recovery on for you.');
-  const days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13)),
+  // device-only keeps a fortnight of bars with the last week's averages; with an account it is the days chosen
+  const N = ovDays(),
+    wk = guided() ? N : 7,
+    days = ovSpan(guided() ? N : 14),
     ser = f => days.map(k => ((D.hist[k] || {})[f] > 0 ? D.hist[k][f] : null)),
-    sl = wlAvg(ser('sl').slice(-7)),
-    rd = wlAvg(ser('rd').slice(-7)),
-    md = wlAvg(ser('pm').slice(-7)),
+    sl = wlAvg(ser('sl').slice(-wk)),
+    rd = wlAvg(ser('rd').slice(-wk)),
+    md = wlAvg(ser('pm').slice(-wk)),
     st = c.st || {},
     ready = rd != null ? r0(rd) : st.ready;
   if (sl == null && ready == null && md == null)
@@ -154,20 +235,26 @@ function ovWell(c, D) {
                 tone: ser('sl')[i] == null ? '' : ser('sl')[i] < 6 ? 'gold' : ser('sl')[i] >= 7 ? 'good' : 'ice',
                 tip: shortDate(k) + ': ' + (ser('sl')[i] ? sleepTxt(ser('sl')[i]) : 'nothing recorded'),
               })),
-              { guide: 7, h: 70, say: 'Sleep each night for a fortnight' },
+              { guide: 7, h: 70, say: 'Sleep each night for the last ' + days.length + ' days' },
             ),
             'ov-ch',
           )
         : ''
     }`,
     [
-      wlAvg(ser('st').slice(-7)) ? fmt(Math.round(wlAvg(ser('st').slice(-7)) / 50) * 50) + ' steps a day' : '',
+      wlAvg(ser('st').slice(-wk)) ? fmt(Math.round(wlAvg(ser('st').slice(-wk)) / 50) * 50) + ' steps a day' : '',
       md != null ? 'mood ' + md.toFixed(1) + ' of 5' : '',
       (was => {
         if (!guided() || sl == null || was == null) return '';
         const m = Math.round(((sl - was) * 60) / 5) * 5;
-        return Math.abs(m) >= 10 ? (m > 0 ? '+' : '−') + Math.abs(m) + ' min sleep on the week before' : '';
-      })(wlAvg(ser('sl').slice(0, 7))),
+        return Math.abs(m) >= 10 ? (m > 0 ? '+' : '−') + Math.abs(m) + ' min sleep on ' + ovBefore(N) : '';
+      })(
+        wlAvg(
+          Array.from({ length: N }, (_, i) =>
+            (D.hist[addDays(days[0], i - N)] || {}).sl > 0 ? D.hist[addDays(days[0], i - N)].sl : null,
+          ),
+        ),
+      ),
     ]
       .filter(Boolean)
       .join(' · ') || 'From their watch or phone',
@@ -270,7 +357,7 @@ function ovPage(c, D) {
   if (guided())
     return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
-    ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
+    ${c.paused ? '' : `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
     ${chPlan(c, D)}${chNotes(c, D)}${chWins(c)}${cvPackages(c)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}${ovMsgCard(c)}
