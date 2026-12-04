@@ -13,9 +13,14 @@
            number of times a week (x), on whichever of its days suit (days empty: any day of the week)
      tod   when in the day it belongs: 'am', 'pm' or 'eve'
      lib   the coach's saved habit it was set from, so the coach can see who has it
+           'num' a number the person is asked for once a day (u its unit) and 'rate' a rating from 1 to 5:
+           a question, done once it is answered (daily check-in, December 2026)
      off   on hold since this date; gaps the holds there have been, as [from, to] pairs
    The days a habit was done are kept as a list of dates for each habit, on the person's own device and
-   account. A coach is sent counts worked out from them (perHabit), never the dates. */
+   account. A coach is sent, for the habits the coach set and no others, counts worked out from them and
+   which days of the week each was done (perHabit, weekMarks; owner's decision, 3 December 2026), and the
+   answers to a number or a rating the coach asked for (weekVals), since the answer is what was asked. The
+   person's own habits, their notes and the amounts they reached never leave their account. */
 
 const KEY = /^\d{4}-\d{2}-\d{2}$/;
 const utc = key => Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10));
@@ -47,7 +52,18 @@ export const runWords = (n, wk) =>
   (wk ? (n === 1 ? ' week' : ' weeks') : n === 1 ? ' day' : ' days') +
   ' in a row';
 
-export const KINDS = ['amt', 'avoid', 'wk'];
+export const KINDS = ['amt', 'avoid', 'wk', 'num', 'rate'];
+/** A habit that is a question: a number or a rating, answered once a day. */
+export const isAsk = h => !!h && (h.k === 'num' || h.k === 'rate');
+/** An answer as it may be kept: a rating is 1 to 5, a number 0 to 100,000 to one decimal; anything else is null.
+ * @returns {number | null} */
+export function cleanVal(h, v) {
+  if (v === null || v === undefined || v === '' || !isAsk(h)) return null;
+  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+  if (!Number.isFinite(n)) return null;
+  if (h.k === 'rate') return n >= 1 && n <= 5 ? Math.round(n) : null;
+  return n >= 0 && n <= 100000 ? Math.round(n * 10) / 10 : null;
+}
 export const TODS = /** @type {const} */ ([
   ['am', 'Morning'],
   ['pm', 'Afternoon'],
@@ -100,7 +116,12 @@ export function cleanHabit(h) {
         out.k = 'wk';
         out.x = x;
       }
-    } else out.k = 'avoid';
+    } else if (h.k === 'num') {
+      out.k = 'num';
+      out.u = String(h.u || '')
+        .trim()
+        .slice(0, 12);
+    } else out.k = h.k === 'rate' ? 'rate' : 'avoid';
   }
   if (TODS.some(t => t[0] === h.tod)) out.tod = h.tod;
   if (KEY.test(h.off || '')) out.off = h.off;
@@ -329,13 +350,144 @@ export function freezePlan(list, doneMap, frozen, settled, today, hour, have, he
   return out;
 }
 
+/** The marks a week of a habit can carry, Monday first: 1 done, 0 a practise day not done, z a missed day a
+ * streak freeze covered, - nothing asked (not a practise day, on hold, before it began, or still to come). */
+export const MARKS = /^[01z-]{7}$/;
+/**
+ * One week of a habit as seven marks, Monday first. Today reads as still to come until it is done. A habit
+ * counted by the week has no missed days, since any of its days will do: a day is done or it is open.
+ * @param {any} h @param {Iterable<string>} done @param {string} week the Monday @param {string} today
+ * @param {string[]} [frozen] days a freeze covered @param {(k: string) => boolean} [held]
+ */
+export function weekMarks(h, done, week, today, frozen = [], held = () => false) {
+  const has = asSet(done);
+  let out = '';
+  for (let i = 0; i < 7; i++) {
+    const k = addKey(week, i);
+    if (k > today || !isDue(h, k)) out += '-';
+    else if (has.has(k)) out += '1';
+    else if (k === today || isWk(h) || held(k)) out += '-';
+    else out += frozen.includes(k) ? 'z' : '0';
+  }
+  return out;
+}
+
+/**
+ * One week of answers to a number or a rating, Monday first: the answer, or null where there is none.
+ * @param {any} h @param {Record<string, any>} vals the answers by date @param {string} week the Monday
+ * @param {string} today
+ * @returns {(number | null)[]}
+ */
+export function weekVals(h, vals, week, today) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const k = addKey(week, i);
+    return k > today || !isDue(h, k) ? null : cleanVal(h, (vals || {})[k]);
+  });
+}
+/**
+ * What some answers add up to, oldest first: how many, the first and the newest, the average, the lowest
+ * and the highest. Nulls are passed over.
+ * @param {(number | null | undefined)[]} list
+ */
+export function valStats(list) {
+  const got = /** @type {number[]} */ ((list || []).filter(v => typeof v === 'number' && Number.isFinite(v)));
+  if (!got.length) return { n: 0, first: null, last: null, avg: null, min: null, max: null };
+  return {
+    n: got.length,
+    first: got[0],
+    last: got[got.length - 1],
+    avg: Math.round((got.reduce((a, b) => a + b, 0) / got.length) * 10) / 10,
+    min: Math.min(...got),
+    max: Math.max(...got),
+  };
+}
+/** The next run that earns a celebration after this one. */
+export const nextMilestone = n => MILESTONES.find(m => m > n) || (Math.floor(n / 10) + 1) * 10;
+/**
+ * A person's week, a day at a time, across all their habits: for each day how many were asked and how many
+ * done. A habit counted by the week is asked on no particular day, so it counts on the days it was done.
+ * A day still to come asks nothing yet.
+ * @param {any[]} list @param {Record<string, string[]>} doneMap @param {string} week the Monday
+ * @param {string} today @param {string[]} [frozen]
+ * @returns {{ k: string, d: number, o: number, ice: boolean, fut: boolean }[]}
+ */
+export function dayRings(list, doneMap, week, today, frozen = []) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const k = addKey(week, i);
+    let d = 0,
+      o = 0;
+    for (const h of list || []) {
+      if (!isDue(h, k)) continue;
+      const on = ((doneMap || {})[h.id] || []).includes(k);
+      if (isWk(h)) {
+        if (on) (d++, o++);
+      } else {
+        o++;
+        if (on) d++;
+      }
+    }
+    return { k, d, o, ice: frozen.includes(k) && d < o, fut: k > today };
+  });
+}
+
+/** How many earlier weeks of marks travel with a week's line (hx), and what they must look like. */
+export const HIST_WEEKS = 5;
+export const HIST = /^[01z-]{35}$/;
+const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+/**
+ * What stands out in some weeks of marks, newest last: the sums, each weekday's own sum, the weekday most
+ * often missed and the one never missed (said only with three or more of that day asked), and the newer half
+ * against the older half. Plain counting, for a coach to read as an observation.
+ * @param {string[]} weeks each seven marks, Monday first
+ */
+export function markStats(weeks) {
+  const by = Array.from({ length: 7 }, () => ({ d: 0, o: 0 })),
+    sum = list => {
+      const t = { d: 0, o: 0, z: 0 };
+      for (const ds of list)
+        [...ds].forEach((m, i) => {
+          if (m === '-') return;
+          t.o++;
+          if (m === '1') t.d++;
+          if (m === 'z') t.z++;
+          if (list === weeks) {
+            by[i].o++;
+            if (m === '1') by[i].d++;
+          }
+        });
+      return t;
+    },
+    all = sum(weeks),
+    half = Math.floor(weeks.length / 2),
+    was = sum(weeks.slice(0, weeks.length - half)),
+    now = sum(weeks.slice(weeks.length - half)),
+    asked = by.map((x, i) => ({ ...x, i, miss: x.o - x.d })).filter(x => x.o >= 3),
+    worst = asked.filter(x => x.miss >= 2 && x.miss / x.o >= 0.5).sort((a, b) => b.miss / b.o - a.miss / a.o)[0],
+    best = asked.filter(x => x.miss === 0).sort((a, b) => b.o - a.o)[0],
+    pct = t => (t.o ? Math.round((t.d / t.o) * 100) : null);
+  return {
+    d: all.d,
+    o: all.o,
+    z: all.z,
+    pct: pct(all),
+    by,
+    worst: worst && asked.length > 1 ? { i: worst.i, day: DAY_NAME[worst.i], miss: worst.miss, o: worst.o } : null,
+    best: best && all.d < all.o ? { i: best.i, day: DAY_NAME[best.i], o: best.o } : null,
+    was: was.o >= 3 ? pct(was) : null,
+    now: now.o >= 3 ? pct(now) : null,
+  };
+}
+
 /**
  * What a coach is sent for each habit for one week: done and practise days that week, the current run,
- * the best run, practise days missed in a row, and the total so far when it has an end. Never which days.
+ * the best run, practise days missed in a row, the total so far when it has an end, the week's seven
+ * marks (weekMarks) and the five weeks of marks before it (hx); for a number or a rating the coach asked for,
+ * the week's answers (vs) and the five weeks before (vx). Only ever called with the habits the coach set.
  * @param {any[]} list @param {string} week the Monday @param {Record<string, string[]>} doneMap
  * @param {string} today @param {(k: string) => boolean} [held] @param {string[]} [frozen] days a freeze covered
+ * @param {Record<string, Record<string, any>>} [valMap] the answers by habit and date
  */
-export function perHabit(list, week, doneMap, today, held = () => false, frozen = []) {
+export function perHabit(list, week, doneMap, today, held = () => false, frozen = [], valMap = {}) {
   const end = addKey(week, 6);
   return (list || [])
     .filter(h => (!h.from || h.from <= end) && (!h.to || h.to >= week))
@@ -361,6 +513,19 @@ export function perHabit(list, week, doneMap, today, held = () => false, frozen 
       if (isWk(h)) out.w = 1;
       const z = isWk(h) ? 0 : frozen.filter(k => k >= week && k <= end && isDue(h, k) && !done.includes(k)).length;
       if (z) out.z = z;
+      out.ds = weekMarks(h, done, week, today, frozen, held);
+      // and the five weeks before it, oldest first, so the coach has six weeks the first time this is sent
+      let hx = '';
+      for (let i = HIST_WEEKS; i >= 1; i--) hx += weekMarks(h, done, addKey(week, -7 * i), today, frozen, held);
+      if (/[01z]/.test(hx)) out.hx = hx;
+      if (isAsk(h)) {
+        const vals = (valMap || {})[h.id] || {};
+        out.vs = weekVals(h, vals, week, today);
+        /** @type {(number | null)[]} */
+        let vx = [];
+        for (let i = HIST_WEEKS; i >= 1; i--) vx = vx.concat(weekVals(h, vals, addKey(week, -7 * i), today));
+        if (vx.some(v => v !== null)) out.vx = vx;
+      }
       return out;
     });
 }

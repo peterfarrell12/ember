@@ -15,6 +15,7 @@ const REF_WORD = {
   photo: 'your photo',
   day: 'your day',
   ck: 'your check-in',
+  hb: 'your habit',
 };
 /* what a message is about, in words: "On Chicken wrap, Tue 1 Dec" */
 function refWords(r, mine) {
@@ -23,9 +24,9 @@ function refWords(r, mine) {
   return 'On ' + what + (r.d ? ', ' + shortDate(r.d) : '');
 }
 /* the line above a message that is about something: a button that opens that thing, where it can be opened */
-const REF_GO = ['meal', 'day', 'sess', 'wt'];
+const REF_GO = ['meal', 'day', 'sess', 'wt', 'hb'];
 const refChip = (r, mine) =>
-  r.d && REF_GO.includes(r.k)
+  (r.d || r.k === 'hb') && REF_GO.includes(r.k)
     ? `<button class="bub-ref go" data-act="chRefGo" data-k="${esc(r.k)}" data-d="${esc(r.d)}" data-id="${esc(r.id || '')}">${esc(refWords(r, mine))}${ic('chev-r')}</button>`
     : `<small class="bub-ref">${esc(refWords(r, mine))}</small>`;
 /* tapping it: for the person, that day in their diary, or the session itself; for the coach, the client's page
@@ -35,6 +36,9 @@ A.chRefGo = ({ k, d, id }) => {
   if (CH.side === 'me') {
     const s = k === 'sess' ? TR.sess.find(x => x.id === id) : null;
     if (s) return sessSheet(s);
+    // a habit opens its own page; one that has since been taken away has nowhere to go
+    if (k === 'hb')
+      return allHabits().some(h => h.id === id) ? A.hbPage({ id }) : toast('That habit is no longer set.');
     return goDate(d);
   }
   const cid = CH.cid,
@@ -43,7 +47,7 @@ A.chRefGo = ({ k, d, id }) => {
     closeAll();
     A.coClient({ id: cid });
   }
-  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : 'food';
+  CT = k === 'sess' ? 'train' : k === 'wt' ? 'prog' : k === 'hb' ? 'habits' : 'food';
   if (CT === 'food') CV.day = d;
   renderClient();
   const b = $('#ccBody');
@@ -120,7 +124,7 @@ A.cmtGo = async () => {
 
 /* ---------- saved replies ---------- */
 /* where a saved reply or a draft goes: whichever box for writing is open */
-const writeBox = () => $('#ckReply') || $('#chT') || $('#cmtT');
+const writeBox = () => $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
 function snipFill(text) {
   const c = getClient((CH && CH.cid) || (CKO && CKO.c) || CC),
     box = writeBox();
@@ -256,6 +260,13 @@ const PULSE = [
 const pulseCoach = () => coached() && !!(P.co && P.co.pulse && P.co.pulse.on);
 /* asked for by a coach, or switched on by the person for themselves (08w-mine.js) */
 const pulseOn = () => pulseCoach() || (guided() && !!P.pulseSelf);
+/* who sees the answers, as the person is told */
+const pulseSay = () =>
+  !coached()
+    ? 'Kept in your diary, and shown as a line over the weeks under Progress.'
+    : CG.coach.share && CG.coach.share.recovery
+      ? 'Your coach sees these as a line over the weeks.'
+      : 'Your coach sees these only if you share Recovery with them.';
 /* on Today: three taps, for clients whose coach asked for it */
 function pulseCard() {
   if (!pulseOn() || S.date !== today() || LENS) return '';
@@ -267,9 +278,7 @@ function pulseCard() {
   return `<section class="card stack" id="pulseCard"><div>${pulseCoach() ? `<div class="tiny muted">For your coach, ${esc(CG.coach.coach_name)}</div>` : ''}<h2>How are you today?</h2></div>${PULSE.map(
     ([k, l]) =>
       `<div class="f">${l}<div class="opts scale" data-many="0">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="pulseSet" data-k="${k}" data-n="${n}" aria-pressed="${pu[k] === n}">${n}</button>`).join('')}</div></div>`,
-  ).join(
-    '',
-  )}<p class="tiny muted">1 is low, 5 is high. ${!coached() ? 'Kept in your diary, and shown as a line over the weeks under Progress.' : CG.coach.share && CG.coach.share.recovery ? 'Your coach sees these as a line over the weeks.' : 'Your coach sees these only if you share Recovery with them.'}</p></section>`;
+  ).join('')}<p class="tiny muted">1 is low, 5 is high. ${pulseSay()}</p></section>`;
 }
 A.pulseSet = ({ k, n }) => {
   const d = day();
