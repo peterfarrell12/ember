@@ -491,4 +491,12 @@ declare global {
   const cycleList: typeof m41.cycleList;
   const symptomCounts: typeof m41.symptomCounts;
   const cycleRows: typeof m41.cycleRows;
+  const CY_SHARE_V: typeof m41.CY_SHARE_V;
+  const CY_LEVELS: typeof m41.CY_LEVELS;
+  const cyLevel: typeof m41.cyLevel;
+  const cycleForCoach: typeof m41.cycleForCoach;
+  const cycleFromCoach: typeof m41.cycleFromCoach;
+  const CY_GAP: typeof m41.CY_GAP;
+  const longGap: typeof m41.longGap;
+  const sampleCycle: typeof m41.sampleCycle;
 }

@@ -113,6 +113,7 @@ function calDay(c, D, k, ctx) {
     });
   if (ctx.ckDay != null && wdOf(k) === ctx.ckDay && k > tk)
     out.push({ kind: 'ck', icon: 'edit', label: 'Check-in due', sub: 'Their answers arrive with the week’s figures' });
+  out.push(...cyCalDay(c, k)); // a period starting, or expected, where they share their cycle (08wm-cyclecoach.js)
   out.push(...hbCalDay(c, D, k)); // the habits set for them (08wi-habitdesk.js)
   out.push(...cvPkgDay(c, k)); // the steps of a package on the day
   out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day

@@ -75,6 +75,9 @@ jobs:
       - name: The key a coach's widgets use (counts only, replaced, dropped)
         working-directory: supabase
         run: npm run test:widgets
+      - name: Sharing a cycle with a coach (what a link may hold, and who may set it)
+        working-directory: supabase
+        run: npm run test:cycle
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

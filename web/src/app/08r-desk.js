@@ -439,10 +439,11 @@ function coService() {
 A.coAskShare = () => {
   const c = getClient(CC);
   if (!c || !c.link) return;
-  const off = SHARE_AREAS.filter(a => !(c.share && c.share[a]));
-  if (!off.length) return toast(c.name.split(' ')[0] + ' already shares everything.');
+  const off = SHARE_AREAS.filter(a => !(c.share && c.share[a])),
+    cyc = !cyOf(c); // the cycle can always be asked about: a coach cannot tell not tracked from not shared
+  if (!off.length && !cyc) return toast(c.name.split(' ')[0] + ' already shares everything.');
   openSheet(
-    `${sh('Ask ' + c.name.split(' ')[0] + ' to share more')}<div class="sheet-b"><p class="small">Choose what you would like to see. They are asked in their app and can say no; nothing changes unless they agree.</p>${off.map(a => `<button class="chk" data-act="cgPageOpen" data-area="${a}" aria-pressed="false"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`).join('')}<label class="f">Why, in a line<input class="inp" id="asWhy" maxlength="120" placeholder="So I can set your calories properly" autocomplete="off"></label></div><div class="sheet-f"><button class="btn" data-act="coAskShareGo">Ask</button></div>`,
+    `${sh('Ask ' + c.name.split(' ')[0] + ' to share more')}<div class="sheet-b"><p class="small">Choose what you would like to see. They are asked in their app and can say no; nothing changes unless they agree.</p>${off.map(a => `<button class="chk" data-act="cgPageOpen" data-area="${a}" aria-pressed="false"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`).join('')}${cyc ? `<button class="chk" data-act="cgPageOpen" data-area="cycle" aria-pressed="false"><span class="tb"></span><span><b>Cycle</b><small class="muted" style="display:block;font-weight:400">Where they are in their cycle and their period days, if they track it in Ember. They are asked quietly: you are not told what they answer or whether they track it, and you see it only if they share it</small></span></button>` : ''}<label class="f">Why, in a line<input class="inp" id="asWhy" maxlength="120" placeholder="So I can set your calories properly" autocomplete="off"></label></div><div class="sheet-f"><button class="btn" data-act="coAskShareGo">Ask</button></div>`,
     true,
   );
 };
@@ -450,8 +451,12 @@ A.coAskShareGo = async () => {
   const c = getClient(CC),
     areas = [...document.querySelectorAll('.sheet .chk[data-area][aria-pressed="true"]')].map(el => el.dataset.area);
   if (!areas.length) return toast('Choose at least one.');
-  if (!(await pushAssign(c.uid, 'ask', { areas, why: ($('#asWhy').value || '').trim().slice(0, 120) }))) return;
-  cvLog(c.id, 'Asked to see ' + cgList(areas.map(a => SHARE_LABEL[a][0].toLowerCase())));
+  const why = ($('#asWhy').value || '').trim().slice(0, 120),
+    four = areas.filter(a => SHARE_AREAS.includes(a));
+  // the cycle is asked about on its own: it has its own consent, and no answer comes back
+  if (areas.includes('cycle') && !(await pushAssign(c.uid, 'cyask', { why }))) return;
+  if (four.length && !(await pushAssign(c.uid, 'ask', { areas: four, why }))) return;
+  cvLog(c.id, 'Asked to see ' + cgList(areas.map(a => (a === 'cycle' ? 'cycle' : SHARE_LABEL[a][0].toLowerCase()))));
   closeSheet();
   renderClient();
   toast('Asked. You will see it here if they agree.');

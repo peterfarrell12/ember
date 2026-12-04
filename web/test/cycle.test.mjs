@@ -2,6 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  cycleForCoach,
+  cycleFromCoach,
+  longGap,
+  CY_GAP,
+  sampleCycle,
+  cyLevel,
+  CY_LEVELS,
+  cyDiff,
   emptyCycle,
   cleanCycle,
   periods,
@@ -278,6 +286,138 @@ test('the cycle record stays apart: not on a widget, not counted, not read outsi
     .filter(f => /^0.*\.js$/.test(f) && !['08wl-cycle.js', '08y-account.js'].includes(f))
     .filter(f => /(?<![\w$.])CY(?![\w$])/.test(read(f)));
   assert.deepEqual(others, [], 'only the cycle screens and the person’s own export read the record');
-  for (const f of ['coaching.js', 'widgets.js', 'ai-tasks.js', 'ai-server.js'])
+  for (const f of ['widgets.js', 'ai-tasks.js', 'ai-server.js'])
     assert.doesNotMatch(read(f), /cycle\.js|cleanCycle|cycleWords/, f + ' knows nothing of it');
+  // what a coach is sent is cut in one place, by the cycle's own rule, and only from the record handed to it
+  assert.match(read('coaching.js'), /cycleForCoach\(full\.cycle, on\.cycle/, 'the shared copy cuts the cycle by level');
+  // a coach's screens read a client's cycle through cyOf alone, and never the coach's own record
+  const coach = fs.readdirSync(dir).filter(f => /^0.*\.js$/.test(f) && /\bc\.cy\b/.test(read(f)));
+  assert.deepEqual(coach, ['08wm-cyclecoach.js'], 'only cyOf reads what a client shared');
+  // nothing of it goes to Ember AI, the bell or a rule
+  for (const f of ['08u-assist.js', '08vm-bell.js', 'bell.js', 'automations.js', '05j-widgets.js'])
+    assert.doesNotMatch(read(f), /cyOf\(|cyMine\(|\.cy\b/, f + ' does not read a cycle');
+});
+
+test('what a coach is sent: nothing unless shared, period days at level 1, flow and symptoms at level 2, never a note', () => {
+  const t = '2026-12-04',
+    c = cleanCycle({
+      on: true,
+      kind: 'reg',
+      len: 29,
+      ps: [
+        { s: '2025-01-01', e: '2025-01-05' },
+        { s: '2026-10-09', e: '2026-10-13' },
+        { s: '2026-11-07', e: '2026-11-11' },
+      ],
+      d: {
+        '2026-11-07': { f: 3, s: ['cr'], n: 'a private note' },
+        '2026-11-20': { n: 'only a note' },
+        '2026-06-01': { f: 1 },
+      },
+    });
+  assert.equal(cycleForCoach(c, 0, t), null);
+  assert.equal(cycleForCoach(c, true, t), null, 'true is not a level');
+  assert.equal(cycleForCoach(c, 3, t), null);
+  assert.equal(cycleForCoach({ ...c, on: false }, 2, t), null, 'tracking off: nothing, whatever the level');
+  assert.equal(cycleForCoach(null, 2, t), null);
+  const one = cycleForCoach(c, 1, t);
+  assert.deepEqual(one, {
+    lv: 1,
+    est: 1,
+    len: 29,
+    ps: [
+      { s: '2026-10-09', e: '2026-10-13' },
+      { s: '2026-11-07', e: '2026-11-11' },
+    ],
+  });
+  assert.equal('d' in one, false, 'no symptoms at level 1');
+  const two = cycleForCoach(c, 2, t);
+  assert.deepEqual(
+    two.d,
+    { '2026-11-07': { f: 3, s: ['cr'] } },
+    'ninety days, flow and symptoms, a day with only a note left out',
+  );
+  assert.doesNotMatch(JSON.stringify(two), /note/, 'a note is never sent');
+  // why there is no estimate is not said
+  for (const kind of ['irr', 'hc', 'none']) {
+    const got = cycleForCoach({ ...c, kind }, 2, t);
+    assert.equal(got.est, 0);
+    assert.equal(got.len, 0);
+    assert.doesNotMatch(JSON.stringify(got), /hc|none|irr|kind/);
+  }
+});
+
+test('the coach\u2019s side reads what arrived with the same rules, and nothing from a level it was not given', () => {
+  const t = '2026-12-04',
+    c = {
+      on: true,
+      kind: 'reg',
+      len: 0,
+      ps: [
+        { s: '2026-10-09', e: '2026-10-13' },
+        { s: '2026-11-07', e: '2026-11-11' },
+      ],
+      d: { '2026-11-07': { f: 2, s: ['cr'], n: 'x' } },
+    },
+    got = cycleFromCoach(cycleForCoach(c, 2, t));
+  assert.equal(got.lv, 2);
+  assert.equal(
+    cycleWords(got.rec, t, t),
+    cycleWords(cleanCycle(c), t, t),
+    'the coach reads the same day the person does',
+  );
+  assert.deepEqual(nextPeriod(got.rec, t), nextPeriod(cleanCycle(c), t));
+  assert.deepEqual(got.rec.d, { '2026-11-07': { f: 2, s: ['cr'] } });
+  // a copy that claims level 1 but carries days: the days are dropped; a note that slipped in is dropped too
+  assert.deepEqual(cycleFromCoach({ lv: 1, est: 1, ps: c.ps, d: c.d }).rec.d, {});
+  assert.equal(JSON.stringify(cycleFromCoach({ lv: 2, est: 1, ps: c.ps, d: c.d })).includes('"n"'), false);
+  assert.equal(cycleFromCoach(null), null);
+  assert.equal(cycleFromCoach({ ps: c.ps }), null, 'no level: nothing was shared');
+  assert.equal(cycleFromCoach({ lv: 1, est: 0, ps: c.ps }).rec.kind, 'irr');
+  assert.equal(
+    nextPeriod(cycleFromCoach({ lv: 1, est: 0, ps: c.ps }).rec, t),
+    null,
+    'no estimate where the person has none',
+  );
+});
+
+test('a long gap: said after ninety days, only to someone who expects periods', () => {
+  const c = k => ({ on: true, kind: k, ps: [{ s: '2026-08-01', e: '2026-08-05' }], d: {} });
+  assert.equal(CY_GAP, 90);
+  assert.equal(longGap(c('reg'), '2026-10-30'), 0, 'ninety days exactly: not yet');
+  assert.equal(longGap(c('reg'), '2026-10-31'), 91);
+  assert.equal(longGap(c('irr'), '2026-12-04'), 125);
+  assert.equal(longGap(c('hc'), '2026-12-04'), 0);
+  assert.equal(longGap(c('none'), '2026-12-04'), 0);
+  assert.equal(longGap({ ...c('reg'), on: false }, '2026-12-04'), 0);
+  assert.equal(
+    longGap({ on: true, kind: 'reg', ps: [], d: {} }, '2026-12-04'),
+    0,
+    'nothing logged yet: nothing to measure from',
+  );
+});
+
+test('a sample cycle: six periods about four weeks apart, the same each time, symptoms only at level 2', () => {
+  const t = '2026-12-04',
+    a = sampleCycle(1234, t, 2),
+    b = sampleCycle(1234, t, 2),
+    one = sampleCycle(1234, t, 1);
+  assert.deepEqual(a, b);
+  assert.equal(a.ps.length, 6);
+  assert.equal(a.est, 1);
+  assert.ok(a.ps[5].s <= t && cyDiff(a.ps[5].s, t) < 35);
+  for (let i = 1; i < 6; i++)
+    assert.ok(cyDiff(a.ps[i - 1].s, a.ps[i].s) >= 26 && cyDiff(a.ps[i - 1].s, a.ps[i].s) <= 33);
+  assert.ok(Object.keys(a.d).length > 3);
+  assert.equal('d' in one, false);
+  assert.ok(nextPeriod(cycleFromCoach(a).rec, t), 'a sample has a next period to show');
+});
+
+test('sharing levels: 1 and 2 only', () => {
+  assert.deepEqual([0, 1, 2, 3, '1', true, null, undefined, 1.5].map(cyLevel), [0, 1, 2, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(
+    CY_LEVELS.map(l => l[0]),
+    [0, 1, 2],
+  );
+  assert.equal(cleanCycle({ on: true, sat: '2026-12-04T10:00:00.000Z', sv: 1 }).sv, 1);
 });

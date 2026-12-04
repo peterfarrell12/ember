@@ -60,6 +60,15 @@ function chLine(vals, opts = {}) {
     tone = CH_TONE[opts.tone] || 'var(--primary)',
     last = pts[pts.length - 1];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.say || '')}" preserveAspectRatio="none">
+    ${(opts.spans || [])
+      .map(([a, b, k]) => {
+        // a stretch of the run shaded behind the line, from half a step before its first point to half a step after its last
+        const half = (W - pad * 2) / (vals.length - 1) / 2,
+          x0 = Math.max(0, x(a) - half),
+          x1 = Math.min(W, x(b) + half);
+        return `<rect class="cy-band ${k}" x="${x0.toFixed(1)}" y="0" width="${(x1 - x0).toFixed(1)}" height="${H}"/>`;
+      })
+      .join('')}
     ${opts.band ? `<rect x="0" width="${W}" y="${y(opts.band[1]).toFixed(1)}" height="${Math.max(0, y(opts.band[0]) - y(opts.band[1])).toFixed(1)}" class="ch-band"/>` : ''}
     ${opts.guide != null ? `<line x1="0" x2="${W}" y1="${y(opts.guide).toFixed(1)}" y2="${y(opts.guide).toFixed(1)}" class="ch-g"/>` : ''}
     <path d="${path}" fill="none" stroke="${tone}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>

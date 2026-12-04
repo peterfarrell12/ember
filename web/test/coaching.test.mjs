@@ -160,6 +160,37 @@ test('sharing everything sends the summary, the events and a copy of the recent 
   assert.equal(c.view.train.sess.length, 1);
 });
 
+test('the cycle is a choice apart: sent only at the level chosen, never with the four areas alone', () => {
+  const cycle = {
+      on: true,
+      kind: 'reg',
+      ps: [{ s: '2026-11-07', e: '2026-11-11' }],
+      d: { '2026-11-07': { f: 2, s: ['cr'], n: 'private' } },
+    },
+    withCy = { ...full(), cycle, today: '2026-12-04' };
+  // everything else shared, the cycle not: nothing of it leaves, and the share looks as it always did
+  const none = sharedCopy(withCy, all);
+  assert.equal('cy' in none, false);
+  assert.equal(Object.keys(none.share).length, 4);
+  assert.doesNotMatch(JSON.stringify(none), /2026-11-07.*2026-11-11|private|"cy"/);
+  assert.equal('cy' in sharedCopy(withCy, { ...all, cycle: true }), false, 'true is not a level');
+  // level 1 with nothing else shared: the period days and no symptoms
+  const one = sharedCopy(withCy, { cycle: 1 });
+  assert.deepEqual(one.cy, { lv: 1, est: 1, len: 0, ps: [{ s: '2026-11-07', e: '2026-11-11' }] });
+  assert.equal(one.share.cycle, 1);
+  assert.equal(one.share.food, false);
+  // level 2: flow and symptoms, and never the note
+  const two = sharedCopy(withCy, { cycle: 2 });
+  assert.deepEqual(two.cy.d, { '2026-11-07': { f: 2, s: ['cr'] } });
+  assert.doesNotMatch(JSON.stringify(two), /private/);
+  // a level left on the link after tracking was switched off, or with no record: nothing is sent or said
+  for (const f of [{ ...withCy, cycle: { ...cycle, on: false } }, { ...withCy, cycle: null }, full()]) {
+    const c = sharedCopy(f, { ...all, cycle: 2 });
+    assert.equal('cy' in c, false);
+    assert.equal('cycle' in c.share, false);
+  }
+});
+
 test('only true counts as shared, and unknown areas are ignored', () => {
   const c = sharedCopy(full(), { food: 'yes', photos: true, weight: 1 });
   assert.deepEqual(c.share, { food: true, training: false, weight: true, recovery: false });

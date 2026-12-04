@@ -238,7 +238,20 @@ function ovAbout(c, D) {
     ${row('Streak', st.streak ? `<b>${st.streak} day${st.streak === 1 ? '' : 's'}</b>` : '')}
     ${row('Next call', call ? `<b>${shortDate(call.d)}${call.tm ? ' at ' + call.tm : ''}</b>` : '')}
     ${row('Tags', tagPills(c) || '<span class="muted">None</span>')}
-    ${D.live ? row('Shares with you', `<b>${esc(['food', 'training', 'weight', 'recovery'].filter(a => D.shares(a)).join(', ') || 'nothing yet')}</b>`) : ''}</div></section>`;
+    ${
+      D.live
+        ? row(
+            'Shares with you',
+            `<b>${esc(
+              ['food', 'training', 'weight', 'recovery']
+                .filter(a => D.shares(a))
+                .concat(cyOf(c) ? ['cycle'] : [])
+                .join(', ') || 'nothing yet',
+            )}</b>`,
+          )
+        : ''
+    }
+    ${cyAboutRow(c, row)}</div></section>`;
 }
 function ovPage(c, D) {
   const pin = D.rec.pin;

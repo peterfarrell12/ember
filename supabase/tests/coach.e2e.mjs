@@ -1163,6 +1163,80 @@ try {
     },
   );
   await step(
+    "her cycle is shared only when she chooses it, at the level she chooses, and goes when she switches tracking off",
+    async () => {
+      const link = async () =>
+        (
+          await admin
+            .from("coach_links")
+            .select("share, coach_status(data)")
+            .eq("client_id", people[1])
+            .eq("status", "active")
+        ).data[0];
+      const copyOf = (l) => {
+        const st = Array.isArray(l.coach_status) ? l.coach_status[0] : l.coach_status;
+        return (st && st.data) || null;
+      };
+      const two = (n) => String(n).padStart(2, "0");
+      const day = new Date();
+      day.setDate(day.getDate() - 10);
+      const start = `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+      // not tracking: nothing about a cycle under Your coach
+      await closeSheets(b);
+      await b.click("#chipYou");
+      await b.click('[data-act="myCoach"]');
+      await b.waitForSelector('.sheet [data-act="cgShare"]');
+      assert.equal(await b.locator("#cyShareRow").count(), 0);
+      await closeSheets(b);
+      // she switches tracking on: still nothing goes to the coach
+      await b.click('[data-act="stOpen"]');
+      await b.click('[data-act="stGo"][data-sec="prof"]');
+      await b.click('#stCycle [role="switch"]');
+      await b.fill("#cyS", start);
+      await b.click("#cyGo");
+      await b.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
+      await b.waitForTimeout(2500);
+      let l = await link();
+      assert.equal("cycle" in l.share, false, "tracking is not sharing");
+      assert.equal(JSON.stringify(copyOf(l) || {}).includes('"cy"'), false);
+      // she shares the first level, with its own consent
+      await b.click('[data-act="cyShare"]');
+      await b.waitForSelector("#cyShareConsent");
+      assert.match(
+        await text(b, "#cyShare"),
+        /Not shared[\s\S]*Where you are and period days[\s\S]*Also flow and symptoms[\s\S]*Your notes are never sent/,
+      );
+      await b.click('[data-act="cyShareLv"][data-v="1"]');
+      assert.equal(await b.innerText("#cyShareGo"), "Agree and share");
+      await b.click("#cyShareGo");
+      await until("the cycle to reach the coach's copy", async () => {
+        const x = await link(),
+          c = copyOf(x);
+        return x.share.cycle === 1 && c && c.cy && c.cy.lv === 1;
+      });
+      l = await link();
+      assert.deepEqual(Object.keys(copyOf(l).cy).sort(), ["est", "len", "lv", "ps"], "period days and no symptoms");
+      assert.equal(copyOf(l).cy.ps[0].s, start);
+      assert.equal(copyOf(l).share.cycle, 1);
+      // the coach sees where she is
+      await a.reload();
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
+      await a.waitForSelector("#cyAbout", { timeout: 20000 });
+      assert.match(await text(a, "#cyAbout"), /^Day 11 · /);
+      assert.doesNotMatch(await text(a, "#cyAbout"), /Sample/);
+      await closeSheets(a);
+      // tracking switched off: the link forgets the level and the copy carries nothing of it
+      await b.click('#stCycle [role="switch"]');
+      await until("the cycle to leave the coach's copy", async () => {
+        const x = await link(),
+          c = copyOf(x);
+        return !("cycle" in x.share) && c && !("cy" in c) && !("cycle" in c.share);
+      });
+      await b.click('.tabs [data-tab="today"]');
+    },
+  );
+  await step(
     "the client can see exactly what the coach sees, and pausing takes it away at once",
     async () => {
       await closeSheets(b);

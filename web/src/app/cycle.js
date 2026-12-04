@@ -13,6 +13,8 @@
            day was assumed by Ember and not given by the person
      d     what was logged on a day: { f: flow 1 to 3, s: [symptom keys], n: a note }
      ask   the day "Not yet" was last answered, so the question is not asked twice in a day
+     sat   when the person agreed to share it with their coach; sv the version of that wording. How much is
+           shared is not kept here: it is the link's own (share.cycle, 1 or 2), so a new coach starts with nothing
 
    Everything here is an estimate from a calendar, general guidance and never a diagnosis. It names no fertile
    window and no ovulation day: it is not for contraception or for planning a pregnancy. */
@@ -73,7 +75,19 @@ const median = xs => {
 };
 
 /** A record with nothing in it, switched off. */
-export const emptyCycle = () => ({ v: 1, on: false, at: '', cv: 0, kind: 'reg', len: 0, ps: [], d: {}, ask: '' });
+export const emptyCycle = () => ({
+  v: 1,
+  on: false,
+  at: '',
+  cv: 0,
+  kind: 'reg',
+  len: 0,
+  ps: [],
+  d: {},
+  ask: '',
+  sat: '',
+  sv: 0,
+});
 
 /**
  * A record made safe to use: only the known fields, dates that are dates, periods in order and not overlapping.
@@ -89,6 +103,8 @@ export function cleanCycle(c) {
   const len = Math.round(+c.len || 0);
   o.len = len >= 21 && len <= 45 ? len : 0;
   o.ask = isKey(c.ask) ? c.ask : '';
+  o.sat = typeof c.sat === 'string' ? c.sat.slice(0, 30) : '';
+  o.sv = +c.sv || 0;
   const ps = (Array.isArray(c.ps) ? c.ps : [])
     .filter(p => p && isKey(p.s))
     .map(p => {
@@ -438,4 +454,114 @@ export function cycleRows(c, today) {
       ];
     }),
   );
+}
+
+/* ---------- sharing with a coach, and what a coach is sent ---------- */
+
+/** The version of the wording a person agrees to before any of it is shared with a coach. */
+export const CY_SHARE_V = 1;
+/** How much is shared: nothing, where she is and her period days, or those and flow and symptoms. A note never. */
+export const CY_LEVELS = /** @type {const} */ ([
+  [0, 'Not shared', 'Your coach sees nothing about your cycle, and cannot tell whether you track it'],
+  [
+    1,
+    'Where you are and period days',
+    'Which part of your cycle you are in, your period days and the next one expected',
+  ],
+  [2, 'Also flow and symptoms', 'The same, with the flow and symptoms you log. Never your notes'],
+]);
+/** A sharing level made safe: 1 or 2, anything else is 0. @param {unknown} v */
+export const cyLevel = v => (v === 1 || v === 2 ? v : 0);
+/** How far back a coach is sent: about six cycles of periods, and ninety days of symptoms. */
+const COACH_BACK = 200;
+const COACH_DAYS = 90;
+
+/**
+ * What is sent to a coach, cut to the level the person chose. Null when tracking is off or nothing is shared,
+ * so a coach's copy looks the same for someone who does not track as for someone who does not share.
+ * The reason no estimate is made (irregular, contraception, no periods) is not sent: the coach is told only
+ * whether Ember estimates or not. A note is never sent.
+ * @param {any} c @param {unknown} level @param {string} today
+ */
+export function cycleForCoach(c, level, today) {
+  const lv = cyLevel(level);
+  if (!c || !c.on || !lv || !isKey(today)) return null;
+  const rec = cleanCycle(c),
+    from = cyAdd(today, -COACH_BACK);
+  /** @type {{ lv: number, est: number, len: number, ps: { s: string, e: string, x?: number }[], d?: Record<string, { f?: number, s?: string[] }> }} */
+  const out = {
+    lv,
+    est: rec.kind === 'reg' ? 1 : 0,
+    len: rec.kind === 'reg' ? rec.len : 0,
+    ps: rec.ps.filter(p => p.s >= from && p.s <= today).slice(-8),
+  };
+  if (lv === 2) {
+    const since = cyAdd(today, -COACH_DAYS);
+    out.d = {};
+    for (const [k, v] of Object.entries(rec.d)) {
+      if (k < since || k > today || !(v.f || v.s)) continue;
+      out.d[k] = { ...(v.f ? { f: v.f } : {}), ...(v.s ? { s: v.s } : {}) };
+    }
+  }
+  return out;
+}
+
+/**
+ * The coach's side: what arrived, made into a record the rules above can read. Null when nothing was shared.
+ * @param {any} cy
+ * @returns {{ lv: number, rec: ReturnType<typeof emptyCycle> } | null}
+ */
+export function cycleFromCoach(cy) {
+  if (!cy || typeof cy !== 'object' || !cyLevel(cy.lv)) return null;
+  const rec = cleanCycle({
+    on: true,
+    kind: cy.est ? 'reg' : 'irr',
+    len: cy.len,
+    ps: cy.ps,
+    d: cy.lv === 2 ? cy.d : {},
+  });
+  for (const v of Object.values(rec.d)) delete v.n;
+  return { lv: cy.lv, rec };
+}
+
+/** After this many days with no period logged, the person (and only the person) is told it may be worth a word with a GP. */
+export const CY_GAP = 90;
+/**
+ * Has it been a long time since a period was logged, for someone who expects periods? Never for someone who
+ * said they are on hormonal contraception or have no periods at the moment.
+ * @param {any} c @param {string} today
+ * @returns {number} the days since the last period started, or 0
+ */
+export function longGap(c, today) {
+  if (!c || !c.on || (c.kind !== 'reg' && c.kind !== 'irr')) return 0;
+  const ps = periods(c, today),
+    last = ps[ps.length - 1];
+  if (!last) return 0;
+  const n = cyDiff(last.s, today);
+  return n > CY_GAP ? n : 0;
+}
+
+/**
+ * A sample cycle for a sample client, invented from a seed: six cycles of about four weeks, and at level 2 a
+ * few symptoms around each period. Marked Sample wherever it is shown.
+ * @param {number} seed @param {string} today @param {number} level
+ */
+export function sampleCycle(seed, today, level) {
+  let x = (Math.abs(Math.round(seed)) % 2147483646) + 1;
+  const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647,
+    len = 27 + Math.floor(rnd() * 4),
+    ps = [],
+    /** @type {Record<string, any>} */ d = {};
+  let s = cyAdd(today, -(3 + Math.floor(rnd() * (len - 6))));
+  for (let i = 0; i < 6; i++) {
+    const plen = 4 + Math.floor(rnd() * 2);
+    ps.unshift({ s, e: cyAdd(s, plen - 1) });
+    if (level === 2) {
+      d[s] = { f: 3, s: ['cr'] };
+      d[cyAdd(s, 1)] = { f: 2, s: rnd() < 0.5 ? ['cr', 'le'] : ['le'] };
+      d[cyAdd(s, -2)] = { s: rnd() < 0.5 ? ['bl', 'cv'] : ['lm'] };
+    }
+    s = cyAdd(s, -(len + Math.floor(rnd() * 3) - 1));
+  }
+  return cycleForCoach({ on: true, kind: 'reg', len: 0, ps, d }, level, today);
 }

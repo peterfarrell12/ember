@@ -488,7 +488,10 @@ function cvTargetsCard(c, D) {
         : ''
     }</section>`;
 }
-const cvStall = (c, D) => (D.live && c.link && !c.paused && (CG.wk || {})[c.link] ? cgStallCard(c, CG.wk[c.link]) : '');
+const cvStall = (c, D) =>
+  D.live && c.link && !c.paused && (CG.wk || {})[c.link]
+    ? (card => (card ? card + cyStallNote(c) : ''))(cgStallCard(c, CG.wk[c.link]))
+    : '';
 /* the section itself, cvNutrition, is in 08vc-nutrition.js with the cards that go into depth */
 
 /* ---------- training ---------- */
@@ -713,7 +716,7 @@ function cvBody(c, t) {
         ? cvTrainSec(c, D) // with an account; the device-only tests keep the prototype's section
         : cvTraining(c, D)
       : t === 'well'
-        ? cvWellness(c, D)
+        ? cvWellness(c, D) + cvCycle(c, D)
         : t === 'cal'
           ? cvCalendar(c, D) + cgCallsCard(c)
           : t === 'ck'

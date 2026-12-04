@@ -237,3 +237,19 @@
   background: none;
   border: 1px dashed var(--cyc);
 }
+
+/* the coach's calendar of a client: a period starting, or expected (08wm-cyclecoach.js) */
+.cal-ch.cyc i {
+  border-color: var(--cyc);
+  border-radius: 50%;
+}
+.cal-ch.cyc.done i {
+  background: var(--cyc);
+}
+.cal-it.cyc .cal-ic {
+  color: var(--cyc);
+}
+.cal-it.cyc.done .cal-ic {
+  background: var(--cyc-soft);
+  color: var(--cyc);
+}

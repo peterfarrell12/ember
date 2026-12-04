@@ -20,9 +20,16 @@
 let CY = null; // the record, or null when there has never been one
 let CYS = null; // the log that is open: { date }
 const CY_CONSENT =
-  'Your cycle is health information. By switching this on you agree to Ember keeping what you log here in your account, to show it to you and to work out the estimates. Nobody else sees it: it is not shown to a coach and not sent to Ember AI. You can stop, or delete all of it, at any time in Settings.';
+  'Your cycle is health information. By switching this on you agree to Ember keeping what you log here in your account, to show it to you and to work out the estimates. It is not sent to Ember AI, and a coach sees none of it unless you later choose to share it with them, which is a separate choice and off until you make it. You can stop, or delete all of it, at any time in Settings.';
 const CY_NOTE =
   'Estimates are worked out from the dates you log, and get closer as you log more. This is general guidance, not medical advice, and it is not for contraception or for planning a pregnancy.';
+/* said to the person only, never to a coach, when no period has been logged for more than 90 days (longGap).
+   The owner's wording to change. */
+const CY_GAP_LINE =
+  'No period has been logged for more than 90 days. If that is not what you would expect, it is worth mentioning to your GP. Periods can stop for many reasons, and eating too little for the training you do is one of them. This is general guidance, not a diagnosis.';
+/* what a person agrees to before any of it goes to their coach: consent wording, so the owner's to change */
+const CY_SHARE_CONSENT =
+  'Your cycle is health information. By sharing it you agree to Ember sending what you choose here to your coach, so they can take it into account in your training and when they read your weight. Your notes are never sent, and none of it goes to Ember AI. You can change this or switch it off at any time, and your coach stops seeing it at once.';
 const CY_WHY = {
   irr: 'You said your cycles are irregular, so Ember makes no predictions. It keeps a record of what you log.',
   hc: 'You said you are on hormonal contraception, so Ember makes no predictions. It keeps a record of what you log.',
@@ -252,6 +259,7 @@ A.cyFlip = () => {
   if (CY && CY.on) {
     CY.on = false;
     cySave();
+    cyShareSet(0); // switched off, nothing of it is shared
     stOk('stCycle');
     return toast('Cycle tracking is off. What you logged is kept until you delete it.');
   }
@@ -337,6 +345,14 @@ function cySetRows() {
         ),
       on &&
         stLink('cyEdit', 'Period dates', 'Add, change or remove a period', CY.ps.length ? String(CY.ps.length) : ''),
+      on &&
+        hasCoach() &&
+        stLink(
+          'cyShare',
+          'Share with your coach',
+          'Off unless you choose it, and never part of sharing anything else',
+          cyShareLv() ? (cyShareLv() === 2 ? 'With symptoms' : 'Period days') : 'Not shared',
+        ),
       CY &&
         stRowHtml(
           'Your cycle records',
@@ -345,7 +361,13 @@ function cySetRows() {
           'stCycleData',
         ),
     ],
-    on ? 'Kept in your account and shown only to you. It is not sent to a coach or to Ember AI.' : '',
+    !on
+      ? ''
+      : cyShareLv()
+        ? 'Kept in your account and never sent to Ember AI. Your coach sees what you chose to share, and nothing else.'
+        : hasCoach()
+          ? 'Kept in your account and shown only to you. It is never sent to Ember AI, and your coach sees none of it unless you share it.'
+          : 'Kept in your account and shown only to you. It is not sent to a coach or to Ember AI.',
   );
 }
 A.cyExport = () => {
@@ -361,6 +383,7 @@ A.cyDelete = () => {
   );
 };
 A.cyDeleteGo = () => {
+  cyShareSet(0); // the coach's copy goes with it
   CY = null;
   Store.del('meta', 'cycle');
   if (S.pv === 'cyc') S.pv = 'food';
@@ -460,6 +483,7 @@ function viewCycle() {
     longest = Math.max(st.hi, ...list.map(c => c.len || 0), 28),
     sym = symptomCounts(CY, addDays(t, -90));
   const now = `<section class="card stack" id="cyTop"><div class="between" style="align-items:flex-start"><div><div class="muted small" style="font-weight:600">Today</div><div class="cy-big${info.p ? ' p' : ''}">${esc(w || (CY.ps.length ? 'Nothing to show yet' : 'No period logged yet'))}</div>${part && part[1] ? `<div class="tiny muted">${part[1]}${info.est ? ' · Estimate' : ''}</div>` : ''}</div><button class="btn sm ghost" data-act="cyOpen">${ic('plus')} Log</button></div>
+    ${longGap(CY, t) ? `<p class="small" id="cyGap">${CY_GAP_LINE}</p>` : ''}
     ${next ? `<p class="small" id="cyViewNext">${esc(next)} <span class="pill">Estimate</span></p>` : ''}
     ${CY.kind !== 'reg' ? `<p class="small muted" id="cyWhy">${CY_WHY[CY.kind]}</p>` : !CY.ps.length ? `<p class="small muted">Log your next period, or add your last one under Period dates, and Ember starts to estimate the days ahead.</p>` : ''}</section>`;
   const usual =
@@ -487,5 +511,124 @@ function viewCycle() {
       ? `<div class="cy-rows">${sym.map(([, l, n]) => `<div class="cy-row"><span>${l}</span><span class="cy-bar"><i class="plain" style="width:${Math.min(100, (n / sym[0][2]) * 100).toFixed(1)}%"></i></span><span class="tn muted">${cyDays(n)}</span></div>`).join('')}</div><p class="tiny muted">The last 90 days.</p>`
       : `<p class="small muted">Nothing noted in the last 90 days. Tap Log on any day to add what you notice.</p>`
   }</section>`;
-  return `${now}${cycles}${syms}<p class="tiny muted" id="cyNote">${CY_NOTE} Shown only to you: it is not sent to a coach or to Ember AI.</p>`;
+  return `${now}${cycles}${syms}<p class="tiny muted" id="cyNote">${CY_NOTE} ${cyShareLv() ? `It is not sent to Ember AI. Your coach sees ${cyShareLv() === 2 ? 'where you are in your cycle, your period days and the flow and symptoms you log' : 'where you are in your cycle and your period days'}, never your notes. <button class="link" data-act="cyShare">Change</button>` : `Shown only to you: it is not sent to Ember AI${hasCoach() ? ', and your coach sees none of it unless you share it' : ' or to a coach'}.`}</p>`;
 }
+
+/* ---------- sharing it with a coach: a choice of its own, off until it is made ---------- */
+/* my record, for the copy my coach is sent (cut to the level I chose by sharedCopy), or null */
+// eslint-disable-next-line no-unused-vars -- read by cgPublish and A.cgSees (08l-coaching.js)
+const cyMine = () => (cyOn() ? CY : null);
+/* how much my coach sees: 0, 1 or 2. Kept on the link, so a new coach starts with nothing */
+const cyShareLv = () => (cyOn() && hasCoach() && CG.coach ? cyLevel((CG.coach.share || {}).cycle) : 0);
+/* write the level to the link, and send my coach a fresh copy cut to it */
+async function cyShareSet(lv) {
+  const l = typeof hasCoach === 'function' && hasCoach() ? CG.coach : null;
+  if (!l || cyLevel((l.share || {}).cycle) === cyLevel(lv)) return true;
+  const share = { ...l.share, cycle: cyLevel(lv) };
+  if (!share.cycle) delete share.cycle;
+  try {
+    await (await cgApi()).setShare(l.id, share);
+    l.share = share;
+    CG.sent = '';
+    CG.wkSent = {}; // the weekly summaries are removed with any change to what is shared: send them again
+    lastPub = 0;
+    cgPublish();
+    return true;
+  } catch (e) {
+    toast(cgWhy(e));
+    return false;
+  }
+}
+let CYSH = null; // the sharing sheet: { lv }
+A.cyShare = () => {
+  if (!hasCoach()) return;
+  if (!cyOn()) return A.cySetup(); // nothing to share until it is tracked
+  CYSH = { lv: cyShareLv() };
+  openSheet(
+    `${sh('Share your cycle with your coach')}<div class="sheet-b stack" id="cyShare"></div><div class="sheet-f"><button class="btn" data-act="cyShareGo" id="cyShareGo">Save</button></div>`,
+    true,
+  );
+  cyShareDraw();
+};
+function cyShareDraw() {
+  const b = $('#cyShare');
+  if (!b || !CYSH) return;
+  b.innerHTML = `<p class="small">Choose how much ${esc(CG.coach.coach_name)} sees. This is separate from everything else you share, and it stays off unless you switch it on here.</p>
+    <div class="stack" style="gap:8px" role="radiogroup" aria-label="How much your coach sees">${CY_LEVELS.map(
+      ([v, n, d]) =>
+        `<button class="chk" role="radio" data-act="cyShareLv" data-v="${v}" aria-checked="${CYSH.lv === v}" aria-pressed="${CYSH.lv === v}"><span class="tb"></span><span><b>${n}</b><small class="muted" style="display:block;font-weight:400">${d}</small></span></button>`,
+    ).join('')}</div>
+    <p class="tiny muted" id="cyShareConsent">${CY_SHARE_CONSENT}</p>
+    ${CG.coach.status === 'paused' ? `<p class="tiny muted">Sharing with your coach is paused, so they see nothing until you resume.</p>` : ''}`;
+  const go = $('#cyShareGo');
+  if (go) go.textContent = CYSH.lv && !cyShareLv() ? 'Agree and share' : 'Save';
+}
+A.cyShareLv = ({ v }) => {
+  if (!CYSH) return;
+  CYSH.lv = cyLevel(+v);
+  cyShareDraw();
+};
+A.cyShareGo = async () => {
+  if (!CYSH || !cyOn()) return;
+  const lv = CYSH.lv,
+    was = cyShareLv();
+  if (!(await cyShareSet(lv))) return;
+  if (lv) {
+    CY.sat = new Date().toISOString();
+    CY.sv = CY_SHARE_V;
+  } else {
+    CY.sat = '';
+    CY.sv = 0;
+  }
+  if (P.offer && P.offer.cyask) {
+    delete P.offer.cyask; // answered, either way; the coach is not told which
+    saveProfile();
+  }
+  CYSH = null;
+  closeSheet();
+  cySave();
+  if ($('#stCycle')) stOk('stCycle');
+  if (lv !== was)
+    toast(
+      lv
+        ? 'Your coach can now see ' +
+            (lv === 2 ? 'your cycle, with flow and symptoms.' : 'where you are in your cycle and your period days.')
+        : 'Your cycle is no longer shared.',
+    );
+};
+/* the row under Your coach: where it stands, and the way to change it. Nothing when it is not tracked */
+// eslint-disable-next-line no-unused-vars -- drawn by A.myCoach (08l-coaching.js)
+function cyShareRow() {
+  if (!cyOn() || !hasCoach()) return '';
+  const lv = cyShareLv();
+  return `<button class="chk" id="cyShareRow" data-act="cyShare" aria-pressed="${lv ? 'true' : 'false'}"><span class="tb"></span><span><b>Cycle</b><small class="muted" style="display:block;font-weight:400">${lv ? CY_LEVELS[lv][1] + '. Tap to change' : 'Not shared. Separate from the rest: tap to choose'}</small></span></button>`;
+}
+/* the lines of "See exactly what your coach sees" */
+// eslint-disable-next-line no-unused-vars -- read by A.cgSees (08l-coaching.js)
+function cySeesRows(cy) {
+  if (!cy) return [];
+  const got = cycleFromCoach(cy),
+    t = today(),
+    np = got && nextPeriod(got.rec, t);
+  if (!got) return [];
+  return [
+    ['Cycle', esc(cycleWords(got.rec, t, t) || 'Nothing to show yet')],
+    ['Period dates', got.rec.ps.length + (got.rec.ps.length === 1 ? ' period' : ' periods') + ', first and last day'],
+    ['Next period', np ? 'The estimate you see' : 'No estimate'],
+    ['Flow and symptoms', got.lv === 2 ? 'The last 90 days' : 'Not shared'],
+    ['Your cycle notes', 'Never sent'],
+  ];
+}
+/* a coach asked whether I would share it: a quiet card on Today. What I answer, and whether I track at all,
+   is not sent back; the coach only ever sees the cycle itself, if I share it */
+// eslint-disable-next-line no-unused-vars -- drawn with the other things from a coach (08l-coaching.js)
+function cyAskCard() {
+  const a = P.offer && P.offer.cyask;
+  if (!a || !cyHere() || !hasCoach() || cyShareLv()) return '';
+  return `<section class="card stack" style="border-color:var(--ember)" id="cyAsk"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>Share your cycle too?</h2></div><p class="small">${a.why ? '"' + esc(a.why) + '" ' : ''}${cyOn() ? 'You choose how much they see, and you can switch it off again at any time.' : 'You are not tracking your cycle in Ember. If you would like to, you can set it up first and then choose what your coach sees.'} Your coach is not told what you answer here, or whether you track your cycle at all.</p><div class="two"><button class="btn sm ember" data-act="${cyOn() ? 'cyShare' : 'cySetup'}">${cyOn() ? 'Choose what to share' : 'Set it up'}</button><button class="btn sm ghost" data-act="cyAskNo">Not now</button></div></section>`;
+}
+A.cyAskNo = () => {
+  if (P.offer) delete P.offer.cyask;
+  saveProfile();
+  render();
+};
