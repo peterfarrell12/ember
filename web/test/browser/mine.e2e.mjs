@@ -671,7 +671,13 @@ try {
     await p.click('#toasts [data-act="undoRemove"]');
     await p.waitForFunction(() => /Egg, boiled/.test(document.querySelector('.meals').innerText));
     // a meal saved from the diary is found by what is in it
-    await p.click('[data-act="mealMenu"]');
+    // the egg went to whichever meal the hour suggests, so open that meal's menu, not the first
+    const eggMeal = await p.evaluate(() => {
+      let el = [...document.querySelectorAll('.entry')].find(e => /Egg, boiled/.test(e.textContent));
+      while (el && !el.querySelector('[data-act="mealMenu"]')) el = el.parentElement;
+      return el.querySelector('[data-act="mealMenu"]').dataset.meal;
+    });
+    await p.click(`[data-act="mealMenu"][data-meal="${eggMeal}"]`);
     await p.click('.menu [data-act="saveMeal"]');
     await p.fill('#reName', 'Usual start');
     await p.click('[data-act="saveRecipe"]');
