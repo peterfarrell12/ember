@@ -238,8 +238,8 @@ try {
       // one screen: their own forms, welcome and page, with the rest of their material under them
       const t = await text(pg, '#csBody');
       assert.match(t, /From your own material/);
-      assert.match(t, /Getting started with Dara \| From your material/);
-      assert.match(t, /Sunday check-in \| From your material/);
+      assert.match(t, /Consultation form \| From your material \| Getting started with Dara · 2 questions/);
+      assert.match(t, /Weekly check-in \| From your material \| Sunday check-in · 2 questions/);
       assert.equal(await pg.inputValue('#csAbout'), 'I coach shift workers online.');
       assert.equal(
         await pg.inputValue('#csHello'),
@@ -259,6 +259,7 @@ try {
       assert.match(extra, /clients\.csv \| A list of people: not sent to Ember AI/);
       assert.match(extra, /Left out because it fits nothing above: A price list/);
       // a part beside its original
+      await pg.click('#csP-checkin [data-act="csRow"]');
       await pg.click('#csP-checkin [data-act="csOrig"]');
       const look = await text(pg, '#csP-checkin .cx-look');
       assert.match(look, /How did the week go, out of 10\?.*required/);
@@ -275,7 +276,6 @@ try {
         'false',
       );
       await pg.click('[data-act="csSetupNext"]');
-      await pg.click('[data-act="csWeekNext"]');
       await pg.click('[data-act="csFinish"][data-then="desk"]');
       await pg.waitForSelector('#csSetup');
       assert.match(await text(pg, '#toasts'), /A programme and recipes were also in your material\. \| Read/);
@@ -317,9 +317,9 @@ try {
     );
     const t = await text(pg, '#csBody');
     assert.match(t, /Your own words wherever you gave them, and Ember AI’s draft for the rest/);
-    assert.match(t, /Getting started with Dara \| From your material/);
+    assert.match(t, /Consultation form \| From your material \| Getting started with Dara · 2 questions/);
     assert.doesNotMatch(t, /A drafted consultation|A drafted check-in/);
-    assert.match(t, /First four weeks \| Drafted by Ember AI/);
+    assert.match(t, /First package \| Drafted by Ember AI \| First four weeks/);
     assert.equal(await pg.inputValue('#csAbout'), 'I coach shift workers online.');
     assert.equal(await pg.inputValue('#csHow'), 'Drafted: we check in every Sunday.', 'a gap in their own is filled');
     assert.match(await text(pg, '#csP-page'), /Your page \| Yours, with gaps drafted by Ember AI/);
@@ -336,7 +336,6 @@ try {
       await pg.fill('#csName', 'Dara Coach');
       await pg.click('[data-act="csStarters"]');
       await pg.click('[data-act="csSetupNext"]');
-      await pg.click('[data-act="csWeekNext"]');
       await pg.click('[data-act="csFinish"][data-then="desk"]');
       await pg.waitForSelector('#csSetup');
       await pg.click('#csSetup [data-act="ctxOpen"]');
@@ -376,6 +375,7 @@ try {
     await pg.waitForSelector('[data-act="aiYes"]');
     await pg.click('[data-act="aiYes"]');
     await pg.waitForSelector('#csP-consult');
+    await pg.click('#csP-consult [data-act="csRow"]');
     await pg.click('#csP-consult [data-act="csOrig"]');
     await noOverflow(pg, '#csRun');
     await shot(pg, '09-setup-320-dark');

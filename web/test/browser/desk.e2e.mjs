@@ -413,7 +413,8 @@ try {
     // and by dragging, in the month
     await pg.click('[data-seg="calV"] [data-val="m"]');
     await pg.waitForSelector('#cvCal .cal-c [data-drag]');
-    const from = await pg.getAttribute('#cvCal .cal-c [data-drag] >> nth=-1', 'data-drag');
+    // a session of the month on show: the grid's last days can belong to the next month, where nothing is free
+    const from = await pg.getAttribute('#cvCal .cal-c:not(.out) [data-drag] >> nth=-1', 'data-drag');
     const free = await pg.evaluate(f => {
       const cells = [...document.querySelectorAll('#cvCal .cal-c[data-drop]')];
       const c = cells
@@ -428,7 +429,7 @@ try {
       return c ? c.dataset.drop : '';
     }, from);
     assert.ok(free, 'a free day ahead to drop on');
-    await pg.dragAndDrop(`#cvCal .cal-c [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
+    await pg.dragAndDrop(`#cvCal .cal-c:not(.out) [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
     await pg.waitForSelector('.toast:has-text("Moved."), .toast:has-text("already trains")');
     await shot(pg, 'desk-calendar-move');
   });

@@ -2649,9 +2649,9 @@ try {
       assert.equal(await e.locator("#tgBody").count(), 0, "a coach is not asked for targets of their own");
       await e.fill("#csName", "Coach Eve");
       await e.click('[data-act="csStarters"]');
+      await e.click('#csP-welcome [data-act="csRow"]');
       await e.fill("#csHello", "Welcome aboard.");
       await e.click('[data-act="csSetupNext"]');
-      await e.click('[data-act="csWeekNext"]');
       await e.click('[data-act="csFinish"][data-then="invite"]');
       await e.waitForSelector("#ciMe", { state: "attached" });
       assert.equal(await e.inputValue("#ciMe"), "Coach Eve");
