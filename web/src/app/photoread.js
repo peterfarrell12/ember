@@ -70,21 +70,41 @@ export function photoInfo(it) {
 
 /**
  * The words beside an amount that say how it was reached.
- * @param {{ how: string, count?: number | null, ml?: number | null, eye?: number | null, odd?: boolean }} ph
+ * @param {{ how: string, count?: number | null, ml?: number | null, eye?: number | null, odd?: boolean, scaled?: boolean, gfrom?: string }} ph
  */
 export function howLine(ph) {
   if (!ph) return '';
   if (ph.how === 'depth' && ph.ml)
     return (
-      'Measured, ' + Math.round(ph.ml) + ' ml' + (ph.eye ? '. By eye it looked like ' + Math.round(ph.eye) + ' g' : '')
+      'Measured, ' +
+      Math.round(ph.ml) +
+      ' ml' +
+      (ph.gfrom ? ', weighed by USDA’s cupful' : '') +
+      (ph.eye ? '. By eye it looked like ' + Math.round(ph.eye) + ' g' : '')
     );
   if (ph.how === 'count' && ph.count) return ph.count + ' counted';
   if (ph.how === 'pack') return 'From the pack';
-  if (ph.how === 'mix') return 'Part of a mix, by eye';
+  if (ph.how === 'mix')
+    return ph.scaled ? 'Part of a mix, by eye, with the picture’s real size known' : 'Part of a mix, by eye';
   if (ph.how === 'trace') return 'A little, by eye';
   if (ph.how === 'yours') return 'Added by you';
   if (ph.how === 'set') return 'Your figure';
-  return 'By eye';
+  return ph.scaled ? 'By eye, with the picture’s real size known' : 'By eye';
+}
+/**
+ * The sentence that tells Ember AI how big the picture really is, when the phone found out.
+ * @param {{ w: number, h: number } | null} size in metres
+ */
+export function scaleNote(size) {
+  if (!size || !(size.w > 0) || !(size.h > 0)) return '';
+  const cm = (/** @type {number} */ v) => Math.round(v * 100);
+  return (
+    ' The phone measured the scale of the first photo: across its middle it shows about ' +
+    cm(size.w) +
+    ' cm of the surface the food stands on from left to right, and about ' +
+    cm(size.h) +
+    ' cm from top to bottom. Size every food against that, not against a guess at the plate.'
+  );
 }
 /** The same, with a word when the phone measured this item and the measurement was not used. */
 export function howLineFull(/** @type {Parameters<typeof howLine>[0]} */ ph) {

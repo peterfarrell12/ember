@@ -55,6 +55,7 @@ export const MODULES = [
   'photoread.js',
   'depthmeasure.js',
   'depthcam.js',
+  'density.js',
 ];
 
 export const numbered = dir =>

@@ -1,7 +1,15 @@
 // Reading a meal photo ingredient by ingredient: the rules in src/app/photoread.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { photoBox, photoInfo, howLine, howLineFull, otherState, sameEnergyGrams } from '../src/app/photoread.js';
+import {
+  photoBox,
+  photoInfo,
+  howLine,
+  howLineFull,
+  scaleNote,
+  otherState,
+  sameEnergyGrams,
+} from '../src/app/photoread.js';
 import { TASKS } from '../src/app/ai-tasks.js';
 
 test('a box is kept as fractions of the picture, whatever scale the reply used', () => {
@@ -65,6 +73,11 @@ test('each amount says how it was reached', () => {
   assert.equal(howLine({ how: 'depth', ml: 309.6, eye: 180 }), 'Measured, 310 ml. By eye it looked like 180 g');
   assert.equal(howLineFull({ how: 'mound', odd: true }), 'By eye. The measurement did not fit, so it was not used');
   assert.equal(howLineFull({ how: 'mound' }), 'By eye');
+  assert.equal(howLine({ how: 'mound', scaled: true }), 'By eye, with the picture’s real size known');
+  assert.equal(howLine({ how: 'count', count: 2, scaled: true }), '2 counted');
+  assert.match(scaleNote({ w: 0.362, h: 0.483 }), /about 36 cm .* left to right, and about 48 cm from top to bottom/);
+  assert.equal(scaleNote(null), '');
+  assert.equal(howLine({ how: 'depth', ml: 134, gfrom: 'x' }), 'Measured, 134 ml, weighed by USDA’s cupful');
   assert.equal(howLine({ how: 'yours' }), 'Added by you');
   assert.equal(howLine({ how: 'set' }), 'Your figure');
 });

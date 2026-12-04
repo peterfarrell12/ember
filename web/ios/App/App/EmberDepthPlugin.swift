@@ -6,6 +6,9 @@ import UIKit
 /// each point the sensor can see. The measuring itself is done by the web app on the phone
 /// (web/src/app/depthmeasure.js); nothing here leaves the device or is kept. The JavaScript side is
 /// web/src/app/depthcam.js.
+///
+/// On an iPhone with no LiDAR sensor the same screen finds the table as the phone is moved a little, and
+/// sends the picture with where that surface is. That gives the picture's real size and no heights.
 @objc(EmberDepthPlugin)
 public class EmberDepthPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "EmberDepthPlugin"
@@ -21,15 +24,18 @@ public class EmberDepthPlugin: CAPPlugin, CAPBridgedPlugin {
             && ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth)
     }
 
+    /// True on a phone that can follow its own movement, and so find a table and how far off it is.
+    static var canScale: Bool { ARWorldTrackingConfiguration.isSupported }
+
     @objc func available(_ call: CAPPluginCall) {
-        call.resolve(["depth": EmberDepthPlugin.supported])
+        call.resolve(["depth": EmberDepthPlugin.supported, "scale": EmberDepthPlugin.canScale])
     }
 
     /// Opens the camera over the app. Resolves with `status`: "ok" and the picture with its depth,
     /// "ordinary" when the person asks for an ordinary photo instead, "cancelled", "denied" when the camera
     /// is not allowed, "unsupported" on a phone with no depth sensor, or "failed".
     @objc func capture(_ call: CAPPluginCall) {
-        guard EmberDepthPlugin.supported else { return call.resolve(["status": "unsupported"]) }
+        guard EmberDepthPlugin.canScale else { return call.resolve(["status": "unsupported"]) }
         DispatchQueue.main.async {
             guard let host = self.bridge?.viewController else { return call.resolve(["status": "failed"]) }
             let camera = DepthCameraController()
@@ -121,10 +127,15 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
         super.viewWillAppear(animated)
         let config = ARWorldTrackingConfiguration()
         config.worldAlignment = .gravity
-        if ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) {
+        if EmberDepthPlugin.supported, ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) {
             config.frameSemantics.insert(.smoothedSceneDepth)
         }
-        config.frameSemantics.insert(.sceneDepth)
+        if EmberDepthPlugin.supported {
+            config.frameSemantics.insert(.sceneDepth)
+        } else {
+            // no depth sensor: the table is found from how the picture shifts as the phone moves
+            config.planeDetection = [.horizontal]
+        }
         scene.session.run(config)
     }
 
@@ -148,6 +159,16 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
             } else if metres < 0.2 {
                 text = "Move back a little"
             }
+        } else if !EmberDepthPlugin.supported {
+            if let metres = surface(in: frame) {
+                if metres > 0.6 {
+                    text = "Move closer"
+                } else if metres < 0.2 {
+                    text = "Move back a little"
+                }
+            } else {
+                text = "Move the phone slowly from side to side so it can find the table"
+            }
         }
         if hint.text != text { hint.text = text }
     }
@@ -161,14 +182,26 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
     @objc private func ordinaryPhoto() { end(["status": "ordinary"]) }
 
     @objc private func take() {
-        guard let frame = scene.session.currentFrame,
-            let depth = frame.smoothedSceneDepth ?? frame.sceneDepth
-        else { return end(["status": "failed"]) }
+        guard let frame = scene.session.currentFrame else { return end(["status": "failed"]) }
         let turn = view.window?.windowScene?.interfaceOrientation ?? .portrait
-        guard let shot = DepthCameraController.pack(frame: frame, depth: depth, turn: turn) else {
+        let depth = frame.smoothedSceneDepth ?? frame.sceneDepth
+        if EmberDepthPlugin.supported && depth == nil { return end(["status": "failed"]) }
+        // with no depth, the surface under the middle of the picture, if one has been found yet
+        let plane: Float? = depth == nil ? surface(in: frame) : nil
+        guard let shot = DepthCameraController.pack(frame: frame, depth: depth, plane: plane, turn: turn) else {
             return end(["status": "failed"])
         }
         end(shot)
+    }
+
+    /// How far below the camera the level surface under the middle of the picture is, in metres, measured
+    /// straight up from it. Nil until the phone has found such a surface.
+    private func surface(in frame: ARFrame) -> Float? {
+        let query = frame.raycastQuery(
+            from: CGPoint(x: 0.5, y: 0.5), allowing: .existingPlaneGeometry, alignment: .horizontal)
+        guard let hit = scene.session.raycast(query).first else { return nil }
+        let height = frame.camera.transform.columns.3.y - hit.worldTransform.columns.3.y
+        return height.isFinite && height > 0.05 && height < 2 ? height : nil
     }
 
     private func end(_ result: [String: Any]) {
@@ -197,7 +230,7 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
     /// whole millimetres (two bytes each, low byte first), the sensor's confidence in each (one byte),
     /// the camera's geometry at the depth map's size, and which way is up. The depth map stays in the
     /// sensor's own orientation; `rot` says how far the picture was turned clockwise to stand it upright.
-    private static func pack(frame: ARFrame, depth: ARDepthData, turn: UIInterfaceOrientation) -> [String: Any]? {
+    private static func pack(frame: ARFrame, depth: ARDepthData?, plane: Float?, turn: UIInterfaceOrientation) -> [String: Any]? {
         let rot: Int
         let orientation: CGImagePropertyOrientation
         switch turn {
@@ -228,6 +261,34 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
                 of: image, colorSpace: space,
                 options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.85])
         else { return nil }
+
+        // the camera's geometry, and which way is up as the camera sees it: x to the right of the sensor's
+        // picture, y down it, z away
+        let k = frame.camera.intrinsics
+        let size = frame.camera.imageResolution
+        let t = frame.camera.transform
+        let up: [Float] = [t.columns.0.y, -t.columns.1.y, -t.columns.2.y]
+
+        guard let depth = depth else {
+            // no depth sensor: the picture, the camera's geometry at a nominal size, and the surface if found.
+            // `plane` is how far the camera is above it, so that up . P + plane = 0 for a point P on it.
+            let dw = 256, dh = 192
+            let sx = Float(dw) / Float(size.width), sy = Float(dh) / Float(size.height)
+            var out: [String: Any] = [
+                "status": "ok",
+                "photo": jpeg.base64EncodedString(),
+                "dw": dw,
+                "dh": dh,
+                "fx": k.columns.0.x * sx,
+                "fy": k.columns.1.y * sy,
+                "cx": k.columns.2.x * sx,
+                "cy": k.columns.2.y * sy,
+                "up": up,
+                "rot": rot,
+            ]
+            if let plane = plane { out["plane"] = plane }
+            return out
+        }
 
         // the depth map
         let map = depth.depthMap
@@ -270,12 +331,7 @@ final class DepthCameraController: UIViewController, ARSessionDelegate {
         }
 
         // the camera's geometry, brought down from the photo's size to the depth map's
-        let k = frame.camera.intrinsics
-        let size = frame.camera.imageResolution
         let sx = Float(dw) / Float(size.width), sy = Float(dh) / Float(size.height)
-        // which way is up, as the camera sees it: x to the right of the sensor's picture, y down it, z away
-        let t = frame.camera.transform
-        let up: [Float] = [t.columns.0.y, -t.columns.1.y, -t.columns.2.y]
 
         var out: [String: Any] = [
             "status": "ok",

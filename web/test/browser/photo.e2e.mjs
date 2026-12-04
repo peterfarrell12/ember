@@ -289,7 +289,7 @@ try {
                 on: 'plate',
                 gml: 0.75,
               }),
-              it('beef mince, stewed', 90, 139, {
+              it('beef mince, stewed', 40, 139, {
                 state: 'cooked',
                 how: 'mound',
                 box: boxes[1],
@@ -330,11 +330,12 @@ try {
     await p.click('#phGo');
     await p.waitForSelector('#revBody .rev');
     const r = await rows(p);
-    /* 134 ml of rice at 0.75 g a ml is about 100 g, where the eye said 60 g; 50 ml of mince at 0.9 is about 45 g */
+    /* 134 ml of boiled rice at USDA's 158 g a cup (0.668 g a ml) is about 90 g, where the eye said 60 g */
     const ml = s => +(s.match(/Measured, (\d+) ml/) || [])[1];
     const grams = i => p.$eval(`#revBody .rev >> nth=${i} >> input`, el => +el.value);
     assert.ok(Math.abs(ml(r[0]) - 134) <= 17, 'rice volume: ' + r[0]);
-    assert.ok(Math.abs((await grams(0)) - 100) <= 13, 'rice grams: ' + (await grams(0)));
+    assert.ok(Math.abs((await grams(0)) - 90) <= 12, 'rice grams: ' + (await grams(0)));
+    assert.match(r[0], /weighed by USDA’s cupful/);
     assert.ok(Math.abs(ml(r[1]) - 50) <= 8, 'mince volume: ' + r[1]);
     assert.match(r[2], /2 counted/, 'a count stays a count');
     assert.match(r[3], /By eye/, 'what is in a bowl is not measured');
@@ -345,6 +346,92 @@ try {
     await shot2(p, 'photo-390-measured');
     await ctx.close();
   });
+
+  /* An iPhone with no depth sensor: it finds the table by being moved, so the picture's real size is known
+     and nothing else. Ember AI is told that size with the photo, and the amounts stay by eye. */
+  await step(
+    'on a phone with no depth sensor the picture’s real size goes to Ember AI, and the rows say so',
+    async () => {
+      const shot = {
+        status: 'ok',
+        photo: fs.readFileSync(proto + 'p1.jpg').toString('base64'),
+        dw: 256,
+        dh: 192,
+        fx: 212,
+        fy: 212,
+        cx: 128,
+        cy: 96,
+        up: [0, 0, -1],
+        rot: 90,
+        plane: 0.4,
+      };
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await ctx.addInitScript(() => localStorage.setItem('ember:device-only', '1'));
+      for (const f of ['seed.js', 'seed3.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+      await ctx.addInitScript(shot => {
+        window.__emberDepthCam = { available: async () => ({ depth: false, scale: true }), capture: async () => shot };
+        window.claude.use('sample').then(sample => {
+          const was = sample.json;
+          sample.json = async (input, o) => {
+            if (!/shelf ticket/.test(input) || !/to scale please/.test(input)) return was(input, o);
+            window.__sawScale = (input.match(/The phone measured the scale[^.]*\./) || [''])[0];
+            const it = (name, grams, k, more) => ({
+              name,
+              brand: '',
+              grams,
+              amount: '',
+              kcal100: k,
+              p100: 3,
+              c100: 20,
+              f100: 1,
+              meal: '',
+              ...more,
+            });
+            return [
+              it('white basmati rice, boiled', 150, 117, {
+                state: 'cooked',
+                how: 'mound',
+                box: [0.2, 0.3, 0.5, 0.6],
+                on: 'plate',
+                gml: 0.75,
+              }),
+              it('eggs, chicken, whole, boiled', 100, 143, {
+                state: 'cooked',
+                how: 'count',
+                count: 2,
+                box: [0.6, 0.6, 0.8, 0.8],
+                on: 'plate',
+                gml: 1,
+              }),
+            ];
+          };
+        });
+      }, shot);
+      const p = await ctx.newPage();
+      p.on('pageerror', e => errs.push(String(e)));
+      await p.goto(APP);
+      await p.waitForSelector('.hero2');
+      await p.click('.fab');
+      await p.click('[data-act="photo"]');
+      await p.waitForSelector('#phThumbs img');
+      assert.match(await p.innerText('#phDeep'), /how big the picture really is/);
+      await p.fill('#phNote', 'to scale please');
+      await p.click('#phGo');
+      await p.waitForSelector('#revBody .rev');
+      /* 256 points at 212 to the metre, 40 cm off, is 48 cm; the picture stands upright, so that is its height */
+      assert.match(
+        await p.evaluate(() => window.__sawScale),
+        /about 36 cm .* left to right, and about 48 cm from top to bottom/,
+      );
+      const r = await rows(p);
+      assert.match(r[0], /By eye, with the picture’s real size known/);
+      assert.doesNotMatch(r[0], /Measured/);
+      assert.match(r[1], /2 counted/);
+      assert.match(await p.innerText('#revBody'), /how big the picture really is/);
+      await shot2(p, 'photo-390-scale');
+      await ctx.close();
+    },
+  );
 
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {

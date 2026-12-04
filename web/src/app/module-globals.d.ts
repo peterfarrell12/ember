@@ -43,6 +43,7 @@ import * as m40 from './widgets.js';
 import * as m41 from './photoread.js';
 import * as m42 from './depthmeasure.js';
 import * as m43 from './depthcam.js';
+import * as m44 from './density.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -454,6 +455,7 @@ declare global {
   const photoBox: typeof m41.photoBox;
   const photoInfo: typeof m41.photoInfo;
   const howLine: typeof m41.howLine;
+  const scaleNote: typeof m41.scaleNote;
   const howLineFull: typeof m41.howLineFull;
   const otherState: typeof m41.otherState;
   const sameEnergyGrams: typeof m41.sameEnergyGrams;
@@ -464,11 +466,14 @@ declare global {
   const boxToSensor: typeof m42.boxToSensor;
   const findSurface: typeof m42.findSurface;
   const measure: typeof m42.measure;
+  const sceneSize: typeof m42.sceneSize;
   const depthRegions: typeof m42.depthRegions;
   const DM_AGREE: typeof m42.DM_AGREE;
   const depthGrams: typeof m42.depthGrams;
   const depthWhy: typeof m42.depthWhy;
   const depthCamReady: typeof m43.depthCamReady;
   const depthCamOn: typeof m43.depthCamOn;
+  const depthCamKind: typeof m43.depthCamKind;
   const depthCamTake: typeof m43.depthCamTake;
+  const densityFor: typeof m44.densityFor;
 }

@@ -457,6 +457,56 @@ export function measure(m, regions, dish) {
   });
   return { ok: true, why: '', tilt, far, items };
 }
+/**
+ * How much of the surface the picture takes in: its width and height in metres, as the picture stands upright.
+ * From a depth map the surface is found in it; a phone with no depth sensor sends the surface it found by
+ * moving (`plane`, with `up`). Nothing when the surface is not known, is too far or too near, or the phone
+ * was held too side-on for one figure to mean much.
+ * @param {any} sent what the phone sent
+ * @returns {{ w: number, h: number } | null}
+ */
+export function sceneSize(sent) {
+  if (!sent || typeof sent !== 'object') return null;
+  const { dw, dh, fx, fy, cx, cy } = sent;
+  if (![dw, dh, fx, fy, cx, cy].every(v => typeof v === 'number' && Number.isFinite(v)) || !(fx > 0) || !(fy > 0))
+    return null;
+  /** @type {number[] | null} */
+  let n = null,
+    d = 0;
+  if (sent.depth) {
+    const m = depthUnpack(sent),
+      s = m && findSurface(m);
+    if (s) {
+      n = s.n;
+      d = s.d;
+    }
+  } else if (Array.isArray(sent.up) && sent.up.length === 3 && typeof sent.plane === 'number') {
+    const len = Math.hypot(sent.up[0], sent.up[1], sent.up[2]);
+    if (len > 0.5 && Number.isFinite(sent.plane)) {
+      n = sent.up.map((/** @type {number} */ v) => v / len);
+      d = sent.plane / len;
+    }
+  }
+  if (!n) return null;
+  const tilt = (Math.acos(Math.min(1, Math.abs(n[2]))) * 180) / Math.PI;
+  const far = Math.abs(n[2]) > 1e-6 ? -d / n[2] : 0;
+  if (tilt > DM_MAX_TILT || !(far > 0.15 && far < 1.2)) return null;
+  /* where a point of the picture lands on the surface */
+  const hit = (/** @type {number} */ x, /** @type {number} */ y) => {
+    const r = [(x - cx) / fx, (y - cy) / fy, 1];
+    const k = n[0] * r[0] + n[1] * r[1] + n[2] * r[2];
+    if (Math.abs(k) < 1e-6) return null;
+    const t = -d / k;
+    return t > 0 ? [r[0] * t, r[1] * t, t] : null;
+  };
+  const across = (/** @type {number[] | null} */ a, /** @type {number[] | null} */ b) =>
+    a && b ? Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) : 0;
+  const w = across(hit(0, dh / 2), hit(dw, dh / 2)),
+    h = across(hit(dw / 2, 0), hit(dw / 2, dh));
+  if (!(w > 0.05 && w < 3 && h > 0.05 && h < 3)) return null;
+  return sent.rot === 90 || sent.rot === 270 ? { w: h, h: w } : { w, h };
+}
+
 /* The lowest height that a fair share of the points sit at: a flat surface above the table, such as a plate. */
 function level(/** @type {number[]} */ hs, /** @type {number} */ need, /** @type {boolean} */ flat) {
   const BIN = 0.002,

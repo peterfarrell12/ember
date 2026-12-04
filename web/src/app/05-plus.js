@@ -1703,7 +1703,7 @@ A.photo = () => {
     );
   PH = { files: [], meal: ADD ? ADD.meal : mealNow(), depth: null, depthFile: null };
   const deep = depthCamOn();
-  openSheet(`${sh('Meal photo')}<div class="sheet-b">${deep ? `<button class="btn" data-act="photoDepth">${ic('camera')} Measure with the camera</button><p class="small muted" id="phDeep">This iPhone can measure the food as well as photograph it. Hold it above the plate. The measuring happens on your phone.</p>` : ''}<button class="btn ghost" data-act="photoPick">${ic('camera')} Take or choose photos</button><div class="thumbs" id="phThumbs"></div>
+  openSheet(`${sh('Meal photo')}<div class="sheet-b">${deep ? `<button class="btn" data-act="photoDepth">${ic('camera')} Measure with the camera</button><p class="small muted" id="phDeep">${depthCamKind() === 'depth' ? 'This iPhone can measure the food as well as photograph it. Hold it above the plate. The measuring happens on your phone.' : 'This iPhone can work out how big the picture really is, which makes the amounts steadier. Hold it above the plate and move it a little first. That happens on your phone.'}</p>` : ''}<button class="btn ghost" data-act="photoPick">${ic('camera')} Take or choose photos</button><div class="thumbs" id="phThumbs"></div>
     <label class="f">Anything Ember AI should know, optional<input class="inp" id="phNote" placeholder="I ate half. Cooked in butter. Large plate." autocomplete="off"></label>
     <p class="small muted">Up to three photos. A second angle helps with portions. A photo of the pack or the shelf ticket works too: printed calories are used as they are.</p></div><div class="sheet-f"><button class="btn ember" data-act="photoGo" id="phGo" disabled>${ic('spark')} Work it out</button></div>`);
   if (deep) A.photoDepth();
@@ -1741,9 +1741,15 @@ A.photoGo = async () => {
   };
   try {
     await ensureDB();
-    const [items, photo] = await Promise.all([photoMatch(await aiParsePhoto(files, note)), photoShape(files[0])]);
+    /* what the phone found out about the picture's size goes with the photo; the depth map itself stays here */
+    const sized = PH.depth && files[0] === PH.depthFile ? sceneSize(PH.depth) : null;
+    const [items, photo] = await Promise.all([
+      photoMatch(await aiParsePhoto(files, note, scaleNote(sized))),
+      photoShape(files[0]),
+    ]);
     if (!sheets.includes(mine)) return;
-    const deep = PH.depth && files[0] === PH.depthFile ? photoMeasure(items, PH.depth) : '';
+    const deep = PH.depth && PH.depth.depth && files[0] === PH.depthFile ? photoMeasure(items, PH.depth) : '';
+    if (sized) items.forEach(it => it.ph && ['mound', 'mix', ''].includes(it.ph.how) && (it.ph.scaled = true));
     if (!items.length)
       return back(
         'Ember AI could not find food or calorie figures in that photo. Try a closer, sharper shot, or add a line saying what it is.',
@@ -1757,13 +1763,16 @@ A.photoGo = async () => {
         : items.every(x => /^[bm]/.test(x.food.id))
           ? 'Matched to the product list, so the figures are from the label. Check the amount.'
           : (/^measured/.test(deep)
-              ? 'Amounts marked Measured were sized by your phone’s depth sensor and turned into grams with an estimated density, so they are still estimates. ' +
+              ? 'Amounts marked Measured were sized by your phone’s depth sensor and turned into grams with what a cupful of that food weighs (USDA’s figure where there is one, otherwise Ember AI’s estimate), so they are still estimates. ' +
                 (deep === 'measured-some'
                   ? 'Where the sensor and the photo disagreed the amount is by eye: check those. '
                   : '')
               : deep
                 ? deep + ' '
                 : '') +
+            (sized && !/^measured/.test(deep)
+              ? 'Your phone worked out how big the picture really is, which steadies the amounts. '
+              : '') +
             'Amounts from a photo are estimates, and each says how it was reached. Change the grams if you weighed anything, and add oil, butter or sauces a photo cannot show.',
     });
   } catch (e) {

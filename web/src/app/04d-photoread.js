@@ -169,7 +169,11 @@ A.photoDepth = async () => {
    the reason in words when the picture could not be measured at all, or '' when there was nothing to measure. */
 function photoMeasure(items, sent) {
   const blank = { how: '', box: null, on: '', gml: null };
-  const groups = depthRegions(items.map(it => it.ph || blank));
+  /* a published weight for a cupful of the food where there is one, else Ember AI's own estimate. The amount by
+     eye is turned into a volume with the same figure, so the two are compared like with like. */
+  const found = items.map(it => densityFor(it.food && it.food.n));
+  const dens = items.map((it, i) => (found[i] ? found[i].gml : it.ph ? it.ph.gml : null));
+  const groups = depthRegions(items.map((it, i) => (it.ph ? { ...it.ph, gml: dens[i] } : blank)));
   if (!groups.length) return '';
   const r = measure(
     depthUnpack(sent),
@@ -178,7 +182,7 @@ function photoMeasure(items, sent) {
   );
   if (!r.ok) return depthWhy(r.why);
   const { got, odd } = depthGrams(
-    items.map(it => ({ grams: it.g, gml: it.ph ? it.ph.gml : null })),
+    items.map((it, i) => ({ grams: it.g, gml: dens[i] })),
     groups,
     r.items,
   );
@@ -191,6 +195,7 @@ function photoMeasure(items, sent) {
     it.us = null;
     it.ph.how = 'depth';
     it.ph.ml = v.ml;
+    it.ph.gfrom = found[i] ? found[i].from : '';
   });
   odd.forEach(i => (items[i].ph.odd = true));
   if (got.size) return odd.length ? 'measured-some' : 'measured';

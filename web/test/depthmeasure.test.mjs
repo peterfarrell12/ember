@@ -10,6 +10,7 @@ import {
   measure,
   depthRegions,
   depthGrams,
+  sceneSize,
   depthWhy,
   DM_MIN_ML,
   DM_AGREE,
@@ -329,4 +330,20 @@ test('a noisy sensor does not pull the level of the plate down', () => {
 
 test('beyond 40 degrees from straight down nothing is measured', () => {
   assert.equal(both({ tilt: 44 }).why, 'sideon');
+});
+
+test('how much of the table the picture takes in: from a depth map, and from a surface found without one', () => {
+  const sc = render(box(0, 0, 0.08, 0.06, 0.03));
+  const a = sceneSize(sc.sent);
+  near(a.w, (256 / 212) * 0.4, 3, 'width from depth');
+  near(a.h, (192 / 212) * 0.4, 3, 'height from depth');
+  const flat = { dw: 256, dh: 192, fx: 212, fy: 212, cx: 128, cy: 96, up: [0, 0, -1], rot: 90, plane: 0.4 };
+  const b = sceneSize(flat);
+  near(b.h, (256 / 212) * 0.4, 1, 'upright: the long side is the height');
+  near(b.w, (192 / 212) * 0.4, 1, 'upright: the short side is the width');
+  assert.equal(sceneSize({ ...flat, plane: undefined }), null, 'no surface found yet');
+  assert.equal(sceneSize({ ...flat, plane: 3 }), null, 'too far to mean anything');
+  const t = (50 * Math.PI) / 180;
+  assert.equal(sceneSize({ ...flat, up: [0, -Math.sin(t), -Math.cos(t)] }), null, 'too side-on');
+  assert.equal(sceneSize(null), null);
 });
