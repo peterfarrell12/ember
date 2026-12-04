@@ -306,3 +306,203 @@ test("pages that cannot be used: unreachable, refused, missing, not HTML, no rec
   );
   assert.equal(s.recorded.length, 6, "every read is counted, found or not");
 });
+
+// ---- what a shared recipe needs: the time, the site's own nutrition, the method only when asked, the page's words only when there is no recipe ----
+import {
+  minutesFrom,
+  nutritionFrom,
+  stepsFrom,
+  recipeFromData,
+  pageText,
+  MAX_PAGE_TEXT,
+} from "../functions/_shared/recipe-read.js";
+
+const curry = {
+  "@type": "Recipe",
+  name: "Chicken curry",
+  recipeYield: "Serves 4",
+  totalTime: "PT1H15M",
+  recipeIngredient: ["500g chicken breast", "1 onion", "2 tbsp oil"],
+  nutrition: {
+    "@type": "NutritionInformation",
+    calories: "430 calories",
+    proteinContent: "38 grams protein",
+    carbohydrateContent: "12 g",
+    fatContent: "24.5g",
+    saturatedFatContent: "",
+    sodiumContent: "0.9 milligram of sodium",
+    fiberContent: "450 mg",
+  },
+  recipeInstructions: [
+    {
+      "@type": "HowToSection",
+      name: "Sauce",
+      itemListElement: [
+        { "@type": "HowToStep", text: "<p>Fry the onion.</p>" },
+      ],
+    },
+    { "@type": "HowToStep", text: "Add the chicken &amp; simmer." },
+    "Serve.",
+  ],
+  image: "https://example.org/curry.jpg",
+};
+
+test("minutes from a duration", () => {
+  assert.equal(minutesFrom("PT45M"), 45);
+  assert.equal(minutesFrom("PT1H30M"), 90);
+  assert.equal(minutesFrom("P0DT2H"), 120);
+  assert.equal(minutesFrom("45 minutes"), null);
+  assert.equal(minutesFrom("P9D"), null);
+  assert.equal(minutesFrom(undefined), null);
+});
+
+test("the site's own nutrition: only what it gives, in kcal and grams; never sodium", () => {
+  assert.deepEqual(nutritionFrom(curry.nutrition), {
+    k: 430,
+    p: 38,
+    c: 12,
+    f: 24.5,
+    fi: 0.5,
+  });
+  assert.deepEqual(nutritionFrom({ calories: "1800 kJ" }), { k: 430 });
+  assert.deepEqual(nutritionFrom({ calories: 512, proteinContent: 30 }), {
+    k: 512,
+    p: 30,
+  });
+  assert.equal(nutritionFrom({ proteinContent: "20 g" }), null);
+  assert.equal(nutritionFrom({ calories: "lots" }), null);
+  assert.equal(nutritionFrom({ calories: "99999" }), null);
+  assert.equal(nutritionFrom(null), null);
+  assert.equal(nutritionFrom("430"), null);
+});
+
+test("the method as plain steps: sections, steps, strings and one long string", () => {
+  assert.deepEqual(stepsFrom(curry.recipeInstructions), [
+    "Fry the onion.",
+    "Add the chicken & simmer.",
+    "Serve.",
+  ]);
+  assert.deepEqual(stepsFrom("<p>Boil.</p><p>Drain.</p>"), ["Boil.", "Drain."]);
+  assert.deepEqual(stepsFrom("Boil.\nDrain."), ["Boil.", "Drain."]);
+  assert.equal(
+    stepsFrom(Array.from({ length: 90 }, (_, i) => "Step " + i)).length,
+    40,
+  );
+  assert.deepEqual(stepsFrom(null), []);
+});
+
+test("a recipe from the page's data: the method only when asked, and never a picture", () => {
+  const plainRead = recipeFromData({
+    "@graph": [{ "@type": "WebPage" }, curry],
+  });
+  assert.deepEqual(plainRead, {
+    name: "Chicken curry",
+    servings: 4,
+    ingredients: ["500g chicken breast", "1 onion", "2 tbsp oil"],
+    mins: 75,
+    nutrition: { k: 430, p: 38, c: 12, f: 24.5, fi: 0.5 },
+  });
+  assert.equal(JSON.stringify(plainRead).includes("Fry"), false);
+  assert.equal(JSON.stringify(plainRead).includes("jpg"), false);
+  assert.deepEqual(recipeFromData(curry, { steps: true }).steps, [
+    "Fry the onion.",
+    "Add the chicken & simmer.",
+    "Serve.",
+  ]);
+  // prep and cook time where there is no total
+  assert.equal(
+    recipeFromData({
+      ...curry,
+      totalTime: undefined,
+      prepTime: "PT10M",
+      cookTime: "PT20M",
+    }).mins,
+    30,
+  );
+  assert.equal(recipeFromData({ "@type": "Article" }), null);
+  assert.equal(recipeFromData({ ...curry, recipeIngredient: ["one"] }), null);
+});
+
+test("the words of a page: the article, without scripts, menus or footers, a line for each block", () => {
+  const html = `<html><head><title>Lentil soup | A blog</title><style>p{color:red}</style></head><body>
+    <nav><a href="/">Home</a><a href="/about">About</a></nav>
+    <article><h1>Lentil soup</h1><p>Serves 2.</p><ul><li>200g red lentils</li><li>1 onion</li></ul>
+    <script>track()</script><p>Simmer for 20 minutes.</p>${"<p>filler words here</p>".repeat(40)}</article>
+    <footer>Copyright</footer></body></html>`;
+  const w = pageText(html);
+  assert.equal(w.title, "Lentil soup | A blog");
+  assert.match(
+    w.text,
+    /^Lentil soup\nServes 2\.\n200g red lentils\n1 onion\nSimmer for 20 minutes\./,
+  );
+  assert.doesNotMatch(w.text, /Home|About|track|Copyright|color/);
+  assert.ok(
+    pageText("<p>" + "word ".repeat(9000) + "</p>").text.length <=
+      MAX_PAGE_TEXT,
+  );
+});
+
+test("the handler: nutrition and time always, the method only when asked, the page's words only when asked and there is no recipe", async () => {
+  const url = "https://example.org/curry";
+  const blog = "https://example.org/blog";
+  const pages = () => ({
+    [url]: html(page(curry)),
+    [blog]: html(
+      `<html><head><title>Soup</title></head><body><article><h1>Soup</h1>${"<p>200g red lentils and an onion, simmered.</p>".repeat(8)}</article></body></html>`,
+    ),
+    "https://example.org/thin": html(
+      "<html><body><p>Sign in to read.</p></body></html>",
+    ),
+  });
+  let s = setup({ pages: pages() });
+  let out = await s.handle({ token: "good", body: { url } });
+  assert.equal(out.body.found, true);
+  assert.equal(out.body.mins, 75);
+  assert.equal(out.body.nutrition.k, 430);
+  assert.equal("steps" in out.body, false);
+  assert.equal(JSON.stringify(out.body).includes("curry.jpg"), false);
+
+  out = await setup({ pages: pages() }).handle({
+    token: "good",
+    body: { url, steps: true },
+  });
+  assert.deepEqual(out.body.steps, [
+    "Fry the onion.",
+    "Add the chicken & simmer.",
+    "Serve.",
+  ]);
+  // only `true` asks for it
+  out = await setup({ pages: pages() }).handle({
+    token: "good",
+    body: { url, steps: "yes" },
+  });
+  assert.equal("steps" in out.body, false);
+
+  // a page with no recipe: nothing of it unless asked, and then only its words
+  out = await setup({ pages: pages() }).handle({
+    token: "good",
+    body: { url: blog },
+  });
+  assert.deepEqual(out.body, { found: false });
+  out = await setup({ pages: pages() }).handle({
+    token: "good",
+    body: { url: blog, text: true },
+  });
+  assert.equal(out.body.found, false);
+  assert.equal(out.body.site, "example.org");
+  assert.equal(out.body.title, "Soup");
+  assert.match(out.body.text, /^Soup\n200g red lentils/);
+  assert.doesNotMatch(out.body.text, /</);
+  // a page with a recipe never hands its words over
+  out = await setup({ pages: pages() }).handle({
+    token: "good",
+    body: { url, text: true },
+  });
+  assert.equal("text" in out.body, false);
+  // too few words to hold a recipe
+  out = await setup({ pages: pages() }).handle({
+    token: "good",
+    body: { url: "https://example.org/thin", text: true },
+  });
+  assert.deepEqual(out.body, { found: false });
+});

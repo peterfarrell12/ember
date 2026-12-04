@@ -429,7 +429,7 @@ try {
       return c ? c.dataset.drop : '';
     }, from);
     assert.ok(free, 'a free day ahead to drop on');
-    await pg.dragAndDrop(`#cvCal .cal-c [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
+    await pg.dragAndDrop(`#cvCal .cal-c:not(.out) [data-drag="${from}"]`, `#cvCal .cal-c[data-drop="${free}"]`);
     await pg.waitForSelector('.toast:has-text("Moved."), .toast:has-text("already trains")');
     await shot(pg, 'desk-calendar-move');
   });

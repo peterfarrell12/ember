@@ -1,9 +1,16 @@
 // The `recipe` server function: read the recipe on a web page so its ingredients can be brought into the app.
 //
 // Most recipe sites publish the recipe as structured data for search engines (schema.org Recipe). This
-// function fetches the page, reads that, and hands back the name, how many it serves and the list of
-// ingredients. Nothing else from the page is returned: not the method, not the pictures, not the page itself.
-// The app then matches the ingredients to its own food data in the usual way, with the person checking them.
+// function fetches the page, reads that (../_shared/recipe-read.js), and hands back the name, how many it
+// serves, the minutes it takes, the list of ingredients and the nutrition per serving the site itself gives.
+// The app then matches the ingredients to its own food data, with the person checking them, and shows the
+// site's figure beside its own.
+//
+// Two things are handed back only when the app asks for them:
+// - the method (`steps`), asked for when a person saves a recipe to their own recipe book and never for a
+//   recipe a coach will send to clients, because the method is the site's own writing;
+// - the page's words (`text`), and only when the page publishes no recipe data, so that Ember AI can find the
+//   recipe in them. Never a picture, never the page itself.
 //
 // A function that fetches addresses it is given has to be careful about which addresses:
 // - https only, a public DNS name only (no IP addresses, no local or internal names), the standard port;
@@ -11,6 +18,9 @@
 // - the page must be HTML, and only the first part of a large page is read;
 // - each read counts as one of the person's daily uses, so this cannot be used to fetch pages in bulk.
 // No Claude involved here, so no cost.
+
+import { recipeFrom, pageText } from "../_shared/recipe-read.js";
+export { plain, recipeFrom, servingsFrom } from "../_shared/recipe-read.js";
 
 export const AGENT =
   "Ember/0.1 (https://ember.peterfarrell2712.workers.dev; reads a recipe a person asked for)";
@@ -52,124 +62,6 @@ export function publicUrl(raw, base) {
     return null;
   u.hash = "";
   return u;
-}
-
-const ENTITIES = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  frac12: "½",
-  frac14: "¼",
-  frac34: "¾",
-  deg: "°",
-  times: "×",
-  ndash: "–",
-  mdash: "—",
-  eacute: "é",
-  egrave: "è",
-};
-/** Plain text from a string that may hold HTML entities and tags. */
-export function plain(s, max = 160) {
-  return String(s == null ? "" : s)
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h) =>
-      String.fromCodePoint(parseInt(h, 16) || 32),
-    )
-    .replace(/&#(\d{1,7});/g, (_, d) => String.fromCodePoint(+d || 32))
-    .replace(/&([a-z0-9]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? " ")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max);
-}
-
-const isRecipe = (node) => {
-  const t = node && node["@type"];
-  return t === "Recipe" || (Array.isArray(t) && t.includes("Recipe"));
-};
-/** The first schema.org Recipe anywhere in a piece of structured data. */
-function findRecipe(node, depth = 0) {
-  if (!node || typeof node !== "object" || depth > 6) return null;
-  if (Array.isArray(node)) {
-    for (const n of node) {
-      const r = findRecipe(n, depth + 1);
-      if (r) return r;
-    }
-    return null;
-  }
-  if (isRecipe(node)) return node;
-  return (
-    findRecipe(node["@graph"], depth + 1) ||
-    findRecipe(node.mainEntity, depth + 1)
-  );
-}
-/** How many it serves, from "4", "Serves 4", "4-6 servings", 4 or ["4", "4 servings"]. Null when it does not say. */
-export function servingsFrom(y) {
-  for (const v of Array.isArray(y) ? y : [y]) {
-    const m = String(v == null ? "" : v).match(/\d+(\.\d+)?/);
-    if (m && +m[0] >= 1 && +m[0] <= 100) return Math.round(+m[0]);
-  }
-  return null;
-}
-
-/**
- * The recipe on a page: its name, servings and ingredients, or null when the page does not publish one.
- * @param {string} html
- * @returns {{ name: string, servings: number | null, ingredients: string[] } | null}
- */
-export function recipeFrom(html) {
-  let name = "",
-    servings = null,
-    list = [];
-  const blocks = html.matchAll(
-    /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi,
-  );
-  for (const b of blocks) {
-    let data;
-    try {
-      data = JSON.parse(
-        b[1]
-          .replace(/^\s*(<!--|\/\/<!\[CDATA\[|<!\[CDATA\[)/, "")
-          .replace(/(-->|\/\/\]\]>|\]\]>)\s*$/, ""),
-      );
-    } catch (e) {
-      continue;
-    }
-    const r = findRecipe(data);
-    if (!r) continue;
-    const ing = r.recipeIngredient || r.ingredients;
-    if (!Array.isArray(ing)) continue;
-    name = plain(r.name, 80);
-    servings = servingsFrom(r.recipeYield);
-    list = ing;
-    break;
-  }
-  if (!list.length) {
-    // older pages mark the ingredients up in the HTML itself
-    list = [
-      ...html.matchAll(
-        /itemprop\s*=\s*["'](?:recipeIngredient|ingredients)["'][^>]*>([\s\S]{1,400}?)<\/(?:li|span|p|div)>/gi,
-      ),
-    ].map((m) => m[1]);
-    if (list.length) {
-      const t =
-        html.match(/itemprop\s*=\s*["']name["'][^>]*>([\s\S]{1,200}?)<\//i) ||
-        html.match(/<title[^>]*>([\s\S]{1,200}?)<\/title>/i);
-      name = plain(t ? t[1] : "", 80);
-      const y = html.match(
-        /itemprop\s*=\s*["']recipeYield["'][^>]*>([\s\S]{1,80}?)<\//i,
-      );
-      servings = servingsFrom(y ? plain(y[1]) : null);
-    }
-  }
-  const ingredients = list
-    .map((i) => plain(i))
-    .filter(Boolean)
-    .slice(0, 60);
-  return ingredients.length >= 2 ? { name, servings, ingredients } : null;
 }
 
 /** The start of a response as text: at most MAX_BYTES, so a huge page cannot hold the function up. */
@@ -257,12 +149,19 @@ export function createHandler({
       return fail(502, "page_unreachable", "That page could not be read.");
     if (!/html/i.test(res.headers.get("content-type") || ""))
       return { status: 200, body: { found: false } };
-    const recipe = recipeFrom(await readStart(res).catch(() => ""));
+    const html = await readStart(res).catch(() => "");
+    const site = url.hostname.replace(/^www\./, "");
+    const recipe = recipeFrom(html, { steps: body.steps === true });
+    if (recipe) return { status: 200, body: { found: true, ...recipe, site } };
+    if (body.text !== true) return { status: 200, body: { found: false } };
+    const words = pageText(html);
+    // too few words to hold a recipe: a page that needs a sign-in, or one drawn entirely by scripts
     return {
       status: 200,
-      body: recipe
-        ? { found: true, ...recipe, site: url.hostname.replace(/^www\./, "") }
-        : { found: false },
+      body:
+        words.text.length >= 200
+          ? { found: false, site, title: words.title, text: words.text }
+          : { found: false },
     };
   };
 }
