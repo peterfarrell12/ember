@@ -368,7 +368,7 @@ function ovPage(c, D) {
   // them in one card, wins and a note line (08vq-clienthub.js). The device-only tests keep the page below.
   if (guided())
     return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
-    ${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
+    ${cyOvLine(c)}${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
     ${c.paused ? '' : `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
     ${chPlan(c, D)}${chNotes(c, D)}${chWins(c)}${cvPackages(c)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}

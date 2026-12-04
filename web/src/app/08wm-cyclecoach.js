@@ -62,14 +62,26 @@ function cyCoNext(got) {
   return np.late > 0 ? `A period was expected ${span} and none is logged yet.` : `Next period expected ${span}.`;
 }
 
-/* ---------- the top of a client's page: where they are, as a pill beside their goal and tags ---------- */
+/* ---------- the top of a client's page: where they are, as a pill beside their goal and tags ----------
+   On a computer only: a phone's header is kept short, so there the same words open the Overview (cyOvLine). */
+const cyNowWords = got => {
+  const t = today(),
+    w = cyCoWords(got, t);
+  return `${esc(w || 'No period logged lately')}${w && cyCoEst(got, t) ? ' · Estimate' : ''}${got.sample ? ' · Sample' : ''}`;
+};
 // eslint-disable-next-line no-unused-vars -- drawn by chHead (08vq-clienthub.js)
 function cyPill(c) {
   const got = cyOf(c);
-  if (!got) return '';
-  const t = today(),
-    w = cyCoWords(got, t);
-  return `<button class="pill cy-pill" id="cyAbout" data-act="ccTab" data-t="well" title="Open Wellness, where their cycle is">${esc(w || 'No period logged lately')}${w && cyCoEst(got, t) ? ' · Estimate' : ''}${got.sample ? ' · Sample' : ''}</button>`;
+  return got && coDesk()
+    ? `<button class="pill cy-pill" id="cyAbout" data-act="ccTab" data-t="well" title="Open Wellness, where their cycle is">${cyNowWords(got)}</button>`
+    : '';
+}
+// eslint-disable-next-line no-unused-vars -- drawn by ovPage (08vi-overview.js)
+function cyOvLine(c) {
+  const got = cyOf(c);
+  return got && !coDesk()
+    ? `<button class="cy-line wide" id="cyAbout" data-act="ccTab" data-t="well" aria-label="Their cycle, in Wellness"><i></i><span>${cyNowWords(got)}</span>${ic('chev-r')}</button>`
+    : '';
 }
 
 /* ---------- Wellness: the cycle in a card of its own ---------- */

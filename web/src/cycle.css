@@ -264,3 +264,7 @@
   background: var(--cyc-soft);
   color: var(--cyc);
 }
+/* on a phone, at the top of a client's Overview for a coach */
+.cy-line.wide {
+  margin: 0 auto;
+}
