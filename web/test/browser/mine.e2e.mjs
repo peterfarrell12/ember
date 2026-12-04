@@ -34,9 +34,9 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
-const open = async ({ width = 390, guided = true } = {}) => {
+const open = async ({ width = 390, guided = true, seeds = ['seed.js'] } = {}) => {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
-  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  for (const f of [...seeds, 'mock.js']) await ctx.addInitScript({ path: proto + f });
   await ctx.addInitScript(g => {
     localStorage.setItem('ember:device-only', '1');
     if (g) localStorage.setItem('ember:guided', '1');
@@ -205,11 +205,102 @@ try {
     assert.equal(await pg.locator('#hbCards .hb-card').count(), 4);
     assert.match(await text(pg, '#hbCards'), /Go to the gym \| Your own · 2 times a week/);
     assert.equal(await pg.locator('#hbCards .hb-card >> nth=0').locator('.hb-wk i').count(), 8, 'eight weeks');
+    // this week, every habit on one grid of seven days
+    assert.match(await text(pg, '#hbMyWeek'), /This week \| \d+ of \d+ done/);
+    assert.equal(await pg.locator('#hbMyWeek .hbg-r').count(), 4);
+    assert.equal(await pg.locator('#hbMyWeek .hbg-r >> nth=0').locator('.hbw-c').count(), 7);
+    assert.equal(
+      await pg.locator('#hbMyWeek button.hbw-c').count(),
+      0,
+      'nothing to message here: the days are not buttons',
+    );
+    assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/mine-habits-week.png', fullPage: true });
     await pg.click('#hbCards .hb-card:has-text("Walk after dinner")');
     await pg.waitForSelector('#hbPage .hb-grid');
     await pg.click('.sheet [data-act="close"]');
     await pg.click('.tabs [data-tab="today"]');
   });
+
+  await step(
+    'the daily check-in: the week on Today, Log my day a card at a time, a number and a rating of your own',
+    async () => {
+      await pg.click('.tabs [data-tab="today"]');
+      await pg.click('[data-act="myHabitsEdit"] >> nth=0');
+      await pg.click('.btn[data-act="hbNew"]');
+      await pg.fill('#hfN', 'Rate your sleep');
+      await pg.click('#hfC [data-k="rate"]');
+      assert.equal(await pg.locator('#hfPv').count(), 0, 'no picture of the card for your own');
+      await pg.click('#hfT [data-k="am"]');
+      await pg.click('[data-act="hbDone"]');
+      await pg.click('.btn[data-act="hbNew"]');
+      await pg.fill('#hfN', 'Hours slept');
+      await pg.click('#hfC [data-k="num"]');
+      await pg.fill('#hfNu', 'hours');
+      await pg.click('[data-act="hbDone"]');
+      assert.match(await text(pg, '#hbBody'), /Rate your sleep \| Every day · a rating out of 5 · morning/);
+      assert.match(await text(pg, '#hbBody'), /Hours slept \| Every day · a number each day, in hours/);
+      await pg.click('[data-act="hbSave"]');
+      // the week as seven rings, today marked, and what Ember ticks by itself under its own heading
+      await pg.waitForSelector('#todo #ydWeek');
+      assert.equal(await pg.locator('#ydWeek .yd-d').count(), 7);
+      assert.equal(await pg.locator('#ydWeek .yd-d.now').count(), 1);
+      assert.match(await text(pg, '#todo'), /Morning \| Rate your sleep \| A rating out of 5/i);
+      assert.match(await text(pg, '#todo'), /Hours slept \| A number in hours/);
+      assert.match(await text(pg, '#todoSelf'), /Ember ticks these for you/i);
+      const before = +(await pg.locator('#ydWeek .yd-d.now b').innerText());
+      // Log my day: the morning's questions first
+      await pg.click('#ldGo');
+      await pg.waitForSelector('#ld .ld-card');
+      assert.match(
+        await text(pg, '#ld .ld-card'),
+        /Your own · Every day \| Rate your sleep[\s\S]*Kept in your diary\. Only you see it\./,
+      );
+      assert.doesNotMatch(await text(pg, '#ld'), /coach/i);
+      const steps = await pg.locator('#ld .ld-dots i').count();
+      assert.match(await text(pg, '#ldAt'), new RegExp('^\\d of ' + steps + '$'));
+      await pg.click('#ld [data-act="ldVal"][data-v="4"]');
+      await award(pg);
+      // the evening's and the any-time ones follow; step on to the number
+      for (let i = 0; i < steps && !(await pg.locator('#ldN').count()); i++) await pg.click('#ldSkip');
+      assert.match(await text(pg, '#ld .ld-card'), /Hours slept/);
+      await pg.click('#ld [data-act="ldNum"]');
+      await pg.waitForTimeout(300);
+      assert.equal(await pg.locator('#ldN').count(), 1, 'nothing typed: it stays on the card');
+      await pg.fill('#ldN', '7,5');
+      await pg.click('#ld [data-act="ldNum"]');
+      await award(pg);
+      // the rest are skipped to the end, which says where the day stands
+      for (let i = 0; i < steps && !(await pg.locator('#ldEnd').count()); i++) await pg.click('#ldSkip');
+      await pg.waitForSelector('#ldEnd');
+      const end = await text(pg, '#ldEnd');
+      assert.match(end, /Today is logged \| \d+ of \d+ done/);
+      assert.match(end, /in a row on .+\. \| \d+ more days? to \d+ in a row\./);
+      assert.match(end, /streak freezes? ready|A streak freeze covered/);
+      if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/mine-log-my-day-end.png' });
+      await pg.click('#ldDone');
+      assert.equal(+(await pg.locator('#ydWeek .yd-d.now b').innerText()), before + 2, 'two more done today');
+      if (!(await pg.locator('#todo .todo-done[open]').count())) await pg.click('#todo .todo-done summary');
+      assert.match(await text(pg, '#todo .todo-done'), /Rate your sleep \| 4 out of 5/);
+      assert.match(await text(pg, '#todo .todo-done'), /Hours slept \| 7\.5 hours/);
+      // its page: today's answer, and the answers as a line with start, average and latest
+      await pg.click('#todo .todo-w:has-text("Hours slept") .todo-i');
+      await pg.waitForSelector('#hbVal');
+      assert.equal(await pg.inputValue('#hbAnsN'), '7.5');
+      assert.match(
+        await text(pg, '#hbVal'),
+        /Your numbers \| 7 days \| 30 days \| 90 days \| 7\.5 \| start \| 7\.5 \| average \| 7\.5 \| latest/,
+      );
+      await pg.fill('#hbAnsN', '8');
+      await pg.click('[data-act="hbAnsNum"]');
+      await pg.waitForFunction(() =>
+        /8 \| latest|8\s+latest/.test(document.querySelector('#hbVal').innerText.replace(/\n+/g, ' | ')),
+      );
+      await award(pg);
+      await pg.click('.sheet [data-act="close"] >> nth=-1');
+      await pg.waitForSelector('#hbVal', { state: 'detached' });
+    },
+  );
 
   await step(
     'habits are on the calendar: the plan week by week, and the month, each day opening its habits',
@@ -387,6 +478,137 @@ try {
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForSelector('nav.tabs .fab');
     assert.equal(await p.evaluate(() => document.body.classList.contains('mew')), false);
+    await p.context().close();
+  });
+
+  await step('search leads with what was had before, and an amount typed in front sets how much', async () => {
+    // seed3 is a diary with foods logged many times
+    const p = await open({ seeds: ['seed.js', 'seed3.js'] });
+    await p.click('nav.tabs .fab');
+    await p.waitForSelector('#q');
+    const rows = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll('#addList .grp, #addList .frow')].map(x =>
+          x.classList.contains('grp')
+            ? '# ' + x.textContent
+            : x.querySelector('.n').textContent + ' | ' + x.querySelector('.ell').textContent,
+        ),
+      );
+    // the opening lists are one list, each row saying why it is there, and protein left sits beside calories left
+    await p.waitForSelector('#addOne');
+    assert.deepEqual(
+      (await rows()).filter(x => x[0] === '#'),
+      [],
+      'no headings over the opening list',
+    );
+    assert.match(await p.innerText('#addOne'), /Usual (breakfast|lunch|dinner|snacks)/);
+    assert.match(await p.innerText('#addLeft'), /kcal · [\d,]+ g protein left/);
+    await p.fill('#q', 'chick');
+    await p.waitForSelector('#addHad');
+    let r = await rows();
+    assert.equal(r[0], '# Had before');
+    assert.match(r[1], /^Chicken breast, grilled \| .*\d+ times$/, r[1]);
+    assert.equal(r.filter(x => x.startsWith('Chicken breast, grilled |')).length, 1, 'not listed a second time below');
+    // grams typed in front replace the usual amount, on the food had before too
+    await p.fill('#q', '200g chicken breast');
+    await p.waitForFunction(() => /200 g/.test(document.querySelector('#addList .frow .ell')?.textContent || ''));
+    r = await rows();
+    assert.match(r[1], /^Chicken breast, grilled \| 200 g/, r[1]);
+    // a count is that many of the everyday portion
+    await p.fill('#q', '2 eggs');
+    await p.waitForFunction(() => /^Egg/.test(document.querySelector('#addList .frow .n')?.textContent || ''));
+    r = (await rows()).filter(x => x[0] !== '#');
+    assert.match(r[0], /^Egg, boiled \| 2 medium eggs · 100 g$/, r[0]);
+    // one food with its amount is not offered to Ember AI as a meal; a list of foods still is
+    assert.equal(await p.locator('[data-act="sayQ"]').count(), 0);
+    await p.fill('#q', '2 eggs and toast');
+    await p.waitForSelector('[data-act="sayQ"]');
+    // a product whose name starts with a number is searched as typed
+    await p.fill('#q', '7 up');
+    await p.waitForFunction(() => /7 ?up/i.test(document.querySelector('#addList .frow .n')?.textContent || ''));
+    assert.ok(!(await rows()).some(x => /7 × /.test(x)));
+    // the plus logs the amount typed
+    await p.fill('#q', '3 eggs');
+    await p.waitForFunction(() =>
+      /3 medium eggs/.test(document.querySelector('#addList .frow .ell')?.textContent || ''),
+    );
+    await p.click('#addList .frow .qadd');
+    await p.click('[data-act="closeSheet"]').catch(() => {});
+    await award(p);
+    await p.waitForFunction(() => /Egg, boiled/.test(document.body.innerText));
+    assert.match(
+      await p.evaluate(() => document.querySelector('#main, main, body').innerText.replace(/\s+/g, ' ')),
+      /Egg, boiled.{0,40}150 g/,
+    );
+    // protein sits under the calories on every row (the Add sheet stays open after the plus)
+    await p.fill('#q', 'chick');
+    await p.waitForSelector('#addHad');
+    assert.match(await p.innerText('#addList .frow .k'), /kcal\s*\d+ g protein/);
+    // the high protein filter keeps the foods with at least a fifth of their calories from protein
+    await p.fill('#q', 'yogurt');
+    await p.waitForSelector('#addHp');
+    const all = await p.locator('#addList .frow').count();
+    await p.click('[data-act="addHp"]');
+    await p.waitForFunction(n => document.querySelectorAll('#addList .frow').length < n, all);
+    assert.ok((await p.locator('#addList .frow').count()) > 0);
+    await p.click('[data-act="addHp"]');
+    // snacks and drinks can be browsed, and a pint is a pint
+    await p.fill('#q', '');
+    await p.click('[data-seg="addTab"] [data-val="browse"]');
+    await p.click('[data-act="addGrp"][data-k="snack"]');
+    const snacks = await p.innerText('#addBrowse');
+    assert.match(snacks.replace(/\s+/g, ' '), /Stout .*1 pint · 568 ml/);
+    assert.match(snacks.replace(/\s+/g, ' '), /Spirits .*1 measure · 35.5 ml/);
+    assert.match(snacks.replace(/\s+/g, ' '), /Hot chocolate, with semi-skimmed milk .*1 mug · 260 ml/);
+    // and so can what is bought ready to eat
+    await p.click('[data-act="addGrp"][data-k="out"]');
+    assert.match((await p.innerText('#addBrowse')).replace(/\s+/g, ' '), /Chipper chips .*1 regular bag · 300 g/);
+    await p.click('.sheet [data-act="close"]');
+    // a food in the diary is swapped for another at the same weight, and Undo puts the first one back
+    await p.click('.entry:has-text("Egg, boiled")');
+    await p.click('#fdSwap');
+    await p.fill('#q', 'turkey breast');
+    await p.waitForFunction(() =>
+      /^Turkey breast/.test(document.querySelector('#addList .frow .n')?.textContent || ''),
+    );
+    await p.click('#addList .frow .res');
+    await p.waitForFunction(() => /Turkey breast, grilled/.test(document.querySelector('.meals').innerText));
+    assert.match((await p.innerText('.meals')).replace(/\s+/g, ' '), /Turkey breast, grilled.{0,40}150 g/);
+    assert.doesNotMatch(await p.innerText('.meals'), /Egg, boiled/);
+    await p.click('#toasts [data-act="undoRemove"]');
+    await p.waitForFunction(() => /Egg, boiled/.test(document.querySelector('.meals').innerText));
+    // a meal saved from the diary is found by what is in it
+    await p.click('[data-act="mealMenu"]');
+    await p.click('.menu [data-act="saveMeal"]');
+    await p.fill('#reName', 'Usual start');
+    await p.click('[data-act="saveRecipe"]');
+    await p.waitForFunction(() => !document.querySelector('#reName'));
+    await award(p);
+    for (let i = 0; i < 4 && (await p.locator('.sheet [data-act="close"]').count()); i++) {
+      await p.click('.sheet [data-act="close"] >> nth=-1');
+      await p.waitForTimeout(350);
+    }
+    await p.click('nav.tabs .fab');
+    await p.fill('#q', 'egg');
+    await p.waitForSelector('#addInside');
+    assert.match(
+      (await p.innerText('#addInside + .list')).replace(/\s+/g, ' '),
+      /Usual start .*1 serving · \d+ g · with Egg, boiled/,
+    );
+    await p.click('.sheet [data-act="close"]');
+    // the day is copied to tomorrow from the meal's menu, and the toast opens that day
+    await p.click('[data-act="mealMenu"]');
+    await p.click('.menu [data-act="copyTo"]:not([data-meal])');
+    await p.waitForSelector('#cpGo');
+    assert.match(await p.innerText('#cpGo'), /Copy to Tomorrow/);
+    // a second day ticked repeats it across the week
+    await p.click('#cpDays .chipb[aria-pressed="false"] >> nth=-1');
+    assert.match(await p.innerText('#cpGo'), /Copy to 2 days/);
+    await p.click('#cpGo');
+    assert.match(await p.innerText('#toasts'), /copied to 2 days/);
+    await p.click('#toasts [data-act="goDate"]');
+    await p.waitForFunction(() => /Tomorrow/.test(document.querySelector('.datenav .d')?.textContent || ''));
+    assert.match(await p.innerText('.meals'), /Egg, boiled/);
     await p.context().close();
   });
 

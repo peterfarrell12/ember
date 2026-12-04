@@ -894,10 +894,14 @@ try {
       await b.goto(APP + "#today");
       await b.reload();
       await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
-      assert.match(await text(b, "#todo"), /To do today \| \d \| 0 of \d+ done \| Sit down for one meal without a screen/);
       assert.match(
         await text(b, "#todo"),
-        /Your coach sees how many days in a row and how many this week, not which days\./,
+        /To do today \| \d \| 0 of \d+ done \| M \| T \| W \| T[\s\S]*?Log my day \| Sit down for one meal without a screen/,
+        "the week as rings, Log my day, then the coach's habits first",
+      );
+      assert.match(
+        await text(b, "#todo"),
+        /Your coach sees which days you did the habits they set, and how many in a row\. Your own habits and your notes stay with you\./,
       );
       assert.match(
         await text(b, "#main"),
@@ -1252,7 +1256,7 @@ try {
       const sees = await text(b, ".sheet >> nth=-1");
       assert.match(
         sees,
-        /Each week \| A summary of the week for what you share, and for each habit how many days you ticked it and how many in a row, not which days \| Progress photos \| None shared/,
+        /Each week \| A summary of the week for what you share, and for each habit your coach set, which days you did it and how many in a row \| Progress photos \| None shared/,
       );
       assert.match(
         sees,
@@ -2572,9 +2576,9 @@ try {
       await d.waitForSelector("#msgFab:not(.hide):not(.tuck)");
       await d.click("#msgFab");
       await d.waitForSelector('#chBody .bub-card:has-text("Before your first session")', { timeout: 20000 });
-      assert.match(await text(d, "#chBody .bub:has(.bub-card)"), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
+      assert.match(await text(d, '#chBody .bub:has(.bub-card:has-text("Before your first session"))'), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
       await shot(d, "client-broadcast");
-      await d.click("#chBody .bub-card");
+      await d.click('#chBody .bub-card:has-text("Before your first session")');
       await d.waitForSelector("#libOpenB .chk");
       await closeSheets(d);
       // to one client it is an ordinary message, and does not say otherwise
@@ -2736,9 +2740,9 @@ try {
       assert.equal(await e.locator("#tgBody").count(), 0, "a coach is not asked for targets of their own");
       await e.fill("#csName", "Coach Eve");
       await e.click('[data-act="csStarters"]');
+      await e.click('#csP-welcome [data-act="csRow"]');
       await e.fill("#csHello", "Welcome aboard.");
       await e.click('[data-act="csSetupNext"]');
-      await e.click('[data-act="csWeekNext"]');
       await e.click('[data-act="csFinish"][data-then="invite"]');
       await e.waitForSelector("#ciMe", { state: "attached" });
       assert.equal(await e.inputValue("#ciMe"), "Coach Eve");
@@ -2764,7 +2768,9 @@ try {
       f.on("pageerror", (x) => errs.push("fay: " + String(x)));
       await f.goto(APP + "#coach=" + code2);
       await f.waitForSelector("#siEmail");
-      assert.match(await text(f, "#main"), /join your coach/);
+      // the screen names the coach who sent the invitation, before there is an account (coach_invite_peek)
+      await f.waitForFunction(() => /Join Coach Eve on Ember Train/.test(document.querySelector("#main").innerText));
+      assert.match(await text(f, "#main"), /Coach Eve[\s\S]*invited you to work with them on Ember Train/);
       await f.goto(link.data.properties.action_link);
       await f.waitForSelector("#hcGo", { timeout: 20000 });
       await f.fill("#hcD", "03");

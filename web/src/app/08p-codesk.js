@@ -74,7 +74,7 @@ const cdSampleNote = cs =>
 
 /* ---------- dashboard: the day's work, in order ---------- */
 function coDashboard() {
-  const cs = clientList().filter(c => !coArchived(c)),
+  const cs = clientsShown().filter(c => !coArchived(c)),
     flagged = cs.filter(c => alertsFor(c.st).length),
     ad = cs.map(c => adher(c.st)).filter(v => v != null),
     due = cdToAnswer(),
@@ -239,7 +239,7 @@ const cdPay = c =>
   c.uid ? PAY.reqs.find(r => r.coach_id === Store.uid && r.client_id === c.uid && stillPaying(r)) : null;
 function cdRows() {
   const q = CD.q.trim().toLowerCase();
-  const rows = clientList()
+  const rows = clientsShown()
     .map(c => ({ c, al: alertsFor(c.st) }))
     .filter(
       ({ c, al }) =>

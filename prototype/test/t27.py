@@ -23,7 +23,7 @@ async def main():
             while await pg.query_selector('.scrim'): await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
         # 1 log bread as 2 medium slices through the food sheet
         await pg.click('.fab'); await pg.wait_for_selector('#addList'); await pg.fill('#q', 'bread white'); await pg.wait_for_timeout(900)
-        await (await pg.query_selector_all('#addList .frow .res'))[0].click(); await pg.wait_for_selector('#fdQty'); await pg.click('[data-act="fdSet"][data-q="2"]'); print('ADD', await st()); await pg.click('#fdGo'); await cont(pg); await close_all()
+        await pg.click('#addList .frow .res:has(.n:text-is("Bread, white"))'); await pg.wait_for_selector('#fdQty'); await pg.click('[data-act="fdSet"][data-q="2"]'); print('ADD', await st()); await pg.click('#fdGo'); await cont(pg); await close_all()
         print(' diary:', (await diary())[-1])
         # 2 edit it from the diary
         await pg.click('.entry[data-act="editEntry"] >> nth=-1'); await pg.wait_for_selector('#fdQty'); await pg.wait_for_timeout(200); print('EDIT opens', await st()); await pg.screenshot(path=f'270-edit-{W}.png')

@@ -337,7 +337,8 @@ function viewToday() {
   <div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${cyLine(S.date)}
   <div class="week">${week}</div>
-  ${heroCard(d, t, z)}
+  ${heroCard(d, t, z)}${ownTargetsNote()}
+  ${fromCoachCard()}
   ${bodyCard(S.date)}
   ${exTop ? exerciseCard(d, t) : ''}
   ${coachTodayCard() || (isToday && myUnread() ? msgStrip() : '')}

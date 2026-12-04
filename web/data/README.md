@@ -16,3 +16,25 @@ python3 web/scripts/build-uk-foods.py path/to/the-spreadsheet.xlsx
 The nutrition figures are the dataset's own, per 100 g. The everyday portion sizes (a rasher, a slice of
 toast, a bowl of porridge) are not from the dataset: they are typical weights listed in the script, there
 so that nobody has to weigh a slice of bread. Every food can still be entered in grams.
+
+## Core ingredients
+
+`core-foods.txt` is the list of everyday ingredients, written by hand, one food to a line:
+
+```
+group | name | other words | forms | portions
+meat | Chicken breast | chicken fillet | Raw=Chicken, breast, raw ; *Grilled=Chicken, breast, grilled without skin, meat only | 1 breast:150
+```
+
+A form is `Label=the exact name of a row` in `foods-uk.json` or the USDA list (`prototype/app/foods-generic.json`);
+the UK row is taken when both have the name. `*` marks the form the diary opens with. A form can have portions of
+its own in `{ }`.
+
+```bash
+node web/scripts/build-core-foods.mjs          # writes foods-core.json
+node web/scripts/build-core-foods.mjs --check  # fails if foods-core.json is not what the list would build
+```
+
+Every figure in `foods-core.json` is copied from the named row. None is typed in or worked out, so a food or a
+form that neither source has is left out. After changing the list, run `npm run test:unit`: the search scorecard
+(`test/food-searches.json`) says whether each everyday search still finds the right food first.

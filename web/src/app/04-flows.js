@@ -123,7 +123,8 @@ A.mealFromLast = async () => {
 /* ---------- logging ---------- */
 const STREAK_MILESTONES = [1, 3, 7, 14, 30, 50, 100, 200, 365];
 async function logEntries(entries, via, opts = {}) {
-  const d = await loadDay(S.date);
+  // opts.date: a day other than the one on the screen (a meal or a day copied to another date)
+  const d = await loadDay(opts.date || S.date);
   const tk = today();
   const earn = d.date <= tk && d.date >= addDays(tk, -1);
   const first = d.date === tk && d.e.length === 0;
@@ -268,6 +269,17 @@ A.mealMenu = ({ meal }, el, e) => {
   e.stopPropagation();
   openMenu(el, [
     { act: 'copyYesterday', icon: 'copy', label: 'Copy from the day before', data: { meal } },
+    ...(guided()
+      ? [
+          {
+            act: 'copyTo',
+            icon: 'copy',
+            label: 'Copy ' + MEALS[meal].toLowerCase() + ' to another day',
+            data: { meal },
+          },
+          { act: 'copyTo', icon: 'cal', label: 'Copy the whole day to another day', data: {} },
+        ]
+      : []),
     { act: 'saveMeal', icon: 'book', label: 'Save as a recipe', data: { meal } },
     { act: 'clearMeal', icon: 'trash', label: 'Clear ' + MEALS[meal].toLowerCase(), data: { meal } },
   ]);
@@ -285,6 +297,79 @@ A.copyYesterday = async ({ meal }) => {
       delete c.cf;
       return c;
     }),
+  );
+};
+/* A meal, or everything eaten in a day, copied to any other date: tomorrow's lunch from today's, or a day planned
+   from one that went well. The foods are copied as they were logged; when and how they were logged is not. */
+let CPY = null;
+const copyOf = e => {
+  const c = clone(e);
+  for (const k of ['id', 't', 'via', 'cf']) delete c[k];
+  return c;
+};
+A.copyTo = async ({ meal }) => {
+  const d = await loadDay(S.date),
+    es = d.e.filter(e => !meal || e.m === meal);
+  if (!es.length)
+    return toast(
+      meal ? 'Nothing logged for ' + MEALS[meal].toLowerCase() + ' on this day.' : 'Nothing logged on this day.',
+    );
+  const tk = today();
+  CPY = {
+    from: S.date,
+    meal: meal || '',
+    n: es.length,
+    k: es.reduce((t, e) => t + e.k, 0),
+    // one day to start with; more can be ticked, to lay a meal or a day across the week
+    to: [S.date === tk ? addDays(tk, 1) : tk],
+  };
+  openSheet(
+    `${sh(meal ? 'Copy ' + MEALS[meal].toLowerCase() : 'Copy the whole day')}<div class="sheet-b"><p class="small muted">${CPY.n} ${CPY.n === 1 ? 'food' : 'foods'}, ${fmt(CPY.k)} kcal, from ${esc(niceDate(CPY.from))}. They are added to what each day already has. Tick more than one day to repeat it across the week.</p><div id="cpDays"></div><label class="f">Or add a date<input class="inp" type="date" id="cpD" data-on="cpDate"></label></div><div class="sheet-f"><button class="btn" id="cpGo" data-act="copyGo"></button></div>`,
+  );
+  cpDraw();
+};
+const cpName = k => {
+  const tk = today();
+  return k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : k === addDays(tk, -1) ? 'Yesterday' : niceDate(k);
+};
+function cpDraw() {
+  const tk = today(),
+    week = [-1, 0, 1, 2, 3, 4, 5, 6, 7].map(n => addDays(tk, n)),
+    days = week
+      .concat(CPY.to.filter(k => !week.includes(k)))
+      .filter(k => k !== CPY.from)
+      .sort();
+  $('#cpDays').innerHTML =
+    `<div class="chips" style="margin-bottom:12px">${days.map(k => `<button class="chipb" data-act="copyDay" data-date="${k}" aria-pressed="${CPY.to.includes(k)}">${esc(cpName(k))}</button>`).join('')}</div>`;
+  const go = $('#cpGo'),
+    n = CPY.to.length;
+  go.disabled = !n;
+  go.textContent = n > 1 ? 'Copy to ' + n + ' days' : n ? 'Copy to ' + cpName(CPY.to[0]) : 'Pick a day';
+}
+A.copyDay = ({ date }) => {
+  CPY.to = CPY.to.includes(date) ? CPY.to.filter(k => k !== date) : CPY.to.concat(date).sort();
+  cpDraw();
+};
+I.cpDate = el => {
+  const k = el.value;
+  if (!/^\d{4}-\d\d-\d\d$/.test(k) || k === CPY.from || CPY.to.includes(k) || CPY.to.length >= 14) return;
+  CPY.to = CPY.to.concat(k).sort();
+  el.value = '';
+  cpDraw();
+};
+A.copyGo = async () => {
+  if (!CPY || !CPY.to.length) return;
+  const { from, meal, to } = CPY,
+    es = (await loadDay(from)).e.filter(e => !meal || e.m === meal).map(copyOf);
+  CPY = null;
+  if (!es.length) return closeAll();
+  for (const k of to) await logEntries(es.map(clone), undefined, { date: k, quiet: true, noCaf: true });
+  toast(
+    (es.length === 1 ? '1 food' : es.length + ' foods') +
+      ' copied to ' +
+      (to.length > 1 ? to.length + ' days' : niceDate(to[0])),
+    '',
+    { act: 'goDate', label: to.length > 1 ? 'Open the first' : 'Open that day', data: { date: to[0] } },
   );
 };
 /* what a day held just before something was removed from it, so the toast can offer to put it back */
@@ -426,7 +511,7 @@ A.saveEntry = async () => {
     if (v <= 0) return toast('Enter an amount above zero.');
     if (v !== (e.q || 1)) {
       const us = e.us || '1 serving';
-      e = { ...scaled(e, eeG(e, v)), q: v, us, u: (v === 1 ? '' : v + ' × ') + us };
+      e = { ...scaled(e, eeG(e, v)), q: v, us, u: countOf(v, us) };
     }
   } else
     e = {
@@ -462,7 +547,7 @@ function nutTable(x) {
 let FD = null;
 /* ---------- amounts and units ---------- */
 const LIQ =
-  /\b(milk|juice|water|cola|coke|pepsi|fanta|sprite|7up|lemonade|beer|lager|stout|ale|cider|wine|prosecco|champagne|drink|smoothie|coffee|americano|latte|cappuccino|espresso|tea|squash|cordial|shake|milkshake|kombucha|soda|tonic|whiskey|whisky|vodka|gin|rum|broth|stock|soup|kefir|lucozade|guinness|heineken)\b/;
+  /\b(milk|juice|water|cola|coke|pepsi|fanta|sprite|7up|lemonade|beer|lager|stout|ale|cider|wine|prosecco|champagne|drink|smoothie|coffee|americano|latte|cappuccino|espresso|tea|squash|cordial|shake|milkshake|kombucha|soda|tonic|whiskey|whisky|vodka|gin|rum|broth|stock|soup|kefir|lucozade|guinness|heineken|hot chocolate|spirits)\b/;
 const NOT_LIQ =
   /\b(powder|powdered|bar|cheese|biscuit|cake|bread|loaf|dried|dry|bags?|beans|ground|ice cream|cracker|crisps|instant|granules|leaves|butter|sweets|capsules?|pods?|pie|sausages?|steak|chicken|beef|pork|tuna|sardines?|mackerel|battered|sauce|marinade|rub|mix|casserole|toffee|pudding|noodles?|cube|cubes|concentrate|cereal|oats|porridge|yog(h)?urt|toast)\b/;
 /* What a food is, for telling a drink from a solid and for offering spoonfuls. The UK tables name the food first
@@ -477,7 +562,7 @@ function isLiquid(food) {
   // nothing you drink by the glass has over 200 kcal in 100 ml, bar spirits and cream liqueurs: "Dairy Milk" is a bar
   if (
     food.k > 200 &&
-    !/\b(whisk(e)?y|vodka|gin|rum|brandy|cognac|tequila|liqueur|baileys|spirit|poitin|schnapps)\b/.test(n)
+    !/\b(whisk(e)?y|vodka|gin|rum|brandy|cognac|tequila|liqueur|baileys|spirits?|poitin|schnapps)\b/.test(n)
   )
     return false;
   if ((food.ports || []).some(([l]) => /\bml\b|\bcan\b|\bbottle\b/i.test(l) && !/fl oz/i.test(l)) && !NOT_LIQ.test(n))
@@ -678,8 +763,37 @@ const nice = (x, fine) => {
  * @returns {string}
  */
 function amtLabel(u, qty, sv, g, bw, nog) {
-  const size = u.base ? r1(qty) + ' ' + bw : u.alt ? qty + ' ' + u.short : (qty === 1 ? '' : qty + ' × ') + u.short;
-  return (sv !== 1 ? sv + ' × ' : '') + size + (nog || (u.base && sv === 1) ? '' : ' · ' + g + ' ' + bw);
+  const one = !u.base && !u.alt,
+    size = u.base ? r1(qty) + ' ' + bw : u.alt ? qty + ' ' + u.short : countOf(qty, u.short),
+    all =
+      sv === 1
+        ? size
+        : one && qty === 1 && countOf(2, u.short) !== '2 × ' + u.short
+          ? countOf(sv, u.short)
+          : sv + ' × ' + size;
+  return all + (nog || (u.base && sv === 1) ? '' : ' · ' + g + ' ' + bw);
+}
+/* More than one of a word: slices, glasses, strawberries, leaves. Sizes and states (medium, dry) are left as they are. */
+function pluralOf(w) {
+  if (/^(small|medium|large|regular|double|single|half|dry|raw|drained|chopped|grated|scrambled|cooked)$|s$/i.test(w))
+    return w;
+  if (/^(leaf|loaf)$/i.test(w)) return w.slice(0, -1) + 'ves';
+  if (/(x|ch|sh)$/i.test(w) || /^(potato|tomato)$/i.test(w)) return w + 'es';
+  if (/[^aeiou]y$/i.test(w)) return w.slice(0, -1) + 'ies';
+  return w + 's';
+}
+/* A count of a portion in plain words: "2 medium eggs", not "2 × 1 medium egg". Only a portion that is one of
+   something reads that way; any other keeps the multiplication sign, as do the tests shared with the prototype. */
+function countOf(n, short) {
+  const m = guided() ? /^1 (.+)$/.exec(short) : null;
+  if (n === 1) return short;
+  if (!m) return n + ' × ' + short;
+  const cut = m[1].search(/,| \(/),
+    head = cut < 0 ? m[1] : m[1].slice(0, cut),
+    i = head.lastIndexOf(' ') + 1;
+  return (
+    n + ' ' + head.slice(0, i) + (n > 1 ? pluralOf(head.slice(i)) : head.slice(i)) + (cut < 0 ? '' : m[1].slice(cut))
+  );
 }
 /* The serving size and number of servings a food starts at: what was used last time, else its default measure. */
 /**
@@ -771,6 +885,7 @@ function openFood(food, opts = {}) {
   const isFav = !!(lastUse(food) || {}).fav;
   openSheet(`${sh(food.n, `<button class="icon-btn fav" id="fdFav" data-act="fdFav" aria-pressed="${isFav}" aria-label="Favourite">${ic('star', isFav ? 'fill' : '')}</button>`)}<div class="sheet-b">
     <div class="row small muted">${srcBadge(food.src)}<span>${esc([food.b, (SRC[food.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}${webSource(food)}</span></div>
+    ${fdFormsHtml(food, opts)}
     <div class="amt"><label class="f">Serving size<input class="inp" id="fdQty" inputmode="decimal" value="${qty}" data-on="fd"></label>
       <label class="f">Unit<select class="inp" id="fdUnit" data-on="fdUnit">${units.map((u, i) => (u.alt ? '' : opt(u, i))).join('')}${grp('Weighed before cooking', 'raw')}${grp('Convert from', 'conv')}</select></label></div>
     <div class="amt"><div class="f"><label for="fdSv">Number of servings</label><div class="stp"><button data-act="fdStep" data-d="-1" aria-label="Fewer servings">${ic('minus')}</button><input class="inp" id="fdSv" inputmode="decimal" value="${sv}" data-on="fdSv"><button data-act="fdStep" data-d="1" aria-label="More servings">${ic('plus')}</button></div></div>
@@ -779,13 +894,34 @@ function openFood(food, opts = {}) {
     ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}
     <div class="card" id="fdNut"></div>${food.nog ? '' : `<p class="tiny muted" style="text-align:center">Per 100 ${FD.bw}: ${fmt(food.k)} kcal, protein ${r1(food.p)} g, carbs ${r1(food.c)} g, fat ${r1(food.f)} g</p>`}${Store.durable && /^[bmog]/.test(food.id || '') ? `<button class="link small" data-act="fdWrong" style="align-self:center">These figures are wrong</button>` : ''}
     ${food.src === 'AI' ? `<div class="banner">${ic('spark')}<span>This is an estimate, not a database entry. Search for the food to use measured values.</span></div>` : ''}${FD.edit ? askCoachBtn('meal', S.date, FD.edit.id, FD.edit.n) : ''}
-  </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
+  </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>${guided() ? `<button class="btn ghost" style="width:auto" id="fdSwap" data-act="swapEntry">Swap</button>` : ''}` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
   SEG.fdMeal = v => {
     FD.meal = v;
     fdUpdate();
   };
   fdUpdate();
 }
+/* Raw or cooked: a core ingredient's other forms, one tap away. Each form's figures are its own row of the
+   UK tables or USDA, so switching changes the figures and never works one out from the other. */
+function fdFormsHtml(food, opts) {
+  const fs = opts.edit ? [] : coreForms(food);
+  if (!fs.length) return '';
+  return `<div class="stack" id="fdForms" style="gap:6px"><span class="tiny muted">How it was when you weighed it</span><div class="chips">${fs
+    .map(
+      f => `<button class="chipb" data-act="fdForm" data-fi="${f.fi}" aria-pressed="${f.on}">${esc(f.label)}</button>`,
+    )
+    .join('')}</div></div>`;
+}
+A.fdForm = ({ fi }) => {
+  const was = FD;
+  if (!was || was.food.core == null || +fi === was.food.form) return;
+  const food = coreFood(was.food.core, +fi);
+  // grams the person typed are kept; a portion ("1 breast") is not, because each form has its own weight for it
+  const u = was.units[was.ui],
+    grams = u && u.base ? was.qty * u.g * was.sv : 0;
+  closeSheet();
+  openFood(food, { meal: was.meal, pick: was.pick, depth: was.depth, via: was.via, ...(grams > 0 ? { grams } : {}) });
+};
 const fdGrams = () => r1(FD.qty * FD.units[FD.ui].g * FD.sv);
 /* The star on a food: favourites head the Add sheet and are never dropped from the remembered foods. */
 A.fdFav = () => {
@@ -987,6 +1123,37 @@ A.fdGo = async () => {
   logEntries([{ ...portion(FD.food, g), m: FD.meal, u: label, ...amt }], FD.via);
 };
 
+/* Swap: another food in the place of one already logged, at the same weight, in the same meal and at the same
+   time. The search opens to choose it; a tap on a row makes the swap, and the toast can put the first one back. */
+A.swapEntry = () => {
+  const old = FD && FD.edit;
+  if (!old) return;
+  closeSheet();
+  openAdd({ title: 'Swap ' + old.n, pick: () => {}, swap: old });
+};
+async function swapDo(food) {
+  const old = ADD && ADD.swap;
+  if (!old || !food) return;
+  const d = await loadDay(S.date),
+    i = d.e.findIndex(x => x.id === old.id);
+  if (i < 0) return closeAll();
+  const a = defAmount(food),
+    same = !food.nog && d.e[i].g > 0,
+    g = same ? d.e[i].g : a.g,
+    bw = isLiquid(food) ? 'ml' : 'g';
+  keepForUndo(d);
+  d.e[i] = {
+    ...portion(food, g),
+    id: old.id,
+    t: d.e[i].t,
+    m: d.e[i].m,
+    ...(same ? { u: r1(g) + ' ' + bw } : { u: a.label, q: a.qty, us: a.u.short, sv: a.sv }),
+  };
+  closeAll();
+  commitDay(d);
+  toast('Swapped for ' + food.n + (same ? ', same ' + r1(g) + ' ' + bw : ''), '', { act: 'undoRemove', label: 'Undo' });
+}
+
 /* ---------- describe (voice or text) ---------- */
 let SAY = null;
 A.say = () => openSay();
@@ -1002,6 +1169,7 @@ function openSay(ctx = {}) {
   );
   const w = sheets[sheets.length - 1];
   w._onClose = () => {
+    if (SAY) SAY.want = false;
     if (AI.dict && SAY && SAY.listening) AI.dict.stop().catch(() => {});
   };
   setTimeout(() => {
@@ -1012,10 +1180,16 @@ function openSay(ctx = {}) {
 A.mic = () => {
   if (!AI.dict) return;
   if (SAY.listening) {
+    SAY.want = false; // the person tapped to finish
     AI.dict.stop().catch(() => {});
     return;
   }
+  // listening carries on through pauses until the person taps to finish, as in the voice panel (voicelog.js)
+  SAY.want = true;
+  SAY.heard = false;
+  SAY.restarts = 0;
   AI.dict.start().catch(e => {
+    SAY.want = false;
     if (e && e.code === 'not_granted') {
       AI.dict = null;
       const r = $('#sayMicRow');
@@ -1038,17 +1212,32 @@ function wireDictation() {
     coDictHeard('final', text);
     const t = $('#sayText');
     if (t && text) t.value = (t.value ? t.value.replace(/\s+$/, '') + ' ' : '') + text;
+    if (SAY && text) SAY.heard = true;
     const l = $('#sayLive');
-    if (l) l.textContent = 'Listening…';
+    if (l) l.textContent = 'Listening… tap when you are done.';
   });
   AI.dict.onState(({ state }) => {
     asDict('state', state);
     coDictHeard('state', state);
+    // the browser or phone stopped by itself at a pause while describing a meal: keep listening, up to a point
+    if (SAY && !AS && state !== 'listening' && SAY.listening && SAY.want && SAY.heard && (SAY.restarts || 0) < 6) {
+      SAY.restarts = (SAY.restarts || 0) + 1;
+      AI.dict.start().catch(() => {
+        if (!SAY) return;
+        SAY.want = false;
+        SAY.listening = false;
+        const b = $('#micBtn');
+        if (b) b.classList.remove('on');
+      });
+      return;
+    }
     if (SAY) SAY.listening = state === 'listening';
     const b = $('#micBtn');
     if (b) b.classList.toggle('on', state === 'listening');
     const l = $('#sayLive');
-    if (l) l.textContent = state === 'listening' ? 'Listening…' : 'Tap the microphone to add more, or work it out.';
+    if (l)
+      l.textContent =
+        state === 'listening' ? 'Listening… tap when you are done.' : 'Tap the microphone to add more, or work it out.';
   });
 }
 document.addEventListener('aiready', wireDictation);
@@ -1058,6 +1247,7 @@ async function ensureDB() {
 A.sayGo = async () => {
   const text = ($('#sayText').value || '').trim();
   if (text.length < 2) return toast('Say or type what you ate first.');
+  SAY.want = false;
   if (AI.dict && SAY.listening) await AI.dict.stop().catch(() => {});
   const body = $('#sayBody');
   const keep = body.innerHTML;
@@ -1248,10 +1438,48 @@ let bcStop = null;
 A.barcode = () => {
   openSheet(`${sh('Find by barcode')}<div class="sheet-b"><div class="scan" id="bcScan"><video id="bcVideo" muted playsinline></video><span class="scan-line"></span></div><p class="small muted" id="bcHint">Point the camera at the barcode.</p>
     <label class="f">Number under the bars<input class="inp" id="bcNum" inputmode="numeric" placeholder="5099801003339" autocomplete="off"></label>
+    ${guided() && ADD && !ADD.pick ? `<label class="row small" id="bcManyRow" style="gap:8px;margin:2px 0 10px"><input type="checkbox" id="bcMany" data-on="bcMany"><span>Scan several in a row: each one is added at its usual amount</span></label>` : ''}
     <button class="btn" data-act="bcFind">${ic('search')} Find product</button><button class="btn ghost" data-act="bcPhoto">${ic('camera')} Read it from a photo</button><div id="bcOut"></div></div>`);
   sheets[sheets.length - 1]._onClose = bcScanStop;
+  BCM = null;
   A.bcScan();
 };
+/* Scanning several in a row (a shop unpacked, a lunch of three packets): the camera stays open, each product found
+   is logged at its usual amount and listed, and one that is not known stops the run so it can be added. */
+let BCM = null;
+I.bcMany = el => {
+  BCM = el.checked ? { rows: [], last: '', at: 0 } : null;
+  bcManyDraw();
+};
+function bcManyDraw() {
+  const out = $('#bcOut');
+  if (!out) return;
+  out.innerHTML =
+    BCM && BCM.rows.length
+      ? `<div class="grp" id="bcAdded">Added to ${esc(MEALS[ADD ? ADD.meal : mealNow()].toLowerCase())}</div><div class="list">${BCM.rows.map(r => `<div class="res" style="cursor:default"><span class="n">${esc(r.n)}</span><span class="k tn">${fmt(r.k)}<small> kcal</small></span><span class="s"><span class="ell">${esc(r.u)}</span></span></div>`).join('')}</div><button class="btn sm ghost" data-act="close" style="margin-top:10px">Done</button>`
+      : '';
+}
+async function bcManyAdd(food) {
+  const a = defAmount(food),
+    meal = ADD ? ADD.meal : mealNow();
+  if (!(a.g > 0)) {
+    // no usual amount to log it at: open it as a single scan does
+    closeSheet();
+    return openFood(food, { via: 'scan' });
+  }
+  P.st.scan++;
+  const got = await quickLog(food, meal, { keep: true, silent: true });
+  if (!got || !BCM || !$('#bcOut')) return;
+  BCM.rows.unshift({ n: food.n, k: got.k, u: a.label });
+  if (ADD) {
+    ADD.added.push({ id: got.id, n: got.n, k: got.k, meal });
+    if ($('#addFoot')) addFoot();
+    addLeft();
+  }
+  bcManyDraw();
+  $('#bcNum').value = '';
+  setTimeout(() => BCM && $('#bcNum') && !bcStop && A.bcScan(), 1200);
+}
 function bcScanStop() {
   if (bcStop) bcStop();
   bcStop = null;
@@ -1262,13 +1490,21 @@ A.bcScan = async () => {
     hint = $('#bcHint');
   if (!box) return;
   box.classList.remove('hide');
-  hint.textContent = 'Point the camera at the barcode.';
-  if ($('#bcOut')) $('#bcOut').innerHTML = '';
+  hint.textContent =
+    BCM && BCM.rows.length ? 'Point the camera at the next barcode.' : 'Point the camera at the barcode.';
+  if ($('#bcOut')) bcManyDraw();
   try {
     const stop = await startScanner(/** @type {HTMLVideoElement} */ ($('#bcVideo')), code => {
       bcStop = null;
       if (!$('#bcNum')) return;
       if (navigator.vibrate) navigator.vibrate(40);
+      if (BCM) {
+        // the same packet still in front of the camera is not added twice
+        if (code === BCM.last && Date.now() - BCM.at < 6000)
+          return setTimeout(() => BCM && $('#bcNum') && A.bcScan(), 900);
+        BCM.last = code;
+        BCM.at = Date.now();
+      }
       $('#bcScan').classList.add('hide');
       $('#bcHint').innerHTML = `Read ${esc(code)}. <button class="link" data-act="bcScan">Scan again</button>`;
       $('#bcNum').value = code;
@@ -1312,6 +1548,7 @@ A.bcFind = async () => {
       return;
     }
   }
+  if (food && BCM) return bcManyAdd(food);
   if (food) {
     closeSheet();
     P.st.scan++;
@@ -1427,6 +1664,7 @@ A.reDel = ({ i }) => {
 A.reAdd = () =>
   openAdd({
     title: 'Add an ingredient',
+    raw: true,
     pick: (food, g) => {
       RE.items.push(portion(food, g));
       renderRecipe();
@@ -1521,7 +1759,7 @@ function openFoodForm(c) {
       c.liq ? 'ml' : 'g',
     )}</div>
     <div class="grid2"><label class="f">One serving is called<input class="inp" id="cfSvN" value="${esc(v('svn'))}" placeholder="1 bar, 1 slice, 1 scoop" autocomplete="off"></label><label class="f">and weighs, g or ml<input class="inp" id="cfSv" inputmode="decimal" value="${v('svg')}"></label></div>
-    <div class="grid2"><label class="f">Whole pack, g or ml, optional<input class="inp" id="cfPk" inputmode="decimal" value="${v('pkg')}"></label><label class="f">Barcode, optional<input class="inp" id="cfCode" inputmode="numeric" value="${esc(v('code'))}"></label></div>
+    <div class="grid2"><label class="f">Whole pack, g or ml, optional<input class="inp" id="cfPk" inputmode="decimal" value="${v('pkg')}"></label><label class="f">Barcode, optional<input class="inp" id="cfCode" inputmode="numeric" value="${esc(v('code'))}"></label></div>${Store.durable ? `<p class="tiny muted" id="cfShare">With a barcode, this product is shared so the next person who scans it has it. Only the product is shared, never your name or what you ate.</p>` : ''}
     <p class="small muted">The serving and the pack become units you can pick when logging, next to g, kg and oz.</p>
   </div><div class="sheet-f">${c.id ? `<button class="btn ghost" style="width:auto" data-act="delFood" aria-label="Delete food">${ic('trash')}</button>` : ''}<button class="btn" data-act="saveFood">Save food</button></div>`,
     true,
@@ -1632,6 +1870,7 @@ A.saveFood = () => {
   };
   S.foods[id] = rec;
   Store.put('foods', id, rec);
+  shareFood(rec); // with a barcode, the product (never who saved it) joins the shared database
   const fresh = !CF.id;
   closeSheet();
   toast('Food saved');

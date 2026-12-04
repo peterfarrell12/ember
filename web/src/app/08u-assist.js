@@ -862,12 +862,15 @@ A.auOffFlip = async ({ key }) => {
   auRedraw();
 };
 const auOffAll = () => (auServer() ? (AU.auto.off_links || []).concat(CO.autoOff || []) : CO.autoOff || []);
-A.auSet = async ({ id }) => {
+A.auSet = async ({ id, noWelcome }) => {
   const s = AUTO_SETS[id];
   if (!s) return;
   const have = auRules(),
     add = s.rules.filter(
-      x => !have.some(r => r.kind === x.kind && r.act === x.act && (r.n || 0) === (x.n ?? AUTO_KINDS[x.kind].n)),
+      x =>
+        // a coach whose starter already welcomes each new client is not given a second welcome by a rule
+        !(noWelcome && x.kind === 'joined' && x.n === 0 && x.act === 'msg') &&
+        !have.some(r => r.kind === x.kind && r.act === x.act && (r.n || 0) === (x.n ?? AUTO_KINDS[x.kind].n)),
     );
   if (!add.length) return toast('Every rule in that set is already in your list.');
   try {

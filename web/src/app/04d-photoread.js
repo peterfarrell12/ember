@@ -27,9 +27,19 @@ async function photoMatch(raw) {
 
 /* The raw or boiled counterpart of a UK food, where the tables hold both (see otherState). */
 let ukNames = null;
+/* The name a food has in the tables it came from: a core food ("Basmati rice, boiled") stands for a row of the
+   UK tables ("Rice, white, basmati, boiled in unsalted water"), and the rules here go by the row's name. */
+const tableName = food =>
+  food && food.core != null && DB.core[food.core] && DB.core[food.core][3][food.form]
+    ? DB.core[food.core][3][food.form][2]
+    : food
+      ? food.n
+      : '';
 function stateOther(food) {
-  if (!food || !/^u/.test(food.id || '') || !DB.gen) return null;
-  const o = otherState(food.n);
+  if (!food || !DB.gen) return null;
+  const isCore = food.core != null;
+  if (!isCore && !/^u/.test(food.id || '')) return null;
+  const o = otherState(tableName(food));
   if (!o) return null;
   if (!ukNames || ukNames.n !== DB.gen.length) {
     ukNames = { n: DB.gen.length, m: new Map() };
@@ -37,9 +47,16 @@ function stateOther(food) {
       if (r[11]) ukNames.m.set(r[0].toLowerCase(), i);
     });
   }
+  if (isCore && !ukNames.m.has(tableName(food).toLowerCase())) return null;
   for (const n of o.names) {
     const i = ukNames.m.get(n.toLowerCase());
-    if (i != null) return { to: o.to, food: genFood(i) };
+    if (i == null) continue;
+    /* a core food keeps its plain name: its own other form, where that form is this row */
+    if (isCore) {
+      const fi = DB.core[food.core][3].findIndex(f => f[2].toLowerCase() === n.toLowerCase());
+      if (fi >= 0) return { to: o.to, food: coreFood(food.core, fi) };
+    }
+    return { to: o.to, food: genFood(i) };
   }
   return null;
 }
@@ -171,7 +188,7 @@ function photoMeasure(items, sent) {
   const blank = { how: '', box: null, on: '', gml: null };
   /* a published weight for a cupful of the food where there is one, else Ember AI's own estimate. The amount by
      eye is turned into a volume with the same figure, so the two are compared like with like. */
-  const found = items.map(it => densityFor(it.food && it.food.n));
+  const found = items.map(it => densityFor(tableName(it.food)));
   const dens = items.map((it, i) => (found[i] ? found[i].gml : it.ph ? it.ph.gml : null));
   const groups = depthRegions(items.map((it, i) => (it.ph ? { ...it.ph, gml: dens[i] } : blank)));
   if (!groups.length) return '';

@@ -76,6 +76,16 @@ export function aboutClean(a) {
  * @param {string} text
  * @returns {{ size?: string, from?: string, wd?: number, tm?: string }}
  */
+/** True when a coach's own description is about food and says nothing of training: "I am a nutrition coach". */
+export function nutritionOnly(text) {
+  const t = String(text || '').toLowerCase();
+  return (
+    /\b(nutrition|nutritionist|dieti[ct]ian|diet coach|meal plans?|macros?)\b/.test(t) &&
+    !/\b(train(ing|er|s)?|gym|strength|lift(ing|s)?|workouts?|program(me)?s?|pt|personal train\w*|running|runners?|hyrox|crossfit|s&c|conditioning|exercise|sessions?)\b/.test(
+      t,
+    )
+  );
+}
 export function readAbout(text) {
   const t = ' ' + String(text || '').toLowerCase() + ' ',
     out = /** @type {{ size?: string, from?: string, wd?: number, tm?: string }} */ ({});
@@ -137,7 +147,7 @@ export function inviteMessage(name, coach, link) {
  * "Get set up": the six things a new coach does, each done by itself when the work is done.
  * @param {{ samples?: boolean, sampleSeen?: boolean, plan?: string, clients?: number, invited?: number,
  *   from?: string, page?: { about?: string, photo?: string } | null, progs?: number, app?: boolean,
- *   plansOn?: boolean }} s
+ *   plansOn?: boolean, nutOnly?: boolean, recipes?: number }} s
  * @returns {{ k: string, t: string, s: string, done: boolean, act: string }[]}
  */
 export function setupItems(s) {
@@ -185,13 +195,24 @@ export function setupItems(s) {
     done: !!(s.page && s.page.about && s.page.photo),
     act: 'cgPage',
   });
-  items.push({
-    k: 'prog',
-    t: 'Build or bring in a programme',
-    s: 'Build one in a minute, or read one from a PDF.',
-    done: (s.progs || 0) > 0,
-    act: 'csProg',
-  });
+  // someone who coaches food and not training is asked for a recipe or a meal plan, not a programme
+  items.push(
+    s.nutOnly
+      ? {
+          k: 'food',
+          t: 'Add a recipe or a meal plan',
+          s: 'Write one, read one from a link or a PDF, or lay out a week.',
+          done: (s.recipes || 0) > 0,
+          act: 'csFood',
+        }
+      : {
+          k: 'prog',
+          t: 'Build or bring in a programme',
+          s: 'Build one in a minute, or read one from a PDF.',
+          done: (s.progs || 0) > 0,
+          act: 'csProg',
+        },
+  );
   items.push({
     k: 'app',
     t: 'Get Ember on your phone',

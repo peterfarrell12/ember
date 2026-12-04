@@ -53,7 +53,7 @@ const HIST_BY_AREA = {
 export const photoOk = v =>
   typeof v === 'string' && v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 export function msgRef(ref) {
-  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto'].includes(String(ref.k))
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto', 'hb'].includes(String(ref.k))
     ? String(ref.k)
     : 'day';
   return {
@@ -231,9 +231,11 @@ export function weekSummary(own, share) {
       if (got.length) out[f] = round(mean(got), dp);
     }
   }
-  // habits the coach set: how many were ticked, never which days or anything else from the diary
+  // habits the coach set: how many were ticked, and nothing else from the diary
   if (own.habits && own.habits.of > 0) out.hab = { done: Math.min(own.habits.done, own.habits.of), of: own.habits.of };
-  // and for each habit: counts and runs of days, never the dates (perHabit in habits.js)
+  // and for each habit the coach set: counts, runs, and the week's seven marks (perHabit in habits.js).
+  // The person's own habits are never in this list, and no amount or note travels; an answer travels only
+  // for a number or a rating the coach asked for.
   const per = ((own.habits && own.habits.per) || [])
     .filter(x => x && x.id)
     .slice(0, 20)
@@ -245,6 +247,21 @@ export function weekSummary(own, share) {
       if (x.w) o.w = 1;
       if (x.bu) o.bu = 1;
       if (x.z) o.z = Math.min(7, n(x.z));
+      // which days of this week it was done (owner's decision, 3 December 2026): seven marks, nothing else
+      if (typeof x.ds === 'string' && /^[01z-]{7}$/.test(x.ds)) o.ds = x.ds;
+      // and the five weeks before it, in the same marks
+      if (typeof x.hx === 'string' && /^[01z-]{35}$/.test(x.hx)) o.hx = x.hx;
+      // the answers to a number or a rating the coach asked for, a day at a time: numbers or nothing
+      const vals = (list, len) =>
+        Array.isArray(list) && list.length === len
+          ? list.map(v =>
+              typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000 ? Math.round(v * 10) / 10 : null,
+            )
+          : null;
+      const vs = vals(x.vs, 7),
+        vx = vals(x.vx, 35);
+      if (vs) o.vs = vs;
+      if (vx && vx.some(v => v !== null)) o.vx = vx;
       return o;
     });
   if (per.length) out.hab = { ...(out.hab || { done: 0, of: 0 }), per };
@@ -488,7 +505,7 @@ export function coachingApi(client, userId) {
       const { data, error } = await client
         .from('coach_links')
         .select(
-          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz',
+          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at',
         )
         .neq('status', 'ended')
         .order('created_at');
@@ -509,6 +526,8 @@ export function coachingApi(client, userId) {
     },
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
+    /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
+    starterSave: kit => rpc('coach_starter_save', { p_kit: kit }),
     /** Who an invitation is from: { coach_name, own }. */
     inviteInfo: code => rpc('coach_invite_info', { p_code: code }),
     /** Accept an invitation. Returns the link's id. */
@@ -943,3 +962,37 @@ export function coachingApi(client, userId) {
     answerApplication: (id, accept) => rpc('coach_application_answer', { p_id: id, p_accept: !!accept }),
   };
 }
+
+/**
+ * Ask Ember to email one invitation to the address the coach gave with it. Never throws: the answer says
+ * whether it went, and why not (`email_off` until the owner has set up an email sender).
+ * @param {{ url: string, key: string, token: () => Promise<string | undefined>, fetch?: typeof fetch }} access
+ * @param {string} linkId
+ * @returns {Promise<{ sent: boolean, why?: string }>}
+ */
+export async function emailInvite(access, linkId) {
+  const send = access.fetch || ((...a) => fetch(...a));
+  try {
+    const token = await access.token();
+    if (!token) return { sent: false, why: 'not_signed_in' };
+    const res = await send(access.url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, apikey: access.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ link: linkId }),
+    });
+    const out = await res.json().catch(() => null);
+    if (res.ok && out && out.sent) return { sent: true };
+    return { sent: false, why: (out && out.error && out.error.code) || 'unreachable' };
+  } catch (e) {
+    return { sent: false, why: 'unreachable' };
+  }
+}
+/** What a coach reads once an invitation with an email is made. */
+export const inviteEmailWords = (r, email) =>
+  r.sent
+    ? 'Ember emailed the invitation to ' + email + '. It is also waiting for them when they sign in with that address.'
+    : r.why === 'email_off'
+      ? 'Ember has not emailed them. Send them the message below; the invitation is also waiting when they sign in with ' +
+        email +
+        '.'
+      : 'The email to ' + email + ' could not be sent. Send them the message below instead.';

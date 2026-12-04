@@ -13,6 +13,7 @@ import {
   findFilter,
   findMatch,
   photoOk,
+  msgRef,
 } from '../src/app/coaching.js';
 
 const full = () => ({
@@ -365,6 +366,26 @@ test('weekSummary: habits travel as a count and nothing else', () => {
   assert.equal(weekSummary({ ...own, habits: { done: 0, of: 0 } }, {}).hab, undefined, 'no habits set: nothing sent');
 });
 
+test('weekSummary: a habit the coach set carries the seven marks of its week, and only well-formed ones', () => {
+  const own = { week: '2026-11-23', hist: {}, wts: [], sess: [] },
+    per = ds =>
+      weekSummary({ ...own, habits: { done: 2, of: 3, per: [{ id: 'a', d: 2, o: 3, r: 2, b: 4, m: 0, ds }] } }, {}).hab
+        .per[0];
+  assert.equal(per('1-z-0--').ds, '1-z-0--');
+  for (const bad of ['1-1', '2026-11-23', '1-z-0--x', 1101000, undefined]) assert.equal('ds' in per(bad), false);
+  assert.equal(per('1-z-0--').note, undefined, 'nothing but the listed fields travels');
+  const hx = v =>
+    weekSummary({ ...own, habits: { done: 2, of: 3, per: [{ id: 'a', d: 2, o: 3, r: 2, b: 4, m: 0, hx: v }] } }, {}).hab
+      .per[0];
+  assert.equal(hx('1-z-0--'.repeat(5)).hx, '1-z-0--'.repeat(5));
+  for (const bad of ['1-z-0--', '1'.repeat(36), 'x'.repeat(35)]) assert.equal('hx' in hx(bad), false);
+});
+
+test('msgRef: a message can be about a habit', () => {
+  assert.equal(msgRef({ k: 'hb', id: 'h1', d: '2026-11-25', n: 'Walk' }).k, 'hb');
+  assert.equal(msgRef({ k: 'nope' }).k, 'day');
+});
+
 test('maintenance: intake less the energy in the weight lost, from three or more logged and weighed weeks', () => {
   const wk = (week, kg, kcal, days = 6, weighs = 3) => ({ week, data: { kg, kcal, days, weighs } });
   // four weeks at 2,000 kcal a day, down 1.5 kg over 21 days: 1.5 x 7,700 / 21 = 550 a day above intake
@@ -456,4 +477,31 @@ test("a coach's photo is a small plain picture, never a link or SVG", () => {
   assert.equal(photoOk('data:image/jpeg;base64,' + 'A'.repeat(70000)), false, 'nothing large');
   assert.equal(photoOk(''), false);
   assert.equal(photoOk(null), false);
+});
+
+test('an invitation is emailed through the server, and the coach is told plainly whether it went', async () => {
+  const { emailInvite, inviteEmailWords } = await import('../src/app/coaching.js');
+  const asked = [];
+  const access = (status, body) => ({
+    url: 'https://x.test/functions/v1/invite',
+    key: 'pk',
+    token: async () => 'tok',
+    fetch: async (url, init) => {
+      asked.push([url, JSON.parse(init.body), init.headers.Authorization]);
+      return new Response(JSON.stringify(body), { status });
+    },
+  });
+  assert.deepEqual(await emailInvite(access(200, { sent: true }), 'L1'), { sent: true });
+  assert.deepEqual(asked[0], ['https://x.test/functions/v1/invite', { link: 'L1' }, 'Bearer tok']);
+  const off = await emailInvite(access(503, { error: { code: 'email_off' } }), 'L1');
+  assert.deepEqual(off, { sent: false, why: 'email_off' });
+  assert.deepEqual(await emailInvite({ ...access(200, {}), token: async () => undefined }, 'L1'), {
+    sent: false,
+    why: 'not_signed_in',
+  });
+  const down = await emailInvite({ ...access(200, {}), fetch: async () => Promise.reject(new Error('offline')) }, 'L1');
+  assert.deepEqual(down, { sent: false, why: 'unreachable' });
+  assert.match(inviteEmailWords({ sent: true }, 'a@b.ie'), /^Ember emailed the invitation to a@b\.ie/);
+  assert.match(inviteEmailWords(off, 'a@b.ie'), /^Ember has not emailed them/);
+  assert.match(inviteEmailWords(down, 'a@b.ie'), /could not be sent/);
 });

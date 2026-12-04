@@ -900,6 +900,7 @@ A.ktIngDel = ({ i }) => {
 A.ktFood = () =>
   openAdd({
     title: 'Add an ingredient',
+    raw: true,
     pick: (food, g) => {
       KT.ed.b.items.push(ktIng(portion(food, g)));
       ktRecipeDraw();
@@ -1485,6 +1486,20 @@ A.ktPdf = async ({ id } = {}) => {
     <p class="small muted">This takes ${PDFR.parts.length} of today's ${AI_DAILY} requests${parts.length > PDF_PARTS ? `, and reads the first ${PDF_PARTS} parts of ${parts.length}: a long book is read in more than one go` : ''}. The text of the document is sent to Ember AI to be read. Read a document only if it is yours to use.</p>
     <button class="btn ember" data-act="ktPdfGo" id="pdfGo">${ic('spark')} Read the recipes</button>`;
 };
+/* the same reader for words that came from somewhere else: a coach's own material (08xc-context.js) */
+function ktReadWords(name, text) {
+  if (!AI.sample) return toast('Reading recipes needs Ember AI, which is not available here.');
+  const parts = pdfParts([String(text || '')]);
+  if (!parts.length) return;
+  closeAll();
+  PDFR = { name, parts: parts.slice(0, PDF_PARTS), all: parts.length, pages: 0, found: [] };
+  openSheet(
+    `${sh('Recipes from ' + name)}<div class="sheet-b" id="pdfBody"><p class="small">Ember AI reads the text and lays out each recipe it finds: its name, servings, ingredients and method, as written. It adds no calories or nutrition; you work those out afterwards, recipe by recipe. Nothing is sent to a client.</p>
+    <p class="small muted">This takes ${PDFR.parts.length} of today's ${AI_DAILY} requests${parts.length > PDF_PARTS ? `, and reads the first ${PDF_PARTS} parts of ${parts.length}` : ''}.</p>
+    <button class="btn ember" data-act="ktPdfGo" id="pdfGo">${ic('spark')} Read the recipes</button></div>`,
+    true,
+  );
+}
 A.ktPdfGo = async () => {
   const body = $('#pdfBody');
   if (!body || !PDFR) return;

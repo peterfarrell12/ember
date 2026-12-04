@@ -3,5 +3,5 @@ cards: 3 | Chicken and rice bowl 1 | 508 kcal · 52 g protein |  | Fits. Leaves 
 METHOD: 1. Heat a pan over a high heat for 2 minutes. | 2. Sear the chicken for 4 minutes a side. | 3. Rest, slice and serve over the rice. | Tip: swap the rice for couscous.
 recipes: [('Chicken and rice bowl 1', 2, True)]
 second ask avoids: True | leave out saved: mushrooms
-review: Log 2 items · 520 kcal
+review: Log 2 items · 522 kcal
 ERRS []

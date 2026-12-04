@@ -291,7 +291,7 @@ function feDraw() {
 }
 function feHtml() {
   const canAi = AI.sample && FE.kind !== 'screen';
-  return `${FE.ai ? `<div class="banner" id="fdStrip">${ic('spark')}<span>Drafted by Ember AI. Read every question before you use it: nothing reaches a client until you save the form and set it for them.</span></div>` : ''}
+  return `${FE.rd ? `<div class="banner" id="frStrip">${ic('spark')}<span>Read by Ember AI from your own form. Check each question against your original; saving it makes it yours.</span></div>` : ''}${FE.ai ? `<div class="banner" id="fdStrip">${ic('spark')}<span>Drafted by Ember AI. Read every question before you use it: nothing reaches a client until you save the form and set it for them.</span></div>` : ''}
     ${canAi ? `<button class="link" data-act="formAiOpen" data-in="1" id="fdEdit" style="align-self:flex-start">${ic('spark')} ${FE.qs.some(q => qNorm(q).t.trim()) ? 'Change with Ember AI' : 'Draft with Ember AI'}</button>` : ''}
     <label class="f">Title<input class="inp" id="feTitle" maxlength="60" value="${esc(FE.title)}" placeholder="Weekly check-in"></label>
     <label class="f">Used as<select class="inp" id="feKind">${Object.entries(FORM_KINDS)
@@ -356,6 +356,7 @@ A.cfSave = () => {
     .filter(q => q.t.trim())
     .map(({ ai, ...q }) => q);
   delete FE.ai;
+  delete FE.rd;
   if (!FE.title) return toast('Give the form a title.');
   if (!FE.qs.length) return toast('Add at least one question.');
   if (!FE.id) FE.id = newId();

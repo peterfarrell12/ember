@@ -78,9 +78,21 @@ jobs:
       - name: The key a coach's widgets use (counts only, replaced, dropped)
         working-directory: supabase
         run: npm run test:widgets
+<<<<<<< HEAD
       - name: Sharing a cycle with a coach (what a link may hold, and who may set it)
         working-directory: supabase
         run: npm run test:cycle
+=======
+      - name: A shared product hidden after three people report it
+        working-directory: supabase
+        run: npm run test:products
+      - name: A new client's welcome from the server (the starter kit, the invite's coach)
+        working-directory: supabase
+        run: npm run test:starter
+      - name: An emailed invitation (who may claim a send, and how often)
+        working-directory: supabase
+        run: npm run test:invite
+>>>>>>> b537f25e1f19c8aa8c28811ebf429be7069162f2
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs
