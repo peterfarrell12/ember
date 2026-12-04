@@ -6,10 +6,12 @@
               and unverified checks, so they stay off until there are real ones.
    gym        off. Classes, bookings, members. See docs/BUILD_PLAN.md, Phase 8.
    squads     on. Invite-only weekly boards for signed-in people.
+   recipeMethod  on. A recipe a person shares into Ember keeps the method from the page, in their own recipe
+              book only (04d-share.js). Off, the method always stays on the site. A coach's Library never takes it.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
-export const FEATURES = { coach: true, gym: false, squads: true, community: false };
+export const FEATURES = { coach: true, gym: false, squads: true, community: false, recipeMethod: true };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));
 } catch (e) {}

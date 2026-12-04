@@ -676,56 +676,9 @@ A.ktEdit = ({ id }) => {
   else if (it.kind === 'menu') mpEditor(it);
   else ktFileEditor(it, null);
 };
-/* a recipe on a web page: its name, servings and ingredients are read; the method stays on the site */
-A.ktLink = () => {
-  if (!recipeLinkOn()) return toast('Reading a recipe from a link needs you signed in, with Ember AI on.');
-  closeAll();
-  openSheet(
-    `${sh('Recipe from a link')}<div class="sheet-b"><label class="f">Link to the recipe<input class="inp" id="ktLk" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste the web address"></label>
-    <p class="small muted">Ember reads the name, how many it serves and the ingredients. The method stays on the site, with a link back to it, because it is theirs.</p><div id="ktLkOut"></div></div>
-    <div class="sheet-f"><button class="btn ember" data-act="ktLinkGo" id="ktLkGo">${ic('link')} Read the recipe</button></div>`,
-    true,
-  );
-  setTimeout(() => $('#ktLk') && $('#ktLk').focus(), 60);
-};
-A.ktLinkGo = async () => {
-  const link = ($('#ktLk').value || '').trim(),
-    go = $('#ktLkGo'),
-    out = h => $('#ktLkOut') && ($('#ktLkOut').innerHTML = h);
-  if (link.length < 4) return toast('Paste the link first.');
-  go.disabled = true;
-  out(`<div class="busy"><div class="spinner"></div>Reading the page</div>`);
-  let r;
-  try {
-    r = await readRecipe(recipeAccess, link);
-  } catch (e) {
-    go.disabled = false;
-    return out(
-      `<div class="banner">${ic('label')}<span>${esc(RL_WHY[e && e.code] || 'Could not reach Ember just now. Check your connection and try again.')}</span></div>`,
-    );
-  }
-  go.disabled = false;
-  if (!r.found)
-    return out(
-      `<div class="banner">${ic('label')}<span>No recipe was found on that page. Some sites do not publish theirs in a form that can be read. You can still write it in.</span></div>`,
-    );
-  closeAll();
-  ktRecipeEditor({
-    id: '',
-    kind: 'recipe',
-    title: String(r.name || '').slice(0, 80),
-    body: {
-      sv: r.servings || 2,
-      items: r.ingredients.slice(0, 40).map(n => ({ n: String(n).slice(0, 80) })),
-      steps: [],
-      tags: [],
-      from: r.site,
-      url: /^https?:\/\//i.test(link) ? link : 'https://' + link,
-    },
-    to_all: false,
-  });
-  toast('Ingredients read. Ask Ember AI to work out the nutrition, or type the figures yourself.', 'good');
-};
+/* a recipe on a web page: read, matched and worked out on the same screen a shared recipe opens on
+   (04d-share.js), then opened here in the editor. The method stays on the site. */
+A.ktLink = () => rsLinkSheet('lib');
 /* recipes the coach already made for themselves: brought in as they are, not yet sent to anyone */
 A.ktMine = () => {
   const mine = Object.values(S.recipes);

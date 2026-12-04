@@ -249,7 +249,12 @@ function cdRows() {
           (c.st.progN || '').toLowerCase().includes(q) ||
           coTagsOf(c).some(t => t.toLowerCase().includes(q))) &&
         (!CD.tag || coTagsOf(c).includes(CD.tag)) &&
-        (CD.f === 'all' || CD.f === 'arch' || (CD.f === 'look' && al.length) || (CD.f === 'live' && c.kind === 'live')),
+        (CD.f === 'all' ||
+          CD.f === 'arch' ||
+          (CD.f === 'look' && al.length) ||
+          (CD.f === 'live' && c.kind === 'live') ||
+          // one of the dashboard's states (08vq-dash.js)
+          (CD.f.startsWith('st:') && c.kind !== 'me' && dhStateOf(c, al) === CD.f.slice(3))),
     );
   // sorted by the column chosen; a client with no figure for it goes last either way
   const val = CD.s === 'name' ? x => x.c.name.toLowerCase() : (CD_COLS[CD.s] || [])[1];
@@ -386,7 +391,7 @@ function coClientsDesk() {
         ['all', 'All'],
         ['look', 'Need a look'],
         ['live', 'Live'],
-      ],
+      ].concat(CD.f.startsWith('st:') ? [[CD.f, dhStateName(CD.f.slice(3))]] : []),
       CD.f === 'arch' ? '' : CD.f,
     )}${segHtml(
       'cdB',
@@ -543,5 +548,7 @@ function coDeskView() {
                     ? fmPage()
                     : S.tab === 'feed'
                       ? `<div class="pg-feed">${coFeed()}</div>`
-                      : coDashboard();
+                      : guided()
+                        ? dhDesk()
+                        : coDashboard();
 }

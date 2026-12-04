@@ -172,12 +172,12 @@ try {
       /Nutrition \| (On target|Over|Under|Logging) \| [\d,]+ kcal a day of [\d,]+ \| \d of 7 days logged · \d+ g protein of \d+/,
     );
     assert.match(areas, /Training \| \d+% done \| \d of \d sessions in 7 days/);
-    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in a month \| [\d.]+ kg/);
+    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in \d+ days \| [\d.]+ kg/);
     assert.match(areas, /Wellness \| Recovery \d+ \| \dh \d\d sleep a night/);
     assert.match(areas, /Check-in \| To answer \| 3 so far/);
     assert.match(
-      await text(pg, '#ovAbout'),
-      /About Conor \| Sample \| Working towards \| Back playing after a hamstring strain \| With you \| \d+ weeks \| Programme[\s\S]*Rehab \| Hamstring/,
+      await text(pg, '#chPlan'), // everything set for them, in one card (08vq-clienthub.js)
+      /Conor's plan \| Sample \| Targets \|[\s\S]*Programme[\s\S]*Rehab \| Hamstring[\s\S]*Working towards back playing after a hamstring strain, with you \d+ weeks/,
     );
     await shot(pg, 'desk-overview');
     // an area opens its section
@@ -413,7 +413,7 @@ try {
     // and by dragging, in the month
     await pg.click('[data-seg="calV"] [data-val="m"]');
     await pg.waitForSelector('#cvCal .cal-c [data-drag]');
-    // a session of the month on show: the grid's last days can belong to the next month, where nothing is free
+    // the last planned day of this month: the grid's last cells can belong to the next one
     const from = await pg.getAttribute('#cvCal .cal-c:not(.out) [data-drag] >> nth=-1', 'data-drag');
     const free = await pg.evaluate(f => {
       const cells = [...document.querySelectorAll('#cvCal .cal-c[data-drop]')];

@@ -54,6 +54,11 @@ export const MODULES = [
   'widgets.js',
   'contextread.js',
   'context.js',
+  'share.js',
+  'photoread.js',
+  'depthmeasure.js',
+  'depthcam.js',
+  'density.js',
 ];
 
 export const numbered = dir =>

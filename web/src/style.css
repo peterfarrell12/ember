@@ -1325,6 +1325,76 @@ textarea.inp {
   text-align: right;
   padding: 0 8px;
 }
+/* a recipe shared into Ember: the page's own line under its match, and the method */
+.rs-line {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.rs-steps {
+  margin: 10px 0 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* A photo's review: the picture with a marker on each ingredient, and the lines under each row */
+.rev-ph {
+  position: relative;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line);
+}
+.rev-ph img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rev-pin,
+.rev-n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rev-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.rev-n {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.rev-x {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.rev-alt {
+  display: grid;
+  gap: 4px;
+}
+.rev-st {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+.rev-alt .seg button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Rewards */
 .lvl {
@@ -11876,10 +11946,96 @@ table.mini.ckp-cmp tr.df td:first-child {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-@media (max-width: 1279px) {
+@media (max-width: 1439px) {
   .cc-row.cp-on .cc-pn {
     width: 330px;
   }
+}
+/* the conversation beside the page is a card of its own: a small heading, the newest messages at the foot as
+   in a phone's messages, and one box to write in with everything else tucked beside it */
+body.cow .scrim.pg .cc-row.cp-on .cc-pn {
+  margin: 0 16px 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
+  position: sticky;
+  top: 0;
+}
+body.cow .scrim.pg .cc-pn .sheet-h.ch-h {
+  padding: 12px 10px 10px 16px;
+  gap: 6px;
+  background: none;
+}
+body.cow .scrim.pg .cc-pn .sheet-h h3 {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.cc-pn .sheet-h .tiny {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-pn .sheet-h .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+.cc-row.cp-on .cc-pn .sheet-b.chat {
+  background: none;
+  padding: 8px 14px 10px;
+}
+.cc-row.cp-on .cc-pn .sheet-b.chat > :first-child {
+  margin-top: auto;
+}
+.cc-row.cp-on .cc-pn .bub:not(.me) {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+.cc-row.cp-on .cc-pn .bub p {
+  font-size: 14px;
+}
+.cc-row.cp-on .cc-pn .chat-f {
+  background: none;
+  padding: 10px 12px 12px;
+  gap: 6px;
+}
+/* ready-made lines are under Saved replies here; the row of them is for the wider conversation */
+.cc-row.cp-on .cc-pn .also.ch-q {
+  display: none;
+}
+.cc-row.cp-on .cc-pn .ch-x {
+  order: 3;
+  justify-content: flex-end;
+  padding: 0 2px;
+}
+.cc-row.cp-on .cc-pn .ch-x .link {
+  font-size: 12px;
+  color: var(--muted);
+}
+.cc-row.cp-on .cc-pn .ch-x .link:hover {
+  color: var(--ember-ink);
+}
+.cc-row.cp-on .cc-pn .seg {
+  align-self: flex-start;
+  width: auto;
+}
+.cc-row.cp-on .cc-pn .seg button {
+  font-size: 12px;
+  padding: 5px 10px;
+  min-height: 0;
+  height: auto;
+}
+.cc-row.cp-on .cc-pn .chat-f textarea {
+  min-height: 40px;
+  font-size: 14px;
+}
+.cc-row.cp-on .cc-pn .chat-f .btn.sm {
+  height: 40px;
+  width: 42px;
+}
+.cc-row.cp-on .cc-pn .chat-f .icon-btn {
+  width: 40px;
+  height: 40px;
 }
 /* the line above a message that is about something, when it opens that thing */
 button.bub-ref.go {
@@ -13881,5 +14037,533 @@ body.cs-on {
 @media (prefers-reduced-motion: reduce) {
   .cs-row-c {
     transition: none;
+  }
+}
+
+/* ---------- a client's page, taken further (08vq-clienthub.js) ---------- */
+/* the name is the way to another client */
+.sheet-h #ccName {
+  min-width: 0;
+}
+.sheet-h #ccName:has(.sw-b) {
+  flex: 1 1 auto;
+  display: flex;
+}
+.sw-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  padding: 4px 8px 4px 10px;
+  margin-left: -10px;
+  border-radius: 10px;
+}
+.sw-b:hover,
+.sw-b[aria-expanded='true'] {
+  background: var(--surface-2);
+}
+.sw-b .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  flex: none;
+}
+.cc-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.cc-nav:empty {
+  display: none;
+}
+.cc-nav .icon-btn {
+  width: 34px;
+  height: 34px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.cc-nav .icon-btn[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+.sheet:has(.sw-pop) {
+  position: relative;
+}
+.sw-pop {
+  position: absolute;
+  z-index: 6;
+  width: 360px;
+  max-width: calc(100% - 24px);
+  max-height: min(520px, calc(100% - 90px));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.sw-q {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.sw-q .ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.sw-q .inp {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  min-height: 0;
+  box-shadow: none;
+  outline: none;
+}
+.sw-l {
+  overflow-y: auto;
+  padding: 6px;
+}
+.sw-g {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 10px 8px 4px;
+}
+.sw-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.sw-r:hover,
+.sw-r.on {
+  background: var(--surface-2);
+}
+.sw-r b,
+.sw-r small {
+  display: block;
+}
+.sw-r b {
+  font-size: 14px;
+}
+.sw-r b .pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  vertical-align: 1px;
+}
+.sw-r small {
+  font-size: 12px;
+}
+.sw-r > .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--good);
+  flex: none;
+}
+.sw-r[aria-selected='true'] b {
+  color: var(--ember-ink);
+}
+/* the header: who they are in a line, Message, and one menu */
+/* laid out by its own width, not the window's: beside the side bar and the conversation it is narrow on a wide screen */
+.ch-hd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: center;
+}
+.ch-av {
+  flex: none;
+}
+.ch-who {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+.ch-line {
+  line-height: 1.35;
+}
+.ch-pills {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ch-acts {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
+.ch-acts .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .ch-av {
+    display: none;
+  }
+  .sw-at {
+    display: none;
+  }
+}
+@media (min-width: 760px) {
+  .ch-who {
+    flex-basis: 300px;
+  }
+  .ch-acts {
+    flex: 0 0 auto;
+  }
+  .ch-acts .btn {
+    flex: none;
+    width: auto;
+  }
+}
+/* the sections stay in sight on a phone too */
+.sheet #ccBody > .ch-hd + .ctabs {
+  position: sticky;
+  top: -1px;
+  z-index: 2;
+  background: var(--bg);
+}
+.ct-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ember);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+/* since the coach last looked */
+.ch-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ch-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 13px;
+  text-align: left;
+}
+.ch-chip:hover {
+  background: var(--line);
+}
+.ch-chip b {
+  font-family: var(--display);
+  font-size: 17px;
+}
+.ch-chip span {
+  color: var(--muted);
+}
+/* the fortnight, day by day */
+.fn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fn-r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+}
+.fn-l {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+button.fn-l:not([disabled]):hover {
+  color: var(--ember-ink);
+}
+button.fn-l[disabled] {
+  cursor: default;
+  color: inherit;
+}
+.fn-s {
+  text-align: right;
+  white-space: nowrap;
+}
+.fn-d {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--fn-n, 14), minmax(0, 1fr));
+  gap: 3px;
+}
+.fn[style*='30'] .fn-d {
+  gap: 2px;
+}
+.fn[style*='30'] .fn-c {
+  border-radius: 3px;
+}
+.fn[style*='30'] .fn-hd small {
+  visibility: hidden;
+}
+.fn-hd .fn-d span b {
+  min-height: 1.2em;
+  white-space: nowrap;
+}
+/* the days the charts cover */
+.ov-per {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ov-per h2 {
+  margin: 0;
+}
+.ov-per .seg,
+#chFort .between .seg {
+  width: auto;
+  flex: none;
+}
+.ov-cap {
+  display: block;
+  margin-top: -2px;
+}
+.fn-hd .fn-d span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.fn-hd .fn-d span small {
+  font-size: 10px;
+}
+.fn-hd .fn-d span.now b {
+  color: var(--ember-ink);
+}
+.fn-hd .fn-l,
+.fn-hd .fn-s {
+  display: none;
+}
+.fn-c {
+  display: block;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  padding: 0;
+  min-width: 0;
+}
+button.fn-c {
+  cursor: pointer;
+}
+button.fn-c:hover {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.fn-c.good {
+  background: var(--good);
+}
+.fn-c.ice {
+  background: var(--ice);
+}
+.fn-c.gold {
+  background: var(--gold);
+}
+.fn-c.on {
+  background: var(--primary);
+}
+.fn-c.on.pr {
+  background: var(--primary);
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.fn-c.miss {
+  background: none;
+  border: 1px dashed var(--bad);
+}
+.fn-c.due {
+  background: none;
+  border: 1px dashed var(--muted);
+}
+.fn-c.na {
+  background: repeating-linear-gradient(135deg, var(--surface-2) 0 4px, transparent 4px 8px);
+  border-color: var(--line);
+}
+.fn-k {
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+.fn-k span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fn-k .fn-c {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+@media (min-width: 760px) {
+  .fn-r {
+    grid-template-columns: 84px minmax(0, 1fr) 150px;
+  }
+  .fn-r .fn-s {
+    order: 3;
+  }
+  .fn-d {
+    grid-column: auto;
+    gap: 5px;
+  }
+  .fn-hd .fn-l,
+  .fn-hd .fn-s {
+    display: block;
+  }
+  .fn-c {
+    height: 22px;
+    border-radius: 6px;
+  }
+}
+/* everything set for a client, and "Your plan" on the client's side */
+.pl {
+  display: flex;
+  flex-direction: column;
+}
+.pl-r {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-size: 14px;
+}
+.pl-r:first-child {
+  border-top: 0;
+}
+.pl-r:hover .pl-v b {
+  color: var(--ember-ink);
+}
+.pl-l {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pl-v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pl-go {
+  color: var(--muted);
+  display: flex;
+}
+.pl-go .ic {
+  width: 16px;
+  height: 16px;
+}
+#myPlan {
+  padding-block: 4px;
+}
+/* a note without leaving the page */
+.ch-note {
+  gap: 8px;
+}
+.ch-note .inp {
+  flex: 1;
+  min-width: 0;
+}
+.ch-note .btn {
+  width: auto;
+  flex: none;
+}
+.ch-nt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+#chWins .ov-n .av {
+  flex: none;
+}
+/* the area cards hold their shape beside the conversation */
+#ovAreas .ov-a .between > b {
+  white-space: nowrap;
+}
+#ovAreas .ov-a .pill {
+  white-space: nowrap;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.pg #ccBody > #ovAreas.ov-grid.stat4 {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+}
+/* the client's Today: their coach */
+.cy {
+  padding: 0;
+  overflow: hidden;
+}
+.cy-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+}
+.cy-h b,
+.cy-h small {
+  display: block;
+}
+.cy-h small {
+  font-size: 12px;
+}
+.cy-h > .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  flex: none;
+}
+.cy-p {
+  object-fit: cover;
+}
+.cy-w {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+.cy-w .btn {
+  width: auto;
+  flex: none;
+}
+.fn-c.mid {
+  background: color-mix(in srgb, var(--primary) 38%, var(--surface-2));
+}
+@media (max-width: 759px) {
+  .ch-line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .ch-hd .ch-av {
+    width: 44px;
+    height: 44px;
+    font-size: 15px;
   }
 }
