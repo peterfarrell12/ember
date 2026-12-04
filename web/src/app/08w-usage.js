@@ -81,13 +81,26 @@ async function usageForgetPending() {
 }
 
 /* ---------- asked once, on a visit after the first run ---------- */
+let USE_BOX = null;
+/* the answer closes the question's own sheet, never one that opened above it */
+function useClose() {
+  const i = sheets.indexOf(USE_BOX);
+  USE_BOX = null;
+  if (i < 0) return;
+  if (i === sheets.length - 1) return closeSheet();
+  sheets.splice(i, 1)[0].remove();
+}
 function usageAsk() {
   if (!guided() || !Store.durable || !authConfigured() || DEMO || !CONSENT || !P.onboarded) return;
   // asked once per account, and once per device in case the answer has not reached the account yet; the other
   // browser tests set ember:usage:asked so the question does not sit over the screens they are checking
   if (CONSENT.use !== undefined || CONSENT.useAsked || LS.get('ember:usage:asked')) return;
+  // a coach is not asked in the middle of setting up: not during the first run, nor on the day of it, when the
+  // next thing they do is invite someone (the question used to land on the invitation and close it)
+  const rec = (typeof OB !== 'undefined' && OB.rec) || {};
+  if (P.mode === 'coach' && (!P.coachSetup || (rec.coachAt && Date.now() - Date.parse(rec.coachAt) < 864e5))) return;
   setTimeout(() => {
-    if (sheets.length || celeOpen || !S.ready || CONSENT.useAsked) return; // never on top of something else
+    if (sheets.length || celeOpen || !S.ready || CONSENT.useAsked || $('#csRun')) return; // never on top of something else
     saveConsent({ useAsked: 1 });
     LS.set('ember:usage:asked', 1);
     openSheet(
@@ -97,17 +110,18 @@ function usageAsk() {
       <p class="tiny muted"><a class="link" href="./privacy.html" target="_blank" rel="noopener">Privacy notice</a></p></div>
       <div class="sheet-f stack"><button class="btn" data-act="useYes">Share counts</button><button class="btn ghost" data-act="useNo">No thanks</button></div>`,
     );
+    USE_BOX = sheets[sheets.length - 1];
   }, 1500);
 }
 A.useYes = () => {
   saveConsent({ use: true, useAt: nowIso() });
-  closeSheet();
+  useClose();
   usageOpen();
   toast('Thank you.');
 };
 A.useNo = () => {
   saveConsent({ use: false, useAt: nowIso() });
-  closeSheet();
+  useClose();
 };
 
 /* ---------- feedback ---------- */

@@ -97,7 +97,7 @@ const queueHidden = id => !!(CO.qs && CO.qs[id] && CO.qs[id] > today());
 /** Everything that needs the coach, most pressing first. Each: who, what in words, and what to do about it. */
 function coQueue() {
   const out = [],
-    cs = clientList().filter(c => !coArchived(c)),
+    cs = clientsShown().filter(c => !coArchived(c)),
     byLink = Object.fromEntries(cs.filter(c => ckLink(c)).map(c => [ckLink(c), c])),
     add = q => !queueHidden(q.id) && out.push(q);
   if (coachingOn() || ckInbox().length) {
@@ -769,6 +769,7 @@ const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
+  ['ctxOpen', 'Set up from what you already use (your forms, guides, links)', 'upload'],
   ['mvProgs', 'Bring programmes from another app', 'swap'],
   ['lbNewProg', 'Write a programme', 'dumbbell'],
   ['lbNewWo', 'Write a workout', 'dumbbell'],

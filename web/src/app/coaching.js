@@ -488,7 +488,7 @@ export function coachingApi(client, userId) {
       const { data, error } = await client
         .from('coach_links')
         .select(
-          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz',
+          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at',
         )
         .neq('status', 'ended')
         .order('created_at');
@@ -509,6 +509,8 @@ export function coachingApi(client, userId) {
     },
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
+    /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
+    starterSave: kit => rpc('coach_starter_save', { p_kit: kit }),
     /** Who an invitation is from: { coach_name, own }. */
     inviteInfo: code => rpc('coach_invite_info', { p_code: code }),
     /** Accept an invitation. Returns the link's id. */
@@ -943,3 +945,37 @@ export function coachingApi(client, userId) {
     answerApplication: (id, accept) => rpc('coach_application_answer', { p_id: id, p_accept: !!accept }),
   };
 }
+
+/**
+ * Ask Ember to email one invitation to the address the coach gave with it. Never throws: the answer says
+ * whether it went, and why not (`email_off` until the owner has set up an email sender).
+ * @param {{ url: string, key: string, token: () => Promise<string | undefined>, fetch?: typeof fetch }} access
+ * @param {string} linkId
+ * @returns {Promise<{ sent: boolean, why?: string }>}
+ */
+export async function emailInvite(access, linkId) {
+  const send = access.fetch || ((...a) => fetch(...a));
+  try {
+    const token = await access.token();
+    if (!token) return { sent: false, why: 'not_signed_in' };
+    const res = await send(access.url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, apikey: access.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ link: linkId }),
+    });
+    const out = await res.json().catch(() => null);
+    if (res.ok && out && out.sent) return { sent: true };
+    return { sent: false, why: (out && out.error && out.error.code) || 'unreachable' };
+  } catch (e) {
+    return { sent: false, why: 'unreachable' };
+  }
+}
+/** What a coach reads once an invitation with an email is made. */
+export const inviteEmailWords = (r, email) =>
+  r.sent
+    ? 'Ember emailed the invitation to ' + email + '. It is also waiting for them when they sign in with that address.'
+    : r.why === 'email_off'
+      ? 'Ember has not emailed them. Send them the message below; the invitation is also waiting when they sign in with ' +
+        email +
+        '.'
+      : 'The email to ' + email + ' could not be sent. Send them the message below instead.';

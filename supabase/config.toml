@@ -252,6 +252,23 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Ember Train's own account emails (supabase/templates/README.md says how they reach the live project)
+[auth.email.template.confirmation]
+subject = "Confirm your email for Ember Train"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Your Ember Train sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.recovery]
+subject = "Reset your Ember Train password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new email for Ember Train"
+content_path = "./supabase/templates/email_change.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"
@@ -437,6 +454,12 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.recipe]
+verify_jwt = false
+
+[functions.context]
+verify_jwt = false
+
+[functions.invite]
 verify_jwt = false
 
 [functions.whoop]

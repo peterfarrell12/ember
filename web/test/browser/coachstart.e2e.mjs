@@ -191,6 +191,7 @@ try {
       assert.doesNotMatch(t, /A habit Ember does not have/, 'a habit not in the library is dropped');
       assert.match(await text(pg, '.cs-phone'), /Welcome aboard/);
       // what the client sees follows the words
+      await pg.click('#csP-welcome [data-act="csRow"]');
       await pg.fill('#csHello', 'Hello and welcome.');
       assert.match(await text(pg, '.cs-phone'), /Hello and welcome/);
       await shot(pg, '03-setup-1280');
@@ -198,19 +199,29 @@ try {
       await pg.click('[data-act="csKeep"][data-k="pkg"]');
       assert.doesNotMatch(await text(pg, '.cs-phone'), /First four weeks/);
       await pg.click('[data-act="csKeep"][data-k="pkg"]');
-      await pg.click('[data-act="csSetupNext"]');
-      await pg.waitForSelector('#csFort');
+      // one line each, with what it says now; one opens at a time
+      assert.match(
+        await text(pg, '#csP-checkin'),
+        /Weekly check-in \| Sunday check-in · 2 questions · Sundays at 18:00, sent for you/,
+      );
+      assert.match(await text(pg, '#csP-hours'), /When you reply \| I reply within a day, Monday to Friday\./);
+      await pg.click('#csP-checkin [data-act="csRow"]');
+      assert.ok(!(await pg.isVisible('#csHello')), 'the welcome closes when another line opens');
+      assert.ok(await pg.isVisible('#csTm'));
       // the check-in day the coach named, not Ember's Friday
       assert.equal(await pg.getAttribute('[data-act="csDay"][data-k="wd"][aria-pressed="true"]', 'data-v'), '6');
       assert.equal(await pg.inputValue('#csHours'), 'I reply within a day, Monday to Friday.');
       const fort = await text(pg, '#csFort');
       assert.match(fort, /The day they join \| Your welcome message/);
       assert.match(fort, /Weekly check-in/);
+      assert.match(await text(pg, '#csP-call'), /Off for now/);
+      await pg.click('#csP-call [data-act="csRow"]');
       await pg.click('#call');
       assert.match(await text(pg, '#csCallN'), /times over the next four weeks/);
+      assert.match(await text(pg, '#csS-call'), /Tue, Thu, 18:00 to 20:00/);
       assert.match(await text(pg, '#csFort'), /Asked to book a first call/);
       await shot(pg, '04-week-1280');
-      await pg.click('[data-act="csWeekNext"]');
+      await pg.click('[data-act="csSetupNext"]');
       await pg.waitForSelector('.cs-choice');
       assert.match(await text(pg, '#csBody'), /Bring your clients over from Trainerize/);
       await shot(pg, '05-bring-1280');
@@ -246,10 +257,9 @@ try {
     await pg.waitForSelector('#csP-welcome');
     assert.match(await text(pg, '#csBody'), /Ember's starters/);
     await shot(pg, '03-setup-390');
-    await pg.click('[data-act="csSetupNext"]');
-    await pg.waitForSelector('#csFort');
+    await pg.click('#csP-checkin [data-act="csRow"]');
     await shot(pg, '04-week-390');
-    await pg.click('[data-act="csWeekNext"]');
+    await pg.click('[data-act="csSetupNext"]');
     await pg.waitForSelector('.cs-choice');
     assert.match(await text(pg, '#csBody'), /Invite your first client/);
     await pg.click('[data-act="csFinish"][data-then="desk"]');
@@ -297,8 +307,8 @@ try {
         .map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right)),
     );
     assert.deepEqual(over, [], 'set-up');
-    await pg.click('[data-act="csSetupNext"]');
-    await pg.waitForSelector('#csFort');
+    await pg.click('#csP-call [data-act="csRow"]');
+    await pg.click('#call');
     await pg.waitForTimeout(400);
     assert.ok((await pg.evaluate(() => document.querySelector('#csRun').scrollWidth - innerWidth)) <= 0, 'week');
     await pg.click('[data-act="coachSetupLater"]');
@@ -334,10 +344,9 @@ try {
       await p2.click('[data-act="aiYes"]');
       await p2.waitForSelector('#csP-pkg');
       await shot(p2, '03-setup-1440-dark');
-      await p2.click('[data-act="csSetupNext"]');
-      await p2.waitForSelector('#csFort');
+      await p2.click('#csP-checkin [data-act="csRow"]');
       await shot(p2, '04-week-1440-dark');
-      await p2.click('[data-act="csWeekNext"]');
+      await p2.click('[data-act="csSetupNext"]');
       await p2.click('[data-act="csFinish"][data-then="desk"]');
       await p2.waitForSelector('#csSetup');
       await shot(p2, '06-desk-1440-dark');

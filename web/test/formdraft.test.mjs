@@ -50,3 +50,25 @@ test('long text is cut and a draft holds at most twenty questions', () => {
 test('Ember AI never drafts a health screening', () => {
   assert.ok(!FORM_DRAFT_KINDS.includes('screen'));
 });
+
+test('a draft that names its parts another way is read for what it plainly is (the live set-up lost both forms to this)', () => {
+  const got = formDraftCheck({
+    title: 'Weekly check-in',
+    questions: [
+      { question: 'How was your energy this week?', type: 'scale', required: true },
+      { q: 'What got in the way?', kind: 'single', options: ['Time', 'Sleep'] },
+      { text: 'Hours slept', type: 'number', unit: 'hours' },
+      'Anything else I should know?',
+      { question: 'Not a kind Ember has', type: 'matrix' },
+    ],
+  });
+  assert.deepEqual(got, {
+    title: 'Weekly check-in',
+    qs: [
+      { t: 'How was your energy this week?', k: 'scale', r: 1 },
+      { t: 'What got in the way?', k: 'one', o: ['Time', 'Sleep'] },
+      { t: 'Hours slept', k: 'num', u: 'hours' },
+      { t: 'Anything else I should know?', k: 'long' },
+    ],
+  });
+});

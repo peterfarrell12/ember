@@ -41,7 +41,10 @@ const MV = {
 A.mvOpen = () => {
   const waiting = MV.q.length && !MV.busy;
   Object.assign(MV, { file: '', found: [], pick: new Set(), res: null, err: '', skipped: 0 });
-  MV.step = waiting ? 'check' : MV.busy ? 'progs' : 'from';
+  // the app they said they come from in their set-up is not asked for again ("Choose another app" is still there)
+  const said = (CO.about && CO.about.from) || '';
+  if (platformOf(said)) MV.pf = said;
+  MV.step = waiting ? 'check' : MV.busy ? 'progs' : platformOf(said) ? 'hub' : 'from';
   mvOpenSheet();
 };
 /* the screen's own sheet: another (Ember AI's consent question) can open above it while a programme is read */

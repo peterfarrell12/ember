@@ -321,11 +321,12 @@ try {
         localStorage.setItem(pk, JSON.stringify(p));
         // today's diary is empty again, so nothing is held back as already logged
         for (const k of Object.keys(localStorage)) if (k.includes('days') && k.includes(tk)) localStorage.removeItem(k);
-        return [near.n, far.n];
+        return [near.n, far.n, near.ts[0]];
       });
       await p2.reload();
       await p2.waitForSelector('.hero2');
-      const when = new Date(Date.now() - 86400000 + 10 * 60000),
+      // the time is the one that was stored, so a minute turning over between there and here changes nothing
+      const when = new Date(names[2]),
         hhmm = String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0');
       // unless that lands on the far side of midnight, where "yesterday" is no longer the day before
       if (when.getDate() !== new Date().getDate()) {
