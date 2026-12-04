@@ -99,3 +99,23 @@ export function bellSeen(seen, items) {
  * @param {number} n
  */
 export const bellBadge = n => (n > 99 ? '99+' : n > 0 ? String(n) : '');
+
+// The dashboard's rules (dash.js) reach the numbered files through this module for now. A module of its own in
+// build/app-source.js renumbers the generated module-globals.d.ts, which other open branches also change; give
+// dash.js its own line there once they are merged, and take this out.
+export {
+  DASH_KINDS,
+  DASH_STATES,
+  DASH_CARDS,
+  LATER,
+  queueKind,
+  groupQueue,
+  filterRows,
+  kindCounts,
+  clientState,
+  stateCounts,
+  dayLine,
+  dayGreeting,
+  dashLayout,
+  dashMove,
+} from './dash.js';

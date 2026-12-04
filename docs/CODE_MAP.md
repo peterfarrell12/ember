@@ -46,6 +46,7 @@ Everything in `prototype/` is the app as last published inside Claude on 18 Nove
   - Booking a call (December 2026): `coach_slots` (`supabase/migrations/20261204100000_coach_slots.sql`) holds the times a coach puts up; only the coach reads the table. A client's app asks `coach_slots_for(link)` for the open times of their own coach and the ones they hold, books with `coach_slot_book` (one statement, so a time is taken once; four to come at most) and gives one back with `coach_slot_free`. In the app: `A.coSlots` and `coSlotsHtml` (the coach's list, once or weekly), `cgSlotsBlock` in the client's Coach space, `A.slotBook` (adds the call to the client's own calendar as `sl<id>` and says so in the conversation), and booked calls in `coAgenda` and on the client's Calendar section (`slotsOfClient`). All at the end of `08v-business.js`. Times are stored as instants and shown in each person's own time zone.
   - Two small things in the programme and the vault (December 2026): an exercise can carry `pct`, a load as a share of the client's best, which `coachCues(t, ex)` in `07-train.js` turns into a weight in the client's workout from their own `TR.lifts[ex].pr` (an estimated one-rep best, and said to be); and a course whose folder name ends ", one a day" or ", one a week" (`COURSE_PACE`, `coursePace`, `courseName` in `08t-depth.js`) opens each lesson that long after the one before was marked done.
   - The fortnight (`cdHeat` in `08p-codesk.js`, `A.coHeat` on a phone): every client's last 14 days from what is already loaded, with "Not shared" and "By hand" said in words.
+  - The coach's dashboard (December 2026, "10x"): `08vq-dash.js` the screens, `dash.js` the rules, `web/src/dash.css` the styles. `dhDesk` is the page on a computer and `dhPhone` the phone's home; both draw the same cards (`dhCards`): the day's line (`dhHead`, `dayLine`), everyone in one bar (`dhHealthCard`, `clientState`), To do with a row a person (`dhTodoCard`, `groupQueue`, `queueKind`), a reply or Later under a row (`dhPanel`, `A.dhSend`, `A.dhLater`, `A.dhUndo`), Today and the fortnight (`dhTodayCard`), this week for everyone (`dhWeekCard`), Wins, the business (`dhBizCard`), recent activity, and the arrangement (`A.dhArrange`, `CO.dash`, `dashLayout`, `dashMove`). Tests: `web/test/dash.test.mjs`, `npm run test:dash`.
   - The business side (upgrade plan, phase 5): `08v-business.js`. Leads are the coach's own list (`CO.leads`), with a day to get back to each that puts it in the queue (`leadsDue`). An agreement is the coach's own text sent as `agree`; the client signs by typing a full name (`A.agreeSign`), which is stored as a form answer of kind `agree` and needs no reply (`ckWaits`). A health screening is a form of kind `screen`, asked once like the consultation (`FORM_ONCE`); the starter's questions are Ember's own plain ones and the review says how many were answered yes, in general-guidance wording. A pack of sessions (`pack`) counts down for coach and client. Income by month reads twelve months of receipts and saves a spreadsheet; `A.coExport` saves the client list and the coach's programmes, forms, saved replies and rules. Nothing here offers a price or a way to pay.
   - Ember AI for the coach, and automations (upgrade plan, phase 4): `08u-assist.js`, with three tasks in `supabase/functions/_shared/ai-tasks.js`. `coach_brief` (the day in a few lines) and `client_brief` (before a call) are told only figures Ember itself recorded, the coach's notes and check-in answers: `aiClientLine` and `aiWeek` leave out steps, sleep and recovery, which may be a watch's. `coach_find` is given the coach's question and nothing else and answers with a filter; `findFilter` checks it and `findMatch` (both in `coaching.js`) applies it to `findRows`, so no client data is sent to answer a question. `coTone` adds the coach's own description of how they write to the two draft prompts. Automations are `CO.rules`: `ruleHit` says whether a rule applies to a client and for which occasion, `rulesPending` is what is ready, the queue shows it to send, change or skip, and `rulesRun` sends for rules with "Ask me first" off; the words are the coach's and nothing is added.
   - Habits with days to practise them, runs of days, and To do today (December 2026, call feature 3): `habits.js` holds the rules (`isDue`, `runOf`, `bestRun`, `missedOf`, `perHabit`, `putIn`, `endIn`, `markDone`, milestones), tested in `web/test/habits.test.mjs`. `08wh-habits.js` holds the rest: `allHabits()` gathers the coach's (`P.co.habits`), other features' (`P.hx`, through `habitPut` and `habitEnd`, which packages use) and the person's own (`P.habits`); the dates each was done are kept in `P.hbd` by `checkHabits` (called from `commitDay`), which also pays 5 XP once a day and queues a celebration at 3, 5, 7, 10, 14, 21, 30 days and every ten after. `todoCard()` is the one list on Today (with an account): habits first, then rows other features add with `todoFrom(name, date => rows)`, then check-ins due, supplements, daily tasks and the person's own habits. The habit form (`hbOpen`) serves a coach setting a client's habits (`A.coHabits`, sent as `habits` in `coach_assign`) and a person's own (`A.myHabitsEdit`). The weekly summary carries counts and runs for each habit (`hab.per`), never dates; the coach sees them in `cgHabitsCard`, as Wins (`hbWins`) and as a queue flag after three practise days missed (`hbSlipping`). Sample clients have `sampleHabits`, marked Sample. Saved habits are the coach's own (`CO.hlib`). Round two (December 2026, "10x"): `habits.js` adds the kinds (`amt`, `wk`, `avoid`), time of day, holds (`onHold`, `holdSet`), weekly runs (`weekCount`, `weekMet`), `canTick` (yesterday until midday), `freezePlan` and `earnsFreeze` (streak freezes, shared with the diary's `P.fr`), and `isBuilt`. In `08wh-habits.js`: `hbProgress` and the ring, `hbSettle` (called from `dayChecks`; frozen days in `P.hbz`, the last day settled in `P.hbs`), the yesterday box (`hbYesterday`), a habit's page (`A.hbPage`, notes in `P.hbn`, reminder times in `P.hbr`, `hbReminders` for `remInput`), and `viewHabits` under Progress (`S.pv === 'hab'`). `08wi-habitdesk.js` is the coach's side: `HABIT_LIB` and `hbNextOf`, `hbFor(c)` and `hbState`, `cgHabitsCard`, the Habits page (`coHabitsPage`, tab `hbs`), one habit for several clients (`A.hbMany`, `hbManySend`), what comes next (`hbNextDue` for the queue, `A.coHabitNext`), `hbReviewLines` for a check-in in review, and `sampleHabits`.
@@ -70,33 +71,33 @@ The code is dense: long lines, short names, no modules, no types. It works and i
 
 ## Files
 
-| File | Size | What it holds |
-|---|---|---|
-| `shell.html` | 10 KB | page skeleton, header chips, tab bar, icon sprite, hidden file inputs |
-| `style.css` | 58 KB | all styling; colour and type tokens as CSS variables; light and dark |
-| `01-core.js` | 18 KB | helpers, `LS` (localStorage), `Store` (cloud or local persistence, write queue), default profile `P`, day shape, targets maths |
-| `02-foods.js` | 34 KB | food database loading and search, branded matching (`brandFind`, `matchItem`, `matchAll`), `AI` wrapper, photo and text parsing prompts, label reading, recents (`remember`, `lastUse`) |
-| `03-ui.js` | 15 KB | `render()`, sheets (`openSheet`, `closeSheet`), toasts, menus, celebrations, icons |
-| `03b-home.js` | 16 KB | Today screen: calorie gauge, next-up card, one-tap usuals, meals, trackers, quests |
-| `04-flows.js` | 63 KB | actions and inputs (`A`, `I`, `SEG`), amounts and units, food sheet, entry editor, describe-by-voice, review sheet, recipes, custom foods, targets, boot |
-| `04b-add.js` | 12 KB | the Add sheet: search, tabs, quick add, footer |
-| `05-plus.js` | 68 KB | exercise logging, weight and progress, imports, wearable sync, barcode, photo logging, "what can I eat" chef ideas, AI coach |
-| `05c-caffeine.js` | 20 KB | drinks, milks, caffeine tracking linked to diary entries |
-| `06-traindata.js` | 29 KB | exercise library, program templates, rehab protocols |
-| `07-train.js` | 48 KB | programs, live workout, sets and rest timer, personal records, rehab sessions, readiness check-in |
-| `07b-trainplus.js` | 11 KB | warm-up and interval timers, extras |
-| `07c-trainview.js` | 12 KB | Train tab layout, week strip, hero states |
-| `07d-calendar.js` | 24 KB | plan and month calendar, training days, moving and skipping sessions, events |
-| `08-coach.js` | 29 KB | header and navigation for athlete, coach and gym views; coach home; publishing a client's status |
-| `08b-community.js` | 16 KB | squad and reviews |
-| `08c-demo.js` | 15 KB | sample coach catalogue, labelled as sample |
-| `08d-clients.js` | 24 KB | coach's client workspace |
-| `08e-chat.js` | 10 KB | coach and client messaging |
-| `08f-photos.js` | 13 KB | progress photos, compare slider, sharing with a coach |
-| `08g-assistant.js` | 24 KB | voice assistant: conversation, confirmations, the actions it can take |
-| `08h-gym.js` | 39 KB | gym prototype: sample gym, classes, bookings, register, members |
-| `08i-user.js` | 15 KB | body card (recovery, strain, sleep), sample-data preview, rest-day guidance, You page |
-| `09-boot.js` | 0.1 KB | calls `boot()` |
+| File               | Size   | What it holds                                                                                                                                                                           |
+| ------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell.html`       | 10 KB  | page skeleton, header chips, tab bar, icon sprite, hidden file inputs                                                                                                                   |
+| `style.css`        | 58 KB  | all styling; colour and type tokens as CSS variables; light and dark                                                                                                                    |
+| `01-core.js`       | 18 KB  | helpers, `LS` (localStorage), `Store` (cloud or local persistence, write queue), default profile `P`, day shape, targets maths                                                          |
+| `02-foods.js`      | 34 KB  | food database loading and search, branded matching (`brandFind`, `matchItem`, `matchAll`), `AI` wrapper, photo and text parsing prompts, label reading, recents (`remember`, `lastUse`) |
+| `03-ui.js`         | 15 KB  | `render()`, sheets (`openSheet`, `closeSheet`), toasts, menus, celebrations, icons                                                                                                      |
+| `03b-home.js`      | 16 KB  | Today screen: calorie gauge, next-up card, one-tap usuals, meals, trackers, quests                                                                                                      |
+| `04-flows.js`      | 63 KB  | actions and inputs (`A`, `I`, `SEG`), amounts and units, food sheet, entry editor, describe-by-voice, review sheet, recipes, custom foods, targets, boot                                |
+| `04b-add.js`       | 12 KB  | the Add sheet: search, tabs, quick add, footer                                                                                                                                          |
+| `05-plus.js`       | 68 KB  | exercise logging, weight and progress, imports, wearable sync, barcode, photo logging, "what can I eat" chef ideas, AI coach                                                            |
+| `05c-caffeine.js`  | 20 KB  | drinks, milks, caffeine tracking linked to diary entries                                                                                                                                |
+| `06-traindata.js`  | 29 KB  | exercise library, program templates, rehab protocols                                                                                                                                    |
+| `07-train.js`      | 48 KB  | programs, live workout, sets and rest timer, personal records, rehab sessions, readiness check-in                                                                                       |
+| `07b-trainplus.js` | 11 KB  | warm-up and interval timers, extras                                                                                                                                                     |
+| `07c-trainview.js` | 12 KB  | Train tab layout, week strip, hero states                                                                                                                                               |
+| `07d-calendar.js`  | 24 KB  | plan and month calendar, training days, moving and skipping sessions, events                                                                                                            |
+| `08-coach.js`      | 29 KB  | header and navigation for athlete, coach and gym views; coach home; publishing a client's status                                                                                        |
+| `08b-community.js` | 16 KB  | squad and reviews                                                                                                                                                                       |
+| `08c-demo.js`      | 15 KB  | sample coach catalogue, labelled as sample                                                                                                                                              |
+| `08d-clients.js`   | 24 KB  | coach's client workspace                                                                                                                                                                |
+| `08e-chat.js`      | 10 KB  | coach and client messaging                                                                                                                                                              |
+| `08f-photos.js`    | 13 KB  | progress photos, compare slider, sharing with a coach                                                                                                                                   |
+| `08g-assistant.js` | 24 KB  | voice assistant: conversation, confirmations, the actions it can take                                                                                                                   |
+| `08h-gym.js`       | 39 KB  | gym prototype: sample gym, classes, bookings, register, members                                                                                                                         |
+| `08i-user.js`      | 15 KB  | body card (recovery, strain, sleep), sample-data preview, rest-day guidance, You page                                                                                                   |
+| `09-boot.js`       | 0.1 KB | calls `boot()`                                                                                                                                                                          |
 
 ## Patterns to know
 
@@ -127,28 +128,27 @@ The scripts that made these are in `prototype/data-pipeline/` for reference. The
 
 **In `web/` (Phase 2):** every call names a task and passes its values, `AI.sample(['parse_text', { text }], options)`. The prompts live in one file, `supabase/functions/_shared/ai-tasks.js`, moved from the prototype unchanged; the server function builds the prompt from the task name, so the app cannot send a prompt of its own. The browser tests record every prompt sent (`prototype/test/out/<test>.prompts`), which is how the move was checked to be word-for-word.
 
-| Task | Model | Photos | Reply | Behind flag |
-|---|---|---|---|---|
-| `read_barcode` | small | 1 | text |  |
-| `coach_ask` | mid |  | text, streamed |  |
-| `parse_text` | mid |  | JSON |  |
-| `parse_photo` | mid | 4 | JSON |  |
-| `read_label` | mid | 1 | JSON |  |
-| `pick_product` | small |  | JSON |  |
-| `wearable_convert` | mid |  | JSON |  |
-| `coach_review` | mid |  | JSON |  |
-| `chef_ideas` | mid |  | text, streamed |  |
-| `menu_ideas` | mid | 4 | text, streamed |  |
-| `chef_method` | mid |  | text, streamed |  |
-| `fix_items` | mid |  | JSON |  |
-| `build_program` | mid |  | JSON |  |
-| `read_rehab_plan` | mid | 4 | JSON |  |
-| `coach_draft` | mid |  | JSON | coach |
-| `chat_draft` | mid |  | JSON | coach |
-| `assistant_turn` | mid |  | JSON |  |
+| Task               | Model | Photos | Reply          | Behind flag |
+| ------------------ | ----- | ------ | -------------- | ----------- |
+| `read_barcode`     | small | 1      | text           |             |
+| `coach_ask`        | mid   |        | text, streamed |             |
+| `parse_text`       | mid   |        | JSON           |             |
+| `parse_photo`      | mid   | 4      | JSON           |             |
+| `read_label`       | mid   | 1      | JSON           |             |
+| `pick_product`     | small |        | JSON           |             |
+| `wearable_convert` | mid   |        | JSON           |             |
+| `coach_review`     | mid   |        | JSON           |             |
+| `chef_ideas`       | mid   |        | text, streamed |             |
+| `menu_ideas`       | mid   | 4      | text, streamed |             |
+| `chef_method`      | mid   |        | text, streamed |             |
+| `fix_items`        | mid   |        | JSON           |             |
+| `build_program`    | mid   |        | JSON           |             |
+| `read_rehab_plan`  | mid   | 4      | JSON           |             |
+| `coach_draft`      | mid   |        | JSON           | coach       |
+| `chat_draft`       | mid   |        | JSON           | coach       |
+| `assistant_turn`   | mid   |        | JSON           |             |
 
 The rest of this section describes the prototype.
-
 
 All go through `AI.sample(prompt, opts)` (text back) or `AI.sample.json(prompt, opts)` (parsed JSON back). Options used: `images` (photos as blobs), `onText` (streaming), `modelTier` (`quick` or `default`), `cache`. References by file (calls and availability checks): `02-foods.js` 9, `04-flows.js` 5, `05-plus.js` 14, `07-train.js` 5, `08-coach.js` 2, `08e-chat.js` 2, `08g-assistant.js` 3. Prompts are built in the client today.
 
@@ -166,25 +166,25 @@ The tests print what they see. `run-tests.sh` compares each test's printed outpu
 
 To make the output repeatable, `test/harness.py` gives every browser context a fixed start time (Thursday 19 November 2026, 09:42; time then runs at normal speed) and a seeded `Math.random`. `test/normalise.py` masks the few values that still vary: timings, the clock-derived tail of ids, seconds in saved timestamps, and the sample gym's attendance figures.
 
-| Test | Covers |
-|---|---|
-| `t1`, `t2` | logging by search, voice text, photo; recipes; barcode; custom food from a label; editing an entry |
-| `t4` | barcode decoding from an image |
-| `t5` | weight, progress, wearable setup and sync against a fake connector |
-| `t6` | live workout, rest timer, hold, resume and draft restore, progression tip, AI and custom programs, rehab, routines, tasks. Moves the clock on a day twice, because the Train tab has no link to the program once today's session is done |
-| `t8`, `t9` | coach view, clients, squad, catalogue, reviews |
-| `t7` | older coach walkthrough; stops at a step written for an older layout. **Stale** |
-| `t10`, `t13` | caffeine and drinks, linked calories |
-| `t11` | Today usuals and undo (needs a morning clock, which the fixed test time provides) |
-| `t14`, `t26` | calendar, training days, rest-day view on Train |
-| `t15` | messaging and progress photos |
-| `t16` | voice assistant |
-| `t17`, `t22` | photo logging, label reading, branded matching |
-| `t18` | gym view |
-| `t19`, `t20`, `t21` | targets with revert, chef ideas, calorie fit |
-| `t23`, `t25` | top bar, You page, sample preview, body card, light and dark |
-| `t24`, `t27` | units, serving size and number of servings, entry editor |
-| `b1` | prints branded matching results for 38 products |
+| Test                | Covers                                                                                                                                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `t1`, `t2`          | logging by search, voice text, photo; recipes; barcode; custom food from a label; editing an entry                                                                                                                                       |
+| `t4`                | barcode decoding from an image                                                                                                                                                                                                           |
+| `t5`                | weight, progress, wearable setup and sync against a fake connector                                                                                                                                                                       |
+| `t6`                | live workout, rest timer, hold, resume and draft restore, progression tip, AI and custom programs, rehab, routines, tasks. Moves the clock on a day twice, because the Train tab has no link to the program once today's session is done |
+| `t8`, `t9`          | coach view, clients, squad, catalogue, reviews                                                                                                                                                                                           |
+| `t7`                | older coach walkthrough; stops at a step written for an older layout. **Stale**                                                                                                                                                          |
+| `t10`, `t13`        | caffeine and drinks, linked calories                                                                                                                                                                                                     |
+| `t11`               | Today usuals and undo (needs a morning clock, which the fixed test time provides)                                                                                                                                                        |
+| `t14`, `t26`        | calendar, training days, rest-day view on Train                                                                                                                                                                                          |
+| `t15`               | messaging and progress photos                                                                                                                                                                                                            |
+| `t16`               | voice assistant                                                                                                                                                                                                                          |
+| `t17`, `t22`        | photo logging, label reading, branded matching                                                                                                                                                                                           |
+| `t18`               | gym view                                                                                                                                                                                                                                 |
+| `t19`, `t20`, `t21` | targets with revert, chef ideas, calorie fit                                                                                                                                                                                             |
+| `t23`, `t25`        | top bar, You page, sample preview, body card, light and dark                                                                                                                                                                             |
+| `t24`, `t27`        | units, serving size and number of servings, entry editor                                                                                                                                                                                 |
+| `b1`                | prints branded matching results for 38 products                                                                                                                                                                                          |
 
 `t3`, `t6b` and `t12` are older layout checks kept for reference.
 

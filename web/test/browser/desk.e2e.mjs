@@ -413,7 +413,8 @@ try {
     // and by dragging, in the month
     await pg.click('[data-seg="calV"] [data-val="m"]');
     await pg.waitForSelector('#cvCal .cal-c [data-drag]');
-    const from = await pg.getAttribute('#cvCal .cal-c [data-drag] >> nth=-1', 'data-drag');
+    // the last planned day of this month: the grid's last cells can belong to the next one
+    const from = await pg.getAttribute('#cvCal .cal-c:not(.out) [data-drag] >> nth=-1', 'data-drag');
     const free = await pg.evaluate(f => {
       const cells = [...document.querySelectorAll('#cvCal .cal-c[data-drop]')];
       const c = cells
