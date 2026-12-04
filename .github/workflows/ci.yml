@@ -40,6 +40,7 @@ jobs:
           npm run test:migrate
           npm run test:calendar
           npm run test:messages
+          npm run test:share
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4

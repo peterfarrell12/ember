@@ -40,6 +40,7 @@ import * as m37 from './recovery.js';
 import * as m38 from './coachstart.js';
 import * as m39 from './coachsetup.js';
 import * as m40 from './widgets.js';
+import * as m41 from './share.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -112,6 +113,7 @@ declare global {
   const NATIVE_SIGNIN_URL: typeof m11.NATIVE_SIGNIN_URL;
   const tokensFrom: typeof m11.tokensFrom;
   const nativeStart: typeof m11.nativeStart;
+  const sharedTake: typeof m11.sharedTake;
   const reminderPlan: typeof m12.reminderPlan;
   const canRemind: typeof m12.canRemind;
   const askToRemind: typeof m12.askToRemind;
@@ -446,4 +448,16 @@ declare global {
   const countsConfig: typeof m40.countsConfig;
   const widgetsKey: typeof m40.widgetsKey;
   const workoutLive: typeof m40.workoutLive;
+  const SHARE_URL: typeof m41.SHARE_URL;
+  const sharedLink: typeof m41.sharedLink;
+  const shareIn: typeof m41.shareIn;
+  const shareFromSearch: typeof m41.shareFromSearch;
+  const searchWithoutShare: typeof m41.searchWithoutShare;
+  const isShareLink: typeof m41.isShareLink;
+  const recipeFromShared: typeof m41.recipeFromShared;
+  const siteOf: typeof m41.siteOf;
+  const siteGap: typeof m41.siteGap;
+  const suspects: typeof m41.suspects;
+  const methodText: typeof m41.methodText;
+  const numberedLines: typeof m41.numberedLines;
 }

@@ -1325,6 +1325,19 @@ textarea.inp {
   text-align: right;
   padding: 0 8px;
 }
+/* a recipe shared into Ember: the page's own line under its match, and the method */
+.rs-line {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.rs-steps {
+  margin: 10px 0 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
 
 /* Rewards */
 .lvl {
