@@ -38,9 +38,14 @@ const KIND_OF = {
  */
 export const queueKind = id => KIND_OF[String(id).split(':')[0]] || 'look';
 
+/* A message that is ready to go keeps a row of its own, with its words and Send in full: it is never folded
+   into a small button on someone's row, where one tap would send it unread. */
+const OWN_ROW = ['rule', 'pkm'];
+
 /**
  * One row for each person: everything waiting about a client is gathered on their row, the most pressing
- * first. Something that is not about a client (a lead, an application) keeps a row of its own.
+ * first. Something that is not about a client (a lead, an application) keeps a row of its own, and so does
+ * a message waiting to be sent.
  * Rows come back most pressing first; the order of equals is the order they were given in.
  * @template {{ id: string, pri: number, c?: { id: string } | null }} Q
  * @param {Q[]} items
@@ -51,7 +56,8 @@ export function groupQueue(items) {
   const rows = new Map();
   items.forEach((q, at) => {
     const cid = q.c && q.c.id ? q.c.id : '',
-      key = cid ? 'c:' + cid : 'q:' + q.id;
+      own = !cid || OWN_ROW.includes(String(q.id).split(':')[0]),
+      key = own ? 'q:' + q.id : 'c:' + cid;
     let r = rows.get(key);
     if (!r) rows.set(key, (r = { key, cid, pri: q.pri, items: [], kinds: [], at }));
     r.items.push(q);

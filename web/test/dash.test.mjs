@@ -63,6 +63,24 @@ test('everything waiting about one client is on one row, the most pressing first
   assert.equal(groupQueue([]).length, 0);
 });
 
+test('a message ready to send keeps a row of its own, so it is never sent from a small button', () => {
+  const rows = groupQueue([
+    { id: 'ck:1', pri: 103, c: a },
+    { id: 'rule:7', pri: 50, c: a },
+    { id: 'pkm:u:a:p1:s2', pri: 30, c: a },
+    { id: 'flag:u:a', pri: 20, c: a },
+  ]);
+  assert.deepEqual(
+    rows.map(r => r.key),
+    ['c:u:a', 'q:rule:7', 'q:pkm:u:a:p1:s2'],
+  );
+  assert.equal(rows[1].cid, 'u:a');
+  assert.deepEqual(
+    rows[0].items.map(x => x.id),
+    ['ck:1', 'flag:u:a'],
+  );
+});
+
 test('a row takes the place of its most pressing thing, even when that was not listed first', () => {
   const rows = groupQueue([
     { id: 'flag:u:a', pri: 40, c: a },
