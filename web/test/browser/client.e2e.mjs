@@ -190,7 +190,7 @@ try {
   await step('everything set for them is one card, and a row goes to the place to change it', async () => {
     const t = await text(pg, '#chPlan');
     assert.match(t, /Aoife's plan \| Sample \| Targets \| 2,200 kcal · 130 g protein \| Programme \| Hyrox build/);
-    assert.match(t, /Check-in \| To answer[\s\S]*Habits \| 3 · /);
+    assert.match(t, /Check-in \| To answer[\s\S]*Habits \| 4 · /);
     await pg.click('#chPlan .pl-r:has-text("Check-in")');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="ck"]', 'aria-selected'), 'true');
     await pg.keyboard.press('1');

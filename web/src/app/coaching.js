@@ -51,7 +51,7 @@ const HIST_BY_AREA = {
 export const photoOk = v =>
   typeof v === 'string' && v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 export function msgRef(ref) {
-  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto'].includes(String(ref.k))
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto', 'hb'].includes(String(ref.k))
     ? String(ref.k)
     : 'day';
   return {
@@ -214,9 +214,11 @@ export function weekSummary(own, share) {
       if (got.length) out[f] = round(mean(got), dp);
     }
   }
-  // habits the coach set: how many were ticked, never which days or anything else from the diary
+  // habits the coach set: how many were ticked, and nothing else from the diary
   if (own.habits && own.habits.of > 0) out.hab = { done: Math.min(own.habits.done, own.habits.of), of: own.habits.of };
-  // and for each habit: counts and runs of days, never the dates (perHabit in habits.js)
+  // and for each habit the coach set: counts, runs, and the week's seven marks (perHabit in habits.js).
+  // The person's own habits are never in this list, and no amount or note travels; an answer travels only
+  // for a number or a rating the coach asked for.
   const per = ((own.habits && own.habits.per) || [])
     .filter(x => x && x.id)
     .slice(0, 20)
@@ -228,6 +230,21 @@ export function weekSummary(own, share) {
       if (x.w) o.w = 1;
       if (x.bu) o.bu = 1;
       if (x.z) o.z = Math.min(7, n(x.z));
+      // which days of this week it was done (owner's decision, 3 December 2026): seven marks, nothing else
+      if (typeof x.ds === 'string' && /^[01z-]{7}$/.test(x.ds)) o.ds = x.ds;
+      // and the five weeks before it, in the same marks
+      if (typeof x.hx === 'string' && /^[01z-]{35}$/.test(x.hx)) o.hx = x.hx;
+      // the answers to a number or a rating the coach asked for, a day at a time: numbers or nothing
+      const vals = (list, len) =>
+        Array.isArray(list) && list.length === len
+          ? list.map(v =>
+              typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000 ? Math.round(v * 10) / 10 : null,
+            )
+          : null;
+      const vs = vals(x.vs, 7),
+        vx = vals(x.vx, 35);
+      if (vs) o.vs = vs;
+      if (vx && vx.some(v => v !== null)) o.vx = vx;
       return o;
     });
   if (per.length) out.hab = { ...(out.hab || { done: 0, of: 0 }), per };

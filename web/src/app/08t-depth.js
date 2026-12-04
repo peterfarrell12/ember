@@ -261,6 +261,7 @@ function habitKind(n) {
 function habitDone(h, d) {
   if (!d) return false;
   if (h.k === 'amt') return ((d.ha || {})[h.id] || 0) >= h.amt; // an amount to reach, tapped up through the day
+  if (isAsk(h)) return cleanVal(h, (d.hq || {})[h.id]) !== null; // a number or a rating: done once answered
   if ((d.hb || {})[h.id]) return true;
   const hist = P.hist[d.date] || {};
   return h.auto === 'protein'

@@ -781,7 +781,7 @@ A.cgSees = async () => {
       line(
         'Each week',
         'A summary of the week for what you share' +
-          (hs ? ', and for each habit how many days you ticked it and how many in a row, not which days' : ''),
+          (hs ? ', and for each habit your coach set, which days you did it and how many in a row' : ''),
       ),
     );
     let shared = 0;

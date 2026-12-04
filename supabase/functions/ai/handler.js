@@ -119,10 +119,12 @@ export function readRequest(body) {
   const vars = {};
   let total = 0;
   for (const name of Object.keys(given)) {
-    if (!task.vars.includes(name)) return { error: fail(400, 'bad_request', 'Unexpected value: ' + name) };
+    if (!task.vars.includes(name) && !(task.optional || []).includes(name))
+      return { error: fail(400, 'bad_request', 'Unexpected value: ' + name) };
   }
-  for (const name of task.vars) {
-    const v = given[name];
+  // an optional value may be left out (an app from before it was added does not send it) and is then empty
+  for (const name of task.vars.concat(task.optional || [])) {
+    const v = name in given || !(task.optional || []).includes(name) ? given[name] : '';
     if (typeof v !== 'string') return { error: fail(400, 'bad_request', 'Missing value: ' + name) };
     if (v.length > MAX_VALUE_CHARS) return { error: fail(413, 'bad_request', 'Value too long: ' + name) };
     total += v.length;

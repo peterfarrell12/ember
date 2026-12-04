@@ -123,7 +123,11 @@ A.assistant = async () => {
     const a = AS;
     AS = null;
     clearTimeout(a.timer);
-    if (a.listening && AI.dict) AI.dict.stop().catch(() => {});
+    clearTimeout(a.ring);
+    if (a.listening && AI.dict) {
+      a.stopping = true;
+      AI.dict.stop().catch(() => {});
+    }
     try {
       if (TTS) TTS.stop();
       else if (synthOk()) speechSynthesis.cancel();
@@ -184,7 +188,33 @@ function asMic() {
   }
   if (AS.ov) voStatus();
 }
-A.asMic = () => asListen(false);
+A.asMic = () => {
+  if (AS && AS.skipTap) {
+    AS.skipTap = false; // the press already started listening: this click is the end of that press
+    return;
+  }
+  asListen(false);
+};
+/* Hold to talk: press the microphone, talk, and let go to send it. A quick tap starts listening as before and a
+   second tap finishes. */
+document.addEventListener('pointerdown', e => {
+  const b = e.target && e.target.closest ? e.target.closest('#asMic') : null;
+  if (!b || !AS || !AI.dict || AS.listening || AS.busy || AS.speaking) return;
+  AS.press = Date.now();
+  AS.skipTap = true;
+  asListen(false);
+});
+const asLetGo = () => {
+  if (!AS || !AS.press) return;
+  const held = Date.now() - AS.press;
+  AS.press = 0;
+  if (held >= 450 && AS.listening) {
+    AS.byHand = true;
+    asStopListening();
+  }
+};
+document.addEventListener('pointerup', asLetGo);
+document.addEventListener('pointercancel', asLetGo);
 /* auto: the app is opening the microphone itself, to hear the answer to a question it has just asked.
    Phones only allow that straight after a tap, so when it is refused nothing is made of it: the question
    and its answers stay on screen and the microphone waits to be tapped. */
@@ -193,11 +223,13 @@ function asListen(auto) {
   if (AS.speaking) return (asHush(), asMic());
   if (AS.listening) {
     AS.byHand = true; // stopped by the person: say nothing about not hearing anything
-    return void AI.dict.stop().catch(() => {});
+    return void asStopListening();
   }
   if (AS.busy) return;
   AS.buf = AS.part = '';
   AS.byHand = false;
+  AS.stopping = false;
+  AS.restarts = 0;
   const l = $('#asLive');
   if (l) l.textContent = '';
   if (AS.ov) {
@@ -205,9 +237,9 @@ function asListen(auto) {
     if (AS.vo && (AS.vo.ok.length || AS.vo.hint)) AS.vo = null;
     renderVo();
   }
-  // the panel listens for one thing said and lets the browser judge when it has been said; the chat keeps
-  // listening through pauses
-  AI.dict.start({ once: !!AS.ov }).catch(e => {
+  // listening carries on through pauses until the person taps to finish or lets go (voicelog.js); only a long
+  // quiet ends it by itself
+  AI.dict.start().catch(e => {
     if (auto) return; // see above
     if (e && e.code === 'not_granted') {
       AI.dict = null;
@@ -233,12 +265,26 @@ function asDict(kind, v) {
   if (!AS) return;
   const l = $('#asLive');
   if (kind === 'state') {
-    AS.listening = v === 'listening';
+    const on = v === 'listening';
+    if (!on && AS.listening && !AS.stopping && asHeard() && (AS.restarts || 0) < 6) {
+      // the browser or phone stopped by itself at a pause, mid-thought: carry on listening, keeping what was heard
+      AS.restarts = (AS.restarts || 0) + 1;
+      AS.buf = asHeard();
+      AS.part = '';
+      AI.dict.start().catch(() => {
+        if (!AS) return;
+        AS.stopping = true;
+        asDict('state', 'idle');
+      });
+      return;
+    }
+    AS.listening = on;
     asMic();
     if (!AS.listening) {
       clearTimeout(AS.timer);
+      clearTimeout(AS.ring);
       // some browsers never mark the words as final: what was heard last still counts
-      const t = (AS.buf + (AS.part && !AS.buf.endsWith(AS.part) ? ' ' + AS.part : '')).trim();
+      const t = asHeard();
       AS.buf = AS.part = '';
       if (t) {
         AS.voice = true;
@@ -260,25 +306,47 @@ function asDict(kind, v) {
   }
   if (!AS.listening) return;
   if (l && v) l.classList.remove('ph');
-  // a pause after the last thing heard, final or not, ends the listening
-  const quiet = ms => {
+  // only a long quiet after the last thing heard ends the listening by itself, longer when the words so far stop
+  // mid-sentence (voicelog.js); a ring closes in on the microphone for the last moment before it does
+  const quiet = () => {
     clearTimeout(AS.timer);
+    clearTimeout(AS.ring);
+    const ms = quietFor(asHeard()),
+      b = $('#asMic');
+    if (b) b.classList.remove('ending');
+    AS.ring = setTimeout(() => {
+      const m = $('#asMic');
+      if (m && AS && AS.listening) m.classList.add('ending');
+    }, ms - 1500);
     AS.timer = setTimeout(() => {
-      if (AS && AS.listening && AI.dict) AI.dict.stop().catch(() => {});
+      if (AS && AS.listening) asStopListening();
     }, ms);
   };
   if (kind === 'partial') {
     AS.part = v || '';
     if (l) l.textContent = (AS.buf + ' ' + (v || '')).trim() || 'Listening…';
-    if (v) quiet(2400);
+    if (v) quiet();
     return;
   }
   if (v) {
     AS.buf = (AS.buf + ' ' + v).trim();
     AS.part = '';
     if (l) l.textContent = AS.buf;
-    quiet(1600);
+    quiet();
   }
+}
+/* everything heard so far: the finished phrases and the one still being heard. Some browsers never mark the
+   words as final, so what was heard last still counts */
+function asHeard() {
+  return (AS.buf + (AS.part && !AS.buf.endsWith(AS.part) ? ' ' + AS.part : '')).trim();
+}
+/* listening ends because the person or the long quiet said so, not because the engine paused */
+function asStopListening() {
+  if (!AS || !AI.dict) return;
+  AS.stopping = true;
+  clearTimeout(AS.timer);
+  clearTimeout(AS.ring);
+  AI.dict.stop().catch(() => {});
 }
 A.asGo = () => {
   const b = $('#asT'),
@@ -291,7 +359,7 @@ A.asGo = () => {
 A.asChip = (_, el) => {
   if (AS.listening && AI.dict) {
     AS.byHand = true;
-    AI.dict.stop().catch(() => {});
+    asStopListening();
   }
   AS.voice = false;
   asSend(el.textContent);
@@ -312,10 +380,14 @@ function renderAs() {
   if (p && p.kind === 'food') {
     const k = p.items.reduce((s, it) => s + (it.food.k * it.g) / 100, 0),
       pr = p.items.reduce((s, it) => s + (it.food.p * it.g) / 100, 0);
-    card = `<div class="as-card"><div class="between"><b>Log to ${MEALS[p.meal].toLowerCase()}?</b><span class="tn"><b>${fmt(k)}</b> kcal, ${r0(pr)} g protein</span></div>${p.items.map(it => `<div class="as-it"><span class="grow"><span class="ell" style="display:block;font-weight:600">${esc(it.food.n)}</span><span class="tiny muted row" style="gap:6px">${srcBadge(it.food.src)}${r0(it.g)} g</span></span><b class="tn">${fmt((it.food.k * it.g) / 100)}</b></div>`).join('')}
-      <div class="opts" style="margin-top:8px">${Object.entries(MEALS)
-        .map(([m, n]) => `<button data-act="asMeal" data-v="${m}" aria-pressed="${p.meal === m}">${n}</button>`)
-        .join('')}</div>
+    card = `<div class="as-card"><div class="between"><b>Log to ${asMealWords(p)}?</b><span class="tn"><b>${fmt(k)}</b> kcal, ${r0(pr)} g protein</span></div>${p.items.map(it => `<div class="as-it"><span class="grow"><span class="ell" style="display:block;font-weight:600">${esc(it.food.n)}</span><span class="tiny muted row" style="gap:6px">${srcBadge(it.food.src)}${r0(it.g)} g${p.multi ? ' · ' + MEALS[asMealOf(it, p)] : ''}</span></span><b class="tn">${fmt((it.food.k * it.g) / 100)}</b></div>`).join('')}
+      ${
+        p.multi
+          ? ''
+          : `<div class="opts" style="margin-top:8px">${Object.entries(MEALS)
+              .map(([m, n]) => `<button data-act="asMeal" data-v="${m}" aria-pressed="${p.meal === m}">${n}</button>`)
+              .join('')}</div>`
+      }
       <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="asEdit">Change amounts</button><button class="btn sm ghost" data-act="asNo">Cancel</button><button class="btn sm ember" style="flex:1" data-act="asYes">Log it</button></div></div>`;
   } else if (p) {
     const q =
@@ -376,7 +448,18 @@ async function asSend(text) {
     )
   )
     return asConfirm(true);
-  if (AS.pend && /^(no|nope|cancel|scrap|forget it|never ?mind|stop)\b/i.test(text)) return asConfirm(false);
+  if (AS.pend && (/^(no|nope|cancel|scrap|forget it|never ?mind|stop)\b/i.test(text) || undoAsked(text)))
+    return asConfirm(false);
+  // "scratch that" takes back what this conversation just logged, at once, with no call to Ember AI
+  if (undoAsked(text)) return asUndoSaid();
+  // "a pint of water" and nothing else is logged at once, with no call to Ember AI
+  const ml = !AS.pend && waterAsked(text);
+  if (ml) {
+    AS.chips = [];
+    return asHandle({ say: '', actions: [{ do: 'water', ml }] });
+  }
+  const at = AS_LOG.length - 1;
+  AS.retry = null;
   AS.busy = true;
   AS.chips = [];
   renderAs();
@@ -401,16 +484,52 @@ async function asSend(text) {
     if (!AS) return;
     AS.busy = false;
     AS_LOG.push({ r: 'a', t: aiError(e) });
-    if (AS.ov) AS.vo = { ok: [], bad: [aiError(e)], say: '' };
+    // what was said is kept, so it can be sent again with a tap rather than said again
+    AS.retry = { text, at };
+    if (AS.ov) AS.vo = { ok: [], bad: [aiError(e)], say: '', retry: true };
+    else if (String(text).length <= 90) AS.chips = [text];
     renderAs();
   }
 }
+async function asUndoSaid() {
+  const back = await asTakeBack();
+  if (!AS) return;
+  const note = back
+    ? 'Taken back off today.'
+    : 'There is nothing logged in this conversation to take back. You can remove a food from your diary.';
+  AS_LOG.push({ r: 'app', t: note });
+  AS.chips = [];
+  if (AS.ov) {
+    clearTimeout(AS.bye);
+    AS.vo = { ok: [], bad: [], say: note, hint: true };
+    renderVo();
+    if (back) AS.bye = setTimeout(voEnd, 3500);
+    return;
+  }
+  renderAs();
+  await asSpeak(note);
+}
+/* Ember AI could not be reached: the same words again, with what failed left out of the conversation */
+A.voRetry = () => {
+  const r = AS && AS.retry;
+  if (!r || AS.busy) return;
+  AS.retry = null;
+  AS_LOG.length = Math.max(0, r.at);
+  AS.vo = null;
+  asSend(r.text);
+};
 async function asHandle(r) {
+  AS.turn = (AS.turn || 0) + 1;
   const say = String(r.say || '').slice(0, 700),
     acts = Array.isArray(r.actions) ? r.actions.slice(0, 5) : [];
   AS.chips = Array.isArray(r.chips) ? r.chips.map(c => String(c).slice(0, 90)) : [];
-  if (acts.some(a => a && ['food', 'remove_food', 'message_coach', 'set_target'].includes(a.do))) AS.pend = null;
+  if (acts.some(a => a && ['food', 'copy_meal', 'remove_food', 'message_coach', 'set_target'].includes(a.do)))
+    AS.pend = null;
   if (say) AS_LOG.push({ r: 'a', t: say });
+  // a correction of what was just logged ("no, three eggs"): the earlier log comes off before the right one goes on
+  AS.fixed = false;
+  if (acts.some(a => a && a.do === 'food' && a.replace)) AS.fixed = await asTakeBack();
+  if (!AS) return;
   const notes = [],
     snap = AS.ov ? await voSnap(acts) : null;
   if (!AS) return;
@@ -426,6 +545,7 @@ async function asHandle(r) {
   if (AS.ov && AS.pend && AS.pend.kind === 'food') {
     notes.push(await asCommit(true));
     if (!AS) return;
+    if (AS.last) AS.last.snap = snap;
   }
   notes.forEach(n => AS_LOG.push({ r: 'app', t: n }));
   if (AS.ov) return voAfter(say, notes, snap);
@@ -438,7 +558,8 @@ async function asHandle(r) {
     closeAll();
     return fn();
   }
-  if (AS.voice && AI.dict && !AS.listening && !AS.busy && (AS.pend || /\?\s*$/.test(say))) asListen(true);
+  // the microphone opens again by itself only when Ember AI asked a question it needs answered; a card has its own buttons
+  if (AS.voice && AI.dict && !AS.listening && !AS.busy && !AS.pend && /\?\s*$/.test(say)) asListen(true);
 }
 async function asConfirm(yes) {
   if (!AS.pend) return;
@@ -451,31 +572,73 @@ async function asConfirm(yes) {
   renderAs();
   await asSpeak(note);
 }
+/* the meal a food on a card goes to: its own when several meals were said at once, else the card's */
+/* "Estimate", "Recalled" or "Web" for a figure that is not from a database or a label; empty otherwise */
+const asEst = src => {
+  const x = SRC[src];
+  return x && x[1] === 'e' ? x[0] : '';
+};
+const asMealOf = (it, p) => (p.multi && MEALS[it.m] ? it.m : p.meal);
+/* "breakfast", or "breakfast and lunch" */
+function asMealWords(p) {
+  const ms = Object.keys(MEALS).filter(m => p.items.some(it => asMealOf(it, p) === m));
+  return (
+    (p.date && p.date !== today() ? "yesterday's " : '') +
+    (ms.length ? ms : [p.meal]).map(m => MEALS[m].toLowerCase()).join(' and ')
+  );
+}
 /* does what the waiting card offered, or drops it; returns the line that says what happened */
 async function asCommit(yes) {
   const p = AS.pend;
   AS.pend = null;
   let note = 'Cancelled. Nothing was saved.';
   if (yes && p.kind === 'food') {
-    const es = p.items.map(it => ({ ...portion(it.food, it.g), m: p.meal, u: r0(it.g) + ' g' }));
+    const es = p.items.map(it => ({ ...portion(it.food, it.g), m: asMealOf(it, p), u: r0(it.g) + ' g' }));
     p.items.forEach(it => {
-      if (it.food.src !== 'AI') remember(it.food, it.g, 'g', p.meal);
+      if (it.food.src !== 'AI') remember(it.food, it.g, 'g', asMealOf(it, p));
     });
-    await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
-    AS.names = es.map(e => e.n);
+    // yesterday's food goes on yesterday: logEntries writes to the day on screen, so that is yesterday for a moment
+    const date = p.date || today(),
+      back = date !== today();
+    if (back) {
+      await loadDay(date);
+      S.date = date;
+    }
+    let ids;
+    try {
+      ids = await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
+    } finally {
+      if (back) {
+        S.date = today();
+        render();
+      }
+    }
+    // each food with its amount, as said where Ember AI gave one ("4 eggs"), so it can be checked at a glance
+    // and a figure Ember AI estimated or recalled says so, as it does everywhere else
+    // and each opens the food on its day, to change the amount
+    AS.names = p.items.map((it, i) => ({
+      t: it.food.n + ' (' + (it.amount ? String(it.amount).slice(0, 30) : r0(it.g) + ' g') + ')',
+      e: asEst(it.food.src),
+      id: Array.isArray(ids) ? ids[i] || '' : '',
+      d: date,
+    }));
+    // what this conversation logged last, so "actually, three eggs" can take it back and log the right thing
+    AS.last = {
+      date,
+      ids: Array.isArray(ids) ? ids : [],
+      what: (back ? '(yesterday) ' : '') + p.items.map(it => it.food.n + ' ' + r0(it.g) + ' g').join('; '),
+      snap: null,
+    };
     const l = leftNow();
     note =
       'Logged ' +
       es.length +
-      (es.length === 1 ? ' item, ' : ' items, ') +
+      (es.length === 1 ? ' item' : ' items') +
+      (p.fix ? ' instead, ' : ', ') +
       fmt(es.reduce((s, e) => s + e.k, 0)) +
       ' kcal, to ' +
-      MEALS[p.meal].toLowerCase() +
-      '. You have ' +
-      fmt(l.k) +
-      ' kcal and ' +
-      l.p +
-      ' g of protein left today.';
+      asMealWords(p) +
+      (back ? '.' : '. You have ' + fmt(l.k) + ' kcal and ' + l.p + ' g of protein left today.');
   } else if (yes && p.kind === 'remove') {
     const d = await loadDay(today());
     dropEntries(d, p.ids);
@@ -501,6 +664,31 @@ async function asCommit(yes) {
   return note;
 }
 const asDate = v => (/^\d{4}-\d\d-\d\d$/.test(String(v || '')) ? v : '');
+/* the day a food action goes on: today, or yesterday when it says so ("last night I had a curry") */
+const asDay = a => (a && a.day === 'yesterday' ? addDays(today(), -1) : today());
+/* foods to log, as one card; more than one meal said at once ("porridge for breakfast and a wrap for lunch")
+   joins the card already waiting from this turn, each food to its own meal */
+function asFoodCard(items, meal, a) {
+  const was = AS.pend,
+    date = asDay(a);
+  items.forEach(it => (it.m = meal));
+  if (was && was.kind === 'food' && was.turn === AS.turn) {
+    if (was.date !== date) return 'Say what you had today and what you had yesterday one at a time.';
+    was.items = was.items.concat(items);
+    if (meal !== was.meal) was.multi = true;
+    return '';
+  }
+  AS.pend = {
+    kind: 'food',
+    items,
+    meal,
+    date,
+    at: date === today() ? asAt(a.time) : null,
+    turn: AS.turn,
+    ...(a.replace && AS.fixed ? { fix: true } : {}),
+  };
+  return '';
+}
 /* one requested action; returns a line telling Claude and the person what happened */
 /* A time the assistant passes on ("10:00") as a moment today; null if it is not a time or has not happened
    yet, in which case now is used. Only today is ever logged to this way. */
@@ -517,10 +705,23 @@ async function asDo(a) {
   switch (a.do) {
     case 'food': {
       await ensureDB();
-      const items = await matchAll((Array.isArray(a.items) ? a.items : []).slice(0, 15));
+      const items = await matchAll(
+        pastMark((Array.isArray(a.items) ? a.items : []).slice(0, 15), AS.past && AS.past.list),
+      );
       if (!items.length) return 'No foods could be worked out from that.';
-      AS.pend = { kind: 'food', items, meal: MEALS[a.meal] ? a.meal : mealNow(), at: asAt(a.time) };
-      return '';
+      return asFoodCard(items, MEALS[a.meal] ? a.meal : mealNow(), a);
+    }
+    case 'copy_meal': {
+      // "same breakfast as yesterday": that day's foods for that meal, as they were logged, nothing guessed
+      const from = copyFrom(asDate(a.from), tk),
+        m = MEALS[a.meal] ? a.meal : '';
+      if (!from) return 'Only a meal from the last 14 days can be logged again.';
+      if (!m) return 'It was not clear which meal to log again.';
+      const was = await loadDay(from),
+        es = was.e.filter(e => e.m === m && e.g > 0 && !e.nog);
+      if (!es.length) return 'Nothing was logged for ' + MEALS[m].toLowerCase() + ' on ' + niceDate(from) + '.';
+      const items = es.slice(0, 15).map(e => ({ food: entryFood(e), g: e.g, amount: e.u || '' }));
+      return asFoodCard(items, MEALS[a.to] ? a.to : m, a);
     }
     case 'save_meal': {
       // what was just logged, or today's foods in the meal named, or failing both the meal it is time for
@@ -769,6 +970,7 @@ async function asDo(a) {
   return '';
 }
 function asPrompt() {
+  AS.past = pastOffer(); // the person's own foods, by key; asDo reads the same list back
   const tk = today(),
     d = S.days[tk] || newDay(tk),
     t = totals(d),
@@ -814,6 +1016,8 @@ function asPrompt() {
   return [
     'assistant_turn',
     {
+      ...(AS.past.text ? { past: AS.past.text } : {}),
+      ...(AS.last && AS.last.date === tk ? { last: AS.last.what } : {}),
       p0: FEATURES.gym
         ? `- {"do":"book_class","class": class name,"date":"YYYY-MM-DD","time":"HH:MM" optional} | {"do":"cancel_class","class","date"}: classes at their gym, from the timetable below.\n`
         : '',
@@ -913,8 +1117,12 @@ function voEnd() {
   if (!a || !a.ov) return;
   AS = null;
   clearTimeout(a.timer);
+  clearTimeout(a.ring);
   clearTimeout(a.bye);
-  if (a.listening && AI.dict) AI.dict.stop().catch(() => {});
+  if (a.listening && AI.dict) {
+    a.stopping = true;
+    AI.dict.stop().catch(() => {});
+  }
   try {
     if (TTS) TTS.stop();
     else if (synthOk()) speechSynthesis.cancel();
@@ -938,8 +1146,11 @@ document.addEventListener('keydown', e => {
 });
 /* what today looked like before a spoken request, so a log made by voice can be undone in one tap */
 async function voSnap(acts) {
-  if (!acts.length || !acts.every(a => a && ['food', 'water', 'caffeine'].includes(a.do))) return null;
-  const d = await loadDay(today());
+  if (!acts.length || !acts.every(a => a && ['food', 'copy_meal', 'water', 'caffeine'].includes(a.do))) return null;
+  // Undo puts back the one day it changed: yesterday only when every action was food for yesterday
+  const days = new Set(acts.map(a => (a.do === 'food' ? asDay(a) : today())));
+  if (days.size > 1) return null;
+  const d = await loadDay([...days][0]);
   return {
     d: clone(d),
     xp: P.xp,
@@ -949,21 +1160,98 @@ async function voSnap(acts) {
     cele: celeQ.length,
   };
 }
-A.voUndo = async () => {
-  const sn = AS && AS.vo && AS.vo.undo;
-  if (!sn) return;
-  clearTimeout(AS.bye);
+/* today as it was before a spoken log, XP and all */
+function voRestore(sn) {
   P.xp = sn.xp;
   P.gems = sn.gems;
   P.lg.xp = sn.lg;
   Object.assign(P.st, sn.st);
   celeQ.length = Math.min(celeQ.length, sn.cele);
   commitDay(sn.d);
+}
+/* takes what this conversation logged last back off today; true when it did */
+async function asTakeBack() {
+  const l = AS && AS.last;
+  if (!l || (l.date !== today() && l.date !== addDays(today(), -1))) return false;
+  AS.last = null;
+  if (l.snap) voRestore(l.snap);
+  else {
+    const d = await loadDay(l.date);
+    if (!dropEntries(d, l.ids)) return false;
+    commitDay(d);
+  }
+  return true;
+}
+A.voUndo = async () => {
+  const sn = AS && AS.vo && AS.vo.undo;
+  if (!sn) return;
+  clearTimeout(AS.bye);
+  voRestore(sn);
   if (!AS) return;
+  AS.last = null;
   AS_LOG.push({ r: 'app', t: 'Undone. That was taken back off today.' });
   AS.vo = { ok: [], bad: [], say: 'Undone. Nothing was added.', hint: true };
   renderVo();
   AS.bye = setTimeout(voEnd, 3500);
+};
+/* a food in what was logged opens on its day, to change the amount or the meal */
+A.voItem = async ({ id, d }) => {
+  if (!AS || !id) return;
+  voEnd();
+  const day = /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : today();
+  if (S.date !== day) {
+    await loadDay(day);
+    S.date = day;
+    render();
+  }
+  A.editEntry({ id });
+};
+/* Misheard? Tap what was heard, put it right and do it again: what that log added comes off first. */
+A.voFix = () => {
+  if (!AS || !AS.ov || AS.busy) return;
+  const said = AS_LOG.slice(AS.from || 0)
+    .filter(m => m.r === 'u')
+    .pop();
+  if (!said) return;
+  clearTimeout(AS.bye);
+  if (AS.listening) {
+    AS.byHand = true;
+    asStopListening();
+  }
+  AS.fixing = true;
+  $('#voOut').innerHTML =
+    `<label class="small muted" for="voFixT">What you said</label><textarea class="inp vo-fixt" id="voFixT" rows="2" autocapitalize="sentences">${esc(said.t)}</textarea>`;
+  $('#voActs').innerHTML =
+    `<button class="btn sm ghost" data-act="voFixNo">Cancel</button><button class="btn sm ember" data-act="voRedo">${ic('spark')} Do it again</button>`;
+  const t = $('#voFixT');
+  if (t) {
+    t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
+  }
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && e.target && e.target.id === 'voFixT') {
+    e.preventDefault();
+    A.voRedo();
+  }
+});
+A.voFixNo = () => {
+  if (!AS) return;
+  AS.fixing = false;
+  renderVo();
+};
+A.voRedo = async () => {
+  const t = $('#voFixT'),
+    text = ((t && t.value) || '').trim();
+  if (!AS || !text) return;
+  AS.fixing = false;
+  // what the misheard words logged comes off today, then the corrected words go to Ember AI afresh
+  const back = await asTakeBack();
+  if (!AS) return;
+  AS.vo = null;
+  AS.voice = true;
+  if (back) AS_LOG.push({ r: 'app', t: 'Taken back off today: it was misheard.' });
+  asSend(text);
 };
 /* after a turn: a tick for what was done, the reply for a question, a card for what needs a yes */
 async function voAfter(say, notes, snap) {
@@ -981,7 +1269,7 @@ async function voAfter(say, notes, snap) {
     say: quick ? '' : say,
     undo: quick ? snap : null,
     xp: Math.max(0, P.xp - (AS.xp0 == null ? P.xp : AS.xp0)),
-    names: quick && AS.names && AS.names.length > 1 ? AS.names : null,
+    names: quick && AS.names && AS.names.length ? AS.names : null,
   };
   AS.xp0 = AS.names = null;
   renderVo();
@@ -994,11 +1282,12 @@ async function voAfter(say, notes, snap) {
   }
   await asSpeak([say].concat(bad).join(' '));
   if (!AS) return;
-  if (AS.voice && AI.dict && !AS.listening && !AS.busy && (AS.pend || /\?\s*$/.test(say))) asListen(true);
+  // the microphone opens again by itself only when Ember AI asked a question it needs answered; a card has its own buttons
+  if (AS.voice && AI.dict && !AS.listening && !AS.busy && !AS.pend && /\?\s*$/.test(say)) asListen(true);
 }
 function renderVo() {
   const out = $('#voOut');
-  if (!out || !AS) return;
+  if (!out || !AS || AS.fixing) return;
   const p = AS.pend,
     v = AS.vo || { ok: [], bad: [], say: '' };
   let h = '',
@@ -1020,7 +1309,7 @@ function renderVo() {
       cut = all.search(/[.:] /),
       head = cut > 0 ? all.slice(0, cut) : all.replace(/\.$/, ''),
       rest = cut > 0 ? all.slice(cut + 2) : '';
-    h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${esc(v.names.join(', '))}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
+    h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${v.names.map(n => (n.id ? `<button class="vo-item" data-act="voItem" data-id="${esc(n.id)}" data-d="${esc(n.d)}" aria-label="Change ${esc(n.t)}">` : '<span>') + `${esc(n.t)}${n.e ? ` <span class="src e">${esc(n.e)}</span>` : ''}` + (n.id ? '</button>' : '</span>')).join('')}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
     acts =
       (v.undo ? `<button class="btn sm ghost" data-act="voUndo">${ic('undo')} Undo</button>` : '') +
       (v.names && v.names.length >= 2 && lastMulti
@@ -1035,13 +1324,17 @@ function renderVo() {
       (opts.length
         ? `<div class="vo-opts">${opts.map(c => `<button class="vo-chip" data-act="asChip">${esc(c)}</button>`).join('')}</div>`
         : '');
+    if (v.retry && AS.retry) acts = `<button class="btn sm ember" data-act="voRetry">${ic('spark')} Try again</button>`;
   }
   // what was heard stays in view above the answer, so a mishearing is plain to see
   if (!AS.busy && !v.hint && (v.ok.length || v.say || v.bad.length || p)) {
     const said = AS_LOG.slice(AS.from || 0)
       .filter(m => m.r === 'u')
       .pop();
-    if (said && AS.voice) h = `<p class="vo-heard small">Heard: ${esc(said.t)}</p>` + h;
+    if (said && AS.voice)
+      h =
+        `<button class="vo-heard small" data-act="voFix" aria-label="Change what was heard">Heard: ${esc(said.t)}<span class="vo-fix">${ic('edit')} Fix</span></button>` +
+        h;
   }
   out.innerHTML = h;
   $('#voActs').innerHTML = acts + `<button class="link vo-chat" data-act="voChat">Open chat</button>`;
@@ -1055,7 +1348,9 @@ function voStatus() {
   if (st.dataset.now === now) return;
   st.dataset.now = now;
   st.innerHTML =
-    (AS.listening ? `<span class="vo-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : '') + now;
+    (AS.listening ? `<span class="vo-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>` : '') +
+    now +
+    (AS.listening ? `<span class="vo-done">Tap to finish</span>` : '');
 }
 /* the talk button that sits above the tab bar */
 function asFab() {

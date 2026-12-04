@@ -11,7 +11,7 @@ water 500 | cf [('Flat white', 130)] | entries [('bacon, fried', 235), ('Sausage
 spoken: 11 | e.g. You have eaten 1014 kcal so far today. Anything else?
 PROMPT STATE: Now: 2026-11-19 Thu, 09:42. Meal slot right now: Breakfast. / Today: 1014 of 1980 kcal eaten (zone 1782 to 2079), 966 left. Protein 53 of 155 g, carbs 58 of 205 g, fat 64 of 60 g. Water 500 of 3000 ml. Caffeine 130 mg. Day open. / Diary today: / Breakfast: bacon, fried (50 g, 235 kcal, 17 g protein); Sausages, pork, chilled, grilled (150 g, 441 kcal, 22 g protein); Eggs, chicken, whole, fried in sunflower oil (50 g, 100 kcal, 7 g protein); Bread, white, toasted (60 g, 160 kcal, 6 g protein); Flat white, oat milk (130 ml oat milk, 78 kcal, 1 g protein) / Lunch: nothing / Dinner: nothing / Snacks: nothing / Plan for the next 8 days: / 2026-11-19 Thu: nothing planned / 2026-11-20 Fri: 20:00 Padel doubles / 2026-11
 live: two scrambled eggs on toast
-8 voice: two scrambled eggs on toast || You have eaten 1014 kcal so far today. Anything else?
+8 voice: how am I doing today? || You have eaten 1014 kcal so far today. Anything else?
 sheets: 0 | hero: Eaten 1,014 Budget 1,980
 fab hidden in coach view: True
 ERRS []

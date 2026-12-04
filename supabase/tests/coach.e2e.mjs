@@ -894,10 +894,14 @@ try {
       await b.goto(APP + "#today");
       await b.reload();
       await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
-      assert.match(await text(b, "#todo"), /To do today \| \d \| 0 of \d+ done \| Sit down for one meal without a screen/);
       assert.match(
         await text(b, "#todo"),
-        /Your coach sees how many days in a row and how many this week, not which days\./,
+        /To do today \| \d \| 0 of \d+ done \| M \| T \| W \| T[\s\S]*?Log my day \| Sit down for one meal without a screen/,
+        "the week as rings, Log my day, then the coach's habits first",
+      );
+      assert.match(
+        await text(b, "#todo"),
+        /Your coach sees which days you did the habits they set, and how many in a row\. Your own habits and your notes stay with you\./,
       );
       assert.match(
         await text(b, "#main"),
@@ -1178,7 +1182,7 @@ try {
       const sees = await text(b, ".sheet >> nth=-1");
       assert.match(
         sees,
-        /Each week \| A summary of the week for what you share, and for each habit how many days you ticked it and how many in a row, not which days \| Progress photos \| None shared/,
+        /Each week \| A summary of the week for what you share, and for each habit your coach set, which days you did it and how many in a row \| Progress photos \| None shared/,
       );
       assert.match(
         sees,
@@ -2498,7 +2502,7 @@ try {
       await d.waitForSelector("#msgFab:not(.hide):not(.tuck)");
       await d.click("#msgFab");
       await d.waitForSelector('#chBody .bub-card:has-text("Before your first session")', { timeout: 20000 });
-      assert.match(await text(d, "#chBody .bub:has(.bub-card)"), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
+      assert.match(await text(d, '#chBody .bub:has(.bub-card:has-text("Before your first session"))'), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
       await shot(d, "client-broadcast");
       await d.click("#chBody .bub-card");
       await d.waitForSelector("#libOpenB .chk");
