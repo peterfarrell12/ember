@@ -37,7 +37,11 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'
 const errs = [];
 /* a person with a diary, past the first run, switched to the coach view with its sample clients */
 const coach = async (width, height = 900, colorScheme = 'light') => {
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme });
+  const ctx = await browser.newContext({
+    viewport: { width, height },
+    colorScheme,
+    deviceScaleFactor: process.env.SHOTS ? 2 : 1,
+  });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
