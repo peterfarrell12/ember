@@ -2697,6 +2697,20 @@ button.h-mac {
   color: var(--muted);
   font-weight: 600;
 }
+.res .k.kpro {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  text-align: right;
+}
+.res .k.kpro ~ .s {
+  grid-column: 1;
+  grid-row: 2;
+}
+.res .k .kp {
+  display: block;
+  font-weight: 500;
+  margin-top: 2px;
+}
 .res .s .ell {
   min-width: 0;
   white-space: nowrap;

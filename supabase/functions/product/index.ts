@@ -28,6 +28,7 @@ const handle = createHandler({
       return {
         found: data.found,
         source: data.source,
+        hidden: !!data.hidden,
         checked_at: data.checked_at,
         name: data.name,
         brand: data.brand,
@@ -61,6 +62,7 @@ const handle = createHandler({
         salt: p.salt ?? null,
         serving_g: p.serving_g ?? null,
         pack_g: p.pack_g ?? null,
+        hidden: false, // a fresh entry, from Open Food Facts or the next person's label, starts clean
         checked_at: new Date().toISOString(),
       });
       if (error) throw error;
@@ -70,7 +72,7 @@ const handle = createHandler({
       const { data, error } = await admin
         .from('products')
         .select(
-          'barcode,source,name,brand,kcal,protein,carbs,fat,saturates,sugars,fibre,salt,serving_g,pack_g,checked_at',
+          'barcode,source,hidden,name,brand,kcal,protein,carbs,fat,saturates,sugars,fibre,salt,serving_g,pack_g,checked_at',
         )
         .eq('found', true)
         .in('source', ['openfoodfacts', 'user']) // not what a web search found: those have no barcode to scan
@@ -79,23 +81,28 @@ const handle = createHandler({
         .order('checked_at', { ascending: true })
         .limit(limit);
       if (error) throw error;
-      return (data || []).map(d => ({
-        barcode: d.barcode,
-        source: d.source,
-        name: d.name,
-        brand: d.brand,
-        kcal: d.kcal,
-        p: d.protein,
-        c: d.carbs,
-        f: d.fat,
-        sf: d.saturates,
-        su: d.sugars,
-        fi: d.fibre,
-        salt: d.salt,
-        serving_g: d.serving_g,
-        pack_g: d.pack_g,
-        at: d.checked_at,
-      }));
+      // a hidden product goes as its barcode alone, so the device drops its copy
+      return (data || []).map(d =>
+        d.hidden
+          ? { barcode: d.barcode, hidden: true, at: d.checked_at }
+          : {
+              barcode: d.barcode,
+              source: d.source,
+              name: d.name,
+              brand: d.brand,
+              kcal: d.kcal,
+              p: d.protein,
+              c: d.carbs,
+              f: d.fat,
+              sf: d.saturates,
+              su: d.sugars,
+              fi: d.fibre,
+              salt: d.salt,
+              serving_g: d.serving_g,
+              pack_g: d.pack_g,
+              at: d.checked_at,
+            },
+      );
     },
     // counts one more product added by this person today and says how many that makes; which products is not kept
     async addsToday(userId: string) {

@@ -113,3 +113,39 @@ test('an amount typed with the food is not part of its name', () => {
   assert.equal(top('5% mince'), 'Beef mince, 5% fat, browned in the pan');
   assert.equal(top('1% milk'), '1% milk');
 });
+
+test('a shared product the server has hidden leaves the device copy, and the scan remembered for it', () => {
+  const X = loadSearch();
+  const p = {
+    barcode: '5391234500017',
+    source: 'user',
+    name: 'Castlerea Granola',
+    brand: '',
+    kcal: 450,
+    p: 10,
+    c: 60,
+    f: 18,
+  };
+  X.sharedKeep([p, { ...p, barcode: '5391234500024', name: 'Another' }]);
+  X.store['ember:barcodes'] = { 5391234500017: { n: 'Castlerea Granola' } };
+  assert.equal(X.sharedCode('5391234500017').n, 'Castlerea Granola');
+  X.sharedKeep([{ barcode: '5391234500017', hidden: true, at: '2026-12-03T20:00:00Z' }]);
+  assert.equal(X.sharedCode('5391234500017'), null);
+  assert.deepEqual(X.store['ember:barcodes'], {});
+  assert.equal(X.sharedCode('5391234500024').n, 'Another');
+  // a person who reports one stops seeing it at once
+  X.sharedDrop('5391234500024');
+  assert.equal(X.sharedCode('5391234500024'), null);
+});
+
+test('snacks and drinks are core foods, and drinks are poured in millilitres', () => {
+  const X = loadSearch();
+  const top = q => X.searchAll(q, 5).gen[0].food;
+  assert.equal(top('guinness').n, 'Stout');
+  assert.ok(top('guinness').ports.some(([l, g]) => l === '1 pint' && g === 568));
+  assert.equal(top('crisps').n, 'Crisps, standard');
+  assert.equal(top('cup of tea').n, 'Tea, with semi-skimmed milk');
+  // a product of its own is not answered by the everyday drink
+  for (const q of ['guinness 0.0', 'coke zero']) assert.ok(!X.searchAll(q, 5).gen.some(x => x.food.core != null), q);
+  assert.ok(X.CORE_GROUPS.some(([k, l]) => k === 'snack' && l === 'Snacks and drinks'));
+});

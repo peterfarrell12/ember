@@ -10,6 +10,8 @@
 //                3 December 2026: "when anyone scans a barcode, it is added to the database"). It is kept
 //                for everyone, marked as a person's entry and never as a checked label, and without who
 //                added it. Once a month Open Food Facts is asked again, and its entry takes over if it has one.
+//   A person's entry that three different people report as wrong is hidden (products.hidden, set by the
+//   database as reports arrive): it is no longer given to a scan, and the device copies drop it.
 //   { since }    the saved products that changed after a time, so the app can keep a copy and search it on
 //                the device. What a person types is never sent here.
 //
@@ -142,7 +144,8 @@ export function createHandler({ whoIs, products, fetch: send, now = () => new Da
     const product = fromLabel(body);
     if (!product) return fail(400, 'bad_label', 'Those figures cannot be right for a label.');
     const saved = await products.byBarcode(code).catch(() => null);
-    if (saved && saved.found) return { status: 200, body: { saved: 'kept', barcode: code } };
+    // one that several people reported and was hidden gives way to the next person's label
+    if (saved && saved.found && !saved.hidden) return { status: 200, body: { saved: 'kept', barcode: code } };
     const n = products.addsToday ? await products.addsToday(user.id).catch(() => 0) : 0;
     if (n > ADDS_A_DAY) return fail(429, 'too_many', 'That is enough new products for one day.');
     await products.put({ barcode: code, source: 'user', ...product });
@@ -177,9 +180,13 @@ export function createHandler({ whoIs, products, fetch: send, now = () => new Da
     const saved = await products.byBarcode(code).catch(() => null);
     const age = saved ? now() - new Date(saved.checked_at) : 0;
     // a person's entry is good for a month, then Open Food Facts is asked again in case it now has the product
-    const stale = saved && saved.found && saved.source === 'user' && age > RECHECK_USER_DAYS * 864e5;
+    // a person's entry that three people said was wrong is hidden (the database counts the reports): the scan is
+    // answered as if nobody knew the product, after one more look at Open Food Facts
+    const hidden = !!(saved && saved.found && saved.hidden);
+    const stale = saved && saved.found && saved.source === 'user' && (hidden || age > RECHECK_USER_DAYS * 864e5);
     const known = () => {
-      const { checked_at, ...product } = saved;
+      if (hidden) return reply(null);
+      const { checked_at, hidden: h, ...product } = saved;
       return reply(product);
     };
     if (saved && !stale && (saved.found || age < RECHECK_MISS_DAYS * 864e5)) return saved.found ? known() : reply(null);
@@ -199,7 +206,9 @@ export function createHandler({ whoIs, products, fetch: send, now = () => new Da
     const product = data && data.status === 1 ? fromOpenFoodFacts(data.product) : null;
     if (stale && !product) {
       // still only the person's entry: keep it, and do not ask again for another month
-      const { checked_at, ...keep } = saved;
+      // (a hidden one is left as it is, so it stays hidden and is asked about again at the next scan)
+      if (hidden) return known();
+      const { checked_at, hidden: h, ...keep } = saved;
       await products.put({ ...keep, barcode: code }).catch(() => {});
       return known();
     }

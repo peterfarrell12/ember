@@ -73,6 +73,9 @@ jobs:
       - name: The key a coach's widgets use (counts only, replaced, dropped)
         working-directory: supabase
         run: npm run test:widgets
+      - name: A shared product hidden after three people report it
+        working-directory: supabase
+        run: npm run test:products
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

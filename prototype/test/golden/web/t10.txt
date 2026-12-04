@@ -1,6 +1,6 @@
 CAF: 275 | of 400 mg today | 50 mg | Bed 23:00 | 08:00 | 12:00 | 16:00 | 20:00 |  | About 48 mg left at bedtime, which is low enough not to bother most people. |  | Today's drinks | Cold brew | 180 mg | 07:30 · caffeine only · tap to remove | Filter or instant coffee | 95 mg | 09:42 · caffeine only · tap to remove | Add a drink |  | 
-food: Coffee, cappuccino, latte
-cf entries: [('Cold brew', 180, 'drink'), ('Filter or instant coffee', 95, 'drink'), ('Coffee, cappuccino, latte', 95, 'food')] hist cf 370
+food: Latte or cappuccino
+cf entries: [('Cold brew', 180, 'drink'), ('Filter or instant coffee', 95, 'drink'), ('Latte or cappuccino', 95, 'food')] hist cf 370
 rest: Rest 2:45
 TOOLS: Warm-up for Back squat | 40 kg × 8 | 40% | 10 each side | 60 kg × 5 | 60% | 20 each side | 80 kg × 3 | 80% | 25 + 5 each side | 100 kg, working sets | 25 + 15 each side |  | Rest a minute between warm-up sets. They are not logged.
   cele: Session complete | Day A

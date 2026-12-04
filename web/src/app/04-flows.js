@@ -123,7 +123,8 @@ A.mealFromLast = async () => {
 /* ---------- logging ---------- */
 const STREAK_MILESTONES = [1, 3, 7, 14, 30, 50, 100, 200, 365];
 async function logEntries(entries, via, opts = {}) {
-  const d = await loadDay(S.date);
+  // opts.date: a day other than the one on the screen (a meal or a day copied to another date)
+  const d = await loadDay(opts.date || S.date);
   const tk = today();
   const earn = d.date <= tk && d.date >= addDays(tk, -1);
   const first = d.date === tk && d.e.length === 0;
@@ -268,6 +269,17 @@ A.mealMenu = ({ meal }, el, e) => {
   e.stopPropagation();
   openMenu(el, [
     { act: 'copyYesterday', icon: 'copy', label: 'Copy from the day before', data: { meal } },
+    ...(guided()
+      ? [
+          {
+            act: 'copyTo',
+            icon: 'copy',
+            label: 'Copy ' + MEALS[meal].toLowerCase() + ' to another day',
+            data: { meal },
+          },
+          { act: 'copyTo', icon: 'cal', label: 'Copy the whole day to another day', data: {} },
+        ]
+      : []),
     { act: 'saveMeal', icon: 'book', label: 'Save as a recipe', data: { meal } },
     { act: 'clearMeal', icon: 'trash', label: 'Clear ' + MEALS[meal].toLowerCase(), data: { meal } },
   ]);
@@ -286,6 +298,68 @@ A.copyYesterday = async ({ meal }) => {
       return c;
     }),
   );
+};
+/* A meal, or everything eaten in a day, copied to any other date: tomorrow's lunch from today's, or a day planned
+   from one that went well. The foods are copied as they were logged; when and how they were logged is not. */
+let CPY = null;
+const copyOf = e => {
+  const c = clone(e);
+  for (const k of ['id', 't', 'via', 'cf']) delete c[k];
+  return c;
+};
+A.copyTo = async ({ meal }) => {
+  const d = await loadDay(S.date),
+    es = d.e.filter(e => !meal || e.m === meal);
+  if (!es.length)
+    return toast(
+      meal ? 'Nothing logged for ' + MEALS[meal].toLowerCase() + ' on this day.' : 'Nothing logged on this day.',
+    );
+  const tk = today();
+  CPY = {
+    from: S.date,
+    meal: meal || '',
+    n: es.length,
+    k: es.reduce((t, e) => t + e.k, 0),
+    to: S.date === tk ? addDays(tk, 1) : tk,
+  };
+  openSheet(
+    `${sh(meal ? 'Copy ' + MEALS[meal].toLowerCase() : 'Copy the whole day')}<div class="sheet-b"><p class="small muted">${CPY.n} ${CPY.n === 1 ? 'food' : 'foods'}, ${fmt(CPY.k)} kcal, from ${esc(niceDate(CPY.from))}. They are added to what the other day already has.</p><div id="cpDays"></div><label class="f">Or pick a date<input class="inp" type="date" id="cpD" data-on="cpDate" value="${CPY.to}"></label></div><div class="sheet-f"><button class="btn" id="cpGo" data-act="copyGo"></button></div>`,
+  );
+  cpDraw();
+};
+function cpDraw() {
+  const tk = today(),
+    days = [-1, 0, 1, 2, 3].map(n => addDays(tk, n)).filter(k => k !== CPY.from),
+    name = k =>
+      k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : k === addDays(tk, -1) ? 'Yesterday' : niceDate(k);
+  $('#cpDays').innerHTML =
+    `<div class="chips" style="margin-bottom:12px">${days.map(k => `<button class="chipb" data-act="copyDay" data-date="${k}" aria-pressed="${k === CPY.to}">${esc(name(k))}</button>`).join('')}</div>`;
+  const go = $('#cpGo'),
+    ok = /^\d{4}-\d\d-\d\d$/.test(CPY.to) && CPY.to !== CPY.from;
+  go.disabled = !ok;
+  go.textContent = ok ? 'Copy to ' + name(CPY.to) : 'Pick another day';
+}
+A.copyDay = ({ date }) => {
+  CPY.to = date;
+  $('#cpD').value = date;
+  cpDraw();
+};
+I.cpDate = el => {
+  CPY.to = el.value;
+  cpDraw();
+};
+A.copyGo = async () => {
+  if (!CPY || CPY.to === CPY.from) return;
+  const { from, meal, to } = CPY,
+    es = (await loadDay(from)).e.filter(e => !meal || e.m === meal).map(copyOf);
+  CPY = null;
+  if (!es.length) return closeAll();
+  await logEntries(es, undefined, { date: to, quiet: true, noCaf: true });
+  toast((es.length === 1 ? '1 food' : es.length + ' foods') + ' copied to ' + niceDate(to), '', {
+    act: 'goDate',
+    label: 'Open that day',
+    data: { date: to },
+  });
 };
 /* what a day held just before something was removed from it, so the toast can offer to put it back */
 let removed = null;
@@ -462,7 +536,7 @@ function nutTable(x) {
 let FD = null;
 /* ---------- amounts and units ---------- */
 const LIQ =
-  /\b(milk|juice|water|cola|coke|pepsi|fanta|sprite|7up|lemonade|beer|lager|stout|ale|cider|wine|prosecco|champagne|drink|smoothie|coffee|americano|latte|cappuccino|espresso|tea|squash|cordial|shake|milkshake|kombucha|soda|tonic|whiskey|whisky|vodka|gin|rum|broth|stock|soup|kefir|lucozade|guinness|heineken)\b/;
+  /\b(milk|juice|water|cola|coke|pepsi|fanta|sprite|7up|lemonade|beer|lager|stout|ale|cider|wine|prosecco|champagne|drink|smoothie|coffee|americano|latte|cappuccino|espresso|tea|squash|cordial|shake|milkshake|kombucha|soda|tonic|whiskey|whisky|vodka|gin|rum|broth|stock|soup|kefir|lucozade|guinness|heineken|hot chocolate|spirits)\b/;
 const NOT_LIQ =
   /\b(powder|powdered|bar|cheese|biscuit|cake|bread|loaf|dried|dry|bags?|beans|ground|ice cream|cracker|crisps|instant|granules|leaves|butter|sweets|capsules?|pods?|pie|sausages?|steak|chicken|beef|pork|tuna|sardines?|mackerel|battered|sauce|marinade|rub|mix|casserole|toffee|pudding|noodles?|cube|cubes|concentrate|cereal|oats|porridge|yog(h)?urt|toast)\b/;
 /* What a food is, for telling a drink from a solid and for offering spoonfuls. The UK tables name the food first
@@ -477,7 +551,7 @@ function isLiquid(food) {
   // nothing you drink by the glass has over 200 kcal in 100 ml, bar spirits and cream liqueurs: "Dairy Milk" is a bar
   if (
     food.k > 200 &&
-    !/\b(whisk(e)?y|vodka|gin|rum|brandy|cognac|tequila|liqueur|baileys|spirit|poitin|schnapps)\b/.test(n)
+    !/\b(whisk(e)?y|vodka|gin|rum|brandy|cognac|tequila|liqueur|baileys|spirits?|poitin|schnapps)\b/.test(n)
   )
     return false;
   if ((food.ports || []).some(([l]) => /\bml\b|\bcan\b|\bbottle\b/i.test(l) && !/fl oz/i.test(l)) && !NOT_LIQ.test(n))

@@ -32,6 +32,7 @@ export const GROUPS = {
   fruit: 'Fruit',
   nut: 'Nuts and seeds',
   oil: 'Oils and basics',
+  snack: 'Snacks and drinks',
 };
 
 /* "1 egg:50, 2 eggs, scrambled:120": a label may hold a comma, so a portion ends at its weight. */

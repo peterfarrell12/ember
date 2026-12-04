@@ -125,8 +125,11 @@ function foodRow(food, note) {
   if (ADD.amt) food = withAmount(food, ADD.amt);
   const i = ADD.rows.push(food) - 1,
     a = defAmount(food),
-    k = portion(food, a.g).k;
-  return `<div class="frow"><button class="res" data-act="pickFood" data-i="${i}"><span class="n">${esc(food.n)}</span><span class="k tn">${fmt(k)}<small> kcal</small></span><span class="s">${srcBadge(food.src)}<span class="ell">${esc([food.b, a.label, note].filter(Boolean).join(' · '))}</span></span></button>${ADD.pick ? '' : `<button class="qadd" data-act="quickPick" data-i="${i}" aria-label="Add ${esc(food.n)}, ${esc(a.label)}">${ic('plus')}</button>`}</div>`;
+    pt = portion(food, a.g),
+    k = pt.k,
+    // protein under the calories, so two foods can be weighed up without opening either (with an account)
+    pr = guided() ? `<small class="kp">${fmt(r0(pt.p))} g protein</small>` : '';
+  return `<div class="frow"><button class="res" data-act="pickFood" data-i="${i}"><span class="n">${esc(food.n)}</span><span class="k tn${pr ? ' kpro' : ''}">${fmt(k)}<small> kcal</small>${pr}</span><span class="s">${srcBadge(food.src)}<span class="ell">${esc([food.b, a.label, note].filter(Boolean).join(' · '))}</span></span></button>${ADD.pick ? '' : `<button class="qadd" data-act="quickPick" data-i="${i}" aria-label="Add ${esc(food.n)}, ${esc(a.label)}">${ic('plus')}</button>`}</div>`;
 }
 function resolveRecent(r) {
   if (r.id && r.id[0] === 'r') {

@@ -11,7 +11,7 @@ const json = p => JSON.parse(fs.readFileSync(at(p), 'utf8'));
 export function loadSearch({ core = true, foods = {}, recipes = {} } = {}) {
   const src =
     fs.readFileSync(at('../../src/app/02-foods.js'), 'utf8').replace('__FOOD_FILES__', '{}') +
-    '\n;globalThis.__x = { DB, norm, searchAll, respell, setCore, coreFood, coreForms, matchItem, CORE_GROUPS };';
+    '\n;globalThis.__x = { DB, norm, searchAll, respell, setCore, coreFood, coreForms, matchItem, CORE_GROUPS, sharedKeep, sharedDrop, sharedCode };';
   const store = {};
   const ctx = {
     console,
@@ -38,5 +38,5 @@ export function loadSearch({ core = true, foods = {}, recipes = {} } = {}) {
   X.DB.L.gen = X.DB.gen.map(r => X.norm(r[0]));
   const list = json('../../data/foods-core.json');
   if (core) X.setCore(list);
-  return { ...X, coreList: list };
+  return { ...X, coreList: list, store };
 }

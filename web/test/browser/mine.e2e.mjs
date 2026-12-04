@@ -434,6 +434,28 @@ try {
       await p.evaluate(() => document.querySelector('#main, main, body').innerText.replace(/\s+/g, ' ')),
       /Egg, boiled.{0,40}150 g/,
     );
+    // protein sits under the calories on every row (the Add sheet stays open after the plus)
+    await p.fill('#q', 'chick');
+    await p.waitForSelector('#addHad');
+    assert.match(await p.innerText('#addList .frow .k'), /kcal\s*\d+ g protein/);
+    // snacks and drinks can be browsed, and a pint is a pint
+    await p.fill('#q', '');
+    await p.click('[data-seg="addTab"] [data-val="browse"]');
+    await p.click('[data-act="addGrp"][data-k="snack"]');
+    const snacks = await p.innerText('#addBrowse');
+    assert.match(snacks.replace(/\s+/g, ' '), /Stout .*1 pint · 568 ml/);
+    assert.match(snacks.replace(/\s+/g, ' '), /Spirits .*1 measure · 35.5 ml/);
+    assert.match(snacks.replace(/\s+/g, ' '), /Hot chocolate, with semi-skimmed milk .*1 mug · 260 ml/);
+    await p.click('.sheet [data-act="close"]');
+    // the day is copied to tomorrow from the meal's menu, and the toast opens that day
+    await p.click('[data-act="mealMenu"]');
+    await p.click('.menu [data-act="copyTo"]:not([data-meal])');
+    await p.waitForSelector('#cpGo');
+    assert.match(await p.innerText('#cpGo'), /Copy to Tomorrow/);
+    await p.click('#cpGo');
+    await p.click('#toasts [data-act="goDate"]');
+    await p.waitForFunction(() => /Tomorrow/.test(document.querySelector('.datenav .d')?.textContent || ''));
+    assert.match(await p.innerText('.meals'), /Egg, boiled/);
     await p.context().close();
   });
 

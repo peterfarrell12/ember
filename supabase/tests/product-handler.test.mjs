@@ -61,7 +61,9 @@ function setup(over = {}) {
           .filter(r => r.found && new Date(r.checked_at) > new Date(from))
           .sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))
           .slice(0, limit)
-          .map(({ checked_at, found, ...r }) => ({ ...r, at: checked_at })),
+          .map(({ checked_at, found, ...r }) =>
+            r.hidden ? { barcode: r.barcode, hidden: true, at: checked_at } : { ...r, at: checked_at },
+          ),
       addsToday: async id => (adds[id] = (adds[id] || 0) + 1),
     },
     fetch: async (url, init) => {
@@ -268,4 +270,45 @@ test('the products changed since a time are listed for the device copy, found on
     ['Later'],
   );
   assert.equal((await handle({ token: '', body: { since: '' } })).status, 401);
+});
+
+test('a person`s entry hidden after reports is no longer given to a scan, and the next label takes its place', async () => {
+  const { handle, rows, setToday } = setup({ off: { status: 0 } });
+  await addIt(handle);
+  assert.equal((await scan(handle, '5391234567890')).body.name, 'Castlerea Granola');
+  // the database hides it once three people have reported it
+  const row = rows.get('5391234567890');
+  setToday('2026-11-20T12:00:00Z');
+  rows.set('5391234567890', { ...row, hidden: true, checked_at: '2026-11-20T12:00:00Z' });
+  const miss = (await scan(handle, '5391234567890')).body;
+  assert.equal(miss.found, false);
+  assert.equal(miss.name, undefined);
+  assert.equal(rows.get('5391234567890').hidden, true, 'a scan does not bring it back');
+  // the device copies are told to drop it, with none of its figures
+  const list = (await handle({ token: 'good', body: { since: '2026-11-19T12:00:00Z' } })).body.products;
+  assert.deepEqual(list, [{ barcode: '5391234567890', hidden: true, at: '2026-11-20T12:00:00Z' }]);
+  // and the next person who types the label replaces it
+  const again = await addIt(handle, { ...label, name: 'Castlerea Granola, checked' });
+  assert.equal(again.body.saved, 'added');
+  assert.equal((await scan(handle, '5391234567890')).body.name, 'Castlerea Granola, checked');
+});
+
+test('Open Food Facts takes over a hidden entry when it has the product', async () => {
+  const { handle, rows } = setup();
+  rows.set('5000159461122', {
+    barcode: '5000159461122',
+    source: 'user',
+    found: true,
+    hidden: true,
+    name: 'Wrong',
+    kcal: 1,
+    p: 0,
+    c: 0,
+    f: 0,
+    checked_at: '2026-11-19T11:00:00Z',
+  });
+  const got = (await scan(handle)).body;
+  assert.equal(got.found, true);
+  assert.equal(got.source, 'openfoodfacts');
+  assert.notEqual(got.name, 'Wrong');
 });

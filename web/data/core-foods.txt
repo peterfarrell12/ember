@@ -216,8 +216,8 @@ grain | Bulgur wheat | bulgar, bulghur | *Raw=Wheat, bulgur, raw {1 portion, dry
 grain | Pearl barley | barley | Raw=Barley, pearl, raw {1 portion, dry:50} ; *Boiled=Barley, pearl, boiled {1 portion:150}
 grain | Polenta | cornmeal | *Dry=Cornmeal, sifted | 1 portion, dry:60
 grain | Muesli, no added sugar | | *=Muesli, Swiss style, no added sugar or salt, unfortified | 1 bowl:50
-grain | Wheat biscuits | weetabix, wheat bisks | *=Breakfast cereal, wheat biscuits, Weetabix type, fortified | 1 biscuit:19, 2 biscuits:38, 3 biscuits:57
-grain | Cornflakes | corn flakes | *=Cereal, corn flakes, plain | 1 bowl:30
+grain | Wheat biscuits | weetabix, wheat bisks, cereal, breakfast cereal | *=Breakfast cereal, wheat biscuits, Weetabix type, fortified | 1 biscuit:19, 2 biscuits:38, 3 biscuits:57
+grain | Cornflakes | corn flakes, cereal, breakfast cereal | *=Cereal, corn flakes, plain | 1 bowl:30
 
 # ---------- pasta and noodles ----------
 pasta | Pasta | white pasta, penne, fusilli, dried pasta, pasta shapes | Raw=Pasta, white, dried, raw {1 portion, dry:75, 1 large portion, dry:100} ; *Boiled=Pasta, white, dried, boiled in unsalted water {1 portion:220, 1 small portion:150}
@@ -346,3 +346,48 @@ oil | Cocoa powder | cocoa | *=Cocoa powder | 1 teaspoon:3, 1 tablespoon:8
 oil | Coconut milk | tinned coconut milk, coconut cream | *Tinned=Coconut milk, retail ; Tinned, reduced fat=Coconut milk, reduced fat, retail | half a tin:200, 1 tin:400, 1 tablespoon:15
 oil | Stock pot | stock gel, stock cube, stock | *=Stock gel | 1 pot:28
 oil | Salt | | *=Salt | 1 pinch:0.5, 1 teaspoon:6
+
+# ---------- snacks and drinks ----------
+snack | Crisps | potato crisps, packet of crisps, taytos | *Standard=Potato crisps, fried in sunflower oil ; Low fat=Potato crisps, low fat | 1 small bag:25, 1 standard bag:32, 1 grab bag:45
+snack | Tortilla chips | nachos, corn chips | *=Tortilla chips fried in sunflower oil | 1 handful:30, 1 small bag:40
+snack | Corn snacks | puffs, cheese puffs, maize snacks | *=Corn snacks | 1 bag:20
+snack | Popcorn | | *Salted=Popcorn, salted, retail ; Sweet=Popcorn, candied | 1 small bag:20, 1 bowl:30
+snack | Salted peanuts | peanuts, roasted peanuts | *Roasted=Peanuts, roasted and salted ; Dry roasted=Peanuts, dry roasted | 1 handful:30, 1 small bag:50
+snack | Milk chocolate | chocolate, chocolate bar, dairy milk | *=Chocolate, milk | 1 square:6, 4 squares:25, 1 standard bar:45
+snack | Dark chocolate | chocolate, plain chocolate | *=Chocolate, plain | 1 square:10, 2 squares:20, 1 standard bar:45
+snack | White chocolate | chocolate | *=Chocolate, white | 1 square:6, 4 squares:25, 1 standard bar:45
+snack | Chocolate caramel nougat bar | mars bar, chocolate bar | *=Mars bar and own brand equivalents | 1 bar:51, 1 snack size bar:33
+snack | Chocolate wafer biscuit | kitkat, wafer bar | *=Chocolate covered wafer biscuit | 1 two-finger bar:21, 1 four-finger bar:42
+snack | Caramel biscuit fingers | twix | *=Chocolate covered caramel and biscuit fingers | 1 finger:25, 1 twin bar:50
+snack | Cereal bar | granola bar, breakfast bar | *With fruit or nuts=Cereal bars, with fruit and/or nuts, no chocolate, unfortified ; With chocolate=Cereal bars, with fruit and/or nuts, with chocolate, unfortified | 1 bar:30
+snack | Flapjack | oat bar | *Plain=Flapjacks, retail ; Chocolate covered=Flapjacks, retail, chocolate covered | 1 flapjack:60
+snack | Digestive biscuit | digestives, biscuit, biscuits | *Plain=Biscuits, digestive, plain ; Chocolate=Biscuits, digestive, half coated in chocolate | 1 biscuit:15, 2 biscuits:30
+snack | Chocolate chip cookie | cookies, biscuit, biscuits | *=Biscuits, cookies, chocolate chip, standard | 1 cookie:12, 1 large cookie:50
+snack | Ginger nut biscuit | ginger nuts, biscuit | *=Biscuits, ginger nuts | 1 biscuit:10
+snack | Shortbread | biscuit | *=Shortbread | 1 finger:20
+snack | Oatcake | oatcakes | *=Oatcakes, plain, retail | 1 oatcake:10
+snack | Scone | scones | *Plain=Scones, plain, retail ; Fruit=Scones, fruit, retail | 1 scone:70
+snack | Doughnut | donut, doughnuts | *Jam=Doughnuts, with jam ; Ring, iced=Doughnuts, ring, iced | 1 doughnut:70
+snack | Muffin | chocolate muffin, blueberry muffin | *Chocolate=Muffins, American, chocolate, retail ; Not chocolate=Muffins, American, not chocolate, retail | 1 muffin:110, 1 mini muffin:30
+snack | Chocolate brownie | brownies | *=Brownies, chocolate, homemade | 1 brownie:60
+snack | Sausage roll | | *=Sausage roll, flaky pastry, ready-to-eat, retail | 1 sausage roll:100, 1 mini sausage roll:20
+snack | Ice cream | vanilla ice cream | *=Ice cream, dairy, vanilla, soft scoop | 1 scoop:60, 2 scoops:120
+snack | Jelly sweets | fruit gums, jellies, sweets, wine gums | *=Fruit gums/jellies | 1 small bag:50, 5 sweets:20
+snack | Tea | cup of tea, black tea | *With semi-skimmed milk=Tea, infusion, average, with semi-skimmed milk ; With whole milk=Tea, infusion, average, with whole milk ; Black=Tea, black, infusion, average | 1 mug:260, 1 cup:190
+snack | Coffee | cup of coffee, americano, black coffee | *With semi-skimmed milk=Coffee, infusion, average, with semi-skimmed milk ; With whole milk=Coffee, infusion, average, with whole milk ; Black=Coffee, infusion, average | 1 mug:260, 1 cup:190
+snack | Latte or cappuccino | latte, cappuccino, flat white | *=Coffee, cappuccino, latte | 1 regular:350, 1 small:240
+snack | Hot chocolate | drinking chocolate, cocoa | *With semi-skimmed milk=Drinking chocolate powder, made up with semi-skimmed milk ; With whole milk=Drinking chocolate powder, made up with whole milk | 1 mug:260
+snack | Orange juice | juice, oj | *Chilled=Orange juice, chilled ; Freshly squeezed=Orange juice, freshly squeezed | 1 small glass:150, 1 glass:200
+snack | Apple juice | juice | *=Apple juice, clear, ambient and chilled | 1 small glass:150, 1 glass:200
+snack | Smoothie | fruit smoothie | *=Smoothies | 1 small bottle:250, 1 glass:200
+snack | Cola | coke, fizzy drink, mineral | *Regular=Cola ; Diet=Cola, diet | 1 can:330, 1 bottle:500, 1 glass:250
+snack | Lemonade | fizzy drink, mineral | *=Lemonade | 1 can:330, 1 bottle:500, 1 glass:250
+snack | Energy drink | | *=Energy drink, carbonated | 1 small can:250, 1 large can:500
+snack | Squash | cordial, diluted squash, miwadi | *Diluted=Fruit juice drink/squash, diluted ; No added sugar, diluted=Fruit juice drink/squash, no sugar added, diluted | 1 glass:250
+snack | Lager | beer, pint, pint of lager | *Standard=Lager, standard ; Premium=Lager, premium ; Alcohol-free=Lager, alcohol-free | 1 pint:568, half a pint:284, 1 bottle:330, 1 can:440
+snack | Stout | guinness, pint of guinness, beer, pint | *=Stout, Guinness | 1 pint:568, half a pint:284, 1 can:440
+snack | Cider | pint of cider | *Dry=Cider, dry ; Sweet=Cider, sweet | 1 pint:568, half a pint:284, 1 bottle:500
+snack | Red wine | wine, glass of wine | *=Wine, red | 1 small glass:125, 1 medium glass:175, 1 large glass:250
+snack | White wine | wine, glass of wine | *Dry=Wine, white, dry ; Medium=Wine, white, medium ; Sparkling=Wine, white, sparkling | 1 small glass:125, 1 medium glass:175, 1 large glass:250
+snack | Spirits | vodka, gin, whiskey, whisky, rum | *=Spirits, 40% volume | 1 measure:35.5, 1 double:71
+

@@ -610,8 +610,12 @@ A.fdWrongGo = async () => {
         .trim()
         .slice(0, 500),
     });
+    // a product another person typed in is put away on this device at once; three reports hide it for everyone
+    const shared = f.src === 'UB' && f.code;
+    if (shared) sharedDrop(f.code);
     closeSheet();
-    toast('Thanks. It has been flagged for checking.');
+    toast(shared ? 'Thanks. You will not be shown it again.' : 'Thanks. It has been flagged for checking.');
+    if (shared && ADD) renderAddList();
   } catch (e) {
     go.disabled = false;
     toast('Could not send that. Check your connection.');

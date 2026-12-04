@@ -423,6 +423,7 @@ const CORE_GROUPS = [
   ['fruit', 'Fruit'],
   ['nut', 'Nuts and seeds'],
   ['oil', 'Oils and basics'],
+  ['snack', 'Snacks and drinks'],
 ];
 const coreSlug = name => norm(name).trim().replace(/ /g, '-');
 function setCore(list) {
@@ -496,6 +497,8 @@ const FORM_WORDS = {
    described meal, where the calories said choose between raw and cooked). */
 function searchCore(toks, raw, limit, opts = {}) {
   const out = [];
+  // "guinness 0.0", "coke zero": a product of its own, not the everyday stout or cola
+  if (/ (0( 0)?|zero)( |$)/.test(raw.trim())) return out;
   // an amount typed with the food ("2 eggs", "200g chicken breast") is not part of its name
   const NUMBER = /^\d+(\.\d+)?(g|kg|ml|l)?$/,
     AMOUNT = /^(\d+(\.\d+)?(g|kg|ml|l)?|g|kg|ml|grams?)$/;
@@ -956,9 +959,30 @@ const sharedRow = p => [
   p.pack_g || 0,
   p.source === 'user' ? 1 : 0,
 ];
+/* Forget a shared product on this device: its row in the copy, and the scan that was remembered. */
+function sharedDrop(barcode, by) {
+  const key = stripCode(barcode);
+  if (!key) return;
+  const seen = LS.get('ember:barcodes') || {};
+  if (seen[key]) {
+    delete seen[key];
+    LS.set('ember:barcodes', seen);
+  }
+  if (by) return void by.delete(key);
+  if (sharedRows().some(r => r[0] === key)) {
+    SHARED.rows = SHARED.rows.filter(r => r[0] !== key);
+    SHARED.L = SHARED.rows.map(r => norm(r[1] + ' ' + r[2]));
+    LS.set('ember:shared', SHARED.rows);
+  }
+}
 function sharedKeep(list) {
   const by = new Map(sharedRows().map(r => [r[0], r]));
   for (const p of list) {
+    // one that three people reported as wrong was hidden on the server: it leaves this device too
+    if (p.hidden) {
+      sharedDrop(p.barcode, by);
+      continue;
+    }
     const r = sharedRow(p);
     if (!r[0] || !r[1] || !(r[3] >= 0)) continue;
     by.delete(r[0]);
