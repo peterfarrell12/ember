@@ -6,11 +6,17 @@
      coach account        the date of birth (18 and over) and the coach terms, in place of the everyday health
                           screen: a coach is asked about their own health information only when they open their
                           own diary (consentGate)
-     about                their name and a few lines about their coaching, read as they type
-     set-up               what Ember AI drafts from those lines (task coach_setup), or Ember's starters, with the
-                          client's view of it beside; each part can be kept or left out
-     your week            the check-in's day and time, the reply promise, times for calls, ready-made rules,
-                          and a new client's first fortnight laid out from all of it
+     about                their name and one box: a few lines about their coaching, read as they type, and
+                          what they already use (files, links, a long paste), held by 08xc-context.js
+     set-up               one screen of short lines (owner's request, 4 December 2026, after "still not happy":
+                          the review and the week were two long forms). Each line says what it holds now and
+                          opens to change; a tick leaves it out. What every new client gets (welcome,
+                          consultation, check-in with its day and time, first package), then how the coach
+                          works (page, replies, calls, ready-made rules). Their own material stands wherever
+                          it had something to say (each line opens beside its original), Ember AI's draft
+                          from their lines fills the rest (task coach_setup), Ember's starters where neither
+                          gave a form. The client's phone and first fortnight are beside it and follow
+                          every change.
      first clients        bringing them over, inviting one, or looking round with the Sample clients first
 
    It lies over the coach's desk (#csRun) and sheets open above it. "Do this later" keeps data-act
@@ -20,8 +26,12 @@ const CS = {
   step: 'about',
   draft: /** @type {any} */ (null),
   ai: false,
+  from: /** @type {Record<string, string>} */ ({}), // each part: 'own' (their material), 'ai' or 'starter'
+  src: /** @type {Record<string, string>} */ ({}), // each part read from their material: which piece
+  orig: '', // the part whose original is open beside it
+  open: '', // the line of the set-up that is open to change
   keep: { page: true, welcome: true, consult: true, checkin: true, pkg: true },
-  about: /** @type {{ desc: string, size?: string, from?: string, wd?: number, tm?: string }} */ ({ desc: '' }),
+  about: /** @type {any} */ ({ desc: '' }),
   week: {
     wd: 4,
     tm: '18:00',
@@ -40,7 +50,7 @@ const CS = {
   arrived: false, // came in by the coach's own sign-up link
 };
 const CS_TERMS_V = '2026-12-03';
-const CS_ORDER = ['terms', 'about', 'setup', 'week', 'bring'];
+const CS_ORDER = ['terms', 'about', 'setup', 'bring'];
 
 /* the furthest step a coach reached, kept with the account's first-run record for the owner's pilot views */
 function csStep(/** @type {string} */ k) {
@@ -131,6 +141,10 @@ function csOpen() {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-labelledby', 'csT');
   $('#app').appendChild(el);
+  // what a coach adds in the first box is held by the context reader, which tells this screen when it changes
+  if (!CX.busy) ctxFresh();
+  CX.changed = csCtxChanged;
+  csWire(el);
   document.body.classList.add('cs-on');
   csStep('coach_account');
   csDraw();
@@ -138,6 +152,7 @@ function csOpen() {
 function csClose() {
   const el = $('#csRun');
   if (el) el.remove();
+  if (CX.changed) Object.assign(CX, { changed: null, step: 'done' }); // the desk's own sheet starts afresh
   document.body.classList.remove('cs-on');
 }
 function csDraw(/** @type {number} */ dir = 0) {
@@ -152,9 +167,7 @@ function csDraw(/** @type {number} */ dir = 0) {
         ? csAboutStep()
         : CS.step === 'setup'
           ? csSetupStep()
-          : CS.step === 'week'
-            ? csWeekStep()
-            : csBringStep();
+          : csBringStep();
   el.innerHTML = `<div class="cs-top"><div class="cs-brand">${csMark()}<span>Ember Train</span></div>
     <ol class="cs-dots" aria-label="Step ${at + 1} of ${order.length}">${order.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'on' : ''}"></li>`).join('')}</ol>
     <button class="link" data-act="coachSetupLater">Do this later</button></div>
@@ -191,21 +204,96 @@ A.csTermsGo = () => {
   csGo('about');
 };
 
-/* ---------- about your coaching ---------- */
+/* ---------- about your coaching: one box for their words, their files and their links ---------- */
+const csCanRead = () => !!AI.sample;
+const csCanLink = () => csCanRead() && Store.durable && authConfigured();
 function csAboutStep() {
-  const a = CS.about,
-    chips = (name, opts, val) =>
-      `<div class="chips" role="group" data-cs="${name}">${opts.map(([v, l]) => `<button type="button" class="chip-b" data-act="csPick" data-k="${name}" data-v="${v}" aria-pressed="${v === val}">${l}</button>`).join('')}</div>`;
-  return `<div class="cs-col"><h1 id="csT">Tell Ember about your coaching</h1>
-    <p class="cs-lead">A few lines in your own words. Ember AI drafts your page, your welcome, your forms and a first package from them, for you to check. Nothing reaches a client.</p>
+  const a = CS.about;
+  return `<div class="cs-col"><h1 id="csT">Set up your coaching in a minute</h1>
+    <p class="cs-lead">Say how you coach${csCanRead() ? ', add what you already use, or both' : ''}. Ember AI builds your page, your welcome, your forms and a first package for you to check. Nothing reaches a client.</p>
     <label class="f">Your name, as clients will see it<input class="inp" id="csName" maxlength="40" value="${esc(CS.name)}" autocomplete="name" data-on="csName"></label>
-    <label class="f">Your coaching<textarea class="inp cs-desc" id="csDesc" rows="6" maxlength="1200" data-on="csDesc" autofocus placeholder="For example: I coach busy parents online, mostly fat loss and getting stronger. About 12 clients on Trainerize, check-ins on Sunday evenings, and I reply within a day on weekdays.">${esc(a.desc)}</textarea></label>
+    <div class="cs-box" id="csBox"><textarea class="cs-desc" id="csDesc" aria-label="Your coaching" rows="5" maxlength="1200" data-on="csDesc" autofocus placeholder="For example: I coach busy parents online, mostly fat loss and getting stronger. About 12 clients on Trainerize, check-ins on Sunday evenings, and I reply within a day on weekdays.">${esc(a.desc)}</textarea>
+      <div class="cs-srcs" id="csSrcs">${csSrcsHtml()}</div>
+      ${
+        csCanRead()
+          ? `<div class="cs-box-f"><button type="button" class="btn sm ghost" data-act="csAdd" id="csAdd">${ic('upload')} Add files</button><span class="tiny muted">Your forms, welcome pack or guides: PDF, Word, Excel or photos${csCanLink() ? '. Or paste a link to a Google Sheet, Doc or Form' : ''}.</span></div>`
+          : ''
+      }</div>
     <div class="cs-read" id="csRead" aria-live="polite">${csReadLine()}</div>
-    <div class="f cs-f"><span>How many clients you coach now</span>${chips('size', COACH_SIZES, a.size)}</div>
-    <div class="f cs-f"><span>Where you coach them now</span>${chips('from', COACH_FROM, a.from)}</div>
-    <div class="cs-acts"><button class="btn ember" data-act="csDraft" id="csDraftGo">${ic('spark')} Draft my set-up</button>
+    <div class="cs-acts"><button class="btn ember" data-act="csDraft" id="csDraftGo">${ic('spark')} Build my set-up</button>
     <button class="link" data-act="csStarters">Skip this and start from Ember's starters</button></div>
-    <p class="tiny muted">When you tap Draft, these words go to Ember AI, an outside AI service in the United States. Nothing about any client is sent.</p></div>`;
+    <p class="tiny muted">When you tap Build, your words and the words of what you added go to Ember AI, an outside AI service in the United States. Bring your own templates, never a client’s filled-in copy: nothing about any client is sent, and a list of clients is set aside on this device. Ember never asks for a password to another app.</p></div>`;
+}
+/* what they added, as chips in the box; anything that cannot be read says why underneath */
+function csSrcsHtml() {
+  if (!CX.srcs.length && !CX.err) return '';
+  const off = s => s.state === 'bad' || s.state === 'people' || s.state === 'fail';
+  return `${CX.srcs
+    .map(
+      s =>
+        `<span class="cs-src ${off(s) ? 'off' : ''} ${s.state === 'read' ? 'done' : ''}">${s.state === 'now' ? `<span class="spinner sm"></span>` : ic(s.state === 'read' ? 'check' : ctxSrcIcon(s))}<b class="ell">${esc(s.name)}</b>${CS.busy ? '' : `<button type="button" class="cs-src-x" data-act="ctxDrop" data-id="${s.id}" aria-label="Remove ${esc(s.name)}">${ic('x')}</button>`}</span>`,
+    )
+    .join('')}${CX.srcs
+    .filter(off)
+    .map(
+      s =>
+        `<p class="tiny cs-src-n"><b>${esc(s.name)}:</b> ${esc(ctxSrcState(s))}${s.state === 'people' ? '. Bring your clients in with Moving to Ember, at the end of this set-up.' : ''}</p>`,
+    )
+    .join('')}${CX.err && !CX.srcs.some(s => s.state === 'fail') ? `<p class="tiny cs-src-n">${esc(CX.err)}</p>` : ''}`;
+}
+/* the context reader (08xc-context.js) calls this whenever what was added, read or ticked changes */
+function csCtxChanged() {
+  if (CS.step === 'about') {
+    const el = $('#csSrcs');
+    if (el) el.innerHTML = csSrcsHtml();
+    if (CS.busy && CX.busy && $('#csRead')) $('#csRead').innerHTML = `<span class="small muted">${esc(CX.busy)}</span>`;
+  } else if (CS.step === 'setup') {
+    const el = $('#csExtra');
+    if (el) el.outerHTML = csExtraCard();
+  }
+}
+A.csAdd = async () => {
+  const files = await mvPickMany(
+    'application/pdf,.pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,text/plain,image/jpeg,image/png,image/webp',
+  );
+  if (files.length) ctxAddFiles(files);
+};
+/* files dropped anywhere on the step; a link or a long document pasted into the box becomes something added,
+   so the box keeps only the coach's own few lines */
+function csWire(/** @type {HTMLElement} */ el) {
+  const on = () => CS.step === 'about' && csCanRead() && !CS.busy,
+    over = (/** @type {boolean} */ y) => $('#csBox') && $('#csBox').classList.toggle('over', y);
+  el.addEventListener('dragover', e => {
+    if (!on()) return;
+    e.preventDefault();
+    over(true);
+  });
+  el.addEventListener('dragleave', () => over(false));
+  el.addEventListener('drop', e => {
+    if (!on()) return;
+    e.preventDefault();
+    over(false);
+    ctxAddFiles([...((e.dataTransfer && e.dataTransfer.files) || [])]);
+  });
+  el.addEventListener('paste', e => {
+    const t = /** @type {HTMLElement} */ (e.target);
+    if (!on() || !t || t.id !== 'csDesc') return;
+    const files = [...((e.clipboardData && e.clipboardData.files) || [])],
+      text = ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').trim();
+    if (files.length) {
+      e.preventDefault();
+      return void ctxAddFiles(files);
+    }
+    const links = csCanLink() && /^(https?:\/\/\S+\s*)+$/i.test(text) ? ctxLinks(text) : [];
+    if (links.length) {
+      e.preventDefault();
+      return void ctxAddLinks(links);
+    }
+    if (pastedDoc(text)) {
+      e.preventDefault();
+      ctxAddText(text);
+    }
+  });
 }
 /* what was read from their words so far, said back to them */
 function csReadLine() {
@@ -227,28 +315,22 @@ function csReadLine() {
 I.csName = el => (CS.name = el.value);
 I.csDesc = el => {
   CS.about.desc = el.value;
-  // what their words say plainly fills a choice they have not made themselves
+  // how many clients, where from and the check-in day are read from their words, and said back
   const r = readAbout(el.value),
     a = CS.about;
-  for (const k of /** @type {const} */ (['from', 'size'])) if (r[k] && !a['_' + k]) a[k] = r[k];
+  if (r.from) a.from = r.from;
+  if (r.size) a.size = r.size;
   if (Number.isInteger(r.wd)) {
     a.wd = r.wd;
     if (r.tm) a.tm = r.tm;
   }
-  for (const k of ['size', 'from'])
-    $$(`[data-cs="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === a[k])));
-  $('#csRead').innerHTML = csReadLine();
-};
-A.csPick = ({ k, v }) => {
-  CS.about[k] = CS.about[k] === v ? '' : v;
-  CS.about['_' + k] = 1; // their own choice: their words no longer change it
-  $$(`[data-cs="${k}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === CS.about[k])));
-  $('#csRead').innerHTML = csReadLine();
+  if (!CS.busy) $('#csRead').innerHTML = csReadLine();
 };
 function csAboutKeep() {
   const n = ($('#csName') ? $('#csName').value : CS.name).trim();
   if (!n) {
     toast('Add the name your clients will see.');
+    if ($('#csName')) $('#csName').focus();
     return false;
   }
   CS.name = n;
@@ -274,139 +356,379 @@ function csStarterDraft() {
   };
 }
 A.csStarters = () => {
-  if (!csAboutKeep()) return;
+  if (CS.busy || !csAboutKeep()) return;
   CS.draft = csStarterDraft();
   CS.ai = false;
+  CS.from = { welcome: 'starter', consult: 'starter', checkin: 'starter' };
+  CS.src = {};
+  CS.open = '';
   CS.keep = { page: false, welcome: true, consult: true, checkin: true, pkg: false };
   csGo('setup');
 };
-A.csDraft = async () => {
-  if (!csAboutKeep()) return;
-  if (CS.about.desc.trim().length < 20) return toast('A few more words, so Ember AI has something to work from.');
-  if (!AI.sample) return A.csStarters();
-  const go = $('#csDraftGo');
-  go.disabled = true;
-  go.innerHTML = `<span class="spinner sm"></span> Drafting your set-up`;
-  $('#csRead').innerHTML =
-    `<ol class="cs-making">${['Your page', 'Your welcome', 'Your consultation form', 'Your weekly check-in', 'A first package'].map((t, i) => `<li style="animation-delay:${i * 0.9}s">${esc(t)}</li>`).join('')}</ol>`;
-  let got = null;
-  try {
-    const raw = await AI.sample.json(
-      [
-        'coach_setup',
-        {
-          about: CS.about.desc.slice(0, 1200),
-          name: CS.name,
-          size: CS.about.size || 'not said',
-          from: CS.about.from || 'not said',
-          habits: HABIT_LIB.map(h => h.n).join(' | '),
-        },
-      ],
-      { cache: false },
-    );
-    got = coachSetupCheck(raw);
-    if (got && got.pkg) {
-      // the app keeps only habits that are in Ember's own library, word for word
-      const names = new Set(HABIT_LIB.map(h => h.n));
-      got.pkg.habits = got.pkg.habits.filter(h => names.has(h));
-      if (!got.pkg.lessons.length && !got.pkg.habits.length) got.pkg = null;
-    }
-    if (!got) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
-  } catch (e) {
-    if ($('#csDraftGo')) {
-      go.disabled = false;
-      go.innerHTML = `${ic('spark')} Draft my set-up`;
-      $('#csRead').innerHTML = csReadLine();
-    }
-    if (e && (e.code === 'ai_declined' || e.code === 'ai_off'))
-      return toast('No problem. Start from Ember’s starters, or switch Ember AI on under You.');
-    return toast(aiError(e));
+/* Ember AI's draft from the coach's words alone (task coach_setup), checked again here */
+async function csAskSetup(/** @type {string} */ words) {
+  const raw = await AI.sample.json(
+    [
+      'coach_setup',
+      {
+        about: words.slice(0, 1200),
+        name: CS.name,
+        size: CS.about.size || 'not said',
+        from: CS.about.from || 'not said',
+        habits: HABIT_LIB.map(h => h.n).join(' | '),
+      },
+    ],
+    { cache: false },
+  );
+  const got = coachSetupCheck(raw);
+  if (got && got.pkg) {
+    // the app keeps only habits that are in Ember's own library, word for word
+    const names = new Set(HABIT_LIB.map(h => h.n));
+    got.pkg.habits = got.pkg.habits.filter(h => names.has(h));
+    if (!got.pkg.lessons.length && !got.pkg.habits.length) got.pkg = null;
   }
-  CS.draft = got;
-  CS.ai = true;
-  CS.keep = { page: true, welcome: true, consult: !!got.consult, checkin: !!got.checkin, pkg: !!got.pkg };
-  if (!CS.about._size && got.size) CS.about.size = got.size;
-  if (!CS.about._from && got.from) CS.about.from = got.from;
-  if (got.ck && !Number.isInteger(CS.about.wd)) Object.assign(CS.week, { wd: got.ck.wd, tm: got.ck.tm });
-  if (got.hours) CS.week.hours = got.hours;
+  if (!got) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
+  return got;
+}
+/* the pieces of a coach's own material that take a place in the set-up, and the ones kept beside it */
+const CS_CORE = ['consult', 'checkin', 'welcome', 'about'];
+const CS_NOTED = ['screening', 'people', 'programme', 'recipes'];
+const csOwnPiece = (/** @type {string} */ part) => CX.pieces.find(p => p.id === CS.src[part]);
+const csExtras = () => CX.pieces.filter(p => !CS_CORE.includes(p.kind) && !CS_NOTED.includes(p.kind));
+const csHasOwn = () => Object.values(CS.from).some(v => v === 'own' || v === 'mix');
+A.csDraft = async () => {
+  if (CS.busy || !csAboutKeep()) return;
+  // a link typed among their words is read as a link, and is not part of the description
+  let words = CS.about.desc.trim();
+  if (csCanLink()) {
+    const typed = words.match(/https?:\/\/\S+/gi) || [];
+    if (typed.length) {
+      ctxAddLinks(ctxLinks(typed.join(' ')));
+      words = words
+        .replace(/https?:\/\/\S+/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+  }
+  const toRead = csCanRead() && CX.srcs.some(s => ['new', 'fail', 'read'].includes(s.state));
+  if (!toRead && words.length < 20)
+    return toast(
+      csCanRead()
+        ? 'Say a little about your coaching, or add a file, so Ember AI has something to work from.'
+        : 'A few more words, so Ember AI has something to work from.',
+    );
+  if (!AI.sample) return A.csStarters();
+  const go = $('#csDraftGo'),
+    idle = () => {
+      CS.busy = false;
+      if (!$('#csDraftGo')) return;
+      go.disabled = false;
+      go.innerHTML = `${ic('spark')} Build my set-up`;
+      $('#csRead').innerHTML = csReadLine();
+      csCtxChanged();
+    };
+  CS.busy = true;
+  go.disabled = true;
+  go.innerHTML = `<span class="spinner sm"></span> Building your set-up`;
+  csCtxChanged();
+  let ai = null;
+  if (words.length >= 20) {
+    $('#csRead').innerHTML =
+      `<ol class="cs-making">${['Your page', 'Your welcome', 'Your consultation form', 'Your weekly check-in', 'A first package'].map((t, i) => `<li style="animation-delay:${i * 0.9}s">${esc(t)}</li>`).join('')}</ol>`;
+    try {
+      ai = await csAskSetup(words);
+    } catch (e) {
+      idle();
+      if (e && (e.code === 'ai_declined' || e.code === 'ai_off'))
+        return toast('No problem. Start from Ember’s starters, or switch Ember AI on under You.');
+      return toast(aiError(e));
+    }
+  }
+  if (toRead) await ctxReadAll();
+  if (!ai && !CX.pieces.some(p => !CS_NOTED.includes(p.kind))) {
+    const why = CX.err;
+    idle();
+    return toast(why || 'Nothing Ember can use was found in that. Add the form or guide itself, or say how you coach.');
+  }
+  CS.busy = false;
+  csMerge(ai);
   csGo('setup');
 };
+/* One set-up from both: the coach's own material stands wherever it has something to say, Ember AI's draft
+   fills what it does not, and Ember's starter stands in for a form neither gave. CS.from says which. */
+function csMerge(/** @type {any} */ ai) {
+  const d = { ...csStarterDraft(), ...(ai || {}) },
+    first = (/** @type {string} */ k) => CX.pieces.find(p => p.kind === k);
+  CS.from = {};
+  CS.src = {};
+  CS.orig = '';
+  CS.open = '';
+  for (const kind of ['consult', 'checkin']) {
+    const p = first(kind);
+    if (p) {
+      d[kind] = { title: p.title, qs: p.qs };
+      CS.src[kind] = p.id;
+    }
+    CS.from[kind] = p ? 'own' : d[kind] ? 'ai' : 'starter';
+  }
+  const w = first('welcome');
+  if (w) {
+    d.welcome = String(w.text).slice(0, 600);
+    CS.src.welcome = w.id;
+  }
+  CS.from.welcome = w ? 'own' : ai ? 'ai' : 'starter';
+  const ab = first('about'),
+    pg = d.page || { about: '', offers: '', how: '' };
+  if (ab) {
+    d.page = { about: ab.about || pg.about, offers: ab.offers || pg.offers, how: ab.how || pg.how };
+    CS.src.page = ab.id;
+  }
+  const hasPage = !!(d.page && (d.page.about || d.page.offers || d.page.how));
+  // a page partly theirs says so: Ember AI's words are never passed off as the coach's own
+  const filled = ab && ['about', 'offers', 'how'].some(f => !ab[f] && pg[f]);
+  if (hasPage) CS.from.page = ab ? (filled ? 'mix' : 'own') : 'ai';
+  if (d.pkg) CS.from.pkg = 'ai';
+  CS.draft = d;
+  CS.ai = !!ai;
+  // a form nobody gave falls back to Ember's starter: a new client is never left with no form
+  CS.keep = { page: hasPage, welcome: true, consult: true, checkin: true, pkg: !!d.pkg };
+  if (ai) {
+    if (!CS.about.size && ai.size) CS.about.size = ai.size;
+    if (!CS.about.from && ai.from) CS.about.from = ai.from;
+    if (ai.ck && !Number.isInteger(CS.about.wd)) Object.assign(CS.week, { wd: ai.ck.wd, tm: ai.ck.tm });
+    if (ai.hours) CS.week.hours = ai.hours;
+  }
+}
 
-/* ---------- the set-up, drafted, with what a client sees beside it ---------- */
+/* ---------- the set-up, with what a client sees beside it ---------- */
+const CS_FROM_T = {
+  own: 'From your material',
+  mix: 'Yours, with gaps drafted by Ember AI',
+  ai: 'Drafted by Ember AI',
+  starter: 'Ember’s starter',
+};
 function csSetupStep() {
   const d = CS.draft || csStarterDraft(),
     k = CS.keep,
-    keep = (id, on) =>
-      `<button class="chk cs-keep" data-act="csKeep" data-k="${id}" aria-pressed="${on}"><span class="tb"></span><span>Keep</span></button>`,
-    qList = f =>
-      `<ol class="cs-qs">${f.qs
-        .slice(0, 5)
-        .map(q => `<li>${esc(q.t)}</li>`)
-        .join('')}${f.qs.length > 5 ? `<li class="muted">and ${f.qs.length - 5} more</li>` : ''}</ol>`,
-    part = (id, title, inner, sub = '') =>
-      `<section class="card stack cs-part ${k[id] ? '' : 'off'}" id="csP-${id}"><div class="between"><div><h2>${title}</h2>${sub ? `<p class="tiny muted">${sub}</p>` : ''}</div>${keep(id, k[id])}</div><div class="cs-in">${inner}</div></section>`;
+    w = CS.week,
+    own = csHasOwn(),
+    qList = f => `<ol class="cs-qs">${f.qs.map(q => `<li>${esc(q.t)}</li>`).join('')}</ol>`,
+    // beside a part that came from the coach's own material: where it came from, and the original to check
+    mark = id =>
+      own && CS.from[id]
+        ? `<span class="pill ${CS.from[id] === 'own' || CS.from[id] === 'mix' ? 'gold' : ''}">${CS_FROM_T[CS.from[id]]}</span>`
+        : '',
+    orig = id => {
+      const p = csOwnPiece(id);
+      if (!p) return '';
+      const open = CS.orig === id;
+      return `<button class="link cs-orig-b" data-act="csOrig" data-k="${id}" aria-expanded="${open}">${open ? 'Close your original' : 'See your original'}</button>${open ? `<div class="cx-look"><div class="cx-mine"><div class="tiny muted">What Ember AI read</div>${ctxPieceBody(p)}</div>${ctxOrigHtml(p)}</div>` : ''}`;
+    },
+    chk = (id, on, label, act = 'csTick') =>
+      `<button class="chk" id="${id}" data-act="${act}" data-k="${id}" aria-pressed="${on}"><span class="tb"></span><span>${label}</span></button>`,
+    days = (name, sel, multi) =>
+      `<div class="cs-days" role="group" aria-label="${multi ? 'Days' : 'Check-in day'}">${WEEKDAYS.map((x, i) => `<button type="button" data-act="csDay" data-k="${name}" data-v="${i}" aria-pressed="${multi ? sel.includes(i) : sel === i}" aria-label="${x}">${x.slice(0, 3)}</button>`).join('')}</div>`,
+    // one line each: what it is and what it says now. A tap opens it to change; the tick leaves it out.
+    row = (id, icon, title, inner, can = false) => {
+      const open = CS.open === id;
+      return `<section class="cs-row cs-part ${open ? 'open' : ''} ${can && !k[id] ? 'off' : ''}" id="csP-${id}"><div class="cs-row-h"><button class="cs-row-b" data-act="csRow" data-k="${id}" aria-expanded="${open}"><span class="cs-row-i">${ic(icon)}</span><span class="grow"><span class="cs-row-t"><b>${title}</b>${mark(id)}</span><small id="csS-${id}">${esc(csSum(id))}</small></span><span class="cs-row-c">${ic('chev-r')}</span></button>${can ? `<button class="chk cs-keep" data-act="csKeep" data-k="${id}" aria-pressed="${k[id]}" aria-label="Keep ${title}"><span class="tb"></span></button>` : ''}</div><div class="cs-in stack">${inner}${orig(id)}</div></section>`;
+    };
   const page = d.page || { about: '', offers: '', how: '' };
   const hasPage = !!(page.about || page.offers || page.how);
-  const parts = [
-    !hasPage
-      ? ''
-      : part(
-          'page',
-          'Your page',
-          `<label class="f">About you<textarea class="inp" id="csAbout" rows="3" maxlength="600">${esc(page.about)}</textarea></label>
-      <label class="f">What you offer<textarea class="inp" id="csOffers" rows="3" maxlength="600">${esc(page.offers)}</textarea></label>
-      <label class="f">How we work together<textarea class="inp" id="csHow" rows="3" maxlength="800">${esc(page.how)}</textarea></label>`,
-          'People reach it from your link and apply. Add your photo and colour later.',
-        ),
-    part(
+  const client = [
+    row(
       'welcome',
-      'Your welcome',
-      `<textarea class="inp" id="csHello" rows="3" maxlength="600" data-on="csHello" aria-label="Your welcome">${esc(d.welcome || '')}</textarea>`,
-      'In your conversation with each new client, the day they accept.',
+      'chat',
+      'Welcome message',
+      `<textarea class="inp" id="csHello" rows="4" maxlength="600" data-on="csHello" aria-label="Your welcome">${esc(d.welcome || '')}</textarea><p class="tiny muted">In your conversation with each new client, the day they accept.</p>`,
+      true,
     ),
-    part(
+    row(
       'consult',
-      d.consult ? esc(d.consult.title) : 'Consultation form',
+      'edit',
+      'Consultation form',
       d.consult
         ? qList(d.consult)
         : `<p class="small muted">Ember’s starter consultation form. Write your own under Forms whenever you like.</p>`,
-      'Sent once, when they first join.',
+      true,
     ),
-    part(
+    row(
       'checkin',
-      d.checkin ? esc(d.checkin.title) : 'Weekly check-in',
-      d.checkin
-        ? qList(d.checkin)
-        : `<p class="small muted">Ember’s starter check-in. Their figures for the week come with every answer.</p>`,
-      'You choose the day and time next.',
+      'check',
+      'Weekly check-in',
+      `${
+        d.checkin
+          ? qList(d.checkin)
+          : `<p class="small muted">Ember’s starter check-in. Their figures for the week come with every answer.</p>`
+      }<div class="f cs-f"><span>The day and time it is due</span>${days('wd', w.wd, false)}</div>
+      <label class="f">At<input class="inp" type="time" id="csTm" value="${w.tm}" data-on="csWk"></label>
+      ${chk('auto', w.auto, 'Send it for me, in my words, at that time where they are')}
+      ${chk('late', w.late, 'Remind them once if it is not in after a day')}`,
+      true,
+    ),
+    d.pkg
+      ? row(
+          'pkg',
+          'flag',
+          'First package',
+          `${d.pkg.about ? `<p class="small">${esc(d.pkg.about)}</p>` : ''}<ol class="cs-qs">${d.pkg.lessons.map((l, i) => `<li><b>Week ${i + 1}:</b> ${esc(l.t)}</li>`).join('')}${d.pkg.habits.map(h => `<li><b>Habit:</b> ${esc(h)}</li>`).join('')}</ol><p class="tiny muted">It starts for each new client the day they join. Change it under Packages.</p>`,
+          true,
+        )
+      : '',
+  ];
+  const yours = [
+    hasPage
+      ? row(
+          'page',
+          'user',
+          'Your page',
+          `<label class="f">About you<textarea class="inp" id="csAbout" rows="3" maxlength="600">${esc(page.about)}</textarea></label>
+      <label class="f">What you offer<textarea class="inp" id="csOffers" rows="3" maxlength="600">${esc(page.offers)}</textarea></label>
+      <label class="f">How we work together<textarea class="inp" id="csHow" rows="3" maxlength="800">${esc(page.how)}</textarea></label><p class="tiny muted">People reach it from your link and apply. Add your photo and colour later.</p>`,
+          true,
+        )
+      : '',
+    row(
+      'hours',
+      'clock',
+      'When you reply',
+      `<label class="f">When clients can expect to hear from you<input class="inp" id="csHours" maxlength="100" value="${esc(w.hours)}" placeholder="I reply within a day, Monday to Friday." data-on="csWk"></label>`,
+    ),
+    row(
+      'call',
+      'cal',
+      'Calls clients can book',
+      `${chk('call', w.call, 'Put up times clients can book')}
+      <div class="stack ${w.call ? '' : 'hide'}" id="csCall">${days('days', w.days, true)}
+      <div class="grid3"><label class="f">From<input class="inp" type="time" id="csFrom" value="${w.from}" data-on="csWk"></label><label class="f">To<input class="inp" type="time" id="csTo" value="${w.to}" data-on="csWk"></label><label class="f">Each<select class="inp" id="csMins" data-on="csWk">${[15, 20, 30, 45, 60].map(m => `<option value="${m}" ${m === w.mins ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div>
+      <p class="tiny muted" id="csCallN">${csCallWords()}</p></div>`,
+    ),
+    row(
+      'sets',
+      'bolt',
+      'Ready-made rules',
+      `<p class="tiny muted">Your own words at the right moment. Each waits in To do for you to send until you say otherwise.</p>
+      ${Object.entries(AUTO_SETS)
+        .map(([id, s]) =>
+          chk(
+            'set-' + id,
+            !!w.sets[id],
+            `<b>${esc(s.name)}</b><small class="muted" style="display:block;font-weight:400">${esc(s.about)}</small>`,
+          ),
+        )
+        .join('')}`,
     ),
   ];
-  if (d.pkg)
-    parts.push(
-      part(
-        'pkg',
-        esc(d.pkg.title),
-        `${d.pkg.about ? `<p class="small">${esc(d.pkg.about)}</p>` : ''}<ol class="cs-qs">${d.pkg.lessons.map((l, i) => `<li><b>Week ${i + 1}:</b> ${esc(l.t)}</li>`).join('')}${d.pkg.habits.map(h => `<li><b>Habit:</b> ${esc(h)}</li>`).join('')}</ol>`,
-        'A first package. It starts for each new client the day they join; change it under Packages.',
-      ),
-    );
-  return `<div class="cs-split"><div class="cs-col"><div class="row" style="gap:8px;flex-wrap:wrap"><h1 id="csT">Your set-up</h1>${CS.ai ? `<span class="pill gold">Drafted by Ember AI</span>` : `<span class="pill">Ember's starters</span>`}</div>
-    <p class="cs-lead">${CS.ai ? 'Check each part. Change the words, or leave a part out. Nothing goes to anyone yet.' : 'Ember’s starters, ready for your first client. Change any of it later.'}</p>
-    ${parts.join('')}
-    <div class="cs-acts"><button class="btn ember" data-act="csSetupNext">Next: your week</button><button class="link" data-act="csBack">Back</button></div></div>
-    <aside class="cs-side" aria-label="What a new client sees">${csPhone()}</aside></div>`;
+  const first = (CS.name || '').split(/\s+/)[0];
+  return `<div class="cs-split cs-ready"><div class="cs-col"><div class="row" style="gap:8px;flex-wrap:wrap"><h1 id="csT">${first ? esc(first) + ', your' : 'Your'} coaching is ready to check</h1></div>
+    <p class="cs-lead">${own ? `<span class="pill gold">From your own material</span> ` : CS.ai ? `<span class="pill gold">Drafted by Ember AI</span> ` : `<span class="pill">Ember's starters</span> `}${own ? (CS.ai ? 'Your own words wherever you gave them, and Ember AI’s draft for the rest.' : 'Read by Ember AI from what you added, in your own words.') + ' Open a line to check it against your original.' : CS.ai ? 'Open any line to change it, or untick it to leave it out.' : 'Ready for your first client. Open any line to change it.'} Nothing goes to anyone yet.</p>
+    <div class="grp">What every new client gets</div><div class="card cs-rows">${client.join('')}</div>
+    <div class="grp">How you work</div><div class="card cs-rows">${yours.join('')}</div>
+    ${csExtraCard()}
+    <div class="cs-acts"><button class="btn ember" data-act="csSetupNext">Looks good. Next: your first clients</button><button class="link" data-act="csBack">Back</button></div></div>
+    <aside class="cs-side" aria-label="What a new client sees"><div id="csPhoneW">${csPhone()}</div><div id="csFort">${csFortnight()}</div></aside></div>`;
 }
+/* a line's summary: what it says now, in a few words */
+function csSum(/** @type {string} */ id) {
+  const d = CS.draft || csStarterDraft(),
+    w = CS.week,
+    cut = (/** @type {string} */ t) => {
+      const s = String(t || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return s.length > 90 ? s.slice(0, 88).trimEnd() + '…' : s;
+    },
+    qs = f => `${f.title} · ${f.qs.length} question${f.qs.length === 1 ? '' : 's'}`;
+  if (id === 'welcome')
+    return cut($('#csHello') ? $('#csHello').value : d.welcome) || 'Nothing written: no message is sent';
+  if (id === 'consult') return (d.consult ? qs(d.consult) : 'Ember’s starter form') + ' · sent once, when they join';
+  if (id === 'checkin')
+    return `${d.checkin ? qs(d.checkin) : 'Ember’s starter form'} · ${WEEKDAYS[w.wd]}s at ${w.tm}${w.auto ? ', sent for you' : ''}`;
+  if (id === 'pkg')
+    return d.pkg
+      ? `${d.pkg.title} · ${[d.pkg.lessons.length && d.pkg.lessons.length + ' lesson' + (d.pkg.lessons.length === 1 ? '' : 's'), d.pkg.habits.length && d.pkg.habits.length + ' habit' + (d.pkg.habits.length === 1 ? '' : 's')].filter(Boolean).join(', ')}`
+      : '';
+  if (id === 'page')
+    return cut($('#csAbout') ? $('#csAbout').value : (d.page || {}).about) || 'What people read before they apply';
+  if (id === 'hours') return cut(w.hours) || 'Not said yet';
+  if (id === 'call')
+    return w.call && w.days.length
+      ? `${w.days.map(i => WEEKDAYS[i].slice(0, 3)).join(', ')}, ${w.from} to ${w.to}`
+      : 'Off for now';
+  const on = Object.keys(w.sets).filter(s => w.sets[s] && AUTO_SETS[s]);
+  return on.length ? on.map(s => AUTO_SETS[s].name).join(', ') : 'None for now';
+}
+/* after any change: every line's summary, the client's phone and their first fortnight */
+function csFresh() {
+  for (const el of $$('#csBody [id^="csS-"]')) el.textContent = csSum(el.id.slice(4));
+  const p = $('#csPhoneW');
+  if (p) p.innerHTML = csPhone();
+  const f = $('#csFort');
+  if (f) f.innerHTML = csFortnight();
+  const n = $('#csCallN');
+  if (n) n.textContent = csCallWords();
+}
+/* open one line to change it; opening another closes the first */
+A.csRow = ({ k }) => {
+  CS.open = CS.open === k ? '' : k;
+  for (const el of $$('#csBody .cs-row')) {
+    const on = el.id === 'csP-' + CS.open;
+    el.classList.toggle('open', on);
+    $('.cs-row-b', el).setAttribute('aria-expanded', String(on));
+  }
+  csFresh();
+};
+/* everything else that was in the coach's material: kept for the Forms page, the Library and Your habits when
+   ticked, and what Ember does not bring in said plainly */
+function csExtraCard() {
+  const ex = csExtras(),
+    noted = CX.pieces.filter(p => CS_NOTED.includes(p.kind)),
+    people = CX.srcs.filter(s => s.state === 'people');
+  if (!ex.length && !noted.length && !people.length && !CX.missed.length) return '<div id="csExtra" hidden></div>';
+  const row = p => {
+    const open = CX.open === p.id,
+      body = ctxPieceBody(p);
+    return `<div class="cx-piece ${CX.keep.has(p.id) ? '' : 'off'}" id="cx-${p.id}"><div class="cx-ph"><button class="chk" data-act="ctxKeep" data-id="${p.id}" aria-pressed="${CX.keep.has(p.id)}" aria-label="Keep ${esc(p.title || p.name || CTX_KIND_T[p.kind])}"><span class="tb"></span></button><span class="grow"><b>${esc(p.kind === 'habit' ? p.name : p.title || CTX_KIND_T[p.kind])}</b> <span class="pill">${CTX_KIND_T[p.kind]}</span><small>${esc(ctxPieceSub(p))}</small></span>${body ? `<button class="link" data-act="ctxLook" data-id="${p.id}" aria-expanded="${open}">${open ? 'Close' : 'Look'}</button>` : ''}</div>${open && body ? `<div class="cx-look"><div class="cx-mine"><div class="tiny muted">What Ember AI read</div>${body}</div>${ctxOrigHtml(p)}</div>` : ''}</div>`;
+  };
+  const note = (icon, t, s) =>
+    `<div class="cx-src off">${ic(icon)}<span class="grow"><b>${esc(t)}</b><small>${esc(s)}</small></span></div>`;
+  return `<section class="card stack cs-part" id="csExtra"><div><h2>Also in your material</h2><p class="tiny muted">${ex.length ? 'Kept as your own when ticked: forms on your Forms page, guides, checklists and links in your Library, habits under Your habits. None of it is sent to a client.' : 'What Ember does not bring in by itself.'}</p></div>
+    ${ex.length ? `<div class="stack cx-list">${ex.map(row).join('')}</div>` : ''}
+    ${
+      noted.length || people.length
+        ? `<div class="stack cx-list">${noted
+            .map(p =>
+              note(
+                p.kind === 'programme' ? 'dumbbell' : 'label',
+                p.title || CTX_KIND_T[p.kind],
+                p.kind === 'programme' || p.kind === 'recipes'
+                  ? ctxPieceSub(p) + ' Offered when you finish here.'
+                  : ctxPieceSub(p),
+              ),
+            )
+            .join(
+              '',
+            )}${people.map(s => note('users', s.name, 'A list of people: not sent to Ember AI. Bring them in with Moving to Ember, on the last step.')).join('')}</div>`
+        : ''
+    }
+    ${CX.missed.length ? `<p class="tiny muted">Left out because it fits nothing above: ${esc(CX.missed.join('; '))}.</p>` : ''}</section>`;
+}
+A.csOrig = ({ k }) => {
+  csSetupKeep();
+  CS.orig = CS.orig === k ? '' : k;
+  const y = $('#csRun').scrollTop;
+  csDraw();
+  $('#csRun').scrollTop = y;
+};
 I.csHello = el => {
   if (CS.draft) CS.draft.welcome = el.value;
-  const b = $('#csPhBubble');
-  if (b) b.textContent = el.value || '';
+  csFresh();
 };
 A.csKeep = ({ k }, el) => {
   CS.keep[k] = !CS.keep[k];
   el.setAttribute('aria-pressed', String(CS.keep[k]));
   $('#csP-' + k).classList.toggle('off', !CS.keep[k]);
-  const side = $('.cs-side');
-  if (side) side.innerHTML = csPhone();
+  csFresh();
 };
 function csSetupKeep() {
   const d = CS.draft || (CS.draft = csStarterDraft());
@@ -417,7 +739,8 @@ function csSetupKeep() {
 A.csSetupNext = () => {
   csSetupKeep();
   csStep('coach_setup');
-  csGo('week');
+  csStep('coach_week');
+  csGo('bring');
 };
 /* a new client's phone, as what was kept here will reach it */
 function csPhone() {
@@ -436,37 +759,7 @@ function csPhone() {
     <p class="tiny muted">They see this once they accept your invitation and choose what to share with you.</p>`;
 }
 
-/* ---------- how the week runs ---------- */
-function csWeekStep() {
-  const w = CS.week,
-    chk = (id, on, label, act = 'csTick') =>
-      `<button class="chk" id="${id}" data-act="${act}" data-k="${id}" aria-pressed="${on}"><span class="tb"></span><span>${label}</span></button>`,
-    days = (name, sel, multi) =>
-      `<div class="cs-days" role="group" aria-label="${multi ? 'Days' : 'Check-in day'}">${WEEKDAYS.map((d, i) => `<button type="button" data-act="csDay" data-k="${name}" data-v="${i}" aria-pressed="${multi ? sel.includes(i) : sel === i}" aria-label="${d}">${d.slice(0, 3)}</button>`).join('')}</div>`;
-  return `<div class="cs-split"><div class="cs-col"><h1 id="csT">How your week runs</h1>
-    <p class="cs-lead">Set it once. Each new client gets it from the day they join, and you can change any of it for one client.</p>
-    <section class="card stack"><h2>Check-ins</h2>${days('wd', w.wd, false)}
-      <label class="f">At<input class="inp" type="time" id="csTm" value="${w.tm}" data-on="csWk"></label>
-      ${chk('auto', w.auto, 'Send it for me, in my words, at that time where they are')}
-      ${chk('late', w.late, 'Remind them once if it is not in after a day')}</section>
-    <section class="card stack"><h2>Replies</h2><label class="f">When clients can expect to hear from you<input class="inp" id="csHours" maxlength="100" value="${esc(w.hours)}" placeholder="I reply within a day, Monday to Friday." data-on="csWk"></label></section>
-    <section class="card stack"><h2>Calls</h2>${chk('call', w.call, 'Put up times clients can book')}
-      <div class="stack ${w.call ? '' : 'hide'}" id="csCall">${days('days', w.days, true)}
-      <div class="grid3"><label class="f">From<input class="inp" type="time" id="csFrom" value="${w.from}" data-on="csWk"></label><label class="f">To<input class="inp" type="time" id="csTo" value="${w.to}" data-on="csWk"></label><label class="f">Each<select class="inp" id="csMins" data-on="csWk">${[15, 20, 30, 45, 60].map(m => `<option value="${m}" ${m === w.mins ? 'selected' : ''}>${m} min</option>`).join('')}</select></label></div>
-      <p class="tiny muted" id="csCallN">${csCallWords()}</p></div></section>
-    <section class="card stack"><h2>Ready-made rules</h2><p class="tiny muted">Your own words at the right moment. Each waits in To do for you to send until you say otherwise.</p>
-      ${Object.entries(AUTO_SETS)
-        .map(([id, s]) =>
-          chk(
-            'set-' + id,
-            !!w.sets[id],
-            `<b>${esc(s.name)}</b><small class="muted" style="display:block;font-weight:400">${esc(s.about)}</small>`,
-          ),
-        )
-        .join('')}</section>
-    <div class="cs-acts"><button class="btn ember" data-act="csWeekNext">Next: your first clients</button><button class="link" data-act="csBack">Back</button></div></div>
-    <aside class="cs-side" aria-label="A new client's first fortnight" id="csFort">${csFortnight()}</aside></div>`;
-}
+/* ---------- how the week runs: lines of the same screen ---------- */
 const csCallWords = () => {
   const w = CS.week,
     n = slotPattern({ days: w.days, from: w.from, to: w.to, mins: w.mins, weeks: 4 }, today()).length;
@@ -494,12 +787,7 @@ function csFortnight() {
     .map(x => `<li><span class="tiny muted">${day(x.d)}</span><b>${esc(x.t)}</b></li>`)
     .join('')}</ol>${list.length ? '' : '<p class="small muted">Nothing is set for new clients yet.</p>'}`;
 }
-const csWeekRedraw = () => {
-  const f = $('#csFort');
-  if (f) f.innerHTML = csFortnight();
-  const n = $('#csCallN');
-  if (n) n.textContent = csCallWords();
-};
+const csWeekRedraw = () => csFresh();
 I.csWk = () => {
   const w = CS.week,
     t = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -530,10 +818,6 @@ A.csTick = ({ k }, el) => {
   else w[k] = on;
   if (k === 'call') $('#csCall').classList.toggle('hide', !on);
   csWeekRedraw();
-};
-A.csWeekNext = () => {
-  csStep('coach_week');
-  csGo('bring');
 };
 
 /* ---------- first clients ---------- */
@@ -587,12 +871,48 @@ A.csFinish = async ({ then }) => {
   }
   csClose();
   render();
+  const rest = ctxHandOffList();
   if (fails.length) toast('Saved, except ' + fails.join(' and ') + '. Try again from Get set up.');
+  else if (rest.length)
+    toast(
+      `Your coaching is set up. ${rest.length === 1 ? (rest[0].kind === 'programme' ? 'A programme was' : 'Recipes were') : 'A programme and recipes were'} also in your material.`,
+      'good',
+      { label: 'Read', act: 'ctxRest' },
+    );
   else toast('Your coaching is set up.', 'good');
   if (then === 'bring') A.mvOpen();
   else if (then === 'invite') A.cgInvite();
   else if (then === 'look') A.csLook();
 };
+/* a coach's page saved from words (the set-up, or their own material): at an address made from their name,
+   keeping whatever the page already has that these words do not replace */
+async function csSavePage(api, name, page) {
+  const cur = CG.page || {},
+    base = cur.slug || slugFrom(name) || 'coach';
+  let ok = false;
+  for (let i = 0; i < 5 && !ok; i++) {
+    const slug = i ? (base.slice(0, 26) + '-' + (i + 1)).replace(/--+/g, '-') : base;
+    if (!slugOk(slug)) continue;
+    try {
+      await api.savePage({
+        name: name || cur.name,
+        slug,
+        about: page.about || cur.about || '',
+        offers: page.offers || cur.offers || '',
+        how: page.how || cur.how || '',
+        book: cur.book || '',
+        brand: cur.brand || '#0f3d2e',
+        open: cur.open !== false,
+        photo: cur.photo || '',
+      });
+      ok = true;
+    } catch (e) {
+      if (!(e && e.code === 'taken')) break;
+    }
+  }
+  if (ok) CG.page = await api.myPage().catch(() => CG.page);
+  return ok;
+}
 async function csApply(/** @type {string[]} */ fails) {
   const d = CS.draft || csStarterDraft(),
     k = CS.keep,
@@ -611,7 +931,14 @@ async function csApply(/** @type {string[]} */ fails) {
   for (const kind of /** @type {const} */ (['consult', 'checkin'])) {
     const f = d[kind];
     if (!k[kind] || !f) continue;
-    const form = { id: newId(), kind, title: f.title, qs: f.qs, at: today(), ai: 1 };
+    const form = {
+      id: newId(),
+      kind,
+      title: f.title,
+      qs: f.qs,
+      at: today(),
+      ...(CS.from[kind] === 'own' ? { rd: 1 } : { ai: 1 }),
+    };
     Store.put('forms', form.id, form);
     if (Array.isArray(FORMS)) FORMS.push(form);
     CO.newForm = { ...(CO.newForm || {}), [kind]: form.id };
@@ -633,6 +960,14 @@ async function csApply(/** @type {string[]} */ fails) {
   if (w.hours.trim()) CO.hours = w.hours.trim().slice(0, 100);
   if (d.captions && d.captions.length) CO.captions = d.captions.slice(0, 3);
   saveCO();
+  // the rest of their own material that was ticked: forms, guides, checklists, links and habits
+  const extra = csExtras().filter(p => CX.keep.has(p.id));
+  if (extra.length)
+    try {
+      await ctxSavePieces(extra, false);
+    } catch (e) {
+      fails.push('some of your own material');
+    }
   csStep('coach_bring');
   if (!coachingOn() || !Store.account) return;
   let api = null;
@@ -643,33 +978,8 @@ async function csApply(/** @type {string[]} */ fails) {
     return;
   }
   // the page, at an address made from their name, open for applications
-  if (k.page && d.page && (d.page.about || d.page.offers || d.page.how)) {
-    const cur = CG.page || {},
-      base = cur.slug || slugFrom(CS.name) || 'coach';
-    let ok = false;
-    for (let i = 0; i < 5 && !ok; i++) {
-      const slug = i ? (base.slice(0, 26) + '-' + (i + 1)).replace(/--+/g, '-') : base;
-      if (!slugOk(slug)) continue;
-      try {
-        await api.savePage({
-          name: CS.name,
-          slug,
-          about: d.page.about,
-          offers: d.page.offers,
-          how: d.page.how,
-          book: cur.book || '',
-          brand: cur.brand || '#0f3d2e',
-          open: cur.open !== false,
-          photo: cur.photo || '',
-        });
-        ok = true;
-      } catch (e) {
-        if (!(e && e.code === 'taken')) break;
-      }
-    }
-    if (ok) CG.page = await api.myPage().catch(() => CG.page);
-    else fails.push('your page');
-  }
+  if (k.page && d.page && (d.page.about || d.page.offers || d.page.how))
+    if (!(await csSavePage(api, CS.name, d.page))) fails.push('your page');
   // the first package, starting for each new client the day they join
   if (k.pkg && d.pkg) {
     try {
@@ -709,10 +1019,11 @@ async function csApply(/** @type {string[]} */ fails) {
   if (sets.length)
     try {
       await auLoad();
-      for (const id of sets) await A.auSet({ id });
+      for (const id of sets) await A.auSet({ id, noWelcome: !!(CO.starter && CO.starter.msg) });
     } catch (e) {
       fails.push('the rules');
     }
+  await cgKitSync(api); // so the first client invited has all of it the moment they accept
 }
 
 /* ---------- "Get set up": on the desk until each thing is done ---------- */
@@ -729,6 +1040,8 @@ const csSetupState = () => {
     from: (CO.about && CO.about.from) || '',
     page: CG.page || null,
     progs: lbProgs().length,
+    nutOnly: nutritionOnly((CO.about && CO.about.desc) || ''),
+    recipes: (LIB.items || []).filter(x => x.kind === 'recipe' || x.kind === 'menu').length,
     app: isNative() || !!CO.appSeen,
   };
 };
@@ -761,7 +1074,7 @@ function csSetupCard() {
           `<button class="cs-item ${x.done ? 'done' : ''} ${fresh.includes(x.k) ? 'just' : ''}" data-act="${x.act}" ${x.done ? 'aria-label="' + esc(x.t) + ', done"' : ''}><span class="cs-tick">${x.done ? ic('check') : ''}</span><span class="grow"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span>${x.done ? '' : ic('chev-r')}</button>`,
       )
       .join('')}</div>
-    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button>${P.coachSetup && !CO.starter ? '' : `<button class="link" data-act="coachSetup">Run the set-up again</button>`}</div></section>`;
+    <div class="row" style="gap:16px;flex-wrap:wrap">${CG.page && CG.page.slug ? `<button class="link" data-act="csShare">${ic('send')} Share your page</button>` : ''}${AI.sample ? `<button class="link" data-act="ctxOpen">${ic('upload')} Bring what you already use</button>` : ''}<button class="link" data-act="csAsk">${ic('chat')} Stuck? Ask</button><button class="link" data-act="coachSetup">${CO.starter ? 'Run the set-up again' : 'Run the set-up'}</button></div></section>`;
 }
 A.csHide = () => {
   CO.setupHide = 1;
@@ -777,6 +1090,7 @@ A.csLook = () => {
 A.csPlan = () => A.payPlanFull();
 A.csBring = () => A.mvOpen();
 A.csProg = () => A.tab({ tab: 'ltrain' });
+A.csFood = () => A.tab({ tab: 'recipes' });
 A.csApp = () => {
   openSheet(
     `${sh('Ember on your phone')}<div class="sheet-b"><p>The same account on iPhone and Android: your clients, messages and check-ins wherever you are. On a phone the coach view has Clients, Library, Messages and My view.</p>

@@ -53,6 +53,8 @@ export const MODULES = [
   'coachstart.js',
   'coachsetup.js',
   'widgets.js',
+  'contextread.js',
+  'context.js',
   'share.js',
   'photoread.js',
   'depthmeasure.js',

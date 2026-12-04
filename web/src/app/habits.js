@@ -552,3 +552,27 @@ export function markDone(map, id, key, on) {
   const next = on ? [...cur, key].sort().slice(-400) : cur.filter(k => k !== key);
   return { ...(map || {}), [id]: next };
 }
+
+/* The same habit given twice (by the coach and by a package, say) is one row to tick. Two habits are the same
+   when they have the same name and tick themselves the same way; an amount to reach, and a habit of the
+   person's own, are always their own row. */
+export const sameKey = h =>
+  String(h.n || '')
+    .trim()
+    .toLowerCase() +
+  '|' +
+  (h.auto || '');
+const pairs = h => h.k !== 'amt' && h.src !== 'me';
+/** the habits to draw for a day: the first of each that is the same, the rest left out */
+export function habitsOnce(list, key) {
+  const seen = new Set();
+  return list.filter(h => {
+    if (!pairs(h) || !isDue(h, key)) return true;
+    if (seen.has(sameKey(h))) return false;
+    seen.add(sameKey(h));
+    return true;
+  });
+}
+/** the other copies of a habit due that day, ticked with it so each still counts where it is counted */
+export const habitTwins = (list, h, key) =>
+  pairs(h) ? list.filter(x => x.id !== h.id && pairs(x) && sameKey(x) === sameKey(h) && isDue(x, key)) : [];

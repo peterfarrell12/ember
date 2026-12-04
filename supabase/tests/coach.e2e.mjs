@@ -2666,9 +2666,9 @@ try {
       assert.equal(await e.locator("#tgBody").count(), 0, "a coach is not asked for targets of their own");
       await e.fill("#csName", "Coach Eve");
       await e.click('[data-act="csStarters"]');
+      await e.click('#csP-welcome [data-act="csRow"]');
       await e.fill("#csHello", "Welcome aboard.");
       await e.click('[data-act="csSetupNext"]');
-      await e.click('[data-act="csWeekNext"]');
       await e.click('[data-act="csFinish"][data-then="invite"]');
       await e.waitForSelector("#ciMe", { state: "attached" });
       assert.equal(await e.inputValue("#ciMe"), "Coach Eve");
@@ -2694,7 +2694,9 @@ try {
       f.on("pageerror", (x) => errs.push("fay: " + String(x)));
       await f.goto(APP + "#coach=" + code2);
       await f.waitForSelector("#siEmail");
-      assert.match(await text(f, "#main"), /join your coach/);
+      // the screen names the coach who sent the invitation, before there is an account (coach_invite_peek)
+      await f.waitForFunction(() => /Join Coach Eve on Ember Train/.test(document.querySelector("#main").innerText));
+      assert.match(await text(f, "#main"), /Coach Eve[\s\S]*invited you to work with them on Ember Train/);
       await f.goto(link.data.properties.action_link);
       await f.waitForSelector("#hcGo", { timeout: 20000 });
       await f.fill("#hcD", "03");

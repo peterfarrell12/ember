@@ -5174,6 +5174,29 @@ body.gate-signin main {
 .gate-wrap.si.is-back .gate-hero h1 {
   min-height: 0;
 }
+/* who an invite link is from, above the form */
+.gate-from {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.gate-from img,
+.gate-from .av {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.gate-from b {
+  display: block;
+}
+.gate-from small {
+  color: var(--muted);
+  font-size: 13px;
+}
 /* the picture: an example day */
 .gd {
   border: 1px solid var(--hero-line);
@@ -5886,7 +5909,8 @@ body.gate-signin main {
   /* the table of clients */
   .ctab-w {
     padding: 0;
-    overflow: hidden;
+    overflow-x: auto; /* at 1280 with every column on, the last ones are reached by scrolling, never cut off */
+    overflow-y: hidden;
     margin-bottom: 14px;
   }
   table.ctab {
@@ -13828,6 +13852,22 @@ body.cs-on {
     opacity: 0;
   }
 }
+/* the times for calls: three fields that fit a phone (the last one used to be cut off at 390) */
+.cs-run .grid3 > * {
+  min-width: 0;
+}
+.cs-run .grid3 .inp {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 430px) {
+  .cs-run .grid3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cs-run .grid3 > :last-child {
+    grid-column: 1 / -1;
+  }
+}
 .cs-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -14537,6 +14577,403 @@ button.vo-heard {
 @media (max-width: 699px) {
   .grid3.hb-figs:has(#hbToday) {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ---------- bring what you already use (08xc-context.js) ---------- */
+.cx-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 22px 16px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+}
+.cx-drop .ic {
+  width: 24px;
+  height: 24px;
+  color: var(--ember-ink);
+}
+.cx-drop small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cx-drop.over,
+.cx-drop:hover {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.cx-list {
+  gap: 8px;
+}
+.cx-src,
+.cx-ph {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cx-src {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.cx-src > .ic {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.cx-src.done > .ic {
+  color: var(--good);
+}
+.cx-src.off {
+  background: var(--surface-2);
+}
+.cx-src .grow,
+.cx-ph .grow {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cx-src small,
+.cx-ph small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cx-piece {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  padding: 10px 12px;
+}
+.cx-piece.off {
+  background: var(--surface-2);
+}
+.cx-piece.off .grow > b {
+  color: var(--muted);
+}
+.cx-ph .chk {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  flex: none;
+  min-height: 28px;
+}
+.cx-ph .link {
+  flex: none;
+  min-height: 28px;
+}
+.cx-na {
+  flex: none;
+  width: 22px;
+  color: var(--muted);
+}
+.cx-na .ic {
+  width: 18px;
+  height: 18px;
+}
+.cx-look {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.cx-mine,
+.cx-orig {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cx-orig pre {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font: 12.5px/1.5 var(--body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cx-orig img {
+  max-width: 100%;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+}
+.cx-mine .cx-qs,
+.cx-mine > p {
+  max-height: 320px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.cx-lines {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+@media (min-width: 900px) {
+  .cx-look {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* the coach's welcome on Today */
+.fc {
+  border-color: var(--ember);
+}
+.fc .fc-t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fc .av {
+  flex: none;
+}
+
+/* the first run's one box: a coach's words, and what they already use, together (08xb-coachstart.js) */
+.cs-box {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.cs-box:focus-within,
+.cs-box.over {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ember) 16%, transparent);
+}
+.cs-box .cs-desc {
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 14px 16px 6px;
+  min-height: 132px;
+  resize: none;
+  width: 100%;
+  border-radius: 16px 16px 0 0;
+}
+.cs-box .cs-desc::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+.cs-srcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px;
+}
+.cs-srcs:not(:empty) {
+  padding-bottom: 8px;
+}
+.cs-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 6px 5px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.cs-src > .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+.cs-src.done > .ic {
+  color: var(--good, var(--ember));
+}
+.cs-src.off b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.cs-src b {
+  font-weight: 600;
+  min-width: 0;
+  max-width: 220px;
+}
+.cs-src-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cs-src-x:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+.cs-src-x .ic {
+  width: 12px;
+  height: 12px;
+}
+.cs-src-n {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+.cs-box-f {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.cs-box-f .btn {
+  width: auto;
+  flex: none;
+}
+.cs-box-f span {
+  min-width: 0;
+}
+.cs-part-h {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cs-orig-b {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+@media (max-width: 420px) {
+  .cs-box-f {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
+/* the set-up as lines: one line each, opened to change (08xb-coachstart.js) */
+.cs-ready .grp {
+  margin: 6px 0 -8px;
+}
+.cs-rows {
+  padding: 0;
+  overflow: hidden;
+}
+.cs-row + .cs-row {
+  border-top: 1px solid var(--line);
+}
+.cs-row-h {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 14px;
+}
+.cs-row-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 6px 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cs-row-b .grow {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cs-row-t {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.cs-row-t b {
+  font-size: 15.5px;
+}
+.cs-row-b small {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.cs-row-i {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--ember) 10%, transparent);
+  color: var(--ember);
+}
+.cs-row-i .ic {
+  width: 17px;
+  height: 17px;
+}
+.cs-row-c {
+  flex: none;
+  color: var(--muted);
+  display: grid;
+  transition: transform 0.18s ease;
+}
+.cs-row-c .ic {
+  width: 16px;
+  height: 16px;
+}
+.cs-row.open .cs-row-c {
+  transform: rotate(90deg);
+}
+.cs-row .cs-in {
+  display: none;
+  padding: 2px 16px 16px;
+}
+.cs-row.open .cs-in {
+  display: flex;
+}
+.cs-row.off .cs-row-b {
+  opacity: 0.5;
+}
+.cs-row .cs-keep {
+  padding: 8px 0 8px 6px;
+}
+.cs-ready .cs-side {
+  gap: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-row-c {
+    transition: none;
   }
 }
 

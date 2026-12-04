@@ -80,6 +80,12 @@ jobs:
       - name: A shared product hidden after three people report it
         working-directory: supabase
         run: npm run test:products
+      - name: A new client's welcome from the server (the starter kit, the invite's coach)
+        working-directory: supabase
+        run: npm run test:starter
+      - name: An emailed invitation (who may claim a send, and how often)
+        working-directory: supabase
+        run: npm run test:invite
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

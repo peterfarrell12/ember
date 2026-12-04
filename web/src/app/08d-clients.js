@@ -161,7 +161,20 @@ function fillSample(c, s, i) {
 
 /* ---------- adding a client ---------- */
 let NC = null;
-A.coAdd = () => {
+A.coAddVia = ({ to }) => {
+  closeSheet();
+  if (to === 'coAdd') A.coAdd({ hand: 1 });
+  else if (to === 'cgInvite' || to === 'mvOpen') A[to]();
+};
+A.coAdd = ({ hand } = {}) => {
+  // with an account, a new client is usually invited: say so first, and keep the hand-run record as a choice
+  if (coachingOn() && !hand) {
+    const row = (act, icon, t, sub, data = '') =>
+      `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${sub}</small></span></button>`;
+    return openSheet(
+      `${sh('Add a client')}<div class="sheet-b"><div class="stack" id="caPick">${row('coAddVia', 'link', 'Invite them to Ember', 'They get a link, sign up free and choose what you can see. Your welcome and forms reach them the moment they accept.', 'data-to="cgInvite"')}${row('coAddVia', 'upload', 'Bring several over', 'From a spreadsheet or another coaching app. You tick who comes.', 'data-to="mvOpen"')}${row('coAddVia', 'edit', 'Keep a record by hand', 'For someone who will not use the app. You log their sessions, weigh-ins and notes yourself.', 'data-to="coAdd"')}</div></div>`,
+    );
+  }
   NC = { sex: 'm', goal: 'keep' };
   openSheet(
     `${sh('Add a client')}<div class="sheet-b"><label class="f">Name<input class="inp" id="caN" autocomplete="off"></label><label class="f">What they want<input class="inp" id="caG" placeholder="First 10 km in May" autocomplete="off"></label>

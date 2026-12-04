@@ -82,6 +82,8 @@ async function cgLoad(force) {
         'screenSent',
         'agreeSent',
         'exBy',
+        'tBy',
+        'coachMsg',
       ])
         delete P[k];
       P.exAdd = false; // exercise calories were the coach's choice, so they go with the coach
@@ -90,6 +92,7 @@ async function cgLoad(force) {
     CG.at = Date.now();
     await payLoad(force); // what is being paid between coach and client
     const linked = clients.filter(l => l.client_id);
+    if (P.mode === 'coach') cgKitSync(api); // what a new client gets the moment they accept, kept on the server
     if (linked.length && P.mode === 'coach') {
       const sent = await api.statuses();
       const next = {};
@@ -165,6 +168,64 @@ async function cgLoad(force) {
 /* A coach's starter for new clients (set on Your page): a welcome message, the consultation form and the
    check-in, sent once to each client when they first appear, along with what every client gets (the vault,
    recipes and the menu of the week). Nothing is sent to clients who were already linked when it was set. */
+/* the form a new client gets: the one the coach chose on the Forms page, else their own first one, else Ember's */
+async function cgNewForm(kind) {
+  await formsLoad();
+  const f = formsOf(kind).find(x => x.id === (CO.newForm || {})[kind]) || formsOf(kind)[0] || FORM_STARTERS[kind];
+  return { title: f.title, qs: clone(f.qs), fid: f.id || '' };
+}
+/* The same starter, kept on the server (coach_starter), so a new client has it the moment they accept and not
+   when the coach next opens Ember. It is built from what the coach has set, exactly as cgWelcome would send
+   it, and saved again whenever that changes. Nothing about any client is in it. */
+async function cgKitBuild() {
+  const st = CO.starter || {},
+    parts = {};
+  if (st.msg) parts.msg = { t: st.msg };
+  if (CO.hours) parts.hours = { t: CO.hours };
+  if (st.consult) {
+    const f = await cgNewForm('consult');
+    parts.consult = { form: { title: f.title, qs: f.qs }, wd: 0, every: 1 };
+  }
+  if (st.ck) {
+    const f = await cgNewForm('checkin');
+    parts.checkin = { form: { title: f.title, qs: f.qs }, wd: ckNewDay(CO.ckSend), every: 1, ...ckSendOf(CO.ckSend) };
+  }
+  for (const k of ['vault', 'recipes', 'menu']) if (CO[k]) parts[k] = CO[k];
+  const pg = CG.page;
+  if (pg) parts.brand = { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '', photo: pg.photo || '' };
+  const kit = { parts };
+  if (st.pkg) {
+    if (!LIB.items) await libLoad();
+    if (pkgList().some(x => x.id === st.pkg)) {
+      const chain = pkgChain(st.pkg, '2000-01-01', pkgBodyById),
+        iids = new Set();
+      for (const x of chain) {
+        const b = pkgClean(pkgBodyById(x.id));
+        for (const s of b.steps) if (s.iid) iids.add(s.iid);
+        if (b.welcome) iids.add(b.welcome);
+      }
+      kit.pkg = {
+        when: st.pkgWhen === 'mon' ? 'mon' : 'now',
+        chain: chain.map(x => ({
+          id: x.id,
+          off: Math.round((Date.parse(x.start) - Date.parse('2000-01-01')) / 864e5),
+        })),
+        iids: [...iids].slice(0, 200),
+      };
+    }
+  }
+  return kit;
+}
+async function cgKitSync(api) {
+  if (!coachingOn() || DEMO || !P.coachSetup) return;
+  try {
+    const kit = await cgKitBuild(),
+      sig = JSON.stringify(kit);
+    if (sig === CG.kitSig) return;
+    await api.starterSave(kit);
+    CG.kitSig = sig;
+  } catch (e) {}
+}
 async function cgWelcome(api, linked) {
   const st = CO.starter || {},
     kit = CO.vault || CO.recipes || CO.menu;
@@ -175,13 +236,21 @@ async function cgWelcome(api, linked) {
     if (l.status !== 'active' || CO.welcomed[l.id]) continue;
     try {
       const rec = () => recOf('u:' + l.client_id), // looked up each time: records can be re-read between sends
-        pick = async kind => {
-          await formsLoad();
-          // the form the coach chose for new clients on the Forms page, else their own first one, else Ember's
-          const f =
-            formsOf(kind).find(x => x.id === (CO.newForm || {})[kind]) || formsOf(kind)[0] || FORM_STARTERS[kind];
-          return { title: f.title, qs: clone(f.qs), fid: f.id || '' };
-        };
+        pick = cgNewForm;
+      if (l.welcomed_at) {
+        // the server handed the kit over when they accepted: only the coach's own record of it is left to keep
+        if (st.consult) {
+          const { fid, ...form } = await pick('consult');
+          rec().consult = { ...form, fid, wd: 0, every: 1 };
+        }
+        if (st.ck) {
+          const { fid, ...form } = await pick('checkin');
+          rec().ck = { ...form, fid, wd: ckNewDay(CO.ckSend), every: 1, ...ckSendOf(CO.ckSend) };
+        }
+        CO.welcomed[l.id] = 1;
+        any = true;
+        continue;
+      }
       if (st.msg) await api.assign(l.id, 'msg', { d: today(), t: st.msg });
       if (CO.hours) await api.assign(l.id, 'hours', { t: CO.hours });
       if (st.consult) {
@@ -325,6 +394,31 @@ const tgWords = t =>
     .filter(Boolean)
     .join(', ');
 /* the lowest daily calorie target Ember sets by itself (the same floor the retune uses) */
+/* The coach's welcome, at the top of Today until it is read: who it is from, their words, and the first thing
+   they ask for. It is there from the moment the invitation is accepted (coach_starter_apply). */
+// eslint-disable-next-line no-unused-vars -- drawn on Today (03b-home.js)
+function fromCoachCard() {
+  if (!hasCoach() || !P.coachMsg || !P.coachMsg.t || S.date !== today()) return '';
+  const who = CG.coach.coach_name || 'Your coach',
+    first = formsDue().find(f => f.kind === 'consult'),
+    face = photoOk(P.coachPhoto)
+      ? `<img class="av ph" src="${P.coachPhoto}" alt="">`
+      : `<span class="av">${esc(initials(who))}</span>`;
+  return `<section class="card stack fc" id="fromCoach"><div class="row" style="gap:10px">${face}<div class="grow" style="min-width:0"><div class="tiny muted">From your coach</div><h2 class="ell">${esc(who)}</h2></div></div><p class="small fc-t">${esc(P.coachMsg.t)}</p>${
+    first
+      ? `<button class="btn sm ember" data-act="cgCheckin" data-kind="consult">Fill in your consultation</button>`
+      : ''
+  }<div class="two"><button class="btn sm ${first ? 'ghost' : 'ember'}" data-act="chat">Reply</button><button class="btn sm ghost" data-act="coachMsgOk">Got it</button></div></section>`;
+}
+/* Targets a person set for themselves before their coach has sent any: said once under the day's figures, for
+   the first fortnight with a coach. The coach's own arrive as an offer, as always. */
+// eslint-disable-next-line no-unused-vars -- drawn on Today (03b-home.js)
+function ownTargetsNote() {
+  if (!coached() || P.tBy === 'coach' || (P.offer && P.offer.t) || S.date !== today()) return '';
+  const at = CG.coach.accepted_at ? new Date(CG.coach.accepted_at).getTime() : 0;
+  if (!at || Date.now() - at > 14 * 864e5) return '';
+  return `<p class="tiny muted" id="ownTg" style="margin:-4px 2px 0">These are the targets you set yourself, until ${esc(CG.coach.coach_name || 'your coach')} sends you theirs. You choose whether to use them.</p>`;
+}
 function cgOfferCard() {
   if (!hasCoach() || !P.offer) return '';
   const who = esc(CG.coach.coach_name),
@@ -416,6 +510,7 @@ function cgAnswer(k, yes) {
     else delete P.t.kT;
     // exercise calories are added back only when the coach says so in the targets they send
     P.exAdd = !!o.ex;
+    P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
     if (o.ex) P.exBy = 'coach';
     else delete P.exBy;
     // limits the coach set, or back to the reference figures
@@ -755,7 +850,7 @@ A.cgInvite = () => {
     }
     <label class="f">Their name<input class="inp" id="ciName" maxlength="40" placeholder="So you know whose invitation it is" autocomplete="off"></label>
     <label class="f">Their email, if you have it<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none"></label>
-    <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type. Ember does not email them for you yet, so tell them to sign up.</p><div id="ciOut"></div></div>
+    <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type.</p><div id="ciOut"></div></div>
     <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Make the invitation</button></div>`,
     true,
   );
@@ -777,8 +872,10 @@ A.cgInviteGo = async () => {
     await cgLoad(true);
     render(); // the invitation shows on the Clients screen behind this sheet
     const msg = inviteMessage(name, me, cgInviteLink(inv.code));
+    // with an email, Ember sends the invitation itself once the owner has set up an email sender
+    const mailed = mail ? inviteEmailWords(await emailInvite(inviteAccess, inv.id), mail) : '';
     $('#ciOut').innerHTML =
-      `<div class="card stack" style="margin-top:10px"><div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
+      `<div class="card stack" style="margin-top:10px">${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
       <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
       <div class="row" style="gap:8px;flex-wrap:wrap">${navigator.share ? `<button class="btn ember" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ember" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
       <div id="ciQr"></div><p class="tiny muted">Send it however you like: WhatsApp, a text or an email. It works once.</p></div>`;

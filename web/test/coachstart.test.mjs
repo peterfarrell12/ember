@@ -180,3 +180,19 @@ test('the set-up check keeps what fits and drops promises, file questions and ba
   assert.equal(coachSetupCheck({}), null);
   assert.equal(coachSetupCheck('x'), null);
 });
+
+test('a coach who coaches food and not training is asked for a recipe, not a programme', async () => {
+  const { nutritionOnly } = await import('../src/app/coachstart.js');
+  assert.equal(nutritionOnly('I am a nutrition coach for busy mums. Meal plans and macros.'), true);
+  assert.equal(nutritionOnly('Online strength and nutrition coach, 3 gym sessions a week'), false);
+  assert.equal(nutritionOnly('I coach runners'), false);
+  assert.deepEqual(
+    setupItems({ samples: false, from: 'none', nutOnly: true, recipes: 1 }).map(x => [x.k, x.done]),
+    [
+      ['invite', false],
+      ['page', false],
+      ['food', true],
+      ['app', false],
+    ],
+  );
+});
