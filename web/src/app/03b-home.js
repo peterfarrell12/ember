@@ -383,13 +383,15 @@ function trackerTiles(d, t, quick) {
             h.rd ? 'Recovery' : 'Sleep',
             h.rd ? r0(h.rd) : h.sl ? sleepTxt(h.sl) : '–',
             h.rd ? '%' : '',
+            // where the figures came from is said first, so it is never the part cut short on a narrow phone
             [
+              h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'Wearable',
               h.rd && h.sl ? sleepTxt(h.sl) + ' sleep' : '',
               h.sn ? 'strain ' + (+h.sn).toFixed(1) : '',
               !h.sl && h.st ? fmt(h.st) + ' steps' : '',
             ]
               .filter(Boolean)
-              .join(', ') || (h.ws ? 'WHOOP' : 'From your wearable'),
+              .join(', '),
             '',
             '',
             'body',
