@@ -256,6 +256,8 @@ declare global {
   const WIN_RUNS: typeof m29.WIN_RUNS;
   const runWords: typeof m29.runWords;
   const KINDS: typeof m29.KINDS;
+  const isAsk: typeof m29.isAsk;
+  const cleanVal: typeof m29.cleanVal;
   const TODS: typeof m29.TODS;
   const earnsFreeze: typeof m29.earnsFreeze;
   const FREEZE_MAX: typeof m29.FREEZE_MAX;
@@ -279,6 +281,15 @@ declare global {
   const isBuilt: typeof m29.isBuilt;
   const canTick: typeof m29.canTick;
   const freezePlan: typeof m29.freezePlan;
+  const MARKS: typeof m29.MARKS;
+  const weekMarks: typeof m29.weekMarks;
+  const weekVals: typeof m29.weekVals;
+  const valStats: typeof m29.valStats;
+  const nextMilestone: typeof m29.nextMilestone;
+  const dayRings: typeof m29.dayRings;
+  const HIST_WEEKS: typeof m29.HIST_WEEKS;
+  const HIST: typeof m29.HIST;
+  const markStats: typeof m29.markStats;
   const perHabit: typeof m29.perHabit;
   const putIn: typeof m29.putIn;
   const endIn: typeof m29.endIn;
