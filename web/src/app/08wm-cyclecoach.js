@@ -62,17 +62,14 @@ function cyCoNext(got) {
   return np.late > 0 ? `A period was expected ${span} and none is logged yet.` : `Next period expected ${span}.`;
 }
 
-/* ---------- Overview: one row in About ---------- */
-// eslint-disable-next-line no-unused-vars -- drawn by ovAbout (08vi-overview.js)
-function cyAboutRow(c, row) {
+/* ---------- the top of a client's page: where they are, as a pill beside their goal and tags ---------- */
+// eslint-disable-next-line no-unused-vars -- drawn by chHead (08vq-clienthub.js)
+function cyPill(c) {
   const got = cyOf(c);
   if (!got) return '';
   const t = today(),
     w = cyCoWords(got, t);
-  return row(
-    'Cycle',
-    `<span id="cyAbout"><b>${esc(w || 'No period logged lately')}</b>${w && cyCoEst(got, t) ? ' <span class="pill">Estimate</span>' : ''}${cySamplePill(got)}</span>`,
-  );
+  return `<button class="pill cy-pill" id="cyAbout" data-act="ccTab" data-t="well" title="Open Wellness, where their cycle is">${esc(w || 'No period logged lately')}${w && cyCoEst(got, t) ? ' · Estimate' : ''}${got.sample ? ' · Sample' : ''}</button>`;
 }
 
 /* ---------- Wellness: the cycle in a card of its own ---------- */

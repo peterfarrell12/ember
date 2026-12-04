@@ -459,7 +459,7 @@ try {
     await p.click('.sheet-h [data-act="close"]').catch(() => {});
     if (await p.locator('.sb-i[data-tab="clients"]').count()) await p.click('.sb-i[data-tab="clients"]');
     await p.click(`[data-act="coClient"][data-id="${id}"] >> nth=0`);
-    await p.waitForSelector('#ovAbout');
+    await p.waitForSelector('#chHd');
   };
   const sec = async (p, t) => {
     await p.click(`[data-act="ccTab"][data-t="${t}"]`);
@@ -473,7 +473,6 @@ try {
       const about = await text(co, '#cyAbout');
       assert.match(about, /^(Period, day \d+|Day \d+ · (After a period|Mid-cycle|Before a period|Period expected))/);
       assert.match(about, /Sample/);
-      assert.match(await text(co, '#ovAbout'), /Cycle/);
       await shot(co, '20-coach-overview');
       await sec(co, 'well');
       const card = await text(co, '#cvCycle');
@@ -499,7 +498,7 @@ try {
   await step('where nothing is shared the coach sees nothing about a cycle at all, only a way to ask', async () => {
     await client(co, 's1');
     assert.equal(await co.locator('#cyAbout').count(), 0);
-    assert.doesNotMatch(await text(co, '#ovAbout'), /Cycle/);
+    assert.doesNotMatch(await text(co, '#chHd'), /cycle|period/i);
     await sec(co, 'well');
     assert.equal(await co.locator('#cvCycle').count(), 0);
     assert.doesNotMatch(await text(co, '#main'), /cycle|period/i);

@@ -360,8 +360,7 @@ function ovAbout(c, D) {
             )}</b>`,
           )
         : ''
-    }
-    ${cyAboutRow(c, row)}</div></section>`;
+    }</div></section>`;
 }
 function ovPage(c, D) {
   const pin = D.rec.pin;
