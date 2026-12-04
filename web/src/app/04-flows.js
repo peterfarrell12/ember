@@ -320,46 +320,57 @@ A.copyTo = async ({ meal }) => {
     meal: meal || '',
     n: es.length,
     k: es.reduce((t, e) => t + e.k, 0),
-    to: S.date === tk ? addDays(tk, 1) : tk,
+    // one day to start with; more can be ticked, to lay a meal or a day across the week
+    to: [S.date === tk ? addDays(tk, 1) : tk],
   };
   openSheet(
-    `${sh(meal ? 'Copy ' + MEALS[meal].toLowerCase() : 'Copy the whole day')}<div class="sheet-b"><p class="small muted">${CPY.n} ${CPY.n === 1 ? 'food' : 'foods'}, ${fmt(CPY.k)} kcal, from ${esc(niceDate(CPY.from))}. They are added to what the other day already has.</p><div id="cpDays"></div><label class="f">Or pick a date<input class="inp" type="date" id="cpD" data-on="cpDate" value="${CPY.to}"></label></div><div class="sheet-f"><button class="btn" id="cpGo" data-act="copyGo"></button></div>`,
+    `${sh(meal ? 'Copy ' + MEALS[meal].toLowerCase() : 'Copy the whole day')}<div class="sheet-b"><p class="small muted">${CPY.n} ${CPY.n === 1 ? 'food' : 'foods'}, ${fmt(CPY.k)} kcal, from ${esc(niceDate(CPY.from))}. They are added to what each day already has. Tick more than one day to repeat it across the week.</p><div id="cpDays"></div><label class="f">Or add a date<input class="inp" type="date" id="cpD" data-on="cpDate"></label></div><div class="sheet-f"><button class="btn" id="cpGo" data-act="copyGo"></button></div>`,
   );
   cpDraw();
 };
+const cpName = k => {
+  const tk = today();
+  return k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : k === addDays(tk, -1) ? 'Yesterday' : niceDate(k);
+};
 function cpDraw() {
   const tk = today(),
-    days = [-1, 0, 1, 2, 3].map(n => addDays(tk, n)).filter(k => k !== CPY.from),
-    name = k =>
-      k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : k === addDays(tk, -1) ? 'Yesterday' : niceDate(k);
+    week = [-1, 0, 1, 2, 3, 4, 5, 6, 7].map(n => addDays(tk, n)),
+    days = week
+      .concat(CPY.to.filter(k => !week.includes(k)))
+      .filter(k => k !== CPY.from)
+      .sort();
   $('#cpDays').innerHTML =
-    `<div class="chips" style="margin-bottom:12px">${days.map(k => `<button class="chipb" data-act="copyDay" data-date="${k}" aria-pressed="${k === CPY.to}">${esc(name(k))}</button>`).join('')}</div>`;
+    `<div class="chips" style="margin-bottom:12px">${days.map(k => `<button class="chipb" data-act="copyDay" data-date="${k}" aria-pressed="${CPY.to.includes(k)}">${esc(cpName(k))}</button>`).join('')}</div>`;
   const go = $('#cpGo'),
-    ok = /^\d{4}-\d\d-\d\d$/.test(CPY.to) && CPY.to !== CPY.from;
-  go.disabled = !ok;
-  go.textContent = ok ? 'Copy to ' + name(CPY.to) : 'Pick another day';
+    n = CPY.to.length;
+  go.disabled = !n;
+  go.textContent = n > 1 ? 'Copy to ' + n + ' days' : n ? 'Copy to ' + cpName(CPY.to[0]) : 'Pick a day';
 }
 A.copyDay = ({ date }) => {
-  CPY.to = date;
-  $('#cpD').value = date;
+  CPY.to = CPY.to.includes(date) ? CPY.to.filter(k => k !== date) : CPY.to.concat(date).sort();
   cpDraw();
 };
 I.cpDate = el => {
-  CPY.to = el.value;
+  const k = el.value;
+  if (!/^\d{4}-\d\d-\d\d$/.test(k) || k === CPY.from || CPY.to.includes(k) || CPY.to.length >= 14) return;
+  CPY.to = CPY.to.concat(k).sort();
+  el.value = '';
   cpDraw();
 };
 A.copyGo = async () => {
-  if (!CPY || CPY.to === CPY.from) return;
+  if (!CPY || !CPY.to.length) return;
   const { from, meal, to } = CPY,
     es = (await loadDay(from)).e.filter(e => !meal || e.m === meal).map(copyOf);
   CPY = null;
   if (!es.length) return closeAll();
-  await logEntries(es, undefined, { date: to, quiet: true, noCaf: true });
-  toast((es.length === 1 ? '1 food' : es.length + ' foods') + ' copied to ' + niceDate(to), '', {
-    act: 'goDate',
-    label: 'Open that day',
-    data: { date: to },
-  });
+  for (const k of to) await logEntries(es.map(clone), undefined, { date: k, quiet: true, noCaf: true });
+  toast(
+    (es.length === 1 ? '1 food' : es.length + ' foods') +
+      ' copied to ' +
+      (to.length > 1 ? to.length + ' days' : niceDate(to[0])),
+    '',
+    { act: 'goDate', label: to.length > 1 ? 'Open the first' : 'Open that day', data: { date: to[0] } },
+  );
 };
 /* what a day held just before something was removed from it, so the toast can offer to put it back */
 let removed = null;
@@ -500,7 +511,7 @@ A.saveEntry = async () => {
     if (v <= 0) return toast('Enter an amount above zero.');
     if (v !== (e.q || 1)) {
       const us = e.us || '1 serving';
-      e = { ...scaled(e, eeG(e, v)), q: v, us, u: (v === 1 ? '' : v + ' × ') + us };
+      e = { ...scaled(e, eeG(e, v)), q: v, us, u: countOf(v, us) };
     }
   } else
     e = {
@@ -752,8 +763,37 @@ const nice = (x, fine) => {
  * @returns {string}
  */
 function amtLabel(u, qty, sv, g, bw, nog) {
-  const size = u.base ? r1(qty) + ' ' + bw : u.alt ? qty + ' ' + u.short : (qty === 1 ? '' : qty + ' × ') + u.short;
-  return (sv !== 1 ? sv + ' × ' : '') + size + (nog || (u.base && sv === 1) ? '' : ' · ' + g + ' ' + bw);
+  const one = !u.base && !u.alt,
+    size = u.base ? r1(qty) + ' ' + bw : u.alt ? qty + ' ' + u.short : countOf(qty, u.short),
+    all =
+      sv === 1
+        ? size
+        : one && qty === 1 && countOf(2, u.short) !== '2 × ' + u.short
+          ? countOf(sv, u.short)
+          : sv + ' × ' + size;
+  return all + (nog || (u.base && sv === 1) ? '' : ' · ' + g + ' ' + bw);
+}
+/* More than one of a word: slices, glasses, strawberries, leaves. Sizes and states (medium, dry) are left as they are. */
+function pluralOf(w) {
+  if (/^(small|medium|large|regular|double|single|half|dry|raw|drained|chopped|grated|scrambled|cooked)$|s$/i.test(w))
+    return w;
+  if (/^(leaf|loaf)$/i.test(w)) return w.slice(0, -1) + 'ves';
+  if (/(x|ch|sh)$/i.test(w) || /^(potato|tomato)$/i.test(w)) return w + 'es';
+  if (/[^aeiou]y$/i.test(w)) return w.slice(0, -1) + 'ies';
+  return w + 's';
+}
+/* A count of a portion in plain words: "2 medium eggs", not "2 × 1 medium egg". Only a portion that is one of
+   something reads that way; any other keeps the multiplication sign, as do the tests shared with the prototype. */
+function countOf(n, short) {
+  const m = guided() ? /^1 (.+)$/.exec(short) : null;
+  if (n === 1) return short;
+  if (!m) return n + ' × ' + short;
+  const cut = m[1].search(/,| \(/),
+    head = cut < 0 ? m[1] : m[1].slice(0, cut),
+    i = head.lastIndexOf(' ') + 1;
+  return (
+    n + ' ' + head.slice(0, i) + (n > 1 ? pluralOf(head.slice(i)) : head.slice(i)) + (cut < 0 ? '' : m[1].slice(cut))
+  );
 }
 /* The serving size and number of servings a food starts at: what was used last time, else its default measure. */
 /**
@@ -854,7 +894,7 @@ function openFood(food, opts = {}) {
     ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}
     <div class="card" id="fdNut"></div>${food.nog ? '' : `<p class="tiny muted" style="text-align:center">Per 100 ${FD.bw}: ${fmt(food.k)} kcal, protein ${r1(food.p)} g, carbs ${r1(food.c)} g, fat ${r1(food.f)} g</p>`}${Store.durable && /^[bmog]/.test(food.id || '') ? `<button class="link small" data-act="fdWrong" style="align-self:center">These figures are wrong</button>` : ''}
     ${food.src === 'AI' ? `<div class="banner">${ic('spark')}<span>This is an estimate, not a database entry. Search for the food to use measured values.</span></div>` : ''}${FD.edit ? askCoachBtn('meal', S.date, FD.edit.id, FD.edit.n) : ''}
-  </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
+  </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>${guided() ? `<button class="btn ghost" style="width:auto" id="fdSwap" data-act="swapEntry">Swap</button>` : ''}` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
   SEG.fdMeal = v => {
     FD.meal = v;
     fdUpdate();
@@ -1082,6 +1122,37 @@ A.fdGo = async () => {
   }
   logEntries([{ ...portion(FD.food, g), m: FD.meal, u: label, ...amt }], FD.via);
 };
+
+/* Swap: another food in the place of one already logged, at the same weight, in the same meal and at the same
+   time. The search opens to choose it; a tap on a row makes the swap, and the toast can put the first one back. */
+A.swapEntry = () => {
+  const old = FD && FD.edit;
+  if (!old) return;
+  closeSheet();
+  openAdd({ title: 'Swap ' + old.n, pick: () => {}, swap: old });
+};
+async function swapDo(food) {
+  const old = ADD && ADD.swap;
+  if (!old || !food) return;
+  const d = await loadDay(S.date),
+    i = d.e.findIndex(x => x.id === old.id);
+  if (i < 0) return closeAll();
+  const a = defAmount(food),
+    same = !food.nog && d.e[i].g > 0,
+    g = same ? d.e[i].g : a.g,
+    bw = isLiquid(food) ? 'ml' : 'g';
+  keepForUndo(d);
+  d.e[i] = {
+    ...portion(food, g),
+    id: old.id,
+    t: d.e[i].t,
+    m: d.e[i].m,
+    ...(same ? { u: r1(g) + ' ' + bw } : { u: a.label, q: a.qty, us: a.u.short, sv: a.sv }),
+  };
+  closeAll();
+  commitDay(d);
+  toast('Swapped for ' + food.n + (same ? ', same ' + r1(g) + ' ' + bw : ''), '', { act: 'undoRemove', label: 'Undo' });
+}
 
 /* ---------- describe (voice or text) ---------- */
 let SAY = null;
@@ -1339,10 +1410,48 @@ let bcStop = null;
 A.barcode = () => {
   openSheet(`${sh('Find by barcode')}<div class="sheet-b"><div class="scan" id="bcScan"><video id="bcVideo" muted playsinline></video><span class="scan-line"></span></div><p class="small muted" id="bcHint">Point the camera at the barcode.</p>
     <label class="f">Number under the bars<input class="inp" id="bcNum" inputmode="numeric" placeholder="5099801003339" autocomplete="off"></label>
+    ${guided() && ADD && !ADD.pick ? `<label class="row small" id="bcManyRow" style="gap:8px;margin:2px 0 10px"><input type="checkbox" id="bcMany" data-on="bcMany"><span>Scan several in a row: each one is added at its usual amount</span></label>` : ''}
     <button class="btn" data-act="bcFind">${ic('search')} Find product</button><button class="btn ghost" data-act="bcPhoto">${ic('camera')} Read it from a photo</button><div id="bcOut"></div></div>`);
   sheets[sheets.length - 1]._onClose = bcScanStop;
+  BCM = null;
   A.bcScan();
 };
+/* Scanning several in a row (a shop unpacked, a lunch of three packets): the camera stays open, each product found
+   is logged at its usual amount and listed, and one that is not known stops the run so it can be added. */
+let BCM = null;
+I.bcMany = el => {
+  BCM = el.checked ? { rows: [], last: '', at: 0 } : null;
+  bcManyDraw();
+};
+function bcManyDraw() {
+  const out = $('#bcOut');
+  if (!out) return;
+  out.innerHTML =
+    BCM && BCM.rows.length
+      ? `<div class="grp" id="bcAdded">Added to ${esc(MEALS[ADD ? ADD.meal : mealNow()].toLowerCase())}</div><div class="list">${BCM.rows.map(r => `<div class="res" style="cursor:default"><span class="n">${esc(r.n)}</span><span class="k tn">${fmt(r.k)}<small> kcal</small></span><span class="s"><span class="ell">${esc(r.u)}</span></span></div>`).join('')}</div><button class="btn sm ghost" data-act="close" style="margin-top:10px">Done</button>`
+      : '';
+}
+async function bcManyAdd(food) {
+  const a = defAmount(food),
+    meal = ADD ? ADD.meal : mealNow();
+  if (!(a.g > 0)) {
+    // no usual amount to log it at: open it as a single scan does
+    closeSheet();
+    return openFood(food, { via: 'scan' });
+  }
+  P.st.scan++;
+  const got = await quickLog(food, meal, { keep: true, silent: true });
+  if (!got || !BCM || !$('#bcOut')) return;
+  BCM.rows.unshift({ n: food.n, k: got.k, u: a.label });
+  if (ADD) {
+    ADD.added.push({ id: got.id, n: got.n, k: got.k, meal });
+    if ($('#addFoot')) addFoot();
+    addLeft();
+  }
+  bcManyDraw();
+  $('#bcNum').value = '';
+  setTimeout(() => BCM && $('#bcNum') && !bcStop && A.bcScan(), 1200);
+}
 function bcScanStop() {
   if (bcStop) bcStop();
   bcStop = null;
@@ -1353,13 +1462,21 @@ A.bcScan = async () => {
     hint = $('#bcHint');
   if (!box) return;
   box.classList.remove('hide');
-  hint.textContent = 'Point the camera at the barcode.';
-  if ($('#bcOut')) $('#bcOut').innerHTML = '';
+  hint.textContent =
+    BCM && BCM.rows.length ? 'Point the camera at the next barcode.' : 'Point the camera at the barcode.';
+  if ($('#bcOut')) bcManyDraw();
   try {
     const stop = await startScanner(/** @type {HTMLVideoElement} */ ($('#bcVideo')), code => {
       bcStop = null;
       if (!$('#bcNum')) return;
       if (navigator.vibrate) navigator.vibrate(40);
+      if (BCM) {
+        // the same packet still in front of the camera is not added twice
+        if (code === BCM.last && Date.now() - BCM.at < 6000)
+          return setTimeout(() => BCM && $('#bcNum') && A.bcScan(), 900);
+        BCM.last = code;
+        BCM.at = Date.now();
+      }
       $('#bcScan').classList.add('hide');
       $('#bcHint').innerHTML = `Read ${esc(code)}. <button class="link" data-act="bcScan">Scan again</button>`;
       $('#bcNum').value = code;
@@ -1403,6 +1520,7 @@ A.bcFind = async () => {
       return;
     }
   }
+  if (food && BCM) return bcManyAdd(food);
   if (food) {
     closeSheet();
     P.st.scan++;

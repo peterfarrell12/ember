@@ -249,6 +249,9 @@ const SYN = {
   swede: ['rutabaga'],
   yoghurt: ['yogurt'],
   yogurt: ['yoghurt'],
+  hummus: ['houmous'],
+  houmous: ['hummus'],
+  humus: ['houmous', 'hummus'],
   wholemeal: ['whole wheat', 'whole grain', 'wholegrain'],
   skimmed: ['skim', 'nonfat', 'fat free'],
   biscuit: ['cookie'],
@@ -424,6 +427,7 @@ const CORE_GROUPS = [
   ['nut', 'Nuts and seeds'],
   ['oil', 'Oils and basics'],
   ['snack', 'Snacks and drinks'],
+  ['out', 'Takeaway and deli'],
 ];
 const coreSlug = name => norm(name).trim().replace(/ /g, '-');
 function setCore(list) {

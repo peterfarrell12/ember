@@ -149,3 +149,26 @@ test('snacks and drinks are core foods, and drinks are poured in millilitres', (
   for (const q of ['guinness 0.0', 'coke zero']) assert.ok(!X.searchAll(q, 5).gen.some(x => x.food.core != null), q);
   assert.ok(X.CORE_GROUPS.some(([k, l]) => k === 'snack' && l === 'Snacks and drinks'));
 });
+
+/* Branded searches (Tesco, Dunnes, Aldi, Lidl and the names on Irish shelves) have a scorecard of their own:
+   each line is a search and what the product and its brand must read like. Add a line when one is found wanting. */
+test('branded searches find a product of that brand first', () => {
+  const X = loadSearch();
+  X.DB.br = JSON.parse(fs.readFileSync(new URL('../../prototype/app/foods-brands.json', import.meta.url), 'utf8'));
+  X.DB.L.br = X.DB.br.map(r => X.norm(r[0] + ' ' + r[1]));
+  X.DB.st.br = 'ready';
+  const cases = JSON.parse(fs.readFileSync(new URL('./brand-searches.json', import.meta.url), 'utf8'));
+  let first = 0;
+  const misses = [];
+  for (const [q, re] of cases) {
+    const got = X.searchAll(q, 14).br.map(x => x.food.n + ' [' + x.food.b + ']'),
+      want = new RegExp(re, 'i');
+    if (got[0] && want.test(got[0])) first++;
+    else misses.push(q + ' -> ' + (got[0] || 'nothing'));
+    assert.ok(
+      got.slice(0, 3).some(g => want.test(g)),
+      q + ' has it in the first three: ' + got.slice(0, 3).join(' ; '),
+    );
+  }
+  assert.ok(first / cases.length >= 0.95, `right product first for ${first} of ${cases.length}:\n` + misses.join('\n'));
+});

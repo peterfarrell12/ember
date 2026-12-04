@@ -403,6 +403,15 @@ try {
             : x.querySelector('.n').textContent + ' | ' + x.querySelector('.ell').textContent,
         ),
       );
+    // the opening lists are one list, each row saying why it is there, and protein left sits beside calories left
+    await p.waitForSelector('#addOne');
+    assert.deepEqual(
+      (await rows()).filter(x => x[0] === '#'),
+      [],
+      'no headings over the opening list',
+    );
+    assert.match(await p.innerText('#addOne'), /Usual (breakfast|lunch|dinner|snacks)/);
+    assert.match(await p.innerText('#addLeft'), /kcal · [\d,]+ g protein left/);
     await p.fill('#q', 'chick');
     await p.waitForSelector('#addHad');
     let r = await rows();
@@ -418,14 +427,20 @@ try {
     await p.fill('#q', '2 eggs');
     await p.waitForFunction(() => /^Egg/.test(document.querySelector('#addList .frow .n')?.textContent || ''));
     r = (await rows()).filter(x => x[0] !== '#');
-    assert.match(r[0], /^Egg, boiled \| 2 × 1 medium egg · 100 g$/, r[0]);
+    assert.match(r[0], /^Egg, boiled \| 2 medium eggs · 100 g$/, r[0]);
+    // one food with its amount is not offered to Ember AI as a meal; a list of foods still is
+    assert.equal(await p.locator('[data-act="sayQ"]').count(), 0);
+    await p.fill('#q', '2 eggs and toast');
+    await p.waitForSelector('[data-act="sayQ"]');
     // a product whose name starts with a number is searched as typed
     await p.fill('#q', '7 up');
     await p.waitForFunction(() => /7 ?up/i.test(document.querySelector('#addList .frow .n')?.textContent || ''));
     assert.ok(!(await rows()).some(x => /7 × /.test(x)));
     // the plus logs the amount typed
     await p.fill('#q', '3 eggs');
-    await p.waitForFunction(() => /3 × /.test(document.querySelector('#addList .frow .ell')?.textContent || ''));
+    await p.waitForFunction(() =>
+      /3 medium eggs/.test(document.querySelector('#addList .frow .ell')?.textContent || ''),
+    );
     await p.click('#addList .frow .qadd');
     await p.click('[data-act="closeSheet"]').catch(() => {});
     await award(p);
@@ -438,6 +453,14 @@ try {
     await p.fill('#q', 'chick');
     await p.waitForSelector('#addHad');
     assert.match(await p.innerText('#addList .frow .k'), /kcal\s*\d+ g protein/);
+    // the high protein filter keeps the foods with at least a fifth of their calories from protein
+    await p.fill('#q', 'yogurt');
+    await p.waitForSelector('#addHp');
+    const all = await p.locator('#addList .frow').count();
+    await p.click('[data-act="addHp"]');
+    await p.waitForFunction(n => document.querySelectorAll('#addList .frow').length < n, all);
+    assert.ok((await p.locator('#addList .frow').count()) > 0);
+    await p.click('[data-act="addHp"]');
     // snacks and drinks can be browsed, and a pint is a pint
     await p.fill('#q', '');
     await p.click('[data-seg="addTab"] [data-val="browse"]');
@@ -446,13 +469,52 @@ try {
     assert.match(snacks.replace(/\s+/g, ' '), /Stout .*1 pint · 568 ml/);
     assert.match(snacks.replace(/\s+/g, ' '), /Spirits .*1 measure · 35.5 ml/);
     assert.match(snacks.replace(/\s+/g, ' '), /Hot chocolate, with semi-skimmed milk .*1 mug · 260 ml/);
+    // and so can what is bought ready to eat
+    await p.click('[data-act="addGrp"][data-k="out"]');
+    assert.match((await p.innerText('#addBrowse')).replace(/\s+/g, ' '), /Chipper chips .*1 regular bag · 300 g/);
+    await p.click('.sheet [data-act="close"]');
+    // a food in the diary is swapped for another at the same weight, and Undo puts the first one back
+    await p.click('.entry:has-text("Egg, boiled")');
+    await p.click('#fdSwap');
+    await p.fill('#q', 'turkey breast');
+    await p.waitForFunction(() =>
+      /^Turkey breast/.test(document.querySelector('#addList .frow .n')?.textContent || ''),
+    );
+    await p.click('#addList .frow .res');
+    await p.waitForFunction(() => /Turkey breast, grilled/.test(document.querySelector('.meals').innerText));
+    assert.match((await p.innerText('.meals')).replace(/\s+/g, ' '), /Turkey breast, grilled.{0,40}150 g/);
+    assert.doesNotMatch(await p.innerText('.meals'), /Egg, boiled/);
+    await p.click('#toasts [data-act="undoRemove"]');
+    await p.waitForFunction(() => /Egg, boiled/.test(document.querySelector('.meals').innerText));
+    // a meal saved from the diary is found by what is in it
+    await p.click('[data-act="mealMenu"]');
+    await p.click('.menu [data-act="saveMeal"]');
+    await p.fill('#reName', 'Usual start');
+    await p.click('[data-act="saveRecipe"]');
+    await p.waitForFunction(() => !document.querySelector('#reName'));
+    await award(p);
+    for (let i = 0; i < 4 && (await p.locator('.sheet [data-act="close"]').count()); i++) {
+      await p.click('.sheet [data-act="close"] >> nth=-1');
+      await p.waitForTimeout(350);
+    }
+    await p.click('nav.tabs .fab');
+    await p.fill('#q', 'egg');
+    await p.waitForSelector('#addInside');
+    assert.match(
+      (await p.innerText('#addInside + .list')).replace(/\s+/g, ' '),
+      /Usual start .*1 serving · \d+ g · with Egg, boiled/,
+    );
     await p.click('.sheet [data-act="close"]');
     // the day is copied to tomorrow from the meal's menu, and the toast opens that day
     await p.click('[data-act="mealMenu"]');
     await p.click('.menu [data-act="copyTo"]:not([data-meal])');
     await p.waitForSelector('#cpGo');
     assert.match(await p.innerText('#cpGo'), /Copy to Tomorrow/);
+    // a second day ticked repeats it across the week
+    await p.click('#cpDays .chipb[aria-pressed="false"] >> nth=-1');
+    assert.match(await p.innerText('#cpGo'), /Copy to 2 days/);
     await p.click('#cpGo');
+    assert.match(await p.innerText('#toasts'), /copied to 2 days/);
     await p.click('#toasts [data-act="goDate"]');
     await p.waitForFunction(() => /Tomorrow/.test(document.querySelector('.datenav .d')?.textContent || ''));
     assert.match(await p.innerText('.meals'), /Egg, boiled/);

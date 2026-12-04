@@ -91,7 +91,7 @@ fish | Anchovies | | *Tinned in oil, drained=Anchovies, canned in oil, drained |
 fish | Fish fingers | | *Grilled or baked=Fish fingers, cod, grilled/baked | 1 fish finger:28, 3 fish fingers:84
 
 # ---------- eggs and dairy ----------
-egg | Egg | eggs, hen egg, chicken egg, whole egg | Raw=Eggs, chicken, whole, raw ; *Boiled=Eggs, chicken, whole, boiled ; Poached=Eggs, chicken, whole, poached ; Fried, no fat=Eggs, chicken, whole, fried, without fat ; Scrambled, no milk=Eggs, chicken, whole, scrambled, without milk | 1 medium egg:50, 1 large egg:57, 2 medium eggs:100, 2 large eggs:114, 3 medium eggs:150
+egg | Egg | eggs, fried egg, fried eggs, hen egg, chicken egg, whole egg | Raw=Eggs, chicken, whole, raw ; *Boiled=Eggs, chicken, whole, boiled ; Poached=Eggs, chicken, whole, poached ; Fried, no fat=Eggs, chicken, whole, fried, without fat ; Scrambled, no milk=Eggs, chicken, whole, scrambled, without milk | 1 medium egg:50, 1 large egg:57, 2 medium eggs:100, 2 large eggs:114, 3 medium eggs:150
 egg | Scrambled egg, with milk | scrambled eggs | *=Eggs, chicken, scrambled, with semi-skimmed milk | 2 eggs, scrambled:120, 1 egg, scrambled:60
 egg | Omelette | omelet, plain omelette | *=Omelette, plain, homemade | 2 egg omelette:120, 3 egg omelette:180
 egg | Egg white | egg whites, whites | *Raw=Eggs, chicken, white, raw ; Boiled=Eggs, chicken, white, boiled | 1 egg white:33, 2 egg whites:66, 3 egg whites:99
@@ -391,3 +391,63 @@ snack | Red wine | wine, glass of wine | *=Wine, red | 1 small glass:125, 1 medi
 snack | White wine | wine, glass of wine | *Dry=Wine, white, dry ; Medium=Wine, white, medium ; Sparkling=Wine, white, sparkling | 1 small glass:125, 1 medium glass:175, 1 large glass:250
 snack | Spirits | vodka, gin, whiskey, whisky, rum | *=Spirits, 40% volume | 1 measure:35.5, 1 double:71
 
+
+# ---------- takeaway and deli ----------
+# What is bought ready to eat: the chipper, the Chinese, the Indian, pizza, a burger, a sandwich from the deli.
+# Each is a row of the UK tables, so a figure is an average for the dish, not any one shop's.
+out | Chipper chips | chips, chip shop chips, bag of chips, takeaway chips | *=Potato chips, fried in commercial oil, from takeaway fish and chip shops | 1 regular bag:300, 1 small bag:200, 1 large bag:400
+out | Fast food fries | fries, french fries, chips, mcdonalds fries | *=Potato chips, fine cut, from fast food outlets | 1 medium:115, 1 small:80, 1 large:150
+out | Battered cod | fish and chips, fish supper, cod in batter, battered fish, chipper fish | *=Cod, in batter, fried, takeaway | 1 fish:200, 1 small fish:150
+out | Battered chicken | chicken in batter, chipper chicken, fried chicken | *=Chicken portions, battered, deep fried, takeaway | 1 portion:150
+out | Coated chicken pieces | chicken nuggets, nuggets, chicken tenders, chicken goujons, fried chicken, popcorn chicken | *=Chicken pieces, coated, takeaway | 1 piece:20, 6 pieces:120, 9 pieces:180
+out | Saveloy | chipper sausage | *=Saveloy, unbattered, takeaway | 1 saveloy:65
+out | Hamburger | burger, takeaway burger, beef burger in a bun | *=Burger, hamburger, takeaway | 1 burger:105
+out | Cheeseburger | burger, takeaway burger | *=Burger, cheeseburger, takeaway | 1 burger:120
+out | Quarter pounder with cheese | burger, quarter pounder | *=Burger, Quarter Pounder with cheese, takeaway | 1 burger:200
+out | Chicken burger | chicken fillet burger, burger | *=Burger, chicken, takeaway | 1 burger:180
+out | Doner kebab | kebab, doner | *In pitta with salad=Doner kebab in pitta bread with salad {1 kebab:330, 1 small kebab:230} ; Meat only=Doner kebabs, meat only {1 portion:130}
+out | Shish kebab | kebab, chicken kebab, lamb kebab | *In pitta with salad=Shish kebab in pitta bread with salad {1 kebab:250} ; Meat only=Shish kebab, meat only {1 portion:90}
+out | Pizza, cheese and tomato | margherita, pizza, margarita | *=Pizza, cheese and tomato, retail | 1 slice:70, half a 10 inch pizza:150, 1 whole 10 inch pizza:300
+out | Pizza, meat topped | pepperoni pizza, pizza, meat feast, takeaway pizza | *=Pizza, meat topped, retail and takeaway | 1 slice:80, half a 10 inch pizza:170, 1 whole 10 inch pizza:340
+out | Pizza, vegetarian | veggie pizza, pizza, takeaway pizza | *=Pizza, vegetarian, retail and takeaway | 1 slice:80, half a 10 inch pizza:170, 1 whole 10 inch pizza:340
+out | Pizza, ham and pineapple | hawaiian pizza, pizza | *=Pizza, ham and pineapple, retail | 1 slice:80, half a 10 inch pizza:170, 1 whole 10 inch pizza:340
+out | Chicken curry, takeaway | curry, indian, chicken curry, indian takeaway | *=Curry, chicken, average, takeaway | 1 takeaway tub:350, half a tub:175
+out | Chicken tikka masala | curry, tikka masala, indian | *=Curry, chicken tikka masala, retail, reheated | 1 portion:350, half a portion:175
+out | Chicken korma | curry, korma, indian | *=Curry, chicken korma, homemade | 1 portion:350, half a portion:175
+out | Prawn curry, takeaway | curry, prawn bhuna, prawn madras, indian | *Average=Curry, prawn, takeaway ; Bhuna=Curry, Prawn bhuna, takeaway ; Madras=Curry, Prawn madras, takeaway | 1 takeaway tub:350, half a tub:175
+out | Thai green chicken curry | thai curry, green curry, thai | *=Curry, chicken, Thai green, takeaway and restaurant | 1 portion:350, half a portion:175
+out | Chicken biryani | biryani, biriyani, indian | *=Biryani, chicken, takeaway | 1 portion:400, half a portion:200
+out | Naan bread | naan, nan bread, indian | *Plain=Bread, naan, retail ; Peshwari=Bread, naan, peshwari naan, takeaway and retail | 1 naan:130, half a naan:65
+out | Poppadom | papadum, poppadoms, popadom, indian | *=Papadums, takeaway | 1 poppadom:12, 2 poppadoms:24
+out | Vegetable pakora | pakora, bhaji, onion bhaji, indian | *=Pakora, vegetable, takeaway and restaurant | 1 pakora:25, 4 pakoras:100
+out | Samosa | samosas, meat samosa, vegetable samosa, indian | *Meat=Meat samosas, takeaway ; Vegetable=Samosas, vegetable, retail | 1 samosa:70
+out | Fried rice, takeaway | egg fried rice, fried rice, chinese, chinese rice | *=Rice, egg fried, takeaway | 1 takeaway tub:300, half a tub:150
+out | Chicken chow mein | chow mein, noodles, chinese | *=Chow mein, chicken, takeaway | 1 takeaway tub:350, half a tub:175
+out | Sweet and sour chicken | sweet and sour, chinese, chicken balls | *=Sweet and sour chicken, takeaway | 1 takeaway tub:350, half a tub:175
+out | Sweet and sour pork | sweet and sour, chinese | *=Sweet and sour pork, battered, takeaway | 1 takeaway tub:350, half a tub:175
+out | Beef in black bean sauce | black bean beef, chinese, beef and green peppers | *=Stir-fry beef with green peppers and blackbean sauce, takeaway | 1 takeaway tub:350, half a tub:175
+out | Szechuan prawns | chinese, king prawn szechuan | *=Szechuan prawns with vegetables, takeaway | 1 takeaway tub:350, half a tub:175
+out | Chicken satay | satay, satay chicken, chinese | *=Chicken satay, takeaway | 1 skewer:40, 1 portion:160
+out | Spring roll | spring rolls, chinese | *=Spring rolls, meat, takeaway | 1 spring roll:60, 1 mini spring roll:20
+out | Prawn crackers | chinese | *=Prawn crackers, takeaway | 1 bag:60, 1 handful:15
+out | Prawn toast | sesame prawn toast, chinese | *=Sesame prawn toast, takeaway | 1 piece:25, 4 pieces:100
+out | Stir-fried vegetables, takeaway | chinese vegetables, mixed vegetables | *=Vegetables, stir-fried, takeaway | 1 takeaway tub:300, half a tub:150
+out | Chicken fajita filling | fajita, fajitas, mexican | *=Fajita, chicken, meat only, takeaway and restaurant | 1 portion:150
+out | Sandwich, chicken salad | chicken sandwich, deli sandwich, sandwich | *=Sandwich, white bread, chicken salad | 1 sandwich:190
+out | Sandwich, ham salad | ham sandwich, deli sandwich, sandwich | *=Sandwich, white bread, ham salad | 1 sandwich:180
+out | Sandwich, egg mayonnaise | egg sandwich, egg mayo sandwich, sandwich | *=Sandwich, white bread, egg mayonnaise | 1 sandwich:170
+out | Sandwich, tuna mayonnaise | tuna sandwich, tuna mayo sandwich, sandwich | *=Sandwich, white bread, tuna mayonnaise | 1 sandwich:170
+out | Sandwich, cheese and pickle | cheese sandwich, sandwich | *=Sandwich, white bread, cheddar cheese and pickle | 1 sandwich:170
+out | Sandwich, BLT | blt, bacon sandwich, sandwich | *=Sandwich, white bread, bacon, lettuce and tomato | 1 sandwich:180
+out | Sushi | salmon nigiri, tuna nigiri, nigiri, sushi roll | *Salmon nigiri=Sushi, salmon nigiri ; Tuna nigiri=Sushi, tuna nigiri ; Vegetable=Sushi, vegetable | 1 piece:30, 6 pieces:180
+out | Coleslaw | deli coleslaw, slaw | *Standard=Coleslaw, not low calorie, retail ; Reduced calorie=Coleslaw, with reduced calorie dressing, retail | 1 tablespoon:45, 1 small tub:100
+out | Quiche Lorraine | quiche | *=Quiche, Lorraine, shortcrust pastry, retail | 1 slice:140, 1 individual quiche:160
+out | Cornish pasty | pasty, pastie | *=Cornish pasty, retail | 1 pasty:230
+out | Pork pie | | *=Pork pie, individual | 1 pie:140, 1 mini pie:50
+out | Beef pie | steak pie, meat pie, pie | *=Pie, beef, puff or shortcrust pastry, individual, retail | 1 pie:210
+out | Chicken pie | chicken and mushroom pie, pie | *=Pie, chicken, individual, baked | 1 pie:210
+out | Lasagne | lasagna, beef lasagne | *Shop bought=Lasagne, retail, reheated ; Homemade=Lasagne, homemade | 1 portion:400, 1 small portion:300
+out | Spaghetti bolognese | spag bol, bolognese, spaghetti bolognaise | *Shop bought, with spaghetti=Spaghetti bolognese, retail, reheated, with spaghetti ; Homemade=Spaghetti bolognese, homemade | 1 portion:400, 1 small portion:300
+out | Chilli con carne | chilli, chili | *With rice, shop bought=Chilli con carne, retail, reheated, with rice {1 portion:400} ; Without rice, shop bought=Chilli con carne, retail, reheated {1 portion:250} ; Homemade=Chilli con carne, homemade {1 portion:250}
+out | Cottage pie | shepherds pie, shepherd's pie | *=Pie, Cottage/Shepherd's, reheated | 1 portion:400, 1 small portion:300
+out | Thick milkshake | milkshake, shake, takeaway milkshake | *=Milkshake, thick, takeaway | 1 regular:300, 1 large:400
