@@ -893,7 +893,11 @@ try {
       await b.goto(APP + "#today");
       await b.reload();
       await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
-      assert.match(await text(b, "#todo"), /To do today \| \d \| 0 of \d+ done \| Sit down for one meal without a screen/);
+      assert.match(
+        await text(b, "#todo"),
+        /To do today \| \d \| 0 of \d+ done \| M \| T \| W \| T[\s\S]*?Log my day \| Sit down for one meal without a screen/,
+        "the week as rings, Log my day, then the coach's habits first",
+      );
       assert.match(
         await text(b, "#todo"),
         /Your coach sees which days you did the habits they set, and how many in a row\. Your own habits and your notes stay with you\./,
