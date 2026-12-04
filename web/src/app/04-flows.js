@@ -1169,6 +1169,7 @@ function openSay(ctx = {}) {
   );
   const w = sheets[sheets.length - 1];
   w._onClose = () => {
+    if (SAY) SAY.want = false;
     if (AI.dict && SAY && SAY.listening) AI.dict.stop().catch(() => {});
   };
   setTimeout(() => {
@@ -1179,10 +1180,16 @@ function openSay(ctx = {}) {
 A.mic = () => {
   if (!AI.dict) return;
   if (SAY.listening) {
+    SAY.want = false; // the person tapped to finish
     AI.dict.stop().catch(() => {});
     return;
   }
+  // listening carries on through pauses until the person taps to finish, as in the voice panel (voicelog.js)
+  SAY.want = true;
+  SAY.heard = false;
+  SAY.restarts = 0;
   AI.dict.start().catch(e => {
+    SAY.want = false;
     if (e && e.code === 'not_granted') {
       AI.dict = null;
       const r = $('#sayMicRow');
@@ -1205,17 +1212,32 @@ function wireDictation() {
     coDictHeard('final', text);
     const t = $('#sayText');
     if (t && text) t.value = (t.value ? t.value.replace(/\s+$/, '') + ' ' : '') + text;
+    if (SAY && text) SAY.heard = true;
     const l = $('#sayLive');
-    if (l) l.textContent = 'Listening…';
+    if (l) l.textContent = 'Listening… tap when you are done.';
   });
   AI.dict.onState(({ state }) => {
     asDict('state', state);
     coDictHeard('state', state);
+    // the browser or phone stopped by itself at a pause while describing a meal: keep listening, up to a point
+    if (SAY && !AS && state !== 'listening' && SAY.listening && SAY.want && SAY.heard && (SAY.restarts || 0) < 6) {
+      SAY.restarts = (SAY.restarts || 0) + 1;
+      AI.dict.start().catch(() => {
+        if (!SAY) return;
+        SAY.want = false;
+        SAY.listening = false;
+        const b = $('#micBtn');
+        if (b) b.classList.remove('on');
+      });
+      return;
+    }
     if (SAY) SAY.listening = state === 'listening';
     const b = $('#micBtn');
     if (b) b.classList.toggle('on', state === 'listening');
     const l = $('#sayLive');
-    if (l) l.textContent = state === 'listening' ? 'Listening…' : 'Tap the microphone to add more, or work it out.';
+    if (l)
+      l.textContent =
+        state === 'listening' ? 'Listening… tap when you are done.' : 'Tap the microphone to add more, or work it out.';
   });
 }
 document.addEventListener('aiready', wireDictation);
@@ -1225,6 +1247,7 @@ async function ensureDB() {
 A.sayGo = async () => {
   const text = ($('#sayText').value || '').trim();
   if (text.length < 2) return toast('Say or type what you ate first.');
+  SAY.want = false;
   if (AI.dict && SAY.listening) await AI.dict.stop().catch(() => {});
   const body = $('#sayBody');
   const keep = body.innerHTML;

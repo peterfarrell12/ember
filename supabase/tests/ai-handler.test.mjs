@@ -259,6 +259,22 @@ test('every task builds from exactly the values it declares', () => {
   }
 });
 
+test('an optional value may be left out, and is used when given', () => {
+  const textOf = r => r.messages.map(m => (typeof m.content === 'string' ? m.content : '')).join('\n');
+  for (const [name, t] of Object.entries(TASKS)) {
+    if (!t.optional) continue;
+    const vars = Object.fromEntries(t.vars.map(n => [n, '<' + n + '>']));
+    const without = readRequest({ task: name, vars });
+    assert.ok(!without.error, name + ' without its optional values');
+    assert.ok(!textOf(without).includes('undefined'), name);
+    const all = { ...vars, ...Object.fromEntries(t.optional.map(n => [n, '<' + n + '>'])) };
+    const withAll = readRequest({ task: name, vars: all });
+    assert.ok(!withAll.error, name + ' with them');
+    for (const n of t.optional) assert.ok(textOf(withAll).includes('<' + n + '>'), `${name} uses ${n}`);
+  }
+  assert.match(readRequest({ task: 'parse_text', vars: { text: 'x', nope: 'y' } }).error.body.error.message, /Unexpected value: nope/);
+});
+
 /* ----- product lookup on the web ----- */
 const good = {
   found: true,
