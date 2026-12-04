@@ -114,11 +114,19 @@ A.rsLinkGo = () => {
   if (typed.length < 4) return toast('Paste the link first.');
   const got = shareIn({ url: /^https?:\/\//i.test(typed) ? typed : 'https://' + typed });
   if (!got) return toast('That does not look like a web address. Paste the link to the recipe page.');
-  const dest = (RS && RS.dest) || 'mine';
+  const dest = (RS && RS.dest) || 'mine',
+    meal = RS && RS.meal;
   closeAll();
   rsOpen(got, dest);
+  if (meal && RS) RS.meal = meal;
 };
 A.newRecipeLink = () => rsLinkSheet('mine');
+/* from the Add sheet: the same link sheet, with a serving going to the meal that was being added to */
+A.addRecipeLink = () => {
+  const meal = ADD && ADD.meal;
+  rsLinkSheet('mine');
+  if (RS && meal) RS.meal = meal;
+};
 
 /* ---------- read and match ---------- */
 function rsOpen(got, dest) {

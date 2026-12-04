@@ -324,6 +324,18 @@ await step(
     await pg.click('[data-act="rsLinkGo"]');
     await pg.waitForSelector('#rsBody .banner');
     assert.match(await text(pg, '#rsBody'), /No recipe was found on that page/);
+    await pg.click('.sheet [data-act="close"]');
+
+    // and from Add, beside search, photo and barcode: a serving goes to the meal being added to
+    await act(pg, 'add', { meal: 'd' });
+    await pg.waitForSelector('#addLink');
+    assert.match(await text(pg, '#addLink'), /Recipe from a link \| Paste a recipe page and Ember works out a serving/);
+    await shot(pg, 'share-390-add');
+    await pg.click('#addLink');
+    await pg.fill('#rsUrl', 'https://a-blog.example/blog/lentil-soup');
+    await pg.click('[data-act="rsLinkGo"]');
+    await pg.waitForSelector('#rsFoot [data-seg="rsMeal"]');
+    assert.equal(await pg.getAttribute('#rsFoot [data-seg="rsMeal"] [aria-pressed="true"]', 'data-val'), 'd');
     await pg.context().close();
   },
 );
@@ -383,6 +395,13 @@ if (process.env.SHOTS) {
       await allow(pg);
       await pg.waitForSelector('#rsItems .rev');
       await shot(pg, name);
+      await pg.context().close();
+    }
+    for (const dark of [false, true]) {
+      const pg = await person(320, { dark });
+      await act(pg, 'add', { meal: 'd' });
+      await pg.waitForSelector('#addLink');
+      await shot(pg, 'share-320-add' + (dark ? '-dark' : ''));
       await pg.context().close();
     }
   });
