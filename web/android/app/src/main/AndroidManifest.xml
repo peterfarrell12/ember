@@ -26,6 +26,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ie.ember.app" android:host="signin" />
             </intent-filter>
+
+            <!-- Ember is offered when a link or some words are shared from another app: a recipe page from a
+                 browser. EmberSharePlugin keeps what was shared until the web app asks for it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <provider

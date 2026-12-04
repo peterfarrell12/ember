@@ -23,6 +23,7 @@ function openAdd(ctx = {}) {
         : `<div class="stack" id="addTiles">
       <button class="say" data-act="say"><span class="say-i">${ic('mic')}</span><span class="grow"><b>Say or type what you ate</b><small>"Two eggs on buttered toast and a flat white"</small></span>${ic('chev-r')}</button>
       <div class="tiles t3"><button class="tile" data-act="photo">${ic('camera')}Photo</button><button class="tile" data-act="barcode">${ic('barcode')}Barcode</button><button class="tile" data-act="quick">${ic('bolt')}Quick add</button></div>
+      ${!ctx.first && recipeLinkOn() ? `<button class="say slim" id="addLink" data-act="addRecipeLink"><span class="say-i">${ic('link')}</span><span class="grow"><b>Recipe from a link</b><small>Paste a recipe page and Ember works out a serving</small></span>${ic('chev-r')}</button>` : ''}
       ${
         ctx.first
           ? '' // the first log asks one thing, what they have eaten: water, caffeine, exercise and weight wait on Today

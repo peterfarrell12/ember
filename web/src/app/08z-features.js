@@ -172,7 +172,7 @@ const FEATURE_ACTIONS = {
     'ktIngDel',
     'ktLine',
     'ktLink',
-    'ktLinkGo',
+    'rsLib',
     'ktMatch',
     'ktMine',
     'ktMineGo',

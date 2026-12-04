@@ -258,10 +258,11 @@ try {
       code = (await a.innerText("#ciOut .sq-code")).trim();
       assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
       await closeSheets(a);
-      assert.match(
-        await text(a, "#main"),
-        /Invitations waiting[\s\S]*Bee[\s\S]*Code /,
-      );
+      // the dashboard counts the invitations that wait; the row opens them, each with its code
+      assert.match(await text(a, "#dhBiz"), /Invitations waiting \| Sent, not accepted yet \| 1/);
+      await a.click('#dhBiz [data-act="dhInvites"]');
+      assert.match(await text(a, ".sheet >> nth=-1"), /Invitations waiting[\s\S]*Bee[\s\S]*Code /);
+      await closeSheets(a);
       assert.equal(
         await a.locator('[data-act="coClient"][data-id^="u:"]').count(),
         0,
@@ -551,7 +552,7 @@ try {
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
-        /To do[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\| Review/,
+        /To do[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
       );
       await shot(a, "coach-clients-inbox", true);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
@@ -1158,7 +1159,8 @@ try {
           !!cee &&
           cee.data.msg &&
           cee.data.msg.t === "Welcome aboard." &&
-          cee.data.checkin.form.qs.length === 3 &&
+          // the welcome arrives in parts: the message can be there a moment before the check-in
+          cee.data.checkin?.form?.qs.length === 3 &&
           cee.data.checkin.form.title === "Ann's Friday check-in" &&
           !(bee.data.msg && bee.data.msg.t === "Welcome aboard.")
         );
@@ -1586,8 +1588,8 @@ try {
       // the coach: the consultation is in the inbox to answer; the self check-in is not something to answer
       await a.reload();
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
-      assert.match(await text(a, "#main"), /To do[\s\S]*Dee \| Consultation[^|]*\| Review/);
-      assert.equal(await a.locator('.q-main[data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
+      assert.match(await text(a, "#main"), /To do[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
+      assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
       assert.match(await text(a, ".sheet >> nth=-1"), /Dee: Consultation[\s\S]*What do you want to achieve, and by when\? \| Lose 5 kg by the summer[\s\S]*Where will you train\? \| A gym, Outdoors[\s\S]*No answer/);
@@ -1978,10 +1980,13 @@ try {
       await clear(d);
       // the coach: the review leaves out what was not asked, shows the photo, and sends targets with the reply
       await a.reload();
-      await a.waitForSelector('.q-main[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
-      await a.click('.q-main[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
+      // the row's own button opens the most pressing thing, this week's check-in; older ones are listed under it
+      await a.waitForSelector('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
+      await a.click('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
-      await a.waitForSelector(".rv-w .pht img", { timeout: 15000 });
+      await a.waitForSelector(".rv-w .pht img", { timeout: 15000 }).catch(async (e) => {
+        throw new Error(e.message.split("\n")[0] + " | the review read: " + (await text(a, ".sheet >> nth=-1")).slice(0, 1500));
+      });
       const rv = await text(a, ".sheet >> nth=-1");
       assert.match(rv, /Dee: Dee's check-in[\s\S]*Any pain this week\? \| No \| This week's photos \| Side[\s\S]*Their week[\s\S]*Photos[\s\S]*Your reply/i);
       assert.doesNotMatch(rv, /Where, and how bad/);
@@ -2158,6 +2163,8 @@ try {
       await until("the programme running again", async () => ((await assign()).hold || {}).on === false);
       await d.reload();
       await d.waitForSelector('#todo [data-act="hbTick"]', { timeout: 25000, state: "attached" });
+      // the page may be drawn once from what the device remembered, before the server's answer arrives
+      await d.waitForSelector("#holdStrip", { state: "detached", timeout: 25000 });
       assert.equal(await d.locator("#holdStrip").count(), 0);
       // the days of the week to train on: suggested by the coach, set only if the client says so
       await a.click('#cgDays [data-act="coDays"]');
@@ -2201,16 +2208,16 @@ try {
       ).catch((e) => {
         throw new Error(e.message + " | the function answered: " + autoLog.join(" ; "));
       });
-      if (await a.locator('#coQueue [data-act="cqAll"]').count()) await a.click('#coQueue [data-act="cqAll"]');
-      await a.waitForSelector('#coQueue .q-row:has-text("Dee") button.btn[data-act="runSend"]', { timeout: 20000 });
-      assert.match(await text(a, '#coQueue .q-row:has-text("Dee"):has([data-act="runSend"])'), /A new client: send my message, ready to go · Welcome aboard, Dee\. Log one thing today\./);
+      if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
+      await a.waitForSelector('#coQueue .dh-row:has-text("Dee") button.btn[data-act="runSend"]', { timeout: 20000 });
+      assert.match(await text(a, '#coQueue .dh-row:has-text("Dee"):has([data-act="runSend"])'), /A new client: send my message, ready to go · Welcome aboard, Dee\. Log one thing today\./);
       const sent = async (body) => (await admin.from("coach_messages").select("id").eq("body", body)).data.length;
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 0);
-      await a.click('#coQueue .q-row:has-text("Dee") button.btn[data-act="runSend"]');
+      await a.click('#coQueue .dh-row:has-text("Dee") button.btn[data-act="runSend"]');
       await until("the coach's own words in Dee's conversation", async () => (await sent("Welcome aboard, Dee. Log one thing today.")) === 1);
       // the app has finished with it: the row has left the queue
       await a.waitForFunction(
-        () => ![...document.querySelectorAll("#coQueue .q-row")].some((r) => /Dee/.test(r.textContent) && r.querySelector('[data-act="runSend"]')),
+        () => ![...document.querySelectorAll("#coQueue .dh-row")].some((r) => /Dee/.test(r.textContent) && r.querySelector('[data-act="runSend"]')),
         null,
         { timeout: 15000 },
       );
@@ -2218,7 +2225,7 @@ try {
       await a.reload();
       await a.waitForSelector("#coQueue", { timeout: 20000 });
       await a.waitForTimeout(1500);
-      assert.equal(await a.locator('#coQueue .q-row:has-text("Dee") [data-act="runSend"]').count(), 0);
+      assert.equal(await a.locator('#coQueue .dh-row:has-text("Dee") [data-act="runSend"]').count(), 0);
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 1);
       await a.click('#main [data-act="coRules"]');
       await a.waitForFunction(() => /What your rules did/i.test(document.querySelector("#rulesBody")?.innerText || ""), null, { timeout: 15000 });
@@ -2249,9 +2256,9 @@ try {
       await shot(a, "coach-leads", true);
       await closeSheets(a);
       // the queue on a phone shows its first few; "more" opens the rest in place
-      if (await a.locator('#coQueue [data-act="cqAll"]').count()) await a.click('#coQueue [data-act="cqAll"]');
-      await a.waitForSelector('#coQueue .q-row:has-text("Fiona Kelly")');
-      assert.match(await text(a, '#coQueue .q-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
+      if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
+      await a.waitForSelector('#coQueue .dh-row:has-text("Fiona Kelly")');
+      assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
       // an agreement in the coach's own words
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
@@ -2292,9 +2299,11 @@ try {
       await clear(d);
       // the coach: the screening waits in the queue and says there was a yes; the agreement is on record and asks for no reply
       await a.reload();
-      await a.waitForSelector('#coQueue .q-row:has-text("Health screening")', { timeout: 20000 });
-      assert.equal(await a.locator('#coQueue .q-row:has-text("Agreement")').count(), 0);
-      await a.click('#coQueue .q-row:has-text("Health screening") .q-main');
+      await a.waitForSelector('#coQueue .dh-row:has-text("Health screening")', { timeout: 20000 });
+      assert.equal(await a.locator('#coQueue .dh-row:has-text("Agreement")').count(), 0);
+      // on the row it is either the thing its button opens, or one of the smaller things listed under it
+      if (await a.locator('#coQueue .dh-x:has-text("Health screening")').count()) await a.click('#coQueue .dh-x:has-text("Health screening")');
+      else await a.click('#coQueue .dh-row:has-text("Health screening") button.btn[data-act="cgInboxOpen"]');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
       assert.match(await text(a, ".sheet >> nth=-1"), /Dee: Health screening[\s\S]*Answered yes to 1 question\. Talk it through before training starts[\s\S]*not a medical assessment[\s\S]*bone, joint or muscle problem[^|]*\| Yes/);
       await shot(a, "coach-screening", true);
@@ -2314,10 +2323,11 @@ try {
       });
       await a.waitForFunction(() => /\b9\b/.test(document.querySelector("#cgPack .num").textContent));
       assert.match(await text(a, "#cgPack"), /Sessions pack \| Change \| 9 \| of 10 sessions left/);
-      // the fortnight ahead: the lead to get back to today, and the check-in that falls due
+      // today, and the days after it folded under: the lead to get back to today, and the check-in that falls due
       await closeSheets(a);
       await a.waitForSelector("#coAgenda");
-      assert.match(await text(a, "#coAgenda"), /The fortnight ahead[\s\S]*Today \| Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
+      if (await a.locator('#dhAhead[aria-expanded="false"]').count()) await a.click("#dhAhead");
+      assert.match(await text(a, "#coAgenda"), /Today[\s\S]*Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
       // the coach's own work, as files
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
@@ -2372,7 +2382,10 @@ try {
       assert.match(ics, /^BEGIN:VCALENDAR[\s\S]*BEGIN:VEVENT[\s\S]*DTSTART:\d{8}T\d{6}Z[\s\S]*SUMMARY:Check-in call with Dee[\s\S]*END:VCALENDAR$/);
       assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1, "only the booked time, not the open one");
       await closeSheets(a);
-      await until("the call in the fortnight ahead", async () => /Check-in call with Dee \| 18:00 · Booked by them, 30 min/.test(await text(a, "#main")));
+      await until("the call in the days ahead", async () => {
+        if (await a.locator('#dhAhead[aria-expanded="false"]').count()) await a.click("#dhAhead");
+        return /18:00 \| Check-in call with Dee \| Booked by them, 30 min/.test(await text(a, "#coAgenda"));
+      });
       // and it is said in the conversation, by the client
       await until("the booking as a message from the client", async () =>
         ((await admin.from("coach_messages").select("body").ilike("body", "Booked a call:%")).data || []).length === 1,

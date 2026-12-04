@@ -339,7 +339,7 @@ function viewToday() {
   ${heroCard(d, t, z)}
   ${bodyCard(S.date)}
   ${exTop ? exerciseCard(d, t) : ''}
-  ${isToday && myUnread() ? msgStrip() : ''}
+  ${coachTodayCard() || (isToday && myUnread() ? msgStrip() : '')}
   ${planStrip(S.date)}
   ${todoCard()}
   ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${grTodayCard()}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
