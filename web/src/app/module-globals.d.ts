@@ -46,6 +46,7 @@ import * as m43 from './depthmeasure.js';
 import * as m44 from './depthcam.js';
 import * as m45 from './density.js';
 import * as m46 from './cycle.js';
+import * as m47 from './cyclehealth.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -543,4 +544,12 @@ declare global {
   const CY_GAP: typeof m46.CY_GAP;
   const longGap: typeof m46.longGap;
   const sampleCycle: typeof m46.sampleCycle;
+  const symptomParts: typeof m46.symptomParts;
+  const weightMatch: typeof m46.weightMatch;
+  const cycleReminder: typeof m46.cycleReminder;
+  const periodsFromHealth: typeof m46.periodsFromHealth;
+  const mergeHealth: typeof m46.mergeHealth;
+  const cycleHealthHere: typeof m47.cycleHealthHere;
+  const cycleHealthAsk: typeof m47.cycleHealthAsk;
+  const cycleHealthRead: typeof m47.cycleHealthRead;
 }

@@ -266,6 +266,66 @@ A.cyFlip = () => {
   A.cySetup();
 };
 
+/* periods read from Apple Health: a switch of its own, where iOS asks for the permission (cyclehealth.js) */
+A.cyHkFlip = async () => {
+  if (!cyOn() || !cycleHealthHere()) return;
+  if (CY.hk) {
+    CY.hk = false;
+    cySave();
+    stOk('stCycleHk');
+    return toast('Ember no longer reads periods from Apple Health. What it brought in stays until you remove it.');
+  }
+  if (!(await cycleHealthAsk())) return toast('Apple Health could not be asked on this phone.');
+  CY.hk = true;
+  cySave();
+  stOk('stCycleHk');
+  const n = await cyHkSync();
+  toast(n ? cyDays(n).replace('day', 'period') + ' added from Apple Health.' : 'On. Nothing new in Apple Health yet.');
+};
+/* read the last six months or so and lay it into the record; what was logged in Ember always stands */
+let cyHkAt = 0;
+async function cyHkSync() {
+  if (!cyOn() || !CY.hk || !cycleHealthHere()) return 0;
+  cyHkAt = Date.now();
+  const days = await cycleHealthRead(addDays(today(), -200));
+  if (!cyOn() || !CY.hk) return 0;
+  const n = mergeHealth(CY, days, today());
+  if (n) cySave();
+  return n;
+}
+/* when the app is opened or comes back to the front, at most every ten minutes */
+// eslint-disable-next-line no-unused-vars -- called at start-up (04-flows.js)
+function cyHkTick() {
+  if (Date.now() - cyHkAt > 6e5) cyHkSync();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) cyHkTick();
+});
+
+/* a reminder the day before a period is expected: on the phone only, and worded so a locked screen says nothing */
+A.cyRemFlip = async () => {
+  if (!cyOn() || !canRemind()) return;
+  if (!CY.rem && !(await askToRemind())) return toast('Notifications are off for Ember in your phone settings.');
+  CY.rem = CY.rem ? '' : '09:00';
+  cySave();
+  remSync();
+  stOk('stCycleRem');
+};
+/* for the phone to schedule, with the other reminders (remInput in 05e-extras.js) */
+// eslint-disable-next-line no-unused-vars -- called from remInput
+function cyReminders() {
+  const r = cyOn() ? cycleReminder(CY, today()) : null;
+  return r
+    ? [
+        {
+          ...r,
+          title: 'A reminder from Ember',
+          body: 'Something you asked to be reminded about. Open Ember to see it.',
+        },
+      ]
+    : [];
+}
+
 /* ---------- period dates, changed by hand ---------- */
 A.cyEdit = () => {
   if (!CY) return;
@@ -282,7 +342,7 @@ function cyEditHtml() {
         ? ps
             .map(
               p =>
-                `<div class="cy-pr" data-s="${p.s}"><label class="f">First day<input class="inp" type="date" max="${t}" value="${p.s}" data-save="cyPer" data-was="${p.s}" data-k="s"></label><label class="f">Last day${p.x ? ' <span class="pill">Assumed</span>' : ''}<input class="inp" type="date" max="${t}" value="${p.e}" data-save="cyPer" data-was="${p.s}" data-k="e"></label><button class="icon-btn" data-act="cyPerDel" data-s="${p.s}" aria-label="Remove the period that began ${cyDate(p.s, 1)}">${ic('trash')}</button></div>`,
+                `<div class="cy-pr" data-s="${p.s}"><label class="f">First day${p.h ? ' <span class="pill">Apple Health</span>' : ''}<input class="inp" type="date" max="${t}" value="${p.s}" data-save="cyPer" data-was="${p.s}" data-k="s"></label><label class="f">Last day${p.x ? ' <span class="pill">Assumed</span>' : ''}<input class="inp" type="date" max="${t}" value="${p.e}" data-save="cyPer" data-was="${p.s}" data-k="e"></label><button class="icon-btn" data-act="cyPerDel" data-s="${p.s}" aria-label="Remove the period that began ${cyDate(p.s, 1)}">${ic('trash')}</button></div>`,
             )
             .join('')
         : `<p class="empty">No periods logged yet.</p>`
@@ -308,6 +368,7 @@ STV.cyPer = el => {
   cyEditDraw();
 };
 A.cyPerDel = ({ s }) => {
+  if (CY.hk) CY.hx = [...(CY.hx || []), s]; // so the next read from Apple Health does not bring it back
   CY = setPeriod(CY, s);
   cySave();
   cyEditDraw();
@@ -345,6 +406,24 @@ function cySetRows() {
         ),
       on &&
         stLink('cyEdit', 'Period dates', 'Add, change or remove a period', CY.ps.length ? String(CY.ps.length) : ''),
+      on &&
+        cycleHealthHere() &&
+        stRowHtml(
+          'Read periods from Apple Health',
+          'Period days you log in Apple Health, or that another app saves there, are added to your cycle here. What you log in Ember always stands. Ember only reads them, and saves nothing back',
+          stSwitch('cyHkFlip', !!CY.hk, 'Read periods from Apple Health'),
+          'stCycleHk',
+        ),
+      on &&
+        CY.kind === 'reg' &&
+        stRowHtml(
+          'Remind me before a period',
+          canRemind()
+            ? 'The day before one is expected, at 9 in the morning. The notification says only "A reminder from Ember", so nothing about your cycle shows on a locked phone'
+            : 'A reminder the day before a period is expected can be switched on in the Ember phone app',
+          canRemind() ? stSwitch('cyRemFlip', !!CY.rem, 'Remind me before a period') : '',
+          'stCycleRem',
+        ),
       on &&
         hasCoach() &&
         stLink(
@@ -511,7 +590,26 @@ function viewCycle() {
       ? `<div class="cy-rows">${sym.map(([, l, n]) => `<div class="cy-row"><span>${l}</span><span class="cy-bar"><i class="plain" style="width:${Math.min(100, (n / sym[0][2]) * 100).toFixed(1)}%"></i></span><span class="tn muted">${cyDays(n)}</span></div>`).join('')}</div><p class="tiny muted">The last 90 days.</p>`
       : `<p class="small muted">Nothing noted in the last 90 days. Tap Log on any day to add what you notice.</p>`
   }</section>`;
-  return `${now}${cycles}${syms}<p class="tiny muted" id="cyNote">${CY_NOTE} ${cyShareLv() ? `It is not sent to Ember AI. Your coach sees ${cyShareLv() === 2 ? 'where you are in your cycle, your period days and the flow and symptoms you log' : 'where you are in your cycle and your period days'}, never your notes. <button class="link" data-act="cyShare">Change</button>` : `Shown only to you: it is not sent to Ember AI${hasCoach() ? ', and your coach sees none of it unless you share it' : ' or to a coach'}.`}</p>`;
+  const parts = symptomParts(CY, t),
+    wm = weightMatch(CY, P.wts, t),
+    pat =
+      parts.length || wm
+        ? `<section class="card stack" id="cyPat"><h2>Your patterns</h2>${
+            wm
+              ? `<p class="small" id="cyWm">On day ${wm.cd} of this cycle you weigh <b>${wm.now.kg} kg</b>. Around the same day of your last cycle (${cyDate(wm.was.d, 1)}) it was ${wm.was.kg} kg: <b>${wm.diff === 0 ? 'the same' : (wm.diff > 0 ? 'up ' : 'down ') + Math.abs(wm.diff) + ' kg'}</b>. Comparing the same point of each cycle leaves out most of the swing from water.</p>`
+              : ''
+          }${
+            parts.length
+              ? `<div class="stack" style="gap:6px" id="cyParts">${parts
+                  .map(
+                    r =>
+                      `<div class="small"><b>${r.label}</b> <span class="muted">${r.top ? 'mostly ' + { period: 'during your period', after: 'after your period', mid: 'mid-cycle', before: 'in the days before your period' }[r.top] : 'at different points of your cycle'}, ${cyDays(r.n)} noted</span></div>`,
+                  )
+                  .join('')}</div>`
+              : ''
+          }<p class="tiny muted">Worked out on your device from what you logged. It describes what you noted, it does not explain it: general guidance, not a diagnosis.</p></section>`
+        : '';
+  return `${now}${cycles}${syms}${pat}<p class="tiny muted" id="cyNote">${CY_NOTE} ${cyShareLv() ? `It is not sent to Ember AI. Your coach sees ${cyShareLv() === 2 ? 'where you are in your cycle, your period days and the flow and symptoms you log' : 'where you are in your cycle and your period days'}, never your notes. <button class="link" data-act="cyShare">Change</button>` : `Shown only to you: it is not sent to Ember AI${hasCoach() ? ', and your coach sees none of it unless you share it' : ' or to a coach'}.`}</p>`;
 }
 
 /* ---------- sharing it with a coach: a choice of its own, off until it is made ---------- */

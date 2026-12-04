@@ -2,6 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  symptomParts,
+  weightMatch,
+  cycleReminder,
+  periodsFromHealth,
+  mergeHealth,
   cycleForCoach,
   cycleFromCoach,
   longGap,
@@ -420,4 +425,129 @@ test('sharing levels: 1 and 2 only', () => {
     [0, 1, 2],
   );
   assert.equal(cleanCycle({ on: true, sat: '2026-12-04T10:00:00.000Z', sv: 1 }).sv, 1);
+});
+
+test('her patterns: which part of the cycle a symptom falls in, once two cycles are logged', () => {
+  const t = '2026-12-04',
+    c = cleanCycle({
+      on: true,
+      kind: 'reg',
+      ps: [
+        { s: '2026-09-11', e: '2026-09-15' },
+        { s: '2026-10-09', e: '2026-10-13' },
+        { s: '2026-11-06', e: '2026-11-10' },
+      ],
+      d: {
+        '2026-09-11': { s: ['cr'] },
+        '2026-10-09': { s: ['cr'] },
+        '2026-10-10': { s: ['cr', 'hd'] },
+        '2026-11-06': { s: ['cr'] },
+        '2026-11-03': { s: ['hd'] },
+        '2026-10-22': { s: ['hd'] },
+        '2026-10-01': { s: ['bl'] },
+      },
+    });
+  const got = symptomParts(c, t);
+  assert.deepEqual(
+    got.map(r => [r.k, r.n, r.top]),
+    [
+      ['cr', 4, 'period'],
+      ['hd', 3, ''],
+    ],
+  );
+  assert.deepEqual(symptomParts({ ...c, kind: 'irr' }, t), [], 'no parts where Ember names none');
+  assert.deepEqual(symptomParts(cleanCycle({ on: true, kind: 'reg', ps: c.ps.slice(-1), d: c.d }), t), []);
+});
+
+test('weight at the same point of the last cycle', () => {
+  const t = '2026-12-04',
+    c = cleanCycle({
+      on: true,
+      kind: 'reg',
+      ps: [
+        { s: '2026-10-28', e: '2026-11-01' },
+        { s: '2026-11-25', e: '2026-11-29' },
+      ],
+    }),
+    wts = [
+      { d: '2026-11-01', kg: 66 },
+      { d: '2026-11-05', kg: 64.8 },
+      { d: '2026-11-20', kg: 65.9 },
+      { d: '2026-12-03', kg: 64.2 },
+    ];
+  // 3 Dec is day 9 of this cycle; day 9 of the last was 5 Nov
+  assert.deepEqual(weightMatch(c, wts, t), {
+    cd: 9,
+    now: { d: '2026-12-03', kg: 64.2 },
+    was: { d: '2026-11-05', kg: 64.8 },
+    diff: -0.6,
+  });
+  assert.equal(weightMatch(c, wts.slice(0, 3), t), null, 'no recent weigh-in');
+  assert.equal(weightMatch(c, [wts[0], wts[3]], t), null, 'nothing near the same day last cycle');
+  assert.equal(weightMatch({ ...c, kind: 'hc' }, wts, t), null);
+  assert.equal(weightMatch(cleanCycle({ on: true, kind: 'reg', ps: c.ps.slice(1) }), wts, t), null, 'one cycle only');
+});
+
+test('the reminder: the day before the first day a period is expected, only if she asked', () => {
+  const c = cleanCycle({ on: true, kind: 'reg', len: 28, rem: '09:00', ps: [{ s: '2026-11-10', e: '2026-11-14' }] });
+  assert.deepEqual(cycleReminder(c, '2026-12-01'), { date: '2026-12-07', time: '09:00' });
+  assert.deepEqual(cycleReminder(c, '2026-12-07'), { date: '2026-12-07', time: '09:00' });
+  assert.equal(cycleReminder(c, '2026-12-08'), null, 'the day has gone');
+  assert.equal(cycleReminder(c, '2026-12-12'), null, 'late: nothing to place');
+  assert.equal(cycleReminder({ ...c, rem: '' }, '2026-12-01'), null);
+  assert.equal(cycleReminder({ ...c, kind: 'irr' }, '2026-12-01'), null);
+  assert.equal(cycleReminder({ ...c, on: false }, '2026-12-01'), null);
+  assert.equal(cleanCycle({ rem: '25:00' }).rem, '');
+});
+
+test('periods from Apple Health: days that follow one another are one period, and what she logged always wins', () => {
+  const days = [
+    { date: '2026-10-09', flow: 3, start: true },
+    { date: '2026-10-10', flow: 2 },
+    { date: '2026-10-12', flow: 1 }, // one day between: the same period
+    { date: '2026-11-06', flow: 0, start: true },
+    { date: '2026-11-07', flow: 2 },
+    { date: '2026-11-07', flow: 2 }, // twice, from two apps
+    { date: 'nonsense' },
+  ];
+  assert.deepEqual(periodsFromHealth(days), [
+    { s: '2026-10-09', e: '2026-10-12', f: { '2026-10-09': 3, '2026-10-10': 2, '2026-10-12': 1 } },
+    { s: '2026-11-06', e: '2026-11-07', f: { '2026-11-07': 2 } },
+  ]);
+  const t = '2026-12-04',
+    c = cleanCycle({ on: true, hk: true, ps: [{ s: '2026-11-05', e: '2026-11-09' }], d: { '2026-11-07': { f: 1 } } });
+  assert.equal(mergeHealth(c, days, t), 1, 'October is added; November touches hers and is left');
+  assert.deepEqual(c.ps, [
+    { s: '2026-10-09', e: '2026-10-12', h: 1 },
+    { s: '2026-11-05', e: '2026-11-09' },
+  ]);
+  assert.equal(c.d['2026-10-09'].f, 3);
+  assert.equal(c.d['2026-11-07'].f, 1, 'her own flow stands');
+  assert.equal(mergeHealth(c, days, t), 0, 'the same read again changes nothing');
+  // a period from Apple Health grows as more days are logged there
+  assert.equal(mergeHealth(c, [...days, { date: '2026-10-13', flow: 1 }], t), 1);
+  assert.equal(c.ps[0].e, '2026-10-13');
+  // one she removed stays removed
+  const gone = cleanCycle({ on: true, hk: true, hx: ['2026-10-09'], ps: [] });
+  mergeHealth(gone, days, t);
+  assert.deepEqual(
+    gone.ps.map(p => p.s),
+    ['2026-11-06'],
+  );
+  // where it came from is not sent to a coach
+  assert.doesNotMatch(JSON.stringify(cycleForCoach(c, 2, t)), /"h"/);
+  assert.equal(mergeHealth({ ...c, on: false }, days, t), 0);
+});
+
+test('the phone side of reading periods from Apple Health is wired: registered, read-only, flow and nothing else', async () => {
+  const fs = await import('node:fs'),
+    read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'),
+    swift = read('../ios/App/App/EmberCyclePlugin.swift');
+  assert.match(read('../ios/App/App/MainViewController.swift'), /registerPluginInstance\(EmberCyclePlugin\(\)\)/);
+  assert.match(swift, /jsName = "EmberCycle"/);
+  assert.match(swift, /requestAuthorization\(toShare: nil, read: \[type\]\)/, 'it asks to read, never to write');
+  assert.deepEqual([...new Set(swift.match(/forIdentifier: \.\w+/g))], ['forIdentifier: .menstrualFlow']);
+  assert.doesNotMatch(swift, /\.save\(|URLSession|ovulation|cervical|sexualActivity|pregnan/i);
+  assert.equal((read('../ios/App/App.xcodeproj/project.pbxproj').match(/EmberCyclePlugin\.swift/g) || []).length, 6);
+  assert.match(read('../src/app/cyclehealth.js'), /registerPlugin\('EmberCycle'\)/);
 });

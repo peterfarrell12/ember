@@ -446,6 +446,96 @@ try {
     await p.context().close();
   });
 
+  await step(
+    'periods are read from Apple Health only when she switches that on, and what she logged stands',
+    async () => {
+      const p = await open({});
+      await settings(p);
+      await p.click('#stCycle [role="switch"]');
+      await p.fill('#cyS', D(-12));
+      await p.click('#cyGo');
+      await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
+      assert.equal(await p.locator('#stCycleHk').count(), 0, 'not offered where there is no Apple Health');
+      assert.match(await text(p, '#stCycleRem'), /can be switched on in the Ember phone app/);
+      // the phone, stood in for: two periods in Apple Health, the later one the same as hers
+      await p.evaluate(
+        days => {
+          window.__emberCycleHealth = {
+            available: async () => ({ ok: true }),
+            request: async () => ({ asked: true }),
+            read: async () => ({ days }),
+          };
+        },
+        [
+          { date: D(-40), flow: 3, start: true },
+          { date: D(-39), flow: 2, start: false },
+          { date: D(-38), flow: 1, start: false },
+          { date: D(-12), flow: 2, start: true },
+          { date: D(-11), flow: 2, start: false },
+        ],
+      );
+      await p.click('.tabs [data-tab="today"]');
+      await settings(p);
+      await p.waitForSelector('#stCycleHk');
+      assert.match(
+        await text(p, '#stCycleHk'),
+        /What you log in Ember always stands\. Ember only reads them, and saves nothing back/,
+      );
+      await p.click('#stCycleHk [role="switch"]');
+      await p.waitForSelector('#stCycleHk [role="switch"][aria-checked="true"]');
+      await p.waitForFunction(() => /1 period added from Apple Health/.test(document.body.innerText));
+      await shot(p, '26-apple-health-switch');
+      await p.click('[data-act="cyEdit"]');
+      await p.waitForSelector('#cyEdit .cy-pr[data-s]');
+      assert.equal(await p.locator('#cyEdit .cy-pr[data-s]').count(), 2);
+      assert.equal(
+        await p.locator('#cyEdit .cy-pr[data-s]:has-text("Apple Health")').count(),
+        1,
+        'only the one that came from there is marked',
+      );
+      assert.equal(await p.inputValue('#cyEdit .cy-pr[data-s]:has-text("Apple Health") input >> nth=0'), D(-40));
+      assert.equal(await p.inputValue('#cyEdit .cy-pr[data-s]:has-text("Apple Health") input >> nth=1'), D(-38));
+      await shot(p, '27-apple-health-dates');
+      // removed by hand, it does not come back at the next read
+      await p.click('#cyEdit .cy-pr[data-s]:has-text("Apple Health") [data-act="cyPerDel"]');
+      await p.waitForFunction(() => document.querySelectorAll('#cyEdit .cy-pr[data-s]').length === 1);
+      await p.keyboard.press('Escape');
+      await p.click('#stCycleHk [role="switch"]');
+      await p.waitForSelector('#stCycleHk [role="switch"][aria-checked="false"]');
+      await p.click('#stCycleHk [role="switch"]');
+      await p.waitForSelector('#stCycleHk [role="switch"][aria-checked="true"]');
+      await p.waitForFunction(() => /Nothing new in Apple Health yet/.test(document.body.innerText));
+      await p.context().close();
+    },
+  );
+
+  await step('her patterns: weight against the same day of her last cycle, and where her symptoms fall', async () => {
+    const p = await open({});
+    await settings(p);
+    await p.click('#stCycle [role="switch"]');
+    await p.fill('#cyS', D(-10));
+    await p.click('#cyGo');
+    await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
+    await p.click('[data-act="cyEdit"]');
+    await p.fill('#cyAddS', D(-38));
+    await p.click('[data-act="cyPerAdd"]');
+    await p.waitForFunction(() => document.querySelectorAll('#cyEdit .cy-pr[data-s]').length === 2);
+    await p.keyboard.press('Escape');
+    await p.click('.tabs [data-tab="progress"]');
+    await p.click('[data-act="pview"][data-v="cyc"]');
+    await p.waitForSelector('#cyPat');
+    const pat = await text(p, '#cyPat');
+    assert.match(
+      pat,
+      /On day \d+ of this cycle you weigh [\d.]+ kg\. Around the same day of your last cycle \(.+\) it was [\d.]+ kg: (up|down) [\d.]+ kg|the same/,
+    );
+    assert.match(pat, /it does not explain it: general guidance, not a diagnosis/);
+    await p.locator('#cyPat').scrollIntoViewIfNeeded();
+    await noSideScroll(p);
+    await shot(p, '28-patterns');
+    await p.context().close();
+  });
+
   /* ---------- the coach's side, on sample clients: Aoife shares all of it, Niamh her period days, Conor none ---------- */
   const coach = async (width, scheme = 'light') => {
     const p = await open({ width, scheme });

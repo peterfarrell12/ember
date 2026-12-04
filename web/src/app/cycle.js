@@ -13,6 +13,10 @@
            day was assumed by Ember and not given by the person
      d     what was logged on a day: { f: flow 1 to 3, s: [symptom keys], n: a note }
      ask   the day "Not yet" was last answered, so the question is not asked twice in a day
+     rem   the time of day ('09:00') of a reminder the day before a period is expected, '' for none
+     hk    periods are also read from Apple Health (the phone app, with its own permission); a period that
+           came from there carries h, and hx holds the first days of periods the person removed while it was
+           on, so that the next read does not bring them back
      sat   when the person agreed to share it with their coach; sv the version of that wording. How much is
            shared is not kept here: it is the link's own (share.cycle, 1 or 2), so a new coach starts with nothing
 
@@ -87,6 +91,9 @@ export const emptyCycle = () => ({
   ask: '',
   sat: '',
   sv: 0,
+  rem: '',
+  hk: false,
+  hx: /** @type {string[]} */ ([]),
 });
 
 /**
@@ -105,11 +112,19 @@ export function cleanCycle(c) {
   o.ask = isKey(c.ask) ? c.ask : '';
   o.sat = typeof c.sat === 'string' ? c.sat.slice(0, 30) : '';
   o.sv = +c.sv || 0;
+  o.rem = typeof c.rem === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.rem) ? c.rem : '';
+  o.hk = !!c.hk;
+  o.hx = [...new Set((Array.isArray(c.hx) ? c.hx : []).filter(isKey))].sort().slice(-24);
   const ps = (Array.isArray(c.ps) ? c.ps : [])
     .filter(p => p && isKey(p.s))
     .map(p => {
       const e = isKey(p.e) && p.e >= p.s ? (cyDiff(p.s, p.e) > 13 ? cyAdd(p.s, 13) : p.e) : '';
-      return /** @type {{ s: string, e: string, x?: number }} */ (e && p.x ? { s: p.s, e, x: 1 } : { s: p.s, e });
+      return /** @type {{ s: string, e: string, x?: number, h?: number }} */ ({
+        s: p.s,
+        e,
+        ...(e && p.x ? { x: 1 } : {}),
+        ...(p.h ? { h: 1 } : {}), // it came from Apple Health, and is kept up to date from there
+      });
     })
     .sort((a, b) => (a.s < b.s ? -1 : 1));
   for (const p of ps) {
@@ -493,7 +508,11 @@ export function cycleForCoach(c, level, today) {
     lv,
     est: rec.kind === 'reg' ? 1 : 0,
     len: rec.kind === 'reg' ? rec.len : 0,
-    ps: rec.ps.filter(p => p.s >= from && p.s <= today).slice(-8),
+    // first and last day only: where a period came from (Apple Health) is not the coach's to know
+    ps: rec.ps
+      .filter(p => p.s >= from && p.s <= today)
+      .slice(-8)
+      .map(p => ({ s: p.s, e: p.e, ...(p.x ? { x: 1 } : {}) })),
   };
   if (lv === 2) {
     const since = cyAdd(today, -COACH_DAYS);
@@ -564,4 +583,136 @@ export function sampleCycle(seed, today, level) {
     s = cyAdd(s, -(len + Math.floor(rnd() * 3) - 1));
   }
   return cycleForCoach({ on: true, kind: 'reg', len: 0, ps, d }, level, today);
+}
+
+/* ---------- her own patterns, and a reminder ---------- */
+
+/**
+ * In which part of the cycle each symptom tends to fall, for regular cycles with at least two cycles logged:
+ * only symptoms noted on three days or more, commonest first. `top` is the part most of those days fell in
+ * (at least three in five of them), '' when they are spread.
+ * @param {any} c @param {string} today
+ * @returns {{ k: string, label: string, n: number, by: Record<string, number>, top: string }[]}
+ */
+export function symptomParts(c, today) {
+  if (!c || c.kind !== 'reg' || cycleStats(c).n < 2) return [];
+  /** @type {Record<string, Record<string, number>>} */
+  const by = {};
+  for (const [k, v] of Object.entries(c.d || {})) {
+    if (k > today || !v.s || !v.s.length) continue;
+    const part = dayInfo(c, k, today).part;
+    if (!part || part === 'due') continue;
+    for (const s of v.s) {
+      by[s] = by[s] || { period: 0, after: 0, mid: 0, before: 0 };
+      by[s][part]++;
+    }
+  }
+  return CY_SYMPTOMS.filter(s => by[s[0]])
+    .map(s => {
+      const b = by[s[0]],
+        n = b.period + b.after + b.mid + b.before,
+        best = Object.keys(b).sort((x, y) => b[y] - b[x])[0];
+      return { k: s[0], label: s[1], n, by: b, top: b[best] / n >= 0.6 ? best : '' };
+    })
+    .filter(r => r.n >= 3)
+    .sort((a, b) => b.n - a.n);
+}
+
+/**
+ * Her weight now against the same point of her last cycle, which is a fairer comparison than last week:
+ * the newest weigh-in of this cycle (within three days of today) and the weigh-in of the cycle before that
+ * fell closest to the same cycle day, no more than two days off. Null when either is missing.
+ * @param {any} c @param {{ d: string, kg: number }[]} wts @param {string} today
+ * @returns {{ cd: number, now: { d: string, kg: number }, was: { d: string, kg: number }, diff: number } | null}
+ */
+export function weightMatch(c, wts, today) {
+  if (!c || c.kind !== 'reg') return null;
+  const ps = periods(c, today);
+  if (ps.length < 2) return null;
+  const cur = ps[ps.length - 1],
+    prev = ps[ps.length - 2],
+    len = cyDiff(prev.s, cur.s);
+  if (len < CY_MIN || len > CY_MAX || cyDiff(cur.s, today) > CY_MAX) return null;
+  const ok = (wts || []).filter(w => w && isKey(w.d) && w.kg > 0).sort((a, b) => (a.d < b.d ? -1 : 1)),
+    now = ok.filter(w => w.d >= cur.s && w.d <= today && cyDiff(w.d, today) <= 3).pop();
+  if (!now) return null;
+  const cd = cyDiff(cur.s, now.d) + 1,
+    was = ok
+      .filter(w => w.d >= prev.s && w.d < cur.s && Math.abs(cyDiff(prev.s, w.d) + 1 - cd) <= 2)
+      .sort((a, b) => Math.abs(cyDiff(prev.s, a.d) + 1 - cd) - Math.abs(cyDiff(prev.s, b.d) + 1 - cd))[0];
+  if (!was) return null;
+  return {
+    cd,
+    now: { d: now.d, kg: now.kg },
+    was: { d: was.d, kg: was.kg },
+    diff: Math.round((now.kg - was.kg) * 10) / 10,
+  };
+}
+
+/**
+ * The reminder to schedule, if she asked for one: the day before the first day a period is expected, at the
+ * time she chose. Nothing for cycles Ember does not predict, once the period is late, or when that day has gone.
+ * @param {any} c @param {string} today
+ * @returns {{ date: string, time: string } | null}
+ */
+export function cycleReminder(c, today) {
+  if (!c || !c.on || !c.rem) return null;
+  const np = nextPeriod(c, today);
+  if (!np || np.late > 0) return null;
+  const date = cyAdd(np.from, -1);
+  return date >= today ? { date, time: c.rem } : null;
+}
+
+/* ---------- periods read from Apple Health (the phone app; cyclehealth.js is the bridge) ---------- */
+
+/**
+ * The days Apple Health holds, as periods: days with bleeding that follow one another, or with one day
+ * between them, are one period. `f` is the flow on each day that had one (1 to 3).
+ * @param {{ date: string, flow?: number, start?: boolean }[]} days
+ * @returns {{ s: string, e: string, f: Record<string, number> }[]}
+ */
+export function periodsFromHealth(days) {
+  const ds = [
+    ...new Map((Array.isArray(days) ? days : []).filter(d => d && isKey(d.date)).map(d => [d.date, d])).values(),
+  ].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const out = [];
+  for (const d of ds) {
+    const last = out[out.length - 1];
+    if (last && !d.start && cyDiff(last.e, d.date) <= 2 && cyDiff(last.s, d.date) <= 13) last.e = d.date;
+    else out.push({ s: d.date, e: d.date, f: {} });
+    const f = Math.round(+d.flow || 0);
+    if (f >= 1 && f <= 3) out[out.length - 1].f[d.date] = f;
+  }
+  return out;
+}
+
+/**
+ * Lay what Apple Health holds into her record. What she logged in Ember always wins: a period from Apple
+ * Health that touches one of hers is left out, one that Ember took from Apple Health before is brought up
+ * to date, one she removed stays removed, and a day's flow is filled in only where she gave none.
+ * @param {any} c @param {{ date: string, flow?: number, start?: boolean }[]} days @param {string} today
+ * @returns {number} how many periods were added or changed
+ */
+export function mergeHealth(c, days, today) {
+  if (!c || !c.on) return 0;
+  let n = 0;
+  for (const hp of periodsFromHealth(days)) {
+    if (hp.s > today) continue;
+    if ((c.hx || []).some(x => x >= cyAdd(hp.s, -1) && x <= cyAdd(hp.e, 1))) continue;
+    const hit = c.ps.find(p => p.s <= cyAdd(hp.e, 1) && (p.e || today) >= cyAdd(hp.s, -1));
+    if (hit && !hit.h) continue;
+    if (hit) {
+      if (hit.s !== hp.s || hit.e !== hp.e) {
+        hit.s = hp.s;
+        hit.e = hp.e;
+        n++;
+      }
+    } else {
+      c.ps.push({ s: hp.s, e: hp.e, h: 1 });
+      n++;
+    }
+    for (const [k, f] of Object.entries(hp.f)) if (!(c.d[k] && c.d[k].f)) c.d[k] = { ...(c.d[k] || {}), f };
+  }
+  if (n) Object.assign(c, cleanCycle(c));
+  return n;
 }

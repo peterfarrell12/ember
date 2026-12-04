@@ -58,6 +58,7 @@ export const MODULES = [
   'depthcam.js',
   'density.js',
   'cycle.js',
+  'cyclehealth.js',
 ];
 
 export const numbered = dir =>

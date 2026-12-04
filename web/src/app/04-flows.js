@@ -2092,6 +2092,7 @@ async function boot() {
   usageForgetPending();
   if (P.onboarded) usageAsk();
   cyOffer();
+  cyHkTick(); // periods from Apple Health, where she switched that on
   if (Store.durable && !errorsWired) {
     // unexpected errors go to the project's own database, stripped of anything that could be diary content (errors.js)
     errorsWired = true;
