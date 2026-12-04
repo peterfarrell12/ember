@@ -2313,7 +2313,10 @@ try {
       // the fortnight ahead: the lead to get back to today, and the check-in that falls due
       await closeSheets(a);
       await a.waitForSelector("#coAgenda");
-      assert.match(await text(a, "#coAgenda"), /The fortnight ahead[\s\S]*Today \| Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
+      // on the day a client's check-in is also due (a Friday), that row may come before the lead under Today
+      const agenda = await text(a, "#coAgenda");
+      assert.match(agenda, /The fortnight ahead[\s\S]*Today \|[\s\S]*Get back to Fiona Kelly \| Lead/);
+      assert.match(agenda, /Check-in due from Dee/);
       // the coach's own work, as files
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
