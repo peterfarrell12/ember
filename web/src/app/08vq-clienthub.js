@@ -89,7 +89,9 @@ function swOutside(e) {
   if (SW.pop && !SW.pop.contains(e.target) && !(e.target.closest && e.target.closest('#ccSw'))) swClose();
 }
 A.swOpen = () => {
-  if (SW.pop) return swClose();
+  const was = SW.pop && SW.pop.isConnected; // a list left behind by a page that closed is cleared, not toggled
+  swClose();
+  if (was) return;
   const b = $('#ccSw'),
     box = b && b.closest('.sheet');
   if (!box) return;
@@ -674,6 +676,7 @@ A.chNoteSave = () => {
 document.addEventListener(
   'keydown',
   e => {
+    if (SW.pop && !SW.pop.isConnected) swClose();
     if (SW.pop) {
       if (e.key === 'Escape') {
         e.preventDefault();

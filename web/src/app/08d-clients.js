@@ -246,8 +246,8 @@ A.coClient = ({ id }) => {
   if (CC !== id) {
     CT = 'over';
     cvReset();
-    chLook(id); // when the coach last looked at this client (08vq-clienthub.js)
   }
+  chLook(id); // when the coach last looked at this client (08vq-clienthub.js)
   const page = coDesk(); // on a computer a client is a page of the workspace, not a sheet over it
   if (deskWide() || page) closeAll(); // one client at a time
   CC = id;
