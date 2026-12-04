@@ -41,6 +41,7 @@ jobs:
           npm run test:calendar
           npm run test:messages
           npm run test:client
+          npm run test:share
           npm run test:photo
           npm run test:dash
       - name: Keep the test output when a test fails

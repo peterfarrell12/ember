@@ -1155,7 +1155,8 @@ try {
           !!cee &&
           cee.data.msg &&
           cee.data.msg.t === "Welcome aboard." &&
-          cee.data.checkin.form.qs.length === 3 &&
+          // the welcome arrives in parts: the message can be there a moment before the check-in
+          cee.data.checkin?.form?.qs.length === 3 &&
           cee.data.checkin.form.title === "Ann's Friday check-in" &&
           !(bee.data.msg && bee.data.msg.t === "Welcome aboard.")
         );
