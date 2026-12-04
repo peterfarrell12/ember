@@ -1,8 +1,8 @@
 target 1980 155 205 60
-results ['Bananas, flesh only', 'Banana, raw', 'Banana, baked', 'Banana bread, homemade', 'Banana split, homemade', 'Bananas, overripe, raw']
-review ['Eggs, chicken, whole, boiled', '2 eggs', 'Chicken, breast, grilled without skin, meat only', '150g chicken breast', 'Bread, whole wheat', 'a slice of wholemeal bread', 'Porridge, made with whole milk', 'porridge']
+results ['Banana', 'Banana, raw', 'Banana, baked', 'Banana bread, homemade', 'Banana split, homemade', 'Bananas, overripe, raw']
+review ['Egg, boiled', '2 eggs', 'Chicken breast, no skin, grilled', '150g chicken breast', 'Wholemeal bread, fresh', 'a slice of wholemeal bread', 'Porridge, made with whole milk', 'porridge']
 after reload eaten: Eaten
-798
+815
 Budget
 1,980
 ERRS []

@@ -139,8 +139,8 @@ try {
     async () => {
       const r = await rows(pg);
       assert.equal(r.length, 5);
-      assert.match(r[0], /Eggs.*\| .*2 counted/s);
-      assert.match(r[1], /Rice, white, basmati, raw.*By eye/s);
+      assert.match(r[0], /Eggs?\b.*\| .*2 counted/s);
+      assert.match(r[1], /(Rice, white, basmati|Basmati rice), raw.*By eye/s);
       assert.match(r[2], /Part of a mix, by eye/);
       assert.match(r[4], /A little, by eye/);
       assert.equal(
@@ -174,7 +174,7 @@ try {
       ['true', 'false'],
     );
     await pg.click('#revBody .rev >> nth=2 >> .rev-alt button >> nth=1');
-    assert.match((await rows(pg))[2], /^3\s*Beef, mince, raw \|/);
+    assert.match((await rows(pg))[2], /^3\s*Beef,? mince, raw \|/);
     assert.notEqual(await pg.innerText('#revGo'), before, 'the total follows the food');
     await pg.click('#revBody .rev >> nth=2 >> .rev-alt button >> nth=0');
     assert.match((await rows(pg))[2], /^3\s*Mushrooms/);
@@ -188,11 +188,11 @@ try {
     const was = parseInt((await kcal()).replace(/\D/g, ''), 10);
     await pg.click('#revBody .rev >> nth=1 >> [data-act="revState"]');
     const now = (await rows(pg))[1];
-    assert.match(now, /Rice, white, basmati, boiled in unsalted water/);
+    assert.match(now, /Rice, white, basmati, boiled in unsalted water|Basmati rice, boiled/);
     assert.match(now, /About 200 g uncooked/);
     assert.ok(Math.abs(parseInt((await kcal()).replace(/\D/g, ''), 10) - was) <= 2, 'the same energy either way');
     await pg.click('#revBody .rev >> nth=1 >> [data-act="revState"]');
-    assert.match((await rows(pg))[1], /Rice, white, basmati, raw/);
+    assert.match((await rows(pg))[1], /Rice, white, basmati, raw|Basmati rice, raw/);
   });
 
   await step('typing a weight says the figure is the person’s own', async () => {
@@ -219,10 +219,10 @@ try {
     await pg.waitForFunction(() => !document.querySelector('#revBody'));
     const names = await pg.$$eval('.entry', els => els.map(e => e.innerText.replace(/\s+/g, ' ')));
     assert.ok(
-      names.some(n => /Eggs/.test(n) && /2 eggs/.test(n)),
+      names.some(n => /Eggs?\b/.test(n) && /2 eggs/.test(n)),
       names.join(' / '),
     );
-    assert.ok(names.some(n => /Rice, white, basmati, raw/.test(n)));
+    assert.ok(names.some(n => /Rice, white, basmati, raw|Basmati rice, raw/.test(n)));
   });
 
   for (const [w, h, scheme] of [

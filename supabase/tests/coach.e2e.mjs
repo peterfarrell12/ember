@@ -2504,7 +2504,7 @@ try {
       await d.waitForSelector('#chBody .bub-card:has-text("Before your first session")', { timeout: 20000 });
       assert.match(await text(d, '#chBody .bub:has(.bub-card:has-text("Before your first session"))'), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
       await shot(d, "client-broadcast");
-      await d.click("#chBody .bub-card");
+      await d.click('#chBody .bub-card:has-text("Before your first session")');
       await d.waitForSelector("#libOpenB .chk");
       await closeSheets(d);
       // to one client it is an ordinary message, and does not say otherwise

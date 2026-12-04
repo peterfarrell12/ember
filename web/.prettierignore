@@ -9,4 +9,5 @@ android
 ios
 assets
 data/foods-uk.json
+data/foods-core.json
 src/app/density-data.js
