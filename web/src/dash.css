@@ -1,0 +1,621 @@
+/* ---------- the coach's dashboard (08vq-dash.js) ----------
+   On a computer it fills the page beside the side bar; on a phone it is the home screen. */
+
+/* the day in one line */
+.dh-h {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dh-hl {
+  min-width: 0;
+}
+.dh-h h1 {
+  font-family: var(--display, inherit);
+  font-size: 24px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 2px 0 0;
+  text-wrap: balance;
+}
+.dh-h p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+.dh-d {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dh-ha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+@media (max-width: 520px) {
+  .dh-h {
+    align-items: flex-start;
+  }
+  .dh-ha {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+}
+body.cow .dh-h {
+  margin-bottom: 20px;
+}
+body.cow .dh-h h1 {
+  font-size: 30px;
+}
+body.cow .dh-h p {
+  font-size: 16px;
+}
+
+/* everyone in one bar */
+.dh-health {
+  display: flex;
+  gap: 24px;
+  align-items: stretch;
+}
+.dh-hm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dh-bar {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+.dh-bar i {
+  display: block;
+  min-width: 6px;
+  border-radius: 5px;
+  background: var(--line);
+}
+.dh-bar i.look,
+.dh-k.look {
+  background: var(--bad);
+}
+.dh-bar i.quiet,
+.dh-k.quiet {
+  background: var(--gold);
+}
+.dh-bar i.new,
+.dh-k.new {
+  background: var(--ice);
+}
+.dh-bar i.ok,
+.dh-k.ok {
+  background: var(--good);
+}
+.dh-bar i.paused,
+.dh-k.paused {
+  background: var(--muted);
+  opacity: 0.45;
+}
+i.dh-k {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.dh-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.dh-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.dh-st b {
+  color: var(--ink);
+  font-size: 15px;
+}
+.dh-st:hover {
+  border-color: var(--muted);
+}
+.dh-figs {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+  flex: none;
+}
+.dh-figs:empty {
+  display: none;
+}
+.dh-figs b {
+  display: block;
+  font-family: var(--display, inherit);
+  font-size: 22px;
+  line-height: 1.1;
+}
+.dh-figs span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  .dh-health {
+    flex-direction: column;
+    gap: 14px;
+  }
+  .dh-figs {
+    flex-direction: row;
+    gap: 28px;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+body.cow .dh-health {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+}
+
+/* To do: a row a person */
+.dh-f {
+  margin: 10px 0 2px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dh-f .chip-b {
+  height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dh-n {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dh-f .chip-b[aria-pressed='true'] .dh-n {
+  color: inherit;
+  opacity: 0.8;
+}
+.dh-row {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+.card > .between + .dh-row,
+.dh-f + .dh-row {
+  border-top: 0;
+}
+.card > .between + .dh-row {
+  padding-top: 8px;
+}
+.dh-rm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.dh-who {
+  flex: none;
+  border-radius: 50%;
+}
+.dh-rb {
+  flex: 1;
+  min-width: 0;
+}
+.dh-what {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  margin-top: 1px;
+}
+.dh-what .q-dot {
+  position: relative;
+  top: -1px;
+}
+.dh-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.dh-x {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.25;
+}
+.dh-x:hover {
+  background: var(--line);
+}
+.dh-ra {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.dh-ra .btn {
+  margin-right: 2px;
+}
+.dh-ra .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+.dh-ra .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.dh-all {
+  display: block;
+  margin-top: 6px;
+}
+@media (max-width: 520px) {
+  /* on a narrow screen what can be done sits under what it is about */
+  .dh-rm {
+    flex-wrap: wrap;
+  }
+  .dh-rb {
+    flex-basis: calc(100% - 50px);
+  }
+  .dh-ra {
+    margin-left: 46px;
+  }
+}
+/* what opens under a row: a reply, or when to bring it back */
+.dh-panel {
+  margin: 10px 0 2px 46px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dh-panel.msg {
+  display: block;
+}
+.dh-panel textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  line-height: 1.4;
+}
+.dh-pa {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.dh-panel .tiny {
+  margin-top: 8px;
+}
+.dh-in {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 6px;
+  padding: 7px 11px;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .dh-panel {
+    margin-left: 0;
+  }
+}
+
+/* today, then the fortnight */
+.dh-tm {
+  flex: none;
+  width: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  display: grid;
+  place-items: center start;
+}
+.dh-tm svg {
+  width: 18px;
+  height: 18px;
+}
+.dh-ag {
+  padding: 9px 0;
+}
+.dh-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+}
+.dh-fold > span:first-child {
+  flex: 1;
+}
+.dh-fold svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.dh-fold[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.dh-day {
+  padding: 10px 0 0;
+  font-weight: 700;
+}
+.dh-day + .crow {
+  border-top: 0;
+}
+
+/* this week, everyone */
+.dh-wk {
+  margin-top: 6px;
+}
+.dh-wr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 84px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.dh-wr.hd {
+  border-top: 0;
+  padding: 0 0 2px;
+}
+.dh-wr.hd + .dh-wr {
+  border-top: 0;
+}
+.dh-wn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+.dh-sq {
+  display: grid;
+  grid-template-columns: repeat(7, 18px);
+  gap: 4px;
+}
+.dh-sq small {
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.dh-sq i,
+.dh-lg i.dh-k {
+  display: block;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.dh-sq i.in,
+.dh-lg i.in {
+  background: var(--good);
+  border-color: var(--good);
+}
+.dh-sq i.under,
+.dh-lg i.under {
+  background: var(--ice);
+  border-color: var(--ice);
+}
+.dh-sq i.over,
+.dh-lg i.over {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.dh-sq i.ns {
+  background: transparent;
+  border-style: dashed;
+}
+.dh-sq i.tr::after,
+.dh-lg i.tr::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.dh-sq i.in.tr::after,
+.dh-sq i.under.tr::after,
+.dh-sq i.over.tr::after {
+  background: #fff;
+}
+.dh-ck {
+  display: flex;
+  justify-content: flex-end;
+}
+.dh-lg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.dh-lg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dh-lg i.dh-k {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+.dh-lg i.tr::after {
+  width: 4px;
+  height: 4px;
+}
+@media (max-width: 520px) {
+  .dh-wr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dh-ck {
+    display: none;
+  }
+  .dh-sq {
+    grid-template-columns: repeat(7, 15px);
+    gap: 3px;
+  }
+  .dh-sq i {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+  }
+}
+
+/* the business in one card */
+.dh-b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+h2 + .dh-b {
+  border-top: 0;
+  padding-top: 8px;
+}
+.dh-b .grow {
+  flex: 1;
+  min-width: 0;
+}
+.dh-bl {
+  font-size: 14px;
+  font-weight: 600;
+}
+.dh-b b {
+  font-size: 15px;
+  flex: none;
+}
+.dh-b svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  flex: none;
+}
+div.dh-b::after {
+  content: '';
+  width: 15px;
+  flex: none;
+}
+
+/* arrange it your way */
+.dh-arl {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0 6px 0 14px;
+  margin-top: 6px;
+}
+.dh-ar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+}
+.dh-ar:first-child {
+  border-top: 0;
+}
+.dh-ar .grow {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+}
+.dh-ar .icon-btn.up svg {
+  transform: rotate(-90deg);
+}
+.dh-ar .icon-btn.down svg {
+  transform: rotate(90deg);
+}
+.dh-ar .icon-btn[disabled] {
+  opacity: 0.25;
+  cursor: default;
+}
+.dh-ar .st-t {
+  margin: 0 8px 0 6px;
+}
+
+/* a phone's shortcuts: a tidy grid where ten loose links were */
+.dh-scs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.dh-sc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 76px;
+  padding: 11px 10px 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: left;
+}
+.dh-sc svg {
+  width: 19px;
+  height: 19px;
+  color: var(--muted);
+}
+.dh-sc:active {
+  background: var(--surface-2);
+}
+@media (max-width: 350px) {
+  .dh-scs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
