@@ -900,6 +900,7 @@ A.ktIngDel = ({ i }) => {
 A.ktFood = () =>
   openAdd({
     title: 'Add an ingredient',
+    raw: true,
     pick: (food, g) => {
       KT.ed.b.items.push(ktIng(portion(food, g)));
       ktRecipeDraw();

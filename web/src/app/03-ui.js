@@ -6,7 +6,11 @@ function toast(msg, kind = '', action = null) {
   el.innerHTML =
     (kind === 'xp' ? ic('bolt', 'fill') : '') +
     `<span>${esc(msg)}</span>` +
-    (action ? `<button data-act="${action.act}">${esc(action.label)}</button>` : '');
+    (action
+      ? `<button data-act="${action.act}"${Object.entries(action.data || {})
+          .map(([k, v]) => ` data-${k}="${esc(v)}"`)
+          .join('')}>${esc(action.label)}</button>`
+      : '');
   const box = $('#toasts');
   if (action)
     $$('.toast', box).forEach(t => {

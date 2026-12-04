@@ -27,6 +27,8 @@ const handle = createHandler({
       if (!data) return null;
       return {
         found: data.found,
+        source: data.source,
+        hidden: !!data.hidden,
         checked_at: data.checked_at,
         name: data.name,
         brand: data.brand,
@@ -46,7 +48,7 @@ const handle = createHandler({
       const { error } = await admin.from('products').upsert({
         key: 'ean:' + p.barcode,
         barcode: p.barcode,
-        source: 'openfoodfacts',
+        source: p.source === 'user' ? 'user' : 'openfoodfacts',
         found: p.found,
         name: p.name || '',
         brand: p.brand || '',
@@ -60,15 +62,64 @@ const handle = createHandler({
         salt: p.salt ?? null,
         serving_g: p.serving_g ?? null,
         pack_g: p.pack_g ?? null,
+        hidden: false, // a fresh entry, from Open Food Facts or the next person's label, starts clean
         checked_at: new Date().toISOString(),
       });
       if (error) throw error;
+    },
+    // the saved products changed after a time, oldest first: what the app keeps a copy of to search on the device
+    async since(from: string, limit: number) {
+      const { data, error } = await admin
+        .from('products')
+        .select(
+          'barcode,source,hidden,name,brand,kcal,protein,carbs,fat,saturates,sugars,fibre,salt,serving_g,pack_g,checked_at',
+        )
+        .eq('found', true)
+        .in('source', ['openfoodfacts', 'user']) // not what a web search found: those have no barcode to scan
+        .not('barcode', 'is', null)
+        .gt('checked_at', from)
+        .order('checked_at', { ascending: true })
+        .limit(limit);
+      if (error) throw error;
+      // a hidden product goes as its barcode alone, so the device drops its copy
+      return (data || []).map(d =>
+        d.hidden
+          ? { barcode: d.barcode, hidden: true, at: d.checked_at }
+          : {
+              barcode: d.barcode,
+              source: d.source,
+              name: d.name,
+              brand: d.brand,
+              kcal: d.kcal,
+              p: d.protein,
+              c: d.carbs,
+              f: d.fat,
+              sf: d.saturates,
+              su: d.sugars,
+              fi: d.fibre,
+              salt: d.salt,
+              serving_g: d.serving_g,
+              pack_g: d.pack_g,
+              at: d.checked_at,
+            },
+      );
+    },
+    // counts one more product added by this person today and says how many that makes; which products is not kept
+    async addsToday(userId: string) {
+      const { data, error } = await admin.rpc('product_add_count', {
+        who: userId,
+      });
+      if (error) throw error;
+      return Number(data) || 0;
     },
   },
 });
 
 const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, 'Content-Type': 'application/json' },
+  });
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });

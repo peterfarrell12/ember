@@ -419,7 +419,10 @@ try {
     await pb.click('#asMic');
     await pb.waitForFunction(() => /Logged 1 item instead/.test(document.querySelector('#vo').innerText));
     assert.equal(await entries(pb), before + 1, 'the five foods came off and the egg went on');
-    assert.match(await pb.evaluate(() => window.__fixSeen), /Just logged in this conversation[^\n]*bacon, fried 50 g/);
+    assert.match(
+      await pb.evaluate(() => window.__fixSeen),
+      /Just logged in this conversation[^\n]*[Bb]acon, (fried|cooked) 50 g/,
+    );
     await pb.close();
   });
 

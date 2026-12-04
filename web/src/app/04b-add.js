@@ -9,6 +9,8 @@ function openAdd(ctx = {}) {
     rows: [],
     depth: sheets.length,
     q: ctx.q || '',
+    raw: !!ctx.raw,
+    swap: ctx.swap || null,
     added: [],
   };
   loadDB('gen');
@@ -68,7 +70,7 @@ document.addEventListener('dbready', () => {
   if (ADD && $('#addList') && ADD.q.trim()) renderAddList();
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.id === 'q' && ADD && !ADD.pick && mealLike(ADD.q)) A.sayQ();
+  if (e.key === 'Enter' && e.target.id === 'q' && ADD && !ADD.pick && mealLike(ADD.q) && !ADD.one) A.sayQ();
 });
 /* A query that reads like a meal rather than one food: amounts, lists, "and", "with". */
 const mealLike = q => {
@@ -83,13 +85,55 @@ function addLeft() {
   const el = $('#addLeft');
   if (!el) return;
   const l = leftNow();
-  el.textContent = fmt(l.k) + ' kcal left';
+  // with an account, protein left sits beside calories left: the two figures most people steer a meal by
+  el.textContent =
+    guided() && P.t && P.t.p > 0 ? fmt(l.k) + ' kcal · ' + fmt(l.p) + ' g protein left' : fmt(l.k) + ' kcal left';
+}
+/* "2 eggs", "200g chicken breast", "1.5 kg of potatoes": an amount typed in front of a food. A count is at most
+   20; anything weighed is turned into grams or millilitres. Null when the words do not start with an amount. */
+function typedAmount(q) {
+  const m = q.trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)?\s+(?:of\s+)?(\S.+)$/i);
+  if (!m) return null;
+  const n = Number(m[1].replace(',', '.')),
+    unit = (m[2] || '').toLowerCase();
+  if (!(n > 0) || (unit ? n > 5000 : n > 20)) return null;
+  return { n: unit === 'kg' || unit === 'l' ? n * 1000 : n, weighed: !!unit, rest: m[3].trim() };
+}
+/* A food set to open at the amount typed: grams as typed, or that many of its everyday portion ("2" of "1 egg").
+   A food with no portion to count is left at its usual amount. */
+function withAmount(food, amt) {
+  const units = unitsFor(food);
+  if (amt.weighed) {
+    const b = units.find(u => u.base);
+    return b ? { ...food, lu: b.short, lq: amt.n, ls: 1 } : food;
+  }
+  let d = units[defUnit(units).ui];
+  // "2" of "2 slices" would be four: count in a portion of one, or leave the food as it is
+  if (!d || d.base || d.alt || !/^1 /.test(d.short)) d = units.find(u => !u.base && !u.alt && /^1 /.test(u.short));
+  return d ? { ...food, lu: d.short, lq: 1, ls: amt.n } : food;
+}
+/* Foods this person has logged before that match the words typed, the ones had most often first. */
+function searchHistory(q, max = 4) {
+  const toks = tokens(q),
+    raw = norm(q).trim();
+  if (!toks.length) return [];
+  return P.rec
+    .map(r => ({ r, s: scoreName(norm(r.n + ' ' + (r.b || '')), toks, raw) }))
+    .filter(x => x.s >= 0 && (x.r.ct || 0) > 0)
+    .map(x => ({ r: x.r, s: x.s + Math.min(x.r.ct, 20) * 3 }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, max)
+    .map(x => x.r);
 }
 function foodRow(food, note) {
+  if (ADD.amt) food = withAmount(food, ADD.amt);
   const i = ADD.rows.push(food) - 1,
     a = defAmount(food),
-    k = portion(food, a.g).k;
-  return `<div class="frow"><button class="res" data-act="pickFood" data-i="${i}"><span class="n">${esc(food.n)}</span><span class="k tn">${fmt(k)}<small> kcal</small></span><span class="s">${srcBadge(food.src)}<span class="ell">${esc([food.b, a.label, note].filter(Boolean).join(' · '))}</span></span></button>${ADD.pick ? '' : `<button class="qadd" data-act="quickPick" data-i="${i}" aria-label="Add ${esc(food.n)}, ${esc(a.label)}">${ic('plus')}</button>`}</div>`;
+    pt = portion(food, a.g),
+    k = pt.k,
+    // protein under the calories, so two foods can be weighed up without opening either (with an account)
+    pr = guided() ? `<small class="kp">${fmt(r0(pt.p))} g protein</small>` : '';
+  return `<div class="frow"><button class="res" data-act="pickFood" data-i="${i}"><span class="n">${esc(food.n)}</span><span class="k tn${pr ? ' kpro' : ''}">${fmt(k)}<small> kcal</small>${pr}</span><span class="s">${srcBadge(food.src)}<span class="ell">${esc([food.b, a.label, note].filter(Boolean).join(' · '))}</span></span></button>${ADD.pick ? '' : `<button class="qadd" data-act="quickPick" data-i="${i}" aria-label="Add ${esc(food.n)}, ${esc(a.label)}">${ic('plus')}</button>`}</div>`;
 }
 function resolveRecent(r) {
   if (r.id && r.id[0] === 'r') {
@@ -100,18 +144,36 @@ function resolveRecent(r) {
     const x = S.foods[r.id.slice(1)];
     if (x) return { ...customFood(x), lq: r.lq, lu: r.lu, ...(r.ls != null ? { ls: r.ls } : {}) };
   }
-  return { ...r, id: '' };
+  return { ...r, id: '', ...coreOf(r.n) };
 }
 function renderAddList() {
   const box = $('#addList');
   if (!box || !ADD) return;
   const q = ADD.q.trim();
   ADD.rows = [];
+  ADD.amt = null;
+  ADD.one = false;
   $('#qx').classList.toggle('hide', !q);
   const tiles = $('#addTiles');
   if (tiles) tiles.classList.toggle('hide', !!q);
   if (q.length >= 2) {
-    let r = searchAll(q, ADD.more ? 40 : 14);
+    // an ingredient for a recipe is weighed before cooking, so its raw form leads there
+    const so = { rawFirst: !!ADD.raw };
+    /* An amount in front ("2 eggs", "200g chicken breast") is taken off the words and set on each row, so the plus
+       logs that much. Only when what is left is one of the person's own foods or an everyday ingredient: "7 up"
+       and "3 bean salad" are searched as typed. */
+    const amt = typedAmount(q);
+    let r = null,
+      words = q;
+    if (amt && amt.rest.length >= 2) {
+      const r2 = searchAll(amt.rest, ADD.more ? 40 : 14, so);
+      if (r2.mine.length || (r2.gen[0] && r2.gen[0].food.core != null)) {
+        r = r2;
+        words = amt.rest;
+        ADD.amt = amt;
+      }
+    }
+    if (!r) r = searchAll(q, ADD.more ? 40 : 14, so);
     // "a pint of guinness", "mug of tea", "2 slices of toast": when the words as typed find nothing, look for the food itself
     if (!r.mine.length && !r.gen.length && !r.br.length) {
       const bare = q
@@ -122,27 +184,36 @@ function renderAddList() {
         )
         .replace(/^(a|an|one|two|three|four|some|\d+)\s+/, '')
         .trim();
-      if (bare.length >= 2 && bare !== q.toLowerCase()) r = searchAll(bare, ADD.more ? 40 : 14);
+      if (bare.length >= 2 && bare !== q.toLowerCase()) r = searchAll(bare, ADD.more ? 40 : 14, so);
     }
-    // still nothing: a slip of the thumb? Look for the nearest words the food lists do have, and say so
-    let meant = '';
-    if (!r.mine.length && !r.gen.length && !r.br.length) {
-      const fix = respell(q);
-      if (fix) {
-        const r2 = searchAll(fix, ADD.more ? 40 : 14);
-        if (r2.mine.length || r2.gen.length || r2.br.length) {
-          r = r2;
-          meant = fix;
-        }
-      }
-    }
-    let h = meant
-      ? `<p class="small muted">Nothing for "${esc(q)}". Showing results for <b>${esc(meant)}</b>.</p>`
-      : '';
+    // a slip of the thumb ("brocoli"): the search looked for the nearest words the food lists do have, and says so
+    const meant = r.meant || '';
+    let h = meant ? `<p class="small muted" id="addMeant">Showing results for <b>${esc(meant)}</b>.</p>` : '';
+    // "2 eggs" or "200g chicken breast" is plainly one food with its amount: nothing to work out as a meal
+    ADD.one = !!(guided() && ADD.amt && !/,|&|\b(and|with|plus)\b/i.test(q));
     const ask =
-      !ADD.pick && mealLike(q)
+      !ADD.pick && mealLike(q) && !ADD.one
         ? `<button class="say slim" data-act="sayQ"><span class="say-i">${ic('spark')}</span><span class="grow"><b>Work this out as a meal</b><small>Splits "${esc(q.length > 44 ? q.slice(0, 42) + '…' : q)}" into foods and amounts</small></span>${ic('chev-r')}</button>`
         : '';
+    // what they have logged before comes first, at the amount they had last time, and is not listed again below
+    const had = (guided() && !ADD.raw ? searchHistory(words) : []).filter(
+      x => !ADD.hp || highProtein(resolveRecent(x)),
+    );
+    if (had.length) {
+      const k = f => (f.n + '|' + (f.b || '')).toLowerCase(),
+        seen = new Set(had.map(k));
+      for (const g of ['mine', 'gen', 'br']) r[g] = r[g].filter(x => !seen.has(k(x.food)));
+      h += `<div class="grp" id="addHad">Had before</div><div class="list">${had.map(x => foodRow(resolveRecent(x), x.ct > 1 ? x.ct + ' times' : '')).join('')}</div>`;
+    }
+    // a saved meal or recipe is also found by what is in it: "eggs" brings up the usual breakfast they saved
+    const inside = (guided() ? searchInside(words, new Set(r.mine.concat(had).map(x => (x.food || x).n))) : []).filter(
+      x => !ADD.hp || highProtein(recipeFood(x.r)),
+    );
+    if (ADD.hp) {
+      for (const g of ['mine', 'gen', 'br']) r[g] = r[g].filter(x => highProtein(x.food));
+    }
+    if (inside.length)
+      h += `<div class="grp" id="addInside">In your saved meals</div><div class="list">${inside.map(x => foodRow(recipeFood(x.r), x.has)).join('')}</div>`;
     if (r.mine.length)
       h += `<div class="grp">Yours</div><div class="list">${r.mine.map(x => foodRow(x.food)).join('')}</div>`;
     if (r.gen.length)
@@ -150,8 +221,16 @@ function renderAddList() {
     if (r.br.length)
       h += `<div class="grp">Branded products</div><div class="list">${r.br.map(x => foodRow(x.food)).join('')}</div>`;
     const loading = DB.st.gen === 'loading' || DB.st.br === 'loading' || DB.st.more === 'loading';
-    const found = !!(r.mine.length || r.gen.length || r.br.length);
+    const found = !!(had.length || inside.length || r.mine.length || r.gen.length || r.br.length);
     if (!found) h = '';
+    // the filter stays on the screen while it is on, so a search it empties can be widened again
+    const hp = guided() && (found || ADD.hp) ? hpChip() : '';
+    if (!found && ADD.hp && !loading) {
+      box.innerHTML =
+        hp +
+        `<p class="small muted">Nothing high in protein matches "${esc(q)}". Turn the filter off to see everything.</p>`;
+      return;
+    }
     if (!h && loading) h = `<div class="busy"><div class="spinner"></div>Loading the food database</div>`;
     else if (!h && ask)
       h = `<p class="small muted">No single food matches that. Work it out as a meal, or search for one food at a time.</p>`;
@@ -164,12 +243,15 @@ function renderAddList() {
       h += `<div class="row" style="margin-top:2px;flex-wrap:wrap">${!ADD.more ? `<button class="btn sm ghost" data-act="moreRes">Show more results</button>` : ''}${DB.st.more === 'idle' ? `<button class="btn sm ghost" data-act="loadMore">Search 72,000 more products</button>` : ''}</div>`;
     else if (!found && !loading && DB.st.more === 'idle' && !ask)
       h += `<button class="btn sm ghost" data-act="loadMore" style="align-self:flex-start">Search 72,000 more products</button>`;
-    box.innerHTML = ask + h;
+    box.innerHTML = ask + (found ? hp : '') + h;
     return;
   }
   let top = '';
   const keyOf = r => (r.n + '|' + (r.b || '')).toLowerCase(),
-    shown = new Set();
+    shown = new Set(),
+    // with an account the four opening lists are one: each row says why it is there instead of sitting under a heading
+    one = guided(),
+    lead = [];
   if (!ADD.pick) {
     const name = MEALS[ADD.meal].toLowerCase(),
       y = S.days[addDays(S.date, -1)],
@@ -185,12 +267,16 @@ function renderAddList() {
     const near = ADD.tab === 'recent' && S.date === today() ? aroundNow(4) : [];
     if (near.length) {
       near.forEach(x => shown.add(keyOf(x.r)));
-      top += `<div class="grp" id="addNear">Around this time</div><div class="list">${near.map(x => foodRow(resolveRecent(x.r), whenWords(x.t))).join('')}</div>`;
+      if (one) lead.push(...near.map(x => [x.r, whenWords(x.t)]));
+      else
+        top += `<div class="grp" id="addNear">Around this time</div><div class="list">${near.map(x => foodRow(resolveRecent(x.r), whenWords(x.t))).join('')}</div>`;
     }
     const us = ADD.tab === 'recent' ? usuals(ADD.meal, 5, 2).filter(r => !shown.has(keyOf(r))) : [];
     if (us.length) {
       us.forEach(r => shown.add(keyOf(r)));
-      top += `<div class="grp">Your usual ${name}</div><div class="list">${us.map(r => foodRow(resolveRecent(r), r.ms[ADD.meal] + ' times')).join('')}</div>`;
+      if (one) lead.push(...us.map(r => [r, 'Usual ' + name]));
+      else
+        top += `<div class="grp">Your usual ${name}</div><div class="list">${us.map(r => foodRow(resolveRecent(r), r.ms[ADD.meal] + ' times')).join('')}</div>`;
     }
   }
   const tabs = segHtml(
@@ -199,6 +285,7 @@ function renderAddList() {
       ['recent', 'Recent'],
       ['foods', 'My foods'],
       ['recipes', 'Recipes'],
+      ...(DB.core.length ? [['browse', 'Browse']] : []),
     ],
     ADD.tab,
   );
@@ -207,14 +294,23 @@ function renderAddList() {
     const favs = P.rec.filter(r => r.fav && !shown.has(keyOf(r)));
     favs.forEach(r => shown.add(keyOf(r)));
     const rs = P.rec.filter(r => !shown.has(keyOf(r)));
-    list = favs.length
-      ? `<div class="grp">Favourites</div><div class="list">${favs.map(r => foodRow(resolveRecent(r))).join('')}</div>${rs.length ? `<div class="grp">Recent</div>` : ''}`
-      : '';
-    list += rs.length
-      ? `<div class="list">${rs.map(r => foodRow(resolveRecent(r))).join('')}</div>`
-      : favs.length
-        ? ''
-        : `<p class="empty">${shown.size ? 'Everything else you log will be listed here.' : 'Foods you log are listed here, ready to add again in one tap.'}</p>`;
+    if (one) {
+      const all = [...lead, ...favs.map(r => [r, 'Favourite']), ...rs.map(r => [r, ''])];
+      list = all.length
+        ? `<div class="list" id="addOne">${all.map(([r, why]) => foodRow(resolveRecent(r), why)).join('')}</div>`
+        : `<p class="empty">Foods you log are listed here, ready to add again in one tap.</p>`;
+    } else
+      list = favs.length
+        ? `<div class="grp">Favourites</div><div class="list">${favs.map(r => foodRow(resolveRecent(r))).join('')}</div>${rs.length ? `<div class="grp">Recent</div>` : ''}`
+        : '';
+    if (!one)
+      list += rs.length
+        ? `<div class="list">${rs.map(r => foodRow(resolveRecent(r))).join('')}</div>`
+        : favs.length
+          ? ''
+          : `<p class="empty">${shown.size ? 'Everything else you log will be listed here.' : 'Foods you log are listed here, ready to add again in one tap.'}</p>`;
+  } else if (ADD.tab === 'browse') {
+    list = browseHtml();
   } else if (ADD.tab === 'foods') {
     const fs = Object.values(S.foods);
     list = `<button class="btn sm ghost" data-act="newFood" style="align-self:flex-start">${ic('plus')} New food from a label</button>${fs.length ? `<div class="list">${fs.map(c => foodRow(customFood(c))).join('')}</div>` : `<p class="empty">Save a food from its label once and it is here every time.</p>`}`;
@@ -224,6 +320,55 @@ function renderAddList() {
   }
   box.innerHTML = top + tabs + list;
 }
+/* High protein, as the EU's nutrition claim has it: at least a fifth of the food's calories come from protein. */
+const highProtein = f => f.k > 0 && (f.p * 4) / f.k >= 0.2;
+const hpChip = () =>
+  `<div class="chips" id="addHp"><button class="chipb" data-act="addHp" aria-pressed="${!!ADD.hp}">High protein</button>${ADD.hp ? `<span class="tiny muted" style="align-self:center">At least a fifth of the calories from protein</span>` : ''}</div>`;
+A.addHp = () => {
+  ADD.hp = !ADD.hp;
+  renderAddList();
+};
+/* Saved meals and recipes that hold a food matching every word typed, with the matching foods named. */
+function searchInside(words, skip) {
+  const toks = tokens(words),
+    raw = norm(words).trim();
+  if (!toks.length) return [];
+  const out = [];
+  for (const r of Object.values(S.recipes)) {
+    if (skip.has(r.n)) continue;
+    const hit = (r.items || []).filter(it => scoreName(norm(it.n || ''), toks, raw) >= 0);
+    if (hit.length)
+      out.push({
+        r,
+        has:
+          'with ' +
+          hit
+            .slice(0, 2)
+            .map(it => it.n)
+            .join(', '),
+      });
+  }
+  return out.slice(0, 4);
+}
+/* Browse: the core ingredients by group, for looking through the library instead of searching it. */
+function browseHtml() {
+  const g = ADD.grp || CORE_GROUPS[0][0],
+    chips = CORE_GROUPS.map(
+      ([k, l]) => `<button class="chipb" data-act="addGrp" data-k="${k}" aria-pressed="${k === g}">${l}</button>`,
+    ).join(''),
+    rows = DB.core
+      .map((c, ci) => {
+        if (c[1] !== g) return '';
+        const f = coreFood(ci, coreFormAt(ci, !!ADD.raw));
+        return ADD.hp && !highProtein(f) ? '' : foodRow(f);
+      })
+      .join('');
+  return `<div class="chips" id="addGrps">${chips}</div>${guided() ? hpChip() : ''}${rows ? '' : `<p class="small muted">Nothing in this group is high in protein.</p>`}<div class="list" id="addBrowse">${rows}</div><p class="tiny muted">Figures from the UK food tables and USDA. Portions are typical weights; grams always work.</p>`;
+}
+A.addGrp = ({ k }) => {
+  ADD.grp = k;
+  renderAddList();
+};
 A.moreRes = () => {
   ADD.more = true;
   renderAddList();
@@ -238,7 +383,7 @@ A.retryDB = () => {
   });
   renderAddList();
 };
-A.pickFood = ({ i }) => openFood(ADD.rows[+i]);
+A.pickFood = ({ i }) => (ADD.swap ? swapDo(ADD.rows[+i]) : openFood(ADD.rows[+i]));
 /* The plus on a row: log it at its usual amount and stay here for the next one. */
 A.quickPick = async ({ i }, el) => {
   const food = ADD.rows[+i];
