@@ -13584,17 +13584,22 @@ body.cs-on {
   color: var(--ember-ink);
 }
 /* the header: who they are in a line, Message, and one menu */
+/* laid out by its own width, not the window's: beside the side bar and the conversation it is narrow on a wide screen */
 .ch-hd {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px 12px;
   align-items: center;
+}
+.ch-av {
+  flex: none;
 }
 .ch-who {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  flex: 1 1 0;
 }
 .ch-line {
   line-height: 1.35;
@@ -13604,7 +13609,9 @@ body.cs-on {
   flex-wrap: wrap;
 }
 .ch-acts {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: nowrap;
 }
 .ch-acts .btn {
@@ -13616,19 +13623,16 @@ body.cs-on {
   .ch-av {
     display: none;
   }
-  .ch-hd {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .sw-at {
     display: none;
   }
 }
 @media (min-width: 760px) {
-  .ch-hd {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+  .ch-who {
+    flex-basis: 300px;
   }
   .ch-acts {
-    grid-column: auto;
+    flex: 0 0 auto;
   }
   .ch-acts .btn {
     flex: none;
