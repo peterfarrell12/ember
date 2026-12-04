@@ -48,7 +48,7 @@ function meSetSecs() {
       i: 'moon',
       g: 'Your app',
       line: P.theme === 'light' ? 'Light' : P.theme === 'dark' ? 'Dark' : 'Match phone',
-      find: ['Light', 'Dark', 'Theme'],
+      find: ['Light', 'Dark', 'Theme', 'Quick trackers', 'Today', 'Water', 'Caffeine', 'Recovery'],
       body: () =>
         stGroup('', [
           stRowHtml(
@@ -63,6 +63,14 @@ function meSetSecs() {
               ],
               P.theme || 'auto',
             ),
+          ),
+          stLink(
+            'tilesPick',
+            'Quick trackers on Today',
+            'Up to four small tiles under your meals',
+            tilesMine()
+              .map(k => TILES[k].split(' ')[0])
+              .join(', '),
           ),
         ]),
     },

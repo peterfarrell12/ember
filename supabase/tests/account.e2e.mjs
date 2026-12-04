@@ -457,16 +457,17 @@ try {
       await a.waitForFunction(() => /Running/.test(document.querySelector('#main').innerText));
       const flat = async sel => (await a.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
       assert.match(await flat('#exCard'), /Exercise \| 692 kcal \| Running \| 402 \| WHOOP \| 18:02 · 31 min · 5\.2 km · 148 bpm · strain 10\.4 \| Weightlifting \| 290 \| WHOOP \| 07:00 · 50 min · 112 bpm · strain 6\.1/);
+      // the exercise sits above the meals; the body's figures are one of the quick trackers under them, and say
+      // where they came from
       assert.ok(
         await a.evaluate(() => {
-          const body = document.querySelector('.card.body'),
-            ex = document.querySelector('#exCard'),
+          const ex = document.querySelector('#exCard'),
             meals = [...document.querySelectorAll('#main h2')].find(h => /Breakfast/.test(h.textContent));
-          return body && ex && meals && body.getBoundingClientRect().top < ex.getBoundingClientRect().top && ex.getBoundingClientRect().top < meals.getBoundingClientRect().top;
+          return ex && meals && ex.getBoundingClientRect().top < meals.getBoundingClientRect().top;
         }),
-        'above the meals, under the Body card',
+        'above the meals',
       );
-      assert.match(await flat('.card.body'), /Body \| WHOOP/);
+      assert.match(await flat('#quick .trk:has([data-act="body"])'), /(?:Recovery|Sleep) \|[\s\S]*WHOOP/);
       const shots = async name => {
         if (!process.env.SHOTS) return;
         for (const [width, colorScheme] of [
@@ -500,8 +501,8 @@ try {
       );
       await shots('wh-workout');
       await closeSheets(a);
-      // the night and the morning in detail, from the Body card
-      await a.click('.card.body');
+      // the night and the morning in detail, from the recovery tracker
+      await a.click('#quick [data-act="body"]');
       await a.waitForSelector('#bdSleep');
       assert.match(
         await flat('.sheet >> nth=-1'),
