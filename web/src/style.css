@@ -4001,6 +4001,27 @@ button.tw {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.vo-names > span {
+  display: block;
+  padding: 1px 0;
+}
+.vo-names > .vo-item {
+  display: block;
+  width: 100%;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted var(--line);
+  text-underline-offset: 3px;
+}
+.vo-names > .vo-item:hover,
+.vo-names > .vo-item:focus-visible {
+  text-decoration-color: currentColor;
+}
 .vo-heard {
   font-size: 15px;
   font-weight: 600;
@@ -4021,7 +4042,7 @@ button.tw {
 }
 .vo-ok {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
 }
 .vo-ok .grow {
@@ -14116,6 +14137,80 @@ body.cs-on {
 #hfX .chip-b[disabled] {
   opacity: 0.35;
   cursor: default;
+}
+/* listening is about to end by itself after a long quiet: a ring closes in on the microphone, so it never surprises */
+.mic.on.ending {
+  position: relative;
+  animation: none;
+}
+.mic.on.ending::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--ember);
+  animation: micEnd 1.5s linear forwards;
+  pointer-events: none;
+}
+@keyframes micEnd {
+  from {
+    transform: scale(1.3);
+    opacity: 0.2;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic.on.ending::after {
+    animation: none;
+  }
+}
+.vo-done {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 0;
+}
+.mic.as-mic {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+/* what was heard, tap to put a mishearing right */
+button.vo-heard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.vo-fix {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  color: var(--ember-ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.vo-fix svg {
+  width: 12px;
+  height: 12px;
+}
+.vo-fixt {
+  width: 100%;
+  margin: 4px 0 2px;
+  font-size: 15px;
 }
 
 /* ---------- the daily check-in: the week on Today, Log my day, numbers and ratings ---------- */
