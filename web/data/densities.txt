@@ -1,0 +1,68 @@
+# How much a cupful of a food weighs, for turning a measured volume into grams (photo logging with a depth sensor).
+# Every figure is USDA's own household measure for the named row of prototype/app/foods-generic.json (FoodData
+# Central, public domain): the grams in one US cup, 236.588 ml. Nothing here is typed in by hand:
+# `node build/densities.mjs` reads this list and writes src/app/density-data.js from the rows, and fails when a
+# row or its cup measure is missing.
+#
+# Only foods that sit as a heap of grains, pieces or leaves are listed, because a cupful is a heap too. A solid
+# piece (a steak, a chicken breast, a fillet of fish, a whole potato) has no air in it and is left to Ember AI's
+# own estimate.
+#
+# pattern (matched against the start of a food's name, lower case; first match wins) | USDA row | its cup measure
+^rice\b.*\bbrown\b.*\b(boiled|cooked|steamed)|Rice, brown, cooked, NS as to fat|1 cup, cooked
+^rice\b.*\b(boiled|cooked|steamed)|Rice, white, long-grain, regular, enriched, cooked|1 cup
+^(pasta|spaghetti|macaroni|penne|fusilli|tagliatelle)\b.*\b(boiled|cooked)|Pasta, cooked|1 cup, cooked
+^noodles\b.*\b(boiled|cooked)|Noodles, cooked|1 cup, cooked
+^couscous\b.*\b(boiled|cooked)|Couscous, cooked|1 cup, cooked
+^bulgu?r\b.*\b(boiled|cooked)|Bulgur, cooked|1 cup
+^quinoa\b.*\b(boiled|cooked)|Quinoa, cooked|1 cup
+^(porridge|oatmeal)\b|Oatmeal, NFS|1 cup, cooked
+^oats\b|Oats, raw|1 cup
+^potato(es)?\b.*\bmash|Potato, mashed, NFS|1 cup
+^potato(es)?\b.*\bboiled|Potato, boiled, NFS|1 cup
+^potato(es)?\b.*\broast|Potato, roasted, NFS|1 cup
+^beef\b.*\b(mince|minced|ground)\b.*\braw|Beef, ground, raw|1 cup
+^beef\b.*\b(mince|minced|ground)\b|Beef, ground|1 cup
+^lamb\b.*\b(mince|minced|ground)\b.*\b(stewed|cooked|fried|grilled|browned)|Lamb, ground|1 cup
+^turkey\b.*\b(mince|minced|ground)\b.*\b(stewed|cooked|fried|grilled|browned)|Turkey, ground|1 cup, cooked
+^eggs?\b.*\bscrambled|Egg, whole, cooked, scrambled|1 cup
+^cheese, cottage|Cheese, cottage, NFS|1 cup
+^beans?\b.*\bbaked|Beans, baked, canned, plain or vegetarian|1 cup
+^beans?\b.*\b(kidney|red)\b|Beans, kidney, all types, mature seeds, cooked, boiled, without salt|1 cup
+^beans?\b.*\b(green|french|runner)\b.*\b(boiled|cooked|steamed)|Beans, snap, green, cooked, boiled, drained, without salt|1 cup
+^lentils\b.*\b(boiled|cooked)|Lentils, mature seeds, cooked, boiled, without salt|1 cup
+^chick ?peas\b|Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt|1 cup
+^peas\b.*\b(boiled|cooked|steamed)|Peas, green, cooked, boiled, drained, without salt|1 cup
+^(sweetcorn|corn, sweet)\b|Corn, sweet, yellow, cooked, boiled, drained, with salt|1 cup
+^carrots?\b.*\b(boiled|cooked|steamed|roasted)|Carrots, cooked, from restaurant|1 cup
+^carrots?\b|Carrots, raw|1 cup
+^broccoli\b.*\b(boiled|cooked|steamed)|Broccoli, cooked, from restaurant|1 cup
+^broccoli\b|Broccoli, raw|1 cup
+^cauliflower\b.*\b(boiled|cooked|steamed|roasted)|Cauliflower, NS as to form, cooked|1 cup
+^cauliflower\b|Cauliflower, raw|1 cup
+^cabbage\b.*\braw|Cabbage, raw|1 cup, chopped
+^spinach\b.*\b(boiled|cooked|steamed)|Spinach, cooked, boiled, drained, without salt|1 cup
+^spinach\b|Spinach, raw|1 cup
+^(lettuce|salad leaves|rocket)\b|Lettuce, raw|1 cup
+^kale\b.*\braw|Kale, raw|1 cup
+^tomato(es)?\b.*\braw|Tomatoes, red, ripe, raw, year round average|1 cup, chopped or sliced
+^cucumber\b|Cucumber, raw|1 cup
+^onions?\b.*\b(boiled|cooked|fried)|Onions, cooked, no added fat|1 cup
+^onions?\b.*\braw|Onions, raw|1 cup
+^mushrooms?\b.*\b(boiled|cooked|fried|stewed|grilled)|Mushrooms, NS as to form, cooked|1 cup
+^mushrooms?\b|Mushrooms, white, raw|1 cup, pieces or slices
+^peppers?\b.*\b(boiled|cooked|fried|grilled|roasted)|Peppers, sweet, red, cooked, boiled, drained, without salt|1 cup, strips
+^peppers?\b.*\b(sweet|capsicum|red|green|yellow|bell)\b|Peppers, sweet, red, raw|1 cup
+^(courgettes?|zucchini)\b.*\b(boiled|cooked|fried|grilled)|Squash, summer, zucchini, includes skin, cooked, boiled, drained, without salt|1 cup, sliced
+^(courgettes?|zucchini)\b|Squash, summer, zucchini, includes skin, raw|1 cup, sliced
+^strawberr(y|ies)\b|Strawberries, raw|1 cup
+^blueberr(y|ies)\b|Blueberries, raw|1 cup
+^raspberr(y|ies)\b|Raspberries, raw|1 cup
+^grapes\b|Grapes, raw|1 cup
+^bananas?\b|Bananas, raw|1 cup, sliced
+^avocados?\b|Avocados, raw, all commercial varieties|1 cup, cubes
+^almonds\b|Nuts, almonds|1 cup, whole
+^peanuts\b|Peanuts, NFS|1 cup, NFS
+^raisins\b|Raisins|1 cup
+^coleslaw\b|Coleslaw|1 cup
+^hummus\b|Hummus, home prepared|1 cup
