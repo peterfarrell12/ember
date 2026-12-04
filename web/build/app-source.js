@@ -52,6 +52,10 @@ export const MODULES = [
   'coachstart.js',
   'coachsetup.js',
   'widgets.js',
+  'photoread.js',
+  'depthmeasure.js',
+  'depthcam.js',
+  'density.js',
 ];
 
 export const numbered = dir =>
