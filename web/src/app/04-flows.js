@@ -1152,6 +1152,7 @@ function openReview(items, opts = {}) {
     via: opts.via,
     onDone: opts.onDone || null,
     note: opts.note || '',
+    photo: opts.photo || null,
     meal: items.find(i => i.meal)?.meal || opts.meal || mealNow(),
   };
   openSheet(
@@ -1165,18 +1166,19 @@ function renderReview() {
   const b = $('#revBody');
   if (!b) return;
   const anyEst = REV.items.some(i => i.food.src === 'AI');
-  b.innerHTML = `${REV.onDone ? '' : segHtml('revMeal', Object.entries(MEALS), REV.meal)}
+  b.innerHTML = `${REV.onDone ? '' : segHtml('revMeal', Object.entries(MEALS), REV.meal)}${revPhotoTop()}
     <div class="card" style="padding:4px 14px">${
       REV.items
         .map(
           (
             it,
             i,
-          ) => `<div class="rev"><div style="min-width:0"><div class="ell" style="font-weight:600">${esc(it.food.n)}</div>${it.food.b ? `<div class="small muted ell">${esc(it.food.b)}</div>` : ''}<div class="small muted row" style="gap:6px">${srcBadge(it.food.src)}<span class="tn" id="revK${i}">${fmt((it.food.k * it.g) / 100)} kcal</span>${it.amount ? `<span class="ell">${esc(it.amount)}</span>` : ''}</div><div class="row" style="gap:14px;margin-top:3px"><button class="link" style="font-size:13px" data-act="revAmt" data-i="${i}">Amount and unit</button><button class="link" style="font-size:13px" data-act="revSwap" data-i="${i}">Swap food</button></div></div>
+          ) => `<div class="rev"><div style="min-width:0"><div class="ell" style="font-weight:600">${revPhotoNum(it, i)}${esc(it.food.n)}</div>${it.food.b ? `<div class="small muted ell">${esc(it.food.b)}</div>` : ''}<div class="small muted row" style="gap:6px">${srcBadge(it.food.src)}<span class="tn" id="revK${i}">${fmt((it.food.k * it.g) / 100)} kcal</span>${it.amount ? `<span class="ell">${esc(it.amount)}</span>` : ''}</div><div class="row" style="gap:14px;margin-top:3px"><button class="link" style="font-size:13px" data-act="revAmt" data-i="${i}">Amount and unit</button><button class="link" style="font-size:13px" data-act="revSwap" data-i="${i}">Swap food</button></div>${revPhotoRow(it, i)}</div>
       <label class="f" style="font-size:10px">${isLiquid(it.food) ? 'ml' : 'grams'}<input class="inp" inputmode="decimal" value="${it.g}" data-on="rev" data-i="${i}" aria-label="Amount of ${esc(it.food.n)}"></label><button class="icon-btn" data-act="revDel" data-i="${i}" aria-label="Remove">${ic('x')}</button></div>`,
         )
         .join('') || '<p class="empty" style="padding:12px 0">Nothing left to log.</p>'
     }</div>
+    ${REV.via === 'photo' ? `<button class="btn ghost sm" data-act="revMore">${ic('plus')} Add something missed</button>` : ''}
     ${REV.note ? `<p class="small muted">${esc(REV.note)}</p>` : ''}
     ${anyEst ? `<div class="banner">${ic('spark')}<span>Items marked Estimate were not found in the database. Tap Swap food to pick a measured one instead.</span></div>` : ''}
     ${REV.items
@@ -1200,6 +1202,8 @@ I.rev = el => {
   const it = REV.items[+el.dataset.i];
   it.g = Math.max(0, num(el.value));
   $('#revK' + el.dataset.i).textContent = fmt((it.food.k * it.g) / 100) + ' kcal';
+  const how = $('#revHow' + el.dataset.i);
+  if (how && it.ph) how.textContent = it.g !== it.g0 ? 'Your figure' : howLineFull(it.ph);
   revFoot();
 };
 A.revDel = ({ i }) => {
@@ -1218,6 +1222,7 @@ A.revAmt = ({ i }) => {
       it.q = FD.qty;
       it.us = FD.units[FD.ui].short;
       it.sv = FD.sv;
+      if (it.ph) it.ph.how = 'set';
       renderReview();
     },
   });

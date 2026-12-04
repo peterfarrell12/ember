@@ -997,7 +997,7 @@ document.addEventListener(
       const ids = cdRows().map(x => x.c.id),
         at = ids.indexOf(CC),
         next = ids[at + (k === 'j' ? 1 : -1)];
-      if (next) A.coClient({ id: next });
+      if (next) guided() ? swGo(next) : A.coClient({ id: next }); // the section open stays open (08vq-clienthub.js)
       return;
     }
     if (open && sheets.length === 1 && k === 'm') {

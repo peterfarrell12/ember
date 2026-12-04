@@ -70,3 +70,17 @@ test("the server's reason is passed on; anything else is 'unreachable'", async (
     'unreachable',
   );
 });
+
+test("asks for the method and the page's words only when wanted, and passes the words back", async () => {
+  const a = access(() => json(200, { found: false, site: 'a.example', title: 'Soup', text: 'Soup. 200g lentils.' }));
+  assert.deepEqual(await readRecipe(a, 'a.example/soup', { steps: true, text: true }), {
+    found: false,
+    site: 'a.example',
+    title: 'Soup',
+    text: 'Soup. 200g lentils.',
+  });
+  assert.deepEqual(JSON.parse(a.sent[0][1].body), { url: 'a.example/soup', steps: true, text: true });
+  const b = access(() => json(200, { found: false }));
+  await readRecipe(b, 'a.example/soup', { steps: false });
+  assert.deepEqual(JSON.parse(b.sent[0][1].body), { url: 'a.example/soup' });
+});

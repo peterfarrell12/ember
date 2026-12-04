@@ -235,7 +235,7 @@ function viewInsights() {
   const { c, D } = mineData();
   return `${cvWeekTiles(c, D)}
     <div class="two"><button class="act" data-act="myReport">${ic('chart')}<span>Your report<small>4, 8 or 12 weeks, to keep or share</small></span></button><button class="act" data-act="myHabitsEdit">${ic('check')}<span>Habits<small>${(P.habits || []).length ? (P.habits || []).length + ' on Today' : 'Some tick themselves'}</small></span></button></div>
-    ${myGoalsCard(D)}${myMaintCard()}${cvWeeks(c, D)}${cvPatterns(c, D)}${cvGrid(c, D)}${cvTrainReview(c, D)}${cvRecovery(c, D)}${myPulseCard(D)}
+    ${chFortnight(c, D)}${myGoalsCard(D)}${myMaintCard()}${cvWeeks(c, D)}${cvPatterns(c, D)}${cvGrid(c, D)}${cvTrainReview(c, D)}${cvRecovery(c, D)}${myPulseCard(D)}
     <section class="card stack"><div class="between"><h2>Training days</h2><button class="link" data-act="myTrainKcal">${P.t.kT ? 'Change' : 'Set'}</button></div><p class="small muted">${P.t.kT ? fmt(P.t.kT) + ' kcal on the days you train, ' + fmt(P.t.k) + ' on the others.' : 'Eat more on the days you train: set a different calorie target for them.'}</p></section>
     <p class="tiny muted">All of this is worked out on your device from your own diary. A figure marked Estimate is worked out, not measured.</p>`;
 }

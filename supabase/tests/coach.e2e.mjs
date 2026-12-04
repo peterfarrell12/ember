@@ -1155,7 +1155,8 @@ try {
           !!cee &&
           cee.data.msg &&
           cee.data.msg.t === "Welcome aboard." &&
-          cee.data.checkin.form.qs.length === 3 &&
+          // the welcome arrives in parts: the message can be there a moment before the check-in
+          cee.data.checkin?.form?.qs.length === 3 &&
           cee.data.checkin.form.title === "Ann's Friday check-in" &&
           !(bee.data.msg && bee.data.msg.t === "Welcome aboard.")
         );
@@ -2158,6 +2159,8 @@ try {
       await until("the programme running again", async () => ((await assign()).hold || {}).on === false);
       await d.reload();
       await d.waitForSelector('#todo [data-act="hbTick"]', { timeout: 25000, state: "attached" });
+      // the page may be drawn once from what the device remembered, before the server's answer arrives
+      await d.waitForSelector("#holdStrip", { state: "detached", timeout: 25000 });
       assert.equal(await d.locator("#holdStrip").count(), 0);
       // the days of the week to train on: suggested by the coach, set only if the client says so
       await a.click('#cgDays [data-act="coDays"]');

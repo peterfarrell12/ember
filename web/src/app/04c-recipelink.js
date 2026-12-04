@@ -3,7 +3,9 @@
    ingredients then go through the same describe-and-check step as a meal typed in, so every food is matched
    to the food data and the person sees the amounts before anything is saved. The method stays on the site;
    the recipe keeps a link back to it. Signed in only: the page is fetched by the server, not the phone. */
-const recipeLinkOn = () => Store.durable && authConfigured() && !!AI.sample;
+/* signed in, with Ember AI. (The browser tests put a stand-in for the server function on window.__recipeRead.) */
+const recipeLinkOn = () =>
+  !!AI.sample && ((Store.durable && authConfigured()) || !!(/** @type {any} */ (window).__recipeRead));
 const RL_WHY = {
   not_a_link: 'That does not look like a web address. Paste the link to the recipe page.',
   page_unreachable: 'That page could not be read. Check the link, or describe the ingredients instead.',
@@ -21,10 +23,8 @@ A.reLink = () => {
   );
   setTimeout(() => $('#rlUrl') && $('#rlUrl').focus(), 60);
 };
-A.newRecipeLink = () => {
-  A.newRecipe();
-  A.reLink();
-};
+/* "Recipe from a link" on its own (A.newRecipeLink) is in 04d-share.js: one screen reads, matches and saves.
+   This one brings a page's ingredients into the recipe already open. */
 A.reLinkGo = async () => {
   const link = ($('#rlUrl').value || '').trim();
   const out = h => {
@@ -85,5 +85,9 @@ const recipeFromLine = r => {
     const u = new URL(r.url);
     if (u.protocol === 'https:' || u.protocol === 'http:') href = u.href;
   } catch (e) {}
-  return `<p class="tiny muted" style="margin-top:10px">Ingredients read from ${href ? `<a class="link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(r.from)}</a>` : esc(r.from)} and matched to Ember's food data. The method is on the site.</p>`;
+  const site = href
+    ? `<a class="link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(r.from)}</a>`
+    : esc(r.from);
+  // a method kept from the page (a recipe the person shared into Ember) is theirs alone, and says whose it is
+  return `<p class="tiny muted" style="margin-top:10px">Ingredients read from ${site} and matched to Ember's food data. ${r.how && r.howBy ? 'The method below was written by ' + esc(r.howBy) + ' and is kept here for you alone.' : 'The method is on the site.'}</p>`;
 };
