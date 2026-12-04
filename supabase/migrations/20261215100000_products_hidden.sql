@@ -31,9 +31,10 @@ begin
       and r.product ~ '^o?[0-9]{6,14}$'
   ) >= 3 then
     -- checked_at moves so that each device's copy hears of it at its next visit
-    update public.products
+    -- (the alias matters: FOUND is also a variable of the language)
+    update public.products p
     set hidden = true, checked_at = now()
-    where source = 'user' and found and not hidden and ltrim(barcode, '0') = code;
+    where p.source = 'user' and p.found and not p.hidden and ltrim(p.barcode, '0') = code;
   end if;
   return new;
 end;
