@@ -30,7 +30,11 @@ function ovFood(c, D) {
     got = done.length ? done : lines.filter(Boolean),
     k = got.length ? got.reduce((n, h) => n + h.k, 0) / got.length : 0,
     p = got.length ? got.reduce((n, h) => n + (h.p || 0), 0) / got.length : 0,
-    near = tg.k && got.length ? cvNear(k, tg.k) : '';
+    near = tg.k && got.length ? cvNear(k, tg.k) : '',
+    // the seven days before those, for the change on the week before
+    was = Array.from({ length: 7 }, (_, i) => D.hist[addDays(today(), i - 13)]).filter(h => h && h.n > 0),
+    kWas = was.length >= 3 ? was.reduce((n, h) => n + h.k, 0) / was.length : 0,
+    dk = kWas && got.length ? Math.round((k - kWas) / 10) * 10 : 0;
   return ovArea(
     'food',
     'Nutrition',
@@ -48,7 +52,7 @@ function ovFood(c, D) {
       ),
       'ov-ch',
     )}`,
-    `${lines.filter(Boolean).length} of 7 days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}`,
+    `${lines.filter(Boolean).length} of 7 days logged${got.length ? ' · ' + r0(p) + ' g protein' + (tg.p ? ' of ' + tg.p : '') : ''}${guided() && Math.abs(dk) >= 50 ? ' · ' + (dk > 0 ? '+' : '−') + fmt(Math.abs(dk)) + ' kcal on the week before' : ''}`,
   );
 }
 function ovTrain(c, D) {
@@ -75,7 +79,11 @@ function ovTrain(c, D) {
       ),
       'ov-ch',
     )}`,
-    [st.progN ? esc(st.progN) : 'No programme', last ? 'last trained ' + inDate(last.d) : '']
+    [
+      st.progN ? esc(st.progN) : 'No programme',
+      last ? 'last trained ' + inDate(last.d) : '',
+      guided() && (per[4] || per[5]) ? per[5] + ' this week, ' + per[4] + ' last week' : '',
+    ]
       .filter(Boolean)
       .join(' · '),
   );
@@ -85,7 +93,10 @@ function ovWeight(c, D) {
   if (!D.shares('weight')) return ovOff('prog', 'Weight', 'They have not switched weight on for you.');
   const wts = D.wts.slice(-40),
     last = wts[wts.length - 1],
-    kg = last ? last.kg : st.kg;
+    kg = last ? last.kg : st.kg,
+    // against the last weigh-in at least a week before the newest one
+    base = last ? wts.filter(w => w.d <= addDays(last.d, -6)).slice(-1)[0] : null,
+    wk7 = base && daysAgo(base.d) <= 21 ? r1(last.kg - base.kg) : null;
   return ovArea(
     'prog',
     'Weight',
@@ -101,7 +112,14 @@ function ovWeight(c, D) {
           )
         : '<span class="ov-ch small muted">Two weigh-ins draw a line.</span>'
     }`,
-    last ? 'Weighed in ' + inDate(last.d) + (c.goal ? ' · ' + esc(c.goal) : '') : 'No weigh-ins yet',
+    last
+      ? 'Weighed in ' +
+          inDate(last.d) +
+          (wk7 != null && guided()
+            ? ' · ' + (wk7 > 0 ? '+' : wk7 < 0 ? '−' : '') + Math.abs(wk7) + ' kg in a week'
+            : '') +
+          (c.goal ? ' · ' + esc(c.goal) : '')
+      : 'No weigh-ins yet',
   );
 }
 function ovWell(c, D) {
@@ -145,6 +163,11 @@ function ovWell(c, D) {
     [
       wlAvg(ser('st').slice(-7)) ? fmt(Math.round(wlAvg(ser('st').slice(-7)) / 50) * 50) + ' steps a day' : '',
       md != null ? 'mood ' + md.toFixed(1) + ' of 5' : '',
+      (was => {
+        if (!guided() || sl == null || was == null) return '';
+        const m = Math.round(((sl - was) * 60) / 5) * 5;
+        return Math.abs(m) >= 10 ? (m > 0 ? '+' : '−') + Math.abs(m) + ' min sleep on the week before' : '';
+      })(wlAvg(ser('sl').slice(0, 7))),
     ]
       .filter(Boolean)
       .join(' · ') || 'From their watch or phone',
@@ -242,6 +265,13 @@ function ovAbout(c, D) {
 }
 function ovPage(c, D) {
   const pin = D.rec.pin;
+  // with an account: what changed since the coach last looked, the fortnight day by day, everything set for
+  // them in one card, wins and a note line (08vq-clienthub.js). The device-only tests keep the page below.
+  if (guided())
+    return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
+    ${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
+    ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
+    ${chPlan(c, D)}${chNotes(c, D)}${chWins(c)}${cvPackages(c)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}${ovMsgCard(c)}
     ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}

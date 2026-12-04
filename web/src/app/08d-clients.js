@@ -246,14 +246,15 @@ A.coClient = ({ id }) => {
   if (CC !== id) {
     CT = 'over';
     cvReset();
+    chLook(id); // when the coach last looked at this client (08vq-clienthub.js)
   }
   const page = coDesk(); // on a computer a client is a page of the workspace, not a sheet over it
   if (deskWide() || page) closeAll(); // one client at a time
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" aria-label="Messages"></aside></div>`
-      : `<div class="sheet-h"><h3 id="ccName"></h3><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
+      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" aria-label="Messages"></aside></div>`
+      : `<div class="sheet-h"><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
   if (page) {
@@ -296,9 +297,17 @@ function renderClient() {
   const b = $('#ccBody'),
     c = getClient(CC);
   if (!b || !c) return;
-  $('#ccName').textContent = c.name;
+  // with an account a client's name is the way to another client, and the header is the shorter one
+  // (08vq-clienthub.js); the device-only tests keep the prototype's
+  const hub = guided() && c.kind !== 'me';
+  swClose();
+  if (hub) chName(c);
+  else {
+    $('#ccName').textContent = c.name;
+    if ($('#ccNav')) $('#ccNav').innerHTML = '';
+  }
   if (!cvTabs(c).some(t => t[0] === CT)) CT = 'over';
-  b.innerHTML = cvHead(c) + cvBody(c, CT);
+  b.innerHTML = (hub ? chHead(c) : cvHead(c)) + cvBody(c, CT);
   // the open section stays in sight when the strip of sections is wider than a phone
   const on = b.querySelector('.ctabs [aria-selected="true"]');
   if (on) on.parentElement.scrollLeft = Math.max(0, on.offsetLeft - 60);

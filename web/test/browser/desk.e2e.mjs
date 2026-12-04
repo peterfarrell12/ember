@@ -176,8 +176,8 @@ try {
     assert.match(areas, /Wellness \| Recovery \d+ \| \dh \d\d sleep a night/);
     assert.match(areas, /Check-in \| To answer \| 3 so far/);
     assert.match(
-      await text(pg, '#ovAbout'),
-      /About Conor \| Sample \| Working towards \| Back playing after a hamstring strain \| With you \| \d+ weeks \| Programme[\s\S]*Rehab \| Hamstring/,
+      await text(pg, '#chPlan'), // everything set for them, in one card (08vq-clienthub.js)
+      /Conor's plan \| Sample \| Targets \|[\s\S]*Programme[\s\S]*Rehab \| Hamstring[\s\S]*Working towards back playing after a hamstring strain, with you \d+ weeks/,
     );
     await shot(pg, 'desk-overview');
     // an area opens its section
@@ -413,7 +413,8 @@ try {
     // and by dragging, in the month
     await pg.click('[data-seg="calV"] [data-val="m"]');
     await pg.waitForSelector('#cvCal .cal-c [data-drag]');
-    const from = await pg.getAttribute('#cvCal .cal-c [data-drag] >> nth=-1', 'data-drag');
+    // the last planned session of this month: the grid also shows the first days of the next one
+    const from = await pg.getAttribute('#cvCal .cal-c:not(.out) [data-drag] >> nth=-1', 'data-drag');
     const free = await pg.evaluate(f => {
       const cells = [...document.querySelectorAll('#cvCal .cal-c[data-drop]')];
       const c = cells
