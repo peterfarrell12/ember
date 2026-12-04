@@ -43,7 +43,7 @@ async function cgWeeksSend() {
             (n, h) => n + (dates.length ? countBetween(h, hbDates(h.id), week, addDays(week, 6), today()).o : 0),
             0,
           ),
-        per: perHabit(hs, week, P.hbd || {}, today(), hbHeld, P.hbz || []),
+        per: perHabit(hs, week, P.hbd || {}, today(), hbHeld, P.hbz || [], P.hbv || {}),
       };
     const data = weekSummary(
         { week, hist: P.hist, wts: P.wts, sess: TR.sess, planned: p ? p.days.length : 0, habits },

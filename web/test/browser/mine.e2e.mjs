@@ -223,6 +223,86 @@ try {
   });
 
   await step(
+    'the daily check-in: the week on Today, Log my day a card at a time, a number and a rating of your own',
+    async () => {
+      await pg.click('.tabs [data-tab="today"]');
+      await pg.click('[data-act="myHabitsEdit"] >> nth=0');
+      await pg.click('.btn[data-act="hbNew"]');
+      await pg.fill('#hfN', 'Rate your sleep');
+      await pg.click('#hfC [data-k="rate"]');
+      assert.equal(await pg.locator('#hfPv').count(), 0, 'no picture of the card for your own');
+      await pg.click('#hfT [data-k="am"]');
+      await pg.click('[data-act="hbDone"]');
+      await pg.click('.btn[data-act="hbNew"]');
+      await pg.fill('#hfN', 'Hours slept');
+      await pg.click('#hfC [data-k="num"]');
+      await pg.fill('#hfNu', 'hours');
+      await pg.click('[data-act="hbDone"]');
+      assert.match(await text(pg, '#hbBody'), /Rate your sleep \| Every day · a rating out of 5 · morning/);
+      assert.match(await text(pg, '#hbBody'), /Hours slept \| Every day · a number each day, in hours/);
+      await pg.click('[data-act="hbSave"]');
+      // the week as seven rings, today marked, and what Ember ticks by itself under its own heading
+      await pg.waitForSelector('#todo #ydWeek');
+      assert.equal(await pg.locator('#ydWeek .yd-d').count(), 7);
+      assert.equal(await pg.locator('#ydWeek .yd-d.now').count(), 1);
+      assert.match(await text(pg, '#todo'), /Morning \| Rate your sleep \| A rating out of 5/i);
+      assert.match(await text(pg, '#todo'), /Hours slept \| A number in hours/);
+      assert.match(await text(pg, '#todoSelf'), /Ember ticks these for you/i);
+      const before = +(await pg.locator('#ydWeek .yd-d.now b').innerText());
+      // Log my day: the morning's questions first
+      await pg.click('#ldGo');
+      await pg.waitForSelector('#ld .ld-card');
+      assert.match(
+        await text(pg, '#ld .ld-card'),
+        /Your own · Every day \| Rate your sleep[\s\S]*Kept in your diary\. Only you see it\./,
+      );
+      assert.doesNotMatch(await text(pg, '#ld'), /coach/i);
+      const steps = await pg.locator('#ld .ld-dots i').count();
+      assert.match(await text(pg, '#ldAt'), new RegExp('^\\d of ' + steps + '$'));
+      await pg.click('#ld [data-act="ldVal"][data-v="4"]');
+      await award(pg);
+      // the evening's and the any-time ones follow; step on to the number
+      for (let i = 0; i < steps && !(await pg.locator('#ldN').count()); i++) await pg.click('#ldSkip');
+      assert.match(await text(pg, '#ld .ld-card'), /Hours slept/);
+      await pg.click('#ld [data-act="ldNum"]');
+      await pg.waitForTimeout(300);
+      assert.equal(await pg.locator('#ldN').count(), 1, 'nothing typed: it stays on the card');
+      await pg.fill('#ldN', '7,5');
+      await pg.click('#ld [data-act="ldNum"]');
+      await award(pg);
+      // the rest are skipped to the end, which says where the day stands
+      for (let i = 0; i < steps && !(await pg.locator('#ldEnd').count()); i++) await pg.click('#ldSkip');
+      await pg.waitForSelector('#ldEnd');
+      const end = await text(pg, '#ldEnd');
+      assert.match(end, /Today is logged \| \d+ of \d+ done/);
+      assert.match(end, /in a row on .+\. \| \d+ more days? to \d+ in a row\./);
+      assert.match(end, /streak freezes? ready|A streak freeze covered/);
+      if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/mine-log-my-day-end.png' });
+      await pg.click('#ldDone');
+      assert.equal(+(await pg.locator('#ydWeek .yd-d.now b').innerText()), before + 2, 'two more done today');
+      if (!(await pg.locator('#todo .todo-done[open]').count())) await pg.click('#todo .todo-done summary');
+      assert.match(await text(pg, '#todo .todo-done'), /Rate your sleep \| 4 out of 5/);
+      assert.match(await text(pg, '#todo .todo-done'), /Hours slept \| 7\.5 hours/);
+      // its page: today's answer, and the answers as a line with start, average and latest
+      await pg.click('#todo .todo-w:has-text("Hours slept") .todo-i');
+      await pg.waitForSelector('#hbVal');
+      assert.equal(await pg.inputValue('#hbAnsN'), '7.5');
+      assert.match(
+        await text(pg, '#hbVal'),
+        /Your numbers \| 7 days \| 30 days \| 90 days \| 7\.5 \| start \| 7\.5 \| average \| 7\.5 \| latest/,
+      );
+      await pg.fill('#hbAnsN', '8');
+      await pg.click('[data-act="hbAnsNum"]');
+      await pg.waitForFunction(() =>
+        /8 \| latest|8\s+latest/.test(document.querySelector('#hbVal').innerText.replace(/\n+/g, ' | ')),
+      );
+      await award(pg);
+      await pg.click('.sheet [data-act="close"] >> nth=-1');
+      await pg.waitForSelector('#hbVal', { state: 'detached' });
+    },
+  );
+
+  await step(
     'habits are on the calendar: the plan week by week, and the month, each day opening its habits',
     async () => {
       await pg.click('.datenav [data-act="cal"]');

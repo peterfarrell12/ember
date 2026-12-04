@@ -358,3 +358,77 @@ test('markStats: the sums, the weekday most often missed, the one never missed, 
   // every day done: nothing to single out
   assert.equal(H.markStats(['1111111', '1111111', '1111111']).best, null);
 });
+
+/* ---------- the daily check-in: a number or a rating asked once a day ---------- */
+test('a number or a rating is a habit of its own kind, and an answer is cut to what it may be', () => {
+  const rate = cleanHabit({ id: 'r', n: 'Rate your sleep', k: 'rate', u: 'x' }),
+    num = cleanHabit({ id: 'n', n: 'Hours slept', k: 'num', u: 'hours of sleep, roughly' });
+  assert.equal(rate.k, 'rate');
+  assert.equal('u' in rate, false);
+  assert.equal(num.k, 'num');
+  assert.equal(num.u, 'hours of sle');
+  assert.equal(H.isAsk(rate) && H.isAsk(num), true);
+  assert.equal(H.isAsk(cleanHabit({ id: 't', n: 'Walk' })), false);
+  // a kind is not kept on a habit that ticks itself
+  assert.equal('k' in cleanHabit({ id: 'p', n: 'Protein', auto: 'protein', k: 'rate' }), false);
+  assert.equal(H.cleanVal(rate, 4), 4);
+  assert.equal(H.cleanVal(rate, '3'), 3);
+  for (const bad of [0, 6, 'x', '', null, undefined, NaN]) assert.equal(H.cleanVal(rate, bad), null);
+  assert.equal(H.cleanVal(num, '7,5'), 7.5);
+  assert.equal(H.cleanVal(num, 7.26), 7.3);
+  assert.equal(H.cleanVal(num, 0), 0);
+  for (const bad of [-1, 100001, 'abc']) assert.equal(H.cleanVal(num, bad), null);
+  assert.equal(H.cleanVal(cleanHabit({ id: 't', n: 'Walk' }), 3), null);
+});
+
+test('a week of answers, what they add up to, and what a coach is sent of them', () => {
+  const h = cleanHabit({ id: 'r', n: 'Rate your sleep', k: 'rate', days: [0, 1, 2, 3, 4], from: '2026-11-23' }),
+    vals = { '2026-11-30': 4, '2026-12-01': 2, '2026-12-03': 9, '2026-12-05': 5, '2026-11-25': 3 };
+  // Thursday's 9 is no rating, Saturday is not a practise day, and Friday is still to come on the Wednesday
+  assert.deepEqual(H.weekVals(h, vals, '2026-11-30', '2026-12-02'), [4, 2, null, null, null, null, null]);
+  assert.deepEqual(H.weekVals(h, vals, '2026-11-30', '2026-12-06'), [4, 2, null, null, null, null, null]);
+  assert.deepEqual(H.valStats([4, null, 2, 3]), { n: 3, first: 4, last: 3, avg: 3, min: 2, max: 4 });
+  assert.equal(H.valStats([null]).avg, null);
+  const done = { r: ['2026-11-25', '2026-11-30', '2026-12-01'], t: ['2026-11-30'] },
+    tick = cleanHabit({ id: 't', n: 'Walk' }),
+    per = perHabit([h, tick], '2026-11-30', done, '2026-12-02', undefined, [], { r: vals, t: { '2026-11-30': 5 } });
+  assert.deepEqual(per[0].vs, [4, 2, null, null, null, null, null]);
+  assert.equal(per[0].vx.length, 35);
+  assert.equal(per[0].vx[30], 3, 'the Wednesday of the week before');
+  assert.equal(per[0].vx.filter(v => v !== null).length, 1);
+  // a habit that is not a question never carries an answer
+  assert.equal('vs' in per[1] || 'vx' in per[1], false);
+  // and the summary lets through numbers only, seven or thirty-five of them
+  const own = { week: '2026-11-30', hist: {}, wts: [], sess: [], planned: 0 },
+    sent = x =>
+      weekSummary({ ...own, habits: { done: 1, of: 2, per: [{ id: 'r', d: 2, o: 3, r: 2, b: 2, m: 0, ...x }] } }, {})
+        .hab.per[0];
+  assert.deepEqual(sent({ vs: [4, 2.26, null, 'x', -1, 1e9, undefined] }).vs, [4, 2.3, null, null, null, null, null]);
+  assert.equal('vs' in sent({ vs: [1, 2] }), false);
+  assert.equal('vx' in sent({ vx: Array(35).fill(null) }), false);
+  assert.equal(sent({ vx: per[0].vx }).vx[30], 3);
+});
+
+test('the week on Today: each day, how many were asked and how many done', () => {
+  const daily = cleanHabit({ id: 'a', n: 'Walk', from: '2026-12-01' }),
+    some = cleanHabit({ id: 'b', n: 'Stretch', days: [0, 2] }),
+    wk = cleanHabit({ id: 'c', n: 'Gym', k: 'wk', x: 2 }),
+    done = { a: ['2026-12-01', '2026-12-02'], b: ['2026-11-30'], c: ['2026-12-01'] },
+    r = H.dayRings([daily, some, wk], done, '2026-11-30', '2026-12-02', ['2026-12-02']);
+  assert.deepEqual(
+    r.map(x => [x.d, x.o]),
+    [
+      [1, 1], // Monday: only the stretch was asked
+      [2, 2], // Tuesday: the walk, and the gym counts on the day it was done
+      [1, 2], // Wednesday: the walk done, the stretch not
+      [0, 1],
+      [0, 1],
+      [0, 1],
+      [0, 1],
+    ],
+  );
+  assert.equal(r[2].ice, true);
+  assert.equal(r[3].fut, true);
+  assert.equal(r[2].fut, false);
+  assert.deepEqual([0, 2, 3, 7, 29, 30, 31, 40].map(H.nextMilestone), [3, 3, 5, 10, 30, 40, 40, 50]);
+});

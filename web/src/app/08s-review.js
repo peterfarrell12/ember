@@ -260,6 +260,13 @@ const PULSE = [
 const pulseCoach = () => coached() && !!(P.co && P.co.pulse && P.co.pulse.on);
 /* asked for by a coach, or switched on by the person for themselves (08w-mine.js) */
 const pulseOn = () => pulseCoach() || (guided() && !!P.pulseSelf);
+/* who sees the answers, as the person is told */
+const pulseSay = () =>
+  !coached()
+    ? 'Kept in your diary, and shown as a line over the weeks under Progress.'
+    : CG.coach.share && CG.coach.share.recovery
+      ? 'Your coach sees these as a line over the weeks.'
+      : 'Your coach sees these only if you share Recovery with them.';
 /* on Today: three taps, for clients whose coach asked for it */
 function pulseCard() {
   if (!pulseOn() || S.date !== today() || LENS) return '';
@@ -271,9 +278,7 @@ function pulseCard() {
   return `<section class="card stack" id="pulseCard"><div>${pulseCoach() ? `<div class="tiny muted">For your coach, ${esc(CG.coach.coach_name)}</div>` : ''}<h2>How are you today?</h2></div>${PULSE.map(
     ([k, l]) =>
       `<div class="f">${l}<div class="opts scale" data-many="0">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="pulseSet" data-k="${k}" data-n="${n}" aria-pressed="${pu[k] === n}">${n}</button>`).join('')}</div></div>`,
-  ).join(
-    '',
-  )}<p class="tiny muted">1 is low, 5 is high. ${!coached() ? 'Kept in your diary, and shown as a line over the weeks under Progress.' : CG.coach.share && CG.coach.share.recovery ? 'Your coach sees these as a line over the weeks.' : 'Your coach sees these only if you share Recovery with them.'}</p></section>`;
+  ).join('')}<p class="tiny muted">1 is low, 5 is high. ${pulseSay()}</p></section>`;
 }
 A.pulseSet = ({ k, n }) => {
   const d = day();

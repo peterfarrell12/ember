@@ -13961,3 +13961,316 @@ body.cs-on {
   opacity: 0.35;
   cursor: default;
 }
+
+/* ---------- the daily check-in: the week on Today, Log my day, numbers and ratings ---------- */
+.yd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.yd-w {
+  flex: 1 1 230px;
+  max-width: 400px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.yd-d {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.yd-d small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.yd-d.now small {
+  color: var(--ink);
+}
+.yd-r {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+}
+.yd-r .hb-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.yd-r b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.yd-r svg:not(.hb-ring) {
+  width: 14px;
+  height: 14px;
+  color: var(--good);
+}
+.yd-d.ice .yd-r svg:not(.hb-ring) {
+  color: var(--ice);
+}
+.yd-d.ice .hb-ring {
+  stroke: var(--ice-soft);
+}
+.yd-d.fut,
+.yd-d.off {
+  opacity: 0.45;
+}
+.yd-d.miss .yd-r b {
+  color: var(--muted);
+}
+.yd-d.now .yd-r::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+}
+#ldGo {
+  margin-left: auto;
+}
+@media (max-width: 520px) {
+  #ldGo {
+    flex: 1 0 100%;
+  }
+}
+.ld-dots {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.ld-dots i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.ld-dots i.on {
+  background: var(--good);
+}
+.ld-dots i.now {
+  height: 7px;
+  border-radius: 4px;
+}
+.ld-dots i.now:not(.on) {
+  background: var(--muted);
+}
+.ld-card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  background: var(--surface);
+  min-height: 230px;
+  transition: transform 0.15s;
+  touch-action: pan-y;
+}
+.ld-card h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.ld-card p {
+  margin: 0;
+}
+.ld-card .ld-why {
+  color: var(--muted);
+}
+.ld-two {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}
+.ld-two .btn {
+  min-width: 0;
+}
+.ld-two .btn.ghost[aria-pressed='true'] {
+  border-color: var(--ink);
+}
+.ld-sw {
+  display: none;
+  text-align: center;
+}
+@media (pointer: coarse) {
+  .ld-sw {
+    display: block;
+  }
+}
+.ld-num {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ld-num .inp {
+  flex: 1;
+  min-width: 0;
+}
+.ld-card .ld-num .inp {
+  font-size: 22px;
+  text-align: center;
+}
+.ld-rate button {
+  height: 52px;
+  font-size: 18px;
+}
+.ld-nav .link:disabled {
+  opacity: 0.35;
+}
+.ld-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 8px 0;
+}
+.ld-end h2,
+.ld-end p {
+  margin: 0;
+}
+.ld-big {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+}
+.ld-big .hb-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.2;
+}
+.ld-big b {
+  font-size: 32px;
+  display: grid;
+}
+.ld-big b svg {
+  width: 34px;
+  height: 34px;
+  color: var(--good);
+}
+.ld-lines {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.ld-l {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.ld-l > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.ld-l span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ld-end .ld-two {
+  align-self: stretch;
+}
+.hb-val {
+  gap: 8px;
+}
+/* the habit form, for a coach: the card the client will have, beside the form on a computer */
+.hf-f {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+.hf-pv {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hf-ph {
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  padding: 14px 12px;
+  background: var(--surface-2);
+  max-width: 300px;
+  width: 100%;
+}
+.hf-ph .ld-card {
+  min-height: 0;
+  padding: 16px 14px;
+  pointer-events: none;
+}
+.hf-ph .ld-card h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.hf-ph .ld-sw {
+  display: none;
+}
+@media (min-width: 900px) {
+  body.cow .scrim .sheet:has(> #hbBody.hf2) {
+    width: 900px;
+    max-width: 94vw;
+  }
+  #hbBody.hf2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    column-gap: 28px;
+    align-items: start;
+  }
+  #hbBody.hf2 > .hf-pv {
+    position: sticky;
+    top: 4px;
+  }
+}
+/* a number or a rating in a coach's week: the cell holds the answer */
+.hbw-c.val {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.hbw-c.val.r1,
+.hbw-c.val.r2 {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.hbw-c.val.r4,
+.hbw-c.val.r5 {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.hb-today {
+  white-space: nowrap;
+}
+.hb-today.in {
+  color: var(--good);
+}
+@media (min-width: 700px) {
+  .grid3.hb-figs:has(#hbToday) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 699px) {
+  .grid3.hb-figs:has(#hbToday) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

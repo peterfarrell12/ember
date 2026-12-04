@@ -217,7 +217,8 @@ export function weekSummary(own, share) {
   // habits the coach set: how many were ticked, and nothing else from the diary
   if (own.habits && own.habits.of > 0) out.hab = { done: Math.min(own.habits.done, own.habits.of), of: own.habits.of };
   // and for each habit the coach set: counts, runs, and the week's seven marks (perHabit in habits.js).
-  // The person's own habits are never in this list, and no amount or note travels.
+  // The person's own habits are never in this list, and no amount or note travels; an answer travels only
+  // for a number or a rating the coach asked for.
   const per = ((own.habits && own.habits.per) || [])
     .filter(x => x && x.id)
     .slice(0, 20)
@@ -233,6 +234,17 @@ export function weekSummary(own, share) {
       if (typeof x.ds === 'string' && /^[01z-]{7}$/.test(x.ds)) o.ds = x.ds;
       // and the five weeks before it, in the same marks
       if (typeof x.hx === 'string' && /^[01z-]{35}$/.test(x.hx)) o.hx = x.hx;
+      // the answers to a number or a rating the coach asked for, a day at a time: numbers or nothing
+      const vals = (list, len) =>
+        Array.isArray(list) && list.length === len
+          ? list.map(v =>
+              typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100000 ? Math.round(v * 10) / 10 : null,
+            )
+          : null;
+      const vs = vals(x.vs, 7),
+        vx = vals(x.vx, 35);
+      if (vs) o.vs = vs;
+      if (vx && vx.some(v => v !== null)) o.vx = vx;
       return o;
     });
   if (per.length) out.hab = { ...(out.hab || { done: 0, of: 0 }), per };

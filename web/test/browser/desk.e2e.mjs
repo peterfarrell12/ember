@@ -413,7 +413,8 @@ try {
     // and by dragging, in the month
     await pg.click('[data-seg="calV"] [data-val="m"]');
     await pg.waitForSelector('#cvCal .cal-c [data-drag]');
-    const from = await pg.getAttribute('#cvCal .cal-c [data-drag] >> nth=-1', 'data-drag');
+    // the last session inside this month: one in the grey days of next month has no free day after it here
+    const from = await pg.getAttribute('#cvCal .cal-c:not(.out) [data-drag] >> nth=-1', 'data-drag');
     const free = await pg.evaluate(f => {
       const cells = [...document.querySelectorAll('#cvCal .cal-c[data-drop]')];
       const c = cells
@@ -548,7 +549,16 @@ try {
     assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself/);
     assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · evening · ongoing/);
     assert.match(t, /Train three times \| 3 times a week · ongoing/);
-    assert.match(t, /You see the days of habits you set; their own habits, notes and amounts stay with them/);
+    assert.match(
+      t,
+      /You see the days of habits you set, and the answers to a number or a rating you ask for; their own habits, notes and amounts stay with them/,
+    );
+    // a rating the coach asks for each day: the cell holds the answer, and the week its average
+    const rate = pg.locator('#cvHabGrid .cv-hab:has-text("Rate your sleep")');
+    assert.match(await rate.innerText(), /Every day · a rating out of 5 · morning/);
+    assert.ok((await rate.locator('.hbw-c.val').count()) >= 1, 'answers in the cells');
+    assert.match(await rate.locator('.hbw-c.val >> nth=0').innerText(), /^[1-5]$/);
+    assert.match(await rate.locator('[data-l="Average"]').innerText(), /^avg \d(\.\d)?$/);
     const row = pg.locator('#cvHabGrid .cv-hab >> nth=0');
     assert.equal(await row.locator('.hbw-c').count(), 7, 'seven days');
     assert.equal(await row.locator('.hb-wk i').count(), 8, 'eight weeks of bars');
@@ -605,6 +615,54 @@ try {
     await pg.waitForSelector('#hbAbout', { state: 'detached' });
   });
 
+  await step(
+    'Habits: a rating the coach asks for opens as answers over six weeks, and a day opens a message',
+    async () => {
+      await pg.click('#cvHabGrid .cv-hab:has-text("Rate your sleep") [data-act="hbOne"]');
+      await pg.waitForSelector('#hbOneVals');
+      assert.match(
+        await text(pg, '#hbOneVals'),
+        /\d(\.\d)? \| Average out of 5 \| \d \| Latest \| \d to \d \| Lowest to highest \| \d+% \| Days answered/,
+      );
+      assert.equal(await pg.locator('#hbOne svg.chart').count(), 1, 'a line of the answers');
+      assert.ok((await pg.locator('#hb6 .hbw-c.val').count()) >= 20);
+      assert.match(await text(pg, '#hbOne .hb-key'), /Answered \| Not answered/);
+      await pg.waitForTimeout(400);
+      await shot(pg, 'desk-habit-rating');
+      await pg.click('#hb6 button.hbw-c.val >> nth=0');
+      await pg.waitForSelector('#hbAbout');
+      assert.match(await text(pg, '#hbAbout .hba'), /Rate your sleep \| .+ · Answered \d out of 5/);
+      await pg.click('.sheet [data-act="close"] >> nth=-1');
+      await pg.waitForSelector('#hbAbout', { state: 'detached' });
+    },
+  );
+
+  await step('a habit as a number or a rating: written with the card the client will have beside it', async () => {
+    await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.click('#hbView [data-k="mine"]');
+    await pg.click('[data-act="hlNew"] >> nth=0');
+    await pg.waitForSelector('#hfPh .ld-card');
+    await pg.fill('#hfN', 'Hours slept');
+    await pg.click('#hfC [data-k="num"]');
+    await pg.fill('#hfNu', 'hours');
+    assert.equal(await pg.locator('#hfX').count(), 0, 'a question is asked on its days, not so many times a week');
+    assert.match(
+      await text(pg, '#hfPh'),
+      /From you · Every day \| Hours slept \| hours \| Save \| Your answer goes to your coach\./,
+    );
+    assert.match(await text(pg, '#hbBody'), /You see each day's answer, and they are told so\./);
+    await pg.click('#hfC [data-k="rate"]');
+    assert.equal(await pg.locator('#hfPh .ld-rate button').count(), 5);
+    assert.equal(await pg.locator('#hfPh [data-act]').count(), 0, 'the picture of the card does nothing');
+    await shot(pg, 'desk-habit-form-preview');
+    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('#hbView [data-k="clients"]');
+    await pg.click('.sb-i[data-tab="clients"]');
+    await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+    await pg.click('[data-act="ccTab"][data-t="habits"]');
+    await pg.waitForSelector('#cvHab');
+  });
+
   await step('the Habits page: who needs a word and who earned a cheer, each one tap from a message', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
     await pg.waitForSelector('#hbNudge');
@@ -647,8 +705,16 @@ try {
     assert.match(await text(pg, '#hbSample'), /Habits of clients marked Sample are invented/);
     assert.match(
       await text(pg, '#hbFigs'),
-      /\d+ \| Clients on habits \| \d+% \| Done this week \| \d+% the week before \| \d+ \| Need a word/,
+      /\d+ \| Clients on habits \| \d+ of \d+ \| Logged today \| so far, of those with something to do \| \d+% \| Done this week \| \d+% the week before \| \d+ \| Need a word/,
     );
+    // who has logged today: said under each name, and those who have not can be picked out
+    assert.match(await text(pg, '#hbTable .hbc-c >> nth=0'), /\d habits · (\d of \d today|not yet today)/);
+    if (await pg.locator('#hbFilters [data-k="today"]').count()) {
+      await pg.click('#hbFilters [data-k="today"]');
+      const n = await pg.locator('#hbTable .hbc-c').count();
+      assert.equal(await pg.locator('#hbTable .hbc-c:has-text("not yet today")').count(), n);
+      await pg.click('#hbFilters [data-k="all"]');
+    }
     const all = await pg.locator('#hbTable .hbc-c').count();
     assert.ok(all >= 4, 'a row for each sample client');
     assert.equal(await pg.locator('#hbTable .hbc-c .hbc-m .pill:has-text("Sample")').count(), all);
@@ -663,7 +729,7 @@ try {
     }
     assert.match(
       await text(pg, '#hbNote'),
-      /You see the days of habits you set; a client's own habits, notes and amounts stay with them/,
+      /for a number or a rating you ask for, the cell holds the answer[\s\S]*You see the days of habits you set; a client's own habits, notes and amounts stay with them/,
     );
     // a row opens to that client's habits, each with its own week
     await pg.click('#hbTable .hbc-m >> nth=0');

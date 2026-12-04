@@ -209,6 +209,31 @@ const HABIT_LIB = [
     k: 'avoid',
     days: [0, 1, 2, 3],
   },
+  // questions answered once a day: a rating from 1 to 5, or a number (the daily check-in, December 2026)
+  { area: 'sleep', n: 'Rate your sleep', why: 'How rested you feel says more than the hours', k: 'rate', tod: 'am' },
+  { area: 'sleep', n: 'Hours slept', why: 'A week of these shows the pattern', k: 'num', u: 'hours', tod: 'am' },
+  { area: 'mindset', n: 'Rate your energy', why: 'So we can see which days carry you', k: 'rate', tod: 'eve' },
+  {
+    area: 'mindset',
+    n: 'Rate your stress',
+    why: 'High weeks are a reason to ease off, not push',
+    k: 'rate',
+    tod: 'eve',
+  },
+  {
+    area: 'nutrition',
+    n: 'Rate your hunger',
+    why: 'Hunger that stays high means the plan needs to change',
+    k: 'rate',
+    tod: 'eve',
+  },
+  {
+    area: 'recovery',
+    n: 'Rate how sore you are',
+    why: 'Soreness that lingers is worth a lighter day',
+    k: 'rate',
+    tod: 'am',
+  },
 ];
 /** the library habit that usually follows one, if it names one */
 function hbNextOf(n) {
@@ -302,6 +327,19 @@ const hbHist = (f, h) =>
     week,
     ds: hbMarksAt(f, h, week),
   }));
+/** a week's answers to a number or a rating: from that week's own line, else from a later line's history (vx) */
+function hbValsAt(f, h, week) {
+  if (!isAsk(h)) return null;
+  const own = hbWeekRow(f, h, week);
+  if (own && own.vs) return own.vs;
+  for (let n = 1; n <= HIST_WEEKS; n++) {
+    const x = hbWeekRow(f, h, addDays(week, 7 * n));
+    if (x && x.vx) return x.vx.slice((HIST_WEEKS - n) * 7, (HIST_WEEKS - n) * 7 + 7);
+  }
+  return null;
+}
+/* an answer small enough for a cell: 4, 7.5, 12k */
+const hbValShort = v => (v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : hbNum(v));
 const hbCount = ds => ({ d: [...ds].filter(m => m === '1').length, o: [...ds].filter(m => m !== '-').length });
 /** has the coach written about this habit in the last five days: then it is not asked for again */
 const hbSaid = (c, h) =>
@@ -320,15 +358,18 @@ const hbDayHead = () =>
   ).join('');
 /* seven cells for one habit's week. With a client and a habit, a day that was asked is a button that opens a
    message about that day. */
-function hbCells(ds, week, c, h) {
+function hbCells(ds, week, c, h, vs) {
   return `<span class="hbw">${[...ds]
     .map((m, i) => {
-      const [cls, word] = HB_MARK[m],
+      const [cls0, word] = HB_MARK[m],
         k = addDays(week, i),
-        lab = esc(shortDate(k) + ': ' + word),
-        mark = m === '1' ? ic('check') : m === 'z' ? ic('snow') : '';
+        // a number or a rating: the cell holds the answer itself
+        v = vs && m === '1' && typeof vs[i] === 'number' ? vs[i] : null,
+        cls = v === null ? cls0 : 'val' + (h.k === 'rate' ? ' r' + v : ''),
+        lab = esc(shortDate(k) + ': ' + (v === null ? word : hbValText(h, v))),
+        mark = v !== null ? hbValShort(v) : m === '1' ? ic('check') : m === 'z' ? ic('snow') : '';
       return c && m !== '-'
-        ? `<button class="hbw-c ${cls}${k === today() ? ' now' : ''}" data-wd="${DAY_SHORT[i][0]}" data-act="hbAbout" data-id="${c.id}" data-h="${esc(h.id)}" data-d="${k}" data-m="${m}" aria-label="${lab}" title="${lab}">${mark}</button>`
+        ? `<button class="hbw-c ${cls}${k === today() ? ' now' : ''}" data-wd="${DAY_SHORT[i][0]}" data-act="hbAbout" data-id="${c.id}" data-h="${esc(h.id)}" data-d="${k}" data-m="${m}"${v === null ? '' : ` data-v="${v}"`} aria-label="${lab}" title="${lab}">${mark}</button>`
         : `<i class="hbw-c ${cls}${k === today() ? ' now' : ''}" data-wd="${DAY_SHORT[i][0]}" role="img" aria-label="${lab}" title="${lab}">${mark}</i>`;
     })
     .join('')}</span>`;
@@ -356,7 +397,15 @@ function hbWeekOf(c) {
           ds = hbMarksAt(f, h, week),
           // an earlier week known only from its marks is counted from them
           n = x ? { d: x.d, o: x.o } : ds && !isWk(h) ? hbCount(ds) : null;
-        return { h, x, ds, n, was: hbMarksAt(f, h, addDays(week, -7)), st: hbState(h, f.per[h.id]) };
+        return {
+          h,
+          x,
+          ds,
+          n,
+          vs: hbValsAt(f, h, week),
+          was: hbMarksAt(f, h, addDays(week, -7)),
+          st: hbState(h, f.per[h.id]),
+        };
       }),
     live = rows.filter(r => (HBW ? r.n : !['done', 'built', 'hold', 'soon'].includes(r.st))),
     sum = live.reduce((a, r) => ({ d: a.d + (r.n ? r.n.d : 0), o: a.o + (r.n ? r.n.o : 0) }), { d: 0, o: 0 }),
@@ -368,6 +417,11 @@ function hbWeekOf(c) {
     best = Math.max(0, ...rows.filter(r => r.x && !r.x.w).map(r => r.x.b)),
     missed = live.reduce((n, r) => n + [...r.ds].filter(m => m === '0').length, 0),
     back = live.some(r => r.n),
+    // today, for this week only: of the habits asked today, how many are in. A day's mark is done or still
+    // open until the day is over, so this is "logged so far", never "missed".
+    ti = weekdayOf(t),
+    due = HBW ? [] : live.filter(r => r.ds && (r.ds[ti] === '1' || (isDue(r.h, t) && !isWk(r.h)))),
+    now = { d: due.filter(r => r.ds[ti] === '1').length, o: due.length },
     st = !live.length
       ? 'idle'
       : !back
@@ -379,7 +433,7 @@ function hbWeekOf(c) {
             : live.some(r => r.st === 'run')
               ? 'run'
               : 'ok';
-  return { f, week, rows, live, sum, last, run, best, missed, st, t };
+  return { f, week, rows, live, sum, last, run, best, missed, st, t, now };
 }
 const HB_CLIENT = {
   slip: ['Slipping', 'gold'],
@@ -388,6 +442,11 @@ const HB_CLIENT = {
   ok: ['Going', ''],
   none: ['Nothing back yet', ''],
   idle: ['No habit going', ''],
+};
+/* the Done column for a number or a rating: the week's average, with how many days were answered */
+const hbAvgCell = vs => {
+  const st = valStats(vs || []);
+  return st.n ? `avg ${hbNum(st.avg)}` : '–';
 };
 const hbDoneCell = (h, x, n) =>
   !x ? (n ? `${n.d} of ${n.o}` : '–') : x.bu || (isOver(h, today()) && x.of) ? `${x.t} of ${x.of}` : `${x.d} of ${x.o}`;
@@ -407,7 +466,7 @@ function cgHabitsCard(c) {
       ? `<div class="hb-tiles four" id="cvHabFigs"><div><b class="tn">${sum.o ? Math.round((sum.d / sum.o) * 100) + '%' : '–'}</b><small>Done ${HBW ? 'that week' : 'this week'}${w.last.o ? `<span class="hb-was">${Math.round((w.last.d / w.last.o) * 100)}% the week before</span>` : ''}</small></div><div><b class="tn">${w.best || '–'}</b><small>Best run</small></div><div><b class="tn">${marks ? w.missed : '–'}</b><small>Missed days</small></div><div><b class="tn">${live.length}</b><small>${live.length === 1 ? 'Habit' : 'Habits'}</small></div></div>
       ${hbWeekNav()}
       <div class="hbg" id="cvHabGrid"><div class="hbg-r hbg-h"><span>Habit</span><span class="hbw">${hbDayHead()}</span><span>Done</span><span>Run</span><span>Eight weeks</span><span></span></div>${rows
-        .map(({ h, x, ds, n, st }) => {
+        .map(({ h, x, ds, n, st, vs }) => {
           const low = h.n.charAt(0).toLowerCase() + h.n.slice(1),
             px = f.per[h.id],
             say =
@@ -419,11 +478,11 @@ function cgHabitsCard(c) {
                     ? `Hi ${first}, how is "${low}" going? If it is not fitting your days, tell me and we will change it.`
                     : '',
             nx = (st === 'built' || st === 'done') && !sample && !hbFollowed(set, h);
-          return `<div class="hbg-r cv-hab"><button class="hbg-n" data-act="hbOne" data-id="${c.id}" data-h="${esc(h.id)}" aria-label="${esc(h.n)}: six weeks, day by day"><b class="small">${esc(h.n)}</b><small class="muted">${esc(hbSub(h))}</small></button>${ds ? hbCells(ds, week, c, h) : `<span class="hbw none small muted">${x ? 'Days not sent yet' : 'Nothing back yet'}</span>`}<span class="tn" data-l="Done">${hbDoneCell(h, x, n)}</span><span class="tn" data-l="Run">${x && !HBW ? x.r + (x.w ? ' wk' : '') : '–'}</span><span class="hbg-b">${hbCoachBars(h, f.weeks)}</span><span class="hbg-s">${hbPill(st)}<button class="icon-btn" data-act="hbAbout" data-id="${c.id}" data-h="${esc(h.id)}" data-say="${esc(say)}" aria-label="Message ${esc(first)} about ${esc(h.n)}">${ic('chat')}</button></span>${nx ? `<button class="link hbg-x" data-act="coHabitNext" data-id="${c.id}" data-h="${esc(h.id)}">Choose what comes next</button>` : ''}</div>`;
+          return `<div class="hbg-r cv-hab"><button class="hbg-n" data-act="hbOne" data-id="${c.id}" data-h="${esc(h.id)}" aria-label="${esc(h.n)}: six weeks, day by day"><b class="small">${esc(h.n)}</b><small class="muted">${esc(hbSub(h))}</small></button>${ds ? hbCells(ds, week, c, h, vs) : `<span class="hbw none small muted">${x ? 'Days not sent yet' : 'Nothing back yet'}</span>`}<span class="tn" data-l="${vs ? 'Average' : 'Done'}">${vs ? hbAvgCell(vs) : hbDoneCell(h, x, n)}</span><span class="tn" data-l="Run">${x && !HBW ? x.r + (x.w ? ' wk' : '') : '–'}</span><span class="hbg-b">${hbCoachBars(h, f.weeks)}</span><span class="hbg-s">${hbPill(st)}<button class="icon-btn" data-act="hbAbout" data-id="${c.id}" data-h="${esc(h.id)}" data-say="${esc(say)}" aria-label="Message ${esc(first)} about ${esc(h.n)}">${ic('chat')}</button></span>${nx ? `<button class="link hbg-x" data-act="coHabitNext" data-id="${c.id}" data-h="${esc(h.id)}">Choose what comes next</button>` : ''}</div>`;
         })
         .join('')}</div>`
-      : `<p class="small muted">Small things to practise on the days you choose: a tick, an amount, a number of times a week, or something to keep away from. They show first on their To do today list, and each day in a row builds a run they see.</p>`
-  }${set.length ? `<p class="tiny muted" id="cvHabNote">Tap a habit for its last six weeks, or a day to message ${esc(first)} about it. You see the days of habits you set; their own habits, notes and amounts stay with them.</p>` : ''}</section>`;
+      : `<p class="small muted">Small things to practise on the days you choose: a tick, an amount, a number of times a week, something to keep away from, or a number or a rating to answer each day. They show first on their To do today list, and each day in a row builds a run they see.</p>`
+  }${set.length ? `<p class="tiny muted" id="cvHabNote">Tap a habit for its last six weeks, or a day to message ${esc(first)} about it. You see the days of habits you set, and the answers to a number or a rating you ask for; their own habits, notes and amounts stay with them.</p>` : ''}</section>`;
 }
 
 /* ---------- a message about a habit, or about one day of it ----------
@@ -440,18 +499,24 @@ const HB_QUICK = {
   ],
   '': ['Great work this week.', 'How is this one going?', 'Should we change this one?'],
 };
-A.hbAbout = ({ id, h, d, m, say }) => {
+const HB_QUICK_VAL = {
+  low: ['What was behind this one?', 'Thanks for being straight with me on this.', 'Anything I can change to help?'],
+  ok: ['Thanks for keeping this up.', 'Good to see this.', 'How did this feel compared with last week?'],
+};
+A.hbAbout = ({ id, h, d, m, say, v }) => {
   const c = getClient(id),
     f = c && hbFor(c),
     hab = f && f.set.find(x => x.id === h);
   if (!hab) return;
   const first = c.name.split(' ')[0],
     x = f.per[h],
-    mk = d && HB_MARK[m] ? m : '';
+    mk = d && HB_MARK[m] ? m : '',
+    val = d && isAsk(hab) ? cleanVal(hab, v) : null,
+    quick = val === null ? HB_QUICK[mk] : HB_QUICK_VAL[hab.k === 'rate' && val <= 2 ? 'low' : 'ok'];
   if ($('#hbOne')) closeSheet(); // from a habit's six weeks: the message takes its place
   HBA = { cid: id, ref: { k: 'hb', id: h, d: d || '', n: hab.n.slice(0, 80) } };
   openSheet(
-    `${sh('Message ' + first)}<div class="sheet-b" id="hbAbout"><div class="hba"><b>${esc(hab.n)}</b><span class="small">${d ? `${esc(shortDate(d))} · <b>${HB_MARK[mk][1]}</b>` : esc(hbLine(hab, x))}</span></div><div class="chips hba-q">${HB_QUICK[mk].map(q => `<button class="chip-b" data-act="hbAboutQuick">${esc(q)}</button>`).join('')}</div><label class="f">Your message<textarea class="inp" id="cmtT" rows="3" maxlength="600" autocapitalize="sentences">${esc(say || '')}</textarea></label><button class="link" data-act="snips" style="align-self:flex-start">Saved replies</button><p class="tiny muted">${c.kind === 'sample' ? 'A sample client: it is kept on this device and sent to nobody.' : `It goes in your conversation with ${esc(first)}, with this habit above it.`}</p></div><div class="sheet-f"><button class="btn ember" data-act="hbAboutGo" id="hbaGo">Send</button></div>`,
+    `${sh('Message ' + first)}<div class="sheet-b" id="hbAbout"><div class="hba"><b>${esc(hab.n)}</b><span class="small">${d ? `${esc(shortDate(d))} · <b>${val === null ? HB_MARK[mk][1] : 'Answered ' + esc(hbValText(hab, val))}</b>` : esc(hbLine(hab, x))}</span></div><div class="chips hba-q">${quick.map(q => `<button class="chip-b" data-act="hbAboutQuick">${esc(q)}</button>`).join('')}</div><label class="f">Your message<textarea class="inp" id="cmtT" rows="3" maxlength="600" autocapitalize="sentences">${esc(say || '')}</textarea></label><button class="link" data-act="snips" style="align-self:flex-start">Saved replies</button><p class="tiny muted">${c.kind === 'sample' ? 'A sample client: it is kept on this device and sent to nobody.' : `It goes in your conversation with ${esc(first)}, with this habit above it.`}</p></div><div class="sheet-f"><button class="btn ember" data-act="hbAboutGo" id="hbaGo">Send</button></div>`,
   );
   $('#cmtT').focus();
 };
@@ -618,17 +683,25 @@ function coHabitsPage() {
   const cs = clientList().filter(c => c.kind !== 'me' && !coArchived(c) && (cgLinked(c) || c.kind === 'sample')),
     all = cs.map(c => ({ c, w: hbWeekOf(c) })),
     rows = all.filter(r => r.w.live.length),
-    counts = k => rows.filter(r => (k === 'word' ? r.w.st === 'slip' || r.w.st === 'quiet' : r.w.st === k)).length,
+    // who has anything asked of them today, and who has logged any of it so far
+    asked = rows.filter(r => r.w.now.o),
+    logged = asked.filter(r => r.w.now.d),
+    hit = (r, k) =>
+      k === 'word'
+        ? r.w.st === 'slip' || r.w.st === 'quiet'
+        : k === 'today'
+          ? r.w.now.o > 0 && !r.w.now.d
+          : r.w.st === k,
+    counts = k => rows.filter(r => hit(r, k)).length,
     filters = [
       ['all', 'All', rows.length],
+      ...(HBW ? [] : [['today', 'Not yet today', counts('today')]]),
       ['word', 'Need a word', counts('word')],
       ['run', 'On a run', counts('run')],
       ['none', 'Nothing back yet', counts('none')],
     ].filter(f => f[0] === 'all' || f[2]),
     order = { slip: 0, quiet: 1, none: 2, ok: 3, run: 4 },
-    shown = rows
-      .filter(r => HBF === 'all' || (HBF === 'word' ? r.w.st === 'slip' || r.w.st === 'quiet' : r.w.st === HBF))
-      .sort((a, b) => order[a.w.st] - order[b.w.st]),
+    shown = rows.filter(r => HBF === 'all' || hit(r, HBF)).sort((a, b) => order[a.w.st] - order[b.w.st]),
     wk = rows.reduce((a, r) => ({ d: a.d + r.w.sum.d, o: a.o + r.w.sum.o }), { d: 0, o: 0 }),
     was = rows.reduce((a, r) => ({ d: a.d + r.w.last.d, o: a.o + r.w.last.o }), { d: 0, o: 0 }),
     without = all.filter(r => cgLinked(r.c) && !r.w.f.set.some(h => !isOver(h, today()))).map(r => r.c),
@@ -646,14 +719,14 @@ function coHabitsPage() {
     name = (c, h, top, under) =>
       `<button class="hbg-n" data-act="hbOne" data-id="${c.id}" data-h="${esc(h.id)}" aria-label="${esc(top)}: six weeks, day by day"><span class="small">${esc(top)}</span><small class="muted">${esc(under)}</small></button>`,
     line = (c, w, r, top, under) =>
-      `<div class="hbc-h">${name(c, r.h, top, under)}${r.ds ? hbCells(r.ds, w.week, c, r.h) : none(r.x)}<span class="tn" data-l="Done">${hbDoneCell(r.h, r.x, r.n)}</span><span class="tn" data-l="Run">${r.x && !HBW ? r.x.r + (r.x.w ? ' wk' : '') : '–'}</span><span class="hbc-s">${hbPill(r.st)}</span><span></span></div>`,
+      `<div class="hbc-h">${name(c, r.h, top, under)}${r.ds ? hbCells(r.ds, w.week, c, r.h, r.vs) : none(r.x)}<span class="tn" data-l="${r.vs ? 'Average' : 'Done'}">${r.vs ? hbAvgCell(r.vs) : hbDoneCell(r.h, r.x, r.n)}</span><span class="tn" data-l="Run">${r.x && !HBW ? r.x.r + (r.x.w ? ' wk' : '') : '–'}</span><span class="hbc-s">${hbPill(r.st)}</span><span></span></div>`,
     byClient = () =>
       shown
         .map(({ c, w }) => {
           const open = !!HBX[c.id],
             list = w.live.map(r => r.ds).filter(Boolean),
             n = w.live.length;
-          return `<div class="hbc-c${open ? ' open' : ''}" data-id="${c.id}"><div class="hbc-r"><button class="hbc-m" data-act="hbRow" data-id="${c.id}" aria-expanded="${open}"><span class="hbt-c"><b class="ell">${esc(c.name)}</b>${w.f.sample ? '<span class="pill">Sample</span>' : ''}</span><small class="muted">${n} habit${n === 1 ? '' : 's'}</small></button>${list.length ? hbDayCells(list, w.week) : none(1, w.st)}<span class="tn" data-l="Done">${w.sum.o ? w.sum.d + ' of ' + w.sum.o : '–'}</span><span class="tn" data-l="Longest run">${HBW ? '–' : w.run}</span><span class="hbc-s"><span class="pill ${HB_CLIENT[w.st][1]}">${HB_CLIENT[w.st][0]}</span></span><span class="hbc-a"><button class="icon-btn" data-act="chat" data-id="${c.id}" aria-label="Message ${esc(c.name)}">${ic('chat')}</button><button class="icon-btn" data-act="hbRow" data-id="${c.id}" aria-label="${open ? 'Hide' : 'Show'} each habit">${ic('chev-r', open ? 'rot-u' : 'rot-d')}</button></span></div>${open ? `<div class="hbc-x">${w.rows.map(r => line(c, w, r, r.h.n, whenLabel(r.h))).join('')}<button class="link" data-act="coClientAt" data-id="${c.id}" data-t="habits">Open ${esc(c.name.split(' ')[0])}'s habits</button></div>` : ''}</div>`;
+          return `<div class="hbc-c${open ? ' open' : ''}" data-id="${c.id}"><div class="hbc-r"><button class="hbc-m" data-act="hbRow" data-id="${c.id}" aria-expanded="${open}"><span class="hbt-c"><b class="ell">${esc(c.name)}</b>${w.f.sample ? '<span class="pill">Sample</span>' : ''}</span><small class="muted">${n} habit${n === 1 ? '' : 's'}${w.now.o ? ` · <span class="hb-today${w.now.d ? ' in' : ''}">${w.now.d ? w.now.d + ' of ' + w.now.o + ' today' : 'not yet today'}</span>` : ''}</small></button>${list.length ? hbDayCells(list, w.week) : none(1, w.st)}<span class="tn" data-l="Done">${w.sum.o ? w.sum.d + ' of ' + w.sum.o : '–'}</span><span class="tn" data-l="Longest run">${HBW ? '–' : w.run}</span><span class="hbc-s"><span class="pill ${HB_CLIENT[w.st][1]}">${HB_CLIENT[w.st][0]}</span></span><span class="hbc-a"><button class="icon-btn" data-act="chat" data-id="${c.id}" aria-label="Message ${esc(c.name)}">${ic('chat')}</button><button class="icon-btn" data-act="hbRow" data-id="${c.id}" aria-label="${open ? 'Hide' : 'Show'} each habit">${ic('chev-r', open ? 'rot-u' : 'rot-d')}</button></span></div>${open ? `<div class="hbc-x">${w.rows.map(r => line(c, w, r, r.h.n, whenLabel(r.h))).join('')}<button class="link" data-act="coClientAt" data-id="${c.id}" data-t="habits">Open ${esc(c.name.split(' ')[0])}'s habits</button></div>` : ''}</div>`;
         })
         .join(''),
     // the same habits the other way round: one row for each habit, whoever has it
@@ -688,7 +761,7 @@ function coHabitsPage() {
         .join(''),
     pct = t => Math.round((t.d / t.o) * 100);
   return `${head}${seg}
-  <div class="grid3" id="hbFigs"><div class="stat"><div class="num">${rows.length}</div><span>Clients on habits</span></div><div class="stat"><div class="num">${wk.o ? pct(wk) + '%' : 'n/a'}</div><span>Done ${HBW ? 'that week' : 'this week'}${wk.o && was.o ? `<small class="hb-was">${pct(was)}% the week before</small>` : ''}</span></div><div class="stat"><div class="num">${counts('word')}</div><span>Need a word</span></div></div>
+  <div class="grid3 hb-figs" id="hbFigs"><div class="stat"><div class="num">${rows.length}</div><span>Clients on habits</span></div>${HBW ? '' : `<div class="stat" id="hbToday"><div class="num">${asked.length ? logged.length + ' of ' + asked.length : 'n/a'}</div><span>Logged today<small class="hb-was">${asked.length ? 'so far, of those with something to do' : 'nothing asked today'}</small></span></div>`}<div class="stat"><div class="num">${wk.o ? pct(wk) + '%' : 'n/a'}</div><span>Done ${HBW ? 'that week' : 'this week'}${wk.o && was.o ? `<small class="hb-was">${pct(was)}% the week before</small>` : ''}</span></div><div class="stat"><div class="num">${counts('word')}</div><span>Need a word</span></div></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner" id="hbSample">${ic('users')}<span>Habits of clients marked Sample are invented, so you can see this page working.</span></div>` : ''}
   ${HBW ? '' : hbNudges(rows)}
   ${
@@ -698,7 +771,7 @@ function coHabitsPage() {
       : `<p class="empty">No habits set yet. Set one from a client's page, or for several clients at once.</p>`
   }
   ${without.length ? `<section class="card stack" id="hbWithout"><h2>With no habit going</h2><div class="chips">${without.map(c => `<button class="chip-b" data-act="coClientAt" data-id="${c.id}" data-t="habits">${esc(c.name)}</button>`).join('')}</div></section>` : ''}
-  <p class="tiny muted" id="hbNote">A filled day is every habit done, a number is how many were. Open a row to see each habit, tap a habit for its last six weeks, or a day to message them about it. You see the days of habits you set; a client's own habits, notes and amounts stay with them.</p>`;
+  <p class="tiny muted" id="hbNote">A filled day is every habit done, a number is how many were; for a number or a rating you ask for, the cell holds the answer. Open a row to see each habit, tap a habit for its last six weeks, or a day to message them about it. You see the days of habits you set; a client's own habits, notes and amounts stay with them.</p>`;
 }
 
 /* ---------- who needs a word, and who has earned a cheer ----------
@@ -791,16 +864,46 @@ A.hbOne = ({ id, h }) => {
         : state === 'run'
           ? `${runWords(x.r, x.w)} on "${low}", ${first}. That is how habits stick.`
           : '';
+  // a number or a rating: the answers over the six weeks, and what they add up to
+  const ask = isAsk(hab),
+    vals = ask ? hist.map(w => hbValsAt(f, hab, w.week) || Array(7).fill(null)) : [],
+    flat = vals.flat(),
+    vst = valStats(flat),
+    half = valStats(flat.slice(0, 21)),
+    late = valStats(flat.slice(21)),
+    byDay = ask ? DAY_SHORT.map((_, i) => ({ i, st: valStats(vals.map(w => w[i])) })).filter(x => x.st.n >= 3) : [],
+    lowDay = byDay.slice().sort((a, b) => a.st.avg - b.st.avg)[0],
+    show = v => (v === null ? '–' : hbNum(v));
+  if (ask) {
+    notes.length = 0;
+    if (
+      half.n >= 3 &&
+      late.n >= 3 &&
+      Math.abs(late.avg - half.avg) >= (hab.k === 'rate' ? 0.5 : Math.abs(half.avg) * 0.1)
+    )
+      notes.push(
+        `${late.avg > half.avg ? 'Up' : 'Down'} from an average of ${show(half.avg)} to ${show(late.avg)} over these weeks.`,
+      );
+    if (lowDay && byDay.length > 2 && lowDay.st.avg < vst.avg - (hab.k === 'rate' ? 0.5 : Math.abs(vst.avg) * 0.1))
+      notes.push(
+        `Lowest on ${['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][lowDay.i]}: ${show(lowDay.st.avg)} on average.`,
+      );
+    if (st.o - st.d >= 3) notes.push(`${st.o - st.d} days were not answered.`);
+  }
   openSheet(
     `${sh(hab.n)}<div class="sheet-b" id="hbOne"><div class="between" style="gap:8px"><span class="small muted">${esc(c.name)}${f.sample ? ' · Sample' : ''} · ${esc(hbSub(hab))}</span>${hbPill(state)}</div>
-    <div class="hb-tiles four"><div><b class="tn">${x ? x.r : '–'}</b><small>${x && x.w ? 'Weeks' : 'Days'} in a row</small></div><div><b class="tn">${x ? x.b : '–'}</b><small>Best run</small></div><div><b class="tn">${cur && !isWk(hab) ? cur.d + ' of ' + cur.o : x ? x.d + ' of ' + x.o : '–'}</b><small>This week</small></div><div><b class="tn">${st.pct == null || isWk(hab) ? '–' : st.pct + '%'}</b><small>Six weeks</small></div></div>
+    ${
+      ask
+        ? `<div class="hb-tiles four" id="hbOneVals"><div><b class="tn">${show(vst.avg)}</b><small>Average${hab.u ? ', ' + esc(hab.u) : hab.k === 'rate' ? ' out of 5' : ''}</small></div><div><b class="tn">${show(vst.last)}</b><small>Latest</small></div><div><b class="tn">${vst.n ? show(vst.min) + ' to ' + show(vst.max) : '–'}</b><small>Lowest to highest</small></div><div><b class="tn">${st.pct == null ? '–' : st.pct + '%'}</b><small>Days answered</small></div></div>${vst.n >= 2 ? chBox(chLine(flat, { ...(hab.k === 'rate' ? { min: 1, max: 5 } : {}), dots: vst.n < 15, h: 110, tone: 'good', say: `${vst.n} answers over six weeks: average ${show(vst.avg)}, latest ${show(vst.last)}`, labels: [wkDate(hist[0].week), 'Today'] })) : ''}`
+        : `<div class="hb-tiles four"><div><b class="tn">${x ? x.r : '–'}</b><small>${x && x.w ? 'Weeks' : 'Days'} in a row</small></div><div><b class="tn">${x ? x.b : '–'}</b><small>Best run</small></div><div><b class="tn">${cur && !isWk(hab) ? cur.d + ' of ' + cur.o : x ? x.d + ' of ' + x.o : '–'}</b><small>This week</small></div><div><b class="tn">${st.pct == null || isWk(hab) ? '–' : st.pct + '%'}</b><small>Six weeks</small></div></div>`
+    }
     <div class="hb6" id="hb6"><div class="hb6-r hb6-h"><span></span><span class="hbw">${hbDayHead()}</span><span></span></div>${hist
       .map(
         (w, i) =>
-          `<div class="hb6-r"><span class="small muted">${i === 5 ? 'This week' : wkDate(w.week)}</span>${w.ds ? hbCells(w.ds, w.week, c, hab) : '<span class="hbw none small muted">Days not sent yet</span>'}<span class="tn small">${w.ds && !isWk(hab) ? hbCount(w.ds).d + ' of ' + hbCount(w.ds).o : w.ds ? hbCount(w.ds).d : ''}</span></div>`,
+          `<div class="hb6-r"><span class="small muted">${i === 5 ? 'This week' : wkDate(w.week)}</span>${w.ds ? hbCells(w.ds, w.week, c, hab, ask ? vals[i] : null) : '<span class="hbw none small muted">Days not sent yet</span>'}<span class="tn small">${ask ? (w.ds ? hbAvgCell(vals[i]) : '') : w.ds && !isWk(hab) ? hbCount(w.ds).d + ' of ' + hbCount(w.ds).o : w.ds ? hbCount(w.ds).d : ''}</span></div>`,
       )
       .join('')}</div>
-    <div class="hb-key tiny muted"><span><i class="on"></i>Done</span><span><i class="miss"></i>Missed</span><span><i class="ice"></i>Freeze</span><span><i class="off"></i>Nothing asked</span></div>
+    <div class="hb-key tiny muted"><span><i class="on"></i>${ask ? 'Answered' : 'Done'}</span><span><i class="miss"></i>${ask ? 'Not answered' : 'Missed'}</span><span><i class="ice"></i>Freeze</span><span><i class="off"></i>Nothing asked</span></div>
     ${got.length ? `<div class="stack" style="gap:4px" id="hbOut"><b class="small">What stands out</b>${notes.length ? notes.map(n => `<span class="small">${esc(n)}</span>`).join('') : '<span class="small muted">Nothing stands out yet.</span>'}<span class="tiny muted">Counted from the days above. An observation to talk about, nothing more.</span></div>` : ''}
     ${cmtMine(c, 'hb', hab.id)}</div><div class="sheet-f"><button class="btn ember" data-act="hbAbout" data-id="${c.id}" data-h="${esc(hab.id)}" data-say="${esc(say)}">${ic('chat')} Message ${esc(first)} about it</button></div>`,
   );
@@ -878,6 +981,7 @@ function sampleHabits(c) {
         from: addDays(w0, -49),
         to: addDays(w0, -22),
       },
+      { id: 's5', n: 'Rate your sleep', why: '', k: 'rate', days: [], from, to: '', tod: 'am' },
     ].filter(h => h.id !== 's4' || seed % 3 === 0),
     run = 3 + (seed % 8),
     weeks = Array.from({ length: 8 }, (_, i) => {
@@ -919,9 +1023,14 @@ function sampleHabits(c) {
       if (seed % 3 === 0 && week >= addDays(w0, -49) && week <= addDays(w0, -22))
         per.push({ id: 's4', d: 6, o: 7, r: 0, b: 11, m: 0 });
       if (cur && seed % 3 === 0) per.push({ id: 's4', d: 0, o: 0, r: 0, b: 11, m: 0, t: 24, of: 28, bu: 1 });
+      // a rating asked each morning: answered most days, the answers made up
+      if (week >= addDays(from, -6))
+        per.push({ id: 's5', d: Math.max(0, days - (rnd(i + 1) % 2)), o: days, r: cur ? 2 : 0, b: 6, m: 0 });
       for (const x of per) {
         const h = list.find(o => o.id === x.id);
         if (h && x.o) x.ds = sampleMarks(cleanHabit(h), x, week, t, seed + i);
+        if (x.id === 's5' && x.ds)
+          x.vs = [...x.ds].map((m, j) => (m === '1' ? 2 + ((seed + i * 3 + j * 5) % 4) : null));
       }
       return { week, data: { hab: { done: 0, of: 0, per } } };
     });
