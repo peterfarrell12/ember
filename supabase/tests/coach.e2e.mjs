@@ -1978,7 +1978,9 @@ try {
       await a.waitForSelector('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       await a.click('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
-      await a.waitForSelector(".rv-w .pht img", { timeout: 15000 });
+      await a.waitForSelector(".rv-w .pht img", { timeout: 15000 }).catch(async (e) => {
+        throw new Error(e.message.split("\n")[0] + " | the review read: " + (await text(a, ".sheet >> nth=-1")).slice(0, 1500));
+      });
       const rv = await text(a, ".sheet >> nth=-1");
       assert.match(rv, /Dee: Dee's check-in[\s\S]*Any pain this week\? \| No \| This week's photos \| Side[\s\S]*Their week[\s\S]*Photos[\s\S]*Your reply/i);
       assert.doesNotMatch(rv, /Where, and how bad/);
