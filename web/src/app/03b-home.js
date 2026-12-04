@@ -82,12 +82,15 @@ function heroCard(d, t, z) {
           : fmt(r0(z.lo - t.k)) + ' kcal to reach your zone';
   const mac = (l, cur, goal, cls) =>
     `<div class="hm"><div class="hm-l">${l}</div><div class="bar hb ${cls}"><i style="width:${clamp(goal ? (cur / goal) * 100 : 0, 0, 100)}%"></i></div><div class="hm-v tn"><b>${r0(cur)}</b> / ${goal} g</div></div>`;
+  // with an account fibre sits beside the macros (owner's request, December 2026): a coach's target if one is
+  // set, otherwise the guideline for adults. The device-only tests keep the prototype's three.
+  const fiT = guided() ? P.t.fi || FIBRE_GUIDE : 0;
   return `<section class="hero2 ${state}">
     <div class="h-top"><div><div class="num h-n">${fmt(Math.abs(left))}</div><div class="h-cap">kcal ${left >= 0 ? 'left' : 'over'}</div></div>
       <div class="h-kv tn"><span>Eaten</span><b>${fmt(t.k)}</b>${t.ex ? `<span>Exercise</span><b>${P.exAdd ? '+' : ''}${fmt(t.ex)}</b>` : ''}<span>Budget</span><b>${fmt(z.b)}</b></div></div>
     <div class="gauge" role="img" aria-label="${fmt(t.k)} of ${fmt(z.b)} kcal eaten. Your zone is ${fmt(z.lo)} to ${fmt(z.hi)}."><i class="gz" style="left:${pc(z.lo)}%;width:${pc(z.hi) - pc(z.lo)}%"></i><i class="gf" style="width:${pc(t.k)}%"></i><i class="gt" style="left:${pc(z.b)}%"></i></div>
     <div class="g-lab"><span>${note}</span><span class="tn">Zone ${fmt(z.lo)}–${fmt(z.hi)}</span></div>
-    <button class="h-mac" data-act="dayNut" aria-label="Protein ${r0(t.p)} of ${P.t.p} g, carbs ${r0(t.c)} of ${P.t.c} g, fat ${r0(t.f)} of ${P.t.f} g. Open the full nutrition for the day, with fibre, sugars and salt.">${mac('Protein', t.p, P.t.p, 'p')}${mac('Carbs', t.c, P.t.c, 'c')}${mac('Fat', t.f, P.t.f, 'f')}</button>
+    <button class="h-mac${fiT ? ' four' : ''}" data-act="dayNut" aria-label="Protein ${r0(t.p)} of ${P.t.p} g, carbs ${r0(t.c)} of ${P.t.c} g, fat ${r0(t.f)} of ${P.t.f} g${fiT ? `, fibre ${r0(t.fi)} of ${fiT} g, ${P.t.fi ? 'set by your coach' : 'the guideline for adults'}` : ''}. Open the full nutrition for the day, with ${fiT ? '' : 'fibre, '}sugars and salt.">${mac('Protein', t.p, P.t.p, 'p')}${mac('Carbs', t.c, P.t.c, 'c')}${mac('Fat', t.f, P.t.f, 'f')}${fiT ? mac('Fibre', t.fi, fiT, 'fi') : ''}</button>
   </section>`;
 }
 /* The single most useful thing to do next, or nothing. */
@@ -213,11 +216,11 @@ function nextUp(d, t, z) {
     };
   return null;
 }
-function nextCard(n) {
+function nextCard(n, slim) {
   if (!n) return '';
   const btn = ([act, label, arg], i) =>
     `<button class="btn sm ${i ? 'ghost' : 'ember'}" data-act="${act}" ${arg ? (act === 'tab' ? `data-tab="${arg}"` : `data-meal="${arg}"`) : ''}>${label}</button>`;
-  return `<section class="next"><div class="nx-i">${ic(n.i, n.fill ? 'fill' : '')}</div><div class="grow"><h2>${esc(n.t)}</h2><p>${esc(n.s)}</p><div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">${n.b.map(btn).join('')}</div></div></section>`;
+  return `<section class="next${slim ? ' slim' : ''}"><div class="nx-i">${ic(n.i, n.fill ? 'fill' : '')}</div><div class="grow"><h2>${esc(n.t)}</h2><p>${esc(n.s)}</p><div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">${n.b.map(btn).join('')}</div></div></section>`;
 }
 function againRail(d) {
   const m = mealNow(),
@@ -259,7 +262,9 @@ function mealsCard(d) {
     })
     .join('')}</section>`;
 }
-function trackers(d, t, isToday) {
+/* The trackers, each by name. Large (the prototype's Today, kept for the device-only tests) or quick: a small
+   tile with one button to add, whose heading opens the rest. */
+function trackerTiles(d, t, quick) {
   const tot = cafOf(d).reduce((s, c) => s + c.mg, 0),
     atBed = r0(cafLevel(cafDoses(d.date), bedTime(d.date)));
   const h = P.hist[d.date] || {},
@@ -269,20 +274,173 @@ function trackers(d, t, isToday) {
   // fibre: a coach's target if one is set; otherwise the guideline for adults in Ireland and the UK. (The
   // browser tests' device-only mode keeps Today as the prototype had it, without the tile.)
   const fiT = P.t.fi || (guided() ? FIBRE_GUIDE : 0);
-  const tile = (icon, name, val, unit, sub, extra, acts, open, wide) => {
-    const head = `<${open ? `button data-act="${open}"` : 'div'} class="trk-h">${ic(icon)}<span>${name}</span></${open ? 'button' : 'div'}><div class="trk-v"><b class="num">${val}</b> ${unit}</div>${extra}<div class="trk-s">${sub}</div>`;
+  // q is the one thing a quick tile adds: [action, its data- fields, what it says to a screen reader]
+  const tile = (icon, name, val, unit, sub, extra, acts, open, wide, q, openData = '') => {
+    const head = `<${open ? `button data-act="${open}"${openData}` : 'div'} class="trk-h">${ic(icon)}<span>${name}</span></${open ? 'button' : 'div'}><div class="trk-v"><b class="num">${val}</b> ${unit}</div>${quick ? '' : extra}<div class="trk-s">${sub}</div>`;
+    if (quick)
+      return `<div class="trk q"><div class="trk-l">${head}</div>${q ? `<button class="tkb" data-act="${q[0]}"${q[1] || ''} aria-label="${esc(q[2])}">${ic('plus')}</button>` : ''}</div>`;
     return wide
       ? `<div class="trk wide"><div class="trk-l">${head}</div><div class="trk-a">${acts}</div></div>`
       : `<div class="trk">${head}<div class="trk-a">${acts}</div></div>`;
   };
+  const dr = usualDrink();
+  return {
+    tile,
+    water: () =>
+      tile(
+        'drop',
+        'Water',
+        fmt(d.w),
+        '/ ' + fmt(P.t.w) + ' ml',
+        d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + ' ml to go',
+        bar(d.w, P.t.w, 'ice'),
+        `<button class="tkb" data-act="water" data-n="-250" aria-label="Remove 250 ml">${ic('minus')}</button><button class="tkb w" data-act="water" data-n="250">${ic('plus')} 250 ml</button>`,
+        'waterSheet',
+        true,
+        ['water', ' data-n="250"', 'Add 250 ml of water'],
+      ),
+    fibre: () =>
+      fiT
+        ? tile(
+            'fork',
+            'Fibre',
+            r0(t.fi),
+            '/ ' + fiT + ' g',
+            t.fi >= fiT
+              ? 'Target reached'
+              : r0(fiT - t.fi) + ' g to go, ' + (P.t.fi ? 'set by your coach' : 'the guideline for adults'),
+            bar(t.fi, fiT, 'gold'),
+            `<button class="tkb w" data-act="dayNut">The day's nutrition</button>`,
+            'dayNut',
+            true,
+          )
+        : '',
+    caf: () =>
+      tile(
+        'cup',
+        'Caffeine',
+        fmt(tot),
+        '/ ' + (P.t.caf || CAF_MAX) + ' mg',
+        tot
+          ? atBed > 50
+            ? 'About ' + atBed + ' mg still active at ' + P.bed
+            : 'About ' + atBed + ' mg left by ' + P.bed
+          : S.date === today()
+            ? 'None today'
+            : 'None that day',
+        bar(tot, P.t.caf || CAF_MAX, tot > (P.t.caf || CAF_MAX) ? 'ember' : 'gold'),
+        `<button class="tkb" data-act="caf" aria-label="All drinks and your caffeine curve">${ic('chart')}</button><button class="tkb w" data-act="cafAdd" data-id="${dr.id}">${ic('plus')}<span class="ell">${esc(dr.s || dr.n)}</span></button>`,
+        'caf',
+        true,
+        ['cafAdd', ` data-id="${dr.id}"`, 'Add ' + (dr.s || dr.n)],
+      ),
+    ex: () =>
+      tile(
+        'pulse',
+        'Exercise',
+        fmt(t.ex),
+        'kcal',
+        [
+          mins ? mins + ' min' : '',
+          h.st
+            ? fmt(h.st) + (stepGoal() ? ' of ' + fmt(stepGoal()) : '') + ' steps'
+            : stepGoal()
+              ? 'Step target ' + fmt(stepGoal())
+              : '',
+        ]
+          .filter(Boolean)
+          .join(', ') || (d.x.length ? d.x.length + (d.x.length === 1 ? ' activity' : ' activities') : 'Nothing yet'),
+        '',
+        `<button class="tkb w" data-act="addExercise">${ic('plus')} Add</button>`,
+        '',
+        false,
+        ['addExercise', '', 'Add exercise'],
+      ),
+    wt: () =>
+      tile(
+        'scale',
+        'Weight',
+        lw ? lw.kg : '–',
+        'kg',
+        lw
+          ? (lw.d === today() ? 'Weighed in today' : 'Last ' + niceDate(lw.d)) +
+              (pace != null && Math.abs(pace) >= 0.05
+                ? ', ' + (pace < 0 ? 'down ' : 'up ') + Math.abs(r1(pace)) + ' kg a week'
+                : '')
+          : 'No weigh-ins yet',
+        '',
+        `<button class="tkb" data-act="tab" data-tab="progress" aria-label="Weight trend">${ic('chart')}</button><button class="tkb w" data-act="addWeight">${ic('plus')} Weigh in</button>`,
+        quick ? 'tab' : '',
+        false,
+        ['addWeight', '', 'Weigh in'],
+        ' data-tab="progress" aria-label="Weight, open your progress"',
+      ),
+    // the body's figures from a watch or strap, in one tile that opens the day's Body page
+    rec: () =>
+      hasBody(h)
+        ? tile(
+            'heart',
+            h.rd ? 'Recovery' : 'Sleep',
+            h.rd ? r0(h.rd) : h.sl ? sleepTxt(h.sl) : '–',
+            h.rd ? '%' : '',
+            // where the figures came from is said first, so it is never the part cut short on a narrow phone
+            [
+              h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'Wearable',
+              h.rd && h.sl ? sleepTxt(h.sl) + ' sleep' : '',
+              h.sn ? 'strain ' + (+h.sn).toFixed(1) : '',
+              !h.sl && h.st ? fmt(h.st) + ' steps' : '',
+            ]
+              .filter(Boolean)
+              .join(', '),
+            '',
+            '',
+            'body',
+            false,
+            null,
+            ` data-date="${d.date}"`,
+          )
+        : tile(
+            'heart',
+            'Recovery',
+            '–',
+            '',
+            d.date === today() ? 'Nothing from your wearable yet today' : 'Nothing from your wearable that day',
+            '',
+            '',
+            '',
+            false,
+            null,
+          ),
+  };
+}
+function trackers(d, t) {
+  const T = trackerTiles(d, t, false);
   return `<div class="trks">
-    ${tile('drop', 'Water', fmt(d.w), '/ ' + fmt(P.t.w) + ' ml', d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + ' ml to go', bar(d.w, P.t.w, 'ice'), `<button class="tkb" data-act="water" data-n="-250" aria-label="Remove 250 ml">${ic('minus')}</button><button class="tkb w" data-act="water" data-n="250">${ic('plus')} 250 ml</button>`, 'waterSheet', true)}
-    ${fastTile(tile)}
-    ${fiT ? tile('fork', 'Fibre', r0(t.fi), '/ ' + fiT + ' g', t.fi >= fiT ? 'Target reached' : r0(fiT - t.fi) + ' g to go, ' + (P.t.fi ? 'set by your coach' : 'the guideline for adults'), bar(t.fi, fiT, 'gold'), `<button class="tkb w" data-act="dayNut">The day's nutrition</button>`, 'dayNut', true) : ''}
-    ${tile('cup', 'Caffeine', fmt(tot), '/ ' + (P.t.caf || CAF_MAX) + ' mg', tot ? (atBed > 50 ? 'About ' + atBed + ' mg still active at ' + P.bed : 'About ' + atBed + ' mg left by ' + P.bed) : S.date === today() ? 'None today' : 'None that day', bar(tot, P.t.caf || CAF_MAX, tot > (P.t.caf || CAF_MAX) ? 'ember' : 'gold'), `<button class="tkb" data-act="caf" aria-label="All drinks and your caffeine curve">${ic('chart')}</button><button class="tkb w" data-act="cafAdd" data-id="${usualDrink().id}">${ic('plus')}<span class="ell">${esc(usualDrink().s || usualDrink().n)}</span></button>`, 'caf', true)}
-    ${tile('pulse', 'Exercise', fmt(t.ex), 'kcal', [mins ? mins + ' min' : '', h.st ? fmt(h.st) + (stepGoal() ? ' of ' + fmt(stepGoal()) : '') + ' steps' : stepGoal() ? 'Step target ' + fmt(stepGoal()) : ''].filter(Boolean).join(', ') || (d.x.length ? d.x.length + (d.x.length === 1 ? ' activity' : ' activities') : 'Nothing yet'), '', `<button class="tkb w" data-act="addExercise">${ic('plus')} Add</button>`)}
-    ${tile('scale', 'Weight', lw ? lw.kg : '–', 'kg', lw ? (lw.d === today() ? 'Weighed in today' : 'Last ' + niceDate(lw.d)) + (pace != null && Math.abs(pace) >= 0.05 ? ', ' + (pace < 0 ? 'down ' : 'up ') + Math.abs(r1(pace)) + ' kg a week' : '') : 'No weigh-ins yet', '', `<button class="tkb" data-act="tab" data-tab="progress" aria-label="Weight trend">${ic('chart')}</button><button class="tkb w" data-act="addWeight">${ic('plus')} Weigh in</button>`)}
+    ${T.water()}
+    ${fastTile(T.tile)}
+    ${T.fibre()}
+    ${T.caf()}
+    ${T.ex()}
+    ${T.wt()}
   </div>`;
+}
+/* The quick trackers on Today, with an account: four small tiles of the person's choosing (P.tiles). Fasting
+   keeps its own wide tile while a plan is switched on, as before. */
+const TILES = { water: 'Water', wt: 'Weight', ex: 'Exercise', caf: 'Caffeine', rec: 'Recovery and sleep' };
+/* any figure from a watch or strap in the last fortnight: only then is the Recovery tile offered */
+const tilesBody = () => Array.from({ length: 14 }, (_, i) => addDays(today(), -i)).some(k => hasBody(P.hist[k] || {}));
+function tilesMine() {
+  const ok = k => TILES[k] && (k !== 'rec' || tilesBody());
+  const mine = Array.isArray(P.tiles) ? P.tiles.filter(ok) : null;
+  return mine && mine.length ? mine.slice(0, 4) : ['water', 'wt', 'ex', tilesBody() ? 'rec' : 'caf'];
+}
+function quickTiles(d, t) {
+  const T = trackerTiles(d, t, true);
+  return `<div class="trks q" id="quick">${tilesMine()
+    .map(k => T[k]())
+    .join(
+      '',
+    )}${fastTile(trackerTiles(d, t, false).tile)}</div><div class="between qlinks"><button class="link" data-act="tilesPick">Choose what shows here</button><button class="link" data-act="ideas">What can I eat?</button></div>`;
 }
 function questStrip(d, t) {
   const ids = questsFor(d.date),
@@ -295,6 +453,50 @@ function questStrip(d, t) {
     sub = q.t + ', ' + fmt(a) + ' of ' + fmt(b) + (q.u || '');
   }
   return `<button class="qs" data-act="tab" data-tab="quests"><span class="qs-p">${ids.map(id => `<i class="${d.q[id] ? 'on' : ''}">${ic(d.q[id] ? 'check' : QUESTS[id].i)}</i>`).join('')}</span><span class="grow"><b>Daily quests</b><small>${esc(sub)}</small></span><span class="pill ${d.chest ? 'good' : 'gold'}">${ic('chest')} ${doneN} of 3</span></button>`;
+}
+/* Today with an account (owner's approval, 4 December 2026, of "Today screen, simpler: the plan"). One fixed
+   order: how the day stands, the one next step, what the coach has sent, what there is to do, food, four quick
+   trackers, and one thing worth knowing. The rules that keep it short:
+   - everything from the coach is inside one box (coBox), a row each, never a card of its own;
+   - something to do is a row in To do today; something to read is a strip;
+   - nothing sits here that a tab or a button already holds (quests, training, the chat).
+   The device-only tests keep the prototype's Today, below. */
+function coBox() {
+  const head = coachTodayCard(),
+    parts = [
+      // the coach's first words to a new client lead the box until they are answered or put aside
+      fromCoachCard(),
+      head || (S.date === today() && myUnread() ? msgStrip() : ''),
+      cgOfferCard(),
+      cgAskCards(),
+      agreeCard(),
+      holdStrip(),
+      reportCard(),
+      cgCheckinCard(),
+    ].join('');
+  return parts ? `<div class="cobox${head ? ' named' : ''}" id="coBox">${parts}</div>` : '';
+}
+function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
+  // the daily note asks Ember AI for itself when it is due, so it is always asked for; it and the insight
+  // share one place, and the note wins
+  const note = noteCard(),
+    know = note || insightStrip();
+  return `
+  ${banner}
+  ${dates}
+  ${heroCard(d, t, z)}${ownTargetsNote()}
+  ${nextCard(nextUp(d, t, z), true)}
+  ${exTop ? exerciseCard(d, t) : ''}
+  ${coBox()}
+  ${planStrip(S.date)}
+  ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', S.date)}
+  ${againRail(d)}
+  ${foodTodayCard()}
+  ${mealsCard(d)}
+  ${quickTiles(d, t)}
+  ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
+  ${grTodayCard()}${hkNudge()}${weekReviewCard()}${know}
+  ${closeBtn}`;
 }
 function viewToday() {
   const d = day(),
@@ -332,11 +534,19 @@ function viewToday() {
     : d.e.length
       ? `<button class="btn" data-act="closeDay">${ic('check')} Close out ${isToday ? 'today' : 'this day'}</button>`
       : '';
-  return `
-  ${Store.mode === 'local' ? (authConfigured() ? `<div class="banner" data-act="signIn" role="button" tabindex="0">${ic('lock')}<span>Saved on this device only. Sign in to keep your diary safe and use it on your other devices.</span></div>` : `<div class="banner">${ic('lock')}<span>Saved on this device only.</span></div>`) : ''}
-  <div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
+  const banner =
+    Store.mode === 'local'
+      ? authConfigured()
+        ? `<div class="banner" data-act="signIn" role="button" tabindex="0">${ic('lock')}<span>Saved on this device only. Sign in to keep your diary safe and use it on your other devices.</span></div>`
+        : `<div class="banner">${ic('lock')}<span>Saved on this device only.</span></div>`
+      : '';
+  const dates = `<div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${cyLine(S.date)}
-  <div class="week">${week}</div>
+  <div class="week">${week}</div>`;
+  if (guided()) return todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn });
+  return `
+  ${banner}
+  ${dates}
   ${heroCard(d, t, z)}${ownTargetsNote()}
   ${fromCoachCard()}
   ${bodyCard(S.date)}
@@ -349,7 +559,7 @@ function viewToday() {
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}
   ${mealsCard(d)}
-  ${trackers(d, t, isToday)}
+  ${trackers(d, t)}
   ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
   ${isToday ? questStrip(d, t) : ''}
   <div class="two"><button class="act" style="grid-column:1/-1" data-act="tab" data-tab="train">${ic('dumbbell')}<span>${WK ? 'Session in progress: ' + esc(WK.name) : p ? 'Next session: ' + esc(p.days[P.prog.at % p.days.length].n) : 'Training, rehab and recovery'}<small>${ts.length ? ts.filter(x => x.done).length + ' of ' + ts.length + ' tasks done today' : 'Programs, routines and tasks'}</small></span></button>

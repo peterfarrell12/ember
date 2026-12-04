@@ -748,7 +748,8 @@ function coachTodayCard() {
       .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0],
     un = myUnread(),
     last = myThread().slice(-1)[0],
-    due = formsDue()[0],
+    // a form that is due is a row in To do today; it is said here only while that card is folded away
+    due = todoMinNow() ? formsDue()[0] : null,
     wait = [],
     line = (text, act, go) =>
       wait.push(

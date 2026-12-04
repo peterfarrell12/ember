@@ -382,7 +382,9 @@ try {
       await firstLogDone(p);
       assert.equal(await sheetAfterDayOne(p, /never shown/), false);
       await p.waitForSelector('.hero2');
-      assert.match(await text(p, '#main'), /Fibre \| [\d.]+ \/ 30 g \| [\d.]+ g to go, the guideline for adults/);
+      // beside the macros in the calories card, and said to a screen reader with where the figure comes from
+      assert.match(await text(p, '.h-mac'), /Fibre \| [\d.]+ \/ 30 g/);
+      assert.match(await p.getAttribute('.h-mac', 'aria-label'), /fibre [\d.]+ of 30 g, the guideline for adults/);
       await p.click('.fab');
       await p.waitForSelector('#addTiles [data-act="addDrinks"]');
       await p.click('[data-act="addDrinks"]');
