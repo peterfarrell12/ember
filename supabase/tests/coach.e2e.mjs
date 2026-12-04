@@ -2318,19 +2318,11 @@ try {
       });
       await a.waitForFunction(() => /\b9\b/.test(document.querySelector("#cgPack .num").textContent));
       assert.match(await text(a, "#cgPack"), /Sessions pack \| Change \| 9 \| of 10 sessions left/);
-<<<<<<< HEAD
-      // the fortnight ahead: the lead to get back to today, and the check-in that falls due
-      // (on a Friday another client's check-in is due today too, and is listed before the lead)
-      await closeSheets(a);
-      await a.waitForSelector("#coAgenda");
-      assert.match(await text(a, "#coAgenda"), /The fortnight ahead[\s\S]*Today \|[\s\S]*?Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
-=======
       // today, and the days after it folded under: the lead to get back to today, and the check-in that falls due
       await closeSheets(a);
       await a.waitForSelector("#coAgenda");
       if (await a.locator('#dhAhead[aria-expanded="false"]').count()) await a.click("#dhAhead");
       assert.match(await text(a, "#coAgenda"), /Today[\s\S]*Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
->>>>>>> 45043a7391573c290336646bd73305b8e1067ace
       // the coach's own work, as files
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
