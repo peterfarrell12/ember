@@ -523,7 +523,7 @@ function renderChrome() {
           tab('gpeople', 'users', 'People') +
           `<button class="tab" data-act="modeBack">${ic('swap')}My view</button>`
         : co
-          ? tab('clients', 'users', 'Clients') +
+          ? (guided() ? tab('clients', 'home', 'Home') : tab('clients', 'users', 'Clients')) +
             `<button class="tab" data-act="tab" data-tab="library" ${lbIsTab(S.tab) ? 'aria-current="page"' : ''}>${ic('book')}Library</button>` +
             `<button class="fab" data-act="coAdd" aria-label="Add a client">${ic('plus')}</button>` +
             // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
@@ -556,7 +556,9 @@ function viewCoach() {
                 ? coSettings()
                 : S.tab === 'forms'
                   ? fmPage()
-                  : coClients();
+                  : guided()
+                    ? dhPhone()
+                    : coClients();
 }
 
 /* ---------- clients ---------- */
