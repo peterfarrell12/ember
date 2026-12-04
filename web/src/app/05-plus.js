@@ -589,12 +589,12 @@ function viewProgress() {
         ? [
             ['hab', 'Habits'],
             ['ins', 'Insights'],
-          ]
+          ].concat(cyOn() ? [['cyc', 'Cycle']] : [])
         : [],
     )
     .map(([k, l]) => `<button data-act="pview" data-v="${k}" aria-pressed="${v === k}">${l}</button>`)
     .join('')}</div>
-  ${v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
+  ${v === 'cyc' && cyOn() ? viewCycle() : v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
 function viewWeight() {
   const ts = trendSeries(),
@@ -627,7 +627,7 @@ function viewWeight() {
     Y = v => pt + (H - pt - pb) * (1 - (v - lo) / (hi - lo));
   const line = pts.map(x => X(x.d).toFixed(1) + ',' + Y(x.t).toFixed(1)).join(' ');
   const ticks = [0.1, 0.5, 0.9].map(f => lo + (hi - lo) * f);
-  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend chart">${ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl - 5}" y="${Y(v) + 3}" text-anchor="end">${r1(v)}</text>`).join('')}
+  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight trend chart">${cyBands(pts[0].d, X, pt, H - pb)}${ticks.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl - 5}" y="${Y(v) + 3}" text-anchor="end">${r1(v)}</text>`).join('')}
     ${goalIn ? `<line x1="${pl}" x2="${W - pr}" y1="${Y(P.goalKg)}" y2="${Y(P.goalKg)}" stroke="var(--good)" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${W - pr}" y="${Y(P.goalKg) - 4}" text-anchor="end" style="fill:var(--good)">Goal ${P.goalKg}</text>` : ''}
     ${pts.map(x => `<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.kg).toFixed(1)}" r="2.6" fill="var(--muted)" opacity=".55"/>`).join('')}
     <polyline points="${line}" fill="none" stroke="var(--ember)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(last.d)}" cy="${Y(last.t)}" r="5" fill="var(--ember)" stroke="var(--surface)" stroke-width="2"/>
@@ -686,7 +686,7 @@ function viewWeight() {
     ]
       .map(([n, l]) => `<button data-act="wRange" data-n="${n}" aria-pressed="${rng === n}">${l}</button>`)
       .join('')}</div>
-    <p class="tiny muted">The line is your trend, smoothed so water and salt do not throw it. Dots are what the scale said.</p></section>
+    <p class="tiny muted">The line is your trend, smoothed so water and salt do not throw it. Dots are what the scale said.</p>${cyBandNote()}</section>
   ${goal}
   <div class="stat4"><div class="stat"><div class="num">${sg(c7)}</div><span>Last 7 days</span></div><div class="stat"><div class="num">${sg(c30)}</div><span>Last 30 days</span></div><div class="stat"><div class="num">${pace == null ? 'n/a' : (pace > 0 ? '+' : '') + r1(pace) + ' kg'}</div><span>Pace per week</span></div><div class="stat"><div class="num">${bmi}</div><span>BMI</span></div></div>
   <section class="card stack"><h2>What you really burn</h2>${td}</section>

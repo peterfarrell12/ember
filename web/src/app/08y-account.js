@@ -536,7 +536,18 @@ async function exportAll() {
     byId('photos'),
     Store.get('meta', 'train'),
   ]);
-  return { exported: new Date().toISOString(), profile: P, days, recipes, foods, programs, sessions, photos, train };
+  return {
+    exported: new Date().toISOString(),
+    profile: P,
+    days,
+    recipes,
+    foods,
+    programs,
+    sessions,
+    photos,
+    train,
+    ...(CY ? { cycle: CY } : {}),
+  };
 }
 A.deleteAccount = () => {
   openSheet(

@@ -312,6 +312,8 @@ async function cgPublish() {
         days: await cgRecentDays(),
         train: { ...TR, sx: await cgSessSets() },
         progs: S.progs,
+        cycle: cyMine(), // only at the level chosen for this coach; nothing when it is not shared
+        today: today(),
       },
       l.share,
     );
@@ -371,6 +373,12 @@ function cgOffers(a, seen) {
   if (a.ask && a.ask.v > (seen.ask || 0)) {
     P.offer.ask = { areas: (a.ask.areas || []).slice(0, 4), why: String(a.ask.why || '').slice(0, 120), v: a.ask.v };
     seen.ask = a.ask.v;
+    changed = true;
+  }
+  // the same question about the cycle, kept apart: it has a consent of its own and no answer goes back (08wl-cycle.js)
+  if (a.cyask && a.cyask.v > (seen.cyask || 0)) {
+    P.offer.cyask = { why: String(a.cyask.why || '').slice(0, 120), v: a.cyask.v };
+    seen.cyask = a.cyask.v;
     changed = true;
   }
   return changed;
@@ -463,6 +471,7 @@ function cgOfferCard() {
       ),
     );
   out.push(cgAskCard());
+  out.push(cyAskCard());
   out.push(pgUpdCard());
   return out.join('');
 }
@@ -690,7 +699,7 @@ A.myCoach = () => {
   const paused = l.status === 'paused';
   openSheet(
     `${sh('Your coach')}<div class="sheet-b"><div class="card stack"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Paused</span>' : '<span class="pill good">Linked</span>'}</div>
-      ${paused ? `<p class="small">Sharing is paused. Your coach sees nothing until you resume.</p><button class="btn" data-act="cgResume">Resume sharing</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}</div>`}
+      ${paused ? `<p class="small">Sharing is paused. Your coach sees nothing until you resume.</p><button class="btn" data-act="cgResume">Resume sharing</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
       ${CG_PROMISE}</div>
     <button class="btn ghost" data-act="cgSees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgPause">Pause sharing</button>`}
@@ -736,6 +745,8 @@ A.cgSees = async () => {
       days: await cgRecentDays(),
       train: { ...TR, sx: await cgSessSets() },
       progs: S.progs,
+      cycle: cyMine(),
+      today: today(),
     },
     l.status === 'paused' ? {} : l.share,
   );
@@ -775,6 +786,7 @@ A.cgSees = async () => {
         copy.view.profile.meas.length + ' entr' + (copy.view.profile.meas.length === 1 ? 'y' : 'ies'),
       ),
     );
+  for (const [label, value] of cySeesRows(copy.cy)) rows.push(line(label, value));
   if (l.status === 'active') {
     const hs = ((P.co && P.co.habits && P.co.habits.list) || []).length;
     rows.push(
@@ -937,7 +949,7 @@ function cgClientNote(c) {
   if (c.kind !== 'live' || !c.link) return '';
   if (c.paused)
     return `<div class="banner">${ic('lock')}<span>${esc(c.name.split(' ')[0])} has paused sharing. You will see their figures again when they resume.</span></div>`;
-  const on = cgAreas(c.share),
+  const on = cgAreas(c.share).concat(cyOf(c) ? ['Cycle'] : []),
     off = SHARE_AREAS.filter(a => !(c.share && c.share[a])).map(a => SHARE_LABEL[a][0]);
   const said = Object.entries(c.resp || {})
     .filter(([k]) => k === 'prog' || k === 't')
@@ -946,7 +958,7 @@ function cgClientNote(c) {
         `${k === 'prog' ? 'The programme you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
     )
     .join(' ');
-  return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${niceDate(r.d).toLowerCase()}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;
+  return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${niceDate(r.d).toLowerCase()}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length || !cyOf(c) ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;
 }
 
 /* ---------- see their app: the client's own screens, from the copy they share, read-only ---------- */

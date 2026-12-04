@@ -418,6 +418,7 @@ function clientList() {
             less: d.less || {},
             pkg: d.pkg || {},
             pkr: d.pkr || {},
+            cy: d.cy || null, // their cycle, only where they chose to share it (08wm-cyclecoach.js)
           }
         : {}),
       msgs: c.msgs || [],

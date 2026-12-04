@@ -3,6 +3,8 @@
 // (supabase/migrations/…_coaching.sql); this file is the calls, and the one piece of logic that must not be
 // wrong: cutting what a client's app sends down to what the client has chosen to share.
 
+import { cyLevel, cycleForCoach } from './cycle.js';
+
 export const SHARE_AREAS = /** @type {const} */ (['food', 'training', 'weight', 'recovery']);
 export const SHARE_LABEL = {
   food: ['Food', 'What you eat and drink, your targets and your calorie averages'],
@@ -68,7 +70,13 @@ const pick = (from, keys) => {
   for (const k of keys) if (from && from[k] !== undefined) out[k] = from[k];
   return out;
 };
-const clean = share => Object.fromEntries(SHARE_AREAS.map(a => [a, !!(share && share[a])]));
+/* the four areas as true or false. The cycle is a fifth, apart from them and never part of "everything": it is
+   there only when the person chose a level for it (1 or 2), so a link that shares none looks as it always did */
+/** @param {any} share @returns {Record<string, any>} */
+const clean = share => {
+  const lv = cyLevel(share && share.cycle);
+  return { ...Object.fromEntries(SHARE_AREAS.map(a => [a, !!(share && share[a])])), ...(lv ? { cycle: lv } : {}) };
+};
 
 /* the sets of the last twelve sessions, for the coach's review: exercise, weight and reps only, kept small */
 export function sessSets(sx) {
@@ -91,8 +99,9 @@ export function sessSets(sx) {
  * see about a client passes through here, on the client's own device, before it leaves.
  *
  * @param {{ name?: string, goal?: string, st?: object, ev?: { d: string, k: string, s: string }[], msgs?: any[],
- *   profile?: any, days?: Record<string, any>, train?: any, progs?: Record<string, any> }} full
- * @param {Partial<Record<'food' | 'training' | 'weight' | 'recovery', boolean>>} share
+ *   profile?: any, days?: Record<string, any>, train?: any, progs?: Record<string, any>, cycle?: any, today?: string }} full
+ *   cycle is the person's cycle record and today their date: both are needed for any of it to be sent
+ * @param {Partial<Record<'food' | 'training' | 'weight' | 'recovery', boolean>> & { cycle?: number }} share
  */
 export function sharedCopy(full, share) {
   const on = clean(share);
@@ -107,6 +116,14 @@ export function sharedCopy(full, share) {
     msgs: (full.msgs || []).slice(-30),
     v: Date.now(),
   };
+  // the cycle, only at the level the person chose for this coach, cut by the cycle's own rules (cycle.js)
+  const cy = on.cycle ? cycleForCoach(full.cycle, on.cycle, full.today || '') : null;
+  if (cy) out.cy = cy;
+  else if (on.cycle) {
+    // a level with nothing behind it (tracking switched off) is not said to the coach either
+    out.share = { ...on };
+    delete out.share.cycle;
+  }
   // the copy of the app itself, for "see what the client sees"
   const p = full.profile;
   if (p) {

@@ -318,7 +318,8 @@ function pgWeight(c, D, X, from) {
     return `<section class="card stack" id="cvWeight"><div class="between"><h2>Weight</h2>${add}</div><p class="small muted">${tr.length ? 'One weigh-in in this period: ' + tr[0].kg + ' kg.' : 'No weigh-ins in this period.'}</p></section>`;
   const goal = X.goalKg && Math.abs(X.goalKg - tr[tr.length - 1].t) < 15 ? X.goalKg : null,
     d = r1(tr[tr.length - 1].t - tr[0].t),
-    left = goal ? r1(tr[tr.length - 1].t - goal) : null;
+    left = goal ? r1(tr[tr.length - 1].t - goal) : null,
+    spans = cyWtSpans(c, tr); // period days and the days before, where the client shares their cycle
   return `<section class="card stack" id="cvWeight"><div class="between"><h2>Weight</h2>${add || `<span class="muted small">${pgSign(d)} kg, trend</span>`}</div>
     ${chBox(
       chLine(
@@ -328,11 +329,12 @@ function pgWeight(c, D, X, from) {
           guide: goal,
           guideLabel: goal ? 'Goal ' + goal + ' kg' : '',
           labels: [shortDate(tr[0].d), shortDate(tr[tr.length - 1].d)],
+          spans,
           say: 'Weight trend ' + pgPerLabel(c),
         },
       ),
     )}
-    <p class="small muted">${tr.length} weigh-ins. The line is the trend, which smooths out the day-to-day swing of water and food.${goal && left ? ' ' + Math.abs(left) + ' kg from the goal of ' + goal + ' kg.' : ''}</p></section>`;
+    <p class="small muted">${tr.length} weigh-ins. The line is the trend, which smooths out the day-to-day swing of water and food.${goal && left ? ' ' + Math.abs(left) + ' kg from the goal of ' + goal + ' kg.' : ''}</p>${cyWtNote(c, spans)}</section>`;
 }
 
 /* every measurement as its own line: start, now and the change */

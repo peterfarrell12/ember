@@ -21,19 +21,22 @@ const wgTry = (fn, or = null) => {
 function wgTodo(k) {
   const hs = allHabits(),
     d = S.days[k] || newDay(k);
-  const rows = todoRows(k).map(r => {
-    const h = r.kind === 'habit' && r.data ? hs.find(x => x.id === r.data.id) : null,
-      canTick = h && !h.auto && r.act === 'hbTick',
-      pr = h && h.k === 'amt' ? hbProgress(h, d) : null;
-    return {
-      id: h ? h.id : '',
-      t: r.title,
-      s: h && h.pkg ? h.pkg : '',
-      done: !!r.done,
-      k: canTick ? (pr ? 'amt' : 'tick') : 'open',
-      ...(pr ? { v: pr.v, of: pr.of, step: h.step || 1, u: pr.u || '' } : {}),
-    };
-  });
+  // the row about a period is never on a widget: a lock screen is not private (08wl-cycle.js)
+  const rows = todoRows(k)
+    .filter(r => r.kind !== 'cycle')
+    .map(r => {
+      const h = r.kind === 'habit' && r.data ? hs.find(x => x.id === r.data.id) : null,
+        canTick = h && !h.auto && r.act === 'hbTick',
+        pr = h && h.k === 'amt' ? hbProgress(h, d) : null;
+      return {
+        id: h ? h.id : '',
+        t: r.title,
+        s: h && h.pkg ? h.pkg : '',
+        done: !!r.done,
+        k: canTick ? (pr ? 'amt' : 'tick') : 'open',
+        ...(pr ? { v: pr.v, of: pr.of, step: h.step || 1, u: pr.u || '' } : {}),
+      };
+    });
   return { rows, all: rows.length, done: rows.filter(r => r.done).length };
 }
 

@@ -13,7 +13,18 @@ function meSetSecs() {
       t: 'Profile and targets',
       i: 'user',
       line: fmt(P.t.k) + ' kcal, ' + P.t.p + ' g protein',
-      find: ['Your name', 'Targets', 'Calories', 'Protein', 'Calories on training days', 'Take a break'],
+      find: ['Your name', 'Targets', 'Calories', 'Protein', 'Calories on training days', 'Take a break'].concat(
+        cyHere()
+          ? [
+              'Cycle tracking',
+              'Period dates',
+              'Your cycle records',
+              'Share your cycle with your coach',
+              'Remind me before a period',
+              'Read periods from Apple Health',
+            ]
+          : [],
+      ),
       top: () =>
         `<button class="st-r st-a st-me" data-act="stGo" data-sec="prof"><span class="st-av"><span class="av lg">${esc(initials(name || 'You'))}</span></span><span class="st-k"><b>${esc(name || 'Add your name')}</b><small>Profile and targets</small></span>${ic('chev-r')}</button>`,
       body: meSetProf,
@@ -138,7 +149,8 @@ function meSetProf() {
           stLink('myTrainKcal', 'Calories on training days', 'A little more on the days you train'),
       ],
       'Suggested calories are a starting point, not medical advice.',
-    )
+    ) +
+    cySetRows()
   );
 }
 function meSetConn() {
