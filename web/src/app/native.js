@@ -54,3 +54,22 @@ export async function nativeStart({ onBack, onLink }) {
   });
   App.addListener('appUrlOpen', ({ url }) => onLink(url));
 }
+
+// The plugin is wrapped in an object: a Capacitor plugin returned straight from an async function is asked
+// for `then` by the promise and the call never finishes.
+let shareHeld = null;
+/**
+ * What was shared to Ember from another app since it was last asked (a link, some words, and from Safari on
+ * an iPhone the page's own recipe data), or null. The phone forgets it once it is taken.
+ * @returns {Promise<{ url?: string, text?: string, title?: string, ld?: string } | null>}
+ */
+export async function sharedTake() {
+  if (!isNative()) return null;
+  try {
+    if (!shareHeld) shareHeld = { p: (await import('@capacitor/core')).registerPlugin('EmberShare') };
+    const got = await /** @type {any} */ (shareHeld.p).take();
+    return got && (got.url || got.text) ? { url: got.url, text: got.text, title: got.title, ld: got.ld } : null;
+  } catch (e) {
+    return null; // an older build of the phone app without the plugin
+  }
+}
