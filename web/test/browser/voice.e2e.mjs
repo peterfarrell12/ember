@@ -289,6 +289,443 @@ try {
     await p6.close();
   });
 
+  await step('a pause to think mid-sentence does not cut the person off: it is sent once, whole', async () => {
+    const p7 = await open();
+    await say(p7, ['two eggs and', 'toast']);
+    await p7.click('#asFab');
+    await p7.waitForFunction(() => (window.__asPrompts || []).length > 0, null, { timeout: 20000 });
+    await p7.waitForTimeout(3000); // nothing more is sent after it
+    const sent = (await p7.evaluate(() => window.__asPrompts)).map(t => (t.match(/Person: ([^\n]*)\s*$/) || [])[1]);
+    assert.deepEqual(sent, ['two eggs and toast']);
+    await p7.close();
+  });
+
+  await step('hold to talk: press the microphone, talk, let go and it is sent at once', async () => {
+    const p8 = await open();
+    await p8.click('#asFab');
+    await p8.waitForSelector('#vo');
+    await p8.click('#asMic'); // stop the listening the panel started with
+    await p8.waitForFunction(() =>
+      /Tap the microphone when you are ready/.test(document.querySelector('#vo').innerText),
+    );
+    await say(p8, 'add some water');
+    await p8.hover('#asMic');
+    await p8.mouse.down();
+    await p8.waitForFunction(() => /add some water/.test(document.querySelector('#asLive').textContent));
+    await p8.waitForTimeout(500);
+    const t0 = Date.now();
+    await p8.mouse.up();
+    await p8.waitForSelector('.vo-tick');
+    assert.ok(Date.now() - t0 < 2500, 'sent on letting go, not after the long quiet');
+    assert.match(await panel(p8), /Added 500 ml of water/);
+    await p8.close();
+  });
+
+  await step(
+    'the foods the person has logged before go to Ember AI, and the one it names is the one logged',
+    async () => {
+      const p9 = await open(390, 844, () => {
+        window.claude.use('sample').then(sample => {
+          const was = sample.json;
+          sample.json = async (input, o) => {
+            const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+            const mine = (String(input).match(/\np1: ([^\n]+)/) || [])[1];
+            if (/assistant built into Ember/.test(input)) window.__seen = String(input);
+            if (/assistant built into Ember/.test(input) && /my usual/i.test(last) && mine)
+              return {
+                say: 'Logged.',
+                actions: [
+                  {
+                    do: 'food',
+                    meal: 'b',
+                    items: [
+                      {
+                        name: 'something else entirely',
+                        past: 'p1',
+                        grams: 240,
+                        kcal100: 1,
+                        p100: 0,
+                        c100: 0,
+                        f100: 0,
+                      },
+                    ],
+                  },
+                ],
+                chips: [],
+              };
+            return was(input, o);
+          };
+        });
+      });
+      await say(p9, 'four of my usual');
+      await p9.click('#asFab');
+      await p9.waitForSelector('.vo-tick');
+      const input = (await p9.evaluate(() => window.__seen)) || '';
+      const p1 = (input.match(/\np1: ([^,\n(]+)/) || [])[1];
+      assert.match(input, /Foods they have logged before/);
+      assert.ok(p1, 'the person`s own foods are listed by key');
+      assert.doesNotMatch(
+        input.split('Foods they have logged before')[1].split('\n\n')[0],
+        /\b\d\d:\d\d\b/,
+        'no times',
+      );
+      // logged with the person's own food's figures (240 g of it), not the made-up ones that came with the item
+      const k100 = Number((input.match(/\np1: [^\n]*?, (\d+) kcal per 100 g/) || [])[1]);
+      assert.match(await panel(p9), new RegExp('Logged 1 item, ' + Math.round((k100 * 240) / 100) + ' kcal'));
+      await p9.close();
+    },
+  );
+
+  await step('what was logged lists each food with its amount', async () => {
+    const pa = await open();
+    await say(pa, 'two rashers two sausages an egg and toast');
+    await pa.click('#asFab');
+    await pa.waitForSelector('.vo-names');
+    assert.equal((await pa.innerText('.vo-names')).match(/\(\d+ g\)/g).length, 5, 'five foods, each with grams');
+    await pa.close();
+  });
+
+  await step('a spoken correction replaces what was just logged instead of adding to it', async () => {
+    const pb = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          if (/assistant built into Ember/.test(input) && /^no, three eggs/i.test(last)) {
+            window.__fixSeen = String(input);
+            return {
+              say: 'Three eggs it is.',
+              actions: [
+                {
+                  do: 'food',
+                  meal: 'b',
+                  replace: true,
+                  items: [{ name: 'egg, fried', grams: 180, kcal100: 196, p100: 14, c100: 0, f100: 15 }],
+                },
+              ],
+              chips: [],
+            };
+          }
+          return was(input, o);
+        };
+      });
+    });
+    const before = await entries(pb);
+    await say(pb, 'two rashers two sausages an egg and toast');
+    await pb.click('#asFab');
+    await pb.waitForSelector('.vo-names');
+    assert.equal(await entries(pb), before + 5);
+    await say(pb, 'no, three eggs');
+    await pb.click('#asMic');
+    await pb.waitForFunction(() => /Logged 1 item instead/.test(document.querySelector('#vo').innerText));
+    assert.equal(await entries(pb), before + 1, 'the five foods came off and the egg went on');
+    assert.match(await pb.evaluate(() => window.__fixSeen), /Just logged in this conversation[^\n]*bacon, fried 50 g/);
+    await pb.close();
+  });
+
+  await step('a mishearing is put right by tapping what was heard: the wrong log comes off', async () => {
+    const pc = await open();
+    const before = await entries(pc);
+    await say(pc, 'two rashers two sausages an egg and toast');
+    await pc.click('#asFab');
+    await pc.waitForSelector('.vo-names');
+    await pc.click('[data-act="voFix"]');
+    await pc.waitForSelector('#voFixT');
+    assert.equal(await pc.inputValue('#voFixT'), 'two rashers two sausages an egg and toast');
+    await pc.fill('#voFixT', 'add some water');
+    await pc.click('[data-act="voRedo"]');
+    await pc.waitForFunction(() => /Added 500 ml of water/.test(document.querySelector('#vo').innerText));
+    assert.equal(await entries(pc), before, 'the misheard foods are off today');
+    await pc.close();
+  });
+
+  await step('two meals said at once go to their own meals', async () => {
+    const pd = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          const it = (name, grams, k) => ({ name, grams, kcal100: k, p100: 5, c100: 10, f100: 3 });
+          if (/assistant built into Ember/.test(input) && /for breakfast and/i.test(last))
+            return {
+              say: 'Logged both.',
+              actions: [
+                { do: 'food', meal: 'b', items: [it('porridge', 250, 70)] },
+                { do: 'food', meal: 'l', items: [it('chicken wrap', 220, 210), it('apple', 120, 52)] },
+              ],
+              chips: [],
+            };
+          return was(input, o);
+        };
+      });
+    });
+    await say(pd, 'porridge for breakfast and a chicken wrap and an apple for lunch');
+    await pd.click('#asFab');
+    await pd.waitForSelector('.vo-names');
+    assert.match(await panel(pd), /Logged 3 items, [\d,]+ kcal, to breakfast and lunch/);
+    await pd.keyboard.press('Escape');
+    const meals = await pd.$$eval('.ml', els =>
+      els.map(el => el.innerText.replace(/\s+/g, ' ')).filter(t => /porridge|wrap|apple/i.test(t)),
+    );
+    assert.ok(
+      meals.some(t => /^Breakfast/i.test(t) && /porridge/i.test(t)),
+      'porridge at breakfast: ' + meals.join(' / '),
+    );
+    assert.ok(
+      meals.some(t => /^Lunch/i.test(t) && /wrap/i.test(t) && /apple/i.test(t)),
+      'wrap and apple at lunch',
+    );
+    await pd.close();
+  });
+
+  await step('"scratch that" takes the last log back at once, without asking Ember AI', async () => {
+    const pf = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          if (/assistant built into Ember/.test(input)) window.__aiN = (window.__aiN || 0) + 1;
+          return was(input, o);
+        };
+      });
+    });
+    const before = await entries(pf);
+    await say(pf, 'two rashers two sausages an egg and toast');
+    await pf.click('#asFab');
+    await pf.waitForSelector('.vo-names');
+    const calls = await pf.evaluate(() => window.__aiN);
+    await say(pf, 'scratch that');
+    await pf.click('#asMic');
+    await pf.waitForFunction(() => /Taken back off today/.test(document.querySelector('#vo').innerText));
+    assert.equal(await pf.evaluate(() => window.__aiN), calls, 'no call to Ember AI');
+    await pf.waitForFunction(n => document.querySelectorAll('.entry').length === n, before);
+    await pf.close();
+  });
+
+  await step('a saved meal is logged by saying its name', async () => {
+    const pg2 = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          const s1 = /\ns1: [^\n]*\(saved meal or recipe\)[^\n]*1 serving = (\d+) g/.exec(String(input));
+          if (/assistant built into Ember/.test(input) && /create a meal out of this/i.test(last))
+            return { say: 'Saved.', actions: [{ do: 'save_meal', name: 'Big fry' }], chips: [] };
+          if (/assistant built into Ember/.test(input) && /my big fry/i.test(last) && s1)
+            return {
+              say: 'Logged.',
+              actions: [
+                {
+                  do: 'food',
+                  meal: 'l',
+                  items: [{ name: 'Big fry', past: 's1', grams: +s1[1], kcal100: 1, p100: 0, c100: 0, f100: 0 }],
+                },
+              ],
+              chips: [],
+            };
+          return was(input, o);
+        };
+      });
+    });
+    await say(pg2, 'two rashers two sausages an egg and toast');
+    await pg2.click('#asFab');
+    await pg2.waitForSelector('.vo-names');
+    await say(pg2, 'create a meal out of this');
+    await pg2.click('#asMic');
+    await pg2.waitForFunction(() => /Saved "Big fry"/.test(document.querySelector('#vo').innerText));
+    const fry = await pg2.evaluate(() => document.querySelector('.hero2').innerText);
+    await say(pg2, 'my big fry for lunch');
+    await pg2.click('#asMic');
+    await pg2.waitForFunction(() => /Logged 1 item/.test(document.querySelector('#vo').innerText));
+    assert.match(await pg2.innerText('.vo-names'), /Big fry \(1 serving|Big fry \(\d+ g\)/);
+    assert.notEqual(await pg2.evaluate(() => document.querySelector('.hero2').innerText), fry);
+    await pg2.close();
+  });
+
+  await step('"same breakfast as yesterday" logs that meal again, as it was', async () => {
+    const extra = () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          const c = JSON.parse(localStorage.getItem('copyT') || 'null');
+          if (/assistant built into Ember/.test(input) && /same .* as yesterday/i.test(last) && c)
+            return { say: 'Same again.', actions: [{ do: 'copy_meal', from: c.from, meal: c.m }], chips: [] };
+          return was(input, o);
+        };
+      });
+    };
+    const ph = await open(390, 844, extra);
+    await say(ph, 'two rashers two sausages an egg and toast');
+    await ph.click('#asFab');
+    await ph.waitForSelector('.vo-names');
+    await ph.keyboard.press('Escape');
+    // today's day is moved to yesterday, so yesterday has the meal and today does not
+    await ph.evaluate(() => {
+      const D = n => {
+        const d = new Date();
+        d.setDate(d.getDate() - n);
+        return (
+          d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+        );
+      };
+      const db = JSON.parse(localStorage.getItem('mockdb'));
+      const key = Object.keys(db).find(k => k.endsWith('/days/' + D(0)));
+      const day = db[key];
+      const fry = day.e.slice();
+      db[key.replace(D(0), D(1))] = { ...day, date: D(1), e: fry };
+      day.e = day.e.filter(e => !fry.includes(e));
+      localStorage.setItem('mockdb', JSON.stringify(db));
+      localStorage.setItem('copyT', JSON.stringify({ from: D(1), m: fry[0].m, n: fry.length }));
+    });
+    await ph.reload();
+    await ph.waitForSelector('#asFab:not(.hide)');
+    assert.equal(await entries(ph), 0);
+    const n = await ph.evaluate(() => JSON.parse(localStorage.getItem('copyT')).n);
+    await say(ph, 'same breakfast as yesterday');
+    await ph.click('#asFab');
+    await ph.waitForSelector('.vo-names');
+    assert.match(await panel(ph), new RegExp('Logged ' + n + ' items'));
+    assert.equal(await entries(ph), n);
+    await ph.close();
+  });
+
+  await step(
+    'when Ember AI cannot be reached the words are kept, Try again sends them; a guess says Estimate',
+    async () => {
+      const pi = await open(390, 844, () => {
+        window.claude.use('sample').then(sample => {
+          const was = sample.json;
+          sample.json = async (input, o) => {
+            const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+            if (/assistant built into Ember/.test(input) && /zorblax/i.test(last)) {
+              window.__zN = (window.__zN || 0) + 1;
+              if (window.__zN === 1) {
+                const e = new Error('offline');
+                e.code = 'network';
+                throw e;
+              }
+              return {
+                say: 'Logged.',
+                actions: [
+                  {
+                    do: 'food',
+                    meal: 'l',
+                    items: [{ name: 'zorblax cake', grams: 90, kcal100: 300, p100: 4, c100: 50, f100: 9 }],
+                  },
+                ],
+                chips: [],
+              };
+            }
+            return was(input, o);
+          };
+        });
+      });
+      await say(pi, 'a slice of zorblax cake');
+      await pi.click('#asFab');
+      await pi.waitForSelector('[data-act="voRetry"]');
+      await pi.click('[data-act="voRetry"]');
+      await pi.waitForSelector('.vo-names');
+      assert.match(await pi.innerText('.vo-names'), /zorblax[^\n]*\(90 g\) Estimate/i);
+      assert.equal(
+        await pi.evaluate(
+          () => (document.querySelector('#vo').innerText.match(/Heard: a slice of zorblax/g) || []).length,
+        ),
+        1,
+      );
+      await pi.close();
+    },
+  );
+
+  await step('water said on its own is added at once, without asking Ember AI, with Undo', async () => {
+    const pj = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          if (/assistant built into Ember/.test(input)) window.__aiN = (window.__aiN || 0) + 1;
+          return was(input, o);
+        };
+      });
+    });
+    await say(pj, 'a pint of water');
+    await pj.click('#asFab');
+    await pj.waitForFunction(() => /Added 568 ml of water/.test(document.querySelector('#vo').innerText));
+    assert.equal(await pj.evaluate(() => window.__aiN || 0), 0, 'no call to Ember AI');
+    assert.ok(await pj.$('[data-act="voUndo"]'), 'Undo is offered');
+    await pj.close();
+  });
+
+  await step('a food in what was logged opens on tap, to change its amount', async () => {
+    const pk = await open();
+    await say(pk, 'two rashers two sausages an egg and toast');
+    await pk.click('#asFab');
+    await pk.waitForSelector('.vo-item');
+    const name = (await pk.innerText('.vo-item')).split(' (')[0];
+    await pk.click('.vo-item');
+    await pk.waitForSelector('.sheet');
+    assert.equal(await pk.$('#vo'), null, 'the panel steps aside');
+    assert.match(await pk.innerText('.sheet'), new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+    await pk.close();
+  });
+
+  await step('"last night I had..." goes on yesterday, not today', async () => {
+    const pl = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          if (/assistant built into Ember/.test(input) && /last night/i.test(last))
+            return {
+              say: 'Logged to last night.',
+              actions: [
+                {
+                  do: 'food',
+                  meal: 'd',
+                  day: 'yesterday',
+                  items: [{ name: 'chicken curry', grams: 350, kcal100: 150, p100: 12, c100: 8, f100: 8 }],
+                },
+              ],
+              chips: [],
+            };
+          return was(input, o);
+        };
+      });
+    });
+    const before = await entries(pl);
+    await say(pl, 'last night I had a chicken curry');
+    await pl.click('#asFab');
+    await pl.waitForSelector('.vo-names');
+    assert.match(await panel(pl), /to yesterday's dinner \|/);
+    assert.doesNotMatch(await panel(pl), /left today/);
+    assert.equal(await entries(pl), before, 'nothing added to today');
+    const y = await pl.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const k =
+        d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const db = JSON.parse(localStorage.getItem('mockdb'));
+      const key = Object.keys(db).find(x => x.endsWith('/days/' + k));
+      return key ? db[key].e.filter(e => e.m === 'd').map(e => e.n) : [];
+    });
+    assert.ok(
+      y.some(n => /curry/i.test(n)),
+      'the curry is on yesterday: ' + y.join(', '),
+    );
+    // Undo takes it back off yesterday
+    await pl.click('[data-act="voUndo"]');
+    await pl.waitForFunction(() => /Undone/.test(document.querySelector('#vo').innerText));
+    const after = await pl.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const k =
+        d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const db = JSON.parse(localStorage.getItem('mockdb'));
+      const key = Object.keys(db).find(x => x.endsWith('/days/' + k));
+      return key ? db[key].e.filter(e => /curry/i.test(e.n)).length : 0;
+    });
+    assert.equal(after, 0);
+    await pl.close();
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

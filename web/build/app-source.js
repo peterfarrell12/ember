@@ -29,6 +29,7 @@ export const MODULES = [
   'roadmap.js',
   'recipe-server.js',
   'native-dictation.js',
+  'voicelog.js',
   'coaching.js',
   'onboarding.js',
   'health.js',
