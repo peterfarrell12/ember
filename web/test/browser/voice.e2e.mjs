@@ -636,6 +636,96 @@ try {
     },
   );
 
+  await step('water said on its own is added at once, without asking Ember AI, with Undo', async () => {
+    const pj = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          if (/assistant built into Ember/.test(input)) window.__aiN = (window.__aiN || 0) + 1;
+          return was(input, o);
+        };
+      });
+    });
+    await say(pj, 'a pint of water');
+    await pj.click('#asFab');
+    await pj.waitForFunction(() => /Added 568 ml of water/.test(document.querySelector('#vo').innerText));
+    assert.equal(await pj.evaluate(() => window.__aiN || 0), 0, 'no call to Ember AI');
+    assert.ok(await pj.$('[data-act="voUndo"]'), 'Undo is offered');
+    await pj.close();
+  });
+
+  await step('a food in what was logged opens on tap, to change its amount', async () => {
+    const pk = await open();
+    await say(pk, 'two rashers two sausages an egg and toast');
+    await pk.click('#asFab');
+    await pk.waitForSelector('.vo-item');
+    const name = (await pk.innerText('.vo-item')).split(' (')[0];
+    await pk.click('.vo-item');
+    await pk.waitForSelector('.sheet');
+    assert.equal(await pk.$('#vo'), null, 'the panel steps aside');
+    assert.match(await pk.innerText('.sheet'), new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+    await pk.close();
+  });
+
+  await step('"last night I had..." goes on yesterday, not today', async () => {
+    const pl = await open(390, 844, () => {
+      window.claude.use('sample').then(sample => {
+        const was = sample.json;
+        sample.json = async (input, o) => {
+          const last = (String(input).match(/Person: ([^\n]*)\s*$/) || [])[1] || '';
+          if (/assistant built into Ember/.test(input) && /last night/i.test(last))
+            return {
+              say: 'Logged to last night.',
+              actions: [
+                {
+                  do: 'food',
+                  meal: 'd',
+                  day: 'yesterday',
+                  items: [{ name: 'chicken curry', grams: 350, kcal100: 150, p100: 12, c100: 8, f100: 8 }],
+                },
+              ],
+              chips: [],
+            };
+          return was(input, o);
+        };
+      });
+    });
+    const before = await entries(pl);
+    await say(pl, 'last night I had a chicken curry');
+    await pl.click('#asFab');
+    await pl.waitForSelector('.vo-names');
+    assert.match(await panel(pl), /to yesterday's dinner \|/);
+    assert.doesNotMatch(await panel(pl), /left today/);
+    assert.equal(await entries(pl), before, 'nothing added to today');
+    const y = await pl.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const k =
+        d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const db = JSON.parse(localStorage.getItem('mockdb'));
+      const key = Object.keys(db).find(x => x.endsWith('/days/' + k));
+      return key ? db[key].e.filter(e => e.m === 'd').map(e => e.n) : [];
+    });
+    assert.ok(
+      y.some(n => /curry/i.test(n)),
+      'the curry is on yesterday: ' + y.join(', '),
+    );
+    // Undo takes it back off yesterday
+    await pl.click('[data-act="voUndo"]');
+    await pl.waitForFunction(() => /Undone/.test(document.querySelector('#vo').innerText));
+    const after = await pl.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      const k =
+        d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const db = JSON.parse(localStorage.getItem('mockdb'));
+      const key = Object.keys(db).find(x => x.endsWith('/days/' + k));
+      return key ? db[key].e.filter(e => /curry/i.test(e.n)).length : 0;
+    });
+    assert.equal(after, 0);
+    await pl.close();
+  });
+
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
   await browser.close();

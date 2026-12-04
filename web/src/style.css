@@ -3935,6 +3935,23 @@ button.tw {
   display: block;
   padding: 1px 0;
 }
+.vo-names > .vo-item {
+  display: block;
+  width: 100%;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted var(--line);
+  text-underline-offset: 3px;
+}
+.vo-names > .vo-item:hover,
+.vo-names > .vo-item:focus-visible {
+  text-decoration-color: currentColor;
+}
 .vo-heard {
   font-size: 15px;
   font-weight: 600;

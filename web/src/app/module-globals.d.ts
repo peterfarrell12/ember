@@ -138,6 +138,7 @@ declare global {
   const savedFoods: typeof m18.savedFoods;
   const undoAsked: typeof m18.undoAsked;
   const copyFrom: typeof m18.copyFrom;
+  const waterAsked: typeof m18.waterAsked;
   const pastLines: typeof m18.pastLines;
   const pastPick: typeof m18.pastPick;
   const SHARE_AREAS: typeof m19.SHARE_AREAS;

@@ -452,6 +452,12 @@ async function asSend(text) {
     return asConfirm(false);
   // "scratch that" takes back what this conversation just logged, at once, with no call to Ember AI
   if (undoAsked(text)) return asUndoSaid();
+  // "a pint of water" and nothing else is logged at once, with no call to Ember AI
+  const ml = !AS.pend && waterAsked(text);
+  if (ml) {
+    AS.chips = [];
+    return asHandle({ say: '', actions: [{ do: 'water', ml }] });
+  }
   const at = AS_LOG.length - 1;
   AS.retry = null;
   AS.busy = true;
@@ -576,7 +582,10 @@ const asMealOf = (it, p) => (p.multi && MEALS[it.m] ? it.m : p.meal);
 /* "breakfast", or "breakfast and lunch" */
 function asMealWords(p) {
   const ms = Object.keys(MEALS).filter(m => p.items.some(it => asMealOf(it, p) === m));
-  return (ms.length ? ms : [p.meal]).map(m => MEALS[m].toLowerCase()).join(' and ');
+  return (
+    (p.date && p.date !== today() ? "yesterday's " : '') +
+    (ms.length ? ms : [p.meal]).map(m => MEALS[m].toLowerCase()).join(' and ')
+  );
 }
 /* does what the waiting card offered, or drops it; returns the line that says what happened */
 async function asCommit(yes) {
@@ -588,18 +597,36 @@ async function asCommit(yes) {
     p.items.forEach(it => {
       if (it.food.src !== 'AI') remember(it.food, it.g, 'g', asMealOf(it, p));
     });
-    const ids = await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
+    // yesterday's food goes on yesterday: logEntries writes to the day on screen, so that is yesterday for a moment
+    const date = p.date || today(),
+      back = date !== today();
+    if (back) {
+      await loadDay(date);
+      S.date = date;
+    }
+    let ids;
+    try {
+      ids = await logEntries(es, 'say', { keep: true, quiet: true, at: p.at });
+    } finally {
+      if (back) {
+        S.date = today();
+        render();
+      }
+    }
     // each food with its amount, as said where Ember AI gave one ("4 eggs"), so it can be checked at a glance
     // and a figure Ember AI estimated or recalled says so, as it does everywhere else
-    AS.names = p.items.map(it => ({
+    // and each opens the food on its day, to change the amount
+    AS.names = p.items.map((it, i) => ({
       t: it.food.n + ' (' + (it.amount ? String(it.amount).slice(0, 30) : r0(it.g) + ' g') + ')',
       e: asEst(it.food.src),
+      id: Array.isArray(ids) ? ids[i] || '' : '',
+      d: date,
     }));
     // what this conversation logged last, so "actually, three eggs" can take it back and log the right thing
     AS.last = {
-      date: today(),
+      date,
       ids: Array.isArray(ids) ? ids : [],
-      what: p.items.map(it => it.food.n + ' ' + r0(it.g) + ' g').join('; '),
+      what: (back ? '(yesterday) ' : '') + p.items.map(it => it.food.n + ' ' + r0(it.g) + ' g').join('; '),
       snap: null,
     };
     const l = leftNow();
@@ -611,11 +638,7 @@ async function asCommit(yes) {
       fmt(es.reduce((s, e) => s + e.k, 0)) +
       ' kcal, to ' +
       asMealWords(p) +
-      '. You have ' +
-      fmt(l.k) +
-      ' kcal and ' +
-      l.p +
-      ' g of protein left today.';
+      (back ? '.' : '. You have ' + fmt(l.k) + ' kcal and ' + l.p + ' g of protein left today.');
   } else if (yes && p.kind === 'remove') {
     const d = await loadDay(today());
     dropEntries(d, p.ids);
@@ -641,12 +664,16 @@ async function asCommit(yes) {
   return note;
 }
 const asDate = v => (/^\d{4}-\d\d-\d\d$/.test(String(v || '')) ? v : '');
+/* the day a food action goes on: today, or yesterday when it says so ("last night I had a curry") */
+const asDay = a => (a && a.day === 'yesterday' ? addDays(today(), -1) : today());
 /* foods to log, as one card; more than one meal said at once ("porridge for breakfast and a wrap for lunch")
    joins the card already waiting from this turn, each food to its own meal */
 function asFoodCard(items, meal, a) {
-  const was = AS.pend;
+  const was = AS.pend,
+    date = asDay(a);
   items.forEach(it => (it.m = meal));
   if (was && was.kind === 'food' && was.turn === AS.turn) {
+    if (was.date !== date) return 'Say what you had today and what you had yesterday one at a time.';
     was.items = was.items.concat(items);
     if (meal !== was.meal) was.multi = true;
     return '';
@@ -655,7 +682,8 @@ function asFoodCard(items, meal, a) {
     kind: 'food',
     items,
     meal,
-    at: asAt(a.time),
+    date,
+    at: date === today() ? asAt(a.time) : null,
     turn: AS.turn,
     ...(a.replace && AS.fixed ? { fix: true } : {}),
   };
@@ -1119,7 +1147,10 @@ document.addEventListener('keydown', e => {
 /* what today looked like before a spoken request, so a log made by voice can be undone in one tap */
 async function voSnap(acts) {
   if (!acts.length || !acts.every(a => a && ['food', 'copy_meal', 'water', 'caffeine'].includes(a.do))) return null;
-  const d = await loadDay(today());
+  // Undo puts back the one day it changed: yesterday only when every action was food for yesterday
+  const days = new Set(acts.map(a => (a.do === 'food' ? asDay(a) : today())));
+  if (days.size > 1) return null;
+  const d = await loadDay([...days][0]);
   return {
     d: clone(d),
     xp: P.xp,
@@ -1141,11 +1172,11 @@ function voRestore(sn) {
 /* takes what this conversation logged last back off today; true when it did */
 async function asTakeBack() {
   const l = AS && AS.last;
-  if (!l || l.date !== today()) return false;
+  if (!l || (l.date !== today() && l.date !== addDays(today(), -1))) return false;
   AS.last = null;
   if (l.snap) voRestore(l.snap);
   else {
-    const d = await loadDay(today());
+    const d = await loadDay(l.date);
     if (!dropEntries(d, l.ids)) return false;
     commitDay(d);
   }
@@ -1162,6 +1193,18 @@ A.voUndo = async () => {
   AS.vo = { ok: [], bad: [], say: 'Undone. Nothing was added.', hint: true };
   renderVo();
   AS.bye = setTimeout(voEnd, 3500);
+};
+/* a food in what was logged opens on its day, to change the amount or the meal */
+A.voItem = async ({ id, d }) => {
+  if (!AS || !id) return;
+  voEnd();
+  const day = /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : today();
+  if (S.date !== day) {
+    await loadDay(day);
+    S.date = day;
+    render();
+  }
+  A.editEntry({ id });
 };
 /* Misheard? Tap what was heard, put it right and do it again: what that log added comes off first. */
 A.voFix = () => {
@@ -1266,7 +1309,7 @@ function renderVo() {
       cut = all.search(/[.:] /),
       head = cut > 0 ? all.slice(0, cut) : all.replace(/\.$/, ''),
       rest = cut > 0 ? all.slice(cut + 2) : '';
-    h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${v.names.map(n => `<span>${esc(n.t)}${n.e ? ` <span class="src e">${esc(n.e)}</span>` : ''}</span>`).join('')}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
+    h = `<div class="vo-ok"><span class="vo-tick">${ic('check')}</span><span class="grow"><b>${esc(head)}</b>${v.names ? `<span class="small vo-names">${v.names.map(n => (n.id ? `<button class="vo-item" data-act="voItem" data-id="${esc(n.id)}" data-d="${esc(n.d)}" aria-label="Change ${esc(n.t)}">` : '<span>') + `${esc(n.t)}${n.e ? ` <span class="src e">${esc(n.e)}</span>` : ''}` + (n.id ? '</button>' : '</span>')).join('')}</span>` : ''}${rest ? `<span class="small muted">${esc(rest)}</span>` : ''}</span></div>`;
     acts =
       (v.undo ? `<button class="btn sm ghost" data-act="voUndo">${ic('undo')} Undo</button>` : '') +
       (v.names && v.names.length >= 2 && lastMulti

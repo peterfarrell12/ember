@@ -10,6 +10,7 @@ import {
   savedFoods,
   undoAsked,
   copyFrom,
+  waterAsked,
   VOICE_PAUSE,
   VOICE_PAUSE_MID,
   PAST_MAX,
@@ -92,4 +93,19 @@ test('a meal can be logged again from the last fortnight only', () => {
   assert.equal(copyFrom('2026-12-03', '2026-12-03'), '', 'not today');
   assert.equal(copyFrom('2026-12-04', '2026-12-03'), '', 'not the future');
   assert.equal(copyFrom('yesterday', '2026-12-03'), '');
+});
+
+test('water said on its own is worked out without Ember AI; anything more goes to Ember AI', () => {
+  const cases = {
+    'a pint of water': 568,
+    '500 ml of water': 500,
+    'two glasses of water': 500,
+    'I drank a litre of water': 1000,
+    'half a litre of water': 500,
+    'two bottles of water': 1000,
+    '750ml of sparkling water': 750,
+  };
+  for (const [t, ml] of Object.entries(cases)) assert.equal(waterAsked(t), ml, t);
+  for (const t of ['a glass of water and a banana', 'water', 'a pint of Guinness', '20 litres of water', ''])
+    assert.equal(waterAsked(t), 0, t);
 });

@@ -86,6 +86,28 @@ export function copyFrom(date, today) {
   return back >= 1 && back <= 14 ? date : '';
 }
 
+const NUMS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, half: 0.5, 'half a': 0.5 };
+const CUPS = { glass: 250, cup: 250, mug: 300, bottle: 500, pint: 568, litre: 1000, liter: 1000, l: 1000, ml: 1 };
+const WATER =
+  /^(?:(?:add|log|i had|i drank|had|drank|just had)\s+)?(half a|an?|one|two|three|four|five|six|half|\d+(?:\.\d+)?)\s*(glass(?:es)?|cups?|mugs?|bottles?|pints?|lit(?:re|er)s?|l|ml|millilit(?:re|er)s?)\s+(?:of\s+)?(?:still\s+|sparkling\s+|fizzy\s+)?water[.!]?$/i;
+/**
+ * Millilitres of water when the words are only that ("a pint of water", "500 ml of water", "two glasses of
+ * water"), so it is logged at once with no call to Ember AI; 0 for anything else.
+ */
+export function waterAsked(text) {
+  const m = WATER.exec(String(text || '').trim());
+  if (!m) return 0;
+  const n = NUMS[m[1].toLowerCase()] || Number(m[1]);
+  const w = m[2].toLowerCase(),
+    u = /^(ml|millilit)/.test(w)
+      ? 'ml'
+      : /^(l$|lit)/.test(w)
+        ? 'litre'
+        : w.replace(/(es|s)$/, '').replace(/^bottl$/, 'bottle');
+  const ml = Math.round(n * (CUPS[u] || 0));
+  return ml > 0 && ml <= 3000 ? ml : 0;
+}
+
 const one = x => Math.round(Number(x) || 0);
 
 /**
