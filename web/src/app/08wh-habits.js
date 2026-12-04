@@ -433,6 +433,29 @@ function hbFinished() {
   const t = today();
   return allHabits().filter(h => isOver(h, t) && h.to >= addDays(t, -7) && !(P.hbf || {})[h.id]);
 }
+/* opened by hand for now, whatever is kept: until the day or the tab changes */
+let TODO_OPEN = false;
+/* the two folds inside the card (what ticks itself, yesterday) stay as they were opened while the screen is
+   redrawn, and start closed the next time the app is opened */
+const TODO_PEEK = { self: false, y: false };
+A.todoPeek = ({ k }) => {
+  TODO_PEEK[k] = !TODO_PEEK[k];
+  render();
+};
+A.todoFold = () => {
+  const open = /** @type {HTMLElement | null} */ (document.querySelector('#todoFold'));
+  const min = !!open && open.getAttribute('aria-expanded') === 'false';
+  // unfolding a card that folded itself because all was done keeps nothing: tomorrow it is open again
+  if (min && P.todoMin == null) TODO_OPEN = true;
+  else {
+    TODO_OPEN = false;
+    P.todoMin = min ? 0 : 1;
+    saveProfile();
+  }
+  render();
+};
+/* folded by the person's own hand (a card that folded itself has nothing left in it) */
+const todoMinNow = () => !!P.todoMin && !TODO_OPEN;
 function todoCard() {
   if (!guided() || S.date > today()) return '';
   const k = S.date,
@@ -456,27 +479,44 @@ function todoCard() {
       (lost
         ? `<div class="todo-fin" id="hbLost"><span class="grow small"><b>A run ended at ${P.hbl.run}</b><br><span class="muted">${esc(lost.n)}: ${esc(longDay(P.hbl.day))} was missed with no streak freeze to cover it. Your best run is kept, and a new one starts with today.</span></span><button class="link" data-act="hbLostSeen">Got it</button></div>`
         : ''),
-    // with a time of day on any of them, what is left is laid out by morning, afternoon and evening; what
-    // Ember ticks by itself sits together below, under one quiet heading
+    // what is left is in labelled groups, so that habits are found at a glance (owner's request, December
+    // 2026): Habits (by morning, afternoon and evening when any has a time of day), then what the coach set
+    // for the day, then the person's own tasks. What Ember ticks by itself folds under one quiet line.
     hand = left.filter(r => !r.auto),
     self = left.filter(r => r.auto),
-    byTod = hand.some(r => r.tod),
+    habits = hand.filter(r => r.kind === 'habit'),
+    tasks = hand.filter(r => r.kind === 'task'),
+    other = hand.filter(r => r.kind !== 'habit' && r.kind !== 'task'),
+    byTod = habits.some(r => r.tod),
+    gh = (label, extra = '') => `<div class="todo-gh"><b>${label}</b>${extra}</div>`,
+    edit = mineOn() ? `<button class="link" data-act="myHabitsEdit">Add or change</button>` : '',
     groups =
-      (byTod
-        ? [...TODS, ['', 'Any time']]
-            .map(([t, label]) => {
-              const rs = hand.filter(r => (r.tod || '') === t);
-              return rs.length ? `<div class="todo-g tiny muted">${label}</div>${rs.map(todoRow).join('')}` : '';
-            })
-            .join('')
-        : hand.map(todoRow).join('')) +
+      (habits.length
+        ? gh('Habits', edit) +
+          (byTod
+            ? [...TODS, ['', 'Any time']]
+                .map(([t, label]) => {
+                  const rs = habits.filter(r => (r.tod || '') === t);
+                  return rs.length ? `<div class="todo-g tiny muted">${label}</div>${rs.map(todoRow).join('')}` : '';
+                })
+                .join('')
+            : habits.map(todoRow).join(''))
+        : '') +
+      (other.length
+        ? gh(hasCoach() ? 'From ' + esc(CG.coach.coach_name) : 'Also today') + other.map(todoRow).join('')
+        : '') +
+      (tasks.length
+        ? gh(other.length || !hasCoach() ? 'Your tasks' : 'Also today') + tasks.map(todoRow).join('')
+        : '') +
       (self.length
-        ? `${hand.length ? `<div class="todo-g tiny muted" id="todoSelf">Ember ticks these for you</div>` : ''}${self.map(todoRow).join('')}`
+        ? hand.length
+          ? `<details class="todo-self" id="todoSelf"${TODO_PEEK.self ? ' open' : ''}><summary class="small muted" data-act="todoPeek" data-k="self">Ember ticks these for you<span class="tn">${self.length}</span></summary>${self.map(todoRow).join('')}</details>`
+          : self.map(todoRow).join('')
         : ''),
     // Log my day: for anything there is to tick or answer by hand, today or (until midday) yesterday
     canLog = k === today() && (ldList(k).length > 0 || yest.length > 0),
     yBox = yest.length
-      ? `<div class="todo-y" id="todoY"><div class="tiny muted">Yesterday, open until midday</div>${yest
+      ? `<details class="todo-y" id="todoY"${TODO_PEEK.y ? ' open' : ''}><summary class="small muted" data-act="todoPeek" data-k="y">Yesterday, open until midday<span class="tn">${yest.length}</span></summary>${yest
           .map(h =>
             todoRow({
               title: h.n,
@@ -488,9 +528,24 @@ function todoCard() {
               data: { id: h.id, y: 1 },
             }),
           )
-          .join('')}</div>`
-      : '';
-  return `<section class="card stack" id="todo"><div class="between"><h2>${k === today() ? 'To do today' : 'To do, ' + midDate(k)}</h2><span class="row" style="gap:8px">${anyHabit ? `<button class="pill ice" data-act="hbFreezes" id="hbFr" aria-label="Streak freezes: ${P.fr || 0} of ${FREEZE_MAX}">${ic('snow')} ${P.fr || 0}</button>` : ''}${rows.length ? `<span class="muted small tn">${done.length} of ${rows.length} done</span>` : ''}</span></div>${k === today() ? ydStrip(canLog) : ''}${fins}${
+          .join('')}</details>`
+      : '',
+    // the whole card folds to one line. It stays the way the person left it (P.todoMin), and folds itself once
+    // everything is ticked, unless there is something to read or yesterday is still open
+    quiet = rows.length > 0 && !left.length && !fins && !yest.length,
+    min = P.todoMin != null ? !!P.todoMin && !TODO_OPEN : quiet && !TODO_OPEN,
+    said = [
+      habits.length ? habits.length + (habits.length === 1 ? ' habit' : ' habits') : '',
+      other.length ? other.length + (hasCoach() ? ' from ' + esc(CG.coach.coach_name) : ' more') : '',
+      tasks.length ? tasks.length + (tasks.length === 1 ? ' task' : ' tasks') : '',
+      self.length ? self.length + ' that tick themselves' : '',
+      yest.length ? yest.length + ' from yesterday' : '',
+    ].filter(Boolean),
+    fold = `<button class="icon-btn todo-f" data-act="todoFold" id="todoFold" aria-expanded="${!min}" aria-label="${min ? 'Show' : 'Fold'} To do today">${ic('chev-r')}</button>`,
+    head = `<div class="between"><h2>${k === today() ? 'To do today' : 'To do, ' + midDate(k)}</h2><span class="row" style="gap:8px">${anyHabit ? `<button class="pill ice" data-act="hbFreezes" id="hbFr" aria-label="Streak freezes: ${P.fr || 0} of ${FREEZE_MAX}">${ic('snow')} ${P.fr || 0}</button>` : ''}${rows.length ? `<span class="muted small tn">${done.length} of ${rows.length} done</span>` : ''}${fold}</span></div>`;
+  if (min)
+    return `<section class="card stack min" id="todo">${head}<button class="todo-min small" data-act="todoFold">${said.length ? said.join(', ') + ' to do' : rows.length ? 'All done for ' + (k === today() ? 'today' : 'the day') + '.' : 'Nothing set for the day.'}</button></section>`;
+  return `<section class="card stack" id="todo">${head}${k === today() ? ydStrip(canLog) : ''}${fins}${
     left.length
       ? groups
       : rows.length
@@ -498,7 +553,7 @@ function todoCard() {
         : ''
   }${yBox}${done.length ? `<details class="todo-done"${left.length ? '' : ' open'}><summary class="small muted">${done.length} done</summary>${done.map(todoRow).join('')}</details>` : ''}${
     hasCo ? `<p class="tiny muted" id="todoCo">${hbCoachLine()}</p>` : ''
-  }${mineOn() ? `<div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="myHabitsEdit">${(P.habits || []).length ? 'Change your habits' : 'Add a habit of your own'}</button>${anyHabit ? `<button class="link" data-act="hbView">How your habits are going</button>` : ''}</div>` : ''}</section>`;
+  }${mineOn() ? `<div class="row" style="gap:16px;flex-wrap:wrap">${habits.length ? '' : `<button class="link" data-act="myHabitsEdit">${(P.habits || []).length ? 'Change your habits' : 'Add a habit of your own'}</button>`}${anyHabit ? `<button class="link" data-act="hbView">How your habits are going</button>` : ''}</div>` : ''}</section>`;
 }
 /* ---------- the week on Today: Monday to Sunday as seven rings ---------- */
 function ydStrip(canLog) {

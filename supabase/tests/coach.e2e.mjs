@@ -896,8 +896,8 @@ try {
       await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
       assert.match(
         await text(b, "#todo"),
-        /To do today \| \d \| 0 of \d+ done \| M \| T \| W \| T[\s\S]*?Log my day \| Sit down for one meal without a screen/,
-        "the week as rings, Log my day, then the coach's habits first",
+        /To do today \| \d \| 0 of \d+ done \| M \| T \| W \| T[\s\S]*?Log my day \| Habits \| (?:Add or change \| )?Sit down for one meal without a screen/,
+        "the week as rings, Log my day, then the coach's habits first, under their own heading",
       );
       assert.match(
         await text(b, "#todo"),
@@ -905,8 +905,12 @@ try {
       );
       assert.match(
         await text(b, "#main"),
-        /Fibre \| \d+ \/ 30 g[\s\S]*\d+ g to go, set by your coach/,
-        "the fibre target the coach set shows on Today",
+        /Fibre \| \d+ \/ 30 g/,
+        "the fibre target the coach set shows on Today, beside the macros",
+      );
+      assert.match(
+        await b.getAttribute(".h-mac", "aria-label"),
+        /fibre \d+ of 30 g, set by your coach/,
       );
       assert.match(await text(b, "#main"), /Step target 8,000/);
       await shot(b, "client-today-habits");

@@ -14958,3 +14958,236 @@ button.fn-c:hover {
     font-size: 15px;
   }
 }
+
+/* ================= Today, simpler (03b-home.js todayPlain; December 2026) ================= */
+/* fibre beside the macros: four across, two by two on a narrow phone */
+.h-mac.four {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.bar.hb.fi i {
+  background: #e9b98a;
+}
+@media (max-width: 350px) {
+  .h-mac.four {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 12px;
+    column-gap: 14px;
+  }
+}
+/* the next step, as one line with its button */
+.next.slim {
+  align-items: center;
+  padding: 10px 12px 10px 14px;
+  gap: 10px;
+}
+.next.slim .nx-i {
+  display: none;
+}
+.next.slim .grow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.next.slim h2 {
+  font-size: 15px;
+  flex: 1 1 150px;
+}
+.next.slim p {
+  font-size: 12.5px;
+  margin-top: 0;
+  flex: 1 1 100%;
+  order: 3;
+}
+.next.slim .row {
+  margin-top: 0 !important;
+  flex: none;
+  order: 2;
+}
+/* everything from the coach in one box: each card inside it becomes a row */
+.cobox {
+  background: var(--surface);
+  border: 1px solid var(--ember);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.cobox > * {
+  border: 0 !important;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  margin: 0;
+}
+.cobox > * + * {
+  border-top: 1px solid var(--line) !important;
+}
+.cobox > section.card.stack,
+.cobox > .card:not(.cy) {
+  padding: 10px 14px 12px;
+  gap: 6px;
+}
+.cobox > section.card h2 {
+  font-size: 15px;
+}
+.cobox > section.card .two {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cobox > section.card .two .btn,
+.cobox > section.card .btn.sm {
+  width: auto;
+  flex: none;
+}
+.cobox > .pstrip {
+  padding: 10px 14px;
+}
+/* To do today: its groups, its folds, and the card folded to one line */
+#todo .todo-gh {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+#todo .todo-gh b {
+  font-weight: 700;
+  color: var(--muted);
+}
+#todo .todo-gh .link {
+  font-size: 13px;
+}
+#todo .todo-self > summary,
+#todo details.todo-y > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+#todo .todo-self > summary::-webkit-details-marker,
+#todo details.todo-y > summary::-webkit-details-marker {
+  display: none;
+}
+#todo .todo-self > summary span,
+#todo details.todo-y > summary span {
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-weight: 600;
+}
+#todo .todo-self {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+#todo details.todo-y {
+  padding: 2px 12px;
+}
+#todo details.todo-y[open] {
+  padding-bottom: 8px;
+}
+#todo .todo-f {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  flex: none;
+}
+#todo .todo-f svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(-90deg);
+}
+#todo .todo-f[aria-expanded='false'] svg {
+  transform: rotate(90deg);
+}
+#todo.min {
+  gap: 4px;
+}
+#todo .todo-min {
+  text-align: left;
+  color: var(--muted);
+  min-height: 28px;
+  width: 100%;
+}
+/* the daily pulse: each question on one line */
+#pulseCard.card {
+  gap: 8px;
+}
+#pulseCard .f {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+#pulseCard .opts.scale button {
+  min-height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+/* quick trackers: small tiles, one button each */
+.trks.q .trk.q {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 12px;
+}
+.trks.q .trk.q .trk-l {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.trks.q .trk.q .trk-v {
+  margin: 3px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trks.q .trk.q .trk-v .num {
+  font-size: 20px;
+}
+.trks.q .trk.q .trk-s {
+  min-height: 0;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trks.q .trk.q > .tkb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+}
+.qlinks {
+  padding: 0 4px;
+  font-size: 13px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* under the coach's own name, "From your coach, ..." is kept for a screen reader and not drawn again */
+.cobox.named > section.card > div:first-child > .tiny.muted:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.cobox > section.card {
+  position: relative;
+}
+#todo.stack {
+  gap: 6px;
+}
+#todo .yd {
+  margin: 4px 0 6px;
+}

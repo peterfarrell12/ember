@@ -107,6 +107,15 @@ try {
     await pg.click('[data-act="hbSave"]');
     await pg.click('.tabs [data-tab="today"]');
     await pg.waitForSelector('#todo');
+    assert.match(
+      await text(pg, '#todo'),
+      /Habits \| Add or change \| Walk after dinner/,
+      'habits under their own heading',
+    );
+    // what Ember ticks by itself is folded under one line, and stays open once it is opened
+    assert.match(await text(pg, '#todoSelf'), /^Ember ticks these for you \| \d$/);
+    await pg.click('#todoSelf summary');
+    await pg.waitForSelector('#todoSelf[open]');
     const card = await text(pg, '#todo');
     assert.match(card, /To do today/);
     assert.match(card, /Hit your protein target \| 0 of 155 g protein · [^|]*Ticks itself/);
@@ -368,7 +377,12 @@ try {
     // in the morning yesterday can still be ticked, the run stands, and no freeze is spent
     const am = await openMissed(10);
     await am.waitForSelector('#todoY');
-    assert.match(await text(am, '#todoY'), /Yesterday, open until midday \| Walk after dinner \| Keeps your run of 7/);
+    assert.match(await text(am, '#todoY'), /^Yesterday, open until midday \| 1$/, 'folded to one line');
+    await am.click('#todoY summary');
+    assert.match(
+      await text(am, '#todoY'),
+      /Yesterday, open until midday \| 1 \| Walk after dinner \| Keeps your run of 7/,
+    );
     assert.match(await text(am, '#hbFr'), /1/);
     await am.click('#todoY [data-act="hbTick"]');
     await am.waitForSelector('#todoY', { state: 'detached' });
@@ -448,6 +462,85 @@ try {
     assert.match(await text(pg, '#insightStrip'), /Worth knowing/);
     await pg.click('#insightStrip');
     await pg.waitForSelector('#myMaint');
+  });
+
+  await step(
+    'Today, simpler: fibre with the macros, food after To do, four quick trackers, no doors a tab has',
+    async () => {
+      for (const w of [390, 320]) {
+        const p = await open({ width: w });
+        const main = await text(p, '#main');
+        assert.match(
+          await text(p, '.h-mac'),
+          /Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Fibre \| \d+ \/ 30 g/,
+          'fibre is the fourth bar',
+        );
+        assert.match(await p.getAttribute('.h-mac', 'aria-label'), /fibre \d+ of 30 g, the guideline for adults/);
+        assert.equal(await p.locator('#quick .trk.q').count(), 4, 'four quick trackers');
+        assert.match(await text(p, '#quick'), /Water[\s\S]*Weight[\s\S]*Exercise[\s\S]*Caffeine/);
+        assert.doesNotMatch(await text(p, '#quick'), /Fibre/, 'fibre is no longer a tile');
+        assert.doesNotMatch(
+          main,
+          /Daily quests|Training, rehab and recovery|Review and questions/,
+          'no doors a tab already has',
+        );
+        assert.match(main, /Choose what shows here \| What can I eat\?/);
+        // the order: calories, the next step, To do today, then food, then the trackers
+        const tops = await p.evaluate(() =>
+          ['.hero2', '.next.slim', '#todo', '.meals', '#quick'].map(q => {
+            const e = document.querySelector(q);
+            return e ? e.getBoundingClientRect().top : -1;
+          }),
+        );
+        assert.ok(
+          tops.every(t => t >= 0),
+          'every part is there: ' + tops,
+        );
+        assert.deepEqual(
+          [...tops].sort((a, b) => a - b),
+          tops,
+          'in order: ' + tops,
+        );
+        assert.ok(
+          (await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0,
+          'fits at ' + w,
+        );
+        if (w === 390) {
+          // one tap adds water from its tile, and the tile's heading opens the rest
+          await p.click('#quick [data-act="water"][data-n="250"]');
+          await p.waitForFunction(() => /250\s*\/ 3,000 ml/.test(document.querySelector('#quick').innerText));
+          await award(p);
+        // choosing the four: one off, another on, never more than four
+          await p.click('[data-act="tilesPick"]');
+          await p.waitForSelector('#tilesPick');
+          assert.equal(await p.locator('#tilesPick [aria-pressed="true"]').count(), 4);
+          await p.click('#tilesPick [data-k="caf"]');
+          await p.waitForSelector('#tilesPick [data-k="caf"][aria-pressed="false"]');
+          await p.click('.sheet [data-act="close"] >> nth=0');
+          assert.equal(await p.locator('#quick .trk.q').count(), 3);
+          assert.doesNotMatch(await text(p, '#quick'), /Caffeine/);
+        }
+        await p.context().close();
+      }
+    },
+  );
+
+  await step('To do today folds to one line, stays as it was left, and opens again', async () => {
+    const p = await open();
+    await p.waitForSelector('#todo #todoFold[aria-expanded="true"]');
+    assert.ok(await p.locator('#todo .todo-r').count(), 'open to begin with');
+    await p.click('#todoFold');
+    await p.waitForSelector('#todo.min');
+    assert.equal(await p.locator('#todo .todo-r').count(), 0);
+    assert.match(await text(p, '#todo'), /^To do today \| (?:\d \| )?0 of \d+ done \| \d+ that tick themselves to do$/);
+    // another screen and back: still folded
+    await p.click('.tabs [data-tab="progress"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.waitForSelector('#todo.min');
+    await p.click('#todo .todo-min');
+    await p.waitForSelector('#todo #todoFold[aria-expanded="true"]');
+    assert.ok(await p.locator('#todo .todo-r').count());
+    await p.context().close();
   });
 
   await step('nothing is wider than the screen at 320 px', async () => {
