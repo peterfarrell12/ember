@@ -1975,8 +1975,9 @@ try {
       await clear(d);
       // the coach: the review leaves out what was not asked, shows the photo, and sends targets with the reply
       await a.reload();
-      await a.waitForSelector('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
-      await a.click('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])');
+      // the row's own button opens the most pressing thing, this week's check-in; older ones are listed under it
+      await a.waitForSelector('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
+      await a.click('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckReply", { timeout: 15000 });
       await a.waitForSelector(".rv-w .pht img", { timeout: 15000 }).catch(async (e) => {
         throw new Error(e.message.split("\n")[0] + " | the review read: " + (await text(a, ".sheet >> nth=-1")).slice(0, 1500));
