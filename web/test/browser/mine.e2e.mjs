@@ -312,21 +312,21 @@ try {
   );
 
   await step(
-    'habits are on the calendar: the plan week by week, and the month, each day opening its habits',
+    'habits are on the calendar: under the day, which opens them, and as a ring on the week and the month',
     async () => {
       await pg.click('.datenav [data-act="cal"]');
-      await pg.waitForSelector('#calBody .pwk');
-      const row = '#calBody .pr.hab:has(.pd.now)';
-      assert.equal(await pg.locator(row).count(), 1, "today's habits in the plan");
+      await pg.waitForSelector('#calBody .cs');
+      const row = '#calDayB .cs-grp:has-text("Habits") .ag';
+      assert.equal(await pg.locator(row).count(), 1, "today's habits under the day");
       assert.match(await text(pg, row), /Habits \| \d of \d done · Go to the gym 1 of 2 this week/);
-      await pg.click(row);
+      await pg.click(row + ' [data-act="hbDayOpen"]');
       await pg.waitForSelector('#hbDay');
       assert.match(await text(pg, '#hbDay'), /Walk after dinner \| Done[\s\S]*Go to the gym \| 1 of 2 this week/);
       await pg.click('.sheet:has(#hbDay) [data-act="close"]');
-      await pg.click('[data-seg="calMode"] [data-val="month"]');
-      await pg.waitForSelector('#calBody .calgrid');
-      assert.ok((await pg.locator('#calBody .cd .cm i.hab').count()) >= 1, 'a mark on days with habits');
-      assert.match(await text(pg, '#calBody section.card'), /Habits \| \d of \d done/);
+      assert.equal(await pg.locator('#calBody .cs-d.now[class*="r-"]').count(), 1, 'a ring on a day with habits');
+      await pg.click('#calBody .cs-t');
+      await pg.waitForSelector('#calBody .cs.open');
+      assert.ok((await pg.locator('#calBody .cs-d[class*="r-"]').count()) >= 2, 'rings across the month');
       await pg.click('.sheet:has(#calBody) [data-act="close"]');
     },
   );

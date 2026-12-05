@@ -46,6 +46,7 @@ export const MODULES = [
   'packages.js',
   'groups.js',
   'calplan.js',
+  'calview.js',
   'library.js',
   'mealplan.js',
   'ckweeks.js',

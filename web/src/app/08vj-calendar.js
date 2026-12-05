@@ -144,6 +144,7 @@ A.calWk = ({ n }) => {
   renderClient();
 };
 function calPage(c, D) {
+  if (calPhone()) calPhFix(c);
   const tk = today(),
     view = CV.calv || 'm',
     mon = /^\d{4}-\d\d$/.test(CV.mon) ? CV.mon : tk.slice(0, 7),
@@ -219,6 +220,24 @@ function calPage(c, D) {
   };
   const addBtns = k =>
     `${canEdit && k >= tk ? `<button class="btn sm" data-act="calAdd" data-date="${k}">${ic('plus')} Add to this day</button>` : ''}${D.live && c.link && !canEdit ? `<button class="btn sm ghost" data-act="coEv" data-date="${k >= tk ? k : ''}">${ic('plus')} Call or event</button>` : ''}${D.own ? `<button class="btn sm ghost" data-act="coLogSess">${ic('plus')} Session</button><button class="btn sm ghost" data-act="coWeigh">${ic('scale')} Weigh-in</button>` : ''}`;
+  const aheadHtml = () => {
+    const ahead = Array.from({ length: 21 }, (_, i) => addDays(tk, i))
+      .map(k => ({ k, items: calDay(c, D, k, ctx) }))
+      .filter(x => x.items.length);
+    return ahead.length
+      ? `<div class="cal-ag">${ahead
+          .map(
+            ({ k, items }) =>
+              `<div class="cal-ad"><div class="cal-an"><b>${k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : WDL[wdOf(k)]}</b><small class="muted">${pdate(k).getDate()} ${MONTHS[pdate(k).getMonth()].slice(0, 3)}</small></div><div class="grow" style="min-width:0">${items.map(it => itemRow(it, false)).join('')}</div></div>`,
+          )
+          .join('')}</div>`
+      : `<p class="empty">Nothing is planned for ${first} in the next three weeks. Their training days, calls and the day a check-in is due show here.</p>`;
+  };
+  const statTiles = `${stat(sessN + (plannedN ? '<small> of ' + plannedN + '</small>' : ''), plannedN ? 'Sessions, of those planned in ' + MONTHS[m] : 'Sessions in ' + MONTHS[m])}${foodN != null ? stat(foodN + '<small> of ' + inMonth.length + '</small>', 'Days of food logged') : ''}${wN != null ? stat(wN, 'Weigh-ins') : ''}${stat(D.cks.filter(x => dkey(new Date(x.created_at)).slice(0, 7) === mon).length, 'Check-ins and forms')}${(t => (t.set ? stat(t.done + '<small> of ' + t.set + '</small>', 'Done of what you set') : ''))(calTally(ctx.items, ctx.calr, mon + '-01', mon + '-31', tk))}`,
+    about = `${D.live ? `Drawn from what ${first} shares: sessions and weigh-ins they logged, days with food in the diary, and the calls you offered.` : c.kind === 'sample' ? `${first} is a sample client: the days here are invented. Planned sessions are spread across the week from their sample programme.` : `Sessions, weigh-ins and check-ins from your record of ${first}.`} A planned session is a day they train on: drag it to another day, or use Move, to change the days${D.live ? `, which ${first} is asked about first` : ''}.${D.live && D.rec.days && JSON.stringify(D.rec.days) !== JSON.stringify((D.plan || {}).days || []) ? ` You suggested ${esc(cgList(D.rec.days.map(n => CK_DAYS[n])))}; their calendar changes when they accept.` : ''}${canEdit ? ` What you add to a day goes straight onto ${c.kind === 'live' ? 'their calendar and their Today, and ticks itself off when they log it' : c.kind === 'sample' ? 'this sample calendar, kept on this device and sent to nobody' : 'your record of them'}.${coDesk() ? ' Drag one of your items to another day to move it; hold Ctrl or Option as you drop to copy it.' : ''}` : ''}`;
+  // on a phone: the week strip with the day under it (calPhHtml, below); the wide month is the computer's
+  if (calPhone())
+    return calPhHtml({ c, D, ctx, itemRow, aheadHtml, statTiles, about, mon, sessN, plannedN, foodN, wN, inMonth });
   let body;
   if (view === 'w') {
     const w0 = weekStart(sel),
@@ -230,17 +249,7 @@ function calPage(c, D) {
       )
       .join('')}</div>`;
   } else if (view === 'a') {
-    const ahead = Array.from({ length: 21 }, (_, i) => addDays(tk, i))
-      .map(k => ({ k, items: calDay(c, D, k, ctx) }))
-      .filter(x => x.items.length);
-    body = ahead.length
-      ? `<div class="cal-ag">${ahead
-          .map(
-            ({ k, items }) =>
-              `<div class="cal-ad"><div class="cal-an"><b>${k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : WDL[wdOf(k)]}</b><small class="muted">${pdate(k).getDate()} ${MONTHS[pdate(k).getMonth()].slice(0, 3)}</small></div><div class="grow" style="min-width:0">${items.map(it => itemRow(it, false)).join('')}</div></div>`,
-          )
-          .join('')}</div>`
-      : `<p class="empty">Nothing is planned for ${first} in the next three weeks. Their training days, calls and the day a check-in is due show here.</p>`;
+    body = aheadHtml();
   } else {
     const cells = keys
       .map(k => {
@@ -255,10 +264,267 @@ function calPage(c, D) {
     body = `<div class="cal-m"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>${legend}</div>
       <div class="stack cal-day" id="calDay"><div class="stack" style="gap:8px"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${(b => (b ? `<span class="row" style="gap:6px;flex-wrap:wrap">${b}</span>` : ''))(addBtns(sel))}</div>${dayFull(sel, false)}</div></div>`;
   }
-  return `<div class="stat4 cal-st wide" id="calStats">${stat(sessN + (plannedN ? '<small> of ' + plannedN + '</small>' : ''), plannedN ? 'Sessions, of those planned in ' + MONTHS[m] : 'Sessions in ' + MONTHS[m])}${foodN != null ? stat(foodN + '<small> of ' + inMonth.length + '</small>', 'Days of food logged') : ''}${wN != null ? stat(wN, 'Weigh-ins') : ''}${stat(D.cks.filter(x => dkey(new Date(x.created_at)).slice(0, 7) === mon).length, 'Check-ins and forms')}${(t => (t.set ? stat(t.done + '<small> of ' + t.set + '</small>', 'Done of what you set') : ''))(calTally(ctx.items, ctx.calr, mon + '-01', mon + '-31', tk))}</div>
+  return `<div class="stat4 cal-st wide" id="calStats">${statTiles}</div>
     <section class="card wide stack" id="cvCal">${head}${body}
-    <p class="tiny muted">${D.live ? `Drawn from what ${first} shares: sessions and weigh-ins they logged, days with food in the diary, and the calls you offered.` : c.kind === 'sample' ? `${first} is a sample client: the days here are invented. Planned sessions are spread across the week from their sample programme.` : `Sessions, weigh-ins and check-ins from your record of ${first}.`} A planned session is a day they train on: drag it to another day, or use Move, to change the days${D.live ? `, which ${first} is asked about first` : ''}.${D.live && D.rec.days && JSON.stringify(D.rec.days) !== JSON.stringify((D.plan || {}).days || []) ? ` You suggested ${esc(cgList(D.rec.days.map(n => CK_DAYS[n])))}; their calendar changes when they accept.` : ''}${canEdit ? ` What you add to a day goes straight onto ${c.kind === 'live' ? 'their calendar and their Today, and ticks itself off when they log it' : c.kind === 'sample' ? 'this sample calendar, kept on this device and sent to nobody' : 'your record of them'}.${coDesk() ? ' Drag one of your items to another day to move it; hold Ctrl or Option as you drop to copy it.' : ''}` : ''}</p></section>`;
+    <p class="tiny muted">${about}</p></section>`;
 }
+
+/* ================= the same calendar on a phone =================
+   A strip of the week to swipe, the chosen day in full under it and the month one pull away: the shape of a
+   person's own calendar (07ca-calstrip.js, calview.js), so a coach who uses both learns one. Week is seven short
+   rows, a day each; Coming up is as on a computer. An item, or a planned session, is moved by touch: Move, then
+   tap the day. Everything is read through calDay and calFacts, as the wide month is, so an area that is not
+   shared still leaves no mark. */
+const calPhone = () => !coDesk();
+function calPhFix(c) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(CV.sel || '')) CV.sel = today();
+  if (!CV.calo || !/^\d{4}-\d\d$/.test(CV.mon || '')) CV.mon = CV.sel.slice(0, 7);
+  if (CV.mv && CV.mv.cid !== c.id) CV.mv = null;
+}
+/* where the thing being moved can go */
+function calPhCan(c, D, k) {
+  const mv = CV.mv,
+    tk = today();
+  if (!mv) return false;
+  if (mv.plan) return k > tk && !calPlanDays(c, D).includes(wdOf(k));
+  return k >= tk;
+}
+function calPhHtml(o) {
+  const { c, D, ctx, itemRow, mon } = o,
+    tk = today(),
+    sel = CV.sel,
+    view = CV.calv || 'm',
+    open = !!CV.calo && view === 'm',
+    first = esc(D.first),
+    mark = k => {
+      const items = calDay(c, D, k, ctx),
+        f = calFacts(D, k),
+        ring = items
+          .filter(it => ['co', 'train', 'rehab', 'miss'].includes(it.kind))
+          .map(it => ({
+            done: !!it.done,
+            missed: it.kind === 'miss' || (it.kind === 'co' && (it.st === 'missed' || it.st === 'no')),
+          }))
+          .filter(x => k >= tk || x.done || x.missed);
+      return {
+        ...dayMark(ring, items.filter(it => !['co', 'train', 'rehab', 'miss'].includes(it.kind)).length),
+        food: f.food ? f.food.near : '',
+        cls: items.some(it => it.kind === 'cyc') ? (k > tk ? 'cye' : 'cyp') : '',
+        say: items.map(it => it.label).join(', '),
+      };
+    },
+    mv = CV.mv,
+    mvIt = mv && mv.id ? ctx.items.find(x => x.id === mv.id) : null,
+    can = mv ? moveTargets(open ? monthKeys(mon) : weekKeys(sel), k => calPhCan(c, D, k)) : null,
+    days = () =>
+      csDays({
+        sel,
+        open,
+        month: mon,
+        mark,
+        act: 'calPhSel',
+        can,
+        swipe: 'coStrip',
+        dir: CV.dir || 0,
+        tog: 'calPhTog',
+      });
+  /* the chosen day in full */
+  const dayHtml = () => {
+    const items = calDay(c, D, sel, ctx),
+      f = calFacts(D, sel),
+      diary = f.food && D.days[sel] && (D.days[sel].e || []).length ? `data-act="cvDay" data-d="${sel}"` : '',
+      figs = [
+        f.food
+          ? csFig(
+              `<u class="cs-f ${f.food.near}"></u>`,
+              `${fmt(f.food.k)} kcal${f.food.p ? ', ' + r0(f.food.p) + ' g protein' : ''}`,
+              diary,
+            )
+          : '',
+        f.sleep ? csFig(ic('moon'), sleepTxt(f.sleep)) : '',
+        f.steps ? csFig(ic('pulse'), fmt(f.steps) + ' steps') : '',
+        f.kg ? csFig(ic('scale'), f.kg + ' kg') : '',
+      ].filter(Boolean),
+      groups = groupDay(items, [
+        [D.me ? 'From your coach' : 'What you set', it => it.kind === 'co'],
+        ['Training', it => ['train', 'rehab', 'miss'].includes(it.kind)],
+        ['Check-ins and calls', it => it.kind === 'ck' || (it.kind === 'ev' && !['fork', 'flag'].includes(it.icon))],
+        ['Habits', it => it.kind === 'hab'],
+        ['Meal plan and package', it => it.kind === 'pkg' || it.icon === 'fork'],
+        ['Also on this day', () => true],
+      ]),
+      adds = [
+        ctx.canEdit && sel >= tk
+          ? ['calAdd', 'plus', 'Something for them to do', 'A workout, cardio, a body stat, photos, a form or a lesson']
+          : null,
+        D.live && c.link && !ctx.canEdit ? ['coEv', 'clock', 'A call or event', 'Offered to them first'] : null,
+        D.own && sel <= tk ? ['coLogSess', 'dumbbell', 'A session', 'One they did, for your record'] : null,
+        D.own && sel <= tk ? ['coWeigh', 'scale', 'A weigh-in', 'For your record of them'] : null,
+      ].filter(Boolean),
+      add = !adds.length
+        ? ''
+        : adds.length === 1
+          ? `<button class="btn sm" data-act="${adds[0][0]}" data-date="${sel}">${ic('plus')} Add</button>`
+          : `<button class="btn sm" data-act="calPhAdd" data-date="${sel}">${ic('plus')} Add</button>`;
+    CALPH_ADDS = adds;
+    return `<div class="cs-day cal-day ${CV.dir ? (CV.dir > 0 ? 'in-r' : 'in-l') : ''}" id="calDay" data-swipe="coDay"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${add}</div>
+      ${figs.length ? `<div class="cs-figs">${figs.join('')}</div>` : ''}
+      ${groups.map(g => `<div class="cs-grp"><h3>${g.name}</h3>${g.items.map(it => itemRow(it, false)).join('')}</div>`).join('') || `<p class="empty">Nothing ${sel > tk ? 'planned' : 'recorded'} for this day.</p>`}</div>`;
+  };
+  /* the week at a glance: a short row a day */
+  const weekHtml = () => {
+    const w0 = weekStart(sel),
+      has = ctx.canEdit && ctx.items.some(x => x.d >= w0 && x.d < addDays(w0, 7));
+    return `<div class="cal-wk2 ${CV.dir ? (CV.dir > 0 ? 'in-r' : 'in-l') : ''}" data-swipe="coStrip">${weekKeys(sel)
+      .map(k => {
+        const items = calDay(c, D, k, ctx),
+          f = calFacts(D, k),
+          facts = [
+            f.food ? fmt(f.food.k) + ' kcal' : '',
+            f.sleep ? sleepTxt(f.sleep) : '',
+            f.steps ? fmt(f.steps) + ' steps' : '',
+            f.kg ? f.kg + ' kg' : '',
+          ]
+            .filter(Boolean)
+            .join(', ');
+        return `<div class="cal-wr ${k === tk ? 'now' : ''}">${csTile(k, { sel: '', mark, act: 'calPhSel', can: null })}<button class="grow cal-wt" data-act="calPhSel" data-d="${k}"><b class="ell">${esc(dayBrief(items.map(it => it.label))) || `<span class="muted">${k > tk ? 'Nothing planned' : 'Nothing recorded'}</span>`}</b>${facts ? `<small class="ell">${facts}</small>` : ''}</button>${ic('chev-r')}</div>`;
+      })
+      .join(
+        '',
+      )}</div>${has ? `<button class="btn sm ghost" data-act="calCopyWk" data-w="${w0}" style="align-self:flex-start">${ic('copy')} Copy this week</button>` : ''}`;
+  };
+  const sums = [
+      o.plannedN ? `${o.sessN} of ${o.plannedN} sessions` : `${o.sessN} session${o.sessN === 1 ? '' : 's'}`,
+      o.foodN != null ? `food on ${o.foodN} of ${o.inMonth.length} days` : '',
+      o.wN != null ? `${o.wN} weigh-in${o.wN === 1 ? '' : 's'}` : '',
+    ].filter(Boolean),
+    short = D.live
+      ? `Drawn from what ${first} shares.`
+      : c.kind === 'sample'
+        ? `${first} is a sample client: these days are invented, kept on this device and sent to nobody.`
+        : `From your record of ${first}.`,
+    head =
+      view === 'a'
+        ? `<div class="cs-h"><h2 class="cs-t">Coming up</h2></div>`
+        : csHead({
+            title: view === 'w' ? 'Week of ' + wkDate(weekStart(sel)) : monthTitle(mon),
+            open,
+            tog: 'calPhTog',
+            nav: 'calPhNav',
+            today: 'calPhToday',
+            away: view === 'w' ? weekStart(sel) !== weekStart(tk) : sel !== tk || (open && mon !== tk.slice(0, 7)),
+          }),
+    out = `<section class="card wide stack cal-ph" id="cvCal">${segHtml(
+      'calV',
+      [
+        ['m', 'Day'],
+        ['w', 'Week'],
+        ['a', 'Coming up'],
+      ],
+      view,
+    )}${head}${
+      view === 'a'
+        ? o.aheadHtml()
+        : view === 'w'
+          ? weekHtml()
+          : `${days()}${mv ? csMoving(mv.plan ? `Tap the day the ${CK_DAYS[wdOf(mv.plan)]} session moves to. It changes the day of the week they train on.` : `Tap the day to ${mv.copy ? 'copy' : 'move'} ${mvIt ? mvIt.t : 'it'} to.`, 'calPhMoveX') : ''}${dayHtml()}`
+    }
+    <details class="cs-stats" id="calStats"><summary>${MONTHS[+mon.slice(5) - 1]}: ${sums.join(', ')}</summary><div class="stat4 cal-st">${o.statTiles}</div></details>
+    <p class="tiny muted" id="calAbout">${short}</p>
+    ${csKey({ food: 'in', done: 'All of it is done', miss: 'Something set was not done, or a training day went by with nothing logged', note: o.about })}</section>`;
+  CV.dir = 0;
+  return out;
+}
+let CALPH_ADDS = []; // what Add offers on the chosen day, when it is more than one thing
+A.calPhAdd = ({ date }) => {
+  openSheet(
+    `${sh('Add to ' + (date === today() ? 'today' : shortDate(date)))}<div class="sheet-b"><div class="cs-opts">${CALPH_ADDS.map(([act, icon, t, sub]) => `<button class="cs-opt" data-act="calPhAddDo" data-k="${act}" data-date="${date}"><span class="ag-i">${ic(icon)}</span><span class="grow"><b>${t}</b><small>${sub}</small></span>${ic('chev-r')}</button>`).join('')}</div></div>`,
+  );
+};
+A.calPhAddDo = ({ k, date }) => {
+  closeSheet();
+  if (!['calAdd', 'coEv', 'coLogSess', 'coWeigh'].includes(k)) return;
+  A[k]({ date });
+  // a session or a weigh-in for the record opens on today: put it on the day it was added from
+  const el = /** @type {HTMLInputElement} */ ($(k === 'coLogSess' ? '#clD' : k === 'coWeigh' ? '#cwD' : '#none'));
+  if (el && date <= today()) el.value = date;
+};
+A.calPhSel = async ({ d }) => {
+  const c = getClient(CC),
+    mv = CV.mv;
+  if (!c) return;
+  if (mv) {
+    if (!calPhCan(c, cvData(c), d))
+      return toast(
+        mv.plan
+          ? d <= today()
+            ? 'Move it to a day that has not happened yet.'
+            : `${c.name.split(' ')[0]} already trains on ${CK_DAYS[wdOf(d)]}s.`
+          : 'Move it to today or a day after.',
+      );
+    CV.mv = null;
+    if (mv.plan) {
+      CV.sel = d;
+      await A.calPlanMove({ from: mv.plan, to: d });
+    } else if (await calMoveTo(mv.id, d, mv.copy)) CV.sel = d;
+    else CV.mv = mv; // it could not go there (a form on that day already): still being moved
+    return renderClient();
+  }
+  CV.dir = d > CV.sel ? 1 : d < CV.sel ? -1 : 0;
+  CV.sel = d;
+  CV.mon = d.slice(0, 7);
+  CV.calo = false;
+  CV.calv = 'm';
+  renderClient();
+};
+A.calPhNav = ({ n }) => {
+  CV.dir = +n;
+  if (CV.calo && (CV.calv || 'm') === 'm') CV.mon = monthShift(CV.mon, +n);
+  else CV.sel = addDays(CV.sel || today(), 7 * +n);
+  renderClient();
+};
+A.calPhToday = () => {
+  CV.dir = today() > CV.sel ? 1 : -1;
+  CV.sel = today();
+  CV.calo = false;
+  renderClient();
+};
+A.calPhTog = () => {
+  CV.calo = (CV.calv || 'm') === 'm' ? !CV.calo : true;
+  CV.calv = 'm';
+  CV.mon = (CV.sel || today()).slice(0, 7);
+  CV.dir = 0;
+  renderClient();
+};
+/* Move, or Copy to another day, from an item's sheet: the strip lights the days it can go to */
+A.calPhMove = ({ id, copy, plan }) => {
+  const c = getClient(CC);
+  if (!c) return;
+  closeSheet();
+  CV.mv = plan ? { cid: c.id, plan } : { cid: c.id, id, copy: !!copy };
+  CV.calv = 'm';
+  CV.calo = false;
+  renderClient();
+  const el = $('#cvCal');
+  if (el) el.scrollIntoView({ block: 'start' });
+};
+A.calPhMoveX = () => {
+  CV.mv = null;
+  renderClient();
+};
+CS_SWIPE.coStrip = s => {
+  if (!$('#cvCal.cal-ph')) return;
+  if (s.x) return A.calPhNav({ n: s.x });
+  if ((CV.calv || 'm') === 'm' && s.y > 0 && !CV.calo) A.calPhTog();
+};
+CS_SWIPE.coDay = s => {
+  if (!$('#cvCal.cal-ph') || !s.x || CV.mv) return;
+  CV.dir = s.x;
+  CV.sel = addDays(CV.sel || today(), s.x);
+  CV.mon = CV.sel.slice(0, 7);
+  CV.calo = false;
+  renderClient();
+};
 
 /* ---------- moving a planned session to another day ----------
    A planned session stands for a day of the week the client trains on, so moving one changes those days. For a
@@ -299,6 +565,7 @@ A.calPlanMove = async ({ from, to, wd }) => {
 };
 /* without a mouse: the same move, from a list of the days they do not train on */
 A.calPlanAsk = ({ d }) => {
+  if (calPhone() && $('#cvCal.cal-ph')) return A.calPhMove({ plan: d }); // on a phone: tap the day it goes to
   const c = getClient(CC),
     days = calPlanDays(c, cvData(c));
   openSheet(
