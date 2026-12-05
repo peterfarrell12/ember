@@ -174,12 +174,18 @@ try {
     await pg.click('[data-act="calWk"][data-n="1"]');
     const before = await pg.locator('.cal-wd .cal-it.co').count();
     assert.ok(before >= 1);
+    /* what the week after already holds: the sample month does not reach every week, so the copy is judged by
+       what it adds there, not against the week it came from */
+    await pg.click('[data-act="calWk"][data-n="1"]');
+    const there = await pg.locator('.cal-wd .cal-it.co').count();
+    await pg.click('[data-act="calWk"][data-n="-1"]');
     await pg.click('[data-act="calCopyWk"]');
     await pg.fill('#caWk', '1');
     await pg.click('[data-act="calCopyGo"]');
     await pg.waitForSelector('.toast >> text=/Copied to the next week/');
     await pg.click('[data-act="calWk"][data-n="1"]');
-    assert.ok((await pg.locator('.cal-wd .cal-it.co').count()) >= before);
+    const after = await pg.locator('.cal-wd .cal-it.co').count();
+    assert.ok(after > there, 'the copy added to the week after');
     await shot(pg, 'cal-week');
     await pg.click('[data-act="calWk"][data-n="0"]');
     await pg.click('[data-seg="calV"] [data-val="m"]');
