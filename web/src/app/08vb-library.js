@@ -7,7 +7,7 @@
    The rules that hold: a client's app is given only the items sent to them or to everyone, and never reads the
    coach's tables. What comes back is opened and finished, nothing else. Tags are the coach's own and stay in
    the coach's documents (CO.libAud): the server only ever sees which clients an item went to. */
-const LIB = { items: null, sends: [], busy: false, ed: null, q: '' };
+const LIB = { items: null, sends: [], busy: false, ed: null, q: '', f: '' }; // f: the kind Guides and files is narrowed to
 const LIB_KINDS = {
   link: ['link', 'A link', 'A page, a video or a file that lives somewhere else'],
   guide: ['book', 'A guide', 'Written here, with headings and lists'],
@@ -20,10 +20,18 @@ const LIB_KINDS = {
   book: ['book', 'A recipe book', ''],
   menu: ['cal', 'A menu', ''],
 };
-const libOn = () => coachingOn() && Store.durable && !DEMO;
+/* (The browser tests, which run without an account, put a stand-in for the coach's items on window.__libStand,
+   { items, sends }, so the Library's shelves can be drawn full; it is read only on a device with no account.) */
+const libStand = () => (!Store.durable && /** @type {any} */ (window).__libStand) || null;
+const libOn = () => !!libStand() || (coachingOn() && Store.durable && !DEMO);
 /* the clients a coach can send to: people with their own account who accepted */
 const libClients = () => clientList().filter(c => c.kind === 'live' && c.link && !coArchived(c));
 async function libLoad(force) {
+  if (libStand()) {
+    LIB.items = LIB.items || libStand().items || [];
+    LIB.sends = libStand().sends || [];
+    return;
+  }
   if (!libOn() || LIB.busy || (LIB.items && !force)) return;
   LIB.busy = true;
   try {
@@ -52,7 +60,11 @@ async function libLoad(force) {
     LIB.items = LIB.items || [];
   }
   LIB.busy = false;
-  if (isCoach() && ['vault', 'casts', 'recipes', 'pkgs', 'library', 'learn'].includes(S.tab) && !sheets.length)
+  if (
+    isCoach() &&
+    ['vault', 'casts', 'recipes', 'pkgs', 'library', 'learn', 'ltrain'].includes(S.tab) &&
+    !sheets.length
+  )
     render();
   else if (isCoach() && $('#ccBody')) renderClient(); // a client's page shows their packages once the library is in
 }
@@ -117,7 +129,7 @@ let AUD = null;
 function audPick(cur, onDone, opts = {}) {
   AUD = { aud: clone(cur || { all: true, tags: [], ids: [] }), onDone, opts };
   openSheet(
-    `${sh('Who gets it')}<div class="sheet-b" id="audBody"></div><div class="sheet-f"><button class="btn" data-act="audDone">Done</button></div>`,
+    `${sh(opts.title || 'Who gets it')}<div class="sheet-b">${opts.sub ? `<p class="small"><b>${esc(opts.sub)}</b></p>` : ''}<div class="stack" id="audBody"></div></div><div class="sheet-f"><button class="btn" data-act="audDone" id="audGo">${opts.title || 'Done'}</button></div>`,
   );
   audDraw();
 }
@@ -225,20 +237,35 @@ const libSub = it =>
             : (it.body || {}).note || ((it.body || {}).url || '').replace(/^https?:\/\//, '').split('/')[0] || 'A note';
 
 /* ---------- the coach: the vault page ---------- */
-const libHead = (title, sub, right) =>
-  coDesk()
-    ? cdHead(title, sub, right)
-    : `<button class="link" data-act="tab" data-tab="library" style="align-self:flex-start">${ic('chev-l')} Library</button><div class="between"><h2 class="sec-h" style="font-size:22px">${title}</h2></div>${sub ? `<p class="small muted" style="margin-top:-8px">${sub}</p>` : ''}<div class="row" style="gap:8px;flex-wrap:wrap">${right}</div>`;
+/* the heading of a shelf kept with the account: the same as every other shelf's (lbHead in 08vn-library.js) */
+const libHead = (title, sub, right) => lbHead(title, sub, right);
+/* Guides and files: everything a coach keeps for clients that is not a recipe, a meal plan or a package. A file
+   uploaded from Recipes is here too. One line of chips narrows it to a kind. */
+const LIB_F = [
+  ['', 'All'],
+  ['guide', 'Guides'],
+  ['link', 'Links'],
+  ['list', 'Checklists'],
+  ['file', 'Files'],
+  ['video', 'Videos'],
+];
 function libVaultPage() {
+  const title = 'Guides and files';
   if (!libOn())
-    return `${libHead('Vault', '', '')}<p class="empty">The vault works between real accounts: sign in, and invite a client.</p>`;
+    return `${libHead(title, '', '')}<p class="empty">Guides, links, checklists and files are kept with your account and go to clients who have their own. Sign in and invite a client, and this is where you keep them.</p>`;
   if (LIB.items === null) {
     libLoad();
-    return `${libHead('Vault', '', '')}<div class="busy"><div class="spinner"></div>Opening your vault</div>`;
+    return `${libHead(title, '', '')}<div class="busy"><div class="spinner"></div>Opening your guides and files</div>`;
   }
   const q = LIB.q.trim().toLowerCase(),
-    vault = LIB.items.filter(it => !isFood(it) && !isExVideo(it) && !isPkg(it)), // recipes, books and menus and packages have pages of their own, and a video sits with its exercise
-    items = vault.filter(it => !q || (it.title + ' ' + it.folder + ' ' + libSub(it)).toLowerCase().includes(q)),
+    vault = LIB.items.filter(lbIsDoc), // recipes, books, meal plans and packages have shelves of their own, and a video of an exercise sits with its exercise
+    kinds = LIB_F.filter(([k]) => !k || vault.some(it => it.kind === k));
+  if (!kinds.some(([k]) => k === LIB.f)) LIB.f = '';
+  const items = vault.filter(
+      it =>
+        (!LIB.f || it.kind === LIB.f) &&
+        (!q || (it.title + ' ' + it.folder + ' ' + libSub(it)).toLowerCase().includes(q)),
+    ),
     folders = [];
   for (const it of items) {
     let g = folders.find(x => x.f === it.folder);
@@ -248,28 +275,32 @@ function libVaultPage() {
   const card = it => {
     const reach = libReach(it),
       opened = reach.filter(c => (libSend(it, c) || {}).opened_at).length;
-    return `<button class="lib-i" data-act="libEdit" data-id="${it.id}"><span class="av sm">${ic(LIB_KINDS[it.kind][0])}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="small muted ell" style="display:block">${esc(libSub(it))}</span></span><span class="lib-m">${it.pinned ? '<span class="pill gold">Start here</span>' : ''}<span class="pill ${reach.length ? '' : 'bad'}">${it.to_all ? 'Everyone' : reach.length ? reach.length + ' client' + (reach.length === 1 ? '' : 's') : 'Not sent'}</span>${reach.length ? `<span class="tiny muted tn">Opened by ${opened} of ${reach.length}</span>` : ''}</span></button>`;
+    return `<div class="lib-i lbx-li"><button class="lbx-lb" data-act="libEdit" data-id="${it.id}"><span class="av sm">${ic(LIB_KINDS[it.kind][0])}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="small muted ell" style="display:block">${esc(libSub(it))}</span></span><span class="lib-m">${it.pinned ? '<span class="pill gold">Start here</span>' : ''}${lbWho({ n: reach.length, all: it.to_all })}${reach.length ? `<span class="tiny muted tn">Opened by ${opened} of ${reach.length}</span>` : ''}</span></button>${coDesk() ? `<button class="btn sm ghost lbx-as" data-act="lbAssign" data-id="i:${it.id}">Assign</button>` : ''}</div>`;
   };
   return `${libHead(
-    'Vault',
+    title,
     vault.length
       ? vault.length + ' item' + (vault.length === 1 ? '' : 's') + ' for your clients'
-      : 'Guides, links, checklists and files for your clients',
-    `<button class="btn sm ghost" data-act="coVault">Edit links as a list</button><button class="btn sm ember" data-act="libNew">${ic('plus')} New</button>`,
+      : 'Guides, links, checklists, files and videos for your clients',
+    `${vault.length > 6 ? `<input class="inp lb-q" id="libQ" type="search" placeholder="Search guides and files" autocomplete="off" data-on="libQ" value="${esc(LIB.q)}" aria-label="Search guides and files">` : ''}<button class="btn sm ember" data-act="libNew">${ic('plus')} New</button>`,
   )}
-    ${vault.length > 6 ? `<div class="searchbar">${ic('search')}<input id="libQ" type="text" placeholder="Search your vault" autocomplete="off" data-on="libQ" value="${esc(LIB.q)}"></div>` : ''}
+    ${kinds.length > 2 ? `<div class="chips lbx-chips" id="libF">${kinds.map(([k, l]) => `<button class="chip-b" data-act="libF" data-k="${k}" aria-pressed="${LIB.f === k}">${l}</button>`).join('')}</div>` : ''}
     <div id="libList">${
       folders.length
         ? folders
             .map(
               g =>
-                `<div class="grp">${esc(g.f || (folders.length > 1 ? 'No folder' : 'Everything'))}${COURSE_RE.test(g.f) ? ` <span class="pill">Course: done in order</span> <button class="link" data-act="pkgFromCourse" data-f="${esc(g.f)}">Turn into a package</button>` : ''}</div><section class="card lib-l">${g.list.map(card).join('')}</section>`,
+                `${g.f || folders.length > 1 ? `<div class="grp">${esc(g.f || 'No folder')}${COURSE_RE.test(g.f) ? ` <span class="pill">Course: done in order</span> <button class="link" data-act="pkgFromCourse" data-f="${esc(g.f)}">Turn into a package</button>` : ''}</div>` : ''}<section class="card lib-l">${g.list.map(card).join('')}</section>`,
             )
             .join('')
-        : `<p class="empty">${q ? 'Nothing matches that.' : 'Nothing here yet. Add a link to something you already have, or write a guide here.'}</p>`
+        : `<p class="empty">${q || LIB.f ? 'Nothing matches that.' : 'Nothing here yet. Add a link to something you already have, write a guide here, or upload a file.'}</p>`
     }</div>
-    <p class="tiny muted">A client sees only what was sent to them or to everyone. You are told whether each one opened it, and nothing else about what they did.</p>`;
+    <p class="tiny muted">A client sees only what was assigned to them or to everyone. You are told whether each one opened it, and nothing else about what they did. <button class="link" data-act="coVault">Edit links as a list</button></p>`;
 }
+A.libF = ({ k }) => {
+  LIB.f = k || '';
+  render();
+};
 I.libQ = el => {
   LIB.q = el.value;
   const at = el.selectionStart;
@@ -283,7 +314,7 @@ I.libQ = el => {
 A.libNew = ({ kind } = {}) => {
   if (!kind)
     return openSheet(
-      `${sh('Add to your vault')}<div class="sheet-b">${Object.entries(LIB_KINDS)
+      `${sh('Add a guide, a link or a file')}<div class="sheet-b">${Object.entries(LIB_KINDS)
         .filter(([, v]) => v[2])
         .map(
           ([k, [icon, name, sub]]) =>
@@ -340,7 +371,7 @@ function libEditor(it) {
                       return `<div class="between small" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="pill ${s.done_at ? 'good' : s.opened_at ? '' : 'gold'}">${s.done_at ? 'Finished' : s.opened_at ? 'Opened' : 'Not opened yet'}</span>${s.opened_at ? '' : `<button class="link" data-act="libNudge" data-id="${it.id}" data-c="${c.id}">Nudge</button>`}</span></div>`;
                     })
                     .join('')
-                : `<p class="small muted">It has not been sent to anyone yet.</p>`
+                : `<p class="small muted">It has not been assigned to anyone yet.</p>`
             }</div>`
           : ''
       }</div>
@@ -440,7 +471,7 @@ A.libSave = async () => {
     toast(
       n
         ? `Saved. ${n} client${n === 1 ? ' has' : 's have'} it in their library.`
-        : 'Saved. It has not been sent to anyone yet.',
+        : 'Saved. It has not been assigned to anyone yet.',
       'good',
     );
   } catch (e) {

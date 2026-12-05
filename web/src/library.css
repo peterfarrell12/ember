@@ -1,0 +1,256 @@
+/* The Library as one page (08vs-shelves.js): the list of shelves beside a shelf on a computer, the one row every
+   kind of thing is drawn with, and the phone's list of shelves. */
+.lbx {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.lbx-side {
+  position: sticky;
+  top: 0;
+}
+.lbx-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lbx-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lbx-g {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 14px 10px 4px;
+}
+.lbx-s {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+.lbx-s:hover {
+  background: var(--surface-2);
+}
+.lbx-s[aria-current='page'] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.lbx-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.lbx-n svg {
+  width: 14px;
+  height: 14px;
+}
+/* one line of chips above a list: it scrolls sideways on a phone, so the first row is always on the first screen */
+.lbx-chips,
+.lbx-views {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
+}
+.lbx-chips::-webkit-scrollbar,
+.lbx-views::-webkit-scrollbar {
+  display: none;
+}
+.lbx-chips .chip-b,
+.lbx-views .chip-b {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  flex: none;
+  white-space: nowrap;
+}
+.lbx-chips .chip-b[aria-pressed='true'],
+.lbx-views .chip-b[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+/* the one row */
+.lbx-k {
+  display: inline-block;
+  margin: 3px 6px 0 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lbx-k.em {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.pill.none {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.lbx-tab td {
+  vertical-align: middle;
+}
+.lbx-tab tbody tr {
+  cursor: pointer;
+}
+.lbx-tab td:first-child {
+  max-width: 320px;
+}
+.lbx-in {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 46ch;
+}
+.lbx-as {
+  width: auto;
+  flex: none;
+}
+.lbx-list {
+  padding: 0;
+  overflow: hidden;
+}
+.lbx-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.lbx-row:first-child {
+  border-top: 0;
+}
+.lbx-rb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+.lbx-rb b {
+  display: block;
+}
+.lbx-rs {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lbx-rw {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.lbx-sh {
+  justify-content: space-between;
+  font-size: 15px;
+}
+/* Guides and files: the row and its Assign button side by side */
+.lbx-li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+}
+.lbx-li .lbx-lb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.lb-use,
+.lb-side {
+  max-width: 560px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .lbx {
+    grid-template-columns: 176px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+.lbx-ph .sec-h {
+  font-size: 24px;
+  margin: 0;
+}
+.lbx-ph .btn {
+  width: auto;
+}
+.pg-lb .kt-filt .inp {
+  height: 36px;
+  font-size: 13px;
+  padding: 0 10px;
+  width: auto;
+}
+.lbx-ph + .lb-q {
+  width: 100%;
+}
+.lb-gc {
+  width: 100%;
+}
+
+/* the client's side: one list from the coach */
+#fromCo,
+#fromCo > div[id] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#fromCo {
+  margin-top: 8px;
+}
+.fc-h {
+  font-size: 17px;
+}
+th:has(> .sr) {
+  position: relative;
+}
+/* beside the list of shelves the recipes table gives up its narrowest-interest columns before it scrolls */
+@media (max-width: 1500px) {
+  .lbx-main #ktTable th:nth-child(6),
+  .lbx-main #ktTable td:nth-child(6) {
+    display: none;
+  }
+}
+@media (max-width: 1340px) {
+  .lbx-main #ktTable th:nth-child(4),
+  .lbx-main #ktTable td:nth-child(4),
+  .lbx-main #ktTable th:nth-child(5),
+  .lbx-main #ktTable td:nth-child(5) {
+    display: none;
+  }
+}
