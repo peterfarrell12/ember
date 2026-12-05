@@ -241,7 +241,7 @@ function pkgViewPage(id) {
           return `<tr><td><button class="link" data-act="coClient" data-id="${c.id}">${esc(c.name)}</button>${r.mods && ((r.mods.skip || []).length || Object.keys(r.mods.at || {}).length) ? '<small class="muted" style="display:block">Their own copy</small>' : ''}</td><td class="tn small">${esc(pkgWhere(r, p))}</td><td><div class="bar ${pc === 100 ? 'good' : ''}" style="min-width:70px"><i style="width:${pc}%"></i></div><small class="tn muted">${p.done} of ${p.of}</small></td><td>${p.paused ? '<span class="pill">Paused</span>' : p.late ? `<span class="pill ${p.behind ? 'gold' : ''}">${p.late}</span>` : '<span class="muted small">None</span>'}</td><td><button class="link" data-act="pkgClientMenu" data-id="${id}" data-c="${c.id}">Change</button></td></tr>`;
         })
         .join('')}</tbody></table></div>`
-    : `<p class="small muted">Nobody is on it yet. Start it for one client or several, each from a day of your choosing.</p>`;
+    : `<p class="small muted">Nobody is on it yet. Assign it to one client or several, each from a day of your choosing.</p>`;
   const most = Math.max(1, ...funnel.map(x => x.reached));
   const steps = funnel.length
     ? `<div class="pk-fun">${funnel
@@ -253,10 +253,10 @@ function pkgViewPage(id) {
           '',
         )}</div><div class="row tiny muted pk-lg"><span><u class="d"></u>Done</span><span><u class="r"></u>Reached the day, not done</span></div>`
     : '<p class="small muted">No steps yet.</p>';
-  return `<div class="stack pk-view"><button class="link" data-act="pkgView" data-id="" style="align-self:flex-start">${ic('chev-l')} All packages</button>
+  return `<div class="stack pk-view"><button class="link" data-act="pkgView" data-id="" style="align-self:flex-start">${ic('chev-l')} Library / Packages</button>
     ${pkgCoverHtml(b, it.title, { cls: 'hero', inner: `<span class="pk-cv-s">${esc(pkgSummary(b))}</span>` })}
     ${b.about ? `<p>${esc(b.about)}</p>` : ''}
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" style="width:auto" data-act="pkgStartFor" data-id="${id}">${ic('plus')} Start it for clients</button><button class="btn sm ghost" style="width:auto" data-act="pkgEdit" data-id="${id}">${ic('pen')} Edit</button><button class="btn sm ghost" style="width:auto" data-act="pkgDup" data-id="${id}">${ic('copy')} Duplicate</button>${behind.length ? `<button class="btn sm ghost" style="width:auto" data-act="pkgNudgeAll" data-id="${id}">${ic('chat')} Message the ${behind.length} behind</button>` : ''}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" style="width:auto" data-act="pkgDup" data-id="${id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" style="width:auto" data-act="pkgEdit" data-id="${id}">${ic('pen')} Edit</button><button class="btn sm ember" style="width:auto" data-act="pkgStartFor" data-id="${id}">${ic('users')} Assign</button>${behind.length ? `<button class="btn sm ghost" style="width:auto" data-act="pkgNudgeAll" data-id="${id}">${ic('chat')} Message the ${behind.length} behind</button>` : ''}</div>
     <div class="pk-view-g">
       <section class="card stack"><div class="between"><h2>Who is on it</h2><span class="muted small">${people.length ? pkgPlural(people.length, 'client') + (behind.length ? ', ' + behind.length + ' behind' : '') : ''}</span></div>${table}</section>
       <section class="card stack"><div class="between"><h2>Each step</h2><span class="muted small">How many reached it, and did it</span></div>${steps}</section>
@@ -882,7 +882,7 @@ A.pkgSave = async () => {
     if (S.tab === 'pkgs') render();
     else A.tab({ tab: 'pkgs' });
     if (!ed.id) {
-      toast('Saved. Now start it for a client.', 'good', { label: 'Start it', act: 'pkgStartFor', data: { id } });
+      toast('Saved. Now assign it to a client.', 'good', { label: 'Assign', act: 'pkgStartFor', data: { id } });
       PKG.last = id;
     } else toast(links.length ? 'Saved. Everyone on it sees the change from now on.' : 'Saved.', 'good');
   } catch (e) {
@@ -928,7 +928,7 @@ function pkgWhoCard(id) {
   const it = pkgList().find(x => x.id === id);
   if (!it) return '';
   const rows = pkgPeople(id);
-  return `<div class="card stack" style="gap:2px" id="pkWho"><div class="between"><b>Who is on it</b><button class="link" data-act="pkgStartFor" data-id="${id}">Start it for someone</button></div>${
+  return `<div class="card stack" style="gap:2px" id="pkWho"><div class="between"><b>Who is on it</b><button class="link" data-act="pkgStartFor" data-id="${id}">Assign it to someone</button></div>${
     rows.length
       ? rows
           .map(

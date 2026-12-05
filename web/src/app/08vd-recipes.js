@@ -246,22 +246,26 @@ function ktCard(it, act, live) {
 function ktReach(it) {
   const reach = libReach(it),
     done = reach.filter(c => (libSend(it, c) || {}).done_at).length;
-  return `<span class="pill ${reach.length ? '' : 'gold'}">${it.to_all ? 'Everyone' : reach.length ? ktPlural(reach.length, 'client') : 'Not sent'}</span>${done && it.kind === 'recipe' ? `<span class="pill good">${done} logged it</span>` : ''}`;
+  return `${lbWho({ n: reach.length, all: it.to_all })}${done && it.kind === 'recipe' ? `<span class="pill good">${done} logged it</span>` : ''}`;
 }
 
 /* ---------- the coach: the page ---------- */
-SEG.ktTab = v => {
-  KT.tab = v;
-  KT.tag = '';
-  render();
+/* one shelf of the Library at a time: Recipes, Meal plans or Recipe books (KT.tab). A file uploaded from here is
+   listed under Guides and files with the rest. */
+const KT_SHELF = {
+  recipe: ['Recipes', 'recipe', 'What a serving comes to, and who has each one'],
+  menu: ['Meal plans', 'meal plan', 'One to four weeks of meals, started for a client from a date'],
+  book: ['Recipe books', 'book', 'A named set of your recipes: whoever gets the book gets what is in it'],
 };
 function ktPage() {
-  const head = (sub, right) => libHead('Recipes and meal plans', sub, right);
+  if (!KT_SHELF[KT.tab]) KT.tab = 'recipe';
+  const [title, one, about] = KT_SHELF[KT.tab],
+    head = (sub, right) => libHead(title, sub, right);
   if (!libOn())
-    return `${head('', '')}<p class="empty">Recipes, books, meal plans and files are kept with your account and sent to clients who have their own. Sign in and invite a client, and this is where you build them.</p>`;
+    return `${head('', '')}<p class="empty">Recipes, books and meal plans are kept with your account and go to clients who have their own. Sign in and invite a client, and this is where you build them.</p>`;
   if (LIB.items === null) {
     libLoad();
-    return `${head('', '')}<div class="busy"><div class="spinner"></div>Opening your recipes</div>`;
+    return `${head('', '')}<div class="busy"><div class="spinner"></div>Opening your ${title.toLowerCase()}</div>`;
   }
   ktMoveOld();
   const open = KT.open && LIB.items.find(x => x.id === KT.open && x.kind === 'recipe');
@@ -282,31 +286,23 @@ function ktPage() {
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${s}</small></span></button>`,
     empty = {
       recipe: `<div class="two">${start('ktNew', 'edit', 'Write a recipe', 'Ingredients, method, what a serving comes to', 'data-kind="recipe"')}${start('ktLink', 'link', 'From a link', 'Ember reads the ingredients from the page')}</div><div class="two">${start('ktMine', 'book', 'From your own recipe book', ktPlural(Object.keys(S.recipes).length, 'recipe') + ' under My view')}${start('ktUpload', 'upload', 'Upload a recipe book', 'A PDF or a picture, up to 25 MB')}</div>`,
-      book: `<p class="empty">A book is a set of your recipes with a name: "High-protein breakfasts", "Lunches for work". Send the book and the recipes in it go with it.</p><button class="btn" data-act="ktNew" data-kind="book">${ic('plus')} Start a book</button>`,
+      book: `<p class="empty">A book is a set of your recipes with a name: "High-protein breakfasts", "Lunches for work". Assign the book and the recipes in it go with it.</p><button class="btn" data-act="ktNew" data-kind="book">${ic('plus')} Start a book</button>`,
       menu: `<p class="empty">A meal plan is one to four weeks of meals, built from your recipes or typed in, with each day added up against a target. Start a client on it from a date, and see how they get on.</p><div class="two">${start('ktNew', 'cal', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${start('ktNew', 'cal', 'A day of eating', 'One day that goes round', 'data-kind="menu" data-days="1"')}</div>`,
-      file: `<p class="empty">Upload what you already have: a recipe book, a meal guide, a shopping list. PDFs and pictures, up to 25 MB each. Only the clients you send a file to can open it.</p><button class="btn" data-act="ktUpload">${ic('upload')} Upload a file</button>`,
-    };
+    },
+    make =
+      KT.tab === 'recipe'
+        ? `<button class="btn sm ghost" data-act="ktUpload" data-area="food">${ic('upload')} Upload</button><button class="btn sm ember" data-act="ktNew">${ic('plus')} New recipe</button>`
+        : KT.tab === 'menu'
+          ? `<button class="btn sm ember" data-act="ktNew" data-kind="menu" data-days="7">${ic('plus')} New meal plan</button>`
+          : `<button class="btn sm ember" data-act="ktNew" data-kind="book">${ic('plus')} New book</button>`;
   return `${head(
-    all.length
-      ? [
-          ktPlural(of('recipe').length, 'recipe'),
-          ktPlural(of('book').length, 'book'),
-          ktPlural(of('menu').length, 'meal plan'),
-          ktPlural(of('file').length, 'file'),
-        ].join(', ')
-      : 'Recipes, recipe books, meal plans and files for your clients',
-    `<button class="btn sm ghost" data-act="ktUpload">${ic('upload')} Upload</button><button class="btn sm ember" data-act="ktNew">${ic('plus')} New</button>`,
+    mine.length ? ktPlural(mine.length, one) : about,
+    `${mine.length > 6 ? `<input class="inp lb-q" id="ktQ" type="search" placeholder="Search ${title.toLowerCase()}" autocomplete="off" data-on="ktQ" value="${esc(KT.q)}" aria-label="Search ${title.toLowerCase()}">` : ''}${make}`,
   )}
-    ${segHtml(
-      'ktTab',
-      KT_TABS.map(([k, l]) => [k, l + (of(k).length ? ' · ' + of(k).length : '')]),
-      KT.tab,
-    )}
-    ${mine.length > 6 ? `<div class="searchbar">${ic('search')}<input id="ktQ" type="text" placeholder="Search" autocomplete="off" data-on="ktQ" value="${esc(KT.q)}"></div>` : ''}
-    ${tags.length ? `<div class="chips">${tags.map(t => `<button class="chip-b" data-act="ktTagF" data-t="${esc(t)}" aria-pressed="${KT.tag === t}">${esc(t)}</button>`).join('')}</div>` : ''}
+    ${tags.length ? `<div class="chips lbx-chips">${tags.map(t => `<button class="chip-b" data-act="ktTagF" data-t="${esc(t)}" aria-pressed="${KT.tag === t}">${esc(t)}</button>`).join('')}</div>` : ''}
     ${KT.tab === 'recipe' && mine.length > 3 ? ktFilters() : ''}
-    <div id="ktList">${mine.length ? (list.length ? (KT.tab === 'recipe' ? ktRecipeList(list) : KT.tab === 'menu' ? mpList(list) : `<div class="kt-grid">${list.map(it => ktCard(it, 'ktEdit')).join('')}</div>`) : '<p class="empty">Nothing matches that.</p>') : empty[KT.tab]}</div>
-    <p class="tiny muted">A client sees only what was sent to them or to everyone. You are told whether each one opened it, and for a recipe whether they logged a serving, and nothing else about what they did.</p>`;
+    <div id="ktList">${mine.length ? (list.length ? (KT.tab === 'recipe' ? ktRecipeList(list) : KT.tab === 'menu' ? mpList(list) : lbRowsHtml(list.map(lbRowItem), { kind: false, id: 'ktBooks' })) : '<p class="empty">Nothing matches that.</p>') : empty[KT.tab]}</div>
+    <p class="tiny muted">A client sees only what was assigned to them or to everyone. You are told whether each one opened it, and for a recipe whether they logged a serving, and nothing else about what they did.</p>`;
 }
 /* ---------- the coach: recipes as a list to work from, and a recipe as a page ---------- */
 const KT_FK = [
@@ -353,7 +349,7 @@ const KT_COLS = [
   ['c', 'Carbs'],
   ['f', 'Fat'],
   ['mins', 'Minutes'],
-  ['sent', 'Sent to'],
+  ['sent', 'Who has it'],
   ['done', 'Logged it'],
 ];
 function ktSorted(list) {
@@ -382,7 +378,6 @@ A.ktSort = ({ k }) => {
   else Object.assign(KT, { s: k, up: k === 'name' });
   render();
 };
-const ktSentWords1 = n => (n.all ? 'Everyone' : n.n ? ktPlural(n.n, 'client') : 'Not sent');
 /* a table on a computer, where a coach compares one recipe with another; rows on a phone */
 function ktRecipeList(list) {
   const rows = ktSorted(list),
@@ -399,22 +394,23 @@ function ktRecipeList(list) {
     return `<div class="list kt-rows" id="ktRows">${rows
       .map(it => {
         const n = ktCounts(it);
-        return `<button class="kt-row" data-act="ktOpen" data-id="${it.id}">${thumb(it)}<span class="kt-rc"><b>${esc(it.title)}</b><span class="small muted">${esc(ktSub(it))}</span><span class="row" style="gap:4px;flex-wrap:wrap">${tags(it)}<span class="pill ${n.all || n.n ? '' : 'gold'}">${ktSentWords1(n)}</span>${n.done ? `<span class="pill good">${n.done} logged it</span>` : ''}</span></span>${ic('chev-r')}</button>`;
+        return `<button class="kt-row" data-act="ktOpen" data-id="${it.id}">${thumb(it)}<span class="kt-rc"><b>${esc(it.title)}</b><span class="small muted">${esc(ktSub(it))}</span><span class="row" style="gap:4px;flex-wrap:wrap">${tags(it)}${lbWho(n)}${n.done ? `<span class="pill good">${n.done} logged it</span>` : ''}</span></span>${ic('chev-r')}</button>`;
       })
       .join('')}</div>`;
   const th = ([k, l]) =>
     `<th class="${k === 'name' ? '' : 'num'}" aria-sort="${KT.s === k ? (KT.up ? 'ascending' : 'descending') : 'none'}"><button class="th-b" data-act="ktSort" data-k="${k}">${l}${KT.s === k ? `<span aria-hidden="true">${KT.up ? ' ↑' : ' ↓'}</span>` : ''}</button></th>`;
-  return `<section class="card ctab-w"><table class="ctab kt-tab" id="ktTable"><thead><tr>${KT_COLS.map(th).join('')}</tr></thead><tbody>${rows
+  return `<section class="card ctab-w"><table class="ctab kt-tab" id="ktTable"><thead><tr>${KT_COLS.map(th).join('')}<th><span class="sr">Assign</span></th></tr></thead><tbody>${rows
     .map(it => {
       const per = ktPer(it.body || {}),
         n = ktCounts(it),
         g = v => (per ? r0(v) + ' g' : '');
-      return `<tr data-act="ktOpen" data-id="${it.id}" tabindex="0"><td><span class="row" style="gap:10px;align-items:center">${thumb(it)}<span style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="row" style="gap:4px;flex-wrap:wrap">${tags(it)}</span></span></span></td><td class="num tn">${per ? fmt(per.k) : '<span class="muted">No figures</span>'}</td><td class="num tn">${g(per && per.p)}</td><td class="num tn">${g(per && per.c)}</td><td class="num tn">${g(per && per.f)}</td><td class="num tn">${(it.body || {}).mins || ''}</td><td class="num"><span class="pill ${n.all || n.n ? '' : 'gold'}">${ktSentWords1(n)}</span></td><td class="num tn">${n.done || ''}</td></tr>`;
+      return `<tr data-act="ktOpen" data-id="${it.id}" tabindex="0"><td><span class="row" style="gap:10px;align-items:center">${thumb(it)}<span style="min-width:0"><b class="ell" style="display:block">${esc(it.title)}</b><span class="row" style="gap:4px;flex-wrap:wrap">${tags(it)}</span></span></span></td><td class="num tn">${per ? fmt(per.k) : '<span class="muted">No figures</span>'}</td><td class="num tn">${g(per && per.p)}</td><td class="num tn">${g(per && per.c)}</td><td class="num tn">${g(per && per.f)}</td><td class="num tn">${(it.body || {}).mins || ''}</td><td class="num">${lbWho(n)}</td><td class="num tn">${n.done || ''}</td><td class="num"><button class="btn sm ghost lbx-as" data-act="lbAssign" data-id="i:${it.id}">Assign</button></td></tr>`;
     })
     .join('')}</tbody></table></section>`;
 }
 A.ktOpen = ({ id }) => {
   KT.open = id;
+  LB.pv = 'in';
   render();
   const m = $('#main');
   if (m) m.scrollTop = 0;
@@ -429,36 +425,33 @@ A.ktBack = () => {
 function ktRecipePage(it) {
   const reach = libReach(it),
     n = ktCounts(it),
-    acts = `<button class="btn sm ghost" data-act="ktDup" data-id="${it.id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" data-act="ktToPlan" data-id="${it.id}">${ic('cal')} Add to a meal plan</button><button class="btn sm ghost" data-act="ktSendIt" data-id="${it.id}">${ic('send')} Send</button><button class="btn sm ember" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Change</button>`;
-  return `<button class="link" data-act="ktBack" style="align-self:flex-start" id="ktBack">${ic('chev-l')} Recipes</button>
+    who = LB.pv === 'who',
+    acts = `<button class="btn sm ghost" data-act="ktDup" data-id="${it.id}">${ic('copy')} Duplicate</button><button class="btn sm ghost" data-act="ktToPlan" data-id="${it.id}">${ic('cal')} Add to a meal plan</button><button class="btn sm ghost" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Edit</button><button class="btn sm ember" data-act="ktSendIt" data-id="${it.id}">${ic('users')} Assign</button>`;
+  return `<button class="link" data-act="ktBack" style="align-self:flex-start" id="ktBack">${ic('chev-l')} Library / Recipes</button>
     ${coDesk() ? cdHead(esc(it.title), esc(ktSub(it)), acts) : `<h2 class="sec-h" style="font-size:22px">${esc(it.title)}</h2><div class="row" style="gap:8px;flex-wrap:wrap">${acts}</div>`}
-    <div id="ktPg">${ktRecipeHtml(it, false)}</div>
-    <section class="card stack" style="gap:2px" id="ktWho"><div class="between"><b>Who has it</b><span class="pill ${n.all || n.n ? '' : 'gold'}">${ktSentWords1(n)}</span></div>${
-      reach.length
-        ? reach
-            .map(c => {
-              const s = libSend(it, c) || {};
-              return `<div class="between small" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="pill ${s.done_at ? 'good' : s.opened_at ? '' : 'gold'}">${s.done_at ? 'Logged it' : s.opened_at ? 'Opened' : 'Not opened yet'}</span>${s.opened_at ? '' : `<button class="link" data-act="libNudge" data-id="${it.id}" data-c="${c.id}">Nudge</button>`}</span></div>`;
-            })
-            .join('')
-        : `<p class="small muted">It has not been sent to anyone yet. Send it on its own, or put it in a book or a meal plan and it goes with that.</p>`
-    }</section>
-    <p class="tiny muted">You are told whether each client opened it and whether they logged a serving, and nothing else about what they did.</p>`;
+    ${lbViews(who ? 'who' : 'in', reach.length)}
+    ${who ? '' : `<div id="ktPg">${ktRecipeHtml(it, false)}</div>`}
+    ${
+      who
+        ? `<section class="card stack" style="gap:2px" id="ktWho"><div class="between"><b>Who has it</b>${lbWho(n)}</div>${
+            reach.length
+              ? reach
+                  .map(c => {
+                    const s = libSend(it, c) || {};
+                    return `<div class="between small" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="pill ${s.done_at ? 'good' : s.opened_at ? '' : 'gold'}">${s.done_at ? 'Logged it' : s.opened_at ? 'Opened' : 'Not opened yet'}</span>${s.opened_at ? '' : `<button class="link" data-act="libNudge" data-id="${it.id}" data-c="${c.id}">Nudge</button>`}</span></div>`;
+                  })
+                  .join('')
+              : `<p class="small muted">Nobody has it yet. Assign it on its own, or put it in a book or a meal plan and it goes with that.</p>`
+          }</section>
+    <p class="tiny muted">You are told whether each client opened it and whether they logged a serving, and nothing else about what they did.</p>`
+        : ''
+    }`;
 }
 /* send a recipe from its page: who gets it, saved at once */
 A.ktSendIt = ({ id }) => {
   const it = LIB.items.find(x => x.id === id);
   if (!it) return;
-  audPick(ktAudOf(it), async aud => {
-    try {
-      await libPut(it.id, { kind: it.kind, title: it.title, body: it.body, folder: '', pinned: false }, aud);
-      await libRefresh();
-      render();
-      toast(ktSentWords(aud, 'it'), 'good');
-    } catch (e) {
-      toast(cgWhy(e));
-    }
-  });
+  A.lbAssign({ id: 'i:' + it.id });
 };
 A.ktDup = async ({ id }) => {
   const it = LIB.items.find(x => x.id === id);
@@ -649,8 +642,8 @@ A.ktNew = ({ kind, days } = {}) => {
     const b = (act, icon, t, s, data = '') =>
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${s}</small></span></button>`;
     return openSheet(
-      `${sh('Add to your recipes and meal plans')}<div class="sheet-b"><div class="grp" style="margin-top:0">A recipe</div>${b('ktNew', 'edit', 'Write a recipe', 'Ingredients, a method, what a serving comes to', 'data-kind="recipe"')}${b('ktLink', 'link', 'From a link', 'Ember reads the ingredients from the page')}${b('ktMine', 'book', 'From your own recipe book', 'Recipes you made under My view')}${AI.sample ? b('ktPdf', 'spark', 'From a PDF', 'Ember AI lays out the recipes it finds in a document of yours') : ''}
-      <div class="grp">More</div>${b('ktNew', 'book', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}${b('ktNew', 'cal', 'A meal plan', 'One to four weeks of meals', 'data-kind="menu" data-days="7"')}${b('ktUpload', 'upload', 'Upload a file', 'A recipe book or a guide as a PDF, or a picture')}</div>`,
+      `${sh('New recipe')}<div class="sheet-b">${b('ktNew', 'edit', 'Write a recipe', 'Ingredients, a method, what a serving comes to', 'data-kind="recipe"')}${b('ktLink', 'link', 'From a link', 'Ember reads the ingredients from the page')}${b('ktMine', 'book', 'From your own recipe book', 'Recipes you made under My view')}${AI.sample ? b('ktPdf', 'spark', 'From a PDF', 'Ember AI lays out the recipes it finds in a document of yours') : ''}
+      ${b('ktUpload', 'upload', 'Upload a recipe book', 'A PDF or a picture; it is kept under Guides and files')}</div>`,
     );
   }
   closeAll();
@@ -1190,8 +1183,9 @@ async function ktFileSave() {
       if (ed.file) await api.filesDel([body.path]).catch(() => {}); // no file is left behind without its entry
       throw e;
     }
-    if (body.area === 'food') KT.tab = 'file';
     await ktDone(ed.file ? ktSentWords(ed.aud, 'it').replace('Saved.', 'Uploaded.') : ktSentWords(ed.aud, 'it'));
+    // a new file is listed with the other files, wherever it was uploaded from
+    if (ed.file && S.tab !== 'vault' && lbIsTab(S.tab)) A.lbShelf({ s: 'vault' });
   } catch (e) {
     go.disabled = false;
     go.textContent = ed.id ? 'Save' : 'Upload';
