@@ -704,8 +704,8 @@ try {
       /Needs a word \| \d+ \| .+ Sample \| Walk for 20 minutes after dinner · Missed Mon/,
     );
     assert.match(await text(pg, '#hbCheer'), /Worth a cheer/);
-    // the card lists four at most, so the count in its heading is what goes down (late in a week there are more than four)
-    const asks = async () => +(await pg.innerText('#hbAsk h2 + .tn'));
+    // the list shows four at most, so count by the figure beside the heading
+    const asks = async () => Number(await pg.innerText('#hbAsk h2 + .tn'));
     const n = await asks();
     await pg.click('#hbAsk .hbn-i >> nth=0');
     await pg.waitForSelector('#hbAbout');
