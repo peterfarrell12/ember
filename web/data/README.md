@@ -38,3 +38,9 @@ node web/scripts/build-core-foods.mjs --check  # fails if foods-core.json is not
 Every figure in `foods-core.json` is copied from the named row. None is typed in or worked out, so a food or a
 form that neither source has is left out. After changing the list, run `npm run test:unit`: the search scorecard
 (`test/food-searches.json`) says whether each everyday search still finds the right food first.
+
+`exercise-crosscheck.json` is a check on the exercise library (`src/app/traindata.js`, `exdata.js`), not its
+source: for each exercise whose name is also in free-exercise-db (public domain, the Unlicense), that dataset's
+name and primary muscle, with the differences that have been looked at and why. `test/exercises.test.mjs` reads
+it. No text or picture from that dataset is in the app; its photographs are not used because their origin is not
+stated.
