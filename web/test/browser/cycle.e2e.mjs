@@ -223,18 +223,20 @@ try {
 
   await step('the calendar marks period days, and outlines the days one is expected', async () => {
     await pg.click('.datenav [data-act="cal"]');
-    // the plan lists the weeks ahead: the day's date carries the mark
-    await pg.waitForSelector('#calBody .pd.now.cyp');
-    await shot(pg, '07a-calendar-plan');
-    await pg.click('[data-name="calMode"][data-val="month"]');
-    await pg.waitForSelector('#calBody .calgrid');
-    assert.equal(await pg.locator(`.cd.cyp[data-date="${D(0)}"]`).count(), 1);
-    assert.match(await text(pg, '#calBody'), /Period \| Expected/);
+    // the week strip: today's date carries the mark
+    await pg.waitForSelector('#calBody .cs-d.now.cyp');
+    await shot(pg, '07a-calendar-week');
+    await pg.click('#calBody .cs-t');
+    await pg.waitForSelector('#calBody .cs.open');
+    assert.equal(await pg.locator(`.cs-d.cyp[data-date="${D(0)}"]`).count(), 1);
+    await pg.click('#calBody .cs-key summary');
+    assert.match(await text(pg, '#calBody .cs-key'), /A period day \| A period expected\. Estimate/);
     assert.match(await text(pg, '#cyCalRow'), /Period, day 1 \| Your cycle/);
     await shot(pg, '07-calendar');
-    await pg.click('[data-act="calNav"][data-n="1"]');
-    await pg.waitForSelector(`.cd.cye[data-date="${D(28)}"]`);
-    await pg.click(`.cd[data-date="${D(28)}"]`);
+    if (!(await pg.locator(`.cs-d.cye[data-date="${D(28)}"]`).count()))
+      await pg.click('[data-act="calNav"][data-n="1"]');
+    await pg.waitForSelector(`.cs-d.cye[data-date="${D(28)}"]`);
+    await pg.click(`.cs-d[data-date="${D(28)}"]`);
     assert.match(await text(pg, '#cyCalRow'), /Period expected \| Estimate/);
     await pg.click('.sheet-h [data-act="close"]');
   });
@@ -320,10 +322,10 @@ try {
     await today(pg);
     assert.equal(await text(pg, '#cyLine'), 'Period, day 1');
     await pg.click('.datenav [data-act="cal"]');
-    await pg.click('[data-name="calMode"][data-val="month"]');
+    await pg.click('#calBody .cs-t');
     await pg.click('[data-act="calNav"][data-n="1"]');
-    await pg.waitForSelector('#calBody .calgrid');
-    assert.equal(await pg.locator('.cd.cye').count(), 0);
+    await pg.waitForSelector('#calBody .cs.open');
+    assert.equal(await pg.locator('.cs-d.cye').count(), 0);
     await pg.click('.sheet-h [data-act="close"]');
   });
 
