@@ -397,6 +397,7 @@ try {
       );
       await b.keyboard.press("Escape");
       await b.waitForTimeout(300);
+      await b.click("#chipYou"); // the import was opened from Nutrition; the figures are on You
       assert.match(
         await text(b, ".pstats"),
         /^1 \| day streak \| 6 \| days logged/,
