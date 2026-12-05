@@ -313,7 +313,7 @@ glute45|45-degree glute extension|glutes|bw|Round your upper back, toes out, squ
 stepback|Deficit reverse lunge|glutes|db|Stand on a plate, step well back, drive up through the heel.|glutes|quads,hams|lunge|2|1|||revlunge|
 bstancerdl|B-stance Romanian deadlift|glutes|db|Back toe as a kickstand, hinge over the front leg.|hams|glutes|hinge|1|1||kickstand rdl|dbrdl|slrdl
 bstancehip|B-stance hip thrust|glutes|bb|One foot forward as a kickstand, drive through the other.|glutes|hams|hinge|2|1||||
-weightpull|Weighted pull-up|back|bw|Belt or dumbbell on, dead hang, chest to the bar.|lats|biceps,upback|pullv|3|||||
+weightpull|Weighted pull-up|back|bw|Belt or dumbbell on, dead hang, chest to the bar.|lats|biceps,upback|pullv|3||wr|||
 wpullup|Wide-grip pull-up|back|bw|Hands wider than shoulders, pull elbows down to your sides.|lats|upback,biceps|pullv|3||br||pullup|
 neutpull|Neutral-grip pull-up|back|bw|Palms facing, pull your chest to the handles.|lats|biceps,upback|pullv|2||br||assistpull|
 bandpull|Band-assisted pull-up|back|band|Knee or foot in the band, full hang, pull to the bar.|lats|biceps|pullv|1||br|||pullup
@@ -346,7 +346,7 @@ bbshrug|Barbell shrug|back|bb|Straight up to your ears, pause, lower slowly.|tra
 trapshrug|Trap bar shrug|back|trap|Stand tall in the bar, shrug straight up.|traps||iso|1|||||
 cableshrug|Cable shrug|back|cable|Low pulley, arms long, shrug up and pause.|traps||iso|1|||||
 snatchgrip|Snatch-grip deadlift|back|bb|Very wide grip, chest up, push the floor away.|upback|glutes,hams,traps|hinge|3|||||
-backext45|Weighted back extension|back|bw|Hold a plate to your chest, hinge over the pad, lift to level.|lowback|glutes,hams|hinge|2||||backext|
+backext45|Weighted back extension|back|plate|Hold a plate to your chest, hinge over the pad, lift to level.|lowback|glutes,hams|hinge|2||||backext|
 jefferson|Jefferson curl|back|bb|Light bar, roll down one vertebra at a time, roll up.|lowback|hams|hinge|3|||||
 seatedgm|Seated good morning|back|bb|Sit on a bench, bar on your back, fold forward and return.|lowback|hams,adductors|hinge|2|||||
 birddogrow|Bird dog row|back|db|One hand and opposite knee on a bench, row without twisting.|lats|abs,lowback|pullh|2|1||||
@@ -377,7 +377,7 @@ weightpush|Weighted push-up|chest|plate|Plate on your upper back, chest to the f
 bandpush|Banded push-up|chest|band|Band across your back and under your hands, press hard.|chest|triceps|pushh|2||br|||
 deficitpush|Deficit push-up|chest|bw|Hands on handles or plates, chest below your hands.|chest|fdelt,triceps|pushh|2||br|||
 tempopush|Slow push-up|chest|bw|Three seconds down, pause, press up.|chest|triceps|pushh|2||br|tempo push-up||
-wdips|Weighted dips|chest|bw|Belt or dumbbell on, lean forward, full depth you own.|chest|triceps,fdelt|pushh|3||||dips|
+wdips|Weighted dips|chest|bw|Belt or dumbbell on, lean forward, full depth you own.|chest|triceps,fdelt|pushh|3||wr||dips|
 assistdip|Assisted dip|chest|machine|Knees on the pad, shoulders down, press to lockout.|chest|triceps|pushh|1|||||dips
 machdip|Seated dip machine|arms|machine|Elbows close, press down to straight, slow return.|triceps|chest|pushh|1|||||
 ringdip|Ring dip|chest|trx|Rings close, turn out at the top, lower under control.|chest|triceps,fdelt|pushh|3||br||dips|
