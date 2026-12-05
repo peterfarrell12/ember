@@ -448,6 +448,35 @@ const kindPill = c =>
         : '';
 
 /* ---------- mode switch ---------- */
+/* Someone who coaches: they agreed to the coach terms or finished the coach set-up (with an account only, so the
+   device-only tests keep the prototype's header). For them Ember opens in the coach view, and one switch, in the
+   same place in both views, goes between the two (owner's request and approval, 5 December 2026). */
+const amCoach = () =>
+  FEATURES.coach && guided() && !DEMO && Store.owner !== false && !!P && !!(P.coachSetup || (CONSENT && CONSENT.coach));
+/* the screen each view was left on, for this visit: going back to a view returns to it */
+const MODE_WAS = { coach: '', me: '' };
+/* A fresh open (a sign-in, a new tab, the phone app started) puts a coach in the coach view, unless they chose
+   "Where I left off" in Settings. A page reloaded in the same tab stays where it was. Called from consentGate,
+   before the health question, which a coach is only asked on opening their own diary. */
+function coachFirst() {
+  let again = false;
+  try {
+    again = !!sessionStorage.getItem('ember:open');
+    sessionStorage.setItem('ember:open', '1');
+  } catch (e) {}
+  if (again || !amCoach() || !P.onboarded || P.openIn === 'last' || P.mode === 'coach') return;
+  P.mode = 'coach';
+  saveProfile();
+}
+/* the switch itself: both views named, the one open marked. One tap goes to the other. */
+const modeSegHtml = () => {
+  const co = isCoach();
+  return `<span class="mseg" aria-hidden="true"><i class="${co ? 'on' : ''}">Coach</i><i class="${co ? '' : 'on'}">Me</i></span>`;
+};
+const modeSideHtml = () =>
+  amCoach()
+    ? `<button class="sb-mode" data-act="modeToggle" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
+    : '';
 A.modeToggle = () => {
   // a coach who agreed only to the coach terms is asked about their own health information before their diary
   if (P.mode === 'coach' && guided() && !DEMO && !consentOf(CONSENT).health) {
@@ -457,11 +486,15 @@ A.modeToggle = () => {
     document.body.classList.add('gate');
     return consentDraw();
   }
+  const keep = amCoach(); // a coach comes back to the screen they left in each view
+  MODE_WAS[P.mode === 'coach' ? 'coach' : 'me'] = keep ? S.tab : '';
   P.mode = P.mode === 'coach' ? 'me' : 'coach';
   if (P.mode === 'coach' && needSeed()) seedSamples();
   saveProfile();
   closeAll();
-  S.tab = P.mode === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today';
+  S.tab =
+    (keep && MODE_WAS[P.mode === 'coach' ? 'coach' : 'me']) ||
+    (P.mode === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today');
   render();
   $('#main').scrollTop = 0;
   if (!(P.mode === 'coach' && csWillOpen())) toast(P.mode === 'coach' ? 'Coach view' : 'Your view');
@@ -511,10 +544,29 @@ function renderChrome() {
   m.innerHTML = co ? ic('user') + '<span>My view</span>' : ic('users');
   m.setAttribute('aria-label', co ? 'Switch to your own view' : 'Switch to coach or gym view');
   m.dataset.act = co ? 'modeBack' : 'modeMenu';
+  // a coach has the same switch in both views: in the header on a phone, at the top of the side bar on a computer
+  const sw = amCoach() && !gy && !FEATURES.gym;
+  m.classList.toggle('sw', sw);
+  if (sw) {
+    m.classList.toggle('hide', wide || mine);
+    m.innerHTML = modeSegHtml();
+    m.dataset.act = co ? 'modeBack' : 'modeToggle';
+    m.setAttribute('role', 'switch');
+    m.setAttribute('aria-checked', isCoach() ? 'true' : 'false');
+    m.setAttribute(
+      'aria-label',
+      isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view',
+    );
+  } else {
+    m.removeAttribute('role');
+    m.removeAttribute('aria-checked');
+  }
+  document.body.classList.toggle('amco', sw && !co);
   $('#brandTag').textContent = gy ? 'Gym' : 'Coach';
   $('#brandTag').style.borderColor = '';
   for (const k of ['data-act', 'role', 'tabindex', 'aria-label']) $('#brandTag').removeAttribute(k);
   cgBrandTag();
+  if (sw && co) $('#brandTag').classList.add('hide'); // the switch already says Coach
   bellChip();
   const tab = (t, i, l) =>
     `<button class="tab" data-act="tab" data-tab="${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
@@ -539,7 +591,7 @@ function renderChrome() {
             `<button class="tab" data-act="modeToggle">${ic('swap')}My view</button>`
           : tab('today', 'home', 'Today') +
             tab('train', 'dumbbell', 'Train') +
-            `<button class="fab" data-act="add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
+            `<button class="fab" data-act="add" data-tour="today.add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
             // with an account: Nutrition has a tab and Quests opens from the flame in the header (08wn-nav.js)
             (navNew()
               ? tab('nutrition', 'fork', 'Nutrition') + tab('progress', 'chart', 'Progress')

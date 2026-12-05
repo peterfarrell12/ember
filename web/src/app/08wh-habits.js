@@ -551,8 +551,8 @@ function todoCard() {
     fold = `<button class="icon-btn todo-f" data-act="todoFold" id="todoFold" aria-expanded="${!min}" aria-label="${min ? 'Show' : 'Fold'} To do today">${ic('chev-r')}</button>`,
     head = `<div class="between"><h2>${k === today() ? 'To do today' : 'To do, ' + midDate(k)}</h2><span class="row" style="gap:8px">${anyHabit ? `<button class="pill ice" data-act="hbFreezes" id="hbFr" aria-label="Streak freezes: ${P.fr || 0} of ${FREEZE_MAX}">${ic('snow')} ${P.fr || 0}</button>` : ''}${rows.length ? `<span class="muted small tn">${done.length} of ${rows.length} done</span>` : ''}${fold}</span></div>`;
   if (min)
-    return `<section class="card stack min" id="todo">${head}<button class="todo-min small" data-act="todoFold">${said.length ? said.join(', ') + ' to do' : rows.length ? 'All done for ' + (k === today() ? 'today' : 'the day') + '.' : 'Nothing set for the day.'}</button></section>`;
-  return `<section class="card stack" id="todo">${head}${k === today() ? ydStrip(canLog) : ''}${fins}${
+    return `<section class="card stack min" id="todo" data-tour="today.todo">${head}<button class="todo-min small" data-act="todoFold">${said.length ? said.join(', ') + ' to do' : rows.length ? 'All done for ' + (k === today() ? 'today' : 'the day') + '.' : 'Nothing set for the day.'}</button></section>`;
+  return `<section class="card stack" id="todo" data-tour="today.todo">${head}${k === today() ? ydStrip(canLog) : ''}${fins}${
     left.length
       ? groups
       : rows.length

@@ -2319,7 +2319,7 @@ async function boot() {
   lastSync = Date.now();
   lastDay = today();
   if (isCoach()) {
-    S.tab = 'clients';
+    S.tab = amCoach() && coDesk() ? 'home' : 'clients'; // on a computer a coach lands on the dashboard
     if (needSeed()) seedSamples();
   }
   if (P.onboarded) dayChecks();

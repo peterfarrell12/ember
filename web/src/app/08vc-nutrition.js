@@ -160,7 +160,7 @@ function nuSummary(c, D) {
     kcal = all.reduce((n, e) => n + (e.k || 0), 0) || 1,
     guess = Math.round((all.filter(nuGuess).reduce((n, e) => n + (e.k || 0), 0) / kcal) * 100),
     diff = tg.k ? r0(k - tg.k) : 0;
-  return `<section class="card stack wide" id="nuSum"><div class="between"><h2>The last fortnight</h2><span class="muted small">${use.length} of 14 days logged${on.length ? ', today left out' : ''}</span></div>
+  return `<section class="card stack wide" id="nuSum" data-tour="client.food"><div class="between"><h2>The last fortnight</h2><span class="muted small">${use.length} of 14 days logged${on.length ? ', today left out' : ''}</span></div>
     <div class="stat4 nu-st">${nuStat(fmt(Math.round(k / 10) * 10), tg.k ? `kcal a day, ${Math.abs(diff) < 50 ? 'on' : fmt(Math.abs(Math.round(diff / 10) * 10)) + (diff > 0 ? ' over' : ' under')} the ${fmt(tg.k)} target` : 'kcal a day')}
     ${nuStat(r0(p) + ' g', 'Protein a day' + (tg.p ? ', of ' + tg.p + ' g' : '') + (kg ? ` · ${r1(p / kg)} g per kg` : ''))}
     ${nuStat(tg.k ? near + ' of ' + use.length : 'n/a', 'Days within 10% of calories')}

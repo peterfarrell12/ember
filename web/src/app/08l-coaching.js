@@ -698,10 +698,10 @@ A.myCoach = () => {
   CJ = null;
   const paused = l.status === 'paused';
   openSheet(
-    `${sh('Your coach')}<div class="sheet-b"><div class="card stack"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Paused</span>' : '<span class="pill good">Linked</span>'}</div>
+    `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Paused</span>' : '<span class="pill good">Linked</span>'}</div>
       ${paused ? `<p class="small">Sharing is paused. Your coach sees nothing until you resume.</p><button class="btn" data-act="cgResume">Resume sharing</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
       ${CG_PROMISE}</div>
-    <button class="btn ghost" data-act="cgSees">${ic('search')} See exactly what your coach sees</button>
+    <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgPause">Pause sharing</button>`}
     <button class="link" data-act="cgEnd" style="color:var(--bad);align-self:center">Stop working with this coach</button></div>`,
     true,
