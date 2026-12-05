@@ -33,6 +33,7 @@
     "test:share": "vite build --logLevel error && node test/browser/share.e2e.mjs",
     "test:add": "vite build --logLevel error && node test/browser/add.e2e.mjs",
     "test:photo": "vite build --logLevel error && node test/browser/photo.e2e.mjs",
+    "test:switch": "vite build --logLevel error && node test/browser/switch.e2e.mjs",
     "test:dash": "vite build --logLevel error && node test/browser/dash.e2e.mjs",
     "test:library": "vite build --logLevel error && node test/browser/library.e2e.mjs",
     "native:assets": "capacitor-assets generate --ios --android --iconBackgroundColor \"#0f3d2e\" --iconBackgroundColorDark \"#0f3d2e\" --splashBackgroundColor \"#0f3d2e\" --splashBackgroundColorDark \"#0f3d2e\"",

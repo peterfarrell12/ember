@@ -46,6 +46,7 @@ jobs:
           npm run test:add
           npm run test:photo
           npm run test:dash
+          npm run test:switch
           npm run test:library
       - name: Keep the test output when a test fails
         if: failure()

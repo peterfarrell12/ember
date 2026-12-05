@@ -238,7 +238,7 @@ function coSetSecs() {
         i: 'lock',
         g: 'Business',
         line: Store.account || 'This device only',
-        find: ['Email', 'Change password', 'Open my own view', 'Sign out', 'Delete account'],
+        find: ['Email', 'Change password', 'Open my own view', 'Open Ember in', 'Sign out', 'Delete account'],
         body: coSetAcct,
       },
     ];
@@ -565,12 +565,30 @@ function coSetAcct() {
       : stRowHtml('Account', 'This device only', ''),
     Store.account && stLink('setPassword', 'Change password'),
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
+    openInRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Removes your clients’ links to you, your library and your files</small></span>${ic('chev-r')}</button>`,
   ]);
 }
 
+/* where a coach lands on opening Ember (coachFirst in 08-coach.js) */
+STV.setOpenIn = el => {
+  if (el.value === 'last') P.openIn = 'last';
+  else delete P.openIn;
+  saveProfile();
+  stOk('stOpenIn');
+};
+/* the Settings row, the same in a coach's settings and in their own */
+const openInRow = () =>
+  amCoach()
+    ? stRowHtml(
+        'Open Ember in',
+        'Where you land when you sign in or open the app',
+        `<select class="inp st-sel" id="setOpenIn" data-save="setOpenIn" aria-label="Open Ember in"><option value="">Coach view</option><option value="last" ${P.openIn === 'last' ? 'selected' : ''}>Where I left off</option></select>`,
+        'stOpenIn',
+      )
+    : '';
 /* ---------- saving ---------- */
 /* one save of the name at a time, in the order they were made, so a quick change back is not overtaken */
 let stNameQ = Promise.resolve();
