@@ -1,6 +1,7 @@
 // A client's calendar from the coach's side, on a sample client, in a real browser as someone with an account
-// sees it: the sample month, adding each kind of item to a day, a repeat, dragging on a computer, moving and
-// removing from an item's sheet on a phone, and copying a week.
+// sees it: the sample month, adding each kind of item to a day, a repeat, dragging on a computer and copying a
+// week; then the phone calendar, the coach's and a person's own: the week strip, the month one pull away, the day
+// under it, a swipe, and moving something by tapping the day it goes to.
 //   node web/test/browser/calendar.e2e.mjs  (after a build)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -21,6 +22,13 @@ const step = async (name, run) => {
     await run();
     results.push(['ok  ', name]);
   } catch (e) {
+    // with SHOTS set, a picture of every open page as the step failed
+    if (process.env.SHOTS)
+      for (const [i, pg] of browser
+        .contexts()
+        .flatMap(c => c.pages())
+        .entries())
+        await pg.screenshot({ path: `${process.env.SHOTS}/FAIL-${results.length}-${i}.png` }).catch(() => {});
     results.push([
       'FAIL',
       name +
@@ -36,8 +44,8 @@ const step = async (name, run) => {
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
 /* a person with a diary, past the first run, switched to the coach view with its sample clients */
-const coach = async (width, height = 900) => {
-  const ctx = await browser.newContext({ viewport: { width, height } });
+const coach = async (width, height = 900, stay = false) => {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 600 });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
@@ -52,6 +60,7 @@ const coach = async (width, height = 900) => {
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
   await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  if (stay) return pg; // a person's own diary, not the coach view
   await pg.click('#chipYou');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
@@ -65,7 +74,27 @@ const openCal = async pg => {
   await pg.click('.sb-i[data-tab="clients"], .tabs [data-tab="clients"]').catch(() => {});
   await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
   await pg.click('[data-act="ccTab"][data-t="cal"]');
-  await pg.waitForSelector('#cvCal .cal-g');
+  await pg.waitForSelector('#cvCal .cal-g, #cvCal .cs');
+};
+/* on a phone: a finger drawn across or down something */
+const swipe = (pg, sel, dx, dy) =>
+  pg.evaluate(
+    ([sel, dx, dy]) => {
+      const el = document.querySelector(sel),
+        r = el.getBoundingClientRect(),
+        x = r.left + r.width / 2,
+        y = r.top + r.height / 2,
+        t = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(x, y)], changedTouches: [t(x, y)] }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(x + dx, y + dy)] }));
+    },
+    [sel, dx, dy],
+  );
+/* on a phone: bring a day into the strip, stepping a week at a time, and return its tile */
+const tile = async (pg, k, nav) => {
+  for (let i = 0; i < 6 && !(await pg.locator(`.cs-d[data-d="${k}"]`).count()); i++)
+    await pg.click(`[data-act="${nav}"][data-n="${k > today() ? 1 : -1}"]`);
+  return pg.locator(`.cs-d[data-d="${k}"]`);
 };
 const today = () => {
   const d = new Date();
@@ -171,15 +200,22 @@ try {
     await pg.click('[data-seg="calV"] [data-val="w"]');
     await pg.waitForSelector('.cal-wk');
     assert.ok((await pg.locator('.cal-wd .cal-add').count()) >= 1);
+    // the week that holds what was added two days from now (next week, late in a week); a week is copied by
+    // what was set on its own days, so the test must not depend on which weekday it runs on
+    const weekOf = k => plus(k, -((new Date(k + 'T12:00:00').getDay() + 6) % 7)),
+      count = () => pg.locator('.cal-wd .cal-it.co').count();
+    await pg.click('[data-act="calWk"][data-n="0"]');
+    if (weekOf(k2) !== weekOf(today())) await pg.click('[data-act="calWk"][data-n="1"]');
+    assert.ok((await count()) >= 4, 'the week holds what was added');
     await pg.click('[data-act="calWk"][data-n="1"]');
-    const before = await pg.locator('.cal-wd .cal-it.co').count();
-    assert.ok(before >= 1);
+    const before = await count();
+    await pg.click('[data-act="calWk"][data-n="-1"]');
     await pg.click('[data-act="calCopyWk"]');
     await pg.fill('#caWk', '1');
     await pg.click('[data-act="calCopyGo"]');
     await pg.waitForSelector('.toast >> text=/Copied to the next week/');
     await pg.click('[data-act="calWk"][data-n="1"]');
-    assert.ok((await pg.locator('.cal-wd .cal-it.co').count()) >= before);
+    assert.ok((await count()) >= before + 4, 'the next week gained what was copied');
     await shot(pg, 'cal-week');
     await pg.click('[data-act="calWk"][data-n="0"]');
     await pg.click('[data-seg="calV"] [data-val="m"]');
@@ -207,24 +243,177 @@ try {
   });
 
   for (const w of [390, 320]) {
-    await step(`on a phone at ${w}: the tiles, the add sheet and moving from the sheet`, async () => {
-      const ph = await coach(w, 800);
-      await openCal(ph);
-      const box = await ph.locator('#cvCal').boundingBox();
-      assert.ok(box.width <= w, 'no sideways scroll');
-      assert.equal(await ph.locator('.cal-plus:visible').count(), 0, 'no plus inside a small tile');
-      await ph.click(`.cal-c[data-d="${k1}"]`);
-      await ph.click('#calDay [data-act="calAdd"]');
-      await shot(ph, `cal-add-${w}`);
-      await ph.click('[data-act="calKind"][data-k="cardio"]');
-      await ph.click('#caGo');
-      await ph.waitForSelector('.toast >> text=/Added to/');
-      await ph.click('#calDay .cal-it.co >> nth=0');
-      await ph.fill('#caMv', k2);
-      await ph.click('[data-act="calMv"]:not([data-copy])');
+    await step(
+      `on a phone at ${w}: the week strip, the day under it, adding, and moving by tapping a day`,
+      async () => {
+        const ph = await coach(w, 800);
+        await openCal(ph);
+        const wide = () => ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        assert.ok((await ph.locator('#cvCal').boundingBox()).width <= w, 'no sideways scroll');
+        // one week, the day in full under it, and no squeezed month
+        assert.equal(await ph.locator('#cvCal .cs-g .cs-d').count(), 7);
+        assert.equal(await ph.locator('#cvCal .cal-c').count(), 0);
+        assert.equal(await ph.locator(`#cvCal .cs-d.now.sel[data-d="${today()}"]`).count(), 1);
+        assert.match(await text(ph, '#calDay'), /^Today/);
+        assert.ok((await ph.locator('#cvCal .cs-d[class*="r-"]').count()) >= 1, 'a ring on a day with something set');
+        assert.match(await text(ph, '#calAbout'), /sample client[\s\S]*sent to nobody/);
+        assert.match(await text(ph, '#calStats summary'), /\d+ (of \d+ )?sessions?/);
+        await shot(ph, `cal-day-${w}`);
+        // the month is one tap, or one pull, away and folds back to the week of the day picked
+        await ph.click('#cvCal .cs-t');
+        await ph.waitForSelector('#cvCal .cs.open');
+        assert.ok((await ph.locator('#cvCal .cs-g .cs-d').count()) >= 28);
+        assert.ok(await wide());
+        await shot(ph, `cal-month-${w}`);
+        await ph.click('#cvCal .cs-grip');
+        await ph.waitForSelector('#cvCal .cs:not(.open)');
+        await swipe(ph, '#cvCal .cs', 0, 70);
+        await ph.waitForSelector('#cvCal .cs.open');
+        await ph.click(`#cvCal .cs-d[data-d="${today()}"]`);
+        await ph.waitForSelector('#cvCal .cs:not(.open)');
+        // a swipe across the strip is a week; across the day, a day
+        await swipe(ph, '#cvCal .cs', -90, 4);
+        await ph.waitForSelector(`#cvCal .cs-d.sel[data-d="${plus(today(), 7)}"]`);
+        await ph.click('[data-act="calPhToday"]');
+        await swipe(ph, '#calDay', -90, 4);
+        await ph.waitForSelector(
+          `#cvCal .cs-d.sel[data-d="${plus(today(), 1)}"], #cvCal .cs-d[data-d="${plus(today(), 7)}"]`,
+        );
+        await ph.click('[data-act="calPhToday"]');
+        // adding to a day
+        await (await tile(ph, k1, 'calPhNav')).click();
+        await ph.click('#calDay [data-act="calAdd"]');
+        await shot(ph, `cal-add-${w}`);
+        await ph.click('[data-act="calKind"][data-k="cardio"]');
+        await ph.click('#caGo');
+        await ph.waitForSelector('.toast >> text=/Added to/');
+        assert.match(await text(ph, '#calDay .cs-grp >> nth=0'), /What you set/);
+        // Move, then tap the day
+        const mine = '#calDay .cs-grp:has-text("What you set") .cal-it.co >> nth=-1';
+        const name = (await ph.innerText(mine + ' >> b')).trim();
+        await ph.click(mine);
+        await ph.click('[data-act="calPhMove"]:not([data-copy])');
+        await ph.waitForSelector('#cvCal .cs.moving');
+        assert.match(await text(ph, '.cs-mv'), /Tap the day to move/);
+        await shot(ph, `cal-moving-${w}`);
+        await (await tile(ph, k2, 'calPhNav')).click();
+        await ph.waitForSelector('.toast >> text=/Moved to/');
+        assert.equal(await ph.locator('#cvCal .cs.moving').count(), 0);
+        assert.equal(await ph.locator(`#cvCal .cs-d.sel[data-d="${k2}"]`).count(), 1, 'the day it went to is open');
+        assert.ok((await text(ph, '#calDay')).includes(name));
+        // Copy to another day leaves it where it was
+        await ph.click(`#calDay .cal-it.co:has-text("${name}") >> nth=0`);
+        await ph.click('[data-act="calPhMove"][data-copy]');
+        await ph.waitForSelector('#cvCal .cs.moving');
+        // a day gone by cannot take it
+        if (await ph.locator(`#cvCal .cs-d[data-d="${plus(today(), -1)}"]`).count())
+          assert.equal(await ph.locator(`#cvCal .cs-d.cant[data-d="${plus(today(), -1)}"]`).count(), 1);
+        const k3 = plus(k2, 1);
+        await (await tile(ph, k3, 'calPhNav')).click();
+        await ph.waitForSelector('.toast >> text=/Copied to/');
+        await (await tile(ph, k2, 'calPhNav')).click();
+        assert.ok((await text(ph, '#calDay')).includes(name), 'still on the day it was copied from');
+        // the week at a glance: a row a day, each opening its day
+        await ph.click('[data-name="calV"][data-val="w"]');
+        await ph.waitForSelector('.cal-wk2');
+        assert.equal(await ph.locator('.cal-wk2 .cal-wr').count(), 7);
+        assert.ok(await wide());
+        await shot(ph, `cal-week-${w}`);
+        await ph.click('.cal-wk2 .cal-wr >> nth=2 >> .cal-wt');
+        await ph.waitForSelector('#calDay');
+        assert.equal(await ph.locator('#cvCal .cs-g .cs-d.sel').count(), 1);
+        await ph.click('[data-name="calV"][data-val="a"]');
+        await ph.waitForSelector('#cvCal .cal-ag');
+        await ph.click('[data-name="calV"][data-val="m"]');
+        await ph.click('#cvCal .cs-key summary');
+        assert.match(await text(ph, '#cvCal .cs-key'), /Something is planned[\s\S]*Food was logged/);
+        for (const t of ['dark']) (await ph.emulateMedia({ colorScheme: t }), await shot(ph, `cal-day-${w}-${t}`));
+        await ph.context().close();
+      },
+    );
+
+    await step(`a person's own calendar at ${w}: the strip, the day, settings, moving a session, adding`, async () => {
+      const ph = await coach(w, 800, true);
+      // a programme, so there are sessions to plan
+      await ph.click('.tabs [data-tab="train"]');
+      await ph.click('[data-act="progs"]');
+      await ph.click('[data-act="tplView"][data-id="t-full3"]');
+      await ph.click('[data-act="progUse"]');
+      await ph.waitForTimeout(300);
+      await ph.click('.tabs [data-tab="today"]');
+      await ph.click('.datenav [data-act="cal"]');
+      await ph.waitForSelector('#calBody .cs');
+      assert.equal(await ph.locator('#calBody .cs-g .cs-d').count(), 7);
+      assert.equal(await ph.locator('[data-seg="calMode"]').count(), 0, 'no Plan and Month switch');
+      assert.match(await text(ph, '#calDayB'), /^Today/);
+      assert.match(await text(ph, '#calAhead'), /Coming up[\s\S]*Week 1/);
+      assert.equal(await ph.locator('#calBody #calPat').count(), 0, 'the settings are not in the calendar itself');
+      // settings are behind the button in the header: train tomorrow and three days after
+      const wd = k => (new Date(k + 'T12:00:00').getDay() + 6) % 7,
+        t1 = plus(today(), 1);
+      await ph.click('[data-act="calSet"]');
+      await ph.waitForSelector('#calSetB #calPat');
+      for (const k of [t1, plus(today(), 4)]) {
+        const b = `#calSetB [data-act="calDay"][data-wd="${wd(k)}"]`;
+        if ((await ph.getAttribute(b, 'aria-pressed')) !== 'true') await ph.click(b);
+      }
+      for (const k of [today(), plus(today(), 2)]) {
+        const b = `#calSetB [data-act="calDay"][data-wd="${wd(k)}"]`;
+        if ((await ph.getAttribute(b, 'aria-pressed')) === 'true') await ph.click(b);
+      }
+      await shot(ph, `me-settings-${w}`);
+      await ph.click('.sheet:has(#calSetB) [data-act="close"]');
+      // tomorrow has a ring, and Coming up names the session
+      await (await tile(ph, t1, 'calNav')).click();
+      assert.equal(await ph.locator(`#calBody .cs-d.sel.r-plan[data-d="${t1}"]`).count(), 1);
+      assert.match(await text(ph, '#calDayB'), /Training[\s\S]*Move \| Skip/);
+      await shot(ph, `me-day-${w}`);
+      // Move, then tap the day; Undo puts it back
+      await ph.click('#calDayB [data-act="calMove"]');
+      await ph.waitForSelector('#calBody .cs.moving');
+      assert.equal(await ph.locator(`#calBody .cs-d.cant[data-d="${t1}"]`).count(), 1, 'not onto itself');
+      await shot(ph, `me-moving-${w}`);
+      const t2 = plus(today(), 2);
+      await (await tile(ph, t2, 'calNav')).click();
       await ph.waitForSelector('.toast >> text=/Moved to/');
-      await shot(ph, `cal-month-${w}`);
-      for (const t of ['dark']) (await ph.emulateMedia({ colorScheme: t }), await shot(ph, `cal-month-${w}-${t}`));
+      assert.equal(await ph.locator(`#calBody .cs-d.sel.r-plan[data-d="${t2}"]`).count(), 1);
+      await ph.click('.toast [data-act="calMoveUndo"]');
+      await ph.waitForSelector('.toast >> text=/Put back/');
+      assert.equal(await ph.locator(`#calBody .cs-d.r-plan[data-d="${t2}"]`).count(), 0);
+      // swipes: a week across the strip, a day across the day, a pull down for the month
+      await ph.click('[data-act="calToday"]');
+      await swipe(ph, '#calBody .cs', -90, 3);
+      await ph.waitForSelector(`#calBody .cs-d.sel[data-d="${plus(today(), 7)}"]`);
+      await swipe(ph, '#calDayB', 90, 3);
+      await ph.waitForSelector(`#calBody .cs-d.sel[data-d="${plus(today(), 6)}"]`);
+      await swipe(ph, '#calBody .cs', 2, 70);
+      await ph.waitForSelector('#calBody .cs.open');
+      assert.ok((await ph.locator('#calBody .cs-g .cs-d').count()) >= 28);
+      await shot(ph, `me-month-${w}`);
+      await ph.click('[data-act="calToday"]');
+      await ph.waitForSelector(`#calBody .cs:not(.open) .cs-d.sel.now`);
+      // Add: one button, four things for today
+      await ph.click('#calDayB [data-act="calAddMenu"]');
+      assert.equal(await ph.locator('.cs-opts .cs-opt').count(), 4);
+      await shot(ph, `me-add-${w}`);
+      await ph.click('.cs-opt[data-k="wt"]');
+      assert.equal(await ph.inputValue('#wtD'), today());
+      await ph.fill('#wtKg', '85.7');
+      await ph.click('[data-act="saveWeight"]');
+      await ph.waitForSelector('#calDayB .cs-fig >> text=85.7 kg');
+      await ph.waitForTimeout(500); // a weigh-in can bring a celebration: wave it on
+      for (let i = 0; i < 4 && (await ph.locator('button:visible >> text=Continue').count()); i++)
+        (await ph.click('button:visible >> text=Continue'), await ph.waitForTimeout(400));
+      // a day ahead takes only an event
+      await (await tile(ph, t1, 'calNav')).click();
+      await ph.click('#calDayB [data-act="calAddMenu"]');
+      await ph.waitForSelector('#evT');
+      await ph.fill('#evT', 'Padel doubles');
+      await ph.click('[data-act="calEvSave"]');
+      assert.match(await text(ph, '#calDayB'), /Your own[\s\S]*Padel doubles/);
+      assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await ph.emulateMedia({ colorScheme: 'dark' });
+      await shot(ph, `me-day-${w}-dark`);
       await ph.context().close();
     });
   }
