@@ -248,19 +248,31 @@ function calPattern() {
 let CAL = null;
 A.cal = ({ date } = {}) => {
   if (CAL) return;
-  CAL = { mode: 'plan', fwd: 4, back: 0, sel: date || (S.tab === 'today' ? S.date : today()) };
-  CAL.cur = CAL.sel;
+  // with an account: the week strip with the day under it (calDraw, below); the device-only tests keep Plan and Month
+  const nw = guided();
+  CAL = {
+    mode: nw ? 'new' : 'plan',
+    fwd: 4,
+    back: 0,
+    sel: date || (S.tab === 'today' ? S.date : today()),
+    open: false,
+    mv: '',
+    dir: 0,
+  };
+  CAL.cur = nw ? CAL.sel.slice(0, 7) : CAL.sel;
   openSheet(
     `${sh(
       'Calendar',
-      `<div style="width:148px">${segHtml(
-        'calMode',
-        [
-          ['plan', 'Plan'],
-          ['month', 'Month'],
-        ],
-        CAL.mode,
-      )}</div>`,
+      nw
+        ? `<button class="icon-btn" data-act="calSet" aria-label="Calendar settings">${ic('sliders')}</button>`
+        : `<div style="width:148px">${segHtml(
+            'calMode',
+            [
+              ['plan', 'Plan'],
+              ['month', 'Month'],
+            ],
+            CAL.mode,
+          )}</div>`,
     )}<div class="sheet-b" id="calBody"></div>`,
     true,
   );
@@ -279,11 +291,24 @@ A.cal = ({ date } = {}) => {
   renderCal();
 };
 A.calSel = ({ date }) => {
+  if (calNew()) {
+    if (CAL.mv) return calMoveCan(CAL.mv, date) ? A.calMoveTo({ from: CAL.mv, to: date }) : toast(calMoveWhy(date));
+    CAL.dir = date > CAL.sel ? 1 : date < CAL.sel ? -1 : 0;
+    CAL.sel = date;
+    CAL.open = false;
+    return renderCal();
+  }
   CAL.sel = date;
   if (CAL.mode === 'month' && pdate(date).getMonth() !== pdate(CAL.cur).getMonth()) CAL.cur = date;
   renderCal();
 };
 A.calNav = ({ n }) => {
+  if (calNew()) {
+    CAL.dir = +n;
+    if (CAL.open) CAL.cur = monthShift(CAL.cur, +n);
+    else CAL.sel = addDays(CAL.sel, 7 * +n);
+    return renderCal();
+  }
   if (CAL.mode === 'week') CAL.cur = addDays(CAL.cur, 7 * n);
   else {
     const d = pdate(CAL.cur);
@@ -292,12 +317,42 @@ A.calNav = ({ n }) => {
   renderCal();
 };
 A.calToday = () => {
+  if (calNew()) {
+    CAL.dir = today() > CAL.sel ? 1 : -1;
+    CAL.sel = today();
+    CAL.open = false;
+    return renderCal();
+  }
   CAL.sel = CAL.cur = today();
   renderCal();
 };
+/* one thing on the chosen day, as a row: used by the month of the device-only calendar and by the day of the new one */
+function calRow(it, sel, tk) {
+  const tm = `<span class="tm tn">${it.tm || ''}</span>`;
+  if (it.type === 'ev') {
+    const K = PLAN_KINDS[it.k] || PLAN_KINDS.other;
+    return `<div class="ag ${it.done ? 'done' : ''}">${tm}<button class="ag-i ev" data-act="calEv" data-id="${it.id}" data-date="${sel}" aria-label="Edit ${esc(it.t)}">${ic(K[1])}</button><button class="grow ag-t" data-act="calEv" data-id="${it.id}" data-date="${sel}"><b>${esc(it.t)}</b><small>${esc(it.sub || K[0])}</small></button>${it.k === 'rest' ? '' : `<button class="tick sm" data-act="calTick" data-id="${it.id}" data-date="${sel}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>`}</div>`;
+  }
+  if (it.type === 'coach')
+    return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i coach ${it.missed ? 'miss' : ''}">${ic(it.done ? 'check' : CAL_KINDS[it.ck].ic)}</span><button class="grow ag-t" data-act="calGo" data-id="${esc(it.cid)}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
+  if (it.type === 'act')
+    return `<div class="ag done">${tm}<span class="ag-i train">${ic('check')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span></div>`;
+  if (it.type === 'pkg')
+    return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i pkg">${ic(it.done ? 'check' : 'book')}</span><button class="grow ag-t" data-act="pkgStep" data-pkg="${it.pkg}" data-step="${it.step}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button>${it.open ? `<button class="tick sm" data-act="pkgDone" data-pkg="${it.pkg}" data-step="${it.step}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>` : ''}</div>`;
+  if (it.done)
+    return `<div class="ag done">${tm}<span class="ag-i ${it.type}">${ic('check')}</span><button class="grow ag-t" data-act="sessView" data-id="${it.sid}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
+  if (it.missed)
+    return `<div class="ag">${tm}<span class="ag-i miss">${ic('alert')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span></div>`;
+  if (it.skipped)
+    return `<div class="ag">${tm}<span class="ag-i">${ic('dumbbell')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span><button class="btn sm ghost" data-act="calUnskip" data-date="${sel}">Put back</button></div>`;
+  if (it.type === 'rehab')
+    return `<div class="ag">${tm}<span class="ag-i rehab">${ic('pulse')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span>${sel === tk ? `<button class="btn sm" data-act="calRehab">Do it</button>` : ''}</div>`;
+  return `<div class="ag">${tm}<span class="ag-i train">${ic('dumbbell')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small><span class="row" style="gap:14px;margin-top:5px"><button class="link" style="font-size:13px" data-act="calMove" data-date="${sel}">Move</button><button class="link" style="font-size:13px;color:var(--muted)" data-act="calSkip" data-date="${sel}">Skip</button></span></span>${sel === tk ? `<button class="btn sm ember" data-act="calStart">Start</button>` : ''}</div>`;
+}
 function renderCal() {
   const b = $('#calBody');
   if (!b || !CAL) return;
+  if (calNew()) return calDraw(b);
   const tk = today(),
     sel = CAL.sel,
     pl = plan(),
@@ -353,28 +408,7 @@ function renderCal() {
     hbSel = calHabits(sel),
     h = P.hist[sel],
     w = P.wts.find(x => x.d === sel);
-  const row = it => {
-    const tm = `<span class="tm tn">${it.tm || ''}</span>`;
-    if (it.type === 'ev') {
-      const K = PLAN_KINDS[it.k] || PLAN_KINDS.other;
-      return `<div class="ag ${it.done ? 'done' : ''}">${tm}<button class="ag-i ev" data-act="calEv" data-id="${it.id}" data-date="${sel}" aria-label="Edit ${esc(it.t)}">${ic(K[1])}</button><button class="grow ag-t" data-act="calEv" data-id="${it.id}" data-date="${sel}"><b>${esc(it.t)}</b><small>${esc(it.sub || K[0])}</small></button>${it.k === 'rest' ? '' : `<button class="tick sm" data-act="calTick" data-id="${it.id}" data-date="${sel}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>`}</div>`;
-    }
-    if (it.type === 'coach')
-      return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i coach ${it.missed ? 'miss' : ''}">${ic(it.done ? 'check' : CAL_KINDS[it.ck].ic)}</span><button class="grow ag-t" data-act="calGo" data-id="${esc(it.cid)}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
-    if (it.type === 'act')
-      return `<div class="ag done">${tm}<span class="ag-i train">${ic('check')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span></div>`;
-    if (it.type === 'pkg')
-      return `<div class="ag ${it.done ? 'done' : ''}">${tm}<span class="ag-i pkg">${ic(it.done ? 'check' : 'book')}</span><button class="grow ag-t" data-act="pkgStep" data-pkg="${it.pkg}" data-step="${it.step}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button>${it.open ? `<button class="tick sm" data-act="pkgDone" data-pkg="${it.pkg}" data-step="${it.step}" aria-pressed="${!!it.done}" aria-label="Done">${ic('check')}</button>` : ''}</div>`;
-    if (it.done)
-      return `<div class="ag done">${tm}<span class="ag-i ${it.type}">${ic('check')}</span><button class="grow ag-t" data-act="sessView" data-id="${it.sid}"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></button></div>`;
-    if (it.missed)
-      return `<div class="ag">${tm}<span class="ag-i miss">${ic('alert')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span></div>`;
-    if (it.skipped)
-      return `<div class="ag">${tm}<span class="ag-i">${ic('dumbbell')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span><button class="btn sm ghost" data-act="calUnskip" data-date="${sel}">Put back</button></div>`;
-    if (it.type === 'rehab')
-      return `<div class="ag">${tm}<span class="ag-i rehab">${ic('pulse')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small></span>${sel === tk ? `<button class="btn sm" data-act="calRehab">Do it</button>` : ''}</div>`;
-    return `<div class="ag">${tm}<span class="ag-i train">${ic('dumbbell')}</span><span class="grow"><b>${esc(it.t)}</b><small>${esc(it.sub)}</small><span class="row" style="gap:14px;margin-top:5px"><button class="link" style="font-size:13px" data-act="calMove" data-date="${sel}">Move</button><button class="link" style="font-size:13px;color:var(--muted)" data-act="calSkip" data-date="${sel}">Skip</button></span></span>${sel === tk ? `<button class="btn sm ember" data-act="calStart">Start</button>` : ''}</div>`;
-  };
+  const row = it => calRow(it, sel, tk);
   const facts =
     (h && (h.n || h.ex || h.st)) || w
       ? [
@@ -444,6 +478,16 @@ A.calUnskip = ({ date }) => {
   planSave();
 };
 A.calMove = ({ date }) => {
+  if (calNew()) {
+    // on the new calendar a session is moved by tapping the day it goes to
+    calBack();
+    CAL.mv = date;
+    CAL.open = false;
+    renderCal();
+    const b = $('#calBody');
+    if (b) b.scrollTop = 0; // the strip, where the day is tapped, is at the top
+    return;
+  }
   const opts = Array.from({ length: 10 }, (_, i) => addDays(today(), i)).filter(k => k !== date && !trainPlanned(k));
   openSheet(
     `${sh('Move this session to')}<div class="sheet-b"><div class="opts">${opts.map(k => `<button data-act="calMoveTo" data-from="${date}" data-to="${k}">${k === today() ? 'Today' : shortDate(k)}</button>`).join('')}</div><p class="small muted">Only this one moves. Your usual training days stay as they are.</p></div>`,
@@ -452,12 +496,20 @@ A.calMove = ({ date }) => {
 A.calMoveTo = ({ from, to }) => {
   const pl = plan(),
     o = moveOrigin(from);
+  calWas = JSON.stringify(pl.moved);
   if (o === to) delete pl.moved[o];
   else pl.moved[o] = to;
   calBack();
-  if (CAL) CAL.sel = to;
+  if (CAL) {
+    CAL.sel = to;
+    CAL.mv = '';
+  }
   planSave();
-  toast('Moved to ' + (to === today() ? 'today' : shortDate(to)));
+  toast(
+    'Moved to ' + (to === today() ? 'today' : shortDate(to)),
+    '',
+    calNew() ? { act: 'calMoveUndo', label: 'Undo' } : null,
+  );
 };
 /* your own events */
 let EV = null;
@@ -631,6 +683,7 @@ A.calMore = ({ n }) => {
   renderCal();
 };
 A.calPat = () => {
+  if (calNew()) return A.calSet();
   const el = $('#calPat');
   if (el) el.scrollIntoView({ block: 'start' });
 };
@@ -662,3 +715,202 @@ A.calItem = ({ date, i }) => {
     true,
   );
 };
+
+/* ================= the calendar with an account =================
+   One screen: the month's name, a strip of the week to swipe, the chosen day in full right under it, and what is
+   coming up. The month is one pull (or a tap on its name) away and folds back to the week of the day picked.
+   What is a setting (training days, the usual time, rehab, adding the plan to the phone's own calendar) is
+   behind the button in the header. The strip, the month and the marks are shared with the coach's calendar of
+   a client (07ca-calstrip.js, calview.js). Nothing new is stored: it draws what planFor, the habits, the cycle
+   record and the day summaries already hold. */
+const calNew = () => !!CAL && CAL.mode === 'new';
+let calWas = ''; // the moved sessions as they stood before the last move, for Undo
+/* what counts on a day. On a day gone by, something that was neither done nor marked missed is left out of the
+   ring: an event nobody ticked says nothing either way. */
+function calThings(k) {
+  const tk = today(),
+    hb = calHabits(k),
+    items = planFor(k)
+      .filter(it => !it.skipped && !(it.type === 'ev' && it.k === 'rest'))
+      .map(it => ({ t: it.t, done: !!it.done, missed: !!it.missed }));
+  if (hb) items.push({ t: hb.t, done: !!hb.done, missed: false });
+  return k < tk ? items.filter(x => x.done || x.missed) : items;
+}
+function calMarkOf(k) {
+  const things = calThings(k),
+    h = P.hist[k];
+  return {
+    ...dayMark(things),
+    food: h && h.n ? (h.zn ? 'zn' : 'lg') : '',
+    cls: cyCal(k),
+    say: things.map(x => x.t + (x.done ? ', done' : x.missed ? ', missed' : '')).join('; '),
+  };
+}
+/* where a session can be moved to: today or later, within four weeks, a day with no session of its own */
+const calMoveCan = (from, k) => k >= today() && k <= addDays(today(), 27) && k !== from && !trainPlanned(k);
+const calMoveWhy = k =>
+  k < today()
+    ? 'Pick today or a day after.'
+    : trainPlanned(k)
+      ? 'There is a session on that day already.'
+      : 'Pick a day in the next four weeks.';
+A.calFold = () => {
+  CAL.open = !CAL.open;
+  CAL.cur = CAL.sel.slice(0, 7);
+  CAL.dir = 0;
+  renderCal();
+};
+A.calMoveX = () => {
+  CAL.mv = '';
+  renderCal();
+};
+A.calMoveUndo = () => {
+  if (!calWas) return;
+  plan().moved = JSON.parse(calWas);
+  calWas = '';
+  planSave();
+  toast('Put back');
+};
+/* a swipe across the strip is a week (a month when it is open) and down or up opens or folds the month; a swipe
+   across the day is the day after or before */
+CS_SWIPE.calStrip = s => {
+  if (!calNew()) return;
+  if (s.x) return A.calNav({ n: s.x });
+  if ((s.y > 0 && !CAL.open) || (s.y < 0 && CAL.open)) A.calFold();
+};
+CS_SWIPE.calDay = s => {
+  if (!calNew() || !s.x || CAL.mv) return;
+  CAL.dir = s.x;
+  CAL.sel = addDays(CAL.sel, s.x);
+  CAL.open = false;
+  renderCal();
+};
+A.calSet = () => {
+  openSheet(`${sh('Calendar settings')}<div class="sheet-b" id="calSetB">${calPattern()}</div>`);
+};
+/* one button to add to the chosen day: an event of your own, and for today or a day gone by, food, a weigh-in or
+   exercise, each of which already exists and is only opened on the right date */
+A.calAddMenu = () => {
+  const d = CAL ? CAL.sel : today(),
+    tk = today();
+  if (d > tk) return A.calEv({ date: d });
+  const opt = (k, icon, t, sub) =>
+    `<button class="cs-opt" data-act="calAddDo" data-k="${k}" data-date="${d}"><span class="ag-i">${ic(icon)}</span><span class="grow"><b>${t}</b><small>${sub}</small></span>${ic('chev-r')}</button>`;
+  openSheet(
+    `${sh('Add to ' + (d === tk ? 'today' : shortDate(d)))}<div class="sheet-b"><div class="cs-opts">${opt('ev', 'cal', 'An event of your own', 'A match, a class, an appointment, a rest day')}${opt('food', 'fork', 'Food', 'Opens the diary for this day')}${opt('wt', 'scale', 'A weigh-in', 'Saved on this date')}${opt('ex', 'bolt', 'Exercise', 'A run, a walk, a session done elsewhere')}</div></div>`,
+  );
+};
+A.calAddDo = async ({ k, date }) => {
+  closeSheet();
+  if (k === 'ev') return A.calEv({ date });
+  if (k === 'wt') {
+    A.addWeight();
+    const el = /** @type {HTMLInputElement} */ ($('#wtD'));
+    if (el) el.value = date;
+    sheets[sheets.length - 1]._onClose = () => renderCal(); // the day's figures show the weigh-in once it is saved
+    return;
+  }
+  await goDate(date);
+  if (k === 'food') openAdd();
+  else A.addExercise();
+};
+/* the chosen day in full */
+function calDayHtml(sel) {
+  const tk = today(),
+    items = planFor(sel),
+    hb = calHabits(sel),
+    cy = cyCalRow(sel),
+    h = P.hist[sel],
+    w = P.wts.find(x => x.d === sel),
+    go = `data-act="goDate" data-date="${sel}"`,
+    figs = [
+      h && h.n
+        ? csFig(
+            `<u class="cs-f ${h.zn ? 'zn' : 'lg'}"></u>`,
+            `${fmt(h.k)}${P.t && P.t.k ? '<small> of ' + fmt(P.t.k) + '</small>' : ''} kcal`,
+            go,
+          )
+        : '',
+      h && h.n && h.p ? csFig('', r0(h.p) + ' g protein', go) : '',
+      h && h.xm ? csFig(ic('bolt'), h.xm + ' min active', go) : '',
+      h && h.st ? csFig(ic('pulse'), fmt(h.st) + ' steps') : '',
+      w ? csFig(ic('scale'), w.kg + ' kg') : '',
+    ].filter(Boolean),
+    rows = list => list.map(it => calRow(it, sel, tk)).join(''),
+    groups = groupDay(items, [
+      ['Training', it => ['train', 'rehab', 'act'].includes(it.type)],
+      ['From your coach', it => it.type === 'coach' || it.type === 'pkg'],
+      ['Your own', () => true],
+    ]),
+    part = (name, html) => `<div class="cs-grp"><h3>${name}</h3>${html}</div>`,
+    hbRow = hb
+      ? `<div class="ag ${hb.done ? 'done' : ''}"><span class="tm tn"></span><span class="ag-i hab">${ic(hb.done ? 'check' : 'flame')}</span><button class="grow ag-t" data-act="hbDayOpen" data-date="${sel}"><b>${esc(hb.t)}</b><small>${esc(hb.sub)}</small></button></div>`
+      : '',
+    own = groups.find(g => g.name === 'Your own'),
+    body =
+      groups
+        .filter(g => g !== own)
+        .map(g => part(g.name, rows(g.items)))
+        .join('') +
+      (hbRow ? part('Habits', hbRow) : '') +
+      (own ? part('Your own', rows(own.items)) : '') +
+      (cy ? part('Your cycle', cy) : '');
+  return `<section class="card cs-day ${CAL.dir ? (CAL.dir > 0 ? 'in-r' : 'in-l') : ''}" id="calDayB" data-swipe="calDay"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2><button class="btn sm" data-act="calAddMenu">${ic('plus')} Add</button></div>
+    ${figs.length ? `<div class="cs-figs">${figs.join('')}</div>` : ''}
+    ${body || `<p class="empty">Nothing planned${sel < tk ? ' or logged' : ''}.</p>`}
+    ${sel <= tk ? `<button class="link" data-act="goDate" data-date="${sel}">Open this day's diary</button>` : ''}</section>`;
+}
+/* what is ahead: the programme in a line, then the next things on the plan. Habits and daily rehab are left out,
+   or every day would be in the list. */
+function calAhead() {
+  const tk = today(),
+    p = activeProg(),
+    pl = plan(),
+    rows = [];
+  for (let i = 1; i <= 28 && rows.length < 5; i++) {
+    const k = addDays(tk, i);
+    for (const it of planFor(k)) {
+      if (it.skipped || it.done || (it.type === 'rehab' && pl.rehab === 'daily') || rows.length >= 5) continue;
+      const icon =
+        it.type === 'coach'
+          ? CAL_KINDS[it.ck].ic
+          : it.type === 'ev'
+            ? (PLAN_KINDS[it.k] || PLAN_KINDS.other)[1]
+            : it.type === 'pkg'
+              ? 'book'
+              : it.type === 'rehab'
+                ? 'pulse'
+                : 'dumbbell';
+      rows.push(
+        `<button class="pr ${it.type}" data-act="calSel" data-date="${k}"><span class="pd"><b>${WD[wdOf(k)]}</b><span class="tn">${pdate(k).getDate()}</span></span><span class="pr-i">${ic(icon)}</span><span class="grow" style="min-width:0"><b class="ell">${esc(it.t)}</b><small class="ell">${esc([i === 1 ? 'Tomorrow' : '', it.tm, it.sub].filter(Boolean).join(', '))}</small></span>${ic('chev-r')}</button>`,
+      );
+    }
+  }
+  let head = '';
+  if (p) {
+    const per = p.days.length,
+      wk = Math.floor(P.prog.at / per) + 1,
+      tot = (p.weeks || 0) * per,
+      kept = planKept();
+    head = `<div class="cs-prog"><div class="between small"><b class="ell">${esc(p.n)}</b><span class="muted" style="flex:none">${p.weeks ? 'Week ' + Math.min(wk, p.weeks) + ' of ' + p.weeks : 'Week ' + wk}</span></div>${tot ? `<div class="bar"><i style="width:${clamp((P.prog.at / tot) * 100, 0, 100)}%"></i></div><p class="tiny muted">${Math.min(P.prog.at, tot)} of ${tot} sessions done${kept ? ', ' + kept.done + ' of ' + kept.n + ' planned sessions kept' : ''}</p>` : ''}${pl.days.length ? '' : `<button class="btn sm ember" data-act="calSet" style="align-self:flex-start">Pick your training days</button>`}</div>`;
+  } else
+    head = `<div class="cs-prog"><p class="small muted">No program yet. Choose one and its sessions are laid out here, week by week.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a program</button></div>`;
+  return `<section class="card stack" id="calAhead"><h2>Coming up</h2>${head}${rows.length ? `<div>${rows.join('')}</div>` : p ? `<p class="small muted">Nothing else is planned in the next four weeks.</p>` : ''}</section>`;
+}
+function calDraw(b) {
+  const tk = today(),
+    keep = b.scrollTop,
+    sb = $('#calSetB');
+  if (sb) sb.innerHTML = calPattern(); // the settings sheet, when it is open over the calendar
+  const shown = CAL.open ? CAL.cur : weekMonth(CAL.sel),
+    can = CAL.mv ? moveTargets(CAL.open ? monthKeys(CAL.cur) : weekKeys(CAL.sel), k => calMoveCan(CAL.mv, k)) : null,
+    mvName = CAL.mv && activeProg() ? sessionOn(CAL.mv).n : 'this session';
+  b.innerHTML = `${csHead({ title: monthTitle(shown), open: CAL.open, tog: 'calFold', nav: 'calNav', today: 'calToday', away: CAL.sel !== tk || (CAL.open && CAL.cur !== tk.slice(0, 7)) })}
+    ${csDays({ sel: CAL.sel, open: CAL.open, month: CAL.cur, mark: calMarkOf, act: 'calSel', can, swipe: 'calStrip', dir: CAL.dir, tog: 'calFold' })}
+    ${CAL.mv ? csMoving('Tap the day to move ' + mvName + ' to. Only this one moves.', 'calMoveX') : ''}
+    ${calDayHtml(CAL.sel)}
+    ${calAhead()}
+    ${csKey({ done: 'Trained, or all of it is done', miss: 'A planned session was missed', more: (P.hist && Object.values(P.hist).some(h => h.zn) ? `<span><span class="cs-n"><u class="cs-f zn"></u></span>Food closed inside your zone</span>` : '') + (cyOn() ? `<span><span class="cs-n"><i class="cs-sw cyp"></i></span>A period day</span><span><span class="cs-n"><i class="cs-sw cye"></i></span>A period expected. Estimate</span>` : '') })}`;
+  CAL.dir = 0;
+  b.scrollTop = keep;
+}

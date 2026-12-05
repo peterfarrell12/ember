@@ -191,7 +191,10 @@ function render() {
   cs.title = st.atRisk ? 'Log something today to keep your streak' : 'Day streak';
   $('#chipGems span').textContent = fmt(P.gems);
   $$('nav.tabs .tab').forEach(b =>
-    b.dataset.tab === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'),
+    b.dataset.tab === S.tab ||
+    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab))
+      ? b.setAttribute('aria-current', 'page')
+      : b.removeAttribute('aria-current'),
   );
   const m = $('#main');
   $('#chipYou').classList.toggle('on', S.tab === 'you' || S.tab === 'settings');
