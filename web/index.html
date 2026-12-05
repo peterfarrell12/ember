@@ -270,10 +270,16 @@
           </div>
         </div>
       </main>
-      <button class="asfab hide" id="asFab" data-act="voice" aria-label="Talk to the assistant">
+      <button class="asfab hide" id="asFab" data-tour="today.voice" data-act="voice" aria-label="Talk to the assistant">
         <svg class="ic"><use href="#i-mic" /></svg>
       </button>
-      <button class="asfab msg hide" id="msgFab" data-act="chat" aria-label="Messages with your coach">
+      <button
+        class="asfab msg hide"
+        id="msgFab"
+        data-tour="coach.chat"
+        data-act="chat"
+        aria-label="Messages with your coach"
+      >
         <svg class="ic"><use href="#i-chat" /></svg><img class="hide" id="msgFabP" alt="" /><b
           class="hide"
           id="msgFabN"
@@ -286,7 +292,7 @@
         <button class="tab" data-act="tab" data-tab="train">
           <svg class="ic"><use href="#i-dumbbell" /></svg>Train
         </button>
-        <button class="fab" data-act="add" aria-label="Log food">
+        <button class="fab" data-act="add" data-tour="today.add" aria-label="Log food">
           <svg class="ic"><use href="#i-plus" /></svg>
         </button>
         <button class="tab" data-act="tab" data-tab="progress">

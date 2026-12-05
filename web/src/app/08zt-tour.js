@@ -36,6 +36,8 @@ function tuSave(side, st) {
     saveProfile();
   }
 }
+/* a chapter for people with a coach is offered only to them */
+const tuWho = side => ({ coached: side === 'me' && coached() });
 const tuDesk = () => (TU.side === 'coach' ? coDesk() : meDesk());
 
 /* ---------- finding what a step points at ---------- */
@@ -111,6 +113,17 @@ const TOUR_GO = {
   'co.reach': () => {
     closeAll();
     if (!coDesk() && S.tab !== 'library') A.tab({ tab: 'library' });
+  },
+  /* a person's own app */
+  'me.today': () => {
+    tuHome();
+    if (S.date !== today()) goDate(today());
+    $('#main').scrollTop = 0;
+  },
+  'me.coach': () => A.coachSpace(),
+  'me.share': () => {
+    closeAll();
+    A.myCoach();
   },
 };
 
@@ -262,6 +275,7 @@ async function tuGoto(i, dir = 1) {
 /* a step with no name of its own (an opening card) is "there" when its move has nothing left to do */
 function tuAt(go) {
   if (go === 'co.home') return !sheets.length && S.tab === (coDesk() ? 'home' : 'clients');
+  if (go === 'me.today') return !sheets.length && S.tab === 'today' && S.date === today();
   return false;
 }
 function tuAdvance() {
@@ -311,9 +325,15 @@ function tuFinish() {
   TU.side = side;
   tuHome();
   if (side === 'coach') A.dhShut();
-  const pr = tourProgress(side, tuState(side)),
-    next = tourNext(side, tuState(side));
+  const pr = tourProgress(side, tuState(side), tuWho(side)),
+    next = tourNext(side, tuState(side), tuWho(side));
   if (pr.all) usageCount('tour_done');
+  // a person's own tour pays a little XP, once, when the last chapter is done
+  if (pr.all && side === 'me' && !P.tour.xp) {
+    P.tour.xp = 1;
+    grant(20, 0, null, 'The tour');
+    saveProfile();
+  }
   render();
   openSheet(
     `${sh(pr.all ? 'That is the tour' : 'Chapter done')}<div class="sheet-b stack tu-fin" id="tuFin">
@@ -340,15 +360,15 @@ A.tuStart = ({ id, from } = {}) => {
   if (!tuOn()) return;
   const side = tuSide(),
     st = tuState(side),
-    list = tourList(side, st),
-    ch = (id && list.find(c => c.id === id)) || tourNext(side, st) || list[0];
+    list = tourList(side, st, tuWho(side)),
+    ch = (id && list.find(c => c.id === id)) || tourNext(side, st, tuWho(side)) || list[0];
   if (!ch) return;
   closeAll();
   if (!tuReady(ch))
     return openSheet(
       `${sh('The tour uses the Sample clients')}<div class="sheet-b stack"><p>You removed the Sample clients. The tour walks round them, so that nothing in it touches a real client.</p><p class="small muted">They are invented, marked Sample, and can be removed again from Clients when you are done.</p></div><div class="sheet-f row" style="gap:10px"><button class="btn ember" data-act="tuSamples" data-id="${ch.id}">Show them and start</button><button class="btn ghost" data-act="close">Not now</button></div>`,
     );
-  if (!tourProgress(side, st).began) usageCount('tour_started');
+  if (!tourProgress(side, st, tuWho(side)).began) usageCount('tour_started');
   tuEnd();
   TU.side = side;
   TU.ch = ch;
@@ -366,12 +386,12 @@ A.tuStart = ({ id, from } = {}) => {
 A.tuOpen = () => {
   if (!tuOn()) return;
   const side = tuSide(),
-    list = tourList(side, tuState(side)),
-    pr = tourProgress(side, tuState(side)),
-    next = tourNext(side, tuState(side));
+    list = tourList(side, tuState(side), tuWho(side)),
+    pr = tourProgress(side, tuState(side), tuWho(side)),
+    next = tourNext(side, tuState(side), tuWho(side));
   openSheet(
     `${sh('Take the tour')}<div class="sheet-b stack" id="tuList">
-      <p class="small muted">${side === 'coach' ? 'A walk round the coach view on your Sample clients, a chapter at a time. Nothing in it reaches a real person.' : 'A walk round Ember on your own screens, a chapter at a time.'} ${pr.all ? 'You have done every chapter.' : pr.done ? `${pr.done} of ${pr.n} done, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} left.` : `${pr.n} chapters, about ${pr.mins} minutes in all.`}</p>
+      <p class="small muted">${side === 'coach' ? 'A walk round the coach view on your Sample clients, a chapter at a time. Nothing in it reaches a real person.' : 'A walk round Ember on your own screens, a chapter at a time. Nothing is logged or changed while you look.'} ${pr.all ? 'You have done every chapter.' : pr.done ? `${pr.done} of ${pr.n} done, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} left.` : `${pr.n} chapters, about ${pr.mins} minutes in all.`}</p>
       <div class="tu-chs">${list
         .map(
           (c, i) =>
@@ -386,9 +406,17 @@ function tuOfferCard() {
   if (!tuOn() || TU.ch) return '';
   const side = tuSide(),
     st = tuState(side),
-    pr = tourProgress(side, st);
+    pr = tourProgress(side, st, tuWho(side));
   if (st.off || pr.began || pr.all) return '';
   return `<section class="card tu-offer" id="tuOffer"><div class="grow"><h2>New here? Take the tour</h2><p class="small muted">${side === 'coach' ? `${pr.n} short chapters on your Sample clients, about ${pr.mins} minutes in all. You press the real buttons, and nothing reaches a real person.` : `${pr.n} short chapters on your own screens, about ${pr.mins} minutes in all.`}</p></div><div class="row tu-offer-a"><button class="btn sm ember" data-act="tuStart">Start the tour</button><button class="btn sm ghost" data-act="tuLater">Not now</button></div></section>`;
+}
+/* a person's own Today: one strip in their first fortnight, until the tour is begun or put aside */
+function tuStrip() {
+  if (!tuOn() || TU.ch || isCoach() || S.date !== today()) return '';
+  const st = tuState('me'),
+    pr = tourProgress('me', st, tuWho('me'));
+  if (st.off || pr.began || pr.all || !pr.n || P.created < addDays(today(), -14)) return '';
+  return `<div class="pstrip tu-strip" id="tuStrip"><button class="tu-strip-go" data-act="tuStart">${ic('flag')}<span class="grow"><b>New here? Take the tour</b><small style="display:block">A walk round your own screens, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'}. Nothing is logged while you look.</small></span></button><button class="icon-btn" data-act="tuLater" aria-label="Not now">${ic('x')}</button></div>`;
 }
 A.tuLater = () => {
   const side = tuSide(),
@@ -400,7 +428,7 @@ A.tuLater = () => {
 };
 /* how the tour stands, for Get set up and Settings */
 const tuLine = () => {
-  const pr = tourProgress(tuSide(), tuState(tuSide()));
+  const pr = tourProgress(tuSide(), tuState(tuSide()), tuWho(tuSide()));
   return pr.all
     ? 'Done'
     : pr.began

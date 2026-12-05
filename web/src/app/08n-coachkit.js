@@ -897,7 +897,7 @@ function coachSpaceHtml() {
   const un = myUnread(),
     lastMsg = myThread().slice(-1)[0];
   out.push(
-    `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat">${ic('chat')}<span class="grow" style="min-width:0"><b>Messages${un ? ' · ' + un + ' new' : ''}</b><small class="ell" style="display:block">${lastMsg ? esc(lastMsg.t.slice(0, 70)) : 'Ask ' + who + ' anything about your plan'}</small></span>${ic('chev-r')}</button>`,
+    `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-tour="coach.msgs">${ic('chat')}<span class="grow" style="min-width:0"><b>Messages${un ? ' · ' + un + ' new' : ''}</b><small class="ell" style="display:block">${lastMsg ? esc(lastMsg.t.slice(0, 70)) : 'Ask ' + who + ' anything about your plan'}</small></span>${ic('chev-r')}</button>`,
   );
   out.push(myPlanCard()); // what the coach has set, in one list (08vq-clienthub.js)
   out.push(grClientBlock());

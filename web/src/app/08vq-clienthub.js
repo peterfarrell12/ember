@@ -826,7 +826,7 @@ function myPlanCard() {
   if (hb) out.push(row('Habits', `<b>${hb}</b> on To do today`, 'data-act="myPlanGo" data-to="today"'));
   if ((co.steps || {}).goal) out.push(row('Steps', `<b>${fmt(co.steps.goal)}</b> a day`, 'data-act="stepsToday"'));
   if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, ''));
-  return `<div class="grp">Your plan</div><section class="card" id="myPlan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a change to your targets or programme arrives as an offer you accept.</p>`;
+  return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a change to your targets or programme arrives as an offer you accept.</p>`;
 }
 const WD_LONG = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
 A.myPlanGo = ({ to }) => {

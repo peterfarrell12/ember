@@ -102,6 +102,24 @@ test('what is kept: chapters done, the place in one left part-way, and nothing o
   assert.equal(tourProgress('coach', st).mins, 0);
 });
 
+test('a chapter about a coach is only for someone who has one', () => {
+  assert.deepEqual(
+    tourList('me', {}).map(c => c.id),
+    ['me-today'],
+  );
+  assert.deepEqual(
+    tourList('me', {}, { coached: true }).map(c => c.id),
+    ['me-today', 'me-coach'],
+  );
+  // with no coach, Today alone is the whole tour
+  const st = tourDone('me', {}, 'me-today');
+  assert.equal(tourProgress('me', st).all, true);
+  assert.equal(tourProgress('me', st, { coached: true }).all, false);
+  assert.equal(tourNext('me', st, { coached: true }).id, 'me-coach');
+  // a person's own tour only explains: no step asks for a press, so nothing is logged by it
+  for (const ch of TOURS.me) for (const s of ch.steps) assert.ok(!s.try, s.t);
+});
+
 test('each frame has its own steps', () => {
   const ch = TOURS.coach.find(c => c.id === 'co-client'),
     desk = tourSteps(ch, true),

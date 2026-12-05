@@ -219,3 +219,31 @@
   border-radius: var(--r-sm);
   background: var(--bg);
 }
+
+/* the offer on a person's own Today: one strip, the words to the left, "Not now" as a cross */
+.tu-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tu-strip-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tu-strip-go svg {
+  flex: none;
+}
+.tu-strip-go small {
+  color: var(--muted);
+  font-weight: 400;
+}

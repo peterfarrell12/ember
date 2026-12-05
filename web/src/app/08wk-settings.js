@@ -119,7 +119,7 @@ function meSetSecs() {
       i: 'lock',
       g: 'Privacy',
       line: Store.account || 'This device only',
-      find: ['Email', 'Change password', 'Sign in', 'Sign out', 'Delete account'],
+      find: ['Take the tour', 'Email', 'Change password', 'Sign in', 'Sign out', 'Delete account'],
       body: meSetAcct,
     },
   ];
@@ -310,6 +310,7 @@ function meSetAcct() {
           Store.mode !== 'cloud' && authConfigured() ? stBtn('signIn', 'Sign in') : '',
         ),
     Store.account && stLink('setPassword', 'Change password'),
+    tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Your diary, photos and everything else, for good</small></span>${ic('chev-r')}</button>`,

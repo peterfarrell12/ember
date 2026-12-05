@@ -36,14 +36,27 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
-/* a person with a diary, past the first run, switched to the coach view with its sample clients */
-const coach = async (width, height = 900, colorScheme = 'light') => {
+/* a person with a diary, past the first run, on their own Today; `fresh` makes them a week old */
+const person = async (width, height = 900, colorScheme = 'light', fresh = false) => {
   const ctx = await browser.newContext({
     viewport: { width, height },
     colorScheme,
     deviceScaleFactor: process.env.SHOTS ? 2 : 1,
   });
-  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  await ctx.addInitScript({ path: proto + 'seed.js' });
+  /* before the stand-in database reads what the seed left */
+  if (fresh)
+    await ctx.addInitScript(() => {
+      const db = JSON.parse(localStorage.getItem('mockdb') || '{}'),
+        k = Object.keys(db).find(k => /\/profile$/.test(k)),
+        d = new Date(Date.now() - 7 * 864e5);
+      if (!k || db[k].tourTest) return;
+      db[k].created =
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      db[k].tourTest = 1;
+      localStorage.setItem('mockdb', JSON.stringify(db));
+    });
+  await ctx.addInitScript({ path: proto + 'mock.js' });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
@@ -57,6 +70,12 @@ const coach = async (width, height = 900, colorScheme = 'light') => {
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
   await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForTimeout(600);
+  return pg;
+};
+/* the same person switched to the coach view with its sample clients */
+const coach = async (width, height = 900, colorScheme = 'light') => {
+  const pg = await person(width, height, colorScheme);
   await pg.click('#chipYou');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
@@ -150,7 +169,7 @@ const clientsNow = pg =>
 const NO_ACCOUNT = ['nav.forms', 'nav.casts'];
 const expected = (id, desk) =>
   tourSteps(
-    TOURS.coach.find(c => c.id === id),
+    [...TOURS.coach, ...TOURS.me].find(c => c.id === id),
     desk,
   )
     .map(s => s.at || 'intro')
@@ -316,6 +335,69 @@ try {
       assert.ok(seen.length >= 8);
       for (const c of seen) assert.ok(c.cardIn && c.ringIn, c.at);
       assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    });
+    await pg.context().close();
+  }
+
+  /* ---------- a person's own tour ---------- */
+  /* everything kept, less the profile (where the tour's own progress and its XP go) */
+  const diaryNow = pg =>
+    pg.evaluate(() => {
+      const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
+      return JSON.stringify(
+        Object.keys(db)
+          .filter(k => !/\/profile$/.test(k))
+          .sort()
+          .map(k => [k, db[k]]),
+      );
+    });
+  for (const [w, h, tag] of [
+    [390, 844, 'me-phone'],
+    [1280, 860, 'me-desk'],
+  ]) {
+    const pg = await person(w, h, 'light', true);
+    const before = await diaryNow(pg);
+    await step(`${tag}: Today offers the tour as one strip to someone new, and it starts from there`, async () => {
+      assert.match(await pg.innerText('#tuStrip'), /New here\? Take the tour[\s\S]*about 1 minute/);
+      await shot(pg, `${tag}-strip`);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await pg.click('#tuStrip [data-act="tuStart"]');
+      const c = await card(pg, '');
+      assert.equal(c.title, 'Today');
+      assert.equal(await pg.locator('#tuStrip').count(), 0, 'the strip goes once the tour is under way');
+      await pg.keyboard.press('Escape');
+    });
+    await step(`${tag}: "Today" lights each part of the screen, and only explains`, async () => {
+      const seen = await walk(pg, 'me-today', tag);
+      assert.deepEqual(
+        seen.map(c => c.at),
+        expected('me-today', w > 1000),
+      );
+      for (const c of seen) {
+        assert.ok(c.cardIn && c.ringIn && c.clear, c.at);
+        assert.equal(c.try, false, 'no step of a person’s own tour asks for a press');
+      }
+      await pg.waitForSelector('#tuFin');
+      // someone with no coach has one chapter, so this is the whole tour: said so, and paid once
+      assert.match(await pg.innerText('.sheet:has(#tuFin)'), /That is the tour/);
+      await pg.waitForTimeout(400);
+      await shot(pg, `${tag}-done`);
+      await pg.keyboard.press('Escape');
+      assert.equal(await diaryNow(pg), before, 'nothing was logged or changed');
+      const prof = await pg.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
+        return db[Object.keys(db).find(k => /\/profile$/.test(k))].tour;
+      });
+      assert.deepEqual(prof.done, { 'me-today': 1 });
+      assert.equal(prof.xp, 1);
+    });
+    await step(`${tag}: the chapter about a coach is not offered to someone without one`, async () => {
+      await pg.evaluate(() => window.__tourAct('tuOpen'));
+      await pg.waitForSelector('#tuList');
+      assert.equal(await pg.locator('#tuList .tu-chr').count(), 1);
+      assert.doesNotMatch(await pg.innerText('#tuList'), /coach/i);
+      await pg.keyboard.press('Escape');
+      assert.equal(await pg.locator('#tuStrip').count(), 0);
     });
     await pg.context().close();
   }

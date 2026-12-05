@@ -22,8 +22,9 @@
    the new one once. */
 
 /** @typedef {{ at?: string, t: string, s: string, try?: boolean, until?: string, go?: string, wide?: 'desk' | 'phone' }} TourStep */
-/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples', steps: TourStep[] }} TourChapter */
-/** @typedef {{ done?: Record<string, number>, at?: { c: string, i: number } | null, off?: number, began?: number }} TourState */
+/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples', who?: 'coached', steps: TourStep[] }} TourChapter */
+/** @typedef {{ coached?: boolean }} TourWho who is taking it: a chapter marked `who: 'coached'` is only for someone with a coach */
+/** @typedef {{ done?: Record<string, number>, at?: { c: string, i: number } | null, off?: number, began?: number, xp?: number }} TourState */
 
 /** @type {Record<string, TourChapter[]>} */
 export const TOURS = {
@@ -306,6 +307,118 @@ export const TOURS = {
       ],
     },
   ],
+
+  /* ---------------- a person's own app, on their own screens: every step only explains ---------------- */
+  me: [
+    {
+      id: 'me-today',
+      v: 1,
+      t: 'Today',
+      s: 'What is left to eat, what there is to do, and the quickest ways to log.',
+      mins: 1,
+      steps: [
+        {
+          go: 'me.today',
+          t: 'Today',
+          s: 'Each day starts here. This is a short walk round the screen: nothing is logged or changed while you look.',
+        },
+        {
+          at: 'today.week',
+          go: 'me.today',
+          t: 'Your week',
+          s: 'A flame for each day you logged something. Press any day to open it, and the count at the top is your days in a row.',
+        },
+        {
+          at: 'today.hero',
+          go: 'me.today',
+          t: 'What is left today',
+          s: 'Calories left against your budget, the zone that counts as on target, and protein, carbohydrate, fat and fibre below.',
+        },
+        {
+          at: 'today.next',
+          go: 'me.today',
+          t: 'The next step',
+          s: 'One line that says what is worth doing now, with the button that does it.',
+        },
+        {
+          at: 'today.todo',
+          go: 'me.today',
+          t: 'To do today',
+          s: 'Your habits and tasks, and anything a coach has set. Some tick themselves from what you log. The arrow folds the list to one line.',
+        },
+        {
+          at: 'today.meals',
+          go: 'me.today',
+          t: 'Your food',
+          s: 'Each meal with what is in it. The plus beside a meal adds straight to that meal, and a food opens to change its amount.',
+        },
+        {
+          at: 'today.add',
+          go: 'me.today',
+          t: 'Add anything',
+          s: 'Search, scan a barcode, take a photo or describe what you ate. Water, exercise and a weigh-in are here too.',
+        },
+        {
+          at: 'today.voice',
+          go: 'me.today',
+          t: 'Or just say it',
+          s: 'Tap and say what you ate. Ember AI logs each food at a usual portion, marked as an estimate for you to check.',
+        },
+        {
+          at: 'today.quick',
+          go: 'me.today',
+          t: 'Four quick trackers',
+          s: 'One press adds to each. You choose which four under Settings, Appearance.',
+        },
+      ],
+    },
+    {
+      id: 'me-coach',
+      v: 1,
+      t: 'Your coach',
+      s: 'What your coach sees, where their plan for you lives, and how to reach them.',
+      mins: 1,
+      who: 'coached',
+      steps: [
+        {
+          at: 'coach.share',
+          go: 'me.share',
+          t: 'What your coach sees',
+          s: 'Only the areas switched on here, and you can change them or pause sharing at any time. Progress photos are never included: you choose those one at a time.',
+        },
+        {
+          at: 'coach.sees',
+          go: 'me.share',
+          t: 'Check it yourself',
+          s: 'This shows exactly the copy your app sends your coach, so you never have to wonder.',
+        },
+        {
+          at: 'coach.plan',
+          go: 'me.coach',
+          t: 'Your plan',
+          s: 'Everything your coach has set for you, in one list. Your diary stays your own: a change from your coach arrives as an offer for you to accept.',
+        },
+        {
+          at: 'coach.msgs',
+          go: 'me.coach',
+          t: 'Messages',
+          s: 'Ask your coach anything about your plan. You see Sent and Seen under your messages, as on a phone.',
+        },
+        {
+          at: 'coach.box',
+          go: 'me.today',
+          t: 'Your coach on Today',
+          s: 'Anything new from your coach sits in this one box: a message, a check-in that is due, an offer to accept.',
+        },
+        {
+          at: 'coach.chat',
+          go: 'me.today',
+          t: 'One press away',
+          s: 'This button opens your conversation from anywhere in the app.',
+        },
+      ],
+    },
+  ],
 };
 
 /** every name a step points at or waits for, for the test that looks for each in the screens
@@ -345,36 +458,42 @@ export function tourClean(raw) {
     out.at = { c: r.at.c, i: Math.max(0, Math.floor(+r.at.i) || 0) };
   if (r.off) out.off = 1;
   if (r.began) out.began = 1;
+  if (r.xp) out.xp = 1;
   return out;
 }
 /** the chapters of one side, each with how it stands: done, done in an older form (fresh), or part-way (at)
  * @param {string} side
  * @param {any} state
+ * @param {TourWho} [who]
  * @returns {(TourChapter & { done: boolean, fresh: boolean, at: number })[]} */
-export function tourList(side, state) {
+export function tourList(side, state, who = {}) {
   const st = tourClean(state);
-  return (TOURS[side] || []).map(ch => {
-    const v = (st.done || {})[ch.id] || 0;
-    return {
-      ...ch,
-      done: v >= ch.v,
-      fresh: v > 0 && v < ch.v,
-      at: st.at && st.at.c === ch.id ? Math.min(st.at.i, ch.steps.length - 1) : -1,
-    };
-  });
+  return (TOURS[side] || [])
+    .filter(ch => ch.who !== 'coached' || !!who.coached)
+    .map(ch => {
+      const v = (st.done || {})[ch.id] || 0;
+      return {
+        ...ch,
+        done: v >= ch.v,
+        fresh: v > 0 && v < ch.v,
+        at: st.at && st.at.c === ch.id ? Math.min(st.at.i, ch.steps.length - 1) : -1,
+      };
+    });
 }
 /** the chapter to offer next: the one left part-way, else the first not done
  * @param {string} side
- * @param {any} state */
-export function tourNext(side, state) {
-  const list = tourList(side, state);
+ * @param {any} state
+ * @param {TourWho} [who] */
+export function tourNext(side, state, who = {}) {
+  const list = tourList(side, state, who);
   return list.find(c => c.at >= 0 && !c.done) || list.find(c => !c.done) || null;
 }
 /** how far through: chapters done of how many, and the minutes left
  * @param {string} side
- * @param {any} state */
-export function tourProgress(side, state) {
-  const list = tourList(side, state),
+ * @param {any} state
+ * @param {TourWho} [who] */
+export function tourProgress(side, state, who = {}) {
+  const list = tourList(side, state, who),
     left = list.filter(c => !c.done);
   return {
     n: list.length,
