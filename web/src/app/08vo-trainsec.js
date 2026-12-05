@@ -308,6 +308,20 @@ function trVolume(sess, done) {
     if (!s.mg) for (const it of s.items || []) tally[exg(it.ex)] = (tally[exg(it.ex)] || 0) + (it.sets || []).length;
     for (const [g, n] of Object.entries(tally)) if (GROUPS[g] && g !== 'mobility') mg[g] = (mg[g] || 0) + n / 4;
   }
+  // finer than the groups: sets by the main muscle of each exercise, from the sessions whose sets were sent
+  const fine = {};
+  let fineN = 0;
+  for (const s of sess) {
+    if (s.d <= from || s.kind === 'rehab' || !(s.items || []).some(it => Array.isArray(it.sets))) continue;
+    fineN++;
+    for (const it of s.items) {
+      const e = EXS[it.ex],
+        n = Array.isArray(it.sets) ? it.sets.length : 0;
+      if (e && e.m && e.m !== 'full' && !['mobility', 'rehab', 'cond'].includes(e.g) && n)
+        fine[e.m] = (fine[e.m] || 0) + n;
+    }
+  }
+  const fineRows = Object.entries(fine).sort((a, b) => b[1] - a[1]);
   const rows = Object.entries(mg)
     .map(([g, n]) => ({ g, n: Math.round(n * 10) / 10 }))
     .filter(r => r.n)
@@ -330,7 +344,7 @@ function trVolume(sess, done) {
             '',
           )}</div><p class="tiny muted">Working sets a week, the last four weeks. The shaded band is ${SET_RANGE[0]} to ${SET_RANGE[1]}, a general range for building muscle, not a target for everyone.</p>${pp || ul ? `<p class="small">${[pp ? 'Push to pull ' + pp + ' to 1' : '', ul ? 'upper to lower ' + ul + ' to 1' : ''].filter(Boolean).join(', ')}.</p>` : ''}`
       : ''
-  }${low.length ? `<div><b class="small">Sets most often left out</b>${low.map(r => `<div class="between small" style="padding:5px 0;border-top:1px solid var(--line)"><span>${esc(exn(r.ex))}</span><span class="tn">${r.got} of ${r.want} · ${r.pct}%</span></div>`).join('')}</div>` : ''}</section>`;
+  }${fineRows.length > 1 ? `<div id="trsFine"><b class="small">By muscle, from ${fineN === 1 ? 'the last session' : 'the last ' + fineN + ' sessions'} sent in full</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${fineRows.map(([m, n]) => `<span class="pill">${MUSCLES[m]} ${n}</span>`).join('')}</div><p class="tiny muted">Sets counted for the main muscle of each exercise only.</p></div>` : ''}${low.length ? `<div><b class="small">Sets most often left out</b>${low.map(r => `<div class="between small" style="padding:5px 0;border-top:1px solid var(--line)"><span>${esc(exn(r.ex))}</span><span class="tn">${r.got} of ${r.want} · ${r.pct}%</span></div>`).join('')}</div>` : ''}</section>`;
 }
 
 /* cardio and other exercise from the days they share */

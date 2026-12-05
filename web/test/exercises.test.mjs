@@ -19,6 +19,7 @@ import {
   exOf,
   exSearch,
   exSwaps,
+  exNamed,
   exPass,
   exLine,
   kitFits,
@@ -119,9 +120,17 @@ test('the search scorecard', () => {
 test('search: muscles, kit, other names, one corrected spelling', () => {
   const list = exAll({});
   const ids = q => exSearch(list, q).list.map(e => e.id);
-  assert.ok(ids('hamstrings').slice(0, 12).every(id => EXS[id].m === 'hams'), 'a muscle asks for that muscle');
+  assert.ok(
+    ids('hamstrings')
+      .slice(0, 12)
+      .every(id => EXS[id].m === 'hams'),
+    'a muscle asks for that muscle',
+  );
   assert.notEqual(ids('back')[0], 'squat', 'back is rows and pulls before it is Back squat');
-  assert.ok(ids('kettlebell').length >= 30 && ids('kettlebell').every(id => EXS[id].eq === 'kb' || /kettlebell/i.test(EXS[id].n)));
+  assert.ok(
+    ids('kettlebell').length >= 30 &&
+      ids('kettlebell').every(id => EXS[id].eq === 'kb' || /kettlebell/i.test(EXS[id].n)),
+  );
   assert.equal(ids('press up')[0], 'pushup');
   assert.equal(ids('rdl').includes('hurdle'), false, 'three letters do not match inside a word');
   const fix = exSearch(list, 'benhc press');
@@ -142,11 +151,23 @@ test('filters: body part, muscle, kit, level, own, favourites, hidden', () => {
   assert.ok(exSearch(list, '', { kit: 'bw' }).list.every(e => e.eq === 'bw'));
   assert.ok(exSearch(list, '', { kit: 'db' }).list.every(e => KIT_EQ.db.includes(e.eq)));
   assert.ok(exSearch(list, '', { lv: 3 }).list.every(e => e.lv === 3));
-  assert.deepEqual(exSearch(list, '', { only: 'mine' }).list.map(e => e.id), ['xa']);
-  assert.deepEqual(exSearch(list, '', { only: 'fav', fav: new Set(['bench']) }).list.map(e => e.id), ['bench']);
+  assert.deepEqual(
+    exSearch(list, '', { only: 'mine' }).list.map(e => e.id),
+    ['xa'],
+  );
+  assert.deepEqual(
+    exSearch(list, '', { only: 'fav', fav: new Set(['bench']) }).list.map(e => e.id),
+    ['bench'],
+  );
   const hide = new Set(['bench']);
-  assert.equal(exSearch(list, 'bench press', { hide }).list.some(e => e.id === 'bench'), false);
-  assert.deepEqual(exSearch(list, '', { hide, only: 'hidden' }).list.map(e => e.id), ['bench']);
+  assert.equal(
+    exSearch(list, 'bench press', { hide }).list.some(e => e.id === 'bench'),
+    false,
+  );
+  assert.deepEqual(
+    exSearch(list, '', { hide, only: 'hidden' }).list.map(e => e.id),
+    ['bench'],
+  );
   assert.equal(exPass(EXS.squat, { g: 'legs', eq: 'bb', mv: 'squat' }), true);
   assert.equal(kitFits(EXS.squat, 'db'), false);
   assert.equal(exLine(EXS.squat), 'Quads · Barbell · Intermediate');
@@ -160,10 +181,20 @@ test('swaps do the same job, on kit the person has', () => {
   const s = exSwaps(EXS.legpress, list);
   assert.ok(s.length >= 3 && s.length <= 6);
   for (const e of s) assert.ok(e.id !== 'legpress' && e.mv === 'squat' && e.m === 'quads');
-  assert.notEqual(s[0].eq, 'machine', 'another kind of kit first: the machine is taken');
+  assert.ok(
+    s.some(e => e.eq !== 'machine'),
+    'something on another kind of kit, in case the machine is taken',
+  );
+  assert.equal(exSwaps(EXS.bench, list)[0].n, 'Incline bench press', 'the nearest thing leads');
   const home = exSwaps(EXS.bench, list, 'db');
-  assert.ok(home.slice(0, 3).every(e => KIT_EQ.db.includes(e.eq)), 'what fits the kit leads');
-  assert.ok(exSwaps(EXS.hamstr, list).every(e => e.g === 'mobility' || e.g === 'rehab'), 'a stretch swaps for a stretch');
+  assert.ok(
+    home.slice(0, 3).every(e => KIT_EQ.db.includes(e.eq)),
+    'what fits the kit leads',
+  );
+  assert.ok(
+    exSwaps(EXS.hamstr, list).every(e => e.g === 'mobility' || e.g === 'rehab'),
+    'a stretch swaps for a stretch',
+  );
   assert.ok(exSwaps(EXS.squat, list).every(e => e.g !== 'rehab' && e.g !== 'mobility'));
   let thin = 0;
   for (const e of list) if (!['rehab', 'mobility', 'cond'].includes(e.g) && exSwaps(e, list).length < 2) thin++;
@@ -178,7 +209,8 @@ test('the muscle diagram', () => {
   assert.equal((svg.match(/class="mm-a"/g) || []).length, 1, 'one main muscle filled');
   assert.equal((svg.match(/class="mm-b"/g) || []).length, 2);
   const tap = muscleMap('', [], { tap: true });
-  for (const m of Object.keys(MUSCLES)) if (m !== 'full') assert.ok(tap.includes('data-m="' + m + '"'), m + ' can be tapped');
+  for (const m of Object.keys(MUSCLES))
+    if (m !== 'full') assert.ok(tap.includes('data-m="' + m + '"'), m + ' can be tapped');
   assert.ok(!/NaN|undefined/.test(svg + tap));
 });
 
@@ -212,6 +244,19 @@ test('main muscles agree with a public-domain dataset, or the difference has bee
       assert.ok(!x.reviewed[id], id + ' now agrees: take it off the reviewed list');
       continue;
     }
-    assert.ok(x.reviewed[id], `${EXS[id].n}: Ember says ${EXS[id].m}, "${name}" there says ${theirs}. Change it or add the reason under reviewed.`);
+    assert.ok(
+      x.reviewed[id],
+      `${EXS[id].n}: Ember says ${EXS[id].m}, "${name}" there says ${theirs}. Change it or add the reason under reviewed.`,
+    );
   }
+});
+
+test('a written name finds its exercise by its other names, and nothing looser', () => {
+  assert.equal(exNamed('Pull Up').id, 'pullup');
+  assert.equal(exNamed('pullups').id, 'pullup');
+  assert.equal(exNamed('Barbell Bench Press').id, 'bench');
+  assert.equal(exNamed('back squat').id, 'squat');
+  assert.equal(exNamed('Landmine rainbow twist of my own'), null);
+  assert.equal(exNamed('press'), null, 'part of a name is not a match');
+  assert.equal(exNamed(''), null);
 });

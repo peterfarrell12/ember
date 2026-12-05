@@ -1,0 +1,323 @@
+/* The exercise library: one browser and one exercise page (07e-exercises.js). */
+
+/* ---------- the muscle diagram ---------- */
+.mm {
+  display: block;
+  width: 100%;
+  max-width: 230px;
+  height: auto;
+}
+.mm .mm-h,
+.mm .mm-n {
+  fill: var(--surface-2);
+  stroke: var(--line);
+  stroke-width: 0.8;
+}
+.mm .mm-a {
+  fill: var(--ember);
+  stroke: var(--ember);
+  stroke-width: 0.8;
+}
+.mm .mm-b {
+  fill: var(--ember-soft);
+  stroke: var(--ember);
+  stroke-width: 0.8;
+}
+.mm text {
+  font: 600 8px var(--body);
+  fill: var(--muted);
+}
+.mm-tap g[data-act] {
+  cursor: pointer;
+  outline: none;
+}
+.mm-tap g[data-act]:hover,
+.mm-tap g[data-act]:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.mm-tap g.mm-n:hover {
+  fill: var(--ember-soft);
+}
+
+/* ---------- the browser ---------- */
+.xb {
+  display: block;
+  min-width: 0;
+}
+.xb-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.xb .chips {
+  gap: 6px;
+}
+.xb .chip-b {
+  height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.xb .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.xb-tabs,
+.xb-fs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -2px;
+  padding: 0 2px;
+  align-items: center;
+}
+.xb-tabs::-webkit-scrollbar,
+.xb-fs::-webkit-scrollbar {
+  display: none;
+}
+.xb-fp svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+.xb-fp[aria-expanded='true'] {
+  border-color: var(--ink);
+}
+.xb-pan {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.xb-pan .chips {
+  flex-wrap: wrap;
+}
+.xb-mus {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.xb-map {
+  width: min(100%, 300px);
+  align-self: center;
+}
+.xb-map .mm {
+  max-width: none;
+}
+.xb-reg {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 14px;
+}
+.xb-reg small,
+.xb-kit small {
+  display: block;
+  margin-bottom: 4px;
+}
+.xb-kit {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.xb-wide .xb-mus {
+  flex-direction: row;
+  align-items: flex-start;
+}
+.xb-wide .xb-map {
+  flex: 0 0 240px;
+  align-self: flex-start;
+}
+.xb-wide .xb-reg {
+  flex: 1;
+}
+.xb-count {
+  margin: 4px 0 8px;
+  gap: 8px;
+}
+.xb-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.xb-row > .res {
+  flex: 1;
+  min-width: 0;
+}
+.xb-row .res .s {
+  white-space: normal;
+}
+.xb-row + .xb-row {
+  border-top: 1px solid var(--line);
+}
+.xb-i {
+  flex: none;
+}
+.xb-mk {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 4px;
+  color: var(--gold);
+}
+.xb-mk svg {
+  width: 13px;
+  height: 13px;
+}
+.xb-r[aria-current='true'] {
+  background: var(--surface-2);
+}
+.xb .grp {
+  margin-top: 12px;
+}
+
+/* on a computer's Library page: the list, with the open exercise beside it */
+.xb-wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  gap: 18px;
+  align-items: start;
+}
+.xb-wide .xb-tabs,
+.xb-wide .xb-fs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.xb-prev {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 18px;
+}
+
+/* ---------- an exercise's page ---------- */
+.xp {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.xp h4 {
+  margin: 8px 0 0;
+  font: 700 15px var(--display);
+}
+.xp-h {
+  align-items: flex-start;
+  gap: 10px;
+}
+.xp-n {
+  margin: 0 0 6px;
+  font: 700 22px/1.15 var(--display);
+}
+.xp-pills {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.xp-h .fav[aria-pressed='true'] {
+  color: var(--gold);
+}
+.xp-demo {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.xp-cue {
+  padding: 12px 14px;
+  border-left: 3px solid var(--ember);
+}
+.xp-cue p {
+  margin: 2px 0 0;
+}
+.xp-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.xp-map {
+  flex: 0 0 46%;
+  max-width: 220px;
+}
+.xp-facts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.xp-facts small {
+  display: block;
+  font-size: 12px;
+}
+.xp-facts b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.xp-line {
+  margin: 0;
+  font-size: 15px;
+}
+.xp-steps,
+.xp-miss {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.xp-miss {
+  color: var(--muted);
+}
+.xp-how {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.xp-eh {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.xp-eh .card {
+  text-align: left;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.xp-eh small {
+  font-size: 12px;
+}
+.xp-eh b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.xp-use {
+  flex: none;
+}
+.xp-acts {
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.xp .res .k svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* beside the list, and in a sheet, one exercise to a line */
+.xb-prev .list,
+.xp .list {
+  display: block;
+}

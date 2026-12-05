@@ -329,24 +329,57 @@ try {
     await pg.waitForSelector('#xlList .res');
     const all = +(await pg.innerText('#xlN')).match(/\d+/)[0];
     assert.ok(all >= 100, all + ' exercises');
-    await pg.click('#xlBody [data-act="xlG"][data-g="chest"]');
-    await pg.click('#xlBody [data-act="xlEq"][data-eq="db"]');
+    assert.ok(all >= 600, 'the rebuilt library');
+    // by muscle, on the body or by name, and by kit
+    await pg.click('.xb [data-act="xbOpenF"][data-k="m"]');
+    await pg.click('#xbPan .mm [data-m="chest"] rect >> nth=0');
+    await pg.click('.xb [data-act="xbOpenF"][data-k="eq"]');
+    await pg.click('#xbPan [data-act="xbEq"][data-eq="db"]');
     const chest = +(await pg.innerText('#xlN')).match(/\d+/)[0];
-    assert.ok(chest > 0 && chest < 12);
-    assert.match(await text(pg, '#xlList'), /Dumbbell bench press \| Chest \| Dumbbells · Elbows about 45 degrees/);
-    await pg.click('[data-act="cxNew"]');
-    await pg.fill('#cxN', 'Landmine press');
+    assert.ok(chest > 0 && chest < 30, chest + ' chest exercises with dumbbells');
+    assert.match(await text(pg, '#xlList'), /Dumbbell bench press \| Chest · Dumbbells · Beginner/);
+    await pg.click('.xb [data-act="xbClear"]');
+    // a misspelling is corrected and said; another name finds the exercise
+    await pg.fill('#xlQ', 'hip thrst');
+    await pg.waitForSelector('#xbFixed');
+    assert.match(await text(pg, '#xlList'), /^Hip thrust/);
+    await pg.fill('#xlQ', 'rdl');
+    await pg.waitForFunction(() => /^Romanian deadlift/.test(document.querySelector('#xlList').innerText));
+    // an exercise's page: the muscles, the steps, what to swap it for, and the coach's own cue on it
+    await pg.click('#xlList .xb-r >> nth=0');
+    await pg.waitForSelector('.xp .xp-steps li');
+    const page = await text(pg, '.xp');
+    assert.match(page, /Main muscle \| Hamstrings/);
+    assert.match(page, /How to do it/);
+    assert.match(page, /Common mistakes/);
+    assert.match(page, /Swap it for/);
+    assert.ok((await pg.locator('.xp .mm .mm-a').count()) === 1, 'the main muscle is filled on the diagram');
+    await pg.click('.xp [data-act="covEdit"]');
+    await pg.fill('#covCue', 'Push your hips to the wall behind you.');
+    await pg.fill('#covNote', 'Good for desk workers');
+    await pg.click('[data-act="covSave"]');
+    await pg.waitForFunction(() => /Your cue, which your clients see/.test(document.querySelector('.xp').innerText));
+    assert.match(await text(pg, '.xp'), /Push your hips to the wall behind you\./);
+    await pg.click('.xp [data-act="xpFav"]');
+    await pg.waitForSelector('.xp [data-act="xpFav"][aria-pressed="true"]');
+    await pg.click('.sheet-h [data-act="close"] >> nth=-1');
+    await pg.fill('#xlQ', '');
+    await pg.click('.xb [data-act="xbTab"][data-tab="fav"]');
+    await pg.waitForFunction(() => /^Romanian deadlift/.test(document.querySelector('#xlList').innerText));
+    assert.match(await text(pg, '#xlList'), /Your cue/i);
+    await pg.click('.xb [data-act="xbTab"][data-tab="all"]');
+    await pg.click('.xb [data-act="cxNew"]');
+    await pg.fill('#cxN', 'Landmine arc press');
+    await pg.selectOption('#cxG', 'chest');
+    await pg.selectOption('#cxM', 'chest');
     await pg.fill('#cxCue', 'Press up and across, ribs down.');
     await pg.fill('#cxUrl', 'example.com/landmine');
     await pg.click('[data-act="cxSave"]');
     await pg.waitForSelector('.toast:has-text("should start with https://")');
     await pg.fill('#cxUrl', 'https://example.com/landmine');
     await pg.click('[data-act="cxSave"]');
-    await pg.waitForFunction(() => /Landmine press/.test(document.querySelector('#xlList').innerText));
-    assert.match(
-      await text(pg, '#xlList'),
-      /Landmine press \| Chest \| Yours \| Dumbbells · Press up and across, ribs down\./i,
-    );
+    await pg.waitForFunction(() => /Landmine arc press/.test(document.querySelector('#xlList').innerText));
+    assert.match(await text(pg, '#xlList'), /Landmine arc press Yours \| Chest · Other kit/i);
     await pg.keyboard.press('Escape');
   });
 

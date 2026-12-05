@@ -2697,7 +2697,8 @@ try {
       await a.fill("#cxCue", "Hinge back, snap the hips through.");
       await a.click('[data-act="cxSave"]');
       await a.waitForFunction(() => /Band pull-through/.test(document.querySelector("#xlList").innerText));
-      await a.click('#xlList [data-act="cxEdit"]:has-text("Band pull-through")');
+      await a.click('#xlList .xb-r:has-text("Band pull-through")');
+      await a.click('.xp [data-act="cxEdit"]');
       await a.waitForSelector("#cxVidGo");
       const [pick] = await Promise.all([a.waitForEvent("filechooser"), a.click("#cxVidGo")]);
       await pick.setFiles({ name: "pull-through.mp4", mimeType: "video/mp4", buffer: Buffer.from("not really a video") });

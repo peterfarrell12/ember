@@ -127,6 +127,26 @@ export const exAll = cx =>
 /** One exercise by id, a person's own or built in. */
 export const exOf = (id, cx) => EXS[id] || (cx && cx[id] ? ownExercise(id, cx[id]) : null);
 /** "Quads · Barbell · Intermediate" */
+/**
+ * The built-in exercise a written name means: its own name or one of its other names, however it is spaced or
+ * hyphenated ("pullup", "Pull Up", "RDL"). Nothing looser than that: a near miss is not a match.
+ * @param {string} name
+ */
+export function exNamed(name) {
+  const sq = t =>
+    String(t || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  const want = sq(name);
+  if (want.length < 3) return null;
+  const all = Object.values(EXS);
+  return (
+    all.find(e => sq(e.n) === want) ||
+    all.find(e => (e.aka || []).some(a => sq(a) === want)) ||
+    all.find(e => sq(e.n) + 's' === want || sq(e.n) === want + 's') ||
+    null
+  );
+}
 export const exLine = e =>
   [MUSCLES[e.m] || GROUPS[e.g] || '', EQUIP[e.eq] || '', LEVELS[e.lv] || ''].filter(Boolean).join(' · ');
 export const kitFits = (e, kit) => !KIT_EQ[kit] || KIT_EQ[kit].includes(e.eq);
@@ -378,7 +398,20 @@ export function exSwaps(e, list, kit = 'gym', n = 6) {
         c.m &&
         ((e.m2 || []).includes(c.m) || (c.m2 || []).includes(e.m)),
     ),
-    key = c => (kitFits(c, kit) ? 0 : 4) + (c.eq === e.eq ? 1 : 0) + Math.abs((c.lv || 2) - (e.lv || 2)) * 0.5;
+    words = x =>
+      new Set(
+        x.n
+          .toLowerCase()
+          .split(/[^a-z]+/)
+          .filter(w => w.length > 2),
+      ),
+    mine = words(e),
+    // what fits the kit first, then the nearest thing: a shared name ("bench press"), the same helpers, the same level
+    key = c =>
+      (kitFits(c, kit) ? 0 : 4) +
+      Math.abs((c.lv || 2) - (e.lv || 2)) * 0.5 -
+      [...words(c)].filter(w => mine.has(w)).length * 0.6 -
+      (c.m2 || []).filter(m => (e.m2 || []).includes(m)).length * 0.2;
   const order = l => l.map((c, i) => ({ c, i, k: key(c) })).sort((a, b) => a.k - b.k || a.i - b.i);
   const out = order(same).map(x => x.c);
   if (out.length < 3) out.push(...order(near).map(x => x.c));

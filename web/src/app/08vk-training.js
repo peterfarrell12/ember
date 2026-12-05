@@ -151,6 +151,17 @@ A.tpSave = () => {
 /* ---------- a programme from body parts: laid out at once from the exercise library ---------- */
 let PB = null;
 /* the exercises for a body part that fit the kit and what is being worked around, best first */
+/* the same areas, by what an exercise is (its movement and main muscle) and not only by its name, so that an
+   exercise added to the list later is left out as well. Still only the movements that most often aggravate an area. */
+const TP_LIMIT_TAGS = {
+  knee: e => ['squat', 'lunge', 'jump'].includes(e.mv),
+  back: e => e.mv === 'hinge' && e.m === 'lowback',
+  shoulder: e => e.mv === 'pushv',
+  hamstring: e => e.m === 'hams' && e.mv === 'hinge',
+  hip: e => e.mv === 'lunge',
+};
+const tpLimitHit = (e, limits) =>
+  (limits || []).find(l => TP_LIMITS[l][1].test(e.n) || (TP_LIMIT_TAGS[l] && TP_LIMIT_TAGS[l](e)));
 function pbPool(group, opt) {
   const eqs = TP_KIT_EQ[opt.kit],
     out = [],
@@ -159,8 +170,9 @@ function pbPool(group, opt) {
     .filter(e => e.g === group)
     .forEach((e, i) => {
       if (eqs && !eqs.includes(e.eq)) return;
-      const hit = (opt.limits || []).find(l => TP_LIMITS[l][1].test(e.n));
+      const hit = tpLimitHit(e, opt.limits);
       if (hit) return left.push({ id: e.id, why: hit });
+      if (opt.lvl === 'new' && e.lv === 3) return; // nothing marked advanced for someone new
       // someone new starts on machines, dumbbells and bodyweight before the barbell
       out.push({
         id: e.id,
@@ -534,11 +546,17 @@ const xlAll = () =>
     .map(([id, x]) => ({ id, n: x.n, g: x.g, eq: x.eq || 'other', cue: x.cue || '', url: x.url || '', mine: true }))
     .concat(Object.values(EXS).map(e => ({ ...e })));
 A.exLibrary = () => {
+  if (guided()) return xbBrowse();
   openSheet(`${sh('Exercise library')}<div class="sheet-b" id="xlBody"></div>`, true);
   xlDraw();
 };
 /* the library, in its sheet or on the Library's Exercises page (page: cards in a grid, with where each is used) */
 function xlDraw() {
+  if (guided()) {
+    xbDraw();
+    if (LB.ed && $('#lbBuild')) render();
+    return;
+  }
   const b = $('#xlBody');
   if (b) b.innerHTML = xlHtml(false);
   const pg = $('#lbEx');
@@ -548,6 +566,7 @@ function xlDraw() {
 const xlUsed = id =>
   Object.values(S.progs || {}).filter(p => p && p.days && p.days.some(d => d.items.some(it => it.ex === id))).length;
 function xlHtml(page) {
+  if (guided()) return xbHtml(page ? 'page' : 'sheet');
   const q = XL.q.trim().toLowerCase(),
     all = xlAll(),
     list = all.filter(
@@ -599,44 +618,89 @@ A.xlEq = ({ eq }) => {
 };
 /* one of the coach's own exercises: a name, where it belongs, the kit, a cue and a link to a demonstration */
 let CXE = null;
-function cxSheet(id) {
+function cxSheet(id, d) {
   const x = id
     ? TR.cx[id]
-    : { n: XL.q.trim(), g: XL.g && XL.g !== 'mine' ? XL.g : 'legs', eq: XL.eq || 'other', cue: '', url: '' };
-  CXE = { id: id || '', g: x.g || 'legs', eq: x.eq || 'other' };
+    : d
+      ? { g: (d.m && MUSCLE_GROUP[d.m]) || 'legs', ...d, eq: d.eq || 'other' }
+      : { n: XL.q.trim(), g: XL.g && XL.g !== 'mine' ? XL.g : 'legs', eq: XL.eq || 'other', cue: '', url: '' };
+  CXE = { id: id || '', g: x.g || 'legs', eq: x.eq || 'other', from: (!id && d && d.from) || '' };
+  const more = guided(),
+    opts = (o, on, none) =>
+      (none ? `<option value="">${none}</option>` : '') +
+      Object.entries(o)
+        .map(([k, l]) => `<option value="${k}" ${String(k) === String(on || '') ? 'selected' : ''}>${l}</option>`)
+        .join('');
   openSheet(
     `${sh(id ? 'Your exercise' : 'Add your own exercise')}<div class="sheet-b"><label class="f">Name<input class="inp" id="cxN" maxlength="60" value="${esc(x.n || '')}" autocomplete="off" placeholder="Landmine press"></label>
-    <label class="f">Body part<select class="inp" id="cxG">${Object.entries(GROUPS)
-      .map(([k, l]) => `<option value="${k}" ${k === CXE.g ? 'selected' : ''}>${l}</option>`)
-      .join('')}</select></label>
-    <label class="f">Kit<select class="inp" id="cxEq">${Object.entries(EQUIP)
-      .map(([k, l]) => `<option value="${k}" ${k === CXE.eq ? 'selected' : ''}>${l}</option>`)
-      .join('')}</select></label>
+    <label class="f">Body part<select class="inp" id="cxG">${opts(GROUPS, CXE.g)}</select></label>
+    <label class="f">Kit<select class="inp" id="cxEq">${opts(EQUIP, CXE.eq)}</select></label>
+    ${
+      more
+        ? `<div class="grid2"><label class="f">Main muscle<select class="inp" id="cxM">${opts(MUSCLES, x.m, 'Not set')}</select></label><label class="f">Movement<select class="inp" id="cxMv">${opts(MOVES, x.mv, 'Not set')}</select></label></div>
+    <div class="f"><span>Also works, optional</span><div class="chips" id="cxM2">${Object.entries(MUSCLES)
+      .filter(([k]) => k !== 'full')
+      .map(
+        ([k, l]) =>
+          `<button class="chip-b" type="button" data-act="cxM2" data-m="${k}" aria-pressed="${(x.m2 || []).includes(k)}">${l}</button>`,
+      )
+      .join('')}</div></div>
+    <div class="grid2"><label class="f">Level<select class="inp" id="cxLv">${opts(LEVELS, x.lv, 'Not set')}</select></label><label class="f">Logged as<select class="inp" id="cxLog">${opts(LOGS, x.log || 'wr')}</select></label></div>`
+        : ''
+    }
     <label class="f">How to do it, in a line<textarea class="inp" id="cxCue" rows="2" maxlength="200" placeholder="One end of the bar in the corner, press up and across, ribs down.">${esc(x.cue || '')}</textarea></label>
+    ${more ? `<label class="f">The steps, one to a line, optional<textarea class="inp" id="cxSteps" rows="4" maxlength="900" placeholder="Set up, then the movement, then the finish">${esc((x.steps || []).join('\n'))}</textarea></label>` : ''}
     <label class="f">A link to your demonstration, optional<input class="inp" id="cxUrl" type="url" maxlength="300" value="${esc(x.url || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own video, wherever you keep it. It opens outside Ember.</small></label>
-    ${id && libOn() ? `<div class="card stack" id="cxVid"><b>Your video, uploaded</b>${x.vid ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="vidOpen" data-path="${esc(x.vid)}" data-n="${esc(x.n)}" style="width:auto">${ic('play', 'fill')} Watch it</button><button class="btn sm ghost" data-act="cxVideo" id="cxVidGo" style="width:auto">Replace it</button><button class="link" data-act="cxVideoX">Remove</button></div>` : `<button class="btn sm ghost" data-act="cxVideo" id="cxVidGo" style="align-self:flex-start;width:auto">${ic('upload')} Upload a video</button>`}<p class="tiny muted">An MP4, MOV or WebM up to 50 MB. Only you and your clients can open it, and a client sees it on this exercise in their session.</p></div>` : id ? '' : `<p class="tiny muted">Save the exercise, then open it again to upload a video of it.</p>`}</div>
+    ${more && !isCoach() ? '' : id && libOn() ? `<div class="card stack" id="cxVid"><b>Your video, uploaded</b>${x.vid ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="vidOpen" data-path="${esc(x.vid)}" data-n="${esc(x.n)}" style="width:auto">${ic('play', 'fill')} Watch it</button><button class="btn sm ghost" data-act="cxVideo" id="cxVidGo" style="width:auto">Replace it</button><button class="link" data-act="cxVideoX">Remove</button></div>` : `<button class="btn sm ghost" data-act="cxVideo" id="cxVidGo" style="align-self:flex-start;width:auto">${ic('upload')} Upload a video</button>`}<p class="tiny muted">An MP4, MOV or WebM up to 50 MB. Only you and your clients can open it, and a client sees it on this exercise in their session.</p></div>` : id ? '' : `<p class="tiny muted">Save the exercise, then open it again to upload a video of it.</p>`}</div>
     <div class="sheet-f row" style="gap:8px">${id ? `<button class="btn ghost" style="width:auto" data-act="cxDel">Delete</button>` : ''}<button class="btn" data-act="cxSave">Save</button></div>`,
     true,
   );
 }
-A.cxNew = () => cxSheet('');
+A.cxM2 = (_, el) => el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true'));
+A.cxNew = () => (guided() ? A.xbNew({}) : cxSheet(''));
 A.cxEdit = ({ id }) => cxSheet(id);
 A.cxSave = () => {
   const n = ($('#cxN').value || '').trim().slice(0, 60),
     url = ($('#cxUrl').value || '').trim();
   if (!n) return toast('Give it a name.');
   if (url && !/^https:\/\/[^\s<>"']{4,290}$/.test(url)) return toast('The link should start with https://');
-  const id = CXE.id || 'x' + newId();
+  const fresh = !CXE.id,
+    id = CXE.id || 'x' + newId(),
+    was = TR.cx[id] || {},
+    val = k => ($(k) ? $(k).value : ''),
+    m2 = $$('#cxM2 [aria-pressed="true"]')
+      .map(b => b.dataset.m)
+      .filter(k => k !== val('#cxM'))
+      .slice(0, 5),
+    steps = val('#cxSteps')
+      .split('\n')
+      .map(t => t.trim().slice(0, 160))
+      .filter(Boolean)
+      .slice(0, 8);
   TR.cx[id] = {
     n,
     g: $('#cxG').value,
     eq: $('#cxEq').value,
     ...(($('#cxCue').value || '').trim() ? { cue: $('#cxCue').value.trim().slice(0, 200) } : {}),
     ...(url ? { url } : {}),
+    ...(val('#cxM') ? { m: val('#cxM') } : {}),
+    ...(m2.length ? { m2 } : {}),
+    ...(val('#cxMv') ? { mv: val('#cxMv') } : {}),
+    ...(+val('#cxLv') ? { lv: +val('#cxLv') } : {}),
+    ...(val('#cxLog') && val('#cxLog') !== 'wr' ? { log: val('#cxLog') } : {}),
+    ...(steps.length ? { steps } : {}),
+    ...(CXE.from || was.from ? { from: CXE.from || was.from } : {}),
+    ...(was.vid ? { vid: was.vid } : {}),
+    ...(was.vidItem ? { vidItem: was.vidItem } : {}),
   };
   saveTR();
   closeSheet();
+  // added while choosing an exercise: it is the one chosen
+  if (guided() && XB.pick && fresh && PK && PK.cb) return A.pkPick({ id });
+  // a new one is shown among the person's own, where it can be seen
+  if (guided() && fresh) Object.assign(XB, { tab: 'mine', q: '', n: 40, sel: id });
   xlDraw();
+  if (guided()) xpDraw(id);
   toast('Saved to your exercises.', 'good');
 };
 A.cxDel = () => {
@@ -873,10 +937,19 @@ function progForClient(prog) {
   });
   for (const d of out.days)
     for (const it of d.items) {
-      const x = TR.cx[it.ex];
+      const x = TR.cx[it.ex],
+        cov = TR.cov && TR.cov[it.ex];
+      // the coach's own cue, link and video on a built-in exercise travel with it; their note never does
+      if (cov && EXS[it.ex]) {
+        if (cov.cue) it.cue = cov.cue;
+        if (cov.vid) it.vid = cov.vid;
+        if (cov.url && !it.url) it.url = cov.url;
+      }
       if (!x) continue;
       if (!it.name) it.name = x.n;
       if (x.vid) it.vid = x.vid;
+      if (x.cue) it.cue = x.cue;
+      if (x.url && !it.url) it.url = x.url;
     }
   return out;
 }
