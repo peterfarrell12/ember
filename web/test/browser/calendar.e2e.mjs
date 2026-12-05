@@ -200,15 +200,22 @@ try {
     await pg.click('[data-seg="calV"] [data-val="w"]');
     await pg.waitForSelector('.cal-wk');
     assert.ok((await pg.locator('.cal-wd .cal-add').count()) >= 1);
+    // the week that holds what was added two days from now (next week, late in a week); a week is copied by
+    // what was set on its own days, so the test must not depend on which weekday it runs on
+    const weekOf = k => plus(k, -((new Date(k + 'T12:00:00').getDay() + 6) % 7)),
+      count = () => pg.locator('.cal-wd .cal-it.co').count();
+    await pg.click('[data-act="calWk"][data-n="0"]');
+    if (weekOf(k2) !== weekOf(today())) await pg.click('[data-act="calWk"][data-n="1"]');
+    assert.ok((await count()) >= 4, 'the week holds what was added');
     await pg.click('[data-act="calWk"][data-n="1"]');
-    const before = await pg.locator('.cal-wd .cal-it.co').count();
-    assert.ok(before >= 1);
+    const before = await count();
+    await pg.click('[data-act="calWk"][data-n="-1"]');
     await pg.click('[data-act="calCopyWk"]');
     await pg.fill('#caWk', '1');
     await pg.click('[data-act="calCopyGo"]');
     await pg.waitForSelector('.toast >> text=/Copied to the next week/');
     await pg.click('[data-act="calWk"][data-n="1"]');
-    assert.ok((await pg.locator('.cal-wd .cal-it.co').count()) >= before);
+    assert.ok((await count()) >= before + 4, 'the next week gained what was copied');
     await shot(pg, 'cal-week');
     await pg.click('[data-act="calWk"][data-n="0"]');
     await pg.click('[data-seg="calV"] [data-val="m"]');

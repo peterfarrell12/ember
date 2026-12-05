@@ -430,8 +430,11 @@ A.calCopyGo = async ({ w }) => {
   if (!c) return;
   const n = clamp(r0(num($('#caWk').value)), 1, 12),
     before = (recOf(c.id).cal || []).length,
-    next = calCopyWeek(recOf(c.id).cal || [], w, n, newId).filter(x => x.d >= today());
-  if (!(await calPut(c, (recOf(c.id).cal || []).concat(next.slice(before))))) return;
+    // only the copies, and of those only days still to come: days gone by in the list must not shift the count
+    added = calCopyWeek(recOf(c.id).cal || [], w, n, newId)
+      .slice(before)
+      .filter(x => x.d >= today());
+  if (!(await calPut(c, (recOf(c.id).cal || []).concat(added)))) return;
   closeSheet();
   toast('Copied to the next ' + (n === 1 ? 'week.' : n + ' weeks.'));
 };
