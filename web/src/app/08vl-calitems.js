@@ -429,9 +429,13 @@ A.calCopyGo = async ({ w }) => {
   const c = getClient(CC);
   if (!c) return;
   const n = clamp(r0(num($('#caWk').value)), 1, 12),
-    before = (recOf(c.id).cal || []).length,
-    next = calCopyWeek(recOf(c.id).cal || [], w, n, newId).filter(x => x.d >= today());
-  if (!(await calPut(c, (recOf(c.id).cal || []).concat(next.slice(before))))) return;
+    list = recOf(c.id).cal || [],
+    // the copies are what calCopyWeek added at the end: taken first, and only then are past days left out (the
+    // other way round, every item already in the past pushed a copy off the end and it was lost)
+    added = calCopyWeek(list, w, n, newId)
+      .slice(list.length)
+      .filter(x => x.d >= today());
+  if (!(await calPut(c, list.concat(added)))) return;
   closeSheet();
   toast('Copied to the next ' + (n === 1 ? 'week.' : n + ' weeks.'));
 };
