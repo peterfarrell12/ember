@@ -31,6 +31,7 @@
     "test:messages": "vite build --logLevel error && node test/browser/messages.e2e.mjs",
     "test:client": "vite build --logLevel error && node test/browser/client.e2e.mjs",
     "test:share": "vite build --logLevel error && node test/browser/share.e2e.mjs",
+    "test:add": "vite build --logLevel error && node test/browser/add.e2e.mjs",
     "test:photo": "vite build --logLevel error && node test/browser/photo.e2e.mjs",
     "test:dash": "vite build --logLevel error && node test/browser/dash.e2e.mjs",
     "test:library": "vite build --logLevel error && node test/browser/library.e2e.mjs",
