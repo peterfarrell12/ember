@@ -225,8 +225,11 @@ try {
       await pg.waitForSelector('.cs-choice');
       assert.match(await text(pg, '#csBody'), /Bring your clients over from Trainerize/);
       await shot(pg, '05-bring-1280');
+      // "Take the tour first" ends the set-up and opens the tour on its first step
       await pg.click('[data-act="csFinish"][data-then="look"]');
       await pg.waitForFunction(() => !document.querySelector('#csRun'));
+      await pg.waitForSelector('#tour .tu-card h3');
+      assert.equal(await text(pg, '#tour .tu-card h3'), 'Your desk');
       // what each new client gets, kept on the coach's account
       const co = await pg.evaluate(() => {
         const db = JSON.parse(localStorage.getItem('mockdb') || '{}'),
@@ -266,14 +269,14 @@ try {
     await pg.waitForSelector('#csSetup');
     const t = await text(pg, '#csSetup');
     assert.match(t, /Get set up/);
-    assert.match(t, /Look round with the Sample clients/);
+    assert.match(t, /Take the tour/);
     assert.match(t, /Invite your first client/);
     await shot(pg, '06-desk-390');
-    await pg.click('#csSetup [data-act="csLook"]');
-    await pg.waitForTimeout(600);
+    // the first line is the tour: it opens the list of chapters (the tour itself is walked in tour.e2e.mjs)
+    await pg.click('#csSetup [data-act="tuOpen"]');
+    await pg.waitForSelector('#tuList');
+    assert.equal(await pg.locator('#tuList .tu-chr').count(), 4);
     await pg.keyboard.press('Escape');
-    await pg.click('nav.tabs [data-tab="clients"]').catch(() => {});
-    await pg.waitForSelector('#csSetup .cs-item.done');
     await pg.click('[data-act="csAsk"]');
     await pg.fill('#csQ', 'How do I invite someone?');
     await pg.click('#csAskGo');

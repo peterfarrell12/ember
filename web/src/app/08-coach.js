@@ -589,7 +589,7 @@ function renderChrome() {
             `<button class="tab" data-act="modeToggle">${ic('swap')}My view</button>`
           : tab('today', 'home', 'Today') +
             tab('train', 'dumbbell', 'Train') +
-            `<button class="fab" data-act="add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
+            `<button class="fab" data-act="add" data-tour="today.add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
             tab('progress', 'chart', 'Progress') +
             tab('quests', 'trophy', 'Quests');
 }

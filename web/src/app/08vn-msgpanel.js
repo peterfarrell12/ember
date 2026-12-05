@@ -99,7 +99,7 @@ function ovMsgCard(c) {
     n = unreadFrom(c),
     first = c.name.split(' ')[0],
     last = th.slice(-3);
-  return `<section class="card stack wide ov-msg" id="ovMsg"><div class="between"><h2>Messages${n ? ` <span class="pill bad">${n} new</span>` : ''}</h2><button class="link" data-act="chat" data-id="${c.id}">${th.length ? 'See all' : 'Open'}</button></div>
+  return `<section class="card stack wide ov-msg" id="ovMsg" data-tour="client.msgs"><div class="between"><h2>Messages${n ? ` <span class="pill bad">${n} new</span>` : ''}</h2><button class="link" data-act="chat" data-id="${c.id}">${th.length ? 'See all' : 'Open'}</button></div>
     ${
       last.length
         ? `<div class="ov-msg-th" data-act="chat" data-id="${c.id}" role="button" tabindex="0" aria-label="Open the conversation with ${esc(c.name)}">${msgRuns(last, { mine: 'c', head: m => (m.ref && m.ref.d ? `<small class="bub-ref">${esc(refWords(m.ref, false))}</small>` : '') }).join('')}</div>`

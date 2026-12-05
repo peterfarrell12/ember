@@ -266,7 +266,7 @@ A.coClient = ({ id }) => {
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" aria-label="Messages"></aside></div>`
+      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
       : `<div class="sheet-h"><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );

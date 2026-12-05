@@ -853,7 +853,7 @@ function csBringStep() {
             'A link, a ready message for WhatsApp, a text or an email, or a QR code.',
             true,
           )
-    }${big('look', 'users', 'Look round with the Sample clients first', 'Invented clients, marked Sample, so you can see every screen working.')}</div>
+    }${big('look', 'users', 'Take the tour first', 'A walk round every screen on invented clients, marked Sample. Nothing reaches a real person.')}</div>
     ${planNote}
     <div class="cs-acts"><button class="link" data-act="csFinish" data-then="desk">Finish and go to my desk</button><button class="link" data-act="csBack">Back</button></div></div>`;
 }
@@ -882,7 +882,7 @@ A.csFinish = async ({ then }) => {
   else toast('Your coaching is set up.', 'good');
   if (then === 'bring') A.mvOpen();
   else if (then === 'invite') A.cgInvite();
-  else if (then === 'look') A.csLook();
+  else if (then === 'look') A.tuStart();
 };
 /* a coach's page saved from words (the set-up, or their own material): at an address made from their name,
    keeping whatever the page already has that these words do not replace */
@@ -1043,6 +1043,7 @@ const csSetupState = () => {
     nutOnly: nutritionOnly((CO.about && CO.about.desc) || ''),
     recipes: (LIB.items || []).filter(x => x.kind === 'recipe' || x.kind === 'menu').length,
     app: isNative() || !!CO.appSeen,
+    tour: tourProgress('coach', CO.tour),
   };
 };
 function csSetupCard() {
@@ -1166,7 +1167,7 @@ A.csQrSave = async () => {
 A.csAsk = () => {
   openSheet(
     `${sh('Stuck? Ask')}<div class="sheet-b"><label class="f">Your question<input class="inp" id="csQ" maxlength="300" placeholder="How do clients pay me?" autocomplete="off"></label>
-    <div id="csA" aria-live="polite"></div><p class="tiny muted">Ember AI answers from Ember's own notes on how it works. If they do not cover it, write to hello@embertrain.com.</p></div>
+    <div id="csA" aria-live="polite"></div><p class="tiny muted">Ember AI answers from Ember's own notes on how it works. If they do not cover it, write to hello@embertrain.com.</p>${tuOn() ? `<button class="link" data-act="tuOpen" style="align-self:flex-start">Or take the tour of the coach view</button>` : ''}</div>
     <div class="sheet-f"><button class="btn" data-act="csAskGo" id="csAskGo">Ask</button></div>`,
   );
   setTimeout(() => $('#csQ') && $('#csQ').focus(), 50);

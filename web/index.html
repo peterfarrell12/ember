@@ -59,6 +59,7 @@
     <link rel="stylesheet" href="/src/cycle.css" />
     <link rel="stylesheet" href="/src/library.css" />
     <link rel="stylesheet" href="/src/calview.css" />
+    <link rel="stylesheet" href="/src/tour.css" />
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -264,7 +265,14 @@
         <span class="pill gold hide" id="brandTag">Coach</span>
         <span class="sync local" id="sync" title="Storage status"></span>
         <span class="sp"></span>
-        <button class="chip bell hide" id="chipBell" data-act="bell" aria-haspopup="dialog" aria-label="Notifications">
+        <button
+          class="chip bell hide"
+          id="chipBell"
+          data-tour="nav.bell"
+          data-act="bell"
+          aria-haspopup="dialog"
+          aria-label="Notifications"
+        >
           <svg class="ic"><use href="#i-bell" /></svg>
         </button>
         <button class="chip mode hide" id="chipMode" data-act="modeToggle" aria-label="Switch to coach view"></button>
@@ -289,10 +297,16 @@
           </div>
         </div>
       </main>
-      <button class="asfab hide" id="asFab" data-act="voice" aria-label="Talk to the assistant">
+      <button class="asfab hide" id="asFab" data-tour="today.voice" data-act="voice" aria-label="Talk to the assistant">
         <svg class="ic"><use href="#i-mic" /></svg>
       </button>
-      <button class="asfab msg hide" id="msgFab" data-act="chat" aria-label="Messages with your coach">
+      <button
+        class="asfab msg hide"
+        id="msgFab"
+        data-tour="coach.chat"
+        data-act="chat"
+        aria-label="Messages with your coach"
+      >
         <svg class="ic"><use href="#i-chat" /></svg><img class="hide" id="msgFabP" alt="" /><b
           class="hide"
           id="msgFabN"
@@ -305,7 +319,7 @@
         <button class="tab" data-act="tab" data-tab="train">
           <svg class="ic"><use href="#i-dumbbell" /></svg>Train
         </button>
-        <button class="fab" data-act="add" aria-label="Log food">
+        <button class="fab" data-act="add" data-tour="today.add" aria-label="Log food">
           <svg class="ic"><use href="#i-plus" /></svg>
         </button>
         <button class="tab" data-act="tab" data-tab="progress">
