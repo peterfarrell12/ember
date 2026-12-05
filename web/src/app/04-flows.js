@@ -48,6 +48,8 @@ A.tab = ({ tab }) => {
     GR.open = GR.go || '';
     GR.go = '';
   }
+  // Quests is a page reached from the header: remember where to go back to (08wn-nav.js)
+  if (tab === 'quests' && S.tab !== 'quests') S.qBack = S.tab;
   S.tab = tab;
   try {
     history.replaceState(null, '', '#' + tab);
@@ -60,7 +62,8 @@ A.tab = ({ tab }) => {
 async function goDate(k) {
   await loadDay(k);
   S.date = k;
-  if (S.tab !== 'today') S.tab = 'today';
+  // Nutrition shows the same day's diary, so moving between days there stays there
+  if (S.tab !== 'today' && !(S.tab === 'nutrition' && navNew())) S.tab = 'today';
   closeAll();
   render();
 }
@@ -2289,7 +2292,7 @@ function dayChecks() {
 let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'progress', 'quests', 'you', 'settings'].includes(h)) S.tab = h;
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
   try {
@@ -2401,7 +2404,7 @@ const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'progress', 'quests', 'you', 'settings'].includes(h) && h !== S.tab) {
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h) && h !== S.tab) {
     S.tab = h;
     render();
   }

@@ -222,14 +222,18 @@ function render() {
         : S.tab === 'today'
           ? viewToday()
           : S.tab === 'train'
-            ? viewTrain()
-            : S.tab === 'progress'
-              ? viewProgress()
-              : S.tab === 'quests'
-                ? viewQuests()
-                : S.tab === 'settings' && guided()
-                  ? viewMySettings()
-                  : viewMore()) +
+            ? navNew()
+              ? viewTrainNew()
+              : viewTrain()
+            : S.tab === 'nutrition' && navNew()
+              ? viewNutrition()
+              : S.tab === 'progress'
+                ? viewProgress()
+                : S.tab === 'quests'
+                  ? questsHead() + viewQuests()
+                  : S.tab === 'settings' && guided()
+                    ? viewMySettings()
+                    : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

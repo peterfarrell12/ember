@@ -1,0 +1,548 @@
+/* The everyday app's sections with an account: Quests from the flame, the Train page and the Nutrition page
+   (web/src/app/08wn-nav.js). Cards of quiet rows, in the app's own colours. */
+
+/* the flame in the header: a dot when there is something to collect or protect, a ring while Quests is open */
+#chipStreak {
+  position: relative;
+}
+#chipStreak.dot::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 2px solid var(--bg);
+}
+#chipStreak.on {
+  border-color: var(--ink);
+}
+.nv-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nv-back h2 {
+  font-family: var(--display);
+  font-size: 22px;
+}
+.nv-back .icon-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.nv-h1 {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* a card with a heading line and rows */
+.nv-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 14px 14px 10px;
+  min-width: 0;
+}
+.nv-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.nv-hd h2 {
+  font-family: var(--display);
+  font-size: 18px;
+  white-space: nowrap;
+  flex: none;
+}
+.nv-hd > span,
+.nv-hd > .link {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.nv-hd > span {
+  color: var(--muted);
+}
+.nv-g {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 10px 0 4px;
+}
+.nv-g.out {
+  padding: 0 2px 8px;
+}
+.nv-kit {
+  min-width: 0;
+}
+.nv-r {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  padding: 7px 0;
+  text-align: left;
+}
+.nv-hd + .nv-r,
+.nv-g + .nv-r {
+  border-top: 0;
+}
+.nv-r .grow {
+  min-width: 0;
+}
+.nv-r .grow b {
+  font-weight: 600;
+  display: block;
+}
+.nv-r .grow small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.nv-r > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  flex: none;
+}
+.nv-r .io {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.nv-r .io svg {
+  width: 17px;
+  height: 17px;
+  color: var(--ink);
+}
+.nv-r .io.ok {
+  background: var(--good);
+}
+.nv-r .io.ok svg {
+  color: #fff;
+}
+.nv-r .io.now {
+  background: var(--ember-soft);
+}
+.nv-r .io.now svg {
+  color: var(--ember);
+}
+.nv-r .v {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+  flex: none;
+}
+.nv-r .v.nv-next {
+  color: var(--ember);
+  font-weight: 700;
+}
+.nv-up {
+  color: var(--good);
+  font-weight: 700;
+}
+.nv-lk {
+  display: flex;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  padding: 8px 0 4px;
+}
+.nv-lk button {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ember);
+  min-height: 28px;
+}
+
+/* three ways to start something, and the kitchen's tiles */
+.nv-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.nv-t {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 12px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  min-width: 0;
+}
+.nv-t svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ember);
+}
+.nv-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.nv-k {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  text-align: left;
+  min-width: 0;
+}
+.nv-k svg {
+  width: 19px;
+  height: 19px;
+  color: var(--ember);
+  flex: none;
+}
+.nv-k span {
+  min-width: 0;
+}
+.nv-k b {
+  font-weight: 600;
+  display: block;
+}
+.nv-k small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.nv-t:active,
+.nv-k:active {
+  background: var(--surface-2);
+}
+
+/* four figures in a row */
+.nv-s4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.nv-s4 div {
+  background: var(--surface-2);
+  border-radius: 12px;
+  padding: 9px 4px;
+  text-align: center;
+  min-width: 0;
+}
+.nv-s4 b {
+  font-family: var(--display);
+  font-size: 18px;
+  display: block;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.nv-s4 span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+@media (max-width: 359px) {
+  .nv-s4 b {
+    font-size: 15px;
+  }
+  .nv-s4 span {
+    font-size: 10.5px;
+  }
+}
+
+/* small bars in two columns: sets by muscle group, the day's nutrients */
+.nv-mg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 16px;
+  margin-top: 2px;
+}
+.nv-mg div {
+  font-size: 12.5px;
+  display: grid;
+  grid-template-columns: 62px 1fr 18px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.nv-mg i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  display: block;
+  overflow: hidden;
+}
+.nv-mg i u {
+  display: block;
+  height: 100%;
+  background: var(--good);
+  border-radius: 3px;
+}
+.nv-mg i u.lo {
+  background: var(--gold);
+}
+.nv-mg em {
+  font-style: normal;
+  color: var(--muted);
+  text-align: right;
+}
+.nv-nr {
+  margin-top: 8px;
+}
+.nv-nr div {
+  grid-template-columns: 58px 1fr auto;
+}
+.nv-nr em {
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .nv-nr {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* what else is on today, inside the session card */
+.thero .nv-also {
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+.nv-al {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  text-align: left;
+  color: #fff;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.nv-al:first-child {
+  border-top: 0;
+}
+.nv-al .grow {
+  min-width: 0;
+}
+.nv-al b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+}
+.nv-al small {
+  display: block;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 12.5px;
+}
+.nv-al .tb {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.nv-al.done .tb {
+  background: var(--good);
+  border-color: var(--good);
+}
+.nv-al .tb svg {
+  width: 14px;
+  height: 14px;
+  color: #fff;
+}
+.nv-al > svg {
+  width: 18px;
+  height: 18px;
+  color: rgba(255, 255, 255, 0.6);
+  flex: none;
+}
+
+/* the diary in depth */
+.nv-diary {
+  padding-bottom: 4px;
+}
+.nv-ml {
+  border-top: 1px solid var(--line);
+  padding: 10px 0 6px;
+}
+.nv-hd + .nv-ml {
+  border-top: 0;
+  padding-top: 2px;
+}
+.nv-mlh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nv-mlh .grow {
+  text-align: left;
+  min-width: 0;
+}
+.nv-mlh h3 {
+  font-family: var(--display);
+  font-size: 17px;
+}
+.nv-mlh small {
+  color: var(--muted);
+  font-size: 12px;
+  display: block;
+}
+.nv-mlh .mc,
+.nv-e .mc {
+  text-align: right;
+  flex: none;
+}
+.nv-mlh .mc b {
+  font-family: var(--display);
+  font-size: 17px;
+}
+.nv-mlh .mc i {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.nv-mlh .icon-btn,
+.nv-mlh .ml-add {
+  flex: none;
+}
+.nv-e {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 8px 0 8px 10px;
+  margin-left: 2px;
+  width: calc(100% - 2px);
+  border-left: 2px solid var(--line);
+  font-size: 14.5px;
+}
+.nv-ml .nv-e:first-of-type {
+  margin-top: 8px;
+}
+.nv-e .grow {
+  min-width: 0;
+}
+.nv-e b {
+  font-weight: 600;
+  display: block;
+}
+.nv-e small {
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  min-width: 0;
+}
+.nv-e small .ell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.nv-e .mc small {
+  display: block;
+  white-space: nowrap;
+}
+.nv-e:active {
+  background: var(--surface-2);
+}
+
+/* the week as a bar a day against the target */
+.nv-wb {
+  display: flex;
+  gap: 7px;
+  margin: 8px 0 2px;
+  position: relative;
+}
+.nv-wb::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(18px + 74px * var(--t, 0.8));
+  border-top: 1px dashed var(--muted);
+  opacity: 0.6;
+}
+.nv-wb button {
+  flex: 1;
+  display: block;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--muted);
+  min-width: 0;
+  text-align: center;
+}
+.nv-wb .b {
+  display: flex;
+  align-items: flex-end;
+  height: 74px;
+}
+.nv-wb i {
+  width: 100%;
+  border-radius: 5px;
+  background: var(--good);
+  display: block;
+}
+.nv-wb i.o {
+  background: var(--ember);
+}
+.nv-wb i.u {
+  background: var(--muted);
+}
+.nv-wb i.n {
+  background: var(--line);
+  height: 3px !important;
+}
+.nv-wb span.sel {
+  color: var(--ink);
+  font-weight: 700;
+}
+.nv-mlh .pcf {
+  display: none;
+}
+@media (max-width: 359px) {
+  .nv-mlh .mc small {
+    display: none;
+  }
+  .nv-mlh .pcf {
+    display: inline;
+  }
+  .nv-mlh .lg {
+    display: none;
+  }
+}
+
+/* on a computer the pages run in the columns the other everyday screens use */
+body.mew .mw > .nv-h1,
+body.mew .mw > .nv-back {
+  grid-column: 1 / -1;
+}

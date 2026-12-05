@@ -472,7 +472,9 @@ function renderChrome() {
   const gy = isGym(),
     co = isCoach() || gy;
   $('#chipStreak').classList.toggle('hide', co);
-  $('#chipGems').classList.toggle('hide', co);
+  $('#chipGems').classList.toggle('hide', co || navNew());
+  $('#chipStreak').classList.toggle('dot', navNew() && questDot());
+  $('#chipStreak').classList.toggle('on', navNew() && S.tab === 'quests');
   $('#chipYou').classList.toggle('hide', co);
   $('#chipCal').classList.toggle('hide', co);
   $('#brandTag').classList.toggle('hide', !co);
@@ -538,8 +540,10 @@ function renderChrome() {
           : tab('today', 'home', 'Today') +
             tab('train', 'dumbbell', 'Train') +
             `<button class="fab" data-act="add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
-            tab('progress', 'chart', 'Progress') +
-            tab('quests', 'trophy', 'Quests');
+            // with an account: Nutrition has a tab and Quests opens from the flame in the header (08wn-nav.js)
+            (navNew()
+              ? tab('nutrition', 'fork', 'Nutrition') + tab('progress', 'chart', 'Progress')
+              : tab('progress', 'chart', 'Progress') + tab('quests', 'trophy', 'Quests'));
 }
 function viewCoach() {
   if (coDesk()) return coDeskView();

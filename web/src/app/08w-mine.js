@@ -260,6 +260,7 @@ function meSidebar() {
     <div class="sb-g">Your diary</div>
     ${item('today', 'home', 'Today')}
     ${item('train', 'dumbbell', 'Train')}
+    ${item('nutrition', 'fork', 'Nutrition')}
     ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins && !hab)}
     <button class="sb-i" data-act="hbView" ${hab ? 'aria-current="page"' : ''}>${ic('check')}<span>Habits</span></button>
     <button class="sb-i" data-act="myInsightsOpen" ${ins ? 'aria-current="page"' : ''}>${ic('spark')}<span>Insights</span></button>
@@ -277,6 +278,7 @@ function meSidebar() {
 const ME_GO = [
   ['today', 'Today', 'home'],
   ['train', 'Train', 'dumbbell'],
+  ['nutrition', 'Nutrition', 'fork'],
   ['progress', 'Progress', 'chart'],
   ['quests', 'Quests', 'trophy'],
   ['you', 'You', 'user'],

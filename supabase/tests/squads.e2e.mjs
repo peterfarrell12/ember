@@ -276,13 +276,16 @@ try {
       await pg.keyboard.press("Escape");
       await pg.waitForTimeout(250);
     }
-    await pg.click("#chipYou");
+    // what moved to the Nutrition page (the diary import) is opened from there
+    await pg.click(
+      act === "importDiary" ? 'nav.tabs [data-tab="nutrition"]' : "#chipYou",
+    );
     await pg.click(`[data-act="${act}"]`);
   };
   /** Wait until the server holds this many votes. */
   const votes = async (n) => {
     let seen = -1;
-    for (const end = Date.now() + 8000; Date.now() < end; ) {
+    for (const end = Date.now() + 8000; Date.now() < end;) {
       seen = (await admin.from("roadmap_votes").select("item_id")).data.length;
       if (seen === n) return;
       await new Promise((r) => setTimeout(r, 200));
