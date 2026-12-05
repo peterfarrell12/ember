@@ -170,7 +170,7 @@ function cleanItems(items) {
         .trim()
         .slice(0, 60);
       if (!ex && name) {
-        const hit = Object.values(EXS).find(e => e.n.toLowerCase() === name.toLowerCase());
+        const hit = exNamed(name);
         if (hit) ex = hit.id;
         else {
           ex = 'x' + newId();
@@ -368,6 +368,7 @@ A.peSave = () => {
 /* ---------- exercise picker and library ---------- */
 let PK = null;
 function openPicker(cb, title = 'Add an exercise', g = '') {
+  if (guided()) return xbPick(cb, title, g); // with an account, the one exercise browser (07e-exercises.js)
   PK = { cb, q: '', g };
   openSheet(
     `${sh(title)}<div class="sheet-b"><div class="searchbar">${ic('search')}<input id="pkQ" type="text" placeholder="Search ${Object.keys(EXS).length} exercises" data-on="pk" autocomplete="off" autocapitalize="off"></div>
@@ -463,6 +464,7 @@ I.pk = () => {
 A.pkPick = ({ id }) => {
   const cb = PK.cb;
   if (!PK.keep) closeSheet();
+  if (guided()) xbTouch(id);
   cb(id);
 };
 A.pkNew = () => {
@@ -473,10 +475,12 @@ A.pkNew = () => {
 };
 /* Browsing the library: an exercise opens over the list, so closing it comes back to the search you were in. */
 A.exLib = () => {
+  if (guided()) return xbBrowse();
   openPicker(id => A.exInfo({ id }), 'Exercise library');
   PK.keep = true;
 };
 A.exInfo = ({ id }) => {
+  if (guided()) return xpOpen(id);
   const mine = TR.cx[id] || {},
     e = EXS[id] || { n: exn(id), g: exg(id), eq: mine.eq || 'other', cue: mine.cue || '' },
     L = lifts()[id];
@@ -554,6 +558,7 @@ const mkItem = it => {
       ...(Array.isArray(it.alt) && it.alt.length ? { alt: it.alt.slice(0, 4).map(x => String(x).slice(0, 40)) } : {}),
       ...(it.ss ? { ss: 1 } : {}),
       ...(it.vid ? { vid: String(it.vid).slice(0, 200) } : {}),
+      ...(it.cue ? { cue: String(it.cue).slice(0, 200) } : {}),
     },
     tip: s.tip,
   };
@@ -808,18 +813,18 @@ A.wkMenu = ({ i }, el, e) => {
     { act: 'wkDelEx', icon: 'trash', label: 'Remove this exercise', data: { i } },
   ]);
 };
-A.wkSwap = ({ i }) =>
-  openPicker(
-    id => {
-      const it = WK.items[+i];
-      const fresh = mkItem({ ex: id, sets: it.sets.length, reps: it.t.reps, rest: it.t.rest });
-      WK.items[+i] = fresh;
-      saveDraft();
-      renderPlayer();
-    },
-    'Swap exercise',
-    exg(WK.items[+i].ex),
-  );
+A.wkSwap = ({ i }) => {
+  const swap = id => {
+    const it = WK.items[+i];
+    const fresh = mkItem({ ex: id, sets: it.sets.length, reps: it.t.reps, rest: it.t.rest });
+    WK.items[+i] = fresh;
+    saveDraft();
+    renderPlayer();
+  };
+  // with an account the list opens on what does the same job, before everything else
+  if (guided()) return xbPick(swap, 'Swap exercise', '', WK.items[+i].ex);
+  openPicker(swap, 'Swap exercise', exg(WK.items[+i].ex));
+};
 A.wkDelSet = ({ i }) => {
   const it = WK.items[+i];
   if (it.sets.length > 1) it.sets.pop();
@@ -1550,6 +1555,7 @@ function coachCues(t, ex) {
       t.ss ? 'Superset: go straight to the next exercise' : '',
     ].filter(Boolean);
   return (
+    (t.cue ? `<div class="tiny" style="margin-top:3px">Your coach: ${esc(t.cue)}</div>` : '') +
     (a.length ? `<div class="tiny" style="margin-top:3px">${esc(a.join(' · '))}</div>` : '') +
     (t.alt && t.alt.length
       ? `<div class="tiny muted" style="margin-top:3px">Your coach says you can swap it for ${esc(t.alt.join(', '))}.</div>`

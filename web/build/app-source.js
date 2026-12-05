@@ -14,6 +14,7 @@ export const MODULES = [
   'util.js',
   'features.js',
   'traindata.js',
+  'exercises.js',
   'backend-supabase.js',
   'auth.js',
   'ai-tasks.js',

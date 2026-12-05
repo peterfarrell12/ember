@@ -1,4 +1,5 @@
 /* ================= v3 content: exercises, programs, rehab protocols, recovery routines ================= */
+import { EX_TAGS_RAW, EX_MORE_RAW } from './exdata.js';
 /* id|name|group|equipment|cue */
 const EX_RAW = `squat|Back squat|legs|bb|Brace, sit between your hips, knees track over toes, drive up through mid-foot.
 fsquat|Front squat|legs|bb|Elbows high, chest tall, sit straight down.
@@ -231,10 +232,36 @@ swim|Swim|cond|other|Steady lengths, breathe every third stroke.
 ellip|Cross-trainer|cond|machine|Tall posture, push and pull evenly.
 foamback|Foam roll upper back|mobility|other|Hands behind the head, extend over the roller.`;
 export const EXS = {};
+/* what a line's tags become: defaults are level 2, both sides at once, weight and reps (bodyweight reps without kit) */
+const exTags = (e, [m, m2, mv, lv, uni, log, aka, easier, harder]) =>
+  Object.assign(e, {
+    m: m || '',
+    m2: m2 ? m2.split(',') : [],
+    mv: mv || '',
+    lv: +lv || 2,
+    uni: uni === '1',
+    log: log || (e.eq === 'bw' ? 'br' : 'wr'),
+    aka: aka ? aka.split(',') : [],
+    easier: easier || '',
+    harder: harder || '',
+  });
 EX_RAW.split('\n').forEach(l => {
   const [id, n, g, eq, cue] = l.split('|');
   EXS[id] = { id, n, g, eq, cue };
 });
+EX_TAGS_RAW.split('\n').forEach(l => {
+  const [id, ...t] = l.split('|');
+  if (!EXS[id]) return;
+  if (t[9]) EXS[id].eq = t[9];
+  exTags(EXS[id], t);
+});
+/* the exercises added in December 2026, after the first 230 so the builder's order for those is as it was */
+EX_MORE_RAW.split('\n').forEach(l => {
+  const [id, n, g, eq, cue, ...t] = l.split('|');
+  if (EXS[id]) return;
+  EXS[id] = exTags({ id, n, g, eq, cue }, t);
+});
+Object.values(EXS).forEach(e => e.m || exTags(e, []));
 export const GROUPS = {
   legs: 'Legs',
   glutes: 'Glutes',
@@ -257,6 +284,14 @@ export const EQUIP = {
   bw: 'Bodyweight',
   band: 'Band',
   other: 'Other kit',
+  smith: 'Smith machine',
+  ez: 'EZ bar',
+  trap: 'Trap bar',
+  trx: 'Suspension trainer',
+  landmine: 'Landmine',
+  medball: 'Medicine ball',
+  plate: 'Plate',
+  sled: 'Sled',
 };
 export const LIFT_GROUPS = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core'];
 

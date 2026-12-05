@@ -326,7 +326,7 @@ const mvItemLine = it =>
   ]
     .filter(Boolean)
     .join(' ');
-const mvOwnEx = it => !it.ex && !Object.values(EXS).some(e => e.n.toLowerCase() === it.name.toLowerCase());
+const mvOwnEx = it => !it.ex && !exNamed(it.name);
 function mvCheckHtml() {
   const x = MV.q[0];
   if (!x) return mvProgsHtml(platformOf(MV.pf));
@@ -418,7 +418,7 @@ A.mvSaveProg = () => {
   const exOf = it => {
     if (it.ex && EXS[it.ex]) return it.ex;
     const name = it.name.toLowerCase(),
-      hit = Object.values(EXS).find(e => e.n.toLowerCase() === name);
+      hit = exNamed(it.name);
     if (hit) return hit.id;
     const own = Object.keys(TR.cx).find(k => (TR.cx[k].n || '').toLowerCase() === name);
     if (own) return own;

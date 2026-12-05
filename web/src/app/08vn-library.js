@@ -515,9 +515,19 @@ function lbBuilder() {
 function lbPanel() {
   const q = LB.xq.trim().toLowerCase(),
     all = xlAll(),
-    list = all
-      .filter(e => (!LB.xg || (LB.xg === 'mine' ? e.mine : e.g === LB.xg)) && (!q || e.n.toLowerCase().includes(q)))
-      .slice(0, 60),
+    // with an account the panel searches as the exercise browser does: other names, muscles, kit, a corrected spelling
+    list = (
+      guided()
+        ? exSearch(xbAll(), LB.xq, {
+            g: LB.xg === 'mine' ? '' : LB.xg,
+            only: LB.xg === 'mine' ? 'mine' : '',
+            hide: xbHas('xh'),
+            fav: xbHas('xf'),
+          }).list
+        : all.filter(
+            e => (!LB.xg || (LB.xg === 'mine' ? e.mine : e.g === LB.xg)) && (!q || e.n.toLowerCase().includes(q)),
+          )
+    ).slice(0, 60),
     day = LB.ed.p.days[LB.fd];
   return `<aside class="card lb-panel"><b>Exercise library</b><input class="inp" id="lbXq" type="search" placeholder="Search ${all.length} exercises" value="${esc(LB.xq)}" data-on="lbXq" autocomplete="off" aria-label="Search exercises">
     <select class="inp" data-on="lbXg" aria-label="Body part"><option value="">Every body part</option>${Object.entries(
@@ -526,7 +536,7 @@ function lbPanel() {
       .map(([k, l]) => `<option value="${k}" ${LB.xg === k ? 'selected' : ''}>${l}</option>`)
       .join('')}<option value="mine" ${LB.xg === 'mine' ? 'selected' : ''}>Your own</option></select>
     <p class="tiny muted">${coDesk() ? 'Drag one onto a day, or press + to add it to ' : 'Press + to add it to '}<b>${esc(day ? day.n : '')}</b>.</p>
-    <div class="lb-xl" id="lbXl">${list.map(e => `<div class="lb-x" draggable="true" data-lbx="${esc(e.id)}"><span class="grow"><span class="small ell" style="display:block">${esc(e.n)}</span><span class="tiny muted">${GROUPS[e.g] || ''}${e.mine ? ' · yours' : ''}</span></span><button class="icon-btn" data-act="lbAddX" data-id="${esc(e.id)}" aria-label="Add ${esc(e.n)}">${ic('plus')}</button></div>`).join('') || `<p class="small muted">Nothing matches. <button class="link" data-act="cxNew">Add it as your own</button></p>`}</div></aside>`;
+    <div class="lb-xl" id="lbXl">${list.map(e => `<div class="lb-x" draggable="true" data-lbx="${esc(e.id)}"><span class="grow"><span class="small ell" style="display:block">${esc(e.n)}</span><span class="tiny muted">${guided() ? esc(exLine(e)) : GROUPS[e.g] || ''}${e.mine ? ' · yours' : ''}</span></span><button class="icon-btn" data-act="lbAddX" data-id="${esc(e.id)}" aria-label="Add ${esc(e.n)}">${ic('plus')}</button></div>`).join('') || `<p class="small muted">Nothing matches. <button class="link" data-act="cxNew">Add it as your own</button></p>`}</div></aside>`;
 }
 const lbNewItem = id => ({
   ex: id,

@@ -16,6 +16,7 @@ const REF_WORD = {
   day: 'your day',
   ck: 'your check-in',
   hb: 'your habit',
+  ex: 'an exercise',
 };
 /* what a message is about, in words: "On Chicken wrap, Tue 1 Dec" */
 function refWords(r, mine) {
@@ -24,15 +25,16 @@ function refWords(r, mine) {
   return 'On ' + what + (r.d ? ', ' + shortDate(r.d) : '');
 }
 /* the line above a message that is about something: a button that opens that thing, where it can be opened */
-const REF_GO = ['meal', 'day', 'sess', 'wt', 'hb'];
+const REF_GO = ['meal', 'day', 'sess', 'wt', 'hb', 'ex'];
 const refChip = (r, mine) =>
-  (r.d || r.k === 'hb') && REF_GO.includes(r.k)
+  (r.d || r.k === 'hb' || r.k === 'ex') && REF_GO.includes(r.k)
     ? `<button class="bub-ref go" data-act="chRefGo" data-k="${esc(r.k)}" data-d="${esc(r.d)}" data-id="${esc(r.id || '')}">${esc(refWords(r, mine))}${ic('chev-r')}</button>`
     : `<small class="bub-ref">${esc(refWords(r, mine))}</small>`;
 /* tapping it: for the person, that day in their diary, or the session itself; for the coach, the client's page
    at that day's diary, or their training */
 A.chRefGo = ({ k, d, id }) => {
   if (!CH) return;
+  if (k === 'ex') return xpOpen(id); // an exercise opens its page, for the person and for the coach
   if (CH.side === 'me') {
     const s = k === 'sess' ? TR.sess.find(x => x.id === id) : null;
     if (s) return sessSheet(s);

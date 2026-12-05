@@ -58,7 +58,9 @@ function lbShelfCount(s) {
     : s === 'wos'
       ? lbWos().length
       : s === 'ex'
-        ? xlAll().length
+        ? guided()
+          ? xbAll().length
+          : xlAll().length
         : s === 'rehab'
           ? lbRehabs().length
           : s === 'recipe' || s === 'menu' || s === 'book'
