@@ -45,6 +45,7 @@ jobs:
           npm run test:share
           npm run test:photo
           npm run test:dash
+          npm run test:nav
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
