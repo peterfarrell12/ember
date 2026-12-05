@@ -292,7 +292,11 @@ try {
   await step("on a computer they are a table that sorts and filters, and a recipe opens as a page", async () => {
     await desk(a, true);
     await a.waitForSelector("#ktTable");
-    assert.match(await text(a, "#ktTable thead"), /Recipe[\s\S]*kcal[\s\S]*Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Who has it/);
+    // at 1280 the table sits beside the list of shelves, so carbohydrate, fat and minutes give way; wider, they are back
+    assert.match(await text(a, "#ktTable thead"), /Recipe[\s\S]*kcal[\s\S]*Protein[\s\S]*Who has it/);
+    await a.setViewportSize({ width: 1600, height: 900 });
+    assert.match(await text(a, "#ktTable thead"), /Recipe[\s\S]*kcal[\s\S]*Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Minutes[\s\S]*Who has it/);
+    await desk(a, true);
     await a.click('#ktTable [data-act="ktSort"][data-k="k"]');
     assert.match(await text(a, "#ktTable tbody tr:first-child"), /Salmon and potatoes/, "most calories first");
     await a.selectOption('[data-on="ktFp"]', "40");
@@ -302,7 +306,10 @@ try {
     await a.click('#ktTable tr:has-text("Chicken, rice and greens")');
     await a.waitForSelector("#ktPg");
     const pg = await text(a, "#main");
-    assert.match(pg, /Chicken, rice and greens[\s\S]*610[\s\S]*Your own figures, as typed[\s\S]*Method[\s\S]*Cook the rice[\s\S]*Who has it[\s\S]*not been sent/i);
+    assert.match(pg, /Chicken, rice and greens[\s\S]*610[\s\S]*Your own figures, as typed[\s\S]*Method[\s\S]*Cook the rice/i);
+    await a.click('[data-act="lbPv"][data-v="who"]');
+    assert.match(await text(a, "#ktWho"), /Who has it[\s\S]*Nobody yet[\s\S]*Nobody has it yet\. Assign it on its own/i);
+    await a.click('[data-act="lbPv"][data-v="in"]');
     const cols = await a.evaluate(() => getComputedStyle(document.querySelector("#ktPg .kt-two")).gridTemplateColumns.split(" ").length);
     assert.equal(cols, 2, "figures and ingredients beside the method");
     await shot(a, "recipe-page", true);

@@ -474,7 +474,7 @@ A.ktDup = async ({ id }) => {
     await libRefresh();
     if (it.kind === 'recipe') KT.open = made[0].id;
     render();
-    toast('Copied. The copy has not been sent to anyone.', 'good');
+    toast('Copied. The copy has not been assigned to anyone.', 'good');
   } catch (e) {
     toast(cgWhy(e));
   }
@@ -624,7 +624,7 @@ function ktSendCards(it, doneWord) {
                     return `<div class="between small" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="pill ${s.done_at ? 'good' : s.opened_at ? '' : 'gold'}">${s.done_at ? doneWord : s.opened_at ? 'Opened' : 'Not opened yet'}</span>${s.opened_at ? '' : `<button class="link" data-act="libNudge" data-id="${it.id}" data-c="${c.id}">Nudge</button>`}</span></div>`;
                   })
                   .join('')
-              : `<p class="small muted">It has not been sent to anyone yet.</p>`
+              : `<p class="small muted">It has not been assigned to anyone yet.</p>`
           }</div>`
         : ''
     }`;
@@ -984,7 +984,7 @@ const ktSentWords = (aud, what) => {
     ? `Saved. Every client has ${what}, and each new one will.`
     : n
       ? `Saved. ${ktPlural(n, 'client')} ${n === 1 ? 'has' : 'have'} ${what}.`
-      : `Saved. It has not been sent to anyone yet: "Who gets it" sends it.`;
+      : `Saved. It has not been assigned to anyone yet: Assign gives it to clients.`;
 };
 A.ktSave = async () => {
   const ed = KT.ed;

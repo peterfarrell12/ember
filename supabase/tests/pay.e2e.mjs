@@ -291,7 +291,7 @@ const step = async (name, run) => {
 const openPayments = async (pg) => {
   await closeSheets(pg);
   await pg.click('nav.tabs [data-tab="clients"]');
-  await pg.click('[data-act="payHome"]');
+  await pg.click('button.act[data-act="payHome"]');
   await pg.waitForFunction(() => document.querySelector("#payBody") && !document.querySelector("#payBody .busy"));
 };
 const openClient = async (pg) => {
@@ -339,10 +339,10 @@ try {
     await a.click('[data-act="coachSetupLater"]');
     await a.waitForFunction(() => !document.querySelector(".sheet"));
     await a.click('nav.tabs [data-tab="clients"]');
-    await a.waitForSelector('[data-act="payHome"]', { timeout: 30000 }); // shown once the server says payments are on
-    assert.match(await text(a, '[data-act="payHome"]'), /Payments \| Get paid by card/);
+    await a.waitForSelector('button.act[data-act="payHome"]', { timeout: 30000 }); // shown once the server says payments are on
+    assert.match(await text(a, 'button.act[data-act="payHome"]'), /Payments \| Get paid by card/);
     await shot(a, "pay-library", true);
-    await a.click('[data-act="payHome"]');
+    await a.click('button.act[data-act="payHome"]');
     await a.waitForSelector('#payBody [data-act="payConnect"]');
     assert.match(
       await text(a, "#payBody"),
@@ -465,7 +465,7 @@ try {
     await shot(a, "pay-client-card", true);
     await openPayments(a);
     assert.match(await text(a, "#payBody"), /This month \| €120 \| Last month \| Nothing yet \| 1 client paying by subscription/);
-    assert.match(await text(a, '[data-act="payHome"]'), /1 client paying/);
+    assert.match(await text(a, 'button.act[data-act="payHome"]'), /1 client paying/);
     await shot(a, "pay-home-income", true);
   });
 

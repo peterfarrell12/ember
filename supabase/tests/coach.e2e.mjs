@@ -705,7 +705,7 @@ try {
       await a.waitForSelector('#ktList [data-act="ktMine"]');
       assert.match(
         await text(a, "#main"),
-        /Recipes and meal plans[\s\S]*Write a recipe[\s\S]*From a link[\s\S]*From your own recipe book \| 1 recipe under My view[\s\S]*Upload a recipe book/,
+        /Recipes[\s\S]*Write a recipe[\s\S]*From a link[\s\S]*From your own recipe book \| 1 recipe under My view[\s\S]*Upload a recipe book/,
       );
       const everyone = async () => {
         await a.click('[data-act="ktAud"]');
@@ -755,7 +755,7 @@ try {
       await a.fill("#ktPf", "11");
       assert.match(await text(a, "#ktPrev"), /A serving \| 420 \| kcal \| 24 g \| protein[\s\S]*Your own figures, as typed\. Ember has not worked them out\./i);
       await a.click("#ktGo");
-      await a.waitForSelector('.toast:has-text("It has not been sent to anyone yet")');
+      await a.waitForSelector('.toast:has-text("It has not been assigned to anyone yet")');
       await item("recipe", (r) => r.title === "Overnight oats" && !r.to_all && r.body.hand === 1 && r.body.per.k === 420 && r.body.items.length === 2);
       // a menu: a day of the coach's recipes and one typed line, sized to each client
       await a.click('nav.tabs [data-tab="library"]');
@@ -801,8 +801,9 @@ try {
       await a.click("#ktGo");
       await item("file", (f) => f.to_all && f.body.path.startsWith(people[0] + "/") && f.body.area === "food" && f.body.note === "Forty recipes");
       assert.equal((await admin.storage.from("coach-files").list(people[0])).data.length, 1);
-      await a.waitForSelector('#ktList .kt-card:has-text("winter recipe book")');
-      assert.match(await text(a, "#main"), /2 recipes, 1 book, 1 meal plan, 1 file[\s\S]*winter recipe book \| PDF · 1 KB \| Everyone/);
+      // an uploaded file is kept with the guides and files, whichever shelf it was uploaded from
+      await a.waitForSelector('#libList .lib-i:has-text("winter recipe book")');
+      assert.match(await text(a, "#main"), /Guides and files[\s\S]*winter recipe book[\s\S]*PDF · 1 KB[\s\S]*Everyone/);
       await shot(a, "coach-recipes", true);
       // recipes read out of a PDF: the words are taken from it in the browser, Ember AI lays them out (answered
       // here by a stand-in), the coach ticks which to keep, and they are saved with no figures and sent to nobody
@@ -878,7 +879,7 @@ try {
       await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Red lentil soup")');
       assert.match(await text(a, "#ktList"), /Red lentil soup[\s\S]*30[\s\S]*Nobody yet/);
       await a.unroute("**/functions/v1/ai");
-      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('nav.tabs [data-tab="clients"]');
       // one note to every client, each in their own conversation
       await a.click('[data-act="coAll"]');
       await a.waitForSelector("#caT");
@@ -932,16 +933,16 @@ try {
       );
       assert.match(
         space,
-        /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g, with breakfast[\s\S]*not medical advice[\s\S]*Just for you \| Your trip plan[\s\S]*Read before you fly[\s\S]*Start here \| Managing a night out[\s\S]*Nutrition basics \| What a calorie is/i,
+        /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g, with breakfast[\s\S]*not medical advice[\s\S]*From Coach Ann[\s\S]*Nutrition[\s\S]*Learning[\s\S]*Your trip plan[\s\S]*Just for you[\s\S]*Read before you fly[\s\S]*Managing a night out[\s\S]*Start here[\s\S]*What a calorie is[\s\S]*Nutrition basics/i,
       );
       assert.equal(
         await b.getAttribute('.sheet a.entry:has-text("night out")', "href"),
         "https://example.com/night-out",
       );
       assert.equal(await b.locator(".sheet a.entry").count(), 3, "the trip plan, the night out and the calorie guide; the script link is not a link");
-      // what the coach built for everyone: a strip in the Coach space, and a page of its own behind it
+      // what the coach built for everyone: rows under Nutrition in the one list, and a page of its own behind them
       await b.waitForSelector("#cgFoodAll");
-      assert.match(await text(b, ".sheet >> nth=-1"), /Recipes and meal plans from Coach Ann[\s\S]*See all: 2 recipes, 1 book, 1 meal plan, 1 file · 5 new/i);
+      assert.match(await text(b, ".sheet >> nth=-1"), /From Coach Ann[\s\S]*Nutrition[\s\S]*A day of eating[\s\S]*Meal plan[\s\S]*See all: 2 recipes, 1 book, 1 meal plan, 1 file · 5 new/i);
       await b.click("#cgFoodAll");
       await b.waitForSelector("#cfBody .kt-card");
       const shut = () => b.click('.scrim >> nth=-1 >> [data-act="close"]');
@@ -1485,7 +1486,7 @@ try {
       // written in the Library's builder
       await a.click('nav.tabs [data-tab="library"]');
       await a.click("#lbNewB");
-      await a.click('.sheet [data-act="lbNewProg"]');
+      await a.click('.sheet [data-a="lbNewProg"]');
       await a.fill("#lbBuild .lb-name", "Ann's strength block");
       await a.click('#lbBuild [data-act="lbAdd"] >> nth=0');
       await a.click('#pkList [data-act="pkPick"] >> nth=0');
@@ -2207,7 +2208,7 @@ try {
       await d.waitForSelector("#brandTag[data-act]", { timeout: 25000 });
       await d.click("#brandTag");
       await d.waitForSelector("#csBody .lesson");
-      assert.match(await text(d, "#csBody"), /Basics \| 0 of 2 done \| 1\. What a calorie is \| Start here \| Open \| 2\. Protein \| After the one before[\s\S]*Extras \| A night out/i);
+      assert.match(await text(d, "#csBody"), /Basics \| 0 of 2 done \| 1\. What a calorie is \| Start here \| Open \| 2\. Protein \| After the one before[\s\S]*A night out[\s\S]*Extras/i);
       assert.equal(await d.locator("#csBody .lesson >> nth=1 >> [data-act='lessonDone']").isDisabled(), true);
       await shot(d, "client-course");
       await d.click("#csBody .lesson >> nth=0 >> [data-act='lessonDone']");

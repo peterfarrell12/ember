@@ -503,7 +503,7 @@ function lbReach() {
 /* ---------- one New menu, in the order of the shelves ---------- */
 A.lbNew = ({ s } = {}) => {
   const row = (act, n, sub, data = '') =>
-      `<button class="res" data-act="${act}" ${data}><span class="n">${n}</span>${sub ? `<span class="s">${sub}</span>` : ''}</button>`,
+      `<button class="res" data-act="lbNewGo" data-a="${act}" ${data}><span class="n">${n}</span>${sub ? `<span class="s">${sub}</span>` : ''}</button>`,
     progs = `${row('lbNewProg', 'A programme, written out', 'Days side by side, exercises dragged in')}
     ${row('pbOpen', 'A programme by body part', 'Days, parts and kit: laid out at once')}
     ${AI.sample ? row('progAI', 'A programme with Ember AI', 'Goal, days and kit; you change it before anyone sees it') : ''}
@@ -524,6 +524,11 @@ A.lbNew = ({ s } = {}) => {
     ${guided() || coachingOn() ? `<div class="grp">Also yours</div><div class="list">${guided() ? row('lbNewHabit', 'A habit', 'Saved once, assigned to anyone') : ''}${coachingOn() ? row('cfForms', 'A form', 'A consultation, a check-in or a form for one day') : ''}</div>` : ''}</div>`,
     true,
   );
+};
+/* a choice on the New menu puts the menu away first, so nothing is left open under what it starts */
+A.lbNewGo = d => {
+  closeAll();
+  if (A[d.a]) A[d.a](d);
 };
 A.lbNewHabit = () => {
   closeAll();

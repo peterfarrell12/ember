@@ -353,7 +353,8 @@ try {
   await step('supersets and circuits, and how a programme moves on from week to week', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="library"]');
-    await pg.click('#main [data-act="pbOpen"]');
+    await pg.click('#lbNewB');
+    await pg.click('.sheet [data-a="pbOpen"]');
     await pg.waitForSelector('#pbBody .pb-day');
     await pg.click('[data-seg="pbMode"] [data-val="ss"]');
     await pg.click('#pbGo');
@@ -378,7 +379,7 @@ try {
     await pg.waitForSelector('.toast:has-text("Saved as")');
     // its page in the Library
     await pg.click('.sb-i[data-tab="library"]');
-    await pg.click('#main [data-act="lbOpen"]:has-text("Paired week")');
+    await pg.click('#main [data-act="lbGo"]:has-text("Paired week")');
     await pg.waitForSelector('#ruleLine');
     assert.match(
       await text(pg, '#main'),
@@ -386,7 +387,8 @@ try {
     );
     await pg.click('.sb-i[data-tab="library"]');
     // a circuit: the whole session as rounds
-    await pg.click('#main [data-act="pbOpen"]');
+    await pg.click('#lbNewB');
+    await pg.click('.sheet [data-a="pbOpen"]');
     await pg.click('[data-seg="pbMode"] [data-val="circuit"]');
     await pg.click('#pbGo');
     await pg.waitForSelector('#pbPrev .pb-pv');

@@ -371,7 +371,7 @@ function libEditor(it) {
                       return `<div class="between small" style="padding:7px 0;border-top:1px solid var(--line)"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="pill ${s.done_at ? 'good' : s.opened_at ? '' : 'gold'}">${s.done_at ? 'Finished' : s.opened_at ? 'Opened' : 'Not opened yet'}</span>${s.opened_at ? '' : `<button class="link" data-act="libNudge" data-id="${it.id}" data-c="${c.id}">Nudge</button>`}</span></div>`;
                     })
                     .join('')
-                : `<p class="small muted">It has not been sent to anyone yet.</p>`
+                : `<p class="small muted">It has not been assigned to anyone yet.</p>`
             }</div>`
           : ''
       }</div>
@@ -471,7 +471,7 @@ A.libSave = async () => {
     toast(
       n
         ? `Saved. ${n} client${n === 1 ? ' has' : 's have'} it in their library.`
-        : 'Saved. It has not been sent to anyone yet.',
+        : 'Saved. It has not been assigned to anyone yet.',
       'good',
     );
   } catch (e) {

@@ -82,9 +82,9 @@
 }
 .lbx-chips .chip-b[aria-pressed='true'],
 .lbx-views .chip-b[aria-pressed='true'] {
-  background: var(--forest, var(--ink));
-  border-color: var(--forest, var(--ink));
-  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 /* the one row */
 .lbx-k {
@@ -241,16 +241,16 @@ th:has(> .sr) {
 }
 /* beside the list of shelves the recipes table gives up its narrowest-interest columns before it scrolls */
 @media (max-width: 1500px) {
-  .lbx-main #ktTable th:nth-child(4),
-  .lbx-main #ktTable td:nth-child(4),
-  .lbx-main #ktTable th:nth-child(5),
-  .lbx-main #ktTable td:nth-child(5) {
+  .lbx-main #ktTable th:nth-child(6),
+  .lbx-main #ktTable td:nth-child(6) {
     display: none;
   }
 }
 @media (max-width: 1340px) {
-  .lbx-main #ktTable th:nth-child(6),
-  .lbx-main #ktTable td:nth-child(6) {
+  .lbx-main #ktTable th:nth-child(4),
+  .lbx-main #ktTable td:nth-child(4),
+  .lbx-main #ktTable th:nth-child(5),
+  .lbx-main #ktTable td:nth-child(5) {
     display: none;
   }
 }
