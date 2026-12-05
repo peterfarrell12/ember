@@ -671,14 +671,16 @@ try {
       /Needs a word \| \d+ \| .+ Sample \| Walk for 20 minutes after dinner · Missed Mon/,
     );
     assert.match(await text(pg, '#hbCheer'), /Worth a cheer/);
-    const n = await pg.locator('#hbAsk .hbn-i').count();
+    // the card lists four at most, so count by its own figure: late in a week more than four are waiting
+    const waiting = async () => Number(await pg.locator('#hbAsk h2 + .tn').innerText());
+    const n = await waiting();
     await pg.click('#hbAsk .hbn-i >> nth=0');
     await pg.waitForSelector('#hbAbout');
     assert.match(await pg.inputValue('#cmtT'), /^Hi \w+, how is "walk for 20 minutes after dinner" going\?/);
     await pg.click('#hbaGo');
     await pg.waitForSelector('#hbAbout', { state: 'detached' });
     // written about: it is not asked for again
-    assert.equal(await pg.locator('#hbAsk .hbn-i').count(), n - 1);
+    assert.equal(await waiting(), n - 1);
     await pg.waitForTimeout(3000);
     await shot(pg, 'desk-habits-nudges');
   });
