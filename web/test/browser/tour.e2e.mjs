@@ -225,6 +225,7 @@ try {
       await pg.waitForSelector('#tuList');
       assert.equal(await pg.locator('#tuList .tu-chr.done').count(), TOURS.coach.length);
       assert.match(await pg.innerText('#tuList'), /You have done every chapter/);
+      await pg.waitForTimeout(400);
       await shot(pg, `${tag}-chapters`);
       await pg.keyboard.press('Escape');
     });
@@ -265,6 +266,7 @@ try {
       await pg.evaluate(() => window.__tourAct('tuOpen'));
       await pg.waitForSelector('#tuList');
       assert.match(await pg.innerText('#tuList .tu-chr:first-child'), /Carry on/);
+      await pg.waitForTimeout(400); // the sheet has slid in
       await shot(pg, 'dark-1280-chapters');
       await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
       c = await card(pg, '');
