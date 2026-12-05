@@ -44,6 +44,10 @@ export const USAGE_EVENTS = [
   'open_squads',
   'open_roadmap',
   'open_reminders',
+  // the guided tour: begun, a chapter finished, every chapter finished (never which chapter)
+  'tour_started',
+  'tour_chapter',
+  'tour_done',
 ];
 const KNOWN = new Set(USAGE_EVENTS);
 

@@ -1,0 +1,249 @@
+/* The guided tour (08zt-tour.js): a dim with a hole in it, a ring round what is lit, and one small card.
+   Restrained on purpose: no arrows, no bounce, no colour beyond the app's own. */
+#tour {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+.tu-dim,
+.tu-block {
+  position: fixed;
+  inset: 0;
+}
+.tu-dim {
+  background: rgba(8, 20, 15, 0.56);
+  transition: clip-path 0.22s ease;
+}
+/* takes every press outside what is lit, so nothing behind the dim is set off by mistake */
+.tu-block {
+  pointer-events: auto;
+}
+.tu-ring {
+  position: fixed;
+  display: none;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 2px var(--ember),
+    0 0 0 6px color-mix(in srgb, var(--ember) 22%, transparent);
+  transition:
+    left 0.22s ease,
+    top 0.22s ease,
+    width 0.22s ease,
+    height 0.22s ease;
+}
+.tu-card {
+  position: fixed;
+  pointer-events: auto;
+  width: min(340px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow:
+    0 2px 0 rgba(15, 31, 26, 0.05),
+    0 24px 48px -16px rgba(8, 20, 15, 0.45);
+  padding: 14px 16px 14px;
+  outline: none;
+  transition:
+    left 0.22s ease,
+    top 0.22s ease;
+}
+.tu-card:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--ember),
+    0 24px 48px -16px rgba(8, 20, 15, 0.45);
+}
+.tu-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -4px -6px 2px 0;
+}
+.tu-ch {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tu-card h3 {
+  font-family: var(--display);
+  font-size: 19px;
+  line-height: 1.2;
+  margin: 0 0 6px;
+}
+.tu-card p {
+  font-size: 14.5px;
+  line-height: 1.45;
+  margin: 0;
+  color: var(--ink);
+}
+.tu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+.tu-n {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tu-btns {
+  display: flex;
+  gap: 8px;
+}
+/* a step that asks for a press says so in the app's ember, where Next would have been */
+.tu-card.try h3::after {
+  content: 'Your turn';
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 700;
+  vertical-align: 3px;
+}
+.tu-card.nudge {
+  animation: tu-nudge 0.32s ease;
+}
+@keyframes tu-nudge {
+  35% {
+    transform: translateY(-4px);
+  }
+}
+/* on a phone the card is a bar across the foot or the top */
+@media (max-width: 639px) {
+  .tu-card {
+    width: calc(100vw - 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tu-dim,
+  .tu-ring,
+  .tu-card {
+    transition: none;
+  }
+  .tu-card.nudge {
+    animation: none;
+  }
+}
+
+/* the offer on the desk, until it is started or put aside */
+.tu-offer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-left: 3px solid var(--ember);
+}
+.tu-offer h2 {
+  margin-bottom: 2px;
+}
+.tu-offer .grow {
+  min-width: 220px;
+}
+.tu-offer-a {
+  gap: 8px;
+  flex: none;
+}
+
+/* the list of chapters */
+.tu-chs {
+  display: flex;
+  flex-direction: column;
+}
+.tu-chr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.tu-chr:first-child {
+  border-top: 0;
+}
+.tu-chr b {
+  display: block;
+  font-size: 15px;
+}
+.tu-chr small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.tu-tick {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.tu-chr.done .tu-tick {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.tu-chr.done .tu-tick .ic {
+  width: 14px;
+  height: 14px;
+}
+.tu-st {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ember-ink);
+}
+.tu-chr.done .tu-st {
+  color: var(--muted);
+}
+.tu-next {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+}
+
+/* the offer on a person's own Today: one strip, the words to the left, "Not now" as a cross */
+.tu-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tu-strip-go {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tu-strip-go svg {
+  flex: none;
+}
+.tu-strip-go small {
+  color: var(--muted);
+  font-weight: 400;
+}

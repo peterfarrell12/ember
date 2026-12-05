@@ -255,11 +255,12 @@ function meSidebar() {
       `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n hot">${n}</b>` : ''}</button>`,
     ins = S.tab === 'progress' && S.pv === 'ins',
     hab = S.tab === 'progress' && S.pv === 'hab';
-  return `${modeSideHtml()}<button class="btn ember sb-log" data-act="add">${ic('plus')} Log food</button>
+  return `${modeSideHtml()}<button class="btn ember sb-log" data-act="add" data-tour="today.add">${ic('plus')} Log food</button>
     <button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Your diary</div>
     ${item('today', 'home', 'Today')}
     ${item('train', 'dumbbell', 'Train')}
+    ${item('nutrition', 'fork', 'Nutrition')}
     ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins && !hab)}
     <button class="sb-i" data-act="hbView" ${hab ? 'aria-current="page"' : ''}>${ic('check')}<span>Habits</span></button>
     <button class="sb-i" data-act="myInsightsOpen" ${ins ? 'aria-current="page"' : ''}>${ic('spark')}<span>Insights</span></button>
@@ -277,12 +278,14 @@ function meSidebar() {
 const ME_GO = [
   ['today', 'Today', 'home'],
   ['train', 'Train', 'dumbbell'],
+  ['nutrition', 'Nutrition', 'fork'],
   ['progress', 'Progress', 'chart'],
   ['quests', 'Quests', 'trophy'],
   ['you', 'You', 'user'],
   ['settings', 'Settings and connections', 'sliders'],
 ];
 const ME_DO = [
+  ['tuOpen', 'Take the tour', 'flag'],
   ['add', 'Log food', 'plus'],
   ['addWeight', 'Weigh in', 'scale'],
   ['myInsightsOpen', 'Insights', 'spark'],

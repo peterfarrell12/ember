@@ -501,18 +501,18 @@ function rvOpen(id) {
       : '';
   const box = openSheet(
     `<div class="sheet-h"><h3>${esc(first + ': ' + ckLabel(k))}</h3>${nav}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
-    <div class="sheet-b rv"><div class="rv-a"><div class="rv-h">Their answers</div>${cyCkLine(c, k)}${(n => (k.kind === 'screen' && n ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>Answered yes to ${n} question${n === 1 ? '' : 's'}. Talk ${n === 1 ? 'it' : 'these'} through before training starts, and ask for a GP's go-ahead where it is called for. This is general guidance, not a medical assessment.</span></div>` : ''))(k.answers.filter(a => a.a === 'Yes').length)}${rvAnswers(k, list)}</div>
-    ${k.kind === 'checkin' ? `<div class="rv-w" id="rvW">${rvWeekBox(c, k)}</div>` : ''}
+    <div class="sheet-b rv"><div class="rv-a" data-tour="ck.answers"><div class="rv-h">Their answers</div>${cyCkLine(c, k)}${(n => (k.kind === 'screen' && n ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>Answered yes to ${n} question${n === 1 ? '' : 's'}. Talk ${n === 1 ? 'it' : 'these'} through before training starts, and ask for a GP's go-ahead where it is called for. This is general guidance, not a medical assessment.</span></div>` : ''))(k.answers.filter(a => a.a === 'Yes').length)}${rvAnswers(k, list)}</div>
+    ${k.kind === 'checkin' ? `<div class="rv-w" id="rvW" data-tour="ck.week">${rvWeekBox(c, k)}</div>` : ''}
     <div class="rv-r"><div class="rv-h">Your reply</div><div id="ckSum"></div>
-    <textarea class="inp" id="ckReply" rows="7" maxlength="4000" autocapitalize="sentences" aria-label="Your reply" placeholder="One thing that went well, one thing to work on, and the plan for next week.">${esc((k.feedback || '').replace(REC_LINE, ''))}</textarea>
-    <div class="row" style="gap:14px;flex-wrap:wrap">${AI.sample ? `<button class="link" data-act="cgCkDraft">${ic('spark')} Summarise and draft a reply</button>` : ''}<button class="link" data-act="snips">Saved replies</button>${dictBtn('#ckReply')}</div>
+    <textarea class="inp" id="ckReply" data-tour="ck.reply" rows="7" maxlength="4000" autocapitalize="sentences" aria-label="Your reply" placeholder="One thing that went well, one thing to work on, and the plan for next week.">${esc((k.feedback || '').replace(REC_LINE, ''))}</textarea>
+    <div class="row" style="gap:14px;flex-wrap:wrap">${AI.sample ? `<button class="link" data-act="cgCkDraft">${ic('spark')} Summarise and draft a reply</button>` : ''}<button class="link" data-act="snips" data-tour="ck.saved">Saved replies</button>${dictBtn('#ckReply')}</div>
     <label class="f">A link to a recording, if you made one<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
     ${
       k.kind === 'checkin'
-        ? `<button class="chk" data-act="rvTargets" aria-pressed="false" id="rvTgOn"><span class="tb"></span><span><b>Send new targets with this reply</b><small class="muted" style="display:block;font-weight:400">${esc(first)} is asked before anything changes</small></span></button><div class="grid2" id="rvTg" hidden><label class="f">Calories a day<input class="inp" id="rvK" inputmode="numeric" value="${tg.k || ''}"></label><label class="f">Protein, g<input class="inp" id="rvP" inputmode="numeric" value="${tg.p || ''}"></label></div>`
+        ? `<button class="chk" data-act="rvTargets" aria-pressed="false" id="rvTgOn" data-tour="ck.targets"><span class="tb"></span><span><b>Send new targets with this reply</b><small class="muted" style="display:block;font-weight:400">${esc(first)} is asked before anything changes</small></span></button><div class="grid2" id="rvTg" hidden><label class="f">Calories a day<input class="inp" id="rvK" inputmode="numeric" value="${tg.k || ''}"></label><label class="f">Protein, g<input class="inp" id="rvP" inputmode="numeric" value="${tg.p || ''}"></label></div>`
         : ''
     }
-    <button class="btn ember" data-act="cgCkReply" id="ckSend">${k.feedback ? 'Send the changed reply' : at >= 0 && at < q.length - 1 ? 'Send, and open the next' : 'Send reply'}</button><p class="tiny muted">Ctrl and Enter sends.</p></div></div>`,
+    <button class="btn ember" data-act="cgCkReply" id="ckSend" data-tour="ck.send">${k.feedback ? 'Send the changed reply' : at >= 0 && at < q.length - 1 ? 'Send, and open the next' : 'Send reply'}</button><p class="tiny muted">Ctrl and Enter sends.</p></div></div>`,
     true,
   );
   box.parentElement.classList.add('rvw');

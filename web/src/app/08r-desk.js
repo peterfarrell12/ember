@@ -704,18 +704,18 @@ function coMessagesDesk() {
       return `<button class="mx-t" data-act="mxOpen" data-id="${x.id}" aria-current="${c && x.id === c.id}"><span class="av sm">${esc(initials(x.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(x.name)}</b>${m ? `<span class="tiny muted" style="margin-left:auto;white-space:nowrap">${niceDate(dkey(new Date(m.ts)))}</span>` : ''}</span><span class="small ${n ? '' : 'muted'} ell" style="display:block">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span></span>${n ? `<span class="pill bad">${n}</span>` : ''}</button>`;
     })
     .join('');
-  return `${cdHead('Messages', rows.filter(x => x.n).length + ' unread', `<button class="btn sm ghost" data-act="snips">Saved replies</button><button class="btn sm ghost" data-act="coHours">${ic('clock')} When you reply</button>`)}
-  <div class="mx">${rows.length ? `<div class="mx-l card">${list}</div><div class="mx-c card" id="mxConv"></div><div class="mx-s stack">${c ? `<section class="card stack"><div class="between"><h2>${esc(c.name)}</h2><button class="link" data-act="coClient" data-id="${c.id}">Open</button></div><div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${tagPills(c)}</div>${(a => (a.length ? `<p class="small" style="color:var(--bad)">${esc(a.join(' · '))}</p>` : ''))(alertsFor(c.st))}${coMeta(c.id).pin ? `<p class="small" style="white-space:pre-wrap">${esc(coMeta(c.id).pin)}</p>` : ''}</section>${cvWeekTiles(c, cvData(c))}` : ''}</div>` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p></section>`}</div>`;
+  return `${cdHead('Messages', rows.filter(x => x.n).length + ' unread', `<button class="btn sm ghost" data-act="snips">Saved replies</button><button class="btn sm ghost" data-act="coHours" data-tour="msgs.hours">${ic('clock')} When you reply</button>`)}
+  <div class="mx">${rows.length ? `<div class="mx-l card" data-tour="msgs.list">${list}</div><div class="mx-c card" id="mxConv" data-tour="msgs.reply"></div><div class="mx-s stack">${c ? `<section class="card stack"><div class="between"><h2>${esc(c.name)}</h2><button class="link" data-act="coClient" data-id="${c.id}">Open</button></div><div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${tagPills(c)}</div>${(a => (a.length ? `<p class="small" style="color:var(--bad)">${esc(a.join(' · '))}</p>` : ''))(alertsFor(c.st))}${coMeta(c.id).pin ? `<p class="small" style="white-space:pre-wrap">${esc(coMeta(c.id).pin)}</p>` : ''}</section>${cvWeekTiles(c, cvData(c))}` : ''}</div>` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p></section>`}</div>`;
 }
 /* every conversation on a phone: who wrote last and what, unread first; a tap opens it */
 function coMessagesPhone() {
   const rows = mxThreads(),
     un = rows.filter(x => x.n).length;
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Messages</h2><span class="muted small">${un ? un + ' unread' : 'All read'}</span></div>
-    <div class="row" style="gap:18px;flex-wrap:wrap">${coachingOn() ? `<button class="link" data-act="coAll">Message everyone</button>` : ''}<button class="link" data-act="snips">Saved replies</button><button class="link" data-act="coHours">When you reply</button></div>
+    <div class="row" style="gap:18px;flex-wrap:wrap">${coachingOn() ? `<button class="link" data-act="coAll">Message everyone</button>` : ''}<button class="link" data-act="snips">Saved replies</button><button class="link" data-act="coHours" data-tour="msgs.hours">When you reply</button></div>
     ${
       rows.length
-        ? `<section class="card" style="padding:4px 14px" id="mxPhone">${rows
+        ? `<section class="card" style="padding:4px 14px" id="mxPhone" data-tour="msgs.list">${rows
             .map(({ c, th, n }) => {
               const m = th[th.length - 1];
               return `<button class="crow" data-act="chat" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}<span class="tiny muted" style="margin-left:auto;flex:none">${m ? (dkey(new Date(m.ts)) === today() ? hm(m.ts) : shortDate(dkey(new Date(m.ts)))) : ''}</span></span><span class="row" style="gap:6px"><span class="small ${n ? '' : 'muted'} ell grow" style="${n ? 'font-weight:600' : ''}">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span>${n ? `<b class="tab-n" style="position:static">${n}</b>` : ''}</span></span></button>`;
@@ -800,6 +800,7 @@ const CK_DO = [
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
+  ['tuOpen', 'Take the tour', 'flag'],
 ];
 function ckFind(q) {
   if (!isCoach()) return ckFindMe(q);

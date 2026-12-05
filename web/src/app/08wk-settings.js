@@ -120,6 +120,7 @@ function meSetSecs() {
       g: 'Privacy',
       line: Store.account || 'This device only',
       find: [
+        'Take the tour',
         'Email',
         'Change password',
         'Sign in',
@@ -317,6 +318,7 @@ function meSetAcct() {
           Store.mode !== 'cloud' && authConfigured() ? stBtn('signIn', 'Sign in') : '',
         ),
     Store.account && stLink('setPassword', 'Change password'),
+    tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     amCoach() && stLink('modeToggle', 'Open coach view', 'Your clients, check-ins and messages'),
     openInRow(),
     Store.account && stLink('signOut', 'Sign out'),

@@ -85,7 +85,7 @@ function heroCard(d, t, z) {
   // with an account fibre sits beside the macros (owner's request, December 2026): a coach's target if one is
   // set, otherwise the guideline for adults. The device-only tests keep the prototype's three.
   const fiT = guided() ? P.t.fi || FIBRE_GUIDE : 0;
-  return `<section class="hero2 ${state}">
+  return `<section class="hero2 ${state}" data-tour="today.hero">
     <div class="h-top"><div><div class="num h-n">${fmt(Math.abs(left))}</div><div class="h-cap">kcal ${left >= 0 ? 'left' : 'over'}</div></div>
       <div class="h-kv tn"><span>Eaten</span><b>${fmt(t.k)}</b>${t.ex ? `<span>Exercise</span><b>${P.exAdd ? '+' : ''}${fmt(t.ex)}</b>` : ''}<span>Budget</span><b>${fmt(z.b)}</b></div></div>
     <div class="gauge" role="img" aria-label="${fmt(t.k)} of ${fmt(z.b)} kcal eaten. Your zone is ${fmt(z.lo)} to ${fmt(z.hi)}."><i class="gz" style="left:${pc(z.lo)}%;width:${pc(z.hi) - pc(z.lo)}%"></i><i class="gf" style="width:${pc(t.k)}%"></i><i class="gt" style="left:${pc(z.b)}%"></i></div>
@@ -220,7 +220,7 @@ function nextCard(n, slim) {
   if (!n) return '';
   const btn = ([act, label, arg], i) =>
     `<button class="btn sm ${i ? 'ghost' : 'ember'}" data-act="${act}" ${arg ? (act === 'tab' ? `data-tab="${arg}"` : `data-meal="${arg}"`) : ''}>${label}</button>`;
-  return `<section class="next${slim ? ' slim' : ''}"><div class="nx-i">${ic(n.i, n.fill ? 'fill' : '')}</div><div class="grow"><h2>${esc(n.t)}</h2><p>${esc(n.s)}</p><div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">${n.b.map(btn).join('')}</div></div></section>`;
+  return `<section class="next${slim ? ' slim' : ''}" data-tour="today.next"><div class="nx-i">${ic(n.i, n.fill ? 'fill' : '')}</div><div class="grow"><h2>${esc(n.t)}</h2><p>${esc(n.s)}</p><div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">${n.b.map(btn).join('')}</div></div></section>`;
 }
 function againRail(d) {
   const m = mealNow(),
@@ -250,7 +250,7 @@ function againRail(d) {
       .join('')}</div></div>`;
 }
 function mealsCard(d) {
-  return `<section class="card meals">${Object.keys(MEALS)
+  return `<section class="card meals" data-tour="today.meals">${Object.keys(MEALS)
     .map(m => {
       const es = d.e.filter(e => e.m === m),
         mk = es.reduce((s, e) => s + e.k, 0),
@@ -436,7 +436,7 @@ function tilesMine() {
 }
 function quickTiles(d, t) {
   const T = trackerTiles(d, t, true);
-  return `<div class="trks q" id="quick">${tilesMine()
+  return `<div class="trks q" id="quick" data-tour="today.quick">${tilesMine()
     .map(k => T[k]())
     .join(
       '',
@@ -474,7 +474,7 @@ function coBox() {
       reportCard(),
       cgCheckinCard(),
     ].join('');
-  return parts ? `<div class="cobox${head ? ' named' : ''}" id="coBox">${parts}</div>` : '';
+  return parts ? `<div class="cobox${head ? ' named' : ''}" id="coBox" data-tour="coach.box">${parts}</div>` : '';
 }
 function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
   // the daily note asks Ember AI for itself when it is due, so it is always asked for; it and the insight
@@ -485,7 +485,7 @@ function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
   ${banner}
   ${dates}
   ${heroCard(d, t, z)}${ownTargetsNote()}
-  ${nextCard(nextUp(d, t, z), true)}
+  ${nextCard(nextUp(d, t, z), true)}${tuStrip()}
   ${exTop ? exerciseCard(d, t) : ''}
   ${coBox()}
   ${planStrip(S.date)}
@@ -542,7 +542,7 @@ function viewToday() {
       : '';
   const dates = `<div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${cyLine(S.date)}
-  <div class="week">${week}</div>`;
+  <div class="week" data-tour="today.week">${week}</div>`;
   if (guided()) return todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn });
   return `
   ${banner}
