@@ -329,7 +329,7 @@ await step(
     // and from Add, beside search, photo and barcode: a serving goes to the meal being added to
     await act(pg, 'add', { meal: 'd' });
     await pg.waitForSelector('#addLink');
-    assert.match(await text(pg, '#addLink'), /Recipe from a link \| Paste a recipe page and Ember works out a serving/);
+    assert.match(await text(pg, '#addElse'), /Also: Recipe from a link · Exercise · Weight/);
     await shot(pg, 'share-390-add');
     await pg.click('#addLink');
     await pg.fill('#rsUrl', 'https://a-blog.example/blog/lentil-soup');

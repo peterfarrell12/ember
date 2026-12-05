@@ -2720,6 +2720,113 @@ button.h-mac {
   width: 20px;
   height: 20px;
 }
+/* The Add sheet with an account: one row of ways to log, then the shortcuts (04b-add.js). */
+.tiles.ways .tile {
+  font-size: 12.5px;
+  padding: 12px 2px 10px;
+  white-space: nowrap;
+}
+.tiles.ways .tile.lead {
+  background: var(--primary);
+  border-color: var(--primary);
+  border-bottom-color: color-mix(in srgb, var(--primary) 70%, #000);
+  color: var(--on-primary);
+}
+.tiles.ways .tile.lead svg {
+  color: var(--on-primary);
+}
+.cuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cuts button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cuts button svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--ember);
+}
+.cuts button.now {
+  background: var(--ember-soft);
+  border-color: transparent;
+}
+.cuts button:active {
+  background: var(--surface-2);
+}
+@media (max-width: 340px) {
+  .cuts button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .cuts button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .tiles.ways .tile {
+    font-size: 11.5px;
+  }
+}
+.add-else {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.add-else .link {
+  font-weight: 700;
+  font-size: inherit;
+  color: var(--ink);
+}
+.cut-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cut-h .icon-btn {
+  background: var(--surface-2);
+  border-radius: 12px;
+  flex: none;
+}
+.cut-h h3 {
+  font-family: var(--display);
+  font-size: 20px;
+  flex: none;
+  white-space: nowrap;
+}
+.cut-h .small {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+#cutGrps {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+#cutGrps::-webkit-scrollbar {
+  display: none;
+}
+#cutGrps .chipb {
+  flex: none;
+}
 .also {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -15736,4 +15843,62 @@ button.fn-c:hover {
 }
 #todo .yd {
   margin: 4px 0 6px;
+}
+
+/* A coach's switch between the coach view and their own (08-coach.js): both named, the open one marked. In the
+   header on a phone, at the top of the side bar on a computer. */
+.mseg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.mseg i {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 7px 10px;
+  border-radius: 99px;
+  color: var(--muted);
+}
+.mseg i.on {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.chip.mode.sw {
+  padding: 0;
+  border: 0;
+  background: none;
+  height: auto;
+}
+.sb-mode {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.sb-mode .mseg {
+  display: flex;
+}
+.sb-mode .mseg i {
+  flex: 1;
+  text-align: center;
+  padding: 8px 10px;
+}
+.chip.mode.sw:focus-visible .mseg,
+.sb-mode:focus-visible .mseg {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+/* on a phone, in their own view, the gems chip gives way to the switch (the streak beside it opens Quests too) */
+@media (max-width: 439px) {
+  body.amco #chipGems {
+    display: none;
+  }
+}
+@media (max-width: 379px) {
+  .mseg i {
+    padding: 7px 8px;
+  }
 }

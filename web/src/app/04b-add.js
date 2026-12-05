@@ -12,6 +12,9 @@ function openAdd(ctx = {}) {
     raw: !!ctx.raw,
     swap: ctx.swap || null,
     added: [],
+    first: !!ctx.first,
+    cut: '',
+    cutG: 0,
   };
   loadDB('gen');
   loadDB('br');
@@ -22,14 +25,16 @@ function openAdd(ctx = {}) {
     ${
       ADD.pick
         ? ''
-        : `<div class="stack" id="addTiles">
+        : guided()
+          ? addTilesNew(ctx)
+          : `<div class="stack" id="addTiles">
       <button class="say" data-act="say"><span class="say-i">${ic('mic')}</span><span class="grow"><b>Say or type what you ate</b><small>"Two eggs on buttered toast and a flat white"</small></span>${ic('chev-r')}</button>
       <div class="tiles t3"><button class="tile" data-act="photo">${ic('camera')}Photo</button><button class="tile" data-act="barcode">${ic('barcode')}Barcode</button><button class="tile" data-act="quick">${ic('bolt')}Quick add</button></div>
       ${!ctx.first && recipeLinkOn() ? `<button class="say slim" id="addLink" data-act="addRecipeLink"><span class="say-i">${ic('link')}</span><span class="grow"><b>Recipe from a link</b><small>Paste a recipe page and Ember works out a serving</small></span>${ic('chev-r')}</button>` : ''}
       ${
         ctx.first
           ? '' // the first log asks one thing, what they have eaten: water, caffeine, exercise and weight wait on Today
-          : `<div class="also"><button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}Water</button><button data-act="addOther" data-k="caf">${ic('cup')}Caffeine</button><button data-act="addOther" data-k="ex">${ic('pulse')}Exercise</button><button data-act="addOther" data-k="wt">${ic('scale')}Weight</button>${guided() ? `<button data-act="addDrinks">${ic('cup')}Drinks</button>` : ''}</div>`
+          : `<div class="also"><button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}Water</button><button data-act="addOther" data-k="caf">${ic('cup')}Caffeine</button><button data-act="addOther" data-k="ex">${ic('pulse')}Exercise</button><button data-act="addOther" data-k="wt">${ic('scale')}Weight</button></div>`
       }
     </div>`
     }
@@ -155,7 +160,7 @@ function renderAddList() {
   ADD.one = false;
   $('#qx').classList.toggle('hide', !q);
   const tiles = $('#addTiles');
-  if (tiles) tiles.classList.toggle('hide', !!q);
+  if (tiles) tiles.classList.toggle('hide', !!q || !!ADD.cut);
   if (q.length >= 2) {
     // an ingredient for a recipe is weighed before cooking, so its raw form leads there
     const so = { rawFirst: !!ADD.raw };
@@ -246,6 +251,10 @@ function renderAddList() {
     box.innerHTML = ask + (found ? hp : '') + h;
     return;
   }
+  if (ADD.cut && !ADD.pick) {
+    box.innerHTML = cutHtml();
+    return;
+  }
   let top = '';
   const keyOf = r => (r.n + '|' + (r.b || '')).toLowerCase(),
     shown = new Set(),
@@ -318,7 +327,7 @@ function renderAddList() {
     const rs = Object.values(S.recipes);
     list = `<button class="btn sm ghost" data-act="newRecipe" style="align-self:flex-start">${ic('plus')} New recipe</button>${rs.length ? `<div class="list">${rs.map(r => foodRow(recipeFood(r), 'makes ' + r.sv)).join('')}</div>` : `<p class="empty">Build a recipe once and add a serving in one tap.</p>`}`;
   }
-  box.innerHTML = top + tabs + list;
+  box.innerHTML = top + tabs + list + (guided() && !ADD.pick && !ADD.first ? addElseHtml() : '');
 }
 /* High protein, as the EU's nutrition claim has it: at least a fifth of the food's calories come from protein. */
 const highProtein = f => f.k > 0 && (f.p * 4) / f.k >= 0.2;
@@ -422,34 +431,94 @@ A.addUndo = async () => {
   }
   toast(x.n + ' removed');
 };
-/* ---------- drinks ----------
-   A pint, a bottle of cider, a glass of wine: one tap to the ordinary search for that drink, so the figures
-   are the food tables' own and the amount is chosen in the usual way (pints for beer). Coffee and tea have
-   their own tracker, which also counts the caffeine. */
-const DRINK_FINDS = [
-  ['Beer and cider', ['Stout', 'Lager', 'Ale', 'Cider', 'Alcohol free beer']],
-  ['Wine', ['Red wine', 'White wine', 'Rosé wine', 'Prosecco']],
-  ['Spirits and mixers', ['Gin', 'Whiskey', 'Vodka', 'Tonic water', 'Cola']],
-  ['Soft drinks', ['Orange juice', 'Lemonade', 'Diet cola', 'Smoothie', 'Milk']],
-];
-A.addDrinks = () => {
-  openSheet(
-    `${sh('Drinks')}<div class="sheet-b stack" id="drBody"><p class="small muted">Pick a drink to find it in the food list, then choose how much: a pint, a bottle, a glass.</p>${DRINK_FINDS.map(
-      ([g, list]) =>
-        `<div><div class="grp">${g}</div><div class="chips">${list.map(n => `<button class="chip-b" data-act="addDrink" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`,
-    ).join(
-      '',
-    )}<button class="btn ghost" data-act="addOther" data-k="caf">${ic('cup')} Coffee, tea and energy drinks</button></div>`,
-  );
+/* ---------- the new Add sheet (with an account): four ways to log, six shortcuts ---------- */
+/* One row of ways to log and one block of shortcuts, each with an icon of its own, so the list of foods starts
+   higher. The shortcuts and the seasons calendar are in shortcuts.js. The first log shows the ways only. */
+function addTilesNew(ctx) {
+  const way = (act, icon, label, lead) =>
+      `<button class="tile${lead ? ' lead' : ''}" data-act="${act}">${ic(icon)}${label}</button>`,
+    cut = (k, icon, label, now) =>
+      `<button${now ? ' class="now"' : ''} data-act="addCut" data-k="${k}">${ic(icon)}<span class="ell">${esc(label)}</span></button>`,
+    s = seasonAt(S.date);
+  return `<div class="stack" id="addTiles">
+      <div class="tiles ways">${way('say', 'mic', 'Say it', 1)}${way('photo', 'camera', 'Photo')}${way('barcode', 'barcode', 'Barcode')}${way('quick', 'bolt', 'Quick add')}</div>
+      ${
+        ctx.first || !DB.core.length
+          ? ''
+          : `<div class="cuts" id="addCuts">${cut('season', s.icon, s.name, 1)}${SHORTCUTS.map(c => cut(c.k, c.icon, c.name)).join('')}<button data-act="addOther" data-k="water" aria-label="Add 250 ml of water">${ic('drop')}<span class="ell">Water</span></button></div>`
+      }
+    </div>`;
+}
+/* What is not a food to search for sits on one quiet line under the list. */
+function addElseHtml() {
+  const b = (attrs, label) => `<button class="link" ${attrs}>${label}</button>`;
+  return `<p class="add-else" id="addElse">Also: ${[
+    recipeLinkOn() ? b('id="addLink" data-act="addRecipeLink"', 'Recipe from a link') : '',
+    b('data-act="addOther" data-k="ex"', 'Exercise'),
+    b('data-act="addOther" data-k="wt"', 'Weight'),
+  ]
+    .filter(Boolean)
+    .join(' · ')}</p>`;
+}
+/* The shortcut that is open: the seasonal one for the day being logged, or one of the four that do not change. */
+const cutOf = k => (k === 'season' ? seasonAt(S.date) : SHORTCUTS.find(c => c.k === k));
+/* A shortcut's entry ("Lager/Premium") as a food, in the form asked for or the one this person used last.
+   Null when the core list does not have it, so it is simply not shown. */
+function cutFood(item) {
+  const { name, form } = shortcutRef(item),
+    ci = DB.core.findIndex(c => c[0] === name);
+  if (ci < 0) return null;
+  const fi = form ? DB.core[ci][3].findIndex(f => f[0] === form) : coreFormAt(ci, false);
+  return fi < 0 ? null : coreFood(ci, fi);
+}
+const CUT_NOTES = {
+  alc: "Averages from the UK food tables, not any one brand. A pint is 568 ml. Scan the bottle or can for a brand's own figure.",
+  season: 'Averages from the UK food tables. Portions are typical; open a food to weigh it.',
 };
-A.addDrink = ({ q }) => {
-  closeSheet();
-  const box = $('#q');
-  if (!box || !ADD) return;
-  ADD.q = q;
-  box.value = q;
+/* A shortcut drawn in place of the opening lists: a way back, its groups as chips, and its foods, each with the
+   plus that logs it at its usual measure. What this person has logged before leads its group. */
+function cutHtml() {
+  const c = cutOf(ADD.cut);
+  if (!c) return '';
+  const gi = Math.min(ADD.cutG || 0, c.groups.length - 1),
+    [gname, list] = c.groups[gi],
+    had = f => {
+      const r = P.rec.find(x => x.n === f.n && !x.b);
+      return r ? r.ct || 1 : 0;
+    },
+    foods = list
+      .map(cutFood)
+      .filter(Boolean)
+      .map((f, i) => ({ f, i, h: had(f) }))
+      .sort((a, b) => b.h - a.h || a.i - b.i),
+    chips =
+      c.groups.length > 1
+        ? `<div class="chips" id="cutGrps">${c.groups.map(([g], i) => `<button class="chipb" data-act="addCutG" data-i="${i}" aria-pressed="${i === gi}">${esc(g)}</button>`).join('')}</div>`
+        : '',
+    note =
+      gname === 'In season'
+        ? "What is in season is from Stop Food Waste's seasonal food calendar. Figures are from the UK food tables."
+        : CUT_NOTES[c.k] ||
+          'Averages from the UK food tables, not any one shop or brand. Portions are typical; open a food to weigh it.';
+  return `<div class="cut-h" id="cutHead"><button class="icon-btn" data-act="addCut" data-k="" aria-label="Back to Add">${ic('chev-l')}</button><h3>${esc(c.name)}</h3><span class="small muted">${esc(c.until || 'One tap adds it')}</span></div>${chips}<div class="list" id="cutList">${foods.map(x => foodRow(x.f, x.h ? 'Had before' : '')).join('')}</div>${c.k === 'hot' ? `<button class="btn sm ghost" data-act="addOther" data-k="caf" style="align-self:flex-start">${ic('cup')} Count caffeine instead</button>` : ''}<p class="tiny muted">${note}</p>`;
+}
+A.addCut = ({ k }) => {
+  if (!ADD) return;
+  ADD.cut = k && cutOf(k) ? k : '';
+  ADD.cutG = 0;
+  const q = $('#q');
+  if (q && q.value) {
+    q.value = '';
+    ADD.q = '';
+  }
   renderAddList();
-  box.focus();
+  const body = $('#addBody');
+  if (body) body.scrollTop = 0;
+};
+A.addCutG = ({ i }) => {
+  if (!ADD) return;
+  ADD.cutG = +i || 0;
+  renderAddList();
 };
 A.addOther = async ({ k }) => {
   if (k === 'water') {

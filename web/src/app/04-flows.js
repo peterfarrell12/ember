@@ -547,7 +547,7 @@ function nutTable(x) {
 let FD = null;
 /* ---------- amounts and units ---------- */
 const LIQ =
-  /\b(milk|juice|water|cola|coke|pepsi|fanta|sprite|7up|lemonade|beer|lager|stout|ale|cider|wine|prosecco|champagne|drink|smoothie|coffee|americano|latte|cappuccino|espresso|tea|squash|cordial|shake|milkshake|kombucha|soda|tonic|whiskey|whisky|vodka|gin|rum|broth|stock|soup|kefir|lucozade|guinness|heineken|hot chocolate|spirits)\b/;
+  /\b(milk|juice|water|cola|coke|pepsi|fanta|sprite|7up|lemonade|beer|lager|stout|ale|cider|wine|prosecco|champagne|drink|smoothie|coffee|americano|latte|cappuccino|espresso|tea|squash|cordial|shake|milkshake|kombucha|soda|tonic|whiskey|whisky|vodka|gin|rum|broth|stock|soup|kefir|lucozade|guinness|heineken|hot chocolate|spirits|shandy|sherry|port|vermouth|liqueur)\b/;
 const NOT_LIQ =
   /\b(powder|powdered|bar|cheese|biscuit|cake|bread|loaf|dried|dry|bags?|beans|ground|ice cream|cracker|crisps|instant|granules|leaves|butter|sweets|capsules?|pods?|pie|sausages?|steak|chicken|beef|pork|tuna|sardines?|mackerel|battered|sauce|marinade|rub|mix|casserole|toffee|pudding|noodles?|cube|cubes|concentrate|cereal|oats|porridge|yog(h)?urt|toast)\b/;
 /* What a food is, for telling a drink from a solid and for offering spoonfuls. The UK tables name the food first
@@ -2316,7 +2316,7 @@ async function boot() {
   lastSync = Date.now();
   lastDay = today();
   if (isCoach()) {
-    S.tab = 'clients';
+    S.tab = amCoach() && coDesk() ? 'home' : 'clients'; // on a computer a coach lands on the dashboard
     if (needSeed()) seedSamples();
   }
   if (P.onboarded) dayChecks();

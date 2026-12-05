@@ -111,8 +111,9 @@ const TOUR_GO = {
   },
   // what reaches every client: down the side bar on a computer, tiles under the Library on a phone
   'co.reach': () => {
-    closeAll();
-    if (!coDesk() && S.tab !== 'library') A.tab({ tab: 'library' });
+    /* on a computer they are in the side bar; on a phone they are the Home screen's shortcuts */
+    if (coDesk()) closeAll();
+    else tuHome();
   },
   /* a person's own app */
   'me.today': () => {
