@@ -56,7 +56,15 @@ const coach = async (width, height = 900) => {
               name: 'Lower',
               items: [
                 { ex: 'squat', name: 'Back squat', sets: 4, reps: '6-8', rest: 150, note: '3-1-1 tempo', doubt: '' },
-                { ex: '', name: 'Belt squat', group: 'legs', sets: null, reps: '10-12', rest: null, doubt: '' },
+                {
+                  ex: '',
+                  name: 'Sandbag bear hug squat',
+                  group: 'legs',
+                  sets: null,
+                  reps: '10-12',
+                  rest: null,
+                  doubt: '',
+                },
               ],
             },
           ],
@@ -178,7 +186,7 @@ try {
         const t = await text(pg, '.sheet');
         assert.match(t, /The original[\s\S]*Ember’s reading/);
         assert.match(t, /Back squat[\s\S]*4 × 6-8 · rest 150 s[\s\S]*3-1-1 tempo/);
-        assert.match(t, /Belt squat[\s\S]*Not in Ember’s exercise list/);
+        assert.match(t, /Sandbag bear hug squat[\s\S]*Not in Ember’s exercise list/);
         assert.match(t, /Not brought in[\s\S]*Warm-up/);
         // nothing is filled in for it: the set count is asked for before saving
         assert.equal(await pg.isDisabled('#mvSave'), true);
