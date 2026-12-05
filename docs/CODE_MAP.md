@@ -81,34 +81,35 @@ The code is dense: long lines, short names, no modules, no types. It works and i
 
 ## Files
 
-| File               | Size   | What it holds                                                                                                                                                                           |
-| ------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shell.html`       | 10 KB  | page skeleton, header chips, tab bar, icon sprite, hidden file inputs                                                                                                                   |
-| `style.css`        | 58 KB  | all styling; colour and type tokens as CSS variables; light and dark                                                                                                                    |
-| `01-core.js`       | 18 KB  | helpers, `LS` (localStorage), `Store` (cloud or local persistence, write queue), default profile `P`, day shape, targets maths                                                          |
-| `02-foods.js`      | 34 KB  | food database loading and search, branded matching (`brandFind`, `matchItem`, `matchAll`), `AI` wrapper, photo and text parsing prompts, label reading, recents (`remember`, `lastUse`) |
-| `03-ui.js`         | 15 KB  | `render()`, sheets (`openSheet`, `closeSheet`), toasts, menus, celebrations, icons                                                                                                      |
-| `03b-home.js`      | 16 KB  | Today screen: calorie gauge, next-up card, one-tap usuals, meals, trackers, quests                                                                                                      |
-| `08wm-today.js`    | 2 KB   | Today with an account: choosing the four quick trackers (the simpler Today is `todayPlain` in `03b-home.js`)                                                                            |
-| `04-flows.js`      | 63 KB  | actions and inputs (`A`, `I`, `SEG`), amounts and units, food sheet, entry editor, describe-by-voice, review sheet, recipes, custom foods, targets, boot                                |
-| `04b-add.js`       | 12 KB  | the Add sheet: search, tabs, quick add, footer                                                                                                                                          |
-| `05-plus.js`       | 68 KB  | exercise logging, weight and progress, imports, wearable sync, barcode, photo logging, "what can I eat" chef ideas, AI coach                                                            |
-| `05c-caffeine.js`  | 20 KB  | drinks, milks, caffeine tracking linked to diary entries                                                                                                                                |
-| `06-traindata.js`  | 29 KB  | exercise library, program templates, rehab protocols                                                                                                                                    |
-| `07-train.js`      | 48 KB  | programs, live workout, sets and rest timer, personal records, rehab sessions, readiness check-in                                                                                       |
-| `07b-trainplus.js` | 11 KB  | warm-up and interval timers, extras                                                                                                                                                     |
-| `07c-trainview.js` | 12 KB  | Train tab layout, week strip, hero states                                                                                                                                               |
-| `07d-calendar.js`  | 24 KB  | plan and month calendar, training days, moving and skipping sessions, events                                                                                                            |
-| `08-coach.js`      | 29 KB  | header and navigation for athlete, coach and gym views; coach home; publishing a client's status                                                                                        |
-| `08b-community.js` | 16 KB  | squad and reviews                                                                                                                                                                       |
-| `08c-demo.js`      | 15 KB  | sample coach catalogue, labelled as sample                                                                                                                                              |
-| `08d-clients.js`   | 24 KB  | coach's client workspace                                                                                                                                                                |
-| `08e-chat.js`      | 10 KB  | coach and client messaging                                                                                                                                                              |
-| `08f-photos.js`    | 13 KB  | progress photos, compare slider, sharing with a coach                                                                                                                                   |
-| `08g-assistant.js` | 24 KB  | voice assistant: conversation, confirmations, the actions it can take                                                                                                                   |
-| `08h-gym.js`       | 39 KB  | gym prototype: sample gym, classes, bookings, register, members                                                                                                                         |
-| `08i-user.js`      | 15 KB  | body card (recovery, strain, sleep), sample-data preview, rest-day guidance, You page                                                                                                   |
-| `09-boot.js`       | 0.1 KB | calls `boot()`                                                                                                                                                                          |
+| File               | Size   | What it holds                                                                                                                                                                             |
+| ------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell.html`       | 10 KB  | page skeleton, header chips, tab bar, icon sprite, hidden file inputs                                                                                                                     |
+| `style.css`        | 58 KB  | all styling; colour and type tokens as CSS variables; light and dark                                                                                                                      |
+| `01-core.js`       | 18 KB  | helpers, `LS` (localStorage), `Store` (cloud or local persistence, write queue), default profile `P`, day shape, targets maths                                                            |
+| `02-foods.js`      | 34 KB  | food database loading and search, branded matching (`brandFind`, `matchItem`, `matchAll`), `AI` wrapper, photo and text parsing prompts, label reading, recents (`remember`, `lastUse`)   |
+| `03-ui.js`         | 15 KB  | `render()`, sheets (`openSheet`, `closeSheet`), toasts, menus, celebrations, icons                                                                                                        |
+| `03b-home.js`      | 16 KB  | Today screen: calorie gauge, next-up card, one-tap usuals, meals, trackers, quests                                                                                                        |
+| `08wm-today.js`    | 2 KB   | Today with an account: choosing the four quick trackers (the simpler Today is `todayPlain` in `03b-home.js`)                                                                              |
+| `08wn-nav.js`      | 20 KB  | The everyday app's sections with an account: Quests from the flame, the Train page (`viewTrainNew`) and the Nutrition page with the full diary (`viewNutrition`); styles in `src/nav.css` |
+| `04-flows.js`      | 63 KB  | actions and inputs (`A`, `I`, `SEG`), amounts and units, food sheet, entry editor, describe-by-voice, review sheet, recipes, custom foods, targets, boot                                  |
+| `04b-add.js`       | 12 KB  | the Add sheet: search, tabs, quick add, footer                                                                                                                                            |
+| `05-plus.js`       | 68 KB  | exercise logging, weight and progress, imports, wearable sync, barcode, photo logging, "what can I eat" chef ideas, AI coach                                                              |
+| `05c-caffeine.js`  | 20 KB  | drinks, milks, caffeine tracking linked to diary entries                                                                                                                                  |
+| `06-traindata.js`  | 29 KB  | exercise library, program templates, rehab protocols                                                                                                                                      |
+| `07-train.js`      | 48 KB  | programs, live workout, sets and rest timer, personal records, rehab sessions, readiness check-in                                                                                         |
+| `07b-trainplus.js` | 11 KB  | warm-up and interval timers, extras                                                                                                                                                       |
+| `07c-trainview.js` | 12 KB  | Train tab layout, week strip, hero states                                                                                                                                                 |
+| `07d-calendar.js`  | 24 KB  | plan and month calendar, training days, moving and skipping sessions, events                                                                                                              |
+| `08-coach.js`      | 29 KB  | header and navigation for athlete, coach and gym views; coach home; publishing a client's status                                                                                          |
+| `08b-community.js` | 16 KB  | squad and reviews                                                                                                                                                                         |
+| `08c-demo.js`      | 15 KB  | sample coach catalogue, labelled as sample                                                                                                                                                |
+| `08d-clients.js`   | 24 KB  | coach's client workspace                                                                                                                                                                  |
+| `08e-chat.js`      | 10 KB  | coach and client messaging                                                                                                                                                                |
+| `08f-photos.js`    | 13 KB  | progress photos, compare slider, sharing with a coach                                                                                                                                     |
+| `08g-assistant.js` | 24 KB  | voice assistant: conversation, confirmations, the actions it can take                                                                                                                     |
+| `08h-gym.js`       | 39 KB  | gym prototype: sample gym, classes, bookings, register, members                                                                                                                           |
+| `08i-user.js`      | 15 KB  | body card (recovery, strain, sleep), sample-data preview, rest-day guidance, You page                                                                                                     |
+| `09-boot.js`       | 0.1 KB | calls `boot()`                                                                                                                                                                            |
 
 ## Patterns to know
 

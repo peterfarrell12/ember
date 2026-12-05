@@ -962,7 +962,7 @@ async function asDo(a) {
             photos: () => A.photos(),
             caffeine: () => A.caf(),
             messages: () => (FEATURES.coach ? A.chat({}) : null),
-          }[s] || (['today', 'train', 'progress', 'quests'].includes(s) ? () => A.tab({ tab: s }) : null);
+          }[s] || (['today', 'train', 'nutrition', 'progress', 'quests'].includes(s) ? () => A.tab({ tab: s }) : null);
       if (go) AS.after = go;
       return '';
     }

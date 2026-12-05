@@ -76,7 +76,7 @@ A.sessShowAll = () => {
   render();
 };
 function trainHero(tk, p) {
-  const rd = readyRow(tk),
+  const rd = (navNew() ? alsoToday(tk) : '') + readyRow(tk),
     did = TR.sess.find(s => s.d === tk && s.kind === 'train');
   if (WK) {
     const sets = WK.items.reduce((s, it) => s + it.sets.filter(x => x.done).length, 0),
@@ -108,21 +108,8 @@ function trainHero(tk, p) {
   return `<section class="thero"><div><div class="th-k">No program yet</div><div class="th-t">Pick a plan to follow</div><div class="th-f">Each session opens with your last numbers on every lift and tells you when it is time to go up.</div></div>
     <button class="btn ember" data-act="trainSetup">${ic('book')} Find my programme</button><div class="th-links"><button data-act="progs">See all programs</button><button data-act="progAI">Have Ember AI build one</button><button data-act="quickStart">Just start a workout</button></div>${rd}</section>`;
 }
-A.trainStats = () => {
-  S.pv = 'train';
-  A.tab({ tab: 'progress' });
-};
-function viewTrain() {
-  const tk = today(),
-    d = S.days[tk] || newDay(tk),
-    p = activeProg(),
-    ws = weekStart(tk);
-  const cm = msgStrip();
-  const ts = tasksFor(d),
-    tdone = ts.filter(t => t.done).length;
-  const tasks = `<section class="card"><div class="between"><h2>Today's tasks</h2><button class="link" data-act="taskManage">${ts.length ? 'Edit' : 'Add'}</button></div>
-    ${ts.length ? `<div class="row small muted" style="margin-top:8px"><div class="grow">${bar(tdone, ts.length, 'good')}</div><span class="tn">${tdone} of ${ts.length}</span></div>` : ''}
-    ${ts.map(t => (t.auto ? `<button class="task ${t.done ? 'on' : ''}" data-act="taskGo" data-k="${t.auto}"><span class="tb">${t.done ? ic('check') : ''}</span><span>${esc(t.label)}</span></button>` : `<button class="task ${t.done ? 'on' : ''}" data-act="taskTick" data-id="${t.id}"><span class="tb">${t.done ? ic('check') : ''}</span><span>${esc(t.label)}</span></button>`)).join('') || `<p class="empty">No tasks set. Add the habits you want ticked off each day.</p>`}</section>`;
+/* the rehab plan under way, or the way to start one */
+function rehabCard(tk) {
   const rp = TR.rehab && rehabPlan(TR.rehab.id);
   let rehab;
   if (rp) {
@@ -144,6 +131,24 @@ function viewTrain() {
       ${sore ? `<div class="banner">${ic('alert')}<span>Pain was ${lastPain} out of 10 last time. Stay at this phase, or drop back one, until it settles. If it does not, see a physio or your doctor.</span></div>` : ''}${rp.custom ? '' : `<p class="tiny muted">${GATE}</p>`}<div class="row" style="gap:16px;flex-wrap:wrap">${!sore && TR.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="rehabPhase" data-n="1">Move to phase ${TR.rehab.phase + 2}</button>` : ''}${TR.rehab.phase > 0 ? `<button class="link" data-act="rehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="rehabEnd" style="color:var(--muted)">End plan</button></div></section>`;
   } else
     rehab = `<button class="act" data-act="rehabList">${ic('shield')}<span>Start a rehab plan<small>Staged plans for hips, knees, ankles, backs, shoulders and more, or load your physio's</small></span></button>`;
+  return rehab;
+}
+A.trainStats = () => {
+  S.pv = 'train';
+  A.tab({ tab: 'progress' });
+};
+function viewTrain() {
+  const tk = today(),
+    d = S.days[tk] || newDay(tk),
+    p = activeProg(),
+    ws = weekStart(tk);
+  const cm = msgStrip();
+  const ts = tasksFor(d),
+    tdone = ts.filter(t => t.done).length;
+  const tasks = `<section class="card"><div class="between"><h2>Today's tasks</h2><button class="link" data-act="taskManage">${ts.length ? 'Edit' : 'Add'}</button></div>
+    ${ts.length ? `<div class="row small muted" style="margin-top:8px"><div class="grow">${bar(tdone, ts.length, 'good')}</div><span class="tn">${tdone} of ${ts.length}</span></div>` : ''}
+    ${ts.map(t => (t.auto ? `<button class="task ${t.done ? 'on' : ''}" data-act="taskGo" data-k="${t.auto}"><span class="tb">${t.done ? ic('check') : ''}</span><span>${esc(t.label)}</span></button>` : `<button class="task ${t.done ? 'on' : ''}" data-act="taskTick" data-id="${t.id}"><span class="tb">${t.done ? ic('check') : ''}</span><span>${esc(t.label)}</span></button>`)).join('') || `<p class="empty">No tasks set. Add the habits you want ticked off each day.</p>`}</section>`;
+  const rehab = rehabCard(tk);
   const wkS = TR.sess.filter(s => s.d >= ws),
     st = (v, l) => `<div class="stat"><div class="num">${v}</div><span>${l}</span></div>`;
   const week = TR.sess.length
