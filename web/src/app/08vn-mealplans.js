@@ -37,7 +37,7 @@ function mpList(list) {
     .map(it => {
       const b = it.body || {},
         on = libReach(it).length;
-      return `<button class="kt-row" data-act="ktEdit" data-id="${it.id}"><span class="kt-pic th none">${ic('cal')}</span><span class="kt-rc"><b>${esc(it.title)}</b><span class="small muted">${esc(ktSub(it))}${b.tg ? ' · built to ' + fmt(b.tg.k) + ' kcal' : ''}</span><span class="row" style="gap:4px;flex-wrap:wrap">${planDated(b) ? `<span class="pill">${b.rep ? 'Goes round' : 'Ends after ' + ktPlural(b.wk, 'week')}</span>` : '<span class="pill">Goes round</span>'}<span class="pill ${it.to_all || on ? '' : 'gold'}">${it.to_all ? 'Everyone' : on ? ktPlural(on, 'client') + ' on it' : 'Nobody on it'}</span></span></span>${ic('chev-r')}</button>`;
+      return `<button class="kt-row" data-act="ktEdit" data-id="${it.id}"><span class="kt-pic th none">${ic('cal')}</span><span class="kt-rc"><b>${esc(it.title)}</b><span class="small muted">${esc(ktSub(it))}${b.tg ? ' · built to ' + fmt(b.tg.k) + ' kcal' : ''}</span><span class="row" style="gap:4px;flex-wrap:wrap">${planDated(b) ? `<span class="pill">${b.rep ? 'Goes round' : 'Ends after ' + ktPlural(b.wk, 'week')}</span>` : '<span class="pill">Goes round</span>'}${libOn() ? lbWho({ n: on, all: it.to_all }) : `<span class="pill ${it.to_all || on ? '' : 'gold'}">${it.to_all ? 'Everyone' : on ? ktPlural(on, 'client') + ' on it' : 'Nobody on it'}</span>`}</span></span>${ic('chev-r')}</button>`;
     })
     .join('')}</div>`;
 }

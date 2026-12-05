@@ -963,9 +963,13 @@ function coachSpaceHtml() {
     out.push(
       `<div class="grp">Recipes from ${who}</div><section class="card" style="padding:4px 14px">${co.recipes.list.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(r.n)}</span><span class="k">${fmt(r.per.k)}</span>${S.recipes['co' + r.id] ? '<span class="pill good">Saved</span>' : `<button class="btn sm ghost" data-act="coRecipeKeep" data-id="${r.id}">Save</button>`}<span class="s">kcal a serving · ${r.per.p} g protein · makes ${r.sv}</span></div>`).join('')}</section>`,
     );
-  out.push(pkgSpaceHtml());
-  out.push(foodSpaceHtml(who));
-  out.push(libClientHtml(co));
+  if (guided())
+    out.push(fromCoachHtml(co, who)); // one list, in the Library's own order (08vs-shelves.js)
+  else {
+    out.push(pkgSpaceHtml());
+    out.push(foodSpaceHtml(who));
+    out.push(libClientHtml(co));
+  }
   out.push(
     `<div class="grp">You and ${who}</div><button class="btn ghost" data-act="measSheet">${ic('scale')} Measurements</button>${guided() ? `<button class="btn ghost" data-act="histOpen">${ic('upload')} Bring your history from another app</button>` : ''}<button class="btn ghost" data-act="myCoach">${ic('lock')} What ${who} can see</button>`,
   );

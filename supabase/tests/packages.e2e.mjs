@@ -243,7 +243,7 @@ try {
     await a.reload();
     await a.waitForSelector('nav.tabs [data-tab="library"]', { timeout: 20000 });
     await a.click('nav.tabs [data-tab="library"]');
-    await a.click('[data-act="tab"][data-tab="vault"]');
+    await a.click('[data-act="lbShelf"][data-s="vault"]');
     await a.waitForSelector('[data-act="libNew"]');
     await a.click('[data-act="libNew"]');
     await a.click('[data-act="libNew"][data-kind="guide"]');
@@ -254,11 +254,11 @@ try {
     await a.click('[data-act="audDone"]');
     await a.click("#liGo");
     await a.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 15000 });
-    assert.match(await text(a, "#main"), /Why motivation fades[\s\S]*Not sent/);
+    assert.match(await text(a, "#main"), /Why motivation fades[\s\S]*Nobody yet/);
   });
   await step("the coach builds a package on the board: the lesson with a question, a weigh-in, a habit and a note", async () => {
     await a.click('nav.tabs [data-tab="library"]');
-    await a.click('[data-act="tab"][data-tab="pkgs"]');
+    await a.click('[data-act="lbShelf"][data-s="pkgs"]');
     await a.waitForSelector('#pkgList [data-act="pkgNew"], [data-act="pkgNew"]');
     await shot(a, "pkg-empty", true);
     await a.click('[data-act="pkgNew"]');
@@ -347,7 +347,7 @@ try {
     assert.match(JSON.stringify(sent.pkr), /wedding in June/);
     await closeSheets(a);
     await a.click('nav.tabs [data-tab="library"]');
-    await a.click('[data-act="tab"][data-tab="pkgs"]');
+    await a.click('[data-act="lbShelf"][data-s="pkgs"]');
     await a.click('.pk-card:has-text("Ignite phase")');
     await a.waitForSelector(".pk-refl");
     assert.match(await text(a, ".pk-view"), /Bee[\s\S]*What made you start\?[\s\S]*wedding in June/);
