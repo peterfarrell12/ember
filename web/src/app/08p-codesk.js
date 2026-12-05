@@ -34,7 +34,7 @@ function coSidebar() {
     tool = (act, icon, label) => `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
-  return `<button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
+  return `${modeSideHtml()}<button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}
