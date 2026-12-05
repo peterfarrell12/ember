@@ -1405,11 +1405,11 @@ const pkgDoneWord = k => (k === 'form' ? 'Answered' : k === 'note' ? 'Read' : 'D
 /* a step's line for the client, in their package */
 const pkgStepT = (r, s) => (s.k === 'note' ? 'A note from your coach' : pkgStepTitle(s, r.body, pkgTitleOf));
 /* the Coach space: each package as a card that opens it */
-function pkgSpaceHtml() {
-  const runs = pkgMine();
+function pkgSpaceHtml(bare, q) {
+  const runs = pkgMine().filter(r => !q || (r.title || '').toLowerCase().includes(q));
   if (!runs.length) return '';
   pkgPhotosSoon();
-  return `<div class="grp">Your packages</div>${runs
+  return `${bare ? '' : '<div class="grp">Your packages</div>'}${runs
     .map(r => {
       const p = pkgProgress(r, today());
       return `<button class="pk-mine" data-act="pkgJourney" data-pkg="${r.id}">${pkgCoverHtml(r.body, r.title, { cls: 'sm' })}<span class="pk-mine-b"><span class="small">${esc(p.started ? (p.ended ? 'All its days are open' : pkgDayWord(p.day) + ' of ' + p.len) : 'Starts ' + inDate(r.start))}${p.paused ? ' · paused by your coach' : ''}</span><span class="bar ${p.done === p.of && p.of ? 'good' : ''}" style="display:block;margin-top:6px"><i style="width:${p.of ? Math.round((p.done / p.of) * 100) : 0}%"></i></span><small class="muted">${p.done} of ${p.of} done${p.late ? ' · ' + p.late + ' to catch up on' : ''}</small></span>${ic('chev-r')}</button>`;

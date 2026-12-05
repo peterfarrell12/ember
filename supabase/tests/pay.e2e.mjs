@@ -290,7 +290,7 @@ const step = async (name, run) => {
 };
 const openPayments = async (pg) => {
   await closeSheets(pg);
-  await pg.click('nav.tabs [data-tab="library"]');
+  await pg.click('nav.tabs [data-tab="clients"]');
   await pg.click('[data-act="payHome"]');
   await pg.waitForFunction(() => document.querySelector("#payBody") && !document.querySelector("#payBody .busy"));
 };
@@ -338,7 +338,7 @@ try {
     await a.waitForSelector('[data-act="coachSetupLater"]');
     await a.click('[data-act="coachSetupLater"]');
     await a.waitForFunction(() => !document.querySelector(".sheet"));
-    await a.click('nav.tabs [data-tab="library"]');
+    await a.click('nav.tabs [data-tab="clients"]');
     await a.waitForSelector('[data-act="payHome"]', { timeout: 30000 }); // shown once the server says payments are on
     assert.match(await text(a, '[data-act="payHome"]'), /Payments \| Get paid by card/);
     await shot(a, "pay-library", true);

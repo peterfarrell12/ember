@@ -223,9 +223,9 @@ try {
   });
 
   await step(
-    "the Library leads to Groups, which starts with a January journey; nobody is ranked",
+    "Home leads to Groups, which starts with a January journey; nobody is ranked",
     async () => {
-      await a.click('[data-act="tab"][data-tab="library"]');
+      await a.click('nav.tabs [data-tab="clients"]');
       await a.click('[data-act="tab"][data-tab="groups"]');
       await a.waitForSelector('[data-act="grNew"][data-jan="1"]');
       assert.match(
@@ -490,7 +490,7 @@ try {
       await a.waitForSelector('[data-act="tab"][data-tab="library"]', {
         timeout: 20000,
       });
-      await a.click('[data-act="tab"][data-tab="library"]');
+      await a.click('nav.tabs [data-tab="clients"]');
       await a.click('[data-act="tab"][data-tab="groups"]');
       await a.waitForSelector('[data-act="grOpen"]:not([data-id="sample"])', {
         timeout: 20000,
@@ -619,7 +619,7 @@ try {
       await a.waitForSelector('[data-act="tab"][data-tab="library"]', {
         timeout: 20000,
       });
-      await a.click('[data-act="tab"][data-tab="library"]');
+      await a.click('nav.tabs [data-tab="clients"]');
       await a.click('[data-act="tab"][data-tab="groups"]');
       await a.waitForSelector('[data-act="grOpen"]:not([data-id="sample"])', {
         timeout: 20000,
@@ -646,7 +646,7 @@ try {
       await s.waitForFunction(() => !document.querySelector(".sheet"));
       if (!(await s.locator('[data-act="coDropSamples"]').count()))
         await s.click('[data-act="coDemoOn"]');
-      await s.click('[data-act="tab"][data-tab="library"]');
+      await s.click('nav.tabs [data-tab="clients"]');
       await s.click('[data-act="tab"][data-tab="groups"]');
       await s.click('[data-act="grOpen"][data-id="sample"]');
       await s.waitForSelector("#gcBody .bub");

@@ -222,3 +222,35 @@
 .lb-gc {
   width: 100%;
 }
+
+/* the client's side: one list from the coach */
+#fromCo,
+#fromCo > div[id] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#fromCo {
+  margin-top: 8px;
+}
+.fc-h {
+  font-size: 17px;
+}
+th:has(> .sr) {
+  position: relative;
+}
+/* beside the list of shelves the recipes table gives up its narrowest-interest columns before it scrolls */
+@media (max-width: 1500px) {
+  .lbx-main #ktTable th:nth-child(4),
+  .lbx-main #ktTable td:nth-child(4),
+  .lbx-main #ktTable th:nth-child(5),
+  .lbx-main #ktTable td:nth-child(5) {
+    display: none;
+  }
+}
+@media (max-width: 1340px) {
+  .lbx-main #ktTable th:nth-child(6),
+  .lbx-main #ktTable td:nth-child(6) {
+    display: none;
+  }
+}

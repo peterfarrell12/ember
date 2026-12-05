@@ -651,7 +651,7 @@ try {
       await a.click('nav.tabs [data-tab="library"]');
       await shot(a, "coach-library", true);
       // the vault has a page of its own; its links can still be typed as a list
-      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.click('[data-act="coVault"]');
       await a.fill(
         "#vtT",
@@ -701,7 +701,7 @@ try {
       await a.waitForSelector('nav.tabs [data-tab="library"]', { timeout: 20000 });
       await a.waitForTimeout(2500);
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="tab"][data-tab="recipes"]');
+      await a.click('[data-act="lbShelf"][data-s="recipe"]');
       await a.waitForSelector('#ktList [data-act="ktMine"]');
       assert.match(
         await text(a, "#main"),
@@ -722,7 +722,7 @@ try {
       await a.click('.sheet [data-rid="rc1"]');
       await a.click('[data-act="ktMineGo"]');
       await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
-      assert.match(await text(a, "#ktList"), /Chicken and rice[\s\S]*508[\s\S]*52 g[\s\S]*Not sent/);
+      assert.match(await text(a, "#ktList"), /Chicken and rice[\s\S]*508[\s\S]*52 g[\s\S]*Nobody yet/);
       // then given a method, a tag and a note of their own about allergens, and sent to everyone
       // a recipe opens as a page of its own; Change opens the editor
       await a.click('#ktList [data-act="ktOpen"]:has-text("Chicken and rice")');
@@ -758,7 +758,8 @@ try {
       await a.waitForSelector('.toast:has-text("It has not been sent to anyone yet")');
       await item("recipe", (r) => r.title === "Overnight oats" && !r.to_all && r.body.hand === 1 && r.body.per.k === 420 && r.body.items.length === 2);
       // a menu: a day of the coach's recipes and one typed line, sized to each client
-      await a.click('[data-seg="ktTab"] [data-val="menu"]');
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="lbShelf"][data-s="menu"]');
       await a.click('#ktList [data-act="ktNew"][data-days="1"]');
       await a.fill("#mpT", "A day of eating");
       for (const m of ["b", "l", "d"]) {
@@ -777,7 +778,8 @@ try {
       await a.click("#mpGo");
       await item("menu", (m) => m.to_all && m.body.fit && m.body.days.length === 1 && m.body.days[0].meals.length === 4 && m.body.days[0].meals[0].rid);
       // a book of both recipes: whoever gets the book gets what is in it, so the oats now go to everyone too
-      await a.click('[data-seg="ktTab"] [data-val="book"]');
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="lbShelf"][data-s="book"]');
       await a.click('#ktList [data-act="ktNew"][data-kind="book"]');
       await a.fill("#ktT", "Staples");
       await a.click('.sheet [data-act="ktBkPick"]:has-text("Overnight oats")');
@@ -787,8 +789,9 @@ try {
       await item("book", (k) => k.to_all && k.body.ids.length === 2);
       await item("recipe", (r) => r.title === "Overnight oats" && r.to_all);
       // a recipe book as a PDF, uploaded: kept in the coach's own folder, never public
-      await a.click('[data-seg="ktTab"] [data-val="file"]');
-      const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('#ktList [data-act="ktUpload"]')]);
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="lbShelf"][data-s="recipe"]');
+      const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('#main [data-act="ktUpload"]')]);
       await chooser.setFiles({ name: "winter-recipe_book.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a test file\n") });
       await a.waitForSelector("#ktFN");
       assert.equal(await a.inputValue("#ktT"), "winter recipe book");
@@ -840,7 +843,8 @@ try {
           }),
         });
       });
-      await a.click('[data-seg="ktTab"] [data-val="recipe"]');
+      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('[data-act="lbShelf"][data-s="recipe"]');
       await a.click('.pg-a [data-act="ktNew"], #main [data-act="ktNew"]:not([data-kind]) >> nth=0');
       const [pdfPick] = await Promise.all([a.waitForEvent("filechooser"), a.click('.sheet [data-act="ktPdf"]')]);
       await pdfPick.setFiles({
@@ -872,7 +876,7 @@ try {
       await a.click("#pdfSave");
       await item("recipe", (r) => r.title === "Red lentil soup" && !r.to_all && r.body.sv === 4 && r.body.mins === 30 && r.body.items.length === 3 && r.body.items[0].n === "200 g red lentils" && r.body.items[0].k === undefined && r.body.steps.length === 2);
       await a.waitForSelector('#ktList [data-act="ktOpen"]:has-text("Red lentil soup")');
-      assert.match(await text(a, "#ktList"), /Red lentil soup[\s\S]*30[\s\S]*Not sent/);
+      assert.match(await text(a, "#ktList"), /Red lentil soup[\s\S]*30[\s\S]*Nobody yet/);
       await a.unroute("**/functions/v1/ai");
       await a.click('nav.tabs [data-tab="library"]');
       // one note to every client, each in their own conversation
@@ -1480,7 +1484,8 @@ try {
       const d = browser.contexts().pop().pages()[0];
       // written in the Library's builder
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('#main [data-act="lbNewProg"]');
+      await a.click("#lbNewB");
+      await a.click('.sheet [data-act="lbNewProg"]');
       await a.fill("#lbBuild .lb-name", "Ann's strength block");
       await a.click('#lbBuild [data-act="lbAdd"] >> nth=0');
       await a.click('#pkList [data-act="pkPick"] >> nth=0');
@@ -1506,7 +1511,7 @@ try {
       await closeSheets(a);
       // given to Dee from its page
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('#main [data-act="lbOpen"]:has-text("strength block")');
+      await a.click('#main [data-act="lbGo"]:has-text("strength block")');
       await a.click('#main [data-act="lbGive"]');
       await a.click('[data-act="lbGiveOne"]:has-text("Dee")');
       await a.click("#lbGiveGo");
@@ -2190,7 +2195,7 @@ try {
       };
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.click('[data-act="coVault"]');
       await a.fill("#vtT", "# Course: Basics\nWhat a calorie is | example.com/one | Start here\nProtein | example.com/two | Then this\n# Extras\nA night out | example.com/night\n# Course: Sleep, one a day\nWind down | example.com/a | First\nLight | example.com/b | Second");
       await a.click('[data-act="coVaultSave"]');
@@ -2485,7 +2490,7 @@ try {
       const sendOf = async (id) => (await admin.from("coach_item_sends").select("item_id, direct, opened_at, done_at")).data.find((x) => x.item_id === id);
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector('[data-act="libNew"]');
       // a guide, written here, with what the client will see shown beside it; sent to Dee alone
       await a.click('[data-act="libNew"]');
@@ -2509,7 +2514,7 @@ try {
         return !!(it && it.kind === "guide" && it.to_all === false && s && s.direct && !s.opened_at);
       });
       await a.waitForSelector('#libList .lib-i:has-text("Eating out")');
-      assert.match(await text(a, '#libList .lib-i:has-text("Eating out")'), /Eating out \| Guide \| 1 client \| Opened by 0 of 1/);
+      assert.match(await text(a, '#libList .lib-i:has-text("Eating out")'), /Eating out \| Guide[\s\S]*1 client \| Opened by 0 of 1/);
       // a checklist for everyone
       await a.click('[data-act="libNew"]');
       await a.click('.sheet [data-act="libNew"][data-kind="list"]');
@@ -2549,16 +2554,16 @@ try {
       await a.reload();
       await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector('#libList .lib-i:has-text("Eating out")', { timeout: 20000 });
       assert.match(await text(a, '#libList .lib-i:has-text("Eating out")'), /Opened by 1 of 1/);
-      await a.click('#libList .lib-i:has-text("Before your first session")');
+      await a.click('#libList .lib-i:has-text("Before your first session") [data-act="libEdit"]');
       await a.waitForSelector("#liWho");
       assert.match(await text(a, "#liWho"), /Dee \| Finished/);
       await closeSheets(a);
       // a broadcast to everyone that carries the checklist: each client's name in it, a card to open, and a line
       // that says it went to several
-      await a.click('nav.tabs [data-tab="library"]');
+      await a.click('nav.tabs [data-tab="clients"]');
       await a.click('[data-act="coAll"]');
       await a.waitForSelector("#caT");
       await fillSure(a, "#caT", "Morning {name}, one to tick off before the weekend.");
@@ -2690,7 +2695,7 @@ try {
     "an exercise of the coach's own with an uploaded video: filed for their clients, and kept out of the vault",
     async () => {
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('#main [data-act="lbKind"][data-k="ex"]');
+      await a.click('[data-act="lbShelf"][data-s="ex"]');
       await a.waitForSelector("#xlList [data-act]");
       await a.click('[data-act="cxNew"]');
       await a.fill("#cxN", "Band pull-through");
@@ -2714,7 +2719,7 @@ try {
       await closeSheets(a);
       // and it is not a thing in the vault
       await a.click('nav.tabs [data-tab="library"]');
-      await a.click('[data-act="tab"][data-tab="vault"]');
+      await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector("#libList");
       assert.doesNotMatch(await text(a, "#libList"), /Demonstration: Band pull-through/);
       await a.click('nav.tabs [data-tab="clients"]');

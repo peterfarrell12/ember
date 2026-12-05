@@ -276,7 +276,7 @@ try {
     await a.reload();
     await a.waitForSelector('nav.tabs [data-tab="library"]', { timeout: 20000 });
     await a.click('nav.tabs [data-tab="library"]');
-    await a.click('[data-act="tab"][data-tab="recipes"]');
+    await a.click('[data-act="lbShelf"][data-s="recipe"]');
     await a.waitForSelector('[data-act="ktNew"]');
     await shot(a, "recipes-empty", true);
     await recipe(a, "Overnight oats", 420, 28, 52, 11, "Stir it all together.\nLeave it overnight.");
@@ -285,14 +285,14 @@ try {
     await recipe(a, "Beef chilli", 590, 45, 50, 22, "Brown the beef.\nSimmer for an hour.");
     await a.waitForSelector("#ktRows .kt-row");
     assert.equal(await a.locator("#ktRows .kt-row").count(), 4);
-    assert.match(await text(a, "#ktRows"), /Beef chilli[\s\S]*590 kcal · 45 g protein[\s\S]*Not sent/);
+    assert.match(await text(a, "#ktRows"), /Beef chilli[\s\S]*590 kcal · 45 g protein[\s\S]*Nobody yet/);
     assert.equal(await a.locator("#ktRows .kt-pic:not(.th)").count(), 0, "no empty picture boxes");
     await shot(a, "recipes-phone");
   });
   await step("on a computer they are a table that sorts and filters, and a recipe opens as a page", async () => {
     await desk(a, true);
     await a.waitForSelector("#ktTable");
-    assert.match(await text(a, "#ktTable thead"), /Recipe[\s\S]*kcal[\s\S]*Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Sent to/);
+    assert.match(await text(a, "#ktTable thead"), /Recipe[\s\S]*kcal[\s\S]*Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Who has it/);
     await a.click('#ktTable [data-act="ktSort"][data-k="k"]');
     assert.match(await text(a, "#ktTable tbody tr:first-child"), /Salmon and potatoes/, "most calories first");
     await a.selectOption('[data-on="ktFp"]', "40");
@@ -310,7 +310,8 @@ try {
     await a.waitForSelector("#ktTable");
   });
   await step("the coach lays out a meal plan: a day built to a target, a swap, the day copied across the week", async () => {
-    await a.click('[data-seg="ktTab"] [data-val="menu"]');
+    await a.click('nav.tabs [data-tab="library"], .sb-i[data-tab="library"]');
+    await a.click('[data-act="lbShelf"][data-s="menu"]');
     await a.click('#ktList [data-act="ktNew"][data-days="7"]');
     await a.waitForSelector("#mpGrid .mp-cell");
     await a.fill("#mpT", "Two weeks at 2,000");
@@ -410,7 +411,7 @@ try {
     await closeOne(a);
     await a.click("#mpGo");
     await a.waitForSelector("#mpList .kt-row", { timeout: 15000 });
-    assert.match(await text(a, "#mpList"), /Two weeks at 2,000[\s\S]*2 weeks[\s\S]*built to 2,000 kcal[\s\S]*Ends after 2 weeks[\s\S]*Nobody on it/);
+    assert.match(await text(a, "#mpList"), /Two weeks at 2,000[\s\S]*2 weeks[\s\S]*built to 2,000 kcal[\s\S]*Ends after 2 weeks[\s\S]*Nobody yet/);
     await shot(a, "plans-list", true);
     const item = (await admin.from("coach_items").select("body").eq("kind", "menu")).data[0];
     assert.equal(item.body.wk, 2);

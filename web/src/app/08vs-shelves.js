@@ -512,7 +512,7 @@ A.lbNew = ({ s } = {}) => {
   if (s === 'progs')
     return openSheet(`${sh('New programme')}<div class="sheet-b"><div class="list">${progs}</div></div>`, true);
   openSheet(
-    `${sh('New')}<div class="sheet-b" id="lbNewB"><div class="grp" style="margin-top:0">Training</div><div class="list">${progs}
+    `${sh('New')}<div class="sheet-b" id="lbNewS"><div class="grp" style="margin-top:0">Training</div><div class="list">${progs}
     ${row('lbNewWo', 'A workout', "One session to put on a client's day or into a programme")}
     ${row('cxNew', 'An exercise of your own', 'With a cue and your demonstration')}</div>
     ${
@@ -529,3 +529,116 @@ A.lbNewHabit = () => {
   closeAll();
   A.hlNew();
 };
+
+/* ---------- the client's side: everything from the coach in one list ----------
+   The same order as the coach's Library (Training, Nutrition, Learning), one search across all of it, and New
+   on what has not been opened. It draws only what the client's app was already given (CG.lib, the coach's
+   programme, what was set for them alone); nothing more is asked for or sent. */
+const FC_KIND = { menu: 'Meal plan', book: 'Recipe book', recipe: 'Recipe', file: 'File' };
+function fromCoachHtml(co, who) {
+  const q = (CG.libQ || '').trim().toLowerCase(),
+    hit = (...t) => !q || t.join(' ').toLowerCase().includes(q),
+    mark = it =>
+      `${it.id && !it.opened ? ' <span class="pill gold">New</span>' : ''}${it.done ? ` <span class="pill good">${it.kind === 'recipe' ? 'Logged' : 'Done'}</span>` : ''}`,
+    line = (attrs, n, s, pills = '', tag = 'button') =>
+      `<${tag} class="entry" ${attrs}><span class="n">${esc(n)}${pills}</span><span class="k">${tag === 'div' ? '' : ic('chev-r')}</span><span class="s" style="white-space:normal">${esc(s)}</span></${tag}>`,
+    box = rows => (rows.length ? `<section class="card" style="padding:4px 14px">${rows.join('')}</section>` : ''),
+    sec = (id, title, html) => (html ? `<div class="grp">${title}</div><div id="${id}">${html}</div>` : '');
+  /* Training: the programme the coach gave */
+  const cp = hasCoach() && S.progs && S.progs.coach,
+    train = [];
+  if (cp && hit(cp.n, 'programme'))
+    train.push(
+      line(
+        'data-act="myPlanGo" data-to="train"',
+        cp.n,
+        `Programme · ${lbPl(cp.days.length, 'day')} a week${P.prog && P.prog.id === 'coach' ? ' · the one you are on' : ''}`,
+      ),
+    );
+  /* Nutrition: meal plans, books, recipes, files */
+  const food = foodMine(),
+    order = ['menu', 'book', 'recipe', 'file'],
+    fshown = food
+      .filter(it => hit(it.title, FC_KIND[it.kind] || '', ((it.body || {}).tags || []).join(' ')))
+      .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)),
+    recs = fshown.filter(x => x.kind === 'recipe'),
+    cut = !q && recs.length > 4 ? fshown.filter(x => x.kind !== 'recipe').concat(recs.slice(0, 4)) : fshown,
+    n = k => food.filter(x => x.kind === k).length,
+    words = [
+      n('recipe') ? ktPlural(n('recipe'), 'recipe') : '',
+      n('book') ? ktPlural(n('book'), 'book') : '',
+      n('menu') ? ktPlural(n('menu'), 'meal plan') : '',
+      n('file') ? ktPlural(n('file'), 'file') : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
+    fresh = food.filter(x => !x.opened).length,
+    foodHtml =
+      box(
+        cut.map(it =>
+          line(
+            `data-act="foodOpen" data-id="${it.id}"`,
+            it.title,
+            [FC_KIND[it.kind], ktSub(it)].filter(Boolean).join(' · '),
+            mark(it),
+          ),
+        ),
+      ) +
+      (food.length && !q
+        ? `<button class="btn ghost" data-act="cgFood" id="cgFoodAll">${ic('fork')} See all: ${words}${fresh ? ` · ${fresh} new` : ''}</button>`
+        : '');
+  /* Learning: packages, then what was sent to read, watch or tick off */
+  const mine = ((co.extras && co.extras.list) || []).filter(v => hit(v.t, v.note || '')),
+    hidden = pkgHidden(),
+    all = libMine().filter(it => !hidden.has(it.id)),
+    shown = all.filter(it => hit(it.title, it.folder || '')),
+    item = (it, pill = '') => {
+      const url = it.kind === 'link' ? safeUrl((it.body || {}).url || '') : '',
+        sub = [libSub(it), !it.pinned && !COURSE_RE.test(it.folder || '') ? it.folder : ''].filter(Boolean).join(' · ');
+      return it.kind === 'link' && url
+        ? line(
+            `href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit" ${it.id ? `data-act="libSeen" data-id="${it.id}"` : ''}`,
+            it.title,
+            sub,
+            pill + mark(it),
+            'a',
+          )
+        : it.kind === 'link'
+          ? line('style="cursor:default"', it.title, sub, pill + mark(it), 'div')
+          : line(`data-act="libOpen" data-id="${it.id}"`, it.title, sub, pill + mark(it));
+    },
+    courses = [];
+  for (const it of shown.filter(x => !x.pinned && COURSE_RE.test(x.folder || ''))) {
+    let g = courses.find(x => x.f === it.folder);
+    if (!g) courses.push((g = { f: it.folder, list: [] }));
+    g.list.push(it);
+  }
+  const learnRows = mine
+      .map(v =>
+        item(
+          { id: '', kind: 'link', title: v.t, body: { url: v.url || '', note: v.note || '' }, folder: '' },
+          ' <span class="pill">Just for you</span>',
+        ),
+      )
+      .concat(shown.filter(x => x.pinned).map(it => item(it, ' <span class="pill">Start here</span>')))
+      .concat(shown.filter(x => !x.pinned && !COURSE_RE.test(x.folder || '')).map(it => item(it))),
+    learnHtml =
+      pkgSpaceHtml(true, q) +
+      courses.map(g => courseHtml({ f: g.f, list: g.list.map(libAsLesson) })).join('') +
+      (learnRows.length ? `<div id="cgLib">${box(learnRows)}</div>` : '');
+  const total =
+    (cp ? 1 : 0) + food.length + all.length + ((co.extras && co.extras.list) || []).length + pkgMine().length;
+  if (!total) return '';
+  const body =
+    sec('fcTrain', 'Training', box(train)) +
+    sec('fcFood', 'Nutrition', foodHtml) +
+    sec('fcLearn', 'Learning', learnHtml);
+  return (
+    `<div id="fromCo"><h2 class="fc-h">From ${who}</h2>` +
+    (total > 6 || q
+      ? `<div class="searchbar">${ic('search')}<input id="cgLibQ" type="text" placeholder="Search what ${who} gave you" autocomplete="off" data-on="cgLibQ" value="${esc(CG.libQ || '')}"></div>`
+      : '') +
+    (body || `<p class="empty">Nothing matches that.</p>`) +
+    `</div>`
+  );
+}
