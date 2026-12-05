@@ -376,7 +376,7 @@ try {
   });
 
   await step(
-    'Today has fibre against the guideline for adults, and the Add sheet has drinks by the pint, bottle and glass',
+    'Today has fibre against the guideline for adults, and the Add sheet has alcohol by the pint',
     async () => {
       const p = await open();
       await firstLogDone(p);
@@ -386,20 +386,14 @@ try {
       assert.match(await text(p, '.h-mac'), /Fibre \| [\d.]+ \/ 30 g/);
       assert.match(await p.getAttribute('.h-mac', 'aria-label'), /fibre [\d.]+ of 30 g, the guideline for adults/);
       await p.click('.fab');
-      await p.waitForSelector('#addTiles [data-act="addDrinks"]');
-      await p.click('[data-act="addDrinks"]');
-      await p.waitForSelector('#drBody');
-      assert.match(
-        await text(p, '#drBody'),
-        /Beer and cider \| Stout \| Lager \| Ale \| Cider[\s\S]*Wine \| Red wine[\s\S]*Spirits and mixers[\s\S]*Soft drinks[\s\S]*Coffee, tea and energy drinks/i,
-      );
-      await p.click('#drBody [data-q="Stout"]');
-      await p.waitForFunction(() => !document.querySelector('#drBody'));
-      assert.equal(await p.inputValue('#q'), 'Stout');
-      await p.waitForSelector('#addList .res');
-      const found = await text(p, '#addList');
-      assert.match(found, /stout/i, 'the ordinary search, with the food tables` own figures');
-      assert.match(found, /pint/i, 'offered by the pint');
+      // Alcohol is a shortcut on the Add sheet: the food tables' own figures, a pint one tap away
+      await p.waitForSelector('#addCuts [data-act="addCut"][data-k="alc"]');
+      await p.click('#addCuts [data-k="alc"]');
+      await p.waitForSelector('#cutList .frow');
+      assert.match(await text(p, '#cutGrps'), /Beer and cider \| Wine \| Spirits \| Alcohol-free/);
+      const found = await text(p, '#cutList');
+      assert.match(found, /Stout[\s\S]*1 pint · 568 ml/, 'offered by the pint');
+      assert.match(found, /Lager, standard[\s\S]*Cider, dry/);
       await p.context().close();
     },
   );

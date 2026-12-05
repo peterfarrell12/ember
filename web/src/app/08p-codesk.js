@@ -26,15 +26,12 @@ function coSidebar() {
       : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'hbs', 'settings', 'forms'].includes(S.tab)
         ? S.tab
         : 'home',
-    area = lbArea(S.tab) || (S.tab === 'library' ? 'home' : ''),
-    sub = (tab, a, label) =>
-      `<button class="sb-i sb-sub" data-act="tab" data-tab="${tab}" ${area === a ? 'aria-current="true"' : ''}><span>${label}</span></button>`,
     item = (tab, icon, label, n, hot) =>
       `<button class="sb-i" data-act="tab" data-tab="${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
     tool = (act, icon, label) => `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
-  return `<button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
+  return `${modeSideHtml()}<button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}
@@ -44,7 +41,6 @@ function coSidebar() {
     ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
-    ${here === 'library' ? sub('ltrain', 'train', 'Training') + sub('recipes', 'food', 'Nutrition') + sub('learn', 'learn', 'Learning') : ''}
     ${
       coachingOn()
         ? `<div class="sb-g">Reach your clients</div>

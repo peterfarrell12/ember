@@ -701,7 +701,7 @@ export function coachingApi(client, userId) {
     async items() {
       const { data, error } = await client
         .from('coach_items')
-        .select('id, kind, title, body, folder, pos, to_all, pinned')
+        .select('id, kind, title, body, folder, pos, to_all, pinned, created_at, updated_at')
         .order('pos')
         .order('created_at')
         .limit(1000);
@@ -713,12 +713,15 @@ export function coachingApi(client, userId) {
       const { data, error } = await client
         .from('coach_items')
         .insert(rows)
-        .select('id, kind, title, body, folder, pos, to_all, pinned');
+        .select('id, kind, title, body, folder, pos, to_all, pinned, created_at, updated_at');
       if (error) fail(error);
       return data;
     },
     async itemSet(id, patch) {
-      const { error } = await client.from('coach_items').update(patch).eq('id', id);
+      const { error } = await client
+        .from('coach_items')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('id', id);
       if (error) fail(error);
     },
     async itemsDel(ids) {
