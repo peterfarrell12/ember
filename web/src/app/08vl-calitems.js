@@ -354,7 +354,7 @@ A.calIt = ({ id }) => {
     `${sh(it.t)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${CAL_KINDS[it.k].n}</span><span class="pill gold">${longDate(it.d)}</span>${st !== 'later' ? `<span class="pill ${st === 'done' ? 'good' : st === 'missed' || st === 'no' ? 'bad' : ''}">${esc(CAL_ST[st](r))}</span>` : ''}${it.g ? '<span class="pill">Repeats</span>' : ''}</div>
     ${detail}${li ? `<p class="small muted">From your Library: ${esc(li.title)}</p>` : it.k === 'lesson' && c.kind === 'sample' ? '<p class="small muted">A sample lesson.</p>' : ''}${it.n ? `<p class="small"><span class="muted">Your note:</span> ${esc(it.n)}</p>` : ''}
     ${r && r.done ? `<p class="tiny muted">${r.by === 'h' ? 'They ticked it off' : 'It ticked itself off from what they logged'}${r.done > 1 ? ', ' + niceDate(dkey(new Date(r.done))).toLowerCase() : ''}.</p>` : ''}
-    ${can && it.d >= today() ? `<div class="f">Move to<div class="row" style="gap:8px"><input class="inp" type="date" id="caMv" value="${it.d}" min="${today()}" style="flex:1"><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}">Move</button><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}" data-copy="1">Copy</button></div></div>` : ''}
+    ${can && it.d >= today() && calPhone() && $('#cvCal.cal-ph') ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="calPhMove" data-id="${esc(id)}">${ic('swap')} Move</button><button class="btn sm ghost" data-act="calPhMove" data-id="${esc(id)}" data-copy="1">${ic('copy')} Copy to another day</button></div>` : can && it.d >= today() ? `<div class="f">Move to<div class="row" style="gap:8px"><input class="inp" type="date" id="caMv" value="${it.d}" min="${today()}" style="flex:1"><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}">Move</button><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}" data-copy="1">Copy</button></div></div>` : ''}
     </div>${
       can
         ? `<div class="sheet-f">${own ? `<button class="btn ghost" style="width:auto" data-act="calOwnTick" data-id="${esc(id)}">${st === 'done' ? 'Not done' : 'Mark as done'}</button>` : ''}${it.g ? `<button class="btn ghost" style="width:auto" data-act="calDel" data-id="${esc(id)}" data-all="1">Remove the rest</button>` : ''}<button class="btn ghost" style="width:auto;color:var(--bad)" data-act="calDel" data-id="${esc(id)}">Remove</button>${it.d >= today() && st !== 'done' ? `<button class="btn" style="width:auto" data-act="calChange" data-id="${esc(id)}">Change</button>` : ''}</div>`
@@ -430,8 +430,7 @@ A.calCopyGo = async ({ w }) => {
   if (!c) return;
   const n = clamp(r0(num($('#caWk').value)), 1, 12),
     before = (recOf(c.id).cal || []).length,
-    /* only the copies, and of those only the days still ahead: taking the days ahead first would shorten the
-       list by every past item and drop that many copies */
+    // only the copies, and of those only days still to come: days gone by in the list must not shift the count
     added = calCopyWeek(recOf(c.id).cal || [], w, n, newId)
       .slice(before)
       .filter(x => x.d >= today());
