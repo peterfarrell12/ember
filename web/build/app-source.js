@@ -58,6 +58,7 @@ export const MODULES = [
   'share.js',
   'photoread.js',
   'depthmeasure.js',
+  'tours.js',
   'depthcam.js',
   'density.js',
   'cycle.js',

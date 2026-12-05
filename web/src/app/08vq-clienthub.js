@@ -145,9 +145,9 @@ function chName(c) {
     at = ids.indexOf(c.id),
     nm = id => (id ? esc(getClient(id).name) : ''),
     arrow = (n, id, icon, word) =>
-      `<button class="icon-btn solid" data-act="swStep" data-n="${n}" ${id ? '' : 'disabled'} aria-label="${word} client${id ? ': ' + nm(id) : ''}" title="${id ? nm(id) : ''}">${ic(icon)}</button>`;
+      `<button class="icon-btn solid" data-act="swStep" data-n="${n}"${n > 0 ? ' data-tour="client.step"' : ''} ${id ? '' : 'disabled'} aria-label="${word} client${id ? ': ' + nm(id) : ''}" title="${id ? nm(id) : ''}">${ic(icon)}</button>`;
   $('#ccName').innerHTML =
-    `<button class="sw-b" id="ccSw" data-act="swOpen" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(c.name)}. Go to another client"><span class="ell">${esc(c.name)}</span>${ic('chev-d')}</button>`;
+    `<button class="sw-b" id="ccSw" data-tour="client.name" data-act="swOpen" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(c.name)}. Go to another client"><span class="ell">${esc(c.name)}</span>${ic('chev-d')}</button>`;
   const nav = $('#ccNav');
   if (nav)
     nav.innerHTML =
@@ -241,20 +241,20 @@ function chDots(c) {
 }
 function chTabs(c) {
   const dots = chDots(c);
-  return `<div class="ctabs" role="tablist">${cvTabs(c)
+  return `<div class="ctabs" role="tablist" data-tour="client.tabs">${cvTabs(c)
     .map(
       ([k, l]) =>
-        `<button role="tab" data-act="ccTab" data-t="${k}" aria-selected="${CT === k}" aria-pressed="${CT === k}"${dots[k] ? ` title="${esc(dots[k])}"` : ''}>${l}${dots[k] ? `<i class="ct-dot" role="img" aria-label="${esc(dots[k])}"></i>` : ''}</button>`,
+        `<button role="tab" data-act="ccTab" data-t="${k}" data-tour="client.tab.${k}" aria-selected="${CT === k}" aria-pressed="${CT === k}"${dots[k] ? ` title="${esc(dots[k])}"` : ''}>${l}${dots[k] ? `<i class="ct-dot" role="img" aria-label="${esc(dots[k])}"></i>` : ''}</button>`,
     )
     .join('')}</div>`;
 }
 function chHead(c) {
   const un = unreadFrom(c),
     line = chWhere(c);
-  return `<div class="ch-hd wide" id="chHd"><span class="av lg ch-av">${esc(initials(c.name))}</span>
+  return `<div class="ch-hd wide" id="chHd" data-tour="client.head"><span class="av lg ch-av">${esc(initials(c.name))}</span>
     <div class="ch-who"><div class="small muted ch-line">${esc(line.join(' · ')) || 'Nothing from them yet'}</div>
       <div class="row ch-pills">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) ? '<span class="pill">Archived</span>' : ''}</div></div>
-    <div class="ch-acts cv-qa"><button class="btn sm ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chTabs(c)}`;
+    <div class="ch-acts cv-qa"><button class="btn sm ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chTabs(c)}`;
 }
 
 /* ---------- since the coach last looked ---------- */
@@ -302,7 +302,7 @@ function chSince(c, D) {
       `<button class="ch-chip" data-act="chat" data-id="${c.id}"><b class="tn">${msgs}</b><span>${pl(msgs, 'message')} from ${first}</span></button>`,
     );
   const when = from === today() ? 'earlier today' : inDate(from);
-  return `<section class="card wide stack" id="chSince"><div class="between"><h2>Since ${look.prev ? 'you last looked' : esc(when)}</h2><span class="muted small">${look.prev ? esc(when.charAt(0).toUpperCase() + when.slice(1)) : ''}${sample ? ' <span class="pill">Sample</span>' : ''}</span></div>${
+  return `<section class="card wide stack" id="chSince" data-tour="client.since"><div class="between"><h2>Since ${look.prev ? 'you last looked' : esc(when)}</h2><span class="muted small">${look.prev ? esc(when.charAt(0).toUpperCase() + when.slice(1)) : ''}${sample ? ' <span class="pill">Sample</span>' : ''}</span></div>${
     chips.length
       ? `<div class="ch-chips">${chips.join('')}</div>`
       : `<p class="small muted">Nothing new from ${first} since then.</p>`
@@ -657,7 +657,7 @@ A.chWinOff = ({ id }) => {
 function chNotes(c, D) {
   const notes = (c.notes || []).slice(0, 3),
     more = (c.notes || []).length - notes.length;
-  return `<section class="card stack" id="chNotes"><div class="between"><h2>Your notes</h2><button class="link" data-act="ccTab" data-t="notes">${more > 0 ? 'All ' + (c.notes || []).length : 'Open notes'}</button></div>
+  return `<section class="card stack" id="chNotes" data-tour="client.notes"><div class="between"><h2>Your notes</h2><button class="link" data-act="ccTab" data-t="notes">${more > 0 ? 'All ' + (c.notes || []).length : 'Open notes'}</button></div>
     <div class="row ch-note"><input class="inp" id="chNote" maxlength="600" placeholder="A note about ${esc(D.first)}, only you see it" autocomplete="off" aria-label="A private note about ${esc(c.name)}"><button class="btn sm" data-act="chNoteSave">Save</button></div>
     ${notes.length ? `<div>${notes.map((m, i) => `<div class="ch-nt"><span class="small" style="white-space:pre-wrap">${esc(m.t)}</span><span class="tiny muted">${niceDate(m.d)} · <button class="link" data-act="${D.rec.pin === m.t ? 'cvUnpin' : 'cvPin'}" data-i="${i}">${D.rec.pin === m.t ? 'Unpin' : 'Pin'}</button></span></div>`).join('')}</div>` : `<p class="tiny muted">What you want to remember before the next call. ${coDesk() ? 'Press N from anywhere on this page.' : ''}</p>`}</section>`;
 }

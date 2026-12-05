@@ -72,12 +72,19 @@ test('Get set up: bringing clients over comes first for a coach moving apps, and
   const a = setupItems({ samples: true, from: 'kahunas', plansOn: true });
   assert.deepEqual(
     a.map(x => x.k),
-    ['look', 'plan', 'bring', 'page', 'prog', 'app'],
+    ['tour', 'plan', 'bring', 'page', 'prog', 'app'],
   );
+  // the tour leads the list, says how far it has got, and is done when every chapter is
+  assert.equal(a[0].act, 'tuOpen');
+  assert.equal(a[0].done, false);
+  const part = setupItems({ tour: { done: 2, n: 4, all: false } })[0];
+  assert.match(part.s, /^2 of 4 chapters done/);
+  assert.equal(setupItems({ tour: { done: 4, n: 4, all: true } })[0].done, true);
   const b = setupItems({ samples: false, from: 'none', plansOn: false, invited: 1, page: { about: 'a', photo: 'p' } });
   assert.deepEqual(
     b.map(x => [x.k, x.done]),
     [
+      ['tour', false],
       ['invite', true],
       ['page', true],
       ['prog', false],
@@ -189,6 +196,7 @@ test('a coach who coaches food and not training is asked for a recipe, not a pro
   assert.deepEqual(
     setupItems({ samples: false, from: 'none', nutOnly: true, recipes: 1 }).map(x => [x.k, x.done]),
     [
+      ['tour', false],
       ['invite', false],
       ['page', false],
       ['food', true],

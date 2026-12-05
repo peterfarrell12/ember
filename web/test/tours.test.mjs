@@ -1,0 +1,137 @@
+// The guided tour's list of steps (src/app/tours.js): that every step points at something a screen really
+// carries, that every move it asks for exists, and the plain rules of what is kept and where the card goes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import {
+  TOURS,
+  tourNames,
+  tourMoves,
+  tourClean,
+  tourList,
+  tourNext,
+  tourProgress,
+  tourDone,
+  tourKeep,
+  tourSteps,
+  tourPlace,
+} from '../src/app/tours.js';
+
+const dir = new URL('../src/app/', import.meta.url);
+const src =
+  readdirSync(dir)
+    .filter(n => /\.js$/.test(n) && n !== 'tours.js')
+    .map(n => readFileSync(new URL(n, dir), 'utf8'))
+    .join('\n') + readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+test('every name a step points at is carried by a screen', () => {
+  // a screen writes data-tour="a.name", or builds one from a list (data-tour="nav.${tab}"), or hands the name
+  // to the function that draws the button ('nav.rules')
+  const tags = [...src.matchAll(/data-tour="([^"]+)"/g)].map(m => m[1]);
+  const exact = new Set(tags.filter(t => !t.includes('${')));
+  const made = tags
+    .filter(t => t.includes('${') && !t.startsWith('${'))
+    .map(t => new RegExp('^' + t.replace(/[.]/g, '\\.').replace(/\$\{[^}]+\}/g, '[a-z0-9]+') + '$'));
+  const missing = tourNames().filter(n => !exact.has(n) && !made.some(r => r.test(n)) && !src.includes(`'${n}'`));
+  assert.deepEqual(
+    missing,
+    [],
+    'a step points at a name no screen has: keep the data-tour tag when a screen is rebuilt',
+  );
+});
+
+test('every move a step asks for is one the tour can make', () => {
+  const tour = readFileSync(new URL('08zt-tour.js', dir), 'utf8');
+  for (const go of tourMoves()) assert.ok(tour.includes(`'${go}': `), go + ' is not in TOUR_GO');
+});
+
+test('chapters and steps are well formed, and the words keep the house rules', () => {
+  const ids = new Set();
+  for (const side in TOURS)
+    for (const ch of TOURS[side]) {
+      assert.match(ch.id, /^[a-z][a-z0-9-]{1,30}$/);
+      assert.ok(!ids.has(ch.id), ch.id + ' is used twice');
+      ids.add(ch.id);
+      assert.ok(ch.v >= 1 && ch.mins >= 1 && ch.t && ch.s);
+      assert.ok(ch.steps.length >= 4 && ch.steps.length <= 14, ch.id + ' has ' + ch.steps.length + ' steps');
+      for (const st of ch.steps) {
+        assert.ok(st.t && st.t.length <= 40, 'a heading fits one line: ' + st.t);
+        assert.ok(st.s.length >= 20 && st.s.length <= 220, 'one or two sentences: ' + st.t);
+        if (st.try) assert.ok(st.at, 'a step that asks for a press points at something: ' + st.t);
+        if (st.until) assert.ok(st.try, st.t);
+        const words = st.t + ' ' + st.s;
+        // the AI has one name in the interface, no price is named, and there is no emoji
+        assert.doesNotMatch(words, /Claude|Anthropic|\bAI\b(?<!Ember AI)/, words);
+        assert.doesNotMatch(words, /€|\$|per month|a month|free trial/i, words);
+        assert.doesNotMatch(words, /\p{Extended_Pictographic}/u, words);
+        assert.doesNotMatch(words, /—/, 'no long dashes: ' + words);
+      }
+    }
+  // a coach's tour is walked on the Sample clients
+  for (const ch of TOURS.coach) assert.equal(ch.needs, 'samples', ch.id);
+});
+
+test('what is kept: chapters done, the place in one left part-way, and nothing odd', () => {
+  assert.deepEqual(tourClean(null), { done: {} });
+  assert.deepEqual(
+    tourClean({ done: { 'co-desk': 1, 'BAD KEY': 3, x: 'no' }, at: { c: 'co-client', i: 2.7 }, off: true, junk: 1 }),
+    {
+      done: { 'co-desk': 1 },
+      at: { c: 'co-client', i: 2 },
+      off: 1,
+    },
+  );
+  let st = {};
+  assert.equal(tourNext('coach', st).id, 'co-desk');
+  assert.deepEqual((({ done, n, all, began }) => ({ done, n, all, began }))(tourProgress('coach', st)), {
+    done: 0,
+    n: TOURS.coach.length,
+    all: false,
+    began: false,
+  });
+  st = tourKeep(st, 'co-client', 3);
+  assert.equal(tourNext('coach', st).id, 'co-client', 'the one left part-way is offered first');
+  assert.equal(tourList('coach', st).find(c => c.id === 'co-client').at, 3);
+  assert.equal(tourProgress('coach', st).began, true);
+  st = tourDone('coach', st, 'co-client');
+  assert.equal(st.at, undefined);
+  assert.equal(tourNext('coach', st).id, 'co-desk');
+  for (const ch of TOURS.coach) st = tourDone('coach', st, ch.id);
+  assert.equal(tourProgress('coach', st).all, true);
+  assert.equal(tourNext('coach', st), null);
+  assert.equal(tourProgress('coach', st).mins, 0);
+});
+
+test('each frame has its own steps', () => {
+  const ch = TOURS.coach.find(c => c.id === 'co-client'),
+    desk = tourSteps(ch, true),
+    phone = tourSteps(ch, false);
+  assert.ok(desk.every(s => s.wide !== 'phone') && phone.every(s => s.wide !== 'desk'));
+  assert.equal(desk.filter(s => s.at === 'client.msgs').length, 1);
+  assert.equal(phone.filter(s => s.at === 'client.msgs').length, 1);
+});
+
+test('the card sits beside what is lit, on the screen, and never under it where there is room', () => {
+  const win = { w: 1440, h: 900 },
+    card = { w: 340, h: 180 };
+  const over = (a, hole) =>
+    !(a.x + card.w <= hole.x || a.x >= hole.x + hole.w || a.y + card.h <= hole.y || a.y >= hole.y + hole.h);
+  for (const hole of [
+    { x: 260, y: 80, w: 1150, h: 90 },
+    { x: 10, y: 60, w: 220, h: 50 },
+    { x: 1280, y: 6, w: 48, h: 48 },
+    { x: 260, y: 500, w: 600, h: 380 },
+    { x: 1040, y: 120, w: 390, h: 770 },
+  ]) {
+    const a = tourPlace(hole, card, win);
+    assert.ok(a.x >= 0 && a.y >= 0 && a.x + card.w <= win.w && a.y + card.h <= win.h, JSON.stringify(a));
+    assert.ok(!over(a, hole), 'the card covers what is lit: ' + JSON.stringify([hole, a]));
+  }
+  assert.equal(tourPlace(null, card, win).side, 'mid');
+  // a phone: the foot, or the top when what is lit is low down
+  const ph = { w: 390, h: 844 },
+    pc = { w: 366, h: 190 };
+  assert.equal(tourPlace({ x: 10, y: 60, w: 370, h: 100 }, pc, ph).side, 'foot');
+  assert.equal(tourPlace({ x: 10, y: 600, w: 370, h: 100 }, pc, ph).side, 'top');
+  assert.equal(tourPlace({ x: 10, y: 100, w: 370, h: 740 }, pc, ph).side, 'foot');
+});

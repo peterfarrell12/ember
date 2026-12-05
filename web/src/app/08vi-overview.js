@@ -329,7 +329,7 @@ function ovNeeds(c, D) {
         `<button class="btn sm ghost" data-act="coPick" data-what="prog">Choose one</button>`,
       ),
     );
-  return `<section class="card stack wide" id="ovNeeds"><div class="between"><h2>Needs you</h2><span class="muted small">${out.length ? out.length + ' thing' + (out.length === 1 ? '' : 's') : 'All clear'}</span></div>${out.length ? `<div>${out.join('')}</div>` : `<p class="small muted">Nothing needs you for ${first} right now.</p>`}</section>`;
+  return `<section class="card stack wide" id="ovNeeds" data-tour="client.needs"><div class="between"><h2>Needs you</h2><span class="muted small">${out.length ? out.length + ' thing' + (out.length === 1 ? '' : 's') : 'All clear'}</span></div>${out.length ? `<div>${out.join('')}</div>` : `<p class="small muted">Nothing needs you for ${first} right now.</p>`}</section>`;
 }
 /* who they are: the few facts a coach wants before a call */
 function ovAbout(c, D) {
@@ -369,10 +369,10 @@ function ovPage(c, D) {
   if (guided())
     return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${cyOvLine(c)}${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
-    ${c.paused ? '' : `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
+    ${c.paused ? '' : `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas" data-tour="client.areas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
     ${chPlan(c, D)}${chNotes(c, D)}${chWins(c)}${cvPackages(c)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}${ovMsgCard(c)}
-    ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}
+    ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas" data-tour="client.areas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}
     ${ovAbout(c, D)}${cvPackages(c)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
 }

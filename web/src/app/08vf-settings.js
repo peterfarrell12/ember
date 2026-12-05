@@ -238,7 +238,7 @@ function coSetSecs() {
         i: 'lock',
         g: 'Business',
         line: Store.account || 'This device only',
-        find: ['Email', 'Change password', 'Open my own view', 'Sign out', 'Delete account'],
+        find: ['Take the tour', 'Email', 'Change password', 'Open my own view', 'Sign out', 'Delete account'],
         body: coSetAcct,
       },
     ];
@@ -564,6 +564,7 @@ function coSetAcct() {
       ? stRowHtml('Signed in as', `<span class="st-mail">${esc(Store.account)}</span>`, '')
       : stRowHtml('Account', 'This device only', ''),
     Store.account && stLink('setPassword', 'Change password'),
+    tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&

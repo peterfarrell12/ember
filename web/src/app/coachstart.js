@@ -144,10 +144,10 @@ export function inviteMessage(name, coach, link) {
 }
 
 /**
- * "Get set up": the six things a new coach does, each done by itself when the work is done.
+ * "Get set up": the things a new coach does, each done by itself when the work is done.
  * @param {{ samples?: boolean, sampleSeen?: boolean, plan?: string, clients?: number, invited?: number,
  *   from?: string, page?: { about?: string, photo?: string } | null, progs?: number, app?: boolean,
- *   plansOn?: boolean, nutOnly?: boolean, recipes?: number }} s
+ *   plansOn?: boolean, nutOnly?: boolean, recipes?: number, tour?: { done: number, n: number, all: boolean } }} s
  * @returns {{ k: string, t: string, s: string, done: boolean, act: string }[]}
  */
 export function setupItems(s) {
@@ -155,14 +155,19 @@ export function setupItems(s) {
     people = (s.clients || 0) + (s.invited || 0);
   /** @type {{ k: string, t: string, s: string, done: boolean, act: string }[]} */
   const items = [];
-  if (s.samples !== false)
-    items.push({
-      k: 'look',
-      t: 'Look round with the Sample clients',
-      s: 'Open one to see a client’s page as it will be.',
-      done: !!s.sampleSeen,
-      act: 'csLook',
-    });
+  // the tour took the place of "Look round with the Sample clients": it walks them round those same clients
+  const tr = s.tour || { done: 0, n: 0, all: false };
+  items.push({
+    k: 'tour',
+    t: 'Take the tour',
+    s: tr.all
+      ? 'Every chapter done.'
+      : tr.done
+        ? `${tr.done} of ${tr.n} chapters done. Carry on where you left off.`
+        : 'A walk round the coach view on your Sample clients, a chapter at a time.',
+    done: tr.all,
+    act: 'tuOpen',
+  });
   if (s.plansOn)
     items.push({
       k: 'plan',

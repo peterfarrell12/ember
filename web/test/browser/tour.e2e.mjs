@@ -1,0 +1,329 @@
+// The guided tour in a real browser, on the coach view's sample clients, as someone with an account sees it:
+// every chapter walked on a computer and on a phone, each step lighting something that is really on the screen,
+// the "press this" steps moving on when pressed, the place kept when it is left, and nothing sent anywhere.
+//   node web/test/browser/tour.e2e.mjs  (after a build)      SHOTS=dir keeps a picture of every step
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { TOURS, tourSteps } from '../../src/app/tours.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const web = fileURLToPath(new URL('../..', import.meta.url));
+const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
+
+const server = spawn('python3', ['-m', 'http.server', '8797'], { cwd: path.join(web, 'dist'), stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 800));
+const APP = 'http://127.0.0.1:8797/index.html#today';
+const results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    results.push(['ok  ', name]);
+  } catch (e) {
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 4)
+          .join(' | '),
+    ]);
+  }
+};
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
+const errs = [];
+/* a person with a diary, past the first run, switched to the coach view with its sample clients */
+const coach = async (width, height = 900, colorScheme = 'light') => {
+  const ctx = await browser.newContext({
+    viewport: { width, height },
+    colorScheme,
+    deviceScaleFactor: process.env.SHOTS ? 2 : 1,
+  });
+  for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  await ctx.addInitScript(() => {
+    localStorage.setItem('ember:device-only', '1');
+    localStorage.setItem('ember:guided', '1');
+  });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(APP);
+  await pg.waitForSelector('#hcCard');
+  await pg.fill('#hcD', '12');
+  await pg.fill('#hcM', '6');
+  await pg.fill('#hcY', '1990');
+  await pg.click('#hcCard .btn');
+  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.click('#chipYou');
+  await pg.click('[data-act="modeGo"][data-m="coach"]');
+  await pg.waitForTimeout(600);
+  if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
+  await pg.waitForSelector('#dhHead');
+  await pg.waitForTimeout(2600);
+  return pg;
+};
+const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+/* the step showing, once the card has settled on it */
+const card = async (pg, was) => {
+  await pg.waitForFunction(
+    was => {
+      const c = document.querySelector('#tour .tu-card');
+      return (
+        !document.querySelector('#tour') ||
+        (c && c.dataset.i && c.dataset.step + '#' + c.dataset.i !== was && !window.__tour.busy)
+      );
+    },
+    was,
+    { timeout: 8000 },
+  );
+  await pg.waitForTimeout(320); // the ring and the card slide to their place
+  return pg.evaluate(() => {
+    const c = document.querySelector('#tour .tu-card');
+    if (!c) return null;
+    const b = c.getBoundingClientRect(),
+      ring = document.querySelector('#tour .tu-ring'),
+      r = ring.getBoundingClientRect(),
+      lit = ring.style.display !== 'none';
+    return {
+      key: c.dataset.step + '#' + c.dataset.i,
+      at: c.dataset.step,
+      title: c.querySelector('h3').innerText,
+      try: !!c.querySelector('[data-act="tuShow"]'),
+      lit,
+      // the card is all on the screen, and so is at least the top of what is lit
+      cardIn: b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1,
+      ringIn:
+        !lit ||
+        (r.width > 20 &&
+          r.height > 20 &&
+          r.top >= 0 &&
+          r.top < innerHeight - 40 &&
+          r.left >= 0 &&
+          r.right <= innerWidth + 1),
+      // a small thing is never under the card
+      clear:
+        !lit ||
+        r.height > innerHeight * 0.5 ||
+        b.right <= r.left ||
+        b.left >= r.right ||
+        b.bottom <= r.top ||
+        b.top >= r.bottom,
+      mid: lit ? [r.left + r.width / 2, r.top + r.height / 2] : null,
+    };
+  });
+};
+/* walk a chapter to its end; a "press this" step is pressed for real on even steps and shown on odd ones */
+const walk = async (pg, id, tag) => {
+  await pg.evaluate(id => window.__tourStart(id), id);
+  const seen = [];
+  let was = '';
+  for (let n = 0; n < 40; n++) {
+    const c = await card(pg, was);
+    if (!c) break;
+    was = c.key;
+    seen.push(c);
+    await shot(pg, `${tag}-${id}-${String(n + 1).padStart(2, '0')}-${c.at.replace(/\./g, '-')}`);
+    if (c.try && n % 2 === 0) await pg.mouse.click(c.mid[0], c.mid[1]);
+    else await pg.click(c.try ? '#tour [data-act="tuShow"]' : '#tour [data-act="tuNext"]');
+  }
+  return seen;
+};
+/* every client's record, less the note of when the coach last opened their page */
+const clientsNow = pg =>
+  pg.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
+    return JSON.stringify(
+      Object.keys(db)
+        .filter(k => /\/cl\//.test(k))
+        .sort()
+        .map(k => {
+          const { look, ...rest } = db[k];
+          return rest;
+        }),
+    );
+  });
+/* what this mode can show: without a real account there are no Forms or Broadcasts to point at, and the side
+   bar on a computer has no "Reach your clients" (a phone's Library still has the sample group and Automations) */
+const NO_ACCOUNT = ['nav.forms', 'nav.casts'];
+const expected = (id, desk) =>
+  tourSteps(
+    TOURS.coach.find(c => c.id === id),
+    desk,
+  )
+    .map(s => s.at || 'intro')
+    .filter(a => !NO_ACCOUNT.includes(a) && !(desk && (a === 'nav.rules' || a === 'nav.groups')));
+
+try {
+  for (const [w, h, tag] of [
+    [1440, 900, 'desk'],
+    [390, 844, 'phone'],
+  ]) {
+    const pg = await coach(w, h);
+    const desk = w > 1000;
+    const before = await clientsNow(pg);
+
+    if (desk)
+      await step('the desk offers the tour once, and Not now puts it away for good', async () => {
+        assert.match(
+          await pg.innerText('#tuOffer'),
+          /New here\? Take the tour[\s\S]*4 short chapters on your Sample clients/,
+        );
+        await pg.click('[data-act="tuLater"]');
+        assert.equal(await pg.locator('#tuOffer').count(), 0);
+        assert.equal(
+          await pg.evaluate(() => {
+            const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
+            return db[Object.keys(db).find(k => /meta\/coach$/.test(k))].tour.off;
+          }),
+          1,
+          'kept with the coach’s own record',
+        );
+        // it is still in Settings, and in the command bar
+        await pg.click('.sb-i[data-tab="settings"]');
+        await pg.fill('#stQ', 'tour');
+        await pg.waitForSelector('#stHits, .st-r');
+        assert.match(await pg.innerText('#main'), /Take the tour/);
+        await pg.click('.sb-i[data-tab="home"]');
+        await pg.waitForSelector('#dhHead');
+      });
+
+    for (const ch of TOURS.coach) {
+      await step(`${tag}: "${ch.t}" lights each step in turn and ends on what comes next`, async () => {
+        const seen = await walk(pg, ch.id, tag);
+        assert.deepEqual(
+          seen.map(c => c.at),
+          expected(ch.id, desk),
+          'the steps shown',
+        );
+        for (const c of seen) {
+          assert.ok(c.cardIn, `${c.at}: the card is on the screen`);
+          assert.ok(c.ringIn, `${c.at}: what is lit is on the screen`);
+          assert.ok(c.clear, `${c.at}: the card does not cover what is lit`);
+          if (c.at !== 'intro') assert.ok(c.lit, `${c.at}: something is lit`);
+        }
+        await pg.waitForSelector('#tuFin');
+        assert.match(await pg.innerText('#tuFin'), new RegExp(ch.t.replace(/’/g, '.')));
+        // the tour leaves them on the desk with nothing open behind the note
+        assert.equal(await pg.locator('#sheets .scrim').count(), 1);
+        await shot(pg, `${tag}-${ch.id}-done`);
+        await pg.keyboard.press('Escape');
+        assert.equal(await pg.locator('#tour').count(), 0);
+      });
+    }
+
+    await step(`${tag}: every chapter done is kept, and each can be gone through again`, async () => {
+      const kept = await pg.evaluate(() => {
+        const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
+        const k = Object.keys(db).find(k => /meta\/coach$/.test(k));
+        return k && db[k].tour;
+      });
+      assert.deepEqual(Object.keys((kept || {}).done || {}).sort(), TOURS.coach.map(c => c.id).sort());
+      await pg.evaluate(() => window.__tourAct('tuOpen'));
+      await pg.waitForSelector('#tuList');
+      assert.equal(await pg.locator('#tuList .tu-chr.done').count(), TOURS.coach.length);
+      assert.match(await pg.innerText('#tuList'), /You have done every chapter/);
+      await shot(pg, `${tag}-chapters`);
+      await pg.keyboard.press('Escape');
+    });
+
+    await step(`${tag}: nothing in the tour sent a message or changed a client`, async () => {
+      // every client's record is as it was, but for when the coach last looked at them
+      assert.equal(await clientsNow(pg), before);
+    });
+    await pg.context().close();
+  }
+
+  {
+    const pg = await coach(1280, 800, 'dark');
+    await step(
+      'a step that only explains takes no press, and one that asks for a press takes only that one',
+      async () => {
+        await pg.evaluate(() => window.__tourStart('co-desk'));
+        let c = await card(pg, '');
+        c = (await pg.click('#tour [data-act="tuNext"]'), await card(pg, c.key)); // the day in one line
+        // pressing Clients in the side bar, behind the dim, goes nowhere
+        await pg.mouse.click(100, 217);
+        await pg.waitForTimeout(200);
+        assert.equal(await pg.locator('#dhHead').count(), 1);
+        assert.equal(c.at, 'dash.line');
+        // nor does pressing Brief me inside what is lit: this step only explains
+        await pg.mouse.click(c.mid[0], c.mid[1]);
+        assert.equal(await pg.locator('#coBrief').count(), 0);
+        await shot(pg, 'dark-1280-line');
+      },
+    );
+    await step('leaving part-way keeps the place, and Carry on opens the same step', async () => {
+      let c = await card(pg, '');
+      for (let i = 0; i < 2; i++) c = (await pg.click('#tour [data-act="tuNext"]'), await card(pg, c.key));
+      assert.equal(c.at, 'dash.todo');
+      await pg.keyboard.press('Escape');
+      assert.equal(await pg.locator('#tour').count(), 0);
+      assert.equal(await pg.locator('#dhHead').count(), 1, 'the desk is still there and nothing was closed with it');
+      await pg.evaluate(() => window.__tourAct('tuOpen'));
+      await pg.waitForSelector('#tuList');
+      assert.match(await pg.innerText('#tuList .tu-chr:first-child'), /Carry on/);
+      await shot(pg, 'dark-1280-chapters');
+      await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
+      c = await card(pg, '');
+      assert.equal(c.at, 'dash.todo');
+      assert.match(await pg.innerText('#tour .tu-n'), /^4 of 11$/);
+    });
+    await step('the keyboard: arrows move, Back goes back, and the app’s own shortcuts stay quiet', async () => {
+      let c = await card(pg, '');
+      await pg.keyboard.press('ArrowLeft');
+      c = await card(pg, c.key);
+      assert.equal(c.at, 'dash.health');
+      await pg.keyboard.press('ArrowRight');
+      c = await card(pg, c.key);
+      assert.equal(c.at, 'dash.todo');
+      await pg.keyboard.press('Control+k');
+      assert.equal(await pg.locator('#cmdk').count(), 0);
+      // focus is on the card, and Tab stays on its buttons
+      await pg.keyboard.press('Tab');
+      assert.ok(await pg.evaluate(() => !!document.activeElement.closest('#tour .tu-card')));
+      await pg.keyboard.press('Tab');
+      await pg.keyboard.press('Tab');
+      await pg.keyboard.press('Tab');
+      assert.ok(await pg.evaluate(() => !!document.activeElement.closest('#tour .tu-card')));
+      await pg.keyboard.press('Escape');
+    });
+    await step('a coach who removed the Sample clients is asked before they are put back', async () => {
+      await pg.evaluate(() => window.__tourAct('coDropSamples'));
+      await pg.waitForTimeout(300);
+      if (await pg.locator('#sheets [data-act="coDropSamplesGo"], #sheets .btn.bad').count())
+        await pg.click('#sheets [data-act="coDropSamplesGo"], #sheets .btn.bad');
+      await pg.waitForTimeout(400);
+      await pg.evaluate(() => window.__tourStart('co-client'));
+      await pg.waitForSelector('[data-act="tuSamples"]');
+      assert.equal(await pg.locator('#tour').count(), 0);
+      await pg.click('[data-act="tuSamples"]');
+      const c = await card(pg, '');
+      assert.equal(c.at, 'client.head');
+      await pg.keyboard.press('Escape');
+    });
+    await pg.context().close();
+  }
+
+  {
+    const pg = await coach(320, 640, 'dark');
+    await step('at 320 wide, in the dark, every card of the first chapter fits', async () => {
+      const seen = await walk(pg, 'co-desk', 'phone320');
+      assert.ok(seen.length >= 8);
+      for (const c of seen) assert.ok(c.cardIn && c.ringIn, c.at);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    });
+    await pg.context().close();
+  }
+
+  await step('no errors on the page', async () => assert.deepEqual(errs, []));
+} finally {
+  await browser.close();
+  server.kill();
+}
+for (const [s, n] of results) console.log(s, n);
+const failed = results.filter(r => r[0] === 'FAIL').length;
+console.log(`\n${results.length} steps, ${failed ? failed + ' failing' : 'all passing'}`);
+process.exit(failed ? 1 : 0);

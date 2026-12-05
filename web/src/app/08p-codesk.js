@@ -30,11 +30,12 @@ function coSidebar() {
     sub = (tab, a, label) =>
       `<button class="sb-i sb-sub" data-act="tab" data-tab="${tab}" ${area === a ? 'aria-current="true"' : ''}><span>${label}</span></button>`,
     item = (tab, icon, label, n, hot) =>
-      `<button class="sb-i" data-act="tab" data-tab="${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
-    tool = (act, icon, label) => `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span></button>`,
+      `<button class="sb-i" data-act="tab" data-tab="${tab}" data-tour="nav.${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
+    tool = (act, icon, label, name = '') =>
+      `<button class="sb-i" data-act="${act}"${name ? ` data-tour="${name}"` : ''}>${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
-  return `<button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
+  return `<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}
@@ -50,7 +51,7 @@ function coSidebar() {
         ? `<div class="sb-g">Reach your clients</div>
     ${item('groups', 'users', 'Groups')}
     ${item('casts', 'send', 'Broadcasts')}
-    ${tool('coRules', 'bolt', 'Automations')}
+    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
     ${tool('coSlots', 'clock', 'Times for calls')}
@@ -521,7 +522,7 @@ A.cdColFlip = ({ k }, el) => {
 function coInboxDesk() {
   const card = cgInboxCard();
   return `${cdHead('Check-ins', 'Answers waiting for you, and check-ins that are late')}
-  <div class="dash"><div class="stack">${card || `<section class="card"><h2>Check-ins</h2><p class="empty">Nothing waiting for an answer, and nobody is late.</p></section>`}</div>
+  <div class="dash" data-tour="ck.page"><div class="stack">${card || `<section class="card"><h2>Check-ins</h2><p class="empty">Nothing waiting for an answer, and nobody is late.</p></section>`}</div>
   <div class="stack"><section class="card stack"><h2>How check-ins work</h2><p class="small muted">Each client can have their own form, how often it is sent and on which day: open a client, then Check-ins. Their week's figures travel with their answers, and your reply goes back to their Coach space.</p><button class="btn ghost" data-act="cfForms" style="align-self:flex-start">${ic('pen')} Your forms</button></section></div></div>`;
 }
 

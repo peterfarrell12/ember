@@ -57,6 +57,7 @@
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="stylesheet" href="/src/dash.css" />
     <link rel="stylesheet" href="/src/cycle.css" />
+    <link rel="stylesheet" href="/src/tour.css" />
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -237,7 +238,14 @@
         <span class="pill gold hide" id="brandTag">Coach</span>
         <span class="sync local" id="sync" title="Storage status"></span>
         <span class="sp"></span>
-        <button class="chip bell hide" id="chipBell" data-act="bell" aria-haspopup="dialog" aria-label="Notifications">
+        <button
+          class="chip bell hide"
+          id="chipBell"
+          data-tour="nav.bell"
+          data-act="bell"
+          aria-haspopup="dialog"
+          aria-label="Notifications"
+        >
           <svg class="ic"><use href="#i-bell" /></svg>
         </button>
         <button class="chip mode hide" id="chipMode" data-act="modeToggle" aria-label="Switch to coach view"></button>

@@ -133,15 +133,15 @@ function libHome() {
 }
 /* on a phone the Library's tab is also the way to what reaches every client: the side bar has it on a computer */
 function lbReach() {
-  const t = (act, icon, l, sm, data = '') =>
-      `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${l}<small>${sm}</small></span></button>`,
+  const t = (act, icon, l, sm, data = '', name = '') =>
+      `<button class="act" data-act="${act}" ${data}${name ? ` data-tour="${name}"` : ''}>${ic(icon)}<span>${l}<small>${sm}</small></span></button>`,
     tiles = [
-      coachingOn() ? t('cfForms', 'pen', 'Forms', 'Consultation, check-ins') : '',
+      coachingOn() ? t('cfForms', 'pen', 'Forms', 'Consultation, check-ins', '', 'nav.forms') : '',
       coachingOn() || grSample()
-        ? t('tab', 'users', 'Groups', 'A feed and a journey together', 'data-tab="groups"')
+        ? t('tab', 'users', 'Groups', 'A feed and a journey together', 'data-tab="groups"', 'nav.groups')
         : '',
-      coachingOn() ? t('coAll', 'send', 'Broadcasts', 'One message to many') : '',
-      t('coRules', 'bolt', 'Automations', 'What happens by itself'),
+      coachingOn() ? t('coAll', 'send', 'Broadcasts', 'One message to many', '', 'nav.casts') : '',
+      t('coRules', 'bolt', 'Automations', 'What happens by itself', '', 'nav.rules'),
       coachingOn() ? t('vidUpload', 'play', 'Upload a video', 'For a lesson') : '',
     ].filter(Boolean);
   return `<div class="grp">Reach your clients</div><div class="lb-reach">${tiles.join('')}</div>${payKitTile()}`;
