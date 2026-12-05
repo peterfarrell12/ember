@@ -62,6 +62,7 @@ export const MODULES = [
   'density.js',
   'cycle.js',
   'cyclehealth.js',
+  'shortcuts.js',
 ];
 
 export const numbered = dir =>

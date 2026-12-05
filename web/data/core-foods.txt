@@ -384,9 +384,9 @@ snack | Cola | coke, fizzy drink, mineral | *Regular=Cola ; Diet=Cola, diet | 1 
 snack | Lemonade | fizzy drink, mineral | *=Lemonade | 1 can:330, 1 bottle:500, 1 glass:250
 snack | Energy drink | | *=Energy drink, carbonated | 1 small can:250, 1 large can:500
 snack | Squash | cordial, diluted squash, miwadi | *Diluted=Fruit juice drink/squash, diluted ; No added sugar, diluted=Fruit juice drink/squash, no sugar added, diluted | 1 glass:250
-snack | Lager | beer, pint, pint of lager | *Standard=Lager, standard ; Premium=Lager, premium ; Alcohol-free=Lager, alcohol-free | 1 pint:568, half a pint:284, 1 bottle:330, 1 can:440
+snack | Lager | beer, pint, pint of lager | *Standard=Lager, standard ; Premium=Lager, premium ; Alcohol-free=Lager, alcohol-free ; Low alcohol=Lager, low alcohol | 1 pint:568, half a pint:284, 1 bottle:330, 1 can:440
 snack | Stout | guinness, pint of guinness, beer, pint | *=Stout, Guinness | 1 pint:568, half a pint:284, 1 can:440
-snack | Cider | pint of cider | *Dry=Cider, dry ; Sweet=Cider, sweet | 1 pint:568, half a pint:284, 1 bottle:500
+snack | Cider | pint of cider | *Dry=Cider, dry ; Sweet=Cider, sweet ; Strong=Cider, strong ; Low alcohol=Cider, low alcohol | 1 pint:568, half a pint:284, 1 bottle:500
 snack | Red wine | wine, glass of wine | *=Wine, red | 1 small glass:125, 1 medium glass:175, 1 large glass:250
 snack | White wine | wine, glass of wine | *Dry=Wine, white, dry ; Medium=Wine, white, medium ; Sparkling=Wine, white, sparkling | 1 small glass:125, 1 medium glass:175, 1 large glass:250
 snack | Spirits | vodka, gin, whiskey, whisky, rum | *=Spirits, 40% volume | 1 measure:35.5, 1 double:71
@@ -451,3 +451,59 @@ out | Spaghetti bolognese | spag bol, bolognese, spaghetti bolognaise | *Shop bo
 out | Chilli con carne | chilli, chili | *With rice, shop bought=Chilli con carne, retail, reheated, with rice {1 portion:400} ; Without rice, shop bought=Chilli con carne, retail, reheated {1 portion:250} ; Homemade=Chilli con carne, homemade {1 portion:250}
 out | Cottage pie | shepherds pie, shepherd's pie | *=Pie, Cottage/Shepherd's, reheated | 1 portion:400, 1 small portion:300
 out | Thick milkshake | milkshake, shake, takeaway milkshake | *=Milkshake, thick, takeaway | 1 regular:300, 1 large:400
+
+# ---------- more drinks, for the Alcohol shortcut on the Add sheet ----------
+# Pub and home measures: a pint is 568 ml, a pub measure of spirits in Ireland 35.5 ml. Averages for the drink, not a brand's.
+snack | Ale | bitter, beer, pint, pint of ale, pale ale | *Standard=Beer, bitter, average (<4% ABV) ; Premium=Beer, bitter, best, premium ; Strong=Beer, bitter, strong (>5% ABV) | 1 pint:568, half a pint:284, 1 bottle:500
+snack | Shandy | lager shandy | *Lager and lemonade=Shandy, 50% lager, homemade ; Bottled or canned=Shandy, bottled or canned | 1 pint:568, half a pint:284, 1 can:330
+snack | Rosé wine | rose, rose wine, wine, glass of wine | *=Wine, rose, medium | 1 small glass:125, 1 medium glass:175, 1 large glass:250
+snack | Sparkling wine | prosecco, champagne, cava, fizz, bubbly | *=Wine, white, sparkling | 1 glass:125
+snack | Sweet white wine | dessert wine, wine | *=Wine, white, sweet | 1 small glass:125, 1 medium glass:175
+snack | Port | | *=Port | 1 measure:50
+snack | Sherry | | *=Sherry, medium | 1 measure:50
+snack | Vermouth | martini | *=Vermouth, dry | 1 measure:50
+snack | Cream liqueur | irish cream, baileys | *=Liqueurs, cream | 1 measure:50, 1 pub measure:35.5
+snack | Liqueur | liqueurs | *Higher strength=Liqueurs, high strength ; Lower strength=Liqueurs, low-medium strength | 1 measure:35.5, 1 double:71
+snack | Pre-mixed spirit drink | alcopop, premixed, ready to drink can | *=Pre-mixed spirit based drinks | 1 bottle:275, 1 can:250
+snack | Mulled wine | hot wine, gluhwein | *=Wine, mulled wine, homemade | 1 small glass:125, 1 mug:200
+snack | Tonic water | tonic, mixer | *=Tonic water | 1 mixer bottle:200, 1 can:150
+
+# ---------- foods of the seasons, for the seasonal shortcut on the Add sheet ----------
+# Christmas, Pancake Tuesday, St Patrick's Day, Easter, summer, Halloween. The same rule: each is a row of the UK tables.
+meat | Roast turkey | christmas turkey, turkey dinner, turkey | *Light meat=Turkey, light meat, roasted ; Dark meat=Turkey, dark meat, roasted ; Meat and skin=Turkey, whole, roasted, meat and skin | 3 slices:120, 1 slice:40
+meat | Roast goose | goose | *=Goose, meat, roasted, fat and skin | 1 portion:120
+meat | Beef burger | burger, burger patty, homemade burger | Raw=Burger, beef, 98-99% beef, raw {1 quarter pounder:114} ; *Grilled=Burger, beef, 98-99% beef, grilled {1 burger:80} ; Fried=Burger, beef, 98-99% beef, fried in vegetable oil {1 burger:80}
+oil | Stuffing | sage and onion stuffing | *Homemade=Stuffing, sage and onion, homemade ; From a mix=Stuffing mix, dried, assorted flavours, made up | 1 serving:50
+oil | Bread sauce | | *=Bread sauce, made with semi-skimmed milk, HOMEMADE | 1 spoonful:45
+oil | Mint sauce | | *=Mint sauce | 1 teaspoon:10
+oil | Apple sauce | | *=Apple sauce, homemade | 1 spoonful:20
+oil | Chocolate spread | nutella, chocolate hazelnut spread | *With nuts=Chocolate nut spread ; Plain=Chocolate spread | 1 teaspoon:8, 1 tablespoon:16
+bread | Yorkshire pudding | yorkshires | *=Yorkshire pudding, made with whole milk | 1 pudding:30, 1 large pudding:80
+bread | Pancake | pancakes, crepe, crepes | *Sweet=Pancakes, sweet, made with whole milk, homemade {1 pancake:60, 2 pancakes:120} ; Savoury=Pancakes, savoury, made with semi-skimmed milk, homemade {1 pancake:60, 2 pancakes:120} ; Scotch pancake=Scotch pancakes, retail {1 pancake:30, 2 pancakes:60}
+bread | Hot cross bun | hot cross buns | *=Hot cross buns, homemade | 1 bun:60
+veg | Pumpkin | | Raw=Pumpkin, flesh only, raw ; *Boiled=Pumpkin, flesh only, boiled in unsalted water | 1 portion:80
+veg | Celeriac | | Raw=Celeriac, raw ; *Boiled=Celeriac, boiled in unsalted water | 1 portion:80
+fruit | Rhubarb | stewed rhubarb | Raw=Rhubarb, stems only, raw ; *Stewed with sugar=Rhubarb, stems only, stewed with sugar ; Stewed without sugar=Rhubarb, stems only, stewed without sugar | 1 portion:140
+fruit | Cranberries | | *=Cranberries | 1 handful:40
+nut | Chestnuts | roast chestnuts | *=Chestnuts, kernel only, raw | 1 chestnut:10, 5 chestnuts:50
+snack | Mince pie | mince pies | *Shop-bought=Mince pies, retail ; Homemade=Mince pies, homemade, individual | 1 mince pie:55
+snack | Christmas pudding | plum pudding, pudding | *Shop-bought=Pudding, Christmas, retail ; Homemade=Pudding, Christmas, homemade | 1 serving:100
+snack | Christmas cake | fruit cake, iced fruit cake | *Rich, iced=Cake, fruit, rich, iced, homemade ; Rich, not iced=Cake, fruit, rich, homemade ; Shop-bought fruit cake=Cake, fruit, retail | 1 slice:70
+snack | Trifle | | *Shop-bought=Trifle, fruit, retail ; Homemade=Trifle, homemade | 1 serving:150
+snack | Custard | | *Ready to eat=Custard, ready to eat, canned and tetra-pak ; Made with semi-skimmed milk=Custard, made up with semi-skimmed milk ; Made with whole milk=Custard, made up with whole milk | 1 serving:120
+snack | Pavlova | meringue | *With fruit and cream=Pavlova, with fruit and cream ; Toffee or chocolate=Pavlova, toffee/chocolate, no fruit | 1 slice:100
+snack | Cheesecake | | *Shop-bought=Cheesecake, fruit, individual ; Homemade=Cheesecake, homemade | 1 slice:100
+snack | Filled chocolates | box of chocolates, chocolates, selection box, roses, quality street | *=Chocolate, fancy and filled | 1 chocolate:10, 3 chocolates:30
+snack | Toffees | toffee, sweets | *=Toffees, mixed | 1 toffee:8, 5 toffees:40
+snack | Apple crumble | crumble, fruit crumble | *Shop-bought=Crumble, fruit, retail ; Homemade=Crumble, apple, homemade | 1 serving:170
+out | Irish stew | stew, lamb stew | *=Stew, Irish, homemade | 1 bowl:300
+out | Beef stew | stew | *=Stew, beef, homemade | 1 bowl:300
+out | Vegetable soup | soup | *Homemade=Soup, vegetable, homemade ; Canned=Soup, vegetable, canned | 1 bowl:300, 1 mug:200
+out | Tomato soup | soup, cream of tomato | *Canned=Soup, cream of tomato, canned ; Carton=Soup, tomato, carton, chilled | 1 bowl:300, 1 mug:200, half a can:200
+out | Chicken soup | soup, cream of chicken | *=Soup, chicken, cream of, canned | 1 bowl:300, 1 mug:200, half a can:200
+out | Lentil soup | soup | *Homemade=Soup, lentil, homemade ; Canned=Soup, lentil, canned | 1 bowl:300, 1 mug:200
+out | Potato and leek soup | soup, leek and potato soup | *=Soup, potato and leek, homemade | 1 bowl:300, 1 mug:200
+out | Mushroom soup | soup | *Canned=Soup, mushroom, cream of, canned ; Carton=Soup, mushroom, carton, chilled | 1 bowl:300, 1 mug:200
+out | Carrot and coriander soup | soup | *=Soup, carrot and coriander, carton, chilled | 1 bowl:300, half a carton:300
+out | Minestrone | soup, minestrone soup | *Homemade=Soup, minestrone, homemade ; Canned=Soup, minestrone, canned | 1 bowl:300, 1 mug:200
+

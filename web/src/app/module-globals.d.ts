@@ -50,6 +50,7 @@ import * as m47 from './depthcam.js';
 import * as m48 from './density.js';
 import * as m49 from './cycle.js';
 import * as m50 from './cyclehealth.js';
+import * as m51 from './shortcuts.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -612,4 +613,16 @@ declare global {
   const cycleHealthHere: typeof m50.cycleHealthHere;
   const cycleHealthAsk: typeof m50.cycleHealthAsk;
   const cycleHealthRead: typeof m50.cycleHealthRead;
+  const ALCOHOL: typeof m51.ALCOHOL;
+  const HOT_DRINKS: typeof m51.HOT_DRINKS;
+  const TAKEAWAY: typeof m51.TAKEAWAY;
+  const SNACKS: typeof m51.SNACKS;
+  const IN_SEASON: typeof m51.IN_SEASON;
+  const SEASONS: typeof m51.SEASONS;
+  const easter: typeof m51.easter;
+  const seasonKey: typeof m51.seasonKey;
+  const seasonAt: typeof m51.seasonAt;
+  const SHORTCUTS: typeof m51.SHORTCUTS;
+  const shortcutRef: typeof m51.shortcutRef;
+  const allShortcutGroups: typeof m51.allShortcutGroups;
 }
