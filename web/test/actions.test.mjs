@@ -7,7 +7,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const dir = new URL('../src/app/', import.meta.url);
 // later files that replace an earlier action on purpose
-const KNOWN = ['addExercise', 'delExercise', 'modeGo', 'modeMenu', 'photo', 'saveExercise', 'saveWeight', 'tab'];
+const KNOWN = [
+  'addExercise',
+  'delExercise',
+  'lbEdSave', // 08vt-progtalk.js wraps it: after a save from a client's page, it offers to assign
+  'modeGo',
+  'modeMenu',
+  'photo',
+  'progAI', // 08vt-progtalk.js wraps it: the conversation with an account, the older form otherwise
+  'saveExercise',
+  'saveWeight',
+  'tab',
+];
 
 test('no action name is defined twice by accident', () => {
   const seen = {};

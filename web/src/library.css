@@ -254,3 +254,362 @@ th:has(> .sr) {
     display: none;
   }
 }
+
+/* ---------- building by talking to Ember AI (08vt-progtalk.js) ---------- */
+.pt-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pt-ask h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.pt-ask h2 svg {
+  width: 20px;
+  height: 20px;
+  color: var(--ember);
+  flex: none;
+}
+.pt-ask > p {
+  margin: 0;
+}
+.pt-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 6px 6px 6px 4px;
+}
+.pt-box.big {
+  border: 1.5px solid var(--primary);
+  padding: 8px 8px 8px 6px;
+}
+.pt-box:focus-within {
+  border-color: var(--ember);
+}
+.pt-box textarea.inp {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  height: 40px;
+  max-height: 120px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  padding: 9px 10px;
+  line-height: 1.4;
+  font-size: 16px;
+  outline: none;
+}
+.pt-box.big textarea.inp {
+  height: auto;
+  min-height: 62px;
+  max-height: 180px;
+}
+.pt-box .icon-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.pt-box .pt-go {
+  background: var(--ember-ink);
+  color: var(--on-ember);
+  border-color: var(--ember-edge);
+}
+.pt-box .pt-go:disabled {
+  opacity: 0.5;
+}
+.pt-box .dict-b.on {
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+}
+.pt-hints {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pt-hints .chip-b {
+  height: 34px;
+  padding: 0 11px;
+  font-size: 13px;
+  gap: 6px;
+}
+.pt-hints .chip-b svg {
+  width: 15px;
+  height: 15px;
+}
+.pt-hand {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+.pt-hand .link {
+  font-weight: 700;
+}
+.pt-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: start;
+  min-width: 0;
+}
+.pt-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pt-seg button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ember);
+}
+.pt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.pt-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 46vh;
+}
+.pt-empty {
+  margin: 4px 2px;
+}
+.pt-me,
+.pt-ai {
+  font-size: 14px;
+  line-height: 1.42;
+  padding: 9px 12px;
+  max-width: 92%;
+  overflow-wrap: anywhere;
+}
+.pt-me {
+  align-self: flex-end;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 16px 16px 4px 16px;
+}
+.pt-ai {
+  align-self: flex-start;
+  background: var(--surface-2);
+  border-radius: 16px 16px 16px 4px;
+}
+.pt-ai.err {
+  background: var(--ember-soft);
+}
+.pt-ai.undone ul {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.pt-ai.busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.pt-ai .spinner,
+.pt-dl .spinner {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+  margin: 0;
+  flex: none;
+}
+.pt-ai ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.pt-ai p {
+  margin: 6px 0 0;
+}
+.pt-acts {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+}
+.pt-acts .link {
+  font-size: 13px;
+  font-weight: 700;
+}
+.pt-ft {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pt-note {
+  margin: 0;
+}
+.pt-pill {
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  border-color: transparent;
+  white-space: nowrap;
+}
+.lb-row.pt-chg,
+.pt-ex.pt-chg {
+  background: var(--gold-soft);
+  border-radius: 10px;
+  border-top-color: transparent;
+  padding-left: 6px;
+  padding-right: 4px;
+}
+.lb-row.pt-chg + .lb-row {
+  border-top-color: transparent;
+}
+.pt-chgw {
+  flex: none;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.pt-nmw {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pt-nml {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pt-nmw .pt-chgw {
+  margin-left: 0;
+  line-height: 1.2;
+}
+.pt-day {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  margin-top: 10px;
+}
+.pt-day h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.pt-day > p {
+  margin: 2px 0 6px;
+}
+.pt-ex {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.pt-ex .n {
+  font-weight: 600;
+}
+.pt-ex .r {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pt-ex .s {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pt-pmh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.pt-pmh h2 {
+  margin: 0;
+}
+.pt-pmt {
+  max-height: none;
+  margin: 12px 0 8px;
+}
+.pt-pmf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pt-pmb {
+  gap: 8px;
+}
+.pt-pmb .btn {
+  flex: 1;
+  min-width: 0;
+}
+/* a phone: the last thing Ember AI did and the box, held at the foot of the builder */
+.pt-dock {
+  position: sticky;
+  /* main keeps 84px clear at its foot for the round buttons: the bar sits in that room, right above the tab bar */
+  bottom: -84px;
+  z-index: 3;
+  margin: 4px -16px 0;
+  padding: 8px 12px 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pt-dl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-height: 24px;
+}
+.pt-dl > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ember);
+  flex: none;
+}
+.pt-last {
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+@media (min-width: 700px) {
+  body.cow .lb-bwrap.pt-wide {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+  body.cow .lb-bwrap.pt-wide .lb-bdays {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  }
+  body.cow .pt-side {
+    position: sticky;
+    top: 0;
+  }
+  body.cow .pt-side .lb-panel {
+    position: static;
+  }
+  body.cow .pt-body {
+    max-height: calc(100vh - 430px);
+    min-height: 120px;
+  }
+}
+.pt-pillrow {
+  display: flex;
+  margin: -4px 0 2px;
+}
+@media (max-width: 380px) {
+  .pt-box.big textarea.inp {
+    min-height: 84px;
+  }
+}
