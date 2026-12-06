@@ -243,7 +243,7 @@ ${v.catalog}${v.plan}`,
     check: programmeTalkCheck,
     vars: ['kind', 'who', 'ask', 'talk', 'draft', 'catalog'],
     build: v =>
-      `You are Ember AI, helping ${v.who === 'coach' ? 'a fitness coach build a training ' + v.kind + ' to give to clients' : 'a person build their own training ' + v.kind} inside a tracking app. ${
+      `You are Ember AI, helping ${v.who === 'coach' ? 'a fitness coach build a training ' + v.kind + ' to give to clients' : 'a person build their own training ' + v.kind} inside a tracking app (asking as: ${v.who}). ${
         v.draft === 'none'
           ? `Write the ${v.kind} they ask for.${v.kind === 'workout' ? ' A workout is one session: exactly one day.' : ''} Where they left something out (days a week, session length, kit, experience), choose something sensible and say what you assumed. Only if you cannot tell what they want at all, ask one short question instead.`
           : `Change the ${v.kind} below as they ask and give the whole of it back. Keep every day and every exercise they did not ask to change exactly as it is: the same exercise, sets, reps, rest, note and place.${v.kind === 'workout' ? ' A workout is one session: keep it to exactly one day.' : ''} If you cannot tell what they want changed, ask one short question instead.`
