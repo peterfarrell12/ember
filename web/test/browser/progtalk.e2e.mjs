@@ -143,8 +143,12 @@ const open = async (width, height = 900, { coach = true, guided = true, colorSch
   } else await pg.waitForTimeout(800);
   return pg;
 };
-const shot = async (pg, name, full = false) =>
-  process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: full });
+const shot = async (pg, name, full = false) => {
+  if (!process.env.SHOTS) return;
+  await pg.waitForTimeout(450); // let a sheet finish sliding in
+  await pg.mouse.move(0, 0); // and no row underlined by the pointer
+  await pg.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: full });
+};
 const fits = pg =>
   pg.evaluate(() => {
     const m = document.querySelector('#main');
@@ -446,6 +450,14 @@ try {
       await ph.click('#ptConv [data-act="ptUndo"]');
       await ph.waitForFunction(() => !document.querySelector('.lb-row.pt-chg'));
       assert.match(await text(ph, '.pt-dl'), /Undone\./);
+      // the whole conversation has its own box: asking from it closes the sheet and the change shows in the builder
+      await ph.click('[data-act="ptOpen"]');
+      await ph.waitForSelector('#ptInS');
+      await ph.fill('#ptInS', 'easier on the knee please');
+      await ph.click('.pt-sf .pt-go');
+      await ph.waitForFunction(() => !document.querySelector('#ptConv'));
+      await ph.waitForFunction(() => document.querySelectorAll('.lb-row.pt-chg').length === 2);
+      assert.match(await text(ph, '.pt-dl'), /2 changes, marked below/);
     });
     await ph.context().close();
   }

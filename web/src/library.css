@@ -462,8 +462,11 @@ th:has(> .sr) {
   background: var(--gold-soft);
   border-radius: 10px;
   border-top-color: transparent;
-  padding-left: 6px;
-  padding-right: 4px;
+  /* the tint reaches past the row's edges so its inputs stay in line with the rows around it */
+  margin-left: -8px;
+  margin-right: -8px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 .lb-row.pt-chg + .lb-row {
   border-top-color: transparent;
@@ -590,7 +593,7 @@ th:has(> .sr) {
     grid-template-columns: minmax(0, 1fr) 360px;
   }
   body.cow .lb-bwrap.pt-wide .lb-bdays {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
   body.cow .pt-side {
     position: sticky;
@@ -612,4 +615,134 @@ th:has(> .sr) {
   .pt-box.big textarea.inp {
     min-height: 84px;
   }
+}
+
+/* The builder, tidied with Ember AI beside it (6 December 2026). */
+/* every row keeps room for both buttons, so the inputs line up whether or not a row can pair with the next */
+.lb-ra {
+  width: 64px;
+  justify-content: flex-end;
+}
+/* the weeks and the tags share a line */
+.lb-mrow {
+  flex-wrap: nowrap;
+}
+.lb-mrow .lb-tags {
+  flex: 1 1 auto;
+}
+@media (max-width: 699px) {
+  /* a phone: the exercise's name has the row's first line to itself, the numbers go under it */
+  .lb-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 64px;
+    grid-template-areas: 'n n n a' 's r t a';
+    row-gap: 4px;
+  }
+  /* rows are not dragged on a phone */
+  .lb-row > .lb-grip {
+    display: none;
+  }
+  .lb-row > .lb-rn {
+    grid-area: n;
+    min-height: 26px;
+  }
+  .lb-row > .lb-in:nth-of-type(1) {
+    grid-area: s;
+  }
+  .lb-row > .lb-in:nth-of-type(2) {
+    grid-area: r;
+  }
+  .lb-row > .lb-rest,
+  .lb-row .lb-rest {
+    display: flex;
+    grid-area: t;
+  }
+  .lb-row > .lb-ra {
+    grid-area: a;
+    align-self: center;
+  }
+  .lb-rh {
+    grid-template-areas: 's r t a';
+    grid-template-rows: auto;
+    padding-top: 6px;
+  }
+  .lb-rh span:nth-child(-n + 2) {
+    display: none;
+  }
+  .lb-rh span:nth-child(3) {
+    grid-area: s;
+  }
+  .lb-rh span:nth-child(4) {
+    grid-area: r;
+  }
+  .lb-rh span:nth-child(5) {
+    grid-area: t;
+    display: block;
+  }
+  /* the tags scroll sideways in one line, beside the weeks */
+  .lb-mrow {
+    align-items: flex-end;
+  }
+  .lb-weeksin {
+    width: 92px;
+    flex: none;
+  }
+  .lb-mrow .lb-tags {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .lb-mrow .lb-tags .chip-b {
+    flex: none;
+  }
+  /* the ask box: the words have the whole width, the buttons sit under them on the right */
+  .pt-box.big {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .pt-box.big textarea.inp {
+    flex: 1 1 100%;
+    min-height: 72px;
+  }
+  /* the examples scroll sideways in one line */
+  .pt-ask .pt-hints {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+  }
+  .pt-ask .pt-hints .chip-b {
+    flex: none;
+  }
+}
+
+.pt-sf {
+  padding-top: 8px;
+}
+@media (max-width: 380px) {
+  /* a narrow phone: the header keeps to one line and the name fits */
+  #lbBuild .lb-bh .tiny.muted {
+    display: none;
+  }
+  #lbBuild .lb-name {
+    font-size: 19px;
+    height: 46px;
+  }
+}
+@media (max-width: 380px) {
+  .pt-box.big textarea.inp {
+    min-height: 100px;
+  }
+  /* the person's own sheet: two buttons do not fit side by side, so Start goes on top */
+  .pt-pmb {
+    flex-direction: column-reverse;
+  }
+  .pt-pmb .btn {
+    width: 100%;
+    flex: none;
+  }
+}
+#lbBuild .lb-meta {
+  margin-bottom: 8px;
 }

@@ -183,8 +183,8 @@ function ptHints(h) {
     ? ['Make it shorter', 'Bodyweight only', 'Pair into supersets']
     : [`Make it ${n > 3 ? n - 1 : n + 1} days`, 'Shorter sessions', 'Pair into supersets', 'Easier for a beginner'];
 }
-const ptBoxHtml = (T, ph, cls = '') =>
-  `<div class="pt-box ${cls}"><textarea class="inp" id="ptIn" rows="1" placeholder="${ph}" data-on="ptIn" aria-label="${ph}" autocomplete="off" maxlength="${TALK_ASK_MAX}" ${T.busy ? 'disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#ptIn')}<button class="icon-btn solid pt-go" data-act="ptSend" aria-label="Send to Ember AI" ${T.busy ? 'disabled' : ''}>${ic('send')}</button></div>`;
+const ptBoxHtml = (T, ph, cls = '', id = 'ptIn') =>
+  `<div class="pt-box ${cls}"><textarea class="inp" id="${id}" rows="1" placeholder="${ph}" data-on="ptIn" aria-label="${ph}" autocomplete="off" maxlength="${TALK_ASK_MAX}" ${T.busy ? 'disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#' + id)}<button class="icon-btn solid pt-go" data-act="ptSend" aria-label="Send to Ember AI" ${T.busy ? 'disabled' : ''}>${ic('send')}</button></div>`;
 const ptMic = to =>
   AI.dict
     ? `<button class="icon-btn solid dict-b" data-act="coDictate" data-to="${to}" data-keep="1" aria-label="Say it">${ic('mic')}</button>`
@@ -230,7 +230,7 @@ function ptDock() {
       : lastAi
         ? `${ic('spark')}<button class="pt-last grow" data-act="ptOpen"><b>${esc(t.q || t.err ? t.t : t.undone ? 'Undone.' : t.first ? 'A first draft, not saved.' : n ? n + (n === 1 ? ' change' : ' changes') + ', marked below.' : 'Nothing changed.')}</b></button>${can ? `<button class="link" data-act="ptUndo" data-i="${i}">Undo</button>` : ''}`
         : `${ic('spark')}<span class="grow muted">${has ? 'Ask Ember AI for a change, or carry on by hand.' : 'Say what you want and Ember AI drafts it.'}</span>`;
-  return `<div class="pt-dock" id="ptDock" data-tour="lib.talk"><div class="pt-dl">${line}</div>${ptBoxHtml(T, has ? 'Ask Ember AI for a change' : 'Describe it to Ember AI')}</div>`;
+  return `<div class="pt-dock" id="ptDock" data-tour="lib.talk"><div class="pt-dl">${line}</div>${ptBoxHtml(T, has ? 'Ask for a change' : 'Describe it')}</div>`;
 }
 /* what the builder shows in its header while a draft of Ember AI's is not saved */
 const ptPill = () =>
@@ -251,12 +251,15 @@ I.ptIn = el => {
   el.style.height = Math.min(el.scrollHeight, 120) + 'px';
 };
 A.ptSend = () => {
+  // the phone's sheet with the whole conversation has a box of its own (#ptInS); sending from it closes the sheet
+  // so the changes can be seen marked in the builder
   const h = ptHold(),
-    el = /** @type {HTMLTextAreaElement} */ ($('#ptIn'));
+    el = /** @type {HTMLTextAreaElement} */ ($('#ptConv') && $('#ptInS') ? $('#ptInS') : $('#ptIn'));
   if (!h || !el) return;
   const text = el.value.trim();
   if (text.length < 3) return el.focus();
   if (AI.dict) AI.dict.stop().catch(() => {});
+  if (el.id === 'ptInS') closeSheet();
   ptSay(h, text, h === PM ? pmDraw : ptRedraw);
 };
 A.ptHint = ({ t }) => {
@@ -298,14 +301,14 @@ A.ptOpen = () => {
   if (!LB.ed) return;
   const T = ptT(LB.ed);
   openSheet(
-    `${sh('Ember AI')}<div class="sheet-b" id="ptConv"><div class="pt-body">${ptTurnsHtml(T)}</div><p class="tiny muted">${PT_NOTE}</p></div>`,
+    `${sh('Ember AI')}<div class="sheet-b" id="ptConv"><div class="pt-body">${ptTurnsHtml(T)}</div><p class="tiny muted">${PT_NOTE}</p></div><div class="sheet-f pt-sf">${ptBoxHtml(T, 'Ask for a change', '', 'ptInS')}</div>`,
     true,
   );
 };
 /* Enter sends, Shift and Enter is a new line */
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !(e.target instanceof HTMLElement)) return;
-  if (e.target.id === 'ptIn') {
+  if (e.target.id === 'ptIn' || e.target.id === 'ptInS') {
     e.preventDefault();
     A.ptSend();
   } else if (e.target.id === 'ptAskT') {

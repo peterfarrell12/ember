@@ -432,7 +432,7 @@ function lbEverything() {
   const q = LBX.q.trim(),
     desk = coDesk(),
     mine = lbMine(),
-    find = `<input class="inp lb-q" id="lbQ" type="search" placeholder="Search everything in your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
+    find = `<input class="inp lb-q" id="lbQ" type="search" placeholder="Search your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
     make = `<button class="btn sm ember" data-act="lbNew" id="lbNewB">${ic('plus')} New</button>`,
     // with an account the page opens with the box to describe something to Ember AI, which holds the way to New
     ask = ptOn() && !q ? ptAskHtml() : '',
