@@ -122,7 +122,13 @@ function bellItems() {
   // with an account, a Sample client's events are there to look at, never something waiting for the coach:
   // listed, not counted (the device-only mode, where every client is a sample, keeps its count)
   if (coachingOn()) for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
-  BELL.items = bellSort(out, tk);
+  // a kind the coach turned off under Settings, Notifications is left out of the bell as well as push
+  const prefs = pushAcct() ? PU.prefs : null,
+    off = k => !!(prefs && prefs.kinds && prefs.kinds[k] === 'off');
+  BELL.items = bellSort(
+    out.filter(i => !off(bellKind(i.key))),
+    tk,
+  );
   return BELL.items;
 }
 // With an account, Sample clients' items are listed, marked Sample, but never counted: a new coach starts at
@@ -165,7 +171,12 @@ function bellBody() {
     ? `${sec('New', fresh)}${sec(fresh.length ? 'Earlier' : 'The last two weeks', rest)}`
     : `<p class="empty">Nothing yet. Check-ins, new clients, payments and anything that needs a look will show here.</p>`;
 }
-const bellFoot = () => `<p class="tiny muted bell-f">Messages have their own count, under Messages.</p>`;
+const bellFoot = () =>
+  `<p class="tiny muted bell-f">Messages have their own count, under Messages.${pushAcct() ? ` <button class="link" data-act="bellSet">Notification settings</button>` : ''}</p>`;
+A.bellSet = () => {
+  bellClose();
+  A.stOpen({ sec: 'notif' });
+};
 const bellHead = () => (BELL.fresh.size ? `<button class="link" data-act="bellRead">Mark all as read</button>` : '');
 
 /* open: what was new is marked seen at once, so the count clears; it stays under New while the panel is open */

@@ -518,6 +518,7 @@ A.signOut = async () => {
   svDrop(); // nor does what Strava supplied
   LS.keys('ember:fmDraft:').forEach(k => LS.del(k)); // nor a form kept part-way
   try {
+    await pushDropHere(); // this device stops taking the person's notifications
     await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();

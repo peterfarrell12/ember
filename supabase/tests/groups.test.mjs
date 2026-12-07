@@ -76,7 +76,7 @@ try {
     ld = await linkUp(a, d, "Dee"),
     le = await linkUp(a, e, "Eve"),
     lf = await linkUp(c, f, "Fay");
-  let g, other;
+  let g, j, other;
   // a challenge that started a few days ago and counts every habit
   const ch = { ...januaryTemplate(daysAgo(3)), id: "jan" };
 
@@ -86,12 +86,21 @@ try {
       g = await a.gr.groupAdd({
         name: "January reset",
         about: "Four weeks together",
+      });
+      // since December 2026 a journey is a group of its own, started here for the chat's members
+      j = await a.gr.groupAdd({
+        name: "Wild Atlantic Way",
+        kind: "journey",
+        chat_id: g.id,
         challenge: ch,
       });
       other = await c.gr.groupAdd({ name: "Coach C`s group" });
       assert.deepEqual(
-        (await a.gr.groups()).map((x) => x.name),
-        ["January reset"],
+        (await a.gr.groups()).map((x) => [x.name, x.kind, x.chat_id]),
+        [
+          ["January reset", "chat", null],
+          ["Wild Atlantic Way", "journey", g.id],
+        ],
       );
       assert.deepEqual(await b.gr.groups(), [], "a client reads no group rows");
       await b.gr.groupSet(g.id, { name: "Taken over" });
@@ -111,11 +120,30 @@ try {
     },
   );
 
+  await check(
+    "a chat carries no journey, a journey has one, and names only the coach's own chat",
+    async () => {
+      await assert.rejects(a.gr.groupAdd({ name: "Chat with a map", challenge: ch }));
+      await assert.rejects(a.gr.groupAdd({ name: "No route", kind: "journey" }));
+      await assert.rejects(
+        c.gr.groupAdd({ name: "Borrowed", kind: "journey", challenge: ch, chat_id: g.id }),
+        "not another coach's chat",
+      );
+      await assert.rejects(
+        a.gr.groupAdd({ name: "Journey of a journey", kind: "journey", challenge: ch, chat_id: j.id }),
+        "a journey is not a chat",
+      );
+    },
+  );
+
   await check("a coach asks only their own clients", async () => {
     await a.gr.ask(g.id, [lb, ld]);
+    await a.gr.ask(j.id, [lb, ld]);
     await assert.rejects(a.gr.ask(g.id, [lf]), "not someone else`s client");
     await assert.rejects(c.gr.ask(g.id, [lf]), "not into someone else`s group");
     assert.deepEqual((await a.gr.members()).map((m) => m.state).sort(), [
+      "asked",
+      "asked",
       "asked",
       "asked",
     ]);
@@ -127,8 +155,11 @@ try {
     async () => {
       const mine = await b.gr.groupsFor(lb);
       assert.deepEqual(
-        mine.map((x) => [x.name, x.state]),
-        [["January reset", "asked"]],
+        mine.map((x) => [x.name, x.state, x.kind]).sort(),
+        [
+          ["January reset", "asked", "chat"],
+          ["Wild Atlantic Way", "asked", "journey"],
+        ],
       );
       assert.deepEqual(await e.gr.groupsFor(le), [], "E was never asked");
       assert.deepEqual(
@@ -147,7 +178,9 @@ try {
       (x) => x.code === "name",
     );
     await b.gr.answer(g.id, true, "Bee");
-    await d.gr.answer(g.id, true, "Dee", true); // D travels privately
+    await d.gr.answer(g.id, true, "Dee");
+    await b.gr.answer(j.id, true, "Bee");
+    await d.gr.answer(j.id, true, "Dee", true); // D travels privately
     await assert.rejects(
       e.gr.answer(g.id, true, "Eve"),
       (x) => x.code === "not_found",
@@ -155,6 +188,8 @@ try {
     const m = await a.gr.members();
     assert.deepEqual(m.map((x) => [x.state, x.name]).sort(), [
       ["joined", "Bee"],
+      ["joined", "Bee"],
+      ["joined", "Dee"],
       ["joined", "Dee"],
     ]);
   });
@@ -195,6 +230,14 @@ try {
         c.gr.post({ group_id: g.id, body: "Spam" }),
         "another coach cannot post",
       );
+      await assert.rejects(
+        a.gr.post({ group_id: j.id, body: "Into the journey" }),
+        "nothing is posted in a journey",
+      );
+      await assert.rejects(
+        a.gr.say(j.id, { body: "Into the journey" }),
+        (x) => x.code === "kind",
+      );
     },
   );
 
@@ -224,7 +267,7 @@ try {
   await check(
     "the kilometres are the database`s own sum, and days outside the challenge are left alone",
     async () => {
-      const n = await b.gr.publish(g.id, [
+      const n = await b.gr.publish(j.id, [
         { d: daysAgo(2), kept: 31 }, // every habit: 100
         { d: daysAgo(1), kept: 1 }, // food logged: 10
         { d: daysAgo(0), kept: 9, km: 9999 }, // food and a session: 35, whatever km says
@@ -233,7 +276,7 @@ try {
         { d: "nonsense", kept: 1 },
       ]);
       assert.equal(n, 3);
-      const rows = await a.gr.days(g.id, "jan");
+      const rows = await a.gr.days(j.id, "jan");
       assert.deepEqual(
         rows.map((r) => r.km).sort((x, y) => x - y),
         [10, 35, 100],
@@ -243,15 +286,15 @@ try {
         31,
         "every habit kept carries the balloon",
       );
-      await d.gr.publish(g.id, [{ d: daysAgo(0), kept: 2 }]);
-      await assert.rejects(e.gr.publish(g.id, [{ d: daysAgo(0), kept: 15 }]));
+      await d.gr.publish(j.id, [{ d: daysAgo(0), kept: 2 }]);
+      await assert.rejects(e.gr.publish(j.id, [{ d: daysAgo(0), kept: 15 }]));
     },
   );
 
   await check(
     "a member sees others by their chosen name and distance only; private members are counted, not drawn",
     async () => {
-      const v = await b.gr.view(g.id);
+      const v = await b.gr.view(j.id);
       assert.deepEqual(
         v.map,
         [{ name: "Bee", me: true, km: 145, way: 31 }].map((x) => ({
@@ -261,7 +304,7 @@ try {
       );
       assert.equal(v.private, 1);
       assert.equal(v.total, 160, "the group`s own total counts everyone");
-      const dv = await d.gr.view(g.id);
+      const dv = await d.gr.view(j.id);
       assert.deepEqual(dv.map.map((m) => [m.name, m.me, m.km]).sort(), [
         ["Bee", false, 145],
         ["Dee", true, 15],
@@ -282,21 +325,22 @@ try {
     "leaving takes the member`s reactions and days with them",
     async () => {
       await b.gr.answer(g.id, false);
+      await b.gr.answer(j.id, false);
       assert.deepEqual(
-        (await a.gr.days(g.id, "jan")).map((r) => r.link_id),
+        (await a.gr.days(j.id, "jan")).map((r) => r.link_id),
         [ld],
       );
       const sr = await a.gr.seenAndReacts(g.id, [now.id]);
       assert.deepEqual(sr.rx, []);
       assert.deepEqual(
         (await b.gr.groupsFor(lb)).map((x) => x.state),
-        ["declined"],
+        ["declined", "declined"],
       );
-      await assert.rejects(b.gr.view(g.id));
+      await assert.rejects(b.gr.view(j.id));
       await a.gr.ask(g.id, [lb]);
       assert.deepEqual(
         (await b.gr.groupsFor(lb)).map((x) => x.state),
-        ["declined"],
+        ["declined", "declined"],
         "asking again does not overrule a no",
       );
     },
@@ -305,14 +349,14 @@ try {
   await check(
     "a group for everyone reaches each client, new ones included, until they say no",
     async () => {
-      await a.gr.groupSet(g.id, { to_all: true });
+      await a.gr.groupSet(j.id, { to_all: true });
       assert.deepEqual(
-        (await e.gr.groupsFor(le)).map((x) => x.state),
-        ["asked"],
+        (await e.gr.groupsFor(le)).map((x) => [x.kind, x.state]),
+        [["journey", "asked"]],
       );
-      await e.gr.answer(g.id, true, "Evie");
+      await e.gr.answer(j.id, true, "Evie");
       assert.equal(
-        (await e.gr.view(g.id)).map.length,
+        (await e.gr.view(j.id)).map.length,
         1,
         "D is private, B has left: only E is drawn",
       );
@@ -324,14 +368,14 @@ try {
     async () => {
       await d.co.end(ld);
       assert.ok(!(await a.gr.members()).some((m) => m.link_id === ld));
-      assert.deepEqual(await a.gr.days(g.id, "jan"), []);
-      await assert.rejects(d.gr.view(g.id));
+      assert.deepEqual(await a.gr.days(j.id, "jan"), []);
+      await assert.rejects(d.gr.view(j.id));
     },
   );
 
   await check("a closed group counts no more days", async () => {
-    await a.gr.groupSet(g.id, { closed: true });
-    assert.equal(await e.gr.publish(g.id, [{ d: daysAgo(0), kept: 1 }]), 0);
+    await a.gr.groupSet(j.id, { closed: true });
+    assert.equal(await e.gr.publish(j.id, [{ d: daysAgo(0), kept: 1 }]), 0);
   });
 
   await check("deleting a group removes everything in it", async () => {
@@ -341,6 +385,12 @@ try {
       .select("id")
       .eq("group_id", g.id);
     assert.deepEqual(left.data, []);
+    assert.equal(
+      (await a.gr.groups()).find((x) => x.id === j.id).chat_id,
+      null,
+      "the journey stays when its chat goes",
+    );
+    await a.gr.groupDel(j.id);
     assert.deepEqual(await e.gr.groupsFor(le), []);
     await c.gr.groupDel(other.id);
   });

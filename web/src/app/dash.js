@@ -250,3 +250,119 @@ export const LATER = [
   [3, 'In 3 days'],
   [7, 'Next week'],
 ];
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * Ideas for a message to one client, made by rules from what their row is about, where they stand and the
+ * coach's own clock: no Ember AI and no wait. Each idea is a pill's words (`l`) and the message (`t`), which
+ * the coach changes before anything is sent. At most four, the row's own first.
+ * @param {{
+ *   first: string,
+ *   kind?: string,
+ *   why?: string,
+ *   st?: { logged7?: number | null, streak?: number, sess7?: number, plan7?: number } | null,
+ *   lastFood?: string | null,
+ *   late?: number,
+ *   now: Date,
+ * }} o kind is the row's first item's kind (the part of its id before the colon, `w` for a win); lastFood is
+ *   the last day food was logged (YYYY-MM-DD), only where the client shares food; late is how many days a
+ *   check-in is overdue, when it is known
+ * @returns {{ l: string, t: string }[]}
+ */
+export function msgIdeas(o) {
+  const n = o.first || 'there',
+    st = o.st || {},
+    now = o.now,
+    wd = now.getDay(),
+    hr = now.getHours(),
+    out = [];
+  const put = (l, t) => {
+    if (out.length < 4 && !out.some(x => x.l === l)) out.push({ l, t });
+  };
+  // what the row is about comes first
+  if (o.kind === 'late')
+    put(
+      o.late && o.late > 0 ? 'Check-in ' + o.late + ' day' + (o.late === 1 ? '' : 's') + ' late' : 'Check-in not in',
+      `Hi ${n}, your check-in for this week has not come in yet. Send it over when you get a minute and I will go through it.`,
+    );
+  if (o.kind === 'hbm')
+    put(
+      'A habit has slipped',
+      `Hi ${n}, I noticed ${o.why ? o.why.split(':')[0].trim().toLowerCase() : 'one of your habits'} has slipped the last few days. What got in the way? We can make it smaller if it is too much right now.`,
+    );
+  if (o.kind === 'pkg')
+    put(
+      'Catching up',
+      `Hi ${n}, you are a few steps behind on the plan. No stress: pick the one that matters most today and we will take it from there.`,
+    );
+  if (o.kind === 'prog' || o.kind === 'phase')
+    put(
+      'What comes next',
+      `Hi ${n}, we are coming to the end of this block. How has it felt? Tell me what you enjoyed and what you would change, and I will plan the next one around it.`,
+    );
+  if (o.kind === 'no')
+    put(
+      'What did not suit',
+      `Hi ${n}, I saw the plan I sent was not right for you. Tell me what did not suit and I will change it.`,
+    );
+  // where they stand
+  if (o.lastFood) {
+    const gap = Math.round(
+      (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.parse(o.lastFood + 'T00:00:00Z')) / 864e5,
+    );
+    if (gap >= 2) {
+      const since = gap <= 6 ? WEEKDAYS[new Date(o.lastFood + 'T12:00:00Z').getUTCDay()] : gap + ' days';
+      put(
+        gap <= 6 ? 'No food logged since ' + since : 'No food logged in ' + since,
+        `Hi ${n}, I noticed nothing has been logged since ${gap <= 6 ? since : gap + ' days ago'}. No judgement at all: log today's meals when you can and we will pick it up from there.`,
+      );
+    }
+  }
+  if (st.logged7 === 7)
+    put(
+      '7 days of food logged',
+      `Hi ${n}, food logged every day this week. That consistency is what makes the rest work. Well done.`,
+    );
+  else if (st.streak && st.streak >= 7)
+    put(st.streak + '-day streak', `Hi ${n}, ${st.streak} days in a row now. Keep that going, it is adding up.`);
+  if (st.plan7 && st.sess7 != null && st.sess7 >= st.plan7)
+    put('Every session done', `Hi ${n}, every session done this week. Great work. How is the body feeling?`);
+  else if (st.plan7 && st.sess7 != null && wd >= 4)
+    put(
+      st.sess7 + ' of ' + st.plan7 + ' sessions',
+      `Hi ${n}, ${st.sess7} of ${st.plan7} sessions done so far this week. Can you fit ${st.plan7 - st.sess7 === 1 ? 'the last one' : 'one more'} in before the week is out?`,
+    );
+  // the day and the time
+  if (wd === 1) put('Start of the week', `Hi ${n}, new week. What is the one thing you want to get right this week?`);
+  else if (wd === 5 || wd === 6)
+    put(
+      'Before the weekend',
+      `Hi ${n}, weekends are where most plans slip. What is one thing you will keep to this weekend?`,
+    );
+  else if (wd === 0) put('Sunday plan', `Hi ${n}, have a think tonight about the week ahead. What needs planning?`);
+  if (hr >= 18) put('This evening', `Hi ${n}, how did today go?`);
+  else if (hr < 11) put('This morning', `Morning ${n}, what is the plan for today?`);
+  put('Just checking in', `Hi ${n}, just checking in. How has the week been going?`);
+  return out;
+}
+
+/**
+ * What Ember AI sent back as ideas for a message, made safe: three at most, each with a short name and words.
+ * @param {unknown} r
+ * @returns {{ l: string, t: string }[]}
+ */
+export function aiIdeas(r) {
+  const xs =
+    r && typeof r === 'object' && Array.isArray(/** @type {any} */ (r).ideas) ? /** @type {any} */ (r).ideas : [];
+  return xs
+    .filter(x => x && typeof x.text === 'string' && x.text.trim())
+    .map(x => ({
+      l:
+        String(x.label || '')
+          .trim()
+          .slice(0, 40) || 'An idea',
+      t: x.text.trim().slice(0, 600),
+    }))
+    .slice(0, 3);
+}

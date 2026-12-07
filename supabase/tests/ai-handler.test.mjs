@@ -381,7 +381,7 @@ test('lookups stop at the person`s daily number and at the day`s spending ceilin
 
 test('the coach assistant: each task builds from its values, and finding clients is given the question and nothing else', async () => {
   const { handle } = setup();
-  for (const name of ['coach_brief', 'client_brief', 'coach_find']) {
+  for (const name of ['coach_brief', 'client_brief', 'coach_find', 'msg_ideas']) {
     const task = TASKS[name];
     assert.equal(task.feature, 'coach', name + ' goes with the coach feature');
     assert.equal(task.json, true);
@@ -392,7 +392,7 @@ test('the coach assistant: each task builds from its values, and finding clients
     assert.equal((await ask(handle, { task: name, vars })).status, 200);
   }
   // the two that read about clients are told not to guess what is not shared, and not to give medical advice
-  for (const name of ['coach_brief', 'client_brief']) {
+  for (const name of ['coach_brief', 'client_brief', 'msg_ideas']) {
     const prompt = TASKS[name].build(Object.fromEntries(TASKS[name].vars.map(n => [n, 'x'])));
     assert.match(prompt, /chosen not to share/);
     assert.match(prompt, /No medical advice, no diagnosis/);
