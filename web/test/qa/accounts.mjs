@@ -462,6 +462,24 @@ const walk = fs.existsSync(wf)
   : { at: new Date().toISOString(), results: [] };
 walk.results = walk.results.filter(r => !String(r.id).startsWith('acct.')).concat(results);
 fs.writeFileSync(wf, JSON.stringify(walk, null, 1));
+// what the screens found, by rule, so the job's log says it without the download
+const tally = {};
+for (const r of results)
+  for (const f of r.findings || []) {
+    const k = f.sev + ' ' + f.rule;
+    const t = (tally[k] = tally[k] || { n: 0, at: new Set(), eg: [] });
+    t.n++;
+    t.at.add(r.id.slice(5) + '@' + r.w + r.theme[0]);
+    if (t.eg.length < 3 && !t.eg.includes(f.msg)) t.eg.push(f.msg + (f.text ? ' "' + f.text.slice(0, 50) + '"' : ''));
+  }
+console.log('\nFindings on the real accounts, by rule:');
+for (const k of Object.keys(tally).sort())
+  console.log(
+    `  ${k}: ${tally[k].n} on ${tally[k].at.size} views (${[...tally[k].at].slice(0, 5).join(', ')})\n    ${tally[k].eg.join('\n    ')}`,
+  );
+for (const r of results)
+  if ((r.errors || []).length)
+    console.log('  console on', r.id, r.w, r.theme, r.errors.slice(0, 2).join(' | ').slice(0, 300));
 const failed = steps.filter(s => !s.ok).length;
 console.log(
   `\n${steps.length - failed} of ${steps.length} steps passed; ${results.length} screen views added to ${wf}`,
