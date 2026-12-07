@@ -746,3 +746,36 @@ th:has(> .sr) {
 #lbBuild .lb-meta {
   margin-bottom: 8px;
 }
+
+/* ---------- the box for meal plans, recipes, guides and files (08vu-libask.js) ---------- */
+.pt-ask.over {
+  outline: 2px dashed var(--ember);
+  outline-offset: -6px;
+}
+.mp-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0;
+}
+.mp-talkh {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.mp-talkh svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ember);
+  align-self: center;
+}
+.mp-talk .pt-hints {
+  margin: 0;
+}
+.mp-slot.pt-chg {
+  background: var(--gold-soft);
+}
+#laPill {
+  align-self: flex-start;
+}

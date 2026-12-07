@@ -295,10 +295,13 @@ function ktPage() {
         : KT.tab === 'menu'
           ? `<button class="btn sm ember" data-act="ktNew" data-kind="menu" data-days="7">${ic('plus')} New meal plan</button>`
           : `<button class="btn sm ember" data-act="ktNew" data-kind="book">${ic('plus')} New book</button>`;
+  // with an account the shelf opens with the box to describe one to Ember AI (08vu-libask.js); not on Recipe books
+  const ask = ptOn() && !KT.q && KT.tab !== 'book' ? ptAskHtml(KT.tab) : '';
   return `${head(
     mine.length ? ktPlural(mine.length, one) : about,
-    `${mine.length > 6 ? `<input class="inp lb-q" id="ktQ" type="search" placeholder="Search ${title.toLowerCase()}" autocomplete="off" data-on="ktQ" value="${esc(KT.q)}" aria-label="Search ${title.toLowerCase()}">` : ''}${make}`,
+    `${mine.length > 6 ? `<input class="inp lb-q" id="ktQ" type="search" placeholder="Search ${title.toLowerCase()}" autocomplete="off" data-on="ktQ" value="${esc(KT.q)}" aria-label="Search ${title.toLowerCase()}">` : ''}${ask ? '' : make}`,
   )}
+${ask}
     ${tags.length ? `<div class="chips lbx-chips">${tags.map(t => `<button class="chip-b" data-act="ktTagF" data-t="${esc(t)}" aria-pressed="${KT.tag === t}">${esc(t)}</button>`).join('')}</div>` : ''}
     ${KT.tab === 'recipe' && mine.length > 3 ? ktFilters() : ''}
     <div id="ktList">${mine.length ? (list.length ? (KT.tab === 'recipe' ? ktRecipeList(list) : KT.tab === 'menu' ? mpList(list) : lbRowsHtml(list.map(lbRowItem), { kind: false, id: 'ktBooks' })) : '<p class="empty">Nothing matches that.</p>') : empty[KT.tab]}</div>
