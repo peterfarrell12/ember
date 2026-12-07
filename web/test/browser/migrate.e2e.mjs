@@ -118,6 +118,8 @@ try {
     await step(`${w} wide: choose Trainerize and see how to export`, async () => {
       if (w >= 1000) await pg.click('.sb-i[data-tab="clients"]');
       else await pg.click('.tabs [data-tab="clients"]');
+      // on a computer it is under the arrow beside Add a client
+      if (w >= 1000) await pg.click('[data-act="cdAddMenu"]');
       await pg.click('[data-act="mvOpen"]');
       await pg.waitForSelector('[data-act="mvFrom"][data-id="trainerize"]');
       assert.match(await pg.innerText('.sheet'), /never asks for your password/);
@@ -152,6 +154,7 @@ try {
       await pg.click('.sheet .sheet-f [data-act="close"]');
       const all = await pg.evaluate(() => document.body.innerText);
       assert.match(all, /Ciara Doyle/);
+      if (w >= 1000) await pg.click('[data-act="cdAddMenu"]');
       await pg.click('[data-act="mvOpen"]');
       await pg.click('[data-act="mvFrom"][data-id="sheet"]');
       await pg.click('[data-act="mvClients"]');
@@ -169,6 +172,7 @@ try {
       async () => {
         while (await pg.locator('.scrim').count())
           await pg.locator('.scrim .sheet-h [data-act="close"]').last().click();
+        if (w >= 1000) await pg.click('[data-act="cdAddMenu"]');
         await pg.click('[data-act="mvOpen"]');
         await pg.click('[data-act="mvFrom"][data-id="trainerize"]');
         await pg.click('[data-act="mvProgs"]');
@@ -212,6 +216,7 @@ try {
       async () => {
         while (await pg.locator('.scrim').count())
           await pg.locator('.scrim .sheet-h [data-act="close"]').last().click();
+        if (w >= 1000) await pg.click('[data-act="cdAddMenu"]');
         await pg.click('[data-act="mvOpen"]');
         await pg.click('[data-act="mvFrom"][data-id="trainerize"]');
         await pg.click('[data-act="mvTargets"]');

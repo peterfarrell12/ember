@@ -16031,3 +16031,127 @@ button.fn-c:hover {
 .ca-actw:empty {
   display: none;
 }
+
+/* ---------- the clients list on a computer: one row of controls over the table ---------- */
+.pg-h:has(#cdCtl) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pg-a:has(#cdCtl) {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.cd-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cd-hh {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* the rows under it take no room while they have nothing to say */
+#cdBarAt:empty,
+#cdBulkAt:empty {
+  display: none;
+}
+.cd-ctl .inp {
+  width: 240px;
+  height: 38px;
+}
+.cd-ctr {
+  display: contents;
+}
+.cd-ctl .seg {
+  flex: none;
+  padding: 3px;
+}
+.cd-ctl .seg button {
+  height: 32px;
+  padding: 0 12px;
+}
+.cd-dd {
+  gap: 6px;
+  max-width: 200px;
+}
+.cd-dd .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: 0.7;
+}
+.cd-dd.on {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.cd-add {
+  display: inline-flex;
+  flex: none;
+}
+.cd-add > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.cd-add > .cd-addm {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0 10px;
+}
+.cd-addm .ic {
+  width: 14px;
+  height: 14px;
+}
+table.ctab th.cd-ce,
+table.ctab td.cd-ce {
+  width: 44px;
+  padding-left: 0;
+  padding-right: 8px;
+  text-align: right;
+}
+/* the columns button stays at the table's right edge while it scrolls */
+.ctab-w > table > thead > tr > th.cd-ce {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+th.cd-ce .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+/* a menu item that is a choice, with a count */
+.menu-c {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+}
+.menu-c .ic {
+  width: 15px;
+  height: 15px;
+}
+.menu-l {
+  flex: 1;
+  min-width: 0;
+}
+.menu-k {
+  color: var(--muted);
+  font-weight: 500;
+  padding-left: 12px;
+}
+.menu-n {
+  margin: 0;
+  padding: 10px 12px;
+  max-width: 240px;
+}
+.menu {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+table.ctab.heat td.tn {
+  white-space: nowrap;
+}

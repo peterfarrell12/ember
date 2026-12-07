@@ -437,7 +437,7 @@ export const TOUR_LEFT_OUT = {
     'nav.mode': 'The Coach / Me switch waits for the Getting around chapter',
     'nav.library': 'Waits for the Your Library chapter',
     'nav.hbs': 'Waits for the Forms and habits chapter',
-    'nav.coHeat': 'The fortnight across clients waits for The calendar chapter',
+    'nav.coHeat': 'Everyone, day by day across clients waits for The calendar chapter',
     'nav.coAdd': 'Adding a client waits for the Your first real client chapter',
     'nav.cgInvite': 'Inviting a client waits for the Your first real client chapter',
     'nav.cdMany': 'Adding several clients waits for the Your first real client chapter',
