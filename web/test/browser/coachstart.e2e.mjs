@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { TOURS, tourSteps } from '../../src/app/tours.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -229,7 +230,7 @@ try {
       await pg.click('[data-act="csFinish"][data-then="look"]');
       await pg.waitForFunction(() => !document.querySelector('#csRun'));
       await pg.waitForSelector('#tour .tu-card h3');
-      assert.equal(await text(pg, '#tour .tu-card h3'), 'Your desk');
+      assert.equal(await text(pg, '#tour .tu-card h3'), tourSteps(TOURS.coach[0], true)[0].t);
       // what each new client gets, kept on the coach's account
       const co = await pg.evaluate(() => {
         const db = JSON.parse(localStorage.getItem('mockdb') || '{}'),
@@ -275,7 +276,7 @@ try {
     // the first line is the tour: it opens the list of chapters (the tour itself is walked in tour.e2e.mjs)
     await pg.click('#csSetup [data-act="tuOpen"]');
     await pg.waitForSelector('#tuList');
-    assert.equal(await pg.locator('#tuList .tu-chr').count(), 4);
+    assert.equal(await pg.locator('#tuList .tu-chr').count(), TOURS.coach.length);
     await pg.keyboard.press('Escape');
     await pg.click('[data-act="csAsk"]');
     await pg.fill('#csQ', 'How do I invite someone?');
