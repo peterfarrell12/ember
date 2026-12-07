@@ -156,23 +156,40 @@
   }
 
   /* 5. clickable things on top of each other */
+  const visibleBox = el => {
+    const r = el.getBoundingClientRect();
+    let { left, top, right, bottom } = r;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = p.getBoundingClientRect();
+      left = Math.max(left, c.left);
+      top = Math.max(top, c.top);
+      right = Math.min(right, c.right);
+      bottom = Math.min(bottom, c.bottom);
+    }
+    return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  };
   const clickable = shown.filter(e => e.matches('button, a[href], [data-act], input, select, textarea'));
   for (let i = 0; i < clickable.length; i++)
     for (let j = i + 1; j < clickable.length; j++) {
       const a = clickable[i],
         b = clickable[j];
       if (a.contains(b) || b.contains(a)) continue;
-      const ra = a.getBoundingClientRect(),
-        rb = b.getBoundingClientRect();
+      // each as much of it as its scrolling boxes let show: a button scrolled out of a sheet's body is not under the footer
+      const ra = visibleBox(a),
+        rb = visibleBox(b);
       const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left),
         iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
       if (ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height)) {
-        // a fixed button floating over the page is by design; two things in the same flow overlapping are not
-        const fixed = x => {
-          for (let p = x; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return true;
-          return false;
+        // a fixed button floating over the page, or a sheet's sticky footer over what scrolls under it, is by design;
+        // two things in the same flow overlapping are not. So they are compared by the nearest fixed or sticky box
+        // each belongs to (a sheet is fixed, its footer sticky inside it)
+        const layer = x => {
+          for (let p = x; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return p;
+          return null;
         };
-        if (fixed(a) !== fixed(b)) continue;
+        if (layer(a) !== layer(b)) continue;
         add('overlap', 'P1', `Overlaps another button: "${text(b) || sel(b)}"`, a);
       }
     }
