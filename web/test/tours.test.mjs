@@ -15,6 +15,8 @@ import {
   tourKeep,
   tourSteps,
   tourPlace,
+  TOUR_LEFT_OUT,
+  tourUnlit,
 } from '../src/app/tours.js';
 
 const dir = new URL('../src/app/', import.meta.url);
@@ -152,4 +154,59 @@ test('the card sits beside what is lit, on the screen, and never under it where 
   assert.equal(tourPlace({ x: 10, y: 60, w: 370, h: 100 }, pc, ph).side, 'foot');
   assert.equal(tourPlace({ x: 10, y: 600, w: 370, h: 100 }, pc, ph).side, 'top');
   assert.equal(tourPlace({ x: 10, y: 100, w: 370, h: 740 }, pc, ph).side, 'foot');
+});
+
+/* every way round the app, read from the screens that draw it. A way round is named by its data-tour name, else
+   nav. and its tab, else nav. and its action (see TOUR_LEFT_OUT in tours.js) */
+const fnBody = name => {
+  const at = src.search(new RegExp(`(?:function ${name}\\(|const ${name} = )`));
+  assert.ok(at >= 0, `the tour's coverage test could not find ${name}: tell it where that screen is drawn now`);
+  const end = src.indexOf('\n}', at),
+    arrow = src.indexOf('\nA.', at);
+  return src.slice(at, src.startsWith('const', at) && arrow > 0 ? arrow : end);
+};
+const attr = (tag, a) => (m => (m && !m[1].includes('${') ? m[1] : ''))(tag.match(new RegExp(`${a}="([^"]*)"`)));
+function placesIn(text) {
+  const out = [];
+  for (const m of text.matchAll(/\b(?:item|tab)\('(\w+)'/g)) out.push('nav.' + m[1]);
+  for (const m of text.matchAll(/\btool\('(\w+)'([^\n]*)/g)) {
+    const named = m[2].match(/'([a-z]+\.[\w.]+)'/);
+    out.push(named ? named[1] : 'nav.' + m[1]);
+  }
+  for (const m of text.matchAll(/\btile\('(\w+)', '[^']*', '[^']*'(?:, '([^']*)')?/g)) {
+    const a = m[2] || '';
+    out.push(attr(a, 'data-tour') || 'nav.' + (attr(a, 'data-tab') || m[1]));
+  }
+  for (const m of text.matchAll(/<button\b[^>]*>/g)) {
+    const tag = m[0],
+      act = attr(tag, 'data-act');
+    if (!act || !/class="(?:sb-i|sb-find|sb-mode|sb-log|tab|fab|dh-sc)\b/.test(tag)) continue;
+    if (act === 'tab' && !attr(tag, 'data-tab')) continue; // the function that draws an entry, not an entry
+    out.push(attr(tag, 'data-tour') || 'nav.' + (attr(tag, 'data-tab') || act));
+  }
+  return [...new Set(out)];
+}
+const PLACES = {
+  coach: ['coSidebar', 'coTabs', 'dhPhone', 'modeSideHtml'].flatMap(f => placesIn(fnBody(f))),
+  me: ['meSidebar', 'meTabs'].flatMap(f => placesIn(fnBody(f))),
+};
+
+test('every way round the app is in the tour, or left out with a reason', () => {
+  for (const side of ['coach', 'me']) {
+    const places = [...new Set(PLACES[side])];
+    assert.ok(places.length > 8, side + ': the coverage test found too few ways round to be reading the screens');
+    const left = TOUR_LEFT_OUT[side],
+      unlit = tourUnlit(side, places);
+    assert.deepEqual(
+      unlit.filter(p => !left[p]),
+      [],
+      `${side}: a side bar entry, tab or Home shortcut that no chapter shows. Add a step that lights it, or list it in TOUR_LEFT_OUT (tours.js) with the reason`,
+    );
+    assert.deepEqual(
+      Object.keys(left).filter(p => !unlit.includes(p)),
+      [],
+      `${side}: TOUR_LEFT_OUT lists a way round that a chapter now shows, or that no screen has any more`,
+    );
+    for (const p in left) assert.ok(left[p].length >= 12, `${side}: say why ${p} is left out`);
+  }
 });

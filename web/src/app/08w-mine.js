@@ -250,13 +250,13 @@ matchMedia(CO_WIDE).addEventListener('change', () => {
 });
 function meSidebar() {
   const item = (tab, icon, label, on) =>
-      `<button class="sb-i" data-act="tab" data-tab="${tab}" ${on === undefined ? (S.tab === tab ? 'aria-current="page"' : '') : on ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
+      `<button class="sb-i" data-act="tab" data-tab="${tab}" data-tour="nav.${tab}" ${on === undefined ? (S.tab === tab ? 'aria-current="page"' : '') : on ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
     tool = (act, icon, label, n) =>
       `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n hot">${n}</b>` : ''}</button>`,
     ins = S.tab === 'progress' && S.pv === 'ins',
     hab = S.tab === 'progress' && S.pv === 'hab';
   return `${modeSideHtml()}<button class="btn ember sb-log" data-act="add" data-tour="today.add">${ic('plus')} Log food</button>
-    <button class="sb-find" data-act="cmdk">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
+    <button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
     <div class="sb-g">Your diary</div>
     ${item('today', 'home', 'Today')}
     ${item('train', 'dumbbell', 'Train')}

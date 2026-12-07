@@ -475,7 +475,7 @@ const modeSegHtml = () => {
 };
 const modeSideHtml = () =>
   amCoach()
-    ? `<button class="sb-mode" data-act="modeToggle" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
+    ? `<button class="sb-mode" data-act="modeToggle" data-tour="nav.mode" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
     : '';
 A.modeToggle = () => {
   // a coach who agreed only to the coach terms is asked about their own health information before their diary
@@ -569,7 +569,7 @@ function renderChrome() {
   if (sw && co) $('#brandTag').classList.add('hide'); // the switch already says Coach
   bellChip();
   const tab = (t, i, l) =>
-    `<button class="tab" data-act="tab" data-tab="${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
+    `<button class="tab" data-act="tab" data-tab="${t}" data-tour="nav.${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
   $('nav.tabs').innerHTML = wide
     ? coSidebar()
     : mine
@@ -581,21 +581,35 @@ function renderChrome() {
           tab('gpeople', 'users', 'People') +
           `<button class="tab" data-act="modeBack">${ic('swap')}My view</button>`
         : co
-          ? (guided() ? tab('clients', 'home', 'Home') : tab('clients', 'users', 'Clients')) +
-            `<button class="tab" data-act="tab" data-tab="library" ${lbIsTab(S.tab) ? 'aria-current="page"' : ''}>${ic('book')}Library</button>` +
-            `<button class="fab" data-act="coAdd" aria-label="Add a client">${ic('plus')}</button>` +
-            // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
-            (guided()
-              ? `<button class="tab" data-act="tab" data-tab="msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>`
-              : tab('feed', 'pulse', 'Feed')) +
-            `<button class="tab" data-act="modeToggle">${ic('swap')}My view</button>`
-          : tab('today', 'home', 'Today') +
-            tab('train', 'dumbbell', 'Train') +
-            `<button class="fab" data-act="add" data-tour="today.add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
-            // with an account: Nutrition has a tab and Quests opens from the flame in the header (08wn-nav.js)
-            (navNew()
-              ? tab('nutrition', 'fork', 'Nutrition') + tab('progress', 'chart', 'Progress')
-              : tab('progress', 'chart', 'Progress') + tab('quests', 'trophy', 'Quests'));
+          ? coTabs(tab)
+          : meTabs(tab);
+}
+/* the phone's tab bars. Each entry is either lit by a step of the guided tour or listed in TOUR_LEFT_OUT
+   (tours.js) with the reason, and web/test/tours.test.mjs reads these two functions to check it */
+/** @param {(t: string, i: string, l: string) => string} tab */
+function coTabs(tab) {
+  return (
+    (guided() ? tab('clients', 'home', 'Home') : tab('clients', 'users', 'Clients')) +
+    `<button class="tab" data-act="tab" data-tab="library" data-tour="nav.library" ${lbIsTab(S.tab) ? 'aria-current="page"' : ''}>${ic('book')}Library</button>` +
+    `<button class="fab" data-act="coAdd" data-tour="nav.coAdd" aria-label="Add a client">${ic('plus')}</button>` +
+    // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
+    (guided()
+      ? `<button class="tab" data-act="tab" data-tab="msgs" data-tour="nav.msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>`
+      : tab('feed', 'pulse', 'Feed')) +
+    `<button class="tab" data-act="modeToggle" data-tour="nav.mode">${ic('swap')}My view</button>`
+  );
+}
+/** @param {(t: string, i: string, l: string) => string} tab */
+function meTabs(tab) {
+  return (
+    tab('today', 'home', 'Today') +
+    tab('train', 'dumbbell', 'Train') +
+    `<button class="fab" data-act="add" data-tour="today.add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
+    // with an account: Nutrition has a tab and Quests opens from the flame in the header (08wn-nav.js)
+    (navNew()
+      ? tab('nutrition', 'fork', 'Nutrition') + tab('progress', 'chart', 'Progress')
+      : tab('progress', 'chart', 'Progress') + tab('quests', 'trophy', 'Quests'))
+  );
 }
 function viewCoach() {
   if (coDesk()) return coDeskView();
