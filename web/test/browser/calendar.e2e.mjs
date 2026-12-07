@@ -204,7 +204,8 @@ try {
     // what was set on its own days, so the test must not depend on which weekday it runs on
     const weekOf = k => plus(k, -((new Date(k + 'T12:00:00').getDay() + 6) % 7)),
       count = () => pg.locator('.cal-wd .cal-it.co').count();
-    await pg.click('[data-act="calWk"][data-n="0"]');
+    // Today only shows while another week is on screen
+    if (await pg.locator('[data-act="calWk"][data-n="0"]').count()) await pg.click('[data-act="calWk"][data-n="0"]');
     if (weekOf(k2) !== weekOf(today())) await pg.click('[data-act="calWk"][data-n="1"]');
     assert.ok((await count()) >= 4, 'the week holds what was added');
     await pg.click('[data-act="calWk"][data-n="1"]');
