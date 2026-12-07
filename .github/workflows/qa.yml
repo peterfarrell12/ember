@@ -1,0 +1,40 @@
+name: QA
+# Started by hand from the Actions tab (or `gh api` with workflow_dispatch) on any branch. Runs the QA agent's
+# checks (web/test/qa) and keeps every picture and report.html as the "qa-report" download. The agent then
+# reviews the pictures; see .claude/agents/qa.md.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'changed (what this branch changed against Cabbage) or full (every coach screen and button)'
+        default: changed
+        type: choice
+        options: [changed, full]
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: web
+        run: |
+          npm ci
+          npm install --no-save playwright
+      - name: Run QA
+        working-directory: web
+        run: |
+          git fetch origin claude/sharp-babbage-2x2bk6
+          if [ "${{ inputs.scope }}" = "full" ]; then npm run qa -- --full; else npm run qa; fi
+      - name: Keep the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-report
+          path: web/qa-out/
+          retention-days: 14

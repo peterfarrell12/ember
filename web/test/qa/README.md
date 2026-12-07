@@ -1,0 +1,25 @@
+# QA
+
+The QA agent's checks. The agent itself is `.claude/agents/qa.md`: ask Claude Code to "run QA on this branch"
+after a feature, or "run full QA on the coach side". It runs these scripts, looks at every picture, and writes a
+prioritised report with screenshots (`qa-out/report.html`).
+
+```bash
+npm run qa              # what this branch changed against Cabbage, at 390 and 1440, light and dark
+npm run qa:full         # every coach screen at 320, 390, 1280 and 1440, light and dark, and every button (about an hour)
+npm run qa -- --screens dash,clients --no-buttons --no-e2e
+```
+
+The full sweep also runs on GitHub: Actions, "QA", Run workflow, then download `qa-report`.
+
+| File | What it is |
+| --- | --- |
+| `screens.mjs` | Every coach screen, how to reach it and which files draw it. Add a line for a new screen. |
+| `flows/coach.mjs` | Coach workflows the browser tests do not cover. Add one for a new job a coach does. |
+| `lint.js` | The layout checks, run inside the page. |
+| `walk.mjs`, `buttons.mjs`, `flows.mjs`, `e2e.mjs` | The four kinds of check. |
+| `changed.mjs` | What a branch touches, and whether a product tour points at it. |
+| `report.mjs` | The report, from the results and the agent's `agent.json`. |
+
+Everything runs on the sample clients in device-only mode; screens that need a real account are listed as not
+reached. Nothing here changes the app.

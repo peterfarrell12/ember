@@ -71,7 +71,11 @@ npm run test:dash    # the coach's dashboard: the day in a line, one row a perso
 npm run test:tour    # the guided tour: every chapter walked on a computer and a phone, each step lighting something really there
 npm run test:unit    # the modules on their own, in Node
 npm run check        # format, lint, types and unit tests in one go: what CI runs first. Run it before every commit
+npm run qa           # the QA agent's checks on what this branch changed: screens at 390 and 1440 in light and dark, every button, the coach workflows, the browser tests, a report with pictures
+npm run qa:full      # the same for every coach screen at 320, 390, 1280 and 1440 (about an hour; also the "QA" GitHub workflow)
 ```
+
+After a feature is built, run the QA agent (`.claude/agents/qa.md`, "run QA on this branch"): it checks that the workflows work, then the look at every width and theme, says whether a product tour needs updating, and writes a prioritised report with screenshots. A new coach screen gets a line in `web/test/qa/screens.mjs`.
 
 The phone apps are the web build inside a Capacitor shell (`web/android`, `web/ios`, app id `ie.ember.app`). `npm run native:sync` in `web/` rebuilds and copies the web app in; `web/src/app/native.js` holds what differs inside the app. The "Android test build" workflow produces an installable debug app. iPhone builds need a Mac with Xcode, or Xcode Cloud, which archives on every push (`web/ios/App/ci_scripts/ci_post_clone.sh`). Xcode Cloud will not resolve Swift packages itself, so `Package.resolved` is kept in the repository by hand: one entry, `capacitor-swift-pm` at the version `CapApp-SPM/Package.swift` names and the commit its tag points at. When Capacitor is upgraded, update both together (`web/test/ios-packages.test.mjs` fails until they match).
 

@@ -22,3 +22,5 @@ supabase/.temp
 web/dist-local/
 web/dist-pkg/
 web/dist-mp/
+# QA runs (npm run qa)
+web/qa-out/
