@@ -2,7 +2,7 @@
 // Push notifications (owner's approval, 7 December 2026, plan 3 of "Coach walkthrough, 7 Dec: the plans"):
 // which kinds there are, what each person can choose for them, where a tap goes, and how this device is
 // registered. The screens are in 08vn-push.js; what is sent, to whom and when is decided in the database
-// (supabase/migrations/20261219150000_push.sql) and sent by the `push` server function.
+// (supabase/migrations/20261222100000_push.sql) and sent by the `push` server function.
 //
 // What a notification says is a first name and the kind of thing, never a figure, a food, a weight or a
 // message's words unless the person turns previews on. Nothing about a cycle, ever.

@@ -19,7 +19,7 @@ import {
 } from '../src/app/push.js';
 
 const migration = fs.readFileSync(
-  new URL('../../supabase/migrations/20261219150000_push.sql', import.meta.url),
+  new URL('../../supabase/migrations/20261222100000_push.sql', import.meta.url),
   'utf8',
 );
 
