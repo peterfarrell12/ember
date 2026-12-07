@@ -15,6 +15,7 @@ const KNOWN = [
   'modeMenu',
   'photo',
   'progAI', // 08vt-progtalk.js wraps it: the conversation with an account, the older form otherwise
+  'rsAgain', // 08vu-libask.js wraps it: a recipe Ember AI is writing is written again, a link is read again
   'saveExercise',
   'saveWeight',
   'tab',

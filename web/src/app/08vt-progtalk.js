@@ -318,26 +318,80 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- the box on the Library ---------- */
+/* What the box says for each shelf it opens: Everything (''), Programmes, Workouts, and since Plan 12 (7 December
+   2026) Recipes, Meal plans and Guides and files (08vu-libask.js does those). */
+const PT_BOX = {
+  '': {
+    h: 'Make something with Ember AI',
+    p: 'A programme, a workout, a meal plan, a recipe or a guide, in your own words. ',
+    eg: ['4 days, upper and lower, full gym', 'A week of meals at 2,000 kcal, high protein', 'A guide on eating out'],
+    ph: 'A 4-day upper and lower programme, a week of meals at 2,000 kcal, or a guide on eating out',
+  },
+  prog: {
+    h: 'Describe a programme',
+    p: '',
+    eg: ['4 days, upper and lower, full gym', '3 days at home with dumbbells'],
+    ph: 'A 4-day upper and lower programme for a beginner, dumbbells and a bench, about 45 minutes',
+  },
+  wo: {
+    h: 'Describe a workout',
+    p: '',
+    eg: ['A 30 minute session with dumbbells', 'A bodyweight circuit for a hotel room'],
+    ph: 'A 40 minute lower body session, dumbbells only',
+  },
+  recipe: {
+    h: 'Describe a recipe',
+    p: 'Ember AI writes it, and every figure is worked out from Ember’s food data. ',
+    eg: ['High protein overnight oats', 'A chicken curry for four, with rice'],
+    ph: 'A high protein chicken curry for four, mild, with rice on the side',
+  },
+  menu: {
+    h: 'Describe a meal plan',
+    p: 'Ember AI lays out a week from your own recipes, each with its own figures. ',
+    eg: ['A week at 2,000 kcal, high protein', 'A week at 1,800 kcal, quick breakfasts'],
+    ph: 'A week at 2,000 kcal, high protein, no fish, the same lunch Monday to Thursday',
+  },
+  guide: {
+    h: 'Describe a guide',
+    p: '',
+    eg: ['A guide on eating out', 'How to track a takeaway'],
+    ph: 'A guide on eating out without losing the week: what to order, drinks, and getting back on track',
+  },
+};
+/* the ways to start by hand under the box, for each shelf */
+function ptHand(kind) {
+  const l = (act, t, data = '') => `<button class="link" data-act="${act}" ${data}>${t}</button>`;
+  if (kind === 'wo') return l('lbNewWo', 'Blank workout');
+  if (kind === 'recipe')
+    return (
+      l('ktNew', 'Blank recipe', 'data-kind="recipe"') + l('ktLink', 'From a link') + l('ktMine', 'From your own book')
+    );
+  if (kind === 'menu')
+    return (
+      l('ktNew', 'Blank meal plan', 'data-kind="menu" data-days="7"') +
+      l('ktNew', 'A day of eating', 'data-kind="menu" data-days="1"')
+    );
+  if (kind === 'guide')
+    return (
+      l('libNew', 'Blank guide', 'data-kind="guide"') +
+      l('libNew', 'A checklist', 'data-kind="list"') +
+      l('libNew', 'A link', 'data-kind="link"')
+    );
+  return `${l('lbNewProg', 'Blank programme')}${l('pbOpen', 'Lay out by body part')}${l('lbKind', "Ember's starters", 'data-k="starters"')}${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB">Everything else</button>`}`;
+}
 function ptAskHtml(kind = '') {
-  const what = kind === 'wo' ? 'workout' : kind === 'prog' ? 'programme' : '',
-    eg =
+  const c = PT_BOX[kind] || PT_BOX[''],
+    // a file goes to the reader that says what is in it (08vu-libask.js); a programme shelf keeps its own reader
+    up =
       kind === 'wo'
-        ? ['A 30 minute session with dumbbells', 'A bodyweight circuit for a hotel room']
-        : ['4 days, upper and lower, full gym', '3 days at home with dumbbells'].concat(
-            kind ? [] : ['A 30 minute hotel room workout'],
-          ),
-    ph =
-      kind === 'wo'
-        ? 'A 40 minute lower body session, dumbbells only'
-        : 'A 4-day upper and lower programme for a beginner, dumbbells and a bench, about 45 minutes';
-  return `<section class="card pt-ask" id="ptAsk" data-tour="lib.ask"><h2>${ic('spark')}${what ? `Describe a ${what}` : 'Make something with Ember AI'}</h2><p class="small muted">${what ? '' : 'A programme or a workout, in your own words. '}Ember AI drafts it, you change it by talking or by hand, and nothing reaches a client until you assign it.</p>
-    <div class="pt-box big"><textarea class="inp" id="ptAskT" rows="2" placeholder="${ph}" data-on="ptAskIn" aria-label="Describe what you want" autocomplete="off" maxlength="${TALK_ASK_MAX}">${esc(PTA.t)}</textarea>${ptMic('#ptAskT')}<button class="icon-btn solid pt-go" data-act="ptAsk" data-kind="${kind}" aria-label="Draft it with Ember AI">${ic('send')}</button></div>
-    <div class="chips pt-hints">${eg.map(s => `<button class="chip-b" data-act="ptEg" data-t="${esc(s)}">${esc(s)}</button>`).join('')}${kind === 'wo' ? '' : `<button class="chip-b" data-act="mvProgs">${ic('upload')}From a PDF or photos</button>`}</div>
-    <p class="small muted pt-hand">Or start by hand: ${
-      kind === 'wo'
-        ? `<button class="link" data-act="lbNewWo">Blank workout</button>`
-        : `<button class="link" data-act="lbNewProg">Blank programme</button><button class="link" data-act="pbOpen">Lay out by body part</button><button class="link" data-act="lbKind" data-k="starters">Ember's starters</button>${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB">Everything else</button>`}`
-    }</p></section>`;
+        ? ''
+        : kind === 'prog'
+          ? `<button class="chip-b" data-act="mvProgs">${ic('upload')}From a PDF or photos</button>`
+          : `<button class="chip-b" data-act="laUpload" id="laUpB">${ic('upload')}Upload a file</button>`;
+  return `<section class="card pt-ask" id="ptAsk" data-tour="lib.ask" data-kind="${kind}"><h2>${ic('spark')}${c.h}</h2><p class="small muted">${c.p}Ember AI drafts it, you change it, and nothing reaches a client until you assign it.</p>
+    <div class="pt-box big"><textarea class="inp" id="ptAskT" rows="2" placeholder="${c.ph}" data-on="ptAskIn" aria-label="Describe what you want" autocomplete="off" maxlength="${TALK_ASK_MAX}">${esc(PTA.t)}</textarea>${ptMic('#ptAskT')}<button class="icon-btn solid pt-go" data-act="ptAsk" data-kind="${kind}" aria-label="Draft it with Ember AI">${ic('send')}</button></div>
+    <div class="chips pt-hints">${c.eg.map(s => `<button class="chip-b" data-act="ptEg" data-t="${esc(s)}">${esc(s)}</button>`).join('')}${up}</div>
+    <p class="small muted pt-hand">Or start by hand: ${ptHand(kind)}</p></section>`;
 }
 I.ptAskIn = el => (PTA.t = el.value);
 A.ptEg = ({ t }) => {
@@ -356,7 +410,9 @@ A.ptAsk = ({ kind, cid } = {}) => {
   }
   if (!ptOn()) return toast('Ember AI is not available in this view.');
   if (AI.dict) AI.dict.stop().catch(() => {});
-  const k = kind === 'wo' || kind === 'prog' ? kind : talkKind(text);
+  const k = kind && PT_BOX[kind] ? kind : cid ? 'prog' : askKind(text);
+  // a meal plan, a recipe, a guide or a habit goes to its own editor (08vu-libask.js)
+  if (k !== 'wo' && k !== 'prog') return laGo(k, text);
   PTA.t = '';
   closeAll();
   const ed =
