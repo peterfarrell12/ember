@@ -21,6 +21,8 @@ struct RootView: View {
                 HabitsView()
             } else if EmberWatchSample.shot == "weigh" {
                 WeighView(start: store.today?.kg ?? 0)
+            } else if EmberWatchSample.shot == "face" || EmberWatchSample.shot == "stack" {
+                GlanceGallery(stack: EmberWatchSample.shot == "stack")
             } else {
                 main
             }
@@ -353,6 +355,18 @@ struct NowView: View {
         }
         .onAppear { load() }
         .onChange(of: key) { load() }
+        .onChange(of: w) { hold() }
+        .onChange(of: r) { hold() }
+        .onDisappear { store.hand = nil }
+    }
+
+    /// The Action button ticks what is on this screen: the store is told the figures as they stand.
+    private func hold() {
+        guard let s = store.session, let at = at else {
+            store.hand = nil
+            return
+        }
+        store.hand = (s.start, at.i, at.j, w, r)
     }
 
     private func nextLine(_ s: WSession) -> String {
@@ -369,6 +383,7 @@ struct NowView: View {
         w = it.sets[at.j].w > 0 ? it.sets[at.j].w : before
         r = it.sets[at.j].r > 0 ? it.sets[at.j].r : Double(it.hi)
         if field == nil { field = it.wt ? .weight : .count }
+        hold()
     }
 
     @ViewBuilder
@@ -627,3 +642,59 @@ struct SummaryView: View {
         }
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// For pictures in the simulator only: the complications laid out in the app, each drawn by the very view
+/// the watch face uses, from the glance the app has just written. It is not a watch face, and says so.
+struct GlanceGallery: View {
+    @EnvironmentObject private var store: WatchStore
+    let stack: Bool
+
+    private func small<V: View>(_ title: String, _ view: V) -> some View {
+        VStack(spacing: 2) {
+            view.frame(width: 46, height: 46)
+            Text(title).font(.system(size: 9)).foregroundStyle(Look.sub)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func wide<V: View>(_ view: V) -> some View {
+        view
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(Look.chip, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    var body: some View {
+        // read after the store has saved, which is when the complications are told too
+        let _ = store.day
+        let _ = store.session
+        let g = WGlanceBox.read()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(stack ? "Sample: in the Smart Stack" : "Sample: complications")
+                    .font(.caption2).foregroundStyle(Look.sub)
+                if stack {
+                    wide(TrainingGlance(g: g, family: .rectangular))
+                    wide(FastGlance(g: g, family: .rectangular))
+                    wide(DayGlance(g: g, family: .rectangular))
+                } else {
+                    HStack(spacing: 2) {
+                        small("Calories", DayGlance(g: g, family: .circular))
+                        small("Streak", StreakGlance(g: g, family: .circular))
+                        small("Water", WaterGlance(g: g, family: .circular))
+                    }
+                    HStack(spacing: 2) {
+                        small("Fasting", FastGlance(g: g, family: .circular))
+                        small("Training", TrainingGlance(g: g, family: .circular))
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                    DayGlance(g: g, family: .inline).font(.caption2)
+                    TrainingGlance(g: g, family: .inline).font(.caption2)
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+}
+#endif

@@ -4,7 +4,7 @@ import Foundation
 /// web/src/app/watch.js (watchPayload); the two must agree, and `version` goes up with `WATCH_V` there
 /// (web/test/watch.test.mjs fails when a field the app sends is missing here).
 enum EmberWatch {
-    static let version = 2
+    static let version = 3
 }
 
 /// One set: a weight in kilos and a count (reps, or seconds for a hold), each 0 when nothing was entered.
@@ -86,9 +86,14 @@ struct WFast: Codable, Hashable {
 }
 
 /// The day's quick logging: water in millilitres against its target, the habits, the fast and the last
-/// weigh-in. `ack` and `ackAt` say how far the phone has got with what was logged here.
+/// weigh-in. For the watch face it also has calories eaten against the day's budget and the streak (`kept`
+/// once today is logged). `ack` and `ackAt` say how far the phone has got with what was logged here.
 struct WDay: Codable, Hashable {
     var d: String
+    var eaten: Int
+    var target: Int
+    var streak: Int
+    var kept: Bool
     var water: Int
     var waterT: Int
     var step: Int

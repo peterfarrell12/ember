@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 import HealthKit
 
@@ -46,6 +47,8 @@ final class WorkoutRunner: NSObject, ObservableObject, HKWorkoutSessionDelegate,
             let from = Date()
             s.startActivity(with: from)
             try await b.beginCollection(at: from)
+            // on a watch with an Action button, the next press ticks the set in hand, however the session began
+            _ = try? await EmberStartSessionIntent().donate(result: .result(actionButtonIntent: EmberTickSetIntent()))
         } catch {
             session?.end()
             session = nil

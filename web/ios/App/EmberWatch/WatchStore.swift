@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import WatchKit
+import WidgetKit
 
 /// Everything the watch app knows, and everything a tap does.
 ///
@@ -23,6 +24,10 @@ final class WatchStore: ObservableObject {
 
     /// The day's quick logging as the phone last said it, with what was logged here since laid over it.
     @Published var day: WDay?
+
+    /// The set on the screen with the weight and count as the crown has left them, so that the Action
+    /// button ticks what a tap on Done would.
+    var hand: (start: Double, i: Int, j: Int, w: Double, r: Double)?
 
     private var pending: [[String: Any]] = []
     /// What was logged here outside a session and the phone has not yet said it has.
@@ -218,6 +223,63 @@ final class WatchStore: ObservableObject {
         save()
     }
 
+    // MARK: the Action button
+
+    /// The Action button, pressed while a session is under way: it ends a rest that is counting down,
+    /// and otherwise ticks the set in hand, as a tap on Done would. It never unticks anything.
+    func press() {
+        guard let s = session else { return }
+        if let t = s.timer, t.endDate > Date() { return skipRest() }
+        let i = focus.flatMap { s.items.indices.contains($0) && !s.items[$0].finished ? $0 : nil } ?? s.current
+        guard let i, let j = s.items[i].sets.firstIndex(where: { !$0.done }) else { return }
+        let it = s.items[i]
+        if let h = hand, h.start == s.start, h.i == i, h.j == j {
+            tick(i, j, w: it.wt ? h.w : 0, r: h.r)
+        } else {
+            // the set screen is not up: the figures it would open with
+            let before = j > 0 ? it.sets[j - 1].w : 0
+            let w = it.sets[j].w > 0 ? it.sets[j].w : before
+            tick(i, j, w: it.wt ? w : 0, r: it.sets[j].r > 0 ? it.sets[j].r : Double(it.hi))
+        }
+    }
+
+    // MARK: the watch face
+
+    /// What the complications show, from what the app knows now.
+    private func glance() -> WGlance {
+        var g = WGlance()
+        guard on, !stale else { return g }
+        g.on = true
+        if let d = today {
+            g.d = d.d
+            g.eaten = d.eaten
+            g.target = d.target
+            g.streak = d.streak
+            g.kept = d.kept
+            g.water = d.water
+            g.waterT = d.waterT
+            g.fastOn = d.fast.on
+            g.fastStart = d.fast.start
+            g.fastGoal = d.fast.goal
+        }
+        if let s = session {
+            g.live = true
+            g.name = s.name
+            g.done = s.setsDone
+            g.all = s.items.reduce(0) { $0 + $1.sets.count }
+            if let i = s.current {
+                g.ex = s.items[i].n
+                g.set = s.items[i].doneCount + 1
+                g.sets = s.items[i].sets.count
+            }
+            if let t = s.timer, t.endDate > Date() { g.restEnd = t.end }
+        } else if let p = plan {
+            g.plan = p.name
+            g.planCount = p.items.count
+        }
+        return g
+    }
+
     // MARK: the day's quick logging
 
     /// The day as it stands on the watch's own date. After midnight, before the phone has said anything
@@ -227,6 +289,8 @@ final class WatchStore: ObservableObject {
         let key = WFormat.dayKey()
         if d.d != key {
             d.d = key
+            d.eaten = 0
+            d.kept = false
             d.water = 0
             d.habits = []
             for e in quick { lay(e, on: &d) }
@@ -426,5 +490,7 @@ final class WatchStore: ObservableObject {
         if let data = try? JSONSerialization.data(withJSONObject: pending) {
             box.set(data, forKey: "pending")
         }
+        // the watch face follows: drawn again only when what it shows has changed
+        if WGlanceBox.write(glance()) { WidgetCenter.shared.reloadAllTimelines() }
     }
 }

@@ -5,7 +5,8 @@
    and in the device-only tests none of it runs.
 
    The watch is given today's session, the one under way and the day's quick logging (water, the habits that
-   can be ticked, the fast, the last weigh-in: wtDay), nothing else. A session run for a client is the
+   can be ticked, the fast, the last weigh-in, and for its face calories against the budget and the streak:
+   wtDay), nothing else. A session run for a client is the
    coach's screen and is not sent. Nothing here reads Strava or WHOOP, and nothing goes to Ember AI. */
 const wtHere = () => watchOn() && !DEMO && !LENS && S.ready && P && P.onboarded && guided();
 
@@ -37,12 +38,20 @@ function wtDay() {
     m = wtMem(),
     f = P.fast || {},
     lw = P.wts.length ? P.wts[P.wts.length - 1] : null;
-  let rows = [];
+  let rows = [],
+    st = { count: 0, todayDone: false };
   try {
     rows = wgTodo(tk).rows.filter(r => r.id && r.k !== 'open');
   } catch (e) {}
+  try {
+    st = streak();
+  } catch (e) {}
   return {
     d: tk,
+    eaten: totals(d).k,
+    target: budget(d), // the figure Today shows: exercise raises it only where a coach has set that
+    streak: st.count,
+    kept: !!st.todayDone,
     water: d.w,
     waterT: P.t.w,
     habits: rows,

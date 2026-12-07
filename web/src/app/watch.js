@@ -15,8 +15,10 @@
 // The rules, in one place:
 //  - the watch is given today's session, the one under way, and what it needs for the day's quick logging
 //    (round 2): water against its target, the habits that can be ticked, whether a fast is running and the
-//    last weigh-in to start the dial from. Nothing else: no food, no client of a coach's, nothing from
-//    Strava or WHOOP, nothing about a cycle. A session a coach runs for a client is not sent.
+//    last weigh-in to start the dial from. For the watch face (round 3) it is also given two figures the
+//    phone's own widgets show: calories eaten against Today's budget (the same `target`, which exercise does
+//    not raise) and the streak. Nothing else: no food by name, no client of a coach's, nothing from Strava or
+//    WHOOP, nothing about a cycle. A session a coach runs for a client is not sent.
 //  - what is logged on the wrist is written by the phone exactly as a tap on a widget is (wgApply), on the
 //    day the watch says, and a weigh-in as the weigh-in sheet writes it.
 //  - a suggested weight stays a suggestion: `tip` says why, in the words the phone uses.
@@ -26,7 +28,7 @@
 import { isNative, nativePlatform } from './native.js';
 
 /** Goes up when the shape changes; the Swift side (WatchModels.swift) reads it and asks for Ember to be updated if it does not know it. */
-export const WATCH_V = 2;
+export const WATCH_V = 3;
 /** The most the watch is given, so a slip in a programme cannot make a message too big to send. */
 export const WATCH_MAX = { items: 30, sets: 12, habits: 12 };
 /** One tap on the watch adds a glass. */
@@ -73,14 +75,19 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The day's quick logging as the watch shows it: water, the habits that can be ticked there, the fast and
- * the last weigh-in. `ack` and `ackAt` say how far the phone has got with what the watch logged.
- * @param {any} d { d, water, waterT, habits: [{ id, t, k, done, v, of, step, u }], fast: { on, start, goal }, kg, ack, ackAt }
+ * the last weigh-in, and for the watch face calories eaten against the day's budget and the streak. `ack`
+ * and `ackAt` say how far the phone has got with what the watch logged.
+ * @param {any} d { d, eaten, target, streak, kept, water, waterT, habits: [{ id, t, k, done, v, of, step, u }], fast: { on, start, goal }, kg, ack, ackAt }
  */
 export function watchDay(d) {
   if (!d || !DAY.test(String(d.d))) return null;
   const f = d.fast || {};
   return {
     d: String(d.d),
+    eaten: int(d.eaten, 0, 20000),
+    target: int(d.target, 0, 20000),
+    streak: int(d.streak, 0, 9999),
+    kept: !!d.kept,
     water: int(d.water, 0, 20000),
     waterT: int(d.waterT, 0, 20000),
     step: WATCH_WATER,

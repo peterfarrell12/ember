@@ -277,6 +277,10 @@ test('outside the iPhone app the bridge does nothing', async () => {
 
 const DAY = {
   d: '2026-12-07',
+  eaten: 1260,
+  target: 2400,
+  streak: 12,
+  kept: true,
   water: 500,
   waterT: 2000,
   habits: [
@@ -302,11 +306,27 @@ test('the day the watch is told: water, the habits that can be ticked, the fast 
   assert.deepEqual(p.day.habits[1], { id: 'h2', t: 'Veg', k: 'amt', done: false, v: 2, of: 5, step: 1, u: 'portions' });
   assert.deepEqual(p.day.fast, { on: true, start: NOW - 36e5, goal: 16 });
   assert.equal(p.day.kg, 82.44);
+  // for the watch face: the two figures the phone's own widgets show
+  assert.deepEqual([p.day.eaten, p.day.target, p.day.streak, p.day.kept], [1260, 2400, 12, true]);
   assert.equal(watchPayload({ on: true }, NOW).day, null);
   assert.equal(watchPayload(null, NOW).day, null, 'signed out, nothing of the day is sent');
   assert.equal(watchDay({ d: 'today' }), null);
-  // nothing else of the day goes: no food, no figure of anyone else's
-  assert.deepEqual(Object.keys(p.day).sort(), ['ack', 'ackAt', 'd', 'fast', 'habits', 'kg', 'step', 'water', 'waterT']);
+  // nothing else of the day goes: no food by name, no figure of anyone else's
+  assert.deepEqual(Object.keys(p.day).sort(), [
+    'ack',
+    'ackAt',
+    'd',
+    'eaten',
+    'fast',
+    'habits',
+    'kept',
+    'kg',
+    'step',
+    'streak',
+    'target',
+    'water',
+    'waterT',
+  ]);
 });
 
 test('what is logged on the wrist is checked, and becomes what a widget would have said', () => {
@@ -415,4 +435,48 @@ test('the watch app is not yet inside the iPhone app', () => {
   assert.match(pbx, /EmberWatch/);
   assert.equal(/Embed Watch Content/.test(pbx), false);
   assert.equal(/EmberWatch\.app in /.test(pbx), false);
+});
+
+test('the complications ride inside the watch app only, and show no more than the glance holds', () => {
+  const pbx = fs.readFileSync(new URL('../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+  assert.match(pbx, /EmberWatchWidgets\.appex in Embed Foundation Extensions/);
+  // the iPhone app's own list of extensions is the one with its widgets in it: the watch's are not there
+  const phases = [...pbx.matchAll(/isa = PBXCopyFilesBuildPhase;[\s\S]*?files = \(([\s\S]*?)\);/g)].map(m => m[1]);
+  const phone = phases.filter(f => /EmberWidgets\.appex/.test(f));
+  assert.equal(phone.length, 1);
+  assert.equal(/EmberWatch/.test(phone[0]), false);
+  // the glance is the only thing the watch face reads: no food by name, no weight, no habit, no heart rate
+  const dir = new URL('../ios/App/EmberWatch/', import.meta.url);
+  const glance = fs.readFileSync(new URL('WatchGlance.swift', dir), 'utf8');
+  const fields = [...glance.split('var left')[0].matchAll(/^ {4}var (\w+)/gm)].map(m => m[1]).sort();
+  assert.deepEqual(fields, [
+    'all',
+    'd',
+    'done',
+    'eaten',
+    'ex',
+    'fastGoal',
+    'fastOn',
+    'fastStart',
+    'kept',
+    'live',
+    'name',
+    'on',
+    'plan',
+    'planCount',
+    'restEnd',
+    'set',
+    'sets',
+    'streak',
+    'target',
+    'water',
+    'waterT',
+  ]);
+  // the Action button's intents are in the watch app itself, where Apple requires them
+  const intents = fs.readFileSync(new URL('WatchIntents.swift', dir), 'utf8');
+  assert.match(intents, /StartWorkoutIntent/);
+  assert.equal(
+    /WatchIntents\.swift in Sources/.test(pbx.split('EmberWatchWidgetsBundle.swift in Sources */,')[1].split(');')[0]),
+    false,
+  );
 });
