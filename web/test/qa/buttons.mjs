@@ -131,6 +131,11 @@ try {
             }
             results.push(r);
           }
+          // kept as it goes, so a long run stopped part-way still has what it found
+          fs.writeFileSync(
+            path.join(out, 'buttons.json'),
+            JSON.stringify({ at: new Date().toISOString(), partial: true, results }, null, 1),
+          );
           const mine = results.filter(x => x.screen === sc.id && x.w === w);
           console.log(
             `${sc.id.padEnd(18)} ${w} buttons:${mine.length} error:${mine.filter(x => x.status === 'error').length} dialog:${mine.filter(x => x.status === 'dialog').length} no-change:${mine.filter(x => x.status === 'no-change').length}`,
