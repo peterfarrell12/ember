@@ -284,7 +284,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 2,
+      v: 3,
       t: 'Reaching your clients',
       s: 'Messages, one message to many, and what can happen by itself.',
       mins: 1,
