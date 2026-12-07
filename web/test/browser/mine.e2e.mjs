@@ -112,13 +112,14 @@ try {
       /Habits \| Add or change \| Walk after dinner/,
       'habits under their own heading',
     );
-    // what Ember ticks by itself is folded under one line, and stays open once it is opened
+    // what Ember ticks by itself from a daily task is folded under one line, and stays open once it is opened;
+    // a to-do linked to a figure shows that figure under Targets
     assert.match(await text(pg, '#todoSelf'), /^Ember ticks these for you \| \d$/);
     await pg.click('#todoSelf summary');
     await pg.waitForSelector('#todoSelf[open]');
     const card = await text(pg, '#todo');
     assert.match(card, /To do today/);
-    assert.match(card, /Hit your protein target \| 0 of 155 g protein · [^|]*Ticks itself/);
+    assert.match(await text(pg, '#todoTg'), /Targets \| Set targets \| Hit your protein target \| 0 of 155 g protein/);
     assert.match(card, /Walk after dinner/);
     assert.doesNotMatch(card, /coach/i, 'nothing about a coach when there is none');
     await pg.click('#todo .todo-r:has-text("Walk after dinner")');
@@ -128,7 +129,17 @@ try {
       state: 'attached',
     });
     assert.match(await text(pg, '#todo .todo-done summary'), /1 done/);
+    // a tap on the measured one goes to where it is done: the Add sheet
     await pg.click('#todo .todo-r:has-text("Hit your protein target")');
+    await pg.waitForSelector('.sheet');
+    await pg.evaluate(() => {
+      const b = document.createElement('button');
+      b.dataset.act = 'close';
+      document.body.appendChild(b);
+      b.click();
+      b.remove();
+    });
+    await pg.waitForTimeout(350);
     assert.equal(
       await pg.locator('#todo .todo-r[aria-pressed="true"]:has-text("Hit your protein target")').count(),
       0,

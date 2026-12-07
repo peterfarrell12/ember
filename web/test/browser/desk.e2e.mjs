@@ -624,7 +624,7 @@ try {
       await text(pg, '#cvHabFigs'),
       /\d+% \| Done this week \| \d+% the week before \| \d+ \| Best run \| \d+ \| Missed days \| \d \| Habits/,
     );
-    assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself/);
+    assert.match(t, /Hit your protein target \| Every day · ongoing · linked to protein/);
     assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · evening · ongoing/);
     assert.match(t, /Train three times \| 3 times a week · ongoing/);
     assert.match(
