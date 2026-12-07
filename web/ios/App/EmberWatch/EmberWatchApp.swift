@@ -40,14 +40,19 @@ struct EmberWatchApp: App {
 }
 
 #if DEBUG && targetEnvironment(simulator)
-/// For pictures in the simulator only, where there is no iPhone to hand over a session: launched with
-/// EMBER_WATCH_SAMPLE set, the app takes a made-up session, named Sample. 1 shows it waiting, 2 starts
-/// it, 3 also ticks the first set so the rest shows. It is not in a release build or on a real watch.
+/// For pictures in the simulator only, where there is no iPhone to hand anything over: launched with
+/// EMBER_WATCH_SAMPLE set, the app takes a made-up day and session, named Sample. 1 shows the session
+/// waiting, 2 starts it, 3 also ticks the first set so the rest shows, 4 opens the habits, 5 the weigh-in,
+/// and 6 is a day with nothing planned, a fast running and some water logged. It is not in a release build
+/// or on a real watch.
 enum EmberWatchSample {
+    static var shot = ""
+
     static func load() {
         guard let mode = ProcessInfo.processInfo.environment["EMBER_WATCH_SAMPLE"], let step = Int(mode), step > 0 else { return }
+        shot = step == 4 ? "habits" : step == 5 ? "weigh" : ""
         func item(_ ex: String, _ n: String, _ reps: String, _ rest: Int, _ w: Double, _ r: Double, _ tip: String) -> WItem {
-            WItem(ex: ex, n: n, reps: reps, rest: rest, ss: 0, tip: tip, hi: 0, u: "kg", wt: true,
+            WItem(ex: ex, n: n, reps: reps, rest: rest, ss: 0, tip: tip, hi: 10, u: "reps", wt: true,
                   sets: (0..<3).map { _ in WSet(w: w, r: r, done: false) })
         }
         let plan = WPlan(name: "Sample: Upper body", progId: "sample", pd: 0, items: [
@@ -55,12 +60,22 @@ enum EmberWatchSample {
             item("sample2", "Seated row", "10-12", 75, 45, 10, ""),
             item("sample3", "Shoulder press", "8-10", 75, 20, 8, ""),
         ])
-        let payload = WPayload(v: EmberWatch.version, at: Date().timeIntervalSince1970 * 1000, on: true, plan: plan, live: nil, ended: nil)
-        Task { @MainActor in
+        let now = Date().timeIntervalSince1970 * 1000
+        let day = WDay(
+            d: WFormat.dayKey(), water: step == 6 ? 750 : 500, waterT: 2000, step: 250,
+            habits: [
+                WHabit(id: "s1", t: "Sample: 10 minute walk after lunch", k: "tick", done: true, v: 0, of: 0, step: 0, u: ""),
+                WHabit(id: "s2", t: "Sample: Protein with breakfast", k: "tick", done: false, v: 0, of: 0, step: 0, u: ""),
+                WHabit(id: "s3", t: "Sample: Portions of veg", k: "amt", done: false, v: 2, of: 5, step: 1, u: ""),
+            ],
+            fast: WFast(on: step == 6, start: step == 6 ? now - 3.2 * 3_600_000 : 0, goal: 16),
+            kg: 82.4, ack: 0, ackAt: 0)
+        let payload = WPayload(v: EmberWatch.version, at: now, on: true, plan: step == 6 ? nil : plan, live: nil, ended: nil, day: day)
+        MainActor.assumeIsolated {
             let store = WatchStore.shared
             store.take(payload)
-            if step >= 2 { store.start() }
-            if step >= 3 { store.tick(0, 0, w: 60, r: 8) }
+            if step == 2 || step == 3 { store.start() }
+            if step == 3 { store.tick(0, 0, w: 60, r: 8) }
         }
     }
 }

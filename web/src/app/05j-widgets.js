@@ -301,7 +301,10 @@ let wgDue = true, // collect before the first hand-over, and again each time the
 async function wgDrain() {
   const { acts, link } = await widgetsDrain();
   if (link) wgGo(link); // a control in Control Centre asked for a screen
-  if (!acts.length) return;
+  if (acts.length) await wgApply(acts);
+}
+/* the same for anything logged away from the app: a tap on a widget, or on the watch (05k-watch.js) */
+async function wgApply(acts) {
   const days = {};
   let fast = false;
   for (const a of acts) {

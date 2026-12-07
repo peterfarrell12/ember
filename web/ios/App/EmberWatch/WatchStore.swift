@@ -21,7 +21,12 @@ final class WatchStore: ObservableObject {
     /// An exercise the person chose to look at in place of the one in hand.
     @Published var focus: Int?
 
+    /// The day's quick logging as the phone last said it, with what was logged here since laid over it.
+    @Published var day: WDay?
+
     private var pending: [[String: Any]] = []
+    /// What was logged here outside a session and the phone has not yet said it has.
+    private var quick: [[String: Any]] = []
     private var seq = 0
     private var lastAt = 0.0
     private var closed: [Double] = []
@@ -36,6 +41,12 @@ final class WatchStore: ObservableObject {
         closed = (box.array(forKey: "closed") as? [Double]) ?? []
         plan = read("plan")
         session = read("session")
+        day = read("day")
+        if let data = box.data(forKey: "quick"),
+            let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+        {
+            quick = list
+        }
         if let data = box.data(forKey: "pending"),
             let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         {
@@ -57,6 +68,7 @@ final class WatchStore: ObservableObject {
         guard p.on else { return wipe() }
         on = true
         plan = p.plan
+        settle(p.day)
         if let live = p.live {
             if !closed.contains(live.start) {
                 if let s = session, s.start != live.start, s.led, s.setsDone > 0 {
@@ -206,6 +218,118 @@ final class WatchStore: ObservableObject {
         save()
     }
 
+    // MARK: the day's quick logging
+
+    /// The day as it stands on the watch's own date. After midnight, before the phone has said anything
+    /// about the new day, water starts from nothing and the habits are not shown (`fresh` is false).
+    var today: WDay? {
+        guard var d = day else { return nil }
+        let key = WFormat.dayKey()
+        if d.d != key {
+            d.d = key
+            d.water = 0
+            d.habits = []
+            for e in quick { lay(e, on: &d) }
+        }
+        return d
+    }
+
+    /// The phone's picture of the day is of today.
+    var fresh: Bool { day?.d == WFormat.dayKey() }
+
+    private func settle(_ incoming: WDay?) {
+        guard var d = incoming else {
+            day = nil
+            return
+        }
+        quick.removeAll {
+            (($0["at"] as? Double) ?? 0) < d.ackAt
+                || ((($0["at"] as? Double) ?? 0) == d.ackAt && (($0["n"] as? Int) ?? 0) <= d.ack)
+        }
+        for e in quick { lay(e, on: &d) }
+        day = d
+    }
+
+    /// One thing logged here, laid over the phone's picture of the day.
+    private func lay(_ e: [String: Any], on d: inout WDay) {
+        guard let k = e["k"] as? String else { return }
+        if k == "fastStart" {
+            if !d.fast.on { d.fast = WFast(on: true, start: (e["at"] as? Double) ?? now(), goal: d.fast.goal) }
+            return
+        }
+        if k == "fastEnd" {
+            d.fast = WFast(on: false, start: 0, goal: d.fast.goal)
+            return
+        }
+        guard (e["d"] as? String) == d.d else { return }
+        if k == "water" {
+            d.water = max(0, d.water + ((e["ml"] as? Int) ?? 0))
+        } else if k == "weigh" {
+            d.kg = (e["kg"] as? Double) ?? d.kg
+        } else if let id = e["id"] as? String, let i = d.habits.firstIndex(where: { $0.id == id }) {
+            if k == "tick" {
+                d.habits[i].done = true
+            } else if k == "amt" {
+                d.habits[i].v = max(0, d.habits[i].v + ((e["by"] as? Double) ?? 0))
+                d.habits[i].done = d.habits[i].of > 0 && d.habits[i].v >= d.habits[i].of
+            }
+        }
+    }
+
+    private func log(_ fields: [String: Any]) {
+        guard on, var d = day else { return }
+        let kind = (fields["k"] as? String) ?? ""
+        seq += 1
+        var e = fields
+        e["n"] = seq
+        e["at"] = now().rounded()
+        if kind != "fastStart", kind != "fastEnd" { e["d"] = WFormat.dayKey() }
+        quick.append(e)
+        if quick.count > 200 { quick.removeFirst(quick.count - 200) }
+        // once the date has turned the phone's picture is of yesterday: `today` lays what is logged over an
+        // empty day, and this only says that something changed
+        if d.d == WFormat.dayKey() || kind == "fastStart" || kind == "fastEnd" { lay(e, on: &d) }
+        day = d
+        WatchLink.shared.send(e)
+        save()
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    /// A glass of water (or one taken back).
+    func water(_ ml: Int) {
+        guard ml != 0 else { return }
+        log(["k": "water", "ml": ml])
+    }
+
+    /// Tick a habit. A tick made here is not taken back here: that is done on the phone.
+    func tick(habit id: String) {
+        guard let h = today?.habits.first(where: { $0.id == id }), !h.done else { return }
+        log(["k": "tick", "id": id])
+    }
+
+    /// Add one step to a habit counted by an amount.
+    func add(habit id: String) {
+        guard let h = today?.habits.first(where: { $0.id == id }), h.k == "amt" else { return }
+        log(["k": "amt", "id": id, "by": h.step > 0 ? h.step : 1])
+    }
+
+    /// A weigh-in, in kilograms.
+    func weigh(_ kg: Double) {
+        let v = (kg * 10).rounded() / 10
+        guard v >= 25, v <= 400 else { return }
+        log(["k": "weigh", "kg": v])
+    }
+
+    func fastStart() {
+        guard let d = today, !d.fast.on else { return }
+        log(["k": "fastStart"])
+    }
+
+    func fastEnd() {
+        guard let d = today, d.fast.on else { return }
+        log(["k": "fastEnd"])
+    }
+
     // MARK: inside
 
     /// The phone finished or discarded the session this watch was showing.
@@ -231,6 +355,8 @@ final class WatchStore: ObservableObject {
         session = nil
         summary = nil
         focus = nil
+        day = nil
+        quick.removeAll()
         pending.removeAll()
         ticker?.invalidate()
         ticker = nil
@@ -293,6 +419,10 @@ final class WatchStore: ObservableObject {
         box.set(closed, forKey: "closed")
         write("plan", plan)
         write("session", session)
+        write("day", day)
+        if let data = try? JSONSerialization.data(withJSONObject: quick) {
+            box.set(data, forKey: "quick")
+        }
         if let data = try? JSONSerialization.data(withJSONObject: pending) {
             box.set(data, forKey: "pending")
         }

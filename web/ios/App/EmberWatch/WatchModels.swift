@@ -4,7 +4,7 @@ import Foundation
 /// web/src/app/watch.js (watchPayload); the two must agree, and `version` goes up with `WATCH_V` there
 /// (web/test/watch.test.mjs fails when a field the app sends is missing here).
 enum EmberWatch {
-    static let version = 1
+    static let version = 2
 }
 
 /// One set: a weight in kilos and a count (reps, or seconds for a hold), each 0 when nothing was entered.
@@ -66,6 +66,41 @@ struct WEnded: Codable {
     var kept: Bool
 }
 
+/// A habit that can be ticked on the wrist: a tick, or an amount to reach in the day (`v` of `of`, by `step`).
+struct WHabit: Codable, Hashable {
+    var id: String
+    var t: String
+    var k: String
+    var done: Bool
+    var v: Double
+    var of: Double
+    var step: Double
+    var u: String
+}
+
+/// A fast: running since `start` (milliseconds since 1970) when `on`, with its goal in hours.
+struct WFast: Codable, Hashable {
+    var on: Bool
+    var start: Double
+    var goal: Int
+}
+
+/// The day's quick logging: water in millilitres against its target, the habits, the fast and the last
+/// weigh-in. `ack` and `ackAt` say how far the phone has got with what was logged here.
+struct WDay: Codable, Hashable {
+    var d: String
+    var water: Int
+    var waterT: Int
+    var step: Int
+    var habits: [WHabit]
+    var fast: WFast
+    var kg: Double
+    var ack: Int
+    var ackAt: Double
+
+    var habitsDone: Int { habits.filter { $0.done }.count }
+}
+
 struct WPayload: Codable {
     var v: Int
     var at: Double
@@ -73,6 +108,7 @@ struct WPayload: Codable {
     var plan: WPlan?
     var live: WLive?
     var ended: WEnded?
+    var day: WDay?
 }
 
 /// The session as the watch holds it. `led` is true when it was started on the wrist; `known` once the
@@ -110,6 +146,26 @@ enum WFormat {
     /// 82.5 as "82.5", 80 as "80".
     static func amount(_ v: Double) -> String {
         v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
+    }
+
+    /// 1500 as "1,500".
+    static func whole(_ v: Int) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "en_IE")
+        return f.string(from: NSNumber(value: v)) ?? String(v)
+    }
+
+    /// Milliseconds as "3 h 05 min".
+    static func hours(_ ms: Double) -> String {
+        let m = max(0, Int(ms / 60000))
+        return "\(m / 60) h " + String(format: "%02d", m % 60) + " min"
+    }
+
+    /// Today as the phone writes a day: 2026-12-07, by the watch's own clock.
+    static func dayKey(_ date: Date = Date()) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     /// The count's unit in words: reps, seconds or minutes.

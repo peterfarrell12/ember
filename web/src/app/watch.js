@@ -1,5 +1,5 @@
 // @ts-check
-// Ember on Apple Watch: the session on the wrist.
+// Ember on Apple Watch: the session on the wrist, and the day's quick logging (water, habits, a weigh-in, a fast).
 //
 // The watch app is Swift (web/ios/App/EmberWatch). It never signs in and never talks to Ember's server:
 // everything it knows is handed to it by the iPhone app, and everything it records comes back through the
@@ -13,8 +13,12 @@
 // which both sides keep, so one session is never written twice (doneOnce).
 //
 // The rules, in one place:
-//  - the watch is given today's session and the one under way, nothing else: no food, no weight, no
-//    client of a coach's, nothing from Strava or WHOOP. A session a coach runs for a client is not sent.
+//  - the watch is given today's session, the one under way, and what it needs for the day's quick logging
+//    (round 2): water against its target, the habits that can be ticked, whether a fast is running and the
+//    last weigh-in to start the dial from. Nothing else: no food, no client of a coach's, nothing from
+//    Strava or WHOOP, nothing about a cycle. A session a coach runs for a client is not sent.
+//  - what is logged on the wrist is written by the phone exactly as a tap on a widget is (wgApply), on the
+//    day the watch says, and a weigh-in as the weigh-in sheet writes it.
 //  - a suggested weight stays a suggestion: `tip` says why, in the words the phone uses.
 //  - nothing here goes to Ember AI or a server. The watch's copy is wiped at sign-out (watchClear).
 //  - heart rate from the watch is kept as the session's average and highest, on the session only.
@@ -22,9 +26,11 @@
 import { isNative, nativePlatform } from './native.js';
 
 /** Goes up when the shape changes; the Swift side (WatchModels.swift) reads it and asks for Ember to be updated if it does not know it. */
-export const WATCH_V = 1;
+export const WATCH_V = 2;
 /** The most the watch is given, so a slip in a programme cannot make a message too big to send. */
-export const WATCH_MAX = { items: 30, sets: 12 };
+export const WATCH_MAX = { items: 30, sets: 12, habits: 12 };
+/** One tap on the watch adds a glass. */
+export const WATCH_WATER = 250;
 
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const int = (v, lo = 0, hi = 1e7) => {
@@ -63,6 +69,41 @@ export function watchItem(it) {
   };
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The day's quick logging as the watch shows it: water, the habits that can be ticked there, the fast and
+ * the last weigh-in. `ack` and `ackAt` say how far the phone has got with what the watch logged.
+ * @param {any} d { d, water, waterT, habits: [{ id, t, k, done, v, of, step, u }], fast: { on, start, goal }, kg, ack, ackAt }
+ */
+export function watchDay(d) {
+  if (!d || !DAY.test(String(d.d))) return null;
+  const f = d.fast || {};
+  return {
+    d: String(d.d),
+    water: int(d.water, 0, 20000),
+    waterT: int(d.waterT, 0, 20000),
+    step: WATCH_WATER,
+    habits: (Array.isArray(d.habits) ? d.habits : [])
+      .filter(h => h && typeof h.id === 'string' && h.id && (h.k === 'tick' || h.k === 'amt'))
+      .slice(0, WATCH_MAX.habits)
+      .map(h => ({
+        id: str(h.id, 60),
+        t: str(h.t, 60) || 'Habit',
+        k: h.k,
+        done: !!h.done,
+        v: h.k === 'amt' ? amt(h.v, 1e5) : 0,
+        of: h.k === 'amt' ? amt(h.of, 1e5) : 0,
+        step: h.k === 'amt' ? amt(h.step, 1e4) || 1 : 0,
+        u: str(h.u, 12),
+      })),
+    fast: { on: !!f.on, start: f.on ? int(f.start, 0, 4e12) : 0, goal: int(f.goal, 1, 72) },
+    kg: amt(d.kg, 400),
+    ack: int(d.ack, 0, 1e9),
+    ackAt: int(d.ackAt, 0, 4e12),
+  };
+}
+
 const items = list => (Array.isArray(list) ? list : []).slice(0, WATCH_MAX.items).map(watchItem).filter(Boolean);
 
 /**
@@ -74,13 +115,15 @@ const items = list => (Array.isArray(list) ? list : []).slice(0, WATCH_MAX.items
  *   plan?: { name: string, progId: string, pd: number, items: any[] } | null,
  *   live?: { start: number, name: string, kind: string, progId: string, pd: number, items: any[], timer: any, ack: number } | null,
  *   ended?: { start: number, kept: boolean } | null,
+ *   day?: any,
  * } | null} input null when nobody is signed in
  * @param {number} [now]
  */
 export function watchPayload(input, now = Date.now()) {
-  const out = { v: WATCH_V, at: now, on: false, plan: null, live: null, ended: null };
+  const out = { v: WATCH_V, at: now, on: false, plan: null, live: null, ended: null, day: null };
   if (!input || input.on === false) return out;
   out.on = true;
+  /** @type {any} */ (out).day = watchDay(input.day);
   const l = input.live;
   if (l && Number(l.start) > 0) {
     const its = items(l.items);
@@ -111,6 +154,8 @@ export function watchPayload(input, now = Date.now()) {
 }
 
 const KINDS = ['start', 'set', 'rest', 'done', 'discard'];
+/** What is logged on the wrist outside a session. These belong to a day, not to a session. */
+export const QUICK = ['water', 'tick', 'amt', 'weigh', 'fastStart', 'fastEnd'];
 
 /**
  * What came back from the watch, checked: anything misshapen is dropped, numbers are kept within what a
@@ -120,6 +165,11 @@ const KINDS = ['start', 'set', 'rest', 'done', 'discard'];
 export function cleanEvents(raw) {
   const out = [];
   for (const e of Array.isArray(raw) ? raw : []) {
+    if (e && QUICK.includes(e.k)) {
+      const q = cleanQuick(e);
+      if (q) out.push(q);
+      continue;
+    }
     if (!e || !KINDS.includes(e.k) || !(Number(e.start) > 0) || !(Number(e.n) > 0)) continue;
     /** @type {any} */
     const o = { k: e.k, n: int(e.n, 1, 1e9), start: int(e.start, 0, 4e12), at: int(e.at, 0, 4e12) };
@@ -163,6 +213,54 @@ export function cleanEvents(raw) {
     out.push(o);
   }
   return out.sort((a, b) => a.n - b.n);
+}
+
+/** One thing logged on the wrist outside a session, checked. */
+function cleanQuick(e) {
+  if (!(Number(e.n) > 0) || !(Number(e.at) > 0)) return null;
+  /** @type {any} */
+  const o = { k: e.k, n: int(e.n, 1, 1e9), start: 0, at: int(e.at, 0, 4e12) };
+  if (e.k === 'fastStart' || e.k === 'fastEnd') return o;
+  if (!DAY.test(String(e.d))) return null;
+  o.d = String(e.d);
+  if (e.k === 'water') {
+    o.ml = int(e.ml, -2000, 2000);
+    return o.ml ? o : null;
+  }
+  if (e.k === 'weigh') {
+    o.kg = Math.round(Number(e.kg) * 10) / 10;
+    return o.kg >= 25 && o.kg <= 400 ? o : null;
+  }
+  o.id = str(e.id, 60);
+  if (!o.id) return null;
+  if (e.k === 'amt') {
+    const by = Number(e.by);
+    if (!Number.isFinite(by) || !by || Math.abs(by) > 1e4) return null;
+    o.by = Math.round(by * 10) / 10;
+  }
+  return o;
+}
+
+/**
+ * Whether something logged on the wrist is new to the phone. The watch numbers what it sends, and starts
+ * again from 1 if its app is put on afresh, so the moment it happened is kept beside the number.
+ * @param {{ n: number, at: number } | null | undefined} seen the last one taken in
+ * @param {{ n: number, at: number }} ev
+ */
+export function quickFresh(seen, ev) {
+  return !seen || ev.at > seen.at || (ev.at === seen.at && ev.n > seen.n);
+}
+
+/**
+ * What the watch logged as the phone's widgets say the same things (wgApply takes these).
+ * @param {any} ev a cleaned quick event that is not a weigh-in
+ */
+export function quickAction(ev) {
+  if (ev.k === 'water') return { k: 'water', d: ev.d, n: ev.ml, at: ev.at };
+  if (ev.k === 'tick') return { k: 'tick', d: ev.d, id: ev.id, at: ev.at };
+  if (ev.k === 'amt') return { k: 'amt', d: ev.d, id: ev.id, by: ev.by, at: ev.at };
+  if (ev.k === 'fastStart' || ev.k === 'fastEnd') return { k: ev.k, at: ev.at };
+  return null;
 }
 
 /**

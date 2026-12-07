@@ -747,9 +747,14 @@ declare global {
   const briefDayLines: typeof m59.briefDayLines;
   const WATCH_V: typeof m60.WATCH_V;
   const WATCH_MAX: typeof m60.WATCH_MAX;
+  const WATCH_WATER: typeof m60.WATCH_WATER;
   const watchItem: typeof m60.watchItem;
+  const watchDay: typeof m60.watchDay;
   const watchPayload: typeof m60.watchPayload;
+  const QUICK: typeof m60.QUICK;
   const cleanEvents: typeof m60.cleanEvents;
+  const quickFresh: typeof m60.quickFresh;
+  const quickAction: typeof m60.quickAction;
   const applySet: typeof m60.applySet;
   const applyRest: typeof m60.applyRest;
   const fromWatch: typeof m60.fromWatch;

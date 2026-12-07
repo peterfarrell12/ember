@@ -6,6 +6,11 @@ import fs from 'node:fs';
 import {
   WATCH_V,
   WATCH_MAX,
+  WATCH_WATER,
+  QUICK,
+  watchDay,
+  quickFresh,
+  quickAction,
   watchItem,
   watchPayload,
   cleanEvents,
@@ -55,7 +60,7 @@ test('an exercise is given to the watch as plain numbers', () => {
 
 test('signed out, the watch is told nothing', () => {
   const p = watchPayload(null, NOW);
-  assert.deepEqual(p, { v: WATCH_V, at: NOW, on: false, plan: null, live: null, ended: null });
+  assert.deepEqual(p, { v: WATCH_V, at: NOW, on: false, plan: null, live: null, ended: null, day: null });
 });
 
 test('with no session under way the watch is given the one a tap on Start would begin', () => {
@@ -270,6 +275,79 @@ test('outside the iPhone app the bridge does nothing', async () => {
   assert.deepEqual(await watchDrain(), []);
 });
 
+const DAY = {
+  d: '2026-12-07',
+  water: 500,
+  waterT: 2000,
+  habits: [
+    { id: 'h1', t: 'Walk after lunch', k: 'tick', done: true },
+    { id: 'h2', t: 'Veg', k: 'amt', done: false, v: 2, of: 5, step: 1, u: 'portions' },
+    { id: 'h3', t: 'Weigh in', k: 'open', done: false },
+  ],
+  fast: { on: true, start: NOW - 36e5, goal: 16 },
+  kg: 82.44,
+  ack: 3,
+  ackAt: NOW - 10,
+};
+
+test('the day the watch is told: water, the habits that can be ticked, the fast and the last weigh-in', () => {
+  const p = watchPayload({ on: true, day: DAY }, NOW);
+  assert.equal(p.day.water, 500);
+  assert.equal(p.day.step, WATCH_WATER);
+  assert.deepEqual(
+    p.day.habits.map(h => h.id),
+    ['h1', 'h2'],
+    'a row that only opens Ember is not sent',
+  );
+  assert.deepEqual(p.day.habits[1], { id: 'h2', t: 'Veg', k: 'amt', done: false, v: 2, of: 5, step: 1, u: 'portions' });
+  assert.deepEqual(p.day.fast, { on: true, start: NOW - 36e5, goal: 16 });
+  assert.equal(p.day.kg, 82.44);
+  assert.equal(watchPayload({ on: true }, NOW).day, null);
+  assert.equal(watchPayload(null, NOW).day, null, 'signed out, nothing of the day is sent');
+  assert.equal(watchDay({ d: 'today' }), null);
+  // nothing else of the day goes: no food, no figure of anyone else's
+  assert.deepEqual(Object.keys(p.day).sort(), ['ack', 'ackAt', 'd', 'fast', 'habits', 'kg', 'step', 'water', 'waterT']);
+});
+
+test('what is logged on the wrist is checked, and becomes what a widget would have said', () => {
+  const evs = cleanEvents([
+    { k: 'water', n: 4, at: 40, d: '2026-12-07', ml: 250 },
+    { k: 'water', n: 5, at: 50, d: '2026-12-07', ml: 0 },
+    { k: 'water', n: 6, at: 60, d: 'x', ml: 250 },
+    { k: 'tick', n: 2, at: 20, d: '2026-12-07', id: 'h1' },
+    { k: 'tick', n: 7, at: 70, d: '2026-12-07' },
+    { k: 'amt', n: 3, at: 30, d: '2026-12-07', id: 'h2', by: 1 },
+    { k: 'weigh', n: 8, at: 80, d: '2026-12-07', kg: 82.46 },
+    { k: 'weigh', n: 9, at: 90, d: '2026-12-07', kg: 8 },
+    { k: 'fastStart', n: 10, at: 100 },
+    { k: 'fastEnd', n: 11, at: 110 },
+    { k: 'fastEnd', n: 12 },
+  ]);
+  assert.deepEqual(
+    evs.map(e => e.k),
+    ['tick', 'amt', 'water', 'weigh', 'fastStart', 'fastEnd'],
+  );
+  assert.equal(evs[3].kg, 82.5);
+  assert.deepEqual(quickAction(evs[2]), { k: 'water', d: '2026-12-07', n: 250, at: 40 });
+  assert.deepEqual(quickAction(evs[0]), { k: 'tick', d: '2026-12-07', id: 'h1', at: 20 });
+  assert.deepEqual(quickAction(evs[1]), { k: 'amt', d: '2026-12-07', id: 'h2', by: 1, at: 30 });
+  assert.deepEqual(quickAction(evs[4]), { k: 'fastStart', at: 100 });
+  assert.equal(quickAction(evs[3]), null, 'a weigh-in is written by the app, not as a widget tap');
+  for (const k of QUICK)
+    assert.ok(
+      evs.some(e => e.k === k),
+      k,
+    );
+});
+
+test('something logged on the wrist is taken once, even after the watch app is put on afresh', () => {
+  assert.equal(quickFresh(null, { n: 1, at: 10 }), true);
+  assert.equal(quickFresh({ n: 5, at: 50 }, { n: 5, at: 50 }), false);
+  assert.equal(quickFresh({ n: 5, at: 50 }, { n: 4, at: 40 }), false);
+  assert.equal(quickFresh({ n: 5, at: 50 }, { n: 6, at: 60 }), true);
+  assert.equal(quickFresh({ n: 50, at: 50 }, { n: 1, at: 60 }), true, 'the numbering started again');
+});
+
 test('the Swift side knows the same version and the same shape', () => {
   const dir = new URL('../ios/App/EmberWatch/', import.meta.url);
   const models = fs.readFileSync(new URL('WatchModels.swift', dir), 'utf8');
@@ -289,6 +367,7 @@ test('the Swift side knows the same version and the same shape', () => {
         ack: 1,
       },
       ended: { start: 1, kept: true },
+      day: DAY,
     },
     NOW,
   );
@@ -309,7 +388,21 @@ test('the Swift side knows the same version and the same shape', () => {
   const link = fs.readFileSync(new URL('WatchStore.swift', dir), 'utf8');
   for (const k of link.matchAll(/"k": "(\w+)"/g))
     assert.equal(
-      cleanEvents([{ k: k[1], n: 1, start: 1, end: 2, items: [{ ex: 'a', sets: [[1, 1]] }] }]).length,
+      cleanEvents([
+        {
+          k: k[1],
+          n: 1,
+          start: 1,
+          at: 5,
+          end: 2,
+          d: '2026-12-07',
+          ml: 250,
+          kg: 80,
+          id: 'h',
+          by: 1,
+          items: [{ ex: 'a', sets: [[1, 1]] }],
+        },
+      ]).length,
       1,
       k[1],
     );
