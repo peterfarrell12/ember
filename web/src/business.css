@@ -233,3 +233,10 @@
     flex-wrap: wrap;
   }
 }
+
+/* the dashboard's Your business card opens this page: a link with room for a thumb */
+#dhBiz > .between > .link {
+  min-height: 44px;
+  padding: 0 8px;
+  margin: -12px -8px -12px 0;
+}
