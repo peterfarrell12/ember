@@ -261,7 +261,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 1,
+      v: 2,
       t: 'Reaching your clients',
       s: 'Messages, one message to many, and what can happen by itself.',
       mins: 1,
@@ -281,10 +281,17 @@ export const TOURS = {
           s: 'Saved replies are beside the box, and Ember AI can draft a message for you to change and send.',
         },
         {
-          at: 'msgs.hours',
+          at: 'msgs.details',
           go: 'co.msgs',
-          t: 'When you reply',
-          s: 'Tell clients the hours you answer in, so a message late at night is not left wondering.',
+          wide: 'desk',
+          t: 'Details, and Ask Ember AI',
+          s: "The client's details fold away here so the conversation has room. Open them to see their week and ask Ember AI anything about this client, with any reply it suggests going into the box for you to change and send.",
+        },
+        {
+          at: 'msgs.set',
+          go: 'co.msgs',
+          t: 'Message settings',
+          s: 'One button holds notifications, when you reply and your saved replies. Telling clients the hours you answer in saves a message late at night being left wondering.',
         },
         {
           at: 'nav.casts',

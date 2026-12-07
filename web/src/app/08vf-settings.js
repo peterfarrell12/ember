@@ -187,7 +187,7 @@ function coSetSecs() {
         i: 'chat',
         g: 'Coaching',
         line: on ? (notifyOn() ? 'Notifications on' : 'Notifications off') : (CO.snips || []).length + ' saved replies',
-        find: ['Notifications', 'Saved replies', 'Times for calls'],
+        find: ['Notifications', 'When you reply', 'Saved replies', 'Times for calls'],
         body: coSetMsg,
       },
       {
@@ -447,6 +447,12 @@ function coSetMsg() {
                 'stNotify',
               )
             : stRowHtml('Notifications', 'Not available in this browser', '')),
+        stLink(
+          'coHours',
+          'When you reply',
+          'Shown to clients at the top of your conversation',
+          esc(CO.hours ? 'Set' : 'Not set'),
+        ),
         stLink(
           'snips',
           'Saved replies',

@@ -42,6 +42,24 @@ const coach = async (width, height = 900) => {
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
+    /* a stand-in for Ember AI's answer to a question about one client; the prompts are kept to check what was sent */
+    const use = window.claude.use;
+    window.claude.use = async n => {
+      const cap = await use(n);
+      if (n !== 'sample' || !cap) return cap;
+      const json = cap.json;
+      cap.json = async (input, o) => {
+        if (!/The coach's question: /.test(input)) return json(input, o);
+        window.__askPrompts = (window.__askPrompts || []).concat([input]);
+        await new Promise(r => setTimeout(r, 150));
+        return {
+          answer: 'Protein has been about 110 g a day against 130 g for the last three weeks.',
+          reply:
+            'Hi Aoife, protein is the one thing to nudge this week: a yoghurt at lunch would close most of the gap.',
+        };
+      };
+      return cap;
+    };
   });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
@@ -132,6 +150,58 @@ try {
     await pg.waitForSelector('#mxConv #chBody');
     await pg.click('[data-act="mxOpen"]:has-text("Aoife Brennan")');
     await pg.waitForFunction(() => /Lovely breakfast choices/.test(document.querySelector('#mxConv').textContent));
+  });
+
+  await step(
+    'on the Messages page the details start folded, open to Ask Ember AI, and stay as they were left',
+    async () => {
+      assert.equal(await pg.locator('.mx.fold .mx-bar').count(), 1);
+      assert.equal(await pg.locator('.mx-s').count(), 0);
+      await shot(pg, 'msgs-folded');
+      await pg.click('.mx-bar [data-ask="1"]');
+      await pg.waitForSelector('.mx-s .mx-ask #mxQ');
+      assert.equal(await pg.locator('.mx.fold').count(), 0);
+      await pg.fill('#mxQ', 'How has her protein been?');
+      await pg.press('#mxQ', 'Enter');
+      await pg.waitForSelector('[data-act="aiYes"]'); // Ember AI asks before its first use
+      await pg.click('[data-act="aiYes"]');
+      await pg.waitForFunction(() => /110 g a day/.test(document.querySelector('.mx-ask').textContent));
+      const sent = await pg.evaluate(() => window.__askPrompts[0]);
+      assert.match(sent, /The coach's question: How has her protein been\?/);
+      assert.doesNotMatch(sent, /\bsteps\b|HRV|heart rate|recovery score/i, 'no watch figures are sent'); // a check-in's own answers may name sleep
+      await pg.fill('#chT', '');
+      await pg.click('[data-act="mxAskUse"]');
+      assert.match(await pg.inputValue('#chT'), /a yoghurt at lunch/);
+      await shot(pg, 'msgs-ask');
+      // what is being typed stays when another question is answered beside it
+      await pg.fill('#mxQ', 'Anything to raise on Friday?');
+      await pg.click('#mxAskGo');
+      await pg.waitForFunction(
+        () => document.querySelectorAll('.mx-qa').length === 2 && !document.querySelector('.mx-qa .busy'),
+      );
+      assert.match(await pg.inputValue('#chT'), /a yoghurt at lunch/);
+      assert.equal(await pg.evaluate(() => localStorage.getItem('ember:mxDet')), '1');
+      await pg.click('.sb-i[data-tab="clients"]');
+      await pg.click('.sb-i[data-tab="msgs"]');
+      await pg.waitForSelector('#mxConv #chBody');
+      assert.equal(await pg.locator('.mx-s').count(), 1, 'open is remembered on this computer');
+      await pg.click('.mx-s [data-act="mxDet"]');
+      await pg.waitForSelector('.mx.fold .mx-bar');
+    },
+  );
+
+  await step('one Settings button holds notifications, when you reply and saved replies', async () => {
+    await pg.click('[data-act="mxSet"]');
+    await pg.waitForSelector('#mxSetB');
+    const t = await pg.innerText('#mxSetB');
+    assert.match(t, /When you reply/);
+    assert.match(t, /Saved replies/);
+    await shot(pg, 'msgs-settings');
+    await pg.click('#mxSetB [data-act="coHours"]');
+    await pg.waitForSelector('#chH');
+    await pg.fill('#chH', 'I reply Monday to Friday');
+    await pg.click('[data-act="coHoursSave"]');
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
   });
 
   await step('on a phone, a client Overview has the last messages and a line to reply', async () => {

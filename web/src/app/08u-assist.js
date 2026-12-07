@@ -83,41 +83,40 @@ A.coBriefGo = async () => {
   render();
 };
 
+/* ---------- what Brief me and Ask about one client send: the same, and nothing more ---------- */
+function clientAiVars(c) {
+  const D = cvData(c),
+    weeks = (cvWeeksRows(c, D) || []).slice(-6),
+    ck = D.cks.find(k => k.kind === 'checkin');
+  return {
+    name: c.name.split(' ')[0],
+    goal: c.goal || 'not stated',
+    weeks: weeks.map(aiWeek).join('\n') || 'none shared yet',
+    notes:
+      (c.notes || [])
+        .slice(0, 6)
+        .map(n => n.d + ': ' + n.t)
+        .join('\n') || 'none',
+    last: ck
+      ? ck.answers
+          .filter(a => a.a)
+          .map(a => a.q + '\n' + a.a)
+          .join('\n\n')
+          .slice(0, 2500)
+      : 'none yet',
+  };
+}
+
 /* ---------- a brief on one client, before a call or a check-in ---------- */
 A.coClientBrief = async () => {
   const c = getClient(CC);
   if (!c || !AI.sample) return toast('This needs Ember AI, which is not available in this view.');
-  const D = cvData(c),
-    weeks = (cvWeeksRows(c, D) || []).slice(-6),
-    ck = D.cks.find(k => k.kind === 'checkin');
   const box = openSheet(
     `${sh('Before you talk to ' + c.name.split(' ')[0])}<div class="sheet-b" id="cbBody"><div class="busy"><div class="spinner"></div>Reading the last weeks</div></div>`,
     true,
   );
   try {
-    const r = await AI.sample.json(
-      [
-        'client_brief',
-        {
-          name: c.name.split(' ')[0],
-          goal: c.goal || 'not stated',
-          weeks: weeks.map(aiWeek).join('\n') || 'none shared yet',
-          notes:
-            (c.notes || [])
-              .slice(0, 6)
-              .map(n => n.d + ': ' + n.t)
-              .join('\n') || 'none',
-          last: ck
-            ? ck.answers
-                .filter(a => a.a)
-                .map(a => a.q + '\n' + a.a)
-                .join('\n\n')
-                .slice(0, 2500)
-            : 'none yet',
-        },
-      ],
-      { cache: false },
-    );
+    const r = await AI.sample.json(['client_brief', clientAiVars(c)], { cache: false });
     const b = box.querySelector('#cbBody');
     if (!b) return;
     const list = (title, xs) =>

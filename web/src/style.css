@@ -6921,10 +6921,43 @@ table.mini.keys td {
 }
 @media (min-width: 1000px) and (max-width: 1240px) {
   .mx {
-    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-columns: 250px minmax(0, 1fr) 270px;
   }
-  .mx-s {
-    display: none;
+}
+/* the client's details fold to a thin bar beside the conversation (08r-desk.js, mxBar) */
+@media (min-width: 1000px) {
+  .mx.fold {
+    grid-template-columns: 290px minmax(0, 1fr) 48px;
+  }
+  .mx-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px;
+  }
+  .mx-bar-t {
+    writing-mode: vertical-rl;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 8px 0;
+  }
+  .mx-bar-t:hover {
+    color: var(--ink);
+  }
+  .mx-qa {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (min-width: 1000px) and (max-width: 1240px) {
+  .mx.fold {
+    grid-template-columns: 250px minmax(0, 1fr) 48px;
   }
 }
 
