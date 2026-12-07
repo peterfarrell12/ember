@@ -801,6 +801,7 @@ const CK_DO = [
   ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
+  ['csShow', 'Show Get set up on your dashboard', 'check'],
 ];
 function ckFind(q) {
   if (!isCoach()) return ckFindMe(q);
@@ -839,6 +840,7 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
+        (act !== 'csShow' || (CO.setupHide && csSetupLeft())) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
           !/^(cgInvite|coAll|cfNew|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(

@@ -286,6 +286,21 @@ try {
     assert.match(await text(pg, '.cs-answer'), /Invite a client/);
     assert.match(await pg.evaluate(() => window.__help), /How do I invite someone\?/);
     await pg.keyboard.press('Escape');
+    // hidden, Get set up can always be brought back: by Undo, and from Arrange
+    await pg.click('#csSetup [data-act="csHide"]');
+    await pg.waitForSelector('.toast:has-text("Bring it back from Arrange")');
+    assert.equal(await pg.locator('#csSetup').count(), 0);
+    await pg.click('.toast [data-act="csShow"]');
+    await pg.waitForSelector('#csSetup');
+    await pg.click('#csSetup [data-act="csHide"]');
+    await pg.waitForSelector('.toast');
+    await pg.click('#dhShort [data-act="dhArrange"]');
+    await pg.waitForSelector('#dhArSetup [data-act="csFlip"][aria-checked="false"]');
+    await shot(pg, '06b-arrange-setup-390');
+    await pg.click('#dhArSetup [data-act="csFlip"]');
+    await pg.waitForSelector('#dhArSetup [data-act="csFlip"][aria-checked="true"]');
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('#csSetup');
     // their own diary asks about their health information first
     await pg.click('[data-act="modeToggle"]');
     await pg.waitForSelector('#hcCard');

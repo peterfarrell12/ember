@@ -290,7 +290,7 @@ try {
       await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
       c = await card(pg, '');
       assert.equal(c.at, 'dash.todo');
-      assert.match(await pg.innerText('#tour .tu-n'), /^4 of 11$/);
+      assert.match(await pg.innerText('#tour .tu-n'), /^4 of 12$/);
     });
     await step('the keyboard: arrows move, Back goes back, and the app’s own shortcuts stay quiet', async () => {
       let c = await card(pg, '');

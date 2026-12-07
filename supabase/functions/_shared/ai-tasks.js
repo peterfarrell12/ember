@@ -9,10 +9,10 @@
 // how many photos it may carry, whether the reply streams, and build(v), which returns the prompt.
 // The wording is the prototype's, moved here unchanged.
 
-import { formDraftCheck } from './form-draft.js';
-import { programmeTalkCheck } from './programme-talk.js';
-import { contextReadCheck } from './context-read.js';
-import { coachSetupCheck, COACH_HELP } from './coach-setup.js';
+import { formDraftCheck } from "./form-draft.js";
+import { programmeTalkCheck } from "./programme-talk.js";
+import { contextReadCheck } from "./context-read.js";
+import { coachSetupCheck, COACH_HELP } from "./coach-setup.js";
 
 export const ITEM_FORMAT = `Reply with only a JSON array, no other text. One object per distinct food or drink:
 {"name": short plain food name usable as a database search phrase, including cooking state where it matters (e.g. "white rice, cooked", "chicken breast, grilled"),
@@ -217,13 +217,13 @@ ${v.catalog}${v.plan}`,
   // A coach moving to Ember brings a programme they wrote in another coaching app: a PDF it printed, photos
   // of the pages, or pasted text. Laid out exactly as written; anything unclear is said, never filled in.
   read_programme: {
-    tier: 'default',
+    tier: "default",
     json: true,
-    feature: 'coach',
+    feature: "coach",
     images: 4,
     docs: 1,
-    vars: ['intro', 'catalog', 'plan'],
-    build: v =>
+    vars: ["intro", "catalog", "plan"],
+    build: (v) =>
       `${v.intro} a training programme that a coach wrote in another coaching app and exported. Lay it out for a tracking app exactly as written: do not add, remove, reorder or change any day, exercise, set, rep, rest or instruction, and do not give advice. Each day is one session (for example "Day 1", "Upper A" or "Monday"). If the same week repeats, give it once with the number of weeks if stated.
 For each exercise use the catalog id when it is clearly the same movement, otherwise leave "ex" empty, give "name" as written, and give "group" as the closest of legs, glutes, chest, back, shoulders, arms, core, power, cond, mobility.
 Never fill in a missing figure: use null for sets or rest that are not given and "" for reps that are not given. If any part of an exercise is unclear or cannot be read, say what in "doubt", otherwise leave it "".
@@ -238,15 +238,15 @@ ${v.catalog}${v.plan}`,
   // fit). Never a client's data. The reply is checked (programme-talk.js) on the server and again in the app,
   // where an exercise that is not in the library is left out.
   programme_talk: {
-    tier: 'default',
+    tier: "default",
     json: true,
     check: programmeTalkCheck,
-    vars: ['kind', 'who', 'ask', 'talk', 'draft', 'catalog'],
-    build: v =>
-      `You are Ember AI, helping ${v.who === 'coach' ? 'a fitness coach build a training ' + v.kind + ' to give to clients' : 'a person build their own training ' + v.kind} inside a tracking app (asking as: ${v.who}). ${
-        v.draft === 'none'
-          ? `Write the ${v.kind} they ask for.${v.kind === 'workout' ? ' A workout is one session: exactly one day.' : ''} Where they left something out (days a week, session length, kit, experience), choose something sensible and say what you assumed. Only if you cannot tell what they want at all, ask one short question instead.`
-          : `Change the ${v.kind} below as they ask and give the whole of it back. Keep every day and every exercise they did not ask to change exactly as it is: the same exercise, sets, reps, rest, note and place.${v.kind === 'workout' ? ' A workout is one session: keep it to exactly one day.' : ''} If you cannot tell what they want changed, ask one short question instead.`
+    vars: ["kind", "who", "ask", "talk", "draft", "catalog"],
+    build: (v) =>
+      `You are Ember AI, helping ${v.who === "coach" ? "a fitness coach build a training " + v.kind + " to give to clients" : "a person build their own training " + v.kind} inside a tracking app (asking as: ${v.who}). ${
+        v.draft === "none"
+          ? `Write the ${v.kind} they ask for.${v.kind === "workout" ? " A workout is one session: exactly one day." : ""} Where they left something out (days a week, session length, kit, experience), choose something sensible and say what you assumed. Only if you cannot tell what they want at all, ask one short question instead.`
+          : `Change the ${v.kind} below as they ask and give the whole of it back. Keep every day and every exercise they did not ask to change exactly as it is: the same exercise, sets, reps, rest, note and place.${v.kind === "workout" ? " A workout is one session: keep it to exactly one day." : ""} If you cannot tell what they want changed, ask one short question instead.`
       }
 Rules: use ONLY exercises from the catalog, by id. Order each session from the most demanding lift to the least. Give a rep range for strength work, seconds like "30s" for holds, and distances like "500 m" for conditioning. Rest is in seconds. Set "ss": 1 on an exercise only when it should run straight into the next one with no rest (a superset or circuit). If they gave something to work around, choose exercises that respect it; that is general guidance, so do not diagnose, do not write a rehab plan, and say in "say" that it is general guidance and not a diagnosis. "say" is one or two plain sentences on what you did or assumed, with no emoji and no praise.
 Reply with only JSON, either {"q": one short question} or {"say": what you did, "name": short ${v.kind} name, "about": one sentence on how it is organised, "weeks": number of weeks or 0 for ongoing, "days": [{"name": short session name, "focus": a few words, "items": [{"ex": catalog id, "sets": number, "reps": "8-10", "rest": seconds, "note": optional short cue, "ss": 1 if it runs into the next}]}]}${
@@ -254,11 +254,11 @@ Reply with only JSON, either {"q": one short question} or {"say": what you did, 
           ? `
 The conversation so far:
 ${v.talk}`
-          : ''
+          : ""
       }
 What they ask now: ${v.ask}${
-        v.draft === 'none'
-          ? ''
+        v.draft === "none"
+          ? ""
           : `
 The ${v.kind} now, as JSON: ${v.draft}`
       }
@@ -320,6 +320,21 @@ Flags: ${v.p15}.`,
 Reply with only JSON: {"text": the message}
 Client: ${v.name}. Goal: ${v.p1}. Sessions in the last 7 days: ${v.p2} of ${v.p3} planned on "${v.p4}". Food logged ${v.p5} of 7 days, averaging ${v.p6} kcal against ${v.p7}. Weight trend ${v.p8} kg. Recovery score ${v.p9}. Flags: ${v.p10}.
 Recent messages, oldest first:\n${v.p11}`,
+  },
+  // Three ideas for a message to one client, for the reply box under a row of the coach's dashboard. Only on
+  // the coach's tap. It is told the row, the first name and the client's shared week (never steps, sleep,
+  // recovery or anything from WHOOP); the coach picks one, changes it and sends it themselves.
+  msg_ideas: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    vars: ["name", "row", "week", "day", "tone"],
+    build: (v) =>
+      `You help a coach write a short message to one client. Give three different ideas for it, each one to three sentences, specific to what is given, warm but direct, addressed to the client by first name and written as the coach. Make the three different in approach: for example one that praises, one that asks a question, one that suggests one small next step. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or mention its absence. No medical advice, no diagnosis, no promises of results, no emoji, no markdown.${v.tone}
+Reply with only JSON: {"ideas": [{"label": two to five words naming the idea, "text": the message}]}
+Client: ${v.name}. It is ${v.day}.
+Why they are on the coach's list today: ${v.row}
+Their week, from what they share: ${v.week}`,
   },
   // The recipes in the words of a coach's own document (a recipe book they uploaded), laid out for the coach to check.
   // The text is read on the coach's device and sent in parts; nothing is added that the document does not say.
@@ -417,28 +432,28 @@ The coach's outline or notes: ${v.outline}`,
   // words, the kind, the length, their style and the form being changed are sent: never a client's data. The
   // reply is checked (form-draft.js) on the server before it goes back, and the coach edits it before saving.
   form_draft: {
-    tier: 'default',
+    tier: "default",
     json: true,
-    feature: 'coach',
+    feature: "coach",
     check: formDraftCheck,
-    vars: ['kind', 'n', 'ask', 'current', 'tone'],
-    build: v =>
+    vars: ["kind", "n", "ask", "current", "tone"],
+    build: (v) =>
       `You help a fitness and nutrition coach write a form their clients fill in inside a tracking app. The form is a ${v.kind}. ${
-        v.current === 'none'
+        v.current === "none"
           ? `Write about ${v.n} questions from what the coach asks for.`
           : `Change the coach's form below as they ask. Keep every question they did not ask to change, word for word and in its place. It has ${v.n} questions now; keep about that many unless they ask for more or fewer.`
       }
 Rules: plain, warm, short questions a client can answer in a few seconds each. Ask one thing per question. General guidance only: no diagnosis, nothing about medication or doses, no question that pushes eating less, judges a body or asks the client to rate their appearance. Where health might matter, ask "anything I should know" rather than about a condition. No emoji.${
-        v.kind === 'check-in'
-          ? ' The app already sends these figures with every check-in, so do not ask for them: calories, protein, days logged, training sessions done, weight, streak and recovery score.'
-          : ''
+        v.kind === "check-in"
+          ? " The app already sends these figures with every check-in, so do not ask for them: calories, protein, days logged, training sessions done, weight, streak and recovery score."
+          : ""
       }${v.tone}
 Each question has a kind, one of: "long" (a written answer), "text" (a few words), "num" (a number, give its unit in "u"), "scale" (1 to 10), "scale5" (1 to 5), "one" (one choice, list the choices in "o"), "many" (several choices, list them in "o"), "yn" (yes or no), "date", "meas" (a body measurement in cm), "photo" (progress photos; at most one, and only if the coach asks for photos).
 Set "r": 1 on the one to three questions that matter most.
 Reply with only JSON: {"title": a short title, "qs": [{"t": the question, "k": its kind, "o": [choices] if one or many, "u": unit if num, "r": 1 if it matters most}]}
 What the coach asks for: ${v.ask}${
-        v.current === 'none'
-          ? ''
+        v.current === "none"
+          ? ""
           : `
 The coach's form now, as JSON: ${v.current}`
       }`,
@@ -448,12 +463,12 @@ The coach's form now, as JSON: ${v.current}`
   // The reply is checked (coach-setup.js) on the server and again in the app, and every part opens unsaved,
   // marked "Drafted by Ember AI", for the coach to keep, change or leave out.
   coach_setup: {
-    tier: 'default',
+    tier: "default",
     json: true,
-    feature: 'coach',
+    feature: "coach",
     check: coachSetupCheck,
-    vars: ['about', 'name', 'size', 'from', 'habits'],
-    build: v =>
+    vars: ["about", "name", "size", "from", "habits"],
+    build: (v) =>
       `You help a fitness and nutrition coach set up their coaching in an app called Ember Train. From the coach's own description below, draft their set-up in their voice: first person, plain, warm, short sentences, no hype, no emoji, no markdown.
 Rules: write only what the coach's words support. Never invent qualifications, years of experience, results, client numbers, prices or testimonials. Promise no results and make no medical or health claims; it is general guidance. Nothing that pushes eating very little or judges bodies. Leave a field empty rather than guess.
 The app already sends a check-in's figures with every answer, so the weekly check-in form must not ask for calories, protein, days logged, sessions done, weight, streak or recovery score. Forms: plain questions a client answers in seconds, one thing each. Question kinds: "long", "text", "num" (unit in "u"), "scale" (1 to 10), "scale5", "one" or "many" (choices in "o"), "yn", "date", "meas", "photo" (at most one). Each question is an object with exactly these keys: {"t": the question's words, "k": its kind, "o": [choices] only for "one" and "many", "u": the unit only for "num", "r": 1 only on the one to three that matter most}. For example {"t": "How was your energy this week?", "k": "scale"} or {"t": "What gets in the way most?", "k": "one", "o": ["Time", "Sleep", "Stress", "Eating out"]}. Both forms are always drafted, never null. Never a health screening.
@@ -479,14 +494,14 @@ ${v.about}`,
   // recipes, a health screening and a list of people are only said to be there (context-read.js). The app does
   // not send a sheet it can see is a list of people, and a client's data is never asked for.
   context_read: {
-    tier: 'default',
+    tier: "default",
     json: true,
-    feature: 'coach',
+    feature: "coach",
     images: 4,
     docs: 1,
     check: contextReadCheck,
-    vars: ['intro', 'name', 'habits', 'text'],
-    build: v =>
+    vars: ["intro", "name", "habits", "text"],
+    build: (v) =>
       `${v.intro} material that a fitness and nutrition coach already uses with their clients, called "${v.name}". They are moving to an app called Ember Train. Say what is in it, as pieces the app can keep, copying the coach's own words. Do not rewrite, improve, shorten or add to anything, do not give advice, and never invent a question, a sentence or a link that is not there.
 The kinds of piece:
 - "consult": a consultation or intake form a new client fills in once. "checkin": a form answered every week or so. "form": any other form or questionnaire. Each has "title" and "qs": every question in order, word for word, as {"t": the question as written, "k": its kind, "o": [the choices as written] only for "one" and "many", "u": the unit only for "num", "r": 1 only if it is marked required}. Kinds: "long" (a written answer), "text" (a few words), "num" (a number), "scale" (1 to 10), "scale5" (1 to 5), "one" (one choice), "many" (several choices), "yn" (yes or no), "date", "meas" (a body measurement), "photo" (progress photos). Choose the kind the original plainly asks for; when unsure use "long". Leave out questions asking for a name, email, phone or address: the app has those.
@@ -505,11 +520,11 @@ ${v.text}`,
   },
   // "Stuck? Ask" in a new coach's set-up: answered only from Ember's own help notes, never a guess.
   coach_help: {
-    tier: 'quick',
+    tier: "quick",
     json: true,
-    feature: 'coach',
-    vars: ['question'],
-    build: v =>
+    feature: "coach",
+    vars: ["question"],
+    build: (v) =>
       `You answer a coach's question about how the app Ember Train works, using only the notes below. Answer in one to three plain sentences, naming where in the app to go. If the notes do not answer it, say so in one sentence and suggest writing to hello@embertrain.com. Never guess at a feature, a price or a date. No emoji, no markdown.
 Reply with only JSON: {"answer": the answer, "found": true if the notes answered it, else false}
 The notes:

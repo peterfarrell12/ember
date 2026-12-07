@@ -43,6 +43,28 @@ const coach = async (width, height = 900, colorScheme = 'light') => {
     deviceScaleFactor: process.env.SHOTS ? 2 : 1,
   });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
+  // a stand-in for Ember AI's ideas for a message, which keeps what it was told; everything else as before
+  await ctx.addInitScript(() => {
+    const use = window.claude.use;
+    window.claude.use = async n => {
+      const cap = await use(n);
+      if (n !== 'sample' || !cap) return cap;
+      const json = cap.json;
+      cap.json = async (input, o) => {
+        if (!/Give three different ideas/.test(input)) return json(input, o);
+        window.__ideas = (window.__ideas || []).concat([input]);
+        await new Promise(r => setTimeout(r, 120));
+        return {
+          ideas: [
+            { label: 'Praise the effort', text: 'Hi Niamh, thanks for sticking with it. Well done.' },
+            { label: 'Ask about weekends', text: 'Hi Niamh, how do weekends usually go for you?' },
+            { label: 'One small step', text: 'Hi Niamh, one thing for this week: log breakfast every day.' },
+          ],
+        };
+      };
+      return cap;
+    };
+  });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
@@ -157,6 +179,41 @@ try {
     assert.match(await pg.innerText('#main'), /how are you getting on this week\?/);
     await pg.click('.sb-i[data-tab="home"]');
     await pg.waitForSelector('#dhHead');
+  });
+
+  await step('ideas under the reply: by rules and saved replies at once, Ember AI only when asked', async () => {
+    const niamh = rowOf(pg, 'Niamh Kilroy');
+    await niamh.locator('[data-act="dhMsg"]').click();
+    await pg.waitForSelector('#dhPanel .dh-ideas');
+    const pills = await pg.locator('#dhPanel [data-act="dhIdea"]').allInnerTexts();
+    assert.ok(pills.length >= 1 && pills.length <= 4, 'a few ideas made by rules: ' + pills.join(', '));
+    assert.equal(
+      await pg.evaluate(() => (window.__ideas || []).length),
+      0,
+      'Ember AI is not asked until the coach taps',
+    );
+    // a tap puts the idea in place of the first line
+    await pg.locator('#dhPanel [data-act="dhIdea"]').first().click();
+    const first = await pg.inputValue('#dhT');
+    assert.ok(!/^Hi Niamh, just checking in\. How has the week been going\?$/.test(first) || pills.length === 1);
+    assert.match(first, /Niamh/);
+    await pg.click('#dhAiIdeas');
+    // Ember AI asks before its first use
+    await pg.waitForSelector('[data-act="aiYes"], #dhPanel .dh-idea.ai[data-act="dhIdea"]');
+    if (await pg.locator('[data-act="aiYes"]').count()) await pg.click('[data-act="aiYes"]');
+    await pg.waitForSelector('#dhPanel .dh-idea.ai[data-act="dhIdea"]');
+    assert.equal(await pg.locator('#dhPanel .dh-idea.ai[data-act="dhIdea"]').count(), 3);
+    const told = await pg.evaluate(() => window.__ideas[0]);
+    assert.match(told, /Client: Niamh\./);
+    assert.doesNotMatch(told, /Kilroy/, 'only the first name');
+    assert.doesNotMatch(told, /recovery|sleep|steps|WHOOP/i, 'nothing a watch may have sent');
+    // what the coach wrote stays: an idea after their own words goes underneath
+    await pg.fill('#dhT', 'Hi Niamh, quick one.');
+    await pg.click('#dhPanel .dh-idea.ai[data-act="dhIdea"] >> nth=1');
+    assert.equal(await pg.inputValue('#dhT'), 'Hi Niamh, quick one.\n\nHi Niamh, how do weekends usually go for you?');
+    assert.match(await pg.innerText('#dhPanel'), /in gold are Ember AI's, written from the row/);
+    await shot(pg, 'dash-ideas', false);
+    await pg.click('#dhPanel [data-act="dhShut"]');
   });
 
   await step('Later offers tomorrow, three days or next week, and can be undone', async () => {

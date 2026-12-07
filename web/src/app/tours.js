@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-desk',
-      v: 1,
+      v: 2,
       t: 'Your desk',
       s: 'Where a coaching day starts: who needs you, and answering them where you stand.',
       mins: 2,
@@ -75,6 +75,11 @@ export const TOURS = {
           s: 'Your words go only when you press Send. To a Sample client they are kept on this device and sent to nobody.',
         },
         {
+          at: 'dash.ideas',
+          t: 'Ideas to start from',
+          s: 'Each pill puts a message in the box for you to change: ideas from what the row says and the day, your saved replies, and three from Ember AI when you ask.',
+        },
+        {
           at: 'dash.row.later',
           go: 'co.home',
           try: true,
@@ -104,7 +109,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'desk',
           t: 'Make it yours',
-          s: 'Arrange hides the cards you do not use and puts the rest in your order. It is kept with your account.',
+          s: 'Arrange hides the cards you do not use and puts the rest in your order. Get set up is there too, so it can always be brought back. It is kept with your account.',
         },
       ],
     },

@@ -167,6 +167,7 @@ function coSetSecs() {
           (st.msg ? 'Welcome on, ' : '') +
           (st.ck ? 'check-in ' + CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm : 'no weekly check-in'),
         find: [
+          'Get set up',
           'Run the set-up',
           'Set up from what you already use',
           'Upload your forms',
@@ -319,6 +320,13 @@ function coSetMe() {
       : '')
   );
 }
+/* Get set up shown or hidden on the dashboard, changed where it stands */
+A.stSetupFlip = () => {
+  if (CO.setupHide) delete CO.setupHide;
+  else CO.setupHide = 1;
+  saveCO();
+  stOk('stSetup');
+};
 function coSetNew() {
   const st = CO.starter || {},
     k = ckSendOf(CO.ckSend),
@@ -345,6 +353,14 @@ function coSetNew() {
             'ctxOpen',
             'Set up from what you already use',
             'Your own forms, welcome pack, guides and links, from files, a Google Sheet or pasted text',
+          )
+        : '',
+      csSetupLeft()
+        ? stRowHtml(
+            'Get set up on your dashboard',
+            'Your first things to do, until each is done',
+            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on your dashboard'),
+            'stSetup',
           )
         : '',
     ]) +

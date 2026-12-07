@@ -314,6 +314,54 @@ body.cow .dh-health {
   gap: 8px 12px;
   margin-top: 8px;
 }
+/* ideas under the reply: a tap puts the words in the box, and nothing is sent until Send */
+.dh-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dh-idea {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dh-idea:hover {
+  border-color: var(--muted);
+}
+.dh-idea svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.dh-idea.sv svg {
+  color: var(--muted);
+}
+/* Ember AI's own, in the colour Ember uses for an estimate */
+.dh-idea.ai {
+  background: var(--gold-soft);
+  border-color: transparent;
+  color: var(--gold);
+}
+.dh-idea.ai.ask {
+  background: transparent;
+  border: 1px dashed var(--gold);
+}
+.dh-idea.wait {
+  opacity: 0.75;
+}
 .dh-panel .tiny {
   margin-top: 8px;
 }
