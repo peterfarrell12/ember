@@ -68,6 +68,7 @@ export const MODULES = [
   'cyclehealth.js',
   'shortcuts.js',
   'push.js',
+  'brief.js',
 ];
 
 export const numbered = dir =>

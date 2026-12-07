@@ -468,11 +468,28 @@ function coachFirst() {
   P.mode = 'coach';
   saveProfile();
 }
-/* the switch itself: both views named, the one open marked. One tap goes to the other. */
+/* the switch itself: both views named, the one open marked. One tap goes to the other. Both halves are the
+   same width and the mark is one piece that slides between them (msegSlide), so nothing changes size or place. */
 const modeSegHtml = () => {
   const co = isCoach();
-  return `<span class="mseg" aria-hidden="true"><i class="${co ? 'on' : ''}">Coach</i><i class="${co ? '' : 'on'}">Me</i></span>`;
+  return `<span class="mseg" data-on="${co ? 'coach' : 'me'}" aria-hidden="true"><b class="knob"></b><i class="${co ? 'on' : ''}">Coach</i><i class="${co ? '' : 'on'}">Me</i></span>`;
 };
+/* The side bar and the header are drawn afresh on each render, often more than once as a view opens, so the
+   mark slides by a CSS animation that each new drawing joins part-way through (a negative delay): it reaches
+   the other half once, in about 200 ms, however many times it is drawn on the way. */
+const MSEG = { on: '', at: -1e9 };
+function msegSlide() {
+  const now = isCoach() ? 'coach' : 'me',
+    t = performance.now();
+  if (MSEG.on && MSEG.on !== now) MSEG.at = t;
+  MSEG.on = now;
+  const gone = t - MSEG.at;
+  if (gone >= 200) return;
+  for (const s of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.mseg'))) {
+    s.classList.add('slide');
+    s.style.setProperty('--gone', -Math.round(gone) + 'ms');
+  }
+}
 const modeSideHtml = () =>
   amCoach()
     ? `<button class="sb-mode" data-act="modeToggle" data-tour="nav.mode" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
@@ -529,9 +546,12 @@ function renderChrome() {
     y.style.setProperty('--p', clamp(((P.xp - lo) / (hi - lo)) * 100, 3, 100));
     y.innerHTML = `<span>${P.coachName ? esc(initials(P.coachName)) : ic('user')}</span>`;
     y.setAttribute('aria-label', 'You: level ' + L + ', settings and connections');
+    y.dataset.act = 'tab';
     y.dataset.tab = 'you';
-    // a coach on a phone: their photo in the header opens Settings, one tap away (08vf-settings.js)
-    if (isCoach() && !wide && guided()) {
+    y.removeAttribute('aria-haspopup');
+    // a coach: their photo in the header. On a phone it opens Settings, one tap away (08vf-settings.js); on a
+    // computer, in either view, it opens a small menu beside the bell (youMenu)
+    if (isCoach() && guided()) {
       const ph = CG.page && CG.page.photo;
       y.classList.remove('hide');
       y.classList.add('co');
@@ -540,6 +560,11 @@ function renderChrome() {
       y.innerHTML = photoOk(ph) ? `<img src="${ph}" alt="">` : `<span>${esc(initials(P.coachName || 'You'))}</span>`;
       y.setAttribute('aria-label', 'Settings');
     } else y.classList.remove('co');
+    if (amCoach() && (wide || mine)) {
+      y.dataset.act = 'youMenu';
+      y.setAttribute('aria-haspopup', 'menu');
+      y.setAttribute('aria-label', 'Your profile, Settings and signing out');
+    }
   }
   m.innerHTML = co ? ic('user') + '<span>My view</span>' : ic('users');
   m.setAttribute('aria-label', co ? 'Switch to your own view' : 'Switch to coach or gym view');
@@ -583,6 +608,63 @@ function renderChrome() {
         : co
           ? coTabs(tab)
           : meTabs(tab);
+  msegSlide();
+}
+/* On a computer a coach's photo beside the bell opens a small menu: their page (in the coach view, once
+   coaching is on), You (in their own view), Settings and Sign out. Nothing here stores anything. */
+const YM = { pop: /** @type {HTMLElement|null} */ (null) };
+A.youMenu = () => {
+  if (YM.pop) return youMenuClose();
+  const b = $('#chipYou'),
+    p = document.createElement('div'),
+    co = isCoach(),
+    row = (act, icon, label, more = '') =>
+      `<button class="ym-i" role="menuitem" data-act="${act}" ${more}>${ic(icon)}<span>${label}</span></button>`;
+  p.className = 'ymenu';
+  p.setAttribute('role', 'menu');
+  p.setAttribute('aria-label', 'Your profile');
+  p.innerHTML = `<div class="ym-h"><b class="ell">${esc(P.coachName || P.name || 'You')}</b>${Store.account ? `<span class="tiny muted ell">${esc(Store.account)}</span>` : ''}</div>
+    ${co ? (coachingOn() ? row('cgPage', 'flag', 'Your page') : '') : row('tab', 'user', 'You', 'data-tab="you"')}
+    ${row('tab', 'sliders', 'Settings', 'data-tab="settings"')}
+    ${Store.account ? `<div class="ym-sep"></div>${row('signOut', 'out', 'Sign out')}` : ''}`;
+  const app = $('#app').getBoundingClientRect(),
+    r = b.getBoundingClientRect();
+  p.style.top = r.bottom - app.top + 8 + 'px';
+  p.style.right = Math.max(12, app.right - r.right) + 'px';
+  $('#app').appendChild(p);
+  YM.pop = p;
+  b.setAttribute('aria-expanded', 'true');
+  /** @type {HTMLElement|null} */ (p.querySelector('.ym-i'))?.focus({ preventScroll: true });
+  // a choice in the menu closes it after its action has run
+  p.addEventListener('click', e => {
+    if (/** @type {HTMLElement} */ (e.target).closest('.ym-i')) setTimeout(youMenuClose);
+  });
+  document.addEventListener('mousedown', youMenuOutside, true);
+  document.addEventListener('keydown', youMenuKey, true);
+};
+function youMenuOutside(e) {
+  if (YM.pop && !YM.pop.contains(e.target) && !$('#chipYou').contains(e.target)) youMenuClose();
+}
+function youMenuKey(e) {
+  if (!YM.pop) return;
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    youMenuClose();
+    $('#chipYou').focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const its = [...YM.pop.querySelectorAll('.ym-i')],
+      at = its.indexOf(/** @type {Element} */ (document.activeElement));
+    /** @type {HTMLElement} */ (its[(at + (e.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length])?.focus();
+  }
+}
+function youMenuClose() {
+  if (!YM.pop) return;
+  document.removeEventListener('mousedown', youMenuOutside, true);
+  document.removeEventListener('keydown', youMenuKey, true);
+  YM.pop.remove();
+  YM.pop = null;
+  $('#chipYou').removeAttribute('aria-expanded');
 }
 /* the phone's tab bars. Each entry is either lit by a step of the guided tour or listed in TOUR_LEFT_OUT
    (tours.js) with the reason, and web/test/tours.test.mjs reads these two functions to check it */
@@ -655,7 +737,7 @@ function coClients() {
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
   ${coAgendaCard()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Moving from another app</button><button class="link" data-act="coHeat">The fortnight</button>${guided() ? `<button class="link" data-act="tab" data-tab="hbs">Habits</button>` : ''}<button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Moving from another app</button><button class="link" data-act="coHeat">Everyone, day by day</button>${guided() ? `<button class="link" data-act="tab" data-tab="hbs">Habits</button>` : ''}<button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
@@ -697,9 +779,12 @@ async function pushAssign(uid, part, val) {
   }
 }
 /* Assign a program or rehab plan to one client, whatever kind of client they are. */
-async function assignItem(cid, what, id) {
+async function assignItem(cid, what, id, start) {
   const c = getClient(cid);
   if (!c) return;
+  // the first day chosen in the programme sheet (08vr-schedule.js): later than today, or none
+  const on = what === 'prog' ? (start && start > today() ? start : pgmStart(cid)) : '';
+  if (what === 'prog' && PGM && PGM.cid === cid) PGM = null; // used once
   const tpl = TEMPLATES.find(t => t.id === id);
   const prog = what === 'prog' ? tpl || S.progs[id] : null,
     plan = what === 'rehab' ? rehabPlan(id) : null;
@@ -725,13 +810,15 @@ async function assignItem(cid, what, id) {
         c.uid,
         what,
         prog
-          ? { p: progForClient(prog) }
+          ? { p: progForClient(prog), ...(on ? { on } : {}) }
           : { plan: clone({ n: plan.n, intro: plan.intro || '', phases: plan.phases }) },
       ))
     )
       return;
     if (prog) {
       recOf(cid).progId = id;
+      if (on) recOf(cid).progOn = on;
+      else delete recOf(cid).progOn;
       saveCO();
     }
   } else {
@@ -740,11 +827,15 @@ async function assignItem(cid, what, id) {
       r.prog = clone({ n: prog.n, weeks: prog.weeks || 0, days: prog.days });
       r.progAt = 0;
       r.progId = id;
+      if (on) r.progOn = on;
+      else delete r.progOn;
     } else r.rehab = { id, n: plan.n, phase: 0 };
-    r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name }].concat(r.ev || []).slice(0, 12);
+    r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name + (on ? ', starting ' + midDate(on) : '') }]
+      .concat(r.ev || [])
+      .slice(0, 12);
     saveCO();
   }
-  toast(name + ' assigned to ' + c.name);
+  toast(name + ' assigned to ' + c.name + (on ? ', from ' + midDate(on) : ''));
 }
 let CA = null;
 A.coPick = ({ what }) => {

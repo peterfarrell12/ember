@@ -56,6 +56,7 @@ import * as m53 from './cycle.js';
 import * as m54 from './cyclehealth.js';
 import * as m55 from './shortcuts.js';
 import * as m56 from './push.js';
+import * as m57 from './brief.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -706,4 +707,12 @@ declare global {
   const nativeRegister: typeof m56.nativeRegister;
   const nativeUnregister: typeof m56.nativeUnregister;
   const nativeTaps: typeof m56.nativeTaps;
+  const BRIEF_SPANS: typeof m57.BRIEF_SPANS;
+  const briefSpan: typeof m57.briefSpan;
+  const briefDays: typeof m57.briefDays;
+  const briefFood: typeof m57.briefFood;
+  const briefWeight: typeof m57.briefWeight;
+  const briefTrain: typeof m57.briefTrain;
+  const briefHabits: typeof m57.briefHabits;
+  const briefDayLines: typeof m57.briefDayLines;
 }

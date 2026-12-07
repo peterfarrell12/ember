@@ -110,7 +110,7 @@ export const TOURS = {
     },
     {
       id: 'co-client',
-      v: 1,
+      v: 2,
       t: 'A client’s page',
       s: 'Where one person stands, what changed, and the way round their sections.',
       mins: 2,
@@ -121,6 +121,12 @@ export const TOURS = {
           go: 'co.client',
           t: 'One client, one page',
           s: 'The line under the name says where they stand: last active, weeks with you, their programme and streak. A Sample client is always marked Sample.',
+        },
+        {
+          at: 'client.pkg',
+          go: 'co.client',
+          t: 'Their package, at a glance',
+          s: 'A package they are on sits under the header: the day they are on, the steps done and the next to come. Press it for the rest.',
         },
         {
           at: 'client.since',
@@ -163,7 +169,7 @@ export const TOURS = {
           at: 'client.setup',
           go: 'co.client',
           t: 'Set up',
-          s: 'Everything you can set for a client is in this one menu: targets, a programme, habits, their check-in, a meal plan. What you set reaches them as an offer or something to see.',
+          s: 'Everything you can set for a client is in this one menu: targets, a programme, habits, weigh-ins and photos on a schedule, their check-in, a meal plan. What you set reaches them as an offer or something to see.',
         },
         {
           at: 'client.msgs',
@@ -437,7 +443,7 @@ export const TOUR_LEFT_OUT = {
     'nav.mode': 'The Coach / Me switch waits for the Getting around chapter',
     'nav.library': 'Waits for the Your Library chapter',
     'nav.hbs': 'Waits for the Forms and habits chapter',
-    'nav.coHeat': 'The fortnight across clients waits for The calendar chapter',
+    'nav.coHeat': 'Everyone, day by day across clients waits for The calendar chapter',
     'nav.coAdd': 'Adding a client waits for the Your first real client chapter',
     'nav.cgInvite': 'Inviting a client waits for the Your first real client chapter',
     'nav.cdMany': 'Adding several clients waits for the Your first real client chapter',
@@ -449,7 +455,6 @@ export const TOUR_LEFT_OUT = {
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
     'nav.coLeads': 'Leads come from a real public page; Sample clients bring none to show',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
-    'nav.payHome': "Payments: no step of the tour names a price or a plan (owner's rule)",
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.dhArrange':
       'The phone copy of Arrange this page, which the Your desk chapter lights on the desk (dash.arrange)',

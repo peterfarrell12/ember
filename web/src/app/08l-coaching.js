@@ -433,7 +433,8 @@ function cgOfferCard() {
     out = [];
   const card = (k, title, detail, yes, no) =>
     `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p><div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
-  const p = P.offer.prog && P.offer.prog.p;
+  // a programme the coach set to start on a later day reaches the person on that day (08vr-schedule.js)
+  const p = P.offer.prog && !(P.offer.prog.on > today()) && P.offer.prog.p;
   if (p)
     out.push(
       card(
