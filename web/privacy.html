@@ -277,7 +277,7 @@
         Settings, Profile and targets.
       </p>
 
-      <h2>Apple Health</h2>
+      <h2 id="health">Apple Health and Health Connect</h2>
       <p>
         In the iPhone app you can connect Apple Health. It is off until you switch it on, and your phone then asks what
         Ember may read. Ember reads your steps, active energy, workouts (with who recorded each, and your heart rate
@@ -287,6 +287,15 @@
         finished day's calories and water, and your weigh-in, to Apple Health. What has been saved there stays there if
         you stop. Ember does not use what it reads from Apple Health for advertising and does not sell it. You can stop
         at any time under You, Connections and imports, and take the permission away in the Health app.
+      </p>
+      <p>
+        In the Android app the same connection is made with Health Connect, Google's health store on the phone. It is
+        off until you switch it on, and Health Connect then asks what Ember may read. Ember reads the same things as
+        above, and also the distance of each workout, and, only if you switch saving on, saves the same three things.
+        Ember uses what it reads from Health Connect only to provide Ember's own features to you, including the areas
+        you have chosen to share with a coach. It does not use it for advertising and does not sell it. You can stop at
+        any time under You, Connections and imports, and take the permission away in Health Connect itself, under App
+        permissions.
       </p>
 
       <h2>WHOOP</h2>
@@ -328,6 +337,17 @@
         take payments. If you pay Ember itself for a subscription, the same applies with Ember as the seller. Stripe
         decides for itself how it uses payment information to take payments, prevent fraud and meet its legal duties;
         its own privacy policy covers that.
+      </p>
+
+      <h2 id="notifications">Notifications</h2>
+      <p>
+        If you turn notifications on for a device, Ember keeps that device's address for notifications (a token from
+        Apple or Google, or your browser's push address) until you turn them off, sign out or delete your account. A
+        notification is passed to Apple, Google or your browser's maker to deliver. It says a first name and what kind
+        of thing happened ("Sent a check-in"), never a figure, a food, a weight or anything about your cycle. The words
+        of a message are included only if you turn on "Show what a message says". Your settings (what you are told
+        about, your quiet hours) are kept with your account, and each notification is kept for 30 days so it is never
+        sent twice.
       </p>
 
       <h2>A recipe from a link</h2>
@@ -407,6 +427,14 @@
           <td>
             If you use the microphone, your browser's own speech recognition turns your speech into text; depending on
             your device this may be done on their servers
+          </td>
+          <td>Depends on your device</td>
+        </tr>
+        <tr>
+          <td>Apple, Google, Mozilla or Microsoft</td>
+          <td>
+            If you turn notifications on, delivers them to your phone or browser: a first name and the kind of thing,
+            and a message's words only if you turn that on
           </td>
           <td>Depends on your device</td>
         </tr>

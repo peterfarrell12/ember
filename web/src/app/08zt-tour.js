@@ -101,6 +101,12 @@ const TOUR_GO = {
     tuHome();
     A.cgInboxOpen({ link: k.link_id, id: k.id });
   },
+  // the same check-in, on its last step: the reply as the client will get it
+  'co.reviewReply': async () => {
+    if (!$('#ckrBody')) TOUR_GO['co.review']();
+    for (let t = 0; t < 25 && !$('#ckrBody'); t++) await tuWait(80);
+    if ($('#ckrBody')) A.ckrGo({ n: 'reply' });
+  },
   'co.inbox': () => {
     closeAll();
     A.tab({ tab: 'inbox' });

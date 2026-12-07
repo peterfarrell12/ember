@@ -261,7 +261,7 @@ export function groupsApi(client) {
       rows(
         client
           .from('coach_groups')
-          .select('id, name, about, colour, to_all, closed, challenge, talk, created_at')
+          .select('id, name, about, colour, to_all, closed, challenge, talk, kind, chat_id, created_at')
           .order('created_at')
           .limit(200),
       ),
@@ -269,7 +269,7 @@ export function groupsApi(client) {
       const { data, error } = await client
         .from('coach_groups')
         .insert(row)
-        .select('id, name, about, colour, to_all, closed, challenge, talk, created_at')
+        .select('id, name, about, colour, to_all, closed, challenge, talk, kind, chat_id, created_at')
         .single();
       if (error) fail(error);
       return data;

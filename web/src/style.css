@@ -8347,6 +8347,29 @@ section[id^='nu'] > .between,
 .kt-ingr small {
   font-size: 12px;
 }
+/* an ingredient opens when tapped (04e-ingredient.js) */
+.kt-ingb,
+.re-ingb {
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.kt-ingb:hover .ell,
+.re-ingb:hover .n {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* the optional parts of a recipe, after the rest */
+.grp.ing-opt {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
 .kt-meal {
   padding-top: 6px;
   border-top: 1px solid var(--line);
@@ -9030,6 +9053,14 @@ table.ctab.kt-tab td:first-child {
 }
 .st-tm {
   width: 132px;
+}
+/* quiet hours: two hours side by side, "22:00 to 07:00", at every width */
+.st-c .st-hr {
+  width: 96px;
+  flex: none;
+}
+.st-c:has(.st-hr) {
+  flex-wrap: nowrap;
 }
 .st-col {
   width: 44px;
@@ -14465,6 +14496,72 @@ body.cs-on {
 #hbView {
   align-self: flex-start;
 }
+/* the Habits page's header: the view switch, New habit and Assign in one row (Plan 10, 7 Dec 2026) */
+.hb-hd {
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.hb-hd #hbView {
+  align-self: center;
+}
+@media (max-width: 520px) {
+  .hb-hd {
+    width: 100%;
+  }
+  .hb-hd #hbView {
+    flex: 1 1 100%;
+  }
+  .hb-hd #hbView button {
+    flex: 1;
+  }
+  .hb-hd .btn {
+    flex: 1;
+  }
+}
+.hl-n {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+.hl-wk {
+  font-size: 11px;
+}
+.ht-ask .ht-busy,
+.ht-panel .small.muted:has(.spinner) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ht-err {
+  color: var(--bad);
+}
+.ht-panel {
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ht-panel .pill svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.ht-panel .pt-ai ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.ht-who {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.ht-who p {
+  margin: 0;
+}
 #hfO .tiny {
   margin-top: 4px;
 }
@@ -16365,4 +16462,83 @@ table.ctab.heat td.tn {
   height: 1px;
   background: var(--line);
   margin: 4px 0;
+}
+/* the form builder: adding a question, and the question bank (08m-forms.js) */
+.fe-add {
+  border-top: 1px dashed var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.fe-add .addline {
+  border-top: 0;
+  margin: 0;
+  padding: 0;
+  width: auto;
+}
+.fb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  width: 100%;
+}
+.fb-row small {
+  display: block;
+  margin-top: 2px;
+}
+.fb-row[aria-pressed='true'] {
+  opacity: 0.6;
+}
+/* a form filled one question a screen on a phone (08m-forms.js) */
+.fm-prog {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fm-prog .bar i {
+  background: var(--ember);
+}
+.fq-st > .f,
+.fq-st > .fq-if > .f {
+  font-size: 16px;
+}
+/* what a client's consultation says, offered into the coach's record (08vo-fromconsult.js) */
+.fc-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px 16px;
+}
+.fc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fc-tp {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.fc-pick small {
+  display: block;
+  margin-top: 2px;
+}
+.f.fe-link {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.f.fe-link select {
+  width: auto;
+  flex: 1;
+  max-width: 280px;
+  height: 38px;
+  font-size: 14px;
 }

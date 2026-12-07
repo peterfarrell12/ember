@@ -1,0 +1,416 @@
+/* A check-in reviewed one area at a time, and the Check-ins page as a queue (08vr-ckreview.js).
+   The client's card shows the reply in the same parts (.fb-part, 08s-review.js). */
+
+/* ---------- the page ---------- */
+.ckr {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 14px 24px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.ckr-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ckr-t {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ckr-t h2 {
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+#ckrBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* the rail: every area, then the reply; on a phone it scrolls sideways */
+.ckr-rail {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 2px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ckr-rail li {
+  flex: 1 0 auto;
+}
+.ckr-rail button {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ckr-rail button small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ckr-rail button b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ckr-rail button.done {
+  border-color: var(--good);
+}
+.ckr-rail button[aria-current='step'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.ckr-rail button[aria-current='step'] small {
+  color: inherit;
+  opacity: 0.8;
+}
+.ckr-rail .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ember);
+  flex: none;
+}
+
+/* one area */
+.ckr-a {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ckr-ah {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ckr-ah h3,
+.ckr-pv h3 {
+  font-family: var(--display);
+  font-size: 26px;
+  line-height: 1.1;
+}
+.ckr-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 28px;
+}
+.ckr-sh {
+  flex: 3 1 300px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ckr-said {
+  flex: 2 1 260px;
+  min-width: 0;
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.ckr-said.none {
+  align-self: flex-start;
+}
+.ckr-lab {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ckr-big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.ckr-big b {
+  font-family: var(--display);
+  font-size: clamp(28px, 6vw, 40px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ckr-big span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.ckr-d {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ckr-bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 120px;
+  border-bottom: 1px solid var(--line);
+  margin-top: 6px;
+}
+.ckr-bars span {
+  flex: 1 1 0;
+  background: var(--m-p);
+  border-radius: 6px 6px 0 0;
+}
+.ckr-bars span.hot {
+  background: var(--ember);
+}
+.ckr-bars span.none {
+  background: transparent;
+}
+.ckr-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--muted);
+}
+.ckr-bl {
+  display: flex;
+  gap: 8px;
+}
+.ckr-bl span {
+  flex: 1 1 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ckr-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.ckr-row span:last-child {
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ckr-flag {
+  font-size: 14px;
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.ckr-q {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ckr-q:last-child {
+  border-bottom: 0;
+}
+.ckr-q p {
+  font-size: 17px;
+  line-height: 1.4;
+  margin-top: 2px;
+  white-space: pre-wrap;
+}
+.ckr-q p.tiny {
+  font-size: 12px;
+}
+.ckr-hb {
+  font-size: 13px;
+}
+
+/* the coach's note on the area, and the way on */
+.ckr-note {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ckr-note .between {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+#ckrPart.drew {
+  border-color: var(--ember);
+}
+.ckr-f {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.ckr-f .tiny {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.ckr-f .btn {
+  width: auto;
+  flex: none;
+  padding-inline: 18px;
+}
+.ckr-f .btn:last-child {
+  margin-left: auto;
+}
+
+/* the reply, as the client gets it */
+.ckr-pv {
+  flex: 3 1 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ckr-tools {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ckr-tools #ckSend {
+  margin-top: auto;
+}
+
+/* the reply in parts, on the coach's page and in the client's card */
+.fb-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.fb-part .link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.fb-part > p.small:last-child {
+  background: var(--good-soft);
+  border-radius: 12px 12px 12px 4px;
+  padding: 8px 12px;
+}
+.fb-said span {
+  color: var(--ink);
+}
+
+/* on a computer: a page beside the side bar, not a box over it */
+@media (min-width: 1000px) {
+  body.cow .scrim.ckrw,
+  body.mew .scrim.ckrw {
+    left: var(--sbw);
+    top: 57px;
+    padding: 0;
+    background: var(--bg);
+    align-items: stretch;
+    animation: none;
+  }
+  body.cow .scrim.ckrw .sheet.full,
+  body.mew .scrim.ckrw .sheet.full {
+    max-width: none;
+    max-height: none;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+  .scrim.ckrw .ckr {
+    padding: 20px 32px 48px;
+  }
+  .scrim.ckrw .ckr > * {
+    max-width: 1180px;
+    width: 100%;
+    margin-inline: auto;
+  }
+  .ckr-t h2 {
+    font-size: 28px;
+  }
+  .ckr-a {
+    padding: 22px 26px;
+  }
+  .ckr-ah h3,
+  .ckr-pv h3 {
+    font-size: 34px;
+  }
+  .ckr-bars {
+    height: 150px;
+  }
+}
+
+/* ---------- the Check-ins page ---------- */
+.ckq {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ckq-list {
+  padding-block: 4px;
+}
+.ckq-list .entry:first-of-type {
+  margin-top: 0;
+  border-top: 0;
+}
+.ckq-list .entry {
+  padding: 12px 0;
+}
+.ckq-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.ckq-bar .seg {
+  flex: 0 1 auto;
+}
+.ckq-bar .seg button {
+  white-space: nowrap;
+  padding: 0 14px;
+}
+.ckq-bar .seg .tn {
+  color: var(--muted);
+  font-weight: 600;
+  margin-left: 4px;
+}
+.ckq-bar .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.ckq-sel select {
+  height: 40px;
+  min-width: 160px;
+}
+.ckq-sel .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ckq-list .entry .n {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}

@@ -225,7 +225,7 @@ try {
       if (desk) assert.match(await pg.innerText('#fmAnsT thead'), /Client\s+Week of\s+How did the week go/);
       await shot(pg, 'forms-answers-' + tag);
       await pg.click('#fmAnsT [data-act="fmAnsOpen"] >> nth=0');
-      await pg.waitForSelector('#ckReply');
+      await pg.waitForSelector('#ckrBody');
       await pg.keyboard.press('Escape');
       await back(pg);
     });
@@ -269,6 +269,80 @@ try {
       await pg.waitForSelector('#feTitle');
       assert.equal(await pg.locator('#fdEdit').count(), 0);
       await back(pg);
+    });
+
+    await step(tag + ': a consultation question fills a part of their profile, and the bank adds one', async () => {
+      await pg.click('#fmStart [data-act="cfNew"][data-kind="consult"]');
+      await pg.waitForSelector('#feL0');
+      // Ember's starter links its goal and training days questions
+      assert.equal(await pg.inputValue('#feL0'), 'goal');
+      assert.equal(await pg.inputValue('#feL2'), 'days');
+      // linking "Where will you train?" asks it with the profile's own choices, in the coach's words
+      await pg.selectOption('#feL3', 'kit');
+      await pg.waitForFunction(() => document.querySelector('#feK3') && document.querySelector('#feK3').disabled);
+      assert.equal(await pg.inputValue('#feQ3'), 'Where will you train?');
+      assert.match(await pg.innerText('#feBody'), /Choices: Full gym, Dumbbells and a bench/);
+      // a part already linked cannot be linked twice
+      assert.notEqual(await pg.getAttribute('#feL5 option[value="kit"]', 'disabled'), null);
+      await shot(pg, 'forms-link-' + tag);
+      const n = await pg.locator('[id^="feQ"]').count();
+      await pg.click('#fbOpen');
+      await pg.waitForSelector('#fbList .fb-row');
+      assert.match(await pg.innerText('#fbList'), /Goals[\s\S]*Training[\s\S]*Food[\s\S]*Lifestyle/);
+      await pg.fill('#fbQ', 'lifting');
+      await pg.waitForFunction(() => document.querySelectorAll('#fbList .fb-row').length === 1);
+      assert.match(await pg.innerText('#fbList'), /Fills their profile/);
+      await shot(pg, 'forms-bank-' + tag);
+      await pg.click('#fbList .fb-row');
+      assert.equal(await pg.getAttribute('#fbList .fb-row', 'aria-pressed'), 'true', 'marked as in the form');
+      await pg.click('[data-act="fbDone"]');
+      assert.equal(await pg.locator('[id^="feQ"]').count(), n + 1);
+      assert.equal(await pg.inputValue('#feQ' + n), 'How long have you been lifting weights?');
+      assert.equal(await pg.inputValue('#feL' + n), 'lvl');
+      if (!desk) {
+        // on a phone the preview goes one question a screen, as the client fills it
+        await pg.click('[data-act="cfPreview"]');
+        await pg.waitForSelector('#fmStepN');
+        assert.equal(await pg.innerText('#fmStepN'), 'Question 1 of ' + (n + 1));
+        assert.equal(await pg.locator('.sheet .fq-st:not([hidden])').count(), 1);
+        await pg.click('#ckGo');
+        assert.equal(await pg.innerText('#fmStepN'), 'Question 2 of ' + (n + 1));
+        await shot(pg, 'forms-step-' + tag);
+        await pg.click('#fmBack');
+        assert.equal(await pg.innerText('#fmStepN'), 'Question 1 of ' + (n + 1));
+        await pg.keyboard.press('Escape');
+      }
+      await pg.click('[data-act="cfSave"]');
+      await pg.waitForSelector('.toast:has-text("Form saved")');
+      const saved = await pg.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+      assert.match(saved, /\\"f\\":\\"kit\\"/, 'the link is kept with the form');
+      await back(pg);
+    });
+
+    await step(tag + ": a client's consultation answers are offered into the coach's record", async () => {
+      await pg.evaluate(() =>
+        document.body.insertAdjacentHTML('beforeend', '<button id="__s0" data-act="coClient" data-id="s0">s0</button>'),
+      );
+      await pg.click('#__s0');
+      await pg.waitForSelector('#fcCard');
+      const t = await pg.innerText('#fcCard');
+      assert.match(t, /From their consultation[\s\S]*Sample/);
+      assert.match(t, /Days a week they can train[\s\S]*\d+ days? a week/);
+      await pg.locator('#fcCard').scrollIntoViewIfNeeded();
+      await shot(pg, 'forms-fromconsult-' + tag);
+      await pg.click('#fcCard [data-act="fcOpen"]');
+      await pg.waitForSelector('#fcList');
+      await shot(pg, 'forms-fromconsult-copy-' + tag);
+      assert.match(await pg.innerText('.sheet >> nth=-1'), /stays with you/);
+      await pg.click('[data-act="fcCopy"]');
+      await pg.waitForSelector('.toast:has-text("copied")');
+      assert.equal(await pg.locator('#fcCard').count(), 0, 'nothing left to copy');
+      // still there from Set up, now marked as in the record
+      await pg.click('#chSetUp');
+      await pg.click('.menu [data-act="fcOpen"]');
+      await pg.waitForSelector('#fcList');
+      assert.match(await pg.innerText('#fcList'), /Already in your record/);
+      await pg.keyboard.press('Escape');
     });
 
     await step(tag + ': nothing runs off the side of the screen', async () => {

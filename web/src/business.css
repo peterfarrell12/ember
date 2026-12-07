@@ -1,0 +1,242 @@
+/* ---------- the coach's Business page (08vu-business.js) ----------
+   One page with three parts: your page, enquiries as a board, money. On a computer it sits beside the side
+   bar; on a phone it is a page from Home, and the board's columns stack. */
+.bz {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bz-desk {
+  max-width: 1240px;
+}
+.bz .card h2 {
+  margin: 0;
+}
+
+/* 1. your page: the preview beside the link, the switch and the QR code */
+.bz-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.bz-desk .bz-page {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 28px;
+}
+.bz:not(.bz-desk) .bz-pv-w {
+  order: 2;
+}
+.bz-pv-w {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bz-pv {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.bz-pv-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bz-pv-n {
+  font-family: var(--display, inherit);
+  font-size: 18px;
+  line-height: 1.2;
+}
+.bz-pv-s b {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.bz-pv-s p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.bz-pv-b,
+.bz-pv-shut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bz-pv-go {
+  align-self: stretch;
+  justify-content: center;
+}
+.bz-page-r {
+  gap: 14px;
+  min-width: 0;
+}
+.bz-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.bz-link > .ell {
+  flex: 1;
+  min-width: 0;
+}
+.bz-link .btn {
+  width: auto;
+  flex: none;
+}
+.bz-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+.bz-figs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bz-figs b {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.bz-qr-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.bz-qr {
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  overflow: hidden;
+}
+.bz-qr svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* 2. enquiries: four columns on a computer, stacked on a phone */
+.bz-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.bz-desk .bz-board {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+}
+.bz-col {
+  background: var(--surface-2);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.bz-col-h {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 2px 4px 0;
+}
+.bz-col-s {
+  padding: 0 4px;
+}
+.bz-col-e {
+  padding: 10px 4px;
+}
+.bz-c {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bz-c.due {
+  border-color: var(--ember);
+}
+.bz-c-m {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 11px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 11px;
+}
+.bz-c-m:hover {
+  background: var(--surface-2);
+}
+.bz-c-s {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bz-due {
+  display: block;
+  color: var(--bad);
+  font-weight: 600;
+}
+.bz-c-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 11px 10px;
+}
+.bz-c-a .btn {
+  width: auto;
+}
+.bz-lost {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+/* on a phone an empty column is only its heading */
+.bz:not(.bz-desk) .bz-col.empty .bz-col-s,
+.bz:not(.bz-desk) .bz-col.empty .bz-col-e {
+  display: none;
+}
+
+/* 3. money */
+.bz-m .grp {
+  margin-top: 4px;
+}
+@media (max-width: 380px) {
+  .bz-qr-row {
+    flex-direction: column;
+  }
+  .bz-link {
+    flex-wrap: wrap;
+  }
+}
+
+/* the dashboard's Your business card opens this page: a link with room for a thumb */
+#dhBiz > .between > .link {
+  min-height: 44px;
+  padding: 0 8px;
+  margin: -12px -8px -12px 0;
+}

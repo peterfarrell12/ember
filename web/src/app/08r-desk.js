@@ -714,14 +714,16 @@ const mxCog = () =>
 A.mxSet = () => {
   const on = coachingOn(),
     body = stGroup('', [
-      on &&
-        (notifyCan()
-          ? stRowHtml(
-              'Notifications on this computer',
-              'While Ember is open in a tab, a new message shows who wrote and the first line',
-              stSwitch('mxNotify', notifyOn(), 'Notifications on this computer'),
-            )
-          : stRowHtml('Notifications', 'Not available in this browser', '')),
+      pushAcct()
+        ? stLink('mxSetNotif', 'Notifications', 'When a client messages you, and everything else', pushLine())
+        : on &&
+          (notifyCan()
+            ? stRowHtml(
+                'Notifications on this computer',
+                'While Ember is open in a tab, a new message shows who wrote and the first line',
+                stSwitch('mxNotify', notifyOn(), 'Notifications on this computer'),
+              )
+            : stRowHtml('Notifications', 'Not available in this browser', '')),
       stLink(
         'coHours',
         'When you reply',
@@ -743,6 +745,10 @@ A.mxNotify = async () => {
   await A.chNotify(null, null);
   closeSheet();
   A.mxSet();
+};
+A.mxSetNotif = () => {
+  closeSheet();
+  A.stOpen({ sec: 'notif' });
 };
 A.mxSetAll = () => {
   closeSheet();
@@ -891,8 +897,10 @@ const CK_GO = [
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
-  ['groups', 'Groups', 'users'],
+  ['groups', 'Group chats', 'users'],
+  ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
+  ['biz', 'Business: your page, enquiries, money', 'flag'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'sliders'],
@@ -918,16 +926,18 @@ const CK_DO = [
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
   ['bell', 'Notifications', 'bell'],
-  ['coLeads', 'Leads', 'users'],
+  ['coLeads', 'Enquiries and leads', 'users'],
   ['coSlots', 'Times you are free for calls', 'clock'],
   ['coExport', 'Export your work', 'book'],
   ['coRules', 'Automations', 'bolt'],
-  ['grNew', 'Make a group', 'users'],
+  ['grNew', 'New group chat', 'users'],
+  ['jrNew', 'New journey', 'flag'],
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
+  ['csShow', 'Show Get set up on your dashboard', 'check'],
 ];
 function ckFind(q) {
   if (!isCoach()) return ckFindMe(q);
@@ -966,6 +976,7 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
+        (act !== 'csShow' || (CO.setupHide && csSetupLeft())) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
           !/^(cgInvite|coAll|cfNew|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(

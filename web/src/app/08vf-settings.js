@@ -167,6 +167,7 @@ function coSetSecs() {
           (st.msg ? 'Welcome on, ' : '') +
           (st.ck ? 'check-in ' + CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm : 'no weekly check-in'),
         find: [
+          'Get set up',
           'Run the set-up',
           'Set up from what you already use',
           'Upload your forms',
@@ -186,9 +187,28 @@ function coSetSecs() {
         t: 'Messages and calls',
         i: 'chat',
         g: 'Coaching',
-        line: on ? (notifyOn() ? 'Notifications on' : 'Notifications off') : (CO.snips || []).length + ' saved replies',
-        find: ['Notifications', 'When you reply', 'Saved replies', 'Times for calls'],
+        line: (CO.snips || []).length + ' saved replies',
+        find: ['When you reply', 'Saved replies', 'Times for calls'],
         body: coSetMsg,
+      },
+      pushAcct() && {
+        id: 'notif',
+        t: 'Notifications',
+        i: 'bell',
+        g: 'Coaching',
+        sub: 'What you are told about, on which devices, and when not to be disturbed.',
+        line: pushLine(),
+        find: [
+          'Push notifications',
+          'Notifications on this computer',
+          'Notifications on this phone',
+          'Quiet hours',
+          'Show what a message says',
+          'Check-in late',
+          'Later',
+          'Call booked',
+        ],
+        body: coSetPush,
       },
       {
         id: 'ai',
@@ -319,6 +339,13 @@ function coSetMe() {
       : '')
   );
 }
+/* Get set up shown or hidden on the dashboard, changed where it stands */
+A.stSetupFlip = () => {
+  if (CO.setupHide) delete CO.setupHide;
+  else CO.setupHide = 1;
+  saveCO();
+  stOk('stSetup');
+};
 function coSetNew() {
   const st = CO.starter || {},
     k = ckSendOf(CO.ckSend),
@@ -345,6 +372,14 @@ function coSetNew() {
             'ctxOpen',
             'Set up from what you already use',
             'Your own forms, welcome pack, guides and links, from files, a Google Sheet or pasted text',
+          )
+        : '',
+      csSetupLeft()
+        ? stRowHtml(
+            'Get set up on your dashboard',
+            'Your first things to do, until each is done',
+            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on your dashboard'),
+            'stSetup',
           )
         : '',
     ]) +
@@ -438,15 +473,14 @@ function coSetMsg() {
     stGroup(
       'Messages',
       [
-        on &&
-          (notifyCan()
-            ? stRowHtml(
-                'Notifications on this computer',
-                'While Ember is open in a tab, a new message shows who wrote and the first line',
-                stSwitch('setNotify', notifyOn(), 'Notifications on this computer'),
-                'stNotify',
-              )
-            : stRowHtml('Notifications', 'Not available in this browser', '')),
+        pushAcct() &&
+          stLink(
+            'stGo',
+            'Notifications',
+            'When a client messages you, and everything else',
+            pushLine(),
+            'data-sec="notif"',
+          ),
         stLink(
           'coHours',
           'When you reply',
@@ -460,7 +494,7 @@ function coSetMsg() {
           String((CO.snips || []).length),
         ),
       ],
-      on ? 'A message does not reach a closed app yet.' : '',
+      '',
     ) +
     (on
       ? stGroup('Calls', [

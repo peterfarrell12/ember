@@ -40,10 +40,12 @@ export const MODULES = [
   'plans.js',
   'formdraft.js',
   'progtalk.js',
+  'libask.js',
   'usage.js',
   'bell.js',
   'migrate.js',
   'habits.js',
+  'habittalk.js',
   'automations.js',
   'packages.js',
   'groups.js',
@@ -52,6 +54,7 @@ export const MODULES = [
   'library.js',
   'mealplan.js',
   'ckweeks.js',
+  'ckareas.js',
   'recovery.js',
   'coachstart.js',
   'coachsetup.js',
@@ -67,7 +70,10 @@ export const MODULES = [
   'cycle.js',
   'cyclehealth.js',
   'shortcuts.js',
+  'business.js',
+  'push.js',
   'brief.js',
+  'formlink.js',
 ];
 
 export const numbered = dir =>

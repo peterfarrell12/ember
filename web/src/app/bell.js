@@ -118,4 +118,6 @@ export {
   dayGreeting,
   dashLayout,
   dashMove,
+  msgIdeas,
+  aiIdeas,
 } from './dash.js';

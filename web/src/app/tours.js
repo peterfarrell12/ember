@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-desk',
-      v: 1,
+      v: 2,
       t: 'Your desk',
       s: 'Where a coaching day starts: who needs you, and answering them where you stand.',
       mins: 2,
@@ -75,6 +75,11 @@ export const TOURS = {
           s: 'Your words go only when you press Send. To a Sample client they are kept on this device and sent to nobody.',
         },
         {
+          at: 'dash.ideas',
+          t: 'Ideas to start from',
+          s: 'Each pill puts a message in the box for you to change: ideas from what the row says and the day, your saved replies, and three from Ember AI when you ask.',
+        },
+        {
           at: 'dash.row.later',
           go: 'co.home',
           try: true,
@@ -85,13 +90,13 @@ export const TOURS = {
         {
           at: 'dash.later',
           t: 'Later, and back by itself',
-          s: 'Tomorrow, three days or next week. The row comes back on its day, and Undo puts it back at once.',
+          s: 'Tomorrow, three days or next week. The row comes back on its day, as a notification too if you turn them on, and Undo puts it back at once.',
         },
         {
           at: 'nav.bell',
           go: 'co.shut',
           t: 'The bell',
-          s: 'What has come up since you last opened it: a check-in in, one gone late, an invitation accepted. Messages keep their own count.',
+          s: 'What has come up since you last opened it: a check-in in, one gone late, an invitation accepted. Messages keep their own count. Settings, Notifications chooses what also reaches your phone.',
         },
         {
           at: 'nav.find',
@@ -104,7 +109,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'desk',
           t: 'Make it yours',
-          s: 'Arrange hides the cards you do not use and puts the rest in your order. It is kept with your account.',
+          s: 'Arrange hides the cards you do not use and puts the rest in your order. Get set up is there too, so it can always be brought back. It is kept with your account.',
         },
       ],
     },
@@ -208,29 +213,35 @@ export const TOURS = {
     },
     {
       id: 'co-checkin',
-      v: 1,
+      v: 2,
       t: 'A check-in, start to finish',
-      s: 'Their answers beside their week, your reply, and the pile worked down.',
+      s: 'One area at a time, a note for each, and the pile worked down.',
       mins: 2,
       needs: 'samples',
       steps: [
         {
-          at: 'ck.answers',
+          at: 'ck.areas',
           go: 'co.review',
-          t: 'Their answers',
-          s: 'Each answer sits beside last time’s, and a number they give every week is drawn as a line.',
+          t: 'One area at a time',
+          s: 'Their answers are sorted into food, training, body, sleep and energy, mood and their own words. Go through them in order, or jump to one. A dot means something stands out.',
         },
         {
           at: 'ck.week',
           go: 'co.review',
-          t: 'Their week, beside it',
-          s: 'Weight, training and food for the same week, from what they share, so you do not go looking for it.',
+          t: 'What they shared',
+          s: 'Their week in this area, from what they share, with what stands out said in words.',
+        },
+        {
+          at: 'ck.answers',
+          go: 'co.review',
+          t: 'What they said',
+          s: 'Their answers about this area, each with last time’s under it. A number they give every week is drawn as a line.',
         },
         {
           at: 'ck.reply',
           go: 'co.review',
-          t: 'Your reply',
-          s: 'One thing that went well, one to work on, and the plan. Ember AI can summarise and draft a start for you; nothing it writes goes out by itself.',
+          t: 'Your note on it',
+          s: 'A line or two on this area, or nothing. Ember AI can draft one when you ask; nothing it writes goes out by itself.',
         },
         {
           at: 'ck.saved',
@@ -239,23 +250,29 @@ export const TOURS = {
           s: 'Lines you write often, kept once and dropped in with a press.',
         },
         {
+          at: 'ck.overall',
+          go: 'co.reviewReply',
+          t: 'Your reply, as they get it',
+          s: 'What you say overall comes first, then each of your notes under the answer it is about, so they see what you picked up.',
+        },
+        {
           at: 'ck.targets',
-          go: 'co.review',
+          go: 'co.reviewReply',
           t: 'New targets with the reply',
           s: 'Tick this to send new targets along with it. The client is asked first: nothing changes until they accept.',
         },
         {
           at: 'ck.send',
-          go: 'co.review',
+          go: 'co.reviewReply',
           t: 'Send, and open the next',
-          s: 'One press sends this reply and opens the next check-in waiting. A reply to a Sample client stays on this device.',
+          s: 'One press sends this reply and opens the next check-in waiting; J and K move between them. A reply to a Sample client stays on this device.',
         },
         {
           at: 'ck.page',
           go: 'co.inbox',
           wide: 'desk',
           t: 'Every check-in in one place',
-          s: 'Those to answer first, then what you have answered. Each client’s own Check-ins section has theirs week by week.',
+          s: 'To answer, late, due this week and answered, each a tab, with a filter by form and by your tags. Each client’s own Check-ins section has theirs week by week.',
         },
         {
           at: 'nav.forms',
@@ -314,8 +331,14 @@ export const TOURS = {
         {
           at: 'nav.groups',
           go: 'co.reach',
-          t: 'Groups',
-          s: 'A chat with files beside it, and a journey that members travel along by keeping their habits. Nobody is ranked.',
+          t: 'Group chats',
+          s: 'Conversations with several clients at once, with members and files folded beside the chat. Each client says yes first and chooses the name others see.',
+        },
+        {
+          at: 'nav.journeys',
+          go: 'co.reach',
+          t: 'Journeys',
+          s: 'A route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
         },
       ],
     },
@@ -458,9 +481,9 @@ export const TOUR_LEFT_OUT = {
     'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
     'nav.feed': 'Only in the device-only mode, which has no tour',
     'nav.coProfile': 'Shown in place of Invite only before coaching is on, in the device-only mode, which has no tour',
-    'nav.cgPage': 'Your page needs a real account and is set up in Get set up, which walks it line by line',
+    'nav.biz':
+      'Business needs a real page and real enquiries; Sample clients bring none, so it waits for the Your first real client chapter',
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
-    'nav.coLeads': 'Leads come from a real public page; Sample clients bring none to show',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.dhArrange':

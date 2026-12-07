@@ -51,6 +51,7 @@ const standIn = () => {
       '300g basmati rice',
       'salt and pepper, to taste',
       'handful of coriander, to serve',
+      'basmati rice, to serve',
     ],
     nutrition: { k: 560, p: 45, c: 70, f: 11 },
   };
@@ -77,7 +78,7 @@ const standIn = () => {
       ...(want && want.steps ? { steps } : {}),
     };
   };
-  const it = (line, name, grams, k, p, c, f, amount) => ({
+  const it = (line, name, grams, k, p, c, f, amount, optional = false) => ({
     line,
     name,
     brand: '',
@@ -89,6 +90,7 @@ const standIn = () => {
     p100: p,
     c100: c,
     f100: f,
+    optional,
   });
   const use = window.claude.use;
   window.claude.use = async n => {
@@ -117,6 +119,7 @@ const standIn = () => {
             it(5, 'tomatoes, canned', 400, 20, 1.1, 3.8, 0.1, '400g tin'),
             it(6, 'chickpeas, canned, drained', 240, 115, 7.2, 16, 2.9, '400g can, drained'),
             it(7, 'basmati rice, raw', 300, 353, 8, 78, 0.5, '300g'),
+            it(10, 'basmati rice, boiled', null, 117, 2.8, 26.5, 0.7, '', true),
           ],
           skipped: [
             { line: 8, why: 'seasoning, nothing to count' },
@@ -210,7 +213,14 @@ await step('a link shared to the web app opens on the recipe, matched and added 
   assert.match(await text(pg, '.sheet-h'), /Recipe from bbcgoodfood\.com/);
   assert.equal(await pg.inputValue('#rsName'), 'Chicken and chickpea curry');
   assert.equal(await pg.inputValue('#rsSv'), '4');
-  assert.equal(await pg.locator('#rsItems .rev').count(), 7);
+  assert.equal(await pg.locator('#rsItems .rev').count(), 8);
+  // a "to serve" line with no amount is kept under Optional, at the food's own portion for one serving
+  const opt = await text(pg, '#rsItems .rev.opt');
+  assert.match(await text(pg, '#rsItems'), /Optional, for one serving[\s\S]*basmati rice, to serve/i);
+  assert.match(opt, /Put in the recipe/);
+  assert.equal(await pg.inputValue('#rsItems .rev.opt input'), '180');
+  assert.match(await text(pg, '#rsPer'), /kcal, \d[\d,]* kcal with basmati rice/i);
+  assert.match(await text(pg, '#rsOptNote'), /weighed for one serving, at a standard portion/);
   // each match sits over the line it came from
   assert.match(await text(pg, '#rsItems .rev >> nth=3'), /500g chicken breast, diced/);
   // the lines with nothing to count are listed, not dropped
@@ -247,15 +257,17 @@ await step('a link shared to the web app opens on the recipe, matched and added 
   assert.ok(k2 > k + 40, 'more oil, more calories');
   await pg.fill('#rsItems .rev >> nth=0 >> input', '28');
 
-  // save and log a serving to dinner
+  // save and log a serving to dinner, with the rice ticked in: it goes in as its own line
   await pg.click('#rsFoot [data-name="rsMeal"][data-val="d"]');
+  await pg.click('#rsWithPick [data-act="rsWith"]');
   await pg.click('#rsLog');
   await pg.waitForSelector('.sheet', { state: 'detached' });
   assert.match(await text(pg, '#main'), /Chicken and chickpea curry/);
+  assert.match(await text(pg, '#main'), /Basmati rice/i);
   await shot(pg, 'share-390-logged');
   await pastCele(pg);
   await act(pg, 'openRecipes');
-  assert.match(await text(pg, '.sheet'), /Chicken and chickpea curry[\s\S]*makes 4 · 7 ingredients/);
+  assert.match(await text(pg, '.sheet'), /Chicken and chickpea curry[\s\S]*makes 4 · 8 ingredients/);
   await pg.click('.sheet [data-act="editRecipe"]');
   const ed = await text(pg, '#reBody');
   assert.match(
@@ -264,7 +276,28 @@ await step('a link shared to the web app opens on the recipe, matched and added 
   );
   assert.match(ed, /Method[\s\S]*1\. Fry the onion and garlic in the oil\. \| 2\. Brown the chicken/);
   assert.equal(await pg.getAttribute('#reBody a.link', 'href'), LINK);
+  assert.match(ed, /Optional, for one serving[\s\S]*180 g a serving/i);
   await shot(pg, 'share-390-saved-recipe');
+  // an ingredient opens: its amount changes, and the serving with it
+  const k0 = +(await pg.innerText('#rePerK')).replace(/\D/g, '');
+  await pg.click('#reBody [data-act="reIng"] >> nth=0');
+  await pg.waitForSelector('#ingG');
+  assert.match(await text(pg, '#ingBody'), /For the whole recipe[\s\S]*Swap for another food[\s\S]*Optional/);
+  await shot(pg, 'share-390-ingredient');
+  await pg.fill('#ingG', '56');
+  await pg.click('#ingDone');
+  await pg.waitForSelector('#ingBody', { state: 'detached' });
+  const k1 = +(await pg.innerText('#rePerK')).replace(/\D/g, '');
+  assert.ok(k1 > k0 + 40, 'more oil, more calories: ' + k0 + ' to ' + k1);
+  // and moving it to Optional takes it out of the serving's own figure, weighed for one serving
+  await pg.click('#reBody [data-act="reIng"] >> nth=0');
+  await pg.click('#ingOpt');
+  assert.equal(await pg.inputValue('#ingG'), '14');
+  assert.match(await text(pg, '#ingBody'), /For one serving/);
+  await pg.click('#ingDone');
+  const k3 = +(await pg.innerText('#rePerK')).replace(/\D/g, '');
+  assert.ok(k3 < k1 - 100, 'the oil is out of the serving: ' + k3);
+  assert.match(await text(pg, '#reBody'), /kcal with olive oil and basmati rice/i);
   await pg.context().close();
 });
 
@@ -376,10 +409,20 @@ await step('a coach chooses where it goes; the Library gets the figures and neve
   assert.equal(await pg.inputValue('#ktMin'), '45');
   assert.equal(await pg.inputValue('#ktSteps'), '');
   assert.equal(await pg.inputValue('#ktUrl'), LINK);
-  assert.equal(await pg.locator('#ktIng .kt-ingr').count(), 7);
+  assert.equal(await pg.locator('#ktIng .kt-ingr').count(), 8);
   assert.doesNotMatch(await text(pg, '#ktIng'), /No figures/);
-  assert.match(await text(pg, '#ktPerBox'), /kcal/);
+  assert.match(await text(pg, '#ktPerBox'), /kcal[\s\S]*A serving comes to [\d,]+ kcal with basmati rice/i);
+  // what the client sees: the optional part apart, and the serving with it
+  assert.match(await text(pg, '#ktPrev'), /Optional, for one serving[\s\S]*180 g/i);
   await shot(pg, 'share-1280-coach-editor');
+  // every ingredient can be changed, not only removed
+  await pg.click('#ktIng [data-act="ktIngOpen"] >> nth=3');
+  await pg.waitForSelector('#ingG');
+  assert.equal(await pg.inputValue('#ingG'), '500');
+  await pg.fill('#ingG', '600');
+  await shot(pg, 'share-1280-coach-ingredient');
+  await pg.click('#ingDone');
+  assert.match(await text(pg, '#ktIng'), /600 g · \d+ kcal/);
   await pg.context().close();
 });
 
@@ -395,6 +438,8 @@ if (process.env.SHOTS) {
       await allow(pg);
       await pg.waitForSelector('#rsItems .rev');
       await shot(pg, name);
+      await pg.locator('#rsItems .rev.opt').scrollIntoViewIfNeeded();
+      await shot(pg, name + '-optional');
       await pg.context().close();
     }
     for (const dark of [false, true]) {
