@@ -157,7 +157,9 @@ async function firstRun(pg) {
     await pg.fill('#hcM', '03');
     await pg.fill('#hcY', '1990');
     await pg.click('#hcGo');
-    await pg.waitForSelector('#tgBody', { timeout: 20000 });
+    // someone already set up who is shown the health screen again goes straight on to the app
+    await pg.waitForSelector('#tgBody, #cjBody, nav.tabs .tab, .sb-i', { timeout: 20000 });
+    if (!(await pg.locator('#tgBody').count())) return;
     await pg.click('#tgBody button:has-text("Female")');
     await pg.fill('#tgBody [data-k="cm"]', '168');
     await pg.fill('#tgBody [data-k="kg"]', '64');
@@ -198,6 +200,7 @@ async function fresh(pg, coach) {
 }
 
 let clientId = '';
+let gateAgain = false;
 try {
   for (const p of Object.values(who)) {
     const { data, error } = await admin.auth.admin.createUser({ email: p.email, email_confirm: true });
@@ -237,6 +240,17 @@ try {
     await celebrations(b);
     await closeSheets(b);
     await b.goto(APP + '#coach=' + code.toLowerCase());
+    await settle(b, 800);
+    if (await b.locator('#hcGo').isVisible()) {
+      // a finding in itself: someone already set up is asked about their health information again
+      const { data } = await admin.from('user_docs').select('id, data').eq('user_id', who.client.id).eq('kind', 'meta');
+      console.log(
+        '      the health screen showed again; consent on the server:',
+        JSON.stringify((data || []).find(r => r.id === 'consent') || null),
+      );
+      gateAgain = true;
+      await firstRun(b);
+    }
     // the link is kept through any of the first run still to do, and offered once the app is open
     await b.waitForSelector('#cjBody', { timeout: 30000 });
     assert.match(await b.innerText('#cjBody'), /QA Coach/);
@@ -375,6 +389,15 @@ try {
   for (const p of Object.values(who)) if (p.id) await admin.auth.admin.deleteUser(p.id).catch(() => {});
 }
 
+steps.push({
+  ok: !gateAgain,
+  name: 'a client already set up is not asked about their health information again when an invitation opens',
+  ...(gateAgain
+    ? {
+        error: 'the health screen showed again after the invitation link (see the log for the consent the server held)',
+      }
+    : {}),
+});
 fs.writeFileSync(path.join(out, 'accounts.json'), JSON.stringify({ at: new Date().toISOString(), steps }, null, 1));
 // the screens join the walk's, so the report draws them with the rest
 const wf = path.join(out, 'walk.json');
