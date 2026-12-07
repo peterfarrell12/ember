@@ -23,6 +23,7 @@ export const RD_SRC = /** @type {Record<string, string>} */ ({
   wh: 'WHOOP',
   hk: 'Apple Health',
   dv: 'your watch',
+  ty: 'your own entry',
 });
 
 /**

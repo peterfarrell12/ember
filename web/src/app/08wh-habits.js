@@ -184,8 +184,13 @@ A.hbTick = async ({ id, y, by }) => {
         : 'That day is closed. A day can be ticked until midday the next day.',
     );
   const d = await loadDay(k);
-  if (h.auto && !(d.hb || {})[id])
-    return toast(habitDone(h, d) ? 'Done already: this one ticks itself.' : 'This one ticks itself when you do it.');
+  if (h.auto && !(d.hb || {})[id]) {
+    if (habitDone(h, d)) return toast('Done already: this one ticks itself.');
+    // a weigh-in or a progress photo asked for: tapping it opens the way to do it, today
+    if (k === today() && h.auto === 'weigh') return A.addWeight();
+    if (k === today() && h.auto === 'photo') return A.phAdd({});
+    return toast('This one ticks itself when you do it.');
+  }
   if (h.k === 'amt') {
     const cur = (d.ha || {})[id] || 0,
       next = Math.max(0, Math.round((cur + (by ? +by : h.step || 1)) * 10) / 10);
@@ -1441,7 +1446,9 @@ A.hbDone = () => {
       off: old.off,
       gaps: old.gaps,
       lib: old.lib,
-      ...(f.k ? {} : habitKind(n)),
+      ev: old.ev,
+      // a habit counted by the week can still tick itself (weigh in three times a week)
+      ...(f.k && f.k !== 'wk' ? {} : habitKind(n)),
     });
   if (HF.mode === 'lib') return hlSave(h, weeks);
   if (HF.mode !== 'me' && $('#hfK') && $('#hfK').getAttribute('aria-pressed') === 'true') h.lib = hlKeep(h, weeks);
