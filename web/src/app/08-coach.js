@@ -779,9 +779,12 @@ async function pushAssign(uid, part, val) {
   }
 }
 /* Assign a program or rehab plan to one client, whatever kind of client they are. */
-async function assignItem(cid, what, id) {
+async function assignItem(cid, what, id, start) {
   const c = getClient(cid);
   if (!c) return;
+  // the first day chosen in the programme sheet (08vr-schedule.js): later than today, or none
+  const on = what === 'prog' ? (start && start > today() ? start : pgmStart(cid)) : '';
+  if (what === 'prog' && PGM && PGM.cid === cid) PGM = null; // used once
   const tpl = TEMPLATES.find(t => t.id === id);
   const prog = what === 'prog' ? tpl || S.progs[id] : null,
     plan = what === 'rehab' ? rehabPlan(id) : null;
@@ -807,13 +810,15 @@ async function assignItem(cid, what, id) {
         c.uid,
         what,
         prog
-          ? { p: progForClient(prog) }
+          ? { p: progForClient(prog), ...(on ? { on } : {}) }
           : { plan: clone({ n: plan.n, intro: plan.intro || '', phases: plan.phases }) },
       ))
     )
       return;
     if (prog) {
       recOf(cid).progId = id;
+      if (on) recOf(cid).progOn = on;
+      else delete recOf(cid).progOn;
       saveCO();
     }
   } else {
@@ -822,11 +827,15 @@ async function assignItem(cid, what, id) {
       r.prog = clone({ n: prog.n, weeks: prog.weeks || 0, days: prog.days });
       r.progAt = 0;
       r.progId = id;
+      if (on) r.progOn = on;
+      else delete r.progOn;
     } else r.rehab = { id, n: plan.n, phase: 0 };
-    r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name }].concat(r.ev || []).slice(0, 12);
+    r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name + (on ? ', starting ' + midDate(on) : '') }]
+      .concat(r.ev || [])
+      .slice(0, 12);
     saveCO();
   }
-  toast(name + ' assigned to ' + c.name);
+  toast(name + ' assigned to ' + c.name + (on ? ', from ' + midDate(on) : ''));
 }
 let CA = null;
 A.coPick = ({ what }) => {
