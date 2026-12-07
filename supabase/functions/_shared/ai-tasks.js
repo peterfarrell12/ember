@@ -622,6 +622,25 @@ Their last check-in:
 ${v.last}`;
     },
   },
+  // A coach's own question about one client, asked beside their conversation. It is told what Brief me is told
+  // (Ember's own figures the client shares, the coach's notes, the last check-in) and nothing more.
+  client_ask: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    vars: ["name", "goal", "weeks", "notes", "last", "question", "tone"],
+    build: (v) =>
+      `You help a coach think about one of their clients. Answer the coach's question from the last weeks of this client's figures, the coach's own notes and the client's last check-in. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or comment on its absence, and if the question cannot be answered from what is given, say so plainly in one sentence. No medical advice, no diagnosis, no emoji, no markdown.
+Reply with only JSON: {"answer": two to four short sentences for the coach, naming figures where they help, "reply": a message the coach could send the client about this, two or three sentences addressed by first name, warm but direct, or "" if a message to the client would not fit the question}${v.tone}
+Client: ${v.name}. Goal: ${v.goal}.
+Weekly figures, oldest first:
+${v.weeks}
+The coach's own notes:
+${v.notes}
+Their last check-in:
+${v.last}
+The coach's question: ${v.question}`,
+  },
   // Turns a coach's question about their clients into a filter the app applies itself. No client data is sent:
   // only the question. The app works out who matches from what it already holds.
   coach_find: {

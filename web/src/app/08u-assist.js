@@ -83,6 +83,30 @@ A.coBriefGo = async () => {
   render();
 };
 
+/* ---------- what Ask Ember AI about one client sends: what Brief me sends, by the week ---------- */
+function clientAiVars(c) {
+  const D = cvData(c),
+    weeks = (cvWeeksRows(c, D) || []).slice(-6),
+    ck = D.cks.find(k => k.kind === 'checkin');
+  return {
+    name: c.name.split(' ')[0],
+    goal: c.goal || 'not stated',
+    weeks: weeks.map(aiWeek).join('\n') || 'none shared yet',
+    notes:
+      (c.notes || [])
+        .slice(0, 6)
+        .map(n => n.d + ': ' + n.t)
+        .join('\n') || 'none',
+    last: ck
+      ? ck.answers
+          .filter(a => a.a)
+          .map(a => a.q + '\n' + a.a)
+          .join('\n\n')
+          .slice(0, 2500)
+      : 'none yet',
+  };
+}
+
 /* a brief on one client, before a call or a check-in: Brief me (08vq-brief.js) */
 
 /* ---------- ask: a question about the client list becomes a filter the app applies ---------- */

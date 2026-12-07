@@ -89,7 +89,7 @@ export const TOURS = {
         {
           at: 'msgs.list',
           t: 'Every conversation',
-          s: 'One list, the unread first, with Sent and Seen as on a phone. Saved replies and an Ember AI draft are beside the box.',
+          s: 'One list, the unread first, with Sent and Seen as on a phone. On a computer the client’s details fold away beside it, with Ask Ember AI about them.',
         },
         {
           at: 'nav.find',
@@ -330,6 +330,12 @@ export const TOURS = {
       mins: 1,
       needs: 'samples',
       steps: [
+        {
+          at: 'msgs.set',
+          go: 'co.msgs',
+          t: 'Message settings',
+          s: 'One button holds notifications, when you reply and your saved replies. Telling clients the hours you answer in saves a message late at night being left wondering.',
+        },
         {
           at: 'nav.casts',
           go: 'co.reach',

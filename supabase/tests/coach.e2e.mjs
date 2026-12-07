@@ -2710,12 +2710,18 @@ try {
         "base64",
       );
       const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('[data-act="setPhoto"]')]);
+      // the photo's own "Saved" comes only once its save has finished, clients' copies included: the row is in the
+      // database before that, and a name changed in the meantime had its "Saved" replaced by the photo's
+      const photoSaved = a.waitForSelector("#stPhoto .st-ok", { timeout: 20000 });
       await chooser.setFiles({ name: "me.png", mimeType: "image/png", buffer: png });
       await until("the photo on the coach's page", async () => {
         const { data } = await admin.from("coach_pages").select("photo").eq("coach_id", people[0]);
         return !!data[0] && /^data:image\/jpeg;base64,/.test(data[0].photo || "");
       });
+      await photoSaved;
       await a.waitForSelector('[data-act="setPhotoX"]');
+      // and its "Saved" gone again (1.8 s), so the next one seen is the name's
+      await a.waitForSelector("#stPhoto .st-ok", { state: "detached", timeout: 10000 });
       // the name: on the page too, and so beside it in each client's app
       const was = await a.inputValue("#setName");
       await a.fill("#setName", "Coach Ann B");
