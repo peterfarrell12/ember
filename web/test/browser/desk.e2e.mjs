@@ -749,6 +749,7 @@ try {
 
   await step('the Habits page: who needs a word and who earned a cheer, each one tap from a message', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.click('#hbView [data-k="clients"]');
     await pg.waitForSelector('#hbNudge');
     assert.match(
       await text(pg, '#hbAsk'),
@@ -787,6 +788,7 @@ try {
 
   await step('the Habits page: a row for each client with their week, opened to each habit', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.click('#hbView [data-k="clients"]');
     await pg.waitForSelector('#hbTable');
     assert.match(await text(pg, '.pg-hb'), /Habits \| Who kept their habits, day by day\./);
     assert.match(await text(pg, '#hbSample'), /Habits of clients marked Sample are invented/);
@@ -830,6 +832,7 @@ try {
     const ph = await coach(390, 844);
     await ph.click('.tabs [data-tab="clients"]');
     await ph.click('[data-act="tab"][data-tab="hbs"]');
+    await ph.click('#hbView [data-k="clients"]');
     await ph.waitForSelector('#hbTable');
     assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await ph.locator('#hbTable .hbc-c .hbc-r >> nth=0').locator('[data-l="Done"]').count(), 1);

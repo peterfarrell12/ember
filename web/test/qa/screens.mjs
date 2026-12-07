@@ -245,6 +245,20 @@ export const COACH_SCREENS = [
   { id: 'lib.wos', area: 'Library', name: 'Workouts', go: shelf('wos'), files: ['08vn-library.js'] },
   { id: 'lib.ex', area: 'Library', name: 'Exercises', go: shelf('ex'), files: ['07e-exercises.js', 'exercises.css'] },
   { id: 'lib.rehab', area: 'Library', name: 'Rehab plans', go: shelf('rehab'), files: ['08vn-library.js'] },
+  {
+    id: 'lib.rehab.new',
+    area: 'Library',
+    name: 'New rehab plan',
+    go: async pg => (await shelf('rehab')(pg), act(pg, 'lbNewRehab')),
+    files: ['08vn-library.js'],
+  },
+  {
+    id: 'lib.rehab.build',
+    area: 'Library',
+    name: 'A rehab plan in the builder',
+    go: async pg => (await shelf('rehab')(pg), act(pg, 'lbRehabHand')),
+    files: ['08vn-library.js', '07-train.js'],
+  },
   { id: 'lib.recipe', area: 'Library', name: 'Recipes', go: shelf('recipe'), files: ['08vd-recipes.js'] },
   {
     id: 'lib.menu',
