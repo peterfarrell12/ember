@@ -501,7 +501,8 @@ function lbReach() {
   const t = (act, icon, l, sm, data = '') =>
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${l}<small>${sm}</small></span></button>`,
     tiles = [
-      grSample() ? t('tab', 'users', 'Groups', 'A feed and a journey together', 'data-tab="groups"') : '',
+      grSample() ? t('tab', 'users', 'Group chats', 'Conversations with several clients', 'data-tab="groups"') : '',
+      grSample() ? t('tab', 'flag', 'Journeys', 'A route travelled by keeping habits', 'data-tab="journeys"') : '',
       t('coRules', 'bolt', 'Automations', 'What happens by itself'),
     ].filter(Boolean);
   return `<div class="grp">Reach your clients</div><div class="lb-reach">${tiles.join('')}</div>`;

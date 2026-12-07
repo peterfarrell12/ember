@@ -1,0 +1,294 @@
+/* ---------- Group chats and Journeys (plan 15: 08vl-groups.js, 08vl-journeys.js) ---------- */
+
+/* Group chats on a computer: the chats on the left, the open chat in the middle, its details folded beside it */
+.gx {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  height: calc(100dvh - 190px);
+  min-height: 440px;
+}
+.gx.det {
+  grid-template-columns: 280px minmax(0, 1fr) 320px;
+}
+.gx > * {
+  min-height: 0;
+}
+.gx-l {
+  overflow-y: auto;
+  padding: 6px;
+}
+.gx-c {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.gx-c .gc {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.gx-c .banner {
+  margin: 0;
+}
+.gx-s {
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+.gx-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 2px 2px 4px;
+}
+.gx-h > .grow {
+  flex: 1 1 180px;
+}
+.gx-n {
+  font-size: 17px;
+}
+.gx-j {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  cursor: pointer;
+}
+.gx-j svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.gx-av {
+  flex: none;
+  font-weight: 700;
+}
+.gx-pl {
+  padding: 6px;
+}
+.gx-tags {
+  margin-bottom: 4px;
+}
+.gx-jr {
+  width: 100%;
+}
+@media (max-width: 1400px) {
+  .gx {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+  .gx.det {
+    grid-template-columns: 230px minmax(0, 1fr) 280px;
+  }
+}
+@media (max-width: 1240px) {
+  .gx,
+  .gx.det {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .gx.det .gx-s {
+    grid-column: 2;
+  }
+  .gx.det .gx-c {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .gx,
+  .gx.det {
+    display: block;
+    height: auto;
+  }
+  .gx-h {
+    padding: 4px 0 8px;
+  }
+  .gx-j {
+    max-width: 150px;
+  }
+}
+
+/* Journeys: a card a journey */
+.jr-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.jr-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+.jr-card:hover {
+  border-color: var(--muted);
+}
+.jr-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.jr-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ember);
+  border-radius: 3px;
+}
+.jr-q {
+  color: var(--gold, var(--ember));
+}
+
+/* one journey */
+.jr-pg {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.jr-h {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jr-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  font-size: 13px;
+}
+.jr-back svg {
+  width: 14px;
+  height: 14px;
+}
+.jr-n {
+  font-size: 22px;
+  margin: 0;
+  line-height: 1.2;
+}
+.jr-stats {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.jr-stats .stat .num {
+  font-size: 24px;
+}
+.jr-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 14px;
+  align-items: start;
+}
+.jr-cols > .stack:empty {
+  display: none;
+}
+.jr-tw {
+  overflow-x: auto;
+}
+.jr-who .tbl {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.jr-who th,
+.jr-who td {
+  text-align: left;
+  padding: 7px 8px;
+  white-space: nowrap;
+}
+.jr-who th {
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.jr-who tr + tr td {
+  border-top: 1px solid var(--line);
+}
+.jr-who td svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 1100px) {
+  .jr-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .jr-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jr-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jr-n {
+    font-size: 19px;
+  }
+  .jr-btns .btn {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+/* the four steps of a new journey */
+.jr-rail {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+  counter-reset: none;
+}
+.jr-rail li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 6px;
+  border-top: 3px solid var(--line);
+  min-width: 0;
+}
+.jr-rail li span {
+  font-weight: 700;
+}
+.jr-rail li.done {
+  border-top-color: var(--ember-soft, var(--line));
+}
+.jr-rail li[aria-current='true'] {
+  color: var(--ink);
+  font-weight: 600;
+  border-top-color: var(--ember);
+}
+@media (max-width: 380px) {
+  .jr-rail li {
+    font-size: 0;
+  }
+  .jr-rail li span {
+    font-size: 12px;
+  }
+}
+
+/* a row in the list of chats, on a phone as on a computer */
+.gx-t {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 11px;
+  text-align: left;
+  min-width: 0;
+}
+.gx-t:hover,
+.gx-t[aria-current='true'] {
+  background: var(--surface-2);
+}
+.gx-t > .grow {
+  min-width: 0;
+}

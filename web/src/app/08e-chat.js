@@ -429,7 +429,7 @@ function msgFab() {
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);
   // with groups joined, the button opens a list of the conversations: the coach first, then each group
-  b.dataset.act = on && grcJoined().length ? 'msgHub' : 'chat';
+  b.dataset.act = on && (grcJoined().length || grcAsked().length) ? 'msgHub' : 'chat';
   b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
   const badge = $('#msgFabN');
   badge.classList.toggle('hide', !n);

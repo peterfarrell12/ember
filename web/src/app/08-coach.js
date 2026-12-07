@@ -706,15 +706,17 @@ function viewCoach() {
           ? libCastsPage()
           : S.tab === 'groups'
             ? grPage()
-            : S.tab === 'hbs'
-              ? coHabitsPage()
-              : S.tab === 'settings'
-                ? coSettings()
-                : S.tab === 'forms'
-                  ? fmPage()
-                  : guided()
-                    ? dhPhone()
-                    : coClients();
+            : S.tab === 'journeys'
+              ? jrPage()
+              : S.tab === 'hbs'
+                ? coHabitsPage()
+                : S.tab === 'settings'
+                  ? coSettings()
+                  : S.tab === 'forms'
+                    ? fmPage()
+                    : guided()
+                      ? dhPhone()
+                      : coClients();
 }
 
 /* ---------- clients ---------- */

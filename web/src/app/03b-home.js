@@ -519,7 +519,7 @@ function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
   ${mealsCard(d)}
   ${quickTiles(d, t)}
   ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
-  ${grTodayCard()}${hkNudge()}${weekReviewCard()}${know}
+  ${hkNudge()}${weekReviewCard()}${know}
   ${closeBtn}`;
 }
 function viewToday() {
@@ -578,7 +578,7 @@ function viewToday() {
   ${coachTodayCard() || (isToday && myUnread() ? msgStrip() : '')}
   ${planStrip(S.date)}
   ${todoCard()}
-  ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${grTodayCard()}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
+  ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}
