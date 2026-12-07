@@ -140,7 +140,7 @@ function lbProgList() {
   const all = lbProgs(),
     rows = libRows(all, { q: LB.q, tag: LB.tag, use: LB.use }, { k: 'ed' });
   if (!all.length)
-    return `${lbProgChips([])}<section class="card stack lb-empty"><h2>Your programmes live here</h2><p class="small muted">Write one with the days side by side, lay one out by body part in a minute, or start from one of Ember's.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="lbNewProg" style="width:auto">${ic('edit')} Write a programme</button><button class="btn sm ghost" data-act="pbOpen" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="lbKind" data-k="starters" style="width:auto">${ic('book')} Ember's starters</button></div></section>`;
+    return `${lbProgChips([])}<section class="card stack lb-empty"><h2>Your programmes live here</h2><p class="small muted">Write one with the days side by side, lay one out by body part in a minute, or start from one of Ember's.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="lbNewProg" style="width:auto">${ic('edit')} Write a programme</button><button class="btn sm ghost" data-act="pbOpen" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="lbKind" data-k="starters" style="width:auto">${ic('book')} Ember's starters</button></div></section>`;
   return `${lbProgChips(libTags(all))}${lbRowsHtml(
     rows.map(r => lbRowProg(S.progs[r.id])),
     { kind: false },
