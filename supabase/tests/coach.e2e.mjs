@@ -1679,7 +1679,7 @@ try {
       await d.click('[data-act="cgCheckin"][data-kind="self"]');
       assert.match(await text(d, ".sheet >> nth=-1"), /Relationship with food for Coach Ann[\s\S]*Bodywhys \(bodywhys\.ie\) in Ireland and Beat \(beateatingdisorders\.org\.uk\) in the UK/);
       await d.click('#ckA0 [data-v="7"]');
-      await d.click("#ckGo");
+      await sendForm(d);
       await until("the self check-in on the server", async () =>
         (await admin.from("coach_checkins").select("id").eq("kind", "self")).data.length === 1,
       );
