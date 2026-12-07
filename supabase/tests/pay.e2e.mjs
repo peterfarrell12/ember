@@ -516,7 +516,9 @@ try {
     await a.click('[data-act="bulkClear"]');
     assert.equal(await a.locator("#cdBulk").count(), 0);
     // the tag filters the list, and the filter can be kept as a view
-    await a.click('#cdBar [data-act="cdTag"]:has-text("Monday group")');
+    await a.click("#cdTagsB");
+    await a.click('.menu [data-act="cdTagFlip"]:has-text("Monday group")');
+    await a.click(".pg-h h1"); // a click away puts the menu away
     await a.waitForFunction(() => document.querySelectorAll("#cdBody tr[data-act]").length === 2);
     await a.click('[data-act="cdViewSave"]');
     await a.fill("#cvwN", "Mondays");
@@ -528,11 +530,11 @@ try {
     await a.click('[data-seg="cdB"] [data-val="b"]');
     assert.match(await text(a, "#cdBoard"), /Invited and applied[\s\S]*First fortnight[\s\S]*Active[\s\S]*Need a look[\s\S]*Paused/i);
     await shot(a, "desk-board", true);
-    // and as a fortnight: a row a client, a square a day, with what is not shared said so
+    // and as a week: a row a client, a square a day, with what is not shared said so
     await a.click('[data-seg="cdB"] [data-val="h"]');
     await a.waitForSelector("#cdHeat tbody tr[data-act]");
-    assert.equal(await a.locator("#cdHeat tbody tr >> nth=0 >> td.hc").count(), 14);
-    assert.match(await text(a, "#cdHeat"), /Client[\s\S]*Food\s+Sessions[\s\S]*0 of 14[\s\S]*A dot is a session/);
+    assert.equal(await a.locator("#cdHeat tbody tr >> nth=0 >> td.hc").count(), 7);
+    assert.match(await text(a, "#cdHeat"), /Client[\s\S]*Food\s+Sessions[\s\S]*0 of 7[\s\S]*A dot is a session/);
     await shot(a, "desk-fortnight", true);
     await a.click('[data-seg="cdB"] [data-val="t"]');
     await a.waitForSelector("table.ctab");

@@ -252,6 +252,20 @@ export const COACH_SCREENS = [
   { id: 'lib.wos', area: 'Library', name: 'Workouts', go: shelf('wos'), files: ['08vn-library.js'] },
   { id: 'lib.ex', area: 'Library', name: 'Exercises', go: shelf('ex'), files: ['07e-exercises.js', 'exercises.css'] },
   { id: 'lib.rehab', area: 'Library', name: 'Rehab plans', go: shelf('rehab'), files: ['08vn-library.js'] },
+  {
+    id: 'lib.rehab.new',
+    area: 'Library',
+    name: 'New rehab plan',
+    go: async pg => (await shelf('rehab')(pg), act(pg, 'lbNewRehab')),
+    files: ['08vn-library.js'],
+  },
+  {
+    id: 'lib.rehab.build',
+    area: 'Library',
+    name: 'A rehab plan in the builder',
+    go: async pg => (await shelf('rehab')(pg), act(pg, 'lbRehabHand')),
+    files: ['08vn-library.js', '07-train.js'],
+  },
   { id: 'lib.recipe', area: 'Library', name: 'Recipes', go: shelf('recipe'), files: ['08vd-recipes.js'] },
   {
     id: 'lib.menu',
@@ -274,10 +288,34 @@ export const COACH_SCREENS = [
   {
     id: 'groups',
     area: 'Reach your clients',
-    name: 'Groups',
+    name: 'Group chats',
     go: tab('groups'),
-    files: ['08vl-groups.js', '08vn-groupchat.js', 'groups.js'],
-    acct: true,
+    files: ['08vl-groups.js', '08vn-groupchat.js', 'groups.js', 'groups.css'],
+  },
+  {
+    id: 'groups.det',
+    area: 'Reach your clients',
+    name: 'A group chat with its details open',
+    go: async pg => {
+      await act(pg, 'tab', { tab: 'groups' });
+      await act(pg, 'grOpen', { id: 'sample' });
+      await act(pg, 'gxDet');
+    },
+    files: ['08vl-groups.js', 'groups.css'],
+  },
+  {
+    id: 'journeys',
+    area: 'Reach your clients',
+    name: 'Journeys',
+    go: tab('journeys'),
+    files: ['08vl-journeys.js', '08vl-groups.js', 'groups.js', 'groups.css'],
+  },
+  {
+    id: 'journey',
+    area: 'Reach your clients',
+    name: 'One journey',
+    go: async pg => act(pg, 'jrOpen', { id: 'samplej' }),
+    files: ['08vl-journeys.js', '08vl-groups.js', 'groups.css'],
   },
   {
     id: 'casts',

@@ -7,7 +7,14 @@ const SAMPLE_REPLIES = [
   'Thanks, that helps. Will do.',
   'Got it. I will let you know how it goes.',
   'Sounds good, talk next week.',
+  'Legs were sore after Monday but I got through it.',
+  'Can we move Thursday to Friday this week?',
+  'Weighed in this morning, down a bit.',
+  'Struggled at the weekend, back on it today.',
 ];
+/* each sample client starts at a different reply, so the inbox does not read as one line over and over (QA P3-2) */
+const sampleReplyAt = (c, i) =>
+  SAMPLE_REPLIES[([...String(c.id)].reduce((n, ch) => n + ch.charCodeAt(0), 0) + i) % SAMPLE_REPLIES.length];
 /* Coach side: the whole thread with one client, oldest first. */
 function threadOf(c) {
   if (!c) return [];
@@ -17,10 +24,7 @@ function threadOf(c) {
     const r = CO.clients[c.id] || {};
     th = r.thread || legacyMsgs(r.msgs);
     if (c.kind === 'sample' && !r.thread)
-      th = th.flatMap((m, i) => [
-        m,
-        { id: m.id + 'r', f: 'u', t: SAMPLE_REPLIES[i % SAMPLE_REPLIES.length], ts: m.ts + 3 * 3600e3 },
-      ]);
+      th = th.flatMap((m, i) => [m, { id: m.id + 'r', f: 'u', t: sampleReplyAt(c, i), ts: m.ts + 3 * 3600e3 }]);
     if (c.kind === 'live') {
       const inn = (LIVE[c.uid] || {}).msgs || [];
       th = th.concat(inn.filter(m => !th.some(x => x.id === m.id)));
@@ -429,7 +433,7 @@ function msgFab() {
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);
   // with groups joined, the button opens a list of the conversations: the coach first, then each group
-  b.dataset.act = on && grcJoined().length ? 'msgHub' : 'chat';
+  b.dataset.act = on && (grcJoined().length || grcAsked().length) ? 'msgHub' : 'chat';
   b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
   const badge = $('#msgFabN');
   badge.classList.toggle('hide', !n);

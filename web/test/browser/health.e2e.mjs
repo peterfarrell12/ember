@@ -1,7 +1,8 @@
 // Apple Health in a real browser, against a stand-in for the phone's Health data (EMBER_HEALTH_STUB):
 // the offer on Today, connecting, what a sync brings into the diary, that a second sync adds nothing twice,
 // and the rule for saving back: a finished day once, never the same day again, never a weigh-in that came
-// from Apple Health in the first place.
+// from Apple Health in the first place. Then the same on an Android phone, through Health Connect: its own name
+// everywhere, a workout's distance asked for, its HRV marked as RMSSD, and a phone that must install it first.
 //   node web/test/browser/health.e2e.mjs  (after a build)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -39,57 +40,68 @@ const key = n => {
 };
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
-/** A new person on a new device, set up, on Today. `health` gives the page a phone with Apple Health. */
-const open = async ({ health = true } = {}) => {
+/** A new person on a new device, set up, on Today. `health` gives the page a phone with Apple Health, or with
+ * Health Connect when `android` is set; `hc` is what Health Connect says when it cannot be used. */
+const open = async ({ health = true, android = false, hc = '' } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => localStorage.setItem('ember:device-only', '1'));
   if (health)
-    await ctx.addInitScript(() => {
-      const at = (n, h, m = 0) => {
-        const d = new Date();
-        d.setDate(d.getDate() - n);
-        d.setHours(h, m, 0, 0);
-        return d.toISOString();
-      };
-      const log = (window.__hk = { asks: [], saved: [] });
-      const daily = {
-        steps: [
-          { startDate: at(1, 0), value: 8432 },
-          { startDate: at(0, 0), value: 2100 },
-        ],
-        calories: [{ startDate: at(1, 0), value: 512 }],
-        restingHeartRate: [{ startDate: at(1, 0), value: 54 }],
-        // asked for only across a workout's own minutes
-        heartRate: [{ startDate: at(1, 18), value: 150, values: { average: 150.4, max: 176 } }],
-      };
-      const samples = {
-        heartRateVariability: [{ startDate: at(1, 4), value: 66 }],
-        sleep: [{ startDate: at(2, 23), endDate: at(1, 6, 30), sleepState: 'asleep', sourceId: 'watch' }],
-        weight: [{ startDate: at(1, 7), value: 84.1, sourceId: 'com.withings.wiScaleNG' }],
-      };
-      window.EMBER_HEALTH_STUB = {
-        isAvailable: async () => ({ available: true, platform: 'ios' }),
-        requestAuthorization: async o => (log.asks.push(o), { writeAuthorized: o.write || [] }),
-        queryAggregated: async o => ({ samples: daily[o.dataType] || [] }),
-        readSamples: async o => ({ samples: samples[o.dataType] || [] }),
-        queryWorkouts: async () => ({
-          workouts: [
-            {
-              workoutType: 'running',
-              duration: 1830,
-              totalEnergyBurned: 402,
-              totalDistance: 5210,
-              startDate: at(1, 18),
-              endDate: at(1, 18, 31),
-              sourceName: 'Connect',
-              sourceId: 'com.garmin.connect.mobile',
-              platformId: 'HK-RUN-1',
-            },
+    await ctx.addInitScript(
+      opt => {
+        const at = (n, h, m = 0) => {
+          const d = new Date();
+          d.setDate(d.getDate() - n);
+          d.setHours(h, m, 0, 0);
+          return d.toISOString();
+        };
+        const log = (window.__hk = { asks: [], saved: [] });
+        const daily = {
+          steps: [
+            { startDate: at(1, 0), value: 8432 },
+            { startDate: at(0, 0), value: 2100 },
           ],
-        }),
-        saveSample: async o => void log.saved.push(o),
-      };
-    });
+          calories: [{ startDate: at(1, 0), value: 512 }],
+          restingHeartRate: [{ startDate: at(1, 0), value: 54 }],
+          // asked for only across a workout's own minutes
+          heartRate: [{ startDate: at(1, 18), value: 150, values: { average: 150.4, max: 176 } }],
+        };
+        const samples = {
+          heartRateVariability: [{ startDate: at(1, 4), value: 66 }],
+          sleep: [{ startDate: at(2, 23), endDate: at(1, 6, 30), sleepState: 'asleep', sourceId: 'watch' }],
+          weight: [{ startDate: at(1, 7), value: 84.1, sourceId: 'com.withings.wiScaleNG' }],
+        };
+        window.EMBER_HEALTH_STUB = {
+          android: opt.android,
+          isAvailable: async () =>
+            opt.android
+              ? opt.hc
+                ? { available: false, platform: 'android', reason: opt.hc }
+                : { available: true, platform: 'android' }
+              : { available: true, platform: 'ios' },
+          openHealthConnectSettings: async () => void (log.settings = (log.settings || 0) + 1),
+          requestAuthorization: async o => (log.asks.push(o), { writeAuthorized: o.write || [] }),
+          queryAggregated: async o => ({ samples: daily[o.dataType] || [] }),
+          readSamples: async o => ({ samples: samples[o.dataType] || [] }),
+          queryWorkouts: async () => ({
+            workouts: [
+              {
+                workoutType: 'running',
+                duration: 1830,
+                totalEnergyBurned: 402,
+                totalDistance: 5210,
+                startDate: at(1, 18),
+                endDate: at(1, 18, 31),
+                sourceName: opt.android ? 'com.garmin.android.apps.connectmobile' : 'Connect',
+                sourceId: opt.android ? 'com.garmin.android.apps.connectmobile' : 'com.garmin.connect.mobile',
+                platformId: 'HK-RUN-1',
+              },
+            ],
+          }),
+          saveSample: async o => void log.saved.push(o),
+        };
+      },
+      { android, hc },
+    );
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto(APP);
@@ -133,7 +145,7 @@ const patchProfile = (pg, fn, arg) =>
 const saved = pg => pg.evaluate(() => window.__hk.saved);
 
 try {
-  await step('without Apple Health (a browser, or Android) nothing about it is shown', async () => {
+  await step('without a phone health store (a browser) nothing about it is shown', async () => {
     const pg = await open({ health: false });
     assert.doesNotMatch(await text(pg, '#main'), /Apple Health/);
     await pg.click('#chipYou');
@@ -354,6 +366,69 @@ try {
       await p2.context().close();
     },
   );
+
+  const an = await open({ android: true });
+  await step(
+    "on an Android phone, Today offers Health Connect, and connecting also asks for a workout's distance",
+    async () => {
+      const main = await text(an, '#main');
+      assert.match(main, /Fill in your day from Health Connect/);
+      assert.doesNotMatch(main, /Apple Health/);
+      await an.click('[data-act="openConnections"]');
+      await an.waitForSelector('[data-act="hkConnect"]');
+      const card = await text(an, '#hkCard');
+      assert.match(card, /Health Connect[\s\S]*Samsung, Pixel Watch[\s\S]*Connect Health Connect/);
+      assert.doesNotMatch(card, /Apple/);
+      await an.click('[data-act="hkConnect"]');
+      await an.waitForSelector('[data-act="hkSyncNow"]');
+      const asks = await an.evaluate(() => window.__hk.asks);
+      assert.ok(asks[0].read.includes('distance') && asks[0].read.includes('workouts'));
+      assert.match(await text(an, '#hkCard'), /Health Connect, App permissions, Ember/);
+      await an.click('#hkCard [data-act="hkSettings"]');
+      assert.equal(await an.evaluate(() => window.__hk.settings), 1, "Health Connect's own settings open");
+    },
+  );
+  await step(
+    'a sync from Health Connect names who recorded the workout, and marks heart rate variability as RMSSD',
+    async () => {
+      await an.waitForFunction(() =>
+        /Last time: 1 workout, 1 weigh-in/.test(document.querySelector('#hkCard').innerText),
+      );
+      const p = await profile(an),
+        y = p.hist[key(1)];
+      assert.deepEqual([y.st, y.hv, y.hm, y.sl], [8432, 66, 'r', 7.5]);
+      const day = await an.evaluate(
+        k => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(x => x.includes('days') && x.includes(k)))),
+        key(1),
+      );
+      assert.deepEqual(
+        day.x.map(x => [x.n, x.src, x.via, x.sid]),
+        [['Run', 'hc', 'Garmin', 'HK-RUN-1']],
+      );
+      await closeSheets(an);
+      await an.click('nav.tabs [data-tab="today"]');
+      await an.click('[data-act="shiftDate"][data-n="-1"]');
+      await an.waitForSelector('#exCard');
+      await an.click('#exCard [data-act="xOpen"]');
+      await an.waitForSelector('#xBody');
+      assert.match(await text(an, '.sheet >> nth=-1'), /Recorded by Garmin, read from Health Connect/);
+      await closeSheets(an);
+    },
+  );
+  await an.context().close();
+
+  await step('an Android phone whose Health Connect needs installing is told so, with the way to get it', async () => {
+    const p3 = await open({ android: true, hc: 'Health Connect needs an update.' });
+    await p3.click('[data-act="openConnections"]');
+    await p3.waitForSelector('[data-act="hkConnect"]');
+    await p3.click('[data-act="hkConnect"]');
+    await p3.waitForSelector('#hkOut .banner');
+    assert.match(await text(p3, '#hkOut'), /needs installing or updating first[\s\S]*Get Health Connect/);
+    await p3.click('#hkOut [data-act="hkSettings"]');
+    assert.equal(await p3.evaluate(() => window.__hk.settings), 1);
+    assert.equal((await profile(p3)).hk, undefined, 'nothing is switched on');
+    await p3.context().close();
+  });
 
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {
