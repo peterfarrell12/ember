@@ -218,6 +218,7 @@ declare global {
   const HEALTH_READ: typeof m22.HEALTH_READ;
   const HEALTH_READ_V: typeof m22.HEALTH_READ_V;
   const HEALTH_WRITE: typeof m22.HEALTH_WRITE;
+  const HEALTH_READ_ANDROID: typeof m22.HEALTH_READ_ANDROID;
   const dayOf: typeof m22.dayOf;
   const sleepByDay: typeof m22.sleepByDay;
   const sleepNights: typeof m22.sleepNights;
