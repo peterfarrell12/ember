@@ -40,6 +40,7 @@ export const MODULES = [
   'plans.js',
   'formdraft.js',
   'progtalk.js',
+  'libask.js',
   'usage.js',
   'bell.js',
   'migrate.js',
@@ -69,6 +70,7 @@ export const MODULES = [
   'cyclehealth.js',
   'shortcuts.js',
   'business.js',
+  'push.js',
   'brief.js',
 ];
 

@@ -20,6 +20,7 @@ const DH = {
   win: '', // the win a reply answers
   busy: false,
   undo: null, // what the last "later" hid, to put back
+  laterKey: '', // the row whose Later notification Undo takes back
 };
 /* the clients a coach's lists show (with an account the coach's own diary is not one of them) */
 const dhShown = () => clientList().filter(c => !(c.kind === 'me' && coachingOn()));
@@ -240,6 +241,7 @@ function dhHideSome(ids, days) {
     queueHide(id, days);
   }
   DH.undo = was;
+  DH.laterKey = '';
 }
 A.dhUndo = () => {
   if (!DH.undo) return;
@@ -249,6 +251,8 @@ A.dhUndo = () => {
     else delete CO.qs[id];
   }
   DH.undo = null;
+  if (DH.laterKey) pushLaterDrop(DH.laterKey);
+  DH.laterKey = '';
   saveCO();
   render();
 };
@@ -300,6 +304,9 @@ A.dhLater = ({ d }) => {
     kept = r.items.length - ids.length,
     name = r.items[0].c ? dhFirst(r.items[0].c) : r.items[0].name || 'This';
   dhHideSome(ids, days);
+  // and on its day it comes back as a notification, where the coach has turned them on (08vn-push.js)
+  DH.laterKey = r.key;
+  pushLater(r, days);
   Object.assign(DH, { open: '', mode: '' });
   render();
   toast(

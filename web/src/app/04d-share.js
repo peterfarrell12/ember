@@ -340,7 +340,7 @@ function rsDraw() {
   const anyEst = RS.items.some(i => i.food.src === 'AI'),
     lib = RS.dest === 'lib',
     steps = RS.steps.length;
-  b.innerHTML = `${RS.by === 'ai' ? `<div class="banner" id="rsByAi">${ic('spark')}<span>This page does not publish its recipe in a form Ember can read directly, so Ember AI read it from the page's words. Check it against the ${RS.link ? 'page' : 'original'}.</span></div>` : ''}
+  b.innerHTML = `${RS.by === 'draft' ? `<div class="banner" id="rsByDraft">${ic('spark')}<span>Written by Ember AI from what you asked for, and each ingredient matched to Ember's food data. Check the amounts; the method opens in the recipe editor.</span></div>` : ''}${RS.by === 'ai' ? `<div class="banner" id="rsByAi">${ic('spark')}<span>This page does not publish its recipe in a form Ember can read directly, so Ember AI read it from the page's words. Check it against the ${RS.link ? 'page' : 'original'}.</span></div>` : ''}
     <label class="f">Name<input class="inp" id="rsName" maxlength="60" value="${esc(RS.name)}" autocomplete="off" data-on="rsName" placeholder="Chicken curry"></label>
     <div class="grid2"><label class="f">Servings it makes<input class="inp" id="rsSv" inputmode="decimal" value="${RS.sv}" data-on="rsSv"></label><label class="f">Minutes to make<input class="inp" id="rsMin" inputmode="numeric" value="${RS.mins || ''}" placeholder="Optional" data-on="rsMin"></label></div>
     <section class="card" id="rsPer">${rsPerHtml()}</section>
@@ -366,7 +366,7 @@ function rsDraw() {
         ? `<div class="card" id="rsHow"><div class="between"><h2>Method</h2><button class="link" data-act="rsHow">${RS.how ? 'Do not keep it' : 'Keep it'}</button></div>${RS.how ? `<ol class="rs-steps">${RS.steps.map(s => `<li>${esc(String(s).replace(/^(step\s*)?\d+[.):]\s*/i, ''))}</li>`).join('')}</ol><p class="tiny muted">${RS.site ? 'Written by ' + esc(RS.site) + '. ' : ''}Kept with this recipe for you alone: it is not shared with a coach or anyone else.</p>` : `<p class="small muted">The method will stay on the site, with a link back to it.</p>`}</div>`
         : ''
     }
-    <p class="tiny muted" id="rsFrom">${RS.link ? `Ingredients read from <a class="link" href="${esc(RS.link)}" target="_blank" rel="noopener noreferrer">${esc(RS.site)}</a> and matched to Ember's food data.${lib ? ' The method stays on the site because it is theirs: write your own under Method if you want one.' : !steps ? ' The method is on the site.' : ''} No picture is copied.` : "Ingredients read from what you shared and matched to Ember's food data."}</p>`;
+    <p class="tiny muted" id="rsFrom">${RS.by === 'draft' ? 'Drafted by Ember AI, not saved. Nothing reaches a client until you assign it.' : RS.link ? `Ingredients read from <a class="link" href="${esc(RS.link)}" target="_blank" rel="noopener noreferrer">${esc(RS.site)}</a> and matched to Ember's food data.${lib ? ' The method stays on the site because it is theirs: write your own under Method if you want one.' : !steps ? ' The method is on the site.' : ''} No picture is copied.` : "Ingredients read from what you shared and matched to Ember's food data."}</p>`;
   const f = $('#rsFoot');
   f.classList.remove('hide');
   f.innerHTML = lib
@@ -513,7 +513,8 @@ A.rsLib = () => {
       sv: Math.max(0.25, num(RS.sv, 1)),
       ...(RS.mins ? { mins: RS.mins } : {}),
       items: items.map(x => ktIng(ingSaved(x))),
-      steps: [],
+      // a site's method stays on the site; one Ember AI wrote for the coach (08vu-libask.js) is theirs to change
+      steps: RS.by === 'draft' ? (RS.dsteps || []).slice() : [],
       tags: [],
       ...(RS.site ? { from: RS.site } : {}),
       ...(RS.link ? { url: RS.link } : {}),

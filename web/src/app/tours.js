@@ -85,13 +85,13 @@ export const TOURS = {
         {
           at: 'dash.later',
           t: 'Later, and back by itself',
-          s: 'Tomorrow, three days or next week. The row comes back on its day, and Undo puts it back at once.',
+          s: 'Tomorrow, three days or next week. The row comes back on its day, as a notification too if you turn them on, and Undo puts it back at once.',
         },
         {
           at: 'nav.bell',
           go: 'co.shut',
           t: 'The bell',
-          s: 'What has come up since you last opened it: a check-in in, one gone late, an invitation accepted. Messages keep their own count.',
+          s: 'What has come up since you last opened it: a check-in in, one gone late, an invitation accepted. Messages keep their own count. Settings, Notifications chooses what also reaches your phone.',
         },
         {
           at: 'nav.find',

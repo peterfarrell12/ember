@@ -477,8 +477,10 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Business[\s\S]*Reach your clients[\s\S]*Broadcasts/i,
+      /Add a client[\s\S]*Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Business[\s\S]*Reach your clients[\s\S]*Broadcasts[\s\S]*Settings/i,
     );
+    // Payments is a row in Settings, Plan and payments, and a Home shortcut on a phone: not in the side bar
+    assert.equal(await a.locator('nav.tabs [data-act="payHome"]').count(), 0);
     // Activity is the bell in the header now, not a side bar item
     assert.equal(await a.locator('nav.tabs .sb-i[data-tab="feed"]').count(), 0);
     assert.equal(await a.locator("#chipBell:not(.hide)").count(), 1);
