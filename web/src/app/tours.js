@@ -421,6 +421,70 @@ export const TOURS = {
   ],
 };
 
+/* Every way round the app (each side bar entry, each phone tab, each Home shortcut on a coach's phone) is either
+   lit by a step of that side's chapters or listed here with the reason it is left out. web/test/tours.test.mjs
+   finds the ways round in the screens themselves (coSidebar, coTabs, dhPhone, modeSideHtml for a coach; meSidebar
+   and meTabs for a person) and fails on one that is neither, and on a line here that no screen has any more. So a
+   new entry in a side bar or a tab bar asks, in the test, whether the tour should show it.
+   A way round is named by its data-tour name, else nav. and its tab, else nav. and its action. */
+/** @type {Record<string, Record<string, string>>} */
+export const TOUR_LEFT_OUT = {
+  coach: {
+    'nav.home': 'The dashboard is the Your desk chapter; its side bar entry waits for the Your workspace chapter',
+    'nav.clients': 'Waits for the Getting around chapter (the phone Home tab, Clients on a computer)',
+    'nav.msgs': 'Waits for the Getting around chapter; Reaching your clients opens Messages by its move',
+    'nav.inbox': 'The check-in chapter opens one by its move; the side bar entry waits for Your workspace',
+    'nav.mode': 'The Coach / Me switch waits for the Getting around chapter',
+    'nav.library': 'Waits for the Your Library chapter',
+    'nav.hbs': 'Waits for the Forms and habits chapter',
+    'nav.coHeat': 'The fortnight across clients waits for The calendar chapter',
+    'nav.coAdd': 'Adding a client waits for the Your first real client chapter',
+    'nav.cgInvite': 'Inviting a client waits for the Your first real client chapter',
+    'nav.cdMany': 'Adding several clients waits for the Your first real client chapter',
+    'nav.mvOpen': 'Moving from another app waits for the Your first real client chapter',
+    'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
+    'nav.feed': 'Only in the device-only mode, which has no tour',
+    'nav.coProfile': 'Shown in place of Invite only before coaching is on, in the device-only mode, which has no tour',
+    'nav.cgPage': 'Your page needs a real account and is set up in Get set up, which walks it line by line',
+    'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
+    'nav.coLeads': 'Leads come from a real public page; Sample clients bring none to show',
+    'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
+    'nav.payHome': "Payments: no step of the tour names a price or a plan (owner's rule)",
+    'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
+    'nav.dhArrange':
+      'The phone copy of Arrange this page, which the Your desk chapter lights on the desk (dash.arrange)',
+  },
+  me: {
+    'nav.today':
+      "The Today chapter walks the page itself; the tab waits for a Getting around chapter of the person's own",
+    'nav.train': "Waits for the person's Train chapter, not written yet",
+    'nav.nutrition': "Waits for the person's logging chapter, not written yet",
+    'nav.progress': "Waits for the person's Progress chapter, not written yet",
+    'nav.hbView': "Habits wait for the person's habits chapter, not written yet; Today lights To do today",
+    'nav.myInsightsOpen': "Insights wait for the person's Progress chapter, not written yet",
+    'nav.quests':
+      'Streak and quests open from the flame and explain themselves; Quests is a tab only in the device-only mode',
+    'nav.cal': "The calendar waits for the person's Train chapter, not written yet",
+    'nav.addWeight': 'Weighing in is one of the things the plus offers, which the Today chapter lights',
+    'nav.voice': 'Talking to Ember AI is the microphone, which the Today chapter lights (today.voice)',
+    'nav.coachSpace':
+      "The Your coach chapter walks the coach's space itself; the side bar entry is the computer's way in",
+    'nav.find': "The computer's search; waits for a Getting around chapter of the person's own",
+    'nav.you': 'The You page lists the person and their tools, and names itself',
+    'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
+  },
+};
+
+/** the places of one side that no chapter lights
+ * @param {string} side
+ * @param {string[]} places
+ * @returns {string[]} */
+export function tourUnlit(side, places) {
+  const lit = new Set();
+  for (const ch of TOURS[side] || []) for (const st of ch.steps) if (st.at) lit.add(st.at);
+  return [...new Set(places)].filter(p => !lit.has(p)).sort();
+}
+
 /** every name a step points at or waits for, for the test that looks for each in the screens
  * @returns {string[]} */
 export function tourNames() {

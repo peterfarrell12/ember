@@ -1,0 +1,27 @@
+# Peter's rule (7 December 2026): every feature says whether the guided tour needs updating. A pull request that
+# changes a screen fails this check until its description has a "Tour:" line with an answer in it.
+name: Tour line
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  tour-line:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pull request says whether the tour needs updating
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/tour-line.mjs

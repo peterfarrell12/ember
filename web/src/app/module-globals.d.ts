@@ -610,6 +610,8 @@ declare global {
   const depthGrams: typeof m49.depthGrams;
   const depthWhy: typeof m49.depthWhy;
   const TOURS: typeof m50.TOURS;
+  const TOUR_LEFT_OUT: typeof m50.TOUR_LEFT_OUT;
+  const tourUnlit: typeof m50.tourUnlit;
   const tourNames: typeof m50.tourNames;
   const tourMoves: typeof m50.tourMoves;
   const tourClean: typeof m50.tourClean;
