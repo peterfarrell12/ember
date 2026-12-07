@@ -10,18 +10,20 @@
 --
 -- Today's groups that carry a journey are split here: the journey moves to a new row of its own, with the same
 -- members as they answered (their chosen names, private and muted as they were) and their days, and the chat keeps
--- its messages, files and members.
+-- its messages, files and members. Nothing is deleted: messages, photos, files and reactions stay on the chat.
+--
+-- Safe to run twice: each step checks before it acts, and the split only finds chats that still carry a journey.
 
 alter table public.coach_groups
-  add column kind text not null default 'chat' check (kind in ('chat', 'journey')),
-  add column chat_id uuid references public.coach_groups on delete set null;
-create index coach_groups_chat on public.coach_groups (chat_id) where chat_id is not null;
+  add column if not exists kind text not null default 'chat' check (kind in ('chat', 'journey')),
+  add column if not exists chat_id uuid references public.coach_groups on delete set null;
+create index if not exists coach_groups_chat on public.coach_groups (chat_id) where chat_id is not null;
 
 grant insert (kind, chat_id) on public.coach_groups to authenticated;
 grant update (chat_id) on public.coach_groups to authenticated;
 
 -- a journey's chat_id must be one of the same coach's chats
-create function public.coach_groups_chat_ok() returns trigger
+create or replace function public.coach_groups_chat_ok() returns trigger
   language plpgsql security definer set search_path = ''
 as $$
 begin
@@ -35,6 +37,7 @@ begin
   return new;
 end;
 $$;
+drop trigger if exists coach_groups_chat_ok on public.coach_groups;
 create trigger coach_groups_chat_ok before insert or update of chat_id, kind on public.coach_groups
   for each row execute function public.coach_groups_chat_ok();
 
@@ -54,7 +57,8 @@ begin
       returning id into j;
     insert into public.coach_group_members (group_id, link_id, state, name, private, muted, asked_at, joined_at)
       select j, m.link_id, m.state, m.name, m.private, m.muted, m.asked_at, m.joined_at
-        from public.coach_group_members m where m.group_id = g.id;
+        from public.coach_group_members m where m.group_id = g.id
+      on conflict do nothing;
     update public.coach_group_days set group_id = j where group_id = g.id;
     update public.coach_groups set challenge = null where id = g.id;
   end loop;
@@ -62,6 +66,7 @@ end;
 $$;
 
 -- from now on a chat has no journey and a journey always has one
+alter table public.coach_groups drop constraint if exists coach_groups_kind_challenge;
 alter table public.coach_groups add constraint coach_groups_kind_challenge
   check ((kind = 'chat' and challenge is null) or (kind = 'journey' and challenge is not null));
 
@@ -121,7 +126,7 @@ end;
 $$;
 
 -- and the coach cannot post into a journey by the table either
-drop policy "posts: the coach of the group" on public.coach_group_posts;
+drop policy if exists "posts: the coach of the group" on public.coach_group_posts;
 create policy "posts: the coach of the group" on public.coach_group_posts
   for all to authenticated using (public.coach_group_mine(group_id))
   with check (

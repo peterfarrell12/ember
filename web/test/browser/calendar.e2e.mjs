@@ -222,26 +222,32 @@ try {
     await pg.click('[data-seg="calV"] [data-val="m"]');
   });
 
-  await step('an item’s sheet: change it, tick it off for a sample, and remove the rest of a repeat', async () => {
-    await pg.click(`.cal-c[data-d="${k2}"]`);
-    await pg.click('#calDay .cal-it.co >> text=Full body A');
-    await pg.waitForSelector('.sheet >> text=Goblet squat');
-    await pg.click('[data-act="calChange"]');
-    await pg.fill('#caT', 'Full body B');
-    await pg.click('#caGo');
-    await pg.waitForSelector('.toast >> text=Changed');
-    assert.match(await text(pg, '#calDay'), /Full body B/);
-    await pg.click('#calDay .cal-it.co >> text=Full body B');
-    await pg.click('[data-act="calOwnTick"]');
-    assert.ok((await pg.locator('#calDay .cal-it.co.done >> text=Full body B').count()) === 1);
-    const k8 = plus(today(), 8);
-    await pg.click('[data-act="cvCalNav"][data-n="1"]').catch(() => {});
-    if (!(await pg.locator(`.cal-c[data-d="${k8}"]`).count())) await pg.click('[data-act="cvCalNav"][data-n="-1"]');
-    await pg.click(`.cal-c[data-d="${k8}"]`);
-    await pg.click('#calDay .cal-it.co >> text=Run, 25 min');
-    await pg.click('[data-act="calDel"][data-all="1"]');
-    await pg.waitForSelector('.toast >> text=/removed/');
-  });
+  await step(
+    'an item opens in place: change it, tick it off for a sample, and remove the rest of a repeat',
+    async () => {
+      await pg.click(`.cal-c[data-d="${k2}"]`);
+      await pg.click('#calDay .cal-it.co >> text=Full body A');
+      // the detail unfolds under its row, in the day beside the month: no sheet over the page
+      await pg.waitForSelector('#calDay #calIn >> text=Goblet squat');
+      assert.equal(await pg.locator('#calDay .cal-it.co.open[aria-expanded="true"]').count(), 1);
+      await pg.click('#calIn [data-act="calChange"]');
+      await pg.fill('#caT', 'Full body B');
+      await pg.click('#caGo');
+      await pg.waitForSelector('.toast >> text=Changed');
+      assert.match(await text(pg, '#calDay'), /Full body B/);
+      if (!(await pg.locator('#calIn').count())) await pg.click('#calDay .cal-it.co >> text=Full body B');
+      await pg.click('#calIn [data-act="calOwnTick"]');
+      assert.ok(await pg.locator('#ccBody').count(), 'the client page is still open');
+      assert.ok((await pg.locator('#calDay .cal-it.co.done >> text=Full body B').count()) === 1);
+      const k8 = plus(today(), 8);
+      await pg.click('[data-act="cvCalNav"][data-n="1"]').catch(() => {});
+      if (!(await pg.locator(`.cal-c[data-d="${k8}"]`).count())) await pg.click('[data-act="cvCalNav"][data-n="-1"]');
+      await pg.click(`.cal-c[data-d="${k8}"]`);
+      await pg.click('#calDay .cal-it.co >> text=Run, 25 min');
+      await pg.click('#calIn [data-act="calDel"][data-all="1"]');
+      await pg.waitForSelector('.toast >> text=/removed/');
+    },
+  );
 
   for (const w of [390, 320]) {
     await step(

@@ -211,6 +211,8 @@ export const COACH_FLOWS = [
     name: 'Habits page lists every sample client with a week of seven cells',
     async run(pg, { act, expect }) {
       await act(pg, 'tab', { tab: 'hbs' });
+      // Your habits opens first; the clients' week is the second view
+      await pg.click('#hbView [data-k="clients"]');
       const txt = await pg.locator('#main').innerText();
       expect(/Sample/.test(txt), 'the Habits page does not mark its sample clients Sample');
       const rows = await pg.locator('#main [data-act="hbAbout"], #main .hbg-r, #main .hb-row').count();

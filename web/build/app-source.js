@@ -44,6 +44,7 @@ export const MODULES = [
   'bell.js',
   'migrate.js',
   'habits.js',
+  'habittalk.js',
   'automations.js',
   'packages.js',
   'groups.js',
@@ -67,6 +68,7 @@ export const MODULES = [
   'cycle.js',
   'cyclehealth.js',
   'shortcuts.js',
+  'brief.js',
 ];
 
 export const numbered = dir =>
