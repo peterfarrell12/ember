@@ -894,7 +894,7 @@ function openFood(food, opts = {}) {
     <div class="amt"><div class="f"><label for="fdSv">Number of servings</label><div class="stp"><button data-act="fdStep" data-d="-1" aria-label="Fewer servings">${ic('minus')}</button><input class="inp" id="fdSv" inputmode="decimal" value="${sv}" data-on="fdSv"><button data-act="fdStep" data-d="1" aria-label="More servings">${ic('plus')}</button></div></div>
       <div class="tot"><span>Total</span><b class="tn" id="fdEq"></b></div></div>
     <div class="chips" id="fdChips"></div>
-    ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}
+    ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}${fdWithHtml()}
     <div class="card" id="fdNut"></div>${food.nog ? '' : `<p class="tiny muted" style="text-align:center">Per 100 ${FD.bw}: ${fmt(food.k)} kcal, protein ${r1(food.p)} g, carbs ${r1(food.c)} g, fat ${r1(food.f)} g</p>`}${Store.durable && /^[bmog]/.test(food.id || '') ? `<button class="link small" data-act="fdWrong" style="align-self:center">These figures are wrong</button>` : ''}
     ${food.src === 'AI' ? `<div class="banner">${ic('spark')}<span>This is an estimate, not a database entry. Search for the food to use measured values.</span></div>` : ''}${FD.edit ? askCoachBtn('meal', S.date, FD.edit.id, FD.edit.n) : ''}
   </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>${guided() ? `<button class="btn ghost" style="width:auto" id="fdSwap" data-act="swapEntry">Swap</button>` : ''}` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
@@ -1123,7 +1123,37 @@ A.fdGo = async () => {
     saveProfile();
     return fn(food, g, label);
   }
-  logEntries([{ ...portion(FD.food, g), m: FD.meal, u: label, ...amt }], FD.via);
+  // a recipe's optional parts ticked in (rice with a curry) go in as lines of their own, at the recipe's portion
+  const withs = fdWithItems().filter((x, i) => FD.with && FD.with[i]);
+  logEntries(
+    [
+      { ...portion(FD.food, g), m: FD.meal, u: label, ...amt },
+      ...withs.map(x => ({ ...portion(ingFood(x), r1(x.g * fdServings(g))), m: FD.meal, u: '' })),
+    ],
+    FD.via,
+  );
+};
+/* how many of the recipe's servings g is, so an optional part logged with two servings is two portions */
+const fdServings = g => {
+  const one = FD.food.ports && FD.food.ports[0] && FD.food.ports[0][1];
+  return one > 0 ? Math.round((g / one) * 4) / 4 || 1 : 1;
+};
+/* a person's own recipe with optional parts: each is ticked in, or left out, when a serving is logged */
+function fdWithItems() {
+  const id = (FD && !FD.pick && !FD.edit && guided() && FD.food.id) || '';
+  const r = /^r/.test(id) && S.recipes[id.slice(1)];
+  return r ? optItems(r.items).filter(x => x.g > 0 && x.k != null) : [];
+}
+function fdWithHtml() {
+  const os = fdWithItems();
+  FD.with = {};
+  return os.length
+    ? `<div class="chips" id="fdWith">${os.map((x, i) => `<button class="chip-b" data-act="fdWith" data-i="${i}" aria-pressed="false">With ${esc(optName(x.n))}</button>`).join('')}</div>`
+    : '';
+}
+A.fdWith = ({ i }, el) => {
+  FD.with[i] = !FD.with[i];
+  el.setAttribute('aria-pressed', String(FD.with[i]));
 };
 
 /* Swap: another food in the place of one already logged, at the same weight, in the same meal and at the same
@@ -1648,21 +1678,54 @@ function renderRecipe() {
   b.innerHTML = `<label class="f">Name<input class="inp" id="reName" value="${esc(RE.n)}" placeholder="Chicken curry" autocomplete="off" data-on="reName"></label>
     <label class="f">Servings it makes<input class="inp" id="reSv" inputmode="decimal" value="${RE.sv}" data-on="reSv"></label>
     <div class="card"><div class="between"><h2>Ingredients</h2><span class="muted small tn">${fmt(t.g)} g in total</span></div>
-      ${RE.items.map((it, i) => `<div class="entry" style="grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(it.n)}</span><span class="k">${fmt(it.k)}</span><button class="icon-btn" data-act="reDel" data-i="${i}" aria-label="Remove ${esc(it.n)}">${ic('x')}</button><span class="s">${srcBadge(it.src)}${esc(it.g + ' g')}</span></div>`).join('') || '<p class="empty">No ingredients yet.</p>'}
+      ${
+        guided()
+          ? RE.items.length
+            ? ingGroups(
+                RE.items,
+                (it, i) =>
+                  `<div class="entry" style="grid-template-columns:1fr auto auto;align-items:center"><button class="re-ingb" data-act="reIng" data-i="${i}" aria-label="Change ${esc(it.n)}"><span class="n">${esc(it.n)}</span></button><span class="k">${fmt(it.k)}</span><button class="icon-btn" data-act="reDel" data-i="${i}" aria-label="Remove ${esc(it.n)}">${ic('x')}</button><span class="s">${srcBadge(it.src)}${esc(it.g + ' g' + (it.opt ? ' a serving' : ''))}</span></div>`,
+              )
+            : '<p class="empty">No ingredients yet.</p>'
+          : RE.items
+              .map(
+                (it, i) =>
+                  `<div class="entry" style="grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(it.n)}</span><span class="k">${fmt(it.k)}</span><button class="icon-btn" data-act="reDel" data-i="${i}" aria-label="Remove ${esc(it.n)}">${ic('x')}</button><span class="s">${srcBadge(it.src)}${esc(it.g + ' g')}</span></div>`,
+              )
+              .join('') || '<p class="empty">No ingredients yet.</p>'
+      }
       <button class="addline" data-act="reAdd">${ic('plus')} Add an ingredient</button><button class="addline" data-act="reSay" style="border-top:0;margin-top:0">${ic('mic')} Describe the ingredients</button>${recipeLinkOn() ? `<button class="addline" data-act="reLink" style="border-top:0;margin-top:0">${ic('link')} Import from a link</button>` : ''}${recipeFromLine(RE)}</div>
-    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}`;
+    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal${guided() && withWords(t.k / sv, RE.items) ? `, <span id="reWith">${esc(withWords(t.k / sv, RE.items))}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}`;
 }
 I.reName = el => (RE.n = el.value);
 I.reSv = el => {
   RE.sv = Math.max(0.25, num(el.value, 1));
   const t = recipeTotals(RE);
   $('#rePerK').textContent = fmt(t.k / RE.sv);
+  if ($('#reWith')) $('#reWith').textContent = withWords(t.k / RE.sv, RE.items);
   $('#rePer').innerHTML =
     `<span><b>${r1(t.p / RE.sv)} g</b> protein</span><span><b>${r1(t.c / RE.sv)} g</b> carbs</span><span><b>${r1(t.f / RE.sv)} g</b> fat</span>`;
 };
 A.reDel = ({ i }) => {
   RE.items.splice(+i, 1);
   renderRecipe();
+};
+/* with an account: an ingredient opens to change how much, swap the food, make it optional or remove it */
+A.reIng = ({ i }) => {
+  const r = RE,
+    x = r.items[+i];
+  if (!x) return;
+  ingOpen(
+    { food: ingFood(x), g: x.g, opt: !!x.opt },
+    next => {
+      if (RE !== r) return;
+      if (!next) r.items.splice(+i, 1);
+      else if (next.g > 0) r.items[+i] = ingSaved(next);
+      else return toast('Give it an amount, or remove it.');
+      renderRecipe();
+    },
+    { sv: r.sv || 1 },
+  );
 };
 A.reAdd = () =>
   openAdd({
@@ -1688,6 +1751,7 @@ A.reSay = () =>
 A.saveRecipe = () => {
   if (!RE.n.trim()) return toast('Give the recipe a name.');
   if (!RE.items.length) return toast('Add at least one ingredient.');
+  if (RE.items.every(x => x.opt)) return toast('Add at least one ingredient that is not optional.');
   const isNew = !RE.id;
   if (isNew) RE.id = newId();
   RE.n = RE.n.trim();

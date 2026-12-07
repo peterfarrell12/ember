@@ -588,6 +588,13 @@ declare global {
   const suspects: typeof m47.suspects;
   const methodText: typeof m47.methodText;
   const numberedLines: typeof m47.numberedLines;
+  const optPortion: typeof m47.optPortion;
+  const optGrams: typeof m47.optGrams;
+  const optName: typeof m47.optName;
+  const optItems: typeof m47.optItems;
+  const optAdds: typeof m47.optAdds;
+  const withWords: typeof m47.withWords;
+  const optMove: typeof m47.optMove;
   const PHOTO_HOW: typeof m48.PHOTO_HOW;
   const PHOTO_ON: typeof m48.PHOTO_ON;
   const photoBox: typeof m48.photoBox;
