@@ -281,10 +281,34 @@ export const COACH_SCREENS = [
   {
     id: 'groups',
     area: 'Reach your clients',
-    name: 'Groups',
+    name: 'Group chats',
     go: tab('groups'),
-    files: ['08vl-groups.js', '08vn-groupchat.js', 'groups.js'],
-    acct: true,
+    files: ['08vl-groups.js', '08vn-groupchat.js', 'groups.js', 'groups.css'],
+  },
+  {
+    id: 'groups.det',
+    area: 'Reach your clients',
+    name: 'A group chat with its details open',
+    go: async pg => {
+      await act(pg, 'tab', { tab: 'groups' });
+      await act(pg, 'grOpen', { id: 'sample' });
+      await act(pg, 'gxDet');
+    },
+    files: ['08vl-groups.js', 'groups.css'],
+  },
+  {
+    id: 'journeys',
+    area: 'Reach your clients',
+    name: 'Journeys',
+    go: tab('journeys'),
+    files: ['08vl-journeys.js', '08vl-groups.js', 'groups.js', 'groups.css'],
+  },
+  {
+    id: 'journey',
+    area: 'Reach your clients',
+    name: 'One journey',
+    go: async pg => act(pg, 'jrOpen', { id: 'samplej' }),
+    files: ['08vl-journeys.js', '08vl-groups.js', 'groups.css'],
   },
   {
     id: 'casts',

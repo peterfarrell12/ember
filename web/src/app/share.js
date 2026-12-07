@@ -164,3 +164,86 @@ export function methodText(steps) {
 /** The ingredient lines numbered, as the recipe_items task takes them. */
 export const numberedLines = lines =>
   lines.map((l, i) => i + 1 + '. ' + String(l).replace(/\s+/g, ' ').trim().slice(0, 200)).join('\n');
+
+/* ---------- optional ingredients ----------
+   A line a recipe marks optional or "to serve" (rice with a curry, bread with a soup) is kept, under Optional,
+   instead of being dropped. An optional ingredient (`opt` on the item) is weighed for one serving, not for the
+   whole recipe, and is never in the serving's own figure: the serving says what it comes to with it beside
+   that, and whoever logs a serving ticks it in or leaves it out. */
+
+/**
+ * The amount of an optional ingredient for one serving when the recipe gives none: the food's own first
+ * portion in Ember's food data (boiled basmati rice, 180 g), and only for a food that is in the food data. 0
+ * when there is none, which asks for an amount rather than inventing one.
+ * @param {{ id?: string, ports?: [string, number][] } | null | undefined} food
+ */
+export function optPortion(food) {
+  if (!food || !food.id) return 0;
+  const p = Array.isArray(food.ports) && food.ports[0],
+    g = p ? Number(p[1]) : 0;
+  return g > 0 && g <= 2000 ? Math.round(g * 10) / 10 : 0;
+}
+
+/**
+ * An optional line's weight for one serving, from what Ember AI read: the line's own amount shared between the
+ * servings when it gives one, else the food's portion.
+ * @param {unknown} grams the whole recipe's grams as read, or null
+ * @param {number} sv servings the recipe makes
+ * @param {{ id?: string, ports?: [string, number][] }} food
+ */
+export function optGrams(grams, sv, food) {
+  const g = Number(grams);
+  if (grams != null && grams !== '' && g > 0) return Math.round((g / Math.max(0.25, Number(sv) || 1)) * 10) / 10;
+  return optPortion(food);
+}
+
+/** An optional part as it is said: "basmati rice" for "Basmati rice, boiled". */
+export const optName = n =>
+  String(n || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+
+/** The optional items of a recipe. */
+export const optItems = items => (Array.isArray(items) ? items : []).filter(x => x && x.opt);
+
+/**
+ * What the optional parts add to one serving, and their names.
+ * @param {{ opt?: unknown, n?: string, g?: number, k?: number, p?: number, c?: number, f?: number }[]} items
+ */
+export function optAdds(items) {
+  const t = { k: 0, p: 0, c: 0, f: 0, names: /** @type {string[]} */ ([]) };
+  for (const x of optItems(items)) {
+    if (!(x.g > 0) || x.k == null) continue;
+    t.k += Number(x.k) || 0;
+    t.p += Number(x.p) || 0;
+    t.c += Number(x.c) || 0;
+    t.f += Number(x.f) || 0;
+    t.names.push(optName(x.n));
+  }
+  return t;
+}
+
+/**
+ * "760 kcal with basmati rice": a serving with every optional part, said after its own figure. '' when there are none.
+ * @param {number} base kcal a serving without them
+ * @param {Parameters<typeof optAdds>[0]} items
+ */
+export function withWords(base, items) {
+  const a = optAdds(items);
+  if (!a.names.length || !(a.k > 0)) return '';
+  const what = a.names.length === 1 ? a.names[0] : a.names.length === 2 ? a.names.join(' and ') : 'everything optional';
+  return `${Math.round(base + a.k).toLocaleString('en-IE')} kcal with ${what}`;
+}
+
+/**
+ * Moving an ingredient in or out of Optional keeps what it means: a whole recipe's amount becomes one serving's
+ * and back.
+ * @param {number} g
+ * @param {number} sv
+ * @param {boolean} toOpt
+ */
+export const optMove = (g, sv, toOpt) => {
+  const s = Math.max(0.25, Number(sv) || 1);
+  return Math.round((toOpt ? g / s : g * s) * 10) / 10;
+};

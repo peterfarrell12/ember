@@ -39,10 +39,11 @@ const CX = {
 function ctxFresh() {
   Object.assign(CX, { srcs: [], pieces: [], keep: new Set(), missed: [], step: 'add', err: '', open: '', saved: [] });
 }
-A.ctxOpen = () => {
+A.ctxOpen = ({ lib } = {}) => {
   if (!AI.sample) return toast('Reading your material needs Ember AI, which is not available here.');
-  if (CX.step === 'done' || CX.changed) ctxFresh();
-  Object.assign(CX, { changed: null, err: '', open: '', saved: [] });
+  if (CX.step === 'done' || CX.changed || !!lib !== !!CX.lib) ctxFresh();
+  // from the Library's box (08vu-libask.js): the same reader, said as bringing something into the Library
+  Object.assign(CX, { changed: null, err: '', open: '', saved: [], lib: !!lib });
   if (CX.step === 'read' && !CX.busy) CX.step = CX.pieces.length ? 'found' : 'add';
   CX.box = openSheet(ctxHtml(), true);
   sheets[sheets.length - 1]._onClose = () => (CX.box = null);
@@ -95,7 +96,7 @@ const ctxSrcState = s =>
               ? 'A link, read by Ember’s server'
               : 'Ready to read';
 function ctxHtml() {
-  const head = sh('Set up from what you already use');
+  const head = sh(CX.lib ? 'Bring it into your Library' : 'Set up from what you already use');
   if (CX.step === 'read')
     return `${head}<div class="sheet-b"><div class="busy"><div class="spinner"></div>${esc(CX.busy || 'Reading')}</div>
       <div class="stack cx-list">${CX.srcs
@@ -114,7 +115,7 @@ function ctxHtml() {
   const ready = CX.srcs.filter(s => s.state === 'new' || s.state === 'fail'),
     reqs = ready.reduce((n, s) => n + (s.parts ? s.parts.length : 1), 0);
   return `${head}<div class="sheet-b">
-    <p class="small">Give Ember the things you already coach with, and it sets you up from them in your own words: your consultation and check-in forms, your welcome, guides, checklists, links and habits. You check every piece beside your original before anything is saved.</p>
+    <p class="small">${CX.lib ? 'Give Ember a file and Ember AI says what is in it. A programme and recipes go to their own readers, exactly as written; guides, checklists, links, forms and habits are kept as your own. You check every piece beside your original before anything is saved.' : 'Give Ember the things you already coach with, and it sets you up from them in your own words: your consultation and check-in forms, your welcome, guides, checklists, links and habits. You check every piece beside your original before anything is saved.'}</p>
     <button class="cx-drop" id="cxDrop" data-act="ctxPick">${ic('upload')}<b>Drop files here, or choose them</b><small>PDF, Word, Excel, CSV, text, or photos of pages. Up to ${CTX_MAX_SOURCES} at once.</small></button>
     ${Store.durable && authConfigured() ? `<label class="f">Links that anyone can open<textarea class="inp" id="cxLinks" rows="2" placeholder="A Google Sheet, Doc or Form shared as “Anyone with the link”, a Typeform, or your website" autocapitalize="off" spellcheck="false"></textarea></label><button class="btn sm ghost" data-act="ctxLinkAdd" style="align-self:flex-start;width:auto">Add the links</button>` : ''}
     <label class="f">Or paste text<textarea class="inp" id="cxPaste" rows="3" placeholder="Paste a form’s questions, your welcome message, a guide"></textarea></label><button class="btn sm ghost" data-act="ctxPasteAdd" style="align-self:flex-start;width:auto">Add the text</button>
