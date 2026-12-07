@@ -385,13 +385,18 @@ nav.tabs button.tab[aria-current='page'] svg {
   text-overflow: ellipsis;
 }
 
-/* Buttons */
+/* Buttons: two heights across the app, a normal button and a small one (.btn.sm). A screen that needs a
+   button to line up with something else says so where it does it. */
+:root {
+  --btn-h: 48px;
+  --btn-h-sm: 38px;
+}
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 48px;
+  height: var(--btn-h);
   padding: 0 18px;
   border-radius: 14px;
   font-weight: 700;
@@ -419,7 +424,7 @@ nav.tabs button.tab[aria-current='page'] svg {
   border-bottom: 4px solid var(--line);
 }
 .btn.sm {
-  height: 38px;
+  height: var(--btn-h-sm);
   font-size: 14px;
   padding: 0 14px;
   width: auto;
@@ -5866,17 +5871,54 @@ body.gate-signin main {
     background: var(--surface);
     padding-inline: 20px;
   }
-  body.cow nav.tabs {
+  /* the side bar's frame is shared with the everyday app's (body.mew, below): see sbFrame in 08p-codesk.js */
+  body.cow nav.tabs,
+  body.mew nav.tabs {
     grid-column: 1;
     grid-row: 2;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
-    padding: 14px 12px 16px;
+    gap: 0;
+    padding: 0;
+    min-height: 0;
     border-top: 0;
     border-right: 1px solid var(--line);
+    overflow: hidden;
+  }
+  /* the header is one height in both views, so the switch under it never moves */
+  body.cow header.top,
+  body.mew header.top {
+    height: 62px;
+    padding-block: 0;
+  }
+  .sb-top {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2, 8px);
+    padding: var(--s4, 16px) var(--s3, 12px) var(--s2, 8px);
+  }
+  .sb-top > * {
+    flex: none;
+  }
+  .sb-list {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 var(--s3, 12px) var(--s4, 16px);
+  }
+  .sb-list > * {
+    flex: none;
+  }
+  /* the side bar's one main button: Add a client in the coach view, Log food in a person's own */
+  .sb-main {
+    width: 100%;
+    margin: 0;
   }
   body.cow #main {
     grid-column: 2;
@@ -5946,13 +5988,6 @@ body.gate-signin main {
   .sb-i[aria-current='page'] .sb-n:not(.hot) {
     background: rgba(255, 255, 255, 0.18);
     color: inherit;
-  }
-  .sb-sp {
-    flex: 1;
-    min-height: 16px;
-  }
-  .sb-add {
-    margin: 0 0 6px;
   }
   /* a page's heading, with what can be done on it to the right */
   .pg-h {
@@ -6350,6 +6385,16 @@ table.mini td {
   border-bottom: 1px solid var(--line);
   margin-inline: -4px;
   padding-inline: 4px;
+}
+/* a strip of sections with more out of sight fades at that end (QA P1-5; edgeMarks in 08d-clients.js) */
+.ctabs.more-r {
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+.ctabs.more-l {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+.ctabs.more-l.more-r {
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 .ctabs::-webkit-scrollbar {
   display: none;
@@ -7196,22 +7241,6 @@ i.ag-k.m3 {
     background: var(--surface);
     padding-inline: 20px;
   }
-  body.mew nav.tabs {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    padding: 16px 12px;
-    border-top: 0;
-    border-right: 1px solid var(--line);
-    overflow-y: auto;
-  }
-  body.mew .sb-log {
-    width: 100%;
-    margin-bottom: 10px;
-  }
   body.mew #main {
     grid-column: 2;
     grid-row: 2;
@@ -7818,8 +7847,73 @@ img.av.ph {
   line-height: 1.3;
 }
 .nu-tw {
-  overflow-x: auto;
   margin-top: 8px;
+}
+/* A table wider than its card (QA P1-1, P1-4): it scrolls sideways inside the card, its first column stays put,
+   and a soft shadow at an edge says there is more that way. The covers move with the table (local) and the
+   shadows stay at the edges (scroll), so a shadow shows only while there is more to see. */
+.tscroll,
+.ctab-w {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background:
+    linear-gradient(90deg, var(--surface) 40%, transparent) 0 0 / 32px 100% no-repeat local,
+    linear-gradient(270deg, var(--surface) 40%, transparent) 100% 0 / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink) 16%, transparent), transparent) 0 0 / 12px
+      100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink) 16%, transparent), transparent) 100% 0 /
+      12px 100% no-repeat scroll,
+    var(--surface);
+}
+.tscroll > table > * > tr > :first-child,
+.tscroll > table > tr > :first-child,
+.ctab-w > table > * > tr > :first-child:not(.pick),
+.ctab-w > table > * > tr > .pick + * {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.ctab-w {
+  --pick-w: 52px; /* the box column: 36 px and its 16 px of padding on the left */
+}
+.ctab-w > table > * > tr > .pick + * {
+  left: var(--pick-w);
+}
+.ctab-w > table > tbody > tr[data-act]:hover > td,
+.ctab-w > table > tbody > tr[data-act]:focus-visible > td {
+  background: var(--bg);
+}
+/* the clients table: figures stay on one line, so a row is two lines, not five; a long programme's name is cut
+   with an ellipsis; what needs a look keeps a readable width */
+table.ctab td.c-sess,
+table.ctab td.c-food,
+table.ctab td.c-kcal,
+table.ctab td.c-kg,
+table.ctab td.c-last,
+table.ctab td.c-pay {
+  white-space: nowrap;
+}
+table.ctab td.c-prog,
+table.ctab td.c-phase {
+  max-width: 220px;
+}
+table.ctab td.c-ck {
+  min-width: 120px;
+  max-width: 160px;
+}
+table.ctab td.c-ck .pill {
+  white-space: nowrap;
+}
+table.ctab td.c-look {
+  min-width: 160px;
+  max-width: 240px;
+}
+.ctab-w > table > * > tr > .pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
 }
 table.mini.nud th:not(:first-child):not(:last-child),
 table.mini.nud td.tn {
@@ -9229,6 +9323,37 @@ svg.chart {
 .ov-n .btn {
   width: auto;
   flex: none;
+}
+/* a check-in in review on a phone: the title has its own line under the count, arrows and close (QA P1-3) */
+@media (max-width: 520px) {
+  .sheet-h.rv-hd:has(.rv-nav) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .sheet-h.rv-hd:has(.rv-nav) > h3 {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .sheet-h.rv-hd > .rv-nav {
+    margin-left: 0;
+    margin-right: auto;
+  }
+}
+/* Wins on a narrow card: the win reads in full lines and "Say well done" goes under it (QA P1-2) */
+#chWins {
+  container: wins / inline-size;
+}
+@container wins (max-width: 440px) {
+  #chWins .ov-n {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  #chWins .ov-n > .grow {
+    flex: 1 1 calc(100% - 46px);
+  }
+  #chWins .ov-n > .btn {
+    margin-left: 44px;
+  }
 }
 .ov-dot {
   width: 8px;
@@ -11340,7 +11465,7 @@ svg.way {
 /* the calendar's figures on a client's page: five across when there are five (what the coach set is the fifth) */
 @media (min-width: 1000px) {
   body.cow .scrim.pg #ccBody > .stat4.cal-st {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); /* five in one row, not four and one (QA P1-6) */
   }
 }
 
@@ -12536,6 +12661,14 @@ table.mini.ckp-cmp tr.df td:first-child {
   }
   #ckCmp .two {
     grid-template-columns: 1fr;
+  }
+}
+
+/* a client's page beside an open conversation on a laptop: the sections' cards go one to a row, full width, so
+   no card is squeezed to a word a line (QA P2-8); from 1440 wide there is room for two */
+@media (min-width: 1000px) and (max-width: 1439px) {
+  body.cow .scrim.pg .cc-row.cp-on > #ccBody {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -15263,6 +15396,14 @@ button.vo-heard {
   .sw-at {
     display: none;
   }
+  /* the client's name keeps the room on a 320 phone: smaller arrows and a size smaller name (QA P1-7) */
+  .cc-nav .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  #ccName {
+    font-size: 18px;
+  }
 }
 @media (min-width: 760px) {
   .ch-who {
@@ -15551,7 +15692,7 @@ button.fn-c:hover {
 }
 @media (min-width: 1000px) {
   body.cow .scrim.pg #ccBody > #ovAreas.ov-grid.stat4 {
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); /* "2,190 kcal a day of 2,200" on one line (QA P2-8) */
   }
 }
 /* the client's Today: their coach */
@@ -15848,24 +15989,72 @@ button.fn-c:hover {
 /* A coach's switch between the coach view and their own (08-coach.js): both named, the open one marked. In the
    header on a phone, at the top of the side bar on a computer. */
 .mseg {
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   padding: 2px;
   border-radius: 99px;
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
+/* the mark: one piece that slides from one half to the other (msegSlide in 08-coach.js) */
+.mseg .knob {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 99px;
+  background: var(--primary);
+}
+.mseg[data-on='me'] .knob {
+  transform: translateX(100%);
+}
 .mseg i {
+  position: relative;
   font-style: normal;
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1;
+  text-align: center;
   padding: 7px 10px;
   border-radius: 99px;
   color: var(--muted);
+  transition: color 0.2s;
 }
-.mseg i.on {
-  background: var(--primary);
+.mseg.slide i {
+  transition: none;
+}
+.mseg[data-on='coach'] i:first-of-type,
+.mseg[data-on='me'] i:last-of-type {
   color: var(--on-primary);
+}
+.mseg.slide .knob {
+  animation: mseg-to-coach 0.2s cubic-bezier(0.3, 0.7, 0.4, 1) var(--gone, 0ms) both;
+}
+.mseg.slide[data-on='me'] .knob {
+  animation-name: mseg-to-me;
+}
+@keyframes mseg-to-me {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes mseg-to-coach {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mseg.slide .knob {
+    animation: none;
+  }
 }
 .chip.mode.sw {
   padding: 0;
@@ -15876,14 +16065,11 @@ button.fn-c:hover {
 .sb-mode {
   display: block;
   width: 100%;
-  margin-bottom: 10px;
 }
 .sb-mode .mseg {
-  display: flex;
+  display: grid;
 }
 .sb-mode .mseg i {
-  flex: 1;
-  text-align: center;
   padding: 8px 10px;
 }
 .chip.mode.sw:focus-visible .mseg,
@@ -15901,4 +16087,222 @@ button.fn-c:hover {
   .mseg i {
     padding: 7px 8px;
   }
+}
+.ca-actw {
+  display: block;
+  margin-top: 4px;
+}
+.ca-actw:empty {
+  display: none;
+}
+
+/* ---------- the clients list on a computer: one row of controls over the table ---------- */
+.pg-h:has(#cdCtl) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pg-a:has(#cdCtl) {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.cd-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cd-hh {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* the rows under it take no room while they have nothing to say */
+#cdBarAt:empty,
+#cdBulkAt:empty {
+  display: none;
+}
+.cd-ctl .inp {
+  width: 240px;
+  height: 38px;
+}
+.cd-ctr {
+  display: contents;
+}
+.cd-ctl .seg {
+  flex: none;
+  padding: 3px;
+}
+.cd-ctl .seg button {
+  height: 32px;
+  padding: 0 12px;
+}
+.cd-dd {
+  gap: 6px;
+  max-width: 200px;
+}
+.cd-dd .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: 0.7;
+}
+.cd-dd.on {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.cd-add {
+  display: inline-flex;
+  flex: none;
+}
+.cd-add > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.cd-add > .cd-addm {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0 10px;
+}
+.cd-addm .ic {
+  width: 14px;
+  height: 14px;
+}
+table.ctab th.cd-ce,
+table.ctab td.cd-ce {
+  width: 44px;
+  padding-left: 0;
+  padding-right: 8px;
+  text-align: right;
+}
+/* the columns button stays at the table's right edge while it scrolls */
+.ctab-w > table > thead > tr > th.cd-ce {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+th.cd-ce .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+/* a menu item that is a choice, with a count */
+.menu-c {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+}
+.menu-c .ic {
+  width: 15px;
+  height: 15px;
+}
+.menu-l {
+  flex: 1;
+  min-width: 0;
+}
+.menu-k {
+  color: var(--muted);
+  font-weight: 500;
+  padding-left: 12px;
+}
+.menu-n {
+  margin: 0;
+  padding: 10px 12px;
+  max-width: 240px;
+}
+.menu {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+table.ctab.heat td.tn {
+  white-space: nowrap;
+}
+/* a client's page: the programme sheet (08vr-schedule.js) */
+.res.pgm-way {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  text-align: left;
+}
+.res.pgm-way .s {
+  grid-column: auto;
+  display: block;
+}
+.pgm-wi {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+.pgm-pv {
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+.pgm-day {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.pgm-start .seg {
+  flex: 0 1 auto;
+}
+/* weigh-ins and photos: four choices a row, two by two on the narrowest phones */
+@media (max-width: 359px) {
+  #wpBody .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* a coach's photo beside the bell on a computer opens this menu (youMenu in 08-coach.js) */
+.ymenu {
+  position: absolute;
+  z-index: 30;
+  width: 240px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.ym-h {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.ym-i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+}
+.ym-i svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.ym-i:hover,
+.ym-i:focus-visible {
+  background: var(--bg);
+  outline: none;
+}
+.ym-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
 }

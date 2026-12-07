@@ -739,6 +739,8 @@ function setHist(d) {
     ...(prev.hv != null ? { hv: prev.hv } : {}),
     ...(prev.rh != null ? { rh: prev.rh } : {}),
     ...(prev.sn != null ? { sn: prev.sn } : {}),
+    // sleep or steps the person typed in themselves, with no watch (03b-home.js): which of the two
+    ...(Array.isArray(prev.ty) && prev.ty.length ? { ty: prev.ty } : {}),
     // the rest of what a wearable said about the day (see applyDeviceDays), kept as it was
     ...Object.fromEntries(HIST_DEVICE.filter(f => prev[f] != null).map(f => [f, prev[f]])),
     // WHOOP's own workouts, in minutes and calories: taken off what Ember AI is told about the day

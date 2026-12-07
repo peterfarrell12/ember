@@ -158,12 +158,18 @@ function openMenu(anchor, items) {
   closeMenu();
   const m = document.createElement('div');
   m.className = 'menu';
+  // an item can also be a choice (on: ticked or not), carry a count (n) or a state's dot (dot), or be a line of
+  // words with nothing to press (note)
+  m.setAttribute('role', 'menu');
   m.innerHTML = items
-    .map(
-      i =>
-        `<button data-act="${i.act}" ${Object.entries(i.data || {})
-          .map(([k, v]) => `data-${k}="${esc(v)}"`)
-          .join(' ')}>${ic(i.icon)}${esc(i.label)}</button>`,
+    .map(i =>
+      i.note
+        ? `<p class="menu-n tiny muted">${esc(i.note)}</p>`
+        : `<button data-act="${i.act}" ${Object.entries(i.data || {})
+            .map(([k, v]) => `data-${k}="${esc(v)}"`)
+            .join(
+              ' ',
+            )} ${i.on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${!!i.on}"`}>${i.on != null ? `<span class="menu-c">${i.on ? ic('check') : ''}</span>` : ''}${i.dot ? `<i class="dh-k ${i.dot}"></i>` : i.icon ? ic(i.icon) : ''}<span class="menu-l">${esc(i.label)}</span>${i.n != null ? `<span class="menu-k tn">${i.n}</span>` : ''}</button>`,
     )
     .join('');
   const app = $('#app').getBoundingClientRect(),

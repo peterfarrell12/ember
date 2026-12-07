@@ -254,6 +254,12 @@ function feKeep() {
         .filter(Boolean)
         .slice(0, 12);
     if (u) q.u = u.value.trim().slice(0, 12);
+    // a number answer drawn in the client's Wellness as sleep or steps, for clients without a watch (08vh-wellness.js)
+    const w = $('#feW' + i);
+    if (w && w.value && q.k === 'num') {
+      q.w = w.value;
+      if (!q.u) q.u = w.value === 'sl' ? 'hours' : 'steps';
+    } else delete q.w;
     q.r = $('#feR' + i).getAttribute('aria-pressed') === 'true' ? 1 : 0;
   });
   // "only if": read after every question's wording is, since it names the question it hangs on
@@ -309,7 +315,7 @@ function feHtml() {
           .join(
             '',
           )}</select><button class="chk" id="feR${i}" data-act="cgPageOpen" aria-pressed="${q.r ? 'true' : 'false'}"><span class="tb"></span><span>Needed</span></button></div>
-        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit">` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
+        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit"><label class="f tiny">Also show in Wellness<select class="inp" id="feW${i}" aria-label="Show the answers in Wellness"><option value="">No</option><option value="sl" ${q.w === 'sl' ? 'selected' : ''}>As sleep, hours a night</option><option value="st" ${q.w === 'st' ? 'selected' : ''}>As steps a day</option></select></label>` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
       })
       .join('')}
     <button class="addline" data-act="feAdd">${ic('plus')} Add a question</button>`;

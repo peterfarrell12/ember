@@ -7,8 +7,8 @@
    and, for someone with their own account, the copy that client's app sends (c.view, cut to what they
    share), their weekly summaries (CG.wk) and their form answers (CG.ck). Nothing here reads a client's rows.
    A figure the client does not share says "Not shared" rather than showing as empty. */
-const CV = { tl: 'all', more: false, day: '', mon: '', sel: '' };
-const cvReset = () => Object.assign(CV, { tl: 'all', more: false, day: '', mon: '', sel: '' });
+const CV = { tl: 'all', more: false, day: '', mon: '', sel: '', it: '' };
+const cvReset = () => Object.assign(CV, { tl: 'all', more: false, day: '', mon: '', sel: '', it: '' });
 
 /* the client's data in one shape, whatever kind of client they are */
 function cvData(c) {
@@ -254,7 +254,7 @@ function cvWeeks(c, D) {
     })
     .reverse()
     .join('');
-  return `<section class="card wide" id="cvWeeks" style="overflow-x:auto"><div class="between"><h2>Week against week</h2><span class="muted small">Weekly averages, with the change from the week before</span></div><table class="mini wkt" style="margin-top:8px"><tr><th>Week of</th>${D.own ? '' : '<th>Food logged</th><th>kcal a day</th><th>Protein</th>'}<th>Weight</th><th>Sessions</th>${D.own ? '' : '<th>Steps a day</th><th>Habits</th>'}</tr>${body}</table></section>`;
+  return `<section class="card wide" id="cvWeeks"><div class="between"><h2>Week against week</h2><span class="muted small">Weekly averages, with the change from the week before</span></div><div class="tscroll" style="margin-top:8px"><table class="mini wkt"><tr><th>Week of</th>${D.own ? '' : '<th>Food logged</th><th>kcal a day</th><th>Protein</th>'}<th>Weight</th><th>Sessions</th>${D.own ? '' : '<th>Steps a day</th><th>Habits</th>'}</tr>${body}</table></div></section>`;
 }
 /* everything that happened, newest first, from what the coach holds */
 const CV_TL = [

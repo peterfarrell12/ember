@@ -106,7 +106,7 @@ function cvTrainSec(c, D) {
   ].join(
     '',
   )}</div>${sample ? `<p class="tiny muted" style="margin-top:12px">${esc(D.first)} is a sample client: the sessions, sets and lifts here are invented, to show what you will see when a client shares training with you.</p>` : ''}</section>`;
-  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trRehab(c, D)}${trSetup(c, D)}`;
+  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trMovement(c, D)}${trRehab(c, D)}${trSetup(c, D)}`;
 }
 
 /* planned days against sessions, eight weeks */
@@ -134,10 +134,15 @@ function trProgCard(c, D, prog) {
   const st = c.st || {},
     first = esc(D.first),
     lib = D.rec.progId && S.progs[D.rec.progId];
+  // a programme given to start on a later day (08vr-schedule.js)
+  const on = D.rec.progOn > today() ? D.rec.progOn : '',
+    onLine = on
+      ? `<p class="small" id="trsOn">${ic('cal')} ${esc((S.progs[D.rec.progId] || TEMPLATES.find(t => t.id === D.rec.progId) || { n: 'The new programme' }).n)} starts ${esc(midDate(on))}${c.kind === 'live' ? `: it reaches ${first} that day, to accept` : ''}.</p>`
+      : '';
   if (!prog)
-    return `<section class="card stack wide" id="trsProg"><div class="between"><h2>Programme</h2><button class="link" data-act="coPick" data-what="prog">Give one</button></div><p class="small muted">${first} is not on a programme from you yet. Give one from your Library, or build one below.</p></section>`;
+    return `<section class="card stack wide" id="trsProg"><div class="between"><h2>Programme</h2><button class="link" data-act="pgmOpen">Give one</button></div>${onLine || `<p class="small muted">${first} is not on a programme from you yet. Give one from your Library, or build one below.</p>`}</section>`;
   const next = D.own ? prog.days[(D.rec.progAt || 0) % prog.days.length] : null;
-  return `<section class="card stack wide" id="trsProg"><div class="between"><div><h2>${esc(prog.n || st.progN || 'Programme')}</h2><p class="small muted">${[st.progWk ? 'Week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '', lbPl(prog.days.length, 'day') + ' a week', next ? 'next: ' + esc(next.n) : ''].filter(Boolean).join(' · ')}</p></div><div class="row lb-acts" style="margin:0">${D.own ? `<button class="btn sm ghost" data-act="coEditProg">${ic('edit')} Edit for ${first}</button>` : ''}${lib ? `<button class="btn sm ghost" data-act="lbOpen" data-id="p:${esc(lib.id)}">${ic('book')} Open in Library</button>` : ''}<button class="btn sm ghost" data-act="coPick" data-what="prog">Change</button></div></div>
+  return `<section class="card stack wide" id="trsProg"><div class="between"><div><h2>${esc(prog.n || st.progN || 'Programme')}</h2><p class="small muted">${[st.progWk ? 'Week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '', lbPl(prog.days.length, 'day') + ' a week', next ? 'next: ' + esc(next.n) : ''].filter(Boolean).join(' · ')}</p></div><div class="row lb-acts" style="margin:0">${D.own ? `<button class="btn sm ghost" data-act="coEditProg">${ic('edit')} Edit for ${first}</button>` : ''}${lib ? `<button class="btn sm ghost" data-act="lbOpen" data-id="p:${esc(lib.id)}">${ic('book')} Open in Library</button>` : ''}<button class="btn sm ghost" data-act="pgmOpen">Change</button></div></div>${onLine}
     <div class="trs-days">${prog.days.map((d, i) => lbDayCard(d, i, prog, false)).join('')}</div>
     ${D.own && next ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="coStart" style="width:auto">${ic('play', 'fill')} Run ${esc(next.n)} with ${first}</button><button class="btn sm ghost" data-act="coCopyPlan" style="width:auto">Copy as text</button></div>` : ''}
     ${D.live && c.link ? `<div class="between"><span class="small ${D.rec.hold ? '' : 'muted'}">${D.rec.hold ? 'Paused ' + inDate(D.rec.hold.d) + (D.rec.hold.why ? ': ' + esc(D.rec.hold.why) : '') : 'Away or ill? Pause it and it carries on from the same session.'}</span><button class="link" data-act="coHold" id="coHold">${D.rec.hold ? 'Start it again' : 'Pause'}</button></div>` : ''}</section>`;

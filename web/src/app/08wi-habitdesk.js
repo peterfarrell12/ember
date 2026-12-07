@@ -246,7 +246,10 @@ function hbNextOf(n) {
 function hbFor(c) {
   const sample = c.kind === 'sample',
     sm = sample ? sampleHabits(c) : null,
-    set = sample ? sm.list.map(cleanHabit) : ((CO.clients[c.id] || {}).habits || []).map(cleanHabit).filter(Boolean),
+    own = ((CO.clients[c.id] || {}).habits || []).map(cleanHabit).filter(Boolean),
+    // a sample client's own invented habits, and any the coach set on them here (weigh-ins and photos, kept on
+    // the device and sent to nobody)
+    set = sample ? sm.list.map(cleanHabit).concat(own.filter(h => !sm.list.some(x => x.id === h.id))) : own,
     all = sample ? sm.weeks : (cgLinked(c) && (CG.wk || {})[c.link]) || [],
     weeks = all.filter(w => w.data && w.data.hab && w.data.hab.per).slice(-8),
     last = weeks.slice(-1)[0];
@@ -1256,7 +1259,7 @@ A.hlPush = async () => {
       src,
       lib: sv.lid,
       ...hbBare(sv),
-      ...(sv.k ? {} : habitKind(sv.n)),
+      ...(sv.k && sv.k !== 'wk' ? {} : habitKind(sv.n)),
     });
     if (!(await pushAssign(c.uid, 'habits', { list: next }))) continue;
     recOf(c.id).habits = next;
