@@ -491,13 +491,18 @@ export function workoutState(wk, now = Date.now()) {
 
 /* ---------- the bridge to the phone. In a browser, and on Android, none of this does anything. ---------- */
 
+/* The browser test plays the phone with a stand-in at globalThis.EMBER_WIDGETS_STUB (put, drain, key, workout,
+   endWorkout), as the health test does; nothing else sets it. */
+const stub = () => /** @type {any} */ (globalThis).EMBER_WIDGETS_STUB || null;
+
 /** True where widgets exist: inside the iPhone app. */
-export const widgetsOn = () => isNative() && nativePlatform() === 'ios';
+export const widgetsOn = () => (isNative() && nativePlatform() === 'ios') || !!stub();
 
 // The plugin is wrapped in an object: a Capacitor plugin returned straight from an async function is asked
 // for `then` by the promise and the call never finishes.
 let held = null;
 const plugin = async () => {
+  if (stub()) return { w: stub() };
   if (!held) held = { w: (await import('@capacitor/core')).registerPlugin('EmberWidgets') };
   return held;
 };
