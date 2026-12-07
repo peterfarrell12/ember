@@ -1,7 +1,7 @@
 /* ================= messages in a client's area =================
    Peter's ask (December 2026): "a quick way to message / view messages to / from a client in client area".
    - On a computer a client's page has the conversation down its right side, beside whichever section is open.
-     It starts open (the owner's choice), folds to a narrow bar with the unread count, and the way the coach
+     It starts open (the owner's choice) unless the conversation is empty, folds to a narrow bar with the unread count, and the way the coach
      left it is kept on that computer. Below 1280 wide it starts folded, so the sections keep their room.
    - On a phone the client's Overview has the last few messages and a line to reply in place (ovMsgCard).
    - From the clients table, the command bar and the M key (all through A.chat), the conversation is one step away.
