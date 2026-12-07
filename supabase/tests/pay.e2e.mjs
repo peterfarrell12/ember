@@ -470,6 +470,14 @@ try {
   });
 
   await step("on a computer the coach view is a workspace: a side bar, a dashboard, a table of clients, a client's own page", async () => {
+    try {
+      await workspace();
+    } finally {
+      // the steps after this one run in a phone-sized window, so a failure here must not leave it wide
+      await a.setViewportSize({ width: 390, height: 844 });
+    }
+  });
+  async function workspace() {
     await closeSheets(a);
     await a.setViewportSize({ width: 1280, height: 800 });
     await a.waitForSelector('nav.tabs .sb-i[data-tab="home"]');
@@ -477,8 +485,10 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Reach your clients[\s\S]*Broadcasts[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
+      /Add a client[\s\S]*Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Reach your clients[\s\S]*Broadcasts[\s\S]*Your page[\s\S]*Settings/i,
     );
+    // Payments is a row in Settings now, not a side bar item (the side bar rebuild, Plan 1 of 7 Dec 2026)
+    assert.equal(await a.locator('nav.tabs .sb-i[data-act="payHome"]').count(), 0);
     // Activity is the bell in the header now, not a side bar item
     assert.equal(await a.locator('nav.tabs .sb-i[data-tab="feed"]').count(), 0);
     assert.equal(await a.locator("#chipBell:not(.hide)").count(), 1);
@@ -582,7 +592,7 @@ try {
     assert.equal(await a.evaluate(() => document.body.classList.contains("cow")), false);
     assert.equal(await a.locator("table.ctab").count(), 0);
     await a.waitForSelector('[data-act="coClient"][data-id^="u:"]');
-  });
+  }
 
   await step("a client cannot mark anything as paid, read another's requests, or see Stripe's identifiers", async () => {
     const anon = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false } });
