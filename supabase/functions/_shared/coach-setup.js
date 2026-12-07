@@ -86,7 +86,7 @@ What a client shares: each client chooses areas (Food, Training, Weight, Recover
 Your page: a short page people reach from a link, for example in your Instagram bio. They read it and apply; applications land in Leads and you choose who to take on.
 Packages: a phase of coaching built once from lessons, habits, forms and notes laid out by day, started for each client from a date of their own. A step opens on its day and never before.
 Habits: set from the habit library or your own words. Clients tick them on Today; you see how many days in a row and how many this week, not which days.
-Programmes: Library, Training. Build one in a minute by choosing days and body parts, describe one for Ember AI, or read one from a PDF or photos of another app's printout.
+Programmes: Library, Training. Describe one in the box at the top and Ember AI drafts it in the builder, where you can keep asking it for changes (each is marked Changed and can be undone) or change it by hand; or build one in a minute by choosing days and body parts, or read one from a PDF or photos of another app's printout.
 Moving from another app: Clients, Moving to Ember. Export your client list and programmes from the other app as files and drop them in; Ember lists everything for you to tick before anyone is added. Ember never asks for your password to another app. A client's own history comes through the client.
 Calls: put up open times under Settings, Times for calls. Clients book them in their Coach space; nobody sees who else booked.
 Messages: each client has a conversation like a phone's messages. Set when you reply under Settings so clients know when to expect an answer.

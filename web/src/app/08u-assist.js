@@ -221,15 +221,21 @@ A.coToneSave = () => {
 };
 
 /* ---------- speaking instead of typing, for a coach's notes and replies ---------- */
-let DICT_TO = '';
-A.coDictate = ({ to }, el) => {
+let DICT_TO = '',
+  DICT_KEEP = 0,
+  DICT_HEARD = 0;
+A.coDictate = ({ to, keep }, el) => {
   if (!AI.dict) return toast('Dictation is not available here. Use the microphone key on your keyboard.');
   wireDictation();
   if (DICT_TO) {
+    DICT_KEEP = 0; // tapped to finish
     AI.dict.stop().catch(() => {});
     return;
   }
   DICT_TO = to;
+  // a box that is talked to at length (describing a programme) listens through pauses until the button is tapped again
+  DICT_KEEP = keep ? 1 : 0;
+  DICT_HEARD = 0;
   if (el) el.classList.add('on');
   AI.dict.start().catch(() => {
     DICT_TO = '';
@@ -241,10 +247,24 @@ A.coDictate = ({ to }, el) => {
 function coDictHeard(kind, text) {
   if (!DICT_TO) return;
   if (kind === 'final' && text) {
-    const t = $(DICT_TO);
-    if (t) t.value = (t.value ? t.value.replace(/\s+$/, '') + ' ' : '') + text;
+    const t = /** @type {HTMLInputElement} */ ($(DICT_TO));
+    if (t) {
+      t.value = (t.value ? t.value.replace(/\s+$/, '') + ' ' : '') + text;
+      t.dispatchEvent(new Event('input', { bubbles: true })); // whatever keeps what is typed in the box hears it too
+    } else DICT_KEEP = 0;
+    DICT_HEARD = 1;
   }
   if (kind === 'state' && text !== 'listening') {
+    // the browser or phone stopped by itself at a pause: carry on, up to a point, until the person taps to finish
+    if (DICT_KEEP && DICT_HEARD && DICT_KEEP < 7) {
+      DICT_KEEP++;
+      AI.dict.start().catch(() => {
+        DICT_KEEP = 0;
+        coDictHeard('state', 'idle');
+      });
+      return;
+    }
+    DICT_KEEP = 0;
     DICT_TO = '';
     $$('.dict-b.on').forEach(b => b.classList.remove('on'));
   }

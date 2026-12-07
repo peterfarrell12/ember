@@ -10,6 +10,7 @@
 // The wording is the prototype's, moved here unchanged.
 
 import { formDraftCheck } from './form-draft.js';
+import { programmeTalkCheck } from './programme-talk.js';
 import { contextReadCheck } from './context-read.js';
 import { coachSetupCheck, COACH_HELP } from './coach-setup.js';
 
@@ -229,6 +230,40 @@ Never fill in a missing figure: use null for sets or rest that are not given and
 Reply with only JSON: {"name": the programme's name as written, or a few words describing it, "weeks": number or null, "days": [{"name": day name as written, "items": [{"ex": catalog id or "", "name": exercise name as written, "group": group, "sets": number or null, "reps": "8-10" or "30s" or "", "rest": seconds or null, "note": tempo, load, superset or other instruction as written, or "", "doubt": "" or what is unclear}]}], "missed": [short descriptions of anything written in the programme that is not a day or an exercise and so was left out, such as warm-up text or general notes]}
 Catalog:
 ${v.catalog}${v.plan}`,
+  },
+  // Building a programme or a workout by talking (owner's approval, 6 December 2026, of "Library with Ember AI:
+  // the plan"). One turn of the conversation: the first writes it from what was asked, each later one changes
+  // the draft as it stands and gives the whole of it back, so the app can show exactly what changed. What is
+  // sent: the person's own words, the draft, and the exercise list (for a change, only the part of it that could
+  // fit). Never a client's data. The reply is checked (programme-talk.js) on the server and again in the app,
+  // where an exercise that is not in the library is left out.
+  programme_talk: {
+    tier: 'default',
+    json: true,
+    check: programmeTalkCheck,
+    vars: ['kind', 'who', 'ask', 'talk', 'draft', 'catalog'],
+    build: v =>
+      `You are Ember AI, helping ${v.who === 'coach' ? 'a fitness coach build a training ' + v.kind + ' to give to clients' : 'a person build their own training ' + v.kind} inside a tracking app (asking as: ${v.who}). ${
+        v.draft === 'none'
+          ? `Write the ${v.kind} they ask for.${v.kind === 'workout' ? ' A workout is one session: exactly one day.' : ''} Where they left something out (days a week, session length, kit, experience), choose something sensible and say what you assumed. Only if you cannot tell what they want at all, ask one short question instead.`
+          : `Change the ${v.kind} below as they ask and give the whole of it back. Keep every day and every exercise they did not ask to change exactly as it is: the same exercise, sets, reps, rest, note and place.${v.kind === 'workout' ? ' A workout is one session: keep it to exactly one day.' : ''} If you cannot tell what they want changed, ask one short question instead.`
+      }
+Rules: use ONLY exercises from the catalog, by id. Order each session from the most demanding lift to the least. Give a rep range for strength work, seconds like "30s" for holds, and distances like "500 m" for conditioning. Rest is in seconds. Set "ss": 1 on an exercise only when it should run straight into the next one with no rest (a superset or circuit). If they gave something to work around, choose exercises that respect it; that is general guidance, so do not diagnose, do not write a rehab plan, and say in "say" that it is general guidance and not a diagnosis. "say" is one or two plain sentences on what you did or assumed, with no emoji and no praise.
+Reply with only JSON, either {"q": one short question} or {"say": what you did, "name": short ${v.kind} name, "about": one sentence on how it is organised, "weeks": number of weeks or 0 for ongoing, "days": [{"name": short session name, "focus": a few words, "items": [{"ex": catalog id, "sets": number, "reps": "8-10", "rest": seconds, "note": optional short cue, "ss": 1 if it runs into the next}]}]}${
+        v.talk
+          ? `
+The conversation so far:
+${v.talk}`
+          : ''
+      }
+What they ask now: ${v.ask}${
+        v.draft === 'none'
+          ? ''
+          : `
+The ${v.kind} now, as JSON: ${v.draft}`
+      }
+Catalog:
+${v.catalog}`,
   },
   coach_draft: {
     tier: "default",
