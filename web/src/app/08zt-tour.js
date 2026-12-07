@@ -207,9 +207,9 @@ function tuCard() {
     card = $('#tour .tu-card');
   card.dataset.step = (step.at || 'intro') + '';
   card.dataset.i = String(TU.i);
-  card.innerHTML = `<div class="tu-top"><span class="tu-ch">${esc(TU.ch.t)}</span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
+  card.innerHTML = `<div class="tu-top"><span class="tu-ch">${esc(TU.ch.t)}, <span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span></span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
     <h3 id="tuT">${esc(step.t)}</h3><p id="tuS">${esc(step.s)}</p>
-    <div class="tu-foot"><span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
+    <div class="tu-foot"><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
       step.try
         ? `<button class="btn sm ghost" data-act="tuShow">Show me</button>`
         : `<button class="btn sm ember" data-act="tuNext">${last ? 'Done' : 'Next'}</button>`
