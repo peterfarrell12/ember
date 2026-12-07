@@ -188,7 +188,7 @@ function coSetSecs() {
         i: 'chat',
         g: 'Coaching',
         line: (CO.snips || []).length + ' saved replies',
-        find: ['Saved replies', 'Times for calls'],
+        find: ['When you reply', 'Saved replies', 'Times for calls'],
         body: coSetMsg,
       },
       pushAcct() && {
@@ -481,6 +481,12 @@ function coSetMsg() {
             pushLine(),
             'data-sec="notif"',
           ),
+        stLink(
+          'coHours',
+          'When you reply',
+          'Shown to clients at the top of your conversation',
+          esc(CO.hours ? 'Set' : 'Not set'),
+        ),
         stLink(
           'snips',
           'Saved replies',
