@@ -210,12 +210,14 @@ A.chSetUp = (_, el) => {
     el,
     [
       it('coTargets', 'fork', 'Nutrition targets'),
-      it('coPick', 'dumbbell', 'Programme', { what: 'prog' }),
+      it('pgmOpen', 'dumbbell', 'Programme'),
       it('coHabits', 'check', 'Habits'),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
       linked && it('pkgStartFor', 'flag', 'Package', { c: c.id }),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
       linked && it('coEv', 'clock', 'Call or event'),
+      wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
+      linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
       own && it('coCheckin', 'edit', 'Add a check-in'),
@@ -489,7 +491,7 @@ function chPlan(c, D) {
       st.progN
         ? `<b>${esc(st.progN)}</b>${st.progWk ? ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : ''}`
         : none(D.shares('training') ? 'None' : 'Training is not shared'),
-      st.progN ? 'data-act="ccTab" data-t="train"' : 'data-act="coPick" data-what="prog"',
+      st.progN ? 'data-act="ccTab" data-t="train"' : 'data-act="pgmOpen"',
       st.progN ? '' : 'Choose',
     ),
   );
@@ -530,6 +532,18 @@ function chPlan(c, D) {
         hb.length ? '' : 'Add',
       ),
     );
+  // weigh-ins and progress photos on a schedule (08vr-schedule.js)
+  if (guided() && wpCan(c)) {
+    const wp = wpSays(c);
+    out.push(
+      row(
+        'Weigh-ins and photos',
+        wp ? `<b>${esc(wp.replace(/^./, x => x.toUpperCase()))}</b>` : none('Not set'),
+        'data-act="wpOpen"',
+        wp ? '' : 'Set',
+      ),
+    );
+  }
   if (runs.length)
     out.push(
       row(

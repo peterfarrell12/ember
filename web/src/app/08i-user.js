@@ -13,7 +13,9 @@ function bodyTip(h) {
   if (h.rd > 0) return 'Keep it easy: a walk, some mobility and an early night. Stay under a strain of 10.' + at;
   return h.sl && h.sl < 6.5
     ? 'Short on sleep last night, so go a little easier and get to bed earlier.'
-    : 'Sleep and strain from your wearable.';
+    : (h.ty || []).includes('sl')
+      ? 'Sleep as you typed it in.'
+      : 'Sleep and strain from your wearable.';
 }
 const ring2 = (pct, cls, big, small) => {
   const R = 26,
@@ -25,7 +27,7 @@ function bodyCard(k) {
   const h = P.hist[k] || {};
   if (!hasBody(h)) return '';
   const b = h.rd ? recBand(h.rd) : null;
-  return `<button class="card body" data-act="body" data-date="${k}"><div class="between"><h2>Body</h2><span class="pill ${DEMO ? 'gold' : ''}">${DEMO ? 'Sample data' : h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'From your wearable'}</span></div>
+  return `<button class="card body" data-act="body" data-date="${k}"><div class="between"><h2>Body</h2><span class="pill ${DEMO ? 'gold' : ''}">${DEMO ? 'Sample data' : h.ws ? 'WHOOP' : !h.rd && !h.sn && (h.ty || []).includes('sl') ? 'Typed by you' : hkOn() ? 'Apple Health' : 'From your wearable'}</span></div>
     <div class="rings">${h.rd ? ring2(h.rd / 100, b[0], r0(h.rd) + '%', 'Recovery') : ''}${h.sn ? ring2(h.sn / 21, 'ice', (+h.sn).toFixed(1), 'Strain') : ''}${h.sl ? ring2(h.sl / (h.sq || 8), 'slp', sleepTxt(h.sl), 'Sleep') : ''}</div>
     <p class="small" style="text-align:left">${b ? `<b>${b[1]}.</b> ` : ''}${bodyTip(h)}</p>
     <div class="bstats tn">${h.hv ? `<span><b>${r0(h.hv)}</b> ms HRV</span>` : ''}${h.rh ? `<span><b>${r0(h.rh)}</b> resting HR</span>` : ''}${h.st ? `<span><b>${fmt(h.st)}</b> steps</span>` : ''}${h.bk ? `<span><b>${fmt(h.bk)}</b> kcal burned</span>` : ''}</div></button>`;

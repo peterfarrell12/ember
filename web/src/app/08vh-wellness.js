@@ -65,8 +65,10 @@ const wlAvg = xs => {
 };
 function cvWellness(c, D) {
   const first = esc(D.first);
+  // what they answered in check-ins about sleep and steps: forms are always sent, whatever is shared
+  const fromCk = wlFromCk(c, D);
   if (!D.shares('recovery'))
-    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${first} does not share Recovery with you, so sleep, steps, recovery and how they feel stay with them. They can switch it on under You, Your coach.</p>${c.link ? `<button class="btn sm ghost" data-act="coAskShare" style="align-self:flex-start">Ask to see more</button>` : ''}</section>`;
+    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${first} does not share Recovery with you, so sleep, steps, recovery and how they feel stay with them. They can switch it on under You, Your coach.${fromCk ? ' What they answer about sleep and steps in their check-ins is below.' : ''}</p>${c.link ? `<button class="btn sm ghost" data-act="coAskShare" style="align-self:flex-start">Ask to see more</button>` : ''}</section>${fromCk}`;
   const days = Array.from({ length: 28 }, (_, i) => addDays(today(), i - 27)),
     line = k => D.hist[k] || {},
     ser = f => days.map(k => (line(k)[f] > 0 ? line(k)[f] : null)),
@@ -77,9 +79,12 @@ function cvWellness(c, D) {
       (D.rec.steps || {}).goal ||
       (D.live && c.view && c.view.profile && (c.view.profile.co || {}).steps ? c.view.profile.co.steps.goal : 0) ||
       0,
-    sample = c.kind === 'sample';
+    sample = c.kind === 'sample',
+    // sleep or steps the client typed in themselves rather than from a watch (bodyType in 08wm-today.js)
+    isTyped = (k, f) => Array.isArray(line(k).ty) && line(k).ty.includes(f),
+    typedN = f => days.filter(k => line(k)[f] > 0 && isTyped(k, f)).length;
   if (!['sl', 'st', 'rd', 'rh', 'hv', 'pm'].some(any))
-    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${D.own && !sample ? `Wellness shows here for clients with their own Ember account who share Recovery with you. For ${first}, log how they are doing under Check-ins.` : `Nothing has come in yet. Sleep, steps and recovery arrive from ${first}'s watch or phone once they connect one, and how they feel from the daily pulse if you ask for it.`}</p></section>`;
+    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${D.own && !sample ? `Wellness shows here for clients with their own Ember account who share Recovery with you. For ${first}, log how they are doing under Check-ins.` : `Nothing has come in yet. Sleep, steps and recovery arrive from ${first}'s watch or phone once they connect one, or as they type them in on Today, and how they feel from the daily pulse if you ask for it. A check-in question can ask for them too: link it to sleep or steps in the form.`}</p></section>${fromCk}`;
   const tile = (num, label, sub) =>
       `<div class="stat"><div class="num">${num}</div><span>${label}</span>${sub ? `<small class="muted">${sub}</small>` : ''}</div>`,
     sl = last7('sl'),
@@ -144,14 +149,17 @@ function cvWellness(c, D) {
                 return {
                   v,
                   tone: v == null ? '' : v < 6 ? 'gold' : v >= 7 ? 'good' : 'ice',
-                  tip: shortDate(k) + ': ' + (v ? sleepTxt(v) : 'nothing recorded'),
+                  tip:
+                    shortDate(k) +
+                    ': ' +
+                    (v ? sleepTxt(v) + (isTyped(k, 'sl') ? ', typed in' : '') : 'nothing recorded'),
                 };
               }),
               { guide: 7, guideLabel: '7 h', labels, say: 'Sleep each night for four weeks' },
             ),
           ) +
             `<div class="row tiny muted" style="gap:12px;flex-wrap:wrap"><span class="row" style="gap:5px"><i class="ag-k in"></i>Seven hours or more</span><span class="row" style="gap:5px"><i class="ag-k under"></i>Six to seven</span><span class="row" style="gap:5px"><i class="ag-k over"></i>Under six</span></div>`,
-          `${ser('sl').filter(v => v != null).length} of 28 nights recorded. Seven to nine hours is the usual advice for adults; it is general guidance.`,
+          `${ser('sl').filter(v => v != null).length} of 28 nights recorded${typedN('sl') ? `, ${typedN('sl')} of them typed in by ${first} rather than from a watch` : ''}. Seven to nine hours is the usual advice for adults; it is general guidance.`,
         )
       : '',
     stepsCard = any('st')
@@ -166,7 +174,10 @@ function cvWellness(c, D) {
                 return {
                   v,
                   tone: goal && v >= goal ? 'good' : '',
-                  tip: shortDate(k) + ': ' + (v ? fmt(v) + ' steps' : 'nothing recorded'),
+                  tip:
+                    shortDate(k) +
+                    ': ' +
+                    (v ? fmt(v) + ' steps' + (isTyped(k, 'st') ? ', typed in' : '') : 'nothing recorded'),
                 };
               }),
               {
@@ -177,9 +188,10 @@ function cvWellness(c, D) {
               },
             ),
           ),
-          goal
+          (goal
             ? `Target met on ${ser('st').filter(v => v != null && v >= goal).length} of ${ser('st').filter(v => v != null).length} days.`
-            : `No step target is set for ${first}. Set one with their targets.`,
+            : `No step target is set for ${first}. Set one with their targets.`) +
+            (typedN('st') ? ` ${typedN('st')} of the days were typed in by ${first} rather than from a watch.` : ''),
         )
       : '',
     recCard =
@@ -209,7 +221,69 @@ function cvWellness(c, D) {
       : '';
   return `${sample ? `<div class="banner wide" id="wlSample">${ic('users')}<span><b>Sample figures.</b> ${first} is a sample client, so the sleep, steps, recovery and mood here are invented, to show what you will see when a client shares Recovery with you.</span></div>` : ''}
     <div class="stat4 wl-st wide" id="wlTiles">${tiles.join('')}</div>
+${fromCk}
     ${notes.length ? `<section class="card stack wide" id="wlNotes"><h2>What stands out</h2>${notes.map(n => `<p class="small">${n}</p>`).join('')}<p class="tiny muted">Read from the figures below, for you to weigh up with what you know of ${first}. General guidance, not a diagnosis.</p></section>` : ''}
     ${sleepCard}${stepsCard}${recCard}${pulseCard}${D.shares('food') ? nuDrinks(c, D) : ''}
-    <p class="tiny muted wide">From ${first}'s watch, strap or phone, and what they tap in on Today, shown because they share Recovery with you. None of it is sent to Ember AI.</p>`;
+    <p class="tiny muted wide">From ${first}'s watch, strap or phone, and what they tap or type in on Today, shown because they share Recovery with you. None of it is sent to Ember AI.</p>`;
+}
+
+/* ---------- sleep and steps from check-ins (Plan 7, 7 December 2026) ----------
+   A number question in a coach's form can be linked to sleep or steps (q.w, set in the form builder). The answers
+   to it are drawn here, week by week, marked "From check-in": the client's own answer, not a measurement. They
+   come from the check-ins the client sent, which a coach sees whatever else is shared; nothing else is read and
+   nothing goes to Ember AI. Questions are matched by their wording, as everything else on the check-in pages is. */
+const WL_CK = { sl: ['Sleep', 'hours a night'], st: ['Steps', 'a day'] };
+function wlLinks(c) {
+  const rec = CO.clients[c.id] || {},
+    m = new Map();
+  for (const f of [rec.ck, rec.self, ...(FORMS || [])])
+    for (const q of (f && f.qs) || []) {
+      const x = qNorm(q);
+      if (WL_CK[x.w] && x.t && !m.has(x.t)) m.set(x.t, x.w);
+    }
+  return m;
+}
+function wlFromCk(c, D) {
+  const links = wlLinks(c);
+  if (!links.size) return '';
+  const list = ckList(c)
+      .filter(k => Array.isArray(k.answers))
+      .slice(0, 8)
+      .reverse(),
+    got = { sl: [], st: [] };
+  for (const k of list) {
+    const at = k.week || String(k.created_at || '').slice(0, 10);
+    for (const { q, a } of k.answers) {
+      const w = links.get(q),
+        v = w ? ckNum(a) : null;
+      if (w && v != null && v > 0 && (w !== 'sl' || v <= 16)) got[w].push({ at, v, q });
+    }
+  }
+  const parts = Object.entries(got)
+    .filter(([, xs]) => xs.length)
+    .map(([w, xs]) => {
+      const last = xs[xs.length - 1],
+        show = v => (w === 'sl' ? sleepTxt(v) : fmt(Math.round(v))),
+        bars =
+          xs.length >= 2
+            ? chBox(
+                chBars(
+                  xs.map(x => ({
+                    v: x.v,
+                    tone: w === 'sl' ? (x.v < 6 ? 'gold' : x.v >= 7 ? 'good' : 'ice') : '',
+                    tip: (x.at ? wkDate(x.at) + ': ' : '') + show(x.v),
+                  })),
+                  {
+                    labels: xs.map(x => (x.at ? wkDate(x.at) : '')),
+                    say: WL_CK[w][0] + ' from their check-ins, week by week',
+                    h: 90,
+                    ...(w === 'sl' ? { guide: 7, guideLabel: '7 h' } : {}),
+                  },
+                ),
+              )
+            : '';
+      return `<div class="stack" style="gap:6px" data-w="${w}"><div class="between small"><span>${WL_CK[w][0]}, ${WL_CK[w][1]}</span><b class="tn">${show(last.v)}<span class="muted" style="font-weight:400"> in the latest</span></b></div>${bars}<p class="tiny muted">Asked as “${esc(last.q)}”.</p></div>`;
+    });
+  if (!parts.length) return '';
+  return `<section class="card stack wide" id="wlCk"><div class="between wl-h"><h2>From their check-ins</h2><span class="pill">From check-in</span></div>${parts.join('')}<p class="tiny muted">What ${esc(D.first)} answered, week by week, to the questions you linked to sleep and steps. Their own figures, not measured.</p></section>`;
 }

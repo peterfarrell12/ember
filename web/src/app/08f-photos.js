@@ -204,6 +204,7 @@ A.phSave = async () => {
       grant(10, 0, null, 'Progress photo');
       saveProfile();
       if (doc.sh) sharePhotos();
+      await phTickHabits(d);
     }
     if ($('#phBody')) renderPhotos();
     if ($('#ccBody')) renderClient();
@@ -215,6 +216,19 @@ A.phSave = async () => {
     toast('That photo could not be saved. Try a different one.');
   }
 };
+/* A progress photo ticks the habits that ask for one (auto 'photo', set by a coach's "Weigh-ins and photos"):
+   on the day it was taken, if that day can still be ticked. Only that a photo was taken counts; the photo itself
+   stays private unless the person shares it. */
+async function phTickHabits(k) {
+  if (typeof allHabits !== 'function' || k > today()) return;
+  const hs = allHabits().filter(h => h.auto === 'photo' && isDue(h, k));
+  if (!hs.length || (guided() && !canTick(k, today(), hbHour()))) return;
+  const d = await loadDay(k);
+  d.hb = { ...(d.hb || {}) };
+  for (const h of hs) d.hb[h.id] = 1;
+  commitDay(d);
+  if (CG.recent) CG.recent[d.date] = d;
+}
 /* a live client's shared photos travel in their status, so only their coach can read them */
 function sharePhotos() {
   lastPub = 0;

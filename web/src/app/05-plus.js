@@ -1079,6 +1079,11 @@ function applyDeviceDays(days, end) {
       if (d[from] > 0) {
         h[to] = dp ? r1(d[from]) : r0(d[from]);
         any = true;
+        // a device's figure takes the place of one typed in by hand, and is no longer marked as typed
+        if (Array.isArray(h.ty) && h.ty.includes(to)) {
+          h.ty = h.ty.filter(f => f !== to);
+          if (!h.ty.length) delete h.ty;
+        }
       }
     // the night in stages: minutes light, deep, REM and awake
     if (Array.isArray(d.stages) && d.stages.length === 4 && d.stages.some(m => m > 0)) {
