@@ -1,0 +1,357 @@
+// The QA agent's two-account pass: what the device-only walk cannot reach because it needs real accounts.
+// Against a LOCAL Supabase only (it refuses anything else), it makes a throwaway coach and a throwaway client
+// (qa-...@example.test, made with the local service key and signed in by a link the local server issues),
+// the coach invites, the client accepts sharing everything, they exchange a message each way, and then every
+// account-only coach screen, the real client's page and the client's own side are walked at each width and theme
+// with the same checks and pictures as walk.mjs. Both accounts are deleted at the end, whatever happened.
+//   cd supabase && npm ci && npm run start && cd ../web && node test/qa/accounts.mjs [--out qa-out] [--widths 390,1440]
+// Writes <out>/accounts.json (steps) and adds its screens to <out>/walk.json as ids starting "acct.".
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+import { browser, act, settle, tap, WEB } from './boot.mjs';
+import { sigOf, capture, line } from './capture.mjs';
+import { COACH_SCREENS, WIDTHS } from './screens.mjs';
+
+const arg = (k, d) => {
+  const i = process.argv.indexOf('--' + k);
+  return i > 0 ? process.argv[i + 1] : d;
+};
+const out = path.resolve(arg('out', 'qa-out'));
+const widths = arg('widths', '390,1440').split(',').map(Number);
+const themes = arg('themes', 'light,dark').split(',');
+const PORT = +arg('port', 8798);
+const SUPA = fileURLToPath(new URL('../../../supabase', import.meta.url));
+fs.mkdirSync(path.join(out, 'shots'), { recursive: true });
+
+const env = Object.fromEntries(
+  execFileSync('npx', ['supabase', 'status', '-o', 'env'], { cwd: SUPA, encoding: 'utf8' })
+    .split('\n')
+    .map(l => l.match(/^(\w+)="?(.*?)"?$/))
+    .filter(Boolean)
+    .map(m => [m[1], m[2]]),
+);
+assert.match(
+  env.API_URL || '',
+  /^http:\/\/(127\.0\.0\.1|localhost):/,
+  'the two-account pass only runs against a local Supabase',
+);
+
+execFileSync('npx', ['vite', 'build', '--outDir', 'dist-qa', '--logLevel', 'error'], {
+  cwd: WEB,
+  env: { ...process.env, VITE_SUPABASE_URL: env.API_URL, VITE_SUPABASE_KEY: env.ANON_KEY },
+  stdio: 'inherit',
+});
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {
+  cwd: path.join(WEB, 'dist-qa'),
+  stdio: 'ignore',
+});
+const APP = `http://127.0.0.1:${PORT}/index.html`;
+await new Promise(r => setTimeout(r, 1000));
+
+const admin = createClient(env.API_URL, env.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const stamp = Date.now();
+const who = {
+  coach: { email: `qa-coach-${stamp}@example.test` },
+  client: { email: `qa-client-${stamp}@example.test` },
+};
+const br = await browser();
+const steps = [];
+const results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    steps.push({ ok: true, name });
+    console.log('ok  ', name);
+  } catch (e) {
+    const msg = String((e && e.message) || e)
+      .split('\n')
+      .slice(0, 3)
+      .join(' | ');
+    steps.push({ ok: false, name, error: msg });
+    console.log('FAIL', name, '\n     ', msg);
+  }
+};
+const until = async (what, test, ms = 20000) => {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    if (await test()) return;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  throw new Error('timed out waiting for: ' + what);
+};
+const closeSheets = async pg => {
+  for (let i = 0; i < 6 && (await pg.locator('.sheet, .scrim').count()); i++) {
+    await pg.keyboard.press('Escape');
+    await pg.waitForTimeout(300);
+  }
+};
+const celebrations = async pg => {
+  for (let i = 0; i < 6; i++) {
+    await pg.waitForTimeout(300);
+    if (await pg.locator('[data-act="celeNext"]').count()) await pg.click('[data-act="celeNext"]');
+    else break;
+  }
+};
+// the server functions are not served by the local stack: the app is told they are off, as it is when one is down
+const offFunctions = async ctx =>
+  ctx.route('**/functions/v1/**', route =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 200 : 503,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': '*',
+        'Content-Type': 'application/json',
+      },
+      body:
+        route.request().method() === 'OPTIONS'
+          ? 'ok'
+          : JSON.stringify({ error: { code: 'off', message: 'not served in QA' } }),
+    }),
+  );
+
+/** A fresh browser for one person at one size, signed in by a link the local server issues. */
+async function signIn(p, { width, height, theme }) {
+  const ctx = await br.newContext({ viewport: { width, height }, colorScheme: theme, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('quiet')) return;
+    sessionStorage.setItem('quiet', '1');
+    localStorage.setItem('ember:usage:asked', '1');
+  });
+  await offFunctions(ctx);
+  const pg = await ctx.newPage();
+  pg.qaErrors = [];
+  pg.on('pageerror', e => pg.qaErrors.push(String(e.message || e)));
+  pg.on('console', m => {
+    if (m.type() === 'error' && !/favicon|functions\/v1|503/.test(m.text())) pg.qaErrors.push(m.text());
+  });
+  pg.on('dialog', d => d.dismiss().catch(() => {}));
+  const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: p.email, options: { redirectTo: APP } });
+  if (link.error) throw link.error;
+  await pg.goto(link.data.properties.action_link);
+  await pg.waitForSelector('#hcGo, nav.tabs .tab, .sb-i', { timeout: 30000 });
+  if (await pg.locator('#hcGo').count()) {
+    // the first run: health information, targets, then the first-log sheet, as a new person meets it
+    await pg.fill('#hcD', '03');
+    await pg.fill('#hcM', '03');
+    await pg.fill('#hcY', '1990');
+    await pg.click('#hcGo');
+    await pg.waitForSelector('#tgBody', { timeout: 20000 });
+    await pg.click('#tgBody button:has-text("Female")');
+    await pg.fill('#tgBody [data-k="cm"]', '168');
+    await pg.fill('#tgBody [data-k="kg"]', '64');
+    await pg.click('[data-act="saveTargets"]');
+    await pg.waitForSelector('#obLinks', { timeout: 20000 });
+    await pg.click('#obLinks [data-act="close"]');
+  }
+  await celebrations(pg);
+  await closeSheets(pg);
+  return pg;
+}
+
+async function coachView(pg) {
+  // the coach view is the one with a Clients tab (the side bar on a computer, the tab bar on a phone); modeGo
+  // toggles, so it is pressed only from the person's own view
+  if (await pg.locator('[data-act="tab"][data-tab="clients"]').count()) return;
+  await act(pg, 'modeGo', { m: 'coach' });
+  await settle(pg, 800);
+  if (await pg.locator('#csRun, [data-act="coachSetupLater"]').count()) {
+    await pg.click('[data-act="coachSetupLater"]');
+    await settle(pg, 500);
+  }
+  await closeSheets(pg);
+}
+
+async function fresh(pg, coach) {
+  await pg.reload();
+  await pg.waitForSelector('nav.tabs .tab, .sb-i', { timeout: 30000 });
+  await celebrations(pg);
+  await closeSheets(pg);
+  if (coach) await coachView(pg);
+}
+
+let clientId = '';
+try {
+  for (const p of Object.values(who)) {
+    const { data, error } = await admin.auth.admin.createUser({ email: p.email, email_confirm: true });
+    if (error) throw error;
+    p.id = data.user.id;
+  }
+
+  const a = await signIn(who.coach, { width: 1440, height: 900, theme: 'light' });
+  const b = await signIn(who.client, { width: 390, height: 844, theme: 'light' });
+  let code = '';
+
+  await step('the coach opens the coach view and makes an invitation', async () => {
+    await coachView(a);
+    await a.waitForSelector('[data-act="cgInvite"]', { timeout: 15000 });
+    await tap(a, '[data-act="cgInvite"]');
+    await a.fill('#ciMe', 'QA Coach');
+    await a.fill('#ciName', 'QA Client');
+    await a.click('#ciGo');
+    await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
+    code = (await a.innerText('#ciOut .sq-code')).trim();
+    assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
+    await closeSheets(a);
+  });
+
+  await step('the client logs a food, opens the invitation, shares every area and accepts', async () => {
+    await b.click('.fab');
+    await b.fill('#q', 'banana');
+    await b.click('#addList .res >> nth=0');
+    await b.click('#fdGo');
+    await celebrations(b);
+    await closeSheets(b);
+    await b.goto(APP + '#coach=' + code.toLowerCase());
+    await b.waitForSelector('#cjBody', { timeout: 20000 });
+    assert.match(await b.innerText('#cjBody'), /QA Coach/);
+    for (const el of await b.locator('#cjBody [data-act="cgShare"][aria-pressed="false"]').all()) await el.click();
+    await b.fill('#cjName', 'QA Client');
+    await b.click('#cjGo');
+    await b.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
+    await closeSheets(b);
+  });
+
+  await step('the coach sees the real client, with what they share', async () => {
+    await until("the client's shared copy on the server", async () => {
+      const { data } = await admin.from('coach_status').select('data');
+      return (data || []).length === 1;
+    });
+    await fresh(a, true);
+    await act(a, 'tab', { tab: 'clients' });
+    await a.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
+    clientId = await a.getAttribute('[data-act="coClient"][data-id^="u:"]', 'data-id');
+  });
+
+  await step('messages go both ways', async () => {
+    await act(a, 'coClient', { id: clientId });
+    await settle(a, 800);
+    await act(a, 'chat', { id: clientId });
+    await a.waitForSelector('#chT', { timeout: 15000 });
+    await a.fill('#chT', 'Hi, how did the week go?');
+    await a.click('[data-act="chatGo"]');
+    await until("the coach's message on the server", async () => {
+      const { data } = await admin.from('coach_messages').select('body');
+      return (data || []).some(m => m.body === 'Hi, how did the week go?');
+    });
+    await fresh(b, false);
+    await b.waitForTimeout(2000);
+    await act(b, 'chat');
+    await b.waitForSelector('#chT', { timeout: 15000 });
+    await b.fill('#chT', 'Good, thanks. Legs are sore.');
+    await b.click('[data-act="chatGo"]');
+    await until("the client's reply on the server", async () => {
+      const { data } = await admin.from('coach_messages').select('body');
+      return (data || []).some(m => m.body === 'Good, thanks. Legs are sore.');
+    });
+    await closeSheets(a);
+    await closeSheets(b);
+  });
+  await a.context().close();
+  await b.context().close();
+
+  // what the device-only walk could not open, now with a real account and a real client
+  const realClient = t => async pg => {
+    await act(pg, 'tab', { tab: 'clients' });
+    await act(pg, 'coClient', { id: clientId });
+    await settle(pg, 600);
+    if (t !== 'over') await act(pg, 'ccTab', { t });
+  };
+  const coachScreens = [
+    ...COACH_SCREENS.filter(
+      s => s.acct || ['forms', 'inbox', 'settings.new', 'settings.plan', 'clients', 'dash', 'msgs'].includes(s.id),
+    ),
+    ...['over', 'food', 'train', 'prog', 'well', 'ck', 'habits', 'cal', 'notes'].map(t => ({
+      id: 'client.' + t,
+      area: "A real client's page",
+      name: 'Real client: ' + t,
+      go: realClient(t),
+    })),
+    {
+      id: 'msgs.thread',
+      area: 'Messages',
+      name: 'A real conversation',
+      go: async pg => (await act(pg, 'tab', { tab: 'msgs' }), act(pg, 'chat', { id: clientId })),
+    },
+    { id: 'invite', area: 'Clients', name: 'Invite a client', go: async pg => tap(pg, '[data-act="cgInvite"]') },
+  ];
+  const clientScreens = [
+    {
+      id: 'me.today',
+      area: "The client's side",
+      name: 'Client: Today with a coach',
+      go: async pg => act(pg, 'tab', { tab: 'today' }),
+    },
+    {
+      id: 'me.coach',
+      area: "The client's side",
+      name: 'Client: their Coach space',
+      go: async pg => tap(pg, '#chipYou'),
+    },
+    { id: 'me.chat', area: "The client's side", name: 'Client: the conversation', go: async pg => act(pg, 'chat') },
+  ];
+
+  for (const [p, list, coach] of [
+    [who.coach, coachScreens, true],
+    [who.client, clientScreens, false],
+  ])
+    for (const w of widths)
+      for (const theme of themes) {
+        const h = WIDTHS[w] || 900;
+        let pg;
+        try {
+          pg = await signIn(p, { width: w, height: h, theme });
+          if (coach) await coachView(pg);
+        } catch (e) {
+          steps.push({
+            ok: false,
+            name: `sign in as the ${coach ? 'coach' : 'client'} at ${w} ${theme}`,
+            error: String(e.message || e),
+          });
+          continue;
+        }
+        const home = await sigOf(pg);
+        for (const sc of list) {
+          if ((sc.desk && w < 1000) || (sc.phone && w >= 1000)) continue;
+          const r = { id: 'acct.' + sc.id, area: sc.area, name: sc.name, w, theme, files: sc.files, acct: true };
+          const before = pg.qaErrors.length;
+          try {
+            await pg.setViewportSize({ width: w, height: h });
+            await fresh(pg, coach);
+            await sc.go(pg);
+            await settle(pg, 800);
+            r.sig = await sigOf(pg);
+            r.opened = sc.id === 'dash' || r.sig !== home;
+            await capture(pg, r, { out, w, h, base: `acct.${sc.id}@${w}-${theme}` });
+          } catch (e) {
+            r.error = String(e.message || e)
+              .split('\n')[0]
+              .slice(0, 300);
+          }
+          r.errors = pg.qaErrors.slice(before);
+          results.push(r);
+          console.log(line(r));
+        }
+        await pg.context().close();
+      }
+} finally {
+  await br.close();
+  server.kill();
+  for (const p of Object.values(who)) if (p.id) await admin.auth.admin.deleteUser(p.id).catch(() => {});
+}
+
+fs.writeFileSync(path.join(out, 'accounts.json'), JSON.stringify({ at: new Date().toISOString(), steps }, null, 1));
+// the screens join the walk's, so the report draws them with the rest
+const wf = path.join(out, 'walk.json');
+const walk = fs.existsSync(wf)
+  ? JSON.parse(fs.readFileSync(wf, 'utf8'))
+  : { at: new Date().toISOString(), results: [] };
+walk.results = walk.results.filter(r => !String(r.id).startsWith('acct.')).concat(results);
+fs.writeFileSync(wf, JSON.stringify(walk, null, 1));
+const failed = steps.filter(s => !s.ok).length;
+console.log(
+  `\n${steps.length - failed} of ${steps.length} steps passed; ${results.length} screen views added to ${wf}`,
+);
+process.exit(failed ? 1 : 0);

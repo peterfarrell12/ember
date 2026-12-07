@@ -1,8 +1,12 @@
 name: QA
 # Started by hand from the Actions tab (or `gh api` with workflow_dispatch) on any branch. Runs the QA agent's
 # checks (web/test/qa) and keeps every picture and report.html as the "qa-report" download. The agent then
-# reviews the pictures; see .claude/agents/qa.md.
+# reviews the pictures; see .claude/agents/qa.md. The "accounts" job is the two-account pass: a throwaway coach
+# and client on a local Supabase (web/test/qa/accounts.mjs), kept as "qa-accounts"; it also runs on a pull request
+# that changes the QA agent itself.
 on:
+  pull_request:
+    paths: ['web/test/qa/**', '.github/workflows/qa.yml']
   workflow_dispatch:
     inputs:
       scope:
@@ -10,8 +14,13 @@ on:
         default: changed
         type: choice
         options: [changed, full]
+      accounts:
+        description: 'also run the two-account pass (throwaway accounts on a local Supabase)'
+        default: true
+        type: boolean
 jobs:
   qa:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -36,5 +45,38 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: qa-report
+          path: web/qa-out/
+          retention-days: 14
+  accounts:
+    if: github.event_name == 'pull_request' || inputs.accounts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start a local Supabase with the migrations applied
+        working-directory: supabase
+        run: |
+          npm ci
+          npm run start
+      - name: Install
+        working-directory: web
+        run: |
+          npm ci
+          npm install --no-save playwright
+      - name: Two-account pass (throwaway coach and client, deleted at the end)
+        working-directory: web
+        run: node test/qa/accounts.mjs --out qa-out --widths 390,1440
+      - name: Report
+        if: always()
+        working-directory: web
+        run: node test/qa/report.mjs --out qa-out
+      - name: Keep the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-accounts
           path: web/qa-out/
           retention-days: 14

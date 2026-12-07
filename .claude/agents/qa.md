@@ -19,17 +19,17 @@ From `web/`:
 
 What runs (all in `web/test/qa/`):
 
-| Script | What it gives you |
-| --- | --- |
-| `walk.mjs` | Every screen in `screens.mjs`, a full-length picture of each (`shots/<id>@<width>-<theme>.jpg`), a second picture with numbered boxes on what the layout checks found (`-marks.jpg`), and `walk.json`. |
-| `lint.js` | The layout checks, inside the page: wider than the screen, text cut off, too close to a phone's edge, small touch targets, buttons overlapping, "undefined" or "NaN" on screen, emoji, contrast, colours outside the palette, uneven gaps, the same kind of thing drawn two ways, buttons in a row of different heights, near-miss alignment, empty cards. Also counts every spacing and font size in use. |
-| `buttons.mjs` | Presses every distinct button on each screen from a fresh copy: errors, browser dialogs, and buttons that changed nothing. |
-| `flows.mjs` + `flows/coach.mjs` | Coach workflows the browser tests do not cover, each checked for its result and that it survives a reload. |
-| `e2e.mjs` | The existing coach browser tests (`npm run test:dash` and the rest) against the same build. |
-| `changed.mjs` | Which screens, tests and tour steps the branch touches. |
-| `report.mjs` | `report.html`, from everything above plus your `agent.json`. |
+| Script                          | What it gives you                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `walk.mjs`                      | Every screen in `screens.mjs`, a full-length picture of each (`shots/<id>@<width>-<theme>.jpg`), a second picture with numbered boxes on what the layout checks found (`-marks.jpg`), and `walk.json`.                                                                                                                                                                                                     |
+| `lint.js`                       | The layout checks, inside the page: wider than the screen, text cut off, too close to a phone's edge, small touch targets, buttons overlapping, "undefined" or "NaN" on screen, emoji, contrast, colours outside the palette, uneven gaps, the same kind of thing drawn two ways, buttons in a row of different heights, near-miss alignment, empty cards. Also counts every spacing and font size in use. |
+| `buttons.mjs`                   | Presses every distinct button on each screen from a fresh copy: errors, browser dialogs, and buttons that changed nothing.                                                                                                                                                                                                                                                                                 |
+| `flows.mjs` + `flows/coach.mjs` | Coach workflows the browser tests do not cover, each checked for its result and that it survives a reload.                                                                                                                                                                                                                                                                                                 |
+| `e2e.mjs`                       | The existing coach browser tests (`npm run test:dash` and the rest) against the same build.                                                                                                                                                                                                                                                                                                                |
+| `changed.mjs`                   | Which screens, tests and tour steps the branch touches.                                                                                                                                                                                                                                                                                                                                                    |
+| `report.mjs`                    | `report.html`, from everything above plus your `agent.json`.                                                                                                                                                                                                                                                                                                                                               |
 
-Everything runs on the sample clients in device-only mode, with no account. Screens that need a real account (Groups, Broadcasts, Your page, Times for calls, payments, anything between two accounts) are reported as not reached; they need the live pass (section 4).
+Everything runs on the sample clients in device-only mode, with no account. Screens that need a real account (Groups, Broadcasts, Your page, Times for calls, payments, anything between two accounts) are reached by the two-account pass (section 4).
 
 ## 2. Look at the pictures
 
@@ -50,9 +50,11 @@ Treat the script's findings as leads. Confirm each against the picture before yo
 
 Peter's standing rule: every feature must say whether the product tours need updating. `changed.json` (written by `npm run qa`) lists `data-tour` names the branch added or removed, tour files it changed, and changed screens that carry tour names. If any: run `npm run test:tour` (it runs with the e2e set when tours are touched), read `web/src/app/tours.js`, and say exactly which chapter needs its `v` raised or a step changed, or that none does and why. Always write one line about tours in `agent.json`.
 
-## 4. The live pass (only when asked, and only with throwaway accounts)
+## 4. The two-account pass (throwaway accounts on a local Supabase)
 
-What two real accounts do (an invitation accepted, a message reaching a client, the server's check-in rounds, automations, payments) can only be seen on app.embertrain.com. Use throwaway accounts on Peter's Gmail with a `+qa` tag, made through the app's own sign-up, and remove them afterwards with the app's own Delete account. Never use Cillian's seeded test coach or a real person's account, never press anything that pays or emails someone real. The cloud container cannot reach the live app; ask the session that started you to drive the person's built-in browser if this is needed.
+What needs real accounts (Groups, Broadcasts, Forms in the side bar, Your page, Times for calls, New clients and Plan settings, a real client's page, a real conversation, the client's own side) is walked by `web/test/qa/accounts.mjs`. It makes a throwaway coach and client (`qa-...@example.test`) on a local Supabase with the local service key, signs them in with links the local server issues, invites, accepts with every area shared, sends a message each way, walks those screens at 390 and 1440 in light and dark with the same checks and pictures, and deletes both accounts at the end. It refuses anything but a local Supabase. The cloud container cannot start the full local stack, so it runs in GitHub Actions: the "accounts" job of the QA workflow (on a pull request that changes `web/test/qa/`, or by hand), whose "qa-accounts" download holds `accounts.json`, the `acct.*` pictures and a report. Read those pictures like the rest. Server functions (Ember AI, automations, payments, email) are not served there and are answered as off, so say they were not tested.
+
+Never make accounts on the live app (app.embertrain.com) or sign in there: the live database holds real people, and typing a sign-in on it is the person's to do.
 
 ## 5. Write agent.json and the report
 
@@ -66,7 +68,18 @@ Write `<out>/agent.json`:
   "tours": "No tour step points at anything this branch changed.",
   "notTested": ["Groups and Broadcasts: need a real account"],
   "findings": [
-    { "id": "f1", "sev": "P0", "area": "Clients", "title": "Short plain title", "where": "390 dark", "detail": "What is wrong and why it matters, in plain words.", "steps": "How to see it.", "fix": "What would put it right, in a sentence.", "file": "web/src/app/08p-codesk.js", "shot": ["shots/clients@390-dark-marks.jpg"] }
+    {
+      "id": "f1",
+      "sev": "P0",
+      "area": "Clients",
+      "title": "Short plain title",
+      "where": "390 dark",
+      "detail": "What is wrong and why it matters, in plain words.",
+      "steps": "How to see it.",
+      "fix": "What would put it right, in a sentence.",
+      "file": "web/src/app/08p-codesk.js",
+      "shot": ["shots/clients@390-dark-marks.jpg"]
+    }
   ]
 }
 ```

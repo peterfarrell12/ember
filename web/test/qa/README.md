@@ -18,8 +18,12 @@ The full sweep also runs on GitHub: Actions, "QA", Run workflow, then download `
 | `flows/coach.mjs`                                 | Coach workflows the browser tests do not cover. Add one for a new job a coach does.       |
 | `lint.js`                                         | The layout checks, run inside the page.                                                   |
 | `walk.mjs`, `buttons.mjs`, `flows.mjs`, `e2e.mjs` | The four kinds of check.                                                                  |
+| `accounts.mjs`                                    | The two-account pass: a throwaway coach and client on a local Supabase.                   |
+| `capture.mjs`                                     | Linting and photographing one open screen, shared by the walk and the two-account pass.   |
 | `changed.mjs`                                     | What a branch touches, and whether a product tour points at it.                           |
 | `report.mjs`                                      | The report, from the results and the agent's `agent.json`.                                |
 
-Everything runs on the sample clients in device-only mode; screens that need a real account are listed as not
-reached. Nothing here changes the app.
+Everything runs on the sample clients in device-only mode, except `accounts.mjs`: it needs a local Supabase
+(`cd supabase && npm run start`), makes a throwaway coach and client there, walks what needs real accounts and
+deletes both at the end. It refuses any Supabase that is not local, and runs in GitHub Actions as the QA
+workflow's "accounts" job (download `qa-accounts`). Nothing here changes the app.

@@ -15,6 +15,7 @@ const agent = read('agent.json') || { findings: [] };
 const walk = read('walk.json');
 const buttons = read('buttons.json');
 const flows = read('flows.json');
+const accts = read('accounts.json');
 const e2e = read('e2e.json');
 const gallery = arg('gallery', '390,1440').split(',').map(Number);
 const esc = s =>
@@ -107,6 +108,7 @@ ${af.length ? af.map(card).join('') : '<p class="muted">No reviewed findings.</p
 <table><tr><th>Check</th><th>Width</th><th>Result</th></tr>
 ${((e2e && e2e.results) || []).map(r => `<tr><td>Browser test <span class="mono">test:${esc(r.test)}</span> (${r.passed} steps)</td><td>all</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Passed' : 'Failed: ' + esc(r.fails.join(' ').slice(0, 300))}</td></tr>`).join('')}
 ${((flows && flows.results) || []).map(r => `<tr><td>${esc(r.name)}</td><td>${r.w}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Passed' : esc(r.why)}</td></tr>`).join('')}
+${((accts && accts.steps) || []).map(r => `<tr><td>Two accounts: ${esc(r.name)}</td><td>local</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Passed' : esc(r.error)}</td></tr>`).join('')}
 </table>
 
 ${
