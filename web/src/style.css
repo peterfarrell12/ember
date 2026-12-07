@@ -6351,6 +6351,16 @@ table.mini td {
   margin-inline: -4px;
   padding-inline: 4px;
 }
+/* a strip of sections with more out of sight fades at that end (QA P1-5; edgeMarks in 08d-clients.js) */
+.ctabs.more-r {
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+.ctabs.more-l {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+.ctabs.more-l.more-r {
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
 .ctabs::-webkit-scrollbar {
   display: none;
 }
@@ -7818,8 +7828,73 @@ img.av.ph {
   line-height: 1.3;
 }
 .nu-tw {
-  overflow-x: auto;
   margin-top: 8px;
+}
+/* A table wider than its card (QA P1-1, P1-4): it scrolls sideways inside the card, its first column stays put,
+   and a soft shadow at an edge says there is more that way. The covers move with the table (local) and the
+   shadows stay at the edges (scroll), so a shadow shows only while there is more to see. */
+.tscroll,
+.ctab-w {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background:
+    linear-gradient(90deg, var(--surface) 40%, transparent) 0 0 / 32px 100% no-repeat local,
+    linear-gradient(270deg, var(--surface) 40%, transparent) 100% 0 / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink) 16%, transparent), transparent) 0 0 / 12px
+      100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink) 16%, transparent), transparent) 100% 0 /
+      12px 100% no-repeat scroll,
+    var(--surface);
+}
+.tscroll > table > * > tr > :first-child,
+.tscroll > table > tr > :first-child,
+.ctab-w > table > * > tr > :first-child:not(.pick),
+.ctab-w > table > * > tr > .pick + * {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.ctab-w {
+  --pick-w: 52px; /* the box column: 36 px and its 16 px of padding on the left */
+}
+.ctab-w > table > * > tr > .pick + * {
+  left: var(--pick-w);
+}
+.ctab-w > table > tbody > tr[data-act]:hover > td,
+.ctab-w > table > tbody > tr[data-act]:focus-visible > td {
+  background: var(--bg);
+}
+/* the clients table: figures stay on one line, so a row is two lines, not five; a long programme's name is cut
+   with an ellipsis; what needs a look keeps a readable width */
+table.ctab td.c-sess,
+table.ctab td.c-food,
+table.ctab td.c-kcal,
+table.ctab td.c-kg,
+table.ctab td.c-last,
+table.ctab td.c-pay {
+  white-space: nowrap;
+}
+table.ctab td.c-prog,
+table.ctab td.c-phase {
+  max-width: 220px;
+}
+table.ctab td.c-ck {
+  min-width: 120px;
+  max-width: 160px;
+}
+table.ctab td.c-ck .pill {
+  white-space: nowrap;
+}
+table.ctab td.c-look {
+  min-width: 160px;
+  max-width: 240px;
+}
+.ctab-w > table > * > tr > .pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
 }
 table.mini.nud th:not(:first-child):not(:last-child),
 table.mini.nud td.tn {
@@ -9229,6 +9304,37 @@ svg.chart {
 .ov-n .btn {
   width: auto;
   flex: none;
+}
+/* a check-in in review on a phone: the title has its own line under the count, arrows and close (QA P1-3) */
+@media (max-width: 520px) {
+  .sheet-h.rv-hd:has(.rv-nav) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .sheet-h.rv-hd:has(.rv-nav) > h3 {
+    order: 2;
+    flex: 1 0 100%;
+  }
+  .sheet-h.rv-hd > .rv-nav {
+    margin-left: 0;
+    margin-right: auto;
+  }
+}
+/* Wins on a narrow card: the win reads in full lines and "Say well done" goes under it (QA P1-2) */
+#chWins {
+  container: wins / inline-size;
+}
+@container wins (max-width: 440px) {
+  #chWins .ov-n {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  #chWins .ov-n > .grow {
+    flex: 1 1 calc(100% - 46px);
+  }
+  #chWins .ov-n > .btn {
+    margin-left: 44px;
+  }
 }
 .ov-dot {
   width: 8px;
@@ -11340,7 +11446,7 @@ svg.way {
 /* the calendar's figures on a client's page: five across when there are five (what the coach set is the fifth) */
 @media (min-width: 1000px) {
   body.cow .scrim.pg #ccBody > .stat4.cal-st {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); /* five in one row, not four and one (QA P1-6) */
   }
 }
 
@@ -12536,6 +12642,14 @@ table.mini.ckp-cmp tr.df td:first-child {
   }
   #ckCmp .two {
     grid-template-columns: 1fr;
+  }
+}
+
+/* a client's page beside an open conversation on a laptop: the sections' cards go one to a row, full width, so
+   no card is squeezed to a word a line (QA P2-8); from 1440 wide there is room for two */
+@media (min-width: 1000px) and (max-width: 1439px) {
+  body.cow .scrim.pg .cc-row.cp-on > #ccBody {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -15263,6 +15377,14 @@ button.vo-heard {
   .sw-at {
     display: none;
   }
+  /* the client's name keeps the room on a 320 phone: smaller arrows and a size smaller name (QA P1-7) */
+  .cc-nav .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  #ccName {
+    font-size: 18px;
+  }
 }
 @media (min-width: 760px) {
   .ch-who {
@@ -15551,7 +15673,7 @@ button.fn-c:hover {
 }
 @media (min-width: 1000px) {
   body.cow .scrim.pg #ccBody > #ovAreas.ov-grid.stat4 {
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); /* "2,190 kcal a day of 2,200" on one line (QA P2-8) */
   }
 }
 /* the client's Today: their coach */
@@ -15901,4 +16023,11 @@ button.fn-c:hover {
   .mseg i {
     padding: 7px 8px;
   }
+}
+.ca-actw {
+  display: block;
+  margin-top: 4px;
+}
+.ca-actw:empty {
+  display: none;
 }
