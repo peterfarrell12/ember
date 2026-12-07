@@ -32,11 +32,11 @@ export function changed(base = 'origin/claude/sharp-babbage-2x2bk6') {
   const areas = [...new Set(COACH_SCREENS.filter(s => screens.includes(s.id)).map(s => s.area))];
   const e2e = all ? COACH_E2E : [...new Set(areas.flatMap(a => E2E_OF[a] || []))];
   // tours: a data-tour name added, removed or moved, or a screen with tour names changed
-  const diff = execSync(`git diff ${base}...HEAD -- web/src`, { encoding: 'utf8', maxBuffer: 64 << 20 });
+  const diff = execSync(`git diff ${base}...HEAD -- :/web/src`, { encoding: 'utf8', maxBuffer: 64 << 20 });
   const tourLines = diff.split('\n').filter(l => /^[+-][^+-]/.test(l) && /data-tour=/.test(l));
   const tourNames = [...new Set(tourLines.flatMap(l => [...l.matchAll(/data-tour="([^"$]+)"/g)].map(m => m[1])))];
   const tourFiles = files.filter(f => /tours\.js|08zt-tour\.js|tour\.css/.test(f));
-  const screensWithTours = execSync(`git grep -l "data-tour=" HEAD -- web/src/app`, { encoding: 'utf8' })
+  const screensWithTours = execSync(`git grep -l "data-tour=" HEAD -- :/web/src/app`, { encoding: 'utf8' })
     .split('\n')
     .filter(Boolean)
     .map(l => path.basename(l.split(':').pop()));

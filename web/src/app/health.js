@@ -1,8 +1,9 @@
 // @ts-check
-// Apple Health, on the iPhone. Ember reads steps, active energy, sleep, weight, resting heart rate,
-// heart-rate variability and workouts, and (only if the person switches it on) saves the calories and water
-// they log and their weigh-ins. Because a Garmin, a WHOOP, an Oura ring and Strava can all write into Apple
-// Health, this one connection covers most devices on an iPhone.
+// Apple Health on the iPhone, and Health Connect on an Android phone. Ember reads steps, active energy,
+// sleep, weight, resting heart rate, heart-rate variability and workouts, and (only if the person switches it
+// on) saves the calories and water they log and their weigh-ins. Because a Garmin, a WHOOP, an Oura ring, a
+// Samsung or Pixel watch and Strava can all write into the phone's health store, this one connection covers
+// most devices on either phone.
 //
 // Everything here stays on the phone until the app merges it into the person's own diary, exactly as an
 // imported file would be. Nothing is sent anywhere by this module.
@@ -11,9 +12,13 @@
 //  - It cannot remove a sample once saved. So Ember never saves a running total: a day's calories and water
 //    are saved once, when the day is over, and a weigh-in once for its day.
 //  - On the iPhone it saves energy, water and weight, but not protein, carbohydrate or fat.
+//  - One set of calls works on both phones. Where Health Connect differs: heart-rate variability is RMSSD
+//    there (SDNN in Apple Health), so a day read from it says so (`hrvRmssd`); a record names the app that
+//    wrote it by its package name ("com.garmin.android.apps.connectmobile"); and Health Connect may need
+//    installing or updating from the Play Store before it can be used (`status`).
 import { isNative } from './native.js';
 
-/** Ember's own bundle id: what Ember saved to Apple Health comes back with this source, and is skipped. */
+/** Ember's own app id, on both phones: what Ember saved comes back with this source, and is skipped. */
 export const OWN_SOURCE = 'ie.ember.app';
 export const HEALTH_READ = [
   'steps',
@@ -28,6 +33,8 @@ export const HEALTH_READ = [
 /** Goes up when HEALTH_READ gains a kind, so a phone connected before then is asked once about the new one. */
 export const HEALTH_READ_V = 2;
 export const HEALTH_WRITE = ['dietaryEnergyConsumed', 'dietaryWater', 'weight'];
+/** Health Connect adds up a workout's distance and energy from their own records, which need reading too. */
+export const HEALTH_READ_ANDROID = [...HEALTH_READ, 'distance'];
 
 const two = n => String(n).padStart(2, '0');
 /** The local calendar day of a moment, as YYYY-MM-DD. */
@@ -132,6 +139,15 @@ const NAMES = {
   crossTraining: 'Cross training',
   elliptical: 'Cross trainer',
   stairClimbing: 'Stair climber',
+  stairClimbingMachine: 'Stair climber',
+  runningTreadmill: 'Treadmill run',
+  bikingStationary: 'Exercise bike',
+  rowingMachine: 'Rowing machine',
+  swimmingPool: 'Pool swim',
+  swimmingOpenWater: 'Open water swim',
+  dancing: 'Dance',
+  bootCamp: 'Boot camp',
+  exerciseClass: 'Exercise class',
   soccer: 'Football',
   rugby: 'Rugby',
   gaelicFootball: 'Gaelic football',
@@ -143,7 +159,7 @@ const NAMES = {
   boxing: 'Boxing',
   other: 'Workout',
 };
-/** A workout type from Apple Health as words: "highIntensityIntervalTraining" is "Interval training". */
+/** A workout type from the phone's health store as words: "highIntensityIntervalTraining" is "Interval training". */
 export const workoutName = type =>
   NAMES[type] ||
   String(type || 'Workout')
@@ -166,18 +182,28 @@ const MAKERS = [
   [/zwift/i, 'Zwift'],
   [/peloton/i, 'Peloton'],
   [/runna/i, 'Runna'],
+  [/withings/i, 'Withings'],
+  // Health Connect: a watch's own name first, so a Pixel or Galaxy watch is never taken for an Apple Watch
+  [/pixel watch/i, 'Pixel Watch'],
+  [/galaxy watch|sm-r\d/i, 'Galaxy Watch'],
+  [/shealth|samsung/i, 'Samsung Health'],
+  [/apps\.fitness|google fit/i, 'Google Fit'],
   [/watch/i, 'Apple Watch'],
   [/iphone/i, 'iPhone'],
 ];
 /**
- * Who recorded something in Apple Health, as a short name: "WHOOP", "Garmin", "Apple Watch". Apple Health
- * gives the app's or device's own name ("Connect", "Peter's Apple Watch") and its identifier.
+ * Who recorded something, as a short name: "WHOOP", "Garmin", "Apple Watch", "Samsung Health". Apple Health
+ * gives the app's or device's own name ("Connect", "Peter's Apple Watch") and its identifier; Health Connect
+ * gives the device ("Google Pixel 8") where it knows it, and otherwise the app's package name, which is
+ * never shown as it is.
  */
 export function recordedBy(sourceName, sourceId) {
   const both = String(sourceName || '') + ' ' + String(sourceId || '');
   const hit = MAKERS.find(m => m[0].test(both));
   if (hit) return hit[1];
-  return String(sourceName || '')
+  const name = String(sourceName || '').trim();
+  if (/^[a-z][\w]*(\.[\w]+)+$/i.test(name)) return ''; // a package name: "com.example.app" says nothing to a person
+  return name
     .replace(/[^\p{L}\p{N} .&'-]/gu, '')
     .trim()
     .slice(0, 20);
@@ -191,7 +217,8 @@ const clock = when => {
  * @param {any} [plugin] the Health plugin; passed in by the tests
  */
 export function appleHealth(plugin) {
-  let hk = plugin || null;
+  let hk = plugin || null,
+    plat = '';
   // Loads the phone's plugin into `hk`. It must not RETURN the plugin: an async function that returns one
   // makes the promise ask the plugin for a method called "then", and the call never finishes.
   // (The browser test puts a stand-in at globalThis.EMBER_HEALTH_STUB; nothing else sets it.)
@@ -206,17 +233,44 @@ export function appleHealth(plugin) {
       return { failed: what };
     }
   };
+  /** which phone's store this is: 'ios' or 'android' */
+  const platform = async () => {
+    if (!plat) {
+      await load();
+      const a = (await hk.isAvailable().catch(() => null)) || {};
+      plat = a.platform === 'android' ? 'android' : 'ios';
+    }
+    return plat;
+  };
   return {
-    /** True on an iPhone that has Apple Health. */
-    async available() {
-      if (!plugin && !isNative() && !(/** @type {any} */ (globalThis).EMBER_HEALTH_STUB)) return false;
+    /**
+     * Where this phone stands: 'ok' when the health store can be used, 'install' when it is an Android phone
+     * whose Health Connect needs installing or updating from the Play Store first, 'none' when there is none.
+     * @returns {Promise<'ok' | 'install' | 'none'>}
+     */
+    async status() {
+      if (!plugin && !isNative() && !(/** @type {any} */ (globalThis).EMBER_HEALTH_STUB)) return 'none';
       try {
         await load();
-        const a = await hk.isAvailable();
-        return !!(a && a.available && (!a.platform || a.platform === 'ios'));
+        const a = (await hk.isAvailable()) || {};
+        plat = a.platform === 'android' ? 'android' : a.platform === 'ios' || !a.platform ? 'ios' : '';
+        if (!plat) return 'none';
+        if (a.available) return 'ok';
+        return plat === 'android' && /update|install/i.test(String(a.reason || '')) ? 'install' : 'none';
       } catch (e) {
-        return false;
+        return 'none';
       }
+    },
+    /** True on a phone whose health store can be used now. */
+    async available() {
+      return (await this.status()) === 'ok';
+    },
+    /** 'ios' or 'android'. */
+    platform,
+    /** Health Connect's own settings (Android only), where the person changes what Ember may read, or installs it. */
+    async openSettings() {
+      await load();
+      if (hk.openHealthConnectSettings) await hk.openHealthConnectSettings();
     },
     /**
      * Ask Apple Health for permission. The phone shows its own sheet, where each kind of data is the
@@ -227,12 +281,13 @@ export function appleHealth(plugin) {
      */
     async connect(write) {
       await load();
-      const s = await hk.requestAuthorization({ read: HEALTH_READ, write: write ? HEALTH_WRITE : [] });
+      const read = (await platform()) === 'android' ? HEALTH_READ_ANDROID : HEALTH_READ;
+      const s = await hk.requestAuthorization({ read, write: write ? HEALTH_WRITE : [] });
       return { canWrite: (s && s.writeAuthorized) || [] };
     },
     /**
      * Everything Ember reads, for the days from `start` to `end` (YYYY-MM-DD, the person's own calendar).
-     * @returns {Promise<{ days: { date: string, steps?: number, activeKcal?: number, sleepHours?: number, stages?: number[], hrvMs?: number, restingHr?: number, weightKg?: number }[],
+     * @returns {Promise<{ days: { date: string, steps?: number, activeKcal?: number, sleepHours?: number, stages?: number[], hrvMs?: number, hrvRmssd?: boolean, restingHr?: number, weightKg?: number }[],
      *   workouts: { date: string, name: string, minutes: number, kcal: number, km: number, start: string, by: string, id: string, avgHr?: number, maxHr?: number }[], missing: string[] }>}
      */
     async read(start, end) {
@@ -341,6 +396,8 @@ export function appleHealth(plugin) {
         }
         workouts.push(out);
       }
+      // Health Connect measures heart-rate variability as RMSSD, Apple Health as SDNN: not the same figure
+      if ((await platform()) === 'android') for (const d of Object.values(days)) if (d.hrvMs > 0) d.hrvRmssd = true;
       return { days: Object.values(days).sort((a, b) => (a.date < b.date ? -1 : 1)), workouts, missing };
     },
     /** Save a weigh-in. */

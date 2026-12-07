@@ -578,13 +578,12 @@ A.coHabitNext = ({ id, h }) => {
 /* ---------- one habit for several clients ---------- */
 let HM = null;
 A.hbMany = () => {
-  if (!clientList().some(cgLinked))
-    return toast('Habits are set for clients with their own Ember account. Invite one first.');
+  if (!hbCands().length) return toast('Habits are set for clients with their own Ember account. Invite one first.');
   HM = { to: 'all', tag: '', ids: {} };
   hbOpen('many', [], 'A habit for several clients');
 };
 function hbManyWho() {
-  const cs = clientList().filter(c => cgLinked(c) && !coArchived(c));
+  const cs = hbCands();
   return HM.to === 'all'
     ? cs
     : HM.to === 'tag'
@@ -601,10 +600,13 @@ function hbHasAny(c, add) {
 }
 // eslint-disable-next-line no-unused-vars -- drawn by hbDraw in 08wh-habits.js
 function hbManyPick() {
-  const cs = clientList().filter(c => cgLinked(c) && !coArchived(c)),
+  const a = HM.aud,
+    rank = c => (!a ? 0 : a.hit.includes(c.id) ? 0 : a.unknown.some(x => x.id === c.id) ? 1 : 2),
+    cs = hbCands().sort((x, y) => rank(x) - rank(y)),
     tags = [...new Set(cs.flatMap(c => coTagsOf(c)))],
-    n = hbManyWho().length;
-  return `<div class="stack" style="gap:8px" id="hmWho"><div class="f">Who gets ${HF.list.length === 1 ? 'it' : 'them'}<div class="chips">${[
+    n = hbManyWho().length,
+    why = c => (a && (a.unknown.find(x => x.id === c.id) || {}).why) || '';
+  return `<div class="stack" style="gap:8px" id="hmWho">${HM.ai ? htWhoHtml() : ''}<div class="f">Who gets ${HF.list.length === 1 ? 'it' : 'them'}<div class="chips">${[
     ['all', 'Everyone (' + cs.length + ')'],
     ...tags.map(t => ['tag:' + t, t]),
     ['pick', 'Choose'],
@@ -618,11 +620,11 @@ function hbManyPick() {
       ? cs
           .map(
             c =>
-              `<button class="chk" data-act="hbManyId" data-id="${c.id}" aria-pressed="${HM.ids[c.id] ? 'true' : 'false'}"><span class="tb">${HM.ids[c.id] ? ic('check') : ''}</span><span class="grow">${esc(c.name)}</span>${hbHasAny(c, HF.list) ? '<small class="muted">Has it</small>' : ''}</button>`,
+              `<button class="chk" data-act="hbManyId" data-id="${c.id}" aria-pressed="${HM.ids[c.id] ? 'true' : 'false'}"><span class="tb">${HM.ids[c.id] ? ic('check') : ''}</span><span class="grow">${esc(c.name)}${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}</span>${hbHasAny(c, HF.list) ? '<small class="muted">Has it</small>' : why(c) ? `<small class="muted">${esc(why(c))}</small>` : ''}</button>`,
           )
           .join('')
       : ''
-  }<p class="tiny muted">${n} client${n === 1 ? '' : 's'}. Anyone who already has it going is left as they are. ${HF.list.length === 1 ? 'It is' : 'They are'} added to the habits each already has, and each client sees ${HF.list.length === 1 ? 'it' : 'them'} first on their To do today.</p></div>`;
+  }<p class="tiny muted">${n} client${n === 1 ? '' : 's'}. Anyone who already has it going is left as they are.${cs.some(c => c.kind === 'sample') ? ' A client marked Sample is given it on this device only.' : ''} ${HF.list.length === 1 ? 'It is' : 'They are'} added to the habits each already has, and each client sees ${HF.list.length === 1 ? 'it' : 'them'} first on their To do today.</p></div>`;
 }
 A.hbManyTo = ({ k }) => {
   if (k.startsWith('tag:')) Object.assign(HM, { to: 'tag', tag: k.slice(4) });
@@ -650,8 +652,7 @@ async function hbManySend() {
     let list = ((CO.clients[c.id] || {}).habits || []).map(cleanHabit).filter(Boolean);
     for (const h of add) list = putIn(list, { ...h, id: 'h' + hashStr(h.n + ':' + c.id + ':' + Date.now()) });
     list = list.slice(-20);
-    if (!(await pushAssign(c.uid, 'habits', { list }))) continue;
-    recOf(c.id).habits = list;
+    if (!(await hbSendTo(c, list))) continue;
     sent++;
   }
   saveCO();
@@ -665,7 +666,7 @@ async function hbManySend() {
 
 /* ---------- the Habits page: every client's habits in one place, and the coach's own habits ---------- */
 let HBF = 'all',
-  HBV = 'clients'; // 'clients' or 'mine'
+  HBV = 'mine'; // 'mine' (the coach's own habits, first: Plan 10, 7 Dec 2026) or 'clients'
 const HBX = {}; // the clients whose habits are laid open on the page
 A.hbRow = ({ id }) => {
   HBX[id] = !HBX[id];
@@ -681,8 +682,7 @@ A.hbFilter = ({ k }) => {
 };
 // eslint-disable-next-line no-unused-vars -- drawn as the hbs tab by 08-coach.js and 08p-codesk.js
 function coHabitsPage() {
-  const seg = `<div class="seg" id="hbView" role="tablist"><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients</button><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${(CO.hlib || []).length ? ' <span class="tn muted">' + CO.hlib.length + '</span>' : ''}</button></div>`;
-  if (HBV === 'mine') return hlPage(seg);
+  if (HBV === 'mine') return hlPage();
   const cs = clientList().filter(c => c.kind !== 'me' && !coArchived(c) && (cgLinked(c) || c.kind === 'sample')),
     all = cs.map(c => ({ c, w: hbWeekOf(c) })),
     rows = all.filter(r => r.w.live.length),
@@ -708,14 +708,7 @@ function coHabitsPage() {
     wk = rows.reduce((a, r) => ({ d: a.d + r.w.sum.d, o: a.o + r.w.sum.o }), { d: 0, o: 0 }),
     was = rows.reduce((a, r) => ({ d: a.d + r.w.last.d, o: a.o + r.w.last.o }), { d: 0, o: 0 }),
     without = all.filter(r => cgLinked(r.c) && !r.w.f.set.some(h => !isOver(h, today()))).map(r => r.c),
-    head =
-      typeof libHead === 'function'
-        ? libHead(
-            'Habits',
-            'Who kept their habits, day by day.',
-            `<button class="btn sm" data-act="hbMany">${ic('plus')} Set for several clients</button>`,
-          )
-        : '';
+    head = hbHead('Who kept their habits, day by day.');
   if (!filters.some(f => f[0] === HBF)) HBF = 'all';
   const none = (x, st) =>
       `<span class="hbw none small muted">${st === 'none' || !x ? 'Nothing back yet' : 'Days not sent yet'}</span>`,
@@ -763,7 +756,7 @@ function coHabitsPage() {
         })
         .join(''),
     pct = t => Math.round((t.d / t.o) * 100);
-  return `${head}${seg}
+  return `${head}${hbAskHtml()}
   <div class="grid3 hb-figs" id="hbFigs"><div class="stat"><div class="num">${rows.length}</div><span>Clients on habits</span></div>${HBW ? '' : `<div class="stat" id="hbToday"><div class="num">${asked.length ? logged.length + ' of ' + asked.length : 'n/a'}</div><span>Logged today<small class="hb-was">${asked.length ? 'so far, of those with something to do' : 'nothing asked today'}</small></span></div>`}<div class="stat"><div class="num">${wk.o ? pct(wk) + '%' : 'n/a'}</div><span>Done ${HBW ? 'that week' : 'this week'}${wk.o && was.o ? `<small class="hb-was">${pct(was)}% the week before</small>` : ''}</span></div><div class="stat"><div class="num">${counts('word')}</div><span>Need a word</span></div></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner" id="hbSample">${ic('users')}<span>Habits of clients marked Sample are invented, so you can see this page working.</span></div>` : ''}
   ${HBW ? '' : hbNudges(rows)}
@@ -1070,15 +1063,24 @@ const hlArea = h =>
 function hlHolders(sv) {
   const t = today(),
     low = String(sv.n || '').toLowerCase();
-  return clientList()
-    .filter(c => c.kind !== 'me' && cgLinked(c) && !coArchived(c))
-    .flatMap(c => {
-      const h = ((CO.clients[c.id] || {}).habits || [])
-        .map(cleanHabit)
-        .filter(Boolean)
-        .find(x => !isOver(x, t) && (x.lib ? x.lib === sv.lid : x.n.toLowerCase() === low));
-      return h ? [{ c, h }] : [];
-    });
+  return hbCands().flatMap(c => {
+    const h = ((CO.clients[c.id] || {}).habits || [])
+      .map(cleanHabit)
+      .filter(Boolean)
+      .find(x => !isOver(x, t) && (x.lib ? x.lib === sv.lid : x.n.toLowerCase() === low));
+    return h ? [{ c, h }] : [];
+  });
+}
+/** how a saved habit is going this week, across everyone who has it: days done of days asked */
+function hlWeek(who) {
+  return who.reduce(
+    (a, { c, h }) => {
+      const r = hbWeekOf(c).rows.find(x => x.h.id === h.id),
+        n = r && r.n;
+      return n ? { d: a.d + n.d, o: a.o + n.o } : a;
+    },
+    { d: 0, o: 0 },
+  );
 }
 /** "A tick · 3 times a week, on weekdays · morning · 4 weeks" */
 function hlSub(sv) {
@@ -1122,26 +1124,21 @@ I.hlQ = el => {
     again.setSelectionRange(at, at);
   }
 };
-function hlPage(seg) {
+function hlPage() {
   const list = hlList(),
     q = HLQ.trim().toLowerCase(),
     hit = h => !q || (h.n + ' ' + (h.why || '')).toLowerCase().includes(q),
     mine = list.filter(hit),
     starters = HABIT_LIB.map((h, i) => ({ h, i })).filter(({ h }) => hit(h) && !list.some(x => x.n === h.n)),
     groups = [...HABIT_AREAS, ['', 'Other']],
-    head =
-      typeof libHead === 'function'
-        ? libHead(
-            'Habits',
-            'Your own habits, kept in your account, to set for any client.',
-            `<button class="btn sm" data-act="hlNew">${ic('plus')} New habit</button>`,
-          )
-        : '',
+    head = hbHead('Your own habits, kept in your account, to set for any client.'),
     row = sv => {
-      const n = hlHolders(sv).length;
-      return `<div class="hl-r"><button class="grow hl-t" data-act="hlOpen" data-l="${esc(sv.lid)}"><b>${esc(sv.n)}</b><small class="muted">${esc(hlSub(sv))}</small></button><span class="tn small muted hl-n">${n ? n + (n === 1 ? ' client' : ' clients') : 'No clients'}</span><button class="btn sm ghost" data-act="hlAssign" data-l="${esc(sv.lid)}">Assign</button></div>`;
+      const who = hlHolders(sv),
+        n = who.length,
+        wk = hlWeek(who);
+      return `<div class="hl-r"><button class="grow hl-t" data-act="hlOpen" data-l="${esc(sv.lid)}"><b>${esc(sv.n)}</b><small class="muted">${esc(hlSub(sv))}</small></button><span class="tn small muted hl-n">${n ? n + (n === 1 ? ' client' : ' clients') : 'No clients'}${wk.o ? `<small class="hl-wk">${wk.d} of ${wk.o} this week</small>` : ''}</span><button class="btn sm ghost" data-act="hlAssign" data-l="${esc(sv.lid)}">Assign</button></div>`;
     };
-  return `${head}${seg}
+  return `${head}${hbAskHtml()}
   ${list.length > 4 || q ? `<div class="searchbar">${ic('search')}<input id="hlQ" type="text" placeholder="Search habits" autocomplete="off" data-on="hlQ" value="${esc(HLQ)}"></div>` : ''}
   ${
     mine.length
@@ -1261,8 +1258,7 @@ A.hlPush = async () => {
       ...hbBare(sv),
       ...(sv.k && sv.k !== 'wk' ? {} : habitKind(sv.n)),
     });
-    if (!(await pushAssign(c.uid, 'habits', { list: next }))) continue;
-    recOf(c.id).habits = next;
+    if (!(await hbSendTo(c, next))) continue;
     sent++;
   }
   saveCO();
@@ -1396,3 +1392,307 @@ A.hbFromDay = ({ date }) => {
   HF.from = /^\d{4}-\d\d-\d\d$/.test(date || '') && date >= today() ? date : today();
   hbDraw();
 };
+
+/* ---------- Your habits first, and habits set by talking to Ember AI ----------
+   Plan 10 of "Coach walkthrough part two, 7 Dec" (https://claude.ai/artifact/SkW8nAXKFN9UacEz1NYeTE), approved by
+   the owner 7 December 2026: the coach's own habits are the page's first view and clients the second, with the
+   view switch, New habit and Assign in one row of the header; and a box where the coach says what to set and for
+   whom ("All my female clients: a 10 minute walk after dinner, Wednesday and Friday, for six weeks").
+
+   The rules (habittalk.js has the ones that can be tested on their own):
+   - Ember AI is told the coach's words, the last few turns, the draft and the names of the coach's own tags.
+     Never a client's name, figure or anything a client shares.
+   - It drafts the habits and describes who they are for; who that is, is worked out here from what the app holds
+     (audienceOf). A client's sex is known only when they share Weight: anyone it cannot tell for is listed apart
+     to tick by hand, never guessed. A programme is the one the coach gave (their own record).
+   - The draft opens unsaved in the habit sheet, marked "Drafted by Ember AI · not saved". Nothing reaches a client
+     until the coach presses Assign, and each client gets a copy of their own, exactly as when set by hand.
+   - A sample client is assigned on this device only and sent to nobody, as the weigh-ins and photos of Plan 7.
+   - Each turn is one request against the day's allowance. Nothing from a client's habits goes to Ember AI. */
+const htOn = () => typeof ptOn === 'function' && ptOn();
+/* the sample clients' sex, invented with them: a sample stands for someone who shares Weight */
+const SAMPLE_SEX = {
+  'Aoife Brennan': 'f',
+  'Conor Devlin': 'm',
+  'Niamh Kilroy': 'f',
+  'Darragh Feeney': 'm',
+  'Sinead Fahy': 'f',
+  'Tomas Hegarty': 'm',
+  'Ciara Mulvey': 'f',
+  'Eoin Brannigan': 'm',
+};
+/* the clients a habit can be set for: those with their own account, and the samples (kept on this device) */
+const hbCands = () => clientList().filter(c => (cgLinked(c) || c.kind === 'sample') && !coArchived(c));
+/** set a client's habits: sent to a client with an account, kept on this device for a sample */
+async function hbSendTo(c, list) {
+  if (c.kind === 'sample') {
+    recOf(c.id).habits = list;
+    return true;
+  }
+  if (!(await pushAssign(c.uid, 'habits', { list }))) return false;
+  recOf(c.id).habits = list;
+  return true;
+}
+/* what the app knows of each client to work out who a description means; nothing here is sent anywhere */
+function htPeople() {
+  return hbCands().map(c => {
+    const rec = CO.clients[c.id] || {},
+      v = c.view,
+      sex =
+        c.kind === 'sample'
+          ? SAMPLE_SEX[c.name] || null
+          : (c.share || {}).weight && v && v.profile && (v.profile.sex === 'f' || v.profile.sex === 'm')
+            ? v.profile.sex
+            : null,
+      given = rec.progId && S.progs && S.progs[rec.progId];
+    return {
+      id: c.id,
+      name: c.name,
+      tags: coTagsOf(c),
+      sex,
+      prog: (given && given.n) || (rec.prog && rec.prog.n) || '',
+    };
+  });
+}
+
+/* the page's header: the view switch, New habit and Assign in one row */
+function hbHead(sub) {
+  const n = (CO.hlib || []).length,
+    seg = `<div class="seg" id="hbView" role="tablist"><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${n ? ' <span class="tn muted">' + n + '</span>' : ''}</button><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients</button></div>`;
+  return typeof libHead === 'function'
+    ? libHead(
+        'Habits',
+        sub,
+        `<div class="row hb-hd">${seg}<button class="btn sm ghost" data-act="hlNew" id="hbNewB">${ic('plus')} New habit</button><button class="btn sm" data-act="hbMany" id="hbAssignB">Assign</button></div>`,
+      )
+    : '';
+}
+
+/* ---------- the box ---------- */
+const HTA = { t: '', busy: false, err: '', q: false };
+function hbAskHtml() {
+  if (!htOn()) return '';
+  const tag = [...new Set(hbCands().flatMap(c => coTagsOf(c)))][0],
+    eg = [
+      'Everyone: drink 2 litres of water a day, ongoing',
+      'My female clients: a 10 minute walk after dinner, Wednesday and Friday, for 6 weeks',
+      tag
+        ? `Clients tagged ${tag}: protein at every meal for 4 weeks`
+        : 'Lights out by 11 on weeknights for 4 weeks, everyone',
+    ];
+  return `<section class="card pt-ask ht-ask" id="htAsk"><h2>${ic('spark')}Set habits with Ember AI</h2><p class="small muted">Say what to practise, how often, for how long and who it is for. Ember AI drafts it, you see which clients it matches and change anything, and nothing reaches a client until you assign it.</p>
+    <div class="pt-box big"><textarea class="inp" id="htAskT" rows="2" placeholder="All my female clients: a 10 minute walk after dinner, Wednesday and Friday, for 6 weeks" data-on="htAskIn" aria-label="Say what habit to set, and for whom" autocomplete="off" maxlength="${HT_ASK_MAX}"${HTA.busy ? ' disabled' : ''}>${esc(HTA.t)}</textarea>${ptMic('#htAskT')}<button class="icon-btn solid pt-go" data-act="htAsk" aria-label="Draft it with Ember AI"${HTA.busy ? ' disabled' : ''}>${ic('send')}</button></div>
+    ${HTA.busy ? `<p class="small muted ht-busy" id="htBusy"><span class="spinner sm"></span> Ember AI is drafting it</p>` : HTA.err ? `<p class="small ${HTA.q ? 'ht-q' : 'ht-err'}" id="htErr">${HTA.q ? `<b>Ember AI asks:</b> ` : ''}${esc(HTA.err)}${HTA.q ? ' Add it to what you wrote and send again.' : ''}</p>` : `<div class="chips pt-hints">${eg.map(s => `<button class="chip-b" data-act="htEg" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}</section>`;
+}
+I.htAskIn = el => (HTA.t = el.value);
+A.htEg = ({ t }) => {
+  const el = /** @type {HTMLTextAreaElement} */ ($('#htAskT'));
+  if (!el) return;
+  HTA.t = el.value = t;
+  el.focus();
+};
+/* from anywhere (the Library's box): go to the Habits page with the words, and draft */
+A.hbAskGo = ({ t } = {}) => {
+  HBV = 'mine';
+  HTA.t = String(t || '').slice(0, HT_ASK_MAX);
+  HTA.err = '';
+  closeAll();
+  A.tab({ tab: 'hbs' });
+  if (HTA.t.trim().length >= 6) A.htAsk();
+};
+A.htAsk = async () => {
+  const el = /** @type {HTMLTextAreaElement} */ ($('#htAskT')),
+    text = (el ? el.value : HTA.t).trim();
+  if (HTA.busy) return;
+  if (text.length < 6) {
+    if (el) el.focus();
+    return toast('Say what habit to set first, in a line or two.');
+  }
+  if (!htOn()) return toast('Ember AI is not available in this view.');
+  if (AI.dict) AI.dict.stop().catch(() => {});
+  HTA.t = text;
+  HTA.busy = true;
+  HTA.err = '';
+  render();
+  const T = { turns: [], hist: [], who: null, busy: false, t: '' },
+    got = await htTurn(T, text, []);
+  HTA.busy = false;
+  if (!got) {
+    const last = T.turns[T.turns.length - 1];
+    HTA.err = last ? last.t : 'Ember AI could not draft that. Try saying it another way.';
+    HTA.q = !!(last && last.q);
+    return render();
+  }
+  HTA.t = '';
+  render();
+  htOpen(T, got);
+};
+
+/* ---------- one turn: the habits as they stand go, and come back whole ---------- */
+async function htTurn(T, text, list) {
+  text = String(text || '')
+    .trim()
+    .slice(0, HT_ASK_MAX);
+  T.turns.push({ who: 'me', t: text });
+  T.busy = true;
+  try {
+    const r = habitTalkCheck(
+      await AI.sample.json(
+        [
+          'habit_talk',
+          {
+            ask: text,
+            talk: htHistory(T.turns.slice(0, -1)),
+            draft: talkDraftJson(list, T.who),
+            tags: [...new Set(hbCands().flatMap(c => coTagsOf(c)))].slice(0, 30).join(', '),
+            today: today(),
+          },
+        ],
+        { cache: false, modelTier: 'default' },
+      ),
+    );
+    T.busy = false;
+    if (!r) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
+    if ('q' in r) {
+      T.turns.push({ who: 'ai', t: r.q, q: 1 });
+      return null;
+    }
+    const byName = new Map(list.map(h => [h.n.toLowerCase(), h])),
+      next = r.habits
+        .map(d => {
+          const was = byName.get(d.n.toLowerCase()),
+            base = toHabit(d, today(), was ? was.id : 'h' + hashStr(d.n + ':' + Date.now() + Math.random()));
+          return cleanHabit({
+            ...base,
+            ...(was && was.lib ? { lib: was.lib } : {}),
+            ...(d.k === 'tick' || d.k === 'wk' ? habitKind(d.n) : {}),
+          });
+        })
+        .filter(Boolean);
+    if (!next.length) throw Object.assign(new Error('nothing usable'), { code: 'invalid_json' });
+    const first = !list.length,
+      lines = first ? [] : habitsDiff(list, next),
+      whoChanged = JSON.stringify(T.who) !== JSON.stringify(r.who);
+    T.hist.push({ list, who: T.who });
+    T.who = r.who;
+    if (!first && whoChanged) lines.push('Who: ' + (r.who.words || 'changed'));
+    T.turns.push({
+      who: 'ai',
+      t: r.say || (first ? 'Here is a draft.' : 'Done.'),
+      lines,
+      h: T.hist.length - 1,
+      same: !first && !lines.length,
+    });
+    return { list: next, whoChanged: first || whoChanged };
+  } catch (e) {
+    T.busy = false;
+    T.turns.push({ who: 'ai', t: aiError(e), err: 1, again: text });
+    return null;
+  }
+}
+
+/* the draft opens in the habit sheet for several clients, with who it matched already ticked */
+function htOpen(T, got) {
+  HM = { to: 'pick', tag: '', ids: {}, ai: T, aud: null };
+  hbOpen('many', got.list, 'Drafted with Ember AI');
+  htWho();
+  hbDraw();
+}
+/* work out who the description means, and tick them */
+function htWho() {
+  if (!HM || !HM.ai) return;
+  const who = HM.ai.who || { all: 1, words: 'Everyone' },
+    aud = audienceOf(htPeople(), who);
+  HM.aud = { ...aud, words: who.words || 'Everyone', sex: who.sex || '' };
+  HM.to = 'pick';
+  HM.ids = Object.fromEntries(aud.hit.map(id => [id, true]));
+}
+/* Ember AI beside the draft: what it did, what changed, a line to ask for a change, Undo */
+// eslint-disable-next-line no-unused-vars -- drawn by hbDraw in 08wh-habits.js
+function htPanel() {
+  const T = HM.ai,
+    turns = T.turns.filter(t => t.who === 'ai').slice(-1),
+    last = turns[0],
+    canUndo = last && !last.err && !last.q && !last.undone && last.h === T.hist.length - 1 && last.h > 0;
+  return `<div class="ht-panel stack" id="htPanel"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill gold">${ic('spark')}Drafted by Ember AI · not saved</span></div>${
+    last
+      ? `<div class="pt-ai${last.err ? ' err' : ''}${last.undone ? ' undone' : ''}" id="htSay"><p class="small">${esc(last.t)}</p>${
+          last.lines && last.lines.length
+            ? `<ul class="small">${last.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`
+            : last.same
+              ? '<p class="tiny muted">Nothing in the draft changed.</p>'
+              : ''
+        }${canUndo ? `<button class="link" data-act="htUndo">Undo</button>` : ''}${last.err && last.again ? `<button class="link" data-act="htAgain">Try again</button>` : ''}</div>`
+      : ''
+  }<div class="pt-box"><textarea class="inp" id="htMoreT" rows="1" placeholder="Ask for a change" data-on="htMoreIn" aria-label="Ask Ember AI for a change" autocomplete="off" maxlength="${HT_ASK_MAX}"${T.busy ? ' disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#htMoreT')}<button class="icon-btn solid pt-go" data-act="htMore" aria-label="Ask Ember AI"${T.busy ? ' disabled' : ''}>${ic('send')}</button></div>${T.busy ? '<p class="small muted"><span class="spinner sm"></span> Ember AI is changing it</p>' : ''}<p class="tiny muted">Ember AI is told your words and the names of your tags, never anything about a client. Tap a habit to change it by hand.</p></div>`;
+}
+I.htMoreIn = el => HM && HM.ai && (HM.ai.t = el.value);
+async function htMoreSay(text) {
+  if (!HM || !HM.ai || HM.ai.busy) return;
+  const T = HM.ai;
+  text = String(text || '').trim();
+  if (text.length < 2) return toast('Say what to change first.');
+  T.t = '';
+  T.busy = true;
+  hbDraw();
+  const got = await htTurn(T, text, HF.list);
+  if (!HF || HF.mode !== 'many' || !HM || HM.ai !== T) return; // the sheet was closed while it was written
+  if (got) {
+    HF.list = got.list;
+    if (got.whoChanged) htWho();
+  }
+  hbDraw();
+}
+A.htMore = () => {
+  const el = /** @type {HTMLTextAreaElement} */ ($('#htMoreT'));
+  htMoreSay(el ? el.value : HM && HM.ai ? HM.ai.t : '');
+};
+A.htAgain = () => {
+  const T = HM && HM.ai,
+    last = T && T.turns[T.turns.length - 1];
+  if (last && last.again) {
+    T.turns.pop();
+    T.turns.pop();
+    htMoreSay(last.again);
+  }
+};
+A.htUndo = () => {
+  const T = HM && HM.ai;
+  if (!T || !T.hist.length) return;
+  const last = T.turns.filter(t => t.who === 'ai').slice(-1)[0];
+  if (!last || last.h !== T.hist.length - 1) return;
+  const was = T.hist.pop(),
+    whoChanged = JSON.stringify(was.who) !== JSON.stringify(T.who);
+  HF.list = was.list;
+  T.who = was.who;
+  last.undone = 1;
+  if (whoChanged) htWho();
+  hbDraw();
+  toast('Back as it was.');
+};
+/* the foot of the drafted sheet: keep the habits in your own, and assign */
+// eslint-disable-next-line no-unused-vars -- drawn by hbDraw in 08wh-habits.js
+function htFoot() {
+  const n = hbManyWho().length,
+    kept = HF.list.length && HF.list.every(h => h.lib && hlGet(h.lib));
+  return `<div class="row" style="gap:10px;width:100%"><button class="btn ghost" data-act="htKeep" style="flex:1"${kept ? ' disabled' : ''}>${kept ? 'In your habits' : 'Save to your habits'}</button><button class="btn" data-act="hbSave" id="htAssign" style="flex:1" aria-label="Assign to ${n} client${n === 1 ? '' : 's'}"${n ? '' : ' disabled'}>${n ? 'Assign to ' + n : 'Assign'}</button></div>`;
+}
+A.htKeep = () => {
+  if (!HF || !HF.list.length) return;
+  HF.list = HF.list.map(h => ({ ...h, lib: hlKeep(h, Math.round(weeksOf(h))) }));
+  hbDraw();
+  toast(HF.list.length === 1 ? 'Saved to your habits.' : HF.list.length + ' saved to your habits.');
+};
+/* who the description matched: said first, above the usual choice of who gets it */
+// eslint-disable-next-line no-unused-vars -- drawn by hbManyPick
+function htWhoHtml() {
+  const a = HM.aud;
+  if (!a) return '';
+  const name = id => (getClient(id) || {}).name || '',
+    u = a.unknown.length;
+  return `<div class="ht-who" id="htWho"><p class="small"><b>${esc(a.words)}</b>: ${a.hit.length ? a.hit.length + (a.hit.length === 1 ? ' client matches.' : ' clients match.') : 'no client matches yet.'}</p>${
+    u
+      ? `<p class="small muted" id="htUnknown">${u === 1 ? esc(name(a.unknown[0].id)) + " doesn't" : u + " clients don't"} share ${a.sex ? 'Weight' : 'what this needs'}, so Ember can't tell whether they match. Tick by hand anyone below who should have it.</p>`
+      : ''
+  }${a.unmatched.length ? `<p class="small muted" id="htUnmatched">Not found among your clients or tags: ${a.unmatched.map(esc).join(', ')}.</p>` : ''}</div>`;
+}

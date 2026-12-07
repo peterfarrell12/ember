@@ -290,7 +290,7 @@ function ovNeeds(c, D) {
       row(
         'gold',
         `${first}'s check-in is waiting for your reply.`,
-        `<button class="btn sm ember" data-act="cgCkOpen" data-id="${esc(s.id)}">Review</button>`,
+        `<button class="btn sm" data-act="cgCkOpen" data-id="${esc(s.id)}">Review</button>`,
       ),
     );
   if (un)

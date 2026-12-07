@@ -20,7 +20,7 @@ function coLeadsHtml() {
       `<button class="crow" data-act="leadEdit" data-id="${l.id}"><span class="av sm">${esc(initials(l.n))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(l.n)}</b><span class="pill ${l.stage === 'won' ? 'good' : ''}">${(LEAD_STAGES.find(s => s[0] === l.stage) || LEAD_STAGES[0])[1]}</span></span><span class="small muted ell" style="display:block">${esc([l.contact, l.note].filter(Boolean).join(' · ') || 'No notes yet')}</span></span>${l.follow && leadOpen(l) ? `<span class="tiny ${l.follow <= today() ? '' : 'muted'}" style="white-space:nowrap;${l.follow <= today() ? 'color:var(--bad)' : ''}">Follow up ${inDate(l.follow)}</span>` : ''}</button>`;
   const open = leads.filter(leadOpen).sort((a, b) => ((a.follow || '9') < (b.follow || '9') ? -1 : 1)),
     closed = leads.filter(l => !leadOpen(l));
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Leads</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add</button></div>
+  return `<div class="between"><p class="small muted">People who asked about coaching, until they become clients.</p><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add</button></div>
     <p class="small muted">People who have asked about coaching, before they are clients: who they are, where things stand and when to get back to them. This list is yours alone.</p>
     ${cgApplicationsCard()}${inv.length ? cgInvitesCard() : ''}
     <section class="card" id="leadList" style="padding:4px 14px">${open.map(row).join('') || `<p class="empty">Nobody here yet. Add someone who has asked about working with you${apps.length ? ', or answer the applications above' : ''}.</p>`}</section>
