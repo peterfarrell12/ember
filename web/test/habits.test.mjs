@@ -455,3 +455,41 @@ test('the week on Today: each day, how many were asked and how many done', () =>
   assert.equal(r[2].fut, false);
   assert.deepEqual([0, 2, 3, 7, 29, 30, 31, 40].map(H.nextMilestone), [3, 3, 5, 10, 30, 40, 40, 50]);
 });
+
+/* Plan 7 (7 December 2026): weigh-ins and progress photos on a schedule, as habits that tick themselves */
+test('a habit that ticks itself may be counted by the week, and asked only every so many weeks', () => {
+  const w = cleanHabit({ id: 'w', n: 'Weigh in', auto: 'weigh', k: 'wk', x: 3, days: [] });
+  assert.equal(w.auto, 'weigh');
+  assert.equal(w.k, 'wk');
+  assert.equal(w.x, 3);
+  assert.equal(H.whenLabel(w), '3 times a week');
+  // a habit that is not counted by the week keeps only its self-ticking kind
+  assert.equal(cleanHabit({ id: 'a', n: 'Weigh in', auto: 'weigh', k: 'amt', amt: 2 }).k, undefined);
+
+  // progress photos once every two weeks, from a Wednesday: the week it starts in, then every other week
+  const p = cleanHabit({
+    id: 'p',
+    n: 'Take progress photos',
+    auto: 'photo',
+    k: 'wk',
+    x: 1,
+    days: [],
+    from: '2026-12-02',
+    ev: 2,
+  });
+  assert.equal(p.ev, 2);
+  assert.equal(H.whenLabel(p), 'Once every 2 weeks');
+  assert.equal(isDue(p, '2026-12-02'), true);
+  assert.equal(isDue(p, '2026-12-06'), true); // the Sunday of the first week
+  assert.equal(isDue(p, '2026-12-07'), false); // the week after is not asked
+  assert.equal(isDue(p, '2026-12-13'), false);
+  assert.equal(isDue(p, '2026-12-14'), true);
+  assert.equal(isDue(p, '2026-12-01'), false); // before it began
+  // a week off never breaks the run: done in its first week and two weeks later is two weeks in a row
+  assert.equal(runOf(p, ['2026-12-03', '2026-12-16'], '2026-12-18'), 2);
+  assert.equal(missedOf(p, ['2026-12-03'], '2026-12-28'), 1);
+  // every so many weeks needs a first day, and stays between 2 and 8
+  assert.equal(cleanHabit({ id: 'q', n: 'x', ev: 2 }).ev, undefined);
+  assert.equal(cleanHabit({ id: 'q', n: 'x', ev: 12, from: '2026-12-02' }).ev, undefined);
+  assert.equal(cleanHabit({ id: 'q', n: 'x', ev: 4, from: '2026-12-02' }).ev, 4);
+});

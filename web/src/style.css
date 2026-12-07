@@ -16155,3 +16155,43 @@ th.cd-ce .icon-btn {
 table.ctab.heat td.tn {
   white-space: nowrap;
 }
+/* a client's page: the programme sheet (08vr-schedule.js) */
+.res.pgm-way {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  text-align: left;
+}
+.res.pgm-way .s {
+  grid-column: auto;
+  display: block;
+}
+.pgm-wi {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+.pgm-pv {
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+.pgm-day {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.pgm-start .seg {
+  flex: 0 1 auto;
+}
+/* weigh-ins and photos: four choices a row, two by two on the narrowest phones */
+@media (max-width: 359px) {
+  #wpBody .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
