@@ -150,7 +150,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'desk',
           t: 'Make it yours',
-          s: 'Arrange hides the cards you do not use and puts the rest in your order. It is kept with your account.',
+          s: 'Arrange hides the cards you do not use and puts the rest in your order, Get set up included, so it can always be brought back. It is kept with your account.',
         },
       ],
     },
@@ -174,6 +174,11 @@ export const TOURS = {
           at: 'dash.reply',
           t: 'Written under the row',
           s: 'Your words go only when you press Send. To a Sample client they are kept on this device and sent to nobody.',
+        },
+        {
+          at: 'dash.ideas',
+          t: 'Ideas to start from',
+          s: 'Each pill puts a message in the box for you to change: ideas from what the row says and the day, your saved replies, and three from Ember AI when you ask.',
         },
         {
           at: 'dash.row.later',
@@ -319,7 +324,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 3,
+      v: 4,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -344,10 +349,10 @@ export const TOURS = {
           s: 'A route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
         },
         {
-          at: 'nav.cgPage',
+          at: 'nav.biz',
           go: 'co.reach',
-          t: 'Your page',
-          s: 'A page of your own with a link people can apply from. You choose who becomes a client.',
+          t: 'Business',
+          s: 'Your page with a link people can apply from, and the enquiries it brings. You choose who becomes a client.',
         },
         {
           at: 'nav.rules',
@@ -660,7 +665,6 @@ export const TOUR_LEFT_OUT = {
     'nav.feed': 'Only in the device-only mode, which has no tour',
     'nav.coProfile': 'Shown in place of Invite only before coaching is on, in the device-only mode, which has no tour',
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
-    'nav.coLeads': 'Leads come from a real public page; Sample clients bring none to show',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.dhArrange':

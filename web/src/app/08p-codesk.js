@@ -23,7 +23,9 @@ const cdUnread = () =>
 function coSidebar() {
   const here = lbIsTab(S.tab)
       ? 'library'
-      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms'].includes(S.tab)
+      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(
+            S.tab,
+          )
         ? S.tab
         : 'home',
     item = (tab, icon, label, n, hot) =>
@@ -43,18 +45,15 @@ function coSidebar() {
     ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
+    ${item('biz', 'flag', 'Business', bzWaiting(), true)}
     ${
       coachingOn()
         ? `<div class="sb-g">Reach your clients</div>
     ${item('groups', 'users', 'Group chats')}
     ${item('journeys', 'flag', 'Journeys')}
     ${item('casts', 'send', 'Broadcasts')}
-    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
-    <div class="sb-g">Your business</div>
-    ${tool('cgPage', 'flag', 'Your page', 'nav.cgPage')}
-    ${tool('coLeads', 'users', 'Leads')}`
-        : `<div class="sb-g">Your business</div>
-    ${tool('coLeads', 'users', 'Leads')}`
+    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}`
+        : ''
     }
     ${item('settings', 'sliders', 'Settings')}`,
   );
@@ -665,9 +664,11 @@ function coDeskView() {
                     ? `<div class="pg-set">${coSettings()}</div>`
                     : S.tab === 'forms'
                       ? fmPage()
-                      : S.tab === 'feed'
-                        ? `<div class="pg-feed">${coFeed()}</div>`
-                        : guided()
-                          ? dhDesk()
-                          : coDashboard();
+                      : S.tab === 'biz'
+                        ? bzPage()
+                        : S.tab === 'feed'
+                          ? `<div class="pg-feed">${coFeed()}</div>`
+                          : guided()
+                            ? dhDesk()
+                            : coDashboard();
 }

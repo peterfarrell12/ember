@@ -322,6 +322,21 @@ Reply with only JSON: {"text": the message}
 Client: ${v.name}. Goal: ${v.p1}. Sessions in the last 7 days: ${v.p2} of ${v.p3} planned on "${v.p4}". Food logged ${v.p5} of 7 days, averaging ${v.p6} kcal against ${v.p7}. Weight trend ${v.p8} kg. Recovery score ${v.p9}. Flags: ${v.p10}.
 Recent messages, oldest first:\n${v.p11}`,
   },
+  // Three ideas for a message to one client, for the reply box under a row of the coach's dashboard. Only on
+  // the coach's tap. It is told the row, the first name and the client's shared week (never steps, sleep,
+  // recovery or anything from WHOOP); the coach picks one, changes it and sends it themselves.
+  msg_ideas: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    vars: ["name", "row", "week", "day", "tone"],
+    build: (v) =>
+      `You help a coach write a short message to one client. Give three different ideas for it, each one to three sentences, specific to what is given, warm but direct, addressed to the client by first name and written as the coach. Make the three different in approach: for example one that praises, one that asks a question, one that suggests one small next step. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or mention its absence. No medical advice, no diagnosis, no promises of results, no emoji, no markdown.${v.tone}
+Reply with only JSON: {"ideas": [{"label": two to five words naming the idea, "text": the message}]}
+Client: ${v.name}. It is ${v.day}.
+Why they are on the coach's list today: ${v.row}
+Their week, from what they share: ${v.week}`,
+  },
   // The recipes in the words of a coach's own document (a recipe book they uploaded), laid out for the coach to check.
   // The text is read on the coach's device and sent in parts; nothing is added that the document does not say.
   recipes_from_text: {

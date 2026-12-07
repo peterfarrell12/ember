@@ -94,10 +94,17 @@ export const COACH_SCREENS = [
     files: ['08vl-migrate.js', 'migrate.js'],
   },
   {
+    id: 'biz',
+    area: 'Business',
+    name: 'Business: your page, enquiries, money',
+    go: tab('biz'),
+    files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js'],
+  },
+  {
     id: 'leads',
     area: 'Business',
-    name: 'Leads',
-    go: async pg => (await tab('home')(pg), act(pg, 'coLeads')),
+    name: 'Adding someone to Enquiries',
+    go: async pg => (await tab('biz')(pg), act(pg, 'leadEdit')),
     files: ['08v-business.js'],
   },
   {

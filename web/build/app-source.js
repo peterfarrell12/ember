@@ -70,8 +70,10 @@ export const MODULES = [
   'cycle.js',
   'cyclehealth.js',
   'shortcuts.js',
+  'business.js',
   'push.js',
   'brief.js',
+  'formlink.js',
 ];
 
 export const numbered = dir =>

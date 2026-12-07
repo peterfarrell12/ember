@@ -1,7 +1,7 @@
 // The `push` server function: sends what is due in the push queue to each person's devices.
 //
 // It is called only by the database (push_kick and the minute's push_tick in the migration
-// 20261219150000_push.sql), with the header x-ember-cron carrying the secret the schedule keeps in its vault.
+// 20261222100000_push.sql), with the header x-ember-cron carrying the secret the schedule keeps in its vault.
 // A person's app never calls it: what to send, to whom and when is decided in the database, which also drops
 // what the person turned off and holds what falls in their quiet hours.
 //

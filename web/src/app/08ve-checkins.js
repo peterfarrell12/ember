@@ -156,12 +156,12 @@ function sampleCheckins(c) {
       kind: 'consult',
       title: 'Consultation',
       answers: [
-        { q: 'What do you want to achieve, and by when?', a: c.goal || 'Feel fitter and stronger.' },
+        { q: 'What do you want to achieve, and by when?', a: c.goal || 'Feel fitter and stronger.', f: 'goal' },
         {
           q: 'What has got in the way before?',
           a: mood === 'hard' ? 'Time. Work takes over and I stop.' : 'Doing too much too soon, then stopping.',
         },
-        { q: 'How many days a week can you train?', a: String(st.plan7 || 3) },
+        { q: 'How many days a week can you train?', a: String(st.plan7 || 3), f: 'days' },
         {
           q: 'Any injuries or anything a coach should know?',
           a: mood === 'rehab' ? 'A hamstring strain, seen by a physio.' : 'Nothing at the moment.',

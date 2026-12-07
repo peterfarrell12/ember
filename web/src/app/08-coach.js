@@ -714,9 +714,11 @@ function viewCoach() {
                   ? coSettings()
                   : S.tab === 'forms'
                     ? fmPage()
-                    : guided()
-                      ? dhPhone()
-                      : coClients();
+                    : S.tab === 'biz'
+                      ? bzPage()
+                      : guided()
+                        ? dhPhone()
+                        : coClients();
 }
 
 /* ---------- clients ---------- */
