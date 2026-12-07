@@ -1,19 +1,25 @@
 /* ================= messages in a client's area =================
    Peter's ask (December 2026): "a quick way to message / view messages to / from a client in client area".
    - On a computer a client's page has the conversation down its right side, beside whichever section is open.
-     It starts open (the owner's choice), folds to a narrow bar with the unread count, and the way the coach
+     It starts open (the owner's choice) unless the conversation is empty, folds to a narrow bar with the unread count, and the way the coach
      left it is kept on that computer. Below 1280 wide it starts folded, so the sections keep their room.
    - On a phone the client's Overview has the last few messages and a line to reply in place (ovMsgCard).
    - From the clients table, the command bar and the M key (all through A.chat), the conversation is one step away.
    It is the same conversation as everywhere else (chatInner, renderChat, msgSend): an Ember AI draft only fills
    the box and is never sent without the coach pressing Send, and a sample or hand-added client sends nothing. */
 
-const CP = { fast: 0 };
-/* open, unless the coach folded it on this computer; on a narrower window it starts folded */
+const CP = { fast: 0, calOpen: false };
+/* open, unless the coach folded it on this computer; on a narrower window it starts folded, and so does an empty
+   conversation (QA P2-1, approved 7 December 2026), because an empty column is what squeezes the page */
 const cpOpen = () => {
   const v = LS.get('ember:cpOpen');
-  return v == null ? innerWidth >= 1280 : !!v;
+  if (v != null) return !!v;
+  const c = getClient(CC);
+  return innerWidth >= 1280 && !!(c && threadOf(c).length);
 };
+/* the Calendar section needs the full width: there the panel folds to its bar, and comes back on the next section
+   (QA P1-6). Nothing is kept: the coach's own choice still stands everywhere else. */
+const cpWide = () => CT === 'cal';
 /* the panel is there: on a computer, on a client's page, for anyone but yourself */
 const cpHere = () => {
   const box = $('#ccPn'),
@@ -39,7 +45,7 @@ function cpMount() {
     if (CH && CH.panel) cpStop();
     return;
   }
-  const open = cpOpen();
+  const open = cpWide() ? !!CP.calOpen : cpOpen();
   row.classList.toggle('cp-on', open);
   row.classList.toggle('cp-fold', !open);
   if (!open) {
@@ -75,14 +81,17 @@ function cpPark() {
   box.dataset.cid = '';
 }
 A.cpFlip = () => {
-  LS.set('ember:cpOpen', cpOpen() ? 0 : 1);
+  // on Calendar, opening the bar opens it for this visit to the section only
+  if (cpWide()) CP.calOpen = !CP.calOpen;
+  else LS.set('ember:cpOpen', cpOpen() ? 0 : 1);
   cpMount();
-  if (cpOpen()) cpFocus();
+  if ($('#ccPn #chT')) cpFocus();
 };
 /* put the cursor in the panel's box, unfolding it if need be */
 function cpFocus() {
-  if (!cpOpen()) {
-    LS.set('ember:cpOpen', 1);
+  if (cpWide() ? !CP.calOpen : !cpOpen()) {
+    if (cpWide()) CP.calOpen = true;
+    else LS.set('ember:cpOpen', 1);
     cpMount();
   }
   const t = /** @type {HTMLTextAreaElement} */ ($('#ccPn #chT'));

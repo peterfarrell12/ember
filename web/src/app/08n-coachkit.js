@@ -175,7 +175,7 @@ function measTable(list) {
   if (!list.length) return '';
   const keys = [...new Set(list.flatMap(m => Object.keys(m.v)))].slice(0, 6),
     rows = list.slice(-6).reverse();
-  return `<div class="card" style="padding:6px 14px;overflow-x:auto"><table class="mini"><tr><th></th>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>${rows.map(m => `<tr><td class="muted">${niceDate(m.d)}</td>${keys.map(k => `<td>${m.v[k] != null ? m.v[k] : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  return `<div class="card tscroll" style="padding:6px 14px"><table class="mini"><tr><th></th>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>${rows.map(m => `<tr><td class="muted">${niceDate(m.d)}</td>${keys.map(k => `<td>${m.v[k] != null ? m.v[k] : ''}</td>`).join('')}</tr>`).join('')}</table></div>`;
 }
 /* latest weigh-in, and the last seven days' average, high and low */
 function weightStats(wts) {

@@ -186,7 +186,7 @@ A.coAdd = ({ hand } = {}) => {
       ],
       'm',
     )}<div class="grid3"><label class="f">Age<input class="inp" id="caA" inputmode="numeric"></label><label class="f">Height cm<input class="inp" id="caH" inputmode="decimal"></label><label class="f">Weight kg<input class="inp" id="caW" inputmode="decimal"></label></div>
-    <label class="f">Activity<select class="inp" id="caAct">${ACTS.map(a => `<option value="${a[0]}" ${a[0] === 1.375 ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></label>
+    <label class="f">Activity<select class="inp" id="caAct">${ACTS.map(a => `<option value="${a[0]}" ${a[0] === 1.375 ? 'selected' : ''}>${caActShort(a[1])}</option>`).join('')}</select><small class="muted ca-actw" id="caActW">${caActRest(ACTS[1][1])}</small></label>
     ${segHtml(
       'ncGoal',
       [
@@ -206,6 +206,7 @@ A.coAdd = ({ hand } = {}) => {
   );
   SEG.ncSex = v => (NC.sex = v);
   SEG.ncGoal = v => (NC.goal = v);
+  $('#caAct').addEventListener('change', caActWords);
   $('#caN').focus();
 };
 A.coAddGo = () => {
@@ -288,6 +289,7 @@ A.coBriefDraft = () => {
 };
 A.ccTab = ({ t }) => {
   CT = t;
+  CP.calOpen = false; // the conversation folded for Calendar comes back on the next section
   renderClient();
   $('#ccBody').scrollTop = 0;
 };
@@ -321,14 +323,45 @@ function renderClient() {
   }
   if (!cvTabs(c).some(t => t[0] === CT)) CT = 'over';
   b.innerHTML = (hub ? chHead(c) : cvHead(c)) + cvBody(c, CT);
-  // the open section stays in sight when the strip of sections is wider than a phone
-  const on = b.querySelector('.ctabs [aria-selected="true"]');
-  if (on) on.parentElement.scrollLeft = Math.max(0, on.offsetLeft - 60);
   // and so does the day whose diary is open
   const day = b.querySelector('.dstrip [aria-pressed="true"]');
   if (day)
     day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
   cpMount(); // the conversation beside the page, on a computer (08vn-msgpanel.js)
+  // once the page has its width: the open section stays in sight when the strip of sections is wider than its room
+  const strip = b.querySelector('.ctabs');
+  if (strip) tabsInView(strip);
+}
+/* Scroll a strip of tabs so the open one is in sight, starting at the edge of a tab and never part way through a
+   word (QA P1-5), and mark which ends have more to see, so the strip fades there. */
+function tabsInView(strip) {
+  const on = strip.querySelector('[aria-selected="true"]');
+  if (on) {
+    const s = strip.getBoundingClientRect(),
+      r = on.getBoundingClientRect();
+    if (r.left < s.left || r.right > s.right) {
+      const prev = /** @type {HTMLElement | null} */ (on.previousElementSibling),
+        from = prev && prev.getBoundingClientRect().width + r.width < s.width ? prev : on;
+      strip.scrollLeft += from.getBoundingClientRect().left - s.left;
+    }
+  }
+  edgeMarks(strip);
+  strip.onscroll = () => edgeMarks(strip);
+}
+function edgeMarks(el) {
+  el.classList.toggle('more-l', el.scrollLeft > 2);
+  el.classList.toggle('more-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+}
+
+/* Add a client on a narrow phone: the activity choice shows the level, and what it means goes on the line under it,
+   so neither is cut (QA P1-8). On a wider screen the choice reads in full and the line is not needed. */
+const caNarrow = () => innerWidth < 400;
+const caActShort = w => (caNarrow() ? w.split(', ')[0] : w);
+const caActRest = w => (caNarrow() && w.includes(', ') ? w.split(', ').slice(1).join(', ') : '');
+function caActWords() {
+  const sel = /** @type {HTMLSelectElement | null} */ ($('#caAct')),
+    a = sel && ACTS.find(x => String(x[0]) === sel.value);
+  if (a && $('#caActW')) $('#caActW').textContent = caActRest(a[1]);
 }
 
 /* ---------- running the client's plan ---------- */
