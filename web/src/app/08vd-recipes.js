@@ -299,7 +299,7 @@ function ktPage() {
   const ask = ptOn() && !KT.q && KT.tab !== 'book' ? ptAskHtml(KT.tab) : '';
   return `${head(
     mine.length ? ktPlural(mine.length, one) : about,
-    `${mine.length > 6 ? `<input class="inp lb-q" id="ktQ" type="search" placeholder="Search ${title.toLowerCase()}" autocomplete="off" data-on="ktQ" value="${esc(KT.q)}" aria-label="Search ${title.toLowerCase()}">` : ''}${ask ? '' : make}`,
+    `${mine.length > 6 ? `<input class="inp lb-q" id="ktQ" type="search" placeholder="Search ${title.toLowerCase()}" autocomplete="off" data-on="ktQ" value="${esc(KT.q)}" aria-label="Search ${title.toLowerCase()}">` : ''}${make}`,
   )}
 ${ask}
     ${tags.length ? `<div class="chips lbx-chips">${tags.map(t => `<button class="chip-b" data-act="ktTagF" data-t="${esc(t)}" aria-pressed="${KT.tag === t}">${esc(t)}</button>`).join('')}</div>` : ''}
