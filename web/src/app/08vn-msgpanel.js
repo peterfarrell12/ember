@@ -85,6 +85,7 @@ A.cpFlip = () => {
   if (cpWide()) CP.calOpen = !CP.calOpen;
   else LS.set('ember:cpOpen', cpOpen() ? 0 : 1);
   cpMount();
+  cvPack($('#ccBody')); // the page may have gone from one column to two (08vq-clientplus.js)
   if ($('#ccPn #chT')) cpFocus();
 };
 /* put the cursor in the panel's box, unfolding it if need be */

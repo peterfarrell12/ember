@@ -83,7 +83,7 @@ A.coBriefGo = async () => {
   render();
 };
 
-/* ---------- what Brief me and Ask about one client send: the same, and nothing more ---------- */
+/* ---------- what Ask Ember AI about one client sends: what Brief me sends, by the week ---------- */
 function clientAiVars(c) {
   const D = cvData(c),
     weeks = (cvWeeksRows(c, D) || []).slice(-6),
@@ -107,31 +107,7 @@ function clientAiVars(c) {
   };
 }
 
-/* ---------- a brief on one client, before a call or a check-in ---------- */
-A.coClientBrief = async () => {
-  const c = getClient(CC);
-  if (!c || !AI.sample) return toast('This needs Ember AI, which is not available in this view.');
-  const box = openSheet(
-    `${sh('Before you talk to ' + c.name.split(' ')[0])}<div class="sheet-b" id="cbBody"><div class="busy"><div class="spinner"></div>Reading the last weeks</div></div>`,
-    true,
-  );
-  try {
-    const r = await AI.sample.json(['client_brief', clientAiVars(c)], { cache: false });
-    const b = box.querySelector('#cbBody');
-    if (!b) return;
-    const list = (title, xs) =>
-      Array.isArray(xs) && xs.length
-        ? `<div><b class="small">${title}</b>${xs
-            .slice(0, 3)
-            .map(x => `<p class="small">${esc(String(x))}</p>`)
-            .join('')}</div>`
-        : '';
-    b.innerHTML = `<span class="src e" style="align-self:flex-start">Ember AI</span><p class="small">${esc(String((r && r.summary) || ''))}</p>${list('Went well', r && r.wins)}${list('Not moving', r && r.stuck)}${list('Worth asking', r && r.ask)}<p class="tiny muted">Written from the figures ${esc(c.name.split(' ')[0])} shares that Ember itself recorded, your notes and their last check-in. It can be wrong: it is a prompt for your own reading, not a replacement for it.</p>`;
-  } catch (e) {
-    const b = box.querySelector('#cbBody');
-    if (b) b.innerHTML = `<div class="banner">${ic('spark')}<span>${esc(aiError(e))}</span></div>`;
-  }
-};
+/* a brief on one client, before a call or a check-in: Brief me (08vq-brief.js) */
 
 /* ---------- ask: a question about the client list becomes a filter the app applies ---------- */
 /* each client's figures for the fields a question can be about; null where there is nothing to go on */

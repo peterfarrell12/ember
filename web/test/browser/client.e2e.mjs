@@ -232,13 +232,20 @@ try {
       await ph.click('.tabs [data-tab="clients"]');
       await ph.click('[data-act="coClient"][data-id="s0"] >> nth=0');
       await ph.waitForSelector('#chHd');
-      // from under the name to the end of the section tabs: the prototype's header took about 260
-      const tall = await ph.evaluate(
-        () =>
+      // from under the name to the end of the section tabs: the prototype's header took about 260. The
+      // package strip under the header is its own line, and is kept slim
+      const [tall, strip] = await ph.evaluate(() => {
+        const pk = document.querySelector('#chPkg'),
+          sh = pk ? pk.getBoundingClientRect().height + 16 : 0;
+        return [
           document.querySelector('.ctabs').getBoundingClientRect().bottom -
-          document.querySelector('.sheet-h').getBoundingClientRect().bottom,
-      );
+            document.querySelector('.sheet-h').getBoundingClientRect().bottom -
+            sh,
+          sh,
+        ];
+      });
       assert.ok(tall < (w === 390 ? 185 : 205), 'at ' + w + ' wide the header takes ' + tall);
+      assert.ok(strip > 0 && strip < 110, 'the package strip takes ' + strip);
       assert.equal(await fits(ph), true);
       await ph.click('[data-act="ccTab"][data-t="train"]');
       await ph.click('#ccSw');
@@ -288,6 +295,62 @@ try {
     await shot(p, 'my-fortnight');
     await me.close();
   });
+
+  /* the walkthrough of 7 December (Plan 4): the header at the page's edge, a package as a strip, cards packed by
+     height, Brief me with charts over 7, 14 or 30 days, and Movement on Training */
+  const wk = await coach(1440);
+  await wk.click('.sb-i[data-tab="clients"]');
+  await wk.click('[data-act="coClient"][data-id="s0"] >> nth=0');
+  await wk.waitForSelector('#chHd');
+
+  await step(
+    'the back arrow lines up with the page, Message steps aside beside the conversation, the package is a strip',
+    async () => {
+      const [arrow, page] = await wk.evaluate(() => [
+        document.querySelector('.cc-back').getBoundingClientRect().left,
+        document.querySelector('#chHd').getBoundingClientRect().left,
+      ]);
+      assert.ok(Math.abs(arrow - page) <= 2, 'the back button starts at the page edge: ' + arrow + ' and ' + page);
+      assert.ok(await wk.locator('.cc-row.cp-on').count(), 'the conversation is open beside the page');
+      assert.equal(await wk.locator('#chHd .ch-msg').isVisible(), false);
+      assert.match(
+        await text(wk, '#chPkg'),
+        /Ignite phase \| 2 past their day \| Sample \| Day 8 of 14 · 6 of 11 done · Next: /,
+      );
+      assert.equal(await wk.locator('#cvPkgs').count(), 0, 'no Packages card on the Overview');
+      await shot(wk, 'client-header-1440');
+    },
+  );
+
+  await step('half-width cards are packed by height, none left beside an empty column', async () => {
+    assert.ok((await wk.locator('#ccBody > .cv-pack').count()) >= 1);
+    await wk.click('[data-act="ccTab"][data-t="train"]');
+    await wk.waitForSelector('#trsGrid');
+    assert.equal(await wk.locator('#ccBody > section:not(.wide)').count(), 0, 'every half card is in a packed box');
+    assert.match(
+      await text(wk, '#trsMove'),
+      /Movement \| Sample[\s\S]*steps a day, 14 days[\s\S]*Outdoor run[\s\S]*Strava is never shown/,
+    );
+    await shot(wk, 'client-training-1440');
+  });
+
+  await step('Brief me: four counted charts over 7 days, then 14, and Ember AI asked only on a press', async () => {
+    await wk.click('[data-act="ccTab"][data-t="over"]');
+    await wk.click('#chHd [data-act="coClientBrief"]');
+    await wk.waitForSelector('#brBody .br-g');
+    if (await wk.locator('[data-act="aiYes"]').count()) await wk.click('[data-act="aiYes"]');
+    for (const id of ['brFood', 'brWeight', 'brTrain', 'brHabits']) assert.ok(await wk.locator('#' + id).count(), id);
+    assert.match(await text(wk, '#brFood'), /Calories[\s\S]*kcal a day of 2,200[\s\S]*Logged \d of 7 days/);
+    assert.match(await text(wk, '#brTrain'), /planned sessions? done/);
+    assert.match(await text(wk, '#brBody .br-top'), /Sample/);
+    assert.equal((await wk.locator('#brBody .br-g svg.chart').count()) >= 3, true);
+    await shot(wk, 'client-brief-1440');
+    await wk.click('#brBody [data-act="seg"][data-val="14"]');
+    assert.match(await text(wk, '#brFood'), /of 14 days/);
+    await wk.waitForSelector('#brAskGo >> text=last 14 days');
+    await wk.keyboard.press('Escape');
+  });
+  await wk.close();
 
   await step('no errors on the page', async () => assert.deepEqual(errs, []));
 } finally {

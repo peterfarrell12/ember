@@ -401,6 +401,19 @@ test('the coach assistant: each task builds from its values, and finding clients
   assert.match(TASKS.coach_find.build({ question: 'q' }), /not given any client data and must not invent any/);
 });
 
+test('a client brief can keep to the last 7, 14 or 30 days, and an older app that sends weeks only still works', async () => {
+  const { handle } = setup();
+  const base = { name: 'Aoife', goal: 'g', weeks: 'week of 30 Nov', notes: 'none', last: 'none yet' };
+  const older = TASKS.client_brief.build({ ...base, span: '', days: '' });
+  assert.match(older, /From the last weeks/);
+  assert.doesNotMatch(older, /Day by day/);
+  const week = TASKS.client_brief.build({ ...base, span: '7', days: 'Mon 2026-12-07: 900 kcal' });
+  assert.match(week, /From the last 7 days/);
+  assert.match(week, /Day by day, oldest first:\nMon 2026-12-07: 900 kcal/);
+  assert.equal((await ask(handle, { task: 'client_brief', vars: base })).status, 200);
+  assert.equal((await ask(handle, { task: 'client_brief', vars: { ...base, span: '14', days: 'x' } })).status, 200);
+});
+
 test('a drafted form comes back only as what passes its check, never streamed, and nothing usable is an error', async () => {
   const body = {
     task: 'form_draft',

@@ -110,7 +110,7 @@ export const TOURS = {
     },
     {
       id: 'co-client',
-      v: 1,
+      v: 2,
       t: 'A client’s page',
       s: 'Where one person stands, what changed, and the way round their sections.',
       mins: 2,
@@ -121,6 +121,12 @@ export const TOURS = {
           go: 'co.client',
           t: 'One client, one page',
           s: 'The line under the name says where they stand: last active, weeks with you, their programme and streak. A Sample client is always marked Sample.',
+        },
+        {
+          at: 'client.pkg',
+          go: 'co.client',
+          t: 'Their package, at a glance',
+          s: 'A package they are on sits under the header: the day they are on, the steps done and the next to come. Press it for the rest.',
         },
         {
           at: 'client.since',
@@ -444,7 +450,7 @@ export const TOUR_LEFT_OUT = {
     'nav.mode': 'The Coach / Me switch waits for the Getting around chapter',
     'nav.library': 'Waits for the Your Library chapter',
     'nav.hbs': 'Waits for the Forms and habits chapter',
-    'nav.coHeat': 'The fortnight across clients waits for The calendar chapter',
+    'nav.coHeat': 'Everyone, day by day across clients waits for The calendar chapter',
     'nav.coAdd': 'Adding a client waits for the Your first real client chapter',
     'nav.cgInvite': 'Inviting a client waits for the Your first real client chapter',
     'nav.cdMany': 'Adding several clients waits for the Your first real client chapter',

@@ -7,8 +7,8 @@
    and, for someone with their own account, the copy that client's app sends (c.view, cut to what they
    share), their weekly summaries (CG.wk) and their form answers (CG.ck). Nothing here reads a client's rows.
    A figure the client does not share says "Not shared" rather than showing as empty. */
-const CV = { tl: 'all', more: false, day: '', mon: '', sel: '' };
-const cvReset = () => Object.assign(CV, { tl: 'all', more: false, day: '', mon: '', sel: '' });
+const CV = { tl: 'all', more: false, day: '', mon: '', sel: '', it: '' };
+const cvReset = () => Object.assign(CV, { tl: 'all', more: false, day: '', mon: '', sel: '', it: '' });
 
 /* the client's data in one shape, whatever kind of client they are */
 function cvData(c) {
