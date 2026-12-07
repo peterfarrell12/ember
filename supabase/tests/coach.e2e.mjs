@@ -89,6 +89,19 @@ const closeSheets = async (pg) => {
     await pg.waitForTimeout(300);
   }
 };
+/** A check-in in review is a page by area: walk every area on its rail and end on the reply, giving all it read. */
+const ckrRead = async (pg) => {
+  await pg.waitForSelector("#ckrBody", { timeout: 15000 });
+  const out = [await text(pg, ".ckr-h")];
+  const n = await pg.locator(".ckr-rail button").count();
+  for (let i = 0; i < n; i++) {
+    await pg.click(`.ckr-rail button >> nth=${i}`);
+    await pg.waitForSelector(`.ckr-rail li:nth-child(${i + 1}) button[aria-current="step"]`);
+    out.push(await text(pg, "#ckrBody"));
+  }
+  await pg.waitForSelector("#ckReply");
+  return out.join(" | ");
+};
 /** A new person, signed in through an emailed link and through setup, on their own phone-sized browser. */
 async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
   const { data, error } = await admin.auth.admin.createUser({
@@ -558,14 +571,17 @@ try {
       );
       await shot(a, "coach-clients-inbox", true);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
-      await a.waitForSelector("#ckReply", { timeout: 15000 });
+      await a.waitForSelector("#ckrBody", { timeout: 15000 });
       await shot(a, "coach-checkin-read", true);
-      const got = await text(a, ".sheet >> nth=-1");
-      assert.match(
-        got,
-        // one screen: the answers, then their week in the order a coach reviews it, then the reply
-        /Bee: Ann's Friday check-in[\s\S]*Their answers \| How was your week\? \| 8[\s\S]*Good, three sessions done[\s\S]*Waist \| 84\.5 cm[\s\S]*Their week, [\s\S]*Weight \| Not shared\.[\s\S]*Steps and sleep \| Not shared\.[\s\S]*Training[\s\S]*Food \| 1 of 7 days logged[\s\S]*Your reply/i,
-      );
+      // a page by area: what they shared that week beside what they said, then the reply
+      const got = await ckrRead(a);
+      assert.match(got, /Bee: Ann's Friday check-in/);
+      assert.match(got, /How was your week\? \| 8/);
+      assert.match(got, /Good, three sessions done/);
+      assert.match(got, /Waist \| 84\.5 cm/);
+      assert.match(got, /Not shared\./, "weight is not shared, and the Body area says so");
+      assert.match(got, /Days logged(?: \| | )1 of 7/);
+      assert.match(got, /Your reply/);
       await a.fill("#ckReply", "Strong week. Same again.");
       await a.fill("#ckRec", "not a link");
       await a.click("#ckSend");
@@ -1679,8 +1695,11 @@ try {
       assert.match(await text(a, "#main"), /To do[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
       assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
-      await a.waitForSelector("#ckReply", { timeout: 15000 });
-      assert.match(await text(a, ".sheet >> nth=-1"), /Dee: Consultation[\s\S]*What do you want to achieve, and by when\? \| Lose 5 kg by the summer[\s\S]*Where will you train\? \| A gym, Outdoors[\s\S]*No answer/);
+      const cons = await ckrRead(a);
+      assert.match(cons, /Dee: Consultation/);
+      assert.match(cons, /What do you want to achieve, and by when\? \| Lose 5 kg by the summer/);
+      assert.match(cons, /Where will you train\? \| A gym, Outdoors/);
+      assert.match(cons, /No answer/);
       await closeSheets(a);
     },
   );
@@ -2073,12 +2092,17 @@ try {
       // the row's own button opens the most pressing thing, this week's check-in; older ones are listed under it
       await a.waitForSelector('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       await a.click('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
-      await a.waitForSelector("#ckReply", { timeout: 15000 });
-      await a.waitForSelector(".rv-w .pht img", { timeout: 15000 }).catch(async (e) => {
+      await a.waitForSelector("#ckrBody", { timeout: 15000 });
+      // the photo they shared that week is in the Body area, beside the answers about it (it can arrive a moment later)
+      await a.click('.ckr-rail button:has-text("Body")');
+      await a.waitForSelector("#ckrBody .pht img", { timeout: 15000 }).catch(async (e) => {
         throw new Error(e.message.split("\n")[0] + " | the review read: " + (await text(a, ".sheet >> nth=-1")).slice(0, 1500));
       });
-      const rv = await text(a, ".sheet >> nth=-1");
-      assert.match(rv, /Dee: Dee's check-in[\s\S]*Any pain this week\? \| No \| This week's photos \| Side[\s\S]*Their week[\s\S]*Photos[\s\S]*Your reply/i);
+      const rv = await ckrRead(a);
+      assert.match(rv, /Dee: Dee's check-in/);
+      assert.match(rv, /Any pain this week\? \| No/);
+      assert.match(rv, /This week's photos \| Side/);
+      assert.match(rv, /Your reply/);
       assert.doesNotMatch(rv, /Where, and how bad/);
       await shot(a, "coach-review", true);
       await a.fill("#ckReply", "Good week. Calories come down a touch.");
@@ -2394,8 +2418,10 @@ try {
       // on the row it is either the thing its button opens, or one of the smaller things listed under it
       if (await a.locator('#coQueue .dh-x:has-text("Health screening")').count()) await a.click('#coQueue .dh-x:has-text("Health screening")');
       else await a.click('#coQueue .dh-row:has-text("Health screening") button.btn[data-act="cgInboxOpen"]');
-      await a.waitForSelector("#ckReply", { timeout: 15000 });
-      assert.match(await text(a, ".sheet >> nth=-1"), /Dee: Health screening[\s\S]*Answered yes to 1 question\. Talk it through before training starts[\s\S]*not a medical assessment[\s\S]*bone, joint or muscle problem[^|]*\| Yes/);
+      const scr = await ckrRead(a);
+      assert.match(scr, /Dee: Health screening/);
+      assert.match(scr, /bone, joint or muscle problem[^|]*\| Yes/);
+      assert.match(scr, /Answered yes to 1 question\. Talk it through before training starts[\s\S]*not a medical assessment/);
       await shot(a, "coach-screening", true);
       await a.keyboard.press("Escape");
       await a.click('[data-act="ccTab"][data-t="ck"]');

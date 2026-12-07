@@ -77,44 +77,83 @@ try {
     await shot(pg, 'desk-clients');
   });
 
-  await step('the side bar counts what is waiting, and the Check-ins page lists it, marked Sample', async () => {
+  await step('the side bar counts what is waiting, and the Check-ins page is a queue, marked Sample', async () => {
     const n = +(await pg.innerText('.sb-i[data-tab="inbox"] .sb-n'));
     assert.ok(n >= 2, n + ' waiting');
     await pg.click('.sb-i[data-tab="inbox"]');
-    await pg.waitForSelector('[data-act="cgInboxOpen"]');
+    await pg.waitForSelector('.ckq-list [data-act="cgInboxOpen"]');
     await shot(pg, 'desk-inbox');
-    assert.equal(await pg.locator('[data-act="cgInboxOpen"]').count(), n);
-    assert.match(await text(pg, '#main'), /Aoife Brennan \| Sample To answer \| Weekly check-in, week of/);
+    assert.equal(await pg.locator('.ckq-list [data-act="cgInboxOpen"]').count(), n);
+    const t = await text(pg, '#main');
+    assert.match(t, new RegExp(`Check-ins \\| ${n} to answer[\\s\\S]*Review the oldest first`));
+    assert.match(t, /To answer \d+ \| Late \d+ \| Due this week \d+ \| Answered \d+/);
+    assert.match(t, /Aoife Brennan \| Sample[\s\S]*To answer \| Weekly check-in, week of [^|]*· Waiting/);
+    // the late ones are a tab of their own, each opening the client
+    await pg.click('[data-act="ckqTab"][data-k="late"]');
+    assert.match(await text(pg, '.ckq-list'), /Niamh Kilroy \| Sample[\s\S]*Late/);
+    await pg.click('[data-act="ckqTab"][data-k="wait"]');
   });
 
-  await step('a check-in opens in the review screen: their answers, their week beside them, and a reply', async () => {
-    await pg.click('[data-act="cgInboxOpen"]:has-text("Aoife Brennan")');
-    await pg.waitForSelector('#ckReply');
-    const t = await text(pg, '.sheet >> nth=-1');
-    assert.match(t, /Aoife: Weekly check-in, week of[\s\S]*1 of \d to answer/);
-    assert.match(
-      t,
-      /Their answers[\s\S]*How did the week go, 1 to 5\? \| 5[\s\S]*What went well\? \| Two records\. Food felt easy this week\.[\s\S]*Last time: Protein up most days/i,
-    );
-    assert.match(t, /Their week,[\s\S]*As sent with the check-in/i);
-    assert.match(t, /Your reply[\s\S]*Send, and open the next/i);
-    await shot(pg, 'desk-review');
-  });
+  await step(
+    'a check-in opens on a page by area: what they shared beside what they said, a note for each',
+    async () => {
+      await pg.click('.ckq-list [data-act="cgInboxOpen"]:has-text("Aoife Brennan")');
+      await pg.waitForSelector('#ckrBody');
+      assert.match(await text(pg, '.ckr-h'), /Aoife: Weekly check-in \| Week of [\s\S]*Sample[\s\S]*1 of \d to answer/);
+      assert.match(
+        await text(pg, '.ckr-rail'),
+        /Now \| Food[\s\S]*To look at \| Training[\s\S]*Sleep and energy[\s\S]*Mood[\s\S]*Their own words[\s\S]*Last \| Your reply/,
+      );
+      // food first: the week from what they share, and the form has no question on it
+      assert.match(
+        await text(pg, '.ckr-a'),
+        /Food \| What Aoife shared \| [\d,]+ kcal \| a day, target [\d,]+[\s\S]*Days logged \| 7 of 7[\s\S]*Your form has no question on this/,
+      );
+      await shot(pg, 'desk-review');
+      await pg.click('.ckr-rail button:has-text("Mood")');
+      assert.match(await text(pg, '.ckr-said'), /How did the week go, 1 to 5\? \| 5/);
+      await pg.click('.ckr-rail button:has-text("Their own words")');
+      assert.match(
+        await text(pg, '.ckr-said'),
+        /What went well\? \| Two records\. Food felt easy this week\.[\s\S]*Last time: Protein up most days/i,
+      );
+      // Back and Next move through the areas, and a note is kept while moving
+      await pg.click('.ckr-rail button:has-text("Training")');
+      await pg.fill('#ckrPart', 'Add 5 kg to the sleds on Monday.');
+      await pg.click('.ckr-f .btn >> nth=-1');
+      assert.match(await text(pg, '.ckr-rail'), /Note written \| Training/);
+      await pg.click('.ckr-f .btn >> nth=0');
+      assert.equal(await pg.inputValue('#ckrPart'), 'Add 5 kg to the sleds on Monday.');
+    },
+  );
 
-  await step('a reply to a sample is kept on the device, sent to nobody, and the next one opens', async () => {
-    await pg.fill('#ckReply', 'Great week Aoife. Add 5 kg to the sleds on Monday.');
-    await pg.click('#ckSend');
-    await pg.waitForSelector('.toast:has-text("This is a sample client, so nothing was sent")');
-    // the next in the queue is open now, for someone else
-    await pg.waitForFunction(() => {
-      const h = document.querySelector('.scrim.rvw h3');
-      return h && !/^Aoife/.test(h.textContent);
-    });
-    await pg.keyboard.press('Escape');
-    await pg.keyboard.press('Escape');
-    await pg.click('.sb-i[data-tab="clients"]');
-    assert.match(await pg.innerText('#cdBody'), /Aoife Brennan[\s\S]*Answered\s+You replied today, next Sun/);
-  });
+  await step(
+    'the reply reads as the client gets it, a sample one stays on the device, and the next opens',
+    async () => {
+      await pg.click('.ckr-rail button:has-text("Your reply")');
+      await pg.waitForSelector('#ckReply');
+      await pg.fill('#ckReply', 'Great week Aoife.');
+      assert.match(await text(pg, '.ckr-pv'), /Training[\s\S]*Add 5 kg to the sleds on Monday\./);
+      assert.match(await text(pg, '.ckr-tools'), /Send new targets with this reply[\s\S]*Send, and open the next/);
+      await shot(pg, 'desk-review-reply');
+      await pg.click('#ckSend');
+      await pg.waitForSelector('.toast:has-text("This is a sample client, so nothing was sent")');
+      // the next in the queue is open now, for someone else
+      await pg.waitForFunction(() => {
+        const h = document.querySelector('.ckr-t h2');
+        return h && !/^Aoife/.test(h.textContent);
+      });
+      // J and K move between the ones waiting
+      const who = await pg.innerText('.ckr-t h2');
+      await pg.locator('.ckr-t h2').click();
+      await pg.keyboard.press('j');
+      await pg.waitForFunction(w => document.querySelector('.ckr-t h2').textContent !== w, who);
+      await pg.keyboard.press('Escape');
+      await pg.keyboard.press('Escape');
+      await pg.click('.sb-i[data-tab="clients"]');
+      assert.match(await pg.innerText('#cdBody'), /Aoife Brennan[\s\S]*Answered\s+You replied today, next Sun/);
+    },
+  );
 
   await step(
     "on the client's own page: where they stand, every check-in and form so far, and the reply that was written",
@@ -142,9 +181,13 @@ try {
         await text(pg, '#ckForms'),
         /Check-ins and forms \| Sample[\s\S]*Weekly check-in, week of[\s\S]*Consultation/i,
       );
+      // the reply that was sent opens again in its parts, ready to change
       await pg.click('#ckForms [data-act="cgCkOpen"] >> nth=0');
-      await pg.waitForSelector('#ckReply');
-      assert.equal(await pg.inputValue('#ckReply'), 'Great week Aoife. Add 5 kg to the sleds on Monday.');
+      await pg.waitForSelector('#ckrBody');
+      await pg.click('.ckr-rail button:has-text("Your reply")');
+      assert.equal(await pg.inputValue('#ckReply'), 'Great week Aoife.');
+      assert.match(await text(pg, '.ckr-pv'), /Training[\s\S]*Add 5 kg to the sleds on Monday\./);
+      assert.match(await text(pg, '#ckSend'), /Send the changed reply/);
       await pg.keyboard.press('Escape');
       // one who went quiet: late, with a way to reach them
       await pg.click('.sheet-h [data-act="close"]');

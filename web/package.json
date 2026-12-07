@@ -40,6 +40,7 @@
     "test:library": "vite build --logLevel error && node test/browser/library.e2e.mjs",
     "test:rehab": "vite build --logLevel error && node test/browser/rehab.e2e.mjs",
     "test:progtalk": "vite build --logLevel error && node test/browser/progtalk.e2e.mjs",
+    "test:libask": "vite build --logLevel error && node test/browser/libask.e2e.mjs",
     "test:notify": "vite build --logLevel error && node test/browser/notify.e2e.mjs",
     "test:habittalk": "vite build --logLevel error && node test/browser/habittalk.e2e.mjs",
     "native:assets": "capacitor-assets generate --ios --android --iconBackgroundColor \"#0f3d2e\" --iconBackgroundColorDark \"#0f3d2e\" --splashBackgroundColor \"#0f3d2e\" --splashBackgroundColorDark \"#0f3d2e\"",
