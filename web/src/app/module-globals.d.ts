@@ -312,6 +312,8 @@ declare global {
   const dayGreeting: typeof m31.dayGreeting;
   const dashLayout: typeof m31.dashLayout;
   const dashMove: typeof m31.dashMove;
+  const msgIdeas: typeof m31.msgIdeas;
+  const aiIdeas: typeof m31.aiIdeas;
   const PLATFORMS: typeof m32.PLATFORMS;
   const platformOf: typeof m32.platformOf;
   const headingsOf: typeof m32.headingsOf;

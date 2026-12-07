@@ -20,6 +20,10 @@ const DH = {
   win: '', // the win a reply answers
   busy: false,
   undo: null, // what the last "later" hid, to put back
+  ideas: [], // the ideas under the open reply: made by rules, then the coach's saved replies, then Ember AI's
+  ai: null, // Ember AI's ideas for the open row, { key, list }, once asked for
+  aiBusy: false,
+  auto: '', // the words an idea put in the box, so the next idea replaces them rather than adding to them
   laterKey: '', // the row whose Later notification Undo takes back
 };
 /* the clients a coach's lists show (with an account the coach's own diary is not one of them) */
@@ -113,7 +117,137 @@ function dhPanel(r, c) {
           .filter(m => m.f === 'u')
           .slice(-Math.min(un, 3))
       : [];
-  return `<div class="dh-panel msg" id="dhPanel" data-tour="dash.reply">${inn.map(m => `<p class="dh-in">${esc(m.t)}</p>`).join('')}<textarea class="inp" id="dhT" rows="2" data-on="dhT" placeholder="Write to ${esc(dhFirst(c))}" autocapitalize="sentences" aria-label="Message to ${esc(c.name)}">${esc(DH.text)}</textarea><div class="dh-pa"><button class="btn sm ember" data-act="dhSend" id="dhSend">${ic('send')} Send</button><button class="btn sm ghost" data-act="dhShut">Cancel</button><button class="link" data-act="dhChat" data-id="${c.id}">Open the conversation</button></div>${c.kind === 'sample' ? `<p class="tiny muted">A sample client: this is kept with the sample and sent to nobody.</p>` : c.kind === 'manual' ? `<p class="tiny muted">${esc(dhFirst(c))} is not on Ember: this is saved to their record and copied, for you to paste into a message.</p>` : ''}</div>`;
+  return `<div class="dh-panel msg" id="dhPanel" data-tour="dash.reply">${inn.map(m => `<p class="dh-in">${esc(m.t)}</p>`).join('')}<textarea class="inp" id="dhT" rows="2" data-on="dhT" placeholder="Write to ${esc(dhFirst(c))}" autocapitalize="sentences" aria-label="Message to ${esc(c.name)}">${esc(DH.text)}</textarea>${dhIdeasHtml(r, c)}<div class="dh-pa"><button class="btn sm ember" data-act="dhSend" id="dhSend">${ic('send')} Send</button><button class="btn sm ghost" data-act="dhShut">Cancel</button><button class="link" data-act="dhChat" data-id="${c.id}">Open the conversation</button></div>${c.kind === 'sample' ? `<p class="tiny muted">A sample client: this is kept with the sample and sent to nobody.</p>` : c.kind === 'manual' ? `<p class="tiny muted">${esc(dhFirst(c))} is not on Ember: this is saved to their record and copied, for you to paste into a message.</p>` : ''}</div>`;
+}
+/* ---------- ideas under the reply: made by rules, the coach's saved replies, and Ember AI's on a tap ---------- */
+/* the last day food was logged, only where the client shares food */
+function dhLastFood(c) {
+  const D = cvData(c);
+  if (!D.diary || !D.shares('food')) return null;
+  const ks = Object.keys(D.hist || {})
+    .filter(k => k <= today() && D.hist[k] && D.hist[k].n > 0)
+    .sort();
+  return ks.length ? ks[ks.length - 1] : null;
+}
+function dhRuleIdeas(r, c) {
+  const top = (r.items && r.items[0]) || null,
+    kind = r.key.startsWith('w:') ? 'w' : top ? top.id.split(':')[0] : '',
+    f = kind === 'late' ? coMeta(c.id).ck : null;
+  // the first line already in the box is not offered again as an idea
+  const starter = top && !r.key.startsWith('w:') ? dhStarter(c, top).trim() : '';
+  return msgIdeas({
+    first: dhFirst(c),
+    kind,
+    why: top ? top.why || '' : '',
+    st: c.st,
+    lastFood: dhLastFood(c),
+    late: f ? wdOf(today()) - (f.wd || 0) : 0,
+    now: new Date(),
+  }).filter(x => x.t !== starter);
+}
+function dhIdeasHtml(r, c) {
+  const rule = dhRuleIdeas(r, c),
+    snips = (CO.snips || []).slice(-8).map(x => ({ l: x.n, t: x.t.replace(/\{name\}/gi, dhFirst(c)), s: 1 })),
+    ai = DH.ai && DH.ai.key === r.key ? DH.ai.list : [];
+  DH.ideas = ai.map(x => ({ ...x, ai: 1 })).concat(rule, snips);
+  const pill = (x, i) =>
+    `<button class="dh-idea${x.ai ? ' ai' : x.s ? ' sv' : ''}" data-act="dhIdea" data-i="${i}" title="${esc(x.t)}">${x.s ? ic('book') : ''}${esc(x.l)}</button>`;
+  const aiBtn = AI.sample
+    ? DH.aiBusy
+      ? `<span class="dh-idea ai wait" role="status">${ic('spark')} Thinking of ideas</span>`
+      : `<button class="dh-idea ai ask" data-act="dhAiIdeas" id="dhAiIdeas">${ic('spark')} ${ai.length ? 'Three more from Ember AI' : 'Ideas from Ember AI'}</button>`
+    : '';
+  return `<div class="dh-ideas" data-tour="dash.ideas" aria-label="Ideas to start from">${DH.ideas.map(pill).join('')}${aiBtn}</div>${
+    ai.length
+      ? `<p class="tiny muted">The ideas in gold are Ember AI's, written from the row and what ${esc(dhFirst(c))} shares. Change anything before you send.</p>`
+      : ''
+  }`;
+}
+/* an idea goes into the box: in place of the first line or the last idea, after anything the coach wrote */
+A.dhIdea = ({ i }) => {
+  const x = DH.ideas[+i],
+    box = /** @type {HTMLTextAreaElement | null} */ ($('#dhT'));
+  if (!x || !box) return;
+  const was = box.value.trim(),
+    c = getClient(DH.cid),
+    r = dhFind(DH.open),
+    starter = c && r ? dhStarter(c, r.items[0]).trim() : '';
+  box.value = !was || was === DH.auto.trim() || was === starter ? x.t : box.value.replace(/\s*$/, '\n\n') + x.t;
+  DH.text = box.value;
+  DH.auto = x.t;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+};
+/* what Ember AI is told: the row, the first name and the week they share. Never steps, sleep or recovery,
+   which may come from a watch, and nothing from WHOOP */
+function dhAiWeek(c) {
+  const st = c.st || {},
+    D = cvData(c),
+    food = D.shares('food'),
+    weeks = (typeof cvWeeksRows === 'function' ? cvWeeksRows(c, D) || [] : []).slice(-2);
+  return (
+    [
+      food && st.logged7 != null ? 'food logged ' + st.logged7 + ' of the last 7 days' : '',
+      food && st.kcalAvg && st.kcalT ? fmt(st.kcalAvg) + ' kcal a day against ' + fmt(st.kcalT) : '',
+      food && st.protAvg && st.protT ? st.protAvg + ' g protein a day against ' + st.protT : '',
+      D.shares('training') && st.plan7 ? st.sess7 + ' of ' + st.plan7 + ' sessions' : '',
+      D.shares('weight') && st.kg30 != null ? 'weight ' + (st.kg30 > 0 ? '+' : '') + st.kg30 + ' kg in a month' : '',
+      st.streak ? st.streak + '-day streak' : '',
+      weeks.length ? 'weekly: ' + weeks.map(aiWeek).join('; ') : '',
+    ]
+      .filter(Boolean)
+      .join(', ') || 'nothing shared this week'
+  );
+}
+A.dhAiIdeas = async () => {
+  const c = getClient(DH.cid),
+    r = DH.open.startsWith('w:') ? { key: DH.open, items: [] } : dhFind(DH.open),
+    key = DH.open;
+  if (!c || !r || !AI.sample || DH.aiBusy) return;
+  const w = DH.open.startsWith('w:') ? coWins().find(x => 'w:' + x.id === DH.open) : null,
+    row = w
+      ? 'a win worth a word: ' + w.what
+      : r.items
+          .map(x => x.what + (x.why ? ' (' + x.why + ')' : ''))
+          .filter(x => !/recovery|sleep|steps|whoop/i.test(x))
+          .join('; ') || 'nothing in particular',
+    h = new Date().getHours();
+  DH.aiBusy = true;
+  dhIdeasDraw();
+  try {
+    const res = await AI.sample.json(
+        [
+          'msg_ideas',
+          {
+            name: dhFirst(c),
+            row: row.slice(0, 600),
+            week: dhAiWeek(c).slice(0, 1200),
+            day: longDate(today()) + ', in the ' + (h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'),
+            tone: coTone(),
+          },
+        ],
+        { cache: false },
+      ),
+      list = aiIdeas(res);
+    if (!list.length) throw { code: 'bad_reply' };
+    if (DH.open === key) DH.ai = { key, list };
+  } catch (e) {
+    toast(aiError(e));
+  }
+  DH.aiBusy = false;
+  dhIdeasDraw();
+};
+/* only the ideas are drawn again, so what the coach has written in the box stays as it is */
+function dhIdeasDraw() {
+  const box = $('#dhPanel .dh-ideas'),
+    c = getClient(DH.cid),
+    r = DH.open.startsWith('w:') ? { key: DH.open, items: [] } : dhFind(DH.open);
+  if (!box || !c || !r) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = dhIdeasHtml(r, c);
+  const note = box.nextElementSibling && box.nextElementSibling.matches('p.tiny') ? box.nextElementSibling : null;
+  if (note) note.remove();
+  box.replaceWith(...tmp.childNodes);
 }
 function dhRow(r) {
   const top = r.items[0],
@@ -186,7 +320,7 @@ A.dhAll = () => {
   render();
 };
 A.dhShut = () => {
-  Object.assign(DH, { open: '', mode: '', text: '' });
+  Object.assign(DH, { open: '', mode: '', text: '', ai: null, auto: '' });
   render();
 };
 function dhFocus() {
@@ -203,7 +337,7 @@ A.dhMsg = ({ key }) => {
   if (key.startsWith('w:')) {
     const w = coWins().find(x => 'w:' + x.id === key);
     if (!w) return;
-    Object.assign(DH, { open: key, mode: 'msg', cid: w.c.id, text: w.say, hide: [], win: w.id });
+    Object.assign(DH, { open: key, mode: 'msg', cid: w.c.id, text: w.say, hide: [], win: w.id, ai: null, auto: w.say });
   } else {
     const r = dhFind(key),
       c = r && r.items[0].c;
@@ -216,6 +350,8 @@ A.dhMsg = ({ key }) => {
       // once the coach has written, what asked for a word is put aside until tomorrow
       hide: r.items.filter(x => !x.fixed && /^(flag|late|hbm|pkg|no):/.test(x.id)).map(x => x.id),
       win: '',
+      ai: null,
+      auto: '',
     });
   }
   render();
@@ -277,7 +413,7 @@ A.dhSend = async () => {
   const put = DH.hide.length > 0;
   if (DH.win) queueHide(DH.win, 14);
   if (put) dhHideSome(DH.hide, 1);
-  Object.assign(DH, { open: '', mode: '', text: '', hide: [], win: '' });
+  Object.assign(DH, { open: '', mode: '', text: '', hide: [], win: '', ai: null, auto: '' });
   render();
   if (copy) copyText(copy, 'Saved and copied. Paste it into a message to them.');
   else
@@ -468,7 +604,11 @@ function dhArrangeHtml() {
           return `<div class="dh-ar"><span class="grow"><b>${name}</b></span><button class="icon-btn up" data-act="dhCardMove" data-k="${k}" data-d="-1" aria-label="Move ${name} up" ${i ? '' : 'disabled'}>${ic('chev-r')}</button><button class="icon-btn down" data-act="dhCardMove" data-k="${k}" data-d="1" aria-label="Move ${name} down" ${i < a.length - 1 ? '' : 'disabled'}>${ic('chev-r')}</button>${stSwitch('dhCardFlip', !lay.off.includes(k), 'Show ' + name, `data-k="${k}"`)}</div>`;
         })
         .join('');
-  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today and Your business'}.</p><div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
+  // Get set up sits above the cards until everything on it is done; hidden, it is brought back here
+  const setup = csSetupLeft()
+    ? `<div class="grp">At the top</div><div class="dh-arl" id="dhArSetup"><div class="dh-ar"><span class="grow"><b>Get set up</b><small class="tiny muted" style="display:block">Until everything on it is done</small></span>${stSwitch('csFlip', !CO.setupHide, 'Show Get set up')}</div></div>`
+    : '';
+  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today and Your business'}.</p>${setup}<div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
 }
 A.dhArrange = () =>
   openSheet(
