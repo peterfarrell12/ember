@@ -519,6 +519,7 @@ A.signOut = async () => {
   try {
     await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
+    await watchClear(); // nor does the watch
     await signOut();
   } catch (e) {}
   location.reload();
@@ -582,6 +583,7 @@ A.deleteAccountGo = async () => {
   LS.keys('ember:').forEach(k => LS.del(k));
   try {
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
+    await watchClear(); // nor does the watch
     await signOut();
   } catch (e) {}
   location.reload();

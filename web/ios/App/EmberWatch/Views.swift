@@ -1,0 +1,434 @@
+import SwiftUI
+import WatchKit
+
+/// Ember's colours on the watch: night green ground (the watch is always dark), one ember accent.
+enum Look {
+    static let ember = Color(red: 1.0, green: 0.478, blue: 0.290)
+    static let onEmber = Color(red: 0.106, green: 0.051, blue: 0.024)
+    static let good = Color(red: 0.435, green: 0.812, blue: 0.639)
+    static let sub = Color(red: 0.624, green: 0.690, blue: 0.659)
+    static let chip = Color(red: 0.106, green: 0.184, blue: 0.153)
+}
+
+struct RootView: View {
+    @EnvironmentObject private var store: WatchStore
+    @EnvironmentObject private var runner: WorkoutRunner
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if store.stale {
+                    Notice(
+                        title: "Update Ember",
+                        text: "Ember on your iPhone is newer than this. Update Ember on your watch, then come back.")
+                } else if store.session != nil {
+                    SessionView()
+                } else if let done = store.summary {
+                    SummaryView(summary: done)
+                } else if !store.on {
+                    Notice(
+                        title: "Open Ember on your iPhone",
+                        text: "Sign in there and today's session will appear here.")
+                } else if let plan = store.plan {
+                    PlanView(plan: plan)
+                } else {
+                    Notice(
+                        title: "Nothing planned",
+                        text: "Choose a programme in Ember on your iPhone and its next session will be here.")
+                }
+            }
+        }
+        .tint(Look.ember)
+        .task {
+            // the app was closed with a session under way: the workout picks up where the session is
+            if let s = store.session { await runner.begin(kind: s.kind) }
+        }
+    }
+}
+
+struct Notice: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.headline)
+                Text(text).font(.footnote).foregroundStyle(Look.sub)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+        }
+        .navigationTitle("Ember")
+    }
+}
+
+/// Today's session, ready to start.
+struct PlanView: View {
+    @EnvironmentObject private var store: WatchStore
+    let plan: WPlan
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next session").font(.caption2).foregroundStyle(Look.sub)
+                    Text(plan.name).font(.headline).lineLimit(2)
+                    Text(plan.items.count == 1 ? "1 exercise" : "\(plan.items.count) exercises")
+                        .font(.footnote).foregroundStyle(Look.sub)
+                }
+                .listRowBackground(Color.clear)
+                Button {
+                    store.start()
+                } label: {
+                    Text("Start").font(.headline).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Look.ember)
+                .foregroundStyle(Look.onEmber)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+            Section {
+                ForEach(Array(plan.items.enumerated()), id: \.offset) { _, it in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(it.n).font(.footnote).lineLimit(2)
+                        Text(it.reps.isEmpty ? "\(it.sets.count) sets" : "\(it.sets.count) × \(it.reps)")
+                            .font(.caption2).foregroundStyle(Look.sub)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Ember")
+    }
+}
+
+/// The session under way: the set in hand, every exercise, and the way out.
+struct SessionView: View {
+    @EnvironmentObject private var store: WatchStore
+    @State private var page = 0
+
+    var body: some View {
+        TabView(selection: $page) {
+            NowView().tag(0)
+            ExercisesView(page: $page).tag(1)
+            EndView().tag(2)
+        }
+        .tabViewStyle(.page)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The exercise in hand: its set, the weight and the count to change with the crown, and one button.
+struct NowView: View {
+    @EnvironmentObject private var store: WatchStore
+    @EnvironmentObject private var runner: WorkoutRunner
+
+    private enum Field: Hashable { case weight, count }
+
+    @State private var w = 0.0
+    @State private var r = 0.0
+    @FocusState private var field: Field?
+
+    private var at: (i: Int, j: Int)? {
+        guard let s = store.session else { return nil }
+        let i = store.focus.flatMap { s.items.indices.contains($0) && !s.items[$0].finished ? $0 : nil } ?? s.current
+        guard let i = i, let j = s.items[i].sets.firstIndex(where: { !$0.done }) else { return nil }
+        return (i, j)
+    }
+
+    /// Changes when the set in hand does, so the weight and count are read afresh.
+    private var key: String {
+        guard let s = store.session, let at = at else { return "none" }
+        return "\(Int(s.start))-\(at.i)-\(at.j)-\(s.items[at.i].sets[at.j].w)"
+    }
+
+    var body: some View {
+        Group {
+            if let s = store.session, let t = s.timer, t.endDate > Date() {
+                RestView(timer: t, next: nextLine(s))
+            } else if let s = store.session, let at = at {
+                set(s, at.i, at.j)
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Look.good)
+                    Text("Every set done").font(.headline)
+                    Text("Swipe across to finish.").font(.footnote).foregroundStyle(Look.sub)
+                }
+            }
+        }
+        .onAppear { load() }
+        .onChange(of: key) { load() }
+    }
+
+    private func nextLine(_ s: WSession) -> String {
+        guard let at = at else { return "" }
+        let it = s.items[at.i]
+        return "\(it.n), set \(at.j + 1) of \(it.sets.count)"
+    }
+
+    private func load() {
+        guard let s = store.session, let at = at else { return }
+        let it = s.items[at.i]
+        // a set with no weight of its own takes the one before it
+        let before = at.j > 0 ? it.sets[at.j - 1].w : 0
+        w = it.sets[at.j].w > 0 ? it.sets[at.j].w : before
+        r = it.sets[at.j].r > 0 ? it.sets[at.j].r : Double(it.hi)
+        if field == nil { field = it.wt ? .weight : .count }
+    }
+
+    @ViewBuilder
+    private func set(_ s: WSession, _ i: Int, _ j: Int) -> some View {
+        let it = s.items[i]
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Set \(j + 1) of \(it.sets.count)" + (it.reps.isEmpty ? "" : " · \(it.reps)"))
+                    .font(.caption2).foregroundStyle(Look.sub).lineLimit(1)
+                Spacer(minLength: 2)
+                if runner.bpm > 0 {
+                    Label("\(runner.bpm)", systemImage: "heart.fill")
+                        .font(.caption2).foregroundStyle(Look.ember).labelStyle(.titleAndIcon)
+                }
+            }
+            Text(it.n).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+            HStack(spacing: 6) {
+                if it.wt {
+                    ValueBox(value: WFormat.amount(w), unit: "kg", on: field == .weight)
+                        .focusable(true)
+                        .focused($field, equals: .weight)
+                        .digitalCrownRotation(
+                            $w, from: 0, through: 500, by: 0.5, sensitivity: .medium, isContinuous: false,
+                            isHapticFeedbackEnabled: true
+                        )
+                        .onTapGesture { field = .weight }
+                }
+                ValueBox(value: WFormat.amount(r), unit: WFormat.unit(it.u), on: field == .count)
+                    .focusable(true)
+                    .focused($field, equals: .count)
+                    .digitalCrownRotation(
+                        $r, from: 0, through: 600, by: 1, sensitivity: .low, isContinuous: false,
+                        isHapticFeedbackEnabled: true
+                    )
+                    .onTapGesture { field = .count }
+            }
+            if !it.tip.isEmpty {
+                Text(it.tip).font(.caption2).foregroundStyle(Look.good).lineLimit(2).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 0)
+            Button {
+                store.tick(i, j, w: it.wt ? w : 0, r: r)
+            } label: {
+                Label("Done", systemImage: "checkmark").font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Look.ember)
+            .foregroundStyle(Look.onEmber)
+            .modifier(DoubleTap())
+            .accessibilityLabel("Set \(j + 1) done")
+        }
+        .padding(.horizontal, 2)
+    }
+}
+
+/// On watches that have it, a double tap of finger and thumb presses the button.
+struct DoubleTap: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(watchOS 11.0, *) {
+            content.handGestureShortcut(.primaryAction)
+        } else {
+            content
+        }
+    }
+}
+
+struct ValueBox: View {
+    let value: String
+    let unit: String
+    let on: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(value).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(unit).font(.caption2).foregroundStyle(Look.sub)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+        .background(Look.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(on ? Look.ember : Color.clear, lineWidth: 1.5)
+        )
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The rest counting down as a ring, with what comes next under it.
+struct RestView: View {
+    @EnvironmentObject private var store: WatchStore
+    let timer: WTimer
+    let next: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            TimelineView(.periodic(from: Date(), by: 1)) { context in
+                let left = max(0, timer.endDate.timeIntervalSince(context.date))
+                ZStack {
+                    Circle().stroke(Look.chip, lineWidth: 7)
+                    Circle()
+                        .trim(from: 0, to: timer.total > 0 ? min(1, left / Double(timer.total)) : 0)
+                        .stroke(Look.ember, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        Text(clock(left)).font(.system(.title2, design: .rounded).weight(.semibold)).monospacedDigit()
+                        Text(timer.label).font(.caption2).foregroundStyle(Look.sub)
+                    }
+                }
+                .padding(4)
+            }
+            if !next.isEmpty {
+                Text("Next: " + next).font(.caption2).foregroundStyle(Look.sub).lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            HStack(spacing: 4) {
+                Button("-15") { store.rest(by: -15) }
+                Button("Skip") { store.skipRest() }.modifier(DoubleTap())
+                Button("+15") { store.rest(by: 15) }
+            }
+            .font(.footnote)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded(.up))
+        return "\(s / 60):" + String(format: "%02d", s % 60)
+    }
+}
+
+/// Every exercise of the session, with how far each has got. A tap brings one to the front.
+struct ExercisesView: View {
+    @EnvironmentObject private var store: WatchStore
+    @Binding var page: Int
+
+    var body: some View {
+        List {
+            if let s = store.session {
+                ForEach(Array(s.items.enumerated()), id: \.offset) { i, it in
+                    Button {
+                        store.focus = it.finished ? nil : i
+                        page = 0
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(it.n).font(.footnote).lineLimit(2)
+                                Text(
+                                    (it.ss == 1 ? "Straight on · " : "")
+                                        + "\(it.doneCount) of \(it.sets.count)"
+                                        + (it.reps.isEmpty ? "" : " · \(it.reps)")
+                                )
+                                .font(.caption2).foregroundStyle(Look.sub)
+                            }
+                            Spacer(minLength: 2)
+                            if it.finished {
+                                Image(systemName: "checkmark").foregroundStyle(Look.good)
+                                    .accessibilityLabel("Done")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Exercises")
+    }
+}
+
+/// The way out: finish, with whether something hurt, or throw the session away.
+struct EndView: View {
+    @EnvironmentObject private var store: WatchStore
+    @State private var hurt = false
+    @State private var asking = false
+    @State private var busy = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                if let s = store.session {
+                    HStack {
+                        Text(s.startDate, style: .timer).font(.system(.title3, design: .rounded)).monospacedDigit()
+                        Spacer()
+                        Text(s.setsDone == 1 ? "1 set" : "\(s.setsDone) sets").font(.footnote)
+                            .foregroundStyle(Look.sub)
+                    }
+                    Toggle("Something hurt", isOn: $hurt).font(.footnote)
+                    Button {
+                        busy = true
+                        Task {
+                            await store.finish(hurt: hurt)
+                            busy = false
+                        }
+                    } label: {
+                        Text("Finish session").font(.headline).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Look.ember)
+                    .foregroundStyle(Look.onEmber)
+                    .disabled(busy || s.setsDone == 0)
+                    if s.setsDone == 0 {
+                        Text("Tick at least one set before you finish.").font(.caption2).foregroundStyle(Look.sub)
+                    }
+                    Button("Discard", role: .destructive) { asking = true }
+                        .font(.footnote)
+                        .disabled(busy)
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .confirmationDialog("Discard this session?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) {
+                Task { await store.discard() }
+            }
+            Button("Keep going", role: .cancel) {}
+        } message: {
+            Text("Nothing from it will be kept.")
+        }
+    }
+}
+
+/// What a finished session came to.
+struct SummaryView: View {
+    @EnvironmentObject private var store: WatchStore
+    let summary: WSummary
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Session complete").font(.headline)
+                Text(summary.name).font(.footnote).foregroundStyle(Look.sub).lineLimit(2)
+                row("Time", "\(summary.minutes) min")
+                row("Sets", "\(summary.sets)")
+                if summary.hr > 0 { row("Average heart rate", "\(summary.hr)") }
+                if summary.hx > 0 { row("Highest", "\(summary.hx)") }
+                Text(
+                    summary.saved
+                        ? "Saved to Apple Health. It joins your Ember diary when you next open Ember on your iPhone."
+                        : "It joins your Ember diary when you next open Ember on your iPhone."
+                )
+                .font(.caption2).foregroundStyle(Look.sub)
+                Button("Done") { store.summary = nil }
+                    .buttonStyle(.bordered)
+            }
+            .padding(.horizontal, 2)
+        }
+        .navigationTitle("Ember")
+    }
+
+    private func row(_ name: String, _ value: String) -> some View {
+        HStack {
+            Text(name).font(.footnote).foregroundStyle(Look.sub)
+            Spacer()
+            Text(value).font(.footnote).monospacedDigit()
+        }
+    }
+}

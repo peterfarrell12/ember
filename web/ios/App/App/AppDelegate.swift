@@ -8,6 +8,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
+        // the line to Ember on Apple Watch opens with the app, so what the watch sends while Ember is shut is kept
+        PhoneWatchLink.shared.start()
         return true
     }
 

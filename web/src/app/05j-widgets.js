@@ -369,6 +369,7 @@ async function wgKeyDrop() {
   } catch (e) {}
 }
 function wgSync() {
+  wtSync(); // and the watch is told which session is next
   if (!wgHere()) return;
   clearTimeout(wgTimer);
   wgTimer = setTimeout(async () => {
@@ -429,6 +430,7 @@ async function wgGo(link) {
 
 /* the live session on the lock screen: brought up to date whenever the session is saved, ended when it ends */
 function wgWorkout() {
+  wtSync(); // the watch follows the session too (05k-watch.js)
   if (!widgetsOn()) return;
   if (!WK || WK.client) return void workoutLive(null); // a session run for a client is the coach's screen, not their lock screen
   const L = lifts();

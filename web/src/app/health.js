@@ -349,7 +349,15 @@ export function appleHealth(plugin) {
       }
       const wk = note(await ask('workouts', () => hk.queryWorkouts({ ...range, limit: 200 })));
       const found = (wk.workouts || [])
-        .filter(w => w && w.sourceId !== OWN_SOURCE && w.duration >= 60)
+        // a session trained with Ember on the watch is saved to Apple Health by the watch app; it is in the diary
+        // already, so it is not read back as a second workout
+        .filter(
+          w =>
+            w &&
+            w.sourceId !== OWN_SOURCE &&
+            !String(w.sourceId || '').startsWith(OWN_SOURCE + '.') &&
+            w.duration >= 60,
+        )
         .filter(w => dayOf(w.startDate) >= start && dayOf(w.startDate) <= end);
       const workouts = [];
       // heart rate is asked for only across each workout's own minutes, and only for the latest thirty
