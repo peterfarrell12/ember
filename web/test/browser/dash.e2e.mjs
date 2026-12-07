@@ -119,8 +119,9 @@ try {
     await pg.click('#dhHealth [data-act="dhState"][data-k="look"]');
     await pg.waitForSelector('#cdBody tr');
     assert.equal(await pg.locator('#cdBody tr').count(), 3);
-    assert.equal(await pg.innerText('[data-seg="cdF"] [aria-pressed="true"]'), 'Needs a look');
-    await pg.click('[data-seg="cdF"] [data-val="all"]');
+    assert.equal(await pg.innerText('#cdStatusB'), 'Needs a look');
+    await pg.click('#cdStatusB');
+    await pg.click('.menu [data-act="cdF"][data-f="all"]');
     assert.ok((await pg.locator('#cdBody tr').count()) > 3);
     await pg.click('.sb-i[data-tab="home"]');
     await pg.waitForSelector('#dhHead');

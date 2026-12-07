@@ -77,7 +77,7 @@ function dhHealthCard(cs) {
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
   if (coDesk()) {
-    Object.assign(CD, { f: 'st:' + k, view: '', q: '', tag: '', board: false, heat: false });
+    Object.assign(CD, { f: 'st:' + k, view: '', q: '', tags: [], board: false, heat: false });
     return A.tab({ tab: 'clients' });
   }
   const list = dhClients()
@@ -493,7 +493,7 @@ function dhWeekCard(cs, limit) {
       .map(c => ({ c, s: dhStateOf(c) }))
       .sort((a, b) => order.indexOf(a.s) - order.indexOf(b.s) || (a.c.name < b.c.name ? -1 : 1)),
     cut = rows.slice(0, limit);
-  return `<section class="card" id="dhWeek"><div class="between"><h2>This week, everyone</h2><button class="link" data-act="dhWeekAll">${rows.length > cut.length ? 'All ' + rows.length + ', last 14 days' : 'Last 14 days'}</button></div>
+  return `<section class="card" id="dhWeek"><div class="between"><h2>This week, everyone</h2><button class="link" data-act="dhWeekAll">${rows.length > cut.length ? 'All ' + rows.length + ', day by day' : 'Day by day'}</button></div>
     <div class="dh-wk"><div class="dh-wr hd" aria-hidden="true"><span></span><span class="dh-sq">${keys.map(k => `<small>${WD[wdOf(k)].slice(0, 1)}</small>`).join('')}</span><span class="dh-ck"></span></div>${cut
       .map(({ c, s }) => {
         const D = cvData(c),
@@ -680,7 +680,7 @@ function dhPhone() {
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => crow({ c, al: [] })).join('')}</section>` : ''}
   ${put(['biz'])}
   <div class="grp">Shortcuts</div>
-  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') + tile('cgPage', 'flag', 'Your page') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'The fortnight')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Groups', 'data-tab="groups" data-tour="nav.groups"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coLeads', 'users', 'Leads')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
+  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') + tile('cgPage', 'flag', 'Your page') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'Day by day')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Groups', 'data-tab="groups" data-tour="nav.groups"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coLeads', 'users', 'Leads')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
   ${shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${on ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }

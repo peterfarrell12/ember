@@ -173,14 +173,14 @@ try {
     'on a computer the switch leads the side bar in both views, and a coach opens on the dashboard',
     async () => {
       const d = await coach(1280, 800);
-      assert.equal(await d.locator('nav.tabs > .sb-mode').count(), 1);
+      assert.equal(await d.locator('nav.tabs .sb-mode').count(), 1);
       assert.equal(await d.locator(SW + ':visible').count(), 0);
       assert.equal(await d.getAttribute('.sb-mode', 'aria-checked'), 'true');
       await shot(d, 'switch-1280-coach');
       await d.click('.sb-i[data-tab="clients"]');
       await toMe(d, '.sb-mode');
       assert.equal(await d.getAttribute('.sb-mode', 'aria-checked'), 'false');
-      assert.equal(await d.locator('nav.tabs > .sb-mode').count(), 1);
+      assert.equal(await d.locator('nav.tabs .sb-mode').count(), 1);
       await d.waitForTimeout(2600);
       await shot(d, 'switch-1280-me');
       const d2 = await open(d.context());

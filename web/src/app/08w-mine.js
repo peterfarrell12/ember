@@ -255,9 +255,9 @@ function meSidebar() {
       `<button class="sb-i" data-act="${act}">${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n hot">${n}</b>` : ''}</button>`,
     ins = S.tab === 'progress' && S.pv === 'ins',
     hab = S.tab === 'progress' && S.pv === 'hab';
-  return `${modeSideHtml()}<button class="btn ember sb-log" data-act="add" data-tour="today.add">${ic('plus')} Log food</button>
-    <button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
-    <div class="sb-g">Your diary</div>
+  return sbFrame(
+    `<button class="btn ember sb-main sb-log" data-act="add" data-tour="today.add">${ic('plus')} Log food</button>`,
+    `<div class="sb-g">Your diary</div>
     ${item('today', 'home', 'Today')}
     ${item('train', 'dumbbell', 'Train')}
     ${item('nutrition', 'fork', 'Nutrition')}
@@ -272,7 +272,8 @@ function meSidebar() {
     ${coached() ? tool('coachSpace', 'users', esc(CG.coach.coach_name || 'Your coach'), myUnread()) : ''}
     <div class="sb-g">You</div>
     ${item('you', 'user', 'You')}
-    ${item('settings', 'sliders', 'Settings')}`;
+    ${item('settings', 'sliders', 'Settings')}`,
+  );
 }
 /* the search for an everyday user: foods to log, places to go, things to do */
 const ME_GO = [
