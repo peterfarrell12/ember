@@ -137,6 +137,11 @@ async function signIn(p, { width, height, theme }) {
   pg.qaErrors = [];
   pg.on('pageerror', e => pg.qaErrors.push(String(e.message || e)));
   pg.on('console', m => {
+    // a write the server refused is dropped by the app with a warning: say it, with whose page it was
+    if (m.type() === 'warning' && /save failed|sign-in check/.test(m.text()))
+      Promise.all(m.args().map(a => a.jsonValue().catch(() => '?'))).then(v =>
+        console.log('      [' + p.email.split('-')[1] + ']', JSON.stringify(v).slice(0, 400)),
+      );
     if (m.type() === 'error' && !/favicon|functions\/v1|503/.test(m.text())) pg.qaErrors.push(m.text());
   });
   pg.on('dialog', d => d.dismiss().catch(() => {}));
