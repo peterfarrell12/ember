@@ -61,6 +61,7 @@ import * as m58 from './shortcuts.js';
 import * as m59 from './business.js';
 import * as m60 from './push.js';
 import * as m61 from './brief.js';
+import * as m62 from './formlink.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -763,4 +764,19 @@ declare global {
   const briefTrain: typeof m61.briefTrain;
   const briefHabits: typeof m61.briefHabits;
   const briefDayLines: typeof m61.briefDayLines;
+  const LINK_KIT: typeof m62.LINK_KIT;
+  const LINK_LVL: typeof m62.LINK_LVL;
+  const LINK_LIMITS: typeof m62.LINK_LIMITS;
+  const LINK_NONE: typeof m62.LINK_NONE;
+  const FORM_LINKS: typeof m62.FORM_LINKS;
+  const linkValue: typeof m62.linkValue;
+  const linkAge: typeof m62.linkAge;
+  const linkWords: typeof m62.linkWords;
+  const consultLinks: typeof m62.consultLinks;
+  const linkChanges: typeof m62.linkChanges;
+  const linkNote: typeof m62.linkNote;
+  const linkQuestion: typeof m62.linkQuestion;
+  const FORM_BANK: typeof m62.FORM_BANK;
+  const bankQuestion: typeof m62.bankQuestion;
+  const stepForm: typeof m62.stepForm;
 }

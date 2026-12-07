@@ -75,7 +75,7 @@ const PB_DAY_NAMES = {
 const tpOf = c => (c && c.kind !== 'me' ? (CO.clients[c.id] || {}).tp || {} : {});
 const tpWords = tp =>
   [
-    tp.days ? tp.days + ' days a week' : '',
+    tp.days ? tp.days + (tp.days === 1 ? ' day' : ' days') + ' a week' : '',
     tp.len ? tp.len + ' minutes' : '',
     tp.kit ? (TP_KIT.find(k => k[0] === tp.kit) || [])[1] : '',
     tp.lvl ? (TP_LVL.find(k => k[0] === tp.lvl) || [])[1] : '',
@@ -90,7 +90,7 @@ function tpCard(c) {
     has = Object.keys(tp).length > 0;
   return `<section class="card stack" id="tpCard"><div class="between"><h2>Training profile</h2><button class="link" data-act="tpEdit">${has ? 'Change' : 'Fill in'}</button></div>
     ${has ? `<p class="small">${esc(tpWords(tp)) || 'Nothing set yet.'}</p>${tp.note ? `<p class="small muted" style="white-space:pre-wrap">${esc(tp.note)}</p>` : ''}` : `<p class="small muted">How many days they can train, the kit they have, their level and anything to work around. A programme you build for ${esc(c.name.split(' ')[0])} starts from this.</p>`}
-    <p class="tiny muted">Your own note. It stays with you and is never sent to ${esc(c.name.split(' ')[0])}.</p></section>`;
+    ${guided() ? fcTpLine(c) : ''}<p class="tiny muted">Your own note. It stays with you and is never sent to ${esc(c.name.split(' ')[0])}.</p></section>`;
 }
 let TPE = null;
 A.tpEdit = () => {
