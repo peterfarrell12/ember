@@ -4,4 +4,6 @@
     <string name="title_activity_main">Ember</string>
     <string name="package_name">ie.ember.app</string>
     <string name="custom_url_scheme">ie.ember.app</string>
+    <!-- Shown when someone taps Ember's privacy policy inside Health Connect's own settings -->
+    <string name="health_connect_privacy_policy_url">https://app.embertrain.com/privacy.html#health</string>
 </resources>

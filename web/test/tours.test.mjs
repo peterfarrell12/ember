@@ -205,8 +205,8 @@ function placesIn(text) {
   return [...new Set(out)];
 }
 const PLACES = {
-  coach: ['coSidebar', 'coTabs', 'dhPhone', 'modeSideHtml'].flatMap(f => placesIn(fnBody(f))),
-  me: ['meSidebar', 'meTabs'].flatMap(f => placesIn(fnBody(f))),
+  coach: ['coSidebar', 'sbFrame', 'coTabs', 'dhPhone', 'modeSideHtml'].flatMap(f => placesIn(fnBody(f))),
+  me: ['meSidebar', 'sbFrame', 'meTabs'].flatMap(f => placesIn(fnBody(f))),
 };
 
 test('every way round the app is in the tour, or left out with a reason', () => {

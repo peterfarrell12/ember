@@ -244,6 +244,7 @@ const HABIT_AUTO = [
   ['water', /^drink ([\d.]+)\s*(l|litres?)\b/i, 'Drink 2 litres of water'],
   ['log', /^log (breakfast, lunch and dinner|three meals|every meal)/i, 'Log breakfast, lunch and dinner'],
   ['weigh', /^weigh in/i, 'Weigh in'],
+  ['photo', /^(take|add) (your )?progress photos?/i, 'Take progress photos'],
 ];
 /* which kind of self-ticking habit a line is, from its wording, with its number if it has one */
 function habitKind(n) {
@@ -274,7 +275,7 @@ function habitDone(h, d) {
           ? ['b', 'l', 'd'].every(m => (d.e || []).some(e => e.m === m))
           : h.auto === 'weigh'
             ? P.wts.some(w => w.d === d.date)
-            : false;
+            : false; // 'photo' is ticked on the day when a progress photo is saved (phTickHabits in 08f-photos.js)
 }
 A.coHabitAdd = (_, el) => {
   const box = $('#clT');

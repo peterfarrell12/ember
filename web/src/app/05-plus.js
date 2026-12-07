@@ -70,12 +70,12 @@ const sportMet = n => {
   return k ? k[1] : 5;
 };
 const xk = (met, mult, min) => Math.max(0, r0(((met * mult - 1) * P.kg * min) / 60));
-const XSRC = { m: '', ad: 'Device', ah: 'Health', wh: 'WHOOP', csv: 'Import' };
+const XSRC = { m: '', ad: 'Device', ah: 'Health', hc: 'Health', wh: 'WHOOP', csv: 'Import' };
 /* ---------- a workout on the day ----------
    One that a watch or strap recorded says when it began and what the body did (xRich): its row shows that,
    and opens the whole of it. One logged by hand or from a file stays the plain row it always was. */
 const xRich = x => !!(x.at || x.sid || x.hr || x.sn);
-/* who recorded it, in a word: the app that wrote it into Apple Health if that is known */
+/* who recorded it, in a word: the app that wrote it into Apple Health or Health Connect if that is known */
 const xFrom = x => x.via || XSRC[x.src] || '';
 const xClock = (at, addMin) => {
   const m = xMinsOf(at);
@@ -112,14 +112,15 @@ A.xOpen = async ({ id }) => {
   const d = await loadDay(S.date),
     x = d.x.find(v => v.id === id);
   if (!x) return;
-  const phone = x.via === 'Apple Watch' || x.via === 'iPhone',
+  const phone = ['Apple Watch', 'iPhone', 'Pixel Watch', 'Galaxy Watch'].includes(x.via),
+    store = x.src === 'hc' ? 'Health Connect' : 'Apple Health',
     from =
       x.src === 'wh'
         ? 'From WHOOP'
-        : x.src === 'ah'
+        : x.src === 'ah' || x.src === 'hc'
           ? x.via && !phone
-            ? 'Recorded by ' + x.via + ', read from Apple Health'
-            : 'From Apple Health' + (phone ? ', recorded on your ' + x.via : '')
+            ? 'Recorded by ' + x.via + ', read from ' + store
+            : 'From ' + store + (phone ? ', recorded on your ' + x.via : '')
           : XSRC[x.src]
             ? 'From ' + (x.src === 'csv' ? 'a file you brought in' : 'your device')
             : x.tr
@@ -297,7 +298,7 @@ A.xRestore = async (_, el) => {
    - anything the person logged by hand, and any training session done in Ember, is never touched;
    - a session the person removed stays removed (the day remembers its id in `xr`).
    Returns how many were added; an improved copy is not counted as new. */
-const X_RANK = { wh: 3, ah: 2, ad: 1, csv: 1 };
+const X_RANK = { wh: 3, ah: 2, hc: 2, ad: 1, csv: 1 };
 const X_DETAIL = ['at', 'hr', 'hx', 'sn', 'up', 'z', 'via', 'sid'];
 const xMinsOf = at => (/^\d\d:\d\d$/.test(at || '') ? +at.slice(0, 2) * 60 + +at.slice(3) : null);
 /* is this the same session as one already there? By the clock when both say when they began; otherwise,
@@ -1079,6 +1080,11 @@ function applyDeviceDays(days, end) {
       if (d[from] > 0) {
         h[to] = dp ? r1(d[from]) : r0(d[from]);
         any = true;
+        // a device's figure takes the place of one typed in by hand, and is no longer marked as typed
+        if (Array.isArray(h.ty) && h.ty.includes(to)) {
+          h.ty = h.ty.filter(f => f !== to);
+          if (!h.ty.length) delete h.ty;
+        }
       }
     // the night in stages: minutes light, deep, REM and awake
     if (Array.isArray(d.stages) && d.stages.length === 4 && d.stages.some(m => m > 0)) {

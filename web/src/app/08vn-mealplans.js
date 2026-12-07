@@ -67,6 +67,7 @@ function mpEditor(it, opts = {}) {
         <label class="f">A line about it, optional<input class="inp" id="mpAbout" maxlength="600" value="${esc(ed.b.about || '')}" placeholder="Swap any dinner for another. Eat out once and enjoy it."></label></div>
       <div class="card mp-tg"><div class="mp-tgh"><b>What a day is built to</b><span class="tiny muted">For building the plan: a client's own targets stay as they are.</span>${libClients().length ? `<button class="link" data-act="mpTgFrom">Use a client's targets</button>` : ''}</div><div class="mp-tgi">${tgIn('k', 'kcal', '2,000')}${tgIn('p', 'Protein, g', 'Optional')}${tgIn('c', 'Carbs, g', 'Optional')}${tgIn('f', 'Fat, g', 'Optional')}</div></div>
       <div class="row mp-bar" id="mpBar"></div>
+      <div id="mpTalk"></div>
       <div class="mp-main"><div id="mpGrid"></div><aside class="mp-side" id="mpSide"><div class="searchbar">${ic('search')}<input id="mpQ" type="text" placeholder="Search your recipes" autocomplete="off" data-on="mpQ" value="${esc(MP.q)}"></div><div id="mpRecipes"></div><p class="tiny muted">Drag a recipe onto a meal, or use Add in a meal.</p></aside></div>
       <button class="chk" id="mpFit" data-act="mpFit" aria-pressed="${ed.b.fit ? 'true' : 'false'}"><span class="tb"></span><span>Size each day to the client's own calories<small class="muted" style="display:block;font-weight:400">A day of three meals or more, to the nearest quarter of a serving, never under half or over double, marked Estimate. Off: everyone sees the servings as you set them.</small></span></button>
       ${dated ? `<button class="chk" id="mpRep" data-act="mpRep" aria-pressed="${ed.b.rep ? 'true' : 'false'}"><span class="tb"></span><span>Start again after the last week<small class="muted" style="display:block;font-weight:400">Off: the plan ends for a client after its last week.</small></span></button>` : ''}
@@ -116,10 +117,11 @@ function mpDraw() {
     (dated
       ? `<div class="seg" role="tablist" id="mpWeeks">${Array.from({ length: b.wk }, (_, i) => `<button role="tab" data-act="mpWeek" data-i="${i}" aria-selected="${MP.wk === i}">Week ${i + 1}</button>`).join('')}</div>${b.wk < PLAN_WEEKS_MAX ? `<button class="btn sm ghost" data-act="mpWeekAdd" id="mpWeekAdd">${ic('plus')} Add a week</button><button class="btn sm ghost" data-act="mpWeekCopy" id="mpWeekCopy">${ic('copy')} Copy this week</button>` : ''}${b.wk > 1 ? `<button class="btn sm ghost" data-act="mpWeekDel">${ic('trash')} Remove this week</button>` : ''}`
       : '') +
-    `${ed.drafted === MP.wk ? `<span class="pill" id="mpDrafted">${ic('spark')} Drafted by Ember AI, not saved</span>` : ''}<span class="grow"></span>${AI.sample && dated ? `<button class="btn sm ghost" data-act="mpDraft" id="mpDraftB">${ic('spark')} Draft with Ember AI</button>` : ''}<button class="btn sm ghost" data-act="mpShop" data-ed="1">${ic('book')} Shopping list</button><button class="btn sm ghost" data-act="mpPreview" id="mpPrevB">${ic('user')} What your client sees</button>`;
+    `${ed.drafted === MP.wk ? `<span class="pill" id="mpDrafted">${ic('spark')} Drafted by Ember AI, not saved</span>` : ''}<span class="grow"></span>${AI.sample && dated && !laCanTalk() ? `<button class="btn sm ghost" data-act="mpDraft" id="mpDraftB">${ic('spark')} Draft with Ember AI</button>` : ''}<button class="btn sm ghost" data-act="mpShop" data-ed="1">${ic('book')} Shopping list</button><button class="btn sm ghost" data-act="mpPreview" id="mpPrevB">${ic('user')} What your client sees</button>`;
   mpGridDraw();
   mpSideDraw();
   mpWhoDraw();
+  mpTalkDraw(); // with an account, Ember AI lays the week out and changes it by talking (08vu-libask.js)
 }
 function mpTotHtml(d, tg) {
   const t = dayTotals(d),
@@ -149,7 +151,7 @@ function mpGridDraw() {
               .filter(([x]) => x.m === m)
               .map(
                 ([x, xi]) =>
-                  `<button class="mp-slot" draggable="true" data-act="mpSlot" data-d="${di}" data-i="${xi}"><span class="n">${esc(x.n)}</span><small class="tn">${fmt(x.k)} kcal · ${r0(x.p)} g${(x.alt || []).length ? ` · ${ktPlural(x.alt.length, 'swap')}` : ''}</small></button>`,
+                  `<button class="mp-slot ${mpMarked(x) ? 'pt-chg' : ''}" draggable="true" data-act="mpSlot" data-d="${di}" data-i="${xi}"><span class="n">${esc(x.n)}${mpMarked(x) ? ' <span class="pt-chgw">Changed</span>' : ''}</span><small class="tn">${fmt(x.k)} kcal · ${r0(x.p)} g${(x.alt || []).length ? ` · ${ktPlural(x.alt.length, 'swap')}` : ''}</small></button>`,
               )
               .join(
                 '',

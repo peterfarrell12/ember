@@ -22,7 +22,9 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const RD_SRC = /** @type {Record<string, string>} */ ({
   wh: 'WHOOP',
   hk: 'Apple Health',
+  hc: 'Health Connect',
   dv: 'your watch',
+  ty: 'your own entry',
 });
 
 /**
@@ -78,7 +80,7 @@ export function heartNudge(hist, day, addDays) {
 /**
  * What a device fills in on a new check-in: the values and where each came from.
  * @param {{ sl?: number, sp?: number, se?: number, ss?: number[] }} h the day's history line
- * @param {string} src 'wh', 'hk' or 'dv'
+ * @param {string} src 'wh', 'hk', 'hc' or 'dv'
  */
 export function readyFill(h, src) {
   /** @type {Record<string, number>} */

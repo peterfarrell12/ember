@@ -3,6 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
+  optPortion,
+  optGrams,
+  optAdds,
+  withWords,
+  optMove,
   sharedLink,
   shareIn,
   shareFromSearch,
@@ -202,4 +207,48 @@ test('the phone apps are wired for it', () => {
   assert.match(read('../ios/App/Shared/EmberShareBox.swift'), /ie\.ember\.app:\/\/share/);
   assert.match(read('../ios/App/App/MainViewController.swift'), /registerPluginInstance\(EmberSharePlugin\(\)\)/);
   assert.match(read('../ios/App/App/EmberSharePlugin.swift'), /jsName = "EmberShare"/);
+});
+
+test("an optional ingredient takes the food's own portion, never a made-up weight", () => {
+  const rice = {
+    id: 'c12',
+    n: 'Basmati rice, boiled',
+    ports: [
+      ['1 portion', 180],
+      ['1 tablespoon', 30],
+    ],
+  };
+  assert.equal(optPortion(rice), 180);
+  // an estimate (not in the food data) has no portion to take: it asks for an amount
+  assert.equal(optPortion({ id: '', ports: [['1 pack', 100]] }), 0);
+  assert.equal(optPortion({ id: 'g1', ports: [] }), 0);
+  // a line that gives an amount is shared between the servings; one that gives none takes the portion
+  assert.equal(optGrams(300, 4, rice), 75);
+  assert.equal(optGrams(null, 4, rice), 180);
+  assert.equal(optGrams('', 4, rice), 180);
+});
+
+test('a serving says what it comes to with the optional parts, which are not in its own figure', () => {
+  const items = [
+    { n: 'Chicken breast', g: 500, k: 530 },
+    { n: 'Basmati rice, boiled', g: 180, k: 211, p: 5, opt: 1 },
+  ];
+  assert.deepEqual(optAdds(items), { k: 211, p: 5, c: 0, f: 0, names: ['basmati rice'] });
+  assert.equal(withWords(540, items), '751 kcal with basmati rice');
+  assert.equal(withWords(540, [items[0]]), '');
+  // an optional part with no amount yet adds nothing
+  assert.equal(withWords(540, [{ n: 'Naan', g: 0, k: 0, opt: 1 }]), '');
+  assert.equal(
+    withWords(500, [
+      { n: 'Rice', g: 180, k: 200, opt: 1 },
+      { n: 'Naan', g: 90, k: 250, opt: 1 },
+    ]),
+    '950 kcal with rice and naan',
+  );
+});
+
+test('moving an ingredient in or out of Optional keeps what it means', () => {
+  assert.equal(optMove(300, 4, true), 75);
+  assert.equal(optMove(75, 4, false), 300);
+  assert.equal(optMove(100, 0, true), 100);
 });

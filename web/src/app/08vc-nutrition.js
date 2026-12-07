@@ -191,7 +191,7 @@ function nuTable(c, D) {
         : '';
     };
   return `<section class="card wide" id="nuTable"><div class="between"><h2>Day by day</h2><span class="muted small">Tap a day to open its diary</span></div>
-    <div class="nu-tw"><table class="mini nud"><thead><tr><th>Day</th><th>kcal</th><th>Of target</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fibre</th><th>Water, ml</th><th>Meals</th></tr></thead><tbody>${days
+    <div class="nu-tw tscroll"><table class="mini nud"><thead><tr><th>Day</th><th>kcal</th><th>Of target</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fibre</th><th>Water, ml</th><th>Meals</th></tr></thead><tbody>${days
       .slice()
       .reverse()
       .map(row)

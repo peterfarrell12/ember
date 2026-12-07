@@ -177,9 +177,14 @@ function calPage(c, D) {
         ? `<span class="cal-ch co ${it.st}" ${it.drag ? `draggable="true" data-cal="${esc(it.drag)}"` : ''}><i>${ic(it.icon)}</i><span class="ell">${esc(it.label)}</span></span>`
         : `<span class="cal-ch ${it.kind} ${it.done ? 'done' : ''}" ${it.plan ? `draggable="true" data-drag="${it.plan}" title="Drag to another day"` : ''}><i></i><span class="ell">${esc(it.label)}</span></span>`,
     itemRow = (it, compact) => {
-      const tag = it.act && !it.drag && !it.plan ? 'button' : 'div', // a row that can be dragged, or holds Move, is not a button
-        attrs = `${it.act || ''}${it.act && tag === 'div' ? ' role="button" tabindex="0"' : ''}${it.drag ? ` draggable="true" data-cal="${esc(it.drag)}"` : ''}${it.plan ? ` draggable="true" data-drag="${it.plan}"` : ''}`;
-      return `<${tag} class="cal-it ${it.kind} ${it.kind === 'co' ? it.st : ''} ${it.done ? 'done' : ''}" ${attrs}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="${compact ? 'ell' : ''}" style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span>${it.plan ? `<button class="link small" data-act="calPlanAsk" data-d="${it.plan}" style="flex:none">Move</button>` : ''}</${tag}>`;
+      // with an account, an item or a session opens in place, under its row (08vq-clientplus.js); a narrow
+      // column of the week keeps the sheet
+      const key = guided() && !compact ? calInKey(it) : '',
+        open = key && CV.it === key,
+        act = key ? `data-act="calIn" data-key="${esc(key)}" aria-expanded="${open ? 'true' : 'false'}"` : it.act || '',
+        tag = act && !it.drag && !it.plan ? 'button' : 'div', // a row that can be dragged, or holds Move, is not a button
+        attrs = `${act}${act && tag === 'div' ? ' role="button" tabindex="0"' : ''}${it.drag ? ` draggable="true" data-cal="${esc(it.drag)}"` : ''}${it.plan ? ` draggable="true" data-drag="${it.plan}"` : ''}`;
+      return `<${tag} class="cal-it ${it.kind} ${it.kind === 'co' ? it.st : ''} ${it.done ? 'done' : ''} ${open ? 'open' : ''}" ${attrs}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="${compact ? 'ell' : ''}" style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span>${it.plan ? `<button class="link small" data-act="calPlanAsk" data-d="${it.plan}" style="flex:none">Move</button>` : key ? `<span class="cal-chev">${ic('chev-d')}</span>` : ''}</${tag}>${open ? calInHtml(c, D, key) : ''}`;
     },
     first = esc(D.first);
   // this month in figures
@@ -500,7 +505,8 @@ A.calPhTog = () => {
 A.calPhMove = ({ id, copy, plan }) => {
   const c = getClient(CC);
   if (!c) return;
-  closeSheet();
+  calShut(); // a sheet over the page, never the page: the item may have been open in place
+  CV.it = '';
   CV.mv = plan ? { cid: c.id, plan } : { cid: c.id, id, copy: !!copy };
   CV.calv = 'm';
   CV.calo = false;

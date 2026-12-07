@@ -104,6 +104,12 @@ const TOUR_GO = {
     tuHome();
     A.cgInboxOpen({ link: k.link_id, id: k.id });
   },
+  // the same check-in, on its last step: the reply as the client will get it
+  'co.reviewReply': async () => {
+    if (!$('#ckrBody')) TOUR_GO['co.review']();
+    for (let t = 0; t < 25 && !$('#ckrBody'); t++) await tuWait(80);
+    if ($('#ckrBody')) A.ckrGo({ n: 'reply' });
+  },
   'co.inbox': () => {
     closeAll();
     A.tab({ tab: 'inbox' });
@@ -130,6 +136,11 @@ const TOUR_GO = {
   'co.hbs': () => {
     closeAll();
     if (S.tab !== 'hbs') A.tab({ tab: 'hbs' });
+  },
+  // the Habits page turned to Clients, which opens on the coach's own habits
+  'co.hbsClients': () => {
+    TOUR_GO['co.hbs']();
+    if (HBV !== 'clients') A.hbsView({ k: 'clients' });
   },
   // a Sample client's calendar, as their Calendar section opens it
   'co.cal': () => {
@@ -237,9 +248,9 @@ function tuCard() {
   const list = tourList(TU.side, tuState(TU.side), tuWho(TU.side)),
     chN = list.findIndex(c => c.id === TU.ch.id) + 1,
     left = Math.max(1, Math.ceil((TU.ch.mins * (n - TU.i)) / n));
-  card.innerHTML = `<div class="tu-top"><span class="tu-ch"><span class="tu-chn">Chapter ${chN} of ${list.length}</span>${esc(TU.ch.t)}</span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
+  card.innerHTML = `<div class="tu-top"><span class="tu-ch"><span class="tu-chn">Chapter ${chN} of ${list.length}, about ${left} min left</span>${esc(TU.ch.t)}, <span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span></span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
     <h3 id="tuT">${esc(step.t)}</h3><p id="tuS">${esc(step.s)}</p>
-    <div class="tu-foot"><span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}, about ${left} ${left === 1 ? 'minute' : 'minutes'} left">Step ${TU.i + 1} of ${n}<small>about ${left} min left</small></span><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
+    <div class="tu-foot"><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
       step.try
         ? `<button class="btn sm ghost" data-act="tuShow">Show me</button>`
         : `<button class="btn sm ember" data-act="tuNext">${last ? 'Done' : 'Next'}</button>`

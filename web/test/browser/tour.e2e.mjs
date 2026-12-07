@@ -176,7 +176,9 @@ const expected = (id, desk) =>
     desk,
   )
     .map(s => s.at || 'intro')
-    .filter(a => !NO_ACCOUNT.includes(a) && !(desk && ['nav.rules', 'nav.groups', 'nav.mode'].includes(a)));
+    .filter(
+      a => !NO_ACCOUNT.includes(a) && !(desk && ['nav.rules', 'nav.groups', 'nav.journeys', 'nav.mode'].includes(a)),
+    );
 
 try {
   for (const [w, h, tag] of [
@@ -303,7 +305,8 @@ try {
       await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
       c = await card(pg, '');
       assert.equal(c.at, 'dash.todo');
-      assert.match(await pg.innerText('#tour .tu-n'), /^Step 3 of 4\s+about 1 min left$/);
+      assert.equal(await pg.innerText('#tour .tu-n'), '3 of 4');
+      assert.match(await pg.innerText('#tour .tu-chn'), /^Chapter \d+ of \d+, about 1 min left$/);
       assert.match(await pg.innerText('#tour .tu-ch'), /^Chapter 2 of \d+/);
     });
     await step('the keyboard: arrows move, Back goes back, and the app’s own shortcuts stay quiet', async () => {

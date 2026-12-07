@@ -225,7 +225,7 @@ try {
       if (desk) assert.match(await pg.innerText('#fmAnsT thead'), /Client\s+Week of\s+How did the week go/);
       await shot(pg, 'forms-answers-' + tag);
       await pg.click('#fmAnsT [data-act="fmAnsOpen"] >> nth=0');
-      await pg.waitForSelector('#ckReply');
+      await pg.waitForSelector('#ckrBody');
       await pg.keyboard.press('Escape');
       await back(pg);
     });

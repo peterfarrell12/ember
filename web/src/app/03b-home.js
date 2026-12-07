@@ -375,9 +375,12 @@ function trackerTiles(d, t, quick) {
         ['addWeight', '', 'Weigh in'],
         ' data-tab="progress" aria-label="Weight, open your progress"',
       ),
-    // the body's figures from a watch or strap, in one tile that opens the day's Body page
-    rec: () =>
-      hasBody(h)
+    // the body's figures from a watch or strap, in one tile that opens the day's Body page; with an account
+    // sleep and steps can be typed in by hand there too, with no watch (bodyType in 08wm-today.js)
+    rec: () => {
+      const typ = Array.isArray(h.ty) ? h.ty : [],
+        add = guided() ? ['bodyType', ` data-date="${d.date}"`, 'Add sleep or steps'] : null;
+      return hasBody(h)
         ? tile(
             'heart',
             h.rd ? 'Recovery' : 'Sleep',
@@ -385,10 +388,10 @@ function trackerTiles(d, t, quick) {
             h.rd ? '%' : '',
             // where the figures came from is said first, so it is never the part cut short on a narrow phone
             [
-              h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'Wearable',
+              h.ws ? 'WHOOP' : typ.includes('sl') && !h.rd ? 'Typed by you' : hkOn() ? hkName() : 'Wearable',
               h.rd && h.sl ? sleepTxt(h.sl) + ' sleep' : '',
               h.sn ? 'strain ' + (+h.sn).toFixed(1) : '',
-              !h.sl && h.st ? fmt(h.st) + ' steps' : '',
+              !h.sl || !h.rd ? (h.st ? fmt(h.st) + ' steps' : '') : '',
             ]
               .filter(Boolean)
               .join(', '),
@@ -396,21 +399,41 @@ function trackerTiles(d, t, quick) {
             '',
             'body',
             false,
-            null,
+            add,
             ` data-date="${d.date}"`,
           )
-        : tile(
-            'heart',
-            'Recovery',
-            '–',
-            '',
-            d.date === today() ? 'Nothing from your wearable yet today' : 'Nothing from your wearable that day',
-            '',
-            '',
-            '',
-            false,
-            null,
-          ),
+        : h.st && typ.includes('st')
+          ? tile(
+              'heart',
+              'Steps',
+              fmt(h.st),
+              '',
+              'Typed by you',
+              '',
+              '',
+              'bodyType',
+              false,
+              add,
+              ` data-date="${d.date}"`,
+            )
+          : tile(
+              'heart',
+              guided() ? 'Sleep and steps' : 'Recovery',
+              '–',
+              '',
+              guided()
+                ? 'Add them by hand'
+                : d.date === today()
+                  ? 'Nothing from your wearable yet today'
+                  : 'Nothing from your wearable that day',
+              '',
+              '',
+              guided() ? 'bodyType' : '',
+              false,
+              add,
+              guided() ? ` data-date="${d.date}"` : '',
+            );
+    },
   };
 }
 function trackers(d, t) {
@@ -430,7 +453,8 @@ const TILES = { water: 'Water', wt: 'Weight', ex: 'Exercise', caf: 'Caffeine', r
 /* any figure from a watch or strap in the last fortnight: only then is the Recovery tile offered */
 const tilesBody = () => Array.from({ length: 14 }, (_, i) => addDays(today(), -i)).some(k => hasBody(P.hist[k] || {}));
 function tilesMine() {
-  const ok = k => TILES[k] && (k !== 'rec' || tilesBody());
+  // with no watch, sleep and steps can be typed into the Recovery tile, so it can be chosen by anyone
+  const ok = k => TILES[k] && (k !== 'rec' || tilesBody() || guided());
   const mine = Array.isArray(P.tiles) ? P.tiles.filter(ok) : null;
   return mine && mine.length ? mine.slice(0, 4) : ['water', 'wt', 'ex', tilesBody() ? 'rec' : 'caf'];
 }
@@ -495,7 +519,7 @@ function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
   ${mealsCard(d)}
   ${quickTiles(d, t)}
   ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
-  ${grTodayCard()}${hkNudge()}${weekReviewCard()}${know}
+  ${hkNudge()}${weekReviewCard()}${know}
   ${closeBtn}`;
 }
 function viewToday() {
@@ -554,7 +578,7 @@ function viewToday() {
   ${coachTodayCard() || (isToday && myUnread() ? msgStrip() : '')}
   ${planStrip(S.date)}
   ${todoCard()}
-  ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${grTodayCard()}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
+  ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}

@@ -254,6 +254,12 @@ function feKeep() {
         .filter(Boolean)
         .slice(0, 12);
     if (u) q.u = u.value.trim().slice(0, 12);
+    // a number answer drawn in the client's Wellness as sleep or steps, for clients without a watch (08vh-wellness.js)
+    const w = $('#feW' + i);
+    if (w && w.value && q.k === 'num') {
+      q.w = w.value;
+      if (!q.u) q.u = w.value === 'sl' ? 'hours' : 'steps';
+    } else delete q.w;
     q.r = $('#feR' + i).getAttribute('aria-pressed') === 'true' ? 1 : 0;
   });
   // "only if": read after every question's wording is, since it names the question it hangs on
@@ -309,7 +315,7 @@ function feHtml() {
           .join(
             '',
           )}</select><button class="chk" id="feR${i}" data-act="cgPageOpen" aria-pressed="${q.r ? 'true' : 'false'}"><span class="tb"></span><span>Needed</span></button></div>
-        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit">` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
+        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit"><label class="f tiny">Also show in Wellness<select class="inp" id="feW${i}" aria-label="Show the answers in Wellness"><option value="">No</option><option value="sl" ${q.w === 'sl' ? 'selected' : ''}>As sleep, hours a night</option><option value="st" ${q.w === 'st' ? 'selected' : ''}>As steps a day</option></select></label>` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
       })
       .join('')}
     <button class="addline" data-act="feAdd">${ic('plus')} Add a question</button>`;
@@ -631,7 +637,7 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -943,8 +949,10 @@ A.cgCkDraft = async () => {
   }
 };
 A.cgCkReply = async () => {
-  const text = ($('#ckReply').value || '').trim();
+  // the page by area joins the overall words and each area's note into one reply (ckJoinReply)
+  const text = ($('#ckrBody') ? ckrText() : $('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
+  if (text.length > 3900) return toast('That reply is too long to send. Shorten one of the notes.');
   const go = $('#ckSend'),
     rec = ($('#ckRec') ? $('#ckRec').value : '').trim(),
     c = getClient(CKO.c),
@@ -962,6 +970,7 @@ A.cgCkReply = async () => {
     // a sample client: the reply stays with the sample on this device, and nothing is sent
     if (t) recOf(c.id).t = t;
     sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
+    delete CKR.keep[id];
     closeSheet();
     if ($('#ccBody')) renderClient();
     render();
@@ -976,6 +985,7 @@ A.cgCkReply = async () => {
       saveCO();
     }
     await (await cgApi()).checkinReply(id, text + (rec ? '\n\nRecording: ' + rec : ''));
+    delete CKR.keep[id];
     closeSheet();
     CG.inboxAt = 0;
     CG.inbox2 = (CG.inbox2 || []).map(k =>
