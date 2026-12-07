@@ -127,13 +127,16 @@ function ckrAreas(c, k, list) {
             .join('');
       }
     }
-    // body: the weekly average weight, five weeks of it, measurements and photos
-    if (!D.shares('weight')) shared.body = ckrNot;
+    // body: the weekly average weight, five weeks of it, measurements and photos. Photos are shared one at a time,
+    // so the ones shared that week show even where weight is not shared
+    const photos = c.link ? photoSet(c.id).filter(p => p.d >= addDays(from, -1) && p.d <= addDays(to, 3)) : [],
+      phHtml = photos.length ? `<div class="phg">${photos.map(p => photoTile(p, c.id)).join('')}</div>` : '';
+    if (!D.shares('weight'))
+      shared.body = phHtml ? ckrNot.replace('Not shared.', 'Weight not shared.') + phHtml : ckrNot;
     else {
       const wts = wkRows.filter(w => w.data && w.data.kg),
         v = c.view && c.view.profile,
-        meas = (v && v.meas) || [],
-        photos = c.link ? photoSet(c.id).filter(p => p.d >= addDays(from, -1) && p.d <= addDays(to, 3)) : [];
+        meas = (v && v.meas) || [];
       if (now.kg && was.kg && Math.abs(now.kg - was.kg) >= 1)
         flag('body', `Weekly average ${now.kg > was.kg ? 'up' : 'down'} ${r1(Math.abs(now.kg - was.kg))} kg`);
       const lo = Math.min(...wts.map(w => w.data.kg)) - 0.6;
@@ -154,7 +157,7 @@ function ckrAreas(c, k, list) {
             ) + `<p class="tiny muted">Weekly average weight, the last ${wts.length} weeks.</p>`
           : '') +
         (meas.length ? measTable(meas.slice(-3)) : '') +
-        (photos.length ? `<div class="phg">${photos.map(p => photoTile(p, c.id)).join('')}</div>` : '');
+        phHtml;
       if (!shared.body) delete shared.body;
     }
     // sleep and energy: hours asleep a night, steps
