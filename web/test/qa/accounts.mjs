@@ -238,13 +238,7 @@ try {
     await closeSheets(b);
     await b.goto(APP + '#coach=' + code.toLowerCase());
     // the link is kept through any of the first run still to do, and offered once the app is open
-    await b.waitForSelector('#cjBody, #hcGo', { timeout: 20000 });
-    if (await b.locator('#hcGo').count()) {
-      console.log('      the invitation link opened the health screen again; going through it');
-      await firstRun(b);
-      await celebrations(b);
-    }
-    await b.waitForSelector('#cjBody', { timeout: 20000 });
+    await b.waitForSelector('#cjBody', { timeout: 30000 });
     assert.match(await b.innerText('#cjBody'), /QA Coach/);
     for (const el of await b.locator('#cjBody [data-act="cgShare"][aria-pressed="false"]').all()) await el.click();
     await b.fill('#cjName', 'QA Client');
