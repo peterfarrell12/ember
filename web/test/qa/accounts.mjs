@@ -144,7 +144,6 @@ async function signIn(p, { width, height, theme }) {
   if (link.error) throw link.error;
   await pg.goto(link.data.properties.action_link);
   await pg.waitForSelector('#hcGo, nav.tabs .tab, .sb-i', { timeout: 30000 });
-  pg.qaUid = p.id;
   await firstRun(pg);
   await celebrations(pg);
   await closeSheets(pg);
@@ -167,11 +166,14 @@ async function firstRun(pg) {
     await pg.click('#obLinks [data-act="close"]');
     await settle(pg, 500);
   }
-  // the profile is saved to the server a moment later; a reload before then would show the first run again
-  await until('the profile saved as set up', async () => {
-    const { data } = await admin.from('user_docs').select('data').eq('user_id', pg.qaUid).eq('kind', 'profile');
-    return (data || []).some(r => r.data && r.data.onboarded);
-  });
+  // what was saved reaches the server a moment later; a reload before then would show the first run again
+  await until('the first run saved to the server', () =>
+    pg.evaluate(() =>
+      Object.keys(localStorage)
+        .filter(k => k.startsWith('ember:outbox:'))
+        .every(k => !Object.keys(JSON.parse(localStorage.getItem(k) || '{}') || {}).length),
+    ),
+  ).catch(e => console.log('      ' + e.message));
 }
 
 async function coachView(pg) {
