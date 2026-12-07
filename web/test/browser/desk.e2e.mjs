@@ -591,9 +591,14 @@ try {
     // a rating the coach asks for each day: the cell holds the answer, and the week its average
     const rate = pg.locator('#cvHabGrid .cv-hab:has-text("Rate your sleep")');
     assert.match(await rate.innerText(), /Every day · a rating out of 5 · morning/);
-    assert.ok((await rate.locator('.hbw-c.val').count()) >= 1, 'answers in the cells');
-    assert.match(await rate.locator('.hbw-c.val >> nth=0').innerText(), /^[1-5]$/);
-    assert.match(await rate.locator('[data-l="Average"]').innerText(), /^avg \d(\.\d)?$/);
+    const vals = async () => {
+      assert.ok((await rate.locator('.hbw-c.val').count()) >= 1, 'answers in the cells');
+      assert.match(await rate.locator('.hbw-c.val >> nth=0').innerText(), /^[1-5]$/);
+      assert.match(await rate.locator('[data-l="Average"]').innerText(), /^avg \d(\.\d)?$/);
+    };
+    // on a Monday this week holds only today, still open, so the answers are read in the week before (below)
+    const monday = new Date().getDay() === 1;
+    if (!monday) await vals();
     const row = pg.locator('#cvHabGrid .cv-hab >> nth=0');
     assert.equal(await row.locator('.hbw-c').count(), 7, 'seven days');
     assert.equal(await row.locator('.hb-wk i').count(), 8, 'eight weeks of bars');
@@ -605,6 +610,7 @@ try {
     // the week before, and back
     await pg.click('#cvHab [data-act="hbWeek"][data-d="1"]');
     assert.match(await text(pg, '#cvHab #hbWkOf'), /Week of/);
+    if (monday) await vals();
     assert.equal(
       await pg.locator('#cvHabGrid .cv-hab >> nth=0').locator('.hbw-c.on, .hbw-c.miss, .hbw-c.ice').count(),
       7,
@@ -703,7 +709,8 @@ try {
     await pg.waitForSelector('#hbNudge');
     assert.match(
       await text(pg, '#hbAsk'),
-      /Needs a word \| \d+ \| .+ Sample \| Walk for 20 minutes after dinner · Missed Mon/,
+      // a missed day is named while it is the only one, and counted once there are several in a row (on a Monday)
+      /Needs a word \| \d+ \| .+ Sample \| Walk for 20 minutes after dinner · (Missed Mon|\d+ practise days missed in a row)/,
     );
     assert.match(await text(pg, '#hbCheer'), /Worth a cheer/);
     // the list shows four at most, so count by the figure beside the heading

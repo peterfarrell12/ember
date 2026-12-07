@@ -479,6 +479,8 @@ try {
         "Ann's Friday check-in",
       );
       await a.selectOption("#ckWd", "0");
+      // due on Monday from midnight, so the client has it whatever day and hour the test runs
+      await a.fill("#ckTm", "00:00");
       await shot(a, "coach-set-checkin", true);
       await a.click('[data-act="cgCkFormSave"]');
       await until("the questions on the server", async () => {
@@ -901,9 +903,11 @@ try {
       await b.waitForSelector('#todo [data-act="hbTick"]', { timeout: 20000 });
       assert.match(
         await text(b, "#todo"),
-        /To do today \| \d \| 0 of \d+ done \| M \| T \| W \| T[\s\S]*?Log my day \| Habits \| (?:Add or change \| )?Sit down for one meal without a screen/,
+        // a ring holds a count for a day with habits due, so which day is today moves the digits between the letters
+        /To do today \| \d \| 0 of \d+ done \|[\s\S]*?Log my day \| Habits \| (?:Add or change \| )?Sit down for one meal without a screen/,
         "the week as rings, Log my day, then the coach's habits first, under their own heading",
       );
+      assert.equal(await b.locator("#ydWeek .yd-d").count(), 7, "the week as seven rings, Monday to Sunday");
       assert.match(
         await text(b, "#todo"),
         /Your coach sees which days you did the habits they set, and how many in a row\. Your own habits and your notes stay with you\./,
@@ -2022,6 +2026,8 @@ try {
       await a.waitForFunction(() => !document.querySelector("#feTitle"));
       await a.waitForFunction(() => /Dee's check-in/.test(document.querySelector("#ckPick option:checked").textContent));
       await a.selectOption("#ckWd", "0");
+      // due on Monday from midnight, so the client has it whatever day and hour the test runs
+      await a.fill("#ckTm", "00:00");
       await a.click('[data-act="cgCkFormSave"]');
       await until("the form on the server, with its condition", async () => {
         const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
