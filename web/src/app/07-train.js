@@ -1074,6 +1074,9 @@ A.sessAgain = () => {
 };
 
 /* ---------- rehab ---------- */
+/* what a plan from a coach says under it, wherever it is shown to the person */
+const REHAB_COACH =
+  'From your coach. General guidance, not a diagnosis. If pain gets worse, stop and see a physio or doctor.';
 const rehabPlan = id => REHAB.find(r => r.id === id) || TR.rplans[id] || null;
 function addTask(auto) {
   if (!P.tasks.some(t => t.auto === auto)) P.tasks.push({ id: auto, auto });
@@ -1104,7 +1107,7 @@ A.rehabView = ({ id }) => {
   const r = rehabPlan(id);
   if (!r) return;
   openSheet(
-    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? '' : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? '' : `<p class="small muted">${GATE}</p>`}</div>
+    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? (r.flags ? `<div class="banner">${ic('pulse')}<span>${esc(r.flags)}</span></div>` : '') : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? (id === 'coach' ? `<p class="small muted" id="rhGuide">${REHAB_COACH}</p>` : '') : `<p class="small muted">${GATE}</p>`}</div>
     <div class="sheet-f">${r.custom ? `<button class="btn ghost" style="width:auto" data-act="rehabDel" data-id="${id}" aria-label="Delete plan">${ic('trash')}</button>` : ''}${isCoach() ? coachBtn('rehab', id) : `<button class="btn ember" data-act="rehabStart" data-id="${id}">Start this plan</button>`}</div>`,
     true,
   );
@@ -1136,16 +1139,26 @@ A.rehabEnd = () => {
   render();
   toast('Rehab plan ended');
 };
+/* where a laid-out physio's plan goes: '' the person's own editor, to start it; 'lib' a coach's Library builder
+   (08vn-library.js), to save it and assign it */
+let RC_TO = '';
 A.rehabCustom = () => {
+  RC_TO = '';
+  rcSheet(false);
+};
+function rcSheet(lib) {
   openSheet(
-    `${sh("Your physio's plan")}<div class="sheet-b" id="rcBody"><textarea class="inp" id="rcText" placeholder="Phase 1: clamshells 3 x 15 each side, glute bridge 3 x 12, side plank 3 x 20 seconds..."></textarea>
+    `${sh(lib ? "From a physio's sheet" : "Your physio's plan")}<div class="sheet-b" id="rcBody"><textarea class="inp" id="rcText" placeholder="Phase 1: clamshells 3 x 15 each side, glute bridge 3 x 12, side plank 3 x 20 seconds..."></textarea>
     ${AI.sample && AI.images ? `<button class="btn ghost" data-act="rcPhoto">${ic('camera')} Photograph the sheet instead</button>` : ''}
-    <p class="small muted">Ember AI lays it out exactly as written, without adding or changing exercises. Check it against the original before you start.</p></div>
+    <p class="small muted">Ember AI lays it out exactly as written, without adding or changing exercises. Check it against the original before you ${lib ? 'save it' : 'start'}.</p>${lib ? `<p class="tiny muted">Only the sheet is sent, never anything about a client.</p>` : ''}</div>
     <div class="sheet-f"><button class="btn ghost" data-act="rcHand">Build by hand</button><button class="btn ember" data-act="rcGo">${ic('spark')} Lay it out</button></div>`,
     true,
   );
-};
-A.rcHand = () => openEditor({ kind: 'rehab', p: { id: '', n: '', days: [{ n: 'Phase 1', focus: '', items: [] }] } });
+}
+A.rcHand = () =>
+  RC_TO === 'lib'
+    ? A.lbRehabHand()
+    : openEditor({ kind: 'rehab', p: { id: '', n: '', days: [{ n: 'Phase 1', focus: '', items: [] }] } });
 A.rcPhoto = () => {
   const inp = $('#fileMenu');
   inp.dataset.for = 'rehab';
@@ -1177,6 +1190,15 @@ async function rehabFromAI(text, files) {
       }))
       .filter(p => p.items.length);
     if (!phases.length) throw { code: 'invalid_json' };
+    if (RC_TO === 'lib') {
+      closeAll();
+      lbEditStart({
+        kind: 'rehab',
+        read: true,
+        p: { id: '', n: String(r.name || 'Physio plan').slice(0, 50), about: '', days: phases },
+      });
+      return toast('Check it against the original, then save.');
+    }
     openEditor({ kind: 'rehab', p: { id: '', n: String(r.name || 'Physio plan').slice(0, 50), days: phases } });
     toast('Check it against the original, then save.');
   } catch (e) {
