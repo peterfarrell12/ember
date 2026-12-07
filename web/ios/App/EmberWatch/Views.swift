@@ -173,13 +173,14 @@ struct QuickLabel: View {
     let icon: String
     let title: String
     let detail: String
+    var lines = 1
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon).font(.body).foregroundStyle(Look.ember).frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                Text(detail).font(.caption2).foregroundStyle(Look.sub).lineLimit(1).minimumScaleFactor(0.8)
+                Text(detail).font(.caption2).foregroundStyle(Look.sub).lineLimit(lines).minimumScaleFactor(0.8)
             }
         }
         .accessibilityElement(children: .combine)
@@ -197,7 +198,8 @@ struct WaterRow: View {
                 icon: "drop", title: "Water",
                 detail: day.waterT > 0
                     ? "\(WFormat.whole(day.water)) of \(WFormat.whole(day.waterT)) ml"
-                    : "\(WFormat.whole(day.water)) ml")
+                    : "\(WFormat.whole(day.water)) ml",
+                lines: 2)
             Spacer(minLength: 2)
             Button {
                 store.water(day.step)
@@ -287,6 +289,10 @@ struct WeighView: View {
         .onAppear {
             kg = start > 0 ? start : 70
             turning = true
+        }
+        .onChange(of: start) {
+            // the last weigh-in arrived after the screen opened, and the crown has not been turned yet
+            if kg == 70, start > 0 { kg = start }
         }
     }
 }

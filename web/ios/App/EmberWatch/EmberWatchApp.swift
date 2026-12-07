@@ -71,7 +71,8 @@ enum EmberWatchSample {
             fast: WFast(on: step == 6, start: step == 6 ? now - 3.2 * 3_600_000 : 0, goal: 16),
             kg: 82.4, ack: 0, ackAt: 0)
         let payload = WPayload(v: EmberWatch.version, at: now, on: true, plan: step == 6 ? nil : plan, live: nil, ended: nil, day: day)
-        MainActor.assumeIsolated {
+        // after the first screen is drawn: a change published while it is being drawn is a SwiftUI fault
+        Task { @MainActor in
             let store = WatchStore.shared
             store.take(payload)
             if step == 2 || step == 3 { store.start() }
