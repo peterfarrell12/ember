@@ -95,7 +95,9 @@ function pushStart() {
   if (PU.started || !pushAcct()) return;
   PU.started = true;
   pushLoad();
-  if (isNative()) nativeTaps(pushGo);
+  const how = pushHowHere().how;
+  if (how === 'ios' || how === 'android') nativeTaps(pushGo);
+  else if (isNative()) return;
   else if ('serviceWorker' in navigator)
     navigator.serviceWorker.addEventListener('message', e => {
       if (e.data && typeof e.data.emberPush === 'string') pushGo(e.data.emberPush);

@@ -252,7 +252,7 @@ export async function nativeUnregister() {
 export async function nativeTaps(go) {
   try {
     const p = await plugin();
-    p.addListener('pushNotificationActionPerformed', a => {
+    await p.addListener('pushNotificationActionPerformed', a => {
       const d = (a && a.notification && a.notification.data) || {};
       go(String(d.url || ''));
     });
