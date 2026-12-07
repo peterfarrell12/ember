@@ -114,7 +114,7 @@ function calInHtml(c, D, key) {
 }
 
 /* ---------- Training: movement from a watch or phone ---------- */
-const MV_SRC = { ah: 'Apple Health', wh: 'WHOOP', ad: 'A device', csv: 'A file' };
+const MV_SRC = { ah: 'Apple Health', hc: 'Health Connect', wh: 'WHOOP', ad: 'A device', csv: 'A file' };
 function trMovement(c, D) {
   if (!D.shares('recovery') || !(D.diary || D.me)) return '';
   const tk = today(),
