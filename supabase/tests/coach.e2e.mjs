@@ -2359,16 +2359,19 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
       // a lead, with a day to get back to them: it is the coach's own list, and it lands in the queue on the day
-      await a.click('#main [data-act="coLeads"]');
-      await a.click('#leadsBody [data-act="leadEdit"]');
+      await a.click('#main [data-tab="biz"]');
+      await a.click('#main [data-act="leadEdit"]');
       await a.fill("#ldN", "Fiona Kelly");
       await a.fill("#ldC", "fiona@example.test");
       await a.fill("#ldF", today);
       await a.fill("#ldNote", "Wants to run a 10 km in the spring");
       await a.click('[data-act="leadSave"]');
-      assert.match(await text(a, "#leadList"), /Fiona Kelly \| New \| fiona@example\.test · Wants to run a 10 km in the spring \| Follow up today/);
+      // on the Business page's enquiries board, under Applied, marked to get back to today
+      await a.waitForSelector('#bzBoard [data-stage="applied"] .bz-c.due:has-text("Fiona Kelly")');
+      assert.match(await text(a, '#bzBoard [data-stage="applied"] .bz-c:has-text("Fiona Kelly")'), /Fiona Kelly[\s\S]*Get back to them today/);
       await shot(a, "coach-leads", true);
       await closeSheets(a);
+      await a.click('nav.tabs [data-tab="clients"]');
       // the queue on a phone shows its first few; "more" opens the rest in place
       if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
       await a.waitForSelector('#coQueue .dh-row:has-text("Fiona Kelly")');

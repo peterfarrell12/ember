@@ -1172,11 +1172,14 @@ A.cgAppYes = cgAppAnswer(true);
 A.cgAppNo = cgAppAnswer(false);
 /* a link to a coach's page: …#c=their-address. Kept through sign-in and setup, then shown once the app is open. */
 function cgNotePage() {
-  const m = /^#c=([a-z0-9][a-z0-9-]{2,29})(?:&by=([^&]{1,60}))?$/i.exec(location.hash);
+  const m = pageHash(location.hash);
   if (!m) return;
-  LS.set('ember:coachpage', m[1].toLowerCase());
-  if (m[2]) LS.set('ember:coachby', decodeURIComponent(m[2]).replace(/[<>]/g, '').slice(0, 40));
+  LS.set('ember:coachpage', m.slug);
+  if (m.by) LS.set('ember:coachby', m.by);
   else LS.del('ember:coachby');
+  // the QR code on the coach's Business page marks its link, so an application says it came from there
+  if (m.from) LS.set('ember:coachfrom', m.from);
+  else LS.del('ember:coachfrom');
   history.replaceState(null, '', location.pathname + location.search + '#today');
 }
 cgNotePage();
@@ -1215,7 +1218,7 @@ A.cgApply = async ({ slug }) => {
   b.innerHTML = `${face}${page.about ? `<div class="card stack" style="gap:4px"><h2>About</h2><p class="small" style="white-space:pre-wrap">${esc(page.about)}</p></div>` : ''}${page.offers ? `<div class="card stack" style="gap:4px"><h2>What they offer</h2><p class="small" style="white-space:pre-wrap">${esc(page.offers)}</p></div>` : ''}${page.how ? `<div class="card stack" style="gap:4px"><h2>How it works</h2><p class="small" style="white-space:pre-wrap">${esc(page.how)}</p></div>` : ''}${page.book ? `<a class="btn ghost" href="${esc(page.book)}" target="_blank" rel="noopener noreferrer" id="apBook">${ic('clock')} Book a first call</a><p class="tiny muted">Opens ${esc(page.book.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}
     <p class="tiny muted">This page is written by the coach. Ember has not checked their qualifications.</p>
     ${page.own ? `<div class="banner">${ic('flag')}<span>This is your own page, as others see it.</span></div>` : said ? `<div class="banner">${ic('check')}<span>${said}</span></div>` : ''}
-    ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with">${(by => (by ? 'Recommended by ' + esc(by) + '. ' : ''))(LS.get('ember:coachby'))}</textarea></label><p class="tiny muted">They see your name and this note, nothing else. If they accept, you choose what to share.</p>`}`;
+    ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with">${(by => (by ? 'Recommended by ' + esc(by) + '. ' : ''))(LS.get('ember:coachby'))}</textarea></label><label class="f">How did you hear about ${esc(page.name)}? <span class="muted">Optional</span><select class="inp" id="apSrc"><option value="">Choose one</option>${HEARD.map(h => `<option value="${h[0]}">${h[1]}</option>`).join('')}</select></label><p class="tiny muted">They see your name, this note and your answer above, nothing else. If they accept, you choose what to share.</p>`}`;
   $('#apFoot').innerHTML = $('#apName')
     ? `<button class="btn ember" data-act="cgApplyGo" data-slug="${esc(page.slug)}" id="apGo">${page.applied === 'new' ? 'Send again' : 'Apply'}</button>`
     : `<button class="btn ghost" data-act="close">Close</button>`;
@@ -1226,7 +1229,9 @@ A.cgApplyGo = async ({ slug }) => {
   const go = $('#apGo');
   go.disabled = true;
   try {
-    await (await cgApi()).apply(slug, name, ($('#apNote').value || '').trim());
+    const src = srcOk($('#apSrc') ? $('#apSrc').value : '') || srcOk(LS.get('ember:coachfrom') || '');
+    await (await cgApi()).apply(slug, name, ($('#apNote').value || '').trim(), src);
+    LS.del('ember:coachfrom');
     if (!P.coachName) {
       P.coachName = name;
       saveProfile();
