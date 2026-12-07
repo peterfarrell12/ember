@@ -117,7 +117,7 @@ function lbRail(cur) {
       head = x.g !== g ? `<div class="lbx-g">${(g = x.g)}</div>` : '';
     return `${head}<button class="lbx-s" data-act="lbShelf" data-s="${x.s}" ${cur === x.s ? 'aria-current="page"' : ''}><span>${x.l}</span><span class="lbx-n tn">${x.out ? (n || '') + ic('chev-r') : n}</span></button>`;
   };
-  return `<nav class="lbx-rail" aria-label="Library shelves" id="lbRail"><button class="lbx-s" data-act="lbShelf" data-s="" ${cur ? '' : 'aria-current="page"'}><span>Everything</span><span class="lbx-n tn">${lbMine().length || ''}</span></button>${lbShelves().map(row).join('')}</nav>`;
+  return `<nav class="lbx-rail" aria-label="Library shelves" id="lbRail" data-tour="lib.shelves"><button class="lbx-s" data-act="lbShelf" data-s="" ${cur ? '' : 'aria-current="page"'}><span>Everything</span><span class="lbx-n tn">${lbMine().length || ''}</span></button>${lbShelves().map(row).join('')}</nav>`;
 }
 /* a list has the shelves beside it; a page of one thing, or a builder, has the whole width */
 function lbWant() {
@@ -432,8 +432,8 @@ function lbEverything() {
   const q = LBX.q.trim(),
     desk = coDesk(),
     mine = lbMine(),
-    find = `<input class="inp lb-q" id="lbQ" type="search" placeholder="Search your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
-    make = `<button class="btn sm ember" data-act="lbNew" id="lbNewB">${ic('plus')} New</button>`,
+    find = `<input class="inp lb-q" id="lbQ" data-tour="lib.find" type="search" placeholder="Search your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
+    make = `<button class="btn sm ember" data-act="lbNew" id="lbNewB" data-tour="lib.new">${ic('plus')} New</button>`,
     // with an account the page opens with the box to describe something to Ember AI, which holds the way to New
     ask = ptOn() && !q ? ptAskHtml() : '',
     head =
@@ -451,7 +451,7 @@ function lbEverything() {
       groups[groups.length - 1].list.push(x);
     }
     const recent = mine.filter(r => r.ed).slice(0, 3);
-    return `${head}${recent.length ? `<div class="grp">Recent</div>${lbRowsHtml(recent, { recent: true, id: 'lbRecent' })}` : ''}<div id="lbShelves">${groups
+    return `${head}${recent.length ? `<div class="grp">Recent</div>${lbRowsHtml(recent, { recent: true, id: 'lbRecent' })}` : ''}<div id="lbShelves" data-tour="lib.shelves">${groups
       .map(
         gr =>
           `<div class="grp">${gr.g}</div><section class="card lbx-list">${gr.list

@@ -266,10 +266,10 @@ function calPage(c, D) {
         return `<div class="cal-c ${k === tk ? 'now' : ''} ${k === sel ? 'sel' : ''} ${out ? 'out' : ''}" role="button" tabindex="0" data-act="cvCalSel" data-d="${k}" data-drop="${k}" aria-label="${longDate(k)}${items.length ? ': ' + esc(items.map(i => i.label).join(', ')) : ''}"><span class="between"><b class="tn">${pdate(k).getDate()}</b><span class="row" style="gap:4px">${f.food ? `<u class="cal-fd ${f.food.near}" title="${fmt(f.food.k)} kcal"></u>` : ''}${can ? `<button class="cal-plus" data-act="calAdd" data-date="${k}" aria-label="Add to ${longDate(k)}">${ic('plus')}</button>` : ''}</span></span><span class="cal-chs">${items.slice(0, max).map(chip).join('')}${items.length > max ? `<span class="tiny muted">+${items.length - max}</span>` : ''}</span></div>`;
       })
       .join('');
-    body = `<div class="cal-m"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>${legend}</div>
-      <div class="stack cal-day" id="calDay"><div class="stack" style="gap:8px"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${(b => (b ? `<span class="row" style="gap:6px;flex-wrap:wrap">${b}</span>` : ''))(addBtns(sel))}</div>${dayFull(sel, false)}</div></div>`;
+    body = `<div class="cal-m" data-tour="cal.view"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>${legend}</div>
+      <div class="stack cal-day" id="calDay" data-tour="cal.day"><div class="stack" style="gap:8px"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${(b => (b ? `<span class="row" style="gap:6px;flex-wrap:wrap">${b}</span>` : ''))(addBtns(sel))}</div>${dayFull(sel, false)}</div></div>`;
   }
-  return `<div class="stat4 cal-st wide" id="calStats">${statTiles}</div>
+  return `<div class="stat4 cal-st wide" id="calStats" data-tour="cal.stats">${statTiles}</div>
     <section class="card wide stack" id="cvCal">${head}${body}
     <p class="tiny muted">${about}</p></section>`;
 }
@@ -372,7 +372,7 @@ function calPhHtml(o) {
           ? `<button class="btn sm" data-act="${adds[0][0]}" data-date="${sel}">${ic('plus')} Add</button>`
           : `<button class="btn sm" data-act="calPhAdd" data-date="${sel}">${ic('plus')} Add</button>`;
     CALPH_ADDS = adds;
-    return `<div class="cs-day cal-day ${CV.dir ? (CV.dir > 0 ? 'in-r' : 'in-l') : ''}" id="calDay" data-swipe="coDay"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${add}</div>
+    return `<div class="cs-day cal-day ${CV.dir ? (CV.dir > 0 ? 'in-r' : 'in-l') : ''}" id="calDay" data-swipe="coDay" data-tour="cal.day"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${add}</div>
       ${figs.length ? `<div class="cs-figs">${figs.join('')}</div>` : ''}
       ${groups.map(g => `<div class="cs-grp"><h3>${g.name}</h3>${g.items.map(it => itemRow(it, false)).join('')}</div>`).join('') || `<p class="empty">Nothing ${sel > tk ? 'planned' : 'recorded'} for this day.</p>`}</div>`;
   };
@@ -419,7 +419,7 @@ function calPhHtml(o) {
             today: 'calPhToday',
             away: view === 'w' ? weekStart(sel) !== weekStart(tk) : sel !== tk || (open && mon !== tk.slice(0, 7)),
           }),
-    out = `<section class="card wide stack cal-ph" id="cvCal">${segHtml(
+    out = `<section class="card wide stack cal-ph" id="cvCal" data-tour="cal.view">${segHtml(
       'calV',
       [
         ['m', 'Day'],
@@ -434,7 +434,7 @@ function calPhHtml(o) {
           ? weekHtml()
           : `${days()}${mv ? csMoving(mv.plan ? `Tap the day the ${CK_DAYS[wdOf(mv.plan)]} session moves to. It changes the day of the week they train on.` : `Tap the day to ${mv.copy ? 'copy' : 'move'} ${mvIt ? mvIt.t : 'it'} to.`, 'calPhMoveX') : ''}${dayHtml()}`
     }
-    <details class="cs-stats" id="calStats"><summary>${MONTHS[+mon.slice(5) - 1]}: ${sums.join(', ')}</summary><div class="stat4 cal-st">${o.statTiles}</div></details>
+    <details class="cs-stats" id="calStats" data-tour="cal.stats"><summary>${MONTHS[+mon.slice(5) - 1]}: ${sums.join(', ')}</summary><div class="stat4 cal-st">${o.statTiles}</div></details>
     <p class="tiny muted" id="calAbout">${short}</p>
     ${csKey({ food: 'in', done: 'All of it is done', miss: 'Something set was not done, or a training day went by with nothing logged', note: o.about })}</section>`;
   CV.dir = 0;

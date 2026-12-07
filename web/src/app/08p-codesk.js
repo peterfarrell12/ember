@@ -35,7 +35,7 @@ function coSidebar() {
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
   return sbFrame(
-    `<button class="btn ember sb-main sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`,
+    `<button class="btn ember sb-main sb-add" data-act="coAdd" data-tour="nav.coAdd">${ic('plus')} Add a client</button>`,
     `<div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}

@@ -89,6 +89,15 @@
 .tu-n {
   font-variant-numeric: tabular-nums;
 }
+/* which chapter of how many, above the chapter's own name */
+.tu-chn {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  margin-bottom: 1px;
+}
 .tu-btns {
   display: flex;
   gap: 8px;

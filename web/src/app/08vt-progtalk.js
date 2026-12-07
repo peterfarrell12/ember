@@ -377,7 +377,7 @@ function ptHand(kind) {
       l('libNew', 'A checklist', 'data-kind="list"') +
       l('libNew', 'A link', 'data-kind="link"')
     );
-  return `${l('lbNewProg', 'Blank programme')}${l('pbOpen', 'Lay out by body part')}${l('lbKind', "Ember's starters", 'data-k="starters"')}${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB">Everything else</button>`}`;
+  return `${l('lbNewProg', 'Blank programme')}${l('pbOpen', 'Lay out by body part')}${l('lbKind', "Ember's starters", 'data-k="starters"')}${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB" data-tour="lib.new">Everything else</button>`}`;
 }
 function ptAskHtml(kind = '') {
   const c = PT_BOX[kind] || PT_BOX[''],

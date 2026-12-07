@@ -122,10 +122,10 @@ const card = async (pg, was) => {
           r.top < innerHeight - 40 &&
           r.left >= 0 &&
           r.right <= innerWidth + 1),
-      // a small thing is never under the card
+      // what is lit is never under the card (on a computer, something filling the screen is the exception)
       clear:
         !lit ||
-        r.height > innerHeight * 0.5 ||
+        (innerWidth >= 640 && r.height > innerHeight * 0.5) ||
         b.right <= r.left ||
         b.left >= r.right ||
         b.bottom <= r.top ||
@@ -150,7 +150,7 @@ const walk = async (pg, id, tag) => {
   }
   return seen;
 };
-/* every client's record, less the note of when the coach last opened their page */
+/* every client's record, less what opening a page writes by itself */
 const clientsNow = pg =>
   pg.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
@@ -159,21 +159,26 @@ const clientsNow = pg =>
         .filter(k => /\/cl\//.test(k))
         .sort()
         .map(k => {
-          const { look, ...rest } = db[k];
+          // when the coach last looked, and a Sample client's sample month, laid out the first time their calendar
+          // is opened (calSampleEnsure): neither is something the tour did to a client
+          const { look, cal, calS, ...rest } = db[k];
           return rest;
         }),
     );
   });
 /* what this mode can show: without a real account there are no Forms or Broadcasts to point at, and the side
    bar on a computer has no "Reach your clients" (a phone's Library still has the sample group and Automations) */
-const NO_ACCOUNT = ['nav.forms', 'nav.casts'];
+// (Your page, Add a client's three ways in and Get set up need coaching on; the switch needs the coach terms)
+const NO_ACCOUNT = ['nav.forms', 'nav.casts', 'add.pick', 'setup.card'];
 const expected = (id, desk) =>
   tourSteps(
     [...TOURS.coach, ...TOURS.me].find(c => c.id === id),
     desk,
   )
     .map(s => s.at || 'intro')
-    .filter(a => !NO_ACCOUNT.includes(a) && !(desk && ['nav.rules', 'nav.groups', 'nav.journeys'].includes(a)));
+    .filter(
+      a => !NO_ACCOUNT.includes(a) && !(desk && ['nav.rules', 'nav.groups', 'nav.journeys', 'nav.mode'].includes(a)),
+    );
 
 try {
   for (const [w, h, tag] of [
@@ -188,7 +193,7 @@ try {
       await step('the desk offers the tour once, and Not now puts it away for good', async () => {
         assert.match(
           await pg.innerText('#tuOffer'),
-          /New here\? Take the tour[\s\S]*4 short chapters on your Sample clients/,
+          new RegExp(`New here\\? Take the tour[\\s\\S]*${TOURS.coach.length} short chapters on your Sample clients`),
         );
         await pg.click('[data-act="tuLater"]');
         assert.equal(await pg.locator('#tuOffer').count(), 0);
@@ -212,11 +217,9 @@ try {
     for (const ch of TOURS.coach) {
       await step(`${tag}: "${ch.t}" lights each step in turn and ends on what comes next`, async () => {
         const seen = await walk(pg, ch.id, tag);
-        assert.deepEqual(
-          seen.map(c => c.at),
-          expected(ch.id, desk),
-          'the steps shown',
-        );
+        const shown = seen.map(c => c.at),
+          want = expected(ch.id, desk);
+        assert.deepEqual(shown, want, `the steps shown: ${shown.join(', ')}; expected ${want.join(', ')}`);
         for (const c of seen) {
           assert.ok(c.cardIn, `${c.at}: the card is on the screen`);
           assert.ok(c.ringIn, `${c.at}: what is lit is on the screen`);
@@ -251,7 +254,20 @@ try {
 
     await step(`${tag}: nothing in the tour sent a message or changed a client`, async () => {
       // every client's record is as it was, but for when the coach last looked at them
-      assert.equal(await clientsNow(pg), before);
+      const now = await clientsNow(pg);
+      if (now !== before) {
+        const a = JSON.parse(before),
+          b = JSON.parse(now),
+          diff = b.flatMap((x, i) =>
+            Object.keys({ ...x, ...a[i] })
+              .filter(k => JSON.stringify(x[k]) !== JSON.stringify((a[i] || {})[k]))
+              .map(
+                k =>
+                  `${x.name}.${k}: ${String(JSON.stringify((a[i] || {})[k])).slice(0, 120)} -> ${String(JSON.stringify(x[k])).slice(0, 120)}`,
+              ),
+          );
+        assert.fail('a client changed: ' + diff.join('; '));
+      }
     });
     await pg.context().close();
   }
@@ -262,8 +278,7 @@ try {
       'a step that only explains takes no press, and one that asks for a press takes only that one',
       async () => {
         await pg.evaluate(() => window.__tourStart('co-desk'));
-        let c = await card(pg, '');
-        c = (await pg.click('#tour [data-act="tuNext"]'), await card(pg, c.key)); // the day in one line
+        const c = await card(pg, ''); // the day in one line
         // pressing Clients in the side bar, behind the dim, goes nowhere
         await pg.mouse.click(100, 217);
         await pg.waitForTimeout(200);
@@ -284,13 +299,15 @@ try {
       assert.equal(await pg.locator('#dhHead').count(), 1, 'the desk is still there and nothing was closed with it');
       await pg.evaluate(() => window.__tourAct('tuOpen'));
       await pg.waitForSelector('#tuList');
-      assert.match(await pg.innerText('#tuList .tu-chr:first-child'), /Carry on/);
+      assert.match(await pg.innerText('#tuList .tu-chr[data-id="co-desk"]'), /Carry on/);
       await pg.waitForTimeout(400); // the sheet has slid in
       await shot(pg, 'dark-1280-chapters');
       await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
       c = await card(pg, '');
       assert.equal(c.at, 'dash.todo');
-      assert.match(await pg.innerText('#tour .tu-n'), /^4 of 12$/);
+      assert.equal(await pg.innerText('#tour .tu-n'), '3 of 4');
+      assert.match(await pg.innerText('#tour .tu-chn'), /^Chapter \d+ of \d+, about 1 min left$/);
+      assert.match(await pg.innerText('#tour .tu-ch'), /^Chapter 2 of \d+/);
     });
     await step('the keyboard: arrows move, Back goes back, and the app’s own shortcuts stay quiet', async () => {
       let c = await card(pg, '');
@@ -330,12 +347,15 @@ try {
 
   {
     const pg = await coach(320, 640, 'dark');
-    await step('at 320 wide, in the dark, every card of the first chapter fits', async () => {
-      const seen = await walk(pg, 'co-desk', 'phone320');
-      assert.ok(seen.length >= 8);
-      for (const c of seen) assert.ok(c.cardIn && c.ringIn, c.at);
-      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-    });
+    await step(
+      'at 320 wide, in the dark, every card of the first chapter fits and covers nothing it lights',
+      async () => {
+        const seen = await walk(pg, 'co-around', 'phone320');
+        assert.ok(seen.length >= 6);
+        for (const c of seen) assert.ok(c.cardIn && c.ringIn && c.clear, c.at);
+        assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      },
+    );
     await pg.context().close();
   }
 
@@ -388,7 +408,7 @@ try {
         const db = JSON.parse(localStorage.getItem('mockdb') || '{}');
         return db[Object.keys(db).find(k => /\/profile$/.test(k))].tour;
       });
-      assert.deepEqual(prof.done, { 'me-today': 1 });
+      assert.deepEqual(prof.done, { 'me-today': TOURS.me[0].v });
       assert.equal(prof.xp, 1);
     });
     await step(`${tag}: the chapter about a coach is not offered to someone without one`, async () => {

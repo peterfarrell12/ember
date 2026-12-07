@@ -62,10 +62,13 @@ function tuReach(el) {
 }
 /* bring it into view inside whatever scrolls it */
 function tuBring(el) {
-  const r = el.getBoundingClientRect();
-  if (r.top >= 70 && r.bottom <= innerHeight - 90) return;
-  el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center', inline: 'nearest' });
+  const r = el.getBoundingClientRect(),
+    // on a phone the card takes the foot of the screen, so what is lit has the room above it
+    room = innerWidth < 640 ? innerHeight - TU_PHONE_CARD : innerHeight - 90;
+  if (r.top >= 70 && r.bottom <= room && r.left >= 0 && r.right <= innerWidth) return;
+  el.scrollIntoView({ block: r.height > room - 80 ? 'start' : 'center', inline: 'nearest' });
 }
+const TU_PHONE_CARD = 230; // about how much of a phone's screen the card takes, with its margin
 const tuWait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- the moves a step can ask for ---------- */
@@ -121,6 +124,37 @@ const TOUR_GO = {
     if (coDesk()) closeAll();
     else tuHome();
   },
+  'co.library': () => {
+    if (!lbIsTab(S.tab)) A.tab({ tab: 'library' });
+    else if (LBX.q || LB.open) A.lbShelf({ s: '' });
+    else closeAll();
+  },
+  'co.forms': () => {
+    closeAll();
+    if (S.tab !== 'forms') A.tab({ tab: 'forms' });
+  },
+  'co.hbs': () => {
+    closeAll();
+    if (S.tab !== 'hbs') A.tab({ tab: 'hbs' });
+  },
+  // the Habits page turned to Clients, which opens on the coach's own habits
+  'co.hbsClients': () => {
+    TOUR_GO['co.hbs']();
+    if (HBV !== 'clients') A.hbsView({ k: 'clients' });
+  },
+  // a Sample client's calendar, as their Calendar section opens it
+  'co.cal': () => {
+    if (!($('#chHd') && CC)) TOUR_GO['co.client']();
+    A.ccTab({ t: 'cal' });
+  },
+  'co.rules': () => {
+    closeAll();
+    A.coRules();
+  },
+  'co.add': () => {
+    tuHome();
+    A.coAdd();
+  },
   /* a person's own app */
   'me.today': () => {
     tuHome();
@@ -166,6 +200,14 @@ function tuDraw(force) {
     key = (r ? [r.x, r.y, r.w, r.h].map(Math.round).join(',') : 'none') + '|' + innerWidth + 'x' + innerHeight;
   if (!force && key === TU.rect) return;
   TU.rect = key;
+  const cardEl = $('.tu-card', root),
+    place = tourPlace(
+      r && { x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 },
+      { w: cardEl.offsetWidth, h: cardEl.offsetHeight },
+      { w: innerWidth, h: innerHeight },
+    );
+  // on a phone, something taller than the room above the card is lit only down to the card: never under it
+  if (r && place.cut != null && r.y + r.h > place.cut - 6) r.h = Math.max(24, place.cut - 6 - r.y);
   const dim = $('.tu-dim', root),
     block = $('.tu-block', root),
     ring = $('.tu-ring', root),
@@ -180,11 +222,7 @@ function tuDraw(force) {
       y = Math.max(2, r.y - pad);
     ring.style.cssText = `display:block;left:${x}px;top:${y}px;width:${Math.min(innerWidth - 2, r.x + r.w + pad) - x}px;height:${Math.min(innerHeight - 2, r.y + r.h + pad) - y}px`;
   } else ring.style.display = 'none';
-  const at = tourPlace(
-    r && { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad },
-    { w: card.offsetWidth, h: card.offsetHeight },
-    { w: innerWidth, h: innerHeight },
-  );
+  const at = place;
   card.style.left = Math.round(at.x) + 'px';
   card.style.top = Math.round(at.y) + 'px';
   card.dataset.side = at.side;
@@ -207,7 +245,10 @@ function tuCard() {
     card = $('#tour .tu-card');
   card.dataset.step = (step.at || 'intro') + '';
   card.dataset.i = String(TU.i);
-  card.innerHTML = `<div class="tu-top"><span class="tu-ch">${esc(TU.ch.t)}, <span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span></span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
+  const list = tourList(TU.side, tuState(TU.side), tuWho(TU.side)),
+    chN = list.findIndex(c => c.id === TU.ch.id) + 1,
+    left = Math.max(1, Math.ceil((TU.ch.mins * (n - TU.i)) / n));
+  card.innerHTML = `<div class="tu-top"><span class="tu-ch"><span class="tu-chn">Chapter ${chN} of ${list.length}, about ${left} min left</span>${esc(TU.ch.t)}, <span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span></span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
     <h3 id="tuT">${esc(step.t)}</h3><p id="tuS">${esc(step.s)}</p>
     <div class="tu-foot"><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
       step.try
@@ -402,7 +443,7 @@ A.tuOpen = () => {
       <div class="tu-chs">${list
         .map(
           (c, i) =>
-            `<button class="tu-chr${c.done ? ' done' : ''}" data-act="tuStart" data-id="${c.id}" data-from="${c.done || c.at < 0 ? 'top' : ''}"><span class="tu-tick">${c.done ? ic('check') : i + 1}</span><span class="grow"><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><span class="tu-st">${c.done ? 'Again' : c.fresh ? 'Changed' : c.at > 0 ? 'Carry on' : c.mins + ' min'}</span></button>`,
+            `<button class="tu-chr${c.done ? ' done' : ''}" data-act="tuStart" data-id="${c.id}" data-from="${c.done || c.at < 0 ? 'top' : ''}"><span class="tu-tick">${c.done ? ic('check') : i + 1}</span><span class="grow"><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><span class="tu-st">${c.done ? 'Again' : c.fresh ? 'Updated' : c.at > 0 ? 'Carry on' : c.mins + ' min'}</span></button>`,
         )
         .join('')}</div></div>
     ${next ? `<div class="sheet-f"><button class="btn ember" data-act="tuStart" data-id="${next.id}">${pr.began ? 'Carry on' : 'Start the tour'}</button></div>` : ''}`,

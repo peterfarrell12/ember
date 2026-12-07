@@ -54,7 +54,7 @@ function fmPage() {
   // (only into the form it was typed for: a copy or another form put in its place starts as it is)
   if (FEH === 'page' && $('#feTitle') && FEDOM === FE) feKeep();
   if (FMV.id && !(FMV.id === 'new' ? FE && !FE.id : FORMS.some(f => f.id === FMV.id))) FMV.id = '';
-  return `<div class="pg-fm" id="fmPage">${FMV.id ? fmOne() : fmList()}</div>`;
+  return `<div class="pg-fm" id="fmPage" data-tour="forms.page">${FMV.id ? fmOne() : fmList()}</div>`;
 }
 
 /* ---------- the list ---------- */
@@ -86,7 +86,7 @@ function fmList() {
             .join('')
         : `<section class="card stack"><h2>Ask your own questions</h2><p class="small muted">Build your consultation form and your weekly check-in once, then set them for each client. Their figures for the week come with every check-in, so your questions are only about what the numbers cannot say.</p></section>`
     }
-    <section class="card stack" id="fmStart"><h2>Start a new form</h2><p class="small muted">From one of Ember's starters, made yours as soon as you change it, or from nothing.</p><div class="opts">${Object.entries(
+    <section class="card stack" id="fmStart" data-tour="forms.start"><h2>Start a new form</h2><p class="small muted">From one of Ember's starters, made yours as soon as you change it, or from nothing.</p><div class="opts">${Object.entries(
       FORM_KINDS,
     )
       .map(([k, l]) => `<button data-act="cfNew" data-kind="${k}">${l}</button>`)
