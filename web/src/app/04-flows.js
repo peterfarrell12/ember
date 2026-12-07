@@ -48,6 +48,11 @@ A.tab = ({ tab }) => {
     GR.open = GR.go || '';
     GR.go = '';
   }
+  if (tab === 'journeys') {
+    // the side bar's Journeys opens the list; one opened from elsewhere says which with GR.jgo
+    GR.jopen = GR.jgo || '';
+    GR.jgo = '';
+  }
   // Quests is a page reached from the header: remember where to go back to (08wn-nav.js)
   if (tab === 'quests' && S.tab !== 'quests') S.qBack = S.tab;
   S.tab = tab;
