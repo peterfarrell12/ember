@@ -1275,7 +1275,9 @@ const rdSrcOf = h =>
     : h && Array.isArray(h.ty) && h.ty.includes('sl')
       ? 'ty' // sleep the person typed in themselves (03b-home.js)
       : typeof hkOn === 'function' && hkOn()
-        ? 'hk'
+        ? hkAndroid()
+          ? 'hc'
+          : 'hk'
         : 'dv';
 /* the check-in as it is kept: the five answers, which a device filled, the nudge from the heart figures and
    the score. ws when any of it came from WHOOP, so it stays out of Ember AI and widgets. */

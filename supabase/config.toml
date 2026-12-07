@@ -473,3 +473,7 @@ verify_jwt = false
 
 [functions.automations]
 verify_jwt = false
+
+# called only by the database, with the schedule's secret (handler.js)
+[functions.push]
+verify_jwt = false

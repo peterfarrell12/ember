@@ -14,6 +14,8 @@ import {
   dashMove,
   DASH_CARDS,
   LATER,
+  msgIdeas,
+  aiIdeas,
 } from '../src/app/dash.js';
 
 const a = { id: 'u:a' },
@@ -185,4 +187,59 @@ test('Later is tomorrow, three days or a week', () => {
     LATER.map(l => l[0]),
     [1, 3, 7],
   );
+});
+
+test('ideas for a message: the row first, then where they stand, then the day, four at most', () => {
+  // a Thursday evening, a check-in two days late, nothing logged since Monday
+  const now = new Date(2026, 11, 10, 19, 0);
+  const xs = msgIdeas({
+    first: 'Aoife',
+    kind: 'late',
+    st: { logged7: 3, sess7: 1, plan7: 3 },
+    lastFood: '2026-12-07',
+    late: 2,
+    now,
+  });
+  assert.ok(xs.length <= 4);
+  assert.equal(xs[0].l, 'Check-in 2 days late');
+  assert.ok(xs.some(x => x.l === 'No food logged since Monday'));
+  assert.ok(xs.some(x => x.l === '1 of 3 sessions'));
+  for (const x of xs) assert.match(x.t, /Aoife/, 'each is addressed by first name');
+  assert.equal(new Set(xs.map(x => x.l)).size, xs.length, 'no idea twice');
+  // praise where it is earned, and the start of the week on a Monday morning
+  const mon = msgIdeas({
+    first: 'Ben',
+    kind: 'w',
+    st: { logged7: 7, sess7: 3, plan7: 3 },
+    now: new Date(2026, 11, 7, 8),
+  });
+  assert.deepEqual(
+    mon.map(x => x.l),
+    ['7 days of food logged', 'Every session done', 'Start of the week', 'This morning'],
+  );
+  // food logged yesterday says nothing; nothing known still gives something to start from
+  const quiet = msgIdeas({ first: 'Cara', st: null, lastFood: '2026-12-09', now: new Date(2026, 11, 9, 13) });
+  assert.ok(!quiet.some(x => /No food/.test(x.l)));
+  assert.ok(quiet.length >= 1);
+  // a long gap is said in days
+  const long = msgIdeas({ first: 'Dan', lastFood: '2026-11-20', now });
+  assert.equal(long[0].l, 'No food logged in 20 days');
+});
+
+test('Ember AI ideas are made safe: three at most, each with words', () => {
+  assert.deepEqual(aiIdeas(null), []);
+  assert.deepEqual(aiIdeas({ ideas: 'x' }), []);
+  const r = aiIdeas({
+    ideas: [
+      { label: 'Praise', text: ' Well done. ' },
+      { text: '' },
+      { label: 'x'.repeat(80), text: 'Two' },
+      { text: 'Three' },
+      { text: 'Four' },
+    ],
+  });
+  assert.equal(r.length, 3);
+  assert.deepEqual(r[0], { l: 'Praise', t: 'Well done.' });
+  assert.equal(r[1].l.length, 40);
+  assert.equal(r[2].l, 'An idea');
 });

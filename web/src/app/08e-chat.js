@@ -433,7 +433,7 @@ function msgFab() {
   b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
   document.body.classList.toggle('has-msgfab', !!on);
   // with groups joined, the button opens a list of the conversations: the coach first, then each group
-  b.dataset.act = on && grcJoined().length ? 'msgHub' : 'chat';
+  b.dataset.act = on && (grcJoined().length || grcAsked().length) ? 'msgHub' : 'chat';
   b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
   const badge = $('#msgFabN');
   badge.classList.toggle('hide', !n);
@@ -483,7 +483,8 @@ function msgTitle() {
     t = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + 'Ember';
   if (document.title !== t) document.title = t;
 }
-const notifyCan = () => guided() && coachingOn() && !isNative() && typeof Notification === 'function';
+// with push on for this device (08vn-push.js) the server's notification says it already, so this one stands down
+const notifyCan = () => guided() && coachingOn() && !isNative() && typeof Notification === 'function' && !pushHereOn();
 const notifyOn = () => notifyCan() && !!LS.get('ember:notify') && Notification.permission === 'granted';
 A.chNotify = async (_, el) => {
   if (!notifyCan()) return;

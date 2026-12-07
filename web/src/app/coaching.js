@@ -38,7 +38,7 @@ const EVENT_AREA = { dumbbell: 'training', trophy: 'training', pulse: 'training'
 const HIST_BY_AREA = {
   food: ['k', 'p', 'c', 'f', 'n', 'w', 'm3', 'cf', 'd', 'zn', 'im'],
   training: ['ex', 'xm', 'ts'],
-  recovery: ['rd', 'sl', 'hv', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph', 'ty'],
+  recovery: ['rd', 'sl', 'hv', 'hm', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph', 'ty'],
 };
 /**
  * What a message is about, cut to a small label: the kind of thing, its day, its id and its name. Nothing
@@ -953,12 +953,16 @@ export function coachingApi(client, userId) {
     },
     /** A coach's page by its address: { slug, name, about, offers, open, own, applied } or null. */
     page: slug => rpc('coach_page', { p_slug: slug }),
-    apply: (slug, name, note) => rpc('coach_apply', { p_slug: slug, p_name: name, p_note: note || '' }),
+    /** `src` is where they heard of the coach (HEARD in business.js) or the link's mark; '' when not said. */
+    apply: (slug, name, note, src) =>
+      src
+        ? rpc('coach_apply', { p_slug: slug, p_name: name, p_note: note || '', p_src: src })
+        : rpc('coach_apply', { p_slug: slug, p_name: name, p_note: note || '' }),
     /** Applications: those sent to this coach (`inbox`) and those this person has made (`mine`). */
     async applications() {
       const { data, error } = await client
         .from('coach_applications')
-        .select('id, coach_id, user_id, name, note, status, code, created_at')
+        .select('id, coach_id, user_id, name, note, status, code, src, created_at')
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) fail(error);

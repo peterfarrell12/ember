@@ -283,7 +283,7 @@ function libVaultPage() {
       ? vault.length + ' item' + (vault.length === 1 ? '' : 's') + ' for your clients'
       : 'Guides, links, checklists, files and videos for your clients',
     `${vault.length > 6 ? `<input class="inp lb-q" id="libQ" type="search" placeholder="Search guides and files" autocomplete="off" data-on="libQ" value="${esc(LIB.q)}" aria-label="Search guides and files">` : ''}<button class="btn sm ember" data-act="libNew">${ic('plus')} New</button>`,
-  )}
+  )}${ptOn() && !q ? ptAskHtml('guide') : ''}
     ${kinds.length > 2 ? `<div class="chips lbx-chips" id="libF">${kinds.map(([k, l]) => `<button class="chip-b" data-act="libF" data-k="${k}" aria-pressed="${LIB.f === k}">${l}</button>`).join('')}</div>` : ''}
     <div id="libList">${
       folders.length

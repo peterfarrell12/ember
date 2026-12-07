@@ -23,7 +23,9 @@ const cdUnread = () =>
 function coSidebar() {
   const here = lbIsTab(S.tab)
       ? 'library'
-      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'hbs', 'settings', 'forms'].includes(S.tab)
+      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(
+            S.tab,
+          )
         ? S.tab
         : 'home',
     item = (tab, icon, label, n, hot) =>
@@ -43,17 +45,15 @@ function coSidebar() {
     ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
+    ${item('biz', 'flag', 'Business', bzWaiting(), true)}
     ${
       coachingOn()
         ? `<div class="sb-g">Reach your clients</div>
-    ${item('groups', 'users', 'Groups')}
+    ${item('groups', 'users', 'Group chats')}
+    ${item('journeys', 'flag', 'Journeys')}
     ${item('casts', 'send', 'Broadcasts')}
-    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
-    <div class="sb-g">Your business</div>
-    ${tool('cgPage', 'flag', 'Your page')}
-    ${tool('coLeads', 'users', 'Leads')}`
-        : `<div class="sb-g">Your business</div>
-    ${tool('coLeads', 'users', 'Leads')}`
+    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}`
+        : ''
     }
     ${item('settings', 'sliders', 'Settings')}`,
   );
@@ -634,6 +634,7 @@ A.cdColFlip = ({ k }, el) => {
 
 /* ---------- check-ins ---------- */
 function coInboxDesk() {
+  if (ckrOn()) return coInboxQueue(); // with an account, the queue (08vr-ckreview.js)
   const card = cgInboxCard();
   return `${cdHead('Check-ins', 'Answers waiting for you, and check-ins that are late')}
   <div class="dash" data-tour="ck.page"><div class="stack">${card || `<section class="card"><h2>Check-ins</h2><p class="empty">Nothing waiting for an answer, and nobody is late.</p></section>`}</div>
@@ -655,15 +656,19 @@ function coDeskView() {
             ? `<div class="pg-lib">${libCastsPage()}</div>`
             : S.tab === 'groups'
               ? `<div class="pg-lib pg-gr">${grPage()}</div>`
-              : S.tab === 'hbs'
-                ? `<div class="pg-lib pg-hb">${coHabitsPage()}</div>`
-                : S.tab === 'settings'
-                  ? `<div class="pg-set">${coSettings()}</div>`
-                  : S.tab === 'forms'
-                    ? fmPage()
-                    : S.tab === 'feed'
-                      ? `<div class="pg-feed">${coFeed()}</div>`
-                      : guided()
-                        ? dhDesk()
-                        : coDashboard();
+              : S.tab === 'journeys'
+                ? `<div class="pg-lib pg-jr">${jrPage()}</div>`
+                : S.tab === 'hbs'
+                  ? `<div class="pg-lib pg-hb">${coHabitsPage()}</div>`
+                  : S.tab === 'settings'
+                    ? `<div class="pg-set">${coSettings()}</div>`
+                    : S.tab === 'forms'
+                      ? fmPage()
+                      : S.tab === 'biz'
+                        ? bzPage()
+                        : S.tab === 'feed'
+                          ? `<div class="pg-feed">${coFeed()}</div>`
+                          : guided()
+                            ? dhDesk()
+                            : coDashboard();
 }
