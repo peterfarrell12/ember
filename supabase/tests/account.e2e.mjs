@@ -647,7 +647,9 @@ try {
       await until('the connection saved', async () => ((await profile()).sv || {}).on === true);
       assert.deepEqual((await profile()).sv, { on: true });
       const all = JSON.stringify(await rows());
-      assert.ok(!/Zebra Loop|Evening Run|9001|9002/.test(all), 'no Strava activity is stored on the server');
+      // the ids as values ("9001"), not four digits anywhere: those turn up by chance inside timestamps
+      const leak = all.match(/Zebra Loop|Evening Run|strava\.com\/activities|"900[12]"|(?<![\d.])900[12](?![\d.])/);
+      assert.ok(!leak, 'no Strava activity is stored on the server' + (leak ? ': found ' + all.slice(Math.max(0, leak.index - 60), leak.index + 60) : ''));
       const now = (await profile()).hist[todayKey] || {};
       assert.deepEqual([now.ex, now.xm], [before.ex, before.xm], 'and the day`s exercise figures have not moved');
       // yesterday already holds that run from WHOOP, so Strava's copy of it is not listed again
