@@ -14428,15 +14428,6 @@ body.cs-on {
     flex: 1;
   }
 }
-/* the examples under the box are long sentences: they wrap rather than run off a phone */
-.ht-ask .pt-hints .chip-b {
-  height: auto;
-  min-height: 34px;
-  padding: 6px 11px;
-  white-space: normal;
-  text-align: left;
-  max-width: 100%;
-}
 .hl-n {
   display: grid;
   justify-items: end;

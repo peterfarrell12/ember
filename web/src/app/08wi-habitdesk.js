@@ -1624,7 +1624,7 @@ function htPanel() {
               : ''
         }${canUndo ? `<button class="link" data-act="htUndo">Undo</button>` : ''}${last.err && last.again ? `<button class="link" data-act="htAgain">Try again</button>` : ''}</div>`
       : ''
-  }<div class="pt-box"><textarea class="inp" id="htMoreT" rows="1" placeholder="Ask for a change, like 8 weeks" data-on="htMoreIn" aria-label="Ask Ember AI for a change" autocomplete="off" maxlength="${HT_ASK_MAX}"${T.busy ? ' disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#htMoreT')}<button class="icon-btn solid pt-go" data-act="htMore" aria-label="Ask Ember AI"${T.busy ? ' disabled' : ''}>${ic('send')}</button></div>${T.busy ? '<p class="small muted"><span class="spinner sm"></span> Ember AI is changing it</p>' : ''}<p class="tiny muted">Ember AI is told your words and the names of your tags, never anything about a client. Tap a habit to change it by hand.</p></div>`;
+  }<div class="pt-box"><textarea class="inp" id="htMoreT" rows="1" placeholder="Ask for a change" data-on="htMoreIn" aria-label="Ask Ember AI for a change" autocomplete="off" maxlength="${HT_ASK_MAX}"${T.busy ? ' disabled' : ''}>${esc(T.t)}</textarea>${ptMic('#htMoreT')}<button class="icon-btn solid pt-go" data-act="htMore" aria-label="Ask Ember AI"${T.busy ? ' disabled' : ''}>${ic('send')}</button></div>${T.busy ? '<p class="small muted"><span class="spinner sm"></span> Ember AI is changing it</p>' : ''}<p class="tiny muted">Ember AI is told your words and the names of your tags, never anything about a client. Tap a habit to change it by hand.</p></div>`;
 }
 I.htMoreIn = el => HM && HM.ai && (HM.ai.t = el.value);
 async function htMoreSay(text) {
@@ -1675,7 +1675,7 @@ A.htUndo = () => {
 function htFoot() {
   const n = hbManyWho().length,
     kept = HF.list.length && HF.list.every(h => h.lib && hlGet(h.lib));
-  return `<div class="row" style="gap:10px;width:100%"><button class="btn ghost" data-act="htKeep" style="flex:1"${kept ? ' disabled' : ''}>${kept ? 'In your habits' : 'Save to your habits'}</button><button class="btn" data-act="hbSave" id="htAssign" style="flex:1"${n ? '' : ' disabled'}>${n ? 'Assign to ' + n + (n === 1 ? ' client' : ' clients') : 'Assign'}</button></div>`;
+  return `<div class="row" style="gap:10px;width:100%"><button class="btn ghost" data-act="htKeep" style="flex:1"${kept ? ' disabled' : ''}>${kept ? 'In your habits' : 'Save to your habits'}</button><button class="btn" data-act="hbSave" id="htAssign" style="flex:1" aria-label="Assign to ${n} client${n === 1 ? '' : 's'}"${n ? '' : ' disabled'}>${n ? 'Assign to ' + n : 'Assign'}</button></div>`;
 }
 A.htKeep = () => {
   if (!HF || !HF.list.length) return;

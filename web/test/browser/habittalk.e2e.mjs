@@ -173,7 +173,7 @@ try {
     const ticked = await pg.$$eval('#hmWho .chk[aria-pressed="true"] .grow', b => b.map(x => x.textContent.trim()));
     assert.equal(ticked.length, 4);
     assert.ok(ticked.every(n => /Aoife|Niamh|Sinead|Ciara/.test(n)));
-    assert.match(await text(pg, '#htAssign'), /Assign to 4 clients/);
+    assert.equal(await pg.getAttribute('#htAssign', 'aria-label'), 'Assign to 4 clients');
     assert.ok(await fits(pg));
     await shot(pg, 'habits-draft-1440');
   });
