@@ -61,6 +61,7 @@ const who = {
 const br = await browser();
 const steps = [];
 const results = [];
+let onScreen = [];
 const step = async (name, run) => {
   try {
     await run();
@@ -73,6 +74,17 @@ const step = async (name, run) => {
       .join(' | ');
     steps.push({ ok: false, name, error: msg });
     console.log('FAIL', name, '\n     ', msg);
+    // what each person had on the screen, since the pictures are only in the download
+    for (const pg of onScreen) {
+      const seen = await pg
+        .evaluate(() => {
+          const open = [...document.querySelectorAll('.sheet')].map(x => (x.id || x.className).slice(0, 40));
+          const t = (document.querySelector('.sheet:last-of-type') || document.body).innerText;
+          return 'sheets: [' + open.join(', ') + '] text: ' + t.replace(/\s+/g, ' ').slice(0, 240);
+        })
+        .catch(e => 'unreadable: ' + e.message);
+      console.log('      ', pg.qaWho || '?', seen);
+    }
   }
 };
 const until = async (what, test, ms = 20000) => {
@@ -182,12 +194,17 @@ try {
 
   const a = await signIn(who.coach, { width: 1440, height: 900, theme: 'light' });
   const b = await signIn(who.client, { width: 390, height: 844, theme: 'light' });
+  a.qaWho = 'coach:';
+  b.qaWho = 'client:';
+  onScreen = [a, b];
   let code = '';
 
   await step('the coach opens the coach view and makes an invitation', async () => {
     await coachView(a);
-    await a.waitForSelector('[data-act="cgInvite"]', { timeout: 15000 });
-    await tap(a, '[data-act="cgInvite"]');
+    // the dashboard has no Invite button of its own (Add a client leads to it), so the sheet is opened by its action
+    await act(a, 'cgInvite');
+    await a.waitForSelector('#ciName', { timeout: 15000 });
+    if (await a.locator('#ciMe').isHidden()) await act(a, 'cgInviteName');
     await a.fill('#ciMe', 'QA Coach');
     await a.fill('#ciName', 'QA Client');
     await a.click('#ciGo');
@@ -198,7 +215,9 @@ try {
   });
 
   await step('the client logs a food, opens the invitation, shares every area and accepts', async () => {
-    await b.click('.fab');
+    await fresh(b, false);
+    await act(b, 'add');
+    await b.waitForSelector('#q', { timeout: 15000 });
     await b.fill('#q', 'banana');
     await b.click('#addList .res >> nth=0');
     await b.click('#fdGo');
@@ -275,7 +294,7 @@ try {
       name: 'A real conversation',
       go: async pg => (await act(pg, 'tab', { tab: 'msgs' }), act(pg, 'chat', { id: clientId })),
     },
-    { id: 'invite', area: 'Clients', name: 'Invite a client', go: async pg => tap(pg, '[data-act="cgInvite"]') },
+    { id: 'invite', area: 'Clients', name: 'Invite a client', go: async pg => act(pg, 'cgInvite') },
   ];
   const clientScreens = [
     {
