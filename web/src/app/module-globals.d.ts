@@ -55,6 +55,7 @@ import * as m52 from './density.js';
 import * as m53 from './cycle.js';
 import * as m54 from './cyclehealth.js';
 import * as m55 from './shortcuts.js';
+import * as m56 from './formlink.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -685,4 +686,19 @@ declare global {
   const SHORTCUTS: typeof m55.SHORTCUTS;
   const shortcutRef: typeof m55.shortcutRef;
   const allShortcutGroups: typeof m55.allShortcutGroups;
+  const LINK_KIT: typeof m56.LINK_KIT;
+  const LINK_LVL: typeof m56.LINK_LVL;
+  const LINK_LIMITS: typeof m56.LINK_LIMITS;
+  const LINK_NONE: typeof m56.LINK_NONE;
+  const FORM_LINKS: typeof m56.FORM_LINKS;
+  const linkValue: typeof m56.linkValue;
+  const linkAge: typeof m56.linkAge;
+  const linkWords: typeof m56.linkWords;
+  const consultLinks: typeof m56.consultLinks;
+  const linkChanges: typeof m56.linkChanges;
+  const linkNote: typeof m56.linkNote;
+  const linkQuestion: typeof m56.linkQuestion;
+  const FORM_BANK: typeof m56.FORM_BANK;
+  const bankQuestion: typeof m56.bankQuestion;
+  const stepForm: typeof m56.stepForm;
 }

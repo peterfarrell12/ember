@@ -218,6 +218,7 @@ A.chSetUp = (_, el) => {
       linked && it('coEv', 'clock', 'Call or event'),
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
+      fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
       own && it('coCheckin', 'edit', 'Add a check-in'),

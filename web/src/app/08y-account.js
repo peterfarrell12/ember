@@ -516,6 +516,7 @@ A.signOut = async () => {
   // the copy of the diary kept for opening offline does not stay on a device after its owner signs out
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
+  LS.keys('ember:fmDraft:').forEach(k => LS.del(k)); // nor a form kept part-way
   try {
     await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
