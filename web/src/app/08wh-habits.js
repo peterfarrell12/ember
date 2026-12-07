@@ -1222,7 +1222,7 @@ function hbDraw() {
       ? `<div class="list">${HF.list
           .map(
             h =>
-              `<div class="res"><button class="grow" data-act="hbEdit" data-id="${esc(h.id)}" style="text-align:left"><span class="n">${esc(h.n)}</span><span class="s">${esc(hbSub(h))}</span></button>${coach && h.from <= today() && !isOver(h, today()) ? `<button class="link" data-act="hbHold" data-id="${esc(h.id)}">${onHold(h, today()) ? 'Resume' : 'Hold'}</button>` : ''}<button class="link" data-act="hbDel" data-id="${esc(h.id)}">Remove</button></div>`,
+              `<div class="res"><button class="grow" data-act="hbEdit" data-id="${esc(h.id)}" style="text-align:left"><span class="n">${esc(h.n)}</span><span class="s">${esc(hbSub(h))}</span></button>${coach && !many && h.from <= today() && !isOver(h, today()) ? `<button class="link" data-act="hbHold" data-id="${esc(h.id)}">${onHold(h, today()) ? 'Resume' : 'Hold'}</button>` : ''}<button class="link" data-act="hbDel" data-id="${esc(h.id)}">Remove</button></div>`,
           )
           .join('')}</div>`
       : `<p class="small muted">${many ? 'Add the habit once, then choose who gets it.' : coach ? 'Small things to practise on the days you choose. They show first on their To do today list, and each day in a row counts towards a run they see.' : 'Small things to tick off on the days you choose, shown on To do today.'}</p>`
@@ -1243,8 +1243,17 @@ function hbDraw() {
         `<button class="res" data-act="hbNew" data-at="${h.at}" data-n="${esc(h.n)}" style="text-align:left"><span class="grow"><span class="n">${esc(h.n)}</span><span class="s">${esc([h.auto || habitKind(h.n).auto ? 'Ticks itself' : h.k === 'amt' ? 'An amount' : h.k === 'wk' ? 'Times a week' : h.k === 'avoid' ? 'To keep away from' : h.k === 'num' ? 'A number each day' : h.k === 'rate' ? 'A rating out of 5' : '', h.why].filter(Boolean).join(' · '))}</span></span>${ic('plus')}</button>`,
     )
     .join('')}</div></div>`;
-  if (many && HF.list.length) b.insertAdjacentHTML('afterbegin', hbManyPick());
-  f.innerHTML = `<button class="btn" data-act="hbSave">${many ? 'Send' : coach ? 'Save and send' : 'Save'}</button>`;
+  // a draft from Ember AI (08wi-habitdesk.js): what it did and a line to change it, the habits it drafted, then
+  // who they matched, and Assign at the foot
+  const ai = many && HM && HM.ai,
+    drafted = ai && b.querySelector(':scope > .list');
+  if (many && HF.list.length)
+    if (drafted) drafted.insertAdjacentHTML('afterend', hbManyPick());
+    else b.insertAdjacentHTML('afterbegin', hbManyPick());
+  if (ai) b.insertAdjacentHTML('afterbegin', htPanel());
+  f.innerHTML = ai
+    ? htFoot()
+    : `<button class="btn" data-act="hbSave">${many ? 'Send' : coach ? 'Save and send' : 'Save'}</button>`;
 }
 function hbFormDraw() {
   const h = HF.ed,

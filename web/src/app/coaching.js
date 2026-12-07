@@ -38,7 +38,7 @@ const EVENT_AREA = { dumbbell: 'training', trophy: 'training', pulse: 'training'
 const HIST_BY_AREA = {
   food: ['k', 'p', 'c', 'f', 'n', 'w', 'm3', 'cf', 'd', 'zn', 'im'],
   training: ['ex', 'xm', 'ts'],
-  recovery: ['rd', 'sl', 'hv', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph', 'ty'],
+  recovery: ['rd', 'sl', 'hv', 'hm', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph', 'ty'],
 };
 /**
  * What a message is about, cut to a small label: the kind of thing, its day, its id and its name. Nothing

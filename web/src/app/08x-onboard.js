@@ -200,7 +200,7 @@ function obFirstUse(d) {
       rewards: ['1 streak freeze to begin with'],
     });
   OB.askRem = canRemind() && !remState().log.on;
-  OB.askHk = hkHere() && !hkOn() && !P.hkNo; // an iPhone, and Apple Health neither connected nor already declined
+  OB.askHk = hkHere() && !hkOn() && !P.hkNo; // a phone, and its health store neither connected nor already declined
   obStep('first_log', { first: food ? 'food' : 'training' });
   if (!OB.askRem) obStep('reminder', { rem: 'na' });
 }
@@ -298,7 +298,7 @@ A.obRemNo = () => {
   obStep('reminder', { rem: 'off' });
 };
 
-/* ---------- Apple Health, offered once the first thing is logged (the iPhone app only) ----------
+/* ---------- Apple Health or Health Connect, offered once the first thing is logged (the phone apps only) ----------
    Asked after the first log and not before it: by then the person has seen what Ember does with a day.
    It is one tap and the phone's own sheet, and the person never leaves the app, which is why it is the only
    connection offered here; WHOOP and Strava mean signing in on another site, so they stay under You.
@@ -306,30 +306,32 @@ A.obRemNo = () => {
    at the other connections, is the end of the offer: the card on Today (05g-health.js) is not shown as well. */
 function obHealth() {
   openSheet(
-    `${sh('Fill in your day from Apple Health')}<div class="sheet-b stack"><p>Steps, workouts, weigh-ins and sleep from your phone, watch or ring come into Ember without typing. A Garmin, WHOOP or Oura that writes to Apple Health comes in the same way.</p>
-    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to Apple Health: calories, water and weigh-ins</span></button>
-    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under You, ${whHere() ? 'Connections and imports' : 'Apple Health and imports'}.</p>
+    `${sh('Fill in your day from ' + hkName())}<div class="sheet-b stack"><p>Steps, workouts, weigh-ins and sleep from your phone, watch or ring come into Ember without typing. ${hkAndroid() ? 'A Garmin, WHOOP, Samsung, Pixel Watch or Oura that writes to Health Connect comes in the same way.' : 'A Garmin, WHOOP or Oura that writes to Apple Health comes in the same way.'}</p>
+    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to ${hkName()}: calories, water and weigh-ins</span></button>
+    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under You, ${whHere() ? 'Connections and imports' : hkName() + ' and imports'}.</p>
     <button class="link" data-act="obHkMore" style="align-self:flex-start">Other devices and apps</button><div id="obHkOut"></div></div>
-    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect Apple Health</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
+    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect ${hkName()}</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
   );
 }
 A.obHkGo = async () => {
   const go = $('#obHkGo'),
     write = $('#obHkW').getAttribute('aria-pressed') === 'true';
-  const say = text => {
+  const say = (text, more = '') => {
     const o = $('#obHkOut');
-    if (o) o.innerHTML = `<div class="banner">${ic('label')}<span>${esc(text)}</span></div>`;
+    if (o) o.innerHTML = `<div class="banner">${ic('label')}<span>${esc(text)}${more}</span></div>`;
     if (go) go.disabled = false;
   };
   go.disabled = true;
   try {
-    if (!(await hkTurnOn(write))) return say(HK_NOT_HERE);
+    const on = await hkTurnOn(write);
+    if (on === 'install') return say(HK_INSTALL, HK_INSTALL_GO);
+    if (!on) return say(hkNotHere());
   } catch (e) {
-    return say(HK_REFUSED);
+    return say(hkRefused());
   }
   closeSheet();
   obNote({ hk: 'on' });
-  toast('Apple Health connected.', 'good');
+  toast(hkName() + ' connected.', 'good');
   try {
     await hkSync();
     await hkSaveDays();

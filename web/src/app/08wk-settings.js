@@ -35,7 +35,15 @@ function meSetSecs() {
       i: 'link',
       g: 'Your app',
       line: syncAt ? 'Synced ' + niceDate(syncAt.slice(0, 10)).toLowerCase() : 'Devices and files',
-      find: ['Apple Health', 'WHOOP', 'Strava', 'Garmin', 'Import a file', 'Bring your diary from another app'],
+      find: [
+        'Apple Health',
+        'Health Connect',
+        'WHOOP',
+        'Strava',
+        'Garmin',
+        'Import a file',
+        'Bring your diary from another app',
+      ],
       body: meSetConn,
     },
     {
@@ -177,7 +185,7 @@ function meSetConn() {
       'Devices',
       [
         hkHere() &&
-          stLink('openConnections', 'Apple Health', 'Steps, workouts, weight and sleep', st(hkOn(), P.hk && P.hk.at)),
+          stLink('openConnections', hkName(), 'Steps, workouts, weight and sleep', st(hkOn(), P.hk && P.hk.at)),
         whHere() && stLink('openConnections', 'WHOOP', 'Recovery, sleep and workouts', st(whOn(), P.wh && P.wh.at)),
         svHere() &&
           stLink(
@@ -189,7 +197,7 @@ function meSetConn() {
         stLink(
           'openConnections',
           'Garmin',
-          hkHere() ? 'Through Apple Health, or a file' : 'From a file you export',
+          hkHere() ? 'Through ' + hkName() + ', or a file' : 'From a file you export',
           '',
         ),
         AI.mcp &&
