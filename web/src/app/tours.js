@@ -449,7 +449,6 @@ export const TOUR_LEFT_OUT = {
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
     'nav.coLeads': 'Leads come from a real public page; Sample clients bring none to show',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
-    'nav.payHome': "Payments: no step of the tour names a price or a plan (owner's rule)",
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.dhArrange':
       'The phone copy of Arrange this page, which the Your desk chapter lights on the desk (dash.arrange)',

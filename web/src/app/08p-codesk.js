@@ -32,8 +32,9 @@ function coSidebar() {
       `<button class="sb-i" data-act="${act}"${name ? ` data-tour="${name}"` : ''}>${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
-  return `${modeSideHtml()}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
-    <div class="sb-g">Workspace</div>
+  return sbFrame(
+    `<button class="btn ember sb-main sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`,
+    `<div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
@@ -50,17 +51,19 @@ function coSidebar() {
     ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
-    ${tool('coSlots', 'clock', 'Times for calls')}
-    ${tool('coLeads', 'users', 'Leads')}
-    ${tool('coExport', 'book', 'Export your work')}
-    ${PAY.srv && PAY.srv.set_up ? tool('payHome', 'card', 'Payments') : ''}`
+    ${tool('coLeads', 'users', 'Leads')}`
         : `<div class="sb-g">Your business</div>
-    ${tool('coLeads', 'users', 'Leads')}
-    ${tool('coExport', 'book', 'Export your work')}`
+    ${tool('coLeads', 'users', 'Leads')}`
     }
-    ${item('settings', 'sliders', 'Settings')}
-    <div class="sb-sp"></div>
-    <button class="btn ember sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`;
+    ${item('settings', 'sliders', 'Settings')}`,
+  );
+}
+/* Both side bars, the coach's and a person's own (08w-mine.js), have one frame, so swapping one for the other
+   moves nothing: the switch, the main button and the search stay pinned at the top, and on a short screen the
+   list scrolls between them. Times for calls, Export your work and Payments are rows in Settings (Messages and
+   calls, Clients and data, Plan and payments), and on a phone Home shortcuts. */
+function sbFrame(main, list) {
+  return `<div class="sb-top">${modeSideHtml()}${main}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button></div><div class="sb-list">${list}</div>`;
 }
 const cdHead = (title, sub, right = '') =>
   `<div class="pg-h"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="pg-a">${right}</div></div>`;
