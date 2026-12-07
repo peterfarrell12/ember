@@ -778,6 +778,20 @@ async function pushAssign(uid, part, val) {
     return false;
   }
 }
+/* A rehab plan as a client is sent it: the coach's own exercises carry their names (and cue, link, video), as a
+   programme's do (progForClient), and a plan copied from Ember's keeps its warning signs (flags). */
+function rehabForClient(plan) {
+  const p = progForClient({
+    n: plan.n,
+    days: plan.phases.map(ph => ({ n: ph.n, focus: ph.goal || '', items: ph.items })),
+  });
+  return {
+    n: plan.n,
+    intro: plan.intro || '',
+    ...(plan.flags ? { flags: plan.flags } : {}),
+    phases: p.days.map((d, i) => ({ n: d.n, goal: plan.phases[i].goal || '', items: d.items })),
+  };
+}
 /* Assign a program or rehab plan to one client, whatever kind of client they are. */
 async function assignItem(cid, what, id, start) {
   const c = getClient(cid);
@@ -809,9 +823,7 @@ async function assignItem(cid, what, id, start) {
       !(await pushAssign(
         c.uid,
         what,
-        prog
-          ? { p: progForClient(prog), ...(on ? { on } : {}) }
-          : { plan: clone({ n: plan.n, intro: plan.intro || '', phases: plan.phases }) },
+        prog ? { p: progForClient(prog), ...(on ? { on } : {}) } : { plan: rehabForClient(plan) },
       ))
     )
       return;
