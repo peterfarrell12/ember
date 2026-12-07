@@ -483,7 +483,8 @@ function msgTitle() {
     t = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + 'Ember';
   if (document.title !== t) document.title = t;
 }
-const notifyCan = () => guided() && coachingOn() && !isNative() && typeof Notification === 'function';
+// with push on for this device (08vn-push.js) the server's notification says it already, so this one stands down
+const notifyCan = () => guided() && coachingOn() && !isNative() && typeof Notification === 'function' && !pushHereOn();
 const notifyOn = () => notifyCan() && !!LS.get('ember:notify') && Notification.permission === 'granted';
 A.chNotify = async (_, el) => {
   if (!notifyCan()) return;

@@ -49,6 +49,7 @@ jobs:
           npm run test:nav
           npm run test:switch
           npm run test:library
+          npm run test:notify
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -94,6 +95,9 @@ jobs:
       - name: An emailed invitation (who may claim a send, and how often)
         working-directory: supabase
         run: npm run test:invite
+      - name: Push notifications (devices, settings, quiet hours, what each happening queues, nothing twice)
+        working-directory: supabase
+        run: npm run test:push
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs
