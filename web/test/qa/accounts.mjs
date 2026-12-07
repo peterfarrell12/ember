@@ -145,10 +145,42 @@ async function signIn(p, { width, height, theme }) {
     if (m.type() === 'error' && !/favicon|functions\/v1|503/.test(m.text())) pg.qaErrors.push(m.text());
   });
   pg.on('dialog', d => d.dismiss().catch(() => {}));
+  // every document the app writes, with what the server answered: the first run must reach the server
+  const tag = '      [' + p.email.split('-')[1] + ']';
+  pg.on('response', r => {
+    const q = r.request();
+    if (!/\/rest\/v1\/user_docs/.test(q.url()) || !/POST|PATCH|DELETE/.test(q.method())) return;
+    let what = '';
+    try {
+      const b = JSON.parse(q.postData() || '{}');
+      what = []
+        .concat(b)
+        .map(x => x.kind + '/' + x.id)
+        .join(',');
+    } catch (e) {}
+    console.log(tag, q.method(), what, r.status());
+  });
+  pg.on('requestfailed', q => {
+    if (/\/rest\/v1\//.test(q.url()))
+      console.log(tag, 'request failed', q.method(), q.url().split('?')[0], q.failure()?.errorText);
+  });
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: p.email, options: { redirectTo: APP } });
   if (link.error) throw link.error;
   await pg.goto(link.data.properties.action_link);
   await pg.waitForSelector('#hcGo, nav.tabs .tab, .sb-i', { timeout: 30000 });
+  console.log(
+    tag,
+    'signed in; the app saves to',
+    await pg
+      .evaluate(() => {
+        try {
+          return Store.mode + (Store.durable ? ', durable' : '');
+        } catch (e) {
+          return 'unknown';
+        }
+      })
+      .catch(() => '?'),
+  );
   await firstRun(pg);
   await celebrations(pg);
   await closeSheets(pg);
