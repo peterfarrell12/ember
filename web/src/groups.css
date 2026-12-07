@@ -53,6 +53,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 36px;
   max-width: 220px;
   cursor: pointer;
 }
