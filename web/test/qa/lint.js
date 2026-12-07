@@ -105,6 +105,13 @@
       el.scrollHeight > el.clientHeight + 2 && /hidden|clip/.test(s.overflowY) && !/-webkit-box/.test(s.display);
     if (clipX || clipY) add('text-clipped', 'P2', 'Text is cut off inside its box (no ellipsis)', el);
   }
+  /* a table wider than the box it scrolls in, without the shared wrapper (.tscroll) that shows there is more */
+  for (const t of shown.filter(e => e.tagName === 'TABLE')) {
+    const box = t.parentElement;
+    if (!box || box.closest('.tscroll, .ctab-w')) continue;
+    if (t.scrollWidth > box.clientWidth + 2)
+      add('table-cut', 'P1', 'A table is wider than its card and nothing shows it scrolls (use .tscroll)', t);
+  }
   /* text spilling out of a fixed-size button or pill */
   for (const el of shown.filter(e => e.matches('button, .pill, .chip, .btn, [data-act]'))) {
     const s = getComputedStyle(el);

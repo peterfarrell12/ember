@@ -500,7 +500,7 @@ function rvOpen(id) {
       ? `<span class="rv-nav"><span class="small muted">${at + 1} of ${q.length} to answer</span><button class="icon-btn solid" data-act="rvGo" data-n="-1" aria-label="The one before" ${at ? '' : 'disabled'}>${ic('chev-l')}</button><button class="icon-btn solid" data-act="rvGo" data-n="1" aria-label="The next one" ${at < q.length - 1 ? '' : 'disabled'}>${ic('chev-r')}</button></span>`
       : '';
   const box = openSheet(
-    `<div class="sheet-h"><h3>${esc(first + ': ' + ckLabel(k))}</h3>${nav}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    `<div class="sheet-h rv-hd"><h3>${esc(first + ': ' + ckLabel(k))}</h3>${nav}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
     <div class="sheet-b rv"><div class="rv-a" data-tour="ck.answers"><div class="rv-h">Their answers</div>${cyCkLine(c, k)}${(n => (k.kind === 'screen' && n ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>Answered yes to ${n} question${n === 1 ? '' : 's'}. Talk ${n === 1 ? 'it' : 'these'} through before training starts, and ask for a GP's go-ahead where it is called for. This is general guidance, not a medical assessment.</span></div>` : ''))(k.answers.filter(a => a.a === 'Yes').length)}${rvAnswers(k, list)}</div>
     ${k.kind === 'checkin' ? `<div class="rv-w" id="rvW" data-tour="ck.week">${rvWeekBox(c, k)}</div>` : ''}
     <div class="rv-r"><div class="rv-h">Your reply</div><div id="ckSum"></div>
