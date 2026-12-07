@@ -718,7 +718,7 @@ A.cxDel = () => {
 function trTop(c, D) {
   const first = esc(D.first);
   return `<section class="card stack" id="trBuild"><h2>Build a programme for ${first}</h2><p class="small muted">${Object.keys(tpOf(c)).length ? esc(tpWords(tpOf(c))) : 'Tap the body parts for each day, or describe it. Fill in the training profile and it starts from that.'}</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="pbClient" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="coPick" data-what="prog" style="width:auto">${ic('book')} From your library</button><button class="btn sm ghost" data-act="exLibrary" style="width:auto">${ic('search')} Exercises</button></div></section>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${ptOn() ? `<button class="btn sm ember" data-act="ptClient" style="width:auto">${ic('spark')} With Ember AI</button>` : ''}<button class="btn sm ${ptOn() ? 'ghost' : 'ember'}" data-act="pbClient" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="coPick" data-what="prog" style="width:auto">${ic('book')} From your library</button><button class="btn sm ghost" data-act="exLibrary" style="width:auto">${ic('search')} Exercises</button></div></section>
     ${tpCard(c)}`;
 }
 

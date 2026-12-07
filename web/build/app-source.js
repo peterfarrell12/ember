@@ -39,6 +39,7 @@ export const MODULES = [
   'pay.js',
   'plans.js',
   'formdraft.js',
+  'progtalk.js',
   'usage.js',
   'bell.js',
   'migrate.js',

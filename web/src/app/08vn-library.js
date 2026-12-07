@@ -113,7 +113,9 @@ function lbTraining() {
       k === 'ex'
         ? ''
         : `<input class="inp lb-q" id="lbTq" type="search" placeholder="Search ${k === 'wos' ? 'workouts' : k === 'rehab' ? 'rehab plans' : 'programmes'}" value="${esc(LB.q)}" data-on="lbTq" autocomplete="off" aria-label="Search">`;
-  return `${lbHead(LB_TITLE[k], sub, find + make)}<div id="lbBody">${body}</div>`;
+  // with an account the shelf opens with the box to describe one to Ember AI (08vt-progtalk.js)
+  const ask = ptOn() && !LB.q && (k === 'progs' || k === 'wos') ? ptAskHtml(k === 'wos' ? 'wo' : 'prog') : '';
+  return `${lbHead(LB_TITLE[k], sub, find + (ask ? '' : make))}${ask}<div id="lbBody">${body}</div>`;
 }
 I.lbTq = el => {
   LB.q = el.value;
@@ -480,7 +482,7 @@ function lbBuilder() {
     p = ed.p,
     wo = ed.kind === 'wo',
     tags = new Set(PROG_GOALS.concat(libTags(lbProgs())));
-  const head = `<div class="lb-bh"><button class="link" data-act="lbEdCancel">${ic('chev-l')} ${p.id ? 'Back without saving' : 'Cancel'}</button><div class="row" style="gap:8px"><span class="tiny muted">${wo ? '' : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Save ${wo ? 'workout' : 'programme'}</button></div></div>`;
+  const head = `<div class="lb-bh"><button class="link" data-act="lbEdCancel">${ic('chev-l')} ${p.id ? 'Back without saving' : 'Cancel'}</button><div class="row" style="gap:8px">${coDesk() ? ptPill() : ''}<span class="tiny muted">${wo ? '' : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Save ${wo ? 'workout' : 'programme'}</button></div></div>`;
   const meta = `<div class="lb-meta"><input class="inp lb-name" value="${esc(p.n)}" placeholder="${wo ? 'Name the workout' : 'Name the programme'}" data-on="lbEdName" aria-label="Name" autocomplete="off" maxlength="80">
     <input class="inp" value="${esc(p.about || '')}" placeholder="What it is for, in a line (optional)" data-on="lbEdAbout" aria-label="What it is for" autocomplete="off" maxlength="200">
     ${wo ? '' : `<div class="row lb-mrow"><label class="f lb-weeksin">Weeks<input class="inp" inputmode="numeric" value="${p.weeks || ''}" placeholder="Ongoing" data-on="lbEdWeeks" aria-label="How many weeks"></label><div class="chips lb-tags">${[...tags].map(t => `<button class="chip-b" data-act="lbEdTag" data-t="${esc(t)}" aria-pressed="${(p.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>`}</div>`;
@@ -493,9 +495,12 @@ function lbBuilder() {
       <div class="lb-rows">${d.items.length ? `<div class="lb-row lb-rh" aria-hidden="true"><span></span><span>Exercise</span><span>Sets</span><span>Reps</span><span class="lb-rest">Rest, s</span><span></span></div>` : ''}${
         d.items
           .map(
-            (it, j) => `<div class="lb-row ${inGroup(j) ? 'ss' : ''}" draggable="true" data-lbd="${i}:${j}">
+            (
+              it,
+              j,
+            ) => `<div class="lb-row ${inGroup(j) ? 'ss' : ''} ${ptMarked(it) ? 'pt-chg' : ''}" draggable="true" data-lbd="${i}:${j}">
           <span class="lb-grip" aria-hidden="true"></span>
-          <button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Tempo, effort, load, swaps, note">${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span></button>
+          <button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Tempo, effort, load, swaps, note">${ptMarked(it) ? `<span class="pt-nmw"><span class="pt-nml">${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span></span><span class="pt-chgw">Changed</span></span>` : `${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span>`}</button>
           <label class="lb-in"><input class="inp" inputmode="numeric" value="${it.sets}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="sets" aria-label="Sets of ${esc(exn(it))}"></label>
           <label class="lb-in"><input class="inp" value="${esc(it.reps)}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="reps" aria-label="Reps of ${esc(exn(it))}"></label>
           <label class="lb-in lb-rest"><input class="inp" inputmode="numeric" value="${it.rest || 0}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="rest" aria-label="Rest after ${esc(exn(it))}, seconds"></label>
@@ -506,10 +511,13 @@ function lbBuilder() {
       <button class="addline" data-act="lbAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${peBlockLinks(d, i)}</section>`;
     })
     .join('');
-  return `<div id="lbBuild">${head}${meta}
-    <div class="lb-bwrap"><div class="lb-bdays">${days}${wo ? '' : `<button class="card lb-addday" data-act="lbAddDay">${ic('plus')} Add a day</button>`}</div>${lbPanel()}</div>
+  // with an account Ember AI sits beside the days (08vt-progtalk.js): a panel on a computer, a bar at the foot on a phone
+  const talk = ptOn(),
+    desk = coDesk();
+  return `<div id="lbBuild" class="${talk && !desk ? 'pt-phone' : ''}">${head}${!desk && ptPill() ? `<div class="pt-pillrow">${ptPill()}</div>` : ''}${meta}
+    <div class="lb-bwrap ${talk && desk && ptT(ed).side === 'ai' ? 'pt-wide' : ''}"><div class="lb-bdays">${days}${wo ? '' : `<button class="card lb-addday" data-act="lbAddDay">${ic('plus')} Add a day</button>`}</div>${talk && desk ? ptSide() : lbPanel()}</div>
     ${wo ? '' : ruleCard(p)}
-    <p class="tiny muted">${coDesk() ? 'Drag a row to move it, within a day or to another. ' : ''}Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. The link button pairs it with the next as a superset.</p></div>`;
+    <p class="tiny muted">${coDesk() ? 'Drag a row to move it, within a day or to another. ' : ''}Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. The link button pairs it with the next as a superset.</p>${talk && !desk ? ptDock() : ''}</div>`;
 }
 /* the exercise library, beside the days */
 function lbPanel() {

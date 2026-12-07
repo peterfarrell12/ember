@@ -432,11 +432,14 @@ function lbEverything() {
   const q = LBX.q.trim(),
     desk = coDesk(),
     mine = lbMine(),
-    find = `<input class="inp lb-q" id="lbQ" type="search" placeholder="Search everything in your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
+    find = `<input class="inp lb-q" id="lbQ" type="search" placeholder="Search your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
     make = `<button class="btn sm ember" data-act="lbNew" id="lbNewB">${ic('plus')} New</button>`,
-    head = desk
-      ? lbHead('Library', 'Everything you make once and give to many clients', find + make)
-      : `<div class="between lbx-ph"><h2 class="sec-h">Library</h2>${make}</div>${find}`,
+    // with an account the page opens with the box to describe something to Ember AI, which holds the way to New
+    ask = ptOn() && !q ? ptAskHtml() : '',
+    head =
+      (desk
+        ? lbHead('Library', 'Everything you make once and give to many clients', find + (ask ? '' : make))
+        : `<div class="between lbx-ph"><h2 class="sec-h">Library</h2>${ask ? '' : make}</div>${find}`) + ask,
     foot = `${libOn() ? '' : `<p class="tiny muted">Recipes, meal plans, packages and guides are kept with your account and go to clients who have their own. Programmes, workouts and exercises work on this device too.</p>`}${desk || guided() ? '' : lbReach()}${feedbackOn() ? `<button class="link" data-act="feedback" style="align-self:flex-start">Send feedback about the Library</button>` : ''}`;
   if (q)
     return `${head}<div id="lbFound">${lbRowsHtml(lbFind(q), { empty: 'Nothing in your library matches that.' })}</div>${foot}`;
@@ -473,7 +476,9 @@ function lbEverything() {
             id: 'lbAll',
             empty: f === 'on' ? 'Nothing is with a client yet.' : 'Everything you have made is with someone.',
           })
-        : `<section class="card stack lb-empty" id="lbAll"><h2>Make something once, give it to anyone</h2><p class="small muted">A programme, a recipe, a meal plan, a package of lessons, a guide. Everything you make is listed here, with who has it.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="lbNew" style="width:auto">${ic('plus')} New</button><button class="btn sm ghost" data-act="lbxF" data-v="ember" style="width:auto">${ic('book')} Start from Ember's</button></div></section>`
+        : ask
+          ? `<p class="small muted" id="lbAll">Everything you make is listed here, with who has it.</p>`
+          : `<section class="card stack lb-empty" id="lbAll"><h2>Make something once, give it to anyone</h2><p class="small muted">A programme, a recipe, a meal plan, a package of lessons, a guide. Everything you make is listed here, with who has it.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="lbNew" style="width:auto">${ic('plus')} New</button><button class="btn sm ghost" data-act="lbxF" data-v="ember" style="width:auto">${ic('book')} Start from Ember's</button></div></section>`
     }
     ${f === 'ember' ? `<p class="small muted">Ember also has ${libOn() ? `<button class="link" data-act="pkgExamples">example packages</button> and ` : ''}${guided() ? `<button class="link" data-act="lbShelf" data-s="habits">a library of habits</button>` : "a library of habits on each client's page"}.</p>` : ''}${rows.length > 200 ? `<p class="tiny muted">The first 200 are shown. Search, or open a shelf, for the rest.</p>` : ''}${foot}`;
 }
@@ -508,7 +513,7 @@ A.lbNew = ({ s } = {}) => {
       `<button class="res" data-act="lbNewGo" data-a="${act}" ${data}><span class="n">${n}</span>${sub ? `<span class="s">${sub}</span>` : ''}</button>`,
     progs = `${row('lbNewProg', 'A programme, written out', 'Days side by side, exercises dragged in')}
     ${row('pbOpen', 'A programme by body part', 'Days, parts and kit: laid out at once')}
-    ${AI.sample ? row('progAI', 'A programme with Ember AI', 'Goal, days and kit; you change it before anyone sees it') : ''}
+    ${AI.sample && !ptOn() ? row('progAI', 'A programme with Ember AI', 'Goal, days and kit; you change it before anyone sees it') : ''}
     ${guided() ? row('mvProgs', 'A programme from another app', 'A PDF, photos of the pages, or pasted text') : ''}
     ${row('lbKind', "One of Ember's starters", 'Copy it and make it yours', 'data-k="starters"')}`;
   if (s === 'progs')
