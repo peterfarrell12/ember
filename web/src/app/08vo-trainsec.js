@@ -106,7 +106,7 @@ function cvTrainSec(c, D) {
   ].join(
     '',
   )}</div>${sample ? `<p class="tiny muted" style="margin-top:12px">${esc(D.first)} is a sample client: the sessions, sets and lifts here are invented, to show what you will see when a client shares training with you.</p>` : ''}</section>`;
-  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trRehab(c, D)}${trSetup(c, D)}`;
+  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trMovement(c, D)}${trRehab(c, D)}${trSetup(c, D)}`;
 }
 
 /* planned days against sessions, eight weeks */
@@ -114,7 +114,7 @@ function trGrid(g, days) {
   const legend = ['done', 'late', 'missed', 'extra']
     .map(k => `<span><i class="trs-c ${k}"></i>${TR_ST[k]}</span>`)
     .join('');
-  return `<section class="card stack" id="trsGrid"><div class="between"><h2>Planned and done</h2><span class="small muted">${days.length ? days.length + ' days a week' : 'No training days'}</span></div>
+  return `<section class="card stack wide" id="trsGrid"><div class="between"><h2>Planned and done</h2><span class="small muted">${days.length ? days.length + ' days a week' : 'No training days'}</span></div>
     ${
       days.length
         ? `<div class="trs-grid" role="table" aria-label="Planned and done, eight weeks"><div class="trs-row trs-h" role="row"><span></span>${trWd.map(d => `<span role="columnheader">${d}</span>`).join('')}</div>${g.rows
