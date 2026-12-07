@@ -840,18 +840,24 @@ A.wkHide = () => {
   closeSheet();
   render();
 };
-A.wkFinish = async () => {
-  const done = WK.items
+/* A session finished on the watch comes through here too (05k-watch.js): `o.wt` then carries the session as the
+   watch recorded it, the day it ended on and how long it ran, and nothing on the screen is disturbed unless it
+   is the session the app itself has open. */
+A.wkFinish = async o => {
+  const wt = o && o.wt ? o.wt : null,
+    W = wt ? wt.wk : WK,
+    mine = W === WK;
+  const done = W.items
     .map(it => ({ ex: it.ex, sets: it.sets.filter(s => s.done).map(s => [num(s.w), num(s.r)]) }))
     .filter(it => it.sets.length);
-  if (!done.length) return toast('Tick at least one set before you finish.');
-  const own = !WK.client,
-    cl = own ? null : CO.clients[WK.client],
-    d = own ? await loadDay(today()) : null,
-    date = today(),
+  if (!done.length) return wt ? undefined : toast('Tick at least one set before you finish.');
+  const own = !W.client,
+    cl = own ? null : CO.clients[W.client],
+    date = wt ? wt.date : today(),
+    d = own ? await loadDay(date) : null,
     LS2 = lifts();
-  const dur = clamp(Math.round((Date.now() - WK.start) / 60000), 1, 240),
-    kind = WK.kind;
+  const dur = wt ? wt.dur : clamp(Math.round((Date.now() - W.start) / 60000), 1, 240),
+    kind = W.kind;
   let vol = 0,
     nsets = 0;
   const prs = [],
@@ -881,12 +887,12 @@ A.wkFinish = async () => {
     }
     L.last = it.sets;
   }
-  const rpe = kind === 'train' ? WK.rpe || 7 : 3,
+  const rpe = kind === 'train' ? W.rpe || 7 : 3,
     id = date + '-' + newId(),
     sum = {
       id,
       d: date,
-      n: WK.name,
+      n: W.name,
       dur,
       vol: r0(vol),
       sets: nsets,
@@ -895,9 +901,12 @@ A.wkFinish = async () => {
       rpe,
       load: rpe * dur,
       mg,
-      ...(WK.pd >= 0 ? { pd: WK.pd } : {}),
-      ...(!cl && WK.cn && WK.cn.trim() ? { cn: WK.cn.trim() } : {}),
-      ...(!cl && WK.hurt ? { hurt: 1 } : {}),
+      ...(W.pd >= 0 ? { pd: W.pd } : {}),
+      ...(!cl && W.cn && W.cn.trim() ? { cn: W.cn.trim() } : {}),
+      ...(!cl && W.hurt ? { hurt: 1 } : {}),
+      // from the watch: the session's own heart rate, its average and its highest, kept on the session only
+      ...(wt && wt.hr ? { hr: wt.hr } : {}),
+      ...(wt && wt.hx ? { hx: wt.hx } : {}),
     };
   const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets }));
   const cele = xp => ({
@@ -910,7 +919,7 @@ A.wkFinish = async () => {
       : kind === 'rehab'
         ? 'Rehab done'
         : 'Session complete',
-    sub: WK.name + (cl ? ' with ' + cl.name : ''),
+    sub: W.name + (cl ? ' with ' + cl.name : ''),
     confetti: prs.length > 0,
     list: [
       ['Time', dur + ' min', 1],
@@ -928,8 +937,8 @@ A.wkFinish = async () => {
     });
     if (kind === 'rehab') {
       cl.st.painPrev = cl.st.pain ?? null;
-      cl.st.pain = WK.pain || 0;
-    } else if (WK.progId === 'client' && cl.prog) cl.progAt = (cl.progAt || 0) + 1;
+      cl.st.pain = W.pain || 0;
+    } else if (W.progId === 'client' && cl.prog) cl.progAt = (cl.progAt || 0) + 1;
     cl.st.upd = date;
     delete cl.st.updAgo;
     cl.ev = [
@@ -938,12 +947,12 @@ A.wkFinish = async () => {
         k: prs.length ? 'trophy' : kind === 'rehab' ? 'pulse' : 'dumbbell',
         s:
           (kind === 'rehab' ? 'Rehab: ' : 'Finished ') +
-          WK.name +
+          W.name +
           ', ' +
           dur +
           ' min' +
           (prs.length ? ', ' + prs.length + ' record' + (prs.length === 1 ? '' : 's') : '') +
-          (kind === 'rehab' ? ', pain ' + (WK.pain || 0) + '/10' : ''),
+          (kind === 'rehab' ? ', pain ' + (W.pain || 0) + '/10' : ''),
       },
     ]
       .concat(cl.ev || [])
@@ -963,20 +972,20 @@ A.wkFinish = async () => {
   Store.put('sessions', id, { ...sum, items });
   TR.sess = [sum].concat(TR.sess).slice(0, 80);
   const met = kind === 'rehab' ? 2.5 : done.filter(it => exg(it.ex) === 'cond').length * 2 > done.length ? 8 : 5;
-  const x = { id: newId(), n: WK.name, k: xk(met, 1, dur), min: dur, src: 'm', tr: kind };
+  const x = { id: newId(), n: W.name, k: xk(met, 1, dur), min: dur, src: 'm', tr: kind };
   d.x.push(x);
   xlogAdd(d.date, x);
   P.st.work++;
   usageCount('workout_done');
   if (kind === 'rehab') {
-    TR.rlog[d.date] = { pain: WK.pain || 0, done: 1 };
+    TR.rlog[d.date] = { pain: W.pain || 0, done: 1 };
     P.st.rehab = (P.st.rehab || 0) + 1;
     const ks = Object.keys(TR.rlog).sort();
     ks.slice(0, Math.max(0, ks.length - 120)).forEach(k => delete TR.rlog[k]);
   } else {
     P.st.sess = (P.st.sess || 0) + 1;
     P.st.prs = (P.st.prs || 0) + prs.length;
-    if (WK.progId && P.prog && P.prog.id === WK.progId) {
+    if (W.progId && P.prog && P.prog.id === W.progId) {
       P.prog.at++;
       P.prog.n++;
     }
@@ -984,12 +993,16 @@ A.wkFinish = async () => {
   const xp = kind === 'rehab' ? 15 : 30 + 10 * Math.min(prs.length, 3);
   grant(xp, prs.length ? 5 : 0, d, false);
   celeQ.unshift(cele(xp));
-  WK = null;
-  saveDraft();
-  clearInterval(wkTimer);
+  if (mine && W === WK) {
+    WK = null;
+    saveDraft();
+    clearInterval(wkTimer);
+  }
   saveTR();
-  closeAll();
-  S.tab = 'train';
+  if (!wt || mine) {
+    closeAll();
+    S.tab = 'train';
+  }
   commitDay(d);
 };
 function sessSheet(s) {

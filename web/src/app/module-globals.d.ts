@@ -56,6 +56,7 @@ import * as m53 from './cycle.js';
 import * as m54 from './cyclehealth.js';
 import * as m55 from './shortcuts.js';
 import * as m56 from './brief.js';
+import * as m57 from './watch.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -694,4 +695,19 @@ declare global {
   const briefTrain: typeof m56.briefTrain;
   const briefHabits: typeof m56.briefHabits;
   const briefDayLines: typeof m56.briefDayLines;
+  const WATCH_V: typeof m57.WATCH_V;
+  const WATCH_MAX: typeof m57.WATCH_MAX;
+  const watchItem: typeof m57.watchItem;
+  const watchPayload: typeof m57.watchPayload;
+  const cleanEvents: typeof m57.cleanEvents;
+  const applySet: typeof m57.applySet;
+  const applyRest: typeof m57.applyRest;
+  const fromWatch: typeof m57.fromWatch;
+  const finishedAt: typeof m57.finishedAt;
+  const doneOnce: typeof m57.doneOnce;
+  const watchOn: typeof m57.watchOn;
+  const watchPut: typeof m57.watchPut;
+  const watchDrain: typeof m57.watchDrain;
+  const watchListen: typeof m57.watchListen;
+  const watchClear: typeof m57.watchClear;
 }
