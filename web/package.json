@@ -40,7 +40,8 @@
     "test:library": "vite build --logLevel error && node test/browser/library.e2e.mjs",
     "test:progtalk": "vite build --logLevel error && node test/browser/progtalk.e2e.mjs",
     "native:assets": "capacitor-assets generate --ios --android --iconBackgroundColor \"#0f3d2e\" --iconBackgroundColorDark \"#0f3d2e\" --splashBackgroundColor \"#0f3d2e\" --splashBackgroundColorDark \"#0f3d2e\"",
-    "native:sync": "vite build && cap sync"
+    "native:sync": "vite build && cap sync",
+    "test:schedule": "vite build --logLevel error && node test/browser/schedule.e2e.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.2",

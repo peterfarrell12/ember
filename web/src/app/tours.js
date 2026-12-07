@@ -163,7 +163,7 @@ export const TOURS = {
           at: 'client.setup',
           go: 'co.client',
           t: 'Set up',
-          s: 'Everything you can set for a client is in this one menu: targets, a programme, habits, their check-in, a meal plan. What you set reaches them as an offer or something to see.',
+          s: 'Everything you can set for a client is in this one menu: targets, a programme, habits, weigh-ins and photos on a schedule, their check-in, a meal plan. What you set reaches them as an offer or something to see.',
         },
         {
           at: 'client.msgs',
