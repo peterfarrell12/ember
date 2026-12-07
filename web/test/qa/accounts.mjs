@@ -243,18 +243,32 @@ try {
     await settle(b, 800);
     if (await b.locator('#hcGo').isVisible()) {
       // a finding in itself: someone already set up is asked about their health information again
-      const { data } = await admin.from('user_docs').select('id, data').eq('user_id', who.client.id).eq('kind', 'meta');
-      console.log(
-        '      the health screen showed again; consent on the server:',
-        JSON.stringify((data || []).find(r => r.id === 'consent') || null),
+      const { data, error } = await admin.from('user_docs').select('kind, id, data').eq('user_id', who.client.id);
+      const box = await b.evaluate(() =>
+        Object.keys(localStorage)
+          .filter(k => /outbox|consent/.test(k))
+          .map(k => k + '=' + String(localStorage.getItem(k)).slice(0, 200)),
       );
+      console.log(
+        '      the health screen showed again. Server rows:',
+        error
+          ? error.message
+          : (data || []).map(r => r.kind + '/' + r.id + (r.id === 'consent' ? JSON.stringify(r.data) : '')).join(', '),
+      );
+      console.log('      on the device:', box.join(' | '));
       gateAgain = true;
       await firstRun(b);
     }
     // the link is kept through any of the first run still to do, and offered once the app is open
     await b.waitForSelector('#cjBody', { timeout: 30000 });
     assert.match(await b.innerText('#cjBody'), /QA Coach/);
-    for (const el of await b.locator('#cjBody [data-act="cgShare"][aria-pressed="false"]').all()) await el.click();
+    // each tap redraws the list, so the next switch still off is found afresh each time
+    for (let i = 0; i < 12; i++) {
+      const off = b.locator('#cjBody [data-act="cgShare"][aria-pressed="false"]');
+      if (!(await off.count())) break;
+      await off.first().click();
+      await settle(b, 200);
+    }
     await b.fill('#cjName', 'QA Client');
     await b.click('#cjGo');
     await b.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
