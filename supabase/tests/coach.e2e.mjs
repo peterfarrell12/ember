@@ -83,6 +83,19 @@ const fillSure = async (pg, sel, value) => {
   }
   throw new Error("could not fill " + sel);
 };
+/* on a phone a form of four or more questions goes one question a screen (08m-forms.js): Next until question i shows */
+const showQ = async (pg, i) => {
+  for (let n = 0; n < 40 && (await pg.locator(".sheet .fq-st").count()); n++) {
+    if (await pg.locator(`.sheet .fq-st[data-st="${i}"]`).isVisible()) return;
+    await pg.click("#ckGo");
+  }
+};
+/* then on through what is left to Send */
+const sendForm = async (pg) => {
+  for (let n = 0; n < 40 && (await pg.locator("#fmStepN").count()) && !/^Send/.test(await pg.innerText("#ckGo")); n++)
+    await pg.click("#ckGo");
+  await pg.click("#ckGo");
+};
 const closeSheets = async (pg) => {
   for (let i = 0; i < 6 && (await pg.locator(".sheet").count()); i++) {
     await pg.keyboard.press("Escape");
@@ -1644,13 +1657,18 @@ try {
       await d.click('[data-act="cgCheckin"][data-kind="consult"]');
       await d.click("#ckGo");
       assert.equal((await admin.from("coach_checkins").select("id").eq("kind", "consult")).data.length, 0, "needed questions first");
+      assert.equal(await d.innerText("#fmStepN"), "Question 1 of 11", "one question a screen on a phone");
       await d.fill("#ckA0", "Lose 5 kg by the summer");
+      await showQ(d, 2);
       await d.click('#ckA2 [data-v="3"]');
+      await showQ(d, 3);
       await d.click('#ckA3 [data-v="A gym"]');
       await d.click('#ckA3 [data-v="Outdoors"]');
+      await showQ(d, 5);
       await d.click('#ckA5 [data-v="No"]');
+      await showQ(d, 8);
       await d.fill("#ckA8", "7");
-      await d.click("#ckGo");
+      await sendForm(d);
       await until("the consultation on the server", async () => {
         const { data } = await admin.from("coach_checkins").select("kind, title, answers").eq("kind", "consult");
         return data.length === 1 && data[0].answers[3].a === "A gym, Outdoors" && data[0].answers[8].a === "7 hours";
@@ -2382,9 +2400,13 @@ try {
       await d.waitForFunction(() => !document.querySelector("#agreeCard"));
       await d.click('[data-act="cgCheckin"][data-kind="screen"]');
       assert.match(await text(d, ".sheet >> nth=-1"), /Health screening for Coach Ann[\s\S]*heart condition/);
-      for (let i = 0; i < 7; i++) await d.click(`#ckA${i} [data-v="${i === 2 ? "Yes" : "No"}"]`);
+      for (let i = 0; i < 7; i++) {
+        await showQ(d, i);
+        await d.click(`#ckA${i} [data-v="${i === 2 ? "Yes" : "No"}"]`);
+      }
+      await showQ(d, 7);
       await d.fill("#ckA7", "Old knee injury, fine day to day");
-      await d.click("#ckGo");
+      await sendForm(d);
       await until("the screening answers on the server", async () => (await admin.from("coach_checkins").select("id").eq("kind", "screen")).data.length === 1);
       await clear(d);
       // the coach: the screening waits in the queue and says there was a yes; the agreement is on record and asks for no reply
