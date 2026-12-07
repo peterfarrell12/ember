@@ -737,6 +737,7 @@ function setHist(d) {
     ...(prev.ws ? { ws: 1 } : {}),
     ...(prev.sl != null ? { sl: prev.sl } : {}),
     ...(prev.hv != null ? { hv: prev.hv } : {}),
+    ...(prev.hm ? { hm: prev.hm } : {}), // heart-rate variability measured as RMSSD (Health Connect, 05g-health.js)
     ...(prev.rh != null ? { rh: prev.rh } : {}),
     ...(prev.sn != null ? { sn: prev.sn } : {}),
     // sleep or steps the person typed in themselves, with no watch (03b-home.js): which of the two

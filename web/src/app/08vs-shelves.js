@@ -192,8 +192,8 @@ const lbRowRehab = r => ({
   n: r.n,
   s: lbPl(r.phases.length, 'phase') + (r.intro ? ' · ' + r.intro : ''),
   who: { n: lbOnRehab(r).length },
-  ed: 0,
-  find: r.intro || '',
+  ed: r.ed || 0,
+  find: (r.intro || '') + ' ' + r.phases.map(ph => (ph.items || []).map(it => exn(it)).join(' ')).join(' '),
   ember: !r.custom,
 });
 const LBX_KIND = {
@@ -264,7 +264,7 @@ function lbMine() {
     .filter(p => p && p.days)
     .map(lbRowProg)
     .concat(lbWos().map(lbRowWo))
-    .concat(Object.values(TR.rplans || {}).map(lbRowRehab))
+    .concat(lbRehabMine().map(lbRowRehab))
     .concat(lbItemsIn().map(lbRowItem))
     .concat(guided() ? hlList().map(lbRowHabit) : [])
     .concat(coachingOn() ? (FORMS || []).filter(f => !f.arch).map(lbRowForm) : [])
@@ -521,7 +521,8 @@ A.lbNew = ({ s } = {}) => {
   openSheet(
     `${sh('New')}<div class="sheet-b" id="lbNewS"><div class="grp" style="margin-top:0">Training</div><div class="list">${progs}
     ${row('lbNewWo', 'A workout', "One session to put on a client's day or into a programme")}
-    ${row('cxNew', 'An exercise of your own', 'With a cue and your demonstration')}</div>
+    ${row('cxNew', 'An exercise of your own', 'With a cue and your demonstration')}
+    ${row('lbNewRehab', 'A rehab plan', "By hand, from a physio's sheet, or from one of Ember's")}</div>
     ${
       libOn()
         ? `<div class="grp">Nutrition</div><div class="list">${row('ktNew', 'A recipe', 'Typed, from the food list, from a link or from a PDF', 'data-kind="recipe"')}${row('ktNew', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${row('ktNew', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}</div>

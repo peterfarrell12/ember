@@ -191,6 +191,13 @@
 .xb-wide .xb-fs {
   flex-wrap: wrap;
   overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+/* the Library page lays its lists out in two columns on a computer (.pg-lib .list); beside the open exercise that
+   left two narrow columns whose dividers did not line up, so the exercises are one list here */
+.pg-lib .xb-wide .list {
+  display: block;
 }
 .xb-prev {
   position: sticky;

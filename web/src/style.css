@@ -14432,6 +14432,72 @@ body.cs-on {
 #hbView {
   align-self: flex-start;
 }
+/* the Habits page's header: the view switch, New habit and Assign in one row (Plan 10, 7 Dec 2026) */
+.hb-hd {
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.hb-hd #hbView {
+  align-self: center;
+}
+@media (max-width: 520px) {
+  .hb-hd {
+    width: 100%;
+  }
+  .hb-hd #hbView {
+    flex: 1 1 100%;
+  }
+  .hb-hd #hbView button {
+    flex: 1;
+  }
+  .hb-hd .btn {
+    flex: 1;
+  }
+}
+.hl-n {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+}
+.hl-wk {
+  font-size: 11px;
+}
+.ht-ask .ht-busy,
+.ht-panel .small.muted:has(.spinner) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ht-err {
+  color: var(--bad);
+}
+.ht-panel {
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ht-panel .pill svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.ht-panel .pt-ai ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.ht-who {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.ht-who p {
+  margin: 0;
+}
 #hfO .tiny {
   margin-top: 4px;
 }
