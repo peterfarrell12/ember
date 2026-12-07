@@ -69,6 +69,7 @@ export const MODULES = [
   'cycle.js',
   'cyclehealth.js',
   'shortcuts.js',
+  'push.js',
   'brief.js',
 ];
 

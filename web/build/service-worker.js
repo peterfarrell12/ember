@@ -35,6 +35,26 @@ self.addEventListener('activate', e => {
   );
   keepLists(); // in the background: about 12 MB the first time, nothing after that until a list changes
 });
+// Push notifications (the push server function). The message is { t: title, b: line, u: where a tap goes,
+// g: a tag, so a newer one about the same thing replaces the last }. A tap opens Ember, or brings an open
+// Ember forward, and tells it where to go.
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) {}
+  e.waitUntil(self.registration.showNotification(m.t || 'Ember', {
+    body: m.b || '', tag: m.g || undefined, data: { u: m.u || '' },
+    icon: './icon-192.png', badge: './icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const u = (e.notification.data && e.notification.data.u) || '';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const open = list.find(c => new URL(c.url).origin === self.location.origin);
+    if (open) { open.postMessage({ emberPush: u }); return open.focus(); }
+    return self.clients.openWindow('./?push=' + encodeURIComponent(u));
+  }));
+});
 const isList = url => /\\/foods-[a-z-]+\\.[0-9a-f]{8}\\.json$/.test(url.pathname);
 const keepsForever = url => /\\/assets\\//.test(url.pathname) || isList(url);
 self.addEventListener('fetch', e => {

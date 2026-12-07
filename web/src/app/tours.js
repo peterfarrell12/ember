@@ -85,13 +85,13 @@ export const TOURS = {
         {
           at: 'dash.later',
           t: 'Later, and back by itself',
-          s: 'Tomorrow, three days or next week. The row comes back on its day, and Undo puts it back at once.',
+          s: 'Tomorrow, three days or next week. The row comes back on its day, as a notification too if you turn them on, and Undo puts it back at once.',
         },
         {
           at: 'nav.bell',
           go: 'co.shut',
           t: 'The bell',
-          s: 'What has come up since you last opened it: a check-in in, one gone late, an invitation accepted. Messages keep their own count.',
+          s: 'What has come up since you last opened it: a check-in in, one gone late, an invitation accepted. Messages keep their own count. Settings, Notifications chooses what also reaches your phone.',
         },
         {
           at: 'nav.find',
@@ -267,7 +267,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 1,
+      v: 2,
       t: 'Reaching your clients',
       s: 'Messages, one message to many, and what can happen by itself.',
       mins: 1,
@@ -307,8 +307,14 @@ export const TOURS = {
         {
           at: 'nav.groups',
           go: 'co.reach',
-          t: 'Groups',
-          s: 'A chat with files beside it, and a journey that members travel along by keeping their habits. Nobody is ranked.',
+          t: 'Group chats',
+          s: 'Conversations with several clients at once, with members and files folded beside the chat. Each client says yes first and chooses the name others see.',
+        },
+        {
+          at: 'nav.journeys',
+          go: 'co.reach',
+          t: 'Journeys',
+          s: 'A route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
         },
       ],
     },
