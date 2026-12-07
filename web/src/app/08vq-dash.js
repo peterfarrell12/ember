@@ -320,7 +320,7 @@ function dhTodayCard() {
     row = x =>
       `<button class="crow dh-ag" ${x.lead ? `data-act="leadEdit" data-id="${x.lead}"` : `data-act="coClientAt" data-id="${x.id}" data-t="${x.tab}"`}><span class="dh-tm tn">${x.tm ? esc(x.tm) : ic(x.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.t)}</b><span class="small muted ell" style="display:block">${esc(x.s)}</span></span></button>`;
   let last = '';
-  return `<section class="card" id="coAgenda"><div class="between"><h2>Today</h2><span class="muted small">${now.length ? now.length + ' in the diary' : ''}</span></div>${
+  return `<section class="card" id="coAgenda"><div class="between"><h2>Today</h2><span class="row" style="gap:10px"><span class="muted small">${now.length ? now.length + ' in the diary' : ''}</span>${Store.durable && !CO.feed ? `<button class="link small" data-act="calFeed" id="dhCalFeed">Add to Google Calendar</button>` : ''}</span></div>${
     now.length
       ? now.map(row).join('')
       : `<p class="empty">Nothing in the diary today. Calls, check-ins due and phases ending show here on their day.</p>`

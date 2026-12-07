@@ -95,11 +95,12 @@ function queueHide(id, days) {
 }
 const queueHidden = id => !!(CO.qs && CO.qs[id] && CO.qs[id] > today());
 /** Everything that needs the coach, most pressing first. Each: who, what in words, and what to do about it. */
-function coQueue() {
+function coQueue(opts = {}) {
   const out = [],
     cs = clientsShown().filter(c => !coArchived(c)),
     byLink = Object.fromEntries(cs.filter(c => ckLink(c)).map(c => [ckLink(c), c])),
-    add = q => !queueHidden(q.id) && out.push(q);
+    // `all`: the rows put aside with Later too, for the calendar link to show when each comes back
+    add = q => (opts.all || !queueHidden(q.id)) && out.push(q);
   if (coachingOn() || ckInbox().length) {
     // 1. check-ins waiting for an answer, oldest first (a sample client's are sample check-ins)
     for (const k of ckInbox().filter(k => ckWaits(k) && byLink[k.link_id])) {

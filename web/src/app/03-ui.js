@@ -181,6 +181,7 @@ function render() {
   asFab();
   remSync();
   wgSync();
+  calfSync();
   setTimeout(sqOfferInvite, 0);
   setTimeout(cgOfferInvite, 0);
   setTimeout(cgOfferPage, 0);

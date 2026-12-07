@@ -114,6 +114,9 @@ export const contextAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/c
 /** How the app reaches the `invite` server function (Ember emails a coach's invitation). */
 export const inviteAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/invite' };
 
+/** A coach's calendar link: the address a calendar app fetches, with the key in it and no sign-in. */
+export const calFeedUrl = key => SUPABASE_URL + '/functions/v1/calendar?k=' + key;
+
 /**
  * Finish signing in from a link that opened the phone app. Returns true when the person is now signed in,
  * false when the link was a sign-in link that failed, and null when the link was something else.

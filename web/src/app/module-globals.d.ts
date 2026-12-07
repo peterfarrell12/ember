@@ -55,6 +55,7 @@ import * as m52 from './density.js';
 import * as m53 from './cycle.js';
 import * as m54 from './cyclehealth.js';
 import * as m55 from './shortcuts.js';
+import * as m56 from './calfeed.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -129,6 +130,7 @@ declare global {
   const recipeAccess: typeof m5.recipeAccess;
   const contextAccess: typeof m5.contextAccess;
   const inviteAccess: typeof m5.inviteAccess;
+  const calFeedUrl: typeof m5.calFeedUrl;
   const signInFromLink: typeof m5.signInFromLink;
   const signOut: typeof m5.signOut;
   const TASKS: typeof m6.TASKS;
@@ -685,4 +687,12 @@ declare global {
   const SHORTCUTS: typeof m55.SHORTCUTS;
   const shortcutRef: typeof m55.shortcutRef;
   const allShortcutGroups: typeof m55.allShortcutGroups;
+  const FEED_BACK: typeof m56.FEED_BACK;
+  const FEED_AHEAD: typeof m56.FEED_AHEAD;
+  const FEED_MAX: typeof m56.FEED_MAX;
+  const FEED_KINDS: typeof m56.FEED_KINDS;
+  const LATER_WHAT: typeof m56.LATER_WHAT;
+  const feedClean: typeof m56.feedClean;
+  const feedName: typeof m56.feedName;
+  const feedTitle: typeof m56.feedTitle;
 }

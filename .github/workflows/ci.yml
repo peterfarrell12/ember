@@ -94,6 +94,9 @@ jobs:
       - name: An emailed invitation (who may claim a send, and how often)
         working-directory: supabase
         run: npm run test:invite
+      - name: A coach's calendar link (what the key opens, replaced, turned off)
+        working-directory: supabase
+        run: npm run test:calfeed
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs
