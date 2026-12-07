@@ -579,7 +579,12 @@ declare global {
   const WIDGET_LINKS: typeof m47.WIDGET_LINKS;
   const shortName: typeof m47.shortName;
   const streakAhead: typeof m47.streakAhead;
+  const usualId: typeof m47.usualId;
+  const USUAL_PER_MEAL: typeof m47.USUAL_PER_MEAL;
   const widgetSnapshot: typeof m47.widgetSnapshot;
+  const SAY_MAX: typeof m47.SAY_MAX;
+  const SAY_KEEP: typeof m47.SAY_KEEP;
+  const saidWords: typeof m47.saidWords;
   const cleanActions: typeof m47.cleanActions;
   const widgetLink: typeof m47.widgetLink;
   const workoutState: typeof m47.workoutState;

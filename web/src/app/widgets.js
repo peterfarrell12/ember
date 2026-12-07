@@ -15,11 +15,15 @@
 //  - a coach's part names clients by first name and initial only, carries no client's weight, food or health
 //    figure, and a sample client is marked as a sample.
 //  - the summary stays on the phone. It is wiped when the person signs out (widgetsClear).
+//  - a food on a widget is one of the person's own usual foods, at the amount they last had it, with the
+//    figures the diary keeps for it. It is never on the lock screen.
+//  - words said to Siri ("Tell Ember what I had") stay on the phone until the app opens, and then go to Ember
+//    AI only as words spoken in the app do. A note older than a day and a half is dropped, never logged late.
 import { isNative, nativePlatform } from './native.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 /** Goes up when the shape changes; the Swift side reads this and shows "Open Ember to update" for one it does not know. */
-export const WIDGET_V = 1;
+export const WIDGET_V = 2;
 /** How many days the summary carries, today first. */
 export const WIDGET_DAYS = 4;
 /** Where a tap on a widget lands: ie.ember.app://w/<name>. The only names a link can carry. */
@@ -163,6 +167,47 @@ function cleanDay(d, st, isToday) {
     weekDone: week.filter(x => x === 2).length,
     weekPlan: week.filter(x => x > 0).length,
   };
+}
+
+/**
+ * The name a usual food goes by between the app and a widget: short, made from its name and brand, so the
+ * app finds the same food again when a tap on it comes back.
+ * @param {string} n
+ * @param {string} [b]
+ */
+export function usualId(n, b) {
+  const key = (String(n || '') + '|' + String(b || '')).toLowerCase();
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) h = ((h * 33) ^ key.charCodeAt(i)) >>> 0;
+  return 'u' + h.toString(36);
+}
+
+/** How many usual foods a meal carries, and the meals there are. */
+export const USUAL_PER_MEAL = 6;
+const MEAL_KEYS = ['b', 'l', 'd', 's'];
+
+/** @param {any} list the person's usual foods by meal: see wgUsual in 05j-widgets.js */
+function cleanUsual(list) {
+  const out = [],
+    per = {};
+  for (const u of Array.isArray(list) ? list : []) {
+    if (!u || !MEAL_KEYS.includes(u.m) || !str(u.n, 40) || !/^u[0-9a-z]{1,13}$/.test(u.id || '')) continue;
+    if (!(Number(u.kcal) >= 0) || (per[u.m] || 0) >= USUAL_PER_MEAL) continue;
+    if (out.some(x => x.m === u.m && x.id === u.id)) continue;
+    per[u.m] = (per[u.m] || 0) + 1;
+    out.push({
+      id: u.id,
+      m: u.m,
+      n: str(u.n, 40),
+      s: str(u.s, 40),
+      kcal: int(u.kcal, 0, 5000),
+      p: int(u.p, 0, 500),
+      c: int(u.c, 0, 900),
+      f: int(u.f, 0, 500),
+      est: !!u.est, // a figure Ember AI estimated or recalled: the widget marks it Estimate, as the diary does
+    });
+  }
+  return out;
 }
 
 /** @param {any} k the coach's desk */
@@ -334,8 +379,37 @@ export function widgetSnapshot(input, now = Date.now()) {
       state: j.state === 'soon' || j.state === 'over' ? j.state : 'on',
     };
 
+  const usual = days.length ? cleanUsual(input.usual) : [];
+  if (usual.length) out.usual = usual;
+
   if (who === 'coach' || input.desk) out.desk = cleanDesk(input.desk);
   return out;
+}
+
+/** The longest a note said to Siri may be, and how long one is kept (milliseconds). */
+export const SAY_MAX = 300;
+export const SAY_KEEP = 36 * 3600e3;
+
+/**
+ * The notes said to Siri as one thing to tell Ember AI, oldest first: today's as they were said, yesterday's
+ * marked as yesterday's so the food goes on that day, and anything older left out.
+ * @param {{ k: string, t?: string, d?: string, at: number }[]} acts
+ * @param {string} today the day it is, as YYYY-MM-DD
+ */
+export function saidWords(acts, today) {
+  if (!isDate(today)) return '';
+  const yesterday = addDay(today, -1),
+    parts = [];
+  for (const a of Array.isArray(acts) ? acts : []) {
+    if (!a || a.k !== 'say' || !a.t) continue;
+    const t = String(a.t)
+      .trim()
+      .replace(/[.\s]+$/, '');
+    if (!t) continue;
+    if (a.d === today) parts.push(t);
+    else if (a.d === yesterday) parts.push('Yesterday I had ' + t);
+  }
+  return parts.join('. ').slice(0, 600);
 }
 
 /**
@@ -344,7 +418,9 @@ export function widgetSnapshot(input, now = Date.now()) {
  * @param {any} list
  * @param {number} [now]
  * @returns {({ k: 'water', n: number, d: string, at: number } | { k: 'tick', id: string, d: string, at: number }
- *   | { k: 'amt', id: string, by: number, d: string, at: number } | { k: 'fastStart', at: number } | { k: 'fastEnd', at: number })[]}
+ *   | { k: 'amt', id: string, by: number, d: string, at: number } | { k: 'fastStart', at: number } | { k: 'fastEnd', at: number }
+ *   | { k: 'food', id: string, m: string, d: string, at: number } | { k: 'weight', kg: number, d: string, at: number }
+ *   | { k: 'say', t: string, d: string, at: number })[]}
  */
 export function cleanActions(list, now = Date.now()) {
   const out = [];
@@ -357,6 +433,14 @@ export function cleanActions(list, now = Date.now()) {
     else if (a.k === 'amt' && isDate(a.d) && str(a.id, 64) && Number(a.by) > 0)
       out.push({ k: 'amt', id: str(a.id, 64), by: dec(a.by, 0.1, 1000), d: a.d, at });
     else if (a.k === 'fastStart' || a.k === 'fastEnd') out.push({ k: a.k, at });
+    // a usual food tapped on a widget: only its name between the two sides comes back, never a figure
+    else if (a.k === 'food' && isDate(a.d) && /^u[0-9a-z]{1,13}$/.test(a.id || '') && MEAL_KEYS.includes(a.m))
+      out.push({ k: 'food', id: a.id, m: a.m, d: a.d, at });
+    else if (a.k === 'weight' && isDate(a.d) && Number(a.kg) >= 25 && Number(a.kg) <= 400)
+      out.push({ k: 'weight', kg: dec(a.kg, 25, 400), d: a.d, at });
+    // words said to Siri: kept a day and a half at most, so a note is never logged long after it was said
+    else if (a.k === 'say' && isDate(a.d) && str(a.t, SAY_MAX) && at >= now - SAY_KEEP)
+      out.push({ k: 'say', t: str(a.t, SAY_MAX).replace(/\s+/g, ' '), d: a.d, at });
   }
   return out.sort((a, b) => a.at - b.at).slice(-200);
 }

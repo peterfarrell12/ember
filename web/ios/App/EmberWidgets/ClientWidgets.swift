@@ -245,7 +245,8 @@ struct TodayView: View {
             HStack(spacing: 8) {
                 Link(destination: Brand.link("search")) { Chip(text: "Search") }
                 Link(destination: Brand.link("scan")) { Chip(text: "Scan") }
-                Link(destination: Brand.link("talk")) { Chip(text: "Talk", strong: true) }
+                Button(intent: AddWaterIntent(ml: 250)) { Chip(text: "+ Water") }.buttonStyle(.plain)
+                Link(destination: Brand.link("talk")) { Chip(text: "Say it", strong: true) }
             }
         }
     }
@@ -527,7 +528,7 @@ struct WaterWidget: Widget {
         StaticConfiguration(kind: "ie.ember.water", provider: SnapProvider()) { WaterView(entry: $0) }
             .configurationDisplayName("Water")
             .description("Today's water against your target. Add a glass here.")
-            .supportedFamilies([.systemSmall, .accessoryCircular])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 }
 
@@ -548,6 +549,33 @@ struct WaterView: View {
             } else {
                 ZStack { AccessoryWidgetBackground(); Image(systemName: "drop") }
             }
+        case .systemMedium:
+            DayGate(entry: entry, title: "Water") { _, d in
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Cap("Water")
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Big(fmt(d.water), size: 30)
+                            Sub("ml")
+                        }
+                        .padding(.top, 8)
+                        Sub(d.water >= d.waterT ? "Target reached" : "\(fmt(d.waterT - d.water)) ml to go", lines: 1)
+                        Spacer(minLength: 4)
+                        Bar(value: Double(d.water), total: Double(d.waterT))
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: 7) {
+                        Button(intent: AddWaterIntent(ml: 250)) { Chip(text: "+ 250 ml") }.buttonStyle(.plain)
+                        Button(intent: AddWaterIntent(ml: 500)) { Chip(text: "+ 500 ml") }.buttonStyle(.plain)
+                        if EmberStore.waterTapped() > 0 {
+                            Button(intent: UndoWaterIntent()) { Chip(text: "Undo") }.buttonStyle(.plain)
+                        }
+                    }
+                    .frame(width: 118)
+                }
+            }
+            .widgetURL(Brand.link("water"))
+            .emberGround()
         default:
             DayGate(entry: entry, title: "Water") { _, d in
                 VStack(alignment: .leading, spacing: 0) {
@@ -560,7 +588,7 @@ struct WaterView: View {
                     Sub(d.water >= d.waterT ? "Target reached" : "\(fmt(d.waterT - d.water)) ml to go")
                     Spacer(minLength: 4)
                     Bar(value: Double(d.water), total: Double(d.waterT))
-                    Button(intent: AddWaterIntent()) { Chip(text: "+ 250 ml") }
+                    Button(intent: AddWaterIntent(ml: 250)) { Chip(text: "+ 250 ml") }
                         .buttonStyle(.plain)
                         .padding(.top, 8)
                 }

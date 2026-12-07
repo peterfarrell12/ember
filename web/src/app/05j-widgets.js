@@ -266,6 +266,32 @@ function wgDesk() {
   };
 }
 
+/* The foods the person usually has at each meal, each at the amount they last had it, so a widget can log
+   one in a tap. Only what the diary already remembers about their own foods (P.rec); a food with no amount to
+   log it at is left for the app. The widget shows the meal for the hour it is. */
+function wgUsual() {
+  const out = [];
+  for (const m of Object.keys(MEALS))
+    for (const r of usuals(m, USUAL_PER_MEAL + 2, 1)) {
+      const food = resolveRecent(r),
+        a = defAmount(food);
+      if (!(a.g > 0) || !food.n) continue;
+      const pt = portion(food, a.g);
+      out.push({
+        id: usualId(r.n, r.b),
+        m,
+        n: food.n,
+        s: a.label,
+        kcal: pt.k,
+        p: pt.p,
+        c: pt.c,
+        f: pt.f,
+        est: !!(SRC[food.src] && SRC[food.src][1] === 'e'),
+      });
+    }
+  return out;
+}
+
 /* A coach has a diary of their own too, and looks at one or the other. The desk is worked out while they are
    in the coach view and kept for the widgets while they are in their own diary. */
 function wgInput() {
@@ -291,6 +317,7 @@ function wgInput() {
     meal: wgTry(wgMeal, null),
     rec: wgTry(wgRec, null),
     journey: wgTry(wgJourney, null),
+    usual: wgTry(wgUsual, []),
     desk,
   };
 }
@@ -302,8 +329,11 @@ async function wgDrain() {
   const { acts, link } = await widgetsDrain();
   if (link) wgGo(link); // a control in Control Centre asked for a screen
   if (!acts.length) return;
-  const days = {};
-  let fast = false;
+  const days = {},
+    foods = [],
+    said = [];
+  let fast = false,
+    prof = false;
   for (const a of acts) {
     if (a.k === 'fastStart' || a.k === 'fastEnd') {
       const f = fastState();
@@ -318,7 +348,31 @@ async function wgDrain() {
       }
       continue;
     }
+    if (a.k === 'say') {
+      said.push(a);
+      continue;
+    }
     if (a.d > today()) continue;
+    if (a.k === 'food') {
+      foods.push(a);
+      continue;
+    }
+    if (a.k === 'weight') {
+      // a weigh-in said to Siri: saved as the weigh-in sheet saves one
+      const had = P.wts.some(w => w.d === a.d);
+      P.wts = P.wts
+        .filter(w => w.d !== a.d)
+        .concat([{ d: a.d, kg: a.kg }])
+        .sort((x, y) => (x.d < y.d ? -1 : 1))
+        .slice(-1500);
+      P.kg = P.wts[P.wts.length - 1].kg;
+      if (!had) {
+        P.st.weigh++;
+        grant(10, 0, null, 'Weigh-in');
+      }
+      prof = true;
+      continue;
+    }
     const d = days[a.d] || (days[a.d] = await loadDay(a.d));
     if (a.k === 'water') d.w = Math.max(0, d.w + a.n);
     else {
@@ -332,11 +386,49 @@ async function wgDrain() {
       }
     }
   }
-  if (fast) saveProfile();
+  if (fast || prof) saveProfile();
   for (const d of Object.values(days)) {
     commitDay(d);
     if (CG.recent) CG.recent[d.date] = d;
   }
+  // a usual food tapped on a widget is logged as the plus beside it in the Add sheet logs it: the same food at
+  // the amount the person last had, on the day and at the time it was tapped. One no longer remembered is left.
+  for (const a of foods) {
+    const r = P.rec.find(x => usualId(x.n, x.b) === a.id);
+    if (!r) continue;
+    const food = resolveRecent(r),
+      am = defAmount(food);
+    if (!(am.g > 0)) continue;
+    remember(food, am.qty, am.u.short, a.m, am.sv);
+    await logEntries(
+      [{ ...portion(food, am.g), m: a.m, u: am.label, q: am.qty, us: am.u.short, sv: am.sv }],
+      undefined,
+      {
+        date: a.d,
+        at: a.at,
+        keep: true,
+        quiet: true,
+        noCaf: true,
+      },
+    );
+    if (CG.recent && S.days[a.d]) CG.recent[a.d] = S.days[a.d];
+  }
+  if (said.length) {
+    const key = 'ember:wgSaid:' + (Store.uid || '');
+    LS.set(key, (LS.get(key) || []).concat(said).slice(-20));
+  }
+}
+/* Words said to Siri ("Tell Ember what I had") wait on the phone until the person is looking at their own
+   diary. Then the voice panel opens with them, and they go to Ember AI as words spoken in the app do: the
+   panel shows what was heard, what was logged, Fix and Undo. Nothing is logged out of the person's sight. */
+function wgSaid() {
+  const key = 'ember:wgSaid:' + (Store.uid || ''),
+    notes = LS.get(key);
+  if (!Array.isArray(notes) || !notes.length) return;
+  if (AS || isCoach() || !AI.sample || sheets.length || celeOpen) return; // wait for a quiet moment in their own view
+  const text = saidWords(cleanActions(notes), today());
+  LS.del(key);
+  if (text) A.voice({ say: text });
 }
 let wgTimer = 0;
 /* A coach's widgets keep their counts fresh while Ember is closed by asking the server with a key of their
@@ -368,28 +460,34 @@ async function wgKeyDrop() {
     await (await supabaseClient()).rpc('widget_key_drop');
   } catch (e) {}
 }
-function wgSync() {
+/* soon: the app has just come to the front, perhaps from a control or the Action button, so where it was asked
+   to open is looked for at once and not after the usual pause */
+function wgSync(soon) {
   if (!wgHere()) return;
   clearTimeout(wgTimer);
-  wgTimer = setTimeout(async () => {
-    if (wgBusy || !wgHere()) return;
-    wgBusy = true;
-    try {
-      if (wgDue) {
-        wgDue = false;
-        await wgDrain();
-      }
-      const input = wgInput();
-      await widgetsPut(widgetSnapshot(input));
-      if (input.who === 'coach') await wgKey();
-    } catch (e) {}
-    wgBusy = false;
-  }, 900);
+  wgTimer = setTimeout(
+    async () => {
+      if (wgBusy || !wgHere()) return;
+      wgBusy = true;
+      try {
+        if (wgDue) {
+          wgDue = false;
+          await wgDrain();
+        }
+        const input = wgInput();
+        await widgetsPut(widgetSnapshot(input));
+        if (input.who === 'coach') await wgKey();
+        wgSaid();
+      } catch (e) {}
+      wgBusy = false;
+    },
+    soon === true || wgDue ? 60 : 900,
+  );
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   wgDue = true;
-  wgSync();
+  wgSync(true);
 });
 
 /* a tap on a widget opened the app: go where it pointed, once the diary is there */

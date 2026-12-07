@@ -23,6 +23,8 @@ struct Snapshot: Codable {
     var rec: Rec?
     var journey: Journey?
     var desk: Desk?
+    /// The foods the person usually has at each meal, for the Usuals widget. Their own foods only.
+    var usual: [Usual]? = nil
     /// When the coach's counts were last brought up to date from the server, if later than `at`.
     var fresh: Double? = nil
 
@@ -50,6 +52,17 @@ struct Snapshot: Codable {
         var week: [Int]
         var weekDone: Int
         var weekPlan: Int
+    }
+    struct Usual: Codable {
+        var id: String
+        var m: String  // "b", "l", "d" or "s"
+        var n: String
+        var s: String  // the amount, in words
+        var kcal: Int
+        var p: Int
+        var c: Int
+        var f: Int
+        var est: Bool?  // a figure Ember AI estimated or recalled
     }
     struct Todo: Codable, Identifiable {
         var id: String
@@ -180,17 +193,20 @@ struct Snapshot: Codable {
 
 /// Something tapped on a widget, waiting for the app to collect it.
 struct WidgetAction: Codable {
-    var k: String  // "water", "tick", "amt", "fastStart", "fastEnd"
+    var k: String  // "water", "tick", "amt", "fastStart", "fastEnd", "food", "weight", "say"
     var id: String?
     var n: Int?
     var by: Double?
+    var m: String? = nil  // the meal a usual food goes to
+    var kg: Double? = nil  // a weigh-in
+    var t: String? = nil  // words said to Siri, for Ember to work out when it next opens
     var d: String?
     var at: Double
 }
 
 enum EmberStore {
     static let group = "group.ie.ember.app"
-    static let version = 1
+    static let version = 2
     private static let snapKey = "snapshot"
     private static let queueKey = "queue"
     private static let linkKey = "link"
@@ -363,6 +379,142 @@ enum EmberStore {
             day.water += ml
             return WidgetAction(k: "water", n: ml, d: key, at: nowMs)
         }
+    }
+
+    /// Take back the last glass added on a widget today. Water added in the app is left alone here.
+    @discardableResult static func undoWater() -> Bool {
+        guard var snap = load(), var days = snap.days else { return false }
+        let key = dayKey(Date())
+        var q = queue()
+        guard let i = days.firstIndex(where: { $0.d == key }),
+            let at = q.lastIndex(where: { $0.k == "water" && $0.d == key })
+        else { return false }
+        days[i].water = max(0, days[i].water - (q[at].n ?? 0))
+        q.remove(at: at)
+        snap.days = days
+        save(snap)
+        setQueue(q)
+        return true
+    }
+    /// How many glasses were added on a widget today and not yet collected by the app.
+    static func waterTapped() -> Int {
+        let key = dayKey(Date())
+        return queue().filter { $0.k == "water" && $0.d == key }.count
+    }
+
+    // MARK: usual foods
+
+    /// The meal an hour belongs to, as the app's own Add sheet decides it (mealNow in util.js).
+    static func mealNow(_ date: Date) -> String {
+        let h = Calendar.current.component(.hour, from: date)
+        return h < 11 ? "b" : h < 15 ? "l" : h < 17 ? "s" : h < 22 ? "d" : "s"
+    }
+    static func mealName(_ m: String) -> String {
+        m == "b" ? "Breakfast" : m == "l" ? "Lunch" : m == "d" ? "Dinner" : "Snacks"
+    }
+    /// The usual foods to offer at a moment: that meal's, or failing that whatever the person has most often.
+    static func usuals(_ snap: Snapshot, at date: Date, limit: Int) -> [Snapshot.Usual] {
+        let all = snap.usual ?? [], m = mealNow(date)
+        var out = all.filter { $0.m == m }
+        if out.isEmpty {
+            for u in all where !out.contains(where: { $0.id == u.id }) { out.append(u) }
+        }
+        return Array(out.prefix(limit))
+    }
+
+    /// Log a usual food to today: the ring moves at once, and the app writes the diary when it next opens.
+    @discardableResult static func logUsual(_ id: String, meal: String) -> Bool {
+        guard var snap = load(), var days = snap.days, let u = (snap.usual ?? []).first(where: { $0.id == id })
+        else { return false }
+        let key = dayKey(Date())
+        guard let i = days.firstIndex(where: { $0.d == key }) else { return false }
+        var q = queue()
+        days[i].eaten += u.kcal
+        days[i].p += u.p
+        days[i].c += u.c
+        days[i].f += u.f
+        // the first food of the day keeps the streak, as it does in the app
+        var first = 0
+        if !days[i].streakDone {
+            days[i].streakDone = true
+            days[i].streak += 1
+            first = 1
+        }
+        days[i].logged = true
+        q.append(WidgetAction(k: "food", id: id, n: first, m: meal, d: key, at: nowMs))
+        snap.days = days
+        save(snap)
+        setQueue(q)
+        return true
+    }
+    /// Take back the last usual food logged on a widget today.
+    @discardableResult static func undoUsual() -> Bool {
+        guard var snap = load(), var days = snap.days else { return false }
+        let key = dayKey(Date())
+        var q = queue()
+        guard let i = days.firstIndex(where: { $0.d == key }),
+            let at = q.lastIndex(where: { $0.k == "food" && $0.d == key })
+        else { return false }
+        if let u = (snap.usual ?? []).first(where: { $0.id == q[at].id }) {
+            days[i].eaten = max(0, days[i].eaten - u.kcal)
+            days[i].p = max(0, days[i].p - u.p)
+            days[i].c = max(0, days[i].c - u.c)
+            days[i].f = max(0, days[i].f - u.f)
+        }
+        if q[at].n == 1 {
+            days[i].streakDone = false
+            days[i].streak = max(0, days[i].streak - 1)
+            days[i].logged = false
+        }
+        q.remove(at: at)
+        snap.days = days
+        save(snap)
+        setQueue(q)
+        return true
+    }
+    /// How many times each usual food was logged on a widget today and not yet collected by the app.
+    static func usualTapped() -> [String: Int] {
+        let key = dayKey(Date())
+        var out: [String: Int] = [:]
+        for a in queue() where a.k == "food" && a.d == key { out[a.id ?? "", default: 0] += 1 }
+        return out
+    }
+
+    // MARK: said to Siri
+
+    /// Keep what the person said they had. Ember works it out the next time it opens; nothing is logged here.
+    @discardableResult static func say(_ words: String) -> Bool {
+        guard let snap = load(), snap.signedIn else { return false }
+        let t = String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        guard !t.isEmpty else { return false }
+        var q = queue()
+        q.append(WidgetAction(k: "say", t: t, d: dayKey(Date()), at: nowMs))
+        setQueue(q)
+        return true
+    }
+    /// Notes waiting for the app, not counting any too old to be logged (a day and a half).
+    static func saidWaiting() -> Int {
+        let oldest = nowMs - 36 * 3600_000
+        return queue().filter { $0.k == "say" && $0.at >= oldest }.count
+    }
+
+    /// A weigh-in said to Siri: the Weight widget shows it at once, the app saves it when it next opens.
+    @discardableResult static func weigh(_ kg: Double) -> Bool {
+        guard var snap = load(), snap.signedIn, kg >= 25, kg <= 400 else { return false }
+        let key = dayKey(Date()), v = (kg * 10).rounded() / 10
+        var q = queue().filter { !($0.k == "weight" && $0.d == key) }
+        q.append(WidgetAction(k: "weight", kg: v, d: key, at: nowMs))
+        if var w = snap.weight {
+            if w.d != key { w.pts.append(v) } else if !w.pts.isEmpty { w.pts[w.pts.count - 1] = v }
+            w.kg = v
+            w.d = key
+            snap.weight = w
+        } else {
+            snap.weight = Snapshot.Weight(kg: v, d: key, pace: nil, pts: [v])
+        }
+        save(snap)
+        setQueue(q)
+        return true
     }
 
     /// Start a fast, or end the one running.
