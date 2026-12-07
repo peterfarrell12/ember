@@ -39,6 +39,7 @@ create policy "push devices: a person reads their own" on public.push_subs
   for select to authenticated using (user_id = (select auth.uid()));
 create policy "push devices: a person removes their own" on public.push_subs
   for delete to authenticated using (user_id = (select auth.uid()));
+revoke all on public.push_subs from anon, authenticated;
 grant select, delete on public.push_subs to authenticated;
 
 -- ---------- what each person wants ----------
@@ -56,6 +57,7 @@ create table public.push_prefs (
 alter table public.push_prefs enable row level security;
 create policy "push settings: a person reads their own" on public.push_prefs
   for select to authenticated using (user_id = (select auth.uid()));
+revoke all on public.push_prefs from anon, authenticated;
 grant select on public.push_prefs to authenticated;
 
 -- ---------- the queue ----------
