@@ -55,6 +55,7 @@ import * as m52 from './density.js';
 import * as m53 from './cycle.js';
 import * as m54 from './cyclehealth.js';
 import * as m55 from './shortcuts.js';
+import * as m56 from './push.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -685,4 +686,24 @@ declare global {
   const SHORTCUTS: typeof m55.SHORTCUTS;
   const shortcutRef: typeof m55.shortcutRef;
   const allShortcutGroups: typeof m55.allShortcutGroups;
+  const PUSH_COACH: typeof m56.PUSH_COACH;
+  const PUSH_CLIENT: typeof m56.PUSH_CLIENT;
+  const PUSH_LEVELS: typeof m56.PUSH_LEVELS;
+  const levelsFor: typeof m56.levelsFor;
+  const pushLevel: typeof m56.pushLevel;
+  const PREFS_DEFAULT: typeof m56.PREFS_DEFAULT;
+  const bellKind: typeof m56.bellKind;
+  const pushRoute: typeof m56.pushRoute;
+  const laterAt: typeof m56.laterAt;
+  const laterWhat: typeof m56.laterWhat;
+  const hourWords: typeof m56.hourWords;
+  const quietWords: typeof m56.quietWords;
+  const keyBytes: typeof m56.keyBytes;
+  const ANDROID_PUSH: typeof m56.ANDROID_PUSH;
+  const pushHow: typeof m56.pushHow;
+  const webSubscribe: typeof m56.webSubscribe;
+  const webUnsubscribe: typeof m56.webUnsubscribe;
+  const nativeRegister: typeof m56.nativeRegister;
+  const nativeUnregister: typeof m56.nativeUnregister;
+  const nativeTaps: typeof m56.nativeTaps;
 }

@@ -55,4 +55,6 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13 and later ask before an app may show notifications (push and reminders) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

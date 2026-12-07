@@ -50,8 +50,14 @@ function meSetSecs() {
               .filter(Boolean)
               .join(', ')
           : 'Off',
-      find: ['Nudge me if I have not logged', 'Before a planned session'],
-      body: meSetRem,
+      find: [
+        'Nudge me if I have not logged',
+        'Before a planned session',
+        'Notifications',
+        'Push notifications',
+        'Quiet hours',
+      ],
+      body: () => meSetPush() + meSetRem(),
     },
     {
       id: 'look',

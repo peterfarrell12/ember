@@ -48,6 +48,7 @@ async function consentGate() {
   CONSENT = (await Store.get('meta', 'consent')) || null;
   OB.rec = (await Store.get('meta', 'onboarding')) || null;
   coachFirst(); // a coach opens in the coach view (08-coach.js)
+  pushStart(); // this device's notifications, and a tap on one (08vn-push.js)
   recordConsent(); // an account made on the older form agreed there
   if (Store.durable) LS.set('ember:known', 1);
   if (P.dob) {

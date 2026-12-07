@@ -49,6 +49,7 @@ jobs:
           npm run test:nav
           npm run test:switch
           npm run test:library
+          npm run test:notify
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4

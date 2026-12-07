@@ -8884,6 +8884,14 @@ table.ctab.kt-tab td:first-child {
 .st-tm {
   width: 132px;
 }
+/* quiet hours: two hours side by side, "22:00 to 07:00", at every width */
+.st-c .st-hr {
+  width: 96px;
+  flex: none;
+}
+.st-c:has(.st-hr) {
+  flex-wrap: nowrap;
+}
 .st-col {
   width: 44px;
   height: 34px;
