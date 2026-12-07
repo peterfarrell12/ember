@@ -873,14 +873,17 @@ A.gcTab = ({ t }) => {
 };
 
 /* ---------- the client's messages: their coach, then each group they joined ---------- */
-const grcJoined = () => (grcOn() ? grcList().filter(g => g.state === 'joined') : []);
+const grcJoined = () => (grcOn() ? grcList().filter(g => g.state === 'joined' && !grcIsJ(g)) : []);
+/* group chats a person is asked to and has not answered: they wait in Messages, not the Coach space */
+const grcAsked = () => (grcOn() ? grcList().filter(g => g.state === 'asked' && !grcIsJ(g)) : []);
 const grcUnread = () => grcJoined().reduce((n, g) => n + (g.muted ? 0 : +g.new || 0), 0);
 A.msgHub = () => {
   const gs = grcJoined(),
+    asked = grcAsked(),
     n = myUnread(),
     who = hasCoach() ? CG.coach.coach_name : 'Your coach';
   openSheet(
-    `${sh('Messages')}<div class="sheet-b stack"><button class="pstrip ${n ? 'hot' : ''}" data-act="msgHubGo" data-id="">${ic('chat')}<span class="grow"><b>${esc(who)}${n ? ' · ' + n + ' new' : ''}</b><small style="display:block">Just the two of you</small></span>${ic('chev-r')}</button><div class="grp">Groups</div>${gs
+    `${sh('Messages')}<div class="sheet-b stack"><button class="pstrip ${n ? 'hot' : ''}" data-act="msgHubGo" data-id="">${ic('chat')}<span class="grow"><b>${esc(who)}${n ? ' · ' + n + ' new' : ''}</b><small style="display:block">Just the two of you</small></span>${ic('chev-r')}</button>${asked.map(g => `<button class="pstrip hot" data-act="grInvite" data-id="${g.id}">${ic('users')}<span class="grow"><b>You are invited: ${esc(g.name)}</b><small style="display:block">A group chat. Join under a name you choose</small></span>${ic('chev-r')}</button>`).join('')}${gs.length ? '<div class="grp">Group chats</div>' : ''}${gs
       .map(
         g =>
           `<button class="pstrip ${g.new && !g.muted ? 'hot' : ''}" data-act="msgHubGo" data-id="${g.id}">${ic('users')}<span class="grow"><b>${esc(g.name)}${g.new && !g.muted ? ' · ' + g.new + ' new' : ''}</b><small style="display:block">${g.members} ${g.members === 1 ? 'member' : 'members'}${g.muted ? ' · muted' : ''}${g.closed ? ' · closed' : ''}</small></span>${ic('chev-r')}</button>`,

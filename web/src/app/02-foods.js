@@ -209,7 +209,8 @@ function customFood(c) {
 }
 function recipeTotals(r) {
   const t = { g: 0, k: 0, p: 0, c: 0, f: 0, fi: 0, su: 0, sf: 0, na: 0 };
-  for (const it of r.items) for (const k in t) t[k] += it[k] || 0;
+  // an optional ingredient (rice to serve) is weighed for one serving and is not part of the serving's figure
+  for (const it of r.items) if (!it.opt) for (const k in t) t[k] += it[k] || 0;
   return t;
 }
 function recipeFood(r) {

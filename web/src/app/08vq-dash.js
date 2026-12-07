@@ -24,6 +24,7 @@ const DH = {
   ai: null, // Ember AI's ideas for the open row, { key, list }, once asked for
   aiBusy: false,
   auto: '', // the words an idea put in the box, so the next idea replaces them rather than adding to them
+  laterKey: '', // the row whose Later notification Undo takes back
 };
 /* the clients a coach's lists show (with an account the coach's own diary is not one of them) */
 const dhShown = () => clientList().filter(c => !(c.kind === 'me' && coachingOn()));
@@ -376,6 +377,7 @@ function dhHideSome(ids, days) {
     queueHide(id, days);
   }
   DH.undo = was;
+  DH.laterKey = '';
 }
 A.dhUndo = () => {
   if (!DH.undo) return;
@@ -385,6 +387,8 @@ A.dhUndo = () => {
     else delete CO.qs[id];
   }
   DH.undo = null;
+  if (DH.laterKey) pushLaterDrop(DH.laterKey);
+  DH.laterKey = '';
   saveCO();
   render();
 };
@@ -436,6 +440,9 @@ A.dhLater = ({ d }) => {
     kept = r.items.length - ids.length,
     name = r.items[0].c ? dhFirst(r.items[0].c) : r.items[0].name || 'This';
   dhHideSome(ids, days);
+  // and on its day it comes back as a notification, where the coach has turned them on (08vn-push.js)
+  DH.laterKey = r.key;
+  pushLater(r, days);
   Object.assign(DH, { open: '', mode: '' });
   render();
   toast(
@@ -680,7 +687,7 @@ function dhPhone() {
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => crow({ c, al: [] })).join('')}</section>` : ''}
   ${put(['biz'])}
   <div class="grp">Shortcuts</div>
-  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') + tile('cgPage', 'flag', 'Your page') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'Day by day')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Groups', 'data-tab="groups" data-tour="nav.groups"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coLeads', 'users', 'Leads')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
+  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') + tile('cgPage', 'flag', 'Your page') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'Day by day')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.groups"') + tile('tab', 'flag', 'Journeys', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coLeads', 'users', 'Leads')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
   ${shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${on ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }

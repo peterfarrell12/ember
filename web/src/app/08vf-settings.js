@@ -187,9 +187,28 @@ function coSetSecs() {
         t: 'Messages and calls',
         i: 'chat',
         g: 'Coaching',
-        line: on ? (notifyOn() ? 'Notifications on' : 'Notifications off') : (CO.snips || []).length + ' saved replies',
-        find: ['Notifications', 'Saved replies', 'Times for calls'],
+        line: (CO.snips || []).length + ' saved replies',
+        find: ['Saved replies', 'Times for calls'],
         body: coSetMsg,
+      },
+      pushAcct() && {
+        id: 'notif',
+        t: 'Notifications',
+        i: 'bell',
+        g: 'Coaching',
+        sub: 'What you are told about, on which devices, and when not to be disturbed.',
+        line: pushLine(),
+        find: [
+          'Push notifications',
+          'Notifications on this computer',
+          'Notifications on this phone',
+          'Quiet hours',
+          'Show what a message says',
+          'Check-in late',
+          'Later',
+          'Call booked',
+        ],
+        body: coSetPush,
       },
       {
         id: 'ai',
@@ -454,15 +473,14 @@ function coSetMsg() {
     stGroup(
       'Messages',
       [
-        on &&
-          (notifyCan()
-            ? stRowHtml(
-                'Notifications on this computer',
-                'While Ember is open in a tab, a new message shows who wrote and the first line',
-                stSwitch('setNotify', notifyOn(), 'Notifications on this computer'),
-                'stNotify',
-              )
-            : stRowHtml('Notifications', 'Not available in this browser', '')),
+        pushAcct() &&
+          stLink(
+            'stGo',
+            'Notifications',
+            'When a client messages you, and everything else',
+            pushLine(),
+            'data-sec="notif"',
+          ),
         stLink(
           'snips',
           'Saved replies',
@@ -470,7 +488,7 @@ function coSetMsg() {
           String((CO.snips || []).length),
         ),
       ],
-      on ? 'A message does not reach a closed app yet.' : '',
+      '',
     ) +
     (on
       ? stGroup('Calls', [

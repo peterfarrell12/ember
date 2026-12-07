@@ -173,7 +173,7 @@ const expected = (id, desk) =>
     desk,
   )
     .map(s => s.at || 'intro')
-    .filter(a => !NO_ACCOUNT.includes(a) && !(desk && (a === 'nav.rules' || a === 'nav.groups')));
+    .filter(a => !NO_ACCOUNT.includes(a) && !(desk && ['nav.rules', 'nav.groups', 'nav.journeys'].includes(a)));
 
 try {
   for (const [w, h, tag] of [
