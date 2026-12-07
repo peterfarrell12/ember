@@ -193,12 +193,17 @@ A.svOff = async () => {
 
 /* ---------- Garmin ----------
    There is no direct connection: Ember has no agreement with Garmin for one. What Garmin records reaches
-   Ember through Apple Health on an iPhone, or as a file from Garmin Connect anywhere. Both of those put
+   Ember through Apple Health on an iPhone or Health Connect on an Android phone, or as a file from Garmin
+   Connect anywhere. Both of those put
    the workouts in the diary like any other, with none of Strava's limits. */
 function garminCard() {
   if (!svHere()) return '';
   return `<div class="card stack"><h2>Garmin</h2>
     <p class="small muted">Ember does not connect to Garmin directly yet. Two ways bring your Garmin in today:</p>
-    <p class="small"><b>On an iPhone.</b> In the Garmin Connect app, switch on Apple Health under Connected Apps${hkHere() ? ', then connect Apple Health above' : ', then connect Apple Health in the Ember iPhone app'}. What Garmin shares with Apple Health comes in with everything else, every time you open Ember.</p>
+    ${
+      hkAndroid()
+        ? `<p class="small"><b>On this phone.</b> In the Garmin Connect app, switch on Health Connect under Connected Apps, then connect Health Connect above. What Garmin shares with Health Connect comes in with everything else, every time you open Ember.</p>`
+        : `<p class="small"><b>On an iPhone.</b> In the Garmin Connect app, switch on Apple Health under Connected Apps${hkHere() ? ', then connect Apple Health above' : ', then connect Apple Health in the Ember iPhone app'}. What Garmin shares with Apple Health comes in with everything else, every time you open Ember.</p>`
+    }
     <p class="small"><b>Anywhere.</b> On connect.garmin.com open Activities, choose Export CSV, and bring the file in with CSV file below. Sessions already in your diary are skipped.</p></div>`;
 }
