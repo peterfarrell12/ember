@@ -82,7 +82,12 @@ function cvWellness(c, D) {
     sample = c.kind === 'sample',
     // sleep or steps the client typed in themselves rather than from a watch (bodyType in 08wm-today.js)
     isTyped = (k, f) => Array.isArray(line(k).ty) && line(k).ty.includes(f),
-    typedN = f => days.filter(k => line(k)[f] > 0 && isTyped(k, f)).length;
+    typedN = f => days.filter(k => line(k)[f] > 0 && isTyped(k, f)).length,
+    // heart rate variability from Health Connect is RMSSD (marked hm 'r'), from Apple Health SDNN: say which
+    hvDays = days.filter(k => line(k).hv > 0),
+    hvR = hvDays.filter(k => line(k).hm === 'r').length,
+    hvWord = hvR && hvR === hvDays.length ? ' (RMSSD)' : '',
+    hvMixed = hvR > 0 && hvR < hvDays.length;
   if (!['sl', 'st', 'rd', 'rh', 'hv', 'pm'].some(any))
     return `<section class="card wide"><h2>Wellness</h2><p class="empty">${D.own && !sample ? `Wellness shows here for clients with their own Ember account who share Recovery with you. For ${first}, log how they are doing under Check-ins.` : `Nothing has come in yet. Sleep, steps and recovery arrive from ${first}'s watch or phone once they connect one, or as they type them in on Today, and how they feel from the daily pulse if you ask for it. A check-in question can ask for them too: link it to sleep or steps in the form.`}</p></section>${fromCk}`;
   const tile = (num, label, sub) =>
@@ -202,7 +207,7 @@ function cvWellness(c, D) {
             'From their watch or strap',
             `${any('rd') ? `<div><div class="between small"><span>Recovery score</span><b class="tn">${r0(wlAvg(ser('rd').slice(-7)))} this week</b></div>${chBox(chLine(ser('rd'), { min: Math.max(0, Math.min(...ser('rd').filter(v => v != null)) - 12), max: 100, band: [67, 100], labels, say: 'Recovery score for four weeks', h: 110 }))}</div>` : ''}
             ${any('rh') ? `<div><div class="between small"><span>Resting heart rate</span><b class="tn">${r0(rh)} bpm this week</b></div>${chBox(chLine(ser('rh'), { tone: 'ember', say: 'Resting heart rate for four weeks', h: 70 }))}</div>` : ''}
-            ${any('hv') ? `<div><div class="between small"><span>Heart rate variability</span><b class="tn">${r0(hv)} ms this week</b></div>${chBox(chLine(ser('hv'), { tone: 'ice', say: 'Heart rate variability for four weeks', h: 70 }))}</div>` : ''}`,
+            ${any('hv') ? `<div><div class="between small"><span>Heart rate variability${hvWord}</span><b class="tn">${r0(hv)} ms this week</b></div>${chBox(chLine(ser('hv'), { tone: 'ice', say: 'Heart rate variability for four weeks', h: 70 }))}${hvMixed ? `<p class="tiny muted">Some of these days were measured as RMSSD and some as SDNN, two different measures, so a jump between them may be the measure and not ${first}.</p>` : ''}</div>` : ''}`,
             'The shaded band is a recovery score of 67 or more. How a device works these out differs from one maker to the next, so read the direction, not the exact figure.',
           )
         : '',
