@@ -17,8 +17,11 @@
   --on-primary: #ffffff;
   --gold: #a87a1c;
   --gold-soft: #f6ecd3;
+  /* gold and green as small text on their soft backgrounds: at least 4.5:1 (QA P2-7) */
+  --gold-ink: #7d5a12;
   --good: #1b7f56;
   --good-soft: #ddf1e7;
+  --good-ink: #146b48;
   --bad: #b93a22;
   --ice: #2f7fa8;
   --ice-soft: #dceef6;
@@ -30,6 +33,15 @@
   --body: 'Figtree', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --r: 18px;
   --r-sm: 12px;
+  /* the spacing scale (owner's approval, 7 December 2026): a gap, margin or padding on a coach screen is one of these.
+     Inside a card 8 or 12, between cards 16, a card's padding 16 (20 on a computer), between sections 24 */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
   --hero: #0f3d2e;
   --hero-ink: #f3f8f4;
   --hero-mute: rgba(243, 248, 244, 0.7);
@@ -56,6 +68,8 @@
     --primary-edge: #8dbba5;
     --on-primary: #0a1310;
     --gold: #e2b552;
+    --gold-ink: #e2b552;
+    --good-ink: #4cc38f;
     --gold-soft: #33290f;
     --good: #4cc38f;
     --good-soft: #12302a;
@@ -87,6 +101,8 @@
   --primary-edge: #8dbba5;
   --on-primary: #0a1310;
   --gold: #e2b552;
+  --gold-ink: #e2b552;
+  --good-ink: #4cc38f;
   --gold-soft: #33290f;
   --good: #4cc38f;
   --good-soft: #12302a;
@@ -609,7 +625,7 @@ nav.tabs button.tab[aria-current='page'] svg {
 }
 .pill.good {
   background: var(--good-soft);
-  color: var(--good);
+  color: var(--good-ink);
 }
 .pill.bad {
   background: var(--ember-soft);
@@ -617,7 +633,7 @@ nav.tabs button.tab[aria-current='page'] svg {
 }
 .pill.gold {
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .pill.ice {
   background: var(--ice-soft);
@@ -3715,12 +3731,16 @@ button.tw {
   width: 48px;
   padding: 0;
 }
+/* ready-made replies: a row that scrolls, fading at its right edge so more is seen to be there; the padding at the
+   end lets the last one scroll clear of the fade (QA P3-3) */
 .also.ch-q {
   display: flex;
   overflow-x: auto;
   scrollbar-width: none;
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: 0 40px 0 16px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
 }
 .also.ch-q::-webkit-scrollbar {
   display: none;
@@ -9415,8 +9435,14 @@ svg.chart {
 .cal-c b {
   font-size: 12px;
 }
+/* a day outside the month: a quieter tile, not faded text, so what is on it can still be read (QA P2-7) */
 .cal-c.out {
-  opacity: 0.4;
+  background: var(--surface-2);
+  border-color: transparent;
+}
+.cal-c.out b {
+  color: var(--muted);
+  font-weight: 500;
 }
 .cal-c.now b {
   color: var(--ember);
@@ -13560,9 +13586,10 @@ button.bub-ref.go svg {
   background: var(--bad);
   opacity: 0.8;
 }
+/* an extra session is blue, so it is never read as Missed (QA P3-4) */
 .trs-c.extra {
-  background: var(--ember);
-  opacity: 0.8;
+  background: var(--ice);
+  opacity: 0.85;
 }
 .trs-c.today,
 .trs-c.ahead {
