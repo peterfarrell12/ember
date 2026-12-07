@@ -168,19 +168,10 @@ async function signIn(p, { width, height, theme }) {
   if (link.error) throw link.error;
   await pg.goto(link.data.properties.action_link);
   await pg.waitForSelector('#hcGo, nav.tabs .tab, .sb-i', { timeout: 30000 });
-  console.log(
-    tag,
-    'signed in; the app saves to',
-    await pg
-      .evaluate(() => {
-        try {
-          return Store.mode + (Store.durable ? ', durable' : '');
-        } catch (e) {
-          return 'unknown';
-        }
-      })
-      .catch(() => '?'),
-  );
+  // the tab bar is drawn before the app has asked the server about consent: a new account's health screen
+  // comes a moment later, and the first run must not be passed over because the tabs were there first
+  if (!p.seen) await pg.waitForSelector('#hcGo', { timeout: 10000 }).catch(() => {});
+  p.seen = true;
   await firstRun(pg);
   await celebrations(pg);
   await closeSheets(pg);
@@ -195,17 +186,27 @@ async function firstRun(pg) {
     await pg.fill('#hcY', '1990');
     await pg.click('#hcGo');
     // someone already set up who is shown the health screen again goes straight on to the app
-    await pg.waitForSelector('#tgBody, #cjBody, nav.tabs .tab, .sb-i', { timeout: 20000 });
+    // the tab bar may already be there behind the screen, so the targets sheet (or an invitation) is waited for itself
+    await pg.waitForSelector('#tgBody, #cjBody', { timeout: 10000 }).catch(() => {});
     if (!(await pg.locator('#tgBody').count())) return;
-    await pg.click('#tgBody button:has-text("Female")');
-    await pg.fill('#tgBody [data-k="cm"]', '168');
-    await pg.fill('#tgBody [data-k="kg"]', '64');
-    await pg.click('[data-act="saveTargets"]');
-    await pg.waitForSelector('#obLinks', { timeout: 20000 });
-    await pg.click('#obLinks [data-act="close"]');
-    await settle(pg, 500);
+    await targets(pg);
   }
   // what was saved reaches the server a moment later; a reload before then would show the first run again
+  await saved(pg);
+}
+
+/** The targets sheet of the first run, then the sheet that follows the first targets. */
+async function targets(pg) {
+  await pg.click('#tgBody button:has-text("Female")');
+  await pg.fill('#tgBody [data-k="cm"]', '168');
+  await pg.fill('#tgBody [data-k="kg"]', '64');
+  await pg.click('[data-act="saveTargets"]');
+  await pg.waitForSelector('#obLinks', { timeout: 20000 });
+  await pg.click('#obLinks [data-act="close"]');
+  await settle(pg, 500);
+}
+
+async function saved(pg) {
   await until('the first run saved to the server', () =>
     pg.evaluate(() =>
       Object.keys(localStorage)
@@ -309,6 +310,10 @@ try {
     await b.fill('#cjName', 'QA Client');
     await b.click('#cjGo');
     await b.waitForFunction(() => !document.querySelector('#cjBody'), null, { timeout: 20000 });
+    // someone joining before their own set-up is finished is taken to it straight after
+    await settle(b, 800);
+    if (await b.locator('#tgBody').count()) await targets(b);
+    await saved(b);
     await closeSheets(b);
   });
 
