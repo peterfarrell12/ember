@@ -144,8 +144,16 @@ async function signIn(p, { width, height, theme }) {
   if (link.error) throw link.error;
   await pg.goto(link.data.properties.action_link);
   await pg.waitForSelector('#hcGo, nav.tabs .tab, .sb-i', { timeout: 30000 });
+  pg.qaUid = p.id;
+  await firstRun(pg);
+  await celebrations(pg);
+  await closeSheets(pg);
+  return pg;
+}
+
+/** The first run (health information, targets, the first-log sheet), as a new person meets it, if it is showing. */
+async function firstRun(pg) {
   if (await pg.locator('#hcGo').count()) {
-    // the first run: health information, targets, then the first-log sheet, as a new person meets it
     await pg.fill('#hcD', '03');
     await pg.fill('#hcM', '03');
     await pg.fill('#hcY', '1990');
@@ -157,10 +165,13 @@ async function signIn(p, { width, height, theme }) {
     await pg.click('[data-act="saveTargets"]');
     await pg.waitForSelector('#obLinks', { timeout: 20000 });
     await pg.click('#obLinks [data-act="close"]');
+    await settle(pg, 500);
   }
-  await celebrations(pg);
-  await closeSheets(pg);
-  return pg;
+  // the profile is saved to the server a moment later; a reload before then would show the first run again
+  await until('the profile saved as set up', async () => {
+    const { data } = await admin.from('user_docs').select('data').eq('user_id', pg.qaUid).eq('kind', 'profile');
+    return (data || []).some(r => r.data && r.data.onboarded);
+  });
 }
 
 async function coachView(pg) {
@@ -224,6 +235,13 @@ try {
     await celebrations(b);
     await closeSheets(b);
     await b.goto(APP + '#coach=' + code.toLowerCase());
+    // the link is kept through any of the first run still to do, and offered once the app is open
+    await b.waitForSelector('#cjBody, #hcGo', { timeout: 20000 });
+    if (await b.locator('#hcGo').count()) {
+      console.log('      the invitation link opened the health screen again; going through it');
+      await firstRun(b);
+      await celebrations(b);
+    }
     await b.waitForSelector('#cjBody', { timeout: 20000 });
     assert.match(await b.innerText('#cjBody'), /QA Coach/);
     for (const el of await b.locator('#cjBody [data-act="cgShare"][aria-pressed="false"]').all()) await el.click();
