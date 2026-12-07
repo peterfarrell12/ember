@@ -1068,7 +1068,7 @@ function csSetupCard() {
         `<circle cx="24" cy="24" r="${r}" class="${x.done ? 'on' : ''} ${fresh.includes(x.k) ? 'just' : ''}" stroke-dasharray="${seg.toFixed(2)} ${(c - seg).toFixed(2)}" stroke-dashoffset="${(-(c / items.length) * i).toFixed(2)}"/>`,
     )
     .join('')}</svg>`;
-  return `<section class="card stack cs-setup" id="csSetup"><div class="between"><div class="row" style="gap:12px">${ring}<div><h2>Get set up</h2><p class="tiny muted">${done} of ${items.length} done</p></div></div><button class="link" data-act="csHide">Hide</button></div>
+  return `<section class="card stack cs-setup" id="csSetup" data-tour="setup.card"><div class="between"><div class="row" style="gap:12px">${ring}<div><h2>Get set up</h2><p class="tiny muted">${done} of ${items.length} done</p></div></div><button class="link" data-act="csHide">Hide</button></div>
     <div class="cs-items">${items
       .map(
         x =>

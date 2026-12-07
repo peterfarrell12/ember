@@ -172,7 +172,7 @@ A.coAdd = ({ hand } = {}) => {
     const row = (act, icon, t, sub, data = '') =>
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${sub}</small></span></button>`;
     return openSheet(
-      `${sh('Add a client')}<div class="sheet-b"><div class="stack" id="caPick">${row('coAddVia', 'link', 'Invite them to Ember', 'They get a link, sign up free and choose what you can see. Your welcome and forms reach them the moment they accept.', 'data-to="cgInvite"')}${row('coAddVia', 'upload', 'Bring several over', 'From a spreadsheet or another coaching app. You tick who comes.', 'data-to="mvOpen"')}${row('coAddVia', 'edit', 'Keep a record by hand', 'For someone who will not use the app. You log their sessions, weigh-ins and notes yourself.', 'data-to="coAdd"')}</div></div>`,
+      `${sh('Add a client')}<div class="sheet-b"><div class="stack" id="caPick" data-tour="add.pick">${row('coAddVia', 'link', 'Invite them to Ember', 'They get a link, sign up free and choose what you can see. Your welcome and forms reach them the moment they accept.', 'data-to="cgInvite"')}${row('coAddVia', 'upload', 'Bring several over', 'From a spreadsheet or another coaching app. You tick who comes.', 'data-to="mvOpen"')}${row('coAddVia', 'edit', 'Keep a record by hand', 'For someone who will not use the app. You log their sessions, weigh-ins and notes yourself.', 'data-to="coAdd"')}</div></div>`,
     );
   }
   NC = { sex: 'm', goal: 'keep' };

@@ -772,7 +772,7 @@ function auBody() {
     ${srv ? '<p class="tiny muted">Clients can mute what your rules send by themselves, and nothing automatic reaches them in their quiet hours (9 pm to 8 am unless they change it). A message a rule sent by itself is marked Scheduled for them.</p>' : ''}`;
 }
 A.coRules = () => {
-  openSheet(`${sh('Automations')}<div class="sheet-b" id="rulesBody">${auBody()}</div>`, true);
+  openSheet(`${sh('Automations')}<div class="sheet-b" id="rulesBody" data-tour="rules.body">${auBody()}</div>`, true);
   if (auServer()) auLoad(true).then(auRedraw);
 };
 function auRedraw() {

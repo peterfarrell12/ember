@@ -55,7 +55,11 @@ test('chapters and steps are well formed, and the words keep the house rules', (
       assert.ok(!ids.has(ch.id), ch.id + ' is used twice');
       ids.add(ch.id);
       assert.ok(ch.v >= 1 && ch.mins >= 1 && ch.t && ch.s);
-      assert.ok(ch.steps.length >= 4 && ch.steps.length <= 14, ch.id + ' has ' + ch.steps.length + ' steps');
+      for (const desk of [true, false]) {
+        const n = tourSteps(ch, desk).length;
+        // a chapter is short: eight steps at most in either frame (owner's approval, 7 December 2026)
+        assert.ok(n >= 4 && n <= 8, `${ch.id} has ${n} steps ${desk ? 'on a computer' : 'on a phone'}`);
+      }
       for (const st of ch.steps) {
         assert.ok(st.t && st.t.length <= 40, 'a heading fits one line: ' + st.t);
         assert.ok(st.s.length >= 20 && st.s.length <= 220, 'one or two sentences: ' + st.t);
@@ -84,7 +88,7 @@ test('what is kept: chapters done, the place in one left part-way, and nothing o
     },
   );
   let st = {};
-  assert.equal(tourNext('coach', st).id, 'co-desk');
+  assert.equal(tourNext('coach', st).id, 'co-around', 'the tour starts with the way round');
   assert.deepEqual((({ done, n, all, began }) => ({ done, n, all, began }))(tourProgress('coach', st)), {
     done: 0,
     n: TOURS.coach.length,
@@ -97,7 +101,11 @@ test('what is kept: chapters done, the place in one left part-way, and nothing o
   assert.equal(tourProgress('coach', st).began, true);
   st = tourDone('coach', st, 'co-client');
   assert.equal(st.at, undefined);
-  assert.equal(tourNext('coach', st).id, 'co-desk');
+  assert.equal(tourNext('coach', st).id, 'co-around');
+  // a chapter done in an older form is offered again, and Settings marks it Updated
+  const old = tourList('coach', { done: { 'co-desk': 1 } }).find(c => c.id === 'co-desk');
+  assert.equal(old.done, false);
+  assert.equal(old.fresh, true);
   for (const ch of TOURS.coach) st = tourDone('coach', st, ch.id);
   assert.equal(tourProgress('coach', st).all, true);
   assert.equal(tourNext('coach', st), null);
@@ -154,6 +162,16 @@ test('the card sits beside what is lit, on the screen, and never under it where 
   assert.equal(tourPlace({ x: 10, y: 60, w: 370, h: 100 }, pc, ph).side, 'foot');
   assert.equal(tourPlace({ x: 10, y: 600, w: 370, h: 100 }, pc, ph).side, 'top');
   assert.equal(tourPlace({ x: 10, y: 100, w: 370, h: 740 }, pc, ph).side, 'foot');
+  // something tall is lit only down to the card, so the card never covers what it lights
+  for (const hole of [
+    { x: 10, y: 100, w: 370, h: 740 },
+    { x: 10, y: 400, w: 370, h: 380 },
+    { x: 10, y: 60, w: 370, h: 100 },
+  ]) {
+    const a = tourPlace(hole, pc, ph);
+    if (a.side === 'foot') assert.ok(a.cut <= a.y && a.cut > 0, JSON.stringify(a));
+    else assert.ok(a.y + pc.h <= hole.y, JSON.stringify(a));
+  }
 });
 
 /* every way round the app, read from the screens that draw it. A way round is named by its data-tour name, else
@@ -180,7 +198,7 @@ function placesIn(text) {
   for (const m of text.matchAll(/<button\b[^>]*>/g)) {
     const tag = m[0],
       act = attr(tag, 'data-act');
-    if (!act || !/class="(?:sb-i|sb-find|sb-mode|sb-log|tab|fab|dh-sc)\b/.test(tag)) continue;
+    if (!act || !/class="(?:sb-i|sb-find|sb-mode|sb-log|sb-add|tab|fab|dh-sc)\b/.test(tag)) continue;
     if (act === 'tab' && !attr(tag, 'data-tab')) continue; // the function that draws an entry, not an entry
     out.push(attr(tag, 'data-tour') || 'nav.' + (attr(tag, 'data-tab') || act));
   }

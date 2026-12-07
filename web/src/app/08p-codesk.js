@@ -49,7 +49,7 @@ function coSidebar() {
     ${item('casts', 'send', 'Broadcasts')}
     ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
     <div class="sb-g">Your business</div>
-    ${tool('cgPage', 'flag', 'Your page')}
+    ${tool('cgPage', 'flag', 'Your page', 'nav.cgPage')}
     ${tool('coSlots', 'clock', 'Times for calls')}
     ${tool('coLeads', 'users', 'Leads')}
     ${tool('coExport', 'book', 'Export your work')}
@@ -60,7 +60,7 @@ function coSidebar() {
     }
     ${item('settings', 'sliders', 'Settings')}
     <div class="sb-sp"></div>
-    <button class="btn ember sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`;
+    <button class="btn ember sb-add" data-act="coAdd" data-tour="nav.coAdd">${ic('plus')} Add a client</button>`;
 }
 const cdHead = (title, sub, right = '') =>
   `<div class="pg-h"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="pg-a">${right}</div></div>`;

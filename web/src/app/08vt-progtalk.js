@@ -336,7 +336,7 @@ function ptAskHtml(kind = '') {
     <p class="small muted pt-hand">Or start by hand: ${
       kind === 'wo'
         ? `<button class="link" data-act="lbNewWo">Blank workout</button>`
-        : `<button class="link" data-act="lbNewProg">Blank programme</button><button class="link" data-act="pbOpen">Lay out by body part</button><button class="link" data-act="lbKind" data-k="starters">Ember's starters</button>${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB">Everything else</button>`}`
+        : `<button class="link" data-act="lbNewProg">Blank programme</button><button class="link" data-act="pbOpen">Lay out by body part</button><button class="link" data-act="lbKind" data-k="starters">Ember's starters</button>${kind ? '' : `<button class="link" data-act="lbNew" id="lbNewB" data-tour="lib.new">Everything else</button>`}`
     }</p></section>`;
 }
 I.ptAskIn = el => (PTA.t = el.value);

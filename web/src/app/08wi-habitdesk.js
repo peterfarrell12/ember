@@ -678,7 +678,7 @@ A.hbFilter = ({ k }) => {
 };
 // eslint-disable-next-line no-unused-vars -- drawn as the hbs tab by 08-coach.js and 08p-codesk.js
 function coHabitsPage() {
-  const seg = `<div class="seg" id="hbView" role="tablist"><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients</button><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${(CO.hlib || []).length ? ' <span class="tn muted">' + CO.hlib.length + '</span>' : ''}</button></div>`;
+  const seg = `<div class="seg" id="hbView" role="tablist" data-tour="hbs.mine"><button data-act="hbsView" data-k="clients" aria-pressed="${HBV === 'clients'}">Clients</button><button data-act="hbsView" data-k="mine" aria-pressed="${HBV === 'mine'}">Your habits${(CO.hlib || []).length ? ' <span class="tn muted">' + CO.hlib.length + '</span>' : ''}</button></div>`;
   if (HBV === 'mine') return hlPage(seg);
   const cs = clientList().filter(c => c.kind !== 'me' && !coArchived(c) && (cgLinked(c) || c.kind === 'sample')),
     all = cs.map(c => ({ c, w: hbWeekOf(c) })),
@@ -767,7 +767,7 @@ function coHabitsPage() {
   ${
     rows.length
       ? `<div class="between hbc-bar"><div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg sm" id="hbBy"><button data-act="hbBy" data-k="client" aria-pressed="${HBG === 'client'}">By client</button><button data-act="hbBy" data-k="habit" aria-pressed="${HBG === 'habit'}">By habit</button></div>${HBG === 'client' ? `<div class="chips" id="hbFilters">${filters.map(([k, l, n]) => `<button class="chip-b" data-act="hbFilter" data-k="${k}" aria-pressed="${HBF === k ? 'true' : 'false'}">${l} <span class="tn muted">${n}</span></button>`).join('')}</div>` : ''}</div>${hbWeekNav()}</div>
-  <section class="card hbc" id="hbTable"><div class="hbc-r hbc-hd"><span>${HBG === 'client' ? 'Client' : 'Habit'}</span><span class="hbw">${hbDayHead()}</span><span>Done</span><span>${HBG === 'client' ? 'Longest run' : 'Kept'}</span><span>How it is going</span><span></span></div>${HBG === 'client' ? byClient() : byHabit()}</section>`
+  <section class="card hbc" id="hbTable" data-tour="hbs.table"><div class="hbc-r hbc-hd"><span>${HBG === 'client' ? 'Client' : 'Habit'}</span><span class="hbw">${hbDayHead()}</span><span>Done</span><span>${HBG === 'client' ? 'Longest run' : 'Kept'}</span><span>How it is going</span><span></span></div>${HBG === 'client' ? byClient() : byHabit()}</section>`
       : `<p class="empty">No habits set yet. Set one from a client's page, or for several clients at once.</p>`
   }
   ${without.length ? `<section class="card stack" id="hbWithout"><h2>With no habit going</h2><div class="chips">${without.map(c => `<button class="chip-b" data-act="coClientAt" data-id="${c.id}" data-t="habits">${esc(c.name)}</button>`).join('')}</div></section>` : ''}
@@ -830,7 +830,7 @@ function hbNudges(rows) {
             )}</div>${list.length > 4 ? `<p class="tiny muted">And ${list.length - 4} more, once these are answered.</p>` : ''}`
         : `<p class="small muted">${empty}</p>`
     }</section>`;
-  return `<div class="hbn-2" id="hbNudge">${card('hbAsk', 'Needs a word', ask, 'Nobody is slipping this week.')}${card('hbCheer', 'Worth a cheer', cheer, 'No run has reached a milestone yet.')}</div>`;
+  return `<div class="hbn-2" id="hbNudge" data-tour="hbs.nudge">${card('hbAsk', 'Needs a word', ask, 'Nobody is slipping this week.')}${card('hbCheer', 'Worth a cheer', cheer, 'No run has reached a milestone yet.')}</div>`;
 }
 let HBG = 'client'; // the table by client or by habit
 A.hbBy = ({ k }) => {
