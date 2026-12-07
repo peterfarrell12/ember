@@ -399,7 +399,7 @@ function dhBizCard() {
         : null,
     row = (act, label, val, sub = '', bar = '') =>
       `<${act ? `button ${act}` : 'div'} class="dh-b"><span class="grow"><span class="dh-bl">${label}</span>${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ''}${bar}</span><b class="tn">${val}</b>${act ? ic('chev-r') : ''}</${act ? 'button' : 'div'}>`;
-  return `<section class="card" id="dhBiz"><h2>Your business</h2>${row(
+  return `<section class="card" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="tab" data-tab="biz">Open</button></div>${row(
     'data-act="tab" data-tab="clients"',
     'Clients',
     plan && plan.limit != null ? esc(clientsWords(plan.used || 0, plan.limit).replace(/ clients?$/, '')) : cs.length,
@@ -410,8 +410,8 @@ function dhBizCard() {
   )}${inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''}${
     leads.length || !coachingOn()
       ? row(
-          'data-act="coLeads"',
-          'Leads',
+          'data-act="tab" data-tab="biz"',
+          'Enquiries',
           leads.length,
           due ? due + ' to get back to today' : leads.length ? '' : 'People asking about coaching',
         )
@@ -540,7 +540,7 @@ function dhPhone() {
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => crow({ c, al: [] })).join('')}</section>` : ''}
   ${put(['biz'])}
   <div class="grp">Shortcuts</div>
-  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') + tile('cgPage', 'flag', 'Your page') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'The fortnight')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Groups', 'data-tab="groups" data-tour="nav.groups"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coLeads', 'users', 'Leads')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
+  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'The fortnight')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Groups', 'data-tab="groups" data-tour="nav.groups"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('tab', 'flag', 'Business', 'data-tab="biz"')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
   ${shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${on ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }

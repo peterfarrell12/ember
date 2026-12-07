@@ -445,9 +445,9 @@ export const TOUR_LEFT_OUT = {
     'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
     'nav.feed': 'Only in the device-only mode, which has no tour',
     'nav.coProfile': 'Shown in place of Invite only before coaching is on, in the device-only mode, which has no tour',
-    'nav.cgPage': 'Your page needs a real account and is set up in Get set up, which walks it line by line',
+    'nav.biz':
+      'Business needs a real page and real enquiries; Sample clients bring none, so it waits for the Your first real client chapter',
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
-    'nav.coLeads': 'Leads come from a real public page; Sample clients bring none to show',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.dhArrange':
