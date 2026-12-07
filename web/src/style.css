@@ -17,8 +17,11 @@
   --on-primary: #ffffff;
   --gold: #a87a1c;
   --gold-soft: #f6ecd3;
+  /* gold and green as small text on their soft backgrounds: at least 4.5:1 (QA P2-7) */
+  --gold-ink: #7d5a12;
   --good: #1b7f56;
   --good-soft: #ddf1e7;
+  --good-ink: #146b48;
   --bad: #b93a22;
   --ice: #2f7fa8;
   --ice-soft: #dceef6;
@@ -30,6 +33,15 @@
   --body: 'Figtree', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   --r: 18px;
   --r-sm: 12px;
+  /* the spacing scale (owner's approval, 7 December 2026): a gap, margin or padding on a coach screen is one of these.
+     Inside a card 8 or 12, between cards 16, a card's padding 16 (20 on a computer), between sections 24 */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
   --hero: #0f3d2e;
   --hero-ink: #f3f8f4;
   --hero-mute: rgba(243, 248, 244, 0.7);
@@ -56,6 +68,8 @@
     --primary-edge: #8dbba5;
     --on-primary: #0a1310;
     --gold: #e2b552;
+    --gold-ink: #e2b552;
+    --good-ink: #4cc38f;
     --gold-soft: #33290f;
     --good: #4cc38f;
     --good-soft: #12302a;
@@ -87,6 +101,8 @@
   --primary-edge: #8dbba5;
   --on-primary: #0a1310;
   --gold: #e2b552;
+  --gold-ink: #e2b552;
+  --good-ink: #4cc38f;
   --gold-soft: #33290f;
   --good: #4cc38f;
   --good-soft: #12302a;
@@ -385,13 +401,18 @@ nav.tabs button.tab[aria-current='page'] svg {
   text-overflow: ellipsis;
 }
 
-/* Buttons */
+/* Buttons: two heights across the app, a normal button and a small one (.btn.sm). A screen that needs a
+   button to line up with something else says so where it does it. */
+:root {
+  --btn-h: 48px;
+  --btn-h-sm: 38px;
+}
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 48px;
+  height: var(--btn-h);
   padding: 0 18px;
   border-radius: 14px;
   font-weight: 700;
@@ -419,7 +440,7 @@ nav.tabs button.tab[aria-current='page'] svg {
   border-bottom: 4px solid var(--line);
 }
 .btn.sm {
-  height: 38px;
+  height: var(--btn-h-sm);
   font-size: 14px;
   padding: 0 14px;
   width: auto;
@@ -604,7 +625,7 @@ nav.tabs button.tab[aria-current='page'] svg {
 }
 .pill.good {
   background: var(--good-soft);
-  color: var(--good);
+  color: var(--good-ink);
 }
 .pill.bad {
   background: var(--ember-soft);
@@ -612,7 +633,7 @@ nav.tabs button.tab[aria-current='page'] svg {
 }
 .pill.gold {
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 .pill.ice {
   background: var(--ice-soft);
@@ -3710,12 +3731,16 @@ button.tw {
   width: 48px;
   padding: 0;
 }
+/* ready-made replies: a row that scrolls, fading at its right edge so more is seen to be there; the padding at the
+   end lets the last one scroll clear of the fade (QA P3-3) */
 .also.ch-q {
   display: flex;
   overflow-x: auto;
   scrollbar-width: none;
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: 0 40px 0 16px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
 }
 .also.ch-q::-webkit-scrollbar {
   display: none;
@@ -5866,17 +5891,54 @@ body.gate-signin main {
     background: var(--surface);
     padding-inline: 20px;
   }
-  body.cow nav.tabs {
+  /* the side bar's frame is shared with the everyday app's (body.mew, below): see sbFrame in 08p-codesk.js */
+  body.cow nav.tabs,
+  body.mew nav.tabs {
     grid-column: 1;
     grid-row: 2;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
-    padding: 14px 12px 16px;
+    gap: 0;
+    padding: 0;
+    min-height: 0;
     border-top: 0;
     border-right: 1px solid var(--line);
+    overflow: hidden;
+  }
+  /* the header is one height in both views, so the switch under it never moves */
+  body.cow header.top,
+  body.mew header.top {
+    height: 62px;
+    padding-block: 0;
+  }
+  .sb-top {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2, 8px);
+    padding: var(--s4, 16px) var(--s3, 12px) var(--s2, 8px);
+  }
+  .sb-top > * {
+    flex: none;
+  }
+  .sb-list {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 var(--s3, 12px) var(--s4, 16px);
+  }
+  .sb-list > * {
+    flex: none;
+  }
+  /* the side bar's one main button: Add a client in the coach view, Log food in a person's own */
+  .sb-main {
+    width: 100%;
+    margin: 0;
   }
   body.cow #main {
     grid-column: 2;
@@ -5946,13 +6008,6 @@ body.gate-signin main {
   .sb-i[aria-current='page'] .sb-n:not(.hot) {
     background: rgba(255, 255, 255, 0.18);
     color: inherit;
-  }
-  .sb-sp {
-    flex: 1;
-    min-height: 16px;
-  }
-  .sb-add {
-    margin: 0 0 6px;
   }
   /* a page's heading, with what can be done on it to the right */
   .pg-h {
@@ -7205,22 +7260,6 @@ i.ag-k.m3 {
     border-bottom: 1px solid var(--line);
     background: var(--surface);
     padding-inline: 20px;
-  }
-  body.mew nav.tabs {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    padding: 16px 12px;
-    border-top: 0;
-    border-right: 1px solid var(--line);
-    overflow-y: auto;
-  }
-  body.mew .sb-log {
-    width: 100%;
-    margin-bottom: 10px;
   }
   body.mew #main {
     grid-column: 2;
@@ -9419,8 +9458,14 @@ svg.chart {
 .cal-c b {
   font-size: 12px;
 }
+/* a day outside the month: a quieter tile, not faded text, so what is on it can still be read (QA P2-7) */
 .cal-c.out {
-  opacity: 0.4;
+  background: var(--surface-2);
+  border-color: transparent;
+}
+.cal-c.out b {
+  color: var(--muted);
+  font-weight: 500;
 }
 .cal-c.now b {
   color: var(--ember);
@@ -13564,9 +13609,10 @@ button.bub-ref.go svg {
   background: var(--bad);
   opacity: 0.8;
 }
+/* an extra session is blue, so it is never read as Missed (QA P3-4) */
 .trs-c.extra {
-  background: var(--ember);
-  opacity: 0.8;
+  background: var(--ice);
+  opacity: 0.85;
 }
 .trs-c.today,
 .trs-c.ahead {
@@ -15993,24 +16039,72 @@ button.fn-c:hover {
 /* A coach's switch between the coach view and their own (08-coach.js): both named, the open one marked. In the
    header on a phone, at the top of the side bar on a computer. */
 .mseg {
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   padding: 2px;
   border-radius: 99px;
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
+/* the mark: one piece that slides from one half to the other (msegSlide in 08-coach.js) */
+.mseg .knob {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 99px;
+  background: var(--primary);
+}
+.mseg[data-on='me'] .knob {
+  transform: translateX(100%);
+}
 .mseg i {
+  position: relative;
   font-style: normal;
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1;
+  text-align: center;
   padding: 7px 10px;
   border-radius: 99px;
   color: var(--muted);
+  transition: color 0.2s;
 }
-.mseg i.on {
-  background: var(--primary);
+.mseg.slide i {
+  transition: none;
+}
+.mseg[data-on='coach'] i:first-of-type,
+.mseg[data-on='me'] i:last-of-type {
   color: var(--on-primary);
+}
+.mseg.slide .knob {
+  animation: mseg-to-coach 0.2s cubic-bezier(0.3, 0.7, 0.4, 1) var(--gone, 0ms) both;
+}
+.mseg.slide[data-on='me'] .knob {
+  animation-name: mseg-to-me;
+}
+@keyframes mseg-to-me {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes mseg-to-coach {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mseg.slide .knob {
+    animation: none;
+  }
 }
 .chip.mode.sw {
   padding: 0;
@@ -16021,14 +16115,11 @@ button.fn-c:hover {
 .sb-mode {
   display: block;
   width: 100%;
-  margin-bottom: 10px;
 }
 .sb-mode .mseg {
-  display: flex;
+  display: grid;
 }
 .sb-mode .mseg i {
-  flex: 1;
-  text-align: center;
   padding: 8px 10px;
 }
 .chip.mode.sw:focus-visible .mseg,
@@ -16055,6 +16146,129 @@ button.fn-c:hover {
   display: none;
 }
 
+/* ---------- the clients list on a computer: one row of controls over the table ---------- */
+.pg-h:has(#cdCtl) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pg-a:has(#cdCtl) {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.cd-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cd-hh {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* the rows under it take no room while they have nothing to say */
+#cdBarAt:empty,
+#cdBulkAt:empty {
+  display: none;
+}
+.cd-ctl .inp {
+  width: 240px;
+  height: 38px;
+}
+.cd-ctr {
+  display: contents;
+}
+.cd-ctl .seg {
+  flex: none;
+  padding: 3px;
+}
+.cd-ctl .seg button {
+  height: 32px;
+  padding: 0 12px;
+}
+.cd-dd {
+  gap: 6px;
+  max-width: 200px;
+}
+.cd-dd .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: 0.7;
+}
+.cd-dd.on {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.cd-add {
+  display: inline-flex;
+  flex: none;
+}
+.cd-add > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.cd-add > .cd-addm {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0 10px;
+}
+.cd-addm .ic {
+  width: 14px;
+  height: 14px;
+}
+table.ctab th.cd-ce,
+table.ctab td.cd-ce {
+  width: 44px;
+  padding-left: 0;
+  padding-right: 8px;
+  text-align: right;
+}
+/* the columns button stays at the table's right edge while it scrolls */
+.ctab-w > table > thead > tr > th.cd-ce {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+th.cd-ce .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+/* a menu item that is a choice, with a count */
+.menu-c {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+}
+.menu-c .ic {
+  width: 15px;
+  height: 15px;
+}
+.menu-l {
+  flex: 1;
+  min-width: 0;
+}
+.menu-k {
+  color: var(--muted);
+  font-weight: 500;
+  padding-left: 12px;
+}
+.menu-n {
+  margin: 0;
+  padding: 10px 12px;
+  max-width: 240px;
+}
+.menu {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+table.ctab.heat td.tn {
+  white-space: nowrap;
+}
 /* a client's page: the programme sheet (08vr-schedule.js) */
 .res.pgm-way {
   grid-template-columns: auto 1fr auto;
@@ -16094,4 +16308,51 @@ button.fn-c:hover {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
+}
+/* a coach's photo beside the bell on a computer opens this menu (youMenu in 08-coach.js) */
+.ymenu {
+  position: absolute;
+  z-index: 30;
+  width: 240px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.ym-h {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.ym-i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+}
+.ym-i svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.ym-i:hover,
+.ym-i:focus-visible {
+  background: var(--bg);
+  outline: none;
+}
+.ym-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
 }

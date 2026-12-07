@@ -55,6 +55,7 @@ import * as m52 from './density.js';
 import * as m53 from './cycle.js';
 import * as m54 from './cyclehealth.js';
 import * as m55 from './shortcuts.js';
+import * as m56 from './brief.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -692,4 +693,12 @@ declare global {
   const SHORTCUTS: typeof m55.SHORTCUTS;
   const shortcutRef: typeof m55.shortcutRef;
   const allShortcutGroups: typeof m55.allShortcutGroups;
+  const BRIEF_SPANS: typeof m56.BRIEF_SPANS;
+  const briefSpan: typeof m56.briefSpan;
+  const briefDays: typeof m56.briefDays;
+  const briefFood: typeof m56.briefFood;
+  const briefWeight: typeof m56.briefWeight;
+  const briefTrain: typeof m56.briefTrain;
+  const briefHabits: typeof m56.briefHabits;
+  const briefDayLines: typeof m56.briefDayLines;
 }

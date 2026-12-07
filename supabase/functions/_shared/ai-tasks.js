@@ -548,16 +548,22 @@ ${v.clients}`,
     json: true,
     feature: "coach",
     vars: ["name", "goal", "weeks", "notes", "last"],
-    build: (v) =>
-      `You help a coach prepare to talk to a client. From the last weeks of this client's figures, the coach's own notes and the client's last check-in, write what the coach should have in mind. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or comment on its absence. No medical advice, no diagnosis, no emoji, no markdown.
-Reply with only JSON: {"summary": two or three sentences on how the last weeks have gone, "wins": [up to three short things that went well], "stuck": [up to three short things that are not moving], "ask": [up to three questions worth asking them]}
+    // optional: an older app sends weeks only. span is 7, 14 or 30; days is a line a day over that span
+    optional: ["span", "days"],
+    build: (v) => {
+      const span = String(v.span || "").trim(); // the app sends 7, 14 or 30
+      return `You help a coach prepare to talk to a client. From ${span ? "the last " + span + " days" : "the last weeks"} of this client's figures, the coach's own notes and the client's last check-in, write what the coach should have in mind.${span ? " Keep to those " + span + " days: the weekly figures are only there to compare with." : ""} Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or comment on its absence. No medical advice, no diagnosis, no emoji, no markdown.
+Reply with only JSON: {"summary": two or three sentences on how ${span ? "these days have" : "the last weeks have"} gone, "wins": [up to three short things that went well], "stuck": [up to three short things that are not moving], "ask": [up to three questions worth asking them]}
 Client: ${v.name}. Goal: ${v.goal}.
-Weekly figures, oldest first:
+${span && v.days ? `Day by day, oldest first:
+${v.days}
+` : ""}Weekly figures, oldest first:
 ${v.weeks}
 The coach's own notes:
 ${v.notes}
 Their last check-in:
-${v.last}`,
+${v.last}`;
+    },
   },
   // Turns a coach's question about their clients into a filter the app applies itself. No client data is sent:
   // only the question. The app works out who matches from what it already holds.

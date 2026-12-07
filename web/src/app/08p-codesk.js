@@ -12,7 +12,7 @@ matchMedia(CO_WIDE).addEventListener('change', () => {
   if (S.ready && isCoach()) render();
 });
 // search, filter, tag, the column sorted by, whether it is the board, and the clients ticked
-const CD = { q: '', f: 'all', tag: '', s: '', up: false, board: false, view: '', sel: new Set() };
+const CD = { q: '', f: 'all', tags: [], s: '', up: false, board: false, view: '', sel: new Set() };
 const cdToAnswer = () => ckInbox().filter(k => ckWaits(k)).length;
 const cdUnread = () =>
   clientList()
@@ -32,8 +32,9 @@ function coSidebar() {
       `<button class="sb-i" data-act="${act}"${name ? ` data-tour="${name}"` : ''}>${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
-  return `${modeSideHtml()}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button>
-    <div class="sb-g">Workspace</div>
+  return sbFrame(
+    `<button class="btn ember sb-main sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`,
+    `<div class="sb-g">Workspace</div>
     ${item('home', 'home', 'Dashboard')}
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
@@ -50,17 +51,19 @@ function coSidebar() {
     ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
     <div class="sb-g">Your business</div>
     ${tool('cgPage', 'flag', 'Your page')}
-    ${tool('coSlots', 'clock', 'Times for calls')}
-    ${tool('coLeads', 'users', 'Leads')}
-    ${tool('coExport', 'book', 'Export your work')}
-    ${PAY.srv && PAY.srv.set_up ? tool('payHome', 'card', 'Payments') : ''}`
+    ${tool('coLeads', 'users', 'Leads')}`
         : `<div class="sb-g">Your business</div>
-    ${tool('coLeads', 'users', 'Leads')}
-    ${tool('coExport', 'book', 'Export your work')}`
+    ${tool('coLeads', 'users', 'Leads')}`
     }
-    ${item('settings', 'sliders', 'Settings')}
-    <div class="sb-sp"></div>
-    <button class="btn ember sb-add" data-act="coAdd">${ic('plus')} Add a client</button>`;
+    ${item('settings', 'sliders', 'Settings')}`,
+  );
+}
+/* Both side bars, the coach's and a person's own (08w-mine.js), have one frame, so swapping one for the other
+   moves nothing: the switch, the main button and the search stay pinned at the top, and on a short screen the
+   list scrolls between them. Times for calls, Export your work and Payments are rows in Settings (Messages and
+   calls, Clients and data, Plan and payments), and on a phone Home shortcuts. */
+function sbFrame(main, list) {
+  return `<div class="sb-top">${modeSideHtml()}${main}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button></div><div class="sb-list">${list}</div>`;
 }
 const cdHead = (title, sub, right = '') =>
   `<div class="pg-h"><div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div><div class="pg-a">${right}</div></div>`;
@@ -204,6 +207,19 @@ const CD_COLS = {
         : '<span class="muted">–</span>';
     },
   ],
+  // who keeps the record: the client in their own Ember account, Ember's sample, or the coach by hand
+  acct: [
+    'Account',
+    x => ({ live: 'a', sample: 'c', manual: 'b' })[x.c.kind] || null,
+    c =>
+      c.kind === 'live'
+        ? '<span class="small">Ember account</span>'
+        : c.kind === 'sample'
+          ? '<span class="pill">Sample</span>'
+          : c.kind === 'manual'
+            ? '<span class="small muted">Kept by you</span>'
+            : '<span class="muted">–</span>',
+  ],
   look: [
     'Status',
     x => x.al.length,
@@ -245,11 +261,10 @@ function cdRows() {
           c.name.toLowerCase().includes(q) ||
           (c.st.progN || '').toLowerCase().includes(q) ||
           coTagsOf(c).some(t => t.toLowerCase().includes(q))) &&
-        (!CD.tag || coTagsOf(c).includes(CD.tag)) &&
+        // any of the tags chosen
+        (!CD.tags.length || coTagsOf(c).some(t => CD.tags.includes(t))) &&
         (CD.f === 'all' ||
           CD.f === 'arch' ||
-          (CD.f === 'look' && al.length) ||
-          (CD.f === 'live' && c.kind === 'live') ||
           // one of the dashboard's states (08vq-dash.js)
           (CD.f.startsWith('st:') && c.kind !== 'me' && dhStateOf(c, al) === CD.f.slice(3))),
     );
@@ -268,28 +283,32 @@ function cdTableBody() {
   const rows = cdRows(),
     cols = cdCols();
   if (!rows.length)
-    return `<tr><td colspan="${cols.length + 2}"><p class="empty">${CD.q || CD.f !== 'all' || CD.tag ? 'No client matches that.' : 'No clients yet. Invite one from Add a client.'}</p></td></tr>`;
+    return `<tr><td colspan="${cols.length + 3}"><p class="empty">${cdFiltered() ? 'No client matches that.' : 'No clients yet. Invite one from Add a client.'}</p></td></tr>`;
   return rows
     .map(({ c, al }) => {
       const st = c.st || {};
       return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}">
         <td class="pick">${c.kind === 'me' ? '' : `<input type="checkbox" data-act="cdPick" data-id="${c.id}" ${CD.sel.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.name)}">`}</td>
-        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${cols.includes('tags') ? '' : tagPills(c)}</span></span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}</span></td>
-        ${cols.map(k => `<td class="c-${k}">${CD_COLS[k][2](c, st, al)}</td>`).join('')}
+        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? '' : kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${cols.includes('tags') ? '' : tagPills(c)}</span></span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}</span></td>
+        ${cols.map(k => `<td class="c-${k}">${CD_COLS[k][2](c, st, al)}</td>`).join('')}<td class="cd-ce"></td>
       </tr>`;
     })
     .join('');
 }
-/* the fortnight: everyone on one screen, a row a client and a square a day. Food against target where it is
-   shared, a dot for a session; a client tracked by hand has sessions only. Read from what is already here. */
+/* the week: everyone on one screen, a row a client and a square a day, over the last 7, 14 or 30 days (the
+   same choice a client's Overview keeps, ovDays). Food against target where it is shared, a dot for a session;
+   a client tracked by hand has sessions only. Read from what is already here. */
 function cdHeat(all) {
   const tk = today(),
-    keys = Array.from({ length: 14 }, (_, i) => addDays(tk, i - 13)),
+    N = ovDays(),
+    keys = ovSpan(N),
     rows = (all ? clientList().map(c => ({ c })) : cdRows()).filter(
       x => x.c.kind !== 'me' && (all ? !coArchived(x.c) : true),
     );
-  if (!rows.length) return `<section class="card"><p class="empty">No client matches that.</p></section>`;
-  return `<section class="card ctab-w" id="cdHeat"><table class="ctab heat"><thead><tr><th>Client</th>${keys.map(k => `<th class="hd${wdOf(k) === 0 ? ' mon' : ''}">${WD[wdOf(k)].slice(0, 1)}<small>${pdate(k).getDate()}</small></th>`).join('')}<th>Food</th><th>Sessions</th></tr></thead><tbody>${rows
+  // on a computer the choice of days sits over the squares
+  const top = !all && guided() ? `<div class="between cd-hh"><b>The last ${N} days</b>${cdDaysSeg()}</div>` : '';
+  if (!rows.length) return `${top}<section class="card"><p class="empty">No client matches that.</p></section>`;
+  return `${top}<section class="card ctab-w" id="cdHeat"><table class="ctab heat d${N}"><thead><tr><th>Client</th>${keys.map(k => `<th class="hd${wdOf(k) === 0 ? ' mon' : ''}">${WD[wdOf(k)].slice(0, 1)}<small>${pdate(k).getDate()}</small></th>`).join('')}<th>Food</th><th>Sessions</th></tr></thead><tbody>${rows
     .map(({ c }) => {
       const D = cvData(c),
         food = D.shares('food') && D.diary,
@@ -307,15 +326,28 @@ function cdHeat(all) {
           return `<td class="hc${wdOf(k) === 0 ? ' mon' : ''}"><i class="${!food ? 'ns' : on ? cvNear(h.k, tg) : 'none'}${tr ? ' tr' : ''}" title="${shortDate(k)}: ${!food ? 'food not shown' : on ? fmt(h.k) + ' kcal' : 'nothing logged'}${tr ? ', trained' : ''}"></i></td>`;
         })
         .join('');
-      return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}"><td><b class="ell" style="display:block;max-width:180px">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}</td>${cells}<td class="tn">${food ? nf + ' of 14' : '<span class="muted">' + (D.own ? 'By hand' : 'Not shared') + '</span>'}</td><td class="tn">${train ? nt : '<span class="muted">Not shared</span>'}</td></tr>`;
+      return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}"><td><b class="ell" style="display:block;max-width:180px">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}</td>${cells}<td class="tn">${food ? nf + ' of ' + N : '<span class="muted">' + (D.own ? 'By hand' : 'Not shared') + '</span>'}</td><td class="tn">${train ? nt : '<span class="muted">Not shared</span>'}</td></tr>`;
     })
     .join('')}</tbody></table>
     <div class="row tiny muted" style="gap:12px;flex-wrap:wrap;padding:10px 14px"><span class="row" style="gap:5px"><i class="ag-k in"></i>Within 10% of target</span><span class="row" style="gap:5px"><i class="ag-k under"></i>Under</span><span class="row" style="gap:5px"><i class="ag-k over"></i>Over</span><span class="row" style="gap:5px"><i class="ag-k none"></i>Not logged</span><span class="row" style="gap:5px"><i class="ag-k tr"></i>A dot is a session</span></div></section>`;
 }
+/* how many days the week view covers: 7, 14 or 30, kept with a client's Overview's choice */
+const cdDaysSeg = () =>
+  segHtml(
+    'cdDays',
+    OV_DAYS.map(n => [String(n), n + ' days']),
+    String(ovDays()),
+  );
+SEG.cdDays = v => {
+  LS.set('ember:ovDays', +v);
+  const sh = $('#cdHeatAt');
+  if (sh) sh.innerHTML = cdHeat(true);
+  else cdRedrawRows();
+};
 /* the same on a phone, from the clients list */
 A.coHeat = () =>
   openSheet(
-    `${sh('The fortnight')}<div class="sheet-b"><div style="overflow-x:auto">${cdHeat(true)}</div><p class="tiny muted">Everyone's last 14 days. Tap a row to open the client.</p></div>`,
+    `${sh('Everyone, day by day')}<div class="sheet-b">${guided() ? cdDaysSeg() : ''}<div style="overflow-x:auto" id="cdHeatAt">${cdHeat(true)}</div><p class="tiny muted">A square a day for each client. Tap a row to open the client.</p></div>`,
     true,
   );
 /* the board: every client in the column their state puts them in, worked out, not dragged */
@@ -364,10 +396,14 @@ function cdBoard() {
     }${n ? '' : '<p class="tiny muted" style="padding:6px 2px">Nobody here.</p>'}</div>`;
   }).join('')}</div>`;
 }
+/* is anything narrowing the list? */
+const cdFiltered = () => !!(CD.q || CD.tags.length || CD.f !== 'all');
+/* a saved view's chips, and the way to save one, show only once there is something to show: a view saved, or a
+   search or filter that could be kept */
 function cdViewsBar() {
-  const tags = coAllTags(),
-    views = CO.views || [],
-    arch = clientList().some(coArchived);
+  const views = CO.views || [],
+    save = !CD.view && (cdFiltered() || CD.s);
+  if (!views.length && !save && !CD.view) return '';
   return `<div class="cd-bar" id="cdBar"><div class="chips">${views
     .map(
       v =>
@@ -375,36 +411,120 @@ function cdViewsBar() {
     )
     .join(
       '',
-    )}${tags.map(t => `<button class="chip-b tag" data-act="cdTag" data-t="${esc(t)}" aria-pressed="${CD.tag === t}">${esc(t)}</button>`).join('')}${arch ? `<button class="chip-b" data-act="cdArch" aria-pressed="${CD.f === 'arch'}">Archived</button>` : ''}</div><div class="row" style="gap:10px;margin-left:auto">${CD.view ? `<button class="link" data-act="cdViewDel">Remove this view</button>` : CD.q || CD.tag || CD.f !== 'all' || CD.s ? `<button class="link" data-act="cdViewSave">Save this view</button>` : ''}<button class="link" data-act="cdColsPick">Columns</button><button class="link" data-act="cdMany">Add several</button><button class="link" data-act="mvOpen">Move from another app</button></div></div>`;
+    )}</div>${CD.view ? `<button class="link" data-act="cdViewDel">Remove this view</button>` : save ? `<button class="link" data-act="cdViewSave">Save this view</button>` : ''}</div>`;
+}
+/* the controls over the list, in one row: search, Status, Tags, how it is laid out, and Add */
+const cdStatusName = () =>
+  CD.f === 'arch' ? 'Archived' : CD.f.startsWith('st:') ? dhStateName(CD.f.slice(3)) : 'Status';
+const cdTagsName = () => (CD.tags.length === 1 ? CD.tags[0] : CD.tags.length ? CD.tags.length + ' tags' : 'Tags');
+const cdDrop = (act, id, label, on) =>
+  `<button class="btn sm ghost cd-dd${on ? ' on' : ''}" data-act="${act}" id="${id}" aria-haspopup="menu" aria-expanded="false">${esc(label)}${ic('chev-d')}</button>`;
+function cdControls() {
+  return `<div class="cd-ctl" id="cdCtl"><input class="inp" id="cdQ" type="search" placeholder="Search clients and tags" value="${esc(CD.q)}" data-on="cdQ" autocomplete="off" aria-label="Search clients"><span class="cd-ctr" id="cdCtlR">${cdCtlRest()}</span></div>`;
+}
+/* everything in the row but the search, which keeps its cursor while the list is drawn again */
+function cdCtlRest() {
+  return `${cdDrop(
+    'cdStatus',
+    'cdStatusB',
+    cdStatusName(),
+    CD.f !== 'all',
+  )}${cdDrop('cdTags', 'cdTagsB', cdTagsName(), CD.tags.length)}${segHtml(
+    'cdB',
+    [
+      ['t', 'Table'],
+      ['b', 'Board'],
+      ['h', 'Week'],
+    ],
+    CD.heat ? 'h' : CD.board ? 'b' : 't',
+  )}<span class="cd-add"><button class="btn sm ember" data-act="coAdd">${ic('plus')} Add a client</button><button class="btn sm ember cd-addm" data-act="cdAddMenu" aria-label="More ways to add clients" aria-haspopup="menu">${ic('chev-d')}</button></span>`;
 }
 function coClientsDesk() {
   const cs = clientList();
-  return `${cdHead(
-    'Clients',
-    cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace',
-    `<input class="inp" id="cdQ" type="search" placeholder="Search clients and tags" value="${esc(CD.q)}" data-on="cdQ" autocomplete="off" aria-label="Search clients">${segHtml(
-      'cdF',
-      [
-        ['all', 'All'],
-        ['look', 'Need a look'],
-        ['live', 'Live'],
-      ].concat(CD.f.startsWith('st:') ? [[CD.f, dhStateName(CD.f.slice(3))]] : []),
-      CD.f === 'arch' ? '' : CD.f,
-    )}${segHtml(
-      'cdB',
-      [
-        ['t', 'Table'],
-        ['b', 'Board'],
-        ['h', 'Fortnight'],
-      ],
-      CD.heat ? 'h' : CD.board ? 'b' : 't',
-    )}<button class="btn sm ember" data-act="coAdd">${ic('plus')} Add a client</button>`,
-  )}
+  return `${cdHead('Clients', cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace', `<div id="cdCtlAt">${cdControls()}</div>`)}
   <div id="cdBarAt">${cdViewsBar()}</div><div id="cdBulkAt">${bulkBar()}</div>
   <div id="cdMainAt">${cdMain()}</div>
   ${cdSampleNote(cs)}
-  <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you: a figure they do not share shows as not shared.' : 'Everyone you add here is tracked by you.'}</p>`;
+  <p class="tiny muted">${coachingOn() ? 'A client with an Ember account accepted your invitation and chose what to share with you: a figure they do not share shows as not shared.' : 'Everyone you add here is tracked by you.'}</p>`;
 }
+/* the other ways to add clients, under the arrow beside Add a client */
+A.cdAddMenu = (_, el) =>
+  openMenu(
+    el,
+    [
+      coachingOn() && { act: 'cgInvite', icon: 'link', label: 'Invite to Ember' },
+      { act: 'cdMany', icon: 'users', label: 'Add several clients' },
+      { act: 'mvOpen', icon: 'upload', label: 'Move from another app' },
+    ].filter(Boolean),
+  );
+/* Status: the five states the dashboard uses, each with how many are in it, and Archived */
+A.cdStatus = (_, el) => {
+  const all = clientsShown().filter(c => c.kind !== 'me'),
+    on = all.filter(c => !coArchived(c)),
+    n = {};
+  on.forEach(c => {
+    const k = dhStateOf(c);
+    n[k] = (n[k] || 0) + 1;
+  });
+  const arch = all.length - on.length;
+  openMenu(
+    el,
+    [{ act: 'cdF', icon: 'users', label: 'Everyone', data: { f: 'all' }, on: CD.f === 'all', n: on.length }]
+      .concat(
+        DASH_STATES.map(([k, l]) => ({
+          act: 'cdF',
+          dot: k,
+          label: l,
+          data: { f: 'st:' + k },
+          on: CD.f === 'st:' + k,
+          n: n[k] || 0,
+        })),
+      )
+      .concat(
+        arch
+          ? [{ act: 'cdF', icon: 'lock', label: 'Archived', data: { f: 'arch' }, on: CD.f === 'arch', n: arch }]
+          : [],
+      ),
+  );
+};
+A.cdF = ({ f }) => {
+  CD.f = f;
+  CD.view = '';
+  cdRedrawRows();
+};
+/* Tags: the coach's own, several at once (a client with any of them shows); the menu stays open while ticking */
+A.cdTags = (_, el) => {
+  const tags = coAllTags(),
+    cs = clientsShown().filter(c => c.kind !== 'me' && !coArchived(c));
+  openMenu(
+    el,
+    tags.length
+      ? tags
+          .map(t => ({
+            act: 'cdTagFlip',
+            label: t,
+            data: { t },
+            on: CD.tags.includes(t),
+            n: cs.filter(c => coTagsOf(c).includes(t)).length,
+          }))
+          .concat(CD.tags.length ? [{ act: 'cdTagsClear', icon: 'x', label: 'Clear tags' }] : [])
+      : [{ note: 'No tags yet. Give a client one from their page, under Set up, then Tags.' }],
+  );
+};
+A.cdTagFlip = ({ t }) => {
+  CD.tags = CD.tags.includes(t) ? CD.tags.filter(x => x !== t) : CD.tags.concat([t]);
+  CD.view = '';
+  cdRedrawRows();
+  setTimeout(() => {
+    const b = $('#cdTagsB');
+    if (b) A.cdTags({}, b);
+  }, 0);
+};
+A.cdTagsClear = () => {
+  CD.tags = [];
+  CD.view = '';
+  cdRedrawRows();
+};
 const cdMain = () =>
   CD.heat
     ? cdHeat()
@@ -419,13 +539,16 @@ function cdHeadCells() {
     th('name', 'Client', true) +
     cdCols()
       .map(k => th(k, CD_COLS[k][0], !!CD_COLS[k][1]))
-      .join('')
+      .join('') +
+    `<th class="cd-ce"><button class="icon-btn" data-act="cdColsPick" aria-label="Choose columns" title="Columns">${ic('sliders')}</button></th>`
   );
 }
 const cdRedrawRows = () => {
   const m = $('#cdMainAt'),
     bar = $('#cdBarAt'),
-    bulk = $('#cdBulkAt');
+    bulk = $('#cdBulkAt'),
+    ctl = $('#cdCtlR');
+  if (ctl) ctl.innerHTML = cdCtlRest();
   if (m) m.innerHTML = cdMain();
   if (bar) bar.innerHTML = cdViewsBar();
   if (bulk) bulk.innerHTML = bulkBar();
@@ -442,35 +565,20 @@ I.cdQ = el => {
   CD.view = '';
   cdRedrawRows();
 };
-SEG.cdF = v => {
-  CD.f = v;
-  CD.view = '';
-  cdRedrawRows();
-};
 SEG.cdB = v => {
   CD.board = v === 'b';
   CD.heat = v === 'h';
   cdRedrawRows();
 };
-A.cdTag = ({ t }) => {
-  CD.tag = CD.tag === t ? '' : t;
-  CD.view = '';
-  cdRedrawRows();
-};
-A.cdArch = () => {
-  CD.f = CD.f === 'arch' ? 'all' : 'arch';
-  CD.view = '';
-  render();
-};
 /* a saved view: the search, filter, tag and order as they stand, under a name */
 A.cdViewSave = () =>
   openSheet(
-    `${sh('Save this view')}<div class="sheet-b"><label class="f">Call it<input class="inp" id="cvwN" maxlength="24" placeholder="Monday check-ins" autocomplete="off"></label><p class="tiny muted">Keeps the search, filter, tag and order as they are now, one tap away above the list.</p></div><div class="sheet-f"><button class="btn" data-act="cdViewSaveGo">Save</button></div>`,
+    `${sh('Save this view')}<div class="sheet-b"><label class="f">Call it<input class="inp" id="cvwN" maxlength="24" placeholder="Monday check-ins" autocomplete="off"></label><p class="tiny muted">Keeps the search, status, tags and order as they are now, one tap away above the list.</p></div><div class="sheet-f"><button class="btn" data-act="cdViewSaveGo">Save</button></div>`,
   );
 A.cdViewSaveGo = () => {
   const n = ($('#cvwN').value || '').trim().slice(0, 24);
   if (!n) return toast('Give it a name.');
-  const v = { id: newId(), n, q: CD.q, f: CD.f, tag: CD.tag, s: CD.s, up: CD.up };
+  const v = { id: newId(), n, q: CD.q, f: CD.f, tags: CD.tags.slice(), s: CD.s, up: CD.up };
   CO.views = (CO.views || []).concat([v]).slice(-12);
   CD.view = v.id;
   saveCO();
@@ -480,10 +588,20 @@ A.cdViewSaveGo = () => {
 A.cdView = ({ id }) => {
   const v = (CO.views || []).find(x => x.id === id);
   if (!v) return;
-  if (CD.view === id) Object.assign(CD, { view: '', q: '', f: 'all', tag: '', s: '', up: false });
-  else Object.assign(CD, { view: id, q: v.q || '', f: v.f || 'all', tag: v.tag || '', s: v.s || '', up: !!v.up });
+  if (CD.view === id) Object.assign(CD, { view: '', q: '', f: 'all', tags: [], s: '', up: false });
+  else
+    Object.assign(CD, {
+      view: id,
+      q: v.q || '',
+      f: cdOldF(v.f),
+      tags: v.tags || (v.tag ? [v.tag] : []),
+      s: v.s || '',
+      up: !!v.up,
+    });
   render();
 };
+/* a view saved before the Status menu: "Need a look" is that state now, and "Live" became the Account column */
+const cdOldF = f => (f === 'look' ? 'st:look' : !f || f === 'live' ? 'all' : f);
 A.cdViewDel = () => {
   CO.views = (CO.views || []).filter(v => v.id !== CD.view);
   CD.view = '';
