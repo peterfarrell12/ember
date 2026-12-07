@@ -2668,12 +2668,15 @@ try {
       // the name: on the page too, and so beside it in each client's app
       const was = await a.inputValue("#setName");
       await a.fill("#setName", "Coach Ann B");
+      // "Saved" shows for 1.8 s once the page is saved, so wait for it from before Enter:
+      // waiting only after the database poll below could miss it altogether
+      const saved = a.waitForSelector("#stName .st-ok", { timeout: 20000 });
       await a.press("#setName", "Enter");
       await until("the new name on the page", async () => {
         const { data } = await admin.from("coach_pages").select("name").eq("coach_id", people[0]);
         return !!data[0] && data[0].name === "Coach Ann B";
       });
-      await a.waitForSelector("#stName .st-ok", { timeout: 20000 }).catch(async (e) => {
+      await saved.catch(async (e) => {
         const seen = await a.evaluate(() => ({
           toasts: [...document.querySelectorAll("#toasts .toast")].map((t) => t.innerText),
           sheets: [...document.querySelectorAll(".sheet, dialog[open]")].map((t) => t.innerText.slice(0, 200)),
