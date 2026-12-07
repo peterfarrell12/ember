@@ -638,9 +638,15 @@ The question: ${v.question}`,
     json: true,
     feature: "coach",
     vars: ["name", "figures", "answers", "last"],
+    // optional: an older app does not send it, and then no parts are asked for
+    optional: ["areas"],
     build: (v) =>
       `You help a coach read a client's weekly check-in. Work only from what is given; where a figure is missing the client has chosen not to share it, so do not guess it or comment on its absence. No medical advice, no diagnosis, no emoji, no markdown.
-Reply with only JSON: {"summary": two or three short sentences for the coach on how the week went and the one thing that most needs attention, "reply": a draft reply from the coach to the client in three to five sentences, specific to the figures and their answers, warm but direct, with one clear focus for next week, addressing them by first name}
+${
+        v.areas
+          ? `The coach replies in parts, one for each area of the check-in. Reply with only JSON: {"summary": two or three short sentences for the coach on how the week went and the one thing that most needs attention, "reply": the opening of the coach's reply in one or two sentences, addressing them by first name, with one clear focus for next week, "parts": an object whose keys are some of these area names, exactly as written: ${v.areas}; each value is one or two sentences from the coach about that area only, specific to its figures and answers, warm but direct; leave out an area with nothing worth saying}`
+          : `Reply with only JSON: {"summary": two or three short sentences for the coach on how the week went and the one thing that most needs attention, "reply": a draft reply from the coach to the client in three to five sentences, specific to the figures and their answers, warm but direct, with one clear focus for next week, addressing them by first name}`
+      }
 Client: ${v.name}.
 The week's figures from their diary: ${v.figures}.
 Their answers:\n${v.answers}

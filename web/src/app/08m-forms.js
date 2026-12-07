@@ -637,7 +637,7 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -949,8 +949,10 @@ A.cgCkDraft = async () => {
   }
 };
 A.cgCkReply = async () => {
-  const text = ($('#ckReply').value || '').trim();
+  // the page by area joins the overall words and each area's note into one reply (ckJoinReply)
+  const text = ($('#ckrBody') ? ckrText() : $('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
+  if (text.length > 3900) return toast('That reply is too long to send. Shorten one of the notes.');
   const go = $('#ckSend'),
     rec = ($('#ckRec') ? $('#ckRec').value : '').trim(),
     c = getClient(CKO.c),
@@ -968,6 +970,7 @@ A.cgCkReply = async () => {
     // a sample client: the reply stays with the sample on this device, and nothing is sent
     if (t) recOf(c.id).t = t;
     sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
+    delete CKR.keep[id];
     closeSheet();
     if ($('#ccBody')) renderClient();
     render();
@@ -982,6 +985,7 @@ A.cgCkReply = async () => {
       saveCO();
     }
     await (await cgApi()).checkinReply(id, text + (rec ? '\n\nRecording: ' + rec : ''));
+    delete CKR.keep[id];
     closeSheet();
     CG.inboxAt = 0;
     CG.inbox2 = (CG.inbox2 || []).map(k =>
