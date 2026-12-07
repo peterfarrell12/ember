@@ -145,6 +145,8 @@ const ktIng = e => ({
   n: String(e.n || '').slice(0, 80),
   ...(e.g ? { g: r1(e.g) } : {}),
   ...(e.u && !e.g ? { u: String(e.u).slice(0, 30) } : {}),
+  ...(e.opt ? { opt: 1 } : {}),
+  ...(e.fid ? { fid: String(e.fid).slice(0, 40) } : {}),
   ...(e.k != null
     ? {
         k: r0(e.k),
@@ -162,7 +164,8 @@ const ktIng = e => ({
 /* a serving: the coach's own figures where they typed them, else the ingredients that carry figures added up */
 function ktPer(b) {
   if (b.hand && b.per && b.per.k) return { k: r0(b.per.k), p: r1(b.per.p), c: r1(b.per.c), f: r1(b.per.f), hand: true };
-  const all = b.items || [],
+  // an optional part is weighed for one serving and is not in the serving's own figure (see optAdds)
+  const all = (b.items || []).filter(x => !x.opt),
     its = all.filter(x => x.k != null),
     sv = b.sv || 1;
   if (!its.length) return null;
@@ -216,11 +219,11 @@ function ktRecipeHtml(it, live) {
         ? `<span class="kt-pic big ${it._pic ? 'on' : ''}" ${it._pic ? `style="background-image:url('${it._pic}')"` : `data-fp="${esc(b.photo)}"`}>${ic('fork')}</span>`
         : '',
     figures = per
-      ? `<div class="card kt-per"><div class="tiny muted">A serving</div><div class="grid4"><span><b class="tn">${fmt(per.k)}</b>kcal</span><span><b class="tn">${r0(per.p)} g</b>protein</span><span><b class="tn">${r0(per.c)} g</b>carbs</span><span><b class="tn">${r0(per.f)} g</b>fat</span></div><p class="tiny muted">${per.hand ? `${live ? 'Your coach’s' : 'Your'} own figures, as typed. Ember has not worked them out.` : `${srcBadge('R')} Worked out from the ingredients in Ember’s food data${per.n < per.of ? `, from ${per.n} of the ${per.of}: the rest carry no figures` : ''}.`}</p></div>`
+      ? `<div class="card kt-per"><div class="tiny muted">A serving${!per.hand && withWords(per.k, b.items) ? ` · <span class="kt-with">${esc(withWords(per.k, b.items))}</span>` : ''}</div><div class="grid4"><span><b class="tn">${fmt(per.k)}</b>kcal</span><span><b class="tn">${r0(per.p)} g</b>protein</span><span><b class="tn">${r0(per.c)} g</b>carbs</span><span><b class="tn">${r0(per.f)} g</b>fat</span></div><p class="tiny muted">${per.hand ? `${live ? 'Your coach’s' : 'Your'} own figures, as typed. Ember has not worked them out.` : `${srcBadge('R')} Worked out from the ingredients in Ember’s food data${per.n < per.of ? `, from ${per.n} of the ${per.of}: the rest carry no figures` : ''}.`}</p></div>`
       : '',
     left = `${pic}${meta ? `<p class="small muted">${meta}</p>` : ''}${(b.tags || []).length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${b.tags.map(t => `<span class="pill">${esc(t)}</span>`).join('')}</div>` : ''}${figures}
     ${b.al ? `<div class="banner">${ic('alert')}<span><b>${live ? 'From your coach' : 'Your note'}:</b> ${esc(b.al)}${live ? ' This is your coach’s own note. Ember has not checked it, so read the labels on what you buy.' : ''}</span></div>` : ''}
-    ${(b.items || []).length ? `<div><div class="grp" style="margin-top:0">Ingredients</div>${b.items.map(x => `<div class="between small kt-ing"><span>${esc(x.n)}</span><span class="muted tn">${x.g ? fmt(x.g) + ' g' : esc(x.u || '')}</span></div>`).join('')}</div>` : ''}`,
+    ${(b.items || []).length ? `<div><div class="grp" style="margin-top:0">Ingredients</div>${ingGroups(b.items, x => `<div class="between small kt-ing"><span>${esc(x.n)}</span><span class="muted tn">${x.g ? fmt(x.g) + ' g' : esc(x.u || '')}${x.opt && x.k != null && x.g ? ' · ' + fmt(x.k) + ' kcal' : ''}</span></div>`)}</div>` : ''}`,
     right = `${steps.length ? `<div><div class="grp" style="margin-top:0">Method</div><ol class="kt-steps">${steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>` : ''}
     ${site ? `<p class="small">${steps.length ? 'From' : 'The method is on'} <a class="link" href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(b.from || site.replace(/^https?:\/\//, '').split('/')[0])}</a>, which opens outside Ember.</p>` : ''}
     ${b.note ? `<p class="small" style="white-space:pre-wrap">${esc(b.note)}</p>` : ''}`;
@@ -782,13 +785,14 @@ function ktRecipeDraw() {
     )
     .join('');
   $('#ktIngN').textContent = b.items.length ? ktPlural(b.items.length, 'ingredient') : '';
-  $('#ktIng').innerHTML =
-    b.items
-      .map(
+  // each ingredient opens to change how much, swap the food, make it optional or remove it
+  $('#ktIng').innerHTML = b.items.length
+    ? ingGroups(
+        b.items,
         (x, i) =>
-          `<div class="kt-ingr"><span class="grow" style="min-width:0"><span class="ell" style="display:block">${esc(x.n)}</span><small class="muted">${x.k != null ? `${x.g ? fmt(x.g) + ' g · ' : ''}${fmt(x.k)} kcal · ${r0(x.p)} g protein` : 'No figures'}</small></span>${x.k != null ? srcBadge(x.src) : ''}<button class="icon-btn" data-act="ktIngDel" data-i="${i}" aria-label="Remove ${esc(x.n)}">${ic('x')}</button></div>`,
+          `<div class="kt-ingr"><button class="kt-ingb grow" data-act="ktIngOpen" data-i="${i}" aria-label="Change ${esc(x.n)}"><span class="ell" style="display:block">${esc(x.n)}</span><small class="muted">${x.k != null ? `${x.g ? fmt(x.g) + ' g' + (x.opt ? ' a serving' : '') + ' · ' : ''}${fmt(x.k)} kcal · ${r0(x.p)} g protein` : 'No figures'}</small></button>${x.k != null ? srcBadge(x.src) : ''}<button class="icon-btn" data-act="ktIngDel" data-i="${i}" aria-label="Remove ${esc(x.n)}">${ic('x')}</button></div>`,
       )
-      .join('') || '<p class="small muted">None yet.</p>';
+    : '<p class="small muted">None yet.</p>';
   $('#ktMatch').classList.toggle('hide', !typed);
   const pic = b.photo || ed.picUrl;
   $('#ktPicBox').innerHTML = ed.picUrl
@@ -820,7 +824,7 @@ function ktPerDraw() {
             '',
           )}</div><p class="tiny muted">Shown to the client as your own figures. A serving they log from this recipe is marked as entered by hand.</p>`
       : per
-        ? `<div class="grid4 kt-fig"><span><b class="tn">${fmt(per.k)}</b>kcal</span><span><b class="tn">${r0(per.p)} g</b>protein</span><span><b class="tn">${r0(per.c)} g</b>carbs</span><span><b class="tn">${r0(per.f)} g</b>fat</span></div><p class="tiny muted">Added up from ${per.n === per.of ? 'the ingredients' : per.n + ' of the ' + per.of + ' ingredients: the rest carry no figures'} and shared between ${b.sv || 1}.</p>`
+        ? `<div class="grid4 kt-fig"><span><b class="tn">${fmt(per.k)}</b>kcal</span><span><b class="tn">${r0(per.p)} g</b>protein</span><span><b class="tn">${r0(per.c)} g</b>carbs</span><span><b class="tn">${r0(per.f)} g</b>fat</span></div>${withWords(per.k, b.items) ? `<p class="small" id="ktWith">A serving comes to ${esc(withWords(per.k, b.items))}.</p>` : ''}<p class="tiny muted">Added up from ${per.n === per.of ? 'the ingredients' : per.n + ' of the ' + per.of + ' ingredients: the rest carry no figures'} and shared between ${b.sv || 1}.</p>`
         : `<p class="small muted">No figures yet. Add ingredients from the food list, have typed lines worked out, or type the figures yourself.</p>`
   }`;
 }
@@ -892,6 +896,29 @@ A.ktLine = () => {
 A.ktIngDel = ({ i }) => {
   KT.ed.b.items.splice(+i, 1);
   ktRecipeDraw();
+};
+A.ktIngOpen = ({ i }) => {
+  ktSync();
+  const b = KT.ed.b,
+    x = b.items[+i];
+  if (!x) return;
+  ingOpen(
+    { food: ingFood(x), g: x.g || 0, opt: !!x.opt, n: x.n },
+    next => {
+      if (!KT.ed || KT.ed.b !== b) return;
+      if (!next) b.items.splice(+i, 1);
+      else if (next.food && next.g > 0) b.items[+i] = ktIng(ingSaved(next));
+      else if (next.food) b.items[+i] = { n: next.food.n, ...(next.opt ? { opt: 1 } : {}) };
+      else {
+        const y = { ...x, n: next.n || x.n };
+        if (next.opt) y.opt = 1;
+        else delete y.opt;
+        b.items[+i] = y;
+      }
+      ktRecipeDraw();
+    },
+    { sv: b.sv || 1, who: 'your client' },
+  );
 };
 A.ktFood = () =>
   openAdd({
@@ -998,6 +1025,7 @@ A.ktSave = async () => {
     b = ed.b;
   if (!title) return toast('Give the recipe a name.');
   if (!b.items.length && !b.steps.length) return toast('Add the ingredients or the method.');
+  if (b.items.length && b.items.every(x => x.opt)) return toast('Add at least one ingredient that is not optional.');
   if (b.hand && !(b.per && b.per.k))
     return toast('Type the calories for a serving, or work them out from the ingredients.');
   const go = $('#ktGo');
@@ -1316,8 +1344,11 @@ A.foodOpen = async ({ id }) => {
       b = it.body || {},
       canKeep = per && !per.hand && per.n === per.of && b.items.every(x => x.g);
     KT.meal = KT.meal || mealNow();
+    const os =
+      !per || per.hand ? [] : (b.items || []).map((x, i) => [x, i]).filter(([x]) => x.opt && x.g > 0 && x.k != null);
+    KT.with = {};
     foot = per
-      ? `<div class="sheet-f stack" style="gap:8px">${segHtml('foodMeal', Object.entries(MEALS), KT.meal)}<div class="row kt-acts"><button class="btn ember" data-act="foodLog" data-id="${it.id}" id="foLog">Log a serving</button>${canKeep ? `<button class="btn ghost" data-act="foodKeep" data-id="${it.id}" id="foKeep" style="width:auto" ${S.recipes['co' + it.id] ? 'disabled' : ''}>${S.recipes['co' + it.id] ? 'Saved' : 'Save to my recipes'}</button>` : ''}</div></div>`
+      ? `<div class="sheet-f stack" style="gap:8px">${segHtml('foodMeal', Object.entries(MEALS), KT.meal)}${os.length ? `<div class="chips" id="foWith">${os.map(([x, i]) => `<button class="chip-b" data-act="foodWith" data-i="${i}" aria-pressed="false">With ${esc(optName(x.n))}</button>`).join('')}</div>` : ''}<div class="row kt-acts"><button class="btn ember" data-act="foodLog" data-id="${it.id}" id="foLog">Log a serving</button>${canKeep ? `<button class="btn ghost" data-act="foodKeep" data-id="${it.id}" id="foKeep" style="width:auto" ${S.recipes['co' + it.id] ? 'disabled' : ''}>${S.recipes['co' + it.id] ? 'Saved' : 'Save to my recipes'}</button>` : ''}</div></div>`
       : '';
   }
   const box = openSheet(
@@ -1329,6 +1360,11 @@ A.foodOpen = async ({ id }) => {
 };
 SEG.foodMeal = v => {
   KT.meal = v;
+};
+A.foodWith = ({ i }, el) => {
+  KT.with = KT.with || {};
+  KT.with[i] = !KT.with[i];
+  el.setAttribute('aria-pressed', String(KT.with[i]));
 };
 /* a serving into the diary: with the recipe's own figures where Ember worked them out, and marked as entered
    by hand where they are the coach's */
@@ -1364,7 +1400,20 @@ A.foodLog = async ({ id }, el) => {
     per = it && ktPer(it.body || {});
   if (!per || LENS) return;
   el.disabled = true;
-  await foodLogEntry(it.title, per, KT.meal || mealNow(), 1, !!per.hand);
+  const m = KT.meal || mealNow(),
+    withs = ((it.body || {}).items || []).filter((x, i) => x.opt && x.g > 0 && x.k != null && KT.with && KT.with[i]);
+  await foodLogEntry(it.title, per, m, 1, !!per.hand);
+  // an optional part ticked in goes in as its own line, at the portion the recipe gives it
+  if (withs.length)
+    await logEntries(
+      withs.map(x => {
+        const e = { ...x, b: x.b || '', m, u: '' };
+        delete e.opt;
+        return e;
+      }),
+      undefined,
+      { keep: true, quiet: true },
+    );
   libMark(id, true); // the coach is told a serving was logged: that and nothing more
   el.disabled = false;
 };
