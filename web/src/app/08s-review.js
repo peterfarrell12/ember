@@ -126,7 +126,7 @@ A.cmtGo = async () => {
 
 /* ---------- saved replies ---------- */
 /* where a saved reply or a draft goes: whichever box for writing is open */
-const writeBox = () => $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
+const writeBox = () => $('#ckrPart') || $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
 function snipFill(text) {
   const c = getClient((CH && CH.cid) || (CKO && CKO.c) || CC),
     box = writeBox();
@@ -336,11 +336,27 @@ function fbHtml(text) {
     .join('');
 }
 const REC_LINE = /\n*Recording: (https?:\/\/\S+)\s*$/;
-/* the reply card's body: the words, then the recording as a button if there is one */
-function fbCard(text) {
+/* the reply card's body: the words, then the recording as a button if there is one. A reply written in parts
+   (ckJoinReply) shows each part under what the client said in that area, so they see what the coach picked up. */
+function fbCard(text, answers) {
   const m = REC_LINE.exec(String(text || '')),
-    words = m ? text.slice(0, m.index) : text;
-  return `<p class="small" style="white-space:pre-wrap">${fbHtml(words)}</p>${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
+    words = m ? text.slice(0, m.index) : text,
+    sp = ckSplitReply(words),
+    areas = ckByArea((answers || []).filter(a => a && a.a && !a.skip)).filter(g => sp.parts[g.id]),
+    body = areas.length
+      ? `${sp.overall ? `<p class="small" style="white-space:pre-wrap">${fbHtml(sp.overall)}</p>` : ''}${areas
+          .map(
+            g =>
+              `<div class="fb-part"><b class="tiny muted">${esc(g.name)}</b>${g.answers
+                .slice(0, 2)
+                .map(
+                  a => `<p class="tiny muted fb-said">${esc(a.q)} <span>${esc(String(a.a).slice(0, 140))}</span></p>`,
+                )
+                .join('')}<p class="small" style="white-space:pre-wrap">${fbHtml(sp.parts[g.id])}</p></div>`,
+          )
+          .join('')}`
+      : `<p class="small" style="white-space:pre-wrap">${fbHtml(words)}</p>`;
+  return `${body}${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
 }
 
 /* ---------- review ---------- */
@@ -477,12 +493,21 @@ function rvWeekBox(c, k) {
 }
 /* photos and weekly figures can arrive a moment after a review opens: the week is drawn again when they do */
 function rvRedraw(cid) {
+  if ($('#ckrBody')) {
+    // the page by area: worked out again, keeping what the coach has written
+    const c = CKO && CKO.c === cid ? getClient(cid) : null,
+      k = c && ckList(c).find(x => x.id === CKO.id);
+    if (k) CKR.steps = ckrAreas(c, k, ckList(c));
+    if (typeof CKR.at === 'number' && !CKR.steps[CKR.at]) CKR.at = CKR.steps.length ? 0 : CKR_REPLY;
+    return ckrDraw();
+  }
   const box = $('#rvW'),
     c = CKO && CKO.c === cid ? getClient(cid) : null,
     k = c && ckList(c).find(x => x.id === CKO.id);
   if (box && k) box.innerHTML = rvWeekBox(c, k);
 }
 function rvOpen(id) {
+  if (ckrOn()) return ckrOpen(id); // with an account, the page by area (08vr-ckreview.js)
   const c = getClient(CC),
     list = ckList(c),
     k = list.find(x => x.id === id);

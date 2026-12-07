@@ -516,6 +516,7 @@ A.cdColFlip = ({ k }, el) => {
 
 /* ---------- check-ins ---------- */
 function coInboxDesk() {
+  if (ckrOn()) return coInboxQueue(); // with an account, the queue (08vr-ckreview.js)
   const card = cgInboxCard();
   return `${cdHead('Check-ins', 'Answers waiting for you, and check-ins that are late')}
   <div class="dash" data-tour="ck.page"><div class="stack">${card || `<section class="card"><h2>Check-ins</h2><p class="empty">Nothing waiting for an answer, and nobody is late.</p></section>`}</div>
