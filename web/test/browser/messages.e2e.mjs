@@ -102,17 +102,20 @@ try {
     await pg.fill('#ccPn #chT', '');
   });
 
-  await step('beside the open conversation the header has no Message button, and the M key goes to the box', async () => {
-    await pg.click('#ccBody').catch(() => {});
-    assert.equal(await pg.locator('.cv-qa [data-act="chat"]').isVisible(), false);
-    await pg.keyboard.press('m');
-    assert.equal(await pg.locator('.chat-pg').count(), 0);
-    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
-    await pg.locator('#ccPn #chT').blur();
-    await pg.keyboard.press('m');
-    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
-    assert.equal(await pg.inputValue('#ccPn #chT'), '');
-  });
+  await step(
+    'beside the open conversation the header has no Message button, and the M key goes to the box',
+    async () => {
+      await pg.click('#ccBody').catch(() => {});
+      assert.equal(await pg.locator('.cv-qa [data-act="chat"]').isVisible(), false);
+      await pg.keyboard.press('m');
+      assert.equal(await pg.locator('.chat-pg').count(), 0);
+      await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+      await pg.locator('#ccPn #chT').blur();
+      await pg.keyboard.press('m');
+      await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+      assert.equal(await pg.inputValue('#ccPn #chT'), '');
+    },
+  );
 
   await step('it folds to a bar, stays folded on the next client, and opens again', async () => {
     await pg.click('#ccPn [data-act="cpFlip"]');
