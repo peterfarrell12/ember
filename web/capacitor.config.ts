@@ -8,6 +8,8 @@ const config: CapacitorConfig = {
   backgroundColor: '#0f3d2e',
   plugins: {
     Keyboard: { resize: 'body' }, // the page shrinks above the keyboard, so sheets and their buttons stay in view
+    // a notification that arrives while Ember is open still shows, as it does with Ember closed
+    PushNotifications: { presentationOptions: ['badge', 'sound', 'alert'] },
   },
   android: {
     // The health plugin is Apple Health on the iPhone and Health Connect here (owner's approval, 7 December
@@ -19,6 +21,7 @@ const config: CapacitorConfig = {
       '@capgo/capacitor-health',
       '@capacitor/keyboard',
       '@capacitor/local-notifications',
+      '@capacitor/push-notifications', // takes push only once google-services.json is added (ANDROID_PUSH in push.js)
       '@capacitor/status-bar',
       '@capgo/capacitor-speech-recognition',
     ],

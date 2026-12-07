@@ -8314,6 +8314,29 @@ section[id^='nu'] > .between,
 .kt-ingr small {
   font-size: 12px;
 }
+/* an ingredient opens when tapped (04e-ingredient.js) */
+.kt-ingb,
+.re-ingb {
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.kt-ingb:hover .ell,
+.re-ingb:hover .n {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* the optional parts of a recipe, after the rest */
+.grp.ing-opt {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
 .kt-meal {
   padding-top: 6px;
   border-top: 1px solid var(--line);
@@ -8997,6 +9020,14 @@ table.ctab.kt-tab td:first-child {
 }
 .st-tm {
   width: 132px;
+}
+/* quiet hours: two hours side by side, "22:00 to 07:00", at every width */
+.st-c .st-hr {
+  width: 96px;
+  flex: none;
+}
+.st-c:has(.st-hr) {
+  flex-wrap: nowrap;
 }
 .st-col {
   width: 44px;
