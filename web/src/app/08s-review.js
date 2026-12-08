@@ -126,13 +126,15 @@ A.cmtGo = async () => {
 
 /* ---------- saved replies ---------- */
 /* where a saved reply or a draft goes: whichever box for writing is open */
-const writeBox = () => $('#ckrPart') || $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
+const writeBox = () =>
+  (ckrOn() && CKR.box && $('#ckrBody #' + CKR.box)) || $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
 function snipFill(text) {
   const c = getClient((CH && CH.cid) || (CKO && CKO.c) || CC),
     box = writeBox();
   if (!box) return;
   const t = text.replace(/\{name\}/gi, c ? c.name.split(' ')[0] : '');
   box.value = box.value.trim() ? box.value.replace(/\s*$/, '\n\n') + t : t;
+  box.dispatchEvent(new Event('input', { bubbles: true })); // the review keeps what is in its boxes as it changes
   box.focus();
 }
 A.snips = () => {
@@ -496,13 +498,10 @@ function rvWeekBox(c, k) {
 }
 /* photos and weekly figures can arrive a moment after a review opens: the week is drawn again when they do */
 function rvRedraw(cid) {
-  if ($('#ckrBody')) {
-    // the page by area: worked out again, keeping what the coach has written
-    const c = CKO && CKO.c === cid ? getClient(cid) : null,
-      k = c && ckList(c).find(x => x.id === CKO.id);
-    if (k) CKR.steps = ckrAreas(c, k, ckList(c));
-    if (typeof CKR.at === 'number' && !CKR.steps[CKR.at]) CKR.at = CKR.steps.length ? 0 : CKR_REPLY;
-    return ckrDraw();
+  if (ckrOn() && $('#ckrBody')) {
+    // the review in the client's page: drawn again, keeping what the coach has written and where they were typing
+    if (CC === cid && $('#ccBody')) ckrKeepFocus(renderClient);
+    return;
   }
   const box = $('#rvW'),
     c = CKO && CKO.c === cid ? getClient(cid) : null,
@@ -555,8 +554,13 @@ A.rvTargets = (_, el) => {
 async function rvTo(k) {
   const c = ckClient(k.link_id);
   if (!c) return;
-  closeSheet();
-  if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
+  if (ckrOn()) {
+    // with an account the review is the client's own page: the next client opens in the page already open
+    if (CC !== c.id || !$('#ccBody')) ($('#ccBody') ? swGo(c.id) : A.coClient({ id: c.id }));
+  } else {
+    closeSheet();
+    if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
+  }
   await cgCkLoad(c);
   rvOpen(k.id);
 }

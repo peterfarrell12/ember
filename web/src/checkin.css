@@ -1,292 +1,559 @@
-/* A check-in reviewed one area at a time, and the Check-ins page as a queue (08vr-ckreview.js).
-   The client's card shows the reply in the same parts (.fb-part, 08s-review.js). */
+/* A check-in reviewed on one screen (08vw-review.js), a client's page in seven tabs, and the Check-ins page as a
+   queue (08vr-ckreview.js). The client's Feedback page and the weekly check-in in three steps are at the foot. */
 
-/* ---------- the page ---------- */
-.ckr {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 12px 14px 24px;
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
+/* ---------- the coach's light: green, amber, red ---------- */
+.tl {
+  display: inline-flex;
+  gap: var(--s1);
+  flex-wrap: nowrap;
 }
-.ckr-h {
-  display: flex;
+.tl-b {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.ckr-t {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-.ckr-t h2 {
-  font-family: var(--display);
-  font-size: 22px;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-#ckrBody {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-/* the rail: every area, then the reply; on a phone it scrolls sideways */
-.ckr-rail {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 2px;
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.ckr-rail li {
-  flex: 1 0 auto;
-}
-.ckr-rail button {
-  width: 100%;
-  min-height: 52px;
-  padding: 6px 12px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tl-b i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.tl-b.a i {
+  background: var(--gold);
+}
+.tl-b.r i {
+  background: var(--bad);
+}
+.tl-b[aria-pressed='true'] {
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.tl-b.a[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.tl-b.r[aria-pressed='true'] {
+  border-color: var(--bad);
+  background: var(--ember-soft);
+  color: var(--bad);
+}
+
+/* ---------- the row under the tabs, where a tab holds more than one section ---------- */
+.csub {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  margin: calc(var(--s2) * -1) 0 0;
+}
+.csub button {
+  position: relative;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 99px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.csub button:hover {
+  color: var(--ink);
+}
+.csub button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.csub .ct-dot {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ---------- the review: the check-in, the week and weight, what stands out and quick changes ---------- */
+.rvw {
+  container: rvw / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.rvw > * {
+  min-width: 0;
+}
+.rvw-mid,
+.rvw-side {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.rvw .card {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--s3);
+  margin: 0;
 }
-.ckr-rail button small {
+.rvw h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 16px;
+  margin: 0;
+}
+.rvw h2 > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+@container rvw (min-width: 700px) {
+  .rvw-ck {
+    grid-row: span 2;
+  }
+}
+@media (min-width: 1000px) {
+  /* two columns once there is room: the check-in on the left, the rest beside it */
+  body.cow .rvw {
+    grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.25fr);
+  }
+  body.cow .rvw-ck {
+    grid-row: 1 / span 2;
+  }
+  body.cow .rvw-mid,
+  body.cow .rvw-side {
+    grid-column: 2;
+  }
+  body.cow .rvw.min {
+    grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.8fr);
+  }
+  body.cow .rvw.min .rvw-mid {
+    grid-column: 1;
+  }
+  body.cow .rvw.min .rvw-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (min-width: 1380px) {
+  /* three, as drawn: the check-in, the week and weight, what stands out over quick changes */
+  body.cow .rvw {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1.3fr) minmax(240px, 0.82fr);
+  }
+  body.cow .rvw-ck {
+    grid-row: auto;
+  }
+  body.cow .rvw-mid {
+    grid-column: 2;
+  }
+  body.cow .rvw-side {
+    grid-column: 3;
+  }
+}
+
+/* the week, a row a figure and a column a day */
+.rvg {
+  display: grid;
+  gap: 5px;
+}
+.rvg-r {
+  display: grid;
+  grid-template-columns: 62px repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  align-items: stretch;
+}
+.rvg-l {
   font-size: 12px;
+  font-weight: 700;
   color: var(--muted);
-  font-weight: 600;
+  align-self: center;
 }
-.ckr-rail button b {
+.rvg-h span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.rvg-h small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.rvg-c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 2px 1px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.15;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rvg-c.ok {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.rvg-c.off {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.rvg-c.rest,
+.rvg-c.none {
+  color: var(--muted);
+  font-weight: 500;
+}
+.rvg-c i {
+  font-style: normal;
+}
+.rvg-off {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rvw-wt svg.chart {
+  height: 96px;
+}
+.rvw-ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.rvw-ai {
+  display: grid;
+  gap: 6px;
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--ember-soft);
+}
+.rvw-ai .src {
+  justify-self: start;
+}
+/* quick changes */
+.rvq {
+  display: grid;
+}
+.rvq-r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.rvq-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rvq-f .inp {
+  width: 92px;
+  height: 38px;
+  min-height: 0;
+  padding: 4px 10px;
+  font-size: 15px;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rvq-f small {
+  min-width: 34px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.rvq-s {
   display: flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  min-height: 20px;
+  margin: 0;
+  color: var(--good-ink);
+  font-weight: 700;
 }
-.ckr-rail button.done {
-  border-color: var(--good);
-}
-.ckr-rail button[aria-current='step'] {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-.ckr-rail button[aria-current='step'] small {
-  color: inherit;
-  opacity: 0.8;
-}
-.ckr-rail .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ember);
-  flex: none;
+.rvq-s svg {
+  width: 15px;
+  height: 15px;
 }
 
-/* one area */
-.ckr-a {
+/* the check-in itself: the answers by area, then the reply */
+.ckr-hd {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.ckr-ah {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.ckr-ah h3,
-.ckr-pv h3 {
-  font-family: var(--display);
-  font-size: 26px;
-  line-height: 1.1;
-}
-.ckr-cols {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px 28px;
-}
-.ckr-sh {
-  flex: 3 1 300px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.ckr-said {
-  flex: 2 1 260px;
-  min-width: 0;
-  background: var(--surface-2);
-  border-radius: 14px;
-  padding: 12px 14px;
-}
-.ckr-said.none {
-  align-self: flex-start;
-}
-.ckr-lab {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.ckr-big {
-  display: flex;
-  align-items: baseline;
-  gap: 8px 10px;
-  flex-wrap: wrap;
-}
-.ckr-big b {
-  font-family: var(--display);
-  font-size: clamp(28px, 6vw, 40px);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.ckr-big span {
-  color: var(--muted);
-  font-size: 14px;
-}
-.ckr-d {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.ckr-bars {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  height: 120px;
-  border-bottom: 1px solid var(--line);
-  margin-top: 6px;
-}
-.ckr-bars span {
-  flex: 1 1 0;
-  background: var(--m-p);
-  border-radius: 6px 6px 0 0;
-}
-.ckr-bars span.hot {
-  background: var(--ember);
-}
-.ckr-bars span.none {
-  background: transparent;
-}
-.ckr-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 1px dashed var(--muted);
-}
-.ckr-bl {
-  display: flex;
-  gap: 8px;
-}
-.ckr-bl span {
-  flex: 1 1 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.ckr-row {
-  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
+  gap: var(--s2);
 }
-.ckr-row span:last-child {
+.ckr-hd h2 {
+  min-width: 0;
+  flex: 1;
+}
+.ckr-pick {
+  flex: 1;
+  min-width: 0;
+}
+.ckr-pick select {
+  width: 100%;
+  text-overflow: ellipsis;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.ckr-pick .sr,
+.ckq-sel .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ckr-min {
+  flex: none;
+}
+.ckr-sub {
+  margin: 0;
+}
+.ckr-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.ckr-as {
+  display: grid;
+  gap: var(--s3);
+}
+.ckr-g {
+  display: grid;
+  gap: 2px;
+}
+.ckr-gh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 26px;
+}
+.ckr-gh b {
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--muted);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
-.ckr-flag {
-  font-size: 14px;
-  background: var(--ember-soft);
-  color: var(--ember-ink);
-  border-radius: 12px;
-  padding: 8px 12px;
+.ckr-gh .link svg {
+  width: 13px;
+  height: 13px;
 }
 .ckr-q {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
 }
-.ckr-q:last-child {
-  border-bottom: 0;
+.ckr-q.one {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s3);
 }
-.ckr-q p {
-  font-size: 17px;
-  line-height: 1.4;
-  margin-top: 2px;
+.ckr-qq {
+  color: var(--muted);
+}
+.ckr-qa {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ckr-q:not(.one) .ckr-qa b {
+  font-weight: 600;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+}
+.ckr-qa small {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.ckr-qa small.big {
+  color: var(--ember-ink);
+  font-weight: 700;
 }
 .ckr-q p.tiny {
-  font-size: 12px;
+  grid-column: 1 / -1;
+  margin: 0;
 }
-.ckr-hb {
-  font-size: 13px;
+.ckr-nb {
+  display: grid;
+  gap: 4px;
+  padding: 4px 0 2px;
 }
-
-/* the coach's note on the area, and the way on */
-.ckr-note {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.ckr-note .between {
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-#ckrPart.drew {
+.ckr-nb textarea.drew,
+.ckr-rp textarea.drew {
   border-color: var(--ember);
 }
-.ckr-f {
-  display: flex;
-  align-items: center;
-  gap: 10px 14px;
+.ckr-ph {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ckr-rp {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.ckr-rp > * {
+  margin: 0;
+}
+.ckr-rp #ckrVideo:empty {
+  display: none;
+}
+.ckr-chg:empty {
+  display: none;
+}
+.ckr-chg {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+}
+.ckr-chg p {
+  margin: 0;
+}
+.ckr-tl {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.ckr-tl .between {
   flex-wrap: wrap;
-  margin-top: 4px;
+  gap: var(--s2);
 }
-.ckr-f .tiny {
-  flex: 1 1 160px;
-  min-width: 0;
-}
-.ckr-f .btn {
-  width: auto;
-  flex: none;
-  padding-inline: 18px;
-}
-.ckr-f .btn:last-child {
-  margin-left: auto;
+.ckr-tl p {
+  margin: 0;
 }
 
-/* the reply, as the client gets it */
-.ckr-pv {
-  flex: 3 1 340px;
+/* folded: a bar at the foot of the client's page; from another section it opens over the page */
+.ckr-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  justify-self: start;
+  width: min(420px, 100%);
+  margin-top: var(--s2);
+}
+.ckr-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  border: 0;
+  border-radius: var(--r) var(--r) 0 0;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.ckr-bar > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.ckr-bar .grow {
+  display: grid;
   min-width: 0;
+}
+.ckr-bar small {
+  opacity: 0.75;
+  font-size: 12.5px;
+}
+.ckr-bar .btn {
+  background: var(--surface);
+  color: var(--ink);
+  pointer-events: none;
+}
+.ckr-dock.open {
+  width: min(460px, 100%);
+}
+.ckr-dock.open .rvw-ck {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
+  max-height: min(72vh, 720px);
+  overflow-y: auto;
+  margin: 0;
+  border: 1.5px solid var(--primary);
+  border-bottom: 0;
+  border-radius: var(--r) var(--r) 0 0;
+  box-shadow: 0 -10px 40px -12px rgba(15, 31, 26, 0.35);
 }
-.ckr-tools {
-  flex: 1 1 260px;
-  min-width: 0;
+.ckr-dock.open h2 {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 16px;
+  margin: 0;
 }
-.ckr-tools #ckSend {
-  margin-top: auto;
+.ckr-dock.open h2 > svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* on a phone: one column, the week kept to the screen's width */
+@media (max-width: 520px) {
+  .rvg-r {
+    grid-template-columns: 50px repeat(7, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .rvg-c {
+    font-size: 10.5px;
+    border-radius: 6px;
+    letter-spacing: -0.02em;
+  }
+  .rvg-l {
+    font-size: 11px;
+  }
+  .tl-b {
+    padding: 0 9px;
+  }
+  .ckr-min {
+    padding: 0 10px;
+  }
 }
 
 /* the reply in parts, on the coach's page and in the client's card */
@@ -312,50 +579,6 @@
 }
 .fb-said span {
   color: var(--ink);
-}
-
-/* on a computer: a page beside the side bar, not a box over it */
-@media (min-width: 1000px) {
-  body.cow .scrim.ckrw,
-  body.mew .scrim.ckrw {
-    left: var(--sbw);
-    top: 57px;
-    padding: 0;
-    background: var(--bg);
-    align-items: stretch;
-    animation: none;
-  }
-  body.cow .scrim.ckrw .sheet.full,
-  body.mew .scrim.ckrw .sheet.full {
-    max-width: none;
-    max-height: none;
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-    box-shadow: none;
-    animation: none;
-  }
-  .scrim.ckrw .ckr {
-    padding: 20px 32px 48px;
-  }
-  .scrim.ckrw .ckr > * {
-    max-width: 1180px;
-    width: 100%;
-    margin-inline: auto;
-  }
-  .ckr-t h2 {
-    font-size: 28px;
-  }
-  .ckr-a {
-    padding: 22px 26px;
-  }
-  .ckr-ah h3,
-  .ckr-pv h3 {
-    font-size: 34px;
-  }
-  .ckr-bars {
-    height: 150px;
-  }
 }
 
 /* ---------- the Check-ins page ---------- */
@@ -400,14 +623,6 @@
 .ckq-sel select {
   height: 40px;
   min-width: 160px;
-}
-.ckq-sel .sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 .ckq-list .entry .n {
   display: flex;

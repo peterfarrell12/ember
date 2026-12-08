@@ -49,11 +49,35 @@ const CV_SECS = [
   ['files', 'Files'],
   ['notes', 'Notes'],
   ['bill', 'Billing'],
+  ['road', 'Roadmap'],
 ];
+/* With an account a client's page has seven tabs (Cillian's feedback, 8 December 2026): Check-in, Calendar,
+   Roadmap, Training, Nutrition, Progress, Notes. The sections are the same ones underneath, so every older way
+   in (ccTab with a section's key) still lands: a tab holds one section or a few, and where it holds a few a short
+   row under the tabs moves between them. Each line: the tab's name, then its sections with the name each has in
+   that row. The first is the one the tab opens on. */
+const CV_TABS7 = [
+  ['Check-in', [['over', 'This week'], ['ck', 'All check-ins']]],
+  ['Calendar', [['cal', 'Calendar']]],
+  ['Roadmap', [['road', 'Roadmap']]],
+  ['Training', [['train', 'Training']]],
+  ['Nutrition', [['food', 'Nutrition']]],
+  ['Progress', [['prog', 'Body and strength'], ['well', 'Wellness'], ['habits', 'Habits']]],
+  ['Notes', [['notes', 'Notes'], ['files', 'Files'], ['bill', 'Billing']]],
+];
+const cvSeven = c => guided() && c.kind !== 'me';
+/* the seven tabs for this client, each cut to the sections they have */
+function cvTabs7(c) {
+  const has = new Set(cvTabs(c).map(t => t[0]));
+  return CV_TABS7.map(([name, secs]) => ({ name, secs: secs.filter(([k]) => has.has(k)) })).filter(
+    t => t.secs.length,
+  );
+}
 function cvTabs(c) {
   const live = c.kind === 'live' && c.link;
   return CV_SECS.filter(
     ([k]) =>
+      (k !== 'road' || cvSeven(c)) &&
       (k !== 'files' || live) &&
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
@@ -709,6 +733,11 @@ function cvNotes(c, D) {
       ${D.own ? `<button class="btn ghost" data-act="coRemove">${ic('trash')} Remove ${esc(D.first)}</button>` : ''}`;
 }
 
+/* the Roadmap tab: where the client is headed and everything set for them. The roadmap itself (phases, targets
+   against averages, the expected weight) is drawn by cvRoadmap where it exists (08vr-roadmap.js). */
+function cvRoad(c, D) {
+  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}`;
+}
 /* the body of the section that is open */
 function cvBody(c, t) {
   const D = cvData(c);
@@ -736,7 +765,9 @@ function cvBody(c, t) {
                     ? cvNotes(c, D)
                     : t === 'bill'
                       ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
-                      : cvOverview(c, D);
+                      : t === 'road'
+                        ? cvRoad(c, D)
+                        : cvOverview(c, D);
 }
 /* the strip under the name: who they are, and the things a coach does most */
 function cvHead(c) {

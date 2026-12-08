@@ -180,6 +180,11 @@ function chWeeksWith(c) {
   if (!d) return null;
   return Math.max(0, Math.floor((pdate(today()) - pdate(d)) / 6048e5));
 }
+/* the day their check-in is due, where one is set */
+function chCkDay(c) {
+  const f = c.kind === 'sample' ? { wd: 6 } : cgLinked(c) ? (CO.clients[c.id] || {}).ck : null;
+  return f && Number.isInteger(f.wd) && CK_DAYS[f.wd] ? 'Check-in ' + CK_DAYS[f.wd] : '';
+}
 function chWhere(c) {
   const st = c.st || {},
     idle = daysAgo(st.upd),
@@ -196,6 +201,7 @@ function chWhere(c) {
     wk == null ? '' : wk < 1 ? 'With you since this week' : wk + ' week' + (wk === 1 ? '' : 's') + ' with you',
     st.progN ? st.progN + (st.progWk ? ', week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '') : '',
     st.streak ? st.streak + '-day streak' : '',
+    chCkDay(c),
     chTheirTime(c),
   ].filter(Boolean);
 }
@@ -245,13 +251,27 @@ function chDots(c) {
   };
 }
 function chTabs(c) {
-  const dots = chDots(c);
-  return `<div class="ctabs" role="tablist" data-tour="client.tabs">${cvTabs(c)
-    .map(
-      ([k, l]) =>
-        `<button role="tab" data-act="ccTab" data-t="${k}" data-tour="client.tab.${k}" aria-selected="${CT === k}" aria-pressed="${CT === k}"${dots[k] ? ` title="${esc(dots[k])}"` : ''}>${l}${dots[k] ? `<i class="ct-dot" role="img" aria-label="${esc(dots[k])}"></i>` : ''}</button>`,
-    )
-    .join('')}</div>`;
+  const dots = chDots(c),
+    tabs = cvTabs7(c),
+    cur = tabs.find(t => t.secs.some(([k]) => k === CT)) || tabs[0],
+    dot = say => (say ? `<i class="ct-dot" role="img" aria-label="${esc(say)}"></i>` : '');
+  return `<div class="ctabs" role="tablist" data-tour="client.tabs">${tabs
+    .map(t => {
+      const k = t.secs[0][0],
+        on = t === cur,
+        say = t.secs.map(([x]) => dots[x]).find(Boolean) || '';
+      return `<button role="tab" data-act="ccTab" data-t="${k}" data-tour="client.tab.${k}" aria-selected="${on}" aria-pressed="${on}"${say ? ` title="${esc(say)}"` : ''}>${t.name}${dot(say)}</button>`;
+    })
+    .join('')}</div>${
+    cur && cur.secs.length > 1
+      ? `<div class="csub wide" role="tablist" aria-label="${esc(cur.name)}">${cur.secs
+          .map(
+            ([k, l], i) =>
+              `<button role="tab" data-act="ccTab" data-t="${k}"${i ? ` data-tour="client.tab.${k}"` : ''} aria-selected="${CT === k}"${dots[k] && CT !== k ? ` title="${esc(dots[k])}"` : ''}>${l}${CT !== k ? dot(dots[k]) : ''}</button>`,
+          )
+          .join('')}</div>`
+      : ''
+  }`;
 }
 function chHead(c) {
   const un = unreadFrom(c),
@@ -259,7 +279,7 @@ function chHead(c) {
   return `<div class="ch-hd wide" id="chHd" data-tour="client.head"><span class="av lg ch-av">${esc(initials(c.name))}</span>
     <div class="ch-who"><div class="small muted ch-line">${esc(line.join(' · ')) || 'Nothing from them yet'}</div>
       <div class="row ch-pills">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) ? '<span class="pill">Archived</span>' : ''}</div></div>
-    <div class="ch-acts cv-qa"><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chPkgStrip(c)}${chTabs(c)}`;
+    <div class="ch-acts cv-qa">${tlBtns(c)}<span id="chRecord">${rvwRecBtn(c)}</span><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chPkgStrip(c)}${chTabs(c)}`;
 }
 
 /* ---------- since the coach last looked ---------- */

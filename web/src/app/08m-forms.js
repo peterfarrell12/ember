@@ -1153,8 +1153,9 @@ A.cgCkDraft = async () => {
   }
 };
 A.cgCkReply = async () => {
-  // the page by area joins the overall words and each area's note into one reply (ckJoinReply)
-  const text = ($('#ckrBody') ? ckrText() : $('#ckReply').value || '').trim();
+  // the review joins the overall words, each area's note and the changes made with it into one reply (ckJoinReply)
+  const inPage = ckrOn() && !!$('#ckrBody'),
+    text = (inPage ? ckrText() : $('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
   if (text.length > 3900) return toast('That reply is too long to send. Shorten one of the notes.');
   const go = $('#ckSend'),
@@ -1174,8 +1175,8 @@ A.cgCkReply = async () => {
     // a sample client: the reply stays with the sample on this device, and nothing is sent
     if (t) recOf(c.id).t = t;
     sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
-    delete CKR.keep[id];
-    closeSheet();
+    ckrSent(id);
+    if (!inPage) closeSheet();
     if ($('#ccBody')) renderClient();
     render();
     toast('Reply kept. This is a sample client, so nothing was sent.', 'good');
@@ -1189,8 +1190,8 @@ A.cgCkReply = async () => {
       saveCO();
     }
     await (await cgApi()).checkinReply(id, text + (rec ? '\n\nRecording: ' + rec : ''));
-    delete CKR.keep[id];
-    closeSheet();
+    ckrSent(id);
+    if (!inPage) closeSheet();
     CG.inboxAt = 0;
     CG.inbox2 = (CG.inbox2 || []).map(k =>
       k.id === id ? { ...k, feedback: text, feedback_at: new Date().toISOString() } : k,
