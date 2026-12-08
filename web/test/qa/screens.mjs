@@ -131,7 +131,13 @@ export const COACH_SCREENS = [
     files: ['08vo-trainsec.js', '08vk-training.js'],
   },
   { id: 'client.prog', area: "A client's page", name: 'Progress', go: client('prog'), files: ['08vp-progress.js'] },
-  { id: 'client.road', area: "A client's page", name: 'Roadmap', go: client('road'), files: ['08vr-roadmap.js', 'roadplan.js'] },
+  {
+    id: 'client.road',
+    area: "A client's page",
+    name: 'Roadmap',
+    go: client('road'),
+    files: ['08vr-roadmap.js', 'roadplan.js'],
+  },
   {
     id: 'client.well',
     area: "A client's page",
