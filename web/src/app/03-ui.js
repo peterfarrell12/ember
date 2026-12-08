@@ -198,7 +198,8 @@ function render() {
   $('#chipGems span').textContent = fmt(P.gems);
   $$('nav.tabs .tab').forEach(b =>
     b.dataset.tab === S.tab ||
-    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab))
+    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab)) ||
+    (isCoach() && guided() && coTabLit(b.dataset.tab || ''))
       ? b.setAttribute('aria-current', 'page')
       : b.removeAttribute('aria-current'),
   );

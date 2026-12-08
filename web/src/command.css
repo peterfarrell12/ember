@@ -424,3 +424,17 @@ button.cm-num:hover {
   font-weight: 700;
   text-align: center;
 }
+
+/* the Check-ins queue reached from More on a phone: its four filters scroll in their own row and
+   never push the page wider than the screen */
+@media (max-width: 700px) {
+  .ckq-bar .seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ckq-bar .seg button {
+    padding: 0 10px;
+    flex: 0 0 auto;
+  }
+}

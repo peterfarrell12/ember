@@ -842,7 +842,7 @@ try {
     await pg.waitForSelector('#cvHab');
     // and on a phone the same page is a list
     const ph = await coach(390, 844);
-    await ph.click('.tabs [data-tab="clients"]');
+    await ph.click('.tabs [data-tab="more"]');
     await ph.click('[data-act="tab"][data-tab="hbs"]');
     await ph.click('#hbView [data-k="clients"]');
     await ph.waitForSelector('#hbTable');
@@ -907,7 +907,7 @@ try {
     assert.equal(await pg.locator('.hl-g .hl-r').count(), 1);
     // on a phone: no wider than the screen
     const ph = await coach(390, 844);
-    await ph.click('.tabs [data-tab="clients"]');
+    await ph.click('.tabs [data-tab="more"]');
     await ph.click('[data-act="tab"][data-tab="hbs"]');
     await ph.click('#hbView [data-k="mine"]');
     await ph.waitForSelector('#hlStart');

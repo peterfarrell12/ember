@@ -158,7 +158,11 @@ try {
   await step(
     'the board: every client a card under one of three lights, suggested until the coach sets one',
     async () => {
-      assert.deepEqual(await pg.locator('#cmBoard .cm-ch b').allInnerTexts(), ['On track', 'Check in', 'Book a call']);
+      assert.deepEqual(await pg.locator('#cmBoard .cm-ch b').allTextContents(), [
+        'On track',
+        'Check in',
+        'Book a call',
+      ]);
       assert.equal(await pg.locator('#cmBoard .cm-card').count(), 8);
       assert.equal(await pg.locator('#cmBoard .cm-card.sug').count(), 8, 'nothing is set yet: every card is dashed');
       assert.equal(await col('g').locator('.cm-card').count(), 5);
@@ -177,8 +181,8 @@ try {
       assert.match(await niamh.innerText(), /Sample/);
       // the tabs are the days a check-in falls on; the Sample clients' is Sunday
       assert.deepEqual(
-        (await pg.locator('#cmDays .chip-b').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()),
-        ['Everyone 8', 'Sunday 8'],
+        (await pg.locator('#cmDays .chip-b').allInnerTexts()).map(x => x.replace(/\s+/g, '')),
+        ['Everyone8', 'Sunday8'],
       );
       await pg.click('#cmDays [data-d="6"]');
       assert.equal(await pg.innerText('#cmBoard h2'), 'Sunday check-ins');
@@ -209,9 +213,9 @@ try {
       assert.equal(await col('a').locator('.cm-card:has(.cm-top b:text-is("Aoife B."))').count(), 1);
       assert.ok(!(await aoife.getAttribute('class')).includes('sug'));
       assert.match(await aoife.locator('.cm-note').innerText(), /^Note: Keep 2,100, add a fourth set to the press$/);
-      const kept = await pg.evaluate(async () => {
-        const db = await window.claude.use('db');
-        const all = JSON.stringify(await db.get('coach'));
+      await pg.waitForTimeout(600);
+      const kept = await pg.evaluate(() => {
+        const all = localStorage.getItem('mockdb') || '';
         return all.includes('"tl":{"c":"a","n":"Keep 2,100, add a fourth set to the press"');
       });
       assert.ok(kept, "the light is in the coach's own record");
@@ -445,7 +449,7 @@ try {
       ['Command', 'Clients', 'Messages', 'More'],
     );
     assert.equal(await ph.locator('nav.tabs .fab[data-act="coAdd"]').count(), 1);
-    assert.equal(await ph.getAttribute('nav.tabs [data-tab="home"]', 'aria-current'), 'page');
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="home"]', 'aria-current'), 'page', 'home is lit');
     assert.match(await ph.innerText('#dhHead h1'), /^Good (morning|afternoon|evening)/);
     assert.match(await ph.innerText('#dhLine'), /people need you/);
     await shot(ph, 'dash-390-light');
@@ -469,8 +473,8 @@ try {
     // Clients is the list, those under Book a call first, each with their light
     await ph.click('nav.tabs [data-tab="clients"]');
     await ph.waitForSelector('#cmList .crow');
-    assert.equal(await ph.getAttribute('nav.tabs [data-tab="clients"]', 'aria-current'), 'page');
-    assert.equal(await ph.locator('#cmList .crow').count(), 8);
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="clients"]', 'aria-current'), 'page', 'clients is lit');
+    assert.equal(await ph.locator('#cmList .crow').count(), 9, 'eight clients and the coach themselves');
     assert.match(await ph.innerText('#cmList .crow >> nth=0'), /Niamh Kilroy[\s\S]*Book a call/);
     assert.equal(await ph.locator('#coQueue').count(), 0);
     assert.ok(await fits(ph));
@@ -493,7 +497,8 @@ try {
     assert.ok(await fits(ph));
     await shot(ph, 'dash-390-more', false);
     await ph.click('#dhShort [data-tab="hbs"]');
-    assert.equal(await ph.getAttribute('nav.tabs [data-tab="more"]', 'aria-current'), 'page');
+    await ph.waitForSelector('#hbView');
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="more"]', 'aria-current'), 'page', 'more is lit');
     await ph.click('nav.tabs [data-tab="more"]');
     await ph.click('#dhShort [data-tab="inbox"]');
     await ph.waitForSelector('[data-tour="ck.page"]');

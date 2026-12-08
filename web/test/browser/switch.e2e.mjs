@@ -145,7 +145,8 @@ try {
     await pg.click(SW);
     assert.equal(await pg.getAttribute('.tabs [data-tab="train"]', 'aria-current'), 'page');
     await pg.click(SW);
-    assert.equal(await pg.getAttribute('.tabs [data-tab="library"]', 'aria-current'), 'page');
+    assert.equal(await pg.getAttribute('.tabs [data-tab="more"]', 'aria-current'), 'page'); // the Library, under More
+    await pg.waitForSelector('#lbShelves, #lbAll');
     await pg.click(SW);
     assert.equal(await view(pg), 'me');
   });

@@ -133,9 +133,11 @@ try {
   const pg = await coach(1440, 1000);
 
   await step('the side bar has one Library entry, and the page lists every shelf under three headings', async () => {
-    assert.equal(await pg.locator('.sb-i[data-tab="library"]').count(), 1);
+    // the side bar names three shelves (Programmes, Nutrition, Vault); each opens the one Library at that shelf
+    assert.equal(await pg.locator('.sb-i[data-tab="library"]').count(), 0);
+    assert.equal(await pg.locator('nav.tabs .sb-i[data-act="lbShelf"]').count(), 3);
     for (const t of ['ltrain', 'recipes', 'vault', 'pkgs', 'learn'])
-      assert.equal(await pg.locator(`.sb [data-tab="${t}"]`).count(), 0, t + ' is not a side bar entry');
+      assert.equal(await pg.locator(`nav.tabs [data-tab="${t}"]`).count(), 0, t + ' is not a side bar entry');
     await libTab(pg);
     await pg.waitForSelector('#lbRail');
     const rail = (await pg.innerText('#lbRail')).replace(/\s+/g, ' ');
@@ -266,7 +268,7 @@ try {
     });
     if (w < 700)
       await step(`at ${w} wide: a shelf has a way back, the Library tab stays lit, and search is one box`, async () => {
-        assert.equal(await ph.getAttribute('nav.tabs [data-tab="library"]', 'aria-current'), 'page');
+        assert.equal(await ph.getAttribute('nav.tabs [data-tab="more"]', 'aria-current'), 'page');
         await ph.click('#main [data-act="tab"][data-tab="library"]');
         await ph.waitForSelector('#lbShelves');
         assert.match(

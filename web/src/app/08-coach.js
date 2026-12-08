@@ -685,11 +685,11 @@ function youMenuClose() {
 function coTabs(tab) {
   if (guided())
     return (
-      `<button class="tab" data-act="tab" data-tab="home" data-tour="nav.home" ${!['clients', 'msgs', 'more'].includes(S.tab) && !coMoreTab() ? 'aria-current="page"' : ''}>${ic('target')}Command</button>` +
+      `<button class="tab" data-act="tab" data-tab="home" data-tour="nav.home" ${coTabLit('home') ? 'aria-current="page"' : ''}>${ic('target')}Command</button>` +
       tab('clients', 'users', 'Clients') +
       `<button class="fab" data-act="coAdd" data-tour="nav.coAdd" aria-label="Add a client">${ic('plus')}</button>` +
       `<button class="tab" data-act="tab" data-tab="msgs" data-tour="nav.msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>` +
-      `<button class="tab" data-act="tab" data-tab="more" data-tour="nav.more" ${S.tab === 'more' || coMoreTab() ? 'aria-current="page"' : ''}>${ic('more')}More</button>`
+      `<button class="tab" data-act="tab" data-tab="more" data-tour="nav.more" ${coTabLit('more') ? 'aria-current="page"' : ''}>${ic('more')}More</button>`
     );
   return (
     tab('clients', 'users', 'Clients') +
@@ -699,6 +699,15 @@ function coTabs(tab) {
     `<button class="tab" data-act="modeToggle" data-tour="nav.mode">${ic('swap')}My view</button>`
   );
 }
+/* the coach's phone bar: Command is lit on the day and on anything it opens, More on a page reached from it
+   (render() in 03-ui.js asks this too, since it marks the bar again after every draw) */
+/** @param {string} t */
+const coTabLit = t =>
+  t === 'home'
+    ? !['clients', 'msgs', 'more'].includes(S.tab) && !coMoreTab()
+    : t === 'more'
+      ? S.tab === 'more' || coMoreTab()
+      : S.tab === t;
 /* a page that is reached from More on a phone: More is the tab that is lit while it is open */
 const coMoreTab = () =>
   lbIsTab(S.tab) || ['inbox', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
