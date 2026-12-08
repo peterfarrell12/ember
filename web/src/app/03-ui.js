@@ -43,9 +43,10 @@ function flushCele() {
     <h3>${esc(c.title)}</h3>${c.sub ? `<p class="muted">${esc(c.sub)}</p>` : ''}
     ${c.list ? `<ul>${c.list.map(l => `<li class="${l[2] ? '' : 'no'}"><span>${esc(l[0])}</span><b class="tn">${esc(l[1])}</b></li>`).join('')}</ul>` : ''}
     ${c.rewards && c.rewards.length ? `<div class="rw">${c.rewards.map(r => `<span class="pill gold">${esc(r)}</span>`).join('')}</div>` : ''}
-    <button class="btn" data-act="celeNext">Continue</button></div></div>`;
+    ${c.fin ? finBlock(c) : ''}
+    ${c.fin ? `<div class="fin-btns"><button class="btn ghost" data-act="finShare">Share</button><button class="btn" data-act="celeNext">Continue</button></div>` : `<button class="btn" data-act="celeNext">Continue</button>`}</div></div>`;
   if (c.confetti) confetti();
-  const b = $('#cele .btn');
+  const b = $('#cele [data-act="celeNext"]');
   if (b) b.focus({ preventScroll: true });
 }
 function confetti() {

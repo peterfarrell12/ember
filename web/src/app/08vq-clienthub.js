@@ -798,6 +798,7 @@ function coachTodayCard() {
       'data-act="chat"',
       'Read',
     );
+  likeLines(line); // what the coach liked, each said once (08vw-like.js)
   const sub = [
     wk == null ? '' : wk < 1 ? 'Your first week together' : 'Week ' + (wk + 1) + ' together',
     call ? 'Call ' + slotWords(call) : '',

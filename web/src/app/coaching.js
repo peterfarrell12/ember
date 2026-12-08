@@ -100,7 +100,7 @@ export function sessSets(sx) {
  * What a client's app sends to their coach, cut down to what the client shares. Everything a coach can ever
  * see about a client passes through here, on the client's own device, before it leaves.
  *
- * @param {{ name?: string, goal?: string, st?: object, ev?: { d: string, k: string, s: string }[], msgs?: any[],
+ * @param {{ name?: string, goal?: string, st?: object, ev?: { id?: string, d: string, k: string, s: string }[], msgs?: any[],
  *   profile?: any, days?: Record<string, any>, train?: any, progs?: Record<string, any>, cycle?: any, today?: string }} full
  *   cycle is the person's cycle record and today their date: both are needed for any of it to be sent
  * @param {Partial<Record<'food' | 'training' | 'weight' | 'recovery', boolean>> & { cycle?: number }} share
@@ -114,7 +114,8 @@ export function sharedCopy(full, share) {
     goal: on.weight ? String(full.goal || '') : '',
     share: on,
     st,
-    ev: (full.ev || []).filter(e => on[EVENT_AREA[e.k]]).slice(0, 12),
+    // a day of every habit the coach set goes whatever is shared, as the days of those habits always do
+    ev: (full.ev || []).filter(e => e.k === 'check' || on[EVENT_AREA[e.k]]).slice(0, 12),
     msgs: (full.msgs || []).slice(-30),
     v: Date.now(),
   };

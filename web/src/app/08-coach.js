@@ -63,6 +63,7 @@ function myEvents() {
   const ev = TR.sess
     .filter(s => s.d >= from)
     .map(s => ({
+      id: s.id, // the key a coach's Like names (08vw-like.js)
       d: s.d,
       k: s.kind === 'rehab' ? 'pulse' : s.prs ? 'trophy' : 'dumbbell',
       s:
@@ -90,8 +91,25 @@ function myEvents() {
   P.wts
     .filter(w => w.d >= from)
     .slice(-3)
-    .forEach(w => ev.push({ d: w.d, k: 'scale', s: 'Weighed in at ' + w.kg + ' kg' }));
+    .forEach(w => ev.push({ id: 'w:' + w.d, d: w.d, k: 'scale', s: 'Weighed in at ' + w.kg + ' kg' }));
+  // a day of the last week on which every habit the coach set was done: the coach already sees those days
+  // (weekMarks), so this says nothing new, and it gives them something to like. The person's own habits are
+  // never counted in it.
+  ev.push(...habitDayEvents());
   return ev.sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12);
+}
+function habitDayEvents() {
+  if (typeof coachHabits !== 'function' || !coached()) return [];
+  const hs = coachHabits();
+  if (!hs.length) return [];
+  const t = today(),
+    from = addDays(t, -6),
+    ws = weekStart(t),
+    days = [...dayRings(hs, P.hbd || {}, addDays(ws, -7), t), ...dayRings(hs, P.hbd || {}, ws, t)];
+  return days
+    .filter(x => x.k >= from && x.k <= t && x.o > 0 && x.d >= x.o)
+    .slice(-3)
+    .map(x => ({ id: 'h:' + x.k, d: x.k, k: 'check', s: 'Did every habit you set' }));
 }
 function alertsFor(st) {
   const a = [];
@@ -1166,7 +1184,7 @@ function coFeed() {
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Feed</h2></div>
   ${inboxCard()}
   ${squadCard()}
-  ${ev.length ? `<section class="card" style="padding:4px 14px">${ev.map(e => `<button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span><span class="tiny muted">${niceDate(e.d)}</span></span></button>`).join('')}</section>` : `<p class="empty">Sessions, check-ins and weigh-ins from your clients will show up here.</p>`}`;
+  ${ev.length ? `<section class="card" style="padding:4px 14px">${ev.map(e => `<div class="lk-row"><button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span><span class="tiny muted">${niceDate(e.d)}</span></span></button>${likeBtn(e.c, e)}</div>`).join('')}</section>` : `<p class="empty">Sessions, check-ins and weigh-ins from your clients will show up here.</p>`}`;
 }
 
 /* ---------- live clients: shared status and assignments, for people in the same Claude organisation ---------- */
