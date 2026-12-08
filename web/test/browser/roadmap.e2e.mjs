@@ -147,7 +147,7 @@ try {
     await pg.waitForSelector('#myWt7');
     assert.match(
       await text(pg, '#myWt7'),
-      /This week’s weight \| Latest \| 68\.4 kg \| Today \| 7-day average \| [\d.]+ kg[\s\S]*Low this week \| [\d.]+ kg \| High this week/,
+      /This week’s weight \| Latest \| 68\.4 kg \| Today \| 7-day average \| [\d.]+ kg/,
     );
     await noSideScroll(pg);
     await shot(pg, 'weight7-mine-390');

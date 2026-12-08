@@ -66,6 +66,7 @@ test('the start weight: typed, else the start week, else the nearest within a fo
 test('the expected weight moves by each phase’s rate, towards the goal and never past it', () => {
   const d = rmDated(PH);
   assert.equal(rmExpected(d, 80, 75, '2026-11-20'), 80); // a phase at 0 kg a week holds
+  assert.equal(rmExpected(d, 80, 75, '2026-10-20'), null); // nothing before the roadmap starts
   assert.equal(rmExpected(d, 80, 75, '2026-12-13'), 79); // two weeks of Build at 0.5
   assert.equal(rmExpected(d, 80, 75, '2027-02-01'), 77); // six weeks of Build, then Maintain holds
   assert.equal(rmExpected(d, 80, 78, '2027-02-01'), 78); // stops at the goal

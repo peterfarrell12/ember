@@ -122,7 +122,7 @@ export function rmStartKg(ph, wts) {
 export function rmExpected(dated, kg0, goal, day) {
   if (!(kg0 > 0) || !(goal > 0) || !dated.length) return null;
   const dir = goal < kg0 - 0.05 ? -1 : goal > kg0 + 0.05 ? 1 : 0;
-  if (!dir) return null;
+  if (!dir || day < dated[0].from) return null; // the plan says nothing before it starts
   let kg = kg0;
   for (const p of dated) {
     if (day < p.from) break;

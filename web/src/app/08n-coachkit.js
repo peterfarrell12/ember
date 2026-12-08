@@ -365,7 +365,7 @@ A.rmEdit = () => {
     : { start: ckWeek(), list: clone((CO.phaseTpl || PH_START).map(p => ({ id: newId(), ...p }))), notes: {} };
   delete PHX.sample;
   openSheet(
-    `${sh('Roadmap for ' + c.name)}<div class="sheet-b" id="rmBody"></div><div class="sheet-f"><button class="btn ghost" data-act="rmTpl">Save as my template</button><button class="btn" data-act="rmSave">Save and send</button></div>`,
+    `${sh('Roadmap for ' + c.name)}<div class="sheet-b" id="rmBody"></div><div class="sheet-f"><button class="btn ghost" data-act="rmTpl">Save as my template</button><button class="btn" data-act="rmSave">${c.kind === 'live' ? 'Save and send' : 'Save'}</button></div>`,
     true,
   );
   peDraw();
@@ -394,7 +394,7 @@ function peDraw() {
   const f = (i, k, label, v, ph) =>
     `<label class="f">${label}<input class="inp" id="rm${k}${i}" inputmode="decimal" value="${v || ''}" placeholder="${ph}"></label>`;
   b.innerHTML = `<label class="f">The goal<input class="inp" id="rmGoal" maxlength="120" value="${esc(PHX.goal || '')}" placeholder="Stronger, steadier energy, and a routine that fits work and family" autocomplete="off"></label>
-    <div class="two"><label class="f">Goal weight, kg<input class="inp" id="rmGkg" inputmode="decimal" value="${PHX.gkg || ''}" placeholder="optional"></label><label class="f">Start weight, kg<input class="inp" id="rmKg0" inputmode="decimal" value="${PHX.kg0 || ''}" placeholder="from their weigh-ins"></label></div>
+    <div class="two"><label class="f">Goal weight, kg<input class="inp" id="rmGkg" inputmode="decimal" value="${PHX.gkg || ''}" placeholder="optional"></label><label class="f">Start weight, kg<input class="inp" id="rmKg0" inputmode="decimal" value="${PHX.kg0 || ''}" placeholder="optional"></label></div>
     <label class="f">The roadmap starts the week of<input class="inp" id="rmStart" type="date" value="${PHX.start}"></label>
     ${PHX.list
       .map(
@@ -488,7 +488,7 @@ A.rmNote = ({ w }) => {
       ],
       note.ms || '',
     )}</div>
-    <p class="tiny muted">They see this on their roadmap. Keep anything private in the Notes tab.</p></div><div class="sheet-f"><button class="btn" data-act="rmNoteSave">Save</button></div>`,
+    <p class="tiny muted">${c.kind === 'live' ? 'They see this on their roadmap.' : 'Kept in your account.'} Keep anything private in the Notes tab.</p></div><div class="sheet-f"><button class="btn" data-act="rmNoteSave">Save</button></div>`,
   );
 };
 SEG.pnMs = v => (PHX.ms = v);

@@ -280,6 +280,7 @@ table.mini.rm-vs td.rm-on {
   font-weight: 600;
 }
 .rm-key {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--s3);
 }
@@ -304,7 +305,8 @@ table.mini.rm-vs td.rm-on {
   padding: var(--s2) 0;
   border-top: 1px solid var(--line);
 }
-.rm-ev:first-of-type {
+.rm-ev:first-child,
+.between + .rm-ev {
   border-top: 0;
 }
 .rm-ev.past {
@@ -348,4 +350,8 @@ table.mini.rm-vs td.rm-on {
 }
 #cmpBody input[type='range'] {
   margin-top: var(--s2);
+}
+.rm-sw.goal {
+  border-top: 1px dashed var(--muted);
+  opacity: 0.6;
 }

@@ -23,7 +23,8 @@ function sampleRoadmap(c) {
     month = st.kg30 || 0,
     dir = month < -0.2 ? -1 : month > 0.2 ? 1 : 0,
     rate = dir ? Math.max(0.25, Math.round((Math.abs(month) / 4) * 4) / 4) : 0,
-    goalKg = num((String(c.goal || '').match(/([\d.]+) ?kg/) || [])[1]) || (kg && dir ? r1(kg + dir * 6) : 0);
+    // a goal weight the sample's own phases can reach: about seven weeks of Transform at its rate from today
+    goalKg = kg && dir ? r1(kg + dir * rate * 7) : 0;
   return (SAMPLE_RM[c.id] = {
     sample: true,
     start: addDays(ckWeek(), -7 * 6),
@@ -189,13 +190,12 @@ function rmPageHtml(ctx) {
                   tone: 'ember',
                   alt: exp ? pts.map(p => p.exp) : null,
                   guide: goal || null,
-                  guideLabel: goal ? 'Goal ' + goal + ' kg' : '',
                   labels: [wkDate(pts[0].week), wkDate(pts[pts.length - 1].week)],
                   say: 'Weekly average weight' + (exp ? ' against the expected line' : ''),
                 },
               ),
             ) +
-            `<div class="rm-key tiny muted"><span><i class="rm-sw"></i>Weekly average</span>${exp ? '<span><i class="rm-sw alt"></i>Expected</span>' : ''}</div>`
+            `<div class="rm-key tiny muted"><span><i class="rm-sw"></i>Weekly average</span>${exp ? '<span><i class="rm-sw alt"></i>Expected</span>' : ''}${goal ? `<span><i class="rm-sw goal"></i>Goal ${goal} kg</span>` : ''}</div>`
           : `<p class="small muted">${got.length ? 'One week of weigh-ins so far. Two make a line.' : me ? 'No weigh-ins in the roadmap yet.' : 'No weigh-ins shared in the roadmap yet.'}</p>`
       }<p class="tiny muted">${
         exp
@@ -246,7 +246,7 @@ function cvRoadmap(c, D) {
   const ph = rmOf(c);
   if (!ph)
     return `<section class="card stack wide" data-tour="client.roadmap"><h2>Roadmap</h2><p class="small muted">Lay out the months ahead for ${esc(D.first)}: the goal, named phases with what each aims for, and the events that matter to them, like a wedding or a holiday. Each week fills in with their averages against the targets, and their weight against what the plan expects. ${c.kind === 'live' ? 'They see the roadmap in their app.' : 'It stays in your account.'}</p><button class="btn" data-act="rmEdit" style="align-self:flex-start">${ic('flag')} Build their roadmap</button></section>`;
-  return `${c.kind === 'sample' ? `<div class="banner wide" id="rmSample">${ic('users')}<span><b>Sample.</b> ${esc(D.first)} is a sample client, so the roadmap, its event and the weekly figures here are invented, to show what you will see. Changes stay on this device.</span></div>` : ''}${rmPageHtml(
+  return `${c.kind === 'sample' ? `<div class="banner wide" id="rmSample">${ic('users')}<span><b>Sample.</b> ${esc(D.first)} is a sample client, so the weekly figures here are invented${(CO.clients[c.id] || {}).phases ? '' : ', and so is this starting roadmap and its event'}, to show what you will see. Changes stay on this device.</span></div>` : ''}${rmPageHtml(
     {
       ph,
       weekOf: rmWeekFn(c, D),
@@ -375,32 +375,15 @@ A.rmMine = () => {
 function wt7Html(wts, me) {
   const s = sevenDay(wts, today());
   if (!s) return '';
-  const ch = sevenDayChange(wts, today()),
-    st = (id, label, big, sub) =>
-      `<div class="stat" id="${id}"><span>${label}</span><div class="num">${big}<small> kg</small></div>${sub ? `<small class="muted">${sub}</small>` : ''}</div>`;
-  return `<div class="stat4 wt7" id="wt7">${st(
-    'wt7Last',
-    'Latest',
-    s.last.kg,
-    esc(inDate(s.last.d)).replace(/^./, m => m.toUpperCase()),
-  )}${st(
-    'wt7Avg',
-    '7-day average',
-    s.avg,
-    ch == null
-      ? s.n + ' weigh-in' + (s.n === 1 ? '' : 's')
-      : ch === 0
-        ? 'Same as the week before'
-        : pgSign(ch) + ' kg on the week before',
-  )}${st('wt7Lo', 'Low this week', s.lo, '')}${st('wt7Hi', 'High this week', s.hi, '')}</div>${
-    s.n > 1 && s.hi - s.lo >= 1
-      ? `<p class="tiny muted">${me ? 'Your' : 'Their'} weight moved ${r1(s.hi - s.lo)} kg within the week. A day’s weight moves with water and food; the average is the figure to watch.</p>`
+  const st = (id, label, big, sub) =>
+      `<div class="stat" id="${id}"><span>${label}</span><div class="num">${big}<small> kg</small></div>${sub ? `<small class="muted">${sub}</small>` : ''}</div>`,
+    when = esc(inDate(s.last.d)).replace(/^./, m => m.toUpperCase());
+  // one weigh-in in the seven days is one figure: an average, a low and a high of it would say nothing more
+  if (s.n === 1)
+    return `<div class="stat4 wt7" id="wt7">${st('wt7Last', 'Latest', s.last.kg, when)}${st('wt7Avg', '7-day average', s.avg, 'One weigh-in in 7 days')}</div>`;
+  return `<div class="stat4 wt7" id="wt7">${st('wt7Last', 'Latest', s.last.kg, when)}${st('wt7Avg', '7-day average', s.avg, s.n + ' weigh-ins in 7 days')}${st('wt7Lo', 'Low, last 7 days', s.lo, '')}${st('wt7Hi', 'High, last 7 days', s.hi, '')}</div>${
+    s.hi - s.lo >= 1
+      ? `<p class="tiny muted">${me ? 'Your' : 'Their'} weight moved ${r1(s.hi - s.lo)} kg in seven days. A day’s weight moves with water and food; the average is the figure to watch.</p>`
       : ''
   }`;
-}
-/* the weight the person's own roadmap expects on a day, for their charts */
-function rmExpectMine(day) {
-  const ph = myRoadmap();
-  if (!ph) return null;
-  return rmExpected(rmDated(ph), rmStartKg(ph, P.wts), ph.gkg || P.goalKg || 0, day);
 }
