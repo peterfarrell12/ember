@@ -30,9 +30,23 @@ export const COACH_SCREENS = [
   {
     id: 'dash',
     area: 'Dashboard',
-    name: 'Dashboard',
+    name: 'Coach Command',
     go: tab('home'),
-    files: ['08vq-dash.js', 'dash.js', 'dash.css', '08p-codesk.js'],
+    files: ['08vq-dash.js', 'dash.js', 'dash.css', '08p-codesk.js', '08vq-command.js', 'command.js', 'command.css'],
+  },
+  {
+    id: 'dash.light',
+    area: 'Dashboard',
+    name: 'A client’s light and note',
+    go: click('#cmBoard .cm-set', tab('home')),
+    files: ['08vq-command.js', 'command.css'],
+  },
+  {
+    id: 'dash.more',
+    area: 'Dashboard',
+    name: 'More, on a phone',
+    go: tab('more'),
+    files: ['08vq-command.js', '08-coach.js', 'command.css'],
   },
   {
     id: 'dash.arrange',
