@@ -372,7 +372,9 @@ function pgMeasures(c, D, X, from) {
 function pgPhotos(c, D, X, from) {
   const ps = X.photos || [],
     note = D.me
-      ? 'Your photos stay private unless you share one with your coach.'
+      ? hasCoach()
+        ? 'Your photos stay private unless you share one with your coach.'
+        : 'Your photos are private to you.'
       : c.kind === 'sample'
         ? 'Sample clients have no photos.'
         : c.kind === 'live'
@@ -632,7 +634,7 @@ A.pgBody = () => {
     <div class="grid2"><label class="f">Weight in kg<input class="inp" id="pgKg" inputmode="decimal" placeholder="${lw}"></label><label class="f">Body fat %<input class="inp" id="pgFat" inputmode="decimal" placeholder="${ph(PG_FAT)}"></label></div>
     <div class="grp">Measurements in centimetres</div>
     <div class="grid2">${PG_SITES.map(m => `<label class="f">${m}<input class="inp" id="pgM${m}" inputmode="decimal" placeholder="${ph(m)}"></label>`).join('')}</div>
-    <p class="tiny muted">Measure at the same point each time, first thing in the morning. Body fat is your own figure, from a scale or a test.</p></div><div class="sheet-f"><button class="btn" data-act="pgBodySave">Save</button></div>`,
+    <p class="tiny muted">Measure at the same point each time, first thing in the morning. Body fat is your own figure, from a scale or a test.</p></div><div class="sheet-f"><button class="btn ember" data-act="pgBodySave">Save</button></div>`,
     true,
   );
 };

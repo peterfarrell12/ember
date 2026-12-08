@@ -33,7 +33,11 @@ export async function browser() {
 }
 
 /* one page as a coach, at a width and theme. Collects page errors and console errors on pg.qaErrors */
-export async function coachPage(br, base, { width = 1440, height = 900, theme = 'light', scale = 1, init } = {}) {
+export async function coachPage(
+  br,
+  base,
+  { width = 1440, height = 900, theme = 'light', scale = 1, init, me = false } = {},
+) {
   const ctx = await br.newContext({ viewport: { width, height }, colorScheme: theme, deviceScaleFactor: scale });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: PROTO + f });
   await ctx.addInitScript(() => {
@@ -55,11 +59,14 @@ export async function coachPage(br, base, { width = 1440, height = 900, theme = 
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
   await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
-  await pg.click('[data-act="modeGo"][data-m="coach"]');
-  await pg.waitForTimeout(600);
-  if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
-  await settle(pg, 2600); // the note that says which view this is fades
+  if (me) await settle(pg, 900);
+  else {
+    await pg.click('#chipYou');
+    await pg.click('[data-act="modeGo"][data-m="coach"]');
+    await pg.waitForTimeout(600);
+    if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
+    await settle(pg, 2600); // the note that says which view this is fades
+  }
   // what the device holds now, put back before every screen so a button pressed on one cannot change the next
   pg.qaSnap = await pg.evaluate(() => JSON.stringify(Object.entries(localStorage)));
   pg.on('dialog', d => {
@@ -67,6 +74,62 @@ export async function coachPage(br, base, { width = 1440, height = 900, theme = 
     d.dismiss().catch(() => {});
   });
   pg.context().on('page', p => p.close().catch(() => {}));
+  return pg;
+}
+
+/* the same person in their own view: an everyday user with a month of diary and no coach */
+export const mePage = (br, base, o = {}) => coachPage(br, base, { ...o, me: true });
+
+/* a new person on a new device, stopped at a step of the first run: 'signin' (no device-only mode, so the
+   sign-in screen), 'hc' health information, 'tg' targets, 'first' the first log, 'today' Today on day one */
+export async function freshPage(br, base, { width = 390, height = 844, theme = 'light', at = 'hc' } = {}) {
+  const ctx = await br.newContext({ viewport: { width, height }, colorScheme: theme });
+  if (at !== 'signin') {
+    await ctx.addInitScript(() => {
+      localStorage.setItem('ember:device-only', '1');
+      localStorage.setItem('ember:guided', '1');
+    });
+    await ctx.addInitScript({ path: PROTO + 'mock.js' });
+  }
+  const pg = await ctx.newPage();
+  pg.qaErrors = [];
+  pg.on('pageerror', e => pg.qaErrors.push('page error: ' + String(e).slice(0, 300)));
+  pg.on('console', m => {
+    if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()))
+      pg.qaErrors.push('console: ' + m.text().slice(0, 300));
+  });
+  await pg.goto(base + '#today');
+  if (at === 'signin') {
+    await settle(pg, 1500);
+    return pg;
+  }
+  await pg.waitForSelector('#hcCard');
+  if (at === 'hc') return pg;
+  await pg.fill('#hcD', '03');
+  await pg.fill('#hcM', '03');
+  await pg.fill('#hcY', '1990');
+  await pg.click('#hcGo');
+  await pg.waitForSelector('#tgBody');
+  await pg.click('#tgBody button:has-text("Female")');
+  await pg.fill('[data-k="cm"]', '168');
+  await pg.fill('[data-k="kg"]', '74');
+  await pg.waitForFunction(() => /Estimate/.test(document.querySelector('#tgBody').innerText));
+  if (at === 'tg') return pg;
+  await pg.click('[data-act="saveTargets"]');
+  await pg.waitForSelector('#addBody');
+  if (at === 'first') return pg;
+  await pg.fill('#q', 'porridge');
+  await pg.waitForSelector('.qadd[data-act="quickPick"]');
+  await pg.click('.qadd[data-act="quickPick"]');
+  await pg.waitForSelector('.cele');
+  for (let i = 0; i < 12; i++) {
+    const next = await pg.$('.cele [data-act="celeNext"]');
+    if (next) await next.click();
+    else if (await pg.$('#sheets .scrim'))
+      await pg.evaluate(() => document.querySelector('#sheets .scrim:last-child [data-act="close"]')?.click());
+    else break;
+    await settle(pg, 400);
+  }
   return pg;
 }
 

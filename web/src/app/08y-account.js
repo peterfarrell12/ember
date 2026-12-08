@@ -224,7 +224,12 @@ function signInGate() {
 /* Arrived by a coach's invite link: the screen says who it is from, with the photo from their page, before
    there is an account (coach_invite_peek gives the name and photo the coach chose to show, and nothing else).
    A code that is not waiting any more says nothing here; accepting it later explains. */
-const siFromWho = () => (SI.coach && SI.from && SI.from.name ? SI.from.name.split(/\s+/)[0] : 'your coach');
+const siFromWho = () =>
+  SI.coach && SI.from && SI.from.name
+    ? SI.from.name.length <= 18
+      ? SI.from.name
+      : SI.from.name.split(/\s+/)[0]
+    : 'your coach';
 const siFromHead = () =>
   SI.from && SI.from.name ? `Join ${SI.from.name} on Ember Train.` : 'Join your coach on Ember Train.';
 function siFromHtml() {

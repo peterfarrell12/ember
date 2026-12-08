@@ -123,7 +123,7 @@
   box-shadow: inset 0 0 0 1.5px var(--primary);
 }
 .cs-d.out {
-  opacity: 0.38;
+  opacity: 0.6;
 }
 .cs-n em {
   position: absolute;
@@ -433,4 +433,10 @@ i.cs-sw {
 }
 .cal-ph .cs-t {
   font-size: 18px;
+}
+
+/* the key's disclosure mark in Ember's muted ink, not the browser's black */
+.cs-key summary::marker,
+.cs-stats summary::marker {
+  color: var(--muted);
 }

@@ -216,6 +216,7 @@ A.chSetUp = (_, el) => {
       linked && it('pkgStartFor', 'flag', 'Package', { c: c.id }),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
       linked && it('coEv', 'clock', 'Call or event'),
+      tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
@@ -491,9 +492,11 @@ function chPlan(c, D) {
       'Programme',
       st.progN
         ? `<b>${esc(st.progN)}</b>${st.progWk ? ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : ''}`
-        : none(D.shares('training') ? 'None' : 'Training is not shared'),
-      st.progN ? 'data-act="ccTab" data-t="train"' : 'data-act="pgmOpen"',
-      st.progN ? '' : 'Choose',
+        : D.rec.progOn > today()
+          ? `<b>${esc((S.progs[D.rec.progId] || TEMPLATES.find(t => t.id === D.rec.progId) || { n: 'A programme' }).n)}</b> · starts ${esc(midDate(D.rec.progOn))}`
+          : none(D.shares('training') ? 'None' : 'Training is not shared'),
+      st.progN || D.rec.progOn > today() ? 'data-act="ccTab" data-t="train"' : 'data-act="pgmOpen"',
+      st.progN || D.rec.progOn > today() ? '' : 'Choose',
     ),
   );
   if (st.rehabN) out.push(row('Rehab', `<b>${esc(st.rehabN)}</b>`, 'data-act="ccTab" data-t="train"'));
@@ -533,6 +536,18 @@ function chPlan(c, D) {
         hb.length ? '' : 'Add',
       ),
     );
+  // steps, water, movement, sleep and food as to-dos that tick themselves (08wj-targets.js)
+  if (guided() && tgCan(c)) {
+    const tg = tgSays(c);
+    out.push(
+      row(
+        'Daily targets',
+        tg ? `<b>${esc(tg.replace(/^./, x => x.toUpperCase()))}</b>` : none('Not set'),
+        'data-act="tgOpen" data-who="c"',
+        tg ? '' : 'Set',
+      ),
+    );
+  }
   // weigh-ins and progress photos on a schedule (08vr-schedule.js)
   if (guided() && wpCan(c)) {
     const wp = wpSays(c);
@@ -838,11 +853,35 @@ function myPlanCard() {
         due ? 'data-act="cgCheckin" data-kind="checkin"' : '',
       ),
     );
+  // a reply already read can be read again: every reply to a check-in or consultation, newest first
+  if ((CG.cks || []).some(k => k.feedback))
+    out.push(row('Replies', '<b>To your check-ins</b> · read them again', 'data-act="myReplies"'));
   if (hb) out.push(row('Habits', `<b>${hb}</b> on To do today`, 'data-act="myPlanGo" data-to="today"'));
   if ((co.steps || {}).goal) out.push(row('Steps', `<b>${fmt(co.steps.goal)}</b> a day`, 'data-act="stepsToday"'));
   if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, ''));
   return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a change to your targets or programme arrives as an offer you accept.</p>`;
 }
+A.myReplies = async () => {
+  if (!hasCoach()) return;
+  let list = CG.cks || [];
+  try {
+    list = await (await cgApi()).checkins(CG.coach.id, 12);
+  } catch (e) {
+    // offline: the last few the app already holds
+  }
+  list = list.filter(k => k.feedback);
+  openSheet(
+    `${sh('Replies from ' + CG.coach.coach_name)}<div class="sheet-b" id="myReplies">${
+      list
+        .map(
+          k =>
+            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers)}</section>`,
+        )
+        .join('') || '<p class="muted">No replies yet.</p>'
+    }</div>`,
+    true,
+  );
+};
 const WD_LONG = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
 A.myPlanGo = ({ to }) => {
   while (sheets.length) closeSheet();

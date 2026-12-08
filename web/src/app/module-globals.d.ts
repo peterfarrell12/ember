@@ -62,6 +62,7 @@ import * as m59 from './business.js';
 import * as m60 from './push.js';
 import * as m61 from './brief.js';
 import * as m62 from './formlink.js';
+import * as m63 from './links.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -784,4 +785,21 @@ declare global {
   const FORM_BANK: typeof m62.FORM_BANK;
   const bankQuestion: typeof m62.bankQuestion;
   const stepForm: typeof m62.stepForm;
+  const dayFacts: typeof m63.dayFacts;
+  const whoopHeld: typeof m63.whoopHeld;
+  const LINKS: typeof m63.LINKS;
+  const linkOf: typeof m63.linkOf;
+  const linkHasTarget: typeof m63.linkHasTarget;
+  const cleanTarget: typeof m63.cleanTarget;
+  const targetOf: typeof m63.targetOf;
+  const linkDone: typeof m63.linkDone;
+  const linkProgress: typeof m63.linkProgress;
+  const targetText: typeof m63.targetText;
+  const linkName: typeof m63.linkName;
+  const linkSays: typeof m63.linkSays;
+  const fromName: typeof m63.fromName;
+  const TARGET_ROWS: typeof m63.TARGET_ROWS;
+  const targetId: typeof m63.targetId;
+  const targetsNow: typeof m63.targetsNow;
+  const targetsMerge: typeof m63.targetsMerge;
 }

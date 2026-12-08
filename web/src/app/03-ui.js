@@ -33,8 +33,8 @@ function flushCele() {
   const c = { ...celeQ.shift() };
   if (celeQ.length) {
     const rest = celeQ.splice(0, celeQ.length);
-    c.list = (c.list || []).concat(rest.map(r => [r.title, 'Also', 1]));
-    c.rewards = (c.rewards || []).concat(...rest.map(r => r.rewards || []));
+    // each of the others says what it brought beside its own name, so no reward is shown twice or left unexplained
+    c.list = (c.list || []).concat(rest.map(r => [r.title, (r.rewards || []).join(', ') || 'Earned', 1]));
     c.confetti = c.confetti || rest.some(r => r.confetti);
   }
   celeOpen = true;

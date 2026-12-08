@@ -559,6 +559,9 @@ try {
     // every conversation on one page: the threads, the conversation, and that client's week beside it
     await a.click('nav.tabs .sb-i[data-tab="msgs"]');
     await a.waitForSelector(".mx #chT");
+    // the client's details start folded to a bar (plan 9 of the coach walkthrough) and open when asked for
+    if (await a.locator(".mx .mx-bar-t").count()) await a.click(".mx .mx-bar-t");
+    await a.waitForSelector(".mx .mx-s");
     assert.match(await text(a, ".mx"), /Aoife Brennan[\s\S]*Days of food logged/);
     await a.fill("#chT", "A note half written");
     await a.click('.mx-t >> nth=1');

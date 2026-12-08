@@ -707,8 +707,18 @@ A.calLogX = async ({ id }) => {
   closeAll();
   await goDate(it.d);
   A.addExercise();
-  const n = $('#exName');
-  if (n) n.value = (CARDIO[it.ty] || CARDIO.other).n + (it.min ? ', ' + it.min + ' minutes' : '');
+  const c = CARDIO[it.ty] || CARDIO.other,
+    n = $('#exName'),
+    sel = $('#exAct');
+  if (n) n.value = c.n + (it.min ? ', ' + it.min + ' minutes' : '');
+  // the sheet opens on the person's usual activity: set it to what the coach asked for, and for how long
+  if (sel) {
+    const hit = it.ty && it.ty !== 'other' ? SPORTS.find(s => c.re.test(s[0])) : null;
+    sel.value = hit ? hit[0] : '__other';
+    if (!hit && $('#exOther')) $('#exOther').value = it.t || c.n;
+    if (it.min && $('#exMin')) $('#exMin').value = it.min;
+    exUpdate();
+  }
 };
 A.calStat = ({ id }) => {
   const it = calMineItem(id);

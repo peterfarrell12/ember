@@ -355,9 +355,10 @@ async function cgAssign(uid, part, val) {
 function cgOffers(a, seen) {
   let changed = false;
   P.offer = P.offer || {};
-  for (const k of ['prog', 't']) {
+  for (const k of ['prog', 't', 'rehab']) {
     if (!a[k] || a[k].v <= (seen[k] || 0)) continue;
     if (k === 'prog' && !a.prog.p) continue;
+    if (k === 'rehab' && !a.rehab.plan) continue;
     P.offer[k] = a[k];
     seen[k] = a[k].v;
     changed = true;
@@ -445,6 +446,18 @@ function cgOfferCard() {
         'Not now',
       ),
     );
+  // a rehab plan is offered like a programme: it replaces the plan they are on only if they say so
+  const rh = P.offer.rehab && P.offer.rehab.plan;
+  if (rh)
+    out.push(
+      card(
+        'rehab',
+        'A rehab plan for you: ' + esc(rh.n),
+        `${rh.phases.length} phase${rh.phases.length === 1 ? '' : 's'}.${TR.rehab ? ' Using it replaces the rehab plan you are on now; what you logged stays.' : ''} ${REHAB_COACH}`,
+        'Use this plan',
+        'Not now',
+      ),
+    );
   const t = P.offer.t;
   if (t)
     out.push(
@@ -507,6 +520,12 @@ function cgAnswer(k, yes) {
     saveProg({ ...o.p, id: 'coach', src: 'coach' });
     P.prog = { id: 'coach', at: 0, n: 0, started: today() };
   }
+  if (yes && k === 'rehab') {
+    TR.rplans.coach = { ...o.plan, id: 'coach', custom: true };
+    TR.rehab = { id: 'coach', phase: 0, started: today() };
+    addTask('rehab');
+    saveTR();
+  }
   if (yes && k === 't') {
     P.t.k = o.k;
     if (o.p) P.t.p = o.p;
@@ -544,9 +563,11 @@ function cgAnswer(k, yes) {
     yes
       ? k === 'prog'
         ? 'Programme set. It is on the Train tab.'
-        : k === 'days'
-          ? 'Training days set. They are in your calendar.'
-          : 'Targets updated.'
+        : k === 'rehab'
+          ? 'Rehab plan set. It is on the Train tab.'
+          : k === 'days'
+            ? 'Training days set. They are in your calendar.'
+            : 'Targets updated.'
       : 'Left as it was. Your coach will see that.',
   );
 }
@@ -953,10 +974,10 @@ function cgClientNote(c) {
   const on = cgAreas(c.share).concat(cyOf(c) ? ['Cycle'] : []),
     off = SHARE_AREAS.filter(a => !(c.share && c.share[a])).map(a => SHARE_LABEL[a][0]);
   const said = Object.entries(c.resp || {})
-    .filter(([k]) => k === 'prog' || k === 't')
+    .filter(([k]) => k === 'prog' || k === 't' || k === 'rehab')
     .map(
       ([k, r]) =>
-        `${k === 'prog' ? 'The programme you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
+        `${k === 'prog' ? 'The programme you sent' : k === 'rehab' ? 'The rehab plan you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
     )
     .join(' ');
   return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${niceDate(r.d).toLowerCase()}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length || !cyOf(c) ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;

@@ -5,8 +5,9 @@
 //   node test/qa/buttons.mjs [--screens a,b] [--area X] [--widths 1440,390] [--workers 4] [--out dir]
 import fs from 'node:fs';
 import path from 'node:path';
-import { serve, browser, coachPage, clear, settle, act } from './boot.mjs';
+import { serve, browser, coachPage, mePage, clear, settle } from './boot.mjs';
 import { COACH_SCREENS, WIDTHS } from './screens.mjs';
+import { ME_SCREENS } from './screens-me.mjs';
 
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
@@ -19,7 +20,10 @@ const area = arg('area', '');
 const workers = +arg('workers', 4);
 const max = +arg('max', 40);
 fs.mkdirSync(path.join(out, 'shots'), { recursive: true });
-const screens = COACH_SCREENS.filter(s => (!pick || pick.split(',').includes(s.id)) && (!area || s.area === area));
+const me = arg('side', 'coach') === 'me';
+const screens = (me ? ME_SCREENS.filter(s => !s.fresh) : COACH_SCREENS).filter(
+  s => (!pick || pick.split(',').includes(s.id)) && (!area || s.area === area),
+);
 // moving between sections is checked by the walker; leaving the coach view ends the test
 const SKIP = new Set(['tab', 'modeGo', 'modeBack', 'close', 'stBack', 'signOut', 'acctDelete']);
 
@@ -79,7 +83,7 @@ try {
     const list = screens.filter(x => !(x.desk && !desk));
     const pages = [];
     for (let i = 0; i < Math.min(workers, list.length); i++)
-      pages.push(await coachPage(br, s.url, { width: w, height: h }));
+      pages.push(await (me ? mePage : coachPage)(br, s.url, { width: w, height: h }));
     let next = 0;
     await Promise.all(
       pages.map(async pg => {

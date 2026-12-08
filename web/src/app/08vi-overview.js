@@ -321,7 +321,8 @@ function ovNeeds(c, D) {
         `<button class="btn sm ghost" data-act="coTargets">Set targets</button>`,
       ),
     );
-  if (!(c.st || {}).progN)
+  // one given to start on a later day is on its way: nothing to choose
+  if (!(c.st || {}).progN && !(D.rec.progOn > today()))
     out.push(
       row(
         '',
@@ -366,6 +367,9 @@ function ovPage(c, D) {
   const pin = D.rec.pin;
   // with an account: what changed since the coach last looked, the fortnight day by day, everything set for
   // them in one card, wins and a note line (08vq-clienthub.js). The device-only tests keep the page below.
+  // their check-ins and consultation are read when the page opens, so "From their consultation" and the
+  // check-in card are there without the Check-ins section having been opened first
+  if (c.kind === 'live' && c.link && (CG.ck || {})[c.link] === undefined) cgCkLoad(c);
   if (guided())
     return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${cyOvLine(c)}${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}

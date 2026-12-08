@@ -13,7 +13,18 @@ function meSetSecs() {
       t: 'Profile and targets',
       i: 'user',
       line: fmt(P.t.k) + ' kcal, ' + P.t.p + ' g protein',
-      find: ['Your name', 'Targets', 'Calories', 'Protein', 'Calories on training days', 'Take a break'].concat(
+      find: [
+        'Your name',
+        'Targets',
+        'Calories',
+        'Protein',
+        'Calories on training days',
+        'Take a break',
+        'Daily targets',
+        'Steps target',
+        'Water target',
+        'Sleep target',
+      ].concat(
         cyHere()
           ? [
               'Cycle tracking',
@@ -49,7 +60,7 @@ function meSetSecs() {
     {
       id: 'rem',
       t: 'Reminders',
-      i: 'alert',
+      i: 'bell',
       g: 'Your app',
       line: !canRemind()
         ? 'In the phone app'
@@ -167,6 +178,13 @@ function meSetProf() {
       'Targets',
       [
         stLink('openTargets', 'Your targets', 'Calories, protein, carbohydrate, fat and water', fmt(P.t.k) + ' kcal'),
+        mineOn() &&
+          stLink(
+            'tgOpen',
+            'Daily targets',
+            'To-dos that tick themselves: steps, water, movement, sleep',
+            (n => (n ? n + ' on' : 'None'))(TARGET_ROWS.filter(k => targetsNow(tgMine(), today())[k].on).length),
+          ),
         typeof A.myTrainKcal === 'function' &&
           stLink('myTrainKcal', 'Calories on training days', 'A little more on the days you train'),
       ],

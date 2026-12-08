@@ -196,7 +196,7 @@ A.coAdd = ({ hand } = {}) => {
       ],
       'keep',
     )}
-    <label class="f">Starting program<select class="inp" id="caP"><option value="">Decide later</option>${Object.values(
+    <label class="f">Starting programme<select class="inp" id="caP"><option value="">Decide later</option>${Object.values(
       S.progs,
     )
       .map(p => `<option value="${p.id}">${esc(p.n)}</option>`)

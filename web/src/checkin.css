@@ -226,6 +226,7 @@
   line-height: 1.4;
   margin-top: 2px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .ckr-q p.tiny {
   font-size: 12px;

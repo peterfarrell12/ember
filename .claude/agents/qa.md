@@ -16,6 +16,7 @@ From `web/`:
 - After a feature: `npm run qa` (what the branch changed against Cabbage, `claude/sharp-babbage-2x2bk6`, plus the main screens; 390 and 1440, light and dark).
 - Full sweep: `npm run qa -- --full` (every coach screen at all four widths and both themes, and every button). This takes about an hour: in a cloud session run it in the background, or start the "QA" GitHub workflow on the branch and download its `qa-report` artifact.
 - Narrower: `npm run qa -- --screens dash,client.over --no-buttons --no-e2e`.
+- The everyday user's side (someone with no coach): `npm run qa -- --side me`, with `--full` for all four widths. Its screens are in `screens-me.mjs` (Today, Add, Train, Nutrition, Progress, quests, the calendar, You, Settings and the first run as a new person) and its jobs in `flows/me.mjs`. The test person has no account, so rows that only the test mode shows ("Coach view", "Preview with sample data", the athletedata connector) are not findings.
 
 What runs (all in `web/test/qa/`):
 

@@ -778,6 +778,7 @@ A.grClient = ({ id, t }) => {
   if (!g) return;
   if (g.state !== 'joined') return A.grInvite({ id });
   GQ.side = 'me';
+  GQ.id = id; // the tabs redraw this one: a journey has no chat to set it
   GQ.tab = t || (grcIsJ(g) ? 'journey' : 'chat');
   openSheet(`${sh(g.name)}<div class="sheet-b stack gc-page" id="grBody">${grClientHtml(g)}</div>`, true);
   const sheet = sheets[sheets.length - 1];

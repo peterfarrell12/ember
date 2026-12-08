@@ -81,7 +81,7 @@ function daysHtml(p, startable) {
       (
         d,
         i,
-      ) => `<div class="card"><div class="between"><h2>${esc(d.n)}</h2>${startable ? `<button class="btn sm ghost" data-act="trainDay" data-i="${i}">${ic('play', 'fill')} Start</button>` : `<span class="muted small">${d.items.length} exercises</span>`}</div>${d.focus || d.goal ? `<p class="small muted" style="margin-top:2px">${esc(d.focus || d.goal)}</p>` : ''}
+      ) => `<div class="card"><div class="between"><h2>${esc(d.n)}</h2>${startable ? `<button class="btn sm ghost" data-act="trainDay" data-i="${i}">${ic('play', 'fill')} Start</button>` : `<span class="muted small">${d.items.length} exercises</span>`}</div>${d.focus || d.goal ? `<p class="small muted" style="margin:2px 0 var(--s2)">${esc(d.focus || d.goal)}</p>` : ''}
     ${d.items.map((it, j) => `<div class="entry" style="cursor:default"><span class="n">${ssTag(d.items, j)}${esc(exn(it))}</span><span class="k muted small">${esc(it.sets + ' × ' + it.reps)}</span>${it.note ? `<span class="s">${esc(it.note)}</span>` : ''}</div>`).join('')}${ssNote(d.items)}</div>`,
     )
     .join('');
@@ -90,7 +90,7 @@ A.progs = () => {
   const mine = Object.values(S.progs),
     act = activeProg();
   openSheet(
-    `${sh('Programs')}<div class="sheet-b">
+    `${sh('Programmes')}<div class="sheet-b">
     <div class="two"><button class="act" data-act="progAI">${ic('spark')}<span>Build one for me<small>Goal, days, kit</small></span></button><button class="act" data-act="progNew">${ic('edit')}<span>Make my own<small>Your routine</small></span></button></div>
     ${mine.length ? `<div class="grp">Yours</div><div class="list">${mine.map(p => `<button class="res" data-act="progView" data-id="${p.id}"><span class="n">${esc(p.n)}</span><span class="k">${act && act.id === p.id ? '<span class="pill good">Active</span>' : ''}</span><span class="s">${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' · ' + p.weeks + ' weeks' : ''}</span></button>`).join('')}</div>` : ''}
     <div class="grp">Ready-made</div><div class="list">${TEMPLATES.map(t => `<button class="res" data-act="tplView" data-id="${t.id}"><span class="n">${esc(t.n)}</span><span class="k"><span class="pill">${esc(t.tag)}</span></span><span class="s" style="white-space:normal">${esc(t.about)}</span></button>`).join('')}</div></div>`,
@@ -100,7 +100,7 @@ A.progs = () => {
 A.tplView = ({ id }) => {
   const t = TEMPLATES.find(x => x.id === id);
   openSheet(
-    `${sh(t.n)}<div class="sheet-b"><p class="muted">${esc(t.about)} Runs for ${t.weeks} weeks.</p>${daysHtml(t)}</div><div class="sheet-f">${isCoach() ? coachBtn('prog', id) : `<button class="btn ember" data-act="progUse" data-tpl="${id}">Start this program</button>`}</div>`,
+    `${sh(t.n)}<div class="sheet-b"><p class="muted">${esc(t.about)} Runs for ${t.weeks} weeks.</p>${daysHtml(t)}</div><div class="sheet-f">${isCoach() ? coachBtn('prog', id) : `<button class="btn ember" data-act="progUse" data-tpl="${id}">Start this programme</button>`}</div>`,
     true,
   );
 };
@@ -109,7 +109,7 @@ A.progView = ({ id }) => {
   if (!p) return;
   const act = activeProg() && P.prog.id === id;
   openSheet(
-    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete program">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit program">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my program</button>`}</div>`,
+    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete programme">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit programme">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my programme</button>`}</div>`,
     true,
   );
 };
@@ -130,7 +130,7 @@ A.progUse = ({ id, tpl }) => {
   closeAll();
   S.tab = 'train';
   render();
-  toast('Program set. Your first session is ready.');
+  toast('Programme set. Your first session is ready.');
 };
 A.progDelete = ({ id }) => {
   delete S.progs[id];
@@ -141,19 +141,19 @@ A.progDelete = ({ id }) => {
   }
   closeAll();
   render();
-  toast('Program deleted');
+  toast('Programme deleted');
 };
 A.progAI = () => {
   const sel = (id, opts) =>
     `<select class="inp" id="${id}">${opts.map(o => `<option>${o}</option>`).join('')}</select>`;
   openSheet(
-    `${sh('Build a program')}<div class="sheet-b" id="aiBody">
+    `${sh('Build a programme')}<div class="sheet-b" id="aiBody">
     <label class="f">Main goal${sel('aiGoal', ['Build muscle', 'Get stronger', 'Lose fat and keep muscle', 'Hyrox performance', 'Field sport performance', 'Padel or tennis performance', 'Running performance', 'General fitness'])}</label>
     <div class="grid2"><label class="f">Days a week${sel('aiDays', [3, 2, 4, 5, 6])}</label><label class="f">Session length${sel('aiLen', ['60 minutes', '30 minutes', '45 minutes', '75 minutes'])}</label></div>
     <label class="f">Kit${sel('aiKit', ['Full gym', 'Dumbbells and a bench', 'Bands and bodyweight', 'Bodyweight only'])}</label>
     <label class="f">Experience${sel('aiLvl', ['Trained for a year or more', 'New to lifting', 'Trained for several years'])}</label>
     <label class="f">Anything to work around, optional<input class="inp" id="aiNote" placeholder="Matches on Sundays. Tight hips." autocomplete="off"></label>
-  </div><div class="sheet-f"><button class="btn ember" data-act="progAIGo">${ic('spark')} Write my program</button></div>`,
+  </div><div class="sheet-f"><button class="btn ember" data-act="progAIGo">${ic('spark')} Write my programme</button></div>`,
     true,
   );
 };
@@ -192,14 +192,14 @@ function cleanItems(items) {
 A.progAIGo = async () => {
   if (!AI.sample)
     return toast(
-      'Building a program needs Ember AI, which is not available in this view. Pick a ready-made one instead.',
+      'Building a programme needs Ember AI, which is not available in this view. Pick a ready-made one instead.',
     );
   const v = id => $(id).value;
   const ask = `Goal: ${v('#aiGoal')}. ${v('#aiDays')} sessions a week of about ${v('#aiLen')}. Kit: ${v('#aiKit')}. Experience: ${v('#aiLvl')}.${v('#aiNote').trim() ? ' Work around: ' + v('#aiNote').trim().slice(0, 300) + '.' : ''}`;
   const body = $('#aiBody'),
     foot = topSheet().querySelector('.sheet-f');
   foot.classList.add('hide');
-  body.innerHTML = `<div class="busy"><div class="spinner"></div>Writing your program</div>`;
+  body.innerHTML = `<div class="busy"><div class="spinner"></div>Writing your programme</div>`;
   try {
     const r = await AI.sample.json(['build_program', { ask, catalog: CATALOG() }], {
       cache: false,
@@ -215,7 +215,7 @@ A.progAIGo = async () => {
     if (!days.length) throw { code: 'invalid_json' };
     const p = {
       id: newId(),
-      n: String(r.name || 'My program').slice(0, 50),
+      n: String(r.name || 'My programme').slice(0, 50),
       about: String(r.about || '').slice(0, 200),
       weeks: clamp(r0(num(r.weeks, 8)), 1, 26),
       days,
@@ -240,7 +240,7 @@ function openEditor(pe) {
   closeAll();
   const rh = pe.kind === 'rehab';
   openSheet(
-    `${sh(rh ? 'Rehab plan' : pe.p.id ? 'Edit program' : 'New program')}<div class="sheet-b" id="peBody"></div><div class="sheet-f"><button class="btn" data-act="peSave">Save ${rh ? 'and start' : 'program'}</button></div>`,
+    `${sh(rh ? 'Rehab plan' : pe.p.id ? 'Edit programme' : 'New programme')}<div class="sheet-b" id="peBody"></div><div class="sheet-f"><button class="btn" data-act="peSave">Save ${rh ? 'and start' : 'programme'}</button></div>`,
     true,
   );
   renderEditor();
@@ -338,7 +338,7 @@ A.peSave = () => {
     closeAll();
     render();
     A.coClient({ id: cid });
-    toast('Program updated');
+    toast('Programme updated');
     return;
   }
   if (PE.kind === 'rehab') {
@@ -362,7 +362,7 @@ A.peSave = () => {
   closeAll();
   S.tab = 'train';
   render();
-  toast('Program saved');
+  toast('Programme saved');
 };
 
 /* ---------- exercise picker and library ---------- */
@@ -687,6 +687,9 @@ function renderPlayer() {
       })
       .join('') +
     `<button class="btn ghost" data-act="wkAdd">${ic('plus')} Add an exercise</button>${WK.items.length ? '' : `<p class="empty">Add your first exercise to get going.</p>`}`;
+  // nothing in it yet: how hard it was is not asked, and finishing is not the loud button
+  const foot = b.closest('.sheet') && b.closest('.sheet').querySelector('.sheet-f');
+  if (foot) foot.classList.toggle('wk-none', !WK.items.length);
 }
 /* a set's weight and reps: kept within what a person can do, so one slip of the thumb cannot wreck the records;
    a weight typed into one set fills the empty sets after it */
@@ -1107,7 +1110,7 @@ A.rehabView = ({ id }) => {
   const r = rehabPlan(id);
   if (!r) return;
   openSheet(
-    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? (r.flags ? `<div class="banner">${ic('pulse')}<span>${esc(r.flags)}</span></div>` : '') : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? (id === 'coach' ? `<p class="small muted" id="rhGuide">${REHAB_COACH}</p>` : '') : `<p class="small muted">${GATE}</p>`}</div>
+    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? (r.flags ? `<div class="banner">${ic('pulse')}<span>${esc(r.flags)}</span></div>` : '') : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? (id === 'coach' ? `${r.gate ? `<p class="small muted">${GATE}</p>` : ''}<p class="small muted" id="rhGuide">${REHAB_COACH}</p>` : '') : `<p class="small muted">${GATE}</p>`}</div>
     <div class="sheet-f">${r.custom ? `<button class="btn ghost" style="width:auto" data-act="rehabDel" data-id="${id}" aria-label="Delete plan">${ic('trash')}</button>` : ''}${isCoach() ? coachBtn('rehab', id) : `<button class="btn ember" data-act="rehabStart" data-id="${id}">Start this plan</button>`}</div>`,
     true,
   );
@@ -1315,7 +1318,7 @@ A.ready = () => {
   const hn = heartNudge(P.hist, tk, addDays),
     filled = Object.keys(RD_SRCS).length;
   openSheet(`${sh('Recovery check-in')}<div class="sheet-b">${filled ? `<p class="small muted">${'Sleep filled in from ' + RD_SRC[Object.values(RD_SRCS)[0]] + '. Move a slider if it is not right, then add how you feel.'}</p>` : ''}${RD_F.map(([k, l, mn, mx, st]) => `<label class="f">${l}: <span><b id="rdV-${k}" style="color:var(--ink)"></b> <span class="tiny muted" id="rdS-${k}"></span></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${RD[k]}" data-on="rd" data-k="${k}"></label>`).join('')}
-    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn" data-act="readySave">Save check-in</button></div>`);
+    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn ember" data-act="readySave">Save check-in</button></div>`);
   rdUpdate();
 };
 function rdUpdate() {
