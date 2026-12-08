@@ -63,7 +63,7 @@ const SI_FORM = {
 };
 const SI_WHY = {
   invalid_credentials:
-    'That email and password do not match. If you have only ever signed in with an emailed link, choose "Email me a link instead", then set a password under You, Your data.',
+    'That email and password do not match. If you have only ever signed in with an emailed link, choose "Email me a link instead", then set a password under Settings, Account.',
   email_not_confirmed: 'Confirm your email first: open the link we sent when you created the account.',
   user_already_exists: 'There is already an account with that email. Sign in, or reset your password.',
   email_exists: 'There is already an account with that email. Sign in, or reset your password.',

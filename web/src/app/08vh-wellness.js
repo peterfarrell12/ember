@@ -68,7 +68,7 @@ function cvWellness(c, D) {
   // what they answered in check-ins about sleep and steps: forms are always sent, whatever is shared
   const fromCk = wlFromCk(c, D);
   if (!D.shares('recovery'))
-    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${first} does not share Recovery with you, so sleep, steps, recovery and how they feel stay with them. They can switch it on under You, Your coach.${fromCk ? ' What they answer about sleep and steps in their check-ins is below.' : ''}</p>${c.link ? `<button class="btn sm ghost" data-act="coAskShare" style="align-self:flex-start">Ask to see more</button>` : ''}</section>${fromCk}`;
+    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${first} does not share Recovery with you, so sleep, steps, recovery and how they feel stay with them. They can switch it on under ${setAt('coach')}.${fromCk ? ' What they answer about sleep and steps in their check-ins is below.' : ''}</p>${c.link ? `<button class="btn sm ghost" data-act="coAskShare" style="align-self:flex-start">Ask to see more</button>` : ''}</section>${fromCk}`;
   const days = Array.from({ length: 28 }, (_, i) => addDays(today(), i - 27)),
     line = k => D.hist[k] || {},
     ser = f => days.map(k => (line(k)[f] > 0 ? line(k)[f] : null)),

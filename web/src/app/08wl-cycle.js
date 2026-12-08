@@ -211,7 +211,7 @@ A.cySetup = ({ edit } = {}) => {
   if (!cyHere()) return;
   const had = CY && CY.at,
     ed = !!edit && !!had;
-  CYF = { kind: (CY && CY.kind) || 'reg', edit: ed };
+  CYF = { kind: ed ? CY.kind || 'reg' : '', edit: ed }; // switching it on, nothing is chosen for her
   SEG.cyKind = v => (CYF.kind = v);
   const last = CY && CY.ps.length ? CY.ps[CY.ps.length - 1].s : '';
   openSheet(
@@ -238,6 +238,7 @@ A.cySetupGo = () => {
   if (lenRaw && !(len >= 21 && len <= 45))
     return toast('A cycle is usually between 21 and 45 days. Leave it empty if you are not sure.');
   if (s && s > today()) return toast('That date is in the future.');
+  if (!CYF.kind) return toast('Choose which fits you best.');
   let c = cleanCycle({ ...(CY || {}), kind: CYF.kind, len });
   if (!CYF.edit) {
     c.on = true;

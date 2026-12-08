@@ -1240,6 +1240,7 @@ try {
       await b.click('[data-act="stGo"][data-sec="prof"]');
       await b.click('#stCycle [role="switch"]');
       await b.fill("#cyS", start);
+      await b.click('#cyKind [data-val="reg"]');
       await b.click("#cyGo");
       await b.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
       await b.waitForTimeout(2500);

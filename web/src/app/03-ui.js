@@ -340,7 +340,7 @@ function viewFood() {
     <div class="grid3 small"><div><b style="color:var(--m-p)">${r0((pk / sum) * 100)}%</b> protein</div><div><b style="color:var(--m-c)">${r0((ck / sum) * 100)}%</b> carbs</div><div><b style="color:var(--m-f)">${r0((fk / sum) * 100)}%</b> fat</div></div></section>
   <section class="card"><div class="between"><h2>${MONTHS[m0]}</h2><span class="muted small">${ic('flame', 'fill')} ${streak().count}-day streak</span></div>
     <div class="cal" style="margin-top:12px">${cal}</div>
-    <div class="row tiny muted" style="gap:12px;margin-top:10px;flex-wrap:wrap"><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--ember)"></i>Logged</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--good)"></i>Closed in zone</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--ice-soft);border:1px solid var(--ice)"></i>Streak freeze</span></div></section>`;
+    <div class="row tiny muted" style="gap:12px;margin-top:10px;flex-wrap:wrap"><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:color-mix(in srgb, var(--ink) 18%, var(--surface-2))"></i>Logged</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--good)"></i>Closed in zone</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--ice-soft);border:1px solid var(--ice)"></i>Streak freeze</span></div></section>`;
 }
 
 function viewQuests() {

@@ -1558,9 +1558,10 @@ textarea.inp {
   font-weight: 700;
   color: var(--muted);
 }
+/* logged, outside the zone: neutral, so that ember only ever means over (as on the chart above it) */
 .cal i.on {
-  background: var(--ember-ink);
-  color: var(--on-ember);
+  background: color-mix(in srgb, var(--ink) 18%, var(--surface-2));
+  color: var(--ink);
 }
 .cal i.z {
   background: var(--ice-soft);

@@ -55,6 +55,20 @@ A.tab = ({ tab }) => {
   }
   // Quests is a page reached from the header: remember where to go back to (08wn-nav.js)
   if (tab === 'quests' && S.tab !== 'quests') S.qBack = S.tab;
+  // an achievement whose count is already full (a diary that arrived all at once, from another device or a
+  // file) is earned on opening the page, never left locked at "50/50"
+  let earned = 0;
+  if (tab === 'quests' && guided()) {
+    const n = Object.keys(P.ach).length,
+      q = celeQ.length;
+    checkAch();
+    earned = Object.keys(P.ach).length - n;
+    // said in a line, not as a run of celebrations over the page that was asked for
+    if (earned) {
+      celeQ.length = q;
+      saveProfile();
+    }
+  }
   S.tab = tab;
   try {
     history.replaceState(null, '', '#' + tab);
@@ -63,6 +77,10 @@ A.tab = ({ tab }) => {
   }
   render();
   $('#main').scrollTop = 0;
+  if (earned)
+    toast(
+      earned === 1 ? 'One achievement earned. +20 gems' : earned + ' achievements earned. +' + earned * 20 + ' gems',
+    );
 };
 async function goDate(k) {
   await loadDay(k);
@@ -718,11 +736,13 @@ function unitsFor(food) {
             ['litres', 'l', 1000],
             ['pints', 'pint', 568],
           ]
-        : [
-            ['kg', 'kg', 1000],
-            ['oz', 'oz', 28.35],
-            ['lb', 'lb', 453.6],
-          ]
+        : guided()
+          ? [['kg', 'kg', 1000]] // metric only (the locale rule); the device-only tests keep the prototype's list
+          : [
+              ['kg', 'kg', 1000],
+              ['oz', 'oz', 28.35],
+              ['lb', 'lb', 453.6],
+            ]
     ))
       if (!(short === 'pint' && has(/^1 pint$/))) u.push({ l, short, g, alt: 'conv' });
   }

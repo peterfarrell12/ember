@@ -472,7 +472,7 @@ function cgAskCard() {
     .map(esc)
     .join(
       ' ',
-    )} You can switch it off again at any time under You, Your coach.</p><div class="two"><button class="btn sm ember" data-act="cgAskYes">Share</button><button class="btn sm ghost" data-act="cgAskNo">Not now</button></div></section>`;
+    )} You can switch it off again at any time under ${setAt('coach')}.</p><div class="two"><button class="btn sm ember" data-act="cgAskYes">Share</button><button class="btn sm ghost" data-act="cgAskNo">Not now</button></div></section>`;
 }
 async function cgAskAnswer(yes) {
   const a = P.offer && P.offer.ask,

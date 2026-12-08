@@ -378,7 +378,7 @@ function cvOverview(c, D) {
 const cvNear = (k, t) => (t ? (k < t * 0.9 ? 'under' : k > t * 1.1 ? 'over' : 'in') : 'in');
 function cvDiary(c, D) {
   if (!D.shares('food'))
-    return `<section class="card wide"><h2>Food diary</h2><p class="empty">${esc(D.first)} does not share food with you. They can switch it on under You, Your coach.</p></section>`;
+    return `<section class="card wide"><h2>Food diary</h2><p class="empty">${esc(D.first)} does not share food with you. They can switch it on under ${setAt('coach')}.</p></section>`;
   if (!D.diary)
     return `<section class="card wide"><h2>Food diary</h2><p class="empty">A food diary shows here for clients with their own Ember account who share food with you.</p></section>`;
   const keys = Object.keys(D.days)

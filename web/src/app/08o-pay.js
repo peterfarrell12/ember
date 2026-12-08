@@ -381,7 +381,7 @@ A.payStop = ({ id }) => {
     until = r.status === 'late' ? 'It ends straight away.' : end ? `What is already paid for runs until ${end}.` : '';
   openSheet(
     `${sh(mine ? 'Stop these payments?' : 'Stop taking these payments?')}<div class="sheet-b stack" id="payConfirm"><p><b>${esc(r.name)}</b>, ${esc(termsWords(r))}${mine ? '' : ', from ' + esc(payClientName(r))}.</p><p>No more payments are taken. ${until}</p>
-    <p class="small muted">${mine ? `This stops the payments only. ${esc(r.coach_name || 'Your coach')} can still see what you share until you end that under You, Your coach.` : 'This stops the payments only. It does not end your coaching link with them, and it does not give anything back: refunds are made in your Stripe dashboard.'}</p></div>
+    <p class="small muted">${mine ? `This stops the payments only. ${esc(r.coach_name || 'Your coach')} can still see what you share until you end that under ${setAt('coach')}.` : 'This stops the payments only. It does not end your coaching link with them, and it does not give anything back: refunds are made in your Stripe dashboard.'}</p></div>
     <div class="sheet-f"><button class="btn ghost" data-act="close">Keep paying</button><button class="btn ember" data-act="payStopGo" data-id="${r.id}">Stop payments</button></div>`,
   );
 };
