@@ -994,7 +994,7 @@ function ckSendFields(cur) {
     <textarea class="inp" id="ckAutoT" rows="2" maxlength="600" aria-label="Your message when it is ready">${esc(s.auto.text)}</textarea>
     ${chk('ckLate', s.late.on, 'Remind them if it is not in')}<select class="inp" id="ckLateN" aria-label="When to remind them">${[1, 2, 3].map(n => `<option value="${n}" ${n === s.late.n ? 'selected' : ''}>After ${n} day${n === 1 ? '' : 's'}</option>`).join('')}</select>
     <textarea class="inp" id="ckLateT" rows="2" maxlength="600" aria-label="Your reminder">${esc(s.late.text)}</textarea>
-    <p class="tiny muted">These are your own words, sent in your conversation at that time where they are, even when Ember is closed. {name} becomes their first name. They see each one marked Scheduled, and a reminder goes once.</p></div>`;
+    <p class="tiny muted">Each message starts as Ember's wording: change it to your own, or switch it off. They are sent in your conversation at that time where they are, even when Ember is closed. {name} becomes their first name. They see each one marked Scheduled, and a reminder goes once.</p></div>`;
 }
 /* the settings as the coach left them; null (with a word why) if one cannot be used */
 function ckSendRead() {
