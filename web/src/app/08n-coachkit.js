@@ -95,18 +95,23 @@ async function cgMsgs() {
       if (CG.coach && m.link_id === CG.coach.id) {
         const th = myThread();
         if (th.some(x => x.id === msg.id)) continue;
-        P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c' }]).slice(-CHAT_MAX);
+        // a message from the owner of the coach's team (team.js) is neither of the two: it is named as theirs
+        const tm = !m.mine && msgBy(m, CG.coach) === 'team';
+        P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c', ...(tm ? { tm: 1 } : {}) }]).slice(-CHAT_MAX);
         mine = true;
-        if (!m.mine && !first) fresh.push({ link: m.link_id, t: m.body, who: CG.coach.coach_name, cid: '' });
+        if (!m.mine && !first)
+          fresh.push({ link: m.link_id, t: m.body, who: tm ? tmMsgWho({ tm: 1 }) : CG.coach.coach_name, cid: '' });
       } else {
         const l = CG.clients.find(x => x.id === m.link_id);
         if (!l || !l.client_id) continue;
         const r = recOf('u:' + l.client_id),
           th = r.thread || [];
         if (th.some(x => x.id === msg.id)) continue;
-        r.thread = th.concat([{ ...msg, f: m.mine ? 'c' : 'u' }]).slice(-CHAT_MAX);
+        // what the owner of this coach's team wrote to their client sits with the coach's side, under the owner's name
+        const tm = !m.mine && msgBy(m, l) === 'team';
+        r.thread = th.concat([{ ...msg, f: m.mine || tm ? 'c' : 'u', ...(tm ? { tm: 1 } : {}) }]).slice(-CHAT_MAX);
         theirs = true;
-        if (!m.mine && !first)
+        if (!m.mine && !tm && !first)
           fresh.push({ link: m.link_id, t: m.body, who: l.client_name || 'A client', cid: 'u:' + l.client_id });
       }
     }

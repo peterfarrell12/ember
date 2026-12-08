@@ -101,6 +101,13 @@ export const COACH_SCREENS = [
     files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js'],
   },
   {
+    id: 'team',
+    area: 'Team',
+    name: 'Team: your coaches and the clients who chose to share with you',
+    go: tab('team'),
+    files: ['08vw-team.js', 'team.js', 'team.css'],
+  },
+  {
     id: 'leads',
     area: 'Business',
     name: 'Adding someone to Enquiries',

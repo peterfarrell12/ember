@@ -194,10 +194,10 @@ function msgRuns(th, o = {}) {
       prev = th[i - 1],
       next = th[i + 1],
       gap = !prev || dk !== day || m.ts - prev.ts > CH_GAP,
-      run = !gap && prev.f === m.f,
-      tail = !next || next.f !== m.f || next.ts - m.ts > CH_GAP || dkey(new Date(next.ts)) !== dk,
+      run = !gap && prev.f === m.f && !prev.tm === !m.tm,
+      tail = !next || next.f !== m.f || !next.tm !== !m.tm || next.ts - m.ts > CH_GAP || dkey(new Date(next.ts)) !== dk,
       r = rx[m.id],
-      me = m.f === o.mine,
+      me = m.f === o.mine && !m.tm, // a message from the owner of the coach's team is nobody's own here
       who = !me && !run && o.who ? o.who(m) : '',
       sep = gap ? `<div class="ch-d">${dk !== day ? niceDate(dk) + ' ' : ''}${hm(m.ts)}</div>` : '';
     day = dk;
@@ -222,6 +222,7 @@ function renderChat(stick) {
   const rows = msgRuns(th, {
     mine,
     rx,
+    who: tmMsgWho,
     head: m =>
       m.ref
         ? m.ref.k === 'msg'
@@ -235,7 +236,7 @@ function renderChat(stick) {
   });
   // under the last message, when it is yours and it went between two accounts: sent, then seen
   const status =
-    link && last && last.f === mine && /^m\d+$/.test(last.id)
+    link && last && last.f === mine && !last.tm && /^m\d+$/.test(last.id)
       ? ((CG.reads || {})[link] || {}).theirs >= last.ts
         ? `<div class="ch-st ch-seen">Seen</div>`
         : `<div class="ch-st">Sent</div>`

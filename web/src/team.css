@@ -1,0 +1,267 @@
+/* ---------- a coaching team (08vw-team.js) ----------
+   The Team page: for an owner the team in figures, the clients who chose to share with them (one list with a
+   filter by coach) and the coaches; one client opened, with the conversation beside it on a computer; for a
+   coach in a team, what it means. On a computer it sits beside the side bar; on a phone it is a page from Home. */
+.tm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.tm-desk {
+  max-width: 1240px;
+}
+.tm .card h2 {
+  margin: 0;
+}
+.tm-pts {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  color: var(--muted);
+}
+
+/* the team in three figures */
+.tm-figs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.tm-fig {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: var(--s3) var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tm-fig b {
+  font-family: var(--display, inherit);
+  font-size: 26px;
+  line-height: 1.1;
+}
+.tm-fig span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tm-fig small {
+  font-size: 12px;
+}
+
+/* the clients: a search, a filter by coach, then rows */
+.tm-q {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 240px;
+  min-width: 0;
+}
+.tm-q .ic {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.tm-q .inp {
+  padding-left: 32px;
+  min-height: 38px;
+}
+.tm-ps {
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.tm-p {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tm-p b {
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tm-p[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.tm-p[aria-pressed='true'] b {
+  color: inherit;
+  opacity: 0.8;
+}
+.tm-tab td {
+  vertical-align: middle;
+}
+
+/* the coaches */
+.tm-m {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.tm-m:first-of-type {
+  border-top: 0;
+}
+.tm-m .av .ic {
+  width: 16px;
+  height: 16px;
+}
+
+/* one client, as the owner sees them */
+.tm-oh {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.tm:not(.tm-desk) .tm-oh {
+  flex-wrap: wrap;
+}
+.tm:not(.tm-desk) .tm-oh > .btn {
+  flex: 1 0 100%;
+}
+.tm-h {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.tm-oh h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.tm-oh p {
+  margin: 0;
+}
+.tm-one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.tm-desk .tm-one {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+}
+.tm-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  min-width: 0;
+}
+.tm-desk .tm-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tm-cards > .wide,
+.tm-cards > .tm-seg {
+  grid-column: 1 / -1;
+}
+.tm-seg {
+  display: flex;
+  justify-content: flex-end;
+}
+/* the coach's area cards, here only to be read */
+.tm-a {
+  cursor: default;
+  text-align: left;
+}
+.tm-a:hover {
+  border-color: var(--line);
+}
+.tm-ck {
+  border-top: 1px solid var(--line);
+  padding: var(--s3) 0 var(--s1);
+}
+.tm-ck:first-of-type {
+  border-top: 0;
+}
+.tm-ck summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+  min-height: 32px;
+}
+.tm-ck summary::-webkit-details-marker {
+  display: none;
+}
+.tm-ck summary .pill {
+  margin-left: auto;
+}
+.tm-fb {
+  border-left: 3px solid var(--primary);
+  padding-left: var(--s3);
+}
+
+/* the conversation beside it */
+.tm-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+.tm-desk .tm-chat {
+  position: sticky;
+  top: var(--s4);
+}
+.tm-chat-b {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 420px;
+  min-height: 120px;
+  overflow-y: auto;
+  padding: var(--s1) 2px var(--s2);
+}
+.tm-chat-f {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+.tm-chat-f .inp {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+}
+.tm-chat-f .btn {
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 0;
+  padding: 0;
+}
+@media (max-width: 360px) {
+  .tm-figs {
+    gap: var(--s2);
+  }
+  .tm-fig {
+    padding: var(--s2) var(--s3);
+  }
+  .tm-fig b {
+    font-size: 22px;
+  }
+  .tm-m {
+    flex-wrap: wrap;
+  }
+}

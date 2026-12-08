@@ -23,9 +23,20 @@ const cdUnread = () =>
 function coSidebar() {
   const here = lbIsTab(S.tab)
       ? 'library'
-      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(
-            S.tab,
-          )
+      : [
+            'feed',
+            'clients',
+            'inbox',
+            'msgs',
+            'casts',
+            'groups',
+            'journeys',
+            'hbs',
+            'settings',
+            'forms',
+            'biz',
+            'team',
+          ].includes(S.tab)
         ? S.tab
         : 'home',
     item = (tab, icon, label, n, hot) =>
@@ -46,6 +57,7 @@ function coSidebar() {
     ${guided() ? '' : item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
     ${item('biz', 'flag', 'Business', bzWaiting(), true)}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}
     ${
       coachingOn()
         ? `<div class="sb-g">Reach your clients</div>
@@ -666,9 +678,11 @@ function coDeskView() {
                       ? fmPage()
                       : S.tab === 'biz'
                         ? bzPage()
-                        : S.tab === 'feed'
-                          ? `<div class="pg-feed">${coFeed()}</div>`
-                          : guided()
-                            ? dhDesk()
-                            : coDashboard();
+                        : S.tab === 'team' && teamOn()
+                          ? `<div class="pg-lib pg-tm">${tmPage()}</div>`
+                          : S.tab === 'feed'
+                            ? `<div class="pg-feed">${coFeed()}</div>`
+                            : guided()
+                              ? dhDesk()
+                              : coDashboard();
 }

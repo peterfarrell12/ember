@@ -248,6 +248,8 @@ function coSetSecs() {
           'Columns in the table',
           'Move clients from another app',
           'Former clients',
+          'Team',
+          'Coaches in your team',
           'Export your work',
           'Privacy notice',
         ],
@@ -598,6 +600,7 @@ function coSetClients() {
       stLink('mvOpen', 'Move clients from another app', 'Trainerize, Kahunas, 1Fit and others, from a file you export'),
       coachingOn() &&
         stLink('fmOpen', 'Former clients', 'People whose coaching has ended: their name, the dates and your notes'),
+      teamOn() && stLink('tmGo', 'Team', 'Coaches who work with you, and the clients who chose to share with you'),
     ]) +
     stGroup(
       'Your data',

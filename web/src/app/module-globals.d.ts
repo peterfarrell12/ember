@@ -63,6 +63,7 @@ import * as m60 from './push.js';
 import * as m61 from './brief.js';
 import * as m62 from './formlink.js';
 import * as m63 from './links.js';
+import * as m64 from './team.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -802,4 +803,15 @@ declare global {
   const targetId: typeof m63.targetId;
   const targetsNow: typeof m63.targetsNow;
   const targetsMerge: typeof m63.targetsMerge;
+  const TEAM_MAX: typeof m64.TEAM_MAX;
+  const TEAM_HASH: typeof m64.TEAM_HASH;
+  const teamCode: typeof m64.teamCode;
+  const coachName: typeof m64.coachName;
+  const teamCounts: typeof m64.teamCounts;
+  const teamFilter: typeof m64.teamFilter;
+  const notAgreedWords: typeof m64.notAgreedWords;
+  const msgBy: typeof m64.msgBy;
+  const teamThread: typeof m64.teamThread;
+  const teamConsent: typeof m64.teamConsent;
+  const teamJoinWords: typeof m64.teamJoinWords;
 }
