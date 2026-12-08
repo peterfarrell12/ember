@@ -59,9 +59,9 @@ const coach = async (width, height = 900, stay = false) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   if (stay) return pg; // a person's own diary, not the coach view
-  await pg.click('#chipYou');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -348,7 +348,7 @@ try {
       await ph.click('[data-act="progUse"]');
       await ph.waitForTimeout(300);
       await ph.click('.tabs [data-tab="today"]');
-      await ph.click('.datenav [data-act="cal"]');
+      await ph.click('#fvHead [data-act="cal"]');
       await ph.waitForSelector('#calBody .cs');
       assert.equal(await ph.locator('#calBody .cs-g .cs-d').count(), 7);
       assert.equal(await ph.locator('[data-seg="calMode"]').count(), 0, 'no Plan and Month switch');

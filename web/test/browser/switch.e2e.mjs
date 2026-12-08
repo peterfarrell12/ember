@@ -150,7 +150,7 @@ try {
     assert.equal(await view(p2), 'coach');
     // their own view has "Open coach view" and the choice under Settings, Account
     await p2.click(SW);
-    await p2.click('#chipYou');
+    await p2.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await p2.click('#main [data-act="stOpen"]');
     await p2.click('[data-act="stGo"][data-sec="acct"]');
     await p2.waitForSelector('#setOpenIn');
@@ -209,7 +209,7 @@ try {
     await p.fill('#hcM', '6');
     await p.fill('#hcY', '1990');
     await p.click('#hcCard .btn');
-    await p.waitForSelector('.tabs [data-tab="progress"]');
+    await p.waitForSelector('.tabs [data-tab="today"]');
     assert.equal(await p.locator('.mseg').count(), 0);
     assert.equal(await p.locator('#chipMode:visible').count(), 0);
     await ctx.close();

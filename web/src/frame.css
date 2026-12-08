@@ -56,10 +56,22 @@ nav.tabs .tab svg.fill {
 }
 
 /* ---------- Overview ---------- */
-.fv-h small {
-  display: block;
+.fv-h .fv-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 13px;
   color: var(--muted);
+  cursor: pointer;
+}
+.fv-h .fv-date svg {
+  width: 14px;
+  height: 14px;
 }
 .fv-h h1 {
   font-family: var(--display);
@@ -552,6 +564,10 @@ nav.tabs .tab svg.fill {
   display: grid;
   place-items: center;
   margin-bottom: 12px;
+}
+.hub-i.hub-face {
+  border-radius: 50%;
+  object-fit: cover;
 }
 .hub-i svg {
   width: 20px;

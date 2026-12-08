@@ -71,7 +71,7 @@ const open = async () => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .fab');
+  await pg.waitForSelector('.tabs [data-tab="today"], .fab');
   return { pg, ctx };
 };
 /* the summary the phone was last handed */
@@ -113,7 +113,8 @@ try {
 
   let id = '';
   await step('a food logged at lunch becomes a usual for lunch, at the amount it was had', async () => {
-    await pg.click('.fab, [data-act="add"] >> nth=0');
+    await pg.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+    await pg.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
     await pg.waitForSelector('#addList .qadd');
     await pg.click('#addList .qadd >> nth=0');
     await award(pg);
@@ -140,7 +141,8 @@ try {
     await ctx.clock.runFor(1500);
     const s = await last(pg);
     assert.equal(s.days[0].eaten, before.eaten * 2, 'the same food at the same amount again');
-    assert.equal(await pg.$$eval('.entry', els => els.length), 2);
+    await pg.click('.tabs [data-tab="nutrition"]');
+    assert.equal(await pg.$$eval('#nvDiary .nv-e', els => els.length), 2);
   });
 
   await step('a food the diary no longer knows, and a tap for a day still to come, change nothing', async () => {
@@ -149,7 +151,7 @@ try {
       { k: 'food', id: 'unknown1', m: 'l', d: TODAY, at: at() },
       { k: 'food', id, m: 'l', d: '2026-12-20', at: at() },
     ]);
-    assert.equal(await pg.$$eval('.entry', els => els.length), 2);
+    assert.equal(await pg.$$eval('#nvDiary .nv-e', els => els.length), 2);
     assert.equal((await last(pg)).days[0].eaten, before);
   });
 
