@@ -665,13 +665,21 @@ try {
     await phone.context().close();
   });
 
-  await step("when the client ends the coaching, the payments for it stop and the unpaid request is withdrawn", async () => {
+  await step("when the coach ends the coaching, the payments for it stop and the unpaid request is withdrawn", async () => {
+    // the client is not offered ending it: stopping sharing says it does not stop a payment, and where to
     await closeSheets(b);
     await b.click("#chipYou");
     await b.click('[data-act="myCoach"]');
-    await b.click('[data-act="cgEnd"]');
-    assert.match(await text(b, ".sheet >> nth=-1"), /Any payments you make them through Ember stop too: no more are taken\./);
-    await b.click('[data-act="cgEndGo"]');
+    assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
+    await b.click('[data-act="cgStop"]');
+    assert.match(await text(b, ".sheet >> nth=-1"), /This does not end the coaching\. Only Cillian can end it[\s\S]*It does not stop a payment either: you can stop paying them through Ember from your Coach space\./);
+    await closeSheets(b);
+    // the coach ends it, from Set up on the client's page
+    await openClient(a);
+    await a.click('[data-act="chSetUp"] >> nth=0');
+    await a.click('.menu [data-act="coEndAsk"]');
+    assert.match(await text(a, ".sheet >> nth=-1"), /What they pay you through Ember stops too: no more payments are taken\./);
+    await a.click('[data-act="coEndGo"]');
     await until("the payments stopped", async () => {
       const rs = await requests();
       return rs[0].status === "cancelling" && rs[1].status === "withdrawn";

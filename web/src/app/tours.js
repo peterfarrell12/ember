@@ -617,7 +617,7 @@ export const TOURS = {
           at: 'coach.share',
           go: 'me.share',
           t: 'What your coach sees',
-          s: 'Only the areas switched on here, and you can change them or pause sharing at any time. Progress photos are never included: you choose those one at a time.',
+          s: 'Only the areas switched on here, and you can change them or stop sharing at any time. Progress photos are never included: you choose those one at a time.',
         },
         {
           at: 'coach.sees',

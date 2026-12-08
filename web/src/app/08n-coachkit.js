@@ -883,7 +883,7 @@ function coachSpaceHtml() {
     out = [];
   if (l.status === 'paused')
     out.push(
-      `<div class="banner">${ic('lock')}<span>Sharing is paused. ${who} sees nothing until you resume.</span></div>`,
+      `<div class="banner">${ic('lock')}<span>You have stopped sharing. ${who} sees nothing until you share again.</span></div>`,
     );
   const due = formsDue();
   if (due.length)

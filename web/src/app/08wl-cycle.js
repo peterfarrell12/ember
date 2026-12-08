@@ -658,7 +658,7 @@ function cyShareDraw() {
         `<button class="chk" role="radio" data-act="cyShareLv" data-v="${v}" aria-checked="${CYSH.lv === v}" aria-pressed="${CYSH.lv === v}"><span class="tb"></span><span><b>${n}</b><small class="muted" style="display:block;font-weight:400">${d}</small></span></button>`,
     ).join('')}</div>
     <p class="tiny muted" id="cyShareConsent">${CY_SHARE_CONSENT}</p>
-    ${CG.coach.status === 'paused' ? `<p class="tiny muted">Sharing with your coach is paused, so they see nothing until you resume.</p>` : ''}`;
+    ${CG.coach.status === 'paused' ? `<p class="tiny muted">You have stopped sharing with your coach, so they see nothing until you share again.</p>` : ''}`;
   const go = $('#cyShareGo');
   if (go) go.textContent = CYSH.lv && !cyShareLv() ? 'Agree and share' : 'Save';
 }

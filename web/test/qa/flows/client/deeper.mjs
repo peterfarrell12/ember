@@ -519,7 +519,7 @@ export default [
   },
   {
     id: 'dp.end',
-    name: 'the coaching ended by the client: the coach stops seeing anything at once, what the coach set that needs a coach goes, accepted targets stay, and both sides say plainly what happened',
+    name: 'the coaching ended by the coach: the client can only stop sharing, the coach ends it from Set up, the client is told on Today, accepted targets stay, and the coach keeps a short record under Former clients',
     run: async ctx => {
       const { a, assert, snap, until, text } = ctx;
       const d = await dee(ctx);
@@ -561,16 +561,36 @@ export default [
       assert.match(todo1, /water/i, "the coach's water target is on Dee's To do today");
       assert.equal(await d.locator('#msgFab:not(.hide)').count(), 1, 'the chat button is there while coached');
 
-      // Dee stops
+      // Dee is not offered ending it: she can stop sharing, and the coach is told
       await ctx.act(d, 'myCoach');
-      await d.waitForSelector('.sheet [data-act="cgEnd"]');
-      await d.click('.sheet [data-act="cgEnd"]');
-      await d.waitForSelector('[data-act="cgEndGo"]');
-      const ask = await text(d, '.sheet >> nth=-1');
-      await d.click('[data-act="cgEndGo"]');
-      await d.waitForSelector('.toast:has-text("You are no longer linked with that coach.")');
+      await d.waitForSelector('.sheet [data-act="cgStop"]');
+      assert.equal(await d.locator('.sheet [data-act="cgEnd"]').count(), 0, 'a client is not offered ending it');
+      await d.click('.sheet [data-act="cgStop"]');
+      await d.waitForSelector('#cgStopBody');
+      await d.click('.sheet >> nth=-1 >> [data-act="cgPause"]');
+      await d.waitForSelector('.toast:has-text("Stopped. Your coach sees nothing until you share again.")');
+      await until('sharing stopped on the server', async () => (await linkNow()).status === 'paused');
+      await ctx.closeSheets(d);
+
+      // the coach ends it, from Set up on Dee's page
+      await openNamed(ctx, a, uid);
+      assert.match(await text(a, '#ccBody'), /Dee has stopped sharing with you[\s\S]*End coaching/);
+      await setUp(ctx, a, 'coEndAsk');
+      await a.waitForSelector('#coEndBody');
+      const ask = await text(a, '.sheet >> nth=-1');
+      assert.match(
+        ask,
+        /End coaching with Dee\?[\s\S]*What stops\.[\s\S]*What Dee keeps\. A programme, a rehab plan or targets they accepted stay in their app[\s\S]*What you keep\. Dee moves to Former clients[\s\S]*Cancel[\s\S]*End coaching/,
+      );
+      await snap(a, 'dp.end.ask', { all: true, name: 'Coach: End coaching? (before confirming)', area: 'Deeper' });
+      await a.click('[data-act="coEndGo"]');
+      await a.waitForSelector('.toast:has-text("Dee is now under Former clients.")');
       await until('the link ended on the server', async () => (await linkNow()).status === 'ended');
       const l = await linkNow();
+      assert.equal(l.ended_by, 'coach', 'who ended it is written down');
+      const former = (await ctx.admin.from('coach_former').select('*').eq('link_id', l.id)).data || [];
+      assert.equal(former.length, 1, 'one record of a former client');
+      assert.deepEqual([former[0].name, former[0].why], ['Dee', 'coach']);
       const left = {};
       for (const t of ['coach_status', 'coach_weeks', 'coach_assign', 'coach_photos'])
         left[t] = ((await ctx.admin.from(t).select('link_id').eq('link_id', l.id)).data || []).length;
@@ -582,6 +602,15 @@ export default [
       );
       assert.equal(left.coach_status, 0, 'the copy the coach had is gone');
       assert.equal(left.coach_weeks, 0, "the coach's weeks of history are gone");
+      // Dee is told once, on Today
+      await homeOf(ctx, d);
+      await d.waitForSelector('[data-act="coEndedOk"]', { timeout: 30000 });
+      assert.match(
+        await text(d, '#main'),
+        /Your coaching with Coach Ann has ended[\s\S]*A programme, a rehab plan or targets you accepted stay in your app\./,
+      );
+      await snap(d, 'dp.end.told', { name: 'Today: the coach ended the coaching', area: 'Deeper' });
+      await d.click('[data-act="coEndedOk"]');
       await ctx.settle(d, 1500);
       await ctx.L.saved(d);
       await homeOf(ctx, d);
@@ -597,10 +626,10 @@ export default [
       console.log('      To do today after ending:', todo2.slice(0, 300) || '(no card)');
       ctx.endAsk = ask;
       ctx.endTodoHasWater = /water/i.test(todo2);
-      await snap(d, 'dp.end.today', { all: true, name: 'Today after stopping with a coach', area: 'Deeper' });
+      await snap(d, 'dp.end.today', { all: true, name: 'Today after the coaching ended', area: 'Deeper' });
       await ctx.act(d, 'tab', { tab: 'settings' });
       await ctx.settle(d, 500);
-      await snap(d, 'dp.end.settings', { name: 'Settings after stopping with a coach', area: 'Deeper' });
+      await snap(d, 'dp.end.settings', { name: 'Settings after the coaching ended', area: 'Deeper' });
 
       // the coach: Dee is no longer a client they can open or read
       await ctx.L.fresh(a, true);
@@ -614,15 +643,21 @@ export default [
         '|',
         (list.match(/[^|]*Dee[^|]*/g) || []).slice(0, 4).join(' / '),
       );
-      if (open) {
-        await a.click(`[data-act="coClient"][data-id="u:${uid}"] >> nth=0`);
-        await a.waitForSelector('#ccBody');
-        const pg = await text(a, '#ccBody');
-        console.log("      Dee's page for the coach:", pg.slice(0, 300));
-        assert.doesNotMatch(pg, /2,300|kcal a day/, 'no figure of hers is shown once it has ended');
-        await snap(a, 'dp.end.coach', { name: 'Coach: a client who ended the coaching', area: 'Deeper' });
-        await ctx.closeSheets(a);
-      }
+      assert.equal(open, 0, 'Dee is no longer on the list of clients');
+      // Former clients: her name, the dates and who ended it; then the record is deleted
+      await ctx.act(a, 'fmOpen');
+      await a.waitForSelector('#fmrBody .fm-r', { timeout: 15000 });
+      const fm = await text(a, '#fmrBody');
+      assert.match(fm, /Dee \| Delete record \| Coaching ended \d+ \w+ \d{4} · You ended it/);
+      assert.doesNotMatch(fm, /2,300|kcal|kg\b/, 'no figure of hers is kept');
+      await snap(a, 'dp.end.former', { name: 'Coach: Former clients', area: 'Deeper' });
+      await a.click('#fmrBody [data-act="fmDrop"]');
+      await a.click('[data-act="fmDropGo"]');
+      await until(
+        'the record deleted',
+        async () => !((await ctx.admin.from('coach_former').select('id').eq('link_id', l.id)).data || []).length,
+      );
+      await ctx.closeSheets(a);
       await a
         .locator('body')
         .click({ position: { x: 5, y: 5 } })

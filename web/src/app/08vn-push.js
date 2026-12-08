@@ -345,6 +345,7 @@ function pushGo(url) {
     if (k) return void rvTo(k);
   }
   if (go === 'ckdue') return void A.coachSpace();
+  if (go === 'former') return void A.fmOpen();
   if (go === 'c') {
     const c = byLink(id);
     if (c) return void A.coClient({ id: c.id });

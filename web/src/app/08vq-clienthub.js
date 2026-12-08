@@ -224,6 +224,7 @@ A.chSetUp = (_, el) => {
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
       own && it('coCheckin', 'edit', 'Add a check-in'),
       it('coTag', 'label', 'Tags'),
+      linked && it('coEndAsk', 'lock', 'End coaching'),
     ].filter(Boolean),
   );
 };

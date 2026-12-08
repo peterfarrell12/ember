@@ -444,7 +444,7 @@ function coClientsDesk() {
   return `${cdHead('Clients', cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace', `<div id="cdCtlAt">${cdControls()}</div>`)}
   <div id="cdBarAt">${cdViewsBar()}</div><div id="cdBulkAt">${bulkBar()}</div>
   <div id="cdMainAt">${cdMain()}</div>
-  ${cdSampleNote(cs)}
+  ${cdSampleNote(cs)}${fmrLink()}
   <p class="tiny muted">${coachingOn() ? 'A client with an Ember account accepted your invitation and chose what to share with you: a figure they do not share shows as not shared.' : 'Everyone you add here is tracked by you.'}</p>`;
 }
 /* the other ways to add clients, under the arrow beside Add a client */

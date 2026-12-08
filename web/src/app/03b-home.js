@@ -95,6 +95,14 @@ function heroCard(d, t, z) {
 }
 /* The single most useful thing to do next, or nothing. */
 function nextUp(d, t, z) {
+  // the coach ended the coaching: said once, before anything else (08l-coaching.js)
+  if (P.coEnded && d.date === today())
+    return {
+      i: 'users',
+      t: P.coEnded.n ? 'Your coaching with ' + P.coEnded.n + ' has ended' : 'Your coaching has ended',
+      s: 'They no longer see anything of yours. A programme, a rehab plan or targets you accepted stay in your app. Their habits, forms, meal plan and what they sent you went with them.',
+      b: [['coEndedOk', 'Got it']],
+    };
   const first = obNext(d);
   if (first) return first;
   if (P.exNote && d.date === today())
