@@ -56,6 +56,7 @@ test('a reply in parts reads as a letter and comes apart again', () => {
   assert.deepEqual(ckSplitReply(text), {
     overall: 'Great week.\n\nKeep going.',
     parts: { food: 'Friday was fine.\n\nLunch first next time.', train: 'Four of four.' },
+    changes: [],
   });
 });
 
@@ -63,7 +64,31 @@ test('a reply written before parts is all overall', () => {
   assert.deepEqual(ckSplitReply('Nice work: keep it up.\nTalk Friday.'), {
     overall: 'Nice work: keep it up.\nTalk Friday.',
     parts: {},
+    changes: [],
   });
-  assert.deepEqual(ckSplitReply('Sleep and energy:\nBed by 11.'), { overall: '', parts: { sleep: 'Bed by 11.' } });
+  assert.deepEqual(ckSplitReply('Sleep and energy:\nBed by 11.'), {
+    overall: '',
+    parts: { sleep: 'Bed by 11.' },
+    changes: [],
+  });
   assert.equal(ckJoinReply('', {}), '');
+});
+
+test('the changes a coach made come last, a line each, and come apart again', () => {
+  const text = ckJoinReply('Good week.', { food: 'Lunch first.' }, [
+    'Calories down to 2,100. Protein stays at 140 g.',
+    ' ',
+    'Aim for 9,000 steps a day.',
+  ]);
+  assert.equal(
+    text,
+    'Good week.\n\nFood:\nLunch first.\n\nChanges for this week:\nCalories down to 2,100. Protein stays at 140 g.\nAim for 9,000 steps a day.',
+  );
+  assert.deepEqual(ckSplitReply(text), {
+    overall: 'Good week.',
+    parts: { food: 'Lunch first.' },
+    changes: ['Calories down to 2,100. Protein stays at 140 g.', 'Aim for 9,000 steps a day.'],
+  });
+  // nothing changed: nothing is said
+  assert.equal(ckJoinReply('Good week.', {}, []), 'Good week.');
 });

@@ -59,6 +59,12 @@ const coach = async (width, height = 900) => {
   return pg;
 };
 const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+/* a section that sits inside one of a client's seven tabs: its tab first, then the section under it */
+const SEC_IN = { ck: 'over', sum: 'prog', well: 'prog', habits: 'prog', files: 'notes', bill: 'notes' };
+const sec = async (pg, t) => {
+  await pg.click(`[data-act="ccTab"][data-t="${SEC_IN[t]}"]`);
+  await pg.click(`[data-act="ccSub"][data-t="${t}"]`);
+};
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
 const fits = pg => pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -124,10 +130,11 @@ try {
   await step('number keys change section, and a section with something waiting has a dot', async () => {
     await pg.keyboard.press('1');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="over"]', 'aria-selected'), 'true');
-    await pg.keyboard.press('3');
+    await pg.keyboard.press('4');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="train"]', 'aria-selected'), 'true');
+    // Conor has a check-in to answer: the Check-in tab carries the dot while another tab is open
+    assert.equal(await pg.locator('.ctabs [data-t="over"] .ct-dot').count(), 1);
     await pg.keyboard.press('1');
-    assert.equal(await pg.locator('.ctabs [data-t="ck"] .ct-dot').count(), 1); // Conor has a check-in to answer
   });
 
   await step('the Overview says what changed, and counts from when the coach last looked', async () => {
@@ -148,6 +155,8 @@ try {
 
   await step('the charts cover 7, 14 or 30 days, as the coach chooses, and the choice is kept', async () => {
     const pressed = () => pg.getAttribute('#ovPer [aria-pressed="true"]', 'data-val');
+    // where they stand sits under Progress
+    await sec(pg, 'sum');
     assert.equal(await pressed(), '7');
     assert.match(await text(pg, '#ov-food'), /\d of 7 days logged/);
     assert.match(await text(pg, '#chFort'), /The week, day by day \| Sample/);
@@ -161,8 +170,10 @@ try {
     assert.equal(await pg.locator('#chFort .fn-r:not(.fn-hd) >> nth=0 >> .fn-c').count(), 30);
     await shot(pg, 'client-30-days');
     // going to another client and coming back keeps it
-    await pg.keyboard.press('k');
-    await pg.keyboard.press('j');
+    await pg.click('[data-act="swStep"][data-n="1"]');
+    await pg.click('[data-act="swStep"][data-n="-1"]');
+    await pg.waitForFunction(() => /Aoife/.test(document.querySelector('#ccSw').textContent));
+    await sec(pg, 'sum');
     await pg.waitForSelector('#ovPer');
     assert.equal(await pressed(), '30');
     await pg.click('#ovPer [data-val="14"]');
@@ -184,20 +195,20 @@ try {
     await pg.click('#chFort button.fn-c >> nth=3');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="food"]', 'aria-selected'), 'true');
     await pg.waitForSelector('#cvDiary, #nuSample');
-    await pg.keyboard.press('1');
   });
 
   await step('everything set for them is one card, and a row goes to the place to change it', async () => {
+    await pg.keyboard.press('3'); // Roadmap
     const t = await text(pg, '#chPlan');
     assert.match(t, /Aoife's plan \| Sample \| Targets \| 2,200 kcal · 130 g protein \| Programme \| Hyrox build/);
     assert.match(t, /Check-in \| To answer[\s\S]*Habits \| 4 · /);
     await pg.click('#chPlan .pl-r:has-text("Check-in")');
-    assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="ck"]', 'aria-selected'), 'true');
+    assert.equal(await pg.getAttribute('[data-act="ccSub"][data-t="ck"]', 'aria-selected'), 'true');
     await pg.keyboard.press('1');
   });
 
   await step('a note is saved from the Overview, with N to get there and Enter to save', async () => {
-    await pg.keyboard.press('3');
+    await pg.keyboard.press('4');
     await pg.keyboard.press('n');
     await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chNote');
     await pg.keyboard.type('Ask about the knee on Friday');
@@ -220,6 +231,7 @@ try {
   });
 
   await step('beside the conversation the area cards keep their shape', async () => {
+    await sec(pg, 'sum');
     const boxes = await pg.locator('#ovAreas .ov-a').evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
     assert.ok(Math.min(...boxes) >= 190, 'narrowest card ' + Math.min(...boxes));
     const title = await pg.locator('#ov-ck .between > b').evaluate(e => e.getBoundingClientRect().height);
@@ -257,7 +269,7 @@ try {
       await ph.waitForFunction(() => /Niamh/.test(document.querySelector('#ccSw').textContent));
       assert.equal(await ph.getAttribute('[data-act="ccTab"][data-t="train"]', 'aria-selected'), 'true');
       assert.equal(await ph.locator('.scrim').count(), 1, 'the same sheet, not another over it');
-      await ph.click('[data-act="ccTab"][data-t="over"]');
+      await sec(ph, 'sum');
       await ph.locator('#chFort').scrollIntoViewIfNeeded();
       assert.equal(await fits(ph), true);
       if (w === 390) await shot(ph, 'client-phone-fortnight');
@@ -311,6 +323,9 @@ try {
         document.querySelector('#chHd').getBoundingClientRect().left,
       ]);
       assert.ok(Math.abs(arrow - page) <= 2, 'the back button starts at the page edge: ' + arrow + ' and ' + page);
+      // the Check-in tab keeps the whole width for the check-in; on any other tab the conversation is beside the page
+      assert.equal(await wk.locator('.cc-row.cp-on').count(), 0, 'folded on the Check-in tab');
+      await wk.click('[data-act="ccTab"][data-t="road"]');
       assert.ok(await wk.locator('.cc-row.cp-on').count(), 'the conversation is open beside the page');
       assert.equal(await wk.locator('#chHd .ch-msg').isVisible(), false);
       assert.match(

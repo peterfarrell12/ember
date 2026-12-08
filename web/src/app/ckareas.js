@@ -36,7 +36,8 @@ const SHOWN = CK_ORDER.map(
 );
 /** The heading the changes a coach made with a reply sit under: lines made by rules from what was changed. */
 export const CK_CHANGES = 'Changes for this week';
-const NAMES = new Map(CK_AREAS.map(a => [a.name, a.id]).concat([[CK_CHANGES, '_chg']]));
+const NAMES = new Map(CK_AREAS.map(a => /** @type {[string, string]} */ ([a.name, a.id])));
+NAMES.set(CK_CHANGES, '_chg');
 const BY_ID = new Map(CK_AREAS.map(a => [a.id, a]));
 
 /** Which area a question belongs to, from its words; anything else is their own words. */

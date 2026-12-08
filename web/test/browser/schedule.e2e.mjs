@@ -119,7 +119,7 @@ try {
     await pg.click('[data-act="ccTab"][data-t="train"]');
     await pg.waitForSelector('#trsOn');
     assert.match(await pg.innerText('#trsOn'), /starts \w+ \d+ \w+/);
-    await pg.click('[data-act="ccTab"][data-t="over"]');
+    await pg.click('[data-act="ccTab"][data-t="road"]'); // their plan is on the Roadmap tab
   });
 
   await step('weigh-ins three times a week and photos every two weeks, as habits that tick themselves', async () => {

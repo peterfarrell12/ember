@@ -376,6 +376,13 @@ function cgOffers(a, seen) {
     if (!a[k] || a[k].v <= (seen[k] || 0)) continue;
     if (k === 'prog' && !a.prog.p) continue;
     if (k === 'rehab' && !a.rehab.plan) continue;
+    // a quick change from the coach (calories, protein) applies straight away and is said on Today, unless the
+    // person chose to be asked first (08wn-feedback.js)
+    if (k === 't' && planQuick(a.t)) {
+      seen.t = a.t.v;
+      changed = true;
+      continue;
+    }
     P.offer[k] = a[k];
     seen[k] = a[k].v;
     changed = true;
@@ -530,6 +537,29 @@ function cgEvAnswer(id, yes) {
 }
 A.cgEvYes = ({ id }) => cgEvAnswer(id, true);
 A.cgEvNo = ({ id }) => cgEvAnswer(id, false);
+/* the coach's targets taken into the person's own: on accepting an offer, or straight away for a quick change */
+function tgTake(o) {
+  P.t.k = o.k;
+  if (o.p) P.t.p = o.p;
+  if (o.f) P.t.f = o.f;
+  // carbohydrate is what is left after protein and fat, unless the coach set it
+  P.t.c = o.c || Math.max(50, Math.round((o.k - P.t.p * 4 - P.t.f * 9) / 4 / 5) * 5);
+  if (o.w) P.t.w = o.w;
+  if (o.fi) P.t.fi = o.fi;
+  else delete P.t.fi;
+  if (o.kT) P.t.kT = o.kT;
+  else delete P.t.kT;
+  // exercise calories are added back only when the coach says so in the targets they send
+  P.exAdd = !!o.ex;
+  P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
+  if (o.ex) P.exBy = 'coach';
+  else delete P.exBy;
+  // limits the coach set, or back to the reference figures
+  for (const key of ['su', 'sf', 'sa', 'caf']) {
+    if (o[key]) P.t[key] = o[key];
+    else delete P.t[key];
+  }
+}
 function cgAnswer(k, yes) {
   const o = P.offer && P.offer[k];
   if (!o) return;
@@ -543,28 +573,7 @@ function cgAnswer(k, yes) {
     addTask('rehab');
     saveTR();
   }
-  if (yes && k === 't') {
-    P.t.k = o.k;
-    if (o.p) P.t.p = o.p;
-    if (o.f) P.t.f = o.f;
-    // carbohydrate is what is left after protein and fat, unless the coach set it
-    P.t.c = o.c || Math.max(50, Math.round((o.k - P.t.p * 4 - P.t.f * 9) / 4 / 5) * 5);
-    if (o.w) P.t.w = o.w;
-    if (o.fi) P.t.fi = o.fi;
-    else delete P.t.fi;
-    if (o.kT) P.t.kT = o.kT;
-    else delete P.t.kT;
-    // exercise calories are added back only when the coach says so in the targets they send
-    P.exAdd = !!o.ex;
-    P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
-    if (o.ex) P.exBy = 'coach';
-    else delete P.exBy;
-    // limits the coach set, or back to the reference figures
-    for (const key of ['su', 'sf', 'sa', 'caf']) {
-      if (o[key]) P.t[key] = o[key];
-      else delete P.t[key];
-    }
-  }
+  if (yes && k === 't') tgTake(o);
   if (yes && k === 'days') {
     const pl = plan();
     pl.days = o.days.slice();
@@ -629,7 +638,7 @@ const cgToggles = share =>
     a =>
       `<button class="chk" data-act="cgShare" data-area="${a}" aria-pressed="${share[a] ? 'true' : 'false'}"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`,
   ).join('');
-const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this or stop sharing at any time, and they stop seeing it at once.</p>`;
+const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this or stop sharing at any time, and they stop seeing it at once. A change your coach makes to your calorie, protein or steps target applies straight away and you are told on Today; you can ask to be asked first.</p>`;
 let CJ = null;
 A.cgJoin = async ({ code, first } = {}) => {
   if (!coachingOn()) return toast('Sign in to join a coach.');
@@ -740,6 +749,7 @@ A.myCoach = () => {
     `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
       ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
       ${CG_PROMISE}</div>
+    ${paused || !guided() ? '' : tgAskRow()}
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}
     <p class="tiny muted" id="cgEndNote" style="text-align:center">Only ${esc(l.coach_name)} can end the coaching itself. To end it, <button class="link" data-act="cgAskEnd">message them</button>.</p></div>`,

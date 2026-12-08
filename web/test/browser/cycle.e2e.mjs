@@ -561,7 +561,12 @@ try {
     await p.waitForSelector('#chHd');
   };
   const sec = async (p, t) => {
-    await p.click(`[data-act="ccTab"][data-t="${t}"]`);
+    // a section inside one of the seven tabs is reached through its tab
+    const inTab = { ck: 'over', well: 'prog', habits: 'prog' }[t];
+    if (inTab) {
+      await p.click(`[data-act="ccTab"][data-t="${inTab}"]`);
+      await p.click(`[data-act="ccSub"][data-t="${t}"]`);
+    } else await p.click(`[data-act="ccTab"][data-t="${t}"]`);
     await p.waitForTimeout(250);
   };
   const co = await coach(1280);

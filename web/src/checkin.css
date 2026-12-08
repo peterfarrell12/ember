@@ -630,3 +630,173 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* ---------- the client's side: the plan updated, the check-in in three steps, the Feedback page ---------- */
+.plu {
+  border-color: var(--ember);
+}
+.plu p.small {
+  margin: 0;
+}
+.ck3-lab {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ck3-rail {
+  list-style: none;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+}
+.ck3-rail button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ck3-rail i {
+  font-style: normal;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+.ck3-rail button[aria-current] {
+  color: var(--ink);
+  border-bottom-color: var(--ember);
+}
+.ck3-rail button[aria-current] i,
+.ck3-rail button.done i {
+  background: var(--ember);
+  border-color: var(--ember);
+  color: #fff;
+}
+.ck3-pull {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.ck3-n {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s2);
+}
+.ck3-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ck3-t b {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.ck3-t span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ck3 [hidden] {
+  display: none !important;
+}
+.ck3-f {
+  display: flex;
+  gap: var(--s2);
+}
+.ck3-f .btn {
+  flex: 1;
+  white-space: nowrap;
+}
+.ck3-f #fmBack,
+.ck3-f #fmLater {
+  flex: none;
+}
+@media (max-width: 360px) {
+  .ck3-n {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ck3-rail button {
+    font-size: 12px;
+  }
+  .ck3-rail i {
+    display: none;
+  }
+  .ck3-f #fmLater {
+    padding-inline: 8px;
+  }
+}
+.fb-h {
+  align-items: flex-start;
+}
+.fbp .card p {
+  margin: 0;
+}
+.fb-chg {
+  border-color: var(--ember);
+}
+.fb-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.fb-ok svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.fb-r {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  gap: var(--s3);
+}
+.fbc p {
+  margin: 0;
+}
+
+/* with the conversation opened beside the Check-in tab there is a column less to lay the review out in */
+@media (min-width: 1000px) {
+  body.cow .cc-row.cp-on .rvw {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.cow .cc-row.cp-on .rvw-ck {
+    grid-row: auto;
+  }
+  body.cow .cc-row.cp-on .rvw-mid,
+  body.cow .cc-row.cp-on .rvw-side {
+    grid-column: 1;
+  }
+}
+@media (min-width: 1380px) {
+  body.cow .cc-row.cp-on .rvw {
+    grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.25fr);
+  }
+  body.cow .cc-row.cp-on .rvw-ck {
+    grid-row: 1 / span 2;
+  }
+  body.cow .cc-row.cp-on .rvw-mid,
+  body.cow .cc-row.cp-on .rvw-side {
+    grid-column: 2;
+  }
+}

@@ -78,7 +78,10 @@ function rvwPick(c) {
   return (
     list.find(x => x.id === CKR.id) ||
     list.filter(ckWaits).sort(ckrByDate)[0] ||
-    list.filter(x => x.kind === 'checkin').sort(ckrByDate).pop() ||
+    list
+      .filter(x => x.kind === 'checkin')
+      .sort(ckrByDate)
+      .pop() ||
     [...list].sort(ckrByDate).pop() ||
     null
   );
@@ -87,7 +90,7 @@ function rvwPick(c) {
 function ckrSt(k) {
   if (!CKR.keep[k.id]) {
     const sp = ckSplitReply(String(k.feedback || '').replace(REC_LINE, ''));
-    CKR.keep[k.id] = { parts: sp.parts, overall: sp.overall, ai: null, drew: {}, chg: {}, open: {} };
+    CKR.keep[k.id] = { parts: sp.parts, overall: sp.overall, ai: null, drew: {}, chg: {}, open: {}, sent: sp.changes };
   }
   return CKR.keep[k.id];
 }
@@ -159,7 +162,13 @@ function rvwWeek(c, D, days) {
       return cell(
         st === 'done' ? 'ok' : st === 'missed' ? 'off' : 'rest',
         st === 'done' ? esc(rvwShort(d.name)) : st === 'missed' ? 'Missed' : st === 'ahead' ? 'Planned' : 'Rest',
-        st === 'done' ? d.name : st === 'missed' ? 'A planned session, not done' : st === 'ahead' ? 'Planned' : 'Rest day',
+        st === 'done'
+          ? d.name
+          : st === 'missed'
+            ? 'A planned session, not done'
+            : st === 'ahead'
+              ? 'Planned'
+              : 'Rest day',
       );
     }),
   )}
@@ -220,9 +229,20 @@ function rvwSummary(c, k, D, days) {
     st = k ? ckrSt(k) : null,
     says = weekSays(W.days, W.t, W.shares),
     // an answer that dropped two or more since last time is worth a line too
-    drops = k ? ckrRows(c, k).flatMap(g => g.rows.filter(r => r.moved <= -2).map(r => `${r.q.replace(/[?,].*$/, '')}: down ${-r.moved}, to ${r.sc}.`)) : [];
+    drops = k
+      ? ckrRows(c, k).flatMap(g =>
+          g.rows.filter(r => r.moved <= -2).map(r => `${r.q.replace(/[?,].*$/, '')}: down ${-r.moved}, to ${r.sc}.`),
+        )
+      : [];
   return `<section class="card rvw-sum" id="rvwSum" data-tour="ck.areas"><div class="between"><h2>What stands out</h2>${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</div>
-  ${says.concat(drops).length ? `<ul class="rvw-ul">${says.concat(drops).map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : `<p class="small muted">Nothing to count yet for these seven days.</p>`}
+  ${
+    says.concat(drops).length
+      ? `<ul class="rvw-ul">${says
+          .concat(drops)
+          .map(s => `<li>${esc(s)}</li>`)
+          .join('')}</ul>`
+      : `<p class="small muted">Nothing to count yet for these seven days.</p>`
+  }
   <p class="tiny muted">Counted by Ember from what ${esc(D.first)} shares.</p>
   <div id="ckSum">${st && st.ai && st.ai.summary ? rvwAi(st.ai.summary) : ''}</div>
   ${k && AI.sample ? `<button class="btn sm ghost" data-act="ckrDraft" data-tour="ck.draft" style="align-self:flex-start">${ic('spark')} ${st && st.ai ? 'Ask Ember AI again' : 'Ask Ember AI to read it'}</button>` : ''}</section>`;
@@ -274,7 +294,10 @@ async function qcSave(key, raw, el) {
     const t = { ...cur, [key]: v };
     if (!t.k) return (toast('Set calories first.'), back(was));
     if ((t.p || 0) * 4 + (t.c || 0) * 4 + (t.f || 0) * 9 > t.k * 1.1)
-      return (toast('Those grams add up to more than the calories. Open All targets to change them together.'), back(was));
+      return (
+        toast('Those grams add up to more than the calories. Open All targets to change them together.'),
+        back(was)
+      );
     if (live) {
       // straight away: the client's app applies it without asking, unless they chose to be asked (08wn-feedback.js)
       if (!(await pushAssign(c.uid, 't', { ...t, now: 1, was: { k: cur.k || 0, p: cur.p || 0 } }))) return back(was);
@@ -308,7 +331,10 @@ document.addEventListener('keydown', e => {
 /* the changes that will go with the reply, as the client will read them */
 const ckrChanges = (c, k) => {
   const t = rvwTargets(c, cvData(c));
-  return changeLines(ckrSt(k).chg, { k: t.k, p: t.p });
+  // a reply opened again keeps the changes it was sent with, until the coach changes something more
+  const st = ckrSt(k),
+    lines = changeLines(st.chg, { k: t.k, p: t.p });
+  return lines.length ? lines : st.sent || [];
 };
 const ckrChgHtml = (c, k) => {
   const lines = ckrChanges(c, k);
@@ -358,7 +384,8 @@ function ckrPanel(c, k) {
     groups = ckrRows(c, k),
     came = k.created_at ? inDate(dkey(new Date(k.created_at))) + ' at ' + hm(new Date(k.created_at).getTime()) : '',
     days = rvwDays(k),
-    photos = c.link || c.kind === 'sample' ? photoSet(c.id).filter(p => p.d >= days[0] && p.d <= addDays(days[6], 4)) : [],
+    photos =
+      c.link || c.kind === 'sample' ? photoSet(c.id).filter(p => p.d >= days[0] && p.d <= addDays(days[6], 4)) : [],
     screenYes = k.kind === 'screen' ? k.answers.filter(a => a.a === 'Yes').length : 0,
     short = r => String(r.a || '').length <= 28 && !/\n/.test(String(r.a || '')),
     others = list.length > 1;
@@ -367,10 +394,7 @@ function ckrPanel(c, k) {
     others
       ? `<label class="ckr-pick"><span class="sr">Which check-in</span><select data-on="ckrPick">${[...list]
           .sort((a, b) => -ckrByDate(a, b))
-          .map(
-            x =>
-              `<option value="${esc(x.id)}" ${x.id === k.id ? 'selected' : ''}>${esc(ckrTitle(x))}</option>`,
-          )
+          .map(x => `<option value="${esc(x.id)}" ${x.id === k.id ? 'selected' : ''}>${esc(ckrTitle(x))}</option>`)
           .join('')}</select></label>`
       : esc(ckrTitle(k))
   }</h2><button class="btn sm ghost ckr-min" data-act="ckrMin" aria-label="Minimise the check-in">${ic('chev-d')} Minimise</button></div>
@@ -473,6 +497,8 @@ function ckrOpen(id) {
   const c = getClient(CC);
   if (!c || !ckList(c).some(x => x.id === id)) return;
   Object.assign(CKR, { id, min: false, float: false });
+  // from anywhere that is not this client's page (the Forms page's answers, a dialog), the page opens first
+  if (!$('#ccBody')) A.coClient({ id: c.id });
   CT = 'over';
   renderClient();
   const b = $('#ccBody');

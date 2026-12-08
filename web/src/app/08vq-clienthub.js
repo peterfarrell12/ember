@@ -250,6 +250,8 @@ function chDots(c) {
     well: /recovery/i.test(al) ? 'Low recovery' : '',
   };
 }
+/* a section inside a tab: the same move as a tab, under a name of its own so a tab is one button on the page */
+A.ccSub = o => A.ccTab(o);
 function chTabs(c) {
   const dots = chDots(c),
     tabs = cvTabs7(c),
@@ -267,7 +269,7 @@ function chTabs(c) {
       ? `<div class="csub wide" role="tablist" aria-label="${esc(cur.name)}">${cur.secs
           .map(
             ([k, l], i) =>
-              `<button role="tab" data-act="ccTab" data-t="${k}"${i ? ` data-tour="client.tab.${k}"` : ''} aria-selected="${CT === k}"${dots[k] && CT !== k ? ` title="${esc(dots[k])}"` : ''}>${l}${CT !== k ? dot(dots[k]) : ''}</button>`,
+              `<button role="tab" data-act="ccSub" data-t="${k}"${i ? ` data-tour="client.tab.${k}"` : ''} aria-selected="${CT === k}"${dots[k] && CT !== k ? ` title="${esc(dots[k])}"` : ''}>${l}${CT !== k ? dot(dots[k]) : ''}</button>`,
           )
           .join('')}</div>`
       : ''
@@ -768,10 +770,11 @@ document.addEventListener(
     const c = getClient(CC);
     if (!c || c.kind === 'me') return;
     if (/^[1-9]$/.test(e.key)) {
-      const tab = cvTabs(c)[+e.key - 1];
+      // 1 to 7 are the seven tabs, each opening on its first section
+      const tab = cvTabs7(c)[+e.key - 1];
       if (tab) {
         e.preventDefault();
-        A.ccTab({ t: tab[0] });
+        A.ccTab({ t: tab.secs[0][0] });
       }
     } else if (e.key === 'n') {
       e.preventDefault();
@@ -880,7 +883,7 @@ function myPlanCard() {
   if (hb) out.push(row('Habits', `<b>${hb}</b> on To do today`, 'data-act="myPlanGo" data-to="today"'));
   if ((co.steps || {}).goal) out.push(row('Steps', `<b>${fmt(co.steps.goal)}</b> a day`, 'data-act="stepsToday"'));
   if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, ''));
-  return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a change to your targets or programme arrives as an offer you accept.</p>`;
+  return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a new programme arrives as an offer you accept, and a change to your calorie, protein or steps target applies straight away unless you ask to be asked first.</p>`;
 }
 A.myReplies = async () => {
   if (!hasCoach()) return;
@@ -896,7 +899,7 @@ A.myReplies = async () => {
       list
         .map(
           k =>
-            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers)}</section>`,
+            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers)}${guided() ? `<button class="btn sm ghost" data-act="ckFb" data-id="${esc(k.id)}" style="align-self:flex-start">Open feedback</button>` : ''}</section>`,
         )
         .join('') || '<p class="muted">No replies yet.</p>'
     }</div>`,

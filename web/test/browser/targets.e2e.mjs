@@ -274,6 +274,7 @@ try {
   });
 
   await step("the client's plan and their habits say what is set, and that each is linked", async () => {
+    await co.click('[data-act="ccTab"][data-t="road"]'); // their plan is on the Roadmap tab
     const plan = await text(co, '#chPlan');
     assert.match(plan, /Daily targets \| 10,000 steps, 7 hours of sleep, 3 workouts a week/);
     await act(co, 'coHabits');

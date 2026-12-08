@@ -345,7 +345,7 @@ const cutWords = (t, n) => {
   const s = String(t == null ? '' : t);
   return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
 };
-function fbCard(text, answers) {
+function fbCard(text, answers, noChg) {
   const m = REC_LINE.exec(String(text || '')),
     words = m ? text.slice(0, m.index) : text,
     sp = ckSplitReply(words),
@@ -360,8 +360,13 @@ function fbCard(text, answers) {
                 .join('')}<p class="small" style="white-space:pre-wrap">${fbHtml(sp.parts[g.id])}</p></div>`,
           )
           .join('')}`
-      : `<p class="small" style="white-space:pre-wrap">${fbHtml(words)}</p>`;
-  return `${body}${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
+      : `<p class="small" style="white-space:pre-wrap">${fbHtml(sp.changes.length ? ckJoinReply(sp.overall, sp.parts) : words)}</p>`,
+    // what the coach changed with the reply, a line each (the Feedback page gives them a card of their own)
+    chg =
+      sp.changes.length && !noChg
+        ? `<div class="fb-part"><b class="tiny muted">${CK_CHANGES}</b>${sp.changes.map(l => `<p class="small">${esc(l)}</p>`).join('')}</div>`
+        : '';
+  return `${body}${chg}${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
 }
 
 /* ---------- review ---------- */
@@ -556,7 +561,7 @@ async function rvTo(k) {
   if (!c) return;
   if (ckrOn()) {
     // with an account the review is the client's own page: the next client opens in the page already open
-    if (CC !== c.id || !$('#ccBody')) ($('#ccBody') ? swGo(c.id) : A.coClient({ id: c.id }));
+    if (CC !== c.id || !$('#ccBody')) $('#ccBody') ? swGo(c.id) : A.coClient({ id: c.id });
   } else {
     closeSheet();
     if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
@@ -570,9 +575,9 @@ A.rvGo = ({ n }) => {
   if (k) rvTo(k);
 };
 /* after a reply: the next one waiting, if this one was part of the queue */
-function rvAfter(id) {
-  const at = RVW.q.findIndex(x => x.id === id),
-    next = at >= 0 ? RVW.q[at + 1] : null;
+function rvAfter(id, q = RVW.q) {
+  const at = q.findIndex(x => x.id === id),
+    next = at >= 0 ? q[at + 1] : null;
   if (next) rvTo(next);
 }
 document.addEventListener('keydown', e => {

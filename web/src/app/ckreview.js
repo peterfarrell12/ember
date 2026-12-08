@@ -31,8 +31,7 @@ export function rvCell(kind, v, target) {
  * @param {number} done sessions trained that day
  * @param {boolean} past the day is over
  */
-export const rvSession = (planned, done, past) =>
-  done ? 'done' : planned ? (past ? 'missed' : 'ahead') : 'rest';
+export const rvSession = (planned, done, past) => (done ? 'done' : planned ? (past ? 'missed' : 'ahead') : 'rest');
 
 const WDL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const num = (/** @type {number} */ n) => Math.round(n).toLocaleString('en-IE');
@@ -54,9 +53,7 @@ export function weekSays(days, t, shares) {
     else {
       if (t.k) {
         const on = logged.filter(d => rvCell('k', d.k, t.k) === 'ok').length,
-          worst = [...logged].sort(
-            (a, b) => Math.abs((b.k || 0) - (t.k || 0)) - Math.abs((a.k || 0) - (t.k || 0)),
-          )[0];
+          worst = [...logged].sort((a, b) => Math.abs((b.k || 0) - (t.k || 0)) - Math.abs((a.k || 0) - (t.k || 0)))[0];
         out.push(
           `On target ${on} of ${logged.length} day${logged.length === 1 ? '' : 's'} logged.` +
             (on < logged.length && worst ? ` ${WDL[worst.wd]} was ${num(worst.k || 0)} kcal.` : ''),
@@ -121,7 +118,12 @@ export function rollAvg(wts, days, addDays) {
  */
 export function changeLines(chg, now = {}) {
   const moved = (/** @type {[number, number] | undefined} */ x) => !!x && x[0] !== x[1] && x[1] > 0,
-    say = (/** @type {string} */ what, /** @type {[number, number] | undefined} */ x, /** @type {number | undefined} */ cur, unit = '') => {
+    say = (
+      /** @type {string} */ what,
+      /** @type {[number, number] | undefined} */ x,
+      /** @type {number | undefined} */ cur,
+      unit = '',
+    ) => {
       if (moved(x)) {
         const [from, to] = /** @type {[number, number]} */ (x);
         return `${what} ${!from ? 'set to' : to > from ? 'up to' : 'down to'} ${num(to)}${unit}.`;

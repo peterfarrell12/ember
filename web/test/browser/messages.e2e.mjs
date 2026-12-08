@@ -115,7 +115,10 @@ try {
   await step('what is being typed stays while the coach moves between sections', async () => {
     await pg.fill('#ccPn #chT', 'Half written');
     await pg.click('[data-act="ccTab"][data-t="train"]');
+    // the Check-in tab folds the conversation to give the check-in the width, and the words are still kept
     await pg.click('[data-act="ccTab"][data-t="over"]');
+    await pg.waitForSelector('#ccPn .cp-bar');
+    await pg.click('[data-act="ccTab"][data-t="road"]');
     assert.equal(await pg.inputValue('#ccPn #chT'), 'Half written');
     await pg.fill('#ccPn #chT', '');
   });

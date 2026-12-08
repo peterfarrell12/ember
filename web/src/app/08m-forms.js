@@ -661,6 +661,7 @@ function cgApplyMore(a, seen) {
   P.co = P.co || {};
   for (const k of CO_PARTS)
     if (a[k] && a[k].v > (seen[k] || 0)) {
+      if (k === 'steps') planSteps((P.co.steps || {}).goal || 0, a.steps.goal || 0, a.steps.v); // said on Today
       P.co[k] = a[k];
       seen[k] = a[k].v;
       changed = true;
@@ -735,7 +736,9 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? guided()
+        ? ckFbCard(last)
+        : `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -803,6 +806,8 @@ A.cgCheckin = ({ kind } = {}) => {
       .then(api => api.ckOpened())
       .catch(() => {});
   }
+  // with an account the weekly check-in is three steps: the week, photos, measurements (08wn-feedback.js)
+  if (d.kind === 'checkin' && guided()) return ck3Open(d);
   const step = guided() && stepForm(d.form.qs.length, fmPhone()),
     draft = fmDraftGet(d),
     later = guided()
@@ -1154,7 +1159,9 @@ A.cgCkDraft = async () => {
 };
 A.cgCkReply = async () => {
   // the review joins the overall words, each area's note and the changes made with it into one reply (ckJoinReply)
-  const inPage = ckrOn() && !!$('#ckrBody'),
+  // the queue as it stood when Send was pressed: the page is redrawn once the reply has gone, without this one
+  const queue = RVW.q.slice(),
+    inPage = ckrOn() && !!$('#ckrBody'),
     text = (inPage ? ckrText() : $('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
   if (text.length > 3900) return toast('That reply is too long to send. Shorten one of the notes.');
@@ -1180,7 +1187,7 @@ A.cgCkReply = async () => {
     if ($('#ccBody')) renderClient();
     render();
     toast('Reply kept. This is a sample client, so nothing was sent.', 'good');
-    return rvAfter(id);
+    return rvAfter(id, queue);
   }
   go.disabled = true;
   try {
@@ -1199,7 +1206,7 @@ A.cgCkReply = async () => {
     await cgCkLoad(c);
     if (S.tab === 'forms' && !sheets.length) render(); // the Answers on the Forms page show it replied
     toast(t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.', 'good');
-    rvAfter(id);
+    rvAfter(id, queue);
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));
