@@ -74,8 +74,13 @@ function beep(f = 880, ms = 200) {
 }
 
 /* ---------- programs ---------- */
-const activeProg = () => (P.prog && S.progs[P.prog.id] && S.progs[P.prog.id].days.length ? S.progs[P.prog.id] : null);
+const activeProg = () => {
+  const p = P.prog && S.progs[P.prog.id] && S.progs[P.prog.id].days.length ? S.progs[P.prog.id] : null;
+  if (p && p.blocks && guided()) progRoll(p); // a programme in blocks moves on by date (07f-fitness.js)
+  return p;
+};
 function daysHtml(p, startable) {
+  if (guided()) return fitDaysHtml(p, startable);
   return p.days
     .map(
       (
@@ -109,7 +114,7 @@ A.progView = ({ id }) => {
   if (!p) return;
   const act = activeProg() && P.prog.id === id;
   openSheet(
-    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete programme">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit programme">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my programme</button>`}</div>`,
+    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${guided() ? fitBlocksLine(p, act) : ''}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete programme">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit programme">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my programme</button>`}</div>`,
     true,
   );
 };
@@ -583,6 +588,7 @@ function startSession(name, items, meta = {}) {
     timer: null,
   };
   WK.items = items.map(mkItem);
+  fitSessionMeta(items); // letters, set types, the clock and reps in reserve (07f-fitness.js)
   saveDraft();
   openPlayer();
 }
@@ -627,7 +633,7 @@ function openPlayer() {
   closeAll();
   openSheet(
     `<div class="sheet-h"><h3>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? `<span class="small muted" style="display:block;font-family:var(--body);font-weight:600">with ${esc(CO.clients[WK.client].name)}</span>` : ''}</h3><span class="pill tn" id="wkClock">0:00</span><button class="icon-btn" data-act="wkHide" aria-label="Close and keep for later">${ic('x')}</button></div><div class="sheet-b" id="wkBody"></div>
-    <div class="sheet-f" style="flex-direction:column"><div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>
+    <div class="sheet-f" style="flex-direction:column"><div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><span class="tiny muted ell" id="wkRestN"></span><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>
     ${WK.kind === 'rehab' ? `<label class="f">Pain during this session, 0 is none and 10 is the worst: <b id="wkPainV" style="color:var(--ink)">${WK.pain || 0}</b><input type="range" min="0" max="10" step="1" value="${WK.pain || 0}" id="wkPain" data-on="wkPain"></label>` : ''}
     ${WK.kind === 'train' ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
     ${!WK.client && typeof hasCoach === 'function' && hasCoach() && guided() ? `<details class="wk-cn"><summary class="small">A note for ${esc(CG.coach.coach_name)}, optional</summary><textarea class="inp" id="wkCn" rows="2" maxlength="280" placeholder="Felt strong on the squats" data-on="wkCn">${esc(WK.cn || '')}</textarea><label class="row small" style="gap:8px"><input type="checkbox" id="wkHurt" data-on="wkHurt" ${WK.hurt ? 'checked' : ''}> Something hurt</label></details>` : ''}
@@ -657,6 +663,7 @@ function wkClock() {
     buzz();
     keepAwake(false);
     WK.timer = null;
+    if (t.clock !== undefined) setTimeout(renderPlayer, 0); // the clock card offers Start again
     if (t.then) {
       const s = WK.items[t.then[0]] && WK.items[t.then[0]].sets[t.then[1]];
       if (s && !s.done) setDone(t.then[0], t.then[1]);
@@ -668,11 +675,21 @@ function wkClock() {
   box.classList.remove('hide');
   if (!wakeWanted) keepAwake(true); // the screen stays on while a rest is counting down
   $('#wkRestT').textContent = t.label + ' ' + mmss(Math.ceil(left));
+  if ($('#wkRestN')) $('#wkRestN').textContent = t.next ? 'Next: ' + t.next : '';
+  // an EMOM sounds at the top of every minute
+  if (t.every) {
+    const m = Math.floor((t.total - left) / t.every);
+    if (m > (t.m || 0)) {
+      t.m = m;
+      beep(660, 160);
+    }
+  }
   $('#wkRestBar').style.width = clamp(100 - (left / t.total) * 100, 0, 100) + '%';
 }
 function renderPlayer() {
   const b = $('#wkBody');
   if (!b) return;
+  if (guided()) return fitPlayer(b); // with an account: a video on every exercise, chips, last time (07f-fitness.js)
   b.innerHTML =
     WK.items
       .map((it, i) => {
@@ -700,16 +717,18 @@ function renderPlayer() {
    a weight typed into one set fills the empty sets after it */
 I.wk = el => {
   const f = el.dataset.f,
-    max = f === 'w' ? 500 : 600,
+    max = f === 'w' ? 500 : f === 'rir' ? 10 : 600,
     v = num(el.value);
   if (el.value !== '' && (v < 0 || v > max)) {
     el.value = String(clamp(v, 0, max));
     toast(
       v < 0
         ? 'A set cannot be below zero.'
-        : f === 'w'
-          ? 'The most a set can be is 500 kg.'
-          : 'The most reps in a set is 600.',
+        : f === 'rir'
+          ? 'Reps in reserve go from 0 to 10.'
+          : f === 'w'
+            ? 'The most a set can be is 500 kg.'
+            : 'The most reps in a set is 600.',
     );
   }
   const it = WK.items[+el.dataset.i];
@@ -758,8 +777,11 @@ function setDone(i, j) {
     s = it.sets[j];
   s.done = 1;
   if (s.r === '' || s.r == null) {
-    const rp = parseReps(it.t.reps);
-    s.r = rp.hi || '';
+    const rp = parseReps(it.t.reps),
+      L = guided() && lifts()[it.ex],
+      was = L && L.last && L.last[j];
+    // with an account the box shows last time's reps in grey, so a tick logs what it shows
+    s.r = (was && was[1]) || rp.hi || '';
   }
   saveDraft();
   renderPlayer();
@@ -778,7 +800,12 @@ A.wkTick = ({ i, j }) => {
   // inside a superset or a circuit there is no rest until its last exercise: straight on to the next
   if (it.t.ss && WK.items[+i + 1] && !lastOne) toast('Straight on to ' + exn(WK.items[+i + 1].ex) + '.');
   else if (it.t.rest > 0 && !lastOne)
-    WK.timer = { end: Date.now() + it.t.rest * 1000, total: it.t.rest, label: 'Rest' };
+    WK.timer = {
+      end: Date.now() + it.t.rest * 1000,
+      total: it.t.rest,
+      label: 'Rest',
+      ...(guided() ? { next: fitNext() } : {}),
+    };
   saveDraft();
   wkClock();
 };
@@ -820,6 +847,7 @@ A.wkAdd = () =>
 A.wkMenu = ({ i }, el, e) => {
   e.stopPropagation();
   openMenu(el, [
+    ...(guided() ? fitSwaps(+i) : []), // what the coach said it can be swapped for comes first
     { act: 'wkTools', icon: 'scale', label: 'Warm-up sets and plates', data: { i } },
     { act: 'wkNote', icon: 'pen', label: 'Note for this exercise', data: { i } },
     { act: 'wkSwap', icon: 'copy', label: 'Swap for another exercise', data: { i } },
@@ -829,6 +857,7 @@ A.wkMenu = ({ i }, el, e) => {
 };
 A.wkSwap = ({ i }) => {
   const swap = id => {
+    if (guided()) return fitSwapInto(+i, id);
     const it = WK.items[+i];
     const fresh = mkItem({ ex: id, sets: it.sets.length, reps: it.t.reps, rest: it.t.rest });
     WK.items[+i] = fresh;
@@ -856,7 +885,12 @@ A.wkHide = () => {
 };
 A.wkFinish = async () => {
   const done = WK.items
-    .map(it => ({ ex: it.ex, sets: it.sets.filter(s => s.done).map(s => [num(s.w), num(s.r)]) }))
+    .map(it => ({
+      ex: it.ex,
+      // reps left in reserve ride third on a set when the person gave them (progplan.js)
+      sets: it.sets.filter(s => s.done).map(s => (guided() ? setOut(s) : [num(s.w), num(s.r)])),
+      ...(guided() && it.rd > 0 ? { rd: it.rd } : {}),
+    }))
     .filter(it => it.sets.length);
   if (!done.length) return toast('Tick at least one set before you finish.');
   const own = !WK.client,
@@ -913,7 +947,7 @@ A.wkFinish = async () => {
       ...(!cl && WK.cn && WK.cn.trim() ? { cn: WK.cn.trim() } : {}),
       ...(!cl && WK.hurt ? { hurt: 1 } : {}),
     };
-  const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets }));
+  const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets, ...(it.rd ? { rd: it.rd } : {}) }));
   const cele = xp => ({
     icon: kind === 'rehab' ? 'pulse' : 'dumbbell',
     tone: prs.length ? '' : 'good',

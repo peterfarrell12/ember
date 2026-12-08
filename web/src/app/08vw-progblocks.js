@@ -150,9 +150,7 @@ function pbTabsHtml(p, wo) {
           (b, i) =>
             `<span class="pb-bt ${i === LB.eb ? 'on' : ''}"><button role="tab" aria-selected="${i === LB.eb}" data-act="pbBlock" data-i="${i}">${esc(b.n)}<small class="tn">${(i === LB.eb ? cleanWeeks(p.weeks) : b.weeks) ? (i === LB.eb ? cleanWeeks(p.weeks) : b.weeks) + ' wk' : 'ongoing'}</small></button>${i === LB.eb ? `<button class="pb-bm" data-act="pbBlockMenu" data-i="${i}" aria-label="More for ${esc(b.n)}">${ic('more', 'fill')}</button>` : ''}</span>`,
         )
-        .join(
-          '',
-        )}<button class="pb-add" data-act="pbAddBlock" id="pbAddBlock">${ic('plus')} Block</button></div>`
+        .join('')}<button class="pb-add" data-act="pbAddBlock" id="pbAddBlock">${ic('plus')} Block</button></div>`
     : `<div class="pb-blocks one"><button class="pb-add" data-act="pbAddBlock" id="pbAddBlock">${ic('plus')} Add a block</button><span class="tiny muted">Blocks run one after another, each for its own weeks. Your client sees the block they are on and the day the next one starts.</span></div>`;
   return `<div class="pb-tabs" data-tour="lib.blocks">${blocks}${dayChips}</div>`;
 }
@@ -216,8 +214,17 @@ function pbEdit(it, f, v) {
   else if (f === 'rir') {
     const r = cleanRir(v);
     r ? (it.rir = r) : delete it.rir;
-  } else if (f === 'min') it.min = cleanMin(v);
-  else if (f === 'note') v ? (it.note = v.slice(0, 90)) : delete it.note;
+  } else if (f === 'min') {
+    it.min = cleanMin(v);
+    // the rows that share this clock say its minutes too
+    document.querySelectorAll('#lbBuild select.pb-st').forEach(n => {
+      const el = /** @type {HTMLSelectElement} */ (n),
+        d = LB.ed.p.days[+el.dataset.i],
+        j = +el.dataset.j,
+        o = el.options[el.selectedIndex];
+      if (d && o && !o.value && stOf(d.items, j)) o.textContent = stLabel(d.items, j);
+    });
+  } else if (f === 'note') v ? (it.note = v.slice(0, 90)) : delete it.note;
   else if (f === 'alt') {
     const a = v
       .split(',')
@@ -308,7 +315,8 @@ A.pbVidOk = () => {
   if (!it) return closeSheet();
   const raw = ($('#pbVu').value || '').trim(),
     url = raw ? safeUrl(raw) : '';
-  if (raw && (!url || !/^https:\/\//.test(url))) return toast('The link should start with https://');
+  if (raw && (/\s/.test(raw) || !url || !/^https:\/\/[^/]+\.[^/]+/.test(url)))
+    return toast('That does not look like a link. It should start with https://');
   const all = $('#pbVall').checked;
   if (all) {
     // on the exercise itself, so every programme that has it carries the video
@@ -377,7 +385,10 @@ function pfSheet(was) {
   const n = /** @type {HTMLInputElement} */ ($('#pfN'));
   if (n) n.focus();
 }
-A.pfNew = () => pfSheet('');
+A.pfNew = () => {
+  PF_FOR = '';
+  pfSheet('');
+};
 A.pfMenu = ({ n }, el, e) => {
   if (e) e.stopPropagation();
   openMenu(el, [
@@ -386,11 +397,16 @@ A.pfMenu = ({ n }, el, e) => {
     { note: 'Removing a folder keeps its programmes.' },
   ]);
 };
-A.pfRename = ({ n }) => pfSheet(n);
-A.pfSave = ({ was }) => {
+A.pfRename = ({ n }) => {
+  PF_FOR = '';
+  pfSheet(n);
+};
+function pfSaveDo(was) {
   const n = cleanFolder($('#pfN').value);
   if (!n) return toast('Give the folder a name.');
-  const taken = pfAll().some(f => f.n.toLowerCase() === n.toLowerCase() && f.n.toLowerCase() !== (was || '').toLowerCase());
+  const taken = pfAll().some(
+    f => f.n.toLowerCase() === n.toLowerCase() && f.n.toLowerCase() !== (was || '').toLowerCase(),
+  );
   if (taken) return toast('You already have a folder with that name.');
   const made = pfMade().slice();
   if (was) {
@@ -408,7 +424,7 @@ A.pfSave = ({ was }) => {
   closeSheet();
   render();
   toast(was ? 'Folder renamed.' : 'Folder made. Move programmes into it from their page.', 'good');
-};
+}
 A.pfDel = ({ n }) => {
   CO.pfold = pfMade().filter(x => x.toLowerCase() !== String(n).toLowerCase());
   for (const p of Object.values(S.progs))
@@ -449,20 +465,18 @@ A.pfNewFor = ({ id }) => {
   pfSheet('');
 };
 /* a folder made from a programme's menu takes that programme with it */
-{
-  const save = A.pfSave;
-  A.pfSave = d => {
-    const id = PF_FOR,
-      n = cleanFolder(($('#pfN') || {}).value);
-    PF_FOR = '';
-    save(d);
-    if (id && n && S.progs[id] && pfAll().some(f => f.n === n)) {
-      S.progs[id].folder = n;
-      Store.put('programs', id, S.progs[id]);
-      render();
-    }
-  };
-}
+A.pfSave = ({ was }) => {
+  const id = PF_FOR,
+    n = cleanFolder(($('#pfN') || {}).value);
+  pfSaveDo(was);
+  if ($('#pfN')) return; // refused: the sheet is still open, and so is who it was for
+  PF_FOR = '';
+  if (id && n && S.progs[id] && pfAll().some(f => f.n === n)) {
+    S.progs[id].folder = n;
+    Store.put('programs', id, S.progs[id]);
+    render();
+  }
+};
 /* the programmes shown: those of the folder picked */
 const pfShown = rows =>
   !guided() || !LB.fold

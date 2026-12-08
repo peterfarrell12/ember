@@ -150,9 +150,16 @@ const closeAll = () => closeSheet(sheets.length);
 const topSheet = () => (sheets.length ? sheets[sheets.length - 1].firstElementChild : null);
 const sh = (title, extra = '') =>
   `<div class="sheet-h"><h3>${esc(title)}</h3>${extra}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>`;
+/* the click that puts the open menu away. It is taken back whenever the menu goes another way (a sheet closing,
+   another menu opening), or it would be left to shut the next menu on the very click that opened it */
+let menuOff = null;
 function closeMenu() {
   const m = $('.menu');
   if (m) m.remove();
+  if (menuOff) {
+    document.removeEventListener('click', menuOff);
+    menuOff = null;
+  }
 }
 function openMenu(anchor, items) {
   closeMenu();
@@ -177,7 +184,11 @@ function openMenu(anchor, items) {
   $('#app').appendChild(m);
   m.style.top = Math.min(r.bottom - app.top + 6, app.height - m.offsetHeight - 12) + 'px';
   m.style.right = Math.max(12, app.right - r.right) + 'px';
-  setTimeout(() => document.addEventListener('click', closeMenu, { once: true }), 0);
+  setTimeout(() => {
+    if (!m.isConnected || menuOff) return;
+    menuOff = () => closeMenu();
+    document.addEventListener('click', menuOff, { once: true });
+  }, 0);
 }
 
 /* ---------- main render ---------- */

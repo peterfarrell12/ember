@@ -179,10 +179,14 @@ A.trSess = ({ i }) => {
     rv = trRv(D)[s.id],
     sets = x => {
       // the same weight throughout reads as "75 kg × 8, 8, 7"
-      const xs = x || [];
-      return xs.length > 1 && xs.every(z => z[0] === xs[0][0])
-        ? (xs[0][0] ? xs[0][0] + ' kg × ' : '') + xs.map(z => z[1]).join(', ')
-        : xs.map(z => (z[0] ? z[0] + ' kg × ' : '') + z[1]).join(', ');
+      const xs = x || [],
+        // reps left in reserve, where the client logged them, after the sets: "RIR 2, 1, 1"
+        rir = xs.some(z => z.length > 2) ? ' · RIR ' + xs.map(z => (z.length > 2 ? z[2] : '–')).join(', ') : '';
+      return (
+        (xs.length > 1 && xs.every(z => z[0] === xs[0][0])
+          ? (xs[0][0] ? xs[0][0] + ' kg × ' : '') + xs.map(z => z[1]).join(', ')
+          : xs.map(z => (z[0] ? z[0] + ' kg × ' : '') + z[1]).join(', ')) + rir
+      );
     };
   openSheet(
     `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${esc(niceDate(s.d))}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind !== 'rehab' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${lbPl(s.prs, 'record')}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</div>

@@ -96,7 +96,9 @@ export function sessSets(sx) {
         sets: (Array.isArray(it.sets) ? it.sets : []).slice(0, 12).map(x => {
           // reps left in reserve, third, only when the person logged it for a set the programme asked it of
           const rir = x.length > 2 && x[2] !== '' && x[2] != null ? Math.round(Number(x[2])) : -1;
-          return rir >= 0 && rir <= 10 ? [Number(x[0]) || 0, Number(x[1]) || 0, rir] : [Number(x[0]) || 0, Number(x[1]) || 0];
+          return rir >= 0 && rir <= 10
+            ? [Number(x[0]) || 0, Number(x[1]) || 0, rir]
+            : [Number(x[0]) || 0, Number(x[1]) || 0];
         }),
       })),
     }));

@@ -52,6 +52,7 @@ jobs:
           npm run test:notify
           npm run test:widgets
           npm run test:targets
+          npm run test:fitness
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4

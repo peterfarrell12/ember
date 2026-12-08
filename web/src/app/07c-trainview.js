@@ -91,19 +91,24 @@ function trainHero(tk, p) {
       day = p.days[i],
       wk = Math.floor(P.prog.at / p.days.length) + 1,
       nsets = day.items.reduce((s, it) => s + (it.sets || 0), 0),
-      show = day.items.slice(0, 4);
-    return `<section class="thero"><div>${did ? `<div class="th-done">${ic('check')} Trained today: ${esc(did.n)}, ${did.dur} min</div>` : ''}<div class="th-k">${(k => (!did && k === tk ? 'Planned for today' + (plan().tm ? ' at ' + plan().tm : '') + '. ' : k ? 'Planned for ' + midDate(k) + '. ' : ''))(nextTrainDate())}${esc(p.n)}, ${p.weeks && wk > p.weeks ? 'block complete' : 'week ' + wk + (p.weeks ? ' of ' + p.weeks : '')}</div><div class="th-t">${esc(day.n)}</div>${day.focus ? `<div class="th-f">${esc(day.focus)}</div>` : ''}</div>
+      show = day.items.slice(0, 4),
+      fit = navNew(); // with the new sections: letters, the block, and what follows (07f-fitness.js)
+    return `<section class="thero"><div>${did ? `<div class="th-done">${ic('check')} Trained today: ${esc(did.n)}, ${did.dur} min</div>` : ''}<div class="th-k">${(k => (!did && k === tk ? 'Planned for today' + (plan().tm ? ' at ' + plan().tm : '') + '. ' : k ? 'Planned for ' + midDate(k) + '. ' : ''))(nextTrainDate())}${esc(p.n)}, ${fit ? esc(progNow(p).words.replace(/^[A-Z]/, m => (hasBlocks(p) ? m : m.toLowerCase()))) : p.weeks && wk > p.weeks ? 'block complete' : 'week ' + wk + (p.weeks ? ' of ' + p.weeks : '')}</div><div class="th-t">${esc(day.n)}</div>${day.focus ? `<div class="th-f">${esc(day.focus)}</div>` : ''}</div>
       <div class="th-meta"><span>${day.items.length} exercises</span><span>${nsets} sets</span><span>about ${estMin(day.items)} min</span></div>
-      <div class="th-list">${show
-        .map(it => {
-          const s = suggest(it);
-          return `<div class="th-x"><span class="ell">${esc(exn(it))}</span><span class="tn">${it.sets} × ${esc(it.reps)}</span><b class="tn ${s.tip ? 'up' : ''}">${s.w !== '' ? (s.tip ? '<i>up</i> ' : '') + s.w + ' kg' : ''}</b></div>`;
-        })
-        .join(
-          '',
-        )}${day.items.length > show.length ? `<div class="th-more">and ${day.items.length - show.length} more</div>` : ''}</div>
-      <button class="btn ${did ? 'onhero' : 'ember'}" data-act="trainStart">${ic('play', 'fill')} ${did ? 'Start the next session' : 'Start session'}</button>
-      <div class="th-links"><button data-act="progView" data-id="${p.id}">Whole programme</button><button data-act="progs">Change programme</button>${plan().days.length ? '' : `<button data-act="cal">Set training days</button>`}</div>${rd}</section>`;
+      ${
+        fit
+          ? fitHeroRows(day)
+          : `<div class="th-list">${show
+              .map(it => {
+                const s = suggest(it);
+                return `<div class="th-x"><span class="ell">${esc(exn(it))}</span><span class="tn">${it.sets} × ${esc(it.reps)}</span><b class="tn ${s.tip ? 'up' : ''}">${s.w !== '' ? (s.tip ? '<i>up</i> ' : '') + s.w + ' kg' : ''}</b></div>`;
+              })
+              .join(
+                '',
+              )}${day.items.length > show.length ? `<div class="th-more">and ${day.items.length - show.length} more</div>` : ''}</div>`
+      }
+      <button class="btn ${did ? 'onhero' : 'ember'}" data-act="trainStart">${ic('play', 'fill')} ${did ? 'Start the next session' : fit ? 'Start workout' : 'Start session'}</button>
+      <div class="th-links"><button data-act="progView" data-id="${p.id}">Whole programme</button><button data-act="progs">Change programme</button>${plan().days.length ? '' : `<button data-act="cal">Set training days</button>`}</div>${rd}</section>${fit ? fitFoot(tk, p) : ''}`;
   }
   return `<section class="thero"><div><div class="th-k">No programme yet</div><div class="th-t">Pick a plan to follow</div><div class="th-f">Each session opens with your last numbers on every lift and tells you when it is time to go up.</div></div>
     <button class="btn ember" data-act="trainSetup">${ic('book')} Find my programme</button><div class="th-links"><button data-act="progs">See all programmes</button><button data-act="progAI">Have Ember AI build one</button><button data-act="quickStart">Just start a workout</button></div>${rd}</section>`;
