@@ -1,3 +1,14 @@
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 // The client pass, the Library: what a coach keeps once and assigns (guides, checklists, recipes, a meal plan, a
 // package) and times for a call, each seen from the client's side and then again from the coach's.
 // Run: node test/qa/client.mjs --no-build --no-walk --flows library --port 8814 --out /tmp/qc-library
@@ -12,7 +23,7 @@ const monday = () => {
 const wd = () => (new Date().getDay() + 6) % 7; // today's column in a week, Monday first
 
 const shelf = async (a, s) => {
-  await a.click('nav.tabs [data-tab="library"]');
+  await toLibrary(a);
   await a.click(`[data-act="lbShelf"][data-s="${s}"]`);
   await a.waitForTimeout(400);
 };

@@ -8,6 +8,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
@@ -428,7 +440,7 @@ try {
 
   await step('supersets and circuits, and how a programme moves on from week to week', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     await pg.click('#lbNewB');
     await pg.click('.sheet [data-a="pbOpen"]');
     await pg.waitForSelector('#pbBody .pb-day');
@@ -454,14 +466,14 @@ try {
     await pg.click('[data-act="pbSave"]');
     await pg.waitForSelector('.toast:has-text("Saved as")');
     // its page in the Library
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     await pg.click('#main [data-act="lbGo"]:has-text("Paired week")');
     await pg.waitForSelector('#ruleLine');
     assert.match(
       await text(pg, '#main'),
       /Progression: Add 5 kg each week once every set was done; every 4th week is a lighter one, at about 60%\.[\s\S]*A1[\s\S]*A2[\s\S]*Superset A/,
     );
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     // a circuit: the whole session as rounds
     await pg.click('#lbNewB');
     await pg.click('.sheet [data-a="pbOpen"]');

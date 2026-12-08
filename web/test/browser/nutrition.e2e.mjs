@@ -9,6 +9,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 
 const server = spawn('python3', ['-m', 'http.server', '8793'], { cwd: path.join(web, 'dist'), stdio: 'ignore' });
@@ -269,7 +281,7 @@ try {
 
   await step("from a client's page, an item in the side bar goes there and puts the page away", async () => {
     assert.equal(await pg.locator('#ccBody').count(), 1);
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     await pg.waitForFunction(() => !document.querySelector('#ccBody'));
     assert.match(await pg.innerText('#main'), /Library/);
     assert.equal(await pg.getAttribute('.sb-i[data-tab="library"]', 'aria-current'), 'page');
