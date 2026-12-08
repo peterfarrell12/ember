@@ -512,9 +512,28 @@ export default [
       const pv = await text(a, '#ckrBody');
       assert.match(pv, /Food[\s\S]*Five days out of seven is a good week/);
       assert.match(pv, /Training[\s\S]*Three from three/);
+      // a video with the reply (piece C7): recorded with the browser's made-up camera, watched back, kept for sending
+      await a.click('#ckrVideo [data-act="mdRec"]');
+      await a.waitForFunction(() => document.querySelector('#rcLive')?.srcObject, null, { timeout: 15000 });
+      await a.click('[data-act="rcStart"]');
+      await a.waitForTimeout(3000);
+      await a.click('[data-act="rcStop"]');
+      await a.waitForSelector('[data-act="rcUse"]', { timeout: 15000 });
+      await a.click('[data-act="rcUse"]');
+      await a.waitForSelector('#ckrVideo video.md-v');
+      assert.match(
+        await text(a, '#ckrVideo'),
+        /A video with your reply[\s\S]*It goes when you send the reply[\s\S]*Record again[\s\S]*Remove/,
+      );
+      await snap(a, 'forms.ck.review.video', { all: true, name: 'Coach: a video kept with the reply', area: 'Forms' });
       await a.click('#ckSend');
       await until('the reply on the server', async () => !!(await cks(ctx, 'checkin'))[0].feedback);
-      const fb = (await cks(ctx, 'checkin'))[0].feedback;
+      const ck0 = (await cks(ctx, 'checkin'))[0];
+      const vids = ((await ctx.admin.from('coach_messages').select('*').eq('link_id', ctx.link.id)).data || []).filter(
+        m => m.media && m.media.k === 'video' && m.ref && m.ref.k === 'ck' && m.ref.id === ck0.id,
+      );
+      assert.equal(vids.length, 1, 'the video went as one message about this check-in');
+      const fb = ck0.feedback;
       assert.equal(
         fb,
         'A solid week, Bee. Same plan next week, and pack the resistance band for the trip.\n\nFood:\nFive days out of seven is a good week. For the wedding weekends, eat as normal until the meal and do not try to make it up after.\n\nTraining:\nThree from three. Add 2.5 kg to the squat on Wednesday.',
@@ -530,7 +549,13 @@ export default [
         name: 'Today: the reply to the check-in, area by area',
         area: 'Forms',
       });
-      assert.match(card, /From your coach, Coach Ann \| A reply to your check-in \| A solid week, Bee\./);
+      assert.match(
+        card,
+        /From your coach, Coach Ann \| A reply to your check-in \| A video from your coach · 0:0\d \| A solid week, Bee\./,
+      );
+      await b.waitForFunction(() => (document.querySelector('#coBox .vf-top video') || {}).readyState >= 1, null, {
+        timeout: 20000,
+      });
       assert.match(card, /Food \| How did your eating go this week\?[\s\S]*Five days out of seven is a good week/);
       assert.match(
         card,

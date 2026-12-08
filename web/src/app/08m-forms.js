@@ -735,7 +735,7 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers, last.id)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -1174,6 +1174,7 @@ A.cgCkReply = async () => {
     // a sample client: the reply stays with the sample on this device, and nothing is sent
     if (t) recOf(c.id).t = t;
     sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
+    vfSend(c, id); // a sample: the video is let go, never sent
     delete CKR.keep[id];
     closeSheet();
     if ($('#ccBody')) renderClient();
@@ -1183,6 +1184,8 @@ A.cgCkReply = async () => {
   }
   go.disabled = true;
   try {
+    // a video recorded with the reply goes first, as a message about this check-in (08vx-media.js)
+    if (!(await vfSend(c, id))) return void (go.disabled = false);
     if (t) {
       if (!(await pushAssign(c.uid, 't', t))) return void (go.disabled = false);
       recOf(c.id).t = t;

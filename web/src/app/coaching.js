@@ -67,6 +67,20 @@ export function msgRef(ref) {
     ...(ref.a ? { a: 1 } : {}), // sent by one of the coach's rules by itself, and said to be
   };
 }
+/* the file a message carries, kept small: what it is, where it is, and what the player needs to know */
+export function msgMedia(md) {
+  const k = ['video', 'voice', 'photo'].includes(String(md.k)) ? String(md.k) : 'photo';
+  const n = (v, hi) => (Number.isFinite(+v) && +v > 0 ? Math.min(hi, Math.round(+v)) : 0);
+  return {
+    k,
+    path: String(md.path || '').slice(0, 300),
+    mime: String(md.mime || '').slice(0, 40),
+    ...(n(md.s, 600) ? { s: n(md.s, 600) } : {}),
+    ...(n(md.w, 10000) ? { w: n(md.w, 10000) } : {}),
+    ...(n(md.h, 10000) ? { h: n(md.h, 10000) } : {}),
+    ...(n(md.b, 6e7) ? { b: n(md.b, 6e7) } : {}),
+  };
+}
 const pick = (from, keys) => {
   const out = {};
   for (const k of keys) if (from && from[k] !== undefined) out[k] = from[k];
@@ -602,7 +616,7 @@ export function coachingApi(client, userId) {
     async messagesAll(afterId = 0) {
       const { data, error } = await client
         .from('coach_messages')
-        .select('id, link_id, sender, body, ref, created_at')
+        .select('id, link_id, sender, body, ref, media, created_at')
         .gt('id', afterId)
         .order('id')
         .limit(500);
@@ -610,11 +624,53 @@ export function coachingApi(client, userId) {
       return data.map(m => ({ ...m, mine: m.sender === userId }));
     },
     /** Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. */
-    async send(linkId, body, ref = null) {
-      const { error } = await client
-        .from('coach_messages')
-        .insert({ link_id: linkId, body, ...(ref ? { ref: msgRef(ref) } : {}) });
+    async send(linkId, body, ref = null, media = null) {
+      const { error } = await client.from('coach_messages').insert({
+        link_id: linkId,
+        body,
+        ...(ref ? { ref: msgRef(ref) } : {}),
+        ...(media ? { media: msgMedia(media) } : {}),
+      });
       if (error) fail(error);
+    },
+    /**
+     * Put a video, a voice note or a photo for a conversation in the sender's own folder for that link: videos in
+     * chat-video (a coach's only), the rest in chat-media. Returns its path.
+     */
+    async mediaUp(linkId, blob, ext, type, bucket = 'chat-media') {
+      const path = userId + '/' + linkId + '/' + crypto.randomUUID() + '.' + ext;
+      const { error } = await client.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false });
+      if (error) fail(error);
+      return path;
+    },
+    /** Links to a conversation's files, as { path: link }, lasting six hours; one the caller may not open is left out. */
+    async mediaUrls(paths, bucket = 'chat-media') {
+      if (!paths.length) return {};
+      const { data, error } = await client.storage.from(bucket).createSignedUrls(paths, 6 * 3600);
+      if (error) fail(error);
+      return Object.fromEntries((data || []).filter(r => r.signedUrl).map(r => [r.path, r.signedUrl]));
+    },
+    async mediaDel(paths, bucket = 'chat-media') {
+      if (!paths.length) return;
+      const { error } = await client.storage.from(bucket).remove(paths);
+      if (error) fail(error);
+    },
+    /** Every file the person sent in any conversation, removed: used before their account is deleted. */
+    async mediaRemoveAll() {
+      for (const bucket of ['chat-media', 'chat-video']) {
+        const { data, error } = await client.storage.from(bucket).list(userId, { limit: 1000 });
+        if (error) fail(error);
+        for (const d of data || [])
+          for (;;) {
+            const r = await client.storage.from(bucket).list(userId + '/' + d.name, { limit: 100 });
+            if (r.error) fail(r.error);
+            if (!r.data || !r.data.length) break;
+            const gone = await client.storage
+              .from(bucket)
+              .remove(r.data.map(f => userId + '/' + d.name + '/' + f.name));
+            if (gone.error) fail(gone.error);
+          }
+      }
     },
     /** Coach: a message written now and delivered at `at` (an ISO time within three months). */
     async sendLater(linkId, body, at, ref = null) {

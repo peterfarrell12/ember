@@ -91,13 +91,20 @@ async function cgMsgs() {
     let mine = false,
       theirs = false;
     for (const m of rows) {
-      const msg = { id: 'm' + m.id, t: m.body, ts: Date.parse(m.created_at), ...(m.ref ? { ref: m.ref } : {}) };
+      const msg = {
+        id: 'm' + m.id,
+        t: m.body || mdWord(m.media), // a file sent without words reads as what it is in a list ("Voice note")
+        ts: Date.parse(m.created_at),
+        ...(m.ref ? { ref: m.ref } : {}),
+        ...(m.media ? { md: m.media } : {}), // a video, a voice note or a photo (08vx-media.js)
+      };
       if (CG.coach && m.link_id === CG.coach.id) {
         const th = myThread();
         if (th.some(x => x.id === msg.id)) continue;
         P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c' }]).slice(-CHAT_MAX);
         mine = true;
-        if (!m.mine && !first) fresh.push({ link: m.link_id, t: m.body, who: CG.coach.coach_name, cid: '' });
+        if (!m.mine && !first)
+          fresh.push({ link: m.link_id, t: m.body || mdWord(m.media), who: CG.coach.coach_name, cid: '' });
       } else {
         const l = CG.clients.find(x => x.id === m.link_id);
         if (!l || !l.client_id) continue;
@@ -107,7 +114,12 @@ async function cgMsgs() {
         r.thread = th.concat([{ ...msg, f: m.mine ? 'c' : 'u' }]).slice(-CHAT_MAX);
         theirs = true;
         if (!m.mine && !first)
-          fresh.push({ link: m.link_id, t: m.body, who: l.client_name || 'A client', cid: 'u:' + l.client_id });
+          fresh.push({
+            link: m.link_id,
+            t: m.body || mdWord(m.media),
+            who: l.client_name || 'A client',
+            cid: 'u:' + l.client_id,
+          });
       }
     }
     if (mine) saveProfile();
@@ -118,9 +130,9 @@ async function cgMsgs() {
   } catch (e) {}
 }
 /* send on the link; returns false (with a message) if it did not go */
-async function cgSendMsg(linkId, text, ref) {
+async function cgSendMsg(linkId, text, ref, media) {
   try {
-    await (await cgApi()).send(linkId, text, ref || null);
+    await (await cgApi()).send(linkId, text, ref || null, media || null);
     await cgMsgs();
     return true;
   } catch (e) {

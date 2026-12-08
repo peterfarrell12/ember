@@ -25,12 +25,14 @@ export async function serve(port = 8797) {
   return { url: `http://127.0.0.1:${port}/index.html`, stop: () => server.kill() };
 }
 
-/* Google Chrome where the tests have it, else the Chromium Playwright brought */
+/* Google Chrome where the tests have it, else the Chromium Playwright brought.
+   A made-up camera and microphone, allowed without asking, so recording a video or a voice note can be tried. */
+const ARGS = ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 export async function browser() {
   try {
-    return await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
+    return await chromium.launch({ channel: 'chrome', args: ARGS });
   } catch (e) {
-    return await chromium.launch({ args: ['--no-sandbox'] });
+    return await chromium.launch({ args: ARGS });
   }
 }
 
