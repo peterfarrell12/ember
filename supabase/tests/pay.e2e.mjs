@@ -672,7 +672,7 @@ try {
     await b.click('[data-act="myCoach"]');
     assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
     await b.click('[data-act="cgStop"]');
-    assert.match(await text(b, ".sheet >> nth=-1"), /This does not end the coaching\. Only Cillian can end it[\s\S]*It does not stop a payment either: you can stop a payment you make them through Ember from your Coach space\./);
+    assert.match(await text(b, ".sheet >> nth=-1"), /This does not end the coaching\. Only Cillian can end it[\s\S]*It does not stop a payment either: you can stop paying them through Ember from your Coach space\./);
     await closeSheets(b);
     // the coach ends it, from Set up on the client's page
     await openClient(a);
