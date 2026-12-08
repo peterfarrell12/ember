@@ -11,6 +11,21 @@ const top = pg =>
 const open = pg =>
   pg.evaluate(() => [...document.querySelectorAll('.scrim')].filter(e => e.getBoundingClientRect().width > 1).length);
 
+const toasts = pg =>
+  pg.evaluate(() => [...document.querySelectorAll('.toast, #toast, .toasts > *')].map(e => e.innerText).join(' | '));
+const shut = async pg => {
+  await pg.evaluate(() => document.querySelectorAll('.scrim [data-act="close"]').forEach(b => b.click()));
+  await pg.waitForTimeout(450);
+};
+/* what a log or a tick earns is shown, then put away, so it does not cover what is looked at next */
+const cele = async pg => {
+  await pg.waitForTimeout(500);
+  for (let i = 0; i < 8 && (await pg.locator('.cele [data-act="celeNext"]').count()); i++) {
+    await pg.evaluate(() => document.querySelector('.cele [data-act="celeNext"]').click());
+    await pg.waitForTimeout(350);
+  }
+};
+
 export const ME_FLOWS = [
   {
     id: 'log.search',
@@ -540,6 +555,246 @@ export const ME_FLOWS = [
       const d = await dl;
       await settle(pg, 300);
       expect(d && /\.csv$/.test(d.suggestedFilename()), 'no CSV file was offered');
+    },
+  },
+
+  // Round two (8 December 2026): the slips of the thumb, the edges and what was merged since round one
+  {
+    id: 'quick.odd',
+    area: 'Logging',
+    name: 'Quick add: a minus figure for protein is not kept, and 99,999 kcal is asked about before it is logged',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'add', { meal: 'd' });
+      await act(pg, 'quick');
+      await pg.fill('#qaK', '450');
+      await pg.fill('#qaP', '-30');
+      await tap(pg, '[data-act="quickGo"]');
+      await shut(pg);
+      expect(!/-30 g/.test(await main(pg)), 'a minus figure for protein was logged');
+      await act(pg, 'add', { meal: 's' });
+      await act(pg, 'quick');
+      await pg.fill('#qaK', '99999');
+      await tap(pg, '[data-act="quickGo"]');
+      expect(/Quick add/.test(await top(pg)), '99,999 kcal was logged without a word');
+      expect(/tap again/.test(await toasts(pg)), 'nothing says to check 99,999 kcal');
+    },
+  },
+  {
+    id: 'log.double',
+    area: 'Logging',
+    name: 'Two quick taps on Log add the food once',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'add', { meal: 'l' });
+      await pg.fill('#q', 'chicken breast');
+      await settle(pg, 1000);
+      await tap(pg, '#addBody [data-act="pickFood"]');
+      await pg.evaluate(() => {
+        const b = document.querySelector('#fdGo');
+        b.click();
+        b.click();
+      });
+      await settle(pg, 800);
+      await shut(pg);
+      expect(/Lunch\s+1 food/.test(await main(pg)), 'two taps on Log put the food in lunch twice');
+      await act(pg, 'add', { meal: 'd' });
+      await act(pg, 'quick');
+      await pg.fill('#qaK', '300');
+      await pg.evaluate(() => {
+        const b = document.querySelector('[data-act="quickGo"]');
+        b.click();
+        b.click();
+      });
+      await settle(pg, 800);
+      await shut(pg);
+      expect(/Dinner\s+1 food/.test(await main(pg)), 'two taps on Quick add logged it twice');
+    },
+  },
+  {
+    id: 'log.undo',
+    area: 'Logging',
+    name: 'Delete a logged food, then Undo brings it back',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'again', { i: '0' });
+      await settle(pg, 3200);
+      await tap(pg, '#main [data-act="editEntry"]');
+      await act(pg, 'delEntry');
+      expect(!(await pg.locator('#main [data-act="editEntry"]').count()), 'the food is still there after Delete');
+      await tap(pg, '.toast [data-act], #toast [data-act]');
+      expect(await pg.locator('#main [data-act="editEntry"]').count(), 'Undo did not bring the food back');
+    },
+  },
+  {
+    id: 'log.tomorrow',
+    area: 'Logging',
+    name: 'Food logged on tomorrow stays on tomorrow',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'shiftDate', { n: '1' });
+      await act(pg, 'add', { meal: 'l' });
+      await pg.fill('#q', 'banana');
+      await settle(pg, 1000);
+      await tap(pg, '#addBody .qadd[data-act="quickPick"]');
+      await shut(pg);
+      expect(/Eaten\s+\d\d/.test(await main(pg)), 'the banana is not on tomorrow');
+      await act(pg, 'shiftDate', { n: '-1' });
+      expect(/Eaten\s+0\b/.test(await main(pg)), 'food logged on tomorrow shows on today');
+    },
+  },
+  {
+    id: 'text.markup',
+    area: 'Logging',
+    name: 'A name typed with markup in it is shown as text everywhere, never run',
+    async run(pg, { act, tap, settle, expect }) {
+      const X = '"><img src=x onerror="window.__qaRan=1"><b id=qaB>QA</b>';
+      const safe = async where =>
+        expect(
+          await pg.evaluate(() => !window.__qaRan && !document.querySelector('#qaB')),
+          'markup in a name was drawn as markup ' + where,
+        );
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'add', { meal: 'd' });
+      await act(pg, 'quick');
+      await pg.fill('#qaK', '450');
+      await pg.fill('#qaN', X);
+      await tap(pg, '[data-act="quickGo"]');
+      await shut(pg);
+      await safe('on Today');
+      await act(pg, 'tab', { tab: 'nutrition' });
+      await safe('on Nutrition');
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'myHabitsEdit');
+      await act(pg, 'hbNew');
+      await pg.fill('#hfN', X);
+      await tap(pg, '.scrim:last-child [data-act="hbDone"]');
+      await tap(pg, '.scrim:last-child [data-act="hbSave"]');
+      await shut(pg);
+      await safe('in To do today');
+      await act(pg, 'tab', { tab: 'progress' });
+      await act(pg, 'pview', { v: 'ins' });
+      await act(pg, 'myGoal');
+      await pg.fill('#mgT', X);
+      await tap(pg, '[data-act="myGoalSave"]');
+      await settle(pg, 500);
+      await safe('under Insights');
+    },
+  },
+  {
+    id: 'weighin.far',
+    area: 'Trackers',
+    name: 'A weigh-in a long way from the last one is asked about before it is saved',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'addWeight');
+      await pg.fill('#wtKg', '185.9');
+      await tap(pg, '[data-act="saveWeight"]');
+      expect(/Weigh-in/.test(await top(pg)), 'a weigh-in 100 kg from the last was saved without a word');
+      expect(/tap again/.test(await toasts(pg)), 'nothing says to check the figure');
+      await pg.fill('#wtKg', '85.2');
+      await tap(pg, '[data-act="saveWeight"]');
+      expect(!(await open(pg)), 'an ordinary weigh-in was not saved');
+    },
+  },
+  {
+    id: 'exercise.long',
+    area: 'Trackers',
+    name: 'Exercise longer than a day is turned away',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'addExercise');
+      await pg.fill('#exMin', '100000');
+      await tap(pg, '[data-act="saveExercise"]');
+      expect(/1,440 minutes/.test(await toasts(pg)), '100,000 minutes of exercise was taken');
+      expect(await open(pg), 'the sheet closed on 100,000 minutes');
+    },
+  },
+  {
+    id: 'targets.water',
+    area: 'Habits',
+    name: 'Daily targets: water ticks itself from the +250 ml button, holds after a reload, and switches off',
+    async run(pg, { act, tap, settle, reload, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tgOpen');
+      await act(pg, 'tgFlip', { k: 'water' });
+      await pg.fill('#tgV-water', '1');
+      await tap(pg, '#tgSave');
+      await cele(pg);
+      expect(/Drink 1 litre of water/.test(await main(pg)), 'the water target is not on To do today');
+      for (let i = 0; i < 4; i++) {
+        await pg.evaluate(() =>
+          [...document.querySelectorAll('#todoTg button')].find(b => /\+250 ml/.test(b.innerText))?.click(),
+        );
+        await settle(pg, 350);
+        await cele(pg);
+      }
+      expect(!(await pg.locator('#todoTg').count()), 'a litre of water logged and the target is still to do');
+      await reload(pg);
+      expect(!(await pg.locator('#todoTg').count()), 'the water target is to do again after a reload');
+      await act(pg, 'tgOpen');
+      await act(pg, 'tgFlip', { k: 'water' });
+      await tap(pg, '#tgSave');
+      expect(!/Drink 1 litre/.test(await main(pg)), 'the water target is still there once switched off');
+    },
+  },
+  {
+    id: 'targets.typed',
+    area: 'Habits',
+    name: 'Daily targets: steps and sleep typed in tick their to-dos, and silly figures are turned away',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tgOpen');
+      await act(pg, 'tgFlip', { k: 'steps' });
+      await act(pg, 'tgFlip', { k: 'sleep' });
+      await tap(pg, '#tgSave');
+      await cele(pg);
+      expect(
+        /8,000 steps/.test(await main(pg)) && /Sleep 7 hours/.test(await main(pg)),
+        'the targets are not on Today',
+      );
+      await act(pg, 'bodyType');
+      await pg.fill('#btH', '25');
+      await pg.fill('#btS', '999999');
+      await pg.evaluate(() =>
+        [...document.querySelectorAll('.scrim:last-child button')].find(b => /^save/i.test(b.innerText.trim())).click(),
+      );
+      await settle(pg, 400);
+      expect(await open(pg), '25 hours of sleep and 999,999 steps were taken');
+      await pg.fill('#btH', '7');
+      await pg.fill('#btM', '30');
+      await pg.fill('#btS', '9000');
+      await pg.evaluate(() =>
+        [...document.querySelectorAll('.scrim:last-child button')].find(b => /^save/i.test(b.innerText.trim())).click(),
+      );
+      await settle(pg, 600);
+      await cele(pg);
+      expect(!(await pg.locator('#todoTg').count()), 'steps and sleep typed in, and the targets are still to do');
+    },
+  },
+  {
+    id: 'train.bounds',
+    area: 'Train',
+    name: 'A set below zero or past what anyone lifts is put right and said, and an empty workout cannot be finished',
+    async run(pg, { act, tap, settle, expect }) {
+      await act(pg, 'tab', { tab: 'train' });
+      await act(pg, 'quickStart');
+      await act(pg, 'wkFinish');
+      expect(/at least one set/.test(await toasts(pg)), 'an empty workout was finished');
+      await act(pg, 'wkAdd');
+      await tap(pg, '.scrim:last-child [data-act="pkPick"]');
+      const put = v =>
+        pg.evaluate(v => {
+          const el = [...document.querySelectorAll('.scrim:last-child input')].filter(
+            e => e.getBoundingClientRect().width > 1,
+          )[0];
+          el.value = v;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          return el.value;
+        }, v);
+      expect((await put('-60')) === '0', 'a weight below zero was kept');
+      expect(/below zero/.test(await toasts(pg)), 'a weight below zero is not said plainly');
+      expect((await put('99999')) === '500', 'a weight of 99,999 kg was kept');
     },
   },
 ];

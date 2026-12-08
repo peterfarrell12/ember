@@ -297,22 +297,24 @@ function nvFoodWeek() {
     gap = r0(P.t.p - avg('p'));
   const say = !use.length
     ? 'Nothing logged this week yet. Each day you log shows as a bar against your target.'
-    : [
-        over.length
-          ? (over.length > 2
-              ? over.length + ' days were'
-              : over.join(' and ') + (over.length === 1 ? ' was' : ' were')) + ' over.'
-          : full.length
-            ? 'No day over so far.'
-            : '',
-        gap > 5
-          ? `Protein is ${gap} g a day short of target.`
-          : gap < -5
-            ? `Protein is ${-gap} g a day above target.`
-            : 'Protein is on target.',
-      ]
-        .filter(Boolean)
-        .join(' ');
+    : !full.length
+      ? 'Today is the first day logged this week. A day is measured against your target once it is over.'
+      : [
+          over.length
+            ? (over.length > 2
+                ? over.length + ' days were'
+                : over.join(' and ') + (over.length === 1 ? ' was' : ' were')) + ' over.'
+            : full.length
+              ? 'No day over so far.'
+              : '',
+          gap > 5
+            ? `Protein is ${gap} g a day short of target.`
+            : gap < -5
+              ? `Protein is ${-gap} g a day above target.`
+              : 'Protein is on target.',
+        ]
+          .filter(Boolean)
+          .join(' ');
   return `<section class="nv-card" id="nvFoodWeek"><div class="nv-hd"><h2>This week</h2><button class="link" data-act="nvFoodTrends">All food trends</button></div>
     <div class="nv-wb" style="--t:${(P.t.k / mx).toFixed(3)}">${keys
       .map((k, i) => {
@@ -320,7 +322,7 @@ function nvFoodWeek() {
         return `<button data-act="goDate" data-date="${k}" ${k > tk ? 'disabled' : ''} aria-label="${niceDate(k)}: ${h ? fmt(h.k) + ' kcal' : 'nothing logged'}"><span class="b"><i class="${h ? cls(h) : 'n'}" style="height:${h ? Math.max(4, (h.k / mx) * 100) : 0}%"></i></span><span class="${k === S.date ? 'sel' : ''}">${WD[i][0]}</span></button>`;
       })
       .join('')}</div>
-    <div class="nv-s4">${st(use.length ? fmt(r0(avg('k'))) : '0', 'Avg kcal')}${st(r0(avg('p')) + ' g', 'Avg protein')}${st(zone + ' of ' + full.length, 'In zone')}${st(done.filter(Boolean).length + ' of 7', 'Days logged')}</div>
+    <div class="nv-s4">${st(use.length ? fmt(r0(avg('k'))) : '0', 'Avg kcal')}${st(r0(avg('p')) + ' g', 'Avg protein')}${st(full.length ? zone + ' of ' + full.length : 'n/a', 'In zone')}${st(done.filter(Boolean).length + ' of 7', 'Days logged')}</div>
     <p class="tiny muted" style="padding:6px 0 2px">${say}</p></section>`;
 }
 A.nvFoodTrends = () => {

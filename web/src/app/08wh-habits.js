@@ -1697,7 +1697,13 @@ A.hbSave = async () => {
     saveProfile();
     closeSheet();
     render();
-    return toast(P.habits.length ? 'Saved. They are on To do today.' : 'Removed.');
+    return toast(
+      !P.habits.length
+        ? 'Removed.'
+        : P.habits.length === 1
+          ? 'Saved. It is on To do today.'
+          : 'Saved. They are on To do today.',
+    );
   }
   const c = getClient(CC);
   if (!(await pushAssign(c.uid, 'habits', { list }))) return;

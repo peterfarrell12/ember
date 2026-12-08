@@ -8,7 +8,8 @@ prioritised report with screenshots (`qa-out/report.html`).
 npm run qa              # what this branch changed against Cabbage, at 390 and 1440, light and dark
 npm run qa:full         # every coach screen at 320, 390, 1280 and 1440, light and dark, and every button (about an hour)
 npm run qa -- --screens dash,clients --no-buttons --no-e2e
-npm run qa -- --side me # the everyday user's side: 99 screens and 25 jobs (add --full for all four widths)
+npm run qa -- --side me # the everyday user's side: 102 screens and 35 jobs (add --full for all four widths)
+node test/qa/newperson.mjs # the same screens on a brand-new person's account: the empty states
 ```
 
 The full sweep also runs on GitHub: Actions, "QA", Run workflow, then download `qa-report`.

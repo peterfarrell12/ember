@@ -1053,6 +1053,7 @@ a.entry {
   letter-spacing: -0.01em;
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .sheet-b {

@@ -912,7 +912,7 @@ function openFood(food, opts = {}) {
     };
   const isFav = !!(lastUse(food) || {}).fav;
   openSheet(`${sh(food.n, `<button class="icon-btn fav" id="fdFav" data-act="fdFav" aria-pressed="${isFav}" aria-label="Favourite">${ic('star', isFav ? 'fill' : '')}</button>`)}<div class="sheet-b">
-    <div class="row small muted">${srcBadge(food.src)}<span>${esc([food.b, (SRC[food.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}${webSource(food)}</span></div>
+    <div class="row small muted">${srcBadge(food.src)}<span style="min-width:0;overflow-wrap:anywhere">${esc([food.b, (SRC[food.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}${webSource(food)}</span></div>
     ${fdFormsHtml(food, opts)}
     <div class="amt"><label class="f">Serving size<input class="inp" id="fdQty" inputmode="decimal" value="${qty}" data-on="fd"></label>
       <label class="f">Unit<select class="inp" id="fdUnit" data-on="fdUnit">${units.map((u, i) => (u.alt ? '' : opt(u, i))).join('')}${grp('Weighed before cooking', 'raw')}${grp('Convert from', 'conv')}</select></label></div>
@@ -1148,6 +1148,9 @@ A.fdGo = async () => {
     }
     return toast('Amount updated');
   }
+  // a second tap while the first is being saved must not log the food twice
+  if (FD.busy) return;
+  FD.busy = true;
   remember(FD.food, FD.qty, u.short, FD.pick ? null : FD.meal, FD.sv);
   if (FD.pick) {
     const fn = FD.pick,
@@ -1644,17 +1647,26 @@ A.quick = () => {
   let m = meal;
   SEG.qaMeal = v => (m = v);
   A.quickGo = () => {
-    const k = r0(num($('#qaK').value));
+    const k = r0(num($('#qaK').value)),
+      mac = id => Math.max(0, r1(num($(id).value)));
     if (k <= 0) return toast('Enter the calories.');
+    // the same check a food's amount gets: a figure nobody eats in one go is said once before it is saved
+    if (k > 6000 && A.quickGo.sure !== k) {
+      A.quickGo.sure = k;
+      return toast('That is ' + fmt(k) + ' kcal. Check the figure, or tap again to log it.');
+    }
+    // a second tap while the first is being saved must not log it twice
+    if (A.quickGo.busy) return;
+    A.quickGo.busy = true;
     logEntries([
       {
         n: $('#qaN').value.trim() || 'Quick add',
         b: '',
         g: 0,
         k,
-        p: r1(num($('#qaP').value)),
-        c: r1(num($('#qaC').value)),
-        f: r1(num($('#qaF').value)),
+        p: mac('#qaP'),
+        c: mac('#qaC'),
+        f: mac('#qaF'),
         fi: 0,
         su: 0,
         sf: 0,

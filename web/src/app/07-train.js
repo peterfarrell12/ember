@@ -699,7 +699,13 @@ I.wk = el => {
     v = num(el.value);
   if (el.value !== '' && (v < 0 || v > max)) {
     el.value = String(clamp(v, 0, max));
-    toast(f === 'w' ? 'The most a set can be is 500 kg.' : 'The most a set can be is 600.');
+    toast(
+      v < 0
+        ? 'A set cannot be below zero.'
+        : f === 'w'
+          ? 'The most a set can be is 500 kg.'
+          : 'The most reps in a set is 600.',
+    );
   }
   const it = WK.items[+el.dataset.i];
   it.sets[+el.dataset.j][f] = el.value;
