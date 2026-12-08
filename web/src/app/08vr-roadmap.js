@@ -141,7 +141,7 @@ function rmPageHtml(ctx) {
         ? `Starts the week of ${wkDate(dated[0].from)}`
         : `Finished ${wkDate(dated[dated.length - 1].to)}`;
   out.push(`<section class="card stack wide rm-head" data-tour="client.roadmap">
-    <div class="between" style="align-items:flex-start;gap:10px"><div style="min-width:0"><div class="tiny muted rm-k">${me ? 'Goal set with ' + esc(ctx.coach || 'your coach') : 'Goal'}</div><h2 class="rm-goal">${ph.goal ? esc(ph.goal) : me ? 'Your coach has not written a goal yet' : 'No goal written yet'}</h2>${goal ? `<div class="small muted">Goal weight ${goal} kg</div>` : ''}</div>${edit ? `<button class="btn sm ghost" data-act="rmEdit">${ic('edit')} Change</button>` : ''}</div>
+    <div class="between" style="align-items:flex-start;gap:10px"><div style="min-width:0"><div class="tiny muted rm-k">${me && ph.goal ? 'Goal set with ' + esc(ctx.coach || 'your coach') : 'Goal'}</div><h2 class="rm-goal">${ph.goal ? esc(ph.goal) : me ? 'Your coach has not written a goal yet' : 'No goal written yet'}</h2>${goal ? `<div class="small muted">Goal weight ${goal} kg</div>` : ''}</div>${edit ? `<button class="btn sm ghost" data-act="rmEdit">${ic('edit')} Change</button>` : ''}</div>
     <div><div class="between small"><b>${now}</b><span class="muted tn">${doneW} of ${totalW} weeks</span></div>${bar(doneW, totalW, 'good')}</div>
     <div class="rm-strip">${dated
       .map((p, i) => {
