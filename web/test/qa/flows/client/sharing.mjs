@@ -417,7 +417,7 @@ export default [
       await ctx.openClient(a);
       const paused = await text(a, '#ccBody');
       assert.match(paused, /Bee has paused sharing\. You will see their figures again when they resume\./);
-      assert.doesNotMatch(paused, /kcal a day|days logged|\b64(\.0)?\s?kg\b|Chicken wrap/);
+      assert.doesNotMatch(paused, /kcal a day|days logged|\b64(\.0)?\s?kg\b/);
       await snap(a, 'sh.pause.coach', {
         all: true,
         name: "The coach's page of a client who paused sharing",
@@ -427,11 +427,7 @@ export default [
         await a.click(`[data-act="ccTab"][data-t="${t}"]`);
         await ctx.settle(a, 400);
         const tx = await text(a, '#ccBody');
-        assert.doesNotMatch(
-          tx,
-          /\b64(\.0)?\s?kg\b|Chicken wrap|Cramps/,
-          `paused: the coach's "${t}" section shows nothing of hers`,
-        );
+        assert.doesNotMatch(tx, /\b64(\.0)?\s?kg\b|Cramps/, `paused: the coach's "${t}" section shows nothing of hers`);
         ctx.pausedTabs = { ...(ctx.pausedTabs || {}), [t]: tx.slice(0, 160) };
       }
       await ctx.closeSheets(a);

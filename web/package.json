@@ -48,7 +48,8 @@
     "native:sync": "vite build && cap sync",
     "test:schedule": "vite build --logLevel error && node test/browser/schedule.e2e.mjs",
     "qa": "node test/qa/run.mjs",
-    "qa:full": "node test/qa/run.mjs --full"
+    "qa:full": "node test/qa/run.mjs --full",
+    "qa:client": "node test/qa/client.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.2",

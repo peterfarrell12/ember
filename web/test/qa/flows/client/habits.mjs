@@ -58,6 +58,10 @@ export default [
       await snap(a, 'hb.coach.empty', { name: "A client's Habits section with nothing set", area: 'Habits' });
       await a.click('#cvHab [data-act="coHabits"]');
       await a.waitForSelector('#hbBody');
+      // habits an earlier flow left (weigh-ins and photos on a schedule) are taken off, so the counts below are this flow's
+      for (let i = 0; i < 8 && (await a.locator('#hbBody [data-act="hbDel"]').count()); i++)
+        await a.click('#hbBody [data-act="hbDel"] >> nth=0');
+      const pre = (ctx.hbPre = 0);
       const three = [...new Set([WD, (WD + 2) % 7, (WD + 4) % 7])].sort();
       let said = await addHabit(a, ctx, { n: N.tick, why: 'Loosens you up for the day', days: three });
       assert.match(said, /each week\.$/, 'chosen days read as those days: ' + said);
@@ -81,14 +85,14 @@ export default [
       await a.click('[data-act="hbDone"]');
       await addHabit(a, ctx, { n: N.rate, kind: 'rate' });
       await a.click('[data-act="hbDone"]');
-      assert.equal(await a.locator('#hbBody .list .res [data-act="hbEdit"]').count(), 6);
+      assert.equal(await a.locator('#hbBody .list .res [data-act="hbEdit"]').count(), pre + 6);
       await snap(a, 'hb.coach.list', { name: 'Six habits ready to send', area: 'Habits' });
       await a.click('[data-act="hbSave"]');
       await until(
         'six habits on the server',
-        async () => ((await ctx.assign()).habits || { list: [] }).list.length === 6,
+        async () => ((await ctx.assign()).habits || { list: [] }).list.length === pre + 6,
       );
-      const set = (await ctx.assign()).habits.list;
+      const set = (await ctx.assign()).habits.list.filter(h => Object.values(N).includes(h.n));
       assert.deepEqual(
         set.map(h => h.k || 'tick').sort(),
         ['amt', 'avoid', 'num', 'rate', 'tick', 'wk'],
@@ -381,7 +385,7 @@ export default [
       await ctx.openClient(a, 'habits');
       await a.waitForSelector('#cvHabGrid .cv-hab');
       const sec = await text(a, '#ccBody');
-      assert.equal(await a.locator('#cvHabGrid .cv-hab').count(), 6);
+      assert.equal(await a.locator('#cvHabGrid .cv-hab').count(), (ctx.hbPre || 0) + 6);
       assert.ok(
         !sec.includes(OWN) && !sec.includes('Knee was sore'),
         "nothing of the client's own on the coach's screen",

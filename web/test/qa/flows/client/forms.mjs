@@ -564,6 +564,14 @@ export default [
       await b.waitForSelector('#csBody');
       if (/A solid week, Bee/.test(await text(b, '#csBody'))) places.push('Coach space');
       await snap(b, 'forms.reread.space', { name: 'Coach space after the reply was put away', area: 'Forms' });
+      // Your plan has a Replies row: every reply the coach has written, to read again
+      if (await b.locator('#myPlan [data-act="myReplies"]').count()) {
+        await b.click('#myPlan [data-act="myReplies"]');
+        await b.waitForSelector('#myReplies');
+        await ctx.until(async () => /A solid week, Bee/.test(await text(b, '#myReplies')), 8000).catch(() => {});
+        if (/A solid week, Bee/.test(await text(b, '#myReplies'))) places.push('Replies');
+        await snap(b, 'forms.reread.replies', { name: 'Replies from the coach, to read again', area: 'Forms' });
+      }
       await closeSheets(b);
       await ctx.act(b, 'chat');
       await settle(b, 1200);

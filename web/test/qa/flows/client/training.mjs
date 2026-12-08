@@ -356,20 +356,20 @@ export default [
       await ctx.closeSheets(b);
       await todo(ctx);
       // a measurement: taken from the item, and it ticks itself
-      assert.equal(
-        await b.getAttribute(`#todo [data-act="calGo"][data-id="${ctx.cal.meas.id}"]`, 'aria-pressed'),
-        'false',
-      );
-      await b.click(`#todo [data-act="calGo"][data-id="${ctx.cal.meas.id}"]`);
-      await b.waitForSelector('[data-act="calStat"]');
-      await b.click('[data-act="calStat"]');
-      await b.waitForSelector('#msWaist');
-      await ctx.snap(b, 'tr.meas', { name: 'Client: measurements the coach asked for' });
-      await b.fill('#msWaist', '78');
-      await b.click('[data-act="measSave"]');
-      await settle(b, 800);
-      await ctx.celebrations(b);
-      await ctx.closeSheets(b);
+      // (a check-in earlier in the run may have given a waist figure today, which rightly ticks it already)
+      const measPre = await b.getAttribute(`#todo [data-act="calGo"][data-id="${ctx.cal.meas.id}"]`, 'aria-pressed');
+      if (measPre !== 'true') {
+        await b.click(`#todo [data-act="calGo"][data-id="${ctx.cal.meas.id}"]`);
+        await b.waitForSelector('[data-act="calStat"]');
+        await b.click('[data-act="calStat"]');
+        await b.waitForSelector('#msWaist');
+        await ctx.snap(b, 'tr.meas', { name: 'Client: measurements the coach asked for' });
+        await b.fill('#msWaist', '78');
+        await b.click('[data-act="measSave"]');
+        await settle(b, 800);
+        await ctx.celebrations(b);
+        await ctx.closeSheets(b);
+      }
       // how many times Today must be drawn again before the row is ticked: 0 is right
       const measTick = () => b.getAttribute(`#todo [data-act="calGo"][data-id="${ctx.cal.meas.id}"]`, 'aria-pressed');
       let draws = 0;
@@ -627,6 +627,17 @@ export default [
           "Ember's rehab plan given by a coach reaches the client without its warning signs (see a physio or doctor before starting if...) and without the rule for moving on a phase, both of which the person sees when they start the same plan themselves",
         );
       await ctx.snap(b, 'tr.rehab-today', { all: true, name: 'Client: Today after the coach assigned a rehab plan' });
+      // it is an offer: nothing is on Train until the person takes it
+      if (await b.locator('[data-act="cgOfferYes"][data-k="rehab"]').count()) {
+        ctx.rehabOffer = await main(b);
+        assert.match(
+          ctx.rehabOffer,
+          /General guidance, not a diagnosis/,
+          'the offer carries the general guidance line',
+        );
+        await b.click('[data-act="cgOfferYes"][data-k="rehab"]');
+        await settle(b, 800);
+      }
       await ctx.act(b, 'tab', { tab: 'train' });
       await b.waitForSelector('[data-act="rehabGo"]', { timeout: 15000 });
       const tr = await main(b);
