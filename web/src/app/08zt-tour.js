@@ -118,15 +118,16 @@ const TOUR_GO = {
     closeAll();
     A.tab({ tab: 'msgs' });
   },
-  // what reaches every client: down the side bar on a computer, tiles under the Library on a phone
+  // what reaches every client: down the side bar on a computer, under More on a phone
   'co.reach': () => {
-    /* on a computer they are in the side bar; on a phone they are the Home screen's shortcuts */
-    if (coDesk()) closeAll();
-    else tuHome();
+    closeAll();
+    if (coDesk()) return;
+    ckClose();
+    if (S.tab !== 'more') A.tab({ tab: 'more' });
   },
+  // the Library on Everything, where the box, New and the one search are
   'co.library': () => {
-    if (!lbIsTab(S.tab)) A.tab({ tab: 'library' });
-    else if (LBX.q || LB.open) A.lbShelf({ s: '' });
+    if (S.tab !== 'library' || LBX.q || LB.open) A.lbShelf({ s: '' });
     else closeAll();
   },
   'co.forms': () => {

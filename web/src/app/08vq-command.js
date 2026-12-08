@@ -149,14 +149,16 @@ function cmCard(x) {
     old = note && tl.at && dkey(new Date(tl.at)) < ckWeek(),
     flag = cmFlag(x),
     st = CM_STAND[x.stand];
-  return `<div class="cm-card${x.own ? '' : ' sug'}" draggable="true" data-tlc="${c.id}"${x.own ? '' : ` title="Ember's suggestion, until you set it"`}><button class="cm-open" data-act="coClient" data-id="${c.id}" aria-label="Open ${esc(c.name)}"><span class="cm-top"><b class="ell">${esc(cmShort(c.name))}</b>${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${
+  return `<div class="cm-card${x.own ? '' : ' sug'}" draggable="true" data-tlc="${c.id}"${x.own ? '' : ` title="Ember's suggestion, until you set it"`}><button class="cm-open" data-act="coClient" data-id="${c.id}" aria-label="Open ${esc(c.name)}"><span class="cm-top"><b class="ell">${esc(cmShort(c.name))}</b>${
     x.comp
       ? `<span class="cm-pct tn" title="Compliance: ${esc(x.comp.parts.join(', '))}. Counted from what ${esc(dhFirst(c))} shares.">${x.comp.pct}%</span>`
       : ''
   }</span>${note ? `<span class="cm-note"><span class="muted">${old ? 'Last week' : 'Note'}:</span> ${esc(note)}</span>` : ''}${
     flag ? `<span class="cm-flag">${ic('alert')}<span>${esc(flag)}</span></span>` : ''
   }${
-    st ? `<span class="cm-foot"><span class="pill ${st[1]}">${st[0]}</span></span>` : ''
+    st || c.kind === 'sample'
+      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</span>`
+      : ''
   }</button><button class="icon-btn cm-set" data-act="cmLight" data-id="${c.id}" aria-label="Set the light and note for ${esc(c.name)}" title="Light and note">${ic('more')}</button></div>`;
 }
 function cmBoard(infos, day) {

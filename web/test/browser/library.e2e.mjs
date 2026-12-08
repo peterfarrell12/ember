@@ -10,6 +10,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
@@ -114,16 +126,18 @@ const fits = pg =>
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
   });
 
-const libTab = pg => pg.click('.sb-i[data-tab="library"], nav.tabs [data-tab="library"]');
+const libTab = pg => toLibrary(pg);
 const shelf = (pg, s) => pg.click(`[data-act="lbShelf"][data-s="${s}"]`);
 
 try {
   const pg = await coach(1440, 1000);
 
   await step('the side bar has one Library entry, and the page lists every shelf under three headings', async () => {
-    assert.equal(await pg.locator('.sb-i[data-tab="library"]').count(), 1);
+    // the side bar names three shelves (Programmes, Nutrition, Vault); each opens the one Library at that shelf
+    assert.equal(await pg.locator('.sb-i[data-tab="library"]').count(), 0);
+    assert.equal(await pg.locator('nav.tabs .sb-i[data-act="lbShelf"]').count(), 3);
     for (const t of ['ltrain', 'recipes', 'vault', 'pkgs', 'learn'])
-      assert.equal(await pg.locator(`.sb [data-tab="${t}"]`).count(), 0, t + ' is not a side bar entry');
+      assert.equal(await pg.locator(`nav.tabs [data-tab="${t}"]`).count(), 0, t + ' is not a side bar entry');
     await libTab(pg);
     await pg.waitForSelector('#lbRail');
     const rail = (await pg.innerText('#lbRail')).replace(/\s+/g, ' ');
@@ -254,7 +268,7 @@ try {
     });
     if (w < 700)
       await step(`at ${w} wide: a shelf has a way back, the Library tab stays lit, and search is one box`, async () => {
-        assert.equal(await ph.getAttribute('nav.tabs [data-tab="library"]', 'aria-current'), 'page');
+        assert.equal(await ph.getAttribute('nav.tabs [data-tab="more"]', 'aria-current'), 'page');
         await ph.click('#main [data-act="tab"][data-tab="library"]');
         await ph.waitForSelector('#lbShelves');
         assert.match(

@@ -10,6 +10,18 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async (pg) => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count())
+    return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL("../../web", import.meta.url));
 const env = Object.fromEntries(
   execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" })
@@ -274,8 +286,8 @@ try {
   });
   await step("the coach writes four recipes; on a phone they are rows with their figures", async () => {
     await a.reload();
-    await a.waitForSelector('nav.tabs [data-tab="library"]', { timeout: 20000 });
-    await a.click('nav.tabs [data-tab="library"]');
+    await a.waitForSelector('nav.tabs [data-tab="clients"]', { timeout: 20000 });
+    await toLibrary(a);
     await a.click('[data-act="lbShelf"][data-s="recipe"]');
     await a.waitForSelector('[data-act="ktNew"]');
     await shot(a, "recipes-empty", true);
@@ -317,7 +329,7 @@ try {
     await a.waitForSelector("#ktTable");
   });
   await step("the coach lays out a meal plan: a day built to a target, a swap, the day copied across the week", async () => {
-    await a.click('nav.tabs [data-tab="library"], .sb-i[data-tab="library"]');
+    await toLibrary(a);
     await a.click('[data-act="lbShelf"][data-s="menu"]');
     await a.click('#ktList [data-act="ktNew"][data-days="7"]');
     await a.waitForSelector("#mpGrid .mp-cell");

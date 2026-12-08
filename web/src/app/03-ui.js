@@ -199,7 +199,7 @@ function render() {
   $$('nav.tabs .tab').forEach(b =>
     b.dataset.tab === S.tab ||
     (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab)) ||
-    (b.dataset.tab === 'more' && isCoach() && guided() && coMoreTab()) // a page reached from More on a phone
+    (isCoach() && guided() && coTabLit(b.dataset.tab || ''))
       ? b.setAttribute('aria-current', 'page')
       : b.removeAttribute('aria-current'),
   );

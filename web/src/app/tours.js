@@ -119,9 +119,8 @@ export const TOURS = {
         {
           at: 'dash.board',
           go: 'co.home',
-          wide: 'desk',
           t: 'A light for every client',
-          s: 'On track, Check in or Book a call. Drag a card to change its light, and leave yourself a note for next week. A dashed card is Ember’s suggestion. Only you see any of it.',
+          s: 'On track, Check in or Book a call. Change a light from the button on a card, or by dragging the card on a computer, and leave yourself a note for next week. A dashed card is Ember’s suggestion. Only you see any of it.',
         },
         {
           at: 'dash.todo',
@@ -314,7 +313,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 4,
+      v: 5,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -341,8 +340,8 @@ export const TOURS = {
         {
           at: 'nav.journeys',
           go: 'co.reach',
-          t: 'Journeys',
-          s: 'A route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
+          t: 'Challenges',
+          s: 'A journey is a route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
         },
         {
           at: 'nav.biz',
@@ -379,7 +378,7 @@ export const TOURS = {
           go: 'co.shut',
           wide: 'desk',
           try: true,
-          until: 'lib.find',
+          until: 'lib.shelves',
           t: 'Your Library',
           s: 'Press Programmes. Programmes, Nutrition and Vault each open your Library, where what you make once lives.',
         },

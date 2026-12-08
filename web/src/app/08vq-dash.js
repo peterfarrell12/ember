@@ -669,5 +669,5 @@ function dhPhone() {
     mine.length
       ? cmNumsPhone(infos, day)
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
-  }${put(['todo'])}${mine.length ? cmBriefCard(infos, day) : ''}${put(['act', 'wins', 'today', 'biz'])}`;
+  }${put(['todo'])}${mine.length ? cmBoard(infos, day) + cmBriefCard(infos, day) : ''}${put(['act', 'wins', 'today', 'biz'])}`;
 }
