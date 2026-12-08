@@ -336,8 +336,18 @@ function auCtx(c) {
       feedback_at: x.feedback_at || (x.feedback ? x.created_at : null),
     })),
     lastPhoto: '',
+    dob: auDob(cks),
     today: today(),
   };
+}
+/* the date of birth a client gave in their consultation, to a question linked to it: the birthday rule's only source */
+function auDob(cks) {
+  for (const k of cks
+    .filter(x => x.kind === 'consult')
+    .sort((a, b) => (String(a.created_at || a.week) < String(b.created_at || b.week) ? 1 : -1)))
+    for (const a of k.answers || [])
+      if (a && a.f === 'dob' && /^\d{4}-\d\d-\d\d$/.test(String(a.a || ''))) return String(a.a);
+  return '';
 }
 /* who a rule would apply to today: for the rule's card, before and after it is switched on */
 const auWho = r =>
@@ -450,6 +460,7 @@ function auLocalDo(r, body, auto) {
   r.body = words;
   r.auto = !!auto;
   saveCO();
+  if (r.act === 'coach') return 'sent'; // a note for the coach: done, and nothing goes to the client
   auSet(c, rule);
   if (words) {
     const rec = recOf(c.id),
@@ -559,6 +570,10 @@ function auQueue() {
     if (r.state !== 'pending' && r.state !== 'drafting') continue;
     const c = auClient(r.link_id);
     if (!c || coArchived(c)) continue;
+    if (r.act === 'coach') {
+      out.push(auNoteRow(r, c));
+      continue;
+    }
     const k = AUTO_KINDS[r.kind] || { name: 'A rule' },
       ai = r.act === 'draft',
       key = esc(String(r.id)),
@@ -594,6 +609,36 @@ function auQueue() {
   }
   return out;
 }
+/* a "Remind me" rule's note: in the coach's To do on the day, marked done by the coach, never sent to anyone */
+function auNoteRow(r, c) {
+  const k = AUTO_KINDS[r.kind] || { name: 'A rule' },
+    key = esc(String(r.id));
+  return {
+    id: 'rule:' + r.id,
+    pri: c.kind === 'sample' ? 8 : 50,
+    c,
+    tone: 'gold',
+    what: 'A reminder for you',
+    why: String(r.body || '').slice(0, 120) || k.name,
+    go: 'Done',
+    act: `data-act="runDone" data-id="${key}"`,
+    alt: `<button class="btn sm ghost" data-act="runSkip" data-id="${key}">Skip</button>`,
+    fixed: true,
+  };
+}
+A.runDone = async ({ id }) => {
+  const r = auFind(id);
+  if (!r || r.act !== 'coach' || r.state !== 'pending') return;
+  if (r.local) auLocalDo(r, null, false);
+  else
+    try {
+      r.state = await (await cgApi()).runSend(r.id);
+    } catch (e) {
+      return toast('That could not be changed. Check your connection.');
+    }
+  toast('Marked done.');
+  auRedraw();
+};
 A.runSend = async ({ id }) => {
   const r = auFind(id);
   if (!r || (r.state !== 'pending' && r.state !== 'queued')) return;
@@ -697,7 +742,7 @@ function auRuleCard(r) {
     ${ai ? `<p class="small">${esc(a.does)}</p>` : r.body ? `<p class="small" style="white-space:pre-wrap">${esc(r.body)}</p>` : ''}
     ${auArgWords(r) ? `<p class="small">${esc(auArgWords(r))}</p>` : ''}
     ${r.enabled && !auPaused() ? `<p class="tiny muted">${who.length ? 'Applies today to ' + esc((names => (who.length > 4 ? names.join(', ') + ' and ' + (who.length - 4) + ' more' : cgList(names)))(who.slice(0, 4).map(c => c.name.split(' ')[0] + (c.kind === 'sample' ? ' (Sample)' : '')))) : 'Applies to nobody today.'}</p>` : ''}
-    <div class="two">${auChk('auFlip', `data-id="${esc(r.id)}" data-k="enabled"`, r.enabled, 'On')}${auChk('auFlip', `data-id="${esc(r.id)}" data-k="ask"`, ai || r.ask, 'Ask me first', ai ? 'Always, for Ember AI' : '', ai)}</div>
+    <div class="two">${auChk('auFlip', `data-id="${esc(r.id)}" data-k="enabled"`, r.enabled, 'On')}${r.act === 'coach' ? '<span class="tiny muted" style="align-self:center">For your eyes only</span>' : auChk('auFlip', `data-id="${esc(r.id)}" data-k="ask"`, ai || r.ask, 'Ask me first', ai ? 'Always, for Ember AI' : '', ai)}</div>
     <button class="link" data-act="auEdit" data-id="${esc(r.id)}" style="align-self:flex-start">Change</button></div>`;
 }
 function auBody() {
@@ -739,7 +784,7 @@ function auBody() {
             .map(r => {
               const c = auClient(r.link_id),
                 k = AUTO_KINDS[r.kind];
-              return `<div class="entry" style="cursor:default"><span class="n" style="font-weight:500">${esc((k ? k.name : 'A rule') + ': ' + (c ? c.name : 'a client who left'))}</span><span class="k"></span><span class="s">${niceDate(dkey(new Date(r.done_at || r.created_at)))} · ${esc(AUTO_RUN_WORDS[r.state] || r.state)}${r.state === 'sent' ? (r.auto ? ', by itself' : ', by you') : ''}${c && c.kind === 'sample' ? ' · Sample, sent to nobody' : ''}</span></div>`;
+              return `<div class="entry" style="cursor:default"><span class="n" style="font-weight:500">${esc((k ? k.name : 'A rule') + ': ' + (c ? c.name : 'a client who left'))}</span><span class="k"></span><span class="s">${niceDate(dkey(new Date(r.done_at || r.created_at)))} · ${esc(r.act === 'coach' && r.state === 'sent' ? 'Done' : AUTO_RUN_WORDS[r.state] || r.state)}${r.state === 'sent' && r.act !== 'coach' ? (r.auto ? ', by itself' : ', by you') : ''}${c && c.kind === 'sample' ? ' · Sample, sent to nobody' : ''}</span></div>`;
             })
             .join('')}</section>`
         : ''
@@ -793,7 +838,7 @@ async function auSave(rule) {
 }
 A.auFlip = async ({ id, k }) => {
   const r = auRules().find(x => String(x.id) === id);
-  if (!r || (k === 'ask' && r.act === 'draft')) return;
+  if (!r || (k === 'ask' && (r.act === 'draft' || r.act === 'coach'))) return;
   try {
     await auSave({ ...r, [k]: !r[k] });
   } catch (e) {
@@ -874,7 +919,7 @@ A.auSet = async ({ id, noWelcome }) => {
         kind: x.kind,
         n: x.n ?? AUTO_KINDS[x.kind].n,
         act: x.act,
-        body: x.act === 'draft' ? '' : x.text || AUTO_START[x.kind],
+        body: x.act === 'draft' ? '' : x.text || (x.act === 'coach' ? AUTO_COACH : AUTO_START[x.kind]),
         arg: {},
         enabled: true,
         ask: true,
@@ -935,10 +980,10 @@ function auEditBody() {
     ${
       ai
         ? `<p class="small">Ember AI writes a draft in the style you describe under How you write, from what this client shares. It waits in your To do list: nothing Ember AI writes is sent by itself.</p>`
-        : `<label class="f">${e.act === 'msg' || e.act === 'remind' ? 'Your message' : 'A line to go with it (optional)'}<span class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="aueT" rows="4" maxlength="1200">${esc(e.body || '')}</textarea>${dictBtn('#aueT')}</span></label>
-      <p class="tiny muted">Write {name} where the client's first name goes. These are your words: Ember sends them as you wrote them and adds nothing.</p>`
+        : `<label class="f">${e.act === 'coach' ? 'Your note to yourself' : e.act === 'msg' || e.act === 'remind' ? 'Your message' : 'A line to go with it (optional)'}<span class="row" style="gap:8px;align-items:flex-end"><textarea class="inp" id="aueT" rows="4" maxlength="1200">${esc(e.body || '')}</textarea>${dictBtn('#aueT')}</span></label>
+      <p class="tiny muted">${e.act === 'coach' ? "Write {name} where the client's first name goes. It shows in your To do list on the day, and they never see it." : "Write {name} where the client's first name goes. These are your words: Ember sends them as you wrote them and adds nothing."}</p>`
     }
-    ${auChk('aueAsk', '', ai || e.ask, 'Ask me first', ai ? 'Always, for Ember AI' : 'It waits in your To do list until you send it', ai)}`;
+    ${e.act === 'coach' ? '' : auChk('aueAsk', '', ai || e.ask, 'Ask me first', ai ? 'Always, for Ember AI' : 'It waits in your To do list until you send it', ai)}`;
 }
 /* keep what was typed when the editor is drawn again */
 function auEditKeep() {
@@ -958,18 +1003,23 @@ I.aueKind = el => {
   AUE.kind = el.value;
   AUE.n = AUTO_KINDS[AUE.kind].n;
   // starter words follow the occasion until the coach has written their own
-  if (!AUE.body || AUE.body === AUTO_START[was]) AUE.body = AUTO_START[AUE.kind];
+  if (AUE.act !== 'coach' && (!AUE.body || AUE.body === AUTO_START[was])) AUE.body = AUTO_START[AUE.kind];
   $('#aueBody').innerHTML = auEditBody();
 };
 I.aueAct = async el => {
   auEditKeep();
+  const was = AUE.act;
   AUE.act = el.value;
+  // a note to the coach and a message to the client start from different words
+  if (AUE.act === 'coach' && (!AUE.body || AUE.body === AUTO_START[AUE.kind])) AUE.body = AUTO_COACH;
+  else if (was === 'coach' && AUE.act !== 'coach' && (!AUE.body || AUE.body === AUTO_COACH))
+    AUE.body = AUTO_START[AUE.kind];
   if (AUE.act === 'form') await formsLoad().catch(() => {});
   if (AUE.act === 'item' && libOn()) await libLoad().catch(() => {});
   $('#aueBody').innerHTML = auEditBody();
 };
 A.aueAsk = (_, el) => {
-  if (AUE.act === 'draft') return;
+  if (AUE.act === 'draft' || AUE.act === 'coach') return;
   AUE.ask = !AUE.ask;
   el.setAttribute('aria-pressed', AUE.ask);
   el.querySelector('.tb').innerHTML = AUE.ask ? ic('check') : '';
@@ -1002,8 +1052,9 @@ A.auEditSave = async () => {
   }
   const body = e.act === 'draft' ? '' : String(e.body || '').trim();
   if ((e.act === 'msg' || e.act === 'remind') && body.length < 5) return toast('Write the message the rule sends.');
+  if (e.act === 'coach' && body.length < 3) return toast('Write the note for yourself.');
   try {
-    await auSave({ ...e, body, arg });
+    await auSave({ ...e, body, arg, ask: e.act === 'coach' ? true : e.ask });
   } catch (x) {
     return toast('That could not be saved. Check your connection.');
   }

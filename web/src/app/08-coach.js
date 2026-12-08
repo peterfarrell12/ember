@@ -54,6 +54,8 @@ function myStatus() {
     progWk: p ? Math.floor(P.prog.at / p.days.length) + 1 : 0,
     progWeeks: p ? p.weeks || 0 : 0,
     prs14: TR.sess.filter(s => s.d >= from).reduce((a, s) => a + (s.prs || 0), 0),
+    // the last session with a personal best: its day and how many, for the coach's "A personal best" rule
+    ...(s => (s ? { prD: s.d, prN: s.prs } : {}))(TR.sess.find(s => (s.prs || 0) > 0)),
     tasksDone: td.filter(t => t.done).length,
     tasksTot: td.length,
   };

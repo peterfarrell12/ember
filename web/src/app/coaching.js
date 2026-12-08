@@ -25,6 +25,8 @@ const STATUS_BY_AREA = {
     'progWk',
     'progWeeks',
     'prs14',
+    'prD',
+    'prN',
     'rehabN',
     'rehabPh',
     'pain',
@@ -558,6 +560,8 @@ export function coachingApi(client, userId) {
       });
       return Array.isArray(out) ? out[0] : out;
     },
+    /** Coach: what one waiting invitation brings with it when accepted (check-in day, programme, package, start photos). */
+    inviteStart: (linkId, start) => rpc('coach_invite_start', { p_link: linkId, p_start: start }),
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
     /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */

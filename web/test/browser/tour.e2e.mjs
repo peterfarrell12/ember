@@ -168,8 +168,8 @@ const clientsNow = pg =>
   });
 /* what this mode can show: without a real account there are no Forms or Broadcasts to point at, and the side
    bar on a computer has no "Reach your clients" (a phone's Library still has the sample group and Automations) */
-// (Your page, Add a client's three ways in and Get set up need coaching on; the switch needs the coach terms)
-const NO_ACCOUNT = ['nav.forms', 'nav.casts', 'add.pick', 'setup.card'];
+// (Your page, the one-screen Add a client and Get set up need coaching on; the switch needs the coach terms)
+const NO_ACCOUNT = ['nav.forms', 'nav.casts', 'add.form', 'add.next', 'add.pick', 'setup.card'];
 const expected = (id, desk) =>
   tourSteps(
     [...TOURS.coach, ...TOURS.me].find(c => c.id === id),

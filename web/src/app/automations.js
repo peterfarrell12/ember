@@ -7,6 +7,7 @@ export {
   ACTS as AUTO_ACTS,
   SETS as AUTO_SETS,
   START_TEXT as AUTO_START,
+  COACH_TEXT as AUTO_COACH,
   RUN_WORDS as AUTO_RUN_WORDS,
   occasion as autoOccasion,
   plan as autoPlan,
