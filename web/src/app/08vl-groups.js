@@ -79,7 +79,7 @@ function routeGeom(key) {
     sx = Math.max(1e-6, Math.max(...xs) - x0),
     sy = Math.max(1e-6, Math.max(...ys) - y0),
     tall = sy / sx > 1.1,
-    W = tall ? 420 : MAP_W,
+    W = tall ? 420 : 520,
     padX = 26,
     padY = 30,
     inW = W - padX * 2,
@@ -139,9 +139,9 @@ function grMap(ch, finish, people, opts = {}) {
           const right = x < g.W / 2,
             ty = y + 4;
           // a name too close to one already written is left to the stamps, the start and the finish first
-          if (!placed.some(q => Math.abs(q[1] - ty) < 15 && Math.abs(q[0] - x) < 150)) {
+          if (!placed.some(q => Math.abs(q[1] - ty) < 20 && Math.abs(q[0] - x) < 170)) {
             placed.push([x, ty]);
-            text = `<text x="${right ? x + 11 : x - 11}" y="${ty}" text-anchor="${right ? 'start' : 'end'}">${esc(m.name)}</text>`;
+            text = `<text x="${right ? x + 12 : x - 12}" y="${ty}" text-anchor="${right ? 'start' : 'end'}">${esc(m.name)}</text>`;
           }
         }
       }
@@ -179,7 +179,7 @@ function grMap(ch, finish, people, opts = {}) {
       dd = pathOf([...upto, routeAt(key, tr)]);
     }
   }
-  return `<svg class="jmap ${g.H > g.W ? 'tall' : ''} ${opts.cls || ''}" viewBox="0 0 ${g.W} ${Math.round(g.H)}" role="img" aria-label="${esc(opts.label || 'The journey, ' + routeOf(key).name)}"><path class="jm-road" d="${pathOf(g.road)}"/>${dd ? `<path class="jm-done" d="${dd}"/>` : ''}${labels}${dots}</svg>`;
+  return `<svg class="jmap ${g.wave ? '' : 'geo'} ${g.H > g.W ? 'tall' : ''} ${opts.cls || ''}" viewBox="0 0 ${g.W} ${Math.round(g.H)}" role="img" aria-label="${esc(opts.label || 'The journey, ' + routeOf(key).name)}"><path class="jm-road" d="${pathOf(g.road)}"/>${dd ? `<path class="jm-done" d="${dd}"/>` : ''}${labels}${dots}</svg>`;
 }
 /* a small drawing of a route, for the pickers: its road alone */
 function routeThumb(key) {
@@ -189,6 +189,14 @@ function routeThumb(key) {
     oy = (44 - g.H * s) / 2;
   return `<svg class="jm-thumb" viewBox="0 0 44 44" aria-hidden="true"><path d="${pathOf(g.road.map(p => [ox + p[0] * s, oy + p[1] * s]))}"/></svg>`;
 }
+/* a route from end to end in words; a loop says so */
+const routeSpan = r => {
+  const a = r.marks[0],
+    b = r.marks[r.marks.length - 1];
+  return /^Back in /.test(b) ? 'A loop from ' + a : a + ' to ' + b;
+};
+/* the route's name inside a sentence */
+const routeIn = r => r.name.replace(/^The /, 'the ');
 /* the routes as a choice, under Ireland and Britain: options for a select, or a list of buttons with drawings */
 const routeOptions = sel =>
   ROUTE_AREAS.map(
@@ -205,7 +213,7 @@ const routePick = (sel, act) =>
         .filter(([, r]) => r.area === a)
         .map(
           ([k, r]) =>
-            `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${esc(r.marks[0])} to ${esc(r.marks[r.marks.length - 1])}, ${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
+            `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${esc(routeSpan(r))}, ${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
         )
         .join('')}</div>`,
   ).join('');

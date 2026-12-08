@@ -344,6 +344,14 @@
 .jmap.tall {
   max-height: 460px;
 }
+.jmap.geo .jm-mark text {
+  font-size: 17px;
+}
+@media (max-width: 360px) {
+  .jmap.geo .jm-mark text {
+    font-size: 19px;
+  }
+}
 
 /* Stamps: a ring a stop (08vl-myjourney.js) */
 .jst-g {
@@ -392,25 +400,25 @@
   font-size: 11px;
   color: var(--muted);
 }
-.jst.got circle {
+.jst.jst-got circle {
   stroke: var(--ember);
   stroke-width: 2.5;
 }
-.jst.got circle.in {
+.jst.jst-got circle.in {
   stroke-dasharray: none;
   stroke-width: 1.2;
 }
-.jst.got text {
+.jst.jst-got text {
   fill: var(--ember);
 }
-.jst.got b {
+.jst.jst-got b {
   color: var(--ink);
 }
-.jst.next circle {
+.jst.jst-next circle {
   stroke: var(--ember);
   stroke-dasharray: 4 4;
 }
-.jst.new svg {
+.jst.jst-new svg {
   animation: jst-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 @keyframes jst-in {
@@ -424,7 +432,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .jst.new svg {
+  .jst.jst-new svg {
     animation: none;
   }
 }

@@ -8,7 +8,7 @@
    coach is sent picks its fields from the profile and `jr` is not one of them. Stamps are worked out from the
    distance wherever they are drawn; only how many were last seen is kept, on this device, to mark a new one once. */
 
-const myJrOn = () => Store.durable && !DEMO && !LENS;
+const myJrOn = () => guided() && !DEMO && !LENS;
 const myJrs = () => cleanOwn(P.jr);
 const myJrFind = id => myJrs().find(j => j.id === id);
 /* under way or about to start, not stopped */
@@ -48,7 +48,7 @@ const ownRun = ch =>
 /* one stamp: a ring with the stop's number, Ember's own drawing; reached in ember, the next dashed, the rest faint */
 function stampHtml(s, state, fresh) {
   const n = s.i + 1;
-  return `<li class="jst ${state} ${fresh ? 'new' : ''}" style="--tilt:${((s.i * 37) % 9) - 4}deg"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25"/><circle cx="28" cy="28" r="20" class="in"/><text x="28" y="34" text-anchor="middle">${n}</text></svg><b>${esc(s.name)}</b><small>${state === 'got' ? (s.d ? esc(inDate(s.d)) : 'Reached') : state === 'next' ? 'Next' : '&nbsp;'}</small></li>`;
+  return `<li class="jst jst-${state} ${fresh ? 'jst-new' : ''}" style="--tilt:${((s.i * 37) % 9) - 4}deg"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25"/><circle cx="28" cy="28" r="20" class="in"/><text x="28" y="34" text-anchor="middle">${n}</text></svg><b>${esc(s.name)}</b><small>${state === 'got' ? (s.d ? esc(inDate(s.d)) : 'Reached') : state === 'next' ? 'Next' : '&nbsp;'}</small></li>`;
 }
 /* the stamp card: every stop on the route, with a quiet mark the first time a new stamp is seen on this device */
 function jrStampsHtml(ch, finish, gone, days, key) {
@@ -67,7 +67,7 @@ function jrStampsHtml(ch, finish, gone, days, key) {
     .map(s => stampHtml(s, s.got ? 'got' : nx && s.i === nx.i ? 'next' : 'to', fresh && s.got && s.i === got - 1))
     .join(
       '',
-    )}</ol><p class="tiny muted">Each stop on ${esc(routeOf(ch.route).name)} earns a stamp. The stops sit where they are on the route, spread over this journey's ${fmt(finish)} km.</p></section>`;
+    )}</ol><p class="tiny muted">Each stop on ${esc(routeIn(routeOf(ch.route)))} earns a stamp. The stops sit where they are on the route, spread over this journey's ${fmt(finish)} km.</p></section>`;
 }
 /* the team total, for a journey each travels to their own finish */
 function jrTeamHtml(ch, v) {

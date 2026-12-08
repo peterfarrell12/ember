@@ -29,6 +29,7 @@
     "test:migrate": "vite build --logLevel error && node test/browser/migrate.e2e.mjs",
     "test:calendar": "vite build --logLevel error && node test/browser/calendar.e2e.mjs",
     "test:messages": "vite build --logLevel error && node test/browser/messages.e2e.mjs",
+    "test:journeys": "vite build --logLevel error && node test/browser/journeys.e2e.mjs",
     "test:nav": "vite build --logLevel error && node test/browser/nav.e2e.mjs",
     "test:client": "vite build --logLevel error && node test/browser/client.e2e.mjs",
     "test:share": "vite build --logLevel error && node test/browser/share.e2e.mjs",
