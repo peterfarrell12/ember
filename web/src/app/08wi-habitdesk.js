@@ -234,6 +234,30 @@ const HABIT_LIB = [
     k: 'rate',
     tod: 'am',
   },
+  // linked to a figure Ember holds, so they tick themselves (links.js); new ones go here, at the end
+  {
+    area: 'movement',
+    n: 'Move for 30 minutes',
+    why: 'Any exercise counts, logged or from a watch',
+    auto: 'move',
+    v: 30,
+  },
+  { area: 'movement', n: 'Do a workout', why: 'Showing up is the habit', auto: 'train', k: 'wk', x: 3 },
+  { area: 'sleep', n: 'Sleep 7 hours', why: 'Sleep is when the training pays off', auto: 'sleep', v: 7 },
+  {
+    area: 'nutrition',
+    n: 'Eat 30 g of fibre',
+    why: 'Fibre fills you up and most people fall short',
+    auto: 'fibre',
+    v: 30,
+  },
+  {
+    area: 'recovery',
+    n: 'Do your recovery check-in',
+    why: 'A minute that tells you how hard to push',
+    auto: 'ready',
+    tod: 'am',
+  },
 ];
 /** the library habit that usually follows one, if it names one */
 function hbNextOf(n) {
@@ -1087,7 +1111,7 @@ function hlSub(sv) {
   const h = cleanHabit({ ...sv, id: 'x' }) || {};
   return [
     h.auto || habitKind(sv.n).auto
-      ? 'Ticks itself'
+      ? (l => l.charAt(0).toUpperCase() + l.slice(1))(linkSays(h.auto ? h : habitKind(sv.n)) || 'ticks itself')
       : h.k === 'amt'
         ? hbNum(h.amt) + (h.u ? ' ' + h.u : '') + ' a day'
         : h.k === 'avoid'

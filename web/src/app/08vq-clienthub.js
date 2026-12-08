@@ -216,6 +216,7 @@ A.chSetUp = (_, el) => {
       linked && it('pkgStartFor', 'flag', 'Package', { c: c.id }),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
       linked && it('coEv', 'clock', 'Call or event'),
+      tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
@@ -533,6 +534,18 @@ function chPlan(c, D) {
         hb.length ? '' : 'Add',
       ),
     );
+  // steps, water, movement, sleep and food as to-dos that tick themselves (08wj-targets.js)
+  if (guided() && tgCan(c)) {
+    const tg = tgSays(c);
+    out.push(
+      row(
+        'Daily targets',
+        tg ? `<b>${esc(tg.replace(/^./, x => x.toUpperCase()))}</b>` : none('Not set'),
+        'data-act="tgOpen" data-who="c"',
+        tg ? '' : 'Set',
+      ),
+    );
+  }
   // weigh-ins and progress photos on a schedule (08vr-schedule.js)
   if (guided() && wpCan(c)) {
     const wp = wpSays(c);
