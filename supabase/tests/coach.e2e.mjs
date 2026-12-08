@@ -1354,6 +1354,8 @@ try {
       );
       await b.reload();
       await b.waitForSelector("#chipYou", { timeout: 20000 });
+      // a reload stays on the page it was on (You); the line is on Today
+      await b.click('.tabs [data-tab="today"]');
       await b.waitForSelector('[data-act="coEndedOk"]', { timeout: 30000 });
       assert.match(await text(b, "#main"), /Your coaching with Coach Ann has ended/);
       await b.click('[data-act="coEndedOk"]');
