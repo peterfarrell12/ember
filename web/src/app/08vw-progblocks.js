@@ -506,5 +506,7 @@ function pbPageSrc(s) {
 function pbRowWords(items, j) {
   const it = items[j],
     k = stOf(items, j);
-  return [k ? stLabel(items, j) : '', it.rir ? 'RIR ' + it.rir : ''].filter(Boolean);
+  // a superset or a circuit is named with its letter ("Superset A"), as a programme's page always said it
+  const g = k === 'ss' || k === 'circuit' ? ' ' + String(rowLetters(items)[j] || '').replace(/\d+$/, '') : '';
+  return [k ? stLabel(items, j) + g : '', it.rir ? 'RIR ' + it.rir : ''].filter(Boolean);
 }
