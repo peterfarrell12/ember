@@ -22,7 +22,12 @@ export const PUSH_COACH = [
   { k: 'call', t: 'A client books a call' },
   { k: 'callsoon', t: 'A call starts within the hour' },
   { k: 'lead', t: 'Someone applies to be coached', bell: true },
-  { k: 'joined', t: 'An invitation is accepted', bell: true },
+  {
+    k: 'joined',
+    t: 'A client joins or leaves',
+    sub: 'An invitation accepted, a client who stops sharing, a deleted account',
+    bell: true,
+  },
   { k: 'pay', t: 'A payment starts, fails or stops', sub: 'Never with the amount', bell: true },
   {
     k: 'alert',
@@ -71,7 +76,19 @@ export const PREFS_DEFAULT = Object.freeze({ kinds: {}, quiet: true, quiet_from:
  */
 export function bellKind(key) {
   const p = String(key || '').split(':')[0];
-  return { ck: 'checkin', late: 'cklate', al: 'alert', join: 'joined', app: 'lead', lead: 'lead', pay: 'pay' }[p] || '';
+  return (
+    {
+      ck: 'checkin',
+      late: 'cklate',
+      al: 'alert',
+      join: 'joined',
+      left: 'joined',
+      gone: 'joined',
+      app: 'lead',
+      lead: 'lead',
+      pay: 'pay',
+    }[p] || ''
+  );
 }
 
 /**
@@ -84,7 +101,7 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay'];
+  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former'];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 

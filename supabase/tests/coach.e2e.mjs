@@ -1309,6 +1309,7 @@ try {
       assert.doesNotMatch(sees, /\| Weight \|/);
       await b.keyboard.press("Escape");
       await b.waitForTimeout(300);
+      await b.click('[data-act="cgStop"]');
       await b.click('[data-act="cgPause"]');
       await until("the copy to be gone", async () =>
         (
@@ -1325,7 +1326,7 @@ try {
       });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
       await a.waitForSelector("#ccBody");
-      assert.match(await text(a, "#ccBody"), /Bee has paused sharing/);
+      assert.match(await text(a, "#ccBody"), /Bee has stopped sharing with you/);
       assert.doesNotMatch(await text(a, "#ccBody"), /kcal a day|days logged/);
       await closeSheets(a);
     },
@@ -1333,11 +1334,16 @@ try {
   await step(
     "ending it removes the client from the coach's list and frees the client to join another",
     async () => {
+      // a client is not offered ending it; the coach ends it, here from the line about sharing having stopped
       await closeSheets(b);
       await b.click("#chipYou");
       await b.click('[data-act="myCoach"]');
-      await b.click('[data-act="cgEnd"]');
-      await b.click('[data-act="cgEndGo"]');
+      assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
+      await closeSheets(b);
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
+      await a.waitForSelector("#cgPausedNote");
+      await a.click('#cgPausedNote [data-act="coEndAsk"]');
+      await a.click('[data-act="coEndGo"]');
       await until("the link to end", async () =>
         (
           await admin
@@ -1346,7 +1352,11 @@ try {
             .eq("client_id", people[1])
         ).data.every((l) => l.status === "ended"),
       );
-      await b.waitForFunction(() => !document.querySelector(".sheet"));
+      await b.reload();
+      await b.waitForSelector("#chipYou", { timeout: 20000 });
+      await b.waitForSelector('[data-act="coEndedOk"]', { timeout: 30000 });
+      assert.match(await text(b, "#main"), /Your coaching with Coach Ann has ended/);
+      await b.click('[data-act="coEndedOk"]');
       await b.click("#chipYou").catch(() => {});
       assert.match(await text(b, "#main"), /Join a coach/);
       await a.reload();

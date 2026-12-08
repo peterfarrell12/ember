@@ -29,7 +29,7 @@ const CG_WHY = {
   not_found: 'That code is not right, or it has already been used. Ask your coach for a new one.',
   own_invite: 'That is your own invitation. Send it to your client.',
   get already_coached() {
-    return 'You already have a coach on Ember. End that first, under ' + setAt('coach') + '.';
+    return 'You already have a coach on Ember. Ask them to end your coaching first: only a coach can end it.';
   },
   too_many_clients: 'You have reached the most clients one coach can have for now.',
   plan_limit: 'Your plan is full. Invitations not yet accepted count too: cancel one, or move to a bigger plan.',
@@ -70,6 +70,9 @@ async function cgLoad(force) {
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
     if (!coach && (P.co || P.ckForm || P.coachBrand || P.exBy)) {
+      // the coach ended it (or their account went): said once on Today. Not when the person ended it themselves
+      const last = await api.lastEnded().catch(() => null);
+      if (!last || last.ended_by !== 'client') P.coEnded = { n: (last && last.coach_name) || '', d: today() };
       for (const k of [
         'co',
         'coAsk',
@@ -94,6 +97,10 @@ async function cgLoad(force) {
     CG.at = Date.now();
     await payLoad(force); // what is being paid between coach and client
     const linked = clients.filter(l => l.client_id);
+    if (P.mode === 'coach') {
+      fmrMark(linked); // a client's record remembers its link, for Former clients (08vq-ending.js)
+      CG.former = await api.former().catch(() => CG.former || []);
+    }
     if (P.mode === 'coach') cgKitSync(api); // what a new client gets the moment they accept, kept on the server
     if (linked.length && P.mode === 'coach') {
       const sent = await api.statuses();
@@ -614,7 +621,7 @@ const cgToggles = share =>
     a =>
       `<button class="chk" data-act="cgShare" data-area="${a}" aria-pressed="${share[a] ? 'true' : 'false'}"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`,
   ).join('');
-const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this, pause it or end it at any time, and they stop seeing it at once.</p>`;
+const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this or stop sharing at any time, and they stop seeing it at once.</p>`;
 let CJ = null;
 A.cgJoin = async ({ code, first } = {}) => {
   if (!coachingOn()) return toast('Sign in to join a coach.');
@@ -710,7 +717,7 @@ const cgYouRow = row =>
         'users',
         'Your coach: ' + esc(CG.coach.coach_name),
         CG.coach.status === 'paused'
-          ? 'Paused. They see nothing'
+          ? 'Not sharing. They see nothing'
           : cgAreas(CG.coach.share).length
             ? 'Sees your ' + cgList(cgAreas(CG.coach.share)).toLowerCase()
             : 'Sees nothing yet. Choose what to share',
@@ -722,12 +729,12 @@ A.myCoach = () => {
   CJ = null;
   const paused = l.status === 'paused';
   openSheet(
-    `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Paused</span>' : '<span class="pill good">Linked</span>'}</div>
-      ${paused ? `<p class="small">Sharing is paused. Your coach sees nothing until you resume.</p><button class="btn" data-act="cgResume">Resume sharing</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
+    `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
+      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
       ${CG_PROMISE}</div>
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
-    ${paused ? '' : `<button class="btn ghost" data-act="cgPause">Pause sharing</button>`}
-    <button class="link" data-act="cgEnd" style="color:var(--bad);align-self:center">Stop working with this coach</button></div>`,
+    ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}
+    <p class="tiny muted" id="cgEndNote" style="text-align:center">Only ${esc(l.coach_name)} can end the coaching itself. To end it, <button class="link" data-act="cgAskEnd">message them</button>.</p></div>`,
     true,
   );
 };
@@ -736,7 +743,6 @@ const cgSet = (what, done) => async () => {
   if (!l) return;
   try {
     await (await cgApi())[what](l.id);
-    if (what === 'end') payLinkEnded(l.id); // the payments for that coaching stop with it
     closeAll();
     CG.sent = '';
     await cgLoad(true);
@@ -748,13 +754,39 @@ const cgSet = (what, done) => async () => {
     toast(cgWhy(e));
   }
 };
-A.cgPause = cgSet('pause', 'Paused. Your coach sees nothing until you resume.');
+A.cgPause = cgSet('pause', 'Stopped. Your coach sees nothing until you share again.');
 A.cgResume = cgSet('resume', 'Sharing again.');
-A.cgEnd = () =>
+/* A client does not end the coaching: their coach does (owner's decision, 8 December 2026: what is paid for is
+   arranged with the coach, outside Ember). What a client can always do is stop sharing, at once and with nobody's
+   leave, and delete their account. This sheet says which is which before anything stops. */
+A.cgStop = () => {
+  const l = CG.coach;
+  if (!l) return;
+  const who = esc(l.coach_name),
+    paying = payMine().some(r => r.link_id === l.id && stillPaying(r));
   openSheet(
-    `${sh('Stop working with this coach?')}<div class="sheet-b"><p>${esc(CG.coach ? CG.coach.coach_name : 'Your coach')} will stop seeing anything of yours at once, and can no longer set your programme or targets. A programme, a rehab plan or targets you accepted stay in your app. Their habits, forms, meal plan and what they sent you go with them.${payMine().some(r => CG.coach && r.link_id === CG.coach.id && stillPaying(r)) ? ' Any payments you make them through Ember stop too: no more are taken.' : ''}</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="cgEndGo">Stop</button></div>`,
+    `${sh('Stop sharing with this coach?')}<div class="sheet-b" id="cgStopBody"><p>${who} will see nothing of yours from now on, until you choose to share again. They are told that you stopped sharing.</p><p>What they set for you (your programme, habits, forms and meal plan) stays in your app, and you can still message each other.</p><p>This does not end the coaching. Only ${who} can end it, so if that is what you want, tell them.${paying ? ' It does not stop a payment either: you can stop paying them through Ember from your Coach space.' : ''}</p><p class="small muted">You can delete your Ember account at any time, under Settings, Account.</p><button class="btn ghost" data-act="cgAskEnd">${ic('chat')} Message ${who}</button></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="cgPause">Stop sharing</button></div>`,
   );
-A.cgEndGo = cgSet('end', 'You are no longer linked with that coach.');
+};
+/* to end the coaching, a client writes to their coach: the conversation opens with a line to start from, unsent */
+A.cgAskEnd = () => {
+  closeAll();
+  A.chat({});
+  setTimeout(() => {
+    const t = /** @type {HTMLTextAreaElement | null} */ ($('#chT'));
+    if (t && !t.value) {
+      t.value = 'I would like to end my coaching with you.';
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      t.focus();
+    }
+  }, 250);
+};
+/* the coach ended the coaching: said once on Today (nextUp in 03b-home.js) */
+A.coEndedOk = () => {
+  delete P.coEnded;
+  saveProfile();
+  render();
+};
 /* the copy itself, in words, so a client can check it */
 A.cgSees = async () => {
   const l = CG.coach;
@@ -828,7 +860,7 @@ A.cgSees = async () => {
   }
   const off = SHARE_AREAS.filter(a => !on[a]).map(a => SHARE_LABEL[a][0]);
   openSheet(
-    `${sh('What your coach sees')}<div class="sheet-b">${l.status === 'paused' ? `<div class="banner">${ic('lock')}<span>Sharing is paused, so your coach sees nothing at the moment.</span></div>` : ''}<div class="card" style="padding:6px 14px">${rows.join('')}</div>
+    `${sh('What your coach sees')}<div class="sheet-b">${l.status === 'paused' ? `<div class="banner">${ic('lock')}<span>You have stopped sharing, so your coach sees nothing at the moment.</span></div>` : ''}<div class="card" style="padding:6px 14px">${rows.join('')}</div>
     <p class="small muted">${off.length ? 'Not shared: ' + cgList(off).toLowerCase() + '. ' : ''}Your messages to your coach and the forms you fill in for them are always sent. A progress photo is sent only if you choose to share that photo. Notes, meal plans and anything not listed here are never sent.</p>
     <div class="grp">Automatic messages</div><div id="cgAutoBox">${cgAutoBox(l)}</div></div>`,
     true,
@@ -972,7 +1004,7 @@ function cgInvitesCard() {
 function cgClientNote(c) {
   if (c.kind !== 'live' || !c.link) return '';
   if (c.paused)
-    return `<div class="banner">${ic('lock')}<span>${esc(c.name.split(' ')[0])} has paused sharing. You will see their figures again when they resume.</span></div>`;
+    return `<div class="banner" id="cgPausedNote">${ic('lock')}<span>${esc(c.name.split(' ')[0])} has stopped sharing with you. You will see their figures again if they share again. They are still your client, and count toward your plan, until you end the coaching. <button class="link" data-act="coEndAsk">End coaching</button></span></div>`;
   const on = cgAreas(c.share).concat(cyOf(c) ? ['Cycle'] : []),
     off = SHARE_AREAS.filter(a => !(c.share && c.share[a])).map(a => SHARE_LABEL[a][0]);
   const said = Object.entries(c.resp || {})

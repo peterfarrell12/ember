@@ -315,7 +315,7 @@ export default [
   },
   {
     id: 'sh.areas',
-    name: 'what the coach can see; Weight off and on; pausing and resuming; where ending is offered, not confirmed',
+    name: 'what the coach can see; Weight off and on; stopping sharing and sharing again, with the coach told in the bell; ending it is for the coach, and asking for it is a message',
     run: async ctx => {
       const { a, b, assert, snap, until, text } = ctx;
       await ctx.home(b);
@@ -397,9 +397,22 @@ export default [
         30000,
       );
 
-      // pause: the coach sees nothing
-      await b.click('.sheet [data-act="cgPause"]');
-      await b.waitForSelector('.toast:has-text("Paused. Your coach sees nothing until you resume.")');
+      // stop sharing: the sheet says what it does and does not do, then the coach sees nothing
+      assert.equal(await b.locator('.sheet [data-act="cgEnd"]').count(), 0, 'a client is not offered ending it');
+      assert.match(
+        await text(b, '.sheet >> nth=-1'),
+        /Stop sharing with this coach \| Only Coach Ann can end the coaching itself\. To end it, message them\./,
+      );
+      await b.click('.sheet [data-act="cgStop"]');
+      await b.waitForSelector('#cgStopBody');
+      const stop = await text(b, '.sheet >> nth=-1');
+      assert.match(
+        stop,
+        /Stop sharing with this coach\?[\s\S]*Coach Ann will see nothing of yours from now on, until you choose to share again\. They are told that you stopped sharing\.[\s\S]*stays in your app[\s\S]*This does not end the coaching\. Only Coach Ann can end it[\s\S]*You can delete your Ember account at any time, under Settings, Account\.[\s\S]*Message Coach Ann[\s\S]*Cancel[\s\S]*Stop sharing/,
+      );
+      await snap(b, 'sh.stop', { all: true, name: 'Stop sharing with this coach? (not confirmed)', area: 'Sharing' });
+      await b.click('.sheet >> nth=-1 >> [data-act="cgPause"]');
+      await b.waitForSelector('.toast:has-text("Stopped. Your coach sees nothing until you share again.")');
       await until('paused, and the copy gone from the server', async () => {
         const { data } = await ctx.admin.from('coach_status').select('link_id').eq('link_id', ctx.link.id);
         return (await linkNow(ctx)).status === 'paused' && !(data || []).length;
@@ -407,18 +420,25 @@ export default [
       await ctx.home(b);
       await ctx.act(b, 'coachSpace');
       await ctx.settle(b, 800);
-      assert.match(await text(b, '.sheet >> nth=-1'), /Sharing is paused\. Coach Ann sees nothing until you resume\./);
+      assert.match(
+        await text(b, '.sheet >> nth=-1'),
+        /You have stopped sharing\. Coach Ann sees nothing until you share again\./,
+      );
       await snap(b, 'sh.pause.space', { all: true, name: 'The Coach space while sharing is paused', area: 'Sharing' });
       await ctx.closeSheets(b);
       await yourCoach(ctx, b);
       assert.match(
         await text(b, '.sheet >> nth=-1'),
-        /Coach Ann \| Paused \| Sharing is paused\. Your coach sees nothing until you resume\. \| Resume sharing/,
+        /Coach Ann \| Not sharing \| You have stopped sharing\. Coach Ann sees nothing until you share again\. What they set for you is still in your app\. \| Share again/,
       );
       await snap(b, 'sh.pause.sheet', { name: 'Your coach, paused', area: 'Sharing' });
       await ctx.openClient(a);
       const paused = await text(a, '#ccBody');
-      assert.match(paused, /Bee has paused sharing\. You will see their figures again when they resume\./);
+      assert.match(
+        paused,
+        /Bee has stopped sharing with you\. You will see their figures again if they share again\. They are still your client, and count toward your plan, until you end the coaching\. End coaching/,
+      );
+      assert.ok((await linkNow(ctx)).paused_at, 'when sharing stopped is written down');
       assert.doesNotMatch(paused, /kcal a day|days logged|\b64(\.0)?\s?kg\b/);
       await snap(a, 'sh.pause.coach', {
         all: true,
@@ -433,6 +453,14 @@ export default [
         ctx.pausedTabs = { ...(ctx.pausedTabs || {}), [t]: tx.slice(0, 160) };
       }
       await ctx.closeSheets(a);
+      // the coach was told in the bell
+      await a.click('#chipBell');
+      await a.waitForSelector('#bellBody');
+      assert.match(await text(a, '#bellBody'), /Bee[\s\S]{0,40}Stopped sharing with you/);
+      await snap(a, 'sh.stop.bell', { name: "The coach's bell: a client stopped sharing", area: 'Sharing' });
+      await a.keyboard.press('Escape');
+      await ctx.closeSheets(a);
+
       // resume
       await b.click('.sheet [data-act="cgResume"]');
       await b.waitForSelector('.toast:has-text("Sharing again.")');
@@ -442,18 +470,13 @@ export default [
         30000,
       );
 
-      // where ending is offered: the wording, and Cancel
+      // to end it, a client writes to their coach: a line to start from, sent by nobody
       await yourCoach(ctx, b);
-      await b.click('.sheet [data-act="cgEnd"]');
-      await b.waitForSelector('[data-act="cgEndGo"]');
-      const end = await text(b, '.sheet >> nth=-1');
-      assert.match(
-        end,
-        /Stop working with this coach\?[\s\S]*Coach Ann will stop seeing anything of yours at once, and can no longer set your programme or targets\. A programme, a rehab plan or targets you accepted stay in your app\. Their habits, forms, meal plan and what they sent you go with them\.[\s\S]*Cancel[\s\S]*Stop/,
-      );
-      await snap(b, 'sh.end', { all: true, name: 'Stop working with this coach? (not confirmed)', area: 'Sharing' });
-      await b.click('.sheet >> nth=-1 >> [data-act="close"]:has-text("Cancel")');
-      await ctx.settle(b, 300);
+      await b.click('.sheet [data-act="cgAskEnd"]');
+      await b.waitForSelector('#chT');
+      await b.waitForFunction(() => /end my coaching/.test(document.querySelector('#chT').value));
+      await snap(b, 'sh.askend', { name: 'Asking the coach to end the coaching (not sent)', area: 'Sharing' });
+      await b.fill('#chT', '');
       assert.equal((await linkNow(ctx)).status, 'active', 'the coaching goes on');
       await ctx.closeSheets(b);
 
@@ -464,7 +487,7 @@ export default [
         'every area shared again: ' + JSON.stringify(l.share),
       );
       await ctx.openClient(a);
-      assert.doesNotMatch(await text(a, '#ccBody'), /has paused sharing/);
+      assert.doesNotMatch(await text(a, '#ccBody'), /has stopped sharing/);
       await ctx.closeSheets(a);
       await ctx.L.coachView(a);
       await ctx.act(a, 'tab', { tab: 'clients' });

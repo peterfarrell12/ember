@@ -504,18 +504,50 @@ export function coachingApi(client, userId) {
   return {
     /** Every link this person is on: `clients` where they are the coach, `coach` where they are the client. */
     async links() {
-      const { data, error } = await client
-        .from('coach_links')
-        .select(
-          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at',
-        )
-        .neq('status', 'ended')
-        .order('created_at');
+      const cols =
+        'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at';
+      const ask = more =>
+        client
+          .from('coach_links')
+          .select(cols + more)
+          .neq('status', 'ended')
+          .order('created_at');
+      // when sharing stopped: a column an older database does not have yet, so it is asked for and done without
+      let { data, error } = await ask(', paused_at');
+      if (error) ({ data, error } = await ask(''));
       if (error) fail(error);
       return {
         clients: data.filter(l => l.coach_id === userId),
         coach: data.find(l => l.client_id === userId) || null,
       };
+    },
+    /** The people a coach used to coach: the name they were known by, two dates and who ended it. Nothing of theirs. */
+    async former() {
+      const { data, error } = await client
+        .from('coach_former')
+        .select('id, link_id, name, started_at, ended_at, why')
+        .eq('coach_id', userId)
+        .order('ended_at', { ascending: false })
+        .limit(200);
+      if (error) fail(error);
+      return data || [];
+    },
+    /** A coach deletes one of those records. */
+    async formerDrop(id) {
+      const { error } = await client.from('coach_former').delete().eq('id', id).eq('coach_id', userId);
+      if (error) fail(error);
+    },
+    /** For a client: the coaching of theirs that ended last, and who ended it (null when there is none). */
+    async lastEnded() {
+      const { data, error } = await client
+        .from('coach_links')
+        .select('id, coach_name, ended_at, ended_by')
+        .eq('client_id', userId)
+        .eq('status', 'ended')
+        .order('ended_at', { ascending: false })
+        .limit(1);
+      if (error) return null;
+      return (data && data[0]) || null;
     },
     /** Make an invitation. Returns { id, code }. */
     async invite(coachName, clientName, email) {

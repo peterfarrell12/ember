@@ -79,6 +79,8 @@ function bellItems() {
             go: 'c',
           });
       }
+    // a client stopped sharing, deleted their account or ended it (08vq-ending.js)
+    out.push(...fmrBellRows(cs));
     // someone asking to be coached, from the coach's page
     for (const a of CG.inbox || [])
       if (a.status === 'new')
@@ -259,6 +261,7 @@ A.bellGo = ({ key }) => {
     const k = ckInbox().find(x => x.id === i.id);
     if (k) return void rvTo(k);
   }
+  if (i.go === 'former') return A.fmOpen();
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'pay') return A.payHome();
   if (i.c) A.coClient({ id: i.c.id });

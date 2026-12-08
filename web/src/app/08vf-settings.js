@@ -247,6 +247,7 @@ function coSetSecs() {
           'Sample clients',
           'Columns in the table',
           'Move clients from another app',
+          'Former clients',
           'Export your work',
           'Privacy notice',
         ],
@@ -595,6 +596,8 @@ function coSetClients() {
       ),
       coDesk() && stLink('setCols', 'Columns in the clients table', 'Choose what each row shows'),
       stLink('mvOpen', 'Move clients from another app', 'Trainerize, Kahunas, 1Fit and others, from a file you export'),
+      coachingOn() &&
+        stLink('fmOpen', 'Former clients', 'People whose coaching has ended: their name, the dates and your notes'),
     ]) +
     stGroup(
       'Your data',
