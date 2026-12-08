@@ -69,10 +69,17 @@ async function cgLoad(force) {
     CG.clients = clients;
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
-    if (!coach && (P.co || P.ckForm || P.coachBrand || P.exBy)) {
+    // the profile remembers that there is a coach, so that the coaching ending is noticed even when nothing was set
+    if (coach && coach.status !== 'invited' && P.coHad !== coach.id) {
+      P.coHad = coach.id;
+      delete P.coEnded;
+      saveProfile();
+    }
+    if (!coach && (P.coHad || P.co || P.ckForm || P.coachBrand || P.exBy)) {
       // the coach ended it (or their account went): said once on Today. Not when the person ended it themselves
       const last = await api.lastEnded().catch(() => null);
       if (!last || last.ended_by !== 'client') P.coEnded = { n: (last && last.coach_name) || '', d: today() };
+      delete P.coHad;
       for (const k of [
         'co',
         'coAsk',
