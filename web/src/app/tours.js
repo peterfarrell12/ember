@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 1,
+      v: 2,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -46,37 +46,21 @@ export const TOURS = {
         {
           at: 'nav.home',
           go: 'co.home',
-          wide: 'desk',
-          t: 'Your dashboard',
-          s: 'Every section is down this side bar. The dashboard is where a coaching day starts: who needs you, and what is on today.',
+          t: 'Coach Command',
+          s: 'Where a coaching day starts: the day’s check-ins, who needs you, and a light you set for every client.',
         },
         {
           at: 'nav.clients',
           go: 'co.home',
-          t: 'Home',
-          wide: 'phone',
-          s: 'Your dashboard and every client, one under the other. Shortcuts to the rest are at the foot of this page.',
-        },
-        {
-          at: 'nav.clients',
-          go: 'co.home',
-          wide: 'desk',
           t: 'Clients',
-          s: 'Everyone in one table you can search, filter and sort. A row opens that client’s page.',
+          s: 'Everyone in one list you can search, filter and sort on a computer. A row opens that client’s page.',
         },
         {
-          at: 'nav.library',
+          at: 'nav.more',
           go: 'co.home',
           wide: 'phone',
-          t: 'Library',
-          s: 'What you make once and give to many: programmes, recipes, meal plans, packages and guides.',
-        },
-        {
-          at: 'nav.coAdd',
-          go: 'co.home',
-          wide: 'phone',
-          t: 'Add a client',
-          s: 'Invite someone, bring several over from another app, or keep a record by hand.',
+          t: 'More',
+          s: 'Every other page: check-ins, your Library, habits, forms, group chats, your business and Settings.',
         },
         {
           at: 'nav.msgs',
@@ -114,7 +98,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 2,
+      v: 3,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -124,26 +108,32 @@ export const TOURS = {
           at: 'dash.line',
           go: 'co.home',
           t: 'The day in one line',
-          s: 'Counted from what is waiting: check-ins to answer, clients to look at, calls today. Brief me asks Ember AI for a longer read, only when you ask.',
+          s: 'Counted from what is waiting: check-ins to answer, clients to look at, calls today.',
         },
         {
-          at: 'dash.health',
+          at: 'dash.nums',
           go: 'co.home',
-          t: 'Everyone, by state',
-          s: 'Needs a look, quiet, new, on track or paused. Pressing a state opens Clients showing just those people.',
+          t: 'The day’s check-ins',
+          s: 'How many are due, done, overdue and missed. On a computer the tabs above the board choose a check-in day.',
+        },
+        {
+          at: 'dash.board',
+          go: 'co.home',
+          wide: 'desk',
+          t: 'A light for every client',
+          s: 'On track, Check in or Book a call. Drag a card to change its light, and leave yourself a note for next week. A dashed card is Ember’s suggestion. Only you see any of it.',
         },
         {
           at: 'dash.todo',
           go: 'co.home',
-          t: 'To do, one row a person',
+          t: 'Who needs you, one row a person',
           s: 'Everything waiting about someone sits on their row, the most pressing first. The chips above keep one kind: check-ins, messages, clients to look at.',
         },
         {
-          at: 'nav.coHeat',
+          at: 'dash.brief',
           go: 'co.home',
-          wide: 'phone',
-          t: 'Shortcuts',
-          s: 'Everything that is not a tab is here: the fortnight ahead, Habits, Forms, Groups, Automations and Settings.',
+          t: 'In brief',
+          s: 'A few lines counted from the board. Ember AI writes a longer read only when you ask for it.',
         },
         {
           at: 'dash.arrange',
@@ -378,19 +368,27 @@ export const TOURS = {
     },
     {
       id: 'co-library',
-      v: 1,
+      v: 2,
       t: 'Your Library',
       s: 'Make something once, with Ember AI or by hand, and give it to anyone.',
       mins: 1,
       needs: 'samples',
       steps: [
         {
-          at: 'nav.library',
+          at: 'nav.ltrain',
           go: 'co.shut',
+          wide: 'desk',
           try: true,
           until: 'lib.find',
-          t: 'Library',
-          s: 'Press Library, where what you make once lives.',
+          t: 'Your Library',
+          s: 'Press Programmes. Programmes, Nutrition and Vault each open your Library, where what you make once lives.',
+        },
+        {
+          at: 'nav.more',
+          go: 'co.shut',
+          wide: 'phone',
+          t: 'Your Library',
+          s: 'Programmes, Nutrition and Vault are under More. Each opens your Library, where what you make once lives.',
         },
         {
           at: 'lib.ask',
@@ -656,7 +654,7 @@ export const TOURS = {
 
 /* Every way round the app (each side bar entry, each phone tab, each Home shortcut on a coach's phone) is either
    lit by a step of that side's chapters or listed here with the reason it is left out. web/test/tours.test.mjs
-   finds the ways round in the screens themselves (coSidebar, coTabs, dhPhone, modeSideHtml for a coach; meSidebar
+   finds the ways round in the screens themselves (coSidebar, coTabs, cmMore, modeSideHtml for a coach; meSidebar
    and meTabs for a person) and fails on one that is neither, and on a line here that no screen has any more. So a
    new entry in a side bar or a tab bar asks, in the test, whether the tour should show it.
    A way round is named by its data-tour name, else nav. and its tab, else nav. and its action. */
@@ -669,12 +667,17 @@ export const TOUR_LEFT_OUT = {
     'nav.mvOpen': 'Moving from another app is one of the three ways in that Your first real client shows',
     'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
     'nav.feed': 'Only in the device-only mode, which has no tour',
+    'nav.library':
+      'The Library with everything in it: the Your Library chapter goes there by its own move; a tab only in the device-only mode',
+    'nav.recipes': 'Nutrition opens the same Library as Programmes, which the Your Library chapter lights',
+    'nav.vault': 'Vault opens the same Library as Programmes, which the Your Library chapter lights',
+    'nav.coHeat': 'Day by day is one of the pages under More, which Getting around lights on a phone',
     'nav.coProfile': 'Shown in place of Invite only before coaching is on, in the device-only mode, which has no tour',
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.dhArrange':
-      'The phone copy of Arrange this page, which the Your desk chapter lights on the desk (dash.arrange)',
+      'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },
   me: {
     'nav.today':

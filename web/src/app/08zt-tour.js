@@ -80,7 +80,7 @@ const tuSample = () => {
 function tuHome() {
   closeAll();
   ckClose();
-  const tab = TU.side === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today';
+  const tab = TU.side === 'coach' ? coHomeTab() : 'today';
   if (S.tab !== tab) A.tab({ tab });
 }
 const TOUR_GO = {
@@ -322,7 +322,7 @@ async function tuGoto(i, dir = 1) {
 }
 /* a step with no name of its own (an opening card) is "there" when its move has nothing left to do */
 function tuAt(go) {
-  if (go === 'co.home') return !sheets.length && S.tab === (coDesk() ? 'home' : 'clients');
+  if (go === 'co.home') return !sheets.length && S.tab === coHomeTab();
   if (go === 'me.today') return !sheets.length && S.tab === 'today' && S.date === today();
   return false;
 }

@@ -54,26 +54,9 @@ function dhHead(rows, phone) {
       calls: ag.filter(x => x.icon === 'clock').length,
       due: ag.filter(x => x.icon === 'edit').length,
     }),
-    name = String(P.coachName || '').split(' ')[0],
-    brief = AI.sample && !(CO.brief && CO.brief.d === tk);
-  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${dayGreeting(new Date().getHours())}${name ? ', ' + esc(name) : ''}</h1><p id="dhLine">${esc(line)}</p></div><div class="dh-ha">${brief ? `<button class="btn sm ghost" data-act="coBriefGo" id="coBriefGo">${ic('spark')} Brief me</button>` : ''}${phone ? `<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button>` : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>`;
-}
-/* Ember AI's brief, once the coach has asked for it today */
-const dhBrief = () => (AI.sample && CO.brief && CO.brief.d === today() ? coBriefCard() : '');
-
-/* ---------- 2. everyone in one bar ---------- */
-function dhHealthCard(cs) {
-  if (!cs.length)
-    return `<section class="card stack" id="dhHealth"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see at a glance how everyone is doing.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`;
-  const n = stateCounts(cs.map(c => dhStateOf(c))),
-    on = DASH_STATES.filter(([k]) => n[k]),
-    ad = cs.map(c => adher(c.st)).filter(v => v != null),
-    fd = cs.map(c => (c.st || {}).logged7).filter(v => v != null),
-    mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
-  return `<section class="card dh-health" id="dhHealth" data-tour="dash.health"><div class="dh-hm"><div class="between"><h2>Your clients</h2><span class="muted small">${cs.length} in your list</span></div>
-    <div class="dh-bar" role="img" aria-label="${esc(on.map(([k, l]) => n[k] + ' ' + l.toLowerCase()).join(', '))}">${on.map(([k]) => `<i class="${k}" style="flex:${n[k]}"></i>`).join('')}</div>
-    <div class="dh-states">${on.map(([k, l]) => `<button class="dh-st" data-act="dhState" data-k="${k}"><i class="dh-k ${k}"></i><b class="tn">${n[k]}</b><span>${l}</span></button>`).join('')}</div></div>
-    <div class="dh-figs">${ad.length ? `<div><b class="tn">${r0(mean(ad))}%</b><span>Sessions done, 7 days</span></div>` : ''}${fd.length ? `<div><b class="tn">${Math.round(mean(fd) * 10) / 10} of 7</b><span>Days of food logged</span></div>` : ''}</div></section>`;
+    name = String(P.coachName || '').split(' ')[0];
+  // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
+  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p></div><div class="dh-ha">${phone ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>`;
 }
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
@@ -273,14 +256,14 @@ function dhRow(r) {
       : `<button class="btn sm" ${top.act}>${top.go}</button>${canMsg ? `<button class="icon-btn" data-act="dhMsg" data-tour="dash.row.msg" data-key="${esc(r.key)}" aria-label="Message ${esc(name)}" title="Message">${ic('chat')}</button>` : ''}`
   }${dhCanLater(r) ? `<button class="icon-btn" data-act="dhLaterAsk" data-tour="dash.row.later" data-key="${esc(r.key)}" aria-label="Later" title="Later">${ic('clock')}</button>` : ''}</div></div>${dhPanel(r, c)}</div>`;
 }
-function dhTodoCard(rows, limit) {
+function dhTodoCard(rows, limit, phone = false) {
   const n = kindCounts(rows),
     kinds = DASH_KINDS.filter(([k]) => n[k]);
   if (DH.f !== 'all' && !n[DH.f]) DH.f = 'all';
   const shown = filterRows(rows, DH.f),
     // a row with something open under it is never folded away
     cut = DH.all ? shown : shown.filter((r, i) => i < limit || r.key === DH.open);
-  return `<section class="card" id="coQueue" data-tour="dash.todo"><div class="between"><h2>To do</h2><span class="muted small">${rows.length ? rows.length + ' waiting' : ''}</span></div>${
+  return `<section class="card" id="coQueue" data-tour="dash.todo"><div class="between"><h2>${phone ? 'Needs you' : 'To do'}</h2><span class="muted small">${rows.length ? rows.length + ' waiting' : ''}</span></div>${
     kinds.length > 1
       ? `<div class="chips dh-f" id="dhF">${[['all', 'All']]
           .concat(kinds)
@@ -637,7 +620,7 @@ const dhWork = () =>
     : '';
 function dhCards(rows, cs, phone) {
   return {
-    todo: () => dhTodoCard(rows, phone ? 5 : 8),
+    todo: () => dhTodoCard(rows, phone ? 5 : 8, phone),
     wins: () => dhWinsCard(phone ? 3 : 5),
     week: () => dhWeekCard(cs, 8),
     today: dhTodayCard,
@@ -646,48 +629,45 @@ function dhCards(rows, cs, phone) {
     act: dhActCard,
   };
 }
+/* Coach Command on a computer: the day's numbers, then the board with the brief, Activity and group chats down
+   its right side (08vq-command.js), then the cards the coach arranges, from the same queue as before. */
 function dhDesk() {
   const cs = dhClients(),
     rows = groupQueue(coQueue()),
     lay = dhLay(),
     card = dhCards(rows, cs, false),
+    infos = cmInfos(),
+    day = cmDayOf(infos),
     col = n =>
       lay.o
-        .filter(k => !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
+        .filter(k => k !== 'act' && !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
         .map(k => card[k]())
         .join('');
-  return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${dhBrief()}${dhHealthCard(cs)}
+  return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
+    cs.length
+      ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
+      : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
+  }
   <div class="dash dh"><div class="stack">${col(0)}</div><div class="stack">${col(1)}</div></div>`;
 }
 
-/* ---------- 10. the same dashboard as the phone's home, above the list of clients ---------- */
+/* ---------- 10. Command on a phone: the day's numbers, who needs you, activity ----------
+   The list of clients is the Clients tab and every other page is under More (cmClientsPhone, cmMore). */
 function dhPhone() {
-  const shown = dhShown(),
-    cs = shown.filter(c => !coArchived(c)),
-    arch = shown.filter(coArchived),
-    mine = cs.filter(c => c.kind !== 'me'),
+  const mine = dhClients(),
     rows = groupQueue(coQueue()),
     lay = dhLay(),
     card = dhCards(rows, mine, true),
+    infos = cmInfos(),
+    day = cmDayOf(infos),
     put = ks =>
       lay.o
         .filter(k => ks.includes(k) && !lay.off.includes(k))
         .map(k => card[k]())
-        .join(''),
-    crow = ({ c, al }) => {
-      const a = adher(c.st);
-      return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
-    },
-    tile = (act, icon, label, data = '') =>
-      `<button class="dh-sc" data-act="${act}" ${data}>${ic(icon)}<span>${label}</span></button>`,
-    on = coachingOn();
-  return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${dhBrief()}${dhHealthCard(mine)}${put(['todo', 'wins', 'today'])}
-  <div class="between" id="dhList"><h2 class="sec-h">Clients</h2><span class="muted small">${mine.length}</span></div>
-  ${cs.length ? `<section class="card" style="padding:4px 14px">${cs.map(c => crow({ c, al: alertsFor(c.st) })).join('')}</section>` : ''}
-  ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => crow({ c, al: [] })).join('')}</section>` : ''}
-  ${put(['biz'])}
-  <div class="grp">Shortcuts</div>
-  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'Day by day', 'data-tour="nav.coHeat"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.groups"') + tile('tab', 'flag', 'Journeys', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('tab', 'flag', 'Business', 'data-tab="biz" data-tour="nav.biz"')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
-  ${shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
-  <p class="tiny muted">${on ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
+        .join('');
+  return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${
+    mine.length
+      ? cmNumsPhone(infos, day)
+      : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
+  }${put(['todo'])}${mine.length ? cmBriefCard(infos, day) : ''}${put(['act', 'wins', 'today', 'biz'])}`;
 }

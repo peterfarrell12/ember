@@ -937,7 +937,7 @@ const CK_DO = [
   ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
-  ['csShow', 'Show Get set up on your dashboard', 'check'],
+  ['csShow', 'Show Get set up on Coach Command', 'check'],
 ];
 function ckFind(q) {
   if (!isCoach()) return ckFindMe(q);
@@ -969,10 +969,19 @@ function ckFind(q) {
     for (const [tab, l, icon] of CK_GO)
       if (
         !(tab === 'feed' && guided()) &&
-        (!s || l.toLowerCase().includes(s)) &&
+        (!s ||
+          l.toLowerCase().includes(s) ||
+          (guided() && tab === 'home' && 'coach command'.includes(s)) ||
+          (guided() && tab === 'journeys' && 'challenges'.includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
       )
-        out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
+        out.push({
+          icon,
+          t: guided() ? (tab === 'home' ? 'Coach Command' : tab === 'journeys' ? 'Challenges' : l) : l,
+          s: 'Go to',
+          act: 'tab',
+          d: { tab },
+        });
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
@@ -1067,7 +1076,7 @@ A.ckKeys = () =>
   openSheet(
     `${sh('Keyboard shortcuts')}<div class="sheet-b"><table class="mini keys">${[
       ['Ctrl K, or /', 'Search and commands'],
-      ['G then D', 'Dashboard'],
+      ['G then D', 'Coach Command'],
       ['G then C', 'Clients'],
       ['G then I', 'Check-ins'],
       ['G then M', 'Messages'],

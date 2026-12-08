@@ -43,6 +43,7 @@ export const MODULES = [
   'libask.js',
   'usage.js',
   'bell.js',
+  'command.js',
   'migrate.js',
   'habits.js',
   'habittalk.js',

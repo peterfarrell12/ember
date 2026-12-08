@@ -205,7 +205,7 @@ function placesIn(text) {
   return [...new Set(out)];
 }
 const PLACES = {
-  coach: ['coSidebar', 'sbFrame', 'coTabs', 'dhPhone', 'modeSideHtml'].flatMap(f => placesIn(fnBody(f))),
+  coach: ['coSidebar', 'sbFrame', 'coTabs', 'cmMore', 'modeSideHtml'].flatMap(f => placesIn(fnBody(f))),
   me: ['meSidebar', 'sbFrame', 'meTabs'].flatMap(f => placesIn(fnBody(f))),
 };
 

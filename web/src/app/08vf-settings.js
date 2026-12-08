@@ -377,9 +377,9 @@ function coSetNew() {
         : '',
       csSetupLeft()
         ? stRowHtml(
-            'Get set up on your dashboard',
+            'Get set up on Coach Command',
             'Your first things to do, until each is done',
-            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on your dashboard'),
+            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on Coach Command'),
             'stSetup',
           )
         : '',

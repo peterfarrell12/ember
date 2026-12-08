@@ -117,7 +117,11 @@ function lbRail(cur) {
       head = x.g !== g ? `<div class="lbx-g">${(g = x.g)}</div>` : '';
     return `${head}<button class="lbx-s" data-act="lbShelf" data-s="${x.s}" ${cur === x.s ? 'aria-current="page"' : ''}><span>${x.l}</span><span class="lbx-n tn">${x.out ? (n || '') + ic('chev-r') : n}</span></button>`;
   };
-  return `<nav class="lbx-rail" aria-label="Library shelves" id="lbRail" data-tour="lib.shelves"><button class="lbx-s" data-act="lbShelf" data-s="" ${cur ? '' : 'aria-current="page"'}><span>Everything</span><span class="lbx-n tn">${lbMine().length || ''}</span></button>${lbShelves().map(row).join('')}</nav>`;
+  // with an account the side bar opens the Library by area (Programmes, Nutrition, Vault): a shelf shows its own
+  // area's shelves beside it, and Everything shows them all
+  const area = guided() && cur ? (LB_SHELVES.find(x => x.s === cur) || {}).g : '',
+    shelves = lbShelves().filter(x => !area || x.g === area);
+  return `<nav class="lbx-rail" aria-label="Library shelves" id="lbRail" data-tour="lib.shelves"><button class="lbx-s" data-act="lbShelf" data-s="" ${cur ? '' : 'aria-current="page"'}><span>Everything</span><span class="lbx-n tn">${lbMine().length || ''}</span></button>${shelves.map(row).join('')}</nav>`;
 }
 /* a list has the shelves beside it; a page of one thing, or a builder, has the whole width */
 function lbWant() {

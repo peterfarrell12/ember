@@ -490,6 +490,8 @@ function msegSlide() {
     s.style.setProperty('--gone', -Math.round(gone) + 'ms');
   }
 }
+/* the coach's first screen: Coach Command with an account or on a computer, the list of clients in the device-only mode */
+const coHomeTab = () => (coDesk() || guided() ? 'home' : 'clients');
 const modeSideHtml = () =>
   amCoach()
     ? `<button class="sb-mode" data-act="modeToggle" data-tour="nav.mode" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
@@ -509,9 +511,7 @@ A.modeToggle = () => {
   if (P.mode === 'coach' && needSeed()) seedSamples();
   saveProfile();
   closeAll();
-  S.tab =
-    (keep && MODE_WAS[P.mode === 'coach' ? 'coach' : 'me']) ||
-    (P.mode === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today');
+  S.tab = (keep && MODE_WAS[P.mode === 'coach' ? 'coach' : 'me']) || (P.mode === 'coach' ? coHomeTab() : 'today');
   render();
   $('#main').scrollTop = 0;
   if (!(P.mode === 'coach' && csWillOpen())) toast(P.mode === 'coach' ? 'Coach view' : 'Your view');
@@ -593,6 +593,16 @@ function renderChrome() {
   cgBrandTag();
   if (sw && co) $('#brandTag').classList.add('hide'); // the switch already says Coach
   bellChip();
+  // with an account, a coach's workspace on a computer has the search and Add client across the top (08p-codesk.js)
+  for (const [id, html] of [
+    ['#coTop', coTopFind],
+    ['#coTopR', coTopRight],
+  ]) {
+    const el = $(id),
+      on = wide && guided();
+    el.classList.toggle('hide', !on);
+    el.innerHTML = on ? html() : '';
+  }
   const tab = (t, i, l) =>
     `<button class="tab" data-act="tab" data-tab="${t}" data-tour="nav.${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
   $('nav.tabs').innerHTML = wide
@@ -669,18 +679,29 @@ function youMenuClose() {
 /* the phone's tab bars. Each entry is either lit by a step of the guided tour or listed in TOUR_LEFT_OUT
    (tours.js) with the reason, and web/test/tours.test.mjs reads these two functions to check it */
 /** @param {(t: string, i: string, l: string) => string} tab */
+/* The coach's bar on a phone. With an account it is Command, Clients, Add, Messages and More (Cillian's, 8 December
+   2026): Command is the day (dhPhone), Clients the list (cmClientsPhone), and More every other page (cmMore), with
+   the Coach and Me switch in the header. The device-only tests keep the prototype's bar. */
 function coTabs(tab) {
+  if (guided())
+    return (
+      `<button class="tab" data-act="tab" data-tab="home" data-tour="nav.home" ${!['clients', 'msgs', 'more'].includes(S.tab) && !coMoreTab() ? 'aria-current="page"' : ''}>${ic('target')}Command</button>` +
+      tab('clients', 'users', 'Clients') +
+      `<button class="fab" data-act="coAdd" data-tour="nav.coAdd" aria-label="Add a client">${ic('plus')}</button>` +
+      `<button class="tab" data-act="tab" data-tab="msgs" data-tour="nav.msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>` +
+      `<button class="tab" data-act="tab" data-tab="more" data-tour="nav.more" ${S.tab === 'more' || coMoreTab() ? 'aria-current="page"' : ''}>${ic('more')}More</button>`
+    );
   return (
-    (guided() ? tab('clients', 'home', 'Home') : tab('clients', 'users', 'Clients')) +
+    tab('clients', 'users', 'Clients') +
     `<button class="tab" data-act="tab" data-tab="library" data-tour="nav.library" ${lbIsTab(S.tab) ? 'aria-current="page"' : ''}>${ic('book')}Library</button>` +
     `<button class="fab" data-act="coAdd" data-tour="nav.coAdd" aria-label="Add a client">${ic('plus')}</button>` +
-    // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
-    (guided()
-      ? `<button class="tab" data-act="tab" data-tab="msgs" data-tour="nav.msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>`
-      : tab('feed', 'pulse', 'Feed')) +
+    tab('feed', 'pulse', 'Feed') +
     `<button class="tab" data-act="modeToggle" data-tour="nav.mode">${ic('swap')}My view</button>`
   );
 }
+/* a page that is reached from More on a phone: More is the tab that is lit while it is open */
+const coMoreTab = () =>
+  lbIsTab(S.tab) || ['inbox', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
 /** @param {(t: string, i: string, l: string) => string} tab */
 function meTabs(tab) {
   return (
@@ -716,9 +737,15 @@ function viewCoach() {
                     ? fmPage()
                     : S.tab === 'biz'
                       ? bzPage()
-                      : guided()
-                        ? dhPhone()
-                        : coClients();
+                      : !guided()
+                        ? coClients()
+                        : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
+                          ? coInboxQueue()
+                          : S.tab === 'clients'
+                            ? cmClientsPhone()
+                            : S.tab === 'more'
+                              ? cmMore()
+                              : dhPhone();
 }
 
 /* ---------- clients ---------- */
