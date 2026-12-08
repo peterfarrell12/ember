@@ -245,9 +245,11 @@ function render() {
                     ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
                     : S.tab === 'quests'
                       ? questsHead() + viewQuests()
-                      : S.tab === 'settings' && guided()
-                        ? viewMySettings()
-                        : viewMore()) +
+                      : S.tab === 'devices' && navNew()
+                        ? viewDevices()
+                        : S.tab === 'settings' && guided()
+                          ? viewMySettings()
+                          : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

@@ -63,6 +63,8 @@ import * as m60 from './push.js';
 import * as m61 from './brief.js';
 import * as m62 from './formlink.js';
 import * as m63 from './links.js';
+import * as m64 from './devices.js';
+import * as m65 from './foodhealth.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -802,4 +804,22 @@ declare global {
   const targetId: typeof m63.targetId;
   const targetsNow: typeof m63.targetsNow;
   const targetsMerge: typeof m63.targetsMerge;
+  const FOOD_OWN: typeof m64.FOOD_OWN;
+  const WATCHES: typeof m64.WATCHES;
+  const TRACKERS: typeof m64.TRACKERS;
+  const NEEDS: typeof m64.NEEDS;
+  const WEARS: typeof m64.WEARS;
+  const wearsFor: typeof m64.wearsFor;
+  const wearOk: typeof m64.wearOk;
+  const needsOf: typeof m64.needsOf;
+  const trackerName: typeof m64.trackerName;
+  const foodItems: typeof m64.foodItems;
+  const foodRowName: typeof m64.foodRowName;
+  const foodMissing: typeof m64.foodMissing;
+  const foodMerge: typeof m64.foodMerge;
+  const foodKcalFrom: typeof m64.foodKcalFrom;
+  const foodHealthHere: typeof m65.foodHealthHere;
+  const foodHealthKinds: typeof m65.foodHealthKinds;
+  const foodHealthAsk: typeof m65.foodHealthAsk;
+  const foodHealthRead: typeof m65.foodHealthRead;
 }

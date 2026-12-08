@@ -328,6 +328,7 @@ function nuSources(c, D) {
       ['Recalled', ['AK']],
       ['Found on the web', ['WB']],
       ['Brought in from another app', ['IM']],
+      ['Logged in another app', ['HF']],
     ],
     total = es.reduce((n, e) => n + (e.k || 0), 0) || 1,
     rows = groups.map(([l, codes]) => [l, es.filter(e => codes.includes(e.src)).reduce((n, e) => n + (e.k || 0), 0)]),

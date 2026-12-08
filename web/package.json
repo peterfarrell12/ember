@@ -48,6 +48,7 @@
     "native:assets": "capacitor-assets generate --ios --android --iconBackgroundColor \"#0f3d2e\" --iconBackgroundColorDark \"#0f3d2e\" --splashBackgroundColor \"#0f3d2e\" --splashBackgroundColorDark \"#0f3d2e\"",
     "native:sync": "vite build && cap sync",
     "test:schedule": "vite build --logLevel error && node test/browser/schedule.e2e.mjs",
+    "test:devices": "vite build --logLevel error && node test/browser/devices.e2e.mjs",
     "test:targets": "vite build --logLevel error && node test/browser/targets.e2e.mjs",
     "qa": "node test/qa/run.mjs",
     "qa:full": "node test/qa/run.mjs --full",

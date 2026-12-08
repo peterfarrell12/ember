@@ -58,6 +58,8 @@
     <!-- Health Connect (the health plugin's Android half). Ember reads steps, distance and active energy,
          workouts and the heart rate across them, sleep, weight, resting heart rate and heart-rate variability,
          and, only if the person switches saving on, saves calories (nutrition), water (hydration) and weight.
+         Only if the person switches "Food from another app" on, it also reads nutrition (READ_NUTRITION):
+         the calories and protein another app saved, shown in their diary as that app saved them.
          The plugin declares every kind it can handle; Google approves only what an app uses, so all the rest
          are taken out here. A new kind read or saved needs its line back, and Google's Health apps declaration
          in the Play Console updated to match. -->
@@ -95,7 +97,6 @@
     <uses-permission android:name="android.permission.health.READ_MINDFULNESS" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_HYDRATION" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_NUTRITION" tools:node="remove" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13 and later ask before an app may show notifications (push and reminders) -->

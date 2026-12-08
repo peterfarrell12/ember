@@ -11,6 +11,7 @@
 		11B58F2113AE6B10F05E031D /* EmberWidgetsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4B468A98EAA55D9455CB7F /* EmberWidgetsPlugin.swift */; };
 		7A1D0E0B2F1C000100D0E0A1 /* EmberDepthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1D0E0A2F1C000100D0E0A1 /* EmberDepthPlugin.swift */; };
 		7C9C1E0B2F1D000100C1C1E1 /* EmberCyclePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C9C1E0A2F1D000100C1C1E1 /* EmberCyclePlugin.swift */; };
+		7F00D10B2F2E000100F00D01 /* EmberFoodPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F00D10A2F2E000100F00D01 /* EmberFoodPlugin.swift */; };
 		15D7C0954E13492EDE4A06AE /* WorkoutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F8411401B5488623D9DC08 /* WorkoutLiveActivity.swift */; };
 		1A53B24DE258B28AE5BD2132 /* Provider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68CEE33C8F60AE335A17D7FB /* Provider.swift */; };
 		25E73F321DBFFEAA3526346D /* GetRecipe.js in Resources */ = {isa = PBXBuildFile; fileRef = 2C4CD8625F7612AD910AE5B2 /* GetRecipe.js */; };
@@ -96,6 +97,7 @@
 		4F4B468A98EAA55D9455CB7F /* EmberWidgetsPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberWidgetsPlugin.swift; sourceTree = "<group>"; };
 		7A1D0E0A2F1C000100D0E0A1 /* EmberDepthPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberDepthPlugin.swift; sourceTree = "<group>"; };
 		7C9C1E0A2F1D000100C1C1E1 /* EmberCyclePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberCyclePlugin.swift; sourceTree = "<group>"; };
+		7F00D10A2F2E000100F00D01 /* EmberFoodPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberFoodPlugin.swift; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -240,6 +242,7 @@
 				4F4B468A98EAA55D9455CB7F /* EmberWidgetsPlugin.swift */,
 				7A1D0E0A2F1C000100D0E0A1 /* EmberDepthPlugin.swift */,
 				7C9C1E0A2F1D000100C1C1E1 /* EmberCyclePlugin.swift */,
+				7F00D10A2F2E000100F00D01 /* EmberFoodPlugin.swift */,
 				E1B0A0062F2A000100E1B0A1 /* EmberShortcuts.swift */,
 				42095FB44C509FB83B9F3085 /* MainViewController.swift */,
 				4CD2E20ABF43377652D6540E /* EmberSharePlugin.swift */,
@@ -410,6 +413,7 @@
 				11B58F2113AE6B10F05E031D /* EmberWidgetsPlugin.swift in Sources */,
 				7A1D0E0B2F1C000100D0E0A1 /* EmberDepthPlugin.swift in Sources */,
 				7C9C1E0B2F1D000100C1C1E1 /* EmberCyclePlugin.swift in Sources */,
+				7F00D10B2F2E000100F00D01 /* EmberFoodPlugin.swift in Sources */,
 				47E648877E6811ED832DEC2E /* MainViewController.swift in Sources */,
 				F82B732DB33375561A6DA0E2 /* EmberSnapshot.swift in Sources */,
 				E1B0A0032F2A000100E1B0A1 /* EmberIntents.swift in Sources */,

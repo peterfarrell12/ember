@@ -26,7 +26,7 @@ const guided = () => Store.durable || !!LS.get('ember:guided');
 const SET_AT = {
   data: ['Your data', 'Privacy and data'],
   acct: ['Your data', 'Account'],
-  conn: ['Connections', 'Connections'],
+  conn: ['Connections', 'Apps and devices'],
   coach: ['Your coach', 'Your coach'],
   rem: ['Reminders', 'Reminders'],
 };
@@ -314,10 +314,28 @@ A.obRemNo = () => {
    Saving back to Apple Health is a tick the person makes themselves. Answering either way, or going to look
    at the other connections, is the end of the offer: the card on Today (05g-health.js) is not shown as well. */
 function obHealth() {
+  if (guided()) return obDevices();
   openSheet(
     `${sh('Fill in your day from ' + hkName())}<div class="sheet-b stack"><p>Steps, workouts, weigh-ins and sleep from your phone, watch or ring come into Ember without typing. ${hkAndroid() ? 'A Garmin, WHOOP, Samsung, Pixel Watch or Oura that writes to Health Connect comes in the same way.' : 'A Garmin, WHOOP or Oura that writes to Apple Health comes in the same way.'}</p>
     <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to ${hkName()}: calories, water and weigh-ins</span></button>
     <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under ${setAt('conn')}.</p>
+    <button class="link" data-act="obHkMore" style="align-self:flex-start">Other devices and apps</button><div id="obHkOut"></div></div>
+    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect ${hkName()}</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
+  );
+}
+/* With an account the same offer asks first what the person wears (Cillian's brief, December 2026: devices
+   are part of the first login), and says what that watch needs in its own app before the phone's health
+   store can bring it in (05l-devices.js, devices.js). It is still one connection, the health store's, made
+   without leaving the app; WHOOP and Strava are pointed to and connected later, from Apps and devices. */
+function obDevices() {
+  const plat = hkAndroid() ? 'android' : 'ios';
+  openSheet(
+    `${sh('Connect your devices')}<div class="sheet-b stack"><p>Connect once, and your steps, sleep, workouts and heart rate come into Ember on their own. What do you wear?</p>
+    <div class="ob-wear" id="obWear">${wearsFor(plat)
+      .map(w => `<button class="dvc" data-act="obWear" data-id="${w.id}" aria-pressed="false">${esc(w.n)}</button>`)
+      .join('')}</div><div id="obWearOut"></div>
+    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to ${hkName()}: calories, water and weigh-ins</span></button>
+    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under More, Apps and devices.</p>
     <button class="link" data-act="obHkMore" style="align-self:flex-start">Other devices and apps</button><div id="obHkOut"></div></div>
     <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect ${hkName()}</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
   );

@@ -540,9 +540,17 @@ export const ME_SCREENS = [
   {
     id: 'connections',
     area: 'You and Settings',
-    name: 'Connections',
+    name: 'Apps and devices',
     go: then(setting('conn'), pg => act(pg, 'openConnections')),
-    files: ['05-plus.js', '05g-health.js', '05h-whoop.js', '05i-strava.js'],
+    files: [
+      '05-plus.js',
+      '05g-health.js',
+      '05h-whoop.js',
+      '05i-strava.js',
+      '05l-devices.js',
+      'devices.js',
+      'devices.css',
+    ],
   },
   {
     id: 'cycle.on',
