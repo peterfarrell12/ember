@@ -752,7 +752,7 @@ A.cgPause = cgSet('pause', 'Paused. Your coach sees nothing until you resume.');
 A.cgResume = cgSet('resume', 'Sharing again.');
 A.cgEnd = () =>
   openSheet(
-    `${sh('Stop working with this coach?')}<div class="sheet-b"><p>${esc(CG.coach ? CG.coach.coach_name : 'Your coach')} will stop seeing anything of yours at once, and can no longer set your programme or targets. What they have already set stays in your app.${payMine().some(r => CG.coach && r.link_id === CG.coach.id && stillPaying(r)) ? ' Any payments you make them through Ember stop too: no more are taken.' : ''}</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="cgEndGo">Stop</button></div>`,
+    `${sh('Stop working with this coach?')}<div class="sheet-b"><p>${esc(CG.coach ? CG.coach.coach_name : 'Your coach')} will stop seeing anything of yours at once, and can no longer set your programme or targets. A programme, a rehab plan or targets you accepted stay in your app. Their habits, forms, meal plan and what they sent you go with them.${payMine().some(r => CG.coach && r.link_id === CG.coach.id && stillPaying(r)) ? ' Any payments you make them through Ember stop too: no more are taken.' : ''}</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="cgEndGo">Stop</button></div>`,
   );
 A.cgEndGo = cgSet('end', 'You are no longer linked with that coach.');
 /* the copy itself, in words, so a client can check it */
