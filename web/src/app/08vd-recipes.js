@@ -46,6 +46,10 @@ const KT_TAGS = [
   'Lower calorie',
   'No cooking',
   'Family',
+  // the cookbook's diets and cuisines (cookbook.js), so a client can filter a coach's recipes by them
+  'Keto',
+  'Low carb',
+  ...COOK_CUISINES,
 ];
 const KT_ICON = { recipe: 'fork', book: 'book', menu: 'cal', file: 'upload' };
 const KT_FILE_TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };

@@ -259,7 +259,7 @@ function meSidebar() {
     `<button class="btn ember sb-main sb-log" data-act="quickAdd" data-tour="today.add">${ic('plus')} Add</button>`,
     `<div class="sb-g">Your day</div>
     ${item('today', 'home', 'Overview')}
-    ${item('nutrition', 'fork', 'Nutrition')}
+    ${item('nutrition', 'fork', 'Nutrition', ['nutrition', 'cookbook', 'shop'].includes(S.tab))}
     ${item('train', 'dumbbell', 'Fitness')}
     <button class="sb-i" data-act="tab" data-tab="hub" data-tour="nav.hub" ${S.tab === 'hub' ? 'aria-current="page"' : ''}>${ic('grid')}<span>Hub</span>${hubCount() ? `<b class="sb-n hot">${hubCount()}</b>` : ''}</button>
     <div class="sb-g">Your progress</div>

@@ -664,7 +664,7 @@ function renderMealPlan() {
       )
       .join('')}</div>
     <button class="btn ghost" data-act="mealPlanShop">${ic('book')} ${MPV.shop ? 'Hide the shopping list' : 'Shopping list for the week'}</button>
-    ${MPV.shop ? `<div class="card stack"><ul class="mp-shop">${(mp.shop || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" data-act="mealPlanCopy" style="align-self:flex-start">${ic('copy')} Copy the list</button></div>` : ''}
+    ${MPV.shop ? `<div class="card stack"><ul class="mp-shop">${(mp.shop || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="row" style="gap:8px;flex-wrap:wrap">${guided() ? `<button class="btn sm" data-act="shopFromMyPlan" style="width:auto">${ic('plus')} Add to my shopping list</button>` : ''}<button class="btn sm ${guided() ? 'ghost' : ''}" data-act="mealPlanCopy" style="width:auto">${ic('copy')} Copy the list</button></div></div>` : ''}
     <p class="tiny muted">A suggestion to cook from, not a prescription. Every figure here is an estimate.</p>`;
   SEG.mpDay = v => {
     MPV.day = +v;

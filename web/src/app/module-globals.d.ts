@@ -63,6 +63,7 @@ import * as m60 from './push.js';
 import * as m61 from './brief.js';
 import * as m62 from './formlink.js';
 import * as m63 from './links.js';
+import * as m64 from './cookbook.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -802,4 +803,21 @@ declare global {
   const targetId: typeof m63.targetId;
   const targetsNow: typeof m63.targetsNow;
   const targetsMerge: typeof m63.targetsMerge;
+  const COOK_MEALS: typeof m64.COOK_MEALS;
+  const COOK_DIETS: typeof m64.COOK_DIETS;
+  const COOK_CUISINES: typeof m64.COOK_CUISINES;
+  const COOK_FACTS: typeof m64.COOK_FACTS;
+  const COOK_WITH: typeof m64.COOK_WITH;
+  const servingFacts: typeof m64.servingFacts;
+  const recipeMeals: typeof m64.recipeMeals;
+  const madeWith: typeof m64.madeWith;
+  const cookFilters: typeof m64.cookFilters;
+  const cookMatch: typeof m64.cookMatch;
+  const AISLES: typeof m64.AISLES;
+  const aisleOf: typeof m64.aisleOf;
+  const shopKey: typeof m64.shopKey;
+  const SHOP_MAX: typeof m64.SHOP_MAX;
+  const shopMerge: typeof m64.shopMerge;
+  const shopAmount: typeof m64.shopAmount;
+  const shopText: typeof m64.shopText;
 }

@@ -241,13 +241,17 @@ function render() {
                   : viewTrain()
                 : S.tab === 'nutrition' && navNew()
                   ? viewNutrition()
-                  : S.tab === 'progress'
-                    ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
-                    : S.tab === 'quests'
-                      ? questsHead() + viewQuests()
-                      : S.tab === 'settings' && guided()
-                        ? viewMySettings()
-                        : viewMore()) +
+                  : S.tab === 'cookbook' && navNew()
+                    ? viewCookbook()
+                    : S.tab === 'shop' && navNew()
+                      ? viewShop()
+                      : S.tab === 'progress'
+                        ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                        : S.tab === 'quests'
+                          ? questsHead() + viewQuests()
+                          : S.tab === 'settings' && guided()
+                            ? viewMySettings()
+                            : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {
