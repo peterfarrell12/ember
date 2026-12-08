@@ -240,8 +240,10 @@ export default [
         area: 'Messages',
       });
       // and the coach's comment on the meal shows under it for the client
-      if (await a.locator('#ccBody [data-act="cmtOn"][data-k="meal"]').count()) {
-        await a.click('#ccBody [data-act="cmtOn"][data-k="meal"] >> nth=0');
+      // by the food's name: after about 5 pm the wrap is filed under Dinner, below what an earlier flow logged there
+      const onWrap = '#ccBody [data-act="cmtOn"][data-k="meal"][data-n="Chicken wrap from the deli"]';
+      if (await a.locator(onWrap).count()) {
+        await a.click(onWrap + ' >> nth=0');
         await a.waitForSelector('#cmtT');
         await a.fill('#cmtT', 'Fair guess. Ask for no mayo next time.');
         await a.click('#cmtGo');
