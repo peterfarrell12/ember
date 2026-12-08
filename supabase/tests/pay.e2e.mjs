@@ -485,7 +485,7 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Add a client[\s\S]*Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Business[\s\S]*Reach your clients[\s\S]*Broadcasts[\s\S]*Settings/i,
+      /Coach Command[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Programmes[\s\S]*Forms[\s\S]*Broadcasts[\s\S]*Business[\s\S]*Settings/i,
     );
     // Payments is a row in Settings, Plan and payments, and a Home shortcut on a phone: not in the side bar
     assert.equal(await a.locator('nav.tabs [data-act="payHome"]').count(), 0);
@@ -493,7 +493,7 @@ try {
     assert.equal(await a.locator('nav.tabs .sb-i[data-tab="feed"]').count(), 0);
     assert.equal(await a.locator("#chipBell:not(.hide)").count(), 1);
     await a.click('nav.tabs .sb-i[data-tab="home"]');
-    assert.match(await text(a, "#main"), /Your clients[\s\S]*To do[\s\S]*Today[\s\S]*Your business[\s\S]*Paying by subscription[\s\S]*Recent activity/i);
+    assert.match(await text(a, "#main"), /Recent activity[\s\S]*To do[\s\S]*Today[\s\S]*Your business[\s\S]*Paying by subscription/i);
     await shot(a, "desk-home", true);
     await a.click('nav.tabs .sb-i[data-tab="clients"]');
     await a.waitForSelector("table.ctab");

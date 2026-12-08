@@ -592,7 +592,7 @@ try {
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
-        /To do[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
+        /Needs you[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
       );
       await shot(a, "coach-clients-inbox", true);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
@@ -1173,7 +1173,7 @@ try {
       await a.waitForSelector('[data-act="cgAppYes"]', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
-        /To do[\s\S]*Cee \| Applied from your page · I play hurling \| Decline \| Accept/,
+        /Needs you[\s\S]*Cee \| Applied from your page · I play hurling \| Decline \| Accept/,
       );
       await a.click('[data-act="cgAppYes"]');
       await until("the application to be accepted", async () => {
@@ -1735,7 +1735,7 @@ try {
       // the coach: the consultation is in the inbox to answer; the self check-in is not something to answer
       await a.reload();
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
-      assert.match(await text(a, "#main"), /To do[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
+      assert.match(await text(a, "#main"), /Needs you[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
       assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       const cons = await ckrRead(a);
@@ -2345,6 +2345,7 @@ try {
     async () => {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coRules"]');
       assert.match(await text(a, "#rulesBody"), /Your rules run on Ember every fifteen minutes[\s\S]*Pause every rule[\s\S]*Add a rule[\s\S]*Ready-made sets[\s\S]*First fortnight[\s\S]*Weekly rhythm/i);
       await a.click('#rulesBody [data-act="auEdit"]:has-text("Add a rule")');
@@ -2384,6 +2385,7 @@ try {
       await a.waitForTimeout(1500);
       assert.equal(await a.locator('#coQueue .dh-row:has-text("Dee") [data-act="runSend"]').count(), 0);
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 1);
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coRules"]');
       await a.waitForFunction(() => /What your rules did/i.test(document.querySelector("#rulesBody")?.innerText || ""), null, { timeout: 15000 });
       assert.match(await text(a, "#rulesBody"), /What your rules did \| A new client: Dee \| Today · Sent, by you/i);
@@ -2402,6 +2404,7 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
       // a lead, with a day to get back to them: it is the coach's own list, and it lands in the queue on the day
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-tab="biz"]');
       await a.click('#main [data-act="leadEdit"]');
       await a.fill("#ldN", "Fiona Kelly");
@@ -2495,6 +2498,7 @@ try {
       if (await a.locator('#dhAhead[aria-expanded="false"]').count()) await a.click("#dhAhead");
       assert.match(await text(a, "#coAgenda"), /Today[\s\S]*Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
       // the coach's own work, as files
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
       assert.equal(file.suggestedFilename(), "ember-clients.csv");
@@ -2513,6 +2517,7 @@ try {
       const slots = async () => (await admin.from("coach_slots").select("id, link_id, mins, label").order("starts_at")).data;
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coSlots"]');
       await a.waitForSelector("#slBody #slD");
       await a.fill("#slD", new Date(Date.now() + 2 * 864e5).toLocaleDateString("en-CA"));
@@ -2539,6 +2544,7 @@ try {
       );
       // the coach sees who booked, on their list and in the fortnight ahead
       await closeSheets(a);
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coSlots"]');
       await a.waitForSelector('#slList .pill.good:has-text("Dee")');
       // and can save the booked calls as a calendar file
@@ -2710,6 +2716,7 @@ try {
     async () => {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="tab"][data-tab="settings"]');
       // on a phone: the sections as a grouped list, each opened on its own with a way back
       await a.waitForSelector('[data-act="stGo"][data-sec="me"]');
