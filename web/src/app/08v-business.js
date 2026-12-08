@@ -275,7 +275,7 @@ A.payIncomeCsv = () => {
 /* ---------- everything a coach has made, to keep or to take elsewhere ---------- */
 A.coExport = () =>
   openSheet(
-    `${sh('Export your work')}<div class="sheet-b"><p class="small">Your client list, your programmes, your forms, your saved replies and your rules are yours. Save them whenever you like.</p><button class="btn ghost" data-act="coExportGo" data-what="clients">${ic('users')} Client list, as a spreadsheet</button><button class="btn ghost" data-act="coExportGo" data-what="work">${ic('book')} Programmes, forms, replies and rules</button><p class="tiny muted">The client list holds names, tags, goals and your own notes, with the figures each client shares with you as they stand today. Treat the file as you would any record about a person's health. What a client logs in their own diary is theirs: they can export it themselves under You.</p></div>`,
+    `${sh('Export your work')}<div class="sheet-b"><p class="small">Your client list, your programmes, your forms, your saved replies and your rules are yours. Save them whenever you like.</p><button class="btn ghost" data-act="coExportGo" data-what="clients">${ic('users')} Client list, as a spreadsheet</button><button class="btn ghost" data-act="coExportGo" data-what="work">${ic('book')} Programmes, forms, replies and rules</button><p class="tiny muted">The client list holds names, tags, goals and your own notes, with the figures each client shares with you as they stand today. Treat the file as you would any record about a person's health. What a client logs in their own diary is theirs: they can export it themselves under Settings, Privacy and data.</p></div>`,
   );
 A.coExportGo = async ({ what }) => {
   if (what === 'clients') {

@@ -28,7 +28,9 @@ const hasCoach = () => coachingOn() && !!CG.coach;
 const CG_WHY = {
   not_found: 'That code is not right, or it has already been used. Ask your coach for a new one.',
   own_invite: 'That is your own invitation. Send it to your client.',
-  already_coached: 'You already have a coach on Ember. End that first, under You, Your coach.',
+  get already_coached() {
+    return 'You already have a coach on Ember. End that first, under ' + setAt('coach') + '.';
+  },
   too_many_clients: 'You have reached the most clients one coach can have for now.',
   plan_limit: 'Your plan is full. Invitations not yet accepted count too: cancel one, or move to a bigger plan.',
   coach_full: 'Your coach cannot take on another client just now. Ask them to check their Ember plan.',

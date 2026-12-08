@@ -243,7 +243,7 @@ function calPattern() {
           : ''
       }
       <button class="btn sm ghost" data-act="calExport" style="align-self:flex-start">${ic('cal')} Add to my ${meDesk() ? '' : "phone's "}calendar</button>
-      <p class="tiny muted">Ember does not send reminders yet. This puts the next four weeks, as planned today, into your own calendar, with an alert half an hour before anything that has a time. If the plan changes, add it again: the entries update rather than double up.</p></section>`;
+      <p class="tiny muted">${guided() ? '' : 'Ember does not send reminders yet. '}This puts the next four weeks, as planned today, into your own calendar, with an alert half an hour before anything that has a time. If the plan changes, add it again: the entries update rather than double up.</p></section>`;
 }
 let CAL = null;
 A.cal = ({ date } = {}) => {

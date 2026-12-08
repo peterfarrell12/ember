@@ -42,6 +42,31 @@ export const cleanCode = code => {
  * (a name and energy, protein, carbohydrate and fat per 100) or the figures cannot be right.
  * The same sanity rule the bundled lists were built with: calories must roughly agree with the macros.
  */
+/* A product's name as it should read in a diary. Open Food Facts names are typed by volunteers: many are in
+   capitals, repeat the brand that is shown beside them, or carry stray spaces. Only the lettering changes:
+   a name is never translated, shortened to nothing or guessed at. */
+export function tidyName(name, brand) {
+  let n = String(name || '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.])/g, '$1')
+    .replace(/[\s,.\-]+$/, '')
+    .trim();
+  const b = String(brand || '').trim();
+  // "Tesco Tesco Greek Style Yogurt", or the brand in front when it is shown beside the name anyway
+  if (b && n.length > b.length + 2 && n.toLowerCase().startsWith(b.toLowerCase() + ' ')) {
+    const rest = n.slice(b.length + 1).replace(/^[\s,\-:]+/, '');
+    if (rest.length >= 3) n = rest;
+  }
+  const letters = n.replace(/[^A-Za-z]/g, '');
+  // all capitals (or none) reads as shouting in a list: one capital at the start
+  if (letters.length >= 4 && (letters === letters.toUpperCase() || letters === letters.toLowerCase()))
+    n = n
+      .split(' ')
+      .map(w => (/\d/.test(w) ? w : w.toLowerCase())) // 7UP, 60G: left as typed
+      .join(' ');
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
 export function fromOpenFoodFacts(p) {
   if (!p || typeof p !== 'object') return null;
   const n = p.nutriments || {};
@@ -61,14 +86,15 @@ export function fromOpenFoodFacts(p) {
     return null;
   const serving = num(p.serving_quantity),
     pack = num(p.product_quantity);
+  const brand = String(p.brands || '')
+    .split(',')
+    .pop()
+    .trim()
+    .slice(0, 40);
   return {
     found: true,
-    name: name.slice(0, 80),
-    brand: String(p.brands || '')
-      .split(',')
-      .pop()
-      .trim()
-      .slice(0, 40),
+    name: tidyName(name, brand).slice(0, 80),
+    brand,
     kcal,
     p: pr,
     c,

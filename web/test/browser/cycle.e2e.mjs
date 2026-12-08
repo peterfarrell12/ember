@@ -135,7 +135,7 @@ try {
     assert.match(s, /Regular \| Irregular \| On hormonal contraception \| No periods at the moment/);
     assert.match(s, /Your cycle is health information\. By switching this on you agree/);
     assert.match(s, /not sent to Ember AI, and a coach sees none of it unless you later choose to share it/);
-    assert.equal(await pg.getAttribute('#cyKind [data-val="reg"]', 'aria-pressed'), 'true');
+    assert.equal(await pg.locator('#cyKind [aria-pressed="true"]').count(), 0, 'nothing is chosen for her');
     await shot(pg, '02-set-up');
     await pg.click('.sheet-f [data-act="close"]');
     assert.equal(await pg.getAttribute('#stCycle [role="switch"]', 'aria-checked'), 'false');
@@ -149,6 +149,9 @@ try {
     await pg.click('#cyGo');
     await pg.waitForSelector('.toast:has-text("between 21 and 45 days")');
     await pg.fill('#cyL', '');
+    await pg.click('#cyGo');
+    await pg.waitForSelector('.toast:has-text("Choose which fits you best")');
+    await pg.click('#cyKind [data-val="reg"]');
     await pg.click('#cyGo');
     await pg.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
     assert.match(await text(pg, '#main'), /Your cycle \| What Ember works from \| Regular/);
@@ -388,6 +391,7 @@ try {
       await settings(p);
       await p.click('#stCycle [role="switch"]');
       await p.fill('#cyS', D(-19));
+      await p.click('#cyKind [data-val="reg"]');
       await shot(p, '13-set-up-' + width);
       await p.click('#cyGo');
       await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
@@ -427,6 +431,7 @@ try {
     await settings(p);
     await p.click('#stCycle [role="switch"]');
     await p.fill('#cyS', D(-100));
+    await p.click('#cyKind [data-val="reg"]');
     await p.click('#cyGo');
     await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
     await p.click('.tabs [data-tab="progress"]');
@@ -455,6 +460,7 @@ try {
       await settings(p);
       await p.click('#stCycle [role="switch"]');
       await p.fill('#cyS', D(-12));
+      await p.click('#cyKind [data-val="reg"]');
       await p.click('#cyGo');
       await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
       assert.equal(await p.locator('#stCycleHk').count(), 0, 'not offered where there is no Apple Health');
@@ -516,6 +522,7 @@ try {
     await settings(p);
     await p.click('#stCycle [role="switch"]');
     await p.fill('#cyS', D(-10));
+    await p.click('#cyKind [data-val="reg"]');
     await p.click('#cyGo');
     await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
     await p.click('[data-act="cyEdit"]');

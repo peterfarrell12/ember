@@ -280,7 +280,7 @@ A.xRestore = async (_, el) => {
   const old = d.date < addDays(today(), -13);
   toast(
     !asked
-      ? 'Sync the app or device it came from, under You, Connections, and it will be back.'
+      ? 'Sync the app or device it came from, under ' + setAt('conn') + ', and it will be back.'
       : old
         ? 'Asked again. A workout from more than a fortnight ago may be too old for the device to send.'
         : 'Asked your devices again. What they hold for this day is back.',
@@ -597,14 +597,15 @@ function viewProgress() {
     .join('')}</div>
   ${v === 'cyc' && cyOn() ? viewCycle() : v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
-function viewWeight() {
+/* `days` is given by the Body view, whose one period at the top of the page sets the chart's too */
+function viewWeight(days) {
   const ts = trendSeries(),
     tk = today();
   const add = `<button class="btn sm ghost" data-act="addWeight">${ic('plus')} Weigh-in</button>`;
   if (!ts.length)
     return `<section class="card stack"><div class="between"><h2>Weight</h2>${add}</div><p class="empty">No weigh-ins yet. Add one, or bring your history in from Apple Health or a scale app export.</p><button class="link" data-act="openConnections" style="align-self:flex-start">Import my history</button></section>`;
   const last = ts[ts.length - 1],
-    rng = S.wr === undefined ? 90 : S.wr;
+    rng = days !== undefined ? days : S.wr === undefined ? 90 : S.wr;
   const from = rng ? addDays(tk, -rng) : ts[0].d;
   let pts = ts.filter(x => x.d >= from);
   if (pts.length < 2) pts = ts.slice(-Math.min(ts.length, 8));
@@ -679,14 +680,18 @@ function viewWeight() {
     td = `<p class="small muted">${m.odd ? 'The numbers from the last four weeks do not add up to a believable figure yet. Keep logging full days and it will settle.' : 'Ember measures what you really burn from your food log and your weight trend. To unlock it it needs ' + [m.need.days ? m.need.days + ' more logged day' + (m.need.days === 1 ? '' : 's') : '', m.need.weighs ? m.need.weighs + ' more weigh-in' + (m.need.weighs === 1 ? '' : 's') : '', !m.need.days && !m.need.weighs && m.need.span ? 'weigh-ins spread over ' + r0(m.need.span) + ' more days' : ''].filter(Boolean).join(' and ') + '.'}${m.device ? ' Your devices report about ' + fmt(m.device) + ' kcal a day.' : ''}</p>`;
   return `<section class="card stack"><div class="between"><div><div class="muted small" style="font-weight:600">Trend weight</div><div class="num" style="font-size:40px;line-height:1.05">${r1(last.t)} kg</div></div>${add}</div>
     <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">Scale ${last.kg} kg · ${niceDate(last.d)}</span>${ts.length > 1 ? `<span class="pill">${sg(r1(last.t - ts[0].t))} since ${niceDate(ts[0].d)}</span>` : ''}</div>
-    ${chart}<div class="seg">${[
-      [30, '1 month'],
-      [90, '3 months'],
-      [365, '1 year'],
-      [0, 'All'],
-    ]
-      .map(([n, l]) => `<button data-act="wRange" data-n="${n}" aria-pressed="${rng === n}">${l}</button>`)
-      .join('')}</div>
+    ${chart}${
+      days !== undefined
+        ? ''
+        : `<div class="seg">${[
+            [30, '1 month'],
+            [90, '3 months'],
+            [365, '1 year'],
+            [0, 'All'],
+          ]
+            .map(([n, l]) => `<button data-act="wRange" data-n="${n}" aria-pressed="${rng === n}">${l}</button>`)
+            .join('')}</div>`
+    }
     <p class="tiny muted">The line is your trend, smoothed so water and salt do not throw it. Dots are what the scale said.</p>${cyBandNote()}</section>
   ${goal}
   <div class="stat4"><div class="stat"><div class="num">${sg(c7)}</div><span>Last 7 days</span></div><div class="stat"><div class="num">${sg(c30)}</div><span>Last 30 days</span></div><div class="stat"><div class="num">${pace == null ? 'n/a' : (pace > 0 ? '+' : '') + r1(pace) + ' kg'}</div><span>Pace per week</span></div><div class="stat"><div class="num">${bmi}</div><span>BMI</span></div></div>

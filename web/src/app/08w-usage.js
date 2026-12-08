@@ -106,7 +106,7 @@ function usageAsk() {
     openSheet(
       `${sh('Help shape Ember')}<div class="sheet-b stack">
       <p>Ember is new, and we would like to see which parts of it people use. May we count how often you use each one? For example, that you logged food three times today or opened your weekly review.</p>
-      <p class="small muted">Only counts, never what you log: no foods, weights, messages or photos. The counts stay in Ember's own database in the EU and go to nobody else. You can switch this off at any time under You, Your data, which deletes them.</p>
+      <p class="small muted">Only counts, never what you log: no foods, weights, messages or photos. The counts stay in Ember's own database in the EU and go to nobody else. You can switch this off at any time under ${setAt('data')}, which deletes them.</p>
       <p class="tiny muted"><a class="link" href="./privacy.html" target="_blank" rel="noopener">Privacy notice</a></p></div>
       <div class="sheet-f stack"><button class="btn" data-act="useYes">Share counts</button><button class="btn ghost" data-act="useNo">No thanks</button></div>`,
     );

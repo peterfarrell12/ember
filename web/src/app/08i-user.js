@@ -360,7 +360,7 @@ function viewMore() {
               DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week',
             ),
           ]) +
-          grp('Settings', [
+          grp('Everything you set', [
             row('stOpen', 'sliders', 'Settings', 'Connections, reminders, appearance, privacy and your account'),
           ])
         : grp('App', [

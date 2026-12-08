@@ -440,7 +440,9 @@ A.csDraft = async () => {
     } catch (e) {
       idle();
       if (e && (e.code === 'ai_declined' || e.code === 'ai_off'))
-        return toast('No problem. Start from Ember’s starters, or switch Ember AI on under You.');
+        return toast(
+          'No problem. Start from Ember’s starters, or switch Ember AI on under Settings, Ember AI and automations.',
+        );
       return toast(aiError(e));
     }
   }

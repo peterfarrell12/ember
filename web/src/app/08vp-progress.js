@@ -684,5 +684,5 @@ function viewBody() {
     D = cvData(c),
     X = pgData(c, D),
     from = pgFrom(c);
-  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${viewWeight()}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
+  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${viewWeight(PG.p === '4' ? 28 : PG.p === '12' ? 84 : 0)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
 }

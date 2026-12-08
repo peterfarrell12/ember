@@ -1322,7 +1322,9 @@ const AI_MSG = {
     'You have used today’s free AI allowance (40 photo, voice and chat requests). It starts again at midnight. Searching, scanning and logging by hand are never limited.',
   session_expired: 'Sign in again, then retry.',
   ai_declined: 'That needs Ember AI, so nothing was sent. Search, scanning and typing all still work.',
-  ai_off: 'Ember AI is switched off. Turn it on under You, Your data.',
+  get ai_off() {
+    return 'Ember AI is switched off. Turn it on under ' + setAt('data') + '.';
+  },
   refused: 'Ember AI could not work with that. Try rewording it.',
   image_rejected: 'That image could not be read. Try another photo.',
   file_rejected: 'That file could not be read. Try a PDF of the programme, or paste it as text.',
