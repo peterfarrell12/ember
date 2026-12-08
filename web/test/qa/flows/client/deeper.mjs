@@ -39,7 +39,7 @@ async function openNamed(ctx, pg, uid, tab) {
   await pg.click(sel + ' >> nth=0');
   await pg.waitForSelector('#ccBody', { timeout: 15000 });
   if (tab) {
-    await pg.click(`[data-act="ccTab"][data-t="${tab}"]`);
+    await ctx.act(pg, 'ccTab', { t: tab });
     await ctx.settle(pg, 500);
   }
 }

@@ -38,10 +38,6 @@ const openReview = async (ctx, title) => {
   await a.click((await a.locator(row).count()) ? row + ' >> nth=0' : NOT_SAMPLE + ' >> nth=0');
   await a.waitForSelector('#ckrBody', { timeout: 15000 });
 };
-const railGo = async (pg, name) => {
-  await pg.click(`.ckr-rail button:has-text("${name}")`);
-  await pg.waitForSelector(`.ckr-rail button[aria-current="step"]:has-text("${name}")`);
-};
 const LONG =
   'Monday to Thursday went to plan: porridge in the morning, a proper lunch, dinner at home. Friday we were at a wedding in Castlerea and I stopped counting after the main course. ' +
   'Saturday was a takeaway (chicken curry, fried rice, half a bag of chips) and Sunday I was back on it. ' +
@@ -269,14 +265,9 @@ export default [
       // the coach: in the queue, read area by area, and the linked answers offered on the Overview
       await openReview(ctx, 'Consultation');
       await snap(a, 'forms.consult.review', { name: 'Coach: a consultation in review', area: 'Forms' });
-      const n = await a.locator('.ckr-rail button').count();
-      let read = await text(a, '.ckr-h');
-      for (let i = 0; i < n; i++) {
-        await a.click(`.ckr-rail button >> nth=${i}`);
-        await a.waitForSelector(`.ckr-rail li:nth-child(${i + 1}) button[aria-current="step"]`);
-        read += ' | ' + (await text(a, '#ckrBody'));
-      }
-      assert.match(read, /Bee: Consultation/);
+      // one screen: every answer is in the panel, on Bee's own page
+      const read = (await text(a, '#ccSw')) + ': ' + (await text(a, '#ckrBody'));
+      assert.match(read, /^Bee[\s\S]*Consultation, \d+ \w+/);
       assert.match(read, /What do you want to achieve, and by when\? \| Lose 5 kg by the summer/);
       assert.match(read, /Where will you train\? \| A gym, Outdoors/);
       assert.match(read, /Foods you do not eat or cannot eat \| Shellfish, mushrooms/);
@@ -294,7 +285,7 @@ export default [
       await snap(b, 'forms.consult.replied', { name: 'Today: a reply to your consultation', area: 'Forms' });
       assert.match(
         await text(b, '#main'),
-        /From your coach, Coach Ann \| A reply to your consultation \| Thanks Bee\./,
+        /From your coach, Coach Ann \| Feedback on your consultation \| Ready \| Thanks Bee\./,
       );
       await b.click('[data-act="cgCkRead"]');
       await settle(b, 400);
@@ -303,10 +294,10 @@ export default [
   },
   {
     id: 'fromconsult',
-    name: "the coach opens the client's page and the linked answers are offered: From their consultation, on the Overview and in Set up",
+    name: "the coach opens the client's page and the linked answers are offered: From their consultation, on the Roadmap tab and in Set up",
     run: async ctx => {
       const { a, assert, snap, text, closeSheets, settle } = ctx;
-      await ctx.openClient(a);
+      await ctx.openClient(a, 'road');
       // it should be there as the page opens; give the answers time to be read
       const onOpen = await a
         .waitForSelector('#fcCard', { timeout: 8000 })
@@ -318,13 +309,13 @@ export default [
           area: 'Forms',
         });
         // going to Check-ins and back is what reads the answers
-        await a.click('[data-act="ccTab"][data-t="ck"]');
+        await ctx.act(a, 'ccTab', { t: 'ck' });
         await settle(a, 1500);
         await snap(a, 'forms.consult.ckpage', {
           name: "Coach: the client's Check-ins section with a consultation in",
           area: 'Forms',
         });
-        await a.click('[role="tab"][data-act="ccTab"] >> nth=0');
+        await ctx.act(a, 'ccTab', { t: 'road' });
       }
       await a.waitForSelector('#fcCard', { timeout: 10000 });
       const fc = await text(a, '#fcCard');
@@ -411,40 +402,47 @@ export default [
       await closeSheets(b);
 
       await b.click(DUE.split(', ')[0] + ' >> nth=0').catch(() => b.click('[data-act="cgCheckin"] >> nth=0'));
-      await b.waitForSelector('#fmStepN');
+      // three steps: the week with its figures pulled in, photos, measurements
+      await b.waitForSelector('#ck3');
       const first = await topText(b);
       await snap(b, 'forms.ck.q1', {
         all: true,
-        name: 'Check-in: the first question with the week in figures',
+        name: 'Check-in: your week, with the figures pulled in',
         area: 'Forms',
       });
-      assert.match(first, /Ann's weekly check-in for Coach Ann/);
-      assert.match(first, /Sent with your answers, from your diary/);
-      assert.equal(await b.innerText('#fmStepN'), 'Question 1 of 6');
+      assert.match(first, /Ann's weekly check-in/);
+      assert.match(first, /Your week[\s\S]*Photos[\s\S]*Measurements/);
+      assert.match(first, /Pulled in for you[\s\S]*kcal a day[\s\S]*steps a day[\s\S]*sleep a night[\s\S]*sessions?/i);
+      assert.match(first, /Your last seven days, from your own diary/);
+      const stepNow = () => b.innerText('#ck3Rail button[aria-current="step"]');
       await b.click('#ckGo');
       await settle(b, 300);
-      assert.equal(await b.innerText('#fmStepN'), 'Question 1 of 6', 'the needed question holds the screen');
+      assert.match(await stepNow(), /Your week/, 'a needed question holds the step');
       assert.equal((await cks(ctx, 'checkin')).length, 0);
       await b.click('#ckA0 [data-v="7"]');
-      await showQ(b, 1);
       await b.fill('#ckA1', LONG);
       assert.equal(await b.evaluate(() => document.activeElement && document.activeElement.id), 'ckA1');
       await snap(b, 'forms.ck.long', { all: true, name: 'Check-in: a very long answer', area: 'Forms' });
-      await showQ(b, 2);
       await b.fill('#ckA2', '3');
       // Enter in a one-line box should not lose or send anything
       await b.press('#ckA2', 'Enter');
       await settle(b, 300);
       assert.equal((await cks(ctx, 'checkin')).length, 0, 'Enter does not send the form');
-      await showQ(b, 3);
       await b.click('#ckA3 [data-v="2"]');
-      await snap(b, 'forms.ck.scale5', { name: 'Check-in: a scale of five', area: 'Forms' });
-      await showQ(b, 4);
-      await b.fill('#ckA4', '84.5');
-      await showQ(b, 5);
       await b.fill('#ckA5', 'Away with work Tuesday and Wednesday next week.');
+      assert.equal(await b.locator('#ckA4').isVisible(), false, 'a measurement is asked on its own step');
+      await b.click('#ckGo');
+      assert.match(await stepNow(), /Photos/);
+      assert.match(await b.innerText('#ckGo'), /^Next: measurements$/);
+      await snap(b, 'forms.ck.photos', { name: 'Check-in: photos, a step that can be skipped', area: 'Forms' });
+      await b.click('#ckGo');
+      assert.match(await stepNow(), /Measurements/);
+      await b.fill('#ckA4', '84.5');
+      // today's weight, the same as their last so nothing later in the pass moves
+      const lastKg = await b.getAttribute('#ck3Kg', 'placeholder');
+      if (lastKg) await b.fill('#ck3Kg', lastKg);
       assert.match(await b.innerText('#ckGo'), /^Send to Coach Ann$/);
-      await snap(b, 'forms.ck.last', { name: 'Check-in: the last question', area: 'Forms' });
+      await snap(b, 'forms.ck.last', { name: 'Check-in: measurements, the last step', area: 'Forms' });
       await b.click('#ckGo');
       await until('the check-in on the server', async () => (await cks(ctx, 'checkin')).length === 1);
       await b.waitForFunction(() => !document.querySelector('.sheet'));
@@ -469,74 +467,111 @@ export default [
       assert.equal((await cks(ctx, 'checkin')).length, 1);
       await closeSheets(b);
 
-      // the coach: the queue, the review by area, two notes and an overall reply
+      // the coach: the queue, the whole check-in on one screen, two notes, a quick change and an overall reply
       await openReview(ctx, "Ann's weekly check-in");
-      assert.match(await text(a, '.ckr-h'), /Bee: Ann's weekly check-in/);
-      const rail = await text(a, '.ckr-rail');
-      for (const nm of ['Food', 'Training', 'Body', 'Sleep and energy', 'Mood', 'Their own words', 'Your reply'])
-        assert.ok(rail.includes(nm), 'the rail has ' + nm + ': ' + rail);
-      await railGo(a, 'Food');
-      const food = await text(a, '#ckrBody');
+      assert.match(await text(a, '#ccSw'), /Bee/);
+      const panel = await text(a, '#ckrBody');
+      for (const nm of ['Food', 'Training', 'Body', 'Sleep and energy', 'Mood', 'Their own words'])
+        assert.ok(panel.toLowerCase().includes(nm.toLowerCase()), 'the panel has ' + nm + ': ' + panel);
       await snap(a, 'forms.ck.review.food', {
         all: true,
-        name: 'Coach: the Food area of a check-in, with a long answer',
+        name: 'Coach: a check-in on one screen, with a long answer',
         area: 'Forms',
       });
-      assert.match(food, /How did your eating go this week\?/);
-      assert.ok(food.includes('five good days out of seven'), 'the long answer is there to its end');
+      assert.match(panel, /How did your eating go this week\?/);
+      assert.ok(panel.includes('five good days out of seven'), 'the long answer is there to its end');
+      assert.match(panel, /How many training sessions did you get done\? \| 3/);
+      assert.match(panel, /Waist \| 84\.5 cm/);
+      assert.match(panel, /How was your sleep\? \| 2/);
+      assert.match(panel, /How did the week go overall\? \| 7/);
+      assert.match(panel, /Anything else you want to tell me\? \| Away with work/);
+      assert.match(await text(a, '#rvwWeek'), /Week at a glance/);
+      await a.click('[data-act="ckrNote"][data-id="food"]');
       await a.fill(
-        '#ckrPart',
+        '#ckrPart-food',
         'Five days out of seven is a good week. For the wedding weekends, eat as normal until the meal and do not try to make it up after.',
       );
-      await railGo(a, 'Training');
-      assert.match(await text(a, '#ckrBody'), /How many training sessions did you get done\? \| 3/);
-      await a.fill('#ckrPart', 'Three from three. Add 2.5 kg to the squat on Wednesday.');
-      await railGo(a, 'Body');
-      assert.match(await text(a, '#ckrBody'), /Waist \| 84\.5 cm/);
-      await railGo(a, 'Sleep and energy');
-      assert.match(await text(a, '#ckrBody'), /How was your sleep\? \| 2/);
-      await snap(a, 'forms.ck.review.sleep', { name: 'Coach: the Sleep and energy area', area: 'Forms' });
-      await railGo(a, 'Mood');
-      assert.match(await text(a, '#ckrBody'), /How did the week go overall\? \| 7/);
-      await railGo(a, 'Their own words');
-      assert.match(await text(a, '#ckrBody'), /Anything else you want to tell me\? \| Away with work/);
-      await railGo(a, 'Your reply');
-      await a.waitForSelector('#ckReply');
+      await a.click('[data-act="ckrNote"][data-id="train"]');
+      await a.fill('#ckrPart-train', 'Three from three. Add 2.5 kg to the squat on Wednesday.');
+      // a quick change: protein up, saved as the field is left, and in the client's app with nothing to accept
+      assert.equal(await a.inputValue('[data-qc="k"]'), '1850');
+      await a.fill('[data-qc="p"]', '130');
+      await a.press('[data-qc="p"]', 'Tab');
+      await until('the quick change on the server', async () => {
+        const t = (await ctx.assign()).t || {};
+        return t.p === 130 && t.k === 1850 && t.now === 1;
+      });
+      await a.waitForSelector('#ckrChg p');
+      assert.match(await text(a, '#ckrChg'), /Calories stay at 1,850\. Protein up to 130 g\./);
+      await snap(a, 'forms.ck.review.sleep', {
+        all: true,
+        name: 'Coach: a quick change beside the check-in',
+        area: 'Forms',
+      });
       await a.fill('#ckReply', 'A solid week, Bee. Same plan next week, and pack the resistance band for the trip.');
       await settle(a, 300);
+      await a.click('.ckr-tl .tl-b.g');
       await snap(a, 'forms.ck.review.reply', {
         all: true,
         name: 'Coach: the reply, with a note under each area',
         area: 'Forms',
       });
-      const pv = await text(a, '#ckrBody');
-      assert.match(pv, /Food[\s\S]*Five days out of seven is a good week/);
-      assert.match(pv, /Training[\s\S]*Three from three/);
       await a.click('#ckSend');
       await until('the reply on the server', async () => !!(await cks(ctx, 'checkin'))[0].feedback);
       const fb = (await cks(ctx, 'checkin'))[0].feedback;
       assert.equal(
         fb,
-        'A solid week, Bee. Same plan next week, and pack the resistance band for the trip.\n\nFood:\nFive days out of seven is a good week. For the wedding weekends, eat as normal until the meal and do not try to make it up after.\n\nTraining:\nThree from three. Add 2.5 kg to the squat on Wednesday.',
+        'A solid week, Bee. Same plan next week, and pack the resistance band for the trip.\n\nFood:\nFive days out of seven is a good week. For the wedding weekends, eat as normal until the meal and do not try to make it up after.\n\nTraining:\nThree from three. Add 2.5 kg to the squat on Wednesday.\n\nChanges for this week:\nCalories stay at 1,850. Protein up to 130 g.',
       );
+      // the colour is the coach's own: it is in their record and nowhere the client's app reads
+      assert.doesNotMatch(JSON.stringify(await ctx.assign()), /"tl"/);
       await closeSheets(a);
 
-      // the client: the reply on Today, each note under its area and what they said there
+      // the client: the plan already updated, said once on Today, with nothing to accept
       await ctx.home(b);
-      await b.waitForSelector('[data-act="cgCkRead"]', { timeout: 20000 });
+      await b.waitForSelector('#planUpd', { timeout: 20000 });
+      assert.match(
+        await text(b, '#planUpd'),
+        /From your coach, Coach Ann \| Your plan has been updated \| Calories stay at 1,850\. Protein up to 130 g\. \| Got it \| Ask me first/,
+      );
+      assert.equal((await profile(ctx)).t.p, 130, 'the change is in their targets');
+      assert.equal((await profile(ctx)).t.k, 1850);
+      assert.equal(await b.locator('[data-act="cgOfferYes"][data-k="t"]').count(), 0, 'no offer to accept');
+      // the reply is a short card on Today that opens the Feedback page
+      await b.waitForSelector('#fbReady', { timeout: 20000 });
       const card = await text(b, '#coBox');
       await snap(b, 'forms.ck.replied', {
         all: true,
-        name: 'Today: the reply to the check-in, area by area',
+        name: 'Today: the plan updated, and feedback ready',
         area: 'Forms',
       });
-      assert.match(card, /From your coach, Coach Ann \| A reply to your check-in \| A solid week, Bee\./);
-      assert.match(card, /Food \| How did your eating go this week\?[\s\S]*Five days out of seven is a good week/);
+      assert.match(card, /From your coach, Coach Ann \| Feedback on your check-in \| Ready \| A solid week, Bee\./);
+      assert.match(card, /One change for this week\./);
+      await b.click('#planUpd [data-act="planUpdOk"]');
+      await settle(b, 300);
+      assert.equal(await b.locator('#planUpd').count(), 0, 'Got it puts the line away');
+      await b.click('#fbReady [data-act="ckFb"]');
+      await b.waitForSelector('#fbPage');
+      const page = await topText(b);
+      await snap(b, 'forms.ck.feedback', { all: true, name: 'Feedback: the reply as a page', area: 'Forms' });
+      assert.match(page, /Feedback[\s\S]*From Coach Ann[\s\S]*A solid week, Bee\./);
+      assert.match(page, /Food \| How did your eating go this week\?[\s\S]*Five days out of seven is a good week/);
       assert.match(
-        card,
+        page,
         /Training \| How many training sessions did you get done\? 3 \| Three from three\. Add 2\.5 kg to the squat on Wednesday\./,
       );
-      assert.doesNotMatch(card, /Food:|Training:/, 'the area names are headings, not left in the words');
+      assert.match(
+        page,
+        /Changes for this week \| Calories stay at 1,850\. Protein up to 130 g\. \| Your plan has been updated/i,
+      );
+      assert.doesNotMatch(
+        page,
+        /Food:|Training:|Changes for this week:/,
+        'the names are headings, not left in the words',
+      );
+      await closeSheets(b);
+      await settle(b, 400);
+      assert.equal(await b.locator('#fbReady').count(), 0, 'opened is read: the card is put away');
       assert.equal(await b.locator('[data-act="cgCheckin"]').count(), 0, 'a reply does not ask for the check-in again');
       // the Coach space: is the reply there to read again?
       await ctx.act(b, 'coachSpace');
@@ -545,10 +580,54 @@ export default [
       await snap(b, 'forms.ck.replied.space', { all: true, name: 'Coach space with a reply waiting', area: 'Forms' });
       await closeSheets(b);
       ctx.formsSpaceHasReply = /A solid week, Bee/.test(space);
-      await b.click('[data-act="cgCkRead"]');
-      await settle(b, 500);
-      assert.equal(await b.locator('[data-act="cgCkRead"]').count(), 0, 'Got it puts the reply away');
       await ctx.L.saved(b);
+    },
+  },
+  {
+    id: 'askfirst',
+    name: 'a client who asks to be asked first gets a quick change as an offer, and nothing moves until they accept',
+    run: async ctx => {
+      const { a, b, assert, until, snap, text, closeSheets, settle } = ctx;
+      await ctx.home(b);
+      await ctx.act(b, 'myCoach');
+      await b.waitForSelector('#tgAsk');
+      assert.match(await text(b, '#tgAsk'), /Ask me before my targets change \| Off: when your coach changes/);
+      await b.click('#tgAsk');
+      await b.waitForSelector('#tgAsk[aria-pressed="true"]');
+      await snap(b, 'forms.ask.sheet', {
+        all: true,
+        name: 'Your coach: ask me before my targets change',
+        area: 'Forms',
+      });
+      await ctx.L.saved(b);
+      await closeSheets(b);
+      // the coach changes protein again, from the Check-in tab of the client's page
+      await ctx.openClient(a);
+      await a.waitForSelector('[data-qc="p"]');
+      await a.fill('[data-qc="p"]', '135');
+      await a.press('[data-qc="p"]', 'Tab');
+      await until('the second quick change on the server', async () => ((await ctx.assign()).t || {}).p === 135);
+      await closeSheets(a);
+      await ctx.home(b);
+      await b.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 20000 });
+      await snap(b, 'forms.ask.offer', {
+        all: true,
+        name: 'Today: asked first, the change is an offer',
+        area: 'Forms',
+      });
+      assert.equal((await profile(ctx)).t.p, 130, 'asked first: nothing changed yet');
+      assert.equal(await b.locator('#planUpd').count(), 0);
+      await b.click('[data-act="cgOfferYes"][data-k="t"]');
+      await until("the accepted change in the client's account", async () => (await profile(ctx)).t.p === 135);
+      await ctx.celebrations(b);
+      // and back to straight away, as it was, for the rest of the pass
+      await ctx.act(b, 'myCoach');
+      await b.waitForSelector('#tgAsk');
+      await b.click('#tgAsk');
+      await b.waitForSelector('#tgAsk[aria-pressed="false"]');
+      await ctx.L.saved(b);
+      await closeSheets(b);
+      await settle(b, 300);
     },
   },
   {

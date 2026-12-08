@@ -15,14 +15,27 @@ const CY_WORDS = /\bcycle\b|menstru|\bperiod (day|start|expected|due)|their peri
 
 /* every section of the client's page, as the coach has it: the cards in each (their ids or headings), anything
    that carries a cycle's id, and any words about a cycle */
+/* every section of a client's page in turn: each of the seven tabs, and each section inside a tab that holds a few */
+async function eachSection(ctx, a, fn) {
+  const tabs = await a.$$eval('.ctabs [data-act="ccTab"]', els => els.map(e => e.dataset.t));
+  for (const tab of tabs) {
+    await a.click(`.ctabs [data-act="ccTab"][data-t="${tab}"]`);
+    await ctx.settle(a, 400);
+    const subs = await a.$$eval('.csub [data-act="ccSub"]', els => els.map(e => e.dataset.t));
+    for (const t of subs.length ? subs : [tab]) {
+      if (t !== tab) {
+        await a.click(`.csub [data-act="ccSub"][data-t="${t}"]`);
+        await ctx.settle(a, 400);
+      }
+      await fn(t);
+    }
+  }
+}
 async function coachSections(ctx, a) {
   await ctx.openClient(a);
   await ctx.settle(a, 2500); // the weekly summaries arrive a moment after the page
-  const tabs = await a.$$eval('[data-act="ccTab"]', els => [...new Set(els.map(e => e.dataset.t))]);
   const out = {};
-  for (const t of tabs) {
-    await a.click(`[data-act="ccTab"][data-t="${t}"]`);
-    await ctx.settle(a, 500);
+  await eachSection(ctx, a, async t => {
     out[t] = await a.evaluate(
       ([ids]) => {
         const b = document.querySelector('#ccBody');
@@ -38,7 +51,7 @@ async function coachSections(ctx, a) {
       },
       [CY_IDS],
     );
-  }
+  });
   return out;
 }
 const nothingOfACycle = (assert, secs, when) => {
@@ -240,7 +253,7 @@ export default [
             shape(before)[t].filter(x => !/banner/.test(x)),
             `the coach's "${t}" section has the same cards as before she ever tracked a cycle`,
           );
-      await a.click('[data-act="ccTab"][data-t="well"]');
+      await ctx.act(a, 'ccTab', { t: 'well' });
       await ctx.settle(a, 500);
       await snap(a, 'sh.cy.coach.none', {
         name: 'Wellness once the cycle is not shared: nothing of it',
@@ -374,16 +387,14 @@ export default [
         name: "The coach's Progress with Weight not shared",
         area: 'Sharing',
       });
-      for (const t of await a.$$eval('[data-act="ccTab"]', els => [...new Set(els.map(e => e.dataset.t))])) {
-        await a.click(`[data-act="ccTab"][data-t="${t}"]`);
-        await ctx.settle(a, 400);
+      await eachSection(ctx, a, async t => {
         const tx = await text(a, '#ccBody');
         assert.doesNotMatch(
           tx,
           /\b64(\.0)?\s?kg\b/,
           `the coach's "${t}" section shows no weight while it is not shared`,
         );
-      }
+      });
       await a.click('[data-act="ccTab"][data-t="over"]').catch(() => {});
       await ctx.settle(a, 400);
       await snap(a, 'sh.weight.coach.ov', { name: "The coach's Overview with Weight not shared", area: 'Sharing' });
@@ -445,13 +456,11 @@ export default [
         name: "The coach's page of a client who paused sharing",
         area: 'Sharing',
       });
-      for (const t of await a.$$eval('[data-act="ccTab"]', els => [...new Set(els.map(e => e.dataset.t))])) {
-        await a.click(`[data-act="ccTab"][data-t="${t}"]`);
-        await ctx.settle(a, 400);
+      await eachSection(ctx, a, async t => {
         const tx = await text(a, '#ccBody');
         assert.doesNotMatch(tx, /\b64(\.0)?\s?kg\b|Cramps/, `paused: the coach's "${t}" section shows nothing of hers`);
         ctx.pausedTabs = { ...(ctx.pausedTabs || {}), [t]: tx.slice(0, 160) };
-      }
+      });
       await ctx.closeSheets(a);
       // the coach was told in the bell
       await a.click('#chipBell');

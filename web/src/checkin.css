@@ -724,12 +724,15 @@
   gap: var(--s2);
 }
 .ck3-f .btn {
-  flex: 1;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
   white-space: nowrap;
+  padding-inline: 12px;
 }
 .ck3-f #fmBack,
 .ck3-f #fmLater {
-  flex: none;
+  flex: 0 0 auto;
 }
 @media (max-width: 360px) {
   .ck3-n {
@@ -799,4 +802,41 @@
   body.cow .cc-row.cp-on .rvw-side {
     grid-column: 2;
   }
+}
+.fb-h {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+@media (max-width: 360px) {
+  /* three buttons do not fit one row: the way on takes a row of its own, above the other two */
+  .ck3-f {
+    flex-wrap: wrap;
+  }
+  .ck3-f #ckGo {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .ck3-f #fmBack,
+  .ck3-f #fmLater {
+    flex: 1 1 0;
+  }
+}
+/* a long answer with no spaces in it (a link, a word run together) breaks inside the panel, never widens it */
+.rvw-ck,
+.ckr-as,
+.ckr-g,
+.ckr-q,
+.ckr-nb {
+  min-width: 0;
+  max-width: 100%;
+}
+.ckr-q,
+.ckr-qa b,
+.ckr-q p.tiny {
+  overflow-wrap: anywhere;
+}
+.ckr-nb textarea {
+  width: 100%;
+  box-sizing: border-box;
 }

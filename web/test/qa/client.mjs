@@ -137,7 +137,8 @@ const ctx = {
     await pg.click('[data-act="coClient"][data-id^="u:"]');
     await pg.waitForSelector('#ccBody', { timeout: 15000 });
     if (tab) {
-      await pg.click(`[data-act="ccTab"][data-t="${tab}"]`);
+      // a section inside one of the seven tabs has no button until its tab is open: the action reaches either
+      await act(pg, 'ccTab', { t: tab });
       await settle(pg, 500);
     }
   },
