@@ -551,7 +551,7 @@ export const TOURS = {
   me: [
     {
       id: 'me-today',
-      v: 2,
+      v: 3,
       t: 'Today',
       s: 'What is left to eat, what there is to do, and the quickest ways to log.',
       mins: 1,
@@ -577,7 +577,7 @@ export const TOURS = {
           at: 'today.todo',
           go: 'me.today',
           t: 'To do today',
-          s: 'Your habits and tasks, and anything a coach has set. Some tick themselves from what you log. The arrow folds the list to one line.',
+          s: 'Your habits and tasks, and anything a coach has set. Targets like steps and water show how far along you are and tick themselves. The arrow folds the list to one line.',
         },
         {
           at: 'today.meals',

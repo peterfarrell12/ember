@@ -237,45 +237,38 @@ A.progPush = async () => {
   toast('Sent to ' + ids.length + '. A client with their own account is asked before it replaces theirs.');
 };
 
-/* ---------- habits that tick themselves ---------- */
-const HABIT_AUTO = [
-  ['protein', /^(hit|reach)( your)? protein/i, 'Hit your protein target'],
-  ['steps', /^([\d,.]+)\s*k?\s*steps/i, '8,000 steps'],
-  ['water', /^drink ([\d.]+)\s*(l|litres?)\b/i, 'Drink 2 litres of water'],
-  ['log', /^log (breakfast, lunch and dinner|three meals|every meal)/i, 'Log breakfast, lunch and dinner'],
-  ['weigh', /^weigh in/i, 'Weigh in'],
-  ['photo', /^(take|add) (your )?progress photos?/i, 'Take progress photos'],
-];
-/* which kind of self-ticking habit a line is, from its wording, with its number if it has one */
-function habitKind(n) {
-  for (const [k, re] of HABIT_AUTO) {
-    const m = re.exec(n);
-    if (!m) continue;
-    if (k === 'steps')
-      return { auto: k, v: clamp(r0(num(m[1].replace(/[,.]/g, ''))) * (/k\s*steps/i.test(n) ? 1000 : 1), 500, 60000) };
-    if (k === 'water') return { auto: k, v: clamp(Math.round(num(m[1]) * 1000), 250, 8000) };
-    return { auto: k };
-  }
-  return {};
-}
+/* ---------- habits that tick themselves: to-dos linked to a figure Ember holds (the rules are in links.js) ---------- */
+/* which link a line names, from its wording, with its number if it has one */
+const habitKind = n => fromName(n);
+/* the six there were first, as lines to start from in the older habit sheet (08n-coachkit.js) */
+const HABIT_AUTO = ['protein', 'steps', 'water', 'log', 'weigh', 'photo'].map(k => [
+  k,
+  null,
+  linkName(k, (linkOf(k) || {}).def),
+]);
+/* For a habit a coach set, WHOOP's own figures are left out unless the person shares Recovery with that coach:
+   the coach is told the day was done, and WHOOP's terms let a coach see its figures only through the areas a
+   person shares. A person's own to-dos always count them. */
+const hbWhoopOut = h =>
+  !!h && h.src !== 'me' && coached() && !!CG.coach && !(CG.coach.share && CG.coach.share.recovery);
+/* what a day holds, as the links read it (dayFacts). Strava is never in the diary, so it is never here. */
+const hbFacts = (d, h) =>
+  dayFacts(d, P.hist[d.date], {
+    tp: P.t.p || 0,
+    weighed: P.wts.some(w => w.d === d.date),
+    ready: !!((TR && TR.ready) || {})[d.date],
+    whoopOut: hbWhoopOut(h),
+  });
+/* is a figure WHOOP sent being left out of this habit on this day (said on its row) */
+const hbWhoopHeld = (h, d) => hbWhoopOut(h) && whoopHeld(h.auto, d, P.hist[d.date]);
 /* is a habit done on a day: ticked by hand, or met by what the diary already holds */
 function habitDone(h, d) {
   if (!d) return false;
   if (h.k === 'amt') return ((d.ha || {})[h.id] || 0) >= h.amt; // an amount to reach, tapped up through the day
   if (isAsk(h)) return cleanVal(h, (d.hq || {})[h.id]) !== null; // a number or a rating: done once answered
   if ((d.hb || {})[h.id]) return true;
-  const hist = P.hist[d.date] || {};
-  return h.auto === 'protein'
-    ? P.t.p > 0 && totals({ e: d.e || [], x: [] }).p >= P.t.p
-    : h.auto === 'steps'
-      ? (hist.st || 0) >= (h.v || 8000)
-      : h.auto === 'water'
-        ? (d.w || 0) >= (h.v || 2000)
-        : h.auto === 'log'
-          ? ['b', 'l', 'd'].every(m => (d.e || []).some(e => e.m === m))
-          : h.auto === 'weigh'
-            ? P.wts.some(w => w.d === d.date)
-            : false; // 'photo' is ticked on the day when a progress photo is saved (phTickHabits in 08f-photos.js)
+  // 'photo' is ticked on the day when a progress photo is saved (phTickHabits in 08f-photos.js)
+  return h.auto ? linkDone(h, hbFacts(d, h)) : false;
 }
 A.coHabitAdd = (_, el) => {
   const box = $('#clT');

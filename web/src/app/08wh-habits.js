@@ -30,14 +30,98 @@ const hbHeld = k =>
 const hbDates = id => (P.hbd || {})[id] || [];
 /** how far along a habit with a number is on a day: { v, of, u }, or null for a plain tick */
 function hbProgress(h, d) {
-  const hist = P.hist[d.date] || {};
   if (h.k === 'amt') return { v: (d.ha || {})[h.id] || 0, of: h.amt, u: h.u || '' };
-  if (h.auto === 'water')
-    return { v: Math.round((d.w || 0) / 100) / 10, of: Math.round((h.v || 2000) / 100) / 10, u: 'L' };
-  if (h.auto === 'steps') return { v: hist.st || 0, of: h.v || 8000, u: 'steps' };
-  if (h.auto === 'protein' && P.t.p > 0)
-    return { v: Math.round(totals({ e: d.e || [], x: [] }).p), of: P.t.p, u: 'g protein' };
-  return null;
+  // linked to a figure Ember holds: water, steps, active minutes, sleep, protein, fibre (links.js)
+  return h.auto ? linkProgress(h, hbFacts(d, h)) : null;
+}
+/* where a linked to-do's figure came from, or what to do when there is none yet: said on its row */
+function hbLinkNote(h, d) {
+  if (!h.auto) return '';
+  if (hbWhoopHeld(h, d))
+    return (
+      "WHOOP's figures count here once you share Recovery with " + (hasCoach() ? CG.coach.coach_name : 'your coach')
+    );
+  const hist = P.hist[d.date] || {},
+    typed = Array.isArray(hist.ty) ? hist.ty : [],
+    f = h.auto === 'steps' ? 'st' : h.auto === 'sleep' ? 'sl' : '';
+  if (!f) return '';
+  if (!(hist[f] > 0)) return d.date === today() ? 'Tap to type ' + (f === 'st' ? 'them' : 'it') + ' in' : '';
+  return typed.includes(f) ? 'Typed in' : 'From ' + (RD_SRC[rdSrcOf(hist)] || 'your watch');
+}
+let hbRecheckT = 0;
+function hbRecheckSoon(wait = 2500) {
+  clearTimeout(hbRecheckT);
+  hbRecheckT = setTimeout(() => hbRecheck().catch(() => {}), wait);
+}
+/* the words on the button that goes there */
+const hbLinkDo = h =>
+  ({
+    water: 'Add water',
+    steps: 'Type your steps in',
+    sleep: 'Type your sleep in',
+    move: 'Add exercise',
+    train: 'Go to Train',
+    protein: 'Log food',
+    fibre: 'Log food',
+    log: 'Log food',
+    weigh: 'Add a weigh-in',
+    photo: 'Add a photo',
+    ready: 'Do the check-in',
+  })[h.auto] || 'Open';
+/* a tap on a linked to-do goes to the thing that ticks it */
+function hbLinkGo(h) {
+  const go = {
+    water: () => A.waterSheet(),
+    steps: () => A.bodyType({}),
+    sleep: () => A.bodyType({}),
+    move: () => A.addExercise(),
+    train: () => A.tab({ tab: 'train' }),
+    protein: () => A.add({}),
+    fibre: () => A.add({}),
+    log: () => A.add({}),
+    weigh: () => A.addWeight(),
+    photo: () => A.phAdd({}),
+    ready: () => A.ready(),
+  }[h.auto];
+  return go ? go() : toast('This one ticks itself when you do it.');
+}
+/* a glass of water from the row itself */
+A.hbWater = async () => {
+  await A.water({ n: 250 });
+};
+/* A watch, a check-in or a typed figure can reach a day without the day being saved again. Linked to-dos are
+   looked at afresh: today through the usual way (so the run, the XP and the moment are had), and the six days
+   before by adding the date where a target is now met. Nothing is ever unticked here. */
+async function hbRecheck(days = 7) {
+  if (!guided() || !P || !P.onboarded) return;
+  const hs = allHabits().filter(h => h.auto);
+  if (!hs.length) return;
+  let changed = false,
+    coach = false;
+  for (let i = days - 1; i >= 0; i--) {
+    const k = addDays(today(), -i),
+      due = hs.filter(h => isDue(h, k) && !hbDates(h.id).includes(k));
+    if (!due.length) continue;
+    const d = await loadDay(k),
+      met = due.filter(h => habitDone(h, d));
+    if (!met.length) continue;
+    if (i === 0) {
+      commitDay(d);
+      continue;
+    }
+    for (const h of met) {
+      P.hbd = markDone(P.hbd, h.id, k, true);
+      if (h.src !== 'me') coach = true;
+    }
+    changed = true;
+  }
+  if (!changed) return;
+  saveProfile();
+  if (coach && coached()) {
+    clearTimeout(CG.wkLater);
+    CG.wkLater = setTimeout(cgWeeksSend, 4000);
+  }
+  render();
 }
 const hbRing = f =>
   `<svg class="hb-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><circle class="v" cx="12" cy="12" r="10.5" stroke-dasharray="${(Math.max(0, Math.min(1, f)) * 65.97).toFixed(1)} 65.97" transform="rotate(-90 12 12)"/></svg>`;
@@ -186,9 +270,8 @@ A.hbTick = async ({ id, y, by }) => {
   const d = await loadDay(k);
   if (h.auto && !(d.hb || {})[id]) {
     if (habitDone(h, d)) return toast('Done already: this one ticks itself.');
-    // a weigh-in or a progress photo asked for: tapping it opens the way to do it, today
-    if (k === today() && h.auto === 'weigh') return A.addWeight();
-    if (k === today() && h.auto === 'photo') return A.phAdd({});
+    // a tap opens the way to do it, today (with an account; the device-only tests keep the words)
+    if (k === today() && (guided() || h.auto === 'weigh' || h.auto === 'photo')) return hbLinkGo(h);
     return toast('This one ticks itself when you do it.');
   }
   if (h.k === 'amt') {
@@ -305,9 +388,13 @@ function todoRow(r) {
     .join('');
   const box =
       r.ring != null && !r.done ? hbRing(r.ring) : `<span class="tb">${r.done && r.self ? ic('check') : ''}</span>`,
+    quick =
+      r.quick && !r.done
+        ? `<button class="todo-q tn" data-act="${esc(r.quick.act)}" aria-label="${esc(r.quick.say)}">${esc(r.quick.label)}</button>`
+        : '',
     btn = `<button class="chk todo-r" data-act="${esc(r.act || '')}"${data} aria-pressed="${r.done ? 'true' : 'false'}">${box}<span class="grow">${esc(r.title)}${r.sub ? `<small class="muted">${esc(r.sub)}</small>` : ''}</span>${r.go ? ic('chev-r') : ''}</button>`;
   return r.page
-    ? `<div class="todo-w">${btn}<button class="todo-i" data-act="hbPage" data-id="${esc(r.page)}" aria-label="About ${esc(r.title)}">${ic('chev-r')}</button></div>`
+    ? `<div class="todo-w">${btn}${quick}<button class="todo-i" data-act="hbPage" data-id="${esc(r.page)}" aria-label="About ${esc(r.title)}">${ic('chev-r')}</button></div>`
     : btn;
 }
 const hbNum = v => (v >= 1000 ? fmt(Math.round(v)) : String(Math.round(v * 10) / 10));
@@ -342,7 +429,8 @@ function habitRows(hs, d, k) {
               ? 'Tick it when the day is kept'
               : '',
           h.why,
-          h.auto ? 'Ticks itself' : '',
+          // a linked to-do says where its figure came from; one with no figure to show says it ticks itself
+          h.auto && guided() ? hbLinkNote(h, d) || (pr ? '' : 'Ticks itself') : h.auto ? 'Ticks itself' : '',
           run > 1 ? runWords(run, wk) : '',
           (h.days || []).length ? daysLabel(h.days) : '',
           h.to ? 'until ' + midDate(h.to) : '',
@@ -356,6 +444,10 @@ function habitRows(hs, d, k) {
         ring: pr && pr.of ? pr.v / pr.of : null,
         tod: h.tod || '',
         auto: !!h.auto,
+        link: h.auto || '',
+        ...(h.auto === 'water' && k === today() && guided()
+          ? { quick: { act: 'hbWater', label: '+250 ml', say: 'Add a glass of water, 250 ml' } }
+          : {}),
         page: guided() ? h.id : '',
         act: ask ? 'ldOpen' : met ? 'hbPage' : 'hbTick',
         data: { id: h.id },
@@ -475,7 +567,11 @@ function todoCard() {
     fin = hbFinished(),
     hasCo = rows.some(r => r.kind === 'habit') && coachHabits().some(h => isDue(h, k));
   const yest = k === today() ? hbYesterday() : [];
-  if (!rows.length && !fin.length && !yest.length) return '';
+  // nothing set yet: one quiet card with the two ways to start, so the list can be found (today only)
+  if (!rows.length && !fin.length && !yest.length)
+    return mineOn() && k === today() && !P.todoMin
+      ? `<section class="card stack" id="todo" data-tour="today.todo"><div class="between"><h2>To do today</h2></div><p class="small muted">Nothing set yet. Link a to-do to your steps, water or training and it ticks itself.</p><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="tgOpen" id="tgStart">Set daily targets</button><button class="link" data-act="myHabitsEdit">Add a habit of your own</button></div></section>`
+      : '';
   const left = rows.filter(r => !r.done),
     done = rows.filter(r => r.done),
     anyHabit = allHabits().length > 0,
@@ -494,8 +590,11 @@ function todoCard() {
     // what is left is in labelled groups, so that habits are found at a glance (owner's request, December
     // 2026): Habits (by morning, afternoon and evening when any has a time of day), then what the coach set
     // for the day, then the person's own tasks. What Ember ticks by itself folds under one quiet line.
+    // a to-do linked to a figure shows that figure, in a group of its own (Targets); what else ticks itself
+    // (a daily task) still folds under one quiet line
+    targets = left.filter(r => r.auto && r.kind === 'habit'),
     hand = left.filter(r => !r.auto),
-    self = left.filter(r => r.auto),
+    self = left.filter(r => r.auto && r.kind !== 'habit'),
     habits = hand.filter(r => r.kind === 'habit'),
     tasks = hand.filter(r => r.kind === 'task'),
     other = hand.filter(r => r.kind !== 'habit' && r.kind !== 'task'),
@@ -514,6 +613,9 @@ function todoCard() {
                 .join('')
             : habits.map(todoRow).join(''))
         : '') +
+      (targets.length
+        ? `<div id="todoTg">${gh('Targets', mineOn() ? `<button class="link" data-act="tgOpen">Set targets</button>` : '')}${targets.map(todoRow).join('')}</div>`
+        : '') +
       (other.length
         ? gh(hasCoach() ? 'From ' + esc(CG.coach.coach_name) : 'Also today') + other.map(todoRow).join('')
         : '') +
@@ -521,7 +623,7 @@ function todoCard() {
         ? gh(other.length || !hasCoach() ? 'Your tasks' : 'Also today') + tasks.map(todoRow).join('')
         : '') +
       (self.length
-        ? hand.length
+        ? hand.length || targets.length
           ? `<details class="todo-self" id="todoSelf"${TODO_PEEK.self ? ' open' : ''}><summary class="small muted" data-act="todoPeek" data-k="self">Ember ticks these for you<span class="tn">${self.length}</span></summary>${self.map(todoRow).join('')}</details>`
           : self.map(todoRow).join('')
         : ''),
@@ -548,6 +650,7 @@ function todoCard() {
     min = P.todoMin != null ? !!P.todoMin && !TODO_OPEN : quiet && !TODO_OPEN,
     said = [
       habits.length ? habits.length + (habits.length === 1 ? ' habit' : ' habits') : '',
+      targets.length ? targets.length + (targets.length === 1 ? ' target' : ' targets') : '',
       other.length ? other.length + (hasCoach() ? ' from ' + esc(CG.coach.coach_name) : ' more') : '',
       tasks.length ? tasks.length + (tasks.length === 1 ? ' task' : ' tasks') : '',
       self.length ? self.length + ' that tick themselves' : '',
@@ -565,7 +668,7 @@ function todoCard() {
         : ''
   }${yBox}${done.length ? `<details class="todo-done"${left.length ? '' : ' open'}><summary class="small muted">${done.length} done</summary>${done.map(todoRow).join('')}</details>` : ''}${
     hasCo ? `<p class="tiny muted" id="todoCo">${hbCoachLine()}</p>` : ''
-  }${mineOn() ? `<div class="row" style="gap:16px;flex-wrap:wrap">${habits.length ? '' : `<button class="link" data-act="myHabitsEdit">${(P.habits || []).length ? 'Change your habits' : 'Add a habit of your own'}</button>`}${anyHabit ? `<button class="link" data-act="hbView">How your habits are going</button>` : ''}</div>` : ''}</section>`;
+  }${mineOn() ? `<div class="row" style="gap:16px;flex-wrap:wrap">${habits.length ? '' : `<button class="link" data-act="myHabitsEdit">${(P.habits || []).length ? 'Change your habits' : 'Add a habit of your own'}</button>`}${targets.length ? '' : `<button class="link" data-act="tgOpen">Set daily targets</button>`}${anyHabit ? `<button class="link" data-act="hbView">How your habits are going</button>` : ''}</div>` : ''}</section>`;
 }
 /* ---------- the week on Today: Monday to Sunday as seven rings ---------- */
 function ydStrip(canLog) {
@@ -1020,7 +1123,7 @@ function hbPageDraw() {
       .slice(0, 5),
     rem = (P.hbr || {})[h.id] || '',
     unit = st.wk ? 'weeks' : 'days';
-  el.innerHTML = `<div class="stack" style="gap:4px"><h2 style="margin:0">${esc(h.n)}</h2><div class="small muted">${esc([from, whenLabel(h), h.tod ? TODS.find(x => x[0] === h.tod)[1] : '', h.to ? 'until ' + midDate(h.to) : 'ongoing', h.auto ? 'ticks itself' : ''].filter(Boolean).join(' · '))}</div>${h.why ? `<p class="small" style="margin:6px 0 0">${esc(h.why)}</p>` : ''}</div>
+  el.innerHTML = `<div class="stack" style="gap:4px"><h2 style="margin:0">${esc(h.n)}</h2><div class="small muted">${esc([from, whenLabel(h), h.tod ? TODS.find(x => x[0] === h.tod)[1] : '', h.to ? 'until ' + midDate(h.to) : 'ongoing', h.auto ? linkSays(h) || 'ticks itself' : ''].filter(Boolean).join(' · '))}</div>${h.why ? `<p class="small" style="margin:6px 0 0">${esc(h.why)}</p>` : ''}</div>
   ${h.src === 'coach' ? cmtNotes('hb', h.id) : ''}
   <div class="hb-tiles"><div><b class="tn">${st.run}</b><small>${unit} in a row</small></div><div><b class="tn">${st.best}</b><small>best run</small></div><div><b class="tn">${st.four.o ? Math.round((st.four.d / st.four.o) * 100) + '%' : 'New'}</b><small>last 4 weeks</small></div></div>
   ${
@@ -1031,8 +1134,10 @@ function hbPageDraw() {
         : isDue(h, t) && !h.auto
           ? `<div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn sm ${done ? 'ghost' : ''}" data-act="hbTick" data-id="${esc(h.id)}">${ic('check')} ${done ? 'Done today. Undo' : h.k === 'avoid' ? 'Mark today kept' : 'Mark today done'}</button>${h.k === 'avoid' && !done && !(d.hs || {})[h.id] ? `<button class="link" data-act="hbSlip" data-id="${esc(h.id)}">Not today</button>` : ''}</div>`
           : pr
-            ? `<div class="small">${hbNum(pr.v)} of ${hbNum(pr.of)} ${esc(pr.u)} today. This one ticks itself.<div class="bar ${done ? 'good' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, Math.round((pr.v / pr.of) * 100))}%"></i></div></div>`
-            : ''
+            ? `<div class="small" id="hbLk">${hbNum(pr.v)} of ${hbNum(pr.of)} ${esc(pr.u)} today. This one ticks itself.${hbLinkNote(h, d) ? ' ' + esc(hbLinkNote(h, d)) + '.' : ''}<div class="bar ${done ? 'good' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, Math.round((pr.v / pr.of) * 100))}%"></i></div>${isDue(h, t) && !done && guided() ? `<button class="btn sm ghost" data-act="hbTick" data-id="${esc(h.id)}" style="margin-top:10px">${esc(hbLinkDo(h))}</button>` : ''}</div>`
+            : h.auto && isDue(h, t) && guided()
+              ? `<div class="small" id="hbLk">${done ? 'Done today.' : 'Not yet today.'} This one ticks itself.${!done ? `<div><button class="btn sm ghost" data-act="hbTick" data-id="${esc(h.id)}" style="margin-top:10px">${esc(hbLinkDo(h))}</button></div>` : ''}</div>`
+              : ''
   }
   ${hbGrid(h)}
   <div class="between"><span class="row small" style="gap:8px"><span class="pill ice" style="white-space:nowrap;flex:none">${ic('snow')} ${P.fr || 0} of ${FREEZE_MAX}</span>Streak freezes</span><button class="link" data-act="hbFreezes">How they work</button></div>
@@ -1176,7 +1281,7 @@ let HF = null;
 /** what makes a habit the habit it is, without whose it is or when: for the library and saved habits */
 function hbBare(h) {
   const o = {};
-  for (const k of ['n', 'why', 'k', 'amt', 'u', 'step', 'x', 'tod', 'days'])
+  for (const k of ['n', 'why', 'k', 'amt', 'u', 'step', 'x', 'tod', 'days', 'auto', 'v'])
     if (h[k] != null && h[k] !== '') o[k] = h[k];
   return o;
 }
@@ -1192,7 +1297,7 @@ function hbSub(h) {
     h.tod ? TODS.find(x => x[0] === h.tod)[1].toLowerCase() : '',
     h.from && h.from > today() ? 'from ' + midDate(h.from) : '',
     h.to ? 'until ' + midDate(h.to) : 'ongoing',
-    h.auto ? 'ticks itself' : '',
+    h.auto ? linkSays(h) || 'ticks itself' : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1265,6 +1370,7 @@ function hbFormDraw() {
   <label class="f">Why, optional<input class="inp" id="hfW" maxlength="140" value="${esc(h.why || '')}" placeholder="Protein keeps you full and protects your muscle" autocomplete="off"></label>
   <div class="f">How it is counted<div class="chips" id="hfC">${[
     ['', 'A tick'],
+    ...(guided() ? [['link', 'Linked']] : []),
     ['amt', 'An amount'],
     ['avoid', 'Keeping away'],
     ['num', 'A number'],
@@ -1272,18 +1378,20 @@ function hbFormDraw() {
   ]
     .map(
       ([k, l]) =>
-        `<button type="button" class="chip-b" data-act="hbKind" data-k="${k}" aria-pressed="${(h.k === 'wk' ? '' : h.k || '') === k ? 'true' : 'false'}">${l}</button>`,
+        `<button type="button" class="chip-b" data-act="hbKind" data-k="${k}" aria-pressed="${(h.auto && guided() ? 'link' : h.k === 'wk' ? '' : h.k || '') === k ? 'true' : 'false'}">${l}</button>`,
     )
     .join('')}</div>${
-    h.k === 'amt'
-      ? `<div class="row" style="gap:8px;margin-top:8px"><label class="f" style="flex:1">Each day<input class="inp" id="hfAm" inputmode="decimal" value="${esc(h.amt || '')}" placeholder="8"></label><label class="f" style="flex:1.4">Of what<input class="inp" id="hfU" maxlength="12" value="${esc(h.u || '')}" placeholder="glasses" autocomplete="off"></label><label class="f" style="flex:1">One tap adds<input class="inp" id="hfS" inputmode="decimal" value="${esc(h.step || 1)}"></label></div><p class="tiny muted">${HF.mode === 'me' ? 'Tap it up through the day and watch the ring fill.' : 'They tap it up through the day and see a ring fill. You are told the days it was reached, not the amounts.'}</p>`
-      : h.k === 'avoid'
-        ? `<p class="tiny muted">Worded as what to keep away from, like "No phone in bed". ${HF.mode === 'me' ? 'Tick the day when it was kept.' : 'They tick the day when it was kept.'}</p>`
-        : h.k === 'num'
-          ? `<label class="f" style="margin-top:8px">Measured in, optional<input class="inp" id="hfNu" maxlength="12" value="${esc(h.u || '')}" placeholder="hours" autocomplete="off"></label><p class="tiny muted">Worded as what to write down, like "Hours slept". ${HF.mode === 'me' ? 'Answer once a day and see it as a line on its page.' : "They answer once a day. You see each day's answer, and they are told so."}</p>`
-          : h.k === 'rate'
-            ? `<p class="tiny muted">1 to 5, where 1 is low and 5 is high: word it so that reads right, like "Rate your sleep". ${HF.mode === 'me' ? 'Answer once a day and see it as a line on its page.' : "They answer once a day. You see each day's answer, and they are told so."}</p>`
-            : ''
+    h.auto && guided()
+      ? hfLinkHtml(h)
+      : h.k === 'amt'
+        ? `<div class="row" style="gap:8px;margin-top:8px"><label class="f" style="flex:1">Each day<input class="inp" id="hfAm" inputmode="decimal" value="${esc(h.amt || '')}" placeholder="8"></label><label class="f" style="flex:1.4">Of what<input class="inp" id="hfU" maxlength="12" value="${esc(h.u || '')}" placeholder="glasses" autocomplete="off"></label><label class="f" style="flex:1">One tap adds<input class="inp" id="hfS" inputmode="decimal" value="${esc(h.step || 1)}"></label></div><p class="tiny muted">${HF.mode === 'me' ? 'Tap it up through the day and watch the ring fill.' : 'They tap it up through the day and see a ring fill. You are told the days it was reached, not the amounts.'}</p>`
+        : h.k === 'avoid'
+          ? `<p class="tiny muted">Worded as what to keep away from, like "No phone in bed". ${HF.mode === 'me' ? 'Tick the day when it was kept.' : 'They tick the day when it was kept.'}</p>`
+          : h.k === 'num'
+            ? `<label class="f" style="margin-top:8px">Measured in, optional<input class="inp" id="hfNu" maxlength="12" value="${esc(h.u || '')}" placeholder="hours" autocomplete="off"></label><p class="tiny muted">Worded as what to write down, like "Hours slept". ${HF.mode === 'me' ? 'Answer once a day and see it as a line on its page.' : "They answer once a day. You see each day's answer, and they are told so."}</p>`
+            : h.k === 'rate'
+              ? `<p class="tiny muted">1 to 5, where 1 is low and 5 is high: word it so that reads right, like "Rate your sleep". ${HF.mode === 'me' ? 'Answer once a day and see it as a line on its page.' : "They answer once a day. You see each day's answer, and they are told so."}</p>`
+              : ''
   }</div>
   <div class="f" id="hfO">How often${
     h.k === 'amt' || h.k === 'avoid' || isAsk(h)
@@ -1294,18 +1402,26 @@ function hbFormDraw() {
   ${HF.mode === 'lib' ? `<div class="f">Area<div class="chips" id="hfAr">${HABIT_AREAS.map(([k, l]) => `<button type="button" class="chip-b" data-act="hbAr" data-k="${k}" aria-pressed="${(HF.area || '') === k ? 'true' : 'false'}">${l}</button>`).join('')}</div></div>` : `<label class="f">Starts<input class="inp" type="date" id="hfF" value="${esc(h.from || today())}"></label>`}
   <div class="f">${HF.mode === 'lib' ? 'Usual length' : 'For how long'}<div class="chips" id="hfL">${LENGTHS.map(w => `<button type="button" class="chip-b" data-act="hbLen" data-w="${w}" aria-pressed="${w === (LENGTHS.includes(lenNow) ? lenNow : 0) ? 'true' : 'false'}">${w ? w + (w === 1 ? ' week' : ' weeks') : 'Ongoing'}</button>`).join('')}</div></div>
   ${HF.mode === 'coach' || HF.mode === 'many' ? `<button class="chk" data-act="hbKeep" id="hfK" aria-pressed="false"><span class="tb"></span><span>Keep it in my saved habits, to use with others</span></button>` : ''}
-  <p class="tiny muted" id="hfA">${!h.k && habitKind(h.n).auto ? 'This one ticks itself from what Ember already records.' : ''}</p></div>${HF.mode === 'me' ? '' : `<div class="hf-pv" id="hfPv"><div class="tiny muted">What they see in Log my day</div><div class="hf-ph" id="hfPh"></div></div>`}`;
+  <p class="tiny muted" id="hfA">${!h.k && !h.auto && !h.nolink && habitKind(h.n).auto ? 'This one ticks itself from what Ember already records.' : ''}</p></div>${HF.mode === 'me' ? '' : `<div class="hf-pv" id="hfPv"><div class="tiny muted" id="hfPvL">What they see in Log my day</div><div class="hf-ph" id="hfPh"></div></div>`}`;
   b.classList.toggle('hf2', HF.mode !== 'me');
   f.innerHTML = `<div class="row" style="gap:10px;width:100%"><button class="btn ghost" data-act="hbBack" style="flex:1">Back</button><button class="btn" data-act="hbDone" style="flex:1">Done</button></div>`;
   $('#hfN').addEventListener('input', e => {
     const a = $('#hfA');
     if (a)
-      a.textContent = habitKind(/** @type {HTMLInputElement} */ (e.target).value).auto
-        ? 'This one ticks itself from what Ember already records.'
-        : '';
+      a.textContent =
+        !HF.ed.auto && !HF.ed.nolink && habitKind(/** @type {HTMLInputElement} */ (e.target).value).auto
+          ? 'This one ticks itself from what Ember already records.'
+          : '';
   });
   hbOftSync();
-  for (const id of ['#hfN', '#hfW', '#hfNu', '#hfAm', '#hfU', '#hfS'])
+  if ($('#hfLv'))
+    $('#hfLv').addEventListener('input', () => {
+      // the name follows the number while the name is still Ember's own
+      const f = hbFormRead(),
+        n = /** @type {HTMLInputElement} */ ($('#hfN'));
+      if (n && (!n.value.trim() || n.value.trim() === HF.autoName)) n.value = HF.autoName = linkName(f.auto, f.v);
+    });
+  for (const id of ['#hfN', '#hfW', '#hfNu', '#hfAm', '#hfU', '#hfS', '#hfLv'])
     if ($(id)) $(id).addEventListener('input', hfPvSync);
   hfPvSync();
   if (!h.n) $('#hfN').focus();
@@ -1316,6 +1432,25 @@ function hfPvSync() {
   if (!box) return;
   const f = hbFormRead(),
     h = cleanHabit({ id: 'pv', ...f, n: f.n || 'What to do', days: f.days.length ? f.days : [], amt: f.amt || 1 });
+  if ($('#hfPvL')) $('#hfPvL').textContent = f.auto ? 'What they see on To do today' : 'What they see in Log my day';
+  if (h && f.auto) {
+    // a linked to-do is not in Log my day: it is a row with its figure, drawn here with nothing reached yet
+    const of = targetOf(h, { tp: 0 }),
+      l = linkOf(f.auto),
+      pr = linkProgress(h, {});
+    box.innerHTML = `<div class="hf-row" inert>${todoRow({
+      title: h.n,
+      sub: pr
+        ? '0 of ' + hbNum(pr.of) + (pr.u ? ' ' + pr.u : '')
+        : f.auto === 'protein' && !of
+          ? '0 of their protein target'
+          : 'Ticks itself' + (l && l.k === 'train' && h.k === 'wk' ? ' · 0 of ' + h.x + ' this week' : ''),
+      ring: pr || f.auto === 'protein' ? 0 : null,
+      done: false,
+      act: '',
+    })}</div>`;
+    return;
+  }
   box.innerHTML = h ? ldCard(h, newDay(today()), today(), 'From you', true) : '';
 }
 /* How often: the times a week never outnumber the days, and the line under it says what was chosen.
@@ -1363,6 +1498,8 @@ A.hbNew = ({ n, why, at }) => {
     days: [],
     from,
     to: src.len ? endOf(from, src.len) : '',
+    // a starter whose wording names a link opens linked, so the form shows what it ticks from
+    ...(guided() && !src.k && !src.auto ? habitKind(n || src.n || '') : {}),
     ...hbBare(src),
     ...(src.lid ? { lib: src.lid } : {}),
   };
@@ -1376,30 +1513,95 @@ A.hbArea = ({ k }) => {
 /* what the form holds now, so a change of kind does not lose what was typed */
 function hbFormRead() {
   const oft = hbOftRead(),
-    wk = !!$('#hfX') && !$('#hfC [aria-pressed="true"]:not([data-k=""])') && oft.x < oft.days.length,
+    wk =
+      !!$('#hfX') && !$('#hfC [aria-pressed="true"]:not([data-k=""]):not([data-k="link"])') && oft.x < oft.days.length,
     val = id => ($(id) ? $(id).value : ''),
     press = sel => {
       const el = $(sel + ' [aria-pressed="true"]');
       return el ? el.dataset : {};
-    };
+    },
+    kc = press('#hfC').k === 'link' ? '' : press('#hfC').k,
+    lk = press('#hfC').k === 'link' ? press('#hfLk').k || '' : '',
+    lv = $('#hfLv') ? num(val('#hfLv')) * (lk === 'water' ? 1000 : 1) : 0;
   return {
     n: val('#hfN').trim(),
     why: val('#hfW').trim(),
     days: hbOftRead().days,
     from: /^\d{4}-\d{2}-\d{2}$/.test(val('#hfF')) ? val('#hfF') : today(),
     weeks: +(press('#hfL').w || 0),
-    k: press('#hfC').k || (wk ? 'wk' : ''),
+    k: kc || (wk ? 'wk' : ''),
     tod: press('#hfT').k || '',
+    // linked to a figure Ember holds (links.js): the link, and its target in the link's own unit
+    ...(lk ? { auto: lk, v: lk === 'protein' && !(lv > 0) ? 0 : cleanTarget(lk, lv) } : {}),
     ...($('#hfAm') ? { amt: num(val('#hfAm')), u: val('#hfU').trim(), step: num(val('#hfS')) || 1 } : {}),
     ...($('#hfNu') ? { u: val('#hfNu').trim() } : {}),
     ...(wk ? { x: oft.x } : {}),
   };
 }
 A.hbKind = ({ k }) => {
-  const { weeks, ...f } = hbFormRead();
-  HF.ed = { ...HF.ed, ...f, to: endOf(f.from, weeks), k: k || (f.k === 'wk' ? 'wk' : '') };
+  const { weeks, auto, v, ...f } = hbFormRead(),
+    { auto: a0, v: v0, nolink, ...ed } = HF.ed,
+    link = k === 'link' ? auto || a0 || 'steps' : '';
+  HF.ed = {
+    ...ed,
+    ...f,
+    to: endOf(f.from, weeks),
+    k: k && k !== 'link' ? k : f.k === 'wk' ? 'wk' : '',
+    // Linked keeps the link there was; any other choice lets go of it, and "A tick" chosen by hand stays a
+    // tick whatever the wording says
+    ...(link
+      ? { auto: link, v: auto ? v : v0 || cleanTarget(link, 0) }
+      : k === '' && (auto || a0)
+        ? { nolink: 1 }
+        : {}),
+  };
+  if (link) hfLinkName(a0, v0);
   hbDraw();
 };
+/* the name follows the link while it is empty or still the name Ember gave */
+function hfLinkName(wasK, wasV) {
+  const h = HF.ed,
+    own = h.n && h.n !== HF.autoName && h.n !== linkName(wasK, wasV);
+  if (!own) h.n = HF.autoName = linkName(h.auto, h.v);
+}
+A.hbLink = ({ k }) => {
+  const { weeks, auto, v, ...f } = hbFormRead();
+  HF.ed = { ...HF.ed, ...f, to: endOf(f.from, weeks), auto: k, v: cleanTarget(k, 0) };
+  hfLinkName(auto, v);
+  hbDraw();
+};
+/* the part of the form for a linked to-do: which figure, and the number to reach */
+function hfLinkHtml(h) {
+  const l = linkOf(h.auto) || LINKS[0],
+    me = HF.mode === 'me',
+    shown = l.k === 'water' ? Math.round(((h.v || l.def) / 1000) * 10) / 10 : h.v || (l.k === 'protein' ? '' : l.def),
+    unit = {
+      water: 'litres a day',
+      steps: 'steps a day',
+      move: 'minutes a day',
+      sleep: 'hours a night',
+      protein: 'g a day',
+      fibre: 'g a day',
+    }[l.k],
+    how = {
+      water: 'the water ' + (me ? 'you' : 'they') + ' log',
+      steps: (me ? 'your' : 'their') + ' watch or phone, or steps typed in',
+      move: 'exercise logged, sessions in Ember and workouts a watch sends',
+      train: 'a session in Ember, exercise logged, or a workout a watch sends',
+      sleep: (me ? 'your' : 'their') + ' watch, or sleep typed in',
+      protein: 'the food ' + (me ? 'you' : 'they') + ' log',
+      fibre: 'the food ' + (me ? 'you' : 'they') + ' log',
+      log: 'the food diary: breakfast, lunch and dinner each with something in them',
+      weigh: 'a weigh-in logged that day',
+      photo: 'a progress photo saved that day. The photo stays private',
+      ready: "the Train tab's recovery check-in",
+    }[l.k];
+  return `<div class="tiny muted" style="margin-top:8px">Linked to</div><div class="chips" id="hfLk">${LINKS.map(x => `<button type="button" class="chip-b" data-act="hbLink" data-k="${x.k}" aria-pressed="${x.k === l.k ? 'true' : 'false'}">${x.label}</button>`).join('')}</div>${
+    l.max
+      ? `<label class="f" style="margin-top:8px">Target, ${unit}<input class="inp" id="hfLv" inputmode="decimal" autocomplete="off" value="${esc(shown)}" placeholder="${l.k === 'protein' ? (me ? 'Your protein target' : 'Their protein target') : ''}"></label>`
+      : ''
+  }<p class="tiny muted" id="hfLs">Ticks itself from ${how}. ${me ? '' : 'You are told the days it was reached, not the figure. '}${l.k === 'sleep' ? 'A usual figure, not advice for a condition. ' : ''}${l.k === 'train' ? 'Set how many times a week below.' : ''}</p>`;
+}
 A.hbX = (_, el) => {
   if (el.hasAttribute('disabled')) return;
   $$('#hfX .chip-b').forEach(b => b.setAttribute('aria-pressed', String(b === el)));
@@ -1465,8 +1667,9 @@ A.hbDone = () => {
       gaps: old.gaps,
       lib: old.lib,
       ev: old.ev,
-      // a habit counted by the week can still tick itself (weigh in three times a week)
-      ...(f.k && f.k !== 'wk' ? {} : habitKind(n)),
+      // a habit counted by the week can still tick itself (weigh in three times a week). A link chosen in the
+      // form stands; with none, the wording may still name one, unless "A tick" was chosen by hand
+      ...(f.auto ? {} : (f.k && f.k !== 'wk') || old.nolink ? {} : habitKind(n)),
     });
   if (HF.mode === 'lib') return hlSave(h, weeks);
   if (HF.mode !== 'me' && $('#hfK') && $('#hfK').getAttribute('aria-pressed') === 'true') h.lib = hlKeep(h, weeks);
@@ -1481,7 +1684,7 @@ A.hbSave = async () => {
   if (HF.mode === 'many') return hbManySend();
   const list = HF.list.slice(0, 20);
   if (HF.mode === 'me') {
-    P.habits = list.slice(0, 8);
+    P.habits = list.slice(0, 14);
     saveProfile();
     closeSheet();
     render();
