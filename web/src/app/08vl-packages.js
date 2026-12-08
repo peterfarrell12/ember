@@ -657,7 +657,7 @@ async function pkgStepSheet(k, s) {
     body = `<label class="f">The habit<input class="inp" id="phT" maxlength="80" value="${esc(v.t || '')}" placeholder="30 g of protein at breakfast" autocomplete="off"></label>
       <label class="f">Why, optional<input class="inp" id="phW" maxlength="140" value="${esc(v.why || '')}" placeholder="Keeps you full until lunch"></label>
       <label class="f">For how many days<input class="inp tn" id="phL" type="number" inputmode="numeric" min="1" max="${PKG_HABIT_MAX}" value="${v.len || 14}"></label>
-      <p class="tiny muted">It joins their habits on Today for those days, to tick each day.</p>`;
+      <p class="tiny muted">It joins their habits on Overview for those days, to tick each day.</p>`;
   } else if (k === 'note') {
     body = `<label class="f">What it says<textarea class="inp" id="pnT" rows="4" maxlength="400" placeholder="Halfway there. Look how far you have come.">${esc(v.t || '')}</textarea></label><p class="tiny muted">It shows in their package on its day.</p>`;
   } else if (k === 'message') {
@@ -1162,7 +1162,7 @@ A.pkgNudgeIt = () => {
   closeAll();
   chatWith(
     cl.id,
-    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Today.`,
+    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Overview.`,
   );
 };
 /* their own copy: leave steps out for them, or put one on another day */
@@ -1212,7 +1212,7 @@ A.pkgNudgeAll = ({ id }) => {
   if (!it || !behind.length) return;
   PKG.nudge = { id, links: behind.map(x => x.c.link) };
   openSheet(
-    `${sh('Message the ' + behind.length + ' behind')}<div class="sheet-b"><p class="small muted">To ${esc(behind.map(x => x.c.name.split(' ')[0]).join(', '))}. Each gets it in their own conversation with you.</p><label class="f">Your message<textarea class="inp" id="pkNu" rows="4" maxlength="600">Hi, a few steps of ${esc(it.title)} are waiting for you on Today. No pressure to do them all at once: pick one today and go from there.</textarea></label></div><div class="sheet-f"><button class="btn ember" data-act="pkgNudgeGo" id="pkNuGo">Send to ${behind.length}</button></div>`,
+    `${sh('Message the ' + behind.length + ' behind')}<div class="sheet-b"><p class="small muted">To ${esc(behind.map(x => x.c.name.split(' ')[0]).join(', '))}. Each gets it in their own conversation with you.</p><label class="f">Your message<textarea class="inp" id="pkNu" rows="4" maxlength="600">Hi, a few steps of ${esc(it.title)} are waiting for you on Overview. No pressure to do them all at once: pick one today and go from there.</textarea></label></div><div class="sheet-f"><button class="btn ember" data-act="pkgNudgeGo" id="pkNuGo">Send to ${behind.length}</button></div>`,
   );
 };
 A.pkgNudgeGo = async () => {
@@ -1578,7 +1578,7 @@ A.pkgStep = ({ pkg, step }) => {
   const s = x.step;
   libMark(pkg); // the package was opened
   if (PKG_CAL.includes(s.k)) return A.calGo({ id: pkgCalId(pkg, s.id) });
-  if (s.k === 'habit') return toast('It is in your habits on Today, to tick each day.');
+  if (s.k === 'habit') return toast('It is in your habits on Overview, to tick each day.');
   if (s.k === 'form') return pkgFormOpen(r, x);
   if (s.k === 'note')
     return pkgSheet(

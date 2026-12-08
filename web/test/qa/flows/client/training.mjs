@@ -296,7 +296,8 @@ export default [
         );
       await b.locator('#todo').scrollIntoViewIfNeeded();
       await ctx.snap(b, 'tr.todo-days', { all: true, name: 'Client: To do today with what the coach put on the day' });
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await settle(b, 800);
       ctx.calText = await top(b);
       assert.match(ctx.calText, /Hotel room circuit/, 'the workout is on the calendar day');
@@ -725,7 +726,8 @@ export default [
       ctx.goneToast = await b.evaluate(() =>
         [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '),
       );
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await settle(b, 800);
       await ctx.snap(b, 'tr.cal-after', {
         all: true,

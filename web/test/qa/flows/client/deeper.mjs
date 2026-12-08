@@ -17,8 +17,9 @@ const msgs = async (ctx, link) =>
 /** the client's conversation with the coach, whether the chat button opens it or a list of conversations */
 async function openTalk(ctx, pg, coach = 'Coach Ann') {
   await ctx.closeSheets(pg);
-  await pg.waitForSelector('#msgFab:not(.hide)', { timeout: 20000 });
-  await pg.click('#msgFab');
+  await pg.click('.tabs [data-tab="hub"]');
+  await pg.waitForSelector('#hubMsgs', { timeout: 20000 });
+  await pg.click('#hubMsgs');
   if (
     !(await pg
       .waitForSelector('#chBody', { timeout: 2500 })
@@ -559,7 +560,9 @@ export default [
       console.log('      before ending: exAdd', p1.exAdd, 'exBy', p1.exBy, 'tBy', p1.tBy);
       const todo1 = (await d.locator('#todo').count()) ? await text(d, '#todo') : '';
       assert.match(todo1, /water/i, "the coach's water target is on Dee's To do today");
-      assert.equal(await d.locator('#msgFab:not(.hide)').count(), 1, 'the chat button is there while coached');
+      await d.click('.tabs [data-tab="hub"]');
+      assert.equal(await d.locator('#hubMsgs').count(), 1, 'Messages is in Hub while coached');
+      await d.click('.tabs [data-tab="today"]');
 
       // Dee is not offered ending it: she can stop sharing, and the coach is told
       await ctx.act(d, 'myCoach');
@@ -621,7 +624,9 @@ export default [
       assert.ok(!p2.exAdd, 'exercise calories were the coach’s choice, so they go with the coach');
       assert.ok(!p2.co, 'what the coach set that needs a coach is gone from the profile');
       assert.doesNotMatch(today, /Coach Ann/, 'Today no longer names the coach');
-      assert.equal(await d.locator('#msgFab:not(.hide)').count(), 0, 'no chat button without a coach');
+      await d.click('.tabs [data-tab="hub"]');
+      assert.equal(await d.locator('#hubMsgs').count(), 0, 'no Messages tile in Hub without a coach');
+      await d.click('.tabs [data-tab="today"]');
       const todo2 = (await d.locator('#todo').count()) ? await text(d, '#todo') : '';
       console.log('      To do today after ending:', todo2.slice(0, 300) || '(no card)');
       ctx.endAsk = ask;

@@ -54,7 +54,8 @@ const open = async (args, grant) => {
   await pg.click('[data-act="saveTargets"]');
   await pg.waitForTimeout(400);
   await pg.click('[data-act="celeNext"]');
-  await pg.click('.fab');
+  await pg.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+  await pg.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
   await pg.click('[data-act="barcode"]');
   return { browser, pg, errs };
 };

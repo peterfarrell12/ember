@@ -143,7 +143,7 @@ function fvNutrition(t, z) {
   const fiT = P.t.fi || FIBRE_GUIDE,
     mac = (l, cur, goal, c) =>
       `<div class="fv-m"><span>${l}</span><i><u style="width:${clamp(goal ? (cur / goal) * 100 : 0, 0, 100)}%;background:${c}"></u></i><em class="tn"><b>${r0(cur)}</b> / ${goal} g</em></div>`;
-  return `<button class="fv-card fv-nu" id="fvNutrition" data-act="tab" data-tab="nutrition" data-tour="today.meals" aria-label="Nutrition: ${fmt(r0(t.k))} of ${fmt(z.b)} kcal. Open your diary"><div class="fv-hd"><h2>${ic('fork')}Nutrition</h2><span class="tn">${fmt(r0(t.k))} of ${fmt(z.b)} kcal</span></div><div class="fv-bar"><i style="width:${clamp(z.b ? (t.k / z.b) * 100 : 0, 0, 100)}%" class="${t.k > z.hi ? 'over' : ''}"></i></div><div class="fv-ms">${mac('Protein', t.p, P.t.p, 'var(--m-p)')}${mac('Carbs', t.c, P.t.c, 'var(--m-c)')}${mac('Fat', t.f, P.t.f, 'var(--m-f)')}${mac('Fibre', t.fi, fiT, 'var(--good)')}</div></button>`;
+  return `<button class="fv-card fv-nu" id="fvNutrition" data-act="tab" data-tab="nutrition" data-tour="today.meals" aria-label="Nutrition: ${fmt(r0(t.k))} of ${fmt(z.b)} kcal, protein ${r0(t.p)} of ${P.t.p} g, carbohydrate ${r0(t.c)} of ${P.t.c} g, fat ${r0(t.f)} of ${P.t.f} g, fibre ${r0(t.fi)} of ${fiT} g${P.t.fi ? '' : ', the guideline for adults'}. Open your diary"><div class="fv-hd"><h2>${ic('fork')}Nutrition</h2><span class="tn">${fmt(r0(t.k))} of ${fmt(z.b)} kcal</span></div><div class="fv-bar"><i style="width:${clamp(z.b ? (t.k / z.b) * 100 : 0, 0, 100)}%" class="${t.k > z.hi ? 'over' : ''}"></i></div><div class="fv-ms">${mac('Protein', t.p, P.t.p, 'var(--m-p)')}${mac('Carbs', t.c, P.t.c, 'var(--m-c)')}${mac('Fat', t.f, P.t.f, 'var(--m-f)')}${mac('Fibre', t.fi, fiT, 'var(--good)')}</div></button>`;
 }
 /* the workout tile: today's session with Start, and the week's sessions as dots. Not drawn with no programme. */
 function fvWorkout(tk) {
@@ -193,10 +193,21 @@ function fvProgress(tk) {
       `<button class="fv-pt" data-act="fvProg" data-v="move" id="fvSteps"><span class="fv-pk">${ic('pulse')}Steps</span><b class="num">${fmt(r0(avg(steps)))}</b><small>a day, last 7 days</small>${fvBars(steps, sg ? sg.v : 0)}</button>`,
     );
   const sleep = hs.map(h => +h.sl || 0);
-  if (sleep.some(Boolean))
+  if (sleep.some(Boolean)) {
+    // where the latest night came from is said, as the Recovery tile said it: WHOOP, typed in, or the phone's health store
+    const lk = keys.filter(k => +(P.hist[k] || {}).sl > 0).slice(-1)[0] || tk,
+      lh = P.hist[lk] || {},
+      from = lh.ws
+        ? 'WHOOP'
+        : Array.isArray(lh.ty) && lh.ty.includes('sl')
+          ? 'Typed by you'
+          : hkOn()
+            ? hkName()
+            : 'Wearable';
     tiles.push(
-      `<button class="fv-pt" data-act="${mineOn() ? 'fvProg' : 'body'}" data-v="weight" data-date="${tk}" id="fvSleep"><span class="fv-pk">${ic('moon')}Sleep</span><b class="num">${sleepTxt(avg(sleep))}m</b><small>a night, last 7 days</small>${fvLine(sleep) || fvBars(sleep, 0)}</button>`,
+      `<button class="fv-pt" data-act="body" data-date="${lk}" id="fvSleep" aria-label="Sleep, ${sleepTxt(avg(sleep))} a night over the last 7 days. ${from}. Open the night in detail"><span class="fv-pk">${ic('moon')}Sleep</span><b class="num">${sleepTxt(avg(sleep))}m</b><small>a night, last 7 days · ${esc(from)}</small>${fvLine(sleep) || fvBars(sleep, 0)}</button>`,
     );
+  }
   // weight: the average of the last seven days' weigh-ins with the low and the high, so one heavy day reads as one day
   const wts = P.wts.slice().sort((a, b) => (a.d < b.d ? -1 : 1));
   if (wts.length) {
@@ -283,7 +294,7 @@ function viewOverview() {
     know = note || insightStrip(),
     name = fvFirst();
   return `${banner}
-  <div class="fv-h" id="fvHead"><small>${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}</small><h1>${name ? 'Hi, ' + esc(name) : 'Today'}</h1></div>
+  <div class="fv-h" id="fvHead"><button class="fv-date" data-act="cal" aria-label="${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}. Open the calendar">${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}${ic('chev-r')}</button><h1>${name ? 'Hi, ' + esc(name) : 'Today'}</h1></div>
   ${cyLine(tk)}
   ${nextCard(next, true)}${tuStrip()}
   ${fvTargets(tk, t, z)}${ownTargetsNote()}
@@ -292,6 +303,7 @@ function viewOverview() {
   ${planStrip(tk)}
   ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', tk)}
   ${fvWorkout(tk)}
+  ${exerciseCard(d, t)}${svSection(d)}
   ${P.fast && P.fast.on ? `<div class="trks q fv-fast">${fastTile(trackerTiles(d, t, false).tile)}</div>` : ''}
   ${fvProgress(tk)}
   ${hkNudge()}${weekReviewCard()}${know}`;
@@ -366,7 +378,7 @@ function hubCheckin() {
 }
 function viewHub() {
   const tile = (act, attr, icon, title, sub, o = {}) =>
-    `<button class="hub-t" data-act="${act}" ${attr}><span class="hub-i">${ic(icon)}</span>${o.n ? `<b class="hub-n">${o.n > 9 ? '9+' : o.n}</b>` : ''}<b>${title}</b><small>${sub}</small>${o.bar != null ? `<span class="fv-bar"><i style="width:${clamp(o.bar * 100, 0, 100)}%"></i></span>` : ''}</button>`;
+    `<button class="hub-t" data-act="${act}" ${attr}>${o.face ? `<img class="hub-i hub-face" src="${esc(o.face)}" alt="">` : `<span class="hub-i">${ic(icon)}</span>`}${o.n ? `<b class="hub-n">${o.n > 9 ? '9+' : o.n}</b>` : ''}<b>${title}</b><small>${sub}</small>${o.bar != null ? `<span class="fv-bar"><i style="width:${clamp(o.bar * 100, 0, 100)}%"></i></span>` : ''}</button>`;
   const tiles = [],
     co = hasCoach(),
     who = co ? esc(fvCoachFirst()) : '';
@@ -382,7 +394,7 @@ function viewHub() {
         last
           ? esc((last.f === 'u' ? 'You: ' : who + ': ') + last.t.slice(0, 60))
           : 'Ask ' + who + ' anything about your plan',
-        { n: un },
+        { n: un, face: photoOk(P.coachPhoto) ? P.coachPhoto : '' },
       ),
     );
     // group chats: one opens straight away, several (or an invitation) open the list

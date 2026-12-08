@@ -148,7 +148,7 @@ try {
   await step('without a phone health store (a browser) nothing about it is shown', async () => {
     const pg = await open({ health: false });
     assert.doesNotMatch(await text(pg, '#main'), /Apple Health/);
-    await pg.click('#chipYou');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="openConnections"]');
     assert.doesNotMatch(await text(pg, '.sheet >> nth=-1'), /Connect Apple Health/);
     await pg.context().close();
@@ -216,7 +216,7 @@ try {
   );
 
   await step('a second sync adds nothing twice', async () => {
-    await pg.click('#chipYou');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="openConnections"]');
     const before = (await profile(pg)).hk.at;
     await pg.click('[data-act="hkSyncNow"]');
@@ -264,7 +264,7 @@ try {
       );
       await pg.reload();
       await pg.waitForSelector('nav.tabs .tab');
-      await pg.click('#chipYou');
+      await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await pg.click('[data-act="openConnections"]');
       await pg.click('[data-act="hkSyncNow"]');
       await pg.waitForFunction(() => window.__hk.saved.length >= 4, null, { timeout: 10000 });
@@ -309,7 +309,8 @@ try {
     'the Add sheet and Today lead with what was had around this time on an earlier day, and say when',
     async () => {
       const p2 = await open({ health: false });
-      await p2.click('.fab');
+      await p2.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await p2.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await p2.click('[data-act="addGo"][data-k="food"], #addTiles [data-k="food"], #q').catch(() => {});
       await p2.waitForSelector('#q');
       await p2.fill('#q', 'porridge');
@@ -348,7 +349,8 @@ try {
           rail.indexOf(names[0]) > 0 && rail.indexOf(names[0]) < rail.indexOf(names[1]),
           'it comes first on Today',
         );
-        await p2.click('.fab');
+        await p2.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+        await p2.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
         await p2.waitForSelector('#q');
         await p2.waitForSelector('#addNear');
         const list = await text(p2, '#addBody');

@@ -124,14 +124,14 @@ function myPulseCard(D) {
             got = vs.filter(Boolean);
           return `<div><div class="between small"><span>${l}</span><b class="tn">${got.length ? (got.reduce((a, b) => a + b, 0) / got.length).toFixed(1) : 'n/a'}</b></div><div class="pbars">${vs.map(v => `<i style="height:${v ? v * 20 : 4}%" class="${v ? '' : 'none'}"></i>`).join('')}</div></div>`;
         }).join('') + `<p class="tiny muted">The last four weeks, a bar a day, out of 5.</p>`
-      : `<p class="small muted">${on ? 'You are asked on Today. Your answers show here from tomorrow.' : 'Three taps a day for mood, energy and hunger, and a line over the weeks to set beside your food and training.'}</p>`
+      : `<p class="small muted">${on ? 'You are asked on Overview. Your answers show here from tomorrow.' : 'Three taps a day for mood, energy and hunger, and a line over the weeks to set beside your food and training.'}</p>`
   }</section>`;
 }
 A.myPulseFlip = () => {
   P.pulseSelf = !P.pulseSelf;
   saveProfile();
   render();
-  toast(P.pulseSelf ? 'You are asked each day on Today.' : 'Stopped.');
+  toast(P.pulseSelf ? 'You are asked each day on Overview.' : 'Stopped.');
 };
 
 /* ---------- different calories on the days you train ---------- */

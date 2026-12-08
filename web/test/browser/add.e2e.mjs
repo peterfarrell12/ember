@@ -52,12 +52,13 @@ const open = async ({ width = 390, height = 844, guided = true, on = '2026-12-12
     await pg.fill('#hcY', '1990');
     await pg.click('#hcCard .btn');
   }
-  await pg.waitForSelector('.tabs [data-tab="progress"], .fab');
+  await pg.waitForSelector('.tabs [data-tab="today"], .fab');
   return pg;
 };
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
 const add = async pg => {
-  await pg.click('.fab, [data-act="add"] >> nth=0');
+  await pg.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+  await pg.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
   await pg.waitForSelector('#addBody');
   await pg.waitForSelector('#addList');
 };
@@ -127,6 +128,7 @@ try {
     assert.match(await text(pg, '#cutList .frow >> nth=0'), /Stout[\s\S]*Had before/);
     await pg.click('#addFoot [data-act="close"]');
     await pg.waitForFunction(() => !document.querySelector('#addBody'));
+    await pg.click('.tabs [data-tab="nutrition"]');
     assert.match(await text(pg, '#main'), /Stout/);
     await pg.context().close();
   });

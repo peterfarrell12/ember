@@ -263,7 +263,7 @@ try {
   await step(
     "anyone signed in can open the coach view and make an invitation with a code",
     async () => {
-      await a.click("#chipYou");
+      await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await a.click('[data-act="modeGo"][data-m="coach"]');
       // the first time in, the coach's first run opens, asking for the coach terms; this coach leaves it for later
       await a.waitForSelector("#csRun #csTerms");
@@ -300,7 +300,8 @@ try {
     "the invite link shows who it is from; nothing is shared unless the client switches it on",
     async () => {
       // something in the diary first, so there is something to share
-      await b.click(".fab");
+      await b.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await b.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await b.fill("#q", "banana");
       await b.click("#addList .res >> nth=0");
       await b.click("#fdGo");
@@ -327,7 +328,7 @@ try {
       await b.click("#cjGo");
       await b.waitForFunction(() => !document.querySelector("#cjBody"));
       await closeSheets(b);
-      await b.click("#chipYou");
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       assert.match(
         await text(b, "#main"),
         /Your coach: Coach Ann \| Sees your food and training/,
@@ -370,7 +371,8 @@ try {
       );
       assert.match(await text(a, "#main"), /Banana/);
       // tap about as the coach might: add water, log a food
-      await a.click(".fab");
+      await a.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await a.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await a.fill("#q", "banana");
       await a.click("#addList .res >> nth=0");
       await a.click("#fdGo");
@@ -457,7 +459,7 @@ try {
     await b.waitForSelector("nav.tabs .tab");
     await b.waitForTimeout(2500);
     await closeSheets(b);
-    await b.click("#chipYou");
+    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await b.click('#main [data-act="chat"]');
     await b.waitForSelector("#chBody");
     assert.match(await text(b, "#chBody"), /How did the session go\?/);
@@ -1230,7 +1232,7 @@ try {
       const start = `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
       // not tracking: nothing about a cycle under Your coach
       await closeSheets(b);
-      await b.click("#chipYou");
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await b.click('[data-act="myCoach"]');
       await b.waitForSelector('.sheet [data-act="cgShare"]');
       assert.equal(await b.locator("#cyShareRow").count(), 0);
@@ -1288,7 +1290,7 @@ try {
     "the client can see exactly what the coach sees, and pausing takes it away at once",
     async () => {
       await closeSheets(b);
-      await b.click("#chipYou");
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await b.click('[data-act="myCoach"]');
       await b.click('[data-act="cgSees"]');
       await b.waitForFunction(() =>
@@ -1336,7 +1338,7 @@ try {
     async () => {
       // a client is not offered ending it; the coach ends it, here from the line about sharing having stopped
       await closeSheets(b);
-      await b.click("#chipYou");
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await b.click('[data-act="myCoach"]');
       assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
       await closeSheets(b);
@@ -1353,13 +1355,13 @@ try {
         ).data.every((l) => l.status === "ended"),
       );
       await b.reload();
-      await b.waitForSelector("#chipYou", { timeout: 20000 });
+      await b.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]', { timeout: 20000 });
       // a reload stays on the page it was on (You); the line is on Today
       await b.click('.tabs [data-tab="today"]');
       await b.waitForSelector('[data-act="coEndedOk"]', { timeout: 30000 });
       assert.match(await text(b, "#main"), /Your coaching with Coach Ann has ended/);
       await b.click('[data-act="coEndedOk"]');
-      await b.click("#chipYou").catch(() => {});
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]').catch(() => {});
       assert.match(await text(b, "#main"), /Join a coach/);
       await a.reload();
       await a.waitForSelector('[data-act="cgInvite"]', { timeout: 20000 });
@@ -1475,7 +1477,7 @@ try {
         await d.waitForFunction(() => !document.querySelector("#phGoBtn"));
       };
       await closeSheets(d);
-      await d.click("#chipYou");
+      await d.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await d.click('[data-act="photos"]');
       await d.waitForSelector('#phBody [data-act="phAdd"]');
       await add("p1.jpg", true);
@@ -1506,7 +1508,7 @@ try {
       await shot(a, "coach-photos", true);
       await closeSheets(a);
       // the client changes their mind
-      await d.click("#chipYou");
+      await d.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await d.click('[data-act="photos"]');
       await d.click('#phBody .pht:has-text("Shared")');
       await d.click('[data-act="phShare"]');
@@ -1918,22 +1920,12 @@ try {
       await until("the message taken back", async () => (await admin.from("coach_outbox").select("id")).data.length === 0);
       // the conversation itself. The client gets to it from the button above the microphone, and it is a page
       // of its own, not a sheet
-      await d.waitForSelector("#msgFab:not(.hide)");
-      // the button is the coach's own photo, since they added one to their page
-      await d.waitForSelector('#msgFab.face img[src^="data:image/jpeg"]');
-      // from the top of the page (wherever an earlier step left it): the button is in view
-      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
-      await d.waitForTimeout(200);
-      await d.waitForSelector("#msgFab:not(.tuck)");
-      await shot(d, "client-chat-button");
-      // reading down a page tucks the button away, so it is never over the control being reached for
-      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
-      await d.waitForTimeout(200);
-      await d.evaluate(() => (document.querySelector("#main").scrollTop = 240));
-      await d.waitForSelector("#msgFab.tuck");
-      await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
-      await d.waitForSelector("#msgFab:not(.tuck)");
-      await d.click("#msgFab");
+      // Messages is the first tile in Hub, with the coach's own photo since they added one to their page
+      await d.click('.tabs [data-tab="hub"]');
+      await d.waitForSelector('#hubMsgs img.hub-face[src^="data:image/jpeg"]');
+      assert.equal(await d.locator("#msgFab").count(), 0, "the floating chat button is gone");
+      await shot(d, "client-hub");
+      await d.click("#hubMsgs");
       await d.waitForSelector('#chBody .bub[data-id^="m"]');
       assert.equal(
         await d.evaluate(() => document.querySelector(".scrim.chat-pg .sheet").offsetHeight === document.querySelector("#app").offsetHeight),
@@ -2005,7 +1997,7 @@ try {
       await until("the unread count in the client's tab title", async () => /^\(2\) Ember$/.test(await d.title()), 45000);
       const notes = await d.evaluate(() => window.__notes);
       assert.ok(notes.length >= 1 && /^Coach Ann: .*Same again tomorrow/.test(notes[notes.length - 1]), JSON.stringify(notes));
-      assert.equal(await d.innerText("#msgFabN"), "2", "and the chat button carries the count");
+      assert.equal(await d.innerText("#hubN"), "2", "and the Hub tab carries the count");
       await shot(a, "coach-chat", true);
       await a.keyboard.press("Escape");
       // on a phone the coach has every conversation under one tab, unread first
@@ -2653,8 +2645,8 @@ try {
       await a.waitForSelector("#castLog");
       assert.match(await text(a, "#castLog"), /Morning \{name\}, one to tick off before the weekend\. \| Seen by 0 of 2[\s\S]*2 clients · with Before your first session/);
       await d.evaluate(() => (document.querySelector("#main").scrollTop = 0));
-      await d.waitForSelector("#msgFab:not(.hide):not(.tuck)");
-      await d.click("#msgFab");
+      await d.click('.tabs [data-tab="hub"]');
+      await d.click("#hubMsgs");
       await d.waitForSelector('#chBody .bub-card:has-text("Before your first session")', { timeout: 20000 });
       assert.match(await text(d, '#chBody .bub:has(.bub-card:has-text("Before your first session"))'), /Morning Dee, one to tick off before the weekend\. \| Before your first session \| Sent to several clients/);
       await shot(d, "client-broadcast");
