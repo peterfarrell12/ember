@@ -246,7 +246,7 @@ try {
     await a.click('[data-act="lbShelf"][data-s="vault"]');
     await a.waitForSelector('[data-act="libNew"]');
     await a.click('[data-act="libNew"]');
-    await a.click('[data-act="libNew"][data-kind="guide"]');
+    await a.click('.sheet [data-act="libNew"][data-kind="guide"]');
     await a.fill("#liT", "Why motivation fades");
     await a.fill("#liB", "# The short version\nMotivation comes and goes. Habits stay.");
     await a.click('[data-act="libAud"]');
@@ -338,8 +338,9 @@ try {
       return data.length === 1 && Object.keys(data[0].data.pkr || {}).length === 1 && Object.keys(data[0].data.calr || {}).length === 1;
     });
     await openClient(a);
-    await a.waitForFunction(() => /Ignite phase/.test(document.querySelector("#cvPkgs")?.textContent || ""), null, { timeout: 15000 });
-    assert.match(await text(a, "#cvPkgs"), /Packages[\s\S]*Ignite phase[\s\S]*Day 1 of 14 · 2 of 3 done/);
+    await a.waitForFunction(() => /Ignite phase/.test(document.querySelector("#chPkg")?.textContent || ""), null, { timeout: 15000 });
+    // a package is a slim strip under the client's header
+    assert.match(await text(a, "#chPkg"), /Ignite phase[\s\S]*Day 1 of 14 · 2 of 3 done/);
     await shot(a, "pkg-client", true);
     const sent = (await admin.from("coach_status").select("data")).data[0].data,
       pkgId = (await admin.from("coach_items").select("id").eq("kind", "package")).data[0].id;
@@ -353,14 +354,14 @@ try {
     assert.match(await text(a, ".pk-view"), /Bee[\s\S]*What made you start\?[\s\S]*wedding in June/);
     await shot(a, "pkg-page", true);
     await openClient(a);
-    await a.waitForSelector("#cvPkgs");
+    await a.waitForSelector("#chPkg");
   });
   await step("pausing stops it, stopping takes it away", async () => {
-    await a.click('#cvPkgs [data-act="pkgClientMenu"]');
+    await a.click('#chPkg [data-act="pkgClientMenu"]');
     await a.click('[data-act="pkgPause"]');
-    await a.waitForFunction(() => /Paused/.test(document.querySelector("#cvPkgs")?.textContent || ""), null, { timeout: 15000 });
-    assert.match(await text(a, "#cvPkgs"), /Paused/);
-    await a.click('#cvPkgs [data-act="pkgClientMenu"]');
+    await a.waitForFunction(() => /Paused/.test(document.querySelector("#chPkg")?.textContent || ""), null, { timeout: 15000 });
+    assert.match(await text(a, "#chPkg"), /Paused/);
+    await a.click('#chPkg [data-act="pkgClientMenu"]');
     await a.click("#pkStop");
     await a.click('.toast [data-act="pkgStop"]');
     await until("the package taken back", async () => {
