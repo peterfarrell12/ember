@@ -1414,8 +1414,17 @@ A.hbEdit = ({ id }) => {
   HF.ed = { ...HF.list.find(h => h.id === id) };
   hbDraw();
 };
+/* a person's own habits are kept as each is made or removed, so closing the sheet with the cross loses nothing
+   (everyday QA, 7 December 2026: a habit added and then closed was gone). A coach's still go when Save is pressed. */
+function hbKeepMine() {
+  if (!HF || HF.mode !== 'me') return;
+  P.habits = HF.list.slice(0, 8);
+  saveProfile();
+  render();
+}
 A.hbDel = ({ id }) => {
   HF.list = HF.list.filter(h => h.id !== id);
+  hbKeepMine();
   hbDraw();
 };
 A.hbBack = () => {
@@ -1464,6 +1473,7 @@ A.hbDone = () => {
   HF.list = putIn(HF.list, h);
   HF.ed = null;
   HF.next = null;
+  hbKeepMine();
   hbDraw();
 };
 A.hbSave = async () => {

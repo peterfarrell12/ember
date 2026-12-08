@@ -519,7 +519,7 @@ function pmDraw() {
           )
           .join('')}</div>`
   }<p class="tiny muted">${PT_NOTE}</p>`;
-  f.innerHTML = `${ptBoxHtml(T, has ? 'Ask for a change' : 'Three days a week at home with dumbbells')}${has ? `<div class="row pt-pmb"><button class="btn ghost" data-act="pmKeep" data-edit="1" ${T.busy ? 'disabled' : ''}>Change by hand</button><button class="btn ember" data-act="pmKeep" id="pmStart" ${T.busy ? 'disabled' : ''}>Start this programme</button></div>` : ''}`;
+  f.innerHTML = `${ptBoxHtml(T, has ? 'Ask for a change' : '3 days at home, dumbbells')}${has ? `<div class="row pt-pmb"><button class="btn ghost" data-act="pmKeep" data-edit="1" ${T.busy ? 'disabled' : ''}>Change by hand</button><button class="btn ember" data-act="pmKeep" id="pmStart" ${T.busy ? 'disabled' : ''}>Start this programme</button></div>` : ''}`;
   const last = b.querySelector('.pt-body > :last-child');
   if (last && T.turns.length > 1) last.scrollIntoView({ block: 'nearest' });
 }

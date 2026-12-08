@@ -456,7 +456,7 @@ function tuOfferCard() {
     st = tuState(side),
     pr = tourProgress(side, st, tuWho(side));
   if (st.off || pr.began || pr.all) return '';
-  return `<section class="card tu-offer" id="tuOffer"><div class="grow"><h2>New here? Take the tour</h2><p class="small muted">${side === 'coach' ? `${pr.n} short chapters on your Sample clients, about ${pr.mins} minutes in all. You press the real buttons, and nothing reaches a real person.` : `${pr.n} short chapters on your own screens, about ${pr.mins} minutes in all.`}</p></div><div class="row tu-offer-a"><button class="btn sm ember" data-act="tuStart">Start the tour</button><button class="btn sm ghost" data-act="tuLater">Not now</button></div></section>`;
+  return `<section class="card tu-offer" id="tuOffer"><div class="grow"><h2>New here? Take the tour</h2><p class="small muted">${side === 'coach' ? `${pr.n} short chapters on your Sample clients, about ${pr.mins} minutes in all. You press the real buttons, and nothing reaches a real person.` : `${pr.n === 1 ? 'One short chapter' : pr.n + ' short chapters'} on your own screens, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} in all.`}</p></div><div class="row tu-offer-a"><button class="btn sm ember" data-act="tuStart">Start the tour</button><button class="btn sm ghost" data-act="tuLater">Not now</button></div></section>`;
 }
 /* a person's own Today: one strip in their first fortnight, until the tour is begun or put aside */
 function tuStrip() {
@@ -481,7 +481,7 @@ const tuLine = () => {
     ? 'Done'
     : pr.began
       ? `${pr.done} of ${pr.n} chapters done`
-      : `${pr.n} chapters, about ${pr.mins} minutes`;
+      : `${pr.n} ${pr.n === 1 ? 'chapter' : 'chapters'}, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'}`;
 };
 
 /* ---------- keys and presses while a tour is open ---------- */

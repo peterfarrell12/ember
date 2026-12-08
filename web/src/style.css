@@ -9,6 +9,7 @@
   --ember: #e4511b;
   /* ember where text sits on it, or where it is the text: dark enough for white on it and for it on paper (4.5:1) */
   --ember-ink: #bf3d0d;
+  --ice-ink: #1f6385;
   --on-ember: #fff;
   --ember-edge: #8f2c08;
   --ember-soft: #fce6dc;
@@ -61,6 +62,9 @@
     --line: #25352f;
     --ember: #ff6b36;
     --ember-ink: #ff6b36;
+    --toast-act: #a8330a;
+    --seg-on: #2c4038;
+    --ice-ink: #6fbce2;
     --on-ember: #1a0d06;
     --ember-edge: #a93710;
     --ember-soft: #3a1e13;
@@ -94,6 +98,7 @@
   --line: #25352f;
   --ember: #ff6b36;
   --ember-ink: #ff6b36;
+  --toast-act: #a8330a;
   --on-ember: #1a0d06;
   --ember-edge: #a93710;
   --ember-soft: #3a1e13;
@@ -488,7 +493,7 @@ nav.tabs button.tab[aria-current='page'] svg {
 }
 .week {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   position: relative;
 }
@@ -503,8 +508,8 @@ nav.tabs button.tab[aria-current='page'] svg {
   padding: 2px 0;
 }
 .wk .node {
-  width: 38px;
-  height: 38px;
+  width: min(38px, 100%);
+  aspect-ratio: 1;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -543,8 +548,10 @@ nav.tabs button.tab[aria-current='page'] svg {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.wk.future {
-  opacity: 0.5;
+/* a day to come is quieter, but its date can still be read (everyday QA: it was 1.1:1) */
+.wk.future .node {
+  background: transparent;
+  color: var(--muted);
 }
 
 /* Hero */
@@ -2979,7 +2986,7 @@ button.h-mac {
 }
 .toast button {
   pointer-events: auto;
-  color: var(--ember);
+  color: var(--toast-act, #ff8a57);
   font-weight: 800;
   font-size: 14px;
   margin-left: 6px;
@@ -7305,6 +7312,10 @@ i.ag-k.m3 {
     margin-inline: auto;
     column-count: 2;
     column-gap: 22px;
+  }
+  /* Settings is its own two panes, not cards to flow into columns */
+  body.mew .mw:has(> .st-w) {
+    column-count: 1;
   }
   body.mew .mw > * {
     break-inside: avoid;
@@ -16541,4 +16552,155 @@ table.ctab.heat td.tn {
   max-width: 280px;
   height: 38px;
   font-size: 14px;
+}
+
+/* ---------- everyday user QA, 7 December 2026 ---------- */
+/* a toast never lies across a celebration's button: while one is open they sit at the top */
+#app:has(#cele > .cele) .toasts {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top, 0px) + var(--s4));
+}
+/* the week on Train keeps inside a 320 px phone, and a day to come can still be read */
+.tw {
+  min-width: 0;
+}
+.tw .node {
+  width: min(38px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+}
+.tw.future {
+  opacity: 1;
+}
+.tw.future .node {
+  background: transparent;
+}
+/* a food row: a long second line is cut short and never pushes the calories under the plus */
+.res {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.res .n {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.res .s {
+  min-width: 0;
+  overflow: hidden;
+}
+/* a quick tracker keeps its add button on the narrowest phone */
+@media (max-width: 350px) {
+  .trks.q .trk.q > .tkb:not(.w) {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+  }
+  .trks.q .trk.q {
+    padding: var(--s2);
+    gap: var(--s1);
+  }
+}
+/* the links in the Train hero are a finger tall */
+.th-links {
+  gap: 0 18px;
+}
+.th-links button {
+  padding: 10px 0;
+}
+/* a small button or a pill keeps to one line: its row wraps, its words do not */
+.btn.sm,
+.pill {
+  white-space: nowrap;
+}
+/* on a computer the voice panel is a card by the microphone, not a strip across the window */
+@media (min-width: 1000px) {
+  body.mew .vo {
+    left: auto;
+    right: 28px;
+    bottom: 28px;
+    width: min(480px, calc(100vw - var(--sbw) - 56px));
+  }
+}
+/* the barcode sheet's one tick box is drawn in Ember's colours and is a finger tall */
+#bcManyRow {
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+}
+#bcManyRow input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--ember-ink);
+}
+/* Train's card headings: on a narrow phone the note beside a heading drops under it, not cut to "Guided, wi..." */
+@media (max-width: 359px) {
+  .nv-hd {
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+}
+
+/* source badges as small text: at least 4.5:1 on their soft backgrounds */
+.src.v {
+  color: var(--good-ink);
+}
+.src.l {
+  color: var(--ice-ink);
+}
+.src.e {
+  color: var(--gold-ink);
+}
+.src.m {
+  color: var(--ember-ink);
+}
+/* choice pills keep their own width: a short last row is not stretched into bars */
+.opts button {
+  flex: 0 1 auto;
+}
+/* ...except a set of presets, which is an even grid */
+.opts.g3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.opts.g3 button {
+  height: auto;
+  min-height: 44px;
+  padding: 6px 8px;
+  line-height: 1.2;
+}
+@media (max-width: 350px) {
+  .opts.g3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* in dark the chosen segment stands clear of its track */
+.seg button[aria-pressed='true'] {
+  background: var(--seg-on, var(--surface));
+}
+/* on a computer the last thing on a page clears the microphone */
+@media (min-width: 1000px) {
+  body.mew #main {
+    padding-bottom: 104px;
+  }
+}
+/* Streak and quests: on a 320 px phone the heading gives way so the gems stay on the page */
+@media (max-width: 359px) {
+  .nv-back h2 {
+    font-size: 17px;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .nv-back .grow {
+    display: none;
+  }
+}
+/* a workout with nothing in it yet */
+.sheet-f.wk-none > label.f {
+  display: none;
+}
+.sheet-f.wk-none > .btn.ember {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
 }

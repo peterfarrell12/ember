@@ -3,8 +3,9 @@
 //   node test/qa/flows.mjs [--flows a,b] [--widths 1440,390] [--out dir]
 import fs from 'node:fs';
 import path from 'node:path';
-import { serve, browser, coachPage, clear, settle, act, tap } from './boot.mjs';
+import { serve, browser, coachPage, mePage, clear, settle, act, tap } from './boot.mjs';
 import { COACH_FLOWS } from './flows/coach.mjs';
+import { ME_FLOWS } from './flows/me.mjs';
 import { WIDTHS } from './screens.mjs';
 
 const arg = (k, d) => {
@@ -15,7 +16,8 @@ const out = path.resolve(arg('out', 'qa-out'));
 const widths = arg('widths', '1440,390').split(',').map(Number);
 const pick = arg('flows', '');
 fs.mkdirSync(path.join(out, 'shots'), { recursive: true });
-const flows = COACH_FLOWS.filter(f => !pick || pick.split(',').includes(f.id));
+const me = arg('side', 'coach') === 'me';
+const flows = (me ? ME_FLOWS : COACH_FLOWS).filter(f => !pick || pick.split(',').includes(f.id));
 const expect = (ok, msg) => {
   if (!ok) throw new Error(msg);
 };
@@ -31,7 +33,7 @@ const br = await browser();
 const results = [];
 try {
   for (const w of widths) {
-    const pg = await coachPage(br, s.url, { width: w, height: WIDTHS[w] || 900 });
+    const pg = await (me ? mePage : coachPage)(br, s.url, { width: w, height: WIDTHS[w] || 900 });
     for (const f of flows) {
       if (f.desk && w < 1000) continue;
       const r = { id: f.id, area: f.area, name: f.name, w };

@@ -994,10 +994,10 @@ A.waterSheet = () => {
     ];
   openSheet(
     `${sh('Water')}<div class="sheet-b"><p class="small muted">${fmt(d.w)} of ${fmt(P.t.w)} ml ${S.date === today() ? 'today' : 'that day'}.</p>
-    <div class="opts">${sizes.map(([l, ml]) => `<button data-act="waterAdd" data-n="${ml}">${l}, ${fmt(ml)} ml</button>`).join('')}</div>
+    <div class="opts g3">${sizes.map(([l, ml]) => `<button data-act="waterAdd" data-n="${ml}">${l}, ${fmt(ml)} ml</button>`).join('')}</div>
     <label class="f">Another amount, ml<input class="inp" id="wtMl" inputmode="numeric" placeholder="400" autocomplete="off"></label>
-    <p class="tiny muted">To correct a mistake, take some off with the minus button on Today.</p></div>
-    <div class="sheet-f"><button class="btn" data-act="waterAdd">Add</button></div>`,
+    ${guided() ? (d.w > 0 ? `<button class="link" data-act="waterOff" style="align-self:flex-start">Take ${fmt(Math.min(250, d.w))} ml off</button>` : '') : '<p class="tiny muted">To correct a mistake, take some off with the minus button on Today.</p>'}</div>
+    <div class="sheet-f"><button class="btn ember" data-act="waterAdd">Add</button></div>`,
   );
 };
 A.waterAdd = async ({ n }) => {
@@ -1006,6 +1006,14 @@ A.waterAdd = async ({ n }) => {
   closeSheet();
   await A.water({ n: ml });
   toast(fmt(ml) + ' ml of water added');
+};
+/* a glass logged by mistake comes off again, from the sheet (the account's Today tile has no minus) */
+A.waterOff = async () => {
+  const d = await loadDay(S.date),
+    ml = Math.min(250, d.w);
+  closeSheet();
+  await A.water({ n: -ml });
+  toast(fmt(ml) + ' ml of water taken off', '', { act: 'water', label: 'Undo', data: { n: ml } });
 };
 const svText = q => (q === 0.5 ? '½' : q === 1.5 ? '1½' : String(q));
 function fdUpdate() {
@@ -1477,7 +1485,7 @@ A.barcode = () => {
   openSheet(`${sh('Find by barcode')}<div class="sheet-b"><div class="scan" id="bcScan"><video id="bcVideo" muted playsinline></video><span class="scan-line"></span></div><p class="small muted" id="bcHint">Point the camera at the barcode.</p>
     <label class="f">Number under the bars<input class="inp" id="bcNum" inputmode="numeric" placeholder="5099801003339" autocomplete="off"></label>
     ${guided() && ADD && !ADD.pick ? `<label class="row small" id="bcManyRow" style="gap:8px;margin:2px 0 10px"><input type="checkbox" id="bcMany" data-on="bcMany"><span>Scan several in a row: each one is added at its usual amount</span></label>` : ''}
-    <button class="btn" data-act="bcFind">${ic('search')} Find product</button><button class="btn ghost" data-act="bcPhoto">${ic('camera')} Read it from a photo</button><div id="bcOut"></div></div>`);
+    <button class="btn ember" data-act="bcFind">${ic('search')} Find product</button><button class="btn ghost" data-act="bcPhoto">${ic('camera')} Read it from a photo</button><div id="bcOut"></div></div>`);
   sheets[sheets.length - 1]._onClose = bcScanStop;
   BCM = null;
   A.bcScan();
@@ -1832,7 +1840,7 @@ function openFoodForm(c) {
     )}</div>
     <div class="grid2"><label class="f">One serving is called<input class="inp" id="cfSvN" value="${esc(v('svn'))}" placeholder="1 bar, 1 slice, 1 scoop" autocomplete="off"></label><label class="f">and weighs, g or ml<input class="inp" id="cfSv" inputmode="decimal" value="${v('svg')}"></label></div>
     <div class="grid2"><label class="f">Whole pack, g or ml, optional<input class="inp" id="cfPk" inputmode="decimal" value="${v('pkg')}"></label><label class="f">Barcode, optional<input class="inp" id="cfCode" inputmode="numeric" value="${esc(v('code'))}"></label></div>${Store.durable ? `<p class="tiny muted" id="cfShare">With a barcode, this product is shared so the next person who scans it has it. Only the product is shared, never your name or what you ate.</p>` : ''}
-    <p class="small muted">The serving and the pack become units you can pick when logging, next to g, kg and oz.</p>
+    <p class="small muted">The serving and the pack become units you can pick when logging, next to grams.</p>
   </div><div class="sheet-f">${c.id ? `<button class="btn ghost" style="width:auto" data-act="delFood" aria-label="Delete food">${ic('trash')}</button>` : ''}<button class="btn" data-act="saveFood">Save food</button></div>`,
     true,
   );
@@ -1971,7 +1979,7 @@ A.delFood = () => {
 A.addWeight = () => {
   const last = P.wts.length ? P.wts[P.wts.length - 1].kg : P.kg;
   openSheet(
-    `${sh('Weigh-in')}<div class="sheet-b"><div class="grid2"><label class="f">Weight in kg<input class="inp" id="wtKg" inputmode="decimal" value="${last}"></label><label class="f">Date<input class="inp" id="wtD" type="date" value="${today()}" max="${today()}"></label></div><p class="small muted">Weigh at the same time of day for a cleaner trend. First thing in the morning works well.</p></div><div class="sheet-f"><button class="btn" data-act="saveWeight">Save weigh-in</button></div>`,
+    `${sh('Weigh-in')}<div class="sheet-b"><div class="grid2"><label class="f">Weight in kg<input class="inp" id="wtKg" inputmode="decimal" value="${last}"></label><label class="f">Date<input class="inp" id="wtD" type="date" value="${today()}" max="${today()}"></label></div><p class="small muted">Weigh at the same time of day for a cleaner trend. First thing in the morning works well.</p></div><div class="sheet-f"><button class="btn ember" data-act="saveWeight">Save weigh-in</button></div>`,
   );
 };
 A.saveWeight = async () => {
@@ -2276,7 +2284,7 @@ A.saveTargets = () => {
 /* ---------- data + sources ---------- */
 /* the food database and where its figures come from: in Data and sources, and on its own from Settings */
 function dataSourcesHtml() {
-  const cnt = k => (DB[k] ? fmt(DB[k].length) : DB.st[k] === 'loading' ? 'loading' : 'not loaded yet');
+  const cnt = k => (DB[k] ? fmt(DB[k].length) : DB.st[k] === 'loading' ? 'loading' : 'loads when you search');
   return `<div class="card stack"><h2>Food database</h2><div class="kv small"><span>Everyday foods, UK food tables and USDA FoodData Central</span><b>${cnt('gen')}</b><span>Branded products, Ireland and UK first</span><b>${cnt('br')}</b><span>More branded products</span><b>${cnt('more')}</b></div><p class="tiny muted">UK figures are from McCance and Widdowson's Composition of Foods Integrated Dataset. Contains public sector information licensed under the Open Government Licence v3.0.</p>
       <p class="small muted">Everyday foods: U.S. Department of Agriculture, FoodData Central (Foundation Foods, FNDDS and SR Legacy), public domain. Branded products: <a href="https://world.openfoodfacts.org" class="link">Open Food Facts</a> contributors, Open Database Licence. Entries whose stated calories disagree with their macros by more than a fifth were left out.</p></div>
     <div class="card stack"><h2>Targets</h2><p class="small muted">Suggested calories use the Mifflin-St Jeor equation and your activity level. They are a starting point, not medical advice.</p></div>`;
