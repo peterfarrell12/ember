@@ -11,6 +11,18 @@ import { createHandler as autoHandler } from "../functions/automations/handler.j
 import { makeDb as autoDb } from "../functions/automations/db.js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async (pg) => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count())
+    return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL("../../web", import.meta.url));
 const env = Object.fromEntries(
   execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" })
@@ -580,7 +592,7 @@ try {
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
-        /To do[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
+        /Needs you[\s\S]*Bee \| Ann's Friday check-in, week of[^|]*\|(?: [^|]* \|)* Review/,
       );
       await shot(a, "coach-clients-inbox", true);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
@@ -679,7 +691,7 @@ try {
       await a.click('[data-act="rmView"]');
       await shot(a, "coach-roadmap", true);
       await closeSheets(a);
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await shot(a, "coach-library", true);
       // the vault has a page of its own; its links can still be typed as a list
       await a.click('[data-act="lbShelf"][data-s="vault"]');
@@ -711,7 +723,7 @@ try {
         return data.length === 3 && data.every((i) => i.kind === "link" && i.to_all);
       });
       await closeSheets(a);
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       // recipes, a book, a menu and an uploaded file, built on a page of the coach's own
       await closeSheets(a);
       await admin.from("user_docs").upsert({
@@ -729,9 +741,9 @@ try {
         },
       });
       await a.reload();
-      await a.waitForSelector('nav.tabs [data-tab="library"]', { timeout: 20000 });
+      await a.waitForSelector('nav.tabs [data-tab="clients"]', { timeout: 20000 });
       await a.waitForTimeout(2500);
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="recipe"]');
       await a.waitForSelector('#ktList [data-act="ktMine"]');
       assert.match(
@@ -789,7 +801,7 @@ try {
       await a.waitForSelector('.toast:has-text("It has not been assigned to anyone yet")');
       await item("recipe", (r) => r.title === "Overnight oats" && !r.to_all && r.body.hand === 1 && r.body.per.k === 420 && r.body.items.length === 2);
       // a menu: a day of the coach's recipes and one typed line, sized to each client
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="menu"]');
       await a.click('#ktList [data-act="ktNew"][data-days="1"]');
       await a.fill("#mpT", "A day of eating");
@@ -809,7 +821,7 @@ try {
       await a.click("#mpGo");
       await item("menu", (m) => m.to_all && m.body.fit && m.body.days.length === 1 && m.body.days[0].meals.length === 4 && m.body.days[0].meals[0].rid);
       // a book of both recipes: whoever gets the book gets what is in it, so the oats now go to everyone too
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="book"]');
       await a.click('#ktList [data-act="ktNew"][data-kind="book"]');
       await a.fill("#ktT", "Staples");
@@ -820,7 +832,7 @@ try {
       await item("book", (k) => k.to_all && k.body.ids.length === 2);
       await item("recipe", (r) => r.title === "Overnight oats" && r.to_all);
       // a recipe book as a PDF, uploaded: kept in the coach's own folder, never public
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="recipe"]');
       const [chooser] = await Promise.all([a.waitForEvent("filechooser"), a.click('#main [data-act="ktUpload"]')]);
       await chooser.setFiles({ name: "winter-recipe_book.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% a test file\n") });
@@ -875,7 +887,7 @@ try {
           }),
         });
       });
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="recipe"]');
       await a.click('.pg-a [data-act="ktNew"], #main [data-act="ktNew"]:not([data-kind]) >> nth=0');
       const [pdfPick] = await Promise.all([a.waitForEvent("filechooser"), a.click('.sheet [data-act="ktPdf"]')]);
@@ -1101,7 +1113,7 @@ try {
         /Engagement \| (Slipping|Behind) \| \d+ \| out of 100[\s\S]*Check-ins, last \d weeks? \| 1 of \d \| Food logged, last 7 days \| 1 of 7[\s\S]*Week against week[\s\S]*9,000/,
       );
       assert.match(
-        await text(a, '#main .crow[data-act="coClient"][data-id^="u:"]'),
+        await text(a, '#main [data-act="coClient"][data-id^="u:"]'),
         /Bee \| Live \| (Slipping|Behind)/,
       );
       assert.doesNotMatch(over, /Physique/, "nothing on weight unless shared");
@@ -1161,7 +1173,7 @@ try {
       await a.waitForSelector('[data-act="cgAppYes"]', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
-        /To do[\s\S]*Cee \| Applied from your page · I play hurling \| Decline \| Accept/,
+        /Needs you[\s\S]*Cee \| Applied from your page · I play hurling \| Decline \| Accept/,
       );
       await a.click('[data-act="cgAppYes"]');
       await until("the application to be accepted", async () => {
@@ -1366,13 +1378,13 @@ try {
       await a.waitForTimeout(2500);
       assert.equal(
         await a
-          .locator('.crow[data-act="coClient"][data-id^="u:"]:has-text("Bee")')
+          .locator('[data-act="coClient"][data-id^="u:"]:has-text("Bee")')
           .count(),
         0,
       );
       assert.equal(
         await a
-          .locator('.crow[data-act="coClient"][data-id^="u:"]:has-text("Cee")')
+          .locator('[data-act="coClient"][data-id^="u:"]:has-text("Cee")')
           .count(),
         1,
         "the other client is still there",
@@ -1491,7 +1503,7 @@ try {
       // the coach: the Photos tab shows the one shared photo, through a signed link
       await a.reload();
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="prog"]');
       await a.waitForSelector("#ccBody .pht img", { timeout: 15000 });
       assert.equal(await a.locator("#ccBody .pht img").count(), 1);
@@ -1517,8 +1529,8 @@ try {
       );
       await closeSheets(d);
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="prog"]');
       await a.waitForFunction(() => /No photos here yet/.test(document.querySelector("#ccBody").innerText), null, { timeout: 15000 });
       assert.equal(await a.locator("#ccBody .pht img").count(), 0);
@@ -1530,7 +1542,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       // written in the Library's builder
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click("#lbNewB");
       await a.click('.sheet [data-a="lbNewProg"]');
       await a.fill("#lbBuild .lb-name", "Ann's strength block");
@@ -1557,7 +1569,7 @@ try {
       await a.click('[data-act="lbEdSave"]');
       await closeSheets(a);
       // given to Dee from its page
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('#main [data-act="lbGo"]:has-text("strength block")');
       await a.click('#main [data-act="lbGive"]');
       await a.click('[data-act="lbGiveOne"]:has-text("Dee")');
@@ -1596,7 +1608,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="cal"]');
       await a.click('[data-act="coEv"]');
       await a.fill("#ceT", "Review call");
@@ -1629,8 +1641,8 @@ try {
       }, 90000);
       await closeSheets(a);
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="cal"]');
       assert.match(await text(a, "#ccBody"), /Review call, [\s\S]*at 18:30 \| In their calendar/);
       await closeSheets(a);
@@ -1647,7 +1659,7 @@ try {
           return !!(v && test(v));
         });
       await closeSheets(a);
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       // the consultation form: Ember's starter, as the coach has not built their own
       await a.click('[data-act="cgCkForm"][data-kind="consult"]');
@@ -1723,7 +1735,7 @@ try {
       // the coach: the consultation is in the inbox to answer; the self check-in is not something to answer
       await a.reload();
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
-      assert.match(await text(a, "#main"), /To do[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
+      assert.match(await text(a, "#main"), /Needs you[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
       assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       const cons = await ckrRead(a);
@@ -1739,7 +1751,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="food"]');
       await a.click('[data-act="coMeal"]');
       await a.fill("#cmT", "Dee's days of eating");
@@ -1800,8 +1812,8 @@ try {
       });
       await closeSheets(a);
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody .ctabs");
       assert.match(await text(a, "#ccBody .ctabs"), /Overview \| Nutrition \| Training \| Wellness \| Calendar \| Check-ins \| Progress \| Habits \| Files \| Notes/);
       assert.match(await text(a, "#ccBody"), /Shares food, training and weight\. Not shared: recovery\.[\s\S]*Ask to see more/);
@@ -1866,7 +1878,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="food"]');
       await a.waitForSelector('#cvDiary [data-act="cmtOn"][data-k="meal"]');
       await a.click('#cvDiary [data-act="cmtOn"][data-k="meal"]');
@@ -2015,7 +2027,7 @@ try {
       assert.match(await text(a, "#mxPhone .crow >> nth=0"), /Dee[\s\S]*You: Same again tomorrow/);
       await shot(a, "coach-messages-phone");
       await a.click('nav.tabs [data-tab="clients"]');
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody");
       // a daily pulse: the coach asks, the client taps three times, the coach sees a line
       await a.click('[data-act="ccTab"][data-t="ck"]');
@@ -2044,8 +2056,8 @@ try {
       );
       await closeSheets(a);
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       assert.match(await text(a, "#cgPulse"), /Daily pulse \| Stop asking \| Mood \| 4\.0 \| Energy \| 3\.0 \| Hunger \| 2\.0/);
       await shot(a, "coach-pulse", true);
@@ -2057,7 +2069,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('[data-act="cgCkForm"][data-kind="ck"]');
       await a.click('.sheet >> nth=-1 >> [data-act="cfNew"][data-kind="checkin"]');
@@ -2179,8 +2191,8 @@ try {
         });
       await admin.from("coach_weeks").delete().eq("link_id", link).eq("week", monday(1));
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="food"]');
       // intake less the energy in the weight lost: 0.6 kg x 7,700 over 14 days is 330 a day above what they ate
       await a.waitForSelector("#cvMaint", { timeout: 15000 });
@@ -2256,7 +2268,7 @@ try {
         return ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data;
       };
       await closeSheets(a);
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.click('[data-act="coVault"]');
       await a.fill("#vtT", "# Course: Basics\nWhat a calorie is | example.com/one | Start here\nProtein | example.com/two | Then this\n# Extras\nA night out | example.com/night\n# Course: Sleep, one a day\nWind down | example.com/a | First\nLight | example.com/b | Second");
@@ -2287,8 +2299,8 @@ try {
       });
       await closeSheets(d);
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="files"]');
       assert.match(await text(a, "#cvCourses"), /Courses[\s\S]*Basics \| 1 of 2 lessons/);
       assert.match(await text(a, "#cvCourses"), /Sleep \| 1 of 2 lessons/, "a course's pace is not part of its name");
@@ -2333,6 +2345,7 @@ try {
     async () => {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coRules"]');
       assert.match(await text(a, "#rulesBody"), /Your rules run on Ember every fifteen minutes[\s\S]*Pause every rule[\s\S]*Add a rule[\s\S]*Ready-made sets[\s\S]*First fortnight[\s\S]*Weekly rhythm/i);
       await a.click('#rulesBody [data-act="auEdit"]:has-text("Add a rule")');
@@ -2372,6 +2385,7 @@ try {
       await a.waitForTimeout(1500);
       assert.equal(await a.locator('#coQueue .dh-row:has-text("Dee") [data-act="runSend"]').count(), 0);
       assert.equal(await sent("Welcome aboard, Dee. Log one thing today."), 1);
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coRules"]');
       await a.waitForFunction(() => /What your rules did/i.test(document.querySelector("#rulesBody")?.innerText || ""), null, { timeout: 15000 });
       assert.match(await text(a, "#rulesBody"), /What your rules did \| A new client: Dee \| Today · Sent, by you/i);
@@ -2390,6 +2404,7 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
       // a lead, with a day to get back to them: it is the coach's own list, and it lands in the queue on the day
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-tab="biz"]');
       await a.click('#main [data-act="leadEdit"]');
       await a.fill("#ldN", "Fiona Kelly");
@@ -2408,7 +2423,7 @@ try {
       await a.waitForSelector('#coQueue .dh-row:has-text("Fiona Kelly")');
       assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
       // an agreement in the coach's own words
-      await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
+      await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('#cgAgree [data-act="coAgree"]');
       assert.match(await a.inputValue("#agT"), /What we are agreeing to[\s\S]*not medical advice/);
@@ -2483,6 +2498,7 @@ try {
       if (await a.locator('#dhAhead[aria-expanded="false"]').count()) await a.click("#dhAhead");
       assert.match(await text(a, "#coAgenda"), /Today[\s\S]*Get back to Fiona Kelly \| Lead[\s\S]*Check-in due from Dee/);
       // the coach's own work, as files
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coExport"]');
       const [file] = await Promise.all([a.waitForEvent("download"), a.click('[data-act="coExportGo"][data-what="clients"]')]);
       assert.equal(file.suggestedFilename(), "ember-clients.csv");
@@ -2501,6 +2517,7 @@ try {
       const slots = async () => (await admin.from("coach_slots").select("id, link_id, mins, label").order("starts_at")).data;
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coSlots"]');
       await a.waitForSelector("#slBody #slD");
       await a.fill("#slD", new Date(Date.now() + 2 * 864e5).toLocaleDateString("en-CA"));
@@ -2527,6 +2544,7 @@ try {
       );
       // the coach sees who booked, on their list and in the fortnight ahead
       await closeSheets(a);
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="coSlots"]');
       await a.waitForSelector('#slList .pill.good:has-text("Dee")');
       // and can save the booked calls as a calendar file
@@ -2560,7 +2578,7 @@ try {
       const itemOf = async (title) => (await admin.from("coach_items").select("id, kind, to_all, title")).data.find((i) => i.title === title);
       const sendOf = async (id) => (await admin.from("coach_item_sends").select("item_id, direct, opened_at, done_at")).data.find((x) => x.item_id === id);
       await closeSheets(a);
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector('[data-act="libNew"]');
       // a guide, written here, with what the client will see shown beside it; sent to Dee alone
@@ -2623,8 +2641,8 @@ try {
       await closeSheets(d);
       // the coach sees who has opened what, and who has finished
       await a.reload();
-      await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
-      await a.click('nav.tabs [data-tab="library"]');
+      await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector('#libList .lib-i:has-text("Eating out")', { timeout: 20000 });
       assert.match(await text(a, '#libList .lib-i:has-text("Eating out")'), /Opened by 1 of 1/);
@@ -2698,6 +2716,7 @@ try {
     async () => {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
+      await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-act="tab"][data-tab="settings"]');
       // on a phone: the sections as a grouped list, each opened on its own with a way back
       await a.waitForSelector('[data-act="stGo"][data-sec="me"]');
@@ -2774,7 +2793,7 @@ try {
   await step(
     "an exercise of the coach's own with an uploaded video: filed for their clients, and kept out of the vault",
     async () => {
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="ex"]');
       await a.waitForSelector("#xlList [data-act]");
       await a.click('[data-act="cxNew"]');
@@ -2799,7 +2818,7 @@ try {
       assert.match(await a.getAttribute("#vidBody video.ex-vid", "src"), /\/storage\/v1\/object\/sign\/coach-files\//);
       await closeSheets(a);
       // and it is not a thing in the vault
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector("#libList");
       assert.doesNotMatch(await text(a, "#libList"), /Demonstration: Band pull-through/);

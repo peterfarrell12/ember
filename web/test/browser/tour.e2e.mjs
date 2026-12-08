@@ -166,8 +166,7 @@ const clientsNow = pg =>
         }),
     );
   });
-/* what this mode can show: without a real account there are no Forms or Broadcasts to point at, and the side
-   bar on a computer has no "Reach your clients" (a phone's Library still has the sample group and Automations) */
+/* what this mode can show: without a real account there are no Forms or Broadcasts to point at, to point at */
 // (Your page, Add a client's three ways in and Get set up need coaching on; the switch needs the coach terms)
 const NO_ACCOUNT = ['nav.forms', 'nav.casts', 'add.pick', 'setup.card'];
 const expected = (id, desk) =>
@@ -176,9 +175,7 @@ const expected = (id, desk) =>
     desk,
   )
     .map(s => s.at || 'intro')
-    .filter(
-      a => !NO_ACCOUNT.includes(a) && !(desk && ['nav.rules', 'nav.groups', 'nav.journeys', 'nav.mode'].includes(a)),
-    );
+    .filter(a => !NO_ACCOUNT.includes(a));
 
 try {
   for (const [w, h, tag] of [
@@ -293,7 +290,7 @@ try {
     await step('leaving part-way keeps the place, and Carry on opens the same step', async () => {
       let c = await card(pg, '');
       for (let i = 0; i < 2; i++) c = (await pg.click('#tour [data-act="tuNext"]'), await card(pg, c.key));
-      assert.equal(c.at, 'dash.todo');
+      assert.equal(c.at, 'dash.board');
       await pg.keyboard.press('Escape');
       assert.equal(await pg.locator('#tour').count(), 0);
       assert.equal(await pg.locator('#dhHead').count(), 1, 'the desk is still there and nothing was closed with it');
@@ -304,8 +301,8 @@ try {
       await shot(pg, 'dark-1280-chapters');
       await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
       c = await card(pg, '');
-      assert.equal(c.at, 'dash.todo');
-      assert.equal(await pg.innerText('#tour .tu-n'), '3 of 4');
+      assert.equal(c.at, 'dash.board');
+      assert.equal(await pg.innerText('#tour .tu-n'), '3 of 6');
       assert.match(await pg.innerText('#tour .tu-chn'), /^Chapter \d+ of \d+, about 1 min left$/);
       assert.match(await pg.innerText('#tour .tu-ch'), /^Chapter 2 of \d+/);
     });
@@ -313,10 +310,10 @@ try {
       let c = await card(pg, '');
       await pg.keyboard.press('ArrowLeft');
       c = await card(pg, c.key);
-      assert.equal(c.at, 'dash.health');
+      assert.equal(c.at, 'dash.nums');
       await pg.keyboard.press('ArrowRight');
       c = await card(pg, c.key);
-      assert.equal(c.at, 'dash.todo');
+      assert.equal(c.at, 'dash.board');
       await pg.keyboard.press('Control+k');
       assert.equal(await pg.locator('#cmdk').count(), 0);
       // focus is on the card, and Tab stays on its buttons

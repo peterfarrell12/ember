@@ -9,6 +9,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
@@ -129,11 +141,12 @@ try {
     await pg.click('.tabs [data-tab="train"]');
     await pg.click(SW);
     await pg.waitForSelector('#dhHead'); // the coach's home, as it was left
-    await pg.click('.tabs [data-tab="library"]');
+    await toLibrary(pg);
     await pg.click(SW);
     assert.equal(await pg.getAttribute('.tabs [data-tab="train"]', 'aria-current'), 'page');
     await pg.click(SW);
-    assert.equal(await pg.getAttribute('.tabs [data-tab="library"]', 'aria-current'), 'page');
+    assert.equal(await pg.getAttribute('.tabs [data-tab="more"]', 'aria-current'), 'page'); // the Library, under More
+    await pg.waitForSelector('#lbShelves, #lbAll');
     await pg.click(SW);
     assert.equal(await view(pg), 'me');
   });

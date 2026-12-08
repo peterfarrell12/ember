@@ -295,15 +295,17 @@ try {
     await pg.waitForSelector('#csSetup');
     await pg.click('#csSetup [data-act="csHide"]');
     await pg.waitForSelector('.toast');
+    await pg.click('nav.tabs [data-tab="more"]'); // Arrange is under More on a phone
     await pg.click('#dhShort [data-act="dhArrange"]');
     await pg.waitForSelector('#dhArSetup [data-act="csFlip"][aria-checked="false"]');
     await shot(pg, '06b-arrange-setup-390');
     await pg.click('#dhArSetup [data-act="csFlip"]');
     await pg.waitForSelector('#dhArSetup [data-act="csFlip"][aria-checked="true"]');
     await pg.keyboard.press('Escape');
+    await pg.click('nav.tabs [data-tab="home"]');
     await pg.waitForSelector('#csSetup');
     // their own diary asks about their health information first
-    await pg.click('[data-act="modeToggle"]');
+    await pg.click('#chipMode'); // the Coach and Me switch in the header
     await pg.waitForSelector('#hcCard');
     await pg.context().close();
   });

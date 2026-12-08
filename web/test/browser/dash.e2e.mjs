@@ -1,5 +1,5 @@
-// The coach's dashboard on sample clients, in a real browser, as someone with an account sees it: the day in a
-// line, everyone in one bar, one row a person in To do, a reply written in place, Later with Undo, the page
+// Coach Command on sample clients, in a real browser, as someone with an account sees it: the side bar, the day in
+// a line, the day's check-in numbers, the traffic-light board, one row a person in To do, a reply written in place, Later with Undo, the page
 // arranged, and the same dashboard as a phone's home.
 //   node web/test/browser/dash.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
 import { createRequire } from 'node:module';
@@ -101,30 +101,146 @@ try {
   // tall enough that the whole page is in one picture
   const pg = await coach(1440, 1700);
 
-  await step('the page opens on the day in one line, worked out by rules', async () => {
-    assert.match(await pg.innerText('#dhHead h1'), /^Good (morning|afternoon|evening)/);
+  await step('the page is Coach Command, and opens on the day in one line, worked out by rules', async () => {
+    assert.equal(await pg.innerText('#dhHead h1'), 'Coach Command');
+    assert.equal(await pg.innerText('.sb-i[data-tab="home"]'), 'Coach Command');
     assert.match(await pg.innerText('#dhLine'), /^\d+ people need you: \d+ check-ins? and \d+ clients? to look at\./);
-    // Ember AI's brief is a button on that line until the coach asks for it
-    assert.equal(await pg.locator('#dhHead #coBriefGo').count(), 1);
+    // Ember AI's longer read is a button in the brief until the coach asks for it
+    assert.equal(await pg.locator('#cmBrief #coBriefGo').count(), 1);
     assert.equal(await pg.locator('#coBrief').count(), 0);
     await shot(pg, 'dash-1440-light');
   });
 
-  await step('everyone is in one bar, and a state opens Clients showing just those people', async () => {
-    const t = await pg.innerText('#dhHealth');
-    assert.match(t, /8 in your list/);
-    assert.match(t, /3\s*Needs a look/);
-    assert.match(t, /5\s*On track/);
-    assert.match(t, /Sessions done, 7 days/);
-    await pg.click('#dhHealth [data-act="dhState"][data-k="look"]');
-    await pg.waitForSelector('#cdBody tr');
-    assert.equal(await pg.locator('#cdBody tr').count(), 3);
-    assert.equal(await pg.innerText('#cdStatusB'), 'Needs a look');
-    await pg.click('#cdStatusB');
-    await pg.click('.menu [data-act="cdF"][data-f="all"]');
-    assert.ok((await pg.locator('#cdBody tr').count()) > 3);
+  await step('the side bar is one flat list in the new order, with search and Add client across the top', async () => {
+    const names = (await pg.locator('nav.tabs .sb-i').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
+    assert.deepEqual(names, [
+      'Coach Command',
+      'Clients',
+      'Check-ins',
+      'Messages',
+      'Programmes',
+      'Nutrition',
+      'Vault',
+      'Habits',
+      'Group chats',
+      'Challenges',
+      'Automations',
+      'Business',
+      'Settings',
+    ]);
+    assert.equal(await pg.locator('nav.tabs .sb-g').count(), 0);
+    assert.equal(await pg.locator('nav.tabs [data-act="coAdd"], nav.tabs [data-act="cmdk"]').count(), 0);
+    assert.equal(await pg.locator('header.top #coTop [data-act="cmdk"]').count(), 1);
+    assert.match(await pg.innerText('header.top #coTopR [data-act="coAdd"]'), /Add client/);
+    // Programmes opens the Library at its shelf, and the entry is the one that is lit
+    await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+    await pg.waitForSelector('#lbRail');
+    assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.ltrain"]', 'aria-current'), 'page');
+    assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Programmes/);
+    await pg.click('nav.tabs [data-tour="nav.vault"]');
+    assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.vault"]', 'aria-current'), 'page');
+    assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Packages/);
     await pg.click('.sb-i[data-tab="home"]');
     await pg.waitForSelector('#dhHead');
+  });
+
+  await step("the day's numbers: due, done, overdue and missed, and no payments where none are set up", async () => {
+    const t = (await pg.locator('#cmNums .cm-num').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
+    assert.equal(t.length, 4);
+    assert.match(t[0], /^8 check-ins due this week 4 in, to answer$/);
+    assert.match(t[1], /^\d+ done$/);
+    assert.match(t[2], /^\d+ overdue$/);
+    assert.match(t[3], /^1 missed$/);
+  });
+
+  const col = k => pg.locator(`#cmBoard .cm-col[data-tlcol="${k}"]`);
+  const cardOf = name => pg.locator(`#cmBoard .cm-card:has(.cm-top b:text-is("${name}"))`);
+  await step(
+    'the board: every client a card under one of three lights, suggested until the coach sets one',
+    async () => {
+      assert.deepEqual(await pg.locator('#cmBoard .cm-ch b').allTextContents(), [
+        'On track',
+        'Check in',
+        'Book a call',
+      ]);
+      assert.equal(await pg.locator('#cmBoard .cm-card').count(), 8);
+      assert.equal(await pg.locator('#cmBoard .cm-card.sug').count(), 8, 'nothing is set yet: every card is dashed');
+      assert.equal(await col('g').locator('.cm-card').count(), 5);
+      assert.equal(await col('a').locator('.cm-card').count(), 2);
+      assert.equal(await col('r').locator('.cm-card').count(), 1);
+      // a card: a short name, compliance counted from what they share, what stands out, and Sample
+      const niamh = cardOf('Niamh K.');
+      assert.equal(await niamh.count(), 1);
+      assert.equal(await col('r').locator('.cm-card:has(.cm-top b:text-is("Niamh K."))').count(), 1);
+      assert.match(await niamh.innerText(), /\d+%/);
+      assert.match(
+        await niamh.locator('.cm-pct').getAttribute('title'),
+        /^Compliance: .*Counted from what Niamh shares\.$/,
+      );
+      assert.match(await niamh.locator('.cm-flag').innerText(), /Missed their last check-in/);
+      assert.match(await niamh.innerText(), /Sample/);
+      // the tabs are the days a check-in falls on; the Sample clients' is Sunday
+      assert.deepEqual(
+        (await pg.locator('#cmDays .chip-b').allInnerTexts()).map(x => x.replace(/\s+/g, '')),
+        ['Everyone8', 'Sunday8'],
+      );
+      await pg.click('#cmDays [data-d="6"]');
+      assert.equal(await pg.innerText('#cmBoard h2'), 'Sunday check-ins');
+      assert.match(await pg.innerText('#cmNums .cm-num >> nth=0'), /due on Sunday/);
+      await pg.click('#cmDays [data-d="all"]');
+      // the brief beside it is counted from the board, and carries no Ember AI label
+      const brief = await pg.innerText('#cmBriefL');
+      assert.match(brief, /4 check-ins are in and waiting for your reply\./);
+      assert.match(brief, /Niamh is under Book a call\./);
+      assert.match(brief, /Every colour is Ember's suggestion until you set your own\./);
+      assert.equal(await pg.locator('#cmBrief .src').count(), 0);
+    },
+  );
+
+  await step(
+    'a light and a note are set in a sheet, kept in the coach’s own record, and can go back to the suggestion',
+    async () => {
+      await cardOf('Aoife B.').locator('[data-act="cmLight"]').click();
+      await pg.waitForSelector('#cmLightB');
+      assert.equal(await pg.getAttribute('#cmLightB [data-c="g"]', 'aria-checked'), 'true');
+      assert.match(await pg.innerText('#cmLightB'), /Aoife never sees either/);
+      await pg.click('#cmLightB [data-c="a"]');
+      await pg.fill('#cmNote', 'Keep 2,100, add a fourth set to the press');
+      await shot(pg, 'dash-light-sheet', false);
+      await pg.click('[data-act="cmLightSave"]');
+      await pg.waitForSelector('#cmLightB', { state: 'detached' });
+      const aoife = cardOf('Aoife B.');
+      assert.equal(await col('a').locator('.cm-card:has(.cm-top b:text-is("Aoife B."))').count(), 1);
+      assert.ok(!(await aoife.getAttribute('class')).includes('sug'));
+      assert.match(await aoife.locator('.cm-note').innerText(), /^Note: Keep 2,100, add a fourth set to the press$/);
+      await pg.waitForTimeout(600);
+      const kept = await pg.evaluate(() => {
+        const all = localStorage.getItem('mockdb') || '';
+        return all.includes('"tl":{"c":"a","n":"Keep 2,100, add a fourth set to the press"');
+      });
+      assert.ok(kept, "the light is in the coach's own record");
+      // the same light shows in the clients table, in place of the engagement score
+      await pg.click('.sb-i[data-tab="clients"]');
+      await pg.waitForSelector('#cdBody tr');
+      assert.match(await pg.innerText('#cdBody tr:has-text("Aoife Brennan") .cm-lp'), /Check in/);
+      await pg.click('.sb-i[data-tab="home"]');
+      await pg.waitForSelector('#cmBoard');
+      // back to Ember's suggestion
+      await cardOf('Aoife B.').locator('[data-act="cmLight"]').click();
+      await pg.click('[data-act="cmLightClear"]');
+      await pg.waitForSelector('#cmLightB', { state: 'detached' });
+      assert.equal(await col('g').locator('.cm-card.sug:has(.cm-top b:text-is("Aoife B."))').count(), 1);
+    },
+  );
+
+  await step('a card dragged to another column changes its light, with Undo', async () => {
+    await cardOf('Eoin B.').dragTo(col('r'));
+    await pg.waitForSelector('#cmBoard .cm-col[data-tlcol="r"] .cm-card:has(.cm-top b:text-is("Eoin B."))');
+    assert.equal(await col('r').locator('.cm-card').count(), 2);
+    assert.match(await pg.innerText('#toasts'), /Eoin is under Book a call\. Only you see this\./);
+    await pg.click('#toasts [data-act="cmLightUndo"]');
+    await pg.waitForSelector('#cmBoard .cm-col[data-tlcol="g"] .cm-card.sug:has(.cm-top b:text-is("Eoin B."))');
+    assert.equal(await col('r').locator('.cm-card').count(), 1);
   });
 
   await step('To do has one row a person, with everything waiting about them on it, in full', async () => {
@@ -276,11 +392,16 @@ try {
 
   await step('the coach arranges the page: hide a card, move one, put it back', async () => {
     const order = () => pg.locator('.dash.dh > .stack:last-child > section').evaluateAll(els => els.map(e => e.id));
-    assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz', 'cdAct']);
+    assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz']);
     assert.deepEqual(
       await pg.locator('.dash.dh > .stack:first-child > section').evaluateAll(els => els.map(e => e.id)),
       ['coQueue', 'dhWeek'],
     );
+    // the brief, activity and group chats sit beside the board
+    assert.deepEqual((await pg.locator('.cm-r > section').evaluateAll(els => els.map(e => e.id))).slice(0, 2), [
+      'cmBrief',
+      'cdAct',
+    ]);
     await pg.click('[data-act="dhArrange"]');
     await pg.waitForSelector('#dhArr');
     await shot(pg, 'dash-arrange', false);
@@ -296,17 +417,23 @@ try {
     await pg.click('[data-act="dhArrange"]');
     await pg.click('#dhArr [data-act="dhCardReset"]');
     await pg.keyboard.press('Escape');
-    assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz', 'cdAct']);
+    assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz']);
+    assert.equal(await pg.locator('#cdAct').count(), 1);
   });
 
-  await step('Ember AI writes the brief only when asked, and it shows under the line', async () => {
-    await pg.click('#coBriefGo');
-    await pg.waitForSelector('#coBrief .src', { timeout: 8000 }).catch(() => {});
-    if (await pg.locator('#coBrief').count()) {
-      assert.match(await pg.innerText('#coBrief'), /Ember AI/);
-      assert.equal(await pg.locator('#dhHead #coBriefGo').count(), 0);
-    }
-  });
+  await step(
+    'Ember AI writes a longer read only when asked, and it shows in the brief, marked as its own',
+    async () => {
+      await pg.click('#coBriefGo');
+      await pg.waitForSelector('#coBrief .src', { timeout: 8000 }).catch(() => {});
+      if (await pg.locator('#coBrief').count()) {
+        assert.match(await pg.innerText('#coBrief'), /Ember AI/);
+        assert.equal(await pg.locator('#cmBrief #coBriefGo').count(), 0);
+        // the lines counted by rules are still there, above it
+        assert.ok((await pg.locator('#cmBriefL li').count()) >= 1);
+      }
+    },
+  );
 
   await step('at 1280 wide and in the dark it still fits', async () => {
     const dk = await coach(1280, 1700, 'dark');
@@ -315,36 +442,69 @@ try {
     await dk.context().close();
   });
 
-  await step('on a phone the dashboard is the home screen, above the list of clients', async () => {
+  await step('on a phone the bar is Command, Clients, Add, Messages, More, and Command is the day', async () => {
     const ph = await coach(390, 844);
-    assert.equal(await ph.innerText('nav.tabs [data-tab="clients"]'), 'Home');
+    assert.deepEqual(
+      (await ph.locator('nav.tabs .tab').allInnerTexts()).map(t => t.trim()),
+      ['Command', 'Clients', 'Messages', 'More'],
+    );
+    assert.equal(await ph.locator('nav.tabs .fab[data-act="coAdd"]').count(), 1);
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="home"]', 'aria-current'), 'page', 'home is lit');
+    assert.match(await ph.innerText('#dhHead h1'), /^Good (morning|afternoon|evening)/);
     assert.match(await ph.innerText('#dhLine'), /people need you/);
     await shot(ph, 'dash-390-light');
-    assert.equal(await ph.locator('#dhHealth').count(), 1);
-    // To do shows its first five, then the rest
+    // the day's four numbers in one card
+    assert.deepEqual(await ph.locator('#cmNums .cm-pn small').allInnerTexts(), ['due', 'done', 'overdue', 'missed']);
+    assert.match(await ph.innerText('#cmNums .cm-pt'), /this week's check-ins/i);
+    // Needs you is the same queue: its first five, then the rest
+    assert.equal(await ph.innerText('#coQueue h2'), 'Needs you');
     assert.equal(await ph.locator('#coQueue .dh-row').count(), 5);
     await ph.click('#coQueue [data-act="dhAll"]');
     assert.equal(await ph.locator('#coQueue .dh-row').count(), 6);
-    // the clients are still here, and the loose links are a grid of shortcuts
-    assert.ok((await ph.locator('#dhList ~ section .crow').count()) >= 8);
-    assert.ok((await ph.locator('#dhShort .dh-sc').count()) >= 9);
+    assert.equal(await ph.locator('#cmBrief').count(), 1);
+    assert.equal(await ph.locator('#cdAct').count(), 1);
     assert.ok(await fits(ph));
-    await ph.locator('#dhList').scrollIntoViewIfNeeded();
-    await shot(ph, 'dash-390-list', false);
-    await ph.locator('#dhShort').scrollIntoViewIfNeeded();
-    await shot(ph, 'dash-390-shortcuts', false);
     // a reply in place on a phone
     await rowOf(ph, 'Ciara Mulvey').locator('[data-act="dhMsg"]').click();
     await ph.waitForSelector('#dhT');
     assert.ok(await fits(ph));
     await shot(ph, 'dash-390-reply', false);
     await ph.click('#dhPanel [data-act="dhShut"]');
-    // a state opens as a sheet of those clients
-    await ph.click('#dhHealth [data-act="dhState"][data-k="look"]');
-    await ph.waitForSelector('.sheet .crow');
-    assert.equal(await ph.locator('.sheet .crow').count(), 3);
-    await ph.keyboard.press('Escape');
+    // Clients is the list, those under Book a call first, each with their light
+    await ph.click('nav.tabs [data-tab="clients"]');
+    await ph.waitForSelector('#cmList .crow');
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="clients"]', 'aria-current'), 'page', 'clients is lit');
+    assert.equal(await ph.locator('#cmList .crow').count(), 9, 'eight clients and the coach themselves');
+    assert.match(await ph.innerText('#cmList .crow >> nth=0'), /Niamh Kilroy[\s\S]*Book a call/);
+    assert.equal(await ph.locator('#coQueue').count(), 0);
+    assert.ok(await fits(ph));
+    await shot(ph, 'dash-390-list', false);
+    // More holds every other page, and stays lit while one of them is open
+    await ph.click('nav.tabs [data-tab="more"]');
+    await ph.waitForSelector('#dhShort');
+    const tiles = (await ph.locator('#dhShort .dh-sc').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
+    for (const want of [
+      'Check-ins',
+      'Habits',
+      'Programmes',
+      'Nutrition',
+      'Vault',
+      'Challenges',
+      'Business',
+      'Settings',
+    ])
+      assert.ok(tiles.includes(want), want + ' is under More: ' + tiles.join(', '));
+    assert.ok(await fits(ph));
+    await shot(ph, 'dash-390-more', false);
+    await ph.click('#dhShort [data-tab="hbs"]');
+    await ph.waitForSelector('#hbView');
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="more"]', 'aria-current'), 'page', 'more is lit');
+    await ph.click('nav.tabs [data-tab="more"]');
+    await ph.click('#dhShort [data-tab="inbox"]');
+    await ph.waitForSelector('[data-tour="ck.page"]');
+    assert.ok(await fits(ph));
     // a shortcut goes where the link did
+    await ph.click('nav.tabs [data-tab="more"]');
     await ph.click('#dhShort [data-act="coHeat"]');
     await ph.waitForSelector('.sheet #cdHeat');
     await ph.context().close();
