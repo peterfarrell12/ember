@@ -36,9 +36,20 @@ function coSidebar() {
               ? ''
               : 'vault'
         : 'library'
-      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(
-            S.tab,
-          )
+      : [
+            'feed',
+            'clients',
+            'inbox',
+            'msgs',
+            'ccal',
+            'casts',
+            'groups',
+            'journeys',
+            'hbs',
+            'settings',
+            'forms',
+            'biz',
+          ].includes(S.tab)
         ? S.tab
         : 'home',
     item = (tab, icon, label, n, hot) =>
@@ -54,7 +65,7 @@ function coSidebar() {
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
-    ${/* the calendar across clients puts its entry here */ ''}
+    ${item('ccal', 'cal', 'Calendar')}
     <div class="sb-sep"></div>
     ${tool('lbShelf', 'dumbbell', 'Programmes', 'nav.ltrain', 'data-s="progs"', here === 'ltrain')}
     ${tool('lbShelf', 'fork', 'Nutrition', 'nav.recipes', 'data-s="recipe"', here === 'recipes')}
@@ -718,9 +729,11 @@ function coDeskView() {
                       ? fmPage()
                       : S.tab === 'biz'
                         ? bzPage()
-                        : S.tab === 'feed'
-                          ? `<div class="pg-feed">${coFeed()}</div>`
-                          : guided()
-                            ? dhDesk()
-                            : coDashboard();
+                        : S.tab === 'ccal' && guided()
+                          ? cclPage()
+                          : S.tab === 'feed'
+                            ? `<div class="pg-feed">${coFeed()}</div>`
+                            : guided()
+                              ? dhDesk()
+                              : coDashboard();
 }

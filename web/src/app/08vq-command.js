@@ -364,7 +364,7 @@ function cmMore() {
   return `<div class="between"><h1 class="sec-h" style="font-size:22px">More</h1></div>
   <div id="dhShort" class="stack">${grid(
     'Your clients',
-    `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', cdToAnswer()) : ''}${tile('coHeat', 'cal', 'Day by day', 'data-tour="nav.coHeat"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}`,
+    `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', cdToAnswer()) : ''}${tile('tab', 'cal', 'Calendar', 'data-tab="ccal" data-tour="nav.ccal"')}${tile('coHeat', 'pulse', 'Day by day', 'data-tour="nav.coHeat"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}`,
   )}${grid(
     'Your Library',
     `${tile('lbShelf', 'dumbbell', 'Programmes', 'data-s="progs" data-tour="nav.ltrain"')}${tile('lbShelf', 'fork', 'Nutrition', 'data-s="recipe" data-tour="nav.recipes"')}${tile('lbShelf', 'book', 'Vault', 'data-s="pkgs" data-tour="nav.vault"')}${tile('tab', 'search', 'Everything', 'data-tab="library" data-tour="nav.library"')}`,

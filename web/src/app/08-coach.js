@@ -701,7 +701,7 @@ function coTabs(tab) {
 }
 /* a page that is reached from More on a phone: More is the tab that is lit while it is open */
 const coMoreTab = () =>
-  lbIsTab(S.tab) || ['inbox', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
+  lbIsTab(S.tab) || ['inbox', 'ccal', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
 /** @param {(t: string, i: string, l: string) => string} tab */
 function meTabs(tab) {
   return (
@@ -737,15 +737,17 @@ function viewCoach() {
                     ? fmPage()
                     : S.tab === 'biz'
                       ? bzPage()
-                      : !guided()
-                        ? coClients()
-                        : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
-                          ? coInboxQueue()
-                          : S.tab === 'clients'
-                            ? cmClientsPhone()
-                            : S.tab === 'more'
-                              ? cmMore()
-                              : dhPhone();
+                      : S.tab === 'ccal' && guided()
+                        ? cclPage()
+                        : !guided()
+                          ? coClients()
+                          : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
+                            ? coInboxQueue()
+                            : S.tab === 'clients'
+                              ? cmClientsPhone()
+                              : S.tab === 'more'
+                                ? cmMore()
+                                : dhPhone();
 }
 
 /* ---------- clients ---------- */

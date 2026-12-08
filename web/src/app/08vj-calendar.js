@@ -113,10 +113,13 @@ function calDay(c, D, k, ctx) {
     });
   if (ctx.ckDay != null && wdOf(k) === ctx.ckDay && k > tk)
     out.push({ kind: 'ck', icon: 'edit', label: 'Check-in due', sub: 'Their answers arrive with the week’s figures' });
-  out.push(...cyCalDay(c, k)); // a period starting, or expected, where they share their cycle (08wm-cyclecoach.js)
-  out.push(...hbCalDay(c, D, k)); // the habits set for them (08wi-habitdesk.js)
-  out.push(...cvPkgDay(c, k)); // the steps of a package on the day
-  out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day
+  // the calendar across every client asks for less (ctx.lite): no cycle, habits, package steps or meals
+  if (!ctx.lite) {
+    out.push(...cyCalDay(c, k)); // a period starting, or expected, where they share their cycle (08wm-cyclecoach.js)
+    out.push(...hbCalDay(c, D, k)); // the habits set for them (08wi-habitdesk.js)
+    out.push(...cvPkgDay(c, k)); // the steps of a package on the day
+    out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day
+  }
   const ph = ctx.phases.find(p => p.to === k);
   if (ph) out.push({ kind: 'ev', icon: 'flag', label: ph.n + ' ends', sub: 'A phase of their roadmap' });
   return out;
@@ -143,6 +146,25 @@ A.calWk = ({ n }) => {
   CV.mon = CV.sel.slice(0, 7);
   renderClient();
 };
+/* what calDay needs to know about a client besides their data: what the coach set, the days they train on, the
+   day a check-in is due, the phases. Shared with the calendar across every client (08vv-calall.js). */
+function calCtx(c, D) {
+  const tk = today(),
+    progDays = calProgDays(c, D),
+    planDays = calPlanDays(c, D),
+    at = D.own ? D.rec.progAt || 0 : 0,
+    ckForm = c.kind === 'sample' ? { wd: 6 } : (CO.clients[c.id] || {}).ck;
+  return {
+    items: calItemsOf(c, D),
+    calr: calRespOf(c, D),
+    canEdit: calCan(c, D),
+    planDays,
+    phases: D.rec.phases ? phaseDates(D.rec.phases) : [],
+    ckDay: ckForm && (c.kind === 'sample' || (ckForm.qs && ckForm.qs.length)) ? ckForm.wd || 0 : null,
+    // which day of the programme a planned session will be: the next one, then round again
+    nextName: k => rotationName({ planDays, progDays, at, tk }, k),
+  };
+}
 function calPage(c, D) {
   if (calPhone()) calPhFix(c);
   const tk = today(),
@@ -157,21 +179,8 @@ function calPage(c, D) {
     keys = Array.from({ length: Math.ceil((lead + dim) / 7) * 7 }, (_, i) => addDays(start, i)),
     sel =
       CV.sel && (view !== 'm' || CV.sel.slice(0, 7) === mon) ? CV.sel : tk.slice(0, 7) === mon ? tk : dkey(firstDay),
-    progDays = calProgDays(c, D),
-    planDays = calPlanDays(c, D),
-    at = D.own ? D.rec.progAt || 0 : 0,
-    ckForm = c.kind === 'sample' ? { wd: 6 } : (CO.clients[c.id] || {}).ck,
-    canEdit = calCan(c, D),
-    ctx = {
-      items: calItemsOf(c, D),
-      calr: calRespOf(c, D),
-      canEdit,
-      planDays,
-      phases: D.rec.phases ? phaseDates(D.rec.phases) : [],
-      ckDay: ckForm && (c.kind === 'sample' || (ckForm.qs && ckForm.qs.length)) ? ckForm.wd || 0 : null,
-      // which day of the programme a planned session will be: the next one, then round again
-      nextName: k => rotationName({ planDays, progDays, at, tk }, k),
-    },
+    ctx = calCtx(c, D),
+    { planDays, canEdit } = ctx,
     chip = it =>
       it.kind === 'co'
         ? `<span class="cal-ch co ${it.st}" ${it.drag ? `draggable="true" data-cal="${esc(it.drag)}"` : ''}><i>${ic(it.icon)}</i><span class="ell">${esc(it.label)}</span></span>`

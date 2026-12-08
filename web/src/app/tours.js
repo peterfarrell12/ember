@@ -474,12 +474,24 @@ export const TOURS = {
     },
     {
       id: 'co-cal',
-      v: 1,
+      v: 2,
       t: 'The calendar',
-      s: 'What is on each of a client’s days, and putting something there.',
+      s: 'Every client’s days in one calendar, then what is on each of one client’s days, and putting something there.',
       mins: 1,
       needs: 'samples',
       steps: [
+        {
+          at: 'nav.ccal',
+          go: 'co.ccalNav',
+          t: 'Everyone’s calendar',
+          s: 'Calendar puts every client’s days in one month or week: sessions planned and done, check-ins due, calls and what you set.',
+        },
+        {
+          at: 'ccal.view',
+          go: 'co.ccal',
+          t: 'One month for everyone',
+          s: 'Filter it by sessions, check-ins or calls. Pick a day to see it in full, and open a row to go to that client’s own calendar on that day.',
+        },
         {
           at: 'client.tab.cal',
           go: 'co.client',

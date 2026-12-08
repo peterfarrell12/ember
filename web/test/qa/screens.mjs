@@ -94,6 +94,20 @@ export const COACH_SCREENS = [
     files: ['08vl-migrate.js', 'migrate.js'],
   },
   {
+    id: 'ccal',
+    area: 'Clients',
+    name: 'Calendar across every client',
+    go: tab('ccal'),
+    files: ['08vv-calall.js', '08vj-calendar.js', 'calview.css'],
+  },
+  {
+    id: 'ccal.week',
+    area: 'Clients',
+    name: 'Calendar across every client, the week',
+    go: async pg => (await tab('ccal')(pg), act(pg, 'seg', { name: 'cclV', val: 'w' })),
+    files: ['08vv-calall.js'],
+  },
+  {
     id: 'biz',
     area: 'Business',
     name: 'Business: your page, enquiries, money',

@@ -440,3 +440,70 @@ i.cs-sw {
 .cs-stats summary::marker {
   color: var(--muted);
 }
+
+/* ---------- the calendar across every client (08vv-calall.js) ---------- */
+/* a day of the month in a line a kind: "6 sessions, 2 done" */
+.ccl-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cal-c .ccl-sum .cal-ch .ell {
+  display: block;
+}
+.ccl-sum .cal-ch.co i,
+.cal-lg .cal-ch.co i:empty {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1.5px solid var(--muted);
+  background: none;
+}
+.ccl-m .cal-c {
+  min-height: 84px;
+}
+/* the filters scroll sideways on a narrow phone rather than run off the card */
+.ccl-tools .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ccl-tools .seg button {
+  flex: none;
+}
+.ccl-wk .cal-wb {
+  gap: 2px;
+}
+.ccl-it .pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  vertical-align: 1px;
+}
+.ccl-sum .cal-ch .ell {
+  white-space: normal;
+  overflow: visible;
+}
+.ccl-sum .cal-ch {
+  align-items: flex-start;
+}
+.ccl-sum .cal-ch i {
+  margin-top: 2px;
+}
+/* part of a day's sessions done: half the dot filled */
+.cal-ch.train.part i {
+  background: linear-gradient(90deg, var(--primary) 50%, transparent 50%);
+}
+@media (min-width: 900px) {
+  body.cow .ccl-m {
+    grid-template-columns: minmax(0, 2.3fr) minmax(260px, 1fr);
+  }
+}
+/* the week's narrow columns: the name and what it is, without the icon box */
+.ccl-wk .ccl-it .cal-ic {
+  display: none;
+}
+.ccl-wk .ccl-it {
+  padding: 6px 2px;
+}

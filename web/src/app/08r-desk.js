@@ -890,6 +890,7 @@ const CK_GO = [
   ['clients', 'Clients', 'users'],
   ['inbox', 'Check-ins', 'edit'],
   ['msgs', 'Messages', 'chat'],
+  ['ccal', 'Calendar: every client’s days', 'cal'],
   ['library', 'Library', 'book'],
   ['forms', 'Forms', 'pen'],
   ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
@@ -969,6 +970,7 @@ function ckFind(q) {
     for (const [tab, l, icon] of CK_GO)
       if (
         !(tab === 'feed' && guided()) &&
+        !(tab === 'ccal' && !guided()) &&
         (!s ||
           l.toLowerCase().includes(s) ||
           (guided() && tab === 'home' && 'coach command'.includes(s)) ||

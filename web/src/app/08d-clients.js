@@ -267,7 +267,7 @@ A.coClient = ({ id }) => {
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
+      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} ${S.tab === 'ccal' ? 'Calendar' : 'Clients'}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
       : `<div class="sheet-h"><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
@@ -275,7 +275,8 @@ A.coClient = ({ id }) => {
     box.parentElement.classList.add('pg');
     /** @type {any} */ (box.parentElement)._onClose = cpStop; // the conversation beside the page stops with it
     // a client's page belongs to Clients: the side bar says so, and going back lands on the list
-    if (S.tab !== 'clients') {
+    // (from the calendar across clients the page belongs to the calendar, and going back lands there)
+    if (S.tab !== 'clients' && S.tab !== 'ccal') {
       S.tab = 'clients';
       render();
     }

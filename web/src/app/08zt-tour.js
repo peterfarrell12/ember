@@ -142,6 +142,15 @@ const TOUR_GO = {
     TOUR_GO['co.hbs']();
     if (HBV !== 'clients') A.hbsView({ k: 'clients' });
   },
+  // the calendar across every client: the side bar on a computer, a tile under More on a phone
+  'co.ccalNav': () => {
+    closeAll();
+    if (!coDesk() && S.tab !== 'more') A.tab({ tab: 'more' });
+  },
+  'co.ccal': () => {
+    closeAll();
+    if (S.tab !== 'ccal') A.tab({ tab: 'ccal' });
+  },
   // a Sample client's calendar, as their Calendar section opens it
   'co.cal': () => {
     if (!($('#chHd') && CC)) TOUR_GO['co.client']();
