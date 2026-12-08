@@ -34,6 +34,9 @@ struct MoreClientWidgets: WidgetBundle {
         MyCoachWidget()
         NextMealWidget()
         JourneyWidget()
+        SayWidget()
+        UsualsWidget()
+        ProteinWidget()
     }
 }
 
@@ -55,6 +58,8 @@ struct LiveAndControls: WidgetBundle {
             ScanControl()
             TalkControl()
             FastControl()
+            PhotoControl()
+            WaterControl()
         }
     }
 }

@@ -32,6 +32,10 @@
 		77DDBE6B16FCAFD28D70781F /* WorkoutAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33A881B5ECB8B0D6646D5B79 /* WorkoutAttributes.swift */; };
 		7BBDE5FEB18391E6A5C7ABC5 /* ClientWidgets2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2542CD66DA44B34F5D1F448F /* ClientWidgets2.swift */; };
 		7D70F3C4FA9A4EBDD6728ED7 /* EmberSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A19A6E64E0B6783E0DDADDB9 /* EmberSnapshot.swift */; };
+		E1B0A0022F2A000100E1B0A1 /* EmberIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B0A0012F2A000100E1B0A1 /* EmberIntents.swift */; };
+		E1B0A0032F2A000100E1B0A1 /* EmberIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B0A0012F2A000100E1B0A1 /* EmberIntents.swift */; };
+		E1B0A0052F2A000100E1B0A1 /* LogWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B0A0042F2A000100E1B0A1 /* LogWidgets.swift */; };
+		E1B0A0072F2A000100E1B0A1 /* EmberShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B0A0062F2A000100E1B0A1 /* EmberShortcuts.swift */; };
 		8F1CF432CB0834D845B493D0 /* EmberShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B552A7BED9D80596E5FAD96 /* EmberShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A16EEF894F8D1EFF62904218 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EE2265B8A63054250CA0E03B /* PrivacyInfo.xcprivacy */; };
@@ -109,6 +113,9 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9AAE96DA6E73618AE94A00E4 /* BricolageGrotesque-Ember.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "BricolageGrotesque-Ember.ttf"; sourceTree = "<group>"; };
 		A19A6E64E0B6783E0DDADDB9 /* EmberSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberSnapshot.swift; sourceTree = "<group>"; };
+		E1B0A0012F2A000100E1B0A1 /* EmberIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberIntents.swift; sourceTree = "<group>"; };
+		E1B0A0042F2A000100E1B0A1 /* LogWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogWidgets.swift; sourceTree = "<group>"; };
+		E1B0A0062F2A000100E1B0A1 /* EmberShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EmberShortcuts.swift; sourceTree = "<group>"; };
 		A7F8411401B5488623D9DC08 /* WorkoutLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutLiveActivity.swift; sourceTree = "<group>"; };
 		B20944C18816082106C74A7C /* ClientWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClientWidgets.swift; sourceTree = "<group>"; };
 		C21BA73C3F510B8433F24D9F /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -169,6 +176,7 @@
 				84F422D95770A7830D2546A6 /* Controls.swift */,
 				F16A63B077AAB727EEED6DE4 /* EmberWidgetsBundle.swift */,
 				62FCB6E7EDEDBD56DDF096DB /* Intents.swift */,
+				E1B0A0042F2A000100E1B0A1 /* LogWidgets.swift */,
 				68CEE33C8F60AE335A17D7FB /* Provider.swift */,
 				C21BA73C3F510B8433F24D9F /* Theme.swift */,
 				A7F8411401B5488623D9DC08 /* WorkoutLiveActivity.swift */,
@@ -185,6 +193,7 @@
 			isa = PBXGroup;
 			children = (
 				A19A6E64E0B6783E0DDADDB9 /* EmberSnapshot.swift */,
+				E1B0A0012F2A000100E1B0A1 /* EmberIntents.swift */,
 				33A881B5ECB8B0D6646D5B79 /* WorkoutAttributes.swift */,
 				3F4B5D1D9C8D19324B58A7B3 /* EmberShareBox.swift */,
 			);
@@ -231,6 +240,7 @@
 				4F4B468A98EAA55D9455CB7F /* EmberWidgetsPlugin.swift */,
 				7A1D0E0A2F1C000100D0E0A1 /* EmberDepthPlugin.swift */,
 				7C9C1E0A2F1D000100C1C1E1 /* EmberCyclePlugin.swift */,
+				E1B0A0062F2A000100E1B0A1 /* EmberShortcuts.swift */,
 				42095FB44C509FB83B9F3085 /* MainViewController.swift */,
 				4CD2E20ABF43377652D6540E /* EmberSharePlugin.swift */,
 			);
@@ -385,6 +395,8 @@
 				75A37D36ABE16B651D646510 /* Theme.swift in Sources */,
 				15D7C0954E13492EDE4A06AE /* WorkoutLiveActivity.swift in Sources */,
 				7D70F3C4FA9A4EBDD6728ED7 /* EmberSnapshot.swift in Sources */,
+				E1B0A0022F2A000100E1B0A1 /* EmberIntents.swift in Sources */,
+				E1B0A0052F2A000100E1B0A1 /* LogWidgets.swift in Sources */,
 				77DDBE6B16FCAFD28D70781F /* WorkoutAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -400,6 +412,8 @@
 				7C9C1E0B2F1D000100C1C1E1 /* EmberCyclePlugin.swift in Sources */,
 				47E648877E6811ED832DEC2E /* MainViewController.swift in Sources */,
 				F82B732DB33375561A6DA0E2 /* EmberSnapshot.swift in Sources */,
+				E1B0A0032F2A000100E1B0A1 /* EmberIntents.swift in Sources */,
+				E1B0A0072F2A000100E1B0A1 /* EmberShortcuts.swift in Sources */,
 				05759579FA5B27B838D91EE1 /* WorkoutAttributes.swift in Sources */,
 				D2C90CB1B704373DD1C76167 /* EmberSharePlugin.swift in Sources */,
 				46B990ED8893CB7C77C82EC6 /* EmberShareBox.swift in Sources */,

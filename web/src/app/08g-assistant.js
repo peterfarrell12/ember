@@ -1081,9 +1081,15 @@ function asPrompt() {
    gets its answer in the panel. Anything longer can be carried into the chat, which keeps the conversation. */
 const VO_OK =
   /^(Logged|Added|Took off|Weigh-in saved|Recovery check-in saved|Moved|Skipped|Booked|Cancelled (?!\.)|Removed|Targets changed|Sent)\b/;
-A.voice = async () => {
+A.voice = async o => {
+  // say: words already said somewhere else (to Siri, kept by a widget), to be worked out as if just heard
+  const say = o && typeof o.say === 'string' ? o.say.trim() : '';
   if (AS) return;
-  if (!AI.sample || !AI.dict) return A.assistant();
+  if (!AI.sample || !AI.dict) {
+    await A.assistant();
+    if (say && AS) asSend(say);
+    return;
+  }
   AS = asNew(true);
   AS.from = AS_LOG.length; // what was said before the panel opened is not this conversation
   if (S.date !== today()) {
@@ -1108,7 +1114,10 @@ A.voice = async () => {
   loadDB('gen');
   loadDB('br');
   loadGym();
-  A.asMic();
+  if (say) {
+    AS.voice = true;
+    asSend(say);
+  } else A.asMic();
 };
 function voEnd() {
   const a = AS,

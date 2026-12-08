@@ -1,6 +1,7 @@
 // Unit tests for what the iPhone's widgets are told: plain data in, the summary out.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   widgetSnapshot,
   streakAhead,
@@ -14,6 +15,10 @@ import {
   widgetsKey,
   widgetsDrain,
   WIDGET_V,
+  USUAL_PER_MEAL,
+  usualId,
+  saidWords,
+  SAY_MAX,
 } from '../src/app/widgets.js';
 
 const NOW = Date.UTC(2026, 11, 3, 12, 0);
@@ -305,4 +310,148 @@ test('the counts key: only a well-formed key and an https address make a configu
   assert.equal(countsConfig(key, 'https://x.supabase.co', ''), null);
   // outside the iPhone app there is nowhere to put it
   assert.equal(await widgetsKey(countsConfig(key, 'https://x.supabase.co', 'pub')), false);
+});
+
+/* ---------- the upgrade of 7 December 2026: usual foods, words said to Siri, a weigh-in ---------- */
+
+const usual = (n, m, extra = {}) => ({
+  id: usualId(n, ''),
+  m,
+  n,
+  s: '1 bowl',
+  kcal: 310,
+  p: 12,
+  c: 48,
+  f: 7,
+  ...extra,
+});
+
+test("usual foods: the person's own, a few a meal, with whole figures and Estimate kept", () => {
+  const many = Array.from({ length: 10 }, (_, i) => usual('Food ' + i, 'b'));
+  const s = widgetSnapshot(
+    client({
+      usual: [
+        ...many,
+        usual('Americano', 'l', { kcal: 4.6, p: 0.3, est: true }),
+        usual('Americano', 'l'), // the same food twice in a meal is one row
+        usual('Nameless', 'x'), // not a meal
+        { ...usual('Bad id', 'd'), id: 'drop table' },
+        { ...usual('', 'd') },
+      ],
+    }),
+    NOW,
+  );
+  assert.equal(s.usual.filter(u => u.m === 'b').length, USUAL_PER_MEAL);
+  const am = s.usual.filter(u => u.m === 'l');
+  assert.equal(am.length, 1);
+  assert.deepEqual(am[0], {
+    id: usualId('Americano', ''),
+    m: 'l',
+    n: 'Americano',
+    s: '1 bowl',
+    kcal: 5,
+    p: 0,
+    c: 48,
+    f: 7,
+    est: true,
+  });
+  assert.equal(
+    s.usual.some(u => u.m === 'd' || u.m === 'x'),
+    false,
+  );
+  // nothing to offer leaves the key out, and a signed-out summary never carries foods
+  assert.equal('usual' in widgetSnapshot(client(), NOW), false);
+  assert.equal('usual' in widgetSnapshot({ who: 'none', usual: [usual('Egg', 'b')] }, NOW), false);
+});
+
+test('a usual food goes by the same short name each time, and brand tells two foods apart', () => {
+  assert.equal(usualId('Porridge', ''), usualId('porridge', undefined));
+  assert.notEqual(usualId('Yoghurt', 'Glenisk'), usualId('Yoghurt', 'Fage'));
+  assert.match(usualId('Beef mince 5% fat', 'Tesco'), /^u[0-9a-z]{1,13}$/);
+});
+
+test('what comes back from a widget: a food by its short name only, a weigh-in in range, words kept short', () => {
+  const at = NOW - 60000;
+  const acts = cleanActions(
+    [
+      { k: 'food', id: usualId('Porridge', ''), m: 'b', d: '2026-12-03', n: 1, kcal: 99999, at },
+      { k: 'food', id: 'porridge', m: 'b', d: '2026-12-03', at }, // not a name the app gave
+      { k: 'food', id: usualId('Porridge', ''), m: 'z', d: '2026-12-03', at },
+      { k: 'weight', kg: 82.44, d: '2026-12-03', at },
+      { k: 'weight', kg: 8, d: '2026-12-03', at },
+      { k: 'weight', kg: 900, d: '2026-12-03', at },
+      { k: 'say', t: '  two eggs   on toast and a coffee ', d: '2026-12-03', at },
+      { k: 'say', t: 'x'.repeat(900), d: '2026-12-03', at },
+      { k: 'say', t: 'a curry', d: '2026-12-01', at: NOW - 40 * 3600e3 }, // too old to log now
+      { k: 'say', t: '', d: '2026-12-03', at },
+    ],
+    NOW,
+  );
+  assert.deepEqual(
+    acts.filter(a => a.k === 'food'),
+    [{ k: 'food', id: usualId('Porridge', ''), m: 'b', d: '2026-12-03', at }],
+  );
+  assert.deepEqual(
+    acts.filter(a => a.k === 'weight'),
+    [{ k: 'weight', kg: 82.4, d: '2026-12-03', at }],
+  );
+  const said = acts.filter(a => a.k === 'say');
+  assert.equal(said.length, 2);
+  assert.equal(said[0].t, 'two eggs on toast and a coffee');
+  assert.equal(said[1].t.length, SAY_MAX);
+});
+
+test('words said to Siri become one thing to tell Ember AI: today as said, yesterday marked, older left out', () => {
+  const acts = [
+    { k: 'say', t: 'porridge and a banana.', d: '2026-12-03', at: 2 },
+    { k: 'say', t: 'a chicken curry', d: '2026-12-02', at: 1 },
+    { k: 'say', t: 'a pizza', d: '2026-11-30', at: 0 },
+    { k: 'water', n: 250, d: '2026-12-03', at: 3 },
+  ];
+  assert.equal(saidWords(acts, '2026-12-03'), 'porridge and a banana. Yesterday I had a chicken curry');
+  assert.equal(saidWords([], '2026-12-03'), '');
+  assert.equal(saidWords(acts, 'today'), '');
+});
+
+/* The Swift side cannot be compiled here, so what can be checked from its text is. */
+const ios = f => readFileSync(new URL('../ios/App/' + f, import.meta.url), 'utf8');
+
+test('the Swift models read the same version the app writes', () => {
+  const m = /static let version = (\d+)/.exec(ios('Shared/EmberSnapshot.swift'));
+  assert.equal(Number(m && m[1]), WIDGET_V);
+});
+
+test('the actions Siri and the controls use are built into the app as well as the widgets', () => {
+  const proj = ios('App.xcodeproj/project.pbxproj');
+  // twice in Sources (the app and the widget extension), once as a file, once in its group, twice as build files
+  assert.equal((proj.match(/EmberIntents\.swift in Sources \*\/,/g) || []).length, 2);
+  assert.equal((proj.match(/EmberShortcuts\.swift in Sources \*\/,/g) || []).length, 1);
+  assert.equal((proj.match(/LogWidgets\.swift in Sources \*\/,/g) || []).length, 1);
+  const shared = ios('Shared/EmberIntents.swift');
+  // the app still installs on iOS 15, where App Intents do not exist
+  const types = shared.match(/^struct \w+/gm) || [];
+  assert.ok(types.length >= 7);
+  assert.equal((shared.match(/^@available\(iOS 16\.0, \*\)\nstruct /gm) || []).length, types.length);
+  // every phrase Siri listens for has to name the app
+  const phrases = (ios('App/EmberShortcuts.swift').match(/phrases: \[[^\]]+\]/g) || []).flatMap(
+    b => b.match(/"[^"]+"/g) || [],
+  );
+  assert.ok(phrases.length >= 10);
+  for (const p of phrases) assert.match(p, /\\\(\.applicationName\)/);
+});
+
+test('a link a control or a widget can ask for is one the app knows, and nothing here adds a bundle or a capability', () => {
+  const links = new Set();
+  for (const f of ['Shared/EmberIntents.swift', 'EmberWidgets/LogWidgets.swift', 'EmberWidgets/Controls.swift'])
+    for (const m of ios(f).matchAll(/(?:setLink|Brand\.link)\("([a-z]+)"/g)) links.add(m[1]);
+  assert.ok(links.has('talk') && links.has('photo'));
+  for (const l of links) assert.notEqual(widgetLink('ie.ember.app://w/' + l), null, l);
+  const proj = ios('App.xcodeproj/project.pbxproj');
+  assert.deepEqual([...new Set(proj.match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+/g))].sort(), [
+    'PRODUCT_BUNDLE_IDENTIFIER = ie.ember.app',
+    'PRODUCT_BUNDLE_IDENTIFIER = ie.ember.app.share',
+    'PRODUCT_BUNDLE_IDENTIFIER = ie.ember.app.widgets',
+  ]);
+  assert.equal(/siri|com\.apple\.developer\.(?!healthkit)/i.test(ios('App/App.entitlements')), false);
+  assert.equal(ios('EmberWidgets/EmberWidgets.entitlements').match(/<key>/g).length, 1);
 });

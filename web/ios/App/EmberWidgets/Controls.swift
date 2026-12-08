@@ -3,32 +3,10 @@ import SwiftUI
 import WidgetKit
 
 // Controls for Control Centre, the lock screen's corners and the Action button (iOS 18 and later):
-// Scan a barcode, Talk to Ember, and Start or end a fast.
+// Talk to Ember, Scan a barcode, Photograph a meal, Add water, and Start or end a fast.
 //
-// A control that opens Ember leaves a note of where to go (EmberStore.setLink) and brings the app to the
-// front; the app reads the note as it wakes (widgets.js, widgetsDrain) and opens that screen.
-
-@available(iOS 18.0, *)
-struct OpenScanIntent: AppIntent {
-    static var title: LocalizedStringResource = "Scan a barcode"
-    static var description = IntentDescription("Opens Ember's barcode scanner.")
-    static var openAppWhenRun: Bool = true
-    func perform() async throws -> some IntentResult {
-        EmberStore.setLink("scan")
-        return .result()
-    }
-}
-
-@available(iOS 18.0, *)
-struct OpenTalkIntent: AppIntent {
-    static var title: LocalizedStringResource = "Talk to Ember"
-    static var description = IntentDescription("Opens Ember ready to listen, to log food by saying it.")
-    static var openAppWhenRun: Bool = true
-    func perform() async throws -> some IntentResult {
-        EmberStore.setLink("talk")
-        return .result()
-    }
-}
+// What each does is in Shared/EmberIntents.swift, which the app is built with too: a control can only bring
+// Ember to the front when its action is part of the app. Water and the fast do not open Ember.
 
 @available(iOS 18.0, *)
 struct ScanControl: ControlWidget {
@@ -53,6 +31,32 @@ struct TalkControl: ControlWidget {
         }
         .displayName("Talk to Ember")
         .description("Open Ember ready to listen.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct PhotoControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "ie.ember.control.photo") {
+            ControlWidgetButton(action: OpenPhotoIntent()) {
+                Label("Meal photo", systemImage: "camera")
+            }
+        }
+        .displayName("Meal photo")
+        .description("Open Ember's camera to log a meal from a photo.")
+    }
+}
+
+@available(iOS 18.0, *)
+struct WaterControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "ie.ember.control.water") {
+            ControlWidgetButton(action: AddWaterIntent()) {
+                Label("Add water", systemImage: "drop.fill")
+            }
+        }
+        .displayName("Add water")
+        .description("Add a 250 ml glass of water to today, without opening Ember.")
     }
 }
 
