@@ -1093,6 +1093,8 @@ function applyDeviceDays(days, end) {
     }
     if (any) nd++;
   }
+  // a to-do linked to steps or sleep is looked at again once the rest of the sync has landed (08wh-habits.js)
+  if (nd && typeof hbRecheckSoon === 'function') hbRecheckSoon();
   return nd;
 }
 A.adSync = async () => {

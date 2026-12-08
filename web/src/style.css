@@ -16542,3 +16542,101 @@ table.ctab.heat td.tn {
   height: 38px;
   font-size: 14px;
 }
+
+/* ---------- to-dos linked to a figure: the Targets group, the glass of water, the Daily targets sheet ---------- */
+#todo .todo-q {
+  flex: none;
+  align-self: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#todo .todo-q:active {
+  background: var(--surface-2);
+}
+.tg-l {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.tg-r {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px;
+}
+.tg-r + .tg-r {
+  border-top: 1px solid var(--line);
+}
+.tg-r .tg-s {
+  width: 100%;
+  text-align: left;
+  padding: 8px 0;
+  align-items: center;
+}
+.tg-r .tg-s .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tg-r .tg-s small {
+  font-weight: 400;
+  font-size: 12px;
+}
+.tg-r .tg-i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.tg-r.on .tg-i {
+  color: var(--ember);
+}
+.tg-r .tg-i svg {
+  width: 18px;
+  height: 18px;
+}
+.tg-r .tg-n {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 10px 34px;
+}
+.tg-r .tg-n .stp {
+  width: 150px;
+  flex: none;
+}
+.tg-r .tg-n .stp .inp {
+  height: 38px;
+  font-size: 15px;
+}
+.hf-ph .hf-row {
+  pointer-events: none;
+}
+.hf-ph .hf-row .todo-r {
+  width: 100%;
+  text-align: left;
+}
+.hf-ph .hf-row .todo-r small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 2px;
+}
+@media (max-width: 340px) {
+  .tg-r .tg-n {
+    padding-left: 0;
+  }
+  .tg-r .tg-n .stp {
+    width: 132px;
+  }
+}
