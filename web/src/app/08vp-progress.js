@@ -608,15 +608,33 @@ A.pgAskSend = async () => {
 function pgUpdCard() {
   const u = coached() && P.co && P.co.upd;
   if (!u || !u.what || P.updSeen === u.v) return '';
-  const got = {
+  // the photos are read from the account only when something needs them: until they are in, a photo is not
+  // asked for again (after a reload a request already answered with a shared photo used to come back)
+  const loaded = !!PHO.list;
+  if (!loaded && u.what.includes('photo') && !PHO.busy) loadPhotos(); // which draws the screen again
+  const since = (PHO.list || []).filter(p => p.d >= u.d),
+    got = {
       meas: (P.meas || []).some(m => m.d >= u.d),
-      photo: (PHO.list || []).some(p => p.sh && p.d >= u.d),
+      photo: loaded ? since.some(p => p.sh) : true,
       weigh: P.wts.some(w => w.d >= u.d),
     },
     left = u.what.filter(k => got[k] === false);
   if (!left.length) return '';
-  const words = cgList(left.map(k => (PG_ASK.find(x => x[0] === k) || [k, k])[1].toLowerCase()));
-  return `<section class="card stack" style="border-color:var(--ember)" id="pgUpd"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>An update: ${esc(words)}</h2></div>${u.why ? `<p class="small">"${esc(u.why)}"</p>` : ''}<p class="small muted">${left.includes('photo') ? 'Photos reach your coach only if you share them, one at a time. ' : ''}Do it when it suits you.</p><div class="two">${left.some(k => k !== 'photo') ? `<button class="btn sm ember" data-act="pgBody">Log body stats</button>` : `<button class="btn sm ember" data-act="phAdd">${ic('camera')} Add a photo</button>`}<button class="btn sm ghost" data-act="pgUpdLater">Not now</button></div></section>`;
+  const words = cgList(left.map(k => (PG_ASK.find(x => x[0] === k) || [k, k])[1].toLowerCase())),
+    // a photo taken since the coach asked and kept private: say so, and offer to share it or leave it there
+    kept = left.length === 1 && left[0] === 'photo' && since.length > 0;
+  return `<section class="card stack" style="border-color:var(--ember)" id="pgUpd"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>An update: ${esc(words)}</h2></div>${u.why ? `<p class="small">"${esc(u.why)}"</p>` : ''}<p class="small muted">${
+    kept
+      ? `Your photo is saved and private. ${esc(CG.coach.coach_name)} sees it only if you open it and share it.`
+      : (left.includes('photo') ? 'Photos reach your coach only if you share them, one at a time. ' : '') +
+        'Do it when it suits you.'
+  }</p><div class="two">${
+    kept
+      ? `<button class="btn sm ember" data-act="photos" id="pgUpdPh">Open my photos</button>`
+      : left.some(k => k !== 'photo')
+        ? `<button class="btn sm ember" data-act="pgBody">Log body stats</button>`
+        : `<button class="btn sm ember" data-act="phAdd">${ic('camera')} Add a photo</button>`
+  }<button class="btn sm ghost" data-act="pgUpdLater">${kept ? 'Keep it private' : 'Not now'}</button></div></section>`;
 }
 A.pgUpdLater = () => {
   P.updSeen = P.co.upd.v;

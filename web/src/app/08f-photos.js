@@ -312,6 +312,7 @@ A.phShare = async () => {
   sharePhotos();
   closeSheet();
   if ($('#phBody')) renderPhotos();
+  render(); // a request from the coach on Today is answered by a shared photo
   toast(p.sh ? 'Your coach can now see this photo' : 'No longer shared');
 };
 A.phDel = async () => {
