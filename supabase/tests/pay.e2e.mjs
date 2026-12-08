@@ -754,7 +754,7 @@ try {
     S.subs[Object.values(S.sessions).at(-1).sub].cancel_at_period_end = false;
     await admin.from("entitlements").update({ status: "active" }).eq("user_id", coach.id);
     await closeSheets(a);
-    await a.click('nav.tabs [data-act="modeToggle"]'); // out of the coach view, to their own
+    await a.click('nav.tabs [data-act="modeToggle"]:visible, #chipMode:visible'); // out of the coach view, to their own
     await a.waitForSelector('nav.tabs [data-tab="today"]');
     await toSettings(a, "acct");
     await a.click('[data-act="deleteAccount"]');

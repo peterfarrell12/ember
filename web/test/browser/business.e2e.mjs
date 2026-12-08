@@ -71,8 +71,8 @@ await step('a card opens the lead, and the dashboard card and the old Leads acti
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
-await step('on a phone Business is a Home shortcut, and at 320 in the dark nothing runs off the screen', async () => {
-  await act(ph, 'tab', { tab: 'home' });
+await step('on a phone Business is under More, and at 320 in the dark nothing runs off the screen', async () => {
+  await act(ph, 'tab', { tab: 'more' });
   assert.equal(await ph.locator('#dhShort [data-tab="biz"]').count(), 1);
   assert.equal(await ph.locator('#dhShort [data-act="coLeads"], #dhShort [data-act="cgPage"]').count(), 0);
   await ph.click('#dhShort [data-tab="biz"]');

@@ -463,7 +463,7 @@ try {
       await p.click('#csAcctGo');
       await p.waitForSelector('#csRun');
       await p.click('[data-act="coachSetupLater"]');
-      await p.waitForFunction(() => /Home/.test(document.querySelector('nav.tabs').innerText));
+      await p.waitForFunction(() => /Command/.test(document.querySelector('nav.tabs').innerText));
       assert.equal(await p.$('#tgBody'), null, 'no targets sheet for a coach');
       assert.match(await text(p, '#main'), /Sample/, 'the demo clients are marked');
       assert.equal((await stored(p, 'profile')).tgSkip, true);

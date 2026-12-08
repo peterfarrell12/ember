@@ -125,7 +125,7 @@ const fits = pg =>
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s+/g, ' ');
 const habitsTab = async pg => {
   if (await pg.locator('.sb-i[data-tab="hbs"]').count()) return pg.click('.sb-i[data-tab="hbs"]');
-  await pg.click('.tabs [data-tab="clients"]');
+  await pg.click('.tabs [data-tab="more"]');
   await pg.click('[data-act="tab"][data-tab="hbs"]');
 };
 const allow = async pg => {
