@@ -679,6 +679,7 @@ try {
       await a.click('[data-act="ccTab"][data-t="road"]');
       await a.waitForSelector(".rm-head");
       await shot(a, "coach-roadmap", true);
+      await closeSheets(a);
       await a.click('nav.tabs [data-tab="library"]');
       await shot(a, "coach-library", true);
       // the vault has a page of its own; its links can still be typed as a list
