@@ -454,3 +454,12 @@
   grid-column: 1 / -1;
   font-size: 12px;
 }
+
+/* a journey's tile in Hub keeps its whole name, on two lines at most */
+#hubJrNew > b,
+.hub-t[data-act='myJrOpen'] > b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

@@ -136,12 +136,17 @@ function grMap(ch, finish, people, opts = {}) {
             anchor = m.i === 0 ? 'start' : m.i === last ? 'end' : 'middle';
           text = `<path d="M${x} ${y} V${up ? y - 26 : y + 26}"/><text x="${x + (m.i === 0 ? -6 : m.i === last ? 6 : 0)}" y="${up ? y - 32 : y + 40}" text-anchor="${anchor}">${esc(m.name)}</text>`;
         } else {
-          const right = x < g.W / 2,
+          // the name goes on the side away from the road out of (or into) the stop, where there is room for it
+          const nb = g.pts[m.i < last ? m.i + 1 : m.i - 1] || [x, y],
+            room = 9 * m.name.length,
+            away = nb[0] > x ? 'left' : 'right',
+            right = away === 'right' ? x + room < g.W + 10 : x - room < -10,
+            off = me && Math.abs(me.km - m.km) < finish * 0.02 ? 20 : 12,
             ty = y + 4;
           // a name too close to one already written is left to the stamps, the start and the finish first
-          if (!placed.some(q => Math.abs(q[1] - ty) < 20 && Math.abs(q[0] - x) < 170)) {
+          if (!placed.some(q => Math.abs(q[1] - ty) < 26 && Math.abs(q[0] - x) < 170)) {
             placed.push([x, ty]);
-            text = `<text x="${right ? x + 12 : x - 12}" y="${ty}" text-anchor="${right ? 'start' : 'end'}">${esc(m.name)}</text>`;
+            text = `<text x="${right ? x + off : x - off}" y="${ty}" text-anchor="${right ? 'start' : 'end'}">${esc(m.name)}</text>`;
           }
         }
       }
@@ -213,7 +218,7 @@ const routePick = (sel, act) =>
         .filter(([, r]) => r.area === a)
         .map(
           ([k, r]) =>
-            `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${esc(routeSpan(r))}, ${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
+            `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${routeSpan(r) === r.name ? '' : esc(routeSpan(r)) + ', '}${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
         )
         .join('')}</div>`,
   ).join('');

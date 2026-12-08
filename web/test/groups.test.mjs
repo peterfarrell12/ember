@@ -138,6 +138,11 @@ test('stamps: reached by distance, dated by the day the distance got there, the 
   assert.equal(second.d, second.km <= 100 ? '2027-01-05' : second.km <= 200 ? '2027-01-06' : '2027-01-07');
   assert.equal(st[st.length - 1].got, false);
   assert.equal(stampsOf(ch, 1000, 0, days)[0].got, false, 'nothing travelled, no stamp');
+  assert.deepEqual(
+    [stampsOf(ch, 1000, 0, [], true)[0].got, stampsOf(ch, 1000, 0, [], true)[0].d],
+    [true, '2027-01-04'],
+    'once the journey has begun, the start is stamped on its first day',
+  );
   const ahead = stampsOf(ch, 1000, 1000, days);
   assert.ok(
     ahead.every(s => s.got),

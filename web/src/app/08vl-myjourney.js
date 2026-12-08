@@ -52,7 +52,8 @@ function stampHtml(s, state, fresh) {
 }
 /* the stamp card: every stop on the route, with a quiet mark the first time a new stamp is seen on this device */
 function jrStampsHtml(ch, finish, gone, days, key) {
-  const st = stampsOf(ch, finish, gone, days),
+  const state = challengeState(ch, today()),
+    st = stampsOf(ch, finish, gone, days, state !== 'soon'),
     got = st.filter(s => s.got).length,
     lk = 'ember:jrStamp:' + key,
     seen = Number(LS.get(lk)) || 0,
@@ -62,7 +63,7 @@ function jrStampsHtml(ch, finish, gone, days, key) {
     const s = st.filter(x => x.got).pop();
     if (fresh && seen && s) setTimeout(() => toast('Stamp collected: ' + s.name, 'good'), 300);
   }
-  const nx = st.find(s => !s.got);
+  const nx = state === 'over' ? null : st.find(s => !s.got);
   return `<section class="card stack jst-card" data-tour="jr.stamps"><div class="between"><h2>Stamps</h2><span class="small muted">${got} of ${st.length}</span></div><ol class="jst-g">${st
     .map(s => stampHtml(s, s.got ? 'got' : nx && s.i === nx.i ? 'next' : 'to', fresh && s.got && s.i === got - 1))
     .join(
@@ -89,9 +90,11 @@ function myJrHtml(j) {
   const next =
     km >= j.finish
       ? `<p class="small"><b>You have reached ${esc(landmarks(j).pop().name)}.</b> That is the finish.</p>`
-      : nx
-        ? `<p class="small">Next: <b>${esc(nx.name)}</b>, ${fmt(nx.km - km)} km on.</p>`
-        : '';
+      : st === 'over'
+        ? `<p class="small">The journey has ended, ${fmt(j.finish - km)} km short of the finish. Every stamp you collected is kept.</p>`
+        : nx
+          ? `<p class="small">Next: <b>${esc(nx.name)}</b>, ${fmt(nx.km - km)} km on.</p>`
+          : '';
   const todayLine =
     st === 'on'
       ? `<div class="jm-today">${earned.length ? `<span class="small">Today so far</span>${earned.map(w => `<span class="jm-n">${wayIcon(w.key)}${esc(w.label)}</span>`).join('')}` : `<span class="small muted">Nothing counted yet today. Log something to set off.</span>`}</div>`
@@ -110,7 +113,7 @@ function myJrHtml(j) {
 A.myJrOpen = ({ id }) => {
   const j = myJrFind(id);
   if (!j) return;
-  openSheet(`${sh(routeOf(j.route).name)}<div class="sheet-b stack gc-page" id="myJrB">${myJrHtml(j)}</div>`, true);
+  openSheet(`${sh('Your journey')}<div class="sheet-b stack gc-page" id="myJrB">${myJrHtml(j)}</div>`, true);
 };
 A.myJrShare = ({ id }) => {
   const j = myJrFind(id);
@@ -118,7 +121,7 @@ A.myJrShare = ({ id }) => {
   const km = jrDays(j, ownKept).reduce((n, x) => n + x.km, 0),
     run = ownRun(j),
     there = km >= j.finish,
-    got = stampsOf(j, j.finish, km).filter(s => s.got).length,
+    got = stampsOf(j, j.finish, km, [], true).filter(s => s.got).length,
     ways = {};
   for (const x of jrDays(j, ownKept)) {
     const k = dayKept(ownKept(x.d), j.counts);
@@ -203,7 +206,7 @@ function myJrNewBody() {
       ? `<div class="f">Your journeys before<div class="stack">${past
           .map(j => {
             const km = jrDays(j, ownKept).reduce((n, x) => n + x.km, 0),
-              got = stampsOf(j, j.finish, km).filter(s => s.got).length;
+              got = stampsOf(j, j.finish, km, [], challengeState(j, today()) !== 'soon').filter(s => s.got).length;
             return `<div class="crow" style="cursor:default"><button class="grow link" style="text-align:left" data-act="myJrOpen" data-id="${esc(j.id)}"><b>${esc(routeOf(j.route).name)}</b><small class="muted" style="display:block">${esc(inDate(j.start))} · ${fmt(km)} km · ${got} of ${routeOf(j.route).marks.length} stamps${j.stop ? ' · stopped' : ''}</small></button><button class="icon-btn" data-act="myJrDrop" data-id="${esc(j.id)}" aria-label="Remove this journey">${ic('trash')}</button></div>`;
           })
           .join('')}</div></div>`
@@ -268,7 +271,10 @@ function myJrTiles(tile) {
       st === 'soon'
         ? 'Starts ' + esc(inDate(j.start))
         : st === 'over' || !nx
-          ? fmt(km) + ' km · ' + stampsOf(j, j.finish, km).filter(s => s.got).length + ' stamps'
+          ? fmt(km) +
+            ' km · ' +
+            stampsOf(j, j.finish, km, [], challengeState(j, today()) !== 'soon').filter(s => s.got).length +
+            ' stamps'
           : fmt(nx.km - km) + ' km to ' + esc(nx.name),
       st === 'on' ? { bar: Math.min(1, km / j.finish) } : {},
     );
@@ -280,7 +286,7 @@ function myJrTiles(tile) {
         'id="hubJrNew" data-tour="hub.journey"',
         'flag',
         'Start a journey',
-        'Travel a route in Ireland or Britain by keeping your habits',
+        'Travel an Irish or UK route by keeping your habits',
       ),
     );
   return out;

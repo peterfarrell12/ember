@@ -95,6 +95,7 @@ try {
     await pg.waitForSelector('#myJrB');
     const t = await pg.innerText('#myJrB');
     assert.match(t, /Hadrian's Wall/);
+    assert.match(await pg.innerText('#myJrB .jst-got'), /Wallsend/);
     assert.match(t, /Stamps/);
     assert.match(t, /Wallsend/);
     assert.match(t, /Nobody else sees it, your coach included/);

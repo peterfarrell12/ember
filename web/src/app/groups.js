@@ -376,16 +376,17 @@ export function journeyOf(days, counts, today) {
  * how far the traveller (or, travelled together, the group) has come, which may be the database's figure and run
  * ahead of the days this device knows; `days` are the traveller's own [{ d, km }], in any order, and are left
  * empty for a journey travelled together, whose stops are reached by everyone's days. The start is stamped on the
- * first day anything counts. Worked out where it is drawn: nothing about a stamp is stored or sent.
+ * first day anything counts, or on the first day of the journey once it has begun (`started`). Worked out where it is drawn: nothing about a stamp is stored or sent.
  * @param {{ d: string, km: number }[]} [days]
  * @returns {{ name: string, km: number, i: number, got: boolean, d: string }[]}
  */
-export function stampsOf(ch, finish, gone, days = []) {
+export function stampsOf(ch, finish, gone, days = [], started = false) {
   const run = days.filter(x => x.km > 0).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)),
     when = [];
   let sum = 0;
   for (const x of run) when.push([(sum += x.km), x.d]);
   return landmarks(ch, finish).map(m => {
+    if (!m.i && started) return { ...m, got: true, d: ch.start };
     const got = gone > 0 && gone >= m.km,
       hit = got ? when.find(w => w[0] >= Math.max(1, m.km)) : null;
     return { ...m, got, d: hit ? hit[1] : '' };

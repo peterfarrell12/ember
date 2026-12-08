@@ -124,12 +124,12 @@ function jrOne(j) {
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
       .map(m => {
         const t = s.t(m);
-        return `<tr><td><b>${esc(m.name)}</b>${m.private ? ' <span class="pill">Privately</span>' : ''}</td><td class="muted">${esc(real(m))}</td><td>${fmt(t.km)} km</td><td>${wayIcon(wayOf(t.week))}</td><td>${stampsOf(s.ch, s.finish, t.km).filter(x => x.got).length} of ${routeOf(s.ch.route).marks.length}</td><td>${t.days}</td><td class="muted">${t.last ? esc(inDate(t.last)) : '-'}</td><td>${!j.sample ? `<button class="icon-btn" data-act="grRemove" data-g="${j.id}" data-l="${m.link_id}" aria-label="Take ${esc(real(m))} off the journey">${ic('x')}</button>` : ''}</td></tr>`;
+        return `<tr><td><b>${esc(m.name)}</b>${m.private ? ' <span class="pill">Privately</span>' : ''}</td><td class="muted">${esc(real(m))}</td><td>${fmt(t.km)} km</td><td>${stampsOf(s.ch, s.finish, t.km, [], s.st !== 'soon').filter(x => x.got).length} of ${routeOf(s.ch.route).marks.length}</td><td>${t.week ? wayIcon(wayOf(t.week).key) : '-'}</td><td>${t.days}</td><td class="muted">${t.last ? esc(inDate(t.last)) : '-'}</td><td>${!j.sample ? `<button class="icon-btn" data-act="grRemove" data-g="${j.id}" data-l="${m.link_id}" aria-label="Take ${esc(real(m))} off the journey">${ic('x')}</button>` : ''}</td></tr>`;
       })
       .join(''),
     table = `<section class="card stack jr-who"><h2>Everyone on it</h2>${
       s.joined.length
-        ? `<div class="jr-tw tscroll"><table class="tbl"><thead><tr><th>Chosen name</th><th>Client</th><th>Distance</th><th>This week</th><th>Stamps</th><th>Days counted</th><th>Last</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        ? `<div class="jr-tw tscroll"><table class="tbl"><thead><tr><th>Chosen name</th><th>Client</th><th>Distance</th><th>Stamps</th><th>This week</th><th>Days counted</th><th>Last</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="empty">Nobody has joined yet.${j.to_all ? ' Everyone is asked the next time they open the app.' : ''}</p>`
     }<p class="tiny muted">Only you see real names and distances side by side. Members are never shown who is ahead.</p></section>`;
   return `<div class="jr-pg">${head}${banners}${stats}${s.st === 'over' ? grSummary(j, s.ch, s.joined, s.by, s.finish) : ''}<div class="jr-cols"><div class="stack">${map}${table}</div><div class="stack">${quiet}${asked}</div></div></div>`;
