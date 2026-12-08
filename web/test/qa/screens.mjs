@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // Every screen the QA agent visits, by name: how to reach it from a fresh coach view, which source files draw it
 // (so a change to a file picks the screens to check), and the area it belongs to in the report.
 // Add a line here when a feature adds a screen. `go` starts from the coach view with nothing open.
@@ -104,7 +105,15 @@ export const COACH_SCREENS = [
     id: 'team',
     area: 'Team',
     name: 'Team: your coaches and the clients who chose to share with you',
-    go: tab('team'),
+    // a team lives on the server, so the pictures are of the stand-in the browser test uses (invented people)
+    go: async pg => {
+      if (!(await pg.evaluate(() => !!window.__teamStand))) {
+        await pg.addScriptTag({ path: fileURLToPath(new URL('../browser/team-stand.js', import.meta.url)) });
+        await pg.evaluate(() => window.__teamStand.ready());
+      }
+      await tab('team')(pg);
+      await pg.waitForSelector('#tmRows', { timeout: 8000 });
+    },
     files: ['08vw-team.js', 'team.js', 'team.css'],
   },
   {

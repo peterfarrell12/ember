@@ -119,6 +119,15 @@
       S.members.push(m);
       return { id: m.id, code: m.code };
     },
+    // a team already under way, for the QA agent's pictures: two coaches in, their three clients agreed
+    async ready() {
+      await this.teamMake('McCahey Coaching', 'Cillian');
+      for (const [n, u] of [
+        ['Johnny', 'u-johnny'],
+        ['Liam', 'u-liam'],
+      ])
+        this.accept((await this.teamInvite(n)).id, u);
+    },
     // the test plays the invited coach accepting, which happens on another account
     accept(id, coach) {
       const m = S.members.find(x => x.id === id);
