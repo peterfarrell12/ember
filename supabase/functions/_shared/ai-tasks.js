@@ -489,7 +489,7 @@ ${v.ask}`,
         v.shop === "no"
           ? "Use only what they have, plus salt, pepper, dried herbs and spices, oil, water and stock: they are not going shopping."
           : "You may add up to four things they would need to buy, from an ordinary Irish or UK supermarket, where they make the dish clearly better or fill it out with protein or vegetables."
-      }
+      } (Going shopping: ${v.shop}.)
 Size: it makes ${v.servings} serving${v.servings === "1" ? "" : "s"}, and one serving should come to about ${v.kcal} kcal with ${v.protein} g of protein or more where the foods allow. Weigh the oil, butter, cheese and sauces honestly. Do not use all of something just because it is there.
 ${v.want ? `What they fancy: ${v.want}
 ` : ""}${v.avoid ? `They do not eat: ${v.avoid}. Leave these out entirely.
