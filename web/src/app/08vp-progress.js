@@ -320,7 +320,11 @@ function pgWeight(c, D, X, from) {
     d = r1(tr[tr.length - 1].t - tr[0].t),
     left = goal ? r1(tr[tr.length - 1].t - goal) : null,
     spans = cyWtSpans(c, tr); // period days and the days before, where the client shares their cycle
+  const ex = rmExpectFn(c, D),
+    exp = tr.map(x => ex(x.d)),
+    hasExp = exp.filter(v => v != null).length > 1;
   return `<section class="card stack" id="cvWeight"><div class="between"><h2>Weight</h2>${add || `<span class="muted small">${pgSign(d)} kg, trend</span>`}</div>
+    ${wt7Html(D.wts, false)}
     ${chBox(
       chLine(
         tr.map(x => x.t),
@@ -330,11 +334,12 @@ function pgWeight(c, D, X, from) {
           guideLabel: goal ? 'Goal ' + goal + ' kg' : '',
           labels: [shortDate(tr[0].d), shortDate(tr[tr.length - 1].d)],
           spans,
-          say: 'Weight trend ' + pgPerLabel(c),
+          alt: hasExp ? exp : null,
+          say: 'Weight trend ' + pgPerLabel(c) + (hasExp ? ', with the weight their roadmap expects' : ''),
         },
       ),
     )}
-    <p class="small muted">${tr.length} weigh-ins. The line is the trend, which smooths out the day-to-day swing of water and food.${goal && left ? ' ' + Math.abs(left) + ' kg from the goal of ' + goal + ' kg.' : ''}</p>${cyWtNote(c, spans)}</section>`;
+    <p class="small muted">${tr.length} weigh-ins. The line is the trend, which smooths out the day-to-day swing of water and food.${goal && left ? ' ' + Math.abs(left) + ' kg from the goal of ' + goal + ' kg.' : ''}${hasExp ? ' The dashed line is what their roadmap expects, the plan rather than a promise.' : ''}</p>${cyWtNote(c, spans)}</section>`;
 }
 
 /* every measurement as its own line: start, now and the change */
@@ -441,7 +446,7 @@ function pgPhotos(c, D, X, from) {
     <div class="pg-cmp pg-figs small"><span>${esc(figs(a))}</span><span>${esc(figs(b))}</span></div>
     ${rows.join('')}
     <p class="small muted">${days} day${days === 1 ? '' : 's'} apart.</p>
-    <button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" style="align-self:flex-start">${ic('swap')} Slide between two</button>`
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" data-way="slide">${ic('swap')} Slide between two</button><button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" data-way="over" id="pgOverlay">${ic('copy')} Overlay</button></div>`
         : `<p class="small muted">One day of photos so far, ${niceDate(dates[0])}. A second set makes a comparison.</p>`
     }
     <div class="grp">Every photo, newest first</div>
@@ -694,7 +699,7 @@ function cvProgressAll(c, D) {
     ${pgStrip(c, D, X, from)}
     ${pgAskCard(c, D, X)}
     ${pgWeight(c, D, X, from)}${cgPhysique(c)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}
-    ${cvReportCard(c)}${cgPhasesCard(c)}`;
+    ${cvReportCard(c)}${rmCoachCard(c)}`;
 }
 /* the person's own Body view under Progress: the same parts, with their own weight chart and goal above */
 function viewBody() {
@@ -702,5 +707,6 @@ function viewBody() {
     D = cvData(c),
     X = pgData(c, D),
     from = pgFrom(c);
-  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${viewWeight(PG.p === '4' ? 28 : PG.p === '12' ? 84 : 0)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
+  const w7 = wt7Html(P.wts, true);
+  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${w7 ? `<section class="card stack" id="myWt7"><h2>This week’s weight</h2>${w7}</section>` : ''}${viewWeight(PG.p === '4' ? 28 : PG.p === '12' ? 84 : 0)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
 }

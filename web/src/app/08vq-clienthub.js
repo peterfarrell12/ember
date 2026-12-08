@@ -808,6 +808,11 @@ function coachTodayCard() {
     wait.length
       ? ''
       : `<div class="cy-w"><span class="grow small muted ell">${last ? esc((last.f === 'u' ? 'You: ' : '') + last.t.slice(0, 90)) : 'Ask anything about your plan.'}</span><button class="btn sm ghost" data-act="chat">${ic('chat')} Message</button></div>`
+  }${
+    // where they are on the coach's roadmap: one row, opening the whole page (08vr-roadmap.js)
+    myRoadmap()
+      ? `<div class="cy-w" id="rmRow">${ic('flag')}<span class="grow small ell"><b>Your roadmap</b> · ${rmMyLine()}</span><button class="btn sm ghost" data-act="rmMine" data-tour="me.roadmap">Open</button></div>`
+      : ''
   }</section>`;
 }
 /* "Your plan": what the coach has set, in one list at the top of the Coach space */

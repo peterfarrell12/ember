@@ -333,17 +333,41 @@ A.phDel = async () => {
   render();
   toast('Photo deleted');
 };
-/* before and after, with a slider that wipes between them */
+/* before and after, three ways (Cillian's feedback, December 2026): side by side; a slider that wipes from one to
+   the other; and an overlay, the before photo laid over the after at a strength the slider sets, to line the
+   two up. With an account the sheet opens on the way last used on this device; the device-only tests keep the
+   prototype's slider. */
 let CMP = null;
-A.phCompare = ({ id, cid }) => {
+const CMP_WAYS = [
+  ['side', 'Side by side'],
+  ['slide', 'Slide'],
+  ['over', 'Overlay'],
+];
+const cmpWay = () => {
+  if (!guided()) return 'slide';
+  let w = '';
+  try {
+    w = localStorage.getItem('ember:cmpWay') || '';
+  } catch (e) {}
+  return CMP_WAYS.some(([k]) => k === w) ? w : 'slide';
+};
+A.phCompare = ({ id, cid, way }) => {
   const ps = photoSet(cid),
     after = ps.find(x => x.id === id) || ps[0];
   if (!after || ps.length < 2) return;
   const older = ps.filter(x => x.id !== after.id),
     same = older.filter(x => x.pose === after.pose),
     before = (same.length ? same : older)[(same.length ? same : older).length - 1];
-  CMP = { cid: cid || '', a: before.id, b: after.id };
+  CMP = { cid: cid || '', a: before.id, b: after.id, way: way || cmpWay(), v: 50 };
   openSheet(`${sh('Before and after')}<div class="sheet-b" id="cmpBody"></div>`, true);
+  renderCmp();
+};
+SEG.cmpWay = v => {
+  CMP.way = v;
+  CMP.v = 50;
+  try {
+    localStorage.setItem('ember:cmpWay', v);
+  } catch (e) {}
   renderCmp();
 };
 function renderCmp() {
@@ -355,17 +379,33 @@ function renderCmp() {
   if (!A1 || !B1) return;
   if (A1.d > B1.d) [A1, B1] = [B1, A1];
   const days = Math.round((pdate(B1.d) - pdate(A1.d)) / 864e5),
-    dk = A1.kg && B1.kg ? r1(B1.kg - A1.kg) : null;
-  b.innerHTML = `<div class="cmp"><img alt="After, ${niceDate(B1.d)}" src="${photoUrl(B1)}"><img id="cmpTop" alt="Before, ${niceDate(A1.d)}" src="${photoUrl(A1)}" style="clip-path:inset(0 50% 0 0)"><i id="cmpBar" style="left:50%"></i><span class="l">Before</span><span class="r">After</span></div>
-    <input type="range" min="0" max="100" value="50" data-on="cmp" aria-label="Slide between before and after">
+    dk = A1.kg && B1.kg ? r1(B1.kg - A1.kg) : null,
+    way = CMP.way || 'slide',
+    view =
+      way === 'side'
+        ? `<div class="cmp-side" id="cmpSide"><div class="cmp"><img alt="Before, ${niceDate(A1.d)}" src="${photoUrl(A1)}"><span class="l">Before</span></div><div class="cmp"><img alt="After, ${niceDate(B1.d)}" src="${photoUrl(B1)}"><span class="l">After</span></div></div>`
+        : way === 'over'
+          ? `<div class="cmp" id="cmpOver"><img alt="After, ${niceDate(B1.d)}" src="${photoUrl(B1)}"><img id="cmpTop" alt="Before, ${niceDate(A1.d)}, laid over the after photo" src="${photoUrl(A1)}" style="opacity:${CMP.v / 100}"><span class="l" id="cmpOl">Before ${CMP.v}%</span><span class="r">After</span></div>
+            <input type="range" min="0" max="100" value="${CMP.v}" data-on="cmpOver" aria-label="How much of the before photo shows over the after">
+            <p class="tiny muted">Slide to fade the before photo in and out over the after. Photos taken from the same spot line up best.</p>`
+          : `<div class="cmp"><img alt="After, ${niceDate(B1.d)}" src="${photoUrl(B1)}"><img id="cmpTop" alt="Before, ${niceDate(A1.d)}" src="${photoUrl(A1)}" style="clip-path:inset(0 ${100 - CMP.v}% 0 0)"><i id="cmpBar" style="left:${CMP.v}%"></i><span class="l">Before</span><span class="r">After</span></div>
+    <input type="range" min="0" max="100" value="${CMP.v}" data-on="cmp" aria-label="Slide between before and after">`;
+  b.innerHTML = `${guided() ? segHtml('cmpWay', CMP_WAYS, way) : ''}${view}
     <div class="stat4"><div class="stat"><div class="num" style="font-size:18px">${niceDate(A1.d)}</div><span>${A1.kg ? A1.kg + ' kg' : POSES[A1.pose] || 'Before'}</span></div><div class="stat"><div class="num" style="font-size:18px">${niceDate(B1.d)}</div><span>${B1.kg ? B1.kg + ' kg' : POSES[B1.pose] || 'After'}</span></div></div>
     <p class="small muted">${days} day${days === 1 ? '' : 's'} apart${dk != null ? ', ' + (dk === 0 ? 'the same weight' : Math.abs(dk) + ' kg ' + (dk < 0 ? 'lighter' : 'heavier')) : ''}.</p>
     <div class="rail-w"><div class="rail-h"><h2>Pick the two to compare</h2></div><div class="rail">${ps.map(p => `<button class="pht sm ${p.id === CMP.a || p.id === CMP.b ? 'on' : ''}" data-act="cmpPick" data-id="${p.id}"><img alt="${niceDate(p.d)}" src="${photoUrl(p)}"><span><b>${niceDate(p.d)}</b></span></button>`).join('')}</div></div>`;
 }
 I.cmp = el => {
   const v = +el.value;
+  CMP.v = v;
   $('#cmpTop').style.clipPath = `inset(0 ${100 - v}% 0 0)`;
   $('#cmpBar').style.left = v + '%';
+};
+I.cmpOver = el => {
+  const v = +el.value;
+  CMP.v = v;
+  $('#cmpTop').style.opacity = String(v / 100);
+  $('#cmpOl').textContent = 'Before ' + v + '%';
 };
 A.cmpPick = ({ id }) => {
   if (id === CMP.a || id === CMP.b) return;

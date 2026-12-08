@@ -9307,6 +9307,12 @@ svg.chart {
   stroke-dasharray: 4 4;
   vector-effect: non-scaling-stroke;
 }
+.ch-alt {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
 .ch-band {
   fill: var(--good);
   opacity: 0.1;

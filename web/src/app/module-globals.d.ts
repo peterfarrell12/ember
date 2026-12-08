@@ -63,6 +63,7 @@ import * as m60 from './push.js';
 import * as m61 from './brief.js';
 import * as m62 from './formlink.js';
 import * as m63 from './links.js';
+import * as m64 from './roadplan.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -802,4 +803,15 @@ declare global {
   const targetId: typeof m63.targetId;
   const targetsNow: typeof m63.targetsNow;
   const targetsMerge: typeof m63.targetsMerge;
+  const RM_EVENTS: typeof m64.RM_EVENTS;
+  const rmClean: typeof m64.rmClean;
+  const rmDated: typeof m64.rmDated;
+  const rmWhere: typeof m64.rmWhere;
+  const rmStartKg: typeof m64.rmStartKg;
+  const rmExpected: typeof m64.rmExpected;
+  const rmVs: typeof m64.rmVs;
+  const rmEvents: typeof m64.rmEvents;
+  const rmWeightWeeks: typeof m64.rmWeightWeeks;
+  const sevenDay: typeof m64.sevenDay;
+  const sevenDayChange: typeof m64.sevenDayChange;
 }

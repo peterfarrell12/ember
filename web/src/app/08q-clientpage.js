@@ -43,6 +43,7 @@ const CV_SECS = [
   ['train', 'Training'],
   ['well', 'Wellness'],
   ['cal', 'Calendar'],
+  ['road', 'Roadmap'],
   ['ck', 'Check-ins'],
   ['prog', 'Progress'],
   ['habits', 'Habits'],
@@ -58,7 +59,8 @@ function cvTabs(c) {
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
       (k !== 'habits' || c.kind !== 'sample' || guided()) && // sample habits show with an account
-      (k !== 'well' || c.kind !== 'me'),
+      (k !== 'well' || c.kind !== 'me') &&
+      (k !== 'road' || (c.kind !== 'me' && guided())), // with an account; the device-only tests keep the prototype's sections
   );
 }
 
@@ -722,21 +724,23 @@ function cvBody(c, t) {
         ? cvWellness(c, D) + cvCycle(c, D)
         : t === 'cal'
           ? cvCalendar(c, D) + cgCallsCard(c)
-          : t === 'ck'
-            ? cvCheckins(c, D)
-            : t === 'prog'
-              ? guided()
-                ? cvProgressAll(c, D) // with an account; the device-only tests keep the prototype's section
-                : cvProgress(c, D)
-              : t === 'habits'
-                ? cvHabits(c, D)
-                : t === 'files'
-                  ? cvFiles(c)
-                  : t === 'notes'
-                    ? cvNotes(c, D)
-                    : t === 'bill'
-                      ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
-                      : cvOverview(c, D);
+          : t === 'road'
+            ? cvRoadmap(c, D)
+            : t === 'ck'
+              ? cvCheckins(c, D)
+              : t === 'prog'
+                ? guided()
+                  ? cvProgressAll(c, D) // with an account; the device-only tests keep the prototype's section
+                  : cvProgress(c, D)
+                : t === 'habits'
+                  ? cvHabits(c, D)
+                  : t === 'files'
+                    ? cvFiles(c)
+                    : t === 'notes'
+                      ? cvNotes(c, D)
+                      : t === 'bill'
+                        ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
+                        : cvOverview(c, D);
 }
 /* the strip under the name: who they are, and the things a coach does most */
 function cvHead(c) {
