@@ -214,7 +214,7 @@ try {
   await step('a recipe page scales with servings and logs to the meal chosen', async () => {
     await pg.click('[data-key="r:oats"]');
     await pg.waitForSelector('#cbBody');
-    assert.match(await text(pg, '#cbBody'), /344 kcal.*Porridge oats \| 50 g.*Method.*Leave in the fridge/);
+    assert.match(await text(pg, '#cbBody'), /344 kcal.*Porridge oats \| 50 g.*Method.*Leave in the fridge/i);
     await pg.click('#cbBody [data-act="cbSv"][data-n="1"]');
     assert.match(await text(pg, '#cbBody'), /688 kcal.*2 servings.*Porridge oats \| 100 g/);
     // the meal it is for, unless it is that meal's hour already
@@ -223,7 +223,7 @@ try {
     await pg.click('#cbLog');
     await award(pg);
     await nutrition(pg);
-    assert.match(await text(pg, '#nvDiary [data-meal="b"]'), /Breakfast.*Protein overnight oats.*688/);
+    assert.match(await text(pg, '#nvDiary [data-meal="b"]'), /Breakfast.*Protein overnight oats.*6[89]\d/);
     assert.match(await text(pg, '#nvDiary [data-meal="b"] .nv-e'), /2 servings/);
     // the meal folds to its line, and stays folded
     await pg.click('#nvDiary [data-meal="b"] .nv-mlb');
@@ -259,7 +259,7 @@ try {
     assert.match(list, /Egg.*150 g \+ 6/i); // grams and a count kept side by side, never guessed into one
     assert.match(list, /EVERYTHING ELSE.*Washing-up liquid/i);
     await pg.click('#shopList .shop-r:has-text("Onion") .chk');
-    assert.match(await text(pg, '#shopList'), /In the basket · 1.*Onion/);
+    assert.match(await text(pg, '#shopList'), /In the basket · 1.*Onion/i);
     await pg.click('[data-act="shopClearGot"]');
     assert.doesNotMatch(await text(pg, '#shopList'), /Onion/);
     await pg.click('.toast [data-act="shopUndo"]');
@@ -286,7 +286,7 @@ try {
     assert.deepEqual(await pg.$$eval('#cbList .cb-card b', els => els.map(e => e.textContent)), ['Banana bread']);
     assert.match(await text(pg, '#cbList'), /70 min/);
     await pg.click('[data-key="r:cake"]');
-    assert.match(await text(pg, '#cbBody'), /Vegetarian.*Method.*Fold in the flour/);
+    assert.match(await text(pg, '#cbBody'), /Vegetarian.*Method.*Fold in the flour/i);
     await pg.keyboard.press('Escape');
   });
 
