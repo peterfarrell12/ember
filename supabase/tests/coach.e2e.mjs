@@ -1579,15 +1579,15 @@ try {
       await d.click('nav.tabs [data-tab="train"]');
       await d.waitForSelector('[data-act="trainStart"]', { timeout: 15000 });
       await d.click('[data-act="trainStart"]');
-      await d.waitForSelector('a:has-text("Watch your coach\'s demo")', { timeout: 15000 });
-      assert.equal(
-        await d.getAttribute('a:has-text("Watch your coach\'s demo")', "href"),
-        "https://example.com/squat-demo",
-      );
-      assert.match(
-        await text(d, ".sheet >> nth=-1"),
-        /Slow on the way down[\s\S]*75% of your best: log this lift once and Ember works the weight out · Tempo 3-1-1 · RPE 8 · Superset: go straight to the next exercise \| Your coach says you can swap it for Goblet squat, Leg press\./,
-      );
+      // the workout has the coach's video on the exercise itself: a tile that opens their link
+      await d.waitForSelector(".ft-ex a.ft-tile.has", { timeout: 15000 });
+      assert.equal(await d.getAttribute(".ft-ex a.ft-tile.has", "href"), "https://example.com/squat-demo");
+      const card = await text(d, ".ft-ex >> nth=0");
+      assert.match(card, /Tempo 3-1-1/);
+      assert.match(card, /A1/);
+      assert.match(card, /Slow on the way down/);
+      assert.match(card, /75% of your best: log this lift once and Ember works the weight out · RPE 8/);
+      assert.match(card, /You can swap it for Goblet squat, Leg press, from the menu\./);
       await shot(d, "client-workout-cues");
     },
   );
