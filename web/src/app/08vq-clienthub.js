@@ -209,7 +209,8 @@ A.chSetUp = (_, el) => {
   openMenu(
     el,
     [
-      it('coTargets', 'fork', 'Nutrition targets'),
+      it('nfOpen', 'fork', 'Targets and meal plan', { c: c.id }),
+      it('coTargets', 'target', 'Nutrition targets'),
       it('pgmOpen', 'dumbbell', 'Programme'),
       it('coHabits', 'check', 'Habits'),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),

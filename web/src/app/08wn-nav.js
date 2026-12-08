@@ -334,7 +334,7 @@ function nvKitchen() {
     nf = Object.keys(S.foods).length,
     tile = (act, icon, t, s) =>
       `<button class="nv-k" data-act="${act}">${ic(icon)}<span><b>${t}</b><small>${s}</small></span></button>`;
-  return `<div class="nv-kit"><div class="nv-g out">Your kitchen</div><div class="nv-2" id="nvKitchen">${tile('openRecipes', 'book', 'Recipes and meals', nr ? nr + ' saved' : 'Build once, log in a tap')}${tile('openFoods', 'label', 'My foods', nf ? nf + ' saved' : 'From a label')}${recipeLinkOn() ? tile('newRecipeLink', 'link', 'Recipe from a link', 'Any recipe site') : ''}${AI.sample ? tile('mealPlan', 'cal', 'Meal plan', P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d).toLowerCase() : 'A week to your targets') : ''}</div></div>`;
+  return `<div class="nv-kit"><div class="nv-g out">Your kitchen</div><div class="nv-2" id="nvKitchen">${tile('openRecipes', 'book', 'Recipes and meals', nr ? nr + ' saved' : 'Build once, log in a tap')}${tile('openFoods', 'label', 'My foods', nf ? nf + ' saved' : 'From a label')}${recipeLinkOn() ? tile('newRecipeLink', 'link', 'Recipe from a link', 'Any recipe site') : ''}${suppStacks().length ? tile('suppPage', 'leaf', 'Supplements', 'From ' + esc((CG.coach && CG.coach.coach_name) || 'your coach')) : ''}${AI.sample ? tile('mealPlan', 'cal', 'Meal plan', P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d).toLowerCase() : 'A week to your targets') : ''}</div></div>`;
 }
 function nvTools(d) {
   const f = P.fast,

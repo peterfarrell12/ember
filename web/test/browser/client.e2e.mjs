@@ -73,7 +73,7 @@ try {
     assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 3);
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
-    assert.match(menu, /Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
+    assert.match(menu, /Targets and meal plan \| Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
     await shot(pg, 'client-setup-menu');
     await pg.click('.menu [data-act="coTargets"]');
     await pg.waitForSelector('.sheet >> nth=1');

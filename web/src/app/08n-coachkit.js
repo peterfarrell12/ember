@@ -597,6 +597,7 @@ function cgStepsCard(c) {
 let LK = '';
 A.coList = ({ k }) => {
   if (k === 'habits') return A.coHabits();
+  if (k === 'supps') return A.nfOpen({ c: CC, at: 'supp' }); // stacks now (08vn-nutriflow.js)
   const c = getClient(CC),
     cur = (CO.clients[c.id] || {})[k] || [],
     L = LISTS[k];
@@ -811,6 +812,7 @@ A.suppTick = async ({ id }) => {
   else d.sp[id] = 1;
   commitDay(d, { quiet: true });
   coachSpaceRedraw();
+  suppDraw();
 };
 A.stepsToday = () => {
   const h = P.hist[today()] || {};
@@ -924,7 +926,8 @@ function coachSpaceHtml() {
   if (co.supps && co.supps.list && co.supps.list.length) {
     const sp = day().sp || {};
     out.push(
-      `<div class="grp">Supplements</div><section class="card stack">${co.supps.list.map(s => `<button class="chk" data-act="suppTick" data-id="${s.id}" aria-pressed="${sp[s.id] ? 'true' : 'false'}"><span class="tb"></span><span>${esc(s.n)}<small class="muted" style="display:block;font-weight:400">${esc([s.amt, s.when].filter(Boolean).join(', '))}</small></span></button>`).join('')}<p class="tiny muted">General guidance from your coach, not medical advice. Check with a doctor or pharmacist first if you take medication, are pregnant or have a condition.</p></section>`,
+      // stacks, each supplement with its details a tap away (08wo-supps.js)
+      `<div class="between"><div class="grp">Supplements</div><button class="link" data-act="suppPage">All the details</button></div>${suppListHtml(sp)}<p class="tiny muted">${SUPP_GUIDE}</p>`,
     );
   }
   if (co.menu && !co.menu.lib && co.menu.meals && co.menu.meals.length) {

@@ -724,6 +724,7 @@ A.mpStartGo = async () => {
     }
     render();
     if ($('#ccBody')) renderClient();
+    if ($('#nfPlan')) nfPlanDraw(); // the Targets and meal plan sheet underneath (08vn-nutriflow.js)
     toast(`Started for ${ktPlural(links.length, 'client')} from ${inDate(date)}.`, 'good');
   } catch (e) {
     go.disabled = false;
