@@ -489,3 +489,33 @@
     max-width: 720px;
   }
 }
+/* a chosen chip looks chosen */
+#cbFs .chip-b[aria-pressed='true'],
+#shopAisle .chip-b[aria-pressed='true'],
+#cbWith .chip-b[aria-pressed='true'],
+#reCook .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+/* the Add sheet named for a meal: the name keeps its words whole; the calories pill gives way on a narrow phone */
+.sheet-h h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 360px) {
+  .sheet-h:has(h3 + #addLeft) #addLeft {
+    display: none;
+  }
+  .cb-sv b {
+    min-width: 64px;
+  }
+}
+.nv-tiles .nv-k b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#shopFrom {
+  margin-bottom: var(--s4) !important;
+}

@@ -89,7 +89,9 @@ export function madeWith(ings) {
 export function cookFilters(cards) {
   const has = (/** @type {(c: any) => boolean} */ f) => cards.some(f);
   const out = [];
-  for (const [id, l] of COOK_FACTS) if (has(c => cookMatch(c, { f: [id] }))) out.push({ id, l, g: 'Worked out' });
+  for (const [id, l] of COOK_FACTS)
+    if (has(c => cookMatch(c, { f: [id] })))
+      out.push({ id, l, g: id === 'm15' || id === 'm30' ? 'Time to make' : 'From the figures' });
   for (const t of COOK_DIETS) if (has(c => (c.tags || []).includes(t))) out.push({ id: 't:' + t, l: t, g: 'Diet' });
   for (const t of COOK_CUISINES)
     if (has(c => (c.tags || []).includes(t))) out.push({ id: 't:' + t, l: t, g: 'Cuisine' });

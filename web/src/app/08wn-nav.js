@@ -375,16 +375,16 @@ function nvTiles() {
         : tile('ideas', 'spark', 'AI recipes', 'What fits today', 'nvAir'),
     );
   if (typeof A.mpMine === 'function' && coachMenu)
-    ts.push(tile('mpMine', 'cal', 'Menus of the week', esc(coachMenu.title), 'nvMenus'));
+    ts.push(tile('mpMine', 'cal', 'Menus', esc(coachMenu.title), 'nvMenus'));
   else if (coachMenu)
-    ts.push(tile('mpOpen', 'cal', 'Menus of the week', esc(coachMenu.title), 'nvMenus', `data-id="${coachMenu.id}"`));
+    ts.push(tile('mpOpen', 'cal', 'Menus', esc(coachMenu.title), 'nvMenus', `data-id="${coachMenu.id}"`));
   else if (AI.sample)
     ts.push(
       tile(
         'mealPlan',
         'cal',
-        'Menus of the week',
-        P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d).toLowerCase() : 'A week, planned',
+        'Menus',
+        P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d).toLowerCase() : 'This week’s meals',
         'nvMenus',
       ),
     );
@@ -393,7 +393,7 @@ function nvTiles() {
       'shopOpen',
       'bag',
       'Shopping list',
-      left ? (left === 1 ? 'One thing to get' : left + ' things to get') : 'Nothing on it yet',
+      left ? (left === 1 ? 'One thing to get' : left + ' things to get') : 'Empty',
       'nvShop',
     ),
   );

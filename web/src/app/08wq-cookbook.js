@@ -79,7 +79,7 @@ function viewCookbook() {
   const list = all.filter(c => cookMatch(c, CB)),
     meals = [['', 'All'], ...Object.entries(MEALS)];
   return `${nvBackHead('Recipes', 'nutrition', 'cbHead', `<button class="btn sm ghost" style="width:auto" data-act="newRecipe">${ic('plus')} New</button>`)}
-  <div class="cb-top"><div class="searchbar grow">${ic('search')}<input id="cbQ" type="search" placeholder="Search recipes or ingredients" autocomplete="off" data-on="cbQ" value="${esc(CB.q)}" aria-label="Search recipes"></div><button class="icon-btn solid cb-fbtn${CB.f.length ? ' on' : ''}" data-act="cbFilters" aria-label="Filters${CB.f.length ? ', ' + CB.f.length + ' on' : ''}" ${fs.length ? '' : 'disabled'}>${ic('sliders')}${CB.f.length ? `<b class="tn">${CB.f.length}</b>` : ''}</button></div>
+  <div class="cb-top"><div class="searchbar grow">${ic('search')}<input id="cbQ" type="search" placeholder="Search recipes" autocomplete="off" data-on="cbQ" value="${esc(CB.q)}" aria-label="Search recipes"></div><button class="icon-btn solid cb-fbtn${CB.f.length ? ' on' : ''}" data-act="cbFilters" aria-label="Filters${CB.f.length ? ', ' + CB.f.length + ' on' : ''}" ${fs.length ? '' : 'disabled'}>${ic('sliders')}${CB.f.length ? `<b class="tn">${CB.f.length}</b>` : ''}</button></div>
   ${segHtml('cbMeal', meals, CB.m)}
   ${CB.f.length ? `<div class="chips" id="cbOn">${CB.f.map(id => `<button class="chip-b on" data-act="cbOff" data-id="${esc(id)}" aria-label="Remove ${esc(lbl(id))}">${esc(lbl(id))} ${ic('x')}</button>`).join('')}</div>` : ''}
   <div id="cbList">${cbListHtml(all, list)}</div>
@@ -313,10 +313,16 @@ A.cbLog = async (_, el) => {
     const r = S.recipes[s.id],
       food = recipeFood(r),
       g = (s.per.g || 0) * n;
-    await logEntries([{ ...portion(food, g || 100 * n), m, u: n === 1 ? '1 serving' : n + ' servings' }], undefined, {
-      keep: true,
-      quiet: true,
-    });
+    // the figures the page showed, so the diary and the page agree to the calorie
+    const ex = { k: r0(s.per.k * n), p: r1(s.per.p * n), c: r1(s.per.c * n), f: r1(s.per.f * n) };
+    await logEntries(
+      [{ ...portion(food, g || 100 * n), ...ex, m, u: n === 1 ? '1 serving' : n + ' servings' }],
+      undefined,
+      {
+        keep: true,
+        quiet: true,
+      },
+    );
     remember(food, r1(g || 100 * n), 'g', m);
     saveProfile();
   } else {

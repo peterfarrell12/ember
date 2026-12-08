@@ -111,6 +111,7 @@ A.shopType = () => {
     const c = t.match(/^(\d+)\s+(.+)$/);
     line = c ? { n: c[2], u: c[1] } : { n: t };
   }
+  line.n = line.n.charAt(0).toUpperCase() + line.n.slice(1);
   const r = shopMerge(SHOP.list, [line], '', newId);
   SHOP.list = r.list;
   shopSave();
@@ -209,6 +210,6 @@ A.shopClearAll = () => {
 /* Ember AI's week plan (05e-extras.js) comes with its own list for the week, as words */
 A.shopFromMyPlan = () => {
   const xs = (P.mp && P.mp.shop) || [];
-  if (!xs.length) return toast('That plan has no shopping list. Open it from Menus of the week.');
+  if (!xs.length) return toast('That plan has no shopping list. Open it from Menus.');
   shopAdd(xs, 'Your week’s meal plan');
 };
