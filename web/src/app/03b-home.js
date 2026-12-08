@@ -455,25 +455,6 @@ function trackers(d, t) {
     ${T.wt()}
   </div>`;
 }
-/* The quick trackers on Today, with an account: four small tiles of the person's choosing (P.tiles). Fasting
-   keeps its own wide tile while a plan is switched on, as before. */
-const TILES = { water: 'Water', wt: 'Weight', ex: 'Exercise', caf: 'Caffeine', rec: 'Recovery and sleep' };
-/* any figure from a watch or strap in the last fortnight: only then is the Recovery tile offered */
-const tilesBody = () => Array.from({ length: 14 }, (_, i) => addDays(today(), -i)).some(k => hasBody(P.hist[k] || {}));
-function tilesMine() {
-  // with no watch, sleep and steps can be typed into the Recovery tile, so it can be chosen by anyone
-  const ok = k => TILES[k] && (k !== 'rec' || tilesBody() || guided());
-  const mine = Array.isArray(P.tiles) ? P.tiles.filter(ok) : null;
-  return mine && mine.length ? mine.slice(0, 4) : ['water', 'wt', 'ex', tilesBody() ? 'rec' : 'caf'];
-}
-function quickTiles(d, t) {
-  const T = trackerTiles(d, t, true);
-  return `<div class="trks q" id="quick" data-tour="today.quick">${tilesMine()
-    .map(k => T[k]())
-    .join(
-      '',
-    )}${fastTile(trackerTiles(d, t, false).tile)}</div><div class="between qlinks"><button class="link" data-act="tilesPick">Choose what shows here</button><button class="link" data-act="ideas">What can I eat?</button></div>`;
-}
 function questStrip(d, t) {
   const ids = questsFor(d.date),
     doneN = ids.filter(id => d.q[id]).length,
@@ -492,13 +473,15 @@ function questStrip(d, t) {
    - everything from the coach is inside one box (coBox), a row each, never a card of its own;
    - something to do is a row in To do today; something to read is a strip;
    - nothing sits here that a tab or a button already holds (quests, training, the chat).
-   The device-only tests keep the prototype's Today, below. */
+   Since 8 December 2026 the screen itself is Overview (viewOverview in 08wo-frame.js), which keeps this box for
+   what needs an answer; the coach's face and messages moved to Hub. The device-only tests keep the prototype's
+   Today, below. */
 function coBox() {
-  const head = coachTodayCard(),
+  const head = navNew() ? '' : coachTodayCard(),
     parts = [
       // the coach's first words to a new client lead the box until they are answered or put aside
       fromCoachCard(),
-      head || (S.date === today() && myUnread() ? msgStrip() : ''),
+      head || (!navNew() && S.date === today() && myUnread() ? msgStrip() : ''),
       cgOfferCard(),
       cgAskCards(),
       agreeCard(),
@@ -507,28 +490,6 @@ function coBox() {
       cgCheckinCard(),
     ].join('');
   return parts ? `<div class="cobox${head ? ' named' : ''}" id="coBox" data-tour="coach.box">${parts}</div>` : '';
-}
-function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
-  // the daily note asks Ember AI for itself when it is due, so it is always asked for; it and the insight
-  // share one place, and the note wins
-  const note = noteCard(),
-    know = note || insightStrip();
-  return `
-  ${banner}
-  ${dates}
-  ${heroCard(d, t, z)}${ownTargetsNote()}
-  ${nextCard(nextUp(d, t, z), true)}${tuStrip()}
-  ${exTop ? exerciseCard(d, t) : ''}
-  ${coBox()}
-  ${planStrip(S.date)}
-  ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', S.date)}
-  ${againRail(d)}
-  ${foodTodayCard()}
-  ${mealsCard(d)}
-  ${quickTiles(d, t)}
-  ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
-  ${hkNudge()}${weekReviewCard()}${know}
-  ${closeBtn}`;
 }
 function viewToday() {
   const d = day(),
@@ -575,7 +536,8 @@ function viewToday() {
   const dates = `<div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${cyLine(S.date)}
   <div class="week" data-tour="today.week">${week}</div>`;
-  if (guided()) return todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn });
+  // with an account the home screen is Overview, in tiles (08wo-frame.js)
+  if (navNew()) return viewOverview();
   return `
   ${banner}
   ${dates}

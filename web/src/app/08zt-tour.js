@@ -158,8 +158,12 @@ const TOUR_GO = {
   /* a person's own app */
   'me.today': () => {
     tuHome();
-    if (S.date !== today()) goDate(today());
+    if (S.date !== today() || S.tab !== 'today') A.tab({ tab: 'today' });
     $('#main').scrollTop = 0;
+  },
+  'me.hub': () => {
+    closeAll();
+    A.tab({ tab: 'hub' });
   },
   'me.coach': () => A.coachSpace(),
   'me.share': () => {

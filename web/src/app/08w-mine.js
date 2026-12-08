@@ -256,11 +256,13 @@ function meSidebar() {
     ins = S.tab === 'progress' && S.pv === 'ins',
     hab = S.tab === 'progress' && S.pv === 'hab';
   return sbFrame(
-    `<button class="btn ember sb-main sb-log" data-act="add" data-tour="today.add">${ic('plus')} Log food</button>`,
-    `<div class="sb-g">Your diary</div>
-    ${item('today', 'home', 'Today')}
-    ${item('train', 'dumbbell', 'Train')}
+    `<button class="btn ember sb-main sb-log" data-act="quickAdd" data-tour="today.add">${ic('plus')} Add</button>`,
+    `<div class="sb-g">Your day</div>
+    ${item('today', 'home', 'Overview')}
     ${item('nutrition', 'fork', 'Nutrition')}
+    ${item('train', 'dumbbell', 'Fitness')}
+    <button class="sb-i" data-act="tab" data-tab="hub" data-tour="nav.hub" ${S.tab === 'hub' ? 'aria-current="page"' : ''}>${ic('grid')}<span>Hub</span>${hubCount() ? `<b class="sb-n hot">${hubCount()}</b>` : ''}</button>
+    <div class="sb-g">Your progress</div>
     ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins && !hab)}
     <button class="sb-i" data-act="hbView" ${hab ? 'aria-current="page"' : ''}>${ic('check')}<span>Habits</span></button>
     <button class="sb-i" data-act="myInsightsOpen" ${ins ? 'aria-current="page"' : ''}>${ic('spark')}<span>Insights</span></button>
@@ -269,25 +271,26 @@ function meSidebar() {
     ${tool('cal', 'cal', 'Calendar')}
     ${tool('addWeight', 'scale', 'Weigh in')}
     ${AI.sample ? tool('voice', 'mic', 'Talk to Ember AI') : ''}
-    ${coached() ? tool('coachSpace', 'users', esc(CG.coach.coach_name || 'Your coach'), myUnread()) : ''}
     <div class="sb-g">You</div>
-    ${item('you', 'user', 'You')}
+    ${item('you', 'user', 'More')}
     ${item('settings', 'sliders', 'Settings')}`,
   );
 }
 /* the search for an everyday user: foods to log, places to go, things to do */
 const ME_GO = [
-  ['today', 'Today', 'home'],
-  ['train', 'Train', 'dumbbell'],
+  ['today', 'Overview', 'home'],
   ['nutrition', 'Nutrition', 'fork'],
+  ['train', 'Fitness', 'dumbbell'],
+  ['hub', 'Hub', 'grid'],
   ['progress', 'Progress', 'chart'],
   ['quests', 'Quests', 'trophy'],
-  ['you', 'You', 'user'],
+  ['you', 'More', 'more'],
   ['settings', 'Settings and connections', 'sliders'],
 ];
 const ME_DO = [
   ['tuOpen', 'Take the tour', 'flag'],
   ['add', 'Log food', 'plus'],
+  ['quickAdd', 'Add a workout, water, photos or body stats', 'plus'],
   ['addWeight', 'Weigh in', 'scale'],
   ['myInsightsOpen', 'Insights', 'spark'],
   ['cal', 'Calendar', 'cal'],
