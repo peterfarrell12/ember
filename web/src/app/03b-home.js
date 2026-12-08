@@ -292,7 +292,7 @@ function trackerTiles(d, t, quick) {
         'Water',
         fmt(d.w),
         '/ ' + fmt(P.t.w) + ' ml',
-        d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + ' ml to go',
+        d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + (S.date < today() ? ' ml short' : ' ml to go'),
         bar(d.w, P.t.w, 'ice'),
         `<button class="tkb" data-act="water" data-n="-250" aria-label="Remove 250 ml">${ic('minus')}</button><button class="tkb w" data-act="water" data-n="250">${ic('plus')} 250 ml</button>`,
         'waterSheet',
@@ -586,7 +586,7 @@ function viewToday() {
   ${trackers(d, t)}
   ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
   ${isToday ? questStrip(d, t) : ''}
-  <div class="two"><button class="act" style="grid-column:1/-1" data-act="tab" data-tab="train">${ic('dumbbell')}<span>${WK ? 'Session in progress: ' + esc(WK.name) : p ? 'Next session: ' + esc(p.days[P.prog.at % p.days.length].n) : 'Training, rehab and recovery'}<small>${ts.length ? ts.filter(x => x.done).length + ' of ' + ts.length + ' tasks done today' : 'Programs, routines and tasks'}</small></span></button>
+  <div class="two"><button class="act" style="grid-column:1/-1" data-act="tab" data-tab="train">${ic('dumbbell')}<span>${WK ? 'Session in progress: ' + esc(WK.name) : p ? 'Next session: ' + esc(p.days[P.prog.at % p.days.length].n) : 'Training, rehab and recovery'}<small>${ts.length ? ts.filter(x => x.done).length + ' of ' + ts.length + ' tasks done today' : 'Programmes, routines and tasks'}</small></span></button>
     <button class="act" data-act="coach">${ic('chat')}<span>Coach<small>Review and questions</small></span></button><button class="act" data-act="ideas">${ic('spark')}<span>What can I eat?<small>${fmt(Math.max(0, r0(z.b - t.k)))} kcal left</small></span></button></div>
   ${closeBtn}`;
 }

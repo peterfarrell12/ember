@@ -299,7 +299,7 @@ function restHero(tk, p, did) {
     ${evs.length ? `<div class="th-meta">${evs.map(e => `<span>${e.tm ? e.tm + ' ' : ''}${esc(e.t)}</span>`).join('')}</div>` : ''}
     <div class="th-list">${restSuggest(tk, did)}</div>
     <div class="th-next"><span>${nx ? 'Next session: <b>' + esc(sessionOn(nx).n) + '</b>, ' + midDate(nx) + (plan().tm ? ' at ' + plan().tm : '') : 'No more sessions planned yet'}</span></div>
-    <div class="th-links">${!did && nx ? `<button data-act="calMoveTo" data-from="${nx}" data-to="${tk}">Train today instead</button>` : ''}${did ? `<button data-act="sessView" data-id="${did.id}">See the session</button>` : ''}<button data-act="cal">Open the plan</button><button data-act="progView" data-id="${p.id}">Whole program</button><button data-act="progs">Change program</button></div>${readyRow(tk)}</section>`;
+    <div class="th-links">${!did && nx ? `<button data-act="calMoveTo" data-from="${nx}" data-to="${tk}">Train today instead</button>` : ''}${did ? `<button data-act="sessView" data-id="${did.id}">See the session</button>` : ''}<button data-act="cal">Open the plan</button><button data-act="progView" data-id="${p.id}">Whole programme</button><button data-act="progs">Change programme</button></div>${readyRow(tk)}</section>`;
 }
 
 /* ---------- appearance ---------- */
@@ -350,7 +350,7 @@ function viewMore() {
     ${
       g
         ? grp('More', [
-            row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
+            row('assistant', 'mic', 'Ember AI', 'Talk or type to log, ask and plan'),
             roadmapOn() ? row('roadmap', 'flag', 'What should Ember build next?', 'Vote, or suggest something') : '',
             feedbackOn() ? row('feedback', 'chat', 'Send feedback', 'A problem, an idea, or what you like') : '',
             row(
@@ -364,7 +364,7 @@ function viewMore() {
             row('stOpen', 'sliders', 'Settings', 'Connections, reminders, appearance, privacy and your account'),
           ])
         : grp('App', [
-            row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
+            row('assistant', 'mic', 'Ember AI', 'Talk or type to log, ask and plan'),
             row(
               'reminders',
               'alert',
@@ -396,6 +396,6 @@ function viewMore() {
             )}</div></span></div>`,
           ])
     }
-    ${own && !DEMO && (FEATURES.coach || FEATURES.gym) ? grp('For professionals', [FEATURES.coach ? row('modeGo', 'users', 'Coach view', 'Clients, programs and messages', 'data-m="coach"') : '', FEATURES.gym ? row('modeGo', 'home', 'Gym view', 'Timetable, bookings and members', 'data-m="gym"') : '']) : ''}
+    ${own && !DEMO && (FEATURES.coach || FEATURES.gym) ? grp('For professionals', [FEATURES.coach ? row('modeGo', 'users', 'Coach view', 'Clients, programmes and messages', 'data-m="coach"') : '', FEATURES.gym ? row('modeGo', 'home', 'Gym view', 'Timetable, bookings and members', 'data-m="gym"') : '']) : ''}
     ${g ? '' : honestCard()}`;
 }

@@ -9,7 +9,7 @@ export const LINT = fs.readFileSync(new URL('./lint.js', import.meta.url), 'utf8
 
 export const sigOf = pg =>
   pg.evaluate(() => {
-    const top = [...document.querySelectorAll('.scrim, .menu, .bellp, .cmdk, .tour, [role=dialog]')].pop();
+    const top = [...document.querySelectorAll('.scrim, .menu, .bellp, .cmdk, .tour, .vo, [role=dialog]')].pop();
     const el = top || document.querySelector('#main') || document.body;
     return (
       location.hash +

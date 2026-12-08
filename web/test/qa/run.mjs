@@ -3,12 +3,13 @@
 //   npm run qa                 what this branch changed, against Cabbage, at 390 and 1440, light and dark
 //   npm run qa -- --full       every coach screen at 320, 390, 1280 and 1440, light and dark, and every button
 //   npm run qa -- --screens dash,clients --no-buttons --no-e2e
+//   npm run qa -- --side me    the everyday user's screens and jobs (add --full for all four widths)
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WEB } from './boot.mjs';
 import { changed } from './changed.mjs';
-import { COACH_E2E } from './e2e.mjs';
+import { COACH_E2E, ME_E2E } from './e2e.mjs';
 
 const has = k => process.argv.includes('--' + k);
 const arg = (k, d) => {
@@ -26,9 +27,12 @@ const run = (file, args) => {
 if (!has('no-build')) spawnSync('npx', ['vite', 'build', '--logLevel', 'error'], { cwd: WEB, stdio: 'inherit' });
 
 const full = has('full');
+// --side me: the everyday user's screens (screens-me.mjs, flows/me.mjs) in place of the coach's
+const me = arg('side', 'coach') === 'me';
+const side = me ? ['--side', 'me'] : [];
 let screens = arg('screens', ''),
   e2e = arg('tests', '');
-if (!full && !screens) {
+if (!full && !screens && !me) {
   const c = changed(arg('base', undefined));
   fs.writeFileSync(path.join(out, 'changed.json'), JSON.stringify(c, null, 1));
   console.log(
@@ -40,10 +44,10 @@ if (!full && !screens) {
 }
 const widths = arg('widths', full ? '320,390,1280,1440' : '390,1440');
 const scr = screens ? ['--screens', screens] : [];
-run('walk.mjs', [...scr, '--widths', widths, '--themes', arg('themes', 'light,dark')]);
+run('walk.mjs', [...side, ...scr, '--widths', widths, '--themes', arg('themes', 'light,dark')]);
 if (!has('no-buttons'))
-  run('buttons.mjs', [...scr, '--widths', arg('button-widths', '1440,390'), '--max', full ? '60' : '40']);
-if (!has('no-flows')) run('flows.mjs', ['--widths', '1440,390']);
-if (!has('no-e2e')) run('e2e.mjs', ['--tests', e2e || COACH_E2E.join(',')]);
+  run('buttons.mjs', [...side, ...scr, '--widths', arg('button-widths', '1440,390'), '--max', full ? '60' : '40']);
+if (!has('no-flows')) run('flows.mjs', [...side, '--widths', '1440,390']);
+if (!has('no-e2e')) run('e2e.mjs', ['--tests', e2e || (me ? ME_E2E : COACH_E2E).join(',')]);
 run('report.mjs', []);
 console.log(`\nDone. Pictures and results in ${out}. The agent now reviews the pictures and writes agent.json.`);

@@ -60,7 +60,7 @@ function meSetSecs() {
     {
       id: 'rem',
       t: 'Reminders',
-      i: 'alert',
+      i: 'bell',
       g: 'Your app',
       line: !canRemind()
         ? 'In the phone app'

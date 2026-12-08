@@ -83,7 +83,7 @@ function trainHero(tk, p) {
       all = WK.items.reduce((s, it) => s + it.sets.length, 0);
     return `<section class="thero"><div><div class="th-k">In progress${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</div><div class="th-t">${esc(WK.name)}</div><div class="th-f">Started ${Math.max(1, Math.round((Date.now() - WK.start) / 60000))} min ago. ${sets} of ${all} sets done.</div></div>
       <div class="bar hb p"><i style="width:${all ? (sets / all) * 100 : 0}%"></i></div>
-      <div class="two"><button class="btn ember" data-act="wkResume">${ic('play', 'fill')} Resume</button><button class="btn onhero" data-act="wkDiscard">Discard</button></div>${p ? `<div class="th-links"><button data-act="progView" data-id="${p.id}">Whole program</button></div>` : ''}${rd}</section>`;
+      <div class="two"><button class="btn ember" data-act="wkResume">${ic('play', 'fill')} Resume</button><button class="btn onhero" data-act="wkDiscard">Discard</button></div>${p ? `<div class="th-links"><button data-act="progView" data-id="${p.id}">Whole programme</button></div>` : ''}${rd}</section>`;
   }
   if (p && (did || (plan().since && plan().days.length && !trainPlanned(tk)))) return restHero(tk, p, did);
   if (p) {
@@ -103,10 +103,10 @@ function trainHero(tk, p) {
           '',
         )}${day.items.length > show.length ? `<div class="th-more">and ${day.items.length - show.length} more</div>` : ''}</div>
       <button class="btn ${did ? 'onhero' : 'ember'}" data-act="trainStart">${ic('play', 'fill')} ${did ? 'Start the next session' : 'Start session'}</button>
-      <div class="th-links"><button data-act="progView" data-id="${p.id}">Whole program</button><button data-act="progs">Change program</button>${plan().days.length ? '' : `<button data-act="cal">Set training days</button>`}</div>${rd}</section>`;
+      <div class="th-links"><button data-act="progView" data-id="${p.id}">Whole programme</button><button data-act="progs">Change programme</button>${plan().days.length ? '' : `<button data-act="cal">Set training days</button>`}</div>${rd}</section>`;
   }
-  return `<section class="thero"><div><div class="th-k">No program yet</div><div class="th-t">Pick a plan to follow</div><div class="th-f">Each session opens with your last numbers on every lift and tells you when it is time to go up.</div></div>
-    <button class="btn ember" data-act="trainSetup">${ic('book')} Find my programme</button><div class="th-links"><button data-act="progs">See all programs</button><button data-act="progAI">Have Ember AI build one</button><button data-act="quickStart">Just start a workout</button></div>${rd}</section>`;
+  return `<section class="thero"><div><div class="th-k">No programme yet</div><div class="th-t">Pick a plan to follow</div><div class="th-f">Each session opens with your last numbers on every lift and tells you when it is time to go up.</div></div>
+    <button class="btn ember" data-act="trainSetup">${ic('book')} Find my programme</button><div class="th-links"><button data-act="progs">See all programmes</button><button data-act="progAI">Have Ember AI build one</button><button data-act="quickStart">Just start a workout</button></div>${rd}</section>`;
 }
 /* the rehab plan under way, or the way to start one */
 function rehabCard(tk) {

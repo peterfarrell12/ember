@@ -150,7 +150,7 @@ function renderPhotos() {
   const ps = PHO.list;
   b.innerHTML = `<button class="btn ember" data-act="phAdd">${ic('camera')} Take or choose a photo</button>
     ${!ps ? `<div class="busy"><div class="spinner"></div>Loading your photos</div>` : ps.length ? `${ps.length > 1 ? `<button class="btn ghost" data-act="phCompare" data-id="${ps[0].id}">${ic('swap')} Compare first and latest</button>` : ''}${photoGrid('')}` : `<p class="empty" style="text-align:center;padding:24px 8px">No photos yet. Same spot, same light, same time of day makes the changes easy to see. Every two weeks is plenty.</p>`}
-    <p class="tiny muted">${ic('lock')} Photos are private to you. Open one and turn on sharing to let your coach see it.</p>`;
+    <p class="tiny muted">${ic('lock')} Photos are private to you.${hasCoach() ? ' Open one and turn on sharing to let your coach see it.' : ''}</p>`;
 }
 A.phAdd = ({ cid }) => {
   PHO.pend = { cid: cid || '' };

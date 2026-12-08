@@ -22,6 +22,22 @@ export const COACH_E2E = [
   'context',
   'tour',
 ];
+/* the browser tests of the everyday user's side */
+export const ME_E2E = [
+  'onboarding',
+  'add',
+  'nav',
+  'voice',
+  'photo',
+  'share',
+  'cycle',
+  'calendar',
+  'mine',
+  'progress',
+  'scanner',
+  'health',
+  'tour',
+];
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : d;

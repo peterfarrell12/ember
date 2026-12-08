@@ -730,7 +730,7 @@ function coClients() {
     ad = cs.map(c => adher(c.st)).filter(v => v != null);
   const row = ({ c, al }) => {
     const a = adher(c.st);
-    return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No program')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
+    return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
   };
   const tc = trustChecks(coachProfile());
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Clients</h2><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></div>
@@ -863,7 +863,7 @@ A.coPick = ({ what }) => {
           .concat(TEMPLATES.map(t => [t.id, t.n, t.about, t.tag]))
       : REHAB.concat(Object.values(TR.rplans)).map(r => [r.id, r.n, r.intro || '', r.phases.length + ' phases']);
   openSheet(
-    `${sh(what === 'prog' ? 'Assign a program' : 'Assign a rehab plan')}<div class="sheet-b"><div class="list">${rows.map(r => `<button class="res" data-act="coPickGo" data-id="${r[0]}"><span class="n">${esc(r[1])}</span><span class="k"><span class="pill">${esc(r[3])}</span></span><span class="s" style="white-space:normal">${esc(r[2])}</span></button>`).join('')}</div></div>`,
+    `${sh(what === 'prog' ? 'Assign a programme' : 'Assign a rehab plan')}<div class="sheet-b"><div class="list">${rows.map(r => `<button class="res" data-act="coPickGo" data-id="${r[0]}"><span class="n">${esc(r[1])}</span><span class="k"><span class="pill">${esc(r[3])}</span></span><span class="s" style="white-space:normal">${esc(r[2])}</span></button>`).join('')}</div></div>`,
     true,
   );
 };
@@ -879,7 +879,7 @@ A.coAssignFrom = ({ what, id }) => {
     `${sh('Assign to')}<div class="sheet-b"><div class="list">${clientList()
       .map(
         c =>
-          `<button class="res" data-act="coAssignTo" data-id="${c.id}"><span class="n">${esc(c.name)}</span><span class="k">${kindPill(c)}</span><span class="s">${esc(what === 'prog' ? c.st.progN || 'No program yet' : c.st.rehabN || 'No rehab plan')}</span></button>`,
+          `<button class="res" data-act="coAssignTo" data-id="${c.id}"><span class="n">${esc(c.name)}</span><span class="k">${kindPill(c)}</span><span class="s">${esc(what === 'prog' ? c.st.progN || 'No programme yet' : c.st.rehabN || 'No rehab plan')}</span></button>`,
       )
       .join('')}</div></div>`,
   );

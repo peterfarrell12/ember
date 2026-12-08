@@ -78,6 +78,7 @@ npm run test:tour    # the guided tour: every chapter walked on a computer and a
 npm run test:unit    # the modules on their own, in Node
 npm run check        # format, lint, types and unit tests in one go: what CI runs first. Run it before every commit
 npm run qa           # the QA agent's checks on what this branch changed: screens at 390 and 1440 in light and dark, every button, the coach workflows, the browser tests, a report with pictures
+npm run qa -- --side me # the same checks on the everyday user's side: every screen from Today to Settings and the first run, and the jobs a person does
 npm run qa:full      # the same for every coach screen at 320, 390, 1280 and 1440 (about an hour; also the "QA" GitHub workflow)
 ```
 
