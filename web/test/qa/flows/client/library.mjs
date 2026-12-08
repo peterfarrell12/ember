@@ -18,15 +18,20 @@ const shelf = async (a, s) => {
 };
 const noSheet = (pg, ms = 15000) => pg.waitForFunction(() => !document.querySelector('.sheet'), null, { timeout: ms });
 const items = async (ctx, kind) =>
-  (await ctx.admin.from('coach_items').select('id, kind, title, to_all, body').eq('coach_id', ctx.who.coach.id)).data.filter(
-    i => !kind || i.kind === kind,
-  );
+  (
+    await ctx.admin.from('coach_items').select('id, kind, title, to_all, body').eq('coach_id', ctx.who.coach.id)
+  ).data.filter(i => !kind || i.kind === kind);
 const itemOf = async (ctx, title) => (await items(ctx)).find(i => i.title === title);
 const sendOf = async (ctx, id) =>
   (
-    await ctx.admin.from('coach_item_sends').select('item_id, direct, opened_at, done_at, start_on').eq('item_id', id).eq('link_id', ctx.link.id)
+    await ctx.admin
+      .from('coach_item_sends')
+      .select('item_id, direct, opened_at, done_at, start_on')
+      .eq('item_id', id)
+      .eq('link_id', ctx.link.id)
   ).data[0];
-const days = async (ctx, k = today()) => ((await ctx.L.docs(ctx.who.client.id, 'days')).find(d => d.id === k) || { data: { e: [] } }).data;
+const days = async (ctx, k = today()) =>
+  ((await ctx.L.docs(ctx.who.client.id, 'days')).find(d => d.id === k) || { data: { e: [] } }).data;
 const space = async (ctx, wait = '#csBody') => {
   const { b } = ctx;
   await ctx.closeSheets(b);
@@ -51,7 +56,11 @@ export const wide = pg =>
     for (const el of document.querySelectorAll('body *')) {
       const r = el.getBoundingClientRect();
       if (r.width && r.right > innerWidth + 2 && getComputedStyle(el).position !== 'fixed')
-        out.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).split(' ').join('.')) + ' right ' + Math.round(r.right));
+        out.push(
+          (el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).split(' ').join('.')) +
+            ' right ' +
+            Math.round(r.right),
+        );
     }
     return over + 'px over, scrollX ' + scrollX + ': ' + out.slice(0, 8).join(', ');
   });
@@ -140,7 +149,10 @@ export default [
       await a.click('[data-act="libNew"]');
       await a.click('.sheet [data-act="libNew"][data-kind="guide"]');
       await a.fill('#liT', 'Eating out');
-      await a.fill('#liB', '# The short version\nPick the protein first.\n\n- One starter or one dessert\n- Water between drinks\n\nMore at https://example.com/eating-out');
+      await a.fill(
+        '#liB',
+        '# The short version\nPick the protein first.\n\n- One starter or one dessert\n- Water between drinks\n\nMore at https://example.com/eating-out',
+      );
       await a.click('[data-act="libAud"]');
       await a.click('#audBody [data-act="audAll"][data-v=""]');
       await a.click(`#audBody [data-act="audOne"]:has-text("${ctx.who.client.name}")`);
@@ -166,7 +178,11 @@ export default [
         return !!(g && l && !g.to_all && !l.to_all && s1 && s1.direct && s2 && s2.direct && !s1.opened_at);
       });
       await recipes(ctx);
-      assert.match(ctx.recipePrev, /Worked out from the ingredients in Ember.s food data/i, "the coach's preview says whose figures a food-list recipe carries");
+      assert.match(
+        ctx.recipePrev,
+        /Worked out from the ingredients in Ember.s food data/i,
+        "the coach's preview says whose figures a food-list recipe carries",
+      );
 
       // the client: one list, "From Coach Ann", under Nutrition and Learning, New on what is unopened
       await ctx.home(b);
@@ -182,7 +198,10 @@ export default [
       // the guide
       await b.click('#cgLib [data-act="libOpen"]:has-text("Eating out")');
       await b.waitForSelector('.sheet .guide');
-      assert.match(await text(b, '.sheet >> nth=-1'), /Eating out[\s\S]*The short version \| Pick the protein first\.[\s\S]*General guidance, not medical advice/);
+      assert.match(
+        await text(b, '.sheet >> nth=-1'),
+        /Eating out[\s\S]*The short version \| Pick the protein first\.[\s\S]*General guidance, not medical advice/,
+      );
       assert.equal(await b.getAttribute('.sheet .guide a', 'href'), 'https://example.com/eating-out');
       await snap(b, 'lib.guide', { all: true, name: 'A guide from the coach, open', area: 'Library' });
       await b.keyboard.press('Escape');
@@ -209,9 +228,16 @@ export default [
       // a recipe with the coach's own figures: says whose they are, logs as entered by hand
       await b.click('#csBody [data-act="foodOpen"]:has-text("Overnight oats")');
       await b.waitForSelector('#foLog');
-      assert.match(await text(b, '#foBody'), /A serving \| 420 \| kcal \| 24 g \| protein[\s\S]*Your coach.s own figures, as typed\. Ember has not worked them out\.[\s\S]*60 g oats/i);
+      assert.match(
+        await text(b, '#foBody'),
+        /A serving \| 420 \| kcal \| 24 g \| protein[\s\S]*Your coach.s own figures, as typed\. Ember has not worked them out\.[\s\S]*60 g oats/i,
+      );
       assert.equal(await b.locator('#foKeep').count(), 0, 'nothing to keep without ingredients Ember knows');
-      await snap(b, 'lib.recipe.typed', { all: true, name: "A coach's recipe with the coach's own figures", area: 'Library' });
+      await snap(b, 'lib.recipe.typed', {
+        all: true,
+        name: "A coach's recipe with the coach's own figures",
+        area: 'Library',
+      });
       await b.click('[data-seg="foodMeal"] [data-val="s"]');
       await b.click('#foLog');
       await until('a serving of the oats in the diary, as entered by hand', async () =>
@@ -231,7 +257,11 @@ export default [
         await text(b, '#foBody'),
         /Worked out from the ingredients in Ember.s food data\.[\s\S]*From your coach: Check your stock cube for celery This is your coach.s own note\. Ember has not checked it[\s\S]*Method \| Cook the rice\. \| Fry the chicken\./i,
       );
-      await snap(b, 'lib.recipe.ember', { all: true, name: "A coach's recipe worked out from Ember's food data", area: 'Library' });
+      await snap(b, 'lib.recipe.ember', {
+        all: true,
+        name: "A coach's recipe worked out from Ember's food data",
+        area: 'Library',
+      });
       await b.click('#foKeep');
       await until("the recipe in the client's own recipe book", async () =>
         (await ctx.L.docs(ctx.who.client.id, 'recipes')).some(r => r.data.n === 'Chicken and rice'),
@@ -249,9 +279,14 @@ export default [
       assert.match(await text(a, '#liWho'), /Bee \| Finished/);
       await snap(a, 'coach.lib.who', { name: "The coach's checklist: who has finished", area: 'Library' });
       await ctx.closeSheets(a);
-      const cols = Object.keys((await ctx.admin.from('coach_item_sends').select('*').eq('link_id', ctx.link.id)).data[0]).sort();
+      const cols = Object.keys(
+        (await ctx.admin.from('coach_item_sends').select('*').eq('link_id', ctx.link.id)).data[0],
+      ).sort();
       ctx.sendCols = cols;
-      assert.ok(!cols.some(c => /body|note|answer|tick/.test(c)), 'a send carries opened and finished, not what was ticked: ' + cols);
+      assert.ok(
+        !cols.some(c => /body|note|answer|tick/.test(c)),
+        'a send carries opened and finished, not what was ticked: ' + cols,
+      );
       await a.click('nav.tabs [data-tab="clients"]');
     },
   },
@@ -331,11 +366,18 @@ export default [
       await b.waitForSelector('#menuToday', { timeout: 20000 });
       const t = await text(b, '#menuToday');
       assert.match(t, /From your coach, Coach Ann[\s\S]*A week at 1,300/);
-      assert.match(t, /Overnight oats[\s\S]*Chicken and rice[\s\S]*Swap[\s\S]*Greek yoghurt and honey[\s\S]*Log the whole day/);
+      assert.match(
+        t,
+        /Overnight oats[\s\S]*Chicken and rice[\s\S]*Swap[\s\S]*Greek yoghurt and honey[\s\S]*Log the whole day/,
+      );
       assert.match(t, /A plan to follow if it suits the day, not a rule/);
       assert.equal((await days(ctx)).e.length, before, 'starting a plan writes nothing in the diary');
       await show(b, '#menuToday');
-      await snap(b, 'plan.today', { all: true, name: "Today with the day's meals from the coach's plan", area: 'Meal plan' });
+      await snap(b, 'plan.today', {
+        all: true,
+        name: "Today with the day's meals from the coach's plan",
+        area: 'Meal plan',
+      });
       // the swap the coach allowed
       await b.click('#menuToday [data-act="mpSwap"]');
       await b.waitForSelector('#mpSwList');
@@ -344,11 +386,16 @@ export default [
       await b.click('#mpSwList [data-act="mpSwapGo"][data-a="1"]');
       await b.waitForFunction(() => /Beef chilli/.test(document.querySelector('#menuToday')?.textContent || ''));
       await b.click('#menuToday .entry:has-text("Beef chilli") [data-act="mpLogT"]');
-      await b.waitForFunction(() => /Logged/.test(document.querySelector('#menuToday')?.textContent || ''), null, { timeout: 15000 });
+      await b.waitForFunction(() => /Logged/.test(document.querySelector('#menuToday')?.textContent || ''), null, {
+        timeout: 15000,
+      });
       await ctx.celebrations(b);
-      await until("the chilli in the diary", async () => (await days(ctx)).e.some(e => e.n === 'Beef chilli'));
+      await until('the chilli in the diary', async () => (await days(ctx)).e.some(e => e.n === 'Beef chilli'));
       const chilli = (await days(ctx)).e.find(e => e.n === 'Beef chilli');
-      assert.ok(chilli.src === 'Q' && chilli.m === 'd', "the coach's own figures go in as entered by hand, at dinner: " + JSON.stringify(chilli));
+      assert.ok(
+        chilli.src === 'Q' && chilli.m === 'd',
+        "the coach's own figures go in as entered by hand, at dinner: " + JSON.stringify(chilli),
+      );
       ctx.chilli = chilli;
       console.log('      Today after the swap:', await text(b, '#menuToday'));
       assert.match(await text(b, '#menuToday'), /Beef chilli[\s\S]*Logged[\s\S]*Log the rest of the day/);
@@ -368,7 +415,9 @@ export default [
       await ctx.closeSheets(b);
       // opened from Today, the plan is no longer New in the Coach space
       const planSend = async () => sendOf(ctx, (await itemOf(ctx, 'A week at 1,300')).id);
-      await until('the plan marked opened on the server', async () => !!(await planSend()).opened_at, 8000).catch(() => {});
+      await until('the plan marked opened on the server', async () => !!(await planSend()).opened_at, 8000).catch(
+        () => {},
+      );
       console.log('      the plan, once opened from Today: opened_at', (await planSend()).opened_at);
       await ctx.home(b);
       await space(ctx, '#csBody [data-act="foodOpen"]');
@@ -376,20 +425,35 @@ export default [
       await ctx.closeSheets(b);
       assert.doesNotMatch(planRow, /New/, 'a plan the client has opened and logged from is not marked New: ' + planRow);
       const names = (await days(ctx)).e.map(e => e.n);
-      assert.ok(!names.includes('Greek yoghurt and honey') && !names.includes('Chicken and rice'), 'only what was logged is in the diary: ' + names);
+      assert.ok(
+        !names.includes('Greek yoghurt and honey') && !names.includes('Chicken and rice'),
+        'only what was logged is in the diary: ' + names,
+      );
 
       // the coach: the plan on the client's Nutrition section, and how it is followed
-      await until("the client's copy with the chilli", async () =>
-        ((((await ctx.shared()).view || {}).days || {})[today()] || { e: [] }).e.some(e => e.n === 'Beef chilli'),
+      await until(
+        "the client's copy with the chilli",
+        async () =>
+          ((((await ctx.shared()).view || {}).days || {})[today()] || { e: [] }).e.some(e => e.n === 'Beef chilli'),
         100000,
       );
       await ctx.openClient(a, 'food');
-      await a.waitForFunction(() => /A week at 1,300/.test(document.querySelector('#mpCard')?.textContent || ''), null, { timeout: 20000 });
+      await a.waitForFunction(
+        () => /A week at 1,300/.test(document.querySelector('#mpCard')?.textContent || ''),
+        null,
+        { timeout: 20000 },
+      );
       const card = await text(a, '#mpCard');
       ctx.planCard = card;
-      assert.match(card, /Meal plan[\s\S]*A week at 1,300[\s\S]*from Mon[\s\S]*1 of \d+ planned meals logged in the last seven days/);
+      assert.match(
+        card,
+        /Meal plan[\s\S]*A week at 1,300[\s\S]*from Mon[\s\S]*1 of \d+ planned meals logged in the last seven days/,
+      );
       await show(a, '#mpCard');
-      await snap(a, 'coach.plan.card', { name: "The coach: a client's meal plan and how it is followed", area: 'Meal plan' });
+      await snap(a, 'coach.plan.card', {
+        name: "The coach: a client's meal plan and how it is followed",
+        area: 'Meal plan',
+      });
       await ctx.closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
     },
@@ -436,7 +500,9 @@ export default [
       await a.fill('#pkD', today());
       await a.click(`[data-act="pkgStartPick"]:has-text("${ctx.who.client.name}")`);
       await a.click('#pkSGo');
-      await a.waitForFunction(() => /Bee/.test(document.querySelector('.pk-view')?.textContent || ''), null, { timeout: 15000 });
+      await a.waitForFunction(() => /Bee/.test(document.querySelector('.pk-view')?.textContent || ''), null, {
+        timeout: 15000,
+      });
       assert.match(await text(a, '.pk-view'), /Bee[\s\S]*Day 1 of 14 · 0 of 3 done/);
 
       // the client: the day's step on Today, the habit and the weigh-in in To do today
@@ -463,29 +529,44 @@ export default [
       await b.waitForSelector('#pkJr .pk-cv');
       const jr = await text(b, '#pkJr');
       ctx.pkJr = jr;
-      assert.match(jr, /Ignite phase[\s\S]*Day 1 of 14[\s\S]*of 3 done[\s\S]*Week 1[\s\S]*Eating out[\s\S]*Weigh-in[\s\S]*A note from your coach/i);
+      assert.match(
+        jr,
+        /Ignite phase[\s\S]*Day 1 of 14[\s\S]*of 3 done[\s\S]*Week 1[\s\S]*Eating out[\s\S]*Weigh-in[\s\S]*A note from your coach/i,
+      );
       assert.doesNotMatch(jr, /Proud of you/, 'the note for day 3 is not readable on day 1');
       await snap(b, 'pkg.journey', { all: true, name: "The package's journey page", area: 'Package' });
       await ctx.closeSheets(b);
 
       // the coach: the strip under the client's header, and the package's page with the reflection
-      await until("the client's copy with the lesson done and the reflection", async () => {
-        const s = await ctx.shared();
-        return Object.keys(s.pkr || {}).length === 1 && Object.keys(s.pkg || {}).length === 1;
-      }, 60000);
+      await until(
+        "the client's copy with the lesson done and the reflection",
+        async () => {
+          const s = await ctx.shared();
+          return Object.keys(s.pkr || {}).length === 1 && Object.keys(s.pkg || {}).length === 1;
+        },
+        60000,
+      );
       const sent = await ctx.shared();
       assert.match(JSON.stringify(sent.pkr), /wedding in June/);
       await ctx.openClient(a);
-      await a.waitForFunction(() => /Ignite phase/.test(document.querySelector('#chPkg')?.textContent || ''), null, { timeout: 15000 });
+      await a.waitForFunction(() => /Ignite phase/.test(document.querySelector('#chPkg')?.textContent || ''), null, {
+        timeout: 15000,
+      });
       ctx.chPkg = await text(a, '#chPkg');
       assert.match(ctx.chPkg, /Ignite phase[\s\S]*Day 1 of 14 · [12] of 3 done/);
-      await snap(a, 'coach.pkg.strip', { name: "The coach: the package strip under a client's header", area: 'Package' });
+      await snap(a, 'coach.pkg.strip', {
+        name: "The coach: the package strip under a client's header",
+        area: 'Package',
+      });
       await ctx.closeSheets(a);
       await shelf(a, 'pkgs');
       await a.click('.pk-card:has-text("Ignite phase")');
       await a.waitForSelector('.pk-refl', { timeout: 15000 });
       assert.match(await text(a, '.pk-view'), /Bee[\s\S]*What made you start\?[\s\S]*wedding in June/);
-      await snap(a, 'coach.pkg.page', { name: "The coach: a package's page with who is on it and reflections", area: 'Package' });
+      await snap(a, 'coach.pkg.page', {
+        name: "The coach: a package's page with who is on it and reflections",
+        area: 'Package',
+      });
       await a.click('nav.tabs [data-tab="clients"]');
     },
   },
@@ -494,8 +575,16 @@ export default [
     name: 'booking a call: the coach puts up two times, the client books one from the Coach space, it is in their calendar, and they give it back',
     run: async ctx => {
       const { a, b, assert, until, text, snap } = ctx;
-      const slots = async () => (await ctx.admin.from('coach_slots').select('id, link_id, mins, label').eq('coach_id', ctx.who.coach.id).order('starts_at')).data;
-      const evs = async () => ((((await ctx.L.docs(ctx.who.client.id, 'profile'))[0] || {}).data || {}).plan || {}).ev || [];
+      const slots = async () =>
+        (
+          await ctx.admin
+            .from('coach_slots')
+            .select('id, link_id, mins, label')
+            .eq('coach_id', ctx.who.coach.id)
+            .order('starts_at')
+        ).data;
+      const evs = async () =>
+        ((((await ctx.L.docs(ctx.who.client.id, 'profile'))[0] || {}).data || {}).plan || {}).ev || [];
       await ctx.closeSheets(a);
       await ctx.L.fresh(a, true);
       await a.click('nav.tabs [data-tab="clients"]');
@@ -522,7 +611,10 @@ export default [
       assert.match(ctx.callBooked, /at 18:00 \| Check-in call, 30 minutes\. It is in your calendar\./);
       await show(b, '#cgSlots');
       await snap(b, 'call.booked', { all: true, name: 'The Coach space: a call booked', area: 'Calls' });
-      await until('the booking on the server', async () => (await slots()).filter(x => x.link_id === ctx.link.id).length === 1);
+      await until(
+        'the booking on the server',
+        async () => (await slots()).filter(x => x.link_id === ctx.link.id).length === 1,
+      );
       await until("the call in the client's own calendar", async () =>
         (await evs()).some(e => /^sl/.test(e.id) && e.tm === '18:00' && /Check-in call with/.test(e.t)),
       );
@@ -570,7 +662,13 @@ export default [
           fab = document.querySelector('#msgFab'),
           r = fab && fab.getBoundingClientRect();
         window.scrollTo(200, window.scrollY);
-        const out = { over: de.scrollWidth - innerWidth, scrollX: window.scrollX, fab: r ? Math.round(r.left) + '..' + Math.round(r.right) : 'none', cls: fab ? fab.className : '', ox: getComputedStyle(de).overflowX + '/' + getComputedStyle(document.body).overflowX };
+        const out = {
+          over: de.scrollWidth - innerWidth,
+          scrollX: window.scrollX,
+          fab: r ? Math.round(r.left) + '..' + Math.round(r.right) : 'none',
+          cls: fab ? fab.className : '',
+          ox: getComputedStyle(de).overflowX + '/' + getComputedStyle(document.body).overflowX,
+        };
         window.scrollTo(0, 0);
         return out;
       });
@@ -588,7 +686,10 @@ export default [
         await b.fill('#cgLibQ', 'zzzz');
         await ctx.settle(b, 600);
         assert.match(await text(b, '#fromCo'), /Nothing matches that/);
-        await ctx.snap(b, 'space.search.none', { name: 'The Coach space: a search that finds nothing', area: 'Library' });
+        await ctx.snap(b, 'space.search.none', {
+          name: 'The Coach space: a search that finds nothing',
+          area: 'Library',
+        });
         await b.fill('#cgLibQ', '');
         await ctx.settle(b, 400);
       } else console.log('      (six things or fewer from the coach: no search box to try)');
@@ -598,7 +699,7 @@ export default [
   },
   {
     id: 'lib-plan-swap-size',
-    name: 'a day sized to the client\'s calories still comes to about their target after a swap',
+    name: "a day sized to the client's calories still comes to about their target after a swap",
     run: async ctx => {
       const { b, assert, text } = ctx;
       const it = await itemOf(ctx, 'A week at 1,300');
@@ -616,7 +717,10 @@ export default [
         const pg = await text(b, '#mpPg'),
           total = Number((pg.match(/Today \| ([\d,]+) kcal/) || [])[1].replace(',', '')),
           target = Number((pg.match(/Sized to your own target of ([\d,]+) kcal/) || [])[1].replace(',', ''));
-        assert.ok(total <= target * 1.15, `the page says the day is sized to ${target} kcal, and the day shown comes to ${total} kcal`);
+        assert.ok(
+          total <= target * 1.15,
+          `the page says the day is sized to ${target} kcal, and the day shown comes to ${total} kcal`,
+        );
       } finally {
         await ctx.closeSheets(b);
       }

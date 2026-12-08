@@ -11,9 +11,13 @@ const CHAT = 'Strength club',
   JOURNEY = 'Winter miles';
 
 const groupOf = async (ctx, name) =>
-  ((await ctx.admin.from('coach_groups').select('*').eq('coach_id', ctx.who.coach.id)).data || []).find(g => g.name === name);
-const membersOf = async (ctx, gid) => (await ctx.admin.from('coach_group_members').select('*').eq('group_id', gid)).data || [];
-const postsOf = async (ctx, gid) => (await ctx.admin.from('coach_group_posts').select('*').eq('group_id', gid).order('id')).data || [];
+  ((await ctx.admin.from('coach_groups').select('*').eq('coach_id', ctx.who.coach.id)).data || []).find(
+    g => g.name === name,
+  );
+const membersOf = async (ctx, gid) =>
+  (await ctx.admin.from('coach_group_members').select('*').eq('group_id', gid)).data || [];
+const postsOf = async (ctx, gid) =>
+  (await ctx.admin.from('coach_group_posts').select('*').eq('group_id', gid).order('id')).data || [];
 
 /** A second client of the same coach, made once: Cy, sharing every area, joined by an invitation. */
 async function cy(ctx) {
@@ -28,7 +32,13 @@ async function cy(ctx) {
   await L.fresh(a, true);
   await ctx.act(a, 'cgInvite');
   await a.waitForSelector('#ciName', { timeout: 15000 });
-  if (await a.locator('#ciMe').isVisible().catch(() => false)) await a.fill('#ciMe', who.coach.name);
+  if (
+    await a
+      .locator('#ciMe')
+      .isVisible()
+      .catch(() => false)
+  )
+    await a.fill('#ciMe', who.coach.name);
   await a.fill('#ciName', p.name);
   await a.click('#ciGo');
   await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
@@ -56,18 +66,20 @@ async function homeWith(ctx, pg, name) {
   await pg.goto(ctx.APP + '#today');
   await ctx.L.fresh(pg, false);
   await ctx.celebrations(pg);
-  await pg.waitForFunction(
-    n => {
-      try {
-        // eslint-disable-next-line no-undef
-        return (CG.groups || []).some(g => g.name === n);
-      } catch (e) {
-        return true; // the app's own state is not reachable from here: fall back on the wait below
-      }
-    },
-    name,
-    { timeout: 20000 },
-  ).catch(() => {});
+  await pg
+    .waitForFunction(
+      n => {
+        try {
+          // eslint-disable-next-line no-undef
+          return (CG.groups || []).some(g => g.name === n);
+        } catch (e) {
+          return true; // the app's own state is not reachable from here: fall back on the wait below
+        }
+      },
+      name,
+      { timeout: 20000 },
+    )
+    .catch(() => {});
   await ctx.settle(pg, 1500);
 }
 /** press and hold a message, as a finger would, and wait for its menu */
@@ -127,20 +139,38 @@ export default [
       assert.doesNotMatch(await text(b, '#main'), new RegExp(CHAT), 'a group chat is not a card on Today');
       await ctx.act(b, 'coachSpace');
       await b.waitForSelector('#csBody');
-      assert.doesNotMatch(await text(b, '#csBody'), new RegExp(CHAT), 'a group chat is in Messages, not in the Coach space');
+      assert.doesNotMatch(
+        await text(b, '#csBody'),
+        new RegExp(CHAT),
+        'a group chat is in Messages, not in the Coach space',
+      );
       await ctx.closeSheets(b);
       await ctx.act(b, 'msgHub');
       await b.waitForSelector(`[data-act="grInvite"]:has-text("${CHAT}")`, { timeout: 15000 });
       ctx.hub = await text(b, '.sheet >> nth=-1');
-      assert.match(ctx.hub, /Coach Ann[\s\S]*Just the two of you[\s\S]*You are invited: Strength club[\s\S]*A group chat\. Join under a name you choose/);
-      await snap(b, 'chat.hub', { all: true, name: 'Messages: the coach, and an invitation to a group chat', area: 'Groups' });
+      assert.match(
+        ctx.hub,
+        /Coach Ann[\s\S]*Just the two of you[\s\S]*You are invited: Strength club[\s\S]*A group chat\. Join under a name you choose/,
+      );
+      await snap(b, 'chat.hub', {
+        all: true,
+        name: 'Messages: the coach, and an invitation to a group chat',
+        area: 'Groups',
+      });
       await b.click(`[data-act="grInvite"]:has-text("${CHAT}")`);
       await b.waitForSelector('#gjN');
       ctx.join = await text(b, '.sheet >> nth=-1');
-      assert.match(ctx.join, /If you join[\s\S]*everyone in the group sees what you write and the photos you post there, under the name you choose[\s\S]*not your real name, or the food, weight or photos in your diary/i);
+      assert.match(
+        ctx.join,
+        /If you join[\s\S]*everyone in the group sees what you write and the photos you post there, under the name you choose[\s\S]*not your real name, or the food, weight or photos in your diary/i,
+      );
       assert.equal(await b.inputValue('#gjN'), '', 'no name is filled in for them');
       await b.fill('#gjN', 'Bee B');
-      await snap(b, 'chat.join', { all: true, name: 'Joining a group chat: what others will see, and the name', area: 'Groups' });
+      await snap(b, 'chat.join', {
+        all: true,
+        name: 'Joining a group chat: what others will see, and the name',
+        area: 'Groups',
+      });
       await b.click('[data-act="grJoin"]');
       await b.waitForSelector('#gcT', { timeout: 15000 });
       await until('joined on the server under the chosen name', async () =>
@@ -155,7 +185,13 @@ export default [
       await b.click('.gc-menu [data-act="gcReact"] >> nth=0');
       await until('the reaction on the server', async () => {
         const ps = await postsOf(ctx, g.id);
-        const { data } = await ctx.admin.from('coach_group_reacts').select('*').in('post_id', ps.map(p => p.id));
+        const { data } = await ctx.admin
+          .from('coach_group_reacts')
+          .select('*')
+          .in(
+            'post_id',
+            ps.map(p => p.id),
+          );
         return (data || []).length === 1;
       });
 
@@ -184,10 +220,18 @@ export default [
       await b.fill('#gqWhy', 'Selling something');
       await snap(b, 'chat.report', { name: 'Reporting a message', area: 'Groups' });
       await b.click('[data-act="gcReportGo"]');
-      await b.waitForFunction(() => !/fat burners/.test(document.querySelector('#gcBody')?.textContent || ''), null, { timeout: 10000 });
+      await b.waitForFunction(() => !/fat burners/.test(document.querySelector('#gcBody')?.textContent || ''), null, {
+        timeout: 10000,
+      });
       await until('the report on the server', async () => {
         const ps = await postsOf(ctx, g.id);
-        const { data } = await ctx.admin.from('coach_group_reports').select('*').in('post_id', ps.map(p => p.id));
+        const { data } = await ctx.admin
+          .from('coach_group_reports')
+          .select('*')
+          .in(
+            'post_id',
+            ps.map(p => p.id),
+          );
         return (data || []).length === 1;
       });
       // the member's own page in the chat: their name here, how to leave
@@ -215,7 +259,10 @@ export default [
       assert.doesNotMatch(ctx.reports, /Bee/, 'the sheet does not say who reported it');
       await snap(a, 'coach.chat.reports', { name: 'The coach: reported messages', area: 'Groups' });
       await a.click('[data-act="gcRepRemove"]');
-      await until('the reported message removed', async () => !(await postsOf(ctx, g.id)).some(p => /fat burners/.test(p.body)));
+      await until(
+        'the reported message removed',
+        async () => !(await postsOf(ctx, g.id)).some(p => /fat burners/.test(p.body)),
+      );
       await ctx.closeSheets(a);
       await a.click('[data-act="gcTab"][data-t="details"]');
       await ctx.settle(a, 600);
@@ -242,7 +289,13 @@ export default [
       await until('coach-only on the server', async () => (await groupOf(ctx, CHAT)).talk === 'coach');
       // within a few seconds the open chat says so
       const live = await b
-        .waitForFunction(() => !document.querySelector('#gcT') && /writes here for now/.test(document.querySelector('.gc-f')?.textContent || ''), null, { timeout: 12000 })
+        .waitForFunction(
+          () =>
+            !document.querySelector('#gcT') &&
+            /writes here for now/.test(document.querySelector('.gc-f')?.textContent || ''),
+          null,
+          { timeout: 12000 },
+        )
         .then(() => true)
         .catch(() => false);
       ctx.coachOnlyLive = live;
@@ -252,33 +305,54 @@ export default [
         await b.click('[data-act="gcSend"]');
         await ctx.settle(b, 1500);
         ctx.coachOnlyToast = (await b.locator('.toast').allInnerTexts()).join(' | ');
-        await snap(b, 'chat.coachonly.stale', { name: 'A chat open while the coach made it coach-only', area: 'Groups' });
+        await snap(b, 'chat.coachonly.stale', {
+          name: 'A chat open while the coach made it coach-only',
+          area: 'Groups',
+        });
         await ctx.closeSheets(b);
         await homeWith(ctx, b, CHAT);
         await ctx.act(b, 'msgHub');
         await b.click(`[data-act="msgHubGo"]:has-text("${CHAT}")`);
       }
       await b.waitForSelector('.gc-f', { timeout: 15000 });
-      await b.waitForFunction(() => /writes here for now/.test(document.querySelector('.gc-f')?.textContent || ''), null, { timeout: 15000 });
+      await b.waitForFunction(
+        () => /writes here for now/.test(document.querySelector('.gc-f')?.textContent || ''),
+        null,
+        { timeout: 15000 },
+      );
       assert.equal(await b.locator('#gcT').count(), 0, 'no box to write in');
       assert.match(await text(b, '.gc-f'), /Only Coach Ann writes here for now\. You can react to anything\./);
       await snap(b, 'chat.coachonly', { all: true, name: 'A group chat only the coach writes in', area: 'Groups' });
       const n = (await postsOf(ctx, g.id)).length;
       await hold(b, 'Welcome, all');
       ctx.coachOnlyMenu = await text(b, '.gc-menu');
-      await snap(b, 'chat.coachonly.menu', { name: 'Press and hold in a chat only the coach writes in', area: 'Groups' });
+      await snap(b, 'chat.coachonly.menu', {
+        name: 'Press and hold in a chat only the coach writes in',
+        area: 'Groups',
+      });
       // a reaction still goes
       await b.click('.gc-menu [data-act="gcReact"] >> nth=1');
       await ctx.settle(b, 1000);
-      console.log('      coach-only: the open chat changed by itself:', live, '| the menu offers:', ctx.coachOnlyMenu, '| toast on trying:', ctx.coachOnlyToast || '-');
+      console.log(
+        '      coach-only: the open chat changed by itself:',
+        live,
+        '| the menu offers:',
+        ctx.coachOnlyMenu,
+        '| toast on trying:',
+        ctx.coachOnlyToast || '-',
+      );
       assert.equal((await postsOf(ctx, g.id)).length, n);
       await ctx.closeSheets(b);
-      assert.ok(live, 'the open chat stops offering the box within a few seconds of the coach changing it' + (ctx.coachOnlyToast ? '; trying to send said: ' + ctx.coachOnlyToast : ''));
+      assert.ok(
+        live,
+        'the open chat stops offering the box within a few seconds of the coach changing it' +
+          (ctx.coachOnlyToast ? '; trying to send said: ' + ctx.coachOnlyToast : ''),
+      );
     },
   },
   {
     id: 'grp-journey',
-    name: 'a journey: the coach starts one in four steps; the client finds it in the Coach space, joins privately, has a row in To do today that opens the map, moves by logging; privately keeps them off the other member\'s map; the coach sees who moved',
+    name: "a journey: the coach starts one in four steps; the client finds it in the Coach space, joins privately, has a row in To do today that opens the map, moves by logging; privately keeps them off the other member's map; the coach sees who moved",
     run: async ctx => {
       const { a, b, assert, until, text, snap } = ctx;
       const c = await cy(ctx);
@@ -317,20 +391,35 @@ export default [
       await ctx.closeSheets(b);
       await ctx.act(b, 'coachSpace');
       await b.waitForSelector(`#csBody [data-act="grInvite"]:has-text("${JOURNEY}")`, { timeout: 15000 });
-      await b.evaluate(() => document.querySelector('#csBody [data-act="grInvite"]').scrollIntoView({ block: 'center' }));
+      await b.evaluate(() =>
+        document.querySelector('#csBody [data-act="grInvite"]').scrollIntoView({ block: 'center' }),
+      );
       await snap(b, 'journey.invited', { name: 'The Coach space: invited to a journey', area: 'Journeys' });
       await b.click(`#csBody [data-act="grInvite"]:has-text("${JOURNEY}")`);
       await b.waitForSelector('#gjN');
       ctx.jJoin = await text(b, '.sheet >> nth=-1');
-      assert.match(ctx.jJoin, /Everyone on the journey sees the name you choose, your marker on the map and how you travel this week[\s\S]*Only habits count, never weight or calories/i);
-      assert.equal(await b.getAttribute('#gjP', 'aria-pressed'), 'false', 'travelling privately is not pre-chosen either way');
+      assert.match(
+        ctx.jJoin,
+        /Everyone on the journey sees the name you choose, your marker on the map and how you travel this week[\s\S]*Only habits count, never weight or calories/i,
+      );
+      assert.equal(
+        await b.getAttribute('#gjP', 'aria-pressed'),
+        'false',
+        'travelling privately is not pre-chosen either way',
+      );
       await b.fill('#gjN', 'Bee B');
       await b.click('#gjP');
-      await snap(b, 'journey.join', { all: true, name: 'Joining a journey: what others see, the name, privately', area: 'Journeys' });
+      await snap(b, 'journey.join', {
+        all: true,
+        name: 'Joining a journey: what others see, the name, privately',
+        area: 'Journeys',
+      });
       await b.click('[data-act="grJoin"]');
       await b.waitForSelector('#grBody .gr-j', { timeout: 15000 });
       await until('joined privately on the server', async () =>
-        (await membersOf(ctx, j.id)).some(m => m.link_id === ctx.link.id && m.state === 'joined' && m.private === true && m.name === 'Bee B'),
+        (await membersOf(ctx, j.id)).some(
+          m => m.link_id === ctx.link.id && m.state === 'joined' && m.private === true && m.name === 'Bee B',
+        ),
       );
       await ctx.closeSheets(b);
 
@@ -346,7 +435,9 @@ export default [
       }
       await homeWith(ctx, b, JOURNEY);
       const mine = async link =>
-        ((await ctx.admin.from('coach_group_days').select('*').eq('group_id', j.id).eq('link_id', link)).data || []).reduce((n, r) => n + r.km, 0);
+        (
+          (await ctx.admin.from('coach_group_days').select('*').eq('group_id', j.id).eq('link_id', link)).data || []
+        ).reduce((n, r) => n + r.km, 0);
       await until("the client's day counted by the database", async () => (await mine(ctx.link.id)) >= 10, 30000);
       ctx.beeKm = await mine(ctx.link.id);
 
@@ -394,9 +485,12 @@ export default [
       await c.waitForSelector('#grBody .gr-j', { timeout: 15000 });
       await ctx.settle(c, 2500);
       ctx.cyPage = await text(c, '#grBody');
-      assert.doesNotMatch(ctx.cyPage, /Bee/, 'someone travelling privately is not on another member\'s map');
+      assert.doesNotMatch(ctx.cyPage, /Bee/, "someone travelling privately is not on another member's map");
       assert.match(ctx.cyPage, /1 more travelling privately/);
-      await snap(c, 'journey.other', { name: "Another member's map while the client travels privately", area: 'Journeys' });
+      await snap(c, 'journey.other', {
+        name: "Another member's map while the client travels privately",
+        area: 'Journeys',
+      });
       await ctx.closeSheets(c);
       // the client stops travelling privately: Cy now sees the chosen name, and only that
       await ctx.act(b, 'grClient', { id: j.id, t: 'you' });
@@ -404,13 +498,21 @@ export default [
       await b.click('[data-act="grMe"]');
       await b.click('#gmP');
       await b.click('[data-act="grMeSave"]');
-      await until('no longer private on the server', async () => (await membersOf(ctx, j.id)).some(m => m.link_id === ctx.link.id && m.private === false));
+      await until('no longer private on the server', async () =>
+        (await membersOf(ctx, j.id)).some(m => m.link_id === ctx.link.id && m.private === false),
+      );
       await ctx.closeSheets(b);
       await ctx.act(c, 'grClient', { id: j.id, t: 'journey' });
-      await c.waitForFunction(() => /Bee B/.test(document.querySelector('#grBody')?.textContent || ''), null, { timeout: 15000 });
+      await c.waitForFunction(() => /Bee B/.test(document.querySelector('#grBody')?.textContent || ''), null, {
+        timeout: 15000,
+      });
       ctx.cyPage2 = await text(c, '#grBody');
       assert.doesNotMatch(ctx.cyPage2.replace(/Bee B/g, ''), /\bBee\b/, 'others see the chosen name only');
-      assert.doesNotMatch(ctx.cyPage2, new RegExp('\\b' + ctx.beeKm + ' km\\b'), "another member's distance is not shown as a figure");
+      assert.doesNotMatch(
+        ctx.cyPage2,
+        new RegExp('\\b' + ctx.beeKm + ' km\\b'),
+        "another member's distance is not shown as a figure",
+      );
       await snap(c, 'journey.other2', { name: "Another member's map with both on it", area: 'Journeys' });
       await ctx.closeSheets(c);
 
@@ -423,7 +525,11 @@ export default [
       await snap(a, 'coach.journeys', { name: 'The coach: Journeys', area: 'Journeys' });
       await a.click(`[data-act="jrOpen"]:has-text("${JOURNEY}")`);
       await a.waitForSelector('.jr-pg .jr-who table', { timeout: 20000 });
-      await a.waitForFunction(km => new RegExp(km + ' km').test(document.querySelector('.jr-who')?.textContent || ''), ctx.beeKm, { timeout: 20000 });
+      await a.waitForFunction(
+        km => new RegExp(km + ' km').test(document.querySelector('.jr-who')?.textContent || ''),
+        ctx.beeKm,
+        { timeout: 20000 },
+      );
       ctx.jrWho = await text(a, '.jr-who');
       assert.match(ctx.jrWho, new RegExp('Bee B[\\s\\S]*' + ctx.beeKm + ' km'));
       assert.match(await text(a, '.jr-pg'), /Travelling[\s\S]*Members are never shown who is ahead/);
@@ -446,7 +552,11 @@ export default [
         await b.click('[data-act="gcTab"][data-t="you"]');
         await ctx.settle(b, 1000);
         const t = await text(b, '#grBody');
-        assert.match(t, /Your name here \| Bee B[\s\S]*Leave/, 'tapping You on a journey shows the You page; it showed: ' + t.slice(0, 160));
+        assert.match(
+          t,
+          /Your name here \| Bee B[\s\S]*Leave/,
+          'tapping You on a journey shows the You page; it showed: ' + t.slice(0, 160),
+        );
       } finally {
         await ctx.closeSheets(b);
       }
@@ -457,7 +567,11 @@ export default [
     name: 'the second client leaves: the coach has one client again, and both people are back on their home screens',
     run: async ctx => {
       const { a, b, assert } = ctx;
-      if (ctx.c) await ctx.c.context().close().catch(() => {});
+      if (ctx.c)
+        await ctx.c
+          .context()
+          .close()
+          .catch(() => {});
       ctx.c = null;
       if (ctx.who.cy && ctx.who.cy.id) {
         await ctx.admin.auth.admin.deleteUser(ctx.who.cy.id);
@@ -469,7 +583,9 @@ export default [
       await ctx.L.fresh(a, true);
       await ctx.act(a, 'tab', { tab: 'clients' });
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
-      const ids = await a.$$eval('[data-act="coClient"][data-id^="u:"]', els => [...new Set(els.map(e => e.dataset.id))]);
+      const ids = await a.$$eval('[data-act="coClient"][data-id^="u:"]', els => [
+        ...new Set(els.map(e => e.dataset.id)),
+      ]);
       assert.deepEqual(ids, [ctx.clientId], 'one real client on the list again');
       assert.equal(await a.getAttribute('[data-act="coClient"][data-id^="u:"]', 'data-id'), ctx.clientId);
     },

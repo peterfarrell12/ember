@@ -23,7 +23,11 @@ export default [
       // a brand-new pair: the conversation before anything is said
       if (!(await msgs(ctx)).length) {
         await b.waitForSelector('#msgFab:not(.hide)');
-        assert.equal(await b.locator('#msgFabN:not(.hide)').count(), 0, 'no count on the chat button with nothing unread');
+        assert.equal(
+          await b.locator('#msgFabN:not(.hide)').count(),
+          0,
+          'no count on the chat button with nothing unread',
+        );
         await b.click('#msgFab');
         await b.waitForSelector('#chBody');
         assert.match(await text(b, '#chBody'), /No messages yet\. Ask your coach anything about your plan\./);
@@ -45,10 +49,17 @@ export default [
       assert.equal((await b.innerText('#msgFabN')).trim(), '1');
       assert.match(await b.getAttribute('#msgFab', 'aria-label'), /Messages with your coach, 1 new/);
       await b.waitForSelector('#coachToday');
-      assert.match(await text(b, '#coachToday'), /Coach Ann[\s\S]*A new message: Morning Bee, how did the weekend go\?[\s\S]*Read/);
+      assert.match(
+        await text(b, '#coachToday'),
+        /Coach Ann[\s\S]*A new message: Morning Bee, how did the weekend go\?[\s\S]*Read/,
+      );
       assert.match(await b.title(), /\(1\)|1 /, 'the tab title carries the count: ' + (await b.title()));
       await b.locator('#coachToday').scrollIntoViewIfNeeded();
-      await snap(b, 'msg.today', { all: true, name: "Today: the coach's box with a new message, and the chat button's count", area: 'Messages' });
+      await snap(b, 'msg.today', {
+        all: true,
+        name: "Today: the coach's box with a new message, and the chat button's count",
+        area: 'Messages',
+      });
 
       await b.evaluate(() => (document.querySelector('#main').scrollTop = 0));
       await b.click('#coachToday [data-act="chat"]');
@@ -63,8 +74,12 @@ export default [
       await b.waitForSelector('.rx-menu');
       assert.equal(await b.locator('.rx-menu [data-act="chReact"]').count(), 5);
       const menu = await b.innerHTML('.rx-menu');
-      assert.doesNotMatch(menu, /\p{Extended_Pictographic}/u, 'the reactions are icons of Ember\'s own, never emoji');
-      assert.equal(await b.locator('.rx-menu [data-act="chReact"] svg').count(), 4, 'four drawn icons and the question mark');
+      assert.doesNotMatch(menu, /\p{Extended_Pictographic}/u, "the reactions are icons of Ember's own, never emoji");
+      assert.equal(
+        await b.locator('.rx-menu [data-act="chReact"] svg').count(),
+        4,
+        'four drawn icons and the question mark',
+      );
       await snap(b, 'msg.menu', { all: true, name: 'A message held: react, reply or copy', area: 'Messages' });
       if (!(await b.locator('.rx-menu').count())) await b.click(bub('Morning Bee'), { button: 'right' });
       await b.click('.rx-menu [data-act="chReact"][data-k="heart"]');
@@ -83,21 +98,41 @@ export default [
       await send(ctx, b, 'Good, mostly. Ate out on Saturday.');
       const rep = (await msgs(ctx)).find(m => /Ate out on Saturday/.test(m.body));
       assert.equal(rep.ref && rep.ref.k, 'msg', 'the reply names the message it answers: ' + JSON.stringify(rep.ref));
-      assert.match(await text(b, '#chBody'), /Morning Bee, how did the weekend go\? \| Good, mostly\. Ate out on Saturday\./);
+      assert.match(
+        await text(b, '#chBody'),
+        /Morning Bee, how did the weekend go\? \| Good, mostly\. Ate out on Saturday\./,
+      );
       // a few in a row are one run of bubbles
       await send(ctx, b, 'Back on it Sunday.');
       await send(ctx, b, 'Slept badly though.');
-      assert.ok(await b.locator(bub('Slept badly though.')).evaluate(e => e.classList.contains('run') && e.classList.contains('tail')));
-      assert.ok(await b.locator(bub('Back on it Sunday.')).evaluate(e => e.classList.contains('run') && !e.classList.contains('tail')));
+      assert.ok(
+        await b
+          .locator(bub('Slept badly though.'))
+          .evaluate(e => e.classList.contains('run') && e.classList.contains('tail')),
+      );
+      assert.ok(
+        await b
+          .locator(bub('Back on it Sunday.'))
+          .evaluate(e => e.classList.contains('run') && !e.classList.contains('tail')),
+      );
       assert.match(await text(b, '#chBody'), /Slept badly though\. \| Sent/);
       // a long message with a link in it
       await send(ctx, b, LONG);
       const fit = await b.locator(bub('Long one, sorry')).evaluate(e => {
         const r = e.getBoundingClientRect(),
           p = e.querySelector('p');
-        return { right: r.right, left: r.left, vw: innerWidth, spill: p.scrollWidth - p.clientWidth, a: e.querySelectorAll('a').length };
+        return {
+          right: r.right,
+          left: r.left,
+          vw: innerWidth,
+          spill: p.scrollWidth - p.clientWidth,
+          a: e.querySelectorAll('a').length,
+        };
       });
-      assert.ok(fit.right <= fit.vw && fit.left >= 0 && fit.spill <= 1, 'a long message with a long link stays inside the screen: ' + JSON.stringify(fit));
+      assert.ok(
+        fit.right <= fit.vw && fit.left >= 0 && fit.spill <= 1,
+        'a long message with a long link stays inside the screen: ' + JSON.stringify(fit),
+      );
       ctx.msgLinkIsLink = fit.a > 0;
 
       // the coach: the reaction, the reply with what it answers, and Seen once read
@@ -108,7 +143,10 @@ export default [
       await ctx.act(a, 'chat', { id: ctx.clientId });
       await a.waitForSelector(bub('Slept badly though.'));
       await a.waitForSelector(bub('Morning Bee') + ' >> .rx');
-      assert.match(await text(a, '#chBody'), /Morning Bee, how did the weekend go\? \| Good, mostly\. Ate out on Saturday\./);
+      assert.match(
+        await text(a, '#chBody'),
+        /Morning Bee, how did the weekend go\? \| Good, mostly\. Ate out on Saturday\./,
+      );
       await a.click(bub('Slept badly though.'), { button: 'right' });
       await a.click('.rx-menu [data-act="chReact"][data-k="up"]');
       await a.waitForSelector(bub('Slept badly though.') + ' >> .rx');
@@ -122,7 +160,11 @@ export default [
       await a.waitForSelector('#chBody .ch-seen', { timeout: 20000 });
       await send(ctx, b, 'Will do, thanks.');
       await b.waitForSelector('#chBody .ch-seen', { timeout: 20000 });
-      await snap(b, 'msg.chat', { all: true, name: 'The conversation with the coach: runs, a reply, reactions, Seen', area: 'Messages' });
+      await snap(b, 'msg.chat', {
+        all: true,
+        name: 'The conversation with the coach: runs, a reply, reactions, Seen',
+        area: 'Messages',
+      });
       // the bottom of the conversation as it sits on a phone, not stretched tall
       await b.screenshot({ path: ctx.out + '/shots/cl.msg.chat.foot@390-light.jpg', type: 'jpeg', quality: 72 });
       await ctx.closeSheets(b);
@@ -158,15 +200,22 @@ export default [
       const m = (await msgs(ctx)).find(x => /fair guess/.test(x.body));
       assert.equal(m.ref.k, 'meal');
       assert.equal(m.ref.n, 'Chicken wrap from the deli');
-      assert.match(await text(b, '#chBody'), /On Chicken wrap from the deli, [^|]*\| Was this a fair guess for a deli wrap\?/);
-      await snap(b, 'msg.meal.sent', { name: 'The question in the conversation with the meal above it', area: 'Messages' });
+      assert.match(
+        await text(b, '#chBody'),
+        /On Chicken wrap from the deli, [^|]*\| Was this a fair guess for a deli wrap\?/,
+      );
+      await snap(b, 'msg.meal.sent', {
+        name: 'The question in the conversation with the meal above it',
+        area: 'Messages',
+      });
       // the line above it takes the client back to that day
       await b.click(bub('fair guess') + ' >> .bub-ref.go');
       await ctx.settle(b, 500);
       await ctx.closeSheets(b);
       await ctx.L.saved(b);
-      await until("the meal in the client's shared copy", async () =>
-        JSON.stringify(((await ctx.shared()).view || {}).days || {}).includes('Chicken wrap from the deli'),
+      await until(
+        "the meal in the client's shared copy",
+        async () => JSON.stringify(((await ctx.shared()).view || {}).days || {}).includes('Chicken wrap from the deli'),
         40000,
       ).catch(async () => {
         await ctx.home(b);
@@ -186,18 +235,26 @@ export default [
       await a.waitForSelector('#ccBody', { timeout: 15000 });
       await ctx.settle(a, 800);
       assert.match(await text(a, '#ccBody'), /Chicken wrap from the deli/, "the client's diary for that day is open");
-      await snap(a, 'msg.meal.coach', { name: 'From the line above the message: the meal in the client’s diary', area: 'Messages' });
+      await snap(a, 'msg.meal.coach', {
+        name: 'From the line above the message: the meal in the client’s diary',
+        area: 'Messages',
+      });
       // and the coach's comment on the meal shows under it for the client
       if (await a.locator('#ccBody [data-act="cmtOn"][data-k="meal"]').count()) {
         await a.click('#ccBody [data-act="cmtOn"][data-k="meal"] >> nth=0');
         await a.waitForSelector('#cmtT');
         await a.fill('#cmtT', 'Fair guess. Ask for no mayo next time.');
         await a.click('#cmtGo');
-        await until('the comment on the server', async () => (await msgs(ctx)).some(x => /no mayo/.test(x.body) && x.ref && x.ref.k === 'meal'));
+        await until('the comment on the server', async () =>
+          (await msgs(ctx)).some(x => /no mayo/.test(x.body) && x.ref && x.ref.k === 'meal'),
+        );
         await ctx.closeSheets(a);
         await ctx.home(b);
         await b.waitForSelector('#main .cmt', { timeout: 20000 });
-        assert.match(await text(b, '#main'), /Chicken wrap from the deli[\s\S]*Coach Ann Fair guess\. Ask for no mayo next time\./);
+        assert.match(
+          await text(b, '#main'),
+          /Chicken wrap from the deli[\s\S]*Coach Ann Fair guess\. Ask for no mayo next time\./,
+        );
         await b.locator('#main .cmt').scrollIntoViewIfNeeded();
         await snap(b, 'msg.meal.comment', { name: "The coach's comment under the meal on Today", area: 'Messages' });
         // read, so nothing is left unread for the flows that follow
@@ -251,14 +308,26 @@ export default [
       await ctx.act(b, 'stGo', { sec: 'rem' });
       await b.waitForSelector('[data-act="pushFlip"][data-k="msg"]', { timeout: 15000 });
       const t = await text(b, '#main');
-      assert.match(t, /From your coach[\s\S]*Your coach messages you[\s\S]*Your check-in is ready[\s\S]*On the day your coach set[\s\S]*A call with your coach starts within the hour/i);
-      assert.match(t, /Quiet hours[\s\S]*Anything in these hours waits until they end[\s\S]*Show what a message says[\s\S]*Off: a notification says who wrote, never what they wrote/);
+      assert.match(
+        t,
+        /From your coach[\s\S]*Your coach messages you[\s\S]*Your check-in is ready[\s\S]*On the day your coach set[\s\S]*A call with your coach starts within the hour/i,
+      );
+      assert.match(
+        t,
+        /Quiet hours[\s\S]*Anything in these hours waits until they end[\s\S]*Show what a message says[\s\S]*Off: a notification says who wrote, never what they wrote/,
+      );
       assert.match(t, /A notification says who and what kind of thing, never a figure, a food or a weight\./);
       await b.locator('[data-act="pushFlip"][data-k="msg"]').scrollIntoViewIfNeeded();
-      await snap(b, 'msg.push', { all: true, name: 'Settings, Reminders: notifications from your coach', area: 'Messages' });
+      await snap(b, 'msg.push', {
+        all: true,
+        name: 'Settings, Reminders: notifications from your coach',
+        area: 'Messages',
+      });
       // this device: the row is there and says something sensible when it cannot be turned on here
       const here = await b.evaluate(() => {
-        const g = [...document.querySelectorAll('.st-r, [id^="stPush"], #stNotify')].find(e => /Notifications on this|While Ember is open/.test(e.innerText));
+        const g = [...document.querySelectorAll('.st-r, [id^="stPush"], #stNotify')].find(e =>
+          /Notifications on this|While Ember is open/.test(e.innerText),
+        );
         return g ? g.innerText.replace(/\s*\n+\s*/g, ' | ') : '';
       });
       console.log('      this device:', here);
@@ -287,7 +356,10 @@ export default [
       await until('quiet hours off saved', async () => ((await prefs()) || {}).quiet === false);
       assert.match(await text(b, '#main'), /Off: notifications come at any hour/);
       assert.equal(await b.locator('select[data-k="from"]').count(), 0, 'the hours go when quiet hours are off');
-      await snap(b, 'msg.push.changed', { name: 'Notifications: previews on, a kind off, quiet hours off', area: 'Messages' });
+      await snap(b, 'msg.push.changed', {
+        name: 'Notifications: previews on, a kind off, quiet hours off',
+        area: 'Messages',
+      });
       // it is there after a reload
       await ctx.home(b);
       await ctx.act(b, 'tab', { tab: 'settings' });

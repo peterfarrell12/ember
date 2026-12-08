@@ -16,7 +16,12 @@ export const CLIENT_SCREENS = [
   { id: 'train', area: A, name: 'Train', go: tab('train') },
   { id: 'nutrition', area: A, name: 'Nutrition', go: tab('nutrition') },
   { id: 'progress', area: A, name: 'Progress', go: tab('progress') },
-  { id: 'habits', area: A, name: 'Progress: Habits', go: async pg => (await act(pg, 'tab', { tab: 'progress' }), act(pg, 'progView', { id: 'habits' })) },
+  {
+    id: 'habits',
+    area: A,
+    name: 'Progress: Habits',
+    go: async pg => (await act(pg, 'tab', { tab: 'progress' }), act(pg, 'progView', { id: 'habits' })),
+  },
   { id: 'calendar', area: A, name: 'The calendar', go: async pg => tap(pg, '#chipCal') },
   { id: 'you', area: A, name: 'You', go: async pg => tap(pg, '#chipYou') },
   { id: 'set.coach', area: A, name: 'Settings: Your coach', go: set('coach') },

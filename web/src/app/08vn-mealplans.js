@@ -904,12 +904,15 @@ function mpShown(it, i, k) {
     return { x, y, xi, a };
   });
 }
+/* how many servings the client's day is shown at: sized from the meals as they chose them, so a swap for a
+   bigger or smaller meal still comes to about their own target */
+const mpSv = (it, i, k) => dayServings(it.body, { meals: mpShown(it, i, k).map(r => r.y) }, P.t.k);
 /* one day of a plan. live: the client, on date k, who can log and swap; else the coach's look at it */
 function mpDayHtml(it, i, k, live) {
   const b = it.body,
     d = b.days[i],
     target = live ? P.t.k : (b.tg || {}).k || 0,
-    sv = live ? dayServings(b, d, target) : 1,
+    sv = live ? mpSv(it, i, k) : 1,
     es = live ? (S.days[k] || {}).e || [] : [],
     can = live && k === S.date && !LENS,
     rows = mpShown(it, i, live ? k : ''),
@@ -1034,7 +1037,7 @@ async function mpLogOne(it, i, xi) {
     row = mpShown(it, i, S.date).find(r => r.xi === xi);
   if (!d || !row) return;
   const y = row.y,
-    sv = dayServings(it.body, d, P.t.k),
+    sv = mpSv(it, i, S.date),
     r = y.rid && ktItem(y.rid),
     per = r && ktPer(r.body || {});
   if (per && !per.hand) await foodLogEntry(y.n, per, y.m, sv, false);
@@ -1107,7 +1110,7 @@ function foodTodayCard() {
     at = planDayAt(b, it.start, S.date);
   if (at.state !== 'on' || !b.days[at.i].meals.length) return '';
   const d = b.days[at.i],
-    sv = dayServings(b, d, P.t.k),
+    sv = mpSv(it, at.i, S.date),
     es = day().e,
     rows = mpShown(it, at.i, S.date),
     left = rows.filter(r => !slotLogged(r.x, es));

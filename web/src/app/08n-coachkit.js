@@ -169,6 +169,7 @@ A.measSave = () => {
   lastPub = 0;
   publishStatus();
   closeSheet();
+  render(); // a measurement the coach asked for ticks its row on To do today now
   toast('Measurements saved.');
 };
 function measTable(list) {

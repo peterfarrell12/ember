@@ -51,7 +51,11 @@ export async function local({ port = 8799, build = true } = {}) {
       .filter(Boolean)
       .map(m => [m[1], m[2]]),
   );
-  assert.match(env.API_URL || '', /^http:\/\/(127\.0\.0\.1|localhost):/, 'this pass only runs against a local Supabase');
+  assert.match(
+    env.API_URL || '',
+    /^http:\/\/(127\.0\.0\.1|localhost):/,
+    'this pass only runs against a local Supabase',
+  );
   if (build || !fs.existsSync(path.join(WEB, 'dist-qa', 'index.html')))
     execFileSync('npx', ['vite', 'build', '--outDir', 'dist-qa', '--logLevel', 'error'], {
       cwd: WEB,

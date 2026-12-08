@@ -173,7 +173,8 @@ try {
     await closeSheets(a);
     await b.goto(APP + '#coach=' + ctx.code.toLowerCase());
     await b.waitForSelector('#cjBody', { timeout: 30000 });
-    if (wanted.includes('start')) await snap(b, 'join', { all: true, name: 'The invitation: what to share', area: 'Joining' });
+    if (wanted.includes('start'))
+      await snap(b, 'join', { all: true, name: 'The invitation: what to share', area: 'Joining' });
     for (let i = 0; i < 12; i++) {
       const off = b.locator('#cjBody [data-act="cgShare"][aria-pressed="false"]');
       if (!(await off.count())) break;
@@ -210,7 +211,11 @@ try {
         await step(`${f}: ${fl.name}`, () => fl.run(ctx));
         const errs = a.qaErrors.slice(before[0]).concat(b.qaErrors.slice(before[1]));
         if (errs.length) {
-          steps.push({ ok: false, name: `${f}: ${fl.name}: no errors on either page`, error: errs.slice(0, 3).join(' | ') });
+          steps.push({
+            ok: false,
+            name: `${f}: ${fl.name}: no errors on either page`,
+            error: errs.slice(0, 3).join(' | '),
+          });
           console.log('FAIL errors during', fl.id, errs.slice(0, 3).join(' | ').slice(0, 400));
         }
       }
@@ -259,7 +264,8 @@ try {
   }
 } finally {
   await L.stop();
-  if (!has('keep')) for (const p of Object.values(who)) if (p.id) await admin.auth.admin.deleteUser(p.id).catch(() => {});
+  if (!has('keep'))
+    for (const p of Object.values(who)) if (p.id) await admin.auth.admin.deleteUser(p.id).catch(() => {});
 }
 
 fs.writeFileSync(path.join(out, 'client.json'), JSON.stringify({ at: new Date().toISOString(), steps }, null, 1));

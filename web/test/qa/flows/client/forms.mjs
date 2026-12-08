@@ -6,7 +6,14 @@ const NOT_SAMPLE = '[data-act="cgInboxOpen"]:not([data-link^="sample:"])';
 const top = pg => pg.locator('.sheet').last();
 const topText = async pg => (await top(pg).innerText()).replace(/\s*\n+\s*/g, ' | ');
 const toastOf = async pg =>
-  (await pg.locator('.toast').allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ');
+  (
+    await pg
+      .locator('.toast')
+      .allInnerTexts()
+      .catch(() => [])
+  )
+    .join(' | ')
+    .replace(/\s+/g, ' ');
 /* a form on a phone goes one question a screen: Next until question i is the one showing */
 const showQ = async (pg, i) => {
   for (let n = 0; n < 40 && (await pg.locator('.sheet .fq-st').count()); n++) {
@@ -77,7 +84,11 @@ export default [
           return { from: from.top, field: f ? f.getBoundingClientRect().top : null };
         });
         if (order.field != null) assert.ok(order.from < order.field, 'the coach is named above the first field');
-        assert.doesNotMatch(seen, /@example\.test|Cara/, 'nothing about the coach but the name, nothing about who was invited');
+        assert.doesNotMatch(
+          seen,
+          /@example\.test|Cara/,
+          'nothing about the coach but the name, nothing about who was invited',
+        );
         assert.deepEqual(errs, []);
       } finally {
         await c.close();
@@ -108,7 +119,10 @@ export default [
       await b.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 20000 });
       await snap(b, 'forms.targets.offer', { all: true, name: 'Today: new targets offered', area: 'Forms' });
       const main = await text(b, '#main');
-      assert.match(main, /From your coach, Coach Ann \| New targets \| 1,850 kcal a day, 125 g protein, 30 g fibre, 2,500 ml water/);
+      assert.match(
+        main,
+        /From your coach, Coach Ann \| New targets \| 1,850 kcal a day, 125 g protein, 30 g fibre, 2,500 ml water/,
+      );
       assert.deepEqual((await profile(ctx)).t, before, 'the offer alone changed nothing in the profile');
       // the Coach space says there are new ones to look at
       await ctx.act(b, 'coachSpace');
@@ -121,7 +135,11 @@ export default [
       const t = (await profile(ctx)).t;
       assert.deepEqual([t.p, t.fi, t.w], [125, 30, 2500]);
       await ctx.celebrations(b);
-      assert.equal(await b.locator('[data-act="cgOfferYes"][data-k="t"]').count(), 0, 'the offer is gone once accepted');
+      assert.equal(
+        await b.locator('[data-act="cgOfferYes"][data-k="t"]').count(),
+        0,
+        'the offer is gone once accepted',
+      );
       await until('the answer reaching the coach', async () => !!((await ctx.shared()).resp || {}).t);
       await ctx.openClient(a);
       assert.match(await text(a, '#ccBody'), /The targets you sent: accepted/);
@@ -138,14 +156,20 @@ export default [
       await a.waitForSelector('#ckPick');
       assert.match(await a.locator('#ckPick option:checked').innerText(), /Ember's starter: Consultation/);
       await a.click('[data-act="cgCkFormSave"]');
-      await until('the consultation on the server', async () => (((await ctx.assign()).consult || {}).form || { qs: [] }).qs.length === 11);
+      await until(
+        'the consultation on the server',
+        async () => (((await ctx.assign()).consult || {}).form || { qs: [] }).qs.length === 11,
+      );
       await closeSheets(a);
 
       const DUE = '[data-act="cgCheckin"][data-kind="consult"]';
       await ctx.home(b);
       await b.waitForSelector(DUE, { timeout: 20000 });
       await snap(b, 'forms.consult.today', { all: true, name: 'Today: a consultation to fill in', area: 'Forms' });
-      assert.match(await text(b, '#main'), /Consultation \| For Coach Ann · 11 questions\. Your coach reads this before building your plan\./);
+      assert.match(
+        await text(b, '#main'),
+        /Consultation \| For Coach Ann · 11 questions\. Your coach reads this before building your plan\./,
+      );
       // the Coach space says it is waiting too
       await ctx.act(b, 'coachSpace');
       await b.waitForSelector('#csBody');
@@ -158,7 +182,11 @@ export default [
       await b.waitForSelector('#fmStepN');
       assert.equal(await b.innerText('#fmStepN'), 'Question 1 of 11');
       assert.equal(await b.locator('.sheet .fq-st:visible').count(), 1, 'one question on the screen');
-      assert.equal(await b.evaluate(() => document.activeElement && document.activeElement.id), 'ckA0', 'the first box has the cursor');
+      assert.equal(
+        await b.evaluate(() => document.activeElement && document.activeElement.id),
+        'ckA0',
+        'the first box has the cursor',
+      );
       await snap(b, 'forms.consult.q1', { all: true, name: 'Consultation: the first question', area: 'Forms' });
       // a needed question left empty does not move on
       await b.click('#ckGo');
@@ -174,7 +202,11 @@ export default [
       await showQ(b, 3);
       await b.click('#ckA3 [data-v="A gym"]');
       await b.click('#ckA3 [data-v="Outdoors"]');
-      await snap(b, 'forms.consult.q4', { all: true, name: 'Consultation: a middle question, several choices', area: 'Forms' });
+      await snap(b, 'forms.consult.q4', {
+        all: true,
+        name: 'Consultation: a middle question, several choices',
+        area: 'Forms',
+      });
       // Back goes back and keeps what was said
       await b.click('#fmBack');
       assert.equal(await b.innerText('#fmStepN'), 'Question 3 of 11');
@@ -196,7 +228,11 @@ export default [
       await b.click('#fmBack');
       await b.click('#fmBack');
       assert.equal(await b.locator('#ckA2 [aria-pressed="true"]').innerText(), '3', 'the choice was kept');
-      assert.equal(await b.inputValue('#ckA0'), 'Lose 5 kg by the summer and run 5 km without stopping', 'the words were kept');
+      assert.equal(
+        await b.inputValue('#ckA0'),
+        'Lose 5 kg by the summer and run 5 km without stopping',
+        'the words were kept',
+      );
       await showQ(b, 5);
       await b.click('#ckA5 [data-v="No"]');
       await showQ(b, 7);
@@ -220,14 +256,19 @@ export default [
       assert.equal(sent.answers[0].f, 'goal', 'a linked answer says which part of the profile it is for');
       assert.equal(await b.locator(DUE).count(), 0, 'asked once');
       assert.equal(
-        await b.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ember:fmDraft:')).map(k => localStorage.getItem(k)).join('')),
+        await b.evaluate(() =>
+          Object.keys(localStorage)
+            .filter(k => k.startsWith('ember:fmDraft:'))
+            .map(k => localStorage.getItem(k))
+            .join(''),
+        ),
         '{}',
         'what was kept part-way is dropped once sent',
       );
 
       // the coach: in the queue, read area by area, and the linked answers offered on the Overview
       await openReview(ctx, 'Consultation');
-      await snap(a, 'forms.consult.review', { name: "Coach: a consultation in review", area: 'Forms' });
+      await snap(a, 'forms.consult.review', { name: 'Coach: a consultation in review', area: 'Forms' });
       const n = await a.locator('.ckr-rail button').count();
       let read = await text(a, '.ckr-h');
       for (let i = 0; i < n; i++) {
@@ -243,13 +284,18 @@ export default [
       await a.fill('#ckReply', 'Thanks Bee. Three days a week suits what you told me; your plan follows on Friday.');
       await snap(a, 'forms.consult.reply', { name: 'Coach: the reply to a consultation', area: 'Forms' });
       await a.click('#ckSend');
-      await until('the reply on the server', async () => /Thanks Bee/.test((await cks(ctx, 'consult'))[0].feedback || ''));
+      await until('the reply on the server', async () =>
+        /Thanks Bee/.test((await cks(ctx, 'consult'))[0].feedback || ''),
+      );
       await closeSheets(a);
       // the client: the reply to the consultation is on Today
       await ctx.home(b);
       await b.waitForSelector('[data-act="cgCkRead"]', { timeout: 20000 });
       await snap(b, 'forms.consult.replied', { name: 'Today: a reply to your consultation', area: 'Forms' });
-      assert.match(await text(b, '#main'), /From your coach, Coach Ann \| A reply to your consultation \| Thanks Bee\./);
+      assert.match(
+        await text(b, '#main'),
+        /From your coach, Coach Ann \| A reply to your consultation \| Thanks Bee\./,
+      );
       await b.click('[data-act="cgCkRead"]');
       await settle(b, 400);
       assert.equal(await b.locator('[data-act="cgCkRead"]').count(), 0);
@@ -267,17 +313,26 @@ export default [
         .then(() => true)
         .catch(() => false);
       if (!onOpen) {
-        await snap(a, 'forms.consult.nocard', { name: 'Coach: the Overview on opening, no card from the consultation', area: 'Forms' });
+        await snap(a, 'forms.consult.nocard', {
+          name: 'Coach: the Overview on opening, no card from the consultation',
+          area: 'Forms',
+        });
         // going to Check-ins and back is what reads the answers
         await a.click('[data-act="ccTab"][data-t="ck"]');
         await settle(a, 1500);
-        await snap(a, 'forms.consult.ckpage', { name: "Coach: the client's Check-ins section with a consultation in", area: 'Forms' });
+        await snap(a, 'forms.consult.ckpage', {
+          name: "Coach: the client's Check-ins section with a consultation in",
+          area: 'Forms',
+        });
         await a.click('[role="tab"][data-act="ccTab"] >> nth=0');
       }
       await a.waitForSelector('#fcCard', { timeout: 10000 });
       const fc = await text(a, '#fcCard');
       await a.locator('#fcCard').scrollIntoViewIfNeeded();
-      await snap(a, 'forms.consult.fromcard', { name: 'Coach: From their consultation, on the Overview', area: 'Forms' });
+      await snap(a, 'forms.consult.fromcard', {
+        name: 'Coach: From their consultation, on the Overview',
+        area: 'Forms',
+      });
       assert.match(fc, /From their consultation/);
       assert.match(fc, /Lose 5 kg by the summer/);
       assert.match(fc, /3 days a week/);
@@ -285,7 +340,10 @@ export default [
       assert.match(fc, /they are not sent anywhere/);
       await a.click('#fcCard [data-act="fcOpen"]');
       await a.waitForSelector('#fcList');
-      await snap(a, 'forms.consult.fromsheet', { name: 'Coach: choosing what to copy from the consultation', area: 'Forms' });
+      await snap(a, 'forms.consult.fromsheet', {
+        name: 'Coach: choosing what to copy from the consultation',
+        area: 'Forms',
+      });
       await a.click('[data-act="fcCopy"]');
       await settle(a, 800);
       await closeSheets(a);
@@ -296,7 +354,10 @@ export default [
       // nothing of it was sent to the client
       const sent = JSON.stringify(await ctx.assign());
       assert.doesNotMatch(sent, /Shellfish/, "the coach's copy stays in the coach's record");
-      assert.ok(onOpen, "the card was not on the Overview when the client's page opened: it appeared only after the Check-ins section had been opened");
+      assert.ok(
+        onOpen,
+        "the card was not on the Overview when the client's page opened: it appeared only after the Check-ins section had been opened",
+      );
     },
   },
   {
@@ -320,7 +381,8 @@ export default [
       await a.fill('#feQ4', 'Waist');
       await a.selectOption('#feK4', 'meas');
       await a.fill('#feQ5', 'Anything else you want to tell me?');
-      for (let i = await a.locator('[id^="feQ"]').count(); i > 6; i--) await a.click(`[data-act="feDel"][data-i="${i - 1}"]`);
+      for (let i = await a.locator('[id^="feQ"]').count(); i > 6; i--)
+        await a.click(`[data-act="feDel"][data-i="${i - 1}"]`);
       assert.equal(await a.locator('[id^="feQ"]').count(), 6);
       await snap(a, 'forms.ck.builder', { name: 'Coach: the form builder on a phone', area: 'Forms' });
       await a.click('[data-act="cfSave"]');
@@ -351,7 +413,11 @@ export default [
       await b.click(DUE.split(', ')[0] + ' >> nth=0').catch(() => b.click('[data-act="cgCheckin"] >> nth=0'));
       await b.waitForSelector('#fmStepN');
       const first = await topText(b);
-      await snap(b, 'forms.ck.q1', { all: true, name: 'Check-in: the first question with the week in figures', area: 'Forms' });
+      await snap(b, 'forms.ck.q1', {
+        all: true,
+        name: 'Check-in: the first question with the week in figures',
+        area: 'Forms',
+      });
       assert.match(first, /Ann's weekly check-in for Coach Ann/);
       assert.match(first, /Sent with your answers, from your diary/);
       assert.equal(await b.innerText('#fmStepN'), 'Question 1 of 6');
@@ -411,10 +477,17 @@ export default [
         assert.ok(rail.includes(nm), 'the rail has ' + nm + ': ' + rail);
       await railGo(a, 'Food');
       const food = await text(a, '#ckrBody');
-      await snap(a, 'forms.ck.review.food', { all: true, name: 'Coach: the Food area of a check-in, with a long answer', area: 'Forms' });
+      await snap(a, 'forms.ck.review.food', {
+        all: true,
+        name: 'Coach: the Food area of a check-in, with a long answer',
+        area: 'Forms',
+      });
       assert.match(food, /How did your eating go this week\?/);
       assert.ok(food.includes('five good days out of seven'), 'the long answer is there to its end');
-      await a.fill('#ckrPart', 'Five days out of seven is a good week. For the wedding weekends, eat as normal until the meal and do not try to make it up after.');
+      await a.fill(
+        '#ckrPart',
+        'Five days out of seven is a good week. For the wedding weekends, eat as normal until the meal and do not try to make it up after.',
+      );
       await railGo(a, 'Training');
       assert.match(await text(a, '#ckrBody'), /How many training sessions did you get done\? \| 3/);
       await a.fill('#ckrPart', 'Three from three. Add 2.5 kg to the squat on Wednesday.');
@@ -431,7 +504,11 @@ export default [
       await a.waitForSelector('#ckReply');
       await a.fill('#ckReply', 'A solid week, Bee. Same plan next week, and pack the resistance band for the trip.');
       await settle(a, 300);
-      await snap(a, 'forms.ck.review.reply', { all: true, name: 'Coach: the reply, with a note under each area', area: 'Forms' });
+      await snap(a, 'forms.ck.review.reply', {
+        all: true,
+        name: 'Coach: the reply, with a note under each area',
+        area: 'Forms',
+      });
       const pv = await text(a, '#ckrBody');
       assert.match(pv, /Food[\s\S]*Five days out of seven is a good week/);
       assert.match(pv, /Training[\s\S]*Three from three/);
@@ -448,10 +525,17 @@ export default [
       await ctx.home(b);
       await b.waitForSelector('[data-act="cgCkRead"]', { timeout: 20000 });
       const card = await text(b, '#coBox');
-      await snap(b, 'forms.ck.replied', { all: true, name: 'Today: the reply to the check-in, area by area', area: 'Forms' });
+      await snap(b, 'forms.ck.replied', {
+        all: true,
+        name: 'Today: the reply to the check-in, area by area',
+        area: 'Forms',
+      });
       assert.match(card, /From your coach, Coach Ann \| A reply to your check-in \| A solid week, Bee\./);
       assert.match(card, /Food \| How did your eating go this week\?[\s\S]*Five days out of seven is a good week/);
-      assert.match(card, /Training \| How many training sessions did you get done\? 3 \| Three from three\. Add 2\.5 kg to the squat on Wednesday\./);
+      assert.match(
+        card,
+        /Training \| How many training sessions did you get done\? 3 \| Three from three\. Add 2\.5 kg to the squat on Wednesday\./,
+      );
       assert.doesNotMatch(card, /Food:|Training:/, 'the area names are headings, not left in the words');
       assert.equal(await b.locator('[data-act="cgCheckin"]').count(), 0, 'a reply does not ask for the check-in again');
       // the Coach space: is the reply there to read again?
@@ -487,7 +571,10 @@ export default [
       await snap(b, 'forms.reread.chat', { name: 'The conversation after a check-in reply', area: 'Forms' });
       await closeSheets(b);
       await ctx.home(b);
-      assert.ok(places.length, 'after Got it the reply is nowhere in the client\'s app: not on Today, the Coach space or the conversation');
+      assert.ok(
+        places.length,
+        "after Got it the reply is nowhere in the client's app: not on Today, the Coach space or the conversation",
+      );
     },
   },
 ];

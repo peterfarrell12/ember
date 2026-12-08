@@ -317,8 +317,7 @@ function ckrReplyHtml(c, k) {
                 `<div class="fb-part"><button class="link small" data-act="ckrGo" data-n="${CKR.steps.indexOf(g)}"><b>${esc(g.name)}</b> ${ic('pen')}</button>${g.rows
                   .slice(0, 2)
                   .map(
-                    r =>
-                      `<p class="tiny muted fb-said">${esc(r.q)} <span>${esc(String(r.a || '').slice(0, 140))}</span></p>`,
+                    r => `<p class="tiny muted fb-said">${esc(r.q)} <span>${esc(cutWords(r.a || '', 140))}</span></p>`,
                   )
                   .join('')}<p class="small" style="white-space:pre-wrap">${esc(CKR.parts[g.id])}</p></div>`,
             )

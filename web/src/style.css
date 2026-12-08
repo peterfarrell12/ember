@@ -7691,7 +7691,7 @@ body.has-msgfab main {
     opacity 0.2s;
 }
 .asfab.msg.tuck {
-  transform: translateX(84px);
+  transform: scale(0.6);
   opacity: 0;
   pointer-events: none;
 }

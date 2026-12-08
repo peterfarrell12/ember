@@ -342,7 +342,7 @@ function habitRows(hs, d, k) {
               ? 'Tick it when the day is kept'
               : '',
           h.why,
-          h.auto ? 'Ticks itself' : '',
+          h.auto && !/^Ticks itself/.test(h.why || '') ? 'Ticks itself' : '',
           run > 1 ? runWords(run, wk) : '',
           (h.days || []).length ? daysLabel(h.days) : '',
           h.to ? 'until ' + midDate(h.to) : '',
@@ -470,6 +470,8 @@ A.todoFold = () => {
 const todoMinNow = () => !!P.todoMin && !TODO_OPEN;
 function todoCard() {
   if (!guided() || S.date > today()) return '';
+  // what the coach put on the day ticks itself from what was logged, before the rows are drawn
+  if (calMine().length) calSweep();
   const k = S.date,
     rows = todoRows(k),
     fin = hbFinished(),

@@ -41,9 +41,7 @@ async function addHabit(a, ctx, { n, why, kind, amt, unit, days, x }) {
     await a.fill('#hfAm', String(amt));
     await a.fill('#hfU', unit);
   } else if (unit) await a.fill('#hfNu', unit);
-  if (days)
-    for (let i = 0; i < 7; i++)
-      if (!days.includes(i)) await a.click(`#hfD [data-i="${i}"]`);
+  if (days) for (let i = 0; i < 7; i++) if (!days.includes(i)) await a.click(`#hfD [data-i="${i}"]`);
   if (x) await a.click(`#hfX [data-x="${x}"]`);
   await ctx.settle(a, 200);
   return a.innerText('#hfOft');
@@ -76,14 +74,20 @@ export default [
       await addHabit(a, ctx, { n: N.num, kind: 'num', unit: 'hours' });
       assert.match(await text(a, '#hbBody'), /You see each day's answer, and they are told so/);
       assert.match(await text(a, '#hfPh'), /Hours slept[\s\S]*Your answer goes to your coach/);
-      await snap(a, 'hb.coach.form.num', { name: 'The habit form, a number, with what the client will see', area: 'Habits' });
+      await snap(a, 'hb.coach.form.num', {
+        name: 'The habit form, a number, with what the client will see',
+        area: 'Habits',
+      });
       await a.click('[data-act="hbDone"]');
       await addHabit(a, ctx, { n: N.rate, kind: 'rate' });
       await a.click('[data-act="hbDone"]');
       assert.equal(await a.locator('#hbBody .list .res [data-act="hbEdit"]').count(), 6);
       await snap(a, 'hb.coach.list', { name: 'Six habits ready to send', area: 'Habits' });
       await a.click('[data-act="hbSave"]');
-      await until('six habits on the server', async () => ((await ctx.assign()).habits || { list: [] }).list.length === 6);
+      await until(
+        'six habits on the server',
+        async () => ((await ctx.assign()).habits || { list: [] }).list.length === 6,
+      );
       const set = (await ctx.assign()).habits.list;
       assert.deepEqual(
         set.map(h => h.k || 'tick').sort(),
@@ -121,9 +125,32 @@ export default [
       // a number: the row opens its card, which says where the answer goes before it is given
       await b.click(`#todo [data-act="ldOpen"][data-id="${id.num}"]`);
       await b.waitForSelector('#ld .ld-card #ldN');
-      assert.match(await text(b, '#ld .ld-card'), /From Coach Ann[\s\S]*Hours slept[\s\S]*Your answer goes to Coach Ann\./);
+      assert.match(
+        await text(b, '#ld .ld-card'),
+        /From Coach Ann[\s\S]*Hours slept[\s\S]*Your answer goes to Coach Ann\./,
+      );
       if (process.env.QA_WIDE)
-        console.log('      wide:', await b.evaluate(() => document.documentElement.scrollWidth + ' ' + JSON.stringify([...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().left) + '-' + Math.round(e.getBoundingClientRect().right)).slice(0, 8))));
+        console.log(
+          '      wide:',
+          await b.evaluate(
+            () =>
+              document.documentElement.scrollWidth +
+              ' ' +
+              JSON.stringify(
+                [...document.querySelectorAll('body *')]
+                  .filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+                  .map(
+                    e =>
+                      (e.id || e.className || e.tagName) +
+                      ':' +
+                      Math.round(e.getBoundingClientRect().left) +
+                      '-' +
+                      Math.round(e.getBoundingClientRect().right),
+                  )
+                  .slice(0, 8),
+              ),
+          ),
+        );
       await snap(b, 'hb.ld.num', { all: true, name: 'Log my day: a number the coach asked for', area: 'Habits' });
       await b.fill('#ldN', 'lots');
       await b.click('[data-act="ldNum"]');
@@ -132,7 +159,10 @@ export default [
       await b.click('[data-act="ldNum"]');
       // it moves on to the next card, which here is the rating
       await b.waitForSelector('#ld .ld-rate');
-      assert.match(await text(b, '#ld .ld-card'), /Rate your energy[\s\S]*1 is low[\s\S]*5 is high[\s\S]*Your answer goes to Coach Ann\./);
+      assert.match(
+        await text(b, '#ld .ld-card'),
+        /Rate your energy[\s\S]*1 is low[\s\S]*5 is high[\s\S]*Your answer goes to Coach Ann\./,
+      );
       await snap(b, 'hb.ld.rate', { name: 'Log my day: a rating the coach asked for', area: 'Habits' });
       await b.click('#ld [data-act="ldVal"][data-v="4"]');
       await ctx.settle(b, 400);
@@ -145,7 +175,10 @@ export default [
       await until("the tick, the amount and the answers in the client's diary", async () => {
         const d = await day();
         return (
-          (d.hb || {})[id.tick] === 1 && (d.ha || {})[id.amt] === 2 && (d.hq || {})[id.num] === 7.5 && (d.hq || {})[id.rate] === 4
+          (d.hb || {})[id.tick] === 1 &&
+          (d.ha || {})[id.amt] === 2 &&
+          (d.hq || {})[id.num] === 7.5 &&
+          (d.hq || {})[id.rate] === 4
         );
       });
       await todo(ctx, b);
@@ -194,7 +227,11 @@ export default [
         await ctx.settle(b, 300);
         await ctx.celebrations(b);
       }
-      assert.deepEqual([...new Set(seen)].sort(), Object.values(N).sort(), 'every habit had a card: ' + seen.join(', '));
+      assert.deepEqual(
+        [...new Set(seen)].sort(),
+        Object.values(N).sort(),
+        'every habit had a card: ' + seen.join(', '),
+      );
       await b.waitForSelector('#ldEnd');
       const end = await text(b, '#ldEnd');
       assert.match(end, /Today is logged/);
@@ -239,7 +276,11 @@ export default [
       await b.click('#hbPage [data-act="askCoach"]');
       await b.waitForSelector('#chT');
       assert.equal(await b.locator('#hbPage').count(), 0, 'the habit page stepped aside for the conversation');
-      await snap(b, 'hb.ask', { all: true, name: 'Ask my coach about this habit: the message with it attached', area: 'Habits' });
+      await snap(b, 'hb.ask', {
+        all: true,
+        name: 'Ask my coach about this habit: the message with it attached',
+        area: 'Habits',
+      });
       await ctx.fillSure(b, '#chT', 'Can I do this one in the evening instead?');
       await b.click('[data-act="chatGo"]');
       let row;
@@ -250,15 +291,24 @@ export default [
       });
       ctx.hbMsg = row;
       await ctx.settle(b, 500);
-      assert.match(await text(b, '#chBody'), /On Stretch for five minutes[\s\S]*Can I do this one in the evening instead\?/);
-      await snap(b, 'hb.ask.sent', { name: 'The question in the conversation, with the habit above it', area: 'Habits' });
+      assert.match(
+        await text(b, '#chBody'),
+        /On Stretch for five minutes[\s\S]*Can I do this one in the evening instead\?/,
+      );
+      await snap(b, 'hb.ask.sent', {
+        name: 'The question in the conversation, with the habit above it',
+        area: 'Habits',
+      });
       await ctx.closeSheets(b);
 
       // the coach finds it above the message, and it opens the client's Habits section
       await ctx.openClient(a);
       await ctx.act(a, 'chat', { id: ctx.clientId });
       await a.waitForSelector('#chBody .bub-ref', { timeout: 15000 });
-      assert.match(await text(a, '#chBody'), /On Stretch for five minutes[\s\S]*Can I do this one in the evening instead\?/);
+      assert.match(
+        await text(a, '#chBody'),
+        /On Stretch for five minutes[\s\S]*Can I do this one in the evening instead\?/,
+      );
       await snap(a, 'hb.ask.coach', { name: "The coach's side: the question with the habit above it", area: 'Habits' });
       await a.click('#chBody .bub-ref.go');
       await a.waitForSelector('#cvHab', { timeout: 10000 });
@@ -299,18 +349,29 @@ export default [
       ).catch(async e => {
         // a reload sends it if the timer did not
         await ctx.home(b);
-        await until("the week's marks and answers on the server, after a reload", async () => {
-          const per = await perOf(ctx);
-          const num = per.find(x => x.id === id.num);
-          return !!(num && num.vs && num.vs[WD] === 7.5);
-        }, 30000);
+        await until(
+          "the week's marks and answers on the server, after a reload",
+          async () => {
+            const per = await perOf(ctx);
+            const num = per.find(x => x.id === id.num);
+            return !!(num && num.vs && num.vs[WD] === 7.5);
+          },
+          30000,
+        );
         console.log('      note: the weekly summary only went after a reload (' + e.message + ')');
       });
       const per = await perOf(ctx);
-      assert.deepEqual(per.map(x => x.id).sort(), Object.values(id).sort(), "only the coach's six habits are in the summary");
+      assert.deepEqual(
+        per.map(x => x.id).sort(),
+        Object.values(id).sort(),
+        "only the coach's six habits are in the summary",
+      );
       assert.equal(per.find(x => x.id === id.rate).vs[WD], 4);
       assert.equal(per.find(x => x.id === id.amt).vs, undefined, 'an amount reached is not sent');
-      assert.equal(per.find(x => x.id === id.amt).ds[WD], '-' === per.find(x => x.id === id.amt).ds[WD] ? '-' : per.find(x => x.id === id.amt).ds[WD]);
+      assert.equal(
+        per.find(x => x.id === id.amt).ds[WD],
+        '-' === per.find(x => x.id === id.amt).ds[WD] ? '-' : per.find(x => x.id === id.amt).ds[WD],
+      );
       const sent = JSON.stringify([await ctx.shared(), await weeksOf(ctx)]);
       assert.ok(!sent.includes(OWN), "the client's own habit is in nothing the coach is sent");
       assert.ok(!sent.includes('Knee was sore'), "the client's note is in nothing the coach is sent");
@@ -321,14 +382,25 @@ export default [
       await a.waitForSelector('#cvHabGrid .cv-hab');
       const sec = await text(a, '#ccBody');
       assert.equal(await a.locator('#cvHabGrid .cv-hab').count(), 6);
-      assert.ok(!sec.includes(OWN) && !sec.includes('Knee was sore'), "nothing of the client's own on the coach's screen");
+      assert.ok(
+        !sec.includes(OWN) && !sec.includes('Knee was sore'),
+        "nothing of the client's own on the coach's screen",
+      );
       assert.match(sec, /their own habits, notes and amounts stay with them/);
       const row = n => a.locator('#cvHabGrid .cv-hab', { hasText: n });
-      assert.equal(await row(N.tick).locator('.hbw-c').nth(WD).getAttribute('data-m'), '1', 'today is marked done for the tick');
+      assert.equal(
+        await row(N.tick).locator('.hbw-c').nth(WD).getAttribute('data-m'),
+        '1',
+        'today is marked done for the tick',
+      );
       assert.match(await row(N.num).innerText(), /7\.5/);
       assert.match(await row(N.rate).innerText(), /avg 4/);
       assert.doesNotMatch(await row(N.amt).innerText(), /3 of 8|glasses today/);
-      await snap(a, 'hb.coach.week', { all: true, name: "The coach's view of the client's habits this week", area: 'Habits' });
+      await snap(a, 'hb.coach.week', {
+        all: true,
+        name: "The coach's view of the client's habits this week",
+        area: 'Habits',
+      });
       // one habit, six weeks day by day
       await row(N.num).locator('[data-act="hbOne"]').click();
       await a.waitForSelector('#hbOne');
@@ -350,12 +422,18 @@ export default [
       assert.match(await a.locator('#hbBody .list .res', { hasText: N.avoid }).innerText(), /on hold[\s\S]*Resume/);
       await snap(a, 'hb.coach.hold', { name: 'A habit put on hold, in the list', area: 'Habits' });
       await a.click('[data-act="hbSave"]');
-      await until('the hold on the server', async () => !!(await ctx.assign()).habits.list.find(h => h.n === N.avoid).off);
+      await until(
+        'the hold on the server',
+        async () => !!(await ctx.assign()).habits.list.find(h => h.n === N.avoid).off,
+      );
       await a.waitForSelector('#cvHabGrid .cv-hab');
       assert.match(await row(N.avoid).innerText(), /on hold/i);
 
       await todo(ctx, b);
-      await b.locator('#todo details.todo-done').evaluate(d => (d.open = true)).catch(() => {});
+      await b
+        .locator('#todo details.todo-done')
+        .evaluate(d => (d.open = true))
+        .catch(() => {});
       const t = await text(b, '#todo');
       assert.ok(!t.includes(N.avoid), 'a habit on hold is not on To do today: ' + t.slice(0, 500));
       assert.ok(t.includes(N.tick));
@@ -380,7 +458,10 @@ export default [
       await a.click('#cvHab [data-act="coHabits"]');
       await a.locator('#hbBody .list .res', { hasText: N.avoid }).locator('[data-act="hbHold"]').click();
       await a.click('[data-act="hbSave"]');
-      await until('the hold lifted on the server', async () => !(await ctx.assign()).habits.list.find(h => h.n === N.avoid).off);
+      await until(
+        'the hold lifted on the server',
+        async () => !(await ctx.assign()).habits.list.find(h => h.n === N.avoid).off,
+      );
       await ctx.closeSheets(a);
       await ctx.L.coachView(a);
       await ctx.act(a, 'tab', { tab: 'clients' });

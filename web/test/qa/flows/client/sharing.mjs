@@ -9,7 +9,8 @@ const dayKey = back => {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 };
 const linkNow = async ctx => (await ctx.admin.from('coach_links').select('*').eq('id', ctx.link.id)).data[0];
-const CY_IDS = '#cyAbout, #cvCycle, #cySample, #cvCyNext, #cvCyNoEst, #cvCySym, #cvCyNote, #cyWtNote, #cyCk, #cyStall, .cy-pill, .cy-line';
+const CY_IDS =
+  '#cyAbout, #cvCycle, #cySample, #cvCyNext, #cvCyNoEst, #cvCySym, #cvCyNote, #cyWtNote, #cyCk, #cyStall, .cy-pill, .cy-line';
 const CY_WORDS = /\bcycle\b|menstru|\bperiod (day|start|expected|due)|their period|her period|\bflow\b/i;
 
 /* every section of the client's page, as the coach has it: the cards in each (their ids or headings), anything
@@ -26,8 +27,12 @@ async function coachSections(ctx, a) {
       ([ids]) => {
         const b = document.querySelector('#ccBody');
         return {
-          cards: [...b.querySelectorAll('section.card, .banner')].map(s => s.id || (s.querySelector('h2') || {}).textContent || s.className),
-          cy: b.querySelectorAll(ids).length + document.querySelectorAll('.sheet ' + ids.split(', ').join(', .sheet ')).length,
+          cards: [...b.querySelectorAll('section.card, .banner')].map(
+            s => s.id || (s.querySelector('h2') || {}).textContent || s.className,
+          ),
+          cy:
+            b.querySelectorAll(ids).length +
+            document.querySelectorAll('.sheet ' + ids.split(', ').join(', .sheet ')).length,
           text: (document.querySelector('.scrim:last-of-type .sheet') || b).innerText.replace(/\s+/g, ' '),
         };
       },
@@ -40,7 +45,10 @@ const nothingOfACycle = (assert, secs, when) => {
   for (const [t, s] of Object.entries(secs)) {
     assert.equal(s.cy, 0, `${when}: the coach's "${t}" section draws something of a cycle`);
     const m = s.text.match(CY_WORDS);
-    assert.ok(!m, `${when}: the coach's "${t}" section says "${m && s.text.slice(Math.max(0, m.index - 60), m.index + 60)}"`);
+    assert.ok(
+      !m,
+      `${when}: the coach's "${t}" section says "${m && s.text.slice(Math.max(0, m.index - 60), m.index + 60)}"`,
+    );
   }
 };
 const shape = secs => Object.fromEntries(Object.entries(secs).map(([t, s]) => [t, s.cards]));
@@ -74,11 +82,18 @@ export default [
       await b.click('#stCycle [role="switch"]');
       await b.waitForSelector('#cySetup #cyConsent');
       const consent = await text(b, '.sheet >> nth=-1');
-      assert.match(consent, /When did your last period start\?[\s\S]*How long is your cycle, usually\?[\s\S]*Which fits you best\?/);
+      assert.match(
+        consent,
+        /When did your last period start\?[\s\S]*How long is your cycle, usually\?[\s\S]*Which fits you best\?/,
+      );
       assert.match(consent, /Predictions are only made for regular cycles/);
       assert.match(consent, /Privacy notice[\s\S]*Switch on cycle tracking[\s\S]*Not now/);
       assert.equal(await b.inputValue('#cyS'), '', 'nothing is filled in for her');
-      await snap(b, 'sh.cy.consent', { all: true, name: 'Cycle tracking: the three questions and the consent', area: 'Sharing' });
+      await snap(b, 'sh.cy.consent', {
+        all: true,
+        name: 'Cycle tracking: the three questions and the consent',
+        area: 'Sharing',
+      });
       await b.fill('#cyS', start);
       await b.click('#cyGo');
       await b.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
@@ -112,14 +127,29 @@ export default [
       // sharing is a choice of its own, on its own screen, with its own consent
       await yourCoach(ctx, b);
       assert.match(await text(b, '#cyShareRow'), /Cycle \| Not shared\. Separate from the rest: tap to choose/);
-      await snap(b, 'sh.coach.sheet', { all: true, name: 'Your coach: what you share, with the cycle on a row of its own', area: 'Sharing' });
+      await snap(b, 'sh.coach.sheet', {
+        all: true,
+        name: 'Your coach: what you share, with the cycle on a row of its own',
+        area: 'Sharing',
+      });
       await b.click('#cyShareRow');
       await b.waitForSelector('#cyShareConsent');
-      assert.match(await text(b, '#cyShare'), /Not shared[\s\S]*Where you are and period days[\s\S]*Also flow and symptoms[\s\S]*Your notes are never sent/);
-      assert.equal(await b.getAttribute('[data-act="cyShareLv"][data-v="0"]', 'aria-checked'), 'true', 'nothing is chosen for her');
+      assert.match(
+        await text(b, '#cyShare'),
+        /Not shared[\s\S]*Where you are and period days[\s\S]*Also flow and symptoms[\s\S]*Your notes are never sent/,
+      );
+      assert.equal(
+        await b.getAttribute('[data-act="cyShareLv"][data-v="0"]', 'aria-checked'),
+        'true',
+        'nothing is chosen for her',
+      );
       await b.click('[data-act="cyShareLv"][data-v="1"]');
       assert.equal(await b.innerText('#cyShareGo'), 'Agree and share');
-      await snap(b, 'sh.cy.share', { all: true, name: 'Share your cycle with your coach: the levels and the consent', area: 'Sharing' });
+      await snap(b, 'sh.cy.share', {
+        all: true,
+        name: 'Share your cycle with your coach: the levels and the consent',
+        area: 'Sharing',
+      });
       await b.click('#cyShareGo');
       await b.waitForSelector('.toast:has-text("where you are in your cycle and your period days")');
       await until('level 1 in the copy the coach has', async () => {
@@ -127,7 +157,11 @@ export default [
         return (await linkNow(ctx)).share.cycle === 1 && c.cy && c.cy.lv === 1 && c.cy.ps.some(p => p.s === dayKey(0));
       });
       let copy = await ctx.shared();
-      assert.deepEqual(Object.keys(copy.cy).sort(), ['est', 'len', 'lv', 'ps'], 'period days and nothing else: ' + JSON.stringify(copy.cy));
+      assert.deepEqual(
+        Object.keys(copy.cy).sort(),
+        ['est', 'len', 'lv', 'ps'],
+        'period days and nothing else: ' + JSON.stringify(copy.cy),
+      );
       assert.ok(!JSON.stringify(copy).includes('Cramps woke me'), 'her note is never in the copy');
       await ctx.closeSheets(b);
 
@@ -144,7 +178,7 @@ export default [
       assert.doesNotMatch(card1, /Cramps/i);
       assert.equal(await a.locator('#cvCySym').count(), 0, 'no symptoms at level 1');
       await a.locator('#cvCycle').scrollIntoViewIfNeeded();
-      await snap(a, 'sh.cy.coach.l1', { all: true, name: "Wellness: her cycle at level 1", area: 'Sharing' });
+      await snap(a, 'sh.cy.coach.l1', { all: true, name: 'Wellness: her cycle at level 1', area: 'Sharing' });
 
       // level 2: flow and symptoms too, never the note
       await yourCoach(ctx, b);
@@ -170,7 +204,9 @@ export default [
       // what she is told the coach sees
       await yourCoach(ctx, b);
       await b.click('.sheet [data-act="cgSees"]');
-      await b.waitForFunction(() => /What your coach sees/.test([...document.querySelectorAll('.sheet')].pop().innerText));
+      await b.waitForFunction(() =>
+        /What your coach sees/.test([...document.querySelectorAll('.sheet')].pop().innerText),
+      );
       assert.match(await text(b, '.sheet >> nth=-1'), /Cycle/);
       await snap(b, 'sh.sees.cy', { name: 'What your coach sees, with the cycle shared', area: 'Sharing' });
       await ctx.closeSheets(b);
@@ -188,8 +224,10 @@ export default [
       await ctx.closeSheets(b);
       // (her app sends the weekly summaries again when it next opens: see sh.weeks for what happens to them)
       await ctx.home(b);
-      await until('the weekly summaries back on the server', async () =>
-        ((await ctx.admin.from('coach_weeks').select('week').eq('link_id', ctx.link.id)).data || []).length > 0,
+      await until(
+        'the weekly summaries back on the server',
+        async () =>
+          ((await ctx.admin.from('coach_weeks').select('week').eq('link_id', ctx.link.id)).data || []).length > 0,
       );
       const after = await coachSections(ctx, a);
       nothingOfACycle(assert, after, 'after she stops sharing');
@@ -202,7 +240,10 @@ export default [
           );
       await a.click('[data-act="ccTab"][data-t="well"]');
       await ctx.settle(a, 500);
-      await snap(a, 'sh.cy.coach.none', { name: 'Wellness once the cycle is not shared: nothing of it', area: 'Sharing' });
+      await snap(a, 'sh.cy.coach.none', {
+        name: 'Wellness once the cycle is not shared: nothing of it',
+        area: 'Sharing',
+      });
       await ctx.closeSheets(a);
       await ctx.L.coachView(a);
       await ctx.act(a, 'tab', { tab: 'clients' });
@@ -215,14 +256,18 @@ export default [
     run: async ctx => {
       const { b, assert, until } = ctx;
       const weeks = async () =>
-        ((await ctx.admin.from('coach_weeks').select('week').eq('link_id', ctx.link.id).order('week')).data || []).map(w => w.week);
+        ((await ctx.admin.from('coach_weeks').select('week').eq('link_id', ctx.link.id).order('week')).data || []).map(
+          w => w.week,
+        );
       // a finished week from a month ago, as her app would have written it then
       const old = (() => {
         const d = new Date();
         d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 28);
         return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
       })();
-      const put = await ctx.admin.from('coach_weeks').upsert({ link_id: ctx.link.id, week: old, data: { days: 6, kcal: 1810, prot: 118, sess: 3, plan: 3 } });
+      const put = await ctx.admin
+        .from('coach_weeks')
+        .upsert({ link_id: ctx.link.id, week: old, data: { days: 6, kcal: 1810, prot: 118, sess: 3, plan: 3 } });
       assert.ok(!put.error, 'the old week could be written: ' + JSON.stringify(put.error));
       await ctx.home(b);
       const had = await weeks();
@@ -236,7 +281,12 @@ export default [
         await until('the cycle shared', async () => (await linkNow(ctx)).share.cycle === 1);
         await ctx.settle(b, 6000);
         const soon = await weeks();
-        console.log('      weeks the coach had:', had.join(', '), '| a few seconds after she shared her cycle:', soon.join(', ') || 'none');
+        console.log(
+          '      weeks the coach had:',
+          had.join(', '),
+          '| a few seconds after she shared her cycle:',
+          soon.join(', ') || 'none',
+        );
         await ctx.closeSheets(b);
         await ctx.home(b); // her app opening again sends this week and last
         await ctx.settle(b, 3000);
@@ -255,7 +305,10 @@ export default [
         await ctx.admin.from('coach_weeks').delete().eq('link_id', ctx.link.id).eq('week', old);
         await ctx.home(b);
       }
-      assert.ok(now.includes(old), `the coach's week of ${old} was deleted when she shared her cycle, and her app only sends this week and last again (now: ${now.join(', ') || 'none'})`);
+      assert.ok(
+        now.includes(old),
+        `the coach's week of ${old} was deleted when she shared her cycle, and her app only sends this week and last again (now: ${now.join(', ') || 'none'})`,
+      );
     },
   },
   {
@@ -265,10 +318,17 @@ export default [
       const { a, b, assert, snap, until, text } = ctx;
       await ctx.home(b);
       await yourCoach(ctx, b);
-      const areas = await b.$$eval('.sheet [data-act="cgShare"]', els => els.map(e => [e.dataset.area, e.getAttribute('aria-pressed')]));
-      assert.ok(areas.length >= 4 && areas.every(x => x[1] === 'true'), 'every area is shared to begin with: ' + JSON.stringify(areas));
+      const areas = await b.$$eval('.sheet [data-act="cgShare"]', els =>
+        els.map(e => [e.dataset.area, e.getAttribute('aria-pressed')]),
+      );
+      assert.ok(
+        areas.length >= 4 && areas.every(x => x[1] === 'true'),
+        'every area is shared to begin with: ' + JSON.stringify(areas),
+      );
       await b.click('.sheet [data-act="cgSees"]');
-      await b.waitForFunction(() => /What your coach sees/.test([...document.querySelectorAll('.sheet')].pop().innerText));
+      await b.waitForFunction(() =>
+        /What your coach sees/.test([...document.querySelectorAll('.sheet')].pop().innerText),
+      );
       const sees = await text(b, '.sheet >> nth=-1');
       assert.match(sees, /Each week[\s\S]*Progress photos/);
       assert.doesNotMatch(sees, /Not shared:/);
@@ -278,26 +338,49 @@ export default [
 
       // Weight off
       await b.click('.sheet [data-act="cgShare"][data-area="weight"]');
-      await until('weight no longer shared, on the link and in the copy', async () => {
-        const c = await ctx.shared();
-        return (await linkNow(ctx)).share.weight === false && c.view && c.view.profile && c.view.profile.kg === undefined && !(c.share || {}).weight;
-      }, 30000);
+      await until(
+        'weight no longer shared, on the link and in the copy',
+        async () => {
+          const c = await ctx.shared();
+          return (
+            (await linkNow(ctx)).share.weight === false &&
+            c.view &&
+            c.view.profile &&
+            c.view.profile.kg === undefined &&
+            !(c.share || {}).weight
+          );
+        },
+        30000,
+      );
       const copy = await ctx.shared();
-      assert.ok(!/"(kg|w|wt)":\s*64\b/.test(JSON.stringify(copy.view.profile)), 'her weight is not in the profile the coach has: ' + JSON.stringify(copy.view.profile).slice(0, 300));
+      assert.ok(
+        !/"(kg|w|wt)":\s*64\b/.test(JSON.stringify(copy.view.profile)),
+        'her weight is not in the profile the coach has: ' + JSON.stringify(copy.view.profile).slice(0, 300),
+      );
       await snap(b, 'sh.weight.off', { name: 'Your coach, with Weight switched off', area: 'Sharing' });
       await b.click('.sheet [data-act="cgSees"]');
-      await b.waitForFunction(() => /What your coach sees/.test([...document.querySelectorAll('.sheet')].pop().innerText));
+      await b.waitForFunction(() =>
+        /What your coach sees/.test([...document.querySelectorAll('.sheet')].pop().innerText),
+      );
       assert.match(await text(b, '.sheet >> nth=-1'), /Not shared: weight\./);
       await ctx.closeSheets(b);
       await ctx.openClient(a, 'prog');
       await a.waitForSelector('#cvWeight');
       assert.match(await text(a, '#cvWeight'), /Weight is not shared with you\./);
-      await snap(a, 'sh.weight.coach', { all: true, name: "The coach's Progress with Weight not shared", area: 'Sharing' });
+      await snap(a, 'sh.weight.coach', {
+        all: true,
+        name: "The coach's Progress with Weight not shared",
+        area: 'Sharing',
+      });
       for (const t of await a.$$eval('[data-act="ccTab"]', els => [...new Set(els.map(e => e.dataset.t))])) {
         await a.click(`[data-act="ccTab"][data-t="${t}"]`);
         await ctx.settle(a, 400);
         const tx = await text(a, '#ccBody');
-        assert.doesNotMatch(tx, /\b64(\.0)?\s?kg\b/, `the coach's "${t}" section shows no weight while it is not shared`);
+        assert.doesNotMatch(
+          tx,
+          /\b64(\.0)?\s?kg\b/,
+          `the coach's "${t}" section shows no weight while it is not shared`,
+        );
       }
       await a.click('[data-act="ccTab"][data-t="over"]').catch(() => {});
       await ctx.settle(a, 400);
@@ -306,7 +389,11 @@ export default [
       // and back on
       await yourCoach(ctx, b);
       await b.click('.sheet [data-act="cgShare"][data-area="weight"]');
-      await until('weight shared again', async () => (await linkNow(ctx)).share.weight === true && !!((await ctx.shared()).share || {}).weight, 30000);
+      await until(
+        'weight shared again',
+        async () => (await linkNow(ctx)).share.weight === true && !!((await ctx.shared()).share || {}).weight,
+        30000,
+      );
 
       // pause: the coach sees nothing
       await b.click('.sheet [data-act="cgPause"]');
@@ -322,32 +409,50 @@ export default [
       await snap(b, 'sh.pause.space', { all: true, name: 'The Coach space while sharing is paused', area: 'Sharing' });
       await ctx.closeSheets(b);
       await yourCoach(ctx, b);
-      assert.match(await text(b, '.sheet >> nth=-1'), /Coach Ann \| Paused \| Sharing is paused\. Your coach sees nothing until you resume\. \| Resume sharing/);
+      assert.match(
+        await text(b, '.sheet >> nth=-1'),
+        /Coach Ann \| Paused \| Sharing is paused\. Your coach sees nothing until you resume\. \| Resume sharing/,
+      );
       await snap(b, 'sh.pause.sheet', { name: 'Your coach, paused', area: 'Sharing' });
       await ctx.openClient(a);
       const paused = await text(a, '#ccBody');
       assert.match(paused, /Bee has paused sharing\. You will see their figures again when they resume\./);
       assert.doesNotMatch(paused, /kcal a day|days logged|\b64(\.0)?\s?kg\b|Chicken wrap/);
-      await snap(a, 'sh.pause.coach', { all: true, name: "The coach's page of a client who paused sharing", area: 'Sharing' });
+      await snap(a, 'sh.pause.coach', {
+        all: true,
+        name: "The coach's page of a client who paused sharing",
+        area: 'Sharing',
+      });
       for (const t of await a.$$eval('[data-act="ccTab"]', els => [...new Set(els.map(e => e.dataset.t))])) {
         await a.click(`[data-act="ccTab"][data-t="${t}"]`);
         await ctx.settle(a, 400);
         const tx = await text(a, '#ccBody');
-        assert.doesNotMatch(tx, /\b64(\.0)?\s?kg\b|Chicken wrap|Cramps/, `paused: the coach's "${t}" section shows nothing of hers`);
+        assert.doesNotMatch(
+          tx,
+          /\b64(\.0)?\s?kg\b|Chicken wrap|Cramps/,
+          `paused: the coach's "${t}" section shows nothing of hers`,
+        );
         ctx.pausedTabs = { ...(ctx.pausedTabs || {}), [t]: tx.slice(0, 160) };
       }
       await ctx.closeSheets(a);
       // resume
       await b.click('.sheet [data-act="cgResume"]');
       await b.waitForSelector('.toast:has-text("Sharing again.")');
-      await until('sharing again, with the copy back', async () => (await linkNow(ctx)).status === 'active' && !!Object.keys(await ctx.shared()).length, 30000);
+      await until(
+        'sharing again, with the copy back',
+        async () => (await linkNow(ctx)).status === 'active' && !!Object.keys(await ctx.shared()).length,
+        30000,
+      );
 
       // where ending is offered: the wording, and Cancel
       await yourCoach(ctx, b);
       await b.click('.sheet [data-act="cgEnd"]');
       await b.waitForSelector('[data-act="cgEndGo"]');
       const end = await text(b, '.sheet >> nth=-1');
-      assert.match(end, /Stop working with this coach\?[\s\S]*Coach Ann will stop seeing anything of yours at once, and can no longer set your programme or targets\. What they have already set stays in your app\.[\s\S]*Cancel[\s\S]*Stop/);
+      assert.match(
+        end,
+        /Stop working with this coach\?[\s\S]*Coach Ann will stop seeing anything of yours at once, and can no longer set your programme or targets\. What they have already set stays in your app\.[\s\S]*Cancel[\s\S]*Stop/,
+      );
       await snap(b, 'sh.end', { all: true, name: 'Stop working with this coach? (not confirmed)', area: 'Sharing' });
       await b.click('.sheet >> nth=-1 >> [data-act="close"]:has-text("Cancel")');
       await ctx.settle(b, 300);
@@ -356,7 +461,10 @@ export default [
 
       // tidy: every area shared, the coach sees her again
       const l = await linkNow(ctx);
-      assert.ok(Object.entries(l.share).every(([, v]) => v === true), 'every area shared again: ' + JSON.stringify(l.share));
+      assert.ok(
+        Object.entries(l.share).every(([, v]) => v === true),
+        'every area shared again: ' + JSON.stringify(l.share),
+      );
       await ctx.openClient(a);
       assert.doesNotMatch(await text(a, '#ccBody'), /has paused sharing/);
       await ctx.closeSheets(a);

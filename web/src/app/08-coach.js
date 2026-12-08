@@ -792,7 +792,10 @@ function rehabForClient(plan) {
   return {
     n: plan.n,
     intro: plan.intro || '',
-    ...(plan.flags ? { flags: plan.flags } : {}),
+    // Ember's own plans carry Ember's warning signs and its rule for moving on a phase; a coach's own carry what
+    // the coach wrote (or what the plan it was copied from had)
+    ...(plan.flags ? { flags: plan.flags } : plan.custom ? {} : { flags: FLAGS }),
+    ...(plan.custom ? {} : { gate: 1 }),
     phases: p.days.map((d, i) => ({ n: d.n, goal: plan.phases[i].goal || '', items: d.items })),
   };
 }
@@ -1226,7 +1229,7 @@ function applyAssign(a, offer) {
       seen.prog = a.prog.v;
       ch = true;
     }
-    if (fresh('rehab') && a.rehab.plan) {
+    if (!offer && fresh('rehab') && a.rehab.plan) {
       TR.rplans.coach = { ...a.rehab.plan, id: 'coach', custom: true };
       TR.rehab = { id: 'coach', phase: 0, started: today() };
       addTask('rehab');
@@ -1266,6 +1269,9 @@ function applyAssign(a, offer) {
       }
     }
     if (ch) {
+      // a habit that ticks itself may already be done today (a weigh-in this morning): count it now, not at the
+      // next thing logged
+      if (offer && S.ready && S.date === today()) checkHabits(day());
       saveProfile();
       render();
       toast('Your coach updated your plan');

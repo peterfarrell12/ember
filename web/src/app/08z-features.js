@@ -406,6 +406,7 @@ const FEATURE_ACTIONS = {
     'cgCheckin',
     'cgCheckinSend',
     'cgCkRead',
+    'myReplies',
     'cgAskDone',
     'cgAskPhotos',
     'cgAutoMute',
