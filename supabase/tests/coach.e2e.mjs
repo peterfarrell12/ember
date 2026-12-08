@@ -1815,7 +1815,7 @@ try {
       await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody .ctabs");
-      assert.match(await text(a, "#ccBody .ctabs"), /Overview \| Nutrition \| Training \| Wellness \| Calendar \| Check-ins \| Progress \| Habits \| Files \| Notes/);
+      assert.match(await text(a, "#ccBody .ctabs"), /Overview \| Nutrition \| Training \| Wellness \| Calendar \| Roadmap \| Check-ins \| Progress \| Habits \| Files \| Notes/);
       assert.match(await text(a, "#ccBody"), /Shares food, training and weight\. Not shared: recovery\.[\s\S]*Ask to see more/);
       // the diary, with the badge that says where each figure came from
       await a.click('[data-act="ccTab"][data-t="food"]');
