@@ -430,7 +430,14 @@ function habitRows(hs, d, k) {
               : '',
           h.why,
           // a linked to-do says where its figure came from; one with no figure to show says it ticks itself
-          h.auto && guided() ? hbLinkNote(h, d) || (pr ? '' : 'Ticks itself') : h.auto ? 'Ticks itself' : '',
+          // (once: a coach's weigh-in or photo habit already says so in its reason)
+          /^Ticks itself/.test(h.why || '')
+            ? ''
+            : h.auto && guided()
+              ? hbLinkNote(h, d) || (pr ? '' : 'Ticks itself')
+              : h.auto
+                ? 'Ticks itself'
+                : '',
           run > 1 ? runWords(run, wk) : '',
           (h.days || []).length ? daysLabel(h.days) : '',
           h.to ? 'until ' + midDate(h.to) : '',
@@ -562,6 +569,8 @@ A.todoFold = () => {
 const todoMinNow = () => !!P.todoMin && !TODO_OPEN;
 function todoCard() {
   if (!guided() || S.date > today()) return '';
+  // what the coach put on the day ticks itself from what was logged, before the rows are drawn
+  if (calMine().length) calSweep();
   const k = S.date,
     rows = todoRows(k),
     fin = hbFinished(),

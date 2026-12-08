@@ -1110,7 +1110,7 @@ A.rehabView = ({ id }) => {
   const r = rehabPlan(id);
   if (!r) return;
   openSheet(
-    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? (r.flags ? `<div class="banner">${ic('pulse')}<span>${esc(r.flags)}</span></div>` : '') : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? (id === 'coach' ? `<p class="small muted" id="rhGuide">${REHAB_COACH}</p>` : '') : `<p class="small muted">${GATE}</p>`}</div>
+    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? (r.flags ? `<div class="banner">${ic('pulse')}<span>${esc(r.flags)}</span></div>` : '') : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? (id === 'coach' ? `${r.gate ? `<p class="small muted">${GATE}</p>` : ''}<p class="small muted" id="rhGuide">${REHAB_COACH}</p>` : '') : `<p class="small muted">${GATE}</p>`}</div>
     <div class="sheet-f">${r.custom ? `<button class="btn ghost" style="width:auto" data-act="rehabDel" data-id="${id}" aria-label="Delete plan">${ic('trash')}</button>` : ''}${isCoach() ? coachBtn('rehab', id) : `<button class="btn ember" data-act="rehabStart" data-id="${id}">Start this plan</button>`}</div>`,
     true,
   );

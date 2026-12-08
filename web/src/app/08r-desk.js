@@ -279,13 +279,13 @@ function coQueue() {
       });
     // an offer they turned down
     for (const [k, r] of Object.entries(c.resp || {}))
-      if ((k === 'prog' || k === 't') && r && r.yes === false && r.d >= addDays(today(), -7))
+      if ((k === 'prog' || k === 't' || k === 'rehab') && r && r.yes === false && r.d >= addDays(today(), -7))
         add({
           id: 'no:' + c.id + ':' + k + ':' + r.v,
           pri: 35,
           c,
           tone: 'gold',
-          what: 'Declined the ' + (k === 'prog' ? 'programme' : 'targets') + ' you sent',
+          what: 'Declined the ' + (k === 'prog' ? 'programme' : k === 'rehab' ? 'rehab plan' : 'targets') + ' you sent',
           why: niceDate(r.d),
           go: 'Message',
           act: `data-act="chat" data-id="${c.id}"`,

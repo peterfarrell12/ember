@@ -3,7 +3,8 @@ name: QA
 # checks (web/test/qa) and keeps every picture and report.html as the "qa-report" download. The agent then
 # reviews the pictures; see .claude/agents/qa.md. The "accounts" job is the two-account pass: a throwaway coach
 # and client on a local Supabase (web/test/qa/accounts.mjs), kept as "qa-accounts"; it also runs on a pull request
-# that changes the QA agent itself.
+# that changes the QA agent itself. The "client" job is the same idea from the other side: everything a coach
+# sends, done by a client on a phone, both ends checked (web/test/qa/client.mjs), kept as "qa-client".
 on:
   pull_request:
     paths: ['web/test/qa/**', '.github/workflows/qa.yml']
@@ -78,5 +79,38 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: qa-accounts
+          path: web/qa-out/
+          retention-days: 14
+  client:
+    if: github.event_name == 'pull_request' || inputs.accounts
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start a local Supabase with the migrations applied
+        working-directory: supabase
+        run: |
+          npm ci
+          npm run start
+      - name: Install
+        working-directory: web
+        run: |
+          npm ci
+          npm install --no-save playwright
+      - name: A coach's client, both ends (throwaway coach and client, deleted at the end)
+        working-directory: web
+        run: npm run qa:client -- --out qa-out
+      - name: Report
+        if: always()
+        working-directory: web
+        run: node test/qa/report.mjs --out qa-out
+      - name: Keep the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-client
           path: web/qa-out/
           retention-days: 14

@@ -7305,7 +7305,8 @@ i.ag-k.m3 {
     grid-column: 2;
     grid-row: 2;
     display: block;
-    padding: 24px 32px 56px;
+    /* room at the foot for the microphone, so the last row's buttons can be scrolled clear of it */
+    padding: 24px 32px 104px;
   }
   body.mew .mw {
     max-width: 1080px;
@@ -7702,7 +7703,7 @@ body.has-msgfab main {
     opacity 0.2s;
 }
 .asfab.msg.tuck {
-  transform: translateX(84px);
+  transform: scale(0.6);
   opacity: 0;
   pointer-events: none;
 }

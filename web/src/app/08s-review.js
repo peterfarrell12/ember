@@ -338,6 +338,11 @@ function fbHtml(text) {
 const REC_LINE = /\n*Recording: (https?:\/\/\S+)\s*$/;
 /* the reply card's body: the words, then the recording as a button if there is one. A reply written in parts
    (ckJoinReply) shows each part under what the client said in that area, so they see what the coach picked up. */
+/* a long answer cut at a word, with the mark that says it was cut */
+const cutWords = (t, n) => {
+  const s = String(t == null ? '' : t);
+  return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
+};
 function fbCard(text, answers) {
   const m = REC_LINE.exec(String(text || '')),
     words = m ? text.slice(0, m.index) : text,
@@ -349,9 +354,7 @@ function fbCard(text, answers) {
             g =>
               `<div class="fb-part"><b class="tiny muted">${esc(g.name)}</b>${g.answers
                 .slice(0, 2)
-                .map(
-                  a => `<p class="tiny muted fb-said">${esc(a.q)} <span>${esc(String(a.a).slice(0, 140))}</span></p>`,
-                )
+                .map(a => `<p class="tiny muted fb-said">${esc(a.q)} <span>${esc(cutWords(a.a, 140))}</span></p>`)
                 .join('')}<p class="small" style="white-space:pre-wrap">${fbHtml(sp.parts[g.id])}</p></div>`,
           )
           .join('')}`

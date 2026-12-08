@@ -1266,7 +1266,7 @@ try {
     },
   );
   await check(
-    "a consultation form and a check-in are kept apart; weekly summaries reach the coach and go when sharing changes",
+    "a consultation form and a check-in are kept apart; weekly summaries reach the coach, stay when more is shared and go when less is",
     async () => {
       await cb.checkinSend(
         "1970-01-01",
@@ -1300,12 +1300,21 @@ try {
       assert.deepEqual(await coachingApi(c.client, c.id).weeks(linkId), []);
       assert.deepEqual(await coachingApi(c.client, c.id).inbox(), []);
       await admin.auth.admin.deleteUser(c.id);
+      // sharing more keeps the coach's weeks: the client's app only ever writes this week and last again
       await cb.setShare(linkId, { food: true, training: true });
+      assert.equal(
+        (await ca.weeks(linkId)).length,
+        2,
+        "sharing one more area leaves the summaries as they were",
+      );
+      // sharing less takes them away: they hold figures no longer shared
+      await cb.setShare(linkId, { training: true });
       assert.deepEqual(
         await ca.weeks(linkId),
         [],
-        "changing what is shared removes the summaries",
+        "sharing less removes the summaries",
       );
+      await cb.setShare(linkId, { food: true, training: true });
       await cb.weekPut("2026-11-23", { kcal: 2060 });
     },
   );
