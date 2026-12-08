@@ -64,6 +64,7 @@ import * as m61 from './push.js';
 import * as m62 from './brief.js';
 import * as m63 from './formlink.js';
 import * as m64 from './links.js';
+import * as m65 from './autosave.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -811,4 +812,14 @@ declare global {
   const targetId: typeof m64.targetId;
   const targetsNow: typeof m64.targetsNow;
   const targetsMerge: typeof m64.targetsMerge;
+  const AS_WAIT: typeof m65.AS_WAIT;
+  const AS_WAIT_SERVER: typeof m65.AS_WAIT_SERVER;
+  const AS_KEEP_DAYS: typeof m65.AS_KEEP_DAYS;
+  const asWhere: typeof m65.asWhere;
+  const AS_WORDS: typeof m65.AS_WORDS;
+  const asWords: typeof m65.asWords;
+  const asChanged: typeof m65.asChanged;
+  const asDraftWorth: typeof m65.asDraftWorth;
+  const asWhen: typeof m65.asWhen;
+  const asKey: typeof m65.asKey;
 }

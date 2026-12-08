@@ -111,7 +111,7 @@ function fmOne() {
   return `${fmHead(
     esc(FE.title || (saved ? 'Form' : 'New form')),
     `${FORM_KINDS[FE.kind] || 'Form'} · ${fmPlural(FE.qs.length, 'question')}${f && f.arch ? ' · archived' : ''}`,
-    `${saved ? `<button class="btn sm ghost" data-act="fmCopy">Duplicate</button><button class="btn sm ghost" data-act="fmArchive">${f.arch ? 'Bring back' : 'Archive'}</button><button class="btn sm ghost" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}${t === 'q' ? `<button class="btn sm ember" data-act="cfSave" id="fmSave">Save</button>` : ''}`,
+    `${saved ? `<button class="btn sm ghost" data-act="fmCopy">Duplicate</button><button class="btn sm ghost" data-act="fmArchive">${f.arch ? 'Bring back' : 'Archive'}</button><button class="btn sm ghost" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}${t === 'q' ? (asFor('form') ? `${asStatusHtml('form')}<button class="btn sm ember" data-act="cfSave" id="fmSave">Done</button>` : `<button class="btn sm ember" data-act="cfSave" id="fmSave">Save</button>`) : ''}`,
     'fmBack',
   )}
     <div class="seg" id="fmTabs" role="tablist">${tab('q', 'Questions')}${tab('who', on ? 'Who gets it, ' + on : 'Who gets it')}${tab('ans', got ? 'Answers, ' + got : 'Answers')}</div>
@@ -166,6 +166,7 @@ A.fmTab = ({ t }) => {
   render();
 };
 A.fmBack = () => {
+  if (asFor('form')) return A.fmDone();
   if (fmDirty())
     return openSheet(
       `${sh('Leave without saving?')}<div class="sheet-b"><p class="small">The changes you made to this form are not saved. Clients are not sent anything until you save it.</p></div><div class="sheet-f"><button class="btn ghost" data-act="fmLeave">Leave it</button><button class="btn" data-act="fmSaveLeave">Save</button></div>`,
@@ -183,8 +184,29 @@ A.fmSaveLeave = () => {
   closeSheet();
   A.cfSave();
 };
+/* Done, with an account: the form was saved as the coach worked. Clients who have it keep the questions they
+   were sent, and are offered the new ones, as Save always offered */
+A.fmDone = async () => {
+  const f0 = FE,
+    r = await asDone(),
+    f = f0 && f0.id ? (FORMS || []).find(x => x.id === f0.id) : null;
+  if (FEH === 'sheet') {
+    closeSheet();
+    if ($('#ccBody')) renderClient();
+    if ($('#ckPick') && CKF && f) $('#ckPick').innerHTML = ckPickOpts(CKF.fk, f.kind === CKF.fk ? f.id : '');
+  } else {
+    FMV.id = '';
+    FE = null;
+    FEH = 'sheet';
+    render();
+  }
+  if (!r.changed || !f) return;
+  asUndoToast('Form saved.');
+  fmAskUpdate(f, f);
+};
 A.fmCopy = () => {
   if ($('#feTitle')) feKeep();
+  asSaveNow(); // the form being copied keeps what was changed in the last moment
   const f = FORMS.find(x => x.id === FE.id);
   if (!f) return;
   FE = { ...clone(f), id: '', title: (f.title + ' (copy)').slice(0, 60) };
@@ -192,6 +214,13 @@ A.fmCopy = () => {
   delete FE.at;
   FMV.id = 'new';
   FMV.t = 'q';
+  if (asOn()) {
+    // with an account a copy is made at once, and saves as the coach changes it
+    feWrite(FE);
+    asStart('form');
+    render();
+    return toast('A copy, saved. Change it as you like.');
+  }
   render();
   toast('A copy, not saved yet. Change it, then save.');
 };

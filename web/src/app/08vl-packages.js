@@ -362,15 +362,22 @@ A.pkgFromCourse = ({ f }) => {
 };
 function pkgEditor(it) {
   const b = pkgClean(it.body);
-  PKG.ed = { id: it.id, title: it.title, ...b, steps: b.steps.map(s => ({ ...s })), wk: { ...b.wk } };
+  PKG.ed = { id: it.id, title: it.title, ...b, steps: b.steps.map(s => ({ ...s })), wk: { ...b.wk }, fresh: !it.id };
   PKG.at = null;
+  // with an account it saves as the coach works (08vw-autosave.js); a draft of the coach's own opens if there is one
+  if (asOn() && !asDraftInto('pkg', PKG.ed)) asStart('pkg');
   formsLoad().catch(() => {});
   const box = openSheet(
     `${sh(it.id ? 'Change the package' : 'New package')}<div class="sheet-b" id="pkB"></div>
-    <div class="sheet-f row" style="gap:8px">${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the package'}</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${
+      asFor('pkg')
+        ? `${asStatusHtml('pkg')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="pkgEdDone" id="pkGo" style="width:auto">Done</button>`
+        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the package'}</button>`
+    }</div>`,
     true,
   );
   box.parentElement.classList.add('lib-dlg', 'pk-dlg');
+  /** @type {any} */ (box.parentElement)._onClose = asBeforeClose;
   pkgDrag(box);
   pkgDraw();
 }
@@ -876,12 +883,13 @@ A.pkgSave = async () => {
     // clients already on it get any lesson that is new to them
     const links = LIB.sends.filter(s => s.item_id === id && s.direct).map(s => s.link_id);
     if (links.length) await pkgSendLessons(body, links);
+    asDraftDrop(asKey('pkg', id)); // what is saved is what clients have: no draft of it is left
     await libRefresh();
     closeSheet();
     PKG.view = id;
     if (S.tab === 'pkgs') render();
     else A.tab({ tab: 'pkgs' });
-    if (!ed.id) {
+    if (ed.fresh != null ? ed.fresh : !ed.id) {
       toast('Saved. Now assign it to a client.', 'good', { label: 'Assign', act: 'pkgStartFor', data: { id } });
       PKG.last = id;
     } else toast(links.length ? 'Saved. Everyone on it sees the change from now on.' : 'Saved.', 'good');
@@ -889,6 +897,21 @@ A.pkgSave = async () => {
     go.disabled = false;
     toast(cgWhy(e));
   }
+};
+/* Done, with an account: a package nobody is on was saved as the coach worked; one that clients are on keeps the
+   changes as a draft until they press Update for clients */
+A.pkgEdDone = async () => {
+  pkgKeep();
+  const ed = PKG.ed,
+    r = await asDone();
+  if (r.live || (!ed.id && AS_B.pkg.empty(ed))) {
+    closeSheet();
+    render();
+    if (r.live && r.draft)
+      toast('Your changes are kept as a draft. Clients still have the last version until you update them.');
+    return;
+  }
+  return A.pkgSave();
 };
 A.pkgDel = async () => {
   const id = PKG.ed && PKG.ed.id;

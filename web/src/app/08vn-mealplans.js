@@ -51,7 +51,10 @@ function mpEditor(it, opts = {}) {
     aud: ktAudOf(it),
     b: { about: '', fit: true, days: [], ...b },
     was: JSON.stringify(b),
+    fresh: !it.id, // a plan this editor made: Done says to start a client on it
   };
+  // with an account it saves as the coach works (08vw-autosave.js); a draft of the coach's own opens if there is one
+  if (asOn() && !asDraftInto('menu', MP.ed)) asStart('menu');
   MP.wk = 0;
   MP.day = 0;
   MP.q = opts.q || '';
@@ -63,7 +66,7 @@ function mpEditor(it, opts = {}) {
       `<label class="f">${l}<input class="inp" id="mpT${k}" inputmode="numeric" value="${tg[k] || ''}" placeholder="${ph}" data-on="mpTg"></label>`;
   const box = openSheet(
     `${sh(it.id ? 'Change the meal plan' : dated ? 'A meal plan' : 'A day of eating')}<div class="sheet-b mp-ed">
-      <div class="mp-top"><label class="f">Name<input class="inp" id="mpT" maxlength="80" value="${esc(it.title)}" autocomplete="off" placeholder="${dated ? 'Four weeks at 2,000' : 'A day at 2,000'}"></label>
+      <div class="mp-top"><label class="f">Name<input class="inp" id="mpT" maxlength="80" value="${esc(ed.title)}" autocomplete="off" placeholder="${dated ? 'Four weeks at 2,000' : 'A day at 2,000'}"></label>
         <label class="f">A line about it, optional<input class="inp" id="mpAbout" maxlength="600" value="${esc(ed.b.about || '')}" placeholder="Swap any dinner for another. Eat out once and enjoy it."></label></div>
       <div class="card mp-tg"><div class="mp-tgh"><b>What a day is built to</b><span class="tiny muted">For building the plan: a client's own targets stay as they are.</span>${libClients().length ? `<button class="link" data-act="mpTgFrom">Use a client's targets</button>` : ''}</div><div class="mp-tgi">${tgIn('k', 'kcal', '2,000')}${tgIn('p', 'Protein, g', 'Optional')}${tgIn('c', 'Carbs, g', 'Optional')}${tgIn('f', 'Fat, g', 'Optional')}</div></div>
       <div class="row mp-bar" id="mpBar"></div>
@@ -73,10 +76,15 @@ function mpEditor(it, opts = {}) {
       ${dated ? `<button class="chk" id="mpRep" data-act="mpRep" aria-pressed="${ed.b.rep ? 'true' : 'false'}"><span class="tb"></span><span>Start again after the last week<small class="muted" style="display:block;font-weight:400">Off: the plan ends for a client after its last week.</small></span></button>` : ''}
       <div id="mpWho"></div>
       <p class="tiny muted">Whoever is on the plan gets the recipes on it too. It is a plan to follow if it suits them, and nothing is logged for them.</p></div>
-    <div class="sheet-f row" style="gap:8px">${it.id ? `<button class="btn ghost" style="width:auto" data-act="mpDel">Delete</button>` : ''}<button class="btn" data-act="mpSave" id="mpGo">${it.id ? 'Save' : 'Save the plan'}</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${
+      asFor('menu')
+        ? `${asStatusHtml('menu')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="mpDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="mpDone" id="mpGo" style="width:auto">Done</button>`
+        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="mpDel">Delete</button>` : ''}<button class="btn" data-act="mpSave" id="mpGo">${it.id ? 'Save' : 'Save the plan'}</button>`
+    }</div>`,
     true,
   );
   box.parentElement.classList.add('mp-dlg');
+  /** @type {any} */ (box.parentElement)._onClose = asBeforeClose;
   mpDraw();
 }
 /* what is in the boxes, read back into the plan */
@@ -607,8 +615,9 @@ A.mpSave = async () => {
   const go = $('#mpGo');
   go.disabled = true;
   try {
-    const isNew = !ed.id,
+    const isNew = ed.fresh != null ? ed.fresh : !ed.id,
       id = await libPut(ed.id, { kind: 'menu', title: ed.title, body, folder: '', pinned: false }, ed.aud);
+    asDraftDrop(asKey('menu', id)); // clients have it now: no draft of it is left
     await ktSpread(mpRids(body), ed.aud);
     KT.tab = 'menu';
     const forC = MP.forC;
@@ -625,6 +634,21 @@ A.mpSave = async () => {
     go.disabled = false;
     toast(/too|check|row-level/i.test((e && e.message) || '') ? 'That is too large to save.' : cgWhy(e));
   }
+};
+/* Done, with an account. A plan nobody has yet goes to whoever was chosen under Who gets it, as Save did; one
+   that clients have keeps the coach's changes as a draft until they press Update for clients */
+A.mpDone = async () => {
+  mpSync();
+  const ed = MP.ed,
+    r = await asDone();
+  if (r.live || (!ed.id && AS_B.menu.empty(ed))) {
+    closeSheet();
+    render();
+    if (r.live && r.draft)
+      toast('Your changes are kept as a draft. Clients still have the last version until you update them.');
+    return;
+  }
+  return A.mpSave();
 };
 A.mpDel = async () => {
   const ed = MP.ed;
