@@ -95,6 +95,8 @@ export default [
         area: 'Sharing',
       });
       await b.fill('#cyS', start);
+      assert.equal(await b.locator('#cyKind [aria-pressed="true"]').count(), 0, 'which fits is not chosen for her');
+      await b.click('#cyKind button:has-text("Regular")');
       await b.click('#cyGo');
       await b.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
       await ctx.L.saved(b);
@@ -447,7 +449,7 @@ export default [
       const end = await text(b, '.sheet >> nth=-1');
       assert.match(
         end,
-        /Stop working with this coach\?[\s\S]*Coach Ann will stop seeing anything of yours at once, and can no longer set your programme or targets\. What they have already set stays in your app\.[\s\S]*Cancel[\s\S]*Stop/,
+        /Stop working with this coach\?[\s\S]*Coach Ann will stop seeing anything of yours at once, and can no longer set your programme or targets\. A programme, a rehab plan or targets you accepted stay in your app\. Their habits, forms, meal plan and what they sent you go with them\.[\s\S]*Cancel[\s\S]*Stop/,
       );
       await snap(b, 'sh.end', { all: true, name: 'Stop working with this coach? (not confirmed)', area: 'Sharing' });
       await b.click('.sheet >> nth=-1 >> [data-act="close"]:has-text("Cancel")');
