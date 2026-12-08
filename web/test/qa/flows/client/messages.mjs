@@ -240,8 +240,10 @@ export default [
         area: 'Messages',
       });
       // and the coach's comment on the meal shows under it for the client
-      if (await a.locator('#ccBody [data-act="cmtOn"][data-k="meal"]').count()) {
-        await a.click('#ccBody [data-act="cmtOn"][data-k="meal"] >> nth=0');
+      // the wrap's own Comment button: earlier flows can leave other meals on the same day (a meal plan's dinner)
+      const wrapCmt = '#ccBody [data-act="cmtOn"][data-k="meal"][data-n="Chicken wrap from the deli"]';
+      if (await a.locator(wrapCmt).count()) {
+        await a.click(wrapCmt + ' >> nth=0');
         await a.waitForSelector('#cmtT');
         await a.fill('#cmtT', 'Fair guess. Ask for no mayo next time.');
         await a.click('#cmtGo');
