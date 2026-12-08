@@ -445,8 +445,10 @@ declare global {
   const dayMax: typeof m37.dayMax;
   const dayKept: typeof m37.dayKept;
   const bestWay: typeof m37.bestWay;
+  const crowKm: typeof m37.crowKm;
   const ROUTES: typeof m37.ROUTES;
-  const MARKS_AT: typeof m37.MARKS_AT;
+  const ROUTE_AREAS: typeof m37.ROUTE_AREAS;
+  const routeOf: typeof m37.routeOf;
   const januaryTemplate: typeof m37.januaryTemplate;
   const cleanChallenge: typeof m37.cleanChallenge;
   const challengeEnd: typeof m37.challengeEnd;
@@ -456,6 +458,13 @@ declare global {
   const nextMark: typeof m37.nextMark;
   const lastMark: typeof m37.lastMark;
   const journeyOf: typeof m37.journeyOf;
+  const stampsOf: typeof m37.stampsOf;
+  const teamTotal: typeof m37.teamTotal;
+  const OWN_MAX: typeof m37.OWN_MAX;
+  const OWN_KEEP: typeof m37.OWN_KEEP;
+  const OWN_LENGTHS: typeof m37.OWN_LENGTHS;
+  const cleanOwn: typeof m37.cleanOwn;
+  const ownJourney: typeof m37.ownJourney;
   const REACTS: typeof m37.REACTS;
   const cleanRef: typeof m37.cleanRef;
   const groupsApi: typeof m37.groupsApi;
