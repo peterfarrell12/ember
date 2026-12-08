@@ -657,10 +657,17 @@ try {
       await a.click('[data-act="hbSave"]');
       await set("habits", (h) => h.list.length === 4 && h.list.every((x) => Array.isArray(x.days) && !x.days.length));
       await a.click('[data-act="ccTab"][data-t="food"]');
-      await a.click('[data-act="coList"][data-k="supps"]');
-      await a.fill("#clT", "Creatine | 5 g | with breakfast");
-      await a.click('[data-act="coListSave"]');
-      await set("supps", (x) => x.list[0].amt === "5 g");
+      // a stack of supplements for this client alone, from the Supplements card (Targets and meal plan)
+      await a.click('#skCard [data-act="nfOpen"]');
+      await a.click('#nfSupp [data-act="skEdit"][data-c]:not([data-sid])');
+      await a.fill("#skN", "Morning");
+      await a.fill('#skItems input[data-k="n"]', "Creatine");
+      await a.fill('#skItems input[data-k="amt"]', "5 g");
+      await a.fill('#skItems input[data-k="when"]', "with breakfast");
+      await a.click("#skGo");
+      await set("supps", (x) => x.list[0].amt === "5 g" && x.stacks.length === 1);
+      await a.keyboard.press("Escape");
+      await a.waitForSelector("#nfCalc", { state: "detached" });
       // something for this client alone, beside the vault every client gets
       await a.click('[data-act="ccTab"][data-t="files"]');
       await a.click('[data-act="coList"][data-k="extras"]');
@@ -966,7 +973,7 @@ try {
       );
       assert.match(
         space,
-        /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g, with breakfast[\s\S]*not medical advice[\s\S]*From Coach Ann[\s\S]*Nutrition[\s\S]*Learning[\s\S]*Your trip plan[\s\S]*Just for you[\s\S]*Read before you fly[\s\S]*Managing a night out[\s\S]*Start here[\s\S]*What a calorie is[\s\S]*Nutrition basics/i,
+        /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g · with breakfast[\s\S]*not medical advice[\s\S]*From Coach Ann[\s\S]*Nutrition[\s\S]*Learning[\s\S]*Your trip plan[\s\S]*Just for you[\s\S]*Read before you fly[\s\S]*Managing a night out[\s\S]*Start here[\s\S]*What a calorie is[\s\S]*Nutrition basics/i,
       );
       assert.equal(
         await b.getAttribute('.sheet a.entry:has-text("night out")', "href"),
