@@ -95,6 +95,8 @@ export default [
         area: 'Sharing',
       });
       await b.fill('#cyS', start);
+      assert.equal(await b.locator('#cyKind [aria-pressed="true"]').count(), 0, 'no kind of cycle is chosen for her');
+      await b.click('#cyKind [data-val="reg"]');
       await b.click('#cyGo');
       await b.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
       await ctx.L.saved(b);
