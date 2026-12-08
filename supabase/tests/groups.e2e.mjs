@@ -190,7 +190,7 @@ async function link(coach, client, name) {
   await coach.click('[data-act="tab"][data-tab="clients"]').catch(() => {});
   await coach.click('[data-act="cgInvite"]');
   await coach.fill("#ciMe", "Coach Ann");
-  await coach.fill("#ciName", name);
+  await coach.fill("#ciFirst", name);
   await coach.click("#ciGo");
   await coach.waitForSelector("#ciOut .sq-code");
   const code = (await coach.innerText("#ciOut .sq-code")).trim();

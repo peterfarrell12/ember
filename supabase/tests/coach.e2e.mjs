@@ -278,7 +278,7 @@ try {
       );
       await a.click('[data-act="cgInvite"]');
       await a.fill("#ciMe", "Coach Ann");
-      await a.fill("#ciName", "Bee");
+      await a.fill("#ciFirst", "Bee");
       await a.click("#ciGo");
       await a.waitForSelector("#ciOut .sq-code");
       code = (await a.innerText("#ciOut .sq-code")).trim();
@@ -1384,7 +1384,7 @@ try {
     async () => {
       const mail = `coach-dee-${Date.now()}@example.test`;
       await a.click('[data-act="cgInvite"]');
-      await a.fill("#ciName", "Dee");
+      await a.fill("#ciFirst", "Dee");
       await a.fill("#ciMail", mail.toUpperCase());
       await a.click("#ciGo");
       await a.waitForSelector("#ciOut .sq-code");
@@ -2836,7 +2836,7 @@ try {
       await e.click('[data-act="csFinish"][data-then="invite"]');
       await e.waitForSelector("#ciMe", { state: "attached" });
       assert.equal(await e.inputValue("#ciMe"), "Coach Eve");
-      await e.fill("#ciName", "Fay");
+      await e.fill("#ciFirst", "Fay");
       await e.click("#ciGo");
       await e.waitForSelector("#ciOut .sq-code");
       code2 = (await e.innerText("#ciOut .sq-code")).trim();
