@@ -63,6 +63,7 @@ import * as m60 from './push.js';
 import * as m61 from './brief.js';
 import * as m62 from './formlink.js';
 import * as m63 from './links.js';
+import * as m64 from './airecipe.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -525,6 +526,8 @@ declare global {
   const slotClean: typeof m41.slotClean;
   const planClean: typeof m41.planClean;
   const planCurrent: typeof m41.planCurrent;
+  const planQueue: typeof m41.planQueue;
+  const planNextStart: typeof m41.planNextStart;
   const FORM_REC: typeof m42.FORM_REC;
   const ckNum: typeof m42.ckNum;
   const ckShape: typeof m42.ckShape;
@@ -802,4 +805,11 @@ declare global {
   const targetId: typeof m63.targetId;
   const targetsNow: typeof m63.targetsNow;
   const targetsMerge: typeof m63.targetsMerge;
+  const AIR_HAVE_MAX: typeof m64.AIR_HAVE_MAX;
+  const AIR_WANT_MAX: typeof m64.AIR_WANT_MAX;
+  const AIR_SERVINGS: typeof m64.AIR_SERVINGS;
+  const airBudget: typeof m64.airBudget;
+  const fridgeIn: typeof m64.fridgeIn;
+  const airFit: typeof m64.airFit;
+  const airNeed: typeof m64.airNeed;
 }

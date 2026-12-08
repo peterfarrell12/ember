@@ -1359,6 +1359,11 @@ textarea.inp {
   margin-top: 2px;
   overflow-wrap: anywhere;
 }
+/* an ingredient Ember AI used that the person did not say they have (04f-airecipe.js) */
+.rs-line .air-buy {
+  color: var(--ink);
+  font-weight: 700;
+}
 .rs-steps {
   margin: 10px 0 8px;
   padding-left: 20px;

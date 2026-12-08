@@ -332,7 +332,7 @@ function rsPerHtml() {
       note = `<p class="small muted" id="rsGap" style="margin-top:8px">${esc(RS.site || 'The site')} says ${esc(said)} a serving. Ember's figure, from its own food data, is within ${Math.max(gap.pct, 1)}% of that.</p>`;
   }
   const plus = withWords(k, rsSaved());
-  return `<h2>A serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rsK">${fmt(k)}</span><span class="muted">kcal${plus ? `, <span id="rsWith">${esc(plus)}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div>${note}${RS.svSaid ? '' : `<p class="small muted" style="margin-top:8px">${RS.link ? 'The page does' : 'What you shared does'} not say how many it serves. Set it above.</p>`}`;
+  return `<h2>A serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rsK">${fmt(k)}</span><span class="muted">kcal${plus ? `, <span id="rsWith">${esc(plus)}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div>${note}${RS.by === 'fridge' ? airFitHtml(k, t.p / sv) : RS.svSaid ? '' : `<p class="small muted" style="margin-top:8px">${RS.link ? 'The page does' : 'What you shared does'} not say how many it serves. Set it above.</p>`}`;
 }
 function rsDraw() {
   const b = $('#rsBody');
@@ -340,7 +340,7 @@ function rsDraw() {
   const anyEst = RS.items.some(i => i.food.src === 'AI'),
     lib = RS.dest === 'lib',
     steps = RS.steps.length;
-  b.innerHTML = `${RS.by === 'draft' ? `<div class="banner" id="rsByDraft">${ic('spark')}<span>Written by Ember AI from what you asked for, and each ingredient matched to Ember's food data. Check the amounts; the method opens in the recipe editor.</span></div>` : ''}${RS.by === 'ai' ? `<div class="banner" id="rsByAi">${ic('spark')}<span>This page does not publish its recipe in a form Ember can read directly, so Ember AI read it from the page's words. Check it against the ${RS.link ? 'page' : 'original'}.</span></div>` : ''}
+  b.innerHTML = `${RS.by === 'fridge' ? airBanner() : ''}${RS.by === 'draft' ? `<div class="banner" id="rsByDraft">${ic('spark')}<span>Written by Ember AI from what you asked for, and each ingredient matched to Ember's food data. Check the amounts; the method opens in the recipe editor.</span></div>` : ''}${RS.by === 'ai' ? `<div class="banner" id="rsByAi">${ic('spark')}<span>This page does not publish its recipe in a form Ember can read directly, so Ember AI read it from the page's words. Check it against the ${RS.link ? 'page' : 'original'}.</span></div>` : ''}
     <label class="f">Name<input class="inp" id="rsName" maxlength="60" value="${esc(RS.name)}" autocomplete="off" data-on="rsName" placeholder="Chicken curry"></label>
     <div class="grid2"><label class="f">Servings it makes<input class="inp" id="rsSv" inputmode="decimal" value="${RS.sv}" data-on="rsSv"></label><label class="f">Minutes to make<input class="inp" id="rsMin" inputmode="numeric" value="${RS.mins || ''}" placeholder="Optional" data-on="rsMin"></label></div>
     <section class="card" id="rsPer">${rsPerHtml()}</section>
@@ -349,11 +349,12 @@ function rsDraw() {
         ? ingGroups(
             RS.items,
             (it, i) =>
-              `<div class="rev${it.opt ? ' opt' : ''}"><div style="min-width:0"><div class="ell" style="font-weight:600">${esc(it.food.n)}</div>${it.food.b ? `<div class="small muted ell">${esc(it.food.b)}</div>` : ''}<div class="small muted row" style="gap:6px">${srcBadge(it.food.src)}<span class="tn" id="rsK${i}">${it.g > 0 ? fmt((it.food.k * it.g) / 100) + ' kcal' : 'Set an amount'}</span></div>${it.line >= 0 ? `<div class="tiny muted rs-line">${esc(RS.lines[it.line])}</div>` : ''}<div class="row" style="gap:14px;margin-top:3px;flex-wrap:wrap"><button class="link" style="font-size:13px" data-act="rsAmt" data-i="${i}">Amount and unit</button><button class="link" style="font-size:13px" data-act="rsSwap" data-i="${i}">Swap food</button><button class="link" style="font-size:13px" data-act="rsOpt" data-i="${i}">${it.opt ? 'Put in the recipe' : 'Make optional'}</button></div></div>
+              `<div class="rev${it.opt ? ' opt' : ''}"><div style="min-width:0"><div class="ell" style="font-weight:600">${esc(it.food.n)}</div>${it.food.b ? `<div class="small muted ell">${esc(it.food.b)}</div>` : ''}<div class="small muted row" style="gap:6px">${srcBadge(it.food.src)}<span class="tn" id="rsK${i}">${it.g > 0 ? fmt((it.food.k * it.g) / 100) + ' kcal' : 'Set an amount'}</span></div>${it.line >= 0 ? `<div class="tiny muted rs-line">${RS.by === 'fridge' ? airTag(it) : ''}${esc(RS.lines[it.line])}</div>` : ''}<div class="row" style="gap:14px;margin-top:3px;flex-wrap:wrap"><button class="link" style="font-size:13px" data-act="rsAmt" data-i="${i}">Amount and unit</button><button class="link" style="font-size:13px" data-act="rsSwap" data-i="${i}">Swap food</button><button class="link" style="font-size:13px" data-act="rsOpt" data-i="${i}">${it.opt ? 'Put in the recipe' : 'Make optional'}</button></div></div>
       <label class="f" style="font-size:10px">${isLiquid(it.food) ? 'ml' : 'grams'}${it.opt ? ' a serving' : ''}<input class="inp" inputmode="decimal" value="${it.g || ''}" data-on="rsG" data-i="${i}" aria-label="Amount of ${esc(it.food.n)}${it.opt ? ' for one serving' : ''}"></label><button class="icon-btn" data-act="rsDel" data-i="${i}" aria-label="Remove ${esc(it.food.n)}">${ic('x')}</button></div>`,
           )
         : '<p class="empty" style="padding:12px 0">No ingredients left.</p>'
     }<button class="addline" data-act="rsAdd">${ic('plus')} Add an ingredient</button></div>
+    ${RS.by === 'fridge' ? airNeedHtml() : ''}
     ${RS.items.some(it => it.opt) ? `<p class="small muted" id="rsOptNote">Optional parts are weighed for one serving${RS.items.some(it => it.opt && it.food.id && it.food.ports && it.food.ports.length) ? ", at a standard portion from Ember's food data where the recipe gives no amount" : ''}. They are not in a serving's own figure: ${lib ? 'your client ticks them in' : 'you tick them in'} when logging.</p>` : ''}
     ${anyEst ? `<div class="banner">${ic('spark')}<span>Items marked Estimate were not found in the food data, so their figures are Ember AI's estimate. Tap Swap food to pick a measured one instead.</span></div>` : ''}
     ${
@@ -363,10 +364,10 @@ function rsDraw() {
     }
     ${
       steps
-        ? `<div class="card" id="rsHow"><div class="between"><h2>Method</h2><button class="link" data-act="rsHow">${RS.how ? 'Do not keep it' : 'Keep it'}</button></div>${RS.how ? `<ol class="rs-steps">${RS.steps.map(s => `<li>${esc(String(s).replace(/^(step\s*)?\d+[.):]\s*/i, ''))}</li>`).join('')}</ol><p class="tiny muted">${RS.site ? 'Written by ' + esc(RS.site) + '. ' : ''}Kept with this recipe for you alone: it is not shared with a coach or anyone else.</p>` : `<p class="small muted">The method will stay on the site, with a link back to it.</p>`}</div>`
+        ? `<div class="card" id="rsHow"><div class="between"><h2>Method</h2><button class="link" data-act="rsHow">${RS.how ? 'Do not keep it' : 'Keep it'}</button></div>${RS.how ? `<ol class="rs-steps">${RS.steps.map(s => `<li>${esc(String(s).replace(/^(step\s*)?\d+[.):]\s*/i, ''))}</li>`).join('')}</ol><p class="tiny muted">${RS.by === 'fridge' ? 'Written by Ember AI. ' : RS.site ? 'Written by ' + esc(RS.site) + '. ' : ''}Kept with this recipe for you alone: it is not shared with a coach or anyone else.</p>` : `<p class="small muted">The method will stay on the site, with a link back to it.</p>`}</div>`
         : ''
     }
-    <p class="tiny muted" id="rsFrom">${RS.by === 'draft' ? 'Drafted by Ember AI, not saved. Nothing reaches a client until you assign it.' : RS.link ? `Ingredients read from <a class="link" href="${esc(RS.link)}" target="_blank" rel="noopener noreferrer">${esc(RS.site)}</a> and matched to Ember's food data.${lib ? ' The method stays on the site because it is theirs: write your own under Method if you want one.' : !steps ? ' The method is on the site.' : ''} No picture is copied.` : "Ingredients read from what you shared and matched to Ember's food data."}</p>`;
+    <p class="tiny muted" id="rsFrom">${RS.by === 'fridge' ? 'Drafted by Ember AI, not saved. Saved, it goes in your own recipes and nowhere else.' : RS.by === 'draft' ? 'Drafted by Ember AI, not saved. Nothing reaches a client until you assign it.' : RS.link ? `Ingredients read from <a class="link" href="${esc(RS.link)}" target="_blank" rel="noopener noreferrer">${esc(RS.site)}</a> and matched to Ember's food data.${lib ? ' The method stays on the site because it is theirs: write your own under Method if you want one.' : !steps ? ' The method is on the site.' : ''} No picture is copied.` : "Ingredients read from what you shared and matched to Ember's food data."}</p>`;
   const f = $('#rsFoot');
   f.classList.remove('hide');
   f.innerHTML = lib
@@ -475,7 +476,7 @@ A.rsSave = async ({ log }) => {
     ...(RS.site ? { from: RS.site } : {}),
     ...(RS.link ? { url: RS.link } : {}),
     ...(RS.mins ? { mins: RS.mins } : {}),
-    ...(how ? { how, howBy: RS.site || 'what you shared' } : {}),
+    ...(how ? { how, howBy: RS.by === 'fridge' ? 'Ember AI' : RS.site || 'what you shared' } : {}),
   };
   const meal = RS.meal,
     withs = RS.items.filter((it, i) => it.opt && it.g > 0 && RS.with && RS.with[i]);

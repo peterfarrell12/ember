@@ -546,15 +546,19 @@ const mpStartOf = (it, c) => {
   const s = mpSendOf(it, c);
   return s ? s.start_on || (s.sent_at ? dkey(new Date(s.sent_at)) : null) : null;
 };
-/* where a client is on a plan, in words */
-function mpWhere(b, start) {
+/* where a client is on a plan, in words. to: the day a plan lined up after it cuts it short (planQueue) */
+function mpWhere(b, start, to) {
   if (!planDated(b)) return 'A day that goes round';
   const at = planDayAt(b, start, today()),
-    end = planEnd(b, start);
-  if (at.state === 'before') return 'Starts ' + inDate(start);
-  if (at.state === 'ended') return 'Finished ' + inDate(end);
-  return `Week ${at.week + 1} of ${at.of}${start ? ' · from ' + shortDate(start) : ''}${end ? ' until ' + shortDate(end) : b.rep && start ? ', then round again' : ''}`;
+    own = planEnd(b, start),
+    end = to == null ? own : to,
+    cut = !!end && end !== own;
+  if (at.state === 'before') return 'Starts ' + inDate(start) + (cut ? ', until ' + shortDate(end) : '');
+  if (at.state === 'ended' || (end && today() > end)) return 'Finished ' + inDate(end);
+  return `Week ${at.week + 1} of ${at.of}${start ? ' · from ' + shortDate(start) : ''}${end ? ' until ' + shortDate(end) + (cut ? ', then the next plan' : '') : b.rep && start ? ', then round again' : ''}`;
 }
+/* the day a client's plan ends in their queue, when another lined up after it cuts it short */
+const mpToOf = (it, c) => ((mpQueueOf(c) || []).find(m => m.id === it.id) || {}).to;
 /* how a client followed a plan over the last seven days, from the diary they share; null when food is not shared */
 function mpFollowed(c, b, start) {
   const D = cvData(c);
@@ -581,7 +585,7 @@ function mpWhoDraw() {
                   .map(c => {
                     const start = mpStartOf(it, c),
                       f = planDated(it.body) ? mpFollowed(c, it.body, start) : null;
-                    return `<div class="pk-who"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><small class="muted">${esc(mpWhere(it.body, start))}${f && f.of ? ` · ${f.done} of ${f.of} planned meals logged in the last week` : ''}</small></span>${mpSendOf(it, c) && mpSendOf(it, c).direct ? `<button class="link" data-act="mpClientMenu" data-id="${it.id}" data-c="${esc(c.id)}">Change</button>` : ''}</div>`;
+                    return `<div class="pk-who"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><small class="muted">${esc(mpWhere(it.body, start, mpToOf(it, c)))}${f && f.of ? ` · ${f.done} of ${f.of} planned meals logged in the last week` : ''}</small></span>${mpSendOf(it, c) && mpSendOf(it, c).direct ? `<button class="link" data-act="mpClientMenu" data-id="${it.id}" data-c="${esc(c.id)}">Change</button>` : ''}</div>`;
                   })
                   .join('')
               : `<p class="small muted">Nobody yet.</p>`
@@ -665,21 +669,40 @@ A.mpStartFor = ({ id, c } = {}) => {
   if ($('#mpChoose')) closeSheet();
   const cs = libClients(),
     monday = addDays(weekStart(today()), 7);
-  MP.start = { id, links: pre && pre.link ? [pre.link] : [] };
+  MP.start = { id, links: pre && pre.link ? [pre.link] : [], how: 'after' };
   openSheet(
-    `${sh('Start ' + it.title)}<div class="sheet-b" id="mpSt"><label class="f">From<input class="inp" type="date" id="mpD" value="${monday}" min="${addDays(today(), -28)}" max="${addDays(today(), 180)}"></label>
-    <p class="tiny muted">Weeks run Monday to Sunday. Start midweek and week 1 is the rest of that week.</p>
-    <div class="f">For<div class="stack" style="gap:6px;margin-top:6px">${
+    `${sh('Start ' + it.title)}<div class="sheet-b" id="mpSt"><div class="f">When<div class="seg" role="tablist" id="mpWhen" style="margin-top:6px"><button role="tab" data-act="mpStartHow" data-h="after" aria-selected="true">After what they are on</button><button role="tab" data-act="mpStartHow" data-h="date" aria-selected="false">From a date</button></div></div>
+    <label class="f hide" id="mpDF">From<input class="inp" type="date" id="mpD" value="${monday}" min="${addDays(today(), -28)}" max="${addDays(today(), 365)}"></label>
+    <p class="tiny muted" id="mpWhenNote">${MP_AFTER_NOTE}</p>
+    <div class="f">For<div class="stack" style="gap:6px;margin-top:6px" id="mpStWho">${
       cs
         .map(x => {
           const on = mpSendOf(it, x) && mpSendOf(it, x).direct;
-          return `<button class="chk" data-act="mpStartPick" data-l="${x.link}" aria-pressed="${MP.start.links.includes(x.link)}"><span class="tb"></span><span>${esc(x.name)}${on ? `<small class="muted" style="display:block;font-weight:400">On it already: this moves their start</small>` : ''}</span></button>`;
+          return `<button class="chk" data-act="mpStartPick" data-l="${x.link}" aria-pressed="${MP.start.links.includes(x.link)}"><span class="tb"></span><span>${esc(x.name)}<small class="muted" style="display:block;font-weight:400">${on ? 'On it already: this moves their start' : esc(mpLineUpWords(x, id))}</small></span></button>`;
         })
         .join('') || '<p class="small muted">No clients with their own account yet.</p>'
     }</div></div>
-    <p class="tiny muted">A client on another of your plans with weeks moves to this one. The plan shows on their Today from the day you pick.</p></div>
+    <p class="tiny muted">The plan takes over from its first day. What a client is on until then stays, and a plan of yours lined up for them from that day or later is replaced. It shows on their Today from the day it starts, and under Coming up before that.</p></div>
     <div class="sheet-f"><button class="btn ember" data-act="mpStartGo" id="mpSGo">Start it</button></div>`,
   );
+};
+const MP_AFTER_NOTE =
+  'Each client starts the day after the plan they are on ends, or next Monday if they are on none. Weeks run Monday to Sunday.';
+/* what a client is on now and when a plan lined up after it would start, for the start sheet */
+function mpLineUpWords(c, id) {
+  const q = (mpQueueOf(c) || []).filter(m => m.id !== id),
+    last = q.filter(m => m.state !== 'past').pop(),
+    from = shortDate(planNextStart(q, today()));
+  if (!last) return 'On no plan · after: from ' + from;
+  return `${last.title}${last.to ? ' until ' + shortDate(last.to) : ', which goes round'} · after: from ${from}`;
+}
+A.mpStartHow = ({ h }) => {
+  MP.start.how = h;
+  for (const b of document.querySelectorAll('#mpWhen [role=tab]'))
+    b.setAttribute('aria-selected', String(/** @type {HTMLElement} */ (b).dataset.h === h));
+  $('#mpDF').classList.toggle('hide', h !== 'date');
+  $('#mpWhenNote').textContent =
+    h === 'date' ? 'Weeks run Monday to Sunday. Start midweek and week 1 is the rest of that week.' : MP_AFTER_NOTE;
 };
 A.mpStartLast = () => A.mpStartFor({ id: MP.last });
 A.mpStartPick = ({ l }, el) => {
@@ -690,21 +713,40 @@ A.mpStartPick = ({ l }, el) => {
   el.setAttribute('aria-pressed', String(i < 0));
 };
 A.mpStartGo = async () => {
-  const { id, links } = MP.start,
-    date = $('#mpD').value,
-    it = LIB.items.find(x => x.id === id);
-  if (!isDay(date)) return toast('Pick the day it starts.');
+  const { id, links, how } = MP.start,
+    it = LIB.items.find(x => x.id === id),
+    typed = $('#mpD') ? $('#mpD').value : '';
+  if (how !== 'after' && !isDay(typed)) return toast('Pick the day it starts.');
   if (!links.length) return toast('Pick at least one client.');
+  // each client's first day: the date chosen, or straight after what they are on (menus for the weeks ahead)
+  const dateOf = l => {
+    if (how !== 'after') return typed;
+    const c = libClients().find(x => x.link === l);
+    return planNextStart(
+      ((c && mpQueueOf(c)) || []).filter(m => m.id !== id),
+      today(),
+    );
+  };
   const go = $('#mpSGo');
   go.disabled = true;
   try {
-    const api = await cgApi();
+    const api = await cgApi(),
+      /** @type {Record<string, string>} */
+      dates = {};
+    for (const l of links) dates[l] = dateOf(l);
     await api.itemSend(id, links);
-    for (const l of links) await api.pkgDates(id, l, { start_on: date, paused_on: null });
-    // one plan with weeks at a time: the others sent to these clients by name are taken back
+    for (const l of links) await api.pkgDates(id, l, { start_on: dates[l], paused_on: null });
+    // a plan with weeks lined up for these clients from the same day or later is replaced by this one; what they
+    // are on before it stays, and this one takes over from its first day (planQueue in mealplan.js)
     for (const other of LIB.items.filter(x => x.kind === 'menu' && x.id !== id && planDated(x.body))) {
       const off = LIB.sends
-        .filter(s => s.item_id === other.id && s.direct && links.includes(s.link_id))
+        .filter(
+          s =>
+            s.item_id === other.id &&
+            s.direct &&
+            links.includes(s.link_id) &&
+            String(s.start_on || (s.sent_at ? dkey(new Date(s.sent_at)) : '')) >= dates[s.link_id],
+        )
         .map(s => s.link_id);
       if (off.length) {
         await api.itemUnsend(other.id, off);
@@ -724,7 +766,11 @@ A.mpStartGo = async () => {
     }
     render();
     if ($('#ccBody')) renderClient();
-    toast(`Started for ${ktPlural(links.length, 'client')} from ${inDate(date)}.`, 'good');
+    const ds = [...new Set(Object.values(dates))];
+    toast(
+      `Started for ${ktPlural(links.length, 'client')} ${ds.length === 1 ? 'from ' + inDate(ds[0]) : 'after the plans they are on'}.`,
+      'good',
+    );
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));
@@ -757,9 +803,9 @@ A.mpClientMenu = ({ id, c }) => {
   const it = LIB.items.find(x => x.id === id),
     cl = getClient(c);
   if (!it || !cl) return;
-  MP.start = { id, links: [cl.link], c };
+  MP.start = { id, links: [cl.link], c, how: 'date' };
   openSheet(
-    `${sh(cl.name + ', ' + it.title)}<div class="sheet-b"><p class="small muted">${esc(mpWhere(it.body, mpStartOf(it, cl)))}</p>
+    `${sh(cl.name + ', ' + it.title)}<div class="sheet-b"><p class="small muted">${esc(mpWhere(it.body, mpStartOf(it, cl), mpToOf(it, cl)))}</p>
     ${planDated(it.body) ? `<label class="f">Their first day<input class="inp" type="date" id="mpD" value="${esc(mpStartOf(it, cl) || today())}" min="${addDays(today(), -180)}" max="${addDays(today(), 180)}"></label><button class="btn" data-act="mpStartGo" id="mpSGo">Move the start</button>` : ''}
     <button class="btn ghost" data-act="mpStop">Take ${esc(cl.name.split(' ')[0])} off this plan</button><p class="tiny muted">Taking them off removes the plan from their Today. What they logged stays theirs, and the recipes stay with them.</p></div>`,
   );
@@ -787,21 +833,45 @@ A.mpStop = async () => {
 /* ---------- the coach: the Meal plan card in a client's Nutrition section ---------- */
 /* the plan a client is on, as the coach's library knows it: { it, start } */
 function mpOfClient(c) {
-  if (!cgLinked(c) || !LIB.items) return null;
-  const menus = LIB.items
+  const q = mpQueueOf(c);
+  if (!q) return null;
+  const cur = q.find(m => m.state === 'now') || q.find(m => m.state === 'next');
+  if (cur) return cur;
+  // an older menu that goes round, or one sent to everyone
+  return planCurrent(
+    LIB.items
       .filter(x => x.kind === 'menu' && (x.to_all || (mpSendOf(x, c) || {}).direct))
       .map(x => ({ id: x.id, body: x.body, start: mpStartOf(x, c), it: x })),
-    cur = planCurrent(menus, today()),
-    next = menus
-      .filter(m => planDated(m.body) && planDayAt(m.body, m.start, today()).state === 'before')
-      .sort((a, b) => String(a.start).localeCompare(String(b.start)))[0];
-  return cur || next || null;
+    today(),
+  );
+}
+/* a lined-up plan's dates, in words: "From Mon 21 Dec until Sun 3 Jan · 2 weeks" */
+function mpSpan(m) {
+  return `From ${shortDate(m.from)}${m.to ? ' until ' + shortDate(m.to) : m.body.rep ? ', and round again' : ''} · ${ktPlural(m.body.wk, 'week')}${m.body.rep ? ' that go round' : ''}`;
+}
+/* the plan a client is on for a given day, coming or gone: from the queue, else the plan they are on */
+function mpOnDay(c, k) {
+  const q = mpQueueOf(c) || [],
+    m = q.find(x => x.from <= k && (!x.to || k <= x.to));
+  if (m) return m;
+  const cur = mpOfClient(c);
+  return cur && !q.some(x => x.id === cur.id) ? cur : null;
+}
+/* a client's plans with weeks in the order they run, as the coach's library knows them (planQueue), or null */
+function mpQueueOf(c) {
+  if (!cgLinked(c) || !LIB.items) return null;
+  return planQueue(
+    LIB.items
+      .filter(x => x.kind === 'menu' && (mpSendOf(x, c) || {}).direct && planDated(x.body))
+      .map(x => ({ id: x.id, title: x.title, body: x.body, start: mpStartOf(x, c), it: x })),
+    today(),
+  );
 }
 /* a week of a plan for one person, as seven small cells: what is planned, and what was logged of it */
-function mpWeekCells(b, start, days, k0) {
+function mpWeekCells(b, start, days, k0, to) {
   return `<div class="mp-wk">${Array.from({ length: 7 }, (_, i) => {
     const k = addDays(k0, i),
-      at = planDayAt(b, start, k),
+      at = to && k > to ? { state: 'ended', i: -1 } : planDayAt(b, start, k),
       d = at.state === 'on' ? b.days[at.i] : null,
       n = d ? d.meals.length : 0,
       got = d && days && k <= today() ? d.meals.filter(x => slotLogged(x, (days[k] || {}).e)).length : null;
@@ -825,17 +895,19 @@ function mpClientCard(c) {
   const { it, start } = cur,
     b = it.body,
     f = D.shares('food') ? mpFollowed(c, b, start) : null,
-    direct = (mpSendOf(it, c) || {}).direct;
-  return `<section class="card stack" id="mpCard"><div class="between"><h2>Meal plan</h2><button class="link" data-act="mpStartFor" data-c="${esc(c.id)}">Change the plan</button></div>
-    <div><b>${esc(it.title)}</b><p class="small muted">${esc(mpWhere(b, start))}${it.to_all && !direct ? ' · goes to every client' : ''}</p></div>
-    ${mpWeekCells(b, start, D.shares('food') ? D.days : null, weekStart(today()))}
+    direct = (mpSendOf(it, c) || {}).direct,
+    ahead = (mpQueueOf(c) || []).filter(m => m.state === 'next' && m.id !== it.id);
+  return `<section class="card stack" id="mpCard"><div class="between"><h2>Meal plan</h2><button class="link" data-act="mpStartFor" data-c="${esc(c.id)}">${planDated(b) ? 'Line up the next plan' : 'Change the plan'}</button></div>
+    <div><b>${esc(it.title)}</b><p class="small muted">${esc(mpWhere(b, start, cur.to))}${it.to_all && !direct ? ' · goes to every client' : ''}</p></div>
+    ${mpWeekCells(b, start, D.shares('food') ? D.days : null, weekStart(today()), cur.to)}
+    ${ahead.length ? `<div class="stack" id="mpAhead" style="gap:2px"><b class="small">Coming up</b>${ahead.map(m => `<div class="pk-who"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(m.title)}</b><small class="muted">${esc(mpSpan(m))}</small></span><button class="link" data-act="mpClientMenu" data-id="${m.id}" data-c="${esc(c.id)}">Change</button></div>`).join('')}</div>` : ''}
     <p class="small">${f ? (f.of ? `<b>${f.done} of ${f.of}</b> planned meals logged in the last seven days.` : 'Nothing was planned in the last seven days.') : `${first} does not share food with you, so Ember cannot say how the plan is followed.`}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Open the plan</button><button class="btn sm ghost" data-act="mpShop" data-id="${it.id}">${ic('book')} Shopping list</button>${direct ? `<button class="btn sm ghost" data-act="mpClientMenu" data-id="${it.id}" data-c="${esc(c.id)}">${ic('cal')} Move the start or stop</button>` : ''}</div>
     <p class="tiny muted">Each day shows the planned calories and how many of its meals were logged. A meal counts when ${first} logged it under the plan's name in the same meal, or a swap you allowed. Nothing else about the day is read.</p></section>${old}`;
 }
 /* a client's calendar, for the coach: the day's planned meals as one line, and how many were logged */
 function mpCalDay(c, D, k) {
-  const cur = c.kind === 'sample' ? mpSamplePlan(c) : mpOfClient(c);
+  const cur = c.kind === 'sample' ? mpSamplePlan(c) : mpOnDay(c, k);
   if (!cur || k < addDays(today(), -13) || k > addDays(today(), 42)) return [];
   const b = c.kind === 'sample' ? cur.body : cur.it.body,
     at = planDayAt(b, cur.start, k),
@@ -937,6 +1009,45 @@ function mpDayHtml(it, i, k, live) {
     )}${can && left.length > 1 ? `<button class="btn sm ghost" data-act="mpLogDay" data-id="${it.id}" data-i="${i}" id="mpLogDay" style="margin:8px 0 6px">Log the ${left.length === rows.length ? 'whole day' : 'rest of the day'}</button>` : ''}</section>
     <p class="tiny muted">${sv !== 1 ? `Sized to your own target of ${fmt(target)} kcal a day, to the nearest quarter of a serving. That is an estimate of how much to eat, never under half a serving or over double. ` : b.fit && !live ? 'Each client sees a day of three meals or more sized to their own calorie target, marked Estimate. ' : ''}${live && !can && k !== S.date ? 'Open this day in your diary to log from it. ' : ''}${live ? 'A plan to follow if it suits the day, not a rule. What you log is what counts.' : ''}</p>`;
 }
+/* ---------- the client: the weeks ahead (Cillian's feedback, P6) ----------
+   A coach can line plans up one after another (planQueue). The client sees the week they are in on the plan
+   page and, under it, what comes next with its dates; each opens at its first day. Nothing new is stored or
+   sent: it is the plans the coach already sent, with the start the coach chose for each. */
+const mpMineQ = () => planQueue(mpMenus(), today());
+/* the last day of one of the person's plans, where a plan lined up after it cuts it short, else its own end */
+const mpToMine = (id, start, b) => {
+  const m = mpMineQ().find(x => x.id === id);
+  return m ? m.to : planEnd(b, start);
+};
+function mpAheadHtml(id) {
+  const q = mpMineQ(),
+    cur = q.find(m => m.id === id),
+    rest = cur && planDated(cur.body) ? planDayAt(cur.body, cur.from, today()) : null,
+    ahead = q.filter(m => m.state === 'next' && m.id !== id);
+  const weeksLeft =
+    cur && cur.state === 'now' && rest && rest.state === 'on' && cur.to
+      ? Math.round((pdate(cur.to).getTime() - pdate(weekStart(today())).getTime()) / 864e5 / 7)
+      : 0;
+  if (!ahead.length && weeksLeft < 2) return '';
+  return `<section class="card stack" id="mpAheadMe" style="gap:2px"><h2>Coming up</h2>${
+    weeksLeft >= 2
+      ? `<p class="small muted">${esc(cur.title)}: ${ktPlural(weeksLeft - 1, 'more week')} after this one, until ${shortDate(cur.to)}.</p>`
+      : ''
+  }${ahead
+    .map(
+      m =>
+        `<button class="act" data-act="mpOpen" data-id="${m.id}" data-k="${m.from}">${ic('cal')}<span>${esc(m.title)}<small>${esc(mpSpan(m))}</small></span></button>`,
+    )
+    .join('')}</section>`;
+}
+/* the person's own meal plan, from the Nutrition tab: the one they are on, else the next one coming */
+A.mpMine = () => {
+  const q = mpMineQ(),
+    cur = mpCur(today()) || q.find(m => m.state === 'next');
+  if (!cur)
+    return toast(hasCoach() ? 'Your coach has not given you a meal plan yet.' : 'Meal plans come from a coach.');
+  A.mpOpen({ id: cur.id, k: cur.state === 'next' ? cur.from : today() });
+};
 /* the Meal plan page: the week across the top, one day under it */
 A.mpOpen = ({ id, k } = {}) => {
   const coach = isCoach(),
@@ -945,9 +1056,9 @@ A.mpOpen = ({ id, k } = {}) => {
   if (!coach) libMark(it.id);
   const live = !coach,
     start = live ? it.start : null;
-  MP.pg = { id: it.id, live, it, start };
+  MP.pg = { id: it.id, live, it, start, to: live ? mpToMine(it.id, start, it.body) : '' };
   if (live && planDated(it.body)) {
-    const end = planEnd(it.body, start),
+    const end = MP.pg.to,
       day = isDay(k) ? k : S.date;
     MP.pg.k = start && day < start ? start : end && day > end ? end : day;
   } else if (live) MP.pg.k = isDay(k) ? k : S.date;
@@ -977,10 +1088,11 @@ function mpPgDraw() {
   if (pg.live) {
     const at = planDayAt(b, pg.start, pg.k),
       k0 = weekStart(pg.k),
-      end = planEnd(b, pg.start);
+      end = pg.to,
+      after = end ? mpMineQ().find(m => m.from === addDays(end, 1)) : null;
     i = at.i;
     head = dated
-      ? `<div class="between"><button class="icon-btn" data-act="mpPgWeek" data-by="-1" aria-label="The week before" ${pg.start && addDays(k0, -1) < pg.start ? 'disabled' : ''}>${ic('chev-l')}</button><span class="small"><b>${at.state === 'on' ? `Week ${at.week + 1} of ${at.of}` : at.state === 'before' ? 'Not started yet' : 'Finished'}</b>${end ? ' · until ' + shortDate(end) : ''}</span><button class="icon-btn" data-act="mpPgWeek" data-by="1" aria-label="The week after" ${end && addDays(k0, 7) > end ? 'disabled' : ''}>${ic('chev-r')}</button></div>`
+      ? `<div class="between"><button class="icon-btn" data-act="mpPgWeek" data-by="-1" aria-label="The week before" ${pg.start && addDays(k0, -1) < pg.start ? 'disabled' : ''}>${ic('chev-l')}</button><span class="small"><b>${at.state === 'on' ? `Week ${at.week + 1} of ${at.of}` : at.state === 'before' ? 'Not started yet' : 'Finished'}</b>${end ? ' · until ' + shortDate(end) : ''}</span>${end && addDays(k0, 7) > end && after ? `<button class="icon-btn" data-act="mpOpen" data-id="${after.id}" data-k="${after.from}" aria-label="The next plan, ${esc(after.title)}">${ic('chev-r')}</button>` : `<button class="icon-btn" data-act="mpPgWeek" data-by="1" aria-label="The week after" ${end && addDays(k0, 7) > end ? 'disabled' : ''}>${ic('chev-r')}</button>`}</div>`
       : '';
     strip = `<div class="mp-strip" id="mpPgStrip">${Array.from({ length: 7 }, (_, j) => {
       const k = addDays(k0, j),
@@ -1007,7 +1119,7 @@ function mpPgDraw() {
     i >= 0 && b.days[i]
       ? mpDayHtml(it, i, pg.live ? pg.k : '', pg.live)
       : `<p class="empty">${pg.live && pg.start && pg.k < pg.start ? 'This plan starts ' + inDate(pg.start) + '.' : 'Nothing is planned for this day.'}</p>`
-  }${pg.live ? `<p class="tiny muted">From ${esc(CG.coach.coach_name)}. General guidance, not medical advice.</p>` : `<p class="tiny muted">What a client sees. They can log a meal or the whole day, and take a swap you allowed.</p>`}`;
+  }${pg.live ? mpAheadHtml(it.id) : ''}${pg.live ? `<p class="tiny muted">From ${esc(CG.coach.coach_name)}. General guidance, not medical advice.</p>` : `<p class="tiny muted">What a client sees. They can log a meal or the whole day, and take a swap you allowed.</p>`}`;
 }
 A.mpPgDay = ({ k }) => {
   MP.pg.k = k;
@@ -1019,7 +1131,7 @@ A.mpPgI = ({ i }) => {
 };
 A.mpPgWeek = ({ by }) => {
   const pg = MP.pg,
-    end = planEnd(pg.it.body, pg.start);
+    end = pg.to;
   let k = addDays(pg.k, +by * 7);
   if (pg.start && k < pg.start) k = pg.start;
   if (end && k > end) k = end;

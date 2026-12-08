@@ -1357,6 +1357,7 @@ A.ideas = () => {
     <label class="f">Leave out<input class="inp" id="idAvoid" value="${esc(P.avoid || '')}" placeholder="Mushrooms, coriander" autocomplete="off" data-on="idAvoid"></label>
     <button class="btn ember" data-act="ideasGo">${ic('spark')} Cook me something</button>
     <button class="btn ghost" data-act="menuPhoto">${ic('menu')} Eating out? Scan the menu</button>
+    <button class="btn ghost" data-act="airOpen" id="idFridge">${ic('fork')} Cook from what I have</button>
     <div id="ideasOut"></div></div>`,
     true,
   );
