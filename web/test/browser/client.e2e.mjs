@@ -143,7 +143,8 @@ try {
     await pg.click('[data-act="swStep"][data-n="1"]');
     await pg.click('[data-act="swStep"][data-n="-1"]');
     await pg.waitForSelector('#chSince');
-    assert.match(await text(pg, '#chSince'), /^Since you last looked \| Earlier today/);
+    // run in the last hour of the day, "an hour on" is tomorrow and the look was yesterday
+    assert.match(await text(pg, '#chSince'), /^Since you last looked \| (Earlier today|Yesterday)/);
   });
 
   await step('the charts cover 7, 14 or 30 days, as the coach chooses, and the choice is kept', async () => {
