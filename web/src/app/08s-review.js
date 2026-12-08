@@ -321,7 +321,7 @@ A.coPulse = async () => {
   saveCO();
   cvLog(c.id, on ? 'Asked for a daily pulse' : 'Stopped the daily pulse');
   renderClient();
-  toast(on ? 'They are asked each day on Today.' : 'Stopped.');
+  toast(on ? 'They are asked each day on Overview.' : 'Stopped.');
 };
 
 /* ---------- a reply, shown to the client: its words, and a link in it made into a button ---------- */
