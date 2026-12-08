@@ -439,7 +439,7 @@ A.tuOpen = () => {
     next = tourNext(side, tuState(side), tuWho(side));
   openSheet(
     `${sh('Take the tour')}<div class="sheet-b stack" id="tuList">
-      <p class="small muted">${side === 'coach' ? 'A walk round the coach view on your Sample clients, a chapter at a time. Nothing in it reaches a real person.' : 'A walk round Ember on your own screens, a chapter at a time. Nothing is logged or changed while you look.'} ${pr.all ? 'You have done every chapter.' : pr.done ? `${pr.done} of ${pr.n} done, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} left.` : `${pr.n} chapters, about ${pr.mins} minutes in all.`}</p>
+      <p class="small muted">${side === 'coach' ? 'A walk round the coach view on your Sample clients, a chapter at a time. Nothing in it reaches a real person.' : 'A walk round Ember on your own screens, a chapter at a time. Nothing is logged or changed while you look.'} ${pr.all ? 'You have done every chapter.' : pr.done ? `${pr.done} of ${pr.n} done, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} left.` : `${pr.n === 1 ? 'One chapter' : pr.n + ' chapters'}, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} in all.`}</p>
       <div class="tu-chs">${list
         .map(
           (c, i) =>

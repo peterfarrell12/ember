@@ -110,7 +110,8 @@ try {
               const found = await pg.evaluate(sel => {
                 const el = [...document.querySelectorAll(sel)].find(e => e.getBoundingClientRect().width > 1);
                 if (!el) return false;
-                el.click();
+                // a bar in a chart is SVG, which has no click() of its own
+                el.click ? el.click() : el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
                 return true;
               }, b.sel);
               if (!found) {

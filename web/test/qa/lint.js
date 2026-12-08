@@ -24,6 +24,8 @@
         x.closest('.scrim, .sheet, .menu, .bellp, .cmdk, [role=dialog], .pg, aside, header, nav, .tabs');
       if (layer(hit) !== layer(el)) return false;
     }
+    // inside a folded <details>: the browser keeps a box for it but draws nothing
+    if (el.checkVisibility && !el.checkVisibility()) return false;
     // inside something folded away or scrolled out of a clipping parent
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       const ps = getComputedStyle(p);

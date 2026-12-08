@@ -118,6 +118,45 @@ export const ME_SCREENS = [
     go: then(on('today', 'myHabitsEdit'), pg => act(pg, 'hbNew')),
     files: ['08wh-habits.js'],
   },
+  {
+    id: 'targets.daily',
+    area: 'Habits',
+    name: 'Daily targets',
+    go: then(
+      on('today', 'tgOpen'),
+      pg => act(pg, 'tgFlip', { k: 'steps' }),
+      pg => act(pg, 'tgFlip', { k: 'water' }),
+    ),
+    files: ['08wj-targets.js', 'links.js'],
+  },
+  {
+    id: 'today.targets',
+    area: 'Habits',
+    name: 'Today with daily targets set',
+    go: then(
+      on('today', 'tgOpen'),
+      pg => act(pg, 'tgFlip', { k: 'steps' }),
+      pg => act(pg, 'tgFlip', { k: 'water' }),
+      pg => act(pg, 'tgFlip', { k: 'sleep' }),
+      '#tgSave',
+      async pg => {
+        for (let i = 0; i < 6 && (await pg.locator('.cele [data-act="celeNext"]').count()); i++) {
+          await pg.evaluate(() => document.querySelector('.cele [data-act="celeNext"]').click());
+          await settle(pg, 350);
+        }
+        await settle(pg, 2700);
+        await pg.evaluate(() => document.querySelector('#todoTg')?.scrollIntoView({ block: 'center' }));
+      },
+    ),
+    files: ['08wj-targets.js', '08wh-habits.js', 'links.js'],
+  },
+  {
+    id: 'sleepsteps',
+    area: 'Trackers',
+    name: 'Sleep and steps typed in',
+    go: on('today', 'bodyType'),
+    files: ['08wm-today.js'],
+  },
   { id: 'water', area: 'Trackers', name: 'Water', go: on('today', 'waterSheet'), files: ['04-flows.js'] },
   { id: 'weighin', area: 'Trackers', name: 'Weigh-in', go: on('today', 'addWeight'), files: ['04-flows.js'] },
   {

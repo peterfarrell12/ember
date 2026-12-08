@@ -11,12 +11,14 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export const WEB = fileURLToPath(new URL('../..', import.meta.url));
 const PROTO = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
-/* serve web/dist on a free port; the caller builds first (npm run qa does) */
+/* serve web/dist on a free port; the caller builds first (npm run qa does). QA_DIST names another build
+   folder, so a fix can be tried (`npx vite build --outDir dist-try`) while a long run still reads web/dist */
 export async function serve(port = 8797) {
-  if (!fs.existsSync(path.join(WEB, 'dist', 'index.html')))
-    throw new Error('No build in web/dist: run `npx vite build` first');
+  const dist = path.resolve(WEB, process.env.QA_DIST || 'dist');
+  if (!fs.existsSync(path.join(dist, 'index.html')))
+    throw new Error('No build in ' + dist + ': run `npx vite build` first');
   const server = spawn('python3', ['-m', 'http.server', String(port)], {
-    cwd: path.join(WEB, 'dist'),
+    cwd: dist,
     stdio: 'ignore',
   });
   await new Promise(r => setTimeout(r, 800));

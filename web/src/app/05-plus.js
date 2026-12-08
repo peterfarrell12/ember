@@ -216,6 +216,7 @@ A.saveExercise = async () => {
     k = r0(num($('#exK').value)),
     km = r1(num($('#exKm').value));
   if (min <= 0 && k <= 0) return toast('Enter how long you went for.');
+  if (min > 1440) return toast('A day has 1,440 minutes. Check how long you went for.');
   const d = await loadDay(S.date);
   const x = { id: newId(), n, k, min, ...(km ? { km } : {}), src: 'm' };
   d.x.push(x);
@@ -466,6 +467,14 @@ A.saveWeight = async () => {
   const kg = r1(num($('#wtKg').value)),
     d = $('#wtD').value || today();
   if (kg < 25 || kg > 400) return toast('Enter a weight in kilograms.');
+  // a figure a long way from the last weigh-in is nearly always a slip of the thumb: said once before it is saved
+  const near = P.wts.filter(w => w.d !== d).pop();
+  if (guided() && near && Math.abs(kg - near.kg) > Math.max(15, near.kg * 0.15) && A.saveWeight.sure !== kg) {
+    A.saveWeight.sure = kg;
+    return toast(
+      'That is ' + r1(Math.abs(kg - near.kg)) + ' kg from your last weigh-in. Check it, or tap again to save.',
+    );
+  }
   const had = P.wts.some(w => w.d === d);
   P.wts = P.wts
     .filter(w => w.d !== d)
@@ -677,7 +686,7 @@ function viewWeight(days) {
       <p class="small muted">Worked out from ${m.days} logged days averaging ${fmt(m.avg)} kcal and how your trend weight moved over ${m.span} days. The formula guessed ${fmt(m.formula)}${m.device ? ', and your devices report ' + fmt(m.device) : ''}.</p>
       <button class="btn sm ghost" data-act="retune" style="align-self:flex-start">Retune my calorie target</button>`;
   else
-    td = `<p class="small muted">${m.odd ? 'The numbers from the last four weeks do not add up to a believable figure yet. Keep logging full days and it will settle.' : 'Ember measures what you really burn from your food log and your weight trend. To unlock it it needs ' + [m.need.days ? m.need.days + ' more logged day' + (m.need.days === 1 ? '' : 's') : '', m.need.weighs ? m.need.weighs + ' more weigh-in' + (m.need.weighs === 1 ? '' : 's') : '', !m.need.days && !m.need.weighs && m.need.span ? 'weigh-ins spread over ' + r0(m.need.span) + ' more days' : ''].filter(Boolean).join(' and ') + '.'}${m.device ? ' Your devices report about ' + fmt(m.device) + ' kcal a day.' : ''}</p>`;
+    td = `<p class="small muted">${m.odd ? 'The numbers from the last four weeks do not add up to a believable figure yet. Keep logging full days and it will settle.' : 'Ember measures what you really burn from your food log and your weight trend. To unlock, it needs ' + [m.need.days ? m.need.days + ' more logged day' + (m.need.days === 1 ? '' : 's') : '', m.need.weighs ? m.need.weighs + ' more weigh-in' + (m.need.weighs === 1 ? '' : 's') : '', !m.need.days && !m.need.weighs && m.need.span ? 'weigh-ins spread over ' + r0(m.need.span) + ' more days' : ''].filter(Boolean).join(' and ') + '.'}${m.device ? ' Your devices report about ' + fmt(m.device) + ' kcal a day.' : ''}</p>`;
   return `<section class="card stack"><div class="between"><div><div class="muted small" style="font-weight:600">Trend weight</div><div class="num" style="font-size:40px;line-height:1.05">${r1(last.t)} kg</div></div>${add}</div>
     <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">Scale ${last.kg} kg · ${niceDate(last.d)}</span>${ts.length > 1 ? `<span class="pill">${sg(r1(last.t - ts[0].t))} since ${niceDate(ts[0].d)}</span>` : ''}</div>
     ${chart}${

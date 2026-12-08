@@ -176,7 +176,7 @@ A.tgSave = async () => {
     // today is saved again, so a target already met is ticked at once, with its XP
     commitDay(await loadDay(t));
     render();
-    return toast(on ? 'Saved. They are on To do today.' : 'Switched off.');
+    return toast(!on ? 'Switched off.' : on === 1 ? 'Saved. It is on To do today.' : 'Saved. They are on To do today.');
   }
   const c = getClient(TGT.cid);
   if (!c) return;
