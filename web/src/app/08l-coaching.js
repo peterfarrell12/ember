@@ -61,6 +61,7 @@ async function cgLoad(force) {
       PAY.reqs,
       PAY.acct,
       PAY.srv,
+      P.coEnded,
     ]);
   const before = mark();
   try {
