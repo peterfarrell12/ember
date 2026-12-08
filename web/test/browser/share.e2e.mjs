@@ -167,9 +167,9 @@ const person = async (width, { at = '#today', height = 900, dark = false, coach 
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   if (coach) {
-    await pg.click('#chipYou');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="modeGo"][data-m="coach"]');
     await pg.waitForTimeout(600);
     if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -262,6 +262,9 @@ await step('a link shared to the web app opens on the recipe, matched and added 
   await pg.click('#rsWithPick [data-act="rsWith"]');
   await pg.click('#rsLog');
   await pg.waitForSelector('.sheet', { state: 'detached' });
+  await pg.waitForTimeout(600);
+  await pastCele(pg);
+  await pg.click('.tabs [data-tab="nutrition"]');
   assert.match(await text(pg, '#main'), /Chicken and chickpea curry/);
   assert.match(await text(pg, '#main'), /Basmati rice/i);
   await shot(pg, 'share-390-logged');

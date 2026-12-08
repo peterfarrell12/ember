@@ -178,7 +178,8 @@ try {
     async () => {
       await b.keyboard.press("Escape");
       await b.click('[data-act="tab"][data-tab="today"]');
-      await b.click(".fab");
+      await b.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await b.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await b.fill("#q", "banana");
       await b.click("#addList .res >> nth=0");
       await b.click("#fdGo");
@@ -278,7 +279,7 @@ try {
     }
     // what moved to the Nutrition page (the diary import) is opened from there
     await pg.click(
-      act === "importDiary" ? 'nav.tabs [data-tab="nutrition"]' : "#chipYou",
+      act === "importDiary" ? 'nav.tabs [data-tab="nutrition"]' : '#chipYou:not(.hide), .tabs [data-tab="you"]',
     );
     await pg.click(`[data-act="${act}"]`);
   };
@@ -397,7 +398,7 @@ try {
       );
       await b.keyboard.press("Escape");
       await b.waitForTimeout(300);
-      await b.click("#chipYou"); // the import was opened from Nutrition; the figures are on You
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]'); // the import was opened from Nutrition; the figures are on You
       assert.match(
         await text(b, ".pstats"),
         /^1 \| day streak \| 6 \| days logged/,

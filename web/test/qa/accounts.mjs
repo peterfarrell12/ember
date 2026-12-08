@@ -391,7 +391,7 @@ try {
       id: 'me.coach',
       area: "The client's side",
       name: 'Client: their Coach space',
-      go: async pg => tap(pg, '#chipYou'),
+      go: async pg => tap(pg, '#chipYou:not(.hide), .tabs [data-tab="you"]'),
     },
     { id: 'me.chat', area: "The client's side", name: 'Client: the conversation', go: async pg => act(pg, 'chat') },
   ];

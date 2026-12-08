@@ -191,8 +191,8 @@ try {
   });
 
   await step('Settings, Privacy and data has Ember AI and emails, both off until chosen', async () => {
-    await pg.click('#chipYou');
-    await pg.click('.phero-set');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+    await pg.click('[data-act="stOpen"]');
     await pg.click('[data-act="stGo"][data-sec="priv"]');
     await pg.waitForSelector('#st-priv');
     const t = await text(pg, '#st-priv');
@@ -302,7 +302,7 @@ try {
       assert.doesNotMatch(await text(p, '#main'), /Apple Health/, 'Today does not ask a second time');
       // nor after closing and opening the app again
       await p.reload();
-      await p.waitForSelector('.hero2');
+      await p.waitForSelector('#fvTargets');
       await p.waitForTimeout(600);
       assert.doesNotMatch(await text(p, 'body'), /Fill in your day from Apple Health/);
       await p.context().close();
@@ -381,11 +381,15 @@ try {
       const p = await open();
       await firstLogDone(p);
       assert.equal(await sheetAfterDayOne(p, /never shown/), false);
-      await p.waitForSelector('.hero2');
+      await p.waitForSelector('#fvTargets');
       // beside the macros in the calories card, and said to a screen reader with where the figure comes from
-      assert.match(await text(p, '.h-mac'), /Fibre \| [\d.]+ \/ 30 g/);
-      assert.match(await p.getAttribute('.h-mac', 'aria-label'), /fibre [\d.]+ of 30 g, the guideline for adults/);
-      await p.click('.fab');
+      assert.match(await text(p, '#fvNutrition'), /Fibre \| [\d.]+ \| \/ 30 g|Fibre \| [\d.]+ \/ 30 g/);
+      assert.match(
+        await p.getAttribute('#fvNutrition', 'aria-label'),
+        /fibre [\d.]+ of 30 g, the guideline for adults/,
+      );
+      await p.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await p.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       // Alcohol is a shortcut on the Add sheet: the food tables' own figures, a pint one tap away
       await p.waitForSelector('#addCuts [data-act="addCut"][data-k="alc"]');
       await p.click('#addCuts [data-k="alc"]');
@@ -471,7 +475,7 @@ try {
       // their own diary asks about their health information first
       await p.waitForSelector('#hcCard');
       await born(p, '03', '03', '1990');
-      await p.waitForSelector('.hero2');
+      await p.waitForSelector('#fvTargets');
       assert.match(await text(p, '#main'), /Set your own targets/);
       await p.click('.next [data-act="openTargets"]');
       await details(p, { sex: 'Male', cm: '180', kg: '80' });

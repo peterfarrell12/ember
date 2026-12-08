@@ -51,9 +51,9 @@ const open = async ({ width = 390, scheme = 'light', coach = false } = {}) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   if (coach) {
-    await pg.click('#chipYou');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="modeGo"][data-m="coach"]');
     await pg.waitForTimeout(600);
     if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -126,7 +126,8 @@ try {
 
   await step("the person's own Body view: one sheet logs weight, measurements and body fat", async () => {
     const pg = await open({ width: 390 });
-    await pg.click('.tabs [data-tab="progress"]');
+    await pg.click('.tabs [data-tab="today"]');
+    await pg.click('#fvProgress [data-tab="progress"]');
     await pg.click('[data-act="pview"][data-v="weight"]');
     await pg.waitForSelector('#pgStrip');
     assert.equal(await pg.innerText('[data-act="pview"][data-v="weight"]'), 'Body');
@@ -154,7 +155,8 @@ try {
     await ctx.addInitScript(() => localStorage.setItem('ember:device-only', '1'));
     const p = await ctx.newPage();
     await p.goto(APP);
-    await p.waitForSelector('.tabs [data-tab="progress"]');
+    await p.waitForSelector('.tabs [data-tab="today"]');
+    await p.click('.tabs [data-tab="today"]');
     await p.click('.tabs [data-tab="progress"]');
     assert.equal(await p.innerText('[data-act="pview"][data-v="weight"]'), 'Weight');
     await ctx.close();

@@ -51,8 +51,8 @@ const coach = async (width, height = 900) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -280,8 +280,9 @@ try {
     await p.fill('#hcM', '6');
     await p.fill('#hcY', '1990');
     await p.click('#hcCard .btn');
-    await p.waitForSelector('.tabs [data-tab="progress"]');
-    await p.click('.tabs [data-tab="progress"]');
+    await p.waitForSelector('.tabs [data-tab="today"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.click('#fvProgress [data-tab="progress"]');
     await p.click('[data-seg] [data-v="ins"], [data-act="seg"][data-v="ins"]').catch(() => {});
     if (!(await p.locator('#chFort').count())) await p.locator('button:has-text("Insights")').first().click();
     await p.waitForSelector('#chFort');
