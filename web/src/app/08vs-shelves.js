@@ -150,7 +150,15 @@ function lbRowProg(p) {
     kind: 'Programme',
     shelf: 'progs',
     n: r.n,
-    s: [lbPl(r.days, 'day') + ' a week', r.weeks ? r.weeks + ' weeks' : 'Ongoing', r.sets + ' sets'].join(' · '),
+    s: [
+      lbPl(r.days, 'day') + ' a week',
+      guided() && hasBlocks(p)
+        ? lbPl(progBlocks(p).length, 'block') + (progWeeks(p) ? ', ' + progWeeks(p) + ' weeks' : '')
+        : r.weeks
+          ? r.weeks + ' weeks'
+          : 'Ongoing',
+      r.sets + ' sets',
+    ].join(' · '),
     who: { n: r.on },
     ed: r.ed,
     tags: r.tags,

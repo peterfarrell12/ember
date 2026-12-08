@@ -27,6 +27,9 @@ const LB = {
   xg: '',
   learn: 'pkgs', // which part of Learning: pkgs or vault
   pv: 'in', // what a page shows under its header: 'in' what is in it, 'who' who has it
+  eb: 0, // the block open in the builder (08vw-progblocks.js)
+  bk: 0, // the block shown on a programme's page
+  fold: '', // the folder of programmes shown: '' all, '-' those in none
 };
 const LB_TABS = ['library', 'ltrain', 'learn', 'recipes', 'vault', 'pkgs'];
 const lbIsTab = t => LB_TABS.includes(t);
@@ -140,13 +143,22 @@ function lbProgChips(tags) {
 }
 function lbProgList() {
   const all = lbProgs(),
-    rows = libRows(all, { q: LB.q, tag: LB.tag, use: LB.use }, { k: 'ed' });
+    rows = pfShown(libRows(all, { q: LB.q, tag: LB.tag, use: LB.use }, { k: 'ed' }));
   if (!all.length)
     return `${lbProgChips([])}<section class="card stack lb-empty"><h2>Your programmes live here</h2><p class="small muted">Write one with the days side by side, lay one out by body part in a minute, or start from one of Ember's.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="lbNewProg" style="width:auto">${ic('edit')} Write a programme</button><button class="btn sm ghost" data-act="pbOpen" style="width:auto">${ic('bolt')} By body part</button><button class="btn sm ghost" data-act="lbKind" data-k="starters" style="width:auto">${ic('book')} Ember's starters</button></div></section>`;
-  return `${lbProgChips(libTags(all))}${lbRowsHtml(
+  const list = lbRowsHtml(
     rows.map(r => lbRowProg(S.progs[r.id])),
-    { kind: false },
-  )}`;
+    {
+      kind: false,
+      ...(guided() && LB.fold && !LB.q && !LB.tag && !LB.use
+        ? { empty: 'Nothing in this folder yet. Open a programme and choose Folder to move it here.' }
+        : {}),
+    },
+  );
+  // with an account the folders sit beside the list (08vw-progblocks.js)
+  return guided()
+    ? `${lbProgChips(libTags(all))}<div class="pf-wrap">${pfRail(all.length)}<div class="pf-main">${list}</div></div>`
+    : `${lbProgChips(libTags(all))}${list}`;
 }
 A.lbUse = ({ v }) => {
   LB.use = v || '';
@@ -160,6 +172,7 @@ A.lbTag = ({ t }) => {
 
 /* ---------- a programme, a starter, a workout or a rehab plan, on a page of its own ---------- */
 A.lbOpen = ({ id }) => {
+  LB.bk = 0;
   closeAll();
   LB.open = id;
   LB.wk = 0;
@@ -193,6 +206,8 @@ function lbSrc(open) {
       tags: p.tags || [],
       ed: p.ed,
       own: true,
+      ...(p.blocks ? { blocks: p.blocks } : {}),
+      ...(p.folder ? { folder: p.folder } : {}),
     };
   }
   if (k === 't') {
@@ -223,11 +238,14 @@ function lbSrc(open) {
   return null;
 }
 function lbPage() {
-  const s = lbSrc(LB.open);
-  if (!s) {
+  const s0 = lbSrc(LB.open);
+  if (!s0) {
     LB.open = '';
     return lbTraining();
   }
+  // a programme in blocks shows one block at a time
+  const s = pbPageSrc(s0),
+    nb = guided() && hasBlocks(s0) ? progBlocks(s0) : null;
   const r = progCounts(s),
     on = s.k === 'p' ? lbOnProg(s.id) : s.k === 'r' ? lbOnRehab(s) : [],
     back = s.k === 'w' ? 'Workouts' : s.k === 'r' ? 'Rehab plans' : 'Programmes',
@@ -238,6 +256,9 @@ function lbPage() {
   const acts = [
     s.k === 't' ? btn('lbCopy', 'copy', 'Copy to mine') : '',
     s.k === 'p' ? btn('lbDup', 'copy', 'Duplicate') : '',
+    s.k === 'p' && guided()
+      ? `<button class="btn sm ghost" data-act="pfMove" data-id="${esc(s.id)}" id="pfMove">${ic('book')} ${cleanFolder(s.folder) ? esc(cleanFolder(s.folder)) : 'Folder'}</button>`
+      : '',
     s.k === 'r' ? btn('lbRDup', 'copy', s.own ? 'Duplicate' : 'Copy to mine') : '',
     s.k === 'p' ? btn('lbEdit', 'edit', 'Edit') : '',
     s.k === 'r' && s.own ? btn('lbREdit', 'edit', 'Edit') : '',
@@ -266,30 +287,35 @@ function lbPage() {
             : `<p class="small muted">${s.k === 't' || (s.k === 'r' && !s.own) ? 'Copy it to your library to change it, or assign it as it is.' : 'Assign it to one client or several at once.'}</p>`
         }${s.k === 'p' ? `<button class="link" data-act="lbDel" data-id="${esc(s.id)}" id="lbDel" style="align-self:flex-start;color:var(--muted)">Delete this programme</button>` : ''}${s.k === 'r' && s.own ? `<button class="link" data-act="lbRDel" data-id="${esc(s.id)}" id="lbRDel" style="align-self:flex-start;color:var(--muted)">Delete this rehab plan</button>` : ''}</section>`;
   return `<button class="link lb-back" data-act="lbBack">${ic('chev-l')} Library / ${back}</button>
-    ${lbHead(esc(s.n), [s.rehab ? lbPl(s.days.length, 'phase') : s.k === 'w' ? 'Workout' : lbPl(r.days, 'day') + ' a week', s.weeks ? s.weeks + ' weeks' : '', lbPl(r.ex, 'exercise'), r.sets + ' sets' + (s.k === 'p' || s.k === 't' ? ' a week' : '')].filter(Boolean).join(' · '), acts, false)}
+    ${lbHead(esc(s.n), [s.rehab ? lbPl(s.days.length, 'phase') : s.k === 'w' ? 'Workout' : lbPl(r.days, 'day') + ' a week', nb ? lbPl(nb.length, 'block') + (progWeeks(s0) ? ', ' + progWeeks(s0) + ' weeks in all' : '') : s.weeks ? s.weeks + ' weeks' : '', lbPl(r.ex, 'exercise'), r.sets + ' sets' + (s.k === 'p' || s.k === 't' ? ' a week' : '')].filter(Boolean).join(' · '), acts, false)}
     ${s.about ? `<p class="lb-about">${esc(s.about)}</p>` : ''}${s.k === 'p' || s.k === 't' ? ruleLine(s) : ''}${s.tags && s.tags.length ? `<div class="row" style="gap:4px;flex-wrap:wrap">${s.tags.map(t => `<span class="pill tag">${esc(t)}</span>`).join('')}</div>` : ''}
     ${s.rehab ? `<p class="tiny muted" id="lbRehabNote">${REHAB_NOTE}</p>` : ''}
     ${s.k === 'w' ? '' : lbViews(who, on.length)}
-    ${who === 'who' ? clients : `${weeks}<div class="lb-days">${s.days.map((d, i) => lbDayCard(d, i, s, kinds[wk] === 'light')).join('')}</div>${s.k === 'w' ? clients : ''}`}`;
+    ${who === 'who' ? clients : `${pbPageTabs(s0)}${weeks}<div class="lb-days">${s.days.map((d, i) => lbDayCard(d, i, s, kinds[wk] === 'light')).join('')}</div>${s.k === 'w' ? clients : ''}`}`;
 }
 function lbDayCard(d, i, s, light) {
   const sets = (d.items || []).reduce((a, it) => a + (Number(it.sets) || 0), 0),
     gs = ssGroups(d.items || []),
-    inGroup = j => gs.some(g => j >= g.from && j <= g.to);
+    inGroup = j => gs.some(g => j >= g.from && j <= g.to),
+    letters = guided() ? rowLetters(d.items || []) : null;
   return `<section class="card lb-day"><div class="lb-dh"><b>${esc(d.n)}</b><span class="tiny muted">${[d.focus || d.goal || '', lbPl(sets, 'set')].filter(Boolean).join(' · ')}</span></div>
     ${
       (d.items || [])
         .map((it, j) => {
           const extra = [
-            it.rest ? 'rest ' + (it.rest >= 120 && it.rest % 60 === 0 ? it.rest / 60 + ' min' : it.rest + ' s') : '',
+            it.rest && !(letters && minOf(d.items, j))
+              ? 'rest ' + (it.rest >= 120 && it.rest % 60 === 0 ? it.rest / 60 + ' min' : it.rest + ' s')
+              : '',
             it.pct ? (light ? Math.round(it.pct * 0.6) : it.pct) + '% of best' : '',
             it.tempo ? 'tempo ' + it.tempo : '',
             it.effort || '',
-          ].filter(Boolean);
-          return `<div class="lb-ex ${inGroup(j) ? 'ss' : ''}"><div class="between"><span class="lb-en">${ssTag(d.items, j)}${esc(exn(it))}</span><b class="small tn">${esc(it.sets + ' × ' + it.reps)}</b></div>${extra.length ? `<span class="tiny muted">${esc(extra.join(' · '))}</span>` : ''}${it.alt && it.alt.length ? `<span class="tiny muted">Or ${esc(it.alt.join(', '))}</span>` : ''}${it.note ? `<span class="tiny">${esc(it.note)}</span>` : ''}</div>`;
+          ]
+            .concat(letters ? pbRowWords(d.items, j) : [])
+            .filter(Boolean);
+          return `<div class="lb-ex ${inGroup(j) ? 'ss' : ''}"><div class="between"><span class="lb-en">${letters ? `<span class="pb-l tn">${letters[j]}</span>` : ssTag(d.items, j)}${esc(exn(it))}</span><b class="small tn">${esc(letters && stOf(d.items, j) && minOf(d.items, j) ? it.reps : it.sets + ' × ' + it.reps)}</b></div>${extra.length ? `<span class="tiny muted">${esc(extra.join(' · '))}</span>` : ''}${it.alt && it.alt.length ? `<span class="tiny muted">Or ${esc(it.alt.join(', '))}</span>` : ''}${it.note ? `<span class="tiny">${esc(it.note)}</span>` : ''}</div>`;
         })
         .join('') || `<p class="small muted">No exercises.</p>`
-    }${ssNote(d.items || [])}</section>`;
+    }${letters ? '' : ssNote(d.items || [])}</section>`;
 }
 A.lbWk = ({ i }) => {
   LB.wk = +i;
@@ -584,6 +610,7 @@ A.lbEditWo = ({ id }) => {
 function lbEditStart(ed) {
   LB.ed = ed;
   LB.fd = 0;
+  pbStart(ed); // a programme in blocks opens on its first
   PE = { kind: 'prog', p: ed.p }; // the exercise sheet, the blocks and the progression card all work on PE
   if (S.tab !== 'ltrain') A.tab({ tab: 'ltrain' });
   else {
@@ -601,24 +628,26 @@ function lbBuilder() {
     wo = ed.kind === 'wo',
     rh = ed.kind === 'rehab', // a rehab plan: phases in place of days, no weeks, tags, progression or Ember AI beside it
     w = rh ? 'phase' : 'day',
-    tags = new Set(PROG_GOALS.concat(libTags(lbProgs())));
+    tags = new Set(PROG_GOALS.concat(libTags(lbProgs()))),
+    tb = pbOn(), // with an account the rows are a table (08vw-progblocks.js)
+    folders = tb && !wo ? pfAll() : [];
   const head = `<div class="lb-bh"><button class="link" data-act="lbEdCancel">${ic('chev-l')} ${p.id ? 'Back without saving' : 'Cancel'}</button><div class="row" style="gap:8px">${coDesk() ? (rh ? lbReadPill() : ptPill()) : ''}<span class="tiny muted">${wo ? '' : rh ? lbPl(p.days.length, 'phase') : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Save ${wo ? 'workout' : rh ? 'rehab plan' : 'programme'}</button></div></div>`;
   const meta = `<div class="lb-meta"><input class="inp lb-name" value="${esc(p.n)}" placeholder="${wo ? 'Name the workout' : rh ? 'Name the rehab plan' : 'Name the programme'}" data-on="lbEdName" aria-label="Name" autocomplete="off" maxlength="80">
     <input class="inp" value="${esc(p.about || '')}" placeholder="${rh ? 'Who it is for, in a line (optional)' : 'What it is for, in a line (optional)'}" data-on="lbEdAbout" aria-label="What it is for" autocomplete="off" maxlength="200">
-    ${wo || rh ? '' : `<div class="row lb-mrow"><label class="f lb-weeksin">Weeks<input class="inp" inputmode="numeric" value="${p.weeks || ''}" placeholder="Ongoing" data-on="lbEdWeeks" aria-label="How many weeks"></label><div class="chips lb-tags">${[...tags].map(t => `<button class="chip-b" data-act="lbEdTag" data-t="${esc(t)}" aria-pressed="${(p.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>`}</div>`;
+    ${wo || rh ? '' : `<div class="row lb-mrow"><label class="f lb-weeksin">${Array.isArray(p.blocks) ? 'Weeks in this block' : 'Weeks'}<input class="inp" inputmode="numeric" value="${p.weeks || ''}" placeholder="Ongoing" data-on="lbEdWeeks" aria-label="How many weeks"></label>${folders.length ? `<label class="f lb-foldin">Folder<select class="inp" data-on="pfEd" aria-label="Folder"><option value="">None</option>${folders.map(f => `<option ${cleanFolder(p.folder).toLowerCase() === f.n.toLowerCase() ? 'selected' : ''}>${esc(f.n)}</option>`).join('')}</select></label>` : ''}<div class="chips lb-tags">${[...tags].map(t => `<button class="chip-b" data-act="lbEdTag" data-t="${esc(t)}" aria-pressed="${(p.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>`}</div>`;
   const days = p.days
     .map((d, i) => {
       const gs = ssGroups(d.items),
-        inGroup = j => gs.some(g => j >= g.from && j <= g.to);
+        inGroup = j => gs.some(g => j >= g.from && j <= g.to),
+        letters = tb ? rowLetters(d.items) : [];
       return `<section class="card lb-bday ${LB.fd === i ? 'on' : ''}" data-lbz="${i}" data-act="lbFocus" data-i="${i}">
       ${wo ? '' : `<div class="lb-bdh"><input class="inp lb-dn" value="${esc(d.n)}" data-on="lbEdDay" data-i="${i}" aria-label="Name of ${w} ${i + 1}" autocomplete="off"><button class="icon-btn" data-act="lbDayMenu" data-i="${i}" aria-label="More for this ${w}">${ic('more', 'fill')}</button></div><input class="inp lb-df" value="${esc(d.focus || '')}" placeholder="${rh ? 'Goal of this phase, optional' : 'Focus, optional'}" data-on="lbEdFocus" data-i="${i}" aria-label="${rh ? 'Goal' : 'Focus'} of ${w} ${i + 1}" autocomplete="off">`}
-      <div class="lb-rows">${d.items.length ? `<div class="lb-row lb-rh" aria-hidden="true"><span></span><span>Exercise</span><span>Sets</span><span>Reps</span><span class="lb-rest">Rest, s</span><span></span></div>` : ''}${
+      <div class="lb-rows">${d.items.length ? (tb ? pbHeadHtml() : `<div class="lb-row lb-rh" aria-hidden="true"><span></span><span>Exercise</span><span>Sets</span><span>Reps</span><span class="lb-rest">Rest, s</span><span></span></div>`) : ''}${
         d.items
-          .map(
-            (
-              it,
-              j,
-            ) => `<div class="lb-row ${inGroup(j) ? 'ss' : ''} ${ptMarked(it) ? 'pt-chg' : ''}" draggable="true" data-lbd="${i}:${j}">
+          .map((it, j) =>
+            tb
+              ? pbRowHtml(d, i, it, j, letters, rh)
+              : `<div class="lb-row ${inGroup(j) ? 'ss' : ''} ${ptMarked(it) ? 'pt-chg' : ''}" draggable="true" data-lbd="${i}:${j}">
           <span class="lb-grip" aria-hidden="true"></span>
           <button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Tempo, effort, load, swaps, note">${ptMarked(it) ? `<span class="pt-nmw"><span class="pt-nml">${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span></span><span class="pt-chgw">Changed</span></span>` : `${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span>`}</button>
           <label class="lb-in"><input class="inp" inputmode="numeric" value="${it.sets}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="sets" aria-label="Sets of ${esc(exn(it))}"></label>
@@ -635,11 +664,11 @@ function lbBuilder() {
   const talk = ptOn() && !rh,
     desk = coDesk(),
     pill = rh ? lbReadPill() : ptPill();
-  return `<div id="lbBuild" class="${talk && !desk ? 'pt-phone' : ''}">${head}${!desk && pill ? `<div class="pt-pillrow">${pill}</div>` : ''}${meta}
+  return `<div id="lbBuild" class="${talk && !desk ? 'pt-phone' : ''} ${tb ? 'pb' : ''}">${head}${!desk && pill ? `<div class="pt-pillrow">${pill}</div>` : ''}${meta}${tb ? pbTabsHtml(p, wo) : ''}
     ${rh ? `<p class="tiny muted" id="lbRehabNote">${REHAB_NOTE}${ed.read ? ' Ember AI laid this out from the sheet as written: check every exercise, set and rep against the original before you save.' : ''}</p>` : ''}
     <div class="lb-bwrap ${talk && desk && ptT(ed).side === 'ai' ? 'pt-wide' : ''}"><div class="lb-bdays">${days}${wo ? '' : `<button class="card lb-addday" data-act="lbAddDay">${ic('plus')} Add a ${w}</button>`}</div>${talk && desk ? ptSide() : lbPanel()}</div>
     ${wo || rh ? '' : ruleCard(p)}
-    <p class="tiny muted">${coDesk() ? `Drag a row to move it, within a ${w} or to another. ` : ''}Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. ${rh ? '' : ' The link button pairs it with the next as a superset.'}</p>${talk && !desk ? ptDock() : ''}</div>`;
+    <p class="tiny muted">${coDesk() ? `Drag a row to move it, within a ${w} or to another. ` : ''}${tb ? "Your client sees only the fields you fill in. Tap an exercise's name for everything about it; the link button pairs it with the next, as a superset or as part of an EMOM or AMRAP." : `Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. ${rh ? '' : ' The link button pairs it with the next as a superset.'}`}</p>${talk && !desk ? ptDock() : ''}</div>`;
 }
 /* the exercise library, beside the days */
 function lbPanel() {
@@ -687,9 +716,14 @@ I.lbEdIt = el => {
     f = el.dataset.f,
     v = el.value.trim();
   if (!it) return;
+  if (pbEdit(it, f, v)) return;
   if (f === 'sets') it.sets = clamp(r0(num(v, it.sets)), 1, 12);
   else if (f === 'rest') it.rest = clamp(r0(num(v)), 0, 900);
   else if (v) it.reps = v.slice(0, 16);
+};
+I.pfEd = el => {
+  const f = cleanFolder(el.value);
+  f ? (LB.ed.p.folder = f) : delete LB.ed.p.folder;
 };
 I.lbXq = el => {
   LB.xq = el.value;
@@ -815,9 +849,15 @@ A.lbEdSave = () => {
     if (n) n.focus();
     return toast('Give it a name.');
   }
+  if (guided() && ed.kind === 'prog' && Array.isArray(p.blocks)) {
+    pbSync();
+    const empty = p.blocks.find(b => !b.days.some(d => d.items.length));
+    if (empty) return toast(empty.n + ' has no exercises yet. Add one, or remove the block.');
+  }
   const days = p.days.filter(d => d.items.length);
   if (!days.length) return toast('Add at least one exercise.');
   if (ed.kind === 'rehab') return lbRehabSave(ed, days);
+  if (guided()) pbCleanDays(days);
   if (ed.kind === 'wo') {
     const id = p.id || 'b' + newId(),
       w = { id, n: p.n.slice(0, 80), about: (p.about || '').trim(), items: days[0].items, ed: Date.now() };
@@ -832,6 +872,7 @@ A.lbEdSave = () => {
     return toast('Workout saved.', 'good');
   }
   p.days = days.map(d => ({ ...d, n: (d.n || '').trim() || 'Day' }));
+  if (guided()) pbSaveBlocks(p);
   p.about = (p.about || '').trim();
   if (!p.id) p.id = newId();
   saveProg(p);
