@@ -1744,7 +1744,7 @@ function renderRecipe() {
               .join('') || '<p class="empty">No ingredients yet.</p>'
       }
       <button class="addline" data-act="reAdd">${ic('plus')} Add an ingredient</button><button class="addline" data-act="reSay" style="border-top:0;margin-top:0">${ic('mic')} Describe the ingredients</button>${recipeLinkOn() ? `<button class="addline" data-act="reLink" style="border-top:0;margin-top:0">${ic('link')} Import from a link</button>` : ''}${recipeFromLine(RE)}</div>
-    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal${guided() && withWords(t.k / sv, RE.items) ? `, <span id="reWith">${esc(withWords(t.k / sv, RE.items))}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}`;
+    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal${guided() && withWords(t.k / sv, RE.items) ? `, <span id="reWith">${esc(withWords(t.k / sv, RE.items))}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how && (!navNew() || RE.url) ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}${navNew() ? reCookHtml(RE) : ''}`;
 }
 I.reName = el => (RE.n = el.value);
 I.reSv = el => {
@@ -2421,6 +2421,7 @@ async function boot() {
     ps.forEach(p => (S.progs[p.id] = p));
     await loadCO();
     await cyLoad(); // her cycle record, a document of its own (08wl-cycle.js)
+    await shopLoad(); // the shopping list, a document of its own (05k-shop.js)
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {

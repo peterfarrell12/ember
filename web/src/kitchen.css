@@ -1,0 +1,521 @@
+/* The Nutrition tab, the cookbook and the shopping list (08wn-nav.js, 08wq-cookbook.js, 05k-shop.js) */
+
+/* ---------- the week and the streak ---------- */
+.nv-st {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 12px 12px 12px 10px;
+}
+.nv-wk {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.nv-wd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.nv-wd i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.nv-wd i svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.nv-wd.on i {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.nv-wd.cov i {
+  border-color: var(--ice);
+  color: var(--ice);
+}
+.nv-wd.now i {
+  border-color: var(--ember);
+}
+.nv-wd.fut {
+  opacity: 0.45;
+}
+.nv-wd.sel span {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nv-fl {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  min-height: 40px;
+}
+.nv-fl svg {
+  width: 18px;
+  height: 18px;
+}
+.nv-fl b {
+  font-family: var(--display);
+  font-size: 18px;
+}
+.nv-fl small {
+  font-size: 12px;
+  font-weight: 600;
+}
+.nv-fl.off {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ---------- calories and macros ---------- */
+.nv-big {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.nv-big span {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.nv-big b {
+  font-family: var(--display);
+  font-size: 36px;
+  line-height: 1;
+  color: var(--ink);
+  margin-right: 2px;
+}
+.nv-big small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.nv-bar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 12px 0 14px;
+}
+.nv-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--primary);
+}
+.nv-bar i.over {
+  background: var(--ember);
+}
+.nv-m3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.nv-m3 div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.nv-m3 span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.nv-m3 i {
+  display: block;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.nv-m3 i u {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+}
+.nv-m3 em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nv-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0 0;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.nv-more svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.15s;
+}
+.nv-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+#nvMoreBox {
+  margin-top: 4px;
+}
+
+/* ---------- the diary by meal ---------- */
+.nv-mlb {
+  min-width: 0;
+  padding: 2px 0;
+}
+.nv-mlb small.ell {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nv-mlh .mc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+.nv-log {
+  width: auto;
+  flex: none;
+  min-width: 56px;
+}
+.nv-pl {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 8px 0 2px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.nv-pl .grow {
+  min-width: 0;
+}
+.nv-pl small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+}
+.nv-pl b {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+}
+.nv-pl .btn {
+  width: auto;
+  flex: none;
+}
+.nv-mt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.nv-in .nv-e:first-of-type {
+  margin-top: 2px;
+}
+.nv-plan {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+  padding: 10px 0 6px;
+  font-size: 13px;
+}
+.nv-plan > button.grow {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  text-align: left;
+  color: var(--muted);
+  min-height: 40px;
+}
+.nv-plan > button.grow svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.nv-plan .btn {
+  width: auto;
+  flex: none;
+}
+
+/* ---------- the five tiles ---------- */
+.nv-tiles.odd > :last-child {
+  grid-column: 1 / -1;
+}
+
+/* ---------- the cookbook ---------- */
+.cb-top {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  margin-bottom: var(--s3);
+}
+.cb-top .searchbar {
+  min-width: 0;
+  margin: 0;
+}
+.cb-fbtn {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.cb-fbtn.on {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.cb-fbtn b {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--ember);
+  color: var(--on-ember);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}
+#cbOn {
+  margin: var(--s3) 0 0;
+}
+#cbOn .chip-b {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+#cbOn .chip-b svg {
+  width: 14px;
+  height: 14px;
+}
+#cbList {
+  margin-top: var(--s3);
+}
+.cb-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 900px) {
+  body.mew .cb-grid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  }
+}
+.cb-card .kt-pic.cb-ph {
+  aspect-ratio: 5 / 2;
+  background: var(--surface-2);
+}
+.cb-card .kt-c b {
+  font-size: 14.5px;
+}
+.cb-sv {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 2px;
+}
+.cb-sv b {
+  font-size: 13px;
+  min-width: 76px;
+  text-align: center;
+}
+.cb-sv .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+.cb-chips .pill {
+  font-size: 13px;
+  padding: 5px 10px;
+}
+.pill.hero {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.empty-st {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4) 0;
+}
+
+/* ---------- the shopping list ---------- */
+.shop-in {
+  display: flex;
+  gap: var(--s2);
+}
+.shop-in .inp {
+  min-width: 0;
+  flex: 1;
+}
+.shop-a {
+  padding: 4px 14px;
+  margin-bottom: var(--s4);
+}
+.shop-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+  min-height: 52px;
+}
+.shop-r:first-child {
+  border-top: 0;
+}
+.shop-r .chk {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+}
+.shop-q {
+  flex: none;
+  max-width: 45%;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 34px;
+}
+.shop-r.got .chk > .grow > span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.shop-r.got .shop-q {
+  opacity: 0.6;
+}
+#shopFrom .chip-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#shopFrom .chip-b svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.nv-g.between {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.nv-tiles .nv-k small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nv-log {
+  height: 36px;
+  padding: 0 14px;
+}
+@media (max-width: 360px) {
+  .nv-st {
+    gap: var(--s2);
+    padding: 10px 8px;
+  }
+  .nv-wd i {
+    width: 22px;
+    height: 22px;
+  }
+  .nv-wd i svg {
+    width: 12px;
+    height: 12px;
+  }
+  .nv-fl {
+    padding: 6px 8px;
+  }
+  .nv-fl small {
+    display: none;
+  }
+}
+/* on a computer the cookbook and the list are one column, not cards flowed into two */
+@media (min-width: 900px) {
+  body.mew .mw:has(> #cbHead),
+  body.mew .mw:has(> #shopHead) {
+    column-count: 1;
+  }
+  body.mew .mw:has(> #shopHead) > * {
+    max-width: 720px;
+  }
+  body.mew .mw > .cb-top {
+    max-width: 720px;
+  }
+  body.mew .mw:has(> #cbHead) > .seg {
+    max-width: 720px;
+  }
+}
+/* a chosen chip looks chosen */
+#cbFs .chip-b[aria-pressed='true'],
+#shopAisle .chip-b[aria-pressed='true'],
+#cbWith .chip-b[aria-pressed='true'],
+#reCook .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+/* the Add sheet named for a meal: the name keeps its words whole; the calories pill gives way on a narrow phone */
+.sheet-h h3 {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 360px) {
+  .sheet-h:has(h3 + #addLeft) #addLeft {
+    display: none;
+  }
+  .cb-sv b {
+    min-width: 64px;
+  }
+}
+.nv-tiles .nv-k b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#shopFrom {
+  margin-bottom: var(--s4) !important;
+}

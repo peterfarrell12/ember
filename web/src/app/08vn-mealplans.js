@@ -1197,6 +1197,8 @@ A.mpShop = ({ id, ed }) => {
     got = live ? (LS.get(MP_SHOP) || {})[key] || [] : [];
   MP.shop = {
     key,
+    add: lines.map(x => (x.g ? { n: x.n, g: x.g } : { n: x.n, u: x.u.join(' + ') })),
+    from: (dated && b.wk > 1 ? 'Week ' + (w + 1) + ' of ' : '') + it.title,
     text: lines
       .map(x => x.n + (amt(x) ? ', ' + amt(x) : ''))
       .concat(typed)
@@ -1206,7 +1208,7 @@ A.mpShop = ({ id, ed }) => {
     `${sh('Shopping list')}<div class="sheet-b"><p class="small muted">${dated && b.wk > 1 ? `Week ${w + 1} of ` : 'Everything in '}${esc(it.title)}: one serving of each meal${live ? ', sized as your plan is' : ', as the recipes are written'}. Check it against how many you are cooking for.</p>
     ${lines.length ? `<div class="stack" style="gap:6px" id="mpShopList">${lines.map(x => (live ? `<button class="chk" data-act="mpShopTick" data-n="${esc(x.n)}" aria-pressed="${got.includes(x.n)}"><span class="tb"></span><span>${esc(x.n)}${amt(x) ? `<small class="muted tn" style="display:block;font-weight:400">${esc(amt(x))}</small>` : ''}</span></button>` : `<div class="between small kt-ing"><span>${esc(x.n)}</span><span class="muted tn">${esc(amt(x))}</span></div>`)).join('')}</div>` : '<p class="small muted">None of the meals this week is a recipe with ingredients.</p>'}
     ${typed.length ? `<div class="grp">Also on the plan</div><div class="list">${typed.map(n => `<div class="res" style="cursor:default"><span class="n" style="white-space:normal">${esc(n)}</span></div>`).join('')}</div><p class="tiny muted">These were typed in as meals, so their ingredients are not listed.</p>` : ''}</div>
-    <div class="sheet-f"><button class="btn ghost" data-act="mpShopCopy">${ic('copy')} Copy the list</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${live && guided() && lines.length ? `<button class="btn" data-act="mpShopAdd">${ic('plus')} Add this week to my list</button>` : ''}<button class="btn ghost" ${live && guided() && lines.length ? 'style="width:auto"' : ''} data-act="mpShopCopy">${ic('copy')} Copy${live && guided() && lines.length ? '' : ' the list'}</button></div>`,
     true,
   );
 };
@@ -1218,6 +1220,12 @@ A.mpShopTick = ({ n }, el) => {
   for (const k of Object.keys(all).slice(0, -8)) delete all[k]; // only the last few lists are remembered
   LS.set(MP_SHOP, all);
   el.setAttribute('aria-pressed', String(on));
+};
+/* the week's shopping onto the person's own list (05k-shop.js) */
+A.mpShopAdd = () => {
+  if (!MP.shop || !MP.shop.add) return;
+  closeSheet();
+  shopAdd(MP.shop.add, MP.shop.from);
 };
 A.mpShopCopy = () => copyText(MP.shop.text || '', 'Shopping list copied.');
 

@@ -65,6 +65,7 @@ import * as m62 from './brief.js';
 import * as m63 from './formlink.js';
 import * as m64 from './links.js';
 import * as m65 from './autosave.js';
+import * as m66 from './cookbook.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -822,4 +823,21 @@ declare global {
   const asDraftWorth: typeof m65.asDraftWorth;
   const asWhen: typeof m65.asWhen;
   const asKey: typeof m65.asKey;
+  const COOK_MEALS: typeof m66.COOK_MEALS;
+  const COOK_DIETS: typeof m66.COOK_DIETS;
+  const COOK_CUISINES: typeof m66.COOK_CUISINES;
+  const COOK_FACTS: typeof m66.COOK_FACTS;
+  const COOK_WITH: typeof m66.COOK_WITH;
+  const servingFacts: typeof m66.servingFacts;
+  const recipeMeals: typeof m66.recipeMeals;
+  const madeWith: typeof m66.madeWith;
+  const cookFilters: typeof m66.cookFilters;
+  const cookMatch: typeof m66.cookMatch;
+  const AISLES: typeof m66.AISLES;
+  const aisleOf: typeof m66.aisleOf;
+  const shopKey: typeof m66.shopKey;
+  const SHOP_MAX: typeof m66.SHOP_MAX;
+  const shopMerge: typeof m66.shopMerge;
+  const shopAmount: typeof m66.shopAmount;
+  const shopText: typeof m66.shopText;
 }

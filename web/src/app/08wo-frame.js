@@ -12,7 +12,14 @@
    nothing behind it is not drawn. The device-only tests keep the prototype's tabs. */
 
 /* which tab is lit: a page reached from a tab lights the tab it came from */
-const nvCur = () => (S.tab === 'progress' || S.tab === 'quests' ? 'today' : S.tab === 'settings' ? 'you' : S.tab);
+const nvCur = () =>
+  S.tab === 'progress' || S.tab === 'quests'
+    ? 'today'
+    : S.tab === 'settings'
+      ? 'you'
+      : S.tab === 'cookbook' || S.tab === 'shop'
+        ? 'nutrition'
+        : S.tab;
 /* what waits in Hub: unread messages from the coach and the groups, and forms that are due */
 const hubCount = () => (coached() ? myUnread() + grcUnread() + formsDue().length : 0);
 const EMBER_MARK = `<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="18.1" cy="5.9" r="2.5" fill="currentColor"/></svg>`;

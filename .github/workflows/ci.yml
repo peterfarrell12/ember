@@ -47,6 +47,7 @@ jobs:
           npm run test:photo
           npm run test:dash
           npm run test:nav
+          npm run test:kitchen
           npm run test:switch
           npm run test:library
           npm run test:notify

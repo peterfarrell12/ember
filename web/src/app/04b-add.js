@@ -48,6 +48,9 @@ function openAdd(ctx = {}) {
   };
   SEG.addMeal = v => {
     ADD.meal = v;
+    // opened from a meal, the sheet is named for it and follows the meal chosen (with an account)
+    const h = ADD.named && $('#addBody') && $('#addBody').parentElement.querySelector('.sheet-h h3');
+    if (h) h.textContent = 'Add to ' + MEALS[v].toLowerCase();
     renderAddList();
   };
   sheets[sheets.length - 1]._onClose = () => {
@@ -58,7 +61,10 @@ function openAdd(ctx = {}) {
   renderAddList();
   if (ADD.q || ADD.pick) $('#q').focus();
 }
-A.add = ({ meal }) => openAdd({ meal });
+A.add = ({ meal }) => {
+  openAdd({ meal, ...(meal && navNew() ? { title: 'Add to ' + MEALS[meal].toLowerCase() } : {}) });
+  if (meal && navNew() && ADD) ADD.named = true;
+};
 A.clearQ = () => {
   const q = $('#q');
   q.value = '';

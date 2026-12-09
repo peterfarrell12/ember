@@ -227,9 +227,9 @@ try {
     assert.match(await text(pg, '#fvNutrition'), /[1-9]\d* of [\d,]+ kcal/, 'Overview counts it');
     await pg.click('.tabs [data-tab="nutrition"]');
     await pg.waitForSelector('#nvDiary .nv-e');
-    assert.match(await text(pg, '#nvDay'), /The day so far.*kcal left.*Protein.*Fibre.*Sugars.*Saturates.*Salt/);
+    assert.match(await text(pg, '#nvDay'), /kcal left.*eaten.*Protein.*Carbs.*Fat.*More figures/);
     const diary = await text(pg, '#nvDiary');
-    assert.match(diary, /Breakfast.*Logged \d\d:\d\d.*1 food.*kcal.*Porridge.*P \d+ · C \d+ · F \d+/);
+    assert.match(diary, /Breakfast.*Porridge.*kcal.*Logged \d\d:\d\d.*P \d+ · C \d+ · F \d+.*Porridge/);
     // the food's figures keep their source marker
     assert.equal(await pg.locator('#nvDiary .nv-e .src').count(), 1);
     for (const id of ['#nvKitchen', '#nvFoodWeek', '#nvTools']) assert.equal(await pg.locator(id).count(), 1, id);
@@ -242,7 +242,7 @@ try {
     await pg.waitForSelector('.sheet [data-act="delEntry"]');
     await pg.click('.sheet [data-act="delEntry"]');
     await pg.waitForFunction(() => !document.querySelector('#nvDiary .nv-e'));
-    assert.match(await pg.innerText('#nvDiary'), /Breakfast\s+Nothing yet/);
+    assert.match(await pg.innerText('#nvDiary'), /Breakfast\s+Nothing logged yet/);
     await pg.click('.tabs [data-tab="today"]');
     assert.match(await text(pg, '#fvNutrition'), /\b0 of [\d,]+ kcal/);
   });
@@ -252,8 +252,9 @@ try {
     await pg.click('.datenav [data-act="shiftDate"][data-n="-1"]');
     await pg.waitForFunction(() => /Yesterday/.test(document.querySelector('.datenav .d')?.textContent || ''));
     await pg.waitForSelector('nav.tabs [data-tab="nutrition"][aria-current="page"]');
-    assert.match(await text(pg, '#nvDay'), /The day \|/);
+    assert.match(await text(pg, '#nvDay'), /kcal left/);
     assert.equal(await pg.locator('#nvDiary .nv-ml').count(), 4);
+    await pg.click('#nvDay [data-act="nvMore"]');
     await pg.click('#nvDay [data-act="dayNut"]');
     await pg.waitForSelector('.sheet .nut');
     await pg.keyboard.press('Escape');
