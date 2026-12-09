@@ -705,7 +705,10 @@ try {
     await closeSheets(b);
     await b.reload();
     await b.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]');
-    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+    // whatever opens by itself after a reload (the line that the coaching ended, a question) is put away first,
+    // and the way to More is the one that can be seen: the tab on a phone, the chip on a computer
+    await closeSheets(b);
+    await b.locator('.tabs [data-tab="you"]:visible, #chipYou:visible').first().click();
     await b.waitForSelector('[data-act="payMine"]', { timeout: 20000 });
     await b.click('[data-act="payMine"]');
     await b.waitForSelector("#payMineBody .pay-row");
