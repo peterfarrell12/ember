@@ -144,9 +144,55 @@ function trProgCard(c, D, prog) {
   const next = D.own ? prog.days[(D.rec.progAt || 0) % prog.days.length] : null;
   return `<section class="card stack wide" id="trsProg"><div class="between"><div><h2>${esc(prog.n || st.progN || 'Programme')}</h2><p class="small muted">${[st.progWk ? 'Week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '', lbPl(prog.days.length, 'day') + ' a week', next ? 'next: ' + esc(next.n) : ''].filter(Boolean).join(' · ')}</p></div><div class="row lb-acts" style="margin:0">${D.own ? `<button class="btn sm ghost" data-act="coEditProg">${ic('edit')} Edit for ${first}</button>` : ''}${lib ? `<button class="btn sm ghost" data-act="lbOpen" data-id="p:${esc(lib.id)}">${ic('book')} Open in Library</button>` : ''}<button class="btn sm ghost" data-act="pgmOpen">Change</button></div></div>${onLine}
     <div class="trs-days">${prog.days.map((d, i) => lbDayCard(d, i, prog, false)).join('')}</div>
+    ${trShowHtml(c, D, lib || prog)}
     ${D.own && next ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="coStart" style="width:auto">${ic('play', 'fill')} Run ${esc(next.n)} with ${first}</button><button class="btn sm ghost" data-act="coCopyPlan" style="width:auto">Copy as text</button></div>` : ''}
     ${D.live && c.link ? `<div class="between"><span class="small ${D.rec.hold ? '' : 'muted'}">${D.rec.hold ? 'Paused ' + inDate(D.rec.hold.d) + (D.rec.hold.why ? ': ' + esc(D.rec.hold.why) : '') : 'Away or ill? Pause it and it carries on from the same session.'}</span><button class="link" data-act="coHold" id="coHold">${D.rec.hold ? 'Start it again' : 'Pause'}</button></div>` : ''}</section>`;
 }
+
+/* Tempo and reps in reserve for this one client: the programme's own switches, changed for them alone. It is the
+   coach's own note until the programme is sent again; a client the coach tracks by hand has it at once. */
+function trShowHtml(c, D, prog) {
+  if (!guided() || !prog || c.kind === 'me') return '';
+  const s = showOf(prog, D.rec.show),
+    base = showOf(prog),
+    first = esc(D.first),
+    b = (f, l) => `<button class="chip-b" data-act="trShow" data-f="${f}" aria-pressed="${s[f]}">${l}</button>`,
+    own = s.tempo !== base.tempo || s.rir !== base.rir;
+  return `<div class="trs-show" id="trsShow"><span class="small"><b>In ${first}'s workout</b></span><div class="chips">${b('tempo', 'Tempo')}${b('rir', 'Reps in reserve')}</div><span class="tiny muted">${own ? `Different from the programme, for ${first} only.` : 'As the programme has it. Change either for ' + first + ' alone.'}</span></div>`;
+}
+A.trShow = ({ f }) => {
+  if (f !== 'tempo' && f !== 'rir') return;
+  const c = getClient(CC),
+    r = c && recOf(c.id),
+    prog = r && (S.progs[r.progId] || TEMPLATES.find(t => t.id === r.progId) || r.prog);
+  if (!prog) return;
+  const now = showOf(prog, r.show),
+    base = showOf(prog),
+    next = { ...now, [f]: !now[f] },
+    over = {};
+  // only what differs from the programme is kept
+  for (const k of ['tempo', 'rir']) if (next[k] !== base[k]) over[k] = next[k];
+  const o = cleanShowOver(over);
+  o ? (r.show = o) : delete r.show;
+  if (c.kind !== 'live' && r.prog) r.prog.show = next;
+  saveCO();
+  renderClient();
+  const first = c.name.split(' ')[0],
+    what = f === 'tempo' ? 'Tempo' : 'Reps in reserve';
+  if (c.kind === 'live' && r.progId)
+    toast(`${what} ${next[f] ? 'on' : 'off'} for ${first}. It reaches them when the programme is sent again.`, '', {
+      label: 'Send it now',
+      act: 'trShowSend',
+    });
+  else toast(`${what} ${next[f] ? 'on' : 'off'} for ${first}.`);
+};
+A.trShowSend = async () => {
+  const c = getClient(CC),
+    r = c && recOf(c.id);
+  if (!r || !r.progId) return;
+  await assignItem(c.id, 'prog', r.progId);
+  renderClient();
+};
 
 /* each session, planned against done, and whether the coach has looked at it */
 function trReview(c, D, sess, prog) {

@@ -176,38 +176,412 @@ const pbHasVid = it => {
   const v = pbVidOf(it);
   return !!(v.vid || (v.url && safeUrl(v.url)));
 };
+/* which of the two optional columns this programme uses (its switches, progplan.js) */
+const pbCols = () => showOf(LB.ed.p);
 function pbHeadHtml() {
-  return `<div class="lb-row lb-rh pb-row" aria-hidden="true"><span></span><span>Exercise</span><span class="pb-c-st">Set type</span><span class="pb-c-sets">Sets</span><span class="pb-c-reps">Reps</span><span class="pb-c-tempo">Tempo</span><span class="pb-c-rir">RIR</span><span class="pb-c-rest lb-rest">Rest, s</span><span></span></div>`;
+  const c = pbCols();
+  return `<div class="lb-row lb-rh pb-row" aria-hidden="true"><span></span><span>Exercise</span><span class="pb-c-st">Set type</span><span class="pb-c-sets">Sets</span><span class="pb-c-reps">Reps</span>${c.tempo ? '<span class="pb-c-tempo">Tempo</span>' : ''}${c.rir ? '<span class="pb-c-rir">RIR</span>' : ''}<span class="pb-c-rest lb-rest">Rest, s</span><span></span></div>`;
 }
+/* rows whose cue and swaps line was opened from the menu while it is still empty */
+const PBX = new WeakSet();
 function pbRowHtml(d, i, it, j, letters, rh) {
   const n = esc(exn(it)),
     k = stOf(d.items, j),
     own = cleanSt(it.st),
-    timed = k === 'amrap' || k === 'emom',
-    head = timed && isTimed(it), // the row that carries the clock
-    grouped = k === 'ss' || k === 'circuit' || (timed && !head) || (timed && it.ss),
+    timed = isClock(k), // done against a block's clock: the block says the type and the minutes, the row its reps
+    g = groupOf(d.items, j),
+    grouped = !!g || timed,
+    last = !g || g.to === j,
     marked = ptMarked(it),
+    cols = pbCols(),
+    hasVid = pbHasVid(it),
+    sub = !!(it.note || (it.alt && it.alt.length) || PBX.has(it)),
     f = (cls, field, val, lab, ph, more = '') =>
-      `<label class="lb-in ${cls}"><input class="inp" value="${esc(val)}" placeholder="${ph}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="${field}" aria-label="${lab} of ${n}" autocomplete="off" ${more}></label>`,
-    dash = cls => `<span class="lb-in ${cls} pb-na" aria-hidden="true">—</span>`,
+      `<label class="lb-in ${cls}"><i class="pb-lab">${lab}</i><input class="inp" value="${esc(val)}" placeholder="${ph}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="${field}" aria-label="${lab} of ${n}" autocomplete="off" ${more}></label>`,
     name = `<span class="pb-l tn">${letters[j] || ''}</span><span class="ell">${n}</span>`;
-  // the first choice says what the row is without a type of its own: straight, or what it is paired into
+  // the first choice says what the row is without a type of its own: straight, or what it is grouped into
   const opts = ST_PICK.map(
     t =>
       `<option value="${t.k}" ${own === t.k ? 'selected' : ''}>${esc(t.k ? t.n : !own && k ? stLabel(d.items, j) : 'Straight')}</option>`,
   ).join('');
-  return `<div class="lb-row pb-row ${grouped ? 'ss' : ''} ${marked ? 'pt-chg' : ''} ${k ? 'pb-typed' : ''}" draggable="true" data-lbd="${i}:${j}">
-    <span class="lb-grip" aria-hidden="true"></span>
-    <span class="pb-ex"><button class="pb-vid ${pbHasVid(it) ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${pbHasVid(it) ? 'Video of ' + n : 'Add a video of ' + n}" title="${pbHasVid(it) ? 'Your video' : 'Add a video'}">${ic(pbHasVid(it) ? 'play' : 'plus', pbHasVid(it) ? 'fill' : '')}</button><button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button></span>
-    ${rh ? '' : `<label class="lb-in pb-c-st"><select class="inp pb-st ${k ? 'set' : ''}" data-on="pbSt" data-i="${i}" data-j="${j}" aria-label="Set type of ${n}">${opts}</select></label>`}
-    ${head ? f('pb-c-sets pb-min', 'min', cleanMin(it.min), 'Minutes', 'min', 'inputmode="numeric" title="Minutes on the clock"') : timed ? dash('pb-c-sets') : f('pb-c-sets', 'sets', it.sets, 'Sets', '', 'inputmode="numeric"')}
-    ${f('pb-c-reps', 'reps', it.reps, 'Reps', '')}
-    ${rh ? '' : timed ? dash('pb-c-tempo') : f('pb-c-tempo', 'tempo', it.tempo || '', 'Tempo', '—', 'maxlength="16"')}
-    ${rh ? '' : timed ? dash('pb-c-rir') : f('pb-c-rir', 'rir', it.rir || '', 'Reps in reserve', '—', 'maxlength="5"')}
-    ${timed ? dash('pb-c-rest lb-rest') : f('pb-c-rest lb-rest', 'rest', it.rest || 0, 'Rest after', '', 'inputmode="numeric"')}
-    <span class="lb-ra">${d.items[j + 1] && !rh ? `<button class="icon-btn lb-pair" data-act="lbPair" data-i="${i}" data-j="${j}" aria-pressed="${!!it.ss}" aria-label="${it.ss ? 'Undo the pairing with the next' : 'Pair with the next: a superset, or part of an EMOM or AMRAP'}" title="${it.ss ? 'Undo the pairing' : 'Pair with the next'}">${ic('link')}</button>` : ''}<button class="icon-btn" data-act="lbRm" data-i="${i}" data-j="${j}" aria-label="Remove ${n}">${ic('x')}</button></span>
-    <div class="pb-sub"><label><span>Cue</span><input class="inp" value="${esc(it.note || '')}" placeholder="A cue for your client" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="note" maxlength="90" aria-label="Cue for ${n}" autocomplete="off"></label>${rh ? '' : `<label><span>Swaps</span><input class="inp" value="${esc((it.alt || []).join(', '))}" placeholder="What they may swap it for" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="alt" maxlength="120" aria-label="Allowed swaps for ${n}" autocomplete="off"></label>`}</div></div>`;
+  const pair =
+    !rh && last && d.items[j + 1]
+      ? `<button class="icon-btn lb-pair" data-act="lbPair" data-i="${i}" data-j="${j}" aria-pressed="false" aria-label="Group ${n} with the next exercise: a superset, a circuit or a timed block" title="Group with the next">${ic('link')}</button>`
+      : '';
+  return `<div class="lb-row pb-row ${grouped ? 'ss' : ''} ${timed ? 'pb-clk' : ''} ${marked ? 'pt-chg' : ''} ${k ? 'pb-typed' : ''}" draggable="true" data-lbd="${i}:${j}">
+    <button class="lb-grip pb-grip" data-act="pbRowMenu" data-i="${i}" data-j="${j}" aria-label="Move or copy ${n}" title="Drag to move, or tap for more"></button>
+    <span class="pb-ex"><button class="pb-vid ${hasVid ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${hasVid ? 'Video of ' + n : 'Add a video of ' + n}" title="${hasVid ? 'Your video' : 'Add a video'}">${ic(hasVid ? 'play' : 'video', hasVid ? 'fill' : '')}</button><button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button></span>
+    ${rh || timed ? '' : `<label class="lb-in pb-c-st"><i class="pb-lab">Set type</i><select class="inp pb-st ${own ? 'set' : ''}" data-on="pbSt" data-i="${i}" data-j="${j}" aria-label="Set type of ${n}">${opts}</select></label>`}
+    ${timed ? '' : f('pb-c-sets', 'sets', it.sets, 'Sets', '', 'inputmode="numeric"')}
+    ${f('pb-c-reps', 'reps', it.reps, timed ? 'Reps, metres or calories' : 'Reps', '', 'maxlength="16"')}
+    ${rh || timed || !cols.tempo ? '' : f('pb-c-tempo', 'tempo', it.tempo || '', 'Tempo', '3-1-1', 'maxlength="16"')}
+    ${rh || timed || !cols.rir ? '' : f('pb-c-rir', 'rir', it.rir || '', 'RIR', '2', 'maxlength="5" inputmode="numeric"')}
+    ${timed ? '' : f('pb-c-rest lb-rest', 'rest', it.rest || 0, 'Rest, s', '', 'inputmode="numeric"')}
+    <span class="lb-ra">${pair}<button class="icon-btn pb-more" data-act="pbRowMenu" data-i="${i}" data-j="${j}" aria-label="More for ${n}" title="More">${ic('more', 'fill')}</button><button class="icon-btn pb-x" data-act="lbRm" data-i="${i}" data-j="${j}" aria-label="Remove ${n}" title="Remove">${ic('x')}</button></span>
+    ${sub ? `<div class="pb-sub"><label><span>Cue</span><input class="inp" value="${esc(it.note || '')}" placeholder="A cue for your client" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="note" maxlength="90" aria-label="Cue for ${n}" autocomplete="off"></label>${rh ? '' : `<label><span>Swaps</span><input class="inp" value="${esc((it.alt || []).join(', '))}" placeholder="What they may swap it for" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="alt" maxlength="120" aria-label="Allowed swaps for ${n}" autocomplete="off"></label>`}</div>` : ''}</div>`;
 }
+/* ---------- blocks: rows done together, in one box under one heading ---------- */
+/* what a block's heading says under its name */
+function pbGroupWords(g) {
+  const n = g.to - g.from + 1,
+    ex = n === 1 ? '1 exercise' : n + ' exercises';
+  return g.k === 'fortime'
+    ? `${ex}, ${g.rounds > 1 ? g.rounds + ' rounds' : 'once through'} for time, ${g.min} min cap`
+    : isClock(g.k)
+      ? `${ex}, ${g.min} min on one clock`
+      : `${ex}, no rest between them`;
+}
+/* the heading of a block: its name, how it is done (a superset or circuit, or against one clock), the minutes and
+   rounds of a clock, and its own menu */
+function pbGroupHtml(d, i, g) {
+  const n = g.to - g.from + 1,
+    k = isClock(g.k) ? g.k : '',
+    L = esc(g.letter),
+    plain = n >= 3 ? 'Circuit' : n === 2 ? 'Superset' : 'Straight sets',
+    o = (v, l) => `<option value="${v}" ${k === v ? 'selected' : ''}>${l}</option>`,
+    numIn = (on, v, lab, unit) =>
+      `<label class="pb-gm"><input class="inp" inputmode="numeric" maxlength="2" value="${v}" data-on="${on}" data-i="${i}" data-j="${g.from}" aria-label="${lab} of block ${L}"><i>${unit}</i></label>`;
+  return `<div class="pb-gh" data-pbg="${i}:${g.from}"><span class="pb-gn"><b>${k ? esc(setType(k).n) : plain} ${L}</b><small>${pbGroupWords(g)}</small></span><span class="pb-gc"><label class="pb-gk"><select class="inp" data-on="pbGrp" data-i="${i}" data-j="${g.from}" aria-label="How block ${L} is done">${o('', plain)}${o('amrap', 'AMRAP')}${o('emom', 'EMOM')}${o('fortime', 'For time')}</select></label>${k === 'fortime' ? numIn('pbGrpRounds', g.rounds, 'Rounds', g.rounds === 1 ? 'round' : 'rounds') : ''}${k ? numIn('pbGrpMin', g.min, k === 'fortime' ? 'Time cap in minutes' : 'Minutes on the clock', k === 'fortime' ? 'min cap' : 'min') : ''}${n > 1 ? `<button class="link small pb-gu" data-act="pbUngroup" data-i="${i}" data-j="${g.from}">Ungroup</button>` : ''}<button class="icon-btn" data-act="pbGrpMenu" data-i="${i}" data-j="${g.from}" aria-label="More for block ${L}" title="More">${ic('more', 'fill')}</button></span></div>`;
+}
+/* a day's rows: each block in a box of its own, every other row on its own line */
+function pbRowsHtml(d, i, rh) {
+  const letters = rowLetters(d.items),
+    gs = rh ? [] : groupsOf(d.items),
+    out = [];
+  for (let j = 0; j < d.items.length; j++) {
+    const g = gs.find(x => x.from === j);
+    if (!g) {
+      out.push(pbRowHtml(d, i, d.items[j], j, letters, rh));
+      continue;
+    }
+    let rows = '';
+    for (let k = g.from; k <= g.to; k++) rows += pbRowHtml(d, i, d.items[k], k, letters, rh);
+    out.push(
+      `<div class="pb-g ${isClock(g.k) ? 'pb-gt' : ''}" data-pbz="${i}:${g.to}">${pbGroupHtml(d, i, g)}${rows}<button class="pb-ga" data-act="pbGrpAdd" data-i="${i}" data-j="${g.to}">${ic('plus')} Add an exercise to this block</button></div>`,
+    );
+    j = g.to;
+  }
+  return out.join('');
+}
+const pbDay = i => (LB.ed && LB.ed.p.days[+i]) || null;
+I.pbGrp = el => {
+  const d = pbDay(el.dataset.i);
+  if (!d) return;
+  groupSet(d.items, +el.dataset.j, el.value);
+  render();
+};
+/* minutes and rounds are typed in the heading: the words beside the name follow without the field losing its place */
+function pbGrpTyped(el, put) {
+  const d = pbDay(el.dataset.i),
+    j = +el.dataset.j,
+    head = d && d.items[j];
+  if (!head || !isTimed(head)) return;
+  put(head, r0(num(el.value)));
+  const g = groupsOf(d.items).find(x => x.from === j),
+    bar = el.closest('.pb-gh'),
+    small = bar && bar.querySelector('.pb-gn small');
+  if (g && small) small.textContent = pbGroupWords(g);
+}
+I.pbGrpMin = el => pbGrpTyped(el, (head, n) => (head.min = cleanMin(n)));
+I.pbGrpRounds = el => pbGrpTyped(el, (head, n) => (head.sets = cleanRounds(n)));
+A.pbUngroup = ({ i, j }) => {
+  const d = pbDay(i);
+  if (!d) return;
+  const was = clone(d.items),
+    g = groupOf(d.items, +j);
+  if (g && isTimed(d.items[g.from])) {
+    // off the clock every row has sets and a rest of its own again
+    groupSet(d.items, g.from, '');
+    for (let k = g.from; k <= g.to; k++) d.items[k] = { ...d.items[k], sets: 3, rest: d.items[k].rest || 60 };
+  }
+  groupSplit(d.items, +j);
+  render();
+  pbUndoable(+i, was, 'Ungrouped. Each exercise stands on its own again.');
+};
+/* one step back for anything that rearranges a day */
+let PBU = null;
+function pbUndoable(i, was, words) {
+  PBU = { i, was, p: LB.ed.p };
+  toast(words, '', { label: 'Undo', act: 'pbUndo' });
+}
+A.pbUndo = () => {
+  if (!PBU || !LB.ed || LB.ed.p !== PBU.p || !LB.ed.p.days[PBU.i]) return;
+  LB.ed.p.days[PBU.i].items = PBU.was;
+  PBU = null;
+  render();
+};
+A.pbGrpAdd = ({ i, j }) => {
+  LB.fd = +i;
+  openPicker(id => {
+    const d = pbDay(i);
+    if (!d) return;
+    placeRow(d.items, Math.min(+j + 1, d.items.length), lbNewItem(id), true);
+    render();
+  }, 'Add to this block');
+};
+A.pbGrpMenu = ({ i, j }, el, e) => {
+  if (e) e.stopPropagation();
+  const ds = LB.ed.p.days,
+    d = ds[+i];
+  if (!d || !d.items[+j]) return;
+  const g = groupOf(d.items, +j) || { from: +j, to: +j };
+  openMenu(
+    el,
+    [
+      g.from > 0 ? { act: 'pbGrpShift', icon: 'chev-u', label: 'Move the block up', data: { i, j, by: -1 } } : null,
+      g.to < d.items.length - 1
+        ? { act: 'pbGrpShift', icon: 'chev-d', label: 'Move the block down', data: { i, j, by: 1 } }
+        : null,
+      { act: 'pbGrpCopy', icon: 'copy', label: 'Duplicate the block', data: { i, j } },
+      g.to > g.from ? { act: 'pbUngroup', icon: 'swap', label: 'Ungroup', data: { i, j } } : null,
+      ...ds
+        .map((x, k) =>
+          k === +i
+            ? null
+            : { act: 'pbGrpTo', icon: 'chev-r', label: 'Move to ' + (x.n || 'Day ' + (k + 1)), data: { i, j, to: k } },
+        )
+        .filter(Boolean)
+        .slice(0, 6),
+      { act: 'pbGrpDel', icon: 'trash', label: 'Remove the block', data: { i, j } },
+    ].filter(Boolean),
+  );
+};
+A.pbGrpShift = ({ i, j, by }) => {
+  const d = pbDay(i);
+  if (d && groupShift(d.items, +j, +by)) render();
+};
+A.pbGrpCopy = ({ i, j }) => {
+  const d = pbDay(i);
+  if (!d) return;
+  groupCopy(d.items, +j);
+  render();
+};
+A.pbGrpTo = ({ i, j, to }) => {
+  const d = pbDay(i),
+    t = pbDay(to);
+  if (!d || !t) return;
+  const rows = groupDrop(d.items, +j);
+  tidyRows(d.items);
+  tidyRows(t.items);
+  t.items.push(...rows);
+  LB.fd = +to;
+  render();
+  toast('Block moved to ' + (t.n || 'Day ' + (+to + 1)) + '.');
+};
+A.pbGrpDel = ({ i, j }) => {
+  const d = pbDay(i);
+  if (!d) return;
+  const was = clone(d.items);
+  groupDrop(d.items, +j);
+  tidyRows(d.items);
+  render();
+  pbUndoable(+i, was, 'Block removed.');
+};
+
+/* ---------- a row's menu: everything that can be done to it without dragging (a phone, a keyboard) ---------- */
+A.pbRowMenu = ({ i, j }, el, e) => {
+  if (e) e.stopPropagation();
+  const ds = LB.ed.p.days,
+    d = ds[+i],
+    it = d && d.items[+j];
+  if (!it) return;
+  const g = groupOf(d.items, +j),
+    rh = LB.ed.kind === 'rehab',
+    last = !g || g.to === +j;
+  openMenu(
+    el,
+    [
+      +j > 0 ? { act: 'pbRowMove', icon: 'chev-u', label: 'Move up', data: { i, j, by: -1 } } : null,
+      +j < d.items.length - 1 ? { act: 'pbRowMove', icon: 'chev-d', label: 'Move down', data: { i, j, by: 1 } } : null,
+      !rh && last && d.items[+j + 1]
+        ? { act: 'lbPair', icon: 'link', label: 'Group with the next exercise', data: { i, j } }
+        : null,
+      !rh && g ? { act: 'pbRowOut', icon: 'out', label: 'Take out of the block', data: { i, j } } : null,
+      { act: 'pbRowCopy', icon: 'copy', label: 'Duplicate', data: { i, j } },
+      {
+        act: 'pbRowSub',
+        icon: 'pen',
+        label: it.note || (it.alt && it.alt.length) ? 'Change the cue or swaps' : 'Add a cue or swaps',
+        data: { i, j },
+      },
+      { act: 'pbVid', icon: 'video', label: pbHasVid(it) ? 'Change the video' : 'Add a video', data: { i, j } },
+      { act: 'peItem', icon: 'sliders', label: 'Everything about this exercise', data: { i, j } },
+      ...ds
+        .map((x, k) =>
+          k === +i
+            ? null
+            : { act: 'pbRowTo', icon: 'chev-r', label: 'Move to ' + (x.n || 'Day ' + (k + 1)), data: { i, j, to: k } },
+        )
+        .filter(Boolean)
+        .slice(0, 6),
+      { act: 'lbRm', icon: 'trash', label: 'Remove', data: { i, j } },
+    ].filter(Boolean),
+  );
+};
+function pbMoved(days) {
+  LB.ed.p.days = days;
+  if (PE) PE.p = LB.ed.p;
+  pbSync();
+  render();
+}
+A.pbRowMove = ({ i, j, by }) => {
+  const ds = LB.ed.p.days,
+    a = +j,
+    n = ds[+i].items.length,
+    // moving down means landing after the next row, moving up before the one above
+    at = +by > 0 ? a + 2 : a - 1;
+  if (at < 0 || at > n) return;
+  pbMoved(moveRow(ds, +i, a, +i, at));
+};
+A.pbRowTo = ({ i, j, to }) => {
+  const ds = LB.ed.p.days;
+  if (!ds[+to]) return;
+  const name = exn(ds[+i].items[+j]);
+  LB.fd = +to;
+  pbMoved(moveRow(ds, +i, +j, +to, ds[+to].items.length));
+  toast(name + ' moved to ' + (ds[+to].n || 'Day ' + (+to + 1)) + '.');
+};
+/* out of its block, to stand on its own straight after it */
+A.pbRowOut = ({ i, j }) => {
+  const d = pbDay(i),
+    g = d && groupOf(d.items, +j);
+  if (!g) return;
+  const it = takeRow(d.items, +j);
+  placeRow(d.items, g.to, it);
+  render();
+};
+A.pbRowSub = ({ i, j }) => {
+  const d = pbDay(i),
+    it = d && d.items[+j];
+  if (!it) return;
+  PBX.add(it);
+  render();
+  const inp = /** @type {HTMLElement} */ ($(`.pb-row[data-lbd="${+i}:${+j}"] .pb-sub .inp`));
+  if (inp) inp.focus();
+};
+A.pbRowCopy = ({ i, j }) => {
+  const d = LB.ed.p.days[+i],
+    it = d.items[+j];
+  if (!it) return;
+  const g = groupOf(d.items, +j),
+    copy = clone(it);
+  // a copy of a row in a block goes after the block, on its own, so the block is not changed by it
+  delete copy.ss;
+  if (g && isTimed(d.items[g.from])) {
+    delete copy.st;
+    delete copy.min;
+    copy.sets = 3;
+    copy.rest = copy.rest || 60;
+  }
+  placeRow(d.items, g ? g.to + 1 : +j + 1, copy);
+  render();
+};
+/* a phone: the lines that describe a programme, opened and folded */
+A.pbDet = () => {
+  LB.det = !LB.det;
+  render();
+};
+/* the two columns a programme may or may not use */
+A.pbShow = ({ f }) => {
+  if (f !== 'tempo' && f !== 'rir') return;
+  const p = LB.ed.p,
+    now = showOf(p);
+  p.show = { ...now, [f]: !now[f] };
+  render();
+};
+function pbShowHtml() {
+  const s = pbCols(),
+    b = (f, l) => `<button class="chip-b" data-act="pbShow" data-f="${f}" aria-pressed="${s[f]}">${l}</button>`;
+  return `<div class="pb-shows" id="pbShows"><span class="pb-shl">Also use</span><div class="chips">${b('tempo', 'Tempo')}${b('rir', 'Reps in reserve')}</div><span class="tiny muted pb-shn">${s.tempo || s.rir ? 'Your client sees ' + (s.tempo && s.rir ? 'both' : s.tempo ? 'tempo' : 'reps in reserve') + ' in their workout. You can change this for one client on their Training tab.' : 'Off, your client sees neither in their workout.'}</span></div>`;
+}
+
+/* ---------- a finisher: stations done together, against a clock or for rounds ---------- */
+let PBF = null;
+const pbFinReps = x => (PBF.unit === 'cal' ? x.cal || x.reps : x.m || x.reps);
+function pbFinHtml() {
+  const f = PBF,
+    seg = (k, l) =>
+      `<button class="chip-b" data-act="pbFinKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`,
+    numIn = (id, w, v, lab) =>
+      `<label class="f pb-fn">${lab}<input class="inp" id="${id}" inputmode="numeric" maxlength="2" value="${v}" data-on="pbFinN" data-w="${w}" aria-label="${lab}"></label>`,
+    rounds = f.kind === 'circuit' || f.kind === 'fortime',
+    clock = f.kind !== 'circuit';
+  return `<div class="sheet-b" id="pbFin"><p class="small muted">A block of stations done one after another, added to the end of <b>${esc(LB.ed.p.days[f.i].n || 'this day')}</b>. Change any of it in the table afterwards.</p>
+    <div class="chips" role="group" aria-label="How it is done">${seg('amrap', 'AMRAP')}${seg('emom', 'EMOM')}${seg('fortime', 'For time')}${seg('circuit', 'Rounds')}</div>
+    <div class="pb-fns">${rounds ? numIn(clock ? 'pbFinR' : 'pbFinN', 'rounds', f.rounds, 'Rounds') : ''}${clock ? numIn('pbFinN', 'min', f.min, f.kind === 'fortime' ? 'Time cap, minutes' : 'Minutes on the clock') : ''}</div>
+    <p class="tiny muted">${esc(setType(f.kind).how)}</p>
+    <div class="row pb-fu"><div class="grp" style="margin:0">Stations, in the order you tick them</div><div class="chips" role="group" aria-label="What the machines are counted in"><button class="chip-b" data-act="pbFinUnit" data-u="m" aria-pressed="${f.unit !== 'cal'}">Metres</button><button class="chip-b" data-act="pbFinUnit" data-u="cal" aria-pressed="${f.unit === 'cal'}">Calories</button></div></div>
+    <div class="pb-fl">${FINISHER_PICKS.map(x => {
+      const at = f.ex.indexOf(x.id);
+      return `<button class="pb-fx" data-act="pbFinEx" data-id="${x.id}" aria-pressed="${at >= 0}"><i class="tn">${at >= 0 ? at + 1 : ''}</i><span class="ell">${esc(exn(x.id))}</span><small class="tn">${esc(pbFinReps(x))}</small></button>`;
+    }).join('')}</div>
+    <p class="tiny muted">Any other exercise can be added to the block once it is in the day.</p></div>
+    <div class="sheet-f"><button class="btn" data-act="pbFinOk" ${f.ex.length >= 2 ? '' : 'disabled'}>${f.ex.length >= 2 ? 'Add ' + f.ex.length + ' stations' : 'Tick at least two'}</button></div>`;
+}
+function pbFinDraw() {
+  const b = $('#pbFin');
+  if (!b) return;
+  const sheet = b.closest('.sheet');
+  b.outerHTML = '<i id="pbFinTmp"></i>';
+  const foot = sheet && sheet.querySelector('.sheet-f');
+  if (foot) foot.remove();
+  $('#pbFinTmp').outerHTML = pbFinHtml();
+}
+A.pbFin = ({ i }) => {
+  if (!LB.ed || !LB.ed.p.days[+i]) return;
+  PBF = { i: +i, kind: 'amrap', min: 20, rounds: 4, unit: 'm', ex: [] };
+  LB.fd = +i;
+  openSheet(sh('Add a finisher') + pbFinHtml());
+};
+A.pbFinKind = ({ k }) => {
+  if (!PBF) return;
+  PBF.kind = k;
+  pbFinDraw();
+};
+A.pbFinUnit = ({ u }) => {
+  if (!PBF) return;
+  PBF.unit = u === 'cal' ? 'cal' : 'm';
+  pbFinDraw();
+};
+I.pbFinN = el => {
+  if (!PBF) return;
+  const n = r0(num(el.value));
+  if (el.dataset.w === 'rounds') PBF.rounds = clamp(n || 4, 1, PBF.kind === 'fortime' ? 20 : 12);
+  else PBF.min = cleanMin(n);
+};
+A.pbFinEx = ({ id }) => {
+  if (!PBF) return;
+  const at = PBF.ex.indexOf(id);
+  if (at >= 0) PBF.ex.splice(at, 1);
+  else if (PBF.ex.length >= 8) return toast('A finisher holds up to eight stations.');
+  else PBF.ex.push(id);
+  pbFinDraw();
+};
+A.pbFinOk = () => {
+  const f = PBF,
+    d = f && LB.ed && LB.ed.p.days[f.i];
+  if (!d || f.ex.length < 2) return;
+  const rows = finisherRows({
+    kind: f.kind,
+    min: f.min,
+    rounds: f.rounds,
+    ex: f.ex.map(id => {
+      const x = FINISHER_PICKS.find(y => y.id === id);
+      return { id, reps: pbFinReps(x) };
+    }),
+  });
+  // the day's last row does not run into the finisher
+  if (d.items.length) delete d.items[d.items.length - 1].ss;
+  d.items.push(...rows);
+  PBF = null;
+  closeSheet();
+  render();
+  const all = $$(`.lb-bday[data-lbz="${f.i}"] .pb-g`),
+    last = all[all.length - 1];
+  if (last) last.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  toast('Finisher added to ' + (d.n || 'the day') + '.', 'good');
+};
+
 /* the fields the table added to a row, as they are typed */
 function pbEdit(it, f, v) {
   if (f === 'tempo') v ? (it.tempo = v.slice(0, 16)) : delete it.tempo;
@@ -236,15 +610,17 @@ function pbEdit(it, f, v) {
   return true;
 }
 I.pbSt = el => {
-  const it = LB.ed.p.days[+el.dataset.i].items[+el.dataset.j];
+  const d = pbDay(el.dataset.i),
+    j = +el.dataset.j,
+    it = d && d.items[j];
   if (!it) return;
   const st = cleanSt(el.value);
-  st ? (it.st = st) : delete it.st;
-  if (isTimed(it)) {
-    it.min = cleanMin(it.min);
-    it.sets = 1;
-    it.rest = 0;
-  } else delete it.min;
+  if (isClock(st))
+    groupSet(d.items, j, st); // a clock is the whole block's
+  else {
+    st ? (it.st = st) : delete it.st;
+    delete it.min;
+  }
   render();
 };
 /* a programme's rows made safe as it is saved: a type, minutes and reps in reserve that make sense, or none */

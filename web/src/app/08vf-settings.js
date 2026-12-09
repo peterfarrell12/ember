@@ -247,6 +247,8 @@ function coSetSecs() {
           'Sample clients',
           'Columns in the table',
           'Move clients from another app',
+          'Be your own client',
+          'See what a client sees',
           'Former clients',
           'Team',
           'Coaches in your team',
@@ -598,6 +600,16 @@ function coSetClients() {
       ),
       coDesk() && stLink('setCols', 'Columns in the clients table', 'Choose what each row shows'),
       stLink('mvOpen', 'Move clients from another app', 'Trainerize, Kahunas, 1Fit and others, from a file you export'),
+      // a coach as their own client (cgOwn in 08l-coaching.js): here too, since Add a client is shut with a full plan
+      coachingOn() &&
+        (ownClient() || !hasCoach()) &&
+        stLink(
+          'cgSelf',
+          'Be your own client',
+          ownClient()
+            ? 'You are your own client, marked You. Switch to Me to see what a client sees'
+            : 'See what your clients see, in your own diary. Never counts toward your plan',
+        ),
       coachingOn() &&
         stLink('fmOpen', 'Former clients', 'People whose coaching has ended: their name, the dates and your notes'),
       teamOn() && stLink('tmGo', 'Team', 'Coaches who work with you, and the clients who chose to share with you'),

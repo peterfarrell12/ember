@@ -87,6 +87,7 @@ export const MODULES = [
   'foodhealth.js',
   'roadplan.js',
   'progplan.js',
+  'workout.js',
   'team.js',
 ];
 

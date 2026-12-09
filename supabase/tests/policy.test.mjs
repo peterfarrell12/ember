@@ -702,7 +702,7 @@ try {
     cb = coachingApi(b.client, b.id); // B is the client
   let invite, linkId;
   await check(
-    "an invitation has a code; the person invited can see who it is from; a coach cannot accept their own",
+    "an invitation has a code; the person invited can see who it is from, and the coach that it is their own",
     async () => {
       invite = await ca.invite("Coach A", "Bee");
       assert.match(invite.code, /^[A-HJ-NP-Z2-9]{8}$/);
@@ -710,10 +710,8 @@ try {
         coach_name: "Coach A",
         own: false,
       });
-      await assert.rejects(
-        ca.accept(invite.code, "Me", {}),
-        (e) => e.code === "own_invite",
-      );
+      // a coach may accept their own invitation, to see what a client sees (tests/own-client.sql)
+      assert.equal((await ca.inviteInfo(invite.code)).own, true);
       await assert.rejects(
         cb.inviteInfo("ZZZZZZZZ"),
         (e) => e.code === "not_found",

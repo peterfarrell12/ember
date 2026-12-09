@@ -319,7 +319,7 @@ function renderClient() {
   if (!cvTabs(c).some(t => t[0] === CT)) CT = 'over';
   b.innerHTML = (hub ? chHead(c) : cvHead(c)) + cvBody(c, CT);
   // and so does the day whose diary is open
-  const day = b.querySelector('.dstrip [aria-pressed="true"]');
+  const day = b.querySelector('.dstrip [aria-pressed="true"], .nd-strip [aria-pressed="true"]');
   if (day)
     day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
   cpMount(); // the conversation beside the page, on a computer (08vn-msgpanel.js)

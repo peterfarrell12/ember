@@ -879,3 +879,33 @@
     font-size: 0;
   }
 }
+
+/* on a phone Record a video is the camera alone, so Message, Brief me and Set up share the row without
+   running into each other (Cillian's call, 9 Dec) */
+@media (max-width: 759px) {
+  .ch-acts > #chRecord {
+    display: contents;
+  }
+  .ch-acts > #chRecord > .btn {
+    flex: 0 0 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ch-acts > #chRecord .ch-rl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ch-acts .btn {
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 5px;
+  }
+}
+@media (max-width: 380px) {
+  .ch-acts .btn:not(#chRecord > .btn) > svg {
+    display: none;
+  }
+}

@@ -433,6 +433,9 @@ function cvDiary(c, D) {
     .slice(-14);
   if (!keys.length)
     return `<section class="card wide"><h2>Food diary</h2><p class="empty">Nothing logged in the last fortnight.</p></section>`;
+  // with an account the day is chosen in the card at the top of Nutrition, which also offers days with nothing in them
+  if (guided() && CV.day && !keys.includes(CV.day) && CV.day >= addDays(today(), -13) && CV.day <= today())
+    return `<section class="card wide stack" id="cvDiary"><div class="between"><h2>Food diary</h2><span class="muted small">The last fortnight, as ${esc(D.first)} logged it</span></div><p class="empty">Nothing logged on ${CV.day === today() ? 'today yet' : longDate(CV.day)}.</p></section>`;
   const sel = keys.includes(CV.day) ? CV.day : keys[keys.length - 1],
     d = { e: [], x: [], ...D.days[sel] },
     t = totals(d),
@@ -480,8 +483,12 @@ function cvDiary(c, D) {
       .join(' · '),
     missing = Object.keys(MEALS).filter(m => !d.e.some(e => e.m === m));
   return `<section class="card wide stack" id="cvDiary"><div class="between"><h2>Food diary</h2><span class="muted small">The last fortnight, as ${esc(D.first)} logged it</span></div>
-    <div class="dstrip">${strip}</div>
-    <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><div class="nu-day">${bar('Calories', t.k, tg.k, 'kcal', cvNear(t.k, tg.k) === 'over' ? 'gold' : '')}${bar('Protein', t.p, tg.p, 'g', 'p')}${bar('Carbs', t.c, tg.c, 'g', 'c')}${bar('Fat', t.f, tg.f, 'g', 'f')}</div><p class="small muted" style="margin-top:8px">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p></div>
+    ${
+      guided()
+        ? `<div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><p class="small muted">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p>`
+        : `<div class="dstrip">${strip}</div>
+    <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><div class="nu-day">${bar('Calories', t.k, tg.k, 'kcal', cvNear(t.k, tg.k) === 'over' ? 'gold' : '')}${bar('Protein', t.p, tg.p, 'g', 'p')}${bar('Carbs', t.c, tg.c, 'g', 'c')}${bar('Fat', t.f, tg.f, 'g', 'f')}</div><p class="small muted" style="margin-top:8px">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p></div>`
+    }
     <div>${meals}</div>${cmtMine(c, 'day', sel)}${D.live && c.link ? `<button class="btn sm ghost" data-act="cmtOn" data-k="day" data-d="${sel}" data-id="${sel}" data-n="" style="align-self:flex-start">${ic('chat')} Comment on this day</button>` : ''}
     <p class="tiny muted">${est ? est + ' of ' + d.e.length + ' entries ' + (est === 1 ? 'is' : 'are') + ' marked Estimate or Recalled: Ember AI or the person worked those figures out, they were not read from a label or a food table. ' : ''}The badge beside each entry says where its figures came from.</p></section>`;
 }
