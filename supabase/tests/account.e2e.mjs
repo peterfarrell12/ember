@@ -707,7 +707,7 @@ try {
       await a.reload();
       await ready(a);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       assert.equal(await kept(), null, 'the old copy is gone from the device');
       // back within reach: the card says what it holds, and the day shows it again
@@ -724,7 +724,7 @@ try {
       assert.equal(await kept(), null);
       await until('the connection saved as off', async () => (await profile()).sv.on === false);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       // access withdrawn on Strava's own site: at the next sync Ember drops what it holds and asks to connect again
       await toSettings(a, 'conn');
@@ -740,7 +740,7 @@ try {
       await a.waitForFunction(() => /Strava needs you to connect again/.test(document.querySelector('#svCard').innerText));
       assert.equal(await kept(), null);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       await a.unroute('**/functions/v1/strava');
     },
