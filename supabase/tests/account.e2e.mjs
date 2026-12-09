@@ -80,12 +80,12 @@ const ready = async pg => {
     () => !document.querySelector('#main .boot') && document.querySelector('#main').children.length > 0,
   );
 };
-// how many foods the Today screen shows, added up over the meal cards ("2 foods", "1 food"), whichever meals they fell in
-/* the diary is on Nutrition: count there, and come back to Overview */
+/* how many foods the diary shows, whichever meals they fell in: the diary is on Nutrition, where a meal with food
+   lists every food (`.nv-e`); count there, and come back to Overview */
 const foodsShown = async pg => {
   await pg.click('nav.tabs [data-tab="nutrition"]');
   await pg.waitForSelector('#nvDiary');
-  const n = [...(await pg.innerText('#nvDiary')).matchAll(/(\d+) foods?\b/g)].reduce((n, m) => n + Number(m[1]), 0);
+  const n = await pg.locator('#nvDiary .nv-e').count();
   await pg.click('nav.tabs [data-tab="today"]');
   return n;
 };
