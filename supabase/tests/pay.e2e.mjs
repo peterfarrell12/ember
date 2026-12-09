@@ -707,8 +707,25 @@ try {
     await b.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]');
     // whatever opens by itself after a reload (the line that the coaching ended, a question) is put away first,
     // and the way to More is the one that can be seen: the tab on a phone, the chip on a computer
-    await closeSheets(b);
-    await b.locator('.tabs [data-tab="you"]:visible, #chipYou:visible').first().click();
+    // (a sheet can open a moment after the page is up, so this is tried again with whatever came put away, and
+    // what it was is printed, to be known the next time)
+    for (let i = 0; ; i++) {
+      await closeSheets(b);
+      try {
+        await b.locator('.tabs [data-tab="you"]:visible, #chipYou:visible').first().click({ timeout: 6000 });
+        break;
+      } catch (e) {
+        const over = await b.evaluate(() => {
+          const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+          const sh = document.querySelector(".scrim, .sheet, dialog[open]");
+          return ((sh || el || {}).innerText || "").replace(/\s+/g, " ").slice(0, 200) + " | " + ((sh || el || {}).className || "");
+        });
+        console.log("      in the way of More after the reload: " + over);
+        if (i >= 4) throw e;
+        await b.keyboard.press("Escape");
+        await b.waitForTimeout(800);
+      }
+    }
     await b.waitForSelector('[data-act="payMine"]', { timeout: 20000 });
     await b.click('[data-act="payMine"]');
     await b.waitForSelector("#payMineBody .pay-row");

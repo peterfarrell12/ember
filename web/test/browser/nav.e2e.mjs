@@ -193,7 +193,8 @@ try {
     // starting a programme asks which days it is trained on, with a spread already picked
     await pg.waitForSelector('#fdBody');
     assert.match(await text(pg, '#fdSay'), /Monday, Tuesday, Thursday and Friday/);
-    await pg.click('[data-act="fdSave"]');
+    // Not now here, so Overview's Coming up still has the days to ask for (saving them is in workout.e2e.mjs)
+    await pg.click('.sheet:has(#fdBody) .sheet-f [data-act="close"]');
     await pg.waitForSelector('#fdBody', { state: 'detached' });
     await pg.waitForSelector('#nvProg');
     const prog = await text(pg, '#nvProg');
