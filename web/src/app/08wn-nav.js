@@ -230,7 +230,7 @@ function nvLibCard() {
 function viewTrainNew() {
   const tk = today(),
     p = activeProg();
-  return `${trainWeek(tk, p)}${trainHero(tk, p)}
+  return `${trainWeek(tk, p)}${fitTargets(tk)}${trainHero(tk, p)}
   <div class="nv-3"><button class="nv-t" data-act="quickStart">${ic('bolt')}Quick workout</button><button class="nv-t" data-act="addExercise">${ic('pulse')}Log activity</button><button class="nv-t" data-act="timer">${ic('timer')}Timer</button></div>
   ${nvWeekCard(tk, p)}${nvProgCard(tk, p)}${nvHistCard()}${nvRecoverCard(tk)}${nvLibCard()}`;
 }

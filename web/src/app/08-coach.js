@@ -904,7 +904,12 @@ async function assignItem(cid, what, id, start) {
   } else {
     const r = CO.clients[cid];
     if (prog) {
-      r.prog = clone({ n: prog.n, weeks: prog.weeks || 0, days: prog.days });
+      r.prog = clone({
+        n: prog.n,
+        weeks: prog.weeks || 0,
+        days: prog.days,
+        ...(hasBlocks(prog) ? { blocks: prog.blocks } : {}),
+      });
       r.progAt = 0;
       r.progId = id;
       if (on) r.progOn = on;

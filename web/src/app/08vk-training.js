@@ -928,14 +928,18 @@ A.vidOpen = async ({ path, n }) => {
 };
 /* a programme as it goes to a client: an exercise of the coach's own takes its name, and its video if it has one */
 function progForClient(prog) {
+  // a programme in blocks goes with every block (08vw-progblocks.js); its days are the first block's
+  const blocks = guided() ? blocksOut(prog) : null;
   const out = clone({
     n: prog.n,
     about: prog.about || '',
-    weeks: prog.weeks || 0,
-    days: prog.days,
+    weeks: blocks ? blocks[0].weeks : prog.weeks || 0,
+    days: blocks ? blocks[0].days : prog.days,
     ...(prog.rule ? { rule: prog.rule } : {}),
+    ...(blocks ? { blocks, bi: 0 } : {}),
   });
-  for (const d of out.days)
+  if (blocks) out.blocks[0].days = out.days;
+  for (const d of blocks ? out.blocks.flatMap(b => b.days) : out.days)
     for (const it of d.items) {
       const x = TR.cx[it.ex],
         cov = TR.cov && TR.cov[it.ex];

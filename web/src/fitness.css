@@ -1,0 +1,888 @@
+/* Programmes in folders and blocks, the builder as a table (08vw-progblocks.js), and the Fitness page with its
+   workout (07f-fitness.js). Cillian's feedback of 8 December 2026, pieces C9 and P9. */
+
+/* ---------- a letter for every exercise ---------- */
+.pb-l {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  margin-right: 8px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* ---------- the builder: blocks as tabs, days as chips ---------- */
+.pb-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.pb-blocks,
+.pb-days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pb-blocks.one {
+  gap: var(--s3);
+}
+.pb-blocks.one .tiny {
+  flex: 1 1 220px;
+}
+.pb-bt {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.pb-bt > button[role='tab'] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.pb-bt small,
+.pb-day small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pb-bt.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.pb-bt.on small {
+  color: inherit;
+  opacity: 0.75;
+}
+.pb-bm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-height: 44px;
+  margin-left: -8px;
+  color: inherit;
+}
+.pb-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--line);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pb-day {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pb-day.on {
+  border-color: var(--ember);
+}
+.pb-day.lb-over {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.lb-foldin {
+  width: 180px;
+  margin: 0;
+}
+.lb-foldin .inp {
+  height: 40px;
+  min-height: 0;
+  font-size: 16px;
+}
+
+/* ---------- the builder: rows as a table ---------- */
+#lbBuild.pb .lb-bdays {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  container-name: pbd;
+}
+.lb-row.pb-row {
+  grid-template-columns: 10px minmax(120px, 1fr) 122px 46px 66px 78px 52px 54px 64px;
+  grid-template-areas:
+    'g n st s r tp ri t a'
+    '. sub sub sub sub sub sub sub sub';
+  row-gap: 2px;
+}
+.pb-row > .lb-grip {
+  grid-area: g;
+}
+.pb-row > .pb-ex,
+.pb-row.lb-rh > span:nth-child(2) {
+  grid-area: n;
+}
+.pb-row > .pb-c-st {
+  grid-area: st;
+}
+.pb-row > .pb-c-sets {
+  grid-area: s;
+}
+.pb-row > .pb-c-reps {
+  grid-area: r;
+}
+.pb-row > .pb-c-tempo {
+  grid-area: tp;
+}
+.pb-row > .pb-c-rir {
+  grid-area: ri;
+}
+.pb-row > .pb-c-rest,
+.lb-row.pb-row > .lb-rest {
+  grid-area: t;
+  display: flex;
+}
+.pb-row > .lb-ra {
+  grid-area: a;
+}
+.pb-row > .pb-sub {
+  grid-area: sub;
+}
+.pb-row.lb-rh {
+  grid-template-areas: 'g n st s r tp ri t a';
+}
+.pb-row.lb-rh > span {
+  text-align: center;
+}
+.pb-row.lb-rh > span:nth-child(2),
+.pb-row.lb-rh > .pb-c-st {
+  text-align: left;
+}
+.pb-ex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pb-ex .lb-rn {
+  flex: 1;
+  min-width: 0;
+}
+.pb-ex .lb-rn .pb-l {
+  margin-right: 8px;
+}
+.pb-vid {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+.pb-vid .ic {
+  width: 14px;
+  height: 14px;
+}
+.pb-vid.has {
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.pb-st {
+  height: 36px;
+  min-height: 0;
+  padding: 0 22px 0 9px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.lb-in .inp.pb-st {
+  text-align: left;
+  padding: 0 22px 0 9px;
+  font-size: 13px;
+}
+.pb-st.set {
+  border-color: var(--ember);
+  color: var(--ember-ink);
+}
+.pb-na {
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  color: var(--muted);
+}
+.pb-min .inp {
+  border-color: var(--ember);
+}
+.pb-sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 0 2px 52px;
+}
+.pb-sub label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.pb-sub span {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: none;
+}
+.pb-sub .inp {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  padding: 0 8px;
+  border-radius: 8px;
+  border-color: transparent;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.pb-sub .inp:focus {
+  border-color: var(--line);
+  background: var(--surface);
+}
+/* a day too narrow for the whole table (a phone, or Ember AI open beside it): tempo, reps in reserve, the cue and
+   the swaps are in the exercise's own sheet, one tap on its name */
+/* a laptop with the exercise list beside the day: the whole table still, drawn tighter */
+@container pbd (min-width: 581px) and (max-width: 700px) {
+  .lb-row.pb-row {
+    grid-template-columns: 10px minmax(96px, 1fr) 104px 40px 58px 70px 46px 48px 60px;
+    column-gap: 4px;
+  }
+  .pb-row .lb-in .inp {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+@container pbd (max-width: 580px) {
+  .lb-row.pb-row {
+    grid-template-columns: minmax(0, 1.5fr) 48px minmax(0, 1fr) 54px 64px;
+    grid-template-areas:
+      'n n n n a'
+      'st s r t a';
+    row-gap: 4px;
+  }
+  .pb-row.lb-rh {
+    grid-template-areas: 'st s r t a';
+  }
+  .pb-row > .lb-grip,
+  .pb-row > .pb-c-tempo,
+  .pb-row > .pb-c-rir,
+  .pb-row > .pb-sub,
+  .pb-row.lb-rh > span:nth-child(1),
+  .pb-row.lb-rh > span:nth-child(2) {
+    display: none;
+  }
+  .pb-row > .lb-ra {
+    align-self: start;
+  }
+  .lb-in .inp.pb-st {
+    font-size: 16px;
+  }
+}
+
+/* ---------- folders beside the programmes ---------- */
+.pf-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+.pf-main {
+  min-width: 0;
+}
+.pf-rail {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.pf-h,
+.pf-none {
+  display: none;
+}
+.pf-r {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.pf-r.on {
+  background: var(--good-soft);
+  border-color: var(--good-soft);
+}
+.pf-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  max-width: 240px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pf-f .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.pf-f small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pf-m {
+  flex: none;
+  width: 36px;
+  min-height: 44px;
+  margin-left: -8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.pf-rail::after {
+  content: '';
+  flex: none;
+  width: 1px;
+}
+/* on a phone New folder is the last chip */
+.pf-rail .pf-h {
+  display: flex;
+  order: 9;
+  align-items: center;
+}
+.pf-rail .pf-h b {
+  display: none;
+}
+.pf-rail .pf-h .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+@media (min-width: 1000px) {
+  body.cow .pf-wrap {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s4);
+  }
+  body.cow .pf-rail {
+    flex-direction: column;
+    gap: 2px;
+    overflow: visible;
+    padding: var(--s3);
+    border-radius: var(--r);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  body.cow .pf-rail .pf-h {
+    order: 0;
+    justify-content: space-between;
+    padding: 0 4px 6px 8px;
+  }
+  body.cow .pf-rail .pf-h b {
+    display: block;
+    font-family: var(--display);
+    font-size: 15px;
+  }
+  body.cow .pf-rail .pf-h .link {
+    min-height: 32px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  body.cow .pf-r {
+    display: flex;
+    border: 0;
+    background: none;
+  }
+  body.cow .pf-r.on {
+    background: var(--good-soft);
+  }
+  body.cow .pf-f {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    min-height: 40px;
+    text-align: left;
+  }
+  body.cow .pf-f .ell {
+    flex: 1;
+    min-width: 0;
+  }
+  body.cow .pf-m {
+    min-height: 40px;
+    margin-left: 0;
+  }
+  body.cow .pf-none {
+    display: block;
+    padding: 8px 8px 2px;
+  }
+}
+
+/* ---------- the Fitness page ---------- */
+.ft-tg {
+  padding: var(--s3) var(--s4);
+}
+.ft-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+}
+.ft-c {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+.ft-k {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.ft-k .ic {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.ft-v b {
+  font-family: var(--display);
+  font-size: 24px;
+  line-height: 1.05;
+}
+.ft-v small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ft-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.ft-bar u {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+}
+.ft-c.done .ft-bar u {
+  background: var(--good);
+}
+.ft-set {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ember-ink);
+}
+.ft-from {
+  margin: 10px 0 0;
+}
+.ft-list .th-x span:first-child {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ft-l {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  margin-right: 10px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--hero-line);
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ft-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  margin: calc(var(--s2) * -1) var(--s1) 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ft-blocks {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 var(--s2);
+}
+.ft-blocks span {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.ft-blocks small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ft-blocks .on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.ft-blocks .on small {
+  color: inherit;
+  opacity: 0.75;
+}
+.ft-blocks .was {
+  opacity: 0.6;
+}
+
+/* ---------- the workout ---------- */
+#wkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.ft-ex {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.ft-ex.ss {
+  box-shadow: inset 3px 0 0 var(--ember);
+}
+.ft-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.ft-tile {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 84px;
+  height: 60px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.ft-tile.has {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.ft-tile .ic {
+  width: 20px;
+  height: 20px;
+}
+.ft-tile small {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.ft-hd {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ft-hd .wkn {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.ft-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ft-side .pb-l {
+  margin: 0;
+}
+.ft-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ft-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ft-i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-family: Georgia, serif;
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+button.ft-chip {
+  /* a chip to tap is taller than it looks, so a thumb finds it */
+  position: relative;
+}
+button.ft-chip::after {
+  content: '';
+  position: absolute;
+  inset: -10px -4px;
+}
+.ft-chip.type {
+  background: none;
+  border: 1.5px solid var(--ember);
+  color: var(--ember-ink);
+}
+.ft-cue,
+.ft-note {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
+.ft-cue {
+  background: var(--surface-2);
+}
+.ft-note {
+  border: 1px dashed var(--line);
+  min-height: 44px;
+}
+.ft-note span {
+  color: var(--muted);
+}
+.ft-more {
+  margin: 0;
+}
+.ft-sets {
+  margin: 2px 0 0;
+}
+.ft-sets .sethead .w22 {
+  width: 26px;
+  text-align: left;
+}
+.ft-sets .setrow .sn {
+  width: 26px;
+  background: none;
+  font-size: 14px;
+  color: var(--ink);
+}
+.ft-sets .setrow .inp::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+.ft-sets .setrow .inp {
+  min-width: 0;
+  background: var(--surface);
+}
+.ft-sets .setrow.on .inp {
+  background: var(--good-soft);
+}
+.ft-sets .tick {
+  border-radius: 50%;
+  width: 42px;
+  border-bottom-width: 1.5px;
+}
+.ft-last {
+  margin: 0;
+}
+.ft-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ft-clock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: calc(var(--s2) * -1);
+}
+.ft-clock .tiny {
+  margin: 0;
+}
+.ft-rd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ft-rd .inp {
+  width: 84px;
+  height: 42px;
+  text-align: center;
+}
+/* a video stays at the top of the workout while sets are ticked */
+.ft-vid {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-bottom: var(--s3);
+  padding: var(--s2) var(--s3) var(--s3);
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.ft-vid[hidden] {
+  display: none;
+}
+.ft-vh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 44px;
+}
+.ft-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: #000;
+}
+.ft-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.ft-vid video.ex-vid {
+  max-height: 38vh;
+}
+/* the rest timer says what is next */
+#wkRest #wkRestN {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+#wkRest:has(#wkRestN:not(:empty)) .prog {
+  display: none;
+}
+#wkRest:has(#wkRestN:not(:empty)) #wkRestN {
+  flex: 1;
+}
+
+/* ---------- a set type, explained ---------- */
+.st-help p {
+  margin: 0 0 var(--s2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.st-pic {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  min-height: 104px;
+  margin: 0 0 var(--s4);
+}
+.st-pic span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 58px;
+}
+.st-pic i {
+  display: block;
+  width: 36px;
+  border-radius: 6px 6px 3px 3px;
+  background: var(--primary);
+}
+.st-pic .gap i {
+  width: 22px;
+  height: 0 !important;
+  border-top: 2px dashed var(--line);
+  border-radius: 0;
+  background: none;
+  margin-bottom: 8px;
+}
+.st-pic small {
+  min-height: 24px;
+  font-size: 10.5px;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* a narrow phone: the exercise's name keeps its room */
+.ft-list .th-x {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.ft-list .th-x b:empty {
+  display: none;
+}
+@media (max-width: 360px) {
+  .ft-tile {
+    width: 60px;
+    height: 48px;
+  }
+  .ft-top {
+    gap: var(--s2);
+  }
+}

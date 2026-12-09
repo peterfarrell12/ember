@@ -96,7 +96,8 @@ const clean = share => {
   return { ...Object.fromEntries(SHARE_AREAS.map(a => [a, !!(share && share[a])])), ...(lv ? { cycle: lv } : {}) };
 };
 
-/* the sets of the last twelve sessions, for the coach's review: exercise, weight and reps only, kept small */
+/* the sets of the last twelve sessions, for the coach's review: exercise, weight and reps (and reps left in reserve where the
+   programme asks for them), kept small */
 export function sessSets(sx) {
   return (Array.isArray(sx) ? sx : [])
     .filter(s => s && s.id && Array.isArray(s.items))
@@ -108,7 +109,13 @@ export function sessSets(sx) {
       ...(s.hurt ? { hurt: 1 } : {}),
       items: s.items.slice(0, 20).map(it => ({
         ex: String(it.ex || '').slice(0, 60),
-        sets: (Array.isArray(it.sets) ? it.sets : []).slice(0, 12).map(x => [Number(x[0]) || 0, Number(x[1]) || 0]),
+        sets: (Array.isArray(it.sets) ? it.sets : []).slice(0, 12).map(x => {
+          // reps left in reserve, third, only when the person logged it for a set the programme asked it of
+          const rir = x.length > 2 && x[2] !== '' && x[2] != null ? Math.round(Number(x[2])) : -1;
+          return rir >= 0 && rir <= 10
+            ? [Number(x[0]) || 0, Number(x[1]) || 0, rir]
+            : [Number(x[0]) || 0, Number(x[1]) || 0];
+        }),
       })),
     }));
 }

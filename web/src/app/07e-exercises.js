@@ -346,7 +346,10 @@ function xpDemo(e, coach, cov) {
       ? `<button class="btn sm ghost" data-act="vidOpen" data-path="${esc(vid)}" data-n="${esc(e.n)}" style="width:auto">${ic('play', 'fill')} Watch ${whose} demonstration</button>`
       : '') +
     (url
-      ? `<a class="btn sm ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="width:auto">${ic('play')} Watch ${whose} demo</a>`
+      ? videoEmbed(url)
+        ? // a YouTube or Vimeo link plays in Ember, asked for only on the tap (07f-fitness.js)
+          `<button class="btn sm ghost" data-act="fitPlay" data-url="${esc(url)}" data-n="${esc(e.n)}" style="width:auto">${ic('play', 'fill')} Watch ${whose} demo</button>`
+        : `<a class="btn sm ghost" href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="width:auto">${ic('play')} Watch ${whose} demo</a>`
       : '')
   );
 }
@@ -526,7 +529,7 @@ function covSheet(id) {
   openSheet(
     `${sh('Your cue and demo')}<div class="sheet-b"><p class="small muted">For <b>${esc(e.n)}</b>. Your clients see these on this exercise in any programme you give them from now on. Ember's steps stay underneath.</p>
     <label class="f">Your cue, in a line<textarea class="inp" id="covCue" rows="2" maxlength="200" placeholder="${esc(e.cue)}">${esc(c.cue || '')}</textarea></label>
-    <label class="f">A link to your demonstration, optional<input class="inp" id="covUrl" type="url" maxlength="300" value="${esc(c.url || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own video, wherever you keep it. It opens outside Ember.</small></label>
+    <label class="f">A link to your demonstration, optional<input class="inp" id="covUrl" type="url" maxlength="300" value="${esc(c.url || '')}" placeholder="https://" autocapitalize="off" spellcheck="false"><small class="muted">Your own video, wherever you keep it. A YouTube or Vimeo link plays inside Ember; any other opens outside it.</small></label>
     <label class="f">A note for yourself, optional<input class="inp" id="covNote" maxlength="200" value="${esc(c.note || '')}" autocomplete="off" placeholder="When you use it, who it suits"><small class="muted">Only you see this. It is never sent to a client.</small></label>
     ${libOn() ? `<div class="card stack" id="covVid"><b>Your video, uploaded</b>${c.vid ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="vidOpen" data-path="${esc(c.vid)}" data-n="${esc(e.n)}" style="width:auto">${ic('play', 'fill')} Watch it</button><button class="btn sm ghost" data-act="covVideo" id="covVidGo" style="width:auto">Replace it</button><button class="link" data-act="covVideoX">Remove</button></div>` : `<button class="btn sm ghost" data-act="covVideo" id="covVidGo" style="align-self:flex-start;width:auto">${ic('upload')} Upload a video</button>`}<p class="tiny muted">An MP4, MOV or WebM up to 50 MB. Only you and your clients can open it.</p></div>` : ''}</div>
     <div class="sheet-f row" style="gap:8px">${xbCov(id) ? `<button class="btn ghost" style="width:auto" data-act="covDel">Remove yours</button>` : ''}<button class="btn" data-act="covSave">Save</button></div>`,

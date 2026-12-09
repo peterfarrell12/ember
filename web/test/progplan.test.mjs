@@ -1,0 +1,196 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SET_TYPES,
+  ST_PICK,
+  RIR_HELP,
+  cleanSt,
+  cleanRir,
+  cleanRirSet,
+  cleanMin,
+  stOf,
+  minOf,
+  stLabel,
+  restWords,
+  parseRest,
+  progBlocks,
+  hasBlocks,
+  progWeeks,
+  blockAt,
+  blockWords,
+  folderList,
+  cleanFolder,
+  videoEmbed,
+  rowExtras,
+  rowLetters,
+  blocksOut,
+  setOut,
+} from '../src/app/progplan.js';
+import { sessSets } from '../src/app/coaching.js';
+
+test('every set type is explained in plain words, with a picture and a reason', () => {
+  for (const t of SET_TYPES.concat([{ k: 'rir', ...RIR_HELP }])) {
+    assert.ok(t.n, 'a name');
+    const sentences = t.how.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+    assert.ok(sentences >= 2 && sentences <= 3, t.n + ': two or three sentences, has ' + sentences);
+    assert.ok(t.why && !/[.]\s+\w/.test(t.why), t.n + ': one line of why');
+    assert.ok(t.pic.length >= 3 && t.pic.length <= 7, t.n + ': a picture');
+    assert.doesNotMatch(t.how + t.why, /failure|hypertrophy|metabolic|intensity technique/i, t.n + ': no jargon');
+  }
+  assert.equal(new Set(SET_TYPES.map(t => t.k)).size, SET_TYPES.length);
+  assert.ok(!ST_PICK.some(t => t.k === 'ss' || t.k === 'circuit'), 'pairing is not picked as a type');
+});
+
+test('a set type, minutes and reps in reserve are kept only when they make sense', () => {
+  assert.equal(cleanSt('drop'), 'drop');
+  assert.equal(cleanSt('ss'), '');
+  assert.equal(cleanSt('<b>'), '');
+  assert.equal(cleanRir('2'), '2');
+  assert.equal(cleanRir(' 1 - 2 '), '1-2');
+  assert.equal(cleanRir('1–2'), '1-2');
+  assert.equal(cleanRir('3-1'), '1-3');
+  assert.equal(cleanRir('0'), '0');
+  assert.equal(cleanRir('12'), '');
+  assert.equal(cleanRir('two'), '');
+  assert.equal(cleanRir(''), '');
+  assert.equal(cleanRirSet('2'), 2);
+  assert.equal(cleanRirSet(0), 0);
+  assert.equal(cleanRirSet(''), '');
+  assert.equal(cleanRirSet(14), '');
+  assert.equal(cleanMin(12), 12);
+  assert.equal(cleanMin('x'), 10);
+  assert.deepEqual(rowExtras({ st: 'emom', min: 12, rir: '1-2' }), { st: 'emom', min: 12, rir: '1-2' });
+  assert.deepEqual(rowExtras({ st: 'drop', min: 12 }), { st: 'drop' });
+  assert.deepEqual(rowExtras({ st: 'nope', rir: 'x' }), {});
+});
+
+test('how a row is done follows its own type and what it is paired with', () => {
+  const items = [
+    { ex: 'a' },
+    { ex: 'b', st: 'drop' },
+    { ex: 'c', ss: 1 },
+    { ex: 'd' },
+    { ex: 'e', ss: 1 },
+    { ex: 'f', ss: 1 },
+    { ex: 'g' },
+    { ex: 'h', ss: 1, st: 'emom', min: 10 },
+    { ex: 'i' },
+    { ex: 'j', st: 'amrap', min: 8 },
+  ];
+  assert.equal(stOf(items, 0), '');
+  assert.equal(stLabel(items, 0), 'Straight');
+  assert.equal(stLabel(items, 1), 'Drop set');
+  assert.equal(stOf(items, 2), 'ss');
+  assert.equal(stOf(items, 3), 'ss');
+  assert.equal(stOf(items, 4), 'circuit');
+  assert.equal(stOf(items, 6), 'circuit');
+  assert.equal(stLabel(items, 7), 'EMOM 10 min');
+  assert.equal(stLabel(items, 8), 'EMOM 10 min', 'the clock holds for the whole run');
+  assert.equal(minOf(items, 8), 10);
+  assert.equal(stLabel(items, 9), 'AMRAP 8 min');
+  assert.equal(minOf(items, 0), 0);
+  assert.deepEqual(rowLetters(items), ['A', 'B', 'C1', 'C2', 'D1', 'D2', 'D3', 'E1', 'E2', 'F']);
+  assert.deepEqual(rowLetters([]), []);
+});
+
+test('rest reads and writes the way a coach types it', () => {
+  assert.equal(restWords(90), '90 s');
+  assert.equal(restWords(120), '2 min');
+  assert.equal(restWords(0), '');
+  assert.equal(parseRest('90'), 90);
+  assert.equal(parseRest('90 s'), 90);
+  assert.equal(parseRest('2 min'), 120);
+  assert.equal(parseRest('1.5 min'), 90);
+  assert.equal(parseRest('1:30'), 90);
+  assert.equal(parseRest('—'), 0);
+  assert.equal(parseRest('9999'), 900);
+});
+
+test('a programme without blocks is one block; with blocks they are counted by date', () => {
+  const one = { weeks: 6, days: [{ n: 'A', items: [] }] };
+  assert.equal(progBlocks(one).length, 1);
+  assert.equal(hasBlocks(one), false);
+  assert.equal(blocksOut(one), null);
+  assert.equal(blockWords(blockAt(one, '2026-12-07', '2026-12-22')), 'Week 3 of 6');
+  assert.equal(blockAt(one, '2026-12-07', '2026-12-22').next, null);
+
+  const p = {
+    blocks: [
+      { n: 'Block 1', weeks: 4, days: [{ n: 'A', items: [] }] },
+      { n: 'Block 2', weeks: 6, days: [{ n: 'B', items: [] }] },
+      { n: 'Block 3', weeks: 0, days: [{ n: 'C', items: [] }] },
+    ],
+  };
+  assert.equal(hasBlocks(p), true);
+  assert.equal(progWeeks(p), 0, 'open-ended when a block is');
+  const d0 = blockAt(p, '2026-11-09', '2026-11-09');
+  assert.deepEqual([d0.i, d0.wk, d0.weeks], [0, 1, 4]);
+  assert.deepEqual(d0.next, { on: '2026-12-07', n: 'Block 2' });
+  const d1 = blockAt(p, '2026-11-09', '2026-12-22'); // 43 days in: block 2 started on day 28, so its third week
+  assert.deepEqual([d1.i, d1.wk, d1.weeks, d1.from], [1, 3, 6, '2026-12-07']);
+  assert.equal(blockWords(d1), 'Block 2, week 3 of 6');
+  assert.deepEqual(d1.next, { on: '2027-01-18', n: 'Block 3' });
+  const d2 = blockAt(p, '2026-11-09', '2027-03-01');
+  assert.equal(d2.i, 2);
+  assert.equal(d2.next, null, 'nothing follows a block with no end');
+  assert.equal(d2.done, false);
+
+  const two = { blocks: [p.blocks[0], p.blocks[1]] };
+  assert.equal(progWeeks(two), 10);
+  const end = blockAt(two, '2026-11-09', '2027-06-01');
+  assert.deepEqual([end.i, end.done, end.wk], [1, true, 6], 'the last block stays in front of them');
+  assert.equal(blockWords(end), 'Block 2, complete');
+  assert.equal(blockAt(two, '2026-11-09', '2026-11-01').i, 0, 'a start in the future is the first block');
+});
+
+test('folders: the ones a coach made and the ones in use, counted', () => {
+  const progs = [{ folder: '3-day full body' }, { folder: '3-day  full body ' }, { folder: 'Runners' }, {}];
+  assert.deepEqual(folderList(progs, ['Home and travel', 'runners']), [
+    { n: 'Home and travel', count: 0 },
+    { n: 'runners', count: 1 },
+    { n: '3-day full body', count: 2 },
+  ]);
+  assert.equal(cleanFolder('  a   b '), 'a b');
+  assert.equal(cleanFolder(null), '');
+});
+
+test('a video link plays in place only from YouTube or Vimeo, through the players that set no cookies', () => {
+  const y = videoEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3');
+  assert.equal(y.kind, 'yt');
+  assert.match(y.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/);
+  assert.equal(videoEmbed('https://youtu.be/dQw4w9WgXcQ').id, 'dQw4w9WgXcQ');
+  assert.equal(videoEmbed('https://m.youtube.com/shorts/dQw4w9WgXcQ').id, 'dQw4w9WgXcQ');
+  assert.match(videoEmbed('https://vimeo.com/123456789').src, /player\.vimeo\.com\/video\/123456789\?autoplay=1&dnt=1/);
+  assert.equal(videoEmbed('https://example.com/watch?v=dQw4w9WgXcQ'), null);
+  assert.equal(videoEmbed('javascript:alert(1)'), null);
+  assert.equal(videoEmbed('https://youtube.com/watch?v="><script>'), null);
+  assert.equal(videoEmbed(''), null);
+});
+
+test('reps in reserve travel with a set only when they were logged', () => {
+  assert.deepEqual(setOut({ w: '26', r: '10', rir: '2' }), [26, 10, 2]);
+  assert.deepEqual(setOut({ w: '26', r: '10', rir: '' }), [26, 10]);
+  assert.deepEqual(setOut({ w: '', r: '12' }), [0, 12]);
+  const sx = sessSets([
+    {
+      id: 's1',
+      items: [
+        {
+          ex: 'bench',
+          sets: [
+            [26, 10, 2],
+            [26, 9],
+            [26, 9, 99],
+            [26, 8, 0],
+          ],
+        },
+      ],
+    },
+  ]);
+  assert.deepEqual(sx[0].items[0].sets, [
+    [26, 10, 2],
+    [26, 9],
+    [26, 9],
+    [26, 8, 0],
+  ]);
+});
