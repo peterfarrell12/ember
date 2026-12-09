@@ -402,6 +402,8 @@ const FEATURE_ACTIONS = {
     'cpPlanSave',
     'cpPlanDel',
     'cgInvite',
+    'cgSelf',
+    'cgSelfGo',
     'coBriefDraft',
     'cgCkForm',
     'cgCkFormSave',

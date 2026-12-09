@@ -483,6 +483,8 @@ export function createHandler(deps) {
             link = await db.getLink(String(body.link));
             if (!link || link.coach_id !== user.id || !link.client_id || !["active", "paused"].includes(link.status))
               return fail(404, "not_found", "That client is no longer linked with you.");
+            // a coach trying the client's side as their own client: nobody pays themselves
+            if (link.client_id === link.coach_id) return fail(400, "own_client", "That is you. Nobody pays themselves.");
           }
           const r = await db.addRequest({
             code: newCode(),

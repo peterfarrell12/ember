@@ -61,7 +61,8 @@
     "test:fitness": "vite build --logLevel error && node test/browser/fitness.e2e.mjs",
     "qa": "node test/qa/run.mjs",
     "qa:full": "node test/qa/run.mjs --full",
-    "qa:client": "node test/qa/client.mjs"
+    "qa:client": "node test/qa/client.mjs",
+    "qa:own": "node test/qa/own.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.2",

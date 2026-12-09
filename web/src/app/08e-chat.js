@@ -502,7 +502,8 @@ A.chatQuick = (_, el) => {
 async function msgSend(c, text, about, as, media) {
   if (!c && hasCoach()) {
     // two real accounts: the message goes on the conversation both of them read
-    if (!(await cgSendMsg(CG.coach.id, text, about, media))) return false;
+    // a coach who is their own client says which side this was written from (08l-coaching.js)
+    if (!(await cgSendMsg(CG.coach.id, text, about, media, cgOwn(CG.coach) ? 'client' : ''))) return false;
     P.seenC = Date.now();
     saveProfile();
     return '';

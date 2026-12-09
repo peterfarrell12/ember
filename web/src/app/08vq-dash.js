@@ -71,7 +71,7 @@ A.dhState = ({ k }) => {
     `${sh(dhStateName(k))}<div class="sheet-b">${list
       .map(
         ({ c, al }) =>
-          `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}</span><span class="small muted" style="display:block">${esc(al[0] || c.st.progN || 'No programme')}</span></span></button>`,
+          `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' || c.self ? kindPill(c) : ''}</span><span class="small muted" style="display:block">${esc(al[0] || c.st.progN || 'No programme')}</span></span></button>`,
       )
       .join('')}</div>`,
     true,

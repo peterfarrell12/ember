@@ -567,7 +567,7 @@ export function coachingApi(client, userId) {
     async lastEnded() {
       const { data, error } = await client
         .from('coach_links')
-        .select('id, coach_name, ended_at, ended_by')
+        .select('id, coach_id, coach_name, ended_at, ended_by')
         .eq('client_id', userId)
         .eq('status', 'ended')
         .order('ended_at', { ascending: false })
@@ -594,6 +594,9 @@ export function coachingApi(client, userId) {
     inviteInfo: code => rpc('coach_invite_info', { p_code: code }),
     /** Accept an invitation. Returns the link's id. */
     accept: (code, name, share) => rpc('coach_accept', { p_code: code, p_name: name || '', p_share: clean(share) }),
+    /** Coach: become their own client in one step, to see what a client sees. Never counted toward their plan. */
+    selfAdd: (coachName, name, share) =>
+      rpc('coach_self_add', { p_coach_name: coachName, p_name: name || '', p_share: clean(share) }),
     setShare: (linkId, share) => rpc('coach_link_update', { p_link: linkId, p_action: 'share', p_share: clean(share) }),
     pause: linkId => rpc('coach_link_update', { p_link: linkId, p_action: 'pause' }),
     resume: linkId => rpc('coach_link_update', { p_link: linkId, p_action: 'resume' }),
@@ -628,22 +631,31 @@ export function coachingApi(client, userId) {
     },
     /** Messages on every link this person is on, after a given id, oldest first. */
     async messagesAll(afterId = 0) {
-      const { data, error } = await client
-        .from('coach_messages')
-        .select('id, link_id, sender, body, ref, media, created_at')
-        .gt('id', afterId)
-        .order('id')
-        .limit(500);
+      const ask = more =>
+        client
+          .from('coach_messages')
+          .select('id, link_id, sender, body, ref, media, created_at' + more)
+          .gt('id', afterId)
+          .order('id')
+          .limit(500);
+      // which side wrote it, on a coach's link to themselves: a column an older database does not have yet
+      let { data, error } = await ask(', side');
+      if (error) ({ data, error } = await ask(''));
       if (error) fail(error);
       return data.map(m => ({ ...m, mine: m.sender === userId }));
     },
-    /** Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. */
-    async send(linkId, body, ref = null, media = null) {
+    /**
+     * Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. `side` is
+     * given only on a coach's link to themselves, where it says which of the two wrote it ('client' from their
+     * own diary; the coach's side needs none).
+     */
+    async send(linkId, body, ref = null, media = null, side = '') {
       const { error } = await client.from('coach_messages').insert({
         link_id: linkId,
         body,
         ...(ref ? { ref: msgRef(ref) } : {}),
         ...(media ? { media: msgMedia(media) } : {}),
+        ...(side === 'client' ? { side } : {}),
       });
       if (error) fail(error);
     },

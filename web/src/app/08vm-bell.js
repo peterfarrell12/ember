@@ -66,7 +66,7 @@ function bellItems() {
   if (coachingOn()) {
     // an invitation accepted
     for (const l of CG.clients || [])
-      if (l.client_id && l.accepted_at) {
+      if (l.client_id && l.accepted_at && !cgOwn(l)) {
         const c = cs.find(x => x.id === 'u:' + l.client_id);
         if (c)
           out.push({

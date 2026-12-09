@@ -389,7 +389,7 @@ A.payStopGo = ({ id }) => payDo('stop', id, 'Stopped. No more payments are taken
 
 /* a card on the coach's page for one client */
 function payClientCard(c) {
-  if (!payHere() || c.kind !== 'live' || !c.link) return '';
+  if (!payHere() || c.kind !== 'live' || !c.link || c.self) return ''; // nobody pays themselves
   const list = PAY.reqs
     .filter(r => r.link_id === c.link && r.coach_id === Store.uid && r.status !== 'withdrawn')
     .slice(0, 4);

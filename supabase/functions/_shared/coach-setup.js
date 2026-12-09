@@ -93,4 +93,5 @@ Messages: each client has a conversation like a phone's messages. Set when you r
 Automations: ready-made sets of rules (First fortnight, Weekly rhythm, Keep them going) send your own words at the right moment. With "Ask me first" on, each waits in To do for you. Anything Ember AI writes always waits for you.
 Ember AI: drafts replies, forms, check-in readings and programmes; it never sends anything by itself. What is sent goes to an outside AI service in the United States. Steps, sleep and recovery are never sent. Free use is up to 40 requests a day.
 The phone app: the same account on iPhone and Android. The coach view on a phone has Clients, Library, Messages and My view.
-Your own diary: "My view" is your own food and training diary, private to you and separate from your clients.`;
+Your own diary: "My view" is your own food and training diary, private to you and separate from your clients.
+Seeing what a client sees: Add a client, then "Add yourself as a client" at the foot. Your own diary (the Me side) becomes a client of yours, marked You in your lists: you get what every new client gets, and anything you set for yourself arrives in your own app as it would in theirs. It never counts towards your plan. End it from Set up on your own page. "See their app" on a client's page shows a real client's screens, read-only, from what they share.`;

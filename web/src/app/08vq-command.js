@@ -156,8 +156,8 @@ function cmCard(x) {
   }</span>${note ? `<span class="cm-note"><span class="muted">${old ? 'Last week' : 'Note'}:</span> ${esc(note)}</span>` : ''}${
     flag ? `<span class="cm-flag">${ic('alert')}<span>${esc(flag)}</span></span>` : ''
   }${
-    st || c.kind === 'sample'
-      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</span>`
+    st || c.kind === 'sample' || c.self
+      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${youPill(c)}</span>`
       : ''
   }</button><button class="icon-btn cm-set" data-act="cmLight" data-id="${c.id}" aria-label="Set the light and note for ${esc(c.name)}" title="Light and note">${ic('more')}</button></div>`;
 }

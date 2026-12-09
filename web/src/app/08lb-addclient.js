@@ -82,6 +82,7 @@ function ciHtml() {
   </div>
   <div id="ciOut"></div>
   <p class="tiny muted ci-else" data-tour="add.pick">Several at once? <button class="link" data-act="coAddVia" data-to="mvOpen">Bring them over</button> from a spreadsheet or another coaching app. Someone who will not use the app? <button class="link" data-act="coAddVia" data-to="coAdd">Keep a record by hand</button>.</p>
+  ${cgSelfLine()}
   </div>
   <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Add and send the invitation</button></div>`;
 }
