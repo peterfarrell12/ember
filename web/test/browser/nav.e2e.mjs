@@ -204,7 +204,7 @@ try {
     await pg.click('.tabs [data-tab="today"]');
     await pg.waitForSelector('#fvComing');
     assert.match(await text(pg, '#fvComing'), /Coming up.*Pick your training days/);
-    await pg.click('#fvComing [data-act="calSet"]');
+    await pg.click('#fvComing [data-act="fvDays"]');
     await pg.waitForSelector('#calSetB');
     for (const wd of [0, 1, 2, 3, 4, 5, 6]) await pg.click(`#calSetB .wds [data-wd="${wd}"]`);
     await pg.keyboard.press('Escape');

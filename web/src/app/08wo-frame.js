@@ -315,7 +315,7 @@ function fvComing(tk) {
   // a programme with no days of the week given to it lays nothing out: say so, with the way to give it days
   if (!rows.length)
     return activeProg() && !pl.days.length
-      ? `<section class="fv-card fv-cu" id="fvComing" data-tour="today.coming"><div class="fv-hd"><h2>${ic('cal')}Coming up</h2></div><button class="fv-cr" data-act="calSet"><span class="fv-ci">${ic('dumbbell')}</span><span class="grow"><b>Pick your training days</b><small style="white-space:normal">${esc(activeProg().n)} has ${activeProg().days.length} sessions a week. Give them days and they show here and on your calendar.</small></span>${ic('chev-r')}</button></section>`
+      ? `<section class="fv-card fv-cu" id="fvComing" data-tour="today.coming"><div class="fv-hd"><h2>${ic('cal')}Coming up</h2></div><button class="fv-cr" data-act="fvDays"><span class="fv-ci">${ic('dumbbell')}</span><span class="grow"><b>Pick your training days</b><small style="white-space:normal">${esc(activeProg().n)} has ${activeProg().days.length} sessions a week. Give them days and they show here and on your calendar.</small></span>${ic('chev-r')}</button></section>`
       : '';
   rows.sort((a, b) => (a.k !== b.k ? (a.k < b.k ? -1 : 1) : (a.tm || '99') < (b.tm || '99') ? -1 : 1));
   const day = k => (k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : WD[wdOf(k)] + ' ' + pdate(k).getDate());
@@ -347,6 +347,9 @@ function fvJourney() {
   if (live) return '';
   return `<div class="pstrip fv-jr" id="fvJourney"><button class="grow fv-jg" data-act="myJrNew">${ic('flag')}<span class="grow" style="min-width:0"><b>Join a journey</b><small style="white-space:normal">Travel the Wild Atlantic Way or another Irish or UK route by keeping your habits. Just you, nobody ranked.</small></span>${ic('chev-r')}</button><button class="icon-btn" data-act="fvJrNo" aria-label="Not now">${ic('x')}</button></div>`;
 }
+// Coming up asks for training days: the calendar's own settings sheet.
+A.fvDays = () => A.calSet();
+
 A.fvJrNo = () => {
   LS.set('ember:fvJrNo', 1);
   render();
