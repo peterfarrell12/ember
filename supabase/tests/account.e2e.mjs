@@ -645,7 +645,7 @@ try {
         await a.waitForSelector('#main .h-kv, #main .hero', { timeout: 10000 }).catch(() => {});
       };
       await closeSheets(a);
-      await toConn(a, 'whoop');
+      await toConn(a, 'strava');
       await a.waitForSelector('[data-act="svConnect"]');
       assert.match(
         await a.innerText('#svCard'),

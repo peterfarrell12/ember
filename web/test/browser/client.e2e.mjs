@@ -76,7 +76,9 @@ try {
 
   await step('the header is one line of where they stand, Message and one menu', async () => {
     assert.match(await text(pg, '#chHd .ch-line'), /Active today · \d+ weeks with you · Hyrox build/);
-    assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 3);
+    // Record a video (the coach's video feedback), Message, Brief me and Set up
+    assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 4);
+    assert.equal(await pg.locator('#chHd .ch-acts [data-act="mdRec"]').count(), 1);
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
     assert.match(menu, /Targets and meal plan \| Nutrition targets \| Programme \| Habits[\s\S]*Tags/);

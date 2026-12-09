@@ -115,7 +115,7 @@ try {
   ].filter(x => !process.env.ONLY || process.env.ONLY == x[0])) {
     const pg = await open(w, 900, { colorScheme: scheme });
     await coach(pg);
-    await pg.click('.sb-i[data-tab="library"]');
+    await pg.click('nav.tabs [data-tour="nav.ltrain"]'); // Programmes in the side bar opens the Library
     await act(pg, 'lbShelf', { s: 'progs' });
 
     await step(`${w} ${scheme}: the builder is a table, with a letter on every row`, async () => {
@@ -249,7 +249,8 @@ try {
       await pg.click('[data-act="lbEdit"]');
       await pg.waitForSelector('#pbBlocks');
       assert.equal(await pg.inputValue('[data-on="lbEdWeeks"]'), '6');
-      await pg.click('[data-act="lbEdCancel"]');
+      // with an account the builder saves as the coach works, so the way back is Done
+      await pg.click('[data-act="lbEdDone"], [data-act="lbEdCancel"] >> nth=0');
       await pg.click('[data-act="lbDup"]');
       await pg.waitForSelector('#pbPageBlocks');
       assert.match(await text(pg, '#main'), /Upper body A \(copy\)/);
@@ -265,7 +266,7 @@ try {
     asked.length = 0;
     const pg = await open(1440, 900, { colorScheme: scheme });
     await coach(pg);
-    await pg.click('.sb-i[data-tab="library"]');
+    await pg.click('nav.tabs [data-tour="nav.ltrain"]'); // Programmes in the side bar opens the Library
     await act(pg, 'lbNewProg');
     await pg.waitForSelector('#lbBuild.pb');
     await pg.fill('.lb-name', 'Upper body A');
@@ -439,8 +440,17 @@ try {
     await step(`${w} ${scheme}: next time the sets open with last time under them`, async () => {
       await act(pg, 'close');
       await pg.waitForTimeout(400);
-      if (await pg.locator('.cele [data-act], [data-act="celeNext"], [data-act="celeDone"]').count())
-        await pg.click('.cele [data-act], [data-act="celeNext"], [data-act="celeDone"]').catch(() => {});
+      // the finish card (a high five, how it felt, Share) and any celebration after it: Next or Done puts each away
+      for (let i = 0; i < 4 && (await pg.locator('.cele').count()); i++) {
+        const next = pg.locator('[data-act="celeNext"], [data-act="celeDone"]');
+        if (await next.count())
+          await next
+            .first()
+            .click()
+            .catch(() => {});
+        else await pg.click('.cele [data-act]').catch(() => {});
+        await pg.waitForTimeout(300);
+      }
       await act(pg, 'trainDay', { i: 0 });
       await pg.waitForSelector('#wkBody .setrow');
       assert.match(await text(pg, '.ft-ex >> nth=0'), /Last time: 26 kg × 10/);
