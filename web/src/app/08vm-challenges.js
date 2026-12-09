@@ -209,7 +209,7 @@ A.ecOpen = ({ id }) => {
   const c = ecFind(id);
   if (!c) return;
   openSheet(
-    `${sh(c.me ? 'Your challenge' : 'An Ember challenge')}<div class="sheet-b stack gc-page ec-page" id="ecBody" data-id="${esc(c.id)}">${ecPageHtml(c)}</div>`,
+    `${sh('Ember challenge')}<div class="sheet-b stack gc-page ec-page" id="ecBody" data-id="${esc(c.id)}">${ecPageHtml(c)}</div>`,
     true,
   );
   ecLoad(true);
@@ -272,7 +272,7 @@ function ecInHtml(c) {
   return `${fin}<section class="card stack gr-j"><div class="between"><h2>${esc(c.name)}</h2><span class="muted small">${esc(st === 'soon' ? 'starts ' + inDate(c.start) : st === 'over' ? 'finished' : grDayWord(c, today()))}</span></div>
     <div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${fmt(km)}</span><span class="muted">km of ${fmt(c.finish)}</span></div>
     ${bar(Math.min(km, c.finish), c.finish, there ? 'good' : 'ember')}${next}${todayLine}
-    ${grMap(c, c.finish, [{ name: c.me.name || 'You', km, way: kept, me: true }, ...near.map(p => ({ name: String(p.name || ''), km: Number(p.km) || 0, way: Number(p.way) || 0 }))])}
+    ${grMap(c, c.finish, [{ name: c.me.name || 'You', km, way: kept, me: true }, ...near.slice(0, 8).map(p => ({ name: String(p.name || ''), km: Number(p.km) || 0, way: Number(p.way) || 0 }))])}
     ${st === 'soon' ? '' : `<div class="between small"><span class="muted">Your days in a row</span><b>${run.streak}${run.rest ? ' · ' + run.rest + ' rest day' + (run.rest === 1 ? '' : 's') + ' banked' : ''}</b></div>`}
     ${km > 0 && !there ? `<button class="btn sm ghost" data-act="ecShare" data-id="${esc(c.id)}" style="align-self:flex-start">Share where I am</button>` : ''}
     <details class="gr-how"><summary class="small">What counts</summary>${grLegend(c.counts, true)}<p class="tiny muted">Seven days in a row banks a rest day, two at most; a missed day uses one and your run carries on. Only the last seven days can still be counted, so open Ember at least once a week.</p>${ecRules}</details></section>

@@ -13,7 +13,18 @@
       return (k & 1 ? 10 : 0) + (k & 2 ? 15 : 0) + (k & 4 ? 15 : 0) + (k & 8 ? 25 : 0) + (k === (counts & 15) ? 35 : 0);
     },
     WAW = [0, 224, 348, 508, 662, 802, 905, 1074, 1168, 1405, 1509, 1800],
-    NAMES = ['Mossy', 'Runner Anne', 'Big Tom', 'Sile', 'Westport Joe', 'Niamh K', 'The Walker', 'Orla', 'Paddy 2 Pints', 'Caoimhe'];
+    NAMES = [
+      'Mossy',
+      'Runner Anne',
+      'Big Tom',
+      'Sile',
+      'Westport Joe',
+      'Niamh K',
+      'The Walker',
+      'Orla',
+      'Paddy 2 Pints',
+      'Caoimhe',
+    ];
   let seq = 1;
   // invented travellers: a spread along the first third of the route, some who chose to be seen
   const others = () =>
@@ -62,11 +73,25 @@
   };
   const find = id => S.list.find(c => c.id === id) || fail('not_found'),
     leg = (c, km) => c.stops.filter(s => s <= km).length,
-    json = c => ({ id: c.id, name: c.name, about: c.about, route: c.route, start: c.start, days: c.days, counts: c.counts, finish: c.finish, stops: c.stops, state: c.state }),
-    meOut = m => (m ? { name: m.name, seen: m.seen, coach: m.coach, km: m.km, fin: m.fin || null, hidden: !!m.hidden } : null),
+    json = c => ({
+      id: c.id,
+      name: c.name,
+      about: c.about,
+      route: c.route,
+      start: c.start,
+      days: c.days,
+      counts: c.counts,
+      finish: c.finish,
+      stops: c.stops,
+      state: c.state,
+    }),
+    meOut = m =>
+      m ? { name: m.name, seen: m.seen, coach: m.coach, km: m.km, fin: m.fin || null, hidden: !!m.hidden } : null,
     end = c => new Date(new Date(c.start + 'T12:00:00Z').getTime() + (c.days - 1) * 864e5).toISOString().slice(0, 10),
     nameOk = n => {
-      const t = String(n || '').replace(/\s+/g, ' ').trim();
+      const t = String(n || '')
+        .replace(/\s+/g, ' ')
+        .trim();
       if (t.length > 24 || /[@<>/\\]/.test(t) || /(https?:|www\.)/i.test(t) || /\d{6,}/.test(t)) fail('name');
       return t;
     },
@@ -74,7 +99,10 @@
   window.__echStand = {
     state: S,
     isAdmin: async () => S.admin,
-    list: async () => S.list.filter(c => c.state !== 'draft').map(c => ({ ...json(c), n: c.others.length + (c.me ? 1 : 0), me: meOut(c.me) })),
+    list: async () =>
+      S.list
+        .filter(c => c.state !== 'draft')
+        .map(c => ({ ...json(c), n: c.others.length + (c.me ? 1 : 0), me: meOut(c.me) })),
     join: async (id, name, seen, coach) => {
       const c = find(id),
         n = nameOk(name);
@@ -111,7 +139,12 @@
         n = all.length,
         mine = leg(c, c.me.km),
         out = {
-          me: { ...meOut(c.me), days: Object.entries(c.me.days).sort().map(([d, v]) => ({ d, kept: v.kept, km: v.km })) },
+          me: {
+            ...meOut(c.me),
+            days: Object.entries(c.me.days)
+              .sort()
+              .map(([d, v]) => ({ d, kept: v.kept, km: v.km })),
+          },
           n,
           fin: all.filter(m => m.fin).length,
           week: c.others.filter(m => m.last >= day(-6)).length + 1,
@@ -128,7 +161,9 @@
       return out;
     },
     report: async (id, name) => {
-      for (const m of find(id).others.filter(m => m.seen && m.name.toLowerCase() === String(name).trim().toLowerCase())) {
+      for (const m of find(id).others.filter(
+        m => m.seen && m.name.toLowerCase() === String(name).trim().toLowerCase(),
+      )) {
         m.mine = true;
         m.reports++;
         if (m.reports >= 3) m.hidden = true;
@@ -149,7 +184,8 @@
     adminSave: async p => {
       admin();
       const c = p.id && S.list.find(x => x.id === p.id);
-      if (c && c.others.length + (c.me ? 1 : 0)) return (Object.assign(c, { name: p.name, about: p.about || '', state: p.state || 'draft' }), c.id);
+      if (c && c.others.length + (c.me ? 1 : 0))
+        return (Object.assign(c, { name: p.name, about: p.about || '', state: p.state || 'draft' }), c.id);
       if (!Array.isArray(p.stops) || p.stops[0] !== 0 || p.stops[p.stops.length - 1] !== p.finish) fail('stops');
       if (c) return (Object.assign(c, p), c.id);
       const id = 'ec-new-' + String(seq++).padStart(6, '0');

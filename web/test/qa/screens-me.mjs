@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // Every screen an everyday user (no coach) can reach, for the QA agent: how to get there from Today, which
 // source files draw it, and its area in the report. `fresh: 'hc' | 'tg' | 'first' | 'signin'` starts from a
 // new person on a new device instead (the first run). Add a line here when a feature adds a screen.
@@ -69,6 +70,25 @@ export const ME_SCREENS = [
     files: ['08wo-frame.js'],
   },
   { id: 'hub', area: 'Hub', name: 'Hub', go: tab('hub'), files: ['08wo-frame.js'] },
+  {
+    id: 'hub.challenge',
+    area: 'Hub',
+    name: 'An Ember challenge, joined',
+    // challenges live on the server, so the pictures are of the stand-in the browser test uses (invented travellers)
+    go: async pg => {
+      if (!(await pg.evaluate(() => !!window.__echStand)))
+        await pg.addScriptTag({ path: fileURLToPath(new URL('../browser/challenges-stand.js', import.meta.url)) });
+      await pg.evaluate(async () => {
+        const st = window.__echStand;
+        await st.join('ec-now-000001', 'Castlerea Walker', true, false);
+      });
+      await tab('hub')(pg);
+      await pg.waitForSelector('#hubTiles [data-ec]', { timeout: 8000 });
+      await act(pg, 'ecOpen', { id: 'ec-now-000001' });
+      await pg.waitForSelector('#ecYou', { timeout: 8000 });
+    },
+    files: ['08vm-challenges.js', 'challenges.js', 'challenges.css'],
+  },
   {
     id: 'today.past',
     area: 'Nutrition',

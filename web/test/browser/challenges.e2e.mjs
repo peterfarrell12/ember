@@ -17,7 +17,15 @@ const step = async (name, run) => {
     await run();
     results.push(['ok  ', name]);
   } catch (e) {
-    results.push(['FAIL', name + '\n      ' + String(e && e.message).split('\n').slice(0, 6).join(' | ')]);
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 6)
+          .join(' | '),
+    ]);
   }
 };
 const shot = async (pg, name) =>
@@ -48,7 +56,10 @@ const ph = await mePage(br, s.url, { width: 390, height: 844, init: stand });
 await step('Hub has a tile for each challenge open to join, and Overview a strip that can be put aside', async () => {
   await act(ph, 'tab', { tab: 'today' });
   await ph.waitForSelector('#ecStrip');
-  assert.match(await ph.innerText('#ecStrip'), /Wild Atlantic Way in December[\s\S]*An Ember challenge anyone can join/);
+  assert.match(
+    await ph.innerText('#ecStrip'),
+    /Wild Atlantic Way in December[\s\S]*An Ember challenge anyone can join/,
+  );
   await shot(ph, 'ec-overview-390');
   await hub(ph);
   assert.equal(await ph.locator('#hubTiles [data-ec="join"]').count(), 2);
@@ -62,7 +73,10 @@ await step('before joining it says what it is, shows the route and what counts, 
   assert.match(t, /Ember challenge[\s\S]*Under way/);
   assert.match(t, /1,800 km\s*to the finish[\s\S]*12\s*stamps[\s\S]*28\s*days[\s\S]*46\s*joined/);
   assert.match(t, /Old Head of Kinsale to Malin Head/);
-  assert.match(t, /Behaviours only: weight lost or calories under a target never count\. Strava never counts[\s\S]*Nobody is ranked/);
+  assert.match(
+    t,
+    /Behaviours only: weight lost or calories under a target never count\. Strava never counts[\s\S]*Nobody is ranked/,
+  );
   assert.equal(await ph.locator('#ecBody svg.jmap').count(), 1);
   assert.equal(await wide(ph), 0);
   await shot(ph, 'ec-intro-390');
@@ -73,7 +87,10 @@ await step('joining ticks nothing: no name, unseen, and the person is told what 
   assert.equal(await ph.inputValue('#ecN'), '');
   assert.equal(await ph.getAttribute('#ecSeen', 'aria-pressed'), 'false');
   assert.equal(await ph.locator('#ecCo').count(), 0, 'no coach, so no coach switch');
-  assert.match(await ph.innerText('#ecJoinS'), /Ember is sent which of these you did each day[\s\S]*Never what you ate, your weight or any other figure/);
+  assert.match(
+    await ph.innerText('#ecJoinS'),
+    /Ember is sent which of these you did each day[\s\S]*Never what you ate, your weight or any other figure/,
+  );
   await shot(ph, 'ec-join-390');
   // to be seen needs a name, and a name cannot be a way to reach someone
   await tap(ph, '#ecSeen');
@@ -91,31 +108,38 @@ await step('joining ticks nothing: no name, unseen, and the person is told what 
   assert.equal(me.seen, false);
   assert.equal(me.coach, false);
 });
-await step('the journey: kilometres the server summed from the diary, the map, stamps and travellers by stretch', async () => {
-  await settle(ph, 500);
-  const me = await ph.evaluate(id => window.__echStand.state.list.find(c => c.id === id).me, NOW);
-  assert.ok(me.km > 0, 'the seeded diary earned something in the last week');
-  assert.ok(Object.values(me.days).every(d => d.kept >= 1 && d.kept <= 31));
-  const t = await ph.innerText('#ecBody');
-  assert.match(t, new RegExp(me.km.toLocaleString('en-IE') + '\\s*km of 1,800'));
-  assert.match(t, /Next: (Mizen Head|Kenmare|Slea Head)/);
-  assert.equal(await ph.locator('#ecBody .jst-card .jst').count(), 12);
-  assert.ok((await ph.locator('#ecBody .jst.jst-got').count()) >= 1);
-  const crowd = await ph.innerText('#ecCrowd');
-  assert.match(crowd, /47 on the road[\s\S]*km\s*travelled together[\s\S]*at the finish/);
-  assert.match(crowd, /You are here/);
-  assert.match(crowd, /Finished at Malin Head/);
-  assert.equal(/\b1st\b|\b2nd\b|leaderboard|rank/i.test(crowd), false);
-  assert.equal(await wide(ph), 0);
-  await shot(ph, 'ec-journey-390');
-  await ph.evaluate(() => document.querySelector('#ecCrowd').scrollIntoView());
-  await shot(ph, 'ec-travellers-390');
-});
+await step(
+  'the journey: kilometres the server summed from the diary, the map, stamps and travellers by stretch',
+  async () => {
+    await settle(ph, 500);
+    const me = await ph.evaluate(id => window.__echStand.state.list.find(c => c.id === id).me, NOW);
+    assert.ok(me.km > 0, 'the seeded diary earned something in the last week');
+    assert.ok(Object.values(me.days).every(d => d.kept >= 1 && d.kept <= 31));
+    const t = await ph.innerText('#ecBody');
+    assert.match(t, new RegExp(me.km.toLocaleString('en-IE') + '\\s*km of 1,800'));
+    assert.match(t, /Next: (Mizen Head|Kenmare|Slea Head)/);
+    assert.equal(await ph.locator('#ecBody .jst-card .jst').count(), 12);
+    assert.ok((await ph.locator('#ecBody .jst.jst-got').count()) >= 1);
+    const crowd = await ph.innerText('#ecCrowd');
+    assert.match(crowd, /47 on the road[\s\S]*km\s*travelled together[\s\S]*at the finish/);
+    assert.match(crowd, /You are here/);
+    assert.match(crowd, /Finished at Malin Head/);
+    assert.equal(/\b1st\b|\b2nd\b|leaderboard|rank/i.test(crowd), false);
+    assert.equal(await wide(ph), 0);
+    await shot(ph, 'ec-journey-390');
+    await ph.evaluate(() => document.querySelector('#ecCrowd').scrollIntoView());
+    await shot(ph, 'ec-travellers-390');
+  },
+);
 await step('a name on the stretch can be reported, and is gone at once for whoever reported it', async () => {
   const before = await ph.locator('#ecNear .ec-nm').count();
   assert.ok(before >= 1, 'someone who chose to be seen is on this stretch');
   const names = await ph.locator('#ecNear .ec-nm').allInnerTexts();
-  assert.deepEqual(names, [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())), 'in the order of their names');
+  assert.deepEqual(
+    names,
+    [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
+    'in the order of their names',
+  );
   await tap(ph, '#ecNear .ec-nm');
   await tap(ph, '[data-act="ecReport"]');
   await ph.waitForFunction(n => document.querySelectorAll('#ecNear .ec-nm').length === n - 1, before);
@@ -199,7 +223,10 @@ await ph.context().close();
     await tap(ad, '[data-act="ecAdmin"]');
     await ad.waitForSelector('#ecAdmB .ec-adm');
     assert.equal(await ad.locator('#ecAdmB .ec-adm').count(), 2);
-    assert.match(await ad.innerText(`#ecAdmB .ec-adm[data-id="${NOW}"]`), /46\s*joined[\s\S]*finished[\s\S]*km together[\s\S]*chose to be seen/);
+    assert.match(
+      await ad.innerText(`#ecAdmB .ec-adm[data-id="${NOW}"]`),
+      /46\s*joined[\s\S]*finished[\s\S]*km together[\s\S]*chose to be seen/,
+    );
     await shot(ad, 'ec-admin-1280');
     await tap(ad, '#ecAdmNew');
     await ad.waitForSelector('#ecEdN');
@@ -222,26 +249,41 @@ await ph.context().close();
     assert.equal(made.stops.length, 8);
     assert.match(await ad.innerText(`#ecAdmB .ec-adm[data-id="${made.id}"]`), /Draft/);
     await tap(ad, `#ecAdmB .ec-adm[data-id="${made.id}"] [data-act="ecAdmState"]`);
-    await ad.waitForFunction(id => /Open to join/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText), made.id);
+    await ad.waitForFunction(
+      id => /Open to join/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText),
+      made.id,
+    );
     await act(ad, 'close');
     await act(ad, 'tab', { tab: 'hub' });
     await ad.waitForFunction(() => document.querySelectorAll('#hubTiles [data-ec="join"]').length === 3);
   });
-  await step('a reported name reaches the admin, who takes it off; a challenge with travellers cannot be deleted', async () => {
-    await ad.evaluate(id => {
-      const m = window.__echStand.state.list.find(c => c.id === id).others[0];
-      m.reports = 3;
-      m.hidden = true;
-    }, NOW);
-    await act(ad, 'ecAdmin');
-    await ad.waitForSelector(`#ecAdmB .ec-adm[data-id="${NOW}"] [data-act="ecAdmName"]`);
-    assert.match(await ad.innerText(`#ecAdmB .ec-adm[data-id="${NOW}"]`), /Reported names[\s\S]*Mossy[\s\S]*3 reports · hidden/);
-    assert.equal(await ad.locator(`#ecAdmB .ec-adm[data-id="${NOW}"] [data-act="ecAdmDel"]`).count(), 0);
-    await tap(ad, `#ecAdmB .ec-adm[data-id="${NOW}"] [data-act="ecAdmName"]:not([data-keep])`);
-    await ad.waitForFunction(id => !/Reported names/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText), NOW);
-    assert.equal(await ad.evaluate(id => window.__echStand.state.list.find(c => c.id === id).others[0].name, NOW), '');
-    assert.deepEqual(ad.qaErrors, []);
-  });
+  await step(
+    'a reported name reaches the admin, who takes it off; a challenge with travellers cannot be deleted',
+    async () => {
+      await ad.evaluate(id => {
+        const m = window.__echStand.state.list.find(c => c.id === id).others[0];
+        m.reports = 3;
+        m.hidden = true;
+      }, NOW);
+      await act(ad, 'ecAdmin');
+      await ad.waitForSelector(`#ecAdmB .ec-adm[data-id="${NOW}"] [data-act="ecAdmName"]`);
+      assert.match(
+        await ad.innerText(`#ecAdmB .ec-adm[data-id="${NOW}"]`),
+        /Reported names[\s\S]*Mossy[\s\S]*3 reports · hidden/,
+      );
+      assert.equal(await ad.locator(`#ecAdmB .ec-adm[data-id="${NOW}"] [data-act="ecAdmDel"]`).count(), 0);
+      await tap(ad, `#ecAdmB .ec-adm[data-id="${NOW}"] [data-act="ecAdmName"]:not([data-keep])`);
+      await ad.waitForFunction(
+        id => !/Reported names/.test(document.querySelector(`#ecAdmB .ec-adm[data-id="${id}"]`).innerText),
+        NOW,
+      );
+      assert.equal(
+        await ad.evaluate(id => window.__echStand.state.list.find(c => c.id === id).others[0].name, NOW),
+        '',
+      );
+      assert.deepEqual(ad.qaErrors, []);
+    },
+  );
   await step('on a computer the journey reads in the sheet without running off it', async () => {
     await act(ad, 'close');
     await joinPlain(ad);
@@ -254,23 +296,26 @@ await ph.context().close();
 /* the coach */
 {
   const co = await coachPage(br, s.url, { width: 1440, init: stand });
-  await step('a coach sees Ember challenges on their Challenges page, with the sample clients who are in marked Sample', async () => {
-    await act(co, 'tab', { tab: 'journeys' });
-    await co.waitForSelector('#echCard');
-    const t = await co.innerText('#echCard');
-    assert.match(t, /Ember challenges[\s\S]*Run by Ember, open to everyone/);
-    assert.match(t, /Wild Atlantic Way in December/);
-    assert.match(t, /Your clients in it:[\s\S]*Sample/);
-    assert.match(t, /You see a client here only if they chose to tell you/);
-    await shot(co, 'ec-coach-1440');
-    await tap(co, '#echCard [data-act="echSee"]');
-    await co.waitForSelector('.gc-page svg.jmap');
-    const sheet = await co.innerText('.sheet:last-child, .scrim:last-child');
-    assert.match(sheet, /Sample: invented on this device/);
-    assert.match(sheet, /You do not see the name they travel under, and you set nothing here/);
-    await shot(co, 'ec-coach-client-1440');
-    assert.deepEqual(co.qaErrors, []);
-  });
+  await step(
+    'a coach sees Ember challenges on their Challenges page, with the sample clients who are in marked Sample',
+    async () => {
+      await act(co, 'tab', { tab: 'journeys' });
+      await co.waitForSelector('#echCard');
+      const t = await co.innerText('#echCard');
+      assert.match(t, /Ember challenges[\s\S]*Run by Ember, open to everyone/);
+      assert.match(t, /Wild Atlantic Way in December/);
+      assert.match(t, /Your clients in it:[\s\S]*Sample/);
+      assert.match(t, /You see a client here only if they chose to tell you/);
+      await shot(co, 'ec-coach-1440');
+      await tap(co, '#echCard [data-act="echSee"]');
+      await co.waitForSelector('.gc-page svg.jmap');
+      const sheet = await co.innerText('.sheet:last-child, .scrim:last-child');
+      assert.match(sheet, /Sample: invented on this device/);
+      assert.match(sheet, /You do not see the name they travel under, and you set nothing here/);
+      await shot(co, 'ec-coach-client-1440');
+      assert.deepEqual(co.qaErrors, []);
+    },
+  );
   await co.context().close();
 }
 

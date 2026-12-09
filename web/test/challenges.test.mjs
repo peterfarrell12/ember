@@ -88,7 +88,13 @@ test('a coach is told only about challenges the client switched on, and never th
   assert.equal(copy[0].st, 4, 'the start, Mizen Head, Kenmare and Slea Head at 520 km');
   assert.equal(copy[0].sn, ROUTES.waw.marks.length);
   // and what a coach's app reads back is checked field by field
-  const back = cleanCoachCopy([...copy, { n: '', of: 5 }, null, { n: 'x', of: 100, s: 'bad' }, { n: '<b>', of: 100, s: '2027-01-04', km: -4, st: 99 }]);
+  const back = cleanCoachCopy([
+    ...copy,
+    { n: '', of: 5 },
+    null,
+    { n: 'x', of: 100, s: 'bad' },
+    { n: '<b>', of: 100, s: '2027-01-04', km: -4, st: 99 },
+  ]);
   assert.equal(back.length, 2);
   assert.equal(back[1].km, 0);
   assert.equal(back[1].st, 24);
@@ -96,7 +102,15 @@ test('a coach is told only about challenges the client switched on, and never th
 });
 
 test('what an admin saves carries the kilometre of every stop, first 0 and last the finish', () => {
-  const d = adminDraft({ name: ' Kerry in spring ', route: 'kerry', start: '2027-03-01', days: 14, counts: 15, finish: 900, state: 'open' });
+  const d = adminDraft({
+    name: ' Kerry in spring ',
+    route: 'kerry',
+    start: '2027-03-01',
+    days: 14,
+    counts: 15,
+    finish: 900,
+    state: 'open',
+  });
   assert.equal(d.name, 'Kerry in spring');
   assert.equal(d.stops[0], 0);
   assert.equal(d.stops[d.stops.length - 1], 900);
@@ -107,16 +121,27 @@ test('what an admin saves carries the kilometre of every stop, first 0 and last 
   assert.equal(adminDraft({ name: 'x', route: 'kerry', start: '' }), null);
   assert.equal(adminDraft({ name: 'x', route: 'kerry', start: '2027-03-01' }).state, 'draft');
   // a finish nobody could reach is brought down to what the days allow
-  assert.equal(adminDraft({ name: 'x', route: 'kerry', start: '2027-03-01', days: 7, counts: 1, finish: 5000 }).finish, 7 * dayKm(1, 1));
+  assert.equal(
+    adminDraft({ name: 'x', route: 'kerry', start: '2027-03-01', days: 7, counts: 1, finish: 5000 }).finish,
+    7 * dayKm(1, 1),
+  );
   assert.equal(suggestFinish(28, 15), 1820);
 });
 
 test('the challenge the migration creates is the January template, stop for stop', () => {
-  const sql = fs.readFileSync(new URL('../../supabase/migrations/20261228100000_ember_challenges.sql', import.meta.url), 'utf8'),
+  const sql = fs.readFileSync(
+      new URL('../../supabase/migrations/20261228100000_ember_challenges.sql', import.meta.url),
+      'utf8',
+    ),
     t = cleanChallenge(januaryTemplate()),
     stops = landmarks(t).map(m => m.km);
   assert.match(sql, new RegExp(`'waw', '${t.start}', ${t.days}, ${t.counts}, ${t.finish},`));
   assert.ok(sql.includes('array[' + stops.join(', ') + ']'), 'stops in the migration: ' + stops.join(', '));
   // nothing in it changes what is already there
-  assert.equal(/\b(drop|alter)\s+(table|function|policy)\s+(?!public\.ember_)/i.test(sql.replace(/alter table public\.ember_\w+ enable row level security;/g, '')), false);
+  assert.equal(
+    /\b(drop|alter)\s+(table|function|policy)\s+(?!public\.ember_)/i.test(
+      sql.replace(/alter table public\.ember_\w+ enable row level security;/g, ''),
+    ),
+    false,
+  );
 });
