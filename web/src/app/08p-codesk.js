@@ -735,9 +735,9 @@ function coDeskView() {
                           ? cclPage()
                           : S.tab === 'team' && teamOn()
                             ? `<div class="pg-lib pg-tm">${tmPage()}</div>`
-                          : S.tab === 'feed'
-                            ? `<div class="pg-feed">${coFeed()}</div>`
-                            : guided()
-                              ? dhDesk()
-                              : coDashboard();
+                            : S.tab === 'feed'
+                              ? `<div class="pg-feed">${coFeed()}</div>`
+                              : guided()
+                                ? dhDesk()
+                                : coDashboard();
 }
