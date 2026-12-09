@@ -352,7 +352,13 @@ try {
           `${day(n)},Breakfast,Porridge,250 g,280,48,5,10`,
           `${day(n)},Dinner,"Chicken, rice",1 plate,640,70,14,52`,
         );
-      const xp = await b.innerText(".phero .small").catch(() => "");
+      // More's streak row carries the streak, the level and the gems
+      while (await b.locator(".sheet").count()) {
+        await b.keyboard.press("Escape");
+        await b.waitForTimeout(250);
+      }
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+      const xp = await text(b, "#moQuests");
       await openYou(b, "importDiary");
       await b.setInputFiles("#fileDiary", {
         name: "servings.csv",
@@ -399,11 +405,8 @@ try {
       await b.keyboard.press("Escape");
       await b.waitForTimeout(300);
       await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]'); // the import was opened from Nutrition; the figures are on You
-      assert.match(
-        await text(b, ".pstats"),
-        /^1 \| day streak \| 6 \| days logged/,
-      );
-      if (xp) assert.equal(await b.innerText(".phero .small"), xp);
+      assert.match(await text(b, "#moQuests"), /^1-day streak/);
+      assert.equal(await text(b, "#moQuests"), xp);
     },
   );
   await step("the imported days can be taken out again", async () => {
