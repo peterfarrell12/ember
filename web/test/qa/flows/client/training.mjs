@@ -428,6 +428,7 @@ export default [
       await b.click('[data-act="saveExercise"]');
       await settle(b, 800);
       await ctx.celebrations(b);
+      await ctx.act(b, 'tab', { tab: 'today' }); // saving exercise can leave the person on Nutrition; the figure is Overview's
       const after = await left();
       assert.deepEqual(after && after[1], before && before[1], 'exercise logged must not change the calories left');
       const walkTick = () => b.getAttribute(`#todo [data-act="calGo"][data-id="${ctx.cal.walk.id}"]`, 'aria-pressed');

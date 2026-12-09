@@ -245,13 +245,14 @@ export default [
         );
         await ctx.closeSheets(a);
         await ctx.home(b);
+        await ctx.act(b, 'tab', { tab: 'nutrition' }); // the diary, and so a comment on a meal, is on Nutrition
         await b.waitForSelector('#main .cmt', { timeout: 20000 });
         assert.match(
           await text(b, '#main'),
           /Chicken wrap from the deli[\s\S]*Coach Ann Fair guess\. Ask for no mayo next time\./,
         );
         await b.locator('#main .cmt').scrollIntoViewIfNeeded();
-        await snap(b, 'msg.meal.comment', { name: "The coach's comment under the meal on Today", area: 'Messages' });
+        await snap(b, 'msg.meal.comment', { name: "The coach's comment under the meal on Nutrition", area: 'Messages' });
         // read, so nothing is left unread for the flows that follow
         await b.click('#main .cmt');
         await b.waitForSelector('#chBody .bub');
