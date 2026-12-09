@@ -1,7 +1,7 @@
 // Every screen an everyday user (no coach) can reach, for the QA agent: how to get there from Today, which
 // source files draw it, and its area in the report. `fresh: 'hc' | 'tg' | 'first' | 'signin'` starts from a
 // new person on a new device instead (the first run). Add a line here when a feature adds a screen.
-import { act, settle, tap } from './boot.mjs';
+import { act, logUsual, settle, tap } from './boot.mjs';
 
 const tab = t => pg => act(pg, 'tab', { tab: t });
 const on =
@@ -26,7 +26,7 @@ const type = (sel, text) => async pg => {
 /* a day with food on it, so the diary, the bars and the editors have something to show */
 export const logSome = async pg => {
   await act(pg, 'tab', { tab: 'today' });
-  await act(pg, 'again', { i: '0' });
+  await logUsual(pg);
   await act(pg, 'water', { n: '250' });
   await settle(pg, 500);
   // what the first log of the day earns is shown, then put away, so it does not cover the screen being looked at
@@ -46,27 +46,35 @@ const mealOf = pg =>
   );
 
 export const ME_SCREENS = [
-  // Today
+  // Overview (the centre tab; its id is still `today`)
   {
     id: 'today',
-    area: 'Today',
-    name: 'Today',
+    area: 'Overview',
+    name: 'Overview',
     go: tab('today'),
-    files: ['03b-home.js', '08wm-today.js', '08wh-habits.js'],
+    files: ['08wo-frame.js', '03b-home.js', '08wh-habits.js'],
   },
   {
     id: 'today.logged',
-    area: 'Today',
-    name: 'Today with food logged',
+    area: 'Overview',
+    name: 'Overview with food logged',
     go: logSome,
-    files: ['03b-home.js', '04-flows.js'],
+    files: ['08wo-frame.js', '04-flows.js'],
   },
   {
+    id: 'today.add',
+    area: 'Overview',
+    name: 'The green plus: quick add',
+    go: on('today', 'quickAdd'),
+    files: ['08wo-frame.js'],
+  },
+  { id: 'hub', area: 'Hub', name: 'Hub', go: tab('hub'), files: ['08wo-frame.js'] },
+  {
     id: 'today.past',
-    area: 'Today',
-    name: 'A day last week',
-    go: on('today', 'shiftDate', { n: '-3' }),
-    files: ['03b-home.js'],
+    area: 'Nutrition',
+    name: 'A day last week, on Nutrition',
+    go: on('nutrition', 'shiftDate', { n: '-3' }),
+    files: ['08wn-nav.js'],
   },
   {
     id: 'today.nut',
@@ -74,13 +82,6 @@ export const ME_SCREENS = [
     name: "Today's nutrition",
     go: then(logSome, pg => act(pg, 'dayNut')),
     files: ['03b-home.js'],
-  },
-  {
-    id: 'today.tiles',
-    area: 'Today',
-    name: 'Choose quick trackers',
-    go: on('today', 'tilesPick'),
-    files: ['08wm-today.js'],
   },
   {
     id: 'today.mealmenu',
@@ -514,7 +515,7 @@ export const ME_SCREENS = [
     files: ['07d-calendar.js'],
   },
   // You and Settings
-  { id: 'you', area: 'You and Settings', name: 'You', go: tab('you'), files: ['03-ui.js', '08i-user.js'] },
+  { id: 'you', area: 'More and Settings', name: 'More', go: tab('you'), files: ['08wo-frame.js', '08i-user.js'] },
   {
     id: 'you.name',
     area: 'You and Settings',

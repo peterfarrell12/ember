@@ -112,7 +112,8 @@ const open = async (width = 390, height = 844, scheme = 'light') => {
   return pg;
 };
 const photo = async (pg, note) => {
-  await pg.click('.fab');
+  await pg.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+  await pg.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
   const [fc] = await Promise.all([pg.waitForEvent('filechooser'), pg.click('[data-act="photo"]')]);
   await fc.setFiles([proto + 'p1.jpg']);
   await pg.waitForSelector('#phThumbs img');
@@ -322,7 +323,8 @@ try {
     await p.goto(APP);
     await p.waitForSelector('.hero2');
     await p.waitForFunction(() => true);
-    await p.click('.fab');
+    await p.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+    await p.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
     await p.click('[data-act="photo"]'); // the measuring camera opens by itself and hands back its picture
     await p.waitForSelector('#phThumbs img');
     assert.match(await p.innerText('#phDeep'), /measuring happens on your phone/);
@@ -411,7 +413,8 @@ try {
       p.on('pageerror', e => errs.push(String(e)));
       await p.goto(APP);
       await p.waitForSelector('.hero2');
-      await p.click('.fab');
+      await p.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await p.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await p.click('[data-act="photo"]');
       await p.waitForSelector('#phThumbs img');
       assert.match(await p.innerText('#phDeep'), /how big the picture really is/);

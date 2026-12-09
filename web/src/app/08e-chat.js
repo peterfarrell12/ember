@@ -405,60 +405,13 @@ A.chCopy = ({ id }) => {
   chMenuClose();
   if (m) copyText(m.t, 'Copied.');
 };
-/* the chat button that sits above the microphone, for someone with a coach: one tap to the conversation */
+/* Until 8 December 2026 someone with a coach had a chat button above the microphone. With the five tabs
+   messages are in Hub, and what is unread is a count on its tab (hubDot in 08wo-frame.js). Everything that
+   used to refresh the button still calls this when a message arrives or is read. */
 function msgFab() {
-  const b = $('#msgFab');
-  if (!b) return;
-  const on =
-      S.ready &&
-      P &&
-      P.onboarded &&
-      guided() &&
-      coached() &&
-      !isCoach() &&
-      !isGym() &&
-      !LENS &&
-      !DEMO &&
-      !(AS && AS.ov),
-    n = on ? myUnread() + grcUnread() : 0,
-    mic = $('#asFab');
-  b.classList.toggle('hide', !on);
-  // the coach's own photo, when they have added one, in place of the chat icon
-  const face = on && photoOk(P.coachPhoto) ? P.coachPhoto : '',
-    img = /** @type {HTMLImageElement} */ ($('#msgFabP'));
-  if (img.getAttribute('src') !== face) face ? img.setAttribute('src', face) : img.removeAttribute('src');
-  img.classList.toggle('hide', !face);
-  b.classList.toggle('face', !!face);
-  if (($('#main') || {}).scrollTop < 40) b.classList.remove('tuck');
-  b.classList.toggle('solo', !mic || mic.classList.contains('hide'));
-  document.body.classList.toggle('has-msgfab', !!on);
-  // with groups joined, the button opens a list of the conversations: the coach first, then each group
-  b.dataset.act = on && (grcJoined().length || grcAsked().length) ? 'msgHub' : 'chat';
-  b.setAttribute('aria-label', 'Messages with your coach' + (n ? ', ' + n + ' new' : ''));
-  const badge = $('#msgFabN');
-  badge.classList.toggle('hide', !n);
-  badge.textContent = n > 9 ? '9+' : String(n || '');
-  if (n > msgFabWas) b.classList.remove('tuck'); // something new: back in view wherever the page is
-  msgFabWas = n;
+  hubDot();
   msgTitle();
 }
-/* scrolling down a page tucks the chat button away, so it never sits over the control being reached for;
-   scrolling up, or the top of the page, brings it back. The microphone stays where it is. */
-let msgFabWas = 0,
-  msgFabY = 0;
-document.addEventListener(
-  'scroll',
-  e => {
-    const m = /** @type {HTMLElement} */ (e.target),
-      b = $('#msgFab');
-    if (!b || !m || m.id !== 'main') return;
-    const y = m.scrollTop;
-    if (y < 40 || y < msgFabY - 6) b.classList.remove('tuck');
-    else if (y > msgFabY + 6) b.classList.add('tuck');
-    msgFabY = y;
-  },
-  { capture: true, passive: true },
-);
 
 /* ---------- noticed when Ember is not in front: the web, while a tab with Ember is open ----------
    The count of unread messages goes in the tab's title, and, if the person switches it on for this computer,

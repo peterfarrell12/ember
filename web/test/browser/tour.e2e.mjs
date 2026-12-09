@@ -69,14 +69,14 @@ const person = async (width, height = 900, colorScheme = 'light', fresh = false)
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   await pg.waitForTimeout(600);
   return pg;
 };
 /* the same person switched to the coach view with its sample clients */
 const coach = async (width, height = 900, colorScheme = 'light') => {
   const pg = await person(width, height, colorScheme);
-  await pg.click('#chipYou');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -380,7 +380,7 @@ try {
       assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       await pg.click('#tuStrip [data-act="tuStart"]');
       const c = await card(pg, '');
-      assert.equal(c.title, 'Today');
+      assert.equal(c.title, 'Overview');
       assert.equal(await pg.locator('#tuStrip').count(), 0, 'the strip goes once the tour is under way');
       await pg.keyboard.press('Escape');
     });

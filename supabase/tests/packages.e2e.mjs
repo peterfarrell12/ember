@@ -239,7 +239,7 @@ try {
   await step(
     "a coach invites a client, who accepts and shares food",
     async () => {
-      await a.click("#chipYou");
+      await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await a.click('[data-act="modeGo"][data-m="coach"]');
       await a.waitForSelector('[data-act="coachSetupLater"]');
       await a.click('[data-act="coachSetupLater"]');

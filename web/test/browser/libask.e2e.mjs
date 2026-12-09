@@ -181,8 +181,8 @@ const open = async (width, { items = RECIPES, guided = true, colorScheme = 'ligh
     await pg.fill('#hcY', '1990');
     await pg.click('#hcCard .btn');
   }
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');

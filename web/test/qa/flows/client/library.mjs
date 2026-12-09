@@ -631,7 +631,8 @@ export default [
       );
       // it shows on their calendar on that day
       await ctx.closeSheets(b);
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await ctx.settle(b, 800);
       ctx.calText = await text(b, '.sheet >> nth=-1');
       await snap(b, 'call.calendar', { name: "The client's calendar with the call on it", area: 'Calls' });

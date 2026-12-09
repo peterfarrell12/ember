@@ -109,7 +109,8 @@ const closeSheets = async (pg) => {
 };
 const logFood = async (pg, q) => {
   await closeSheets(pg);
-  await pg.click(".fab");
+  await pg.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+  await pg.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
   await pg.fill("#q", q);
   await pg.click("#addList .res >> nth=0");
   await pg.click("#fdGo");
@@ -156,8 +157,8 @@ const step = async (name, run) => {
 };
 /* what a person sets is under Settings, reached from the You page */
 const toSettings = async (pg, sec) => {
-  await pg.click("#chipYou");
-  await pg.click(".phero-set");
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+  await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
 };
 try {
@@ -244,7 +245,7 @@ try {
 
   await step("feedback is sent from You and kept for the owner", async () => {
     await closeSheets(pg);
-    await pg.click("#chipYou");
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="feedback"]');
     await pg.waitForSelector("#fbBody");
     await shoot(pg, "feedback");
@@ -296,7 +297,7 @@ try {
 
   await step("a coach can send feedback from the Library", async () => {
     await closeSheets(pg);
-    await pg.click("#chipYou");
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="modeGo"][data-m="coach"]');
     // the coach's first run opens the first time; this coach leaves it for later
     await pg.waitForSelector('[data-act="coachSetupLater"]');

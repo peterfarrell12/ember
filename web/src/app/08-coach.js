@@ -525,8 +525,11 @@ function renderChrome() {
   $('#chipGems').classList.toggle('hide', co || navNew());
   $('#chipStreak').classList.toggle('dot', navNew() && questDot());
   $('#chipStreak').classList.toggle('on', navNew() && S.tab === 'quests');
-  $('#chipYou').classList.toggle('hide', co);
-  $('#chipCal').classList.toggle('hide', co);
+  // with the five tabs the calendar and You are in More, and the header's green plus is quick add
+  const five = navNew();
+  $('#chipYou').classList.toggle('hide', co || (five && !meDesk()));
+  $('#chipCal').classList.toggle('hide', co || five);
+  $('#chipAdd').classList.toggle('hide', !five || meDesk()); // on a computer it is the side bar's Add
   $('#brandTag').classList.toggle('hide', !co);
   // on a wide screen in a browser the coach view is a workspace with a side bar (08p-codesk.js, body.cow);
   // the gym view, and a coach in a narrow window, keep the two panes (body.desk)
@@ -713,14 +716,14 @@ const coMoreTab = () =>
   lbIsTab(S.tab) || ['inbox', 'ccal', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
 /** @param {(t: string, i: string, l: string) => string} tab */
 function meTabs(tab) {
+  // with an account: Nutrition, Fitness, Overview, Hub, More (08wo-frame.js)
+  if (navNew()) return fiveTabs(tab);
   return (
     tab('today', 'home', 'Today') +
     tab('train', 'dumbbell', 'Train') +
     `<button class="fab" data-act="add" data-tour="today.add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
-    // with an account: Nutrition has a tab and Quests opens from the flame in the header (08wn-nav.js)
-    (navNew()
-      ? tab('nutrition', 'fork', 'Nutrition') + tab('progress', 'chart', 'Progress')
-      : tab('progress', 'chart', 'Progress') + tab('quests', 'trophy', 'Quests'))
+    tab('progress', 'chart', 'Progress') +
+    tab('quests', 'trophy', 'Quests')
   );
 }
 function viewCoach() {

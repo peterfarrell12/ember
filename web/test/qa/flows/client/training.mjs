@@ -296,7 +296,8 @@ export default [
         );
       await b.locator('#todo').scrollIntoViewIfNeeded();
       await ctx.snap(b, 'tr.todo-days', { all: true, name: 'Client: To do today with what the coach put on the day' });
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await settle(b, 800);
       ctx.calText = await top(b);
       assert.match(ctx.calText, /Hotel room circuit/, 'the workout is on the calendar day');
@@ -398,7 +399,7 @@ export default [
       await b.click('[data-act="calNoGo"]');
       await settle(b, 500);
       // the walk: logged as exercise; the budget must not move
-      const left = async () => (await main(b)).match(/([\d,]+) \| kcal (left|over)/);
+      const left = async () => (await main(b)).match(/([\d,]+) \| kcal \| [\d,]+ eaten/);
       await ctx.act(b, 'tab', { tab: 'today' });
       const before = await left();
       await todo(ctx);
@@ -427,6 +428,7 @@ export default [
       await b.click('[data-act="saveExercise"]');
       await settle(b, 800);
       await ctx.celebrations(b);
+      await ctx.act(b, 'tab', { tab: 'today' }); // saving exercise can leave the person on Nutrition; the figure is Overview's
       const after = await left();
       assert.deepEqual(after && after[1], before && before[1], 'exercise logged must not change the calories left');
       const walkTick = () => b.getAttribute(`#todo [data-act="calGo"][data-id="${ctx.cal.walk.id}"]`, 'aria-pressed');
@@ -725,7 +727,8 @@ export default [
       ctx.goneToast = await b.evaluate(() =>
         [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '),
       );
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await settle(b, 800);
       await ctx.snap(b, 'tr.cal-after', {
         all: true,

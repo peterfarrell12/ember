@@ -319,8 +319,8 @@ const openCoachSpace = async (pg) => {
 
 /* what a person sets is under Settings, reached from the You page */
 const toSettings = async (pg, sec) => {
-  await pg.click("#chipYou");
-  await pg.click(".phero-set");
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+  await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
 };
 try {
@@ -339,7 +339,7 @@ try {
   let subUrl = "";
 
   await step("a coach sets up to be paid: Stripe's own form, an account of their own, and Ember taking no cut", async () => {
-    await a.click("#chipYou");
+    await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await a.click('[data-act="modeGo"][data-m="coach"]');
     await a.waitForSelector('[data-act="coachSetupLater"]');
     await a.click('[data-act="coachSetupLater"]');
@@ -459,7 +459,7 @@ try {
     assert.match(await text(b, "#payCs"), /Monthly coaching[\s\S]*Paying\. Next payment \d+ \w+ \| Stop payments/);
     assert.equal(await b.locator("#payCs a.btn").count(), 0, "nothing left to pay");
     await closeSheets(b);
-    await b.click("#chipYou");
+    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     assert.match(await text(b, '[data-act="payMine"]'), /Payments \| 1 being paid/);
     // the trial ends and Stripe takes the first payment
     const sub = Object.keys(S.subs)[0];
@@ -664,7 +664,7 @@ try {
     assert.doesNotMatch(t, /Six-week plan|£90|Pay by card|Not paid yet/);
     assert.equal(await phone.locator('#csBody a[href*="pay.html"]').count(), 0, "no link to a payment page");
     await closeSheets(phone);
-    await phone.click("#chipYou");
+    await phone.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await phone.click('[data-act="payMine"]');
     await phone.waitForSelector("#payMineBody .pay-row");
     assert.doesNotMatch(await text(phone, "#payMineBody"), /Six-week plan|Pay by card/);
@@ -674,7 +674,7 @@ try {
   await step("when the coach ends the coaching, the payments for it stop and the unpaid request is withdrawn", async () => {
     // the client is not offered ending it: stopping sharing says it does not stop a payment, and where to
     await closeSheets(b);
-    await b.click("#chipYou");
+    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await b.click('[data-act="myCoach"]');
     assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
     await b.click('[data-act="cgStop"]');
@@ -700,8 +700,8 @@ try {
     // the client can still see, under You, what runs to the end of the month
     await closeSheets(b);
     await b.reload();
-    await b.waitForSelector("#chipYou");
-    await b.click("#chipYou");
+    await b.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]');
+    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await b.waitForSelector('[data-act="payMine"]', { timeout: 20000 });
     await b.click('[data-act="payMine"]');
     await b.waitForSelector("#payMineBody .pay-row");
@@ -742,7 +742,7 @@ try {
     for (let i = used; i < 5; i++) await admin.from("coach_links").insert({ coach_id: coach.id, code: "LIM" + i + Date.now().toString(36).toUpperCase(), coach_name: "Cillian", client_name: "Fill " + i });
     await closeSheets(a);
     await a.reload();
-    await a.waitForSelector("#chipYou", { timeout: 20000 });
+    await a.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]', { timeout: 20000 });
     await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 }); // the app has opened where it opens, before going anywhere
     await a.waitForTimeout(1500);
     await openPayments(a);

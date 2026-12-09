@@ -587,7 +587,7 @@ A.retune = () => {
 /* ---------- progress sub-views ---------- */
 function viewProgress() {
   const v = S.pv || 'food';
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>
+  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>`}
   <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
     ['weight', mineOn() ? 'Body' : 'Weight'],

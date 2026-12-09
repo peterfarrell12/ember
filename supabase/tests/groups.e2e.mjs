@@ -221,7 +221,7 @@ try {
   const b = await person("bee");
   const d = await person("dee");
   await step("a coach links two clients", async () => {
-    await a.click("#chipYou");
+    await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await a.click('[data-act="modeGo"][data-m="coach"]');
     await a.waitForSelector('[data-act="coachSetupLater"]');
     await a.click('[data-act="coachSetupLater"]');
@@ -460,7 +460,8 @@ try {
     "a food logged moves her along: the database counts 10 km, and Today shows the journey",
     async () => {
       await closeSheets(b);
-      await b.click(".fab");
+      await b.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await b.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await b.fill("#q", "banana");
       await b.click("#addList .res >> nth=0");
       await b.click("#fdGo");
@@ -651,7 +652,7 @@ try {
     "a sample group of sample clients shows a journey under way, marked Sample",
     async () => {
       const s = await person("sam");
-      await s.click("#chipYou");
+      await s.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await s.click('[data-act="modeGo"][data-m="coach"]');
       await s.waitForSelector('[data-act="coachSetupLater"]');
       await s.click('[data-act="coachSetupLater"]');

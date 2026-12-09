@@ -144,9 +144,9 @@ const open = async (width, height = 900, { coach = true, guided = true, colorSch
     await pg.fill('#hcY', '1990');
     await pg.click('#hcCard .btn');
   }
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   if (coach) {
-    await pg.click('#chipYou');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="modeGo"][data-m="coach"]');
     await pg.waitForTimeout(600);
     if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');

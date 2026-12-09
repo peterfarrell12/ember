@@ -348,6 +348,14 @@ function nvTools(d) {
     ${nvRow('importDiary', 'upload', 'Bring your diary from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at).toLowerCase() : 'MyFitnessPal, Cronometer, Lose It! and others')}
     ${nvRow('dataSources', 'db', 'Data and sources', 'Where the food figures come from')}</section>`;
 }
+/* closing out the day: it was at the foot of Today, and belongs with the diary it closes */
+function nvCloseDay(d, isToday) {
+  return d.done
+    ? `<div class="between card" id="nvClosed"><span class="row">${ic('check')}<b>Day closed</b></span><span class="pill ${d.zone ? 'good' : ''}">${d.zone ? 'In your zone' : 'Outside your zone'}</span></div>`
+    : d.e.length
+      ? `<button class="btn" data-act="closeDay" id="nvClose">${ic('check')} Close out ${isToday ? 'today' : 'this day'}</button>`
+      : '';
+}
 function viewNutrition() {
   const d = day(),
     t = totals(d),
@@ -359,6 +367,8 @@ function viewNutrition() {
   return `<div class="nv-h1">Nutrition</div>
   <div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${nvDayCard(d, t, z)}${nvDiary(d)}
+  ${exerciseCard(d, t)}${svSection(d)}
+  ${nvCloseDay(d, isToday)}
   ${foodTodayCard()}
   ${isToday && AI.sample ? `<button class="pstrip" data-act="ideas" id="nvIdeas">${ic('spark')}<span class="grow" style="min-width:0"><b>What can I eat?</b><small style="white-space:normal">Dishes that fit ${fmt(l.k)} kcal and ${l.p} g protein</small></span>${ic('chev-r')}</button>` : ''}
   ${nvKitchen()}${nvFoodWeek()}${nvTools(d)}

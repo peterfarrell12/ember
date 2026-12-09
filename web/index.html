@@ -60,6 +60,7 @@
     <link rel="stylesheet" href="/src/cycle.css" />
     <link rel="stylesheet" href="/src/exercises.css" />
     <link rel="stylesheet" href="/src/nav.css" />
+    <link rel="stylesheet" href="/src/frame.css" />
     <link rel="stylesheet" href="/src/library.css" />
     <link rel="stylesheet" href="/src/groups.css" />
     <link rel="stylesheet" href="/src/calview.css" />
@@ -255,6 +256,12 @@
         <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3" /></symbol>
         <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7z" /></symbol>
         <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.500 20h19zM12 10v5M12 17.500v.500" /></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24">
+          <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+          <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+          <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+          <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+        </symbol>
         <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7" /></symbol>
       </defs>
     </svg>
@@ -300,6 +307,9 @@
         <button class="chip gem" id="chipGems" data-act="tab" data-tab="quests" aria-label="Gems">
           <svg class="ic"><use href="#i-gem" /></svg><span class="tn">0</span>
         </button>
+        <button class="chip add hide" id="chipAdd" data-act="quickAdd" data-tour="today.add" aria-label="Add">
+          <svg class="ic"><use href="#i-plus" /></svg>
+        </button>
         <button class="chip you" id="chipCal" data-act="cal" aria-label="Calendar and plan">
           <svg class="ic"><use href="#i-cal" /></svg>
         </button>
@@ -317,18 +327,6 @@
       </main>
       <button class="asfab hide" id="asFab" data-tour="today.voice" data-act="voice" aria-label="Talk to Ember AI">
         <svg class="ic"><use href="#i-mic" /></svg>
-      </button>
-      <button
-        class="asfab msg hide"
-        id="msgFab"
-        data-tour="coach.chat"
-        data-act="chat"
-        aria-label="Messages with your coach"
-      >
-        <svg class="ic"><use href="#i-chat" /></svg><img class="hide" id="msgFabP" alt="" /><b
-          class="hide"
-          id="msgFabN"
-        ></b>
       </button>
       <nav class="tabs" aria-label="Sections">
         <button class="tab" data-act="tab" data-tab="today">

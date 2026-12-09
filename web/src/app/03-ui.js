@@ -196,8 +196,9 @@ function render() {
   cs.querySelector('span').textContent = st.count;
   cs.title = st.atRisk ? 'Log something today to keep your streak' : 'Day streak';
   $('#chipGems span').textContent = fmt(P.gems);
-  $$('nav.tabs .tab').forEach(b =>
-    b.dataset.tab === S.tab ||
+  const curTab = navNew() ? nvCur() : S.tab;
+  $$('nav.tabs .tab, nav.tabs .fab.home').forEach(b =>
+    b.dataset.tab === curTab ||
     (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab)) ||
     (isCoach() && guided() && coTabLit(b.dataset.tab || ''))
       ? b.setAttribute('aria-current', 'page')
@@ -231,19 +232,23 @@ function render() {
         ? viewCoach()
         : S.tab === 'today'
           ? viewToday()
-          : S.tab === 'train'
-            ? navNew()
-              ? viewTrainNew()
-              : viewTrain()
-            : S.tab === 'nutrition' && navNew()
-              ? viewNutrition()
-              : S.tab === 'progress'
-                ? viewProgress()
-                : S.tab === 'quests'
-                  ? questsHead() + viewQuests()
-                  : S.tab === 'settings' && guided()
-                    ? viewMySettings()
-                    : viewMore()) +
+          : S.tab === 'hub' && navNew()
+            ? viewHub()
+            : S.tab === 'you' && navNew()
+              ? viewMoreNew()
+              : S.tab === 'train'
+                ? navNew()
+                  ? viewTrainNew()
+                  : viewTrain()
+                : S.tab === 'nutrition' && navNew()
+                  ? viewNutrition()
+                  : S.tab === 'progress'
+                    ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                    : S.tab === 'quests'
+                      ? questsHead() + viewQuests()
+                      : S.tab === 'settings' && guided()
+                        ? viewMySettings()
+                        : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

@@ -22,13 +22,10 @@ export default [
       await ctx.home(b);
       // a brand-new pair: the conversation before anything is said
       if (!(await msgs(ctx)).length) {
-        await b.waitForSelector('#msgFab:not(.hide)');
-        assert.equal(
-          await b.locator('#msgFabN:not(.hide)').count(),
-          0,
-          'no count on the chat button with nothing unread',
-        );
-        await b.click('#msgFab');
+        await b.click('.tabs [data-tab="hub"]');
+        await b.waitForSelector('#hubMsgs');
+        assert.equal(await b.locator('#hubN:not(.hide)').count(), 0, 'no count on Hub with nothing unread');
+        await b.click('#hubMsgs');
         await b.waitForSelector('#chBody');
         assert.match(await text(b, '#chBody'), /No messages yet\. Ask your coach anything about your plan\./);
         await snap(b, 'msg.empty', { all: true, name: 'The conversation before anything is said', area: 'Messages' });
@@ -45,24 +42,20 @@ export default [
 
       // the client: the button counts it, Today's coach box says it
       await ctx.home(b);
-      await b.waitForSelector('#msgFabN:not(.hide)', { timeout: 20000 });
-      assert.equal((await b.innerText('#msgFabN')).trim(), '1');
-      assert.match(await b.getAttribute('#msgFab', 'aria-label'), /Messages with your coach, 1 new/);
-      await b.waitForSelector('#coachToday');
-      assert.match(
-        await text(b, '#coachToday'),
-        /Coach Ann[\s\S]*A new message: Morning Bee, how did the weekend go\?[\s\S]*Read/,
-      );
+      await b.waitForSelector('#hubN:not(.hide)', { timeout: 20000 });
+      assert.equal((await b.innerText('#hubN')).trim(), '1');
+      await b.click('.tabs [data-tab="hub"]');
+      await b.waitForSelector('#hubMsgs');
+      assert.match(await text(b, '#hubMsgs'), /Messages[\s\S]*Morning Bee, how did the weekend go\?/);
       assert.match(await b.title(), /\(1\)|1 /, 'the tab title carries the count: ' + (await b.title()));
-      await b.locator('#coachToday').scrollIntoViewIfNeeded();
       await snap(b, 'msg.today', {
         all: true,
-        name: "Today: the coach's box with a new message, and the chat button's count",
+        name: 'Hub: Messages with a new message, and the count on the tab',
         area: 'Messages',
       });
 
       await b.evaluate(() => (document.querySelector('#main').scrollTop = 0));
-      await b.click('#coachToday [data-act="chat"]');
+      await b.click('#hubMsgs');
       await b.waitForSelector(bub('Morning Bee'));
       await until("the client's read time on the server", async () =>
         ((await ctx.admin.from('coach_reads').select('user_id').eq('link_id', ctx.link.id)).data || []).some(
@@ -170,9 +163,10 @@ export default [
       await ctx.closeSheets(b);
       await ctx.closeSheets(a);
       await ctx.home(b);
-      assert.equal(await b.locator('#msgFabN:not(.hide)').count(), 0, 'nothing unread once read');
-      assert.match(await text(b, '#coachToday'), /You: Will do, thanks\./);
-      await snap(b, 'msg.today.read', { name: "Today's coach box with nothing new", area: 'Messages' });
+      assert.equal(await b.locator('#hubN:not(.hide)').count(), 0, 'nothing unread once read');
+      await b.click('.tabs [data-tab="hub"]');
+      assert.match(await text(b, '#hubMsgs'), /You: Will do, thanks\./);
+      await snap(b, 'msg.today.read', { name: 'Hub with nothing new', area: 'Messages' });
     },
   },
   {
@@ -189,6 +183,7 @@ export default [
       await b.click('[data-act="quickGo"]');
       await ctx.celebrations(b);
       await ctx.closeSheets(b);
+      await b.click('.tabs [data-tab="nutrition"]');
       await b.waitForSelector('#main [data-act="editEntry"]:has-text("Chicken wrap")', { timeout: 15000 });
       await b.click('#main [data-act="editEntry"]:has-text("Chicken wrap")');
       await b.waitForSelector('.sheet [data-act="askCoach"]');
@@ -250,13 +245,17 @@ export default [
         );
         await ctx.closeSheets(a);
         await ctx.home(b);
+        await ctx.act(b, 'tab', { tab: 'nutrition' }); // the diary, and so a comment on a meal, is on Nutrition
         await b.waitForSelector('#main .cmt', { timeout: 20000 });
         assert.match(
           await text(b, '#main'),
           /Chicken wrap from the deli[\s\S]*Coach Ann Fair guess\. Ask for no mayo next time\./,
         );
         await b.locator('#main .cmt').scrollIntoViewIfNeeded();
-        await snap(b, 'msg.meal.comment', { name: "The coach's comment under the meal on Today", area: 'Messages' });
+        await snap(b, 'msg.meal.comment', {
+          name: "The coach's comment under the meal on Nutrition",
+          area: 'Messages',
+        });
         // read, so nothing is left unread for the flows that follow
         await b.click('#main .cmt');
         await b.waitForSelector('#chBody .bub');
@@ -275,7 +274,8 @@ export default [
     run: async ctx => {
       const { b, assert, snap } = ctx;
       await ctx.home(b);
-      await b.click('.fab, [data-act="add"] >> nth=0');
+      await b.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await b.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       await b.waitForSelector('#addCuts');
       await b.click('#addCuts [data-k="snack"]');
       await b.waitForSelector('#cutList .qadd');
@@ -285,6 +285,7 @@ export default [
       await b.click('#addFoot [data-act="close"]');
       await ctx.celebrations(b);
       await ctx.closeSheets(b);
+      await b.click('.tabs [data-tab="nutrition"]');
       const rows = b.locator('#main [data-act="editEntry"]:not(:has-text("Chicken wrap"))');
       await rows.first().waitFor({ timeout: 15000 });
       await rows.first().click();

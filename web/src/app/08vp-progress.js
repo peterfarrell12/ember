@@ -583,7 +583,7 @@ A.pgAsk = () => {
   openSheet(
     `${sh('Ask ' + c.name.split(' ')[0] + ' for an update')}<div class="sheet-b"><div class="row" style="gap:8px;flex-wrap:wrap" id="pgAskW">${PG_ASK.map(([k, l]) => `<button type="button" class="chip-b" data-act="pgAskW" data-k="${k}" aria-pressed="${PGA.what.includes(k)}">${l}</button>`).join('')}</div>
     <label class="f">A line from you (optional)<input class="inp" id="pgAskWhy" maxlength="120" placeholder="Four weeks in: let's see how far you've come"></label>
-    <p class="tiny muted">It shows on their Today and in their Coach space as a request. Nothing is changed in their diary, and photos stay theirs to share or not.</p></div><div class="sheet-f"><button class="btn ember" data-act="pgAskSend">Send the request</button></div>`,
+    <p class="tiny muted">It shows on their Overview and in their Coach space as a request. Nothing is changed in their diary, and photos stay theirs to share or not.</p></div><div class="sheet-f"><button class="btn ember" data-act="pgAskSend">Send the request</button></div>`,
   );
 };
 A.pgAskW = ({ k }, el) => {

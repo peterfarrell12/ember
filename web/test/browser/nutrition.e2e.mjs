@@ -67,7 +67,7 @@ const coach = async (width, height = 900) => {
     if (await pg.locator('[data-act="celeNext"]').count()) await pg.click('[data-act="celeNext"]');
     else break;
   }
-  await pg.click('#chipYou');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');

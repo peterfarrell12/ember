@@ -69,6 +69,8 @@ A.tab = ({ tab }) => {
       saveProfile();
     }
   }
+  // Overview is today, whatever day the diary was left on (08wo-frame.js)
+  if (tab === 'today' && navNew() && S.date !== today()) S.date = today();
   S.tab = tab;
   try {
     history.replaceState(null, '', '#' + tab);
@@ -86,7 +88,9 @@ async function goDate(k) {
   await loadDay(k);
   S.date = k;
   // Nutrition shows the same day's diary, so moving between days there stays there
-  if (S.tab !== 'today' && !(S.tab === 'nutrition' && navNew())) S.tab = 'today';
+  // Overview is always today: with the five tabs another day's diary opens in Nutrition
+  if (navNew()) S.tab = 'nutrition';
+  else if (S.tab !== 'today') S.tab = 'today';
   closeAll();
   render();
 }
