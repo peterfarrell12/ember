@@ -324,8 +324,8 @@ A.quickAdd = () => {
   const tile = (to, icon, label) =>
     `<button class="qa-t" data-act="qaGo" data-to="${to}"><span>${ic(icon)}</span>${label}</button>`;
   openSheet(
-    `${sh('Add')}<div class="sheet-b" id="quickAdd"><div class="qa-g">${tile('workout', 'dumbbell', 'Workout')}${tile('addExercise', 'pulse', 'Cardio')}${tile('add', 'fork', 'Meal')}${tile('waterSheet', 'drop', 'Water')}${tile('photos', 'camera', 'Photos')}${tile('body', 'scale', 'Body stats')}${tile('sleep', 'moon', 'Sleep')}${tile('habit', 'check', 'Habit')}</div>
-    <div class="qa-more"><button class="link" data-act="qaGo" data-to="caf">Caffeine</button><button class="link" data-act="qaGo" data-to="fast">Fasting timer</button>${cyOn() ? `<button class="link" data-act="qaGo" data-to="cycle">Cycle</button>` : ''}</div>
+    `${sh('Add')}<div class="sheet-b" id="quickAdd"><div class="qa-g">${tile('activity', 'dumbbell', 'Activity')}${tile('add', 'fork', 'Meal')}${tile('waterSheet', 'drop', 'Water')}${tile('caf', 'cup', 'Caffeine')}${tile('photos', 'camera', 'Photos')}${tile('body', 'scale', 'Body stats')}${tile('sleep', 'moon', 'Sleep')}${tile('habit', 'check', 'Habit')}</div>
+    <div class="qa-more"><button class="link" data-act="qaGo" data-to="fast">Fasting timer</button>${cyOn() ? `<button class="link" data-act="qaGo" data-to="cycle">Cycle</button>` : ''}</div>
     ${qaSyncLine()}</div>`,
   );
 };
@@ -333,6 +333,15 @@ A.qaGo = ({ to }) => {
   closeSheet();
   const tk = today();
   if (to === 'workout') return WK ? A.wkResume() : activeProg() ? A.tab({ tab: 'train' }) : A.quickStart();
+  // one Activity tile for anything that is movement (Cillian and Peter, 9 December 2026): a session in Ember,
+  // or cardio and anything else done away from it
+  if (to === 'activity') {
+    const row = (go, icon, n, s) =>
+      `<button class="res" data-act="qaGo" data-to="${go}"><span class="n">${ic(icon)} ${n}</span><span class="s">${s}</span></button>`;
+    return openSheet(
+      `${sh('Add activity')}<div class="sheet-b" id="qaActivity"><div class="list">${row('workout', 'dumbbell', WK ? 'Back to your session' : activeProg() ? "Today's workout" : 'Start a workout', WK ? 'The one you have under way' : 'Sets and reps, logged as you train')}${row('addExercise', 'pulse', 'Cardio or anything else', 'A run, a class, a match, a walk: what it was and how long')}</div></div>`,
+    );
+  }
   if (to === 'add') return openAdd({});
   if (to === 'body') return mineOn() ? A.pgBody() : A.addWeight();
   if (to === 'sleep') return A.bodyType({ date: tk });

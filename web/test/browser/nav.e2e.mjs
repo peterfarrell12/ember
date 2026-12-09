@@ -109,7 +109,7 @@ try {
     await pg.click('#chipAdd');
     await pg.waitForSelector('#quickAdd');
     assert.equal(await pg.locator('#quickAdd .qa-t').count(), 8);
-    assert.match(await text(pg, '#quickAdd'), /Workout[\s\S]*Meal[\s\S]*Water[\s\S]*Photos/);
+    assert.match(await text(pg, '#quickAdd'), /Activity[\s\S]*Meal[\s\S]*Water[\s\S]*Caffeine[\s\S]*Photos/);
     await pg.click('#quickAdd .qa-t[data-to="add"]');
     await pg.waitForSelector('#addBody');
     assert.equal(await pg.locator('#quickAdd').count(), 0, 'the menu is put away first');

@@ -663,7 +663,10 @@ function wkClock() {
     buzz();
     keepAwake(false);
     WK.timer = null;
-    if (t.clock !== undefined) setTimeout(renderPlayer, 0); // the clock card offers Start again
+    if (t.clock !== undefined) {
+      if (guided()) fitClockEnd(t.clock); // the stations are ticked: the work was done against the clock
+      setTimeout(renderPlayer, 0); // the clock card offers Start again
+    }
     if (t.then) {
       const s = WK.items[t.then[0]] && WK.items[t.then[0]].sets[t.then[1]];
       if (s && !s.done) setDone(t.then[0], t.then[1]);
@@ -685,6 +688,7 @@ function wkClock() {
     }
   }
   $('#wkRestBar').style.width = clamp(100 - (left / t.total) * 100, 0, 100) + '%';
+  if (t.clock !== undefined && guided()) fitClockTick(); // the group's own tile shows the same clock
 }
 function renderPlayer() {
   const b = $('#wkBody');
@@ -851,6 +855,9 @@ A.wkMenu = ({ i }, el, e) => {
     { act: 'wkTools', icon: 'scale', label: 'Warm-up sets and plates', data: { i } },
     { act: 'wkNote', icon: 'pen', label: 'Note for this exercise', data: { i } },
     { act: 'wkSwap', icon: 'copy', label: 'Swap for another exercise', data: { i } },
+    ...(guided() && !WK.items[+i].t.min
+      ? [{ act: 'wkRirOn', icon: 'chart', label: P.rirOn ? 'Stop logging reps in reserve' : 'Log reps in reserve' }]
+      : []),
     { act: 'wkDelSet', icon: 'minus', label: 'Remove the last set', data: { i } },
     { act: 'wkDelEx', icon: 'trash', label: 'Remove this exercise', data: { i } },
   ]);
@@ -875,6 +882,18 @@ A.wkDelSet = ({ i }) => {
   renderPlayer();
 };
 A.wkDelEx = ({ i }) => {
+  const gone = WK.items[+i],
+    next = WK.items[+i + 1];
+  // a station that carried its group's clock hands it to the next station
+  if (guided() && gone && gone.t.head && next && next.t.min && !next.t.head) {
+    next.t.head = 1;
+    next.t.st = gone.t.st;
+    for (const k of ['rd', 'left', 'ran']) if (gone[k] !== undefined) next[k] = gone[k];
+    if (WK.timer && WK.timer.clock > +i) WK.timer.clock--; // at +i the next station takes this place
+  } else if (WK.timer && WK.timer.clock !== undefined) {
+    if (WK.timer.clock === +i) WK.timer = null;
+    else if (WK.timer.clock > +i) WK.timer.clock--;
+  }
   WK.items.splice(+i, 1);
   saveDraft();
   renderPlayer();

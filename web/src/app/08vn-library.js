@@ -658,7 +658,7 @@ function lbBuilder() {
         d.items
           .map((it, j) =>
             tb
-              ? pbRowHtml(d, i, it, j, letters, rh)
+              ? pbGroupHtml(d, i, j, letters, rh) + pbRowHtml(d, i, it, j, letters, rh)
               : `<div class="lb-row ${inGroup(j) ? 'ss' : ''} ${ptMarked(it) ? 'pt-chg' : ''}" draggable="true" data-lbd="${i}:${j}">
           <span class="lb-grip" aria-hidden="true"></span>
           <button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Tempo, effort, load, swaps, note">${ptMarked(it) ? `<span class="pt-nmw"><span class="pt-nml">${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span></span><span class="pt-chgw">Changed</span></span>` : `${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span>`}</button>
@@ -669,7 +669,7 @@ function lbBuilder() {
           )
           .join('') || `<p class="lb-drop small muted">Drag exercises here, or add one.</p>`
       }</div>
-      <button class="addline" data-act="lbAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${rh ? '' : peBlockLinks(d, i)}</section>`;
+      <div class="lb-adds"><button class="addline" data-act="lbAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${tb && !rh ? `<button class="addline pb-fin" data-act="pbFin" data-i="${i}">${ic('timer')} Add a finisher</button>` : ''}</div>${rh ? '' : peBlockLinks(d, i)}</section>`;
     })
     .join('');
   // with an account Ember AI sits beside the days (08vt-progtalk.js): a panel on a computer, a bar at the foot on a phone
@@ -680,7 +680,7 @@ function lbBuilder() {
     ${rh ? `<p class="tiny muted" id="lbRehabNote">${REHAB_NOTE}${ed.read ? ' Ember AI laid this out from the sheet as written: check every exercise, set and rep against the original before you save.' : ''}</p>` : ''}
     <div class="lb-bwrap ${talk && desk && ptT(ed).side === 'ai' ? 'pt-wide' : ''}"><div class="lb-bdays">${days}${wo ? '' : `<button class="card lb-addday" data-act="lbAddDay">${ic('plus')} Add a ${w}</button>`}</div>${talk && desk ? ptSide() : lbPanel()}</div>
     ${wo || rh ? '' : ruleCard(p)}
-    <p class="tiny muted">${coDesk() ? `Drag a row to move it, within a ${w} or to another. ` : ''}${tb ? "Your client sees only the fields you fill in. Tap an exercise's name for everything about it; the link button pairs it with the next, as a superset or as part of an EMOM or AMRAP." : `Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. ${rh ? '' : ' The link button pairs it with the next as a superset.'}`}</p>${talk && !desk ? ptDock() : ''}</div>`;
+    <p class="tiny muted">${coDesk() ? `Drag a row to move it, within a ${w} or to another${tb ? '; drop it on a group to add it to the group' : ''}. ` : ''}${tb ? "Your client sees only the fields you fill in. Tap an exercise's name for everything about it. The link button pairs a row with the next, and the handle at the start of a row moves or copies it." : `Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. ${rh ? '' : ' The link button pairs it with the next as a superset.'}`}</p>${talk && !desk ? ptDock() : ''}</div>`;
 }
 /* the exercise library, beside the days */
 function lbPanel() {
@@ -728,7 +728,18 @@ I.lbEdIt = el => {
     f = el.dataset.f,
     v = el.value.trim();
   if (!it) return;
-  if (pbEdit(it, f, v)) return;
+  if (pbEdit(it, f, v)) {
+    if (f === 'min') {
+      // the bar above the group says the minutes too
+      const row = el.closest('.pb-row'),
+        bar = row && row.previousElementSibling;
+      if (bar && bar.classList.contains('pb-gh')) {
+        const d = LB.ed.p.days[+el.dataset.i];
+        bar.outerHTML = pbGroupHtml(d, +el.dataset.i, +el.dataset.j, rowLetters(d.items), false);
+      }
+    }
+    return;
+  }
   if (f === 'sets') it.sets = clamp(r0(num(v, it.sets)), 1, 12);
   else if (f === 'rest') it.rest = clamp(r0(num(v)), 0, 900);
   else if (v) it.reps = v.slice(0, 16);
@@ -783,7 +794,11 @@ A.lbAddX = ({ id }) => {
 A.lbRm = ({ i, j }) => {
   const d = LB.ed.p.days[+i],
     [it] = d.items.splice(+j, 1);
-  if (d.items[+j - 1] && !d.items[+j]) delete d.items[+j - 1].ss; // nothing left to pair with
+  if (guided()) {
+    // the group it was in stays sound, and a clock it carried stays with the group
+    d.items.splice(+j, 0, it);
+    takeRow(d.items, +j);
+  } else if (d.items[+j - 1] && !d.items[+j]) delete d.items[+j - 1].ss; // nothing left to pair with
   render();
   toast(exn(it) + ' removed.', '', { label: 'Undo', act: 'lbUndoRm' });
   LBRM = { i: +i, j: +j, it };
@@ -949,27 +964,46 @@ document.addEventListener('dragstart', e => {
   }
   el.classList.add('dragging');
 });
+/* the row under the pointer, and whether the pointer is in its lower half (the header row is not a place) */
+function lbDropRow(e) {
+  const row = e.target instanceof Element ? /** @type {HTMLElement} */ (e.target.closest('.lb-row[data-lbd]')) : null;
+  if (!row) return { row: null, after: false };
+  const r = row.getBoundingClientRect();
+  return { row, after: guided() && e.clientY > r.top + r.height / 2 };
+}
 document.addEventListener('dragover', e => {
   const z = lbDropDay(e);
   if (!z) return;
   e.preventDefault();
   $$('.lb-over').forEach(x => x !== z && x.classList.remove('lb-over'));
   z.classList.add('lb-over');
-  const row = e.target instanceof Element ? e.target.closest('.lb-row') : null;
-  $$('.lb-before').forEach(x => x !== row && x.classList.remove('lb-before'));
-  if (row) row.classList.add('lb-before');
+  const { row, after } = lbDropRow(e);
+  $$('.lb-before, .lb-after').forEach(x => x.classList.remove('lb-before', 'lb-after'));
+  if (row) row.classList.add(after ? 'lb-after' : 'lb-before');
 });
 document.addEventListener('drop', e => {
   const z = lbDropDay(e);
   if (!z) return;
   e.preventDefault();
-  const row = e.target instanceof Element ? /** @type {HTMLElement} */ (e.target.closest('.lb-row')) : null,
+  const { row, after } = lbDropRow(e),
     td = +z.dataset.lbz,
     ds = LB.ed.p.days,
-    at = row ? +row.dataset.lbd.split(':')[1] : ds[td].items.length,
     from = LBDRAG;
   LBDRAG = '';
-  if (from.startsWith('x:')) ds[td].items.splice(at, 0, lbNewItem(from.slice(2)));
+  if (!ds[td]) return;
+  const j = row ? +row.dataset.lbd.split(':')[1] : -1,
+    at = row ? j + (after ? 1 : 0) : ds[td].items.length;
+  if (guided()) {
+    // dropped on a row that is done with others, it joins them: after any of them, or before any but the first
+    const g = row ? groupOf(ds[td].items, j) : null,
+      join = !!g && (after || j > g.from);
+    if (from.startsWith('x:')) placeRow(ds[td].items, at, lbNewItem(from.slice(2)), join);
+    else {
+      const [fd, fi] = from.slice(2).split(':').map(Number);
+      LB.ed.p.days = moveRow(ds, fd, fi, td, at, join);
+      PE.p = LB.ed.p;
+    }
+  } else if (from.startsWith('x:')) ds[td].items.splice(at, 0, lbNewItem(from.slice(2)));
   else {
     const [fd, fi] = from.slice(2).split(':').map(Number);
     // moving down within a day: the gap it leaves moves the place by one
@@ -981,7 +1015,9 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('dragend', () => {
   LBDRAG = '';
-  $$('.lb-over, .lb-before, .dragging').forEach(x => x.classList.remove('lb-over', 'lb-before', 'dragging'));
+  $$('.lb-over, .lb-before, .lb-after, .dragging').forEach(x =>
+    x.classList.remove('lb-over', 'lb-before', 'lb-after', 'dragging'),
+  );
 });
 
 /* ================= which Library page to draw for a tab =================

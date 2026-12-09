@@ -27,6 +27,17 @@ import {
   setOut,
 } from '../src/app/progplan.js';
 import { sessSets } from '../src/app/coaching.js';
+import {
+  moveRow,
+  takeRow,
+  placeRow,
+  groupOf,
+  groupSet,
+  groupSplit,
+  finisherRows,
+  FINISHER_PICKS,
+} from '../src/app/progplan.js';
+import { EXS } from '../src/app/traindata.js';
 
 test('every set type is explained in plain words, with a picture and a reason', () => {
   for (const t of SET_TYPES.concat([{ k: 'rir', ...RIR_HELP }])) {
@@ -193,4 +204,91 @@ test('reps in reserve travel with a set only when they were logged', () => {
     [26, 9],
     [26, 8, 0],
   ]);
+});
+
+test('a row dragged out of a group leaves the group sound', () => {
+  const day = () => [{ items: [{ ex: 'a' }, { ex: 'b', ss: 1 }, { ex: 'c', ss: 1 }, { ex: 'd' }, { ex: 'e' }] }];
+  const ids = d => d[0].items.map(x => x.ex + (x.ss ? '+' : '')).join(' ');
+  // the last of the group goes to the top: the one before it stops running into what followed
+  assert.equal(ids(moveRow(day(), 0, 3, 0, 0)), 'd a b+ c e');
+  // the middle one goes to the end: the group closes up, and the row stands alone
+  assert.equal(ids(moveRow(day(), 0, 2, 0, 5)), 'a b+ d e c');
+  // the first goes: the rest are still together
+  assert.equal(ids(moveRow(day(), 0, 1, 0, 5)), 'a c+ d e b');
+  // dropped between two rows done together, a row joins them
+  assert.equal(ids(moveRow(day(), 0, 4, 0, 2)), 'a b+ e+ c+ d');
+  // dropped after the group's last row with join, it is added to the end of the group
+  assert.equal(ids(moveRow(day(), 0, 0, 0, 4, true)), 'b+ c+ d+ a e');
+  // without join it lands after the group, on its own
+  assert.equal(ids(moveRow(day(), 0, 0, 0, 4)), 'b+ c+ d a e');
+  // dropped where it was, nothing changes
+  assert.equal(ids(moveRow(day(), 0, 2, 0, 2)), ids(day()));
+  // the original is never changed
+  const d0 = day();
+  moveRow(d0, 0, 3, 0, 0);
+  assert.equal(ids(d0), 'a b+ c+ d e');
+});
+
+test('a clock stays with its group when the row that carried it is moved', () => {
+  const items = [
+    { ex: 'a', ss: 1, st: 'amrap', min: 20, sets: 1 },
+    { ex: 'b', ss: 1, sets: 3 },
+    { ex: 'c' },
+    { ex: 'd' },
+  ];
+  const out = moveRow([{ items }], 0, 0, 0, 4)[0].items;
+  assert.deepEqual(
+    out.map(x => x.ex),
+    ['b', 'c', 'd', 'a'],
+  );
+  assert.equal(out[0].st, 'amrap');
+  assert.equal(out[0].min, 20);
+  assert.equal(out[3].st, undefined, 'the row that left stands alone, as straight sets');
+  // a timed row dropped into a timed group gives up its own clock
+  const two = [{ ex: 'a', ss: 1, st: 'emom', min: 10 }, { ex: 'b' }, { ex: 'c', st: 'amrap', min: 5 }];
+  const joined = moveRow([{ items: two }], 0, 2, 0, 1)[0].items;
+  assert.deepEqual(
+    joined.map(x => [x.ex, x.st || '']),
+    [
+      ['a', 'emom'],
+      ['c', ''],
+      ['b', ''],
+    ],
+  );
+  const it = takeRow([{ ex: 'x' }], 0);
+  assert.deepEqual(it, { ex: 'x' });
+  assert.equal(takeRow([], 3), null);
+});
+
+test('a group is set to a clock, back to a superset, and split', () => {
+  const items = [{ ex: 'a' }, { ex: 'b', ss: 1, sets: 3, rest: 60 }, { ex: 'c', ss: 1 }, { ex: 'd' }];
+  assert.deepEqual(groupOf(items, 2), { from: 1, to: 3 });
+  assert.equal(groupOf(items, 0), null);
+  groupSet(items, 2, 'amrap', 15);
+  assert.equal(stLabel(items, 3), 'AMRAP 15 min');
+  assert.equal(items[1].sets, 1);
+  groupSet(items, 1, 'emom');
+  assert.equal(stLabel(items, 1), 'EMOM 15 min', 'the minutes are kept from one clock to the other');
+  groupSet(items, 1, '');
+  assert.equal(stOf(items, 1), 'circuit');
+  assert.equal(items[1].min, undefined);
+  groupSplit(items, 2);
+  assert.equal(groupOf(items, 1), null);
+  const at = placeRow(items, 99, { ex: 'z', ss: 1 });
+  assert.equal(at, 4);
+  assert.equal(items[4].ss, undefined, 'a row placed at the end pairs with nothing');
+});
+
+test('a finisher is rows done together, and every station is a real exercise', () => {
+  const rows = finisherRows({ kind: 'amrap', min: 20, ex: FINISHER_PICKS.slice(0, 4) });
+  assert.equal(rows.length, 4);
+  assert.equal(stLabel(rows, 0), 'AMRAP 20 min');
+  assert.equal(stLabel(rows, 3), 'AMRAP 20 min');
+  assert.deepEqual(rowLetters(rows), ['A1', 'A2', 'A3', 'A4']);
+  const circuit = finisherRows({ kind: 'circuit', rounds: 4, ex: FINISHER_PICKS.slice(0, 3) });
+  assert.equal(stOf(circuit, 0), 'circuit');
+  assert.equal(circuit[0].sets, 4);
+  assert.equal(circuit[2].rest, 60);
+  assert.equal(finisherRows({ kind: 'emom', ex: [] }).length, 0);
+  for (const f of FINISHER_PICKS) assert.ok(EXS[f.id], f.id + ' is in the exercise library');
 });

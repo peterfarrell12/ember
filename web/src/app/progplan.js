@@ -268,6 +268,147 @@ export function stLabel(items, j) {
   if (!t) return '';
   return t.timed ? t.n + ' ' + minOf(items, j) + ' min' : t.short || t.n;
 }
+/* ---------- rows moved, and groups of rows ---------- */
+/** The run of rows that row j is done with, or null when it stands alone. */
+export function groupOf(items, j) {
+  return runs(items).find(r => j >= r.from && j <= r.to) || null;
+}
+/**
+ * Take row `fi` out of a day's rows, leaving the group it was in sound: the row before it no longer runs into
+ * whatever follows the group, and a clock the row carried for its group is handed to the next row of the group.
+ * The row comes back standing alone. Changes `items` in place.
+ * @param {any[]} items @param {number} fi @returns {any | null}
+ */
+export function takeRow(items, fi) {
+  const it = (items || [])[fi];
+  if (!it) return null;
+  const g = groupOf(items, fi),
+    out = { ...it };
+  if (g) {
+    const prev = fi > g.from ? items[fi - 1] : null,
+      next = fi < g.to ? items[fi + 1] : null;
+    if (fi === g.to && prev) {
+      items[fi - 1] = { ...prev };
+      delete items[fi - 1].ss; // the last of its group went: the one before it is now the last
+    }
+    if (fi === g.from && next && isTimed(it)) {
+      // the clock belongs to the group, so it stays with the group
+      items[fi + 1] = { ...next, st: it.st, min: cleanMin(it.min), sets: 1, rest: 0 };
+      delete out.st;
+      delete out.min;
+    }
+  }
+  delete out.ss;
+  items.splice(fi, 1);
+  return out;
+}
+/**
+ * Put a row into a day's rows at place `at`. Dropped between two rows done together it joins them; with `join`
+ * it is added to the end of the group the row before it closes. Changes `items` in place.
+ * @param {any[]} items @param {number} at @param {any} it @param {boolean} [join]
+ */
+export function placeRow(items, at, it, join) {
+  const n = Math.max(0, Math.min(Number(at) || 0, items.length)),
+    row = { ...it },
+    prev = items[n - 1],
+    inside = !!(prev && prev.ss && items[n]);
+  delete row.ss;
+  if (inside) row.ss = 1;
+  else if (join && prev) items[n - 1] = { ...prev, ss: 1 };
+  items.splice(n, 0, row);
+  const g = groupOf(items, n);
+  if (g && n !== g.from && isTimed(items[g.from]) && isTimed(row)) {
+    // against a group's clock a row has no type or minutes of its own
+    delete row.st;
+    delete row.min;
+  }
+  return n;
+}
+/**
+ * Move a row from day `fd` place `fi` to day `td`, before the row now at place `ti` (as the day stands before
+ * the move). Returns a new list of days; groups on both sides stay sound.
+ * @param {any[]} days @param {number} fd @param {number} fi @param {number} td @param {number} ti
+ * @param {boolean} [join] add it to the group that ends just before `ti`
+ */
+export function moveRow(days, fd, fi, td, ti, join) {
+  const out = days.map(d => ({ ...d, items: (d.items || []).slice() }));
+  const from = out[fd],
+    to = out[td];
+  if (!from || !to || fi < 0 || fi >= from.items.length) return out;
+  let at = Math.max(0, Math.min(Number(ti), to.items.length));
+  if (fd === td && (at === fi || at === fi + 1) && !join) return out; // dropped where it was
+  const it = takeRow(from.items, fi);
+  if (fd === td && at > fi) at--;
+  placeRow(to.items, at, it, join);
+  return out;
+}
+/**
+ * Set how a group of rows is done: '' for a superset or circuit, or 'amrap' / 'emom' with minutes on one clock.
+ * Changes `items` in place.
+ */
+export function groupSet(items, from, kind, min) {
+  const g = groupOf(items, from);
+  if (!g) return;
+  const head = { ...items[g.from] };
+  if (kind === 'amrap' || kind === 'emom') {
+    head.st = kind;
+    head.min = cleanMin(min || head.min);
+    head.sets = 1;
+    head.rest = 0;
+  } else {
+    if (isTimed(head)) delete head.st;
+    delete head.min;
+  }
+  items[g.from] = head;
+  for (let k = g.from + 1; k <= g.to; k++)
+    if (isTimed(items[k])) {
+      items[k] = { ...items[k] };
+      delete items[k].st;
+      delete items[k].min;
+    }
+}
+/** Undo a group: every row stands alone again. A clock stays on the row that carried it. */
+export function groupSplit(items, from) {
+  const g = groupOf(items, from);
+  if (!g) return;
+  for (let k = g.from; k < g.to; k++) {
+    items[k] = { ...items[k] };
+    delete items[k].ss;
+  }
+}
+/**
+ * A finisher: exercises done together against one clock (or as a circuit), ready to add to the end of a day.
+ * @param {{ kind: string, min?: number, rounds?: number, ex: { id: string, reps: string }[] }} f
+ */
+export function finisherRows(f) {
+  const ex = (f.ex || []).filter(x => x && x.id).slice(0, 8),
+    timed = f.kind === 'amrap' || f.kind === 'emom';
+  return ex.map((x, k) => ({
+    ex: x.id,
+    sets: timed ? 1 : Math.max(1, Math.min(12, Math.round(Number(f.rounds) || 3))),
+    reps: String(x.reps || '10').slice(0, 16),
+    rest: !timed && k === ex.length - 1 ? 60 : 0,
+    ...(k < ex.length - 1 ? { ss: 1 } : {}),
+    ...(timed && k === 0 ? { st: f.kind, min: cleanMin(f.min) } : {}),
+  }));
+}
+/* Hyrox-style stations a coach can tick into a finisher: every id is an exercise of Ember's library, and the
+   reps are a starting point for the coach to change. */
+export const FINISHER_PICKS = [
+  { id: 'skierg', reps: '250 m' },
+  { id: 'rowerg', reps: '250 m' },
+  { id: 'run', reps: '200 m' },
+  { id: 'assault', reps: '12 cal' },
+  { id: 'sledpush', reps: '20 m' },
+  { id: 'sledpull', reps: '20 m' },
+  { id: 'bbj', reps: '10 m' },
+  { id: 'farmer', reps: '40 m' },
+  { id: 'sandlunge', reps: '20 m' },
+  { id: 'wallball', reps: '15' },
+  { id: 'kbswing', reps: '15' },
+  { id: 'burpee', reps: '10' },
+];
+
 /** Rest as a coach reads it: "90 s", "2 min". */
 export const restWords = s => {
   const n = Math.round(Number(s) || 0);

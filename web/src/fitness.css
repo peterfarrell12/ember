@@ -285,16 +285,15 @@
 }
 @container pbd (max-width: 580px) {
   .lb-row.pb-row {
-    grid-template-columns: minmax(0, 1.5fr) 48px minmax(0, 1fr) 54px 64px;
+    grid-template-columns: 22px minmax(0, 1.5fr) 48px minmax(0, 1fr) 54px 64px;
     grid-template-areas:
-      'n n n n a'
-      'st s r t a';
+      'g n n n n a'
+      'st st s r t a';
     row-gap: 4px;
   }
   .pb-row.lb-rh {
-    grid-template-areas: 'st s r t a';
+    grid-template-areas: 'st st s r t a';
   }
-  .pb-row > .lb-grip,
   .pb-row > .pb-c-tempo,
   .pb-row > .pb-c-rir,
   .pb-row > .pb-sub,
@@ -308,6 +307,157 @@
   .lb-in .inp.pb-st {
     font-size: 16px;
   }
+  .pb-gh {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- the builder: a row's handle, where a dragged row will land, and groups ---------- */
+.pb-row > .pb-grip {
+  position: relative;
+  width: 16px;
+  height: 28px;
+  border-radius: 6px;
+  background-position: center;
+  background-repeat: repeat;
+  background-size: 5px 6px;
+  background-clip: content-box;
+  padding: 5px 3px;
+  opacity: 0.55;
+}
+/* the handle is small to look at and comfortable to press */
+.pb-row > .pb-grip::after {
+  content: '';
+  position: absolute;
+  inset: -8px -10px;
+}
+.pb-row > .pb-grip:hover,
+.pb-row > .pb-grip:focus-visible {
+  opacity: 1;
+  background-color: var(--surface-2);
+}
+.lb-row.lb-after {
+  box-shadow: inset 0 -2px 0 var(--ember);
+}
+.lb-row.ss.lb-before {
+  box-shadow:
+    inset 3px 0 0 var(--ember),
+    inset 0 2px 0 var(--ember);
+}
+.lb-row.ss.lb-after {
+  box-shadow:
+    inset 3px 0 0 var(--ember),
+    inset 0 -2px 0 var(--ember);
+}
+.pb-gh {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s2);
+  padding: 8px 10px 8px 12px;
+  border-radius: 10px 10px 0 0;
+  background: var(--ember-soft);
+  box-shadow: inset 3px 0 0 var(--ember);
+}
+.pb-gn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pb-gn b {
+  font-size: 13.5px;
+}
+.pb-gn small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.pb-gk .inp {
+  height: 34px;
+  min-height: 0;
+  width: 124px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pb-gh .link {
+  flex: none;
+}
+.lb-adds {
+  display: flex;
+  gap: var(--s4);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.lb-adds .addline {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lb-adds .pb-fin {
+  color: var(--ink);
+}
+/* the finisher sheet */
+#pbFin .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.pb-fn .inp {
+  width: 96px;
+}
+.pb-fl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.pb-fx {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.pb-fx i {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.pb-fx span {
+  flex: 1;
+  min-width: 0;
+}
+.pb-fx small {
+  flex: none;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pb-fx[aria-pressed='true'] {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.pb-fx[aria-pressed='true'] i {
+  border-color: var(--ember);
+  background: var(--ember);
+  color: var(--on-ember);
 }
 
 /* ---------- folders beside the programmes ---------- */
@@ -756,24 +906,160 @@ button.ft-chip::after {
 .ft-clock {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-  margin-bottom: calc(var(--s2) * -1);
+  gap: var(--s3);
+  box-shadow: inset 3px 0 0 var(--ember);
 }
-.ft-clock .tiny {
+.ft-clock .tiny,
+.ft-clock .small {
   margin: 0;
+}
+.ft-cl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.ft-time {
+  font-family: var(--display, inherit);
+  font-size: 44px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ft-clock.run .ft-time {
+  color: var(--ember);
+}
+.ft-cb {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.ft-cb .btn {
+  width: auto;
+}
+.ft-cbar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.ft-cbar u {
+  display: block;
+  height: 100%;
+  background: var(--ember);
+  text-decoration: none;
+}
+.ft-now {
+  font-weight: 600;
+}
+.ft-sts {
+  display: flex;
+  flex-direction: column;
+}
+.ft-st {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.ft-st .ft-tile {
+  width: 56px;
+  height: 48px;
+  border-radius: 10px;
+}
+.ft-st .ft-tile small {
+  display: none;
+}
+.ft-sb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ft-sn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ft-sn .wkn {
+  min-width: 0;
+  font-size: 15.5px;
+  line-height: 1.2;
+  text-align: left;
+}
+.ft-si {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ft-si .inp {
+  width: 76px;
+  height: 40px;
+  min-height: 0;
+  padding: 0 6px;
+  text-align: center;
+}
+.ft-sa {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ft-st.on .wkn {
+  color: var(--muted);
 }
 .ft-rd {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
   font-size: 14px;
   font-weight: 600;
 }
+.ft-rs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ft-rs .btn {
+  width: auto;
+}
 .ft-rd .inp {
-  width: 84px;
+  width: 60px;
   height: 42px;
+  min-height: 0;
+  padding: 0 4px;
   text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+@media (max-width: 350px) {
+  .ft-time {
+    font-size: 36px;
+  }
+  .ft-si .inp {
+    width: 62px;
+  }
+  .ft-rd {
+    gap: var(--s2);
+  }
+  .ft-rs {
+    gap: 6px;
+  }
+  .ft-rd .inp {
+    width: 48px;
+  }
+  .ft-rs .btn {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
 }
 /* a video stays at the top of the workout while sets are ticked */
 .ft-vid {

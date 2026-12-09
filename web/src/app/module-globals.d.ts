@@ -945,6 +945,14 @@ declare global {
   const rowLetters: typeof m74.rowLetters;
   const minOf: typeof m74.minOf;
   const stLabel: typeof m74.stLabel;
+  const groupOf: typeof m74.groupOf;
+  const takeRow: typeof m74.takeRow;
+  const placeRow: typeof m74.placeRow;
+  const moveRow: typeof m74.moveRow;
+  const groupSet: typeof m74.groupSet;
+  const groupSplit: typeof m74.groupSplit;
+  const finisherRows: typeof m74.finisherRows;
+  const FINISHER_PICKS: typeof m74.FINISHER_PICKS;
   const restWords: typeof m74.restWords;
   const parseRest: typeof m74.parseRest;
   const addDaysKey: typeof m74.addDaysKey;

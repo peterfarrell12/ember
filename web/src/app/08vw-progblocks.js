@@ -197,7 +197,7 @@ function pbRowHtml(d, i, it, j, letters, rh) {
       `<option value="${t.k}" ${own === t.k ? 'selected' : ''}>${esc(t.k ? t.n : !own && k ? stLabel(d.items, j) : 'Straight')}</option>`,
   ).join('');
   return `<div class="lb-row pb-row ${grouped ? 'ss' : ''} ${marked ? 'pt-chg' : ''} ${k ? 'pb-typed' : ''}" draggable="true" data-lbd="${i}:${j}">
-    <span class="lb-grip" aria-hidden="true"></span>
+    <button class="lb-grip pb-grip" data-act="pbRowMenu" data-i="${i}" data-j="${j}" aria-label="Move or copy ${n}" title="Drag to move, or tap for more"></button>
     <span class="pb-ex"><button class="pb-vid ${pbHasVid(it) ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${pbHasVid(it) ? 'Video of ' + n : 'Add a video of ' + n}" title="${pbHasVid(it) ? 'Your video' : 'Add a video'}">${ic(pbHasVid(it) ? 'play' : 'plus', pbHasVid(it) ? 'fill' : '')}</button><button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button></span>
     ${rh ? '' : `<label class="lb-in pb-c-st"><select class="inp pb-st ${k ? 'set' : ''}" data-on="pbSt" data-i="${i}" data-j="${j}" aria-label="Set type of ${n}">${opts}</select></label>`}
     ${head ? f('pb-c-sets pb-min', 'min', cleanMin(it.min), 'Minutes', 'min', 'inputmode="numeric" title="Minutes on the clock"') : timed ? dash('pb-c-sets') : f('pb-c-sets', 'sets', it.sets, 'Sets', '', 'inputmode="numeric"')}
@@ -208,6 +208,169 @@ function pbRowHtml(d, i, it, j, letters, rh) {
     <span class="lb-ra">${d.items[j + 1] && !rh ? `<button class="icon-btn lb-pair" data-act="lbPair" data-i="${i}" data-j="${j}" aria-pressed="${!!it.ss}" aria-label="${it.ss ? 'Undo the pairing with the next' : 'Pair with the next: a superset, or part of an EMOM or AMRAP'}" title="${it.ss ? 'Undo the pairing' : 'Pair with the next'}">${ic('link')}</button>` : ''}<button class="icon-btn" data-act="lbRm" data-i="${i}" data-j="${j}" aria-label="Remove ${n}">${ic('x')}</button></span>
     <div class="pb-sub"><label><span>Cue</span><input class="inp" value="${esc(it.note || '')}" placeholder="A cue for your client" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="note" maxlength="90" aria-label="Cue for ${n}" autocomplete="off"></label>${rh ? '' : `<label><span>Swaps</span><input class="inp" value="${esc((it.alt || []).join(', '))}" placeholder="What they may swap it for" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="alt" maxlength="120" aria-label="Allowed swaps for ${n}" autocomplete="off"></label>`}</div></div>`;
 }
+/* ---------- groups: rows done together, named above their first row ---------- */
+/* the bar above a group: what it is, how it is done (a superset or circuit, or against one clock) and Ungroup */
+function pbGroupHtml(d, i, j, letters, rh) {
+  if (rh) return '';
+  const g = groupOf(d.items, j);
+  if (!g || g.from !== j) return '';
+  const head = d.items[j],
+    k = isTimed(head) ? head.st : '',
+    n = g.to - g.from + 1,
+    L = String(letters[j] || '').replace(/\d+$/, ''),
+    plain = n >= 3 ? 'Circuit' : 'Superset';
+  return `<div class="pb-gh" data-pbg="${i}:${j}"><span class="pb-gn"><b>${k ? esc(setType(k).n) : plain} ${esc(L)}</b><small>${n} exercises${k ? ', ' + cleanMin(head.min) + ' min on one clock' : ', no rest between them'}</small></span><label class="pb-gk"><select class="inp" data-on="pbGrp" data-i="${i}" data-j="${j}" aria-label="How group ${esc(L)} is done"><option value="" ${k ? '' : 'selected'}>${plain}</option><option value="amrap" ${k === 'amrap' ? 'selected' : ''}>AMRAP</option><option value="emom" ${k === 'emom' ? 'selected' : ''}>EMOM</option></select></label><button class="link small" data-act="pbUngroup" data-i="${i}" data-j="${j}">Ungroup</button></div>`;
+}
+I.pbGrp = el => {
+  const d = LB.ed.p.days[+el.dataset.i];
+  if (!d) return;
+  groupSet(d.items, +el.dataset.j, el.value);
+  render();
+};
+A.pbUngroup = ({ i, j }) => {
+  const d = LB.ed.p.days[+i];
+  if (!d) return;
+  groupSplit(d.items, +j);
+  render();
+  toast('Ungrouped. Each exercise stands on its own again.');
+};
+
+/* ---------- a row's handle: move it without dragging (a phone, a keyboard), copy it, send it to another day ---------- */
+A.pbRowMenu = ({ i, j }, el, e) => {
+  if (e) e.stopPropagation();
+  const ds = LB.ed.p.days,
+    d = ds[+i];
+  if (!d || !d.items[+j]) return;
+  openMenu(
+    el,
+    [
+      +j > 0 ? { act: 'pbRowMove', icon: 'chev-u', label: 'Move up', data: { i, j, by: -1 } } : null,
+      +j < d.items.length - 1 ? { act: 'pbRowMove', icon: 'chev-d', label: 'Move down', data: { i, j, by: 1 } } : null,
+      { act: 'pbRowCopy', icon: 'copy', label: 'Duplicate', data: { i, j } },
+      ...ds
+        .map((x, k) =>
+          k === +i
+            ? null
+            : { act: 'pbRowTo', icon: 'chev-r', label: 'Move to ' + (x.n || 'Day ' + (k + 1)), data: { i, j, to: k } },
+        )
+        .filter(Boolean)
+        .slice(0, 7),
+    ].filter(Boolean),
+  );
+};
+function pbMoved(days) {
+  LB.ed.p.days = days;
+  if (PE) PE.p = LB.ed.p;
+  pbSync();
+  render();
+}
+A.pbRowMove = ({ i, j, by }) => {
+  const ds = LB.ed.p.days,
+    a = +j,
+    n = ds[+i].items.length,
+    // moving down means landing after the next row, moving up before the one above
+    at = +by > 0 ? a + 2 : a - 1;
+  if (at < 0 || at > n) return;
+  pbMoved(moveRow(ds, +i, a, +i, at));
+};
+A.pbRowTo = ({ i, j, to }) => {
+  const ds = LB.ed.p.days;
+  if (!ds[+to]) return;
+  const name = exn(ds[+i].items[+j]);
+  LB.fd = +to;
+  pbMoved(moveRow(ds, +i, +j, +to, ds[+to].items.length));
+  toast(name + ' moved to ' + (ds[+to].n || 'Day ' + (+to + 1)) + '.');
+};
+A.pbRowCopy = ({ i, j }) => {
+  const d = LB.ed.p.days[+i],
+    it = d.items[+j];
+  if (!it) return;
+  const g = groupOf(d.items, +j),
+    copy = clone(it);
+  // a copy of a row in a group goes after the group, on its own, so the group is not changed by it
+  delete copy.ss;
+  if (g && isTimed(d.items[g.from])) {
+    delete copy.st;
+    delete copy.min;
+  }
+  placeRow(d.items, g ? g.to + 1 : +j + 1, copy);
+  render();
+};
+
+/* ---------- a finisher: stations done together, against a clock or for rounds ---------- */
+let PBF = null;
+function pbFinHtml() {
+  const f = PBF,
+    timed = f.kind !== 'circuit',
+    seg = (k, l) =>
+      `<button class="chip-b" data-act="pbFinKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`;
+  return `<div class="sheet-b" id="pbFin"><p class="small muted">A block of stations done one after another, added to the end of <b>${esc(LB.ed.p.days[f.i].n || 'this day')}</b>. Change any of it in the table afterwards.</p>
+    <div class="chips" role="group" aria-label="How it is done">${seg('amrap', 'AMRAP')}${seg('emom', 'EMOM')}${seg('circuit', 'Rounds')}</div>
+    <label class="f pb-fn">${timed ? 'Minutes on the clock' : 'Rounds'}<input class="inp" id="pbFinN" inputmode="numeric" maxlength="2" value="${timed ? f.min : f.rounds}" data-on="pbFinN" aria-label="${timed ? 'Minutes on the clock' : 'Rounds'}"></label>
+    <p class="tiny muted">${esc(setType(timed ? f.kind : 'circuit').how)}</p>
+    <div class="grp">Stations, in the order you tick them</div>
+    <div class="pb-fl">${FINISHER_PICKS.map(x => {
+      const at = f.ex.indexOf(x.id);
+      return `<button class="pb-fx" data-act="pbFinEx" data-id="${x.id}" aria-pressed="${at >= 0}"><i class="tn">${at >= 0 ? at + 1 : ''}</i><span class="ell">${esc(exn(x.id))}</span><small class="tn">${esc(x.reps)}</small></button>`;
+    }).join('')}</div>
+    <p class="tiny muted">Any other exercise can be dragged into the group once it is in the day.</p></div>
+    <div class="sheet-f"><button class="btn" data-act="pbFinOk" ${f.ex.length >= 2 ? '' : 'disabled'}>${f.ex.length >= 2 ? 'Add ' + f.ex.length + ' stations' : 'Tick at least two'}</button></div>`;
+}
+function pbFinDraw() {
+  const b = $('#pbFin');
+  if (!b) return;
+  const sheet = b.closest('.sheet');
+  b.outerHTML = '<i id="pbFinTmp"></i>';
+  const foot = sheet && sheet.querySelector('.sheet-f');
+  if (foot) foot.remove();
+  $('#pbFinTmp').outerHTML = pbFinHtml();
+}
+A.pbFin = ({ i }) => {
+  if (!LB.ed || !LB.ed.p.days[+i]) return;
+  PBF = { i: +i, kind: 'amrap', min: 20, rounds: 4, ex: [] };
+  LB.fd = +i;
+  openSheet(sh('Add a finisher') + pbFinHtml());
+};
+A.pbFinKind = ({ k }) => {
+  if (!PBF) return;
+  PBF.kind = k;
+  pbFinDraw();
+};
+I.pbFinN = el => {
+  if (!PBF) return;
+  const n = r0(num(el.value));
+  if (PBF.kind === 'circuit') PBF.rounds = clamp(n || 4, 1, 12);
+  else PBF.min = cleanMin(n);
+};
+A.pbFinEx = ({ id }) => {
+  if (!PBF) return;
+  const at = PBF.ex.indexOf(id);
+  if (at >= 0) PBF.ex.splice(at, 1);
+  else if (PBF.ex.length >= 8) return toast('A finisher holds up to eight stations.');
+  else PBF.ex.push(id);
+  pbFinDraw();
+};
+A.pbFinOk = () => {
+  const f = PBF,
+    d = f && LB.ed && LB.ed.p.days[f.i];
+  if (!d || f.ex.length < 2) return;
+  const rows = finisherRows({
+    kind: f.kind,
+    min: f.min,
+    rounds: f.rounds,
+    ex: f.ex.map(id => FINISHER_PICKS.find(x => x.id === id)),
+  });
+  // the day's last row does not run into the finisher
+  if (d.items.length) delete d.items[d.items.length - 1].ss;
+  d.items.push(...rows);
+  PBF = null;
+  closeSheet();
+  render();
+  const last = $(`.lb-bday[data-lbz="${f.i}"] .pb-gh:last-of-type`);
+  if (last) last.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  toast('Finisher added to ' + (d.n || 'the day') + '.', 'good');
+};
+
 /* the fields the table added to a row, as they are typed */
 function pbEdit(it, f, v) {
   if (f === 'tempo') v ? (it.tempo = v.slice(0, 16)) : delete it.tempo;

@@ -165,7 +165,8 @@ function fitCard(it, i) {
     timed = !!t.min,
     showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps') || it.sets.some(s => s.w !== ''),
     hold = !timed && (rp.u === 's' || rp.u === 'min'),
-    rir = !!t.rir && !timed,
+    // reps in reserve: where the coach asked for them, or on lifts when the person chose to log them
+    rir = !timed && (!!t.rir || (!!P.rirOn && isLift(it.ex) && rp.u === 'reps')),
     type = t.st && !timed ? setType(t.st) : null,
     chip = (txt, cls = '') => `<span class="ft-chip ${cls}">${txt}</span>`,
     chips = [
@@ -175,7 +176,7 @@ function fitCard(it, i) {
         : '',
       t.rest && !timed && !t.ss ? chip('Rest ' + fitRest(t.rest)) : '',
       t.tempo && !timed ? chip('Tempo ' + esc(t.tempo)) : '',
-      rir
+      rir && t.rir
         ? `<button class="ft-chip tap" data-act="stHelp" data-k="rir" aria-label="RIR ${esc(t.rir)}: what it means">RIR ${esc(t.rir)}<i class="ft-i" aria-hidden="true">i</i></button>`
         : '',
       type
@@ -208,27 +209,146 @@ function fitCard(it, i) {
     <div class="sets ft-sets ${rir ? 'rir' : ''}"><div class="sethead" aria-hidden="true"><span class="w22">Set</span>${showW ? '<span>kg</span>' : ''}<span>${timed ? 'each round' : hold ? 'seconds' : 'reps'}</span>${rir ? '<span>RIR</span>' : ''}${hold ? '<span class="w38"></span>' : ''}<span class="w44"></span></div>${it.sets
       .map((s, j) => {
         const was = last && last[j];
-        return `<div class="setrow ${s.done ? 'on' : ''}"><span class="sn">${j + 1}</span>${showW ? `<input class="inp" inputmode="decimal" placeholder="${was && was[0] ? was[0] : 'kg'}" value="${s.w}" data-on="wk" data-i="${i}" data-j="${j}" data-f="w" aria-label="Weight, set ${j + 1}">` : ''}<input class="inp" inputmode="decimal" placeholder="${was && was[1] ? was[1] : esc(t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="${j}" data-f="r" aria-label="${hold ? 'Time' : 'Reps'}, set ${j + 1}">${rir ? `<input class="inp" inputmode="numeric" placeholder="${esc(t.rir)}" value="${s.rir ?? ''}" data-on="wk" data-i="${i}" data-j="${j}" data-f="rir" aria-label="Reps left in reserve, set ${j + 1}">` : ''}${hold ? `<button class="icon-btn solid" data-act="wkHold" data-i="${i}" data-j="${j}" aria-label="Start the timer">${ic('timer')}</button>` : ''}<button class="tick" data-act="wkTick" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} done" aria-pressed="${!!s.done}">${ic('check')}</button></div>`;
+        return `<div class="setrow ${s.done ? 'on' : ''}"><span class="sn">${j + 1}</span>${showW ? `<input class="inp" inputmode="decimal" placeholder="${was && was[0] ? was[0] : 'kg'}" value="${s.w}" data-on="wk" data-i="${i}" data-j="${j}" data-f="w" aria-label="Weight, set ${j + 1}">` : ''}<input class="inp" inputmode="decimal" placeholder="${was && was[1] ? was[1] : esc(t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="${j}" data-f="r" aria-label="${hold ? 'Time' : 'Reps'}, set ${j + 1}">${rir ? `<input class="inp" inputmode="numeric" placeholder="${esc(t.rir || 'RIR')}" value="${s.rir ?? ''}" data-on="wk" data-i="${i}" data-j="${j}" data-f="rir" aria-label="Reps left in reserve, set ${j + 1}">` : ''}${hold ? `<button class="icon-btn solid" data-act="wkHold" data-i="${i}" data-j="${j}" aria-label="Start the timer">${ic('timer')}</button>` : ''}<button class="tick" data-act="wkTick" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} done" aria-pressed="${!!s.done}">${ic('check')}</button></div>`;
       })
       .join('')}</div>
     ${lastLine ? `<p class="tiny muted ft-last">Last time: ${esc(lastLine)}</p>` : ''}
     ${timed ? '' : `<button class="ft-add" data-act="wkAddSet" data-i="${i}">${ic('plus')} Add set</button>`}</section>`;
 }
-/* an AMRAP or an EMOM: the clock above the exercises done against it */
+/* ---------- an AMRAP or an EMOM: one tile, with its clock, its stations and its rounds ----------
+   Cillian's ask on the call of 9 December 2026: "a tile with the four exercises and a timer". The stations of a
+   timed group are rows of one card under the clock, each with its video, what to do each round and one tick.
+   What is saved is what was saved before: one line an exercise, and the rounds on the first. */
+/* the last station of the group that starts at i */
+function fitGroupEnd(i) {
+  let k = i;
+  while (WK.items[k + 1] && WK.items[k + 1].t.min && !WK.items[k + 1].t.head) k++;
+  return k;
+}
+/* seconds left on a group's clock: running, paused part-way, or not yet started */
+function fitClockLeft(i) {
+  const it = WK.items[i],
+    t = WK.timer;
+  if (t && t.clock === i) return Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+  return it.left > 0 ? it.left : it.t.min * 60;
+}
+/* which minute an EMOM is in, and whose turn it is */
+function fitEmomNow(i) {
+  const it = WK.items[i],
+    total = it.t.min * 60,
+    gone = total - fitClockLeft(i),
+    n = fitGroupEnd(i) - i + 1,
+    m = Math.min(it.t.min, Math.floor(gone / 60) + 1);
+  return 'Minute ' + m + ' of ' + it.t.min + ': ' + exn(WK.items[i + ((m - 1) % n)].ex);
+}
+function fitStation(it, i) {
+  const t = it.t,
+    s = it.sets[0],
+    g = exg(it.ex),
+    rp = parseReps(t.reps),
+    showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps') || s.w !== '',
+    cue = [t.cue, t.note].filter(Boolean).join(' ');
+  return `<div class="ft-st ${s.done ? 'on' : ''}" data-ex="${i}">${fitTile(it, i)}<div class="ft-sb"><div class="ft-sn">${t.L ? `<span class="pb-l tn">${esc(t.L)}</span>` : ''}<button class="wkn" data-act="exInfo" data-id="${esc(it.ex)}">${esc(exn(it.ex))}</button></div>${cue ? `<p class="tiny muted ft-sc">${esc(cue)}</p>` : ''}<div class="ft-si">${showW ? `<input class="inp" inputmode="decimal" placeholder="kg" value="${s.w}" data-on="wk" data-i="${i}" data-j="0" data-f="w" aria-label="Weight for ${esc(exn(it.ex))}">` : ''}<input class="inp" inputmode="decimal" placeholder="${esc(t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="0" data-f="r" aria-label="${esc(exn(it.ex))}, each round"><span class="tiny muted">each round</span></div></div><span class="ft-sa"><button class="tick" data-act="wkTick" data-i="${i}" data-j="0" aria-label="${esc(exn(it.ex))} done" aria-pressed="${!!s.done}">${ic('check')}</button><button class="icon-btn" data-act="wkMenu" data-i="${i}" aria-label="Options for ${esc(exn(it.ex))}">${ic('more', 'fill')}</button></span></div>`;
+}
 function fitClockCard(i) {
-  const t = WK.items[i].t,
+  const head = WK.items[i],
+    t = head.t,
     type = setType(t.st),
-    on = WK.timer && WK.timer.clock === i;
-  return `<section class="card ft-clock" id="ftClock${i}"><div class="between"><button class="ft-chip type" data-act="stHelp" data-k="${t.st}" aria-label="${esc(type.n)}: what it means">${esc(type.n)} ${t.min} min<i class="ft-i" aria-hidden="true">i</i></button>${on ? `<button class="btn sm ghost" data-act="wkSkip" style="width:auto">Stop the clock</button>` : `<button class="btn sm" data-act="wkClockGo" data-i="${i}" style="width:auto">${ic('timer')} Start ${t.min}:00</button>`}</div>${t.st === 'amrap' ? `<label class="ft-rd">Rounds finished<input class="inp" inputmode="numeric" maxlength="3" value="${WK.items[i].rd ?? ''}" data-on="wkRd" data-i="${i}" placeholder="0" aria-label="Rounds finished"></label>` : `<p class="tiny muted">Start each exercise at the top of the minute. A tone sounds every minute.</p>`}</section>`;
+    end = fitGroupEnd(i),
+    on = !!(WK.timer && WK.timer.clock === i),
+    left = fitClockLeft(i),
+    total = t.min * 60,
+    paused = !on && head.left > 0 && head.left < total,
+    amrap = t.st === 'amrap',
+    stations = WK.items
+      .slice(i, end + 1)
+      .map((it, n) => fitStation(it, i + n))
+      .join('');
+  return `<section class="card ft-clock ${on ? 'run' : ''}" id="ftClock${i}" data-clock="${i}">
+    <div class="between ft-ch"><button class="ft-chip type" data-act="stHelp" data-k="${t.st}" aria-label="${esc(type.n)}: what it means">${esc(type.n)} ${t.min} min<i class="ft-i" aria-hidden="true">i</i></button><span class="tiny muted">${end - i + 1} ${end === i ? 'station' : 'stations'}${head.ran ? ' · clock finished' : ''}</span></div>
+    <div class="ft-cl"><b class="ft-time tn" id="ftTime${i}" aria-live="off">${mmss(left)}</b><div class="ft-cb">${
+      on
+        ? `<button class="btn sm ghost" data-act="wkClockPause" data-i="${i}">Pause</button>`
+        : `<button class="btn sm" data-act="wkClockGo" data-i="${i}">${ic('timer')} ${paused ? 'Resume' : 'Start ' + mmss(total)}</button>${paused ? `<button class="link small" data-act="wkClockReset" data-i="${i}">Reset</button>` : ''}`
+    }</div></div>
+    <i class="ft-bar ft-cbar"><u id="ftBar${i}" style="width:${clamp(100 - (left / total) * 100, 0, 100)}%"></u></i>
+    ${amrap ? '' : `<p class="small ft-now" id="ftNow${i}">${on || paused ? esc(fitEmomNow(i)) : 'Start each station at the top of its minute. A tone sounds every minute.'}</p>`}
+    <div class="ft-sts">${stations}</div>
+    ${amrap ? `<div class="ft-rd"><span>Rounds</span><span class="ft-rs"><button class="icon-btn solid" data-act="wkRound" data-i="${i}" data-by="-1" aria-label="One round fewer">${ic('minus')}</button><input class="inp tn" inputmode="numeric" maxlength="3" value="${head.rd ?? ''}" data-on="wkRd" data-i="${i}" placeholder="0" aria-label="Rounds finished"><button class="btn sm" data-act="wkRound" data-i="${i}" data-by="1">${ic('plus')} Round</button></span></div>` : ''}</section>`;
 }
 function fitPlayer(b) {
   if (!$('#wkList')) b.innerHTML = `<div id="wkVid" class="ft-vid" hidden></div><div id="wkList"></div>`;
+  let skip = -1;
   $('#wkList').innerHTML =
-    WK.items.map((it, i) => (it.t.head ? fitClockCard(i) : '') + fitCard(it, i)).join('') +
+    WK.items
+      .map((it, i) => {
+        if (i <= skip) return ''; // a station, drawn inside its group's tile
+        if (it.t.head) {
+          skip = fitGroupEnd(i);
+          return fitClockCard(i);
+        }
+        return fitCard(it, i);
+      })
+      .join('') +
     `<button class="btn ghost" data-act="wkAdd">${ic('plus')} Add an exercise</button>${WK.items.length ? '' : `<p class="empty">Add your first exercise to get going.</p>`}`;
   const foot = b.closest('.sheet') && b.closest('.sheet').querySelector('.sheet-f');
   if (foot) foot.classList.toggle('wk-none', !WK.items.length);
 }
+/* called as the session's clock ticks: the time on a running group's tile, and whose minute it is */
+function fitClockTick() {
+  const t = WK && WK.timer;
+  if (!t || t.clock === undefined) return;
+  const i = t.clock,
+    left = fitClockLeft(i),
+    time = $('#ftTime' + i),
+    bar = $('#ftBar' + i),
+    now = $('#ftNow' + i);
+  if (time) time.textContent = mmss(left);
+  if (bar) bar.style.width = clamp(100 - (left / t.total) * 100, 0, 100) + '%';
+  if (now) now.textContent = fitEmomNow(i);
+}
+/* the clock ran out: every station not yet ticked is ticked at what was asked, so the work is kept */
+function fitClockEnd(i) {
+  const head = WK.items[i];
+  if (!head || !head.t.head) return;
+  head.ran = 1;
+  delete head.left;
+  for (let k = i; k <= fitGroupEnd(i); k++) {
+    const s = WK.items[k].sets[0];
+    if (!s || s.done) continue;
+    s.done = 1;
+    if (s.r === '' || s.r == null) s.r = parseReps(WK.items[k].t.reps).hi || '';
+  }
+}
+A.wkRound = ({ i, by }) => {
+  const it = WK && WK.items[+i];
+  if (!it) return;
+  it.rd = clamp((it.rd || 0) + (+by || 1), 0, 200);
+  if (!it.rd) delete it.rd;
+  if (+by > 0) {
+    initAudio();
+    beep(700, 70);
+  }
+  saveDraft();
+  const box = /** @type {HTMLInputElement} */ ($(`#ftClock${+i} [data-on="wkRd"]`));
+  if (box) box.value = it.rd ? String(it.rd) : '';
+};
+A.wkClockPause = ({ i }) => {
+  const it = WK && WK.items[+i];
+  if (!it || !WK.timer || WK.timer.clock !== +i) return;
+  it.left = fitClockLeft(+i);
+  WK.timer = null;
+  saveDraft();
+  renderPlayer();
+  wkClock();
+};
+A.wkClockReset = ({ i }) => {
+  const it = WK && WK.items[+i];
+  if (!it) return;
+  delete it.left;
+  saveDraft();
+  renderPlayer();
+};
 I.wkRd = el => {
   const it = WK.items[+el.dataset.i],
     n = r0(num(el.value));
@@ -238,14 +358,18 @@ I.wkRd = el => {
 };
 A.wkClockGo = ({ i }) => {
   initAudio();
-  const t = WK.items[+i].t,
-    secs = t.min * 60;
+  const it = WK.items[+i],
+    t = it.t,
+    total = t.min * 60,
+    secs = it.left > 0 && it.left < total ? it.left : total;
+  delete it.left;
+  delete it.ran;
   WK.timer = {
     end: Date.now() + secs * 1000,
-    total: secs,
+    total,
     label: t.st === 'emom' ? 'EMOM' : 'AMRAP',
     clock: +i,
-    ...(t.st === 'emom' ? { every: 60 } : {}),
+    ...(t.st === 'emom' ? { every: 60, m: Math.floor((total - secs) / 60) } : {}),
   };
   beep(520, 120);
   saveDraft();
@@ -308,6 +432,23 @@ A.stHelp = ({ k }) => {
   );
 };
 
+/* ---------- reps in reserve, when the person wants to log them ----------
+   A coach's aim on a row always shows its column. Anyone can also switch the column on for their own lifts
+   (Peter, 9 December 2026: "the one thing we're missing here is the RIR"). It is kept as P.rirOn; what is logged
+   rides third on the set, as it does when a coach asked for it. */
+A.wkRirOn = () => {
+  P.rirOn = P.rirOn ? 0 : 1;
+  saveProfile();
+  renderPlayer();
+  toast(
+    P.rirOn
+      ? 'Reps in reserve is now a column on your lifts. Fill it in for the sets you want to.'
+      : 'Reps in reserve is off, except where your programme asks for it.',
+    '',
+    P.rirOn ? { label: 'What it means', act: 'stHelp', data: { k: 'rir' } } : undefined,
+  );
+};
+
 /* ---------- swaps the coach allows, first in the menu ---------- */
 function fitSwaps(i) {
   const t = WK.items[i].t;
@@ -325,6 +466,8 @@ function fitSwapInto(i, id) {
   const it = WK.items[i],
     fresh = mkItem({ ex: id, sets: it.sets.length, reps: it.t.reps, rest: it.t.rest, tempo: it.t.tempo, ss: it.t.ss });
   for (const k of ['L', 'st', 'min', 'head', 'rir']) if (it.t[k] !== undefined) fresh.t[k] = it.t[k];
+  if (it.t.min) fresh.sets = fresh.sets.slice(0, 1); // against a clock there is one line
+  for (const k of ['rd', 'left', 'ran']) if (it[k] !== undefined) fresh[k] = it[k];
   WK.items[i] = fresh;
   saveDraft();
   renderPlayer();

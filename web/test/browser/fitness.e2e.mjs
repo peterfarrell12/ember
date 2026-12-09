@@ -106,6 +106,30 @@ const fits = pg =>
   });
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s+/g, ' ');
 const row = n => `.pb-row:not(.lb-rh) >> nth=${n}`;
+const letters = pg => pg.$$eval('.pb-row:not(.lb-rh) .pb-l', els => els.map(e => e.textContent));
+/* drag builder row `from` onto row `to`: its lower half when `after`, else its upper half */
+const drag = (pg, from, to, after) =>
+  pg.evaluate(
+    ([from, to, after]) => {
+      const rows = document.querySelectorAll('.pb-row:not(.lb-rh)'),
+        a = rows[from],
+        b = rows[to],
+        r = b.getBoundingClientRect(),
+        dt = new DataTransfer(),
+        at = {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: dt,
+          clientX: r.left + 80,
+          clientY: after ? r.bottom - 4 : r.top + 4,
+        };
+      a.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      b.dispatchEvent(new DragEvent('dragover', at));
+      b.dispatchEvent(new DragEvent('drop', at));
+      a.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+    },
+    [from, to, after],
+  );
 const stored = (pg, re) => pg.evaluate(src => new RegExp(src).test(localStorage.getItem('mockdb') || ''), re.source);
 
 try {
@@ -255,6 +279,84 @@ try {
       await pg.waitForSelector('#pbPageBlocks');
       assert.match(await text(pg, '#main'), /Upper body A \(copy\)/);
     });
+
+    await step(`${w} ${scheme}: a row dragged onto a group joins it, and dragged out leaves it whole`, async () => {
+      await act(pg, 'lbNewProg');
+      await pg.waitForSelector('#lbBuild.pb');
+      await pg.fill('.lb-name', 'Groups');
+      for (const id of ['incline', 'cablerow', 'latraise', 'latpull', 'bike']) await act(pg, 'lbAddX', { id });
+      await pg.waitForFunction(() => document.querySelectorAll('.pb-row:not(.lb-rh)').length === 5);
+      assert.equal(await pg.locator('.pb-gh').count(), 0, 'no group, no bar');
+      await pg.click(`${row(1)} >> [data-act="lbPair"]`);
+      assert.match(await text(pg, '.pb-gh'), /Superset B 2 exercises, no rest between them/);
+      // the bike, dropped on the lower half of the group's last row, becomes its third
+      await drag(pg, 4, 2, true);
+      assert.deepEqual(await letters(pg), ['A', 'B1', 'B2', 'B3', 'C']);
+      assert.match(await text(pg, '.pb-gh'), /Circuit B 3 exercises/);
+      // the first of the group, dropped above the first row, stands alone and the other two stay together
+      await drag(pg, 1, 0, false);
+      assert.deepEqual(await letters(pg), ['A', 'B', 'C1', 'C2', 'D']);
+      assert.match(await text(pg, row(0)), /Seated cable row/);
+      assert.match(await text(pg, '.pb-gh'), /Superset C 2 exercises/);
+      // dropped on the column headings, nothing moves and nothing breaks
+      await pg.evaluate(() => {
+        const from = document.querySelectorAll('.pb-row:not(.lb-rh)')[4],
+          head = document.querySelector('.pb-row.lb-rh'),
+          dt = new DataTransfer();
+        from.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+        head.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        from.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+      });
+      assert.equal(await pg.locator('.pb-row:not(.lb-rh)').count(), 5);
+    });
+
+    await step(
+      `${w} ${scheme}: a group goes against a clock from its bar, and a finisher is added in one go`,
+      async () => {
+        await pg.selectOption('.pb-gh select', 'amrap');
+        assert.match(await text(pg, '.pb-gh'), /AMRAP C 2 exercises, 10 min on one clock/);
+        await pg.fill(`${row(2)} >> [data-f="min"]`, '15');
+        assert.match(await text(pg, '.pb-gh'), /15 min on one clock/);
+        await pg.click('.pb-gh [data-act="pbUngroup"]');
+        assert.equal(await pg.locator('.pb-gh').count(), 0);
+        await pg.click('[data-act="pbFin"]');
+        await pg.waitForSelector('#pbFin');
+        assert.equal(await pg.isDisabled('[data-act="pbFinOk"]'), true, 'two stations at least');
+        for (const id of ['skierg', 'wallball', 'sledpush']) await pg.click(`.pb-fx[data-id="${id}"]`);
+        assert.deepEqual(
+          await pg.$$eval('.pb-fx[aria-pressed="true"] i', els => els.map(e => e.textContent)),
+          ['1', '3', '2'],
+          'numbered in the order they were ticked',
+        );
+        await pg.fill('#pbFinN', '20');
+        await shot(pg, `${w}-${scheme}-finisher`);
+        await pg.click('[data-act="pbFinOk"]');
+        await pg.waitForSelector('#pbFin', { state: 'detached' });
+        assert.equal(await pg.locator('.pb-row:not(.lb-rh)').count(), 8);
+        assert.match(await text(pg, '.pb-gh'), /AMRAP [A-Z] 3 exercises, 20 min on one clock/);
+        assert.deepEqual(
+          (await letters(pg)).slice(-3).map(x => x.slice(-1)),
+          ['1', '2', '3'],
+        );
+        await pg.locator('.pb-gh').scrollIntoViewIfNeeded();
+        await shot(pg, `${w}-${scheme}-groups`);
+      },
+    );
+
+    await step(`${w} ${scheme}: a row's handle moves and copies it without dragging`, async () => {
+      await pg.click(`${row(0)} >> [data-act="pbRowMenu"]`);
+      const m = await text(pg, '.menu');
+      assert.match(m, /Move down/);
+      assert.doesNotMatch(m, /Move up/, 'the first row cannot go higher');
+      await pg.click('.menu [data-act="pbRowMove"]');
+      assert.match(await text(pg, row(1)), /Seated cable row/);
+      await pg.click(`${row(1)} >> [data-act="pbRowMenu"]`);
+      await pg.click('.menu [data-act="pbRowCopy"]');
+      assert.equal(await pg.locator('.pb-row:not(.lb-rh)').count(), 9);
+      assert.match(await text(pg, row(2)), /Seated cable row/);
+      assert.ok(await fits(pg));
+      await pg.click('[data-act="lbEdDone"], [data-act="lbEdCancel"] >> nth=0');
+    });
     await pg.context().close();
   }
 
@@ -330,8 +432,8 @@ try {
     await step(`${w} ${scheme}: the workout: a video on every exercise, chips for what was set`, async () => {
       await pg.click('[data-act="trainStart"]');
       await pg.waitForSelector('#wkBody .setrow');
-      assert.equal(await pg.locator('.ft-ex').count(), 5);
-      assert.equal(await pg.locator('.ft-ex .ft-tile').count(), 5, 'a tile on every exercise');
+      assert.equal(await pg.locator('.ft-ex, .ft-st').count(), 5, 'three cards, and two stations in the AMRAP tile');
+      assert.equal(await pg.locator('#wkList .ft-tile').count(), 5, 'a tile on every exercise');
       assert.equal(await pg.locator('.ft-tile.has').count(), 1);
       assert.equal(await pg.locator('.ft-tile.how').count(), 4, "where there is no video, Ember's own steps");
       const one = await text(pg, '.ft-ex >> nth=0');
@@ -341,7 +443,7 @@ try {
       assert.match(one, /SET KG REPS RIR/i);
       const two = await text(pg, '.ft-ex >> nth=1');
       assert.doesNotMatch(two, /RIR|Drop set|Cue:/, 'only what the coach set shows');
-      assert.deepEqual(await pg.$$eval('.ft-ex .pb-l', els => els.map(e => e.textContent)), [
+      assert.deepEqual(await pg.$$eval('#wkList .pb-l', els => els.map(e => e.textContent)), [
         'A',
         'B1',
         'B2',
@@ -409,7 +511,8 @@ try {
 
     await step(`${w} ${scheme}: an AMRAP has its own clock and a count of rounds`, async () => {
       await pg.waitForSelector('.ft-clock');
-      assert.match(await text(pg, '.ft-clock'), /AMRAP 10 min ?i? Start 10:00 Rounds finished/);
+      assert.match(await text(pg, '.ft-clock'), /AMRAP 10 min[\s\S]*10:00[\s\S]*Start 10:00[\s\S]*Rounds/);
+      assert.ok(await pg.locator('.ft-clock .ft-st').count(), 'the stations are rows of the one tile');
       await pg.locator('.ft-clock').scrollIntoViewIfNeeded();
       await pg.click('.ft-clock .ft-chip.type');
       assert.match(await text(pg, '#stHelp'), /As many rounds as possible/);
@@ -417,10 +520,16 @@ try {
       await pg.waitForSelector('#stHelp', { state: 'detached' });
       await pg.click('[data-act="wkClockGo"]');
       await pg.waitForFunction(() => /AMRAP (10:00|9:5\d)/.test(document.querySelector('#wkRest').textContent));
-      assert.match(await text(pg, '.ft-clock'), /Stop the clock/);
+      assert.match(await text(pg, '.ft-clock'), /Pause/);
+      // the tile shows the same clock, counting down
+      await pg.waitForFunction(() => /^9:5\d$/.test(document.querySelector('.ft-clock .ft-time').textContent));
       await shot(pg, `${w}-${scheme}-amrap`);
-      await pg.fill('[data-on="wkRd"]', '6');
-      await pg.click('.ft-clock [data-act="wkSkip"]');
+      await pg.fill('[data-on="wkRd"]', '5');
+      await pg.click('.ft-clock [data-act="wkRound"][data-by="1"]');
+      assert.equal(await pg.inputValue('[data-on="wkRd"]'), '6', 'one tap a round');
+      await pg.click('.ft-clock [data-act="wkClockPause"]');
+      assert.match(await text(pg, '.ft-clock'), /Resume[\s\S]*Reset/, 'paused part-way, it can go on or start again');
+      assert.match(await pg.innerText('.ft-clock .ft-time'), /^9:[45]\d$/, 'and keeps its place');
       await pg.click('#wkBody [data-act="wkTick"][data-i="3"][data-j="0"]');
       assert.equal(
         await pg.locator('#wkBody [data-act="wkTick"][data-i="3"]').count(),
