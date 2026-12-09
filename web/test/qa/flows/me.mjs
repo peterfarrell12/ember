@@ -602,7 +602,8 @@ export const ME_FLOWS = [
       });
       await settle(pg, 800);
       await shut(pg);
-      expect(/Lunch[^\n]*\n?[^\n]*\b1 food/.test(await main(pg)), 'two taps on Log put the food in lunch twice');
+      /* the diary on Nutrition lists every food of a meal: count the rows */
+      expect((await pg.locator('#nvDiary .nv-e').count()) === 1, 'two taps on Log put the food in lunch twice');
       await act(pg, 'add', { meal: 'd' });
       await act(pg, 'quick');
       await pg.fill('#qaK', '300');
@@ -613,7 +614,7 @@ export const ME_FLOWS = [
       });
       await settle(pg, 800);
       await shut(pg);
-      expect(/Dinner[^\n]*\n?[^\n]*\b1 food/.test(await main(pg)), 'two taps on Quick add logged it twice');
+      expect((await pg.locator('#nvDiary .nv-e').count()) === 2, 'two taps on Quick add logged it twice');
     },
   },
   {
@@ -643,9 +644,9 @@ export const ME_FLOWS = [
       await settle(pg, 1000);
       await tap(pg, '#addBody .qadd[data-act="quickPick"]');
       await shut(pg);
-      expect(/The day(?: so far)?\s+[1-9][\d,]* of/.test(await main(pg)), 'the banana is not on tomorrow');
+      expect((await pg.locator('#nvDiary .nv-e').count()) === 1, 'the banana is not on tomorrow');
       await act(pg, 'shiftDate', { n: '-1' });
-      expect(/The day(?: so far)?\s+0 of/.test(await main(pg)), 'food logged on tomorrow shows on today');
+      expect((await pg.locator('#nvDiary .nv-e').count()) === 0, 'food logged on tomorrow shows on today');
     },
   },
   {
