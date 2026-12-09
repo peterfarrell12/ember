@@ -91,8 +91,31 @@ function ckrSt(k) {
   if (!CKR.keep[k.id]) {
     const sp = ckSplitReply(String(k.feedback || '').replace(REC_LINE, ''));
     CKR.keep[k.id] = { parts: sp.parts, overall: sp.overall, ai: null, drew: {}, chg: {}, open: {}, sent: sp.changes };
+    // a reply begun before the page was reloaded, with the changes made beside it, is picked up again
+    const was = !k.feedback && (LS.get(CKR_DRAFT) || {})[k.id];
+    if (was)
+      Object.assign(CKR.keep[k.id], {
+        parts: was.parts || {},
+        overall: was.overall || '',
+        chg: was.chg || {},
+        open: was.open || {},
+      });
   }
   return CKR.keep[k.id];
+}
+/* A reply in progress is kept on this device only (the words, the notes and the changes made with it), so a
+   reload does not lose it or leave a change out of the reply. Dropped once sent, and at sign-out (08y-account.js). */
+const CKR_DRAFT = 'ember:ckrDraft';
+function ckrStash(id) {
+  const all = LS.get(CKR_DRAFT) || {},
+    st = CKR.keep[id];
+  if (st && (st.overall || Object.values(st.parts).some(Boolean) || Object.keys(st.chg).length))
+    all[id] = { parts: st.parts, overall: st.overall, chg: st.chg, open: st.open, at: today() };
+  else delete all[id];
+  // only the newest twenty, so it cannot grow without end
+  const ids = Object.keys(all);
+  ids.slice(0, Math.max(0, ids.length - 20)).forEach(x => delete all[x]);
+  LS.set(CKR_DRAFT, all);
 }
 /* the seven days a check-in looks back on: the seven before the day it came in. With none, the last seven. */
 function rvwDays(k) {
@@ -312,6 +335,7 @@ async function qcSave(key, raw, el) {
   if (k && (ckWaits(k) || CKR.id === k.id)) {
     const st = ckrSt(k);
     st.chg = changeAdd(st.chg, key, was, v);
+    ckrStash(k.id);
   }
   CKR.said = { c: c.id, t: 'Saved automatically, ' + hm(Date.now()) };
   const said = $('#rvqSaid');
@@ -529,6 +553,7 @@ document.addEventListener('input', e => {
   if (el.id === 'ckReply') st.overall = el.value;
   else if (el.dataset.ckr) st.parts[el.dataset.ckr] = el.value;
   else if (el.id === 'tlNote') tlSet(c.id, { n: el.value });
+  if (el.id === 'ckReply' || el.dataset.ckr) ckrStash(k.id);
 });
 document.addEventListener('focusin', e => {
   const el = /** @type {HTMLElement} */ (e.target);
@@ -563,6 +588,7 @@ function ckrText() {
 /* after a reply has gone: the panel shows it answered, and what was being written is forgotten */
 function ckrSent(id) {
   delete CKR.keep[id];
+  ckrStash(id);
   if (CKR.id === id) CKR.id = '';
   CKR.float = false;
   CKR.said = null;
@@ -623,12 +649,16 @@ A.ckrAiPart = ({ id }) => {
 };
 
 /* the keys: J and K for the next check-in to answer and the one before */
+/* true while J and K belong to the check-in open in the panel; the desk's own J and K (the client before and
+   after, 08r-desk.js) stand down then, or one press would move a client and then a check-in */
+function ckrKeysOn() {
+  return !!$('#ckrBody') && ckrOn() && sheets.length <= 1 && RVW.q.some(x => CKO && x.id === CKO.id);
+}
 document.addEventListener('keydown', e => {
-  if (!$('#ckrBody') || !ckrOn()) return;
   const t = /** @type {HTMLElement} */ (e.target),
     typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.isContentEditable);
   if (typing || e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'j' && e.key !== 'k')) return;
-  if (sheets.length > 1 || !RVW.q.some(x => CKO && x.id === CKO.id)) return;
+  if (!ckrKeysOn()) return;
   e.preventDefault();
   A.rvGo({ n: e.key === 'j' ? 1 : -1 });
 });

@@ -382,9 +382,14 @@
   font-size: 14px;
 }
 .ckr-q.one {
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* the question keeps at least half the row: an answer of a few words wraps under itself, never squeezes it */
+  grid-template-columns: minmax(50%, 1fr) minmax(0, auto);
   align-items: baseline;
   gap: var(--s3);
+}
+.ckr-q.one .ckr-qa {
+  justify-content: flex-end;
+  text-align: right;
 }
 .ckr-qq {
   color: var(--muted);
@@ -839,4 +844,38 @@
 .ckr-nb textarea {
   width: 100%;
   box-sizing: border-box;
+}
+
+/* on a phone the colour sits with the pills in the client's header, as three dots, so Message, Brief me and
+   Set up keep the row; beside the line of where they stand, so the header is no taller */
+.tl-ph {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ch-acts > .tl {
+    display: none;
+  }
+  .ch-acts > #chRecord:empty {
+    display: none;
+  }
+  .ch-who {
+    position: relative;
+  }
+  .ch-who .ch-line {
+    padding-right: 106px;
+  }
+  .tl-ph {
+    display: inline-flex;
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .tl-ph .tl-b {
+    min-height: 26px;
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+  }
 }

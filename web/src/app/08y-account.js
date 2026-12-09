@@ -522,6 +522,7 @@ A.signOut = async () => {
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
   LS.keys('ember:fmDraft:').forEach(k => LS.del(k)); // nor a form kept part-way
+  LS.del('ember:ckrDraft'); // nor a coach's reply to a check-in kept part-way (08vw-review.js)
   try {
     await pushDropHere(); // this device stops taking the person's notifications
     await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts

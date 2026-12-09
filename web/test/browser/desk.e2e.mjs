@@ -178,6 +178,16 @@ try {
       await pg.locator('#rvwWeek h2').click();
       await pg.keyboard.press('j');
       await pg.waitForFunction(w => document.querySelector('#ccSw').textContent !== w, who);
+      // one press is one check-in: the next in the queue, not the one after it, and K comes back
+      const place = async () => ((await pg.innerText('#ckrBody')).match(/(\d+) of \d+ to answer/) || [])[1];
+      await pg.waitForTimeout(400);
+      const at = Number(await place());
+      await pg.keyboard.press('j');
+      await pg.waitForTimeout(400);
+      assert.equal(Number(await place()), at + 1, 'J moves one check-in on');
+      await pg.keyboard.press('k');
+      await pg.waitForTimeout(400);
+      assert.equal(Number(await place()), at, 'K moves one back');
       await pg.keyboard.press('Escape');
       await pg.click('.sb-i[data-tab="clients"]');
       assert.match(await pg.innerText('#cdBody'), /Aoife Brennan[\s\S]*Answered\s+You replied today, next Sun/);
