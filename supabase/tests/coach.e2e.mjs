@@ -461,8 +461,8 @@ try {
     await b.waitForSelector("nav.tabs .tab");
     await b.waitForTimeout(2500);
     await closeSheets(b);
-    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
-    await b.click('#main [data-act="chat"]');
+    await b.click('.tabs [data-tab="hub"]'); // messages open from Hub
+    await b.click("#hubMsgs");
     await b.waitForSelector("#chBody");
     assert.match(await text(b, "#chBody"), /How did the session go\?/);
     await b.fill("#chT", "Well, thanks");
@@ -954,7 +954,7 @@ try {
         await b.getAttribute("#fvNutrition", "aria-label"),
         /fibre \d+ of 30 g, set by your coach/,
       );
-      assert.match(await text(b, "#main"), /Step target 8,000/);
+      assert.match(await text(b, "#main"), /8,000 \| steps/);
       await shot(b, "client-today-habits");
       await b.click('#todo [data-act="hbTick"] >> nth=0');
       await until("the habit ticked in the client's own diary", async () => {
