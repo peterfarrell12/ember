@@ -118,6 +118,7 @@ try {
       'Clients',
       'Check-ins',
       'Messages',
+      'Calendar',
       'Programmes',
       'Nutrition',
       'Vault',
