@@ -395,14 +395,18 @@ export function stampsOf(ch, finish, gone, days = [], started = false) {
 /**
  * The team total members may see on a journey each travels to their own finish: everyone's distance added up. When
  * someone travels privately only those on the map are added, so a private traveller's distance can never be worked
- * out by taking the map from the total; `left` says how many are not in it.
+ * out by taking the map from the total; `left` says how many are not in it. With fewer than TEAM_MIN people in it
+ * there is no total, because taking one's own distance from it would leave another person's.
  * @param {{ map?: { km: number }[], private?: number, total?: number } | null | undefined} view
  */
+export const TEAM_MIN = 3;
 export function teamTotal(view) {
   if (!view) return null;
   const map = view.map || [],
     left = Math.max(0, Number(view.private) || 0),
     onMap = map.reduce((n, p) => n + (Number(p.km) || 0), 0);
+  // with fewer than three in it, taking one's own distance from the total would give the other person's
+  if (map.length < TEAM_MIN) return null;
   return { km: left ? onMap : Math.max(onMap, Number(view.total) || 0), left, n: map.length };
 }
 

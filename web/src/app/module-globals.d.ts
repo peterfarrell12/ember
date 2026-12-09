@@ -459,6 +459,7 @@ declare global {
   const lastMark: typeof m37.lastMark;
   const journeyOf: typeof m37.journeyOf;
   const stampsOf: typeof m37.stampsOf;
+  const TEAM_MIN: typeof m37.TEAM_MIN;
   const teamTotal: typeof m37.teamTotal;
   const OWN_MAX: typeof m37.OWN_MAX;
   const OWN_KEEP: typeof m37.OWN_KEEP;

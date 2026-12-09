@@ -74,7 +74,7 @@ function jrStampsHtml(ch, finish, gone, days, key) {
 function jrTeamHtml(ch, v) {
   if (ch.mode === 'together') return '';
   const t = teamTotal(v);
-  if (!t || t.n + t.left < 2) return '';
+  if (!t) return '';
   return `<div class="jr-team"><span class="small muted">Team total</span><b>${fmt(t.km)} km</b><small class="muted">${t.left ? `Everyone on the map, added up. ${t.left} travelling privately ${t.left === 1 ? 'is' : 'are'} not in it.` : `Everyone on the journey, added up.`}</small></div>`;
 }
 

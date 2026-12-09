@@ -151,12 +151,17 @@ test('stamps: reached by distance, dated by the day the distance got there, the 
   assert.equal(ahead[ahead.length - 1].d, '', 'and then the day is not guessed');
 });
 
-test('the team total leaves out anyone travelling privately', () => {
+test('the team total leaves out anyone travelling privately, and needs three people in it', () => {
   assert.equal(teamTotal(null), null);
-  const open = teamTotal({ map: [{ km: 100 }, { km: 50, me: true }], private: 0, total: 150 });
-  assert.deepEqual(open, { km: 150, left: 0, n: 2 });
-  const priv = teamTotal({ map: [{ km: 100 }, { km: 50 }], private: 1, total: 230 });
-  assert.equal(priv.km, 150, 'the private distance is never in what members see');
+  assert.equal(
+    teamTotal({ map: [{ km: 100 }, { km: 50, me: true }], private: 0, total: 150 }),
+    null,
+    "two people: one total less one's own is the other person's distance",
+  );
+  const open = teamTotal({ map: [{ km: 100 }, { km: 20 }, { km: 50, me: true }], private: 0, total: 170 });
+  assert.deepEqual(open, { km: 170, left: 0, n: 3 });
+  const priv = teamTotal({ map: [{ km: 100 }, { km: 20 }, { km: 50 }], private: 1, total: 250 });
+  assert.equal(priv.km, 170, 'the private distance is never in what members see');
   assert.equal(priv.left, 1);
 });
 
