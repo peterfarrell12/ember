@@ -16,7 +16,7 @@ function jrWhen(j) {
   const ch = cleanChallenge(j.challenge);
   if (!ch) return '';
   const st = challengeState(ch, today());
-  return `${(ROUTES[ch.route] || ROUTES.waw).name} · ${st === 'soon' ? 'starts ' + inDate(ch.start) : st === 'over' ? 'finished ' + inDate(challengeEnd(ch)) : grDayWord(ch, today())}`;
+  return `${routeOf(ch.route).name} · ${st === 'soon' ? 'starts ' + inDate(ch.start) : st === 'over' ? 'finished ' + inDate(challengeEnd(ch)) : grDayWord(ch, today())}`;
 }
 /* who it is for, in words */
 function jrFor(j) {
@@ -102,7 +102,7 @@ function jrOne(j) {
     head = `<div class="jr-h">${back}<div class="between" style="gap:10px;flex-wrap:wrap;align-items:flex-start"><span style="min-width:0"><span class="row" style="gap:6px;flex-wrap:wrap"><h1 class="jr-n">${esc(j.name)}</h1>${j.sample ? '<span class="pill gold">Sample</span>' : ''}</span><span class="small muted" style="display:block">${esc(jrWhen(j))} · finish at ${fmt(s.finish)} km${s.ch.mode === 'together' ? ', travelled together' : ''} · for ${esc(jrFor(j))}</span></span><span class="row jr-btns" style="gap:6px;flex-wrap:wrap">${btns}</span></div></div>`,
     banners = `${j.sample ? `<div class="banner">${ic('flag')}<span>A sample journey of your sample clients, with invented days. Nothing here is stored or sent.</span></div>` : ''}${j.closed ? `<div class="banner">${ic('lock')}<span>This journey is closed: members can still see it and no day is counted.</span></div>` : ''}`,
     stats = `<div class="dash-stats gr-stats jr-stats" data-tour="jr.stats"><div class="stat"><div class="num">${s.joined.length}</div><span>Travelling</span></div><div class="stat"><div class="num">${s.quiet.length}</div><span>Gone quiet</span></div><div class="stat"><div class="num">${s.ch.mode === 'together' ? fmt(s.total) + ' km' : s.done.length}</div><span>${s.ch.mode === 'together' ? 'Together so far' : 'Reached the finish'}</span></div><div class="stat"><div class="num">${s.so}</div><span>Days in, of ${s.ch.days}</span></div></div>`,
-    map = `<section class="card stack" data-tour="jr.map"><h2>The map</h2>${grMap(s.ch, s.finish, s.ch.mode === 'together' ? [{ name: 'Everyone', km: s.total, way: 0, me: true }] : people, { label: 'Where each member is on the route' })}${grLegend(s.ch.counts)}<p class="tiny muted">Members see the map with each other's chosen names and how they travel this week, never each other's figures. Those who travel privately are on your map only.</p></section>`,
+    map = `<section class="card stack" data-tour="jr.map"><h2>The map</h2>${grMap(s.ch, s.finish, s.ch.mode === 'together' ? [{ name: 'Everyone', km: s.total, way: 0, me: true }] : people, { label: 'Where each member is on the route' })}${grLegend(s.ch.counts)}${s.ch.mode === 'together' ? '' : `<div class="jr-team"><span class="small muted">Team total</span><b>${fmt(s.total)} km</b><small class="muted">Everyone on the journey, added up. Members see it too once three or more are on the map, leaving out anyone who travels privately.</small></div>`}<p class="tiny muted">Members see the map with each other's chosen names and how they travel this week, never each other's figures. Those who travel privately are on your map only.</p></section>`,
     quiet =
       s.st === 'on'
         ? `<section class="card stack" data-tour="jr.quiet"><h2>Gone quiet</h2>${
@@ -124,12 +124,12 @@ function jrOne(j) {
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
       .map(m => {
         const t = s.t(m);
-        return `<tr><td><b>${esc(m.name)}</b>${m.private ? ' <span class="pill">Privately</span>' : ''}</td><td class="muted">${esc(real(m))}</td><td>${fmt(t.km)} km</td><td>${wayIcon(wayOf(t.week))}</td><td>${t.days}</td><td class="muted">${t.last ? esc(inDate(t.last)) : '-'}</td><td>${!j.sample ? `<button class="icon-btn" data-act="grRemove" data-g="${j.id}" data-l="${m.link_id}" aria-label="Take ${esc(real(m))} off the journey">${ic('x')}</button>` : ''}</td></tr>`;
+        return `<tr><td><b>${esc(m.name)}</b>${m.private ? ' <span class="pill">Privately</span>' : ''}</td><td class="muted">${esc(real(m))}</td><td>${fmt(t.km)} km</td><td>${stampsOf(s.ch, s.finish, t.km, [], s.st !== 'soon').filter(x => x.got).length} of ${routeOf(s.ch.route).marks.length}</td><td>${t.week ? wayIcon(wayOf(t.week).key) : '-'}</td><td>${t.days}</td><td class="muted">${t.last ? esc(inDate(t.last)) : '-'}</td><td>${!j.sample ? `<button class="icon-btn" data-act="grRemove" data-g="${j.id}" data-l="${m.link_id}" aria-label="Take ${esc(real(m))} off the journey">${ic('x')}</button>` : ''}</td></tr>`;
       })
       .join(''),
     table = `<section class="card stack jr-who"><h2>Everyone on it</h2>${
       s.joined.length
-        ? `<div class="jr-tw tscroll"><table class="tbl"><thead><tr><th>Chosen name</th><th>Client</th><th>Distance</th><th>This week</th><th>Days counted</th><th>Last</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        ? `<div class="jr-tw tscroll"><table class="tbl"><thead><tr><th>Chosen name</th><th>Client</th><th>Distance</th><th>Stamps</th><th>This week</th><th>Days counted</th><th>Last</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="empty">Nobody has joined yet.${j.to_all ? ' Everyone is asked the next time they open the app.' : ''}</p>`
     }<p class="tiny muted">Only you see real names and distances side by side. Members are never shown who is ahead.</p></section>`;
   return `<div class="jr-pg">${head}${banners}${stats}${s.st === 'over' ? grSummary(j, s.ch, s.joined, s.by, s.finish) : ''}<div class="jr-cols"><div class="stack">${map}${table}</div><div class="stack">${quiet}${asked}</div></div></div>`;
@@ -174,14 +174,7 @@ function jrStepHtml() {
     rail = `<ol class="jr-rail">${JR_STEPS.map((n, i) => `<li aria-current="${i + 1 === w.step}" class="${i + 1 < w.step ? 'done' : ''}"><span>${i + 1}</span>${n}</li>`).join('')}</ol>`;
   let body = '';
   if (w.step === 1)
-    body = `<div class="stack">${Object.entries(ROUTES)
-      .map(
-        ([k, r]) =>
-          `<button class="chk jr-route" data-act="jrRoute" data-r="${k}" aria-pressed="${w.route === k}"><span class="tb"></span><span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${esc(r.marks[0])} to ${esc(r.marks[r.marks.length - 1])}</small></span></button>`,
-      )
-      .join(
-        '',
-      )}</div><label class="f">Name<input class="inp" id="jrN" maxlength="40" value="${esc(w.name)}" placeholder="${esc((ROUTES[w.route] || ROUTES.waw).name)}"></label><p class="tiny muted">Members see the name, so keep health conditions out of it.</p>`;
+    body = `<div class="stack jr-routes">${routePick(w.route, 'jrRoute')}</div><label class="f">Name<input class="inp" id="jrN" maxlength="40" value="${esc(w.name)}" placeholder="${esc(routeOf(w.route).name)}"></label><p class="tiny muted">Members see the name, so keep health conditions out of it.</p>`;
   else if (w.step === 2)
     body = `<div class="grid2"><label class="f">Starts<input class="inp" type="date" id="jrS" value="${esc(w.start)}"></label><label class="f">Days<input class="inp" id="jrD" inputmode="numeric" value="${w.days}" data-on="jrMax"></label></div>
     <label class="f">Finish, in km<input class="inp" id="jrF" inputmode="numeric" value="${w.finish}"><small class="muted" id="jrMax"></small></label>
@@ -276,7 +269,7 @@ SEG.jrWho = v => {
 A.jrSave = async (_, el) => {
   const w = GR.jr;
   jrKeep();
-  const name = (w.name || (ROUTES[w.route] || ROUTES.waw).name).slice(0, 40),
+  const name = (w.name || routeOf(w.route).name).slice(0, 40),
     ch = cleanChallenge({
       name,
       route: w.route,

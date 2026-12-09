@@ -42,8 +42,10 @@ const wayIcon = (key, cls = '') =>
   `<svg class="way ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WAY_SVG[key] || WAY_SVG.foot}</svg>`;
 const wayOf = kept => bestWay([kept || 0]);
 
-/* ---------- the journey map ---------- */
-/* a road that winds across the card; a point on it for a share of the way */
+/* ---------- the journey map: Ember's own drawing of the route ---------- */
+/* The route is drawn through where its stops really are (groups.js, ROUTES), flattened onto the card, so the Wild
+   Atlantic Way runs up the west coast and Hadrian's Wall runs across. A route with no positions keeps a shape of its
+   own (a road that winds, or a climb). It is a picture: the stops sit at their share of the journey's own finish. */
 const MAP_W = 640,
   MAP_H = 190;
 const mapPt = t => {
@@ -51,41 +53,175 @@ const mapPt = t => {
     y = MAP_H / 2 + 34 * Math.sin(t * Math.PI * 2.4 + 0.4);
   return [x, y];
 };
+const GEOM = {};
+/* a route's stops as points in a box: { W, H, pts, road } */
+function routeGeom(key) {
+  if (GEOM[key]) return GEOM[key];
+  const r = routeOf(key);
+  if (r.shape === 'wave')
+    return (GEOM[key] = {
+      W: MAP_W,
+      H: MAP_H,
+      wave: true,
+      pts: r.at.map(mapPt),
+      road: Array.from({ length: 81 }, (_, i) => mapPt(i / 80)),
+    });
+  let raw;
+  if (r.ll) {
+    const lat0 = r.ll.reduce((n, p) => n + p[0], 0) / r.ll.length,
+      k = Math.cos((lat0 * Math.PI) / 180);
+    raw = r.ll.map(p => [p[1] * k, -p[0]]);
+  } else raw = r.at.map((t, i) => [t, -Math.pow(t, 0.9) - (i % 2 ? 0.08 : 0)]); // a climb: up, with switchbacks
+  const xs = raw.map(p => p[0]),
+    ys = raw.map(p => p[1]),
+    x0 = Math.min(...xs),
+    y0 = Math.min(...ys),
+    sx = Math.max(1e-6, Math.max(...xs) - x0),
+    sy = Math.max(1e-6, Math.max(...ys) - y0),
+    tall = sy / sx > 1.1,
+    W = tall ? 420 : 520,
+    padX = 26,
+    padY = 30,
+    inW = W - padX * 2,
+    inH = Math.max(110, Math.min(tall ? 470 : 300, inW * (sy / sx))),
+    sc = Math.min(inW / sx, inH / sy),
+    ox = padX + (inW - sx * sc) / 2,
+    oy = padY + (inH - sy * sc) / 2,
+    pts = raw.map(p => [ox + (p[0] - x0) * sc, oy + (p[1] - y0) * sc]);
+  return (GEOM[key] = { W, H: inH + padY * 2, pts, road: pts });
+}
+/* the point a share of the way along the route */
+function routeAt(key, t) {
+  const r = routeOf(key),
+    g = routeGeom(key);
+  if (g.wave) return mapPt(t);
+  t = Math.max(0, Math.min(1, t));
+  let i = 0;
+  while (i < r.at.length - 2 && t > r.at[i + 1]) i++;
+  const span = r.at[i + 1] - r.at[i] || 1,
+    f = Math.max(0, Math.min(1, (t - r.at[i]) / span)),
+    a = g.pts[i],
+    b = g.pts[i + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+const pathOf = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
 /**
- * The route, its landmarks and the members on it. `people` is [{ km, way, me, name }]: drawn as markers, those
- * close together nudged apart, with no names or figures beside anyone but the person looking.
+ * The route, its stops and the members on it. `people` is [{ km, way, me, name }]: drawn as markers, those close
+ * together nudged apart, with no names or figures beside anyone but the person looking. The start, the finish and,
+ * for the person looking, the last stop reached and the next are named on the map; every stop is named on hover and
+ * in the stamps.
  */
 function grMap(ch, finish, people, opts = {}) {
-  const road = Array.from({ length: 81 }, (_, i) => mapPt(i / 80)),
-    d = road.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '),
+  const key = routeOf(ch.route) === ROUTES[ch.route] ? ch.route : 'waw',
+    g = routeGeom(key),
     marks = landmarks(ch, finish),
-    lbl = (m, i) => {
-      const [x, y] = mapPt(Math.min(1, m.km / finish)),
-        up = i % 2 === 1,
-        anchor = i === 0 ? 'start' : i === marks.length - 1 ? 'end' : 'middle';
-      return `<g class="jm-mark"><path d="M${x} ${y} V${up ? y - 26 : y + 26}"/><circle cx="${x}" cy="${y}" r="4.5"/><text x="${x + (i === 0 ? -6 : i === marks.length - 1 ? 6 : 0)}" y="${up ? y - 32 : y + 40}" text-anchor="${anchor}">${esc(m.name)}</text></g>`;
+    me = people.find(p => p.me),
+    tr = me ? Math.min(1, Math.max(0, me.km / finish)) : 0,
+    last = marks.length - 1,
+    named = new Set([0, last]);
+  if (me) {
+    const past = marks.filter(m => m.km <= me.km).pop(),
+      nx = marks.find(m => m.km > me.km);
+    if (past) named.add(past.i);
+    if (nx) named.add(nx.i);
+  }
+  const placed = [],
+    lbl = m => {
+      const [x, y] = g.pts[m.i],
+        got = me && me.km >= m.km;
+      let text = '';
+      if (named.has(m.i)) {
+        if (g.wave) {
+          const up = m.i % 2 === 1,
+            anchor = m.i === 0 ? 'start' : m.i === last ? 'end' : 'middle';
+          text = `<path d="M${x} ${y} V${up ? y - 26 : y + 26}"/><text x="${x + (m.i === 0 ? -6 : m.i === last ? 6 : 0)}" y="${up ? y - 32 : y + 40}" text-anchor="${anchor}">${esc(m.name)}</text>`;
+        } else {
+          // the name goes on the side away from the road out of (or into) the stop, where there is room for it
+          const nb = g.pts[m.i < last ? m.i + 1 : m.i - 1] || [x, y],
+            room = 9 * m.name.length,
+            away = nb[0] > x ? 'left' : 'right',
+            right = away === 'right' ? x + room < g.W + 10 : x - room < -10,
+            off = me && Math.abs(me.km - m.km) < finish * 0.02 ? 20 : 12,
+            ty = y + 4;
+          // a name too close to one already written is left to the stamps, the start and the finish first
+          if (!placed.some(q => Math.abs(q[1] - ty) < 26 && Math.abs(q[0] - x) < 170)) {
+            placed.push([x, ty]);
+            text = `<text x="${right ? x + off : x - off}" y="${ty}" text-anchor="${right ? 'start' : 'end'}">${esc(m.name)}</text>`;
+          }
+        }
+      }
+      return `<g class="jm-mark ${got ? 'got' : ''} ${named.has(m.i) ? '' : 'sm'}"><title>${esc(m.name)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${named.has(m.i) ? 4.5 : 3}"/>${text}</g>`;
     },
+    order = [0, last, ...[...named].filter(i => i !== 0 && i !== last), ...marks.map(m => m.i)],
+    drawn = new Set(),
+    labels = order
+      .filter(i => !drawn.has(i) && drawn.add(i))
+      .map(i => lbl(marks[i]))
+      .join(''),
     shown = people
       .map(p => ({ ...p, t: Math.min(1, Math.max(0, p.km / finish)) }))
       .sort((a, b) => a.t - b.t || (a.me ? 1 : -1)),
-    placed = [];
+    near = [];
   const dots = shown
     .map(p => {
-      let [x, y] = mapPt(p.t);
-      // a marker too close to one already drawn sits a little above or below the road
-      const near = placed.filter(q => Math.abs(q[0] - x) < 22).length;
-      if (near) y += (near % 2 ? -1 : 1) * Math.ceil(near / 2) * 20;
-      placed.push([x, y]);
+      let [x, y] = routeAt(key, p.t);
+      // a marker too close to one already drawn sits a little to one side of the road
+      const n = near.filter(q => Math.abs(q[0] - x) < 22 && Math.abs(q[1] - y) < 22).length;
+      if (n) y += (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 20;
+      near.push([x, y]);
       const w = p.way ? wayOf(p.way) : null;
       return `<g class="jm-p ${p.me ? 'me' : ''}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${esc(p.name || '')}${w ? ', ' + esc(w.label.toLowerCase()) + ' this week' : ''}</title><circle r="13"/>${w ? `<g transform="translate(-8 -8) scale(.6667)">${WAY_SVG[w.key]}</g>` : '<circle r="3" class="dot"/>'}</g>`;
     })
     .join('');
-  const me = people.find(p => p.me),
-    tr = me ? Math.min(1, me.km / finish) : 0,
-    done = me ? road.filter((p, i) => i / 80 <= tr) : [],
-    dd = done.length > 1 ? done.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ') : '';
-  return `<svg class="jmap ${opts.cls || ''}" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="${esc(opts.label || 'The journey, ' + (ROUTES[ch.route] || ROUTES.waw).name)}"><path class="jm-road" d="${d}"/>${dd ? `<path class="jm-done" d="${dd}"/>` : ''}${marks.map(lbl).join('')}${dots}</svg>`;
+  let dd = '';
+  if (me && tr > 0) {
+    if (g.wave) {
+      const done = g.road.filter((p, i) => i / 80 <= tr);
+      dd = done.length > 1 ? pathOf(done) : '';
+    } else {
+      const r = routeOf(key),
+        upto = g.pts.filter((p, i) => r.at[i] <= tr);
+      dd = pathOf([...upto, routeAt(key, tr)]);
+    }
+  }
+  return `<svg class="jmap ${g.wave ? '' : 'geo'} ${g.H > g.W ? 'tall' : ''} ${opts.cls || ''}" viewBox="0 0 ${g.W} ${Math.round(g.H)}" role="img" aria-label="${esc(opts.label || 'The journey, ' + routeOf(key).name)}"><path class="jm-road" d="${pathOf(g.road)}"/>${dd ? `<path class="jm-done" d="${dd}"/>` : ''}${labels}${dots}</svg>`;
 }
+/* a small drawing of a route, for the pickers: its road alone */
+function routeThumb(key) {
+  const g = routeGeom(key),
+    s = 40 / Math.max(g.W, g.H),
+    ox = (44 - g.W * s) / 2,
+    oy = (44 - g.H * s) / 2;
+  return `<svg class="jm-thumb" viewBox="0 0 44 44" aria-hidden="true"><path d="${pathOf(g.road.map(p => [ox + p[0] * s, oy + p[1] * s]))}"/></svg>`;
+}
+/* a route from end to end in words; a loop says so */
+const routeSpan = r => {
+  const a = r.marks[0],
+    b = r.marks[r.marks.length - 1];
+  return /^Back in /.test(b) ? 'A loop from ' + a : a + ' to ' + b;
+};
+/* the route's name inside a sentence */
+const routeIn = r => r.name.replace(/^The /, 'the ');
+/* the routes as a choice, under Ireland and Britain: options for a select, or a list of buttons with drawings */
+const routeOptions = sel =>
+  ROUTE_AREAS.map(
+    ([a, label]) =>
+      `<optgroup label="${label}">${Object.entries(ROUTES)
+        .filter(([, r]) => r.area === a)
+        .map(([k, r]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(r.name)}</option>`)
+        .join('')}</optgroup>`,
+  ).join('');
+const routePick = (sel, act) =>
+  ROUTE_AREAS.map(
+    ([a, label]) =>
+      `<div class="jr-area"><h3 class="small muted">${label}</h3>${Object.entries(ROUTES)
+        .filter(([, r]) => r.area === a)
+        .map(
+          ([k, r]) =>
+            `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${routeSpan(r) === r.name ? '' : esc(routeSpan(r)) + ', '}${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
+        )
+        .join('')}</div>`,
+  ).join('');
 /* who is on which stretch, by the names they chose: the map in words, with no figures and no order within */
 function grStretches(ch, finish, people) {
   const marks = landmarks(ch, finish),
@@ -112,9 +248,12 @@ function grStretches(ch, finish, people) {
   return rows.reverse().join('');
 }
 /* the legend: what each habit earns */
-const grLegend = counts =>
+const grLegend = (counts, own = false) =>
   `<div class="jm-legend">${HABITS.filter(h => counts & h.bit)
-    .map(h => `<span>${wayIcon(h.way)}<b>${esc(h.wayLabel)}</b><small>${esc(h.label)}, ${h.km} km</small></span>`)
+    .map(
+      h =>
+        `<span>${wayIcon(h.way)}<b>${esc(h.wayLabel)}</b><small>${esc(own ? ownLabel(h) : h.label)}, ${h.km} km</small></span>`,
+    )
     .join(
       '',
     )}<span>${wayIcon('balloon')}<b>Hot air balloon</b><small>Every one of those in a day, ${ALL_KM} km more</small></span></div>`;
@@ -618,9 +757,7 @@ A.grCh = ({ id }) => {
   openSheet(
     `${sh('Change the journey')}<div class="sheet-b stack" id="grChB">
     <label class="f">Name<input class="inp" id="gcN" maxlength="40" value="${esc(g.name)}"></label>
-    <label class="f">Route<select class="inp" id="gcR" data-on="grChMax">${Object.entries(ROUTES)
-      .map(([k, r]) => `<option value="${k}" ${ch.route === k ? 'selected' : ''}>${esc(r.name)}</option>`)
-      .join('')}</select></label>
+    <label class="f">Route<select class="inp" id="gcR" data-on="grChMax">${routeOptions(ch.route)}</select></label>
     <div class="grid2"><label class="f">Starts<input class="inp" type="date" id="gcS" value="${esc(ch.start)}"></label><label class="f">Days<input class="inp" id="gcD" inputmode="numeric" value="${ch.days}" data-on="grChMax"></label></div>
     <div class="f">What counts, once a day each<div class="stack">${HABITS.map(h => `<button class="chk" data-act="grChCount" data-b="${h.bit}" aria-pressed="${!!(ch.counts & h.bit)}"><span class="tb"></span><span>${wayIcon(h.way)} ${esc(h.label)}<small class="muted" style="display:block;font-weight:400">${esc(h.wayLabel)}, ${h.km} km</small></span></button>`).join('')}</div></div>
     <label class="f">Finish, in km<input class="inp" id="gcF" inputmode="numeric" value="${ch.finish}"><small class="muted" id="gcMax"></small></label>
@@ -739,7 +876,7 @@ A.grInvite = ({ id }) => {
   const ch = cleanChallenge(g.challenge);
   openSheet(
     `${sh(g.name)}<div class="sheet-b stack">${g.about ? `<p>${esc(g.about)}</p>` : ''}<p class="small muted">From ${esc(CG.coach.coach_name)}${g.members ? ' · ' + g.members + ' joined so far' : ''}.</p>
-    ${ch ? `<section class="card stack" style="margin:0"><b>${esc(ch.name)}</b><span class="small muted">${esc((ROUTES[ch.route] || ROUTES.waw).name)}, ${ch.days} days from ${inDate(ch.start)}. Each habit you keep takes you further, and everyone can reach the finish.</span>${grLegend(ch.counts)}</section>` : ''}
+    ${ch ? `<section class="card stack" style="margin:0"><b>${esc(ch.name)}</b><span class="small muted">${esc(routeOf(ch.route).name)}, ${ch.days} days from ${inDate(ch.start)}. Each habit you keep takes you further, and everyone can reach the finish.</span>${grLegend(ch.counts)}</section>` : ''}
     <div class="grp" style="margin-top:4px">If you join</div>${grShares(g, ch)}
     <label class="f">The name others see<input class="inp" id="gjN" maxlength="24" autocomplete="off" placeholder="A first name or a nickname"></label>
     ${ch ? `<button class="chk" data-act="grPrivTog" aria-pressed="false" id="gjP"><span class="tb"></span><span>Travel privately<small class="muted" style="display:block;font-weight:400">Leave me off the others' map</small></span></button>` : ''}
@@ -874,9 +1011,10 @@ function grJourneyClient(g, ch, v) {
   return `<section class="card stack gr-j">${head}${big}${bar(Math.min(gone, finish), finish, gone >= finish ? 'good' : 'ember')}${next}${todayLine}
     ${grMap(ch, finish, together ? [{ name: 'The group', km: gone, way: 0, me: true }] : map.length ? map : [{ name: g.me, km, way: 0, me: true }])}
     ${together ? '' : `<div class="jm-rows">${grStretches(ch, finish, map)}</div>`}${v && v.private ? `<p class="tiny muted">${v.private} more travelling privately.</p>` : ''}
-    ${streaks}
+    ${jrTeamHtml(ch, v)}${streaks}
     ${km > 0 ? `<button class="btn sm ghost" data-act="grShare" data-id="${g.id}" style="align-self:flex-start">${st === 'over' || km >= finish ? 'Share my journey' : 'Share where I am'}</button>` : ''}
-    <details class="gr-how"><summary class="small">What counts</summary>${grLegend(ch.counts)}<p class="tiny muted">Seven days in a row banks a rest day, two at most; a missed day uses one and your run carries on. Strava activities never count, and a workout only WHOOP recorded does not count as movement here.</p></details></section>`;
+    <details class="gr-how"><summary class="small">What counts</summary>${grLegend(ch.counts)}<p class="tiny muted">Seven days in a row banks a rest day, two at most; a missed day uses one and your run carries on. Strava activities never count, and a workout only WHOOP recorded does not count as movement here.</p></details></section>
+    ${jrStampsHtml(ch, finish, gone, together ? [] : jrDays(ch), g.id)}`;
 }
 /* how many days each way to travel was earned, from this person's own diary */
 function grWays(ch) {
@@ -897,7 +1035,7 @@ A.grShare = ({ id }) => {
     mine = grMine(ch),
     km = me ? me.km : mine.km,
     finish = finishFor(ch, ((v && v.map) || []).length + ((v && v.private) || 0) || 1),
-    route = (ROUTES[ch.route] || ROUTES.waw).name,
+    route = routeOf(ch.route).name,
     there = ch.mode !== 'together' && km >= finish;
   shareCard(
     {
@@ -905,6 +1043,10 @@ A.grShare = ({ id }) => {
       label: there ? 'to the finish' : 'travelled',
       lines: [
         route + (there ? ', all the way to ' + landmarks(ch, finish).pop().name + '.' : ''),
+        stampsOf(ch, finish, ch.mode === 'together' && v ? v.total : km).filter(x => x.got).length +
+          ' of ' +
+          routeOf(ch.route).marks.length +
+          ' stamps',
         grWays(ch).join(' · '),
         mine.streak > 1 ? mine.streak + ' days in a row' : '',
       ].filter(Boolean),

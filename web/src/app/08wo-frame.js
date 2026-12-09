@@ -481,6 +481,8 @@ function viewHub() {
         ),
       );
   }
+  // journeys of one's own, with a coach or without, and the tile to start one
+  tiles.push(...myJrTiles(tile));
   const squads = squadsOn() ? squadsCard() : '';
   return `<div class="nv-h1">Hub</div>
   ${co && CG.coach.status === 'paused' ? `<div class="banner">${ic('lock')}<span>You have stopped sharing. ${who} sees nothing until you share again.</span></div>` : ''}
