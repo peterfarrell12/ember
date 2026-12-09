@@ -295,10 +295,7 @@ try {
       await pg.locator(c).scrollIntoViewIfNeeded();
       assert.match(await text(pg, c), /3 rounds for time, 15 min cap i 2 stations 0:00 3 rounds of the stations/);
       await pg.click(`${c} .ft-chip.type`);
-      assert.match(
-        await text(pg, '#stHelp'),
-        /Stop the clock when the last rep is done|stop it when the last rep is done/i,
-      );
+      assert.match(await text(pg, '#stHelp'), /stop the clock on the last rep/);
       await act(pg, 'close');
       await pg.waitForSelector('#stHelp', { state: 'detached' });
       await pg.click(`${c} [data-act="wkClockGo"]`);

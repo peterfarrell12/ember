@@ -13,7 +13,7 @@ import {
   timerCues,
   emomAt,
   cleanFt,
-  cleanRounds,
+  cleanRd,
   finisherResult,
   resultShort,
   sessionAt,
@@ -136,8 +136,8 @@ test('what a finisher came to', () => {
   assert.equal(cleanFt(522.4), 522);
   assert.equal(cleanFt(0), 0);
   assert.equal(cleanFt(99999), 0);
-  assert.equal(cleanRounds('5'), 5);
-  assert.equal(cleanRounds(-1), 0);
+  assert.equal(cleanRd('5'), 5);
+  assert.equal(cleanRd(-1), 0);
   assert.equal(finisherResult('amrap', { rd: 5 }), '5 rounds');
   assert.equal(finisherResult('amrap', { rd: 1 }), '1 round');
   assert.equal(finisherResult('amrap', {}), '');

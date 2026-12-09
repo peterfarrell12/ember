@@ -205,7 +205,7 @@ export const cleanFt = v => {
   return n >= 1 && n <= 5400 ? n : 0;
 };
 /** Rounds finished: a whole number 1 to 200, else 0. */
-export const cleanRounds = v => {
+export const cleanRd = v => {
   const n = Math.round(Number(v));
   return n >= 1 && n <= 200 ? n : 0;
 };
@@ -215,7 +215,7 @@ export const cleanRounds = v => {
  * @param {string} k @param {{ rd?: any, ft?: any, cap?: any, ran?: any }} r @param {number} [rounds] rounds asked, for time
  */
 export function finisherResult(k, r, rounds = 0) {
-  const rd = cleanRounds(r && r.rd),
+  const rd = cleanRd(r && r.rd),
     ft = cleanFt(r && r.ft),
     n = rd + (rd === 1 ? ' round' : ' rounds');
   if (k === 'fortime') {
@@ -234,7 +234,7 @@ export function finisherResult(k, r, rounds = 0) {
 /** The same, short, beside an exercise in a session's record: "5 rounds", "8:42", "Time cap". */
 export function resultShort(it) {
   const ft = cleanFt(it && it.ft),
-    rd = cleanRounds(it && it.rd);
+    rd = cleanRd(it && it.rd);
   return [ft ? mmss(ft) : it && it.cap ? 'Time cap' : '', rd ? rd + (rd === 1 ? ' round' : ' rounds') : '']
     .filter(Boolean)
     .join(', ');

@@ -11,12 +11,8 @@ const exn = it =>
   typeof it === 'string' ? (EXS[it] && EXS[it].n) || (TR.cx[it] && TR.cx[it].n) || it : it.name || exn(it.ex);
 const exg = id => (EXS[id] && EXS[id].g) || (TR.cx[id] && TR.cx[id].g) || 'legs';
 const isLift = id => LIFT_GROUPS.includes(exg(id));
-function parseReps(s) {
-  const m = String(s || '').match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*(sec|s|min|km|m)?(?![a-z])/i);
-  if (!m) return { lo: 0, hi: 0, u: 'reps' };
-  const u = (m[3] || '').toLowerCase();
-  return { lo: +m[1], hi: +(m[2] || m[1]), u: u === 's' || u === 'sec' ? 's' : u || 'reps' };
-}
+/* what a row's reps are counted in: reps, seconds, minutes, metres, kilometres or calories (progplan.js) */
+const parseReps = s => repsUnit(s);
 const itemLine = it =>
   it.sets +
   ' × ' +
@@ -295,7 +291,7 @@ A.peAdd = ({ i }) =>
 A.peItem = ({ i, j }) => {
   const it = PE.p.days[+i].items[+j];
   openSheet(`${sh(exn(it))}<div class="sheet-b"><div class="grid3"><label class="f">Sets<input class="inp" id="piS" inputmode="numeric" value="${it.sets}"></label><label class="f">Reps or time<input class="inp" id="piR" value="${esc(it.reps)}"></label><label class="f">Rest, s<input class="inp" id="piT" inputmode="numeric" value="${it.rest || 0}"></label></div>
-    <label class="f">Note, optional<input class="inp" id="piN" value="${esc(it.note || '')}" autocomplete="off"></label>${isCoach() && coachingOn() ? `<label class="f">Your video of this exercise, optional<input class="inp" id="piU" value="${esc(it.url || '')}" maxlength="300" placeholder="A link to your own demo" autocomplete="off" autocapitalize="none"></label><div class="grid2"><label class="f">Tempo, optional<input class="inp" id="piTp" maxlength="16" value="${esc(it.tempo || '')}" placeholder="3-1-1" autocomplete="off"></label><label class="f">Effort, optional<input class="inp" id="piE" maxlength="24" value="${esc(it.effort || '')}" placeholder="RPE 8, or 2 in reserve" autocomplete="off"></label></div><label class="f">Load as a share of their best, in %, optional<input class="inp" id="piPc" inputmode="numeric" maxlength="3" value="${it.pct || ''}" placeholder="75" autocomplete="off"></label><label class="f">They can swap it for, optional<input class="inp" id="piA" maxlength="120" value="${esc((it.alt || []).join(', '))}" placeholder="Goblet squat, leg press" autocomplete="off"></label><button class="chk" id="piSS" data-act="cgPageOpen" aria-pressed="${it.ss ? 'true' : 'false'}"><span class="tb"></span><span>${guided() ? 'Pair with the next exercise' : 'Superset with the next exercise'}</span></button>${guided() ? `<div class="grid3"><label class="f">Set type<select class="inp" id="piSt">${ST_PICK.map(t => `<option value="${t.k}" ${cleanSt(it.st) === t.k ? 'selected' : ''}>${esc(t.short || t.n)}</option>`).join('')}</select></label><label class="f">Minutes, for an AMRAP or EMOM<input class="inp" id="piMin" inputmode="numeric" maxlength="2" value="${isTimed(it) ? cleanMin(it.min) : ''}" placeholder="10"></label><label class="f">Reps in reserve<input class="inp" id="piRir" maxlength="5" value="${esc(it.rir || '')}" placeholder="1-2" autocomplete="off"></label></div>` : ''}` : ''}<p class="tiny muted">Reps can be a number, a range like 8-12, a hold like 30s, or a distance like 400 m.</p></div>
+    <label class="f">Note, optional<input class="inp" id="piN" value="${esc(it.note || '')}" autocomplete="off"></label>${isCoach() && coachingOn() ? `<label class="f">Your video of this exercise, optional<input class="inp" id="piU" value="${esc(it.url || '')}" maxlength="300" placeholder="A link to your own demo" autocomplete="off" autocapitalize="none"></label><div class="grid2"><label class="f">Tempo, optional<input class="inp" id="piTp" maxlength="16" value="${esc(it.tempo || '')}" placeholder="3-1-1" autocomplete="off"></label><label class="f">Effort, optional<input class="inp" id="piE" maxlength="24" value="${esc(it.effort || '')}" placeholder="RPE 8, or 2 in reserve" autocomplete="off"></label></div><label class="f">Load as a share of their best, in %, optional<input class="inp" id="piPc" inputmode="numeric" maxlength="3" value="${it.pct || ''}" placeholder="75" autocomplete="off"></label><label class="f">They can swap it for, optional<input class="inp" id="piA" maxlength="120" value="${esc((it.alt || []).join(', '))}" placeholder="Goblet squat, leg press" autocomplete="off"></label><button class="chk" id="piSS" data-act="cgPageOpen" aria-pressed="${it.ss ? 'true' : 'false'}"><span class="tb"></span><span>${guided() ? 'Pair with the next exercise' : 'Superset with the next exercise'}</span></button>${guided() ? `<div class="grid3"><label class="f">Set type<select class="inp" id="piSt">${ST_PICK.map(t => `<option value="${t.k}" ${cleanSt(it.st) === t.k ? 'selected' : ''}>${esc(t.short || t.n)}</option>`).join('')}</select></label><label class="f">Minutes, for an AMRAP, EMOM or For time<input class="inp" id="piMin" inputmode="numeric" maxlength="2" value="${isTimed(it) ? cleanMin(it.min) : ''}" placeholder="10"></label><label class="f">Reps in reserve<input class="inp" id="piRir" maxlength="5" value="${esc(it.rir || '')}" placeholder="1-2" autocomplete="off"></label></div>` : ''}` : ''}<p class="tiny muted">Reps can be a number, a range like 8-12, a hold like 30s, a distance like 400 m, or calories on a machine like 15 cal.</p></div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="piDel" aria-label="Remove exercise">${ic('trash')}</button><button class="btn" data-act="piOk">Done</button></div>`);
   A.piOk = () => {
     it.sets = clamp(r0(num($('#piS').value, 3)), 1, 12);
@@ -477,7 +473,11 @@ I.pk = () => {
 };
 A.pkPick = ({ id }) => {
   const cb = PK.cb;
-  if (!PK.keep) closeSheet();
+  if (!PK.keep) {
+    closeSheet();
+    // chosen from an exercise's own page, or from a copy made there: the page and the list under it close too
+    for (let k = 0; k < 3 && guided() && XB.pick; k++) closeSheet();
+  }
   if (guided()) xbTouch(id);
   cb(id);
 };

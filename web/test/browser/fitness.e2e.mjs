@@ -149,7 +149,13 @@ try {
       for (const id of ['incline', 'cablerow', 'latraise', 'latpull', 'bike', 'kbswing'])
         await act(pg, 'lbAddX', { id });
       await pg.waitForFunction(() => document.querySelectorAll('.pb-row:not(.lb-rh)').length === 6);
+      // tempo and reps in reserve are columns a programme switches on
+      assert.match(await text(pg, '.pb-row.lb-rh'), /Exercise Set type Sets Reps Rest, s/);
+      assert.equal(await pg.locator(`${row(0)} >> [data-f="tempo"]`).count(), 0);
+      await pg.click('#pbShows [data-f="tempo"]');
+      await pg.click('#pbShows [data-f="rir"]');
       assert.match(await text(pg, '.pb-row.lb-rh'), /Exercise Set type Sets Reps Tempo RIR Rest, s/);
+      assert.match(await text(pg, '#pbShows'), /Your client sees both in their workout/);
       assert.deepEqual(await pg.$$eval('.pb-row:not(.lb-rh) .pb-l', els => els.map(e => e.textContent)), [
         'A',
         'B',
@@ -167,12 +173,19 @@ try {
       await pg.fill(`${row(0)} >> [data-f="rir"]`, '1–2');
       await pg.fill(`${row(0)} >> [data-f="tempo"]`, '2-0-1-0');
       await pg.fill(`${row(0)} >> [data-f="rest"]`, '120');
+      // the cue and the swaps are a second line, asked for from the row's menu
+      assert.equal(await pg.locator(`${row(0)} >> .pb-sub`).count(), 0);
+      await pg.click(`${row(0)} >> .pb-more`);
+      await pg.click('.menu [data-act="pbRowSub"]');
       await pg.fill(`${row(0)} >> [data-f="note"]`, 'Elbows at 45 degrees, pause at the bottom.');
       await pg.fill(`${row(0)} >> [data-f="alt"]`, 'Dumbbell bench press, Push-up');
       await pg.click(`${row(1)} >> .lb-pair`);
       await pg.selectOption(`${row(4)} >> select.pb-st`, 'emom');
+      // against a clock a row is a block of one, and the next row joins it
+      assert.match(await text(pg, '.pb-g.pb-gt .pb-gh'), /EMOM D 1 exercise, 10 min on one clock/);
       await pg.click(`${row(4)} >> .lb-pair`);
-      await pg.fill(`${row(4)} >> [data-f="min"]`, '12');
+      await pg.fill('.pb-g.pb-gt [data-on="pbGrpMin"]', '12');
+      assert.match(await text(pg, '.pb-g.pb-gt .pb-gh'), /EMOM D 2 exercises, 12 min on one clock/);
       assert.deepEqual(await pg.$$eval('.pb-row:not(.lb-rh) .pb-l', els => els.map(e => e.textContent)), [
         'A',
         'B1',
@@ -184,7 +197,11 @@ try {
       const types = await pg.$$eval('.pb-row:not(.lb-rh) select.pb-st', els =>
         els.map(e => e.options[e.selectedIndex].textContent),
       );
-      assert.deepEqual(types, ['Drop set', 'Superset', 'Superset', 'Straight', 'EMOM', 'EMOM 12 min']);
+      assert.deepEqual(
+        types,
+        ['Drop set', 'Superset', 'Superset', 'Straight'],
+        'a block on a clock says its type once',
+      );
       assert.equal(await pg.locator(`${row(5)} >> [data-f="sets"]`).count(), 0, 'nothing to count against the clock');
       assert.equal(await pg.locator(`${row(5)} >> [data-f="rest"]`).count(), 0);
       await shot(pg, `${w}-${scheme}-builder`);
@@ -315,8 +332,19 @@ try {
       async () => {
         await pg.selectOption('.pb-gh select', 'amrap');
         assert.match(await text(pg, '.pb-gh'), /AMRAP C 2 exercises, 10 min on one clock/);
-        await pg.fill(`${row(2)} >> [data-f="min"]`, '15');
+        await pg.fill('.pb-gh [data-on="pbGrpMin"]', '15');
         assert.match(await text(pg, '.pb-gh'), /15 min on one clock/);
+        assert.equal(await pg.locator(`${row(2)} >> [data-f="sets"]`).count(), 0, 'reps only, against a clock');
+        // for time: rounds to get through, and a cap
+        await pg.selectOption('.pb-gh select', 'fortime');
+        await pg.fill('.pb-gh [data-on="pbGrpRounds"]', '3');
+        assert.match(await text(pg, '.pb-gh'), /For time C 2 exercises, 3 rounds for time, 15 min cap/);
+        await pg.fill(`${row(2)} >> [data-f="reps"]`, '15 cal');
+        await pg.click('.pb-gh [data-act="pbUngroup"]');
+        assert.equal(await pg.locator('.pb-gh').count(), 0, 'ungrouped, each row has sets of its own again');
+        assert.equal(await pg.inputValue(`${row(2)} >> [data-f="sets"]`), '3');
+        await pg.click('.toast [data-act="pbUndo"]');
+        assert.match(await text(pg, '.pb-gh'), /For time C 2 exercises, 3 rounds for time, 15 min cap/);
         await pg.click('.pb-gh [data-act="pbUngroup"]');
         assert.equal(await pg.locator('.pb-gh').count(), 0);
         await pg.click('[data-act="pbFin"]');
@@ -329,11 +357,36 @@ try {
           'numbered in the order they were ticked',
         );
         await pg.fill('#pbFinN', '20');
+        assert.match(await text(pg, '.pb-fx[data-id="skierg"]'), /250 m/);
+        await pg.click('[data-act="pbFinUnit"][data-u="cal"]');
+        assert.match(await text(pg, '.pb-fx[data-id="skierg"]'), /15 cal/, 'a machine counted in calories');
+        await pg.click('[data-act="pbFinKind"][data-k="fortime"]');
+        assert.equal(await pg.locator('#pbFinR').count(), 1, 'for time has rounds as well as a cap');
+        await pg.click('[data-act="pbFinKind"][data-k="amrap"]');
         await shot(pg, `${w}-${scheme}-finisher`);
         await pg.click('[data-act="pbFinOk"]');
         await pg.waitForSelector('#pbFin', { state: 'detached' });
         assert.equal(await pg.locator('.pb-row:not(.lb-rh)').count(), 8);
         assert.match(await text(pg, '.pb-gh'), /AMRAP [A-Z] 3 exercises, 20 min on one clock/);
+        assert.equal(await pg.inputValue(`${row(5)} >> [data-f="reps"]`), '15 cal');
+        // the block's own menu: a copy of it, and the copy removed
+        await pg.click('.pb-gh [data-act="pbGrpMenu"]');
+        assert.match(await text(pg, '.menu'), /Move the block up Duplicate the block Ungroup Remove the block/);
+        await pg.click('.menu [data-act="pbGrpCopy"]');
+        assert.equal(await pg.locator('.pb-g').count(), 2);
+        assert.equal(await pg.locator('.pb-row:not(.lb-rh)').count(), 11);
+        await pg.click('.pb-g >> nth=1 >> [data-act="pbGrpMenu"]');
+        await pg.click('.menu [data-act="pbGrpDel"]');
+        assert.equal(await pg.locator('.pb-row:not(.lb-rh)').count(), 8);
+        // one more exercise, straight into the block
+        await pg.click('.pb-g [data-act="pbGrpAdd"]');
+        await pg.waitForSelector('#xbBody');
+        await pg.click('#xbBody .xb-r >> nth=0');
+        await pg.waitForSelector('#xbBody', { state: 'detached' });
+        assert.match(await text(pg, '.pb-gh'), /AMRAP [A-Z] 4 exercises/);
+        await pg.click(`${row(8)} >> .pb-more`);
+        await pg.click('.menu [data-act="lbRm"]');
+        assert.match(await text(pg, '.pb-gh'), /AMRAP [A-Z] 3 exercises/);
         assert.deepEqual(
           (await letters(pg)).slice(-3).map(x => x.slice(-1)),
           ['1', '2', '3'],
@@ -375,8 +428,10 @@ try {
     for (const id of ['incline', 'cablerow', 'latraise', 'bike', 'kbswing']) await act(pg, 'lbAddX', { id });
     await pg.waitForFunction(() => document.querySelectorAll('.pb-row:not(.lb-rh)').length === 5);
     await pg.selectOption(`${row(0)} >> select.pb-st`, 'drop');
+    await pg.click('#pbShows [data-f="rir"]');
     await pg.fill(`${row(0)} >> [data-f="rir"]`, '1-2');
     await pg.fill(`${row(0)} >> [data-f="rest"]`, '120');
+    await act(pg, 'pbRowSub', { i: 0, j: 0 });
     await pg.fill(`${row(0)} >> [data-f="note"]`, 'Elbows at 45 degrees.');
     await pg.fill(`${row(0)} >> [data-f="alt"]`, 'Dumbbell bench press, Unicorn press');
     await pg.click(`${row(1)} >> .lb-pair`);
@@ -442,7 +497,8 @@ try {
       assert.match(one, /My notes: add one for next time/);
       assert.match(one, /SET KG REPS RIR/i);
       const two = await text(pg, '.ft-ex >> nth=1');
-      assert.doesNotMatch(two, /RIR|Drop set|Cue:/, 'only what the coach set shows');
+      assert.doesNotMatch(two, /RIR 1-2|Drop set|Cue:/, 'only what the coach set shows');
+      assert.match(two, /SET KG REPS RIR/i, 'the programme uses reps in reserve, so every lift has the column');
       assert.deepEqual(await pg.$$eval('#wkList .pb-l', els => els.map(e => e.textContent)), [
         'A',
         'B1',

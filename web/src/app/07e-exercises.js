@@ -85,7 +85,11 @@ function xbResHtml(pick) {
     own = xbFind(),
     // a search or a filter that finds nothing in Recent, Favourites or Your own looks in the whole library,
     // and says so, instead of an empty list
-    wider = !own.list.length && XB.tab !== 'all' && XB.tab !== 'hidden' && (q || xbFiltered()) ? xbFind('all') : null,
+    typedInRecent = XB.tab === 'recent' && !!q,
+    wider =
+      typedInRecent || (!own.list.length && XB.tab !== 'all' && XB.tab !== 'hidden' && (q || xbFiltered()))
+        ? xbFind('all')
+        : null,
     { list, fixed } = wider && wider.list.length ? wider : own,
     favs = xbHas('xf'),
     tabName = { recent: 'Recent', fav: 'Favourites', mine: isCoach() ? 'Yours' : 'Your own', prog: 'your programme' }[
@@ -104,7 +108,7 @@ function xbResHtml(pick) {
           ? 'Nothing yet. Exercises you pick or train show here.'
           : 'Nothing matches that.';
   return `${fixed ? `<p class="small" id="xbFixed">Showing results for <b>${esc(fixed)}</b></p>` : ''}
-    ${wider && wider.list.length ? `<p class="small muted" id="xbWider">Nothing in ${esc(tabName || 'this list')} matches, so this is the whole library. <button class="link" data-act="xbTab" data-tab="all">Show All</button></p>` : ''}
+    ${wider && wider.list.length ? `<p class="small muted" id="xbWider">${typedInRecent && own.list.length ? 'A search looks in the whole library, not only in Recent.' : `Nothing in ${esc(tabName || 'this list')} matches, so this is the whole library.`} <button class="link" data-act="xbTab" data-tab="all">Show All</button></p>` : ''}
     ${like.length ? `<div class="grp">Does the same job as ${esc(exn(XB.like))}</div><div class="list" id="xbLike">${like.map(e => xbRow(e, true, favs)).join('')}</div><div class="grp">Everything</div>` : ''}
     ${mineProg.length ? `<div class="grp">In your programme</div><div class="list" id="xbProg">${mineProg.map(e => xbRow(e, false, favs)).join('')}</div><div class="grp">Everything</div>` : ''}
     <div class="between xb-count"><span class="small muted" id="xlN">${list.length} exercise${list.length === 1 ? '' : 's'}</span><button class="btn sm ghost" data-act="cxNew" style="width:auto">${ic('plus')} Add your own</button></div>
@@ -215,25 +219,33 @@ A.xbOpenF = ({ k }) => {
   XB.open = XB.open === k ? '' : k;
   xbDraw();
 };
+/* Recent is a short list of what was picked lately: a filter chosen there is meant for the whole library */
+const xbOutOfRecent = on => {
+  if (on && XB.tab === 'recent') XB.tab = 'all';
+};
 A.xbM = ({ m }) => {
   XB.m = XB.m === m ? '' : m;
+  xbOutOfRecent(XB.m);
   XB.n = 40;
   XB.open = XB.m ? '' : 'm';
   xbDraw();
 };
 A.xbEq = ({ eq }) => {
   XB.eq = eq;
+  xbOutOfRecent(eq);
   XB.open = '';
   XB.n = 40;
   xbDraw();
 };
 A.xbLv = ({ lv }) => {
   XB.lv = +lv;
+  xbOutOfRecent(+lv);
   XB.open = '';
   xbDraw();
 };
 A.xbMv = ({ mv }) => {
   XB.mv = mv;
+  xbOutOfRecent(mv);
   XB.open = '';
   xbDraw();
 };
@@ -400,6 +412,7 @@ function xpHtml(id) {
   ].join('');
   return `<div class="xp" data-xp="${esc(id)}">
     <div class="between xp-h"><div><h3 class="xp-n">${esc(e.n)}</h3><div class="row xp-pills">${e.mine ? '<span class="src m">Yours</span>' : ''}${e.m || GROUPS[e.g] ? `<span class="pill">${MUSCLES[e.m] || GROUPS[e.g]}</span>` : ''}${EQUIP[e.eq] ? `<span class="pill">${EQUIP[e.eq]}</span>` : ''}${LEVELS[e.lv] ? `<span class="pill">${LEVELS[e.lv]}</span>` : ''}</div></div>${e.unknown ? '' : `<button class="icon-btn fav" data-act="xpFav" data-id="${esc(id)}" aria-pressed="${fav}" aria-label="Favourite">${ic('star', fav ? 'fill' : '')}</button>`}</div>
+    ${XB.pick && PK && PK.cb && !e.unknown ? `<button class="btn ember xp-pick" data-act="pkPick" data-id="${esc(id)}">${ic('plus')} Choose this exercise</button>` : ''}
     ${demo ? `<div class="row xp-demo">${demo}</div>` : ''}
     ${cue ? `<div class="card xp-cue"><small class="muted">${isCoach() ? 'Your cue, which your clients see' : 'From your coach'}</small><p>${esc(cue)}</p></div>` : ''}
     ${e.m ? `<div class="xp-top"><div class="xp-map">${muscleMap(e.m, e.m2)}</div><div class="xp-facts">${facts}</div></div>` : ''}
