@@ -288,9 +288,15 @@ const step = async (name, run) => {
     results.push(["FAIL", name + "\n      " + String(e && e.message).split("\n").slice(0, 5).join(" | ") + (at ? " |" + at : "")]);
   }
 };
+/* on a phone the coach's bar is Command, Clients, Add, Messages, More: Payments is a tile at the foot of More */
+const toMore = async (pg) => {
+  if (!(await pg.locator('nav.tabs [data-tab="more"]').count())) return pg.click('nav.tabs [data-tab="clients"]');
+  await pg.click('nav.tabs [data-tab="more"]');
+  await pg.waitForSelector("#dhShort");
+};
 const openPayments = async (pg) => {
   await closeSheets(pg);
-  await pg.click('nav.tabs [data-tab="clients"]');
+  await toMore(pg);
   await pg.click('button.act[data-act="payHome"]');
   await pg.waitForFunction(() => document.querySelector("#payBody") && !document.querySelector("#payBody .busy"));
 };
@@ -338,7 +344,7 @@ try {
     await a.waitForSelector('[data-act="coachSetupLater"]');
     await a.click('[data-act="coachSetupLater"]');
     await a.waitForFunction(() => !document.querySelector(".sheet"));
-    await a.click('nav.tabs [data-tab="clients"]');
+    await toMore(a);
     await a.waitForSelector('button.act[data-act="payHome"]', { timeout: 30000 }); // shown once the server says payments are on
     assert.match(await text(a, 'button.act[data-act="payHome"]'), /Payments \| Get paid by card/);
     await shot(a, "pay-library", true);
@@ -737,6 +743,8 @@ try {
     await closeSheets(a);
     await a.reload();
     await a.waitForSelector("#chipYou", { timeout: 20000 });
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 }); // the app has opened where it opens, before going anywhere
+    await a.waitForTimeout(1500);
     await openPayments(a);
     await a.waitForFunction(() => /5 of 5 clients/.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
     // moving up is at once, through Ember, so the limit follows
