@@ -126,13 +126,15 @@ A.cmtGo = async () => {
 
 /* ---------- saved replies ---------- */
 /* where a saved reply or a draft goes: whichever box for writing is open */
-const writeBox = () => $('#ckrPart') || $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
+const writeBox = () =>
+  (ckrOn() && CKR.box && $('#ckrBody #' + CKR.box)) || $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
 function snipFill(text) {
   const c = getClient((CH && CH.cid) || (CKO && CKO.c) || CC),
     box = writeBox();
   if (!box) return;
   const t = text.replace(/\{name\}/gi, c ? c.name.split(' ')[0] : '');
   box.value = box.value.trim() ? box.value.replace(/\s*$/, '\n\n') + t : t;
+  box.dispatchEvent(new Event('input', { bubbles: true })); // the review keeps what is in its boxes as it changes
   box.focus();
 }
 A.snips = () => {
@@ -345,7 +347,8 @@ const cutWords = (t, n) => {
 };
 /* id: the check-in, whose video from the coach plays at the top (08vx-media.js); th: the conversation it is in,
    for the coach looking at a client's (the person's own otherwise) */
-function fbCard(text, answers, id, th) {
+/* noChg: leave out the list of what the coach changed (the Feedback page gives it a card of its own) */
+function fbCard(text, answers, id, th, noChg) {
   const m = REC_LINE.exec(String(text || '')),
     words = m ? text.slice(0, m.index) : text,
     sp = ckSplitReply(words),
@@ -360,8 +363,13 @@ function fbCard(text, answers, id, th) {
                 .join('')}<p class="small" style="white-space:pre-wrap">${fbHtml(sp.parts[g.id])}</p></div>`,
           )
           .join('')}`
-      : `<p class="small" style="white-space:pre-wrap">${fbHtml(words)}</p>`;
-  return `${id ? vfFor(id, th) : ''}${body}${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
+      : `<p class="small" style="white-space:pre-wrap">${fbHtml(sp.changes.length ? ckJoinReply(sp.overall, sp.parts) : words)}</p>`,
+    // what the coach changed with the reply, a line each (the Feedback page gives them a card of their own)
+    chg =
+      sp.changes.length && !noChg
+        ? `<div class="fb-part"><b class="tiny muted">${CK_CHANGES}</b>${sp.changes.map(l => `<p class="small">${esc(l)}</p>`).join('')}</div>`
+        : '';
+  return `${id ? vfFor(id, th) : ''}${body}${chg}${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
 }
 
 /* ---------- review ---------- */
@@ -498,13 +506,10 @@ function rvWeekBox(c, k) {
 }
 /* photos and weekly figures can arrive a moment after a review opens: the week is drawn again when they do */
 function rvRedraw(cid) {
-  if ($('#ckrBody')) {
-    // the page by area: worked out again, keeping what the coach has written
-    const c = CKO && CKO.c === cid ? getClient(cid) : null,
-      k = c && ckList(c).find(x => x.id === CKO.id);
-    if (k) CKR.steps = ckrAreas(c, k, ckList(c));
-    if (typeof CKR.at === 'number' && !CKR.steps[CKR.at]) CKR.at = CKR.steps.length ? 0 : CKR_REPLY;
-    return ckrDraw();
+  if (ckrOn() && $('#ckrBody')) {
+    // the review in the client's page: drawn again, keeping what the coach has written and where they were typing
+    if (CC === cid && $('#ccBody')) ckrKeepFocus(renderClient);
+    return;
   }
   const box = $('#rvW'),
     c = CKO && CKO.c === cid ? getClient(cid) : null,
@@ -558,8 +563,13 @@ A.rvTargets = (_, el) => {
 async function rvTo(k) {
   const c = ckClient(k.link_id);
   if (!c) return;
-  closeSheet();
-  if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
+  if (ckrOn()) {
+    // with an account the review is the client's own page: the next client opens in the page already open
+    if (CC !== c.id || !$('#ccBody')) $('#ccBody') ? swGo(c.id) : A.coClient({ id: c.id });
+  } else {
+    closeSheet();
+    if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
+  }
   await cgCkLoad(c);
   rvOpen(k.id);
 }
@@ -569,9 +579,9 @@ A.rvGo = ({ n }) => {
   if (k) rvTo(k);
 };
 /* after a reply: the next one waiting, if this one was part of the queue */
-function rvAfter(id) {
-  const at = RVW.q.findIndex(x => x.id === id),
-    next = at >= 0 ? RVW.q[at + 1] : null;
+function rvAfter(id, q = RVW.q) {
+  const at = q.findIndex(x => x.id === id),
+    next = at >= 0 ? q[at + 1] : null;
   if (next) rvTo(next);
 }
 document.addEventListener('keydown', e => {

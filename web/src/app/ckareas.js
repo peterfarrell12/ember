@@ -34,7 +34,10 @@ export const CK_ORDER = ['food', 'train', 'body', 'sleep', 'mood', 'words'];
 const SHOWN = CK_ORDER.map(
   id => /** @type {{ id: string, name: string, w: RegExp }} */ (CK_AREAS.find(a => a.id === id)),
 );
-const NAMES = new Map(CK_AREAS.map(a => [a.name, a.id]));
+/** The heading the changes a coach made with a reply sit under: lines made by rules from what was changed. */
+export const CK_CHANGES = 'Changes for this week';
+const NAMES = new Map(CK_AREAS.map(a => /** @type {[string, string]} */ ([a.name, a.id])));
+NAMES.set(CK_CHANGES, '_chg');
 const BY_ID = new Map(CK_AREAS.map(a => [a.id, a]));
 
 /** Which area a question belongs to, from its words; anything else is their own words. */
@@ -64,10 +67,12 @@ export function ckByArea(answers) {
  * One reply from its parts: what is said overall first, then a part for each area that has words, in the order a
  * coach reads them, each under its area's name on a line of its own ("Food:"). Read as plain text it is still a letter, so an
  * older app shows it whole.
+ * The changes the coach made with the reply (to calories, protein or steps) come last, a line each, under "Changes
+ * for this week".
  * @param {string} overall
  * @param {Record<string, string>} parts by area id
  */
-export function ckJoinReply(overall, parts) {
+export function ckJoinReply(overall, parts, /** @type {string[]} */ changes = []) {
   const out = [];
   const o = String(overall || '').trim();
   if (o) out.push(o);
@@ -75,6 +80,8 @@ export function ckJoinReply(overall, parts) {
     const t = String((parts || {})[a.id] || '').trim();
     if (t) out.push(a.name + ':\n' + t);
   }
+  const ch = (changes || []).map(c => String(c || '').trim()).filter(Boolean);
+  if (ch.length) out.push(CK_CHANGES + ':\n' + ch.join('\n'));
   return out.join('\n\n');
 }
 
@@ -82,7 +89,7 @@ export function ckJoinReply(overall, parts) {
  * A reply taken apart again: what was said overall, and the part for each area. A reply written before parts
  * existed is all overall.
  * @param {string} text
- * @returns {{ overall: string, parts: Record<string, string> }}
+ * @returns {{ overall: string, parts: Record<string, string>, changes: string[] }}
  */
 export function ckSplitReply(text) {
   /** @type {Record<string, string>} */
@@ -103,7 +110,8 @@ export function ckSplitReply(text) {
   for (const [id, ls] of Object.entries(lines)) {
     if (id === 'overall') continue;
     const t = ls.join('\n').trim();
-    if (t) parts[id] = t;
+    if (t && id !== '_chg') parts[id] = t;
   }
-  return { overall: lines.overall.join('\n').trim(), parts };
+  const changes = (lines._chg || []).map(l => l.trim()).filter(Boolean);
+  return { overall: lines.overall.join('\n').trim(), parts, changes };
 }

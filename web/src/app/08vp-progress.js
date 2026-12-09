@@ -661,14 +661,8 @@ A.pgBody = () => {
     true,
   );
 };
-A.pgBodySave = async () => {
-  const kg = r1(num($('#pgKg').value)),
-    fat = r1(num($('#pgFat').value)),
-    vals = Object.fromEntries(PG_SITES.map(m => [m, r1(num($('#pgM' + m).value))]));
-  if (kg && (kg < 25 || kg > 400)) return toast('Enter a weight in kilograms.');
-  if (fat && (fat < 2 || fat > 70)) return toast('Body fat is a percentage between 2 and 70.');
-  if (fat) vals[PG_FAT] = fat;
-  if (!kg && !Object.values(vals).some(x => x > 0)) return toast('Enter at least one figure.');
+/* today's weight and measurements into the person's own record (the body sheet, and the weekly check-in's last step) */
+function bodyPut(kg, vals) {
   measAdd(vals);
   if (kg) {
     const had = P.wts.some(w => w.d === today());
@@ -680,6 +674,16 @@ A.pgBodySave = async () => {
     P.kg = kg;
     if (!had) P.st.weigh++;
   }
+}
+A.pgBodySave = async () => {
+  const kg = r1(num($('#pgKg').value)),
+    fat = r1(num($('#pgFat').value)),
+    vals = Object.fromEntries(PG_SITES.map(m => [m, r1(num($('#pgM' + m).value))]));
+  if (kg && (kg < 25 || kg > 400)) return toast('Enter a weight in kilograms.');
+  if (fat && (fat < 2 || fat > 70)) return toast('Body fat is a percentage between 2 and 70.');
+  if (fat) vals[PG_FAT] = fat;
+  if (!kg && !Object.values(vals).some(x => x > 0)) return toast('Enter at least one figure.');
+  bodyPut(kg, vals);
   saveProfile();
   lastPub = 0;
   publishStatus();

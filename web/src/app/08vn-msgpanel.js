@@ -19,7 +19,8 @@ const cpOpen = () => {
 };
 /* the Calendar section needs the full width: there the panel folds to its bar, and comes back on the next section
    (QA P1-6). Nothing is kept: the coach's own choice still stands everywhere else. */
-const cpWide = () => CT === 'cal';
+// the Calendar and the one-screen check-in review (08vw-review.js) take the page's whole width
+const cpWide = () => CT === 'cal' || (CT === 'over' && ckrOn());
 /* the panel is there: on a computer, on a client's page, for anyone but yourself */
 const cpHere = () => {
   const box = $('#ccPn'),

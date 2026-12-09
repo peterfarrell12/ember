@@ -481,6 +481,7 @@ function coBox() {
     parts = [
       // the coach's first words to a new client lead the box until they are answered or put aside
       fromCoachCard(),
+      planUpdRow(),
       head || (!navNew() && S.date === today() && myUnread() ? msgStrip() : ''),
       cgOfferCard(),
       cgAskCards(),

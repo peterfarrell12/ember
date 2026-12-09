@@ -119,7 +119,14 @@ function meSetSecs() {
         i: 'users',
         g: 'People',
         line: hasCoach() ? esc(CG.coach.coach_name) : 'Join a coach with a code',
-        find: ['What your coach sees', 'Join a coach', 'Payments', 'Premium', 'Messages with your coach'],
+        find: [
+          'What your coach sees',
+          'Join a coach',
+          'Payments',
+          'Premium',
+          'Messages with your coach',
+          'Ask me before my targets change',
+        ],
         body: meSetCoach,
       },
     {
@@ -302,6 +309,15 @@ function meSetCoach() {
     cgYouRow(row),
     hasCoach() && stLink('chat', 'Messages with your coach', un ? un + ' unread' : 'Ask about your plan'),
     hasCoach() && stLink('coachSpace', 'Your coach space', 'What your coach has set for you'),
+    hasCoach() &&
+      stRowHtml(
+        'Ask me before my targets change',
+        P.tgAsk
+          ? 'A change to calories or protein waits on Today until you accept it'
+          : 'Off: a change your coach makes to calories, protein or steps applies straight away and you are told',
+        stSwitch('tgAskFlip', !!P.tgAsk, 'Ask me before my targets change'),
+        'stTgAsk',
+      ),
     payYouRow(row),
   ]);
 }

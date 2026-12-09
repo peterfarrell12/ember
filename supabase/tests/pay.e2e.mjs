@@ -306,7 +306,9 @@ const openClient = async (pg) => {
   await pg.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
   await pg.click('[data-act="coClient"][data-id^="u:"]');
   await pg.waitForSelector("#ccBody");
-  await pg.click('[data-act="ccTab"][data-t="bill"]');
+  // Billing is a section of the Notes tab
+  await pg.click('[data-act="ccTab"][data-t="notes"]');
+  await pg.click('[data-act="ccSub"][data-t="bill"]');
   await pg.waitForSelector("#payClient");
 };
 const openCoachSpace = async (pg) => {
@@ -585,7 +587,9 @@ try {
     const box = await a.locator(".scrim.pg .sheet").boundingBox();
     assert.ok(box.x >= 230 && box.width > 900, "beside the side bar, filling the rest");
     // something done from that page opens in the middle, over it
-    await a.click('[data-act="ccTab"][data-t="bill"]');
+    // Billing is a section of the Notes tab
+  await a.click('[data-act="ccTab"][data-t="notes"]');
+  await a.click('[data-act="ccSub"][data-t="bill"]');
     await a.click('#payClient [data-act="payAsk"]');
     await a.waitForSelector("#payPick");
     const dlg = await a.locator(".scrim:not(.pg) .sheet").boundingBox();

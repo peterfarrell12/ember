@@ -1,4 +1,3 @@
-/* ================= a check-in reviewed one area at a time, and the Check-ins page as a queue =================
    Peter's walkthrough of 7 December 2026 ("a lot going on", "target certain areas") and Plan 5 of "Coach
    walkthrough, 7 Dec: the plans". With an account only: the device-only tests keep the older sheet (rvOpen) and
    page (coInboxDesk).
@@ -442,6 +441,12 @@ document.addEventListener('keydown', e => {
     A.ckrGo({ n: /** @type {number} */ (CKR.at) < CKR.steps.length - 1 ? +CKR.at + 1 : CKR_REPLY });
   }
 });
+=======
+/* ================= the Check-ins page as a queue =================
+   Peter's walkthrough of 7 December 2026 and Plan 5 of "Coach walkthrough, 7 Dec: the plans". With an account
+   only: the device-only tests keep the older page (coInboxDesk). To answer, Late, Due this week and Answered,
+   filtered by form and by the coach's tags. A check-in opens on its client's page, in the Check-in tab
+   (08vw-review.js), which took the place of the page by area on 8 December 2026. */
 
 /* ---------- the Check-ins page: a queue ---------- */
 const CKQ = { f: 'wait', form: '', tag: '' };

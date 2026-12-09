@@ -324,6 +324,7 @@ function renderClient() {
     day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
   cpMount(); // the conversation beside the page, on a computer (08vn-msgpanel.js)
   cvPack(b); // half-width cards packed by height, on a computer (08vq-clientplus.js)
+  rvwDock(hub ? c : null); // the check-in folded to a bar at the foot of the page (08vw-review.js)
   // once the page has its width: the open section stays in sight when the strip of sections is wider than its room
   const strip = b.querySelector('.ctabs');
   if (strip) tabsInView(strip);

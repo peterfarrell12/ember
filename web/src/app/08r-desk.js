@@ -1152,6 +1152,7 @@ document.addEventListener(
     }
     if (k.toLowerCase() === 'g' && !sheets.some(s => !s.classList.contains('pg'))) return void (ckG = Date.now());
     if (open && sheets.length === 1 && (k === 'j' || k === 'k')) {
+      if (ckrKeysOn()) return; // a check-in is open in the panel: J and K move between check-ins (08vw-review.js)
       const ids = cdRows().map(x => x.c.id),
         at = ids.indexOf(CC),
         next = ids[at + (k === 'j' ? 1 : -1)];

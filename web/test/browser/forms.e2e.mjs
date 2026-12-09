@@ -227,9 +227,11 @@ try {
       if (desk) assert.match(await pg.innerText('#fmAnsT thead'), /Client\s+Week of\s+How did the week go/);
       await shot(pg, 'forms-answers-' + tag);
       await pg.click('#fmAnsT [data-act="fmAnsOpen"] >> nth=0');
+      // the check-in opens on that client's own page; closing it comes back to Clients
       await pg.waitForSelector('#ckrBody');
-      await pg.keyboard.press('Escape');
-      await back(pg);
+      await pg.click('.sheet-h [data-act="close"]');
+      await pg.click('#__forms');
+      await pg.waitForSelector('#fmStart');
     });
 
     await step(tag + ': Ember AI changes a form, marking only what is new', async () => {
@@ -326,6 +328,7 @@ try {
         document.body.insertAdjacentHTML('beforeend', '<button id="__s0" data-act="coClient" data-id="s0">s0</button>'),
       );
       await pg.click('#__s0');
+      await pg.click('[data-act="ccTab"][data-t="road"]'); // what is set for them, and what they said at the start
       await pg.waitForSelector('#fcCard');
       const t = await pg.innerText('#fcCard');
       assert.match(t, /From their consultation[\s\S]*Sample/);
