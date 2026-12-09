@@ -319,6 +319,13 @@ try {
       await a.click('[data-act="cgInvite"]');
       await a.fill("#ciMe", "Coach Ann");
       await a.fill("#ciFirst", "Bee");
+      // Your automations opens over the form, and putting it away finds the form as it was (Cillian's call, 9 Dec)
+      await a.click('#ciNext [data-act="ciRules"]');
+      await a.waitForSelector("#rulesBody");
+      await a.click('.scrim:last-child .sheet-h [data-act="close"]');
+      await a.waitForSelector("#ciFirst");
+      assert.equal(await a.inputValue("#ciFirst"), "Bee");
+      assert.equal(await a.inputValue("#ciMe"), "Coach Ann");
       await a.click("#ciGo");
       await a.waitForSelector("#ciOut .sq-code");
       code = (await a.innerText("#ciOut .sq-code")).trim();

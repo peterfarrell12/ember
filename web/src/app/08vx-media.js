@@ -724,5 +724,5 @@ function vfFor(ckId, th) {
 /* the button in a client's header: a video to them at any time */
 function vfRecBtn(c) {
   if (!c || !mdRecOk() || !(c.kind === 'sample' || mdLink(true, c))) return '';
-  return `<button class="btn sm ghost" data-act="mdRec" data-k="video" data-cid="${esc(c.id)}">${ic('video')} Record a video</button>`;
+  return `<button class="btn sm ghost" data-act="mdRec" data-k="video" data-cid="${esc(c.id)}" title="Record a video">${ic('video')} <span class="ch-rl">Record a video</span></button>`;
 }

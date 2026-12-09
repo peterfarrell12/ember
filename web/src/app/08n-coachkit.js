@@ -853,6 +853,7 @@ A.suppTick = async ({ id }) => {
   commitDay(d, { quiet: true });
   coachSpaceRedraw();
   suppDraw();
+  render(); // To do today and Nutrition behind the page show the tick too
 };
 A.stepsToday = () => {
   const h = P.hist[today()] || {};

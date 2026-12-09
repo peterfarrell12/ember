@@ -101,24 +101,69 @@ function cmPayDue() {
   if (isNative() || !(PAY.srv && PAY.srv.set_up)) return null;
   return PAY.reqs.filter(r => r.coach_id === Store.uid && (r.status === 'open' || r.status === 'late')).length;
 }
+/* each number opens the Check-ins page at the list it counts: due, answered, or late (overdue and missed) */
+const CM_NUM_TO = { due: 'due', in: 'wait', done: 'done', over: 'late', missed: 'late' };
+A.cmNumGo = ({ k }) => {
+  if (typeof CKQ === 'object' && CM_NUM_TO[k]) CKQ.f = CM_NUM_TO[k];
+  A.tab({ tab: 'inbox' });
+};
 function cmNums(infos, day) {
   const t = ckTally(cmOn(infos, day).map(x => x.stand)),
     pay = cmPayDue(),
     inbox = coachingOn() || ckInbox().length,
-    tile = (n, label, tone = '', act = '', sub = '') =>
-      `<${act ? `button ${act}` : 'div'} class="cm-num ${tone}"><b class="tn">${n}</b><span>${label}</span>${sub ? `<small class="tiny muted">${sub}</small>` : ''}</${act ? 'button' : 'div'}>`,
-    go = inbox ? 'data-act="tab" data-tab="inbox"' : '';
-  return `<div class="cm-nums" id="cmNums" data-tour="dash.nums">${tile(
-    t.due,
-    day === 'all'
-      ? 'check-ins due this week'
-      : day === wdOf(today())
-        ? 'check-ins due today'
-        : 'due on ' + CK_DAYS[day],
-    '',
-    go,
-    t.in ? t.in + ' in, to answer' : '',
-  )}${tile(t.done, 'done', '', go)}${tile(t.over, 'overdue', t.over ? 'warn' : '', go)}${tile(t.missed, 'missed', t.missed ? 'bad' : '', go)}${pay != null ? tile(pay, pay === 1 ? 'payment due' : 'payments due', '', 'data-act="payHome"') : ''}</div>`;
+    of = v => (t.due ? Math.round((v / t.due) * 100) : 0),
+    tile = ({ k, n, label, tone, icon, bar, sub, act }) => {
+      const go = act || (inbox ? `data-act="cmNumGo" data-k="${k}"` : '');
+      return `<${go ? `button ${go}` : 'div'} class="cm-num ${tone}${n ? '' : ' nil'}" data-k="${k}"><span class="cm-nh"><span class="cm-nl">${label}</span><span class="cm-ni">${ic(icon)}</span></span><b class="tn">${n}</b>${
+        bar != null ? `<span class="cm-nb" aria-hidden="true"><i style="width:${bar}%"></i></span>` : ''
+      }<small class="cm-ns">${sub}</small></${go ? 'button' : 'div'}>`;
+    };
+  const dueWord = day === 'all' ? 'Due this week' : day === wdOf(today()) ? 'Due today' : 'Due on ' + CK_DAYS[day];
+  return `<div class="cm-nums" id="cmNums" data-tour="dash.nums">${tile({
+    k: t.in ? 'in' : 'due',
+    n: t.due,
+    label: dueWord,
+    tone: 'due',
+    icon: 'cal',
+    bar: of(t.in + t.done),
+    sub: t.due ? (t.in ? t.in + ' in, to answer' : t.in + t.done + ' of ' + t.due + ' in') : 'No check-ins fall here',
+  })}${tile({
+    k: 'done',
+    n: t.done,
+    label: 'Done',
+    tone: 'good',
+    icon: 'check',
+    bar: of(t.done),
+    sub: t.due ? 'Answered, of ' + t.due : 'Answered',
+  })}${tile({
+    k: 'over',
+    n: t.over,
+    label: 'Overdue',
+    tone: 'warn',
+    icon: 'clock',
+    bar: of(t.over),
+    sub: t.over ? 'Not in yet, past the day' : 'Nobody behind',
+  })}${tile({
+    k: 'missed',
+    n: t.missed,
+    label: 'Missed',
+    tone: 'bad',
+    icon: 'alert',
+    bar: of(t.missed),
+    sub: t.missed ? 'No check-in this round' : 'None missed',
+  })}${
+    pay != null
+      ? tile({
+          k: 'pay',
+          n: pay,
+          label: pay === 1 ? 'Payment due' : 'Payments due',
+          tone: 'pay',
+          icon: 'card',
+          sub: 'Open or late',
+          act: 'data-act="payHome"',
+        })
+      : ''
+  }</div>`;
 }
 
 /* ---------- the board ---------- */
@@ -327,8 +372,12 @@ function cmGroupsCard() {
 function cmNumsPhone(infos, day) {
   const t = ckTally(cmOn(infos, day).map(x => x.stand)),
     inbox = coachingOn() || ckInbox().length,
-    n = (v, l) => `<span class="cm-pn"><b class="tn">${v}</b><small>${l}</small></span>`;
-  return `<${inbox ? 'button data-act="tab" data-tab="inbox"' : 'div'} class="cm-pnums" id="cmNums" data-tour="dash.nums"><span class="cm-pt">${day === 'all' ? "This week's check-ins" : day === wdOf(today()) ? "Today's check-ins" : CK_DAYS[day] + "'s check-ins"}</span><span class="cm-pg">${n(t.due, 'due')}${n(t.done, 'done')}${n(t.over, 'overdue')}${n(t.missed, 'missed')}</span></${inbox ? 'button' : 'div'}>`;
+    pct = t.due ? Math.round(((t.in + t.done) / t.due) * 100) : 0,
+    n = (k, v, l) =>
+      `<${inbox ? `button data-act="cmNumGo" data-k="${k}"` : 'span'} class="cm-pn ${k}${v ? '' : ' nil'}"><b class="tn">${v}</b><small>${l}</small></${inbox ? 'button' : 'span'}>`;
+  return `<div class="cm-pnums" id="cmNums" data-tour="dash.nums"><span class="cm-ph"><span class="cm-pt">${day === 'all' ? "This week's check-ins" : day === wdOf(today()) ? "Today's check-ins" : CK_DAYS[day] + "'s check-ins"}</span>${t.due ? `<span class="cm-pin tn">${t.in + t.done} of ${t.due} in</span>` : ''}</span>${
+    t.due ? `<span class="cm-pb" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''
+  }<span class="cm-pg">${n(t.in ? 'in' : 'due', t.due, 'due')}${n('done', t.done, 'done')}${n('over', t.over, 'overdue')}${n('missed', t.missed, 'missed')}</span></div>`;
 }
 
 /* ---------- the phone: Clients, the list ---------- */
