@@ -381,6 +381,8 @@ async function cgPublish() {
       P.pkgRefl || {},
       pkgMine().map(r => r.id),
     ); // only the reflections the client chose to send
+    const ech = ecCoachCopy(); // Ember challenges, only those the client switched "let my coach see" on for
+    if (ech.length) copy.ech = ech;
     const same = JSON.stringify({ ...copy, v: 0 });
     if (same === CG.sent) return;
     await (await cgApi()).publish(copy);
@@ -897,6 +899,8 @@ A.cgSees = async () => {
       ),
     );
   for (const [label, value] of cySeesRows(copy.cy)) rows.push(line(label, value));
+  for (const x of ecCoachCopy())
+    rows.push(line('Ember challenge', esc(x.n) + ', ' + fmt(x.km) + ' km and ' + x.st + ' stamps'));
   if (l.status === 'active') {
     const hs = ((P.co && P.co.habits && P.co.habits.list) || []).length;
     rows.push(

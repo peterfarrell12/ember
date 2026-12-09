@@ -47,6 +47,7 @@
     "test:progtalk": "vite build --logLevel error && node test/browser/progtalk.e2e.mjs",
     "test:business": "vite build --logLevel error && node test/browser/business.e2e.mjs",
     "test:team": "vite build --logLevel error && node test/browser/team.e2e.mjs",
+    "test:challenges": "vite build --logLevel error && node test/browser/challenges.e2e.mjs",
     "test:libask": "vite build --logLevel error && node test/browser/libask.e2e.mjs",
     "test:notify": "vite build --logLevel error && node test/browser/notify.e2e.mjs",
     "test:widgets": "vite build --logLevel error && node test/browser/widgets.e2e.mjs",

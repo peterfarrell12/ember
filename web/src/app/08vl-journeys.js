@@ -67,8 +67,8 @@ function jrList() {
       grOn() && GR.list === null
         ? '<p class="empty">Loading your journeys.</p>'
         : `<section class="card stack"><h2>Start your first journey</h2><p class="small muted">Pick a route, the dates and which habits count, then who it is for: chosen clients, a tag, everyone or a group chat's members. Each client says yes first and chooses the name others see.</p>${grOn() ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ember" data-act="jrNew">${ic('flag')} New journey</button></div>` : ''}</section>`
-    }${jrFoot}`;
-  return `${head}<div class="jr-list" data-tour="jr.list">${sorted.map(({ j }) => jrCard(j)).join('')}</div>${jrFoot}`;
+    }${echCoachCard()}${jrFoot}`;
+  return `${head}<div class="jr-list" data-tour="jr.list">${sorted.map(({ j }) => jrCard(j)).join('')}</div>${echCoachCard()}${jrFoot}`;
 }
 const jrFoot = `<p class="tiny muted">A journey counts behaviours only: never weight lost or calories under a target. Strava never counts, and a workout only WHOOP recorded does not count as movement. Nobody is ranked.</p>`;
 function jrCard(j) {

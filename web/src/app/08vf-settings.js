@@ -621,6 +621,7 @@ function coSetAcct() {
     tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
+    ecAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Removes your clients’ links to you, your library and your files</small></span>${ic('chev-r')}</button>`,

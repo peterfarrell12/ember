@@ -561,6 +561,8 @@ function chPlan(c, D) {
         hb.length ? '' : 'Add',
       ),
     );
+  // an Ember challenge they chose to tell their coach about (08vm-challenges.js): a row only when there is one
+  if (guided()) out.push(...echPlanRows(c, row));
   // steps, water, movement, sleep and food as to-dos that tick themselves (08wj-targets.js)
   if (guided() && tgCan(c)) {
     const tg = tgSays(c);

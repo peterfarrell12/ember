@@ -298,7 +298,7 @@ function viewOverview() {
   return `${banner}
   <div class="fv-h" id="fvHead"><button class="fv-date" data-act="cal" aria-label="${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}. Open the calendar">${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}${ic('chev-r')}</button><h1>${name ? 'Hi, ' + esc(name) : 'Today'}</h1></div>
   ${cyLine(tk)}
-  ${nextCard(next, true)}${tuStrip()}
+  ${nextCard(next, true)}${tuStrip()}${ecStrip()}
   ${fvTargets(tk, t, z)}${ownTargetsNote()}
   ${fvNutrition(t, z)}
   ${foodTodayCard()}
@@ -482,6 +482,8 @@ function viewHub() {
       );
   }
   // journeys of one's own, with a coach or without, and the tile to start one
+  // Ember's own challenges, open to everyone (08vm-challenges.js), then journeys of one's own
+  tiles.push(...ecTiles(tile));
   tiles.push(...myJrTiles(tile));
   const squads = squadsOn() ? squadsCard() : '';
   return `<div class="nv-h1">Hub</div>

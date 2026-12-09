@@ -378,6 +378,7 @@ function meSetAcct() {
     tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     amCoach() && stLink('modeToggle', 'Open coach view', 'Your clients, check-ins and messages'),
     openInRow(),
+    ecAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Your diary, photos and everything else, for good</small></span>${ic('chev-r')}</button>`,

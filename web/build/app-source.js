@@ -51,6 +51,7 @@ export const MODULES = [
   'addclient.js',
   'packages.js',
   'groups.js',
+  'challenges.js',
   'calplan.js',
   'calview.js',
   'nutriflow.js',
