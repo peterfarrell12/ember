@@ -148,10 +148,15 @@ try {
   await step("the day's numbers: due, done, overdue and missed, and no payments where none are set up", async () => {
     const t = (await pg.locator('#cmNums .cm-num').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
     assert.equal(t.length, 4);
-    assert.match(t[0], /^8 check-ins due this week 4 in, to answer$/);
-    assert.match(t[1], /^\d+ done$/);
-    assert.match(t[2], /^\d+ overdue$/);
-    assert.match(t[3], /^1 missed$/);
+    assert.match(t[0], /^Due this week 8 4 in, to answer$/);
+    assert.match(t[1], /^Done \d+ Answered, of 8$/);
+    assert.match(t[2], /^Overdue \d+ (Nobody behind|Not in yet, past the day)$/);
+    assert.match(t[3], /^Missed 1 No check-in this round$/);
+    // each opens the Check-ins page at the list it counts
+    await pg.click('#cmNums .cm-num[data-k="missed"]');
+    await pg.waitForSelector('.ckq [data-act="ckqTab"][data-k="late"][aria-pressed="true"]');
+    await pg.click('.sb-i[data-tab="home"]');
+    await pg.waitForSelector('#cmNums');
   });
 
   const col = k => pg.locator(`#cmBoard .cm-col[data-tlcol="${k}"]`);
@@ -187,7 +192,7 @@ try {
       );
       await pg.click('#cmDays [data-d="6"]');
       assert.equal(await pg.innerText('#cmBoard h2'), 'Sunday check-ins');
-      assert.match(await pg.innerText('#cmNums .cm-num >> nth=0'), /due on Sunday/);
+      assert.match(await pg.innerText('#cmNums .cm-num >> nth=0'), /Due on Sunday/);
       await pg.click('#cmDays [data-d="all"]');
       // the brief beside it is counted from the board, and carries no Ember AI label
       const brief = await pg.innerText('#cmBriefL');
@@ -381,6 +386,11 @@ try {
   await step('today, the business and recent activity each have one card', async () => {
     assert.match(await pg.innerText('#coAgenda h2'), /^Today$/);
     assert.match(await pg.innerText('#dhBiz'), /Clients\s*8/);
+    // the enquiries stage by stage, as the Business page has them
+    assert.match(
+      await pg.innerText('#dhBiz .dh-bzp'),
+      /0\s*Applied[\s\S]*0\s*Talking[\s\S]*0\s*Invited[\s\S]*0\s*Clients/,
+    );
     assert.ok((await pg.locator('#cdAct .crow').count()) <= 5);
     // the days after today fold away when there are any
     if (await pg.locator('#dhAhead').count()) {

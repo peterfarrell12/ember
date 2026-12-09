@@ -13,6 +13,8 @@ export {
   TALK_MAX_ITEMS,
 } from '../../../supabase/functions/_shared/programme-talk.js';
 
+import { tidyRows, showOf, setType, isClock, cleanMin, cleanRounds, cleanRir, cleanSt } from './progplan.js';
+
 /** How many earlier turns of the conversation go with a request, and how long they may be. */
 export const TALK_TURNS = 6;
 export const TALK_ASK_MAX = 600;
@@ -47,6 +49,10 @@ export function talkDraft(p) {
         rest: it.rest || 0,
         ...(it.note ? { note: it.note } : {}),
         ...(it.ss ? { ss: 1 } : {}),
+        ...(cleanSt(it.st) ? { st: it.st } : {}),
+        ...(isClock(it.st) ? { min: cleanMin(it.min) } : {}),
+        ...(it.rir ? { rir: it.rir } : {}),
+        ...(it.tempo ? { tempo: it.tempo } : {}),
       })),
     })),
   });
@@ -114,6 +120,7 @@ function pairItems(from, to) {
 export function talkMerge(before, reply, find) {
   const was = (before && before.days) || [],
     left = [],
+    uses = { tempo: false, rir: false },
     { pair } = pairDays(
       was,
       reply.days.map(d => ({ n: d.name, items: d.items.map(it => ({ ex: find(it.ex, it.name || '') })) })),
@@ -135,7 +142,7 @@ export function talkMerge(before, reply, find) {
           const keep = { ...(prev || {}) };
           delete keep.note;
           delete keep.ss;
-          return {
+          const row = {
             ...keep,
             ex,
             sets: it.sets,
@@ -144,9 +151,30 @@ export function talkMerge(before, reply, find) {
             ...(it.note ? { note: it.note } : {}),
             ...(it.ss ? { ss: 1 } : {}),
           };
+          // a set type, minutes, reps in reserve and a tempo: what the reply names is set or taken off, what it
+          // does not name stays as the coach had it
+          if ('st' in it) {
+            delete row.st;
+            delete row.min;
+            if (cleanSt(it.st)) {
+              row.st = it.st;
+              if (isClock(it.st)) {
+                row.min = cleanMin(it.min);
+                row.sets = it.st === 'fortime' ? cleanRounds(it.sets) : 1;
+                row.rest = 0;
+              }
+            }
+          }
+          for (const f of /** @type {('rir' | 'tempo')[]} */ (['rir', 'tempo']))
+            if (f in it) {
+              const v = f === 'rir' ? cleanRir(it[f]) : String(it[f] || '').slice(0, 16);
+              v ? (row[f] = v) : delete row[f];
+              if (v) uses[f] = true;
+            }
+          return row;
         })
         .filter(Boolean);
-      if (items.length) delete items[items.length - 1].ss;
+      tidyRows(items);
       return items.length ? { ...(old || {}), n: d.name, focus: d.focus, items } : null;
     })
     .filter(Boolean);
@@ -157,12 +185,30 @@ export function talkMerge(before, reply, find) {
       about: reply.about || before.about || '',
       ...(reply.weeks || before.weeks ? { weeks: reply.weeks } : {}),
       days,
+      // a column Ember AI filled in is switched on, so the coach sees it and the client gets it
+      ...(uses.tempo || uses.rir
+        ? {
+            show: {
+              tempo: showOf(before).tempo || uses.tempo,
+              rir: showOf(before).rir || uses.rir,
+            },
+          }
+        : {}),
     },
     left,
   };
 }
 
-const lineOf = it => `${it.sets} × ${it.reps}${it.rest ? ' · ' + it.rest + 's' : ''}`;
+const lineOf = it => {
+  const t = setType(cleanSt(it.st));
+  return (
+    (isClock(it.st)
+      ? `${t.n} ${cleanMin(it.min)} min${it.st === 'fortime' && it.sets > 1 ? ', ' + it.sets + ' rounds' : ''} · ${it.reps}`
+      : `${it.sets} × ${it.reps}${it.rest ? ' · ' + it.rest + 's' : ''}${t && t.k ? ' · ' + t.n : ''}`) +
+    (it.rir ? ' · RIR ' + it.rir : '') +
+    (it.tempo ? ' · tempo ' + it.tempo : '')
+  );
+};
 
 /**
  * What changed between two versions of a programme, in plain lines, and which exercises of the new one to mark.

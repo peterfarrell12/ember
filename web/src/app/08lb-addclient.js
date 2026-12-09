@@ -13,6 +13,13 @@ A.cgInvite = () => {
   if (!coachingOn()) return toast('Sign in to invite a client.');
   if (!canAddClient(PAY.plan)) return A.payPlanFull();
   const st = CO.starter || {};
+  // coming back from Your automations or What every new client gets: what was typed is still there
+  if (CI && CI.held && !CI.made) {
+    CI.held = false;
+    const box = openSheet(ciHtml(), true);
+    box.parentElement.classList.add('ci-dlg');
+    return ciLoad();
+  }
   CI = {
     first: '',
     last: '',
@@ -66,10 +73,10 @@ function ciHtml() {
       ${
         P.coachName
           ? `<p class="small muted" id="ciFrom">From <b>${esc(P.coachName)}</b>. <button class="link" data-act="cgInviteName">Change</button></p><label class="f hide" id="ciMeF">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName)}" autocomplete="name"></label>`
-          : `<label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="" autocomplete="name"></label>`
+          : `<label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(CI.me || '')}" autocomplete="name"></label>`
       }
-      <div class="two"><label class="f">First name<input class="inp" id="ciFirst" maxlength="30" autocomplete="off" data-on="ciChange"></label><label class="f">Last name<input class="inp" id="ciLast" maxlength="30" autocomplete="off" data-on="ciChange"></label></div>
-      <label class="f">Email<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none" data-on="ciChange"></label>
+      <div class="two"><label class="f">First name<input class="inp" id="ciFirst" maxlength="30" autocomplete="off" data-on="ciChange" value="${esc(CI.first)}"></label><label class="f">Last name<input class="inp" id="ciLast" maxlength="30" autocomplete="off" data-on="ciChange" value="${esc(CI.last)}"></label></div>
+      <label class="f">Email<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none" data-on="ciChange" value="${esc(CI.mail || '')}"></label>
       ${st.ck ? `<label class="f">Check-in day<select class="inp" id="ciWd" data-on="ciChange">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === CI.wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label>` : ''}
       <label class="f">Programme<select class="inp" id="ciProg" data-on="ciChange"><option value="">Decide later</option>${ciProgs()
         .map(([id, n, k]) => `<option value="${esc(id)}" ${id === CI.pid ? 'selected' : ''}>${esc(n)} · ${k}</option>`)
@@ -82,6 +89,7 @@ function ciHtml() {
   </div>
   <div id="ciOut"></div>
   <p class="tiny muted ci-else" data-tour="add.pick">Several at once? <button class="link" data-act="coAddVia" data-to="mvOpen">Bring them over</button> from a spreadsheet or another coaching app. Someone who will not use the app? <button class="link" data-act="coAddVia" data-to="coAdd">Keep a record by hand</button>.</p>
+  ${cgSelfLine()}
   </div>
   <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Add and send the invitation</button></div>`;
 }
@@ -105,7 +113,7 @@ function ciNextHtml() {
   return `<h3 class="ci-h">What happens next, automatically</h3>
     <ol class="ci-steps">${steps.map(s => `<li data-k="${s.k}"><span class="ci-when">${esc(s.when)}</span><span class="ci-t">${esc(s.t)}</span></li>`).join('')}</ol>
     ${auPaused() ? '<p class="tiny muted">Your automations are paused, so none of them is listed.</p>' : ''}
-    <p class="tiny muted">Read from what you have set, so this is what will happen. <button class="link" data-act="ciEveryone">What every new client gets</button> · <button class="link" data-act="coRules">Your automations</button></p>`;
+    <p class="tiny muted">Read from what you have set, so this is what will happen. <button class="link" data-act="ciEveryone">What every new client gets</button> · <button class="link" data-act="ciRules">Your automations</button></p>`;
 }
 function ciKeep() {
   if (!CI) return;
@@ -117,6 +125,7 @@ function ciKeep() {
   CI.pid = v('ciProg') ?? CI.pid;
   if ($('#ciPkg')) CI.pkg = v('ciPkg');
   CI.why = (v('ciWhy') ?? CI.why).slice(0, 120);
+  if ($('#ciMe') && !P.coachName) CI.me = v('ciMe');
 }
 function ciDraw() {
   const b = $('#ciNext');
@@ -133,10 +142,57 @@ A.ciPhotos = (_, el) => {
   $('#ciWhyF').classList.toggle('hide', !CI.photos);
   ciDraw();
 };
+/* the two links under What happens next. Your automations opens over the form and, when it is put away, the
+   form is there as it was, with the list read again (a rule may have changed). What every new client gets is a
+   page of Settings, so the form is put away with what was typed kept, and comes back from the toast or the next
+   Add client (Cillian's call, 9 Dec: the page was lost) */
+A.ciRules = () => {
+  ciKeep();
+  A.coRules();
+  const top = sheets[sheets.length - 1];
+  if (top)
+    top._onClose = () =>
+      setTimeout(() => {
+        if (!CI || CI.made) return;
+        if ($('#ciNext'))
+          return auLoad()
+            .catch(() => {})
+            .then(ciDraw);
+        CI.held = true;
+        A.cgInvite();
+      }, 0);
+};
 A.ciEveryone = () => {
+  ciKeep();
+  if (CI) Object.assign(CI, { held: true, tab: S.tab });
   closeAll();
   A.stOpen({ sec: 'new' });
+  if (CI && (CI.first || CI.last || CI.mail))
+    toast('What you typed for ' + (CI.first || 'them') + ' is kept.', '', { act: 'ciBack', label: 'Back to it' });
 };
+A.ciBack = () => {
+  closeAll();
+  // back to the page the coach was on when they left the form, then the form
+  if (CI && CI.tab && S.tab !== CI.tab) A.tab({ tab: CI.tab });
+  A.cgInvite();
+};
+/* a lead or an application being invited: their name and email go into the form (Business, Leads) */
+function ciPrefill(n, contact) {
+  const parts = String(n || '')
+      .trim()
+      .split(/\s+/),
+    first = parts.shift() || '',
+    last = parts.join(' '),
+    mail = (String(contact || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0] || '';
+  const set = (id, v) => {
+    if ($('#' + id) && v) $('#' + id).value = v;
+  };
+  set('ciFirst', first.slice(0, 30));
+  set('ciLast', last.slice(0, 30));
+  set('ciMail', mail);
+  ciKeep();
+  ciDraw();
+}
 /* what this one person brings with them, for the server, and the coach's own copy of it */
 async function ciStart() {
   const st = CO.starter || {},
@@ -199,6 +255,7 @@ A.cgInviteGo = async () => {
     // with an email, Ember sends the invitation itself once the owner has set up an email sender
     const mailed = mail ? inviteEmailWords(await emailInvite(inviteAccess, inv.id), mail) : '';
     const first = CI.first.trim();
+    CI.made = 1;
     $('#ciOut').innerHTML =
       `<div class="card stack ci-done" style="margin-top:10px"><h3>${esc(first)} is added</h3>${kept ? '' : `<p class="small" id="ciNotKept">The invitation is made, but what you chose for ${esc(first)} could not be saved. Set it from their page once they accept.</p>`}${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${esc(first)}'s code</div><div class="sq-code">${esc(inv.code)}</div>
       <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
@@ -217,7 +274,7 @@ A.cgInviteGo = async () => {
 A.ciAgain = () => {
   for (const id of ['ciFirst', 'ciLast', 'ciMail']) $('#' + id).value = '';
   $('#ciProg').value = '';
-  Object.assign(CI, { first: '', last: '', mail: '', pid: '' });
+  Object.assign(CI, { first: '', last: '', mail: '', pid: '', made: 0 });
   $('#ciOut').innerHTML = '';
   const go = $('#ciGo');
   go.textContent = 'Add and send the invitation';

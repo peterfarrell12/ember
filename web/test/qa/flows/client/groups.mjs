@@ -384,7 +384,18 @@ export default [
 
       // the client: the invitation is in the Coach space (not in Messages), and nothing is on Today yet
       await homeWith(ctx, b, JOURNEY);
-      assert.doesNotMatch(await text(b, '#main'), new RegExp(JOURNEY), 'no card or row on Today before they join');
+      // nothing in To do today before they join; the one place it is named is the strip at the foot of Overview
+      // (Join a journey, 9 December 2026), which leads with a coach's invitation
+      assert.doesNotMatch(
+        await b.evaluate(() => (document.querySelector('#todo') || {}).innerText || ''),
+        new RegExp(JOURNEY),
+        'no row in To do today before they join',
+      );
+      assert.match(
+        await text(b, '#fvJourney'),
+        new RegExp(JOURNEY),
+        'the invitation is the strip at the foot of Overview',
+      );
       await ctx.act(b, 'msgHub');
       await b.waitForSelector('[data-act="msgHubGo"]');
       assert.doesNotMatch(await text(b, '.sheet >> nth=-1'), new RegExp(JOURNEY), 'a journey is not in Messages');

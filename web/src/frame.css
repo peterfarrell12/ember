@@ -644,3 +644,98 @@ nav.tabs .tab svg.fill {
     column-span: all;
   }
 }
+
+/* Coming up: the next week, a row a thing, each opening its day on the calendar */
+.fv-cu .fv-hd {
+  margin-bottom: 4px;
+}
+.fv-cr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.fv-hd + .fv-cr {
+  border-top: 0;
+}
+.fv-cd {
+  flex: none;
+  width: 66px;
+  display: flex;
+  flex-direction: column;
+}
+.fv-cd b {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fv-cd small,
+.fv-cr .grow small {
+  font-size: 12px;
+  color: var(--muted);
+  display: block;
+}
+.fv-ci {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  display: grid;
+  place-items: center;
+}
+.fv-ci svg {
+  width: 16px;
+  height: 16px;
+}
+.fv-cr .grow {
+  min-width: 0;
+}
+.fv-cr .grow b {
+  display: block;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.fv-cr > svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  flex: none;
+}
+.fv-cm {
+  padding-top: 4px;
+}
+@media (max-width: 359px) {
+  .fv-cd {
+    width: 56px;
+  }
+  .fv-ci {
+    display: none;
+  }
+}
+/* Join a journey: a strip at the foot of Overview, with Not now */
+.fv-jr {
+  padding: 8px 8px 8px 14px;
+}
+.fv-jg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-width: 0;
+  min-height: 44px;
+}
+.fv-jg > svg:first-child {
+  color: var(--ember);
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.fv-jg > svg:last-child {
+  color: var(--muted);
+  flex: none;
+}

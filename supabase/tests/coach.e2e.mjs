@@ -319,6 +319,13 @@ try {
       await a.click('[data-act="cgInvite"]');
       await a.fill("#ciMe", "Coach Ann");
       await a.fill("#ciFirst", "Bee");
+      // Your automations opens over the form, and putting it away finds the form as it was (Cillian's call, 9 Dec)
+      await a.click('#ciNext [data-act="ciRules"]');
+      await a.waitForSelector("#rulesBody");
+      await a.click('.scrim:last-child .sheet-h [data-act="close"]');
+      await a.waitForSelector("#ciFirst");
+      assert.equal(await a.inputValue("#ciFirst"), "Bee");
+      assert.equal(await a.inputValue("#ciMe"), "Coach Ann");
       await a.click("#ciGo");
       await a.waitForSelector("#ciOut .sq-code");
       code = (await a.innerText("#ciOut .sq-code")).trim();
@@ -1673,6 +1680,12 @@ try {
       await d.reload();
       await d.waitForSelector('[data-act="cgOfferYes"][data-k="prog"]', { timeout: 20000 });
       await d.click('[data-act="cgOfferYes"][data-k="prog"]');
+      // a programme that starts asks which days it is trained on; "Not now" leaves every day open, so
+      // the session can be started whatever weekday this runs on
+      if (await d.waitForSelector("#fdBody", { timeout: 4000 }).catch(() => null)) {
+        await d.click('button[data-act="close"]:has-text("Not now")');
+        await d.waitForSelector("#fdBody", { state: "detached" });
+      }
       await d.click('nav.tabs [data-tab="train"]');
       await d.waitForSelector('[data-act="trainStart"]', { timeout: 15000 });
       await d.click('[data-act="trainStart"]');

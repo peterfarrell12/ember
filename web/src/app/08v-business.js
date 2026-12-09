@@ -84,11 +84,7 @@ A.leadInvite = () => {
   // a lead made from an application is invited by accepting the application, which makes its invitation
   if (l.app && (CG.inbox || []).some(a => a.id === l.app && a.status === 'new')) return A.cgAppYes({ id: l.app });
   A.cgInvite();
-  setTimeout(() => {
-    if ($('#ciName')) $('#ciName').value = l.n;
-    const mail = (l.contact.match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0];
-    if (mail && $('#ciMail')) $('#ciMail').value = mail;
-  }, 60);
+  setTimeout(() => ciPrefill(l.n, l.contact), 60);
 };
 /* leads whose day to get back to them has come: for the queue */
 const leadsDue = () => (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());

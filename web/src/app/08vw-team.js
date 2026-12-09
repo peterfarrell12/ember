@@ -581,6 +581,7 @@ const tmWords = () =>
 function tmAskCard() {
   if (!hasCoach() || !CG.team || CG.team.ok || P.tmSeen === CG.team.id || CG.coach.status !== 'active' || LENS)
     return '';
+  if (cgOwn(CG.coach)) return ''; // a coach trying the client's side is not asked about their own team
   const w = tmWords();
   return `<section class="card stack" id="tmAsk"><div><div class="tiny muted">About your coaching</div><h2>${esc(w.title)}</h2></div><p class="small">${esc(w.lead)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="tmConsent">Read and choose</button><button class="btn sm ghost" data-act="tmNotNow">Not now</button></div></section>`;
 }

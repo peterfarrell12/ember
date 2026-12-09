@@ -54,6 +54,7 @@ jobs:
           npm run test:widgets
           npm run test:targets
           npm run test:fitness
+          npm run test:workout
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -111,6 +112,9 @@ jobs:
       - name: Coaching teams (the owner sees a client only once they agree, never their cycle, and sets nothing)
         working-directory: supabase
         run: npm run test:teams
+      - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
+        working-directory: supabase
+        run: npm run test:own
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

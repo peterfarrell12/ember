@@ -72,7 +72,7 @@ function swListHtml() {
     const st = c.st || {},
       un = unreadFrom(c),
       i = n++;
-    return `<button class="sw-r ${i === SW.i ? 'on' : ''}" role="option" data-act="swGo" data-id="${esc(c.id)}" aria-selected="${c.id === CC}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><b class="ell">${esc(c.name)}${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}</b><small class="ell ${why.length ? '' : 'muted'}">${esc(why.length ? why.slice(0, 2).join(' · ') : st.progN || c.goal || 'Nothing waiting')}</small></span>${un ? `<b class="tab-n" style="position:static">${un}</b>` : c.id === CC ? ic('check') : ''}</button>`;
+    return `<button class="sw-r ${i === SW.i ? 'on' : ''}" role="option" data-act="swGo" data-id="${esc(c.id)}" aria-selected="${c.id === CC}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><b class="ell">${esc(c.name)}${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}${c.self ? ' ' + youPill(c) : ''}</b><small class="ell ${why.length ? '' : 'muted'}">${esc(why.length ? why.slice(0, 2).join(' · ') : st.progN || c.goal || 'Nothing waiting')}</small></span>${un ? `<b class="tab-n" style="position:static">${un}</b>` : c.id === CC ? ic('check') : ''}</button>`;
   };
   if (!all.length) return `<p class="empty">No client matches that.</p>`;
   return `${need.length ? `<div class="sw-g">Need you</div>${need.map(row).join('')}` : ''}${rest.length ? `<div class="sw-g">${need.length ? 'Everyone else' : 'Your clients'}</div>${rest.map(row).join('')}` : ''}`;

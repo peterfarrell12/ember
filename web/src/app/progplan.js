@@ -12,8 +12,15 @@
      p.bi              which block p.days is (the client's copy moves on by date; a coach's master stays on 0)
    and on an exercise:
      it.st             how its sets are done, a key of SET_TYPES ('' is straight sets)
-     it.min            the minutes on the clock for an AMRAP or an EMOM
+     it.min            the minutes on the clock for an AMRAP or an EMOM, and the time cap of a For time block
      it.rir            reps in reserve, "2" or "1-2"
+   and, since the call of 9 December 2026:
+     p.show            { tempo, rir }: whether the programme uses tempo and reps in reserve at all. The builder
+                       draws those columns only when on, and a client is sent them only when on (showOf,
+                       showApply); a coach can switch either for one client (kept in the coach's own record)
+     it.reps           may be calories on a machine, written "15 cal" (repsUnit)
+     For time          st 'fortime' on the first row of a block: min is the cap, and that row's sets are the
+                       rounds to get through"
    A set logged in a session is [kg, reps] as before, with the reps left in reserve third when it was asked for. */
 
 /** @typedef {{ k: string, n: string, short?: string, timed?: boolean, how: string, why: string, pic: [number, string][] }} SetType */
@@ -153,6 +160,19 @@ export const SET_TYPES = [
       [70, 'Minute 3'],
     ],
   },
+  {
+    k: 'fortime',
+    n: 'For time',
+    timed: true,
+    how: 'Get through all of the work shown as fast as you can while every rep stays clean. Start the clock, go through the exercises in order for the rounds shown, and stop the clock on the last rep. If the time cap comes first, stop there and note how far you got.',
+    why: 'your time is the score, so the next time you do it you can see that you are fitter.',
+    pic: [
+      [100, 'Round 1'],
+      [100, 'Round 2'],
+      [100, 'Round 3'],
+      [35, 'Stop the clock'],
+    ],
+  },
 ];
 /* reps in reserve, explained the same way */
 export const RIR_HELP = {
@@ -173,8 +193,28 @@ export const RIR_HELP = {
 export const ST_PICK = SET_TYPES.filter(t => t.k !== 'ss' && t.k !== 'circuit');
 export const setType = k => SET_TYPES.find(t => t.k === k) || null;
 export const cleanSt = k => (ST_PICK.some(t => t.k === k) ? String(k) : '');
-export const isTimed = it => !!(it && (it.st === 'amrap' || it.st === 'emom'));
-/** Minutes on the clock for an AMRAP or an EMOM: 1 to 90, and 10 when nothing was said. */
+/** The set types done against one clock: an AMRAP, an EMOM, and a block done for time. */
+export const isClock = k => k === 'amrap' || k === 'emom' || k === 'fortime';
+export const isTimed = it => !!(it && isClock(it.st));
+/** Rounds of a For time block: 1 to 20, and 1 when nothing was said. */
+export const cleanRounds = v => {
+  const n = Math.round(Number(v));
+  return n >= 1 && n <= 20 ? n : 1;
+};
+/**
+ * What a row's reps are counted in: "8-12" is reps, "30s" seconds, "400 m" metres, "15 cal" calories on a machine.
+ * @param {any} s @returns {{ lo: number, hi: number, u: 'reps' | 's' | 'min' | 'm' | 'km' | 'cal' }}
+ */
+export function repsUnit(s) {
+  const m = String(s || '').match(
+    /(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*(sec|s|min|km|m|kcal|calories|cals|cal)?(?![a-z])/i,
+  );
+  if (!m) return { lo: 0, hi: 0, u: 'reps' };
+  const w = (m[3] || '').toLowerCase(),
+    u = w === 's' || w === 'sec' ? 's' : /cal/.test(w) ? 'cal' : w || 'reps';
+  return { lo: +m[1], hi: +(m[2] || m[1]), u: /** @type {any} */ (u) };
+}
+/** Minutes on the clock for an AMRAP or an EMOM, or the cap of a For time block: 1 to 90, and 10 when nothing was said. */
 export const cleanMin = v => {
   const n = Math.round(Number(v));
   return n >= 1 && n <= 90 ? n : 10;
@@ -266,8 +306,280 @@ export function stLabel(items, j) {
   const k = stOf(items, j),
     t = setType(k);
   if (!t) return '';
+  if (k === 'fortime') {
+    const r = roundsOf(items, j);
+    return (r > 1 ? r + ' rounds for time' : 'For time') + ', ' + minOf(items, j) + ' min cap';
+  }
   return t.timed ? t.n + ' ' + minOf(items, j) + ' min' : t.short || t.n;
 }
+/** The rounds to get through, for a row that is part of a For time block; 0 for anything else. */
+export function roundsOf(items, j) {
+  const g = runs(items).find(r => j >= r.from && j <= r.to),
+    head = g ? items[g.from] : (items || [])[j];
+  return head && head.st === 'fortime' ? cleanRounds(head.sets) : 0;
+}
+/**
+ * Every block of a day: each run of rows done together, and each row that stands alone against a clock.
+ * @param {any[]} items
+ * @returns {{ from: number, to: number, k: string, min: number, rounds: number, letter: string }[]}
+ */
+export function groupsOf(items) {
+  const L = rowLetters(items),
+    out = [];
+  for (let j = 0; j < (items || []).length; j++) {
+    const g = runs(items).find(r => r.from === j),
+      to = g ? g.to : j;
+    if (g || isTimed(items[j]))
+      out.push({
+        from: j,
+        to,
+        k: stOf(items, j),
+        min: minOf(items, j),
+        rounds: roundsOf(items, j),
+        letter: String(L[j] || '').replace(/\d+$/, ''),
+      });
+    j = to;
+  }
+  return out;
+}
+/* ---------- rows moved, and groups of rows ---------- */
+/** The run of rows that row j is done with, or null when it stands alone. */
+export function groupOf(items, j) {
+  return runs(items).find(r => j >= r.from && j <= r.to) || null;
+}
+/**
+ * Take row `fi` out of a day's rows, leaving the group it was in sound: the row before it no longer runs into
+ * whatever follows the group, and a clock the row carried for its group is handed to the next row of the group.
+ * The row comes back standing alone. Changes `items` in place.
+ * @param {any[]} items @param {number} fi @returns {any | null}
+ */
+export function takeRow(items, fi) {
+  const it = (items || [])[fi];
+  if (!it) return null;
+  const g = groupOf(items, fi),
+    out = { ...it };
+  if (g) {
+    const prev = fi > g.from ? items[fi - 1] : null,
+      next = fi < g.to ? items[fi + 1] : null;
+    if (fi === g.to && prev) {
+      items[fi - 1] = { ...prev };
+      delete items[fi - 1].ss; // the last of its group went: the one before it is now the last
+    }
+    if (fi === g.from && next && isTimed(it)) {
+      // the clock belongs to the group, so it stays with the group
+      items[fi + 1] = {
+        ...next,
+        st: it.st,
+        min: cleanMin(it.min),
+        sets: it.st === 'fortime' ? cleanRounds(it.sets) : 1,
+        rest: 0,
+      };
+      delete out.st;
+      delete out.min;
+    }
+    if (isTimed(items[g.from]) && !isTimed(out)) {
+      // out from under a clock it has sets and a rest of its own again
+      out.sets = 3;
+      out.rest = out.rest || 60;
+    }
+  }
+  delete out.ss;
+  items.splice(fi, 1);
+  return out;
+}
+/**
+ * Put a row into a day's rows at place `at`. Dropped between two rows done together it joins them; with `join`
+ * it is added to the end of the group the row before it closes. Changes `items` in place.
+ * @param {any[]} items @param {number} at @param {any} it @param {boolean} [join]
+ */
+export function placeRow(items, at, it, join) {
+  const n = Math.max(0, Math.min(Number(at) || 0, items.length)),
+    row = { ...it },
+    prev = items[n - 1],
+    inside = !!(prev && prev.ss && items[n]);
+  delete row.ss;
+  if (inside) row.ss = 1;
+  else if (join && prev) items[n - 1] = { ...prev, ss: 1 };
+  items.splice(n, 0, row);
+  const g = groupOf(items, n);
+  if (g && n !== g.from && isTimed(items[g.from])) {
+    // against a group's clock a row has no type, minutes, sets or rest of its own
+    delete row.st;
+    delete row.min;
+    row.sets = 1;
+    row.rest = 0;
+  }
+  return n;
+}
+/**
+ * Move a row from day `fd` place `fi` to day `td`, before the row now at place `ti` (as the day stands before
+ * the move). Returns a new list of days; groups on both sides stay sound.
+ * @param {any[]} days @param {number} fd @param {number} fi @param {number} td @param {number} ti
+ * @param {boolean} [join] add it to the group that ends just before `ti`
+ */
+export function moveRow(days, fd, fi, td, ti, join) {
+  const out = days.map(d => ({ ...d, items: (d.items || []).slice() }));
+  const from = out[fd],
+    to = out[td];
+  if (!from || !to || fi < 0 || fi >= from.items.length) return out;
+  let at = Math.max(0, Math.min(Number(ti), to.items.length));
+  if (fd === td && (at === fi || at === fi + 1) && !join) return out; // dropped where it was
+  const it = takeRow(from.items, fi);
+  if (fd === td && at > fi) at--;
+  placeRow(to.items, at, it, join);
+  return out;
+}
+/**
+ * Set how a block of rows is done: '' for a superset or circuit (straight sets, for a row on its own), or
+ * 'amrap' / 'emom' / 'fortime' with minutes on one clock; a For time block also has rounds. Works on a run of
+ * rows and on one row standing alone. Changes `items` in place.
+ * @param {any[]} items @param {number} from @param {string} kind @param {any} [min] @param {any} [rounds]
+ */
+export function groupSet(items, from, kind, min, rounds) {
+  const g = groupOf(items, from) || (items[from] ? { from, to: from } : null);
+  if (!g) return;
+  const head = { ...items[g.from] },
+    was = head.st;
+  if (isClock(kind)) {
+    head.st = kind;
+    head.min = cleanMin(min || head.min);
+    head.sets = kind === 'fortime' ? cleanRounds(rounds || (was === 'fortime' ? head.sets : 1)) : 1;
+    head.rest = 0;
+  } else {
+    if (isTimed(head)) {
+      delete head.st;
+      if (was === 'fortime' || !(head.sets > 1)) head.sets = 3; // back to sets of its own
+    }
+    delete head.min;
+  }
+  items[g.from] = head;
+  for (let k = g.from + 1; k <= g.to; k++)
+    if (isTimed(items[k])) {
+      items[k] = { ...items[k] };
+      delete items[k].st;
+      delete items[k].min;
+    }
+}
+/**
+ * Put a day's rows in order after any change made by hand or by Ember AI: the last row runs into nothing, and a
+ * block has one clock, carried by its first row (a clock found further down the block moves up to it).
+ * Changes `items` in place.
+ * @param {any[]} items
+ */
+export function tidyRows(items) {
+  if (!Array.isArray(items) || !items.length) return items;
+  const last = items[items.length - 1];
+  if (last && last.ss) {
+    items[items.length - 1] = { ...last };
+    delete items[items.length - 1].ss;
+  }
+  for (const g of runs(items)) {
+    let clock = null;
+    for (let k = g.from; k <= g.to; k++)
+      if (isTimed(items[k])) {
+        if (!clock) clock = { st: items[k].st, min: cleanMin(items[k].min), sets: items[k].sets };
+        if (k > g.from) {
+          items[k] = { ...items[k] };
+          delete items[k].st;
+          delete items[k].min;
+        }
+      }
+    if (clock && !isTimed(items[g.from]))
+      items[g.from] = {
+        ...items[g.from],
+        st: clock.st,
+        min: clock.min,
+        sets: clock.st === 'fortime' ? cleanRounds(clock.sets) : 1,
+        rest: 0,
+      };
+  }
+  return items;
+}
+/**
+ * Join row j to the row after it (one Group control): two rows become a superset, a row beside a block joins the
+ * block. Changes `items` in place; false when there is nothing after it.
+ */
+export function groupJoin(items, j) {
+  if (!items[j] || !items[j + 1]) return false;
+  items[j] = { ...items[j], ss: 1 };
+  tidyRows(items);
+  return true;
+}
+/**
+ * Move a whole block (or a row standing alone) one place up or down, past the row or block beside it.
+ * Changes `items` in place; false at the edge.
+ * @param {any[]} items @param {number} from any row of the block @param {number} by -1 or 1
+ */
+export function groupShift(items, from, by) {
+  tidyRows(items);
+  const units = [];
+  let a = -1;
+  for (let j = 0; j < items.length; j++) {
+    const g = groupOf(items, j),
+      to = g ? g.to : j;
+    units.push(items.slice(j, to + 1));
+    if (from >= j && from <= to) a = units.length - 1;
+    j = to;
+  }
+  const b = a + (by < 0 ? -1 : 1);
+  if (a < 0 || b < 0 || b >= units.length) return false;
+  [units[a], units[b]] = [units[b], units[a]];
+  items.splice(0, items.length, ...units.flat());
+  return true;
+}
+/** A copy of the block row `from` is in, placed straight after it. Changes `items` in place. */
+export function groupCopy(items, from) {
+  const g = groupOf(items, from) || { from, to: from };
+  items.splice(g.to + 1, 0, ...items.slice(g.from, g.to + 1).map(it => JSON.parse(JSON.stringify(it))));
+}
+/** Take the whole block row `from` is in out of the day. Changes `items` in place and gives back what went. */
+export function groupDrop(items, from) {
+  const g = groupOf(items, from) || { from, to: from };
+  return items.splice(g.from, g.to - g.from + 1);
+}
+/** Undo a group: every row stands alone again. A clock stays on the row that carried it. */
+export function groupSplit(items, from) {
+  const g = groupOf(items, from);
+  if (!g) return;
+  for (let k = g.from; k < g.to; k++) {
+    items[k] = { ...items[k] };
+    delete items[k].ss;
+  }
+}
+/**
+ * A finisher: exercises done together against one clock (or as a circuit), ready to add to the end of a day.
+ * @param {{ kind: string, min?: number, rounds?: number, ex: { id: string, reps: string }[] }} f
+ */
+export function finisherRows(f) {
+  const ex = (f.ex || []).filter(x => x && x.id).slice(0, 8),
+    timed = isClock(f.kind),
+    rounds = Math.max(1, Math.min(20, Math.round(Number(f.rounds) || 3)));
+  return ex.map((x, k) => ({
+    ex: x.id,
+    sets: f.kind === 'fortime' ? (k === 0 ? rounds : 1) : timed ? 1 : Math.min(12, rounds),
+    reps: String(x.reps || '10').slice(0, 16),
+    rest: !timed && k === ex.length - 1 ? 60 : 0,
+    ...(k < ex.length - 1 ? { ss: 1 } : {}),
+    ...(timed && k === 0 ? { st: f.kind, min: cleanMin(f.min) } : {}),
+  }));
+}
+/* Hyrox-style stations a coach can tick into a finisher: every id is an exercise of Ember's library, and the
+   reps are a starting point for the coach to change. */
+export const FINISHER_PICKS = [
+  { id: 'skierg', reps: '250 m', cal: '15 cal' },
+  { id: 'rowerg', reps: '250 m', cal: '15 cal' },
+  { id: 'run', reps: '200 m' },
+  { id: 'assault', reps: '12 cal', m: '400 m' },
+  { id: 'sledpush', reps: '20 m' },
+  { id: 'sledpull', reps: '20 m' },
+  { id: 'bbj', reps: '10 m' },
+  { id: 'farmer', reps: '40 m' },
+  { id: 'sandlunge', reps: '20 m' },
+  { id: 'wallball', reps: '15' },
+  { id: 'kbswing', reps: '15' },
+  { id: 'burpee', reps: '10' },
+];
+
 /** Rest as a coach reads it: "90 s", "2 min". */
 export const restWords = s => {
   const n = Math.round(Number(s) || 0);
@@ -418,6 +730,43 @@ export function videoEmbed(url) {
   return null;
 }
 
+/* ---------- tempo and reps in reserve, switched on for a programme and for a client ---------- */
+const everyDay = p =>
+  p && Array.isArray(p.blocks) && p.blocks.length ? p.blocks.flatMap(b => (b && b.days) || []) : (p && p.days) || [];
+/** Whether any row of a programme carries a field (tempo, rir). */
+export const anyRow = (p, f) => everyDay(p).some(d => ((d && d.items) || []).some(it => it && it[f]));
+/**
+ * Whether a programme uses tempo and reps in reserve: its own switches, or, where it was never said (a programme
+ * from before the switches), on for whichever a row already carries. `over` is a coach's choice for one client,
+ * laid over it: only the keys it holds as true or false count.
+ * @param {any} p @param {any} [over] @returns {{ tempo: boolean, rir: boolean }}
+ */
+export function showOf(p, over) {
+  const s = (p && p.show) || {},
+    o = over || {},
+    one = f => (typeof o[f] === 'boolean' ? o[f] : typeof s[f] === 'boolean' ? s[f] : anyRow(p, f));
+  return { tempo: one('tempo'), rir: one('rir') };
+}
+/** A client's own switches as a coach keeps them: only what differs from saying nothing. */
+export function cleanShowOver(o) {
+  const out = {};
+  for (const f of ['tempo', 'rir']) if (o && typeof o[f] === 'boolean') out[f] = o[f];
+  return Object.keys(out).length ? out : null;
+}
+/**
+ * Days as they go to a client under those switches: with one off, no row carries that field.
+ * Changes the rows in place (give it a copy).
+ * @param {any[]} days @param {{ tempo: boolean, rir: boolean }} show
+ */
+export function showApply(days, show) {
+  for (const d of days || [])
+    for (const it of (d && d.items) || []) {
+      if (!show.tempo) delete it.tempo;
+      if (!show.rir) delete it.rir;
+    }
+  return days;
+}
+
 /* ---------- what travels ---------- */
 /**
  * The fields of an exercise row that this work added, made safe: used when a programme is saved, sent to a
@@ -429,7 +778,7 @@ export function rowExtras(it) {
     rir = cleanRir(it && it.rir);
   return {
     ...(st ? { st } : {}),
-    ...(st === 'amrap' || st === 'emom' ? { min: cleanMin(it.min) } : {}),
+    ...(isClock(st) ? { min: cleanMin(it.min) } : {}),
     ...(rir ? { rir } : {}),
   };
 }

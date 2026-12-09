@@ -25,6 +25,12 @@ const CG = {
 const coachingOn = () => FEATURES.coach && Store.durable && authConfigured();
 const cgApi = async () => coachingApi(await supabaseClient(), Store.uid);
 const hasCoach = () => coachingOn() && !!CG.coach;
+/* A coach as their own client (owner's approval, 9 December 2026, decision 2 of "Fixes from Cillian's 9 Dec call:
+   the plan"): the one link on which the coach and the client are the same account. Their own diary, the Me side,
+   is then that client, so they see what a client sees. It is marked You wherever a coach's clients are listed and
+   never counts toward their plan (the database's rule: supabase/migrations/20261227150500_coach_own_client.sql). */
+const cgOwn = l => !!l && !!l.client_id && l.client_id === l.coach_id;
+const ownClient = () => coachingOn() && cgOwn(CG.coach);
 const CG_WHY = {
   not_found: 'That code is not right, or it has already been used. Ask your coach for a new one.',
   own_invite: 'That is your own invitation. Send it to your client.',
@@ -80,7 +86,9 @@ async function cgLoad(force) {
     if (!coach && (P.coHad || P.co || P.ckForm || P.coachBrand || P.exBy)) {
       // the coach ended it (or their account went): said once on Today. Not when the person ended it themselves
       const last = await api.lastEnded().catch(() => null);
-      if (!last || last.ended_by !== 'client') P.coEnded = { n: (last && last.coach_name) || '', d: today() };
+      // nor when the coach was themselves, trying the client's side: they ended it and know
+      if ((!last || last.ended_by !== 'client') && !(last && last.coach_id === Store.uid))
+        P.coEnded = { n: (last && last.coach_name) || '', d: today() };
       delete P.coHad;
       for (const k of [
         'co',
@@ -621,6 +629,8 @@ function cgAnswer(k, yes) {
   lastPub = 0;
   cgPublish(); // the coach sees the answer
   render();
+  // a programme from the coach starts: which days it is trained on is asked, unless the coach suggested them
+  if (yes && k === 'prog' && guided() && !(P.offer && P.offer.days) && fitDaysAsk(S.progs.coach)) return;
   toast(
     yes
       ? k === 'prog'
@@ -693,8 +703,10 @@ async function cjLook() {
   try {
     const info = await (await cgApi()).inviteInfo(CJ.code);
     if (!CJ) return;
-    CJ.from = info.own ? '' : info.coach_name;
-    CJ.err = info.own ? cgWhy({ code: 'own_invite' }) : '';
+    // their own invitation: a coach may accept it, to see what a client sees (cgOwn)
+    CJ.from = info.coach_name;
+    CJ.own = !!info.own;
+    CJ.err = '';
   } catch (e) {
     if (!CJ) return;
     CJ.from = '';
@@ -706,7 +718,7 @@ function cjDraw() {
   const b = $('#cjBody');
   if (!b || !CJ) return;
   const name = $('#cjName') ? $('#cjName').value : P.coachName || '';
-  b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
+  b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
     <label class="f">Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
     <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
     <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}</div></div>${CG_PROMISE}`;
@@ -755,11 +767,61 @@ A.cgJoinGo = async () => {
     lastPub = 0;
     cgPublish();
     render();
-    toast('You are linked with ' + (CG.coach ? CG.coach.coach_name : 'your coach') + '.', 'good');
+    toast(
+      ownClient() ? OWN_DONE : 'You are linked with ' + (CG.coach ? CG.coach.coach_name : 'your coach') + '.',
+      'good',
+    );
   } catch (e) {
     go.disabled = false;
     CJ.err = cgWhy(e);
     cjDraw();
+  }
+};
+/* ---------- a coach as their own client ---------- */
+const OWN_JOIN =
+  'This is your own invitation. Accept it to become your own client and see what your clients see. It will not count toward your plan.';
+const OWN_DONE = 'You are now your own client. Switch to Me to see what a client sees.';
+/* the line at the foot of Add a client (08lb-addclient.js): offered until they have a coach, themselves or another */
+const cgSelfLine = () =>
+  !coachingOn()
+    ? ''
+    : ownClient()
+      ? `<p class="tiny muted ci-else" id="ciSelf">You are your own client, marked You in your lists. Switch to Me to see what a client sees.</p>`
+      : hasCoach()
+        ? ''
+        : `<p class="tiny muted ci-else" id="ciSelf">Want to see what your clients see? <button class="link" data-act="cgSelf">Add yourself as a client</button>. It never counts toward your plan.</p>`;
+A.cgSelf = () => {
+  if (!coachingOn()) return toast('Sign in to add yourself as a client.');
+  if (ownClient()) return toast('You are already your own client. Switch to Me to see it.');
+  if (hasCoach()) return toast(cgWhy({ code: 'already_coached' }));
+  closeAll();
+  openSheet(
+    `${sh('Be your own client')}<div class="sheet-b stack" id="csfBody">
+      <p>See Ember as your clients do. Your own diary, the Me side, becomes a client of yours: you get what every new client gets, and anything you set for yourself arrives in your own app as it would in theirs.</p>
+      <p class="small">You are marked <span class="pill gold">You</span> in your lists and you never count toward your plan.</p>
+      <label class="f">Your name, as your clients see it<input class="inp" id="csfName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label>
+      <p class="tiny muted">Food, training, weight and recovery are shared to begin with, so you see a full client. Change that under Me, Your coach. End it whenever you like from Set up on your own page.</p>
+    </div><div class="sheet-f"><button class="btn" data-act="cgSelfGo" id="csfGo">Add myself</button></div>`,
+    true,
+  );
+};
+A.cgSelfGo = async (_, el) => {
+  const name = ($('#csfName').value || '').trim();
+  if (!name) return toast('Add your name.');
+  if (el) el.disabled = true;
+  try {
+    await (await cgApi()).selfAdd(name, name, Object.fromEntries(SHARE_AREAS.map(a => [a, true])));
+    if (!P.coachName) P.coachName = name;
+    saveProfile();
+    closeAll();
+    await cgLoad(true);
+    lastPub = 0;
+    cgPublish();
+    render();
+    toast(OWN_DONE, 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    toast(cgWhy(e));
   }
 };
 /* the row on the You page */
@@ -788,7 +850,11 @@ A.myCoach = () => {
     ${paused || !guided() ? '' : tgAskRow()}
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}
-    <p class="tiny muted" id="cgEndNote" style="text-align:center">Only ${esc(l.coach_name)} can end the coaching itself. To end it, <button class="link" data-act="cgAskEnd">message them</button>.</p></div>`,
+    ${
+      cgOwn(l)
+        ? `<p class="tiny muted" id="cgEndNote" style="text-align:center">This coach is you, trying Ember as your own client. To end it, switch to the Coach view, open yourself in Clients and choose Set up, then End coaching.</p>`
+        : `<p class="tiny muted" id="cgEndNote" style="text-align:center">Only ${esc(l.coach_name)} can end the coaching itself. To end it, <button class="link" data-act="cgAskEnd">message them</button>.</p>`
+    }</div>`,
     true,
   );
 };

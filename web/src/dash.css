@@ -602,6 +602,107 @@ div.dh-b::after {
   flex: none;
 }
 
+/* the business card: two figures, the enquiries stage by stage, then the rows */
+.dh-bz > .between {
+  margin-bottom: var(--s3);
+}
+.dh-bzg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.dh-bzf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-align: left;
+  min-width: 0;
+}
+.dh-bzf:hover {
+  border-color: var(--muted);
+}
+.dh-bzl {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.dh-bzf b {
+  font-family: var(--display, inherit);
+  font-size: 26px;
+  line-height: 1.05;
+}
+.dh-bzs {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dh-bzbar {
+  display: block;
+  margin: 4px 0 2px;
+}
+.dh-bzdue {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.dh-bzp {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin-top: var(--s2);
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.dh-bzp:hover {
+  border-color: var(--muted);
+}
+.dh-bzst {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.dh-bzst b {
+  font-size: 17px;
+  line-height: 1.15;
+}
+.dh-bzst span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.dh-bzst.nil b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.dh-bzar {
+  display: grid;
+  place-items: center;
+  color: var(--line);
+  flex: none;
+}
+.dh-bzar .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.dh-bz .dh-b:first-of-type {
+  margin-top: var(--s2);
+}
+
 /* arrange it your way */
 .dh-arl {
   border: 1px solid var(--line);

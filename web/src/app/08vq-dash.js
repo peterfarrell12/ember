@@ -71,7 +71,7 @@ A.dhState = ({ k }) => {
     `${sh(dhStateName(k))}<div class="sheet-b">${list
       .map(
         ({ c, al }) =>
-          `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}</span><span class="small muted" style="display:block">${esc(al[0] || c.st.progN || 'No programme')}</span></span></button>`,
+          `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' || c.self ? kindPill(c) : ''}</span><span class="small muted" style="display:block">${esc(al[0] || c.st.progN || 'No programme')}</span></span></button>`,
       )
       .join('')}</div>`,
     true,
@@ -523,25 +523,37 @@ function dhBizCard() {
       PAY.srv && PAY.srv.set_up && !isNative()
         ? PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length
         : null,
-    row = (act, label, val, sub = '', bar = '') =>
-      `<${act ? `button ${act}` : 'div'} class="dh-b"><span class="grow"><span class="dh-bl">${label}</span>${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ''}${bar}</span><b class="tn">${val}</b>${act ? ic('chev-r') : ''}</${act ? 'button' : 'div'}>`;
-  return `<section class="card" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="tab" data-tab="biz">Open</button></div>${row(
-    'data-act="tab" data-tab="clients"',
-    'Clients',
-    plan && plan.limit != null ? esc(clientsWords(plan.used || 0, plan.limit).replace(/ clients?$/, '')) : cs.length,
-    plan && plan.limit != null ? 'On your plan' : '',
-    plan && plan.limit
-      ? `<span class="bar" style="display:block;margin-top:5px"><i style="width:${Math.min(100, Math.round(((plan.used || 0) / plan.limit) * 100))}%"></i></span>`
-      : '',
-  )}${inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''}${
-    leads.length || !coachingOn()
-      ? row(
-          'data-act="tab" data-tab="biz"',
-          'Enquiries',
-          leads.length,
-          due ? due + ' to get back to today' : leads.length ? '' : 'People asking about coaching',
-        )
-      : ''
+    board = typeof bzBoard === 'function' ? bzBoard() : null,
+    enq = board ? board.applied.length + board.talk.length + board.invited.length : leads.length,
+    bar = (pct, cls = '') =>
+      `<span class="bar dh-bzbar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`,
+    fig = (act, label, val, sub, extra = '') =>
+      `<button ${act} class="dh-bzf"><span class="dh-bzl">${label}</span><b class="tn">${val}</b>${extra}<span class="tiny muted dh-bzs">${sub}</span></button>`,
+    row = (act, label, val, sub = '', extra = '') =>
+      `<${act ? `button ${act}` : 'div'} class="dh-b"><span class="grow"><span class="dh-bl">${label}</span>${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ''}${extra}</span><b class="tn">${val}</b>${act ? ic('chev-r') : ''}</${act ? 'button' : 'div'}>`;
+  const limited = plan && plan.limit != null,
+    clientsFig = fig(
+      'data-act="tab" data-tab="clients"',
+      'Clients',
+      limited ? esc(clientsWords(plan.used || 0, plan.limit).replace(/ clients?$/, '')) : cs.length,
+      limited ? 'On your plan' : cs.length === 1 ? 'Person you coach' : 'People you coach',
+      limited && plan.limit ? bar(Math.round(((plan.used || 0) / plan.limit) * 100)) : '',
+    ),
+    enqFig = fig(
+      'data-act="tab" data-tab="biz"',
+      'Enquiries',
+      enq,
+      due ? due + ' to get back to today' : enq ? 'Still to become clients' : 'People asking about coaching',
+      due ? `<span class="pill gold dh-bzdue">${due} today</span>` : '',
+    ),
+    pipe = board
+      ? `<button class="dh-bzp" data-act="tab" data-tab="biz" aria-label="Enquiries, stage by stage">${ENQ_STAGES.map(
+          ([k, l], i) =>
+            `${i ? `<span class="dh-bzar" aria-hidden="true">${ic('chev-r')}</span>` : ''}<span class="dh-bzst ${board[k].length ? '' : 'nil'}"><b class="tn">${board[k].length}</b><span>${k === 'won' ? 'Clients' : l}</span></span>`,
+        ).join('')}</button>`
+      : '';
+  return `<section class="card dh-bz" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="tab" data-tab="biz">Open</button></div><div class="dh-bzg">${clientsFig}${enqFig}</div>${pipe}${
+    inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''
   }${
     sv
       ? row(
@@ -549,7 +561,7 @@ function dhBizCard() {
           'Check-ins answered within a day',
           sv.fast + ' of ' + sv.of,
           'The last four weeks',
-          `<span class="bar ${sv.fast / sv.of >= 0.8 ? 'good' : ''}" style="display:block;margin-top:5px"><i style="width:${Math.round((sv.fast / sv.of) * 100)}%"></i></span>`,
+          bar(Math.round((sv.fast / sv.of) * 100), sv.fast / sv.of >= 0.8 ? 'good' : ''),
         )
       : ''
   }${paying != null ? row('data-act="payHome"', 'Paying by subscription', paying) : ''}</section>`;

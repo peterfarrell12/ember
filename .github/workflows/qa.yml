@@ -70,6 +70,9 @@ jobs:
       - name: Two-account pass (throwaway coach and client, deleted at the end)
         working-directory: web
         run: node test/qa/accounts.mjs --out qa-out --widths 390,1440
+      - name: A coach as their own client (one throwaway account, deleted at the end)
+        working-directory: web
+        run: npm run qa:own -- --no-build --out qa-out/own
       - name: Report
         if: always()
         working-directory: web
