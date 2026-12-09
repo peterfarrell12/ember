@@ -479,6 +479,12 @@ A.lbRDup = ({ id }) => {
   if (!r) return;
   closeAll();
   lbEditStart({ kind: 'rehab', p: lbRehabEd(r, '', r.custom ? r.n + ' (copy)' : r.n) });
+  if (asOn() && AV.n === 'lb') {
+    // with an account a copy is made at once, as a form's Duplicate does, and saves as the coach changes it
+    AV.last = '';
+    asSaveNow();
+    return toast('A copy, saved as your own. Change it as you like.');
+  }
   toast(
     r.custom
       ? 'A copy, not saved yet. Change it, then save.'
@@ -585,6 +591,7 @@ function lbEditStart(ed) {
   LB.ed = ed;
   LB.fd = 0;
   PE = { kind: 'prog', p: ed.p }; // the exercise sheet, the blocks and the progression card all work on PE
+  if (asOn()) asStart('lb'); // what it holds now is the starting point for autosave
   if (S.tab !== 'ltrain') A.tab({ tab: 'ltrain' });
   else {
     render();
@@ -602,7 +609,12 @@ function lbBuilder() {
     rh = ed.kind === 'rehab', // a rehab plan: phases in place of days, no weeks, tags, progression or Ember AI beside it
     w = rh ? 'phase' : 'day',
     tags = new Set(PROG_GOALS.concat(libTags(lbProgs())));
-  const head = `<div class="lb-bh"><button class="link" data-act="lbEdCancel">${ic('chev-l')} ${p.id ? 'Back without saving' : 'Cancel'}</button><div class="row" style="gap:8px">${coDesk() ? (rh ? lbReadPill() : ptPill()) : ''}<span class="tiny muted">${wo ? '' : rh ? lbPl(p.days.length, 'phase') : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Save ${wo ? 'workout' : rh ? 'rehab plan' : 'programme'}</button></div></div>`;
+  // with an account the builder saves as the coach works (08vw-autosave.js): Done in place of Save, unless it is a
+  // draft from Ember AI or read from a sheet, which stays unsaved until the coach keeps it
+  const auto = asFor('lb'),
+    head = auto
+      ? `<div class="lb-bh"><button class="link" data-act="lbEdDone">${ic('chev-l')} ${wo ? 'Workouts' : rh ? 'Rehab plans' : 'Programmes'}</button><div class="row" style="gap:8px;min-width:0">${asStatusHtml('lb')}<span class="tiny muted">${wo ? '' : rh ? lbPl(p.days.length, 'phase') : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Done</button></div></div>`
+      : `<div class="lb-bh"><button class="link" data-act="lbEdCancel">${ic('chev-l')} ${p.id ? 'Back without saving' : 'Cancel'}</button><div class="row" style="gap:8px">${coDesk() ? (rh ? lbReadPill() : ptPill()) : ''}<span class="tiny muted">${wo ? '' : rh ? lbPl(p.days.length, 'phase') : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Save ${wo ? 'workout' : rh ? 'rehab plan' : 'programme'}</button></div></div>`;
   const meta = `<div class="lb-meta"><input class="inp lb-name" value="${esc(p.n)}" placeholder="${wo ? 'Name the workout' : rh ? 'Name the rehab plan' : 'Name the programme'}" data-on="lbEdName" aria-label="Name" autocomplete="off" maxlength="80">
     <input class="inp" value="${esc(p.about || '')}" placeholder="${rh ? 'Who it is for, in a line (optional)' : 'What it is for, in a line (optional)'}" data-on="lbEdAbout" aria-label="What it is for" autocomplete="off" maxlength="200">
     ${wo || rh ? '' : `<div class="row lb-mrow"><label class="f lb-weeksin">Weeks<input class="inp" inputmode="numeric" value="${p.weeks || ''}" placeholder="Ongoing" data-on="lbEdWeeks" aria-label="How many weeks"></label><div class="chips lb-tags">${[...tags].map(t => `<button class="chip-b" data-act="lbEdTag" data-t="${esc(t)}" aria-pressed="${(p.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>`}</div>`;
@@ -807,6 +819,7 @@ A.lbEdCancel = () => {
   render();
 };
 A.lbEdSave = () => {
+  if (asFor('lb')) return A.lbEdDone(); // with an account it was saved as the coach worked: Save is Done
   const ed = LB.ed,
     p = ed.p;
   p.n = (p.n || '').trim();
@@ -842,6 +855,42 @@ A.lbEdSave = () => {
   LB.open = 'p:' + p.id;
   render();
   toast('Programme saved.', 'good');
+};
+
+/* Done, with an account: what is waiting is saved, then the builder closes. A programme's clients are offered the
+   change as before; a rehab plan's keep the one they were given. Otherwise Undo puts it back as it was opened. */
+A.lbEdDone = async () => {
+  const ed = LB.ed;
+  if (!ed) return;
+  const r = await asDone(),
+    p = ed.p,
+    id = p.id;
+  LB.ed = null;
+  PE = null;
+  if (ed.kind === 'rehab') LB.k = 'rehab';
+  LB.open = id ? (ed.kind === 'wo' ? 'w:' : ed.kind === 'rehab' ? 'r:' : 'p:') + id : '';
+  render();
+  if (!r.changed || !id) return;
+  const word = ed.kind === 'wo' ? 'Workout' : ed.kind === 'rehab' ? 'Rehab plan' : 'Programme',
+    c = ed.kind === 'prog' && ed.cid ? getClient(ed.cid) : null;
+  if (c) {
+    // built from a client's page: one tap gives it to them, as Save offered (08vt-progtalk.js)
+    PTG = { cid: c.id, id };
+    return toast('Programme saved.', 'good', { label: 'Assign to ' + c.name.split(' ')[0], act: 'ptGive' });
+  }
+  if (
+    ed.kind === 'prog' &&
+    Object.values(CO.clients || {}).some(c => c.progId === id && c.kind !== 'sample' && !c.arch)
+  )
+    return progChanged(id);
+  const was = ed.kind === 'rehab' && AS_UNDO && AS_UNDO.orig,
+    on = was ? lbOnRehab(was).length : 0;
+  if (on)
+    return toast(
+      `Saved. ${lbPl(on, 'client')} keep the plan they were given; assign it again to send them this one.`,
+      'good',
+    );
+  asUndoToast(word + ' saved.');
 };
 
 /* dragging in the builder: a row to another place, or an exercise from the library onto a day */

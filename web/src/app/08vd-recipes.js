@@ -561,6 +561,7 @@ async function libRefresh() {
   const api = await cgApi();
   LIB.items = await api.items();
   LIB.sends = await api.itemSends();
+  asDraftsLoad(); // the coach's own drafts of meal plans and packages clients have (08vw-autosave.js)
 }
 /* save an item and who it goes to. Returns its id */
 async function libPut(id, row, aud) {

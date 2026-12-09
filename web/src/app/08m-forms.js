@@ -236,6 +236,7 @@ A.cfEdit = ({ id }) => {
    check-in, where a new form is written without leaving the client) */
 let FEH = 'sheet';
 function feOpen() {
+  if (asOn()) asStart('form'); // what it holds now is the starting point for autosave (08vw-autosave.js)
   if (S.tab === 'forms' && !sheets.length) {
     FEH = 'page';
     FMV.id = FE.id || 'new';
@@ -247,7 +248,7 @@ function feOpen() {
 function cfOpenEditor() {
   FEH = 'sheet';
   openSheet(
-    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">Save</button></div>`,
+    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${asStatusHtml('form')}${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">${asFor('form') ? 'Done' : 'Save'}</button></div>`,
     true,
   );
   feDraw();
@@ -447,6 +448,7 @@ A.cfPreview = () => {
   if (step) fmStep(0);
 };
 A.cfSave = () => {
+  if (asFor('form')) return A.fmDone(); // with an account it has been saved as the coach worked
   feKeep();
   const before = FE.id ? (FORMS || []).find(f => f.id === FE.id) : null;
   FE.title = FE.title.trim().slice(0, 60);

@@ -568,6 +568,9 @@ try {
         const ck = data[0].data.checkin;
         return !!(ck && ck.form.qs[0].t === "How was your week?" && ck.wd === 0);
       });
+      // Done went back to the list (the form saved as the coach worked): open it again to see who has it
+      if (!(await a.locator('[data-act="fmTab"][data-t="who"]').count()))
+        await a.click('#fmL-checkin [data-act="cfEdit"]');
       await a.click('[data-act="fmTab"][data-t="who"]');
       assert.match(await text(a, "#fmWho"), /Bee[\s\S]*This form, every week from Monday[\s\S]*Has it/);
       await b.goto(APP + "#today");

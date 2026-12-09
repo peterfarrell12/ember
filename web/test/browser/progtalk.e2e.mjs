@@ -351,7 +351,9 @@ try {
     await say(pg, 'pair into supersets');
     assert.match(await text(pg, '.pt-ai >> nth=-1'), /1 exercise on Upper A now runs into the next/);
     assert.ok((await pg.locator('.lb-row.ss').count()) >= 2);
-    await pg.click('[data-act="lbEdCancel"]');
+    // with an account the change saved as it came; the way out is Done (the back link)
+    await pg.click('[data-act="lbEdDone"] >> nth=0');
+    await pg.waitForSelector('#lbBuild', { state: 'detached' });
   });
 
   await step('the Workouts shelf has its own box, and a workout is one session', async () => {

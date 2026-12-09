@@ -779,3 +779,49 @@ th:has(> .sr) {
 #laPill {
   align-self: flex-start;
 }
+
+/* autosave: what a builder's header says while the coach works (08vw-autosave.js) */
+.as-st {
+  font-size: 12px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.as-st:empty {
+  display: none;
+}
+.as-st::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+  flex: none;
+}
+.as-st[data-st='saved']::before {
+  background: var(--ember);
+}
+.as-st[data-st='draft']::before {
+  background: var(--gold, var(--ember));
+}
+.as-st[data-st='off'] {
+  color: var(--bad);
+}
+.as-st[data-st='off']::before {
+  background: var(--bad);
+}
+.sheet-f .as-st {
+  margin-right: auto;
+}
+@media (max-width: 380px) {
+  /* a narrow phone: the dot and one word */
+  .lb-bh .as-st,
+  .fm-head .as-st {
+    max-width: 120px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
