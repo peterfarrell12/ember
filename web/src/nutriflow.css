@@ -367,7 +367,7 @@
   --mc: var(--m-f);
 }
 .nd-m.fi {
-  --mc: var(--good);
+  --mc: var(--ember);
 }
 .nd-m .between {
   flex-wrap: wrap;

@@ -210,19 +210,19 @@ function nuDay(c, D) {
     head = avg
       ? `<b>The fortnight, a finished day on average</b><span class="tiny muted">${fin.length} day${fin.length === 1 ? '' : 's'} logged, today left out</span>`
       : `<b>${sel === today() ? 'Today, so far' : longDate(sel)}</b><span class="tiny muted">${day.t ? day.e.length + ' entr' + (day.e.length === 1 ? 'y' : 'ies') + (day.w ? ' · ' + fmt(day.w) + ' ml water' : '') : 'Nothing logged'}</span>`;
-  return `<section class="card stack wide nd" id="nuDay"><div class="between nd-h"><h2>Day by day</h2><div class="seg nd-seg" role="tablist"><button role="tab" data-act="nuDv" data-v="day" aria-pressed="${!avg}">A day</button>${fin.length ? `<button role="tab" data-act="nuDv" data-v="avg" aria-pressed="${!!avg}">Fortnight average</button>` : ''}</div></div>
+  return `<section class="card stack wide nd" id="nuDay" data-tour="client.food"><div class="between nd-h"><h2>Day by day</h2><div class="seg nd-seg" role="tablist"><button role="tab" data-act="nuDv" data-v="day" aria-pressed="${!avg}">A day</button>${fin.length ? `<button role="tab" data-act="nuDv" data-v="avg" aria-pressed="${!!avg}">Fortnight average</button>` : ''}</div></div>
     <div class="nd-strip" role="group" aria-label="The last fortnight, a bar a day">${strip}</div>
     <div class="nd-body">
       <div class="nd-kc"><div class="nd-when">${avg ? '' : `<button class="icon-btn" data-act="nuStep" data-by="-1" aria-label="The day before" ${i ? '' : 'disabled'}>${ic('chev-l')}</button>`}<span class="stack" style="gap:1px;min-width:0">${head}</span>${avg ? '' : `<button class="icon-btn" data-act="nuStep" data-by="1" aria-label="The day after" ${i < days.length - 1 ? '' : 'disabled'}>${ic('chev-r')}</button>`}</div>
         ${
           day.t || avg
             ? `<div class="nd-big"><b class="tn">${fmt(r0(t.k))}</b><span class="muted">${tg.k ? 'of ' + fmt(tg.k) + ' kcal' : 'kcal'}</span>${
-              !tg.k
-                ? ''
-                : !avg && sel === today() && t.k < tg.k
-                  ? `<span class="pill">${fmt(r0(tg.k - t.k))} left</span>`
-                  : `<span class="pill ${near === 'in' ? 'good' : near === 'over' ? 'gold' : ''}">${near === 'in' ? 'Within 10%' : near === 'over' ? kPct - 100 + '% over' : 100 - kPct + '% under'}</span>`
-            }</div>
+                !tg.k
+                  ? ''
+                  : !avg && sel === today() && t.k < tg.k
+                    ? `<span class="pill">${fmt(r0(tg.k - t.k))} left</span>`
+                    : `<span class="pill ${near === 'in' ? 'good' : near === 'over' ? 'gold' : ''}">${near === 'in' ? 'Within 10%' : near === 'over' ? kPct - 100 + '% over' : 100 - kPct + '% under'}</span>`
+              }</div>
         <div class="nd-ms">${bar('Protein', t.p, tg.p, 'p')}${bar('Carbs', t.c, tg.c, 'c')}${bar('Fat', t.f, tg.f, 'f')}${bar('Fibre', t.fi, tg.fi || 30, 'fi', tg.fi ? '' : '(guideline)')}</div>`
             : `<p class="empty">Nothing logged on this day.</p>`
         }
@@ -247,7 +247,7 @@ function nuSummary(c, D) {
     kcal = all.reduce((n, e) => n + (e.k || 0), 0) || 1,
     guess = Math.round((all.filter(nuGuess).reduce((n, e) => n + (e.k || 0), 0) / kcal) * 100),
     diff = tg.k ? r0(k - tg.k) : 0;
-  return `<section class="card stack wide" id="nuSum" data-tour="client.food"><div class="between"><h2>The last fortnight</h2><span class="muted small">${use.length} of 14 days logged${on.length ? ', today left out' : ''}</span></div>
+  return `<section class="card stack wide" id="nuSum"><div class="between"><h2>The last fortnight</h2><span class="muted small">${use.length} of 14 days logged${on.length ? ', today left out' : ''}</span></div>
     <div class="stat4 nu-st">${nuStat(fmt(Math.round(k / 10) * 10), tg.k ? `kcal a day, ${Math.abs(diff) < 50 ? 'on' : fmt(Math.abs(Math.round(diff / 10) * 10)) + (diff > 0 ? ' over' : ' under')} the ${fmt(tg.k)} target` : 'kcal a day')}
     ${nuStat(r0(p) + ' g', 'Protein a day' + (tg.p ? ', of ' + tg.p + ' g' : '') + (kg ? ` · ${r1(p / kg)} g per kg` : ''))}
     ${nuStat(tg.k ? near + ' of ' + use.length : 'n/a', 'Days within 10% of calories')}
@@ -583,6 +583,7 @@ const NU_PARTS = [
   ['nuMacros', 'Breakdown'],
   ['nuTrend', 'Trends'],
   ['cvTargets', 'Targets'],
+  ['skCard', 'Supplements'],
 ];
 A.nuJump = ({ to }) => {
   const el = $('#' + to);
@@ -591,5 +592,11 @@ A.nuJump = ({ to }) => {
 function cvNutrition(c, D) {
   const sample = c.kind === 'sample' && D.diary,
     maint = cvMaintCard(c, D); // where there is no estimate yet, water and caffeine sit beside the targets
-  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${D.diary && D.shares('food') ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`).join('')}</div>` : ''}${cvFlagsCard(c)}${nuDay(c, D)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${mpClientCard(c)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}${skClientCard(c)}`;
+  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${
+    D.diary && D.shares('food')
+      ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.filter(([id]) => id !== 'skCard' || skCan(c))
+          .map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`)
+          .join('')}</div>`
+      : ''
+  }${cvFlagsCard(c)}${nuDay(c, D)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${mpClientCard(c)}${skClientCard(c)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}`;
 }

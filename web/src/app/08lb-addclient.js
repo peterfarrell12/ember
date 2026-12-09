@@ -153,7 +153,10 @@ A.ciRules = () => {
     top._onClose = () =>
       setTimeout(() => {
         if (!CI || CI.made) return;
-        if ($('#ciNext')) return auLoad().catch(() => {}).then(ciDraw);
+        if ($('#ciNext'))
+          return auLoad()
+            .catch(() => {})
+            .then(ciDraw);
         CI.held = true;
         A.cgInvite();
       }, 0);

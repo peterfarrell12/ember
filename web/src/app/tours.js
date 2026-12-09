@@ -98,7 +98,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 3,
+      v: 4,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -114,7 +114,7 @@ export const TOURS = {
           at: 'dash.nums',
           go: 'co.home',
           t: 'The day’s check-ins',
-          s: 'How many are due, done, overdue and missed. On a computer the tabs above the board choose a check-in day.',
+          s: 'How many are due, done, overdue and missed. Each one opens the list it counts. On a computer the tabs above the board choose a check-in day.',
         },
         {
           at: 'dash.board',
@@ -186,7 +186,7 @@ export const TOURS = {
     },
     {
       id: 'co-client',
-      v: 4,
+      v: 5,
       t: 'A client’s page',
       s: 'Where one person stands, what changed, and the way round their sections.',
       mins: 2,
@@ -221,7 +221,7 @@ export const TOURS = {
         {
           at: 'client.food',
           t: 'In depth',
-          s: 'The fortnight in figures, every day’s diary, where the calories come from and how firm the figures are. All of it is worked out from what the client shares.',
+          s: 'One day at the top, with protein, carbs, fat and fibre against their targets and the fortnight a bar a day to pick from. Below it the fortnight in figures and every entry, all worked out from what the client shares.',
         },
         {
           at: 'client.setup',

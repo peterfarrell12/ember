@@ -352,7 +352,7 @@ A.skGive = async ({ sid }) => {
 function skClientCard(c) {
   if (!skCan(c)) return '';
   const mine = skOfClient(c);
-  return `<section class="card stack" id="skCard"><div class="between"><h2>Supplements</h2><button class="link" data-act="nfOpen" data-c="${esc(c.id)}" data-at="supp">${mine.length ? 'Change' : 'Set'}</button></div>${mine.length ? skStacksHtml(c, mine) : `<p class="small muted">Stacks they can check each day, with the dose, when to take it, the brand, a link and your code. General guidance only: they are told to check with a doctor or pharmacist first.</p>`}</section>`;
+  return `<section class="card stack" id="skCard"><div class="between"><h2>Supplements</h2><button class="link" data-act="nfOpen" data-c="${esc(c.id)}" data-at="supp">${mine.length ? 'Change' : 'Set'}</button></div>${mine.length ? skStacksHtml(c, mine, { edit: true }) : `<p class="small muted">Stacks they can check each day, with the dose, when to take it, the brand, a link and your code. General guidance only: they are told to check with a doctor or pharmacist first.</p>`}</section>`;
 }
 
 /* ---------- supplement stacks: the editor, for a template or one client's copy ---------- */

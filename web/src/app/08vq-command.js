@@ -118,8 +118,7 @@ function cmNums(infos, day) {
         bar != null ? `<span class="cm-nb" aria-hidden="true"><i style="width:${bar}%"></i></span>` : ''
       }<small class="cm-ns">${sub}</small></${go ? 'button' : 'div'}>`;
     };
-  const dueWord =
-    day === 'all' ? 'Due this week' : day === wdOf(today()) ? 'Due today' : 'Due on ' + CK_DAYS[day];
+  const dueWord = day === 'all' ? 'Due this week' : day === wdOf(today()) ? 'Due today' : 'Due on ' + CK_DAYS[day];
   return `<div class="cm-nums" id="cmNums" data-tour="dash.nums">${tile({
     k: t.in ? 'in' : 'due',
     n: t.due,
