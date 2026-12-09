@@ -294,7 +294,9 @@ function asStart(n, o = {}) {
   const b = AS_B[n],
     ed = b.obj();
   if (!ed) return;
-  if (b.sync && b.shown()) b.sync();
+  // read the screen only into the object it already shows: a builder just switched to another object (a copy,
+  // another form) may still have the old one on the screen while it is being drawn
+  if (b.sync && b.shown() && AV.obj === ed) b.sync();
   const now = b.snap(ed),
     orig = b.orig ? b.orig(ed) : null;
   Object.assign(AV, {

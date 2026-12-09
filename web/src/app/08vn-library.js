@@ -479,6 +479,12 @@ A.lbRDup = ({ id }) => {
   if (!r) return;
   closeAll();
   lbEditStart({ kind: 'rehab', p: lbRehabEd(r, '', r.custom ? r.n + ' (copy)' : r.n) });
+  if (asOn() && AV.n === 'lb') {
+    // with an account a copy is made at once, as a form's Duplicate does, and saves as the coach changes it
+    AV.last = '';
+    asSaveNow();
+    return toast('A copy, saved as your own. Change it as you like.');
+  }
   toast(
     r.custom
       ? 'A copy, not saved yet. Change it, then save.'

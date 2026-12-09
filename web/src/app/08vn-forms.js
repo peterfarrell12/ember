@@ -217,8 +217,9 @@ A.fmCopy = () => {
   if (asOn()) {
     // with an account a copy is made at once, and saves as the coach changes it
     feWrite(FE);
+    FMV.id = FE.id;
+    render(); // draw the copy first: starting reads the builder on the screen into the form
     asStart('form');
-    render();
     return toast('A copy, saved. Change it as you like.');
   }
   render();

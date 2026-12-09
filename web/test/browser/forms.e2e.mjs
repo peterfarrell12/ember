@@ -108,9 +108,10 @@ const openForms = async pg => {
   await pg.click('#__forms');
   await pg.waitForSelector('#fmStart .opts');
 };
-/* back to the list of forms, leaving what is in the builder unsaved when it asks */
+/* back to the list of forms (with an account the form saved as the coach worked, so Back is Done);
+   an Ember AI draft still asks before it is left unsaved */
 const back = async pg => {
-  await pg.click('[data-act="fmBack"]');
+  if (await pg.locator('[data-act="fmBack"]').count()) await pg.click('[data-act="fmBack"]');
   await pg.waitForTimeout(200);
   if (await pg.locator('[data-act="fmLeave"]').count()) await pg.click('[data-act="fmLeave"]');
   await pg.waitForSelector('#fmStart');
@@ -182,11 +183,14 @@ try {
           await pg.keyboard.press('Escape');
           await pg.fill('#feQ0', 'How hungry were you, most evenings?');
         }
-        // leaving with a change asks first
+        // the change saves as the coach works: the way back is Done, and nothing asks
+        await pg.waitForSelector('#asSt[data-st="saved"]');
         await pg.click('[data-act="fmBack"]');
-        await pg.waitForSelector('[data-act="fmSaveLeave"]');
-        await pg.click('[data-act="fmSaveLeave"]');
         await pg.waitForSelector('.toast:has-text("Form saved")');
+        assert.equal(await pg.locator('[data-act="fmSaveLeave"]').count(), 0);
+        await pg.click('#fmL-checkin [data-act="cfEdit"]');
+        await pg.waitForSelector('#feTitle');
+        assert.equal(await pg.inputValue('#feQ0'), 'How hungry were you, most evenings?');
       },
     );
 
@@ -200,12 +204,11 @@ try {
       await shot(pg, 'forms-who-' + tag);
     });
 
-    await step(tag + ': Duplicate makes an unsaved copy; Archive puts a form out of the way', async () => {
+    await step(tag + ': Duplicate makes a saved copy; Archive puts a form out of the way', async () => {
       await pg.click('[data-act="fmTab"][data-t="q"]');
       await pg.click('[data-act="fmCopy"]');
       assert.equal(await pg.inputValue('#feTitle'), 'Fat-loss check-in (copy)');
-      await pg.click('[data-act="cfSave"]');
-      await pg.waitForSelector('.toast:has-text("Form saved")');
+      await pg.waitForSelector('.toast:has-text("A copy, saved")');
       await pg.click('[data-act="fmArchive"]');
       await back(pg);
       assert.doesNotMatch(await pg.innerText('#fmL-checkin'), /\(copy\)/);
@@ -216,8 +219,7 @@ try {
       // Ember's starter is called what the sample clients' check-ins are called, so its answers are theirs
       await pg.click('#fmStart [data-act="cfNew"][data-kind="checkin"]');
       await pg.fill('#feTitle', 'Weekly check-in');
-      await pg.click('[data-act="cfSave"]');
-      await pg.waitForSelector('.toast:has-text("Form saved")');
+      await pg.waitForSelector('#asSt[data-st="saved"]');
       await pg.click('[data-act="fmTab"][data-t="ans"]');
       await pg.waitForSelector('#fmAnsT');
       const t = await pg.innerText('#fmPage');

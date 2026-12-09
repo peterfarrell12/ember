@@ -140,7 +140,7 @@ try {
     await pg.click('#lbRhHand');
     await pg.waitForSelector('#lbBuild');
     const t = await pg.innerText('#lbBuild');
-    assert.match(t, /Save rehab plan/);
+    assert.match(t, /Saves as you work/); // with an account it saves as the coach works, and Save is Done
     assert.match(t, /Add a phase/);
     assert.match(t, /not a diagnosis/);
     assert.equal(await pg.locator('#lbBuild [data-on="lbEdWeeks"]').count(), 0);
@@ -191,7 +191,7 @@ try {
     assert.match(await pg.innerText('#lbWho'), /1 client on it/);
   });
 
-  await step("copied from one of Ember's: opens unsaved with its phases, saved as the coach's own", async () => {
+  await step("copied from one of Ember's: opens with its phases, saved at once as the coach's own", async () => {
     await rehabShelf(pg);
     await pg.click('#lbNewRehab');
     await pg.click('#lbRhCopy');
