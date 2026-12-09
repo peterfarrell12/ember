@@ -113,6 +113,12 @@ begin
   if (pg_temp.queued(client, 'msg:' || mid)).id is not null then
     raise exception 'the check-in message was pushed as a message as well';
   end if;
+  -- a video with no words: says it is a video, and nothing more
+  insert into public.coach_messages (link_id, sender, body, media)
+    values (link, coach, '', jsonb_build_object('k', 'video', 'path', coach || '/' || link || '/v.mp4', 'mime', 'video/mp4'))
+    returning id into mid;
+  q := pg_temp.queued(client, 'msg:' || mid);
+  if q.body <> 'Sent you a video' then raise exception 'a video queued as %', row_to_json(q); end if;
 
   -- someone with no device: nothing is queued at all
   insert into public.coach_messages (link_id, sender, body) values ('40000000-0000-0000-0000-000000000002', coach, 'Hello') returning id into mid;

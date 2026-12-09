@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // Every screen the QA agent visits, by name: how to reach it from a fresh coach view, which source files draw it
 // (so a change to a file picks the screens to check), and the area it belongs to in the report.
 // Add a line here when a feature adds a screen. `go` starts from the coach view with nothing open.
@@ -30,9 +31,23 @@ export const COACH_SCREENS = [
   {
     id: 'dash',
     area: 'Dashboard',
-    name: 'Dashboard',
+    name: 'Coach Command',
     go: tab('home'),
-    files: ['08vq-dash.js', 'dash.js', 'dash.css', '08p-codesk.js'],
+    files: ['08vq-dash.js', 'dash.js', 'dash.css', '08p-codesk.js', '08vq-command.js', 'command.js', 'command.css'],
+  },
+  {
+    id: 'dash.light',
+    area: 'Dashboard',
+    name: 'A client’s light and note',
+    go: click('#cmBoard .cm-set', tab('home')),
+    files: ['08vq-command.js', 'command.css'],
+  },
+  {
+    id: 'dash.more',
+    area: 'Dashboard',
+    name: 'More, on a phone',
+    go: tab('more'),
+    files: ['08vq-command.js', '08-coach.js', 'command.css'],
   },
   {
     id: 'dash.arrange',
@@ -94,11 +109,40 @@ export const COACH_SCREENS = [
     files: ['08vl-migrate.js', 'migrate.js'],
   },
   {
+    id: 'ccal',
+    area: 'Clients',
+    name: 'Calendar across every client',
+    go: tab('ccal'),
+    files: ['08vv-calall.js', '08vj-calendar.js', 'calview.css'],
+  },
+  {
+    id: 'ccal.week',
+    area: 'Clients',
+    name: 'Calendar across every client, the week',
+    go: async pg => (await tab('ccal')(pg), act(pg, 'seg', { name: 'cclV', val: 'w' })),
+    files: ['08vv-calall.js'],
+  },
+  {
     id: 'biz',
     area: 'Business',
     name: 'Business: your page, enquiries, money',
     go: tab('biz'),
     files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js'],
+  },
+  {
+    id: 'team',
+    area: 'Team',
+    name: 'Team: your coaches and the clients who chose to share with you',
+    // a team lives on the server, so the pictures are of the stand-in the browser test uses (invented people)
+    go: async pg => {
+      if (!(await pg.evaluate(() => !!window.__teamStand))) {
+        await pg.addScriptTag({ path: fileURLToPath(new URL('../browser/team-stand.js', import.meta.url)) });
+        await pg.evaluate(() => window.__teamStand.ready());
+      }
+      await tab('team')(pg);
+      await pg.waitForSelector('#tmRows', { timeout: 8000 });
+    },
+    files: ['08vw-team.js', 'team.js', 'team.css'],
   },
   {
     id: 'leads',
@@ -131,6 +175,13 @@ export const COACH_SCREENS = [
     files: ['08vo-trainsec.js', '08vk-training.js'],
   },
   { id: 'client.prog', area: "A client's page", name: 'Progress', go: client('prog'), files: ['08vp-progress.js'] },
+  {
+    id: 'client.road',
+    area: "A client's page",
+    name: 'Roadmap',
+    go: client('road'),
+    files: ['08vr-roadmap.js', 'roadplan.js'],
+  },
   {
     id: 'client.well',
     area: "A client's page",

@@ -86,6 +86,11 @@ const SRC = {
   WB: ['Web', 'e', "From the maker's or a shop's website, found by a web search. Check it against the pack"],
   DR: ['Standard', 'l', 'Worked out from standard values for milk and sugar'],
   Q: ['Quick add', '', 'Entered by hand'],
+  HF: [
+    'Other app',
+    '',
+    "Logged in another app and read from Apple Health or Health Connect, with the figures that app saved. Not checked against Ember's food data",
+  ],
   IM: [
     'Imported',
     '',

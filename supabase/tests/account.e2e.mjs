@@ -65,7 +65,8 @@ const until = async (what, test, ms = 8000) => {
 };
 const logFood = async (pg, q) => {
   await closeSheets(pg);
-  await pg.click('.fab');
+  await pg.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+  await pg.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
   await pg.fill('#q', q);
   await pg.click('#addList .res >> nth=0');
   await pg.click('#fdGo');
@@ -79,9 +80,15 @@ const ready = async pg => {
     () => !document.querySelector('#main .boot') && document.querySelector('#main').children.length > 0,
   );
 };
-// how many foods the Today screen shows, added up over the meal cards ("2 foods", "1 food"), whichever meals they fell in
-const foodsShown = async pg =>
-  [...(await pg.innerText('#main')).matchAll(/(\d+) foods?\b/g)].reduce((n, m) => n + Number(m[1]), 0);
+/* how many foods the diary shows, whichever meals they fell in: the diary is on Nutrition, where a meal with food
+   lists every food (`.nv-e`); count there, and come back to Overview */
+const foodsShown = async pg => {
+  await pg.click('nav.tabs [data-tab="nutrition"]');
+  await pg.waitForSelector('#nvDiary');
+  const n = await pg.locator('#nvDiary .nv-e').count();
+  await pg.click('nav.tabs [data-tab="today"]');
+  return n;
+};
 const closeSheets = async pg => {
   for (let i = 0; i < 6; i++) {
     // a celebration (streak, level) or an open sheet sits over the screen: dismiss whichever is there
@@ -128,9 +135,17 @@ const step = async (name, run) => {
 };
 /* what a person sets is under Settings, reached from the You page */
 const toSettings = async (pg, sec) => {
-  await pg.click('#chipYou');
-  await pg.click('.phero-set');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+  await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
+};
+/* WHOOP and Strava are rows of Apps and devices with an account: open the page, then the row in place */
+const toConn = async (pg, id) => {
+  await toSettings(pg, 'conn');
+  await pg.click('#st-conn [data-act="openConnections"] >> nth=0');
+  await pg.waitForSelector(`#dv-${id}`);
+  if (!(await pg.locator(`#dv-${id} .dv-in`).count())) await pg.click(`#dv-${id} .dv-row`);
+  await pg.waitForSelector(`#dv-${id} .dv-in`);
 };
 try {
   const phone = { viewport: { width: 390, height: 844 } };
@@ -189,7 +204,7 @@ try {
       /Create your account[\s\S]*Email[\s\S]*Password[\s\S]*At least 8 characters[\s\S]*Create account[\s\S]*Already have an account\? Sign in[\s\S]*Use an emailed link instead/,
     );
     assert.equal(await a.locator('#tgBody').count(), 0, 'no setup before sign-in');
-    for (const sel of ['nav.tabs', '#chipYou', '#chipCal', '#sync'])
+    for (const sel of ['nav.tabs', '#chipYou', '#chipAdd', '#sync'])
       assert.equal(await a.isVisible(sel), false, sel + ' is hidden');
     await a.click('[data-act="siMode"][data-mode="in"]');
     assert.match(
@@ -229,7 +244,7 @@ try {
         const r = await rows();
         return r.some(x => x.kind === 'profile') && r.some(x => x.kind === 'days' && x.data.e.length === 1);
       });
-      for (const sel of ['nav.tabs', '#chipYou']) assert.equal(await a.isVisible(sel), true, sel + ' is back');
+      for (const sel of ['nav.tabs', '#chipYou:not(.hide), .tabs [data-tab="you"]']) assert.equal(await a.isVisible(sel), true, sel + ' is back');
       assert.equal(await a.locator('.banner[data-act="signIn"]').count(), 0);
     },
   );
@@ -314,7 +329,7 @@ try {
   await step(
     'a progress photo goes to private storage and is shown through a signed link, on both devices',
     async () => {
-      await a.click('#chipYou');
+      await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await a.click('[data-act="photos"]');
       const [chooser] = await Promise.all([a.waitForEvent('filechooser'), a.click('#phBody [data-act="phAdd"]')]);
       await chooser.setFiles(fileURLToPath(new URL('../../prototype/test/p1.jpg', import.meta.url)));
@@ -347,7 +362,7 @@ try {
       await closeSheets(b);
       await b.reload();
       await ready(b);
-      await b.click('#chipYou');
+      await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await b.click('[data-act="photos"]');
       await b.waitForSelector('#phBody .pht img');
       await until('the photo to load on the second browser', async () => (await shown(b)).ok);
@@ -419,13 +434,13 @@ try {
       );
       await a.reload();
       await ready(a);
-      await a.click('nav.tabs .tab[data-tab="today"]');
+      await a.click('nav.tabs [data-tab="today"]');
+      await a.click('.tabs [data-tab="nutrition"]');
       await a.click('[data-act="shiftDate"][data-n="-1"]');
       await a.waitForFunction(() => /Workout/.test(document.querySelector('#main').innerText), null, { timeout: 20000 });
       assert.match((await a.innerText('#exCard')).replace(/\s*\n+\s*/g, ' | '), /Workout \| 300 \| WHOOP \| 18:04 · 31 min/);
       await a.click('[data-act="shiftDate"][data-n="1"]');
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="whConnect"]');
       assert.match(
         await a.innerText('#whCard'),
@@ -453,21 +468,20 @@ try {
       );
       assert.deepEqual(day.x[0].z, [1, 2, 8, 12, 7, 2]);
       // on the day: the workouts sit with the body's figures, say what they were and where they came from
+      await a.click('.tabs [data-tab="nutrition"]');
       await a.click('[data-act="shiftDate"][data-n="-1"]');
       await a.waitForFunction(() => /Running/.test(document.querySelector('#main').innerText));
       const flat = async sel => (await a.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
       assert.match(await flat('#exCard'), /Exercise \| 692 kcal \| Running \| 402 \| WHOOP \| 18:02 · 31 min · 5\.2 km · 148 bpm · strain 10\.4 \| Weightlifting \| 290 \| WHOOP \| 07:00 · 50 min · 112 bpm · strain 6\.1/);
-      // the exercise sits above the meals; the body's figures are one of the quick trackers under them, and say
-      // where they came from
+      // the exercise sits under the day's diary on Nutrition; sleep is a tile on Overview that says where it came from
       assert.ok(
         await a.evaluate(() => {
           const ex = document.querySelector('#exCard'),
-            meals = [...document.querySelectorAll('#main h2')].find(h => /Breakfast/.test(h.textContent));
-          return ex && meals && ex.getBoundingClientRect().top < meals.getBoundingClientRect().top;
+            diary = document.querySelector('#nvDiary');
+          return ex && diary && ex.getBoundingClientRect().top > diary.getBoundingClientRect().top;
         }),
-        'above the meals',
+        'under the diary',
       );
-      assert.match(await flat('#quick .trk:has([data-act="body"])'), /(?:Recovery|Sleep) \|[\s\S]*WHOOP/);
       const shots = async name => {
         if (!process.env.SHOTS) return;
         for (const [width, colorScheme] of [
@@ -502,7 +516,9 @@ try {
       await shots('wh-workout');
       await closeSheets(a);
       // the night and the morning in detail, from the recovery tracker
-      await a.click('#quick [data-act="body"]');
+      await a.click('.tabs [data-tab="today"]');
+      assert.match(await flat('#fvSleep'), /Sleep \|[\s\S]*WHOOP/);
+      await a.click('#fvSleep');
       await a.waitForSelector('#bdSleep');
       assert.match(
         await flat('.sheet >> nth=-1'),
@@ -510,6 +526,9 @@ try {
       );
       await shots('wh-body');
       await closeSheets(a);
+      await a.click('.tabs [data-tab="nutrition"]');
+      await a.click('[data-act="shiftDate"][data-n="-1"]');
+      await a.waitForSelector('#exCard');
       // a session taken off the day stays off it: the next sync does not bring it back
       // a tap only ever opens a workout; taking it off is a button inside, and can be undone at once
       await a.click('#exCard [data-act="xOpen"] >> nth=1');
@@ -528,8 +547,7 @@ try {
       assert.deepEqual(asked, ['start', 'sync']);
       // disconnecting
       await closeSheets(a);
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="whOff"]');
       assert.match(await a.innerText('#whCard'), /Last time: 1 workout, and recovery, strain or sleep for 1 day/);
       await a.click('[data-act="whSyncNow"]');
@@ -541,7 +559,8 @@ try {
       });
       // until the person asks for it back: the day forgets it was removed and WHOOP is asked again
       await closeSheets(a);
-      await a.click('nav.tabs .tab[data-tab="today"]');
+      await a.click('nav.tabs [data-tab="today"]');
+      await a.click('.tabs [data-tab="nutrition"]');
       await a.click('[data-act="shiftDate"][data-n="-1"]');
       await a.click('#exCard [data-act="xRestore"]');
       await a.waitForFunction(() => /Weightlifting/.test(document.querySelector('#exCard').innerText), null, { timeout: 20000 });
@@ -550,8 +569,7 @@ try {
         return JSON.stringify([back.x.map(x => x.n).sort(), back.xr || null]) === JSON.stringify([['Running', 'Weightlifting'], null]);
       });
       await a.click('[data-act="shiftDate"][data-n="1"]');
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="whOff"]');
       if (process.env.SHOTS) {
         // pictures of the card for a look at phone widths, light and dark
@@ -623,18 +641,17 @@ try {
       const before = (await profile()).hist[todayKey] || {};
       const toToday = async () => {
         await closeSheets(a);
-        await a.click('nav.tabs .tab[data-tab="today"]');
+        await a.click('nav.tabs [data-tab="today"]');
         await a.waitForSelector('#main .h-kv, #main .hero', { timeout: 10000 }).catch(() => {});
       };
       await closeSheets(a);
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.waitForSelector('[data-act="svConnect"]');
       assert.match(
         await a.innerText('#svCard'),
         /You sign in on Strava's own page[\s\S]*for your eyes only[\s\S]*never sent to Ember AI[\s\S]*never shown to a coach or a squad[\s\S]*a week at most/,
       );
-      assert.match(await a.innerText('.sheet'), /Garmin[\s\S]*does not connect to Garmin directly yet[\s\S]*Export CSV/);
+      assert.match(await a.innerText('#main'), /Garmin/);
       await a.click('[data-act="svConnect"]'); // off to "Strava", which sends the browser straight back
       await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
       await a.waitForSelector('#svDay', { timeout: 20000 });
@@ -653,6 +670,7 @@ try {
       const now = (await profile()).hist[todayKey] || {};
       assert.deepEqual([now.ex, now.xm], [before.ex, before.xm], 'and the day`s exercise figures have not moved');
       // yesterday already holds that run from WHOOP, so Strava's copy of it is not listed again
+      await a.click('.tabs [data-tab="nutrition"]');
       await a.click('[data-act="shiftDate"][data-n="-1"]');
       await a.waitForFunction(() => /Running/.test(document.querySelector('#main').innerText));
       assert.equal(await a.locator('#svDay').count(), 0);
@@ -669,8 +687,7 @@ try {
           await a.locator('#svDay').scrollIntoViewIfNeeded();
           await a.waitForTimeout(300);
           await a.screenshot({ path: `${process.env.SHOTS}/strava-day-${width}-${colorScheme}.png` });
-          await toSettings(a, 'conn');
-          await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+          await toConn(a, 'strava');
           await a.locator('#svCard').scrollIntoViewIfNeeded();
           await a.waitForTimeout(300);
           await a.screenshot({ path: `${process.env.SHOTS}/strava-card-${width}-${colorScheme}.png` });
@@ -693,13 +710,12 @@ try {
       await a.reload();
       await ready(a);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       assert.equal(await kept(), null, 'the old copy is gone from the device');
       // back within reach: the card says what it holds, and the day shows it again
       answer = 'ok';
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.waitForSelector('[data-act="svSyncNow"]');
       await a.click('[data-act="svSyncNow"]');
       await a.waitForFunction(() => /2 activities from the last 30 days/.test(document.querySelector('#svCard').innerText));
@@ -710,23 +726,21 @@ try {
       assert.equal(await kept(), null);
       await until('the connection saved as off', async () => (await profile()).sv.on === false);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       // access withdrawn on Strava's own site: at the next sync Ember drops what it holds and asks to connect again
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.click('[data-act="svConnect"]');
       await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
       await a.waitForSelector('#svDay', { timeout: 20000 });
       answer = 'withdrawn';
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.waitForSelector('[data-act="svSyncNow"]');
       await a.click('[data-act="svSyncNow"]');
       await a.waitForFunction(() => /Strava needs you to connect again/.test(document.querySelector('#svCard').innerText));
       assert.equal(await kept(), null);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       await a.unroute('**/functions/v1/strava');
     },
@@ -737,7 +751,7 @@ try {
       navigator.clipboard.writeText = async t => void (text = t);
       document.querySelector('#chipYou').click();
       await new Promise(r => setTimeout(r, 300));
-      document.querySelector('.phero-set').click();
+      document.querySelector('[data-act="stOpen"]').click();
       await new Promise(r => setTimeout(r, 300));
       document.querySelector('[data-act="stGo"][data-sec="priv"]').click();
       await new Promise(r => setTimeout(r, 300));

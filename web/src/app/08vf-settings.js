@@ -248,6 +248,8 @@ function coSetSecs() {
           'Columns in the table',
           'Move clients from another app',
           'Former clients',
+          'Team',
+          'Coaches in your team',
           'Export your work',
           'Privacy notice',
         ],
@@ -291,7 +293,7 @@ function coSetMe() {
         on &&
           stRowHtml(
             'Photo',
-            'Shown at the top of each conversation and on the chat button in your clients’ apps',
+            'Shown at the top of each conversation in your clients’ apps',
             `<span id="setPh">${pgPhotoHtml((page && page.photo) || '', name || 'You')}</span>${stBtn('setPhoto', page && page.photo ? 'Change' : 'Add a photo')}${page && page.photo ? stBtn('setPhotoX', 'Remove') : ''}`,
             'stPhoto',
           ),
@@ -377,9 +379,9 @@ function coSetNew() {
         : '',
       csSetupLeft()
         ? stRowHtml(
-            'Get set up on your dashboard',
+            'Get set up on Coach Command',
             'Your first things to do, until each is done',
-            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on your dashboard'),
+            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on Coach Command'),
             'stSetup',
           )
         : '',
@@ -598,6 +600,7 @@ function coSetClients() {
       stLink('mvOpen', 'Move clients from another app', 'Trainerize, Kahunas, 1Fit and others, from a file you export'),
       coachingOn() &&
         stLink('fmOpen', 'Former clients', 'People whose coaching has ended: their name, the dates and your notes'),
+      teamOn() && stLink('tmGo', 'Team', 'Coaches who work with you, and the clients who chose to share with you'),
     ]) +
     stGroup(
       'Your data',

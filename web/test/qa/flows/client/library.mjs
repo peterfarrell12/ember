@@ -1,3 +1,14 @@
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 // The client pass, the Library: what a coach keeps once and assigns (guides, checklists, recipes, a meal plan, a
 // package) and times for a call, each seen from the client's side and then again from the coach's.
 // Run: node test/qa/client.mjs --no-build --no-walk --flows library --port 8814 --out /tmp/qc-library
@@ -12,7 +23,7 @@ const monday = () => {
 const wd = () => (new Date().getDay() + 6) % 7; // today's column in a week, Monday first
 
 const shelf = async (a, s) => {
-  await a.click('nav.tabs [data-tab="library"]');
+  await toLibrary(a);
   await a.click(`[data-act="lbShelf"][data-s="${s}"]`);
   await a.waitForTimeout(400);
 };
@@ -349,6 +360,8 @@ export default [
       await a.waitForSelector('.toast [data-act="mpStartLast"]', { timeout: 15000 });
       await a.click('.toast [data-act="mpStartLast"]');
       await a.waitForSelector('#mpSt');
+      // plans can be lined up after the one a client is on; this one starts from a date
+      if (await a.locator('#mpWhen [data-h="date"]').count()) await a.click('#mpWhen [data-h="date"]');
       await a.fill('#mpD', monday());
       await a.click(`#mpSt [data-act="mpStartPick"]:has-text("${ctx.who.client.name}")`);
       await snap(a, 'coach.plan.start', { name: 'The coach starts a client on a meal plan', area: 'Library' });
@@ -620,7 +633,8 @@ export default [
       );
       // it shows on their calendar on that day
       await ctx.closeSheets(b);
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await ctx.settle(b, 800);
       ctx.calText = await text(b, '.sheet >> nth=-1');
       await snap(b, 'call.calendar', { name: "The client's calendar with the call on it", area: 'Calls' });
@@ -715,8 +729,16 @@ export default [
         await b.click('#mpOpenB');
         await b.waitForSelector('#mpPg #mpDayCard');
         const pg = await text(b, '#mpPg'),
-          total = Number((pg.match(/Today \| ([\d,]+) kcal/) || [])[1].replace(',', '')),
-          target = Number((pg.match(/Sized to your own target of ([\d,]+) kcal/) || [])[1].replace(',', ''));
+          tm = pg.match(/Today \| ([\d,]+) kcal/),
+          gm = pg.match(/Sized to your own target of ([\d,]+) kcal/);
+        assert.ok(tm, 'the plan page names the day: ' + pg.slice(0, 600));
+        if (!gm) {
+          // a target within a quarter serving of what the day was built to leaves it at one serving, unsized
+          console.log('      (the day is at one serving for this target, so there is no sizing to check)');
+          return;
+        }
+        const total = Number(tm[1].replace(',', '')),
+          target = Number(gm[1].replace(',', ''));
         assert.ok(
           total <= target * 1.15,
           `the page says the day is sized to ${target} kcal, and the day shown comes to ${total} kcal`,

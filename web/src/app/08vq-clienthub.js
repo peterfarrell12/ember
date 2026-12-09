@@ -180,6 +180,11 @@ function chWeeksWith(c) {
   if (!d) return null;
   return Math.max(0, Math.floor((pdate(today()) - pdate(d)) / 6048e5));
 }
+/* the day their check-in is due, where one is set */
+function chCkDay(c) {
+  const f = c.kind === 'sample' ? { wd: 6 } : cgLinked(c) ? (CO.clients[c.id] || {}).ck : null;
+  return f && Number.isInteger(f.wd) && CK_DAYS[f.wd] ? 'Check-in ' + CK_DAYS[f.wd] : '';
+}
 function chWhere(c) {
   const st = c.st || {},
     idle = daysAgo(st.upd),
@@ -196,6 +201,7 @@ function chWhere(c) {
     wk == null ? '' : wk < 1 ? 'With you since this week' : wk + ' week' + (wk === 1 ? '' : 's') + ' with you',
     st.progN ? st.progN + (st.progWk ? ', week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '') : '',
     st.streak ? st.streak + '-day streak' : '',
+    chCkDay(c),
     chTheirTime(c),
   ].filter(Boolean);
 }
@@ -209,11 +215,13 @@ A.chSetUp = (_, el) => {
   openMenu(
     el,
     [
-      it('coTargets', 'fork', 'Nutrition targets'),
+      it('nfOpen', 'fork', 'Targets and meal plan', { c: c.id }),
+      it('coTargets', 'target', 'Nutrition targets'),
       it('pgmOpen', 'dumbbell', 'Programme'),
       it('coHabits', 'check', 'Habits'),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
       linked && it('pkgStartFor', 'flag', 'Package', { c: c.id }),
+      (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
       linked && it('coEv', 'clock', 'Call or event'),
       tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
@@ -244,22 +252,38 @@ function chDots(c) {
     well: /recovery/i.test(al) ? 'Low recovery' : '',
   };
 }
+/* a section inside a tab: the same move as a tab, under a name of its own so a tab is one button on the page */
+A.ccSub = o => A.ccTab(o);
 function chTabs(c) {
-  const dots = chDots(c);
-  return `<div class="ctabs" role="tablist" data-tour="client.tabs">${cvTabs(c)
-    .map(
-      ([k, l]) =>
-        `<button role="tab" data-act="ccTab" data-t="${k}" data-tour="client.tab.${k}" aria-selected="${CT === k}" aria-pressed="${CT === k}"${dots[k] ? ` title="${esc(dots[k])}"` : ''}>${l}${dots[k] ? `<i class="ct-dot" role="img" aria-label="${esc(dots[k])}"></i>` : ''}</button>`,
-    )
-    .join('')}</div>`;
+  const dots = chDots(c),
+    tabs = cvTabs7(c),
+    cur = tabs.find(t => t.secs.some(([k]) => k === CT)) || tabs[0],
+    dot = say => (say ? `<i class="ct-dot" role="img" aria-label="${esc(say)}"></i>` : '');
+  return `<div class="ctabs" role="tablist" data-tour="client.tabs">${tabs
+    .map(t => {
+      const k = t.secs[0][0],
+        on = t === cur,
+        say = t.secs.map(([x]) => dots[x]).find(Boolean) || '';
+      return `<button role="tab" data-act="ccTab" data-t="${k}" data-tour="client.tab.${k}" aria-selected="${on}" aria-pressed="${on}"${say ? ` title="${esc(say)}"` : ''}>${t.name}${dot(say)}</button>`;
+    })
+    .join('')}</div>${
+    cur && cur.secs.length > 1
+      ? `<div class="csub wide" role="tablist" aria-label="${esc(cur.name)}">${cur.secs
+          .map(
+            ([k, l], i) =>
+              `<button role="tab" data-act="ccSub" data-t="${k}"${i ? ` data-tour="client.tab.${k}"` : ''} aria-selected="${CT === k}"${dots[k] && CT !== k ? ` title="${esc(dots[k])}"` : ''}>${l}${CT !== k ? dot(dots[k]) : ''}</button>`,
+          )
+          .join('')}</div>`
+      : ''
+  }`;
 }
 function chHead(c) {
   const un = unreadFrom(c),
     line = chWhere(c);
   return `<div class="ch-hd wide" id="chHd" data-tour="client.head"><span class="av lg ch-av">${esc(initials(c.name))}</span>
     <div class="ch-who"><div class="small muted ch-line">${esc(line.join(' · ')) || 'Nothing from them yet'}</div>
-      <div class="row ch-pills">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) ? '<span class="pill">Archived</span>' : ''}</div></div>
-    <div class="ch-acts cv-qa"><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chPkgStrip(c)}${chTabs(c)}`;
+      <div class="row ch-pills">${kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${c.goal ? `<span class="pill">${esc(c.goal)}</span>` : ''}${cyPill(c)}${tagPills(c)}<button class="pill tag add" data-act="coTag">${ic('plus')} Tag</button>${coArchived(c) ? '<span class="pill">Archived</span>' : ''}<span class="tl-ph">${tlBtns(c)}</span></div></div>
+    <div class="ch-acts cv-qa">${tlBtns(c)}<span id="chRecord">${rvwRecBtn(c)}</span><button class="btn sm ch-msg ${un ? 'ember' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')} ${un ? un + ' unread' : 'Message'}</button>${AI.sample ? `<button class="btn sm ghost" data-act="coClientBrief">${ic('spark')} Brief me</button>` : ''}<button class="btn sm ghost" data-act="chSetUp" id="chSetUp" data-tour="client.setup" aria-haspopup="menu">${ic('plus')} Set up</button></div></div>${chPkgStrip(c)}${chTabs(c)}`;
 }
 
 /* ---------- since the coach last looked ---------- */
@@ -748,10 +772,11 @@ document.addEventListener(
     const c = getClient(CC);
     if (!c || c.kind === 'me') return;
     if (/^[1-9]$/.test(e.key)) {
-      const tab = cvTabs(c)[+e.key - 1];
+      // 1 to 7 are the seven tabs, each opening on its first section
+      const tab = cvTabs7(c)[+e.key - 1];
       if (tab) {
         e.preventDefault();
-        A.ccTab({ t: tab[0] });
+        A.ccTab({ t: tab.secs[0][0] });
       }
     } else if (e.key === 'n') {
       e.preventDefault();
@@ -798,6 +823,7 @@ function coachTodayCard() {
       'data-act="chat"',
       'Read',
     );
+  likeLines(line); // what the coach liked, each said once (08vw-like.js)
   const sub = [
     wk == null ? '' : wk < 1 ? 'Your first week together' : 'Week ' + (wk + 1) + ' together',
     call ? 'Call ' + slotWords(call) : '',
@@ -808,6 +834,11 @@ function coachTodayCard() {
     wait.length
       ? ''
       : `<div class="cy-w"><span class="grow small muted ell">${last ? esc((last.f === 'u' ? 'You: ' : '') + last.t.slice(0, 90)) : 'Ask anything about your plan.'}</span><button class="btn sm ghost" data-act="chat">${ic('chat')} Message</button></div>`
+  }${
+    // where they are on the coach's roadmap: one row, opening the whole page (08vr-roadmap.js)
+    myRoadmap()
+      ? `<div class="cy-w" id="rmRow">${ic('flag')}<span class="grow small ell"><b>Your roadmap</b> · ${rmMyLine()}</span><button class="btn sm ghost" data-act="rmMine" data-tour="me.roadmap">Open</button></div>`
+      : ''
   }</section>`;
 }
 /* "Your plan": what the coach has set, in one list at the top of the Coach space */
@@ -860,7 +891,7 @@ function myPlanCard() {
   if (hb) out.push(row('Habits', `<b>${hb}</b> on To do today`, 'data-act="myPlanGo" data-to="today"'));
   if ((co.steps || {}).goal) out.push(row('Steps', `<b>${fmt(co.steps.goal)}</b> a day`, 'data-act="stepsToday"'));
   if (call) out.push(row('Next call', `<b>${slotWords(call)}</b>`, ''));
-  return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a change to your targets or programme arrives as an offer you accept.</p>`;
+  return `<div class="grp">Your plan</div><section class="card" id="myPlan" data-tour="coach.plan"><div class="pl">${out.join('')}</div></section><p class="tiny muted">What ${who} has set for you, in one place. Your diary stays your own: a new programme arrives as an offer you accept, and a change to your calorie, protein or steps target applies straight away unless you ask to be asked first.</p>`;
 }
 A.myReplies = async () => {
   if (!hasCoach()) return;
@@ -876,7 +907,7 @@ A.myReplies = async () => {
       list
         .map(
           k =>
-            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers)}</section>`,
+            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers, k.id)}${guided() ? `<button class="btn sm ghost" data-act="ckFb" data-id="${esc(k.id)}" style="align-self:flex-start">Open feedback</button>` : ''}</section>`,
         )
         .join('') || '<p class="muted">No replies yet.</p>'
     }</div>`,

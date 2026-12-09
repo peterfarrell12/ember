@@ -79,6 +79,9 @@ A.reLinkSay = () => {
 };
 /* the line under a recipe's ingredients saying where they came from */
 const recipeFromLine = r => {
+  // a recipe Ember AI wrote from what the person had (04f-airecipe.js): its method is Ember AI's, kept for them
+  if (!r.from && r.how && r.howBy === 'Ember AI')
+    return `<p class="tiny muted" style="margin-top:10px">Written by Ember AI from what you had, and each ingredient matched to Ember's food data. The method below was written by Ember AI and is kept here for you alone.</p>`;
   if (!r.from) return '';
   let href = '';
   try {

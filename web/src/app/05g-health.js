@@ -104,7 +104,9 @@ async function hkSaveDays() {
     const d = addDays(today(), -i);
     if (d < since || done[d]) continue;
     const h = P.hist[d],
-      kcal = h && h.n > 0 && !h.im ? h.k : 0, // a diary brought in from another app is not Ember's to pass on
+      // food another app saved there is already in the store: only what was logged in Ember is passed on
+      other = P.hf && h && h.n > 0 ? foodKcalFrom(((await hfDayOf(d)) || {}).e) : 0,
+      kcal = h && h.n > 0 && !h.im ? Math.max(0, h.k - other) : 0, // a diary brought in from another app is not Ember's to pass on
       waterMl = (h && h.w) || 0,
       wt = fromHealth.has(d) ? null : P.wts.find(w => w.d === d);
     if (!kcal && !waterMl && !wt) continue;

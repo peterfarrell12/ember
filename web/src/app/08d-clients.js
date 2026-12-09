@@ -167,14 +167,8 @@ A.coAddVia = ({ to }) => {
   else if (to === 'cgInvite' || to === 'mvOpen') A[to]();
 };
 A.coAdd = ({ hand } = {}) => {
-  // with an account, a new client is usually invited: say so first, and keep the hand-run record as a choice
-  if (coachingOn() && !hand) {
-    const row = (act, icon, t, sub, data = '') =>
-      `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${sub}</small></span></button>`;
-    return openSheet(
-      `${sh('Add a client')}<div class="sheet-b"><div class="stack" id="caPick" data-tour="add.pick">${row('coAddVia', 'link', 'Invite them to Ember', 'They get a link, sign up free and choose what you can see. Your welcome and forms reach them the moment they accept.', 'data-to="cgInvite"')}${row('coAddVia', 'upload', 'Bring several over', 'From a spreadsheet or another coaching app. You tick who comes.', 'data-to="mvOpen"')}${row('coAddVia', 'edit', 'Keep a record by hand', 'For someone who will not use the app. You log their sessions, weigh-ins and notes yourself.', 'data-to="coAdd"')}</div></div>`,
-    );
-  }
+  // with an account, a new client is invited in one screen (08lb-addclient.js), which links to the other two ways
+  if (coachingOn() && !hand) return A.cgInvite();
   NC = { sex: 'm', goal: 'keep' };
   openSheet(
     `${sh('Add a client')}<div class="sheet-b"><label class="f">Name<input class="inp" id="caN" autocomplete="off"></label><label class="f">What they want<input class="inp" id="caG" placeholder="First 10 km in May" autocomplete="off"></label>
@@ -267,7 +261,7 @@ A.coClient = ({ id }) => {
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
+      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} ${S.tab === 'ccal' ? 'Calendar' : 'Clients'}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
       : `<div class="sheet-h"><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
@@ -275,7 +269,8 @@ A.coClient = ({ id }) => {
     box.parentElement.classList.add('pg');
     /** @type {any} */ (box.parentElement)._onClose = cpStop; // the conversation beside the page stops with it
     // a client's page belongs to Clients: the side bar says so, and going back lands on the list
-    if (S.tab !== 'clients') {
+    // (from the calendar across clients the page belongs to the calendar, and going back lands there)
+    if (S.tab !== 'clients' && S.tab !== 'ccal') {
       S.tab = 'clients';
       render();
     }
@@ -329,6 +324,7 @@ function renderClient() {
     day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
   cpMount(); // the conversation beside the page, on a computer (08vn-msgpanel.js)
   cvPack(b); // half-width cards packed by height, on a computer (08vq-clientplus.js)
+  rvwDock(hub ? c : null); // the check-in folded to a bar at the foot of the page (08vw-review.js)
   // once the page has its width: the open section stays in sight when the strip of sections is wider than its room
   const strip = b.querySelector('.ctabs');
   if (strip) tabsInView(strip);

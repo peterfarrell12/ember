@@ -69,6 +69,8 @@ A.tab = ({ tab }) => {
       saveProfile();
     }
   }
+  // Overview is today, whatever day the diary was left on (08wo-frame.js)
+  if (tab === 'today' && navNew() && S.date !== today()) S.date = today();
   S.tab = tab;
   try {
     history.replaceState(null, '', '#' + tab);
@@ -86,7 +88,9 @@ async function goDate(k) {
   await loadDay(k);
   S.date = k;
   // Nutrition shows the same day's diary, so moving between days there stays there
-  if (S.tab !== 'today' && !(S.tab === 'nutrition' && navNew())) S.tab = 'today';
+  // Overview is always today: with the five tabs another day's diary opens in Nutrition
+  if (navNew()) S.tab = 'nutrition';
+  else if (S.tab !== 'today') S.tab = 'today';
   closeAll();
   render();
 }
@@ -492,7 +496,7 @@ A.editEntry = async ({ id }) => {
   EE = { id, m: e.m };
   if (e.g > 0 && !e.nog) return openFood(entryFood(e), { edit: e, meal: e.m });
   openSheet(`${sh(e.n)}<div class="sheet-b"><div class="row small muted">${srcBadge(e.src)}<span>${esc([e.b, (SRC[e.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}</span></div>
-    ${e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
+    ${e.src === 'HF' ? `<p class="small muted" id="eeHf">These are ${esc(e.b || 'the other app')}’s figures, shown as it saved them. Change the food there and it follows here at the next sync. Deleting it here keeps it out of your Ember diary.</p>` : e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
     ${segHtml('eeMeal', Object.entries(MEALS), e.m)}
     <div class="card" id="eeNut">${nutTable(e)}</div>${askCoachBtn('meal', S.date, e.id, e.n)}</div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button><button class="btn" data-act="saveEntry">Save</button></div>`);
@@ -532,7 +536,9 @@ A.saveEntry = async () => {
   const i = d.e.findIndex(x => x.id === EE.id);
   if (i < 0) return closeSheet();
   let e = d.e[i];
-  if (e.g > 0) {
+  if (e.src === 'HF')
+    e = { ...e }; // another app's figures stay as that app saved them: only the meal can be changed here
+  else if (e.g > 0) {
     const v = num(String($('#eeG').value).replace(',', '.'));
     if (v <= 0) return toast('Enter an amount above zero.');
     if (v !== (e.q || 1)) {
@@ -1740,7 +1746,7 @@ function renderRecipe() {
               .join('') || '<p class="empty">No ingredients yet.</p>'
       }
       <button class="addline" data-act="reAdd">${ic('plus')} Add an ingredient</button><button class="addline" data-act="reSay" style="border-top:0;margin-top:0">${ic('mic')} Describe the ingredients</button>${recipeLinkOn() ? `<button class="addline" data-act="reLink" style="border-top:0;margin-top:0">${ic('link')} Import from a link</button>` : ''}${recipeFromLine(RE)}</div>
-    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal${guided() && withWords(t.k / sv, RE.items) ? `, <span id="reWith">${esc(withWords(t.k / sv, RE.items))}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}`;
+    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal${guided() && withWords(t.k / sv, RE.items) ? `, <span id="reWith">${esc(withWords(t.k / sv, RE.items))}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how && (!navNew() || RE.url) ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}${navNew() ? reCookHtml(RE) : ''}`;
 }
 I.reName = el => (RE.n = el.value);
 I.reSv = el => {
@@ -2401,7 +2407,7 @@ function dayChecks() {
 let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h)) S.tab = h;
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
   try {
@@ -2417,6 +2423,7 @@ async function boot() {
     ps.forEach(p => (S.progs[p.id] = p));
     await loadCO();
     await cyLoad(); // her cycle record, a document of its own (08wl-cycle.js)
+    await shopLoad(); // the shopping list, a document of its own (05k-shop.js)
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {
@@ -2428,7 +2435,7 @@ async function boot() {
   lastSync = Date.now();
   lastDay = today();
   if (isCoach()) {
-    S.tab = amCoach() && coDesk() ? 'home' : 'clients'; // on a computer a coach lands on the dashboard
+    S.tab = amCoach() ? coHomeTab() : 'clients'; // on a computer a coach lands on the dashboard
     if (needSeed()) seedSamples();
   }
   if (P.onboarded) dayChecks();
@@ -2513,7 +2520,7 @@ const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h) && h !== S.tab) {
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h) && h !== S.tab) {
     S.tab = h;
     render();
   }

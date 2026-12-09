@@ -230,52 +230,186 @@ function nvLibCard() {
 function viewTrainNew() {
   const tk = today(),
     p = activeProg();
-  return `${trainWeek(tk, p)}${trainHero(tk, p)}
+  return `${trainWeek(tk, p)}${fitTargets(tk)}${trainHero(tk, p)}
   <div class="nv-3"><button class="nv-t" data-act="quickStart">${ic('bolt')}Quick workout</button><button class="nv-t" data-act="addExercise">${ic('pulse')}Log activity</button><button class="nv-t" data-act="timer">${ic('timer')}Timer</button></div>
   ${nvWeekCard(tk, p)}${nvProgCard(tk, p)}${nvHistCard()}${nvRecoverCard(tk)}${nvLibCard()}`;
 }
 
-/* ================= Nutrition ================= */
-/* the day's figures in full: what Today's calories card holds, with sugars, saturates, salt and water */
+/* ================= Nutrition =================
+   The Nutrition tab (owner's approval, 8 December 2026, piece P3 of "Cillian's first feedback: the plan for coach
+   and client"): the week and the streak, the day's calories and macros, the diary by meal, then tiles for
+   Recipes, AI recipes, Menus of the week, the Shopping list and Supplements. Every way to log a food lives inside
+   the meal (the plus opens the Add sheet named for it). The diary is one diary: the same entries Overview's tile
+   counts, opened and changed by the same actions. A meal on the coach's plan that is not logged yet sits in its
+   meal's row with one tap to log it. Nothing new is stored or sent. */
+
+/* the week, Monday to Sunday, a circle a day, with the streak beside it */
+function nvStreak() {
+  const tk = today(),
+    ws = weekStart(tk),
+    st = streak();
+  const days = WD.map((w, i) => {
+    const k = addDays(ws, i),
+      h = P.hist[k],
+      logged = !!(h && h.n > 0 && !h.im),
+      cov = !logged && hasDay(k) && k <= tk,
+      cls = k > tk ? 'fut' : logged ? 'on' : cov ? 'cov' : k === tk ? 'now' : 'miss';
+    return `<button class="nv-wd ${cls}${k === S.date ? ' sel' : ''}" data-act="goDate" data-date="${k}" ${k > tk ? 'disabled' : ''} aria-label="${niceDate(k)}: ${logged ? 'logged' : cov ? 'covered' : k > tk ? 'still to come' : 'nothing logged'}"><span>${w[0]}</span><i>${logged ? ic('check') : cov ? ic('snow') : ''}</i></button>`;
+  }).join('');
+  return `<section class="nv-card nv-st" id="nvStreak"><div class="nv-wk">${days}</div><button class="nv-fl${st.count ? '' : ' off'}" data-act="tab" data-tab="quests" aria-label="${st.count ? st.count + ' day streak' : 'No streak yet'}. Open streak and quests">${ic('flame', 'fill')}<b class="tn">${st.count}</b><small>${st.count === 1 ? 'day' : 'days'}</small></button></section>`;
+}
+/* calories left, eaten against target, and protein, carbs and fat; the rest of the label folds under More figures */
 function nvDayCard(d, t, z) {
   const left = r0(z.b - t.k),
     isToday = d.date === today(),
+    open = !!LS.get('ember:nvMore'),
     fiT = P.t.fi || FIBRE_GUIDE,
     salt = (t.na * 2.5) / 1000;
-  const st = (v, l) => `<div><b class="tn">${v}</b><span>${l}</span></div>`,
+  const mac = (l, cur, goal, col) =>
+      `<div><span>${l}</span><i><u style="width:${clamp(goal ? (cur / goal) * 100 : 0, 0, 100)}%;background:${col}"></u></i><em class="tn">${r0(cur)} / ${r0(goal)} g</em></div>`,
     br = (l, cur, goal, col, unit = 'g', ref) =>
       `<div><span>${l}</span><i><u style="width:${clamp(goal ? (cur / goal) * 100 : 0, 0, 100)}%;background:${col}"></u></i><em class="tn">${cur}${ref ? '' : ' / ' + goal} ${unit}</em></div>`;
-  return `<section class="nv-card" id="nvDay"><div class="nv-hd"><h2>${isToday ? 'The day so far' : 'The day'}</h2><span class="tn">${fmt(t.k)} of ${fmt(z.b)} kcal</span></div>
-    <div class="nv-s4">${st(fmt(Math.abs(left)), left >= 0 ? 'kcal left' : 'kcal over')}${st(r0(t.p) + ' g', 'Protein')}${st(r0(t.c) + ' g', 'Carbs')}${st(r0(t.f) + ' g', 'Fat')}</div>
-    <div class="nv-mg nv-nr">${br('Protein', r0(t.p), P.t.p, 'var(--m-p)')}${br('Fibre', r0(t.fi), fiT, 'var(--good)')}${br('Carbs', r0(t.c), P.t.c, 'var(--m-c)')}${br('Sugars', r0(t.su), P.t.su || 90, 'var(--muted)', 'g', 1)}${br('Fat', r0(t.f), P.t.f, 'var(--m-f)')}${br('Saturates', r0(t.sf), P.t.sf || 20, 'var(--muted)', 'g', 1)}${br('Water', r1((d.w || 0) / 1000), r1(P.t.w / 1000), 'var(--ice)', 'l')}${br('Salt', r1(salt), P.t.sa || 6, 'var(--muted)', 'g', 1)}</div>
-    <div class="nv-lk"><button data-act="dayNut">Vitamins, minerals and the full label</button></div></section>`;
+  return `<section class="nv-card nv-cal" id="nvDay"><div class="nv-big"><span><b class="tn">${fmt(Math.abs(left))}</b> ${left >= 0 ? 'kcal left' : 'kcal over'}</span><small class="tn">${fmt(r0(t.k))} eaten · ${fmt(z.b)}</small></div>
+    <div class="nv-bar"><i class="${t.k > z.hi ? 'over' : ''}" style="width:${clamp(z.b ? (t.k / z.b) * 100 : 0, 0, 100)}%"></i></div>
+    <div class="nv-m3">${mac('Protein', t.p, P.t.p, 'var(--m-p)')}${mac('Carbs', t.c, P.t.c, 'var(--m-c)')}${mac('Fat', t.f, P.t.f, 'var(--m-f)')}</div>
+    <button class="nv-more" data-act="nvMore" aria-expanded="${open}">${open ? 'Fewer figures' : 'More figures'}${ic('chev-d')}</button>
+    ${
+      open
+        ? `<div class="nv-mg nv-nr" id="nvMoreBox">${br('Fibre', r0(t.fi), fiT, 'var(--good)')}${br('Sugars', r0(t.su), P.t.su || 90, 'var(--muted)', 'g', 1)}${br('Saturates', r0(t.sf), P.t.sf || 20, 'var(--muted)', 'g', 1)}${br('Salt', r1(salt), P.t.sa || 6, 'var(--muted)', 'g', 1)}${br('Water', r1((d.w || 0) / 1000), r1(P.t.w / 1000), 'var(--ice)', 'l')}</div>
+    <div class="nv-lk"><button data-act="dayNut">Vitamins, minerals and the full label${isToday ? '' : ' for that day'}</button></div>`
+        : ''
+    }</section>`;
 }
-/* the diary in depth: every food with its amount, where its figures come from and its protein,
-   carbohydrate and fat; each meal's total and when it was logged. The same entries Today shows, opened
-   and changed by the same actions, so the two are never out of step. */
+A.nvMore = () => {
+  LS.set('ember:nvMore', !LS.get('ember:nvMore'));
+  render();
+};
+/* the coach's plan for the day on the screen: the meals of it not logged yet, by meal */
+function nvPlanned() {
+  if (typeof mpCur !== 'function' || !hasCoach() || LENS || isCoach()) return null;
+  const it = mpCur(S.date);
+  if (!it) return null;
+  const at = planDayAt(it.body, it.start, S.date);
+  if (at.state !== 'on' || !it.body.days[at.i].meals.length) return null;
+  const es = day().e;
+  return {
+    it,
+    i: at.i,
+    sv: mpSv(it, at.i, S.date),
+    rows: mpShown(it, at.i, S.date).filter(r => !slotLogged(r.x, es)),
+  };
+}
+/* the diary by meal: each meal a row with what is in it and its calories, and a plus (or Log, when it is empty).
+   A meal with food in it opens to every food with its amount, where its figures come from and its protein,
+   carbohydrate and fat. Which meals are open is kept on this device. */
 function nvDiary(d) {
   const tm = ts => {
-    const x = new Date(ts);
-    return isNaN(+x) ? '' : pad(x.getHours()) + ':' + pad(x.getMinutes());
-  };
+      const x = new Date(ts);
+      return isNaN(+x) ? '' : pad(x.getHours()) + ':' + pad(x.getMinutes());
+    },
+    shut = LS.get('ember:nvShut') || {},
+    plan = nvPlanned();
   const meals = Object.keys(MEALS)
     .map(m => {
       const es = d.e.filter(e => e.m === m),
         sum = f => r0(es.reduce((s, e) => s + (e[f] || 0), 0)),
         first = es.length ? Math.min(...es.map(e => e.t || 0).filter(Boolean)) : 0,
         us = es.length ? [] : usuals(m, 2, 2),
-        name = MEALS[m].toLowerCase();
-      return `<div class="nv-ml" data-meal="${m}"><div class="nv-mlh"><button class="grow" data-act="add" data-meal="${m}"><h3>${MEALS[m]}</h3><small>${es.length ? `<span class="lg">${(first && isFinite(first) ? 'Logged ' + tm(first) + '. ' : '') + es.length + (es.length === 1 ? ' food' : ' foods')}</span><span class="pcf">${first && isFinite(first) ? tm(first) + ' · ' : ''}P ${sum('p')} · C ${sum('c')} · F ${sum('f')}</span>` : us.length ? 'Nothing yet. Usually ' + esc(us.map(u => u.n).join(', ')) : 'Nothing yet'}</small></button>
-        ${es.length ? `<span class="mc"><b class="tn">${fmt(sum('k'))}<i> kcal</i></b><small class="tn">P ${sum('p')} · C ${sum('c')} · F ${sum('f')}</small></span>` : ''}<button class="icon-btn" data-act="mealMenu" data-meal="${m}" aria-label="${MEALS[m]} options">${ic('more', 'fill')}</button><button class="ml-add" data-act="add" data-meal="${m}" aria-label="Add to ${name}">${ic('plus')}</button></div>
-        ${es
+        name = MEALS[m].toLowerCase(),
+        open = es.length && !shut[m],
+        pl = plan ? plan.rows.filter(r => r.y.m === m) : [],
+        what = es.length
+          ? esc(es.map(e => e.n).join(', '))
+          : us.length
+            ? 'Nothing logged yet. Usually ' + esc(us.map(u => u.n).join(', '))
+            : 'Nothing logged yet';
+      return `<div class="nv-ml${open ? ' open' : ''}" data-meal="${m}"><div class="nv-mlh"><button class="grow nv-mlb" data-act="${es.length ? 'nvMeal' : 'add'}" data-meal="${m}" ${es.length ? `aria-expanded="${!!open}"` : ''}><h3>${MEALS[m]}</h3><small class="ell">${what}</small></button>
+        ${es.length ? `<span class="mc"><b class="tn">${fmt(sum('k'))}</b><i>kcal</i></span><button class="ml-add" data-act="add" data-meal="${m}" aria-label="Add to ${name}">${ic('plus')}</button>` : `<button class="btn sm nv-log" data-act="add" data-meal="${m}" aria-label="Log ${name}">Log</button>`}</div>
+        ${pl
           .map(
-            e =>
-              `<button class="nv-e" data-act="editEntry" data-id="${e.id}"><span class="grow"><b>${esc(e.n)}</b><small>${srcBadge(e.src)}<span class="ell">${esc([e.b, e.u || (e.g ? e.g + ' g' : '')].filter(Boolean).join(' · '))}</span></small></span><span class="mc"><b class="tn">${fmt(e.k)}</b><small class="tn">P ${r0(e.p)} · C ${r0(e.c)} · F ${r0(e.f)}</small></span></button>${cmtNotes('meal', e.id)}`,
+            ({ y, xi }) =>
+              `<div class="nv-pl"><span class="grow"><small>On your plan</small><b class="ell">${esc(y.n)}</b></span><span class="tn small muted">${fmt(y.k * plan.sv)} kcal</span><button class="btn sm ghost" data-act="mpLogT" data-id="${plan.it.id}" data-i="${plan.i}" data-x="${xi}" aria-label="Log ${esc(y.n)}">Log</button></div>`,
           )
-          .join('')}</div>`;
+          .join('')}
+        ${
+          open
+            ? `<div class="nv-in"><div class="nv-mt tn"><span>${first && isFinite(first) ? 'Logged ' + tm(first) + ' · ' : ''}P ${sum('p')} · C ${sum('c')} · F ${sum('f')}</span><button class="icon-btn" data-act="mealMenu" data-meal="${m}" aria-label="${MEALS[m]} options">${ic('more', 'fill')}</button></div>${es
+                .map(
+                  e =>
+                    `<button class="nv-e" data-act="editEntry" data-id="${e.id}"><span class="grow"><b>${esc(e.n)}</b><small>${srcBadge(e.src)}<span class="ell">${esc([e.b, e.u || (e.g ? e.g + ' g' : '')].filter(Boolean).join(' · '))}</span></small></span><span class="mc"><b class="tn">${fmt(e.k)}</b><small class="tn">P ${r0(e.p)} · C ${r0(e.c)} · F ${r0(e.f)}</small></span></button>${cmtNotes('meal', e.id)}`,
+                )
+                .join('')}</div>`
+            : ''
+        }</div>`;
     })
     .join('');
-  return `<section class="nv-card nv-diary" id="nvDiary"><div class="nv-hd"><h2>Diary</h2>${d.e.length ? `<button class="link" data-act="copyTo">Copy this day</button>` : `<span>Tap a meal to add to it</span>`}</div>${meals}</section>`;
+  return `<section class="nv-card nv-diary" id="nvDiary"><div class="nv-hd"><h2>Food</h2>${d.e.length ? `<button class="link" data-act="copyTo">Copy this day</button>` : `<span>Tap a meal to log it</span>`}</div>${meals}
+  ${plan ? `<div class="nv-plan" id="nvPlan"><button class="grow" data-act="mpOpen" data-id="${plan.it.id}">${ic('cal')}<span class="ell">${esc(plan.it.title)}, from ${esc(CG.coach.coach_name || 'your coach')}${plan.sv !== 1 ? '. Sized to your target: an estimate' : ''}</span></button>${plan.rows.length > 1 ? `<button class="btn sm ghost" data-act="mpLogDayT" data-id="${plan.it.id}" data-i="${plan.i}">Log the rest</button>` : ''}</div>` : ''}</section>`;
+}
+A.nvMeal = ({ meal }) => {
+  const shut = LS.get('ember:nvShut') || {};
+  shut[meal] = !shut[meal];
+  LS.set('ember:nvShut', shut);
+  render();
+};
+/* the five tiles under the diary; a tile with nothing behind it is not drawn */
+function nvTiles() {
+  const cards = cbCards(),
+    left = shopLeft(),
+    coachMenu = typeof mpMineNow === 'function' ? mpMineNow() : null,
+    tile = (act, icon, t, sub, id, data = '') =>
+      `<button class="nv-k" data-act="${act}" id="${id}" ${data}>${ic(icon)}<span><b>${t}</b><small>${sub}</small></span></button>`,
+    ts = [
+      tile(
+        'cbOpen',
+        'book',
+        'Recipes',
+        cards.length ? (cards.length === 1 ? 'One recipe' : cards.length + ' recipes') : 'Build once, log in a tap',
+        'nvRecipes',
+      ),
+    ];
+  if (AI.sample)
+    ts.push(
+      typeof A.airOpen === 'function'
+        ? tile('airOpen', 'spark', 'AI recipes', 'From what you have', 'nvAir')
+        : tile('ideas', 'spark', 'AI recipes', 'What fits today', 'nvAir'),
+    );
+  if (typeof A.mpMine === 'function' && coachMenu)
+    ts.push(tile('mpMine', 'cal', 'Menus', esc(coachMenu.title), 'nvMenus'));
+  else if (coachMenu)
+    ts.push(tile('mpOpen', 'cal', 'Menus', esc(coachMenu.title), 'nvMenus', `data-id="${coachMenu.id}"`));
+  else if (AI.sample)
+    ts.push(
+      tile(
+        'mealPlan',
+        'cal',
+        'Menus',
+        P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d).toLowerCase() : 'This week’s meals',
+        'nvMenus',
+      ),
+    );
+  ts.push(
+    tile(
+      'shopOpen',
+      'bag',
+      'Shopping list',
+      left ? (left === 1 ? 'One thing to get' : left + ' things to get') : 'Empty',
+      'nvShop',
+    ),
+  );
+  // supplements from the coach (08wo-supps.js, where that is part of the app)
+  // eslint-disable-next-line no-undef -- part of the app once the supplements work is merged; until then not drawn
+  if (A.suppPage && typeof suppStacks === 'function' && suppStacks().length)
+    ts.push(
+      tile(
+        'suppPage',
+        'leaf',
+        'Supplements',
+        'From ' + esc((CG.coach && CG.coach.coach_name) || 'your coach'),
+        'nvSupps',
+      ),
+    );
+  return `<div class="nv-2 nv-tiles${ts.length % 2 ? ' odd' : ''}" id="nvKitchen">${ts.join('')}</div>`;
 }
 /* this week against target: a bar a day, the averages, and one sentence made by counting */
 function nvFoodWeek() {
@@ -329,17 +463,12 @@ A.nvFoodTrends = () => {
   S.pv = 'food';
   A.tab({ tab: 'progress' });
 };
-function nvKitchen() {
-  const nr = Object.keys(S.recipes).length,
-    nf = Object.keys(S.foods).length,
-    tile = (act, icon, t, s) =>
-      `<button class="nv-k" data-act="${act}">${ic(icon)}<span><b>${t}</b><small>${s}</small></span></button>`;
-  return `<div class="nv-kit"><div class="nv-g out">Your kitchen</div><div class="nv-2" id="nvKitchen">${tile('openRecipes', 'book', 'Recipes and meals', nr ? nr + ' saved' : 'Build once, log in a tap')}${tile('openFoods', 'label', 'My foods', nf ? nf + ' saved' : 'From a label')}${recipeLinkOn() ? tile('newRecipeLink', 'link', 'Recipe from a link', 'Any recipe site') : ''}${AI.sample ? tile('mealPlan', 'cal', 'Meal plan', P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d).toLowerCase() : 'A week to your targets') : ''}</div></div>`;
-}
 function nvTools(d) {
   const f = P.fast,
     cf = (d.cf || []).reduce((s, c) => s + c.mg, 0);
   return `<section class="nv-card" id="nvTools"><div class="nv-hd"><h2>Targets and tools</h2></div>
+    ${nvRow('openFoods', 'label', 'My foods', Object.keys(S.foods).length ? Object.keys(S.foods).length + ' saved, from labels' : 'Add a food from its label')}
+    ${recipeLinkOn() ? nvRow('newRecipeLink', 'link', 'Recipe from a link', 'Any recipe site, read and matched to the food data') : ''}
     ${nvRow('openTargets', 'target', fmt(P.t.k) + ' kcal a day', `Protein ${P.t.p} g, carbs ${P.t.c} g, fat ${P.t.f} g${P.tBy === 'coach' && hasCoach() ? '. Set by ' + esc(CG.coach.coach_name || 'your coach') : ''}`)}
     ${nvRow('myTrainKcal', 'dumbbell', 'Training days', P.t.kT ? fmt(P.t.kT) + ' kcal on the days you train' : 'Set a different calorie target for the days you train')}
     ${nvRow(f && f.on ? 'fastSheet' : 'fastOn', 'clock', 'Fasting timer', f && f.on ? (f.start ? 'Fasting now' : f.goal + ' hour fasts') : 'Off. Turn on to time your fasts')}
@@ -348,19 +477,27 @@ function nvTools(d) {
     ${nvRow('importDiary', 'upload', 'Bring your diary from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at).toLowerCase() : 'MyFitnessPal, Cronometer, Lose It! and others')}
     ${nvRow('dataSources', 'db', 'Data and sources', 'Where the food figures come from')}</section>`;
 }
+/* closing out the day: it was at the foot of Today, and belongs with the diary it closes */
+function nvCloseDay(d, isToday) {
+  return d.done
+    ? `<div class="between card" id="nvClosed"><span class="row">${ic('check')}<b>Day closed</b></span><span class="pill ${d.zone ? 'good' : ''}">${d.zone ? 'In your zone' : 'Outside your zone'}</span></div>`
+    : d.e.length
+      ? `<button class="btn" data-act="closeDay" id="nvClose">${ic('check')} Close out ${isToday ? 'today' : 'this day'}</button>`
+      : '';
+}
 function viewNutrition() {
   const d = day(),
     t = totals(d),
     z = zone(d),
     isToday = S.date === today(),
-    l = leftNow(),
     m = isToday ? measuredTdee() : { ok: false };
   warmDay(addDays(S.date, -1));
   return `<div class="nv-h1">Nutrition</div>
   <div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
-  ${nvDayCard(d, t, z)}${nvDiary(d)}
-  ${foodTodayCard()}
-  ${isToday && AI.sample ? `<button class="pstrip" data-act="ideas" id="nvIdeas">${ic('spark')}<span class="grow" style="min-width:0"><b>What can I eat?</b><small style="white-space:normal">Dishes that fit ${fmt(l.k)} kcal and ${l.p} g protein</small></span>${ic('chev-r')}</button>` : ''}
-  ${nvKitchen()}${nvFoodWeek()}${nvTools(d)}
+  ${nvStreak()}${nvDayCard(d, t, z)}${nvDiary(d)}
+  ${exerciseCard(d, t)}${svSection(d)}
+  ${nvCloseDay(d, isToday)}
+  ${nvTiles()}
+  ${nvFoodWeek()}${nvTools(d)}
   ${m.ok ? `<button class="pstrip" data-act="myInsightsOpen" id="nvKnow">${ic('chart')}<span class="grow" style="min-width:0"><b>Worth knowing</b><small style="white-space:normal">From your last ${m.days} logged days, about ${fmt(m.tdee)} kcal a day holds your weight level. Estimate.</small></span>${ic('chev-r')}</button>` : ''}`;
 }

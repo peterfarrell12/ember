@@ -51,8 +51,8 @@ const coach = async (width, height = 900, dark = false) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -119,7 +119,7 @@ try {
     await pg.click('[data-act="ccTab"][data-t="train"]');
     await pg.waitForSelector('#trsOn');
     assert.match(await pg.innerText('#trsOn'), /starts \w+ \d+ \w+/);
-    await pg.click('[data-act="ccTab"][data-t="over"]');
+    await pg.click('[data-act="ccTab"][data-t="road"]'); // their plan is on the Roadmap tab
   });
 
   await step('weigh-ins three times a week and photos every two weeks, as habits that tick themselves', async () => {
@@ -206,31 +206,23 @@ try {
     await p.fill('#hcM', '6');
     await p.fill('#hcY', '1990');
     await p.click('#hcCard .btn');
-    await p.waitForSelector('#quick');
-    await p.click('[data-act="tilesPick"]');
-    await p.waitForSelector('#tilesPick [data-k="rec"]');
-    await p.click('#tilesPick [data-k="caf"]').catch(() => {});
-    if ((await p.getAttribute('#tilesPick [data-k="rec"]', 'aria-pressed')) !== 'true') {
-      if ((await p.locator('#tilesPick [aria-pressed="true"]').count()) >= 4)
-        await p.click('#tilesPick [aria-pressed="true"] >> nth=3');
-      await p.click('#tilesPick [data-k="rec"]');
-    }
-    await p.click('#tilesPick .btn');
-    await p.waitForSelector('#quick [data-act="bodyType"]');
-    await p.waitForFunction(() => !document.querySelector('.scrim'));
-    assert.match(await p.innerText('#quick'), /Sleep and steps/);
-    await p.click('#quick .tkb[data-act="bodyType"]');
+    // from the green plus, on any screen: Sleep opens the sheet to type sleep and steps in
+    await p.waitForSelector('#fvHead');
+    await p.click('#chipAdd');
+    await p.click('#quickAdd .qa-t[data-to="sleep"]');
     await p.waitForSelector('#btBody');
     await p.fill('#btH', '7');
     await p.fill('#btM', '30');
     await p.fill('#btS', '9200');
     await shot(p, 'sleep-steps-typed-390');
     await p.click('[data-act="bodyTypeSave"]');
-    await p.waitForFunction(() => /Typed by you/.test(document.querySelector('#quick').innerText));
-    assert.match(await text(p, '#quick'), /7h 30/);
+    await p.waitForSelector('#fvSleep');
+    assert.match(await text(p, '#fvSleep'), /7h 30/);
+    assert.match(await text(p, '#fvSteps'), /9,200/);
     // a quest or a habit met by the steps may celebrate first
     while (await p.locator('#cele [data-act="celeNext"]').count()) await p.click('#cele [data-act="celeNext"]');
-    await p.click('#quick .tkb[data-act="bodyType"]');
+    await p.click('#chipAdd');
+    await p.click('#quickAdd .qa-t[data-to="sleep"]');
     await p.waitForSelector('#btBody');
     assert.equal(await p.inputValue('#btH'), '7');
     assert.equal(await p.inputValue('#btM'), '30');

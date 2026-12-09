@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 1,
+      v: 2,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -46,37 +46,21 @@ export const TOURS = {
         {
           at: 'nav.home',
           go: 'co.home',
-          wide: 'desk',
-          t: 'Your dashboard',
-          s: 'Every section is down this side bar. The dashboard is where a coaching day starts: who needs you, and what is on today.',
+          t: 'Coach Command',
+          s: 'Where a coaching day starts: the day’s check-ins, who needs you, and a light you set for every client.',
         },
         {
           at: 'nav.clients',
           go: 'co.home',
-          t: 'Home',
-          wide: 'phone',
-          s: 'Your dashboard and every client, one under the other. Shortcuts to the rest are at the foot of this page.',
-        },
-        {
-          at: 'nav.clients',
-          go: 'co.home',
-          wide: 'desk',
           t: 'Clients',
-          s: 'Everyone in one table you can search, filter and sort. A row opens that client’s page.',
+          s: 'Everyone in one list you can search, filter and sort on a computer. A row opens that client’s page.',
         },
         {
-          at: 'nav.library',
+          at: 'nav.more',
           go: 'co.home',
           wide: 'phone',
-          t: 'Library',
-          s: 'What you make once and give to many: programmes, recipes, meal plans, packages and guides.',
-        },
-        {
-          at: 'nav.coAdd',
-          go: 'co.home',
-          wide: 'phone',
-          t: 'Add a client',
-          s: 'Invite someone, bring several over from another app, or keep a record by hand.',
+          t: 'More',
+          s: 'Every other page: check-ins, your Library, habits, forms, group chats, your business and Settings.',
         },
         {
           at: 'nav.msgs',
@@ -114,7 +98,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 2,
+      v: 3,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -124,26 +108,31 @@ export const TOURS = {
           at: 'dash.line',
           go: 'co.home',
           t: 'The day in one line',
-          s: 'Counted from what is waiting: check-ins to answer, clients to look at, calls today. Brief me asks Ember AI for a longer read, only when you ask.',
+          s: 'Counted from what is waiting: check-ins to answer, clients to look at, calls today.',
         },
         {
-          at: 'dash.health',
+          at: 'dash.nums',
           go: 'co.home',
-          t: 'Everyone, by state',
-          s: 'Needs a look, quiet, new, on track or paused. Pressing a state opens Clients showing just those people.',
+          t: 'The day’s check-ins',
+          s: 'How many are due, done, overdue and missed. On a computer the tabs above the board choose a check-in day.',
+        },
+        {
+          at: 'dash.board',
+          go: 'co.home',
+          t: 'A light for every client',
+          s: 'On track, Check in or Book a call. Change a light from the button on a card, or by dragging the card on a computer, and leave yourself a note for next week. A dashed card is Ember’s suggestion. Only you see any of it.',
         },
         {
           at: 'dash.todo',
           go: 'co.home',
-          t: 'To do, one row a person',
+          t: 'Who needs you, one row a person',
           s: 'Everything waiting about someone sits on their row, the most pressing first. The chips above keep one kind: check-ins, messages, clients to look at.',
         },
         {
-          at: 'nav.coHeat',
+          at: 'dash.brief',
           go: 'co.home',
-          wide: 'phone',
-          t: 'Shortcuts',
-          s: 'Everything that is not a tab is here: the fortnight ahead, Habits, Forms, Groups, Automations and Settings.',
+          t: 'In brief',
+          s: 'A few lines counted from the board. Ember AI writes a longer read only when you ask for it.',
         },
         {
           at: 'dash.arrange',
@@ -197,7 +186,7 @@ export const TOURS = {
     },
     {
       id: 'co-client',
-      v: 3,
+      v: 4,
       t: 'A client’s page',
       s: 'Where one person stands, what changed, and the way round their sections.',
       mins: 2,
@@ -218,8 +207,8 @@ export const TOURS = {
         {
           at: 'client.areas',
           go: 'co.client',
-          t: 'Where they stand',
-          s: 'Nutrition, training, weight, wellness and their check-in, over 7, 14 or 30 days, and above them what changed since you last looked (they are never told). An area they do not share says so.',
+          t: 'This week, on one screen',
+          s: 'Their page opens on the Check-in tab: their latest check-in, the week at a glance, their weight and quick changes. Under it, what changed since you last looked. An area they do not share says so.',
         },
         {
           at: 'client.tab.food',
@@ -227,7 +216,7 @@ export const TOURS = {
           try: true,
           until: 'client.food',
           t: 'Open a section',
-          s: 'Each section goes into depth on one thing, and a dot means something waits there. Press Nutrition.',
+          s: 'Seven tabs: Check-in, Calendar, Roadmap, Training, Nutrition, Progress and Notes. A dot means something waits there. Press Nutrition.',
         },
         {
           at: 'client.food',
@@ -245,14 +234,14 @@ export const TOURS = {
           go: 'co.client',
           wide: 'desk',
           t: 'The conversation, beside the page',
-          s: 'Message this client without leaving what you are reading. It folds away, and stays as you left it.',
+          s: 'Message this client without leaving what you are reading. It folds away, stays as you left it, and starts folded on the Check-in tab.',
         },
         {
           at: 'client.msgs',
           go: 'co.client',
           wide: 'phone',
           t: 'The conversation, on their page',
-          s: 'The last few messages and a line to reply, without leaving their Overview. See all opens the whole conversation.',
+          s: 'The last few messages and a line to reply, without leaving their page. See all opens the whole conversation.',
         },
         {
           at: 'client.step',
@@ -265,47 +254,47 @@ export const TOURS = {
     },
     {
       id: 'co-checkin',
-      v: 3,
+      v: 4,
       t: 'A check-in, start to finish',
-      s: 'One area at a time, a note for each, and the pile worked down.',
+      s: 'One screen for the whole check-in, a note for each area, and the pile worked down.',
       mins: 2,
       needs: 'samples',
       steps: [
         {
-          at: 'ck.areas',
+          at: 'ck.answers',
           go: 'co.review',
-          t: 'One area at a time',
-          s: 'Their answers are sorted into food, training, body, sleep and energy, mood and their own words. Go through them in order, or jump to one. A dot means something stands out.',
+          t: 'What they said',
+          s: 'Their answers, sorted by area, each with last time’s beside it. Note writes a line about an area, and Minimise folds the panel to a bar that follows you round their page.',
         },
         {
           at: 'ck.week',
           go: 'co.review',
-          t: 'What they shared',
-          s: 'Their week in this area, from what they share, with what stands out said in words.',
+          t: 'The week at a glance',
+          s: 'The seven days the check-in looks back on, a square a day: sessions, calories, protein, steps and sleep, from what they share. A shaded square is a day that was off.',
         },
         {
-          at: 'ck.answers',
+          at: 'ck.areas',
           go: 'co.review',
-          t: 'What they said',
-          s: 'Their answers about this area, each with last time’s under it. A number they give every week is drawn as a line.',
+          t: 'What stands out',
+          s: 'Counted by Ember from those days, in plain words. Ember AI reads it only when you ask, and nothing it writes goes out by itself.',
+        },
+        {
+          at: 'ck.targets',
+          go: 'co.review',
+          t: 'Quick changes',
+          s: 'Calories, protein and steps, saved as you change them. The client’s app updates straight away and tells them, unless they asked to be asked first, and your reply says the change in plain words.',
         },
         {
           at: 'ck.reply',
-          go: 'co.review',
-          t: 'Your note on it',
-          s: 'A line or two on this area, or nothing. Saved replies drop in with a press, and Ember AI can draft one when you ask; nothing it writes goes out by itself.',
+          go: 'co.reviewReply',
+          t: 'Your reply',
+          s: 'What you say overall. Each of your notes goes under the answers it is about, so they see what you picked up. Saved replies drop in with a press.',
         },
         {
           at: 'ck.overall',
           go: 'co.reviewReply',
-          t: 'Your reply, as they get it',
-          s: 'What you say overall comes first, then each of your notes under the answer it is about, so they see what you picked up.',
-        },
-        {
-          at: 'ck.targets',
-          go: 'co.reviewReply',
-          t: 'New targets with the reply',
-          s: 'Tick this to send new targets along with it. The client is asked first: nothing changes until they accept.',
+          t: 'Green, amber or red',
+          s: 'How they are doing, for your eyes only, with a note to yourself for next week. The client never sees the colour or the note.',
         },
         {
           at: 'ck.send',
@@ -318,13 +307,13 @@ export const TOURS = {
           go: 'co.inbox',
           wide: 'desk',
           t: 'Every check-in in one place',
-          s: 'To answer, late, due this week and answered, each a tab, with a filter by form and by your tags. Each client’s own Check-ins section has theirs week by week.',
+          s: 'To answer, late, due this week and answered, each a tab, with a filter by form and by your tags. Each client’s Check-in tab has all of theirs week by week.',
         },
       ],
     },
     {
       id: 'co-reach',
-      v: 4,
+      v: 5,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -351,8 +340,8 @@ export const TOURS = {
         {
           at: 'nav.journeys',
           go: 'co.reach',
-          t: 'Journeys',
-          s: 'A route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
+          t: 'Challenges',
+          s: 'A journey is a route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
         },
         {
           at: 'nav.biz',
@@ -378,19 +367,27 @@ export const TOURS = {
     },
     {
       id: 'co-library',
-      v: 1,
+      v: 2,
       t: 'Your Library',
       s: 'Make something once, with Ember AI or by hand, and give it to anyone.',
       mins: 1,
       needs: 'samples',
       steps: [
         {
-          at: 'nav.library',
+          at: 'nav.ltrain',
           go: 'co.shut',
+          wide: 'desk',
           try: true,
-          until: 'lib.find',
-          t: 'Library',
-          s: 'Press Library, where what you make once lives.',
+          until: 'lib.shelves',
+          t: 'Your Library',
+          s: 'Press Programmes. Programmes, Nutrition and Vault each open your Library, where what you make once lives.',
+        },
+        {
+          at: 'nav.more',
+          go: 'co.shut',
+          wide: 'phone',
+          t: 'Your Library',
+          s: 'Programmes, Nutrition and Vault are under More. Each opens your Library, where what you make once lives.',
         },
         {
           at: 'lib.ask',
@@ -476,12 +473,24 @@ export const TOURS = {
     },
     {
       id: 'co-cal',
-      v: 1,
+      v: 2,
       t: 'The calendar',
-      s: 'What is on each of a client’s days, and putting something there.',
+      s: 'Every client’s days in one calendar, then what is on each of one client’s days, and putting something there.',
       mins: 1,
       needs: 'samples',
       steps: [
+        {
+          at: 'nav.ccal',
+          go: 'co.ccalNav',
+          t: 'Everyone’s calendar',
+          s: 'Calendar puts every client’s days in one month or week: sessions planned and done, check-ins due, calls and what you set.',
+        },
+        {
+          at: 'ccal.view',
+          go: 'co.ccal',
+          t: 'One month for everyone',
+          s: 'Filter it by sessions, check-ins or calls. Pick a day to see it in full, and open a row to go to that client’s own calendar on that day.',
+        },
         {
           at: 'client.tab.cal',
           go: 'co.client',
@@ -512,7 +521,7 @@ export const TOURS = {
     },
     {
       id: 'co-first',
-      v: 1,
+      v: 2,
       t: 'Your first real client',
       s: 'Inviting someone, or bringing your clients over from another app.',
       mins: 1,
@@ -526,16 +535,22 @@ export const TOURS = {
           s: 'Press Add a client. Nothing is sent from here.',
         },
         {
-          at: 'add.pick',
+          at: 'add.form',
           go: 'co.add',
-          t: 'Three ways in',
-          s: 'Invite them to Ember, bring several over from a spreadsheet or another coaching app, or keep a record by hand for someone who will not use the app.',
+          t: 'One screen, on the call',
+          s: 'Their name and email, the day their check-in is due, and a programme, a package and start photos if you know them. They get a link that names you and choose what you can see.',
+        },
+        {
+          at: 'add.next',
+          go: 'co.add',
+          t: 'What happens next',
+          s: 'Read from what every new client gets and from your automations, so it is what will really happen once they accept. Change either from the two links under it.',
         },
         {
           at: 'add.pick',
           go: 'co.add',
-          t: 'What an invitation does',
-          s: 'They get a link that names you, sign up and choose what you can see. Your welcome and forms reach them the moment they accept.',
+          t: 'The other two ways',
+          s: 'Bring several over from a spreadsheet or another coaching app, or keep a record by hand for someone who will not use the app.',
         },
         {
           at: 'setup.card',
@@ -551,27 +566,27 @@ export const TOURS = {
   me: [
     {
       id: 'me-today',
-      v: 3,
-      t: 'Today',
-      s: 'What is left to eat, what there is to do, and the quickest ways to log.',
+      v: 4,
+      t: 'Overview',
+      s: 'What today needs, how you are trending, and the quickest ways to add something.',
       mins: 1,
       steps: [
         {
           go: 'me.today',
-          t: 'Today',
-          s: 'Each day starts here. This is a short walk round the screen: nothing is logged or changed while you look.',
-        },
-        {
-          at: 'today.week',
-          go: 'me.today',
-          t: 'Your week',
-          s: 'A flame for each day you logged something. Press any day to open it, and the count at the top is your days in a row.',
+          t: 'Overview',
+          s: 'Each day starts here, and one look says what today needs. This is a short walk round the screen: nothing is logged or changed while you look.',
         },
         {
           at: 'today.hero',
           go: 'me.today',
-          t: 'What is left today',
-          s: 'Calories left against your budget, the zone that counts as on target, and protein, carbohydrate, fat and fibre below.',
+          t: 'Your targets for today',
+          s: 'Calories, protein, steps and your session, whichever are set. With a coach, these are the ones they set for you. Press one to open it.',
+        },
+        {
+          at: 'today.meals',
+          go: 'me.today',
+          t: 'Food so far',
+          s: 'Calories, protein, carbohydrate, fat and fibre against your targets. Your diary is one press away, in Nutrition.',
         },
         {
           at: 'today.todo',
@@ -580,16 +595,16 @@ export const TOURS = {
           s: 'Your habits and tasks, and anything a coach has set. Targets like steps and water show how far along you are and tick themselves. The arrow folds the list to one line.',
         },
         {
-          at: 'today.meals',
+          at: 'today.progress',
           go: 'me.today',
-          t: 'Your food',
-          s: 'Each meal with what is in it. The plus beside a meal adds straight to that meal, and a food opens to change its amount.',
+          t: 'Your progress',
+          s: 'Steps, sleep, weight and photos as small charts, once there is something to draw. Each one opens the full view.',
         },
         {
           at: 'today.add',
           go: 'me.today',
           t: 'Add anything',
-          s: 'Search, scan a barcode, take a photo or describe what you ate. Water, exercise and a weigh-in are here too.',
+          s: 'The plus is on every screen: a workout, a meal, water, photos, body stats, sleep or a habit.',
         },
         {
           at: 'today.voice',
@@ -598,16 +613,16 @@ export const TOURS = {
           s: 'Tap and say what you ate. Ember AI logs each food at a usual portion, marked as an estimate for you to check.',
         },
         {
-          at: 'today.quick',
+          at: 'nav.hub',
           go: 'me.today',
-          t: 'Four quick trackers',
-          s: 'One press adds to each. You choose which four under Settings, Appearance.',
+          t: 'Hub and More',
+          s: 'Check-ins, messages, group chats and journeys are in Hub. The calendar, the exercise library, your devices and settings are in More.',
         },
       ],
     },
     {
       id: 'me-coach',
-      v: 1,
+      v: 2,
       t: 'Your coach',
       s: 'What your coach sees, where their plan for you lives, and how to reach them.',
       mins: 1,
@@ -629,7 +644,7 @@ export const TOURS = {
           at: 'coach.plan',
           go: 'me.coach',
           t: 'Your plan',
-          s: 'Everything your coach has set for you, in one list. Your diary stays your own: a change from your coach arrives as an offer for you to accept.',
+          s: 'Everything your coach has set for you, in one list. A new programme arrives as an offer you accept; a change to your calorie, protein or steps target applies straight away unless you ask to be asked first.',
         },
         {
           at: 'coach.msgs',
@@ -640,14 +655,14 @@ export const TOURS = {
         {
           at: 'coach.box',
           go: 'me.today',
-          t: 'Your coach on Today',
-          s: 'Anything new from your coach sits in this one box: a message, a check-in that is due, an offer to accept.',
+          t: 'Your coach on Overview',
+          s: 'Anything from your coach that needs an answer sits in this one box: an offer to accept, a request, a reply to read.',
         },
         {
-          at: 'coach.chat',
-          go: 'me.today',
-          t: 'One press away',
-          s: 'This button opens your conversation from anywhere in the app.',
+          at: 'hub.tiles',
+          go: 'me.hub',
+          t: 'Everything else is in Hub',
+          s: 'Your messages, group chats, journeys and what your coach sent you. A number on the Hub tab says something is waiting.',
         },
       ],
     },
@@ -656,7 +671,7 @@ export const TOURS = {
 
 /* Every way round the app (each side bar entry, each phone tab, each Home shortcut on a coach's phone) is either
    lit by a step of that side's chapters or listed here with the reason it is left out. web/test/tours.test.mjs
-   finds the ways round in the screens themselves (coSidebar, coTabs, dhPhone, modeSideHtml for a coach; meSidebar
+   finds the ways round in the screens themselves (coSidebar, coTabs, cmMore, modeSideHtml for a coach; meSidebar
    and meTabs for a person) and fails on one that is neither, and on a line here that no screen has any more. So a
    new entry in a side bar or a tab bar asks, in the test, whether the tour should show it.
    A way round is named by its data-tour name, else nav. and its tab, else nav. and its action. */
@@ -669,30 +684,34 @@ export const TOUR_LEFT_OUT = {
     'nav.mvOpen': 'Moving from another app is one of the three ways in that Your first real client shows',
     'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
     'nav.feed': 'Only in the device-only mode, which has no tour',
+    'nav.library':
+      'The Library with everything in it: the Your Library chapter goes there by its own move; a tab only in the device-only mode',
+    'nav.recipes': 'Nutrition opens the same Library as Programmes, which the Your Library chapter lights',
+    'nav.vault': 'Vault opens the same Library as Programmes, which the Your Library chapter lights',
+    'nav.coHeat': 'Day by day is one of the pages under More, which Getting around lights on a phone',
     'nav.coProfile': 'Shown in place of Invite only before coaching is on, in the device-only mode, which has no tour',
     'nav.coSlots': 'Times for calls is set once, from Get set up or Settings; Sample clients book nothing',
     'nav.coExport': 'Export your work is a one-off download that says what it holds on its own screen',
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
+    'nav.team':
+      "Team is for a business with several coaches; a chapter for it is the owner's decision, and the Sample clients have no team",
     'nav.dhArrange':
-      'The phone copy of Arrange this page, which the Your desk chapter lights on the desk (dash.arrange)',
+      'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },
   me: {
-    'nav.today':
-      "The Today chapter walks the page itself; the tab waits for a Getting around chapter of the person's own",
-    'nav.train': "Waits for the person's Train chapter, not written yet",
+    'nav.today': 'The Overview chapter walks the page itself, and it is the screen the app opens on',
+    'nav.train': "Fitness waits for the person's training chapter, not written yet",
     'nav.nutrition': "Waits for the person's logging chapter, not written yet",
     'nav.progress': "Waits for the person's Progress chapter, not written yet",
-    'nav.hbView': "Habits wait for the person's habits chapter, not written yet; Today lights To do today",
+    'nav.hbView': "Habits wait for the person's habits chapter, not written yet; Overview lights To do today",
     'nav.myInsightsOpen': "Insights wait for the person's Progress chapter, not written yet",
-    'nav.quests':
-      'Streak and quests open from the flame and explain themselves; Quests is a tab only in the device-only mode',
-    'nav.cal': "The calendar waits for the person's Train chapter, not written yet",
-    'nav.addWeight': 'Weighing in is one of the things the plus offers, which the Today chapter lights',
-    'nav.voice': 'Talking to Ember AI is the microphone, which the Today chapter lights (today.voice)',
-    'nav.coachSpace':
-      "The Your coach chapter walks the coach's space itself; the side bar entry is the computer's way in",
+    'nav.quests': 'Streak and quests open from the flame and explain themselves',
+    'nav.cal':
+      "The calendar opens from Overview's date and from More; it waits for the person's Fitness chapter, not written yet",
+    'nav.addWeight': 'Weighing in is one of the things the plus offers, which the Overview chapter lights',
+    'nav.voice': 'Talking to Ember AI is the microphone, which the Overview chapter lights (today.voice)',
     'nav.find': "The computer's search; waits for a Getting around chapter of the person's own",
-    'nav.you': 'The You page lists the person and their tools, and names itself',
+    'nav.you': 'More is named on the last step of the Overview chapter, and its rows name themselves',
     'nav.settings': 'Settings is where the tour is taken again, and its sections name themselves',
   },
 };

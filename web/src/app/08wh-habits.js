@@ -508,7 +508,7 @@ function todoRows(k) {
         });
     const sp = d.sp || {};
     if (coached())
-      for (const s of ((P.co || {}).supps || {}).list || [])
+      for (const s of suppFlat())
         rows.push({
           kind: 'supp',
           title: s.n,

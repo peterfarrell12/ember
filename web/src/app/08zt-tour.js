@@ -80,7 +80,7 @@ const tuSample = () => {
 function tuHome() {
   closeAll();
   ckClose();
-  const tab = TU.side === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today';
+  const tab = TU.side === 'coach' ? coHomeTab() : 'today';
   if (S.tab !== tab) A.tab({ tab });
 }
 const TOUR_GO = {
@@ -118,15 +118,16 @@ const TOUR_GO = {
     closeAll();
     A.tab({ tab: 'msgs' });
   },
-  // what reaches every client: down the side bar on a computer, tiles under the Library on a phone
+  // what reaches every client: down the side bar on a computer, under More on a phone
   'co.reach': () => {
-    /* on a computer they are in the side bar; on a phone they are the Home screen's shortcuts */
-    if (coDesk()) closeAll();
-    else tuHome();
+    closeAll();
+    if (coDesk()) return;
+    ckClose();
+    if (S.tab !== 'more') A.tab({ tab: 'more' });
   },
+  // the Library on Everything, where the box, New and the one search are
   'co.library': () => {
-    if (!lbIsTab(S.tab)) A.tab({ tab: 'library' });
-    else if (LBX.q || LB.open) A.lbShelf({ s: '' });
+    if (S.tab !== 'library' || LBX.q || LB.open) A.lbShelf({ s: '' });
     else closeAll();
   },
   'co.forms': () => {
@@ -141,6 +142,15 @@ const TOUR_GO = {
   'co.hbsClients': () => {
     TOUR_GO['co.hbs']();
     if (HBV !== 'clients') A.hbsView({ k: 'clients' });
+  },
+  // the calendar across every client: the side bar on a computer, a tile under More on a phone
+  'co.ccalNav': () => {
+    closeAll();
+    if (!coDesk() && S.tab !== 'more') A.tab({ tab: 'more' });
+  },
+  'co.ccal': () => {
+    closeAll();
+    if (S.tab !== 'ccal') A.tab({ tab: 'ccal' });
   },
   // a Sample client's calendar, as their Calendar section opens it
   'co.cal': () => {
@@ -158,8 +168,12 @@ const TOUR_GO = {
   /* a person's own app */
   'me.today': () => {
     tuHome();
-    if (S.date !== today()) goDate(today());
+    if (S.date !== today() || S.tab !== 'today') A.tab({ tab: 'today' });
     $('#main').scrollTop = 0;
+  },
+  'me.hub': () => {
+    closeAll();
+    A.tab({ tab: 'hub' });
   },
   'me.coach': () => A.coachSpace(),
   'me.share': () => {
@@ -322,7 +336,7 @@ async function tuGoto(i, dir = 1) {
 }
 /* a step with no name of its own (an opening card) is "there" when its move has nothing left to do */
 function tuAt(go) {
-  if (go === 'co.home') return !sheets.length && S.tab === (coDesk() ? 'home' : 'clients');
+  if (go === 'co.home') return !sheets.length && S.tab === coHomeTab();
   if (go === 'me.today') return !sheets.length && S.tab === 'today' && S.date === today();
   return false;
 }

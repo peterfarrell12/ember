@@ -74,7 +74,7 @@ const open = async ({ width = 390, guided = true, sex = 'm', offer = false, sche
   pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto(APP);
   if (guided) await consent(pg);
-  await pg.waitForSelector('.tabs [data-tab="progress"]');
+  await pg.waitForSelector('.tabs [data-tab="today"]');
   return pg;
 };
 const consent = async pg => {
@@ -98,8 +98,8 @@ const noSideScroll = async pg =>
   );
 const settings = async pg => {
   // a phone goes by the You page; a computer has Settings in the side bar
-  if (await pg.locator('#chipYou').isVisible()) {
-    await pg.click('#chipYou');
+  if (await pg.locator('#chipYou:not(.hide), .tabs [data-tab="you"]').first().isVisible()) {
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="stOpen"]');
   } else await pg.click('.mw-side [data-tab="settings"], [data-act="tab"][data-tab="settings"]');
   await pg.click('[data-act="stGo"][data-sec="prof"]');
@@ -107,7 +107,7 @@ const settings = async pg => {
 };
 const today = async pg => {
   await pg.click('.tabs [data-tab="today"]');
-  await pg.waitForSelector('.datenav');
+  await pg.waitForSelector('#fvHead');
 };
 const mockdb = pg => pg.evaluate(() => JSON.parse(localStorage.getItem('mockdb')));
 
@@ -117,7 +117,8 @@ try {
 
   await step('nothing about a cycle shows until it is switched on', async () => {
     assert.equal(await pg.locator('#cyLine').count(), 0);
-    await pg.click('.tabs [data-tab="progress"]');
+    await pg.click('.tabs [data-tab="today"]');
+    await pg.click('#fvProgress [data-tab="progress"]');
     assert.equal(await pg.locator('[data-act="pview"][data-v="cyc"]').count(), 0);
     await settings(pg);
     assert.equal(await pg.getAttribute('#stCycle [role="switch"]', 'aria-checked'), 'false');
@@ -225,7 +226,7 @@ try {
   });
 
   await step('the calendar marks period days, and outlines the days one is expected', async () => {
-    await pg.click('.datenav [data-act="cal"]');
+    await pg.click('#fvHead [data-act="cal"]');
     // the week strip: today's date carries the mark
     await pg.waitForSelector('#calBody .cs-d.now.cyp');
     await shot(pg, '07a-calendar-week');
@@ -245,7 +246,8 @@ try {
   });
 
   await step('Progress has a Cycle view: today, her cycles, what she noticed, and what it is not for', async () => {
-    await pg.click('.tabs [data-tab="progress"]');
+    await pg.click('.tabs [data-tab="today"]');
+    await pg.click('#fvProgress [data-tab="progress"]');
     await pg.click('[data-act="pview"][data-v="cyc"]');
     await pg.waitForSelector('#cyTop');
     assert.match(await text(pg, '#cyTop'), /Today \| Period, day 1/);
@@ -318,13 +320,14 @@ try {
     assert.equal(await pg.locator('#cyConsent').count(), 0, 'the consent is not asked again to change an answer');
     await pg.click('#cyKind [data-val="hc"]');
     await pg.click('#cyGo');
-    await pg.click('.tabs [data-tab="progress"]');
+    await pg.click('.tabs [data-tab="today"]');
+    await pg.click('#fvProgress [data-tab="progress"]');
     await pg.click('[data-act="pview"][data-v="cyc"]');
     assert.match(await text(pg, '#cyWhy'), /on hormonal contraception, so Ember makes no predictions/);
     assert.equal(await pg.locator('#cyViewNext').count(), 0);
     await today(pg);
     assert.equal(await text(pg, '#cyLine'), 'Period, day 1');
-    await pg.click('.datenav [data-act="cal"]');
+    await pg.click('#fvHead [data-act="cal"]');
     await pg.click('#calBody .cs-t');
     await pg.click('[data-act="calNav"][data-n="1"]');
     await pg.waitForSelector('#calBody .cs.open');
@@ -371,7 +374,7 @@ try {
     await shot(p, '12-offer');
     await p.click('.sheet-f [data-act="close"]');
     await p.reload();
-    await p.waitForSelector('.datenav');
+    await p.waitForSelector('#fvHead');
     await p.waitForTimeout(3500);
     assert.equal(await p.locator('#cyOffer').count(), 0, 'not asked a second time');
     await p.context().close();
@@ -434,7 +437,8 @@ try {
     await p.click('#cyKind [data-val="reg"]');
     await p.click('#cyGo');
     await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
-    await p.click('.tabs [data-tab="progress"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.click('#fvProgress [data-tab="progress"]');
     await p.click('[data-act="pview"][data-v="cyc"]');
     await p.waitForSelector('#cyGap');
     assert.match(
@@ -447,7 +451,8 @@ try {
     await p.click('[data-act="cySetup"][data-edit]');
     await p.click('[data-name="cyKind"][data-val="hc"]');
     await p.click('#cyGo');
-    await p.click('.tabs [data-tab="progress"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.click('#fvProgress [data-tab="progress"]');
     await p.waitForSelector('#cyTop');
     assert.equal(await p.locator('#cyGap').count(), 0);
     await p.context().close();
@@ -530,7 +535,8 @@ try {
     await p.click('[data-act="cyPerAdd"]');
     await p.waitForFunction(() => document.querySelectorAll('#cyEdit .cy-pr[data-s]').length === 2);
     await p.keyboard.press('Escape');
-    await p.click('.tabs [data-tab="progress"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.click('#fvProgress [data-tab="progress"]');
     await p.click('[data-act="pview"][data-v="cyc"]');
     await p.waitForSelector('#cyPat');
     const pat = await text(p, '#cyPat');
@@ -548,7 +554,7 @@ try {
   /* ---------- the coach's side, on sample clients: Aoife shares all of it, Niamh her period days, Conor none ---------- */
   const coach = async (width, scheme = 'light') => {
     const p = await open({ width, scheme });
-    await p.click('#chipYou');
+    await p.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await p.click('[data-act="modeGo"][data-m="coach"]');
     await p.waitForTimeout(600);
     if (await p.locator('[data-act="coachSetupLater"]').count()) await p.click('[data-act="coachSetupLater"]');
@@ -561,7 +567,12 @@ try {
     await p.waitForSelector('#chHd');
   };
   const sec = async (p, t) => {
-    await p.click(`[data-act="ccTab"][data-t="${t}"]`);
+    // a section inside one of the seven tabs is reached through its tab
+    const inTab = { ck: 'over', well: 'prog', habits: 'prog' }[t];
+    if (inTab) {
+      await p.click(`[data-act="ccTab"][data-t="${inTab}"]`);
+      await p.click(`[data-act="ccSub"][data-t="${t}"]`);
+    } else await p.click(`[data-act="ccTab"][data-t="${t}"]`);
     await p.waitForTimeout(250);
   };
   const co = await coach(1280);

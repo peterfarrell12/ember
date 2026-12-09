@@ -43,22 +43,68 @@ const CV_SECS = [
   ['train', 'Training'],
   ['well', 'Wellness'],
   ['cal', 'Calendar'],
+  ['road', 'Roadmap'],
   ['ck', 'Check-ins'],
   ['prog', 'Progress'],
   ['habits', 'Habits'],
   ['files', 'Files'],
   ['notes', 'Notes'],
   ['bill', 'Billing'],
+  ['road', 'Roadmap'],
+  ['sum', 'Where they stand'],
 ];
+/* With an account a client's page has seven tabs (Cillian's feedback, 8 December 2026): Check-in, Calendar,
+   Roadmap, Training, Nutrition, Progress, Notes. The sections are the same ones underneath, so every older way
+   in (ccTab with a section's key) still lands: a tab holds one section or a few, and where it holds a few a short
+   row under the tabs moves between them. Each line: the tab's name, then its sections with the name each has in
+   that row. The first is the one the tab opens on. */
+const CV_TABS7 = [
+  [
+    'Check-in',
+    [
+      ['over', 'This week'],
+      ['ck', 'All check-ins'],
+    ],
+  ],
+  ['Calendar', [['cal', 'Calendar']]],
+  ['Roadmap', [['road', 'Roadmap']]],
+  ['Training', [['train', 'Training']]],
+  ['Nutrition', [['food', 'Nutrition']]],
+  [
+    'Progress',
+    [
+      ['prog', 'Body and strength'],
+      ['sum', 'Where they stand'],
+      ['well', 'Wellness'],
+      ['habits', 'Habits'],
+    ],
+  ],
+  [
+    'Notes',
+    [
+      ['notes', 'Notes'],
+      ['files', 'Files'],
+      ['bill', 'Billing'],
+    ],
+  ],
+];
+const cvSeven = c => guided() && c.kind !== 'me';
+/* the seven tabs for this client, each cut to the sections they have */
+function cvTabs7(c) {
+  const has = new Set(cvTabs(c).map(t => t[0]));
+  return CV_TABS7.map(([name, secs]) => ({ name, secs: secs.filter(([k]) => has.has(k)) })).filter(t => t.secs.length);
+}
 function cvTabs(c) {
   const live = c.kind === 'live' && c.link;
   return CV_SECS.filter(
     ([k]) =>
+      ((k !== 'road' && k !== 'sum') || cvSeven(c)) &&
       (k !== 'files' || live) &&
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
       (k !== 'habits' || c.kind !== 'sample' || guided()) && // sample habits show with an account
-      (k !== 'well' || c.kind !== 'me'),
+      (k !== 'well' || c.kind !== 'me') &&
+      (k !== 'road' || (c.kind !== 'me' && guided())), // with an account; the device-only tests keep the prototype's sections
   );
 }
 
@@ -474,8 +520,8 @@ function cvTargetsCard(c, D) {
     cell = (v, l, sub) => `<div><b class="tn">${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`,
     pct = x => (tg.k ? Math.round((x / tg.k) * 100) + '% of calories' : '');
   if (!tg)
-    return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">Set</button></div><p class="small muted">None set. Calories, protein, carbohydrate, fat, fibre, water and the limits you want kept to.</p></section>`;
-  return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">${D.me ? 'Set' : 'Change'}</button></div>
+    return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><span class="row" style="gap:12px">${D.me ? '' : `<button class="link" data-act="nfOpen" data-c="${esc(c.id)}">Work it out</button>`}<button class="link" data-act="coTargets">Set</button></span></div><p class="small muted">None set. Calories, protein, carbohydrate, fat, fibre, water and the limits you want kept to.</p></section>`;
+  return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><span class="row" style="gap:12px">${D.me ? '' : `<button class="link" data-act="nfOpen" data-c="${esc(c.id)}" id="nfFrom">Calculator and meal plan</button>`}<button class="link" data-act="coTargets">${D.me ? 'Set' : 'Change'}</button></span></div>
     <div class="tg-grid">${cell(fmt(tg.k), 'kcal a day', tg.kT ? fmt(tg.kT) + ' on training days' : '')}${tg.p ? cell(tg.p + ' g', 'Protein', [pct(tg.p * 4), kg ? r1(tg.p / kg) + ' g per kg' : ''].filter(Boolean).join(' · ')) : ''}${tg.c ? cell(tg.c + ' g', 'Carbohydrate', pct(tg.c * 4)) : ''}${tg.f ? cell(tg.f + ' g', 'Fat', pct(tg.f * 9)) : ''}${tg.fi ? cell(tg.fi + ' g', 'Fibre') : ''}${tg.w ? cell(fmt(tg.w) + ' ml', 'Water') : ''}${tg.su ? cell(tg.su + ' g', 'Sugars, at most') : ''}${tg.sf ? cell(tg.sf + ' g', 'Saturates, at most') : ''}${tg.sa ? cell(tg.sa + ' g', 'Salt, at most') : ''}${tg.caf ? cell(tg.caf + ' mg', 'Caffeine, at most') : ''}${steps ? cell(fmt(steps), 'Steps a day') : ''}</div>
     ${!D.me && tg.ex ? `<p class="tiny muted">Exercise they log is added to that day's budget. You turned this on; it is off for everyone else.</p>` : ''}
     ${D.live && D.t && D.t.k !== tg.k ? `<p class="tiny muted">In their app today: ${esc(tgWords(D.t))}. What you set is an offer until they accept it.</p>` : ''}${
@@ -709,6 +755,17 @@ function cvNotes(c, D) {
       ${D.own ? `<button class="btn ghost" data-act="coRemove">${ic('trash')} Remove ${esc(D.first)}</button>` : ''}`;
 }
 
+/* the Roadmap tab: where the client is headed and everything set for them. The roadmap itself (phases, targets
+   against averages, the expected weight) is drawn by cvRoadmap where it exists (08vr-roadmap.js). */
+/* Where they stand: the five areas over 7, 14 or 30 days, the fortnight day by day and how engaged they are. It was
+   the middle of the Overview until the Check-in tab took that place; it sits under Progress. */
+function cvSum(c, D) {
+  if (c.paused) return `<p class="empty">Nothing is counted while the coaching is paused.</p>`;
+  return `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}${cgClientEngage(c)}`;
+}
+function cvRoad(c, D) {
+  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}`;
+}
 /* the body of the section that is open */
 function cvBody(c, t) {
   const D = cvData(c);
@@ -736,7 +793,11 @@ function cvBody(c, t) {
                     ? cvNotes(c, D)
                     : t === 'bill'
                       ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
-                      : cvOverview(c, D);
+                      : t === 'road'
+                        ? cvRoad(c, D)
+                        : t === 'sum'
+                          ? cvSum(c, D)
+                          : cvOverview(c, D);
 }
 /* the strip under the name: who they are, and the things a coach does most */
 function cvHead(c) {

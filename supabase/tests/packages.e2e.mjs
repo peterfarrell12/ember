@@ -9,6 +9,18 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async (pg) => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count())
+    return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL("../../web", import.meta.url));
 const env = Object.fromEntries(
   execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" })
@@ -227,14 +239,14 @@ try {
   await step(
     "a coach invites a client, who accepts and shares food",
     async () => {
-      await a.click("#chipYou");
+      await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
       await a.click('[data-act="modeGo"][data-m="coach"]');
       await a.waitForSelector('[data-act="coachSetupLater"]');
       await a.click('[data-act="coachSetupLater"]');
       await a.waitForFunction(() => !document.querySelector(".sheet"));
       await a.click('[data-act="cgInvite"]');
       await a.fill("#ciMe", "Coach Ann");
-      await a.fill("#ciName", "Bee");
+      await a.fill("#ciFirst", "Bee");
       await a.click("#ciGo");
       await a.waitForSelector("#ciOut .sq-code");
       code = (await a.innerText("#ciOut .sq-code")).trim();
@@ -252,10 +264,10 @@ try {
     "the coach writes a lesson in the vault, sent to nobody yet",
     async () => {
       await a.reload();
-      await a.waitForSelector('nav.tabs [data-tab="library"]', {
+      await a.waitForSelector('nav.tabs [data-tab="clients"]', {
         timeout: 20000,
       });
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="vault"]');
       await a.waitForSelector('[data-act="libNew"]');
       await a.click('[data-act="libNew"]');
@@ -281,7 +293,7 @@ try {
   await step(
     "the coach builds a package on the board: the lesson with a question, a weigh-in, a habit and a note",
     async () => {
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="pkgs"]');
       await a.waitForSelector(
         '#pkgList [data-act="pkgNew"], [data-act="pkgNew"]',
@@ -446,7 +458,7 @@ try {
       assert.deepEqual(Object.keys(sent.pkg), [pkgId]);
       assert.match(JSON.stringify(sent.pkr), /wedding in June/);
       await closeSheets(a);
-      await a.click('nav.tabs [data-tab="library"]');
+      await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="pkgs"]');
       await a.click('.pk-card:has-text("Ignite phase")');
       await a.waitForSelector(".pk-refl");

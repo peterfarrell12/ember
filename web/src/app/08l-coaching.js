@@ -56,6 +56,7 @@ async function cgLoad(force) {
       CG.cks,
       CG.page,
       CG.inbox2,
+      CG.team,
       P.co,
       CG.wk,
       PAY.reqs,
@@ -152,9 +153,13 @@ async function cgLoad(force) {
         api.tz(tz).catch(() => {});
       }
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
+      // the team their coach works in, if any, and whether they agreed to its owner seeing what they share
+      CG.team = await api.teamForMe().catch(() => CG.team || null);
       cgPublish();
       cgWeeksSend();
     }
+    if (!coach || coach.status === 'invited') CG.team = null;
+    if (P.mode === 'coach') await tmLoad(force); // the team this coach owns or is in (08vw-team.js)
     await cgMsgs();
     // an invitation a coach addressed to this person's email shows up without a code being passed along
     if (!coach && !LS.get('ember:coachcode')) {
@@ -212,26 +217,30 @@ async function cgKitBuild() {
   if (pg) parts.brand = { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '', photo: pg.photo || '' };
   const kit = { parts };
   if (st.pkg) {
-    if (!LIB.items) await libLoad();
-    if (pkgList().some(x => x.id === st.pkg)) {
-      const chain = pkgChain(st.pkg, '2000-01-01', pkgBodyById),
-        iids = new Set();
-      for (const x of chain) {
-        const b = pkgClean(pkgBodyById(x.id));
-        for (const s of b.steps) if (s.iid) iids.add(s.iid);
-        if (b.welcome) iids.add(b.welcome);
-      }
-      kit.pkg = {
-        when: st.pkgWhen === 'mon' ? 'mon' : 'now',
-        chain: chain.map(x => ({
-          id: x.id,
-          off: Math.round((Date.parse(x.start) - Date.parse('2000-01-01')) / 864e5),
-        })),
-        iids: [...iids].slice(0, 200),
-      };
-    }
+    const pk = await cgPkgKit(st.pkg, st.pkgWhen);
+    if (pk) kit.pkg = pk;
   }
   return kit;
+}
+/* a package as the server starts it for a new client: the package, any that follow it, and the lessons they name */
+async function cgPkgKit(id, when) {
+  if (!LIB.items) await libLoad();
+  if (!pkgList().some(x => x.id === id)) return null;
+  const chain = pkgChain(id, '2000-01-01', pkgBodyById),
+    iids = new Set();
+  for (const x of chain) {
+    const b = pkgClean(pkgBodyById(x.id));
+    for (const s of b.steps) if (s.iid) iids.add(s.iid);
+    if (b.welcome) iids.add(b.welcome);
+  }
+  return {
+    when: when === 'mon' ? 'mon' : 'now',
+    chain: chain.map(x => ({
+      id: x.id,
+      off: Math.round((Date.parse(x.start) - Date.parse('2000-01-01')) / 864e5),
+    })),
+    iids: [...iids].slice(0, 200),
+  };
 }
 async function cgKitSync(api) {
   if (!coachingOn() || DEMO || !P.coachSetup) return;
@@ -245,12 +254,16 @@ async function cgKitSync(api) {
 }
 async function cgWelcome(api, linked) {
   const st = CO.starter || {},
-    kit = CO.vault || CO.recipes || CO.menu;
-  if (!(st.msg || st.ck || st.consult || st.pkg || kit)) return;
+    kit = CO.vault || CO.recipes || CO.menu,
+    own = CO.invStart || {};
+  if (!(st.msg || st.ck || st.consult || st.pkg || kit || Object.keys(own).length)) return;
   CO.welcomed = CO.welcomed || {};
   let any = false;
   for (const l of linked) {
     if (l.status !== 'active' || CO.welcomed[l.id]) continue;
+    // what the coach chose for this one person when adding them (08lb-addclient.js), over what everyone gets
+    const mine = own[l.id] || {},
+      wdOf = () => (Number.isInteger(mine.wd) ? mine.wd : ckNewDay(CO.ckSend));
     try {
       const rec = () => recOf('u:' + l.client_id), // looked up each time: records can be re-read between sends
         pick = cgNewForm;
@@ -262,8 +275,10 @@ async function cgWelcome(api, linked) {
         }
         if (st.ck) {
           const { fid, ...form } = await pick('checkin');
-          rec().ck = { ...form, fid, wd: ckNewDay(CO.ckSend), every: 1, ...ckSendOf(CO.ckSend) };
+          rec().ck = { ...form, fid, wd: wdOf(), every: 1, ...ckSendOf(CO.ckSend) };
         }
+        cgStartKept(rec(), mine);
+        delete own[l.id];
         CO.welcomed[l.id] = 1;
         any = true;
         continue;
@@ -278,17 +293,38 @@ async function cgWelcome(api, linked) {
       if (st.ck) {
         const { fid, ...form } = await pick('checkin');
         const send = ckSendOf(CO.ckSend), // it sends itself, as the coach last chose
-          wd = ckNewDay(CO.ckSend);
+          wd = wdOf();
         await api.assign(l.id, 'checkin', { form, wd, every: 1, ...send });
         rec().ck = { ...form, fid, wd, every: 1, ...send };
       }
       await cgShareKit(api, l.id);
-      await pkgWelcome(api, l.id); // a package that starts for each new client
+      const prog = mine.pid && (TEMPLATES.find(t => t.id === mine.pid) || S.progs[mine.pid]);
+      if (prog) await api.assign(l.id, 'prog', { p: progForClient(prog) });
+      if (mine.upd) await api.assign(l.id, 'upd', { what: mine.upd, why: mine.why || '', d: today() });
+      if (mine.pkg === 'none') {
+        // no package for this one
+      } else if (mine.pkg) {
+        if (!LIB.items) await libLoad();
+        if (pkgList().some(x => x.id === mine.pkg))
+          await pkgStartChain(
+            api,
+            mine.pkg,
+            [l.id],
+            mine.pkgWhen === 'mon' ? addDays(today(), (8 - pdate(today()).getDay()) % 7 || 7) : today(),
+          );
+      } else await pkgWelcome(api, l.id); // a package that starts for each new client
+      cgStartKept(rec(), mine);
+      delete own[l.id];
       CO.welcomed[l.id] = 1;
       any = true;
     } catch (e) {}
   }
   if (any) saveCO();
+}
+/* the coach's own record of what a new client was given when added: the programme, and the request for photos */
+function cgStartKept(rec, mine) {
+  if (mine.pid) rec.progId = mine.pid;
+  if (mine.upd) rec.upd = { what: mine.upd, d: today() };
 }
 /* the last fortnight of the diary, read once, so the copy sent to a coach can show recent days */
 async function cgRecentDays() {
@@ -376,6 +412,13 @@ function cgOffers(a, seen) {
     if (!a[k] || a[k].v <= (seen[k] || 0)) continue;
     if (k === 'prog' && !a.prog.p) continue;
     if (k === 'rehab' && !a.rehab.plan) continue;
+    // a quick change from the coach (calories, protein) applies straight away and is said on Today, unless the
+    // person chose to be asked first (08wn-feedback.js)
+    if (k === 't' && planQuick(a.t)) {
+      seen.t = a.t.v;
+      changed = true;
+      continue;
+    }
     P.offer[k] = a[k];
     seen[k] = a[k].v;
     changed = true;
@@ -530,6 +573,29 @@ function cgEvAnswer(id, yes) {
 }
 A.cgEvYes = ({ id }) => cgEvAnswer(id, true);
 A.cgEvNo = ({ id }) => cgEvAnswer(id, false);
+/* the coach's targets taken into the person's own: on accepting an offer, or straight away for a quick change */
+function tgTake(o) {
+  P.t.k = o.k;
+  if (o.p) P.t.p = o.p;
+  if (o.f) P.t.f = o.f;
+  // carbohydrate is what is left after protein and fat, unless the coach set it
+  P.t.c = o.c || Math.max(50, Math.round((o.k - P.t.p * 4 - P.t.f * 9) / 4 / 5) * 5);
+  if (o.w) P.t.w = o.w;
+  if (o.fi) P.t.fi = o.fi;
+  else delete P.t.fi;
+  if (o.kT) P.t.kT = o.kT;
+  else delete P.t.kT;
+  // exercise calories are added back only when the coach says so in the targets they send
+  P.exAdd = !!o.ex;
+  P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
+  if (o.ex) P.exBy = 'coach';
+  else delete P.exBy;
+  // limits the coach set, or back to the reference figures
+  for (const key of ['su', 'sf', 'sa', 'caf']) {
+    if (o[key]) P.t[key] = o[key];
+    else delete P.t[key];
+  }
+}
 function cgAnswer(k, yes) {
   const o = P.offer && P.offer[k];
   if (!o) return;
@@ -543,28 +609,7 @@ function cgAnswer(k, yes) {
     addTask('rehab');
     saveTR();
   }
-  if (yes && k === 't') {
-    P.t.k = o.k;
-    if (o.p) P.t.p = o.p;
-    if (o.f) P.t.f = o.f;
-    // carbohydrate is what is left after protein and fat, unless the coach set it
-    P.t.c = o.c || Math.max(50, Math.round((o.k - P.t.p * 4 - P.t.f * 9) / 4 / 5) * 5);
-    if (o.w) P.t.w = o.w;
-    if (o.fi) P.t.fi = o.fi;
-    else delete P.t.fi;
-    if (o.kT) P.t.kT = o.kT;
-    else delete P.t.kT;
-    // exercise calories are added back only when the coach says so in the targets they send
-    P.exAdd = !!o.ex;
-    P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
-    if (o.ex) P.exBy = 'coach';
-    else delete P.exBy;
-    // limits the coach set, or back to the reference figures
-    for (const key of ['su', 'sf', 'sa', 'caf']) {
-      if (o[key]) P.t[key] = o[key];
-      else delete P.t[key];
-    }
-  }
+  if (yes && k === 't') tgTake(o);
   if (yes && k === 'days') {
     const pl = plan();
     pl.days = o.days.slice();
@@ -629,7 +674,7 @@ const cgToggles = share =>
     a =>
       `<button class="chk" data-act="cgShare" data-area="${a}" aria-pressed="${share[a] ? 'true' : 'false'}"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`,
   ).join('');
-const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this or stop sharing at any time, and they stop seeing it at once.</p>`;
+const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this or stop sharing at any time, and they stop seeing it at once. A change your coach makes to your calorie, protein or steps target applies straight away and you are told on Today; you can ask to be asked first.</p>`;
 let CJ = null;
 A.cgJoin = async ({ code, first } = {}) => {
   if (!coachingOn()) return toast('Sign in to join a coach.');
@@ -738,8 +783,9 @@ A.myCoach = () => {
   const paused = l.status === 'paused';
   openSheet(
     `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
-      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
+      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}${tmShareRow()}</div>`}
       ${CG_PROMISE}</div>
+    ${paused || !guided() ? '' : tgAskRow()}
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}
     <p class="tiny muted" id="cgEndNote" style="text-align:center">Only ${esc(l.coach_name)} can end the coaching itself. To end it, <button class="link" data-act="cgAskEnd">message them</button>.</p></div>`,
@@ -914,56 +960,7 @@ I.cgQuiet = () =>
 /* ---------- the coach: invitations ---------- */
 // the website's address even inside the phone app, where location.origin is the app's own
 const cgInviteLink = code => siteBase() + '#coach=' + code;
-A.cgInvite = () => {
-  if (!coachingOn()) return toast('Sign in to invite a client.');
-  if (!canAddClient(PAY.plan)) return A.payPlanFull();
-  openSheet(
-    `${sh('Invite a client')}<div class="sheet-b"><p class="small">They get a link or a code, sign in to Ember (it is free), and choose what you can see. You see nothing until they accept.</p>
-    ${
-      P.coachName
-        ? `<p class="small muted" id="ciFrom">From <b>${esc(P.coachName)}</b>. <button class="link" data-act="cgInviteName">Change</button></p><label class="f hide" id="ciMeF">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName)}" autocomplete="name"></label>`
-        : `<label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="" autocomplete="name"></label>`
-    }
-    <label class="f">Their name<input class="inp" id="ciName" maxlength="40" placeholder="So you know whose invitation it is" autocomplete="off"></label>
-    <label class="f">Their email, if you have it<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none"></label>
-    <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type.</p><div id="ciOut"></div></div>
-    <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Make the invitation</button></div>`,
-    true,
-  );
-};
-A.cgInviteGo = async () => {
-  const me = ($('#ciMe').value || '').trim(),
-    name = ($('#ciName').value || '').trim(),
-    mail = ($('#ciMail').value || '').trim().toLowerCase();
-  if (!me) return toast('Add your name first.');
-  if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return toast('That email does not look right.');
-  const go = $('#ciGo');
-  go.disabled = true;
-  try {
-    const inv = await (await cgApi()).invite(me, name, mail || null);
-    if (!P.coachName) {
-      P.coachName = me;
-      saveProfile();
-    }
-    await cgLoad(true);
-    render(); // the invitation shows on the Clients screen behind this sheet
-    const msg = inviteMessage(name, me, cgInviteLink(inv.code));
-    // with an email, Ember sends the invitation itself once the owner has set up an email sender
-    const mailed = mail ? inviteEmailWords(await emailInvite(inviteAccess, inv.id), mail) : '';
-    $('#ciOut').innerHTML =
-      `<div class="card stack" style="margin-top:10px">${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
-      <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">${navigator.share ? `<button class="btn ember" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ember" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
-      <div id="ciQr"></div><p class="tiny muted">Send it however you like: WhatsApp, a text or an email. It works once.</p></div>`;
-    go.textContent = 'Make another';
-    go.disabled = false;
-    $('#ciName').value = '';
-    $('#ciMail').value = '';
-  } catch (e) {
-    go.disabled = false;
-    toast(cgWhy(e));
-  }
-};
+/* making an invitation: the one-screen sheet in 08lb-addclient.js (A.cgInvite) */
 A.cgInviteCopy = ({ code }) => copyText(cgInviteLink(code), 'Link copied. Send it to your client.');
 A.cgInviteName = () => {
   $('#ciMeF').classList.remove('hide');
@@ -1027,9 +1024,13 @@ function cgClientNote(c) {
 
 /* ---------- see their app: the client's own screens, from the copy they share, read-only ---------- */
 A.coViewAs = () => {
-  const c = getClient(CC),
-    v = c && c.view;
-  if (!v) return toast('They have not shared anything to show yet.');
+  const c = getClient(CC);
+  if (!c || !c.view) return toast('They have not shared anything to show yet.');
+  cgLens(c);
+};
+/* `more` is kept with what is put back afterwards: a team's owner comes back to the Team page (08vw-team.js) */
+function cgLens(c, more = {}) {
+  const v = c.view;
   closeAll();
   DEMO = {
     P,
@@ -1042,6 +1043,7 @@ A.coViewAs = () => {
     foods: S.foods,
     as: c.name,
     back: c.id,
+    ...more,
   };
   LENS = true;
   P = fixProfile({ ...clone(v.profile), mode: 'me', onboarded: true });
@@ -1056,13 +1058,18 @@ A.coViewAs = () => {
   S.tab = 'today';
   render();
   $('#main').scrollTop = 0;
-};
+}
 /* called by previewOff when the preview was a client's app */
 function cgLeaveLens(o) {
   LENS = false;
   S.progs = o.progs;
   S.recipes = o.recipes;
   S.foods = o.foods;
+  if (o.team) {
+    // a team's owner was looking at a coach's client: back to that client on the Team page
+    S.tab = 'team';
+    return render();
+  }
   S.tab = 'clients';
   render();
   A.coClient({ id: o.back });
@@ -1087,7 +1094,7 @@ A.cgPage = () => {
   PG_PHOTO = undefined;
   openSheet(
     `${sh('Your page')}<div class="sheet-b"><p class="small">A short page people reach from a link, in your bio for example. They sign in to Ember, read it and apply; you choose who to take on.</p>
-    <div class="pg-ph"><span id="pgPhAt">${pgPhotoHtml(p.photo, p.name)}</span><span class="stack" style="gap:6px;align-items:flex-start"><b class="small">Your photo</b><span class="row" style="gap:14px"><button class="link" data-act="pgPhotoPick">${p.photo ? 'Change' : 'Add a photo'}</button><button class="link ${p.photo ? '' : 'hide'}" id="pgPhX" data-act="pgPhotoX">Remove</button></span><small class="muted">Shown on your page, and to your clients on their chat button and at the top of your conversation.</small></span></div>
+    <div class="pg-ph"><span id="pgPhAt">${pgPhotoHtml(p.photo, p.name)}</span><span class="stack" style="gap:6px;align-items:flex-start"><b class="small">Your photo</b><span class="row" style="gap:14px"><button class="link" data-act="pgPhotoPick">${p.photo ? 'Change' : 'Add a photo'}</button><button class="link ${p.photo ? '' : 'hide'}" id="pgPhX" data-act="pgPhotoX">Remove</button></span><small class="muted">Shown on your page, and to your clients in Hub and at the top of your conversation.</small></span></div>
     <input type="file" id="pgPhFile" accept="image/jpeg,image/png,image/webp" class="hide">
     <label class="f">Your name<input class="inp" id="pgName" maxlength="40" value="${esc(p.name)}"></label>
     <label class="f">Address<input class="inp" id="pgSlug" maxlength="30" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" placeholder="your-name"><small class="muted">Small letters, numbers and hyphens. Your link ends with #c= and this.</small></label>

@@ -89,7 +89,7 @@ function cvWellness(c, D) {
     hvWord = hvR && hvR === hvDays.length ? ' (RMSSD)' : '',
     hvMixed = hvR > 0 && hvR < hvDays.length;
   if (!['sl', 'st', 'rd', 'rh', 'hv', 'pm'].some(any))
-    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${D.own && !sample ? `Wellness shows here for clients with their own Ember account who share Recovery with you. For ${first}, log how they are doing under Check-ins.` : `Nothing has come in yet. Sleep, steps and recovery arrive from ${first}'s watch or phone once they connect one, or as they type them in on Today, and how they feel from the daily pulse if you ask for it. A check-in question can ask for them too: link it to sleep or steps in the form.`}</p></section>${fromCk}`;
+    return `<section class="card wide"><h2>Wellness</h2><p class="empty">${D.own && !sample ? `Wellness shows here for clients with their own Ember account who share Recovery with you. For ${first}, log how they are doing under Check-ins.` : `Nothing has come in yet. Sleep, steps and recovery arrive from ${first}'s watch or phone once they connect one, or as they type them in on Overview, and how they feel from the daily pulse if you ask for it. A check-in question can ask for them too: link it to sleep or steps in the form.`}</p></section>${fromCk}`;
   const tile = (num, label, sub) =>
       `<div class="stat"><div class="num">${num}</div><span>${label}</span>${sub ? `<small class="muted">${sub}</small>` : ''}</div>`,
     sl = last7('sl'),
@@ -221,7 +221,7 @@ function cvWellness(c, D) {
               got = vs.filter(Boolean);
             return `<div><div class="between small"><span>${l}</span><b class="tn">${got.length ? (got.reduce((a, b) => a + b, 0) / got.length).toFixed(1) : 'n/a'}</b></div><div class="pbars">${vs.map(v => `<i style="height:${v ? v * 20 : 4}%" class="${v ? '' : 'none'}"></i>`).join('')}</div></div>`;
           }).join(''),
-          'Three taps a day on Today, a bar a day for four weeks. Their own words about a week are in their check-in.',
+          'Three taps a day on Overview, a bar a day for four weeks. Their own words about a week are in their check-in.',
         )
       : '';
   return `${sample ? `<div class="banner wide" id="wlSample">${ic('users')}<span><b>Sample figures.</b> ${first} is a sample client, so the sleep, steps, recovery and mood here are invented, to show what you will see when a client shares Recovery with you.</span></div>` : ''}
@@ -229,7 +229,7 @@ function cvWellness(c, D) {
 ${fromCk}
     ${notes.length ? `<section class="card stack wide" id="wlNotes"><h2>What stands out</h2>${notes.map(n => `<p class="small">${n}</p>`).join('')}<p class="tiny muted">Read from the figures below, for you to weigh up with what you know of ${first}. General guidance, not a diagnosis.</p></section>` : ''}
     ${sleepCard}${stepsCard}${recCard}${pulseCard}${D.shares('food') ? nuDrinks(c, D) : ''}
-    <p class="tiny muted wide">From ${first}'s watch, strap or phone, and what they tap or type in on Today, shown because they share Recovery with you. None of it is sent to Ember AI.</p>`;
+    <p class="tiny muted wide">From ${first}'s watch, strap or phone, and what they tap or type in on Overview, shown because they share Recovery with you. None of it is sent to Ember AI.</p>`;
 }
 
 /* ---------- sleep and steps from check-ins (Plan 7, 7 December 2026) ----------

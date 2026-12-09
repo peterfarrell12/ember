@@ -19,21 +19,75 @@ const cdUnread = () =>
     .filter(c => c.kind !== 'me')
     .reduce((n, c) => n + (unreadFrom(c) ? 1 : 0), 0);
 
-/* the side bar: where the tab bar is on a phone */
+/* the side bar: where the tab bar is on a phone.
+   With an account it is the coach's frame as Cillian drew it (8 December 2026): one flat list in his order and
+   names, Coach Command first, with Programmes, Nutrition and Vault each opening the Library at those shelves, and
+   Habits, Forms, Group chats, Broadcasts and Business kept (the owner's word). Search and Add client are in the
+   bar across the top (coTopHtml). The device-only tests keep the older list. */
 function coSidebar() {
-  const here = lbIsTab(S.tab)
-      ? 'library'
-      : ['feed', 'clients', 'inbox', 'msgs', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(
-            S.tab,
-          )
+  const lib = lbIsTab(S.tab),
+    here = lib
+      ? guided()
+        ? S.tab === 'ltrain'
+          ? 'ltrain'
+          : S.tab === 'recipes'
+            ? 'recipes'
+            : S.tab === 'library'
+              ? ''
+              : 'vault'
+        : 'library'
+      : [
+            'feed',
+            'clients',
+            'inbox',
+            'msgs',
+            'ccal',
+            'casts',
+            'groups',
+            'journeys',
+            'hbs',
+            'settings',
+            'forms',
+            'biz',
+            'team',
+          ].includes(S.tab)
         ? S.tab
         : 'home',
     item = (tab, icon, label, n, hot) =>
       `<button class="sb-i" data-act="tab" data-tab="${tab}" data-tour="nav.${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
-    tool = (act, icon, label, name = '') =>
-      `<button class="sb-i" data-act="${act}"${name ? ` data-tour="${name}"` : ''}>${ic(icon)}<span>${label}</span></button>`,
+    tool = (act, icon, label, name = '', more = '', on = false) =>
+      `<button class="sb-i" data-act="${act}"${name ? ` data-tour="${name}"` : ''} ${more} ${on ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span></button>`,
     n = clientList().filter(c => c.kind !== 'me' && !coArchived(c)).length,
     due = cdToAnswer();
+  if (guided())
+    return sbFrame(
+      '',
+      `${item('home', 'target', 'Coach Command')}
+    ${item('clients', 'users', 'Clients', n)}
+    ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
+    ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
+    ${item('ccal', 'cal', 'Calendar')}
+    <div class="sb-sep"></div>
+    ${tool('lbShelf', 'dumbbell', 'Programmes', 'nav.ltrain', 'data-s="progs"', here === 'ltrain')}
+    ${tool('lbShelf', 'fork', 'Nutrition', 'nav.recipes', 'data-s="recipe"', here === 'recipes')}
+    ${tool('lbShelf', 'book', 'Vault', 'nav.vault', 'data-s="pkgs"', here === 'vault')}
+    ${item('hbs', 'check', 'Habits', hbSlipCount(), true)}
+    ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
+    <div class="sb-sep"></div>
+    ${
+      coachingOn() || grSample()
+        ? `${item('groups', 'users', 'Group chats')}
+    ${item('journeys', 'flag', 'Challenges')}`
+        : ''
+    }
+    ${coachingOn() ? item('casts', 'send', 'Broadcasts') : ''}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}
+    ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
+    <div class="sb-sep"></div>
+    ${item('biz', 'card', 'Business', bzWaiting(), true)}
+    ${item('settings', 'sliders', 'Settings')}`,
+      true,
+    );
   return sbFrame(
     `<button class="btn ember sb-main sb-add" data-act="coAdd" data-tour="nav.coAdd">${ic('plus')} Add a client</button>`,
     `<div class="sb-g">Workspace</div>
@@ -41,11 +95,10 @@ function coSidebar() {
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
-    ${guided() ? item('hbs', 'check', 'Habits', hbSlipCount(), true) : ''}
-    ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
-    ${guided() ? '' : item('feed', 'pulse', 'Activity')}
+    ${item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
     ${item('biz', 'flag', 'Business', bzWaiting(), true)}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}
     ${
       coachingOn()
         ? `<div class="sb-g">Reach your clients</div>
@@ -58,11 +111,23 @@ function coSidebar() {
     ${item('settings', 'sliders', 'Settings')}`,
   );
 }
+/* The bar across the top of the coach's workspace on a computer, with an account: one search on the left, and on
+   the right whatever filters the whole workspace, then Add client. It is drawn into the header by renderChrome
+   (08-coach.js). Another feature that filters every list (the team's "All coaches") adds a function to CO_TOP that
+   returns its control's HTML, or '' when it has nothing to show. */
+/** @type {(() => string)[]} */
+const CO_TOP = [];
+const coTopFind = () =>
+  `<button class="co-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search clients, pages and actions</span><kbd>Ctrl K</kbd></button>`;
+const coTopRight = () =>
+  `${CO_TOP.map(f => f()).join('')}<button class="btn ember sm co-add" data-act="coAdd" data-tour="nav.coAdd">${ic('plus')} Add client</button>`;
 /* Both side bars, the coach's and a person's own (08w-mine.js), have one frame, so swapping one for the other
    moves nothing: the switch, the main button and the search stay pinned at the top, and on a short screen the
    list scrolls between them. Times for calls, Export your work and Payments are rows in Settings (Messages and
    calls, Clients and data, Plan and payments), and on a phone Home shortcuts. */
-function sbFrame(main, list) {
+function sbFrame(main, list, bare = false) {
+  // bare: the coach's frame with an account, whose main button and search are in the bar across the top
+  if (bare) return `<div class="sb-top bare">${modeSideHtml()}</div><div class="sb-list">${list}</div>`;
   return `<div class="sb-top">${modeSideHtml()}${main}<button class="sb-find" data-act="cmdk" data-tour="nav.find">${ic('search')}<span>Search or jump to</span><kbd>Ctrl K</kbd></button></div><div class="sb-list">${list}</div>`;
 }
 const cdHead = (title, sub, right = '') =>
@@ -289,7 +354,7 @@ function cdTableBody() {
       const st = c.st || {};
       return `<tr data-act="coClient" data-id="${c.id}" role="button" tabindex="0" aria-label="Open ${esc(c.name)}">
         <td class="pick">${c.kind === 'me' ? '' : `<input type="checkbox" data-act="cdPick" data-id="${c.id}" ${CD.sel.has(c.id) ? 'checked' : ''} aria-label="Select ${esc(c.name)}">`}</td>
-        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? '' : kindPill(c)}${engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${cols.includes('tags') ? '' : tagPills(c)}</span></span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}</span></td>
+        <td><span class="row" style="gap:10px"><span class="av sm">${esc(initials(c.name))}</span><span style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><span class="row" style="gap:6px;flex-wrap:wrap">${c.kind === 'live' ? '' : kindPill(c)}${guided() ? lightPill(c) : engPill(c)}${c.paused ? '<span class="pill">Paused</span>' : ''}${cols.includes('tags') ? '' : tagPills(c)}</span></span>${c.kind === 'me' || cols.includes('msg') ? '' : cdMsgBtn(c)}</span></td>
         ${cols.map(k => `<td class="c-${k}">${CD_COLS[k][2](c, st, al)}</td>`).join('')}<td class="cd-ce"></td>
       </tr>`;
     })
@@ -666,9 +731,13 @@ function coDeskView() {
                       ? fmPage()
                       : S.tab === 'biz'
                         ? bzPage()
-                        : S.tab === 'feed'
-                          ? `<div class="pg-feed">${coFeed()}</div>`
-                          : guided()
-                            ? dhDesk()
-                            : coDashboard();
+                        : S.tab === 'ccal' && guided()
+                          ? cclPage()
+                          : S.tab === 'team' && teamOn()
+                            ? `<div class="pg-lib pg-tm">${tmPage()}</div>`
+                            : S.tab === 'feed'
+                              ? `<div class="pg-feed">${coFeed()}</div>`
+                              : guided()
+                                ? dhDesk()
+                                : coDashboard();
 }

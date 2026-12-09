@@ -328,6 +328,7 @@ function nuSources(c, D) {
       ['Recalled', ['AK']],
       ['Found on the web', ['WB']],
       ['Brought in from another app', ['IM']],
+      ['Logged in another app', ['HF']],
     ],
     total = es.reduce((n, e) => n + (e.k || 0), 0) || 1,
     rows = groups.map(([l, codes]) => [l, es.filter(e => codes.includes(e.src)).reduce((n, e) => n + (e.k || 0), 0)]),
@@ -502,5 +503,5 @@ A.nuJump = ({ to }) => {
 function cvNutrition(c, D) {
   const sample = c.kind === 'sample' && D.diary,
     maint = cvMaintCard(c, D); // where there is no estimate yet, water and caffeine sit beside the targets
-  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${D.diary && D.shares('food') ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`).join('')}</div>` : ''}${cvFlagsCard(c)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${mpClientCard(c)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}${cgListCard(c, 'supps')}`;
+  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${D.diary && D.shares('food') ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`).join('')}</div>` : ''}${cvFlagsCard(c)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${mpClientCard(c)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}${skClientCard(c)}`;
 }

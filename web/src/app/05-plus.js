@@ -587,7 +587,7 @@ A.retune = () => {
 /* ---------- progress sub-views ---------- */
 function viewProgress() {
   const v = S.pv || 'food';
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>
+  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>`}
   <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
     ['weight', mineOn() ? 'Body' : 'Weight'],
@@ -1172,6 +1172,7 @@ A.adSync = async () => {
   }
 };
 A.openConnections = () => {
+  if (dvPage()) return; // with an account it is a page: Apps and devices (05l-devices.js)
   openSheet(
     `${sh(AI.mcp || hkHere() || whHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}${whHere() ? `<div id="whCard">${whCard()}</div>` : ''}${svHere() ? `<div id="svCard">${svCard()}</div>${garminCard()}` : ''}
     <div class="card stack${AI.mcp ? '' : ' hide'}"><div class="between"><h2>Apple Health, Garmin, WHOOP</h2>${P.ad ? `<span class="pill good">Synced ${niceDate(P.ad.at.slice(0, 10))}</span>` : ''}</div>
@@ -1357,6 +1358,7 @@ A.ideas = () => {
     <label class="f">Leave out<input class="inp" id="idAvoid" value="${esc(P.avoid || '')}" placeholder="Mushrooms, coriander" autocomplete="off" data-on="idAvoid"></label>
     <button class="btn ember" data-act="ideasGo">${ic('spark')} Cook me something</button>
     <button class="btn ghost" data-act="menuPhoto">${ic('menu')} Eating out? Scan the menu</button>
+    <button class="btn ghost" data-act="airOpen" id="idFridge">${ic('fork')} Cook from what I have</button>
     <div id="ideasOut"></div></div>`,
     true,
   );

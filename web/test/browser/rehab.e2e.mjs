@@ -9,6 +9,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
@@ -87,8 +99,8 @@ const coach = async (width, height = 900, colorScheme = 'light') => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -104,7 +116,7 @@ const fits = pg =>
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
   });
 const rehabShelf = async pg => {
-  await pg.click('.sb-i[data-tab="library"], nav.tabs [data-tab="library"]');
+  await toLibrary(pg);
   await pg.click('[data-act="lbShelf"][data-s="rehab"]');
   await pg.waitForSelector('#lbNewRehab');
 };
@@ -128,7 +140,7 @@ try {
     await pg.click('#lbRhHand');
     await pg.waitForSelector('#lbBuild');
     const t = await pg.innerText('#lbBuild');
-    assert.match(t, /Save rehab plan/);
+    assert.match(t, /Saves as you work/); // with an account it saves as the coach works, and Save is Done
     assert.match(t, /Add a phase/);
     assert.match(t, /not a diagnosis/);
     assert.equal(await pg.locator('#lbBuild [data-on="lbEdWeeks"]').count(), 0);
@@ -179,7 +191,7 @@ try {
     assert.match(await pg.innerText('#lbWho'), /1 client on it/);
   });
 
-  await step("copied from one of Ember's: opens unsaved with its phases, saved as the coach's own", async () => {
+  await step("copied from one of Ember's: opens with its phases, saved at once as the coach's own", async () => {
     await rehabShelf(pg);
     await pg.click('#lbNewRehab');
     await pg.click('#lbRhCopy');
@@ -236,7 +248,7 @@ try {
   });
 
   await step('the New menu offers a rehab plan', async () => {
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     await pg.click('[data-act="lbShelf"][data-s=""]');
     await pg.click('#lbNewB, [data-act="lbNew"] >> nth=0');
     assert.match(await top(pg), /A rehab plan/);

@@ -59,9 +59,9 @@ const coach = async (width, height = 900, stay = false) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   if (stay) return pg; // a person's own diary, not the coach view
-  await pg.click('#chipYou');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -249,6 +249,75 @@ try {
     },
   );
 
+  await step('the calendar across every client: the month, a filter, a day, a row to that client', async () => {
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => document.querySelectorAll('.sheet-h [data-act="close"]').forEach(b => b.click()));
+    await pg.click('.sb-i[data-tab="ccal"]');
+    await pg.waitForSelector('#cclCal .cal-g');
+    assert.equal(await pg.locator('.sb-i[data-tab="ccal"][aria-current="page"]').count(), 1);
+    // the sample clients' days fill the month, a line for each kind on a day
+    assert.ok((await pg.locator('#cclCal .cal-g .cal-ch').count()) > 5);
+    assert.match(await text(pg, '#cclCal .cal-g'), /\d+ sessions/);
+    assert.match(await text(pg, '#cclStats'), /Sessions/);
+    await shot(pg, 'ccal-month-1280');
+    // Check-ins keeps only check-ins
+    await pg.click('[data-name="cclF"][data-val="ck"]');
+    const lines = await pg.locator('#cclCal .cal-g .cal-ch').allInnerTexts();
+    assert.ok(lines.length && lines.every(t => /check-in/.test(t)), lines.join(','));
+    await pg.click('[data-name="cclF"][data-val="all"]');
+    // a day with a planned session, in full beside the month, then a row to that client's calendar on that day
+    const day = await pg.locator('#cclCal .cal-c:not(.out):has(.cal-ch.train)').last().getAttribute('data-d');
+    await pg.click(`#cclCal .cal-c[data-d="${day}"]`);
+    await pg.waitForSelector('#cclDay .ccl-it');
+    assert.match(await text(pg, '#cclDay'), /Training/);
+    await pg.click('#cclDay .ccl-it >> nth=0');
+    await pg.waitForSelector('#cvCal .cal-g');
+    assert.equal(await pg.locator(`#cvCal .cal-c.sel[data-d="${day}"]`).count(), 1);
+    assert.match(await text(pg, '.cc-back'), /Calendar/);
+    await pg.click('.cc-back');
+    await pg.waitForSelector('#cclCal');
+    // the week, a column a day
+    await pg.click('[data-name="cclV"][data-val="w"]');
+    await pg.waitForSelector('#cclCal .ccl-wk .cal-wd');
+    assert.equal(await pg.locator('#cclCal .ccl-wk .cal-wd').count(), 7);
+    await pg.emulateMedia({ colorScheme: 'dark' });
+    await shot(pg, 'ccal-week-1280-dark');
+    await pg.emulateMedia({ colorScheme: 'light' });
+    await pg.click('[data-name="cclV"][data-val="m"]');
+    // the command bar finds it
+    await pg.click('[data-act="cmdk"]');
+    await pg.fill('#ckQ', 'calendar');
+    assert.match(await text(pg, '#ckList'), /Calendar/);
+    await pg.keyboard.press('Escape');
+  });
+  for (const w of [390, 320])
+    await step(
+      `the calendar across every client on a phone at ${w}: from More, the strip, the day, the week`,
+      async () => {
+        const ph = await coach(w, 800);
+        await ph.click('.tabs [data-tab="more"]');
+        await ph.click('.dh-sc[data-tab="ccal"]');
+        await ph.waitForSelector('#cclCal .cs');
+        assert.equal(await ph.locator('.tabs [data-tab="more"][aria-current="page"]').count(), 1);
+        assert.equal(await ph.locator('#cclCal .cs-g .cs-d').count(), 7);
+        await shot(ph, `ccal-phone-${w}`);
+        await swipe(ph, '#cclCal .cs', -90, 3);
+        await ph.waitForSelector('#cclCal .cs-d.sel:not(.now)');
+        assert.equal(await ph.locator('#cclCal .cs-d.now').count(), 0);
+        await ph.click('[data-act="cclToday"]');
+        await swipe(ph, '#cclCal .cs', 2, 70);
+        await ph.waitForSelector('#cclCal .cs.open');
+        assert.ok((await ph.locator('#cclCal .cs-g .cs-d').count()) >= 28);
+        await ph.click('[data-act="cclTog"] >> nth=0');
+        await ph.click('[data-name="cclV"][data-val="w"]');
+        assert.equal(await ph.locator('#cclCal .cal-wr').count(), 7);
+        assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await ph.emulateMedia({ colorScheme: 'dark' });
+        await shot(ph, `ccal-phone-week-${w}-dark`);
+        await ph.click('[data-name="cclV"][data-val="m"]');
+        await ph.context().close();
+      },
+    );
   for (const w of [390, 320]) {
     await step(
       `on a phone at ${w}: the week strip, the day under it, adding, and moving by tapping a day`,
@@ -348,7 +417,7 @@ try {
       await ph.click('[data-act="progUse"]');
       await ph.waitForTimeout(300);
       await ph.click('.tabs [data-tab="today"]');
-      await ph.click('.datenav [data-act="cal"]');
+      await ph.click('#fvHead [data-act="cal"]');
       await ph.waitForSelector('#calBody .cs');
       assert.equal(await ph.locator('#calBody .cs-g .cs-d').count(), 7);
       assert.equal(await ph.locator('[data-seg="calMode"]').count(), 0, 'no Plan and Month switch');

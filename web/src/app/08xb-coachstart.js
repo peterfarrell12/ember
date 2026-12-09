@@ -1093,7 +1093,7 @@ A.csHide = () => {
     sheet.innerHTML = dhArrangeHtml();
     return;
   }
-  toast('Hidden. Bring it back from Arrange on your dashboard, or Settings, New clients.', '', {
+  toast('Hidden. Bring it back from Arrange on Coach Command, or Settings, New clients.', '', {
     label: 'Undo',
     act: 'csShow',
   });
@@ -1105,10 +1105,10 @@ A.csShow = () => {
   saveCO();
   const sheet = $('#dhArr');
   if (sheet) sheet.innerHTML = dhArrangeHtml();
-  const home = coDesk() ? 'home' : 'clients';
+  const home = coHomeTab();
   if (!sheet && S.tab !== home) A.tab({ tab: home });
   else render();
-  if (!sheet) toast('Get set up is back on your dashboard.', 'good');
+  if (!sheet) toast('Get set up is back on Coach Command.', 'good');
 };
 A.csFlip = () => (CO.setupHide ? A.csShow() : A.csHide());
 A.csLook = () => {

@@ -890,6 +890,7 @@ const CK_GO = [
   ['clients', 'Clients', 'users'],
   ['inbox', 'Check-ins', 'edit'],
   ['msgs', 'Messages', 'chat'],
+  ['ccal', 'Calendar: every client’s days', 'cal'],
   ['library', 'Library', 'book'],
   ['forms', 'Forms', 'pen'],
   ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
@@ -901,6 +902,7 @@ const CK_GO = [
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
   ['biz', 'Business: your page, enquiries, money', 'flag'],
+  ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'sliders'],
@@ -937,7 +939,7 @@ const CK_DO = [
   ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
-  ['csShow', 'Show Get set up on your dashboard', 'check'],
+  ['csShow', 'Show Get set up on Coach Command', 'check'],
 ];
 function ckFind(q) {
   if (!isCoach()) return ckFindMe(q);
@@ -969,10 +971,21 @@ function ckFind(q) {
     for (const [tab, l, icon] of CK_GO)
       if (
         !(tab === 'feed' && guided()) &&
-        (!s || l.toLowerCase().includes(s)) &&
+        !(tab === 'ccal' && !guided()) &&
+        (tab !== 'team' || teamOn()) &&
+        (!s ||
+          l.toLowerCase().includes(s) ||
+          (guided() && tab === 'home' && 'coach command'.includes(s)) ||
+          (guided() && tab === 'journeys' && 'challenges'.includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
       )
-        out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
+        out.push({
+          icon,
+          t: guided() ? (tab === 'home' ? 'Coach Command' : tab === 'journeys' ? 'Challenges' : l) : l,
+          s: 'Go to',
+          act: 'tab',
+          d: { tab },
+        });
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
@@ -1067,7 +1080,7 @@ A.ckKeys = () =>
   openSheet(
     `${sh('Keyboard shortcuts')}<div class="sheet-b"><table class="mini keys">${[
       ['Ctrl K, or /', 'Search and commands'],
-      ['G then D', 'Dashboard'],
+      ['G then D', 'Coach Command'],
       ['G then C', 'Clients'],
       ['G then I', 'Check-ins'],
       ['G then M', 'Messages'],
@@ -1139,6 +1152,7 @@ document.addEventListener(
     }
     if (k.toLowerCase() === 'g' && !sheets.some(s => !s.classList.contains('pg'))) return void (ckG = Date.now());
     if (open && sheets.length === 1 && (k === 'j' || k === 'k')) {
+      if (ckrKeysOn()) return; // a check-in is open in the panel: J and K move between check-ins (08vw-review.js)
       const ids = cdRows().map(x => x.c.id),
         at = ids.indexOf(CC),
         next = ids[at + (k === 'j' ? 1 : -1)];

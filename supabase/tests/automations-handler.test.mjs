@@ -569,3 +569,48 @@ test("one that fails is marked failed and the rest still go", async () => {
   assert.equal(r.failed, 1);
   assert.equal(r.sent, 1);
 });
+
+test("a birthday: from the consultation's date of birth, on the day, once a year; 29 February on the 28th", () => {
+  assert.equal(occasion({ kind: "birthday" }, ctx()), "");
+  assert.equal(occasion({ kind: "birthday" }, { ...ctx(), dob: "1990-12-09" }), "b2026");
+  assert.equal(occasion({ kind: "birthday" }, { ...ctx(), dob: "1990-12-10" }), "");
+  assert.equal(occasion({ kind: "birthday" }, { ...ctx({ today: "2027-02-28" }), dob: "1992-02-29" }), "b2027");
+  assert.equal(occasion({ kind: "birthday" }, { ...ctx({ today: "2028-02-28" }), dob: "1992-02-29" }), "");
+  assert.equal(occasion({ kind: "birthday" }, { ...ctx({ today: "2028-02-29" }), dob: "1992-02-29" }), "b2028");
+  assert.equal(occasion({ kind: "birthday" }, { ...ctx(), dob: "not a date" }), "");
+});
+
+test("first meal logged: once, in their first fortnight, only where they share food", () => {
+  const fresh = { link: { accepted_at: "2026-12-07T10:00:00Z" } };
+  assert.equal(occasion({ kind: "firstmeal" }, ctx({ ...fresh, st: { logged7: 1 } })), "m1");
+  assert.equal(occasion({ kind: "firstmeal" }, ctx({ ...fresh, st: { logged7: 0 } })), "");
+  assert.equal(occasion({ kind: "firstmeal" }, ctx({ st: { logged7: 5 } })), ""); // a client of five weeks
+  assert.equal(
+    occasion({ kind: "firstmeal" }, ctx({ link: { ...fresh.link, share: { training: true } }, st: { logged7: 1 } })),
+    "",
+  );
+});
+
+test("a personal best: within two days of the session, once for each day, only where they share training", () => {
+  assert.equal(occasion({ kind: "pb" }, ctx({ st: { prD: "2026-12-08", prN: 2 } })), "r2026-12-08");
+  assert.equal(occasion({ kind: "pb" }, ctx({ st: { prD: "2026-12-01", prN: 1 } })), "");
+  assert.equal(occasion({ kind: "pb" }, ctx({ st: {} })), "");
+  assert.equal(
+    occasion({ kind: "pb" }, ctx({ link: { share: { food: true } }, st: { prD: "2026-12-08", prN: 1 } })),
+    "",
+  );
+});
+
+test("Remind me: the coach's own note, always waiting for them, and never Ember AI's", () => {
+  assert.equal(ACTS.coach.alwaysAsk, true);
+  const rows = plan({
+    rules: [{ id: "R", kind: "joined", n: 0, act: "coach", body: "Call {name}.", enabled: true, ask: false }],
+    clients: [{ ...ctx({ link: { accepted_at: TODAY + "T09:00:00Z" } }), name: "Aoife Byrne" }],
+    done: new Set(),
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].state, "pending");
+  assert.equal(rows[0].body, "Call Aoife.");
+  for (const r of SETS.moments.rules) assert.ok(KINDS[r.kind] && ACTS[r.act], r.kind + " " + r.act);
+  for (const k of ["birthday", "firstmeal", "pb"]) assert.ok(START_TEXT[k]);
+});

@@ -12,6 +12,14 @@ import {
   challengeEnd,
   challengeState,
   landmarks,
+  ROUTES,
+  routeOf,
+  crowKm,
+  stampsOf,
+  teamTotal,
+  ownJourney,
+  cleanOwn,
+  OWN_KEEP,
   nextMark,
   lastMark,
   journeyOf,
@@ -70,17 +78,117 @@ test('a challenge is checked: dates, length, what counts and a finish that can b
   assert.equal(challengeState(jan, '2027-02-01'), 'over');
 });
 
-test('landmarks sit at a quarter, a half and three quarters, and the last is the finish', () => {
+test('stops sit at their share of the route, the first at the start and the last at the finish', () => {
   const jan = cleanChallenge(januaryTemplate());
-  assert.deepEqual(
-    landmarks(jan).map(m => m.km),
-    [0, 450, 900, 1350, 1800],
+  const ks = landmarks(jan).map(m => m.km);
+  assert.equal(ks[0], 0);
+  assert.equal(ks[ks.length - 1], 1800);
+  assert.ok(
+    ks.every((k, i) => !i || k > ks[i - 1]),
+    'in order along the way',
   );
-  assert.equal(nextMark(jan, 460).name, 'Cliffs of Moher');
-  assert.equal(lastMark(jan, 460).name, 'Slea Head');
+  assert.equal(landmarks(jan)[0].name, 'Old Head of Kinsale');
+  assert.equal(landmarks(jan).pop().name, 'Malin Head');
+  assert.equal(nextMark(jan, 460).name, 'Slea Head');
+  assert.equal(lastMark(jan, 460).name, 'Kenmare');
   assert.equal(nextMark(jan, 1800), null);
   assert.equal(finishFor({ ...jan, mode: 'together' }, 10), 18000);
   assert.equal(finishFor(jan, 10), 1800);
+});
+
+test('every route has a name, an area, at least six stops with unique names, and shares from 0 to 1', () => {
+  for (const [k, r] of Object.entries(ROUTES)) {
+    assert.ok(r.name, k);
+    assert.ok(r.area === 'ie' || r.area === 'uk', k);
+    assert.ok(r.marks.length >= 6, k + ' has ' + r.marks.length + ' stops');
+    assert.equal(new Set(r.marks).size, r.marks.length, k + ' repeats a stop');
+    assert.equal(r.at.length, r.marks.length, k);
+    assert.equal(r.at[0], 0, k);
+    assert.equal(r.at[r.at.length - 1], 1, k);
+    assert.ok(
+      r.at.every((t, i) => !i || t > r.at[i - 1]),
+      k + ': every stop further on than the one before',
+    );
+    if (r.ll)
+      for (const [lat, lon] of r.ll)
+        assert.ok(lat > 49.5 && lat < 59 && lon > -10.7 && lon < 2, k + ' is in Ireland or Britain');
+  }
+  for (const old of ['waw', 'shannon', 'coast', 'lejog', 'climb'])
+    assert.ok(ROUTES[old], 'journeys already saved keep ' + old);
+  assert.equal(routeOf('nowhere'), ROUTES.waw);
+  assert.equal(cleanChallenge({ start: '2027-01-04', route: 'thames' }).route, 'thames');
+  assert.equal(Math.round(crowKm([53.35, -6.26], [53.27, -9.05])), 186, 'Dublin to Galway as the crow flies');
+});
+
+test('stamps: reached by distance, dated by the day the distance got there, the start on the first day that counts', () => {
+  const ch = cleanChallenge({ start: '2027-01-04', route: 'coast', days: 28, finish: 1000 });
+  const stops = landmarks(ch);
+  const days = [
+    { d: '2027-01-06', km: 100 },
+    { d: '2027-01-04', km: 0 },
+    { d: '2027-01-05', km: 100 },
+    { d: '2027-01-07', km: 100 },
+  ];
+  const st = stampsOf(ch, 1000, 300, days);
+  assert.equal(st.length, stops.length);
+  assert.equal(st[0].got, true);
+  assert.equal(st[0].d, '2027-01-05', 'the start, on the first day anything counted');
+  const second = st[1];
+  assert.equal(second.got, 300 >= second.km);
+  assert.equal(second.d, second.km <= 100 ? '2027-01-05' : second.km <= 200 ? '2027-01-06' : '2027-01-07');
+  assert.equal(st[st.length - 1].got, false);
+  assert.equal(stampsOf(ch, 1000, 0, days)[0].got, false, 'nothing travelled, no stamp');
+  assert.deepEqual(
+    [stampsOf(ch, 1000, 0, [], true)[0].got, stampsOf(ch, 1000, 0, [], true)[0].d],
+    [true, '2027-01-04'],
+    'once the journey has begun, the start is stamped on its first day',
+  );
+  const ahead = stampsOf(ch, 1000, 1000, days);
+  assert.ok(
+    ahead.every(s => s.got),
+    'the database can run ahead of the days this phone knows',
+  );
+  assert.equal(ahead[ahead.length - 1].d, '', 'and then the day is not guessed');
+});
+
+test('the team total leaves out anyone travelling privately, and needs three people in it', () => {
+  assert.equal(teamTotal(null), null);
+  assert.equal(
+    teamTotal({ map: [{ km: 100 }, { km: 50, me: true }], private: 0, total: 150 }),
+    null,
+    "two people: one total less one's own is the other person's distance",
+  );
+  const open = teamTotal({ map: [{ km: 100 }, { km: 20 }, { km: 50, me: true }], private: 0, total: 170 });
+  assert.deepEqual(open, { km: 170, left: 0, n: 3 });
+  const priv = teamTotal({ map: [{ km: 100 }, { km: 20 }, { km: 50 }], private: 1, total: 250 });
+  assert.equal(priv.km, 170, 'the private distance is never in what members see');
+  assert.equal(priv.left, 1);
+});
+
+test("a journey of one's own: cleaned, its own finish, and anything odd dropped", () => {
+  const j = ownJourney('wall', 28, 15, '2027-01-04', 'oabc');
+  assert.equal(j.id, 'oabc');
+  assert.equal(j.mode, 'own');
+  assert.equal(j.route, 'wall');
+  assert.equal(j.finish % 10, 0);
+  assert.equal(j.finish, Math.round((28 * dayMax(15) * 0.65) / 10) * 10);
+  assert.equal(ownJourney('wall', 14, 1, '2027-01-04', 'o1').finish, Math.round((14 * dayMax(1) * 0.65) / 10) * 10);
+  const kept = cleanOwn([
+    j,
+    { ...j }, // the same id twice
+    { ...j, id: 'x1' }, // not one of one's own
+    { id: 'o2', start: 'soon' },
+    { ...j, id: 'o3', mode: 'together', stop: 1 },
+    null,
+  ]);
+  assert.deepEqual(
+    kept.map(x => x.id),
+    ['oabc', 'o3'],
+  );
+  assert.equal(kept[1].mode, 'own', 'always travelled to its own finish');
+  assert.equal(kept[1].stop, 1);
+  assert.equal(cleanOwn('nonsense').length, 0);
+  assert.equal(cleanOwn(Array.from({ length: 30 }, (_, i) => ({ ...j, id: 'o' + i }))).length, OWN_KEEP);
 });
 
 test('seven days in a row bank a rest day, two at most, and a missed day spends one', () => {

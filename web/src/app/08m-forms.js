@@ -236,6 +236,7 @@ A.cfEdit = ({ id }) => {
    check-in, where a new form is written without leaving the client) */
 let FEH = 'sheet';
 function feOpen() {
+  if (asOn()) asStart('form'); // what it holds now is the starting point for autosave (08vw-autosave.js)
   if (S.tab === 'forms' && !sheets.length) {
     FEH = 'page';
     FMV.id = FE.id || 'new';
@@ -247,7 +248,7 @@ function feOpen() {
 function cfOpenEditor() {
   FEH = 'sheet';
   openSheet(
-    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">Save</button></div>`,
+    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${asStatusHtml('form')}${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">${asFor('form') ? 'Done' : 'Save'}</button></div>`,
     true,
   );
   feDraw();
@@ -447,6 +448,7 @@ A.cfPreview = () => {
   if (step) fmStep(0);
 };
 A.cfSave = () => {
+  if (asFor('form')) return A.fmDone(); // with an account it has been saved as the coach worked
   feKeep();
   const before = FE.id ? (FORMS || []).find(f => f.id === FE.id) : null;
   FE.title = FE.title.trim().slice(0, 60);
@@ -605,6 +607,7 @@ const CO_PARTS = [
   'cal',
   'trv',
   'load',
+  'like',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;
@@ -661,6 +664,7 @@ function cgApplyMore(a, seen) {
   P.co = P.co || {};
   for (const k of CO_PARTS)
     if (a[k] && a[k].v > (seen[k] || 0)) {
+      if (k === 'steps') planSteps((P.co.steps || {}).goal || 0, a.steps.goal || 0, a.steps.v); // said on Today
       P.co[k] = a[k];
       seen[k] = a[k].v;
       changed = true;
@@ -735,7 +739,9 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? guided()
+        ? ckFbCard(last)
+        : `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers, last.id)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -803,6 +809,8 @@ A.cgCheckin = ({ kind } = {}) => {
       .then(api => api.ckOpened())
       .catch(() => {});
   }
+  // with an account the weekly check-in is three steps: the week, photos, measurements (08wn-feedback.js)
+  if (d.kind === 'checkin' && guided()) return ck3Open(d);
   const step = guided() && stepForm(d.form.qs.length, fmPhone()),
     draft = fmDraftGet(d),
     later = guided()
@@ -1153,8 +1161,11 @@ A.cgCkDraft = async () => {
   }
 };
 A.cgCkReply = async () => {
-  // the page by area joins the overall words and each area's note into one reply (ckJoinReply)
-  const text = ($('#ckrBody') ? ckrText() : $('#ckReply').value || '').trim();
+  // the review joins the overall words, each area's note and the changes made with it into one reply (ckJoinReply)
+  // the queue as it stood when Send was pressed: the page is redrawn once the reply has gone, without this one
+  const queue = RVW.q.slice(),
+    inPage = ckrOn() && !!$('#ckrBody'),
+    text = (inPage ? ckrText() : $('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
   if (text.length > 3900) return toast('That reply is too long to send. Shorten one of the notes.');
   const go = $('#ckSend'),
@@ -1174,23 +1185,26 @@ A.cgCkReply = async () => {
     // a sample client: the reply stays with the sample on this device, and nothing is sent
     if (t) recOf(c.id).t = t;
     sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
-    delete CKR.keep[id];
-    closeSheet();
+    vfSend(c, id); // a sample: the video is let go, never sent
+    ckrSent(id);
+    if (!inPage) closeSheet();
     if ($('#ccBody')) renderClient();
     render();
     toast('Reply kept. This is a sample client, so nothing was sent.', 'good');
-    return rvAfter(id);
+    return rvAfter(id, queue);
   }
   go.disabled = true;
   try {
+    // a video recorded with the reply goes first, as a message about this check-in (08vx-media.js)
+    if (!(await vfSend(c, id))) return void (go.disabled = false);
     if (t) {
       if (!(await pushAssign(c.uid, 't', t))) return void (go.disabled = false);
       recOf(c.id).t = t;
       saveCO();
     }
     await (await cgApi()).checkinReply(id, text + (rec ? '\n\nRecording: ' + rec : ''));
-    delete CKR.keep[id];
-    closeSheet();
+    ckrSent(id);
+    if (!inPage) closeSheet();
     CG.inboxAt = 0;
     CG.inbox2 = (CG.inbox2 || []).map(k =>
       k.id === id ? { ...k, feedback: text, feedback_at: new Date().toISOString() } : k,
@@ -1198,7 +1212,7 @@ A.cgCkReply = async () => {
     await cgCkLoad(c);
     if (S.tab === 'forms' && !sheets.length) render(); // the Answers on the Forms page show it replied
     toast(t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.', 'good');
-    rvAfter(id);
+    rvAfter(id, queue);
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));

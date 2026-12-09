@@ -362,15 +362,22 @@ A.pkgFromCourse = ({ f }) => {
 };
 function pkgEditor(it) {
   const b = pkgClean(it.body);
-  PKG.ed = { id: it.id, title: it.title, ...b, steps: b.steps.map(s => ({ ...s })), wk: { ...b.wk } };
+  PKG.ed = { id: it.id, title: it.title, ...b, steps: b.steps.map(s => ({ ...s })), wk: { ...b.wk }, fresh: !it.id };
   PKG.at = null;
+  // with an account it saves as the coach works (08vw-autosave.js); a draft of the coach's own opens if there is one
+  if (asOn() && !asDraftInto('pkg', PKG.ed)) asStart('pkg');
   formsLoad().catch(() => {});
   const box = openSheet(
     `${sh(it.id ? 'Change the package' : 'New package')}<div class="sheet-b" id="pkB"></div>
-    <div class="sheet-f row" style="gap:8px">${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the package'}</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${
+      asFor('pkg')
+        ? `${asStatusHtml('pkg')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="pkgEdDone" id="pkGo" style="width:auto">Done</button>`
+        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="pkgDel">Delete</button>` : ''}<button class="btn" data-act="pkgSave" id="pkGo">${it.id ? 'Save' : 'Save the package'}</button>`
+    }</div>`,
     true,
   );
   box.parentElement.classList.add('lib-dlg', 'pk-dlg');
+  /** @type {any} */ (box.parentElement)._onClose = asBeforeClose;
   pkgDrag(box);
   pkgDraw();
 }
@@ -657,7 +664,7 @@ async function pkgStepSheet(k, s) {
     body = `<label class="f">The habit<input class="inp" id="phT" maxlength="80" value="${esc(v.t || '')}" placeholder="30 g of protein at breakfast" autocomplete="off"></label>
       <label class="f">Why, optional<input class="inp" id="phW" maxlength="140" value="${esc(v.why || '')}" placeholder="Keeps you full until lunch"></label>
       <label class="f">For how many days<input class="inp tn" id="phL" type="number" inputmode="numeric" min="1" max="${PKG_HABIT_MAX}" value="${v.len || 14}"></label>
-      <p class="tiny muted">It joins their habits on Today for those days, to tick each day.</p>`;
+      <p class="tiny muted">It joins their habits on Overview for those days, to tick each day.</p>`;
   } else if (k === 'note') {
     body = `<label class="f">What it says<textarea class="inp" id="pnT" rows="4" maxlength="400" placeholder="Halfway there. Look how far you have come.">${esc(v.t || '')}</textarea></label><p class="tiny muted">It shows in their package on its day.</p>`;
   } else if (k === 'message') {
@@ -876,12 +883,13 @@ A.pkgSave = async () => {
     // clients already on it get any lesson that is new to them
     const links = LIB.sends.filter(s => s.item_id === id && s.direct).map(s => s.link_id);
     if (links.length) await pkgSendLessons(body, links);
+    asDraftDrop(asKey('pkg', id)); // what is saved is what clients have: no draft of it is left
     await libRefresh();
     closeSheet();
     PKG.view = id;
     if (S.tab === 'pkgs') render();
     else A.tab({ tab: 'pkgs' });
-    if (!ed.id) {
+    if (ed.fresh != null ? ed.fresh : !ed.id) {
       toast('Saved. Now assign it to a client.', 'good', { label: 'Assign', act: 'pkgStartFor', data: { id } });
       PKG.last = id;
     } else toast(links.length ? 'Saved. Everyone on it sees the change from now on.' : 'Saved.', 'good');
@@ -889,6 +897,21 @@ A.pkgSave = async () => {
     go.disabled = false;
     toast(cgWhy(e));
   }
+};
+/* Done, with an account: a package nobody is on was saved as the coach worked; one that clients are on keeps the
+   changes as a draft until they press Update for clients */
+A.pkgEdDone = async () => {
+  pkgKeep();
+  const ed = PKG.ed,
+    r = await asDone();
+  if (r.live || (!ed.id && AS_B.pkg.empty(ed))) {
+    closeSheet();
+    render();
+    if (r.live && r.draft)
+      toast('Your changes are kept as a draft. Clients still have the last version until you update them.');
+    return;
+  }
+  return A.pkgSave();
 };
 A.pkgDel = async () => {
   const id = PKG.ed && PKG.ed.id;
@@ -1162,7 +1185,7 @@ A.pkgNudgeIt = () => {
   closeAll();
   chatWith(
     cl.id,
-    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Today.`,
+    `Hi ${cl.name.split(' ')[0]}, how are you finding ${it ? it.title : 'the package'}? Your next steps are waiting on Overview.`,
   );
 };
 /* their own copy: leave steps out for them, or put one on another day */
@@ -1212,7 +1235,7 @@ A.pkgNudgeAll = ({ id }) => {
   if (!it || !behind.length) return;
   PKG.nudge = { id, links: behind.map(x => x.c.link) };
   openSheet(
-    `${sh('Message the ' + behind.length + ' behind')}<div class="sheet-b"><p class="small muted">To ${esc(behind.map(x => x.c.name.split(' ')[0]).join(', '))}. Each gets it in their own conversation with you.</p><label class="f">Your message<textarea class="inp" id="pkNu" rows="4" maxlength="600">Hi, a few steps of ${esc(it.title)} are waiting for you on Today. No pressure to do them all at once: pick one today and go from there.</textarea></label></div><div class="sheet-f"><button class="btn ember" data-act="pkgNudgeGo" id="pkNuGo">Send to ${behind.length}</button></div>`,
+    `${sh('Message the ' + behind.length + ' behind')}<div class="sheet-b"><p class="small muted">To ${esc(behind.map(x => x.c.name.split(' ')[0]).join(', '))}. Each gets it in their own conversation with you.</p><label class="f">Your message<textarea class="inp" id="pkNu" rows="4" maxlength="600">Hi, a few steps of ${esc(it.title)} are waiting for you on Overview. No pressure to do them all at once: pick one today and go from there.</textarea></label></div><div class="sheet-f"><button class="btn ember" data-act="pkgNudgeGo" id="pkNuGo">Send to ${behind.length}</button></div>`,
   );
 };
 A.pkgNudgeGo = async () => {
@@ -1578,7 +1601,7 @@ A.pkgStep = ({ pkg, step }) => {
   const s = x.step;
   libMark(pkg); // the package was opened
   if (PKG_CAL.includes(s.k)) return A.calGo({ id: pkgCalId(pkg, s.id) });
-  if (s.k === 'habit') return toast('It is in your habits on Today, to tick each day.');
+  if (s.k === 'habit') return toast('It is in your habits on Overview, to tick each day.');
   if (s.k === 'form') return pkgFormOpen(r, x);
   if (s.k === 'note')
     return pkgSheet(

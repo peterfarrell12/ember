@@ -51,7 +51,7 @@ const open = async ({ width = 390, guided = true, seeds = ['seed.js'] } = {}) =>
     await pg.fill('#hcY', '1990');
     await pg.click('#hcCard .btn');
   }
-  await pg.waitForSelector('.tabs [data-tab="progress"]');
+  await pg.waitForSelector('.tabs [data-tab="today"]');
   return pg;
 };
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
@@ -62,7 +62,8 @@ const award = async pg => {
   while (await b.count()) await b.first().click();
 };
 const insights = async pg => {
-  await pg.click('.tabs [data-tab="progress"]');
+  await pg.click('.tabs [data-tab="today"]');
+  await pg.click('#fvProgress [data-tab="progress"]');
   await pg.click('[data-act="pview"][data-v="ins"]');
   await pg.waitForSelector('#myMaint');
 };
@@ -325,7 +326,7 @@ try {
   await step(
     'habits are on the calendar: under the day, which opens them, and as a ring on the week and the month',
     async () => {
-      await pg.click('.datenav [data-act="cal"]');
+      await pg.click('#fvHead [data-act="cal"]');
       await pg.waitForSelector('#calBody .cs');
       const row = '#calDayB .cs-grp:has-text("Habits") .ag';
       assert.equal(await pg.locator(row).count(), 1, "today's habits under the day");
@@ -476,29 +477,25 @@ try {
   });
 
   await step(
-    'Today, simpler: fibre with the macros, food after To do, four quick trackers, no doors a tab has',
+    'Overview: targets, the nutrition tile with fibre, To do today, progress, in that order, and no doors a tab has',
     async () => {
       for (const w of [390, 320]) {
         const p = await open({ width: w });
         const main = await text(p, '#main');
         assert.match(
-          await text(p, '.h-mac'),
-          /Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Fibre \| \d+ \/ 30 g/,
+          await text(p, '#fvNutrition'),
+          /Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Fibre \| \d+ \| ?\/ 30 g|Protein[\s\S]*Carbs[\s\S]*Fat[\s\S]*Fibre \| \d+ \/ 30 g/,
           'fibre is the fourth bar',
         );
-        assert.match(await p.getAttribute('.h-mac', 'aria-label'), /fibre \d+ of 30 g, the guideline for adults/);
-        assert.equal(await p.locator('#quick .trk.q').count(), 4, 'four quick trackers');
-        assert.match(await text(p, '#quick'), /Water[\s\S]*Weight[\s\S]*Exercise[\s\S]*Caffeine/);
-        assert.doesNotMatch(await text(p, '#quick'), /Fibre/, 'fibre is no longer a tile');
+        assert.match(await p.getAttribute('#fvNutrition', 'aria-label'), /fibre \d+ of 30 g, the guideline for adults/);
+        assert.equal(await p.locator('#quick').count(), 0, 'the quick trackers gave way to the plus');
         assert.doesNotMatch(
           main,
           /Daily quests|Training, rehab and recovery|Review and questions/,
           'no doors a tab already has',
         );
-        assert.match(main, /Choose what shows here \| What can I eat\?/);
-        // the order: calories, the next step, To do today, then food, then the trackers
         const tops = await p.evaluate(() =>
-          ['.hero2', '.next.slim', '#todo', '.meals', '#quick'].map(q => {
+          ['#fvTargets', '#fvNutrition', '#todo', '#fvProgress'].map(q => {
             const e = document.querySelector(q);
             return e ? e.getBoundingClientRect().top : -1;
           }),
@@ -517,19 +514,10 @@ try {
           'fits at ' + w,
         );
         if (w === 390) {
-          // one tap adds water from its tile, and the tile's heading opens the rest
-          await p.click('#quick [data-act="water"][data-n="250"]');
-          await p.waitForFunction(() => /250\s*\/ 3,000 ml/.test(document.querySelector('#quick').innerText));
-          await award(p);
-          // choosing the four: one off, another on, never more than four
-          await p.click('[data-act="tilesPick"]');
-          await p.waitForSelector('#tilesPick');
-          assert.equal(await p.locator('#tilesPick [aria-pressed="true"]').count(), 4);
-          await p.click('#tilesPick [data-k="caf"]');
-          await p.waitForSelector('#tilesPick [data-k="caf"][aria-pressed="false"]');
-          await p.click('.sheet [data-act="close"] >> nth=0');
-          assert.equal(await p.locator('#quick .trk.q').count(), 3);
-          assert.doesNotMatch(await text(p, '#quick'), /Caffeine/);
+          // water is two taps from any screen: the plus, then Water
+          await p.click('#chipAdd');
+          await p.click('#quickAdd .qa-t[data-to="waterSheet"]');
+          await p.waitForFunction(() => /Glass[\s\S]*Bottle/.test(document.querySelector('.sheet')?.innerText || ''));
         }
         await p.context().close();
       }
@@ -545,7 +533,8 @@ try {
     assert.equal(await p.locator('#todo .todo-r').count(), 0);
     assert.match(await text(p, '#todo'), /^To do today \| (?:\d \| )?0 of \d+ done \| \d+ that tick themselves to do$/);
     // another screen and back: still folded
-    await p.click('.tabs [data-tab="progress"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.click('#fvProgress [data-tab="progress"]');
     await p.click('.tabs [data-tab="today"]');
     await p.waitForSelector('#todo.min');
     await p.click('#todo .todo-min');
@@ -588,7 +577,8 @@ try {
   await step('search leads with what was had before, and an amount typed in front sets how much', async () => {
     // seed3 is a diary with foods logged many times
     const p = await open({ seeds: ['seed.js', 'seed3.js'] });
-    await p.click('nav.tabs .fab');
+    await p.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+    await p.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
     await p.waitForSelector('#q');
     const rows = () =>
       p.evaluate(() =>
@@ -637,13 +627,7 @@ try {
       /3 medium eggs/.test(document.querySelector('#addList .frow .ell')?.textContent || ''),
     );
     await p.click('#addList .frow .qadd');
-    await p.click('[data-act="closeSheet"]').catch(() => {});
     await award(p);
-    await p.waitForFunction(() => /Egg, boiled/.test(document.body.innerText));
-    assert.match(
-      await p.evaluate(() => document.querySelector('#main, main, body').innerText.replace(/\s+/g, ' ')),
-      /Egg, boiled.{0,40}150 g/,
-    );
     // protein sits under the calories on every row (the Add sheet stays open after the plus)
     await p.fill('#q', 'chick');
     await p.waitForSelector('#addHad');
@@ -668,23 +652,28 @@ try {
     await p.click('[data-act="addGrp"][data-k="out"]');
     assert.match((await p.innerText('#addBrowse')).replace(/\s+/g, ' '), /Chipper chips .*1 regular bag · 300 g/);
     await p.click('.sheet [data-act="close"]');
+    await p.waitForFunction(() => !document.querySelector('#addBody'));
+    // the three eggs are in the diary, on Nutrition, at their weight
+    await p.click('.tabs [data-tab="nutrition"]');
+    await p.waitForSelector('#nvDiary .nv-e');
+    assert.match((await p.innerText('#nvDiary')).replace(/\s+/g, ' '), /Egg, boiled.{0,40}150 g/);
     // a food in the diary is swapped for another at the same weight, and Undo puts the first one back
-    await p.click('.entry:has-text("Egg, boiled")');
+    await p.click('#nvDiary .nv-e:has-text("Egg, boiled")');
     await p.click('#fdSwap');
     await p.fill('#q', 'turkey breast');
     await p.waitForFunction(() =>
       /^Turkey breast/.test(document.querySelector('#addList .frow .n')?.textContent || ''),
     );
     await p.click('#addList .frow .res');
-    await p.waitForFunction(() => /Turkey breast, grilled/.test(document.querySelector('.meals').innerText));
-    assert.match((await p.innerText('.meals')).replace(/\s+/g, ' '), /Turkey breast, grilled.{0,40}150 g/);
-    assert.doesNotMatch(await p.innerText('.meals'), /Egg, boiled/);
+    await p.waitForFunction(() => /Turkey breast, grilled/.test(document.querySelector('#nvDiary').innerText));
+    assert.match((await p.innerText('#nvDiary')).replace(/\s+/g, ' '), /Turkey breast, grilled.{0,40}150 g/);
+    assert.doesNotMatch(await p.innerText('#nvDiary'), /Egg, boiled/);
     await p.click('#toasts [data-act="undoRemove"]');
-    await p.waitForFunction(() => /Egg, boiled/.test(document.querySelector('.meals').innerText));
+    await p.waitForFunction(() => /Egg, boiled/.test(document.querySelector('#nvDiary').innerText));
     // a meal saved from the diary is found by what is in it
     // the egg went to whichever meal the hour suggests, so open that meal's menu, not the first
     const eggMeal = await p.evaluate(() => {
-      let el = [...document.querySelectorAll('.entry')].find(e => /Egg, boiled/.test(e.textContent));
+      let el = [...document.querySelectorAll('#nvDiary .nv-e')].find(e => /Egg, boiled/.test(e.textContent));
       while (el && !el.querySelector('[data-act="mealMenu"]')) el = el.parentElement;
       return el.querySelector('[data-act="mealMenu"]').dataset.meal;
     });
@@ -698,7 +687,8 @@ try {
       await p.click('.sheet [data-act="close"] >> nth=-1');
       await p.waitForTimeout(350);
     }
-    await p.click('nav.tabs .fab');
+    await p.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+    await p.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
     await p.fill('#q', 'egg');
     await p.waitForSelector('#addInside');
     assert.match(
@@ -718,12 +708,13 @@ try {
     assert.match(await p.innerText('#toasts'), /copied to 2 days/);
     await p.click('#toasts [data-act="goDate"]');
     await p.waitForFunction(() => /Tomorrow/.test(document.querySelector('.datenav .d')?.textContent || ''));
-    assert.match(await p.innerText('.meals'), /Egg, boiled/);
+    assert.match(await p.innerText('#nvDiary'), /Egg, boiled/);
     await p.context().close();
   });
 
   await step('the device-only mode the older tests use keeps the four Progress views', async () => {
     const p = await open({ guided: false });
+    await p.click('.tabs [data-tab="today"]');
     await p.click('.tabs [data-tab="progress"]');
     await p.waitForSelector('[data-act="pview"][data-v="train"]');
     assert.equal(await p.locator('[data-act="pview"][data-v="ins"]').count(), 0);

@@ -51,14 +51,20 @@ const coach = async (width, height = 900) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
   return pg;
 };
 const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+/* a section that sits inside one of a client's seven tabs: its tab first, then the section under it */
+const SEC_IN = { ck: 'over', sum: 'prog', well: 'prog', habits: 'prog', files: 'notes', bill: 'notes' };
+const sec = async (pg, t) => {
+  await pg.click(`[data-act="ccTab"][data-t="${SEC_IN[t]}"]`);
+  await pg.click(`[data-act="ccSub"][data-t="${t}"]`);
+};
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
 const fits = pg => pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -70,10 +76,12 @@ try {
 
   await step('the header is one line of where they stand, Message and one menu', async () => {
     assert.match(await text(pg, '#chHd .ch-line'), /Active today · \d+ weeks with you · Hyrox build/);
-    assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 3);
+    // Record a video (the coach's video feedback), Message, Brief me and Set up
+    assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 4);
+    assert.equal(await pg.locator('#chHd .ch-acts [data-act="mdRec"]').count(), 1);
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
-    assert.match(menu, /Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
+    assert.match(menu, /Targets and meal plan \| Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
     await shot(pg, 'client-setup-menu');
     await pg.click('.menu [data-act="coTargets"]');
     await pg.waitForSelector('.sheet >> nth=1');
@@ -124,10 +132,11 @@ try {
   await step('number keys change section, and a section with something waiting has a dot', async () => {
     await pg.keyboard.press('1');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="over"]', 'aria-selected'), 'true');
-    await pg.keyboard.press('3');
+    await pg.keyboard.press('4');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="train"]', 'aria-selected'), 'true');
+    // Conor has a check-in to answer: the Check-in tab carries the dot while another tab is open
+    assert.equal(await pg.locator('.ctabs [data-t="over"] .ct-dot').count(), 1);
     await pg.keyboard.press('1');
-    assert.equal(await pg.locator('.ctabs [data-t="ck"] .ct-dot').count(), 1); // Conor has a check-in to answer
   });
 
   await step('the Overview says what changed, and counts from when the coach last looked', async () => {
@@ -143,11 +152,18 @@ try {
     await pg.click('[data-act="swStep"][data-n="1"]');
     await pg.click('[data-act="swStep"][data-n="-1"]');
     await pg.waitForSelector('#chSince');
-    assert.match(await text(pg, '#chSince'), /^Since you last looked \| Earlier today/);
+    // an hour on can be tomorrow when this runs late in the evening
+    const sameDay = await pg.evaluate(() => new Date(Date.now() - 65 * 60000).getDate() === new Date().getDate());
+    assert.match(
+      await text(pg, '#chSince'),
+      sameDay ? /^Since you last looked \| Earlier today/ : /^Since you last looked \| Yesterday/,
+    );
   });
 
   await step('the charts cover 7, 14 or 30 days, as the coach chooses, and the choice is kept', async () => {
     const pressed = () => pg.getAttribute('#ovPer [aria-pressed="true"]', 'data-val');
+    // where they stand sits under Progress
+    await sec(pg, 'sum');
     assert.equal(await pressed(), '7');
     assert.match(await text(pg, '#ov-food'), /\d of 7 days logged/);
     assert.match(await text(pg, '#chFort'), /The week, day by day \| Sample/);
@@ -161,8 +177,10 @@ try {
     assert.equal(await pg.locator('#chFort .fn-r:not(.fn-hd) >> nth=0 >> .fn-c').count(), 30);
     await shot(pg, 'client-30-days');
     // going to another client and coming back keeps it
-    await pg.keyboard.press('k');
-    await pg.keyboard.press('j');
+    await pg.click('[data-act="swStep"][data-n="1"]');
+    await pg.click('[data-act="swStep"][data-n="-1"]');
+    await pg.waitForFunction(() => /Aoife/.test(document.querySelector('#ccSw').textContent));
+    await sec(pg, 'sum');
     await pg.waitForSelector('#ovPer');
     assert.equal(await pressed(), '30');
     await pg.click('#ovPer [data-val="14"]');
@@ -184,20 +202,20 @@ try {
     await pg.click('#chFort button.fn-c >> nth=3');
     assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="food"]', 'aria-selected'), 'true');
     await pg.waitForSelector('#cvDiary, #nuSample');
-    await pg.keyboard.press('1');
   });
 
   await step('everything set for them is one card, and a row goes to the place to change it', async () => {
+    await pg.keyboard.press('3'); // Roadmap
     const t = await text(pg, '#chPlan');
     assert.match(t, /Aoife's plan \| Sample \| Targets \| 2,200 kcal · 130 g protein \| Programme \| Hyrox build/);
     assert.match(t, /Check-in \| To answer[\s\S]*Habits \| 4 · /);
     await pg.click('#chPlan .pl-r:has-text("Check-in")');
-    assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="ck"]', 'aria-selected'), 'true');
+    assert.equal(await pg.getAttribute('[data-act="ccSub"][data-t="ck"]', 'aria-selected'), 'true');
     await pg.keyboard.press('1');
   });
 
   await step('a note is saved from the Overview, with N to get there and Enter to save', async () => {
-    await pg.keyboard.press('3');
+    await pg.keyboard.press('4');
     await pg.keyboard.press('n');
     await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chNote');
     await pg.keyboard.type('Ask about the knee on Friday');
@@ -220,6 +238,7 @@ try {
   });
 
   await step('beside the conversation the area cards keep their shape', async () => {
+    await sec(pg, 'sum');
     const boxes = await pg.locator('#ovAreas .ov-a').evaluateAll(els => els.map(e => e.getBoundingClientRect().width));
     assert.ok(Math.min(...boxes) >= 190, 'narrowest card ' + Math.min(...boxes));
     const title = await pg.locator('#ov-ck .between > b').evaluate(e => e.getBoundingClientRect().height);
@@ -257,7 +276,7 @@ try {
       await ph.waitForFunction(() => /Niamh/.test(document.querySelector('#ccSw').textContent));
       assert.equal(await ph.getAttribute('[data-act="ccTab"][data-t="train"]', 'aria-selected'), 'true');
       assert.equal(await ph.locator('.scrim').count(), 1, 'the same sheet, not another over it');
-      await ph.click('[data-act="ccTab"][data-t="over"]');
+      await sec(ph, 'sum');
       await ph.locator('#chFort').scrollIntoViewIfNeeded();
       assert.equal(await fits(ph), true);
       if (w === 390) await shot(ph, 'client-phone-fortnight');
@@ -280,8 +299,9 @@ try {
     await p.fill('#hcM', '6');
     await p.fill('#hcY', '1990');
     await p.click('#hcCard .btn');
-    await p.waitForSelector('.tabs [data-tab="progress"]');
-    await p.click('.tabs [data-tab="progress"]');
+    await p.waitForSelector('.tabs [data-tab="today"]');
+    await p.click('.tabs [data-tab="today"]');
+    await p.click('#fvProgress [data-tab="progress"]');
     await p.click('[data-seg] [data-v="ins"], [data-act="seg"][data-v="ins"]').catch(() => {});
     if (!(await p.locator('#chFort').count())) await p.locator('button:has-text("Insights")').first().click();
     await p.waitForSelector('#chFort');
@@ -311,6 +331,9 @@ try {
         document.querySelector('#chHd').getBoundingClientRect().left,
       ]);
       assert.ok(Math.abs(arrow - page) <= 2, 'the back button starts at the page edge: ' + arrow + ' and ' + page);
+      // the Check-in tab keeps the whole width for the check-in; on any other tab the conversation is beside the page
+      assert.equal(await wk.locator('.cc-row.cp-on').count(), 0, 'folded on the Check-in tab');
+      await wk.click('[data-act="ccTab"][data-t="road"]');
       assert.ok(await wk.locator('.cc-row.cp-on').count(), 'the conversation is open beside the page');
       assert.equal(await wk.locator('#chHd .ch-msg').isVisible(), false);
       assert.match(

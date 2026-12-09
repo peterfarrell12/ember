@@ -257,10 +257,10 @@ try {
     await coachView(a);
     // the dashboard has no Invite button of its own (Add a client leads to it), so the sheet is opened by its action
     await act(a, 'cgInvite');
-    await a.waitForSelector('#ciName', { timeout: 15000 });
+    await a.waitForSelector('#ciFirst', { timeout: 15000 });
     if (await a.locator('#ciMe').isHidden()) await act(a, 'cgInviteName');
     await a.fill('#ciMe', 'QA Coach');
-    await a.fill('#ciName', 'QA Client');
+    await a.fill('#ciFirst', 'QA Client');
     await a.click('#ciGo');
     await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
     code = (await a.innerText('#ciOut .sq-code')).trim();
@@ -391,7 +391,7 @@ try {
       id: 'me.coach',
       area: "The client's side",
       name: 'Client: their Coach space',
-      go: async pg => tap(pg, '#chipYou'),
+      go: async pg => tap(pg, '#chipYou:not(.hide), .tabs [data-tab="you"]'),
     },
     { id: 'me.chat', area: "The client's side", name: 'Client: the conversation', go: async pg => act(pg, 'chat') },
   ];

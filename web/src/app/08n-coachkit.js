@@ -91,23 +91,44 @@ async function cgMsgs() {
     let mine = false,
       theirs = false;
     for (const m of rows) {
-      const msg = { id: 'm' + m.id, t: m.body, ts: Date.parse(m.created_at), ...(m.ref ? { ref: m.ref } : {}) };
+      const msg = {
+        id: 'm' + m.id,
+        t: m.body || mdWord(m.media), // a file sent without words reads as what it is in a list ("Voice note")
+        ts: Date.parse(m.created_at),
+        ...(m.ref ? { ref: m.ref } : {}),
+        ...(m.media ? { md: m.media } : {}), // a video, a voice note or a photo (08vx-media.js)
+      };
       if (CG.coach && m.link_id === CG.coach.id) {
         const th = myThread();
         if (th.some(x => x.id === msg.id)) continue;
-        P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c' }]).slice(-CHAT_MAX);
+        // a message from the owner of the coach's team (team.js) is neither of the two: it is named as theirs
+        const tm = !m.mine && msgBy(m, CG.coach) === 'team';
+        P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c', ...(tm ? { tm: 1 } : {}) }]).slice(-CHAT_MAX);
         mine = true;
-        if (!m.mine && !first) fresh.push({ link: m.link_id, t: m.body, who: CG.coach.coach_name, cid: '' });
+        if (!m.mine && !first)
+          fresh.push({
+            link: m.link_id,
+            t: m.body || mdWord(m.media),
+            who: tm ? tmMsgWho({ tm: 1 }) : CG.coach.coach_name,
+            cid: '',
+          });
       } else {
         const l = CG.clients.find(x => x.id === m.link_id);
         if (!l || !l.client_id) continue;
         const r = recOf('u:' + l.client_id),
           th = r.thread || [];
         if (th.some(x => x.id === msg.id)) continue;
-        r.thread = th.concat([{ ...msg, f: m.mine ? 'c' : 'u' }]).slice(-CHAT_MAX);
+        // what the owner of this coach's team wrote to their client sits with the coach's side, under the owner's name
+        const tm = !m.mine && msgBy(m, l) === 'team';
+        r.thread = th.concat([{ ...msg, f: m.mine || tm ? 'c' : 'u', ...(tm ? { tm: 1 } : {}) }]).slice(-CHAT_MAX);
         theirs = true;
-        if (!m.mine && !first)
-          fresh.push({ link: m.link_id, t: m.body, who: l.client_name || 'A client', cid: 'u:' + l.client_id });
+        if (!m.mine && !tm && !first)
+          fresh.push({
+            link: m.link_id,
+            t: m.body || mdWord(m.media),
+            who: l.client_name || 'A client',
+            cid: 'u:' + l.client_id,
+          });
       }
     }
     if (mine) saveProfile();
@@ -118,9 +139,9 @@ async function cgMsgs() {
   } catch (e) {}
 }
 /* send on the link; returns false (with a message) if it did not go */
-async function cgSendMsg(linkId, text, ref) {
+async function cgSendMsg(linkId, text, ref, media) {
   try {
-    await (await cgApi()).send(linkId, text, ref || null);
+    await (await cgApi()).send(linkId, text, ref || null, media || null);
     await cgMsgs();
     return true;
   } catch (e) {
@@ -352,19 +373,20 @@ function cgPhasesCard(c) {
     now = ph && phaseNow(ph);
   return `<section class="card stack"><div class="between"><h2>Phases</h2><button class="link" data-act="rmEdit">${ph ? 'Change' : 'Build'}</button></div>${
     ph
-      ? `<p class="small muted">${ph.list.length} phase${ph.list.length === 1 ? '' : 's'} from ${wkDate(ph.start)}. ${now ? 'Now: ' + esc(now.n) + '.' : 'Not in a phase today.'}</p><button class="btn sm ghost" data-act="rmView" style="align-self:flex-start">Open the roadmap</button>`
+      ? `<p class="small muted">${ph.list.length} phase${ph.list.length === 1 ? '' : 's'} from ${wkDate(ph.start)}. ${now ? 'Now: ' + esc(now.n) + '.' : 'Not in a phase today.'}</p><button class="btn sm ghost" data-act="ccTab" data-t="road" style="align-self:flex-start">Open the roadmap</button>`
       : `<p class="small muted">Lay out the year in named phases, each with its purpose and targets. Each finished week fills in with their averages, and you add a note or mark a milestone. They see the roadmap in their app.</p>`
   }</section>`;
 }
 let PHX = null;
 A.rmEdit = () => {
   const c = getClient(CC),
-    cur = (CO.clients[c.id] || {}).phases;
+    cur = typeof rmOf === 'function' ? rmOf(c) : (CO.clients[c.id] || {}).phases;
   PHX = cur
     ? clone(cur)
     : { start: ckWeek(), list: clone((CO.phaseTpl || PH_START).map(p => ({ id: newId(), ...p }))), notes: {} };
+  delete PHX.sample;
   openSheet(
-    `${sh('Phases for ' + c.name)}<div class="sheet-b" id="rmBody"></div><div class="sheet-f"><button class="btn ghost" data-act="rmTpl">Save as my template</button><button class="btn" data-act="rmSave">Save and send</button></div>`,
+    `${sh('Roadmap for ' + c.name)}<div class="sheet-b" id="rmBody"></div><div class="sheet-f"><button class="btn ghost" data-act="rmTpl">Save as my template</button><button class="btn" data-act="rmSave">${c.kind === 'live' ? 'Save and send' : 'Save'}</button></div>`,
     true,
   );
   peDraw();
@@ -372,6 +394,9 @@ A.rmEdit = () => {
 function peKeep() {
   if (!$('#rmStart')) return;
   PHX.start = weekStart($('#rmStart').value || ckWeek());
+  PHX.goal = ($('#rmGoal').value || '').trim().slice(0, 120);
+  PHX.gkg = r1(num($('#rmGkg').value)) || 0;
+  PHX.kg0 = r1(num($('#rmKg0').value)) || 0;
   PHX.list.forEach((p, i) => {
     p.n = $('#rmN' + i)
       .value.trim()
@@ -389,7 +414,9 @@ function peDraw() {
   if (!b) return;
   const f = (i, k, label, v, ph) =>
     `<label class="f">${label}<input class="inp" id="rm${k}${i}" inputmode="decimal" value="${v || ''}" placeholder="${ph}"></label>`;
-  b.innerHTML = `<label class="f">The roadmap starts the week of<input class="inp" id="rmStart" type="date" value="${PHX.start}"></label>
+  b.innerHTML = `<label class="f">The goal<input class="inp" id="rmGoal" maxlength="120" value="${esc(PHX.goal || '')}" placeholder="Stronger, steadier energy, and a routine that fits work and family" autocomplete="off"></label>
+    <div class="two"><label class="f">Goal weight, kg<input class="inp" id="rmGkg" inputmode="decimal" value="${PHX.gkg || ''}" placeholder="optional"></label><label class="f">Start weight, kg<input class="inp" id="rmKg0" inputmode="decimal" value="${PHX.kg0 || ''}" placeholder="optional"></label></div>
+    <label class="f">The roadmap starts the week of<input class="inp" id="rmStart" type="date" value="${PHX.start}"></label>
     ${PHX.list
       .map(
         (p, i) =>
@@ -400,7 +427,7 @@ function peDraw() {
       )
       .join('')}
     <button class="addline" data-act="rmAdd">${ic('plus')} Add a phase</button>
-    <p class="tiny muted">Dates run on from the start, one phase after another. The targets here are what you are aiming for in the phase; they show on the roadmap, and do not change the client's daily targets until you send those.</p>`;
+    <p class="tiny muted">Dates run on from the start, one phase after another. The targets here are what you are aiming for in the phase; they show on the roadmap, and do not change the client's daily targets until you send those. With a goal weight, each phase's kg a week draws the weight the plan expects, from the start weight (left blank, their weigh-ins in the first week).</p>`;
 }
 A.rmAdd = () => {
   peKeep();
@@ -424,12 +451,10 @@ A.rmSave = async () => {
   PHX.list = PHX.list.filter(p => p.n);
   if (!PHX.list.length) return toast('Name at least one phase.');
   const c = getClient(CC);
-  if (!(await pushAssign(c.uid, 'phases', PHX))) return;
-  recOf(c.id).phases = clone(PHX);
-  saveCO();
+  if (!(await rmKeep(c, PHX))) return;
   closeSheet();
   renderClient();
-  toast('Roadmap sent. They can see it in their app.', 'good');
+  toast(c.kind === 'live' ? 'Roadmap sent. They can see it in their app.' : 'Roadmap saved.', 'good');
 };
 /* the roadmap as both sides see it: `weeks` gives a week's figures, `edit` adds the coach's note buttons */
 function roadmapHtml(ph, weekOf, edit) {
@@ -470,7 +495,7 @@ A.rmView = () => {
 };
 A.rmNote = ({ w }) => {
   const c = getClient(CC),
-    ph = (CO.clients[c.id] || {}).phases,
+    ph = rmOf(c),
     note = (ph.notes || {})[w] || {};
   PHX = { w };
   openSheet(
@@ -484,24 +509,27 @@ A.rmNote = ({ w }) => {
       ],
       note.ms || '',
     )}</div>
-    <p class="tiny muted">They see this on their roadmap. Keep anything private in the Notes tab.</p></div><div class="sheet-f"><button class="btn" data-act="rmNoteSave">Save</button></div>`,
+    <p class="tiny muted">${c.kind === 'live' ? 'They see this on their roadmap.' : 'Kept in your account.'} Keep anything private in the Notes tab.</p></div><div class="sheet-f"><button class="btn" data-act="rmNoteSave">Save</button></div>`,
   );
 };
 SEG.pnMs = v => (PHX.ms = v);
 A.rmNoteSave = async () => {
   const c = getClient(CC),
-    ph = clone(recOf(c.id).phases),
+    ph = clone(rmOf(c)),
     cur = (ph.notes || {})[PHX.w] || {};
+  delete ph.sample;
   ph.notes = {
     ...(ph.notes || {}),
     [PHX.w]: { t: ($('#pnT').value || '').trim().slice(0, 400), ms: PHX.ms === undefined ? cur.ms || '' : PHX.ms },
   };
-  if (!(await pushAssign(c.uid, 'phases', ph))) return;
-  recOf(c.id).phases = ph;
-  saveCO();
+  if (!(await rmKeep(c, ph))) return;
   closeSheet();
-  closeSheet();
-  A.rmView();
+  if ($('#rmvBody')) {
+    // the older sheet of the roadmap, opened over the page: drawn again in place
+    closeSheet();
+    return A.rmView();
+  }
+  renderClient();
 };
 
 /* ---------- habits, supplements, steps: short lists a coach types ---------- */
@@ -597,6 +625,7 @@ function cgStepsCard(c) {
 let LK = '';
 A.coList = ({ k }) => {
   if (k === 'habits') return A.coHabits();
+  if (k === 'supps') return A.nfOpen({ c: CC, at: 'supp' }); // stacks now (08vn-nutriflow.js)
   const c = getClient(CC),
     cur = (CO.clients[c.id] || {})[k] || [],
     L = LISTS[k];
@@ -811,6 +840,7 @@ A.suppTick = async ({ id }) => {
   else d.sp[id] = 1;
   commitDay(d, { quiet: true });
   coachSpaceRedraw();
+  suppDraw();
 };
 A.stepsToday = () => {
   const h = P.hist[today()] || {};
@@ -905,10 +935,14 @@ function coachSpaceHtml() {
   out.push(payCoachSpace());
   out.push(cgSlotsBlock()); // a call to book, or one already booked: near the top, since it has a time on it
   if (co.phases && co.phases.list && co.phases.list.length) {
-    const now = phaseNow(co.phases);
-    out.push(
-      `<div class="grp">Your roadmap</div>${now ? '' : `<p class="small muted">You are between phases today.</p>`}${roadmapHtml(co.phases, myWeek, false)}<p class="tiny muted">Dates are the plan, not a promise of a result. Weekly figures are your own, from your diary.</p>`,
-    );
+    // with an account the roadmap is a page of its own (A.rmMine, 08vr-roadmap.js); the device-only mode keeps it here
+    if (guided() && myRoadmap()) out.push(`<div class="grp">Your roadmap</div>${rmTileHtml()}`);
+    else {
+      const now = phaseNow(co.phases);
+      out.push(
+        `<div class="grp">Your roadmap</div>${now ? '' : `<p class="small muted">You are between phases today.</p>`}${roadmapHtml(co.phases, myWeek, false)}<p class="tiny muted">Dates are the plan, not a promise of a result. Weekly figures are your own, from your diary.</p>`,
+      );
+    }
   }
   const st = co.steps;
   if (st && (st.goal || st.cardio)) {
@@ -924,7 +958,8 @@ function coachSpaceHtml() {
   if (co.supps && co.supps.list && co.supps.list.length) {
     const sp = day().sp || {};
     out.push(
-      `<div class="grp">Supplements</div><section class="card stack">${co.supps.list.map(s => `<button class="chk" data-act="suppTick" data-id="${s.id}" aria-pressed="${sp[s.id] ? 'true' : 'false'}"><span class="tb"></span><span>${esc(s.n)}<small class="muted" style="display:block;font-weight:400">${esc([s.amt, s.when].filter(Boolean).join(', '))}</small></span></button>`).join('')}<p class="tiny muted">General guidance from your coach, not medical advice. Check with a doctor or pharmacist first if you take medication, are pregnant or have a condition.</p></section>`,
+      // stacks, each supplement with its details a tap away (08wo-supps.js)
+      `<div class="between"><div class="grp">Supplements</div><button class="link" data-act="suppPage">All the details</button></div>${suppListHtml(sp)}<p class="tiny muted">${SUPP_GUIDE}</p>`,
     );
   }
   if (co.menu && !co.menu.lib && co.menu.meals && co.menu.meals.length) {

@@ -58,33 +58,209 @@ export function bestWay(keptList) {
 }
 
 /**
- * Routes a journey can follow. Five landmarks each, at a share of the way to the finish, the last being the
- * finish itself. The distances are the challenge's own: a route is a picture of progress, not a real map.
+ * Routes a journey can follow, in Ireland and in Britain. Each is a list of stops, each a real place with where it
+ * is (latitude, longitude), in the order they are travelled. The first stop is the start and the last the finish.
+ * A stop sits at its share of the route as the crow flies from stop to stop (`at`, worked out below), so the gaps
+ * between stops have the route's own shape; the distance in kilometres is still the journey's own finish, so a
+ * route is a picture of progress, not a measured map. The positions only draw Ember's own map of the route
+ * (08vl-groups.js) and are never sent anywhere. A route without positions (the climb) has its stops evenly spaced.
  */
+/** @typedef {{ name: string, area: 'ie' | 'uk', marks: string[], ll: number[][] | null, at: number[], shape: string }} Route */
+/**
+ * @param {string} name
+ * @param {'ie' | 'uk'} area
+ * @param {(string | number)[][]} stops [name, lat, lon], or [name] alone for a route drawn by its shape
+ * @param {string} [shape]
+ * @returns {Route}
+ */
+function route(name, area, stops, shape = '') {
+  const marks = stops.map(s => String(s[0])),
+    ll = stops.every(s => s.length === 3) ? stops.map(s => [Number(s[1]), Number(s[2])]) : null;
+  let at = marks.map((_, i) => i / (marks.length - 1));
+  if (ll) {
+    const leg = ll.slice(1).map((p, i) => crowKm(ll[i], p)),
+      total = leg.reduce((a, b) => a + b, 0) || 1;
+    let run = 0;
+    at = [0, ...leg.map(k => (run += k) / total)];
+    at[at.length - 1] = 1;
+  }
+  return { name, area, marks, ll, at, shape: shape || (ll ? 'map' : 'wave') };
+}
+/** Kilometres between two [lat, lon] points as the crow flies. */
+export function crowKm(a, b) {
+  const r = Math.PI / 180,
+    dLat = (b[0] - a[0]) * r,
+    dLon = (b[1] - a[1]) * r,
+    h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+/** @type {Record<string, Route>} */
 export const ROUTES = {
-  waw: {
-    name: 'The Wild Atlantic Way',
-    marks: ['Old Head of Kinsale', 'Slea Head', 'Cliffs of Moher', 'Croagh Patrick', 'Malin Head'],
-  },
-  shannon: {
-    name: 'The Shannon',
-    marks: ['Loop Head', 'Limerick', 'Lough Derg', 'Athlone', 'Shannon Pot'],
-  },
-  coast: {
-    name: 'Dublin to Galway',
-    marks: ['Dublin', 'Kildare', 'Tullamore', 'Ballinasloe', 'Galway'],
-  },
-  lejog: {
-    name: "Land's End to John o' Groats",
-    marks: ["Land's End", 'Bristol', 'the Lake District', 'Fort William', "John o' Groats"],
-  },
-  climb: {
-    name: 'Carrauntoohil',
-    marks: ['Cronin’s Yard', 'the Hag’s Glen', 'the Devil’s Ladder', 'the ridge', 'the summit'],
-  },
+  waw: route('The Wild Atlantic Way', 'ie', [
+    ['Old Head of Kinsale', 51.6, -8.53],
+    ['Mizen Head', 51.45, -9.82],
+    ['Kenmare', 51.88, -9.58],
+    ['Slea Head', 52.1, -10.46],
+    ['Loop Head', 52.56, -9.93],
+    ['Cliffs of Moher', 52.97, -9.43],
+    ['Galway', 53.27, -9.05],
+    ['Clifden', 53.49, -10.02],
+    ['Croagh Patrick', 53.76, -9.66],
+    ['Sligo', 54.27, -8.47],
+    ['Slieve League', 54.63, -8.68],
+    ['Malin Head', 55.38, -7.37],
+  ]),
+  mizen: route('Mizen Head to Malin Head', 'ie', [
+    ['Mizen Head', 51.45, -9.82],
+    ['Bantry', 51.68, -9.45],
+    ['Mallow', 52.13, -8.65],
+    ['Limerick', 52.66, -8.63],
+    ['Ennis', 52.84, -8.98],
+    ['Tuam', 53.51, -8.85],
+    ['Castlerea', 53.77, -8.49],
+    ['Boyle', 53.97, -8.3],
+    ['Sligo', 54.27, -8.47],
+    ['Donegal', 54.65, -8.11],
+    ['Letterkenny', 54.95, -7.73],
+    ['Malin Head', 55.38, -7.37],
+  ]),
+  shannon: route('The Shannon', 'ie', [
+    ['Loop Head', 52.56, -9.93],
+    ['Kilrush', 52.64, -9.48],
+    ['Foynes', 52.61, -9.11],
+    ['Limerick', 52.66, -8.63],
+    ['Killaloe', 52.81, -8.44],
+    ['Portumna', 53.09, -8.22],
+    ['Banagher', 53.19, -7.99],
+    ['Clonmacnoise', 53.33, -7.99],
+    ['Athlone', 53.42, -7.94],
+    ['Lanesborough', 53.67, -7.99],
+    ['Carrick-on-Shannon', 53.95, -8.09],
+    ['Shannon Pot', 54.23, -7.92],
+  ]),
+  coast: route('Dublin to Galway', 'ie', [
+    ['Dublin', 53.35, -6.26],
+    ['Naas', 53.22, -6.66],
+    ['Kildare', 53.16, -6.91],
+    ['Tullamore', 53.27, -7.49],
+    ['Ballinasloe', 53.33, -8.22],
+    ['Athenry', 53.3, -8.74],
+    ['Galway', 53.27, -9.05],
+  ]),
+  kerry: route('The Ring of Kerry', 'ie', [
+    ['Killarney', 52.06, -9.51],
+    ['Killorglin', 52.1, -9.78],
+    ['Glenbeigh', 52.06, -9.94],
+    ['Cahersiveen', 51.95, -10.22],
+    ['Portmagee', 51.88, -10.36],
+    ['Waterville', 51.83, -10.17],
+    ['Caherdaniel', 51.76, -10.1],
+    ['Sneem', 51.84, -9.9],
+    ['Kenmare', 51.88, -9.58],
+    ['Back in Killarney', 52.06, -9.51],
+  ]),
+  causeway: route('The Causeway Coast', 'ie', [
+    ['Belfast', 54.6, -5.93],
+    ['Carrickfergus', 54.72, -5.81],
+    ['Larne', 54.85, -5.82],
+    ['Glenarm', 54.97, -5.95],
+    ['Cushendall', 55.08, -6.06],
+    ['Ballycastle', 55.2, -6.24],
+    ['Carrick-a-Rede', 55.24, -6.33],
+    ["Giant's Causeway", 55.24, -6.51],
+    ['Portrush', 55.2, -6.65],
+    ['Limavady', 55.05, -6.95],
+    ['Derry', 55.0, -7.31],
+  ]),
+  wicklow: route('The Wicklow Way', 'ie', [
+    ['Marlay Park', 53.27, -6.27],
+    ['Knockree', 53.19, -6.23],
+    ['Lough Tay', 53.1, -6.27],
+    ['Glendalough', 53.01, -6.33],
+    ['Glenmalure', 52.96, -6.36],
+    ['Tinahely', 52.8, -6.46],
+    ['Shillelagh', 52.75, -6.54],
+    ['Clonegal', 52.69, -6.65],
+  ]),
+  climb: route(
+    'Carrauntoohil',
+    'ie',
+    [["Cronin's Yard"], ["the Hag's Glen"], ["the Hag's Teeth"], ["the Devil's Ladder"], ['the ridge'], ['the summit']],
+    'climb',
+  ),
+  lejog: route("Land's End to John o' Groats", 'uk', [
+    ["Land's End", 50.07, -5.71],
+    ['Truro', 50.26, -5.05],
+    ['Exeter', 50.72, -3.53],
+    ['Bristol', 51.45, -2.59],
+    ['Ludlow', 52.37, -2.72],
+    ['Lancaster', 54.05, -2.8],
+    ['the Lake District', 54.6, -3.13],
+    ['Carlisle', 54.89, -2.93],
+    ['Glasgow', 55.86, -4.25],
+    ['Fort William', 56.82, -5.11],
+    ['Inverness', 57.48, -4.22],
+    ["John o' Groats", 58.64, -3.07],
+  ]),
+  london: route('Across London', 'uk', [
+    ['Uxbridge', 51.55, -0.48],
+    ['Ealing', 51.51, -0.3],
+    ['Notting Hill', 51.51, -0.2],
+    ['Hyde Park', 51.507, -0.165],
+    ['Westminster', 51.5, -0.127],
+    ["St Paul's", 51.514, -0.098],
+    ['Tower Bridge', 51.505, -0.075],
+    ['Canary Wharf', 51.505, -0.02],
+    ['Stratford', 51.54, 0.0],
+    ['Romford', 51.58, 0.18],
+    ['Upminster', 51.556, 0.25],
+  ]),
+  thames: route('The Thames Path', 'uk', [
+    ['Thames Head', 51.69, -2.03],
+    ['Cricklade', 51.64, -1.86],
+    ['Lechlade', 51.69, -1.69],
+    ['Oxford', 51.75, -1.26],
+    ['Abingdon', 51.67, -1.28],
+    ['Wallingford', 51.6, -1.12],
+    ['Reading', 51.46, -0.97],
+    ['Henley', 51.54, -0.9],
+    ['Windsor', 51.48, -0.61],
+    ['Kingston', 51.41, -0.31],
+    ['Westminster', 51.5, -0.127],
+    ['the Thames Barrier', 51.497, 0.037],
+  ]),
+  wall: route("Hadrian's Wall", 'uk', [
+    ['Wallsend', 54.99, -1.53],
+    ['Newcastle', 54.97, -1.61],
+    ['Heddon-on-the-Wall', 54.997, -1.79],
+    ['Chollerford', 55.03, -2.12],
+    ['Housesteads', 55.01, -2.33],
+    ['Once Brewed', 54.995, -2.39],
+    ['Gilsland', 54.99, -2.58],
+    ['Carlisle', 54.89, -2.93],
+    ['Bowness-on-Solway', 54.95, -3.21],
+  ]),
+  whw: route('The West Highland Way', 'uk', [
+    ['Milngavie', 55.94, -4.32],
+    ['Drymen', 56.07, -4.45],
+    ['Balmaha', 56.08, -4.54],
+    ['Rowardennan', 56.15, -4.64],
+    ['Inversnaid', 56.24, -4.69],
+    ['Inverarnan', 56.33, -4.72],
+    ['Tyndrum', 56.44, -4.71],
+    ['Bridge of Orchy', 56.52, -4.77],
+    ['Kingshouse', 56.65, -4.85],
+    ['Kinlochleven', 56.71, -4.96],
+    ['Fort William', 56.82, -5.11],
+  ]),
 };
-/** Where the landmarks sit, as a share of the finish. */
-export const MARKS_AT = [0, 0.25, 0.5, 0.75, 1];
+/** The two lists the route picker shows, Ireland first. */
+export const ROUTE_AREAS = /** @type {const} */ ([
+  ['ie', 'Ireland'],
+  ['uk', 'Britain'],
+]);
+/** A route by its key, the Wild Atlantic Way for one that is not known. */
+export const routeOf = key => (Object.prototype.hasOwnProperty.call(ROUTES, key) ? ROUTES[key] : ROUTES.waw);
 
 /**
  * The January template: a 28-day journey on the Wild Atlantic Way from Monday 4 January 2027.
@@ -144,12 +320,12 @@ export function challengeState(ch, day) {
 /** The finish for a journey travelled together: the one finish, times the members. */
 export const finishFor = (ch, members) => (ch.mode === 'together' ? ch.finish * Math.max(1, members) : ch.finish);
 /**
- * The landmarks of a challenge with the kilometre each sits at.
- * @returns {{ name: string, km: number }[]}
+ * The stops of a challenge with the kilometre each sits at: the route's own share of the way, times the finish.
+ * @returns {{ name: string, km: number, i: number }[]}
  */
 export function landmarks(ch, finish = ch.finish) {
-  const r = ROUTES[ch.route] || ROUTES.waw;
-  return r.marks.map((name, i) => ({ name, km: Math.round(finish * MARKS_AT[i]) }));
+  const r = routeOf(ch.route);
+  return r.marks.map((name, i) => ({ name, km: Math.round(finish * r.at[i]), i }));
 }
 /** The next landmark after a distance, or null past the finish. */
 export const nextMark = (ch, km, finish = ch.finish) => landmarks(ch, finish).find(m => m.km > km) || null;
@@ -193,6 +369,88 @@ export function journeyOf(days, counts, today) {
     }
   }
   return { km, streak, rest };
+}
+
+/**
+ * The stamps of a journey: every stop, whether it is reached, and the day it was where the days show it. `gone` is
+ * how far the traveller (or, travelled together, the group) has come, which may be the database's figure and run
+ * ahead of the days this device knows; `days` are the traveller's own [{ d, km }], in any order, and are left
+ * empty for a journey travelled together, whose stops are reached by everyone's days. The start is stamped on the
+ * first day anything counts, or on the first day of the journey once it has begun (`started`). Worked out where it is drawn: nothing about a stamp is stored or sent.
+ * @param {{ d: string, km: number }[]} [days]
+ * @returns {{ name: string, km: number, i: number, got: boolean, d: string }[]}
+ */
+export function stampsOf(ch, finish, gone, days = [], started = false) {
+  const run = days.filter(x => x.km > 0).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)),
+    when = [];
+  let sum = 0;
+  for (const x of run) when.push([(sum += x.km), x.d]);
+  return landmarks(ch, finish).map(m => {
+    if (!m.i && started) return { ...m, got: true, d: ch.start };
+    const got = gone > 0 && gone >= m.km,
+      hit = got ? when.find(w => w[0] >= Math.max(1, m.km)) : null;
+    return { ...m, got, d: hit ? hit[1] : '' };
+  });
+}
+/**
+ * The team total members may see on a journey each travels to their own finish: everyone's distance added up. When
+ * someone travels privately only those on the map are added, so a private traveller's distance can never be worked
+ * out by taking the map from the total; `left` says how many are not in it. With fewer than TEAM_MIN people in it
+ * there is no total, because taking one's own distance from it would leave another person's.
+ * @param {{ map?: { km: number }[], private?: number, total?: number } | null | undefined} view
+ */
+export const TEAM_MIN = 3;
+export function teamTotal(view) {
+  if (!view) return null;
+  const map = view.map || [],
+    left = Math.max(0, Number(view.private) || 0),
+    onMap = map.reduce((n, p) => n + (Number(p.km) || 0), 0);
+  // with fewer than three in it, taking one's own distance from the total would give the other person's
+  if (map.length < TEAM_MIN) return null;
+  return { km: left ? onMap : Math.max(onMap, Number(view.total) || 0), left, n: map.length };
+}
+
+/* ----- a journey of one's own: no coach, no group, worked out on the device ----- */
+/** How many of one's own journeys can be under way at once, and how many finished ones are kept. */
+export const OWN_MAX = 3;
+export const OWN_KEEP = 12;
+/** The lengths offered, in days. */
+export const OWN_LENGTHS = [14, 28, 42];
+/**
+ * A journey of one's own as it is kept in the person's profile (`P.jr`), checked. It is a challenge travelled to
+ * its own finish, with an id of its own; anything odd is dropped.
+ * @param {any} list
+ */
+export function cleanOwn(list) {
+  const out = [],
+    seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    const ch = cleanChallenge({ ...x, mode: 'own' });
+    if (!ch || !/^o[\w-]{1,30}$/.test(String(x.id || '')) || seen.has(x.id)) continue;
+    seen.add(x.id);
+    out.push({ ...ch, id: String(x.id), stop: x.stop ? 1 : 0 });
+  }
+  return out.slice(-OWN_KEEP);
+}
+/**
+ * A new journey of one's own: a route, a length, which habits count and a first day. The finish is two thirds of
+ * what keeping every counted habit every day would reach, rounded to ten, so days can be missed and still finish.
+ */
+export function ownJourney(routeKey, days, counts, start, id) {
+  const r = routeOf(routeKey),
+    c = (Number(counts) || 0) & 15 || 15,
+    n = Math.max(7, Math.min(90, Math.round(Number(days) || 28)));
+  const ch = cleanChallenge({
+    id,
+    name: r.name,
+    route: routeKey,
+    start,
+    days: n,
+    counts: c,
+    finish: Math.max(10, Math.round((n * dayMax(c) * 0.65) / 10) * 10),
+    mode: 'own',
+  });
+  return ch ? { ...ch, id: String(id), stop: 0 } : null;
 }
 
 /** The reactions a member can leave on a post: Ember's own five, the same as in a conversation. */

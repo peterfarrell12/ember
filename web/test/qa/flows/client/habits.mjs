@@ -431,6 +431,8 @@ export default [
         async () => !!(await ctx.assign()).habits.list.find(h => h.n === N.avoid).off,
       );
       await a.waitForSelector('#cvHabGrid .cv-hab');
+      // the grid is there before the save lands, so wait for it to be drawn again
+      await until('the hold on the grid', async () => /on hold/i.test(await row(N.avoid).innerText())).catch(() => {});
       assert.match(await row(N.avoid).innerText(), /on hold/i);
 
       await todo(ctx, b);

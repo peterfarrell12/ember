@@ -30,6 +30,9 @@ let celeOpen = false;
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
   // everything earned by one action is shown on one card: the first is the headline, the rest are listed under it
+  // a workout's finish asks how it felt, so it is always the headline: a first session's Day 1 card is listed under it
+  const fi = celeQ.findIndex(q => q.fin);
+  if (fi > 0) celeQ.unshift(celeQ.splice(fi, 1)[0]);
   const c = { ...celeQ.shift() };
   if (celeQ.length) {
     const rest = celeQ.splice(0, celeQ.length);
@@ -43,9 +46,10 @@ function flushCele() {
     <h3>${esc(c.title)}</h3>${c.sub ? `<p class="muted">${esc(c.sub)}</p>` : ''}
     ${c.list ? `<ul>${c.list.map(l => `<li class="${l[2] ? '' : 'no'}"><span>${esc(l[0])}</span><b class="tn">${esc(l[1])}</b></li>`).join('')}</ul>` : ''}
     ${c.rewards && c.rewards.length ? `<div class="rw">${c.rewards.map(r => `<span class="pill gold">${esc(r)}</span>`).join('')}</div>` : ''}
-    <button class="btn" data-act="celeNext">Continue</button></div></div>`;
+    ${c.fin ? finBlock(c) : ''}
+    ${c.fin ? `<div class="fin-btns"><button class="btn ghost" data-act="finShare">Share</button><button class="btn" data-act="celeNext">Continue</button></div>` : `<button class="btn" data-act="celeNext">Continue</button>`}</div></div>`;
   if (c.confetti) confetti();
-  const b = $('#cele .btn');
+  const b = $('#cele [data-act="celeNext"]');
   if (b) b.focus({ preventScroll: true });
 }
 function confetti() {
@@ -150,9 +154,16 @@ const closeAll = () => closeSheet(sheets.length);
 const topSheet = () => (sheets.length ? sheets[sheets.length - 1].firstElementChild : null);
 const sh = (title, extra = '') =>
   `<div class="sheet-h"><h3>${esc(title)}</h3>${extra}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>`;
+/* the click that puts the open menu away. It is taken back whenever the menu goes another way (a sheet closing,
+   another menu opening), or it would be left to shut the next menu on the very click that opened it */
+let menuOff = null;
 function closeMenu() {
   const m = $('.menu');
   if (m) m.remove();
+  if (menuOff) {
+    document.removeEventListener('click', menuOff);
+    menuOff = null;
+  }
 }
 function openMenu(anchor, items) {
   closeMenu();
@@ -177,7 +188,11 @@ function openMenu(anchor, items) {
   $('#app').appendChild(m);
   m.style.top = Math.min(r.bottom - app.top + 6, app.height - m.offsetHeight - 12) + 'px';
   m.style.right = Math.max(12, app.right - r.right) + 'px';
-  setTimeout(() => document.addEventListener('click', closeMenu, { once: true }), 0);
+  setTimeout(() => {
+    if (!m.isConnected || menuOff) return;
+    menuOff = () => closeMenu();
+    document.addEventListener('click', menuOff, { once: true });
+  }, 0);
 }
 
 /* ---------- main render ---------- */
@@ -190,15 +205,18 @@ function render() {
   setTimeout(sqOfferInvite, 0);
   setTimeout(cgOfferInvite, 0);
   setTimeout(cgOfferPage, 0);
+  setTimeout(tmOfferInvite, 0);
   const st = streak();
   const cs = $('#chipStreak');
   cs.classList.toggle('off', !st.todayDone);
   cs.querySelector('span').textContent = st.count;
   cs.title = st.atRisk ? 'Log something today to keep your streak' : 'Day streak';
   $('#chipGems span').textContent = fmt(P.gems);
-  $$('nav.tabs .tab').forEach(b =>
-    b.dataset.tab === S.tab ||
-    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab))
+  const curTab = navNew() ? nvCur() : S.tab;
+  $$('nav.tabs .tab, nav.tabs .fab.home').forEach(b =>
+    b.dataset.tab === curTab ||
+    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab)) ||
+    (isCoach() && guided() && coTabLit(b.dataset.tab || ''))
       ? b.setAttribute('aria-current', 'page')
       : b.removeAttribute('aria-current'),
   );
@@ -230,19 +248,29 @@ function render() {
         ? viewCoach()
         : S.tab === 'today'
           ? viewToday()
-          : S.tab === 'train'
-            ? navNew()
-              ? viewTrainNew()
-              : viewTrain()
-            : S.tab === 'nutrition' && navNew()
-              ? viewNutrition()
-              : S.tab === 'progress'
-                ? viewProgress()
-                : S.tab === 'quests'
-                  ? questsHead() + viewQuests()
-                  : S.tab === 'settings' && guided()
-                    ? viewMySettings()
-                    : viewMore()) +
+          : S.tab === 'hub' && navNew()
+            ? viewHub()
+            : S.tab === 'you' && navNew()
+              ? viewMoreNew()
+              : S.tab === 'train'
+                ? navNew()
+                  ? viewTrainNew()
+                  : viewTrain()
+                : S.tab === 'nutrition' && navNew()
+                  ? viewNutrition()
+                  : S.tab === 'cookbook' && navNew()
+                    ? viewCookbook()
+                    : S.tab === 'shop' && navNew()
+                      ? viewShop()
+                      : S.tab === 'progress'
+                        ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                        : S.tab === 'quests'
+                          ? questsHead() + viewQuests()
+                          : S.tab === 'devices' && navNew()
+                            ? viewDevices()
+                            : S.tab === 'settings' && guided()
+                              ? viewMySettings()
+                              : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

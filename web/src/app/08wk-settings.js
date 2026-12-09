@@ -42,7 +42,7 @@ function meSetSecs() {
     },
     {
       id: 'conn',
-      t: 'Connections',
+      t: 'Apps and devices',
       i: 'link',
       g: 'Your app',
       line: syncAt ? 'Synced ' + niceDate(syncAt.slice(0, 10)).toLowerCase() : 'Devices and files',
@@ -52,6 +52,16 @@ function meSetSecs() {
         'WHOOP',
         'Strava',
         'Garmin',
+        'Fitbit',
+        'Oura',
+        'Samsung Health',
+        'Huawei Health',
+        'Food from another app',
+        'MyFitnessPal',
+        'Cronometer',
+        'MacroFactor',
+        'Nutracheck',
+        'Connections',
         'Import a file',
         'Bring your diary from another app',
       ],
@@ -84,7 +94,7 @@ function meSetSecs() {
       i: 'moon',
       g: 'Your app',
       line: P.theme === 'light' ? 'Light' : P.theme === 'dark' ? 'Dark' : 'Match phone',
-      find: ['Light', 'Dark', 'Theme', 'Quick trackers', 'Today', 'Water', 'Caffeine', 'Recovery'],
+      find: ['Light', 'Dark', 'Theme'],
       body: () =>
         stGroup('', [
           stRowHtml(
@@ -100,14 +110,6 @@ function meSetSecs() {
               P.theme || 'auto',
             ),
           ),
-          stLink(
-            'tilesPick',
-            'Quick trackers on Today',
-            'Up to four small tiles under your meals',
-            tilesMine()
-              .map(k => TILES[k].split(' ')[0])
-              .join(', '),
-          ),
         ]),
     },
     FEATURES.coach &&
@@ -117,7 +119,14 @@ function meSetSecs() {
         i: 'users',
         g: 'People',
         line: hasCoach() ? esc(CG.coach.coach_name) : 'Join a coach with a code',
-        find: ['What your coach sees', 'Join a coach', 'Payments', 'Premium', 'Messages with your coach'],
+        find: [
+          'What your coach sees',
+          'Join a coach',
+          'Payments',
+          'Premium',
+          'Messages with your coach',
+          'Ask me before my targets change',
+        ],
         body: meSetCoach,
       },
     {
@@ -218,6 +227,13 @@ function meSetConn() {
           hkHere() ? 'Through ' + hkName() + ', or a file' : 'From a file you export',
           '',
         ),
+        stLink('openConnections', 'Other watches', 'Fitbit, Oura, Samsung Health, Huawei Health', ''),
+        stLink(
+          'openConnections',
+          'Food from another app',
+          'MyFitnessPal, Cronometer, MacroFactor',
+          hfOn() ? '<span class="pill good">On</span>' : foodHealthHere() ? 'Off' : 'In the phone app',
+        ),
         AI.mcp &&
           stLink(
             'openConnections',
@@ -293,6 +309,15 @@ function meSetCoach() {
     cgYouRow(row),
     hasCoach() && stLink('chat', 'Messages with your coach', un ? un + ' unread' : 'Ask about your plan'),
     hasCoach() && stLink('coachSpace', 'Your coach space', 'What your coach has set for you'),
+    hasCoach() &&
+      stRowHtml(
+        'Ask me before my targets change',
+        P.tgAsk
+          ? 'A change to calories or protein waits on Today until you accept it'
+          : 'Off: a change your coach makes to calories, protein or steps applies straight away and you are told',
+        stSwitch('tgAskFlip', !!P.tgAsk, 'Ask me before my targets change'),
+        'stTgAsk',
+      ),
     payYouRow(row),
   ]);
 }

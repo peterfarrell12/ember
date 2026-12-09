@@ -22,7 +22,20 @@ const has = k => process.argv.includes('--' + k);
 const out = path.resolve(arg('out', 'qa-out'));
 const widths = arg('widths', '320,390,1280,1440').split(',').map(Number);
 const themes = arg('themes', 'light,dark').split(',');
-const ALL = ['start', 'forms', 'training', 'habits', 'library', 'groups', 'messages', 'sharing', 'deeper'];
+const ALL = [
+  'start',
+  'forms',
+  'training',
+  'habits',
+  'library',
+  'nutrition',
+  'groups',
+  'messages',
+  'media',
+  'sharing',
+  'deeper',
+  'addclient',
+];
 const wanted = arg('flows', ALL.join(',')).split(',').filter(Boolean);
 fs.mkdirSync(path.join(out, 'shots'), { recursive: true });
 
@@ -137,7 +150,8 @@ const ctx = {
     await pg.click('[data-act="coClient"][data-id^="u:"]');
     await pg.waitForSelector('#ccBody', { timeout: 15000 });
     if (tab) {
-      await pg.click(`[data-act="ccTab"][data-t="${tab}"]`);
+      // a section inside one of the seven tabs has no button until its tab is open: the action reaches either
+      await act(pg, 'ccTab', { t: tab });
       await settle(pg, 500);
     }
   },
@@ -163,10 +177,10 @@ try {
   const joined = await step('the coach invites, the client shares every area and accepts', async () => {
     await L.coachView(a);
     await act(a, 'cgInvite');
-    await a.waitForSelector('#ciName', { timeout: 15000 });
+    await a.waitForSelector('#ciFirst', { timeout: 15000 });
     if (await a.locator('#ciMe').isHidden()) await act(a, 'cgInviteName');
     await a.fill('#ciMe', who.coach.name);
-    await a.fill('#ciName', who.client.name);
+    await a.fill('#ciFirst', who.client.name);
     await a.click('#ciGo');
     await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
     ctx.code = (await a.innerText('#ciOut .sq-code')).trim();

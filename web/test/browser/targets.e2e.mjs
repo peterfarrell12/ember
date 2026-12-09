@@ -51,12 +51,12 @@ const open = async ({ width = 390, height = 844, dark = false, seeds = ['seed.js
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   return pg;
 };
 const coach = async (width, height = 900) => {
   const pg = await open({ width, height });
-  await pg.click('#chipYou');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -274,6 +274,7 @@ try {
   });
 
   await step("the client's plan and their habits say what is set, and that each is linked", async () => {
+    await co.click('[data-act="ccTab"][data-t="road"]'); // their plan is on the Roadmap tab
     const plan = await text(co, '#chPlan');
     assert.match(plan, /Daily targets \| 10,000 steps, 7 hours of sleep, 3 workouts a week/);
     await act(co, 'coHabits');

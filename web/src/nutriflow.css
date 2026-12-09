@@ -1,0 +1,235 @@
+/* A client's nutrition in one flow (Targets and meal plan), supplement stacks, and the client's Supplements page.
+   08vn-nutriflow.js and 08wo-supps.js. Three columns on a computer, one after another on a phone. */
+.nf-cols {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+.nf-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+.nf-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.nf-h h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.nf-n {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--line);
+  color: var(--ink);
+  flex: none;
+}
+.nf-g {
+  gap: var(--s2);
+}
+.nf-burn {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.nf-burn > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  align-items: flex-start;
+}
+.nf-burn > div > span:first-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.nf-burn b {
+  font-size: 22px;
+}
+.nf-tg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.nf-t span {
+  font-size: 12px;
+}
+.nf-tg #nfK {
+  font-size: 22px;
+  font-weight: 700;
+}
+.nf-cur {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.nf-list {
+  display: flex;
+  flex-direction: column;
+}
+.nf-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.nf-row:last-child {
+  border-bottom: 0;
+}
+.nf-ra {
+  gap: var(--s3);
+  flex: none;
+}
+.nf-f {
+  gap: var(--s3);
+  align-items: center;
+}
+.sk-st {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.sk-n {
+  font-size: 14px;
+}
+.sk-it {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: 13px;
+  min-width: 0;
+}
+.sk-it .muted {
+  flex: none;
+}
+.sk-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sk-g {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.sk-g .sk-full {
+  grid-column: 1 / -1;
+}
+@media (max-width: 380px) {
+  .sk-g {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sk-open {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* the client's side */
+.sp-g {
+  margin-top: var(--s3);
+}
+.sp-card {
+  padding: 0 var(--s3);
+}
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.sp-row:last-child {
+  border-bottom: 0;
+}
+.sp-row .chk {
+  flex: none;
+  width: auto;
+  padding: var(--s3) 0;
+}
+.sp-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: none;
+  border: 0;
+  padding: var(--s3) 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sp-kv:last-child {
+  border-bottom: 0;
+}
+.sp-code b {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.nf-dlg .sheet.full {
+    max-width: 1280px;
+    width: 100%;
+    height: 92%;
+    max-height: 92%;
+  }
+  body.cow .nf-dlg .nf-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s5);
+  }
+  body.cow .nf-dlg .nf-col + .nf-col {
+    border-left: 1px solid var(--line);
+    padding-left: var(--s5);
+  }
+}
+/* seven goal rates: two rows on a narrow column rather than off the side */
+.nf-col .seg[data-seg='nfRate'] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.nf-col .seg[data-seg='nfRate'] button {
+  padding: 0 2px;
+  font-size: 12px;
+}
+#nfOut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}

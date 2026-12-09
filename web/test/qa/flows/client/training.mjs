@@ -197,6 +197,13 @@ export default [
       await b.click('[data-act="wkFinish"]');
       await settle(b, 800);
       await ctx.snap(b, 'tr.finished', { name: 'Client: the session finished' });
+      // the finish: a high five, how it felt in five words with nothing picked, and Share
+      assert.equal(await b.locator('.cele .em.high5').count(), 1, 'the high five on the finish');
+      assert.equal(await b.locator('.cele .fin-chips .chip[aria-pressed="true"]').count(), 0, 'nothing picked first');
+      await b.click('.cele .fin-chips .chip:has-text("Hard")');
+      await settle(b, 300);
+      assert.equal(await b.locator('.cele [data-act="finShare"]').count(), 1, 'Share on the finish');
+      await ctx.snap(b, 'tr.finished-felt', { all: true, name: 'Client: the finish, how it felt chosen' });
       await ctx.celebrations(b);
       await ctx.closeSheets(b);
       await ctx.celebrations(b);
@@ -227,6 +234,46 @@ export default [
       assert.match(ctx.coachSess, /Felt strong today/, "the client's note for the coach shows with the session");
       await ctx.snap(a, 'tr.coach-session', { name: "Coach: one session of the client's, planned against done" });
       await ctx.closeSheets(a);
+    },
+  },
+  {
+    id: 'like',
+    name: 'the coach likes the session: it reaches the client once on Today and as "Liked by" on the session',
+    run: async ctx => {
+      const { a, b, assert, until, settle } = ctx;
+      await ctx.openClient(a, 'train');
+      await settle(a, 600);
+      await a.click('#ccBody [data-act="trSess"] >> nth=0');
+      await a.waitForSelector('.sheet .lk-btn', { timeout: 10000 });
+      await a.click('.sheet .lk-btn');
+      await until('the Like on the server', async () => {
+        const l = (await ctx.assign()).like;
+        return !!(l && Array.isArray(l.ids) && l.ids.length);
+      });
+      assert.equal(await a.locator('.sheet .lk-btn').getAttribute('aria-pressed'), 'true');
+      ctx.likeToast = await a.evaluate(() =>
+        [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '),
+      );
+      await ctx.snap(a, 'tr.coach-like', { name: "Coach: a client's session, liked" });
+      await ctx.closeSheets(a);
+      // the client: one row in the coach's box, which opens the session
+      await ctx.home(b);
+      await b.waitForSelector('[data-act="likeSeen"]', { timeout: 30000 });
+      ctx.likeRow = await ctx.text(b, (await b.locator('#coachToday').count()) ? '#coachToday' : '#coBox');
+      assert.match(ctx.likeRow, /liked your (session|record)/);
+      await b.locator('[data-act="likeSeen"]').scrollIntoViewIfNeeded();
+      await ctx.snap(b, 'tr.like-today', { all: true, name: 'Client: the coach liked a session, on Today' });
+      await b.click('[data-act="likeSeen"]');
+      await settle(b, 600);
+      const s = await top(b);
+      ctx.likeSess = s;
+      assert.match(s, /Liked by/, 'the session says who liked it');
+      assert.match(s, /Felt hard/, 'how it felt, in words');
+      await ctx.snap(b, 'tr.like-session', { name: 'Client: a session the coach liked' });
+      await ctx.closeSheets(b);
+      // said once: put away, it does not come back
+      await ctx.home(b);
+      assert.equal(await b.locator('[data-act="likeSeen"]').count(), 0, 'the Like is said once');
     },
   },
   {
@@ -296,7 +343,8 @@ export default [
         );
       await b.locator('#todo').scrollIntoViewIfNeeded();
       await ctx.snap(b, 'tr.todo-days', { all: true, name: 'Client: To do today with what the coach put on the day' });
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await settle(b, 800);
       ctx.calText = await top(b);
       assert.match(ctx.calText, /Hotel room circuit/, 'the workout is on the calendar day');
@@ -398,7 +446,7 @@ export default [
       await b.click('[data-act="calNoGo"]');
       await settle(b, 500);
       // the walk: logged as exercise; the budget must not move
-      const left = async () => (await main(b)).match(/([\d,]+) \| kcal (left|over)/);
+      const left = async () => (await main(b)).match(/([\d,]+) \| kcal \| [\d,]+ eaten/);
       await ctx.act(b, 'tab', { tab: 'today' });
       const before = await left();
       await todo(ctx);
@@ -427,6 +475,7 @@ export default [
       await b.click('[data-act="saveExercise"]');
       await settle(b, 800);
       await ctx.celebrations(b);
+      await ctx.act(b, 'tab', { tab: 'today' }); // saving exercise can leave the person on Nutrition; the figure is Overview's
       const after = await left();
       assert.deepEqual(after && after[1], before && before[1], 'exercise logged must not change the calories left');
       const walkTick = () => b.getAttribute(`#todo [data-act="calGo"][data-id="${ctx.cal.walk.id}"]`, 'aria-pressed');
@@ -725,7 +774,8 @@ export default [
       ctx.goneToast = await b.evaluate(() =>
         [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '),
       );
-      await b.click('#chipCal');
+      await b.click('.tabs [data-tab="today"]');
+      await b.click('#fvHead [data-act="cal"]');
       await settle(b, 800);
       await ctx.snap(b, 'tr.cal-after', {
         all: true,
@@ -788,6 +838,9 @@ export default [
         'workoutAuto',
         'statAuto',
         'exOpens',
+        'likeToast',
+        'likeRow',
+        'likeSess',
       ])
         if (ctx[k] != null) console.log('      [' + k + ']', String(ctx[k]).slice(0, 1500));
     },

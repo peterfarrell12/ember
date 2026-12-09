@@ -125,7 +125,18 @@ interface Day {
 
 /** The kinds of per-user document Store reads and writes. */
 type StoreKind =
-  'profile' | 'days' | 'meta' | 'foods' | 'recipes' | 'programs' | 'sessions' | 'photos' | 'clphotos' | 'cl';
+  | 'profile'
+  | 'days'
+  | 'meta'
+  | 'foods'
+  | 'recipes'
+  | 'programs'
+  | 'sessions'
+  | 'photos'
+  | 'clphotos'
+  | 'cl'
+  | 'forms'
+  | 'drafts';
 
 /** What the prototype was given by the Claude page runtime. Each of these is replaced in a later phase. */
 interface Window {

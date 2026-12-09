@@ -98,8 +98,8 @@ const open = async (width, height = 900, colorScheme = 'light') => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -125,7 +125,7 @@ const fits = pg =>
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s+/g, ' ');
 const habitsTab = async pg => {
   if (await pg.locator('.sb-i[data-tab="hbs"]').count()) return pg.click('.sb-i[data-tab="hbs"]');
-  await pg.click('.tabs [data-tab="clients"]');
+  await pg.click('.tabs [data-tab="more"]');
   await pg.click('[data-act="tab"][data-tab="hbs"]');
 };
 const allow = async pg => {
