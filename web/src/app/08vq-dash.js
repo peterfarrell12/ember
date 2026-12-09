@@ -567,7 +567,7 @@ function dhActCard() {
       ? ev
           .map(
             e =>
-              `<button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow" style="min-width:0"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span></span><span class="tiny muted">${niceDate(e.d)}</span></button>`,
+              `<div class="lk-row"><button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow" style="min-width:0"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span></span><span class="tiny muted">${niceDate(e.d)}</span></button>${likeBtn(e.c, e)}</div>`,
           )
           .join('')
       : `<p class="empty">What your clients do shows here as it happens.</p>`
@@ -591,7 +591,7 @@ function dhArrangeHtml() {
   const setup = csSetupLeft()
     ? `<div class="grp">At the top</div><div class="dh-arl" id="dhArSetup"><div class="dh-ar"><span class="grow"><b>Get set up</b><small class="tiny muted" style="display:block">Until everything on it is done</small></span>${stSwitch('csFlip', !CO.setupHide, 'Show Get set up')}</div></div>`
     : '';
-  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today and Your business'}.</p>${setup}<div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
+  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today, Recent activity and Your business'}.</p>${setup}<div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
 }
 A.dhArrange = () =>
   openSheet(

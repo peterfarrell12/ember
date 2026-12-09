@@ -624,7 +624,7 @@ function openPlayer() {
     `<div class="sheet-h"><h3>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? `<span class="small muted" style="display:block;font-family:var(--body);font-weight:600">with ${esc(CO.clients[WK.client].name)}</span>` : ''}</h3><span class="pill tn" id="wkClock">0:00</span><button class="icon-btn" data-act="wkHide" aria-label="Close and keep for later">${ic('x')}</button></div><div class="sheet-b" id="wkBody"></div>
     <div class="sheet-f" style="flex-direction:column"><div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>
     ${WK.kind === 'rehab' ? `<label class="f">Pain during this session, 0 is none and 10 is the worst: <b id="wkPainV" style="color:var(--ink)">${WK.pain || 0}</b><input type="range" min="0" max="10" step="1" value="${WK.pain || 0}" id="wkPain" data-on="wkPain"></label>` : ''}
-    ${WK.kind === 'train' ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
+    ${WK.kind === 'train' && !(finNew() && !WK.client) ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
     ${!WK.client && typeof hasCoach === 'function' && hasCoach() && guided() ? `<details class="wk-cn"><summary class="small">A note for ${esc(CG.coach.coach_name)}, optional</summary><textarea class="inp" id="wkCn" rows="2" maxlength="280" placeholder="Felt strong on the squats" data-on="wkCn">${esc(WK.cn || '')}</textarea><label class="row small" style="gap:8px"><input type="checkbox" id="wkHurt" data-on="wkHurt" ${WK.hurt ? 'checked' : ''}> Something hurt</label></details>` : ''}
     <button class="btn ember" data-act="wkFinish">${ic('check')} Finish session</button></div>`,
     true,
@@ -907,6 +907,8 @@ A.wkFinish = async () => {
       ...(WK.pd >= 0 ? { pd: WK.pd } : {}),
       ...(!cl && WK.cn && WK.cn.trim() ? { cn: WK.cn.trim() } : {}),
       ...(!cl && WK.hurt ? { hurt: 1 } : {}),
+      // asked on the finish card instead of in the player (08vw-like.js): not said until the person says it
+      ...(!cl && kind === 'train' && finNew() ? { rn: 1 } : {}),
     };
   const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets }));
   const cele = xp => ({
@@ -929,6 +931,8 @@ A.wkFinish = async () => {
       prs.map(p => [p, 'Record', 1]),
     ),
     rewards: xp ? ['+' + xp + ' XP'].concat(prs.length ? ['+5 gems'] : []) : [],
+    // a person's own training session, with an account, ends with a high five, how it felt and Share
+    ...(!cl && kind === 'train' && finNew() ? { fin: { id }, icon: 'hand', tone: 'ember high5' } : {}),
   });
   if (cl) {
     cl.sess = [{ ...sum, items }].concat(cl.sess || []).slice(0, 40);
@@ -1004,8 +1008,8 @@ A.wkFinish = async () => {
 function sessSheet(s) {
   SV = s;
   openSheet(
-    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
-    ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
+    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' && (s.rf || !s.rn) ? `<span class="pill">${s.rf && feelWord(s.rpe) ? 'Felt ' + feelWord(s.rpe).toLowerCase() : 'Effort ' + s.rpe + '/10'}</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
+    ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${TR.sess.some(x => x.id === s.id) && likedSess(s.id) ? `<p class="small lk-by">${ic('heart', 'fill')} Liked by ${esc(likedSess(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
     ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', '))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
     ${TR.sess.some(x => x.id === s.id) ? `<div class="row" style="gap:18px;justify-content:center"><button class="link" data-act="shareSession">Share this session</button><button class="link" data-act="sessDel" id="sessDel" style="color:var(--bad)">Delete this session</button></div>` : ''}</div>
     ${(s.items || []).length && !WK ? `<div class="sheet-f"><button class="btn" data-act="sessAgain">${ic('play', 'fill')} Do this session again</button></div>` : ''}`,

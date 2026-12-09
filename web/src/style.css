@@ -16810,3 +16810,144 @@ table.ctab.heat td.tn {
     width: 132px;
   }
 }
+
+/* ---------- a coach's Like on a client's activity, and the finish of a workout (08vw-like.js) ---------- */
+.lk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+}
+.lk-row:first-child {
+  border-top: 0;
+}
+.lk-row > .crow {
+  border-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+.lk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+  background: transparent;
+}
+.lk-btn:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.lk-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.lk-btn.on {
+  color: var(--ember);
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.lk-btn:disabled {
+  opacity: 0.6;
+}
+@media (max-width: 360px) {
+  .lk-row .lk-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .lk-row .lk-btn {
+    padding: 0 9px;
+  }
+}
+.lk-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ember);
+}
+.lk-by svg {
+  width: 16px;
+  height: 16px;
+}
+.cele .em.high5 {
+  position: relative;
+}
+.cele .em.high5 svg {
+  animation: high5 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) 0.15s both;
+  transform-origin: 50% 90%;
+}
+.cele .em.high5::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--ember);
+  animation: high5ring 0.8s ease-out 0.45s both;
+  pointer-events: none;
+}
+@keyframes high5 {
+  0% {
+    transform: translateY(18px) rotate(-28deg) scale(0.6);
+    opacity: 0;
+  }
+  55% {
+    transform: translateY(-4px) rotate(8deg) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes high5ring {
+  from {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cele .em.high5 svg,
+  .cele .em.high5::after {
+    animation: none;
+  }
+  .cele .em.high5::after {
+    opacity: 0;
+  }
+}
+.fin-feel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.fin-chips .chip[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.fin-btns {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.fin-btns .btn {
+  flex: 1;
+}

@@ -505,3 +505,21 @@ test('an invitation is emailed through the server, and the coach is told plainly
   assert.match(inviteEmailWords(off, 'a@b.ie'), /^Ember has not emailed them/);
   assert.match(inviteEmailWords(down, 'a@b.ie'), /could not be sent/);
 });
+
+test('a day of every habit the coach set goes whatever is shared, and an activity line keeps its id for a Like', () => {
+  const f = full();
+  f.ev = [
+    { id: 'h:2026-11-24', d: '2026-11-24', k: 'check', s: 'Did every habit you set' },
+    { id: 's1', d: '2026-11-24', k: 'dumbbell', s: 'Finished Legs, 50 min' },
+  ];
+  const none = sharedCopy(f, {});
+  assert.deepEqual(
+    none.ev.map(e => e.id),
+    ['h:2026-11-24'],
+  );
+  const tr = sharedCopy(f, { training: true });
+  assert.deepEqual(
+    tr.ev.map(e => e.id),
+    ['h:2026-11-24', 's1'],
+  );
+});

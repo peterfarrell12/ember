@@ -31,6 +31,7 @@ export const USAGE_EVENTS = [
   'checkin_replied',
   'form_saved', // made or changed one of their own forms
   'program_sent', // assigned a programme or rehab plan to a client
+  'coach_like', // liked something a client did, or took a Like back
   // features opened, to see what is used
   'open_week_review',
   'open_meal_plan',
@@ -71,6 +72,7 @@ export const ACT_EVENTS = {
   coAllGo: 'message_sent',
   coPickGo: 'program_sent',
   coAssignTo: 'program_sent',
+  coLike: 'coach_like',
   weekReview: 'open_week_review',
   mealPlan: 'open_meal_plan',
   ideas: 'open_ideas',

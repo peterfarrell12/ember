@@ -607,6 +607,7 @@ const CO_PARTS = [
   'cal',
   'trv',
   'load',
+  'like',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;

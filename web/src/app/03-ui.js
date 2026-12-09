@@ -30,6 +30,9 @@ let celeOpen = false;
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
   // everything earned by one action is shown on one card: the first is the headline, the rest are listed under it
+  // a workout's finish asks how it felt, so it is always the headline: a first session's Day 1 card is listed under it
+  const fi = celeQ.findIndex(q => q.fin);
+  if (fi > 0) celeQ.unshift(celeQ.splice(fi, 1)[0]);
   const c = { ...celeQ.shift() };
   if (celeQ.length) {
     const rest = celeQ.splice(0, celeQ.length);
@@ -43,9 +46,10 @@ function flushCele() {
     <h3>${esc(c.title)}</h3>${c.sub ? `<p class="muted">${esc(c.sub)}</p>` : ''}
     ${c.list ? `<ul>${c.list.map(l => `<li class="${l[2] ? '' : 'no'}"><span>${esc(l[0])}</span><b class="tn">${esc(l[1])}</b></li>`).join('')}</ul>` : ''}
     ${c.rewards && c.rewards.length ? `<div class="rw">${c.rewards.map(r => `<span class="pill gold">${esc(r)}</span>`).join('')}</div>` : ''}
-    <button class="btn" data-act="celeNext">Continue</button></div></div>`;
+    ${c.fin ? finBlock(c) : ''}
+    ${c.fin ? `<div class="fin-btns"><button class="btn ghost" data-act="finShare">Share</button><button class="btn" data-act="celeNext">Continue</button></div>` : `<button class="btn" data-act="celeNext">Continue</button>`}</div></div>`;
   if (c.confetti) confetti();
-  const b = $('#cele .btn');
+  const b = $('#cele [data-act="celeNext"]');
   if (b) b.focus({ preventScroll: true });
 }
 function confetti() {
