@@ -233,3 +233,233 @@
   flex-direction: column;
   gap: var(--s2);
 }
+
+/* ---------- a client's Nutrition: one day at the top (nuDay in 08vc-nutrition.js) ---------- */
+.nd-h {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.nd-strip {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(30px, 1fr));
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.nd-strip::-webkit-scrollbar {
+  display: none;
+}
+.nd-d {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 5px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.nd-d:hover {
+  background: var(--bg);
+}
+.nd-d[aria-pressed='true'] {
+  background: var(--bg);
+  border-color: var(--ink);
+}
+.nd-d small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.nd-d b {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.nd-col {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 52px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.nd-d.none .nd-col {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+.nd-b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--muted);
+}
+.nd-d.in .nd-b {
+  background: var(--good);
+}
+.nd-d.under .nd-b {
+  background: var(--ice);
+}
+.nd-d.over .nd-b {
+  background: var(--gold);
+}
+.nd-tg {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  height: 0;
+  border-top: 1.5px solid var(--ink);
+  opacity: 0.45;
+}
+.nd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+@container (min-width: 640px) {
+  .nd-body {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+.nd {
+  container-type: inline-size;
+}
+.nd-when {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.nd-when > .stack {
+  flex: 1;
+}
+.nd-big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: var(--s3) 0 var(--s2);
+}
+.nd-big b {
+  font-family: var(--display, inherit);
+  font-size: 34px;
+  line-height: 1;
+}
+.nd-big .pill {
+  align-self: center;
+}
+.nd-ms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+}
+.nd-m {
+  --mc: var(--m-p);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.nd-m.c {
+  --mc: var(--m-c);
+}
+.nd-m.f {
+  --mc: var(--m-f);
+}
+.nd-m.fi {
+  --mc: var(--good);
+}
+.nd-m .between {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.nd-ml {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+.nd-ml::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mc);
+}
+.nd-bar {
+  display: block;
+  height: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mc) 14%, var(--line));
+  overflow: hidden;
+}
+.nd-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mc);
+}
+.nd-meals {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 2px 12px;
+  align-self: start;
+}
+.nd-ml-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.nd-ml-r:first-child {
+  border-top: 0;
+}
+.nd-ml-r .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.nd-ml-r .grow .tiny {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nd-ml-r.none b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.nd-pcf {
+  white-space: nowrap;
+}
+.nd-go {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+@media (max-width: 400px) {
+  .nd-ms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nd-pcf {
+    display: none;
+  }
+}
+.nd-seg button {
+  height: 32px;
+  padding: 0 12px;
+}
+.nd-br {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nd-br .nd-bar {
+  flex: 1;
+}
+.nd-br .tiny {
+  min-width: 32px;
+  text-align: right;
+}

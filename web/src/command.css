@@ -82,34 +82,105 @@
   margin-bottom: var(--s4);
 }
 .cm-num {
+  --tone: var(--ember);
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 14px var(--s4);
+  align-items: stretch;
+  gap: 6px;
+  padding: 14px var(--s4) 13px;
   border-radius: var(--r);
   background: var(--surface);
   border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   text-align: left;
-  min-height: 84px;
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.cm-num.good {
+  --tone: var(--good);
+}
+.cm-num.warn {
+  --tone: var(--gold);
+}
+.cm-num.bad {
+  --tone: var(--bad);
+}
+.cm-num.pay {
+  --tone: var(--ice);
 }
 button.cm-num:hover {
-  border-color: var(--muted);
+  border-color: color-mix(in srgb, var(--tone) 55%, var(--line));
+}
+button.cm-num:active {
+  transform: translateY(1px);
+}
+.cm-nh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.cm-nl {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-ni {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+}
+.cm-ni .ic {
+  width: 15px;
+  height: 15px;
 }
 .cm-num b {
   font-family: var(--display, inherit);
-  font-size: 28px;
-  line-height: 1.05;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
 }
-.cm-num > span {
-  font-size: 13px;
-  color: var(--muted);
-}
-.cm-num.warn b {
+.cm-num.warn:not(.nil) b {
   color: var(--gold-ink);
 }
-.cm-num.bad b {
+.cm-num.bad:not(.nil) b {
   color: var(--bad);
+}
+.cm-num.nil b {
+  color: var(--muted);
+}
+.cm-nb {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 12%, var(--line));
+  overflow: hidden;
+}
+.cm-nb i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+}
+.cm-ns {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- the board, with the brief and activity beside it ---------- */
@@ -371,7 +442,7 @@ button.cm-num:hover {
 .cm-pnums {
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
+  gap: 10px;
   width: 100%;
   padding: var(--s4);
   border-radius: var(--r);
@@ -379,12 +450,36 @@ button.cm-num:hover {
   color: var(--hero-ink);
   text-align: left;
 }
+.cm-ph {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
 .cm-pt {
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--hero-mute);
+}
+.cm-pin {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--hero-ink);
+}
+.cm-pb {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hero-line);
+  overflow: hidden;
+}
+.cm-pb i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hero-good);
 }
 .cm-pg {
   display: grid;
@@ -396,15 +491,45 @@ button.cm-num:hover {
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  padding: 10px 2px;
+  padding: 10px 2px 9px;
   border-radius: 12px;
   background: var(--hero-line);
+  color: inherit;
   min-width: 0;
+}
+button.cm-pn:active {
+  transform: translateY(1px);
+}
+.cm-pn small::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--hero-mute);
+}
+.cm-pn.in small::before,
+.cm-pn.due small::before {
+  background: var(--hero-fill);
+}
+.cm-pn.done small::before {
+  background: var(--hero-good);
+}
+.cm-pn.over:not(.nil) small::before {
+  background: #f1c66b;
+}
+.cm-pn.missed:not(.nil) small::before {
+  background: var(--hero-bad);
 }
 .cm-pn b {
   font-family: var(--display, inherit);
   font-size: 22px;
   line-height: 1.1;
+}
+.cm-pn.nil b {
+  opacity: 0.6;
 }
 .cm-pn small {
   font-size: 11.5px;
