@@ -22,7 +22,7 @@ const has = k => process.argv.includes('--' + k);
 const out = path.resolve(arg('out', 'qa-out'));
 const widths = arg('widths', '320,390,1280,1440').split(',').map(Number);
 const themes = arg('themes', 'light,dark').split(',');
-const ALL = ['start', 'forms', 'training', 'habits', 'library', 'groups', 'messages', 'media', 'sharing', 'deeper', 'addclient'];
+const ALL = ['start', 'forms', 'training', 'habits', 'library', 'nutrition', 'groups', 'messages', 'media', 'sharing', 'deeper', 'addclient'];
 const wanted = arg('flows', ALL.join(',')).split(',').filter(Boolean);
 fs.mkdirSync(path.join(out, 'shots'), { recursive: true });
 

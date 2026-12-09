@@ -55,6 +55,7 @@
     "native:sync": "vite build && cap sync",
     "test:schedule": "vite build --logLevel error && node test/browser/schedule.e2e.mjs",
     "test:devices": "vite build --logLevel error && node test/browser/devices.e2e.mjs",
+    "test:nutriflow": "vite build --logLevel error && node test/browser/nutriflow.e2e.mjs",
     "test:targets": "vite build --logLevel error && node test/browser/targets.e2e.mjs",
     "qa": "node test/qa/run.mjs",
     "qa:full": "node test/qa/run.mjs --full",

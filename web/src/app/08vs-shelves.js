@@ -28,6 +28,7 @@ const LB_SHELVES = [
   { s: 'recipe', g: 'Nutrition', l: 'Recipes' },
   { s: 'menu', g: 'Nutrition', l: 'Meal plans' },
   { s: 'book', g: 'Nutrition', l: 'Recipe books' },
+  { s: 'stacks', g: 'Nutrition', l: 'Supplement stacks', out: true },
   { s: 'pkgs', g: 'Learning', l: 'Packages' },
   { s: 'vault', g: 'Learning', l: 'Guides and files' },
   { s: 'habits', g: 'Also yours', l: 'Habits', out: true },
@@ -71,9 +72,11 @@ function lbShelfCount(s) {
                 ? n(lbIsDoc)
                 : s === 'habits'
                   ? hlList().length
-                  : s === 'forms'
-                    ? (FORMS || []).filter(f => !f.arch).length
-                    : '';
+                  : s === 'stacks'
+                    ? (CO.stacks || []).length
+                    : s === 'forms'
+                      ? (FORMS || []).filter(f => !f.arch).length
+                      : '';
 }
 A.lbShelf = ({ s }) => {
   closeAll();
@@ -94,6 +97,7 @@ A.lbShelf = ({ s }) => {
     return A.tab({ tab: 'hbs' });
   }
   if (s === 'forms') return A.cfForms();
+  if (s === 'stacks') return A.skLib();
   if (['progs', 'wos', 'ex', 'rehab'].includes(s)) {
     LB.k = s;
     return A.tab({ tab: 'ltrain' });
@@ -266,6 +270,7 @@ function lbMine() {
     .concat(lbWos().map(lbRowWo))
     .concat(lbRehabMine().map(lbRowRehab))
     .concat(lbItemsIn().map(lbRowItem))
+    .concat((CO.stacks || []).map(lbRowStack))
     .concat(guided() ? hlList().map(lbRowHabit) : [])
     .concat(coachingOn() ? (FORMS || []).filter(f => !f.arch).map(lbRowForm) : [])
     .concat(Object.entries(TR.cx || {}).map(lbRowEx));
@@ -354,6 +359,7 @@ A.lbGo = ({ id }) => {
   if ('ptwr'.includes(k)) return A.lbOpen({ id });
   if (k === 'x') return A.cxEdit({ id: v });
   if (k === 'h') return A.hlOpen({ l: v });
+  if (k === 'k') return A.skEdit({ sid: v });
   if (k === 'f') {
     closeAll();
     FMV.id = v;
@@ -381,6 +387,7 @@ A.lbAssign = ({ id }) => {
   if (k === 'p' || k === 't') return A.lbGive({ what: 'prog', id: v });
   if (k === 'r') return A.lbGive({ what: 'rehab', id: v });
   if (k === 'h') return A.hlAssign({ l: v });
+  if (k === 'k') return A.skAssign({ sid: v });
   if (k === 'f') {
     closeAll();
     FMV.id = v;
@@ -526,7 +533,7 @@ A.lbNew = ({ s } = {}) => {
     ${row('lbNewRehab', 'A rehab plan', "By hand, from a physio's sheet, or from one of Ember's")}</div>
     ${
       libOn()
-        ? `<div class="grp">Nutrition</div><div class="list">${row('ktNew', 'A recipe', 'Typed, from the food list, from a link or from a PDF', 'data-kind="recipe"')}${row('ktNew', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${row('ktNew', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}</div>
+        ? `<div class="grp">Nutrition</div><div class="list">${row('ktNew', 'A recipe', 'Typed, from the food list, from a link or from a PDF', 'data-kind="recipe"')}${row('ktNew', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${row('ktNew', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}${row('skEdit', 'A supplement stack', 'Doses, brands, links and your codes, for a time of day')}</div>
     <div class="grp">Learning</div><div class="list">${row('pkgNew', 'A package', 'Lessons, habits, workouts and forms laid out by day')}${row('libNew', 'A guide', 'Written here, with headings and lists', 'data-kind="guide"')}${row('libNew', 'A link', 'A page, a video or a file that lives somewhere else', 'data-kind="link"')}${row('libNew', 'A checklist', 'Lines for the client to tick off', 'data-kind="list"')}${row('libNew', 'A file', 'A PDF or a picture you upload, up to 25 MB', 'data-kind="file"')}${row('libNew', 'A video', 'One you upload, up to 200 MB', 'data-kind="video"')}</div>`
         : ''
     }

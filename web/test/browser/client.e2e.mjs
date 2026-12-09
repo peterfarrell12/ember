@@ -73,7 +73,7 @@ try {
     assert.equal(await pg.locator('#chHd .ch-acts .btn').count(), 3);
     await pg.click('#chSetUp');
     const menu = await text(pg, '.menu');
-    assert.match(menu, /Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
+    assert.match(menu, /Targets and meal plan \| Nutrition targets \| Programme \| Habits[\s\S]*Tags/);
     await shot(pg, 'client-setup-menu');
     await pg.click('.menu [data-act="coTargets"]');
     await pg.waitForSelector('.sheet >> nth=1');
@@ -143,7 +143,12 @@ try {
     await pg.click('[data-act="swStep"][data-n="1"]');
     await pg.click('[data-act="swStep"][data-n="-1"]');
     await pg.waitForSelector('#chSince');
-    assert.match(await text(pg, '#chSince'), /^Since you last looked \| Earlier today/);
+    // an hour on can be tomorrow when this runs late in the evening
+    const sameDay = await pg.evaluate(() => new Date(Date.now() - 65 * 60000).getDate() === new Date().getDate());
+    assert.match(
+      await text(pg, '#chSince'),
+      sameDay ? /^Since you last looked \| Earlier today/ : /^Since you last looked \| Yesterday/,
+    );
   });
 
   await step('the charts cover 7, 14 or 30 days, as the coach chooses, and the choice is kept', async () => {

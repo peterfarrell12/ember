@@ -790,6 +790,7 @@ A.mpStartGo = async () => {
     }
     render();
     if ($('#ccBody')) renderClient();
+    if ($('#nfPlan')) nfPlanDraw(); // the Targets and meal plan sheet underneath (08vn-nutriflow.js)
     const ds = [...new Set(Object.values(dates))];
     toast(
       `Started for ${ktPlural(links.length, 'client')} ${ds.length === 1 ? 'from ' + inDate(ds[0]) : 'after the plans they are on'}.`,

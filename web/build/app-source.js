@@ -53,6 +53,7 @@ export const MODULES = [
   'groups.js',
   'calplan.js',
   'calview.js',
+  'nutriflow.js',
   'library.js',
   'mealplan.js',
   'ckweeks.js',
