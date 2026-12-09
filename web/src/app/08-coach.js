@@ -896,7 +896,7 @@ async function assignItem(cid, what, id, start) {
       !(await pushAssign(
         c.uid,
         what,
-        prog ? { p: progForClient(prog), ...(on ? { on } : {}) } : { plan: rehabForClient(plan) },
+        prog ? { p: progForClient(prog, recOf(cid).show), ...(on ? { on } : {}) } : { plan: rehabForClient(plan) },
       ))
     )
       return;
@@ -914,6 +914,7 @@ async function assignItem(cid, what, id, start) {
         weeks: prog.weeks || 0,
         days: prog.days,
         ...(hasBlocks(prog) ? { blocks: prog.blocks } : {}),
+        ...(guided() ? { show: showOf(prog, r.show) } : {}),
       });
       r.progAt = 0;
       r.progId = id;
