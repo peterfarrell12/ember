@@ -330,7 +330,8 @@ function ckrReplyHtml(c, k) {
     <div class="ckr-tools">
       <div class="row" style="gap:14px;flex-wrap:wrap">${AI.sample ? `<button class="link" data-act="ckrDraft">${ic('spark')} Draft the opening</button>` : ''}<button class="link" data-act="snips" data-tour="ck.saved">Saved replies</button>${dictBtn('#ckReply')}</div>
       <div id="ckSum">${CKR.ai && CKR.ai.summary ? ckrSum(CKR.ai.summary) : ''}</div>
-      <label class="f">A link to a recording, if you made one<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
+      <div id="ckrVideo" data-vf="1">${vfSlot(k, c)}</div>
+      <label class="f">Or a link to a recording made elsewhere<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
       ${
         k.kind === 'checkin'
           ? `<button class="chk" data-act="rvTargets" aria-pressed="false" id="rvTgOn" data-tour="ck.targets"><span class="tb"></span><span><b>Send new targets with this reply</b><small class="muted" style="display:block;font-weight:400">${esc(first)} is asked before anything changes</small></span></button><div class="grid2" id="rvTg" hidden><label class="f">Calories a day<input class="inp" id="rvK" inputmode="numeric" value="${tg.k || ''}"></label><label class="f">Protein, g<input class="inp" id="rvP" inputmode="numeric" value="${tg.p || ''}"></label></div>`

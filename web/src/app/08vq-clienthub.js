@@ -877,7 +877,7 @@ A.myReplies = async () => {
       list
         .map(
           k =>
-            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers)}</section>`,
+            `<section class="card stack"><div class="tiny muted">${k.kind === 'consult' ? 'Your consultation' : 'Your check-in'}${k.feedback_at ? ', answered ' + niceDate(dkey(new Date(k.feedback_at))).toLowerCase() : ''}</div>${fbCard(k.feedback, k.answers, k.id)}</section>`,
         )
         .join('') || '<p class="muted">No replies yet.</p>'
     }</div>`,

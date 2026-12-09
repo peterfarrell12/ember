@@ -102,7 +102,7 @@ function chatBody(coach, c, own) {
       }
       ${coach && c.kind !== 'me' ? `<div class="ch-x"><button class="link" data-act="snips">Saved replies</button>${c.kind === 'live' && c.link && coachingOn() ? `<button class="link" data-act="chatLater">Send later</button>` : ''}</div>` : ''}
       <div id="chReply"></div>
-      <div class="row" style="align-items:flex-end;gap:8px"><textarea class="inp" id="chT" rows="1" placeholder="Write a message" autocapitalize="sentences" data-on="chT"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`;
+      <div class="row" style="align-items:flex-end;gap:8px">${mdTools(coach, c)}<textarea class="inp" id="chT" rows="1" placeholder="Write a message" autocapitalize="sentences" data-on="chT"></textarea>${coach && c.kind !== 'me' ? `<button class="icon-btn solid" data-act="chatDraft" aria-label="Draft a message with Ember AI">${ic('spark')}</button>` : ''}<button class="btn sm ember" data-act="chatGo" aria-label="Send">${ic('send')}</button></div></div>`;
 }
 A.chat = ({ id } = {}) => {
   const coach = isCoach() && !!id,
@@ -204,7 +204,7 @@ function msgRuns(th, o = {}) {
     return (
       sep +
       (who ? `<small class="bub-who">${esc(who)}</small>` : '') +
-      `<div class="bub ${me ? 'me' : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${esc(m.id)}" title="${hm(m.ts)}">${o.head ? o.head(m) : ''}<p>${esc(m.t)}</p>${o.foot ? o.foot(m) : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
+      `<div class="bub ${me ? 'me' : ''}${m.md ? ' md-' + m.md.k : ''}${run ? ' run' : ''}${tail ? ' tail' : ''}${r ? ' has-rx' : ''}" data-id="${esc(m.id)}" title="${hm(m.ts)}">${o.head ? o.head(m) : ''}${m.md ? mdBubble(m.md) : ''}${m.t && !(m.md && m.t === mdWord(m.md)) ? `<p>${esc(m.t)}</p>` : ''}${o.foot ? o.foot(m) : ''}${r ? `<i class="rx">${[r.theirs, r.mine].filter(Boolean).map(rxIcon).join('')}</i>` : ''}</div>`
     );
   });
 }
@@ -240,6 +240,7 @@ function renderChat(stick) {
         ? `<div class="ch-st ch-seen">Seen</div>`
         : `<div class="ch-st">Sent</div>`
       : '';
+  const kept = mdKeep(b); // a video or voice note playing goes on playing through a redraw
   b.innerHTML = th.length
     ? rows.join('') +
       status +
@@ -251,6 +252,7 @@ function renderChat(stick) {
         ? `<div class="ch-tip">${matchMedia('(pointer: coarse)').matches ? 'Press and hold' : 'Right-click'} a message to react or reply.</div>`
         : '')
     : `<p class="empty" style="text-align:center;padding:40px 12px">${CH.side === 'coach' ? 'No messages yet. A short note after a session goes a long way.' : 'No messages yet. Ask your coach anything about your plan.'}</p>`;
+  mdRestore(b, kept);
   b.dataset.n = String(th.length);
   if (near) b.scrollTop = b.scrollHeight;
   if (CH.menu) {
@@ -496,10 +498,10 @@ A.chatQuick = (_, el) => {
 /* send one message, from either side. coach: the client it goes to (null for the person writing to their coach).
    about: what it is about or replies to (a ref). as: 'u' to log a reply from a client who is not on Ember.
    Returns false when it did not go; otherwise what to copy for a client who is not on Ember ('' when nothing). */
-async function msgSend(c, text, about, as) {
+async function msgSend(c, text, about, as, media) {
   if (!c && hasCoach()) {
     // two real accounts: the message goes on the conversation both of them read
-    if (!(await cgSendMsg(CG.coach.id, text, about))) return false;
+    if (!(await cgSendMsg(CG.coach.id, text, about, media))) return false;
     P.seenC = Date.now();
     saveProfile();
     return '';
@@ -507,6 +509,7 @@ async function msgSend(c, text, about, as) {
   const m = mkMsg(c && as === 'u' && c.kind !== 'me' && c.kind !== 'live' ? 'u' : c ? 'c' : 'u', text);
   if (about && about.k !== 'msg') m.ref = about;
   if (!c) {
+    if (media) return false;
     P.thread = myThread().concat([m]).slice(-CHAT_MAX);
     P.seenC = Date.now();
     saveProfile();
@@ -515,11 +518,12 @@ async function msgSend(c, text, about, as) {
     return '';
   }
   if (c.kind === 'live' && c.link && coachingOn()) {
-    if (!(await cgSendMsg(c.link, text, about))) return false;
+    if (!(await cgSendMsg(c.link, text, about, media))) return false;
     recOf(c.id).seen = Date.now();
     saveCO();
     return '';
   }
+  if (media) return false; // a file goes only between two accounts (08vx-media.js offers it only there)
   if (c.kind === 'me') {
     P.thread = threadOf(c).concat([m]).slice(-CHAT_MAX);
     P.seenU = Date.now();

@@ -199,6 +199,7 @@ declare global {
   const SHARE_LABEL: typeof m20.SHARE_LABEL;
   const photoOk: typeof m20.photoOk;
   const msgRef: typeof m20.msgRef;
+  const msgMedia: typeof m20.msgMedia;
   const sessSets: typeof m20.sessSets;
   const sharedCopy: typeof m20.sharedCopy;
   const weekSummary: typeof m20.weekSummary;

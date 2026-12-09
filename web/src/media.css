@@ -1,0 +1,218 @@
+/* Videos, voice notes and photos in a conversation, and a video with a check-in reply (08vx-media.js) */
+
+/* the button beside the box, and the row it opens */
+.md-add[aria-expanded='true'] {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.md-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.md-tray label {
+  cursor: pointer;
+}
+
+/* in a bubble */
+.bub.md-photo,
+.bub.md-video {
+  padding: 4px;
+}
+.bub.md-photo p,
+.bub.md-video p {
+  padding: 4px 8px 2px;
+}
+.md-ph {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.md-ph img,
+.bub .md-v {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  min-height: 120px;
+  max-height: 340px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.bub .md-v {
+  object-fit: contain;
+  background: #000;
+}
+.md-l {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 4px 6px 0;
+}
+.bub.me .md-l {
+  color: inherit;
+  opacity: 0.75;
+}
+.md-l .ic {
+  width: 13px;
+  height: 13px;
+}
+.md-a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  padding: 2px 0;
+}
+.md-a .icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.bub.me .md-a .icon-btn {
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+}
+.md-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bub.me .md-bar {
+  background: rgba(255, 255, 255, 0.28);
+}
+.md-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: currentColor;
+}
+.md-t {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.md-full {
+  display: grid;
+  place-items: center;
+}
+.md-full img {
+  max-width: 100%;
+  max-height: 80vh;
+  border-radius: var(--r-sm);
+}
+.md-prev {
+  max-width: 100%;
+  max-height: 50vh;
+  border-radius: var(--r-sm);
+  align-self: center;
+}
+
+/* the recorder */
+.rc {
+  align-items: stretch;
+}
+.rc-stage {
+  position: relative;
+  border-radius: var(--r);
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 16 / 9;
+  max-height: 52vh;
+}
+.rc-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.rc-stage.mirror video {
+  transform: scaleX(-1);
+}
+.rc-v {
+  width: 100%;
+  max-height: 52vh;
+  border-radius: var(--r);
+  background: #000;
+}
+.rc audio {
+  width: 100%;
+}
+.rc-dot {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bad);
+  animation: rc-blink 1.2s steps(2, start) infinite;
+}
+@keyframes rc-blink {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-dot {
+    animation: none;
+  }
+}
+.rc-mic {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin: 12px 0 4px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.rc-mic .ic {
+  width: 34px;
+  height: 34px;
+}
+.rc-mic.on {
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  box-shadow: 0 0 0 6px var(--ember-soft);
+}
+.rc-time {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* with a check-in reply: the coach's slot, and the client's video at the top */
+.vf-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.vf-slot .md-v,
+.vf-top .md-v {
+  width: 100%;
+  max-height: 360px;
+  border-radius: var(--r-sm);
+  background: #000;
+}
+.vf-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
