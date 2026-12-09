@@ -252,7 +252,10 @@ export default [
           /Chicken wrap from the deli[\s\S]*Coach Ann Fair guess\. Ask for no mayo next time\./,
         );
         await b.locator('#main .cmt').scrollIntoViewIfNeeded();
-        await snap(b, 'msg.meal.comment', { name: "The coach's comment under the meal on Nutrition", area: 'Messages' });
+        await snap(b, 'msg.meal.comment', {
+          name: "The coach's comment under the meal on Nutrition",
+          area: 'Messages',
+        });
         // read, so nothing is left unread for the flows that follow
         await b.click('#main .cmt');
         await b.waitForSelector('#chBody .bub');
