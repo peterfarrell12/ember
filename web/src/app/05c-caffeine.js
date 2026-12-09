@@ -125,6 +125,9 @@ function dropEntries(d, ids) {
   const gone = d.e.filter(e => ids.includes(e.id));
   if (!gone.length) return 0;
   const cfs = gone.map(e => e.cf).filter(Boolean);
+  // a row another app saved (05l-devices.js) is not brought back by the next sync
+  const hf = gone.filter(e => e.src === 'HF' && e.hid).map(e => e.hid);
+  if (hf.length) d.hfx = [...new Set((d.hfx || []).concat(hf))].slice(-60);
   d.e = d.e.filter(e => !ids.includes(e.id));
   d.cf = cafOf(d).filter(c => !(c.eid && ids.includes(c.eid)) && !cfs.includes(c.id));
   return gone.length;

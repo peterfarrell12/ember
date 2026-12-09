@@ -278,9 +278,21 @@ try {
       const p = await open({ health: true });
       assert.doesNotMatch(await text(p, 'body'), /Apple Health/, 'not before the first log');
       await firstLogDone(p);
-      assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/), 'the offer follows Day 1');
+      assert.ok(await sheetAfterDayOne(p, /Connect your devices/), 'the offer follows Day 1');
       const t = await text(p, '#sheets');
-      assert.match(t, /Steps, workouts, weigh-ins and sleep/);
+      assert.match(t, /steps, sleep, workouts and heart rate come into Ember on their own\. What do you wear\?/);
+      // what a watch needs in its own app is said before anything is connected
+      await p.click('#obWear [data-id="garmin"]');
+      assert.match(
+        await text(p, '#obWearOut'),
+        /In the Garmin Connect app, switch on Apple Health under Connected Apps\. \| Then connect Apple Health below\./,
+      );
+      assert.equal(
+        await p.locator('#obWear [data-id="samsung"]').count(),
+        0,
+        'a Galaxy Watch is not offered on an iPhone',
+      );
+      assert.equal((await stored(p, 'profile')).wear, 'garmin');
       assert.match(t, /Your phone asks what Ember may read/);
       assert.match(t, /Other devices and apps/);
       assert.equal(await p.getAttribute('#obHkW', 'aria-pressed'), 'false', 'saving back is not ticked for them');
@@ -312,7 +324,10 @@ try {
   await step('connecting there asks the phone only to read, and the day fills in', async () => {
     const p = await open({ health: true });
     await firstLogDone(p);
-    assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/));
+    assert.ok(await sheetAfterDayOne(p, /Connect your devices/));
+    await p.click('#obWear [data-id="oura"]');
+    assert.match(await text(p, '#obWearOut'), /In the Oura app.*Apple Health.*Then connect Apple Health below\./);
+    assert.equal(await p.getAttribute('#obWear [data-id="oura"]', 'aria-pressed'), 'true');
     await p.click('[data-act="obHkGo"]');
     await p.waitForFunction(() => !document.querySelector('.sheet'));
     const asks = await p.evaluate(() => window.__hk.asks);
@@ -331,7 +346,7 @@ try {
   await step('ticking the box asks to save as well; "Other devices and apps" opens the connections', async () => {
     const p = await open({ health: true });
     await firstLogDone(p);
-    assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/));
+    assert.ok(await sheetAfterDayOne(p, /Connect your devices/));
     await p.click('#obHkW');
     await p.click('[data-act="obHkGo"]');
     await p.waitForFunction(() => !document.querySelector('.sheet'));
@@ -342,7 +357,7 @@ try {
 
     const q = await open({ health: true });
     await firstLogDone(q);
-    assert.ok(await sheetAfterDayOne(q, /Fill in your day from Apple Health/));
+    assert.ok(await sheetAfterDayOne(q, /Connect your devices/));
     await q.click('[data-act="obHkMore"]');
     await q.waitForSelector('[data-act="hkConnect"]');
     assert.equal((await stored(q, 'meta:onboarding')).hk, 'more');
@@ -356,9 +371,7 @@ try {
     assert.ok(await sheetAfterDayOne(p, /A nudge if you forget/));
     assert.doesNotMatch(await text(p, '#sheets'), /Apple Health/);
     await p.click('[data-act="obRemNo"]');
-    await p.waitForFunction(() =>
-      /Fill in your day from Apple Health/.test(document.querySelector('#sheets').innerText),
-    );
+    await p.waitForFunction(() => /Connect your devices/.test(document.querySelector('#sheets').innerText));
     assert.equal(await p.locator('.sheet').count(), 1);
     await p.click('[data-act="obHkNo"]');
     await p.waitForFunction(() => !document.querySelector('.sheet'));

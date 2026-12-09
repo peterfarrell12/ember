@@ -15,7 +15,7 @@
 const nvCur = () =>
   S.tab === 'progress' || S.tab === 'quests'
     ? 'today'
-    : S.tab === 'settings'
+    : S.tab === 'settings' || S.tab === 'devices'
       ? 'you'
       : S.tab === 'cookbook' || S.tab === 'shop'
         ? 'nutrition'

@@ -496,7 +496,7 @@ A.editEntry = async ({ id }) => {
   EE = { id, m: e.m };
   if (e.g > 0 && !e.nog) return openFood(entryFood(e), { edit: e, meal: e.m });
   openSheet(`${sh(e.n)}<div class="sheet-b"><div class="row small muted">${srcBadge(e.src)}<span>${esc([e.b, (SRC[e.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}</span></div>
-    ${e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
+    ${e.src === 'HF' ? `<p class="small muted" id="eeHf">These are ${esc(e.b || 'the other app')}’s figures, shown as it saved them. Change the food there and it follows here at the next sync. Deleting it here keeps it out of your Ember diary.</p>` : e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
     ${segHtml('eeMeal', Object.entries(MEALS), e.m)}
     <div class="card" id="eeNut">${nutTable(e)}</div>${askCoachBtn('meal', S.date, e.id, e.n)}</div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button><button class="btn" data-act="saveEntry">Save</button></div>`);
@@ -536,7 +536,9 @@ A.saveEntry = async () => {
   const i = d.e.findIndex(x => x.id === EE.id);
   if (i < 0) return closeSheet();
   let e = d.e[i];
-  if (e.g > 0) {
+  if (e.src === 'HF')
+    e = { ...e }; // another app's figures stay as that app saved them: only the meal can be changed here
+  else if (e.g > 0) {
     const v = num(String($('#eeG').value).replace(',', '.'));
     if (v <= 0) return toast('Enter an amount above zero.');
     if (v !== (e.q || 1)) {
@@ -2405,7 +2407,7 @@ function dayChecks() {
 let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h)) S.tab = h;
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
   try {
@@ -2518,7 +2520,7 @@ const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h) && h !== S.tab) {
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h) && h !== S.tab) {
     S.tab = h;
     render();
   }

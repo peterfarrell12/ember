@@ -67,6 +67,8 @@ import * as m64 from './links.js';
 import * as m65 from './autosave.js';
 import * as m66 from './cookbook.js';
 import * as m67 from './airecipe.js';
+import * as m68 from './devices.js';
+import * as m69 from './foodhealth.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -860,4 +862,22 @@ declare global {
   const fridgeIn: typeof m67.fridgeIn;
   const airFit: typeof m67.airFit;
   const airNeed: typeof m67.airNeed;
+  const FOOD_OWN: typeof m68.FOOD_OWN;
+  const WATCHES: typeof m68.WATCHES;
+  const TRACKERS: typeof m68.TRACKERS;
+  const NEEDS: typeof m68.NEEDS;
+  const WEARS: typeof m68.WEARS;
+  const wearsFor: typeof m68.wearsFor;
+  const wearOk: typeof m68.wearOk;
+  const needsOf: typeof m68.needsOf;
+  const trackerName: typeof m68.trackerName;
+  const foodItems: typeof m68.foodItems;
+  const foodRowName: typeof m68.foodRowName;
+  const foodMissing: typeof m68.foodMissing;
+  const foodMerge: typeof m68.foodMerge;
+  const foodKcalFrom: typeof m68.foodKcalFrom;
+  const foodHealthHere: typeof m69.foodHealthHere;
+  const foodHealthKinds: typeof m69.foodHealthKinds;
+  const foodHealthAsk: typeof m69.foodHealthAsk;
+  const foodHealthRead: typeof m69.foodHealthRead;
 }

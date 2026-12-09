@@ -1172,6 +1172,7 @@ A.adSync = async () => {
   }
 };
 A.openConnections = () => {
+  if (dvPage()) return; // with an account it is a page: Apps and devices (05l-devices.js)
   openSheet(
     `${sh(AI.mcp || hkHere() || whHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}${whHere() ? `<div id="whCard">${whCard()}</div>` : ''}${svHere() ? `<div id="svCard">${svCard()}</div>${garminCard()}` : ''}
     <div class="card stack${AI.mcp ? '' : ' hide'}"><div class="between"><h2>Apple Health, Garmin, WHOOP</h2>${P.ad ? `<span class="pill good">Synced ${niceDate(P.ad.at.slice(0, 10))}</span>` : ''}</div>
