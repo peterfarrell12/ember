@@ -183,6 +183,7 @@ export default [
       await b.click('[data-act="quickGo"]');
       await ctx.celebrations(b);
       await ctx.closeSheets(b);
+      await b.click('.tabs [data-tab="nutrition"]');
       await b.waitForSelector('#main [data-act="editEntry"]:has-text("Chicken wrap")', { timeout: 15000 });
       await b.click('#main [data-act="editEntry"]:has-text("Chicken wrap")');
       await b.waitForSelector('.sheet [data-act="askCoach"]');
@@ -280,6 +281,7 @@ export default [
       await b.click('#addFoot [data-act="close"]');
       await ctx.celebrations(b);
       await ctx.closeSheets(b);
+      await b.click('.tabs [data-tab="nutrition"]');
       const rows = b.locator('#main [data-act="editEntry"]:not(:has-text("Chicken wrap"))');
       await rows.first().waitFor({ timeout: 15000 });
       await rows.first().click();

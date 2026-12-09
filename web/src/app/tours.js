@@ -681,10 +681,11 @@ export const TOUR_LEFT_OUT = {
     'nav.train': "Fitness waits for the person's training chapter, not written yet",
     'nav.nutrition': "Waits for the person's logging chapter, not written yet",
     'nav.progress': "Waits for the person's Progress chapter, not written yet",
-    'nav.hbView': "Habits wait for the person's habits chapter, not written yet; Today lights To do today",
+    'nav.hbView': "Habits wait for the person's habits chapter, not written yet; Overview lights To do today",
     'nav.myInsightsOpen': "Insights wait for the person's Progress chapter, not written yet",
     'nav.quests': 'Streak and quests open from the flame and explain themselves',
-    'nav.cal': "The calendar waits for the person's Train chapter, not written yet",
+    'nav.cal':
+      "The calendar opens from Overview's date and from More; it waits for the person's Fitness chapter, not written yet",
     'nav.addWeight': 'Weighing in is one of the things the plus offers, which the Overview chapter lights',
     'nav.voice': 'Talking to Ember AI is the microphone, which the Overview chapter lights (today.voice)',
     'nav.find': "The computer's search; waits for a Getting around chapter of the person's own",

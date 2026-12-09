@@ -217,7 +217,9 @@ function fvProgress(tk) {
     );
   }
   // photos: the newest three, private as ever; Compare opens the photos with before and after
-  if (!PHO.list && !fvPhotosAsked) {
+  // not before the link with a coach has been read: loadPhotos asks the server which photos are shared, and with
+  // no coach known yet it would mark every photo as not shared
+  if (!PHO.list && !fvPhotosAsked && (!coachingOn() || CG.at)) {
     fvPhotosAsked = true;
     loadPhotos().then(() => {
       if (PHO.list && PHO.list.length && S.tab === 'today' && !isCoach() && !sheets.length) render();
@@ -292,6 +294,7 @@ function viewOverview() {
   ${nextCard(next, true)}${tuStrip()}
   ${fvTargets(tk, t, z)}${ownTargetsNote()}
   ${fvNutrition(t, z)}
+  ${foodTodayCard()}
   ${coBox()}
   ${planStrip(tk)}
   ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', tk)}

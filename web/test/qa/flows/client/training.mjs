@@ -399,7 +399,7 @@ export default [
       await b.click('[data-act="calNoGo"]');
       await settle(b, 500);
       // the walk: logged as exercise; the budget must not move
-      const left = async () => (await main(b)).match(/([\d,]+) \| kcal (left|over)/);
+      const left = async () => (await main(b)).match(/([\d,]+) \| kcal \| [\d,]+ eaten/);
       await ctx.act(b, 'tab', { tab: 'today' });
       const before = await left();
       await todo(ctx);
