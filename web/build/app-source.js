@@ -82,6 +82,7 @@ export const MODULES = [
   'airecipe.js',
   'devices.js',
   'foodhealth.js',
+  'roadplan.js',
 ];
 
 export const numbered = dir =>

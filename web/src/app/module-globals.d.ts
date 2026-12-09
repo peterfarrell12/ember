@@ -70,6 +70,7 @@ import * as m67 from './cookbook.js';
 import * as m68 from './airecipe.js';
 import * as m69 from './devices.js';
 import * as m70 from './foodhealth.js';
+import * as m71 from './roadplan.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -887,4 +888,15 @@ declare global {
   const foodHealthKinds: typeof m70.foodHealthKinds;
   const foodHealthAsk: typeof m70.foodHealthAsk;
   const foodHealthRead: typeof m70.foodHealthRead;
+  const RM_EVENTS: typeof m71.RM_EVENTS;
+  const rmClean: typeof m71.rmClean;
+  const rmDated: typeof m71.rmDated;
+  const rmWhere: typeof m71.rmWhere;
+  const rmStartKg: typeof m71.rmStartKg;
+  const rmExpected: typeof m71.rmExpected;
+  const rmVs: typeof m71.rmVs;
+  const rmEvents: typeof m71.rmEvents;
+  const rmWeightWeeks: typeof m71.rmWeightWeeks;
+  const sevenDay: typeof m71.sevenDay;
+  const sevenDayChange: typeof m71.sevenDayChange;
 }

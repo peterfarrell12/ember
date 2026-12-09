@@ -25,6 +25,7 @@
     "test:forms": "vite build --logLevel error && node test/browser/forms.e2e.mjs",
     "test:context": "vite build --logLevel error && node test/browser/context.e2e.mjs",
     "test:coachstart": "vite build --logLevel error && node test/browser/coachstart.e2e.mjs",
+    "test:roadmap": "vite build --logLevel error && node test/browser/roadmap.e2e.mjs",
     "test:progress": "vite build --logLevel error && node test/browser/progress.e2e.mjs",
     "test:migrate": "vite build --logLevel error && node test/browser/migrate.e2e.mjs",
     "test:calendar": "vite build --logLevel error && node test/browser/calendar.e2e.mjs",

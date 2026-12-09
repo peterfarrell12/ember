@@ -364,19 +364,20 @@ function cgPhasesCard(c) {
     now = ph && phaseNow(ph);
   return `<section class="card stack"><div class="between"><h2>Phases</h2><button class="link" data-act="rmEdit">${ph ? 'Change' : 'Build'}</button></div>${
     ph
-      ? `<p class="small muted">${ph.list.length} phase${ph.list.length === 1 ? '' : 's'} from ${wkDate(ph.start)}. ${now ? 'Now: ' + esc(now.n) + '.' : 'Not in a phase today.'}</p><button class="btn sm ghost" data-act="rmView" style="align-self:flex-start">Open the roadmap</button>`
+      ? `<p class="small muted">${ph.list.length} phase${ph.list.length === 1 ? '' : 's'} from ${wkDate(ph.start)}. ${now ? 'Now: ' + esc(now.n) + '.' : 'Not in a phase today.'}</p><button class="btn sm ghost" data-act="ccTab" data-t="road" style="align-self:flex-start">Open the roadmap</button>`
       : `<p class="small muted">Lay out the year in named phases, each with its purpose and targets. Each finished week fills in with their averages, and you add a note or mark a milestone. They see the roadmap in their app.</p>`
   }</section>`;
 }
 let PHX = null;
 A.rmEdit = () => {
   const c = getClient(CC),
-    cur = (CO.clients[c.id] || {}).phases;
+    cur = typeof rmOf === 'function' ? rmOf(c) : (CO.clients[c.id] || {}).phases;
   PHX = cur
     ? clone(cur)
     : { start: ckWeek(), list: clone((CO.phaseTpl || PH_START).map(p => ({ id: newId(), ...p }))), notes: {} };
+  delete PHX.sample;
   openSheet(
-    `${sh('Phases for ' + c.name)}<div class="sheet-b" id="rmBody"></div><div class="sheet-f"><button class="btn ghost" data-act="rmTpl">Save as my template</button><button class="btn" data-act="rmSave">Save and send</button></div>`,
+    `${sh('Roadmap for ' + c.name)}<div class="sheet-b" id="rmBody"></div><div class="sheet-f"><button class="btn ghost" data-act="rmTpl">Save as my template</button><button class="btn" data-act="rmSave">${c.kind === 'live' ? 'Save and send' : 'Save'}</button></div>`,
     true,
   );
   peDraw();
@@ -384,6 +385,9 @@ A.rmEdit = () => {
 function peKeep() {
   if (!$('#rmStart')) return;
   PHX.start = weekStart($('#rmStart').value || ckWeek());
+  PHX.goal = ($('#rmGoal').value || '').trim().slice(0, 120);
+  PHX.gkg = r1(num($('#rmGkg').value)) || 0;
+  PHX.kg0 = r1(num($('#rmKg0').value)) || 0;
   PHX.list.forEach((p, i) => {
     p.n = $('#rmN' + i)
       .value.trim()
@@ -401,7 +405,9 @@ function peDraw() {
   if (!b) return;
   const f = (i, k, label, v, ph) =>
     `<label class="f">${label}<input class="inp" id="rm${k}${i}" inputmode="decimal" value="${v || ''}" placeholder="${ph}"></label>`;
-  b.innerHTML = `<label class="f">The roadmap starts the week of<input class="inp" id="rmStart" type="date" value="${PHX.start}"></label>
+  b.innerHTML = `<label class="f">The goal<input class="inp" id="rmGoal" maxlength="120" value="${esc(PHX.goal || '')}" placeholder="Stronger, steadier energy, and a routine that fits work and family" autocomplete="off"></label>
+    <div class="two"><label class="f">Goal weight, kg<input class="inp" id="rmGkg" inputmode="decimal" value="${PHX.gkg || ''}" placeholder="optional"></label><label class="f">Start weight, kg<input class="inp" id="rmKg0" inputmode="decimal" value="${PHX.kg0 || ''}" placeholder="optional"></label></div>
+    <label class="f">The roadmap starts the week of<input class="inp" id="rmStart" type="date" value="${PHX.start}"></label>
     ${PHX.list
       .map(
         (p, i) =>
@@ -412,7 +418,7 @@ function peDraw() {
       )
       .join('')}
     <button class="addline" data-act="rmAdd">${ic('plus')} Add a phase</button>
-    <p class="tiny muted">Dates run on from the start, one phase after another. The targets here are what you are aiming for in the phase; they show on the roadmap, and do not change the client's daily targets until you send those.</p>`;
+    <p class="tiny muted">Dates run on from the start, one phase after another. The targets here are what you are aiming for in the phase; they show on the roadmap, and do not change the client's daily targets until you send those. With a goal weight, each phase's kg a week draws the weight the plan expects, from the start weight (left blank, their weigh-ins in the first week).</p>`;
 }
 A.rmAdd = () => {
   peKeep();
@@ -436,12 +442,10 @@ A.rmSave = async () => {
   PHX.list = PHX.list.filter(p => p.n);
   if (!PHX.list.length) return toast('Name at least one phase.');
   const c = getClient(CC);
-  if (!(await pushAssign(c.uid, 'phases', PHX))) return;
-  recOf(c.id).phases = clone(PHX);
-  saveCO();
+  if (!(await rmKeep(c, PHX))) return;
   closeSheet();
   renderClient();
-  toast('Roadmap sent. They can see it in their app.', 'good');
+  toast(c.kind === 'live' ? 'Roadmap sent. They can see it in their app.' : 'Roadmap saved.', 'good');
 };
 /* the roadmap as both sides see it: `weeks` gives a week's figures, `edit` adds the coach's note buttons */
 function roadmapHtml(ph, weekOf, edit) {
@@ -482,7 +486,7 @@ A.rmView = () => {
 };
 A.rmNote = ({ w }) => {
   const c = getClient(CC),
-    ph = (CO.clients[c.id] || {}).phases,
+    ph = rmOf(c),
     note = (ph.notes || {})[w] || {};
   PHX = { w };
   openSheet(
@@ -496,24 +500,27 @@ A.rmNote = ({ w }) => {
       ],
       note.ms || '',
     )}</div>
-    <p class="tiny muted">They see this on their roadmap. Keep anything private in the Notes tab.</p></div><div class="sheet-f"><button class="btn" data-act="rmNoteSave">Save</button></div>`,
+    <p class="tiny muted">${c.kind === 'live' ? 'They see this on their roadmap.' : 'Kept in your account.'} Keep anything private in the Notes tab.</p></div><div class="sheet-f"><button class="btn" data-act="rmNoteSave">Save</button></div>`,
   );
 };
 SEG.pnMs = v => (PHX.ms = v);
 A.rmNoteSave = async () => {
   const c = getClient(CC),
-    ph = clone(recOf(c.id).phases),
+    ph = clone(rmOf(c)),
     cur = (ph.notes || {})[PHX.w] || {};
+  delete ph.sample;
   ph.notes = {
     ...(ph.notes || {}),
     [PHX.w]: { t: ($('#pnT').value || '').trim().slice(0, 400), ms: PHX.ms === undefined ? cur.ms || '' : PHX.ms },
   };
-  if (!(await pushAssign(c.uid, 'phases', ph))) return;
-  recOf(c.id).phases = ph;
-  saveCO();
+  if (!(await rmKeep(c, ph))) return;
   closeSheet();
-  closeSheet();
-  A.rmView();
+  if ($('#rmvBody')) {
+    // the older sheet of the roadmap, opened over the page: drawn again in place
+    closeSheet();
+    return A.rmView();
+  }
+  renderClient();
 };
 
 /* ---------- habits, supplements, steps: short lists a coach types ---------- */
@@ -917,10 +924,14 @@ function coachSpaceHtml() {
   out.push(payCoachSpace());
   out.push(cgSlotsBlock()); // a call to book, or one already booked: near the top, since it has a time on it
   if (co.phases && co.phases.list && co.phases.list.length) {
-    const now = phaseNow(co.phases);
-    out.push(
-      `<div class="grp">Your roadmap</div>${now ? '' : `<p class="small muted">You are between phases today.</p>`}${roadmapHtml(co.phases, myWeek, false)}<p class="tiny muted">Dates are the plan, not a promise of a result. Weekly figures are your own, from your diary.</p>`,
-    );
+    // with an account the roadmap is a page of its own (A.rmMine, 08vr-roadmap.js); the device-only mode keeps it here
+    if (guided() && myRoadmap()) out.push(`<div class="grp">Your roadmap</div>${rmTileHtml()}`);
+    else {
+      const now = phaseNow(co.phases);
+      out.push(
+        `<div class="grp">Your roadmap</div>${now ? '' : `<p class="small muted">You are between phases today.</p>`}${roadmapHtml(co.phases, myWeek, false)}<p class="tiny muted">Dates are the plan, not a promise of a result. Weekly figures are your own, from your diary.</p>`,
+      );
+    }
   }
   const st = co.steps;
   if (st && (st.goal || st.cardio)) {

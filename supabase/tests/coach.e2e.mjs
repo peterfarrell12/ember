@@ -679,7 +679,8 @@ try {
           return !!(data[0].data[part] && test(data[0].data[part]));
         });
       await openClient(a);
-      await a.click('[data-act="ccTab"][data-t="prog"]');
+      // the roadmap is a section of its own (08vr-roadmap.js)
+      await a.click('[data-act="ccTab"][data-t="road"]');
       await a.click('[data-act="rmEdit"]');
       assert.equal(await a.inputValue("#rmN0"), "Ignite");
       await a.fill("#rmk0", "2200");
@@ -720,8 +721,8 @@ try {
       await a.click('[data-act="coStepsSave"]');
       await set("steps", (x) => x.goal === 8000);
       await shot(a, "coach-client-plan", true);
-      await a.click('[data-act="ccTab"][data-t="prog"]');
-      await a.click('[data-act="rmView"]');
+      await a.click('[data-act="ccTab"][data-t="road"]');
+      await a.waitForSelector(".rm-head");
       await shot(a, "coach-roadmap", true);
       await closeSheets(a);
       await toLibrary(a);
@@ -1007,8 +1008,18 @@ try {
       const space = await text(b, ".sheet >> nth=-1");
       assert.match(
         space,
-        /Your coach: Coach Ann[\s\S]*Messages · 1 new \| No sessions on Monday\.[\s\S]*Your roadmap[\s\S]*Ignite \| Now, week 1 of 4[\s\S]*Aiming for 2,200 kcal, 8,000 steps\.[\s\S]*Transform[\s\S]*Thrive/i,
+        /Your coach: Coach Ann[\s\S]*Messages · 1 new \| No sessions on Monday\.[\s\S]*Your roadmap \| Your roadmap \| Phase 1: Ignite · week 1 of 4/i,
       );
+      // the roadmap is a page of its own (08vr-roadmap.js), opened from the Coach space
+      await b.click('#csBody [data-act="rmMine"]');
+      await b.waitForSelector("#rmMineBody");
+      assert.match(
+        await text(b, "#rmMineBody"),
+        /Phase 1 of 3: Ignite · week 1 of 4[\s\S]*Ignite: targets and your averages[\s\S]*Calories\s+2,200[\s\S]*Ignite \| Now, week 1 of 4[\s\S]*Aiming for 2,200 kcal, 8,000 steps\.[\s\S]*Transform[\s\S]*Thrive[\s\S]*Dates are the plan, not a promise of a result\./i,
+      );
+      await shot(b, "client-roadmap-page");
+      await b.click('.sheet >> nth=-1 >> [data-act="close"]');
+      await b.waitForFunction(() => !document.querySelector("#rmMineBody"));
       assert.match(
         space,
         /8,000 steps a day[\s\S]*20 minutes easy after training[\s\S]*Creatine \| 5 g, with breakfast[\s\S]*not medical advice[\s\S]*From Coach Ann[\s\S]*Nutrition[\s\S]*Learning[\s\S]*Your trip plan[\s\S]*Just for you[\s\S]*Read before you fly[\s\S]*Managing a night out[\s\S]*Start here[\s\S]*What a calorie is[\s\S]*Nutrition basics/i,
@@ -1721,18 +1732,17 @@ try {
       await assigned("self", (c) => c.form.title === "Relationship with food" && c.every === 2);
       // phases, and a note with a milestone on this week
       await a.waitForFunction(() => !document.querySelector("#ckPick"));
-      await a.click('[data-act="ccTab"][data-t="prog"]');
-      await a.click('[data-act="rmEdit"]');
+      await a.click('[data-act="ccTab"][data-t="road"]');
+      await a.click('[data-act="rmEdit"] >> nth=0');
       await a.click('[data-act="rmSave"]');
       await assigned("phases", (p) => p.list.length === 3);
       await a.waitForFunction(() => !document.querySelector("#rmBody"));
-      await a.click('[data-act="rmView"]');
       await a.click('[data-act="rmNote"] >> nth=0');
       await a.fill("#pnT", "Good first week. Keep the walks going.");
       await a.click('[data-seg="pnMs"] [data-val="met"]');
       await a.click('[data-act="rmNoteSave"]');
       await assigned("phases", (p) => Object.values(p.notes || {}).some((n) => n.ms === "met" && /Good first week/.test(n.t)));
-      await a.waitForFunction(() => /Milestone met[\s\S]*Your note:\s*Good first week/.test([...document.querySelectorAll(".sheet")].pop().innerText), null, { timeout: 10000 });
+      await a.waitForFunction(() => /Milestone met[\s\S]*Your note:\s*Good first week/.test(document.querySelector("#ccBody").innerText), null, { timeout: 10000 });
       await closeSheets(a);
 
       // the client: both forms are waiting on Today
@@ -1774,7 +1784,9 @@ try {
       // the roadmap with the coach's note
       await d.click("#brandTag");
       await d.waitForSelector("#csBody");
-      assert.match(await text(d, "#csBody"), /Ignite \| Now, week 1 of 4[\s\S]*Milestone met[\s\S]*From your coach:[\s|]*Good first week\. Keep the walks going\./);
+      await d.click('#csBody [data-act="rmMine"]');
+      await d.waitForSelector("#rmMineBody");
+      assert.match(await text(d, "#rmMineBody"), /Ignite \| Now, week 1 of 4[\s\S]*Milestone met[\s\S]*From your coach:[\s|]*Good first week\. Keep the walks going\./);
       await shot(d, "client-roadmap-note");
       await closeSheets(d);
 
@@ -1864,7 +1876,7 @@ try {
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody .ctabs");
-      assert.match(await text(a, "#ccBody .ctabs"), /Overview \| Nutrition \| Training \| Wellness \| Calendar \| Check-ins \| Progress \| Habits \| Files \| Notes/);
+      assert.match(await text(a, "#ccBody .ctabs"), /Overview \| Nutrition \| Training \| Wellness \| Calendar \| Roadmap \| Check-ins \| Progress \| Habits \| Files \| Notes/);
       assert.match(await text(a, "#ccBody"), /Shares food, training and weight\. Not shared: recovery\.[\s\S]*Ask to see more/);
       // the diary, with the badge that says where each figure came from
       await a.click('[data-act="ccTab"][data-t="food"]');
