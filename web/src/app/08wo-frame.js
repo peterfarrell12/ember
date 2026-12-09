@@ -143,7 +143,7 @@ function fvNutrition(t, z) {
   const fiT = P.t.fi || FIBRE_GUIDE,
     mac = (l, cur, goal, c) =>
       `<div class="fv-m"><span>${l}</span><i><u style="width:${clamp(goal ? (cur / goal) * 100 : 0, 0, 100)}%;background:${c}"></u></i><em class="tn"><b>${r0(cur)}</b> / ${goal} g</em></div>`;
-  return `<button class="fv-card fv-nu" id="fvNutrition" data-act="tab" data-tab="nutrition" data-tour="today.meals" aria-label="Nutrition: ${fmt(r0(t.k))} of ${fmt(z.b)} kcal, protein ${r0(t.p)} of ${P.t.p} g, carbohydrate ${r0(t.c)} of ${P.t.c} g, fat ${r0(t.f)} of ${P.t.f} g, fibre ${r0(t.fi)} of ${fiT} g${P.t.fi ? '' : ', the guideline for adults'}. Open your diary"><div class="fv-hd"><h2>${ic('fork')}Nutrition</h2><span class="tn">${fmt(r0(t.k))} of ${fmt(z.b)} kcal</span></div><div class="fv-bar"><i style="width:${clamp(z.b ? (t.k / z.b) * 100 : 0, 0, 100)}%" class="${t.k > z.hi ? 'over' : ''}"></i></div><div class="fv-ms">${mac('Protein', t.p, P.t.p, 'var(--m-p)')}${mac('Carbs', t.c, P.t.c, 'var(--m-c)')}${mac('Fat', t.f, P.t.f, 'var(--m-f)')}${mac('Fibre', t.fi, fiT, 'var(--good)')}</div></button>`;
+  return `<button class="fv-card fv-nu" id="fvNutrition" data-act="tab" data-tab="nutrition" data-tour="today.meals" aria-label="Nutrition: ${fmt(r0(t.k))} of ${fmt(z.b)} kcal, protein ${r0(t.p)} of ${P.t.p} g, carbohydrate ${r0(t.c)} of ${P.t.c} g, fat ${r0(t.f)} of ${P.t.f} g, fibre ${r0(t.fi)} of ${fiT} g${P.t.fi ? ', set by your coach' : ', the guideline for adults'}. Open your diary"><div class="fv-hd"><h2>${ic('fork')}Nutrition</h2><span class="tn">${fmt(r0(t.k))} of ${fmt(z.b)} kcal</span></div><div class="fv-bar"><i style="width:${clamp(z.b ? (t.k / z.b) * 100 : 0, 0, 100)}%" class="${t.k > z.hi ? 'over' : ''}"></i></div><div class="fv-ms">${mac('Protein', t.p, P.t.p, 'var(--m-p)')}${mac('Carbs', t.c, P.t.c, 'var(--m-c)')}${mac('Fat', t.f, P.t.f, 'var(--m-f)')}${mac('Fibre', t.fi, fiT, 'var(--good)')}</div></button>`;
 }
 /* the workout tile: today's session with Start, and the week's sessions as dots. Not drawn with no programme. */
 function fvWorkout(tk) {
@@ -224,7 +224,9 @@ function fvProgress(tk) {
     );
   }
   // photos: the newest three, private as ever; Compare opens the photos with before and after
-  if (!PHO.list && !fvPhotosAsked) {
+  // not before the link with a coach has been read: loadPhotos asks the server which photos are shared, and with
+  // no coach known yet it would mark every photo as not shared
+  if (!PHO.list && !fvPhotosAsked && (!coachingOn() || CG.at)) {
     fvPhotosAsked = true;
     loadPhotos().then(() => {
       if (PHO.list && PHO.list.length && S.tab === 'today' && !isCoach() && !sheets.length) render();
@@ -299,6 +301,7 @@ function viewOverview() {
   ${nextCard(next, true)}${tuStrip()}
   ${fvTargets(tk, t, z)}${ownTargetsNote()}
   ${fvNutrition(t, z)}
+  ${foodTodayCard()}
   ${coBox()}
   ${planStrip(tk)}
   ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', tk)}

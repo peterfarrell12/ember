@@ -2,6 +2,8 @@
 // checks of each area are the browser tests (npm run test:add, nav, mine, onboarding, voice, photo, cycle,
 // calendar); these cover the joins between them.
 // A flow: { id, area, name, run(pg, ctx) } where ctx has act, tap, settle, reload, expect.
+import { logUsual } from '../boot.mjs';
+
 const main = pg => pg.locator('#main').innerText();
 const top = pg =>
   pg.evaluate(() => {
@@ -32,7 +34,7 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Search a food, set an amount, log it to lunch, still there after a reload',
     async run(pg, { act, tap, settle, reload, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tab', { tab: 'nutrition' });
       await act(pg, 'add', { meal: 'l' });
       await pg.fill('#q', 'chicken breast');
       await settle(pg, 1000);
@@ -44,9 +46,10 @@ export const ME_FLOWS = [
       await settle(pg, 600);
       await pg.evaluate(() => document.querySelectorAll('.scrim [data-act="close"]').forEach(b => b.click()));
       await settle(pg, 500);
-      expect(/Chicken breast/i.test(await main(pg)), 'the food is not on Today once logged');
+      expect(/Chicken breast/i.test(await main(pg)), 'the food is not in the diary once logged');
       expect(/200 g/.test(await main(pg)), 'the amount typed (200 g) is not shown on the entry');
       await reload(pg);
+      await act(pg, 'tab', { tab: 'nutrition' });
       expect(/Chicken breast/i.test(await main(pg)), 'the food is gone after a reload');
     },
   },
@@ -55,7 +58,7 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'One tap on the plus logs a food at its usual amount and the calories left go down',
     async run(pg, { act, tap, settle, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tab', { tab: 'nutrition' });
       const left = async () => +((await main(pg)).match(/([\d,]+)\s*kcal left/) || [])[1]?.replace(/,/g, '');
       const before = await left();
       await act(pg, 'add', { meal: 'b' });
@@ -75,8 +78,8 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Change the amount of a logged food, then delete it',
     async run(pg, { act, tap, settle, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
-      await act(pg, 'again', { i: '0' });
+      await act(pg, 'tab', { tab: 'nutrition' });
+      await logUsual(pg);
       await settle(pg, 400);
       await tap(pg, '#main [data-act="editEntry"]');
       const t = await top(pg);
@@ -100,7 +103,7 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Quick add calories with a name',
     async run(pg, { act, tap, settle, reload, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tab', { tab: 'nutrition' });
       await act(pg, 'add', { meal: 'd' });
       await act(pg, 'quick');
       await pg.fill('#qaK', '450');
@@ -112,6 +115,7 @@ export const ME_FLOWS = [
       await settle(pg, 400);
       expect(/QA dinner out/.test(await main(pg)), 'the quick add is not in the diary');
       await reload(pg);
+      await act(pg, 'tab', { tab: 'nutrition' });
       expect(/QA dinner out/.test(await main(pg)), 'the quick add is gone after a reload');
     },
   },
@@ -141,8 +145,8 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Copy a meal to tomorrow from the meal menu',
     async run(pg, { act, tap, settle, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
-      await act(pg, 'again', { i: '0' });
+      await act(pg, 'tab', { tab: 'nutrition' });
+      await logUsual(pg);
       await settle(pg, 400);
       const meal = await pg.evaluate(
         () =>
@@ -168,7 +172,7 @@ export const ME_FLOWS = [
       await settle(pg, 600);
       await act(pg, 'goDate', { date: day });
       await settle(pg, 500);
-      expect(/Porridge/.test(await main(pg)), 'the copied meal is not on ' + day);
+      expect(await pg.locator('#main [data-act="editEntry"]').count(), 'the copied meal is not on ' + day);
     },
   },
   {
@@ -176,7 +180,7 @@ export const ME_FLOWS = [
     area: 'Trackers',
     name: 'Add water from the tile, see it counted, still there after a reload',
     async run(pg, { act, settle, reload, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tab', { tab: 'nutrition' });
       await act(pg, 'water', { n: '250' });
       await act(pg, 'water', { n: '250' });
       await settle(pg, 300);
@@ -185,6 +189,7 @@ export const ME_FLOWS = [
         'two glasses do not show as 500 ml',
       );
       await reload(pg);
+      await act(pg, 'tab', { tab: 'nutrition' });
       await act(pg, 'tab', { tab: 'nutrition' });
       expect(/500 of 3,000 ml/.test(await main(pg)), 'Nutrition does not show the 500 ml after a reload');
     },
@@ -547,7 +552,7 @@ export const ME_FLOWS = [
     name: 'Export the diary as a CSV file',
     async run(pg, { act, settle, expect }) {
       await act(pg, 'tab', { tab: 'today' });
-      await act(pg, 'again', { i: '0' });
+      await logUsual(pg);
       await act(pg, 'tab', { tab: 'settings' });
       await act(pg, 'stGo', { sec: 'priv' });
       const dl = pg.waitForEvent('download', { timeout: 5000 }).catch(() => null);
@@ -585,7 +590,7 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Two quick taps on Log add the food once',
     async run(pg, { act, tap, settle, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tab', { tab: 'nutrition' });
       await act(pg, 'add', { meal: 'l' });
       await pg.fill('#q', 'chicken breast');
       await settle(pg, 1000);
@@ -597,7 +602,7 @@ export const ME_FLOWS = [
       });
       await settle(pg, 800);
       await shut(pg);
-      expect(/Lunch\s+1 food/.test(await main(pg)), 'two taps on Log put the food in lunch twice');
+      expect(/Lunch[^\n]*\n?[^\n]*\b1 food/.test(await main(pg)), 'two taps on Log put the food in lunch twice');
       await act(pg, 'add', { meal: 'd' });
       await act(pg, 'quick');
       await pg.fill('#qaK', '300');
@@ -608,7 +613,7 @@ export const ME_FLOWS = [
       });
       await settle(pg, 800);
       await shut(pg);
-      expect(/Dinner\s+1 food/.test(await main(pg)), 'two taps on Quick add logged it twice');
+      expect(/Dinner[^\n]*\n?[^\n]*\b1 food/.test(await main(pg)), 'two taps on Quick add logged it twice');
     },
   },
   {
@@ -616,8 +621,8 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Delete a logged food, then Undo brings it back',
     async run(pg, { act, tap, settle, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
-      await act(pg, 'again', { i: '0' });
+      await act(pg, 'tab', { tab: 'nutrition' });
+      await logUsual(pg);
       await settle(pg, 3200);
       await tap(pg, '#main [data-act="editEntry"]');
       await act(pg, 'delEntry');
@@ -631,16 +636,16 @@ export const ME_FLOWS = [
     area: 'Logging',
     name: 'Food logged on tomorrow stays on tomorrow',
     async run(pg, { act, tap, settle, expect }) {
-      await act(pg, 'tab', { tab: 'today' });
+      await act(pg, 'tab', { tab: 'nutrition' });
       await act(pg, 'shiftDate', { n: '1' });
       await act(pg, 'add', { meal: 'l' });
       await pg.fill('#q', 'banana');
       await settle(pg, 1000);
       await tap(pg, '#addBody .qadd[data-act="quickPick"]');
       await shut(pg);
-      expect(/Eaten\s+\d\d/.test(await main(pg)), 'the banana is not on tomorrow');
+      expect(/The day(?: so far)?\s+[1-9][\d,]* of/.test(await main(pg)), 'the banana is not on tomorrow');
       await act(pg, 'shiftDate', { n: '-1' });
-      expect(/Eaten\s+0\b/.test(await main(pg)), 'food logged on tomorrow shows on today');
+      expect(/The day(?: so far)?\s+0 of/.test(await main(pg)), 'food logged on tomorrow shows on today');
     },
   },
   {

@@ -369,6 +369,8 @@ try {
         await text(a, ".banner.demo"),
         /Bee's app\. A read-only copy of what they share with you\. Nothing you tap here is saved or sent/,
       );
+      // Overview has no diary: what they ate is on their Nutrition
+      await a.click('.tabs [data-tab="nutrition"]');
       assert.match(await text(a, "#main"), /Banana/);
       // tap about as the coach might: add water, log a food
       await a.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
@@ -459,8 +461,8 @@ try {
     await b.waitForSelector("nav.tabs .tab");
     await b.waitForTimeout(2500);
     await closeSheets(b);
-    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
-    await b.click('#main [data-act="chat"]');
+    await b.click('.tabs [data-tab="hub"]'); // messages open from Hub
+    await b.click("#hubMsgs");
     await b.waitForSelector("#chBody");
     assert.match(await text(b, "#chBody"), /How did the session go\?/);
     await b.fill("#chT", "Well, thanks");
@@ -949,10 +951,10 @@ try {
         "the fibre target the coach set shows on Today, beside the macros",
       );
       assert.match(
-        await b.getAttribute(".h-mac", "aria-label"),
+        await b.getAttribute("#fvNutrition", "aria-label"),
         /fibre \d+ of 30 g, set by your coach/,
       );
-      assert.match(await text(b, "#main"), /Step target 8,000/);
+      assert.match(await text(b, "#main"), /8,000 \| steps/);
       await shot(b, "client-today-habits");
       await b.click('#todo [data-act="hbTick"] >> nth=0');
       await until("the habit ticked in the client's own diary", async () => {
@@ -1883,6 +1885,7 @@ try {
       assert.match(await text(a, "#cvDiary"), /You Good start to the day/);
       // the client: under the meal on Today, and in the conversation with what it was about
       await d.reload();
+      await d.click('.tabs [data-tab="nutrition"]'); // the diary is on Nutrition
       await d.waitForSelector("#main .cmt", { timeout: 25000 });
       assert.match(await text(d, "#main"), /Porridge with berries[\s\S]*Coach Ann Good start to the day/);
       await shot(d, "client-meal-comment");

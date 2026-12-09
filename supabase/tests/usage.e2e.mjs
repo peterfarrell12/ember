@@ -146,7 +146,7 @@ const step = async (name, run) => {
 /* what a person sets is under Settings, reached from the You page */
 const toSettings = async (pg, sec) => {
   await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
-  await pg.click(".phero-set");
+  await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
 };
 try {

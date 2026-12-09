@@ -81,8 +81,14 @@ const ready = async pg => {
   );
 };
 // how many foods the Today screen shows, added up over the meal cards ("2 foods", "1 food"), whichever meals they fell in
-const foodsShown = async pg =>
-  [...(await pg.innerText('#main')).matchAll(/(\d+) foods?\b/g)].reduce((n, m) => n + Number(m[1]), 0);
+/* the diary is on Nutrition: count there, and come back to Overview */
+const foodsShown = async pg => {
+  await pg.click('nav.tabs [data-tab="nutrition"]');
+  await pg.waitForSelector('#nvDiary');
+  const n = [...(await pg.innerText('#nvDiary')).matchAll(/(\d+) foods?\b/g)].reduce((n, m) => n + Number(m[1]), 0);
+  await pg.click('nav.tabs [data-tab="today"]');
+  return n;
+};
 const closeSheets = async pg => {
   for (let i = 0; i < 6; i++) {
     // a celebration (streak, level) or an open sheet sits over the screen: dismiss whichever is there
@@ -130,7 +136,7 @@ const step = async (name, run) => {
 /* what a person sets is under Settings, reached from the You page */
 const toSettings = async (pg, sec) => {
   await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
-  await pg.click('.phero-set');
+  await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
 };
 try {
@@ -420,7 +426,7 @@ try {
       );
       await a.reload();
       await ready(a);
-      await a.click('nav.tabs .tab[data-tab="today"]');
+      await a.click('nav.tabs [data-tab="today"]');
       await a.click('.tabs [data-tab="nutrition"]');
       await a.click('[data-act="shiftDate"][data-n="-1"]');
       await a.waitForFunction(() => /Workout/.test(document.querySelector('#main').innerText), null, { timeout: 20000 });
@@ -547,7 +553,7 @@ try {
       });
       // until the person asks for it back: the day forgets it was removed and WHOOP is asked again
       await closeSheets(a);
-      await a.click('nav.tabs .tab[data-tab="today"]');
+      await a.click('nav.tabs [data-tab="today"]');
       await a.click('.tabs [data-tab="nutrition"]');
       await a.click('[data-act="shiftDate"][data-n="-1"]');
       await a.click('#exCard [data-act="xRestore"]');
@@ -630,7 +636,7 @@ try {
       const before = (await profile()).hist[todayKey] || {};
       const toToday = async () => {
         await closeSheets(a);
-        await a.click('nav.tabs .tab[data-tab="today"]');
+        await a.click('nav.tabs [data-tab="today"]');
         await a.waitForSelector('#main .h-kv, #main .hero', { timeout: 10000 }).catch(() => {});
       };
       await closeSheets(a);
@@ -701,7 +707,7 @@ try {
       await a.reload();
       await ready(a);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       assert.equal(await kept(), null, 'the old copy is gone from the device');
       // back within reach: the card says what it holds, and the day shows it again
@@ -718,7 +724,7 @@ try {
       assert.equal(await kept(), null);
       await until('the connection saved as off', async () => (await profile()).sv.on === false);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       // access withdrawn on Strava's own site: at the next sync Ember drops what it holds and asks to connect again
       await toSettings(a, 'conn');
@@ -734,7 +740,7 @@ try {
       await a.waitForFunction(() => /Strava needs you to connect again/.test(document.querySelector('#svCard').innerText));
       assert.equal(await kept(), null);
       await toToday();
-      assert.match(await a.innerText('#main'), /Budget/);
+      assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       await a.unroute('**/functions/v1/strava');
     },
@@ -745,7 +751,7 @@ try {
       navigator.clipboard.writeText = async t => void (text = t);
       document.querySelector('#chipYou').click();
       await new Promise(r => setTimeout(r, 300));
-      document.querySelector('.phero-set').click();
+      document.querySelector('[data-act="stOpen"]').click();
       await new Promise(r => setTimeout(r, 300));
       document.querySelector('[data-act="stGo"][data-sec="priv"]').click();
       await new Promise(r => setTimeout(r, 300));

@@ -1,7 +1,7 @@
 // Every screen an everyday user (no coach) can reach, for the QA agent: how to get there from Today, which
 // source files draw it, and its area in the report. `fresh: 'hc' | 'tg' | 'first' | 'signin'` starts from a
 // new person on a new device instead (the first run). Add a line here when a feature adds a screen.
-import { act, settle, tap } from './boot.mjs';
+import { act, logUsual, settle, tap } from './boot.mjs';
 
 const tab = t => pg => act(pg, 'tab', { tab: t });
 const on =
@@ -26,7 +26,7 @@ const type = (sel, text) => async pg => {
 /* a day with food on it, so the diary, the bars and the editors have something to show */
 export const logSome = async pg => {
   await act(pg, 'tab', { tab: 'today' });
-  await act(pg, 'again', { i: '0' });
+  await logUsual(pg);
   await act(pg, 'water', { n: '250' });
   await settle(pg, 500);
   // what the first log of the day earns is shown, then put away, so it does not cover the screen being looked at
