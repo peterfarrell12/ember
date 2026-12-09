@@ -66,6 +66,7 @@ import * as m63 from './formlink.js';
 import * as m64 from './links.js';
 import * as m65 from './autosave.js';
 import * as m66 from './cookbook.js';
+import * as m67 from './airecipe.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -546,6 +547,8 @@ declare global {
   const slotClean: typeof m42.slotClean;
   const planClean: typeof m42.planClean;
   const planCurrent: typeof m42.planCurrent;
+  const planQueue: typeof m42.planQueue;
+  const planNextStart: typeof m42.planNextStart;
   const FORM_REC: typeof m43.FORM_REC;
   const ckNum: typeof m43.ckNum;
   const ckShape: typeof m43.ckShape;
@@ -850,4 +853,11 @@ declare global {
   const shopMerge: typeof m66.shopMerge;
   const shopAmount: typeof m66.shopAmount;
   const shopText: typeof m66.shopText;
+  const AIR_HAVE_MAX: typeof m67.AIR_HAVE_MAX;
+  const AIR_WANT_MAX: typeof m67.AIR_WANT_MAX;
+  const AIR_SERVINGS: typeof m67.AIR_SERVINGS;
+  const airBudget: typeof m67.airBudget;
+  const fridgeIn: typeof m67.fridgeIn;
+  const airFit: typeof m67.airFit;
+  const airNeed: typeof m67.airNeed;
 }

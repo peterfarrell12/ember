@@ -44,6 +44,7 @@ export const USAGE_EVENTS = [
   'open_squads',
   'open_roadmap',
   'open_reminders',
+  'open_ai_recipes', // recipes from what you have
   // the guided tour: begun, a chapter finished, every chapter finished (never which chapter)
   'tour_started',
   'tour_chapter',
@@ -84,6 +85,8 @@ export const ACT_EVENTS = {
   squadOpen: 'open_squads',
   roadmap: 'open_roadmap',
   reminders: 'open_reminders',
+  airOpen: 'open_ai_recipes',
+  mpMine: 'open_meal_plan',
 };
 
 /** @typedef {'self' | 'client' | 'coach'} Role */

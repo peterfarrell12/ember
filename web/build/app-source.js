@@ -78,6 +78,7 @@ export const MODULES = [
   'links.js',
   'autosave.js',
   'cookbook.js',
+  'airecipe.js',
 ];
 
 export const numbered = dir =>
