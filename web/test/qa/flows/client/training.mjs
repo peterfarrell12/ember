@@ -171,6 +171,13 @@ export default [
       await b.locator('[data-act="cgOfferYes"][data-k="prog"]').scrollIntoViewIfNeeded();
       await ctx.snap(b, 'tr.offer', { all: true, name: 'Client: a programme offered on Today' });
       await b.click('[data-act="cgOfferYes"][data-k="prog"]');
+      // a programme that starts asks which days it is trained on, unless the days picked already fit
+      if (await b.waitForSelector('#fdBody', { timeout: 4000 }).catch(() => null)) {
+        await ctx.snap(b, 'tr.days', { name: 'Client: which days the programme is trained on' });
+        // "Not now" leaves every day open, so the session can be started whatever weekday this runs on
+        await b.click('button[data-act="close"]:has-text("Not now")');
+        await b.waitForSelector('#fdBody', { state: 'detached' });
+      }
       await settle(b, 600);
       await ctx.celebrations(b);
       await ctx.act(b, 'tab', { tab: 'train' });

@@ -54,9 +54,11 @@ async function keepAwake(on) {
 document.addEventListener('visibilitychange', () => {
   if (wakeWanted && document.visibilityState === 'visible') keepAwake(true);
 });
+/* the session's tones can be switched off from its Timers sheet; kept on the device */
+const wkMuted = () => !!LS.get('ember:wkMute');
 function beep(f = 880, ms = 200) {
   try {
-    if (!actx) return;
+    if (!actx || wkMuted()) return;
     const o = actx.createOscillator(),
       g = actx.createGain();
     o.frequency.value = f;
@@ -131,6 +133,8 @@ A.progUse = ({ id, tpl }) => {
   closeAll();
   S.tab = 'train';
   render();
+  // with an account: which days it is trained on, asked once as it starts (07f-fitness.js)
+  if (guided() && fitDaysAsk(S.progs[id])) return;
   toast('Programme set. Your first session is ready.');
 };
 A.progDelete = ({ id }) => {
@@ -632,8 +636,12 @@ A.wkUndiscard = () => {
 function openPlayer() {
   closeAll();
   openSheet(
-    `<div class="sheet-h"><h3>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? `<span class="small muted" style="display:block;font-family:var(--body);font-weight:600">with ${esc(CO.clients[WK.client].name)}</span>` : ''}</h3><span class="pill tn" id="wkClock">0:00</span><button class="icon-btn" data-act="wkHide" aria-label="Close and keep for later">${ic('x')}</button></div><div class="sheet-b" id="wkBody"></div>
-    <div class="sheet-f" style="flex-direction:column"><div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><span class="tiny muted ell" id="wkRestN"></span><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>
+    `<div class="sheet-h"><h3>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? `<span class="small muted" style="display:block;font-family:var(--body);font-weight:600">with ${esc(CO.clients[WK.client].name)}</span>` : ''}</h3><span class="pill tn" id="wkClock">0:00</span>${guided() ? `<button class="icon-btn" data-act="wkTimers" aria-label="Timers and sounds">${ic('timer')}</button>` : ''}<button class="icon-btn" data-act="wkHide" aria-label="Close and keep for later">${ic('x')}</button></div>${guided() ? `<div class="wk-prog" id="wkProg" role="img" hidden></div>` : ''}<div class="sheet-b" id="wkBody"></div>
+    <div class="sheet-f" style="flex-direction:column">${
+      guided()
+        ? `<div class="wk-dock hide" id="wkRest"><div class="wk-dt"><b class="tn" id="wkRestT"></b><span class="tiny muted ell" id="wkRestN"></span></div><div class="wk-db rest"><button class="btn sm ghost" data-act="wkRestAdj" data-n="-15" aria-label="15 seconds less">-15</button><button class="btn sm ghost" data-act="wkRestAdj" data-n="15" aria-label="15 seconds more">+15</button><button class="btn sm" data-act="wkSkip">Skip</button></div><div class="wk-db clock"><button class="btn sm ghost" data-act="wkDockPause">Pause</button><button class="btn sm" data-act="wkDockShow">Show</button></div><i class="ft-bar wk-dbar"><u id="wkRestBar"></u></i></div>`
+        : `<div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><span class="tiny muted ell" id="wkRestN"></span><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>`
+    }
     ${WK.kind === 'rehab' ? `<label class="f">Pain during this session, 0 is none and 10 is the worst: <b id="wkPainV" style="color:var(--ink)">${WK.pain || 0}</b><input type="range" min="0" max="10" step="1" value="${WK.pain || 0}" id="wkPain" data-on="wkPain"></label>` : ''}
     ${WK.kind === 'train' && !(finNew() && !WK.client) ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
     ${!WK.client && typeof hasCoach === 'function' && hasCoach() && guided() ? `<details class="wk-cn"><summary class="small">A note for ${esc(CG.coach.coach_name)}, optional</summary><textarea class="inp" id="wkCn" rows="2" maxlength="280" placeholder="Felt strong on the squats" data-on="wkCn">${esc(WK.cn || '')}</textarea><label class="row small" style="gap:8px"><input type="checkbox" id="wkHurt" data-on="wkHurt" ${WK.hurt ? 'checked' : ''}> Something hurt</label></details>` : ''}
@@ -642,29 +650,45 @@ function openPlayer() {
   );
   const w = sheets[sheets.length - 1];
   w._locked = true;
+  if (guided()) w.classList.add('wk-dlg'); // on a computer: the cards with the steps and the session beside them
   w._onClose = () => {
     clearInterval(wkTimer);
     keepAwake(false);
   };
+  if (guided()) fitPlayerOpen();
   renderPlayer();
   clearInterval(wkTimer);
   wkTimer = setInterval(wkClock, 400);
   wkClock();
 }
+let wkSeen = 0; // when the session's clock was last looked at, for the tones due since
 function wkClock() {
   if (!WK || !$('#wkClock')) return clearInterval(wkTimer);
   $('#wkClock').textContent = mmss((Date.now() - WK.start) / 1000);
   const t = WK.timer,
-    box = $('#wkRest');
-  if (!t) return box.classList.add('hide');
-  const left = (t.end - Date.now()) / 1000;
+    box = $('#wkRest'),
+    now = Date.now();
+  if (!t) {
+    wkSeen = 0;
+    return box.classList.add('hide');
+  }
+  const left = (t.end - now) / 1000;
+  // with an account: a tick on the last seconds, a tone as a finisher starts and at each minute of an EMOM
+  if (guided() && wkSeen && left > 0)
+    for (const c of timerCues(t, wkSeen, now)) {
+      if (c === 'tick') beep(600, 70);
+      else if (c === 'go') beep(880, 260);
+      else if (c === 'minute') beep(660, 160);
+    }
+  wkSeen = now;
   if (left <= 0) {
-    beep(t.then ? 660 : 880);
+    wkSeen = 0;
+    beep(t.then ? 660 : 880, guided() ? 320 : 200);
     buzz();
     keepAwake(false);
     WK.timer = null;
     if (t.clock !== undefined) {
-      if (guided()) fitClockEnd(t.clock); // the stations are ticked: the work was done against the clock
+      if (guided()) fitClockEnd(t.clock, 1); // the stations are ticked: the work was done against the clock
       setTimeout(renderPlayer, 0); // the clock card offers Start again
     }
     if (t.then) {
@@ -677,6 +701,11 @@ function wkClock() {
   }
   box.classList.remove('hide');
   if (!wakeWanted) keepAwake(true); // the screen stays on while a rest is counting down
+  if (guided()) {
+    fitDock(t, now);
+    if (t.clock !== undefined) fitClockTick(); // the group's own tile shows the same clock
+    return;
+  }
   $('#wkRestT').textContent = t.label + ' ' + mmss(Math.ceil(left));
   if ($('#wkRestN')) $('#wkRestN').textContent = t.next ? 'Next: ' + t.next : '';
   // an EMOM sounds at the top of every minute
@@ -799,8 +828,11 @@ A.wkTick = ({ i, j }) => {
     saveDraft();
     return renderPlayer();
   }
+  WK.at = +i; // the exercise in hand stays open when its last set is ticked
   setDone(+i, +j);
   const lastOne = WK.items.every(x => x.sets.every(y => y.done));
+  // a station of a finisher has no rest of its own, and a clock that is running is never replaced by a rest
+  if (guided() && (it.t.min || (WK.timer && WK.timer.clock !== undefined))) return;
   // inside a superset or a circuit there is no rest until its last exercise: straight on to the next
   if (it.t.ss && WK.items[+i + 1] && !lastOne) toast('Straight on to ' + exn(WK.items[+i + 1].ex) + '.');
   else if (it.t.rest > 0 && !lastOne)
@@ -818,6 +850,8 @@ A.wkHold = ({ i, j }) => {
   const it = WK.items[+i],
     rp = parseReps(it.t.reps);
   const secs = num(it.sets[+j].r) || (rp.u === 'min' ? rp.hi * 60 : rp.hi) || 30;
+  if (guided() && WK.timer && WK.timer.clock !== undefined) return toast('A finisher is on the clock. Pause it first.');
+  WK.at = +i;
   WK.timer = { end: Date.now() + secs * 1000, total: secs, label: 'Hold', then: [+i, +j] };
   beep(520, 120);
   wkClock();
@@ -858,7 +892,9 @@ A.wkMenu = ({ i }, el, e) => {
     ...(guided() && !WK.items[+i].t.min
       ? [{ act: 'wkRirOn', icon: 'chart', label: P.rirOn ? 'Stop logging reps in reserve' : 'Log reps in reserve' }]
       : []),
-    { act: 'wkDelSet', icon: 'minus', label: 'Remove the last set', data: { i } },
+    ...(guided() && WK.items[+i].t.min
+      ? []
+      : [{ act: 'wkDelSet', icon: 'minus', label: 'Remove the last set', data: { i } }]),
     { act: 'wkDelEx', icon: 'trash', label: 'Remove this exercise', data: { i } },
   ]);
 };
@@ -888,7 +924,8 @@ A.wkDelEx = ({ i }) => {
   if (guided() && gone && gone.t.head && next && next.t.min && !next.t.head) {
     next.t.head = 1;
     next.t.st = gone.t.st;
-    for (const k of ['rd', 'left', 'ran']) if (gone[k] !== undefined) next[k] = gone[k];
+    for (const k of ['rd', 'left', 'ran', 'ft', 'cap']) if (gone[k] !== undefined) next[k] = gone[k];
+    if (gone.t.rounds) next.t.rounds = gone.t.rounds;
     if (WK.timer && WK.timer.clock > +i) WK.timer.clock--; // at +i the next station takes this place
   } else if (WK.timer && WK.timer.clock !== undefined) {
     if (WK.timer.clock === +i) WK.timer = null;
@@ -903,12 +940,16 @@ A.wkHide = () => {
   render();
 };
 A.wkFinish = async () => {
+  if (guided()) fitFinishClocks();
   const done = WK.items
     .map(it => ({
       ex: it.ex,
       // reps left in reserve ride third on a set when the person gave them (progplan.js)
       sets: it.sets.filter(s => s.done).map(s => (guided() ? setOut(s) : [num(s.w), num(s.r)])),
       ...(guided() && it.rd > 0 ? { rd: it.rd } : {}),
+      // a piece done for time: its time in seconds, or that the cap came first
+      ...(guided() && cleanFt(it.ft) ? { ft: cleanFt(it.ft) } : {}),
+      ...(guided() && it.cap && !cleanFt(it.ft) ? { cap: 1 } : {}),
     }))
     .filter(it => it.sets.length);
   if (!done.length) return toast('Tick at least one set before you finish.');
@@ -968,7 +1009,24 @@ A.wkFinish = async () => {
       // asked on the finish card instead of in the player (08vw-like.js): not said until the person says it
       ...(!cl && kind === 'train' && finNew() ? { rn: 1 } : {}),
     };
-  const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets, ...(it.rd ? { rd: it.rd } : {}) }));
+  const items = done.map(it => ({
+    ex: it.ex,
+    n: exn(it.ex),
+    sets: it.sets,
+    ...(it.rd ? { rd: it.rd } : {}),
+    ...(it.ft ? { ft: it.ft } : {}),
+    ...(it.cap ? { cap: 1 } : {}),
+  }));
+  // what each finisher came to, for the finish card: "AMRAP 12 min", "5 rounds"
+  const fins = guided()
+    ? WK.items
+        .filter(it => it.t.head && it.sets.some(s => s.done))
+        .map(it => [
+          clockWords(clockKind(it.t.st) || 'amrap', it.t.min, it.t.rounds || 0),
+          finisherResult(it.t.st, it, it.t.rounds || 0),
+        ])
+        .filter(f => f[1])
+    : [];
   const cele = xp => ({
     icon: kind === 'rehab' ? 'pulse' : 'dumbbell',
     tone: prs.length ? '' : 'good',
@@ -986,6 +1044,7 @@ A.wkFinish = async () => {
       ['Sets', String(nsets), 1],
     ].concat(
       vol ? [['Volume lifted', fmt(vol) + ' kg', 1]] : [],
+      fins.map(f => [f[0], f[1], 1]),
       prs.map(p => [p, 'Record', 1]),
     ),
     rewards: xp ? ['+' + xp + ' XP'].concat(prs.length ? ['+5 gems'] : []) : [],
@@ -1068,7 +1127,7 @@ function sessSheet(s) {
   openSheet(
     `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' && (s.rf || !s.rn) ? `<span class="pill">${s.rf && feelWord(s.rpe) ? 'Felt ' + feelWord(s.rpe).toLowerCase() : 'Effort ' + s.rpe + '/10'}</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
     ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${TR.sess.some(x => x.id === s.id) && likedSess(s.id) ? `<p class="small lk-by">${ic('heart', 'fill')} Liked by ${esc(likedSess(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
-    ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', '))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
+    ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', ') + (guided() && resultShort(it) ? ' · ' + resultShort(it) : ''))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
     ${TR.sess.some(x => x.id === s.id) ? `<div class="row" style="gap:18px;justify-content:center"><button class="link" data-act="shareSession">Share this session</button><button class="link" data-act="sessDel" id="sessDel" style="color:var(--bad)">Delete this session</button></div>` : ''}</div>
     ${(s.items || []).length && !WK ? `<div class="sheet-f"><button class="btn" data-act="sessAgain">${ic('play', 'fill')} Do this session again</button></div>` : ''}`,
     true,

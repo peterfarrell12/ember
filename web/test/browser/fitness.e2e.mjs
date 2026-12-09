@@ -492,12 +492,13 @@ try {
       assert.equal(await pg.locator('.ft-tile.has').count(), 1);
       assert.equal(await pg.locator('.ft-tile.how').count(), 4, "where there is no video, Ember's own steps");
       const one = await text(pg, '.ft-ex >> nth=0');
-      assert.match(one, /Incline dumbbell press 3 sets 8-12 reps Rest 2 min RIR 1-2 ?i? Drop set/);
+      assert.match(one, /A Incline dumbbell press 0\/3 Video 3 sets 8-12 reps Rest 2 min RIR 1-2 ?i? Drop set/);
       assert.match(one, /Cue: Elbows at 45 degrees\./);
       assert.match(one, /My notes: add one for next time/);
       assert.match(one, /SET KG REPS RIR/i);
       const two = await text(pg, '.ft-ex >> nth=1');
-      assert.doesNotMatch(two, /RIR|Drop set|Cue:/, 'only what the coach set shows');
+      assert.doesNotMatch(two, /RIR 1-2|Drop set|Cue:/, 'only what the coach set shows');
+      assert.match(two, /SET KG REPS RIR/i, 'the programme uses reps in reserve, so every lift has the column');
       assert.deepEqual(await pg.$$eval('#wkList .pb-l', els => els.map(e => e.textContent)), [
         'A',
         'B1',
@@ -566,7 +567,10 @@ try {
 
     await step(`${w} ${scheme}: an AMRAP has its own clock and a count of rounds`, async () => {
       await pg.waitForSelector('.ft-clock');
-      assert.match(await text(pg, '.ft-clock'), /AMRAP 10 min[\s\S]*10:00[\s\S]*Start 10:00[\s\S]*Rounds/);
+      assert.match(
+        await text(pg, '.ft-clock'),
+        /AMRAP 10 min[\s\S]*10:00[\s\S]*as many rounds as you can in 10 minutes[\s\S]*Start[\s\S]*Round/,
+      );
       assert.ok(await pg.locator('.ft-clock .ft-st').count(), 'the stations are rows of the one tile');
       await pg.locator('.ft-clock').scrollIntoViewIfNeeded();
       await pg.click('.ft-clock .ft-chip.type');

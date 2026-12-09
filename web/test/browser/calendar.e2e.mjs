@@ -415,6 +415,10 @@ try {
       await ph.click('[data-act="progs"]');
       await ph.click('[data-act="tplView"][data-id="t-full3"]');
       await ph.click('[data-act="progUse"]');
+      // which days it is trained on is asked as it starts: left for the calendar's own settings, below
+      await ph.waitForSelector('#fdBody');
+      await ph.click('.sheet >> nth=-1 >> .sheet-f [data-act="close"]');
+      await ph.waitForSelector('#fdBody', { state: 'detached' });
       await ph.waitForTimeout(300);
       await ph.click('.tabs [data-tab="today"]');
       await ph.click('#fvHead [data-act="cal"]');

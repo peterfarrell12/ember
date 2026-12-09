@@ -59,6 +59,7 @@
     "test:nutriflow": "vite build --logLevel error && node test/browser/nutriflow.e2e.mjs",
     "test:targets": "vite build --logLevel error && node test/browser/targets.e2e.mjs",
     "test:fitness": "vite build --logLevel error && node test/browser/fitness.e2e.mjs",
+    "test:workout": "vite build --logLevel error && node test/browser/workout.e2e.mjs",
     "qa": "node test/qa/run.mjs",
     "qa:full": "node test/qa/run.mjs --full",
     "qa:client": "node test/qa/client.mjs",

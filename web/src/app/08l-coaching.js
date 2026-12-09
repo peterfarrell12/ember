@@ -629,6 +629,8 @@ function cgAnswer(k, yes) {
   lastPub = 0;
   cgPublish(); // the coach sees the answer
   render();
+  // a programme from the coach starts: which days it is trained on is asked, unless the coach suggested them
+  if (yes && k === 'prog' && guided() && !(P.offer && P.offer.days) && fitDaysAsk(S.progs.coach)) return;
   toast(
     yes
       ? k === 'prog'
