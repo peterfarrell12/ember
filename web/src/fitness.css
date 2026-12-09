@@ -739,9 +739,6 @@
   flex-direction: column;
   gap: var(--s2);
 }
-.ft-ex.ss {
-  box-shadow: inset 3px 0 0 var(--ember);
-}
 .ft-top {
   display: flex;
   align-items: flex-start;
@@ -1163,12 +1160,535 @@ button.ft-chip::after {
 .ft-list .th-x b:empty {
   display: none;
 }
+
+/* ---------- the workout, tidied (9 December 2026) ---------- */
+/* where the session stands, under its name */
+.wk-prog {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 var(--s4) var(--s3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.wk-prog[hidden] {
+  display: none;
+}
+.wk-prog .ft-bar {
+  flex: 1;
+}
+.wk-prog .ft-bar u {
+  background: var(--ember);
+  transition: width 0.3s;
+}
+/* an exercise: its name on a line of its own, then a large tile beside what is asked */
+.ft-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.ft-title .pb-l {
+  flex: none;
+  margin: 0;
+}
+.ft-title .wkn {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.2;
+  text-align: left;
+}
+.ft-title .icon-btn {
+  flex: none;
+  margin-right: -6px;
+}
+.ft-n {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ft-n.ok {
+  color: var(--good);
+}
+.ft-n .ic {
+  width: 14px;
+  height: 14px;
+}
+.ft-ex.cur {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 1px var(--ember);
+}
+.ft-ex.fold {
+  gap: 0;
+}
+.ft-ex.fold .wkn {
+  color: var(--muted);
+}
+.ft-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 32px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: left;
+}
+.ft-sum b {
+  flex: none;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ft-tile {
+  position: relative;
+  width: 116px;
+  height: 100px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.ft-tile.map {
+  justify-content: flex-start;
+  padding: 6px 0 0;
+  border: 1px solid var(--line);
+}
+.ft-map {
+  display: block;
+  height: 66px;
+}
+.ft-map .mm {
+  width: auto;
+  height: 100%;
+  max-width: none;
+  margin: 0 auto;
+}
+.ft-map .mm text {
+  display: none;
+}
+.ft-tl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ft-tile.map .ft-tl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: center;
+  min-height: 26px;
+  color: var(--ink);
+}
+.ft-tile.map .ft-tl .ic {
+  width: 13px;
+  height: 13px;
+}
+.ft-tile.has .ft-tl {
+  flex-direction: column;
+}
+.ft-tile.has .ic {
+  width: 30px;
+  height: 30px;
+}
+.ft-tile small {
+  font-size: 11.5px;
+}
+.ft-hd .ft-cue {
+  padding: 7px 10px;
+}
+.ft-acts {
+  display: flex;
+  gap: var(--s2);
+}
+.ft-acts .ft-add {
+  flex: none;
+  padding: 0 14px;
+}
+.ft-acts .ft-note {
+  flex: 1;
+  min-width: 0;
+}
+.ft-sets .setrow.now .sn {
+  background: var(--ember);
+  color: #fff;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  font-size: 13px;
+}
+/* rows done one after the other */
+.ft-grp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-left: 10px;
+  border-left: 3px solid var(--ember);
+}
+.ft-gh {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ft-gh b {
+  margin-right: 6px;
+  color: var(--ink);
+}
+/* a finisher: the clock is the tile */
+.ft-clock {
+  box-shadow: none;
+  border-color: var(--ember);
+}
+.ft-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.ft-time {
+  font-size: clamp(64px, 23vw, 96px);
+  letter-spacing: -0.03em;
+}
+.ft-time.lead {
+  color: var(--ember);
+}
+.ft-now {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 14.5px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.ft-clock:not(.run) .ft-now {
+  font-weight: 500;
+  color: var(--muted);
+}
+.ft-clock.over .ft-now {
+  font-weight: 700;
+  color: var(--ink);
+}
+.ft-cb {
+  gap: var(--s2);
+}
+.ft-cb .btn {
+  flex: 1;
+  min-height: 52px;
+  font-size: 16px;
+}
+.ft-rd {
+  justify-content: flex-start;
+  padding-top: 0;
+  border-top: 0;
+}
+.ft-rd .ft-rp {
+  flex: 1;
+  width: auto;
+  min-height: 52px;
+  font-size: 16px;
+}
+.ft-st .ft-tile {
+  padding: 0;
+  border: 0;
+}
+.ft-st .ft-tile .ic {
+  width: 20px;
+  height: 20px;
+}
+/* the clock in the session's footer */
+.wk-dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px var(--s3);
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.wk-dt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wk-dock #wkRestT {
+  font-family: var(--display, inherit);
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.wk-dock #wkRestT small {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.wk-dock.last #wkRestT,
+.wk-dock.lead #wkRestT {
+  color: var(--ember);
+}
+.wk-db {
+  display: flex;
+  gap: 6px;
+}
+.wk-db .btn {
+  width: auto;
+  min-width: 48px;
+  min-height: 40px;
+  padding: 0 12px;
+}
+.wk-dock .wk-db.clock,
+.wk-dock.clk .wk-db.rest {
+  display: none;
+}
+.wk-dock.clk .wk-db.clock {
+  display: flex;
+}
+.wk-dbar {
+  grid-column: 1 / -1;
+  height: 4px;
+}
+.wk-dbar u {
+  background: var(--ember);
+}
+/* how to do it, in the box that stays put */
+#wkSide {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+#wkSide .ft-vid {
+  position: static;
+}
+.ft-how {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  max-height: 38vh;
+  overflow: auto;
+}
+.ft-hmap {
+  flex: none;
+  width: 118px;
+}
+.ft-hmap .mm {
+  max-width: none;
+}
+.ft-hb {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ft-hb p {
+  margin: 0;
+}
+.ft-hb .ft-hc {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ft-hb .xp-how h4 {
+  margin: 6px 0 4px;
+  font-size: 13px;
+}
+.ft-hb .xp-steps,
+.ft-hb .xp-miss {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.ft-hb .busy {
+  padding: var(--s2) 0;
+}
+.ft-jump {
+  display: none;
+}
+/* the Timers sheet, and the days a programme is trained on */
+.ft-rests {
+  display: flex;
+  gap: 6px;
+}
+.ft-rests .btn {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ft-sw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 56px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ft-sw span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ft-sw small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ft-sw input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ember);
+}
+.fd-wds button {
+  font-size: 12.5px;
+}
 @media (max-width: 360px) {
   .ft-tile {
-    width: 60px;
-    height: 48px;
+    width: 92px;
+    height: 88px;
+  }
+  .ft-map {
+    height: 56px;
   }
   .ft-top {
     gap: var(--s2);
+  }
+  .ft-st .ft-tile {
+    width: 48px;
+    height: 44px;
+  }
+  .ft-si .inp {
+    width: 72px;
+  }
+  .ft-acts .ft-add {
+    padding: 0 10px;
+  }
+  .ft-hmap {
+    width: 84px;
+  }
+  .wk-db .btn {
+    padding: 0 9px;
+    min-width: 44px;
+  }
+  .wk-dock #wkRestT {
+    font-size: 24px;
+  }
+  .fd-wds button {
+    font-size: 11px;
+  }
+}
+/* on a computer: the cards, with the steps and the session's list beside them */
+@media (min-width: 1000px) {
+  body.mew .scrim.wk-dlg .sheet.full,
+  body.cow .scrim.wk-dlg .sheet.full {
+    width: 100%;
+    max-width: 1040px;
+    height: 90%;
+    max-height: 90%;
+  }
+  body.mew .wk-dlg #wkBody,
+  body.cow .wk-dlg #wkBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--s5);
+    align-items: start;
+  }
+  body.mew .wk-dlg #wkList,
+  body.cow .wk-dlg #wkList {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  body.mew .wk-dlg #wkSide,
+  body.cow .wk-dlg #wkSide {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+  }
+  body.mew .wk-dlg .ft-vid,
+  body.cow .wk-dlg .ft-vid {
+    margin-bottom: 0;
+    box-shadow: none;
+  }
+  body.mew .wk-dlg .ft-how,
+  body.cow .wk-dlg .ft-how {
+    flex-direction: column;
+    align-items: stretch;
+    max-height: 46vh;
+  }
+  body.mew .wk-dlg .ft-hmap,
+  body.cow .wk-dlg .ft-hmap {
+    width: 190px;
+    margin: 0 auto;
+  }
+  body.mew .wk-dlg .ft-jump,
+  body.cow .wk-dlg .ft-jump {
+    display: flex;
+    flex-direction: column;
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+  .ft-jump h4 {
+    margin: 0 0 var(--s2);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ft-j {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 36px;
+    padding: 0 var(--s2);
+    border-radius: 8px;
+    font-size: 13.5px;
+    text-align: left;
+  }
+  .ft-j .pb-l {
+    flex: none;
+    margin: 0;
+  }
+  .ft-j .ell {
+    flex: 1;
+    min-width: 0;
+  }
+  .ft-j small {
+    flex: none;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ft-j small .ic {
+    width: 14px;
+    height: 14px;
+    color: var(--good);
+  }
+  .ft-j:hover,
+  .ft-j.cur {
+    background: var(--surface-2);
+  }
+  .ft-j.cur {
+    font-weight: 700;
+  }
+  .ft-j.ok .ell {
+    color: var(--muted);
+  }
+  .ft-time {
+    font-size: 88px;
   }
 }
