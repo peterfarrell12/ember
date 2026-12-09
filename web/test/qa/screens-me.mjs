@@ -278,7 +278,12 @@ export const ME_SCREENS = [
     id: 'entry',
     area: 'Add',
     name: 'Editing a logged food',
-    go: then(logSome, '#main [data-act="editEntry"], #main [data-act="entry"]'),
+    // the diary's foods are on Nutrition in the five tabs
+    go: then(
+      logSome,
+      pg => act(pg, 'tab', { tab: 'nutrition' }),
+      '#main [data-act="editEntry"], #main [data-act="entry"]',
+    ),
     files: ['04-flows.js'],
   },
   {

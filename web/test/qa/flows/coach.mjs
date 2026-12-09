@@ -72,6 +72,9 @@ export const COACH_FLOWS = [
       await pg.dispatchEvent('#ctK', 'input');
       await tap(pg, '[data-act="coTargetsSave"]');
       await settle(pg, 800);
+      /* the page has seven tabs now and opens on Check-in: the targets are on Nutrition */
+      await act(pg, 'ccTab', { t: 'food' });
+      await settle(pg, 400);
       const txt = await pg.locator('body').innerText();
       expect(/2,345/.test(txt), 'the new target, 2,345 kcal, is not shown after saving');
     },
@@ -136,7 +139,8 @@ export const COACH_FLOWS = [
     name: 'Add a lead, see it listed, still there after a reload',
     async run(pg, { act, tap, reload, expect }) {
       await act(pg, 'coLeads');
-      await tap(pg, '#leadsBody [data-act="leadEdit"]');
+      /* leads are cards on the Business page's Enquiries board */
+      await tap(pg, '#app [data-act="leadEdit"]:not([data-id])');
       await pg.fill('#ldN', 'Qa Lead');
       await pg.fill('#ldC', '087 000 0000');
       await tap(pg, '[data-act="leadSave"]');
