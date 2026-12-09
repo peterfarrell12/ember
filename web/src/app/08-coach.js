@@ -423,6 +423,7 @@ function clientList() {
       id: 'u:' + uid,
       kind: 'live',
       uid,
+      ...(uid === Store.uid ? { self: true } : {}), // the coach as their own client (cgOwn in 08l-coaching.js)
       name: d.name || 'Client ' + uid.slice(-4),
       goal: d.goal || '',
       st: d.st || {},
@@ -458,9 +459,11 @@ function clientList() {
 }
 const getClient = id => clientList().find(c => c.id === id);
 const adher = st => (st.plan7 ? Math.min(100, r0((st.sess7 / st.plan7) * 100)) : null);
+/* the coach as their own client is marked You wherever a client is named */
+const youPill = c => (c && c.self ? '<span class="pill gold" data-you>You</span>' : '');
 const kindPill = c =>
-  c.kind === 'me'
-    ? '<span class="pill gold">You</span>'
+  c.kind === 'me' || c.self
+    ? '<span class="pill gold" data-you>You</span>'
     : c.kind === 'sample'
       ? '<span class="pill">Sample</span>'
       : c.kind === 'live'

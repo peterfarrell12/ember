@@ -98,21 +98,31 @@ async function cgMsgs() {
         ...(m.ref ? { ref: m.ref } : {}),
         ...(m.media ? { md: m.media } : {}), // a video, a voice note or a photo (08vx-media.js)
       };
+      // a coach who is their own client: the one conversation is in both views, and the message says which side
+      // wrote it, since the sender is the same account either way
+      const own = cgOwn(CG.coach) && m.link_id === CG.coach.id && m.mine,
+        ownF = m.side === 'client' ? 'u' : 'c';
       if (CG.coach && m.link_id === CG.coach.id) {
         const th = myThread();
-        if (th.some(x => x.id === msg.id)) continue;
-        // a message from the owner of the coach's team (team.js) is neither of the two: it is named as theirs
-        const tm = !m.mine && msgBy(m, CG.coach) === 'team';
-        P.thread = th.concat([{ ...msg, f: m.mine ? 'u' : 'c', ...(tm ? { tm: 1 } : {}) }]).slice(-CHAT_MAX);
-        mine = true;
-        if (!m.mine && !first)
-          fresh.push({
-            link: m.link_id,
-            t: m.body || mdWord(m.media),
-            who: tm ? tmMsgWho({ tm: 1 }) : CG.coach.coach_name,
-            cid: '',
-          });
-      } else {
+        if (th.some(x => x.id === msg.id)) {
+          if (!own) continue;
+        } else {
+          // a message from the owner of the coach's team (team.js) is neither of the two: it is named as theirs
+          const tm = !m.mine && msgBy(m, CG.coach) === 'team';
+          P.thread = th
+            .concat([{ ...msg, f: own ? ownF : m.mine ? 'u' : 'c', ...(tm ? { tm: 1 } : {}) }])
+            .slice(-CHAT_MAX);
+          mine = true;
+          if (!m.mine && !first)
+            fresh.push({
+              link: m.link_id,
+              t: m.body || mdWord(m.media),
+              who: tm ? tmMsgWho({ tm: 1 }) : CG.coach.coach_name,
+              cid: '',
+            });
+        }
+      }
+      if (!(CG.coach && m.link_id === CG.coach.id) || own) {
         const l = CG.clients.find(x => x.id === m.link_id);
         if (!l || !l.client_id) continue;
         const r = recOf('u:' + l.client_id),
@@ -120,7 +130,9 @@ async function cgMsgs() {
         if (th.some(x => x.id === msg.id)) continue;
         // what the owner of this coach's team wrote to their client sits with the coach's side, under the owner's name
         const tm = !m.mine && msgBy(m, l) === 'team';
-        r.thread = th.concat([{ ...msg, f: m.mine || tm ? 'c' : 'u', ...(tm ? { tm: 1 } : {}) }]).slice(-CHAT_MAX);
+        r.thread = th
+          .concat([{ ...msg, f: own ? ownF : m.mine || tm ? 'c' : 'u', ...(tm ? { tm: 1 } : {}) }])
+          .slice(-CHAT_MAX);
         theirs = true;
         if (!m.mine && !tm && !first)
           fresh.push({
@@ -139,9 +151,9 @@ async function cgMsgs() {
   } catch (e) {}
 }
 /* send on the link; returns false (with a message) if it did not go */
-async function cgSendMsg(linkId, text, ref, media) {
+async function cgSendMsg(linkId, text, ref, media, side) {
   try {
-    await (await cgApi()).send(linkId, text, ref || null, media || null);
+    await (await cgApi()).send(linkId, text, ref || null, media || null, side || '');
     await cgMsgs();
     return true;
   } catch (e) {
