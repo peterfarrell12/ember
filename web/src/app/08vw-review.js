@@ -263,6 +263,7 @@ function rvwQuick(c, D) {
   <p class="tiny muted">${c.kind === 'live' ? `Saved as you change them. ${first}'s app updates straight away, unless they have chosen to be asked first.` : c.kind === 'sample' ? `Saved as you change them. ${first} is a sample client, so nothing is sent.` : 'Saved as you change them, with your record of ' + first + '.'} General guidance, not medical advice.</p></section>`;
 }
 const QC_WORD = { k: 'Calories', p: 'Protein', st: 'Steps' };
+let QC_Q = Promise.resolve();
 async function qcSave(key, raw, el) {
   const c = getClient(CC);
   if (!c || c.kind === 'me') return;
@@ -322,7 +323,13 @@ async function qcSave(key, raw, el) {
 }
 document.addEventListener('change', e => {
   const el = /** @type {HTMLInputElement} */ (e.target);
-  if (el && el.dataset && el.dataset.qc && el.closest('#rvwQuick')) qcSave(el.dataset.qc, el.value, el);
+  // one after another: a coach who tabs from calories to protein before the first has been saved would
+  // otherwise send the second with the old calories and lose the first
+  if (el && el.dataset && el.dataset.qc && el.closest('#rvwQuick')) {
+    const key = el.dataset.qc,
+      val = el.value;
+    QC_Q = QC_Q.then(() => qcSave(key, val, el)).catch(() => {});
+  }
 });
 document.addEventListener('keydown', e => {
   const el = /** @type {HTMLInputElement} */ (e.target);

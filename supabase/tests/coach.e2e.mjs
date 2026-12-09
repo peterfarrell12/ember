@@ -105,15 +105,10 @@ const closeSheets = async (pg) => {
 /** A check-in in review is a page by area: walk every area on its rail and end on the reply, giving all it read. */
 const ckrRead = async (pg) => {
   await pg.waitForSelector("#ckrBody", { timeout: 15000 });
-  const out = [await text(pg, ".ckr-h")];
-  const n = await pg.locator(".ckr-rail button").count();
-  for (let i = 0; i < n; i++) {
-    await pg.click(`.ckr-rail button >> nth=${i}`);
-    await pg.waitForSelector(`.ckr-rail li:nth-child(${i + 1}) button[aria-current="step"]`);
-    out.push(await text(pg, "#ckrBody"));
-  }
   await pg.waitForSelector("#ckReply");
-  return out.join(" | ");
+  // one screen: the check-in in its panel, and the week beside it on the client's own page
+  // the panel names the check-in by its kind and day; whose it is, is the page it is on
+  return [await pg.innerText("#ccSw"), await text(pg, "#ckrBody"), await text(pg, "#ccBody")].join(" | ");
 };
 /** A new person, signed in through an emailed link and through setup, on their own phone-sized browser. */
 async function person(tag, email = `coach-${tag}-${Date.now()}@example.test`) {
@@ -239,6 +234,13 @@ const openClient = async (pg) => {
   await pg.waitForSelector("#ccBody");
 };
 
+/** A section that sits inside one of the seven tabs: its tab first, then its own button. */
+const SEC_IN = { ck: "over", sum: "prog", well: "prog", habits: "prog", files: "notes", bill: "notes" };
+const sec = async (pg, t) => {
+  await pg.click(`[data-act="ccTab"][data-t="${SEC_IN[t]}"]`);
+  await pg.click(`[data-act="ccSub"][data-t="${t}"]`);
+};
+
 try {
   const a = await person("ann"); // the coach
   // the automations server function is not served here: the test answers the coach's app with the same
@@ -352,8 +354,12 @@ try {
         seen,
         /Shares food and training\. Not shared: weight and recovery\./,
       );
-      assert.match(seen, /Nutrition \| [\s\S]*kcal a day[\s\S]*1 of 7 days logged/);
       assert.doesNotMatch(seen, /86 kg|@|example\.test/);
+      await sec(a, "sum");
+      const stand = await text(a, "#ccBody");
+      assert.match(stand, /Nutrition \| [\s\S]*kcal a day[\s\S]*1 of 7 days logged/);
+      assert.doesNotMatch(stand, /86 kg|@|example\.test/);
+      await a.click('[data-act="ccTab"][data-t="over"]');
     },
   );
   await step(
@@ -480,7 +486,7 @@ try {
     "a check-in from the coach's own form: they build it, set it, the client's figures fill in, and the reply comes back",
     async () => {
       await openClient(a);
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(a, "ck");
       await a.click('[data-act="cgCkForm"][data-kind="ck"]');
       // the coach builds their own form: Ember's starter, cut down and reworded
       await a.click('.sheet >> nth=-1 >> [data-act="cfNew"][data-kind="checkin"]');
@@ -540,8 +546,9 @@ try {
       const form = await text(b, ".sheet >> nth=-1");
       assert.match(
         form,
-        /Ann's Friday check-in for Coach Ann[\s\S]*Food logged \| 1 of 7 days[\s\S]*How was your week\?[\s\S]*What got in the way\?[\s\S]*Waist/,
+        /Ann's Friday check-in[\s\S]*Your week[\s\S]*Photos[\s\S]*Measurements[\s\S]*Pulled in for you[\s\S]*kcal a day[\s\S]*How was your week\?[\s\S]*What got in the way\?/i,
       );
+      assert.match(form, /Coach Ann is sent the figures only from what you share with them/);
       assert.doesNotMatch(
         form,
         /Weight \||Recovery today/,
@@ -555,8 +562,13 @@ try {
       );
       await b.click('#ckA0 [data-v="8"]');
       await b.fill("#ckA1", "Good, three sessions done");
-      await b.fill("#ckA2", "84.5");
       await shot(b, "client-checkin");
+      // three steps: the week, photos (none this week), then the measurement the coach asks for
+      await b.click("#ckGo");
+      await b.click("#ckGo");
+      await b.waitForSelector("#ckA2", { state: "visible" });
+      assert.match(await text(b, "#ck3"), /They stay with you: you do not share weight with Coach Ann/);
+      await b.fill("#ckA2", "84.5");
       await b.click("#ckGo");
       await until(
         "the check-in on the server",
@@ -588,12 +600,14 @@ try {
       await shot(a, "coach-checkin-read", true);
       // a page by area: what they shared that week beside what they said, then the reply
       const got = await ckrRead(a);
-      assert.match(got, /Bee: Ann's Friday check-in/);
+      assert.match(got, /^\s*Bee\b[\s\S]{0,60}Check-in, \d+ \w+/);
       assert.match(got, /How was your week\? \| 8/);
       assert.match(got, /Good, three sessions done/);
       assert.match(got, /Waist \| 84\.5 cm/);
-      assert.match(got, /Not shared\./, "weight is not shared, and the Body area says so");
-      assert.match(got, /Days logged(?: \| | )1 of 7/);
+      assert.match(got, /Bee does not share weight with you\./, "weight is not shared, and the page says so");
+      // the week beside it is the seven days before the check-in came in, and says what is not shared
+      assert.match(got, /Week at a glance[\s\S]*Steps \| Not shared \| Sleep \| Not shared/);
+      assert.match(got, /Food logged on 1 of the last 7 days\./);
       assert.match(got, /Your reply/);
       await a.fill("#ckReply", "Strong week. Same again.");
       await a.fill("#ckRec", "not a link");
@@ -607,15 +621,20 @@ try {
       });
       await closeSheets(a);
       await b.reload();
-      await b.waitForSelector('[data-act="cgCkRead"]', { timeout: 20000 });
+      // the reply is a card on Today that opens the Feedback page
+      await b.waitForSelector("#fbReady", { timeout: 20000 });
+      assert.match(await text(b, "#fbReady"), /From your coach, Coach Ann \| Feedback on your check-in \| Ready \| Strong week\. Same again\./);
+      await b.click('#fbReady [data-act="ckFb"]');
+      await b.waitForSelector("#fbPage");
       assert.match(
-        await text(b, "#main"),
-        /A reply to your check-in \| Strong week\. Same again\. \| Your coach's recording \| Opens on example\.com, outside Ember\./,
+        await text(b, "#fbPage"),
+        /Strong week\. Same again\.[\s\S]*Your coach's recording \| Opens on example\.com, outside Ember\./,
       );
       assert.equal(
-        await b.getAttribute('#main a:has-text("Your coach\'s recording")', "href"),
+        await b.getAttribute('#fbPage a:has-text("Your coach\'s recording")', "href"),
         "https://example.com/rec/1",
       );
+      await closeSheets(b);
       assert.equal(await b.innerText("#brandTag"), "Coach Ann");
       assert.equal(
         (await admin.from("coach_status").select("data")).data[0].data.view
@@ -642,7 +661,7 @@ try {
       await shot(a, "coach-phases-edit", true);
       await a.click('[data-act="rmSave"]');
       await set("phases", (p) => p.list.length === 3 && p.list[0].k === 2200);
-      await a.click('[data-act="ccTab"][data-t="habits"]');
+      await sec(a, "habits");
       await a.click('#cvHab [data-act="coHabits"]');
       // one at a time in the habit form: the four mindful eating starters, every day and ongoing
       for (const n of [
@@ -662,7 +681,7 @@ try {
       await a.click('[data-act="coListSave"]');
       await set("supps", (x) => x.list[0].amt === "5 g");
       // something for this client alone, beside the vault every client gets
-      await a.click('[data-act="ccTab"][data-t="files"]');
+      await sec(a, "files");
       await a.click('[data-act="coList"][data-k="extras"]');
       assert.match(await text(a, ".sheet >> nth=-1"), /Their own vault for Bee[\s\S]*for this client only/);
       await a.fill("#clT", "Your trip plan | example.com/bee-trip | Read before you fly");
@@ -1083,10 +1102,10 @@ try {
       // a client of a few minutes is not judged
       await openClient(a);
       await a.waitForSelector("#ccBody table.mini", { timeout: 15000 });
-      assert.match(
-        await text(a, "#ccBody"),
-        /Engagement \| Not enough yet \| Nothing to judge yet[\s\S]*Week against week[\s\S]*9,000\t1 of 4/,
-      );
+      assert.match(await text(a, "#ccBody"), /Week against week[\s\S]*9,000\t1 of 4/);
+      // how engaged they are sits with where they stand, under Progress
+      await sec(a, "sum");
+      assert.match(await text(a, "#ccBody"), /Engagement \| Not enough yet \| Nothing to judge yet/);
       await closeSheets(a);
       // as if they had joined eight days ago: now there is a score, and the list flags it
       await admin
@@ -1095,10 +1114,12 @@ try {
         .eq("client_id", people[1]);
       await openClient(a);
       await a.waitForSelector("#ccBody table.mini", { timeout: 15000 });
+      assert.match(await text(a, "#ccBody"), /Week against week[\s\S]*9,000/);
+      await sec(a, "sum");
       const over = await text(a, "#ccBody");
       assert.match(
         over,
-        /Engagement \| (Slipping|Behind) \| \d+ \| out of 100[\s\S]*Check-ins, last \d weeks? \| 1 of \d \| Food logged, last 7 days \| 1 of 7[\s\S]*Week against week[\s\S]*9,000/,
+        /Engagement \| (Slipping|Behind) \| \d+ \| out of 100[\s\S]*Check-ins, last \d weeks? \| 1 of \d \| Food logged, last 7 days \| 1 of 7/,
       );
       assert.match(
         await text(a, '#main .crow[data-act="coClient"][data-id^="u:"]'),
@@ -1449,8 +1470,9 @@ try {
         /Weight has held for three weeks \| Estimate \| Weekly averages went from 86\.1 kg to 86\.05 kg while they logged about 2,210 kcal a day/i,
       );
       assert.match(over, /it is your call/);
-      assert.match(over, /Engagement \| Not enough yet/);
       await shot(a, "coach-stall", true);
+      await sec(a, "sum");
+      assert.match(await text(a, "#ccBody"), /Engagement \| Not enough yet/);
       // weight, the week's average and their measurements sit under Progress
       await a.click('[data-act="ccTab"][data-t="prog"]');
       assert.match(await text(a, "#ccBody"), /Physique[\s\S]*86 kg[\s\S]*Hips\tWaist[\s\S]*98\.5\t84/);
@@ -1648,7 +1670,7 @@ try {
         });
       await closeSheets(a);
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(a, "ck");
       // the consultation form: Ember's starter, as the coach has not built their own
       await a.click('[data-act="cgCkForm"][data-kind="consult"]');
       assert.match(await a.locator("#ckPick option:checked").innerText(), /Ember's starter: Consultation/);
@@ -1727,7 +1749,7 @@ try {
       assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       const cons = await ckrRead(a);
-      assert.match(cons, /Dee: Consultation/);
+      assert.match(cons, /^\s*Dee\b[\s\S]{0,160}Consultation · in today/);
       assert.match(cons, /What do you want to achieve, and by when\? \| Lose 5 kg by the summer/);
       assert.match(cons, /Where will you train\? \| A gym, Outdoors/);
       assert.match(cons, /No answer/);
@@ -1803,7 +1825,7 @@ try {
       await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody .ctabs");
-      assert.match(await text(a, "#ccBody .ctabs"), /Overview \| Nutrition \| Training \| Wellness \| Calendar \| Check-ins \| Progress \| Habits \| Files \| Notes/);
+      assert.match(await text(a, "#ccBody .ctabs"), /Check-in \| Calendar \| Roadmap \| Training \| Nutrition \| Progress \| Notes/);
       assert.match(await text(a, "#ccBody"), /Shares food, training and weight\. Not shared: recovery\.[\s\S]*Ask to see more/);
       // the diary, with the badge that says where each figure came from
       await a.click('[data-act="ccTab"][data-t="food"]');
@@ -1825,12 +1847,13 @@ try {
       await a.click('.sheet >> nth=-1 >> .sheet-f [data-act="close"]');
       assert.match(await text(a, "#ccBody"), /January intake/);
       // a goal with a target weight, measured from the weigh-ins they share
-      await a.click('[data-act="ccTab"][data-t="over"]');
+      await a.click('[data-act="ccTab"][data-t="road"]');
       await a.click('[data-act="cvGoal"]');
       await a.fill("#cvgT", "Reach 82 kg");
       await a.fill("#cvgK", "82");
       await a.click('[data-act="cvGoalSave"]');
       assert.match(await text(a, "#cvGoals"), /Reach 82 kg/);
+      await a.click('[data-act="ccTab"][data-t="over"]');
       assert.match(await text(a, "#cvTimeline"), /Timeline[\s\S]*Logged \d+ things?, [\d,]+ kcal/);
       await shot(a, "coach-client-overview", true);
       // the month, and the record of what the coach changed
@@ -2018,7 +2041,7 @@ try {
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody");
       // a daily pulse: the coach asks, the client taps three times, the coach sees a line
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(a, "ck");
       await a.click('#cgPulse [data-act="coPulse"]');
       await until("the pulse asked for on the server", async () => {
         const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
@@ -2046,19 +2069,19 @@ try {
       await a.reload();
       await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(a, "ck");
       assert.match(await text(a, "#cgPulse"), /Daily pulse \| Stop asking \| Mood \| 4\.0 \| Energy \| 3\.0 \| Hunger \| 2\.0/);
       await shot(a, "coach-pulse", true);
       await closeSheets(a);
     },
   );
   await step(
-    "a form with a question that hangs on another and a photo question; the reply carries new targets as an offer",
+    "a form with a question that hangs on another and a photo question; a quick change with the reply is in place for the client straight away",
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(a, "ck");
       await a.click('[data-act="cgCkForm"][data-kind="ck"]');
       await a.click('.sheet >> nth=-1 >> [data-act="cfNew"][data-kind="checkin"]');
       await a.fill("#feTitle", "Dee's check-in");
@@ -2096,6 +2119,9 @@ try {
       await d.click('#ckA0 [data-v="No"]');
       assert.equal(await d.locator("#ckA1").isVisible(), false);
       const before = (await admin.from("coach_photos").select("path")).data.length;
+      // the photo question is asked on the second step, Photos
+      await d.click("#ckGo");
+      await d.waitForSelector("#ckA2", { state: "visible" });
       const [chooser] = await Promise.all([d.waitForEvent("filechooser"), d.click('#ckA2 [data-act="fmPhoto"][data-pose="side"]')]);
       await chooser.setFiles(fileURLToPath(new URL("../../prototype/test/p1.jpg", import.meta.url)));
       await d.waitForSelector("#phGoBtn");
@@ -2106,6 +2132,8 @@ try {
       await d.waitForFunction(() => !document.querySelector("#phGoBtn"));
       await until("the photo shared by name", async () => (await admin.from("coach_photos").select("path")).data.length === before + 1);
       assert.match(await text(d, "#ckA2"), /Front \| Side shared \| Back/);
+      await d.click("#ckGo");
+      await d.waitForFunction(() => /^Send to /.test(document.querySelector("#ckGo").innerText));
       await d.click("#ckGo");
       await until("the check-in on the server, without the question that was not asked", async () => {
         const { data } = await admin.from("coach_checkins").select("answers, title").eq("title", "Dee's check-in");
@@ -2124,34 +2152,50 @@ try {
       await a.waitForSelector('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       await a.click('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckrBody", { timeout: 15000 });
-      // the photo they shared that week is in the Body area, beside the answers about it (it can arrive a moment later)
-      await a.click('.ckr-rail button:has-text("Body")');
+      // the photo they shared that week is in the panel, with the answers (it can arrive a moment later)
       await a.waitForSelector("#ckrBody .pht img", { timeout: 15000 }).catch(async (e) => {
         throw new Error(e.message.split("\n")[0] + " | the review read: " + (await text(a, ".sheet >> nth=-1")).slice(0, 1500));
       });
       const rv = await ckrRead(a);
-      assert.match(rv, /Dee: Dee's check-in/);
+      assert.match(rv, /^\s*Dee\b[\s\S]{0,160}Check-in, \d+ \w+/);
       assert.match(rv, /Any pain this week\? \| No/);
       assert.match(rv, /This week's photos \| Side/);
       assert.match(rv, /Your reply/);
       assert.doesNotMatch(rv, /Where, and how bad/);
       await shot(a, "coach-review", true);
       await a.fill("#ckReply", "Good week. Calories come down a touch.");
-      await a.click("#rvTgOn");
-      await a.fill("#rvK", "2050");
-      await a.fill("#rvP", "150");
-      await a.click("#ckSend");
-      await until("the targets offered and the reply sent", async () => {
+      // quick changes beside the check-in: saved as each field is left, and in place for the client straight away
+      await a.fill('[data-qc="k"]', "2050");
+      await a.press('[data-qc="k"]', "Tab");
+      await a.fill('[data-qc="p"]', "150");
+      await a.press('[data-qc="p"]', "Tab");
+      const tNow = async () => {
         const { data } = await admin.from("coach_links").select("coach_assign(data)").eq("client_id", people[3]);
-        const t = ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data.t;
-        const ck = (await admin.from("coach_checkins").select("feedback").eq("title", "Dee's check-in")).data[0];
-        return !!(t && t.k === 2050 && t.p === 150 && ck.feedback === "Good week. Calories come down a touch.");
+        return ([].concat(data[0].coach_assign || [])[0] || { data: {} }).data.t;
+      };
+      await until("the quick change on the server, marked to apply now", async () => {
+        const t = await tNow();
+        return !!(t && t.k === 2050 && t.p === 150 && t.now === 1);
       });
+      await a.waitForSelector("#ckrChg p");
+      await a.click("#ckSend");
+      let fb = "";
+      await until("the reply sent, with the changes as its last lines", async () => {
+        fb = (await admin.from("coach_checkins").select("feedback").eq("title", "Dee's check-in")).data[0].feedback || "";
+        return !!fb;
+      });
+      assert.match(fb, /^Good week\. Calories come down a touch\.\n\nChanges for this week:\nCalories (up to|down to|set to) 2,050\. Protein (up to|down to|set to) 150 g\.$/);
       await d.reload();
-      await d.waitForSelector('[data-act="cgOfferYes"][data-k="t"]', { timeout: 25000 });
-      await d.waitForSelector('[data-act="cgCkRead"]', { timeout: 25000 });
-      assert.match(await text(d, "#main"), /New targets \| 2,050 kcal a day, 150 g protein[\s\S]*A reply to your check-in \| Good week\. Calories come down a touch\./);
-      await d.click('[data-act="cgOfferNo"][data-k="t"]');
+      await d.waitForSelector("#planUpd", { timeout: 25000 });
+      assert.match(await text(d, "#planUpd"), /Your plan has been updated \| Calories (up to|down to|set to) 2,050\. Protein (up to|down to|set to) 150 g\./);
+      assert.equal(await d.locator('[data-act="cgOfferYes"][data-k="t"]').count(), 0, "nothing to accept");
+      await until("the change in the client's own targets", async () => {
+        const t = ((await docs(people[3], "profile"))[0] || { data: {} }).data.t || {};
+        return t.k === 2050 && t.p === 150;
+      });
+      await d.waitForSelector("#fbReady", { timeout: 25000 });
+      assert.match(await text(d, "#fbReady"), /Feedback on your check-in \| Ready \| Good week\. Calories come down a touch\. \| One change for this week\./);
+      await d.click('#planUpd [data-act="planUpdOk"]');
       await closeSheets(a);
     },
   );
@@ -2213,7 +2257,7 @@ try {
       assert.match(await text(a, "#cmTot2"), /\d+ kcal and \d+ g protein in 1 meal, against 2,100 kcal and 150 g/);
       await a.keyboard.press("Escape");
       // a habit that ticks itself
-      await a.click('[data-act="ccTab"][data-t="habits"]');
+      await sec(a, "habits");
       await a.click('#cvHab [data-act="coHabits"]');
       while (await a.locator('[data-act="hbDel"]').count()) await a.click('[data-act="hbDel"] >> nth=0');
       await a.click('[data-act="hbNew"][data-n="Hit your protein target"]');
@@ -2289,7 +2333,7 @@ try {
       await a.reload();
       await a.waitForSelector('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
-      await a.click('[data-act="ccTab"][data-t="files"]');
+      await sec(a, "files");
       assert.match(await text(a, "#cvCourses"), /Courses[\s\S]*Basics \| 1 of 2 lessons/);
       assert.match(await text(a, "#cvCourses"), /Sleep \| 1 of 2 lessons/, "a course's pace is not part of its name");
       // pausing the programme
@@ -2409,7 +2453,7 @@ try {
       assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
       // an agreement in the coach's own words
       await a.click('.crow[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(a, "ck");
       await a.click('#cgAgree [data-act="coAgree"]');
       assert.match(await a.inputValue("#agT"), /What we are agreeing to[\s\S]*not medical advice/);
       await a.fill("#agT", "I coach you towards the goals we set. You tell me about any injury or illness. Either of us can end this at any time.");
@@ -2457,12 +2501,12 @@ try {
       if (await a.locator('#coQueue .dh-x:has-text("Health screening")').count()) await a.click('#coQueue .dh-x:has-text("Health screening")');
       else await a.click('#coQueue .dh-row:has-text("Health screening") button.btn[data-act="cgInboxOpen"]');
       const scr = await ckrRead(a);
-      assert.match(scr, /Dee: Health screening/);
+      assert.match(scr, /^\s*Dee\b[\s\S]{0,260}Health screening · in today/);
       assert.match(scr, /bone, joint or muscle problem[^|]*\| Yes/);
       assert.match(scr, /Answered yes to 1 question\. Talk it through before training starts[\s\S]*not a medical assessment/);
       await shot(a, "coach-screening", true);
-      await a.keyboard.press("Escape");
-      await a.click('[data-act="ccTab"][data-t="ck"]');
+      // the check-in is on the client's own page: its other check-ins are a section of the same tab
+      await sec(a, "ck");
       await a.waitForFunction(() => /Signed by Dee Murphy today/.test(document.querySelector("#cgAgree").innerText));
       // a pack of ten sessions, one done
       await a.click('[data-act="ccTab"][data-t="train"]');
