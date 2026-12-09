@@ -482,6 +482,8 @@ function coBox() {
       // the coach's first words to a new client lead the box until they are answered or put aside
       fromCoachCard(),
       planUpdRow(),
+      // a Like from the coach, said once; without the five tabs it is a line of the coach's card (head)
+      navNew() && typeof likeRows === 'function' ? likeRows() : '',
       head || (!navNew() && S.date === today() && myUnread() ? msgStrip() : ''),
       cgOfferCard(),
       cgAskCards(),

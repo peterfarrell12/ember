@@ -207,9 +207,10 @@ for (const [w, theme] of [
 ]) {
   const ph = await coachPage(br, s.url, { width: w, height: 760, theme, init: stand });
   await step(
-    `on a phone at ${w} Team is a Home shortcut, the list is rows, and nothing runs off the screen`,
+    `on a phone at ${w} Team is a tile under More, the list is rows, and nothing runs off the screen`,
     async () => {
-      await act(ph, 'tab', { tab: 'clients' });
+      // on a phone Team is a tile under More, beside Business
+      await act(ph, 'tab', { tab: 'more' });
       assert.equal(await ph.locator('#dhShort [data-tab="team"]').count(), 1);
       await makeTeam(ph);
       assert.equal(await ph.locator('#tmRows .crow').count(), 3);

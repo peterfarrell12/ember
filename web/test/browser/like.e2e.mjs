@@ -55,12 +55,12 @@ const person = async (width, colorScheme = 'light') => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="progress"], .tabs [data-tab="hub"], .sb-i');
   return pg;
 };
 const coach = async (width, colorScheme = 'light') => {
   const pg = await person(width, colorScheme);
-  await pg.click('#chipYou');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"] >> nth=0'); // on a phone More is a tab and the chip is hidden
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -104,8 +104,9 @@ for (const [w, scheme] of [
   await step(`${w}: the Like stays after a reload, and a second tap takes it back`, async () => {
     await pg.reload();
     await pg.waitForTimeout(1500);
-    // a reload on a computer comes back to the screen it was on; the dashboard is a click away
-    if (!(await pg.locator('#cdAct').count())) await pg.locator('.sb-i:has-text("Dashboard")').first().click();
+    // a reload on a computer comes back to the screen it was on; Coach Command is a click away
+    if (!(await pg.locator('#cdAct').count()))
+      await pg.locator('.sb-i[data-tab="home"], nav.tabs [data-tab="home"]').first().click();
     await pg.waitForSelector('#cdAct');
     await pg.waitForTimeout(800);
     const b = pg.locator('#cdAct .lk-btn.on').first();

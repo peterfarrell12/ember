@@ -151,6 +151,17 @@ function likeLines(line) {
     );
   }
 }
+/** the same rows as lines of their own, for the coach's box on Overview in the five-tab frame, where the coach's
+   card (coachTodayCard) moved to Hub and the box holds only what needs an answer */
+function likeRows() {
+  const out = [];
+  likeLines((text, act, go) =>
+    out.push(
+      `<div class="cy-w lk-row"><i class="ov-dot gold"></i><span class="grow small">${text}</span><button class="btn sm ghost" ${act}>${go}</button></div>`,
+    ),
+  );
+  return out.join('');
+}
 A.likeSeen = ({ k, sid }) => {
   P.lkSeen = [k, ...(P.lkSeen || []).filter(x => x !== k)].slice(0, 80);
   saveProfile();

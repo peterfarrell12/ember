@@ -43,7 +43,9 @@ const viaMore = async (pg, sel) => {
 const invite = async (pg) => {
   if (await pg.locator('[data-act="cgInvite"]').first().isVisible().catch(() => false)) return pg.click('[data-act="cgInvite"]');
   await pg.click('nav.tabs [data-act="coAdd"]');
-  await pg.click('[data-act="coAddVia"][data-to="cgInvite"]');
+  // Add a client opens the invitation straight away (one screen); an older sheet asked which way first
+  await pg.waitForSelector('#ciFirst, [data-act="coAddVia"][data-to="cgInvite"]');
+  if (!(await pg.locator('#ciFirst').count())) await pg.click('[data-act="coAddVia"][data-to="cgInvite"]');
 };
 const web = fileURLToPath(new URL("../../web", import.meta.url));
 const env = Object.fromEntries(

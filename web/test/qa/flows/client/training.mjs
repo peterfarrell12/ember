@@ -259,7 +259,7 @@ export default [
       // the client: one row in the coach's box, which opens the session
       await ctx.home(b);
       await b.waitForSelector('[data-act="likeSeen"]', { timeout: 30000 });
-      ctx.likeRow = await ctx.text(b, '#coachToday');
+      ctx.likeRow = await ctx.text(b, (await b.locator('#coachToday').count()) ? '#coachToday' : '#coBox');
       assert.match(ctx.likeRow, /liked your (session|record)/);
       await b.locator('[data-act="likeSeen"]').scrollIntoViewIfNeeded();
       await ctx.snap(b, 'tr.like-today', { all: true, name: 'Client: the coach liked a session, on Today' });
