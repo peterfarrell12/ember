@@ -521,7 +521,7 @@ export const TOURS = {
     },
     {
       id: 'co-first',
-      v: 1,
+      v: 2,
       t: 'Your first real client',
       s: 'Inviting someone, or bringing your clients over from another app.',
       mins: 1,
@@ -535,16 +535,22 @@ export const TOURS = {
           s: 'Press Add a client. Nothing is sent from here.',
         },
         {
-          at: 'add.pick',
+          at: 'add.form',
           go: 'co.add',
-          t: 'Three ways in',
-          s: 'Invite them to Ember, bring several over from a spreadsheet or another coaching app, or keep a record by hand for someone who will not use the app.',
+          t: 'One screen, on the call',
+          s: 'Their name and email, the day their check-in is due, and a programme, a package and start photos if you know them. They get a link that names you and choose what you can see.',
+        },
+        {
+          at: 'add.next',
+          go: 'co.add',
+          t: 'What happens next',
+          s: 'Read from what every new client gets and from your automations, so it is what will really happen once they accept. Change either from the two links under it.',
         },
         {
           at: 'add.pick',
           go: 'co.add',
-          t: 'What an invitation does',
-          s: 'They get a link that names you, sign up and choose what you can see. Your welcome and forms reach them the moment they accept.',
+          t: 'The other two ways',
+          s: 'Bring several over from a spreadsheet or another coaching app, or keep a record by hand for someone who will not use the app.',
         },
         {
           at: 'setup.card',

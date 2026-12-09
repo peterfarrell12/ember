@@ -15,8 +15,8 @@
 // rule never changes a client's diary: what it sets reaches them as something to see or an offer, exactly as
 // if the coach had sent it by hand.
 
-/** @typedef {'joined'|'quiet'|'due'|'late'|'answered'|'streak'|'progend'|'phaseend'|'nophoto'|'noweigh'|'logdrop'} Kind */
-/** @typedef {'msg'|'remind'|'photos'|'form'|'habit'|'item'|'draft'} Act */
+/** @typedef {'joined'|'quiet'|'due'|'late'|'answered'|'streak'|'progend'|'phaseend'|'nophoto'|'noweigh'|'logdrop'|'birthday'|'firstmeal'|'pb'} Kind */
+/** @typedef {'msg'|'remind'|'photos'|'form'|'habit'|'item'|'draft'|'coach'} Act */
 
 const two = (n) => String(n).padStart(2, "0");
 const utc = (key) =>
@@ -156,6 +156,25 @@ export const KINDS = {
     nIs: "Fewest days of the 7",
     area: "food",
   },
+  // Cillian's feedback, 8 December 2026 (C13): the moments Trainerize marks, each from what the coach already sees
+  birthday: {
+    name: "Their birthday",
+    when: () =>
+      "On their birthday, from the date of birth in their consultation",
+    n: 0,
+  },
+  firstmeal: {
+    name: "First meal logged",
+    when: () => "The first time they log food, in their first fortnight",
+    n: 0,
+    area: "food",
+  },
+  pb: {
+    name: "A personal best",
+    when: () => "They set a personal best in a session",
+    n: 0,
+    area: "training",
+  },
 };
 
 /**
@@ -200,6 +219,12 @@ export const ACTS = {
     own: false,
     alwaysAsk: true,
   },
+  coach: {
+    name: "Remind me",
+    does: "Puts your note in your own To do. Nothing goes to them.",
+    own: true,
+    alwaysAsk: true,
+  },
 };
 
 /** The words a rule starts with, for each occasion; the coach changes them before saving. */
@@ -224,7 +249,15 @@ export const START_TEXT = {
     "Hi {name}, could you jump on the scales in the morning? A weigh-in or two a week keeps the trend honest.",
   logdrop:
     "Hi {name}, logging has dipped a bit this week. Even a rough log of each meal helps us see what is working.",
+  birthday:
+    "Happy birthday, {name}. Enjoy the day, and enjoy the cake. We will pick it back up tomorrow.",
+  firstmeal:
+    "First meal logged, {name}. That is the habit that makes the rest work. Keep it going today.",
+  pb: "A personal best, {name}. That is the work paying off. Well done.",
 };
+
+/** The words a "Remind me" rule starts with: a note to the coach, never sent to the client. */
+export const COACH_TEXT = "Check in with {name} about how it is going.";
 
 /**
  * Ready-made sets (step 4 of the plan). Every message is a starter for the coach to rewrite; the coach
@@ -270,6 +303,29 @@ export const SETS = {
       { kind: "phaseend", act: "msg" },
     ],
   },
+  moments: {
+    name: "Milestones",
+    about:
+      "A word on their birthday, after their first meal logged and at a personal best; a reminder to you to book a review call on day 28; and a review ask in week 8.",
+    rules: [
+      { kind: "birthday", act: "msg" },
+      { kind: "firstmeal", act: "msg" },
+      { kind: "pb", act: "msg" },
+      {
+        kind: "joined",
+        n: 28,
+        act: "coach",
+        text: "Book {name}'s 28-day review call.",
+      },
+      {
+        kind: "joined",
+        n: 56,
+        act: "msg",
+        ask: true,
+        text: "Eight weeks in, {name}. If you have been enjoying the coaching, a short Google review would mean a lot to me. Reply here and I will send you the link.",
+      },
+    ],
+  },
 };
 
 /** The client's first name where the rule says {name}. */
@@ -296,7 +352,8 @@ function phaseDates(ph, fallbackStart) {
  * What the server knows about one client, all of it something their coach may already see: st is the summary
  * the client's app shares (coach_status.data.st); wts their weigh-ins, only when they share weight; assign what
  * the coach set (coach_assign.data); cks the forms they sent; lastPhoto the day of the last photo they shared;
- * today the calendar day where they are.
+ * dob the date of birth they gave in their consultation (a question linked to it), else empty; today the
+ * calendar day where they are.
  * @typedef {{
  *   link: { id: string, accepted_at?: string | null, status?: string, share?: any },
  *   st?: any,
@@ -304,6 +361,7 @@ function phaseDates(ph, fallbackStart) {
  *   assign?: any,
  *   cks?: { id: string, kind: string, week: string, created_at: string, feedback_at?: string | null }[],
  *   lastPhoto?: string,
+ *   dob?: string,
  *   today: string
  * }} Ctx
  */
@@ -426,6 +484,28 @@ export function occasion(r, c) {
       if (st.logged7 == null || !since || daysFrom(since, today) < 7) return "";
       return Number(st.logged7) < (n || 4) ? "l" + weekOf(today) : "";
     }
+    case "birthday": {
+      if (!isDay(c.dob)) return "";
+      const md = c.dob.slice(5),
+        y = +today.slice(0, 4),
+        leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+      // a 29 February birthday is kept on the 28th in other years
+      const on = md === "02-29" && !leap ? "02-28" : md;
+      return today.slice(5) === on ? "b" + y : "";
+    }
+    case "firstmeal": {
+      // once: food logged within their first fortnight with the coach (the summary counts the last 7 days)
+      if (!since || !(Number(st.logged7) > 0)) return "";
+      const age = daysFrom(since, today);
+      return age >= 0 && age < 14 ? "m1" : "";
+    }
+    case "pb": {
+      // a session with a personal best in the last two days, once for each such day
+      if (!isDay(st.prD) || !(Number(st.prN) > 0)) return "";
+      const ago = daysFrom(st.prD, today);
+      if (since && st.prD < since) return "";
+      return ago >= 0 && ago <= 2 ? "r" + st.prD : "";
+    }
   }
   return "";
 }
@@ -461,7 +541,10 @@ export function plan(p) {
         kind: r.kind,
         body: ai
           ? ""
-          : fill(r.body || START_TEXT[r.kind], c.name).slice(0, 1200),
+          : fill(
+              r.body || (r.act === "coach" ? COACH_TEXT : START_TEXT[r.kind]),
+              c.name,
+            ).slice(0, 1200),
         // Ember AI's words always wait for the coach; the coach's own may go by themselves if they said so
         state: ai
           ? "drafting"

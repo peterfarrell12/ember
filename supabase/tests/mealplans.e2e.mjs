@@ -271,7 +271,7 @@ try {
     await a.waitForFunction(() => !document.querySelector(".sheet"));
     await a.click('[data-act="cgInvite"]');
     await a.fill("#ciMe", "Coach Ann");
-    await a.fill("#ciName", "Bee");
+    await a.fill("#ciFirst", "Bee");
     await a.click("#ciGo");
     await a.waitForSelector("#ciOut .sq-code");
     code = (await a.innerText("#ciOut .sq-code")).trim();

@@ -3,7 +3,8 @@
 //
 // What is read is only what a coach may already see about a client: the summary and weigh-ins in the copy the
 // client's app shares (coach_status), the check-ins and photos they sent, and the check-in schedule and phases
-// the coach set (coach_assign). A client's diary rows are never read.
+// the coach set (coach_assign), and a date of birth they gave in their consultation. A client's diary rows are
+// never read.
 
 const PAGE = 1000;
 const DAY = 864e5;
@@ -92,7 +93,8 @@ export function makeDb(admin) {
       const status = {},
         assign = {},
         cks = {},
-        photos = {};
+        photos = {},
+        dobs = {};
       const since = new Date(Date.now() - 400 * DAY).toISOString();
       for (const ids of chunks(linkIds)) {
         const s = await admin
@@ -119,6 +121,22 @@ export function makeDb(admin) {
             .order("id"),
         );
         for (const r of k) (cks[r.link_id] = cks[r.link_id] || []).push(r);
+        // a date of birth the client gave in their consultation, to a question linked to it (f: 'dob'), for
+        // the birthday rule: their answer, which the coach already reads, and nothing else of it is kept
+        const cs = await all(() =>
+          admin
+            .from("coach_checkins")
+            .select("link_id, answers, created_at")
+            .in("link_id", ids)
+            .eq("kind", "consult")
+            .order("created_at"),
+        );
+        for (const r of cs) {
+          const a = (Array.isArray(r.answers) ? r.answers : []).find(
+            (x) => x && x.f === "dob" && /^\d{4}-\d\d-\d\d$/.test(String(x.a || "")),
+          );
+          if (a) dobs[r.link_id] = String(a.a);
+        }
         const p = await all(() =>
           admin
             .from("coach_photos")
@@ -153,6 +171,7 @@ export function makeDb(admin) {
           assign: assign[l.id] || {},
           cks: cks[l.id] || [],
           lastPhoto: photos[l.id] || "",
+          dob: dobs[l.id] || "",
         });
       }
       const coaches = coachIds.map((id) => {

@@ -61,7 +61,7 @@ async function dee(ctx) {
   await ctx.closeSheets(a);
   await L.fresh(a, true);
   await ctx.act(a, 'cgInvite');
-  await a.waitForSelector('#ciName', { timeout: 15000 });
+  await a.waitForSelector('#ciFirst', { timeout: 15000 });
   if (
     await a
       .locator('#ciMe')
@@ -69,7 +69,7 @@ async function dee(ctx) {
       .catch(() => false)
   )
     await a.fill('#ciMe', who.coach.name);
-  await a.fill('#ciName', p.name);
+  await a.fill('#ciFirst', p.name);
   await a.click('#ciGo');
   await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
   const code = (await a.innerText('#ciOut .sq-code')).trim();

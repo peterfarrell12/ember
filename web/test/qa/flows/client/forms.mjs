@@ -57,8 +57,8 @@ export default [
       const { a, L, act, APP, admin, who, assert, closeSheets, snap, text } = ctx;
       await L.coachView(a);
       await act(a, 'cgInvite');
-      await a.waitForSelector('#ciName', { timeout: 15000 });
-      await a.fill('#ciName', 'Cara');
+      await a.waitForSelector('#ciFirst', { timeout: 15000 });
+      await a.fill('#ciFirst', 'Cara');
       await a.click('#ciGo');
       await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
       const code = (await a.innerText('#ciOut .sq-code')).trim();
