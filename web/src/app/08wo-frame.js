@@ -271,6 +271,86 @@ function fvProgress(tk) {
     ${tiles.length || wide.length ? '' : `<p class="small muted fv-none">Weigh in, add a progress photo or connect a watch, and how you are trending shows here.</p>`}
     <div class="chips fv-chips">${chips}</div>`;
 }
+/* Coming up (Cillian's call, 9 December 2026): the next week at a glance, as a coach's client page has it. The
+   training the plan holds, what a coach or a package put on a day, a check-in falling due and a call booked, four
+   at most, each opening that day on the calendar. Today's own things are on the tiles above, so it starts tomorrow
+   (a call later today is the exception). Habits and daily rehab are left out, or every day would be in it. Drawn
+   only with something in it. Reads what the calendar already draws: nothing new is stored or sent. */
+function fvComing(tk) {
+  const rows = [],
+    pl = plan(),
+    end = addDays(tk, 7),
+    icon = it =>
+      it.type === 'coach'
+        ? (CAL_KINDS[it.ck] || {}).ic || 'cal'
+        : it.type === 'ev'
+          ? (PLAN_KINDS[it.k] || PLAN_KINDS.other)[1]
+          : it.type === 'pkg'
+            ? 'book'
+            : it.type === 'rehab'
+              ? 'pulse'
+              : 'dumbbell';
+  for (let k = addDays(tk, 1); k <= end; k = addDays(k, 1))
+    for (const it of planFor(k)) {
+      if (it.skipped || it.done || it.missed || it.no || it.type === 'act') continue;
+      if (it.type === 'rehab' && pl.rehab === 'daily') continue;
+      rows.push({ k, tm: it.tm || '', i: icon(it), t: it.t, sub: it.sub || '' });
+    }
+  const ck = typeof ckNextDue === 'function' ? ckNextDue() : null;
+  if (ck && ck.date > tk && ck.date <= end)
+    rows.push({ k: ck.date, tm: '', i: 'edit', t: 'Check-in due', sub: 'For ' + fvCoachFirst() });
+  if (coached())
+    for (const x of CG.slots || []) {
+      const at = Date.parse(x.starts_at),
+        w = slotWhen(x.starts_at);
+      if (x.mine && at > Date.now() && w.d <= end)
+        rows.push({
+          k: w.d,
+          tm: w.tm,
+          i: 'chat',
+          t: (x.label || 'Call') + ' with ' + fvCoachFirst(),
+          sub: x.mins + ' min',
+        });
+    }
+  // a programme with no days of the week given to it lays nothing out: say so, with the way to give it days
+  if (!rows.length)
+    return activeProg() && !pl.days.length
+      ? `<section class="fv-card fv-cu" id="fvComing" data-tour="today.coming"><div class="fv-hd"><h2>${ic('cal')}Coming up</h2></div><button class="fv-cr" data-act="calSet"><span class="fv-ci">${ic('dumbbell')}</span><span class="grow"><b>Pick your training days</b><small style="white-space:normal">${esc(activeProg().n)} has ${activeProg().days.length} sessions a week. Give them days and they show here and on your calendar.</small></span>${ic('chev-r')}</button></section>`
+      : '';
+  rows.sort((a, b) => (a.k !== b.k ? (a.k < b.k ? -1 : 1) : (a.tm || '99') < (b.tm || '99') ? -1 : 1));
+  const day = k => (k === tk ? 'Today' : k === addDays(tk, 1) ? 'Tomorrow' : WD[wdOf(k)] + ' ' + pdate(k).getDate());
+  return `<section class="fv-card fv-cu" id="fvComing" data-tour="today.coming"><div class="fv-hd"><h2>${ic('cal')}Coming up</h2><button class="link" data-act="cal">Calendar</button></div>${rows
+    .slice(0, 4)
+    .map(
+      r =>
+        `<button class="fv-cr" data-act="cal" data-date="${r.k}" aria-label="${esc(niceDate(r.k) + ': ' + r.t)}"><span class="fv-cd"><b>${esc(day(r.k))}</b>${r.tm ? `<small class="tn">${esc(r.tm)}</small>` : ''}</span><span class="fv-ci">${ic(r.i)}</span><span class="grow"><b class="ell">${esc(r.t)}</b>${r.sub ? `<small class="ell">${esc(r.sub)}</small>` : ''}</span>${ic('chev-r')}</button>`,
+    )
+    .join(
+      '',
+    )}${rows.length > 4 ? `<p class="tiny muted fv-cm">And ${rows.length - 4} more this week</p>` : ''}</section>`;
+}
+/* Join a journey (Cillian's call, 9 December 2026): one strip at the foot of Overview while no journey is under way.
+   An invitation from the coach comes first; otherwise a journey of one's own, which nobody else sees. Journeys keep
+   their rules: behaviours only, nobody ranked, never with strangers. A journey under way is already a row in To do
+   today, so the strip steps aside. "Not now" puts it away on this device. */
+function fvJourney() {
+  const inv =
+    coached() && typeof grcList === 'function'
+      ? grcList().filter(g => g.state === 'asked' && grcIsJ(g) && !g.closed)
+      : [];
+  if (inv.length)
+    return `<div class="pstrip fv-jr" id="fvJourney"><button class="grow fv-jg" data-act="grInvite" data-id="${esc(inv[0].id)}">${ic('flag')}<span class="grow" style="min-width:0"><b>Join ${esc(inv[0].name)}</b><small style="white-space:normal">${esc(fvCoachFirst())} invited you. Join under a name you choose. Nobody is ranked.</small></span>${ic('chev-r')}</button></div>`;
+  if (typeof myJrOn !== 'function' || !myJrOn() || LS.get('ember:fvJrNo')) return '';
+  const live =
+    myJrLive().length ||
+    (typeof grcList === 'function' && grcList().some(g => g.state === 'joined' && grcIsJ(g) && !g.closed));
+  if (live) return '';
+  return `<div class="pstrip fv-jr" id="fvJourney"><button class="grow fv-jg" data-act="myJrNew">${ic('flag')}<span class="grow" style="min-width:0"><b>Join a journey</b><small style="white-space:normal">Travel the Wild Atlantic Way or another Irish or UK route by keeping your habits. Just you, nobody ranked.</small></span>${ic('chev-r')}</button><button class="icon-btn" data-act="fvJrNo" aria-label="Not now">${ic('x')}</button></div>`;
+}
+A.fvJrNo = () => {
+  LS.set('ember:fvJrNo', 1);
+  render();
+};
 A.fvProg = ({ v }) => {
   S.pv = v || 'food';
   A.tab({ tab: 'progress' });
@@ -308,7 +388,9 @@ function viewOverview() {
   ${fvWorkout(tk)}
   ${exerciseCard(d, t)}${svSection(d)}
   ${P.fast && P.fast.on ? `<div class="trks q fv-fast">${fastTile(trackerTiles(d, t, false).tile)}</div>` : ''}
+  ${fvComing(tk)}
   ${fvProgress(tk)}
+  ${fvJourney()}
   ${hkNudge()}${weekReviewCard()}${know}`;
 }
 

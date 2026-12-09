@@ -463,17 +463,57 @@ A.nvFoodTrends = () => {
   S.pv = 'food';
   A.tab({ tab: 'progress' });
 };
+/* Fluids: water and caffeine side by side under the calories card, one tap each (Cillian's call, 9 December
+   2026). They were rows at the foot of Targets and tools. Water adds 250 ml, caffeine the drink logged most often;
+   each heading opens its own sheet for any other amount or drink. Both are on the day shown, as the rest of the page. */
+function nvFluids(d) {
+  const isT = d.date === today(),
+    w = d.w || 0,
+    wt = P.t.w || 2000,
+    cf = cafOf(d).reduce((s, c) => s + c.mg, 0),
+    cmax = P.t.caf || CAF_MAX,
+    bed = cf ? r0(cafLevel(cafDoses(d.date), bedTime(d.date))) : 0,
+    dr = usualDrink(),
+    half = (act, attr, icon, name, val, of, pc, col, sub, add) =>
+      `<div class="flu"><button class="flu-h" data-act="${act}" ${attr}><span class="flu-k">${ic(icon)}${name}${ic('chev-r')}</span><span class="flu-v"><b class="tn">${val}</b> <small class="tn">${of}</small></span></button><i class="flu-b"><u style="width:${clamp(pc, 0, 100)}%;background:${col}"></u></i><small class="flu-s">${sub}</small>${add}</div>`;
+  return `<section class="nv-card nv-fluid" id="nvFluids"><div class="nv-hd"><h2>Fluids</h2></div><div class="flu2">${half(
+    'waterSheet',
+    'aria-label="Water: more amounts"',
+    'drop',
+    'Water',
+    fmt(w),
+    'of ' + fmt(wt) + ' ml',
+    (w / wt) * 100,
+    'var(--ice)',
+    w >= wt ? 'Target reached' : fmt(wt - w) + (isT ? ' ml to go' : ' ml short'),
+    `<button class="btn sm ghost flu-a" data-act="water" data-n="250" id="nvWater" aria-label="Add 250 ml of water">${ic('plus')} 250 ml</button>`,
+  )}${half(
+    'caf',
+    'aria-label="Caffeine: every drink and the curve"',
+    'cup',
+    'Caffeine',
+    fmt(cf),
+    'mg',
+    (cf / cmax) * 100,
+    cf > cmax ? 'var(--ember)' : 'var(--gold)',
+    !cf
+      ? isT
+        ? 'None today'
+        : 'None that day'
+      : bed > 50
+        ? 'About ' + bed + ' mg still active at ' + esc(P.bed || '23:00')
+        : 'About ' + bed + ' mg left by ' + esc(P.bed || '23:00'),
+    `<button class="btn sm ghost flu-a" data-act="cafAdd" data-id="${esc(dr.id)}" id="nvCaf" aria-label="Add ${esc(dr.n)}">${ic('plus')}<span class="ell">${esc(dr.s || dr.n)}</span></button>`,
+  )}</div></section>`;
+}
 function nvTools(d) {
-  const f = P.fast,
-    cf = (d.cf || []).reduce((s, c) => s + c.mg, 0);
+  const f = P.fast;
   return `<section class="nv-card" id="nvTools"><div class="nv-hd"><h2>Targets and tools</h2></div>
     ${nvRow('openFoods', 'label', 'My foods', Object.keys(S.foods).length ? Object.keys(S.foods).length + ' saved, from labels' : 'Add a food from its label')}
     ${recipeLinkOn() ? nvRow('newRecipeLink', 'link', 'Recipe from a link', 'Any recipe site, read and matched to the food data') : ''}
     ${nvRow('openTargets', 'target', fmt(P.t.k) + ' kcal a day', `Protein ${P.t.p} g, carbs ${P.t.c} g, fat ${P.t.f} g${P.tBy === 'coach' && hasCoach() ? '. Set by ' + esc(CG.coach.coach_name || 'your coach') : ''}`)}
     ${nvRow('myTrainKcal', 'dumbbell', 'Training days', P.t.kT ? fmt(P.t.kT) + ' kcal on the days you train' : 'Set a different calorie target for the days you train')}
     ${nvRow(f && f.on ? 'fastSheet' : 'fastOn', 'clock', 'Fasting timer', f && f.on ? (f.start ? 'Fasting now' : f.goal + ' hour fasts') : 'Off. Turn on to time your fasts')}
-    ${nvRow('waterSheet', 'drop', 'Water', `${fmt(d.w || 0)} of ${fmt(P.t.w)} ml ${d.date === today() ? 'today' : 'that day'}`)}
-    ${nvRow('caf', 'cup', 'Caffeine', cf ? fmt(cf) + ' mg ' + (d.date === today() ? 'today' : 'that day') : 'None logged')}
     ${nvRow('importDiary', 'upload', 'Bring your diary from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at).toLowerCase() : 'MyFitnessPal, Cronometer, Lose It! and others')}
     ${nvRow('dataSources', 'db', 'Data and sources', 'Where the food figures come from')}</section>`;
 }
@@ -494,7 +534,7 @@ function viewNutrition() {
   warmDay(addDays(S.date, -1));
   return `<div class="nv-h1">Nutrition</div>
   <div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
-  ${nvStreak()}${nvDayCard(d, t, z)}${nvDiary(d)}
+  ${nvStreak()}${nvDayCard(d, t, z)}${nvFluids(d)}${nvDiary(d)}
   ${exerciseCard(d, t)}${svSection(d)}
   ${nvCloseDay(d, isToday)}
   ${nvTiles()}

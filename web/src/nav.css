@@ -546,3 +546,96 @@ body.mew .mw > .nv-h1,
 body.mew .mw > .nv-back {
   grid-column: 1 / -1;
 }
+
+/* Fluids on Nutrition: water and caffeine side by side, one tap each; one above the other when the card is narrow */
+.nv-fluid {
+  container: nvfluid / inline-size;
+}
+.flu2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  padding-bottom: 4px;
+}
+.flu {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.flu + .flu {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+.flu-h {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  min-height: 44px;
+}
+.flu-k {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.flu-k svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.flu-k svg:last-child {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.flu-v b {
+  font-size: 22px;
+  line-height: 1.25;
+}
+.flu-v small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.flu-b {
+  display: block;
+  height: 5px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.flu-b u {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  text-decoration: none;
+}
+.flu-s {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 2.6em;
+}
+.flu-a.btn {
+  width: auto;
+  align-self: flex-start;
+  margin-top: 6px;
+  max-width: 100%;
+  min-height: 40px;
+}
+@container nvfluid (max-width: 240px) {
+  .flu2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flu + .flu {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .flu-s {
+    min-height: 0;
+  }
+}
