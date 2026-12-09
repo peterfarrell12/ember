@@ -82,10 +82,10 @@ try {
   await step('the coach invites the client, who shares every area and accepts', async () => {
     await L.coachView(a);
     await act(a, 'cgInvite');
-    await a.waitForSelector('#ciName', { timeout: 15000 });
+    await a.waitForSelector('#ciFirst', { timeout: 15000 });
     if (await a.locator('#ciMe').isHidden()) await act(a, 'cgInviteName');
     await a.fill('#ciMe', who.coach.name);
-    await a.fill('#ciName', who.client.name);
+    await a.fill('#ciFirst', who.client.name);
     await a.click('#ciGo');
     await a.waitForSelector('#ciOut .sq-code', { timeout: 15000 });
     const cc = (await a.innerText('#ciOut .sq-code')).trim();

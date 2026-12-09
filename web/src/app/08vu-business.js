@@ -214,11 +214,7 @@ A.bzInvite = async ({ id }) => {
   closeAll();
   render();
   A.cgInvite();
-  setTimeout(() => {
-    if ($('#ciName')) $('#ciName').value = l.n;
-    const mail = ((l.contact || '').match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0];
-    if (mail && $('#ciMail')) $('#ciMail').value = mail;
-  }, 60);
+  setTimeout(() => ciPrefill(l.n, l.contact), 60);
 };
 A.bzCard = ({ kind, id }) => {
   if (kind === 'lead') return A.leadEdit({ id });
