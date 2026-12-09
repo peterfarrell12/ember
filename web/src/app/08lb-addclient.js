@@ -163,7 +163,7 @@ A.ciRules = () => {
 };
 A.ciEveryone = () => {
   ciKeep();
-  if (CI) CI.held = true;
+  if (CI) Object.assign(CI, { held: true, tab: S.tab });
   closeAll();
   A.stOpen({ sec: 'new' });
   if (CI && (CI.first || CI.last || CI.mail))
@@ -171,6 +171,8 @@ A.ciEveryone = () => {
 };
 A.ciBack = () => {
   closeAll();
+  // back to the page the coach was on when they left the form, then the form
+  if (CI && CI.tab && S.tab !== CI.tab) A.tab({ tab: CI.tab });
   A.cgInvite();
 };
 /* a lead or an application being invited: their name and email go into the form (Business, Leads) */
