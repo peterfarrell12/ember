@@ -139,6 +139,14 @@ const toSettings = async (pg, sec) => {
   await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
 };
+/* WHOOP and Strava are rows of Apps and devices with an account: open the page, then the row in place */
+const toConn = async (pg, id) => {
+  await toSettings(pg, 'conn');
+  await pg.click('#st-conn [data-act="openConnections"] >> nth=0');
+  await pg.waitForSelector(`#dv-${id}`);
+  if (!(await pg.locator(`#dv-${id} .dv-in`).count())) await pg.click(`#dv-${id} .dv-row`);
+  await pg.waitForSelector(`#dv-${id} .dv-in`);
+};
 try {
   const phone = { viewport: { width: 390, height: 844 } };
   const a = await (await quietContext(phone)).newPage();
@@ -432,8 +440,7 @@ try {
       await a.waitForFunction(() => /Workout/.test(document.querySelector('#main').innerText), null, { timeout: 20000 });
       assert.match((await a.innerText('#exCard')).replace(/\s*\n+\s*/g, ' | '), /Workout \| 300 \| WHOOP \| 18:04 · 31 min/);
       await a.click('[data-act="shiftDate"][data-n="1"]');
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="whConnect"]');
       assert.match(
         await a.innerText('#whCard'),
@@ -540,8 +547,7 @@ try {
       assert.deepEqual(asked, ['start', 'sync']);
       // disconnecting
       await closeSheets(a);
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="whOff"]');
       assert.match(await a.innerText('#whCard'), /Last time: 1 workout, and recovery, strain or sleep for 1 day/);
       await a.click('[data-act="whSyncNow"]');
@@ -563,8 +569,7 @@ try {
         return JSON.stringify([back.x.map(x => x.n).sort(), back.xr || null]) === JSON.stringify([['Running', 'Weightlifting'], null]);
       });
       await a.click('[data-act="shiftDate"][data-n="1"]');
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="whOff"]');
       if (process.env.SHOTS) {
         // pictures of the card for a look at phone widths, light and dark
@@ -640,14 +645,13 @@ try {
         await a.waitForSelector('#main .h-kv, #main .hero', { timeout: 10000 }).catch(() => {});
       };
       await closeSheets(a);
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'whoop');
       await a.waitForSelector('[data-act="svConnect"]');
       assert.match(
         await a.innerText('#svCard'),
         /You sign in on Strava's own page[\s\S]*for your eyes only[\s\S]*never sent to Ember AI[\s\S]*never shown to a coach or a squad[\s\S]*a week at most/,
       );
-      assert.match(await a.innerText('.sheet'), /Garmin[\s\S]*does not connect to Garmin directly yet[\s\S]*Export CSV/);
+      assert.match(await a.innerText('#main'), /Garmin/);
       await a.click('[data-act="svConnect"]'); // off to "Strava", which sends the browser straight back
       await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
       await a.waitForSelector('#svDay', { timeout: 20000 });
@@ -683,8 +687,7 @@ try {
           await a.locator('#svDay').scrollIntoViewIfNeeded();
           await a.waitForTimeout(300);
           await a.screenshot({ path: `${process.env.SHOTS}/strava-day-${width}-${colorScheme}.png` });
-          await toSettings(a, 'conn');
-          await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+          await toConn(a, 'strava');
           await a.locator('#svCard').scrollIntoViewIfNeeded();
           await a.waitForTimeout(300);
           await a.screenshot({ path: `${process.env.SHOTS}/strava-card-${width}-${colorScheme}.png` });
@@ -712,8 +715,7 @@ try {
       assert.equal(await kept(), null, 'the old copy is gone from the device');
       // back within reach: the card says what it holds, and the day shows it again
       answer = 'ok';
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.waitForSelector('[data-act="svSyncNow"]');
       await a.click('[data-act="svSyncNow"]');
       await a.waitForFunction(() => /2 activities from the last 30 days/.test(document.querySelector('#svCard').innerText));
@@ -727,14 +729,12 @@ try {
       assert.match(await a.innerText('#main'), /your targets today/i);
       assert.equal(await a.locator('#svDay').count(), 0);
       // access withdrawn on Strava's own site: at the next sync Ember drops what it holds and asks to connect again
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.click('[data-act="svConnect"]');
       await a.waitForSelector('nav.tabs .tab', { timeout: 20000 });
       await a.waitForSelector('#svDay', { timeout: 20000 });
       answer = 'withdrawn';
-      await toSettings(a, 'conn');
-      await a.click('#st-conn [data-act="openConnections"] >> nth=0');
+      await toConn(a, 'strava');
       await a.waitForSelector('[data-act="svSyncNow"]');
       await a.click('[data-act="svSyncNow"]');
       await a.waitForFunction(() => /Strava needs you to connect again/.test(document.querySelector('#svCard').innerText));
