@@ -180,6 +180,11 @@ try {
     await pg.click('.thero [data-act="progs"]');
     await pg.click('.sheet [data-act="tplView"][data-id="t-ul4"]');
     await pg.click('.sheet [data-act="progUse"]');
+    // starting a programme asks which days it is trained on, with a spread already picked
+    await pg.waitForSelector('#fdBody');
+    assert.match(await text(pg, '#fdSay'), /Monday, Tuesday, Thursday and Friday/);
+    await pg.click('[data-act="fdSave"]');
+    await pg.waitForSelector('#fdBody', { state: 'detached' });
     await pg.waitForSelector('#nvProg');
     const prog = await text(pg, '#nvProg');
     assert.match(prog, /Your programme/);

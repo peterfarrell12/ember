@@ -171,6 +171,12 @@ export default [
       await b.locator('[data-act="cgOfferYes"][data-k="prog"]').scrollIntoViewIfNeeded();
       await ctx.snap(b, 'tr.offer', { all: true, name: 'Client: a programme offered on Today' });
       await b.click('[data-act="cgOfferYes"][data-k="prog"]');
+      // a programme that starts asks which days it is trained on, unless the days picked already fit
+      if (await b.waitForSelector('#fdBody', { timeout: 4000 }).catch(() => null)) {
+        await ctx.snap(b, 'tr.days', { name: 'Client: which days the programme is trained on' });
+        await b.click('[data-act="fdSave"]');
+        await b.waitForSelector('#fdBody', { state: 'detached' });
+      }
       await settle(b, 600);
       await ctx.celebrations(b);
       await ctx.act(b, 'tab', { tab: 'train' });

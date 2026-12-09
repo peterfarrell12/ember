@@ -1673,6 +1673,11 @@ try {
       await d.reload();
       await d.waitForSelector('[data-act="cgOfferYes"][data-k="prog"]', { timeout: 20000 });
       await d.click('[data-act="cgOfferYes"][data-k="prog"]');
+      // a programme that starts asks which days it is trained on, unless the days picked already fit
+      if (await d.waitForSelector("#fdBody", { timeout: 4000 }).catch(() => null)) {
+        await d.click('[data-act="fdSave"]');
+        await d.waitForSelector("#fdBody", { state: "detached" });
+      }
       await d.click('nav.tabs [data-tab="train"]');
       await d.waitForSelector('[data-act="trainStart"]', { timeout: 15000 });
       await d.click('[data-act="trainStart"]');
