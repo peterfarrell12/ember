@@ -927,7 +927,10 @@ A.vidOpen = async ({ path, n }) => {
     : `<p class="empty">That video could not be opened. ${isCoach() ? 'Check your connection and try again.' : 'Your coach may have taken it down.'}</p>`;
 };
 /* a programme as it goes to a client: an exercise of the coach's own takes its name, and its video if it has one */
-function progForClient(prog) {
+/* `over` is the coach's own choice of tempo and reps in reserve for this one client, laid over the programme's
+   switches (progplan.js): a client is always told which of the two their workout uses, and with one off no row
+   carries it. */
+function progForClient(prog, over) {
   // a programme in blocks goes with every block (08vw-progblocks.js); its days are the first block's
   const blocks = guided() ? blocksOut(prog) : null;
   const out = clone({
@@ -939,7 +942,12 @@ function progForClient(prog) {
     ...(blocks ? { blocks, bi: 0 } : {}),
   });
   if (blocks) out.blocks[0].days = out.days;
-  for (const d of blocks ? out.blocks.flatMap(b => b.days) : out.days)
+  const all = blocks ? out.blocks.flatMap(b => b.days) : out.days;
+  if (guided()) {
+    out.show = showOf(prog, over);
+    showApply(all, out.show);
+  }
+  for (const d of all)
     for (const it of d.items) {
       const x = TR.cx[it.ex],
         cov = TR.cov && TR.cov[it.ex];

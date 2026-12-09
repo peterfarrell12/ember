@@ -12,6 +12,8 @@ import {
   talkCatalog,
   TALK_LINES,
 } from '../src/app/progtalk.js';
+import { TALK_ST } from '../../supabase/functions/_shared/programme-talk.js';
+import { ST_PICK } from '../src/app/progplan.js';
 import { TASKS } from '../src/app/ai-tasks.js';
 
 const LIB = [
@@ -128,11 +130,11 @@ test('which kind the words ask for', () => {
   assert.equal(talkKind('something for a beginner'), 'prog');
 });
 
-test('the draft that is sent holds what a day asks for and nothing else a coach put on it', () => {
+test('the draft that is sent holds what a day asks for, set types and tempo included, and nothing else', () => {
   assert.equal(talkDraft({ days: [{ n: 'Day 1', items: [] }] }), 'none');
   const d = JSON.parse(talkDraft(prog()));
   assert.deepEqual(d.days[1].items[0], { ex: 'gob', sets: 3, reps: '8-10', rest: 90, note: 'Heels down' });
-  assert.equal(JSON.stringify(d).includes('tempo'), false);
+  assert.equal(d.days[0].items[0].tempo, '3-1-1', 'Ember AI can now read and set a tempo');
   assert.equal(JSON.stringify(d).includes('swaps'), false);
   assert.equal('id' in d, false);
   assert.equal('tags' in d, false);
@@ -248,4 +250,52 @@ test('a change is sent with the exercises that could fit it, a first draft with 
     'kit named in the words',
   );
   assert.equal(talkCatalog(LIB, a, 'she has a full gym now, add more for legs').filter(e => e.g === 'legs').length, 5);
+});
+
+test('Ember AI can set a set type, a clock, reps in reserve and a tempo; what it does not name stays', () => {
+  const r = programmeTalkCheck({
+    say: 'Done.',
+    days: [
+      {
+        name: 'Upper',
+        items: [
+          { ex: 'dbp', sets: 4, reps: '6-8', rest: 120, st: 'drop', rir: '1 - 2', tempo: '4-1-1' },
+          { ex: 'row', sets: 3, reps: '8-10', rest: 90, st: 'nonsense', rir: '99', tempo: '<b>' },
+          { ex: 'gob', sets: 3, reps: '15 cal', rest: 30, st: 'fortime', min: 12, ss: 1 },
+          { ex: 'pl', sets: 1, reps: '30s', rest: 0 },
+        ],
+      },
+    ],
+  });
+  const [a, b, c, d] = r.days[0].items;
+  assert.deepEqual([a.st, a.rir, a.tempo], ['drop', '1-2', '4-1-1']);
+  assert.deepEqual([b.st, b.rir, b.tempo], ['', '', ''], 'what cannot be read is taken as "take it off"');
+  assert.deepEqual([c.st, c.min, c.sets], ['fortime', 12, 3], 'rounds ride on the first exercise');
+  assert.equal('st' in d, false, 'a key the reply did not send is not made up');
+  for (const k of TALK_ST)
+    assert.ok(
+      ST_PICK.some(t => t.k === k),
+      k,
+    );
+  assert.equal(TALK_ST.length, ST_PICK.filter(t => t.k).length, 'the server knows every set type a coach can pick');
+
+  const before = prog();
+  before.days[0].items[1].rir = '2';
+  const { p } = talkMerge(before, { ...r, name: '', about: '', weeks: 8 }, find);
+  const [x, y, z, w] = p.days[0].items;
+  assert.deepEqual([x.st, x.rir, x.tempo], ['drop', '1-2', '4-1-1']);
+  assert.equal(y.rir, undefined, 'sent empty, so taken off');
+  assert.deepEqual([z.st, z.min, z.sets, z.rest, z.ss], ['fortime', 12, 3, 0, 1]);
+  assert.equal(w.ss, undefined);
+  assert.deepEqual(p.show, { tempo: true, rir: true }, 'a column Ember AI filled in is switched on');
+
+  // nothing named: the tempo a coach set is carried over
+  const same = talkMerge(prog(), reply(prog()), find).p;
+  assert.equal(same.days[0].items[0].tempo, '3-1-1');
+  assert.equal(same.show, undefined);
+  const diff = talkDiff(prog(), p, name);
+  assert.ok(
+    diff.lines.some(l => /Drop set/.test(l) && /RIR 1-2/.test(l)),
+    diff.lines.join(' | '),
+  );
 });

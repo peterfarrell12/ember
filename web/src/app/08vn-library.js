@@ -30,6 +30,7 @@ const LB = {
   eb: 0, // the block open in the builder (08vw-progblocks.js)
   bk: 0, // the block shown on a programme's page
   fold: '', // the folder of programmes shown: '' all, '-' those in none
+  det: false, // on a phone, whether the builder's details (what it is for, weeks, tags, columns) are open
 };
 const LB_TABS = ['library', 'ltrain', 'learn', 'recipes', 'vault', 'pkgs'];
 const lbIsTab = t => LB_TABS.includes(t);
@@ -637,6 +638,7 @@ function lbBuilder() {
     w = rh ? 'phase' : 'day',
     tags = new Set(PROG_GOALS.concat(libTags(lbProgs()))),
     tb = pbOn(), // with an account the rows are a table (08vw-progblocks.js)
+    cols = tb ? pbCols() : { tempo: false, rir: false },
     folders = tb && !wo ? pfAll() : [];
   // with an account the builder saves as the coach works (08vw-autosave.js): Done in place of Save, unless it is a
   // draft from Ember AI or read from a sheet, which stays unsaved until the coach keeps it
@@ -644,30 +646,47 @@ function lbBuilder() {
     head = auto
       ? `<div class="lb-bh"><button class="link" data-act="lbEdDone">${ic('chev-l')} ${wo ? 'Workouts' : rh ? 'Rehab plans' : 'Programmes'}</button><div class="row" style="gap:8px;min-width:0">${asStatusHtml('lb')}<span class="tiny muted">${wo ? '' : rh ? lbPl(p.days.length, 'phase') : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Done</button></div></div>`
       : `<div class="lb-bh"><button class="link" data-act="lbEdCancel">${ic('chev-l')} ${p.id ? 'Back without saving' : 'Cancel'}</button><div class="row" style="gap:8px">${coDesk() ? (rh ? lbReadPill() : ptPill()) : ''}<span class="tiny muted">${wo ? '' : rh ? lbPl(p.days.length, 'phase') : lbPl(progCounts(p).sets, 'set') + ' a week'}</span><button class="btn sm ember" data-act="lbEdSave" id="lbEdSave">Save ${wo ? 'workout' : rh ? 'rehab plan' : 'programme'}</button></div></div>`;
-  const meta = `<div class="lb-meta"><input class="inp lb-name" value="${esc(p.n)}" placeholder="${wo ? 'Name the workout' : rh ? 'Name the rehab plan' : 'Name the programme'}" data-on="lbEdName" aria-label="Name" autocomplete="off" maxlength="80">
+  const nameIn = `<input class="inp lb-name" value="${esc(p.n)}" placeholder="${wo ? 'Name the workout' : rh ? 'Name the rehab plan' : 'Name the programme'}" data-on="lbEdName" aria-label="Name" autocomplete="off" maxlength="80">`,
+    // on a phone the rest of what describes a programme folds to one line, so the days are near the top
+    lean = tb && !rh && !coDesk(),
+    detWords = [
+      wo ? '' : p.weeks ? lbPl(p.weeks, 'week') : 'Ongoing',
+      ...(p.tags || []).slice(0, 2),
+      cols.tempo && cols.rir ? 'Tempo and RIR' : cols.tempo ? 'Tempo' : cols.rir ? 'RIR' : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    detBtn = lean
+      ? `<button class="pb-det" data-act="pbDet" aria-expanded="${!!LB.det}"><span><b>Details</b><small>${esc(LB.det ? 'What it is for, weeks, tags and columns' : detWords || 'What it is for and columns')}</small></span>${ic(LB.det ? 'chev-u' : 'chev-d')}</button>`
+      : '';
+  const meta =
+    lean && !LB.det
+      ? `<div class="lb-meta">${nameIn}${detBtn}</div>`
+      : `<div class="lb-meta">${nameIn}${detBtn}
     <input class="inp" value="${esc(p.about || '')}" placeholder="${rh ? 'Who it is for, in a line (optional)' : 'What it is for, in a line (optional)'}" data-on="lbEdAbout" aria-label="What it is for" autocomplete="off" maxlength="200">
-    ${wo || rh ? '' : `<div class="row lb-mrow"><label class="f lb-weeksin">${Array.isArray(p.blocks) ? 'Weeks in this block' : 'Weeks'}<input class="inp" inputmode="numeric" value="${p.weeks || ''}" placeholder="Ongoing" data-on="lbEdWeeks" aria-label="How many weeks"></label>${folders.length ? `<label class="f lb-foldin">Folder<select class="inp" data-on="pfEd" aria-label="Folder"><option value="">None</option>${folders.map(f => `<option ${cleanFolder(p.folder).toLowerCase() === f.n.toLowerCase() ? 'selected' : ''}>${esc(f.n)}</option>`).join('')}</select></label>` : ''}<div class="chips lb-tags">${[...tags].map(t => `<button class="chip-b" data-act="lbEdTag" data-t="${esc(t)}" aria-pressed="${(p.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>`}</div>`;
+    ${wo || rh ? '' : `<div class="row lb-mrow"><label class="f lb-weeksin">${Array.isArray(p.blocks) ? 'Weeks in this block' : 'Weeks'}<input class="inp" inputmode="numeric" value="${p.weeks || ''}" placeholder="Ongoing" data-on="lbEdWeeks" aria-label="How many weeks"></label>${folders.length ? `<label class="f lb-foldin">Folder<select class="inp" data-on="pfEd" aria-label="Folder"><option value="">None</option>${folders.map(f => `<option ${cleanFolder(p.folder).toLowerCase() === f.n.toLowerCase() ? 'selected' : ''}>${esc(f.n)}</option>`).join('')}</select></label>` : ''}<div class="chips lb-tags">${[...tags].map(t => `<button class="chip-b" data-act="lbEdTag" data-t="${esc(t)}" aria-pressed="${(p.tags || []).includes(t)}">${esc(t)}</button>`).join('')}</div></div>`}${tb && !rh ? pbShowHtml() : ''}</div>`;
   const days = p.days
     .map((d, i) => {
       const gs = ssGroups(d.items),
-        inGroup = j => gs.some(g => j >= g.from && j <= g.to),
-        letters = tb ? rowLetters(d.items) : [];
+        inGroup = j => gs.some(g => j >= g.from && j <= g.to);
       return `<section class="card lb-bday ${LB.fd === i ? 'on' : ''}" data-lbz="${i}" data-act="lbFocus" data-i="${i}">
       ${wo ? '' : `<div class="lb-bdh"><input class="inp lb-dn" value="${esc(d.n)}" data-on="lbEdDay" data-i="${i}" aria-label="Name of ${w} ${i + 1}" autocomplete="off"><button class="icon-btn" data-act="lbDayMenu" data-i="${i}" aria-label="More for this ${w}">${ic('more', 'fill')}</button></div><input class="inp lb-df" value="${esc(d.focus || '')}" placeholder="${rh ? 'Goal of this phase, optional' : 'Focus, optional'}" data-on="lbEdFocus" data-i="${i}" aria-label="${rh ? 'Goal' : 'Focus'} of ${w} ${i + 1}" autocomplete="off">`}
-      <div class="lb-rows">${d.items.length ? (tb ? pbHeadHtml() : `<div class="lb-row lb-rh" aria-hidden="true"><span></span><span>Exercise</span><span>Sets</span><span>Reps</span><span class="lb-rest">Rest, s</span><span></span></div>`) : ''}${
-        d.items
-          .map((it, j) =>
-            tb
-              ? pbGroupHtml(d, i, j, letters, rh) + pbRowHtml(d, i, it, j, letters, rh)
-              : `<div class="lb-row ${inGroup(j) ? 'ss' : ''} ${ptMarked(it) ? 'pt-chg' : ''}" draggable="true" data-lbd="${i}:${j}">
+      <div class="lb-rows ${tb ? 'pb-rows' + (cols.tempo && !rh ? ' pb-tp' : '') + (cols.rir && !rh ? ' pb-ri' : '') + (rh ? ' pb-rhb' : '') : ''}">${d.items.length ? (tb ? pbHeadHtml() : `<div class="lb-row lb-rh" aria-hidden="true"><span></span><span>Exercise</span><span>Sets</span><span>Reps</span><span class="lb-rest">Rest, s</span><span></span></div>`) : ''}${
+        (tb
+          ? pbRowsHtml(d, i, rh)
+          : d.items
+              .map(
+                (it, j) =>
+                  `<div class="lb-row ${inGroup(j) ? 'ss' : ''} ${ptMarked(it) ? 'pt-chg' : ''}" draggable="true" data-lbd="${i}:${j}">
           <span class="lb-grip" aria-hidden="true"></span>
           <button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Tempo, effort, load, swaps, note">${ptMarked(it) ? `<span class="pt-nmw"><span class="pt-nml">${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span></span><span class="pt-chgw">Changed</span></span>` : `${ssTag(d.items, j)}<span class="ell">${esc(exn(it))}</span>`}</button>
           <label class="lb-in"><input class="inp" inputmode="numeric" value="${it.sets}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="sets" aria-label="Sets of ${esc(exn(it))}"></label>
           <label class="lb-in"><input class="inp" value="${esc(it.reps)}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="reps" aria-label="Reps of ${esc(exn(it))}"></label>
           <label class="lb-in lb-rest"><input class="inp" inputmode="numeric" value="${it.rest || 0}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="rest" aria-label="Rest after ${esc(exn(it))}, seconds"></label>
           <span class="lb-ra">${d.items[j + 1] && !rh ? `<button class="icon-btn lb-pair" data-act="lbPair" data-i="${i}" data-j="${j}" aria-pressed="${!!it.ss}" aria-label="${it.ss ? 'Undo the superset with the next' : 'Superset with the next'}" title="${it.ss ? 'Undo the superset' : 'Superset with the next'}">${ic('link')}</button>` : ''}<button class="icon-btn" data-act="lbRm" data-i="${i}" data-j="${j}" aria-label="Remove ${esc(exn(it))}">${ic('x')}</button></span></div>`,
-          )
-          .join('') || `<p class="lb-drop small muted">Drag exercises here, or add one.</p>`
+              )
+              .join('')) ||
+        `<p class="lb-drop small muted">${coDesk() ? 'Drag exercises here, or add one.' : 'Nothing here yet. Add an exercise to start.'}</p>`
       }</div>
       <div class="lb-adds"><button class="addline" data-act="lbAdd" data-i="${i}">${ic('plus')} Add an exercise</button>${tb && !rh ? `<button class="addline pb-fin" data-act="pbFin" data-i="${i}">${ic('timer')} Add a finisher</button>` : ''}</div>${rh ? '' : peBlockLinks(d, i)}</section>`;
     })
@@ -680,7 +699,7 @@ function lbBuilder() {
     ${rh ? `<p class="tiny muted" id="lbRehabNote">${REHAB_NOTE}${ed.read ? ' Ember AI laid this out from the sheet as written: check every exercise, set and rep against the original before you save.' : ''}</p>` : ''}
     <div class="lb-bwrap ${talk && desk && ptT(ed).side === 'ai' ? 'pt-wide' : ''}"><div class="lb-bdays">${days}${wo ? '' : `<button class="card lb-addday" data-act="lbAddDay">${ic('plus')} Add a ${w}</button>`}</div>${talk && desk ? ptSide() : lbPanel()}</div>
     ${wo || rh ? '' : ruleCard(p)}
-    <p class="tiny muted">${coDesk() ? `Drag a row to move it, within a ${w} or to another${tb ? '; drop it on a group to add it to the group' : ''}. ` : ''}${tb ? "Your client sees only the fields you fill in. Tap an exercise's name for everything about it. The link button pairs a row with the next, and the handle at the start of a row moves or copies it." : `Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. ${rh ? '' : ' The link button pairs it with the next as a superset.'}`}</p>${talk && !desk ? ptDock() : ''}</div>`;
+    <p class="tiny muted">${coDesk() ? `Drag a row to move it, within a ${w} or to another${tb ? '; drop it on a block to add it to the block' : ''}. ` : ''}${tb ? 'Your client sees only the fields you fill in. The link button groups a row with the next, and the three dots on a row or a block hold everything else you can do to it.' : `Tap an exercise's name for tempo, effort, a share of their best, swaps, a note and your demo. ${rh ? '' : ' The link button pairs it with the next as a superset.'}`}</p>${talk && !desk ? ptDock() : ''}</div>`;
 }
 /* the exercise library, beside the days */
 function lbPanel() {
@@ -728,18 +747,7 @@ I.lbEdIt = el => {
     f = el.dataset.f,
     v = el.value.trim();
   if (!it) return;
-  if (pbEdit(it, f, v)) {
-    if (f === 'min') {
-      // the bar above the group says the minutes too
-      const row = el.closest('.pb-row'),
-        bar = row && row.previousElementSibling;
-      if (bar && bar.classList.contains('pb-gh')) {
-        const d = LB.ed.p.days[+el.dataset.i];
-        bar.outerHTML = pbGroupHtml(d, +el.dataset.i, +el.dataset.j, rowLetters(d.items), false);
-      }
-    }
-    return;
-  }
+  if (pbEdit(it, f, v)) return;
   if (f === 'sets') it.sets = clamp(r0(num(v, it.sets)), 1, 12);
   else if (f === 'rest') it.rest = clamp(r0(num(v)), 0, 900);
   else if (v) it.reps = v.slice(0, 16);
@@ -797,7 +805,10 @@ A.lbRm = ({ i, j }) => {
   if (guided()) {
     // the group it was in stays sound, and a clock it carried stays with the group
     d.items.splice(+j, 0, it);
+    const was = clone(d.items);
     takeRow(d.items, +j);
+    render();
+    return pbUndoable(+i, was, exn(it) + ' removed.');
   } else if (d.items[+j - 1] && !d.items[+j]) delete d.items[+j - 1].ss; // nothing left to pair with
   render();
   toast(exn(it) + ' removed.', '', { label: 'Undo', act: 'lbUndoRm' });
@@ -811,7 +822,17 @@ A.lbUndoRm = () => {
   render();
 };
 A.lbPair = ({ i, j }) => {
-  const it = LB.ed.p.days[+i].items[+j];
+  const d = LB.ed.p.days[+i],
+    it = d.items[+j];
+  if (!it) return;
+  if (guided()) {
+    // one Group control: with the next row it makes a superset, beside a block it joins the block
+    if (it.ss) {
+      delete it.ss;
+      tidyRows(d.items);
+    } else if (!groupJoin(d.items, +j)) return;
+    return render();
+  }
   if (it.ss) delete it.ss;
   else it.ss = 1;
   render();
@@ -980,6 +1001,9 @@ document.addEventListener('dragover', e => {
   const { row, after } = lbDropRow(e);
   $$('.lb-before, .lb-after').forEach(x => x.classList.remove('lb-before', 'lb-after'));
   if (row) row.classList.add(after ? 'lb-after' : 'lb-before');
+  $$('.pb-g.pb-over').forEach(x => x.classList.remove('pb-over'));
+  const box = !row && e.target instanceof Element ? e.target.closest('.pb-g') : null;
+  if (box) box.classList.add('pb-over');
 });
 document.addEventListener('drop', e => {
   const z = lbDropDay(e);
@@ -991,12 +1015,18 @@ document.addEventListener('drop', e => {
     from = LBDRAG;
   LBDRAG = '';
   if (!ds[td]) return;
-  const j = row ? +row.dataset.lbd.split(':')[1] : -1,
-    at = row ? j + (after ? 1 : 0) : ds[td].items.length;
+  // dropped on a block's heading or its foot, it goes to the end of that block
+  const box =
+      !row && guided() && e.target instanceof Element
+        ? /** @type {HTMLElement} */ (e.target.closest('.pb-g[data-pbz]'))
+        : null,
+    bj = box ? +box.dataset.pbz.split(':')[1] : -1,
+    j = row ? +row.dataset.lbd.split(':')[1] : bj,
+    at = row ? j + (after ? 1 : 0) : box ? bj + 1 : ds[td].items.length;
   if (guided()) {
     // dropped on a row that is done with others, it joins them: after any of them, or before any but the first
     const g = row ? groupOf(ds[td].items, j) : null,
-      join = !!g && (after || j > g.from);
+      join = box ? true : !!g && (after || j > g.from);
     if (from.startsWith('x:')) placeRow(ds[td].items, at, lbNewItem(from.slice(2)), join);
     else {
       const [fd, fi] = from.slice(2).split(':').map(Number);
@@ -1015,8 +1045,8 @@ document.addEventListener('drop', e => {
 });
 document.addEventListener('dragend', () => {
   LBDRAG = '';
-  $$('.lb-over, .lb-before, .lb-after, .dragging').forEach(x =>
-    x.classList.remove('lb-over', 'lb-before', 'lb-after', 'dragging'),
+  $$('.lb-over, .lb-before, .lb-after, .dragging, .pb-over').forEach(x =>
+    x.classList.remove('lb-over', 'lb-before', 'lb-after', 'dragging', 'pb-over'),
   );
 });
 
