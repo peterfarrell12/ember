@@ -359,7 +359,15 @@ export const COACH_SCREENS = [
     area: 'Reach your clients',
     name: 'Journeys',
     go: tab('journeys'),
-    files: ['08vl-journeys.js', '08vl-groups.js', 'groups.js', 'groups.css'],
+    files: [
+      '08vl-journeys.js',
+      '08vl-groups.js',
+      'groups.js',
+      'groups.css',
+      '08vm-challenges.js',
+      'challenges.js',
+      'challenges.css',
+    ],
   },
   {
     id: 'journey',

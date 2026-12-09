@@ -345,6 +345,8 @@ function fvJourney() {
     myJrLive().length ||
     (typeof grcList === 'function' && grcList().some(g => g.state === 'joined' && grcIsJ(g) && !g.closed));
   if (live) return '';
+  // one invitation to travel at a time: an Ember challenge on offer or under way speaks first
+  if (typeof ecStrip === 'function' && (ecStrip() || ecLive().length)) return '';
   return `<div class="pstrip fv-jr" id="fvJourney"><button class="grow fv-jg" data-act="myJrNew">${ic('flag')}<span class="grow" style="min-width:0"><b>Join a journey</b><small style="white-space:normal">Travel the Wild Atlantic Way or another Irish or UK route by keeping your habits. Just you, nobody ranked.</small></span>${ic('chev-r')}</button><button class="icon-btn" data-act="fvJrNo" aria-label="Not now">${ic('x')}</button></div>`;
 }
 // Coming up asks for training days: the calendar's own settings sheet.
@@ -381,7 +383,7 @@ function viewOverview() {
   return `${banner}
   <div class="fv-h" id="fvHead"><button class="fv-date" data-act="cal" aria-label="${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}. Open the calendar">${esc(pdate(tk).toLocaleDateString('en-IE', { weekday: 'long', day: 'numeric', month: 'long' }))}${ic('chev-r')}</button><h1>${name ? 'Hi, ' + esc(name) : 'Today'}</h1></div>
   ${cyLine(tk)}
-  ${nextCard(next, true)}${tuStrip()}
+  ${nextCard(next, true)}${tuStrip()}${ecStrip()}
   ${fvTargets(tk, t, z)}${ownTargetsNote()}
   ${fvNutrition(t, z)}
   ${foodTodayCard()}
@@ -576,6 +578,8 @@ function viewHub() {
       );
   }
   // journeys of one's own, with a coach or without, and the tile to start one
+  // Ember's own challenges, open to everyone (08vm-challenges.js), then journeys of one's own
+  tiles.push(...ecTiles(tile));
   tiles.push(...myJrTiles(tile));
   const squads = squadsOn() ? squadsCard() : '';
   return `<div class="nv-h1">Hub</div>

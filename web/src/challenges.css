@@ -1,0 +1,154 @@
+/* ---------- Ember challenges: journeys anyone can join (08vm-challenges.js) ---------- */
+.ec-name {
+  font-size: 22px;
+  line-height: 1.15;
+}
+.ec-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+}
+.ec-facts span {
+  display: flex;
+  flex-direction: column;
+  min-width: 56px;
+}
+.ec-facts b {
+  font-family: var(--num, inherit);
+  font-size: 20px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.ec-facts small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ec-page > .btn {
+  align-self: stretch;
+}
+
+/* the finish */
+.ec-fin {
+  border-color: var(--good);
+}
+.ec-fin-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.ec-fin-h svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--good);
+}
+.ec-fin-h b {
+  display: block;
+  font-size: 18px;
+}
+.ec-fin-h small {
+  color: var(--muted);
+}
+
+/* travellers by stretch: a count and a bar, the furthest stretch first */
+.ec-legs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.ec-leg {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 13px;
+}
+.ec-leg-l {
+  min-width: 0;
+  color: var(--muted);
+}
+.ec-leg.me .ec-leg-l {
+  color: inherit;
+  font-weight: 600;
+}
+.ec-leg-l em {
+  display: block;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--ember);
+}
+.ec-leg-b {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ec-leg-b i {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: 3px;
+  background: var(--muted);
+}
+.ec-leg.me .ec-leg-b i {
+  background: var(--ember);
+}
+.ec-leg > b {
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+button.ec-nm {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+/* the strip on Overview */
+.ec-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.ec-strip-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ec-strip-b svg {
+  flex: none;
+  color: var(--ember);
+}
+.ec-strip-b small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* the coach's card on Journeys */
+.ec-co-r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.ec-co-r > .grow {
+  flex: 1 1 220px;
+}
+.ec-adm .ec-facts b {
+  font-size: 17px;
+}
