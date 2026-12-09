@@ -673,3 +673,15 @@
 .trs-show .tiny {
   flex: 1 1 200px;
 }
+
+/* a long exercise name takes a second line before it is cut short, so "Incline dumbbell press" reads in full
+   when tempo and reps in reserve are both shown */
+.pb-ex .lb-rn .ell {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.2;
+}
