@@ -104,6 +104,16 @@ try {
     await pg.waitForSelector('.sheet', { state: 'detached' });
   });
 
+  await step('Join a journey: one strip at the foot of Overview, unranked, put away with Not now', async () => {
+    assert.match(await text(pg, '#fvJourney'), /Join a journey.*nobody ranked/);
+    await pg.click('#fvJourney [data-act="myJrNew"]');
+    await pg.waitForSelector('.sheet');
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('.sheet', { state: 'detached' });
+    await pg.click('#fvJourney [data-act="fvJrNo"]');
+    await pg.waitForSelector('#fvJourney', { state: 'detached' });
+  });
+
   await step('the green plus: eight things to log from any screen, each opening its own sheet', async () => {
     await pg.click('.tabs [data-tab="hub"]');
     await pg.click('#chipAdd');
@@ -189,6 +199,26 @@ try {
     assert.match(await text(pg, '#nvWeek'), /0 of 4.*Sessions/);
   });
 
+  await step('Coming up on Overview: training days first, then the week ahead, each opening its day', async () => {
+    await award(pg);
+    await pg.click('.tabs [data-tab="today"]');
+    await pg.waitForSelector('#fvComing');
+    assert.match(await text(pg, '#fvComing'), /Coming up.*Pick your training days/);
+    await pg.click('#fvComing [data-act="fvDays"]');
+    await pg.waitForSelector('#calSetB');
+    for (const wd of [0, 1, 2, 3, 4, 5, 6]) await pg.click(`#calSetB .wds [data-wd="${wd}"]`);
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('.sheet', { state: 'detached' });
+    await pg.waitForSelector('#fvComing .fv-cr[data-date]');
+    assert.match(await text(pg, '#fvComing'), /Coming up.*Calendar.*Tomorrow/);
+    assert.ok((await pg.locator('#fvComing .fv-cr').count()) <= 4, 'four at most');
+    await pg.click('#fvComing .fv-cr[data-date]');
+    await pg.waitForSelector('#calBody');
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('.sheet', { state: 'detached' });
+    await pg.click('.tabs [data-tab="train"]');
+  });
+
   await step('history opens as a page with a filter by kind and a search by name', async () => {
     assert.match(await pg.innerText('#nvHist'), /Padel/);
     // one activity in the seed: no "All" link until there are more than three, so open it by its action
@@ -234,7 +264,22 @@ try {
     assert.equal(await pg.locator('#nvDiary .nv-e .src').count(), 1);
     for (const id of ['#nvKitchen', '#nvFoodWeek', '#nvTools']) assert.equal(await pg.locator(id).count(), 1, id);
     assert.match(await text(pg, '#nvFoodWeek'), /This week.*Avg kcal.*Avg protein.*In zone.*Days logged/);
-    assert.match(await text(pg, '#nvTools'), /kcal a day.*Fasting timer.*Water.*Bring your diary from another app/);
+    assert.match(await text(pg, '#nvTools'), /kcal a day.*Fasting timer.*Bring your diary from another app/);
+    assert.doesNotMatch(await text(pg, '#nvTools'), /Caffeine/, 'water and caffeine moved to Fluids');
+  });
+
+  await step('Fluids on Nutrition: water and caffeine side by side, one tap each', async () => {
+    assert.match(await text(pg, '#nvFluids'), /Fluids.*Water.*of [\d,]+ ml.*Caffeine.*mg/);
+    const before = await text(pg, '#nvFluids .flu');
+    await pg.click('#nvWater');
+    await pg.waitForFunction(b => document.querySelector('#nvFluids .flu').innerText !== b, before);
+    assert.match(await text(pg, '#nvFluids .flu'), /^Water \| 250 of/);
+    await award(pg);
+    // each heading opens its own sheet for another amount or drink
+    await pg.click('#nvFluids [data-act="caf"]');
+    await pg.waitForSelector('.sheet');
+    await pg.keyboard.press('Escape');
+    await pg.waitForSelector('.sheet', { state: 'detached' });
   });
 
   await step('a food changed on Nutrition is changed on Overview: it is one diary', async () => {
