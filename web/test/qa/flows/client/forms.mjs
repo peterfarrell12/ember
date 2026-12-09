@@ -32,7 +32,7 @@ const profile = async ctx => ((await ctx.L.docs(ctx.who.client.id, 'profile'))[0
 const openReview = async (ctx, title) => {
   const { a, L, act } = ctx;
   await L.fresh(a, true);
-  await act(a, 'tab', { tab: 'clients' });
+  await act(a, 'tab', { tab: 'home' }); // Needs you, on Coach Command
   const row = `${NOT_SAMPLE}:has-text("${title}")`;
   await a.waitForSelector(NOT_SAMPLE, { timeout: 20000 });
   await a.click((await a.locator(row).count()) ? row + ' >> nth=0' : NOT_SAMPLE + ' >> nth=0');

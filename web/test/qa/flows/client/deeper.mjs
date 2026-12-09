@@ -268,8 +268,9 @@ export default [
       await snap(a, 'dp.decline.page', { name: 'Coach: a client who declined the targets', area: 'Deeper' });
       await ctx.closeSheets(a);
       await ctx.L.fresh(a, true);
-      await ctx.act(a, 'tab', { tab: 'clients' });
+      await ctx.act(a, 'tab', { tab: 'home' }); // Needs you, on Coach Command
       await ctx.settle(a, 1500);
+      if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
       const home = await text(a, '#main');
       assert.match(home, /Declined the targets you sent/, "the coach's To do says so");
       await a.locator('text=Declined the targets you sent').first().scrollIntoViewIfNeeded();

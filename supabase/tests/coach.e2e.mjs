@@ -23,6 +23,28 @@ const toLibrary = async (pg) => {
   await pg.click('nav.tabs [data-tour="nav.ltrain"]');
   await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
 };
+/* on a phone the coach's bar is Command, Clients, Add, Messages, More: the list of clients is one tab and
+   the day (Needs you, the board) another; the device-only frame has the one Clients tab for both */
+const toClients = async (pg) => {
+  await pg.waitForSelector('nav.tabs [data-tab="clients"]', { timeout: 20000 });
+  await pg.click('nav.tabs [data-tab="clients"]');
+};
+const toHome = async (pg) => {
+  await pg.waitForSelector('nav.tabs [data-tab="clients"]', { timeout: 20000 });
+  await pg.click((await pg.locator('nav.tabs [data-tab="home"]').count()) ? 'nav.tabs [data-tab="home"]' : 'nav.tabs [data-tab="clients"]');
+};
+/* something under More on a phone (a tile), or on the page already open */
+const viaMore = async (pg, sel) => {
+  if (!(await pg.locator(sel).first().isVisible().catch(() => false)) && (await pg.locator('nav.tabs [data-tab="more"]').count()))
+    await pg.click('nav.tabs [data-tab="more"]');
+  await pg.click(sel);
+};
+/* an invitation: from the Add button in the bar where no "Invite a client" is on the page */
+const invite = async (pg) => {
+  if (await pg.locator('[data-act="cgInvite"]').first().isVisible().catch(() => false)) return pg.click('[data-act="cgInvite"]');
+  await pg.click('nav.tabs [data-act="coAdd"]');
+  await pg.click('[data-act="coAddVia"][data-to="cgInvite"]');
+};
 const web = fileURLToPath(new URL("../../web", import.meta.url));
 const env = Object.fromEntries(
   execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" })
@@ -244,9 +266,11 @@ const step = async (name, run) => {
 /** The coach reloads, which reads what clients have sent, and opens the linked client. */
 const openClient = async (pg) => {
   await pg.reload();
+  await toClients(pg);
   await pg.waitForSelector('[data-act="coClient"][data-id^="u:"]', {
     timeout: 20000,
   });
+  await toClients(pg);
   await pg.click('[data-act="coClient"][data-id^="u:"]');
   await pg.waitForSelector("#ccBody");
 };
@@ -301,6 +325,7 @@ try {
       await a.click('#dhBiz [data-act="dhInvites"]');
       assert.match(await text(a, ".sheet >> nth=-1"), /Invitations waiting[\s\S]*Bee[\s\S]*Code /);
       await closeSheets(a);
+      await toClients(a);
       assert.equal(
         await a.locator('[data-act="coClient"][data-id^="u:"]').count(),
         0,
@@ -589,6 +614,7 @@ try {
       // it shows in the coach's inbox on the Clients screen, and opens from there
       await closeSheets(a);
       await a.reload();
+      await toHome(a);
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
@@ -924,7 +950,7 @@ try {
       await a.unroute("**/functions/v1/ai");
       await a.click('nav.tabs [data-tab="clients"]');
       // one note to every client, each in their own conversation
-      await a.click('[data-act="coAll"]');
+      await viaMore(a, '[data-act="coAll"]');
       await a.waitForSelector("#caT");
       assert.match(await text(a, "#castNew"), /Who gets it \| Everyone[\s\S]*Send to 1/);
       await fillSure(a, "#caT", "No sessions on Monday.");
@@ -1114,7 +1140,7 @@ try {
       );
       assert.match(
         await text(a, '#main [data-act="coClient"][data-id^="u:"]'),
-        /Bee \| Live \| (Slipping|Behind)/,
+        /Bee \| Live[\s\S]*(On track|Check in|Book a call)/,
       );
       assert.doesNotMatch(over, /Physique/, "nothing on weight unless shared");
       await shot(a, "coach-client-overview", true);
@@ -1124,6 +1150,8 @@ try {
   await step(
     "a coach's page: someone applies from the link, the coach accepts, and they are asked what to share",
     async () => {
+      // Your page is on the Business page, under More on a phone
+      await viaMore(a, '#main [data-tab="biz"]');
       await a.click('[data-act="cgPage"]');
       assert.equal(await a.inputValue("#pgName"), "Coach Ann");
       await a.fill("#pgSlug", "coach-ann");
@@ -1280,6 +1308,7 @@ try {
       assert.equal(copyOf(l).share.cycle, 1);
       // the coach sees where she is
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
       await a.waitForSelector("#cyAbout", { timeout: 20000 });
@@ -1333,9 +1362,11 @@ try {
         ).data.every((l) => l.status === "paused" && !l.coach_status),
       );
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]', {
         timeout: 20000,
       });
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
       await a.waitForSelector("#ccBody");
       assert.match(await text(a, "#ccBody"), /Bee has stopped sharing with you/);
@@ -1352,6 +1383,7 @@ try {
       await b.click('[data-act="myCoach"]');
       assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
       await closeSheets(b);
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Bee")');
       await a.waitForSelector("#cgPausedNote");
       await a.click('#cgPausedNote [data-act="coEndAsk"]');
@@ -1374,8 +1406,9 @@ try {
       await b.click("#chipYou").catch(() => {});
       assert.match(await text(b, "#main"), /Join a coach/);
       await a.reload();
-      await a.waitForSelector('[data-act="cgInvite"]', { timeout: 20000 });
+      await a.waitForSelector('nav.tabs [data-act="coAdd"]', { timeout: 20000 });
       await a.waitForTimeout(2500);
+      await toClients(a);
       assert.equal(
         await a
           .locator('[data-act="coClient"][data-id^="u:"]:has-text("Bee")')
@@ -1395,7 +1428,7 @@ try {
     "an invitation with an email is waiting when that person signs in, with no code to type",
     async () => {
       const mail = `coach-dee-${Date.now()}@example.test`;
-      await a.click('[data-act="cgInvite"]');
+      await invite(a);
       await a.fill("#ciName", "Dee");
       await a.fill("#ciMail", mail.toUpperCase());
       await a.click("#ciGo");
@@ -1452,6 +1485,7 @@ try {
           data: { week: monday(n), kg, kcal, prot: 130, days: 6, weighs: 3, sess: 3, plan: 3 },
         });
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody table.mini", { timeout: 15000 });
@@ -1502,6 +1536,7 @@ try {
       await closeSheets(d);
       // the coach: the Photos tab shows the one shared photo, through a signed link
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="prog"]');
@@ -1529,6 +1564,7 @@ try {
       );
       await closeSheets(d);
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="prog"]');
@@ -1608,6 +1644,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="cal"]');
       await a.click('[data-act="coEv"]');
@@ -1641,6 +1678,7 @@ try {
       }, 90000);
       await closeSheets(a);
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="cal"]');
@@ -1659,6 +1697,7 @@ try {
           return !!(v && test(v));
         });
       await closeSheets(a);
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       // the consultation form: Ember's starter, as the coach has not built their own
@@ -1734,6 +1773,7 @@ try {
 
       // the coach: the consultation is in the inbox to answer; the self check-in is not something to answer
       await a.reload();
+      await toHome(a);
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       assert.match(await text(a, "#main"), /Needs you[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
       assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
@@ -1751,6 +1791,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="food"]');
       await a.click('[data-act="coMeal"]');
@@ -1812,6 +1853,7 @@ try {
       });
       await closeSheets(a);
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody .ctabs");
@@ -1878,6 +1920,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="food"]');
       await a.waitForSelector('#cvDiary [data-act="cmtOn"][data-k="meal"]');
@@ -2027,6 +2070,7 @@ try {
       assert.match(await text(a, "#mxPhone .crow >> nth=0"), /Dee[\s\S]*You: Same again tomorrow/);
       await shot(a, "coach-messages-phone");
       await a.click('nav.tabs [data-tab="clients"]');
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.waitForSelector("#ccBody");
       // a daily pulse: the coach asks, the client taps three times, the coach sees a line
@@ -2056,6 +2100,7 @@ try {
       );
       await closeSheets(a);
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
@@ -2069,6 +2114,7 @@ try {
     async () => {
       const d = browser.contexts().pop().pages()[0];
       await closeSheets(a);
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('[data-act="cgCkForm"][data-kind="ck"]');
@@ -2133,6 +2179,7 @@ try {
       // the coach: the review leaves out what was not asked, shows the photo, and sends targets with the reply
       await a.reload();
       // the row's own button opens the most pressing thing, this week's check-in; older ones are listed under it
+      await toHome(a);
       await a.waitForSelector('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
       await a.click('#coQueue button.btn[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       await a.waitForSelector("#ckrBody", { timeout: 15000 });
@@ -2191,6 +2238,7 @@ try {
         });
       await admin.from("coach_weeks").delete().eq("link_id", link).eq("week", monday(1));
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="food"]');
@@ -2299,6 +2347,7 @@ try {
       });
       await closeSheets(d);
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="files"]');
@@ -2366,6 +2415,7 @@ try {
       ).catch((e) => {
         throw new Error(e.message + " | the function answered: " + autoLog.join(" ; "));
       });
+      await toHome(a);
       if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
       await a.waitForSelector('#coQueue .dh-row:has-text("Dee") button.btn[data-act="runSend"]', { timeout: 20000 });
       assert.match(await text(a, '#coQueue .dh-row:has-text("Dee"):has([data-act="runSend"])'), /A new client: send my message, ready to go · Welcome aboard, Dee\. Log one thing today\./);
@@ -2381,6 +2431,7 @@ try {
       );
       // it does not fire a second time for the same client, and the record says what happened
       await a.reload();
+      await toHome(a);
       await a.waitForSelector("#coQueue", { timeout: 20000 });
       await a.waitForTimeout(1500);
       assert.equal(await a.locator('#coQueue .dh-row:has-text("Dee") [data-act="runSend"]').count(), 0);
@@ -2419,10 +2470,12 @@ try {
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
       // the queue on a phone shows its first few; "more" opens the rest in place
+      await toHome(a);
       if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
       await a.waitForSelector('#coQueue .dh-row:has-text("Fiona Kelly")');
       assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
       // an agreement in the coach's own words
+      await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
       await a.click('[data-act="ccTab"][data-t="ck"]');
       await a.click('#cgAgree [data-act="coAgree"]');
@@ -2466,6 +2519,7 @@ try {
       await clear(d);
       // the coach: the screening waits in the queue and says there was a yes; the agreement is on record and asks for no reply
       await a.reload();
+      await toHome(a);
       await a.waitForSelector('#coQueue .dh-row:has-text("Health screening")', { timeout: 20000 });
       assert.equal(await a.locator('#coQueue .dh-row:has-text("Agreement")').count(), 0);
       // on the row it is either the thing its button opens, or one of the smaller things listed under it
@@ -2554,6 +2608,7 @@ try {
       assert.match(ics, /^BEGIN:VCALENDAR[\s\S]*BEGIN:VEVENT[\s\S]*DTSTART:\d{8}T\d{6}Z[\s\S]*SUMMARY:Check-in call with Dee[\s\S]*END:VCALENDAR$/);
       assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1, "only the booked time, not the open one");
       await closeSheets(a);
+      await toHome(a);
       await until("the call in the days ahead", async () => {
         if (await a.locator('#dhAhead[aria-expanded="false"]').count()) await a.click("#dhAhead");
         return /18:00 \| Check-in call with Dee \| Booked by them, 30 min/.test(await text(a, "#coAgenda"));
@@ -2641,6 +2696,7 @@ try {
       await closeSheets(d);
       // the coach sees who has opened what, and who has finished
       await a.reload();
+      await toClients(a);
       await a.waitForSelector('[data-act="coClient"][data-id^="u:"]:has-text("Dee")', { timeout: 20000 });
       await toLibrary(a);
       await a.click('[data-act="lbShelf"][data-s="vault"]');
@@ -2653,7 +2709,7 @@ try {
       // a broadcast to everyone that carries the checklist: each client's name in it, a card to open, and a line
       // that says it went to several
       await a.click('nav.tabs [data-tab="clients"]');
-      await a.click('[data-act="coAll"]');
+      await viaMore(a, '[data-act="coAll"]');
       await a.waitForSelector("#caT");
       await fillSure(a, "#caT", "Morning {name}, one to tick off before the weekend.");
       await a.selectOption("#caI", { label: "Before your first session" });
