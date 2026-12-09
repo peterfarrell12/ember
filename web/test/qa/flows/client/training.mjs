@@ -174,7 +174,8 @@ export default [
       // a programme that starts asks which days it is trained on, unless the days picked already fit
       if (await b.waitForSelector('#fdBody', { timeout: 4000 }).catch(() => null)) {
         await ctx.snap(b, 'tr.days', { name: 'Client: which days the programme is trained on' });
-        await b.click('[data-act="fdSave"]');
+        // "Not now" leaves every day open, so the session can be started whatever weekday this runs on
+        await b.click('button[data-act="close"]:has-text("Not now")');
         await b.waitForSelector('#fdBody', { state: 'detached' });
       }
       await settle(b, 600);
