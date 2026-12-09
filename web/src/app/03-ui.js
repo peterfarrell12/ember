@@ -205,6 +205,7 @@ function render() {
   setTimeout(sqOfferInvite, 0);
   setTimeout(cgOfferInvite, 0);
   setTimeout(cgOfferPage, 0);
+  setTimeout(tmOfferInvite, 0);
   const st = streak();
   const cs = $('#chipStreak');
   cs.classList.toggle('off', !st.todayDone);

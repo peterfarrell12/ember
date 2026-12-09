@@ -108,6 +108,9 @@ jobs:
       - name: Adding a client in one screen (what one invitation brings, handed over on accepting) and Remind me rules
         working-directory: supabase
         run: npm run test:addclient
+      - name: Coaching teams (the owner sees a client only once they agree, never their cycle, and sets nothing)
+        working-directory: supabase
+        run: npm run test:teams
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

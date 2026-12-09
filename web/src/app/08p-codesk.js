@@ -49,6 +49,7 @@ function coSidebar() {
             'settings',
             'forms',
             'biz',
+            'team',
           ].includes(S.tab)
         ? S.tab
         : 'home',
@@ -80,7 +81,7 @@ function coSidebar() {
         : ''
     }
     ${coachingOn() ? item('casts', 'send', 'Broadcasts') : ''}
-    ${/* the team view puts its entry here */ ''}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}
     ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
     <div class="sb-sep"></div>
     ${item('biz', 'card', 'Business', bzWaiting(), true)}
@@ -97,6 +98,7 @@ function coSidebar() {
     ${item('feed', 'pulse', 'Activity')}
     ${item('library', 'book', 'Library')}
     ${item('biz', 'flag', 'Business', bzWaiting(), true)}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}
     ${
       coachingOn()
         ? `<div class="sb-g">Reach your clients</div>
@@ -731,6 +733,8 @@ function coDeskView() {
                         ? bzPage()
                         : S.tab === 'ccal' && guided()
                           ? cclPage()
+                          : S.tab === 'team' && teamOn()
+                            ? `<div class="pg-lib pg-tm">${tmPage()}</div>`
                           : S.tab === 'feed'
                             ? `<div class="pg-feed">${coFeed()}</div>`
                             : guided()

@@ -902,6 +902,7 @@ const CK_GO = [
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
   ['biz', 'Business: your page, enquiries, money', 'flag'],
+  ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'sliders'],
@@ -971,6 +972,7 @@ function ckFind(q) {
       if (
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
+        (tab !== 'team' || teamOn()) &&
         (!s ||
           l.toLowerCase().includes(s) ||
           (guided() && tab === 'home' && 'coach command'.includes(s)) ||

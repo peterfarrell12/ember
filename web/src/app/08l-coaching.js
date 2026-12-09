@@ -56,6 +56,7 @@ async function cgLoad(force) {
       CG.cks,
       CG.page,
       CG.inbox2,
+      CG.team,
       P.co,
       CG.wk,
       PAY.reqs,
@@ -152,9 +153,13 @@ async function cgLoad(force) {
         api.tz(tz).catch(() => {});
       }
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
+      // the team their coach works in, if any, and whether they agreed to its owner seeing what they share
+      CG.team = await api.teamForMe().catch(() => CG.team || null);
       cgPublish();
       cgWeeksSend();
     }
+    if (!coach || coach.status === 'invited') CG.team = null;
+    if (P.mode === 'coach') await tmLoad(force); // the team this coach owns or is in (08vw-team.js)
     await cgMsgs();
     // an invitation a coach addressed to this person's email shows up without a code being passed along
     if (!coach && !LS.get('ember:coachcode')) {
@@ -769,7 +774,7 @@ A.myCoach = () => {
   const paused = l.status === 'paused';
   openSheet(
     `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
-      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
+      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}${tmShareRow()}</div>`}
       ${CG_PROMISE}</div>
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
     ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}
@@ -1009,9 +1014,13 @@ function cgClientNote(c) {
 
 /* ---------- see their app: the client's own screens, from the copy they share, read-only ---------- */
 A.coViewAs = () => {
-  const c = getClient(CC),
-    v = c && c.view;
-  if (!v) return toast('They have not shared anything to show yet.');
+  const c = getClient(CC);
+  if (!c || !c.view) return toast('They have not shared anything to show yet.');
+  cgLens(c);
+};
+/* `more` is kept with what is put back afterwards: a team's owner comes back to the Team page (08vw-team.js) */
+function cgLens(c, more = {}) {
+  const v = c.view;
   closeAll();
   DEMO = {
     P,
@@ -1024,6 +1033,7 @@ A.coViewAs = () => {
     foods: S.foods,
     as: c.name,
     back: c.id,
+    ...more,
   };
   LENS = true;
   P = fixProfile({ ...clone(v.profile), mode: 'me', onboarded: true });
@@ -1038,13 +1048,18 @@ A.coViewAs = () => {
   S.tab = 'today';
   render();
   $('#main').scrollTop = 0;
-};
+}
 /* called by previewOff when the preview was a client's app */
 function cgLeaveLens(o) {
   LENS = false;
   S.progs = o.progs;
   S.recipes = o.recipes;
   S.foods = o.foods;
+  if (o.team) {
+    // a team's owner was looking at a coach's client: back to that client on the Team page
+    S.tab = 'team';
+    return render();
+  }
   S.tab = 'clients';
   render();
   A.coClient({ id: o.back });

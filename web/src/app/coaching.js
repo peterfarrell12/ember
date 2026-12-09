@@ -509,6 +509,8 @@ const REASONS = [
   'too_many',
   'ended',
   'not_signed_in',
+  'in_team',
+  'has_team',
 ];
 const fail = error => {
   const text = String((error && error.message) || '');
@@ -1069,6 +1071,32 @@ export function coachingApi(client, userId) {
       return { inbox: data.filter(a => a.coach_id === userId), mine: data.filter(a => a.user_id === userId) };
     },
     answerApplication: (id, accept) => rpc('coach_application_answer', { p_id: id, p_accept: !!accept }),
+    /* ----- a coaching team: an owner, the coaches they invited, and the clients who agreed (team.js) ----- */
+    /** The team the caller owns or is in, or null. */
+    teamMine: () => rpc('coach_team_mine', {}),
+    teamMake: (name, ownerName) => rpc('coach_team_make', { p_name: name, p_owner_name: ownerName }),
+    teamSet: (name, ownerName) => rpc('coach_team_set', { p_name: name, p_owner_name: ownerName }),
+    /** Owner: invite a coach. Returns { id, code }. */
+    teamInvite: name => rpc('coach_team_invite', { p_name: name || '' }),
+    /** Owner: take a coach out of the team, or take an invitation back. */
+    teamRemove: memberId => rpc('coach_team_remove', { p_member: memberId }),
+    teamDrop: () => rpc('coach_team_drop', {}),
+    /** Who an invitation to a team is from: { team, owner, own }. */
+    teamPeek: code => rpc('coach_team_peek', { p_code: code }),
+    teamJoin: (code, name) => rpc('coach_team_join', { p_code: code, p_name: name || '' }),
+    teamLeave: () => rpc('coach_team_leave', {}),
+    /** Client: the team their coach works in and whether they agreed to its owner seeing what they share, or null. */
+    teamForMe: () => rpc('coach_team_for_me', {}),
+    /** Client: switch that on or off. */
+    teamAgree: on => rpc('coach_team_agree', { p_on: !!on }),
+    /** Owner: every client who agreed, across the team's coaches, with the short summary their app sends. */
+    teamClients: () => rpc('coach_team_clients', {}),
+    /** Owner: one of those clients in full: the shared copy, twelve weeks and their last check-ins. */
+    teamClient: linkId => rpc('coach_team_client', { p_link: linkId }),
+    /** Owner: the conversation a client and their coach have, after a given id. */
+    teamMessages: (linkId, afterId = 0) => rpc('coach_team_messages', { p_link: linkId, p_after: afterId }),
+    /** Owner: write into that conversation, as the owner. */
+    teamSend: (linkId, body) => rpc('coach_team_send', { p_link: linkId, p_body: body }),
   };
 }
 

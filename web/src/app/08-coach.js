@@ -769,17 +769,19 @@ function viewCoach() {
                     ? fmPage()
                     : S.tab === 'biz'
                       ? bzPage()
-                      : S.tab === 'ccal' && guided()
-                        ? cclPage()
-                        : !guided()
-                          ? coClients()
-                          : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
-                            ? coInboxQueue()
-                            : S.tab === 'clients'
-                              ? cmClientsPhone()
-                              : S.tab === 'more'
-                                ? cmMore()
-                                : dhPhone();
+                      : S.tab === 'team' && teamOn()
+                        ? tmPage()
+                        : S.tab === 'ccal' && guided()
+                          ? cclPage()
+                          : !guided()
+                            ? coClients()
+                            : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
+                              ? coInboxQueue()
+                              : S.tab === 'clients'
+                                ? cmClientsPhone()
+                                : S.tab === 'more'
+                                  ? cmMore()
+                                  : dhPhone();
 }
 
 /* ---------- clients ---------- */

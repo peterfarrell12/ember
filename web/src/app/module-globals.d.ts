@@ -73,6 +73,7 @@ import * as m70 from './devices.js';
 import * as m71 from './foodhealth.js';
 import * as m72 from './roadplan.js';
 import * as m73 from './progplan.js';
+import * as m74 from './team.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -948,4 +949,15 @@ declare global {
   const rowExtras: typeof m73.rowExtras;
   const blocksOut: typeof m73.blocksOut;
   const setOut: typeof m73.setOut;
+  const TEAM_MAX: typeof m74.TEAM_MAX;
+  const TEAM_HASH: typeof m74.TEAM_HASH;
+  const teamCode: typeof m74.teamCode;
+  const coachName: typeof m74.coachName;
+  const teamCounts: typeof m74.teamCounts;
+  const teamFilter: typeof m74.teamFilter;
+  const notAgreedWords: typeof m74.notAgreedWords;
+  const msgBy: typeof m74.msgBy;
+  const teamThread: typeof m74.teamThread;
+  const teamConsent: typeof m74.teamConsent;
+  const teamJoinWords: typeof m74.teamJoinWords;
 }

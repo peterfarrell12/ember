@@ -485,6 +485,7 @@ function coBox() {
       cgOfferCard(),
       cgAskCards(),
       agreeCard(),
+      tmAskCard(),
       holdStrip(),
       reportCard(),
       cgCheckinCard(),

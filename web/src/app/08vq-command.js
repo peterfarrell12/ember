@@ -375,6 +375,6 @@ function cmMore() {
     `${on || grSample() ? tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.groups"') + tile('tab', 'flag', 'Challenges', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,
   )}${grid(
     'Your business',
-    `${tile('tab', 'card', 'Business', 'data-tab="biz" data-tour="nav.biz"', bzWaiting())}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange Command')}`,
+    `${tile('tab', 'card', 'Business', 'data-tab="biz" data-tour="nav.biz"', bzWaiting())}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange Command')}`,
   )}</div>${payKitTile()}`;
 }
