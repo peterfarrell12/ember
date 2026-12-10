@@ -248,7 +248,7 @@ try {
     await pg.waitForSelector(`.cs-d.cye[data-date="${D(28)}"]`);
     await pg.click(`.cs-d[data-date="${D(28)}"]`);
     assert.match(await text(pg, '#cyCalRow'), /Period expected \| Estimate/);
-    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('#calHead [data-act="tab"]'); // the calendar is a page: back to where it was opened
   });
 
   await step('Progress has a Cycle view: today, her cycles, what she noticed, and what it is not for', async () => {
@@ -338,7 +338,7 @@ try {
     await pg.click('[data-act="calNav"][data-n="1"]');
     await pg.waitForSelector('#calBody .cs.open');
     assert.equal(await pg.locator('.cs-d.cye').count(), 0);
-    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('#calHead [data-act="tab"]');
   });
 
   await step('a copy can be saved, with a row a day', async () => {

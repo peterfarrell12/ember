@@ -2407,7 +2407,7 @@ function dayChecks() {
 let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h)) S.tab = h;
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices', 'cal'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
   try {
@@ -2520,7 +2520,10 @@ const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h) && h !== S.tab) {
+  if (
+    ['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices', 'cal'].includes(h) &&
+    h !== S.tab
+  ) {
     S.tab = h;
     render();
   }

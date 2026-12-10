@@ -29,7 +29,20 @@ function csTile(k, o) {
     tk = today(),
     can = o.can ? o.can.has(k) : null,
     count = m.n + m.more;
-  return `<button class="cs-d ${k === tk ? 'now' : ''} ${k === o.sel ? 'sel' : ''} ${o.month && k.slice(0, 7) !== o.month ? 'out' : ''} ${m.st ? 'r-' + m.st : ''} ${can === true ? 'can' : can === false ? 'cant' : ''} ${m.cls || ''}" data-act="${o.act}" data-date="${k}" data-d="${k}"${o.drop ? ` data-drop="${k}"` : ''} aria-pressed="${k === o.sel}" aria-label="${esc(longDate(k) + (m.st ? ', ' + CS_SAY[m.st] : '') + (m.say ? ': ' + m.say : ''))}">${o.month ? '' : `<small>${WD[wdOf(k)]}</small>`}<span class="cs-n">${csRing(m)}<b class="tn">${pdate(k).getDate()}</b>${count > 1 && !o.month ? `<em class="tn">${count > 9 ? '9+' : count}</em>` : ''}</span><u class="cs-f ${m.food || ''}"></u></button>`;
+  return `<button class="cs-d ${k === tk ? 'now' : ''} ${k === o.sel ? 'sel' : ''} ${o.month && k.slice(0, 7) !== o.month ? 'out' : ''} ${m.st ? 'r-' + m.st : ''} ${can === true ? 'can' : can === false ? 'cant' : ''} ${m.cls || ''}" data-act="${o.act}" data-date="${k}" data-d="${k}"${o.drop ? ` data-drop="${k}"` : ''} aria-pressed="${k === o.sel}" aria-label="${esc(longDate(k) + (m.st ? ', ' + CS_SAY[m.st] : '') + (m.say ? ': ' + m.say : ''))}">${o.month ? '' : `<small>${WD[wdOf(k)]}</small>`}<span class="cs-n">${csRing(m)}<b class="tn">${pdate(k).getDate()}</b>${count > 1 && !o.month ? `<em class="tn">${count > 9 ? '9+' : count}</em>` : ''}</span><u class="cs-f ${m.food || ''}"></u>${o.names ? csNames(o.names(k)) : ''}</button>`;
+}
+/* on a computer's month, what is on a day written by name under the date: three at most, then how many more */
+function csNames(list) {
+  if (!list || !list.length) return '';
+  const shown = list.length > 3 ? list.slice(0, 2) : list;
+  return `<span class="cs-ns">${shown
+    .map(
+      x =>
+        `<span class="cs-nm ${x.cls || ''}${x.done ? ' done' : x.missed ? ' miss' : ''}"><i></i><span class="ell">${esc(x.t)}</span></span>`,
+    )
+    .join(
+      '',
+    )}${list.length > shown.length ? `<span class="cs-nm more">${list.length - shown.length} more</span>` : ''}</span>`;
 }
 /**
  * The strip of one week, or the whole month when it is open.
@@ -38,8 +51,8 @@ function csTile(k, o) {
  */
 function csDays(o) {
   const keys = o.open ? monthKeys(o.month) : weekKeys(o.sel),
-    tiles = keys.map(k => csTile(k, { ...o, month: o.open ? o.month : '' })).join('');
-  return `<div class="cs ${o.open ? 'open' : ''} ${o.can ? 'moving' : ''} ${o.dir ? (o.dir > 0 ? 'in-r' : 'in-l') : ''}" data-swipe="${o.swipe}">${o.open ? `<div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div>` : ''}<div class="cs-g">${tiles}</div><button class="cs-grip" data-act="${o.tog}" aria-label="${o.open ? 'Show one week' : 'Show the whole month'}" aria-expanded="${!!o.open}"><i></i></button></div>`;
+    tiles = keys.map(k => csTile(k, { ...o, month: o.open ? o.month : '', names: o.open ? o.names : null })).join('');
+  return `<div class="cs ${o.open ? 'open' : ''} ${o.open && o.names ? 'named' : ''} ${o.can ? 'moving' : ''} ${o.dir ? (o.dir > 0 ? 'in-r' : 'in-l') : ''}" data-swipe="${o.swipe}">${o.open ? `<div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div>` : ''}<div class="cs-g">${tiles}</div><button class="cs-grip" data-act="${o.tog}" aria-label="${o.open ? 'Show one week' : 'Show the whole month'}" aria-expanded="${!!o.open}"><i></i></button></div>`;
 }
 /* the line above it: the month, which opens and folds the month, with Today and the two arrows */
 function csHead(o) {

@@ -497,6 +497,33 @@ try {
       await ph.context().close();
     });
   }
+
+  await step(
+    "a person's own calendar on a computer is a page: the month open with what is on each day by name",
+    async () => {
+      const pc = await coach(1280, 900, true);
+      await pc.click('.sb-i[data-act="cal"]');
+      await pc.waitForSelector('#calHead');
+      assert.equal(await pc.locator('.scrim').count(), 0, 'a page, not a sheet');
+      assert.equal(await pc.getAttribute('.sb-i[data-act="cal"]', 'aria-current'), 'page');
+      assert.equal(await pc.locator('#calBody .cs.open.named').count(), 1, 'the month is open');
+      // an event of their own on a day ahead shows by name in its square
+      const t3 = plus(today(), 3);
+      if (!(await pc.locator(`#calBody .cs-d[data-d="${t3}"]`).count()))
+        await pc.click('[data-act="calNav"][data-n="1"]');
+      await pc.click(`#calBody .cs-d[data-d="${t3}"]`);
+      assert.equal(await pc.locator('#calBody .cs.open').count(), 1, 'picking a day keeps the month open');
+      await pc.click('#calDayB [data-act="calAddMenu"]');
+      await pc.waitForSelector('#evT');
+      await pc.fill('#evT', 'Club match');
+      await pc.click('[data-act="calEvSave"]');
+      await pc.waitForSelector(`#calBody .cs-d[data-d="${t3}"] .cs-nm >> text=Club match`);
+      await shot(pc, 'me-page-1280');
+      await pc.click('#calHead [data-act="tab"]');
+      await pc.waitForSelector('#fvHead');
+      await pc.context().close();
+    },
+  );
 } finally {
   await browser.close();
   server.kill();

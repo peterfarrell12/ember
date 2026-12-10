@@ -345,7 +345,7 @@ try {
       await pg.click('#calBody .cs-t');
       await pg.waitForSelector('#calBody .cs.open');
       assert.ok((await pg.locator('#calBody .cs-d[class*="r-"]').count()) >= 2, 'rings across the month');
-      await pg.click('.sheet:has(#calBody) [data-act="close"]');
+      await pg.click('#calHead [data-act="tab"]'); // the calendar is a page: back to Overview
     },
   );
 
