@@ -566,7 +566,7 @@ export const TOURS = {
   me: [
     {
       id: 'me-today',
-      v: 5,
+      v: 6,
       t: 'Overview',
       s: 'What today needs, how you are trending, and the quickest ways to add something.',
       mins: 1,
@@ -592,7 +592,7 @@ export const TOURS = {
           at: 'today.progress',
           go: 'me.today',
           t: 'Your progress',
-          s: 'Steps, sleep, weight and photos as small charts, once there is something to draw. Each one opens the full view.',
+          s: 'How far you are from your goal, how this week is going, and your strength, steps, sleep and photos once there is something to show. See all progress opens the rest.',
         },
         {
           at: 'today.add',

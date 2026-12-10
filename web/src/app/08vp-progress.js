@@ -225,17 +225,17 @@ function pgStrip(c, D, X, from) {
         tr.map(x => ({ d: x.d, v: x.t })),
         from,
       );
-    out.push(
-      sp
-        ? tile(
-            'pgTW',
-            'Weight, trend',
-            r1(sp.b.v) + '<small> kg</small>',
-            sp.d != null ? pgSign(sp.d) + ' kg ' + pgPerLabel(c) : 'One weigh-in in the period',
-            spark(sp.pts.map(x => x.v)),
-          )
-        : tile('pgTW', 'Weight, trend', '<small>No weigh-ins</small>', ''),
-    );
+    // the person's own Body view has the weight card right below, so the strip leaves weight to it
+    if (sp && !D.me)
+      out.push(
+        tile(
+          'pgTW',
+          'Weight, trend',
+          r1(sp.b.v) + '<small> kg</small>',
+          sp.d != null ? pgSign(sp.d) + ' kg ' + pgPerLabel(c) : 'One weigh-in in the period',
+          spark(sp.pts.map(x => x.v)),
+        ),
+      );
     const waist = pgMeasKeys(X.meas).find(k => /waist/i.test(k)),
       ws = waist && pgSpan(pgMeasSeries(X.meas, waist), from);
     if (ws)
@@ -257,33 +257,34 @@ function pgStrip(c, D, X, from) {
         n++;
       }
     }
-    out.push(
-      n
-        ? tile(
-            'pgTM',
-            'All measurements',
-            pgSign(Math.round(tot * 10) / 10) + '<small> cm</small>',
-            'Across ' + n + ' site' + (n === 1 ? '' : 's') + ', ' + pgPerLabel(c),
-          )
-        : tile('pgTM', 'All measurements', '<small>Not enough yet</small>', 'Two sets of measurements make a change'),
-    );
+    // a tile is drawn only with a figure behind it (P16): until two sets of measurements make a change, none
+    if (n)
+      out.push(
+        tile(
+          'pgTM',
+          'All measurements',
+          pgSign(Math.round(tot * 10) / 10) + '<small> cm</small>',
+          'Across ' + n + ' site' + (n === 1 ? '' : 's') + ', ' + pgPerLabel(c),
+        ),
+      );
   }
-  if (!D.shares('training')) out.push(off('pgTL', 'Strength'));
+  // strength and sleep have sections of their own on the person's Progress page (Training, Activity and sleep)
+  if (D.me);
+  else if (!D.shares('training')) out.push(off('pgTL', 'Strength'));
   else {
     const top = pgLifts(X.lifts, from)[0];
-    out.push(
-      top
-        ? tile(
-            'pgTL',
-            esc(top.n) + ', best',
-            r0(top.sp.b.v) + '<small> kg</small>',
-            (top.sp.d != null ? pgSign(top.sp.d, 0) + ' kg, ' : '') + 'Estimate',
-            spark(top.sp.pts.map(x => x.v)),
-          )
-        : tile('pgTL', 'Strength', '<small>No lifts yet</small>', ''),
-    );
+    if (top)
+      out.push(
+        tile(
+          'pgTL',
+          esc(top.n) + ', best',
+          r0(top.sp.b.v) + '<small> kg</small>',
+          (top.sp.d != null ? pgSign(top.sp.d, 0) + ' kg, ' : '') + 'Estimate',
+          spark(top.sp.pts.map(x => x.v)),
+        ),
+      );
   }
-  if (c.kind === 'manual') out.push('');
+  if (c.kind === 'manual' || D.me) out.push('');
   else if (!D.shares('recovery')) out.push(off('pgTS', 'Sleep'));
   else {
     const nt = pgNights(D, X, from),
@@ -291,21 +292,21 @@ function pgStrip(c, D, X, from) {
       now = pgMean(nt.sl.slice(-half)),
       was = pgMean(nt.sl.slice(0, nt.sl.length - half)),
       avg = pgMean(nt.sl);
-    out.push(
-      avg != null
-        ? tile(
-            'pgTS',
-            'Sleep a night',
-            sleepTxt(avg),
-            now != null && was != null && Math.abs(now - was) >= 0.1
-              ? (now > was ? 'Up ' : 'Down ') + Math.round(Math.abs(now - was) * 60) + ' min, late against early'
-              : pgPerLabel(c).replace(/^over /, 'Average over '),
-            spark(nt.sl),
-          )
-        : tile('pgTS', 'Sleep a night', '<small>Nothing recorded</small>', ''),
-    );
+    if (avg != null)
+      out.push(
+        tile(
+          'pgTS',
+          'Sleep a night',
+          sleepTxt(avg),
+          now != null && was != null && Math.abs(now - was) >= 0.1
+            ? (now > was ? 'Up ' : 'Down ') + Math.round(Math.abs(now - was) * 60) + ' min, late against early'
+            : pgPerLabel(c).replace(/^over /, 'Average over '),
+          spark(nt.sl),
+        ),
+      );
   }
-  return `<div class="stat4 pg-strip" id="pgStrip">${out.filter(Boolean).join('')}</div>`;
+  const got = out.filter(Boolean);
+  return got.length ? `<div class="stat4 pg-strip n${got.length}" id="pgStrip">${got.join('')}</div>` : '';
 }
 
 /* the weight trend over the period, against the goal */
@@ -711,6 +712,7 @@ function viewBody() {
     D = cvData(c),
     X = pgData(c, D),
     from = pgFrom(c);
-  const w7 = wt7Html(P.wts, true);
-  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${w7 ? `<section class="card stack" id="myWt7"><h2>This week’s weight</h2>${w7}</section>` : ''}${viewWeight(PG.p === '4' ? 28 : PG.p === '12' ? 84 : 0)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
+  // weight is said once: the 7-day average, low and high sit inside the weight card (viewWeight), not in a card
+  // of their own; strength and sleep are in Training and in Activity and sleep
+  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${viewWeight(PG.p === '4' ? 28 : PG.p === '12' ? 84 : 0)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}`;
 }

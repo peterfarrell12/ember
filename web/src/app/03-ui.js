@@ -268,14 +268,17 @@ function render() {
                         : S.tab === 'myck' && navNew()
                           ? viewMyCk()
                           : S.tab === 'progress'
-                            ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                            ? (navNew() && !mineOn() ? nvBackHead('Progress', 'today', 'nvProgress') : '') +
+                              viewProgress()
                             : S.tab === 'quests'
                               ? questsHead() + viewQuests()
                               : S.tab === 'devices' && navNew()
                                 ? viewDevices()
-                                : S.tab === 'settings' && guided()
-                                  ? viewMySettings()
-                                  : viewMore()) +
+                                : S.tab === 'cal' && navNew()
+                                  ? viewCal()
+                                  : S.tab === 'settings' && guided()
+                                    ? viewMySettings()
+                                    : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

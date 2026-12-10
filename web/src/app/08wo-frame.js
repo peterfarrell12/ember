@@ -13,15 +13,17 @@
 
 /* which tab is lit: a page reached from a tab lights the tab it came from */
 const nvCur = () =>
-  S.tab === 'progress' || S.tab === 'quests'
-    ? 'today'
-    : S.tab === 'settings' || S.tab === 'devices' || S.tab === 'myck'
-      ? 'you'
-      : S.tab === 'cookbook' || S.tab === 'shop'
-        ? 'nutrition'
-        : S.tab === 'pbuild'
-          ? 'train'
-          : S.tab;
+  S.tab === 'cal' && typeof CAL !== 'undefined' && CAL && CAL.from
+    ? CAL.from
+    : S.tab === 'progress' || S.tab === 'quests' || S.tab === 'cal'
+      ? 'today'
+      : S.tab === 'settings' || S.tab === 'devices' || S.tab === 'myck'
+        ? 'you'
+        : S.tab === 'cookbook' || S.tab === 'shop'
+          ? 'nutrition'
+          : S.tab === 'pbuild'
+            ? 'train'
+            : S.tab;
 /* what waits in Hub: unread messages from the coach and the groups, and forms that are due */
 const hubCount = () => (coached() ? myUnread() + grcUnread() + formsDue().length : 0);
 const EMBER_MARK = `<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="18.1" cy="5.9" r="2.5" fill="currentColor"/></svg>`;
@@ -175,103 +177,6 @@ function fvWorkout(tk) {
     btn = `<button class="btn sm" data-act="trainStart">Start</button>`;
   }
   return `<section class="fv-card fv-wo" id="fvWorkout" data-tour="today.next"><button class="fv-hd" data-act="tab" data-tab="train" aria-label="${name}. Open Fitness"><h2>${ic('dumbbell')}${name}</h2><span>${meta}</span></button><div class="fv-wf">${dots}<span class="grow"></span>${btn}</div></section>`;
-}
-/* "Your progress": how things are trending, each a small chart that opens the full view. A tile is drawn only
-   when there is something to draw. */
-let fvPhotosAsked = false;
-function fvProgress(tk) {
-  const keys = Array.from({ length: 7 }, (_, i) => addDays(tk, i - 6)),
-    hs = keys.map(k => P.hist[k] || {}),
-    avg = a => {
-      const v = a.filter(x => x > 0);
-      return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0;
-    },
-    tiles = [],
-    wide = [];
-  const steps = hs.map(h => +h.st || 0),
-    sg = fvStepGoal();
-  if (steps.some(Boolean))
-    tiles.push(
-      `<button class="fv-pt" data-act="fvProg" data-v="move" id="fvSteps"><span class="fv-pk">${ic('pulse')}Steps</span><b class="num">${fmt(r0(avg(steps)))}</b><small>a day, last 7 days</small>${fvBars(steps, sg ? sg.v : 0)}</button>`,
-    );
-  const sleep = hs.map(h => +h.sl || 0);
-  if (sleep.some(Boolean)) {
-    // where the latest night came from is said, as the Recovery tile said it: WHOOP, typed in, or the phone's health store
-    const lk = keys.filter(k => +(P.hist[k] || {}).sl > 0).slice(-1)[0] || tk,
-      lh = P.hist[lk] || {},
-      from = lh.ws
-        ? 'WHOOP'
-        : Array.isArray(lh.ty) && lh.ty.includes('sl')
-          ? 'Typed by you'
-          : hkOn()
-            ? hkName()
-            : 'Wearable';
-    tiles.push(
-      `<button class="fv-pt" data-act="body" data-date="${lk}" id="fvSleep" aria-label="Sleep, ${sleepTxt(avg(sleep))} a night over the last 7 days. ${from}. Open the night in detail"><span class="fv-pk">${ic('moon')}Sleep</span><b class="num">${sleepTxt(avg(sleep))}m</b><small>a night, last 7 days · ${esc(from)}</small>${fvLine(sleep) || fvBars(sleep, 0)}</button>`,
-    );
-  }
-  // weight: the average of the last seven days' weigh-ins with the low and the high, so one heavy day reads as one day
-  const wts = P.wts.slice().sort((a, b) => (a.d < b.d ? -1 : 1));
-  if (wts.length) {
-    const wk = wts.filter(w => w.d >= keys[0]),
-      use = wk.length ? wk : wts.slice(-1),
-      kg = use.map(w => w.kg),
-      line = fvLine(
-        wts.slice(-30).map(w => w.kg),
-        170,
-        50,
-      );
-    wide.push(
-      `<button class="fv-card fv-wt" data-act="fvProg" data-v="weight" id="fvWeight"><span class="fv-wl"><span class="fv-pk">${ic('scale')}Weight</span><b class="num">${r1(avg(kg))} kg</b><small>${wk.length > 1 ? 'Low ' + r1(Math.min(...kg)) + ' · high ' + r1(Math.max(...kg)) + ' this week' : wk.length ? 'One weigh-in this week' : 'Last weighed ' + niceDate(use[0].d).toLowerCase()}</small></span><span class="fv-wr"><small>${wk.length > 1 ? '7-day average' : ''}</small>${line}</span></button>`,
-    );
-  }
-  // photos: the newest three, private as ever; Compare opens the photos with before and after
-  // not before the link with a coach has been read: loadPhotos asks the server which photos are shared, and with
-  // no coach known yet it would mark every photo as not shared
-  if (!PHO.list && !fvPhotosAsked && (!coachingOn() || CG.at)) {
-    fvPhotosAsked = true;
-    loadPhotos().then(() => {
-      if (PHO.list && PHO.list.length && S.tab === 'today' && !isCoach() && !sheets.length) render();
-    });
-  }
-  const ph = (PHO.list || []).slice(0, 3).reverse();
-  if (ph.length)
-    wide.push(
-      `<section class="fv-card fv-ph" id="fvPhotos"><div class="fv-hd"><h2>${ic('camera')}Photos</h2><button class="link" data-act="photos">${ph.length > 1 ? 'Compare' : 'Open'}</button></div><div class="fv-phs">${ph.map(p => `<button data-act="photos" aria-label="Progress photo, ${niceDate(p.d)}">${photoUrl(p) ? `<img src="${esc(photoUrl(p))}" alt="">` : '<i></i>'}<small>${midDate(p.d)}</small></button>`).join('')}</div></section>`,
-    );
-  // the roadmap: the phase and week the coach laid out. Its page is the roadmap thread's (A.roadmapMine);
-  // until that is here the tile opens the Coach space, where the roadmap is today.
-  const phs =
-    coached() && P.co && P.co.phases && P.co.phases.list && P.co.phases.list.length ? phaseDates(P.co.phases) : [];
-  if (phs.length) {
-    const now = phs.find(p => tk >= p.from && tk <= p.to),
-      wkN = now ? Math.floor((pdate(tk).getTime() - pdate(now.from).getTime()) / 6048e5) + 1 : 0,
-      wks = now ? Math.max(1, Math.round((pdate(now.to).getTime() - pdate(now.from).getTime() + 864e5) / 6048e5)) : 0,
-      f = P.ckForm;
-    wide.push(
-      `<button class="fv-card fv-rm" data-act="${A.roadmapMine ? 'roadmapMine' : 'coachSpace'}" id="fvRoadmap"><div class="fv-hd"><h2>${ic('flag')}Your roadmap</h2>${ic('chev-r')}</div><div class="fv-segs" aria-hidden="true">${phs.map(p => `<i class="${tk > p.to ? 'done' : p === now ? 'now' : ''}">${p === now ? `<u style="width:${clamp((wkN / wks) * 100, 8, 100)}%"></u>` : ''}</i>`).join('')}</div><div class="between small"><span>${now ? `<b>${esc(now.n)}</b> · week ${wkN} of ${wks}` : 'Between phases today'}</span>${f && f.qs && f.qs.length ? `<span class="muted">Check-in ${WD[f.wd || 0]}</span>` : ''}</div></button>`,
-    );
-  }
-  const chips = [
-    ['food', 'Food'],
-    ['weight', mineOn() ? 'Body' : 'Weight'],
-    ['move', 'Activity'],
-    ['train', 'Training'],
-  ]
-    .concat(
-      mineOn()
-        ? [
-            ['hab', 'Habits'],
-            ['ins', 'Insights'],
-          ].concat(cyOn() ? [['cyc', 'Cycle']] : [])
-        : [],
-    )
-    .map(([v, l]) => `<button class="chip-b" data-act="fvProg" data-v="${v}">${l}</button>`)
-    .join('');
-  return `<div class="fv-ph1" id="fvProgress" data-tour="today.progress"><h2>Your progress</h2><button class="link" data-act="tab" data-tab="progress">All of it</button></div>
-    ${tiles.length ? `<div class="fv-p2 n${tiles.length}">${tiles.join('')}</div>` : ''}${wide.join('')}
-    ${tiles.length || wide.length ? '' : `<p class="small muted fv-none">Weigh in, add a progress photo or connect a watch, and how you are trending shows here.</p>`}
-    <div class="chips fv-chips">${chips}</div>`;
 }
 /* Coming up (Cillian's call, 9 December 2026): the next week at a glance, as a coach's client page has it. The
    training the plan holds, what a coach or a package put on a day, a check-in falling due and a call booked, four

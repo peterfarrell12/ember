@@ -98,10 +98,13 @@ try {
     await pg.click('#nvProgress [data-act="tab"]');
     await pg.waitForSelector('#fvHead');
     // the date opens the calendar
+    // the calendar is a page with a way back, and the tab it came from stays lit
     await pg.click('#fvHead [data-act="cal"]');
-    await pg.waitForSelector('#calBody');
-    await pg.keyboard.press('Escape');
-    await pg.waitForSelector('.sheet', { state: 'detached' });
+    await pg.waitForSelector('#calHead');
+    assert.equal(await pg.locator('.scrim').count(), 0, 'a page, not a sheet');
+    assert.equal(await pg.getAttribute('nav.tabs .fab.home', 'aria-current'), 'page', 'opened from Overview');
+    await pg.click('#calHead [data-act="tab"]');
+    await pg.waitForSelector('#fvHead');
   });
 
   await step('Join a journey: one strip at the foot of Overview, unranked, put away with Not now', async () => {
@@ -220,8 +223,8 @@ try {
     assert.ok((await pg.locator('#fvComing .fv-cr').count()) <= 4, 'four at most');
     await pg.click('#fvComing .fv-cr[data-date]');
     await pg.waitForSelector('#calBody');
-    await pg.keyboard.press('Escape');
-    await pg.waitForSelector('.sheet', { state: 'detached' });
+    await pg.click('#calHead [data-act="tab"]');
+    await pg.waitForSelector('#fvComing');
     await pg.click('.tabs [data-tab="train"]');
   });
 

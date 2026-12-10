@@ -7,6 +7,12 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+// a part of Progress: a door on the summary, the list beside the page on a computer, or the switcher in a
+// section's header on a phone
+const pview = async (p, v) => {
+  if (!(await p.locator(`[data-act="pview"][data-v="${v}"]`).count())) await p.click('[data-act="prSwitch"]');
+  await p.click(`[data-act="pview"][data-v="${v}"] >> nth=0`);
+};
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -242,13 +248,13 @@ try {
     await pg.waitForSelector(`.cs-d.cye[data-date="${D(28)}"]`);
     await pg.click(`.cs-d[data-date="${D(28)}"]`);
     assert.match(await text(pg, '#cyCalRow'), /Period expected \| Estimate/);
-    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('#calHead [data-act="tab"]'); // the calendar is a page: back to where it was opened
   });
 
   await step('Progress has a Cycle view: today, her cycles, what she noticed, and what it is not for', async () => {
     await pg.click('.tabs [data-tab="today"]');
     await pg.click('#fvProgress [data-tab="progress"]');
-    await pg.click('[data-act="pview"][data-v="cyc"]');
+    await pview(pg, 'cyc');
     await pg.waitForSelector('#cyTop');
     assert.match(await text(pg, '#cyTop'), /Today \| Period, day 1/);
     assert.match(await text(pg, '#cyTop'), /Next period expected around .*Estimate/);
@@ -267,7 +273,7 @@ try {
   });
 
   await step('her weight chart shades period days and the days before, and says what the shading is', async () => {
-    await pg.click('[data-act="pview"][data-v="weight"]');
+    await pview(pg, 'weight');
     await pg.waitForSelector('svg.chart .cy-band');
     assert.ok((await pg.locator('svg.chart .cy-band.period').count()) >= 2);
     assert.ok((await pg.locator('svg.chart .cy-band.pre').count()) >= 1);
@@ -322,7 +328,7 @@ try {
     await pg.click('#cyGo');
     await pg.click('.tabs [data-tab="today"]');
     await pg.click('#fvProgress [data-tab="progress"]');
-    await pg.click('[data-act="pview"][data-v="cyc"]');
+    await pview(pg, 'cyc');
     assert.match(await text(pg, '#cyWhy'), /on hormonal contraception, so Ember makes no predictions/);
     assert.equal(await pg.locator('#cyViewNext').count(), 0);
     await today(pg);
@@ -332,7 +338,7 @@ try {
     await pg.click('[data-act="calNav"][data-n="1"]');
     await pg.waitForSelector('#calBody .cs.open');
     assert.equal(await pg.locator('.cs-d.cye').count(), 0);
-    await pg.click('.sheet-h [data-act="close"]');
+    await pg.click('#calHead [data-act="tab"]');
   });
 
   await step('a copy can be saved, with a row a day', async () => {
@@ -412,7 +418,7 @@ try {
       await p.waitForSelector('#cyTop');
       await noSideScroll(p);
       await shot(p, '17-cycle-view-' + width);
-      await p.click('[data-act="pview"][data-v="weight"]');
+      await pview(p, 'weight');
       await p.waitForSelector('svg.chart .cy-band');
       await p.locator('#cyBandNote').scrollIntoViewIfNeeded();
       await noSideScroll(p);
@@ -439,7 +445,7 @@ try {
     await p.waitForSelector('#stCycle [role="switch"][aria-checked="true"]');
     await p.click('.tabs [data-tab="today"]');
     await p.click('#fvProgress [data-tab="progress"]');
-    await p.click('[data-act="pview"][data-v="cyc"]');
+    await pview(p, 'cyc');
     await p.waitForSelector('#cyGap');
     assert.match(
       await text(p, '#cyGap'),
@@ -453,6 +459,7 @@ try {
     await p.click('#cyGo');
     await p.click('.tabs [data-tab="today"]');
     await p.click('#fvProgress [data-tab="progress"]');
+    await pview(p, 'cyc');
     await p.waitForSelector('#cyTop');
     assert.equal(await p.locator('#cyGap').count(), 0);
     await p.context().close();
@@ -537,7 +544,7 @@ try {
     await p.keyboard.press('Escape');
     await p.click('.tabs [data-tab="today"]');
     await p.click('#fvProgress [data-tab="progress"]');
-    await p.click('[data-act="pview"][data-v="cyc"]');
+    await pview(p, 'cyc');
     await p.waitForSelector('#cyPat');
     const pat = await text(p, '#cyPat');
     assert.match(

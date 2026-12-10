@@ -158,8 +158,9 @@ await step('the answers are a document of their own, never in the profile or a d
 
 await step('Progress has a Check-ins view', async () => {
   await act(pg, 'tab', { tab: 'progress' });
-  await pg.waitForSelector('.seg [data-v="mck"]');
-  await pg.click('.seg [data-v="mck"]');
+  // the Progress page has a door for each section, Check-ins among them
+  await pg.waitForSelector('#prDoors [data-v="mck"]');
+  await pg.click('#prDoors [data-v="mck"]');
   await pg.waitForSelector('#mckProg');
   assert.match(await pg.locator('#mckProg').innerText(), /Morning check-in/);
 });

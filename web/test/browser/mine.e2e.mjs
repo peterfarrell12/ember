@@ -6,6 +6,12 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+// a part of Progress: a door on the summary, the list beside the page on a computer, or the switcher in a
+// section's header on a phone
+const pview = async (p, v) => {
+  if (!(await p.locator(`[data-act="pview"][data-v="${v}"]`).count())) await p.click('[data-act="prSwitch"]');
+  await p.click(`[data-act="pview"][data-v="${v}"] >> nth=0`);
+};
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -64,7 +70,7 @@ const award = async pg => {
 const insights = async pg => {
   await pg.click('.tabs [data-tab="today"]');
   await pg.click('#fvProgress [data-tab="progress"]');
-  await pg.click('[data-act="pview"][data-v="ins"]');
+  await pview(pg, 'ins');
   await pg.waitForSelector('#myMaint');
 };
 
@@ -222,7 +228,7 @@ try {
     await pg.click('.sheet [data-act="close"]');
     await pg.click('[data-act="hbView"]');
     await pg.waitForSelector('#hbCards .hb-card');
-    assert.equal(await pg.getAttribute('.seg [data-v="hab"]', 'aria-pressed'), 'true');
+    assert.match(await pg.innerText('#nvProgress'), /Habits/);
     assert.equal(await pg.locator('#hbCards .hb-card').count(), 4);
     assert.match(await text(pg, '#hbCards'), /Go to the gym \| Your own · 2 times a week/);
     assert.equal(await pg.locator('#hbCards .hb-card >> nth=0').locator('.hb-wk i').count(), 8, 'eight weeks');
@@ -339,7 +345,7 @@ try {
       await pg.click('#calBody .cs-t');
       await pg.waitForSelector('#calBody .cs.open');
       assert.ok((await pg.locator('#calBody .cs-d[class*="r-"]').count()) >= 2, 'rings across the month');
-      await pg.click('.sheet:has(#calBody) [data-act="close"]');
+      await pg.click('#calHead [data-act="tab"]'); // the calendar is a page: back to Overview
     },
   );
 

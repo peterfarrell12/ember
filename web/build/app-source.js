@@ -93,6 +93,7 @@ export const MODULES = [
   'workout.js',
   'team.js',
   'calfeed.js',
+  'myprogress.js',
 ];
 
 export const numbered = dir =>

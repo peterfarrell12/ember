@@ -269,7 +269,7 @@ function meSidebar() {
     ${item('myck', 'edit', 'Check-ins')}
     ${item('quests', 'trophy', 'Quests')}
     <div class="sb-g">Tools</div>
-    ${tool('cal', 'cal', 'Calendar')}
+    <button class="sb-i" data-act="cal" ${S.tab === 'cal' ? 'aria-current="page"' : ''}>${ic('cal')}<span>Calendar</span></button>
     ${tool('addWeight', 'scale', 'Weigh in')}
     ${AI.sample ? tool('voice', 'mic', 'Talk to Ember AI') : ''}
     <div class="sb-g">You</div>

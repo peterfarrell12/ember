@@ -9,6 +9,12 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+// a part of Progress: a door on the summary, the list beside the page on a computer, or the switcher in a
+// section's header on a phone
+const pview = async (p, v) => {
+  if (!(await p.locator(`[data-act="pview"][data-v="${v}"]`).count())) await p.click('[data-act="prSwitch"]');
+  await p.click(`[data-act="pview"][data-v="${v}"] >> nth=0`);
+};
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -52,9 +58,9 @@ const open = async ({ width = 390, scheme = 'light', coach = false } = {}) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
   if (coach) {
-    await pg.click('#chipYou');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await pg.click('[data-act="modeGo"][data-m="coach"]');
     await pg.waitForTimeout(600);
     if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -137,18 +143,15 @@ try {
 
   await step('the 7-day weight on the person’s own Body view', async () => {
     const pg = await open({ width: 390 });
-    await pg.click('.tabs [data-tab="progress"]');
-    await pg.click('[data-act="pview"][data-v="weight"]');
-    await pg.waitForSelector('#pgStrip');
+    await pg.click('#fvProgress [data-tab="progress"]');
+    await pview(pg, 'weight');
+    await pg.waitForSelector('#pgMeas');
     // a weigh-in today, so the last seven days have one
     await pg.click('#pgMeas [data-act="pgBody"]');
     await pg.fill('#pgKg', '68.4');
     await pg.click('[data-act="pgBodySave"]');
     await pg.waitForSelector('#myWt7');
-    assert.match(
-      await text(pg, '#myWt7'),
-      /This week’s weight \| Latest \| 68\.4 kg \| Today \| 7-day average \| [\d.]+ kg/,
-    );
+    assert.match(await text(pg, '#myWt7'), /Latest \| 68\.4 kg \| Today \| 7-day average \| [\d.]+ kg/);
     await noSideScroll(pg);
     await shot(pg, 'weight7-mine-390');
     await pg.context().close();
@@ -156,8 +159,8 @@ try {
 
   await step('photos compared three ways: side by side, slide and overlay', async () => {
     const pg = await open({ width: 390 });
-    await pg.click('.tabs [data-tab="progress"]');
-    await pg.click('[data-act="pview"][data-v="weight"]');
+    await pg.click('#fvProgress [data-tab="progress"]');
+    await pview(pg, 'weight');
     await pg.waitForSelector('#pgPhotos');
     // two photos, a month apart, drawn on a canvas in the page
     const png = async colour =>

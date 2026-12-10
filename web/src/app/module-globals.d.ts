@@ -81,6 +81,7 @@ import * as m78 from './progplan.js';
 import * as m79 from './workout.js';
 import * as m80 from './team.js';
 import * as m81 from './calfeed.js';
+import * as m82 from './myprogress.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1087,4 +1088,12 @@ declare global {
   const feedClean: typeof m81.feedClean;
   const feedName: typeof m81.feedName;
   const feedTitle: typeof m81.feedTitle;
+  const PR_SECS: typeof m82.PR_SECS;
+  const goalPlan: typeof m82.goalPlan;
+  const prOnTarget: typeof m82.prOnTarget;
+  const weekCounts: typeof m82.weekCounts;
+  const progressWins: typeof m82.progressWins;
+  const prDayWord: typeof m82.prDayWord;
+  const prDate: typeof m82.prDate;
+  const prByWeek: typeof m82.prByWeek;
 }
