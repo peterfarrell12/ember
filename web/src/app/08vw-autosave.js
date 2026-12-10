@@ -29,7 +29,7 @@ const AS_B = {
   /* programmes, workouts and rehab plans: one builder (08vn-library.js), kept in the coach's own records */
   lb: {
     obj: () => LB.ed,
-    shown: () => !!LB.ed && S.tab === 'ltrain',
+    shown: () => !!LB.ed && (S.tab === 'ltrain' || S.tab === 'pbuild'),
     key: ed => asKey('lb' + ed.kind, ed.p.id),
     ai: ed => !!(ed.ai || ed.read),
     empty: ed => !(ed.p.n || '').trim() && !ed.p.days.some(d => d.items.length),
