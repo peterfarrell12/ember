@@ -25,6 +25,8 @@ const STATUS_BY_AREA = {
     'progWk',
     'progWeeks',
     'prs14',
+    'prD',
+    'prN',
     'rehabN',
     'rehabPh',
     'pain',
@@ -38,7 +40,7 @@ const EVENT_AREA = { dumbbell: 'training', trophy: 'training', pulse: 'training'
 const HIST_BY_AREA = {
   food: ['k', 'p', 'c', 'f', 'n', 'w', 'm3', 'cf', 'd', 'zn', 'im'],
   training: ['ex', 'xm', 'ts'],
-  recovery: ['rd', 'sl', 'hv', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph'],
+  recovery: ['rd', 'sl', 'hv', 'hm', 'rh', 'sn', 'bk', 'st', 'ab', 'pm', 'pe', 'ph', 'ty'],
 };
 /**
  * What a message is about, cut to a small label: the kind of thing, its day, its id and its name. Nothing
@@ -67,6 +69,20 @@ export function msgRef(ref) {
     ...(ref.a ? { a: 1 } : {}), // sent by one of the coach's rules by itself, and said to be
   };
 }
+/* the file a message carries, kept small: what it is, where it is, and what the player needs to know */
+export function msgMedia(md) {
+  const k = ['video', 'voice', 'photo'].includes(String(md.k)) ? String(md.k) : 'photo';
+  const n = (v, hi) => (Number.isFinite(+v) && +v > 0 ? Math.min(hi, Math.round(+v)) : 0);
+  return {
+    k,
+    path: String(md.path || '').slice(0, 300),
+    mime: String(md.mime || '').slice(0, 40),
+    ...(n(md.s, 600) ? { s: n(md.s, 600) } : {}),
+    ...(n(md.w, 10000) ? { w: n(md.w, 10000) } : {}),
+    ...(n(md.h, 10000) ? { h: n(md.h, 10000) } : {}),
+    ...(n(md.b, 6e7) ? { b: n(md.b, 6e7) } : {}),
+  };
+}
 const pick = (from, keys) => {
   const out = {};
   for (const k of keys) if (from && from[k] !== undefined) out[k] = from[k];
@@ -80,7 +96,8 @@ const clean = share => {
   return { ...Object.fromEntries(SHARE_AREAS.map(a => [a, !!(share && share[a])])), ...(lv ? { cycle: lv } : {}) };
 };
 
-/* the sets of the last twelve sessions, for the coach's review: exercise, weight and reps only, kept small */
+/* the sets of the last twelve sessions, for the coach's review: exercise, weight and reps (and reps left in reserve where the
+   programme asks for them), kept small */
 export function sessSets(sx) {
   return (Array.isArray(sx) ? sx : [])
     .filter(s => s && s.id && Array.isArray(s.items))
@@ -92,7 +109,13 @@ export function sessSets(sx) {
       ...(s.hurt ? { hurt: 1 } : {}),
       items: s.items.slice(0, 20).map(it => ({
         ex: String(it.ex || '').slice(0, 60),
-        sets: (Array.isArray(it.sets) ? it.sets : []).slice(0, 12).map(x => [Number(x[0]) || 0, Number(x[1]) || 0]),
+        sets: (Array.isArray(it.sets) ? it.sets : []).slice(0, 12).map(x => {
+          // reps left in reserve, third, only when the person logged it for a set the programme asked it of
+          const rir = x.length > 2 && x[2] !== '' && x[2] != null ? Math.round(Number(x[2])) : -1;
+          return rir >= 0 && rir <= 10
+            ? [Number(x[0]) || 0, Number(x[1]) || 0, rir]
+            : [Number(x[0]) || 0, Number(x[1]) || 0];
+        }),
       })),
     }));
 }
@@ -100,7 +123,7 @@ export function sessSets(sx) {
  * What a client's app sends to their coach, cut down to what the client shares. Everything a coach can ever
  * see about a client passes through here, on the client's own device, before it leaves.
  *
- * @param {{ name?: string, goal?: string, st?: object, ev?: { d: string, k: string, s: string }[], msgs?: any[],
+ * @param {{ name?: string, goal?: string, st?: object, ev?: { id?: string, d: string, k: string, s: string }[], msgs?: any[],
  *   profile?: any, days?: Record<string, any>, train?: any, progs?: Record<string, any>, cycle?: any, today?: string }} full
  *   cycle is the person's cycle record and today their date: both are needed for any of it to be sent
  * @param {Partial<Record<'food' | 'training' | 'weight' | 'recovery', boolean>> & { cycle?: number }} share
@@ -114,7 +137,8 @@ export function sharedCopy(full, share) {
     goal: on.weight ? String(full.goal || '') : '',
     share: on,
     st,
-    ev: (full.ev || []).filter(e => on[EVENT_AREA[e.k]]).slice(0, 12),
+    // a day of every habit the coach set goes whatever is shared, as the days of those habits always do
+    ev: (full.ev || []).filter(e => e.k === 'check' || on[EVENT_AREA[e.k]]).slice(0, 12),
     msgs: (full.msgs || []).slice(-30),
     v: Date.now(),
   };
@@ -485,6 +509,8 @@ const REASONS = [
   'too_many',
   'ended',
   'not_signed_in',
+  'in_team',
+  'has_team',
 ];
 const fail = error => {
   const text = String((error && error.message) || '');
@@ -504,18 +530,50 @@ export function coachingApi(client, userId) {
   return {
     /** Every link this person is on: `clients` where they are the coach, `coach` where they are the client. */
     async links() {
-      const { data, error } = await client
-        .from('coach_links')
-        .select(
-          'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at',
-        )
-        .neq('status', 'ended')
-        .order('created_at');
+      const cols =
+        'id, coach_id, client_id, code, status, coach_name, client_name, share, created_at, accepted_at, auto_mute, quiet_from, quiet_to, tz, welcomed_at';
+      const ask = more =>
+        client
+          .from('coach_links')
+          .select(cols + more)
+          .neq('status', 'ended')
+          .order('created_at');
+      // when sharing stopped: a column an older database does not have yet, so it is asked for and done without
+      let { data, error } = await ask(', paused_at');
+      if (error) ({ data, error } = await ask(''));
       if (error) fail(error);
       return {
         clients: data.filter(l => l.coach_id === userId),
         coach: data.find(l => l.client_id === userId) || null,
       };
+    },
+    /** The people a coach used to coach: the name they were known by, two dates and who ended it. Nothing of theirs. */
+    async former() {
+      const { data, error } = await client
+        .from('coach_former')
+        .select('id, link_id, name, started_at, ended_at, why')
+        .eq('coach_id', userId)
+        .order('ended_at', { ascending: false })
+        .limit(200);
+      if (error) fail(error);
+      return data || [];
+    },
+    /** A coach deletes one of those records. */
+    async formerDrop(id) {
+      const { error } = await client.from('coach_former').delete().eq('id', id).eq('coach_id', userId);
+      if (error) fail(error);
+    },
+    /** For a client: the coaching of theirs that ended last, and who ended it (null when there is none). */
+    async lastEnded() {
+      const { data, error } = await client
+        .from('coach_links')
+        .select('id, coach_id, coach_name, ended_at, ended_by')
+        .eq('client_id', userId)
+        .eq('status', 'ended')
+        .order('ended_at', { ascending: false })
+        .limit(1);
+      if (error) return null;
+      return (data && data[0]) || null;
     },
     /** Make an invitation. Returns { id, code }. */
     async invite(coachName, clientName, email) {
@@ -526,6 +584,8 @@ export function coachingApi(client, userId) {
       });
       return Array.isArray(out) ? out[0] : out;
     },
+    /** Coach: what one waiting invitation brings with it when accepted (check-in day, programme, package, start photos). */
+    inviteStart: (linkId, start) => rpc('coach_invite_start', { p_link: linkId, p_start: start }),
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
     /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
@@ -534,6 +594,9 @@ export function coachingApi(client, userId) {
     inviteInfo: code => rpc('coach_invite_info', { p_code: code }),
     /** Accept an invitation. Returns the link's id. */
     accept: (code, name, share) => rpc('coach_accept', { p_code: code, p_name: name || '', p_share: clean(share) }),
+    /** Coach: become their own client in one step, to see what a client sees. Never counted toward their plan. */
+    selfAdd: (coachName, name, share) =>
+      rpc('coach_self_add', { p_coach_name: coachName, p_name: name || '', p_share: clean(share) }),
     setShare: (linkId, share) => rpc('coach_link_update', { p_link: linkId, p_action: 'share', p_share: clean(share) }),
     pause: linkId => rpc('coach_link_update', { p_link: linkId, p_action: 'pause' }),
     resume: linkId => rpc('coach_link_update', { p_link: linkId, p_action: 'resume' }),
@@ -568,21 +631,72 @@ export function coachingApi(client, userId) {
     },
     /** Messages on every link this person is on, after a given id, oldest first. */
     async messagesAll(afterId = 0) {
-      const { data, error } = await client
-        .from('coach_messages')
-        .select('id, link_id, sender, body, ref, created_at')
-        .gt('id', afterId)
-        .order('id')
-        .limit(500);
+      const ask = more =>
+        client
+          .from('coach_messages')
+          .select('id, link_id, sender, body, ref, media, created_at' + more)
+          .gt('id', afterId)
+          .order('id')
+          .limit(500);
+      // which side wrote it, on a coach's link to themselves: a column an older database does not have yet
+      let { data, error } = await ask(', side');
+      if (error) ({ data, error } = await ask(''));
       if (error) fail(error);
       return data.map(m => ({ ...m, mine: m.sender === userId }));
     },
-    /** Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. */
-    async send(linkId, body, ref = null) {
-      const { error } = await client
-        .from('coach_messages')
-        .insert({ link_id: linkId, body, ...(ref ? { ref: msgRef(ref) } : {}) });
+    /**
+     * Send a message; `ref` says what it is about (a meal, a session, a weigh-in), as a small label. `side` is
+     * given only on a coach's link to themselves, where it says which of the two wrote it ('client' from their
+     * own diary; the coach's side needs none).
+     */
+    async send(linkId, body, ref = null, media = null, side = '') {
+      const { error } = await client.from('coach_messages').insert({
+        link_id: linkId,
+        body,
+        ...(ref ? { ref: msgRef(ref) } : {}),
+        ...(media ? { media: msgMedia(media) } : {}),
+        ...(side === 'client' ? { side } : {}),
+      });
       if (error) fail(error);
+    },
+    /**
+     * Put a video, a voice note or a photo for a conversation in the sender's own folder for that link: videos in
+     * chat-video (a coach's only), the rest in chat-media. Returns its path.
+     */
+    async mediaUp(linkId, blob, ext, type, bucket = 'chat-media') {
+      const path = userId + '/' + linkId + '/' + crypto.randomUUID() + '.' + ext;
+      const { error } = await client.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false });
+      if (error) fail(error);
+      return path;
+    },
+    /** Links to a conversation's files, as { path: link }, lasting six hours; one the caller may not open is left out. */
+    async mediaUrls(paths, bucket = 'chat-media') {
+      if (!paths.length) return {};
+      const { data, error } = await client.storage.from(bucket).createSignedUrls(paths, 6 * 3600);
+      if (error) fail(error);
+      return Object.fromEntries((data || []).filter(r => r.signedUrl).map(r => [r.path, r.signedUrl]));
+    },
+    async mediaDel(paths, bucket = 'chat-media') {
+      if (!paths.length) return;
+      const { error } = await client.storage.from(bucket).remove(paths);
+      if (error) fail(error);
+    },
+    /** Every file the person sent in any conversation, removed: used before their account is deleted. */
+    async mediaRemoveAll() {
+      for (const bucket of ['chat-media', 'chat-video']) {
+        const { data, error } = await client.storage.from(bucket).list(userId, { limit: 1000 });
+        if (error) fail(error);
+        for (const d of data || [])
+          for (;;) {
+            const r = await client.storage.from(bucket).list(userId + '/' + d.name, { limit: 100 });
+            if (r.error) fail(r.error);
+            if (!r.data || !r.data.length) break;
+            const gone = await client.storage
+              .from(bucket)
+              .remove(r.data.map(f => userId + '/' + d.name + '/' + f.name));
+            if (gone.error) fail(gone.error);
+          }
+      }
     },
     /** Coach: a message written now and delivered at `at` (an ISO time within three months). */
     async sendLater(linkId, body, at, ref = null) {
@@ -953,18 +1067,48 @@ export function coachingApi(client, userId) {
     },
     /** A coach's page by its address: { slug, name, about, offers, open, own, applied } or null. */
     page: slug => rpc('coach_page', { p_slug: slug }),
-    apply: (slug, name, note) => rpc('coach_apply', { p_slug: slug, p_name: name, p_note: note || '' }),
+    /** `src` is where they heard of the coach (HEARD in business.js) or the link's mark; '' when not said. */
+    apply: (slug, name, note, src) =>
+      src
+        ? rpc('coach_apply', { p_slug: slug, p_name: name, p_note: note || '', p_src: src })
+        : rpc('coach_apply', { p_slug: slug, p_name: name, p_note: note || '' }),
     /** Applications: those sent to this coach (`inbox`) and those this person has made (`mine`). */
     async applications() {
       const { data, error } = await client
         .from('coach_applications')
-        .select('id, coach_id, user_id, name, note, status, code, created_at')
+        .select('id, coach_id, user_id, name, note, status, code, src, created_at')
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) fail(error);
       return { inbox: data.filter(a => a.coach_id === userId), mine: data.filter(a => a.user_id === userId) };
     },
     answerApplication: (id, accept) => rpc('coach_application_answer', { p_id: id, p_accept: !!accept }),
+    /* ----- a coaching team: an owner, the coaches they invited, and the clients who agreed (team.js) ----- */
+    /** The team the caller owns or is in, or null. */
+    teamMine: () => rpc('coach_team_mine', {}),
+    teamMake: (name, ownerName) => rpc('coach_team_make', { p_name: name, p_owner_name: ownerName }),
+    teamSet: (name, ownerName) => rpc('coach_team_set', { p_name: name, p_owner_name: ownerName }),
+    /** Owner: invite a coach. Returns { id, code }. */
+    teamInvite: name => rpc('coach_team_invite', { p_name: name || '' }),
+    /** Owner: take a coach out of the team, or take an invitation back. */
+    teamRemove: memberId => rpc('coach_team_remove', { p_member: memberId }),
+    teamDrop: () => rpc('coach_team_drop', {}),
+    /** Who an invitation to a team is from: { team, owner, own }. */
+    teamPeek: code => rpc('coach_team_peek', { p_code: code }),
+    teamJoin: (code, name) => rpc('coach_team_join', { p_code: code, p_name: name || '' }),
+    teamLeave: () => rpc('coach_team_leave', {}),
+    /** Client: the team their coach works in and whether they agreed to its owner seeing what they share, or null. */
+    teamForMe: () => rpc('coach_team_for_me', {}),
+    /** Client: switch that on or off. */
+    teamAgree: on => rpc('coach_team_agree', { p_on: !!on }),
+    /** Owner: every client who agreed, across the team's coaches, with the short summary their app sends. */
+    teamClients: () => rpc('coach_team_clients', {}),
+    /** Owner: one of those clients in full: the shared copy, twelve weeks and their last check-ins. */
+    teamClient: linkId => rpc('coach_team_client', { p_link: linkId }),
+    /** Owner: the conversation a client and their coach have, after a given id. */
+    teamMessages: (linkId, afterId = 0) => rpc('coach_team_messages', { p_link: linkId, p_after: afterId }),
+    /** Owner: write into that conversation, as the owner. */
+    teamSend: (linkId, body) => rpc('coach_team_send', { p_link: linkId, p_body: body }),
   };
 }
 

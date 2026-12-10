@@ -83,7 +83,7 @@ function trainHero(tk, p) {
       all = WK.items.reduce((s, it) => s + it.sets.length, 0);
     return `<section class="thero"><div><div class="th-k">In progress${WK.client && CO.clients[WK.client] ? ' with ' + esc(CO.clients[WK.client].name) : ''}</div><div class="th-t">${esc(WK.name)}</div><div class="th-f">Started ${Math.max(1, Math.round((Date.now() - WK.start) / 60000))} min ago. ${sets} of ${all} sets done.</div></div>
       <div class="bar hb p"><i style="width:${all ? (sets / all) * 100 : 0}%"></i></div>
-      <div class="two"><button class="btn ember" data-act="wkResume">${ic('play', 'fill')} Resume</button><button class="btn onhero" data-act="wkDiscard">Discard</button></div>${p ? `<div class="th-links"><button data-act="progView" data-id="${p.id}">Whole program</button></div>` : ''}${rd}</section>`;
+      <div class="two"><button class="btn ember" data-act="wkResume">${ic('play', 'fill')} Resume</button><button class="btn onhero" data-act="wkDiscard">Discard</button></div>${p ? `<div class="th-links"><button data-act="progView" data-id="${p.id}">Whole programme</button></div>` : ''}${rd}</section>`;
   }
   if (p && (did || (plan().since && plan().days.length && !trainPlanned(tk)))) return restHero(tk, p, did);
   if (p) {
@@ -91,22 +91,27 @@ function trainHero(tk, p) {
       day = p.days[i],
       wk = Math.floor(P.prog.at / p.days.length) + 1,
       nsets = day.items.reduce((s, it) => s + (it.sets || 0), 0),
-      show = day.items.slice(0, 4);
-    return `<section class="thero"><div>${did ? `<div class="th-done">${ic('check')} Trained today: ${esc(did.n)}, ${did.dur} min</div>` : ''}<div class="th-k">${(k => (!did && k === tk ? 'Planned for today' + (plan().tm ? ' at ' + plan().tm : '') + '. ' : k ? 'Planned for ' + midDate(k) + '. ' : ''))(nextTrainDate())}${esc(p.n)}, ${p.weeks && wk > p.weeks ? 'block complete' : 'week ' + wk + (p.weeks ? ' of ' + p.weeks : '')}</div><div class="th-t">${esc(day.n)}</div>${day.focus ? `<div class="th-f">${esc(day.focus)}</div>` : ''}</div>
+      show = day.items.slice(0, 4),
+      fit = navNew(); // with the new sections: letters, the block, and what follows (07f-fitness.js)
+    return `<section class="thero"><div>${did ? `<div class="th-done">${ic('check')} Trained today: ${esc(did.n)}, ${did.dur} min</div>` : ''}<div class="th-k">${(k => (!did && k === tk ? 'Planned for today' + (plan().tm ? ' at ' + plan().tm : '') + '. ' : k ? 'Planned for ' + midDate(k) + '. ' : ''))(nextTrainDate())}${esc(p.n)}, ${fit ? esc(progNow(p).words.replace(/^[A-Z]/, m => (hasBlocks(p) ? m : m.toLowerCase()))) : p.weeks && wk > p.weeks ? 'block complete' : 'week ' + wk + (p.weeks ? ' of ' + p.weeks : '')}</div><div class="th-t">${esc(day.n)}</div>${day.focus ? `<div class="th-f">${esc(day.focus)}</div>` : ''}</div>
       <div class="th-meta"><span>${day.items.length} exercises</span><span>${nsets} sets</span><span>about ${estMin(day.items)} min</span></div>
-      <div class="th-list">${show
-        .map(it => {
-          const s = suggest(it);
-          return `<div class="th-x"><span class="ell">${esc(exn(it))}</span><span class="tn">${it.sets} × ${esc(it.reps)}</span><b class="tn ${s.tip ? 'up' : ''}">${s.w !== '' ? (s.tip ? '<i>up</i> ' : '') + s.w + ' kg' : ''}</b></div>`;
-        })
-        .join(
-          '',
-        )}${day.items.length > show.length ? `<div class="th-more">and ${day.items.length - show.length} more</div>` : ''}</div>
-      <button class="btn ${did ? 'onhero' : 'ember'}" data-act="trainStart">${ic('play', 'fill')} ${did ? 'Start the next session' : 'Start session'}</button>
-      <div class="th-links"><button data-act="progView" data-id="${p.id}">Whole program</button><button data-act="progs">Change program</button>${plan().days.length ? '' : `<button data-act="cal">Set training days</button>`}</div>${rd}</section>`;
+      ${
+        fit
+          ? fitHeroRows(day)
+          : `<div class="th-list">${show
+              .map(it => {
+                const s = suggest(it);
+                return `<div class="th-x"><span class="ell">${esc(exn(it))}</span><span class="tn">${it.sets} × ${esc(it.reps)}</span><b class="tn ${s.tip ? 'up' : ''}">${s.w !== '' ? (s.tip ? '<i>up</i> ' : '') + s.w + ' kg' : ''}</b></div>`;
+              })
+              .join(
+                '',
+              )}${day.items.length > show.length ? `<div class="th-more">and ${day.items.length - show.length} more</div>` : ''}</div>`
+      }
+      <button class="btn ${did ? 'onhero' : 'ember'}" data-act="trainStart">${ic('play', 'fill')} ${did ? 'Start the next session' : fit ? 'Start workout' : 'Start session'}</button>
+      <div class="th-links"><button data-act="progView" data-id="${p.id}">Whole programme</button><button data-act="progs">Change programme</button>${plan().days.length ? '' : `<button data-act="cal">Set training days</button>`}</div>${rd}</section>${fit ? fitFoot(tk, p) : ''}`;
   }
-  return `<section class="thero"><div><div class="th-k">No program yet</div><div class="th-t">Pick a plan to follow</div><div class="th-f">Each session opens with your last numbers on every lift and tells you when it is time to go up.</div></div>
-    <button class="btn ember" data-act="trainSetup">${ic('book')} Find my programme</button><div class="th-links"><button data-act="progs">See all programs</button><button data-act="progAI">Have Ember AI build one</button><button data-act="quickStart">Just start a workout</button></div>${rd}</section>`;
+  return `<section class="thero"><div><div class="th-k">No programme yet</div><div class="th-t">Pick a plan to follow</div><div class="th-f">Each session opens with your last numbers on every lift and tells you when it is time to go up.</div></div>
+    <button class="btn ember" data-act="trainSetup">${ic('book')} Find my programme</button><div class="th-links"><button data-act="progs">See all programmes</button><button data-act="progAI">Have Ember AI build one</button><button data-act="quickStart">Just start a workout</button></div>${rd}</section>`;
 }
 /* the rehab plan under way, or the way to start one */
 function rehabCard(tk) {
@@ -127,8 +132,8 @@ function rehabCard(tk) {
       sore = lastPain >= 6;
     rehab = `<section class="card stack"><div class="between"><div><div class="tiny muted" style="font-weight:700">Rehab, ${esc(rp.n.toLowerCase())}</div><h2>Phase ${TR.rehab.phase + 1} of ${rp.phases.length}: ${esc(ph.n)}</h2></div>${doneToday ? `<span class="pill good">Done today</span>` : ''}</div>
       <div class="phs" aria-hidden="true">${rp.phases.map((_, k) => `<i class="${k < TR.rehab.phase ? 'done' : k === TR.rehab.phase ? 'on' : ''}"></i>`).join('')}</div>
-      ${ph.goal ? `<p class="small muted">${esc(ph.goal)}</p>` : ''}${sp}<button class="btn" data-act="rehabGo">${ic('play', 'fill')} ${doneToday ? 'Do it again' : "Do today's rehab"}</button>
-      ${sore ? `<div class="banner">${ic('alert')}<span>Pain was ${lastPain} out of 10 last time. Stay at this phase, or drop back one, until it settles. If it does not, see a physio or your doctor.</span></div>` : ''}${rp.custom ? '' : `<p class="tiny muted">${GATE}</p>`}<div class="row" style="gap:16px;flex-wrap:wrap">${!sore && TR.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="rehabPhase" data-n="1">Move to phase ${TR.rehab.phase + 2}</button>` : ''}${TR.rehab.phase > 0 ? `<button class="link" data-act="rehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="rehabEnd" style="color:var(--muted)">End plan</button></div></section>`;
+      ${ph.goal ? `<p class="small muted">${esc(ph.goal)}</p>` : ''}${sp}<button class="btn" data-act="rehabGo">${ic('play', 'fill')} ${doneToday ? 'Do it again' : "Do today's rehab"}</button>${guided() ? `<button class="btn sm ghost" data-act="rehabView" data-id="${esc(rp.id)}" id="rehabWhole">See the whole plan</button>` : ''}
+      ${sore ? `<div class="banner">${ic('alert')}<span>Pain was ${lastPain} out of 10 last time. Stay at this phase, or drop back one, until it settles. If it does not, see a physio or your doctor.</span></div>` : ''}${rp.custom ? (rp.id === 'coach' ? `${rp.flags ? `<p class="tiny muted">${esc(rp.flags)}</p>` : ''}${rp.gate ? `<p class="tiny muted">${GATE}</p>` : ''}<p class="tiny muted">${REHAB_COACH}</p>` : '') : `<p class="tiny muted">${GATE}</p>`}<div class="row" style="gap:16px;flex-wrap:wrap">${!sore && TR.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="rehabPhase" data-n="1">Move to phase ${TR.rehab.phase + 2}</button>` : ''}${TR.rehab.phase > 0 ? `<button class="link" data-act="rehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="rehabEnd" style="color:var(--muted)">End plan</button></div></section>`;
   } else
     rehab = `<button class="act" data-act="rehabList">${ic('shield')}<span>Start a rehab plan<small>Staged plans for hips, knees, ankles, backs, shoulders and more, or load your physio's</small></span></button>`;
   return rehab;

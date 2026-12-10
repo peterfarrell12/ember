@@ -11,12 +11,8 @@ const exn = it =>
   typeof it === 'string' ? (EXS[it] && EXS[it].n) || (TR.cx[it] && TR.cx[it].n) || it : it.name || exn(it.ex);
 const exg = id => (EXS[id] && EXS[id].g) || (TR.cx[id] && TR.cx[id].g) || 'legs';
 const isLift = id => LIFT_GROUPS.includes(exg(id));
-function parseReps(s) {
-  const m = String(s || '').match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*(sec|s|min|km|m)?(?![a-z])/i);
-  if (!m) return { lo: 0, hi: 0, u: 'reps' };
-  const u = (m[3] || '').toLowerCase();
-  return { lo: +m[1], hi: +(m[2] || m[1]), u: u === 's' || u === 'sec' ? 's' : u || 'reps' };
-}
+/* what a row's reps are counted in: reps, seconds, minutes, metres, kilometres or calories (progplan.js) */
+const parseReps = s => repsUnit(s);
 const itemLine = it =>
   it.sets +
   ' × ' +
@@ -58,9 +54,11 @@ async function keepAwake(on) {
 document.addEventListener('visibilitychange', () => {
   if (wakeWanted && document.visibilityState === 'visible') keepAwake(true);
 });
+/* the session's tones can be switched off from its Timers sheet; kept on the device */
+const wkMuted = () => !!LS.get('ember:wkMute');
 function beep(f = 880, ms = 200) {
   try {
-    if (!actx) return;
+    if (!actx || wkMuted()) return;
     const o = actx.createOscillator(),
       g = actx.createGain();
     o.frequency.value = f;
@@ -74,14 +72,19 @@ function beep(f = 880, ms = 200) {
 }
 
 /* ---------- programs ---------- */
-const activeProg = () => (P.prog && S.progs[P.prog.id] && S.progs[P.prog.id].days.length ? S.progs[P.prog.id] : null);
+const activeProg = () => {
+  const p = P.prog && S.progs[P.prog.id] && S.progs[P.prog.id].days.length ? S.progs[P.prog.id] : null;
+  if (p && p.blocks && guided()) progRoll(p); // a programme in blocks moves on by date (07f-fitness.js)
+  return p;
+};
 function daysHtml(p, startable) {
+  if (guided()) return fitDaysHtml(p, startable);
   return p.days
     .map(
       (
         d,
         i,
-      ) => `<div class="card"><div class="between"><h2>${esc(d.n)}</h2>${startable ? `<button class="btn sm ghost" data-act="trainDay" data-i="${i}">${ic('play', 'fill')} Start</button>` : `<span class="muted small">${d.items.length} exercises</span>`}</div>${d.focus || d.goal ? `<p class="small muted" style="margin-top:2px">${esc(d.focus || d.goal)}</p>` : ''}
+      ) => `<div class="card"><div class="between"><h2>${esc(d.n)}</h2>${startable ? `<button class="btn sm ghost" data-act="trainDay" data-i="${i}">${ic('play', 'fill')} Start</button>` : `<span class="muted small">${d.items.length} exercises</span>`}</div>${d.focus || d.goal ? `<p class="small muted" style="margin:2px 0 var(--s2)">${esc(d.focus || d.goal)}</p>` : ''}
     ${d.items.map((it, j) => `<div class="entry" style="cursor:default"><span class="n">${ssTag(d.items, j)}${esc(exn(it))}</span><span class="k muted small">${esc(it.sets + ' × ' + it.reps)}</span>${it.note ? `<span class="s">${esc(it.note)}</span>` : ''}</div>`).join('')}${ssNote(d.items)}</div>`,
     )
     .join('');
@@ -90,7 +93,7 @@ A.progs = () => {
   const mine = Object.values(S.progs),
     act = activeProg();
   openSheet(
-    `${sh('Programs')}<div class="sheet-b">
+    `${sh('Programmes')}<div class="sheet-b">
     <div class="two"><button class="act" data-act="progAI">${ic('spark')}<span>Build one for me<small>Goal, days, kit</small></span></button><button class="act" data-act="progNew">${ic('edit')}<span>Make my own<small>Your routine</small></span></button></div>
     ${mine.length ? `<div class="grp">Yours</div><div class="list">${mine.map(p => `<button class="res" data-act="progView" data-id="${p.id}"><span class="n">${esc(p.n)}</span><span class="k">${act && act.id === p.id ? '<span class="pill good">Active</span>' : ''}</span><span class="s">${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' · ' + p.weeks + ' weeks' : ''}</span></button>`).join('')}</div>` : ''}
     <div class="grp">Ready-made</div><div class="list">${TEMPLATES.map(t => `<button class="res" data-act="tplView" data-id="${t.id}"><span class="n">${esc(t.n)}</span><span class="k"><span class="pill">${esc(t.tag)}</span></span><span class="s" style="white-space:normal">${esc(t.about)}</span></button>`).join('')}</div></div>`,
@@ -100,7 +103,7 @@ A.progs = () => {
 A.tplView = ({ id }) => {
   const t = TEMPLATES.find(x => x.id === id);
   openSheet(
-    `${sh(t.n)}<div class="sheet-b"><p class="muted">${esc(t.about)} Runs for ${t.weeks} weeks.</p>${daysHtml(t)}</div><div class="sheet-f">${isCoach() ? coachBtn('prog', id) : `<button class="btn ember" data-act="progUse" data-tpl="${id}">Start this program</button>`}</div>`,
+    `${sh(t.n)}<div class="sheet-b"><p class="muted">${esc(t.about)} Runs for ${t.weeks} weeks.</p>${daysHtml(t)}</div><div class="sheet-f">${isCoach() ? coachBtn('prog', id) : `<button class="btn ember" data-act="progUse" data-tpl="${id}">Start this programme</button>`}</div>`,
     true,
   );
 };
@@ -109,7 +112,7 @@ A.progView = ({ id }) => {
   if (!p) return;
   const act = activeProg() && P.prog.id === id;
   openSheet(
-    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete program">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit program">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my program</button>`}</div>`,
+    `${sh(p.n)}<div class="sheet-b">${p.about ? `<p class="muted">${esc(p.about)}</p>` : ''}${ruleLine(p)}${guided() ? fitBlocksLine(p, act) : ''}${daysHtml(p, act)}</div><div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="progDelete" data-id="${id}" aria-label="Delete programme">${ic('trash')}</button><button class="btn ghost" style="width:auto" data-act="progEdit" data-id="${id}" aria-label="Edit programme">${ic('edit')}</button>${isCoach() ? coachBtn('prog', id) : act ? '' : `<button class="btn ember" data-act="progUse" data-id="${id}">Make this my programme</button>`}</div>`,
     true,
   );
 };
@@ -130,7 +133,9 @@ A.progUse = ({ id, tpl }) => {
   closeAll();
   S.tab = 'train';
   render();
-  toast('Program set. Your first session is ready.');
+  // with an account: which days it is trained on, asked once as it starts (07f-fitness.js)
+  if (guided() && fitDaysAsk(S.progs[id])) return;
+  toast('Programme set. Your first session is ready.');
 };
 A.progDelete = ({ id }) => {
   delete S.progs[id];
@@ -141,19 +146,19 @@ A.progDelete = ({ id }) => {
   }
   closeAll();
   render();
-  toast('Program deleted');
+  toast('Programme deleted');
 };
 A.progAI = () => {
   const sel = (id, opts) =>
     `<select class="inp" id="${id}">${opts.map(o => `<option>${o}</option>`).join('')}</select>`;
   openSheet(
-    `${sh('Build a program')}<div class="sheet-b" id="aiBody">
+    `${sh('Build a programme')}<div class="sheet-b" id="aiBody">
     <label class="f">Main goal${sel('aiGoal', ['Build muscle', 'Get stronger', 'Lose fat and keep muscle', 'Hyrox performance', 'Field sport performance', 'Padel or tennis performance', 'Running performance', 'General fitness'])}</label>
     <div class="grid2"><label class="f">Days a week${sel('aiDays', [3, 2, 4, 5, 6])}</label><label class="f">Session length${sel('aiLen', ['60 minutes', '30 minutes', '45 minutes', '75 minutes'])}</label></div>
     <label class="f">Kit${sel('aiKit', ['Full gym', 'Dumbbells and a bench', 'Bands and bodyweight', 'Bodyweight only'])}</label>
     <label class="f">Experience${sel('aiLvl', ['Trained for a year or more', 'New to lifting', 'Trained for several years'])}</label>
     <label class="f">Anything to work around, optional<input class="inp" id="aiNote" placeholder="Matches on Sundays. Tight hips." autocomplete="off"></label>
-  </div><div class="sheet-f"><button class="btn ember" data-act="progAIGo">${ic('spark')} Write my program</button></div>`,
+  </div><div class="sheet-f"><button class="btn ember" data-act="progAIGo">${ic('spark')} Write my programme</button></div>`,
     true,
   );
 };
@@ -192,14 +197,14 @@ function cleanItems(items) {
 A.progAIGo = async () => {
   if (!AI.sample)
     return toast(
-      'Building a program needs Ember AI, which is not available in this view. Pick a ready-made one instead.',
+      'Building a programme needs Ember AI, which is not available in this view. Pick a ready-made one instead.',
     );
   const v = id => $(id).value;
   const ask = `Goal: ${v('#aiGoal')}. ${v('#aiDays')} sessions a week of about ${v('#aiLen')}. Kit: ${v('#aiKit')}. Experience: ${v('#aiLvl')}.${v('#aiNote').trim() ? ' Work around: ' + v('#aiNote').trim().slice(0, 300) + '.' : ''}`;
   const body = $('#aiBody'),
     foot = topSheet().querySelector('.sheet-f');
   foot.classList.add('hide');
-  body.innerHTML = `<div class="busy"><div class="spinner"></div>Writing your program</div>`;
+  body.innerHTML = `<div class="busy"><div class="spinner"></div>Writing your programme</div>`;
   try {
     const r = await AI.sample.json(['build_program', { ask, catalog: CATALOG() }], {
       cache: false,
@@ -215,7 +220,7 @@ A.progAIGo = async () => {
     if (!days.length) throw { code: 'invalid_json' };
     const p = {
       id: newId(),
-      n: String(r.name || 'My program').slice(0, 50),
+      n: String(r.name || 'My programme').slice(0, 50),
       about: String(r.about || '').slice(0, 200),
       weeks: clamp(r0(num(r.weeks, 8)), 1, 26),
       days,
@@ -240,7 +245,7 @@ function openEditor(pe) {
   closeAll();
   const rh = pe.kind === 'rehab';
   openSheet(
-    `${sh(rh ? 'Rehab plan' : pe.p.id ? 'Edit program' : 'New program')}<div class="sheet-b" id="peBody"></div><div class="sheet-f"><button class="btn" data-act="peSave">Save ${rh ? 'and start' : 'program'}</button></div>`,
+    `${sh(rh ? 'Rehab plan' : pe.p.id ? 'Edit programme' : 'New programme')}<div class="sheet-b" id="peBody"></div><div class="sheet-f"><button class="btn" data-act="peSave">Save ${rh ? 'and start' : 'programme'}</button></div>`,
     true,
   );
   renderEditor();
@@ -286,7 +291,7 @@ A.peAdd = ({ i }) =>
 A.peItem = ({ i, j }) => {
   const it = PE.p.days[+i].items[+j];
   openSheet(`${sh(exn(it))}<div class="sheet-b"><div class="grid3"><label class="f">Sets<input class="inp" id="piS" inputmode="numeric" value="${it.sets}"></label><label class="f">Reps or time<input class="inp" id="piR" value="${esc(it.reps)}"></label><label class="f">Rest, s<input class="inp" id="piT" inputmode="numeric" value="${it.rest || 0}"></label></div>
-    <label class="f">Note, optional<input class="inp" id="piN" value="${esc(it.note || '')}" autocomplete="off"></label>${isCoach() && coachingOn() ? `<label class="f">Your video of this exercise, optional<input class="inp" id="piU" value="${esc(it.url || '')}" maxlength="300" placeholder="A link to your own demo" autocomplete="off" autocapitalize="none"></label><div class="grid2"><label class="f">Tempo, optional<input class="inp" id="piTp" maxlength="16" value="${esc(it.tempo || '')}" placeholder="3-1-1" autocomplete="off"></label><label class="f">Effort, optional<input class="inp" id="piE" maxlength="24" value="${esc(it.effort || '')}" placeholder="RPE 8, or 2 in reserve" autocomplete="off"></label></div><label class="f">Load as a share of their best, in %, optional<input class="inp" id="piPc" inputmode="numeric" maxlength="3" value="${it.pct || ''}" placeholder="75" autocomplete="off"></label><label class="f">They can swap it for, optional<input class="inp" id="piA" maxlength="120" value="${esc((it.alt || []).join(', '))}" placeholder="Goblet squat, leg press" autocomplete="off"></label><button class="chk" id="piSS" data-act="cgPageOpen" aria-pressed="${it.ss ? 'true' : 'false'}"><span class="tb"></span><span>Superset with the next exercise</span></button>` : ''}<p class="tiny muted">Reps can be a number, a range like 8-12, a hold like 30s, or a distance like 400 m.</p></div>
+    <label class="f">Note, optional<input class="inp" id="piN" value="${esc(it.note || '')}" autocomplete="off"></label>${isCoach() && coachingOn() ? `<label class="f">Your video of this exercise, optional<input class="inp" id="piU" value="${esc(it.url || '')}" maxlength="300" placeholder="A link to your own demo" autocomplete="off" autocapitalize="none"></label><div class="grid2"><label class="f">Tempo, optional<input class="inp" id="piTp" maxlength="16" value="${esc(it.tempo || '')}" placeholder="3-1-1" autocomplete="off"></label><label class="f">Effort, optional<input class="inp" id="piE" maxlength="24" value="${esc(it.effort || '')}" placeholder="RPE 8, or 2 in reserve" autocomplete="off"></label></div><label class="f">Load as a share of their best, in %, optional<input class="inp" id="piPc" inputmode="numeric" maxlength="3" value="${it.pct || ''}" placeholder="75" autocomplete="off"></label><label class="f">They can swap it for, optional<input class="inp" id="piA" maxlength="120" value="${esc((it.alt || []).join(', '))}" placeholder="Goblet squat, leg press" autocomplete="off"></label><button class="chk" id="piSS" data-act="cgPageOpen" aria-pressed="${it.ss ? 'true' : 'false'}"><span class="tb"></span><span>${guided() ? 'Pair with the next exercise' : 'Superset with the next exercise'}</span></button>${guided() ? `<div class="grid3"><label class="f">Set type<select class="inp" id="piSt">${ST_PICK.map(t => `<option value="${t.k}" ${cleanSt(it.st) === t.k ? 'selected' : ''}>${esc(t.short || t.n)}</option>`).join('')}</select></label><label class="f">Minutes, for an AMRAP, EMOM or For time<input class="inp" id="piMin" inputmode="numeric" maxlength="2" value="${isTimed(it) ? cleanMin(it.min) : ''}" placeholder="10"></label><label class="f">Reps in reserve<input class="inp" id="piRir" maxlength="5" value="${esc(it.rir || '')}" placeholder="1-2" autocomplete="off"></label></div>` : ''}` : ''}<p class="tiny muted">Reps can be a number, a range like 8-12, a hold like 30s, a distance like 400 m, or calories on a machine like 15 cal.</p></div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="piDel" aria-label="Remove exercise">${ic('trash')}</button><button class="btn" data-act="piOk">Done</button></div>`);
   A.piOk = () => {
     it.sets = clamp(r0(num($('#piS').value, 3)), 1, 12);
@@ -313,6 +318,11 @@ A.peItem = ({ i, j }) => {
           .slice(0, 4),
       );
       put('ss', $('#piSS').getAttribute('aria-pressed') === 'true' ? 1 : 0);
+      if ($('#piSt')) {
+        put('st', cleanSt($('#piSt').value));
+        put('rir', cleanRir($('#piRir').value));
+        isTimed(it) ? (it.min = cleanMin($('#piMin').value)) : delete it.min;
+      }
     }
     closeSheet();
     renderEditor();
@@ -338,7 +348,7 @@ A.peSave = () => {
     closeAll();
     render();
     A.coClient({ id: cid });
-    toast('Program updated');
+    toast('Programme updated');
     return;
   }
   if (PE.kind === 'rehab') {
@@ -362,7 +372,7 @@ A.peSave = () => {
   closeAll();
   S.tab = 'train';
   render();
-  toast('Program saved');
+  toast('Programme saved');
 };
 
 /* ---------- exercise picker and library ---------- */
@@ -463,7 +473,11 @@ I.pk = () => {
 };
 A.pkPick = ({ id }) => {
   const cb = PK.cb;
-  if (!PK.keep) closeSheet();
+  if (!PK.keep) {
+    closeSheet();
+    // chosen from an exercise's own page, or from a copy made there: the page and the list under it close too
+    for (let k = 0; k < 3 && guided() && XB.pick; k++) closeSheet();
+  }
   if (guided()) xbTouch(id);
   cb(id);
 };
@@ -578,6 +592,7 @@ function startSession(name, items, meta = {}) {
     timer: null,
   };
   WK.items = items.map(mkItem);
+  fitSessionMeta(items); // letters, set types, the clock and reps in reserve (07f-fitness.js)
   saveDraft();
   openPlayer();
 }
@@ -621,37 +636,61 @@ A.wkUndiscard = () => {
 function openPlayer() {
   closeAll();
   openSheet(
-    `<div class="sheet-h"><h3>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? `<span class="small muted" style="display:block;font-family:var(--body);font-weight:600">with ${esc(CO.clients[WK.client].name)}</span>` : ''}</h3><span class="pill tn" id="wkClock">0:00</span><button class="icon-btn" data-act="wkHide" aria-label="Close and keep for later">${ic('x')}</button></div><div class="sheet-b" id="wkBody"></div>
-    <div class="sheet-f" style="flex-direction:column"><div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>
+    `<div class="sheet-h"><h3>${esc(WK.name)}${WK.client && CO.clients[WK.client] ? `<span class="small muted" style="display:block;font-family:var(--body);font-weight:600">with ${esc(CO.clients[WK.client].name)}</span>` : ''}</h3><span class="pill tn" id="wkClock">0:00</span>${guided() ? `<button class="icon-btn" data-act="wkTimers" aria-label="Timers and sounds">${ic('timer')}</button>` : ''}<button class="icon-btn" data-act="wkHide" aria-label="Close and keep for later">${ic('x')}</button></div>${guided() ? `<div class="wk-prog" id="wkProg" role="img" hidden></div>` : ''}<div class="sheet-b" id="wkBody"></div>
+    <div class="sheet-f" style="flex-direction:column">${
+      guided()
+        ? `<div class="wk-dock hide" id="wkRest"><div class="wk-dt"><b class="tn" id="wkRestT"></b><span class="tiny muted ell" id="wkRestN"></span></div><div class="wk-db rest"><button class="btn sm ghost" data-act="wkRestAdj" data-n="-15" aria-label="15 seconds less">-15</button><button class="btn sm ghost" data-act="wkRestAdj" data-n="15" aria-label="15 seconds more">+15</button><button class="btn sm" data-act="wkSkip">Skip</button></div><div class="wk-db clock"><button class="btn sm ghost" data-act="wkDockPause">Pause</button><button class="btn sm" data-act="wkDockShow">Show</button></div><i class="ft-bar wk-dbar"><u id="wkRestBar"></u></i></div>`
+        : `<div class="row hide" id="wkRest"><b class="tn" id="wkRestT" style="min-width:92px"></b><span class="tiny muted ell" id="wkRestN"></span><div class="grow prog"><i id="wkRestBar"></i></div><button class="link" data-act="wkRestAdj" data-n="-15">-15</button><button class="link" data-act="wkRestAdj" data-n="15">+15</button><button class="link" data-act="wkSkip">Skip</button></div>`
+    }
     ${WK.kind === 'rehab' ? `<label class="f">Pain during this session, 0 is none and 10 is the worst: <b id="wkPainV" style="color:var(--ink)">${WK.pain || 0}</b><input type="range" min="0" max="10" step="1" value="${WK.pain || 0}" id="wkPain" data-on="wkPain"></label>` : ''}
-    ${WK.kind === 'train' ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
+    ${WK.kind === 'train' && !(finNew() && !WK.client) ? `<label class="f">How hard was it, 1 easy to 10 all out: <b id="wkRpeV" style="color:var(--ink)">${WK.rpe || 7}</b><input type="range" min="1" max="10" step="1" value="${WK.rpe || 7}" id="wkRpe" data-on="wkRpe"></label>` : ''}
     ${!WK.client && typeof hasCoach === 'function' && hasCoach() && guided() ? `<details class="wk-cn"><summary class="small">A note for ${esc(CG.coach.coach_name)}, optional</summary><textarea class="inp" id="wkCn" rows="2" maxlength="280" placeholder="Felt strong on the squats" data-on="wkCn">${esc(WK.cn || '')}</textarea><label class="row small" style="gap:8px"><input type="checkbox" id="wkHurt" data-on="wkHurt" ${WK.hurt ? 'checked' : ''}> Something hurt</label></details>` : ''}
     <button class="btn ember" data-act="wkFinish">${ic('check')} Finish session</button></div>`,
     true,
   );
   const w = sheets[sheets.length - 1];
   w._locked = true;
+  if (guided()) w.classList.add('wk-dlg'); // on a computer: the cards with the steps and the session beside them
   w._onClose = () => {
     clearInterval(wkTimer);
     keepAwake(false);
   };
+  if (guided()) fitPlayerOpen();
   renderPlayer();
   clearInterval(wkTimer);
   wkTimer = setInterval(wkClock, 400);
   wkClock();
 }
+let wkSeen = 0; // when the session's clock was last looked at, for the tones due since
 function wkClock() {
   if (!WK || !$('#wkClock')) return clearInterval(wkTimer);
   $('#wkClock').textContent = mmss((Date.now() - WK.start) / 1000);
   const t = WK.timer,
-    box = $('#wkRest');
-  if (!t) return box.classList.add('hide');
-  const left = (t.end - Date.now()) / 1000;
+    box = $('#wkRest'),
+    now = Date.now();
+  if (!t) {
+    wkSeen = 0;
+    return box.classList.add('hide');
+  }
+  const left = (t.end - now) / 1000;
+  // with an account: a tick on the last seconds, a tone as a finisher starts and at each minute of an EMOM
+  if (guided() && wkSeen && left > 0)
+    for (const c of timerCues(t, wkSeen, now)) {
+      if (c === 'tick') beep(600, 70);
+      else if (c === 'go') beep(880, 260);
+      else if (c === 'minute') beep(660, 160);
+    }
+  wkSeen = now;
   if (left <= 0) {
-    beep(t.then ? 660 : 880);
+    wkSeen = 0;
+    beep(t.then ? 660 : 880, guided() ? 320 : 200);
     buzz();
     keepAwake(false);
     WK.timer = null;
+    if (t.clock !== undefined) {
+      if (guided()) fitClockEnd(t.clock, 1); // the stations are ticked: the work was done against the clock
+      setTimeout(renderPlayer, 0); // the clock card offers Start again
+    }
     if (t.then) {
       const s = WK.items[t.then[0]] && WK.items[t.then[0]].sets[t.then[1]];
       if (s && !s.done) setDone(t.then[0], t.then[1]);
@@ -662,12 +701,28 @@ function wkClock() {
   }
   box.classList.remove('hide');
   if (!wakeWanted) keepAwake(true); // the screen stays on while a rest is counting down
+  if (guided()) {
+    fitDock(t, now);
+    if (t.clock !== undefined) fitClockTick(); // the group's own tile shows the same clock
+    return;
+  }
   $('#wkRestT').textContent = t.label + ' ' + mmss(Math.ceil(left));
+  if ($('#wkRestN')) $('#wkRestN').textContent = t.next ? 'Next: ' + t.next : '';
+  // an EMOM sounds at the top of every minute
+  if (t.every) {
+    const m = Math.floor((t.total - left) / t.every);
+    if (m > (t.m || 0)) {
+      t.m = m;
+      beep(660, 160);
+    }
+  }
   $('#wkRestBar').style.width = clamp(100 - (left / t.total) * 100, 0, 100) + '%';
+  if (t.clock !== undefined && guided()) fitClockTick(); // the group's own tile shows the same clock
 }
 function renderPlayer() {
   const b = $('#wkBody');
   if (!b) return;
+  if (guided()) return fitPlayer(b); // with an account: a video on every exercise, chips, last time (07f-fitness.js)
   b.innerHTML =
     WK.items
       .map((it, i) => {
@@ -687,16 +742,27 @@ function renderPlayer() {
       })
       .join('') +
     `<button class="btn ghost" data-act="wkAdd">${ic('plus')} Add an exercise</button>${WK.items.length ? '' : `<p class="empty">Add your first exercise to get going.</p>`}`;
+  // nothing in it yet: how hard it was is not asked, and finishing is not the loud button
+  const foot = b.closest('.sheet') && b.closest('.sheet').querySelector('.sheet-f');
+  if (foot) foot.classList.toggle('wk-none', !WK.items.length);
 }
 /* a set's weight and reps: kept within what a person can do, so one slip of the thumb cannot wreck the records;
    a weight typed into one set fills the empty sets after it */
 I.wk = el => {
   const f = el.dataset.f,
-    max = f === 'w' ? 500 : 600,
+    max = f === 'w' ? 500 : f === 'rir' ? 10 : 600,
     v = num(el.value);
   if (el.value !== '' && (v < 0 || v > max)) {
     el.value = String(clamp(v, 0, max));
-    toast(f === 'w' ? 'The most a set can be is 500 kg.' : 'The most a set can be is 600.');
+    toast(
+      v < 0
+        ? 'A set cannot be below zero.'
+        : f === 'rir'
+          ? 'Reps in reserve go from 0 to 10.'
+          : f === 'w'
+            ? 'The most a set can be is 500 kg.'
+            : 'The most reps in a set is 600.',
+    );
   }
   const it = WK.items[+el.dataset.i];
   it.sets[+el.dataset.j][f] = el.value;
@@ -744,8 +810,11 @@ function setDone(i, j) {
     s = it.sets[j];
   s.done = 1;
   if (s.r === '' || s.r == null) {
-    const rp = parseReps(it.t.reps);
-    s.r = rp.hi || '';
+    const rp = parseReps(it.t.reps),
+      L = guided() && lifts()[it.ex],
+      was = L && L.last && L.last[j];
+    // with an account the box shows last time's reps in grey, so a tick logs what it shows
+    s.r = (was && was[1]) || rp.hi || '';
   }
   saveDraft();
   renderPlayer();
@@ -759,12 +828,20 @@ A.wkTick = ({ i, j }) => {
     saveDraft();
     return renderPlayer();
   }
+  WK.at = +i; // the exercise in hand stays open when its last set is ticked
   setDone(+i, +j);
   const lastOne = WK.items.every(x => x.sets.every(y => y.done));
+  // a station of a finisher has no rest of its own, and a clock that is running is never replaced by a rest
+  if (guided() && (it.t.min || (WK.timer && WK.timer.clock !== undefined))) return;
   // inside a superset or a circuit there is no rest until its last exercise: straight on to the next
   if (it.t.ss && WK.items[+i + 1] && !lastOne) toast('Straight on to ' + exn(WK.items[+i + 1].ex) + '.');
   else if (it.t.rest > 0 && !lastOne)
-    WK.timer = { end: Date.now() + it.t.rest * 1000, total: it.t.rest, label: 'Rest' };
+    WK.timer = {
+      end: Date.now() + it.t.rest * 1000,
+      total: it.t.rest,
+      label: 'Rest',
+      ...(guided() ? { next: fitNext() } : {}),
+    };
   saveDraft();
   wkClock();
 };
@@ -773,6 +850,8 @@ A.wkHold = ({ i, j }) => {
   const it = WK.items[+i],
     rp = parseReps(it.t.reps);
   const secs = num(it.sets[+j].r) || (rp.u === 'min' ? rp.hi * 60 : rp.hi) || 30;
+  if (guided() && WK.timer && WK.timer.clock !== undefined) return toast('A finisher is on the clock. Pause it first.');
+  WK.at = +i;
   WK.timer = { end: Date.now() + secs * 1000, total: secs, label: 'Hold', then: [+i, +j] };
   beep(520, 120);
   wkClock();
@@ -806,15 +885,22 @@ A.wkAdd = () =>
 A.wkMenu = ({ i }, el, e) => {
   e.stopPropagation();
   openMenu(el, [
+    ...(guided() ? fitSwaps(+i) : []), // what the coach said it can be swapped for comes first
     { act: 'wkTools', icon: 'scale', label: 'Warm-up sets and plates', data: { i } },
     { act: 'wkNote', icon: 'pen', label: 'Note for this exercise', data: { i } },
     { act: 'wkSwap', icon: 'copy', label: 'Swap for another exercise', data: { i } },
-    { act: 'wkDelSet', icon: 'minus', label: 'Remove the last set', data: { i } },
+    ...(guided() && !WK.items[+i].t.min
+      ? [{ act: 'wkRirOn', icon: 'chart', label: P.rirOn ? 'Stop logging reps in reserve' : 'Log reps in reserve' }]
+      : []),
+    ...(guided() && WK.items[+i].t.min
+      ? []
+      : [{ act: 'wkDelSet', icon: 'minus', label: 'Remove the last set', data: { i } }]),
     { act: 'wkDelEx', icon: 'trash', label: 'Remove this exercise', data: { i } },
   ]);
 };
 A.wkSwap = ({ i }) => {
   const swap = id => {
+    if (guided()) return fitSwapInto(+i, id);
     const it = WK.items[+i];
     const fresh = mkItem({ ex: id, sets: it.sets.length, reps: it.t.reps, rest: it.t.rest });
     WK.items[+i] = fresh;
@@ -832,6 +918,19 @@ A.wkDelSet = ({ i }) => {
   renderPlayer();
 };
 A.wkDelEx = ({ i }) => {
+  const gone = WK.items[+i],
+    next = WK.items[+i + 1];
+  // a station that carried its group's clock hands it to the next station
+  if (guided() && gone && gone.t.head && next && next.t.min && !next.t.head) {
+    next.t.head = 1;
+    next.t.st = gone.t.st;
+    for (const k of ['rd', 'left', 'ran', 'ft', 'cap']) if (gone[k] !== undefined) next[k] = gone[k];
+    if (gone.t.rounds) next.t.rounds = gone.t.rounds;
+    if (WK.timer && WK.timer.clock > +i) WK.timer.clock--; // at +i the next station takes this place
+  } else if (WK.timer && WK.timer.clock !== undefined) {
+    if (WK.timer.clock === +i) WK.timer = null;
+    else if (WK.timer.clock > +i) WK.timer.clock--;
+  }
   WK.items.splice(+i, 1);
   saveDraft();
   renderPlayer();
@@ -841,8 +940,17 @@ A.wkHide = () => {
   render();
 };
 A.wkFinish = async () => {
+  if (guided()) fitFinishClocks();
   const done = WK.items
-    .map(it => ({ ex: it.ex, sets: it.sets.filter(s => s.done).map(s => [num(s.w), num(s.r)]) }))
+    .map(it => ({
+      ex: it.ex,
+      // reps left in reserve ride third on a set when the person gave them (progplan.js)
+      sets: it.sets.filter(s => s.done).map(s => (guided() ? setOut(s) : [num(s.w), num(s.r)])),
+      ...(guided() && it.rd > 0 ? { rd: it.rd } : {}),
+      // a piece done for time: its time in seconds, or that the cap came first
+      ...(guided() && cleanFt(it.ft) ? { ft: cleanFt(it.ft) } : {}),
+      ...(guided() && it.cap && !cleanFt(it.ft) ? { cap: 1 } : {}),
+    }))
     .filter(it => it.sets.length);
   if (!done.length) return toast('Tick at least one set before you finish.');
   const own = !WK.client,
@@ -898,8 +1006,27 @@ A.wkFinish = async () => {
       ...(WK.pd >= 0 ? { pd: WK.pd } : {}),
       ...(!cl && WK.cn && WK.cn.trim() ? { cn: WK.cn.trim() } : {}),
       ...(!cl && WK.hurt ? { hurt: 1 } : {}),
+      // asked on the finish card instead of in the player (08vw-like.js): not said until the person says it
+      ...(!cl && kind === 'train' && finNew() ? { rn: 1 } : {}),
     };
-  const items = done.map(it => ({ ex: it.ex, n: exn(it.ex), sets: it.sets }));
+  const items = done.map(it => ({
+    ex: it.ex,
+    n: exn(it.ex),
+    sets: it.sets,
+    ...(it.rd ? { rd: it.rd } : {}),
+    ...(it.ft ? { ft: it.ft } : {}),
+    ...(it.cap ? { cap: 1 } : {}),
+  }));
+  // what each finisher came to, for the finish card: "AMRAP 12 min", "5 rounds"
+  const fins = guided()
+    ? WK.items
+        .filter(it => it.t.head && it.sets.some(s => s.done))
+        .map(it => [
+          clockWords(clockKind(it.t.st) || 'amrap', it.t.min, it.t.rounds || 0),
+          finisherResult(it.t.st, it, it.t.rounds || 0),
+        ])
+        .filter(f => f[1])
+    : [];
   const cele = xp => ({
     icon: kind === 'rehab' ? 'pulse' : 'dumbbell',
     tone: prs.length ? '' : 'good',
@@ -917,9 +1044,12 @@ A.wkFinish = async () => {
       ['Sets', String(nsets), 1],
     ].concat(
       vol ? [['Volume lifted', fmt(vol) + ' kg', 1]] : [],
+      fins.map(f => [f[0], f[1], 1]),
       prs.map(p => [p, 'Record', 1]),
     ),
     rewards: xp ? ['+' + xp + ' XP'].concat(prs.length ? ['+5 gems'] : []) : [],
+    // a person's own training session, with an account, ends with a high five, how it felt and Share
+    ...(!cl && kind === 'train' && finNew() ? { fin: { id }, icon: 'hand', tone: 'ember high5' } : {}),
   });
   if (cl) {
     cl.sess = [{ ...sum, items }].concat(cl.sess || []).slice(0, 40);
@@ -995,9 +1125,9 @@ A.wkFinish = async () => {
 function sessSheet(s) {
   SV = s;
   openSheet(
-    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
-    ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
-    ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', '))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
+    `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap"><span class="pill">${niceDate(s.d)}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind === 'train' && (s.rf || !s.rn) ? `<span class="pill">${s.rf && feelWord(s.rpe) ? 'Felt ' + feelWord(s.rpe).toLowerCase() : 'Effort ' + s.rpe + '/10'}</span>` : ''}${s.prs ? `<span class="pill gold">${s.prs} record${s.prs === 1 ? '' : 's'}</span>` : ''}</div>
+    ${TR.sess.some(x => x.id === s.id) && coachReviewed(s.id) ? `<p class="small muted">${ic('check')} Reviewed by ${esc(coachReviewed(s.id))}</p>` : ''}${TR.sess.some(x => x.id === s.id) && likedSess(s.id) ? `<p class="small lk-by">${ic('heart', 'fill')} Liked by ${esc(likedSess(s.id))}</p>` : ''}${s.cn ? `<p class="small">Your note: ${esc(s.cn)}</p>` : ''}${s.hurt ? `<p class="small">You said something hurt in this session.</p>` : ''}
+    ${TR.sess.some(x => x.id === s.id) ? cmtNotes('sess', s.id) + askCoachBtn('sess', s.d, s.id, s.n) : ''}${(s.items || []).length ? `<div class="list">${s.items.map(it => `<div class="res" style="cursor:default"><span class="n">${esc(it.n)}</span><span class="k"></span><span class="s" style="white-space:normal">${esc(it.sets.map(x => (x[0] ? x[0] + ' kg × ' : '') + x[1]).join(', ') + (guided() && resultShort(it) ? ' · ' + resultShort(it) : ''))}</span></div>`).join('')}</div>` : `<p class="small muted">Only the summary was kept for this one.</p>`}
     ${TR.sess.some(x => x.id === s.id) ? `<div class="row" style="gap:18px;justify-content:center"><button class="link" data-act="shareSession">Share this session</button><button class="link" data-act="sessDel" id="sessDel" style="color:var(--bad)">Delete this session</button></div>` : ''}</div>
     ${(s.items || []).length && !WK ? `<div class="sheet-f"><button class="btn" data-act="sessAgain">${ic('play', 'fill')} Do this session again</button></div>` : ''}`,
     true,
@@ -1074,6 +1204,9 @@ A.sessAgain = () => {
 };
 
 /* ---------- rehab ---------- */
+/* what a plan from a coach says under it, wherever it is shown to the person */
+const REHAB_COACH =
+  'From your coach. General guidance, not a diagnosis. If pain gets worse, stop and see a physio or doctor.';
 const rehabPlan = id => REHAB.find(r => r.id === id) || TR.rplans[id] || null;
 function addTask(auto) {
   if (!P.tasks.some(t => t.auto === auto)) P.tasks.push({ id: auto, auto });
@@ -1104,7 +1237,7 @@ A.rehabView = ({ id }) => {
   const r = rehabPlan(id);
   if (!r) return;
   openSheet(
-    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? '' : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? '' : `<p class="small muted">${GATE}</p>`}</div>
+    `${sh(r.n)}<div class="sheet-b"><p class="muted">${esc(r.intro || '')}</p>${r.custom ? (r.flags ? `<div class="banner">${ic('pulse')}<span>${esc(r.flags)}</span></div>` : '') : `<div class="banner">${ic('pulse')}<span>${esc(r.flags || FLAGS)}</span></div>`}${daysHtml({ days: r.phases })}${r.custom ? (id === 'coach' ? `${r.gate ? `<p class="small muted">${GATE}</p>` : ''}<p class="small muted" id="rhGuide">${REHAB_COACH}</p>` : '') : `<p class="small muted">${GATE}</p>`}</div>
     <div class="sheet-f">${r.custom ? `<button class="btn ghost" style="width:auto" data-act="rehabDel" data-id="${id}" aria-label="Delete plan">${ic('trash')}</button>` : ''}${isCoach() ? coachBtn('rehab', id) : `<button class="btn ember" data-act="rehabStart" data-id="${id}">Start this plan</button>`}</div>`,
     true,
   );
@@ -1136,16 +1269,26 @@ A.rehabEnd = () => {
   render();
   toast('Rehab plan ended');
 };
+/* where a laid-out physio's plan goes: '' the person's own editor, to start it; 'lib' a coach's Library builder
+   (08vn-library.js), to save it and assign it */
+let RC_TO = '';
 A.rehabCustom = () => {
+  RC_TO = '';
+  rcSheet(false);
+};
+function rcSheet(lib) {
   openSheet(
-    `${sh("Your physio's plan")}<div class="sheet-b" id="rcBody"><textarea class="inp" id="rcText" placeholder="Phase 1: clamshells 3 x 15 each side, glute bridge 3 x 12, side plank 3 x 20 seconds..."></textarea>
+    `${sh(lib ? "From a physio's sheet" : "Your physio's plan")}<div class="sheet-b" id="rcBody"><textarea class="inp" id="rcText" placeholder="Phase 1: clamshells 3 x 15 each side, glute bridge 3 x 12, side plank 3 x 20 seconds..."></textarea>
     ${AI.sample && AI.images ? `<button class="btn ghost" data-act="rcPhoto">${ic('camera')} Photograph the sheet instead</button>` : ''}
-    <p class="small muted">Ember AI lays it out exactly as written, without adding or changing exercises. Check it against the original before you start.</p></div>
+    <p class="small muted">Ember AI lays it out exactly as written, without adding or changing exercises. Check it against the original before you ${lib ? 'save it' : 'start'}.</p>${lib ? `<p class="tiny muted">Only the sheet is sent, never anything about a client.</p>` : ''}</div>
     <div class="sheet-f"><button class="btn ghost" data-act="rcHand">Build by hand</button><button class="btn ember" data-act="rcGo">${ic('spark')} Lay it out</button></div>`,
     true,
   );
-};
-A.rcHand = () => openEditor({ kind: 'rehab', p: { id: '', n: '', days: [{ n: 'Phase 1', focus: '', items: [] }] } });
+}
+A.rcHand = () =>
+  RC_TO === 'lib'
+    ? A.lbRehabHand()
+    : openEditor({ kind: 'rehab', p: { id: '', n: '', days: [{ n: 'Phase 1', focus: '', items: [] }] } });
 A.rcPhoto = () => {
   const inp = $('#fileMenu');
   inp.dataset.for = 'rehab';
@@ -1177,6 +1320,15 @@ async function rehabFromAI(text, files) {
       }))
       .filter(p => p.items.length);
     if (!phases.length) throw { code: 'invalid_json' };
+    if (RC_TO === 'lib') {
+      closeAll();
+      lbEditStart({
+        kind: 'rehab',
+        read: true,
+        p: { id: '', n: String(r.name || 'Physio plan').slice(0, 50), about: '', days: phases },
+      });
+      return toast('Check it against the original, then save.');
+    }
     openEditor({ kind: 'rehab', p: { id: '', n: String(r.name || 'Physio plan').slice(0, 50), days: phases } });
     toast('Check it against the original, then save.');
   } catch (e) {
@@ -1247,7 +1399,16 @@ const deviceLine = h =>
 let RD = null,
   RD_SRCS = {};
 /* where a day's device figures came from: WHOOP marks the days it filled (ws) */
-const rdSrcOf = h => (h && h.ws ? 'wh' : typeof hkOn === 'function' && hkOn() ? 'hk' : 'dv');
+const rdSrcOf = h =>
+  h && h.ws
+    ? 'wh'
+    : h && Array.isArray(h.ty) && h.ty.includes('sl')
+      ? 'ty' // sleep the person typed in themselves (03b-home.js)
+      : typeof hkOn === 'function' && hkOn()
+        ? hkAndroid()
+          ? 'hc'
+          : 'hk'
+        : 'dv';
 /* the check-in as it is kept: the five answers, which a device filled, the nudge from the heart figures and
    the score. ws when any of it came from WHOOP, so it stays out of Ember AI and widgets. */
 function readyRec(v, src, tk) {
@@ -1284,7 +1445,7 @@ A.ready = () => {
   const hn = heartNudge(P.hist, tk, addDays),
     filled = Object.keys(RD_SRCS).length;
   openSheet(`${sh('Recovery check-in')}<div class="sheet-b">${filled ? `<p class="small muted">${'Sleep filled in from ' + RD_SRC[Object.values(RD_SRCS)[0]] + '. Move a slider if it is not right, then add how you feel.'}</p>` : ''}${RD_F.map(([k, l, mn, mx, st]) => `<label class="f">${l}: <span><b id="rdV-${k}" style="color:var(--ink)"></b> <span class="tiny muted" id="rdS-${k}"></span></span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${RD[k]}" data-on="rd" data-k="${k}"></label>`).join('')}
-    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn" data-act="readySave">Save check-in</button></div>`);
+    <div class="card" id="rdOut"></div>${deviceLine(h) ? `<p class="small muted">Your devices this morning: ${deviceLine(h)}.</p>` : ''}${hn ? '' : h.hv > 0 || h.rh > 0 ? `<p class="tiny muted">After ${RD_BASE_MIN} days of heart rate variability or resting heart rate, they move your score up or down a little against your own normal.</p>` : ''}</div><div class="sheet-f"><button class="btn ember" data-act="readySave">Save check-in</button></div>`);
   rdUpdate();
 };
 function rdUpdate() {

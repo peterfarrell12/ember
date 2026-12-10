@@ -48,8 +48,29 @@ A.tab = ({ tab }) => {
     GR.open = GR.go || '';
     GR.go = '';
   }
+  if (tab === 'journeys') {
+    // the side bar's Journeys opens the list; one opened from elsewhere says which with GR.jgo
+    GR.jopen = GR.jgo || '';
+    GR.jgo = '';
+  }
   // Quests is a page reached from the header: remember where to go back to (08wn-nav.js)
   if (tab === 'quests' && S.tab !== 'quests') S.qBack = S.tab;
+  // an achievement whose count is already full (a diary that arrived all at once, from another device or a
+  // file) is earned on opening the page, never left locked at "50/50"
+  let earned = 0;
+  if (tab === 'quests' && guided()) {
+    const n = Object.keys(P.ach).length,
+      q = celeQ.length;
+    checkAch();
+    earned = Object.keys(P.ach).length - n;
+    // said in a line, not as a run of celebrations over the page that was asked for
+    if (earned) {
+      celeQ.length = q;
+      saveProfile();
+    }
+  }
+  // Overview is today, whatever day the diary was left on (08wo-frame.js)
+  if (tab === 'today' && navNew() && S.date !== today()) S.date = today();
   S.tab = tab;
   try {
     history.replaceState(null, '', '#' + tab);
@@ -58,12 +79,18 @@ A.tab = ({ tab }) => {
   }
   render();
   $('#main').scrollTop = 0;
+  if (earned)
+    toast(
+      earned === 1 ? 'One achievement earned. +20 gems' : earned + ' achievements earned. +' + earned * 20 + ' gems',
+    );
 };
 async function goDate(k) {
   await loadDay(k);
   S.date = k;
   // Nutrition shows the same day's diary, so moving between days there stays there
-  if (S.tab !== 'today' && !(S.tab === 'nutrition' && navNew())) S.tab = 'today';
+  // Overview is always today: with the five tabs another day's diary opens in Nutrition
+  if (navNew()) S.tab = 'nutrition';
+  else if (S.tab !== 'today') S.tab = 'today';
   closeAll();
   render();
 }
@@ -469,7 +496,7 @@ A.editEntry = async ({ id }) => {
   EE = { id, m: e.m };
   if (e.g > 0 && !e.nog) return openFood(entryFood(e), { edit: e, meal: e.m });
   openSheet(`${sh(e.n)}<div class="sheet-b"><div class="row small muted">${srcBadge(e.src)}<span>${esc([e.b, (SRC[e.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}</span></div>
-    ${e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
+    ${e.src === 'HF' ? `<p class="small muted" id="eeHf">These are ${esc(e.b || 'the other app')}’s figures, shown as it saved them. Change the food there and it follows here at the next sync. Deleting it here keeps it out of your Ember diary.</p>` : e.g > 0 ? `<label class="f">Servings<input class="inp" id="eeG" inputmode="decimal" value="${e.q || 1}" data-on="ee"></label>` : `<div class="grid4"><label class="f">kcal<input class="inp" id="eeK" inputmode="numeric" value="${e.k}"></label><label class="f">Protein<input class="inp" id="eeP" inputmode="decimal" value="${e.p}"></label><label class="f">Carbs<input class="inp" id="eeC" inputmode="decimal" value="${e.c}"></label><label class="f">Fat<input class="inp" id="eeF" inputmode="decimal" value="${e.f}"></label></div>`}
     ${segHtml('eeMeal', Object.entries(MEALS), e.m)}
     <div class="card" id="eeNut">${nutTable(e)}</div>${askCoachBtn('meal', S.date, e.id, e.n)}</div>
     <div class="sheet-f"><button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button><button class="btn" data-act="saveEntry">Save</button></div>`);
@@ -509,7 +536,9 @@ A.saveEntry = async () => {
   const i = d.e.findIndex(x => x.id === EE.id);
   if (i < 0) return closeSheet();
   let e = d.e[i];
-  if (e.g > 0) {
+  if (e.src === 'HF')
+    e = { ...e }; // another app's figures stay as that app saved them: only the meal can be changed here
+  else if (e.g > 0) {
     const v = num(String($('#eeG').value).replace(',', '.'));
     if (v <= 0) return toast('Enter an amount above zero.');
     if (v !== (e.q || 1)) {
@@ -713,11 +742,13 @@ function unitsFor(food) {
             ['litres', 'l', 1000],
             ['pints', 'pint', 568],
           ]
-        : [
-            ['kg', 'kg', 1000],
-            ['oz', 'oz', 28.35],
-            ['lb', 'lb', 453.6],
-          ]
+        : guided()
+          ? [['kg', 'kg', 1000]] // metric only (the locale rule); the device-only tests keep the prototype's list
+          : [
+              ['kg', 'kg', 1000],
+              ['oz', 'oz', 28.35],
+              ['lb', 'lb', 453.6],
+            ]
     ))
       if (!(short === 'pint' && has(/^1 pint$/))) u.push({ l, short, g, alt: 'conv' });
   }
@@ -887,14 +918,14 @@ function openFood(food, opts = {}) {
     };
   const isFav = !!(lastUse(food) || {}).fav;
   openSheet(`${sh(food.n, `<button class="icon-btn fav" id="fdFav" data-act="fdFav" aria-pressed="${isFav}" aria-label="Favourite">${ic('star', isFav ? 'fill' : '')}</button>`)}<div class="sheet-b">
-    <div class="row small muted">${srcBadge(food.src)}<span>${esc([food.b, (SRC[food.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}${webSource(food)}</span></div>
+    <div class="row small muted">${srcBadge(food.src)}<span style="min-width:0;overflow-wrap:anywhere">${esc([food.b, (SRC[food.src] || SRC.Q)[2]].filter(Boolean).join(' · '))}${webSource(food)}</span></div>
     ${fdFormsHtml(food, opts)}
     <div class="amt"><label class="f">Serving size<input class="inp" id="fdQty" inputmode="decimal" value="${qty}" data-on="fd"></label>
       <label class="f">Unit<select class="inp" id="fdUnit" data-on="fdUnit">${units.map((u, i) => (u.alt ? '' : opt(u, i))).join('')}${grp('Weighed before cooking', 'raw')}${grp('Convert from', 'conv')}</select></label></div>
     <div class="amt"><div class="f"><label for="fdSv">Number of servings</label><div class="stp"><button data-act="fdStep" data-d="-1" aria-label="Fewer servings">${ic('minus')}</button><input class="inp" id="fdSv" inputmode="decimal" value="${sv}" data-on="fdSv"><button data-act="fdStep" data-d="1" aria-label="More servings">${ic('plus')}</button></div></div>
       <div class="tot"><span>Total</span><b class="tn" id="fdEq"></b></div></div>
     <div class="chips" id="fdChips"></div>
-    ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}
+    ${FD.pick ? '' : segHtml('fdMeal', Object.entries(MEALS), FD.meal)}${fdWithHtml()}
     <div class="card" id="fdNut"></div>${food.nog ? '' : `<p class="tiny muted" style="text-align:center">Per 100 ${FD.bw}: ${fmt(food.k)} kcal, protein ${r1(food.p)} g, carbs ${r1(food.c)} g, fat ${r1(food.f)} g</p>`}${Store.durable && /^[bmog]/.test(food.id || '') ? `<button class="link small" data-act="fdWrong" style="align-self:center">These figures are wrong</button>` : ''}
     ${food.src === 'AI' ? `<div class="banner">${ic('spark')}<span>This is an estimate, not a database entry. Search for the food to use measured values.</span></div>` : ''}${FD.edit ? askCoachBtn('meal', S.date, FD.edit.id, FD.edit.n) : ''}
   </div><div class="sheet-f">${FD.edit ? `<button class="btn ghost" style="width:auto" data-act="delEntry" aria-label="Delete">${ic('trash')}</button>${guided() ? `<button class="btn ghost" style="width:auto" id="fdSwap" data-act="swapEntry">Swap</button>` : ''}` : ''}<button class="btn ${FD.edit ? '' : 'ember'}" id="fdGo" data-act="fdGo"></button></div>`);
@@ -989,10 +1020,10 @@ A.waterSheet = () => {
     ];
   openSheet(
     `${sh('Water')}<div class="sheet-b"><p class="small muted">${fmt(d.w)} of ${fmt(P.t.w)} ml ${S.date === today() ? 'today' : 'that day'}.</p>
-    <div class="opts">${sizes.map(([l, ml]) => `<button data-act="waterAdd" data-n="${ml}">${l}, ${fmt(ml)} ml</button>`).join('')}</div>
+    <div class="opts g3">${sizes.map(([l, ml]) => `<button data-act="waterAdd" data-n="${ml}">${l}, ${fmt(ml)} ml</button>`).join('')}</div>
     <label class="f">Another amount, ml<input class="inp" id="wtMl" inputmode="numeric" placeholder="400" autocomplete="off"></label>
-    <p class="tiny muted">To correct a mistake, take some off with the minus button on Today.</p></div>
-    <div class="sheet-f"><button class="btn" data-act="waterAdd">Add</button></div>`,
+    ${guided() ? (d.w > 0 ? `<button class="link" data-act="waterOff" style="align-self:flex-start">Take ${fmt(Math.min(250, d.w))} ml off</button>` : '') : '<p class="tiny muted">To correct a mistake, take some off with the minus button on Today.</p>'}</div>
+    <div class="sheet-f"><button class="btn ember" data-act="waterAdd">Add</button></div>`,
   );
 };
 A.waterAdd = async ({ n }) => {
@@ -1001,6 +1032,14 @@ A.waterAdd = async ({ n }) => {
   closeSheet();
   await A.water({ n: ml });
   toast(fmt(ml) + ' ml of water added');
+};
+/* a glass logged by mistake comes off again, from the sheet (the account's Today tile has no minus) */
+A.waterOff = async () => {
+  const d = await loadDay(S.date),
+    ml = Math.min(250, d.w);
+  closeSheet();
+  await A.water({ n: -ml });
+  toast(fmt(ml) + ' ml of water taken off', '', { act: 'water', label: 'Undo', data: { n: ml } });
 };
 const svText = q => (q === 0.5 ? '½' : q === 1.5 ? '1½' : String(q));
 function fdUpdate() {
@@ -1115,6 +1154,9 @@ A.fdGo = async () => {
     }
     return toast('Amount updated');
   }
+  // a second tap while the first is being saved must not log the food twice
+  if (FD.busy) return;
+  FD.busy = true;
   remember(FD.food, FD.qty, u.short, FD.pick ? null : FD.meal, FD.sv);
   if (FD.pick) {
     const fn = FD.pick,
@@ -1123,7 +1165,37 @@ A.fdGo = async () => {
     saveProfile();
     return fn(food, g, label);
   }
-  logEntries([{ ...portion(FD.food, g), m: FD.meal, u: label, ...amt }], FD.via);
+  // a recipe's optional parts ticked in (rice with a curry) go in as lines of their own, at the recipe's portion
+  const withs = fdWithItems().filter((x, i) => FD.with && FD.with[i]);
+  logEntries(
+    [
+      { ...portion(FD.food, g), m: FD.meal, u: label, ...amt },
+      ...withs.map(x => ({ ...portion(ingFood(x), r1(x.g * fdServings(g))), m: FD.meal, u: '' })),
+    ],
+    FD.via,
+  );
+};
+/* how many of the recipe's servings g is, so an optional part logged with two servings is two portions */
+const fdServings = g => {
+  const one = FD.food.ports && FD.food.ports[0] && FD.food.ports[0][1];
+  return one > 0 ? Math.round((g / one) * 4) / 4 || 1 : 1;
+};
+/* a person's own recipe with optional parts: each is ticked in, or left out, when a serving is logged */
+function fdWithItems() {
+  const id = (FD && !FD.pick && !FD.edit && guided() && FD.food.id) || '';
+  const r = /^r/.test(id) && S.recipes[id.slice(1)];
+  return r ? optItems(r.items).filter(x => x.g > 0 && x.k != null) : [];
+}
+function fdWithHtml() {
+  const os = fdWithItems();
+  FD.with = {};
+  return os.length
+    ? `<div class="chips" id="fdWith">${os.map((x, i) => `<button class="chip-b" data-act="fdWith" data-i="${i}" aria-pressed="false">With ${esc(optName(x.n))}</button>`).join('')}</div>`
+    : '';
+}
+A.fdWith = ({ i }, el) => {
+  FD.with[i] = !FD.with[i];
+  el.setAttribute('aria-pressed', String(FD.with[i]));
 };
 
 /* Swap: another food in the place of one already logged, at the same weight, in the same meal and at the same
@@ -1442,7 +1514,7 @@ A.barcode = () => {
   openSheet(`${sh('Find by barcode')}<div class="sheet-b"><div class="scan" id="bcScan"><video id="bcVideo" muted playsinline></video><span class="scan-line"></span></div><p class="small muted" id="bcHint">Point the camera at the barcode.</p>
     <label class="f">Number under the bars<input class="inp" id="bcNum" inputmode="numeric" placeholder="5099801003339" autocomplete="off"></label>
     ${guided() && ADD && !ADD.pick ? `<label class="row small" id="bcManyRow" style="gap:8px;margin:2px 0 10px"><input type="checkbox" id="bcMany" data-on="bcMany"><span>Scan several in a row: each one is added at its usual amount</span></label>` : ''}
-    <button class="btn" data-act="bcFind">${ic('search')} Find product</button><button class="btn ghost" data-act="bcPhoto">${ic('camera')} Read it from a photo</button><div id="bcOut"></div></div>`);
+    <button class="btn ember" data-act="bcFind">${ic('search')} Find product</button><button class="btn ghost" data-act="bcPhoto">${ic('camera')} Read it from a photo</button><div id="bcOut"></div></div>`);
   sheets[sheets.length - 1]._onClose = bcScanStop;
   BCM = null;
   A.bcScan();
@@ -1581,17 +1653,26 @@ A.quick = () => {
   let m = meal;
   SEG.qaMeal = v => (m = v);
   A.quickGo = () => {
-    const k = r0(num($('#qaK').value));
+    const k = r0(num($('#qaK').value)),
+      mac = id => Math.max(0, r1(num($(id).value)));
     if (k <= 0) return toast('Enter the calories.');
+    // the same check a food's amount gets: a figure nobody eats in one go is said once before it is saved
+    if (k > 6000 && A.quickGo.sure !== k) {
+      A.quickGo.sure = k;
+      return toast('That is ' + fmt(k) + ' kcal. Check the figure, or tap again to log it.');
+    }
+    // a second tap while the first is being saved must not log it twice
+    if (A.quickGo.busy) return;
+    A.quickGo.busy = true;
     logEntries([
       {
         n: $('#qaN').value.trim() || 'Quick add',
         b: '',
         g: 0,
         k,
-        p: r1(num($('#qaP').value)),
-        c: r1(num($('#qaC').value)),
-        f: r1(num($('#qaF').value)),
+        p: mac('#qaP'),
+        c: mac('#qaC'),
+        f: mac('#qaF'),
         fi: 0,
         su: 0,
         sf: 0,
@@ -1648,21 +1729,54 @@ function renderRecipe() {
   b.innerHTML = `<label class="f">Name<input class="inp" id="reName" value="${esc(RE.n)}" placeholder="Chicken curry" autocomplete="off" data-on="reName"></label>
     <label class="f">Servings it makes<input class="inp" id="reSv" inputmode="decimal" value="${RE.sv}" data-on="reSv"></label>
     <div class="card"><div class="between"><h2>Ingredients</h2><span class="muted small tn">${fmt(t.g)} g in total</span></div>
-      ${RE.items.map((it, i) => `<div class="entry" style="grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(it.n)}</span><span class="k">${fmt(it.k)}</span><button class="icon-btn" data-act="reDel" data-i="${i}" aria-label="Remove ${esc(it.n)}">${ic('x')}</button><span class="s">${srcBadge(it.src)}${esc(it.g + ' g')}</span></div>`).join('') || '<p class="empty">No ingredients yet.</p>'}
+      ${
+        guided()
+          ? RE.items.length
+            ? ingGroups(
+                RE.items,
+                (it, i) =>
+                  `<div class="entry" style="grid-template-columns:1fr auto auto;align-items:center"><button class="re-ingb" data-act="reIng" data-i="${i}" aria-label="Change ${esc(it.n)}"><span class="n">${esc(it.n)}</span></button><span class="k">${fmt(it.k)}</span><button class="icon-btn" data-act="reDel" data-i="${i}" aria-label="Remove ${esc(it.n)}">${ic('x')}</button><span class="s">${srcBadge(it.src)}${esc(it.g + ' g' + (it.opt ? ' a serving' : ''))}</span></div>`,
+              )
+            : '<p class="empty">No ingredients yet.</p>'
+          : RE.items
+              .map(
+                (it, i) =>
+                  `<div class="entry" style="grid-template-columns:1fr auto auto;align-items:center"><span class="n">${esc(it.n)}</span><span class="k">${fmt(it.k)}</span><button class="icon-btn" data-act="reDel" data-i="${i}" aria-label="Remove ${esc(it.n)}">${ic('x')}</button><span class="s">${srcBadge(it.src)}${esc(it.g + ' g')}</span></div>`,
+              )
+              .join('') || '<p class="empty">No ingredients yet.</p>'
+      }
       <button class="addline" data-act="reAdd">${ic('plus')} Add an ingredient</button><button class="addline" data-act="reSay" style="border-top:0;margin-top:0">${ic('mic')} Describe the ingredients</button>${recipeLinkOn() ? `<button class="addline" data-act="reLink" style="border-top:0;margin-top:0">${ic('link')} Import from a link</button>` : ''}${recipeFromLine(RE)}</div>
-    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}`;
+    <div class="card"><h2>Per serving</h2><div class="row" style="align-items:baseline;gap:8px;margin-top:8px"><span class="num bigk" id="rePerK">${fmt(t.k / sv)}</span><span class="muted">kcal${guided() && withWords(t.k / sv, RE.items) ? `, <span id="reWith">${esc(withWords(t.k / sv, RE.items))}</span>` : ''}</span></div><div class="grid3 small" style="margin-top:8px" id="rePer"><span><b>${r1(t.p / sv)} g</b> protein</span><span><b>${r1(t.c / sv)} g</b> carbs</span><span><b>${r1(t.f / sv)} g</b> fat</span></div></div>${RE.how && (!navNew() || RE.url) ? `<div class="card"><h2>Method</h2><div class="cook">${esc(RE.how)}</div></div>` : ''}${navNew() ? reCookHtml(RE) : ''}`;
 }
 I.reName = el => (RE.n = el.value);
 I.reSv = el => {
   RE.sv = Math.max(0.25, num(el.value, 1));
   const t = recipeTotals(RE);
   $('#rePerK').textContent = fmt(t.k / RE.sv);
+  if ($('#reWith')) $('#reWith').textContent = withWords(t.k / RE.sv, RE.items);
   $('#rePer').innerHTML =
     `<span><b>${r1(t.p / RE.sv)} g</b> protein</span><span><b>${r1(t.c / RE.sv)} g</b> carbs</span><span><b>${r1(t.f / RE.sv)} g</b> fat</span>`;
 };
 A.reDel = ({ i }) => {
   RE.items.splice(+i, 1);
   renderRecipe();
+};
+/* with an account: an ingredient opens to change how much, swap the food, make it optional or remove it */
+A.reIng = ({ i }) => {
+  const r = RE,
+    x = r.items[+i];
+  if (!x) return;
+  ingOpen(
+    { food: ingFood(x), g: x.g, opt: !!x.opt },
+    next => {
+      if (RE !== r) return;
+      if (!next) r.items.splice(+i, 1);
+      else if (next.g > 0) r.items[+i] = ingSaved(next);
+      else return toast('Give it an amount, or remove it.');
+      renderRecipe();
+    },
+    { sv: r.sv || 1 },
+  );
 };
 A.reAdd = () =>
   openAdd({
@@ -1688,6 +1802,7 @@ A.reSay = () =>
 A.saveRecipe = () => {
   if (!RE.n.trim()) return toast('Give the recipe a name.');
   if (!RE.items.length) return toast('Add at least one ingredient.');
+  if (RE.items.every(x => x.opt)) return toast('Add at least one ingredient that is not optional.');
   const isNew = !RE.id;
   if (isNew) RE.id = newId();
   RE.n = RE.n.trim();
@@ -1763,7 +1878,7 @@ function openFoodForm(c) {
     )}</div>
     <div class="grid2"><label class="f">One serving is called<input class="inp" id="cfSvN" value="${esc(v('svn'))}" placeholder="1 bar, 1 slice, 1 scoop" autocomplete="off"></label><label class="f">and weighs, g or ml<input class="inp" id="cfSv" inputmode="decimal" value="${v('svg')}"></label></div>
     <div class="grid2"><label class="f">Whole pack, g or ml, optional<input class="inp" id="cfPk" inputmode="decimal" value="${v('pkg')}"></label><label class="f">Barcode, optional<input class="inp" id="cfCode" inputmode="numeric" value="${esc(v('code'))}"></label></div>${Store.durable ? `<p class="tiny muted" id="cfShare">With a barcode, this product is shared so the next person who scans it has it. Only the product is shared, never your name or what you ate.</p>` : ''}
-    <p class="small muted">The serving and the pack become units you can pick when logging, next to g, kg and oz.</p>
+    <p class="small muted">The serving and the pack become units you can pick when logging, next to grams.</p>
   </div><div class="sheet-f">${c.id ? `<button class="btn ghost" style="width:auto" data-act="delFood" aria-label="Delete food">${ic('trash')}</button>` : ''}<button class="btn" data-act="saveFood">Save food</button></div>`,
     true,
   );
@@ -1902,7 +2017,7 @@ A.delFood = () => {
 A.addWeight = () => {
   const last = P.wts.length ? P.wts[P.wts.length - 1].kg : P.kg;
   openSheet(
-    `${sh('Weigh-in')}<div class="sheet-b"><div class="grid2"><label class="f">Weight in kg<input class="inp" id="wtKg" inputmode="decimal" value="${last}"></label><label class="f">Date<input class="inp" id="wtD" type="date" value="${today()}" max="${today()}"></label></div><p class="small muted">Weigh at the same time of day for a cleaner trend. First thing in the morning works well.</p></div><div class="sheet-f"><button class="btn" data-act="saveWeight">Save weigh-in</button></div>`,
+    `${sh('Weigh-in')}<div class="sheet-b"><div class="grid2"><label class="f">Weight in kg<input class="inp" id="wtKg" inputmode="decimal" value="${last}"></label><label class="f">Date<input class="inp" id="wtD" type="date" value="${today()}" max="${today()}"></label></div><p class="small muted">Weigh at the same time of day for a cleaner trend. First thing in the morning works well.</p></div><div class="sheet-f"><button class="btn ember" data-act="saveWeight">Save weigh-in</button></div>`,
   );
 };
 A.saveWeight = async () => {
@@ -2207,7 +2322,7 @@ A.saveTargets = () => {
 /* ---------- data + sources ---------- */
 /* the food database and where its figures come from: in Data and sources, and on its own from Settings */
 function dataSourcesHtml() {
-  const cnt = k => (DB[k] ? fmt(DB[k].length) : DB.st[k] === 'loading' ? 'loading' : 'not loaded yet');
+  const cnt = k => (DB[k] ? fmt(DB[k].length) : DB.st[k] === 'loading' ? 'loading' : 'loads when you search');
   return `<div class="card stack"><h2>Food database</h2><div class="kv small"><span>Everyday foods, UK food tables and USDA FoodData Central</span><b>${cnt('gen')}</b><span>Branded products, Ireland and UK first</span><b>${cnt('br')}</b><span>More branded products</span><b>${cnt('more')}</b></div><p class="tiny muted">UK figures are from McCance and Widdowson's Composition of Foods Integrated Dataset. Contains public sector information licensed under the Open Government Licence v3.0.</p>
       <p class="small muted">Everyday foods: U.S. Department of Agriculture, FoodData Central (Foundation Foods, FNDDS and SR Legacy), public domain. Branded products: <a href="https://world.openfoodfacts.org" class="link">Open Food Facts</a> contributors, Open Database Licence. Entries whose stated calories disagree with their macros by more than a fifth were left out.</p></div>
     <div class="card stack"><h2>Targets</h2><p class="small muted">Suggested calories use the Mifflin-St Jeor equation and your activity level. They are a starting point, not medical advice.</p></div>`;
@@ -2292,7 +2407,7 @@ function dayChecks() {
 let errorsWired = false;
 async function boot() {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h)) S.tab = h;
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h)) S.tab = h;
   await Store.init();
   if (mustSignIn()) return signInGate();
   try {
@@ -2308,6 +2423,7 @@ async function boot() {
     ps.forEach(p => (S.progs[p.id] = p));
     await loadCO();
     await cyLoad(); // her cycle record, a document of its own (08wl-cycle.js)
+    await shopLoad(); // the shopping list, a document of its own (05k-shop.js)
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {
@@ -2319,7 +2435,7 @@ async function boot() {
   lastSync = Date.now();
   lastDay = today();
   if (isCoach()) {
-    S.tab = amCoach() && coDesk() ? 'home' : 'clients'; // on a computer a coach lands on the dashboard
+    S.tab = amCoach() ? coHomeTab() : 'clients'; // on a computer a coach lands on the dashboard
     if (needSeed()) seedSamples();
   }
   if (P.onboarded) dayChecks();
@@ -2404,7 +2520,7 @@ const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 setInterval(refresh, 60000);
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings'].includes(h) && h !== S.tab) {
+  if (['today', 'train', 'nutrition', 'progress', 'quests', 'you', 'settings', 'devices'].includes(h) && h !== S.tab) {
     S.tab = h;
     render();
   }

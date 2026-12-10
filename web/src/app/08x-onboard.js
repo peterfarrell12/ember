@@ -22,6 +22,15 @@
    run is as it was (targets, then "You are set"). A test of the first run itself asks for it with the
    localStorage key ember:guided. */
 const guided = () => Store.durable || !!LS.get('ember:guided');
+/* where a setting lives, in words: Settings once it has a page of its own, the You page in the device-only tests */
+const SET_AT = {
+  data: ['Your data', 'Privacy and data'],
+  acct: ['Your data', 'Account'],
+  conn: ['Connections', 'Apps and devices'],
+  coach: ['Your coach', 'Your coach'],
+  rem: ['Reminders', 'Reminders'],
+};
+const setAt = k => (guided() ? 'Settings, ' + SET_AT[k][1] : 'You, ' + SET_AT[k][0]);
 /** @type {{ v?: string, at?: string, health?: boolean, ai?: boolean, aiAt?: string, mkt?: boolean, mktAt?: string, use?: boolean, useAt?: string, useAsked?: number } | null} */
 let CONSENT = null;
 const OB = { rec: null, askRem: false, askHk: false, day1: false, time: '19:30' };
@@ -48,6 +57,7 @@ async function consentGate() {
   CONSENT = (await Store.get('meta', 'consent')) || null;
   OB.rec = (await Store.get('meta', 'onboarding')) || null;
   coachFirst(); // a coach opens in the coach view (08-coach.js)
+  pushStart(); // this device's notifications, and a tap on one (08vn-push.js)
   recordConsent(); // an account made on the older form agreed there
   if (Store.durable) LS.set('ember:known', 1);
   if (P.dob) {
@@ -71,7 +81,7 @@ function consentDraw() {
   $('#main').innerHTML =
     `<div class="gate-wrap"><div class="card stack gate-card" id="hcCard"><h2>Your health information</h2>
     <p class="small">Ember stores what you eat, your weight and your training so it can work out your targets and show your progress.</p>
-    <p class="small muted">It is kept in the EU and is private to you. Nobody else sees it unless you choose to share with a coach, and you can delete it at any time under You.</p>
+    <p class="small muted">It is kept in the EU and is private to you. Nobody else sees it unless you choose to share with a coach, and you can delete it at any time under ${guided() ? 'Settings, Privacy and data' : 'You'}.</p>
     <fieldset class="dob"><legend>Date of birth</legend><div class="grid3">
       <label class="f">Day<input class="inp" id="hcD" inputmode="numeric" autocomplete="bday-day" maxlength="2" placeholder="DD"></label>
       <label class="f">Month<input class="inp" id="hcM" inputmode="numeric" autocomplete="bday-month" maxlength="2" placeholder="MM"></label>
@@ -199,7 +209,7 @@ function obFirstUse(d) {
       rewards: ['1 streak freeze to begin with'],
     });
   OB.askRem = canRemind() && !remState().log.on;
-  OB.askHk = hkHere() && !hkOn() && !P.hkNo; // an iPhone, and Apple Health neither connected nor already declined
+  OB.askHk = hkHere() && !hkOn() && !P.hkNo; // a phone, and its health store neither connected nor already declined
   obStep('first_log', { first: food ? 'food' : 'training' });
   if (!OB.askRem) obStep('reminder', { rem: 'na' });
 }
@@ -265,7 +275,7 @@ function obReminder() {
       OB.time,
     )}
     <label class="f">Or another time<input class="inp" type="time" id="obRemT" value="${OB.time}" data-on="obRemT"></label>
-    <p class="tiny muted">One reminder a day, only on days with nothing logged, and never during a break. Change or stop it under You, Reminders.</p></div>
+    <p class="tiny muted">One reminder a day, only on days with nothing logged, and never during a break. Change or stop it under ${setAt('rem')}.</p></div>
     <div class="sheet-f stack"><button class="btn ember" data-act="obRemGo">Continue</button><button class="link" data-act="obRemNo" style="align-self:center">No reminders</button></div>`,
   );
   SEG.obRem = v => {
@@ -297,38 +307,58 @@ A.obRemNo = () => {
   obStep('reminder', { rem: 'off' });
 };
 
-/* ---------- Apple Health, offered once the first thing is logged (the iPhone app only) ----------
+/* ---------- Apple Health or Health Connect, offered once the first thing is logged (the phone apps only) ----------
    Asked after the first log and not before it: by then the person has seen what Ember does with a day.
    It is one tap and the phone's own sheet, and the person never leaves the app, which is why it is the only
    connection offered here; WHOOP and Strava mean signing in on another site, so they stay under You.
    Saving back to Apple Health is a tick the person makes themselves. Answering either way, or going to look
    at the other connections, is the end of the offer: the card on Today (05g-health.js) is not shown as well. */
 function obHealth() {
+  if (guided()) return obDevices();
   openSheet(
-    `${sh('Fill in your day from Apple Health')}<div class="sheet-b stack"><p>Steps, workouts, weigh-ins and sleep from your phone, watch or ring come into Ember without typing. A Garmin, WHOOP or Oura that writes to Apple Health comes in the same way.</p>
-    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to Apple Health: calories, water and weigh-ins</span></button>
-    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under You, ${whHere() ? 'Connections and imports' : 'Apple Health and imports'}.</p>
+    `${sh('Fill in your day from ' + hkName())}<div class="sheet-b stack"><p>Steps, workouts, weigh-ins and sleep from your phone, watch or ring come into Ember without typing. ${hkAndroid() ? 'A Garmin, WHOOP, Samsung, Pixel Watch or Oura that writes to Health Connect comes in the same way.' : 'A Garmin, WHOOP or Oura that writes to Apple Health comes in the same way.'}</p>
+    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to ${hkName()}: calories, water and weigh-ins</span></button>
+    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under ${setAt('conn')}.</p>
     <button class="link" data-act="obHkMore" style="align-self:flex-start">Other devices and apps</button><div id="obHkOut"></div></div>
-    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect Apple Health</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
+    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect ${hkName()}</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
+  );
+}
+/* With an account the same offer asks first what the person wears (Cillian's brief, December 2026: devices
+   are part of the first login), and says what that watch needs in its own app before the phone's health
+   store can bring it in (05l-devices.js, devices.js). It is still one connection, the health store's, made
+   without leaving the app; WHOOP and Strava are pointed to and connected later, from Apps and devices. */
+function obDevices() {
+  const plat = hkAndroid() ? 'android' : 'ios';
+  openSheet(
+    `${sh('Connect your devices')}<div class="sheet-b stack"><p>Connect once, and your steps, sleep, workouts and heart rate come into Ember on their own. What do you wear?</p>
+    <div class="ob-wear" id="obWear">${wearsFor(plat)
+      .map(w => `<button class="dvc" data-act="obWear" data-id="${w.id}" aria-pressed="false">${esc(w.n)}</button>`)
+      .join('')}</div><div id="obWearOut"></div>
+    <button class="chk" id="obHkW" data-act="hkTick" aria-pressed="false"><span class="tb"></span><span>Also save what I log in Ember to ${hkName()}: calories, water and weigh-ins</span></button>
+    <p class="tiny muted">Your phone asks what Ember may read. What comes in is kept with your diary. A coach sees it only through the areas you have switched on for them. Change or stop it under More, Apps and devices.</p>
+    <button class="link" data-act="obHkMore" style="align-self:flex-start">Other devices and apps</button><div id="obHkOut"></div></div>
+    <div class="sheet-f stack"><button class="btn ember" id="obHkGo" data-act="obHkGo">Connect ${hkName()}</button><button class="link" data-act="obHkNo" style="align-self:center">Not now</button></div>`,
   );
 }
 A.obHkGo = async () => {
   const go = $('#obHkGo'),
     write = $('#obHkW').getAttribute('aria-pressed') === 'true';
-  const say = text => {
+  const say = (text, more = '') => {
     const o = $('#obHkOut');
-    if (o) o.innerHTML = `<div class="banner">${ic('label')}<span>${esc(text)}</span></div>`;
+    if (o) o.innerHTML = `<div class="banner">${ic('label')}<span>${esc(text)}${more}</span></div>`;
     if (go) go.disabled = false;
   };
   go.disabled = true;
   try {
-    if (!(await hkTurnOn(write))) return say(HK_NOT_HERE);
+    const on = await hkTurnOn(write);
+    if (on === 'install') return say(HK_INSTALL, HK_INSTALL_GO);
+    if (!on) return say(hkNotHere());
   } catch (e) {
-    return say(HK_REFUSED);
+    return say(hkRefused());
   }
   closeSheet();
   obNote({ hk: 'on' });
-  toast('Apple Health connected.', 'good');
+  toast(hkName() + ' connected.', 'good');
   try {
     await hkSync();
     await hkSaveDays();
@@ -383,7 +413,7 @@ function aiConsent(input) {
           : `<p>Ember AI works out what is in a meal from a photo or from what you say, and answers your questions.</p>
       <p class="small">To do that, what you send (photos, your words and the parts of your diary a question needs) is processed by an outside AI service in the United States. Results are marked Estimate.</p>`
       }
-      <p class="tiny muted">Search, barcode scanning and typing never use it. You can switch Ember AI off at any time under You, Your data. <a class="link" href="./privacy.html" target="_blank" rel="noopener">Privacy notice</a></p></div>
+      <p class="tiny muted">Search, barcode scanning and typing never use it. You can switch Ember AI off at any time under ${setAt('data')}. <a class="link" href="./privacy.html" target="_blank" rel="noopener">Privacy notice</a></p></div>
       <div class="sheet-f stack"><button class="btn ember" data-act="aiYes">Allow and continue</button><button class="btn ghost" data-act="close">Not now</button></div>`,
     );
     sheets[sheets.length - 1]._onClose = () => end(false);

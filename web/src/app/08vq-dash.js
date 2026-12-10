@@ -20,6 +20,11 @@ const DH = {
   win: '', // the win a reply answers
   busy: false,
   undo: null, // what the last "later" hid, to put back
+  ideas: [], // the ideas under the open reply: made by rules, then the coach's saved replies, then Ember AI's
+  ai: null, // Ember AI's ideas for the open row, { key, list }, once asked for
+  aiBusy: false,
+  auto: '', // the words an idea put in the box, so the next idea replaces them rather than adding to them
+  laterKey: '', // the row whose Later notification Undo takes back
 };
 /* the clients a coach's lists show (with an account the coach's own diary is not one of them) */
 const dhShown = () => clientList().filter(c => !(c.kind === 'me' && coachingOn()));
@@ -49,31 +54,14 @@ function dhHead(rows, phone) {
       calls: ag.filter(x => x.icon === 'clock').length,
       due: ag.filter(x => x.icon === 'edit').length,
     }),
-    name = String(P.coachName || '').split(' ')[0],
-    brief = AI.sample && !(CO.brief && CO.brief.d === tk);
-  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${dayGreeting(new Date().getHours())}${name ? ', ' + esc(name) : ''}</h1><p id="dhLine">${esc(line)}</p></div><div class="dh-ha">${brief ? `<button class="btn sm ghost" data-act="coBriefGo" id="coBriefGo">${ic('spark')} Brief me</button>` : ''}${phone ? `<button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button>` : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>`;
-}
-/* Ember AI's brief, once the coach has asked for it today */
-const dhBrief = () => (AI.sample && CO.brief && CO.brief.d === today() ? coBriefCard() : '');
-
-/* ---------- 2. everyone in one bar ---------- */
-function dhHealthCard(cs) {
-  if (!cs.length)
-    return `<section class="card stack" id="dhHealth"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see at a glance how everyone is doing.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`;
-  const n = stateCounts(cs.map(c => dhStateOf(c))),
-    on = DASH_STATES.filter(([k]) => n[k]),
-    ad = cs.map(c => adher(c.st)).filter(v => v != null),
-    fd = cs.map(c => (c.st || {}).logged7).filter(v => v != null),
-    mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
-  return `<section class="card dh-health" id="dhHealth" data-tour="dash.health"><div class="dh-hm"><div class="between"><h2>Your clients</h2><span class="muted small">${cs.length} in your list</span></div>
-    <div class="dh-bar" role="img" aria-label="${esc(on.map(([k, l]) => n[k] + ' ' + l.toLowerCase()).join(', '))}">${on.map(([k]) => `<i class="${k}" style="flex:${n[k]}"></i>`).join('')}</div>
-    <div class="dh-states">${on.map(([k, l]) => `<button class="dh-st" data-act="dhState" data-k="${k}"><i class="dh-k ${k}"></i><b class="tn">${n[k]}</b><span>${l}</span></button>`).join('')}</div></div>
-    <div class="dh-figs">${ad.length ? `<div><b class="tn">${r0(mean(ad))}%</b><span>Sessions done, 7 days</span></div>` : ''}${fd.length ? `<div><b class="tn">${Math.round(mean(fd) * 10) / 10} of 7</b><span>Days of food logged</span></div>` : ''}</div></section>`;
+    name = String(P.coachName || '').split(' ')[0];
+  // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
+  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p></div><div class="dh-ha">${phone ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>`;
 }
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
   if (coDesk()) {
-    Object.assign(CD, { f: 'st:' + k, view: '', q: '', tag: '', board: false, heat: false });
+    Object.assign(CD, { f: 'st:' + k, view: '', q: '', tags: [], board: false, heat: false });
     return A.tab({ tab: 'clients' });
   }
   const list = dhClients()
@@ -83,7 +71,7 @@ A.dhState = ({ k }) => {
     `${sh(dhStateName(k))}<div class="sheet-b">${list
       .map(
         ({ c, al }) =>
-          `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}</span><span class="small muted" style="display:block">${esc(al[0] || c.st.progN || 'No programme')}</span></span></button>`,
+          `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' || c.self ? kindPill(c) : ''}</span><span class="small muted" style="display:block">${esc(al[0] || c.st.progN || 'No programme')}</span></span></button>`,
       )
       .join('')}</div>`,
     true,
@@ -112,7 +100,137 @@ function dhPanel(r, c) {
           .filter(m => m.f === 'u')
           .slice(-Math.min(un, 3))
       : [];
-  return `<div class="dh-panel msg" id="dhPanel" data-tour="dash.reply">${inn.map(m => `<p class="dh-in">${esc(m.t)}</p>`).join('')}<textarea class="inp" id="dhT" rows="2" data-on="dhT" placeholder="Write to ${esc(dhFirst(c))}" autocapitalize="sentences" aria-label="Message to ${esc(c.name)}">${esc(DH.text)}</textarea><div class="dh-pa"><button class="btn sm ember" data-act="dhSend" id="dhSend">${ic('send')} Send</button><button class="btn sm ghost" data-act="dhShut">Cancel</button><button class="link" data-act="dhChat" data-id="${c.id}">Open the conversation</button></div>${c.kind === 'sample' ? `<p class="tiny muted">A sample client: this is kept with the sample and sent to nobody.</p>` : c.kind === 'manual' ? `<p class="tiny muted">${esc(dhFirst(c))} is not on Ember: this is saved to their record and copied, for you to paste into a message.</p>` : ''}</div>`;
+  return `<div class="dh-panel msg" id="dhPanel" data-tour="dash.reply">${inn.map(m => `<p class="dh-in">${esc(m.t)}</p>`).join('')}<textarea class="inp" id="dhT" rows="2" data-on="dhT" placeholder="Write to ${esc(dhFirst(c))}" autocapitalize="sentences" aria-label="Message to ${esc(c.name)}">${esc(DH.text)}</textarea>${dhIdeasHtml(r, c)}<div class="dh-pa"><button class="btn sm ember" data-act="dhSend" id="dhSend">${ic('send')} Send</button><button class="btn sm ghost" data-act="dhShut">Cancel</button><button class="link" data-act="dhChat" data-id="${c.id}">Open the conversation</button></div>${c.kind === 'sample' ? `<p class="tiny muted">A sample client: this is kept with the sample and sent to nobody.</p>` : c.kind === 'manual' ? `<p class="tiny muted">${esc(dhFirst(c))} is not on Ember: this is saved to their record and copied, for you to paste into a message.</p>` : ''}</div>`;
+}
+/* ---------- ideas under the reply: made by rules, the coach's saved replies, and Ember AI's on a tap ---------- */
+/* the last day food was logged, only where the client shares food */
+function dhLastFood(c) {
+  const D = cvData(c);
+  if (!D.diary || !D.shares('food')) return null;
+  const ks = Object.keys(D.hist || {})
+    .filter(k => k <= today() && D.hist[k] && D.hist[k].n > 0)
+    .sort();
+  return ks.length ? ks[ks.length - 1] : null;
+}
+function dhRuleIdeas(r, c) {
+  const top = (r.items && r.items[0]) || null,
+    kind = r.key.startsWith('w:') ? 'w' : top ? top.id.split(':')[0] : '',
+    f = kind === 'late' ? coMeta(c.id).ck : null;
+  // the first line already in the box is not offered again as an idea
+  const starter = top && !r.key.startsWith('w:') ? dhStarter(c, top).trim() : '';
+  return msgIdeas({
+    first: dhFirst(c),
+    kind,
+    why: top ? top.why || '' : '',
+    st: c.st,
+    lastFood: dhLastFood(c),
+    late: f ? wdOf(today()) - (f.wd || 0) : 0,
+    now: new Date(),
+  }).filter(x => x.t !== starter);
+}
+function dhIdeasHtml(r, c) {
+  const rule = dhRuleIdeas(r, c),
+    snips = (CO.snips || []).slice(-8).map(x => ({ l: x.n, t: x.t.replace(/\{name\}/gi, dhFirst(c)), s: 1 })),
+    ai = DH.ai && DH.ai.key === r.key ? DH.ai.list : [];
+  DH.ideas = ai.map(x => ({ ...x, ai: 1 })).concat(rule, snips);
+  const pill = (x, i) =>
+    `<button class="dh-idea${x.ai ? ' ai' : x.s ? ' sv' : ''}" data-act="dhIdea" data-i="${i}" title="${esc(x.t)}">${x.s ? ic('book') : ''}${esc(x.l)}</button>`;
+  const aiBtn = AI.sample
+    ? DH.aiBusy
+      ? `<span class="dh-idea ai wait" role="status">${ic('spark')} Thinking of ideas</span>`
+      : `<button class="dh-idea ai ask" data-act="dhAiIdeas" id="dhAiIdeas">${ic('spark')} ${ai.length ? 'Three more from Ember AI' : 'Ideas from Ember AI'}</button>`
+    : '';
+  return `<div class="dh-ideas" data-tour="dash.ideas" aria-label="Ideas to start from">${DH.ideas.map(pill).join('')}${aiBtn}</div>${
+    ai.length
+      ? `<p class="tiny muted">The ideas in gold are Ember AI's, written from the row and what ${esc(dhFirst(c))} shares. Change anything before you send.</p>`
+      : ''
+  }`;
+}
+/* an idea goes into the box: in place of the first line or the last idea, after anything the coach wrote */
+A.dhIdea = ({ i }) => {
+  const x = DH.ideas[+i],
+    box = /** @type {HTMLTextAreaElement | null} */ ($('#dhT'));
+  if (!x || !box) return;
+  const was = box.value.trim(),
+    c = getClient(DH.cid),
+    r = dhFind(DH.open),
+    starter = c && r ? dhStarter(c, r.items[0]).trim() : '';
+  box.value = !was || was === DH.auto.trim() || was === starter ? x.t : box.value.replace(/\s*$/, '\n\n') + x.t;
+  DH.text = box.value;
+  DH.auto = x.t;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+};
+/* what Ember AI is told: the row, the first name and the week they share. Never steps, sleep or recovery,
+   which may come from a watch, and nothing from WHOOP */
+function dhAiWeek(c) {
+  const st = c.st || {},
+    D = cvData(c),
+    food = D.shares('food'),
+    weeks = (typeof cvWeeksRows === 'function' ? cvWeeksRows(c, D) || [] : []).slice(-2);
+  return (
+    [
+      food && st.logged7 != null ? 'food logged ' + st.logged7 + ' of the last 7 days' : '',
+      food && st.kcalAvg && st.kcalT ? fmt(st.kcalAvg) + ' kcal a day against ' + fmt(st.kcalT) : '',
+      food && st.protAvg && st.protT ? st.protAvg + ' g protein a day against ' + st.protT : '',
+      D.shares('training') && st.plan7 ? st.sess7 + ' of ' + st.plan7 + ' sessions' : '',
+      D.shares('weight') && st.kg30 != null ? 'weight ' + (st.kg30 > 0 ? '+' : '') + st.kg30 + ' kg in a month' : '',
+      st.streak ? st.streak + '-day streak' : '',
+      weeks.length ? 'weekly: ' + weeks.map(aiWeek).join('; ') : '',
+    ]
+      .filter(Boolean)
+      .join(', ') || 'nothing shared this week'
+  );
+}
+A.dhAiIdeas = async () => {
+  const c = getClient(DH.cid),
+    r = DH.open.startsWith('w:') ? { key: DH.open, items: [] } : dhFind(DH.open),
+    key = DH.open;
+  if (!c || !r || !AI.sample || DH.aiBusy) return;
+  const w = DH.open.startsWith('w:') ? coWins().find(x => 'w:' + x.id === DH.open) : null,
+    row = w
+      ? 'a win worth a word: ' + w.what
+      : r.items
+          .map(x => x.what + (x.why ? ' (' + x.why + ')' : ''))
+          .filter(x => !/recovery|sleep|steps|whoop/i.test(x))
+          .join('; ') || 'nothing in particular',
+    h = new Date().getHours();
+  DH.aiBusy = true;
+  dhIdeasDraw();
+  try {
+    const res = await AI.sample.json(
+        [
+          'msg_ideas',
+          {
+            name: dhFirst(c),
+            row: row.slice(0, 600),
+            week: dhAiWeek(c).slice(0, 1200),
+            day: longDate(today()) + ', in the ' + (h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'),
+            tone: coTone(),
+          },
+        ],
+        { cache: false },
+      ),
+      list = aiIdeas(res);
+    if (!list.length) throw { code: 'bad_reply' };
+    if (DH.open === key) DH.ai = { key, list };
+  } catch (e) {
+    toast(aiError(e));
+  }
+  DH.aiBusy = false;
+  dhIdeasDraw();
+};
+/* only the ideas are drawn again, so what the coach has written in the box stays as it is */
+function dhIdeasDraw() {
+  const box = $('#dhPanel .dh-ideas'),
+    c = getClient(DH.cid),
+    r = DH.open.startsWith('w:') ? { key: DH.open, items: [] } : dhFind(DH.open);
+  if (!box || !c || !r) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = dhIdeasHtml(r, c);
+  const note = box.nextElementSibling && box.nextElementSibling.matches('p.tiny') ? box.nextElementSibling : null;
+  if (note) note.remove();
+  box.replaceWith(...tmp.childNodes);
 }
 function dhRow(r) {
   const top = r.items[0],
@@ -138,14 +256,14 @@ function dhRow(r) {
       : `<button class="btn sm" ${top.act}>${top.go}</button>${canMsg ? `<button class="icon-btn" data-act="dhMsg" data-tour="dash.row.msg" data-key="${esc(r.key)}" aria-label="Message ${esc(name)}" title="Message">${ic('chat')}</button>` : ''}`
   }${dhCanLater(r) ? `<button class="icon-btn" data-act="dhLaterAsk" data-tour="dash.row.later" data-key="${esc(r.key)}" aria-label="Later" title="Later">${ic('clock')}</button>` : ''}</div></div>${dhPanel(r, c)}</div>`;
 }
-function dhTodoCard(rows, limit) {
+function dhTodoCard(rows, limit, phone = false) {
   const n = kindCounts(rows),
     kinds = DASH_KINDS.filter(([k]) => n[k]);
   if (DH.f !== 'all' && !n[DH.f]) DH.f = 'all';
   const shown = filterRows(rows, DH.f),
     // a row with something open under it is never folded away
     cut = DH.all ? shown : shown.filter((r, i) => i < limit || r.key === DH.open);
-  return `<section class="card" id="coQueue" data-tour="dash.todo"><div class="between"><h2>To do</h2><span class="muted small">${rows.length ? rows.length + ' waiting' : ''}</span></div>${
+  return `<section class="card" id="coQueue" data-tour="dash.todo"><div class="between"><h2>${phone ? 'Needs you' : 'To do'}</h2><span class="muted small">${rows.length ? rows.length + ' waiting' : ''}</span></div>${
     kinds.length > 1
       ? `<div class="chips dh-f" id="dhF">${[['all', 'All']]
           .concat(kinds)
@@ -185,7 +303,7 @@ A.dhAll = () => {
   render();
 };
 A.dhShut = () => {
-  Object.assign(DH, { open: '', mode: '', text: '' });
+  Object.assign(DH, { open: '', mode: '', text: '', ai: null, auto: '' });
   render();
 };
 function dhFocus() {
@@ -202,7 +320,7 @@ A.dhMsg = ({ key }) => {
   if (key.startsWith('w:')) {
     const w = coWins().find(x => 'w:' + x.id === key);
     if (!w) return;
-    Object.assign(DH, { open: key, mode: 'msg', cid: w.c.id, text: w.say, hide: [], win: w.id });
+    Object.assign(DH, { open: key, mode: 'msg', cid: w.c.id, text: w.say, hide: [], win: w.id, ai: null, auto: w.say });
   } else {
     const r = dhFind(key),
       c = r && r.items[0].c;
@@ -215,6 +333,8 @@ A.dhMsg = ({ key }) => {
       // once the coach has written, what asked for a word is put aside until tomorrow
       hide: r.items.filter(x => !x.fixed && /^(flag|late|hbm|pkg|no):/.test(x.id)).map(x => x.id),
       win: '',
+      ai: null,
+      auto: '',
     });
   }
   render();
@@ -240,6 +360,7 @@ function dhHideSome(ids, days) {
     queueHide(id, days);
   }
   DH.undo = was;
+  DH.laterKey = '';
 }
 A.dhUndo = () => {
   if (!DH.undo) return;
@@ -249,6 +370,8 @@ A.dhUndo = () => {
     else delete CO.qs[id];
   }
   DH.undo = null;
+  if (DH.laterKey) pushLaterDrop(DH.laterKey);
+  DH.laterKey = '';
   saveCO();
   render();
 };
@@ -273,7 +396,7 @@ A.dhSend = async () => {
   const put = DH.hide.length > 0;
   if (DH.win) queueHide(DH.win, 14);
   if (put) dhHideSome(DH.hide, 1);
-  Object.assign(DH, { open: '', mode: '', text: '', hide: [], win: '' });
+  Object.assign(DH, { open: '', mode: '', text: '', hide: [], win: '', ai: null, auto: '' });
   render();
   if (copy) copyText(copy, 'Saved and copied. Paste it into a message to them.');
   else
@@ -300,6 +423,9 @@ A.dhLater = ({ d }) => {
     kept = r.items.length - ids.length,
     name = r.items[0].c ? dhFirst(r.items[0].c) : r.items[0].name || 'This';
   dhHideSome(ids, days);
+  // and on its day it comes back as a notification, where the coach has turned them on (08vn-push.js)
+  DH.laterKey = r.key;
+  pushLater(r, days);
   Object.assign(DH, { open: '', mode: '' });
   render();
   toast(
@@ -357,7 +483,7 @@ function dhWeekCard(cs, limit) {
       .map(c => ({ c, s: dhStateOf(c) }))
       .sort((a, b) => order.indexOf(a.s) - order.indexOf(b.s) || (a.c.name < b.c.name ? -1 : 1)),
     cut = rows.slice(0, limit);
-  return `<section class="card" id="dhWeek"><div class="between"><h2>This week, everyone</h2><button class="link" data-act="dhWeekAll">${rows.length > cut.length ? 'All ' + rows.length + ', last 14 days' : 'Last 14 days'}</button></div>
+  return `<section class="card" id="dhWeek"><div class="between"><h2>This week, everyone</h2><button class="link" data-act="dhWeekAll">${rows.length > cut.length ? 'All ' + rows.length + ', day by day' : 'Day by day'}</button></div>
     <div class="dh-wk"><div class="dh-wr hd" aria-hidden="true"><span></span><span class="dh-sq">${keys.map(k => `<small>${WD[wdOf(k)].slice(0, 1)}</small>`).join('')}</span><span class="dh-ck"></span></div>${cut
       .map(({ c, s }) => {
         const D = cvData(c),
@@ -397,25 +523,37 @@ function dhBizCard() {
       PAY.srv && PAY.srv.set_up && !isNative()
         ? PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length
         : null,
-    row = (act, label, val, sub = '', bar = '') =>
-      `<${act ? `button ${act}` : 'div'} class="dh-b"><span class="grow"><span class="dh-bl">${label}</span>${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ''}${bar}</span><b class="tn">${val}</b>${act ? ic('chev-r') : ''}</${act ? 'button' : 'div'}>`;
-  return `<section class="card" id="dhBiz"><h2>Your business</h2>${row(
-    'data-act="tab" data-tab="clients"',
-    'Clients',
-    plan && plan.limit != null ? esc(clientsWords(plan.used || 0, plan.limit).replace(/ clients?$/, '')) : cs.length,
-    plan && plan.limit != null ? 'On your plan' : '',
-    plan && plan.limit
-      ? `<span class="bar" style="display:block;margin-top:5px"><i style="width:${Math.min(100, Math.round(((plan.used || 0) / plan.limit) * 100))}%"></i></span>`
-      : '',
-  )}${inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''}${
-    leads.length || !coachingOn()
-      ? row(
-          'data-act="coLeads"',
-          'Leads',
-          leads.length,
-          due ? due + ' to get back to today' : leads.length ? '' : 'People asking about coaching',
-        )
-      : ''
+    board = typeof bzBoard === 'function' ? bzBoard() : null,
+    enq = board ? board.applied.length + board.talk.length + board.invited.length : leads.length,
+    bar = (pct, cls = '') =>
+      `<span class="bar dh-bzbar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`,
+    fig = (act, label, val, sub, extra = '') =>
+      `<button ${act} class="dh-bzf"><span class="dh-bzl">${label}</span><b class="tn">${val}</b>${extra}<span class="tiny muted dh-bzs">${sub}</span></button>`,
+    row = (act, label, val, sub = '', extra = '') =>
+      `<${act ? `button ${act}` : 'div'} class="dh-b"><span class="grow"><span class="dh-bl">${label}</span>${sub ? `<span class="tiny muted" style="display:block">${sub}</span>` : ''}${extra}</span><b class="tn">${val}</b>${act ? ic('chev-r') : ''}</${act ? 'button' : 'div'}>`;
+  const limited = plan && plan.limit != null,
+    clientsFig = fig(
+      'data-act="tab" data-tab="clients"',
+      'Clients',
+      limited ? esc(clientsWords(plan.used || 0, plan.limit).replace(/ clients?$/, '')) : cs.length,
+      limited ? 'On your plan' : cs.length === 1 ? 'Person you coach' : 'People you coach',
+      limited && plan.limit ? bar(Math.round(((plan.used || 0) / plan.limit) * 100)) : '',
+    ),
+    enqFig = fig(
+      'data-act="tab" data-tab="biz"',
+      'Enquiries',
+      enq,
+      due ? due + ' to get back to today' : enq ? 'Still to become clients' : 'People asking about coaching',
+      due ? `<span class="pill gold dh-bzdue">${due} today</span>` : '',
+    ),
+    pipe = board
+      ? `<button class="dh-bzp" data-act="tab" data-tab="biz" aria-label="Enquiries, stage by stage">${ENQ_STAGES.map(
+          ([k, l], i) =>
+            `${i ? `<span class="dh-bzar" aria-hidden="true">${ic('chev-r')}</span>` : ''}<span class="dh-bzst ${board[k].length ? '' : 'nil'}"><b class="tn">${board[k].length}</b><span>${k === 'won' ? 'Clients' : l}</span></span>`,
+        ).join('')}</button>`
+      : '';
+  return `<section class="card dh-bz" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="tab" data-tab="biz">Open</button></div><div class="dh-bzg">${clientsFig}${enqFig}</div>${pipe}${
+    inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''
   }${
     sv
       ? row(
@@ -423,7 +561,7 @@ function dhBizCard() {
           'Check-ins answered within a day',
           sv.fast + ' of ' + sv.of,
           'The last four weeks',
-          `<span class="bar ${sv.fast / sv.of >= 0.8 ? 'good' : ''}" style="display:block;margin-top:5px"><i style="width:${Math.round((sv.fast / sv.of) * 100)}%"></i></span>`,
+          bar(Math.round((sv.fast / sv.of) * 100), sv.fast / sv.of >= 0.8 ? 'good' : ''),
         )
       : ''
   }${paying != null ? row('data-act="payHome"', 'Paying by subscription', paying) : ''}</section>`;
@@ -441,7 +579,7 @@ function dhActCard() {
       ? ev
           .map(
             e =>
-              `<button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow" style="min-width:0"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span></span><span class="tiny muted">${niceDate(e.d)}</span></button>`,
+              `<div class="lk-row"><button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow" style="min-width:0"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span></span><span class="tiny muted">${niceDate(e.d)}</span></button>${likeBtn(e.c, e)}</div>`,
           )
           .join('')
       : `<p class="empty">What your clients do shows here as it happens.</p>`
@@ -461,7 +599,11 @@ function dhArrangeHtml() {
           return `<div class="dh-ar"><span class="grow"><b>${name}</b></span><button class="icon-btn up" data-act="dhCardMove" data-k="${k}" data-d="-1" aria-label="Move ${name} up" ${i ? '' : 'disabled'}>${ic('chev-r')}</button><button class="icon-btn down" data-act="dhCardMove" data-k="${k}" data-d="1" aria-label="Move ${name} down" ${i < a.length - 1 ? '' : 'disabled'}>${ic('chev-r')}</button>${stSwitch('dhCardFlip', !lay.off.includes(k), 'Show ' + name, `data-k="${k}"`)}</div>`;
         })
         .join('');
-  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today and Your business'}.</p><div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
+  // Get set up sits above the cards until everything on it is done; hidden, it is brought back here
+  const setup = csSetupLeft()
+    ? `<div class="grp">At the top</div><div class="dh-arl" id="dhArSetup"><div class="dh-ar"><span class="grow"><b>Get set up</b><small class="tiny muted" style="display:block">Until everything on it is done</small></span>${stSwitch('csFlip', !CO.setupHide, 'Show Get set up')}</div></div>`
+    : '';
+  return `<p class="small muted">Show what you use, hide what you do not, and put it in your order. It is kept with your account${desk ? '' : '; a phone shows To do, Wins, Today, Recent activity and Your business'}.</p>${setup}<div class="grp">${desk ? 'Left column' : 'The work'}</div><div class="dh-arl">${col(0)}</div><div class="grp">${desk ? 'Right column' : 'Beside it on a computer'}</div><div class="dh-arl">${col(1)}</div>${CO.dash ? `<button class="link" data-act="dhCardReset" style="margin-top:12px">Put it back as it was</button>` : ''}`;
 }
 A.dhArrange = () =>
   openSheet(
@@ -490,7 +632,7 @@ const dhWork = () =>
     : '';
 function dhCards(rows, cs, phone) {
   return {
-    todo: () => dhTodoCard(rows, phone ? 5 : 8),
+    todo: () => dhTodoCard(rows, phone ? 5 : 8, phone),
     wins: () => dhWinsCard(phone ? 3 : 5),
     week: () => dhWeekCard(cs, 8),
     today: dhTodayCard,
@@ -499,48 +641,45 @@ function dhCards(rows, cs, phone) {
     act: dhActCard,
   };
 }
+/* Coach Command on a computer: the day's numbers, then the board with the brief, Activity and group chats down
+   its right side (08vq-command.js), then the cards the coach arranges, from the same queue as before. */
 function dhDesk() {
   const cs = dhClients(),
     rows = groupQueue(coQueue()),
     lay = dhLay(),
     card = dhCards(rows, cs, false),
+    infos = cmInfos(),
+    day = cmDayOf(infos),
     col = n =>
       lay.o
-        .filter(k => !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
+        .filter(k => k !== 'act' && !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
         .map(k => card[k]())
         .join('');
-  return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${dhBrief()}${dhHealthCard(cs)}
+  return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
+    cs.length
+      ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
+      : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
+  }
   <div class="dash dh"><div class="stack">${col(0)}</div><div class="stack">${col(1)}</div></div>`;
 }
 
-/* ---------- 10. the same dashboard as the phone's home, above the list of clients ---------- */
+/* ---------- 10. Command on a phone: the day's numbers, who needs you, activity ----------
+   The list of clients is the Clients tab and every other page is under More (cmClientsPhone, cmMore). */
 function dhPhone() {
-  const shown = dhShown(),
-    cs = shown.filter(c => !coArchived(c)),
-    arch = shown.filter(coArchived),
-    mine = cs.filter(c => c.kind !== 'me'),
+  const mine = dhClients(),
     rows = groupQueue(coQueue()),
     lay = dhLay(),
     card = dhCards(rows, mine, true),
+    infos = cmInfos(),
+    day = cmDayOf(infos),
     put = ks =>
       lay.o
         .filter(k => ks.includes(k) && !lay.off.includes(k))
         .map(k => card[k]())
-        .join(''),
-    crow = ({ c, al }) => {
-      const a = adher(c.st);
-      return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
-    },
-    tile = (act, icon, label, data = '') =>
-      `<button class="dh-sc" data-act="${act}" ${data}>${ic(icon)}<span>${label}</span></button>`,
-    on = coachingOn();
-  return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${dhBrief()}${dhHealthCard(mine)}${put(['todo', 'wins', 'today'])}
-  <div class="between" id="dhList"><h2 class="sec-h">Clients</h2><span class="muted small">${mine.length}</span></div>
-  ${cs.length ? `<section class="card" style="padding:4px 14px">${cs.map(c => crow({ c, al: alertsFor(c.st) })).join('')}</section>` : ''}
-  ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => crow({ c, al: [] })).join('')}</section>` : ''}
-  ${put(['biz'])}
-  <div class="grp">Shortcuts</div>
-  <div class="dh-scs" id="dhShort">${on ? tile('cgInvite', 'link', 'Invite a client') + tile('cgPage', 'flag', 'Your page') : tile('coProfile', 'shield', 'Your profile')}${tile('coHeat', 'cal', 'The fortnight')}${tile('tab', 'check', 'Habits', 'data-tab="hbs"')}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') + tile('coSlots', 'clock', 'Times for calls') : ''}${on || grSample() ? tile('tab', 'users', 'Groups', 'data-tab="groups" data-tour="nav.groups"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coLeads', 'users', 'Leads')}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange this page')}</div>${payKitTile()}
-  ${shown.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
-  <p class="tiny muted">${on ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
+        .join('');
+  return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${
+    mine.length
+      ? cmNumsPhone(infos, day)
+      : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
+  }${put(['todo'])}${mine.length ? cmBoard(infos, day) + cmBriefCard(infos, day) : ''}${put(['act', 'wins', 'today', 'biz'])}`;
 }

@@ -126,7 +126,7 @@ function ckpWeeks(c, cks) {
   return `<section class="card stack wide" id="ckWeeks"><div class="between"><h2>Over the weeks</h2><span class="muted small">${run.length} check-ins${c.kind === 'sample' ? ' · <span class="pill">Sample</span>' : ''}</span></div>
     ${charts.length ? `<div class="ckp-g">${charts.join('')}</div>` : ''}
     ${ynRows.length ? `<div class="ckp-cs">${ynRows.join('')}</div>` : ''}
-    <div style="overflow-x:auto"><table class="mini ckp-t"><tr><th></th>${cols.map(k => `<th><button class="link" data-act="cgCkOpen" data-id="${esc(k.id)}">${wkDate(k.week)}</button></th>`).join('')}</tr>${qs
+    <div class="tscroll"><table class="mini ckp-t"><tr><th></th>${cols.map(k => `<th><button class="link" data-act="cgCkOpen" data-id="${esc(k.id)}">${wkDate(k.week)}</button></th>`).join('')}</tr>${qs
       .map(q => `<tr><td class="muted">${esc(q.q)}</td>${cols.map(k => cell(q, k)).join('')}</tr>`)
       .join(
         '',
@@ -148,7 +148,7 @@ function ckpCompare(c, cks) {
     tr = (l, x, y) =>
       `<tr class="${(x || '').trim().toLowerCase() !== (y || '').trim().toLowerCase() ? 'df' : ''}"><td class="muted">${esc(l)}</td><td>${esc(x || '')}</td><td>${esc(y || '')}</td></tr>`;
   return `<section class="card stack wide" id="ckCmp"><div class="between"><h2>Two check-ins side by side</h2></div><div class="two">${pick('a', a)}${pick('b', b)}</div>
-    <div style="overflow-x:auto"><table class="mini ckp-t ckp-cmp"><tr><th></th><th>Week of ${wkDate(a.week)}</th><th>Week of ${wkDate(b.week)}</th></tr>${qs
+    <div class="tscroll"><table class="mini ckp-t ckp-cmp"><tr><th></th><th>Week of ${wkDate(a.week)}</th><th>Week of ${wkDate(b.week)}</th></tr>${qs
       .map(q => tr(q.q, q.by[a.id], q.by[b.id]))
       .join('')}${figs.map(l => tr(l, (a.figures || {})[l], (b.figures || {})[l])).join('')}</table></div>
     <p class="tiny muted">Rows that differ are marked.</p></section>`;

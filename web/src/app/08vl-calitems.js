@@ -327,12 +327,12 @@ async function calLessonReach(c, iid) {
 }
 
 /* one item, for the coach: what it is, how it stands, and what can be done with it */
-A.calIt = ({ id }) => {
-  const c = getClient(CC);
-  if (!c) return;
+/* what one item on a day holds: its pills and detail, and the coach's buttons. In a sheet (A.calIt), or in
+   place under its row on the Calendar section (inl, calInHtml in 08vq-clientplus.js) */
+function calItParts(c, id, inl) {
   const D = cvData(c),
     it = calItemsOf(c, D).find(x => x.id === id);
-  if (!it) return;
+  if (!it) return null;
   const r = calRespOf(c, D)[id],
     st = calState(it, r, today()),
     can = calCan(c, D),
@@ -350,16 +350,25 @@ A.calIt = ({ id }) => {
         : sub
           ? `<p class="small">${esc(sub)}</p>`
           : '';
-  openSheet(
-    `${sh(it.t)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${CAL_KINDS[it.k].n}</span><span class="pill gold">${longDate(it.d)}</span>${st !== 'later' ? `<span class="pill ${st === 'done' ? 'good' : st === 'missed' || st === 'no' ? 'bad' : ''}">${esc(CAL_ST[st](r))}</span>` : ''}${it.g ? '<span class="pill">Repeats</span>' : ''}</div>
+  const phMove = calPhone() && (inl || $('#cvCal.cal-ph'));
+  return {
+    title: it.t,
+    body: `<div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${CAL_KINDS[it.k].n}</span>${inl ? '' : `<span class="pill gold">${longDate(it.d)}</span>`}${st !== 'later' ? `<span class="pill ${st === 'done' ? 'good' : st === 'missed' || st === 'no' ? 'bad' : ''}">${esc(CAL_ST[st](r))}</span>` : ''}${it.g ? '<span class="pill">Repeats</span>' : ''}</div>
     ${detail}${li ? `<p class="small muted">From your Library: ${esc(li.title)}</p>` : it.k === 'lesson' && c.kind === 'sample' ? '<p class="small muted">A sample lesson.</p>' : ''}${it.n ? `<p class="small"><span class="muted">Your note:</span> ${esc(it.n)}</p>` : ''}
     ${r && r.done ? `<p class="tiny muted">${r.by === 'h' ? 'They ticked it off' : 'It ticked itself off from what they logged'}${r.done > 1 ? ', ' + niceDate(dkey(new Date(r.done))).toLowerCase() : ''}.</p>` : ''}
-    ${can && it.d >= today() && calPhone() && $('#cvCal.cal-ph') ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="calPhMove" data-id="${esc(id)}">${ic('swap')} Move</button><button class="btn sm ghost" data-act="calPhMove" data-id="${esc(id)}" data-copy="1">${ic('copy')} Copy to another day</button></div>` : can && it.d >= today() ? `<div class="f">Move to<div class="row" style="gap:8px"><input class="inp" type="date" id="caMv" value="${it.d}" min="${today()}" style="flex:1"><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}">Move</button><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}" data-copy="1">Copy</button></div></div>` : ''}
-    </div>${
-      can
-        ? `<div class="sheet-f">${own ? `<button class="btn ghost" style="width:auto" data-act="calOwnTick" data-id="${esc(id)}">${st === 'done' ? 'Not done' : 'Mark as done'}</button>` : ''}${it.g ? `<button class="btn ghost" style="width:auto" data-act="calDel" data-id="${esc(id)}" data-all="1">Remove the rest</button>` : ''}<button class="btn ghost" style="width:auto;color:var(--bad)" data-act="calDel" data-id="${esc(id)}">Remove</button>${it.d >= today() && st !== 'done' ? `<button class="btn" style="width:auto" data-act="calChange" data-id="${esc(id)}">Change</button>` : ''}</div>`
-        : ''
-    }`,
+    ${can && it.d >= today() && phMove ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="calPhMove" data-id="${esc(id)}">${ic('swap')} Move</button><button class="btn sm ghost" data-act="calPhMove" data-id="${esc(id)}" data-copy="1">${ic('copy')} Copy to another day</button></div>` : can && it.d >= today() ? `<div class="f">Move to<div class="row" style="gap:8px"><input class="inp" type="date" id="caMv" value="${it.d}" min="${today()}" style="flex:1"><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}">Move</button><button class="btn sm ghost" data-act="calMv" data-id="${esc(id)}" data-copy="1">Copy</button></div></div>` : ''}`,
+    foot: can
+      ? `${own ? `<button class="btn ${inl ? 'sm ' : ''}ghost" style="width:auto" data-act="calOwnTick" data-id="${esc(id)}">${st === 'done' ? 'Not done' : 'Mark as done'}</button>` : ''}${it.g ? `<button class="btn ${inl ? 'sm ' : ''}ghost" style="width:auto" data-act="calDel" data-id="${esc(id)}" data-all="1">Remove the rest</button>` : ''}<button class="btn ${inl ? 'sm ' : ''}ghost" style="width:auto;color:var(--bad)" data-act="calDel" data-id="${esc(id)}">Remove</button>${it.d >= today() && st !== 'done' ? `<button class="btn ${inl ? 'sm' : ''}" style="width:auto" data-act="calChange" data-id="${esc(id)}">Change</button>` : ''}`
+      : '',
+  };
+}
+A.calIt = ({ id }) => {
+  const c = getClient(CC),
+    p = c && calItParts(c, id, false);
+  if (!p) return;
+  openSheet(
+    `${sh(p.title)}<div class="sheet-b">${p.body}
+    </div>${p.foot ? `<div class="sheet-f">${p.foot}</div>` : ''}`,
     true,
   );
 };
@@ -367,7 +376,7 @@ A.calChange = ({ id }) => {
   const c = getClient(CC),
     it = c && calItem(c, id);
   if (!it) return;
-  closeSheet();
+  calShut();
   CAL_ED = { cid: c.id, d: it.d < today() ? today() : it.d, k: it.k, id };
   calEdDraw();
 };
@@ -384,13 +393,13 @@ A.calDel = async ({ id, all }) => {
     ))
   )
     return;
-  closeSheet();
+  calShut();
   toast(gone.length > 1 ? gone.length + ' removed.' : 'Removed.');
 };
 A.calMv = async ({ id, copy }) => {
   const to = $('#caMv') && $('#caMv').value;
   if (!(await calMoveTo(id, to, !!copy))) return;
-  closeSheet();
+  calShut();
 };
 async function calMoveTo(id, to, copy) {
   const c = getClient(CC);
@@ -415,7 +424,7 @@ A.calOwnTick = ({ id }) => {
     done = calState(calItem(c, id), calRespOf(c, D)[id], today()) === 'done';
   rec.calr = { ...(rec.calr || {}), [id]: done ? { no: 0, done: 0 } : { done: Date.now(), by: 'h' } };
   saveCO();
-  closeSheet();
+  calShut();
   renderClient();
 };
 A.calCopyWk = ({ w }) => {
@@ -698,8 +707,18 @@ A.calLogX = async ({ id }) => {
   closeAll();
   await goDate(it.d);
   A.addExercise();
-  const n = $('#exName');
-  if (n) n.value = (CARDIO[it.ty] || CARDIO.other).n + (it.min ? ', ' + it.min + ' minutes' : '');
+  const c = CARDIO[it.ty] || CARDIO.other,
+    n = $('#exName'),
+    sel = $('#exAct');
+  if (n) n.value = c.n + (it.min ? ', ' + it.min + ' minutes' : '');
+  // the sheet opens on the person's usual activity: set it to what the coach asked for, and for how long
+  if (sel) {
+    const hit = it.ty && it.ty !== 'other' ? SPORTS.find(s => c.re.test(s[0])) : null;
+    sel.value = hit ? hit[0] : '__other';
+    if (!hit && $('#exOther')) $('#exOther').value = it.t || c.n;
+    if (it.min && $('#exMin')) $('#exMin').value = it.min;
+    exUpdate();
+  }
 };
 A.calStat = ({ id }) => {
   const it = calMineItem(id);

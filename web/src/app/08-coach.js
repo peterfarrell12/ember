@@ -54,6 +54,8 @@ function myStatus() {
     progWk: p ? Math.floor(P.prog.at / p.days.length) + 1 : 0,
     progWeeks: p ? p.weeks || 0 : 0,
     prs14: TR.sess.filter(s => s.d >= from).reduce((a, s) => a + (s.prs || 0), 0),
+    // the last session with a personal best: its day and how many, for the coach's "A personal best" rule
+    ...(s => (s ? { prD: s.d, prN: s.prs } : {}))(TR.sess.find(s => (s.prs || 0) > 0)),
     tasksDone: td.filter(t => t.done).length,
     tasksTot: td.length,
   };
@@ -63,6 +65,7 @@ function myEvents() {
   const ev = TR.sess
     .filter(s => s.d >= from)
     .map(s => ({
+      id: s.id, // the key a coach's Like names (08vw-like.js)
       d: s.d,
       k: s.kind === 'rehab' ? 'pulse' : s.prs ? 'trophy' : 'dumbbell',
       s:
@@ -90,8 +93,25 @@ function myEvents() {
   P.wts
     .filter(w => w.d >= from)
     .slice(-3)
-    .forEach(w => ev.push({ d: w.d, k: 'scale', s: 'Weighed in at ' + w.kg + ' kg' }));
+    .forEach(w => ev.push({ id: 'w:' + w.d, d: w.d, k: 'scale', s: 'Weighed in at ' + w.kg + ' kg' }));
+  // a day of the last week on which every habit the coach set was done: the coach already sees those days
+  // (weekMarks), so this says nothing new, and it gives them something to like. The person's own habits are
+  // never counted in it.
+  ev.push(...habitDayEvents());
   return ev.sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12);
+}
+function habitDayEvents() {
+  if (typeof coachHabits !== 'function' || !coached()) return [];
+  const hs = coachHabits();
+  if (!hs.length) return [];
+  const t = today(),
+    from = addDays(t, -6),
+    ws = weekStart(t),
+    days = [...dayRings(hs, P.hbd || {}, addDays(ws, -7), t), ...dayRings(hs, P.hbd || {}, ws, t)];
+  return days
+    .filter(x => x.k >= from && x.k <= t && x.o > 0 && x.d >= x.o)
+    .slice(-3)
+    .map(x => ({ id: 'h:' + x.k, d: x.k, k: 'check', s: 'Did every habit you set' }));
 }
 function alertsFor(st) {
   const a = [];
@@ -403,6 +423,7 @@ function clientList() {
       id: 'u:' + uid,
       kind: 'live',
       uid,
+      ...(uid === Store.uid ? { self: true } : {}), // the coach as their own client (cgOwn in 08l-coaching.js)
       name: d.name || 'Client ' + uid.slice(-4),
       goal: d.goal || '',
       st: d.st || {},
@@ -418,6 +439,7 @@ function clientList() {
             less: d.less || {},
             pkg: d.pkg || {},
             pkr: d.pkr || {},
+            ech: d.ech || [], // Ember challenges they chose to tell their coach about (08vm-challenges.js)
             cy: d.cy || null, // their cycle, only where they chose to share it (08wm-cyclecoach.js)
           }
         : {}),
@@ -438,9 +460,11 @@ function clientList() {
 }
 const getClient = id => clientList().find(c => c.id === id);
 const adher = st => (st.plan7 ? Math.min(100, r0((st.sess7 / st.plan7) * 100)) : null);
+/* the coach as their own client is marked You wherever a client is named */
+const youPill = c => (c && c.self ? '<span class="pill gold" data-you>You</span>' : '');
 const kindPill = c =>
-  c.kind === 'me'
-    ? '<span class="pill gold">You</span>'
+  c.kind === 'me' || c.self
+    ? '<span class="pill gold" data-you>You</span>'
     : c.kind === 'sample'
       ? '<span class="pill">Sample</span>'
       : c.kind === 'live'
@@ -468,11 +492,30 @@ function coachFirst() {
   P.mode = 'coach';
   saveProfile();
 }
-/* the switch itself: both views named, the one open marked. One tap goes to the other. */
+/* the switch itself: both views named, the one open marked. One tap goes to the other. Both halves are the
+   same width and the mark is one piece that slides between them (msegSlide), so nothing changes size or place. */
 const modeSegHtml = () => {
   const co = isCoach();
-  return `<span class="mseg" aria-hidden="true"><i class="${co ? 'on' : ''}">Coach</i><i class="${co ? '' : 'on'}">Me</i></span>`;
+  return `<span class="mseg" data-on="${co ? 'coach' : 'me'}" aria-hidden="true"><b class="knob"></b><i class="${co ? 'on' : ''}">Coach</i><i class="${co ? '' : 'on'}">Me</i></span>`;
 };
+/* The side bar and the header are drawn afresh on each render, often more than once as a view opens, so the
+   mark slides by a CSS animation that each new drawing joins part-way through (a negative delay): it reaches
+   the other half once, in about 200 ms, however many times it is drawn on the way. */
+const MSEG = { on: '', at: -1e9 };
+function msegSlide() {
+  const now = isCoach() ? 'coach' : 'me',
+    t = performance.now();
+  if (MSEG.on && MSEG.on !== now) MSEG.at = t;
+  MSEG.on = now;
+  const gone = t - MSEG.at;
+  if (gone >= 200) return;
+  for (const s of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.mseg'))) {
+    s.classList.add('slide');
+    s.style.setProperty('--gone', -Math.round(gone) + 'ms');
+  }
+}
+/* the coach's first screen: Coach Command with an account or on a computer, the list of clients in the device-only mode */
+const coHomeTab = () => (coDesk() || guided() ? 'home' : 'clients');
 const modeSideHtml = () =>
   amCoach()
     ? `<button class="sb-mode" data-act="modeToggle" data-tour="nav.mode" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
@@ -492,9 +535,7 @@ A.modeToggle = () => {
   if (P.mode === 'coach' && needSeed()) seedSamples();
   saveProfile();
   closeAll();
-  S.tab =
-    (keep && MODE_WAS[P.mode === 'coach' ? 'coach' : 'me']) ||
-    (P.mode === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today');
+  S.tab = (keep && MODE_WAS[P.mode === 'coach' ? 'coach' : 'me']) || (P.mode === 'coach' ? coHomeTab() : 'today');
   render();
   $('#main').scrollTop = 0;
   if (!(P.mode === 'coach' && csWillOpen())) toast(P.mode === 'coach' ? 'Coach view' : 'Your view');
@@ -508,8 +549,11 @@ function renderChrome() {
   $('#chipGems').classList.toggle('hide', co || navNew());
   $('#chipStreak').classList.toggle('dot', navNew() && questDot());
   $('#chipStreak').classList.toggle('on', navNew() && S.tab === 'quests');
-  $('#chipYou').classList.toggle('hide', co);
-  $('#chipCal').classList.toggle('hide', co);
+  // with the five tabs the calendar and You are in More, and the header's green plus is quick add
+  const five = navNew();
+  $('#chipYou').classList.toggle('hide', co || (five && !meDesk()));
+  $('#chipCal').classList.toggle('hide', co || five);
+  $('#chipAdd').classList.toggle('hide', !five || meDesk()); // on a computer it is the side bar's Add
   $('#brandTag').classList.toggle('hide', !co);
   // on a wide screen in a browser the coach view is a workspace with a side bar (08p-codesk.js, body.cow);
   // the gym view, and a coach in a narrow window, keep the two panes (body.desk)
@@ -529,9 +573,12 @@ function renderChrome() {
     y.style.setProperty('--p', clamp(((P.xp - lo) / (hi - lo)) * 100, 3, 100));
     y.innerHTML = `<span>${P.coachName ? esc(initials(P.coachName)) : ic('user')}</span>`;
     y.setAttribute('aria-label', 'You: level ' + L + ', settings and connections');
+    y.dataset.act = 'tab';
     y.dataset.tab = 'you';
-    // a coach on a phone: their photo in the header opens Settings, one tap away (08vf-settings.js)
-    if (isCoach() && !wide && guided()) {
+    y.removeAttribute('aria-haspopup');
+    // a coach: their photo in the header. On a phone it opens Settings, one tap away (08vf-settings.js); on a
+    // computer, in either view, it opens a small menu beside the bell (youMenu)
+    if (isCoach() && guided()) {
       const ph = CG.page && CG.page.photo;
       y.classList.remove('hide');
       y.classList.add('co');
@@ -540,6 +587,11 @@ function renderChrome() {
       y.innerHTML = photoOk(ph) ? `<img src="${ph}" alt="">` : `<span>${esc(initials(P.coachName || 'You'))}</span>`;
       y.setAttribute('aria-label', 'Settings');
     } else y.classList.remove('co');
+    if (amCoach() && (wide || mine)) {
+      y.dataset.act = 'youMenu';
+      y.setAttribute('aria-haspopup', 'menu');
+      y.setAttribute('aria-label', 'Your profile, Settings and signing out');
+    }
   }
   m.innerHTML = co ? ic('user') + '<span>My view</span>' : ic('users');
   m.setAttribute('aria-label', co ? 'Switch to your own view' : 'Switch to coach or gym view');
@@ -568,6 +620,16 @@ function renderChrome() {
   cgBrandTag();
   if (sw && co) $('#brandTag').classList.add('hide'); // the switch already says Coach
   bellChip();
+  // with an account, a coach's workspace on a computer has the search and Add client across the top (08p-codesk.js)
+  for (const [id, html] of [
+    ['#coTop', coTopFind],
+    ['#coTopR', coTopRight],
+  ]) {
+    const el = $(id),
+      on = wide && guided();
+    el.classList.toggle('hide', !on);
+    el.innerHTML = on ? html() : '';
+  }
   const tab = (t, i, l) =>
     `<button class="tab" data-act="tab" data-tab="${t}" data-tour="nav.${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${ic(i)}${l}</button>`;
   $('nav.tabs').innerHTML = wide
@@ -583,32 +645,109 @@ function renderChrome() {
         : co
           ? coTabs(tab)
           : meTabs(tab);
+  msegSlide();
+}
+/* On a computer a coach's photo beside the bell opens a small menu: their page (in the coach view, once
+   coaching is on), You (in their own view), Settings and Sign out. Nothing here stores anything. */
+const YM = { pop: /** @type {HTMLElement|null} */ (null) };
+A.youMenu = () => {
+  if (YM.pop) return youMenuClose();
+  const b = $('#chipYou'),
+    p = document.createElement('div'),
+    co = isCoach(),
+    row = (act, icon, label, more = '') =>
+      `<button class="ym-i" role="menuitem" data-act="${act}" ${more}>${ic(icon)}<span>${label}</span></button>`;
+  p.className = 'ymenu';
+  p.setAttribute('role', 'menu');
+  p.setAttribute('aria-label', 'Your profile');
+  p.innerHTML = `<div class="ym-h"><b class="ell">${esc(P.coachName || P.name || 'You')}</b>${Store.account ? `<span class="tiny muted ell">${esc(Store.account)}</span>` : ''}</div>
+    ${co ? (coachingOn() ? row('cgPage', 'flag', 'Your page') : '') : row('tab', 'user', 'You', 'data-tab="you"')}
+    ${row('tab', 'sliders', 'Settings', 'data-tab="settings"')}
+    ${Store.account ? `<div class="ym-sep"></div>${row('signOut', 'out', 'Sign out')}` : ''}`;
+  const app = $('#app').getBoundingClientRect(),
+    r = b.getBoundingClientRect();
+  p.style.top = r.bottom - app.top + 8 + 'px';
+  p.style.right = Math.max(12, app.right - r.right) + 'px';
+  $('#app').appendChild(p);
+  YM.pop = p;
+  b.setAttribute('aria-expanded', 'true');
+  /** @type {HTMLElement|null} */ (p.querySelector('.ym-i'))?.focus({ preventScroll: true });
+  // a choice in the menu closes it after its action has run
+  p.addEventListener('click', e => {
+    if (/** @type {HTMLElement} */ (e.target).closest('.ym-i')) setTimeout(youMenuClose);
+  });
+  document.addEventListener('mousedown', youMenuOutside, true);
+  document.addEventListener('keydown', youMenuKey, true);
+};
+function youMenuOutside(e) {
+  if (YM.pop && !YM.pop.contains(e.target) && !$('#chipYou').contains(e.target)) youMenuClose();
+}
+function youMenuKey(e) {
+  if (!YM.pop) return;
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    youMenuClose();
+    $('#chipYou').focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const its = [...YM.pop.querySelectorAll('.ym-i')],
+      at = its.indexOf(/** @type {Element} */ (document.activeElement));
+    /** @type {HTMLElement} */ (its[(at + (e.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length])?.focus();
+  }
+}
+function youMenuClose() {
+  if (!YM.pop) return;
+  document.removeEventListener('mousedown', youMenuOutside, true);
+  document.removeEventListener('keydown', youMenuKey, true);
+  YM.pop.remove();
+  YM.pop = null;
+  $('#chipYou').removeAttribute('aria-expanded');
 }
 /* the phone's tab bars. Each entry is either lit by a step of the guided tour or listed in TOUR_LEFT_OUT
    (tours.js) with the reason, and web/test/tours.test.mjs reads these two functions to check it */
 /** @param {(t: string, i: string, l: string) => string} tab */
+/* The coach's bar on a phone. With an account it is Command, Clients, Add, Messages and More (Cillian's, 8 December
+   2026): Command is the day (dhPhone), Clients the list (cmClientsPhone), and More every other page (cmMore), with
+   the Coach and Me switch in the header. The device-only tests keep the prototype's bar. */
 function coTabs(tab) {
+  if (guided())
+    return (
+      `<button class="tab" data-act="tab" data-tab="home" data-tour="nav.home" ${coTabLit('home') ? 'aria-current="page"' : ''}>${ic('target')}Command</button>` +
+      tab('clients', 'users', 'Clients') +
+      `<button class="fab" data-act="coAdd" data-tour="nav.coAdd" aria-label="Add a client">${ic('plus')}</button>` +
+      `<button class="tab" data-act="tab" data-tab="msgs" data-tour="nav.msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>` +
+      `<button class="tab" data-act="tab" data-tab="more" data-tour="nav.more" ${coTabLit('more') ? 'aria-current="page"' : ''}>${ic('more')}More</button>`
+    );
   return (
-    (guided() ? tab('clients', 'home', 'Home') : tab('clients', 'users', 'Clients')) +
+    tab('clients', 'users', 'Clients') +
     `<button class="tab" data-act="tab" data-tab="library" data-tour="nav.library" ${lbIsTab(S.tab) ? 'aria-current="page"' : ''}>${ic('book')}Library</button>` +
     `<button class="fab" data-act="coAdd" data-tour="nav.coAdd" aria-label="Add a client">${ic('plus')}</button>` +
-    // with accounts the fourth tab is every conversation in one place; the feed is a link on the clients screen
-    (guided()
-      ? `<button class="tab" data-act="tab" data-tab="msgs" data-tour="nav.msgs" ${S.tab === 'msgs' ? 'aria-current="page"' : ''}>${ic('chat')}Messages${cdUnread() ? `<b class="tab-n">${cdUnread()}</b>` : ''}</button>`
-      : tab('feed', 'pulse', 'Feed')) +
+    tab('feed', 'pulse', 'Feed') +
     `<button class="tab" data-act="modeToggle" data-tour="nav.mode">${ic('swap')}My view</button>`
   );
 }
+/* the coach's phone bar: Command is lit on the day and on anything it opens, More on a page reached from it
+   (render() in 03-ui.js asks this too, since it marks the bar again after every draw) */
+/** @param {string} t */
+const coTabLit = t =>
+  t === 'home'
+    ? !['clients', 'msgs', 'more'].includes(S.tab) && !coMoreTab()
+    : t === 'more'
+      ? S.tab === 'more' || coMoreTab()
+      : S.tab === t;
+/* a page that is reached from More on a phone: More is the tab that is lit while it is open */
+const coMoreTab = () =>
+  lbIsTab(S.tab) || ['inbox', 'ccal', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
 /** @param {(t: string, i: string, l: string) => string} tab */
 function meTabs(tab) {
+  // with an account: Nutrition, Fitness, Overview, Hub, More (08wo-frame.js)
+  if (navNew()) return fiveTabs(tab);
   return (
     tab('today', 'home', 'Today') +
     tab('train', 'dumbbell', 'Train') +
     `<button class="fab" data-act="add" data-tour="today.add" aria-label="Add food, water, exercise or a weigh-in">${ic('plus')}</button>` +
-    // with an account: Nutrition has a tab and Quests opens from the flame in the header (08wn-nav.js)
-    (navNew()
-      ? tab('nutrition', 'fork', 'Nutrition') + tab('progress', 'chart', 'Progress')
-      : tab('progress', 'chart', 'Progress') + tab('quests', 'trophy', 'Quests'))
+    tab('progress', 'chart', 'Progress') +
+    tab('quests', 'trophy', 'Quests')
   );
 }
 function viewCoach() {
@@ -624,15 +763,29 @@ function viewCoach() {
           ? libCastsPage()
           : S.tab === 'groups'
             ? grPage()
-            : S.tab === 'hbs'
-              ? coHabitsPage()
-              : S.tab === 'settings'
-                ? coSettings()
-                : S.tab === 'forms'
-                  ? fmPage()
-                  : guided()
-                    ? dhPhone()
-                    : coClients();
+            : S.tab === 'journeys'
+              ? jrPage()
+              : S.tab === 'hbs'
+                ? coHabitsPage()
+                : S.tab === 'settings'
+                  ? coSettings()
+                  : S.tab === 'forms'
+                    ? fmPage()
+                    : S.tab === 'biz'
+                      ? bzPage()
+                      : S.tab === 'team' && teamOn()
+                        ? tmPage()
+                        : S.tab === 'ccal' && guided()
+                          ? cclPage()
+                          : !guided()
+                            ? coClients()
+                            : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
+                              ? coInboxQueue()
+                              : S.tab === 'clients'
+                                ? cmClientsPhone()
+                                : S.tab === 'more'
+                                  ? cmMore()
+                                  : dhPhone();
 }
 
 /* ---------- clients ---------- */
@@ -644,7 +797,7 @@ function coClients() {
     ad = cs.map(c => adher(c.st)).filter(v => v != null);
   const row = ({ c, al }) => {
     const a = adher(c.st);
-    return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No program')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
+    return `<button class="crow" data-act="coClient" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${kindPill(c)}${engPill(c)}${tagPills(c)}</span><span class="small muted ell" style="display:block">${esc(c.st.progN || 'No programme')}${c.st.rehabN ? ' · rehab: ' + esc(c.st.rehabN) : ''}</span>${a != null ? `<span class="bar ${a >= 75 ? 'good' : a >= 50 ? 'gold' : 'ember'}" style="margin-top:6px;display:block"><i style="width:${a}%"></i></span>` : ''}</span><span class="cr">${a != null ? `<b class="tn">${a}%</b>` : ''}${al.length ? `<span class="pill bad">${al.length}</span>` : ''}${(n => (n ? `<span class="pill ice">${ic('chat')} ${n}</span>` : ''))(unreadFrom(c))}</span></button>`;
   };
   const tc = trustChecks(coachProfile());
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Clients</h2><button class="btn sm ghost" data-act="coAdd">${ic('plus')} Add</button></div>
@@ -655,7 +808,7 @@ function coClients() {
   <section class="card" style="padding:4px 14px">${withAl.map(row).join('')}</section>
   ${coAgendaCard()}
   ${arch.length ? `<div class="grp">Archived</div><section class="card" style="padding:4px 14px">${arch.map(c => row({ c, al: [] })).join('')}</section>` : ''}
-  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Moving from another app</button><button class="link" data-act="coHeat">The fortnight</button>${guided() ? `<button class="link" data-act="tab" data-tab="hbs">Habits</button>` : ''}<button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
+  <div class="row" style="gap:18px;flex-wrap:wrap"><button class="link" data-act="cdMany">Add several clients at once</button><button class="link" data-act="mvOpen">Moving from another app</button>${fmrLink()}<button class="link" data-act="coHeat">Everyone, day by day</button>${guided() ? `<button class="link" data-act="tab" data-tab="hbs">Habits</button>` : ''}<button class="link" data-act="tab" data-tab="settings">Settings</button><button class="link" data-act="coLeads">Leads</button>${coachingOn() ? `<button class="link" data-act="coSlots">Times for calls</button>` : ''}<button class="link" data-act="coRules">Automations</button><button class="link" data-act="coExport">Export your work</button><button class="link" data-act="coToneEdit">How you write</button></div>
   ${cs.some(c => c.kind === 'sample') ? `<div class="banner">${ic('users')}<span>Clients marked Sample are invented, with made-up numbers, plans and notes, so you can see this view working. <button class="link" data-act="coDropSamples">Remove demo data</button></span></div>` : `<button class="link" data-act="coDemoOn" style="align-self:flex-start">Show demo data</button>`}
   <p class="tiny muted">${coachingOn() ? 'Live clients are people who accepted your invitation and chose what to share with you.' : 'Live clients are people who share this workspace and open Ember after you share it with them as contributors.'} Everyone else you add here is tracked by you.</p>`;
 }
@@ -696,10 +849,30 @@ async function pushAssign(uid, part, val) {
     return false;
   }
 }
+/* A rehab plan as a client is sent it: the coach's own exercises carry their names (and cue, link, video), as a
+   programme's do (progForClient), and a plan copied from Ember's keeps its warning signs (flags). */
+function rehabForClient(plan) {
+  const p = progForClient({
+    n: plan.n,
+    days: plan.phases.map(ph => ({ n: ph.n, focus: ph.goal || '', items: ph.items })),
+  });
+  return {
+    n: plan.n,
+    intro: plan.intro || '',
+    // Ember's own plans carry Ember's warning signs and its rule for moving on a phase; a coach's own carry what
+    // the coach wrote (or what the plan it was copied from had)
+    ...(plan.flags ? { flags: plan.flags } : plan.custom ? {} : { flags: FLAGS }),
+    ...(plan.custom ? {} : { gate: 1 }),
+    phases: p.days.map((d, i) => ({ n: d.n, goal: plan.phases[i].goal || '', items: d.items })),
+  };
+}
 /* Assign a program or rehab plan to one client, whatever kind of client they are. */
-async function assignItem(cid, what, id) {
+async function assignItem(cid, what, id, start) {
   const c = getClient(cid);
   if (!c) return;
+  // the first day chosen in the programme sheet (08vr-schedule.js): later than today, or none
+  const on = what === 'prog' ? (start && start > today() ? start : pgmStart(cid)) : '';
+  if (what === 'prog' && PGM && PGM.cid === cid) PGM = null; // used once
   const tpl = TEMPLATES.find(t => t.id === id);
   const prog = what === 'prog' ? tpl || S.progs[id] : null,
     plan = what === 'rehab' ? rehabPlan(id) : null;
@@ -724,27 +897,37 @@ async function assignItem(cid, what, id) {
       !(await pushAssign(
         c.uid,
         what,
-        prog
-          ? { p: progForClient(prog) }
-          : { plan: clone({ n: plan.n, intro: plan.intro || '', phases: plan.phases }) },
+        prog ? { p: progForClient(prog, recOf(cid).show), ...(on ? { on } : {}) } : { plan: rehabForClient(plan) },
       ))
     )
       return;
     if (prog) {
       recOf(cid).progId = id;
+      if (on) recOf(cid).progOn = on;
+      else delete recOf(cid).progOn;
       saveCO();
     }
   } else {
     const r = CO.clients[cid];
     if (prog) {
-      r.prog = clone({ n: prog.n, weeks: prog.weeks || 0, days: prog.days });
+      r.prog = clone({
+        n: prog.n,
+        weeks: prog.weeks || 0,
+        days: prog.days,
+        ...(hasBlocks(prog) ? { blocks: prog.blocks } : {}),
+        ...(guided() ? { show: showOf(prog, r.show) } : {}),
+      });
       r.progAt = 0;
       r.progId = id;
+      if (on) r.progOn = on;
+      else delete r.progOn;
     } else r.rehab = { id, n: plan.n, phase: 0 };
-    r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name }].concat(r.ev || []).slice(0, 12);
+    r.ev = [{ d: today(), k: 'book', s: 'Assigned ' + name + (on ? ', starting ' + midDate(on) : '') }]
+      .concat(r.ev || [])
+      .slice(0, 12);
     saveCO();
   }
-  toast(name + ' assigned to ' + c.name);
+  toast(name + ' assigned to ' + c.name + (on ? ', from ' + midDate(on) : ''));
 }
 let CA = null;
 A.coPick = ({ what }) => {
@@ -756,7 +939,7 @@ A.coPick = ({ what }) => {
           .concat(TEMPLATES.map(t => [t.id, t.n, t.about, t.tag]))
       : REHAB.concat(Object.values(TR.rplans)).map(r => [r.id, r.n, r.intro || '', r.phases.length + ' phases']);
   openSheet(
-    `${sh(what === 'prog' ? 'Assign a program' : 'Assign a rehab plan')}<div class="sheet-b"><div class="list">${rows.map(r => `<button class="res" data-act="coPickGo" data-id="${r[0]}"><span class="n">${esc(r[1])}</span><span class="k"><span class="pill">${esc(r[3])}</span></span><span class="s" style="white-space:normal">${esc(r[2])}</span></button>`).join('')}</div></div>`,
+    `${sh(what === 'prog' ? 'Assign a programme' : 'Assign a rehab plan')}<div class="sheet-b"><div class="list">${rows.map(r => `<button class="res" data-act="coPickGo" data-id="${r[0]}"><span class="n">${esc(r[1])}</span><span class="k"><span class="pill">${esc(r[3])}</span></span><span class="s" style="white-space:normal">${esc(r[2])}</span></button>`).join('')}</div></div>`,
     true,
   );
 };
@@ -772,7 +955,7 @@ A.coAssignFrom = ({ what, id }) => {
     `${sh('Assign to')}<div class="sheet-b"><div class="list">${clientList()
       .map(
         c =>
-          `<button class="res" data-act="coAssignTo" data-id="${c.id}"><span class="n">${esc(c.name)}</span><span class="k">${kindPill(c)}</span><span class="s">${esc(what === 'prog' ? c.st.progN || 'No program yet' : c.st.rehabN || 'No rehab plan')}</span></button>`,
+          `<button class="res" data-act="coAssignTo" data-id="${c.id}"><span class="n">${esc(c.name)}</span><span class="k">${kindPill(c)}</span><span class="s">${esc(what === 'prog' ? c.st.progN || 'No programme yet' : c.st.rehabN || 'No rehab plan')}</span></button>`,
       )
       .join('')}</div></div>`,
   );
@@ -1056,7 +1239,7 @@ function coFeed() {
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Feed</h2></div>
   ${inboxCard()}
   ${squadCard()}
-  ${ev.length ? `<section class="card" style="padding:4px 14px">${ev.map(e => `<button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span><span class="tiny muted">${niceDate(e.d)}</span></span></button>`).join('')}</section>` : `<p class="empty">Sessions, check-ins and weigh-ins from your clients will show up here.</p>`}`;
+  ${ev.length ? `<section class="card" style="padding:4px 14px">${ev.map(e => `<div class="lk-row"><button class="crow" data-act="coClient" data-id="${e.c.id}"><span class="av sm">${ic(e.k || 'dumbbell')}</span><span class="grow"><b>${esc(e.c.name)}</b><span class="small" style="display:block">${esc(e.s)}</span><span class="tiny muted">${niceDate(e.d)}</span></span></button>${likeBtn(e.c, e)}</div>`).join('')}</section>` : `<p class="empty">Sessions, check-ins and weigh-ins from your clients will show up here.</p>`}`;
 }
 
 /* ---------- live clients: shared status and assignments, for people in the same Claude organisation ---------- */
@@ -1119,7 +1302,7 @@ function applyAssign(a, offer) {
       seen.prog = a.prog.v;
       ch = true;
     }
-    if (fresh('rehab') && a.rehab.plan) {
+    if (!offer && fresh('rehab') && a.rehab.plan) {
       TR.rplans.coach = { ...a.rehab.plan, id: 'coach', custom: true };
       TR.rehab = { id: 'coach', phase: 0, started: today() };
       addTask('rehab');
@@ -1159,6 +1342,9 @@ function applyAssign(a, offer) {
       }
     }
     if (ch) {
+      // a habit that ticks itself may already be done today (a weigh-in this morning): count it now, not at the
+      // next thing logged
+      if (offer && S.ready && S.date === today()) checkHabits(day());
       saveProfile();
       render();
       toast('Your coach updated your plan');

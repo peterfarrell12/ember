@@ -75,7 +75,7 @@ const PB_DAY_NAMES = {
 const tpOf = c => (c && c.kind !== 'me' ? (CO.clients[c.id] || {}).tp || {} : {});
 const tpWords = tp =>
   [
-    tp.days ? tp.days + ' days a week' : '',
+    tp.days ? tp.days + (tp.days === 1 ? ' day' : ' days') + ' a week' : '',
     tp.len ? tp.len + ' minutes' : '',
     tp.kit ? (TP_KIT.find(k => k[0] === tp.kit) || [])[1] : '',
     tp.lvl ? (TP_LVL.find(k => k[0] === tp.lvl) || [])[1] : '',
@@ -90,7 +90,7 @@ function tpCard(c) {
     has = Object.keys(tp).length > 0;
   return `<section class="card stack" id="tpCard"><div class="between"><h2>Training profile</h2><button class="link" data-act="tpEdit">${has ? 'Change' : 'Fill in'}</button></div>
     ${has ? `<p class="small">${esc(tpWords(tp)) || 'Nothing set yet.'}</p>${tp.note ? `<p class="small muted" style="white-space:pre-wrap">${esc(tp.note)}</p>` : ''}` : `<p class="small muted">How many days they can train, the kit they have, their level and anything to work around. A programme you build for ${esc(c.name.split(' ')[0])} starts from this.</p>`}
-    <p class="tiny muted">Your own note. It stays with you and is never sent to ${esc(c.name.split(' ')[0])}.</p></section>`;
+    ${guided() ? fcTpLine(c) : ''}<p class="tiny muted">Your own note. It stays with you and is never sent to ${esc(c.name.split(' ')[0])}.</p></section>`;
 }
 let TPE = null;
 A.tpEdit = () => {
@@ -927,15 +927,27 @@ A.vidOpen = async ({ path, n }) => {
     : `<p class="empty">That video could not be opened. ${isCoach() ? 'Check your connection and try again.' : 'Your coach may have taken it down.'}</p>`;
 };
 /* a programme as it goes to a client: an exercise of the coach's own takes its name, and its video if it has one */
-function progForClient(prog) {
+/* `over` is the coach's own choice of tempo and reps in reserve for this one client, laid over the programme's
+   switches (progplan.js): a client is always told which of the two their workout uses, and with one off no row
+   carries it. */
+function progForClient(prog, over) {
+  // a programme in blocks goes with every block (08vw-progblocks.js); its days are the first block's
+  const blocks = guided() ? blocksOut(prog) : null;
   const out = clone({
     n: prog.n,
     about: prog.about || '',
-    weeks: prog.weeks || 0,
-    days: prog.days,
+    weeks: blocks ? blocks[0].weeks : prog.weeks || 0,
+    days: blocks ? blocks[0].days : prog.days,
     ...(prog.rule ? { rule: prog.rule } : {}),
+    ...(blocks ? { blocks, bi: 0 } : {}),
   });
-  for (const d of out.days)
+  if (blocks) out.blocks[0].days = out.days;
+  const all = blocks ? out.blocks.flatMap(b => b.days) : out.days;
+  if (guided()) {
+    out.show = showOf(prog, over);
+    showApply(all, out.show);
+  }
+  for (const d of all)
     for (const it of d.items) {
       const x = TR.cx[it.ex],
         cov = TR.cov && TR.cov[it.ex];

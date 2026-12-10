@@ -106,7 +106,7 @@ function cvTrainSec(c, D) {
   ].join(
     '',
   )}</div>${sample ? `<p class="tiny muted" style="margin-top:12px">${esc(D.first)} is a sample client: the sessions, sets and lifts here are invented, to show what you will see when a client shares training with you.</p>` : ''}</section>`;
-  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trRehab(c, D)}${trSetup(c, D)}`;
+  return `${strip}${trGrid(grid, days)}${trProgCard(c, D, prog)}${trReview(c, D, sess, prog)}${trLifts(c, D)}${trVolume(sess, done)}${trCardio(D)}${trMovement(c, D)}${trRehab(c, D)}${trSetup(c, D)}`;
 }
 
 /* planned days against sessions, eight weeks */
@@ -114,7 +114,7 @@ function trGrid(g, days) {
   const legend = ['done', 'late', 'missed', 'extra']
     .map(k => `<span><i class="trs-c ${k}"></i>${TR_ST[k]}</span>`)
     .join('');
-  return `<section class="card stack" id="trsGrid"><div class="between"><h2>Planned and done</h2><span class="small muted">${days.length ? days.length + ' days a week' : 'No training days'}</span></div>
+  return `<section class="card stack wide" id="trsGrid"><div class="between"><h2>Planned and done</h2><span class="small muted">${days.length ? days.length + ' days a week' : 'No training days'}</span></div>
     ${
       days.length
         ? `<div class="trs-grid" role="table" aria-label="Planned and done, eight weeks"><div class="trs-row trs-h" role="row"><span></span>${trWd.map(d => `<span role="columnheader">${d}</span>`).join('')}</div>${g.rows
@@ -134,14 +134,65 @@ function trProgCard(c, D, prog) {
   const st = c.st || {},
     first = esc(D.first),
     lib = D.rec.progId && S.progs[D.rec.progId];
+  // a programme given to start on a later day (08vr-schedule.js)
+  const on = D.rec.progOn > today() ? D.rec.progOn : '',
+    onLine = on
+      ? `<p class="small" id="trsOn">${ic('cal')} ${esc((S.progs[D.rec.progId] || TEMPLATES.find(t => t.id === D.rec.progId) || { n: 'The new programme' }).n)} starts ${esc(midDate(on))}${c.kind === 'live' ? `: it reaches ${first} that day, to accept` : ''}.</p>`
+      : '';
   if (!prog)
-    return `<section class="card stack wide" id="trsProg"><div class="between"><h2>Programme</h2><button class="link" data-act="coPick" data-what="prog">Give one</button></div><p class="small muted">${first} is not on a programme from you yet. Give one from your Library, or build one below.</p></section>`;
+    return `<section class="card stack wide" id="trsProg"><div class="between"><h2>Programme</h2><button class="link" data-act="pgmOpen">Give one</button></div>${onLine || `<p class="small muted">${first} is not on a programme from you yet. Give one from your Library, or build one below.</p>`}</section>`;
   const next = D.own ? prog.days[(D.rec.progAt || 0) % prog.days.length] : null;
-  return `<section class="card stack wide" id="trsProg"><div class="between"><div><h2>${esc(prog.n || st.progN || 'Programme')}</h2><p class="small muted">${[st.progWk ? 'Week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '', lbPl(prog.days.length, 'day') + ' a week', next ? 'next: ' + esc(next.n) : ''].filter(Boolean).join(' · ')}</p></div><div class="row lb-acts" style="margin:0">${D.own ? `<button class="btn sm ghost" data-act="coEditProg">${ic('edit')} Edit for ${first}</button>` : ''}${lib ? `<button class="btn sm ghost" data-act="lbOpen" data-id="p:${esc(lib.id)}">${ic('book')} Open in Library</button>` : ''}<button class="btn sm ghost" data-act="coPick" data-what="prog">Change</button></div></div>
+  return `<section class="card stack wide" id="trsProg"><div class="between"><div><h2>${esc(prog.n || st.progN || 'Programme')}</h2><p class="small muted">${[st.progWk ? 'Week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '', lbPl(prog.days.length, 'day') + ' a week', next ? 'next: ' + esc(next.n) : ''].filter(Boolean).join(' · ')}</p></div><div class="row lb-acts" style="margin:0">${D.own ? `<button class="btn sm ghost" data-act="coEditProg">${ic('edit')} Edit for ${first}</button>` : ''}${lib ? `<button class="btn sm ghost" data-act="lbOpen" data-id="p:${esc(lib.id)}">${ic('book')} Open in Library</button>` : ''}<button class="btn sm ghost" data-act="pgmOpen">Change</button></div></div>${onLine}
     <div class="trs-days">${prog.days.map((d, i) => lbDayCard(d, i, prog, false)).join('')}</div>
+    ${trShowHtml(c, D, lib || prog)}
     ${D.own && next ? `<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ember" data-act="coStart" style="width:auto">${ic('play', 'fill')} Run ${esc(next.n)} with ${first}</button><button class="btn sm ghost" data-act="coCopyPlan" style="width:auto">Copy as text</button></div>` : ''}
     ${D.live && c.link ? `<div class="between"><span class="small ${D.rec.hold ? '' : 'muted'}">${D.rec.hold ? 'Paused ' + inDate(D.rec.hold.d) + (D.rec.hold.why ? ': ' + esc(D.rec.hold.why) : '') : 'Away or ill? Pause it and it carries on from the same session.'}</span><button class="link" data-act="coHold" id="coHold">${D.rec.hold ? 'Start it again' : 'Pause'}</button></div>` : ''}</section>`;
 }
+
+/* Tempo and reps in reserve for this one client: the programme's own switches, changed for them alone. It is the
+   coach's own note until the programme is sent again; a client the coach tracks by hand has it at once. */
+function trShowHtml(c, D, prog) {
+  if (!guided() || !prog || c.kind === 'me') return '';
+  const s = showOf(prog, D.rec.show),
+    base = showOf(prog),
+    first = esc(D.first),
+    b = (f, l) => `<button class="chip-b" data-act="trShow" data-f="${f}" aria-pressed="${s[f]}">${l}</button>`,
+    own = s.tempo !== base.tempo || s.rir !== base.rir;
+  return `<div class="trs-show" id="trsShow"><span class="small"><b>In ${first}'s workout</b></span><div class="chips">${b('tempo', 'Tempo')}${b('rir', 'Reps in reserve')}</div><span class="tiny muted">${own ? `Different from the programme, for ${first} only.` : 'As the programme has it. Change either for ' + first + ' alone.'}</span></div>`;
+}
+A.trShow = ({ f }) => {
+  if (f !== 'tempo' && f !== 'rir') return;
+  const c = getClient(CC),
+    r = c && recOf(c.id),
+    prog = r && (S.progs[r.progId] || TEMPLATES.find(t => t.id === r.progId) || r.prog);
+  if (!prog) return;
+  const now = showOf(prog, r.show),
+    base = showOf(prog),
+    next = { ...now, [f]: !now[f] },
+    over = {};
+  // only what differs from the programme is kept
+  for (const k of ['tempo', 'rir']) if (next[k] !== base[k]) over[k] = next[k];
+  const o = cleanShowOver(over);
+  o ? (r.show = o) : delete r.show;
+  if (c.kind !== 'live' && r.prog) r.prog.show = next;
+  saveCO();
+  renderClient();
+  const first = c.name.split(' ')[0],
+    what = f === 'tempo' ? 'Tempo' : 'Reps in reserve';
+  if (c.kind === 'live' && r.progId)
+    toast(`${what} ${next[f] ? 'on' : 'off'} for ${first}. It reaches them when the programme is sent again.`, '', {
+      label: 'Send it now',
+      act: 'trShowSend',
+    });
+  else toast(`${what} ${next[f] ? 'on' : 'off'} for ${first}.`);
+};
+A.trShowSend = async () => {
+  const c = getClient(CC),
+    r = c && recOf(c.id);
+  if (!r || !r.progId) return;
+  await assignItem(c.id, 'prog', r.progId);
+  renderClient();
+};
 
 /* each session, planned against done, and whether the coach has looked at it */
 function trReview(c, D, sess, prog) {
@@ -174,10 +225,14 @@ A.trSess = ({ i }) => {
     rv = trRv(D)[s.id],
     sets = x => {
       // the same weight throughout reads as "75 kg × 8, 8, 7"
-      const xs = x || [];
-      return xs.length > 1 && xs.every(z => z[0] === xs[0][0])
-        ? (xs[0][0] ? xs[0][0] + ' kg × ' : '') + xs.map(z => z[1]).join(', ')
-        : xs.map(z => (z[0] ? z[0] + ' kg × ' : '') + z[1]).join(', ');
+      const xs = x || [],
+        // reps left in reserve, where the client logged them, after the sets: "RIR 2, 1, 1"
+        rir = xs.some(z => z.length > 2) ? ' · RIR ' + xs.map(z => (z.length > 2 ? z[2] : '–')).join(', ') : '';
+      return (
+        (xs.length > 1 && xs.every(z => z[0] === xs[0][0])
+          ? (xs[0][0] ? xs[0][0] + ' kg × ' : '') + xs.map(z => z[1]).join(', ')
+          : xs.map(z => (z[0] ? z[0] + ' kg × ' : '') + z[1]).join(', ')) + rir
+      );
     };
   openSheet(
     `${sh(s.n)}<div class="sheet-b"><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">${esc(niceDate(s.d))}</span><span class="pill">${s.dur} min</span>${s.vol ? `<span class="pill">${fmt(s.vol)} kg lifted</span>` : ''}${s.rpe && s.kind !== 'rehab' ? `<span class="pill">Effort ${s.rpe}/10</span>` : ''}${s.prs ? `<span class="pill gold">${lbPl(s.prs, 'record')}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}</div>
@@ -198,7 +253,7 @@ A.trSess = ({ i }) => {
         : `<p class="small muted">${D.live ? 'The sets of their last twelve sessions are shared; this one has only its summary.' : 'Only the summary was kept for this one.'}</p>`
     }
     ${c.link && s.id ? cmtMine(c, 'sess', s.id) : ''}</div>
-    <div class="sheet-f row" style="gap:8px">${c.link && s.id ? `<button class="btn ghost" data-act="cmtOn" data-k="sess" data-d="${s.d}" data-id="${esc(s.id)}" data-n="${esc(s.n)}">${ic('chat')} Comment</button>` : ''}<button class="btn ${rv ? 'ghost' : 'ember'}" data-act="trRev" data-id="${esc(s.id)}">${rv ? 'Reviewed ' + esc(niceDate(dkey(new Date(rv))).toLowerCase()) + '. Undo' : 'Mark reviewed'}</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${s.id ? likeBtn(c, likeOfSess(s)) : ''}${c.link && s.id ? `<button class="btn ghost" data-act="cmtOn" data-k="sess" data-d="${s.d}" data-id="${esc(s.id)}" data-n="${esc(s.n)}">${ic('chat')} Comment</button>` : ''}<button class="btn ${rv ? 'ghost' : 'ember'}" data-act="trRev" data-id="${esc(s.id)}">${rv ? 'Reviewed ' + esc(niceDate(dkey(new Date(rv))).toLowerCase()) + '. Undo' : 'Mark reviewed'}</button></div>`,
     true,
   );
 };

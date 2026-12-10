@@ -702,7 +702,7 @@ try {
     cb = coachingApi(b.client, b.id); // B is the client
   let invite, linkId;
   await check(
-    "an invitation has a code; the person invited can see who it is from; a coach cannot accept their own",
+    "an invitation has a code; the person invited can see who it is from, and the coach that it is their own",
     async () => {
       invite = await ca.invite("Coach A", "Bee");
       assert.match(invite.code, /^[A-HJ-NP-Z2-9]{8}$/);
@@ -710,10 +710,8 @@ try {
         coach_name: "Coach A",
         own: false,
       });
-      await assert.rejects(
-        ca.accept(invite.code, "Me", {}),
-        (e) => e.code === "own_invite",
-      );
+      // a coach may accept their own invitation, to see what a client sees (tests/own-client.sql)
+      assert.equal((await ca.inviteInfo(invite.code)).own, true);
       await assert.rejects(
         cb.inviteInfo("ZZZZZZZZ"),
         (e) => e.code === "not_found",
@@ -1171,6 +1169,56 @@ try {
     },
   );
   await check(
+    "files in a conversation: each in the sender's own folder for the link, opened by the other person only while a message names it, a video only from the coach",
+    async () => {
+      const jpg = new Blob([new Uint8Array([255, 216, 255, 224, 0, 16])], { type: "image/jpeg" });
+      const m4a = new Blob([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], { type: "audio/mp4" });
+      const mp4 = new Blob([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], { type: "video/mp4" });
+      // the client sends a photo and a voice note; the coach a video
+      const photo = await cb.mediaUp(linkId, jpg, "jpg", "image/jpeg");
+      assert.ok(photo.startsWith(b.id + "/" + linkId + "/"), "in the client's own folder for the link");
+      const voice = await cb.mediaUp(linkId, m4a, "m4a", "audio/mp4");
+      const video = await ca.mediaUp(linkId, mp4, "mp4", "video/mp4", "chat-video");
+      // the bucket says what kind of file, and a client adds no video, nor anything to someone else's folder
+      assert.ok((await b.client.storage.from("chat-video").upload(b.id + "/" + linkId + "/x.mp4", mp4, { contentType: "video/mp4" })).error, "a client sends no video");
+      assert.ok((await b.client.storage.from("chat-media").upload(a.id + "/" + linkId + "/x.jpg", jpg, { contentType: "image/jpeg" })).error, "not into the coach's folder");
+      assert.ok((await a.client.storage.from("chat-media").upload(a.id + "/" + linkId + "/x.html", new Blob(["<b>"], { type: "text/html" }), { contentType: "text/html" })).error, "no other kind of file");
+      const o = await person("media-o");
+      const co = coachingApi(o.client, o.id);
+      await assert.rejects(co.mediaUp(linkId, jpg, "jpg", "image/jpeg"), "not on someone else's link");
+      // before a message names it, only the sender can open it
+      assert.ok((await cb.mediaUrls([photo]))[photo], "the sender opens their own");
+      assert.deepEqual(await ca.mediaUrls([photo]).catch(() => ({})), {}, "no message yet: the coach cannot");
+      // a message names it: now the coach can, and nobody else
+      await cb.send(linkId, "", null, { k: "photo", path: photo, mime: "image/jpeg", w: 3, h: 2 });
+      await cb.send(linkId, "Listen to this", null, { k: "voice", path: voice, mime: "audio/mp4", s: 12 });
+      await ca.send(linkId, "", { k: "ck", id: "x", d: "2026-12-07" }, { k: "video", path: video, mime: "video/mp4", s: 95 });
+      const urls = await ca.mediaUrls([photo, voice]);
+      assert.ok(urls[photo] && urls[voice], "the coach opens what the client sent");
+      assert.equal((await fetch(urls[photo])).status, 200);
+      assert.ok((await cb.mediaUrls([video], "chat-video"))[video], "the client opens the coach's video");
+      assert.deepEqual(await co.mediaUrls([photo]).catch(() => ({})), {}, "a third person: nothing");
+      assert.ok((await visitor.storage.from("chat-media").createSignedUrl(photo, 60)).error, "signed out: nothing");
+      // the messages carry the file, and a message with neither words nor a file is refused
+      const got = (await cb.messagesAll(0)).filter((m) => m.media);
+      assert.deepEqual(got.map((m) => [m.media.k, m.body]), [["photo", ""], ["voice", "Listen to this"], ["video", ""]]);
+      await assert.rejects(cb.send(linkId, "", null), "an empty message");
+      // a message cannot name someone else's file to open it, nor a video from the client
+      const coachPic = await ca.mediaUp(linkId, jpg, "jpg", "image/jpeg");
+      await assert.rejects(cb.send(linkId, "", null, { k: "photo", path: coachPic, mime: "image/jpeg" }), "not the coach's file");
+      const mine2 = await cb.mediaUp(linkId, jpg, "jpg", "image/jpeg");
+      await assert.rejects(cb.send(linkId, "", null, { k: "video", path: mine2, mime: "video/mp4" }), "a client sends no video");
+      // only the sender removes a file, and an account with files cannot be deleted until they are gone
+      await b.client.storage.from("chat-video").remove([video]);
+      assert.ok((await ca.mediaUrls([video], "chat-video"))[video], "still there after the client tried to remove it");
+      assert.ok((await b.client.rpc("delete_my_account")).error, "files must go first");
+      await cb.mediaRemoveAll();
+      await ca.mediaRemoveAll();
+      assert.deepEqual((await admin.storage.from("chat-media").list(b.id)).data, []);
+      assert.deepEqual((await admin.storage.from("chat-video").list(a.id)).data, []);
+    },
+  );
+  await check(
     "a third person sees no link, status, assignment or message, and cannot post into the conversation",
     async () => {
       const c = await person("coach-c");
@@ -1266,7 +1314,7 @@ try {
     },
   );
   await check(
-    "a consultation form and a check-in are kept apart; weekly summaries reach the coach and go when sharing changes",
+    "a consultation form and a check-in are kept apart; weekly summaries reach the coach, stay when more is shared and go when less is",
     async () => {
       await cb.checkinSend(
         "1970-01-01",
@@ -1300,12 +1348,21 @@ try {
       assert.deepEqual(await coachingApi(c.client, c.id).weeks(linkId), []);
       assert.deepEqual(await coachingApi(c.client, c.id).inbox(), []);
       await admin.auth.admin.deleteUser(c.id);
+      // sharing more keeps the coach's weeks: the client's app only ever writes this week and last again
       await cb.setShare(linkId, { food: true, training: true });
+      assert.equal(
+        (await ca.weeks(linkId)).length,
+        2,
+        "sharing one more area leaves the summaries as they were",
+      );
+      // sharing less takes them away: they hold figures no longer shared
+      await cb.setShare(linkId, { training: true });
       assert.deepEqual(
         await ca.weeks(linkId),
         [],
-        "changing what is shared removes the summaries",
+        "sharing less removes the summaries",
       );
+      await cb.setShare(linkId, { food: true, training: true });
       await cb.weekPut("2026-11-23", { kcal: 2060 });
     },
   );

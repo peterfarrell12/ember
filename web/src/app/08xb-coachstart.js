@@ -440,7 +440,9 @@ A.csDraft = async () => {
     } catch (e) {
       idle();
       if (e && (e.code === 'ai_declined' || e.code === 'ai_off'))
-        return toast('No problem. Start from Ember’s starters, or switch Ember AI on under You.');
+        return toast(
+          'No problem. Start from Ember’s starters, or switch Ember AI on under Settings, Ember AI and automations.',
+        );
       return toast(aiError(e));
     }
   }
@@ -1046,11 +1048,16 @@ const csSetupState = () => {
     tour: tourProgress('coach', CO.tour),
   };
 };
+/* Get set up has something left on it, whether or not the coach hid it: Arrange, Settings and the command bar
+   offer it back only then */
+function csSetupLeft() {
+  if (!(coachingOn() || (guided() && CO.about)) || DEMO || !P.coachSetup) return false;
+  return setupItems(csSetupState()).some(x => !x.done);
+}
 function csSetupCard() {
-  if (!(coachingOn() || (guided() && CO.about)) || DEMO || !P.coachSetup || CO.setupHide) return '';
+  if (CO.setupHide || !csSetupLeft()) return '';
   const items = setupItems(csSetupState()),
     done = items.filter(x => x.done).length;
-  if (done === items.length) return '';
   // a thing done since the desk was last drawn lights up once
   const seen = new Set(CO.setupSeen || []),
     fresh = items.filter(x => x.done && !seen.has(x.k)).map(x => x.k);
@@ -1068,7 +1075,7 @@ function csSetupCard() {
         `<circle cx="24" cy="24" r="${r}" class="${x.done ? 'on' : ''} ${fresh.includes(x.k) ? 'just' : ''}" stroke-dasharray="${seg.toFixed(2)} ${(c - seg).toFixed(2)}" stroke-dashoffset="${(-(c / items.length) * i).toFixed(2)}"/>`,
     )
     .join('')}</svg>`;
-  return `<section class="card stack cs-setup" id="csSetup"><div class="between"><div class="row" style="gap:12px">${ring}<div><h2>Get set up</h2><p class="tiny muted">${done} of ${items.length} done</p></div></div><button class="link" data-act="csHide">Hide</button></div>
+  return `<section class="card stack cs-setup" id="csSetup" data-tour="setup.card"><div class="between"><div class="row" style="gap:12px">${ring}<div><h2>Get set up</h2><p class="tiny muted">${done} of ${items.length} done</p></div></div><button class="link" data-act="csHide">Hide</button></div>
     <div class="cs-items">${items
       .map(
         x =>
@@ -1081,8 +1088,29 @@ A.csHide = () => {
   CO.setupHide = 1;
   saveCO();
   render();
-  toast('Hidden. Settings has everything on it.');
+  const sheet = $('#dhArr');
+  if (sheet) {
+    sheet.innerHTML = dhArrangeHtml();
+    return;
+  }
+  toast('Hidden. Bring it back from Arrange on Coach Command, or Settings, New clients.', '', {
+    label: 'Undo',
+    act: 'csShow',
+  });
 };
+/* Get set up back on the dashboard, from Arrange, Settings, the command bar or Undo */
+A.csShow = () => {
+  if (!csSetupLeft()) return toast('Everything on Get set up is done.');
+  delete CO.setupHide;
+  saveCO();
+  const sheet = $('#dhArr');
+  if (sheet) sheet.innerHTML = dhArrangeHtml();
+  const home = coHomeTab();
+  if (!sheet && S.tab !== home) A.tab({ tab: home });
+  else render();
+  if (!sheet) toast('Get set up is back on Coach Command.', 'good');
+};
+A.csFlip = () => (CO.setupHide ? A.csShow() : A.csHide());
 A.csLook = () => {
   const s = clientList().find(c => c.kind === 'sample');
   if (!s) return toast('There are no Sample clients. Show them again from Clients.');

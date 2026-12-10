@@ -101,6 +101,9 @@ test('moving leaves the repeat; copying makes a new item; a week copies forward'
 test('ticking itself off from what was logged', () => {
   assert.ok(calAuto({ k: 'workout' }, { sess: ['Push'] }));
   assert.ok(!calAuto({ k: 'workout' }, { sess: [] }));
+  const own = { k: 'workout', t: 'Hotel room circuit', its: [{ ex: 'pushup', sets: 3, reps: '10' }] };
+  assert.ok(!calAuto(own, { sess: ['Full body A'] }), 'another session does not tick a workout written out');
+  assert.ok(calAuto(own, { sess: ['Full body A', 'Hotel room circuit'] }));
   assert.ok(calAuto({ k: 'cardio', ty: 'run' }, { acts: [{ n: 'Morning Run' }] }));
   assert.ok(!calAuto({ k: 'cardio', ty: 'run' }, { acts: [{ n: 'Padel' }] }));
   assert.ok(calAuto({ k: 'cardio', ty: 'other' }, { acts: [{ n: 'Padel' }] }));

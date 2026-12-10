@@ -86,6 +86,11 @@ const SRC = {
   WB: ['Web', 'e', "From the maker's or a shop's website, found by a web search. Check it against the pack"],
   DR: ['Standard', 'l', 'Worked out from standard values for milk and sugar'],
   Q: ['Quick add', '', 'Entered by hand'],
+  HF: [
+    'Other app',
+    '',
+    "Logged in another app and read from Apple Health or Health Connect, with the figures that app saved. Not checked against Ember's food data",
+  ],
   IM: [
     'Imported',
     '',
@@ -209,7 +214,8 @@ function customFood(c) {
 }
 function recipeTotals(r) {
   const t = { g: 0, k: 0, p: 0, c: 0, f: 0, fi: 0, su: 0, sf: 0, na: 0 };
-  for (const it of r.items) for (const k in t) t[k] += it[k] || 0;
+  // an optional ingredient (rice to serve) is weighed for one serving and is not part of the serving's figure
+  for (const it of r.items) if (!it.opt) for (const k in t) t[k] += it[k] || 0;
   return t;
 }
 function recipeFood(r) {
@@ -1321,7 +1327,9 @@ const AI_MSG = {
     'You have used today’s free AI allowance (40 photo, voice and chat requests). It starts again at midnight. Searching, scanning and logging by hand are never limited.',
   session_expired: 'Sign in again, then retry.',
   ai_declined: 'That needs Ember AI, so nothing was sent. Search, scanning and typing all still work.',
-  ai_off: 'Ember AI is switched off. Turn it on under You, Your data.',
+  get ai_off() {
+    return 'Ember AI is switched off. Turn it on under ' + setAt('data') + '.';
+  },
   refused: 'Ember AI could not work with that. Try rewording it.',
   image_rejected: 'That image could not be read. Try another photo.',
   file_rejected: 'That file could not be read. Try a PDF of the programme, or paste it as text.',

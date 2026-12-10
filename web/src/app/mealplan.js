@@ -255,3 +255,51 @@ export function planCurrent(menus, k) {
   const old = ok.filter(m => !planDated(m.body));
   return old.length ? old[old.length - 1] : null;
 }
+
+/**
+ * A person's plans with weeks in the order they run (menus for the weeks ahead, Cillian's feedback, December 2026).
+ * A coach lines plans up one after another: each runs from its own start until its last week, or until the
+ * next one starts, whichever comes first. One that a later plan replaces before it begins is left out. This
+ * agrees with planCurrent, which takes the latest start among the plans that are on.
+ * @template {{ id: string, body: any, start?: string | null }} M
+ * @param {M[]} menus in the order they were made
+ * @param {string} k today
+ * @returns {(M & { from: string, to: string, state: 'past' | 'now' | 'next' })[]} to: the last day, or '' when it has no end
+ */
+export function planQueue(menus, k) {
+  const dated = menus
+    .filter(m => planDated(m.body) && m.start && DATE.test(m.start))
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => String(a.m.start).localeCompare(String(b.m.start)) || a.i - b.i)
+    .map(x => x.m);
+  const out = [];
+  dated.forEach((m, j) => {
+    const start = /** @type {string} */ (m.start),
+      // a plan starting the same day as a later-made one is replaced by it
+      next = dated.slice(j + 1).find(x => /** @type {string} */ (x.start) >= start),
+      own = planEnd(m.body, start),
+      cut = next ? addDays(/** @type {string} */ (next.start), -1) : '',
+      to = own && cut ? (own < cut ? own : cut) : own || cut;
+    if (to && to < start) return;
+    out.push({ ...m, from: start, to, state: k < start ? 'next' : to && k > to ? 'past' : 'now' });
+  });
+  return /** @type {any} */ (out);
+}
+
+/**
+ * The first day of the plan a coach lines up next for a person: the day after the last one lined up ends, or for
+ * one that goes round, the Monday after the run it is on. With nothing lined up, next Monday.
+ * @param {{ body: any, start?: string | null }[]} menus
+ * @param {string} k today
+ */
+export function planNextStart(menus, k) {
+  const q = planQueue(/** @type {any} */ (menus), k).filter(m => m.state !== 'past'),
+    monday = addDays(weekStart(k), 7),
+    last = q[q.length - 1];
+  if (!last) return monday;
+  if (last.to) return last.to >= k ? addDays(last.to, 1) : monday;
+  const w0 = weekStart(last.from),
+    run = last.body.wk * 7,
+    n = Math.max(1, Math.ceil((diff(w0, k) + 1) / run));
+  return addDays(w0, n * run);
+}

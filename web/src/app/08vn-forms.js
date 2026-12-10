@@ -54,7 +54,7 @@ function fmPage() {
   // (only into the form it was typed for: a copy or another form put in its place starts as it is)
   if (FEH === 'page' && $('#feTitle') && FEDOM === FE) feKeep();
   if (FMV.id && !(FMV.id === 'new' ? FE && !FE.id : FORMS.some(f => f.id === FMV.id))) FMV.id = '';
-  return `<div class="pg-fm" id="fmPage">${FMV.id ? fmOne() : fmList()}</div>`;
+  return `<div class="pg-fm" id="fmPage" data-tour="forms.page">${FMV.id ? fmOne() : fmList()}</div>`;
 }
 
 /* ---------- the list ---------- */
@@ -86,7 +86,7 @@ function fmList() {
             .join('')
         : `<section class="card stack"><h2>Ask your own questions</h2><p class="small muted">Build your consultation form and your weekly check-in once, then set them for each client. Their figures for the week come with every check-in, so your questions are only about what the numbers cannot say.</p></section>`
     }
-    <section class="card stack" id="fmStart"><h2>Start a new form</h2><p class="small muted">From one of Ember's starters, made yours as soon as you change it, or from nothing.</p><div class="opts">${Object.entries(
+    <section class="card stack" id="fmStart" data-tour="forms.start"><h2>Start a new form</h2><p class="small muted">From one of Ember's starters, made yours as soon as you change it, or from nothing.</p><div class="opts">${Object.entries(
       FORM_KINDS,
     )
       .map(([k, l]) => `<button data-act="cfNew" data-kind="${k}">${l}</button>`)
@@ -111,7 +111,7 @@ function fmOne() {
   return `${fmHead(
     esc(FE.title || (saved ? 'Form' : 'New form')),
     `${FORM_KINDS[FE.kind] || 'Form'} · ${fmPlural(FE.qs.length, 'question')}${f && f.arch ? ' · archived' : ''}`,
-    `${saved ? `<button class="btn sm ghost" data-act="fmCopy">Duplicate</button><button class="btn sm ghost" data-act="fmArchive">${f.arch ? 'Bring back' : 'Archive'}</button><button class="btn sm ghost" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}${t === 'q' ? `<button class="btn sm ember" data-act="cfSave" id="fmSave">Save</button>` : ''}`,
+    `${saved ? `<button class="btn sm ghost" data-act="fmCopy">Duplicate</button><button class="btn sm ghost" data-act="fmArchive">${f.arch ? 'Bring back' : 'Archive'}</button><button class="btn sm ghost" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}${t === 'q' ? (asFor('form') ? `${asStatusHtml('form')}<button class="btn sm ember" data-act="cfSave" id="fmSave">Done</button>` : `<button class="btn sm ember" data-act="cfSave" id="fmSave">Save</button>`) : ''}`,
     'fmBack',
   )}
     <div class="seg" id="fmTabs" role="tablist">${tab('q', 'Questions')}${tab('who', on ? 'Who gets it, ' + on : 'Who gets it')}${tab('ans', got ? 'Answers, ' + got : 'Answers')}</div>
@@ -166,6 +166,7 @@ A.fmTab = ({ t }) => {
   render();
 };
 A.fmBack = () => {
+  if (asFor('form')) return A.fmDone();
   if (fmDirty())
     return openSheet(
       `${sh('Leave without saving?')}<div class="sheet-b"><p class="small">The changes you made to this form are not saved. Clients are not sent anything until you save it.</p></div><div class="sheet-f"><button class="btn ghost" data-act="fmLeave">Leave it</button><button class="btn" data-act="fmSaveLeave">Save</button></div>`,
@@ -183,8 +184,29 @@ A.fmSaveLeave = () => {
   closeSheet();
   A.cfSave();
 };
+/* Done, with an account: the form was saved as the coach worked. Clients who have it keep the questions they
+   were sent, and are offered the new ones, as Save always offered */
+A.fmDone = async () => {
+  const f0 = FE,
+    r = await asDone(),
+    f = f0 && f0.id ? (FORMS || []).find(x => x.id === f0.id) : null;
+  if (FEH === 'sheet') {
+    closeSheet();
+    if ($('#ccBody')) renderClient();
+    if ($('#ckPick') && CKF && f) $('#ckPick').innerHTML = ckPickOpts(CKF.fk, f.kind === CKF.fk ? f.id : '');
+  } else {
+    FMV.id = '';
+    FE = null;
+    FEH = 'sheet';
+    render();
+  }
+  if (!r.changed || !f) return;
+  asUndoToast('Form saved.');
+  fmAskUpdate(f, f);
+};
 A.fmCopy = () => {
   if ($('#feTitle')) feKeep();
+  asSaveNow(); // the form being copied keeps what was changed in the last moment
   const f = FORMS.find(x => x.id === FE.id);
   if (!f) return;
   FE = { ...clone(f), id: '', title: (f.title + ' (copy)').slice(0, 60) };
@@ -192,6 +214,14 @@ A.fmCopy = () => {
   delete FE.at;
   FMV.id = 'new';
   FMV.t = 'q';
+  if (asOn()) {
+    // with an account a copy is made at once, and saves as the coach changes it
+    feWrite(FE);
+    FMV.id = FE.id;
+    render(); // draw the copy first: starting reads the builder on the screen into the form
+    asStart('form');
+    return toast('A copy, saved. Change it as you like.');
+  }
   render();
   toast('A copy, not saved yet. Change it, then save.');
 };

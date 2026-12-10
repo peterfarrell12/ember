@@ -16,6 +16,8 @@
            'num' a number the person is asked for once a day (u its unit) and 'rate' a rating from 1 to 5:
            a question, done once it is answered (daily check-in, December 2026)
      off   on hold since this date; gaps the holds there have been, as [from, to] pairs
+     ev    asked only every so many weeks (2 to 8), counted in weeks from the week of from: progress photos
+           every other week, say (a weekly habit, k 'wk', may tick itself too)
    The days a habit was done are kept as a list of dates for each habit, on the person's own device and
    account. A coach is sent, for the habits the coach set and no others, counts worked out from them and
    which days of the week each was done (perHabit, weekMarks; owner's decision, 3 December 2026), and the
@@ -97,7 +99,8 @@ export function cleanHabit(h) {
   if (h.auto) out.auto = String(h.auto);
   if (h.v) out.v = Number(h.v) || 0;
   if (h.lib) out.lib = String(h.lib).slice(0, 24);
-  if (KINDS.includes(h.k) && !out.auto) {
+  // a habit that ticks itself may still be counted by the week (weigh in three times a week, photos once a week)
+  if (KINDS.includes(h.k) && (!out.auto || h.k === 'wk')) {
     if (h.k === 'amt') {
       const amt = Math.round((+h.amt || 0) * 10) / 10;
       if (amt > 0 && amt <= 100000) {
@@ -124,6 +127,8 @@ export function cleanHabit(h) {
     } else out.k = h.k === 'rate' ? 'rate' : 'avoid';
   }
   if (TODS.some(t => t[0] === h.tod)) out.tod = h.tod;
+  const ev = Math.round(+h.ev || 0);
+  if (ev >= 2 && ev <= 8 && from) out.ev = ev;
   if (KEY.test(h.off || '')) out.off = h.off;
   const gaps = (Array.isArray(h.gaps) ? h.gaps : [])
     .filter(g => Array.isArray(g) && KEY.test(g[0] || '') && KEY.test(g[1] || '') && g[0] <= g[1])
@@ -138,6 +143,7 @@ export function isDue(h, key) {
   if (h.from && key < h.from) return false;
   if (h.to && key > h.to) return false;
   if (onHold(h, key)) return false;
+  if (h.ev > 1 && h.from && Math.round((utc(mondayOf(key)) - utc(mondayOf(h.from))) / 6048e5) % h.ev) return false;
   const ds = h.days || [];
   return !ds.length || ds.includes(weekdayOf(key));
 }
@@ -158,7 +164,10 @@ export function holdSet(h, on, today) {
 
 /** How a habit's days read: "3 times a week", "Every day", "Weekdays", "Mon, Wed, Fri". */
 export const whenLabel = h =>
-  isWk(h) ? h.x + (h.x === 1 ? ' time a week' : ' times a week') + onDays(h.days) : daysLabel(h.days);
+  h.ev > 1 && isWk(h) && h.x === 1
+    ? 'Once every ' + h.ev + ' weeks' + onDays(h.days)
+    : (isWk(h) ? h.x + (h.x === 1 ? ' time a week' : ' times a week') + onDays(h.days) : daysLabel(h.days)) +
+      (h.ev > 1 ? ', every ' + h.ev + ' weeks' : '');
 /** ", on weekdays", ", on Mon, Wed or Fri"; nothing when any day will do */
 function onDays(days) {
   const ds = days || [],

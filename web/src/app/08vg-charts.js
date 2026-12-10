@@ -10,6 +10,8 @@ const CH_TONE = {
   ember: 'var(--ember)',
   muted: 'var(--line)',
 };
+/* a line: vals are numbers (null where there is none). opts: tone, guide (with guideLabel), band, spans, dots, h,
+   labels, min, max, and alt: a second run of the same length drawn dashed behind it (an expected line) */
 /* bars: items are { v, tone, tip }. opts: max, guide (a line across, with guideLabel), h, labels (a few along the foot) */
 function chBars(items, opts = {}) {
   const W = 600,
@@ -48,15 +50,21 @@ function chLine(vals, opts = {}) {
   const W = 600,
     H = opts.h || 130,
     pad = 10,
-    got = vals.filter(v => v != null);
+    got = vals.filter(v => v != null),
+    alt = (opts.alt || []).filter(v => v != null);
   if (got.length < 2) return `<p class="small muted">Not enough yet to draw.</p>`;
-  const lo = opts.min != null ? opts.min : Math.min(...got, opts.guide != null ? opts.guide : Infinity),
-    hi = opts.max != null ? opts.max : Math.max(...got, opts.guide != null ? opts.guide : -Infinity),
+  const lo = opts.min != null ? opts.min : Math.min(...got, ...alt, opts.guide != null ? opts.guide : Infinity),
+    hi = opts.max != null ? opts.max : Math.max(...got, ...alt, opts.guide != null ? opts.guide : -Infinity),
     span = hi - lo || 1,
     x = i => pad + (i / (vals.length - 1)) * (W - pad * 2),
     y = v => pad + (1 - (v - lo) / span) * (H - pad * 2),
     pts = vals.map((v, i) => (v == null ? null : [x(i), y(v)])).filter(Boolean),
     path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' '),
+    altPath = (opts.alt || [])
+      .map((v, i) => (v == null ? null : [x(i), y(v)]))
+      .filter(Boolean)
+      .map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1))
+      .join(' '),
     tone = CH_TONE[opts.tone] || 'var(--primary)',
     last = pts[pts.length - 1];
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.say || '')}" preserveAspectRatio="none">
@@ -71,6 +79,7 @@ function chLine(vals, opts = {}) {
       .join('')}
     ${opts.band ? `<rect x="0" width="${W}" y="${y(opts.band[1]).toFixed(1)}" height="${Math.max(0, y(opts.band[0]) - y(opts.band[1])).toFixed(1)}" class="ch-band"/>` : ''}
     ${opts.guide != null ? `<line x1="0" x2="${W}" y1="${y(opts.guide).toFixed(1)}" y2="${y(opts.guide).toFixed(1)}" class="ch-g"/>` : ''}
+    ${altPath ? `<path d="${altPath}" class="ch-alt" fill="none"/>` : ''}
     <path d="${path}" fill="none" stroke="${tone}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     ${opts.dots ? pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${tone}"/>`).join('') : `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" fill="${tone}"/>`}
     </svg>${opts.guide != null && opts.guideLabel ? `<span class="ch-gl" style="bottom:${(((H - y(opts.guide)) / H) * 100).toFixed(1)}%">${esc(opts.guideLabel)}</span>` : ''}${

@@ -234,7 +234,8 @@ export function calAuto(it, f) {
   if (!it || !f) return false;
   switch (it.k) {
     case 'workout':
-      return (f.sess || []).length > 0;
+      // a workout the coach wrote out is done by that workout, not by another session trained the same day
+      return (it.its || []).length ? (f.sess || []).includes(it.t) : (f.sess || []).length > 0;
     case 'cardio': {
       const re = (CARDIO[it.ty] || CARDIO.other).re;
       // a strength session trained in Ember is not cardio, whatever its name

@@ -25,10 +25,18 @@ const CG = {
 const coachingOn = () => FEATURES.coach && Store.durable && authConfigured();
 const cgApi = async () => coachingApi(await supabaseClient(), Store.uid);
 const hasCoach = () => coachingOn() && !!CG.coach;
+/* A coach as their own client (owner's approval, 9 December 2026, decision 2 of "Fixes from Cillian's 9 Dec call:
+   the plan"): the one link on which the coach and the client are the same account. Their own diary, the Me side,
+   is then that client, so they see what a client sees. It is marked You wherever a coach's clients are listed and
+   never counts toward their plan (the database's rule: supabase/migrations/20261227150500_coach_own_client.sql). */
+const cgOwn = l => !!l && !!l.client_id && l.client_id === l.coach_id;
+const ownClient = () => coachingOn() && cgOwn(CG.coach);
 const CG_WHY = {
   not_found: 'That code is not right, or it has already been used. Ask your coach for a new one.',
   own_invite: 'That is your own invitation. Send it to your client.',
-  already_coached: 'You already have a coach on Ember. End that first, under You, Your coach.',
+  get already_coached() {
+    return 'You already have a coach on Ember. Ask them to end your coaching first: only a coach can end it.';
+  },
   too_many_clients: 'You have reached the most clients one coach can have for now.',
   plan_limit: 'Your plan is full. Invitations not yet accepted count too: cancel one, or move to a bigger plan.',
   coach_full: 'Your coach cannot take on another client just now. Ask them to check their Ember plan.',
@@ -54,11 +62,13 @@ async function cgLoad(force) {
       CG.cks,
       CG.page,
       CG.inbox2,
+      CG.team,
       P.co,
       CG.wk,
       PAY.reqs,
       PAY.acct,
       PAY.srv,
+      P.coEnded,
     ]);
   const before = mark();
   try {
@@ -67,7 +77,19 @@ async function cgLoad(force) {
     CG.clients = clients;
     CG.coach = coach;
     // no coach any more: what the last one set (forms, phases, habits and the rest) goes with them
-    if (!coach && (P.co || P.ckForm || P.coachBrand || P.exBy)) {
+    // the profile remembers that there is a coach, so that the coaching ending is noticed even when nothing was set
+    if (coach && coach.status !== 'invited' && P.coHad !== coach.id) {
+      P.coHad = coach.id;
+      delete P.coEnded;
+      saveProfile();
+    }
+    if (!coach && (P.coHad || P.co || P.ckForm || P.coachBrand || P.exBy)) {
+      // the coach ended it (or their account went): said once on Today. Not when the person ended it themselves
+      const last = await api.lastEnded().catch(() => null);
+      // nor when the coach was themselves, trying the client's side: they ended it and know
+      if ((!last || last.ended_by !== 'client') && !(last && last.coach_id === Store.uid))
+        P.coEnded = { n: (last && last.coach_name) || '', d: today() };
+      delete P.coHad;
       for (const k of [
         'co',
         'coAsk',
@@ -92,6 +114,10 @@ async function cgLoad(force) {
     CG.at = Date.now();
     await payLoad(force); // what is being paid between coach and client
     const linked = clients.filter(l => l.client_id);
+    if (P.mode === 'coach') {
+      fmrMark(linked); // a client's record remembers its link, for Former clients (08vq-ending.js)
+      CG.former = await api.former().catch(() => CG.former || []);
+    }
     if (P.mode === 'coach') cgKitSync(api); // what a new client gets the moment they accept, kept on the server
     if (linked.length && P.mode === 'coach') {
       const sent = await api.statuses();
@@ -135,9 +161,13 @@ async function cgLoad(force) {
         api.tz(tz).catch(() => {});
       }
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
+      // the team their coach works in, if any, and whether they agreed to its owner seeing what they share
+      CG.team = await api.teamForMe().catch(() => CG.team || null);
       cgPublish();
       cgWeeksSend();
     }
+    if (!coach || coach.status === 'invited') CG.team = null;
+    if (P.mode === 'coach') await tmLoad(force); // the team this coach owns or is in (08vw-team.js)
     await cgMsgs();
     // an invitation a coach addressed to this person's email shows up without a code being passed along
     if (!coach && !LS.get('ember:coachcode')) {
@@ -195,26 +225,30 @@ async function cgKitBuild() {
   if (pg) parts.brand = { name: pg.name, colour: pg.brand, slug: pg.open ? pg.slug : '', photo: pg.photo || '' };
   const kit = { parts };
   if (st.pkg) {
-    if (!LIB.items) await libLoad();
-    if (pkgList().some(x => x.id === st.pkg)) {
-      const chain = pkgChain(st.pkg, '2000-01-01', pkgBodyById),
-        iids = new Set();
-      for (const x of chain) {
-        const b = pkgClean(pkgBodyById(x.id));
-        for (const s of b.steps) if (s.iid) iids.add(s.iid);
-        if (b.welcome) iids.add(b.welcome);
-      }
-      kit.pkg = {
-        when: st.pkgWhen === 'mon' ? 'mon' : 'now',
-        chain: chain.map(x => ({
-          id: x.id,
-          off: Math.round((Date.parse(x.start) - Date.parse('2000-01-01')) / 864e5),
-        })),
-        iids: [...iids].slice(0, 200),
-      };
-    }
+    const pk = await cgPkgKit(st.pkg, st.pkgWhen);
+    if (pk) kit.pkg = pk;
   }
   return kit;
+}
+/* a package as the server starts it for a new client: the package, any that follow it, and the lessons they name */
+async function cgPkgKit(id, when) {
+  if (!LIB.items) await libLoad();
+  if (!pkgList().some(x => x.id === id)) return null;
+  const chain = pkgChain(id, '2000-01-01', pkgBodyById),
+    iids = new Set();
+  for (const x of chain) {
+    const b = pkgClean(pkgBodyById(x.id));
+    for (const s of b.steps) if (s.iid) iids.add(s.iid);
+    if (b.welcome) iids.add(b.welcome);
+  }
+  return {
+    when: when === 'mon' ? 'mon' : 'now',
+    chain: chain.map(x => ({
+      id: x.id,
+      off: Math.round((Date.parse(x.start) - Date.parse('2000-01-01')) / 864e5),
+    })),
+    iids: [...iids].slice(0, 200),
+  };
 }
 async function cgKitSync(api) {
   if (!coachingOn() || DEMO || !P.coachSetup) return;
@@ -228,12 +262,16 @@ async function cgKitSync(api) {
 }
 async function cgWelcome(api, linked) {
   const st = CO.starter || {},
-    kit = CO.vault || CO.recipes || CO.menu;
-  if (!(st.msg || st.ck || st.consult || st.pkg || kit)) return;
+    kit = CO.vault || CO.recipes || CO.menu,
+    own = CO.invStart || {};
+  if (!(st.msg || st.ck || st.consult || st.pkg || kit || Object.keys(own).length)) return;
   CO.welcomed = CO.welcomed || {};
   let any = false;
   for (const l of linked) {
     if (l.status !== 'active' || CO.welcomed[l.id]) continue;
+    // what the coach chose for this one person when adding them (08lb-addclient.js), over what everyone gets
+    const mine = own[l.id] || {},
+      wdOf = () => (Number.isInteger(mine.wd) ? mine.wd : ckNewDay(CO.ckSend));
     try {
       const rec = () => recOf('u:' + l.client_id), // looked up each time: records can be re-read between sends
         pick = cgNewForm;
@@ -245,8 +283,10 @@ async function cgWelcome(api, linked) {
         }
         if (st.ck) {
           const { fid, ...form } = await pick('checkin');
-          rec().ck = { ...form, fid, wd: ckNewDay(CO.ckSend), every: 1, ...ckSendOf(CO.ckSend) };
+          rec().ck = { ...form, fid, wd: wdOf(), every: 1, ...ckSendOf(CO.ckSend) };
         }
+        cgStartKept(rec(), mine);
+        delete own[l.id];
         CO.welcomed[l.id] = 1;
         any = true;
         continue;
@@ -261,17 +301,38 @@ async function cgWelcome(api, linked) {
       if (st.ck) {
         const { fid, ...form } = await pick('checkin');
         const send = ckSendOf(CO.ckSend), // it sends itself, as the coach last chose
-          wd = ckNewDay(CO.ckSend);
+          wd = wdOf();
         await api.assign(l.id, 'checkin', { form, wd, every: 1, ...send });
         rec().ck = { ...form, fid, wd, every: 1, ...send };
       }
       await cgShareKit(api, l.id);
-      await pkgWelcome(api, l.id); // a package that starts for each new client
+      const prog = mine.pid && (TEMPLATES.find(t => t.id === mine.pid) || S.progs[mine.pid]);
+      if (prog) await api.assign(l.id, 'prog', { p: progForClient(prog) });
+      if (mine.upd) await api.assign(l.id, 'upd', { what: mine.upd, why: mine.why || '', d: today() });
+      if (mine.pkg === 'none') {
+        // no package for this one
+      } else if (mine.pkg) {
+        if (!LIB.items) await libLoad();
+        if (pkgList().some(x => x.id === mine.pkg))
+          await pkgStartChain(
+            api,
+            mine.pkg,
+            [l.id],
+            mine.pkgWhen === 'mon' ? addDays(today(), (8 - pdate(today()).getDay()) % 7 || 7) : today(),
+          );
+      } else await pkgWelcome(api, l.id); // a package that starts for each new client
+      cgStartKept(rec(), mine);
+      delete own[l.id];
       CO.welcomed[l.id] = 1;
       any = true;
     } catch (e) {}
   }
   if (any) saveCO();
+}
+/* the coach's own record of what a new client was given when added: the programme, and the request for photos */
+function cgStartKept(rec, mine) {
+  if (mine.pid) rec.progId = mine.pid;
+  if (mine.upd) rec.upd = { what: mine.upd, d: today() };
 }
 /* the last fortnight of the diary, read once, so the copy sent to a coach can show recent days */
 async function cgRecentDays() {
@@ -328,6 +389,8 @@ async function cgPublish() {
       P.pkgRefl || {},
       pkgMine().map(r => r.id),
     ); // only the reflections the client chose to send
+    const ech = ecCoachCopy(); // Ember challenges, only those the client switched "let my coach see" on for
+    if (ech.length) copy.ech = ech;
     const same = JSON.stringify({ ...copy, v: 0 });
     if (same === CG.sent) return;
     await (await cgApi()).publish(copy);
@@ -355,9 +418,17 @@ async function cgAssign(uid, part, val) {
 function cgOffers(a, seen) {
   let changed = false;
   P.offer = P.offer || {};
-  for (const k of ['prog', 't']) {
+  for (const k of ['prog', 't', 'rehab']) {
     if (!a[k] || a[k].v <= (seen[k] || 0)) continue;
     if (k === 'prog' && !a.prog.p) continue;
+    if (k === 'rehab' && !a.rehab.plan) continue;
+    // a quick change from the coach (calories, protein) applies straight away and is said on Today, unless the
+    // person chose to be asked first (08wn-feedback.js)
+    if (k === 't' && planQuick(a.t)) {
+      seen.t = a.t.v;
+      changed = true;
+      continue;
+    }
     P.offer[k] = a[k];
     seen[k] = a[k].v;
     changed = true;
@@ -433,7 +504,8 @@ function cgOfferCard() {
     out = [];
   const card = (k, title, detail, yes, no) =>
     `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p><div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
-  const p = P.offer.prog && P.offer.prog.p;
+  // a programme the coach set to start on a later day reaches the person on that day (08vr-schedule.js)
+  const p = P.offer.prog && !(P.offer.prog.on > today()) && P.offer.prog.p;
   if (p)
     out.push(
       card(
@@ -441,6 +513,18 @@ function cgOfferCard() {
         'A programme for you: ' + esc(p.n),
         `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week${p.weeks ? ' for ' + p.weeks + ' weeks' : ''}. Using it replaces the programme you are on now; your past sessions stay.`,
         'Use this programme',
+        'Not now',
+      ),
+    );
+  // a rehab plan is offered like a programme: it replaces the plan they are on only if they say so
+  const rh = P.offer.rehab && P.offer.rehab.plan;
+  if (rh)
+    out.push(
+      card(
+        'rehab',
+        'A rehab plan for you: ' + esc(rh.n),
+        `${rh.phases.length} phase${rh.phases.length === 1 ? '' : 's'}.${TR.rehab ? ' Using it replaces the rehab plan you are on now; what you logged stays.' : ''} ${REHAB_COACH}`,
+        'Use this plan',
         'Not now',
       ),
     );
@@ -499,6 +583,29 @@ function cgEvAnswer(id, yes) {
 }
 A.cgEvYes = ({ id }) => cgEvAnswer(id, true);
 A.cgEvNo = ({ id }) => cgEvAnswer(id, false);
+/* the coach's targets taken into the person's own: on accepting an offer, or straight away for a quick change */
+function tgTake(o) {
+  P.t.k = o.k;
+  if (o.p) P.t.p = o.p;
+  if (o.f) P.t.f = o.f;
+  // carbohydrate is what is left after protein and fat, unless the coach set it
+  P.t.c = o.c || Math.max(50, Math.round((o.k - P.t.p * 4 - P.t.f * 9) / 4 / 5) * 5);
+  if (o.w) P.t.w = o.w;
+  if (o.fi) P.t.fi = o.fi;
+  else delete P.t.fi;
+  if (o.kT) P.t.kT = o.kT;
+  else delete P.t.kT;
+  // exercise calories are added back only when the coach says so in the targets they send
+  P.exAdd = !!o.ex;
+  P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
+  if (o.ex) P.exBy = 'coach';
+  else delete P.exBy;
+  // limits the coach set, or back to the reference figures
+  for (const key of ['su', 'sf', 'sa', 'caf']) {
+    if (o[key]) P.t[key] = o[key];
+    else delete P.t[key];
+  }
+}
 function cgAnswer(k, yes) {
   const o = P.offer && P.offer[k];
   if (!o) return;
@@ -506,28 +613,13 @@ function cgAnswer(k, yes) {
     saveProg({ ...o.p, id: 'coach', src: 'coach' });
     P.prog = { id: 'coach', at: 0, n: 0, started: today() };
   }
-  if (yes && k === 't') {
-    P.t.k = o.k;
-    if (o.p) P.t.p = o.p;
-    if (o.f) P.t.f = o.f;
-    // carbohydrate is what is left after protein and fat, unless the coach set it
-    P.t.c = o.c || Math.max(50, Math.round((o.k - P.t.p * 4 - P.t.f * 9) / 4 / 5) * 5);
-    if (o.w) P.t.w = o.w;
-    if (o.fi) P.t.fi = o.fi;
-    else delete P.t.fi;
-    if (o.kT) P.t.kT = o.kT;
-    else delete P.t.kT;
-    // exercise calories are added back only when the coach says so in the targets they send
-    P.exAdd = !!o.ex;
-    P.tBy = 'coach'; // these are the coach's figures now (ownTargetsNote)
-    if (o.ex) P.exBy = 'coach';
-    else delete P.exBy;
-    // limits the coach set, or back to the reference figures
-    for (const key of ['su', 'sf', 'sa', 'caf']) {
-      if (o[key]) P.t[key] = o[key];
-      else delete P.t[key];
-    }
+  if (yes && k === 'rehab') {
+    TR.rplans.coach = { ...o.plan, id: 'coach', custom: true };
+    TR.rehab = { id: 'coach', phase: 0, started: today() };
+    addTask('rehab');
+    saveTR();
   }
+  if (yes && k === 't') tgTake(o);
   if (yes && k === 'days') {
     const pl = plan();
     pl.days = o.days.slice();
@@ -539,13 +631,17 @@ function cgAnswer(k, yes) {
   lastPub = 0;
   cgPublish(); // the coach sees the answer
   render();
+  // a programme from the coach starts: which days it is trained on is asked, unless the coach suggested them
+  if (yes && k === 'prog' && guided() && !(P.offer && P.offer.days) && fitDaysAsk(S.progs.coach)) return;
   toast(
     yes
       ? k === 'prog'
         ? 'Programme set. It is on the Train tab.'
-        : k === 'days'
-          ? 'Training days set. They are in your calendar.'
-          : 'Targets updated.'
+        : k === 'rehab'
+          ? 'Rehab plan set. It is on the Train tab.'
+          : k === 'days'
+            ? 'Training days set. They are in your calendar.'
+            : 'Targets updated.'
       : 'Left as it was. Your coach will see that.',
   );
 }
@@ -590,7 +686,7 @@ const cgToggles = share =>
     a =>
       `<button class="chk" data-act="cgShare" data-area="${a}" aria-pressed="${share[a] ? 'true' : 'false'}"><span class="tb"></span><span><b>${SHARE_LABEL[a][0]}</b><small class="muted" style="display:block;font-weight:400">${SHARE_LABEL[a][1]}</small></span></button>`,
   ).join('');
-const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this, pause it or end it at any time, and they stop seeing it at once.</p>`;
+const CG_PROMISE = `<p class="tiny muted">Your coach sees a copy your app sends, holding only what is switched on here. They never see anything else, they cannot change your diary, and progress photos are not included: you choose those one photo at a time, if you want to. You can change this or stop sharing at any time, and they stop seeing it at once. A change your coach makes to your calorie, protein or steps target applies straight away and you are told on Today; you can ask to be asked first.</p>`;
 let CJ = null;
 A.cgJoin = async ({ code, first } = {}) => {
   if (!coachingOn()) return toast('Sign in to join a coach.');
@@ -609,8 +705,10 @@ async function cjLook() {
   try {
     const info = await (await cgApi()).inviteInfo(CJ.code);
     if (!CJ) return;
-    CJ.from = info.own ? '' : info.coach_name;
-    CJ.err = info.own ? cgWhy({ code: 'own_invite' }) : '';
+    // their own invitation: a coach may accept it, to see what a client sees (cgOwn)
+    CJ.from = info.coach_name;
+    CJ.own = !!info.own;
+    CJ.err = '';
   } catch (e) {
     if (!CJ) return;
     CJ.from = '';
@@ -622,7 +720,7 @@ function cjDraw() {
   const b = $('#cjBody');
   if (!b || !CJ) return;
   const name = $('#cjName') ? $('#cjName').value : P.coachName || '';
-  b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
+  b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
     <label class="f">Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
     <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
     <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}</div></div>${CG_PROMISE}`;
@@ -671,11 +769,61 @@ A.cgJoinGo = async () => {
     lastPub = 0;
     cgPublish();
     render();
-    toast('You are linked with ' + (CG.coach ? CG.coach.coach_name : 'your coach') + '.', 'good');
+    toast(
+      ownClient() ? OWN_DONE : 'You are linked with ' + (CG.coach ? CG.coach.coach_name : 'your coach') + '.',
+      'good',
+    );
   } catch (e) {
     go.disabled = false;
     CJ.err = cgWhy(e);
     cjDraw();
+  }
+};
+/* ---------- a coach as their own client ---------- */
+const OWN_JOIN =
+  'This is your own invitation. Accept it to become your own client and see what your clients see. It will not count toward your plan.';
+const OWN_DONE = 'You are now your own client. Switch to Me to see what a client sees.';
+/* the line at the foot of Add a client (08lb-addclient.js): offered until they have a coach, themselves or another */
+const cgSelfLine = () =>
+  !coachingOn()
+    ? ''
+    : ownClient()
+      ? `<p class="tiny muted ci-else" id="ciSelf">You are your own client, marked You in your lists. Switch to Me to see what a client sees.</p>`
+      : hasCoach()
+        ? ''
+        : `<p class="tiny muted ci-else" id="ciSelf">Want to see what your clients see? <button class="link" data-act="cgSelf">Add yourself as a client</button>. It never counts toward your plan.</p>`;
+A.cgSelf = () => {
+  if (!coachingOn()) return toast('Sign in to add yourself as a client.');
+  if (ownClient()) return toast('You are already your own client. Switch to Me to see it.');
+  if (hasCoach()) return toast(cgWhy({ code: 'already_coached' }));
+  closeAll();
+  openSheet(
+    `${sh('Be your own client')}<div class="sheet-b stack" id="csfBody">
+      <p>See Ember as your clients do. Your own diary, the Me side, becomes a client of yours: you get what every new client gets, and anything you set for yourself arrives in your own app as it would in theirs.</p>
+      <p class="small">You are marked <span class="pill gold">You</span> in your lists and you never count toward your plan.</p>
+      <label class="f">Your name, as your clients see it<input class="inp" id="csfName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label>
+      <p class="tiny muted">Food, training, weight and recovery are shared to begin with, so you see a full client. Change that under Me, Your coach. End it whenever you like from Set up on your own page.</p>
+    </div><div class="sheet-f"><button class="btn" data-act="cgSelfGo" id="csfGo">Add myself</button></div>`,
+    true,
+  );
+};
+A.cgSelfGo = async (_, el) => {
+  const name = ($('#csfName').value || '').trim();
+  if (!name) return toast('Add your name.');
+  if (el) el.disabled = true;
+  try {
+    await (await cgApi()).selfAdd(name, name, Object.fromEntries(SHARE_AREAS.map(a => [a, true])));
+    if (!P.coachName) P.coachName = name;
+    saveProfile();
+    closeAll();
+    await cgLoad(true);
+    lastPub = 0;
+    cgPublish();
+    render();
+    toast(OWN_DONE, 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    toast(cgWhy(e));
   }
 };
 /* the row on the You page */
@@ -686,7 +834,7 @@ const cgYouRow = row =>
         'users',
         'Your coach: ' + esc(CG.coach.coach_name),
         CG.coach.status === 'paused'
-          ? 'Paused. They see nothing'
+          ? 'Not sharing. They see nothing'
           : cgAreas(CG.coach.share).length
             ? 'Sees your ' + cgList(cgAreas(CG.coach.share)).toLowerCase()
             : 'Sees nothing yet. Choose what to share',
@@ -698,12 +846,17 @@ A.myCoach = () => {
   CJ = null;
   const paused = l.status === 'paused';
   openSheet(
-    `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Paused</span>' : '<span class="pill good">Linked</span>'}</div>
-      ${paused ? `<p class="small">Sharing is paused. Your coach sees nothing until you resume.</p><button class="btn" data-act="cgResume">Resume sharing</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}</div>`}
+    `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
+      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}${tmShareRow()}</div>`}
       ${CG_PROMISE}</div>
+    ${paused || !guided() ? '' : tgAskRow()}
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
-    ${paused ? '' : `<button class="btn ghost" data-act="cgPause">Pause sharing</button>`}
-    <button class="link" data-act="cgEnd" style="color:var(--bad);align-self:center">Stop working with this coach</button></div>`,
+    ${paused ? '' : `<button class="btn ghost" data-act="cgStop">Stop sharing with this coach</button>`}
+    ${
+      cgOwn(l)
+        ? `<p class="tiny muted" id="cgEndNote" style="text-align:center">This coach is you, trying Ember as your own client. To end it, switch to the Coach view, open yourself in Clients and choose Set up, then End coaching.</p>`
+        : `<p class="tiny muted" id="cgEndNote" style="text-align:center">Only ${esc(l.coach_name)} can end the coaching itself. To end it, <button class="link" data-act="cgAskEnd">message them</button>.</p>`
+    }</div>`,
     true,
   );
 };
@@ -712,7 +865,6 @@ const cgSet = (what, done) => async () => {
   if (!l) return;
   try {
     await (await cgApi())[what](l.id);
-    if (what === 'end') payLinkEnded(l.id); // the payments for that coaching stop with it
     closeAll();
     CG.sent = '';
     await cgLoad(true);
@@ -724,13 +876,39 @@ const cgSet = (what, done) => async () => {
     toast(cgWhy(e));
   }
 };
-A.cgPause = cgSet('pause', 'Paused. Your coach sees nothing until you resume.');
+A.cgPause = cgSet('pause', 'Stopped. Your coach sees nothing until you share again.');
 A.cgResume = cgSet('resume', 'Sharing again.');
-A.cgEnd = () =>
+/* A client does not end the coaching: their coach does (owner's decision, 8 December 2026: what is paid for is
+   arranged with the coach, outside Ember). What a client can always do is stop sharing, at once and with nobody's
+   leave, and delete their account. This sheet says which is which before anything stops. */
+A.cgStop = () => {
+  const l = CG.coach;
+  if (!l) return;
+  const who = esc(l.coach_name),
+    paying = payMine().some(r => r.link_id === l.id && stillPaying(r));
   openSheet(
-    `${sh('Stop working with this coach?')}<div class="sheet-b"><p>${esc(CG.coach ? CG.coach.coach_name : 'Your coach')} will stop seeing anything of yours at once, and can no longer set your programme or targets. What they have already set stays in your app.${payMine().some(r => CG.coach && r.link_id === CG.coach.id && stillPaying(r)) ? ' Any payments you make them through Ember stop too: no more are taken.' : ''}</p></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="cgEndGo">Stop</button></div>`,
+    `${sh('Stop sharing with this coach?')}<div class="sheet-b" id="cgStopBody"><p>${who} will see nothing of yours from now on, until you choose to share again. They are told that you stopped sharing.</p><p>What they set for you (your programme, habits, forms and meal plan) stays in your app, and you can still message each other.</p><p>This does not end the coaching. Only ${who} can end it, so if that is what you want, tell them.${paying ? ' It does not stop a payment either: you can stop paying them through Ember from your Coach space.' : ''}</p><p class="small muted">You can delete your Ember account at any time, under Settings, Account.</p><button class="btn ghost" data-act="cgAskEnd">${ic('chat')} Message ${who}</button></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="cgPause">Stop sharing</button></div>`,
   );
-A.cgEndGo = cgSet('end', 'You are no longer linked with that coach.');
+};
+/* to end the coaching, a client writes to their coach: the conversation opens with a line to start from, unsent */
+A.cgAskEnd = () => {
+  closeAll();
+  A.chat({});
+  setTimeout(() => {
+    const t = /** @type {HTMLTextAreaElement | null} */ ($('#chT'));
+    if (t && !t.value) {
+      t.value = 'I would like to end my coaching with you.';
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      t.focus();
+    }
+  }, 250);
+};
+/* the coach ended the coaching: said once on Today (nextUp in 03b-home.js) */
+A.coEndedOk = () => {
+  delete P.coEnded;
+  saveProfile();
+  render();
+};
 /* the copy itself, in words, so a client can check it */
 A.cgSees = async () => {
   const l = CG.coach;
@@ -787,6 +965,8 @@ A.cgSees = async () => {
       ),
     );
   for (const [label, value] of cySeesRows(copy.cy)) rows.push(line(label, value));
+  for (const x of ecCoachCopy())
+    rows.push(line('Ember challenge', esc(x.n) + ', ' + fmt(x.km) + ' km and ' + x.st + ' stamps'));
   if (l.status === 'active') {
     const hs = ((P.co && P.co.habits && P.co.habits.list) || []).length;
     rows.push(
@@ -804,7 +984,7 @@ A.cgSees = async () => {
   }
   const off = SHARE_AREAS.filter(a => !on[a]).map(a => SHARE_LABEL[a][0]);
   openSheet(
-    `${sh('What your coach sees')}<div class="sheet-b">${l.status === 'paused' ? `<div class="banner">${ic('lock')}<span>Sharing is paused, so your coach sees nothing at the moment.</span></div>` : ''}<div class="card" style="padding:6px 14px">${rows.join('')}</div>
+    `${sh('What your coach sees')}<div class="sheet-b">${l.status === 'paused' ? `<div class="banner">${ic('lock')}<span>You have stopped sharing, so your coach sees nothing at the moment.</span></div>` : ''}<div class="card" style="padding:6px 14px">${rows.join('')}</div>
     <p class="small muted">${off.length ? 'Not shared: ' + cgList(off).toLowerCase() + '. ' : ''}Your messages to your coach and the forms you fill in for them are always sent. A progress photo is sent only if you choose to share that photo. Notes, meal plans and anything not listed here are never sent.</p>
     <div class="grp">Automatic messages</div><div id="cgAutoBox">${cgAutoBox(l)}</div></div>`,
     true,
@@ -850,56 +1030,7 @@ I.cgQuiet = () =>
 /* ---------- the coach: invitations ---------- */
 // the website's address even inside the phone app, where location.origin is the app's own
 const cgInviteLink = code => siteBase() + '#coach=' + code;
-A.cgInvite = () => {
-  if (!coachingOn()) return toast('Sign in to invite a client.');
-  if (!canAddClient(PAY.plan)) return A.payPlanFull();
-  openSheet(
-    `${sh('Invite a client')}<div class="sheet-b"><p class="small">They get a link or a code, sign in to Ember (it is free), and choose what you can see. You see nothing until they accept.</p>
-    ${
-      P.coachName
-        ? `<p class="small muted" id="ciFrom">From <b>${esc(P.coachName)}</b>. <button class="link" data-act="cgInviteName">Change</button></p><label class="f hide" id="ciMeF">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName)}" autocomplete="name"></label>`
-        : `<label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="" autocomplete="name"></label>`
-    }
-    <label class="f">Their name<input class="inp" id="ciName" maxlength="40" placeholder="So you know whose invitation it is" autocomplete="off"></label>
-    <label class="f">Their email, if you have it<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none"></label>
-    <p class="tiny muted">With an email, the invitation is waiting for them when they sign in to Ember with that address, with no code to type.</p><div id="ciOut"></div></div>
-    <div class="sheet-f"><button class="btn" data-act="cgInviteGo" id="ciGo">Make the invitation</button></div>`,
-    true,
-  );
-};
-A.cgInviteGo = async () => {
-  const me = ($('#ciMe').value || '').trim(),
-    name = ($('#ciName').value || '').trim(),
-    mail = ($('#ciMail').value || '').trim().toLowerCase();
-  if (!me) return toast('Add your name first.');
-  if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return toast('That email does not look right.');
-  const go = $('#ciGo');
-  go.disabled = true;
-  try {
-    const inv = await (await cgApi()).invite(me, name, mail || null);
-    if (!P.coachName) {
-      P.coachName = me;
-      saveProfile();
-    }
-    await cgLoad(true);
-    render(); // the invitation shows on the Clients screen behind this sheet
-    const msg = inviteMessage(name, me, cgInviteLink(inv.code));
-    // with an email, Ember sends the invitation itself once the owner has set up an email sender
-    const mailed = mail ? inviteEmailWords(await emailInvite(inviteAccess, inv.id), mail) : '';
-    $('#ciOut').innerHTML =
-      `<div class="card stack" style="margin-top:10px">${mailed ? `<p class="small" id="ciMailed">${esc(mailed)}</p>` : ''}<div class="tiny muted">${name ? esc(name) + "'s code" : 'Their code'}</div><div class="sq-code">${esc(inv.code)}</div>
-      <p class="small ci-msg" id="ciMsg">${esc(msg)}</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap">${navigator.share ? `<button class="btn ember" data-act="cgInviteShare" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('send')} Send the message</button>` : `<button class="btn ember" data-act="cgInviteCopyMsg" data-code="${esc(inv.code)}" data-name="${esc(name)}">${ic('copy')} Copy the message</button>`}<button class="btn ghost" data-act="cgInviteCopy" data-code="${esc(inv.code)}">${ic('link')} Copy the link</button><button class="btn ghost" data-act="cgInviteQr" data-code="${esc(inv.code)}">Show a QR code</button></div>
-      <div id="ciQr"></div><p class="tiny muted">Send it however you like: WhatsApp, a text or an email. It works once.</p></div>`;
-    go.textContent = 'Make another';
-    go.disabled = false;
-    $('#ciName').value = '';
-    $('#ciMail').value = '';
-  } catch (e) {
-    go.disabled = false;
-    toast(cgWhy(e));
-  }
-};
+/* making an invitation: the one-screen sheet in 08lb-addclient.js (A.cgInvite) */
 A.cgInviteCopy = ({ code }) => copyText(cgInviteLink(code), 'Link copied. Send it to your client.');
 A.cgInviteName = () => {
   $('#ciMeF').classList.remove('hide');
@@ -948,14 +1079,14 @@ function cgInvitesCard() {
 function cgClientNote(c) {
   if (c.kind !== 'live' || !c.link) return '';
   if (c.paused)
-    return `<div class="banner">${ic('lock')}<span>${esc(c.name.split(' ')[0])} has paused sharing. You will see their figures again when they resume.</span></div>`;
+    return `<div class="banner" id="cgPausedNote">${ic('lock')}<span>${esc(c.name.split(' ')[0])} has stopped sharing with you. You will see their figures again if they share again. They are still your client, and count toward your plan, until you end the coaching. <button class="link" data-act="coEndAsk">End coaching</button></span></div>`;
   const on = cgAreas(c.share).concat(cyOf(c) ? ['Cycle'] : []),
     off = SHARE_AREAS.filter(a => !(c.share && c.share[a])).map(a => SHARE_LABEL[a][0]);
   const said = Object.entries(c.resp || {})
-    .filter(([k]) => k === 'prog' || k === 't')
+    .filter(([k]) => k === 'prog' || k === 't' || k === 'rehab')
     .map(
       ([k, r]) =>
-        `${k === 'prog' ? 'The programme you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
+        `${k === 'prog' ? 'The programme you sent' : k === 'rehab' ? 'The rehab plan you sent' : 'The targets you sent'}: ${r.yes ? 'accepted' : 'declined'} ${niceDate(r.d).toLowerCase()}.`,
     )
     .join(' ');
   return `<div class="card stack" style="gap:8px"><p class="small">${on.length ? 'Shares ' + cgList(on).toLowerCase() + '.' : 'Shares nothing yet.'}${off.length && on.length ? ' Not shared: ' + cgList(off).toLowerCase() + '.' : ''}${said ? ' ' + said : ''}${(r => (r ? ` They ${r.yes ? 'agreed to share more' : 'chose not to share more'} ${niceDate(r.d).toLowerCase()}.` : ''))((c.resp || {}).ask)}</p><div class="row" style="gap:8px;flex-wrap:wrap">${c.view ? `<button class="btn sm ghost" data-act="coViewAs">${ic('search')} See their app</button>` : ''}${off.length || !cyOf(c) ? `<button class="btn sm ghost" data-act="coAskShare">${ic('lock')} Ask to see more</button>` : ''}</div></div>`;
@@ -963,9 +1094,13 @@ function cgClientNote(c) {
 
 /* ---------- see their app: the client's own screens, from the copy they share, read-only ---------- */
 A.coViewAs = () => {
-  const c = getClient(CC),
-    v = c && c.view;
-  if (!v) return toast('They have not shared anything to show yet.');
+  const c = getClient(CC);
+  if (!c || !c.view) return toast('They have not shared anything to show yet.');
+  cgLens(c);
+};
+/* `more` is kept with what is put back afterwards: a team's owner comes back to the Team page (08vw-team.js) */
+function cgLens(c, more = {}) {
+  const v = c.view;
   closeAll();
   DEMO = {
     P,
@@ -978,6 +1113,7 @@ A.coViewAs = () => {
     foods: S.foods,
     as: c.name,
     back: c.id,
+    ...more,
   };
   LENS = true;
   P = fixProfile({ ...clone(v.profile), mode: 'me', onboarded: true });
@@ -992,13 +1128,18 @@ A.coViewAs = () => {
   S.tab = 'today';
   render();
   $('#main').scrollTop = 0;
-};
+}
 /* called by previewOff when the preview was a client's app */
 function cgLeaveLens(o) {
   LENS = false;
   S.progs = o.progs;
   S.recipes = o.recipes;
   S.foods = o.foods;
+  if (o.team) {
+    // a team's owner was looking at a coach's client: back to that client on the Team page
+    S.tab = 'team';
+    return render();
+  }
   S.tab = 'clients';
   render();
   A.coClient({ id: o.back });
@@ -1023,7 +1164,7 @@ A.cgPage = () => {
   PG_PHOTO = undefined;
   openSheet(
     `${sh('Your page')}<div class="sheet-b"><p class="small">A short page people reach from a link, in your bio for example. They sign in to Ember, read it and apply; you choose who to take on.</p>
-    <div class="pg-ph"><span id="pgPhAt">${pgPhotoHtml(p.photo, p.name)}</span><span class="stack" style="gap:6px;align-items:flex-start"><b class="small">Your photo</b><span class="row" style="gap:14px"><button class="link" data-act="pgPhotoPick">${p.photo ? 'Change' : 'Add a photo'}</button><button class="link ${p.photo ? '' : 'hide'}" id="pgPhX" data-act="pgPhotoX">Remove</button></span><small class="muted">Shown on your page, and to your clients on their chat button and at the top of your conversation.</small></span></div>
+    <div class="pg-ph"><span id="pgPhAt">${pgPhotoHtml(p.photo, p.name)}</span><span class="stack" style="gap:6px;align-items:flex-start"><b class="small">Your photo</b><span class="row" style="gap:14px"><button class="link" data-act="pgPhotoPick">${p.photo ? 'Change' : 'Add a photo'}</button><button class="link ${p.photo ? '' : 'hide'}" id="pgPhX" data-act="pgPhotoX">Remove</button></span><small class="muted">Shown on your page, and to your clients in Hub and at the top of your conversation.</small></span></div>
     <input type="file" id="pgPhFile" accept="image/jpeg,image/png,image/webp" class="hide">
     <label class="f">Your name<input class="inp" id="pgName" maxlength="40" value="${esc(p.name)}"></label>
     <label class="f">Address<input class="inp" id="pgSlug" maxlength="30" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" placeholder="your-name"><small class="muted">Small letters, numbers and hyphens. Your link ends with #c= and this.</small></label>
@@ -1171,11 +1312,14 @@ A.cgAppYes = cgAppAnswer(true);
 A.cgAppNo = cgAppAnswer(false);
 /* a link to a coach's page: …#c=their-address. Kept through sign-in and setup, then shown once the app is open. */
 function cgNotePage() {
-  const m = /^#c=([a-z0-9][a-z0-9-]{2,29})(?:&by=([^&]{1,60}))?$/i.exec(location.hash);
+  const m = pageHash(location.hash);
   if (!m) return;
-  LS.set('ember:coachpage', m[1].toLowerCase());
-  if (m[2]) LS.set('ember:coachby', decodeURIComponent(m[2]).replace(/[<>]/g, '').slice(0, 40));
+  LS.set('ember:coachpage', m.slug);
+  if (m.by) LS.set('ember:coachby', m.by);
   else LS.del('ember:coachby');
+  // the QR code on the coach's Business page marks its link, so an application says it came from there
+  if (m.from) LS.set('ember:coachfrom', m.from);
+  else LS.del('ember:coachfrom');
   history.replaceState(null, '', location.pathname + location.search + '#today');
 }
 cgNotePage();
@@ -1214,7 +1358,7 @@ A.cgApply = async ({ slug }) => {
   b.innerHTML = `${face}${page.about ? `<div class="card stack" style="gap:4px"><h2>About</h2><p class="small" style="white-space:pre-wrap">${esc(page.about)}</p></div>` : ''}${page.offers ? `<div class="card stack" style="gap:4px"><h2>What they offer</h2><p class="small" style="white-space:pre-wrap">${esc(page.offers)}</p></div>` : ''}${page.how ? `<div class="card stack" style="gap:4px"><h2>How it works</h2><p class="small" style="white-space:pre-wrap">${esc(page.how)}</p></div>` : ''}${page.book ? `<a class="btn ghost" href="${esc(page.book)}" target="_blank" rel="noopener noreferrer" id="apBook">${ic('clock')} Book a first call</a><p class="tiny muted">Opens ${esc(page.book.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}
     <p class="tiny muted">This page is written by the coach. Ember has not checked their qualifications.</p>
     ${page.own ? `<div class="banner">${ic('flag')}<span>This is your own page, as others see it.</span></div>` : said ? `<div class="banner">${ic('check')}<span>${said}</span></div>` : ''}
-    ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with">${(by => (by ? 'Recommended by ' + esc(by) + '. ' : ''))(LS.get('ember:coachby'))}</textarea></label><p class="tiny muted">They see your name and this note, nothing else. If they accept, you choose what to share.</p>`}`;
+    ${page.own || page.applied === 'accepted' || page.applied === 'declined' ? '' : !page.open ? `<div class="banner">${ic('lock')}<span>${esc(page.name)} is not taking applications at the moment.</span></div>` : hasCoach() ? `<div class="banner">${ic('users')}<span>You already have a coach on Ember. End that first, under You, Your coach.</span></div>` : `<label class="f">Your name<input class="inp" id="apName" maxlength="40" value="${esc(P.coachName || '')}" autocomplete="name"></label><label class="f">A note for ${esc(page.name)}<textarea class="inp" id="apNote" rows="3" maxlength="800" placeholder="What you want help with">${(by => (by ? 'Recommended by ' + esc(by) + '. ' : ''))(LS.get('ember:coachby'))}</textarea></label><label class="f">How did you hear about ${esc(page.name)}? <span class="muted">Optional</span><select class="inp" id="apSrc"><option value="">Choose one</option>${HEARD.map(h => `<option value="${h[0]}">${h[1]}</option>`).join('')}</select></label><p class="tiny muted">They see your name, this note and your answer above, nothing else. If they accept, you choose what to share.</p>`}`;
   $('#apFoot').innerHTML = $('#apName')
     ? `<button class="btn ember" data-act="cgApplyGo" data-slug="${esc(page.slug)}" id="apGo">${page.applied === 'new' ? 'Send again' : 'Apply'}</button>`
     : `<button class="btn ghost" data-act="close">Close</button>`;
@@ -1225,7 +1369,9 @@ A.cgApplyGo = async ({ slug }) => {
   const go = $('#apGo');
   go.disabled = true;
   try {
-    await (await cgApi()).apply(slug, name, ($('#apNote').value || '').trim());
+    const src = srcOk($('#apSrc') ? $('#apSrc').value : '') || srcOk(LS.get('ember:coachfrom') || '');
+    await (await cgApi()).apply(slug, name, ($('#apNote').value || '').trim(), src);
+    LS.del('ember:coachfrom');
     if (!P.coachName) {
       P.coachName = name;
       saveProfile();

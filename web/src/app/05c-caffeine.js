@@ -125,6 +125,9 @@ function dropEntries(d, ids) {
   const gone = d.e.filter(e => ids.includes(e.id));
   if (!gone.length) return 0;
   const cfs = gone.map(e => e.cf).filter(Boolean);
+  // a row another app saved (05l-devices.js) is not brought back by the next sync
+  const hf = gone.filter(e => e.src === 'HF' && e.hid).map(e => e.hid);
+  if (hf.length) d.hfx = [...new Set((d.hfx || []).concat(hf))].slice(-60);
   d.e = d.e.filter(e => !ids.includes(e.id));
   d.cf = cafOf(d).filter(c => !(c.eid && ids.includes(c.eid)) && !cfs.includes(c.id));
   return gone.length;
@@ -392,7 +395,7 @@ function renderCaf() {
         <polygon points="${X(t0)},${Y(0)} ${line} ${X(t1)},${Y(0)}" fill="var(--gold-soft)"/><polyline points="${line}" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-linejoin="round"/>
         <line x1="${X(bed)}" x2="${X(bed)}" y1="8" y2="${H - pb}" stroke="var(--ink)" stroke-dasharray="2 3"/><text x="${X(bed) - 4}" y="16" text-anchor="end" style="fill:var(--ink)">Bed ${P.bed}</text>${isT && Date.now() > t0 && Date.now() < t1 ? `<circle cx="${X(Date.now())}" cy="${Y(cafLevel(doses, Date.now()))}" r="4.5" fill="var(--gold)" stroke="var(--surface)" stroke-width="2"/>` : ''}
         ${ticks.map(t => `<text x="${X(t)}" y="${H - 4}" text-anchor="middle">${hm(t)}</text>`).join('')}</svg>
-      <p class="small ${atBed > 50 ? '' : 'muted'}">${atBed > 50 ? 'Around ' + atBed + ' mg still active at bedtime. Under 50 mg is a sensible aim for sleep.' : 'About ' + atBed + ' mg left at bedtime, which is low enough not to bother most people.'}</p></section>
+      <p class="small ${atBed > 50 ? '' : 'muted'}">${atBed > 50 ? 'Around ' + atBed + ' mg still active at bedtime. Under 50 mg is a sensible aim for sleep.' : atBed > 0 ? 'About ' + atBed + ' mg left at bedtime, which is low enough not to bother most people.' : 'No caffeine logged, so none left at bedtime.'}</p></section>
     <section class="card"><h2>${isT ? "Today's" : 'This day’s'} drinks</h2>${
       list
         .map(c => {

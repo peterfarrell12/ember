@@ -63,7 +63,7 @@ const SI_FORM = {
 };
 const SI_WHY = {
   invalid_credentials:
-    'That email and password do not match. If you have only ever signed in with an emailed link, choose "Email me a link instead", then set a password under You, Your data.',
+    'That email and password do not match. If you have only ever signed in with an emailed link, choose "Email me a link instead", then set a password under Settings, Account.',
   email_not_confirmed: 'Confirm your email first: open the link we sent when you created the account.',
   user_already_exists: 'There is already an account with that email. Sign in, or reset your password.',
   email_exists: 'There is already an account with that email. Sign in, or reset your password.',
@@ -224,7 +224,12 @@ function signInGate() {
 /* Arrived by a coach's invite link: the screen says who it is from, with the photo from their page, before
    there is an account (coach_invite_peek gives the name and photo the coach chose to show, and nothing else).
    A code that is not waiting any more says nothing here; accepting it later explains. */
-const siFromWho = () => (SI.coach && SI.from && SI.from.name ? SI.from.name.split(/\s+/)[0] : 'your coach');
+const siFromWho = () =>
+  SI.coach && SI.from && SI.from.name
+    ? SI.from.name.length <= 18
+      ? SI.from.name
+      : SI.from.name.split(/\s+/)[0]
+    : 'your coach';
 const siFromHead = () =>
   SI.from && SI.from.name ? `Join ${SI.from.name} on Ember Train.` : 'Join your coach on Ember Train.';
 function siFromHtml() {
@@ -516,7 +521,10 @@ A.signOut = async () => {
   // the copy of the diary kept for opening offline does not stay on a device after its owner signs out
   LS.keys('ember:kept:' + Store.uid + ':').forEach(k => LS.del(k));
   svDrop(); // nor does what Strava supplied
+  LS.keys('ember:fmDraft:').forEach(k => LS.del(k)); // nor a form kept part-way
+  LS.del('ember:ckrDraft'); // nor a coach's reply to a check-in kept part-way (08vw-review.js)
   try {
+    await pushDropHere(); // this device stops taking the person's notifications
     await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();

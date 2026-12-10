@@ -28,6 +28,7 @@ const LB_SHELVES = [
   { s: 'recipe', g: 'Nutrition', l: 'Recipes' },
   { s: 'menu', g: 'Nutrition', l: 'Meal plans' },
   { s: 'book', g: 'Nutrition', l: 'Recipe books' },
+  { s: 'stacks', g: 'Nutrition', l: 'Supplement stacks', out: true },
   { s: 'pkgs', g: 'Learning', l: 'Packages' },
   { s: 'vault', g: 'Learning', l: 'Guides and files' },
   { s: 'habits', g: 'Also yours', l: 'Habits', out: true },
@@ -71,9 +72,11 @@ function lbShelfCount(s) {
                 ? n(lbIsDoc)
                 : s === 'habits'
                   ? hlList().length
-                  : s === 'forms'
-                    ? (FORMS || []).filter(f => !f.arch).length
-                    : '';
+                  : s === 'stacks'
+                    ? (CO.stacks || []).length
+                    : s === 'forms'
+                      ? (FORMS || []).filter(f => !f.arch).length
+                      : '';
 }
 A.lbShelf = ({ s }) => {
   closeAll();
@@ -94,6 +97,7 @@ A.lbShelf = ({ s }) => {
     return A.tab({ tab: 'hbs' });
   }
   if (s === 'forms') return A.cfForms();
+  if (s === 'stacks') return A.skLib();
   if (['progs', 'wos', 'ex', 'rehab'].includes(s)) {
     LB.k = s;
     return A.tab({ tab: 'ltrain' });
@@ -117,7 +121,7 @@ function lbRail(cur) {
       head = x.g !== g ? `<div class="lbx-g">${(g = x.g)}</div>` : '';
     return `${head}<button class="lbx-s" data-act="lbShelf" data-s="${x.s}" ${cur === x.s ? 'aria-current="page"' : ''}><span>${x.l}</span><span class="lbx-n tn">${x.out ? (n || '') + ic('chev-r') : n}</span></button>`;
   };
-  return `<nav class="lbx-rail" aria-label="Library shelves" id="lbRail"><button class="lbx-s" data-act="lbShelf" data-s="" ${cur ? '' : 'aria-current="page"'}><span>Everything</span><span class="lbx-n tn">${lbMine().length || ''}</span></button>${lbShelves().map(row).join('')}</nav>`;
+  return `<nav class="lbx-rail" aria-label="Library shelves" id="lbRail" data-tour="lib.shelves"><button class="lbx-s" data-act="lbShelf" data-s="" ${cur ? '' : 'aria-current="page"'}><span>Everything</span><span class="lbx-n tn">${lbMine().length || ''}</span></button>${lbShelves().map(row).join('')}</nav>`;
 }
 /* a list has the shelves beside it; a page of one thing, or a builder, has the whole width */
 function lbWant() {
@@ -150,7 +154,15 @@ function lbRowProg(p) {
     kind: 'Programme',
     shelf: 'progs',
     n: r.n,
-    s: [lbPl(r.days, 'day') + ' a week', r.weeks ? r.weeks + ' weeks' : 'Ongoing', r.sets + ' sets'].join(' · '),
+    s: [
+      lbPl(r.days, 'day') + ' a week',
+      guided() && hasBlocks(p)
+        ? lbPl(progBlocks(p).length, 'block') + (progWeeks(p) ? ', ' + progWeeks(p) + ' weeks' : '')
+        : r.weeks
+          ? r.weeks + ' weeks'
+          : 'Ongoing',
+      r.sets + ' sets',
+    ].join(' · '),
     who: { n: r.on },
     ed: r.ed,
     tags: r.tags,
@@ -192,8 +204,8 @@ const lbRowRehab = r => ({
   n: r.n,
   s: lbPl(r.phases.length, 'phase') + (r.intro ? ' · ' + r.intro : ''),
   who: { n: lbOnRehab(r).length },
-  ed: 0,
-  find: r.intro || '',
+  ed: r.ed || 0,
+  find: (r.intro || '') + ' ' + r.phases.map(ph => (ph.items || []).map(it => exn(it)).join(' ')).join(' '),
   ember: !r.custom,
 });
 const LBX_KIND = {
@@ -264,8 +276,9 @@ function lbMine() {
     .filter(p => p && p.days)
     .map(lbRowProg)
     .concat(lbWos().map(lbRowWo))
-    .concat(Object.values(TR.rplans || {}).map(lbRowRehab))
+    .concat(lbRehabMine().map(lbRowRehab))
     .concat(lbItemsIn().map(lbRowItem))
+    .concat((CO.stacks || []).map(lbRowStack))
     .concat(guided() ? hlList().map(lbRowHabit) : [])
     .concat(coachingOn() ? (FORMS || []).filter(f => !f.arch).map(lbRowForm) : [])
     .concat(Object.entries(TR.cx || {}).map(lbRowEx));
@@ -354,6 +367,7 @@ A.lbGo = ({ id }) => {
   if ('ptwr'.includes(k)) return A.lbOpen({ id });
   if (k === 'x') return A.cxEdit({ id: v });
   if (k === 'h') return A.hlOpen({ l: v });
+  if (k === 'k') return A.skEdit({ sid: v });
   if (k === 'f') {
     closeAll();
     FMV.id = v;
@@ -381,6 +395,7 @@ A.lbAssign = ({ id }) => {
   if (k === 'p' || k === 't') return A.lbGive({ what: 'prog', id: v });
   if (k === 'r') return A.lbGive({ what: 'rehab', id: v });
   if (k === 'h') return A.hlAssign({ l: v });
+  if (k === 'k') return A.skAssign({ sid: v });
   if (k === 'f') {
     closeAll();
     FMV.id = v;
@@ -432,8 +447,8 @@ function lbEverything() {
   const q = LBX.q.trim(),
     desk = coDesk(),
     mine = lbMine(),
-    find = `<input class="inp lb-q" id="lbQ" type="search" placeholder="Search your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
-    make = `<button class="btn sm ember" data-act="lbNew" id="lbNewB">${ic('plus')} New</button>`,
+    find = `<input class="inp lb-q" id="lbQ" data-tour="lib.find" type="search" placeholder="Search your library" value="${esc(LBX.q)}" data-on="lbQ" autocomplete="off" aria-label="Search everything in your library">`,
+    make = `<button class="btn sm ember" data-act="lbNew" id="lbNewB" data-tour="lib.new">${ic('plus')} New</button>`,
     // with an account the page opens with the box to describe something to Ember AI, which holds the way to New
     ask = ptOn() && !q ? ptAskHtml() : '',
     head =
@@ -451,7 +466,7 @@ function lbEverything() {
       groups[groups.length - 1].list.push(x);
     }
     const recent = mine.filter(r => r.ed).slice(0, 3);
-    return `${head}${recent.length ? `<div class="grp">Recent</div>${lbRowsHtml(recent, { recent: true, id: 'lbRecent' })}` : ''}<div id="lbShelves">${groups
+    return `${head}${recent.length ? `<div class="grp">Recent</div>${lbRowsHtml(recent, { recent: true, id: 'lbRecent' })}` : ''}<div id="lbShelves" data-tour="lib.shelves">${groups
       .map(
         gr =>
           `<div class="grp">${gr.g}</div><section class="card lbx-list">${gr.list
@@ -501,7 +516,8 @@ function lbReach() {
   const t = (act, icon, l, sm, data = '') =>
       `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${l}<small>${sm}</small></span></button>`,
     tiles = [
-      grSample() ? t('tab', 'users', 'Groups', 'A feed and a journey together', 'data-tab="groups"') : '',
+      grSample() ? t('tab', 'users', 'Group chats', 'Conversations with several clients', 'data-tab="groups"') : '',
+      grSample() ? t('tab', 'flag', 'Journeys', 'A route travelled by keeping habits', 'data-tab="journeys"') : '',
       t('coRules', 'bolt', 'Automations', 'What happens by itself'),
     ].filter(Boolean);
   return `<div class="grp">Reach your clients</div><div class="lb-reach">${tiles.join('')}</div>`;
@@ -521,10 +537,11 @@ A.lbNew = ({ s } = {}) => {
   openSheet(
     `${sh('New')}<div class="sheet-b" id="lbNewS"><div class="grp" style="margin-top:0">Training</div><div class="list">${progs}
     ${row('lbNewWo', 'A workout', "One session to put on a client's day or into a programme")}
-    ${row('cxNew', 'An exercise of your own', 'With a cue and your demonstration')}</div>
+    ${row('cxNew', 'An exercise of your own', 'With a cue and your demonstration')}
+    ${row('lbNewRehab', 'A rehab plan', "By hand, from a physio's sheet, or from one of Ember's")}</div>
     ${
       libOn()
-        ? `<div class="grp">Nutrition</div><div class="list">${row('ktNew', 'A recipe', 'Typed, from the food list, from a link or from a PDF', 'data-kind="recipe"')}${row('ktNew', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${row('ktNew', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}</div>
+        ? `<div class="grp">Nutrition</div><div class="list">${row('ktNew', 'A recipe', 'Typed, from the food list, from a link or from a PDF', 'data-kind="recipe"')}${row('ktNew', 'A meal plan', 'One to four weeks, day by day', 'data-kind="menu" data-days="7"')}${row('ktNew', 'A recipe book', 'A named set of your recipes', 'data-kind="book"')}${row('skEdit', 'A supplement stack', 'Doses, brands, links and your codes, for a time of day')}</div>
     <div class="grp">Learning</div><div class="list">${row('pkgNew', 'A package', 'Lessons, habits, workouts and forms laid out by day')}${row('libNew', 'A guide', 'Written here, with headings and lists', 'data-kind="guide"')}${row('libNew', 'A link', 'A page, a video or a file that lives somewhere else', 'data-kind="link"')}${row('libNew', 'A checklist', 'Lines for the client to tick off', 'data-kind="list"')}${row('libNew', 'A file', 'A PDF or a picture you upload, up to 25 MB', 'data-kind="file"')}${row('libNew', 'A video', 'One you upload, up to 200 MB', 'data-kind="video"')}</div>`
         : ''
     }

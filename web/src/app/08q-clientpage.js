@@ -7,8 +7,8 @@
    and, for someone with their own account, the copy that client's app sends (c.view, cut to what they
    share), their weekly summaries (CG.wk) and their form answers (CG.ck). Nothing here reads a client's rows.
    A figure the client does not share says "Not shared" rather than showing as empty. */
-const CV = { tl: 'all', more: false, day: '', mon: '', sel: '' };
-const cvReset = () => Object.assign(CV, { tl: 'all', more: false, day: '', mon: '', sel: '' });
+const CV = { tl: 'all', more: false, day: '', mon: '', sel: '', it: '' };
+const cvReset = () => Object.assign(CV, { tl: 'all', more: false, day: '', mon: '', sel: '', it: '' });
 
 /* the client's data in one shape, whatever kind of client they are */
 function cvData(c) {
@@ -43,22 +43,68 @@ const CV_SECS = [
   ['train', 'Training'],
   ['well', 'Wellness'],
   ['cal', 'Calendar'],
+  ['road', 'Roadmap'],
   ['ck', 'Check-ins'],
   ['prog', 'Progress'],
   ['habits', 'Habits'],
   ['files', 'Files'],
   ['notes', 'Notes'],
   ['bill', 'Billing'],
+  ['road', 'Roadmap'],
+  ['sum', 'Where they stand'],
 ];
+/* With an account a client's page has seven tabs (Cillian's feedback, 8 December 2026): Check-in, Calendar,
+   Roadmap, Training, Nutrition, Progress, Notes. The sections are the same ones underneath, so every older way
+   in (ccTab with a section's key) still lands: a tab holds one section or a few, and where it holds a few a short
+   row under the tabs moves between them. Each line: the tab's name, then its sections with the name each has in
+   that row. The first is the one the tab opens on. */
+const CV_TABS7 = [
+  [
+    'Check-in',
+    [
+      ['over', 'This week'],
+      ['ck', 'All check-ins'],
+    ],
+  ],
+  ['Calendar', [['cal', 'Calendar']]],
+  ['Roadmap', [['road', 'Roadmap']]],
+  ['Training', [['train', 'Training']]],
+  ['Nutrition', [['food', 'Nutrition']]],
+  [
+    'Progress',
+    [
+      ['prog', 'Body and strength'],
+      ['sum', 'Where they stand'],
+      ['well', 'Wellness'],
+      ['habits', 'Habits'],
+    ],
+  ],
+  [
+    'Notes',
+    [
+      ['notes', 'Notes'],
+      ['files', 'Files'],
+      ['bill', 'Billing'],
+    ],
+  ],
+];
+const cvSeven = c => guided() && c.kind !== 'me';
+/* the seven tabs for this client, each cut to the sections they have */
+function cvTabs7(c) {
+  const has = new Set(cvTabs(c).map(t => t[0]));
+  return CV_TABS7.map(([name, secs]) => ({ name, secs: secs.filter(([k]) => has.has(k)) })).filter(t => t.secs.length);
+}
 function cvTabs(c) {
   const live = c.kind === 'live' && c.link;
   return CV_SECS.filter(
     ([k]) =>
+      ((k !== 'road' && k !== 'sum') || cvSeven(c)) &&
       (k !== 'files' || live) &&
       (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
       (k !== 'habits' || c.kind !== 'sample' || guided()) && // sample habits show with an account
-      (k !== 'well' || c.kind !== 'me'),
+      (k !== 'well' || c.kind !== 'me') &&
+      (k !== 'road' || (c.kind !== 'me' && guided())), // with an account; the device-only tests keep the prototype's sections
   );
 }
 
@@ -195,7 +241,10 @@ function cvWeekTiles(c, D) {
     sleep = avg('sl'),
     a = adher(st),
     tile = (num, label, area) =>
-      `<div class="stat"><div class="num">${num == null ? (area && !D.shares(area) ? '<small class="muted">Not shared</small>' : 'n/a') : num}</div><span>${label}</span></div>`;
+      // a person's own page leaves out a figure nothing has fed yet (no watch, no sessions), not four loud "n/a"s
+      num == null && D.me
+        ? ''
+        : `<div class="stat"><div class="num">${num == null ? (area && !D.shares(area) ? '<small class="muted">Not shared</small>' : 'n/a') : num}</div><span>${label}</span></div>`;
   return `<div class="stat4 cv-wk">${tile(st.logged7 != null ? st.logged7 + ' of 7' : null, 'Days of food logged', 'food')}${tile(st.kcalAvg ? fmt(st.kcalAvg) : null, st.kcalT ? 'kcal a day against ' + fmt(st.kcalT) : 'kcal a day', 'food')}${tile(st.protAvg ? st.protAvg + ' g' : null, st.protT ? 'Protein a day, of ' + st.protT + ' g' : 'Protein a day', 'food')}${tile(st.plan7 ? st.sess7 + ' of ' + st.plan7 : st.sess7 ? String(st.sess7) : null, a == null ? 'Sessions in 7 days' : 'Sessions in 7 days, ' + a + '%', 'training')}${tile(steps ? fmt(r0(steps)) : null, 'Steps a day', 'recovery')}${tile(sleep ? sleepTxt(sleep) : null, 'Sleep a night', 'recovery')}${tile(st.kg != null ? st.kg + ' kg' : null, st.kg30 != null ? (st.kg30 > 0 ? '+' : '') + st.kg30 + ' kg in a month' : 'Weight', 'weight')}${tile(st.ready != null ? st.ready + (st.readyK && st.readyK !== 'ck' ? '%' : '') : null, st.readyK && st.readyK !== 'ck' ? 'Recovery, from ' + esc(RD_SRC[st.readyK] || 'their watch').replace(/^your /, 'their ') : 'Recovery score', 'recovery')}</div>`;
 }
 /* up to twelve weeks side by side, newest first, each with the change from the week before */
@@ -254,7 +303,7 @@ function cvWeeks(c, D) {
     })
     .reverse()
     .join('');
-  return `<section class="card wide" id="cvWeeks" style="overflow-x:auto"><div class="between"><h2>Week against week</h2><span class="muted small">Weekly averages, with the change from the week before</span></div><table class="mini wkt" style="margin-top:8px"><tr><th>Week of</th>${D.own ? '' : '<th>Food logged</th><th>kcal a day</th><th>Protein</th>'}<th>Weight</th><th>Sessions</th>${D.own ? '' : '<th>Steps a day</th><th>Habits</th>'}</tr>${body}</table></section>`;
+  return `<section class="card wide" id="cvWeeks"><div class="between"><h2>Week against week</h2><span class="muted small">Weekly averages, with the change from the week before</span></div><div class="tscroll" style="margin-top:8px"><table class="mini wkt"><tr><th>Week of</th>${D.own ? '' : '<th>Food logged</th><th>kcal a day</th><th>Protein</th>'}<th>Weight</th><th>Sessions</th>${D.own ? '' : '<th>Steps a day</th><th>Habits</th>'}</tr>${body}</table></div></section>`;
 }
 /* everything that happened, newest first, from what the coach holds */
 const CV_TL = [
@@ -375,7 +424,7 @@ function cvOverview(c, D) {
 const cvNear = (k, t) => (t ? (k < t * 0.9 ? 'under' : k > t * 1.1 ? 'over' : 'in') : 'in');
 function cvDiary(c, D) {
   if (!D.shares('food'))
-    return `<section class="card wide"><h2>Food diary</h2><p class="empty">${esc(D.first)} does not share food with you. They can switch it on under You, Your coach.</p></section>`;
+    return `<section class="card wide"><h2>Food diary</h2><p class="empty">${esc(D.first)} does not share food with you. They can switch it on under ${setAt('coach')}.</p></section>`;
   if (!D.diary)
     return `<section class="card wide"><h2>Food diary</h2><p class="empty">A food diary shows here for clients with their own Ember account who share food with you.</p></section>`;
   const keys = Object.keys(D.days)
@@ -384,6 +433,9 @@ function cvDiary(c, D) {
     .slice(-14);
   if (!keys.length)
     return `<section class="card wide"><h2>Food diary</h2><p class="empty">Nothing logged in the last fortnight.</p></section>`;
+  // with an account the day is chosen in the card at the top of Nutrition, which also offers days with nothing in them
+  if (guided() && CV.day && !keys.includes(CV.day) && CV.day >= addDays(today(), -13) && CV.day <= today())
+    return `<section class="card wide stack" id="cvDiary"><div class="between"><h2>Food diary</h2><span class="muted small">The last fortnight, as ${esc(D.first)} logged it</span></div><p class="empty">Nothing logged on ${CV.day === today() ? 'today yet' : longDate(CV.day)}.</p></section>`;
   const sel = keys.includes(CV.day) ? CV.day : keys[keys.length - 1],
     d = { e: [], x: [], ...D.days[sel] },
     t = totals(d),
@@ -431,8 +483,12 @@ function cvDiary(c, D) {
       .join(' · '),
     missing = Object.keys(MEALS).filter(m => !d.e.some(e => e.m === m));
   return `<section class="card wide stack" id="cvDiary"><div class="between"><h2>Food diary</h2><span class="muted small">The last fortnight, as ${esc(D.first)} logged it</span></div>
-    <div class="dstrip">${strip}</div>
-    <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><div class="nu-day">${bar('Calories', t.k, tg.k, 'kcal', cvNear(t.k, tg.k) === 'over' ? 'gold' : '')}${bar('Protein', t.p, tg.p, 'g', 'p')}${bar('Carbs', t.c, tg.c, 'g', 'c')}${bar('Fat', t.f, tg.f, 'g', 'f')}</div><p class="small muted" style="margin-top:8px">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p></div>
+    ${
+      guided()
+        ? `<div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><p class="small muted">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p>`
+        : `<div class="dstrip">${strip}</div>
+    <div><div class="between"><b>${sel === today() ? 'Today' : longDate(sel)}</b>${d.done ? '<span class="pill good">Day closed</span>' : ''}</div><div class="nu-day">${bar('Calories', t.k, tg.k, 'kcal', cvNear(t.k, tg.k) === 'over' ? 'gold' : '')}${bar('Protein', t.p, tg.p, 'g', 'p')}${bar('Carbs', t.c, tg.c, 'g', 'c')}${bar('Fat', t.f, tg.f, 'g', 'f')}</div><p class="small muted" style="margin-top:8px">${line}${missing.length && sel < today() ? '. Nothing logged for ' + missing.map(m => MEALS[m].toLowerCase()).join(' or ') : ''}.</p></div>`
+    }
     <div>${meals}</div>${cmtMine(c, 'day', sel)}${D.live && c.link ? `<button class="btn sm ghost" data-act="cmtOn" data-k="day" data-d="${sel}" data-id="${sel}" data-n="" style="align-self:flex-start">${ic('chat')} Comment on this day</button>` : ''}
     <p class="tiny muted">${est ? est + ' of ' + d.e.length + ' entries ' + (est === 1 ? 'is' : 'are') + ' marked Estimate or Recalled: Ember AI or the person worked those figures out, they were not read from a label or a food table. ' : ''}The badge beside each entry says where its figures came from.</p></section>`;
 }
@@ -471,8 +527,8 @@ function cvTargetsCard(c, D) {
     cell = (v, l, sub) => `<div><b class="tn">${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`,
     pct = x => (tg.k ? Math.round((x / tg.k) * 100) + '% of calories' : '');
   if (!tg)
-    return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">Set</button></div><p class="small muted">None set. Calories, protein, carbohydrate, fat, fibre, water and the limits you want kept to.</p></section>`;
-  return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><button class="link" data-act="coTargets">${D.me ? 'Set' : 'Change'}</button></div>
+    return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><span class="row" style="gap:12px">${D.me ? '' : `<button class="link" data-act="nfOpen" data-c="${esc(c.id)}">Work it out</button>`}<button class="link" data-act="coTargets">Set</button></span></div><p class="small muted">None set. Calories, protein, carbohydrate, fat, fibre, water and the limits you want kept to.</p></section>`;
+  return `<section class="card stack" id="cvTargets"><div class="between"><h2>Nutrition targets</h2><span class="row" style="gap:12px">${D.me ? '' : `<button class="link" data-act="nfOpen" data-c="${esc(c.id)}" id="nfFrom">Calculator and meal plan</button>`}<button class="link" data-act="coTargets">${D.me ? 'Set' : 'Change'}</button></span></div>
     <div class="tg-grid">${cell(fmt(tg.k), 'kcal a day', tg.kT ? fmt(tg.kT) + ' on training days' : '')}${tg.p ? cell(tg.p + ' g', 'Protein', [pct(tg.p * 4), kg ? r1(tg.p / kg) + ' g per kg' : ''].filter(Boolean).join(' · ')) : ''}${tg.c ? cell(tg.c + ' g', 'Carbohydrate', pct(tg.c * 4)) : ''}${tg.f ? cell(tg.f + ' g', 'Fat', pct(tg.f * 9)) : ''}${tg.fi ? cell(tg.fi + ' g', 'Fibre') : ''}${tg.w ? cell(fmt(tg.w) + ' ml', 'Water') : ''}${tg.su ? cell(tg.su + ' g', 'Sugars, at most') : ''}${tg.sf ? cell(tg.sf + ' g', 'Saturates, at most') : ''}${tg.sa ? cell(tg.sa + ' g', 'Salt, at most') : ''}${tg.caf ? cell(tg.caf + ' mg', 'Caffeine, at most') : ''}${steps ? cell(fmt(steps), 'Steps a day') : ''}</div>
     ${!D.me && tg.ex ? `<p class="tiny muted">Exercise they log is added to that day's budget. You turned this on; it is off for everyone else.</p>` : ''}
     ${D.live && D.t && D.t.k !== tg.k ? `<p class="tiny muted">In their app today: ${esc(tgWords(D.t))}. What you set is an offer until they accept it.</p>` : ''}${
@@ -504,7 +560,7 @@ function cvTraining(c, D) {
       .filter(([id, L]) => L.pr && isLift(id))
       .sort((x, y) => y[1].pr - x[1].pr)
       .slice(0, 6);
-  return `${c.kind !== 'me' ? trTop(c, D) : ''}<section class="card stack"><div class="between"><h2>Program</h2><button class="link" data-act="coPick" data-what="prog">${st.progN ? 'Change' : 'Assign'}</button></div><p class="small ${st.progN ? '' : 'muted'}">${st.progN ? esc(st.progN) + ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : D.shares('training') ? 'Nothing assigned yet.' : 'Training is not shared, so you cannot see what they are following.'}</p>
+  return `${c.kind !== 'me' ? trTop(c, D) : ''}<section class="card stack"><div class="between"><h2>Programme</h2><button class="link" data-act="coPick" data-what="prog">${st.progN ? 'Change' : 'Assign'}</button></div><p class="small ${st.progN ? '' : 'muted'}">${st.progN ? esc(st.progN) + ' · week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : D.shares('training') ? 'Nothing assigned yet.' : 'Training is not shared, so you cannot see what they are following.'}</p>
         ${nx ? `<p class="small">Next: <b>${esc(nx.n)}</b>${nx.focus ? ' · ' + esc(nx.focus) : ''}</p><button class="btn ember" data-act="coStart">${ic('play', 'fill')} Run this session with ${esc(D.first)}</button><div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="coEditProg">Edit for ${esc(D.first)}</button><button class="link" data-act="coCopyPlan">Copy plan as text</button></div>` : ''}${D.live && c.link && (st.progN || rec.hold) ? `<div class="between"><span class="small ${rec.hold ? '' : 'muted'}">${rec.hold ? 'Paused ' + inDate(rec.hold.d) + (rec.hold.why ? ': ' + esc(rec.hold.why) : '') : 'Away or ill? Pause it and it carries on from the same session.'}</span><button class="link" data-act="coHold" id="coHold">${rec.hold ? 'Start it again' : 'Pause'}</button></div>` : ''}</section>
       <section class="card stack"><div class="between"><h2>Rehab</h2><button class="link" data-act="coPick" data-what="rehab">${st.rehabN ? 'Change' : 'Assign'}</button></div><p class="small ${st.rehabN ? '' : 'muted'}">${st.rehabN ? esc(st.rehabN) + ' · phase ' + st.rehabPh + (rp ? ' of ' + rp.phases.length + ': ' + esc(rp.phases[rec.rehab.phase].n) : '') + (st.pain != null ? ' · last pain score ' + st.pain + '/10' : '') : 'No rehab plan.'}</p>
         ${rp ? `<button class="btn" data-act="coRehabGo">${ic('play', 'fill')} Run the rehab session</button><div class="row" style="gap:16px;flex-wrap:wrap">${rec.rehab.phase < rp.phases.length - 1 ? `<button class="link" data-act="coRehabPhase" data-n="1">Move to phase ${rec.rehab.phase + 2}</button>` : ''}${rec.rehab.phase > 0 ? `<button class="link" data-act="coRehabPhase" data-n="-1">Back a phase</button>` : ''}<button class="link" data-act="coRehabPhase" data-n="0" style="color:var(--muted)">End rehab</button></div>` : ''}</section>
@@ -706,6 +762,17 @@ function cvNotes(c, D) {
       ${D.own ? `<button class="btn ghost" data-act="coRemove">${ic('trash')} Remove ${esc(D.first)}</button>` : ''}`;
 }
 
+/* the Roadmap tab: where the client is headed and everything set for them. The roadmap itself (phases, targets
+   against averages, the expected weight) is drawn by cvRoadmap where it exists (08vr-roadmap.js). */
+/* Where they stand: the five areas over 7, 14 or 30 days, the fortnight day by day and how engaged they are. It was
+   the middle of the Overview until the Check-in tab took that place; it sits under Progress. */
+function cvSum(c, D) {
+  if (c.paused) return `<p class="empty">Nothing is counted while the coaching is paused.</p>`;
+  return `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}${cgClientEngage(c)}`;
+}
+function cvRoad(c, D) {
+  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}`;
+}
 /* the body of the section that is open */
 function cvBody(c, t) {
   const D = cvData(c);
@@ -733,7 +800,11 @@ function cvBody(c, t) {
                     ? cvNotes(c, D)
                     : t === 'bill'
                       ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
-                      : cvOverview(c, D);
+                      : t === 'road'
+                        ? cvRoad(c, D)
+                        : t === 'sum'
+                          ? cvSum(c, D)
+                          : cvOverview(c, D);
 }
 /* the strip under the name: who they are, and the things a coach does most */
 function cvHead(c) {

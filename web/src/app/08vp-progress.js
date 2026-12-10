@@ -320,7 +320,11 @@ function pgWeight(c, D, X, from) {
     d = r1(tr[tr.length - 1].t - tr[0].t),
     left = goal ? r1(tr[tr.length - 1].t - goal) : null,
     spans = cyWtSpans(c, tr); // period days and the days before, where the client shares their cycle
+  const ex = rmExpectFn(c, D),
+    exp = tr.map(x => ex(x.d)),
+    hasExp = exp.filter(v => v != null).length > 1;
   return `<section class="card stack" id="cvWeight"><div class="between"><h2>Weight</h2>${add || `<span class="muted small">${pgSign(d)} kg, trend</span>`}</div>
+    ${wt7Html(D.wts, false)}
     ${chBox(
       chLine(
         tr.map(x => x.t),
@@ -330,11 +334,12 @@ function pgWeight(c, D, X, from) {
           guideLabel: goal ? 'Goal ' + goal + ' kg' : '',
           labels: [shortDate(tr[0].d), shortDate(tr[tr.length - 1].d)],
           spans,
-          say: 'Weight trend ' + pgPerLabel(c),
+          alt: hasExp ? exp : null,
+          say: 'Weight trend ' + pgPerLabel(c) + (hasExp ? ', with the weight their roadmap expects' : ''),
         },
       ),
     )}
-    <p class="small muted">${tr.length} weigh-ins. The line is the trend, which smooths out the day-to-day swing of water and food.${goal && left ? ' ' + Math.abs(left) + ' kg from the goal of ' + goal + ' kg.' : ''}</p>${cyWtNote(c, spans)}</section>`;
+    <p class="small muted">${tr.length} weigh-ins. The line is the trend, which smooths out the day-to-day swing of water and food.${goal && left ? ' ' + Math.abs(left) + ' kg from the goal of ' + goal + ' kg.' : ''}${hasExp ? ' The dashed line is what their roadmap expects, the plan rather than a promise.' : ''}</p>${cyWtNote(c, spans)}</section>`;
 }
 
 /* every measurement as its own line: start, now and the change */
@@ -372,7 +377,9 @@ function pgMeasures(c, D, X, from) {
 function pgPhotos(c, D, X, from) {
   const ps = X.photos || [],
     note = D.me
-      ? 'Your photos stay private unless you share one with your coach.'
+      ? hasCoach()
+        ? 'Your photos stay private unless you share one with your coach.'
+        : 'Your photos are private to you.'
       : c.kind === 'sample'
         ? 'Sample clients have no photos.'
         : c.kind === 'live'
@@ -439,7 +446,7 @@ function pgPhotos(c, D, X, from) {
     <div class="pg-cmp pg-figs small"><span>${esc(figs(a))}</span><span>${esc(figs(b))}</span></div>
     ${rows.join('')}
     <p class="small muted">${days} day${days === 1 ? '' : 's'} apart.</p>
-    <button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" style="align-self:flex-start">${ic('swap')} Slide between two</button>`
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" data-way="slide">${ic('swap')} Slide between two</button><button class="btn sm ghost" data-act="phCompare" data-id="${(pick(b, '') || {}).id || ''}" data-cid="${cid}" data-way="over" id="pgOverlay">${ic('copy')} Overlay</button></div>`
         : `<p class="small muted">One day of photos so far, ${niceDate(dates[0])}. A second set makes a comparison.</p>`
     }
     <div class="grp">Every photo, newest first</div>
@@ -581,7 +588,7 @@ A.pgAsk = () => {
   openSheet(
     `${sh('Ask ' + c.name.split(' ')[0] + ' for an update')}<div class="sheet-b"><div class="row" style="gap:8px;flex-wrap:wrap" id="pgAskW">${PG_ASK.map(([k, l]) => `<button type="button" class="chip-b" data-act="pgAskW" data-k="${k}" aria-pressed="${PGA.what.includes(k)}">${l}</button>`).join('')}</div>
     <label class="f">A line from you (optional)<input class="inp" id="pgAskWhy" maxlength="120" placeholder="Four weeks in: let's see how far you've come"></label>
-    <p class="tiny muted">It shows on their Today and in their Coach space as a request. Nothing is changed in their diary, and photos stay theirs to share or not.</p></div><div class="sheet-f"><button class="btn ember" data-act="pgAskSend">Send the request</button></div>`,
+    <p class="tiny muted">It shows on their Overview and in their Coach space as a request. Nothing is changed in their diary, and photos stay theirs to share or not.</p></div><div class="sheet-f"><button class="btn ember" data-act="pgAskSend">Send the request</button></div>`,
   );
 };
 A.pgAskW = ({ k }, el) => {
@@ -606,15 +613,33 @@ A.pgAskSend = async () => {
 function pgUpdCard() {
   const u = coached() && P.co && P.co.upd;
   if (!u || !u.what || P.updSeen === u.v) return '';
-  const got = {
+  // the photos are read from the account only when something needs them: until they are in, a photo is not
+  // asked for again (after a reload a request already answered with a shared photo used to come back)
+  const loaded = !!PHO.list;
+  if (!loaded && u.what.includes('photo') && !PHO.busy) loadPhotos(); // which draws the screen again
+  const since = (PHO.list || []).filter(p => p.d >= u.d),
+    got = {
       meas: (P.meas || []).some(m => m.d >= u.d),
-      photo: (PHO.list || []).some(p => p.sh && p.d >= u.d),
+      photo: loaded ? since.some(p => p.sh) : true,
       weigh: P.wts.some(w => w.d >= u.d),
     },
     left = u.what.filter(k => got[k] === false);
   if (!left.length) return '';
-  const words = cgList(left.map(k => (PG_ASK.find(x => x[0] === k) || [k, k])[1].toLowerCase()));
-  return `<section class="card stack" style="border-color:var(--ember)" id="pgUpd"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>An update: ${esc(words)}</h2></div>${u.why ? `<p class="small">"${esc(u.why)}"</p>` : ''}<p class="small muted">${left.includes('photo') ? 'Photos reach your coach only if you share them, one at a time. ' : ''}Do it when it suits you.</p><div class="two">${left.some(k => k !== 'photo') ? `<button class="btn sm ember" data-act="pgBody">Log body stats</button>` : `<button class="btn sm ember" data-act="phAdd">${ic('camera')} Add a photo</button>`}<button class="btn sm ghost" data-act="pgUpdLater">Not now</button></div></section>`;
+  const words = cgList(left.map(k => (PG_ASK.find(x => x[0] === k) || [k, k])[1].toLowerCase())),
+    // a photo taken since the coach asked and kept private: say so, and offer to share it or leave it there
+    kept = left.length === 1 && left[0] === 'photo' && since.length > 0;
+  return `<section class="card stack" style="border-color:var(--ember)" id="pgUpd"><div><div class="tiny muted">From your coach, ${esc(CG.coach.coach_name)}</div><h2>An update: ${esc(words)}</h2></div>${u.why ? `<p class="small">"${esc(u.why)}"</p>` : ''}<p class="small muted">${
+    kept
+      ? `Your photo is saved and private. ${esc(CG.coach.coach_name)} sees it only if you open it and share it.`
+      : (left.includes('photo') ? 'Photos reach your coach only if you share them, one at a time. ' : '') +
+        'Do it when it suits you.'
+  }</p><div class="two">${
+    kept
+      ? `<button class="btn sm ember" data-act="photos" id="pgUpdPh">Open my photos</button>`
+      : left.some(k => k !== 'photo')
+        ? `<button class="btn sm ember" data-act="pgBody">Log body stats</button>`
+        : `<button class="btn sm ember" data-act="phAdd">${ic('camera')} Add a photo</button>`
+  }<button class="btn sm ghost" data-act="pgUpdLater">${kept ? 'Keep it private' : 'Not now'}</button></div></section>`;
 }
 A.pgUpdLater = () => {
   P.updSeen = P.co.upd.v;
@@ -632,18 +657,12 @@ A.pgBody = () => {
     <div class="grid2"><label class="f">Weight in kg<input class="inp" id="pgKg" inputmode="decimal" placeholder="${lw}"></label><label class="f">Body fat %<input class="inp" id="pgFat" inputmode="decimal" placeholder="${ph(PG_FAT)}"></label></div>
     <div class="grp">Measurements in centimetres</div>
     <div class="grid2">${PG_SITES.map(m => `<label class="f">${m}<input class="inp" id="pgM${m}" inputmode="decimal" placeholder="${ph(m)}"></label>`).join('')}</div>
-    <p class="tiny muted">Measure at the same point each time, first thing in the morning. Body fat is your own figure, from a scale or a test.</p></div><div class="sheet-f"><button class="btn" data-act="pgBodySave">Save</button></div>`,
+    <p class="tiny muted">Measure at the same point each time, first thing in the morning. Body fat is your own figure, from a scale or a test.</p></div><div class="sheet-f"><button class="btn ember" data-act="pgBodySave">Save</button></div>`,
     true,
   );
 };
-A.pgBodySave = async () => {
-  const kg = r1(num($('#pgKg').value)),
-    fat = r1(num($('#pgFat').value)),
-    vals = Object.fromEntries(PG_SITES.map(m => [m, r1(num($('#pgM' + m).value))]));
-  if (kg && (kg < 25 || kg > 400)) return toast('Enter a weight in kilograms.');
-  if (fat && (fat < 2 || fat > 70)) return toast('Body fat is a percentage between 2 and 70.');
-  if (fat) vals[PG_FAT] = fat;
-  if (!kg && !Object.values(vals).some(x => x > 0)) return toast('Enter at least one figure.');
+/* today's weight and measurements into the person's own record (the body sheet, and the weekly check-in's last step) */
+function bodyPut(kg, vals) {
   measAdd(vals);
   if (kg) {
     const had = P.wts.some(w => w.d === today());
@@ -655,6 +674,16 @@ A.pgBodySave = async () => {
     P.kg = kg;
     if (!had) P.st.weigh++;
   }
+}
+A.pgBodySave = async () => {
+  const kg = r1(num($('#pgKg').value)),
+    fat = r1(num($('#pgFat').value)),
+    vals = Object.fromEntries(PG_SITES.map(m => [m, r1(num($('#pgM' + m).value))]));
+  if (kg && (kg < 25 || kg > 400)) return toast('Enter a weight in kilograms.');
+  if (fat && (fat < 2 || fat > 70)) return toast('Body fat is a percentage between 2 and 70.');
+  if (fat) vals[PG_FAT] = fat;
+  if (!kg && !Object.values(vals).some(x => x > 0)) return toast('Enter at least one figure.');
+  bodyPut(kg, vals);
   saveProfile();
   lastPub = 0;
   publishStatus();
@@ -674,7 +703,7 @@ function cvProgressAll(c, D) {
     ${pgStrip(c, D, X, from)}
     ${pgAskCard(c, D, X)}
     ${pgWeight(c, D, X, from)}${cgPhysique(c)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}
-    ${cvReportCard(c)}${cgPhasesCard(c)}`;
+    ${cvReportCard(c)}${rmCoachCard(c)}`;
 }
 /* the person's own Body view under Progress: the same parts, with their own weight chart and goal above */
 function viewBody() {
@@ -682,5 +711,6 @@ function viewBody() {
     D = cvData(c),
     X = pgData(c, D),
     from = pgFrom(c);
-  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${viewWeight()}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
+  const w7 = wt7Html(P.wts, true);
+  return `${pgPeriod(c, D)}${pgStrip(c, D, X, from)}${w7 ? `<section class="card stack" id="myWt7"><h2>This week’s weight</h2>${w7}</section>` : ''}${viewWeight(PG.p === '4' ? 28 : PG.p === '12' ? 84 : 0)}${pgMeasures(c, D, X, from)}${pgPhotos(c, D, X, from)}${pgStrength(c, D, X, from)}${pgSleep(c, D, X, from)}`;
 }

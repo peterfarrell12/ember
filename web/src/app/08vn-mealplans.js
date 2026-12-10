@@ -51,7 +51,10 @@ function mpEditor(it, opts = {}) {
     aud: ktAudOf(it),
     b: { about: '', fit: true, days: [], ...b },
     was: JSON.stringify(b),
+    fresh: !it.id, // a plan this editor made: Done says to start a client on it
   };
+  // with an account it saves as the coach works (08vw-autosave.js); a draft of the coach's own opens if there is one
+  if (asOn() && !asDraftInto('menu', MP.ed)) asStart('menu');
   MP.wk = 0;
   MP.day = 0;
   MP.q = opts.q || '';
@@ -63,19 +66,25 @@ function mpEditor(it, opts = {}) {
       `<label class="f">${l}<input class="inp" id="mpT${k}" inputmode="numeric" value="${tg[k] || ''}" placeholder="${ph}" data-on="mpTg"></label>`;
   const box = openSheet(
     `${sh(it.id ? 'Change the meal plan' : dated ? 'A meal plan' : 'A day of eating')}<div class="sheet-b mp-ed">
-      <div class="mp-top"><label class="f">Name<input class="inp" id="mpT" maxlength="80" value="${esc(it.title)}" autocomplete="off" placeholder="${dated ? 'Four weeks at 2,000' : 'A day at 2,000'}"></label>
+      <div class="mp-top"><label class="f">Name<input class="inp" id="mpT" maxlength="80" value="${esc(ed.title)}" autocomplete="off" placeholder="${dated ? 'Four weeks at 2,000' : 'A day at 2,000'}"></label>
         <label class="f">A line about it, optional<input class="inp" id="mpAbout" maxlength="600" value="${esc(ed.b.about || '')}" placeholder="Swap any dinner for another. Eat out once and enjoy it."></label></div>
       <div class="card mp-tg"><div class="mp-tgh"><b>What a day is built to</b><span class="tiny muted">For building the plan: a client's own targets stay as they are.</span>${libClients().length ? `<button class="link" data-act="mpTgFrom">Use a client's targets</button>` : ''}</div><div class="mp-tgi">${tgIn('k', 'kcal', '2,000')}${tgIn('p', 'Protein, g', 'Optional')}${tgIn('c', 'Carbs, g', 'Optional')}${tgIn('f', 'Fat, g', 'Optional')}</div></div>
       <div class="row mp-bar" id="mpBar"></div>
+      <div id="mpTalk"></div>
       <div class="mp-main"><div id="mpGrid"></div><aside class="mp-side" id="mpSide"><div class="searchbar">${ic('search')}<input id="mpQ" type="text" placeholder="Search your recipes" autocomplete="off" data-on="mpQ" value="${esc(MP.q)}"></div><div id="mpRecipes"></div><p class="tiny muted">Drag a recipe onto a meal, or use Add in a meal.</p></aside></div>
       <button class="chk" id="mpFit" data-act="mpFit" aria-pressed="${ed.b.fit ? 'true' : 'false'}"><span class="tb"></span><span>Size each day to the client's own calories<small class="muted" style="display:block;font-weight:400">A day of three meals or more, to the nearest quarter of a serving, never under half or over double, marked Estimate. Off: everyone sees the servings as you set them.</small></span></button>
       ${dated ? `<button class="chk" id="mpRep" data-act="mpRep" aria-pressed="${ed.b.rep ? 'true' : 'false'}"><span class="tb"></span><span>Start again after the last week<small class="muted" style="display:block;font-weight:400">Off: the plan ends for a client after its last week.</small></span></button>` : ''}
       <div id="mpWho"></div>
       <p class="tiny muted">Whoever is on the plan gets the recipes on it too. It is a plan to follow if it suits them, and nothing is logged for them.</p></div>
-    <div class="sheet-f row" style="gap:8px">${it.id ? `<button class="btn ghost" style="width:auto" data-act="mpDel">Delete</button>` : ''}<button class="btn" data-act="mpSave" id="mpGo">${it.id ? 'Save' : 'Save the plan'}</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${
+      asFor('menu')
+        ? `${asStatusHtml('menu')}${it.id ? `<button class="btn ghost" style="width:auto" data-act="mpDel">Delete</button>` : ''}<button class="btn ghost" style="width:auto" data-act="asUpdate" id="asUpd" ${AV.st === 'draft' ? '' : 'hidden'}>Update for clients</button><button class="btn" data-act="mpDone" id="mpGo" style="width:auto">Done</button>`
+        : `${it.id ? `<button class="btn ghost" style="width:auto" data-act="mpDel">Delete</button>` : ''}<button class="btn" data-act="mpSave" id="mpGo">${it.id ? 'Save' : 'Save the plan'}</button>`
+    }</div>`,
     true,
   );
   box.parentElement.classList.add('mp-dlg');
+  /** @type {any} */ (box.parentElement)._onClose = asBeforeClose;
   mpDraw();
 }
 /* what is in the boxes, read back into the plan */
@@ -116,10 +125,11 @@ function mpDraw() {
     (dated
       ? `<div class="seg" role="tablist" id="mpWeeks">${Array.from({ length: b.wk }, (_, i) => `<button role="tab" data-act="mpWeek" data-i="${i}" aria-selected="${MP.wk === i}">Week ${i + 1}</button>`).join('')}</div>${b.wk < PLAN_WEEKS_MAX ? `<button class="btn sm ghost" data-act="mpWeekAdd" id="mpWeekAdd">${ic('plus')} Add a week</button><button class="btn sm ghost" data-act="mpWeekCopy" id="mpWeekCopy">${ic('copy')} Copy this week</button>` : ''}${b.wk > 1 ? `<button class="btn sm ghost" data-act="mpWeekDel">${ic('trash')} Remove this week</button>` : ''}`
       : '') +
-    `${ed.drafted === MP.wk ? `<span class="pill" id="mpDrafted">${ic('spark')} Drafted by Ember AI, not saved</span>` : ''}<span class="grow"></span>${AI.sample && dated ? `<button class="btn sm ghost" data-act="mpDraft" id="mpDraftB">${ic('spark')} Draft with Ember AI</button>` : ''}<button class="btn sm ghost" data-act="mpShop" data-ed="1">${ic('book')} Shopping list</button><button class="btn sm ghost" data-act="mpPreview" id="mpPrevB">${ic('user')} What your client sees</button>`;
+    `${ed.drafted === MP.wk ? `<span class="pill" id="mpDrafted">${ic('spark')} Drafted by Ember AI, not saved</span>` : ''}<span class="grow"></span>${AI.sample && dated && !laCanTalk() ? `<button class="btn sm ghost" data-act="mpDraft" id="mpDraftB">${ic('spark')} Draft with Ember AI</button>` : ''}<button class="btn sm ghost" data-act="mpShop" data-ed="1">${ic('book')} Shopping list</button><button class="btn sm ghost" data-act="mpPreview" id="mpPrevB">${ic('user')} What your client sees</button>`;
   mpGridDraw();
   mpSideDraw();
   mpWhoDraw();
+  mpTalkDraw(); // with an account, Ember AI lays the week out and changes it by talking (08vu-libask.js)
 }
 function mpTotHtml(d, tg) {
   const t = dayTotals(d),
@@ -149,7 +159,7 @@ function mpGridDraw() {
               .filter(([x]) => x.m === m)
               .map(
                 ([x, xi]) =>
-                  `<button class="mp-slot" draggable="true" data-act="mpSlot" data-d="${di}" data-i="${xi}"><span class="n">${esc(x.n)}</span><small class="tn">${fmt(x.k)} kcal · ${r0(x.p)} g${(x.alt || []).length ? ` · ${ktPlural(x.alt.length, 'swap')}` : ''}</small></button>`,
+                  `<button class="mp-slot ${mpMarked(x) ? 'pt-chg' : ''}" draggable="true" data-act="mpSlot" data-d="${di}" data-i="${xi}"><span class="n">${esc(x.n)}${mpMarked(x) ? ' <span class="pt-chgw">Changed</span>' : ''}</span><small class="tn">${fmt(x.k)} kcal · ${r0(x.p)} g${(x.alt || []).length ? ` · ${ktPlural(x.alt.length, 'swap')}` : ''}</small></button>`,
               )
               .join(
                 '',
@@ -544,15 +554,19 @@ const mpStartOf = (it, c) => {
   const s = mpSendOf(it, c);
   return s ? s.start_on || (s.sent_at ? dkey(new Date(s.sent_at)) : null) : null;
 };
-/* where a client is on a plan, in words */
-function mpWhere(b, start) {
+/* where a client is on a plan, in words. to: the day a plan lined up after it cuts it short (planQueue) */
+function mpWhere(b, start, to) {
   if (!planDated(b)) return 'A day that goes round';
   const at = planDayAt(b, start, today()),
-    end = planEnd(b, start);
-  if (at.state === 'before') return 'Starts ' + inDate(start);
-  if (at.state === 'ended') return 'Finished ' + inDate(end);
-  return `Week ${at.week + 1} of ${at.of}${start ? ' · from ' + shortDate(start) : ''}${end ? ' until ' + shortDate(end) : b.rep && start ? ', then round again' : ''}`;
+    own = planEnd(b, start),
+    end = to == null ? own : to,
+    cut = !!end && end !== own;
+  if (at.state === 'before') return 'Starts ' + inDate(start) + (cut ? ', until ' + shortDate(end) : '');
+  if (at.state === 'ended' || (end && today() > end)) return 'Finished ' + inDate(end);
+  return `Week ${at.week + 1} of ${at.of}${start ? ' · from ' + shortDate(start) : ''}${end ? ' until ' + shortDate(end) + (cut ? ', then the next plan' : '') : b.rep && start ? ', then round again' : ''}`;
 }
+/* the day a client's plan ends in their queue, when another lined up after it cuts it short */
+const mpToOf = (it, c) => ((mpQueueOf(c) || []).find(m => m.id === it.id) || {}).to;
 /* how a client followed a plan over the last seven days, from the diary they share; null when food is not shared */
 function mpFollowed(c, b, start) {
   const D = cvData(c);
@@ -579,7 +593,7 @@ function mpWhoDraw() {
                   .map(c => {
                     const start = mpStartOf(it, c),
                       f = planDated(it.body) ? mpFollowed(c, it.body, start) : null;
-                    return `<div class="pk-who"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><small class="muted">${esc(mpWhere(it.body, start))}${f && f.of ? ` · ${f.done} of ${f.of} planned meals logged in the last week` : ''}</small></span>${mpSendOf(it, c) && mpSendOf(it, c).direct ? `<button class="link" data-act="mpClientMenu" data-id="${it.id}" data-c="${esc(c.id)}">Change</button>` : ''}</div>`;
+                    return `<div class="pk-who"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(c.name)}</b><small class="muted">${esc(mpWhere(it.body, start, mpToOf(it, c)))}${f && f.of ? ` · ${f.done} of ${f.of} planned meals logged in the last week` : ''}</small></span>${mpSendOf(it, c) && mpSendOf(it, c).direct ? `<button class="link" data-act="mpClientMenu" data-id="${it.id}" data-c="${esc(c.id)}">Change</button>` : ''}</div>`;
                   })
                   .join('')
               : `<p class="small muted">Nobody yet.</p>`
@@ -605,8 +619,9 @@ A.mpSave = async () => {
   const go = $('#mpGo');
   go.disabled = true;
   try {
-    const isNew = !ed.id,
+    const isNew = ed.fresh != null ? ed.fresh : !ed.id,
       id = await libPut(ed.id, { kind: 'menu', title: ed.title, body, folder: '', pinned: false }, ed.aud);
+    asDraftDrop(asKey('menu', id)); // clients have it now: no draft of it is left
     await ktSpread(mpRids(body), ed.aud);
     KT.tab = 'menu';
     const forC = MP.forC;
@@ -623,6 +638,21 @@ A.mpSave = async () => {
     go.disabled = false;
     toast(/too|check|row-level/i.test((e && e.message) || '') ? 'That is too large to save.' : cgWhy(e));
   }
+};
+/* Done, with an account. A plan nobody has yet goes to whoever was chosen under Who gets it, as Save did; one
+   that clients have keeps the coach's changes as a draft until they press Update for clients */
+A.mpDone = async () => {
+  mpSync();
+  const ed = MP.ed,
+    r = await asDone();
+  if (r.live || (!ed.id && AS_B.menu.empty(ed))) {
+    closeSheet();
+    render();
+    if (r.live && r.draft)
+      toast('Your changes are kept as a draft. Clients still have the last version until you update them.');
+    return;
+  }
+  return A.mpSave();
 };
 A.mpDel = async () => {
   const ed = MP.ed;
@@ -663,21 +693,40 @@ A.mpStartFor = ({ id, c } = {}) => {
   if ($('#mpChoose')) closeSheet();
   const cs = libClients(),
     monday = addDays(weekStart(today()), 7);
-  MP.start = { id, links: pre && pre.link ? [pre.link] : [] };
+  MP.start = { id, links: pre && pre.link ? [pre.link] : [], how: 'after' };
   openSheet(
-    `${sh('Start ' + it.title)}<div class="sheet-b" id="mpSt"><label class="f">From<input class="inp" type="date" id="mpD" value="${monday}" min="${addDays(today(), -28)}" max="${addDays(today(), 180)}"></label>
-    <p class="tiny muted">Weeks run Monday to Sunday. Start midweek and week 1 is the rest of that week.</p>
-    <div class="f">For<div class="stack" style="gap:6px;margin-top:6px">${
+    `${sh('Start ' + it.title)}<div class="sheet-b" id="mpSt"><div class="f">When<div class="seg" role="tablist" id="mpWhen" style="margin-top:6px"><button role="tab" data-act="mpStartHow" data-h="after" aria-selected="true">After what they are on</button><button role="tab" data-act="mpStartHow" data-h="date" aria-selected="false">From a date</button></div></div>
+    <label class="f hide" id="mpDF">From<input class="inp" type="date" id="mpD" value="${monday}" min="${addDays(today(), -28)}" max="${addDays(today(), 365)}"></label>
+    <p class="tiny muted" id="mpWhenNote">${MP_AFTER_NOTE}</p>
+    <div class="f">For<div class="stack" style="gap:6px;margin-top:6px" id="mpStWho">${
       cs
         .map(x => {
           const on = mpSendOf(it, x) && mpSendOf(it, x).direct;
-          return `<button class="chk" data-act="mpStartPick" data-l="${x.link}" aria-pressed="${MP.start.links.includes(x.link)}"><span class="tb"></span><span>${esc(x.name)}${on ? `<small class="muted" style="display:block;font-weight:400">On it already: this moves their start</small>` : ''}</span></button>`;
+          return `<button class="chk" data-act="mpStartPick" data-l="${x.link}" aria-pressed="${MP.start.links.includes(x.link)}"><span class="tb"></span><span>${esc(x.name)}<small class="muted" style="display:block;font-weight:400">${on ? 'On it already: this moves their start' : esc(mpLineUpWords(x, id))}</small></span></button>`;
         })
         .join('') || '<p class="small muted">No clients with their own account yet.</p>'
     }</div></div>
-    <p class="tiny muted">A client on another of your plans with weeks moves to this one. The plan shows on their Today from the day you pick.</p></div>
+    <p class="tiny muted">The plan takes over from its first day. What a client is on until then stays, and a plan of yours lined up for them from that day or later is replaced. It shows on their Today from the day it starts, and under Coming up before that.</p></div>
     <div class="sheet-f"><button class="btn ember" data-act="mpStartGo" id="mpSGo">Start it</button></div>`,
   );
+};
+const MP_AFTER_NOTE =
+  'Each client starts the day after the plan they are on ends, or next Monday if they are on none. Weeks run Monday to Sunday.';
+/* what a client is on now and when a plan lined up after it would start, for the start sheet */
+function mpLineUpWords(c, id) {
+  const q = (mpQueueOf(c) || []).filter(m => m.id !== id),
+    last = q.filter(m => m.state !== 'past').pop(),
+    from = shortDate(planNextStart(q, today()));
+  if (!last) return 'On no plan · after: from ' + from;
+  return `${last.title}${last.to ? ' until ' + shortDate(last.to) : ', which goes round'} · after: from ${from}`;
+}
+A.mpStartHow = ({ h }) => {
+  MP.start.how = h;
+  for (const b of document.querySelectorAll('#mpWhen [role=tab]'))
+    b.setAttribute('aria-selected', String(/** @type {HTMLElement} */ (b).dataset.h === h));
+  $('#mpDF').classList.toggle('hide', h !== 'date');
+  $('#mpWhenNote').textContent =
+    h === 'date' ? 'Weeks run Monday to Sunday. Start midweek and week 1 is the rest of that week.' : MP_AFTER_NOTE;
 };
 A.mpStartLast = () => A.mpStartFor({ id: MP.last });
 A.mpStartPick = ({ l }, el) => {
@@ -688,21 +737,40 @@ A.mpStartPick = ({ l }, el) => {
   el.setAttribute('aria-pressed', String(i < 0));
 };
 A.mpStartGo = async () => {
-  const { id, links } = MP.start,
-    date = $('#mpD').value,
-    it = LIB.items.find(x => x.id === id);
-  if (!isDay(date)) return toast('Pick the day it starts.');
+  const { id, links, how } = MP.start,
+    it = LIB.items.find(x => x.id === id),
+    typed = $('#mpD') ? $('#mpD').value : '';
+  if (how !== 'after' && !isDay(typed)) return toast('Pick the day it starts.');
   if (!links.length) return toast('Pick at least one client.');
+  // each client's first day: the date chosen, or straight after what they are on (menus for the weeks ahead)
+  const dateOf = l => {
+    if (how !== 'after') return typed;
+    const c = libClients().find(x => x.link === l);
+    return planNextStart(
+      ((c && mpQueueOf(c)) || []).filter(m => m.id !== id),
+      today(),
+    );
+  };
   const go = $('#mpSGo');
   go.disabled = true;
   try {
-    const api = await cgApi();
+    const api = await cgApi(),
+      /** @type {Record<string, string>} */
+      dates = {};
+    for (const l of links) dates[l] = dateOf(l);
     await api.itemSend(id, links);
-    for (const l of links) await api.pkgDates(id, l, { start_on: date, paused_on: null });
-    // one plan with weeks at a time: the others sent to these clients by name are taken back
+    for (const l of links) await api.pkgDates(id, l, { start_on: dates[l], paused_on: null });
+    // a plan with weeks lined up for these clients from the same day or later is replaced by this one; what they
+    // are on before it stays, and this one takes over from its first day (planQueue in mealplan.js)
     for (const other of LIB.items.filter(x => x.kind === 'menu' && x.id !== id && planDated(x.body))) {
       const off = LIB.sends
-        .filter(s => s.item_id === other.id && s.direct && links.includes(s.link_id))
+        .filter(
+          s =>
+            s.item_id === other.id &&
+            s.direct &&
+            links.includes(s.link_id) &&
+            String(s.start_on || (s.sent_at ? dkey(new Date(s.sent_at)) : '')) >= dates[s.link_id],
+        )
         .map(s => s.link_id);
       if (off.length) {
         await api.itemUnsend(other.id, off);
@@ -722,7 +790,12 @@ A.mpStartGo = async () => {
     }
     render();
     if ($('#ccBody')) renderClient();
-    toast(`Started for ${ktPlural(links.length, 'client')} from ${inDate(date)}.`, 'good');
+    if ($('#nfPlan')) nfPlanDraw(); // the Targets and meal plan sheet underneath (08vn-nutriflow.js)
+    const ds = [...new Set(Object.values(dates))];
+    toast(
+      `Started for ${ktPlural(links.length, 'client')} ${ds.length === 1 ? 'from ' + inDate(ds[0]) : 'after the plans they are on'}.`,
+      'good',
+    );
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));
@@ -755,9 +828,9 @@ A.mpClientMenu = ({ id, c }) => {
   const it = LIB.items.find(x => x.id === id),
     cl = getClient(c);
   if (!it || !cl) return;
-  MP.start = { id, links: [cl.link], c };
+  MP.start = { id, links: [cl.link], c, how: 'date' };
   openSheet(
-    `${sh(cl.name + ', ' + it.title)}<div class="sheet-b"><p class="small muted">${esc(mpWhere(it.body, mpStartOf(it, cl)))}</p>
+    `${sh(cl.name + ', ' + it.title)}<div class="sheet-b"><p class="small muted">${esc(mpWhere(it.body, mpStartOf(it, cl), mpToOf(it, cl)))}</p>
     ${planDated(it.body) ? `<label class="f">Their first day<input class="inp" type="date" id="mpD" value="${esc(mpStartOf(it, cl) || today())}" min="${addDays(today(), -180)}" max="${addDays(today(), 180)}"></label><button class="btn" data-act="mpStartGo" id="mpSGo">Move the start</button>` : ''}
     <button class="btn ghost" data-act="mpStop">Take ${esc(cl.name.split(' ')[0])} off this plan</button><p class="tiny muted">Taking them off removes the plan from their Today. What they logged stays theirs, and the recipes stay with them.</p></div>`,
   );
@@ -785,21 +858,45 @@ A.mpStop = async () => {
 /* ---------- the coach: the Meal plan card in a client's Nutrition section ---------- */
 /* the plan a client is on, as the coach's library knows it: { it, start } */
 function mpOfClient(c) {
-  if (!cgLinked(c) || !LIB.items) return null;
-  const menus = LIB.items
+  const q = mpQueueOf(c);
+  if (!q) return null;
+  const cur = q.find(m => m.state === 'now') || q.find(m => m.state === 'next');
+  if (cur) return cur;
+  // an older menu that goes round, or one sent to everyone
+  return planCurrent(
+    LIB.items
       .filter(x => x.kind === 'menu' && (x.to_all || (mpSendOf(x, c) || {}).direct))
       .map(x => ({ id: x.id, body: x.body, start: mpStartOf(x, c), it: x })),
-    cur = planCurrent(menus, today()),
-    next = menus
-      .filter(m => planDated(m.body) && planDayAt(m.body, m.start, today()).state === 'before')
-      .sort((a, b) => String(a.start).localeCompare(String(b.start)))[0];
-  return cur || next || null;
+    today(),
+  );
+}
+/* a lined-up plan's dates, in words: "From Mon 21 Dec until Sun 3 Jan · 2 weeks" */
+function mpSpan(m) {
+  return `From ${shortDate(m.from)}${m.to ? ' until ' + shortDate(m.to) : m.body.rep ? ', and round again' : ''} · ${ktPlural(m.body.wk, 'week')}${m.body.rep ? ' that go round' : ''}`;
+}
+/* the plan a client is on for a given day, coming or gone: from the queue, else the plan they are on */
+function mpOnDay(c, k) {
+  const q = mpQueueOf(c) || [],
+    m = q.find(x => x.from <= k && (!x.to || k <= x.to));
+  if (m) return m;
+  const cur = mpOfClient(c);
+  return cur && !q.some(x => x.id === cur.id) ? cur : null;
+}
+/* a client's plans with weeks in the order they run, as the coach's library knows them (planQueue), or null */
+function mpQueueOf(c) {
+  if (!cgLinked(c) || !LIB.items) return null;
+  return planQueue(
+    LIB.items
+      .filter(x => x.kind === 'menu' && (mpSendOf(x, c) || {}).direct && planDated(x.body))
+      .map(x => ({ id: x.id, title: x.title, body: x.body, start: mpStartOf(x, c), it: x })),
+    today(),
+  );
 }
 /* a week of a plan for one person, as seven small cells: what is planned, and what was logged of it */
-function mpWeekCells(b, start, days, k0) {
+function mpWeekCells(b, start, days, k0, to) {
   return `<div class="mp-wk">${Array.from({ length: 7 }, (_, i) => {
     const k = addDays(k0, i),
-      at = planDayAt(b, start, k),
+      at = to && k > to ? { state: 'ended', i: -1 } : planDayAt(b, start, k),
       d = at.state === 'on' ? b.days[at.i] : null,
       n = d ? d.meals.length : 0,
       got = d && days && k <= today() ? d.meals.filter(x => slotLogged(x, (days[k] || {}).e)).length : null;
@@ -823,17 +920,19 @@ function mpClientCard(c) {
   const { it, start } = cur,
     b = it.body,
     f = D.shares('food') ? mpFollowed(c, b, start) : null,
-    direct = (mpSendOf(it, c) || {}).direct;
-  return `<section class="card stack" id="mpCard"><div class="between"><h2>Meal plan</h2><button class="link" data-act="mpStartFor" data-c="${esc(c.id)}">Change the plan</button></div>
-    <div><b>${esc(it.title)}</b><p class="small muted">${esc(mpWhere(b, start))}${it.to_all && !direct ? ' · goes to every client' : ''}</p></div>
-    ${mpWeekCells(b, start, D.shares('food') ? D.days : null, weekStart(today()))}
+    direct = (mpSendOf(it, c) || {}).direct,
+    ahead = (mpQueueOf(c) || []).filter(m => m.state === 'next' && m.id !== it.id);
+  return `<section class="card stack" id="mpCard"><div class="between"><h2>Meal plan</h2><button class="link" data-act="mpStartFor" data-c="${esc(c.id)}">${planDated(b) ? 'Line up the next plan' : 'Change the plan'}</button></div>
+    <div><b>${esc(it.title)}</b><p class="small muted">${esc(mpWhere(b, start, cur.to))}${it.to_all && !direct ? ' · goes to every client' : ''}</p></div>
+    ${mpWeekCells(b, start, D.shares('food') ? D.days : null, weekStart(today()), cur.to)}
+    ${ahead.length ? `<div class="stack" id="mpAhead" style="gap:2px"><b class="small">Coming up</b>${ahead.map(m => `<div class="pk-who"><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(m.title)}</b><small class="muted">${esc(mpSpan(m))}</small></span><button class="link" data-act="mpClientMenu" data-id="${m.id}" data-c="${esc(c.id)}">Change</button></div>`).join('')}</div>` : ''}
     <p class="small">${f ? (f.of ? `<b>${f.done} of ${f.of}</b> planned meals logged in the last seven days.` : 'Nothing was planned in the last seven days.') : `${first} does not share food with you, so Ember cannot say how the plan is followed.`}</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="ktEdit" data-id="${it.id}">${ic('edit')} Open the plan</button><button class="btn sm ghost" data-act="mpShop" data-id="${it.id}">${ic('book')} Shopping list</button>${direct ? `<button class="btn sm ghost" data-act="mpClientMenu" data-id="${it.id}" data-c="${esc(c.id)}">${ic('cal')} Move the start or stop</button>` : ''}</div>
     <p class="tiny muted">Each day shows the planned calories and how many of its meals were logged. A meal counts when ${first} logged it under the plan's name in the same meal, or a swap you allowed. Nothing else about the day is read.</p></section>${old}`;
 }
 /* a client's calendar, for the coach: the day's planned meals as one line, and how many were logged */
 function mpCalDay(c, D, k) {
-  const cur = c.kind === 'sample' ? mpSamplePlan(c) : mpOfClient(c);
+  const cur = c.kind === 'sample' ? mpSamplePlan(c) : mpOnDay(c, k);
   if (!cur || k < addDays(today(), -13) || k > addDays(today(), 42)) return [];
   const b = c.kind === 'sample' ? cur.body : cur.it.body,
     at = planDayAt(b, cur.start, k),
@@ -902,12 +1001,15 @@ function mpShown(it, i, k) {
     return { x, y, xi, a };
   });
 }
+/* how many servings the client's day is shown at: sized from the meals as they chose them, so a swap for a
+   bigger or smaller meal still comes to about their own target */
+const mpSv = (it, i, k) => dayServings(it.body, { meals: mpShown(it, i, k).map(r => r.y) }, P.t.k);
 /* one day of a plan. live: the client, on date k, who can log and swap; else the coach's look at it */
 function mpDayHtml(it, i, k, live) {
   const b = it.body,
     d = b.days[i],
     target = live ? P.t.k : (b.tg || {}).k || 0,
-    sv = live ? dayServings(b, d, target) : 1,
+    sv = live ? mpSv(it, i, k) : 1,
     es = live ? (S.days[k] || {}).e || [] : [],
     can = live && k === S.date && !LENS,
     rows = mpShown(it, i, live ? k : ''),
@@ -932,6 +1034,45 @@ function mpDayHtml(it, i, k, live) {
     )}${can && left.length > 1 ? `<button class="btn sm ghost" data-act="mpLogDay" data-id="${it.id}" data-i="${i}" id="mpLogDay" style="margin:8px 0 6px">Log the ${left.length === rows.length ? 'whole day' : 'rest of the day'}</button>` : ''}</section>
     <p class="tiny muted">${sv !== 1 ? `Sized to your own target of ${fmt(target)} kcal a day, to the nearest quarter of a serving. That is an estimate of how much to eat, never under half a serving or over double. ` : b.fit && !live ? 'Each client sees a day of three meals or more sized to their own calorie target, marked Estimate. ' : ''}${live && !can && k !== S.date ? 'Open this day in your diary to log from it. ' : ''}${live ? 'A plan to follow if it suits the day, not a rule. What you log is what counts.' : ''}</p>`;
 }
+/* ---------- the client: the weeks ahead (Cillian's feedback, P6) ----------
+   A coach can line plans up one after another (planQueue). The client sees the week they are in on the plan
+   page and, under it, what comes next with its dates; each opens at its first day. Nothing new is stored or
+   sent: it is the plans the coach already sent, with the start the coach chose for each. */
+const mpMineQ = () => planQueue(mpMenus(), today());
+/* the last day of one of the person's plans, where a plan lined up after it cuts it short, else its own end */
+const mpToMine = (id, start, b) => {
+  const m = mpMineQ().find(x => x.id === id);
+  return m ? m.to : planEnd(b, start);
+};
+function mpAheadHtml(id) {
+  const q = mpMineQ(),
+    cur = q.find(m => m.id === id),
+    rest = cur && planDated(cur.body) ? planDayAt(cur.body, cur.from, today()) : null,
+    ahead = q.filter(m => m.state === 'next' && m.id !== id);
+  const weeksLeft =
+    cur && cur.state === 'now' && rest && rest.state === 'on' && cur.to
+      ? Math.round((pdate(cur.to).getTime() - pdate(weekStart(today())).getTime()) / 864e5 / 7)
+      : 0;
+  if (!ahead.length && weeksLeft < 2) return '';
+  return `<section class="card stack" id="mpAheadMe" style="gap:2px"><h2>Coming up</h2>${
+    weeksLeft >= 2
+      ? `<p class="small muted">${esc(cur.title)}: ${ktPlural(weeksLeft - 1, 'more week')} after this one, until ${shortDate(cur.to)}.</p>`
+      : ''
+  }${ahead
+    .map(
+      m =>
+        `<button class="act" data-act="mpOpen" data-id="${m.id}" data-k="${m.from}">${ic('cal')}<span>${esc(m.title)}<small>${esc(mpSpan(m))}</small></span></button>`,
+    )
+    .join('')}</section>`;
+}
+/* the person's own meal plan, from the Nutrition tab: the one they are on, else the next one coming */
+A.mpMine = () => {
+  const q = mpMineQ(),
+    cur = mpCur(today()) || q.find(m => m.state === 'next');
+  if (!cur)
+    return toast(hasCoach() ? 'Your coach has not given you a meal plan yet.' : 'Meal plans come from a coach.');
+  A.mpOpen({ id: cur.id, k: cur.state === 'next' ? cur.from : today() });
+};
 /* the Meal plan page: the week across the top, one day under it */
 A.mpOpen = ({ id, k } = {}) => {
   const coach = isCoach(),
@@ -940,9 +1081,9 @@ A.mpOpen = ({ id, k } = {}) => {
   if (!coach) libMark(it.id);
   const live = !coach,
     start = live ? it.start : null;
-  MP.pg = { id: it.id, live, it, start };
+  MP.pg = { id: it.id, live, it, start, to: live ? mpToMine(it.id, start, it.body) : '' };
   if (live && planDated(it.body)) {
-    const end = planEnd(it.body, start),
+    const end = MP.pg.to,
       day = isDay(k) ? k : S.date;
     MP.pg.k = start && day < start ? start : end && day > end ? end : day;
   } else if (live) MP.pg.k = isDay(k) ? k : S.date;
@@ -972,10 +1113,11 @@ function mpPgDraw() {
   if (pg.live) {
     const at = planDayAt(b, pg.start, pg.k),
       k0 = weekStart(pg.k),
-      end = planEnd(b, pg.start);
+      end = pg.to,
+      after = end ? mpMineQ().find(m => m.from === addDays(end, 1)) : null;
     i = at.i;
     head = dated
-      ? `<div class="between"><button class="icon-btn" data-act="mpPgWeek" data-by="-1" aria-label="The week before" ${pg.start && addDays(k0, -1) < pg.start ? 'disabled' : ''}>${ic('chev-l')}</button><span class="small"><b>${at.state === 'on' ? `Week ${at.week + 1} of ${at.of}` : at.state === 'before' ? 'Not started yet' : 'Finished'}</b>${end ? ' · until ' + shortDate(end) : ''}</span><button class="icon-btn" data-act="mpPgWeek" data-by="1" aria-label="The week after" ${end && addDays(k0, 7) > end ? 'disabled' : ''}>${ic('chev-r')}</button></div>`
+      ? `<div class="between"><button class="icon-btn" data-act="mpPgWeek" data-by="-1" aria-label="The week before" ${pg.start && addDays(k0, -1) < pg.start ? 'disabled' : ''}>${ic('chev-l')}</button><span class="small"><b>${at.state === 'on' ? `Week ${at.week + 1} of ${at.of}` : at.state === 'before' ? 'Not started yet' : 'Finished'}</b>${end ? ' · until ' + shortDate(end) : ''}</span>${end && addDays(k0, 7) > end && after ? `<button class="icon-btn" data-act="mpOpen" data-id="${after.id}" data-k="${after.from}" aria-label="The next plan, ${esc(after.title)}">${ic('chev-r')}</button>` : `<button class="icon-btn" data-act="mpPgWeek" data-by="1" aria-label="The week after" ${end && addDays(k0, 7) > end ? 'disabled' : ''}>${ic('chev-r')}</button>`}</div>`
       : '';
     strip = `<div class="mp-strip" id="mpPgStrip">${Array.from({ length: 7 }, (_, j) => {
       const k = addDays(k0, j),
@@ -1002,7 +1144,7 @@ function mpPgDraw() {
     i >= 0 && b.days[i]
       ? mpDayHtml(it, i, pg.live ? pg.k : '', pg.live)
       : `<p class="empty">${pg.live && pg.start && pg.k < pg.start ? 'This plan starts ' + inDate(pg.start) + '.' : 'Nothing is planned for this day.'}</p>`
-  }${pg.live ? `<p class="tiny muted">From ${esc(CG.coach.coach_name)}. General guidance, not medical advice.</p>` : `<p class="tiny muted">What a client sees. They can log a meal or the whole day, and take a swap you allowed.</p>`}`;
+  }${pg.live ? mpAheadHtml(it.id) : ''}${pg.live ? `<p class="tiny muted">From ${esc(CG.coach.coach_name)}. General guidance, not medical advice.</p>` : `<p class="tiny muted">What a client sees. They can log a meal or the whole day, and take a swap you allowed.</p>`}`;
 }
 A.mpPgDay = ({ k }) => {
   MP.pg.k = k;
@@ -1014,7 +1156,7 @@ A.mpPgI = ({ i }) => {
 };
 A.mpPgWeek = ({ by }) => {
   const pg = MP.pg,
-    end = planEnd(pg.it.body, pg.start);
+    end = pg.to;
   let k = addDays(pg.k, +by * 7);
   if (pg.start && k < pg.start) k = pg.start;
   if (end && k > end) k = end;
@@ -1032,7 +1174,7 @@ async function mpLogOne(it, i, xi) {
     row = mpShown(it, i, S.date).find(r => r.xi === xi);
   if (!d || !row) return;
   const y = row.y,
-    sv = dayServings(it.body, d, P.t.k),
+    sv = mpSv(it, i, S.date),
     r = y.rid && ktItem(y.rid),
     per = r && ktPer(r.body || {});
   if (per && !per.hand) await foodLogEntry(y.n, per, y.m, sv, false);
@@ -1105,7 +1247,7 @@ function foodTodayCard() {
     at = planDayAt(b, it.start, S.date);
   if (at.state !== 'on' || !b.days[at.i].meals.length) return '';
   const d = b.days[at.i],
-    sv = dayServings(b, d, P.t.k),
+    sv = mpSv(it, at.i, S.date),
     es = day().e,
     rows = mpShown(it, at.i, S.date),
     left = rows.filter(r => !slotLogged(r.x, es));
@@ -1168,6 +1310,8 @@ A.mpShop = ({ id, ed }) => {
     got = live ? (LS.get(MP_SHOP) || {})[key] || [] : [];
   MP.shop = {
     key,
+    add: lines.map(x => (x.g ? { n: x.n, g: x.g } : { n: x.n, u: x.u.join(' + ') })),
+    from: (dated && b.wk > 1 ? 'Week ' + (w + 1) + ' of ' : '') + it.title,
     text: lines
       .map(x => x.n + (amt(x) ? ', ' + amt(x) : ''))
       .concat(typed)
@@ -1177,7 +1321,7 @@ A.mpShop = ({ id, ed }) => {
     `${sh('Shopping list')}<div class="sheet-b"><p class="small muted">${dated && b.wk > 1 ? `Week ${w + 1} of ` : 'Everything in '}${esc(it.title)}: one serving of each meal${live ? ', sized as your plan is' : ', as the recipes are written'}. Check it against how many you are cooking for.</p>
     ${lines.length ? `<div class="stack" style="gap:6px" id="mpShopList">${lines.map(x => (live ? `<button class="chk" data-act="mpShopTick" data-n="${esc(x.n)}" aria-pressed="${got.includes(x.n)}"><span class="tb"></span><span>${esc(x.n)}${amt(x) ? `<small class="muted tn" style="display:block;font-weight:400">${esc(amt(x))}</small>` : ''}</span></button>` : `<div class="between small kt-ing"><span>${esc(x.n)}</span><span class="muted tn">${esc(amt(x))}</span></div>`)).join('')}</div>` : '<p class="small muted">None of the meals this week is a recipe with ingredients.</p>'}
     ${typed.length ? `<div class="grp">Also on the plan</div><div class="list">${typed.map(n => `<div class="res" style="cursor:default"><span class="n" style="white-space:normal">${esc(n)}</span></div>`).join('')}</div><p class="tiny muted">These were typed in as meals, so their ingredients are not listed.</p>` : ''}</div>
-    <div class="sheet-f"><button class="btn ghost" data-act="mpShopCopy">${ic('copy')} Copy the list</button></div>`,
+    <div class="sheet-f row" style="gap:8px">${live && guided() && lines.length ? `<button class="btn" data-act="mpShopAdd">${ic('plus')} Add this week to my list</button>` : ''}<button class="btn ghost" ${live && guided() && lines.length ? 'style="width:auto"' : ''} data-act="mpShopCopy">${ic('copy')} Copy${live && guided() && lines.length ? '' : ' the list'}</button></div>`,
     true,
   );
 };
@@ -1189,6 +1333,12 @@ A.mpShopTick = ({ n }, el) => {
   for (const k of Object.keys(all).slice(0, -8)) delete all[k]; // only the last few lists are remembered
   LS.set(MP_SHOP, all);
   el.setAttribute('aria-pressed', String(on));
+};
+/* the week's shopping onto the person's own list (05k-shop.js) */
+A.mpShopAdd = () => {
+  if (!MP.shop || !MP.shop.add) return;
+  closeSheet();
+  shopAdd(MP.shop.add, MP.shop.from);
 };
 A.mpShopCopy = () => copyText(MP.shop.text || '', 'Shopping list copied.');
 

@@ -62,10 +62,13 @@ function tuReach(el) {
 }
 /* bring it into view inside whatever scrolls it */
 function tuBring(el) {
-  const r = el.getBoundingClientRect();
-  if (r.top >= 70 && r.bottom <= innerHeight - 90) return;
-  el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center', inline: 'nearest' });
+  const r = el.getBoundingClientRect(),
+    // on a phone the card takes the foot of the screen, so what is lit has the room above it
+    room = innerWidth < 640 ? innerHeight - TU_PHONE_CARD : innerHeight - 90;
+  if (r.top >= 70 && r.bottom <= room && r.left >= 0 && r.right <= innerWidth) return;
+  el.scrollIntoView({ block: r.height > room - 80 ? 'start' : 'center', inline: 'nearest' });
 }
+const TU_PHONE_CARD = 230; // about how much of a phone's screen the card takes, with its margin
 const tuWait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- the moves a step can ask for ---------- */
@@ -77,7 +80,7 @@ const tuSample = () => {
 function tuHome() {
   closeAll();
   ckClose();
-  const tab = TU.side === 'coach' ? (coDesk() ? 'home' : 'clients') : 'today';
+  const tab = TU.side === 'coach' ? coHomeTab() : 'today';
   if (S.tab !== tab) A.tab({ tab });
 }
 const TOUR_GO = {
@@ -101,6 +104,12 @@ const TOUR_GO = {
     tuHome();
     A.cgInboxOpen({ link: k.link_id, id: k.id });
   },
+  // the same check-in, on its last step: the reply as the client will get it
+  'co.reviewReply': async () => {
+    if (!$('#ckrBody')) TOUR_GO['co.review']();
+    for (let t = 0; t < 25 && !$('#ckrBody'); t++) await tuWait(80);
+    if ($('#ckrBody')) A.ckrGo({ n: 'reply' });
+  },
   'co.inbox': () => {
     closeAll();
     A.tab({ tab: 'inbox' });
@@ -109,17 +118,62 @@ const TOUR_GO = {
     closeAll();
     A.tab({ tab: 'msgs' });
   },
-  // what reaches every client: down the side bar on a computer, tiles under the Library on a phone
+  // what reaches every client: down the side bar on a computer, under More on a phone
   'co.reach': () => {
-    /* on a computer they are in the side bar; on a phone they are the Home screen's shortcuts */
-    if (coDesk()) closeAll();
-    else tuHome();
+    closeAll();
+    if (coDesk()) return;
+    ckClose();
+    if (S.tab !== 'more') A.tab({ tab: 'more' });
+  },
+  // the Library on Everything, where the box, New and the one search are
+  'co.library': () => {
+    if (S.tab !== 'library' || LBX.q || LB.open) A.lbShelf({ s: '' });
+    else closeAll();
+  },
+  'co.forms': () => {
+    closeAll();
+    if (S.tab !== 'forms') A.tab({ tab: 'forms' });
+  },
+  'co.hbs': () => {
+    closeAll();
+    if (S.tab !== 'hbs') A.tab({ tab: 'hbs' });
+  },
+  // the Habits page turned to Clients, which opens on the coach's own habits
+  'co.hbsClients': () => {
+    TOUR_GO['co.hbs']();
+    if (HBV !== 'clients') A.hbsView({ k: 'clients' });
+  },
+  // the calendar across every client: the side bar on a computer, a tile under More on a phone
+  'co.ccalNav': () => {
+    closeAll();
+    if (!coDesk() && S.tab !== 'more') A.tab({ tab: 'more' });
+  },
+  'co.ccal': () => {
+    closeAll();
+    if (S.tab !== 'ccal') A.tab({ tab: 'ccal' });
+  },
+  // a Sample client's calendar, as their Calendar section opens it
+  'co.cal': () => {
+    if (!($('#chHd') && CC)) TOUR_GO['co.client']();
+    A.ccTab({ t: 'cal' });
+  },
+  'co.rules': () => {
+    closeAll();
+    A.coRules();
+  },
+  'co.add': () => {
+    tuHome();
+    A.coAdd();
   },
   /* a person's own app */
   'me.today': () => {
     tuHome();
-    if (S.date !== today()) goDate(today());
+    if (S.date !== today() || S.tab !== 'today') A.tab({ tab: 'today' });
     $('#main').scrollTop = 0;
+  },
+  'me.hub': () => {
+    closeAll();
+    A.tab({ tab: 'hub' });
   },
   'me.coach': () => A.coachSpace(),
   'me.share': () => {
@@ -160,6 +214,14 @@ function tuDraw(force) {
     key = (r ? [r.x, r.y, r.w, r.h].map(Math.round).join(',') : 'none') + '|' + innerWidth + 'x' + innerHeight;
   if (!force && key === TU.rect) return;
   TU.rect = key;
+  const cardEl = $('.tu-card', root),
+    place = tourPlace(
+      r && { x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 },
+      { w: cardEl.offsetWidth, h: cardEl.offsetHeight },
+      { w: innerWidth, h: innerHeight },
+    );
+  // on a phone, something taller than the room above the card is lit only down to the card: never under it
+  if (r && place.cut != null && r.y + r.h > place.cut - 6) r.h = Math.max(24, place.cut - 6 - r.y);
   const dim = $('.tu-dim', root),
     block = $('.tu-block', root),
     ring = $('.tu-ring', root),
@@ -174,11 +236,7 @@ function tuDraw(force) {
       y = Math.max(2, r.y - pad);
     ring.style.cssText = `display:block;left:${x}px;top:${y}px;width:${Math.min(innerWidth - 2, r.x + r.w + pad) - x}px;height:${Math.min(innerHeight - 2, r.y + r.h + pad) - y}px`;
   } else ring.style.display = 'none';
-  const at = tourPlace(
-    r && { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad },
-    { w: card.offsetWidth, h: card.offsetHeight },
-    { w: innerWidth, h: innerHeight },
-  );
+  const at = place;
   card.style.left = Math.round(at.x) + 'px';
   card.style.top = Math.round(at.y) + 'px';
   card.dataset.side = at.side;
@@ -201,9 +259,12 @@ function tuCard() {
     card = $('#tour .tu-card');
   card.dataset.step = (step.at || 'intro') + '';
   card.dataset.i = String(TU.i);
-  card.innerHTML = `<div class="tu-top"><span class="tu-ch">${esc(TU.ch.t)}</span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
+  const list = tourList(TU.side, tuState(TU.side), tuWho(TU.side)),
+    chN = list.findIndex(c => c.id === TU.ch.id) + 1,
+    left = Math.max(1, Math.ceil((TU.ch.mins * (n - TU.i)) / n));
+  card.innerHTML = `<div class="tu-top"><span class="tu-ch"><span class="tu-chn">Chapter ${chN} of ${list.length}, about ${left} min left</span>${esc(TU.ch.t)}, <span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span></span><button class="icon-btn tu-x" data-act="tuClose" aria-label="Close the tour">${ic('x')}</button></div>
     <h3 id="tuT">${esc(step.t)}</h3><p id="tuS">${esc(step.s)}</p>
-    <div class="tu-foot"><span class="tu-n" aria-label="Step ${TU.i + 1} of ${n}">${TU.i + 1} of ${n}</span><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
+    <div class="tu-foot"><span class="tu-btns">${TU.i ? `<button class="btn sm ghost" data-act="tuBack">Back</button>` : ''}${
       step.try
         ? `<button class="btn sm ghost" data-act="tuShow">Show me</button>`
         : `<button class="btn sm ember" data-act="tuNext">${last ? 'Done' : 'Next'}</button>`
@@ -275,7 +336,7 @@ async function tuGoto(i, dir = 1) {
 }
 /* a step with no name of its own (an opening card) is "there" when its move has nothing left to do */
 function tuAt(go) {
-  if (go === 'co.home') return !sheets.length && S.tab === (coDesk() ? 'home' : 'clients');
+  if (go === 'co.home') return !sheets.length && S.tab === coHomeTab();
   if (go === 'me.today') return !sheets.length && S.tab === 'today' && S.date === today();
   return false;
 }
@@ -392,11 +453,11 @@ A.tuOpen = () => {
     next = tourNext(side, tuState(side), tuWho(side));
   openSheet(
     `${sh('Take the tour')}<div class="sheet-b stack" id="tuList">
-      <p class="small muted">${side === 'coach' ? 'A walk round the coach view on your Sample clients, a chapter at a time. Nothing in it reaches a real person.' : 'A walk round Ember on your own screens, a chapter at a time. Nothing is logged or changed while you look.'} ${pr.all ? 'You have done every chapter.' : pr.done ? `${pr.done} of ${pr.n} done, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} left.` : `${pr.n} chapters, about ${pr.mins} minutes in all.`}</p>
+      <p class="small muted">${side === 'coach' ? 'A walk round the coach view on your Sample clients, a chapter at a time. Nothing in it reaches a real person.' : 'A walk round Ember on your own screens, a chapter at a time. Nothing is logged or changed while you look.'} ${pr.all ? 'You have done every chapter.' : pr.done ? `${pr.done} of ${pr.n} done, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} left.` : `${pr.n === 1 ? 'One chapter' : pr.n + ' chapters'}, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} in all.`}</p>
       <div class="tu-chs">${list
         .map(
           (c, i) =>
-            `<button class="tu-chr${c.done ? ' done' : ''}" data-act="tuStart" data-id="${c.id}" data-from="${c.done || c.at < 0 ? 'top' : ''}"><span class="tu-tick">${c.done ? ic('check') : i + 1}</span><span class="grow"><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><span class="tu-st">${c.done ? 'Again' : c.fresh ? 'Changed' : c.at > 0 ? 'Carry on' : c.mins + ' min'}</span></button>`,
+            `<button class="tu-chr${c.done ? ' done' : ''}" data-act="tuStart" data-id="${c.id}" data-from="${c.done || c.at < 0 ? 'top' : ''}"><span class="tu-tick">${c.done ? ic('check') : i + 1}</span><span class="grow"><b>${esc(c.t)}</b><small>${esc(c.s)}</small></span><span class="tu-st">${c.done ? 'Again' : c.fresh ? 'Updated' : c.at > 0 ? 'Carry on' : c.mins + ' min'}</span></button>`,
         )
         .join('')}</div></div>
     ${next ? `<div class="sheet-f"><button class="btn ember" data-act="tuStart" data-id="${next.id}">${pr.began ? 'Carry on' : 'Start the tour'}</button></div>` : ''}`,
@@ -409,7 +470,7 @@ function tuOfferCard() {
     st = tuState(side),
     pr = tourProgress(side, st, tuWho(side));
   if (st.off || pr.began || pr.all) return '';
-  return `<section class="card tu-offer" id="tuOffer"><div class="grow"><h2>New here? Take the tour</h2><p class="small muted">${side === 'coach' ? `${pr.n} short chapters on your Sample clients, about ${pr.mins} minutes in all. You press the real buttons, and nothing reaches a real person.` : `${pr.n} short chapters on your own screens, about ${pr.mins} minutes in all.`}</p></div><div class="row tu-offer-a"><button class="btn sm ember" data-act="tuStart">Start the tour</button><button class="btn sm ghost" data-act="tuLater">Not now</button></div></section>`;
+  return `<section class="card tu-offer" id="tuOffer"><div class="grow"><h2>New here? Take the tour</h2><p class="small muted">${side === 'coach' ? `${pr.n} short chapters on your Sample clients, about ${pr.mins} minutes in all. You press the real buttons, and nothing reaches a real person.` : `${pr.n === 1 ? 'One short chapter' : pr.n + ' short chapters'} on your own screens, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'} in all.`}</p></div><div class="row tu-offer-a"><button class="btn sm ember" data-act="tuStart">Start the tour</button><button class="btn sm ghost" data-act="tuLater">Not now</button></div></section>`;
 }
 /* a person's own Today: one strip in their first fortnight, until the tour is begun or put aside */
 function tuStrip() {
@@ -434,7 +495,7 @@ const tuLine = () => {
     ? 'Done'
     : pr.began
       ? `${pr.done} of ${pr.n} chapters done`
-      : `${pr.n} chapters, about ${pr.mins} minutes`;
+      : `${pr.n} ${pr.n === 1 ? 'chapter' : 'chapters'}, about ${pr.mins} ${pr.mins === 1 ? 'minute' : 'minutes'}`;
 };
 
 /* ---------- keys and presses while a tour is open ---------- */

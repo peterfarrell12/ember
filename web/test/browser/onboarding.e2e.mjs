@@ -191,8 +191,8 @@ try {
   });
 
   await step('Settings, Privacy and data has Ember AI and emails, both off until chosen', async () => {
-    await pg.click('#chipYou');
-    await pg.click('.phero-set');
+    await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+    await pg.click('[data-act="stOpen"]');
     await pg.click('[data-act="stGo"][data-sec="priv"]');
     await pg.waitForSelector('#st-priv');
     const t = await text(pg, '#st-priv');
@@ -278,9 +278,21 @@ try {
       const p = await open({ health: true });
       assert.doesNotMatch(await text(p, 'body'), /Apple Health/, 'not before the first log');
       await firstLogDone(p);
-      assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/), 'the offer follows Day 1');
+      assert.ok(await sheetAfterDayOne(p, /Connect your devices/), 'the offer follows Day 1');
       const t = await text(p, '#sheets');
-      assert.match(t, /Steps, workouts, weigh-ins and sleep/);
+      assert.match(t, /steps, sleep, workouts and heart rate come into Ember on their own\. What do you wear\?/);
+      // what a watch needs in its own app is said before anything is connected
+      await p.click('#obWear [data-id="garmin"]');
+      assert.match(
+        await text(p, '#obWearOut'),
+        /In the Garmin Connect app, switch on Apple Health under Connected Apps\. \| Then connect Apple Health below\./,
+      );
+      assert.equal(
+        await p.locator('#obWear [data-id="samsung"]').count(),
+        0,
+        'a Galaxy Watch is not offered on an iPhone',
+      );
+      assert.equal((await stored(p, 'profile')).wear, 'garmin');
       assert.match(t, /Your phone asks what Ember may read/);
       assert.match(t, /Other devices and apps/);
       assert.equal(await p.getAttribute('#obHkW', 'aria-pressed'), 'false', 'saving back is not ticked for them');
@@ -302,7 +314,7 @@ try {
       assert.doesNotMatch(await text(p, '#main'), /Apple Health/, 'Today does not ask a second time');
       // nor after closing and opening the app again
       await p.reload();
-      await p.waitForSelector('.hero2');
+      await p.waitForSelector('#fvTargets');
       await p.waitForTimeout(600);
       assert.doesNotMatch(await text(p, 'body'), /Fill in your day from Apple Health/);
       await p.context().close();
@@ -312,7 +324,10 @@ try {
   await step('connecting there asks the phone only to read, and the day fills in', async () => {
     const p = await open({ health: true });
     await firstLogDone(p);
-    assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/));
+    assert.ok(await sheetAfterDayOne(p, /Connect your devices/));
+    await p.click('#obWear [data-id="oura"]');
+    assert.match(await text(p, '#obWearOut'), /In the Oura app.*Apple Health.*Then connect Apple Health below\./);
+    assert.equal(await p.getAttribute('#obWear [data-id="oura"]', 'aria-pressed'), 'true');
     await p.click('[data-act="obHkGo"]');
     await p.waitForFunction(() => !document.querySelector('.sheet'));
     const asks = await p.evaluate(() => window.__hk.asks);
@@ -331,7 +346,7 @@ try {
   await step('ticking the box asks to save as well; "Other devices and apps" opens the connections', async () => {
     const p = await open({ health: true });
     await firstLogDone(p);
-    assert.ok(await sheetAfterDayOne(p, /Fill in your day from Apple Health/));
+    assert.ok(await sheetAfterDayOne(p, /Connect your devices/));
     await p.click('#obHkW');
     await p.click('[data-act="obHkGo"]');
     await p.waitForFunction(() => !document.querySelector('.sheet'));
@@ -342,7 +357,7 @@ try {
 
     const q = await open({ health: true });
     await firstLogDone(q);
-    assert.ok(await sheetAfterDayOne(q, /Fill in your day from Apple Health/));
+    assert.ok(await sheetAfterDayOne(q, /Connect your devices/));
     await q.click('[data-act="obHkMore"]');
     await q.waitForSelector('[data-act="hkConnect"]');
     assert.equal((await stored(q, 'meta:onboarding')).hk, 'more');
@@ -356,9 +371,7 @@ try {
     assert.ok(await sheetAfterDayOne(p, /A nudge if you forget/));
     assert.doesNotMatch(await text(p, '#sheets'), /Apple Health/);
     await p.click('[data-act="obRemNo"]');
-    await p.waitForFunction(() =>
-      /Fill in your day from Apple Health/.test(document.querySelector('#sheets').innerText),
-    );
+    await p.waitForFunction(() => /Connect your devices/.test(document.querySelector('#sheets').innerText));
     assert.equal(await p.locator('.sheet').count(), 1);
     await p.click('[data-act="obHkNo"]');
     await p.waitForFunction(() => !document.querySelector('.sheet'));
@@ -381,11 +394,15 @@ try {
       const p = await open();
       await firstLogDone(p);
       assert.equal(await sheetAfterDayOne(p, /never shown/), false);
-      await p.waitForSelector('.hero2');
+      await p.waitForSelector('#fvTargets');
       // beside the macros in the calories card, and said to a screen reader with where the figure comes from
-      assert.match(await text(p, '.h-mac'), /Fibre \| [\d.]+ \/ 30 g/);
-      assert.match(await p.getAttribute('.h-mac', 'aria-label'), /fibre [\d.]+ of 30 g, the guideline for adults/);
-      await p.click('.fab');
+      assert.match(await text(p, '#fvNutrition'), /Fibre \| [\d.]+ \| \/ 30 g|Fibre \| [\d.]+ \/ 30 g/);
+      assert.match(
+        await p.getAttribute('#fvNutrition', 'aria-label'),
+        /fibre [\d.]+ of 30 g, the guideline for adults/,
+      );
+      await p.click('.fab[data-act="add"], #chipAdd:not(.hide), .sb-log');
+      await p.click('#quickAdd .qa-t[data-to="add"]', { timeout: 1500 }).catch(() => {});
       // Alcohol is a shortcut on the Add sheet: the food tables' own figures, a pint one tap away
       await p.waitForSelector('#addCuts [data-act="addCut"][data-k="alc"]');
       await p.click('#addCuts [data-k="alc"]');
@@ -463,7 +480,7 @@ try {
       await p.click('#csAcctGo');
       await p.waitForSelector('#csRun');
       await p.click('[data-act="coachSetupLater"]');
-      await p.waitForFunction(() => /Home/.test(document.querySelector('nav.tabs').innerText));
+      await p.waitForFunction(() => /Command/.test(document.querySelector('nav.tabs').innerText));
       assert.equal(await p.$('#tgBody'), null, 'no targets sheet for a coach');
       assert.match(await text(p, '#main'), /Sample/, 'the demo clients are marked');
       assert.equal((await stored(p, 'profile')).tgSkip, true);
@@ -471,7 +488,7 @@ try {
       // their own diary asks about their health information first
       await p.waitForSelector('#hcCard');
       await born(p, '03', '03', '1990');
-      await p.waitForSelector('.hero2');
+      await p.waitForSelector('#fvTargets');
       assert.match(await text(p, '#main'), /Set your own targets/);
       await p.click('.next [data-act="openTargets"]');
       await details(p, { sex: 'Male', cm: '180', kg: '80' });

@@ -1,8 +1,9 @@
 import AppIntents
 import WidgetKit
 
-// What a tap on a widget can do without opening Ember. Each changes the summary on the phone at once and
-// leaves a note for the app to collect (EmberStore); the diary itself is written when Ember next opens.
+// What a tap on a widget can do without opening Ember, for the buttons only a widget has. Each changes the
+// summary on the phone at once and leaves a note for the app to collect (EmberStore); the diary itself is
+// written when Ember next opens. The actions Siri and the Action button share are in Shared/EmberIntents.swift.
 
 struct TickHabitIntent: AppIntent {
     static var title: LocalizedStringResource = "Tick a habit"
@@ -34,23 +35,43 @@ struct AddAmountIntent: AppIntent {
     }
 }
 
-struct AddWaterIntent: AppIntent {
-    static var title: LocalizedStringResource = "Add 250 ml of water"
-    static var description = IntentDescription("Adds a glass of water to today in Ember.")
+struct UndoWaterIntent: AppIntent {
+    static var title: LocalizedStringResource = "Take back a glass of water"
+    static var isDiscoverable: Bool = false
 
     func perform() async throws -> some IntentResult {
-        EmberStore.addWater(250)
+        EmberStore.undoWater()
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
 
-struct ToggleFastIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start or end a fast"
-    static var description = IntentDescription("Starts a fast in Ember, or ends the one running.")
+/// One of the person's usual foods, logged at the amount they last had it.
+struct LogUsualIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log a usual food"
+    static var isDiscoverable: Bool = false
+
+    @Parameter(title: "Food") var id: String
+    @Parameter(title: "Meal") var meal: String
+    init() {}
+    init(id: String, meal: String) {
+        self.id = id
+        self.meal = meal
+    }
 
     func perform() async throws -> some IntentResult {
-        EmberStore.toggleFast()
+        EmberStore.logUsual(id, meal: meal)
+        WidgetCenter.shared.reloadAllTimelines()
+        return .result()
+    }
+}
+
+struct UndoUsualIntent: AppIntent {
+    static var title: LocalizedStringResource = "Take back the last food"
+    static var isDiscoverable: Bool = false
+
+    func perform() async throws -> some IntentResult {
+        EmberStore.undoUsual()
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

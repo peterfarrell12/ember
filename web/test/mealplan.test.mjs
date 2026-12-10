@@ -16,6 +16,8 @@ import {
   planClean,
   planCurrent,
   slotClean,
+  planQueue,
+  planNextStart,
 } from '../src/app/mealplan.js';
 
 const meal = (m, n, k, p, more = {}) => ({ m, n, k, p, ...more });
@@ -227,4 +229,48 @@ test('the plan a person is on: one with weeks that has started and not ended, th
   assert.equal(planCurrent([old, a, late, over, soon, empty], k).id, 'b');
   assert.equal(planCurrent([old, over, soon], k).id, 'o');
   assert.equal(planCurrent([over, soon], k), null);
+});
+
+test('plans lined up one after another: each runs until its last week or the next start', () => {
+  const a = { id: 'a', body: plan(2), start: '2026-12-07' }, // ends Sun 20 Dec
+    b = { id: 'b', body: plan(1, true), start: '2026-12-21' }, // goes round, until c starts
+    c = { id: 'c', body: plan(4), start: '2027-01-04' };
+  const q = planQueue([c, a, b], '2026-12-15');
+  assert.deepEqual(
+    q.map(m => [m.id, m.from, m.to, m.state]),
+    [
+      ['a', '2026-12-07', '2026-12-20', 'now'],
+      ['b', '2026-12-21', '2027-01-03', 'next'],
+      ['c', '2027-01-04', '2027-01-31', 'next'],
+    ],
+  );
+  assert.equal(planQueue([a, b, c], '2026-12-28')[0].state, 'past');
+  // what the queue says is on agrees with planCurrent
+  for (const k of ['2026-12-15', '2026-12-28', '2027-01-10'])
+    assert.equal(planQueue([a, b, c], k).find(m => m.state === 'now').id, planCurrent([a, b, c], k).id);
+});
+
+test('a plan replaced before it begins drops out of the queue, and a later start cuts one short', () => {
+  const a = { id: 'a', body: plan(4), start: '2026-12-07' },
+    b = { id: 'b', body: plan(2), start: '2026-12-14' },
+    c = { id: 'c', body: plan(1), start: '2026-12-14' };
+  const q = planQueue([a, b, c], '2026-12-08');
+  assert.deepEqual(
+    q.map(m => [m.id, m.to]),
+    [
+      ['a', '2026-12-13'],
+      ['c', '2026-12-20'],
+    ],
+  );
+});
+
+test('the next plan starts the day after the last one lined up, or the Monday after a run that goes round', () => {
+  const a = { id: 'a', body: plan(2), start: '2026-12-07' };
+  assert.equal(planNextStart([], '2026-12-09'), '2026-12-14');
+  assert.equal(planNextStart([a], '2026-12-09'), '2026-12-21');
+  // one that ended a while ago: next Monday
+  assert.equal(planNextStart([a], '2027-02-03'), '2027-02-08');
+  const r = { id: 'r', body: plan(2, true), start: '2026-12-07' };
+  assert.equal(planNextStart([r], '2026-12-09'), '2026-12-21');
+  assert.equal(planNextStart([r], '2026-12-23'), '2027-01-04');
 });

@@ -113,10 +113,13 @@ function calDay(c, D, k, ctx) {
     });
   if (ctx.ckDay != null && wdOf(k) === ctx.ckDay && k > tk)
     out.push({ kind: 'ck', icon: 'edit', label: 'Check-in due', sub: 'Their answers arrive with the week’s figures' });
-  out.push(...cyCalDay(c, k)); // a period starting, or expected, where they share their cycle (08wm-cyclecoach.js)
-  out.push(...hbCalDay(c, D, k)); // the habits set for them (08wi-habitdesk.js)
-  out.push(...cvPkgDay(c, k)); // the steps of a package on the day
-  out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day
+  // the calendar across every client asks for less (ctx.lite): no cycle, habits, package steps or meals
+  if (!ctx.lite) {
+    out.push(...cyCalDay(c, k)); // a period starting, or expected, where they share their cycle (08wm-cyclecoach.js)
+    out.push(...hbCalDay(c, D, k)); // the habits set for them (08wi-habitdesk.js)
+    out.push(...cvPkgDay(c, k)); // the steps of a package on the day
+    out.push(...mpCalDay(c, D, k)); // the meals of their meal plan on the day
+  }
   const ph = ctx.phases.find(p => p.to === k);
   if (ph) out.push({ kind: 'ev', icon: 'flag', label: ph.n + ' ends', sub: 'A phase of their roadmap' });
   return out;
@@ -143,6 +146,25 @@ A.calWk = ({ n }) => {
   CV.mon = CV.sel.slice(0, 7);
   renderClient();
 };
+/* what calDay needs to know about a client besides their data: what the coach set, the days they train on, the
+   day a check-in is due, the phases. Shared with the calendar across every client (08vv-calall.js). */
+function calCtx(c, D) {
+  const tk = today(),
+    progDays = calProgDays(c, D),
+    planDays = calPlanDays(c, D),
+    at = D.own ? D.rec.progAt || 0 : 0,
+    ckForm = c.kind === 'sample' ? { wd: 6 } : (CO.clients[c.id] || {}).ck;
+  return {
+    items: calItemsOf(c, D),
+    calr: calRespOf(c, D),
+    canEdit: calCan(c, D),
+    planDays,
+    phases: D.rec.phases ? phaseDates(D.rec.phases) : [],
+    ckDay: ckForm && (c.kind === 'sample' || (ckForm.qs && ckForm.qs.length)) ? ckForm.wd || 0 : null,
+    // which day of the programme a planned session will be: the next one, then round again
+    nextName: k => rotationName({ planDays, progDays, at, tk }, k),
+  };
+}
 function calPage(c, D) {
   if (calPhone()) calPhFix(c);
   const tk = today(),
@@ -157,29 +179,21 @@ function calPage(c, D) {
     keys = Array.from({ length: Math.ceil((lead + dim) / 7) * 7 }, (_, i) => addDays(start, i)),
     sel =
       CV.sel && (view !== 'm' || CV.sel.slice(0, 7) === mon) ? CV.sel : tk.slice(0, 7) === mon ? tk : dkey(firstDay),
-    progDays = calProgDays(c, D),
-    planDays = calPlanDays(c, D),
-    at = D.own ? D.rec.progAt || 0 : 0,
-    ckForm = c.kind === 'sample' ? { wd: 6 } : (CO.clients[c.id] || {}).ck,
-    canEdit = calCan(c, D),
-    ctx = {
-      items: calItemsOf(c, D),
-      calr: calRespOf(c, D),
-      canEdit,
-      planDays,
-      phases: D.rec.phases ? phaseDates(D.rec.phases) : [],
-      ckDay: ckForm && (c.kind === 'sample' || (ckForm.qs && ckForm.qs.length)) ? ckForm.wd || 0 : null,
-      // which day of the programme a planned session will be: the next one, then round again
-      nextName: k => rotationName({ planDays, progDays, at, tk }, k),
-    },
+    ctx = calCtx(c, D),
+    { planDays, canEdit } = ctx,
     chip = it =>
       it.kind === 'co'
         ? `<span class="cal-ch co ${it.st}" ${it.drag ? `draggable="true" data-cal="${esc(it.drag)}"` : ''}><i>${ic(it.icon)}</i><span class="ell">${esc(it.label)}</span></span>`
         : `<span class="cal-ch ${it.kind} ${it.done ? 'done' : ''}" ${it.plan ? `draggable="true" data-drag="${it.plan}" title="Drag to another day"` : ''}><i></i><span class="ell">${esc(it.label)}</span></span>`,
     itemRow = (it, compact) => {
-      const tag = it.act && !it.drag && !it.plan ? 'button' : 'div', // a row that can be dragged, or holds Move, is not a button
-        attrs = `${it.act || ''}${it.act && tag === 'div' ? ' role="button" tabindex="0"' : ''}${it.drag ? ` draggable="true" data-cal="${esc(it.drag)}"` : ''}${it.plan ? ` draggable="true" data-drag="${it.plan}"` : ''}`;
-      return `<${tag} class="cal-it ${it.kind} ${it.kind === 'co' ? it.st : ''} ${it.done ? 'done' : ''}" ${attrs}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="${compact ? 'ell' : ''}" style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span>${it.plan ? `<button class="link small" data-act="calPlanAsk" data-d="${it.plan}" style="flex:none">Move</button>` : ''}</${tag}>`;
+      // with an account, an item or a session opens in place, under its row (08vq-clientplus.js); a narrow
+      // column of the week keeps the sheet
+      const key = guided() && !compact ? calInKey(it) : '',
+        open = key && CV.it === key,
+        act = key ? `data-act="calIn" data-key="${esc(key)}" aria-expanded="${open ? 'true' : 'false'}"` : it.act || '',
+        tag = act && !it.drag && !it.plan ? 'button' : 'div', // a row that can be dragged, or holds Move, is not a button
+        attrs = `${act}${act && tag === 'div' ? ' role="button" tabindex="0"' : ''}${it.drag ? ` draggable="true" data-cal="${esc(it.drag)}"` : ''}${it.plan ? ` draggable="true" data-drag="${it.plan}"` : ''}`;
+      return `<${tag} class="cal-it ${it.kind} ${it.kind === 'co' ? it.st : ''} ${it.done ? 'done' : ''} ${open ? 'open' : ''}" ${attrs}><span class="cal-ic">${ic(it.icon)}</span><span class="grow" style="min-width:0"><b class="${compact ? 'ell' : ''}" style="display:block">${esc(it.label)}</b><small class="muted">${esc(it.sub || '')}</small></span>${it.plan ? `<button class="link small" data-act="calPlanAsk" data-d="${it.plan}" style="flex:none">Move</button>` : key ? `<span class="cal-chev">${ic('chev-d')}</span>` : ''}</${tag}>${open ? calInHtml(c, D, key) : ''}`;
     },
     first = esc(D.first);
   // this month in figures
@@ -261,10 +275,10 @@ function calPage(c, D) {
         return `<div class="cal-c ${k === tk ? 'now' : ''} ${k === sel ? 'sel' : ''} ${out ? 'out' : ''}" role="button" tabindex="0" data-act="cvCalSel" data-d="${k}" data-drop="${k}" aria-label="${longDate(k)}${items.length ? ': ' + esc(items.map(i => i.label).join(', ')) : ''}"><span class="between"><b class="tn">${pdate(k).getDate()}</b><span class="row" style="gap:4px">${f.food ? `<u class="cal-fd ${f.food.near}" title="${fmt(f.food.k)} kcal"></u>` : ''}${can ? `<button class="cal-plus" data-act="calAdd" data-date="${k}" aria-label="Add to ${longDate(k)}">${ic('plus')}</button>` : ''}</span></span><span class="cal-chs">${items.slice(0, max).map(chip).join('')}${items.length > max ? `<span class="tiny muted">+${items.length - max}</span>` : ''}</span></div>`;
       })
       .join('');
-    body = `<div class="cal-m"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>${legend}</div>
-      <div class="stack cal-day" id="calDay"><div class="stack" style="gap:8px"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${(b => (b ? `<span class="row" style="gap:6px;flex-wrap:wrap">${b}</span>` : ''))(addBtns(sel))}</div>${dayFull(sel, false)}</div></div>`;
+    body = `<div class="cal-m" data-tour="cal.view"><div><div class="calhd">${WD.map(w => `<span>${w}</span>`).join('')}</div><div class="cal-g">${cells}</div>${legend}</div>
+      <div class="stack cal-day" id="calDay" data-tour="cal.day"><div class="stack" style="gap:8px"><b>${sel === tk ? 'Today' : longDate(sel)}</b>${(b => (b ? `<span class="row" style="gap:6px;flex-wrap:wrap">${b}</span>` : ''))(addBtns(sel))}</div>${dayFull(sel, false)}</div></div>`;
   }
-  return `<div class="stat4 cal-st wide" id="calStats">${statTiles}</div>
+  return `<div class="stat4 cal-st wide" id="calStats" data-tour="cal.stats">${statTiles}</div>
     <section class="card wide stack" id="cvCal">${head}${body}
     <p class="tiny muted">${about}</p></section>`;
 }
@@ -367,7 +381,7 @@ function calPhHtml(o) {
           ? `<button class="btn sm" data-act="${adds[0][0]}" data-date="${sel}">${ic('plus')} Add</button>`
           : `<button class="btn sm" data-act="calPhAdd" data-date="${sel}">${ic('plus')} Add</button>`;
     CALPH_ADDS = adds;
-    return `<div class="cs-day cal-day ${CV.dir ? (CV.dir > 0 ? 'in-r' : 'in-l') : ''}" id="calDay" data-swipe="coDay"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${add}</div>
+    return `<div class="cs-day cal-day ${CV.dir ? (CV.dir > 0 ? 'in-r' : 'in-l') : ''}" id="calDay" data-swipe="coDay" data-tour="cal.day"><div class="between"><h2>${sel === tk ? 'Today' : longDate(sel)}</h2>${add}</div>
       ${figs.length ? `<div class="cs-figs">${figs.join('')}</div>` : ''}
       ${groups.map(g => `<div class="cs-grp"><h3>${g.name}</h3>${g.items.map(it => itemRow(it, false)).join('')}</div>`).join('') || `<p class="empty">Nothing ${sel > tk ? 'planned' : 'recorded'} for this day.</p>`}</div>`;
   };
@@ -414,7 +428,7 @@ function calPhHtml(o) {
             today: 'calPhToday',
             away: view === 'w' ? weekStart(sel) !== weekStart(tk) : sel !== tk || (open && mon !== tk.slice(0, 7)),
           }),
-    out = `<section class="card wide stack cal-ph" id="cvCal">${segHtml(
+    out = `<section class="card wide stack cal-ph" id="cvCal" data-tour="cal.view">${segHtml(
       'calV',
       [
         ['m', 'Day'],
@@ -429,7 +443,7 @@ function calPhHtml(o) {
           ? weekHtml()
           : `${days()}${mv ? csMoving(mv.plan ? `Tap the day the ${CK_DAYS[wdOf(mv.plan)]} session moves to. It changes the day of the week they train on.` : `Tap the day to ${mv.copy ? 'copy' : 'move'} ${mvIt ? mvIt.t : 'it'} to.`, 'calPhMoveX') : ''}${dayHtml()}`
     }
-    <details class="cs-stats" id="calStats"><summary>${MONTHS[+mon.slice(5) - 1]}: ${sums.join(', ')}</summary><div class="stat4 cal-st">${o.statTiles}</div></details>
+    <details class="cs-stats" id="calStats" data-tour="cal.stats"><summary>${MONTHS[+mon.slice(5) - 1]}: ${sums.join(', ')}</summary><div class="stat4 cal-st">${o.statTiles}</div></details>
     <p class="tiny muted" id="calAbout">${short}</p>
     ${csKey({ food: 'in', done: 'All of it is done', miss: 'Something set was not done, or a training day went by with nothing logged', note: o.about })}</section>`;
   CV.dir = 0;
@@ -500,7 +514,8 @@ A.calPhTog = () => {
 A.calPhMove = ({ id, copy, plan }) => {
   const c = getClient(CC);
   if (!c) return;
-  closeSheet();
+  calShut(); // a sheet over the page, never the page: the item may have been open in place
+  CV.it = '';
   CV.mv = plan ? { cid: c.id, plan } : { cid: c.id, id, copy: !!copy };
   CV.calv = 'm';
   CV.calo = false;

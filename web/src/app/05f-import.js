@@ -28,7 +28,7 @@ A.importDiary = () => {
     <div class="card stack"><h2>From another calorie app</h2>
       <p class="small muted">Export your diary from the other app as a spreadsheet (CSV) and pick the file here, or the zip it arrived in. Ember reads the column headings, so exports from MyFitnessPal, Cronometer, Lose It! and most others work.</p>
       <button class="btn" data-act="pickDiary">${ic('upload')} Choose the file</button><div id="dyOut"></div>
-      <p class="tiny muted">The file is read on this device. Imported days show what the other app recorded and are marked Imported. They give your charts and your measured burn a history to work from; they do not earn XP or count towards your streak.</p></div>
+      <p class="tiny muted">The file is read on this device. Imported days show what the other app recorded and are marked Imported. They give your charts and your estimated burn a history to work from; they do not earn XP or count towards your streak.</p></div>
     ${had ? `<div class="card stack"><h2>Already imported</h2><p class="small muted">${had} day${had === 1 ? '' : 's'} in your diary came from another app.</p><button class="btn ghost" data-act="diaryUnimport">Take the imported days out</button></div>` : ''}
     <button class="link" data-act="openConnections" style="align-self:center">Weigh-ins or workouts from a wearable instead</button></div>`,
     true,

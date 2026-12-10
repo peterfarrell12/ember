@@ -19,13 +19,18 @@ const at = (day, h, m = 0) => {
   return new Date(y, mo - 1, d, h, m).toISOString();
 };
 /** A phone with some Health data. Like a real plugin it answers to ANY method name, "then" included. */
-function phone(data = {}, { refuse = [] } = {}) {
+function phone(data = {}, { refuse = [], android = false, hc = 'ok' } = {}) {
   const calls = [],
     saved = [];
   const real = {
     calls,
     saved,
-    isAvailable: async () => ({ available: true, platform: 'ios' }),
+    isAvailable: async () =>
+      android
+        ? hc === 'ok'
+          ? { available: true, platform: 'android' }
+          : { available: false, platform: 'android', reason: hc }
+        : { available: true, platform: 'ios' },
     requestAuthorization: async o => (
       calls.push(['ask', o]),
       { writeAuthorized: o.write || [], readAuthorized: o.read || [] }
@@ -258,4 +263,57 @@ test('saving: a finished day goes in at its own midday, in kilocalories and litr
       ['weight', 84.2, 'kilogram', '2026-11-30', 8],
     ],
   );
+});
+
+test('Health Connect: who recorded something is said in a word, never as a package name', () => {
+  assert.equal(recordedBy('com.garmin.android.apps.connectmobile', 'com.garmin.android.apps.connectmobile'), 'Garmin');
+  assert.equal(recordedBy('Garmin Forerunner 265', 'com.garmin.android.apps.connectmobile'), 'Garmin');
+  assert.equal(recordedBy('com.whoop.android', 'com.whoop.android'), 'WHOOP');
+  assert.equal(recordedBy('Google Pixel Watch 2', 'com.google.android.apps.fitness'), 'Pixel Watch');
+  assert.equal(recordedBy('samsung SM-R960', 'com.sec.android.app.shealth'), 'Galaxy Watch');
+  assert.equal(recordedBy('samsung SM-S911B', 'com.sec.android.app.shealth'), 'Samsung Health');
+  assert.equal(recordedBy('com.google.android.apps.fitness', 'com.google.android.apps.fitness'), 'Google Fit');
+  assert.equal(recordedBy('Google Pixel 8', 'com.google.android.apps.healthdata'), 'Google Pixel 8');
+  assert.equal(recordedBy('com.example.tracker', 'com.example.tracker'), '');
+});
+
+test('Health Connect: its own workout types read as words', () => {
+  assert.equal(workoutName('runningTreadmill'), 'Treadmill run');
+  assert.equal(workoutName('strengthTraining'), 'Strength training');
+  assert.equal(workoutName('swimmingPool'), 'Pool swim');
+  assert.equal(workoutName('crossTraining'), 'Cross training');
+});
+
+test('Health Connect: where the phone stands, and HRV marked as RMSSD', async () => {
+  assert.equal(await soon(appleHealth(phone({}, { android: true })).status()), 'ok');
+  assert.equal(await soon(appleHealth(phone({}, { android: true })).platform()), 'android');
+  assert.equal(
+    await soon(appleHealth(phone({}, { android: true, hc: 'Health Connect needs an update.' })).status()),
+    'install',
+  );
+  assert.equal(
+    await soon(
+      appleHealth(phone({}, { android: true, hc: 'Health Connect is unavailable on this device.' })).available(),
+    ),
+    false,
+  );
+  assert.equal(await soon(appleHealth(phone()).platform()), 'ios');
+  const data = {
+    steps: [{ startDate: at('2026-12-01', 0), value: 5000 }],
+    'heartRateVariability:samples': [{ startDate: at('2026-12-01', 3), value: 42 }],
+  };
+  const a = await soon(appleHealth(phone(data, { android: true })).read('2026-12-01', '2026-12-01'));
+  assert.deepEqual(a.days, [{ date: '2026-12-01', steps: 5000, hrvMs: 42, hrvRmssd: true }]);
+  // the same day from Apple Health says nothing about the measure, as it always has
+  const i = await soon(appleHealth(phone(data)).read('2026-12-01', '2026-12-01'));
+  assert.deepEqual(i.days, [{ date: '2026-12-01', steps: 5000, hrvMs: 42 }]);
+});
+
+test("Health Connect: a workout's distance is asked for as well, and the iPhone is asked for nothing new", async () => {
+  const a = phone({}, { android: true });
+  await soon(appleHealth(a).connect(false));
+  assert.ok(a.calls.find(c => c[0] === 'ask')[1].read.includes('distance'));
+  const i = phone();
+  await soon(appleHealth(i).connect(false));
+  assert.deepEqual(i.calls.find(c => c[0] === 'ask')[1].read, HEALTH_READ);
 });

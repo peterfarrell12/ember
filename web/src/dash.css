@@ -234,27 +234,31 @@ body.cow .dh-health {
   position: relative;
   top: -1px;
 }
+/* what else waits for the same person: a line each, drawn like the first (QA P2-4), each one opening its thing */
 .dh-more {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 2px;
 }
 .dh-x {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 2px 9px;
-  border-radius: 8px;
-  background: var(--surface-2);
-  font-size: 12.5px;
-  font-weight: 600;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  font-size: 13.5px;
+  line-height: 1.35;
   text-align: left;
-  line-height: 1.25;
+  color: var(--ink);
+}
+.dh-x .q-dot {
+  position: relative;
+  top: -1px;
 }
 .dh-x:hover {
-  background: var(--line);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .dh-ra {
   display: flex;
@@ -262,12 +266,14 @@ body.cow .dh-health {
   gap: 4px;
   flex: none;
 }
+/* a row's buttons are one height, 36 px (QA P2-3) */
 .dh-ra .btn {
   margin-right: 2px;
+  height: 36px;
 }
 .dh-ra .icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
 }
 .dh-ra .icon-btn svg {
   width: 16px;
@@ -313,6 +319,54 @@ body.cow .dh-health {
   flex-wrap: wrap;
   gap: 8px 12px;
   margin-top: 8px;
+}
+/* ideas under the reply: a tap puts the words in the box, and nothing is sent until Send */
+.dh-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dh-idea {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dh-idea:hover {
+  border-color: var(--muted);
+}
+.dh-idea svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.dh-idea.sv svg {
+  color: var(--muted);
+}
+/* Ember AI's own, in the colour Ember uses for an estimate */
+.dh-idea.ai {
+  background: var(--gold-soft);
+  border-color: transparent;
+  color: var(--gold);
+}
+.dh-idea.ai.ask {
+  background: transparent;
+  border: 1px dashed var(--gold);
+}
+.dh-idea.wait {
+  opacity: 0.75;
 }
 .dh-panel .tiny {
   margin-top: 8px;
@@ -546,6 +600,107 @@ div.dh-b::after {
   content: '';
   width: 15px;
   flex: none;
+}
+
+/* the business card: two figures, the enquiries stage by stage, then the rows */
+.dh-bz > .between {
+  margin-bottom: var(--s3);
+}
+.dh-bzg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.dh-bzf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-align: left;
+  min-width: 0;
+}
+.dh-bzf:hover {
+  border-color: var(--muted);
+}
+.dh-bzl {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.dh-bzf b {
+  font-family: var(--display, inherit);
+  font-size: 26px;
+  line-height: 1.05;
+}
+.dh-bzs {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dh-bzbar {
+  display: block;
+  margin: 4px 0 2px;
+}
+.dh-bzdue {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.dh-bzp {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin-top: var(--s2);
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.dh-bzp:hover {
+  border-color: var(--muted);
+}
+.dh-bzst {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.dh-bzst b {
+  font-size: 17px;
+  line-height: 1.15;
+}
+.dh-bzst span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.dh-bzst.nil b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.dh-bzar {
+  display: grid;
+  place-items: center;
+  color: var(--line);
+  flex: none;
+}
+.dh-bzar .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.dh-bz .dh-b:first-of-type {
+  margin-top: var(--s2);
 }
 
 /* arrange it your way */

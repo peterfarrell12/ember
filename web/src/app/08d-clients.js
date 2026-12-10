@@ -167,14 +167,8 @@ A.coAddVia = ({ to }) => {
   else if (to === 'cgInvite' || to === 'mvOpen') A[to]();
 };
 A.coAdd = ({ hand } = {}) => {
-  // with an account, a new client is usually invited: say so first, and keep the hand-run record as a choice
-  if (coachingOn() && !hand) {
-    const row = (act, icon, t, sub, data = '') =>
-      `<button class="act" data-act="${act}" ${data}>${ic(icon)}<span>${t}<small>${sub}</small></span></button>`;
-    return openSheet(
-      `${sh('Add a client')}<div class="sheet-b"><div class="stack" id="caPick">${row('coAddVia', 'link', 'Invite them to Ember', 'They get a link, sign up free and choose what you can see. Your welcome and forms reach them the moment they accept.', 'data-to="cgInvite"')}${row('coAddVia', 'upload', 'Bring several over', 'From a spreadsheet or another coaching app. You tick who comes.', 'data-to="mvOpen"')}${row('coAddVia', 'edit', 'Keep a record by hand', 'For someone who will not use the app. You log their sessions, weigh-ins and notes yourself.', 'data-to="coAdd"')}</div></div>`,
-    );
-  }
+  // with an account, a new client is invited in one screen (08lb-addclient.js), which links to the other two ways
+  if (coachingOn() && !hand) return A.cgInvite();
   NC = { sex: 'm', goal: 'keep' };
   openSheet(
     `${sh('Add a client')}<div class="sheet-b"><label class="f">Name<input class="inp" id="caN" autocomplete="off"></label><label class="f">What they want<input class="inp" id="caG" placeholder="First 10 km in May" autocomplete="off"></label>
@@ -186,7 +180,7 @@ A.coAdd = ({ hand } = {}) => {
       ],
       'm',
     )}<div class="grid3"><label class="f">Age<input class="inp" id="caA" inputmode="numeric"></label><label class="f">Height cm<input class="inp" id="caH" inputmode="decimal"></label><label class="f">Weight kg<input class="inp" id="caW" inputmode="decimal"></label></div>
-    <label class="f">Activity<select class="inp" id="caAct">${ACTS.map(a => `<option value="${a[0]}" ${a[0] === 1.375 ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></label>
+    <label class="f">Activity<select class="inp" id="caAct">${ACTS.map(a => `<option value="${a[0]}" ${a[0] === 1.375 ? 'selected' : ''}>${caActShort(a[1])}</option>`).join('')}</select><small class="muted ca-actw" id="caActW">${caActRest(ACTS[1][1])}</small></label>
     ${segHtml(
       'ncGoal',
       [
@@ -196,7 +190,7 @@ A.coAdd = ({ hand } = {}) => {
       ],
       'keep',
     )}
-    <label class="f">Starting program<select class="inp" id="caP"><option value="">Decide later</option>${Object.values(
+    <label class="f">Starting programme<select class="inp" id="caP"><option value="">Decide later</option>${Object.values(
       S.progs,
     )
       .map(p => `<option value="${p.id}">${esc(p.n)}</option>`)
@@ -206,6 +200,7 @@ A.coAdd = ({ hand } = {}) => {
   );
   SEG.ncSex = v => (NC.sex = v);
   SEG.ncGoal = v => (NC.goal = v);
+  $('#caAct').addEventListener('change', caActWords);
   $('#caN').focus();
 };
 A.coAddGo = () => {
@@ -266,7 +261,7 @@ A.coClient = ({ id }) => {
   CC = id;
   const box = openSheet(
     page
-      ? `<div class="sheet-h"><button class="btn sm ghost" data-act="close">${ic('chev-l')} Clients</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
+      ? `<div class="sheet-h"><button class="btn sm ghost cc-back" data-act="close">${ic('chev-l')} ${S.tab === 'ccal' ? 'Calendar' : 'Clients'}</button><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span></div><div class="cc-row"><div class="sheet-b" id="ccBody"></div><aside class="cc-pn" id="ccPn" data-tour="client.msgs" aria-label="Messages"></aside></div>`
       : `<div class="sheet-h"><h3 id="ccName"></h3><span class="cc-nav" id="ccNav"></span><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sheet-b" id="ccBody"></div>`,
     true,
   );
@@ -274,7 +269,8 @@ A.coClient = ({ id }) => {
     box.parentElement.classList.add('pg');
     /** @type {any} */ (box.parentElement)._onClose = cpStop; // the conversation beside the page stops with it
     // a client's page belongs to Clients: the side bar says so, and going back lands on the list
-    if (S.tab !== 'clients') {
+    // (from the calendar across clients the page belongs to the calendar, and going back lands there)
+    if (S.tab !== 'clients' && S.tab !== 'ccal') {
       S.tab = 'clients';
       render();
     }
@@ -288,6 +284,7 @@ A.coBriefDraft = () => {
 };
 A.ccTab = ({ t }) => {
   CT = t;
+  CP.calOpen = false; // the conversation folded for Calendar comes back on the next section
   renderClient();
   $('#ccBody').scrollTop = 0;
 };
@@ -321,14 +318,47 @@ function renderClient() {
   }
   if (!cvTabs(c).some(t => t[0] === CT)) CT = 'over';
   b.innerHTML = (hub ? chHead(c) : cvHead(c)) + cvBody(c, CT);
-  // the open section stays in sight when the strip of sections is wider than a phone
-  const on = b.querySelector('.ctabs [aria-selected="true"]');
-  if (on) on.parentElement.scrollLeft = Math.max(0, on.offsetLeft - 60);
   // and so does the day whose diary is open
-  const day = b.querySelector('.dstrip [aria-pressed="true"]');
+  const day = b.querySelector('.dstrip [aria-pressed="true"], .nd-strip [aria-pressed="true"]');
   if (day)
     day.parentElement.scrollLeft = Math.max(0, day.offsetLeft - day.parentElement.clientWidth + day.offsetWidth + 60);
   cpMount(); // the conversation beside the page, on a computer (08vn-msgpanel.js)
+  cvPack(b); // half-width cards packed by height, on a computer (08vq-clientplus.js)
+  rvwDock(hub ? c : null); // the check-in folded to a bar at the foot of the page (08vw-review.js)
+  // once the page has its width: the open section stays in sight when the strip of sections is wider than its room
+  const strip = b.querySelector('.ctabs');
+  if (strip) tabsInView(strip);
+}
+/* Scroll a strip of tabs so the open one is in sight, starting at the edge of a tab and never part way through a
+   word (QA P1-5), and mark which ends have more to see, so the strip fades there. */
+function tabsInView(strip) {
+  const on = strip.querySelector('[aria-selected="true"]');
+  if (on) {
+    const s = strip.getBoundingClientRect(),
+      r = on.getBoundingClientRect();
+    if (r.left < s.left || r.right > s.right) {
+      const prev = /** @type {HTMLElement | null} */ (on.previousElementSibling),
+        from = prev && prev.getBoundingClientRect().width + r.width < s.width ? prev : on;
+      strip.scrollLeft += from.getBoundingClientRect().left - s.left;
+    }
+  }
+  edgeMarks(strip);
+  strip.onscroll = () => edgeMarks(strip);
+}
+function edgeMarks(el) {
+  el.classList.toggle('more-l', el.scrollLeft > 2);
+  el.classList.toggle('more-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+}
+
+/* Add a client on a narrow phone: the activity choice shows the level, and what it means goes on the line under it,
+   so neither is cut (QA P1-8). On a wider screen the choice reads in full and the line is not needed. */
+const caNarrow = () => innerWidth < 400;
+const caActShort = w => (caNarrow() ? w.split(', ')[0] : w);
+const caActRest = w => (caNarrow() && w.includes(', ') ? w.split(', ').slice(1).join(', ') : '');
+function caActWords() {
+  const sel = /** @type {HTMLSelectElement | null} */ ($('#caAct')),
+    a = sel && ACTS.find(x => String(x[0]) === sel.value);
+  if (a && $('#caActW')) $('#caActW').textContent = caActRest(a[1]);
 }
 
 /* ---------- running the client's plan ---------- */

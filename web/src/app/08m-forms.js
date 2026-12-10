@@ -32,14 +32,20 @@ const FORM_STARTERS = {
   consult: {
     title: 'Consultation',
     qs: [
-      { t: 'What do you want to achieve, and by when?', k: 'long', r: 1 },
+      { t: 'What do you want to achieve, and by when?', k: 'long', r: 1, f: 'goal' },
       { t: 'What has got in the way before?', k: 'long' },
-      { t: 'How many days a week can you train?', k: 'one', o: ['1', '2', '3', '4', '5', '6 or more'], r: 1 },
+      {
+        t: 'How many days a week can you train?',
+        k: 'one',
+        o: ['1', '2', '3', '4', '5', '6 or more'],
+        r: 1,
+        f: 'days',
+      },
       { t: 'Where will you train?', k: 'many', o: ['A gym', 'At home with weights', 'At home, no kit', 'Outdoors'] },
       { t: 'Any injuries, pain or conditions I should know about?', k: 'long' },
       { t: 'Has a doctor ever told you not to exercise, or to take care with it?', k: 'yn', r: 1 },
       { t: 'What do you usually eat on a normal day?', k: 'long' },
-      { t: 'Foods you do not eat or cannot eat', k: 'text' },
+      { t: 'Foods you do not eat or cannot eat', k: 'text', f: 'foods' },
       { t: 'How many hours do you sleep on a typical night?', k: 'num', u: 'hours' },
       { t: 'How would you rate your stress at the moment?', k: 'scale' },
       { t: 'Anything else you want me to know?', k: 'long' },
@@ -94,16 +100,19 @@ const qIfAt = (qs, i) => {
   const at = qs.findIndex(x => qNorm(x).t === q.if.q);
   return at >= 0 && at < i ? at : -1;
 };
-function formFields(qs, pre) {
+function formFields(qs, pre, step = false) {
   return qs
     .map(qNorm)
     .map((q, i) => {
       const html = formFieldInner(q, i, pre),
         at = qIfAt(qs, i);
       // hidden until the answer it depends on is given; fmPick shows and hides it
-      return at >= 0
-        ? `<div class="fq-if" data-if="${pre + at}" data-v="${esc(String(q.if.v))}" hidden>${html}</div>`
-        : html;
+      const one =
+        at >= 0
+          ? `<div class="fq-if" data-if="${pre + at}" data-v="${esc(String(q.if.v))}" hidden>${html}</div>`
+          : html;
+      // one question a screen (on a phone): each is a step of its own, shown one at a time by fmStep
+      return step ? `<div class="fq-st" data-st="${i}"${i ? ' hidden' : ''}>${one}</div>` : one;
     })
     .join('');
 }
@@ -183,7 +192,13 @@ function formRead(qs, pre) {
     else if (el) a = String(el.value || '').trim();
     if ((q.k === 'num' || q.k === 'meas') && a) a = String(num(a)) + (q.k === 'meas' ? ' cm' : q.u ? ' ' + q.u : '');
     if (q.r && !a && !missing) missing = q.t;
-    return { q: q.t, a: a.slice(0, 1500), ...(q.k === 'meas' && a ? { cm: num(a) } : {}) };
+    // an answer to a question linked to the client's profile says which part, so the coach can copy it (formlink.js)
+    return {
+      q: q.t,
+      a: a.slice(0, 1500),
+      ...(q.k === 'meas' && a ? { cm: num(a) } : {}),
+      ...(q.f && FORM_LINKS[q.f] ? { f: q.f } : {}),
+    };
   });
   return { answers, missing };
 }
@@ -221,6 +236,7 @@ A.cfEdit = ({ id }) => {
    check-in, where a new form is written without leaving the client) */
 let FEH = 'sheet';
 function feOpen() {
+  if (asOn()) asStart('form'); // what it holds now is the starting point for autosave (08vw-autosave.js)
   if (S.tab === 'forms' && !sheets.length) {
     FEH = 'page';
     FMV.id = FE.id || 'new';
@@ -232,7 +248,7 @@ function feOpen() {
 function cfOpenEditor() {
   FEH = 'sheet';
   openSheet(
-    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">Save</button></div>`,
+    `${sh(FE.id ? 'Edit form' : 'New form')}<div class="sheet-b" id="feBody"></div><div class="sheet-f">${asStatusHtml('form')}${FE.id ? `<button class="btn ghost" style="width:auto" data-act="cfDelete" aria-label="Delete this form">${ic('trash')}</button>` : ''}<button class="btn ghost" data-act="cfPreview">Preview</button><button class="btn" data-act="cfSave">${asFor('form') ? 'Done' : 'Save'}</button></div>`,
     true,
   );
   feDraw();
@@ -254,7 +270,17 @@ function feKeep() {
         .filter(Boolean)
         .slice(0, 12);
     if (u) q.u = u.value.trim().slice(0, 12);
+    // a number answer drawn in the client's Wellness as sleep or steps, for clients without a watch (08vh-wellness.js)
+    const w = $('#feW' + i);
+    if (w && w.value && q.k === 'num') {
+      q.w = w.value;
+      if (!q.u) q.u = w.value === 'sl' ? 'hours' : 'steps';
+    } else delete q.w;
     q.r = $('#feR' + i).getAttribute('aria-pressed') === 'true' ? 1 : 0;
+    // linked to a part of the client's profile: asked with the link's own kind and choices, in the coach's words
+    const l = $('#feL' + i);
+    if (l && l.value && FORM_LINKS[l.value]) Object.assign(q, linkQuestion(l.value, q));
+    else if (l) delete q.f;
   });
   // "only if": read after every question's wording is, since it names the question it hangs on
   FE.qs.forEach((q, i) => {
@@ -283,6 +309,74 @@ function feIfOpts(i) {
     ? `<select class="inp" id="feIf${i}" aria-label="When to ask question ${i + 1}"><option value="">Always ask</option>${opts.join('')}</select>`
     : '';
 }
+/* ---------- a consultation question linked to a part of the client's profile (formlink.js) ----------
+   The answer comes back marked with that part, and the client's page offers to copy it into the coach's own
+   record (the training profile, a goal, a note). The coach confirms each; nothing is copied by itself. */
+function feLinkHtml(q, i) {
+  if (FE.kind !== 'consult') return '';
+  const taken = FE.qs.map((x, j) => (j !== i && x && x.f) || '').filter(Boolean);
+  return `<label class="f tiny fe-link"${i === 0 ? ' data-tour="forms.link"' : ''}>Fills their profile<select class="inp" id="feL${i}" data-on="feLink" aria-label="Link question ${i + 1} to their profile"><option value="">No</option>${Object.entries(
+    FORM_LINKS,
+  )
+    .map(
+      ([k, L]) =>
+        `<option value="${k}" ${q.f === k ? 'selected' : ''} ${taken.includes(k) ? 'disabled' : ''}>${esc(L.l)}</option>`,
+    )
+    .join('')}</select></label>`;
+}
+I.feLink = () => {
+  feKeep();
+  feDraw();
+};
+/* ---------- the question bank: common questions to tap in ---------- */
+let FBQ = '';
+A.fbOpen = () => {
+  feKeep();
+  FBQ = '';
+  openSheet(
+    `${sh('Question bank')}<div class="sheet-b"><input class="inp" id="fbQ" data-on="fbFind" placeholder="Find a question" autocomplete="off" aria-label="Find a question"><div id="fbList" class="stack" style="gap:14px">${fbList()}</div><p class="tiny muted">Tap to add. Each goes in at the end of your form, in your own words to change.${FE.kind === 'consult' ? " Questions marked Fills their profile are linked, so their answer can be copied into the client's profile." : ''}</p></div><div class="sheet-f"><button class="btn" data-act="fbDone">Done</button></div>`,
+    true,
+  );
+};
+function fbList() {
+  const q = FBQ.trim().toLowerCase(),
+    has = new Set(FE.qs.map(x => qNorm(x).t.trim().toLowerCase()));
+  const groups = FORM_BANK.map((g, gi) => ({
+    g,
+    gi,
+    qs: g.qs.map((b, bi) => ({ b, bi })).filter(({ b }) => !q || b.t.toLowerCase().includes(q)),
+  })).filter(x => x.qs.length);
+  return groups.length
+    ? groups
+        .map(
+          ({ g, gi, qs }) =>
+            `<div><div class="tiny muted" style="margin-bottom:4px">${esc(g.g)}</div><div class="stack" style="gap:6px">${qs
+              .map(({ b, bi }) => {
+                const on = has.has(b.t.toLowerCase()),
+                  link = b.f && FE.kind === 'consult' && !FE.qs.some(x => x && x.f === b.f);
+                return `<button class="fb-row" data-act="fbAdd" data-g="${gi}" data-i="${bi}" aria-pressed="${on}" ${on ? 'disabled' : ''}><span class="grow">${esc(b.t)}<small class="muted">${esc(Q_KINDS[b.k] || '')}${link ? ' · Fills their profile' : ''}</small></span>${ic(on ? 'check' : 'plus')}</button>`;
+              })
+              .join('')}</div></div>`,
+        )
+        .join('')
+    : `<p class="small muted">No question in the bank has those words. Add your own with Add a question.</p>`;
+}
+I.fbFind = () => {
+  FBQ = $('#fbQ').value || '';
+  $('#fbList').innerHTML = fbList();
+};
+A.fbAdd = ({ g, i }) => {
+  const b = (FORM_BANK[+g] || { qs: [] }).qs[+i];
+  if (!b) return;
+  if (FE.qs.length >= 30) return toast('Thirty questions is the most a form can hold.');
+  // an empty question left at the end is filled rather than added after
+  const last = FE.qs[FE.qs.length - 1];
+  if (last && !qNorm(last).t.trim()) FE.qs.pop();
+  FE.qs.push(bankQuestion(b, FE.kind, FE.qs));
+  $('#fbList').innerHTML = fbList();
+  feDraw();
+};
+A.fbDone = () => closeSheet();
 function feDraw() {
   const b = $('#feBody');
   if (!b) return;
@@ -302,17 +396,17 @@ function feHtml() {
         q = qNorm(q);
         return `<div class="card stack" style="gap:8px"><div class="between"><b class="small">Question ${i + 1}${q.ai ? ' <span class="pill" data-changed>Changed</span>' : ''}</b><span class="row" style="gap:2px"><button class="icon-btn" data-act="feMove" data-i="${i}" data-by="-1" aria-label="Move question ${i + 1} up" ${i ? '' : 'disabled'} style="transform:rotate(90deg)">${ic('chev-l')}</button><button class="icon-btn" data-act="feMove" data-i="${i}" data-by="1" aria-label="Move question ${i + 1} down" ${i < FE.qs.length - 1 ? '' : 'disabled'} style="transform:rotate(90deg)">${ic('chev-r')}</button><button class="icon-btn" data-act="feDel" data-i="${i}" aria-label="Remove question ${i + 1}">${ic('x')}</button></span></div>
         <input class="inp" id="feQ${i}" maxlength="160" value="${esc(q.t)}" placeholder="What do you want to ask?" aria-label="Question ${i + 1}">
-        <div class="two"><select class="inp" id="feK${i}" data-on="feKind" aria-label="Kind of answer">${Object.entries(
+        ${feLinkHtml(q, i)}<div class="two"><select class="inp" id="feK${i}" data-on="feKind" aria-label="Kind of answer" ${q.f ? 'disabled' : ''}>${Object.entries(
           Q_KINDS,
         )
           .map(([k, l]) => `<option value="${k}" ${k === q.k ? 'selected' : ''}>${l}</option>`)
           .join(
             '',
           )}</select><button class="chk" id="feR${i}" data-act="cgPageOpen" aria-pressed="${q.r ? 'true' : 'false'}"><span class="tb"></span><span>Needed</span></button></div>
-        ${q.k === 'one' || q.k === 'many' ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit">` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
+        ${q.f && q.o ? `<p class="tiny muted">Choices: ${esc(q.o.join(', '))}. They match the profile, so the answer can be copied.</p>` : ''}${!q.f && (q.k === 'one' || q.k === 'many') ? `<input class="inp" id="feO${i}" maxlength="300" value="${esc((q.o || []).join(', '))}" placeholder="Choices, separated by commas" aria-label="Choices">` : ''}${q.k === 'num' ? `<input class="inp" id="feU${i}" maxlength="12" value="${esc(q.u || '')}" placeholder="Unit, for example hours" aria-label="Unit"><label class="f tiny">Also show in Wellness<select class="inp" id="feW${i}" aria-label="Show the answers in Wellness"><option value="">No</option><option value="sl" ${q.w === 'sl' ? 'selected' : ''}>As sleep, hours a night</option><option value="st" ${q.w === 'st' ? 'selected' : ''}>As steps a day</option></select></label>` : ''}${q.k === 'photo' ? `<p class="tiny muted">They are asked for a front, side and back photo. Each is theirs: you see only the ones they choose to share.</p>` : ''}${feIfOpts(i)}</div>`;
       })
       .join('')}
-    <button class="addline" data-act="feAdd">${ic('plus')} Add a question</button>`;
+    <div class="row fe-add" style="gap:8px;flex-wrap:wrap"><button class="addline" data-act="feAdd">${ic('plus')} Add a question</button><button class="addline" data-act="fbOpen" id="fbOpen" data-tour="forms.bank">${ic('book')} From the question bank</button></div>`;
 }
 I.feKind = () => {
   feKeep();
@@ -339,22 +433,34 @@ A.feMove = ({ i, by }) => {
 };
 A.cfPreview = () => {
   feKeep();
+  const qs = FE.qs.filter(q => q.t.trim()),
+    // on a phone, a client with an account fills a longer form one question a screen, so the preview does too
+    step = guided() && stepForm(qs.length, fmPhone());
   openSheet(
-    `${sh(FE.title || 'Preview')}<div class="sheet-b"><div class="banner">${ic('search')}<span>This is how your client sees it. Nothing here is sent.</span></div>${formFields(
-      FE.qs.filter(q => q.t.trim()),
+    `${sh(FE.title || 'Preview')}<div class="sheet-b"><div class="banner">${ic('search')}<span>This is how your client sees it. Nothing here is sent.</span></div>${step ? `<div class="fm-prog" id="fmProg"><span class="tiny muted" id="fmStepN"></span><span class="bar"><i id="fmStepBar"></i></span></div>` : ''}${formFields(
+      qs,
       'pv',
-    )}</div>`,
+      step,
+    )}</div>${step ? `<div class="sheet-f"><button class="btn ghost" data-act="fmPrev" id="fmBack" style="width:auto">${ic('chev-l')} Back</button><button class="btn" data-act="fmNext" id="ckGo">Next</button></div>` : ''}`,
     true,
   );
+  FST = step ? { i: 0, qs, pre: 'pv', end: 'Done' } : null;
+  if (step) fmStep(0);
 };
 A.cfSave = () => {
+  if (asFor('form')) return A.fmDone(); // with an account it has been saved as the coach worked
   feKeep();
   const before = FE.id ? (FORMS || []).find(f => f.id === FE.id) : null;
   FE.title = FE.title.trim().slice(0, 60);
   FE.qs = FE.qs
     .map(qNorm)
     .filter(q => q.t.trim())
-    .map(({ ai, ...q }) => q);
+    .map(({ ai, ...q }) => q)
+    .map(q => (q.f && FE.kind === 'consult' && FORM_LINKS[q.f] ? { ...q, ...linkQuestion(q.f, q) } : q))
+    .map(q => {
+      if (FE.kind !== 'consult' || !FORM_LINKS[q.f]) delete q.f;
+      return q;
+    });
   delete FE.ai;
   delete FE.rd;
   if (!FE.title) return toast('Give the form a title.');
@@ -501,6 +607,7 @@ const CO_PARTS = [
   'cal',
   'trv',
   'load',
+  'like',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;
@@ -557,6 +664,7 @@ function cgApplyMore(a, seen) {
   P.co = P.co || {};
   for (const k of CO_PARTS)
     if (a[k] && a[k].v > (seen[k] || 0)) {
+      if (k === 'steps') planSteps((P.co.steps || {}).goal || 0, a.steps.goal || 0, a.steps.v); // said on Today
       P.co[k] = a[k];
       seen[k] = a[k].v;
       changed = true;
@@ -631,7 +739,9 @@ function cgCheckinCard() {
     last = (CG.cks || []).find(k => k.feedback);
   const reply =
     last && last.feedback_at > (P.ckSeen || '')
-      ? `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
+      ? guided()
+        ? ckFbCard(last)
+        : `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>A reply to your ${last.kind === 'consult' ? 'consultation' : 'check-in'}</h2></div>${fbCard(last.feedback, last.answers, last.id)}<button class="btn sm ghost" data-act="cgCkRead" style="align-self:flex-start">Got it</button></section>`
       : '';
   return (
     reply +
@@ -699,13 +809,120 @@ A.cgCheckin = ({ kind } = {}) => {
       .then(api => api.ckOpened())
       .catch(() => {});
   }
+  // with an account the weekly check-in is three steps: the week, photos, measurements (08wn-feedback.js)
+  if (d.kind === 'checkin' && guided()) return ck3Open(d);
+  const step = guided() && stepForm(d.form.qs.length, fmPhone()),
+    draft = fmDraftGet(d),
+    later = guided()
+      ? `<button class="btn ghost" data-act="fmLater" id="fmLater">${step ? 'Finish later' : 'Save and finish later'}</button>`
+      : '';
   openSheet(
-    `${sh((d.form.title || FORM_KINDS[d.kind]) + ' for ' + CG.coach.coach_name)}<div class="sheet-b">${d.kind === 'checkin' ? `<div class="card" style="padding:6px 14px"><div class="tiny muted" style="padding-top:6px">Sent with your answers, from your diary</div>${ckFigureRows(ckFigures())}</div>` : ''}
-    ${formFields(d.form.qs, 'ckA')}
+    `${sh((d.form.title || FORM_KINDS[d.kind]) + ' for ' + CG.coach.coach_name)}<div class="sheet-b">${draft ? `<div class="banner" id="fmPicked">${ic('edit')}<span>Picking up where you left off. <button class="link" data-act="fmRestart">Start again</button></span></div>` : ''}${step ? `<div class="fm-prog" id="fmProg"><span class="tiny muted" id="fmStepN"></span><span class="bar"><i id="fmStepBar"></i></span></div>` : ''}${d.kind === 'checkin' ? `<div class="card" id="fmFig" style="padding:6px 14px"><div class="tiny muted" style="padding-top:6px">Sent with your answers, from your diary</div>${ckFigureRows(ckFigures())}</div>` : ''}
+    ${formFields(d.form.qs, 'ckA', step)}
     <p class="tiny muted">${d.kind === 'checkin' ? 'Only figures from what you share with your coach are included. You can send it again until they reply.' : 'Your answers go to your coach and to nobody else.'}</p>${d.kind === 'self' ? `<p class="tiny muted">${SUPPORT_LINE}</p>` : ''}</div>
-    <div class="sheet-f"><button class="btn ember" data-act="cgCheckinSend" id="ckGo">Send to ${esc(CG.coach.coach_name)}</button></div>`,
+    <div class="sheet-f">${step ? `<button class="btn ghost" data-act="fmPrev" id="fmBack" style="width:auto">${ic('chev-l')} Back</button>${later}<button class="btn ember" data-act="fmNext" id="ckGo">Next</button>` : `${later}<button class="btn ember" data-act="cgCheckinSend" id="ckGo">Send to ${esc(CG.coach.coach_name)}</button>`}</div>`,
     true,
   );
+  FST = step ? { i: 0, qs: d.form.qs, pre: 'ckA', end: 'Send to ' + CG.coach.coach_name } : null;
+  if (draft) fmFill(d.form.qs, 'ckA', draft.v);
+  if (step) fmStep(draft ? Math.min(draft.i || 0, d.form.qs.length - 1) : 0);
+};
+/* ---------- filling a form on a phone: one question a screen, and saving part-way ----------
+   A long consultation is the form most often left half done. On a phone each question has a screen of its own
+   with a line of progress; on any screen the answers so far can be kept on this device and picked up later. The
+   kept answers never leave the device until the person sends the form, and go when they sign out. */
+const fmPhone = () => isNative() || matchMedia('(max-width: 640px)').matches;
+let FST = null;
+const fmDraftKey = d => [d.kind, d.form.title || '', d.form.qs.length, d.kind === 'pkg' ? d.week : ''].join('|');
+const fmDraftAt = () => 'ember:fmDraft:' + (Store.uid || 'me');
+function fmDraftGet(d) {
+  const all = LS.get(fmDraftAt()) || {},
+    x = all[fmDraftKey(d)];
+  return x && Array.isArray(x.v) && x.v.length === d.form.qs.length ? x : null;
+}
+function fmDraftPut(d, i) {
+  const all = LS.get(fmDraftAt()) || {};
+  all[fmDraftKey(d)] = { v: fmRaw(d.form.qs, 'ckA'), i: i || 0, at: today() };
+  LS.set(fmDraftAt(), all);
+}
+function fmDraftDrop(d) {
+  const all = LS.get(fmDraftAt()) || {};
+  delete all[fmDraftKey(d)];
+  LS.set(fmDraftAt(), all);
+}
+/* what is in each field as it stands, to keep and to put back (photos are not kept: each is shared as it is taken) */
+function fmRaw(qs, pre) {
+  return qs.map((q, i) => {
+    const el = $('#' + pre + i);
+    if (!el || el.dataset.photo) return null;
+    if (el.classList.contains('opts')) return $$('button[aria-pressed="true"]', el).map(b => b.dataset.v);
+    return String(el.value || '');
+  });
+}
+function fmFill(qs, pre, vals) {
+  qs.forEach((q, i) => {
+    const el = $('#' + pre + i),
+      v = vals[i];
+    if (!el || v == null || el.dataset.photo) return;
+    if (el.classList.contains('opts')) {
+      const on = Array.isArray(v) ? v.map(String) : [];
+      $$('button', el).forEach(b => b.setAttribute('aria-pressed', String(on.includes(b.dataset.v))));
+      $$(`.fq-if[data-if="${el.id}"]`).forEach(w => (w.hidden = !on.includes(w.dataset.v)));
+    } else el.value = String(v);
+  });
+}
+/* the questions asked this time: one that hangs on an earlier answer is passed over while it is hidden */
+const fmAsked = i => {
+  const w = $(`.fq-st[data-st="${i}"]`);
+  return !!w && !w.querySelector('.fq-if[hidden]');
+};
+function fmStep(i) {
+  if (!FST) return;
+  const n = FST.qs.length;
+  if (!fmAsked(i)) i = [...Array(n).keys()].find(j => j >= i && fmAsked(j)) ?? 0;
+  FST.i = i;
+  $$('.fq-st').forEach(w => (w.hidden = +w.dataset.st !== i));
+  const asked = [...Array(n).keys()].filter(fmAsked),
+    at = asked.indexOf(i) + 1,
+    last = !asked.some(j => j > i);
+  $('#fmStepN').textContent = `Question ${at} of ${asked.length}`;
+  $('#fmStepBar').style.width = Math.round((at / asked.length) * 100) + '%';
+  if ($('#fmFig')) $('#fmFig').hidden = i !== asked[0];
+  $('#fmBack').disabled = i === asked[0];
+  $('#ckGo').textContent = last ? FST.end : 'Next';
+  const f = $(`.fq-st[data-st="${i}"] .inp`);
+  if (f && !isNative()) f.focus({ preventScroll: true });
+  const b = $('#fmProg') && $('#fmProg').closest('.sheet-b');
+  if (b) b.scrollTop = 0;
+}
+A.fmNext = () => {
+  if (!FST) return;
+  const i = FST.i,
+    pv = FST.pre === 'pv', // the coach's preview: nothing is kept or sent
+    q = qNorm(FST.qs[i]),
+    a = formRead(FST.qs, FST.pre).answers[i];
+  if (q.r && !(a && a.a) && !pv) return toast('Please answer this one: it is needed.');
+  const nx = [...Array(FST.qs.length).keys()].find(j => j > i && fmAsked(j));
+  if (nx == null) return pv ? closeSheet() : A.cgCheckinSend();
+  if (!pv && FILL) fmDraftPut(FILL, nx);
+  fmStep(nx);
+};
+A.fmPrev = () => {
+  if (!FST) return;
+  const pv = [...Array(FST.i).keys()].reverse().find(fmAsked);
+  if (pv != null) fmStep(pv);
+};
+A.fmLater = () => {
+  if (!FILL) return;
+  fmDraftPut(FILL, FST ? FST.i : 0);
+  closeSheet();
+  toast('Saved on this phone. Open it again to carry on.', 'good');
+};
+A.fmRestart = () => {
+  if (!FILL) return;
+  fmDraftDrop(FILL);
+  closeSheet();
+  A.cgCheckin({ kind: FILL.kind });
 };
 A.cgCheckinSend = async () => {
   const d = FILL,
@@ -726,6 +943,7 @@ A.cgCheckinSend = async () => {
       d.kind,
       d.form.title || '',
     );
+    fmDraftDrop(d); // what was kept part-way is not kept once it is sent
     if (d.kind === 'consult') P.consultSent = P.co.consult.v;
     else if (d.kind === 'screen') P.screenSent = P.co.screen.v;
     else if (d.kind === 'self') P.selfSent = week;
@@ -784,7 +1002,7 @@ function ckSendFields(cur) {
     <textarea class="inp" id="ckAutoT" rows="2" maxlength="600" aria-label="Your message when it is ready">${esc(s.auto.text)}</textarea>
     ${chk('ckLate', s.late.on, 'Remind them if it is not in')}<select class="inp" id="ckLateN" aria-label="When to remind them">${[1, 2, 3].map(n => `<option value="${n}" ${n === s.late.n ? 'selected' : ''}>After ${n} day${n === 1 ? '' : 's'}</option>`).join('')}</select>
     <textarea class="inp" id="ckLateT" rows="2" maxlength="600" aria-label="Your reminder">${esc(s.late.text)}</textarea>
-    <p class="tiny muted">These are your own words, sent in your conversation at that time where they are, even when Ember is closed. {name} becomes their first name. They see each one marked Scheduled, and a reminder goes once.</p></div>`;
+    <p class="tiny muted">Each message starts as Ember's wording: change it to your own, or switch it off. They are sent in your conversation at that time where they are, even when Ember is closed. {name} becomes their first name. They see each one marked Scheduled, and a reminder goes once.</p></div>`;
 }
 /* the settings as the coach left them; null (with a word why) if one cannot be used */
 function ckSendRead() {
@@ -943,8 +1161,13 @@ A.cgCkDraft = async () => {
   }
 };
 A.cgCkReply = async () => {
-  const text = ($('#ckReply').value || '').trim();
+  // the review joins the overall words, each area's note and the changes made with it into one reply (ckJoinReply)
+  // the queue as it stood when Send was pressed: the page is redrawn once the reply has gone, without this one
+  const queue = RVW.q.slice(),
+    inPage = ckrOn() && !!$('#ckrBody'),
+    text = (inPage ? ckrText() : $('#ckReply').value || '').trim();
   if (text.length < 2) return toast('Write your reply first.');
+  if (text.length > 3900) return toast('That reply is too long to send. Shorten one of the notes.');
   const go = $('#ckSend'),
     rec = ($('#ckRec') ? $('#ckRec').value : '').trim(),
     c = getClient(CKO.c),
@@ -962,21 +1185,26 @@ A.cgCkReply = async () => {
     // a sample client: the reply stays with the sample on this device, and nothing is sent
     if (t) recOf(c.id).t = t;
     sampleCkReply(c, id, text + (rec ? '\n\nRecording: ' + rec : ''));
-    closeSheet();
+    vfSend(c, id); // a sample: the video is let go, never sent
+    ckrSent(id);
+    if (!inPage) closeSheet();
     if ($('#ccBody')) renderClient();
     render();
     toast('Reply kept. This is a sample client, so nothing was sent.', 'good');
-    return rvAfter(id);
+    return rvAfter(id, queue);
   }
   go.disabled = true;
   try {
+    // a video recorded with the reply goes first, as a message about this check-in (08vx-media.js)
+    if (!(await vfSend(c, id))) return void (go.disabled = false);
     if (t) {
       if (!(await pushAssign(c.uid, 't', t))) return void (go.disabled = false);
       recOf(c.id).t = t;
       saveCO();
     }
     await (await cgApi()).checkinReply(id, text + (rec ? '\n\nRecording: ' + rec : ''));
-    closeSheet();
+    ckrSent(id);
+    if (!inPage) closeSheet();
     CG.inboxAt = 0;
     CG.inbox2 = (CG.inbox2 || []).map(k =>
       k.id === id ? { ...k, feedback: text, feedback_at: new Date().toISOString() } : k,
@@ -984,7 +1212,7 @@ A.cgCkReply = async () => {
     await cgCkLoad(c);
     if (S.tab === 'forms' && !sheets.length) render(); // the Answers on the Forms page show it replied
     toast(t ? 'Reply sent, with new targets for them to accept.' : 'Reply sent.', 'good');
-    rvAfter(id);
+    rvAfter(id, queue);
   } catch (e) {
     go.disabled = false;
     toast(cgWhy(e));

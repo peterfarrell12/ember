@@ -1,0 +1,465 @@
+/* A client's nutrition in one flow (Targets and meal plan), supplement stacks, and the client's Supplements page.
+   08vn-nutriflow.js and 08wo-supps.js. Three columns on a computer, one after another on a phone. */
+.nf-cols {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+.nf-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+.nf-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.nf-h h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.nf-n {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--line);
+  color: var(--ink);
+  flex: none;
+}
+.nf-g {
+  gap: var(--s2);
+}
+.nf-burn {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.nf-burn > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  align-items: flex-start;
+}
+.nf-burn > div > span:first-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.nf-burn b {
+  font-size: 22px;
+}
+.nf-tg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.nf-t span {
+  font-size: 12px;
+}
+.nf-tg #nfK {
+  font-size: 22px;
+  font-weight: 700;
+}
+.nf-cur {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.nf-list {
+  display: flex;
+  flex-direction: column;
+}
+.nf-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.nf-row:last-child {
+  border-bottom: 0;
+}
+.nf-ra {
+  gap: var(--s3);
+  flex: none;
+}
+.nf-f {
+  gap: var(--s3);
+  align-items: center;
+}
+.sk-st {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.sk-n {
+  font-size: 14px;
+}
+.sk-it {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: 13px;
+  min-width: 0;
+}
+.sk-it .muted {
+  flex: none;
+}
+.sk-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sk-g {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.sk-g .sk-full {
+  grid-column: 1 / -1;
+}
+@media (max-width: 380px) {
+  .sk-g {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sk-open {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* the client's side */
+.sp-g {
+  margin-top: var(--s3);
+}
+.sp-card {
+  padding: 0 var(--s3);
+}
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.sp-row:last-child {
+  border-bottom: 0;
+}
+.sp-row .chk {
+  flex: none;
+  width: auto;
+  padding: var(--s3) 0;
+}
+.sp-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: none;
+  border: 0;
+  padding: var(--s3) 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sp-kv:last-child {
+  border-bottom: 0;
+}
+.sp-code b {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+@media (min-width: 1000px) {
+  body.cow .scrim.nf-dlg .sheet.full {
+    max-width: 1280px;
+    width: 100%;
+    height: 92%;
+    max-height: 92%;
+  }
+  body.cow .nf-dlg .nf-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s5);
+  }
+  body.cow .nf-dlg .nf-col + .nf-col {
+    border-left: 1px solid var(--line);
+    padding-left: var(--s5);
+  }
+}
+/* seven goal rates: two rows on a narrow column rather than off the side */
+.nf-col .seg[data-seg='nfRate'] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.nf-col .seg[data-seg='nfRate'] button {
+  padding: 0 2px;
+  font-size: 12px;
+}
+#nfOut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+/* ---------- a client's Nutrition: one day at the top (nuDay in 08vc-nutrition.js) ---------- */
+.nd-h {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.nd-strip {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(30px, 1fr));
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.nd-strip::-webkit-scrollbar {
+  display: none;
+}
+.nd-d {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 5px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.nd-d:hover {
+  background: var(--bg);
+}
+.nd-d[aria-pressed='true'] {
+  background: var(--bg);
+  border-color: var(--ink);
+}
+.nd-d small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.nd-d b {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.nd-col {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 52px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--line) 60%, transparent);
+}
+.nd-d.none .nd-col {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+.nd-b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--muted);
+}
+.nd-d.in .nd-b {
+  background: var(--good);
+}
+.nd-d.under .nd-b {
+  background: var(--ice);
+}
+.nd-d.over .nd-b {
+  background: var(--gold);
+}
+.nd-tg {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  height: 0;
+  border-top: 1.5px solid var(--ink);
+  opacity: 0.45;
+}
+.nd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+@container (min-width: 640px) {
+  .nd-body {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+.nd {
+  container-type: inline-size;
+}
+.nd-when {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.nd-when > .stack {
+  flex: 1;
+}
+.nd-big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: var(--s3) 0 var(--s2);
+}
+.nd-big b {
+  font-family: var(--display, inherit);
+  font-size: 34px;
+  line-height: 1;
+}
+.nd-big .pill {
+  align-self: center;
+}
+.nd-ms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+}
+.nd-m {
+  --mc: var(--m-p);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.nd-m.c {
+  --mc: var(--m-c);
+}
+.nd-m.f {
+  --mc: var(--m-f);
+}
+.nd-m.fi {
+  --mc: var(--ember);
+}
+.nd-m .between {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.nd-ml {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+.nd-ml::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mc);
+}
+.nd-bar {
+  display: block;
+  height: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mc) 14%, var(--line));
+  overflow: hidden;
+}
+.nd-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mc);
+}
+.nd-meals {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 2px 12px;
+  align-self: start;
+}
+.nd-ml-r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.nd-ml-r:first-child {
+  border-top: 0;
+}
+.nd-ml-r .grow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.nd-ml-r .grow .tiny {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nd-ml-r.none b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.nd-pcf {
+  white-space: nowrap;
+}
+.nd-go {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+@media (max-width: 400px) {
+  .nd-ms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nd-pcf {
+    display: none;
+  }
+}
+.nd-seg button {
+  height: 32px;
+  padding: 0 12px;
+}
+.nd-br {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nd-br .nd-bar {
+  flex: 1;
+}
+.nd-br .tiny {
+  min-width: 32px;
+  text-align: right;
+}

@@ -1,0 +1,687 @@
+/* The programme and workout builder with an account (08vw-progblocks.js, the page in 08vn-library.js): rows as a
+   table on a computer and as a card an exercise on a phone, blocks of rows done together in a box of their own,
+   the finisher sheet. The day is measured by its own width (container pbd), because the exercise list or Ember AI
+   beside it narrows it. */
+#lbBuild.pb .lb-bdays {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  container-name: pbd;
+}
+
+/* ---------- the two columns a programme may use ---------- */
+.pb-shows {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.pb-shl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pb-shows .chips {
+  flex-wrap: nowrap;
+}
+.pb-shows .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.pb-shn {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* ---------- a row ---------- */
+.lb-row.pb-row {
+  grid-template-columns: 18px minmax(140px, 1fr) 132px 52px 76px 58px 96px;
+  grid-template-areas:
+    'g n st s r t a'
+    '. sub sub sub sub sub sub';
+  gap: 2px 8px;
+  padding: 8px 0;
+}
+.pb-tp .lb-row.pb-row {
+  grid-template-columns: 18px minmax(140px, 1fr) 132px 52px 76px 80px 58px 96px;
+  grid-template-areas:
+    'g n st s r tp t a'
+    '. sub sub sub sub sub sub sub';
+}
+.pb-ri .lb-row.pb-row {
+  grid-template-columns: 18px minmax(140px, 1fr) 132px 52px 76px 54px 58px 96px;
+  grid-template-areas:
+    'g n st s r ri t a'
+    '. sub sub sub sub sub sub sub';
+}
+.pb-tp.pb-ri .lb-row.pb-row {
+  grid-template-columns: 18px minmax(140px, 1fr) 132px 52px 76px 80px 54px 58px 96px;
+  grid-template-areas:
+    'g n st s r tp ri t a'
+    '. sub sub sub sub sub sub sub sub';
+}
+.pb-row > .lb-grip {
+  grid-area: g;
+}
+.pb-row > .pb-ex,
+.pb-row.lb-rh > span:nth-child(2) {
+  grid-area: n;
+}
+.pb-row > .pb-c-st {
+  grid-area: st;
+}
+.pb-row > .pb-c-sets {
+  grid-area: s;
+}
+.pb-row > .pb-c-reps {
+  grid-area: r;
+}
+.pb-row > .pb-c-tempo {
+  grid-area: tp;
+}
+.pb-row > .pb-c-rir {
+  grid-area: ri;
+}
+.pb-row > .pb-c-rest,
+.lb-row.pb-row > .lb-rest {
+  grid-area: t;
+  display: flex;
+}
+.pb-row > .lb-ra {
+  grid-area: a;
+  width: auto;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.pb-row > .pb-sub {
+  grid-area: sub;
+}
+.lb-row.pb-row.lb-rh {
+  grid-template-rows: auto;
+  padding: 2px 0 6px;
+}
+.pb-row.lb-rh > span {
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+}
+.pb-row.lb-rh > span:nth-child(2),
+.pb-row.lb-rh > .pb-c-st {
+  text-align: left;
+}
+.pb-lab {
+  display: none;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+}
+.pb-ex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pb-ex .lb-rn {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+}
+.pb-ex .lb-rn .pb-l {
+  margin-right: 8px;
+}
+.pb-vid {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+.pb-vid .ic {
+  width: 15px;
+  height: 15px;
+}
+.pb-vid:hover {
+  color: var(--ink);
+  border-color: var(--muted);
+}
+.pb-vid.has {
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.lb-in .inp.pb-st {
+  height: 36px;
+  min-height: 0;
+  padding: 0 22px 0 10px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.pb-st.set {
+  border-color: var(--ember);
+  color: var(--ember-ink);
+}
+.pb-row .lb-ra .icon-btn {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+.pb-row .lb-ra .icon-btn:hover {
+  color: var(--ink);
+}
+.pb-row .lb-ra .ic {
+  width: 17px;
+  height: 17px;
+}
+/* the cue and the swaps: a quiet second line, there once either is written or asked for */
+.pb-sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 2px 0 2px 44px;
+}
+.pb-sub label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.pb-sub span {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.pb-sub .inp {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  padding: 0 8px;
+  border-radius: 8px;
+  border-color: transparent;
+  background: var(--surface-2);
+  font-size: 13.5px;
+}
+.pb-sub .inp:focus {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+/* ---------- a row's handle, and where a dragged row will land ---------- */
+.pb-row > .pb-grip {
+  position: relative;
+  width: 16px;
+  height: 28px;
+  border-radius: 6px;
+  background-position: center;
+  background-repeat: repeat;
+  background-size: 5px 6px;
+  background-clip: content-box;
+  padding: 5px 3px;
+  opacity: 0.5;
+}
+/* the handle is small to look at and comfortable to press */
+.pb-row > .pb-grip::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+.pb-row > .pb-grip:hover,
+.pb-row > .pb-grip:focus-visible {
+  opacity: 1;
+  background-color: var(--surface-2);
+}
+.lb-row.lb-after {
+  box-shadow: inset 0 -2px 0 var(--ember);
+}
+
+/* ---------- a block: rows done together, in one box ---------- */
+.pb-g {
+  margin: 8px -11px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ember);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.pb-g + .lb-row,
+.pb-g + .pb-g {
+  border-top: 0;
+}
+.pb-g + .pb-g {
+  margin-top: 10px;
+}
+.pb-g.pb-over {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+/* inside the box the rows need no bar of their own */
+.pb-g .lb-row.ss {
+  box-shadow: none;
+  padding-left: 0;
+}
+.pb-g .lb-row.ss.lb-before {
+  box-shadow: inset 0 2px 0 var(--ember);
+}
+.pb-g .lb-row.ss.lb-after {
+  box-shadow: inset 0 -2px 0 var(--ember);
+}
+.pb-g > .pb-gh + .lb-row {
+  border-top: 0;
+}
+.pb-gh {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 -10px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 0 11px 0 0;
+  background: var(--ember-soft);
+}
+.pb-gn {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 2px 10px;
+  flex-wrap: wrap;
+}
+.pb-gn b {
+  font-size: 14px;
+}
+.pb-gn small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.pb-gc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pb-gk {
+  margin: 0;
+}
+.pb-gk .inp {
+  height: 34px;
+  min-height: 0;
+  width: 128px;
+  padding: 0 24px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pb-gm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.pb-gm .inp {
+  width: 48px;
+  height: 34px;
+  min-height: 0;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pb-gm i {
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pb-gh .link {
+  flex: none;
+}
+.pb-gh .icon-btn {
+  width: 32px;
+  height: 32px;
+}
+.pb-ga {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 0 6px 26px;
+  border-top: 1px dashed var(--line);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+}
+.pb-ga:hover {
+  color: var(--ink);
+}
+.pb-ga .ic {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- under a day ---------- */
+.lb-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--s4);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.lb-adds .addline {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lb-adds .pb-fin {
+  color: var(--ink);
+}
+
+/* ---------- a laptop with the exercise list beside the day: the whole table still, drawn tighter ---------- */
+@container pbd (min-width: 621px) and (max-width: 760px) {
+  .lb-row.pb-row {
+    grid-template-columns: 16px minmax(110px, 1fr) 112px 44px 64px 50px 92px;
+    column-gap: 5px;
+  }
+  .pb-tp .lb-row.pb-row {
+    grid-template-columns: 16px minmax(100px, 1fr) 104px 42px 60px 66px 48px 92px;
+  }
+  .pb-ri .lb-row.pb-row {
+    grid-template-columns: 16px minmax(100px, 1fr) 104px 42px 60px 44px 48px 92px;
+  }
+  .pb-tp.pb-ri .lb-row.pb-row {
+    grid-template-columns: 16px minmax(90px, 1fr) 98px 40px 56px 62px 42px 46px 92px;
+  }
+  .pb-row .lb-in .inp {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .pb-vid {
+    width: 30px;
+  }
+}
+
+/* ---------- a phone, or a day made narrow: an exercise is a small card, every field with its name ---------- */
+@container pbd (max-width: 620px) {
+  #lbBuild .pb-rows .lb-row.pb-row.lb-rh {
+    display: none;
+  }
+  .lb-row.pb-row,
+  .pb-tp .lb-row.pb-row,
+  .pb-ri .lb-row.pb-row,
+  .pb-tp.pb-ri .lb-row.pb-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 12px 0;
+  }
+  .pb-row > .lb-grip,
+  .pb-row .pb-x {
+    display: none;
+  }
+  .pb-row > .pb-ex {
+    order: 1;
+    flex: 1 1 60%;
+    align-self: center;
+  }
+  .pb-row > .lb-ra {
+    order: 2;
+    flex: none;
+    height: 36px;
+    align-self: center;
+  }
+  .pb-row .lb-ra .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .pb-row > .lb-in {
+    order: 5;
+    flex: 1 1 52px;
+    min-width: 0;
+  }
+  /* the set type and the rest share a line, the numbers have the next */
+  .pb-row > .pb-c-st {
+    order: 3;
+    flex: 1 1 calc(100% - 96px);
+  }
+  .pb-row > .pb-c-rest {
+    order: 4;
+    flex: 0 0 88px;
+  }
+  .pb-row > .pb-sub {
+    order: 6;
+    flex: 1 1 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 0;
+  }
+  .pb-lab {
+    display: block;
+  }
+  .pb-row .lb-in .inp,
+  .lb-in .inp.pb-st {
+    height: 42px;
+    font-size: 16px;
+  }
+  .pb-sub .inp {
+    height: 38px;
+    font-size: 16px;
+  }
+  .pb-sub span {
+    width: 44px;
+  }
+  /* against a block's clock an exercise is one line: its name, and how much of it */
+  .pb-row.pb-clk > .pb-ex {
+    flex: 1 1 40%;
+  }
+  /* its video is in its menu, so the name has the room */
+  .pb-row.pb-clk .pb-vid {
+    display: none;
+  }
+  .pb-row.pb-clk > .pb-c-reps {
+    order: 2;
+    flex: 0 0 80px;
+    align-self: center;
+  }
+  .pb-row.pb-clk > .lb-ra {
+    order: 3;
+  }
+  .pb-row.pb-clk .pb-lab {
+    display: none;
+  }
+  .pb-g {
+    margin: 10px -8px;
+    padding: 0 8px;
+  }
+  .pb-gh {
+    margin: 0 -8px;
+    padding: 10px 6px 10px 10px;
+  }
+  .pb-gn {
+    flex: 1 1 100%;
+  }
+  .pb-gc {
+    flex: 1 1 100%;
+  }
+  .pb-gc > .icon-btn {
+    margin-left: auto;
+    width: 40px;
+    height: 40px;
+  }
+  .pb-gk .inp,
+  .pb-gm .inp {
+    height: 40px;
+    font-size: 16px;
+  }
+  .pb-gk .inp {
+    width: 124px;
+  }
+  .pb-ga {
+    min-height: 44px;
+    padding-left: 2px;
+  }
+  .lb-adds .addline {
+    min-height: 40px;
+  }
+}
+
+/* ---------- the finisher sheet ---------- */
+#pbFin .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.pb-fns {
+  display: flex;
+  gap: var(--s3);
+}
+.pb-fn .inp {
+  width: 96px;
+}
+.pb-fu {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: var(--s3) 0 var(--s2);
+}
+.pb-fu .chip-b {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.pb-fl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.pb-fx {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.pb-fx i {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.pb-fx span {
+  flex: 1;
+  min-width: 0;
+}
+.pb-fx small {
+  flex: none;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pb-fx[aria-pressed='true'] {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.pb-fx[aria-pressed='true'] i {
+  border-color: var(--ember);
+  background: var(--ember);
+  color: var(--on-ember);
+}
+
+/* ---------- a phone: what describes the programme folds to a line ---------- */
+.pb-det {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+}
+.pb-det span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pb-det b {
+  font-size: 14px;
+}
+.pb-det small {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pb-det .ic {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+@media (max-width: 699px) {
+  /* what blocks are is said once a programme has them */
+  .pb-blocks.one .tiny {
+    display: none;
+  }
+}
+
+/* ---------- a client's page: tempo and reps in reserve for them alone ---------- */
+.trs-show {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.trs-show .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.trs-show .tiny {
+  flex: 1 1 200px;
+}
+
+/* a long exercise name takes a second line before it is cut short, so "Incline dumbbell press" reads in full
+   when tempo and reps in reserve are both shown */
+.pb-ex .lb-rn .ell {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.2;
+}

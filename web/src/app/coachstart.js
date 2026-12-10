@@ -327,12 +327,18 @@ export const slugFrom = name =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 30);
 
-/** Where a person came to a coach's page from, as the launch kit marks each link. Only these words count. */
+/** Where a person came to a coach's page from: a mark on the link (the launch kit's links, the QR code) or what
+ * they answered to "How did you hear about me?" (HEARD in business.js). Only these words count. */
 export const LEAD_FROM = /** @type {const} */ ([
   ['story', 'your story'],
   ['post', 'your post'],
   ['bio', 'your bio link'],
   ['qr', 'the QR code'],
+  ['social', 'social media'],
+  ['friend', 'a friend or client'],
+  ['gym', 'the gym'],
+  ['search', 'a search'],
+  ['other', 'somewhere else'],
 ]);
 /** The mark on a page link, or ''. @param {string} s */
 export const leadFrom = s => (LEAD_FROM.some(x => x[0] === s) ? s : '');

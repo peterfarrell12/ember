@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { TOURS, tourSteps } from '../../src/app/tours.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -229,7 +230,7 @@ try {
       await pg.click('[data-act="csFinish"][data-then="look"]');
       await pg.waitForFunction(() => !document.querySelector('#csRun'));
       await pg.waitForSelector('#tour .tu-card h3');
-      assert.equal(await text(pg, '#tour .tu-card h3'), 'Your desk');
+      assert.equal(await text(pg, '#tour .tu-card h3'), tourSteps(TOURS.coach[0], true)[0].t);
       // what each new client gets, kept on the coach's account
       const co = await pg.evaluate(() => {
         const db = JSON.parse(localStorage.getItem('mockdb') || '{}'),
@@ -275,7 +276,7 @@ try {
     // the first line is the tour: it opens the list of chapters (the tour itself is walked in tour.e2e.mjs)
     await pg.click('#csSetup [data-act="tuOpen"]');
     await pg.waitForSelector('#tuList');
-    assert.equal(await pg.locator('#tuList .tu-chr').count(), 4);
+    assert.equal(await pg.locator('#tuList .tu-chr').count(), TOURS.coach.length);
     await pg.keyboard.press('Escape');
     await pg.click('[data-act="csAsk"]');
     await pg.fill('#csQ', 'How do I invite someone?');
@@ -286,8 +287,25 @@ try {
     assert.match(await text(pg, '.cs-answer'), /Invite a client/);
     assert.match(await pg.evaluate(() => window.__help), /How do I invite someone\?/);
     await pg.keyboard.press('Escape');
+    // hidden, Get set up can always be brought back: by Undo, and from Arrange
+    await pg.click('#csSetup [data-act="csHide"]');
+    await pg.waitForSelector('.toast:has-text("Bring it back from Arrange")');
+    assert.equal(await pg.locator('#csSetup').count(), 0);
+    await pg.click('.toast [data-act="csShow"]');
+    await pg.waitForSelector('#csSetup');
+    await pg.click('#csSetup [data-act="csHide"]');
+    await pg.waitForSelector('.toast');
+    await pg.click('nav.tabs [data-tab="more"]'); // Arrange is under More on a phone
+    await pg.click('#dhShort [data-act="dhArrange"]');
+    await pg.waitForSelector('#dhArSetup [data-act="csFlip"][aria-checked="false"]');
+    await shot(pg, '06b-arrange-setup-390');
+    await pg.click('#dhArSetup [data-act="csFlip"]');
+    await pg.waitForSelector('#dhArSetup [data-act="csFlip"][aria-checked="true"]');
+    await pg.keyboard.press('Escape');
+    await pg.click('nav.tabs [data-tab="home"]');
+    await pg.waitForSelector('#csSetup');
     // their own diary asks about their health information first
-    await pg.click('[data-act="modeToggle"]');
+    await pg.click('#chipMode'); // the Coach and Me switch in the header
     await pg.waitForSelector('#hcCard');
     await pg.context().close();
   });

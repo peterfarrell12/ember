@@ -1,0 +1,51 @@
+name: iPhone app compiles
+# Compiles the iPhone app, its widgets and its share extension for the simulator, with no signing, whenever
+# a pull request changes anything under web/ios. It proves the Swift builds; it does not make an app anyone
+# can install (that is Xcode Cloud, or "iPhone build to TestFlight"). The Swift cannot be compiled on the
+# Linux machines the other checks run on, so without this a mistake in it is only found on a Mac.
+on:
+  pull_request:
+    paths:
+      - 'web/ios/**'
+      - '.github/workflows/ios-compile.yml'
+  workflow_dispatch:
+concurrency:
+  group: ios-compile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    name: Compile for the simulator
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Use the newest Xcode on the machine
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Build the web app and copy it into the iPhone project
+        working-directory: web
+        run: |
+          npm ci
+          npx vite build
+          npx cap sync ios
+      - name: Compile the app, the widgets and the share extension
+        working-directory: web/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|^\*\*" || true
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/build.log"
+      - name: Keep the build log when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ${{ runner.temp }}/build.log

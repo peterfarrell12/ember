@@ -70,12 +70,12 @@ const sportMet = n => {
   return k ? k[1] : 5;
 };
 const xk = (met, mult, min) => Math.max(0, r0(((met * mult - 1) * P.kg * min) / 60));
-const XSRC = { m: '', ad: 'Device', ah: 'Health', wh: 'WHOOP', csv: 'Import' };
+const XSRC = { m: '', ad: 'Device', ah: 'Health', hc: 'Health', wh: 'WHOOP', csv: 'Import' };
 /* ---------- a workout on the day ----------
    One that a watch or strap recorded says when it began and what the body did (xRich): its row shows that,
    and opens the whole of it. One logged by hand or from a file stays the plain row it always was. */
 const xRich = x => !!(x.at || x.sid || x.hr || x.sn);
-/* who recorded it, in a word: the app that wrote it into Apple Health if that is known */
+/* who recorded it, in a word: the app that wrote it into Apple Health or Health Connect if that is known */
 const xFrom = x => x.via || XSRC[x.src] || '';
 const xClock = (at, addMin) => {
   const m = xMinsOf(at);
@@ -112,14 +112,15 @@ A.xOpen = async ({ id }) => {
   const d = await loadDay(S.date),
     x = d.x.find(v => v.id === id);
   if (!x) return;
-  const phone = x.via === 'Apple Watch' || x.via === 'iPhone',
+  const phone = ['Apple Watch', 'iPhone', 'Pixel Watch', 'Galaxy Watch'].includes(x.via),
+    store = x.src === 'hc' ? 'Health Connect' : 'Apple Health',
     from =
       x.src === 'wh'
         ? 'From WHOOP'
-        : x.src === 'ah'
+        : x.src === 'ah' || x.src === 'hc'
           ? x.via && !phone
-            ? 'Recorded by ' + x.via + ', read from Apple Health'
-            : 'From Apple Health' + (phone ? ', recorded on your ' + x.via : '')
+            ? 'Recorded by ' + x.via + ', read from ' + store
+            : 'From ' + store + (phone ? ', recorded on your ' + x.via : '')
           : XSRC[x.src]
             ? 'From ' + (x.src === 'csv' ? 'a file you brought in' : 'your device')
             : x.tr
@@ -215,6 +216,7 @@ A.saveExercise = async () => {
     k = r0(num($('#exK').value)),
     km = r1(num($('#exKm').value));
   if (min <= 0 && k <= 0) return toast('Enter how long you went for.');
+  if (min > 1440) return toast('A day has 1,440 minutes. Check how long you went for.');
   const d = await loadDay(S.date);
   const x = { id: newId(), n, k, min, ...(km ? { km } : {}), src: 'm' };
   d.x.push(x);
@@ -279,7 +281,7 @@ A.xRestore = async (_, el) => {
   const old = d.date < addDays(today(), -13);
   toast(
     !asked
-      ? 'Sync the app or device it came from, under You, Connections, and it will be back.'
+      ? 'Sync the app or device it came from, under ' + setAt('conn') + ', and it will be back.'
       : old
         ? 'Asked again. A workout from more than a fortnight ago may be too old for the device to send.'
         : 'Asked your devices again. What they hold for this day is back.',
@@ -297,7 +299,7 @@ A.xRestore = async (_, el) => {
    - anything the person logged by hand, and any training session done in Ember, is never touched;
    - a session the person removed stays removed (the day remembers its id in `xr`).
    Returns how many were added; an improved copy is not counted as new. */
-const X_RANK = { wh: 3, ah: 2, ad: 1, csv: 1 };
+const X_RANK = { wh: 3, ah: 2, hc: 2, ad: 1, csv: 1 };
 const X_DETAIL = ['at', 'hr', 'hx', 'sn', 'up', 'z', 'via', 'sid'];
 const xMinsOf = at => (/^\d\d:\d\d$/.test(at || '') ? +at.slice(0, 2) * 60 + +at.slice(3) : null);
 /* is this the same session as one already there? By the clock when both say when they began; otherwise,
@@ -465,6 +467,14 @@ A.saveWeight = async () => {
   const kg = r1(num($('#wtKg').value)),
     d = $('#wtD').value || today();
   if (kg < 25 || kg > 400) return toast('Enter a weight in kilograms.');
+  // a figure a long way from the last weigh-in is nearly always a slip of the thumb: said once before it is saved
+  const near = P.wts.filter(w => w.d !== d).pop();
+  if (guided() && near && Math.abs(kg - near.kg) > Math.max(15, near.kg * 0.15) && A.saveWeight.sure !== kg) {
+    A.saveWeight.sure = kg;
+    return toast(
+      'That is ' + r1(Math.abs(kg - near.kg)) + ' kg from your last weigh-in. Check it, or tap again to save.',
+    );
+  }
   const had = P.wts.some(w => w.d === d);
   P.wts = P.wts
     .filter(w => w.d !== d)
@@ -577,7 +587,7 @@ A.retune = () => {
 /* ---------- progress sub-views ---------- */
 function viewProgress() {
   const v = S.pv || 'food';
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>
+  return `${navNew() ? '' : `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>`}
   <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
     ['weight', mineOn() ? 'Body' : 'Weight'],
@@ -596,14 +606,15 @@ function viewProgress() {
     .join('')}</div>
   ${v === 'cyc' && cyOn() ? viewCycle() : v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
-function viewWeight() {
+/* `days` is given by the Body view, whose one period at the top of the page sets the chart's too */
+function viewWeight(days) {
   const ts = trendSeries(),
     tk = today();
   const add = `<button class="btn sm ghost" data-act="addWeight">${ic('plus')} Weigh-in</button>`;
   if (!ts.length)
     return `<section class="card stack"><div class="between"><h2>Weight</h2>${add}</div><p class="empty">No weigh-ins yet. Add one, or bring your history in from Apple Health or a scale app export.</p><button class="link" data-act="openConnections" style="align-self:flex-start">Import my history</button></section>`;
   const last = ts[ts.length - 1],
-    rng = S.wr === undefined ? 90 : S.wr;
+    rng = days !== undefined ? days : S.wr === undefined ? 90 : S.wr;
   const from = rng ? addDays(tk, -rng) : ts[0].d;
   let pts = ts.filter(x => x.d >= from);
   if (pts.length < 2) pts = ts.slice(-Math.min(ts.length, 8));
@@ -675,17 +686,21 @@ function viewWeight() {
       <p class="small muted">Worked out from ${m.days} logged days averaging ${fmt(m.avg)} kcal and how your trend weight moved over ${m.span} days. The formula guessed ${fmt(m.formula)}${m.device ? ', and your devices report ' + fmt(m.device) : ''}.</p>
       <button class="btn sm ghost" data-act="retune" style="align-self:flex-start">Retune my calorie target</button>`;
   else
-    td = `<p class="small muted">${m.odd ? 'The numbers from the last four weeks do not add up to a believable figure yet. Keep logging full days and it will settle.' : 'Ember measures what you really burn from your food log and your weight trend. To unlock it it needs ' + [m.need.days ? m.need.days + ' more logged day' + (m.need.days === 1 ? '' : 's') : '', m.need.weighs ? m.need.weighs + ' more weigh-in' + (m.need.weighs === 1 ? '' : 's') : '', !m.need.days && !m.need.weighs && m.need.span ? 'weigh-ins spread over ' + r0(m.need.span) + ' more days' : ''].filter(Boolean).join(' and ') + '.'}${m.device ? ' Your devices report about ' + fmt(m.device) + ' kcal a day.' : ''}</p>`;
+    td = `<p class="small muted">${m.odd ? 'The numbers from the last four weeks do not add up to a believable figure yet. Keep logging full days and it will settle.' : 'Ember measures what you really burn from your food log and your weight trend. To unlock, it needs ' + [m.need.days ? m.need.days + ' more logged day' + (m.need.days === 1 ? '' : 's') : '', m.need.weighs ? m.need.weighs + ' more weigh-in' + (m.need.weighs === 1 ? '' : 's') : '', !m.need.days && !m.need.weighs && m.need.span ? 'weigh-ins spread over ' + r0(m.need.span) + ' more days' : ''].filter(Boolean).join(' and ') + '.'}${m.device ? ' Your devices report about ' + fmt(m.device) + ' kcal a day.' : ''}</p>`;
   return `<section class="card stack"><div class="between"><div><div class="muted small" style="font-weight:600">Trend weight</div><div class="num" style="font-size:40px;line-height:1.05">${r1(last.t)} kg</div></div>${add}</div>
     <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">Scale ${last.kg} kg · ${niceDate(last.d)}</span>${ts.length > 1 ? `<span class="pill">${sg(r1(last.t - ts[0].t))} since ${niceDate(ts[0].d)}</span>` : ''}</div>
-    ${chart}<div class="seg">${[
-      [30, '1 month'],
-      [90, '3 months'],
-      [365, '1 year'],
-      [0, 'All'],
-    ]
-      .map(([n, l]) => `<button data-act="wRange" data-n="${n}" aria-pressed="${rng === n}">${l}</button>`)
-      .join('')}</div>
+    ${chart}${
+      days !== undefined
+        ? ''
+        : `<div class="seg">${[
+            [30, '1 month'],
+            [90, '3 months'],
+            [365, '1 year'],
+            [0, 'All'],
+          ]
+            .map(([n, l]) => `<button data-act="wRange" data-n="${n}" aria-pressed="${rng === n}">${l}</button>`)
+            .join('')}</div>`
+    }
     <p class="tiny muted">The line is your trend, smoothed so water and salt do not throw it. Dots are what the scale said.</p>${cyBandNote()}</section>
   ${goal}
   <div class="stat4"><div class="stat"><div class="num">${sg(c7)}</div><span>Last 7 days</span></div><div class="stat"><div class="num">${sg(c30)}</div><span>Last 30 days</span></div><div class="stat"><div class="num">${pace == null ? 'n/a' : (pace > 0 ? '+' : '') + r1(pace) + ' kg'}</div><span>Pace per week</span></div><div class="stat"><div class="num">${bmi}</div><span>BMI</span></div></div>
@@ -1079,6 +1094,11 @@ function applyDeviceDays(days, end) {
       if (d[from] > 0) {
         h[to] = dp ? r1(d[from]) : r0(d[from]);
         any = true;
+        // a device's figure takes the place of one typed in by hand, and is no longer marked as typed
+        if (Array.isArray(h.ty) && h.ty.includes(to)) {
+          h.ty = h.ty.filter(f => f !== to);
+          if (!h.ty.length) delete h.ty;
+        }
       }
     // the night in stages: minutes light, deep, REM and awake
     if (Array.isArray(d.stages) && d.stages.length === 4 && d.stages.some(m => m > 0)) {
@@ -1087,6 +1107,8 @@ function applyDeviceDays(days, end) {
     }
     if (any) nd++;
   }
+  // a to-do linked to steps or sleep is looked at again once the rest of the sync has landed (08wh-habits.js)
+  if (nd && typeof hbRecheckSoon === 'function') hbRecheckSoon();
   return nd;
 }
 A.adSync = async () => {
@@ -1150,6 +1172,7 @@ A.adSync = async () => {
   }
 };
 A.openConnections = () => {
+  if (dvPage()) return; // with an account it is a page: Apps and devices (05l-devices.js)
   openSheet(
     `${sh(AI.mcp || hkHere() || whHere() ? 'Connections and import' : 'Import')}<div class="sheet-b">${hkHere() ? `<div id="hkCard">${hkCard()}</div>` : ''}${whHere() ? `<div id="whCard">${whCard()}</div>` : ''}${svHere() ? `<div id="svCard">${svCard()}</div>${garminCard()}` : ''}
     <div class="card stack${AI.mcp ? '' : ' hide'}"><div class="between"><h2>Apple Health, Garmin, WHOOP</h2>${P.ad ? `<span class="pill good">Synced ${niceDate(P.ad.at.slice(0, 10))}</span>` : ''}</div>
@@ -1335,6 +1358,7 @@ A.ideas = () => {
     <label class="f">Leave out<input class="inp" id="idAvoid" value="${esc(P.avoid || '')}" placeholder="Mushrooms, coriander" autocomplete="off" data-on="idAvoid"></label>
     <button class="btn ember" data-act="ideasGo">${ic('spark')} Cook me something</button>
     <button class="btn ghost" data-act="menuPhoto">${ic('menu')} Eating out? Scan the menu</button>
+    <button class="btn ghost" data-act="airOpen" id="idFridge">${ic('fork')} Cook from what I have</button>
     <div id="ideasOut"></div></div>`,
     true,
   );

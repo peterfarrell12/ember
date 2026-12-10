@@ -1,0 +1,567 @@
+/* ---------- Coach Command (08vq-command.js) and the coach's frame ----------
+   The bar across the top of the workspace, the day's numbers, the traffic-light board, the brief, and the
+   phone's numbers card, Clients and More. Spacing uses the tokens (--s1 to --s7). */
+
+/* the bar across the top on a computer: one search, then what filters the workspace and Add client */
+.co-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.co-top:not(.r) {
+  flex: 1 1 320px;
+  max-width: 560px;
+  margin-left: var(--s5);
+}
+.co-top.r {
+  flex: none;
+  margin-right: var(--s1);
+}
+.co-find {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+}
+.co-find svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.co-find span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.co-find kbd {
+  font: inherit;
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.co-find:hover {
+  border-color: var(--muted);
+}
+.co-add {
+  height: 40px;
+  white-space: nowrap;
+}
+@media (min-width: 1000px) {
+  /* the coach's side bar with an account: one flat list, so only the switch sits above it */
+  .sb-top.bare {
+    padding-bottom: var(--s3);
+  }
+  .sb-top.bare:empty {
+    padding: var(--s3) 0 0;
+  }
+  .sb-sep {
+    height: 1px;
+    margin: 6px 10px;
+    background: var(--line);
+  }
+}
+
+/* ---------- the day's numbers ---------- */
+.cm-nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.cm-num {
+  --tone: var(--ember);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 14px var(--s4) 13px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  text-align: left;
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.cm-num.good {
+  --tone: var(--good);
+}
+.cm-num.warn {
+  --tone: var(--gold);
+}
+.cm-num.bad {
+  --tone: var(--bad);
+}
+.cm-num.pay {
+  --tone: var(--ice);
+}
+button.cm-num:hover {
+  border-color: color-mix(in srgb, var(--tone) 55%, var(--line));
+}
+button.cm-num:active {
+  transform: translateY(1px);
+}
+.cm-nh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.cm-nl {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-ni {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+}
+.cm-ni .ic {
+  width: 15px;
+  height: 15px;
+}
+.cm-num b {
+  font-family: var(--display, inherit);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.cm-num.warn:not(.nil) b {
+  color: var(--gold-ink);
+}
+.cm-num.bad:not(.nil) b {
+  color: var(--bad);
+}
+.cm-num.nil b {
+  color: var(--muted);
+}
+.cm-nb {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 12%, var(--line));
+  overflow: hidden;
+}
+.cm-nb i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+}
+.cm-ns {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- the board, with the brief and activity beside it ---------- */
+.cm-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+  align-items: start;
+}
+@media (min-width: 1000px) {
+  .cm-main {
+    grid-template-columns: minmax(0, 2.15fr) minmax(260px, 1fr);
+  }
+}
+.cm-bh {
+  align-items: flex-start;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.cm-bh p {
+  margin: 2px 0 0;
+}
+.cm-days {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.cm-days .dh-n {
+  margin-left: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cm-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+.cm-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2);
+  border-radius: 14px;
+  background: var(--surface-2);
+  min-height: 132px;
+  border: 1px dashed transparent;
+}
+.cm-col.cm-over {
+  border-color: var(--muted);
+  background: var(--bg);
+}
+.cm-ch {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 4px 6px 2px;
+  font-size: 13.5px;
+}
+.cm-ch b {
+  flex: 1;
+}
+.cm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+}
+.cm-dot.g {
+  background: var(--good);
+}
+.cm-dot.a {
+  background: var(--gold);
+}
+.cm-dot.r {
+  background: var(--bad);
+}
+/* a colour that is Ember's suggestion is drawn hollow until the coach makes it theirs */
+.cm-dot.sug {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.cm-dot.sug.g {
+  color: var(--good);
+}
+.cm-dot.sug.a {
+  color: var(--gold);
+}
+.cm-dot.sug.r {
+  color: var(--bad);
+}
+.cm-none {
+  padding: 10px 6px;
+  margin: 0;
+}
+.cm-card {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: grab;
+}
+.cm-card.sug {
+  border-style: dashed;
+}
+.cm-card.dragging {
+  opacity: 0.45;
+}
+.cm-card:hover {
+  border-color: var(--muted);
+}
+.cm-open {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 2px 10px 12px;
+  text-align: left;
+  border-radius: inherit;
+  cursor: inherit;
+}
+.cm-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+}
+.cm-top b {
+  min-width: 0;
+}
+.cm-pct {
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.cm-note {
+  font-size: 12.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cm-flag {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--bad);
+}
+.cm-flag svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 1px;
+}
+.cm-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* beside the card's own button, never over it */
+.cm-set {
+  flex: none;
+  margin: 3px 2px 0 0;
+  width: 32px;
+  height: 32px;
+}
+/* the columns stack where three would be too narrow to read: a phone, or a narrow board */
+@media (max-width: 760px) {
+  .cm-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cm-col {
+    min-height: 0;
+  }
+}
+
+/* the light and note sheet */
+.cm-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.cm-pk {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 10px;
+  min-height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+.cm-pk span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cm-pk[aria-checked='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+@media (max-width: 360px) {
+  .cm-pick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* a light in a list of clients */
+.cm-lp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.crow .cm-lp {
+  display: flex;
+  margin-top: 4px;
+}
+
+/* ---------- the brief ---------- */
+.cm-brief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.cm-bl {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.cm-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.cm-ai p {
+  margin: 0;
+}
+.cm-gr .mx-t {
+  width: 100%;
+}
+
+/* ---------- the phone ---------- */
+.cm-pnums {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: var(--s4);
+  border-radius: var(--r);
+  background: var(--hero);
+  color: var(--hero-ink);
+  text-align: left;
+}
+.cm-ph {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.cm-pt {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hero-mute);
+}
+.cm-pin {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--hero-ink);
+}
+.cm-pb {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hero-line);
+  overflow: hidden;
+}
+.cm-pb i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hero-good);
+}
+.cm-pg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.cm-pn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 10px 2px 9px;
+  border-radius: 12px;
+  background: var(--hero-line);
+  color: inherit;
+  min-width: 0;
+}
+button.cm-pn:active {
+  transform: translateY(1px);
+}
+.cm-pn small::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--hero-mute);
+}
+.cm-pn.in small::before,
+.cm-pn.due small::before {
+  background: var(--hero-fill);
+}
+.cm-pn.done small::before {
+  background: var(--hero-good);
+}
+.cm-pn.over:not(.nil) small::before {
+  background: #f1c66b;
+}
+.cm-pn.missed:not(.nil) small::before {
+  background: var(--hero-bad);
+}
+.cm-pn b {
+  font-family: var(--display, inherit);
+  font-size: 22px;
+  line-height: 1.1;
+}
+.cm-pn.nil b {
+  opacity: 0.6;
+}
+.cm-pn small {
+  font-size: 11.5px;
+  color: var(--hero-mute);
+}
+.dh-sc {
+  position: relative;
+}
+.cm-tn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ember);
+  color: var(--on-ember);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* the Check-ins queue reached from More on a phone: its four filters scroll in their own row and
+   never push the page wider than the screen */
+@media (max-width: 700px) {
+  .ckq-bar .seg {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ckq-bar .seg button {
+    padding: 0 10px;
+    flex: 0 0 auto;
+  }
+}

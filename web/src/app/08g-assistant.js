@@ -113,7 +113,7 @@ A.assistant = async () => {
     }
   }
   openSheet(
-    `<div class="sheet-h"><div class="grow"><h3>Assistant</h3><div class="tiny muted" id="asSub">Say what you ate, ask how the day is going, or have it move a session.</div></div><button class="icon-btn hide" id="asSpk" data-act="asMute" aria-label="Spoken replies"></button><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    `<div class="sheet-h"><div class="grow"><h3>Ember AI</h3><div class="tiny muted" id="asSub">Say what you ate, ask how the day is going, or have it move a session.</div></div><button class="icon-btn hide" id="asSpk" data-act="asMute" aria-label="Spoken replies"></button><button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
     <div class="sheet-b chat" id="asBody"></div>
     <div class="chat-f"><div class="also ch-q" id="asChips"></div><div class="as-live hide" id="asLive"></div>
       <div class="row" style="align-items:flex-end;gap:8px">${AI.dict ? `<button class="mic as-mic" id="asMic" data-act="asMic" aria-label="Talk">${ic('mic')}</button>` : ''}<textarea class="inp" id="asT" rows="1" placeholder="${AI.dict ? 'Or type it' : 'Type, or use the microphone key on your keyboard'}" autocapitalize="sentences"></textarea><button class="btn sm ember" data-act="asGo" aria-label="Send">${ic('send')}</button></div></div>`,
@@ -904,7 +904,7 @@ async function asDo(a) {
       return 'Skipped the session on ' + shortDate(f) + '. The ones after it move up.';
     }
     case 'start_session':
-      if (!activeProg()) return 'There is no program set, so there is no session to start.';
+      if (!activeProg()) return 'There is no programme set, so there is no session to start.';
       AS.after = () => A.trainStart();
       return '';
     case 'message_coach': {
@@ -1081,9 +1081,15 @@ function asPrompt() {
    gets its answer in the panel. Anything longer can be carried into the chat, which keeps the conversation. */
 const VO_OK =
   /^(Logged|Added|Took off|Weigh-in saved|Recovery check-in saved|Moved|Skipped|Booked|Cancelled (?!\.)|Removed|Targets changed|Sent)\b/;
-A.voice = async () => {
+A.voice = async o => {
+  // say: words already said somewhere else (to Siri, kept by a widget), to be worked out as if just heard
+  const say = o && typeof o.say === 'string' ? o.say.trim() : '';
   if (AS) return;
-  if (!AI.sample || !AI.dict) return A.assistant();
+  if (!AI.sample || !AI.dict) {
+    await A.assistant();
+    if (say && AS) asSend(say);
+    return;
+  }
   AS = asNew(true);
   AS.from = AS_LOG.length; // what was said before the panel opened is not this conversation
   if (S.date !== today()) {
@@ -1108,7 +1114,10 @@ A.voice = async () => {
   loadDB('gen');
   loadDB('br');
   loadGym();
-  A.asMic();
+  if (say) {
+    AS.voice = true;
+    asSend(say);
+  } else A.asMic();
 };
 function voEnd() {
   const a = AS,

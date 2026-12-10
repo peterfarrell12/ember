@@ -30,11 +30,14 @@ let celeOpen = false;
 function flushCele() {
   if (celeOpen || !celeQ.length || (AS && AS.ov)) return; // a celebration waits for the voice panel to close
   // everything earned by one action is shown on one card: the first is the headline, the rest are listed under it
+  // a workout's finish asks how it felt, so it is always the headline: a first session's Day 1 card is listed under it
+  const fi = celeQ.findIndex(q => q.fin);
+  if (fi > 0) celeQ.unshift(celeQ.splice(fi, 1)[0]);
   const c = { ...celeQ.shift() };
   if (celeQ.length) {
     const rest = celeQ.splice(0, celeQ.length);
-    c.list = (c.list || []).concat(rest.map(r => [r.title, 'Also', 1]));
-    c.rewards = (c.rewards || []).concat(...rest.map(r => r.rewards || []));
+    // each of the others says what it brought beside its own name, so no reward is shown twice or left unexplained
+    c.list = (c.list || []).concat(rest.map(r => [r.title, (r.rewards || []).join(', ') || 'Earned', 1]));
     c.confetti = c.confetti || rest.some(r => r.confetti);
   }
   celeOpen = true;
@@ -43,9 +46,10 @@ function flushCele() {
     <h3>${esc(c.title)}</h3>${c.sub ? `<p class="muted">${esc(c.sub)}</p>` : ''}
     ${c.list ? `<ul>${c.list.map(l => `<li class="${l[2] ? '' : 'no'}"><span>${esc(l[0])}</span><b class="tn">${esc(l[1])}</b></li>`).join('')}</ul>` : ''}
     ${c.rewards && c.rewards.length ? `<div class="rw">${c.rewards.map(r => `<span class="pill gold">${esc(r)}</span>`).join('')}</div>` : ''}
-    <button class="btn" data-act="celeNext">Continue</button></div></div>`;
+    ${c.fin ? finBlock(c) : ''}
+    ${c.fin ? `<div class="fin-btns"><button class="btn ghost" data-act="finShare">Share</button><button class="btn" data-act="celeNext">Continue</button></div>` : `<button class="btn" data-act="celeNext">Continue</button>`}</div></div>`;
   if (c.confetti) confetti();
-  const b = $('#cele .btn');
+  const b = $('#cele [data-act="celeNext"]');
   if (b) b.focus({ preventScroll: true });
 }
 function confetti() {
@@ -150,20 +154,33 @@ const closeAll = () => closeSheet(sheets.length);
 const topSheet = () => (sheets.length ? sheets[sheets.length - 1].firstElementChild : null);
 const sh = (title, extra = '') =>
   `<div class="sheet-h"><h3>${esc(title)}</h3>${extra}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>`;
+/* the click that puts the open menu away. It is taken back whenever the menu goes another way (a sheet closing,
+   another menu opening), or it would be left to shut the next menu on the very click that opened it */
+let menuOff = null;
 function closeMenu() {
   const m = $('.menu');
   if (m) m.remove();
+  if (menuOff) {
+    document.removeEventListener('click', menuOff);
+    menuOff = null;
+  }
 }
 function openMenu(anchor, items) {
   closeMenu();
   const m = document.createElement('div');
   m.className = 'menu';
+  // an item can also be a choice (on: ticked or not), carry a count (n) or a state's dot (dot), or be a line of
+  // words with nothing to press (note)
+  m.setAttribute('role', 'menu');
   m.innerHTML = items
-    .map(
-      i =>
-        `<button data-act="${i.act}" ${Object.entries(i.data || {})
-          .map(([k, v]) => `data-${k}="${esc(v)}"`)
-          .join(' ')}>${ic(i.icon)}${esc(i.label)}</button>`,
+    .map(i =>
+      i.note
+        ? `<p class="menu-n tiny muted">${esc(i.note)}</p>`
+        : `<button data-act="${i.act}" ${Object.entries(i.data || {})
+            .map(([k, v]) => `data-${k}="${esc(v)}"`)
+            .join(
+              ' ',
+            )} ${i.on == null ? 'role="menuitem"' : `role="menuitemcheckbox" aria-checked="${!!i.on}"`}>${i.on != null ? `<span class="menu-c">${i.on ? ic('check') : ''}</span>` : ''}${i.dot ? `<i class="dh-k ${i.dot}"></i>` : i.icon ? ic(i.icon) : ''}<span class="menu-l">${esc(i.label)}</span>${i.n != null ? `<span class="menu-k tn">${i.n}</span>` : ''}</button>`,
     )
     .join('');
   const app = $('#app').getBoundingClientRect(),
@@ -171,7 +188,11 @@ function openMenu(anchor, items) {
   $('#app').appendChild(m);
   m.style.top = Math.min(r.bottom - app.top + 6, app.height - m.offsetHeight - 12) + 'px';
   m.style.right = Math.max(12, app.right - r.right) + 'px';
-  setTimeout(() => document.addEventListener('click', closeMenu, { once: true }), 0);
+  setTimeout(() => {
+    if (!m.isConnected || menuOff) return;
+    menuOff = () => closeMenu();
+    document.addEventListener('click', menuOff, { once: true });
+  }, 0);
 }
 
 /* ---------- main render ---------- */
@@ -185,15 +206,18 @@ function render() {
   setTimeout(sqOfferInvite, 0);
   setTimeout(cgOfferInvite, 0);
   setTimeout(cgOfferPage, 0);
+  setTimeout(tmOfferInvite, 0);
   const st = streak();
   const cs = $('#chipStreak');
   cs.classList.toggle('off', !st.todayDone);
   cs.querySelector('span').textContent = st.count;
   cs.title = st.atRisk ? 'Log something today to keep your streak' : 'Day streak';
   $('#chipGems span').textContent = fmt(P.gems);
-  $$('nav.tabs .tab').forEach(b =>
-    b.dataset.tab === S.tab ||
-    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab))
+  const curTab = navNew() ? nvCur() : S.tab;
+  $$('nav.tabs .tab, nav.tabs .fab.home').forEach(b =>
+    b.dataset.tab === curTab ||
+    (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab)) ||
+    (isCoach() && guided() && coTabLit(b.dataset.tab || ''))
       ? b.setAttribute('aria-current', 'page')
       : b.removeAttribute('aria-current'),
   );
@@ -225,19 +249,29 @@ function render() {
         ? viewCoach()
         : S.tab === 'today'
           ? viewToday()
-          : S.tab === 'train'
-            ? navNew()
-              ? viewTrainNew()
-              : viewTrain()
-            : S.tab === 'nutrition' && navNew()
-              ? viewNutrition()
-              : S.tab === 'progress'
-                ? viewProgress()
-                : S.tab === 'quests'
-                  ? questsHead() + viewQuests()
-                  : S.tab === 'settings' && guided()
-                    ? viewMySettings()
-                    : viewMore()) +
+          : S.tab === 'hub' && navNew()
+            ? viewHub()
+            : S.tab === 'you' && navNew()
+              ? viewMoreNew()
+              : S.tab === 'train'
+                ? navNew()
+                  ? viewTrainNew()
+                  : viewTrain()
+                : S.tab === 'nutrition' && navNew()
+                  ? viewNutrition()
+                  : S.tab === 'cookbook' && navNew()
+                    ? viewCookbook()
+                    : S.tab === 'shop' && navNew()
+                      ? viewShop()
+                      : S.tab === 'progress'
+                        ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                        : S.tab === 'quests'
+                          ? questsHead() + viewQuests()
+                          : S.tab === 'devices' && navNew()
+                            ? viewDevices()
+                            : S.tab === 'settings' && guided()
+                              ? viewMySettings()
+                              : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {
@@ -335,7 +369,7 @@ function viewFood() {
     <div class="grid3 small"><div><b style="color:var(--m-p)">${r0((pk / sum) * 100)}%</b> protein</div><div><b style="color:var(--m-c)">${r0((ck / sum) * 100)}%</b> carbs</div><div><b style="color:var(--m-f)">${r0((fk / sum) * 100)}%</b> fat</div></div></section>
   <section class="card"><div class="between"><h2>${MONTHS[m0]}</h2><span class="muted small">${ic('flame', 'fill')} ${streak().count}-day streak</span></div>
     <div class="cal" style="margin-top:12px">${cal}</div>
-    <div class="row tiny muted" style="gap:12px;margin-top:10px;flex-wrap:wrap"><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--ember)"></i>Logged</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--good)"></i>Closed in zone</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--ice-soft);border:1px solid var(--ice)"></i>Streak freeze</span></div></section>`;
+    <div class="row tiny muted" style="gap:12px;margin-top:10px;flex-wrap:wrap"><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:color-mix(in srgb, var(--ink) 18%, var(--surface-2))"></i>Logged</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--good)"></i>Closed in zone</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:var(--ice-soft);border:1px solid var(--ice)"></i>Streak freeze</span></div></section>`;
 }
 
 function viewQuests() {

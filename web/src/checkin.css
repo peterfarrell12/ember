@@ -1,0 +1,911 @@
+/* A check-in reviewed on one screen (08vw-review.js), a client's page in seven tabs, and the Check-ins page as a
+   queue (08vr-ckreview.js). The client's Feedback page and the weekly check-in in three steps are at the foot. */
+
+/* ---------- the coach's light: green, amber, red ---------- */
+.tl {
+  display: inline-flex;
+  gap: var(--s1);
+  flex-wrap: nowrap;
+}
+.tl-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tl-b i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.tl-b.a i {
+  background: var(--gold);
+}
+.tl-b.r i {
+  background: var(--bad);
+}
+.tl-b[aria-pressed='true'] {
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.tl-b.a[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.tl-b.r[aria-pressed='true'] {
+  border-color: var(--bad);
+  background: var(--ember-soft);
+  color: var(--bad);
+}
+
+/* ---------- the row under the tabs, where a tab holds more than one section ---------- */
+.csub {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  margin: calc(var(--s2) * -1) 0 0;
+}
+.csub button {
+  position: relative;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 99px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.csub button:hover {
+  color: var(--ink);
+}
+.csub button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.csub .ct-dot {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ---------- the review: the check-in, the week and weight, what stands out and quick changes ---------- */
+.rvw {
+  container: rvw / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.rvw > * {
+  min-width: 0;
+}
+.rvw-mid,
+.rvw-side {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+.rvw .card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin: 0;
+}
+.rvw h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 16px;
+  margin: 0;
+}
+.rvw h2 > svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+@container rvw (min-width: 700px) {
+  .rvw-ck {
+    grid-row: span 2;
+  }
+}
+@media (min-width: 1000px) {
+  /* two columns once there is room: the check-in on the left, the rest beside it */
+  body.cow .rvw {
+    grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.25fr);
+  }
+  body.cow .rvw-ck {
+    grid-row: 1 / span 2;
+  }
+  body.cow .rvw-mid,
+  body.cow .rvw-side {
+    grid-column: 2;
+  }
+  body.cow .rvw.min {
+    grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.8fr);
+  }
+  body.cow .rvw.min .rvw-mid {
+    grid-column: 1;
+  }
+  body.cow .rvw.min .rvw-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (min-width: 1380px) {
+  /* three, as drawn: the check-in, the week and weight, what stands out over quick changes */
+  body.cow .rvw {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1.3fr) minmax(240px, 0.82fr);
+  }
+  body.cow .rvw-ck {
+    grid-row: auto;
+  }
+  body.cow .rvw-mid {
+    grid-column: 2;
+  }
+  body.cow .rvw-side {
+    grid-column: 3;
+  }
+}
+
+/* the week, a row a figure and a column a day */
+.rvg {
+  display: grid;
+  gap: 5px;
+}
+.rvg-r {
+  display: grid;
+  grid-template-columns: 62px repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  align-items: stretch;
+}
+.rvg-l {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  align-self: center;
+}
+.rvg-h span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.rvg-h small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.rvg-c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 2px 1px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.15;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rvg-c.ok {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.rvg-c.off {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.rvg-c.rest,
+.rvg-c.none {
+  color: var(--muted);
+  font-weight: 500;
+}
+.rvg-c i {
+  font-style: normal;
+}
+.rvg-off {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rvw-wt svg.chart {
+  height: 96px;
+}
+.rvw-ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.rvw-ai {
+  display: grid;
+  gap: 6px;
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--ember-soft);
+}
+.rvw-ai .src {
+  justify-self: start;
+}
+/* quick changes */
+.rvq {
+  display: grid;
+}
+.rvq-r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.rvq-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rvq-f .inp {
+  width: 92px;
+  height: 38px;
+  min-height: 0;
+  padding: 4px 10px;
+  font-size: 15px;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rvq-f small {
+  min-width: 34px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.rvq-s {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  margin: 0;
+  color: var(--good-ink);
+  font-weight: 700;
+}
+.rvq-s svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* the check-in itself: the answers by area, then the reply */
+.ckr-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.ckr-hd h2 {
+  min-width: 0;
+  flex: 1;
+}
+.ckr-pick {
+  flex: 1;
+  min-width: 0;
+}
+.ckr-pick select {
+  width: 100%;
+  text-overflow: ellipsis;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.ckr-pick .sr,
+.ckq-sel .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ckr-min {
+  flex: none;
+}
+.ckr-sub {
+  margin: 0;
+}
+.ckr-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.ckr-as {
+  display: grid;
+  gap: var(--s3);
+}
+.ckr-g {
+  display: grid;
+  gap: 2px;
+}
+.ckr-gh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 26px;
+}
+.ckr-gh b {
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ckr-gh .link svg {
+  width: 13px;
+  height: 13px;
+}
+.ckr-q {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.ckr-q.one {
+  /* the question keeps at least half the row: an answer of a few words wraps under itself, never squeezes it */
+  grid-template-columns: minmax(50%, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: var(--s3);
+}
+.ckr-q.one .ckr-qa {
+  justify-content: flex-end;
+  text-align: right;
+}
+.ckr-qq {
+  color: var(--muted);
+}
+.ckr-qa {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ckr-q:not(.one) .ckr-qa b {
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.ckr-qa small {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.ckr-qa small.big {
+  color: var(--ember-ink);
+  font-weight: 700;
+}
+.ckr-q p.tiny {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.ckr-nb {
+  display: grid;
+  gap: 4px;
+  padding: 4px 0 2px;
+}
+.ckr-nb textarea.drew,
+.ckr-rp textarea.drew {
+  border-color: var(--ember);
+}
+.ckr-ph {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ckr-rp {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.ckr-rp > * {
+  margin: 0;
+}
+.ckr-rp #ckrVideo:empty {
+  display: none;
+}
+.ckr-chg:empty {
+  display: none;
+}
+.ckr-chg {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--good-soft);
+}
+.ckr-chg p {
+  margin: 0;
+}
+.ckr-tl {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.ckr-tl .between {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.ckr-tl p {
+  margin: 0;
+}
+
+/* folded: a bar at the foot of the client's page; from another section it opens over the page */
+.ckr-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  justify-self: start;
+  width: min(420px, 100%);
+  margin-top: var(--s2);
+}
+.ckr-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--s2) var(--s3) var(--s2) var(--s4);
+  border: 0;
+  border-radius: var(--r) var(--r) 0 0;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.ckr-bar > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.ckr-bar .grow {
+  display: grid;
+  min-width: 0;
+}
+.ckr-bar small {
+  opacity: 0.75;
+  font-size: 12.5px;
+}
+.ckr-bar .btn {
+  background: var(--surface);
+  color: var(--ink);
+  pointer-events: none;
+}
+.ckr-dock.open {
+  width: min(460px, 100%);
+}
+.ckr-dock.open .rvw-ck {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  max-height: min(72vh, 720px);
+  overflow-y: auto;
+  margin: 0;
+  border: 1.5px solid var(--primary);
+  border-bottom: 0;
+  border-radius: var(--r) var(--r) 0 0;
+  box-shadow: 0 -10px 40px -12px rgba(15, 31, 26, 0.35);
+}
+.ckr-dock.open h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 16px;
+  margin: 0;
+}
+.ckr-dock.open h2 > svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* on a phone: one column, the week kept to the screen's width */
+@media (max-width: 520px) {
+  .rvg-r {
+    grid-template-columns: 50px repeat(7, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .rvg-c {
+    font-size: 10.5px;
+    border-radius: 6px;
+    letter-spacing: -0.02em;
+  }
+  .rvg-l {
+    font-size: 11px;
+  }
+  .tl-b {
+    padding: 0 9px;
+  }
+  .ckr-min {
+    padding: 0 10px;
+  }
+}
+
+/* the reply in parts, on the coach's page and in the client's card */
+.fb-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.fb-part .link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.fb-part > p.small:last-child {
+  background: var(--good-soft);
+  border-radius: 12px 12px 12px 4px;
+  padding: 8px 12px;
+}
+.fb-said span {
+  color: var(--ink);
+}
+
+/* ---------- the Check-ins page ---------- */
+.ckq {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ckq-list {
+  padding-block: 4px;
+}
+.ckq-list .entry:first-of-type {
+  margin-top: 0;
+  border-top: 0;
+}
+.ckq-list .entry {
+  padding: 12px 0;
+}
+.ckq-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.ckq-bar .seg {
+  flex: 0 1 auto;
+}
+.ckq-bar .seg button {
+  white-space: nowrap;
+  padding: 0 14px;
+}
+.ckq-bar .seg .tn {
+  color: var(--muted);
+  font-weight: 600;
+  margin-left: 4px;
+}
+.ckq-bar .chip-b[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.ckq-sel select {
+  height: 40px;
+  min-width: 160px;
+}
+.ckq-list .entry .n {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ---------- the client's side: the plan updated, the check-in in three steps, the Feedback page ---------- */
+.plu {
+  border-color: var(--ember);
+}
+.plu p.small {
+  margin: 0;
+}
+.ck3-lab {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ck3-rail {
+  list-style: none;
+  margin: 0 0 var(--s4);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+}
+.ck3-rail button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ck3-rail i {
+  font-style: normal;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+.ck3-rail button[aria-current] {
+  color: var(--ink);
+  border-bottom-color: var(--ember);
+}
+.ck3-rail button[aria-current] i,
+.ck3-rail button.done i {
+  background: var(--ember);
+  border-color: var(--ember);
+  color: #fff;
+}
+.ck3-pull {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.ck3-n {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s2);
+}
+.ck3-t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ck3-t b {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.ck3-t span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ck3 [hidden] {
+  display: none !important;
+}
+.ck3-f {
+  display: flex;
+  gap: var(--s2);
+}
+.ck3-f .btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  white-space: nowrap;
+  padding-inline: 12px;
+}
+.ck3-f #fmBack,
+.ck3-f #fmLater {
+  flex: 0 0 auto;
+}
+@media (max-width: 360px) {
+  .ck3-n {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ck3-rail button {
+    font-size: 12px;
+  }
+  .ck3-rail i {
+    display: none;
+  }
+  .ck3-f #fmLater {
+    padding-inline: 8px;
+  }
+}
+.fb-h {
+  align-items: flex-start;
+}
+.fbp .card p {
+  margin: 0;
+}
+.fb-chg {
+  border-color: var(--ember);
+}
+.fb-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.fb-ok svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.fb-r {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  gap: var(--s3);
+}
+.fbc p {
+  margin: 0;
+}
+
+/* with the conversation opened beside the Check-in tab there is a column less to lay the review out in */
+@media (min-width: 1000px) {
+  body.cow .cc-row.cp-on .rvw {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.cow .cc-row.cp-on .rvw-ck {
+    grid-row: auto;
+  }
+  body.cow .cc-row.cp-on .rvw-mid,
+  body.cow .cc-row.cp-on .rvw-side {
+    grid-column: 1;
+  }
+}
+@media (min-width: 1380px) {
+  body.cow .cc-row.cp-on .rvw {
+    grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.25fr);
+  }
+  body.cow .cc-row.cp-on .rvw-ck {
+    grid-row: 1 / span 2;
+  }
+  body.cow .cc-row.cp-on .rvw-mid,
+  body.cow .cc-row.cp-on .rvw-side {
+    grid-column: 2;
+  }
+}
+.fb-h {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+@media (max-width: 360px) {
+  /* three buttons do not fit one row: the way on takes a row of its own, above the other two */
+  .ck3-f {
+    flex-wrap: wrap;
+  }
+  .ck3-f #ckGo {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .ck3-f #fmBack,
+  .ck3-f #fmLater {
+    flex: 1 1 0;
+  }
+}
+/* a long answer with no spaces in it (a link, a word run together) breaks inside the panel, never widens it */
+.rvw-ck,
+.ckr-as,
+.ckr-g,
+.ckr-q,
+.ckr-nb {
+  min-width: 0;
+  max-width: 100%;
+}
+.ckr-q,
+.ckr-qa b,
+.ckr-q p.tiny {
+  overflow-wrap: anywhere;
+}
+.ckr-nb textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* on a phone the colour sits with the pills in the client's header, as three dots, so Message, Brief me and
+   Set up keep the row; beside the line of where they stand, so the header is no taller */
+.tl-ph {
+  display: none;
+}
+@media (max-width: 759px) {
+  .ch-acts > .tl {
+    display: none;
+  }
+  .ch-acts > #chRecord:empty {
+    display: none;
+  }
+  .ch-who {
+    position: relative;
+  }
+  .ch-who .ch-line {
+    padding-right: 106px;
+  }
+  .tl-ph {
+    display: inline-flex;
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .tl-ph .tl-b {
+    min-height: 26px;
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+/* on a phone Record a video is the camera alone, so Message, Brief me and Set up share the row without
+   running into each other (Cillian's call, 9 Dec) */
+@media (max-width: 759px) {
+  .ch-acts > #chRecord {
+    display: contents;
+  }
+  .ch-acts > #chRecord > .btn {
+    flex: 0 0 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ch-acts > #chRecord .ch-rl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .ch-acts .btn {
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 5px;
+  }
+}
+@media (max-width: 380px) {
+  .ch-acts .btn:not(#chRecord > .btn) > svg {
+    display: none;
+  }
+}

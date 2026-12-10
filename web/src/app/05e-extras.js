@@ -253,7 +253,7 @@ A.weekReview = () => {
       r.m.ok && Math.abs(want - P.t.k) >= 75
         ? `<p class="small">Over the last ${r.m.days} logged days you ate about ${fmt(r.m.avg)} kcal a day and your trend weight moved the way it did, which puts your real daily burn near <b>${fmt(r.m.tdee)} kcal</b>. For your goal that points to about <b>${fmt(want)} kcal</b> a day; your target is ${fmt(P.t.k)}.</p><button class="btn sm" data-act="retune" style="align-self:flex-start">Set my target to ${fmt(want)} kcal</button>`
         : r.m.ok
-          ? `<p class="small">Your measured burn is about ${fmt(r.m.tdee)} kcal a day and your target of ${fmt(P.t.k)} kcal still fits your goal. No change needed.</p>`
+          ? `<p class="small">Your estimated burn is about ${fmt(r.m.tdee)} kcal a day and your target of ${fmt(P.t.k)} kcal still fits your goal. No change needed.</p>`
           : `<p class="small muted">Once you have ${[r.m.need.days ? r.m.need.days + ' more logged days' : '', r.m.need.weighs ? r.m.need.weighs + ' more weigh-ins' : '', r.m.need.span && !r.m.need.weighs ? 'weigh-ins across ' + r.m.need.span + ' more days' : ''].filter(Boolean).join(' and ') || 'a little more history'}, Ember can work out your real daily burn and say whether your target needs to move.</p>`
     }${r.logged.length && r.logged.length < 5 ? `<p class="small">You logged ${r.logged.length} of 7 days. The averages above only count the days you logged.</p>` : ''}</div>`
     }
@@ -664,7 +664,7 @@ function renderMealPlan() {
       )
       .join('')}</div>
     <button class="btn ghost" data-act="mealPlanShop">${ic('book')} ${MPV.shop ? 'Hide the shopping list' : 'Shopping list for the week'}</button>
-    ${MPV.shop ? `<div class="card stack"><ul class="mp-shop">${(mp.shop || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" data-act="mealPlanCopy" style="align-self:flex-start">${ic('copy')} Copy the list</button></div>` : ''}
+    ${MPV.shop ? `<div class="card stack"><ul class="mp-shop">${(mp.shop || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="row" style="gap:8px;flex-wrap:wrap">${guided() ? `<button class="btn sm" data-act="shopFromMyPlan" style="width:auto">${ic('plus')} Add to my shopping list</button>` : ''}<button class="btn sm ${guided() ? 'ghost' : ''}" data-act="mealPlanCopy" style="width:auto">${ic('copy')} Copy the list</button></div></div>` : ''}
     <p class="tiny muted">A suggestion to cook from, not a prescription. Every figure here is an estimate.</p>`;
   SEG.mpDay = v => {
     MPV.day = +v;
@@ -802,7 +802,7 @@ function renderNote() {
   if (!AI.sample)
     return void (el.innerHTML = `<p class="empty">The daily note is written by Ember AI, which is not available in this view.</p>`);
   el.innerHTML = `<p class="muted small">Two or three sentences each morning, written by Ember AI from your own diary: what happened yesterday and the one thing worth doing today.</p>
-    ${n.d === today() && n.t ? `<div class="card"><p>${esc(n.t)}</p></div>` : noteBusy ? `<div class="busy"><div class="spinner"></div>Writing today's note</div>` : `<button class="btn" data-act="noteNow">${ic('pen')} Write today's note</button>`}
+    ${n.d === today() && n.t ? `<div class="card"><p>${esc(n.t)}</p></div>` : noteBusy ? `<div class="busy"><div class="spinner"></div>Writing today's note</div>` : `<button class="btn ember" data-act="noteNow">${ic('pen')} Write today's note</button>`}
     ${n.err && !(n.d === today() && n.t) ? `<p class="small muted">${esc(n.err)}</p>` : ''}
     <div class="f">Tone${segHtml(
       'noteTone',

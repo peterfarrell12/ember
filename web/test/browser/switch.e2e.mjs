@@ -9,6 +9,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
@@ -129,11 +141,12 @@ try {
     await pg.click('.tabs [data-tab="train"]');
     await pg.click(SW);
     await pg.waitForSelector('#dhHead'); // the coach's home, as it was left
-    await pg.click('.tabs [data-tab="library"]');
+    await toLibrary(pg);
     await pg.click(SW);
     assert.equal(await pg.getAttribute('.tabs [data-tab="train"]', 'aria-current'), 'page');
     await pg.click(SW);
-    assert.equal(await pg.getAttribute('.tabs [data-tab="library"]', 'aria-current'), 'page');
+    assert.equal(await pg.getAttribute('.tabs [data-tab="more"]', 'aria-current'), 'page'); // the Library, under More
+    await pg.waitForSelector('#lbShelves, #lbAll');
     await pg.click(SW);
     assert.equal(await view(pg), 'me');
   });
@@ -150,7 +163,7 @@ try {
     assert.equal(await view(p2), 'coach');
     // their own view has "Open coach view" and the choice under Settings, Account
     await p2.click(SW);
-    await p2.click('#chipYou');
+    await p2.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await p2.click('#main [data-act="stOpen"]');
     await p2.click('[data-act="stGo"][data-sec="acct"]');
     await p2.waitForSelector('#setOpenIn');
@@ -173,14 +186,14 @@ try {
     'on a computer the switch leads the side bar in both views, and a coach opens on the dashboard',
     async () => {
       const d = await coach(1280, 800);
-      assert.equal(await d.locator('nav.tabs > .sb-mode').count(), 1);
+      assert.equal(await d.locator('nav.tabs .sb-mode').count(), 1);
       assert.equal(await d.locator(SW + ':visible').count(), 0);
       assert.equal(await d.getAttribute('.sb-mode', 'aria-checked'), 'true');
       await shot(d, 'switch-1280-coach');
       await d.click('.sb-i[data-tab="clients"]');
       await toMe(d, '.sb-mode');
       assert.equal(await d.getAttribute('.sb-mode', 'aria-checked'), 'false');
-      assert.equal(await d.locator('nav.tabs > .sb-mode').count(), 1);
+      assert.equal(await d.locator('nav.tabs .sb-mode').count(), 1);
       await d.waitForTimeout(2600);
       await shot(d, 'switch-1280-me');
       const d2 = await open(d.context());
@@ -209,7 +222,7 @@ try {
     await p.fill('#hcM', '6');
     await p.fill('#hcY', '1990');
     await p.click('#hcCard .btn');
-    await p.waitForSelector('.tabs [data-tab="progress"]');
+    await p.waitForSelector('.tabs [data-tab="today"]');
     assert.equal(await p.locator('.mseg').count(), 0);
     assert.equal(await p.locator('#chipMode:visible').count(), 0);
     await ctx.close();

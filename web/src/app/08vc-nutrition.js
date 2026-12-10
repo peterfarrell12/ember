@@ -144,6 +144,93 @@ const nuAvg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nul
 const nuKg = (c, D) => (D.wts.length ? D.wts[D.wts.length - 1].kg : (c.st || {}).kg) || 0;
 const nuGuess = e => e.src === 'AI' || e.src === 'AK' || e.src === 'WB';
 const nuStat = (num, label) => `<div class="stat"><div class="num">${num}</div><span>${label}</span></div>`;
+/* ---------- one day at the top: a strip of the fortnight, the day's calories and four macro bars ---------- */
+const nuDaySel = days => {
+  const got = days.filter(d => d.t);
+  return days.some(d => d.k === CV.day) ? CV.day : got.length ? got[got.length - 1].k : today();
+};
+A.nuDv = ({ v }) => {
+  NU.dv = v;
+  renderClient();
+};
+A.nuStep = ({ by }) => {
+  const c = getClient(CC);
+  if (!c) return;
+  const days = nuDays(cvData(c)),
+    i = days.findIndex(d => d.k === nuDaySel(days)),
+    j = Math.max(0, Math.min(days.length - 1, i + +by));
+  NU.dv = 'day';
+  A.cvDaySel({ d: days[j].k });
+};
+function nuDay(c, D) {
+  if (!D.diary || !D.shares('food')) return '';
+  const days = nuDays(D);
+  if (!days.some(d => d.t)) return '';
+  const tg = D.t || {},
+    sel = nuDaySel(days),
+    i = days.findIndex(d => d.k === sel),
+    day = days[i],
+    fin = days.filter(d => d.t && d.k < today()),
+    avg = NU.dv === 'avg' && fin.length,
+    pick = f => (avg ? nuAvg(fin.map(d => f(d.t))) : day.t ? f(day.t) : 0),
+    t = {
+      k: pick(x => x.k),
+      p: pick(x => x.p),
+      c: pick(x => x.c),
+      f: pick(x => x.f),
+      fi: pick(x => x.fi),
+    },
+    top = Math.max(tg.k || 0, ...days.map(d => (d.t ? d.t.k : 0))) * 1.08 || 1,
+    strip = days
+      .map(d => {
+        const h = d.t ? Math.max(6, Math.round((d.t.k / top) * 100)) : 0,
+          near = d.t ? cvNear(d.t.k, tg.k) : 'none';
+        return `<button class="nd-d ${near}" data-act="cvDaySel" data-d="${d.k}" aria-pressed="${!avg && d.k === sel}" aria-label="${longDate(d.k)}, ${d.t ? fmt(r0(d.t.k)) + ' kcal' : 'nothing logged'}"><small>${WD[wdOf(d.k)].slice(0, 1)}</small><span class="nd-col">${tg.k ? `<i class="nd-tg" style="bottom:${Math.round((tg.k / top) * 100)}%"></i>` : ''}${d.t ? `<i class="nd-b" style="height:${h}%"></i>` : ''}</span><b class="tn">${pdate(d.k).getDate()}</b></button>`;
+      })
+      .join(''),
+    bar = (l, v, tgt, cls, ref) => {
+      const pct = tgt ? Math.round((v / tgt) * 100) : 0;
+      return `<div class="nd-m ${cls}"><div class="between small"><span class="nd-ml">${l}</span><span class="tn"><b>${fmt(r0(v))} g</b>${tgt ? `<span class="muted"> of ${fmt(tgt)} g${ref ? ' ' + ref : ''}</span>` : ''}</span></div><span class="nd-br"><span class="nd-bar" role="img" aria-label="${l}: ${fmt(r0(v))} g${tgt ? ' of ' + fmt(tgt) + ' g, ' + pct + '%' : ''}"><i style="width:${Math.min(100, pct)}%"></i></span>${tgt ? `<span class="tiny muted tn">${pct}%</span>` : ''}</span></div>`;
+    },
+    kPct = tg.k ? Math.round((t.k / tg.k) * 100) : 0,
+    near = cvNear(t.k, tg.k),
+    meals = avg
+      ? ''
+      : Object.keys(MEALS)
+          .map(m => {
+            const es = day.e.filter(e => e.m === m),
+              sum = f => r0(es.reduce((n, e) => n + (e[f] || 0), 0));
+            return es.length
+              ? `<div class="nd-ml-r"><span class="grow"><b>${MEALS[m]}</b><span class="tiny muted">${es.length === 1 ? esc(es[0].n) : es.length + ' foods'}</span></span><span class="tn small muted nd-pcf">P ${sum('p')} · C ${sum('c')} · F ${sum('f')}</span><b class="tn">${fmt(sum('k'))}</b></div>`
+              : sel < today()
+                ? `<div class="nd-ml-r none"><span class="grow"><b>${MEALS[m]}</b><span class="tiny muted">Nothing logged</span></span></div>`
+                : '';
+          })
+          .join(''),
+    head = avg
+      ? `<b>The fortnight, a finished day on average</b><span class="tiny muted">${fin.length} day${fin.length === 1 ? '' : 's'} logged, today left out</span>`
+      : `<b>${sel === today() ? 'Today, so far' : longDate(sel)}</b><span class="tiny muted">${day.t ? day.e.length + ' entr' + (day.e.length === 1 ? 'y' : 'ies') + (day.w ? ' · ' + fmt(day.w) + ' ml water' : '') : 'Nothing logged'}</span>`;
+  return `<section class="card stack wide nd" id="nuDay" data-tour="client.food"><div class="between nd-h"><h2>Day by day</h2><div class="seg nd-seg" role="tablist"><button role="tab" data-act="nuDv" data-v="day" aria-pressed="${!avg}">A day</button>${fin.length ? `<button role="tab" data-act="nuDv" data-v="avg" aria-pressed="${!!avg}">Fortnight average</button>` : ''}</div></div>
+    <div class="nd-strip" role="group" aria-label="The last fortnight, a bar a day">${strip}</div>
+    <div class="nd-body">
+      <div class="nd-kc"><div class="nd-when">${avg ? '' : `<button class="icon-btn" data-act="nuStep" data-by="-1" aria-label="The day before" ${i ? '' : 'disabled'}>${ic('chev-l')}</button>`}<span class="stack" style="gap:1px;min-width:0">${head}</span>${avg ? '' : `<button class="icon-btn" data-act="nuStep" data-by="1" aria-label="The day after" ${i < days.length - 1 ? '' : 'disabled'}>${ic('chev-r')}</button>`}</div>
+        ${
+          day.t || avg
+            ? `<div class="nd-big"><b class="tn">${fmt(r0(t.k))}</b><span class="muted">${tg.k ? 'of ' + fmt(tg.k) + ' kcal' : 'kcal'}</span>${
+                !tg.k
+                  ? ''
+                  : !avg && sel === today() && t.k < tg.k
+                    ? `<span class="pill">${fmt(r0(tg.k - t.k))} left</span>`
+                    : `<span class="pill ${near === 'in' ? 'good' : near === 'over' ? 'gold' : ''}">${near === 'in' ? 'Within 10%' : near === 'over' ? kPct - 100 + '% over' : 100 - kPct + '% under'}</span>`
+              }</div>
+        <div class="nd-ms">${bar('Protein', t.p, tg.p, 'p')}${bar('Carbs', t.c, tg.c, 'c')}${bar('Fat', t.f, tg.f, 'f')}${bar('Fibre', t.fi, tg.fi || 30, 'fi', tg.fi ? '' : '(guideline)')}</div>`
+            : `<p class="empty">Nothing logged on this day.</p>`
+        }
+      </div>
+      ${meals ? `<div class="nd-meals">${meals}</div>` : ''}
+    </div>
+    <div class="row nd-go"><button class="btn sm ghost" data-act="nuJump" data-to="cvDiary">${ic('book')} Every entry</button><button class="btn sm ghost" data-act="nuJump" data-to="nuTable">${ic('grid')} The 14 days as a table</button></div></section>`;
+}
 function nuSummary(c, D) {
   const days = nuDays(D),
     on = days.filter(d => d.t && d.k < today()), // finished days: today is still being eaten
@@ -160,7 +247,7 @@ function nuSummary(c, D) {
     kcal = all.reduce((n, e) => n + (e.k || 0), 0) || 1,
     guess = Math.round((all.filter(nuGuess).reduce((n, e) => n + (e.k || 0), 0) / kcal) * 100),
     diff = tg.k ? r0(k - tg.k) : 0;
-  return `<section class="card stack wide" id="nuSum" data-tour="client.food"><div class="between"><h2>The last fortnight</h2><span class="muted small">${use.length} of 14 days logged${on.length ? ', today left out' : ''}</span></div>
+  return `<section class="card stack wide" id="nuSum"><div class="between"><h2>The last fortnight</h2><span class="muted small">${use.length} of 14 days logged${on.length ? ', today left out' : ''}</span></div>
     <div class="stat4 nu-st">${nuStat(fmt(Math.round(k / 10) * 10), tg.k ? `kcal a day, ${Math.abs(diff) < 50 ? 'on' : fmt(Math.abs(Math.round(diff / 10) * 10)) + (diff > 0 ? ' over' : ' under')} the ${fmt(tg.k)} target` : 'kcal a day')}
     ${nuStat(r0(p) + ' g', 'Protein a day' + (tg.p ? ', of ' + tg.p + ' g' : '') + (kg ? ` · ${r1(p / kg)} g per kg` : ''))}
     ${nuStat(tg.k ? near + ' of ' + use.length : 'n/a', 'Days within 10% of calories')}
@@ -191,7 +278,7 @@ function nuTable(c, D) {
         : '';
     };
   return `<section class="card wide" id="nuTable"><div class="between"><h2>Day by day</h2><span class="muted small">Tap a day to open its diary</span></div>
-    <div class="nu-tw"><table class="mini nud"><thead><tr><th>Day</th><th>kcal</th><th>Of target</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fibre</th><th>Water, ml</th><th>Meals</th></tr></thead><tbody>${days
+    <div class="nu-tw tscroll"><table class="mini nud"><thead><tr><th>Day</th><th>kcal</th><th>Of target</th><th>Protein</th><th>Carbs</th><th>Fat</th><th>Fibre</th><th>Water, ml</th><th>Meals</th></tr></thead><tbody>${days
       .slice()
       .reverse()
       .map(row)
@@ -328,6 +415,7 @@ function nuSources(c, D) {
       ['Recalled', ['AK']],
       ['Found on the web', ['WB']],
       ['Brought in from another app', ['IM']],
+      ['Logged in another app', ['HF']],
     ],
     total = es.reduce((n, e) => n + (e.k || 0), 0) || 1,
     rows = groups.map(([l, codes]) => [l, es.filter(e => codes.includes(e.src)).reduce((n, e) => n + (e.k || 0), 0)]),
@@ -487,13 +575,15 @@ function nuWeightLine(c, D) {
 }
 /* the section's own strip: each part in a tap, so a long page is not one long scroll */
 const NU_PARTS = [
+  ['nuDay', 'A day'],
   ['nuSum', 'In brief'],
   ['nuCharts', 'Charts'],
-  ['nuTable', 'Day by day'],
+  ['nuTable', 'Table'],
   ['cvDiary', 'Diary'],
   ['nuMacros', 'Breakdown'],
   ['nuTrend', 'Trends'],
   ['cvTargets', 'Targets'],
+  ['skCard', 'Supplements'],
 ];
 A.nuJump = ({ to }) => {
   const el = $('#' + to);
@@ -502,5 +592,11 @@ A.nuJump = ({ to }) => {
 function cvNutrition(c, D) {
   const sample = c.kind === 'sample' && D.diary,
     maint = cvMaintCard(c, D); // where there is no estimate yet, water and caffeine sit beside the targets
-  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${D.diary && D.shares('food') ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`).join('')}</div>` : ''}${cvFlagsCard(c)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${mpClientCard(c)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}${cgListCard(c, 'supps')}`;
+  return `${sample ? `<div class="banner wide" id="nuSample">${ic('users')}<span><b>A sample diary.</b> ${esc(D.first)} is a sample client, so this food diary is invented, to show what you will see when a client with their own Ember account shares food with you. Nothing here is a real person's eating.</span></div>` : ''}${
+    D.diary && D.shares('food')
+      ? `<div class="nu-nav wide" id="nuNav">${NU_PARTS.filter(([id]) => id !== 'skCard' || skCan(c))
+          .map(([id, l]) => `<button class="chip-b" data-act="nuJump" data-to="${id}">${l}</button>`)
+          .join('')}</div>`
+      : ''
+  }${cvFlagsCard(c)}${nuDay(c, D)}${cvStall(c, D)}${nuSummary(c, D)}${nuCharts(c, D)}${cvTargetsCard(c, D)}${mpClientCard(c)}${skClientCard(c)}${maint || nuDrinks(c, D)}${nuTable(c, D)}${cvDiary(c, D)}${nuMacros(c, D)}${nuTiming(c, D)}${nuFoods(c, D)}${nuSources(c, D)}${nuMicros(c, D)}${nuVits(c, D)}${nuTrend(c, D)}${maint ? nuDrinks(c, D) : ''}${cvGrid(c, D)}`;
 }

@@ -12,27 +12,17 @@ const LEAD_STAGES = [
   ['lost', 'Not now'],
 ];
 const leadOpen = l => l.stage !== 'won' && l.stage !== 'lost';
-function coLeadsHtml() {
-  const leads = CO.leads || [],
-    apps = coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new') : [],
-    inv = coachingOn() ? CG.clients.filter(l => l.status === 'invited') : [],
-    row = l =>
-      `<button class="crow" data-act="leadEdit" data-id="${l.id}"><span class="av sm">${esc(initials(l.n))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(l.n)}</b><span class="pill ${l.stage === 'won' ? 'good' : ''}">${(LEAD_STAGES.find(s => s[0] === l.stage) || LEAD_STAGES[0])[1]}</span></span><span class="small muted ell" style="display:block">${esc([l.contact, l.note].filter(Boolean).join(' · ') || 'No notes yet')}</span></span>${l.follow && leadOpen(l) ? `<span class="tiny ${l.follow <= today() ? '' : 'muted'}" style="white-space:nowrap;${l.follow <= today() ? 'color:var(--bad)' : ''}">Follow up ${inDate(l.follow)}</span>` : ''}</button>`;
-  const open = leads.filter(leadOpen).sort((a, b) => ((a.follow || '9') < (b.follow || '9') ? -1 : 1)),
-    closed = leads.filter(l => !leadOpen(l));
-  return `<div class="between"><h2 class="sec-h" style="font-size:22px">Leads</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add</button></div>
-    <p class="small muted">People who have asked about coaching, before they are clients: who they are, where things stand and when to get back to them. This list is yours alone.</p>
-    ${cgApplicationsCard()}${inv.length ? cgInvitesCard() : ''}
-    <section class="card" id="leadList" style="padding:4px 14px">${open.map(row).join('') || `<p class="empty">Nobody here yet. Add someone who has asked about working with you${apps.length ? ', or answer the applications above' : ''}.</p>`}</section>
-    ${closed.length ? `<div class="grp">Closed</div><section class="card" style="padding:4px 14px">${closed.map(row).join('')}</section>` : ''}`;
-}
 let LEAD = null;
-A.coLeads = () => openSheet(`${sh('Leads')}<div class="sheet-b" id="leadsBody">${coLeadsHtml()}</div>`, true);
-const leadsRedraw = () => {
-  const b = $('#leadsBody');
-  if (b) b.innerHTML = coLeadsHtml();
-  render(); // the queue behind the sheet shows a lead whose day has come
+/* Leads live on the Business page now, as cards on its Enquiries board (08vu-business.js) */
+A.coLeads = () => {
+  closeAll();
+  A.tab({ tab: 'biz' });
+  setTimeout(() => {
+    const e = $('#bzEnq');
+    if (e) e.scrollIntoView({ block: 'start' });
+  }, 50);
 };
+const leadsRedraw = () => render();
 A.leadEdit = ({ id } = {}) => {
   const l = (CO.leads || []).find(x => x.id === id) || {
     id: '',
@@ -41,10 +31,11 @@ A.leadEdit = ({ id } = {}) => {
     note: '',
     stage: 'new',
     follow: '',
+    src: '',
   };
   LEAD = { ...l };
   openSheet(
-    `${sh(l.id ? l.n : 'A new lead')}<div class="sheet-b"><label class="f">Name<input class="inp" id="ldN" maxlength="50" value="${esc(l.n)}" autocomplete="off"></label><label class="f">How to reach them<input class="inp" id="ldC" maxlength="80" value="${esc(l.contact || '')}" placeholder="Phone, email or where you met" autocomplete="off"></label>${segHtml('ldStage', LEAD_STAGES, l.stage)}<label class="f">Get back to them on<input class="inp" type="date" id="ldF" value="${esc(l.follow || '')}"></label><label class="f">Notes<textarea class="inp" id="ldNote" rows="4" maxlength="800" placeholder="What they want, what you said, what you agreed">${esc(l.note || '')}</textarea></label>${l.id && coachingOn() ? `<button class="btn ghost" data-act="leadInvite">${ic('link')} Invite them to Ember</button>` : ''}</div><div class="sheet-f">${l.id ? `<button class="btn ghost" data-act="leadDel">Remove</button>` : ''}<button class="btn" data-act="leadSave">Save</button></div>`,
+    `${sh(l.id ? l.n : 'A new lead')}<div class="sheet-b"><label class="f">Name<input class="inp" id="ldN" maxlength="50" value="${esc(l.n)}" autocomplete="off"></label><label class="f">How to reach them<input class="inp" id="ldC" maxlength="80" value="${esc(l.contact || '')}" placeholder="Phone, email or where you met" autocomplete="off"></label>${segHtml('ldStage', LEAD_STAGES, l.stage)}<label class="f">Where they came from<select class="inp" id="ldSrc"><option value="">Not known</option>${LEAD_FROM.map(x => `<option value="${x[0]}" ${l.src === x[0] ? 'selected' : ''}>${x[1].charAt(0).toUpperCase() + x[1].slice(1)}</option>`).join('')}</select></label><label class="f">Get back to them on<input class="inp" type="date" id="ldF" value="${esc(l.follow || '')}"></label><label class="f">Notes<textarea class="inp" id="ldNote" rows="4" maxlength="800" placeholder="What they want, what you said, what you agreed">${esc(l.note || '')}</textarea></label>${l.id && coachingOn() ? `<button class="btn ghost" data-act="leadInvite">${ic('link')} Invite them to Ember</button>` : ''}</div><div class="sheet-f">${l.id ? `<button class="btn ghost" data-act="leadDel">Remove</button>` : ''}<button class="btn" data-act="leadSave">Save</button></div>`,
     true,
   );
   SEG.ldStage = v => (LEAD.stage = v);
@@ -61,6 +52,8 @@ function leadRead() {
     stage: LEAD.stage || 'new',
     follow: $('#ldF').value || '',
     at: LEAD.at || today(),
+    src: srcOk($('#ldSrc') ? $('#ldSrc').value : ''),
+    ...(LEAD.app ? { app: LEAD.app } : {}),
   };
 }
 A.leadSave = () => {
@@ -88,12 +81,10 @@ A.leadInvite = () => {
   saveCO();
   closeSheet();
   leadsRedraw();
+  // a lead made from an application is invited by accepting the application, which makes its invitation
+  if (l.app && (CG.inbox || []).some(a => a.id === l.app && a.status === 'new')) return A.cgAppYes({ id: l.app });
   A.cgInvite();
-  setTimeout(() => {
-    if ($('#ciName')) $('#ciName').value = l.n;
-    const mail = (l.contact.match(/[^\s@]+@[^\s@]+\.[^\s@]+/) || [])[0];
-    if (mail && $('#ciMail')) $('#ciMail').value = mail;
-  }, 60);
+  setTimeout(() => ciPrefill(l.n, l.contact), 60);
 };
 /* leads whose day to get back to them has come: for the queue */
 const leadsDue = () => (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());
@@ -280,7 +271,7 @@ A.payIncomeCsv = () => {
 /* ---------- everything a coach has made, to keep or to take elsewhere ---------- */
 A.coExport = () =>
   openSheet(
-    `${sh('Export your work')}<div class="sheet-b"><p class="small">Your client list, your programmes, your forms, your saved replies and your rules are yours. Save them whenever you like.</p><button class="btn ghost" data-act="coExportGo" data-what="clients">${ic('users')} Client list, as a spreadsheet</button><button class="btn ghost" data-act="coExportGo" data-what="work">${ic('book')} Programmes, forms, replies and rules</button><p class="tiny muted">The client list holds names, tags, goals and your own notes, with the figures each client shares with you as they stand today. Treat the file as you would any record about a person's health. What a client logs in their own diary is theirs: they can export it themselves under You.</p></div>`,
+    `${sh('Export your work')}<div class="sheet-b"><p class="small">Your client list, your programmes, your forms, your saved replies and your rules are yours. Save them whenever you like.</p><button class="btn ghost" data-act="coExportGo" data-what="clients">${ic('users')} Client list, as a spreadsheet</button><button class="btn ghost" data-act="coExportGo" data-what="work">${ic('book')} Programmes, forms, replies and rules</button><p class="tiny muted">The client list holds names, tags, goals and your own notes, with the figures each client shares with you as they stand today. Treat the file as you would any record about a person's health. What a client logs in their own diary is theirs: they can export it themselves under Settings, Privacy and data.</p></div>`,
   );
 A.coExportGo = async ({ what }) => {
   if (what === 'clients') {

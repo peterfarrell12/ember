@@ -126,13 +126,15 @@ A.cmtGo = async () => {
 
 /* ---------- saved replies ---------- */
 /* where a saved reply or a draft goes: whichever box for writing is open */
-const writeBox = () => $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
+const writeBox = () =>
+  (ckrOn() && CKR.box && $('#ckrBody #' + CKR.box)) || $('#ckReply') || $('#hbAbout #cmtT') || $('#chT') || $('#cmtT');
 function snipFill(text) {
   const c = getClient((CH && CH.cid) || (CKO && CKO.c) || CC),
     box = writeBox();
   if (!box) return;
   const t = text.replace(/\{name\}/gi, c ? c.name.split(' ')[0] : '');
   box.value = box.value.trim() ? box.value.replace(/\s*$/, '\n\n') + t : t;
+  box.dispatchEvent(new Event('input', { bubbles: true })); // the review keeps what is in its boxes as it changes
   box.focus();
 }
 A.snips = () => {
@@ -321,7 +323,7 @@ A.coPulse = async () => {
   saveCO();
   cvLog(c.id, on ? 'Asked for a daily pulse' : 'Stopped the daily pulse');
   renderClient();
-  toast(on ? 'They are asked each day on Today.' : 'Stopped.');
+  toast(on ? 'They are asked each day on Overview.' : 'Stopped.');
 };
 
 /* ---------- a reply, shown to the client: its words, and a link in it made into a button ---------- */
@@ -336,11 +338,38 @@ function fbHtml(text) {
     .join('');
 }
 const REC_LINE = /\n*Recording: (https?:\/\/\S+)\s*$/;
-/* the reply card's body: the words, then the recording as a button if there is one */
-function fbCard(text) {
+/* the reply card's body: the words, then the recording as a button if there is one. A reply written in parts
+   (ckJoinReply) shows each part under what the client said in that area, so they see what the coach picked up. */
+/* a long answer cut at a word, with the mark that says it was cut */
+const cutWords = (t, n) => {
+  const s = String(t == null ? '' : t);
+  return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…';
+};
+/* id: the check-in, whose video from the coach plays at the top (08vx-media.js); th: the conversation it is in,
+   for the coach looking at a client's (the person's own otherwise) */
+/* noChg: leave out the list of what the coach changed (the Feedback page gives it a card of its own) */
+function fbCard(text, answers, id, th, noChg) {
   const m = REC_LINE.exec(String(text || '')),
-    words = m ? text.slice(0, m.index) : text;
-  return `<p class="small" style="white-space:pre-wrap">${fbHtml(words)}</p>${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
+    words = m ? text.slice(0, m.index) : text,
+    sp = ckSplitReply(words),
+    areas = ckByArea((answers || []).filter(a => a && a.a && !a.skip)).filter(g => sp.parts[g.id]),
+    body = areas.length
+      ? `${sp.overall ? `<p class="small" style="white-space:pre-wrap">${fbHtml(sp.overall)}</p>` : ''}${areas
+          .map(
+            g =>
+              `<div class="fb-part"><b class="tiny muted">${esc(g.name)}</b>${g.answers
+                .slice(0, 2)
+                .map(a => `<p class="tiny muted fb-said">${esc(a.q)} <span>${esc(cutWords(a.a, 140))}</span></p>`)
+                .join('')}<p class="small" style="white-space:pre-wrap">${fbHtml(sp.parts[g.id])}</p></div>`,
+          )
+          .join('')}`
+      : `<p class="small" style="white-space:pre-wrap">${fbHtml(sp.changes.length ? ckJoinReply(sp.overall, sp.parts) : words)}</p>`,
+    // what the coach changed with the reply, a line each (the Feedback page gives them a card of their own)
+    chg =
+      sp.changes.length && !noChg
+        ? `<div class="fb-part"><b class="tiny muted">${CK_CHANGES}</b>${sp.changes.map(l => `<p class="small">${esc(l)}</p>`).join('')}</div>`
+        : '';
+  return `${id ? vfFor(id, th) : ''}${body}${chg}${m ? `<a class="btn sm ghost" href="${esc(m[1])}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">${ic('play', 'fill')} Your coach's recording</a><p class="tiny muted">Opens on ${esc(m[1].replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}, outside Ember.</p>` : ''}`;
 }
 
 /* ---------- review ---------- */
@@ -477,12 +506,18 @@ function rvWeekBox(c, k) {
 }
 /* photos and weekly figures can arrive a moment after a review opens: the week is drawn again when they do */
 function rvRedraw(cid) {
+  if (ckrOn() && $('#ckrBody')) {
+    // the review in the client's page: drawn again, keeping what the coach has written and where they were typing
+    if (CC === cid && $('#ccBody')) ckrKeepFocus(renderClient);
+    return;
+  }
   const box = $('#rvW'),
     c = CKO && CKO.c === cid ? getClient(cid) : null,
     k = c && ckList(c).find(x => x.id === CKO.id);
   if (box && k) box.innerHTML = rvWeekBox(c, k);
 }
 function rvOpen(id) {
+  if (ckrOn()) return ckrOpen(id); // with an account, the page by area (08vr-ckreview.js)
   const c = getClient(CC),
     list = ckList(c),
     k = list.find(x => x.id === id);
@@ -500,13 +535,14 @@ function rvOpen(id) {
       ? `<span class="rv-nav"><span class="small muted">${at + 1} of ${q.length} to answer</span><button class="icon-btn solid" data-act="rvGo" data-n="-1" aria-label="The one before" ${at ? '' : 'disabled'}>${ic('chev-l')}</button><button class="icon-btn solid" data-act="rvGo" data-n="1" aria-label="The next one" ${at < q.length - 1 ? '' : 'disabled'}>${ic('chev-r')}</button></span>`
       : '';
   const box = openSheet(
-    `<div class="sheet-h"><h3>${esc(first + ': ' + ckLabel(k))}</h3>${nav}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
+    `<div class="sheet-h rv-hd"><h3>${esc(first + ': ' + ckLabel(k))}</h3>${nav}<button class="icon-btn" data-act="close" aria-label="Close">${ic('x')}</button></div>
     <div class="sheet-b rv"><div class="rv-a" data-tour="ck.answers"><div class="rv-h">Their answers</div>${cyCkLine(c, k)}${(n => (k.kind === 'screen' && n ? `<div class="banner" style="background:var(--ember-soft)">${ic('alert')}<span>Answered yes to ${n} question${n === 1 ? '' : 's'}. Talk ${n === 1 ? 'it' : 'these'} through before training starts, and ask for a GP's go-ahead where it is called for. This is general guidance, not a medical assessment.</span></div>` : ''))(k.answers.filter(a => a.a === 'Yes').length)}${rvAnswers(k, list)}</div>
     ${k.kind === 'checkin' ? `<div class="rv-w" id="rvW" data-tour="ck.week">${rvWeekBox(c, k)}</div>` : ''}
     <div class="rv-r"><div class="rv-h">Your reply</div><div id="ckSum"></div>
     <textarea class="inp" id="ckReply" data-tour="ck.reply" rows="7" maxlength="4000" autocapitalize="sentences" aria-label="Your reply" placeholder="One thing that went well, one thing to work on, and the plan for next week.">${esc((k.feedback || '').replace(REC_LINE, ''))}</textarea>
     <div class="row" style="gap:14px;flex-wrap:wrap">${AI.sample ? `<button class="link" data-act="cgCkDraft">${ic('spark')} Summarise and draft a reply</button>` : ''}<button class="link" data-act="snips" data-tour="ck.saved">Saved replies</button>${dictBtn('#ckReply')}</div>
-    <label class="f">A link to a recording, if you made one<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
+    <div id="ckrVideo" data-vf="1">${vfSlot(k, c)}</div>
+      <label class="f">Or a link to a recording made elsewhere<input class="inp" id="ckRec" type="url" maxlength="300" placeholder="https://" value="${esc((REC_LINE.exec(k.feedback || '') || [])[1] || '')}" autocomplete="off"></label>
     ${
       k.kind === 'checkin'
         ? `<button class="chk" data-act="rvTargets" aria-pressed="false" id="rvTgOn" data-tour="ck.targets"><span class="tb"></span><span><b>Send new targets with this reply</b><small class="muted" style="display:block;font-weight:400">${esc(first)} is asked before anything changes</small></span></button><div class="grid2" id="rvTg" hidden><label class="f">Calories a day<input class="inp" id="rvK" inputmode="numeric" value="${tg.k || ''}"></label><label class="f">Protein, g<input class="inp" id="rvP" inputmode="numeric" value="${tg.p || ''}"></label></div>`
@@ -527,8 +563,13 @@ A.rvTargets = (_, el) => {
 async function rvTo(k) {
   const c = ckClient(k.link_id);
   if (!c) return;
-  closeSheet();
-  if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
+  if (ckrOn()) {
+    // with an account the review is the client's own page: the next client opens in the page already open
+    if (CC !== c.id || !$('#ccBody')) $('#ccBody') ? swGo(c.id) : A.coClient({ id: c.id });
+  } else {
+    closeSheet();
+    if (CC !== c.id || !$('#ccBody')) A.coClient({ id: c.id });
+  }
   await cgCkLoad(c);
   rvOpen(k.id);
 }
@@ -538,9 +579,9 @@ A.rvGo = ({ n }) => {
   if (k) rvTo(k);
 };
 /* after a reply: the next one waiting, if this one was part of the queue */
-function rvAfter(id) {
-  const at = RVW.q.findIndex(x => x.id === id),
-    next = at >= 0 ? RVW.q[at + 1] : null;
+function rvAfter(id, q = RVW.q) {
+  const at = q.findIndex(x => x.id === id),
+    next = at >= 0 ? q[at + 1] : null;
   if (next) rvTo(next);
 }
 document.addEventListener('keydown', e => {

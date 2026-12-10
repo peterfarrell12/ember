@@ -381,7 +381,7 @@ test('lookups stop at the person`s daily number and at the day`s spending ceilin
 
 test('the coach assistant: each task builds from its values, and finding clients is given the question and nothing else', async () => {
   const { handle } = setup();
-  for (const name of ['coach_brief', 'client_brief', 'coach_find']) {
+  for (const name of ['coach_brief', 'client_brief', 'client_ask', 'coach_find', 'msg_ideas']) {
     const task = TASKS[name];
     assert.equal(task.feature, 'coach', name + ' goes with the coach feature');
     assert.equal(task.json, true);
@@ -392,13 +392,26 @@ test('the coach assistant: each task builds from its values, and finding clients
     assert.equal((await ask(handle, { task: name, vars })).status, 200);
   }
   // the two that read about clients are told not to guess what is not shared, and not to give medical advice
-  for (const name of ['coach_brief', 'client_brief']) {
+  for (const name of ['coach_brief', 'client_brief', 'client_ask', 'msg_ideas']) {
     const prompt = TASKS[name].build(Object.fromEntries(TASKS[name].vars.map(n => [n, 'x'])));
     assert.match(prompt, /chosen not to share/);
     assert.match(prompt, /No medical advice, no diagnosis/);
   }
   assert.deepEqual(TASKS.coach_find.vars, ['question'], 'no client data is part of the request');
   assert.match(TASKS.coach_find.build({ question: 'q' }), /not given any client data and must not invent any/);
+});
+
+test('a client brief can keep to the last 7, 14 or 30 days, and an older app that sends weeks only still works', async () => {
+  const { handle } = setup();
+  const base = { name: 'Aoife', goal: 'g', weeks: 'week of 30 Nov', notes: 'none', last: 'none yet' };
+  const older = TASKS.client_brief.build({ ...base, span: '', days: '' });
+  assert.match(older, /From the last weeks/);
+  assert.doesNotMatch(older, /Day by day/);
+  const week = TASKS.client_brief.build({ ...base, span: '7', days: 'Mon 2026-12-07: 900 kcal' });
+  assert.match(week, /From the last 7 days/);
+  assert.match(week, /Day by day, oldest first:\nMon 2026-12-07: 900 kcal/);
+  assert.equal((await ask(handle, { task: 'client_brief', vars: base })).status, 200);
+  assert.equal((await ask(handle, { task: 'client_brief', vars: { ...base, span: '14', days: 'x' } })).status, 200);
 });
 
 test('a drafted form comes back only as what passes its check, never streamed, and nothing usable is an error', async () => {

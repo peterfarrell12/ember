@@ -167,6 +167,7 @@ function coSetSecs() {
           (st.msg ? 'Welcome on, ' : '') +
           (st.ck ? 'check-in ' + CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm : 'no weekly check-in'),
         find: [
+          'Get set up',
           'Run the set-up',
           'Set up from what you already use',
           'Upload your forms',
@@ -186,9 +187,28 @@ function coSetSecs() {
         t: 'Messages and calls',
         i: 'chat',
         g: 'Coaching',
-        line: on ? (notifyOn() ? 'Notifications on' : 'Notifications off') : (CO.snips || []).length + ' saved replies',
-        find: ['Notifications', 'Saved replies', 'Times for calls', 'Google Calendar', 'Calendar link', 'Outlook'],
+        line: (CO.snips || []).length + ' saved replies',
+        find: ['When you reply', 'Saved replies', 'Times for calls', 'Google Calendar', 'Calendar link', 'Outlook'],
         body: coSetMsg,
+      },
+      pushAcct() && {
+        id: 'notif',
+        t: 'Notifications',
+        i: 'bell',
+        g: 'Coaching',
+        sub: 'What you are told about, on which devices, and when not to be disturbed.',
+        line: pushLine(),
+        find: [
+          'Push notifications',
+          'Notifications on this computer',
+          'Notifications on this phone',
+          'Quiet hours',
+          'Show what a message says',
+          'Check-in late',
+          'Later',
+          'Call booked',
+        ],
+        body: coSetPush,
       },
       {
         id: 'ai',
@@ -227,6 +247,11 @@ function coSetSecs() {
           'Sample clients',
           'Columns in the table',
           'Move clients from another app',
+          'Be your own client',
+          'See what a client sees',
+          'Former clients',
+          'Team',
+          'Coaches in your team',
           'Export your work',
           'Privacy notice',
         ],
@@ -270,7 +295,7 @@ function coSetMe() {
         on &&
           stRowHtml(
             'Photo',
-            'Shown at the top of each conversation and on the chat button in your clients’ apps',
+            'Shown at the top of each conversation in your clients’ apps',
             `<span id="setPh">${pgPhotoHtml((page && page.photo) || '', name || 'You')}</span>${stBtn('setPhoto', page && page.photo ? 'Change' : 'Add a photo')}${page && page.photo ? stBtn('setPhotoX', 'Remove') : ''}`,
             'stPhoto',
           ),
@@ -319,6 +344,13 @@ function coSetMe() {
       : '')
   );
 }
+/* Get set up shown or hidden on the dashboard, changed where it stands */
+A.stSetupFlip = () => {
+  if (CO.setupHide) delete CO.setupHide;
+  else CO.setupHide = 1;
+  saveCO();
+  stOk('stSetup');
+};
 function coSetNew() {
   const st = CO.starter || {},
     k = ckSendOf(CO.ckSend),
@@ -345,6 +377,14 @@ function coSetNew() {
             'ctxOpen',
             'Set up from what you already use',
             'Your own forms, welcome pack, guides and links, from files, a Google Sheet or pasted text',
+          )
+        : '',
+      csSetupLeft()
+        ? stRowHtml(
+            'Get set up on Coach Command',
+            'Your first things to do, until each is done',
+            stSwitch('stSetupFlip', !CO.setupHide, 'Show Get set up on Coach Command'),
+            'stSetup',
           )
         : '',
     ]) +
@@ -438,15 +478,20 @@ function coSetMsg() {
     stGroup(
       'Messages',
       [
-        on &&
-          (notifyCan()
-            ? stRowHtml(
-                'Notifications on this computer',
-                'While Ember is open in a tab, a new message shows who wrote and the first line',
-                stSwitch('setNotify', notifyOn(), 'Notifications on this computer'),
-                'stNotify',
-              )
-            : stRowHtml('Notifications', 'Not available in this browser', '')),
+        pushAcct() &&
+          stLink(
+            'stGo',
+            'Notifications',
+            'When a client messages you, and everything else',
+            pushLine(),
+            'data-sec="notif"',
+          ),
+        stLink(
+          'coHours',
+          'When you reply',
+          'Shown to clients at the top of your conversation',
+          esc(CO.hours ? 'Set' : 'Not set'),
+        ),
         stLink(
           'snips',
           'Saved replies',
@@ -454,7 +499,7 @@ function coSetMsg() {
           String((CO.snips || []).length),
         ),
       ],
-      on ? 'A message does not reach a closed app yet.' : '',
+      '',
     ) +
     (on
       ? stGroup('Calls', [
@@ -562,6 +607,19 @@ function coSetClients() {
       ),
       coDesk() && stLink('setCols', 'Columns in the clients table', 'Choose what each row shows'),
       stLink('mvOpen', 'Move clients from another app', 'Trainerize, Kahunas, 1Fit and others, from a file you export'),
+      // a coach as their own client (cgOwn in 08l-coaching.js): here too, since Add a client is shut with a full plan
+      coachingOn() &&
+        (ownClient() || !hasCoach()) &&
+        stLink(
+          'cgSelf',
+          'Be your own client',
+          ownClient()
+            ? 'You are your own client, marked You. Switch to Me to see what a client sees'
+            : 'See what your clients see, in your own diary. Never counts toward your plan',
+        ),
+      coachingOn() &&
+        stLink('fmOpen', 'Former clients', 'People whose coaching has ended: their name, the dates and your notes'),
+      teamOn() && stLink('tmGo', 'Team', 'Coaches who work with you, and the clients who chose to share with you'),
     ]) +
     stGroup(
       'Your data',
@@ -582,6 +640,7 @@ function coSetAcct() {
     tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
+    ecAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Removes your clients’ links to you, your library and your files</small></span>${ic('chev-r')}</button>`,

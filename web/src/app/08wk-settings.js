@@ -13,7 +13,18 @@ function meSetSecs() {
       t: 'Profile and targets',
       i: 'user',
       line: fmt(P.t.k) + ' kcal, ' + P.t.p + ' g protein',
-      find: ['Your name', 'Targets', 'Calories', 'Protein', 'Calories on training days', 'Take a break'].concat(
+      find: [
+        'Your name',
+        'Targets',
+        'Calories',
+        'Protein',
+        'Calories on training days',
+        'Take a break',
+        'Daily targets',
+        'Steps target',
+        'Water target',
+        'Sleep target',
+      ].concat(
         cyHere()
           ? [
               'Cycle tracking',
@@ -31,17 +42,35 @@ function meSetSecs() {
     },
     {
       id: 'conn',
-      t: 'Connections',
+      t: 'Apps and devices',
       i: 'link',
       g: 'Your app',
       line: syncAt ? 'Synced ' + niceDate(syncAt.slice(0, 10)).toLowerCase() : 'Devices and files',
-      find: ['Apple Health', 'WHOOP', 'Strava', 'Garmin', 'Import a file', 'Bring your diary from another app'],
+      find: [
+        'Apple Health',
+        'Health Connect',
+        'WHOOP',
+        'Strava',
+        'Garmin',
+        'Fitbit',
+        'Oura',
+        'Samsung Health',
+        'Huawei Health',
+        'Food from another app',
+        'MyFitnessPal',
+        'Cronometer',
+        'MacroFactor',
+        'Nutracheck',
+        'Connections',
+        'Import a file',
+        'Bring your diary from another app',
+      ],
       body: meSetConn,
     },
     {
       id: 'rem',
       t: 'Reminders',
-      i: 'alert',
+      i: 'bell',
       g: 'Your app',
       line: !canRemind()
         ? 'In the phone app'
@@ -50,8 +79,14 @@ function meSetSecs() {
               .filter(Boolean)
               .join(', ')
           : 'Off',
-      find: ['Nudge me if I have not logged', 'Before a planned session'],
-      body: meSetRem,
+      find: [
+        'Nudge me if I have not logged',
+        'Before a planned session',
+        'Notifications',
+        'Push notifications',
+        'Quiet hours',
+      ],
+      body: () => meSetPush() + meSetRem(),
     },
     {
       id: 'look',
@@ -59,7 +94,7 @@ function meSetSecs() {
       i: 'moon',
       g: 'Your app',
       line: P.theme === 'light' ? 'Light' : P.theme === 'dark' ? 'Dark' : 'Match phone',
-      find: ['Light', 'Dark', 'Theme', 'Quick trackers', 'Today', 'Water', 'Caffeine', 'Recovery'],
+      find: ['Light', 'Dark', 'Theme'],
       body: () =>
         stGroup('', [
           stRowHtml(
@@ -75,14 +110,6 @@ function meSetSecs() {
               P.theme || 'auto',
             ),
           ),
-          stLink(
-            'tilesPick',
-            'Quick trackers on Today',
-            'Up to four small tiles under your meals',
-            tilesMine()
-              .map(k => TILES[k].split(' ')[0])
-              .join(', '),
-          ),
         ]),
     },
     FEATURES.coach &&
@@ -92,7 +119,14 @@ function meSetSecs() {
         i: 'users',
         g: 'People',
         line: hasCoach() ? esc(CG.coach.coach_name) : 'Join a coach with a code',
-        find: ['What your coach sees', 'Join a coach', 'Payments', 'Premium', 'Messages with your coach'],
+        find: [
+          'What your coach sees',
+          'Join a coach',
+          'Payments',
+          'Premium',
+          'Messages with your coach',
+          'Ask me before my targets change',
+        ],
         body: meSetCoach,
       },
     {
@@ -153,6 +187,13 @@ function meSetProf() {
       'Targets',
       [
         stLink('openTargets', 'Your targets', 'Calories, protein, carbohydrate, fat and water', fmt(P.t.k) + ' kcal'),
+        mineOn() &&
+          stLink(
+            'tgOpen',
+            'Daily targets',
+            'To-dos that tick themselves: steps, water, movement, sleep',
+            (n => (n ? n + ' on' : 'None'))(TARGET_ROWS.filter(k => targetsNow(tgMine(), today())[k].on).length),
+          ),
         typeof A.myTrainKcal === 'function' &&
           stLink('myTrainKcal', 'Calories on training days', 'A little more on the days you train'),
       ],
@@ -171,7 +212,7 @@ function meSetConn() {
       'Devices',
       [
         hkHere() &&
-          stLink('openConnections', 'Apple Health', 'Steps, workouts, weight and sleep', st(hkOn(), P.hk && P.hk.at)),
+          stLink('openConnections', hkName(), 'Steps, workouts, weight and sleep', st(hkOn(), P.hk && P.hk.at)),
         whHere() && stLink('openConnections', 'WHOOP', 'Recovery, sleep and workouts', st(whOn(), P.wh && P.wh.at)),
         svHere() &&
           stLink(
@@ -183,8 +224,15 @@ function meSetConn() {
         stLink(
           'openConnections',
           'Garmin',
-          hkHere() ? 'Through Apple Health, or a file' : 'From a file you export',
+          hkHere() ? 'Through ' + hkName() + ', or a file' : 'From a file you export',
           '',
+        ),
+        stLink('openConnections', 'Other watches', 'Fitbit, Oura, Samsung Health, Huawei Health', ''),
+        stLink(
+          'openConnections',
+          'Food from another app',
+          'MyFitnessPal, Cronometer, MacroFactor',
+          hfOn() ? '<span class="pill good">On</span>' : foodHealthHere() ? 'Off' : 'In the phone app',
         ),
         AI.mcp &&
           stLink(
@@ -261,6 +309,15 @@ function meSetCoach() {
     cgYouRow(row),
     hasCoach() && stLink('chat', 'Messages with your coach', un ? un + ' unread' : 'Ask about your plan'),
     hasCoach() && stLink('coachSpace', 'Your coach space', 'What your coach has set for you'),
+    hasCoach() &&
+      stRowHtml(
+        'Ask me before my targets change',
+        P.tgAsk
+          ? 'A change to calories or protein waits on Today until you accept it'
+          : 'Off: a change your coach makes to calories, protein or steps applies straight away and you are told',
+        stSwitch('tgAskFlip', !!P.tgAsk, 'Ask me before my targets change'),
+        'stTgAsk',
+      ),
     payYouRow(row),
   ]);
 }
@@ -321,6 +378,7 @@ function meSetAcct() {
     tuOn() && stLink('tuOpen', 'Take the tour', tuLine()),
     amCoach() && stLink('modeToggle', 'Open coach view', 'Your clients, check-ins and messages'),
     openInRow(),
+    ecAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Your diary, photos and everything else, for good</small></span>${ic('chev-r')}</button>`,

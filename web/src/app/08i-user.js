@@ -13,7 +13,9 @@ function bodyTip(h) {
   if (h.rd > 0) return 'Keep it easy: a walk, some mobility and an early night. Stay under a strain of 10.' + at;
   return h.sl && h.sl < 6.5
     ? 'Short on sleep last night, so go a little easier and get to bed earlier.'
-    : 'Sleep and strain from your wearable.';
+    : (h.ty || []).includes('sl')
+      ? 'Sleep as you typed it in.'
+      : 'Sleep and strain from your wearable.';
 }
 const ring2 = (pct, cls, big, small) => {
   const R = 26,
@@ -25,7 +27,7 @@ function bodyCard(k) {
   const h = P.hist[k] || {};
   if (!hasBody(h)) return '';
   const b = h.rd ? recBand(h.rd) : null;
-  return `<button class="card body" data-act="body" data-date="${k}"><div class="between"><h2>Body</h2><span class="pill ${DEMO ? 'gold' : ''}">${DEMO ? 'Sample data' : h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'From your wearable'}</span></div>
+  return `<button class="card body" data-act="body" data-date="${k}"><div class="between"><h2>Body</h2><span class="pill ${DEMO ? 'gold' : ''}">${DEMO ? 'Sample data' : h.ws ? 'WHOOP' : !h.rd && !h.sn && (h.ty || []).includes('sl') ? 'Typed by you' : hkOn() ? 'Apple Health' : 'From your wearable'}</span></div>
     <div class="rings">${h.rd ? ring2(h.rd / 100, b[0], r0(h.rd) + '%', 'Recovery') : ''}${h.sn ? ring2(h.sn / 21, 'ice', (+h.sn).toFixed(1), 'Strain') : ''}${h.sl ? ring2(h.sl / (h.sq || 8), 'slp', sleepTxt(h.sl), 'Sleep') : ''}</div>
     <p class="small" style="text-align:left">${b ? `<b>${b[1]}.</b> ` : ''}${bodyTip(h)}</p>
     <div class="bstats tn">${h.hv ? `<span><b>${r0(h.hv)}</b> ms HRV</span>` : ''}${h.rh ? `<span><b>${r0(h.rh)}</b> resting HR</span>` : ''}${h.st ? `<span><b>${fmt(h.st)}</b> steps</span>` : ''}${h.bk ? `<span><b>${fmt(h.bk)}</b> kcal burned</span>` : ''}</div></button>`;
@@ -297,7 +299,7 @@ function restHero(tk, p, did) {
     ${evs.length ? `<div class="th-meta">${evs.map(e => `<span>${e.tm ? e.tm + ' ' : ''}${esc(e.t)}</span>`).join('')}</div>` : ''}
     <div class="th-list">${restSuggest(tk, did)}</div>
     <div class="th-next"><span>${nx ? 'Next session: <b>' + esc(sessionOn(nx).n) + '</b>, ' + midDate(nx) + (plan().tm ? ' at ' + plan().tm : '') : 'No more sessions planned yet'}</span></div>
-    <div class="th-links">${!did && nx ? `<button data-act="calMoveTo" data-from="${nx}" data-to="${tk}">Train today instead</button>` : ''}${did ? `<button data-act="sessView" data-id="${did.id}">See the session</button>` : ''}<button data-act="cal">Open the plan</button><button data-act="progView" data-id="${p.id}">Whole program</button><button data-act="progs">Change program</button></div>${readyRow(tk)}</section>`;
+    <div class="th-links">${!did && nx ? `<button data-act="calMoveTo" data-from="${nx}" data-to="${tk}">Train today instead</button>` : ''}${did ? `<button data-act="sessView" data-id="${did.id}">See the session</button>` : ''}<button data-act="cal">Open the plan</button><button data-act="progView" data-id="${p.id}">Whole programme</button><button data-act="progs">Change programme</button></div>${readyRow(tk)}</section>`;
 }
 
 /* ---------- appearance ---------- */
@@ -343,12 +345,12 @@ function viewMore() {
     <div class="pstats"><div><b class="num">${st.count}</b><span>day streak</span></div><div><b class="num">${logged}</b><span>days logged</span></div><div><b class="num">${fmt(P.gems)}</b><span>gems</span></div><div><b class="num">${(P.ach || []).length || Object.keys(P.ach || {}).length}</b><span>awards</span></div></div>
     ${grp('Your plan', [row('openTargets', 'target', 'Targets and profile', fmt(P.t.k) + ' kcal, ' + P.t.p + ' g protein'), row('cal', 'cal', 'Calendar and schedule', 'Training days, matches and what you did'), row('photos', 'camera', 'Progress photos', 'Private, with before and after'), row('weekReview', 'chart', 'Last week in review', 'Averages, trend and whether your target still fits'), navNew() ? '' : row(P.fast && P.fast.on ? 'fastSheet' : 'fastOn', 'clock', 'Fasting timer', P.fast && P.fast.on ? (P.fast.start ? 'Fasting now' : P.fast.goal + ' hour fasts, on Today') : 'Off. Turn on to time your fasts'), row('takeBreak', 'snow', 'Take a break', onBreak() ? breakLine() : 'Hold your streak while you are away or unwell')])}
     ${navNew() ? grp('Food', [row('tab', 'fork', 'Nutrition', 'Your diary in full, recipes, saved meals, your foods and targets', 'data-tab="nutrition"'), row('dailyNote', 'pen', 'Daily note', P.note && P.note.auto ? 'On, ' + (P.note.tone === 'straight' ? 'straight' : 'gentle') : 'A few lines each morning from your diary')]) : grp('Food', [row('openRecipes', 'book', 'Recipes and saved meals', nr ? nr + ' saved' : 'Build one once, log it in a tap'), row('openFoods', 'fork', 'My foods', nf ? nf + ' saved' : 'Add foods from a label'), row('importDiary', 'upload', 'Bring your diary from another app', P.imp ? fmt(P.imp.days) + ' days brought in ' + niceDate(P.imp.at) : 'MyFitnessPal, Cronometer, Lose It! and others'), row('ideas', 'spark', 'What can I eat?', 'Dishes sized to what you have left'), row('mealPlan', 'book', 'Meal plan for the week', P.mp && P.mp.days ? 'Planned ' + niceDate(P.mp.d) + ', with a shopping list' : 'Seven days to your targets, with a shopping list'), row('dailyNote', 'pen', 'Daily note', P.note && P.note.auto ? 'On, ' + (P.note.tone === 'straight' ? 'straight' : 'gentle') : 'A few lines each morning from your diary')])}
-    ${g ? '' : grp('Body and devices', [hkHere() ? row('openConnections', 'link', whHere() ? 'Connections and imports' : 'Apple Health and imports', hkOn() && P.hk.at ? 'Synced ' + niceDate(P.hk.at.slice(0, 10)).toLowerCase() : whHere() ? 'Apple Health, WHOOP, Strava, Garmin' : 'Steps, workouts, weight and sleep') : whHere() ? row('openConnections', 'link', 'Connections and imports', whOn() && P.wh.at ? 'WHOOP synced ' + niceDate(P.wh.at.slice(0, 10)).toLowerCase() : svOn() ? 'Strava connected' : 'WHOOP, Strava, Garmin and files') : row('openConnections', AI.mcp ? 'link' : 'upload', AI.mcp ? 'Connect a wearable' : 'Import from a wearable', P.ad ? 'Synced ' + niceDate(P.ad.at.slice(0, 10)) : AI.mcp ? 'WHOOP, Garmin, Apple Health, Strava' : 'Files from Apple Health, Garmin, Strava, WHOOP'), row('preview', 'spark', DEMO ? 'Exit the preview' : 'Preview with sample data', DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week')])}
+    ${g ? '' : grp('Body and devices', [hkHere() ? row('openConnections', 'link', whHere() ? 'Connections and imports' : hkName() + ' and imports', hkOn() && P.hk.at ? 'Synced ' + niceDate(P.hk.at.slice(0, 10)).toLowerCase() : whHere() ? 'Apple Health, WHOOP, Strava, Garmin' : 'Steps, workouts, weight and sleep') : whHere() ? row('openConnections', 'link', 'Connections and imports', whOn() && P.wh.at ? 'WHOOP synced ' + niceDate(P.wh.at.slice(0, 10)).toLowerCase() : svOn() ? 'Strava connected' : 'WHOOP, Strava, Garmin and files') : row('openConnections', AI.mcp ? 'link' : 'upload', AI.mcp ? 'Connect a wearable' : 'Import from a wearable', P.ad ? 'Synced ' + niceDate(P.ad.at.slice(0, 10)) : AI.mcp ? 'WHOOP, Garmin, Apple Health, Strava' : 'Files from Apple Health, Garmin, Strava, WHOOP'), row('preview', 'spark', DEMO ? 'Exit the preview' : 'Preview with sample data', DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week')])}
     ${FEATURES.coach || FEATURES.gym ? grp('People', [FEATURES.coach && coachingOn() ? cgYouRow(row) : '', FEATURES.coach ? payYouRow(row) : '', FEATURES.coach && (!coachingOn() || hasCoach()) ? row('chat', 'chat', 'Messages with your coach', un ? un + ' unread' : 'Ask about your plan') : '', FEATURES.community && own ? row('catalogue', 'search', 'Find a coach', 'Checked profiles, plans and reviews') : '', FEATURES.gym ? row('gym', 'home', 'My gym', 'Book classes, one-to-ones and spaces') : '']) : ''}
     ${
       g
         ? grp('More', [
-            row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
+            row('assistant', 'mic', 'Ember AI', 'Talk or type to log, ask and plan'),
             roadmapOn() ? row('roadmap', 'flag', 'What should Ember build next?', 'Vote, or suggest something') : '',
             feedbackOn() ? row('feedback', 'chat', 'Send feedback', 'A problem, an idea, or what you like') : '',
             row(
@@ -358,11 +360,11 @@ function viewMore() {
               DEMO ? 'Back to your own data' : 'See Ember with a wearable, a workout and a full week',
             ),
           ]) +
-          grp('Settings', [
+          grp('Everything you set', [
             row('stOpen', 'sliders', 'Settings', 'Connections, reminders, appearance, privacy and your account'),
           ])
         : grp('App', [
-            row('assistant', 'mic', 'Assistant', 'Talk or type to log, ask and plan'),
+            row('assistant', 'mic', 'Ember AI', 'Talk or type to log, ask and plan'),
             row(
               'reminders',
               'alert',
@@ -394,6 +396,6 @@ function viewMore() {
             )}</div></span></div>`,
           ])
     }
-    ${own && !DEMO && (FEATURES.coach || FEATURES.gym) ? grp('For professionals', [FEATURES.coach ? row('modeGo', 'users', 'Coach view', 'Clients, programs and messages', 'data-m="coach"') : '', FEATURES.gym ? row('modeGo', 'home', 'Gym view', 'Timetable, bookings and members', 'data-m="gym"') : '']) : ''}
+    ${own && !DEMO && (FEATURES.coach || FEATURES.gym) ? grp('For professionals', [FEATURES.coach ? row('modeGo', 'users', 'Coach view', 'Clients, programmes and messages', 'data-m="coach"') : '', FEATURES.gym ? row('modeGo', 'home', 'Gym view', 'Timetable, bookings and members', 'data-m="gym"') : '']) : ''}
     ${g ? '' : honestCard()}`;
 }

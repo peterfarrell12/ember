@@ -95,6 +95,14 @@ function heroCard(d, t, z) {
 }
 /* The single most useful thing to do next, or nothing. */
 function nextUp(d, t, z) {
+  // the coach ended the coaching: said once, before anything else (08l-coaching.js)
+  if (P.coEnded && d.date === today())
+    return {
+      i: 'users',
+      t: P.coEnded.n ? 'Your coaching with ' + P.coEnded.n + ' has ended' : 'Your coaching has ended',
+      s: 'They no longer see anything of yours. A programme, a rehab plan or targets you accepted stay in your app. Their habits, forms, meal plan and what they sent you went with them.',
+      b: [['coEndedOk', 'Got it']],
+    };
   const first = obNext(d);
   if (first) return first;
   if (P.exNote && d.date === today())
@@ -292,7 +300,7 @@ function trackerTiles(d, t, quick) {
         'Water',
         fmt(d.w),
         '/ ' + fmt(P.t.w) + ' ml',
-        d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + ' ml to go',
+        d.w >= P.t.w ? 'Target reached' : fmt(P.t.w - d.w) + (S.date < today() ? ' ml short' : ' ml to go'),
         bar(d.w, P.t.w, 'ice'),
         `<button class="tkb" data-act="water" data-n="-250" aria-label="Remove 250 ml">${ic('minus')}</button><button class="tkb w" data-act="water" data-n="250">${ic('plus')} 250 ml</button>`,
         'waterSheet',
@@ -375,9 +383,12 @@ function trackerTiles(d, t, quick) {
         ['addWeight', '', 'Weigh in'],
         ' data-tab="progress" aria-label="Weight, open your progress"',
       ),
-    // the body's figures from a watch or strap, in one tile that opens the day's Body page
-    rec: () =>
-      hasBody(h)
+    // the body's figures from a watch or strap, in one tile that opens the day's Body page; with an account
+    // sleep and steps can be typed in by hand there too, with no watch (bodyType in 08wm-today.js)
+    rec: () => {
+      const typ = Array.isArray(h.ty) ? h.ty : [],
+        add = guided() ? ['bodyType', ` data-date="${d.date}"`, 'Add sleep or steps'] : null;
+      return hasBody(h)
         ? tile(
             'heart',
             h.rd ? 'Recovery' : 'Sleep',
@@ -385,10 +396,10 @@ function trackerTiles(d, t, quick) {
             h.rd ? '%' : '',
             // where the figures came from is said first, so it is never the part cut short on a narrow phone
             [
-              h.ws ? 'WHOOP' : hkOn() ? 'Apple Health' : 'Wearable',
+              h.ws ? 'WHOOP' : typ.includes('sl') && !h.rd ? 'Typed by you' : hkOn() ? hkName() : 'Wearable',
               h.rd && h.sl ? sleepTxt(h.sl) + ' sleep' : '',
               h.sn ? 'strain ' + (+h.sn).toFixed(1) : '',
-              !h.sl && h.st ? fmt(h.st) + ' steps' : '',
+              !h.sl || !h.rd ? (h.st ? fmt(h.st) + ' steps' : '') : '',
             ]
               .filter(Boolean)
               .join(', '),
@@ -396,21 +407,41 @@ function trackerTiles(d, t, quick) {
             '',
             'body',
             false,
-            null,
+            add,
             ` data-date="${d.date}"`,
           )
-        : tile(
-            'heart',
-            'Recovery',
-            '–',
-            '',
-            d.date === today() ? 'Nothing from your wearable yet today' : 'Nothing from your wearable that day',
-            '',
-            '',
-            '',
-            false,
-            null,
-          ),
+        : h.st && typ.includes('st')
+          ? tile(
+              'heart',
+              'Steps',
+              fmt(h.st),
+              '',
+              'Typed by you',
+              '',
+              '',
+              'bodyType',
+              false,
+              add,
+              ` data-date="${d.date}"`,
+            )
+          : tile(
+              'heart',
+              guided() ? 'Sleep and steps' : 'Recovery',
+              '–',
+              '',
+              guided()
+                ? 'Add them by hand'
+                : d.date === today()
+                  ? 'Nothing from your wearable yet today'
+                  : 'Nothing from your wearable that day',
+              '',
+              '',
+              guided() ? 'bodyType' : '',
+              false,
+              add,
+              guided() ? ` data-date="${d.date}"` : '',
+            );
+    },
   };
 }
 function trackers(d, t) {
@@ -423,24 +454,6 @@ function trackers(d, t) {
     ${T.ex()}
     ${T.wt()}
   </div>`;
-}
-/* The quick trackers on Today, with an account: four small tiles of the person's choosing (P.tiles). Fasting
-   keeps its own wide tile while a plan is switched on, as before. */
-const TILES = { water: 'Water', wt: 'Weight', ex: 'Exercise', caf: 'Caffeine', rec: 'Recovery and sleep' };
-/* any figure from a watch or strap in the last fortnight: only then is the Recovery tile offered */
-const tilesBody = () => Array.from({ length: 14 }, (_, i) => addDays(today(), -i)).some(k => hasBody(P.hist[k] || {}));
-function tilesMine() {
-  const ok = k => TILES[k] && (k !== 'rec' || tilesBody());
-  const mine = Array.isArray(P.tiles) ? P.tiles.filter(ok) : null;
-  return mine && mine.length ? mine.slice(0, 4) : ['water', 'wt', 'ex', tilesBody() ? 'rec' : 'caf'];
-}
-function quickTiles(d, t) {
-  const T = trackerTiles(d, t, true);
-  return `<div class="trks q" id="quick" data-tour="today.quick">${tilesMine()
-    .map(k => T[k]())
-    .join(
-      '',
-    )}${fastTile(trackerTiles(d, t, false).tile)}</div><div class="between qlinks"><button class="link" data-act="tilesPick">Choose what shows here</button><button class="link" data-act="ideas">What can I eat?</button></div>`;
 }
 function questStrip(d, t) {
   const ids = questsFor(d.date),
@@ -460,43 +473,27 @@ function questStrip(d, t) {
    - everything from the coach is inside one box (coBox), a row each, never a card of its own;
    - something to do is a row in To do today; something to read is a strip;
    - nothing sits here that a tab or a button already holds (quests, training, the chat).
-   The device-only tests keep the prototype's Today, below. */
+   Since 8 December 2026 the screen itself is Overview (viewOverview in 08wo-frame.js), which keeps this box for
+   what needs an answer; the coach's face and messages moved to Hub. The device-only tests keep the prototype's
+   Today, below. */
 function coBox() {
-  const head = coachTodayCard(),
+  const head = navNew() ? '' : coachTodayCard(),
     parts = [
       // the coach's first words to a new client lead the box until they are answered or put aside
       fromCoachCard(),
-      head || (S.date === today() && myUnread() ? msgStrip() : ''),
+      planUpdRow(),
+      // a Like from the coach, said once; without the five tabs it is a line of the coach's card (head)
+      navNew() && typeof likeRows === 'function' ? likeRows() : '',
+      head || (!navNew() && S.date === today() && myUnread() ? msgStrip() : ''),
       cgOfferCard(),
       cgAskCards(),
       agreeCard(),
+      tmAskCard(),
       holdStrip(),
       reportCard(),
       cgCheckinCard(),
     ].join('');
   return parts ? `<div class="cobox${head ? ' named' : ''}" id="coBox" data-tour="coach.box">${parts}</div>` : '';
-}
-function todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn }) {
-  // the daily note asks Ember AI for itself when it is due, so it is always asked for; it and the insight
-  // share one place, and the note wins
-  const note = noteCard(),
-    know = note || insightStrip();
-  return `
-  ${banner}
-  ${dates}
-  ${heroCard(d, t, z)}${ownTargetsNote()}
-  ${nextCard(nextUp(d, t, z), true)}${tuStrip()}
-  ${exTop ? exerciseCard(d, t) : ''}
-  ${coBox()}
-  ${planStrip(S.date)}
-  ${todoCard()}${calTodayCard()}${pulseCard()}${pkgTodayCard()}${cmtNotes('day', S.date)}
-  ${againRail(d)}
-  ${foodTodayCard()}
-  ${mealsCard(d)}
-  ${quickTiles(d, t)}
-  ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
-  ${grTodayCard()}${hkNudge()}${weekReviewCard()}${know}
-  ${closeBtn}`;
 }
 function viewToday() {
   const d = day(),
@@ -543,7 +540,8 @@ function viewToday() {
   const dates = `<div class="datenav"><button class="icon-btn solid" data-act="shiftDate" data-n="-1" aria-label="Previous day">${ic('chev-l')}</button><button class="d" data-act="cal" aria-label="${niceDate(S.date)}, open the calendar">${ic('cal')}${niceDate(S.date)}</button><button class="icon-btn solid" data-act="shiftDate" data-n="1" aria-label="Next day">${ic('chev-r')}</button></div>
   ${cyLine(S.date)}
   <div class="week" data-tour="today.week">${week}</div>`;
-  if (guided()) return todayPlain({ d, t, z, isToday, banner, dates, exTop, closeBtn });
+  // with an account the home screen is Overview, in tiles (08wo-frame.js)
+  if (navNew()) return viewOverview();
   return `
   ${banner}
   ${dates}
@@ -554,7 +552,7 @@ function viewToday() {
   ${coachTodayCard() || (isToday && myUnread() ? msgStrip() : '')}
   ${planStrip(S.date)}
   ${todoCard()}
-  ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${grTodayCard()}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
+  ${cgOfferCard()}${calTodayCard()}${cgAskCards()}${foodTodayCard()}${agreeCard()}${holdStrip()}${reportCard()}${cgCheckinCard()}${pulseCard()}${cmtNotes('day', S.date)}${pkgTodayCard()}${hkNudge()}${weekReviewCard()}${insightStrip()}
   ${noteCard()}
   ${nextCard(nextUp(d, t, z))}
   ${againRail(d)}
@@ -562,7 +560,7 @@ function viewToday() {
   ${trackers(d, t)}
   ${exTop ? '' : exerciseCard(d, t)}${svSection(d)}
   ${isToday ? questStrip(d, t) : ''}
-  <div class="two"><button class="act" style="grid-column:1/-1" data-act="tab" data-tab="train">${ic('dumbbell')}<span>${WK ? 'Session in progress: ' + esc(WK.name) : p ? 'Next session: ' + esc(p.days[P.prog.at % p.days.length].n) : 'Training, rehab and recovery'}<small>${ts.length ? ts.filter(x => x.done).length + ' of ' + ts.length + ' tasks done today' : 'Programs, routines and tasks'}</small></span></button>
+  <div class="two"><button class="act" style="grid-column:1/-1" data-act="tab" data-tab="train">${ic('dumbbell')}<span>${WK ? 'Session in progress: ' + esc(WK.name) : p ? 'Next session: ' + esc(p.days[P.prog.at % p.days.length].n) : 'Training, rehab and recovery'}<small>${ts.length ? ts.filter(x => x.done).length + ' of ' + ts.length + ' tasks done today' : 'Programmes, routines and tasks'}</small></span></button>
     <button class="act" data-act="coach">${ic('chat')}<span>Coach<small>Review and questions</small></span></button><button class="act" data-act="ideas">${ic('spark')}<span>What can I eat?<small>${fmt(Math.max(0, r0(z.b - t.k)))} kcal left</small></span></button></div>
   ${closeBtn}`;
 }

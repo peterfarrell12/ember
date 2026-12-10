@@ -8,6 +8,18 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+
+/* the Library with everything in it: from Programmes in the side bar on a computer, from More on a phone
+   (the device-only frame still has a Library tab) */
+const toLibrary = async pg => {
+  if (await pg.locator('nav.tabs [data-tab="library"]').count()) return pg.click('nav.tabs [data-tab="library"]');
+  if (await pg.locator('nav.tabs [data-tab="more"]').count()) {
+    await pg.click('nav.tabs [data-tab="more"]');
+    return pg.click('#dhShort [data-tab="library"]');
+  }
+  await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+  await pg.click('#lbRail [data-act="lbShelf"][data-s=""]');
+};
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
 
@@ -50,8 +62,8 @@ const coach = async (width, height = 900) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -59,6 +71,12 @@ const coach = async (width, height = 900) => {
 };
 const shot = async (pg, name) => process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 const text = async (pg, sel) => (await pg.innerText(sel)).replace(/\s*\n+\s*/g, ' | ');
+/* a section that sits inside one of a client's seven tabs: its tab first, then the section under it */
+const SEC_IN = { ck: 'over', sum: 'prog', well: 'prog', habits: 'prog', files: 'notes', bill: 'notes' };
+const sec = async (pg, t) => {
+  await pg.click(`[data-act="ccTab"][data-t="${SEC_IN[t]}"]`);
+  await pg.click(`[data-act="ccSub"][data-t="${t}"]`);
+};
 
 try {
   const pg = await coach(1280);
@@ -77,50 +95,124 @@ try {
     await shot(pg, 'desk-clients');
   });
 
-  await step('the side bar counts what is waiting, and the Check-ins page lists it, marked Sample', async () => {
+  await step('the side bar counts what is waiting, and the Check-ins page is a queue, marked Sample', async () => {
     const n = +(await pg.innerText('.sb-i[data-tab="inbox"] .sb-n'));
     assert.ok(n >= 2, n + ' waiting');
     await pg.click('.sb-i[data-tab="inbox"]');
-    await pg.waitForSelector('[data-act="cgInboxOpen"]');
+    await pg.waitForSelector('.ckq-list [data-act="cgInboxOpen"]');
     await shot(pg, 'desk-inbox');
-    assert.equal(await pg.locator('[data-act="cgInboxOpen"]').count(), n);
-    assert.match(await text(pg, '#main'), /Aoife Brennan \| Sample To answer \| Weekly check-in, week of/);
+    assert.equal(await pg.locator('.ckq-list [data-act="cgInboxOpen"]').count(), n);
+    const t = await text(pg, '#main');
+    assert.match(t, new RegExp(`Check-ins \\| ${n} to answer[\\s\\S]*Review the oldest first`));
+    assert.match(t, /To answer \d+ \| Late \d+ \| Due this week \d+ \| Answered \d+/);
+    assert.match(t, /Aoife Brennan \| Sample[\s\S]*To answer \| Weekly check-in, week of [^|]*· Waiting/);
+    // the late ones are a tab of their own, each opening the client
+    await pg.click('[data-act="ckqTab"][data-k="late"]');
+    assert.match(await text(pg, '.ckq-list'), /Niamh Kilroy \| Sample[\s\S]*Late/);
+    await pg.click('[data-act="ckqTab"][data-k="wait"]');
   });
 
-  await step('a check-in opens in the review screen: their answers, their week beside them, and a reply', async () => {
-    await pg.click('[data-act="cgInboxOpen"]:has-text("Aoife Brennan")');
-    await pg.waitForSelector('#ckReply');
-    const t = await text(pg, '.sheet >> nth=-1');
-    assert.match(t, /Aoife: Weekly check-in, week of[\s\S]*1 of \d to answer/);
-    assert.match(
-      t,
-      /Their answers[\s\S]*How did the week go, 1 to 5\? \| 5[\s\S]*What went well\? \| Two records\. Food felt easy this week\.[\s\S]*Last time: Protein up most days/i,
-    );
-    assert.match(t, /Their week,[\s\S]*As sent with the check-in/i);
-    assert.match(t, /Your reply[\s\S]*Send, and open the next/i);
-    await shot(pg, 'desk-review');
-  });
+  await step(
+    'a check-in opens on one screen: the answers, the week at a glance, what stands out, quick changes',
+    async () => {
+      await pg.click('.ckq-list [data-act="cgInboxOpen"]:has-text("Aoife Brennan")');
+      await pg.waitForSelector('#ckrBody');
+      // it is the client's own page, on its first tab, with the conversation folded out of the way
+      assert.match(
+        await text(pg, '#ccBody .ctabs'),
+        /^Check-in \| Calendar \| Roadmap \| Training \| Nutrition \| Progress \| Notes$/,
+      );
+      assert.equal(await pg.getAttribute('[data-act="ccTab"][data-t="over"]', 'aria-selected'), 'true');
+      assert.match(await text(pg, '#ckrBody'), /Check-in, \d+ \w+[\s\S]*To answer\s+Sample[\s\S]*1 of \d to answer/);
+      assert.match(await text(pg, '#ckrBody'), /Mood \| Note \| How did the week go, 1 to 5\? \| 5 \| was 4/i);
+      assert.match(
+        await text(pg, '#ckrBody'),
+        /What went well\? \| Two records\. Food felt easy this week\. \| Last time: Protein up most days/i,
+      );
+      // the week it looks back on, a square a day, from what they share
+      assert.match(
+        await text(pg, '#rvwWeek'),
+        /Week at a glance \| [\s\S]*Sample[\s\S]*Session \|[\s\S]*Calories \| [\d,]+[\s\S]*Protein \| \d+[\s\S]*Steps \| [\d,]+[\s\S]*Sleep \| \dh\d\d[\s\S]*Shaded where a day was off/,
+      );
+      assert.equal(await pg.locator('#rvwWeek .rvg-c').count(), 35, 'five rows of seven days');
+      assert.match(
+        await text(pg, '#rvwSum'),
+        /What stands out \| Sample \| On target \d of 7 days logged\.[\s\S]*planned sessions done\.[\s\S]*Counted by Ember from what Aoife shares\. \| Ask Ember AI to read it/,
+      );
+      assert.match(await text(pg, '#rvwWeight'), /Weight, 8 weeks \| 7-day average [\d.]+ kg[\s\S]*Sample figures/);
+      await shot(pg, 'desk-review');
+      // a note for one area, kept while the panel is minimised and opened again
+      await pg.click('[data-act="ckrNote"][data-id="words"]');
+      await pg.fill('#ckrPart-words', 'Add 5 kg to the sleds on Monday.');
+      await pg.click('.ckr-min');
+      await pg.waitForSelector('#ckrDock .ckr-bar');
+      assert.equal(await pg.locator('#ckrBody').count(), 0);
+      assert.match(await text(pg, '#ckrDock'), /Check-in, \d+ \w+ \| Reply started \| Open/);
+      await shot(pg, 'desk-review-min');
+      await pg.click('#ckrDock .ckr-bar');
+      await pg.waitForSelector('#ckrBody');
+      assert.equal(await pg.inputValue('#ckrPart-words'), 'Add 5 kg to the sleds on Monday.');
+      // a quick change is saved as it is made, and goes with the reply in plain words
+      await pg.fill('[data-qc="k"]', '2100');
+      await pg.press('[data-qc="k"]', 'Tab');
+      await pg.waitForSelector('#ckrChg p');
+      await pg.fill('[data-qc="st"]', '9000');
+      await pg.press('[data-qc="st"]', 'Tab');
+      await pg.waitForSelector('#ckrChg p >> nth=1');
+      assert.match(
+        await text(pg, '#ckrChg'),
+        /Going with this reply, as changes for this week \| Calories down to 2,100\. Protein stays at 130 g\. \| Aim for 9,000 steps a day\./,
+      );
+      assert.match(
+        await text(pg, '#rvwQuick'),
+        /Saved automatically[\s\S]*Aoife is a sample client, so nothing is sent/,
+      );
+      assert.equal(await pg.inputValue('[data-qc="k"]'), '2100');
+    },
+  );
 
-  await step('a reply to a sample is kept on the device, sent to nobody, and the next one opens', async () => {
-    await pg.fill('#ckReply', 'Great week Aoife. Add 5 kg to the sleds on Monday.');
-    await pg.click('#ckSend');
-    await pg.waitForSelector('.toast:has-text("This is a sample client, so nothing was sent")');
-    // the next in the queue is open now, for someone else
-    await pg.waitForFunction(() => {
-      const h = document.querySelector('.scrim.rvw h3');
-      return h && !/^Aoife/.test(h.textContent);
-    });
-    await pg.keyboard.press('Escape');
-    await pg.keyboard.press('Escape');
-    await pg.click('.sb-i[data-tab="clients"]');
-    assert.match(await pg.innerText('#cdBody'), /Aoife Brennan[\s\S]*Answered\s+You replied today, next Sun/);
-  });
+  await step(
+    "the reply goes with a traffic light of the coach's own, a sample one stays on the device, and the next opens",
+    async () => {
+      await pg.fill('#ckReply', 'Great week Aoife.');
+      await pg.click('.ckr-tl .tl-b.a');
+      await pg.fill('#tlNote', 'Watch the weekends');
+      assert.match(await text(pg, '.ckr-tl'), /How is Aoife doing\?[\s\S]*Aoife never sees them/);
+      assert.match(await text(pg, '#ckSend'), /Send, and open the next/);
+      await shot(pg, 'desk-review-reply');
+      await pg.click('#ckSend');
+      await pg.waitForSelector('.toast:has-text("This is a sample client, so nothing was sent")');
+      // the next in the queue is open now, for someone else
+      await pg.waitForFunction(() => !/^Aoife/.test((document.querySelector('#ccSw') || {}).textContent || 'Aoife'));
+      await pg.waitForSelector('#ckrBody');
+      // J and K move between the ones waiting
+      const who = await pg.innerText('#ccSw');
+      await pg.locator('#rvwWeek h2').click();
+      await pg.keyboard.press('j');
+      await pg.waitForFunction(w => document.querySelector('#ccSw').textContent !== w, who);
+      // one press is one check-in: the next in the queue, not the one after it, and K comes back
+      const place = async () => ((await pg.innerText('#ckrBody')).match(/(\d+) of \d+ to answer/) || [])[1];
+      await pg.waitForTimeout(400);
+      const at = Number(await place());
+      await pg.keyboard.press('j');
+      await pg.waitForTimeout(400);
+      assert.equal(Number(await place()), at + 1, 'J moves one check-in on');
+      await pg.keyboard.press('k');
+      await pg.waitForTimeout(400);
+      assert.equal(Number(await place()), at, 'K moves one back');
+      await pg.keyboard.press('Escape');
+      await pg.click('.sb-i[data-tab="clients"]');
+      assert.match(await pg.innerText('#cdBody'), /Aoife Brennan[\s\S]*Answered\s+You replied today, next Sun/);
+    },
+  );
 
   await step(
     "on the client's own page: where they stand, every check-in and form so far, and the reply that was written",
     async () => {
       await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
-      await pg.click('[data-act="ccTab"][data-t="ck"]');
+      // the colour chosen with the reply is in the page's header
+      assert.equal(await pg.getAttribute('#chHd .tl-b.a', 'aria-pressed'), 'true');
+      await sec(pg, 'ck');
       await pg.waitForSelector('#ckStat');
       assert.match(
         await text(pg, '#ckStat'),
@@ -142,14 +234,20 @@ try {
         await text(pg, '#ckForms'),
         /Check-ins and forms \| Sample[\s\S]*Weekly check-in, week of[\s\S]*Consultation/i,
       );
+      // the reply that was sent opens again in its parts, with the changes it went with, ready to change
       await pg.click('#ckForms [data-act="cgCkOpen"] >> nth=0');
-      await pg.waitForSelector('#ckReply');
-      assert.equal(await pg.inputValue('#ckReply'), 'Great week Aoife. Add 5 kg to the sleds on Monday.');
-      await pg.keyboard.press('Escape');
+      await pg.waitForSelector('#ckrBody');
+      assert.equal(await pg.inputValue('#ckReply'), 'Great week Aoife.');
+      assert.equal(await pg.inputValue('#ckrPart-words'), 'Add 5 kg to the sleds on Monday.');
+      assert.match(
+        await text(pg, '#ckrChg'),
+        /Calories down to 2,100\. Protein stays at 130 g\. \| Aim for 9,000 steps a day\./,
+      );
+      assert.match(await text(pg, '#ckSend'), /Send the changed reply/);
       // one who went quiet: late, with a way to reach them
-      await pg.click('.sheet-h [data-act="close"]');
+      await pg.click('.sb-i[data-tab="clients"]');
       await pg.click('[data-act="coClient"][data-id="s2"] >> nth=0');
-      await pg.click('[data-act="ccTab"][data-t="ck"]');
+      await sec(pg, 'ck');
       assert.match(
         await text(pg, '#ckStat'),
         /Check-in \| Late \| Nothing has come in for this period\.[\s\S]*Message them/i,
@@ -157,34 +255,24 @@ try {
     },
   );
 
-  await step('Overview: what needs the coach, where the client stands in each area, and who they are', async () => {
+  await step('Check-in tab and Roadmap: what needs the coach, then everything set for them in one card', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="clients"]');
     await pg.click('[data-act="coClient"][data-id="s1"] >> nth=0');
-    await pg.waitForSelector('#ovAreas');
-    assert.match(
-      await text(pg, '#ovNeeds'),
-      /Needs you \| \d things?[\s\S]*Conor's check-in is waiting for your reply\. \| Review[\s\S]*Pain at 5 out of 10\. \| Message/,
-    );
-    const areas = await text(pg, '#ovAreas');
-    assert.match(
-      areas,
-      /Nutrition \| (On target|Over|Under|Logging) \| [\d,]+ kcal a day of [\d,]+ \| \d of 7 days logged · \d+ g protein of \d+/,
-    );
-    assert.match(areas, /Training \| \d+% done \| \d of \d sessions in 7 days/);
-    assert.match(areas, /Weight \| [+-]?[\d.]+ kg in \d+ days \| [\d.]+ kg/);
-    assert.match(areas, /Wellness \| Recovery \d+ \| \dh \d\d sleep a night/);
-    assert.match(areas, /Check-in \| To answer \| 3 so far/);
+    await pg.waitForSelector('#rvw');
+    assert.match(await text(pg, '#ovNeeds'), /Needs you \| \d things?[\s\S]*Pain at 5 out of 10\. \| Message/);
+    // the one waiting is open in the panel, with the week beside it
+    assert.match(await text(pg, '#ckrBody'), /To answer\s+Sample/);
+    assert.match(await text(pg, '#rvwWeek'), /Week at a glance/);
+    await shot(pg, 'desk-overview');
+    await pg.click('[data-act="ccTab"][data-t="road"]');
     assert.match(
       await text(pg, '#chPlan'), // everything set for them, in one card (08vq-clienthub.js)
       /Conor's plan \| Sample \| Targets \|[\s\S]*Programme[\s\S]*Rehab \| Hamstring[\s\S]*Working towards back playing after a hamstring strain, with you \d+ weeks/,
     );
-    await shot(pg, 'desk-overview');
-    // an area opens its section
-    await pg.click('#ov-well');
-    await pg.waitForSelector('#wlTiles');
-    await pg.click('[data-act="ccTab"][data-t="over"]');
-    await pg.click('#ov-food');
+    // while a reply is not sent, the check-in follows to other tabs as a bar
+    await shot(pg, 'desk-roadmap');
+    await pg.click('[data-act="ccTab"][data-t="food"]');
     await pg.waitForSelector('#nuSum');
   });
 
@@ -192,8 +280,11 @@ try {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="clients"]');
     await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
-    assert.match(await text(pg, '#ccBody .ctabs'), /Overview \| Nutrition \| Training \| Wellness \| Calendar/);
-    await pg.click('[data-act="ccTab"][data-t="well"]');
+    assert.match(
+      await text(pg, '#ccBody .ctabs'),
+      /Check-in \| Calendar \| Roadmap \| Training \| Nutrition \| Progress \| Notes/,
+    );
+    await sec(pg, 'well');
     await pg.waitForSelector('#wlTiles');
     assert.match(
       await text(pg, '#wlSample'),
@@ -211,7 +302,7 @@ try {
     // one finding it hard: what stands out is said as an observation, not a diagnosis
     await pg.click('.sheet-h [data-act="close"]');
     await pg.click('[data-act="coClient"][data-id="s2"] >> nth=0');
-    await pg.click('[data-act="ccTab"][data-t="well"]');
+    await sec(pg, 'well');
     await pg.waitForSelector('#wlNotes');
     assert.match(
       await text(pg, '#wlNotes'),
@@ -385,7 +476,7 @@ try {
 
   await step('supersets and circuits, and how a programme moves on from week to week', async () => {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     await pg.click('#lbNewB');
     await pg.click('.sheet [data-a="pbOpen"]');
     await pg.waitForSelector('#pbBody .pb-day');
@@ -411,14 +502,14 @@ try {
     await pg.click('[data-act="pbSave"]');
     await pg.waitForSelector('.toast:has-text("Saved as")');
     // its page in the Library
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     await pg.click('#main [data-act="lbGo"]:has-text("Paired week")');
     await pg.waitForSelector('#ruleLine');
     assert.match(
       await text(pg, '#main'),
       /Progression: Add 5 kg each week once every set was done; every 4th week is a lighter one, at about 60%\.[\s\S]*A1[\s\S]*A2[\s\S]*Superset A/,
     );
-    await pg.click('.sb-i[data-tab="library"]');
+    await toLibrary(pg);
     // a circuit: the whole session as rounds
     await pg.click('#lbNewB');
     await pg.click('.sheet [data-a="pbOpen"]');
@@ -573,7 +664,7 @@ try {
     await pg.click('.sheet-h [data-act="close"]').catch(() => {});
     await pg.click('.sb-i[data-tab="clients"]');
     await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
-    await pg.click('[data-act="ccTab"][data-t="habits"]');
+    await sec(pg, 'habits');
     await pg.waitForSelector('#cvHab');
     const t = await text(pg, '#cvHab');
     assert.match(t, /Habits \| Sample/);
@@ -581,7 +672,7 @@ try {
       await text(pg, '#cvHabFigs'),
       /\d+% \| Done this week \| \d+% the week before \| \d+ \| Best run \| \d+ \| Missed days \| \d \| Habits/,
     );
-    assert.match(t, /Hit your protein target \| Every day · ongoing · ticks itself/);
+    assert.match(t, /Hit your protein target \| Every day · ongoing · linked to protein/);
     assert.match(t, /Walk for 20 minutes after dinner \| Mon, Wed, Fri · evening · ongoing/);
     assert.match(t, /Train three times \| 3 times a week · ongoing/);
     assert.match(
@@ -700,12 +791,13 @@ try {
     await pg.click('#hbView [data-k="clients"]');
     await pg.click('.sb-i[data-tab="clients"]');
     await pg.click('[data-act="coClient"][data-id="s0"] >> nth=0');
-    await pg.click('[data-act="ccTab"][data-t="habits"]');
+    await sec(pg, 'habits');
     await pg.waitForSelector('#cvHab');
   });
 
   await step('the Habits page: who needs a word and who earned a cheer, each one tap from a message', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.click('#hbView [data-k="clients"]');
     await pg.waitForSelector('#hbNudge');
     assert.match(
       await text(pg, '#hbAsk'),
@@ -744,6 +836,7 @@ try {
 
   await step('the Habits page: a row for each client with their week, opened to each habit', async () => {
     await pg.click('.sb-i[data-tab="hbs"]');
+    await pg.click('#hbView [data-k="clients"]');
     await pg.waitForSelector('#hbTable');
     assert.match(await text(pg, '.pg-hb'), /Habits \| Who kept their habits, day by day\./);
     assert.match(await text(pg, '#hbSample'), /Habits of clients marked Sample are invented/);
@@ -785,8 +878,9 @@ try {
     await pg.waitForSelector('#cvHab');
     // and on a phone the same page is a list
     const ph = await coach(390, 844);
-    await ph.click('.tabs [data-tab="clients"]');
+    await ph.click('.tabs [data-tab="more"]');
     await ph.click('[data-act="tab"][data-tab="hbs"]');
+    await ph.click('#hbView [data-k="clients"]');
     await ph.waitForSelector('#hbTable');
     assert.equal(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await ph.locator('#hbTable .hbc-c .hbc-r >> nth=0').locator('[data-l="Done"]').count(), 1);
@@ -849,7 +943,7 @@ try {
     assert.equal(await pg.locator('.hl-g .hl-r').count(), 1);
     // on a phone: no wider than the screen
     const ph = await coach(390, 844);
-    await ph.click('.tabs [data-tab="clients"]');
+    await ph.click('.tabs [data-tab="more"]');
     await ph.click('[data-act="tab"][data-tab="hbs"]');
     await ph.click('#hbView [data-k="mine"]');
     await ph.waitForSelector('#hlStart');

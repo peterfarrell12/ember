@@ -19,7 +19,7 @@ function openAdd(ctx = {}) {
   loadDB('gen');
   loadDB('br');
   openSheet(
-    `${sh(ctx.title || 'Add', ADD.pick ? '' : `<span class="pill" id="addLeft"></span>`)}<div class="sheet-b" id="addBody">
+    `${sh(ctx.title || 'Add', ADD.pick || ctx.first ? '' : `<span class="pill" id="addLeft"></span>`)}<div class="sheet-b" id="addBody">
     ${ctx.first ? obAddIntro() : ''}${ADD.pick ? '' : segHtml('addMeal', Object.entries(MEALS), ADD.meal)}
     <div class="searchbar">${ic('search')}<input id="q" type="text" enterkeyhint="search" placeholder="${ADD.pick ? 'Search foods and brands' : 'Search a food, or type a whole meal'}" autocomplete="off" autocapitalize="off" spellcheck="false" data-on="q" value="${esc(ADD.q)}"><button class="icon-btn hide" id="qx" data-act="clearQ" aria-label="Clear search">${ic('x')}</button></div>
     ${
@@ -48,6 +48,9 @@ function openAdd(ctx = {}) {
   };
   SEG.addMeal = v => {
     ADD.meal = v;
+    // opened from a meal, the sheet is named for it and follows the meal chosen (with an account)
+    const h = ADD.named && $('#addBody') && $('#addBody').parentElement.querySelector('.sheet-h h3');
+    if (h) h.textContent = 'Add to ' + MEALS[v].toLowerCase();
     renderAddList();
   };
   sheets[sheets.length - 1]._onClose = () => {
@@ -58,7 +61,10 @@ function openAdd(ctx = {}) {
   renderAddList();
   if (ADD.q || ADD.pick) $('#q').focus();
 }
-A.add = ({ meal }) => openAdd({ meal });
+A.add = ({ meal }) => {
+  openAdd({ meal, ...(meal && navNew() ? { title: 'Add to ' + MEALS[meal].toLowerCase() } : {}) });
+  if (meal && navNew() && ADD) ADD.named = true;
+};
 A.clearQ = () => {
   const q = $('#q');
   q.value = '';
@@ -106,6 +112,8 @@ function typedAmount(q) {
 }
 /* A food set to open at the amount typed: grams as typed, or that many of its everyday portion ("2" of "1 egg").
    A food with no portion to count is left at its usual amount. */
+const WHOLE_PACK =
+  /^1 (pack|packet|box|bag|tub|jar|tin|loaf|carton|multipack|punnet|tray|tbsp|tsp|tablespoon|teaspoon|cup)s?\b/i;
 function withAmount(food, amt) {
   const units = unitsFor(food);
   if (amt.weighed) {
@@ -113,8 +121,10 @@ function withAmount(food, amt) {
     return b ? { ...food, lu: b.short, lq: amt.n, ls: 1 } : food;
   }
   let d = units[defUnit(units).ui];
-  // "2" of "2 slices" would be four: count in a portion of one, or leave the food as it is
-  if (!d || d.base || d.alt || !/^1 /.test(d.short)) d = units.find(u => !u.base && !u.alt && /^1 /.test(u.short));
+  // "2" of "2 slices" would be four: count in a portion of one, or leave the food as it is. Nobody typing
+  // "2 eggs" means two boxes of them or two spoonfuls, so a whole pack or a kitchen measure is never counted
+  const one = u => u && !u.base && !u.alt && /^1 /.test(u.short) && !WHOLE_PACK.test(u.short);
+  if (!one(d)) d = units.find(one);
   return d ? { ...food, lu: d.short, lq: 1, ls: amt.n } : food;
 }
 /* Foods this person has logged before that match the words typed, the ones had most often first. */

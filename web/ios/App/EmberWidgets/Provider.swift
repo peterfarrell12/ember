@@ -44,6 +44,10 @@ func emberEntries(_ snap: Snapshot?) -> [EmberEntry] {
         let end = Date(timeIntervalSince1970: c.at / 1000 + 1800)
         if end > now { dates.append(end) }
     }
+    // the Usuals widget offers the foods of the meal it is: the hours a meal begins (mealNow)
+    for h in [11, 15, 17, 22] {
+        if let t = cal.date(bySettingHour: h, minute: 0, second: 0, of: now), t > now { dates.append(t) }
+    }
     let start = cal.startOfDay(for: now)
     for i in 1...4 {
         if let midnight = cal.date(byAdding: .day, value: i, to: start) { dates.append(midnight) }
@@ -93,6 +97,12 @@ extension Snapshot {
             journey: Journey(
                 name: "January journey", km: 184, finish: 420, next: "Croagh Patrick", nextKm: 26, way: "By bicycle",
                 streak: 5, day: 12, len: 28, state: "on"),
-            desk: desk)
+            desk: desk,
+            usual: [
+                Usual(id: "ua", m: "b", n: "Porridge with milk", s: "1 bowl", kcal: 310, p: 12, c: 48, f: 7, est: false),
+                Usual(id: "ub", m: "b", n: "Americano", s: "1 mug", kcal: 5, p: 0, c: 1, f: 0, est: false),
+                Usual(id: "uc", m: "b", n: "Banana", s: "1 medium", kcal: 95, p: 1, c: 23, f: 0, est: false),
+                Usual(id: "ud", m: "b", n: "Greek yoghurt", s: "150 g", kcal: 140, p: 14, c: 6, f: 7, est: false),
+            ])
     }
 }

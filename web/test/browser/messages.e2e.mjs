@@ -42,6 +42,24 @@ const coach = async (width, height = 900) => {
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
+    /* a stand-in for Ember AI's answer to a question about one client; the prompts are kept to check what was sent */
+    const use = window.claude.use;
+    window.claude.use = async n => {
+      const cap = await use(n);
+      if (n !== 'sample' || !cap) return cap;
+      const json = cap.json;
+      cap.json = async (input, o) => {
+        if (!/The coach's question: /.test(input)) return json(input, o);
+        window.__askPrompts = (window.__askPrompts || []).concat([input]);
+        await new Promise(r => setTimeout(r, 150));
+        return {
+          answer: 'Protein has been about 110 g a day against 130 g for the last three weeks.',
+          reply:
+            'Hi Aoife, protein is the one thing to nudge this week: a yoghurt at lunch would close most of the gap.',
+        };
+      };
+      return cap;
+    };
   });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));
@@ -51,8 +69,8 @@ const coach = async (width, height = 900) => {
   await pg.fill('#hcM', '6');
   await pg.fill('#hcY', '1990');
   await pg.click('#hcCard .btn');
-  await pg.waitForSelector('.tabs [data-tab="progress"], .sb-i');
-  await pg.click('#chipYou');
+  await pg.waitForSelector('.tabs [data-tab="today"], .sb-i');
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
   await pg.click('[data-act="modeGo"][data-m="coach"]');
   await pg.waitForTimeout(600);
   if (await pg.locator('[data-act="coachSetupLater"]').count()) await pg.click('[data-act="coachSetupLater"]');
@@ -97,26 +115,35 @@ try {
   await step('what is being typed stays while the coach moves between sections', async () => {
     await pg.fill('#ccPn #chT', 'Half written');
     await pg.click('[data-act="ccTab"][data-t="train"]');
+    // the Check-in tab folds the conversation to give the check-in the width, and the words are still kept
     await pg.click('[data-act="ccTab"][data-t="over"]');
+    await pg.waitForSelector('#ccPn .cp-bar');
+    await pg.click('[data-act="ccTab"][data-t="road"]');
     assert.equal(await pg.inputValue('#ccPn #chT'), 'Half written');
     await pg.fill('#ccPn #chT', '');
   });
 
-  await step('the Message button and the M key go to the box rather than over the page', async () => {
-    await pg.click('#ccBody').catch(() => {});
-    await pg.click('.cv-qa [data-act="chat"]');
-    assert.equal(await pg.locator('.chat-pg').count(), 0);
-    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
-    await pg.locator('#ccPn #chT').blur();
-    await pg.keyboard.press('m');
-    await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
-    assert.equal(await pg.inputValue('#ccPn #chT'), '');
-  });
+  await step(
+    'beside the open conversation the header has no Message button, and the M key goes to the box',
+    async () => {
+      await pg.click('#ccBody').catch(() => {});
+      assert.equal(await pg.locator('.cv-qa [data-act="chat"]').isVisible(), false);
+      await pg.keyboard.press('m');
+      assert.equal(await pg.locator('.chat-pg').count(), 0);
+      await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+      await pg.locator('#ccPn #chT').blur();
+      await pg.keyboard.press('m');
+      await pg.waitForFunction(() => document.activeElement && document.activeElement.id === 'chT');
+      assert.equal(await pg.inputValue('#ccPn #chT'), '');
+    },
+  );
 
   await step('it folds to a bar, stays folded on the next client, and opens again', async () => {
     await pg.click('#ccPn [data-act="cpFlip"]');
     await pg.waitForSelector('#ccPn .cp-bar');
     assert.equal(await pg.locator('#ccPn #chBody').count(), 0);
+    // folded, the Message button is back in the header, and opens the box
+    assert.ok(await pg.locator('.cv-qa [data-act="chat"]').isVisible());
     await shot(pg, 'msg-folded');
     await pg.click('.sheet-h [data-act="close"]');
     await pg.click('[data-act="coClient"][data-id="s1"] >> nth=0');
@@ -132,6 +159,58 @@ try {
     await pg.waitForSelector('#mxConv #chBody');
     await pg.click('[data-act="mxOpen"]:has-text("Aoife Brennan")');
     await pg.waitForFunction(() => /Lovely breakfast choices/.test(document.querySelector('#mxConv').textContent));
+  });
+
+  await step(
+    'on the Messages page the details start folded, open to Ask Ember AI, and stay as they were left',
+    async () => {
+      assert.equal(await pg.locator('.mx.fold .mx-bar').count(), 1);
+      assert.equal(await pg.locator('.mx-s').count(), 0);
+      await shot(pg, 'msgs-folded');
+      await pg.click('.mx-bar [data-ask="1"]');
+      await pg.waitForSelector('.mx-s .mx-ask #mxQ');
+      assert.equal(await pg.locator('.mx.fold').count(), 0);
+      await pg.fill('#mxQ', 'How has her protein been?');
+      await pg.press('#mxQ', 'Enter');
+      await pg.waitForSelector('[data-act="aiYes"]'); // Ember AI asks before its first use
+      await pg.click('[data-act="aiYes"]');
+      await pg.waitForFunction(() => /110 g a day/.test(document.querySelector('.mx-ask').textContent));
+      const sent = await pg.evaluate(() => window.__askPrompts[0]);
+      assert.match(sent, /The coach's question: How has her protein been\?/);
+      assert.doesNotMatch(sent, /\bsteps\b|HRV|heart rate|recovery score/i, 'no watch figures are sent'); // a check-in's own answers may name sleep
+      await pg.fill('#chT', '');
+      await pg.click('[data-act="mxAskUse"]');
+      assert.match(await pg.inputValue('#chT'), /a yoghurt at lunch/);
+      await shot(pg, 'msgs-ask');
+      // what is being typed stays when another question is answered beside it
+      await pg.fill('#mxQ', 'Anything to raise on Friday?');
+      await pg.click('#mxAskGo');
+      await pg.waitForFunction(
+        () => document.querySelectorAll('.mx-qa').length === 2 && !document.querySelector('.mx-qa .busy'),
+      );
+      assert.match(await pg.inputValue('#chT'), /a yoghurt at lunch/);
+      assert.equal(await pg.evaluate(() => localStorage.getItem('ember:mxDet')), '1');
+      await pg.click('.sb-i[data-tab="clients"]');
+      await pg.click('.sb-i[data-tab="msgs"]');
+      await pg.waitForSelector('#mxConv #chBody');
+      assert.equal(await pg.locator('.mx-s').count(), 1, 'open is remembered on this computer');
+      await pg.click('.mx-s [data-act="mxDet"]');
+      await pg.waitForSelector('.mx.fold .mx-bar');
+    },
+  );
+
+  await step('one Settings button holds notifications, when you reply and saved replies', async () => {
+    await pg.click('[data-act="mxSet"]');
+    await pg.waitForSelector('#mxSetB');
+    const t = await pg.innerText('#mxSetB');
+    assert.match(t, /When you reply/);
+    assert.match(t, /Saved replies/);
+    await shot(pg, 'msgs-settings');
+    await pg.click('#mxSetB [data-act="coHours"]');
+    await pg.waitForSelector('#chH');
+    await pg.fill('#chH', 'I reply Monday to Friday');
+    await pg.click('[data-act="coHoursSave"]');
+    await pg.click('.sheet-h [data-act="close"]').catch(() => {});
   });
 
   await step('on a phone, a client Overview has the last messages and a line to reply', async () => {

@@ -280,13 +280,13 @@ function coQueue(opts = {}) {
       });
     // an offer they turned down
     for (const [k, r] of Object.entries(c.resp || {}))
-      if ((k === 'prog' || k === 't') && r && r.yes === false && r.d >= addDays(today(), -7))
+      if ((k === 'prog' || k === 't' || k === 'rehab') && r && r.yes === false && r.d >= addDays(today(), -7))
         add({
           id: 'no:' + c.id + ':' + k + ':' + r.v,
           pri: 35,
           c,
           tone: 'gold',
-          what: 'Declined the ' + (k === 'prog' ? 'programme' : 'targets') + ' you sent',
+          what: 'Declined the ' + (k === 'prog' ? 'programme' : k === 'rehab' ? 'rehab plan' : 'targets') + ' you sent',
           why: niceDate(r.d),
           go: 'Message',
           act: `data-act="chat" data-id="${c.id}"`,
@@ -473,7 +473,7 @@ function cgAskCard() {
     .map(esc)
     .join(
       ' ',
-    )} You can switch it off again at any time under You, Your coach.</p><div class="two"><button class="btn sm ember" data-act="cgAskYes">Share</button><button class="btn sm ghost" data-act="cgAskNo">Not now</button></div></section>`;
+    )} You can switch it off again at any time under ${setAt('coach')}.</p><div class="two"><button class="btn sm ember" data-act="cgAskYes">Share</button><button class="btn sm ghost" data-act="cgAskNo">Not now</button></div></section>`;
 }
 async function cgAskAnswer(yes) {
   const a = P.offer && P.offer.ask,
@@ -705,21 +705,153 @@ function coMessagesDesk() {
       return `<button class="mx-t" data-act="mxOpen" data-id="${x.id}" aria-current="${c && x.id === c.id}"><span class="av sm">${esc(initials(x.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(x.name)}</b>${m ? `<span class="tiny muted" style="margin-left:auto;white-space:nowrap">${niceDate(dkey(new Date(m.ts)))}</span>` : ''}</span><span class="small ${n ? '' : 'muted'} ell" style="display:block">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span></span>${n ? `<span class="pill bad">${n}</span>` : ''}</button>`;
     })
     .join('');
-  return `${cdHead('Messages', rows.filter(x => x.n).length + ' unread', `<button class="btn sm ghost" data-act="snips">Saved replies</button><button class="btn sm ghost" data-act="coHours" data-tour="msgs.hours">${ic('clock')} When you reply</button>`)}
-  <div class="mx">${rows.length ? `<div class="mx-l card" data-tour="msgs.list">${list}</div><div class="mx-c card" id="mxConv" data-tour="msgs.reply"></div><div class="mx-s stack">${c ? `<section class="card stack"><div class="between"><h2>${esc(c.name)}</h2><button class="link" data-act="coClient" data-id="${c.id}">Open</button></div><div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${tagPills(c)}</div>${(a => (a.length ? `<p class="small" style="color:var(--bad)">${esc(a.join(' · '))}</p>` : ''))(alertsFor(c.st))}${coMeta(c.id).pin ? `<p class="small" style="white-space:pre-wrap">${esc(coMeta(c.id).pin)}</p>` : ''}</section>${cvWeekTiles(c, cvData(c))}` : ''}</div>` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p></section>`}</div>`;
+  const open = mxDetOpen();
+  return `${cdHead('Messages', rows.filter(x => x.n).length + ' unread', mxCog())}
+  <div class="mx${c && !open ? ' fold' : ''}">${rows.length ? `<div class="mx-l card" data-tour="msgs.list">${list}</div><div class="mx-c card" id="mxConv" data-tour="msgs.reply"></div>${c ? (open ? mxSide(c) : mxBar(c)) : ''}` : `<section class="card"><p class="empty">Conversations with your clients show here once you have a client.</p></section>`}</div>`;
 }
+/* one cog for how messages work: notifications, when you reply, saved replies */
+const mxCog = () =>
+  `<button class="btn sm ghost" data-act="mxSet" data-tour="msgs.set" aria-label="Message settings">${ic('sliders')} Settings</button>`;
+A.mxSet = () => {
+  const on = coachingOn(),
+    body = stGroup('', [
+      pushAcct()
+        ? stLink('mxSetNotif', 'Notifications', 'When a client messages you, and everything else', pushLine())
+        : on &&
+          (notifyCan()
+            ? stRowHtml(
+                'Notifications on this computer',
+                'While Ember is open in a tab, a new message shows who wrote and the first line',
+                stSwitch('mxNotify', notifyOn(), 'Notifications on this computer'),
+              )
+            : stRowHtml('Notifications', 'Not available in this browser', '')),
+      stLink(
+        'coHours',
+        'When you reply',
+        'Shown to clients at the top of your conversation',
+        esc(CO.hours ? 'Set' : 'Not set'),
+      ),
+      stLink(
+        'snips',
+        'Saved replies',
+        'Lines you send often, a tap away when you reply',
+        String((CO.snips || []).length),
+      ),
+    ]);
+  openSheet(
+    `${sh('Message settings')}<div class="sheet-b stack" id="mxSetB">${body}<button class="link" data-act="mxSetAll" style="align-self:flex-start">All of Messages and calls in Settings</button></div>`,
+  );
+};
+A.mxNotify = async () => {
+  await A.chNotify(null, null);
+  closeSheet();
+  A.mxSet();
+};
+A.mxSetNotif = () => {
+  closeSheet();
+  A.stOpen({ sec: 'notif' });
+};
+A.mxSetAll = () => {
+  closeSheet();
+  A.stOpen({ sec: 'msg' });
+};
+
+/* ---------- the client beside the conversation: folded to a bar until asked for, remembered on this computer ---------- */
+const mxDetOpen = () => !!LS.get('ember:mxDet');
+A.mxDet = ({ ask } = {}) => {
+  LS.set('ember:mxDet', mxDetOpen() ? 0 : 1);
+  render();
+  if (ask && mxDetOpen()) setTimeout(() => $('#mxQ') && $('#mxQ').focus(), 0);
+};
+const mxBar = c =>
+  `<div class="mx-bar card" data-tour="msgs.details"><button class="icon-btn" data-act="mxDet" aria-label="Open details on ${esc(c.name)}" title="Details">${ic('chev-l')}</button>${AI.sample ? `<button class="icon-btn" data-act="mxDet" data-ask="1" aria-label="Ask Ember AI about ${esc(c.name)}" title="Ask Ember AI">${ic('spark')}</button>` : ''}<button class="mx-bar-t" data-act="mxDet">Details</button></div>`;
+function mxSide(c) {
+  const al = alertsFor(c.st),
+    pin = coMeta(c.id).pin;
+  return `<div class="mx-s stack" data-tour="msgs.details"><section class="card stack"><div class="between"><h2 class="ell">${esc(c.name)}</h2><span class="row" style="gap:4px;flex:none"><button class="link" data-act="coClient" data-id="${c.id}">Open</button><button class="icon-btn" data-act="mxDet" aria-label="Fold details away" title="Fold away">${ic('chev-r')}</button></span></div><div class="row" style="flex-wrap:wrap;gap:6px">${kindPill(c)}${engPill(c)}${tagPills(c)}</div>${al.length ? `<p class="small" style="color:var(--bad)">${esc(al.join(' · '))}</p>` : ''}${pin ? `<p class="small" style="white-space:pre-wrap">${esc(pin)}</p>` : ''}</section>${mxAskCard(c)}${cvWeekTiles(c, cvData(c))}</div>`;
+}
+
+/* ---------- Ask Ember AI about this client: told what Brief me is told, and the coach's question ---------- */
+const MXA = {}; // answers this visit, by client; never stored
+function mxAskCard(c) {
+  if (!AI.sample) return '';
+  const first = c.name.split(' ')[0],
+    qa = MXA[c.id] || [];
+  return `<section class="card stack mx-ask" data-tour="msgs.ask"><h2>Ask Ember AI</h2><div class="row" style="gap:6px"><input class="inp grow" id="mxQ" maxlength="300" placeholder="Ask anything about ${esc(first)}" autocomplete="off" aria-label="Your question about ${esc(first)}"><button class="btn sm" data-act="mxAsk" id="mxAskGo">Ask</button></div>${
+    qa.length
+      ? qa
+          .slice()
+          .reverse()
+          .map(
+            (x, i) =>
+              `<div class="mx-qa"><p class="small muted">${esc(x.q)}</p>${x.busy ? `<div class="busy"><div class="spinner"></div>Reading the last weeks</div>` : x.err ? `<p class="small" style="color:var(--bad)">${esc(x.err)}</p>` : `<p class="small">${esc(x.a)}</p>${x.r ? `<button class="link" data-act="mxAskUse" data-i="${qa.length - 1 - i}" style="align-self:flex-start">Put a reply in the box</button>` : ''}`}</div>`,
+          )
+          .join('')
+      : `<p class="tiny muted">Ember AI reads what Brief me reads: the figures ${esc(first)} shares that Ember itself recorded, your notes and their last check-in. Never steps, sleep or recovery from a watch.</p>`
+  }${qa.length ? `<p class="tiny muted">It can be wrong: a prompt for your own reading. A reply goes into the box for you to change and send.</p>` : ''}</section>`;
+}
+A.mxAsk = async () => {
+  const c = getClient(MX.cid),
+    inp = $('#mxQ'),
+    question = String((inp && inp.value) || '')
+      .trim()
+      .slice(0, 300);
+  if (!c || !question) return;
+  if (!AI.sample) return toast('Asking needs Ember AI, which is not available in this view.');
+  const qa = (MXA[c.id] = (MXA[c.id] || []).slice(-5)),
+    x = { q: question, busy: true };
+  qa.push(x);
+  if (inp) inp.value = '';
+  mxAskDraw(c);
+  try {
+    const r = await AI.sample.json(['client_ask', { ...clientAiVars(c), question, tone: coTone() }], { cache: false });
+    x.a = String((r && r.answer) || '').slice(0, 900);
+    x.r = String((r && r.reply) || '').slice(0, 900);
+    if (!x.a) throw { code: 'bad_reply' };
+  } catch (e) {
+    x.err = aiError(e);
+  }
+  x.busy = false;
+  mxAskDraw(c);
+};
+/* only the card is drawn again, so the conversation and anything being typed beside it stay as they are */
+function mxAskDraw(c) {
+  const el = $('.mx-ask');
+  if (!el || S.tab !== 'msgs' || MX.cid !== c.id) return;
+  el.outerHTML = mxAskCard(c);
+  mxAskKeys();
+}
+function mxAskKeys() {
+  const q = $('#mxQ');
+  if (q)
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        A.mxAsk();
+      }
+    });
+}
+A.mxAskUse = ({ i }) => {
+  const x = (MXA[MX.cid] || [])[+i],
+    box = $('#chT');
+  if (!x || !x.r || !box) return;
+  box.value = box.value.trim() ? box.value.replace(/\s*$/, '\n\n') + x.r : x.r;
+  MX.draft[MX.cid] = box.value;
+  box.dispatchEvent(new Event('input'));
+  box.focus();
+};
 /* every conversation on a phone: who wrote last and what, unread first; a tap opens it */
 function coMessagesPhone() {
   const rows = mxThreads(),
     un = rows.filter(x => x.n).length;
   return `<div class="between"><h2 class="sec-h" style="font-size:22px">Messages</h2><span class="muted small">${un ? un + ' unread' : 'All read'}</span></div>
-    <div class="row" style="gap:18px;flex-wrap:wrap">${coachingOn() ? `<button class="link" data-act="coAll">Message everyone</button>` : ''}<button class="link" data-act="snips">Saved replies</button><button class="link" data-act="coHours" data-tour="msgs.hours">When you reply</button></div>
+    <div class="row" style="gap:18px;flex-wrap:wrap">${coachingOn() ? `<button class="link" data-act="coAll">Message everyone</button>` : ''}<button class="link" data-act="mxSet" data-tour="msgs.set">${ic('sliders')} Settings</button></div>
     ${
       rows.length
         ? `<section class="card" style="padding:4px 14px" id="mxPhone" data-tour="msgs.list">${rows
             .map(({ c, th, n }) => {
               const m = th[th.length - 1];
-              return `<button class="crow" data-act="chat" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' ? kindPill(c) : ''}<span class="tiny muted" style="margin-left:auto;flex:none">${m ? (dkey(new Date(m.ts)) === today() ? hm(m.ts) : shortDate(dkey(new Date(m.ts)))) : ''}</span></span><span class="row" style="gap:6px"><span class="small ${n ? '' : 'muted'} ell grow" style="${n ? 'font-weight:600' : ''}">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span>${n ? `<b class="tab-n" style="position:static">${n}</b>` : ''}</span></span></button>`;
+              return `<button class="crow" data-act="chat" data-id="${c.id}"><span class="av">${esc(initials(c.name))}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="ell">${esc(c.name)}</b>${c.kind === 'sample' || c.self ? kindPill(c) : ''}<span class="tiny muted" style="margin-left:auto;flex:none">${m ? (dkey(new Date(m.ts)) === today() ? hm(m.ts) : shortDate(dkey(new Date(m.ts)))) : ''}</span></span><span class="row" style="gap:6px"><span class="small ${n ? '' : 'muted'} ell grow" style="${n ? 'font-weight:600' : ''}">${m ? esc((m.f === 'c' ? 'You: ' : '') + m.t) : 'No messages yet'}</span>${n ? `<b class="tab-n" style="position:static">${n}</b>` : ''}</span></span></button>`;
             })
             .join('')}</section>`
         : `<p class="empty">No clients yet. Invite one from the Clients tab and your conversation with them starts here.</p>`
@@ -743,6 +875,7 @@ function mxMount() {
     MX.live = true;
     MX.fast = coachingOn() ? setInterval(chTick, 2000) : 0;
   }
+  mxAskKeys();
   chatSeen();
   renderChat();
 }
@@ -758,6 +891,7 @@ const CK_GO = [
   ['clients', 'Clients', 'users'],
   ['inbox', 'Check-ins', 'edit'],
   ['msgs', 'Messages', 'chat'],
+  ['ccal', 'Calendar: every client’s days', 'cal'],
   ['library', 'Library', 'book'],
   ['forms', 'Forms', 'pen'],
   ['ltrain', 'Training: programmes, workouts, exercises', 'dumbbell'],
@@ -765,8 +899,11 @@ const CK_GO = [
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
-  ['groups', 'Groups', 'users'],
+  ['groups', 'Group chats', 'users'],
+  ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
+  ['biz', 'Business: your page, enquiries, money', 'flag'],
+  ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'sliders'],
@@ -792,16 +929,18 @@ const CK_DO = [
   ['progNew', 'Write a programme', 'edit'],
   ['progAI', 'Build a programme with Ember AI', 'spark'],
   ['bell', 'Notifications', 'bell'],
-  ['coLeads', 'Leads', 'users'],
+  ['coLeads', 'Enquiries and leads', 'users'],
   ['coSlots', 'Times you are free for calls', 'clock'],
   ['coExport', 'Export your work', 'book'],
   ['coRules', 'Automations', 'bolt'],
-  ['grNew', 'Make a group', 'users'],
+  ['grNew', 'New group chat', 'users'],
+  ['jrNew', 'New journey', 'flag'],
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
+  ['csShow', 'Show Get set up on Coach Command', 'check'],
 ];
 function ckFind(q) {
   if (!isCoach()) return ckFindMe(q);
@@ -833,13 +972,25 @@ function ckFind(q) {
     for (const [tab, l, icon] of CK_GO)
       if (
         !(tab === 'feed' && guided()) &&
-        (!s || l.toLowerCase().includes(s)) &&
+        !(tab === 'ccal' && !guided()) &&
+        (tab !== 'team' || teamOn()) &&
+        (!s ||
+          l.toLowerCase().includes(s) ||
+          (guided() && tab === 'home' && 'coach command'.includes(s)) ||
+          (guided() && tab === 'journeys' && 'challenges'.includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
       )
-        out.push({ icon, t: l, s: 'Go to', act: 'tab', d: { tab } });
+        out.push({
+          icon,
+          t: guided() ? (tab === 'home' ? 'Coach Command' : tab === 'journeys' ? 'Challenges' : l) : l,
+          s: 'Go to',
+          act: 'tab',
+          d: { tab },
+        });
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
+        (act !== 'csShow' || (CO.setupHide && csSetupLeft())) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
           !/^(cgInvite|coAll|cfNew|coVault|coMenu|ktNewRecipe|ktUpload|cgPage|coSlots|pkgNew|vidUpload|grNew)$/.test(
@@ -930,7 +1081,7 @@ A.ckKeys = () =>
   openSheet(
     `${sh('Keyboard shortcuts')}<div class="sheet-b"><table class="mini keys">${[
       ['Ctrl K, or /', 'Search and commands'],
-      ['G then D', 'Dashboard'],
+      ['G then D', 'Coach Command'],
       ['G then C', 'Clients'],
       ['G then I', 'Check-ins'],
       ['G then M', 'Messages'],
@@ -1002,6 +1153,7 @@ document.addEventListener(
     }
     if (k.toLowerCase() === 'g' && !sheets.some(s => !s.classList.contains('pg'))) return void (ckG = Date.now());
     if (open && sheets.length === 1 && (k === 'j' || k === 'k')) {
+      if (ckrKeysOn()) return; // a check-in is open in the panel: J and K move between check-ins (08vw-review.js)
       const ids = cdRows().map(x => x.c.id),
         at = ids.indexOf(CC),
         next = ids[at + (k === 'j' ? 1 : -1)];

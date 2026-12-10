@@ -288,9 +288,15 @@ const step = async (name, run) => {
     results.push(["FAIL", name + "\n      " + String(e && e.message).split("\n").slice(0, 5).join(" | ") + (at ? " |" + at : "")]);
   }
 };
+/* on a phone the coach's bar is Command, Clients, Add, Messages, More: Payments is a tile at the foot of More */
+const toMore = async (pg) => {
+  if (!(await pg.locator('nav.tabs [data-tab="more"]').count())) return pg.click('nav.tabs [data-tab="clients"]');
+  await pg.click('nav.tabs [data-tab="more"]');
+  await pg.waitForSelector("#dhShort");
+};
 const openPayments = async (pg) => {
   await closeSheets(pg);
-  await pg.click('nav.tabs [data-tab="clients"]');
+  await toMore(pg);
   await pg.click('button.act[data-act="payHome"]');
   await pg.waitForFunction(() => document.querySelector("#payBody") && !document.querySelector("#payBody .busy"));
 };
@@ -300,7 +306,9 @@ const openClient = async (pg) => {
   await pg.waitForSelector('[data-act="coClient"][data-id^="u:"]', { timeout: 20000 });
   await pg.click('[data-act="coClient"][data-id^="u:"]');
   await pg.waitForSelector("#ccBody");
-  await pg.click('[data-act="ccTab"][data-t="bill"]');
+  // Billing is a section of the Notes tab
+  await pg.click('[data-act="ccTab"][data-t="notes"]');
+  await pg.click('[data-act="ccSub"][data-t="bill"]');
   await pg.waitForSelector("#payClient");
 };
 const openCoachSpace = async (pg) => {
@@ -313,8 +321,8 @@ const openCoachSpace = async (pg) => {
 
 /* what a person sets is under Settings, reached from the You page */
 const toSettings = async (pg, sec) => {
-  await pg.click("#chipYou");
-  await pg.click(".phero-set");
+  await pg.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
+  await pg.click('[data-act="stOpen"]');
   await pg.click(`[data-act="stGo"][data-sec="${sec}"]`);
 };
 try {
@@ -333,12 +341,12 @@ try {
   let subUrl = "";
 
   await step("a coach sets up to be paid: Stripe's own form, an account of their own, and Ember taking no cut", async () => {
-    await a.click("#chipYou");
+    await a.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await a.click('[data-act="modeGo"][data-m="coach"]');
     await a.waitForSelector('[data-act="coachSetupLater"]');
     await a.click('[data-act="coachSetupLater"]');
     await a.waitForFunction(() => !document.querySelector(".sheet"));
-    await a.click('nav.tabs [data-tab="clients"]');
+    await toMore(a);
     await a.waitForSelector('button.act[data-act="payHome"]', { timeout: 30000 }); // shown once the server says payments are on
     assert.match(await text(a, 'button.act[data-act="payHome"]'), /Payments \| Get paid by card/);
     await shot(a, "pay-library", true);
@@ -453,7 +461,7 @@ try {
     assert.match(await text(b, "#payCs"), /Monthly coaching[\s\S]*Paying\. Next payment \d+ \w+ \| Stop payments/);
     assert.equal(await b.locator("#payCs a.btn").count(), 0, "nothing left to pay");
     await closeSheets(b);
-    await b.click("#chipYou");
+    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     assert.match(await text(b, '[data-act="payMine"]'), /Payments \| 1 being paid/);
     // the trial ends and Stripe takes the first payment
     const sub = Object.keys(S.subs)[0];
@@ -470,6 +478,14 @@ try {
   });
 
   await step("on a computer the coach view is a workspace: a side bar, a dashboard, a table of clients, a client's own page", async () => {
+    try {
+      await workspace();
+    } finally {
+      // the steps after this one run in a phone-sized window, so a failure here must not leave it wide
+      await a.setViewportSize({ width: 390, height: 844 });
+    }
+  });
+  async function workspace() {
     await closeSheets(a);
     await a.setViewportSize({ width: 1280, height: 800 });
     await a.waitForSelector('nav.tabs .sb-i[data-tab="home"]');
@@ -477,13 +493,15 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Search or jump to[\s\S]*Dashboard[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Forms[\s\S]*Library[\s\S]*Reach your clients[\s\S]*Broadcasts[\s\S]*Your page[\s\S]*Payments[\s\S]*Add a client/i,
+      /Coach Command[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Programmes[\s\S]*Forms[\s\S]*Broadcasts[\s\S]*Business[\s\S]*Settings/i,
     );
+    // Payments is a row in Settings, Plan and payments, and a Home shortcut on a phone: not in the side bar
+    assert.equal(await a.locator('nav.tabs [data-act="payHome"]').count(), 0);
     // Activity is the bell in the header now, not a side bar item
     assert.equal(await a.locator('nav.tabs .sb-i[data-tab="feed"]').count(), 0);
     assert.equal(await a.locator("#chipBell:not(.hide)").count(), 1);
     await a.click('nav.tabs .sb-i[data-tab="home"]');
-    assert.match(await text(a, "#main"), /Your clients[\s\S]*To do[\s\S]*Today[\s\S]*Your business[\s\S]*Paying by subscription[\s\S]*Recent activity/i);
+    assert.match(await text(a, "#main"), /Recent activity[\s\S]*To do[\s\S]*Today[\s\S]*Your business[\s\S]*Paying by subscription/i);
     await shot(a, "desk-home", true);
     await a.click('nav.tabs .sb-i[data-tab="clients"]');
     await a.waitForSelector("table.ctab");
@@ -516,7 +534,9 @@ try {
     await a.click('[data-act="bulkClear"]');
     assert.equal(await a.locator("#cdBulk").count(), 0);
     // the tag filters the list, and the filter can be kept as a view
-    await a.click('#cdBar [data-act="cdTag"]:has-text("Monday group")');
+    await a.click("#cdTagsB");
+    await a.click('.menu [data-act="cdTagFlip"]:has-text("Monday group")');
+    await a.click(".pg-h h1"); // a click away puts the menu away
     await a.waitForFunction(() => document.querySelectorAll("#cdBody tr[data-act]").length === 2);
     await a.click('[data-act="cdViewSave"]');
     await a.fill("#cvwN", "Mondays");
@@ -528,11 +548,11 @@ try {
     await a.click('[data-seg="cdB"] [data-val="b"]');
     assert.match(await text(a, "#cdBoard"), /Invited and applied[\s\S]*First fortnight[\s\S]*Active[\s\S]*Need a look[\s\S]*Paused/i);
     await shot(a, "desk-board", true);
-    // and as a fortnight: a row a client, a square a day, with what is not shared said so
+    // and as a week: a row a client, a square a day, with what is not shared said so
     await a.click('[data-seg="cdB"] [data-val="h"]');
     await a.waitForSelector("#cdHeat tbody tr[data-act]");
-    assert.equal(await a.locator("#cdHeat tbody tr >> nth=0 >> td.hc").count(), 14);
-    assert.match(await text(a, "#cdHeat"), /Client[\s\S]*Food\s+Sessions[\s\S]*0 of 14[\s\S]*A dot is a session/);
+    assert.equal(await a.locator("#cdHeat tbody tr >> nth=0 >> td.hc").count(), 7);
+    assert.match(await text(a, "#cdHeat"), /Client[\s\S]*Food\s+Sessions[\s\S]*0 of 7[\s\S]*A dot is a session/);
     await shot(a, "desk-fortnight", true);
     await a.click('[data-seg="cdB"] [data-val="t"]');
     await a.waitForSelector("table.ctab");
@@ -547,6 +567,9 @@ try {
     // every conversation on one page: the threads, the conversation, and that client's week beside it
     await a.click('nav.tabs .sb-i[data-tab="msgs"]');
     await a.waitForSelector(".mx #chT");
+    // the client's details start folded to a bar (plan 9 of the coach walkthrough) and open when asked for
+    if (await a.locator(".mx .mx-bar-t").count()) await a.click(".mx .mx-bar-t");
+    await a.waitForSelector(".mx .mx-s");
     assert.match(await text(a, ".mx"), /Aoife Brennan[\s\S]*Days of food logged/);
     await a.fill("#chT", "A note half written");
     await a.click('.mx-t >> nth=1');
@@ -564,7 +587,9 @@ try {
     const box = await a.locator(".scrim.pg .sheet").boundingBox();
     assert.ok(box.x >= 230 && box.width > 900, "beside the side bar, filling the rest");
     // something done from that page opens in the middle, over it
-    await a.click('[data-act="ccTab"][data-t="bill"]');
+    // Billing is a section of the Notes tab
+  await a.click('[data-act="ccTab"][data-t="notes"]');
+  await a.click('[data-act="ccSub"][data-t="bill"]');
     await a.click('#payClient [data-act="payAsk"]');
     await a.waitForSelector("#payPick");
     const dlg = await a.locator(".scrim:not(.pg) .sheet").boundingBox();
@@ -580,7 +605,7 @@ try {
     assert.equal(await a.evaluate(() => document.body.classList.contains("cow")), false);
     assert.equal(await a.locator("table.ctab").count(), 0);
     await a.waitForSelector('[data-act="coClient"][data-id^="u:"]');
-  });
+  }
 
   await step("a client cannot mark anything as paid, read another's requests, or see Stripe's identifiers", async () => {
     const anon = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false } });
@@ -643,20 +668,28 @@ try {
     assert.doesNotMatch(t, /Six-week plan|£90|Pay by card|Not paid yet/);
     assert.equal(await phone.locator('#csBody a[href*="pay.html"]').count(), 0, "no link to a payment page");
     await closeSheets(phone);
-    await phone.click("#chipYou");
+    await phone.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await phone.click('[data-act="payMine"]');
     await phone.waitForSelector("#payMineBody .pay-row");
     assert.doesNotMatch(await text(phone, "#payMineBody"), /Six-week plan|Pay by card/);
     await phone.context().close();
   });
 
-  await step("when the client ends the coaching, the payments for it stop and the unpaid request is withdrawn", async () => {
+  await step("when the coach ends the coaching, the payments for it stop and the unpaid request is withdrawn", async () => {
+    // the client is not offered ending it: stopping sharing says it does not stop a payment, and where to
     await closeSheets(b);
-    await b.click("#chipYou");
+    await b.click('#chipYou:not(.hide), .tabs [data-tab="you"]');
     await b.click('[data-act="myCoach"]');
-    await b.click('[data-act="cgEnd"]');
-    assert.match(await text(b, ".sheet >> nth=-1"), /Any payments you make them through Ember stop too: no more are taken\./);
-    await b.click('[data-act="cgEndGo"]');
+    assert.equal(await b.locator('[data-act="cgEnd"]').count(), 0);
+    await b.click('[data-act="cgStop"]');
+    assert.match(await text(b, ".sheet >> nth=-1"), /This does not end the coaching\. Only Cillian can end it[\s\S]*It does not stop a payment either: you can stop paying them through Ember from your Coach space\./);
+    await closeSheets(b);
+    // the coach ends it, from Set up on the client's page
+    await openClient(a);
+    await a.click('[data-act="chSetUp"] >> nth=0');
+    await a.click('.menu [data-act="coEndAsk"]');
+    assert.match(await text(a, ".sheet >> nth=-1"), /What they pay you through Ember stops too: no more payments are taken\./);
+    await a.click('[data-act="coEndGo"]');
     await until("the payments stopped", async () => {
       const rs = await requests();
       return rs[0].status === "cancelling" && rs[1].status === "withdrawn";
@@ -671,8 +704,28 @@ try {
     // the client can still see, under You, what runs to the end of the month
     await closeSheets(b);
     await b.reload();
-    await b.waitForSelector("#chipYou");
-    await b.click("#chipYou");
+    await b.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]');
+    // whatever opens by itself after a reload (the line that the coaching ended, a question) is put away first,
+    // and the way to More is the one that can be seen: the tab on a phone, the chip on a computer
+    // (a sheet can open a moment after the page is up, so this is tried again with whatever came put away, and
+    // what it was is printed, to be known the next time)
+    for (let i = 0; ; i++) {
+      await closeSheets(b);
+      try {
+        await b.locator('.tabs [data-tab="you"]:visible, #chipYou:visible').first().click({ timeout: 6000 });
+        break;
+      } catch (e) {
+        const over = await b.evaluate(() => {
+          const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+          const sh = document.querySelector(".scrim, .sheet, dialog[open]");
+          return ((sh || el || {}).innerText || "").replace(/\s+/g, " ").slice(0, 200) + " | " + ((sh || el || {}).className || "");
+        });
+        console.log("      in the way of More after the reload: " + over);
+        if (i >= 4) throw e;
+        await b.keyboard.press("Escape");
+        await b.waitForTimeout(800);
+      }
+    }
     await b.waitForSelector('[data-act="payMine"]', { timeout: 20000 });
     await b.click('[data-act="payMine"]');
     await b.waitForSelector("#payMineBody .pay-row");
@@ -713,7 +766,9 @@ try {
     for (let i = used; i < 5; i++) await admin.from("coach_links").insert({ coach_id: coach.id, code: "LIM" + i + Date.now().toString(36).toUpperCase(), coach_name: "Cillian", client_name: "Fill " + i });
     await closeSheets(a);
     await a.reload();
-    await a.waitForSelector("#chipYou", { timeout: 20000 });
+    await a.waitForSelector('#chipYou:not(.hide), .tabs [data-tab="you"]', { timeout: 20000 });
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 }); // the app has opened where it opens, before going anywhere
+    await a.waitForTimeout(1500);
     await openPayments(a);
     await a.waitForFunction(() => /5 of 5 clients/.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
     // moving up is at once, through Ember, so the limit follows
@@ -731,7 +786,7 @@ try {
     S.subs[Object.values(S.sessions).at(-1).sub].cancel_at_period_end = false;
     await admin.from("entitlements").update({ status: "active" }).eq("user_id", coach.id);
     await closeSheets(a);
-    await a.click('nav.tabs [data-act="modeToggle"]'); // out of the coach view, to their own
+    await a.click('nav.tabs [data-act="modeToggle"]:visible, #chipMode:visible'); // out of the coach view, to their own
     await a.waitForSelector('nav.tabs [data-tab="today"]');
     await toSettings(a, "acct");
     await a.click('[data-act="deleteAccount"]');

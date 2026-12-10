@@ -47,8 +47,14 @@ jobs:
           npm run test:photo
           npm run test:dash
           npm run test:nav
+          npm run test:kitchen
           npm run test:switch
           npm run test:library
+          npm run test:notify
+          npm run test:widgets
+          npm run test:targets
+          npm run test:fitness
+          npm run test:workout
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -94,6 +100,21 @@ jobs:
       - name: An emailed invitation (who may claim a send, and how often)
         working-directory: supabase
         run: npm run test:invite
+      - name: Push notifications (devices, settings, quiet hours, what each happening queues, nothing twice)
+        working-directory: supabase
+        run: npm run test:push
+      - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
+        working-directory: supabase
+        run: npm run test:ends
+      - name: Adding a client in one screen (what one invitation brings, handed over on accepting) and Remind me rules
+        working-directory: supabase
+        run: npm run test:addclient
+      - name: Coaching teams (the owner sees a client only once they agree, never their cycle, and sets nothing)
+        working-directory: supabase
+        run: npm run test:teams
+      - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
+        working-directory: supabase
+        run: npm run test:own
       - name: A coach's calendar link (what the key opens, replaced, turned off)
         working-directory: supabase
         run: npm run test:calfeed

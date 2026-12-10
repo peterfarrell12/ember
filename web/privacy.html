@@ -185,8 +185,30 @@
         else; your coach cannot read your diary itself and cannot change it. Body measurements you record go with
         weight, and only if you share weight. A progress photo is shared with a coach only if you switch that on for
         that photo; your coach can then open that one photo and no other, and stops being able to as soon as you switch
-        it off, pause or end. You can see exactly what your coach sees, change it, pause it or end it under You, Your
-        coach, and they stop seeing it at once.
+        it off or stop sharing. You can see exactly what your coach sees, change it or stop sharing under You, Your
+        coach, and they stop seeing it at once; your coach is told that you stopped sharing. The coaching itself is
+        ended by your coach. When it ends, or if you delete your account, the copy and the weekly summaries your app
+        sent are removed, and your coach keeps a short record: the name you used with them, the dates and their own
+        notes.
+      </p>
+      <p id="team">
+        A coach can be part of a team that another coach runs. The person who runs the team sees nothing of yours unless
+        you switch that on yourself, under You, Your coach; it is off until you do, and your coaching is the same either
+        way. While it is on, they can see what you share with your own coach (never more), your check-ins and your
+        coach's replies, and the conversation between you and your coach, and they can write in it under their own name.
+        They never see your progress photos or anything about your cycle, and they cannot change anything set for you.
+        You can switch it off at any time and they stop seeing it at once. It also ends if your coach leaves the team or
+        your coaching ends. Without it, the person who runs the team is told only how many clients your coach has.
+      </p>
+      <p id="challenges">
+        Ember runs challenges that anyone with an account can join: a journey along a route, travelled by what you do
+        each day. If you join one, your app sends Ember which of four things you did each day (food logged, a habit
+        ticked, a step or water target met, a session or 30 minutes of movement), and Ember works out your kilometres
+        from that. It is never sent what you ate, your weight or any other figure. Other travellers see you only if you
+        switch that on, under a name you choose, and then only those on the same stretch of the route; otherwise you are
+        counted among the travellers and nothing else. Your coach, if you have one, is told how far you are only if you
+        switch that on. A name can be reported and Ember may take one off. Leaving a challenge, or deleting your
+        account, removes your days and your name from it. Nothing about a challenge goes to the AI service.
       </p>
       <p>
         Each week your app also sends your coach a short summary of the week: averages for calories, protein, weight,
@@ -202,21 +224,25 @@
         figures you are shown before sending. Messages you send go to your coach. Your coach can comment on a meal, a
         session or a day they can already see; the comment is a message that names what it is about. Each of you can see
         when the other last read the conversation. While you both have it open, each of you can see when the other is
-        typing, and either of you can leave a small reaction on a message. A photo you add from a check-in is shared
-        with your coach only if you press the button that says so, and can be unshared later like any other. If your
-        coach asks for a daily pulse (mood, energy and hunger, each from 1 to 5), your answers are kept in your diary
-        and reach your coach only while you share Recovery with them. Your coach may ask to see an area you do not
-        share; nothing changes unless you agree. If your coach puts up times for a call and you book one, the time you
-        booked is stored so that both of you can see it; you are shown only the times that are still open and your own,
-        never who else has booked. You can also switch the daily pulse on for yourself with no coach: it stays in your
-        diary. Your coach can keep guides, links and checklists for you in a library. Your coach is told whether you
-        have opened each one and whether you have finished it, and nothing else about what you did. A message your coach
-        sends to several clients at once says that it was. The library can also hold recipes, menus and files your coach
-        uploads, such as a recipe book. For a recipe, your coach is told whether you opened it and whether you logged a
-        serving of it, and nothing else. A file your coach uploads is stored privately in the EU and can be opened only
-        by your coach and the clients it was sent to. That includes a video your coach uploads to show an exercise. When
-        a coach asks Ember AI to read the recipes out of a document of their own, the words of that document are sent to
-        the AI service; nothing about a client is.
+        typing, and either of you can leave a small reaction on a message. Either of you can send a voice note or a
+        photo in the conversation, and your coach can send you a video. These files are kept privately in Ember's
+        storage in the EU, can be opened only by the two of you while you are linked, and are deleted with the account
+        of whoever sent them. A photo is made smaller on your device before it is sent, which also removes where and on
+        what phone it was taken. A photo you add from a check-in is shared with your coach only if you press the button
+        that says so, and can be unshared later like any other. If your coach asks for a daily pulse (mood, energy and
+        hunger, each from 1 to 5), your answers are kept in your diary and reach your coach only while you share
+        Recovery with them. Your coach may ask to see an area you do not share; nothing changes unless you agree. If
+        your coach puts up times for a call and you book one, the time you booked is stored so that both of you can see
+        it; you are shown only the times that are still open and your own, never who else has booked. You can also
+        switch the daily pulse on for yourself with no coach: it stays in your diary. Your coach can keep guides, links
+        and checklists for you in a library. Your coach is told whether you have opened each one and whether you have
+        finished it, and nothing else about what you did. A message your coach sends to several clients at once says
+        that it was. The library can also hold recipes, menus and files your coach uploads, such as a recipe book. For a
+        recipe, your coach is told whether you opened it and whether you logged a serving of it, and nothing else. A
+        file your coach uploads is stored privately in the EU and can be opened only by your coach and the clients it
+        was sent to. That includes a video your coach uploads to show an exercise. When a coach asks Ember AI to read
+        the recipes out of a document of their own, the words of that document are sent to the AI service; nothing about
+        a client is.
       </p>
       <p>
         What a coach sets for you (a programme, targets, phases, habits, a supplement list, a step target, recipes and
@@ -285,7 +311,7 @@
         Settings, Profile and targets.
       </p>
 
-      <h2>Apple Health</h2>
+      <h2 id="health">Apple Health and Health Connect</h2>
       <p>
         In the iPhone app you can connect Apple Health. It is off until you switch it on, and your phone then asks what
         Ember may read. Ember reads your steps, active energy, workouts (with who recorded each, and your heart rate
@@ -295,6 +321,24 @@
         finished day's calories and water, and your weigh-in, to Apple Health. What has been saved there stays there if
         you stop. Ember does not use what it reads from Apple Health for advertising and does not sell it. You can stop
         at any time under You, Connections and imports, and take the permission away in the Health app.
+      </p>
+      <p>
+        In the Android app the same connection is made with Health Connect, Google's health store on the phone. It is
+        off until you switch it on, and Health Connect then asks what Ember may read. Ember reads the same things as
+        above, and also the distance of each workout, and, only if you switch saving on, saves the same three things.
+        Ember uses what it reads from Health Connect only to provide Ember's own features to you, including the areas
+        you have chosen to share with a coach. It does not use it for advertising and does not sell it. You can stop at
+        any time under You, Connections and imports, and take the permission away in Health Connect itself, under App
+        permissions.
+      </p>
+      <p>
+        <!-- drafted 8 December 2026 for the owner to check -->
+        If you log your food in another app that saves it to Apple Health or Health Connect, you can switch on Food from
+        another app under More, Apps and devices. It is off until you do, and your phone then asks what Ember may read.
+        Ember reads the calories, protein, carbohydrate and fat that app saved for the last seven days (on Android,
+        calories and protein) and shows them in your diary as that app saved them, marked Other app. They are part of
+        your diary from then on: a coach sees them only if you share Food with them, and they are treated as the rest of
+        your diary is. You can stop at any time in the same place, and remove any row from your diary.
       </p>
 
       <h2>WHOOP</h2>
@@ -336,6 +380,17 @@
         take payments. If you pay Ember itself for a subscription, the same applies with Ember as the seller. Stripe
         decides for itself how it uses payment information to take payments, prevent fraud and meet its legal duties;
         its own privacy policy covers that.
+      </p>
+
+      <h2 id="notifications">Notifications</h2>
+      <p>
+        If you turn notifications on for a device, Ember keeps that device's address for notifications (a token from
+        Apple or Google, or your browser's push address) until you turn them off, sign out or delete your account. A
+        notification is passed to Apple, Google or your browser's maker to deliver. It says a first name and what kind
+        of thing happened ("Sent a check-in"), never a figure, a food, a weight or anything about your cycle. The words
+        of a message are included only if you turn on "Show what a message says". Your settings (what you are told
+        about, your quiet hours) are kept with your account, and each notification is kept for 30 days so it is never
+        sent twice.
       </p>
 
       <h2>A recipe from a link</h2>
@@ -415,6 +470,14 @@
           <td>
             If you use the microphone, your browser's own speech recognition turns your speech into text; depending on
             your device this may be done on their servers
+          </td>
+          <td>Depends on your device</td>
+        </tr>
+        <tr>
+          <td>Apple, Google, Mozilla or Microsoft</td>
+          <td>
+            If you turn notifications on, delivers them to your phone or browser: a first name and the kind of thing,
+            and a message's words only if you turn that on
           </td>
           <td>Depends on your device</td>
         </tr>

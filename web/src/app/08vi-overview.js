@@ -290,7 +290,7 @@ function ovNeeds(c, D) {
       row(
         'gold',
         `${first}'s check-in is waiting for your reply.`,
-        `<button class="btn sm ember" data-act="cgCkOpen" data-id="${esc(s.id)}">Review</button>`,
+        `<button class="btn sm" data-act="cgCkOpen" data-id="${esc(s.id)}">Review</button>`,
       ),
     );
   if (un)
@@ -321,7 +321,8 @@ function ovNeeds(c, D) {
         `<button class="btn sm ghost" data-act="coTargets">Set targets</button>`,
       ),
     );
-  if (!(c.st || {}).progN)
+  // one given to start on a later day is on its way: nothing to choose
+  if (!(c.st || {}).progN && !(D.rec.progOn > today()))
     out.push(
       row(
         '',
@@ -366,11 +367,16 @@ function ovPage(c, D) {
   const pin = D.rec.pin;
   // with an account: what changed since the coach last looked, the fortnight day by day, everything set for
   // them in one card, wins and a note line (08vq-clienthub.js). The device-only tests keep the page below.
+  // their check-ins and consultation are read when the page opens, so "From their consultation" and the
+  // check-in card are there without the Check-ins section having been opened first
+  if (c.kind === 'live' && c.link && (CG.ck || {})[c.link] === undefined) cgCkLoad(c);
+  // with an account this is the Check-in tab: the check-in, the week, weight, what stands out and quick changes
+  // on one screen (08vw-review.js), then what changed since the coach last looked, what needs them, wins and
+  // their notes. Everything set for the client moved to the Roadmap tab.
   if (guided())
     return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
-    ${cyOvLine(c)}${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
-    ${c.paused ? '' : `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas" data-tour="client.areas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}`}
-    ${chPlan(c, D)}${chNotes(c, D)}${chWins(c)}${cvPackages(c)}${cvGoals(c, D)}${cgClientEngage(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
+    ${cyOvLine(c)}${c.paused ? '' : rvwHtml(c, D)}${chSince(c, D)}${ovNeeds(c, D)}${ovMsgCard(c)}
+    ${chNotes(c, D)}${chWins(c)}${cvFlagsCard(c)}${cvStall(c, D)}${cvWeeks(c, D)}${cvTimeline(c, D)}`;
   return `${cgClientNote(c)}${pin ? `<div class="banner cv-pin wide">${ic('flag')}<span style="white-space:pre-wrap">${esc(pin)} <button class="link" data-act="cvUnpin">Unpin</button></span></div>` : ''}
     ${ovNeeds(c, D)}${ovMsgCard(c)}
     ${c.paused ? '' : `<div class="ov-grid stat4 wide" id="ovAreas" data-tour="client.areas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>`}

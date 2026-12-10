@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   createHandler,
   fromOpenFoodFacts,
+  tidyName,
   fromLabel,
   cleanCode,
   OFF_AGENT,
@@ -311,4 +312,14 @@ test('Open Food Facts takes over a hidden entry when it has the product', async 
   assert.equal(got.found, true);
   assert.equal(got.source, 'openfoodfacts');
   assert.notEqual(got.name, 'Wrong');
+});
+
+test('a product name is tidied in its lettering only', () => {
+  assert.equal(tidyName('GREEK STYLE YOGURT', 'Tesco'), 'Greek style yogurt');
+  assert.equal(tidyName('Tesco Greek Style Yogurt', 'Tesco'), 'Greek Style Yogurt');
+  assert.equal(tidyName('  Brennans   Wholemeal  Bread , ', ''), 'Brennans Wholemeal Bread');
+  assert.equal(tidyName('PROTEIN BAR 60G', ''), 'Protein bar 60G');
+  assert.equal(tidyName('Snickers', 'Snickers'), 'Snickers', 'a name that is only the brand stays');
+  assert.equal(tidyName('7UP', '7UP'), '7UP');
+  assert.equal(tidyName('Dairy Milk', 'Cadbury'), 'Dairy Milk', 'a name already in order is left alone');
 });

@@ -136,7 +136,7 @@ function planFor(k) {
         type: 'train',
         missed: 1,
         t: 'Training session',
-        sub: 'Missed. The program picks up where you left off.',
+        sub: 'Missed. The programme picks up where you left off.',
         tm: pl.tm,
       });
     else {
@@ -227,7 +227,7 @@ function calPattern() {
           ? `<div><div class="between small"><b>Training days</b><span class="muted">${pl.days.length} picked, ${esc(p.n)} has ${need} a week</span></div><div class="wds">${WD.map((w, i) => `<button data-act="calDay" data-wd="${i}" aria-pressed="${pl.days.includes(i)}" aria-label="${WDL[i]}">${w[0]}</button>`).join('')}</div></div>
         <label class="f" style="max-width:180px">Usual time, optional<input class="inp" type="time" id="calTm" value="${pl.tm || ''}" data-on="calTm"></label>
         ${kept ? `<div class="row small"><div class="grow">${bar(kept.done, kept.n, 'good')}</div><span class="muted tn">${kept.done} of ${kept.n} planned sessions kept</span></div>` : ''}`
-          : `<p class="small muted">Choose a program and you can give its sessions fixed days of the week. Missed one? The plan slides along so you never skip a session.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a program</button>`
+          : `<p class="small muted">Choose a programme and you can give its sessions fixed days of the week. Missed one? The plan slides along so you never skip a session.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a programme</button>`
       }
       ${
         TR.rehab && rehabPlan(TR.rehab.id)
@@ -242,8 +242,8 @@ function calPattern() {
             )}</div>`
           : ''
       }
-      <button class="btn sm ghost" data-act="calExport" style="align-self:flex-start">${ic('cal')} Add to my phone's calendar</button>
-      <p class="tiny muted">Ember does not send reminders yet. This puts the next four weeks, as planned today, into your own calendar, with an alert half an hour before anything that has a time. If the plan changes, add it again: the entries update rather than double up.</p></section>`;
+      <button class="btn sm ghost" data-act="calExport" style="align-self:flex-start">${ic('cal')} Add to my ${meDesk() ? '' : "phone's "}calendar</button>
+      <p class="tiny muted">${guided() ? '' : 'Ember does not send reminders yet. '}This puts the next four weeks, as planned today, into your own calendar, with an alert half an hour before anything that has a time. If the plan changes, add it again: the entries update rather than double up.</p></section>`;
 }
 let CAL = null;
 A.cal = ({ date } = {}) => {
@@ -634,7 +634,7 @@ function planView() {
       ${kept ? `<div class="th-meta"><span>${kept.done} of ${kept.n} planned sessions kept</span></div>` : ''}
       ${pl.days.length ? '' : `<button class="btn ember" data-act="calPat">Pick your training days</button>`}</section>`;
   } else
-    head = `<section class="card stack"><h2>No program yet</h2><p class="small muted">Pick a program and its sessions are laid out here week by week. You can still add matches, classes and appointments.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a program</button></section>`;
+    head = `<section class="card stack"><h2>No programme yet</h2><p class="small muted">Pick a programme and its sessions are laid out here week by week. You can still add matches, classes and appointments.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a programme</button></section>`;
   for (let w = -CAL.back; w < CAL.fwd; w++) {
     const ws = addDays(ws0, 7 * w);
     let n = 0,
@@ -699,7 +699,7 @@ A.calItem = ({ date, i }) => {
     return goDate(date);
   }
   if (it.done && it.sid) return A.sessView({ id: it.sid });
-  if (it.missed) return toast('That one was missed. The program carries on from where you left off.');
+  if (it.missed) return toast('That one was missed. The programme carries on from where you left off.');
   if (it.type === 'rehab') return date === tk ? A.calRehab() : toast('Rehab is done on the day.');
   const dy = sessionOn(date);
   openSheet(
@@ -894,7 +894,7 @@ function calAhead() {
       kept = planKept();
     head = `<div class="cs-prog"><div class="between small"><b class="ell">${esc(p.n)}</b><span class="muted" style="flex:none">${p.weeks ? 'Week ' + Math.min(wk, p.weeks) + ' of ' + p.weeks : 'Week ' + wk}</span></div>${tot ? `<div class="bar"><i style="width:${clamp((P.prog.at / tot) * 100, 0, 100)}%"></i></div><p class="tiny muted">${Math.min(P.prog.at, tot)} of ${tot} sessions done${kept ? ', ' + kept.done + ' of ' + kept.n + ' planned sessions kept' : ''}</p>` : ''}${pl.days.length ? '' : `<button class="btn sm ember" data-act="calSet" style="align-self:flex-start">Pick your training days</button>`}</div>`;
   } else
-    head = `<div class="cs-prog"><p class="small muted">No program yet. Choose one and its sessions are laid out here, week by week.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a program</button></div>`;
+    head = `<div class="cs-prog"><p class="small muted">No programme yet. Choose one and its sessions are laid out here, week by week.</p><button class="btn sm" data-act="calProg" style="align-self:flex-start">${ic('book')} Choose a programme</button></div>`;
   return `<section class="card stack" id="calAhead"><h2>Coming up</h2>${head}${rows.length ? `<div>${rows.join('')}</div>` : p ? `<p class="small muted">Nothing else is planned in the next four weeks.</p>` : ''}</section>`;
 }
 function calDraw(b) {
