@@ -10,10 +10,14 @@ const dir = new URL('../src/app/', import.meta.url);
 const KNOWN = [
   'addExercise',
   'delExercise',
+  'lbEdCancel', // 08vy-mybuild.js wraps it: a person's own programme goes back to Fitness
+  'lbEdDone', // 08vy-mybuild.js wraps it: the same
   'lbEdSave', // 08vt-progtalk.js wraps it: after a save from a client's page, it offers to assign
   'modeGo',
   'modeMenu',
   'photo',
+  'progEdit', // 08vy-mybuild.js wraps it: with an account a person edits in the coach's builder
+  'progNew', // 08vy-mybuild.js wraps it: the same
   'progAI', // 08vt-progtalk.js wraps it: the conversation with an account, the older form otherwise
   'rsAgain', // 08vu-libask.js wraps it: a recipe Ember AI is writing is written again, a link is read again
   'saveExercise',

@@ -917,7 +917,7 @@ async function assignItem(cid, what, id, start) {
         ...(hasBlocks(prog) ? { blocks: prog.blocks } : {}),
         ...(guided() ? { show: showOf(prog, r.show) } : {}),
       });
-      r.progAt = 0;
+      if (r.progId !== id) r.progAt = 0; // the same programme sent again keeps its place
       r.progId = id;
       if (on) r.progOn = on;
       else delete r.progOn;

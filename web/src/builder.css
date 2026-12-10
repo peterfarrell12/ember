@@ -685,3 +685,41 @@
   overflow: hidden;
   line-height: 1.2;
 }
+
+/* ---------- a person's own programme in the same builder (08vy-mybuild.js) ----------
+   On a computer the everyday app lays its pages in columns (body.mew .mw): the builder takes the whole width, with
+   the exercise list or Ember AI beside the days, as the coach's frame does (body.cow, style.css and library.css). */
+@media (min-width: 1000px) {
+  body.mew .mw:has(> .pb-me) {
+    column-count: 1;
+  }
+  body.mew .pb-me .lb-bwrap {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    align-items: start;
+  }
+  body.mew .pb-me .lb-panel {
+    position: sticky;
+    top: 0;
+  }
+  body.mew .pb-me .lb-xl {
+    max-height: calc(100vh - 300px);
+  }
+  body.mew .pb-me .lb-bwrap.pt-wide {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+  body.mew .pb-me .pt-side {
+    position: sticky;
+    top: 0;
+  }
+  body.mew .pb-me .pt-side .lb-panel {
+    position: static;
+  }
+  body.mew .pb-me .pt-body {
+    max-height: calc(100vh - 430px);
+    min-height: 120px;
+  }
+}
+/* on a phone the microphone stays bottom right above the tab bar: Ember AI's bar at the foot keeps clear of it */
+.pb-me .pt-dock {
+  padding-right: 76px;
+}

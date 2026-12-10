@@ -88,7 +88,7 @@ A.pbBlockName = ({ i }) => {
   const b = LB.ed.p.blocks[+i];
   if (!b) return;
   openSheet(
-    `${sh('Rename the block')}<div class="sheet-b"><label class="f">Name<input class="inp" id="pbBn" maxlength="40" value="${esc(b.n)}" autocomplete="off"></label><p class="tiny muted">Your client sees this name with the week they are on, and the day the next block starts.</p></div><div class="sheet-f"><button class="btn" data-act="pbBlockNameOk" data-i="${i}">Done</button></div>`,
+    `${sh('Rename the block')}<div class="sheet-b"><label class="f">Name<input class="inp" id="pbBn" maxlength="40" value="${esc(b.n)}" autocomplete="off"></label><p class="tiny muted">${lbMe() ? 'Your workout shows this name with the week you are on, and the day the next block starts.' : 'Your client sees this name with the week they are on, and the day the next block starts.'}</p></div><div class="sheet-f"><button class="btn" data-act="pbBlockNameOk" data-i="${i}">Done</button></div>`,
   );
 };
 A.pbBlockNameOk = ({ i }) => {
@@ -151,7 +151,7 @@ function pbTabsHtml(p, wo) {
             `<span class="pb-bt ${i === LB.eb ? 'on' : ''}"><button role="tab" aria-selected="${i === LB.eb}" data-act="pbBlock" data-i="${i}">${esc(b.n)}<small class="tn">${(i === LB.eb ? cleanWeeks(p.weeks) : b.weeks) ? (i === LB.eb ? cleanWeeks(p.weeks) : b.weeks) + ' wk' : 'ongoing'}</small></button>${i === LB.eb ? `<button class="pb-bm" data-act="pbBlockMenu" data-i="${i}" aria-label="More for ${esc(b.n)}">${ic('more', 'fill')}</button>` : ''}</span>`,
         )
         .join('')}<button class="pb-add" data-act="pbAddBlock" id="pbAddBlock">${ic('plus')} Block</button></div>`
-    : `<div class="pb-blocks one"><button class="pb-add" data-act="pbAddBlock" id="pbAddBlock">${ic('plus')} Add a block</button><span class="tiny muted">Blocks run one after another, each for its own weeks. Your client sees the block they are on and the day the next one starts.</span></div>`;
+    : `<div class="pb-blocks one"><button class="pb-add" data-act="pbAddBlock" id="pbAddBlock">${ic('plus')} Add a block</button><span class="tiny muted">Blocks run one after another, each for its own weeks. ${lbMe() ? 'Fitness shows the block you are on and the day the next one starts.' : 'Your client sees the block they are on and the day the next one starts.'}</span></div>`;
   return `<div class="pb-tabs" data-tour="lib.blocks">${blocks}${dayChips}</div>`;
 }
 A.pbDayGo = ({ i }) => {
@@ -210,7 +210,7 @@ function pbRowHtml(d, i, it, j, letters, rh) {
       : '';
   return `<div class="lb-row pb-row ${grouped ? 'ss' : ''} ${timed ? 'pb-clk' : ''} ${marked ? 'pt-chg' : ''} ${k ? 'pb-typed' : ''}" draggable="true" data-lbd="${i}:${j}">
     <button class="lb-grip pb-grip" data-act="pbRowMenu" data-i="${i}" data-j="${j}" aria-label="Move or copy ${n}" title="Drag to move, or tap for more"></button>
-    <span class="pb-ex"><button class="pb-vid ${hasVid ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${hasVid ? 'Video of ' + n : 'Add a video of ' + n}" title="${hasVid ? 'Your video' : 'Add a video'}">${ic(hasVid ? 'play' : 'video', hasVid ? 'fill' : '')}</button><button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button></span>
+    <span class="pb-ex">${lbMe() ? '' : `<button class="pb-vid ${hasVid ? 'has' : ''}" data-act="pbVid" data-i="${i}" data-j="${j}" aria-label="${hasVid ? 'Video of ' + n : 'Add a video of ' + n}" title="${hasVid ? 'Your video' : 'Add a video'}">${ic(hasVid ? 'play' : 'video', hasVid ? 'fill' : '')}</button>`}<button class="lb-rn" data-act="peItem" data-i="${i}" data-j="${j}" title="Everything about this exercise">${marked ? `<span class="pt-nmw"><span class="pt-nml">${name}</span><span class="pt-chgw">Changed</span></span>` : name}</button></span>
     ${rh || timed ? '' : `<label class="lb-in pb-c-st"><i class="pb-lab">Set type</i><select class="inp pb-st ${own ? 'set' : ''}" data-on="pbSt" data-i="${i}" data-j="${j}" aria-label="Set type of ${n}">${opts}</select></label>`}
     ${timed ? '' : f('pb-c-sets', 'sets', it.sets, 'Sets', '', 'inputmode="numeric"')}
     ${f('pb-c-reps', 'reps', it.reps, timed ? 'Reps, metres or calories' : 'Reps', '', 'maxlength="16"')}
@@ -218,7 +218,7 @@ function pbRowHtml(d, i, it, j, letters, rh) {
     ${rh || timed || !cols.rir ? '' : f('pb-c-rir', 'rir', it.rir || '', 'RIR', '2', 'maxlength="5" inputmode="numeric"')}
     ${timed ? '' : f('pb-c-rest lb-rest', 'rest', it.rest || 0, 'Rest, s', '', 'inputmode="numeric"')}
     <span class="lb-ra">${pair}<button class="icon-btn pb-more" data-act="pbRowMenu" data-i="${i}" data-j="${j}" aria-label="More for ${n}" title="More">${ic('more', 'fill')}</button><button class="icon-btn pb-x" data-act="lbRm" data-i="${i}" data-j="${j}" aria-label="Remove ${n}" title="Remove">${ic('x')}</button></span>
-    ${sub ? `<div class="pb-sub"><label><span>Cue</span><input class="inp" value="${esc(it.note || '')}" placeholder="A cue for your client" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="note" maxlength="90" aria-label="Cue for ${n}" autocomplete="off"></label>${rh ? '' : `<label><span>Swaps</span><input class="inp" value="${esc((it.alt || []).join(', '))}" placeholder="What they may swap it for" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="alt" maxlength="120" aria-label="Allowed swaps for ${n}" autocomplete="off"></label>`}</div>` : ''}</div>`;
+    ${sub ? `<div class="pb-sub"><label><span>Cue</span><input class="inp" value="${esc(it.note || '')}" placeholder="${lbMe() ? 'A cue for yourself' : 'A cue for your client'}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="note" maxlength="90" aria-label="Cue for ${n}" autocomplete="off"></label>${rh ? '' : `<label><span>Swaps</span><input class="inp" value="${esc((it.alt || []).join(', '))}" placeholder="${lbMe() ? 'What you may swap it for' : 'What they may swap it for'}" data-on="lbEdIt" data-i="${i}" data-j="${j}" data-f="alt" maxlength="120" aria-label="Allowed swaps for ${n}" autocomplete="off"></label>`}</div>` : ''}</div>`;
 }
 /* ---------- blocks: rows done together, in one box under one heading ---------- */
 /* what a block's heading says under its name */
@@ -492,7 +492,7 @@ A.pbShow = ({ f }) => {
 function pbShowHtml() {
   const s = pbCols(),
     b = (f, l) => `<button class="chip-b" data-act="pbShow" data-f="${f}" aria-pressed="${s[f]}">${l}</button>`;
-  return `<div class="pb-shows" id="pbShows"><span class="pb-shl">Also use</span><div class="chips">${b('tempo', 'Tempo')}${b('rir', 'Reps in reserve')}</div><span class="tiny muted pb-shn">${s.tempo || s.rir ? 'Your client sees ' + (s.tempo && s.rir ? 'both' : s.tempo ? 'tempo' : 'reps in reserve') + ' in their workout. You can change this for one client on their Training tab.' : 'Off, your client sees neither in their workout.'}</span></div>`;
+  return `<div class="pb-shows" id="pbShows"><span class="pb-shl">Also use</span><div class="chips">${b('tempo', 'Tempo')}${b('rir', 'Reps in reserve')}</div><span class="tiny muted pb-shn">${lbMe() ? (s.tempo || s.rir ? 'Your workout shows ' + (s.tempo && s.rir ? 'both' : s.tempo ? 'tempo' : 'reps in reserve') + '.' : 'Off, your workout shows neither.') : s.tempo || s.rir ? 'Your client sees ' + (s.tempo && s.rir ? 'both' : s.tempo ? 'tempo' : 'reps in reserve') + ' in their workout. You can change this for one client on their Training tab.' : 'Off, your client sees neither in their workout.'}</span></div>`;
 }
 
 /* ---------- a finisher: stations done together, against a clock or for rounds ---------- */
