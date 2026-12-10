@@ -554,3 +554,92 @@ body.mew .mw > .cal-pg {
     padding: 10px 0 8px;
   }
 }
+
+/* the month on a computer's calendar page: each day a square with what is on it written by name */
+.cs.named .cs-g {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.cs.named .cs-d {
+  position: relative;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 104px;
+  padding: 6px 6px 8px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: left;
+}
+.cs.named .cs-d:nth-child(7n) {
+  border-right: 0;
+}
+.cs.named .cs-d.sel {
+  border-radius: 10px;
+}
+.cs.named .cs-n {
+  width: 30px;
+  height: 30px;
+}
+.cs.named .cs-n {
+  align-self: flex-start;
+}
+.cs.named .cs-f {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  margin: 0;
+}
+.cs-ns {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cs-nm {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.cs-nm i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--primary); /* as the coach's month: an outline planned, filled once done */
+}
+.cs-nm.k-rehab i {
+  border-color: var(--ice);
+}
+.cs-nm.k-ev i {
+  border-color: var(--muted);
+}
+.cs-nm.k-coach i,
+.cs-nm.k-pkg i {
+  border-color: var(--ember-ink);
+}
+.cs-nm.done {
+  color: var(--muted);
+}
+.cs-nm.done i {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.cs-nm.miss i {
+  border-color: var(--bad);
+  border-style: dashed;
+}
+.cs-nm.more {
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}

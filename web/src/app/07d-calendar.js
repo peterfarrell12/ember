@@ -762,6 +762,14 @@ function calThings(k) {
   if (hb) items.push({ t: hb.t, done: !!hb.done, missed: false });
   return k < tk ? items.filter(x => x.done || x.missed) : items;
 }
+/* what is on a day by name, for the month on a computer: sessions, events, what the coach set and package steps.
+   Habits and daily rehab are left out, or every day would say the same. */
+function calNames(k) {
+  const pl = plan();
+  return planFor(k)
+    .filter(it => !it.skipped && !(it.type === 'rehab' && pl.rehab === 'daily'))
+    .map(it => ({ t: it.t, cls: 'k-' + it.type, done: !!it.done, missed: !!it.missed }));
+}
 function calMarkOf(k) {
   const things = calThings(k),
     h = P.hist[k];
@@ -946,7 +954,7 @@ function calHtml() {
     mvName = CAL.mv && activeProg() ? sessionOn(CAL.mv).n : 'this session';
   const page = S.tab === 'cal' && calAsPage();
   return `${page ? '<div class="cal-a">' : ''}${csHead({ title: monthTitle(shown), open: CAL.open, tog: 'calFold', nav: 'calNav', today: 'calToday', away: CAL.sel !== tk || (CAL.open && CAL.cur !== tk.slice(0, 7)) })}
-    ${csDays({ sel: CAL.sel, open: CAL.open, month: CAL.cur, mark: calMarkOf, act: 'calSel', can, swipe: 'calStrip', dir: CAL.dir, tog: 'calFold' })}
+    ${csDays({ sel: CAL.sel, open: CAL.open, month: CAL.cur, mark: calMarkOf, act: 'calSel', can, swipe: 'calStrip', dir: CAL.dir, tog: 'calFold', names: page && meDesk() ? calNames : null })}
     ${CAL.mv ? csMoving('Tap the day to move ' + mvName + ' to. Only this one moves.', 'calMoveX') : ''}
     ${page ? '</div><div class="cal-b">' : ''}${calDayHtml(CAL.sel)}
     ${calAhead()}${page ? '</div><div class="cal-k">' : ''}
