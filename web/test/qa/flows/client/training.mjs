@@ -284,6 +284,80 @@ export default [
     },
   },
   {
+    id: 'show',
+    name: 'the coach turns reps in reserve on for this client and sends the programme again: the client takes the changes, keeps their place, logs RIR, and the coach reads it',
+    run: async ctx => {
+      const { a, b, assert, until, settle } = ctx;
+      const before = ((await ctx.L.docs(ctx.who.client.id, 'profile'))[0] || {}).data || {};
+      const was = before.prog || {};
+      assert.ok(was.id === 'coach', 'the client is on the programme from prog-today');
+      await ctx.openClient(a, 'train');
+      await a.waitForSelector('#trsShow', { timeout: 15000 });
+      await ctx.snap(a, 'tr.show-coach', { name: 'Coach: tempo and reps in reserve for this client' });
+      const rirOn = (await a.getAttribute('#trsShow [data-f="rir"]', 'aria-pressed')) === 'true';
+      if (!rirOn) await a.click('#trsShow [data-act="trShow"][data-f="rir"]');
+      await settle(a, 400);
+      assert.match(await ctx.text(a, '#trsShow'), /for \S+ only|As the programme has it/);
+      // the toast offers to send it now
+      await a.waitForSelector('[data-act="trShowSend"]', { timeout: 8000 });
+      await a.click('[data-act="trShowSend"]');
+      await until('the programme sent again, with reps in reserve on', async () => {
+        const p = (await ctx.assign()).prog;
+        return !!(p && p.p && p.p.show && p.p.show.rir === true);
+      });
+      // the client: changes to the programme they are on, not a new programme
+      await ctx.home(b);
+      await b.waitForSelector('[data-act="cgOfferYes"][data-k="prog"]', { timeout: 20000 });
+      const offer = await main(b);
+      assert.match(offer, /Changes to your programme/, 'said as changes to the programme they are on');
+      await b.locator('[data-act="cgOfferYes"][data-k="prog"]').scrollIntoViewIfNeeded();
+      await ctx.snap(b, 'tr.show-offer', { all: true, name: 'Client: changes to the programme they are on' });
+      await b.click('[data-act="cgOfferYes"][data-k="prog"]');
+      await settle(b, 800);
+      assert.equal(await b.locator('#fdBody').count(), 0, 'training days are not asked again');
+      await ctx.celebrations(b);
+      await ctx.closeSheets(b);
+      await ctx.L.saved(b);
+      const after = ((await ctx.L.docs(ctx.who.client.id, 'profile'))[0] || {}).data || {};
+      assert.equal(after.prog && after.prog.at, was.at, 'their place in the programme is kept');
+      assert.equal(after.prog && after.prog.started, was.started, 'and the day it started');
+      // the session: a reps in reserve column, filled in
+      // today's session is already done (prog-today), so the next one is started as a second session would be
+      await ctx.act(b, 'tab', { tab: 'train' });
+      await settle(b, 600);
+      await ctx.act(b, 'trainStart');
+      await b.waitForSelector('#wkBody [data-act="wkTick"]', { timeout: 15000 });
+      const rir = b.locator('#wkBody input[data-i="0"][data-j="0"][data-f="rir"]');
+      assert.equal(await rir.count(), 1, 'a reps in reserve column on the first lift');
+      const w = b.locator('#wkBody input[data-i="0"][data-j="0"][data-f="w"]');
+      if (await w.count()) await w.fill('42');
+      await b.fill('#wkBody input[data-i="0"][data-j="0"][data-f="r"]', '8');
+      await rir.fill('2');
+      await b.click('#wkBody [data-act="wkTick"][data-i="0"][data-j="0"]');
+      await settle(b, 300);
+      await ctx.snap(b, 'tr.show-session', { all: true, name: 'Client: a session with reps in reserve' });
+      await b.click('[data-act="wkFinish"]');
+      await settle(b, 800);
+      await ctx.celebrations(b);
+      await ctx.closeSheets(b);
+      await ctx.celebrations(b);
+      await sent(ctx, 'reps in reserve in the sets the coach is sent', s =>
+        (((s.view || {}).train || {}).sx || []).some(x =>
+          (x.items || []).some(it => (it.sets || []).some(z => z[2] === 2)),
+        ),
+      );
+      await ctx.openClient(a, 'train');
+      await settle(a, 800);
+      await a.click('#ccBody [data-act="trSess"] >> nth=0');
+      await settle(a, 600);
+      const t = (await top(a)) + ' || ' + (await ctx.text(a, '#ccBody'));
+      assert.match(t, /RIR 2/, "the coach reads the client's reps in reserve");
+      await ctx.snap(a, 'tr.show-coach-sess', { name: "Coach: a session with the client's reps in reserve" });
+      await ctx.closeSheets(a);
+      await ctx.act(b, 'tab', { tab: 'today' });
+    },
+  },
+  {
     id: 'days',
     name: "things on the client's days: on To do today and the calendar, ticked, ticked by a weigh-in, and one they cannot do",
     run: async ctx => {
