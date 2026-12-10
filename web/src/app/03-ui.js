@@ -266,7 +266,8 @@ function render() {
                       : S.tab === 'shop' && navNew()
                         ? viewShop()
                         : S.tab === 'progress'
-                          ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                          ? (navNew() && !mineOn() ? nvBackHead('Progress', 'today', 'nvProgress') : '') +
+                            viewProgress()
                           : S.tab === 'quests'
                             ? questsHead() + viewQuests()
                             : S.tab === 'devices' && navNew()

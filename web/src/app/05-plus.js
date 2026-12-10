@@ -586,7 +586,9 @@ A.retune = () => {
 
 /* ---------- progress sub-views ---------- */
 function viewProgress() {
-  const v = S.pv || 'food';
+  // with an account the page opens on a summary and has a section switcher (prPage, 08wp-myprogress.js)
+  if (mineOn() && navNew()) return prPage();
+  const v = S.pv === 'sum' || !S.pv ? 'food' : S.pv;
   return `${navNew() ? '' : `<div class="between"><h2 class="sec-h" style="font-size:22px">Progress</h2></div>`}
   <div class="seg${mineOn() ? ' seg-x' : ''}">${[
     ['food', 'Food'],
@@ -689,7 +691,7 @@ function viewWeight(days) {
     td = `<p class="small muted">${m.odd ? 'The numbers from the last four weeks do not add up to a believable figure yet. Keep logging full days and it will settle.' : 'Ember measures what you really burn from your food log and your weight trend. To unlock, it needs ' + [m.need.days ? m.need.days + ' more logged day' + (m.need.days === 1 ? '' : 's') : '', m.need.weighs ? m.need.weighs + ' more weigh-in' + (m.need.weighs === 1 ? '' : 's') : '', !m.need.days && !m.need.weighs && m.need.span ? 'weigh-ins spread over ' + r0(m.need.span) + ' more days' : ''].filter(Boolean).join(' and ') + '.'}${m.device ? ' Your devices report about ' + fmt(m.device) + ' kcal a day.' : ''}</p>`;
   return `<section class="card stack"><div class="between"><div><div class="muted small" style="font-weight:600">Trend weight</div><div class="num" style="font-size:40px;line-height:1.05">${r1(last.t)} kg</div></div>${add}</div>
     <div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill">Scale ${last.kg} kg · ${niceDate(last.d)}</span>${ts.length > 1 ? `<span class="pill">${sg(r1(last.t - ts[0].t))} since ${niceDate(ts[0].d)}</span>` : ''}</div>
-    ${chart}${
+    ${days !== undefined && mineOn() ? (w7 => (w7 ? `<div id="myWt7">${w7}</div>` : ''))(wt7Html(P.wts, true)) : ''}${chart}${
       days !== undefined
         ? ''
         : `<div class="seg">${[

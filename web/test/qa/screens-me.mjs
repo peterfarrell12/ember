@@ -446,6 +446,7 @@ export const ME_SCREENS = [
   },
   // Progress
   ...[
+    ['sum', 'Summary'],
     ['food', 'Food'],
     ['weight', 'Body'],
     ['move', 'Activity'],
@@ -457,7 +458,7 @@ export const ME_SCREENS = [
     area: 'Progress',
     name: 'Progress: ' + n,
     go: pview(v),
-    files: ['03-ui.js', '08vp-progress.js', '08w-mine.js', '08wh-habits.js'],
+    files: ['03-ui.js', '05-plus.js', '08vp-progress.js', '08wp-myprogress.js', '08w-mine.js', '08wh-habits.js'],
   })),
   {
     id: 'progress.body',
