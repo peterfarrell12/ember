@@ -266,6 +266,7 @@ function meSidebar() {
     ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins && !hab)}
     <button class="sb-i" data-act="hbView" ${hab ? 'aria-current="page"' : ''}>${ic('check')}<span>Habits</span></button>
     <button class="sb-i" data-act="myInsightsOpen" ${ins ? 'aria-current="page"' : ''}>${ic('spark')}<span>Insights</span></button>
+    ${item('myck', 'edit', 'Check-ins')}
     ${item('quests', 'trophy', 'Quests')}
     <div class="sb-g">Tools</div>
     <button class="sb-i" data-act="cal" ${S.tab === 'cal' ? 'aria-current="page"' : ''}>${ic('cal')}<span>Calendar</span></button>
@@ -284,6 +285,7 @@ const ME_GO = [
   ['hub', 'Hub', 'grid'],
   ['progress', 'Progress', 'chart'],
   ['quests', 'Quests', 'trophy'],
+  ['myck', 'Your check-ins', 'edit'],
   ['you', 'More', 'more'],
   ['settings', 'Settings and connections', 'sliders'],
 ];

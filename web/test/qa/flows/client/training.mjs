@@ -17,7 +17,10 @@ const addDays = (k, n) => {
 const main = pg => pg.evaluate(() => document.querySelector('#main').innerText.replace(/\s*\n+\s*/g, ' | '));
 const top = pg =>
   pg.evaluate(() => {
-    const s = [...document.querySelectorAll('.sheet')].pop();
+    // the calendar is a page of its own now (#calBody in #main), not a sheet
+    const s =
+      [...document.querySelectorAll('.sheet')].pop() ||
+      (document.querySelector('#calBody') && document.querySelector('#main'));
     return s ? s.innerText.replace(/\s*\n+\s*/g, ' | ') : '';
   });
 /* the coach's Set up menu on the client's page, then one of its choices */
@@ -439,6 +442,7 @@ export default [
         await ctx.snap(b, 'tr.cal-tomorrow', { name: 'Client: the calendar, tomorrow' });
       }
       await ctx.closeSheets(b);
+      await ctx.act(b, 'tab', { tab: 'today' });
 
       // the workout, opened: the coach's note is there. (It may be ticked already: any session trained that day
       // ticks a workout, and the flow before trained one.)

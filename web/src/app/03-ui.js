@@ -265,18 +265,20 @@ function render() {
                       ? viewCookbook()
                       : S.tab === 'shop' && navNew()
                         ? viewShop()
-                        : S.tab === 'progress'
-                          ? (navNew() && !mineOn() ? nvBackHead('Progress', 'today', 'nvProgress') : '') +
-                            viewProgress()
-                          : S.tab === 'quests'
-                            ? questsHead() + viewQuests()
-                            : S.tab === 'devices' && navNew()
-                              ? viewDevices()
-                              : S.tab === 'cal' && navNew()
-                                ? viewCal()
-                                : S.tab === 'settings' && guided()
-                                  ? viewMySettings()
-                                  : viewMore()) +
+                        : S.tab === 'myck' && navNew()
+                          ? viewMyCk()
+                          : S.tab === 'progress'
+                            ? (navNew() && !mineOn() ? nvBackHead('Progress', 'today', 'nvProgress') : '') +
+                              viewProgress()
+                            : S.tab === 'quests'
+                              ? questsHead() + viewQuests()
+                              : S.tab === 'devices' && navNew()
+                                ? viewDevices()
+                                : S.tab === 'cal' && navNew()
+                                  ? viewCal()
+                                  : S.tab === 'settings' && guided()
+                                    ? viewMySettings()
+                                    : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

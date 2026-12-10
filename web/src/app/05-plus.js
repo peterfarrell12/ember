@@ -601,12 +601,14 @@ function viewProgress() {
         ? [
             ['hab', 'Habits'],
             ['ins', 'Insights'],
-          ].concat(cyOn() ? [['cyc', 'Cycle']] : [])
+          ]
+            .concat(mckOn() ? [['mck', 'Check-ins']] : [])
+            .concat(cyOn() ? [['cyc', 'Cycle']] : [])
         : [],
     )
     .map(([k, l]) => `<button data-act="pview" data-v="${k}" aria-pressed="${v === k}">${l}</button>`)
     .join('')}</div>
-  ${v === 'cyc' && cyOn() ? viewCycle() : v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
+  ${v === 'mck' && mckOn() ? viewMyCkProgress() : v === 'cyc' && cyOn() ? viewCycle() : v === 'ins' && mineOn() ? viewInsights() : v === 'hab' && mineOn() ? viewHabits() : v === 'weight' ? (mineOn() ? viewBody() : viewWeight() + photoCard()) : v === 'move' ? viewMove() : v === 'train' ? viewTraining() : viewFood()}`;
 }
 /* `days` is given by the Body view, whose one period at the top of the page sets the chart's too */
 function viewWeight(days) {

@@ -16,7 +16,7 @@ import {
 test('the sections keep the keys older ways in use', () => {
   assert.deepEqual(
     PR_SECS.map(s => s[0]),
-    ['weight', 'train', 'food', 'move', 'hab', 'ins', 'cyc'],
+    ['weight', 'train', 'food', 'move', 'hab', 'ins', 'cyc', 'mck'],
   );
   assert.equal(PR_SECS[0][1], 'Body');
 });

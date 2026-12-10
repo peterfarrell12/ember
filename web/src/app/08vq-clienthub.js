@@ -227,6 +227,7 @@ A.chSetUp = (_, el) => {
       tgCan(c) && it('tgOpen', 'pulse', 'Daily targets', { who: 'c' }),
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
+      linked && it('cgCkForm', 'edit', 'Daily check-in', { kind: 'daily' }),
       fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
@@ -881,12 +882,24 @@ function myPlanCard() {
     out.push(
       row(
         'Check-in',
-        due
-          ? '<b>Ready to fill in</b>'
-          : `<b>${(f.every || 1) > 1 ? 'Every ' + f.every + ' weeks' : 'Every week'}</b> · ${WD_LONG[f.wd || 0]}${f.tm ? ' at ' + f.tm : ''}`,
+        due ? '<b>Ready to fill in</b>' : `<b>${esc(ckOftenWords(f))}</b>`,
         due ? 'data-act="cgCheckin" data-kind="checkin"' : '',
       ),
     );
+  // the coach's daily check-in: ready, or done today with its run of days
+  const dy = (P.co || {}).daily;
+  if (dy && dy.form && dy.form.qs && dy.form.qs.length) {
+    const run = dailyRun();
+    out.push(
+      row(
+        esc(dy.form.title || 'Daily check-in'),
+        dailyDue()
+          ? '<b>Ready to fill in</b>'
+          : `<b>${esc(ckOftenWords(dy))}</b>${run > 1 ? ' · ' + run + ' days in a row' : ''}`,
+        dailyDue() ? 'data-act="cgCheckin" data-kind="daily"' : '',
+      ),
+    );
+  }
   // a reply already read can be read again: every reply to a check-in or consultation, newest first
   if ((CG.cks || []).some(k => k.feedback))
     out.push(row('Replies', '<b>To your check-ins</b> · read them again', 'data-act="myReplies"'));

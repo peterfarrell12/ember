@@ -135,6 +135,7 @@ async function cgLoad(force) {
       LIVE = next;
       await cgWelcome(api, linked);
       CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
+      CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones
       CG.rounds = await api.rounds().catch(() => CG.rounds || []); // when each check-in went out, was opened, was reminded
       const wk = Object.fromEntries(linked.map(l => [l.id, []]));
       for (const w of await api.weeksAll(addDays(ckWeek(), -84))) if (wk[w.link_id]) wk[w.link_id].push(w);

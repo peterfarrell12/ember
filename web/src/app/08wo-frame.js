@@ -17,7 +17,7 @@ const nvCur = () =>
     ? CAL.from
     : S.tab === 'progress' || S.tab === 'quests' || S.tab === 'cal'
       ? 'today'
-      : S.tab === 'settings' || S.tab === 'devices'
+      : S.tab === 'settings' || S.tab === 'devices' || S.tab === 'myck'
         ? 'you'
         : S.tab === 'cookbook' || S.tab === 'shop'
           ? 'nutrition'
@@ -555,6 +555,15 @@ function viewMoreNew() {
       [
         row('openTargets', 'target', 'Targets and profile', fmt(P.t.k) + ' kcal, ' + P.t.p + ' g protein'),
         row('photos', 'camera', 'Progress photos', 'Private, with before and after'),
+        row(
+          'mckList',
+          'edit',
+          'Your check-ins',
+          MCK.list.length
+            ? fmPlural(MCK.list.length, 'check-in') + ', private to you'
+            : 'Questions you ask yourself, daily, weekly or monthly',
+          'data-tour="more.myck"',
+        ),
         row('weekReview', 'chart', 'Last week in review', 'Averages, trend and whether your target still fits'),
         row(
           'takeBreak',

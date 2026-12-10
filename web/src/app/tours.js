@@ -254,7 +254,7 @@ export const TOURS = {
     },
     {
       id: 'co-checkin',
-      v: 4,
+      v: 5,
       t: 'A check-in, start to finish',
       s: 'One screen for the whole check-in, a note for each area, and the pile worked down.',
       mins: 2,
@@ -307,7 +307,7 @@ export const TOURS = {
           go: 'co.inbox',
           wide: 'desk',
           t: 'Every check-in in one place',
-          s: 'To answer, late, due this week and answered, each a tab, with a filter by form and by your tags. Each client’s Check-in tab has all of theirs week by week.',
+          s: 'The week a day at a time, then each check-in with its figures and what stands out, so you see who needs you first. Late ones have Remind in your own words, and Schedules shows every client’s day and time.',
         },
       ],
     },
@@ -706,6 +706,8 @@ export const TOUR_LEFT_OUT = {
     'nav.hbView': "Habits wait for the person's habits chapter, not written yet; Overview lights To do today",
     'nav.myInsightsOpen': "Insights wait for the person's Progress chapter, not written yet",
     'nav.quests': 'Streak and quests open from the flame and explain themselves',
+    'nav.myck':
+      "A person's own check-ins explain themselves on their page and wait for the person's Progress chapter, not written yet",
     'nav.cal':
       "The calendar opens from Overview's date and from More; it waits for the person's Fitness chapter, not written yet",
     'nav.addWeight': 'Weighing in is one of the things the plus offers, which the Overview chapter lights',

@@ -281,7 +281,7 @@ A.prAll = () => {
 };
 
 /* ================= the Progress page ================= */
-const prSecs = () => PR_SECS.filter(([k]) => k !== 'cyc' || cyOn());
+const prSecs = () => PR_SECS.filter(([k]) => (k !== 'cyc' || cyOn()) && (k !== 'mck' || mckOn()));
 const prSecName = v => (PR_SECS.find(s => s[0] === v) || [])[1] || 'Progress';
 /* the section open: the summary unless one was chosen; Cycle only while it is switched on */
 function prCur() {
@@ -397,7 +397,7 @@ function prDoorFig(v, from, tk) {
 function prDoors(from, tk) {
   return `<div class="pr-doors" id="prDoors">${prSecs()
     .map(([v, n, what]) => {
-      const f = v === 'cyc' ? null : prDoorFig(v, from, tk);
+      const f = v === 'cyc' || v === 'mck' ? null : prDoorFig(v, from, tk);
       return `<button class="pr-door${f ? '' : ' bare'}" data-act="pview" data-v="${v}"><span class="pr-dk"><b>${n}</b>${ic('chev-r')}</span>${f ? `<span class="pr-dv num">${esc(f.v)}</span><small>${esc(f.s)}</small>${f.ch || ''}` : `<small>${esc(what)}</small>`}</button>`;
     })
     .join('')}</div>`;
@@ -433,6 +433,7 @@ function prSection(v) {
   if (v === 'hab') return viewHabits();
   if (v === 'ins') return viewInsights();
   if (v === 'cyc') return viewCycle();
+  if (v === 'mck' && mckOn()) return viewMyCkProgress();
   return viewFood();
 }
 
@@ -458,7 +459,7 @@ function prRail(v, tk) {
   return `<nav class="pr-rail" id="prRail" aria-label="Progress">${[['sum', 'Summary']]
     .concat(prSecs().map(([k, n]) => [k, n]))
     .map(([k, n]) => {
-      const f = k === 'sum' || k === 'cyc' ? null : prDoorFig(k, from, tk);
+      const f = k === 'sum' || k === 'cyc' || k === 'mck' ? null : prDoorFig(k, from, tk);
       return `<button data-act="pview" data-v="${k}" ${k === v ? 'aria-current="page"' : ''}><span>${n}</span>${f ? `<em class="tn">${esc(f.f)}</em>` : ''}</button>`;
     })
     .join('')}</nav>`;

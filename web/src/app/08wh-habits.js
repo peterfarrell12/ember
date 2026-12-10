@@ -506,6 +506,18 @@ function todoRows(k) {
           data: { kind: f.kind },
           go: true,
         });
+    // the coach's daily check-in, once answered today: ticked, with its run of days
+    const dy = (P.co || {}).daily;
+    if (coached() && dy && dy.form && dy.form.qs && dy.form.qs.length && P.dailySent === today()) {
+      const run = dailyRun();
+      rows.push({
+        kind: 'form',
+        title: dy.form.title || FORM_KINDS.daily,
+        sub: 'Sent to ' + CG.coach.coach_name + (run > 1 ? ' · ' + run + ' days in a row' : ''),
+        done: true,
+        act: '',
+      });
+    }
     const sp = d.sp || {};
     if (coached())
       for (const s of suppFlat())

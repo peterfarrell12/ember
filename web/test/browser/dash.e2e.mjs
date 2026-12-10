@@ -154,7 +154,7 @@ try {
     assert.match(t[3], /^Missed 1 No check-in this round$/);
     // each opens the Check-ins page at the list it counts
     await pg.click('#cmNums .cm-num[data-k="missed"]');
-    await pg.waitForSelector('.ckq [data-act="ckqTab"][data-k="late"][aria-pressed="true"]');
+    await pg.waitForSelector('.ckq-tabs [data-act="ckqTab"][data-k="late"][aria-pressed="true"]');
     await pg.click('.sb-i[data-tab="home"]');
     await pg.waitForSelector('#cmNums');
   });

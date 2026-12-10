@@ -953,6 +953,7 @@ export function coachingApi(client, userId) {
         .from('coach_checkins')
         .select('id, week, kind, title, answers, figures, feedback, created_at, feedback_at')
         .eq('link_id', linkId)
+        .neq('kind', 'daily') // a daily check-in comes one a day: read apart (dailies), so it never crowds these out
         .order('week', { ascending: false })
         .limit(limit);
       if (error) fail(error);
@@ -983,6 +984,19 @@ export function coachingApi(client, userId) {
       const { data, error } = await client
         .from('coach_checkins')
         .select('id, link_id, week, kind, title, answers, figures, feedback, created_at, feedback_at')
+        .neq('kind', 'daily')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) fail(error);
+      return data;
+    },
+    /** Coach: every client's daily check-ins since a day ('YYYY-MM-DD'), newest first. The day is the period. */
+    async dailies(since, limit = 1500) {
+      const { data, error } = await client
+        .from('coach_checkins')
+        .select('id, link_id, week, kind, title, answers, created_at')
+        .eq('kind', 'daily')
+        .gte('week', since)
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) fail(error);

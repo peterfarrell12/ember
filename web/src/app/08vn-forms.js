@@ -14,9 +14,10 @@
    already answered stays as it was. Which form a client has is kept in the coach's record (fid), never sent.
    Nothing here goes to Ember AI except a draft the coach asks for in the builder (08m-forms.js). */
 const FMV = { id: '', t: 'q', sel: new Set() };
-const FM_ORDER = ['checkin', 'consult', 'self', 'screen'];
+const FM_ORDER = ['checkin', 'daily', 'consult', 'self', 'screen'];
 const FM_GROUP = {
   checkin: 'Check-ins',
+  daily: 'Daily check-ins',
   consult: 'Consultation forms',
   self: 'Self check-ins',
   screen: 'Health screenings',
@@ -256,7 +257,7 @@ function fmHas(c, f) {
       : ((CG.ck || {})[c.link] || []).some(k => k.kind === 'screen')
         ? 'answered'
         : 'waiting for their answers'
-    : `${(EVERY[r.every || 1] || '').toLowerCase()} from ${CK_DAYS[r.wd || 0]}${r.tm ? ' at ' + r.tm : ''}${ckSendOn(r) ? ', sends itself' : ''}`;
+    : `${ckOftenLow(r)}${ckSendOn(r) ? ', sends itself' : ''}`;
   return {
     k: 'this',
     t: 'This form, ' + when,
@@ -330,19 +331,10 @@ A.fmSetOpen = () => {
   if (!f || !cs.length) return;
   // the schedule shown is the one the first of them has, or Ember's
   const cur = cs.map(c => (CO.clients[c.id] || {})[FORM_REC[f.kind]]).find(r => r && r.qs && r.qs.length) || null,
-    every = (cur && cur.every) || 1,
     wd = cur ? cur.wd || 0 : 4;
   openSheet(
     `${sh('Set ' + f.title)}<div class="sheet-b"><p class="small">For ${esc(cs.map(c => c.name.split(' ')[0]).join(', '))}.</p>
-    ${
-      FORM_ONCE.includes(f.kind)
-        ? ''
-        : `<div class="two"><label class="f">How often<select class="inp" id="ckEvery">${Object.entries(EVERY)
-            .map(([n, l]) => `<option value="${n}" ${+n === every ? 'selected' : ''}>${l}</option>`)
-            .join(
-              '',
-            )}</select></label><label class="f">Ready from<select class="inp" id="ckWd">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>`
-    }
+    ${ckSchedFields(f.kind, cur, wd)}
     ${f.kind === 'checkin' ? ckSendFields(cur) : ''}
     <p class="tiny muted">${FORM_ONCE.includes(f.kind) ? 'Each of them is asked to fill it in when they next open Ember.' : 'This takes the place of the ' + (FORM_KINDS[f.kind] || 'form').toLowerCase() + ' each of them has now. What they have already answered stays as it was.'}</p></div>
     <div class="sheet-f"><button class="btn" data-act="fmSetGo" id="fmSetGo">Set it for ${fmPlural(cs.length, 'client')}</button></div>`,
@@ -353,14 +345,14 @@ A.fmSetGo = async () => {
   const f = FORMS.find(x => x.id === FE.id),
     cs = fmClients().filter(c => FMV.sel.has(c.id));
   if (!f || !cs.length) return;
-  const every = $('#ckEvery') ? clamp(r0(num($('#ckEvery').value)), 1, 4) : 1,
-    wd = $('#ckWd') ? clamp(r0(num($('#ckWd').value)), 0, 6) : 0,
-    send = f.kind === 'checkin' ? ckSendRead() : {};
+  const sched = ckSchedRead(f.kind);
+  if (!sched) return;
+  const send = f.kind === 'checkin' ? ckSendRead() : {};
   if (send === null) return;
   const go = $('#fmSetGo');
   go.disabled = true;
   let ok = 0;
-  for (const c of cs) if (await ckSetFor(c, f.kind, { title: f.title, qs: clone(f.qs) }, f.id, wd, every, send)) ok++;
+  for (const c of cs) if (await ckSetFor(c, f.kind, { title: f.title, qs: clone(f.qs) }, f.id, sched, send)) ok++;
   if (f.kind === 'checkin' && ok) CO.ckSend = { ...send, wd: (CO.ckSend || {}).wd };
   saveCO();
   closeSheet();
@@ -423,7 +415,7 @@ A.fmUpdate = async () => {
     if (!r) continue;
     const send = {};
     if (k === 'ck') for (const x of ['tm', 'auto', 'late']) if (r[x] != null) send[x] = r[x];
-    if (await ckSetFor(c, f.kind, { title: f.title, qs: clone(f.qs) }, f.id, r.wd || 0, r.every || 1, send)) ok++;
+    if (await ckSetFor(c, f.kind, { title: f.title, qs: clone(f.qs) }, f.id, ckSchedOf(r), send)) ok++;
   }
   saveCO();
   closeSheet();

@@ -9,6 +9,7 @@ export const FORM_REC = /** @type {Record<string, string>} */ ({
   consult: 'consult',
   screen: 'screen',
   self: 'self',
+  daily: 'daily',
 });
 
 /** The number in an answer or a figure ("2,140 kcal" is 2140, "6 of 7" is 6), or null when there is none. */

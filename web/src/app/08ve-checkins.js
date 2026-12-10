@@ -202,6 +202,54 @@ function sampleWeeks(c) {
   });
 }
 
+/* ---------- a daily check-in on two in three of the Sample clients ----------
+   A week of short answers, invented on the device, marked Sample and sent to nobody, so the Daily view on the
+   Check-ins page can be seen before a real client answers one. */
+const sampleSeed = c => +String(c.id).replace(/\D/g, '') || 0;
+const sampleDailyOn = c => !!(c && c.kind === 'sample' && sampleSeed(c) % 3 !== 2);
+const sampleDailyForm = c =>
+  sampleDailyOn(c) ? { title: 'Daily check-in', qs: FORM_STARTERS.daily.qs, days: ALL_DAYS, tm: '07:00' } : null;
+const SAMPLE_DAILY = {};
+function sampleDailies(c) {
+  if (!sampleDailyOn(c)) return [];
+  const key = c.id + '|' + today();
+  if (!SAMPLE_DAILY[key]) {
+    const mood = sampleMood(c),
+      seed = sampleSeed(c),
+      base = mood === 'hard' ? 3 : mood === 'well' ? 4 : 3,
+      qs = FORM_STARTERS.daily.qs.map(q => q.t),
+      rows = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(today(), -i);
+      if ((i === 0 && seed % 2) || (i === 3 && mood === 'hard')) continue; // not in yet today; a day missed
+      const wob = ((i + seed) % 3) - 1,
+        drop = i === 0 && mood === 'hard', // today's answers fell, so the view has something to point out
+        feel = drop ? 1 : clamp(base + wob, 1, 5),
+        sleep = drop ? 2 : clamp(base + (((i + 2 * seed) % 3) - 1), 1, 5),
+        hunger = clamp(3 + ((i + seed) % 2), 1, 5),
+        at = Math.min(Date.now(), pdate(d).getTime() - (4.6 - (seed % 5) * 0.3) * 3600000); // about 7:30 in the morning (pdate is noon)
+      rows.push({
+        id: `sample:${c.id}:daily:${d}`,
+        link_id: ckLink(c),
+        week: d,
+        kind: 'daily',
+        title: 'Daily check-in',
+        answers: [
+          { q: qs[0], a: String(feel) },
+          { q: qs[1], a: String(sleep) },
+          { q: qs[2], a: String(hunger) },
+          { q: qs[3], a: drop ? 'Slept badly, long day ahead.' : '' },
+        ],
+        figures: {},
+        feedback: null,
+        created_at: new Date(at).toISOString(),
+      });
+    }
+    SAMPLE_DAILY[key] = rows.reverse(); // newest first
+  }
+  return SAMPLE_DAILY[key];
+}
+
 /* ---------- one way in for everything that reads check-ins ---------- */
 const ckList = c => (c && c.kind === 'sample' ? sampleCheckins(c) : (c && (CG.ck || {})[c.link]) || []);
 const ckInbox = () =>

@@ -591,7 +591,7 @@ try {
       if (!(await a.locator('[data-act="fmTab"][data-t="who"]').count()))
         await a.click('#fmL-checkin [data-act="cfEdit"]');
       await a.click('[data-act="fmTab"][data-t="who"]');
-      assert.match(await text(a, "#fmWho"), /Bee[\s\S]*This form, every week from Monday[\s\S]*Has it/);
+      assert.match(await text(a, "#fmWho"), /Bee[\s\S]*This form, every week (from|on) Monday[\s\S]*Has it/);
       await b.goto(APP + "#today");
       await b.reload();
       await b.waitForSelector('[data-act="cgCheckin"]', { timeout: 20000 });

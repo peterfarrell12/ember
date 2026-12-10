@@ -540,13 +540,19 @@ function remInput() {
       };
     }),
     checkin: ckNextDue(),
-    habits: [...hbReminders(), ...cyReminders()], // and a reminder she set for the day before a period
+    habits: [...hbReminders(), ...cyReminders(), ...(typeof mckReminders === 'function' ? mckReminders() : [])], // and a reminder she set for the day before a period
   };
 }
 /* the next day a coach's check-in falls due in the coming week, if it has not been sent for that week */
 function ckNextDue() {
   const f = P.ckForm;
   if (!coached() || !f || !f.qs || !f.qs.length) return null;
+  if (f.mo) {
+    // a monthly one: its date in the coming week, or one gone by that is still not sent
+    const due = ckMonthDue(f) ? today() : nextDue(schedOf(f), today());
+    if (!due || due > addDays(today(), 6)) return null;
+    return { date: due, coach: CG.coach.coach_name || '', ...(f.late ? { late: addDays(due, f.late) } : {}) };
+  }
   for (let i = 0; i < 7; i++) {
     const k = addDays(today(), i),
       wk = weekStart(k),

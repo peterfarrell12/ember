@@ -18,6 +18,7 @@ export const PR_SECS = [
   ['hab', 'Habits', 'Every habit, its runs and its weeks'],
   ['ins', 'Insights', 'What you really burn, patterns, week against week'],
   ['cyc', 'Cycle', 'Your periods, estimates and patterns'],
+  ['mck', 'Check-ins', 'Your own check-ins, how often done, what moved'],
 ];
 
 /**
