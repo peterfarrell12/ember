@@ -58,17 +58,17 @@ export function bestWay(keptList) {
 }
 
 /**
- * Routes a journey can follow, in Ireland and in Britain. Each is a list of stops, each a real place with where it
+ * Routes a journey can follow, in Ireland, in Britain and one further afield (the Camino). Each is a list of stops, each a real place with where it
  * is (latitude, longitude), in the order they are travelled. The first stop is the start and the last the finish.
  * A stop sits at its share of the route as the crow flies from stop to stop (`at`, worked out below), so the gaps
  * between stops have the route's own shape; the distance in kilometres is still the journey's own finish, so a
  * route is a picture of progress, not a measured map. The positions only draw Ember's own map of the route
  * (08vl-groups.js) and are never sent anywhere. A route without positions (the climb) has its stops evenly spaced.
  */
-/** @typedef {{ name: string, area: 'ie' | 'uk', marks: string[], ll: number[][] | null, at: number[], shape: string }} Route */
+/** @typedef {{ name: string, area: 'ie' | 'uk' | 'eu', marks: string[], ll: number[][] | null, at: number[], shape: string }} Route */
 /**
  * @param {string} name
- * @param {'ie' | 'uk'} area
+ * @param {'ie' | 'uk' | 'eu'} area
  * @param {(string | number)[][]} stops [name, lat, lon], or [name] alone for a route drawn by its shape
  * @param {string} [shape]
  * @returns {Route}
@@ -253,11 +253,26 @@ export const ROUTES = {
     ['Kinlochleven', 56.71, -4.96],
     ['Fort William', 56.82, -5.11],
   ]),
+  camino: route('The Camino Francés', 'eu', [
+    ['Saint-Jean-Pied-de-Port', 43.16, -1.24],
+    ['Roncesvalles', 43.01, -1.32],
+    ['Pamplona', 42.81, -1.65],
+    ['Estella', 42.67, -2.03],
+    ['Logroño', 42.47, -2.45],
+    ['Burgos', 42.34, -3.7],
+    ['León', 42.6, -5.57],
+    ['Astorga', 42.46, -6.06],
+    ['Ponferrada', 42.55, -6.6],
+    ['O Cebreiro', 42.71, -7.04],
+    ['Sarria', 42.78, -7.42],
+    ['Santiago de Compostela', 42.88, -8.54],
+  ]),
 };
-/** The two lists the route picker shows, Ireland first. */
+/** The lists the route picker shows, Ireland first. */
 export const ROUTE_AREAS = /** @type {const} */ ([
   ['ie', 'Ireland'],
   ['uk', 'Britain'],
+  ['eu', 'Further afield'],
 ]);
 /** A route by its key, the Wild Atlantic Way for one that is not known. */
 export const routeOf = key => (Object.prototype.hasOwnProperty.call(ROUTES, key) ? ROUTES[key] : ROUTES.waw);

@@ -63,15 +63,15 @@ await step('Hub has a tile for each challenge open to join, and Overview a strip
   await shot(ph, 'ec-overview-390');
   await hub(ph);
   assert.equal(await ph.locator('#hubTiles [data-ec="join"]').count(), 2);
-  assert.match(await ph.innerText(`#hubTiles [data-id="${JAN}"]`), /An Ember challenge · starts/);
+  assert.match(await ph.innerText(`#hubTiles [data-id="${JAN}"]`), /EMBER CHALLENGE[\s\S]*Starts in 9 days · 14 days/i);
   await shot(ph, 'ec-hub-390');
 });
 await step('before joining it says what it is, shows the route and what counts, and ranks nobody', async () => {
   await tap(ph, `#hubTiles [data-id="${NOW}"]`);
   await ph.waitForSelector('#ecJoinB');
   const t = await ph.innerText('#ecBody');
-  assert.match(t, /Ember challenge[\s\S]*Under way/);
-  assert.match(t, /1,800 km\s*to the finish[\s\S]*12\s*stamps[\s\S]*28\s*days[\s\S]*46\s*joined/);
+  assert.match(t, /Ember challenge[\s\S]*Day 6 of 28/i);
+  assert.match(t, /1,800\s*km[\s\S]*12\s*stamps[\s\S]*28\s*days[\s\S]*46\s*joined/);
   assert.match(t, /Old Head of Kinsale to Malin Head/);
   assert.match(
     t,
@@ -87,6 +87,7 @@ await step('joining ticks nothing: no name, unseen, and the person is told what 
   assert.equal(await ph.inputValue('#ecN'), '');
   assert.equal(await ph.getAttribute('#ecSeen', 'aria-pressed'), 'false');
   assert.equal(await ph.locator('#ecCo').count(), 0, 'no coach, so no coach switch');
+  assert.equal(await ph.getAttribute('#ecTell', 'aria-pressed'), 'false', 'no notification unless asked for');
   assert.match(
     await ph.innerText('#ecJoinS'),
     /Ember is sent which of these you did each day[\s\S]*Never what you ate, your weight or any other figure/,
@@ -117,14 +118,33 @@ await step(
     assert.ok(Object.values(me.days).every(d => d.kept >= 1 && d.kept <= 31));
     const t = await ph.innerText('#ecBody');
     assert.match(t, new RegExp(me.km.toLocaleString('en-IE') + '\\s*km of 1,800'));
-    assert.match(t, /Next: (Mizen Head|Kenmare|Slea Head)/);
+    assert.match(t, /Next stop\s*(Mizen Head|Kenmare|Slea Head)/);
     assert.equal(await ph.locator('#ecBody .jst-card .jst').count(), 12);
     assert.ok((await ph.locator('#ecBody .jst.jst-got').count()) >= 1);
     const crowd = await ph.innerText('#ecCrowd');
-    assert.match(crowd, /47 on the road[\s\S]*km\s*travelled together[\s\S]*at the finish/);
-    assert.match(crowd, /You are here/);
-    assert.match(crowd, /Finished at Malin Head/);
+    assert.match(crowd, /47 travellers[\s\S]*km\s*travelled together[\s\S]*at the finish/);
+    assert.match(crowd, /You are here/i);
+    assert.match(crowd, /Malin Head\s*6 finished/);
+    assert.match(crowd, /Mizen Head\s*\d+ have been here/, 'milestones: how many have been through each stop');
     assert.equal(/\b1st\b|\b2nd\b|leaderboard|rank/i.test(crowd), false);
+    // the person's own bests, against nobody else; and a stamp opens to say when, and how many have been there
+    assert.match(
+      await ph.innerText('#ecBest'),
+      /Against nobody but you[\s\S]*in a row, your longest[\s\S]*your furthest day/,
+    );
+    assert.match(await ph.innerText('#ecToday'), /Today[\s\S]*Food logged[\s\S]*All four in a day/);
+    await tap(ph, '#ecStamps .jst-got .ecs-b');
+    await ph.waitForSelector('#ecStampS');
+    assert.match(await ph.innerText('#ecStampS'), /Old Head of Kinsale[\s\S]*Where it sets off/);
+    assert.equal(await ph.locator('#ecStampShare').count(), 1);
+    await act(ph, 'close');
+    await settle(ph, 300);
+    // told about it only by choice: the switch is off until pressed
+    assert.equal(await ph.getAttribute('#ecNotify', 'aria-pressed'), 'false');
+    await tap(ph, '#ecNotify');
+    await settle(ph, 500);
+    assert.equal(await ph.getAttribute('#ecNotify', 'aria-pressed'), 'true');
+    assert.equal(await ph.evaluate(id => window.__echStand.state.list.find(c => c.id === id).me.notify, NOW), true);
     assert.equal(await wide(ph), 0);
     await shot(ph, 'ec-journey-390');
     await ph.evaluate(() => document.querySelector('#ecCrowd').scrollIntoView());
@@ -169,8 +189,20 @@ await step('the finish: a card to keep, with what it took, and the picture to sh
   await tap(ph, `#hubTiles [data-id="${NOW}"]`);
   await ph.waitForSelector('#ecFin');
   assert.match(await ph.innerText('#ecFin'), /You reached Malin Head[\s\S]*days on the road[\s\S]*Share my finish/);
+  // the last stamp is shown once, by itself, with its picture to share
+  await ph.waitForSelector('#ecStampS');
+  assert.match(await ph.innerText('.sheet:has(#ecStampS)'), /You made it[\s\S]*Malin Head[\s\S]*Share this stamp/);
+  await tap(ph, '#ecStampShare');
+  await settle(ph, 900);
+  await act(ph, 'close');
+  await settle(ph, 300);
+  assert.equal(await ph.locator('#ecStampS').count(), 0);
   assert.equal(await ph.locator('#ecBody .jst.jst-got').count(), 12);
-  assert.match(await ph.innerText('#ecCrowd'), /Finished at Malin Head\s*You are here/);
+  assert.match(await ph.innerText('#ecCrowd'), /Malin Head\s*7 finished\s*You are here/i);
+  // the finishers wall: chosen names in the order they joined, the person's own marked, and no order of finishing
+  const wall = await ph.innerText('#ecWall');
+  assert.match(wall, /Early Bird[\s\S]*Deirdre[\s\S]*in the order they joined[\s\S]*Nobody is ranked/);
+  assert.equal(/\b1st\b|\b2nd\b|fastest|first to/i.test(wall), false);
   await shot(ph, 'ec-finish-390');
   await tap(ph, '#ecFin [data-act="ecShare"]');
   await settle(ph, 900);
@@ -186,7 +218,7 @@ await step('leaving takes the days and the name, and the challenge can be joined
 await step('one that has not started says when it does, and asks nothing until then', async () => {
   await joinPlain(ph, JAN);
   const t = await ph.innerText('#ecBody');
-  assert.match(t, /You are in\. It starts on [\s\S]*at Killarney; there is nothing to do until then/);
+  assert.match(t, /Starts in 9 days[\s\S]*You are in\. It sets off from Killarney on /);
   assert.match(await ph.innerText('#ecCrowd'), /You are the first on the road/);
   assert.equal(await ph.locator('#ecBody .jst-card').count(), 0);
   await act(ph, 'close');

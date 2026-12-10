@@ -25,13 +25,14 @@
       'Paddy 2 Pints',
       'Caoimhe',
     ];
+  const FIN = ['Early Bird', 'Deirdre', 'Tom from Sligo', 'Aoife M'];
   let seq = 1;
   // invented travellers: a spread along the first third of the route, some who chose to be seen
   const others = () =>
     Array.from({ length: 46 }, (_, i) => ({
       id: 'o' + i,
-      name: i < NAMES.length ? NAMES[i] : '',
-      seen: i < NAMES.length,
+      name: i < NAMES.length ? NAMES[i] : i >= 42 ? FIN[i - 42] : '',
+      seen: i < NAMES.length || i >= 42,
       km: i < 6 ? 60 + i * 25 : i < 40 ? 20 + ((i * 37) % 620) : 1800,
       way: [1, 3, 9, 15 | 16, 2, 8][i % 6],
       last: day(-(i % 9)),
@@ -86,7 +87,17 @@
       state: c.state,
     }),
     meOut = m =>
-      m ? { name: m.name, seen: m.seen, coach: m.coach, km: m.km, fin: m.fin || null, hidden: !!m.hidden } : null,
+      m
+        ? {
+            name: m.name,
+            seen: m.seen,
+            coach: m.coach,
+            km: m.km,
+            fin: m.fin || null,
+            hidden: !!m.hidden,
+            notify: !!m.notify,
+          }
+        : null,
     end = c => new Date(new Date(c.start + 'T12:00:00Z').getTime() + (c.days - 1) * 864e5).toISOString().slice(0, 10),
     nameOk = n => {
       const t = String(n || '')
@@ -158,8 +169,21 @@
         .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
         .slice(0, 24)
         .map(m => ({ name: m.name, km: m.km, way: m.way }));
+      // the finishers who chose to be seen, in the order they joined (here: the order they were made up in)
+      out.wall = [
+        ...c.others
+          .filter(m => m.fin && m.seen && m.name && !m.hidden && !m.mine)
+          .map(m => ({ name: m.name, me: false })),
+        ...(c.me.fin && c.me.seen && c.me.name ? [{ name: c.me.name, me: true }] : []),
+      ];
       return out;
     },
+    notify: async (id, on) => {
+      const c = find(id);
+      if (!c.me) fail('not_found');
+      c.me.notify = !!on;
+    },
+    adminWaiting: async () => (S.admin ? S.list.reduce((n, c) => n + c.others.filter(m => m.reports).length, 0) : 0),
     report: async (id, name) => {
       for (const m of find(id).others.filter(
         m => m.seen && m.name.toLowerCase() === String(name).trim().toLowerCase(),

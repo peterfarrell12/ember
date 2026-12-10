@@ -24,7 +24,7 @@ async function pushRpc(name, args) {
 /* true when this device takes Ember's push notifications: the old in-tab notice for messages then stands down */
 const pushHereOn = () => !!(pushAcct() && pushHere());
 const pushHowHere = () => pushHow(nativePlatform());
-const pushKinds = () => (isCoach() ? PUSH_COACH : coached() ? PUSH_CLIENT : []);
+const pushKinds = () => (isCoach() ? PUSH_COACH : [...(coached() ? PUSH_CLIENT : []), ...PUSH_OWN]);
 const pushPrefs = () => Object.assign({}, PREFS_DEFAULT, PU.prefs || {});
 const pushTz = () => {
   try {
@@ -133,6 +133,25 @@ async function pushDropHere() {
   else await webUnsubscribe();
 }
 
+/* turn this device on: asks the device, says why when it will not, and answers whether it is on now */
+async function pushOnHere() {
+  const a = await pushAsk();
+  if (a.error || !a.r || 'error' in a.r) {
+    const why = a.error || (a.r && 'error' in a.r ? a.r.error : '');
+    toast(
+      why === 'denied'
+        ? isNative()
+          ? 'Notifications are turned off for Ember in your phone’s settings. Turn them on there, then try again.'
+          : 'Notifications are blocked for Ember in this browser. Allow them in the browser’s site settings, then try again.'
+        : why === 'nokey'
+          ? 'Notifications are still being set up. Try again in a minute.'
+          : 'Not switched on: the device did not allow it.',
+    );
+    return false;
+  }
+  await pushSave(a.kind, a.r);
+  return true;
+}
 A.pushHere = async () => {
   if (PU.busy || !pushAcct()) return;
   PU.busy = true;
@@ -140,24 +159,7 @@ A.pushHere = async () => {
     if (pushHere()) {
       await pushDropHere();
       toast('Notifications are off on this device.');
-    } else {
-      const a = await pushAsk();
-      if (a.error || !a.r || 'error' in a.r) {
-        const why = a.error || (a.r && 'error' in a.r ? a.r.error : '');
-        toast(
-          why === 'denied'
-            ? isNative()
-              ? 'Notifications are turned off for Ember in your phone’s settings. Turn them on there, then try again.'
-              : 'Notifications are blocked for Ember in this browser. Allow them in the browser’s site settings, then try again.'
-            : why === 'nokey'
-              ? 'Notifications are still being set up. Try again in a minute.'
-              : 'Not switched on: the device did not allow it.',
-        );
-      } else {
-        await pushSave(a.kind, a.r);
-        toast('On for this device. You can choose below what you are told about.', 'good');
-      }
-    }
+    } else if (await pushOnHere()) toast('On for this device. You can choose below what you are told about.', 'good');
   } catch (e) {
     toast('Could not change that. Check your connection.');
   }
@@ -294,11 +296,13 @@ function coSetPush() {
 }
 /* a client's group, under Reminders */
 function meSetPush() {
-  if (!pushAcct() || !coached()) return '';
+  const own = typeof ecMine === 'function' && ecMine().length > 0; // in an Ember challenge, with a coach or without
+  if (!pushAcct() || !(coached() || own)) return '';
   if (PU.prefs === null) pushLoad();
   return (
     stGroup('Notifications', [pushHereRow()]) +
-    stGroup('From your coach', PUSH_CLIENT.map(pushKindRow)) +
+    (coached() ? stGroup('From your coach', PUSH_CLIENT.map(pushKindRow)) : '') +
+    (own ? stGroup('From Ember', PUSH_OWN.map(pushKindRow), 'Each challenge has its own switch, on its page.') : '') +
     stGroup('When', pushQuietRows(), PUSH_NOTE)
   );
 }
@@ -331,7 +335,7 @@ function pushGo(url) {
   const { go, id } = pushRoute(url),
     byLink = l => clientList().find(c => ckLink(c) === l);
   // something for the coach opens the coach view; something from their own coach, their own
-  const coachSide = (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue');
+  const coachSide = (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech');
   if (amCoach() && coachSide !== isCoach()) A.modeToggle();
   if (go === 'msg') {
     if (id && isCoach()) {
@@ -345,6 +349,7 @@ function pushGo(url) {
     if (k) return void rvTo(k);
   }
   if (go === 'ckdue') return void A.coachSpace();
+  if (go === 'ech') return void ecGo(id);
   if (go === 'former') return void A.fmOpen();
   if (go === 'c') {
     const c = byLink(id);

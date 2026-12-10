@@ -44,6 +44,15 @@ export const PUSH_CLIENT = [
   { k: 'callsoon', t: 'A call with your coach starts within the hour' },
 ];
 
+/**
+ * What Ember itself tells a person about, coach or no coach: an Ember challenge they joined and switched it on
+ * for (the evening before it starts, and a stop reached). Never a figure.
+ * @type {PushKind[]}
+ */
+export const PUSH_OWN = [
+  { k: 'challenge', t: 'An Ember challenge you are in', sub: 'The evening before it starts, and a stop reached' },
+];
+
 /** The words for each level. 'bell' is "in Ember only". */
 export const PUSH_LEVELS = { push: 'Push', bell: 'Bell only', off: 'Off' };
 
@@ -101,7 +110,7 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former'];
+  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech'];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 

@@ -566,7 +566,7 @@ export const TOURS = {
   me: [
     {
       id: 'me-today',
-      v: 4,
+      v: 5,
       t: 'Overview',
       s: 'What today needs, how you are trending, and the quickest ways to add something.',
       mins: 1,
@@ -580,13 +580,7 @@ export const TOURS = {
           at: 'today.hero',
           go: 'me.today',
           t: 'Your targets for today',
-          s: 'Calories, protein, steps and your session, whichever are set. With a coach, these are the ones they set for you. Press one to open it.',
-        },
-        {
-          at: 'today.meals',
-          go: 'me.today',
-          t: 'Food so far',
-          s: 'Calories, protein, carbohydrate, fat and fibre against your targets. Your diary is one press away, in Nutrition.',
+          s: 'Calories, protein, steps and your session, whichever are set. With a coach, these are the ones they set for you. The tile under them is food so far against those targets, and your diary is one press away, in Nutrition.',
         },
         {
           at: 'today.todo',
@@ -617,6 +611,12 @@ export const TOURS = {
           go: 'me.today',
           t: 'Hub and More',
           s: 'Check-ins, messages, group chats and journeys are in Hub. The calendar, the exercise library, your devices and settings are in More.',
+        },
+        {
+          at: 'hub.challenge',
+          go: 'me.hub',
+          t: 'An Ember challenge',
+          s: 'A journey along a real route that Ember runs and anyone can join. Logging food, a habit, a target and movement each take you further, every stop earns a stamp, and nobody is ranked. Nothing is joined by looking.',
         },
       ],
     },

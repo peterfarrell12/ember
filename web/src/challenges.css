@@ -23,9 +23,6 @@
   color: var(--muted);
   font-size: 12px;
 }
-.ec-page > .btn {
-  align-self: stretch;
-}
 
 /* the finish */
 .ec-fin {
@@ -50,54 +47,722 @@
   color: var(--muted);
 }
 
-/* travellers by stretch: a count and a bar, the furthest stretch first */
-.ec-legs {
+/* ---------- the page: one column on a phone, two in a wide dialog on a computer ---------- */
+.ec-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.ec-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+.ec-foot {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+}
+.ec-foot[hidden] {
+  display: none;
+}
+.ec-foot .btn {
+  flex: 1 1 200px;
+}
+.ec-foot-n {
+  flex: 1 1 100%;
+  text-align: center;
+}
+@media (min-width: 1000px) {
+  body.mew .scrim.ec-dlg .sheet.full,
+  body.cow .scrim.ec-dlg .sheet.full {
+    width: 100%;
+    max-width: 1080px;
+    height: 90%;
+    max-height: 90%;
+  }
+  body.mew .ec-dlg .ec-page,
+  body.cow .ec-dlg .ec-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: var(--s5);
+    align-items: start;
+    padding: var(--s5);
+  }
+  body.mew .ec-dlg .ec-foot,
+  body.cow .ec-dlg .ec-foot {
+    justify-content: center;
+    padding: var(--s3) var(--s5) var(--s4);
+  }
+  body.mew .ec-dlg .ec-foot .btn,
+  body.cow .ec-dlg .ec-foot .btn {
+    flex: 0 1 340px;
+  }
+  .ec-dlg .ec-foot-n {
+    flex: 0 0 auto;
+  }
+}
+
+/* ---------- the head of the page, in the app's dark green ---------- */
+.ec-hero {
+  background: var(--hero);
+  color: var(--hero-ink);
+  border-radius: var(--r);
+  padding: var(--s4);
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  box-shadow: var(--shadow);
 }
-.ec-leg {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto;
+.ec-hero-t {
+  display: flex;
   align-items: center;
-  gap: var(--s3);
-  font-size: 13px;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
 }
-.ec-leg-l {
+.ec-kick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hero-fill);
+}
+.ec-kick svg {
+  width: 14px;
+  height: 14px;
+}
+.ec-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hero-line);
+  color: var(--hero-ink);
+  white-space: nowrap;
+}
+.ec-hero .ec-name {
+  font-family: var(--display);
+  font-size: 26px;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  margin: 2px 0 0;
+  color: var(--hero-ink);
+  text-wrap: balance;
+}
+.ec-span,
+.ec-about {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hero-mute);
+}
+.ec-about {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--hero-ink);
+}
+.ec-map {
+  margin: var(--s2) 0;
+  padding: var(--s3) var(--s2);
+  border-top: 1px solid var(--hero-line);
+  border-bottom: 1px solid var(--hero-line);
+  display: flex;
+  justify-content: center;
+}
+.ec-map .jmap {
+  max-height: 300px;
+  width: auto;
+  max-width: 100%;
+}
+.ec-map .jmap:not(.tall) {
+  width: 100%;
+}
+.ec-hero .jm-road {
+  stroke: color-mix(in srgb, var(--hero-ink) 26%, transparent);
+}
+.ec-hero .jm-done {
+  stroke: var(--hero-fill);
+  stroke-width: 5;
+}
+.ec-hero .jm-mark circle,
+.ec-hero .jm-mark.sm circle {
+  fill: var(--hero);
+  stroke: var(--hero-mute);
+}
+.ec-hero .jm-mark.got circle {
+  fill: var(--hero-fill);
+  stroke: var(--hero-fill);
+}
+.ec-hero .jm-mark text {
+  fill: var(--hero-ink);
+}
+.ec-hero .jm-mark path {
+  stroke: var(--hero-line);
+}
+.ec-hero .jm-p > circle {
+  fill: var(--hero);
+  stroke: var(--hero-mute);
+}
+.ec-hero .jm-p g {
+  stroke: var(--hero-ink);
+}
+.ec-hero .jm-p .dot {
+  fill: var(--hero-mute);
+}
+.ec-hero .jm-p.me > circle {
+  fill: var(--hero-fill);
+  stroke: var(--hero);
+  stroke-width: 3;
+}
+.ec-hero .jm-p.me g {
+  stroke: var(--hero);
+}
+.ec-hero .jm-p.me .dot {
+  fill: var(--hero);
+}
+.ec-dist {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.ec-km {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 52px;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.ec-of {
+  color: var(--hero-mute);
+  font-size: 14px;
+}
+.ec-pct {
+  margin-left: auto;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--hero-fill);
+  font-variant-numeric: tabular-nums;
+}
+/* the route as a track: a piece a stretch */
+.ec-track {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+}
+.ec-track span {
+  min-width: 3px;
+  border-radius: 4px;
+  background: var(--hero-line);
+  overflow: hidden;
+}
+.ec-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--hero-fill);
+}
+.ec-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: 11.5px;
+  color: var(--hero-mute);
+}
+.ec-ends span:last-child {
+  text-align: right;
+}
+.ec-next {
+  margin: var(--s1) 0 0;
+  font-size: 14px;
+}
+.ec-next.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.ec-next b {
+  font-size: 16px;
+}
+.ec-next span {
+  color: var(--hero-mute);
+  margin-left: auto;
+}
+.ec-hfacts {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+.ec-hfacts span {
+  flex: 1 1 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--hero-line);
+  border-radius: var(--r-sm);
+}
+.ec-hfacts b {
+  font-family: var(--display);
+  font-size: 21px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.ec-hfacts small {
+  font-size: 11.5px;
+  color: var(--hero-mute);
+}
+.ec-share {
+  align-self: flex-start;
+}
+
+/* ---------- the four things that count ---------- */
+.ec-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.ec-way {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.ec-way-i {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  margin-bottom: var(--s1);
+  flex: none;
+}
+.ec-way-i svg {
+  width: 20px;
+  height: 20px;
+}
+.ec-way b {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.ec-way small,
+.ec-all small {
+  font-size: 12px;
   color: var(--muted);
 }
-.ec-leg.me .ec-leg-l {
+.ec-way-s {
+  position: absolute;
+  top: var(--s3);
+  right: var(--s3);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.ec-way-s svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.ec-way.on {
+  background: var(--good-soft);
+  border-color: transparent;
+}
+.ec-way.on .ec-way-i {
+  color: var(--good-ink);
+  border-color: transparent;
+}
+.ec-way.on small {
+  color: var(--good-ink);
+}
+.ec-way.on .ec-way-s {
+  background: var(--good);
+  border-color: var(--good);
+}
+.ec-all {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+}
+.ec-all .ec-way-i {
+  margin: 0;
+}
+.ec-all b {
+  display: block;
+  font-size: 13.5px;
+}
+.ec-all.on {
+  border-style: solid;
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.ec-all.on .ec-way-i {
+  color: var(--ember-ink);
+  border-color: transparent;
+}
+.ec-all.on small {
+  color: var(--ember-ink);
+}
+@container (min-width: 560px) {
+  .ec-ways {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.ec-col {
+  container-type: inline-size;
+}
+
+/* ---------- stamps: each one a button ---------- */
+.ecs .jst-g {
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: var(--s3) var(--s1);
+}
+.ecs-b {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
   color: inherit;
+  font: inherit;
+  text-align: center;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.ecs-b:hover {
+  background: var(--surface-2);
+}
+.ecs .jst svg {
+  width: 58px;
+  height: 58px;
+}
+.ecs .jst.jst-got circle.out,
+.ecs-big.got circle.out {
+  fill: var(--ember-soft);
+}
+.ecs .jst.jst-got text,
+.ecs-big.got text {
+  fill: var(--ember-ink);
+}
+.ecs .jst.jst-next small {
+  color: var(--ember-ink);
   font-weight: 600;
 }
-.ec-leg-l em {
-  display: block;
-  font-style: normal;
-  font-weight: 400;
-  font-size: 11px;
+/* a stamp's own sheet */
+.ecs-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s2);
+  padding-top: var(--s5);
+  padding-bottom: var(--s5);
+}
+.ecs-sheet p {
+  margin: 0;
+  max-width: 36ch;
+}
+.ecs-sheet .ec-name {
+  font-family: var(--display);
+  font-size: 28px;
+  margin: var(--s2) 0 0;
+}
+.ecs-big svg {
+  width: 148px;
+  height: 148px;
+  transform: rotate(-4deg);
+}
+.ecs-big circle {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.ecs-big circle.in {
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.ecs-big text {
+  font-size: 18px;
+  font-weight: 700;
+  fill: var(--muted);
+}
+.ecs-big.got circle {
+  stroke: var(--ember);
+  stroke-width: 2.4;
+}
+.ecs-big.got circle.in {
+  stroke-width: 1;
+  stroke-dasharray: none;
+}
+.ecs-big.new svg {
+  animation: ecs-land 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes ecs-land {
+  from {
+    transform: rotate(-14deg) scale(1.7);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-4deg) scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ecs-big.new svg {
+    animation: none;
+  }
+}
+/* the stops before joining: a numbered list in two columns */
+.ec-stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s3);
+}
+.ec-stops li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: var(--s2);
+  align-items: center;
+}
+.ec-stops-n {
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--ember);
+  color: var(--ember-ink);
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.ec-stops b {
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ec-stops small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+@media (max-width: 340px) {
+  .ec-stops {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  font-size: 13.5px;
+}
+.ec-list li {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+}
+.ec-list svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--good);
+  stroke-width: 2.6;
+}
+.ec-run {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.ec-run svg {
   color: var(--ember);
+  flex: none;
+}
+
+/* ---------- on the road: the stops down a line, with who has been through and who is where ---------- */
+.ec-road {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+.ec-road::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 10px;
+  bottom: 12px;
+  width: 2px;
+  background: var(--line);
+}
+.ec-stop {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--s2);
+  padding: 5px 0 5px 30px;
+  min-height: 28px;
+}
+.ec-node {
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--muted);
+}
+.ec-stop.got .ec-node {
+  background: var(--ember);
+  border-color: var(--ember);
+}
+.ec-stop.end .ec-node {
+  left: -1px;
+  top: 5px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.ec-stop.end .ec-node svg {
+  width: 11px;
+  height: 11px;
+}
+.ec-stop.end.got .ec-node {
+  color: var(--on-ember);
+}
+.ec-stop b {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ec-stop.got b,
+.ec-stop.end b {
+  color: var(--ink);
+}
+.ec-stop small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ec-stop em,
+.ec-leg em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ember-ink);
+}
+.ec-stop em {
+  flex: 1 1 100%;
+}
+.ec-leg {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  margin: 2px 0 2px 30px;
+  font-size: 12px;
+  color: var(--muted);
 }
 .ec-leg-b {
+  flex: 0 0 34%;
   height: 6px;
   border-radius: 3px;
-  background: var(--line);
+  background: var(--surface-2);
   overflow: hidden;
 }
 .ec-leg-b i {
   display: block;
   height: 100%;
-  min-width: 3px;
   border-radius: 3px;
   background: var(--muted);
+  opacity: 0.55;
+}
+.ec-leg-n b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ec-leg.me {
+  margin: var(--s2) 0 var(--s2) 30px;
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--ember-soft);
+  color: var(--ink);
+}
+.ec-leg.me::before {
+  content: '';
+  position: absolute;
+  left: -27px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--ember);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 2px var(--ember);
+}
+.ec-leg.me .ec-leg-b {
+  background: var(--surface);
 }
 .ec-leg.me .ec-leg-b i {
   background: var(--ember);
+  opacity: 1;
 }
-.ec-leg > b {
-  min-width: 28px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.ec-leg.me em {
+  margin-left: auto;
+}
+.ec-near {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: var(--s1) 0 0;
+}
+.ec-near .tiny {
+  margin: 0;
+}
+.ec-leg.me .jm-n {
+  background: var(--surface);
 }
 button.ec-nm {
   border: 0;
@@ -105,6 +770,108 @@ button.ec-nm {
   color: inherit;
   cursor: pointer;
   min-height: 32px;
+}
+
+/* ---------- the finishers wall ---------- */
+.ec-wall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.ec-wall li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ec-wall li.me {
+  border-color: var(--ember);
+  background: var(--ember-soft);
+}
+.ec-wall em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--ember-ink);
+}
+
+/* ---------- how the person is in it ---------- */
+.ec-set {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s3);
+  font-size: 13.5px;
+}
+.ec-set span {
+  color: var(--muted);
+}
+.ec-set b {
+  text-align: right;
+}
+
+/* ---------- Hub: a tile of its own, the width of the page ---------- */
+.hub-t.ec-tile {
+  grid-column: 1 / -1;
+  min-height: 0;
+  background: var(--hero);
+  border-color: var(--hero);
+  color: var(--hero-ink);
+  gap: 3px;
+  padding: var(--s4);
+  padding-right: 84px;
+}
+.hub-t.ec-tile > b {
+  font-size: 19px;
+  white-space: normal;
+  line-height: 1.15;
+  color: var(--hero-ink);
+}
+.hub-t.ec-tile small {
+  color: var(--hero-mute);
+  font-size: 13px;
+}
+.hub-t.ec-tile small b {
+  color: var(--hero-ink);
+}
+.ec-tile-m {
+  position: absolute;
+  top: var(--s4);
+  right: var(--s4);
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--hero-line);
+  display: grid;
+  place-items: center;
+}
+.ec-tile-m .jm-thumb path {
+  stroke: var(--hero-fill);
+}
+.ec-tile .ec-track {
+  margin-top: var(--s2);
+  width: calc(100% + 68px);
+  height: 6px;
+}
+.ec-tile-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--s2);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hero-fill);
+}
+.ec-tile-go svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* the strip on Overview */
@@ -151,4 +918,10 @@ button.ec-nm {
 }
 .ec-adm .ec-facts b {
   font-size: 17px;
+}
+
+/* the person's own bests: two by two, so each figure keeps its words under it */
+#ecBest .ec-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }

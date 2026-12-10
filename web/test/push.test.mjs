@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import {
   PUSH_COACH,
   PUSH_CLIENT,
+  PUSH_OWN,
   levelsFor,
   pushLevel,
   bellKind,
@@ -18,15 +19,21 @@ import {
   ANDROID_PUSH,
 } from '../src/app/push.js';
 
-const migration = fs.readFileSync(
-  new URL('../../supabase/migrations/20261222100000_push.sql', import.meta.url),
-  'utf8',
-);
+// the kinds are whatever the newest migration that defines push_kinds() says
+const dir = new URL('../../supabase/migrations/', import.meta.url);
+const migration = fs
+  .readdirSync(dir)
+  .sort()
+  .map(f => fs.readFileSync(new URL(f, dir), 'utf8'))
+  .filter(t => /create (or replace )?function public\.push_kinds\(\)/.test(t))
+  .pop();
 
 test('every kind the app offers is one the database keeps, and the other way round', () => {
-  const db = /array\[([^\]]+)\]/.exec(migration.slice(migration.indexOf('push_kinds()')))[1].match(/'([a-z]+)'/g);
+  const db = /array\[([^\]]+)\]/
+    .exec(migration.slice(migration.indexOf('function public.push_kinds()')))[1]
+    .match(/'([a-z]+)'/g);
   const kinds = new Set(db.map(x => x.replace(/'/g, '')));
-  const app = new Set([...PUSH_COACH, ...PUSH_CLIENT].map(k => k.k));
+  const app = new Set([...PUSH_COACH, ...PUSH_CLIENT, ...PUSH_OWN].map(k => k.k));
   assert.deepEqual([...app].sort(), [...kinds].sort());
 });
 
@@ -62,6 +69,7 @@ test('a tap goes where the database said, and nowhere it did not', () => {
   assert.deepEqual(pushRoute('msg'), { go: 'msg', id: '' });
   assert.deepEqual(pushRoute('ck:abc'), { go: 'ck', id: 'abc' });
   assert.deepEqual(pushRoute('ckdue'), { go: 'ckdue', id: '' });
+  assert.deepEqual(pushRoute('ech:abc-1'), { go: 'ech', id: 'abc-1' }, 'an Ember challenge opens its page');
   assert.deepEqual(pushRoute('javascript:alert(1)'), { go: '', id: '' });
   assert.deepEqual(pushRoute(''), { go: '', id: '' });
   // every url the database writes is one the app knows

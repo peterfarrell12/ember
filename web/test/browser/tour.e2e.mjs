@@ -57,6 +57,8 @@ const person = async (width, height = 900, colorScheme = 'light', fresh = false)
       localStorage.setItem('mockdb', JSON.stringify(db));
     });
   await ctx.addInitScript({ path: proto + 'mock.js' });
+  // Ember challenges live on the server: the stand-in gives Hub one to join, so the tour's step on it is walked
+  await ctx.addInitScript({ path: fileURLToPath(new URL('./challenges-stand.js', import.meta.url)) });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');

@@ -123,6 +123,8 @@ function bellItems() {
     });
   // with an account, a Sample client's events are there to look at, never something waiting for the coach:
   // listed, not counted (the device-only mode, where every client is a sample, keeps its count)
+  // an Ember admin: names reported in an Ember challenge wait for a look (08vm-challenges.js)
+  if (typeof ecBellRows === 'function') out.push(...ecBellRows());
   if (coachingOn()) for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
   // a kind the coach turned off under Settings, Notifications is left out of the bell as well as push
   const prefs = pushAcct() ? PU.prefs : null,
@@ -262,6 +264,7 @@ A.bellGo = ({ key }) => {
     if (k) return void rvTo(k);
   }
   if (i.go === 'former') return A.fmOpen();
+  if (i.go === 'ecadm') return A.ecAdmin();
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'pay') return A.payHome();
   if (i.c) A.coClient({ id: i.c.id });
