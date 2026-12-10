@@ -205,6 +205,7 @@ function ckqRows() {
         light: light(m.c),
         d: m.d,
         at: m.d,
+        out: m.st === 'out',
         sub:
           (m.st === 'out' ? (st.get(m.c.id) || {}).sub : 'Goes out ' + WD[wdOf(m.d)] + (m.tm ? ' at ' + m.tm : '')) ||
           '',
@@ -260,7 +261,7 @@ function ckqBoardHtml(all) {
       (a, x) => ({ n: a.n + x.n, done: a.done + x.done, late: a.late + x.late, ahead: a.ahead + x.ahead + x.out }),
       { n: 0, done: 0, late: 0, ahead: 0 },
     ),
-    line = `${tot.n} due this week · ${tot.done} replied${tot.late ? ' · ' + tot.late + ' late' : ''} · ${tot.ahead} to come`;
+    line = `${tot.n} due this week · ${tot.done} done${tot.late ? ' · ' + tot.late + ' late' : ''} · ${tot.ahead} to come`;
   if (!tot.n) return '';
   const pct = (x, n) => (n ? (x / n) * 100 : 0);
   return `<section class="ckq-wk${CKQ.wk ? ' open' : ''}" data-tour="ck.board" aria-label="This week">
@@ -316,7 +317,9 @@ function ckqRowHtml(r) {
             ? '<span class="pill bad">Late</span>'
             : CKQ.f === 'done'
               ? '<span class="pill good">Replied</span>'
-              : ckPill(c),
+              : CKQ.f === 'due'
+                ? `<span class="pill">${r.out ? 'Sent' : 'To come'}</span>`
+                : ckPill(c),
     figs = (r.figs || []).map(([l, v]) => `<span>${l ? esc(l) + ' ' : ''}<b>${esc(v)}</b></span>`).join(''),
     flags = (r.flags || []).map(f => `<span class="ckq-fl ${f.k}">${esc(f.t)}</span>`).join(''),
     remind =
@@ -406,7 +409,7 @@ function coInboxQueue() {
         ? `<label class="ckq-sel"><span class="sr">Form</span><select class="inp" data-on="ckqForm"><option value="">Every form</option>${kinds.map(kd => `<option value="${esc(kd)}" ${CKQ.form === kd ? 'selected' : ''}>${esc(kindName(kd))}</option>`).join('')}</select></label>`
         : '',
       CKQ.f !== 'due'
-        ? `<label class="ckq-sel"><span class="sr">Sort</span><select class="inp" data-on="ckqBy">${CKQ_BY.map(([k, l]) => `<option value="${k}" ${CKQ.by === k ? 'selected' : ''}>Sort: ${l}</option>`).join('')}</select></label>`
+        ? `<label class="ckq-sel"><span class="sr">Sort</span><select class="inp" data-on="ckqBy">${CKQ_BY.map(([k, l]) => `<option value="${k}" ${CKQ.by === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
         : '',
       `<label class="ckq-sel"><span class="sr">Your light</span><select class="inp" data-on="ckqLight"><option value="">Any light</option>${TL.map(([k, l]) => `<option value="${k}" ${CKQ.light === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`,
     ].join(''),
@@ -445,6 +448,8 @@ A.ckqTab = ({ k }) => {
   CKQ.f = k;
   CKQ.sel = '';
   render();
+  const t = $('.ckq-tabs [aria-pressed="true"]');
+  if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest', inline: 'center' });
 };
 /* a figure opens the list it counts */
 A.ckqGo = ({ k }) => A.ckqTab({ k });

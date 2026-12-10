@@ -73,7 +73,7 @@ function viewMyCk() {
     .map(c => {
       const w = mckWhen(c),
         run = mckRun(c, MCK.ans, today());
-      return `<div class="mck-r"><button class="mck-o" data-act="mckOpen" data-id="${c.id}"><span class="grow" style="min-width:0"><b class="ell">${esc(c.title)}</b><small class="muted">${esc(schedWords(c.s))} · ${fmPlural(c.qs.length, 'question')}</small>${run > 1 ? `<small class="mck-run">${run} ${c.s.k === 'day' ? 'days' : c.s.k === 'month' ? 'months' : 'times'} in a row</small>` : ''}</span><span class="pill ${w.k === 'due' ? 'gold' : w.k === 'done' ? 'good' : ''}">${esc(w.t)}</span></button>${w.k === 'due' ? `<button class="btn sm ember" data-act="mckAnswer" data-id="${c.id}">Answer</button>` : ''}</div>`;
+      return `<div class="mck-r"><button class="mck-o" data-act="mckOpen" data-id="${c.id}"><span class="grow" style="min-width:0"><b>${esc(c.title)}</b><small class="muted">${esc(schedWords(c.s))} · ${fmPlural(c.qs.length, 'question')}</small>${run > 1 ? `<small class="mck-run">${run} ${c.s.k === 'day' ? 'days' : c.s.k === 'month' ? 'months' : 'times'} in a row</small>` : ''}</span><span class="pill ${w.k === 'due' ? 'gold' : w.k === 'done' ? 'good' : ''}">${esc(w.t)}</span></button>${w.k === 'due' ? `<button class="btn sm ember" data-act="mckAnswer" data-id="${c.id}">Answer</button>` : ''}</div>`;
     })
     .join('');
   const starter = s =>
@@ -81,7 +81,11 @@ function viewMyCk() {
   return `${nvBackHead('Your check-ins', 'you', 'mckHead')}
   <p class="small muted mck-span" style="margin:0 2px 12px">Questions you ask yourself, when you choose. Answers build up here, so you can see how things move.</p>
   ${MCK.list.length ? `<section class="card mck-list" id="mckList">${rows}</section>` : ''}
-  <div class="mgrp" id="mckStart"><h3>${MCK.list.length ? 'Start another' : 'Start one'}</h3><div class="card mlist">${MCK_STARTERS.map(starter).join('')}
+  <div class="mgrp" id="mckStart"><h3>${MCK.list.length ? 'Start another' : 'Start one'}</h3><div class="card mlist">${MCK_STARTERS.filter(
+    x => !MCK.list.some(c => c.title === x.title),
+  )
+    .map(starter)
+    .join('')}
     <button class="navrow" data-act="mckNew" data-k=""><span class="ni">${ic('plus')}</span><span class="grow"><b>From a blank page</b><small>Your own questions and schedule</small></span>${ic('chev-r')}</button>
     ${AI.sample ? `<button class="navrow" data-act="mckAsk"><span class="ni">${ic('spark')}</span><span class="grow"><b>Describe it</b><small>Ember AI drafts the questions for you to change</small></span>${ic('chev-r')}</button>` : ''}</div></div>
   <p class="tiny muted mck-span" style="margin:12px 2px">${MCK_PRIVATE}</p>`;
@@ -333,7 +337,8 @@ A.mckDel = (_, el) => {
   if (!c) return closeSheet();
   if (el && el.dataset.sure !== '1') {
     el.dataset.sure = '1';
-    el.textContent = 'Tap again to remove it and its answers';
+    el.textContent = 'Tap again to remove';
+    toast('Its answers go with it.');
     return;
   }
   MCK.list = MCK.list.filter(x => x.id !== c.id);

@@ -39,9 +39,15 @@
   color: var(--ember);
   font-weight: 700;
 }
+#mckProg {
+  padding: 14px 16px;
+}
 #mckProg .entry {
   width: 100%;
   text-align: left;
+}
+.mck-o b {
+  overflow-wrap: anywhere;
 }
 
 /* ---------- a check-in's page ---------- */
@@ -141,13 +147,20 @@
 }
 
 /* ---------- the builder ---------- */
+#mckEdB > * + * {
+  margin-top: 16px;
+}
+#mckEdB .small.b {
+  font-size: 13px;
+}
 .mck-q {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 118px auto;
+  grid-template-columns: minmax(0, 1fr) 150px auto;
   gap: 6px;
   align-items: center;
 }
-@media (max-width: 380px) {
+/* in a phone's sheet the question has the row; the kind of answer goes under it */
+@media (max-width: 640px) {
   .mck-q {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 6px;
@@ -163,9 +176,6 @@
     grid-column: 2;
   }
 }
-.mck-qs {
-  margin-top: 6px;
-}
 .mck-days {
   margin-top: -4px;
 }
@@ -178,6 +188,5 @@
   body.mew .mw > #mckList,
   body.mew .mw > #mckStart {
     column-span: all;
-    max-width: 640px;
   }
 }

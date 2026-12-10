@@ -795,6 +795,18 @@
   flex: none;
   margin-right: var(--s2);
 }
+/* on a phone Remind goes under the row, so the name and the date keep the width */
+@media (max-width: 560px) {
+  .ckq-row {
+    flex-wrap: wrap;
+  }
+  .ckq-row .entry {
+    flex-basis: 100%;
+  }
+  .ckq-row > .btn {
+    margin: calc(-1 * var(--s2)) 0 var(--s3) calc(36px + var(--s3) + var(--s2));
+  }
+}
 .ckq-av {
   position: relative;
   width: 36px;
