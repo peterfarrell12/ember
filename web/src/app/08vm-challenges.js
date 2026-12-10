@@ -21,7 +21,7 @@
      everyone else whatever the app shows.
    - No price, no payment link, no push.
    The browser test stands in for the server with window.__echStand, honoured only in the device-only mode. */
-const EC = { list: null, at: 0, busy: false, view: {}, admin: undefined, adm: null, ed: null, pubT: 0 };
+const EC = { list: null, at: 0, busy: false, view: {}, admin: undefined, adm: null, ed: null, pubT: 0, wait: 0 };
 const ecStand = () => !Store.durable && guided() && !!window.__echStand;
 const ecOn = () => (ecStand() || (Store.durable && authConfigured())) && guided() && !DEMO && !LENS;
 const ecApi = async () => (ecStand() ? window.__echStand : challengesApi(await supabaseClient()));
@@ -80,10 +80,11 @@ const ecMyDays = c =>
 async function ecLoad(force) {
   if (!ecOn() || EC.busy || (!force && Date.now() - EC.at < 60000)) return;
   EC.busy = true;
-  const before = JSON.stringify([EC.list, EC.view, EC.admin]);
+  const before = JSON.stringify([EC.list, EC.view, EC.admin, EC.wait]);
   try {
     const api = await ecApi();
     if (EC.admin === undefined) EC.admin = !!(await api.isAdmin().catch(() => false));
+    if (EC.admin && api.adminWaiting) EC.wait = Number(await api.adminWaiting().catch(() => 0)) || 0;
     EC.list = ((await api.list()) || []).map(cleanOpen).filter(Boolean);
     for (const c of EC.list.filter(x => x.me)) {
       if (c.state === 'open' && challengeState(c, today()) === 'on') await api.publish(c.id, ecDays(c)).catch(() => {});
@@ -92,6 +93,7 @@ async function ecLoad(force) {
         EC.view[c.id] = v;
         c.me.km = Math.max(0, Math.round(Number(v.me.km) || 0));
         c.me.fin = v.me.fin ? String(v.me.fin) : '';
+        c.me.notify = !!v.me.notify;
       }
     }
     EC.at = Date.now();
@@ -100,7 +102,7 @@ async function ecLoad(force) {
     EC.at = Date.now() - 45000; // asked again in a quarter of a minute
   }
   EC.busy = false;
-  if (JSON.stringify([EC.list, EC.view, EC.admin]) !== before) {
+  if (JSON.stringify([EC.list, EC.view, EC.admin, EC.wait]) !== before) {
     ecRedraw();
     if (typeof cgPublish === 'function' && ecMine().some(c => c.me.coach)) cgPublish(); // the coach's copy follows
   }
@@ -117,6 +119,11 @@ function ecRedraw() {
     if (c) {
       b.innerHTML = ecPageHtml(c);
       b.scrollTop = at;
+      const f = $('#ecFoot');
+      if (f) {
+        f.innerHTML = ecFootHtml(c);
+        f.hidden = !f.innerHTML;
+      }
     }
   } else if ($('#ecAdmB')) $('#ecAdmB').innerHTML = ecAdmHtml();
   else if (!sheets.length) render();
@@ -129,38 +136,37 @@ function ecPublishSoon(wait = 8000) {
 }
 
 /* ---------- Hub, To do today, Overview ---------- */
-function ecTiles(tile) {
+function ecTiles() {
   if (!ecOn()) return [];
   ecKick();
+  const card = (c, kind, attr, line, body) =>
+    `<button class="hub-t ec-tile" data-act="ecOpen" data-id="${esc(c.id)}" data-ec="${kind}" ${attr}><span class="ec-tile-m">${routeThumb(c.route)}</span><span class="ec-kick">${ic('flag')}Ember challenge</span><b>${esc(c.name)}</b><small>${line}</small>${body}</button>`;
   const out = ecShown().map(c => {
     const st = challengeState(c, today()),
       km = ecKm(c),
       nx = nextMark(c, km, c.finish);
-    return tile(
-      'ecOpen',
-      `data-id="${esc(c.id)}" data-ec="in"`,
-      'flag',
-      esc(c.name),
+    return card(
+      c,
+      'in',
+      '',
       st === 'soon'
-        ? 'You are in · starts ' + esc(inDate(c.start))
+        ? 'You are in · ' + esc(ecChip(c).toLowerCase())
         : km >= c.finish
           ? 'Finished · ' + fmt(km) + ' km'
           : st === 'over' || !nx
             ? fmt(km) + ' km travelled'
-            : fmt(nx.km - km) + ' km to ' + esc(nx.name),
-      st === 'on' ? { bar: Math.min(1, km / c.finish) } : {},
+            : '<b>' + fmt(nx.km - km) + ' km</b> to ' + esc(nx.name) + ' · ' + esc(grDayWord(c, today()).toLowerCase()),
+      st === 'soon' ? '' : ecTrack(c, km),
     );
   });
   for (const c of (EC.list || []).filter(ecCanJoin))
     out.push(
-      tile(
-        'ecOpen',
-        `data-id="${esc(c.id)}" data-ec="join" data-tour="hub.challenge"`,
-        'flag',
-        esc(c.name),
-        'An Ember challenge · ' +
-          esc(ecWhen(c).replace(/^Starts/, 'starts')) +
-          (c.n >= OPEN_MIN ? ' · ' + fmt(c.n) + ' in' : ''),
+      card(
+        c,
+        'join',
+        'data-tour="hub.challenge"',
+        esc(ecChip(c)) + ' · ' + c.days + ' days' + (c.n >= OPEN_MIN ? ' · ' + fmt(c.n) + ' in' : ''),
+        '<span class="ec-tile-go">See the route' + ic('chev-r') + '</span>',
       ),
     );
   return out;
@@ -208,40 +214,282 @@ A.ecStripNo = ({ id }) => {
 A.ecOpen = ({ id }) => {
   const c = ecFind(id);
   if (!c) return;
+  const foot = ecFootHtml(c);
   openSheet(
-    `${sh('Ember challenge')}<div class="sheet-b stack gc-page ec-page" id="ecBody" data-id="${esc(c.id)}">${ecPageHtml(c)}</div>`,
+    `${sh('Ember challenge')}<div class="sheet-b ec-page" id="ecBody" data-id="${esc(c.id)}">${ecPageHtml(c)}</div><div class="sheet-f ec-foot" id="ecFoot" ${foot ? '' : 'hidden'}>${foot}</div>`,
     true,
   );
+  sheets[sheets.length - 1].classList.add('ec-dlg'); // on a computer: two columns in a wide dialog
   ecLoad(true);
 };
+/* from a notification: the challenge's page, once the list has been read */
+async function ecGo(id) {
+  if (!ecOn()) return;
+  if (!ecFind(id)) await ecLoad(true);
+  if (ecFind(id)) {
+    closeAll();
+    A.ecOpen({ id });
+  }
+}
 const ecPageHtml = c => (c.me ? ecInHtml(c) : ecIntroHtml(c));
+/* the one button of someone not yet in: kept in the sheet's foot so it never scrolls away */
+function ecFootHtml(c) {
+  if (c.me || !ecCanJoin(c) || ecLive().length >= OPEN_MAX) return '';
+  return `<button class="btn ember" data-act="ecJoin" data-id="${esc(c.id)}" id="ecJoinB">${challengeState(c, today()) === 'on' ? 'Join in' : 'Join the challenge'}</button><span class="tiny muted ec-foot-n">Free. Leave at any time.</span>`;
+}
 const ecRules = `<p class="tiny muted">Behaviours only: weight lost or calories under a target never count. Strava never counts, and a workout or steps only WHOOP recorded do not count here. Nobody is ranked.</p>`;
-/* before joining: what it is, the route, what counts, and one button */
+const ecDaysTo = k => Math.round((pdate(k).getTime() - pdate(today()).getTime()) / 864e5);
+/* the chip in the hero: where the challenge stands today */
+function ecChip(c) {
+  const st = challengeState(c, today());
+  if (st === 'soon') {
+    const n = ecDaysTo(c.start);
+    return n === 1 ? 'Starts tomorrow' : 'Starts in ' + n + ' days';
+  }
+  if (st === 'over') return 'Finished ' + inDate(challengeEnd(c));
+  const left = ecDaysTo(challengeEnd(c));
+  return grDayWord(c, today()) + (left <= 3 ? (left ? ' · ' + left + ' to go' : ' · last day') : '');
+}
+/* the route as a track: one piece a stretch, as long as the stretch, filled as far as the person has come */
+function ecTrack(c, km) {
+  const m = landmarks(c);
+  return `<div class="ec-track" aria-hidden="true">${m
+    .slice(1)
+    .map((b, i) => {
+      const a = m[i],
+        len = Math.max(1, b.km - a.km),
+        f = Math.max(0, Math.min(1, (km - a.km) / len));
+      return `<span style="flex:${len}" class="${f >= 1 ? 'full' : f > 0 ? 'part' : ''}"><i style="width:${Math.round(f * 100)}%"></i></span>`;
+    })
+    .join('')}</div>`;
+}
+/* the head of the page, in the app's dark green: the name, the map, and how far */
+function ecHero(c, o = {}) {
+  const st = challengeState(c, today()),
+    r = routeOf(c.route),
+    m = landmarks(c),
+    km = o.km || 0,
+    there = km >= c.finish,
+    nx = nextMark(c, km, c.finish),
+    people = o.me
+      ? [
+          { name: c.me.name || 'You', km, way: o.kept || 0, me: true },
+          ...(o.near || []).slice(0, 8).map(p => ({
+            name: String(p.name || ''),
+            km: Number(p.km) || 0,
+            way: Number(p.way) || 0,
+          })),
+        ]
+      : [];
+  const dist = o.me
+    ? `<div class="ec-dist"><span class="ec-km num">${fmt(km)}</span><span class="ec-of">km of ${fmt(c.finish)}</span>${km > 0 ? `<span class="ec-pct">${Math.min(100, Math.floor((km / c.finish) * 100))}%</span>` : ''}</div>
+      ${ecTrack(c, km)}<div class="ec-ends"><span>${esc(m[0].name)}</span><span>${esc(m[m.length - 1].name)}</span></div>
+      <p class="ec-next ${!there && st === 'on' && nx ? 'go' : ''}">${
+        there
+          ? `You reached <b>${esc(m[m.length - 1].name)}</b>.`
+          : st === 'over'
+            ? `It ended ${fmt(c.finish - km)} km short of ${esc(m[m.length - 1].name)}. Every stamp you collected is kept.`
+            : st === 'soon'
+              ? `You are in. It sets off from <b>${esc(m[0].name)}</b> on ${esc(niceDate(c.start))}.`
+              : nx
+                ? `Next stop <b>${esc(nx.name)}</b><span>${fmt(nx.km - km)} km on</span>`
+                : ''
+      }</p>`
+    : `${c.about ? `<p class="ec-about">${esc(c.about)}</p>` : ''}
+      <div class="ec-hfacts"><span><b>${fmt(c.finish)}</b><small>km</small></span><span><b>${r.marks.length}</b><small>stamps</small></span><span><b>${c.days}</b><small>days</small></span>${c.n >= OPEN_MIN ? `<span><b>${fmt(c.n)}</b><small>joined</small></span>` : ''}</div>`;
+  return `<section class="ec-hero ${o.me ? 'in' : ''}" id="ecHero"><div class="ec-hero-t"><span class="ec-kick">${ic('flag')}Ember challenge</span><span class="ec-chip">${esc(c.state === 'closed' && st !== 'over' ? 'Closed' : ecChip(c))}</span></div>
+    <h2 class="ec-name">${esc(c.name)}</h2><p class="ec-span">${esc(ecSpan(c))}</p>
+    <div class="ec-map">${grMap(c, c.finish, people, { label: 'The route, ' + r.name })}</div>${dist}</section>`;
+}
+/* the four things that count, as tiles: before the start what each is worth, under way which are done today */
+function ecWaysHtml(c, kept) {
+  const live = kept != null,
+    hs = HABITS.filter(h => c.counts & h.bit),
+    all = live && hs.every(h => kept & h.bit);
+  return `<div class="ec-ways">${hs
+    .map(h => {
+      const on = live && !!(kept & h.bit);
+      return `<div class="ec-way ${on ? 'on' : ''}"><span class="ec-way-i">${wayIcon(h.way)}</span><b>${esc(ownLabel(h))}</b><small>${esc(h.wayLabel)} · ${h.km} km</small>${live ? `<span class="ec-way-s">${on ? ic('check') + '<span class="sr">Done today</span>' : '<span class="sr">Not yet today</span>'}</span>` : ''}</div>`;
+    })
+    .join(
+      '',
+    )}</div><div class="ec-all ${all ? 'on' : ''}"><span class="ec-way-i">${wayIcon('balloon')}</span><span><b>${hs.length === 4 ? 'All four in a day' : 'All of them in a day'}</b><small>The hot air balloon: ${ALL_KM} km more${all ? ', and yours today' : ''}</small></span></div>`;
+}
+/* before joining: what it is, the route, what counts; the button is in the foot */
 function ecIntroHtml(c) {
   const st = challengeState(c, today()),
     r = routeOf(c.route),
-    full = ecLive().length >= OPEN_MAX;
-  return `<section class="card stack gr-j ec-hero"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill ember">Ember challenge</span>${c.state === 'closed' || st === 'over' ? '<span class="pill">Closed</span>' : st === 'on' ? '<span class="pill good">Under way</span>' : ''}</div>
-    <h2 class="ec-name">${esc(c.name)}</h2>${c.about ? `<p class="small">${esc(c.about)}</p>` : ''}
-    <div class="ec-facts"><span><b>${fmt(c.finish)} km</b><small>to the finish</small></span><span><b>${r.marks.length}</b><small>stamps</small></span><span><b>${c.days}</b><small>days</small></span>${c.n >= OPEN_MIN ? `<span><b>${fmt(c.n)}</b><small>joined</small></span>` : ''}</div>
-    <p class="small muted">${esc(ecSpan(c))}</p>
-    ${grMap(c, c.finish, [], { label: 'The route, ' + r.name })}
-    <p class="small">${esc(r.marks[0])} to ${esc(r.marks[r.marks.length - 1])}. Every stop on the way earns a stamp, and the last one is the finish.</p></section>
-  <section class="card stack"><h2>How you travel</h2><p class="small muted">Once a day each. The finish is about two thirds of what doing all of them every day would reach, so you can miss days and still finish.</p>${grLegend(c.counts, true)}${ecRules}</section>
+    full = ecLive().length >= OPEN_MAX,
+    m = landmarks(c);
+  return `<div class="ec-col">${ecHero(c)}
   ${
     ecCanJoin(c)
       ? full
         ? `<div class="banner">${ic('flag')}<span>You are in ${OPEN_MAX} Ember challenges, the most at once. Finish or leave one to join this.</span></div>`
-        : `<button class="btn ember" data-act="ecJoin" data-id="${esc(c.id)}" id="ecJoinB">${st === 'on' ? 'Join in' : 'Join the challenge'}</button><p class="tiny muted" style="text-align:center">Free. Leave at any time.</p>`
-      : `<p class="small muted">This challenge is no longer open to join.</p>`
-  }`;
+        : ''
+      : `<div class="banner">${ic('lock')}<span>This challenge is no longer open to join.</span></div>`
+  }
+  <section class="card stack" id="ecHow"><div class="between"><h2>How you travel</h2><span class="small muted">Once a day each</span></div>${ecWaysHtml(c, null)}
+    <p class="small muted">The finish is about two thirds of what doing all of them every day would reach, so you can miss days and still get there${st === 'on' ? ', and you can still join now' : ''}.</p></section></div>
+  <div class="ec-col"><section class="card stack ecs" id="ecStamps"><div><h2>${r.marks.length} stamps to collect</h2><p class="small muted" style="margin:2px 0 0">${esc(routeSpan(r))}. Every stop earns one, and the last is the finish.</p></div>
+    <ol class="ec-stops">${m.map(s => `<li><span class="ec-stops-n">${s.i + 1}</span><b>${esc(s.name)}</b><small>${s.i ? fmt(s.km) + ' km' : 'Start'}</small></li>`).join('')}</ol></section>
+  <section class="card stack" id="ecFair"><h2>How it is kept fair</h2>
+    <ul class="ec-list"><li>${ic('check')}<span>Nobody is ranked. You travel to your own finish, and everyone can reach it.</span></li><li>${ic('check')}<span>You are counted among the travellers and seen by nobody, unless you choose a name and switch that on.</span></li><li>${ic('check')}<span>Ember is sent which of the four things you did each day. Never what you ate, your weight or any other figure.</span></li></ul>${ecRules}</section></div>`;
 }
-/* joined: the journey, the stamps, everyone on the road, and how the person is in it */
+/* the stamps, each one a button: its own sheet says when it was reached and makes a picture of it to share */
+function ecStampsHtml(c, km, days) {
+  const state = challengeState(c, today()),
+    st = stampsOf(c, c.finish, km, days, state !== 'soon'),
+    got = st.filter(s => s.got).length,
+    lk = 'ember:jrStamp:ec:' + c.id,
+    seen = Number(LS.get(lk)) || 0,
+    fresh = got > seen ? got : 0;
+  if (got !== seen) {
+    LS.set(lk, got);
+    // a stamp reached since this device last looked: shown once, on the page it belongs to
+    if (fresh && seen)
+      setTimeout(() => {
+        const b = $('#ecBody');
+        if (b && b.dataset.id === c.id && sheets[sheets.length - 1] === b.closest('.scrim'))
+          A.ecStamp({ id: c.id, i: String(got - 1), fresh: '1' });
+      }, 450);
+  }
+  const nx = state === 'over' ? null : st.find(s => !s.got);
+  return `<section class="card stack jst-card ecs" id="ecStamps"><div class="between"><h2>Stamps</h2><span class="small muted"><b>${got}</b> of ${st.length}</span></div><ol class="jst-g">${st
+    .map(s => {
+      const k = s.got ? 'got' : nx && s.i === nx.i ? 'next' : 'to';
+      return `<li class="jst jst-${k} ${fresh && s.got && s.i === got - 1 ? 'jst-new' : ''}" style="--tilt:${((s.i * 37) % 9) - 4}deg"><button class="ecs-b" data-act="ecStamp" data-id="${esc(c.id)}" data-i="${s.i}">${ecStampSvg(s.i + 1)}<b>${esc(s.name)}</b><small>${k === 'got' ? (s.d ? esc(inDate(s.d)) : 'Reached') : k === 'next' ? fmt(s.km - km) + ' km on' : fmt(s.km) + ' km'}</small></button></li>`;
+    })
+    .join('')}</ol></section>`;
+}
+const ecStampSvg = n =>
+  `<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" class="out"/><circle cx="28" cy="28" r="20" class="in"/><text x="28" y="34" text-anchor="middle">${n}</text></svg>`;
+/* one stamp: when it was reached (or how far off it is), how many have been there, and its picture */
+A.ecStamp = ({ id, i, fresh }) => {
+  const c = ecFind(id);
+  if (!c || !c.me) return;
+  const km = ecKm(c),
+    st = stampsOf(c, c.finish, km, ecMyDays(c), challengeState(c, today()) !== 'soon'),
+    s = st[Number(i)],
+    v = EC.view[c.id] || {};
+  if (!s) return;
+  const by = reachedBy(c, v.legs),
+    n = by && s.i ? by[s.i].n : 0,
+    last = s.i === st.length - 1;
+  openSheet(
+    `${sh(fresh ? (last ? 'You made it' : 'Stamp collected') : 'Stamp ' + (s.i + 1) + ' of ' + st.length)}<div class="sheet-b ecs-sheet" id="ecStampS"><div class="ecs-big ${s.got ? 'got' : ''} ${fresh ? 'new' : ''}">${ecStampSvg(s.i + 1)}</div>
+    <h2 class="ec-name">${esc(s.name)}</h2><p class="small muted">${fresh ? 'Stamp ' + (s.i + 1) + ' of ' + st.length + ' · ' : ''}${esc(routeOf(c.route).name)}</p>
+    <p class="small">${
+      s.got
+        ? !s.i
+          ? 'Where it sets off. Yours from the first day.'
+          : (s.d ? 'Reached ' + esc(inDate(s.d)) : 'Reached') +
+            ', ' +
+            fmt(s.km) +
+            ' km in.' +
+            (last ? ' That is the whole route.' : '')
+        : 'At ' + fmt(s.km) + ' km: ' + fmt(Math.max(0, s.km - km)) + ' km on from where you are.'
+    }</p>
+    ${n >= OPEN_MIN ? `<p class="small muted" id="ecStampN"><b>${fmt(n)}</b> ${last ? 'travellers have finished here' : 'travellers have been through here'}.</p>` : ''}</div>
+    ${s.got ? `<div class="sheet-f"><button class="btn ember" data-act="ecStampShare" data-id="${esc(c.id)}" data-i="${s.i}" id="ecStampShare">${ic('send')} Share this stamp</button></div>` : ''}`,
+  );
+};
+/* a picture of one stamp: the stop, its number, the day, the route. The person's own, with nobody else in it */
+async function ecStampBlob(c, s, of) {
+  try {
+    if (document.fonts && document.fonts.load)
+      await Promise.all([
+        document.fonts.load('700 200px "Bricolage Grotesque"'),
+        document.fonts.load('600 40px Figtree'),
+      ]);
+  } catch (e) {}
+  const cv = document.createElement('canvas'),
+    x = cv.getContext('2d'),
+    { w, h } = CARD,
+    m = 96,
+    k = 96 / 24;
+  cv.width = w;
+  cv.height = h;
+  x.fillStyle = CARD.green;
+  x.fillRect(0, 0, w, h);
+  // Ember's mark and name, top left, as every sharing card has them
+  x.save();
+  x.translate(m, m);
+  x.scale(k, k);
+  x.lineWidth = 3.4;
+  x.lineCap = 'round';
+  x.strokeStyle = CARD.paper;
+  x.stroke(new Path2D('M12 4.2a7.8 7.8 0 1 0 7.8 7.8'));
+  x.fillStyle = CARD.ember;
+  x.beginPath();
+  x.arc(18.1, 5.9, 2.5, 0, Math.PI * 2);
+  x.fill();
+  x.restore();
+  x.fillStyle = CARD.paper;
+  x.font = '700 60px "Bricolage Grotesque", system-ui, sans-serif';
+  x.textBaseline = 'middle';
+  x.fillText('Ember', m + 96 + 24, m + 50);
+  // the stamp: two rings and its number, a little off straight, as a stamp lands
+  x.save();
+  x.translate(w / 2, 560);
+  x.rotate((((s.i * 37) % 9) - 4) * (Math.PI / 180));
+  x.strokeStyle = CARD.ember;
+  x.lineWidth = 14;
+  x.beginPath();
+  x.arc(0, 0, 250, 0, Math.PI * 2);
+  x.stroke();
+  x.lineWidth = 5;
+  x.beginPath();
+  x.arc(0, 0, 204, 0, Math.PI * 2);
+  x.stroke();
+  x.fillStyle = CARD.ember;
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = '800 230px "Bricolage Grotesque", system-ui, sans-serif';
+  x.fillText(String(s.i + 1), 0, 14);
+  x.restore();
+  // the stop, sized to fit, then what it is
+  x.textAlign = 'left';
+  x.textBaseline = 'alphabetic';
+  x.fillStyle = CARD.paper;
+  let size = 112;
+  do {
+    x.font = `800 ${size}px "Bricolage Grotesque", system-ui, sans-serif`;
+    size -= 6;
+  } while (x.measureText(s.name).width > w - m * 2 && size > 52);
+  x.fillText(s.name, m, 980);
+  x.font = '700 52px "Bricolage Grotesque", system-ui, sans-serif';
+  x.fillStyle = CARD.ember;
+  x.fillText(s.i === of - 1 ? 'The finish' : 'Stamp ' + (s.i + 1) + ' of ' + of, m, 1060);
+  x.font = '600 42px Figtree, system-ui, sans-serif';
+  x.fillStyle = CARD.paper;
+  x.fillText(routeOf(c.route).name + (s.d && s.i ? ' · ' + inDate(s.d) : ''), m, 1132);
+  x.fillStyle = CARD.soft;
+  x.font = '600 36px Figtree, system-ui, sans-serif';
+  x.fillText(c.name, m, h - m);
+  return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
+}
+A.ecStampShare = ({ id, i }) => {
+  const c = ecFind(id);
+  if (!c || !c.me) return;
+  const st = stampsOf(c, c.finish, ecKm(c), ecMyDays(c), challengeState(c, today()) !== 'soon'),
+    s = st[Number(i)];
+  if (!s || !s.got) return;
+  shareCard({ blob: () => ecStampBlob(c, s, st.length) }, 'ember-stamp-' + (s.i + 1));
+};
+/* the person's own bests, counted here from their own days and compared with nobody */
+function ecBestHtml(c, days, run) {
+  const b = bestsOf(days, c.counts);
+  if (!b.out) return '';
+  return `<section class="card stack" id="ecBest"><div class="between"><h2>Your bests</h2><span class="small muted">Against nobody but you</span></div>
+    <div class="ec-facts"><span><b>${b.run}</b><small>${b.run === 1 ? 'day' : 'days'} in a row, your longest</small></span><span><b>${b.full}</b><small>${b.full === 1 ? 'day' : 'days'} with everything done</small></span><span><b>${fmt(b.best)} km</b><small>your furthest day${b.bestOn ? ', ' + esc(inDate(b.bestOn)) : ''}</small></span><span><b>${b.out}</b><small>${b.out === 1 ? 'day' : 'days'} on the road</small></span></div>
+    ${challengeState(c, today()) === 'on' ? `<p class="small ec-run">${ic('flame')}<span><b>${run.streak}</b> ${run.streak === 1 ? 'day' : 'days'} in a row now${run.rest ? ' · ' + run.rest + ' rest day' + (run.rest === 1 ? '' : 's') + ' banked' : ''}</span></p>` : ''}</section>`;
+}
+/* joined: the journey, today, the stamps, the person's own bests, everyone on the road, and how they are in it */
 function ecInHtml(c) {
   const st = challengeState(c, today()),
     v = EC.view[c.id] || null,
     km = ecKm(c),
-    nx = nextMark(c, km, c.finish),
     there = km >= c.finish,
     days = ecMyDays(c),
     run = journeyOf(
@@ -249,86 +497,96 @@ function ecInHtml(c) {
       c.counts,
       today(),
     ),
-    kept = dayKept(ecKept(today()), c.counts),
-    earned = WAYS.filter(w => kept & w.bit),
+    raw = ecKept(today()),
+    kept = dayKept(raw, c.counts),
     near = ((v && v.near) || []).slice(0, NEAR_MAX),
-    last = landmarks(c).pop().name;
-  const next = there
-    ? ''
-    : st === 'over'
-      ? `<p class="small">The challenge has ended, ${fmt(c.finish - km)} km short of ${esc(last)}. Every stamp you collected is kept.</p>`
-      : st === 'soon'
-        ? `<p class="small">You are in. It starts on ${esc(niceDate(c.start))} at ${esc(landmarks(c)[0].name)}; there is nothing to do until then.</p>`
-        : nx
-          ? `<p class="small">Next: <b>${esc(nx.name)}</b>, ${fmt(nx.km - km)} km on.</p>`
-          : '';
-  const todayLine =
-    st === 'on' && !there
-      ? `<div class="jm-today">${earned.length ? `<span class="small">Today so far</span>${earned.map(w => `<span class="jm-n">${wayIcon(w.key)}${esc(w.label)}</span>`).join('')}` : `<span class="small muted">Nothing counted yet today. Log something to set off.</span>`}</div>`
-      : '';
+    last = landmarks(c).pop().name,
+    can = !!(pushHowHere().how || pushHere() || ecStand());
   const fin = there
-    ? `<section class="card stack ec-fin" id="ecFin"><div class="ec-fin-h">${ic('flag')}<div><b>You reached ${esc(last)}</b><small>${esc(c.name)}${c.me.fin ? ' · finished ' + esc(inDate(c.me.fin)) : ''}</small></div></div><div class="ec-facts"><span><b>${fmt(km)} km</b><small>travelled</small></span><span><b>${days.filter(x => x.km > 0).length}</b><small>days on the road</small></span><span><b>${routeOf(c.route).marks.length}</b><small>stamps</small></span></div><button class="btn ember sm" data-act="ecShare" data-id="${esc(c.id)}" style="align-self:flex-start">Share my finish</button></section>`
+    ? `<section class="card stack ec-fin" id="ecFin"><div class="ec-fin-h">${ic('flag')}<div><b>You reached ${esc(last)}</b><small>${esc(c.name)}${c.me.fin ? ' · finished ' + esc(inDate(c.me.fin)) : ''}</small></div></div><div class="ec-facts"><span><b>${fmt(km)} km</b><small>travelled</small></span><span><b>${days.filter(x => x.km > 0).length}</b><small>days on the road</small></span><span><b>${routeOf(c.route).marks.length}</b><small>stamps</small></span></div><button class="btn ember sm" data-act="ecShare" data-id="${esc(c.id)}" style="align-self:flex-start">${ic('send')} Share my finish</button></section>`
     : '';
-  return `${fin}<section class="card stack gr-j"><div class="between"><h2>${esc(c.name)}</h2><span class="muted small">${esc(st === 'soon' ? 'starts ' + inDate(c.start) : st === 'over' ? 'finished' : grDayWord(c, today()))}</span></div>
-    <div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${fmt(km)}</span><span class="muted">km of ${fmt(c.finish)}</span></div>
-    ${bar(Math.min(km, c.finish), c.finish, there ? 'good' : 'ember')}${next}${todayLine}
-    ${grMap(c, c.finish, [{ name: c.me.name || 'You', km, way: kept, me: true }, ...near.slice(0, 8).map(p => ({ name: String(p.name || ''), km: Number(p.km) || 0, way: Number(p.way) || 0 }))])}
-    ${st === 'soon' ? '' : `<div class="between small"><span class="muted">Your days in a row</span><b>${run.streak}${run.rest ? ' · ' + run.rest + ' rest day' + (run.rest === 1 ? '' : 's') + ' banked' : ''}</b></div>`}
-    ${km > 0 && !there ? `<button class="btn sm ghost" data-act="ecShare" data-id="${esc(c.id)}" style="align-self:flex-start">Share where I am</button>` : ''}
-    <details class="gr-how"><summary class="small">What counts</summary>${grLegend(c.counts, true)}<p class="tiny muted">Seven days in a row banks a rest day, two at most; a missed day uses one and your run carries on. Only the last seven days can still be counted, so open Ember at least once a week.</p>${ecRules}</details></section>
-    ${st === 'soon' ? '' : jrStampsHtml(c, c.finish, km, days, 'ec:' + c.id)}
-    ${ecCrowdHtml(c, v, km)}
+  const todayCard =
+    st === 'on' && !there
+      ? `<section class="card stack" id="ecToday"><div class="between"><h2>Today</h2><span class="small ${kept ? '' : 'muted'}">${kept ? '<b>' + dayKm(raw, c.counts) + ' km</b> so far' : 'Nothing counted yet'}</span></div>${ecWaysHtml(c, kept)}
+        <details class="gr-how"><summary class="small">How the days count</summary><p class="tiny muted">Each of these counts once a day. Seven days in a row banks a rest day, two at most; a missed day uses one and your run carries on. Only the last seven days can still be counted, so open Ember at least once a week.</p>${ecRules}</details></section>`
+      : st === 'soon'
+        ? `<section class="card stack" id="ecHow"><div class="between"><h2>How you travel</h2><span class="small muted">Once a day each</span></div>${ecWaysHtml(c, null)}${ecRules}</section>`
+        : '';
+  return `<div class="ec-col">${fin}${ecHero(c, { me: true, km, kept, near })}
+    ${km > 0 && !there ? `<button class="btn sm ghost ec-share" data-act="ecShare" data-id="${esc(c.id)}">${ic('send')} Share where I am</button>` : ''}
+    ${todayCard}${st === 'soon' ? '' : ecStampsHtml(c, km, days)}${ecBestHtml(c, days, run)}</div>
+    <div class="ec-col">${ecCrowdHtml(c, v, km)}${ecWallHtml(c, v)}
     <section class="card stack" id="ecYou"><h2>You in this challenge</h2>
-      <div class="between small"><span class="muted">Other travellers see</span><b>${c.me.seen && c.me.name ? esc(c.me.name) : 'Nothing: you travel unseen'}</b></div>
+      <div class="ec-set"><span>Other travellers see</span><b>${c.me.seen && c.me.name ? esc(c.me.name) : 'Nothing: you travel unseen'}</b></div>
       ${c.me.hidden ? `<div class="banner">${ic('lock')}<span>Your name was reported and is hidden for now. Choose another, or wait while Ember looks at it.</span></div>` : ''}
-      ${hasCoach() ? `<div class="between small"><span class="muted">${esc(fvCoachFirst())} sees how you are getting on</span><b>${c.me.coach ? 'Yes' : 'No'}</b></div>` : ''}
+      ${hasCoach() ? `<div class="ec-set"><span>${esc(fvCoachFirst())} is told how far you have got</span><b>${c.me.coach ? 'Yes' : 'No'}</b></div>` : ''}
+      ${
+        can && st !== 'over'
+          ? `<button class="chk" data-act="ecNotify" data-id="${esc(c.id)}" id="ecNotify" aria-pressed="${!!c.me.notify}"><span class="tb"></span><span>${st === 'soon' ? 'Remind me the evening before, and tell me when I reach a stop' : 'Tell me when I reach a stop'}<small class="muted" style="display:block;font-weight:400">A notification from Ember. It names the challenge and never a figure.</small></span></button>`
+          : ''
+      }
       <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="ecJoin" data-id="${esc(c.id)}">${ic('edit')} Change</button><button class="btn sm ghost" data-act="ecLeave" data-id="${esc(c.id)}">Leave</button></div></section>
-    <p class="tiny muted">Ember is sent which of the four things you did each day, to work out your kilometres. Never what you ate, your weight or any other figure, and nothing goes to Ember AI.</p>`;
+    <p class="tiny muted">Ember is sent which of the four things you did each day, to work out your kilometres. Never what you ate, your weight or any other figure, and nothing goes to Ember AI.</p></div>`;
 }
-/* everyone on the road: counts only, and the names of those on the same stretch who chose to be seen */
+/* everyone on the road, drawn as the road itself: each stop with how many have been through it, each stretch with
+   how many are on it now, and on the person's own stretch the names of those who chose to be seen. Counts and
+   names only: no distances, and no order but the route's own and the alphabet's. */
 function ecCrowdHtml(c, v, km) {
   if (!v) return '';
   const n = Number(v.n) || 0,
     s = stretches(c, v.legs),
+    by = reachedBy(c, v.legs),
     mine = stretchOf(c, km),
     near = (v.near || []).slice(0, NEAR_MAX),
-    big = s ? Math.max(1, ...s.rows.map(r => r.n), s.done) : 1,
-    row = (label, k, me) =>
-      `<div class="ec-leg ${me ? 'me' : ''}"><span class="ec-leg-l">${label}${me ? '<em>You are here</em>' : ''}</span><span class="ec-leg-b"><i style="width:${Math.round((k / big) * 100)}%"></i></span><b>${fmt(k)}</b></div>`;
-  if (n < OPEN_MIN)
-    return `<section class="card stack" id="ecCrowd"><h2>Travellers</h2><p class="small muted">${n === 1 ? 'You are the first on the road.' : n + ' on the road so far.'} How many are on each stretch, and what everyone has travelled together, show once three people are in.</p></section>`;
-  return `<section class="card stack" id="ecCrowd" data-tour="ec.crowd"><div class="between"><h2>Travellers</h2><span class="small muted">${fmt(n)} on the road</span></div>
+    big = s ? Math.max(1, ...s.rows.map(r => r.n)) : 1;
+  if (n < OPEN_MIN || !s || !by)
+    return `<section class="card stack" id="ecCrowd"><h2>On the road</h2><p class="small muted">${n === 1 ? 'You are the first on the road.' : n + ' on the road so far.'} How many are on each stretch, and what everyone has travelled together, show once three people are in.</p></section>`;
+  const names = near.length
+    ? `<div class="ec-near" id="ecNear"><div class="jm-names">${near.map(p => `<button class="jm-n ec-nm" data-act="ecName" data-id="${esc(c.id)}" data-n="${esc(String(p.name || ''))}">${Number(p.way) ? wayIcon(wayOf(Number(p.way)).key) : ''}${esc(String(p.name || ''))}</button>`).join('')}</div><p class="tiny muted">On your stretch, people who chose to be seen, in the order of their names. Tap a name to report it.</p></div>`
+    : `<p class="tiny muted ec-near">Nobody who chose to be seen is on your stretch just now.</p>`;
+  const road = by
+    .map((m, i) => {
+      const lastStop = i === by.length - 1,
+        got = km >= m.km,
+        leg = s.rows[i],
+        me = !lastStop && leg.i === mine;
+      return `<li class="ec-stop ${got ? 'got' : ''} ${lastStop ? 'end' : ''} ${lastStop && mine === -1 ? 'me' : ''}"><span class="ec-node">${lastStop ? ic('flag') : ''}</span><b>${esc(m.name)}</b><small>${!i ? 'Start' : m.n ? fmt(m.n) + (lastStop ? ' finished' : ' have been here') : lastStop ? 'The finish' : 'Nobody yet'}</small>${lastStop && mine === -1 ? '<em>You are here</em>' : ''}</li>${
+        !lastStop && (leg.n || me)
+          ? `<li class="ec-leg ${me ? 'me' : ''}"><span class="ec-leg-b"><i style="width:${Math.max(4, Math.round((leg.n / big) * 100))}%"></i></span><span class="ec-leg-n"><b>${fmt(leg.n)}</b> on this stretch</span>${me ? `<em>You are here</em>${names}` : ''}</li>`
+          : ''
+      }`;
+    })
+    .join('');
+  return `<section class="card stack" id="ecCrowd" data-tour="ec.crowd"><div class="between"><h2>On the road</h2><span class="small muted">${fmt(n)} travellers</span></div>
     <div class="ec-facts"><span><b>${fmt(Number(v.total) || 0)} km</b><small>travelled together</small></span><span><b>${fmt(Number(v.week) || 0)}</b><small>out this week</small></span><span><b>${fmt(Number(v.fin) || 0)}</b><small>at the finish</small></span></div>
     ${togetherWords(v.total, c.finish) ? `<p class="small">${esc(togetherWords(v.total, c.finish))}</p>` : ''}
-    ${
-      s
-        ? `<div class="ec-legs" id="ecLegs">${s.done ? row('Finished at ' + esc(landmarks(c).pop().name), s.done, mine === -1) : ''}${s.rows
-            .slice()
-            .reverse()
-            .filter(r => r.n || r.i === mine)
-            .map(r => row(esc(r.from) + ' to ' + esc(r.to), r.n, r.i === mine))
-            .join('')}</div>`
-        : ''
-    }
-    ${
-      near.length
-        ? `<div class="f" id="ecNear">On your stretch<div class="jm-names">${near.map(p => `<button class="jm-n ec-nm" data-act="ecName" data-id="${esc(c.id)}" data-n="${esc(String(p.name || ''))}">${Number(p.way) ? wayIcon(wayOf(Number(p.way)).key) : ''}${esc(String(p.name || ''))}</button>`).join('')}</div></div><p class="tiny muted">People who chose to be seen, in the order of their names, with how they travelled this week. Tap a name to report it.</p>`
-        : `<p class="tiny muted">Nobody who chose to be seen is on your stretch just now.</p>`
-    }</section>`;
+    <ol class="ec-road" id="ecLegs">${road}</ol>${mine === -1 ? names : ''}</section>`;
+}
+/* the finishers wall: those who reached the finish and chose to be seen, in the order they joined */
+function ecWallHtml(c, v) {
+  const fin = v ? Number(v.fin) || 0 : 0,
+    wall = cleanWall(v && v.wall);
+  if (!fin || (Number(v.n) || 0) < OPEN_MIN) return '';
+  const unseen = Math.max(0, fin - wall.length);
+  return `<section class="card stack" id="ecWall"><div class="between"><h2>At the finish</h2><span class="small muted">${fmt(fin)} so far</span></div>
+    ${wall.length ? `<ul class="ec-wall">${wall.map(p => `<li class="${p.me ? 'me' : ''}">${esc(p.name)}${p.me ? '<em>You</em>' : ''}</li>`).join('')}</ul>` : ''}
+    <p class="tiny muted">${wall.length ? 'Those who chose to be seen, in the order they joined' + (unseen ? ', and ' + fmt(unseen) + ' more who travel unseen' : '') + '.' : fmt(unseen) + (unseen === 1 ? ' traveller has' : ' travellers have') + ' finished, unseen.'} Nobody is ranked: everyone here reached ${esc(landmarks(c).pop().name)}.</p></section>`;
 }
 
 /* ---------- joining, and changing how one is in it ---------- */
 A.ecJoin = ({ id }) => {
   const c = ecFind(id);
   if (!c) return;
-  const me = c.me || { name: '', seen: false, coach: false },
-    co = hasCoach() ? esc(fvCoachFirst()) : '';
+  const me = c.me || { name: '', seen: false, coach: false, notify: false },
+    co = hasCoach() ? esc(fvCoachFirst()) : '',
+    tell = !c.me && !!(pushHowHere().how || pushHere() || ecStand());
   openSheet(
     `${sh(c.me ? 'You in this challenge' : 'Join ' + c.name)}<div class="sheet-b stack" id="ecJoinS">
     <label class="f">The name other travellers see<input class="inp" id="ecN" maxlength="24" value="${esc(me.name)}" placeholder="Not your real name, if you would rather" autocomplete="off"></label>
-    <button class="chk" data-act="ecTog" id="ecSeen" aria-pressed="${!!me.seen}"><span class="tb"></span><span>Show me to other travellers<small class="muted" style="display:block;font-weight:400">That name and your marker, to people on the same stretch of the route. Never your real name, your food or your weight.</small></span></button>
-    ${co ? `<button class="chk" data-act="ecTog" id="ecCo" aria-pressed="${!!me.coach}"><span class="tb"></span><span>Let ${co} see how I am getting on<small class="muted" style="display:block;font-weight:400">The challenge, how far you are and your stamps. Not the name you travel under.</small></span></button>` : ''}
-    <p class="small muted">Both are off until you switch them on, and you can change them at any time. With both off you travel unseen and are only counted among the travellers.</p>
+    <button class="chk" data-act="ecTog" id="ecSeen" aria-pressed="${!!me.seen}"><span class="tb"></span><span>Show me to other travellers<small class="muted" style="display:block;font-weight:400">That name and your marker, to people on the same stretch of the route, and that name on the finishers wall if you finish. Never your real name, your food or your weight.</small></span></button>
+    ${co ? `<button class="chk" data-act="ecTog" id="ecCo" aria-pressed="${!!me.coach}"><span class="tb"></span><span>Tell ${co} how far I have got<small class="muted" style="display:block;font-weight:400">They see the distance and stamps, nothing else.</small></span></button>` : ''}
+    ${tell ? `<button class="chk" data-act="ecTog" id="ecTell" aria-pressed="false"><span class="tb"></span><span>${challengeState(c, today()) === 'soon' ? 'Remind me the evening before, and tell me when I reach a stop' : 'Tell me when I reach a stop'}<small class="muted" style="display:block;font-weight:400">A notification from Ember. It names the challenge and never a figure.</small></span></button>` : ''}
+    <p class="small muted">Each is off until you switch it on, and you can change them at any time. With them off you travel unseen and are only counted among the travellers.</p>
     ${c.me ? '' : `<p class="tiny muted">By joining you agree that Ember is sent which of these you did each day, to work out your kilometres: food logged, a habit ticked, a step or water target met, a session or 30 minutes of movement. Never what you ate, your weight or any other figure. Leave at any time and your days are removed.</p>`}
     </div><div class="sheet-f"><button class="btn ember" data-act="ecJoinGo" data-id="${esc(c.id)}" id="ecJoinGo">${c.me ? 'Save' : 'Join'}</button></div>`,
   );
@@ -340,6 +598,7 @@ A.ecJoinGo = async ({ id }, el) => {
   const on = s => !!$(s) && $(s).getAttribute('aria-pressed') === 'true',
     name = openName($('#ecN').value),
     seen = on('#ecSeen'),
+    tell = on('#ecTell'),
     was = !!c.me;
   if (name === null) return toast('Choose a shorter, plainer name: no links, emails or phone numbers');
   if (seen && name.length < 2) return toast('To be seen, choose the name others will see');
@@ -349,6 +608,7 @@ A.ecJoinGo = async ({ id }, el) => {
     closeSheet();
     await ecLoad(true);
     ecRedraw();
+    if (tell && (await ecTellOn(id))) (await ecLoad(true), ecRedraw());
     toast(
       was
         ? 'Saved'
@@ -367,6 +627,43 @@ A.ecJoinGo = async ({ id }, el) => {
           : 'That did not go through. Check your connection and try again.',
     );
   }
+};
+/* The two notifications (the evening before, a stop reached) are the person's own switch, off until they turn
+   it on. Turning it on also turns notifications on for this device where they are not yet, since without a
+   device nothing could arrive. Returns true when the switch was saved. */
+async function ecTellOn(id) {
+  if (!ecStand() && !pushHere()) {
+    if (!pushHowHere().how) return (toast('Notifications cannot be switched on here. ' + pushHowHere().why), false);
+    if (!(await pushOnHere())) return false;
+  }
+  // the kind itself, where the person had turned it off in Settings: asking here turns it back on
+  if (!ecStand() && (pushPrefs().kinds || {}).challenge === 'off')
+    await pushPrefsSave({ kinds: { ...pushPrefs().kinds, challenge: 'push' } }, '');
+  try {
+    await (await ecApi()).notify(id, true);
+    return true;
+  } catch (e) {
+    toast('The reminder could not be switched on. Try again from the challenge.');
+    return false;
+  }
+}
+A.ecNotify = async ({ id }, el) => {
+  const c = ecFind(id);
+  if (!c || !c.me || el.disabled) return;
+  el.disabled = true;
+  if (c.me.notify) {
+    try {
+      await (await ecApi()).notify(id, false);
+      c.me.notify = false;
+      toast('Off. Nothing more is sent about this challenge.');
+    } catch (e) {
+      toast('That did not go through. Try again.');
+    }
+  } else if (await ecTellOn(id)) {
+    c.me.notify = true;
+    toast('On. Ember will tell you, and never with a figure.', 'good');
+  }
+  ecRedraw();
 };
 A.ecLeave = ({ id }) =>
   openSheet(
@@ -582,6 +879,24 @@ const ecAdminRow = () =>
   ecOn() && EC.admin
     ? stLink('ecAdmin', 'Ember challenges', 'Set up and run the challenges everyone can join', 'Admin')
     : (ecKick(), '');
+/* the admin's row in the bell: how many reported names wait, never the names themselves. Its key carries the
+   count, so it comes up again when another name is reported, and goes when the admin has dealt with them */
+function ecBellRows() {
+  if (!ecOn()) return [];
+  ecKick();
+  if (!EC.admin || !EC.wait) return [];
+  return [
+    {
+      key: 'ecn:' + EC.wait,
+      at: new Date(EC.at || Date.now()).toISOString(),
+      hot: true,
+      icon: 'flag',
+      who: 'Ember challenges',
+      s: EC.wait === 1 ? 'A reported name is waiting for you' : EC.wait + ' reported names are waiting for you',
+      go: 'ecadm',
+    },
+  ];
+}
 async function ecAdmLoad() {
   try {
     EC.adm = ((await (await ecApi()).adminList()) || [])
@@ -654,7 +969,7 @@ function ecEdHtml() {
   return `<label class="f">Name<input class="inp" id="ecEdN" maxlength="60" value="${esc(e.name)}" placeholder="${esc(routeOf(e.route).name)} in ${esc(pdate(e.start).toLocaleDateString('en-IE', { month: 'long' }))}"></label>
   <label class="f">A line about it<textarea class="inp" id="ecEdA" maxlength="280" rows="3">${esc(e.about)}</textarea></label>
   ${e.lock ? `<div class="banner">${ic('lock')}<span>People have joined, so the route, the dates, what counts and the finish stay as they joined them.</span></div>` : ''}
-  <label class="f">Route<select class="inp" id="ecEdR" ${dis}>${routeOptions(e.route)}</select></label>
+  <label class="f">Route<select class="inp" id="ecEdR" ${dis}>${routeOptions(e.route, true)}</select></label>
   <div class="row" style="gap:10px;flex-wrap:wrap"><label class="f grow">First day<input class="inp" type="date" id="ecEdS" value="${esc(e.start)}" ${dis}></label><label class="f" style="width:110px">Days<input class="inp" type="number" inputmode="numeric" id="ecEdD" min="7" max="90" value="${e.days}" ${dis}></label></div>
   <div class="f">What counts, once a day each<div class="stack">${HABITS.map(h => `<button class="chk" data-act="ecEdCount" data-b="${h.bit}" aria-pressed="${!!(e.counts & h.bit)}" ${dis}><span class="tb"></span><span>${wayIcon(h.way)} ${esc(ownLabel(h))}<small class="muted" style="display:block;font-weight:400">${esc(h.wayLabel)}, ${h.km} km</small></span></button>`).join('')}</div></div>
   <label class="f">The finish, in km<input class="inp" type="number" inputmode="numeric" id="ecEdF" min="10" value="${e.finish}" ${dis}><small class="muted">Suggested: ${fmt(suggestFinish(e.days, e.counts))} km, two thirds of doing everything every day, so days can be missed. The most this length could reach is ${fmt(e.days * dayMax(e.counts))} km.</small></label>
@@ -756,6 +1071,7 @@ A.ecAdmName = async ({ id, n, keep }, el) => {
   try {
     await (await ecApi()).adminName(id, n, !!keep);
     await ecAdmLoad();
+    ecLoad(true);
     toast(keep ? 'Kept, and shown again' : 'Taken off. They travel on unseen until they choose another.');
   } catch (e) {
     el.disabled = false;

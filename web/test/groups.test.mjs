@@ -99,7 +99,7 @@ test('stops sit at their share of the route, the first at the start and the last
 test('every route has a name, an area, at least six stops with unique names, and shares from 0 to 1', () => {
   for (const [k, r] of Object.entries(ROUTES)) {
     assert.ok(r.name, k);
-    assert.ok(r.area === 'ie' || r.area === 'uk', k);
+    assert.ok(['ie', 'uk', 'eu'].includes(r.area), k);
     assert.ok(r.marks.length >= 6, k + ' has ' + r.marks.length + ' stops');
     assert.equal(new Set(r.marks).size, r.marks.length, k + ' repeats a stop');
     assert.equal(r.at.length, r.marks.length, k);
@@ -111,7 +111,10 @@ test('every route has a name, an area, at least six stops with unique names, and
     );
     if (r.ll)
       for (const [lat, lon] of r.ll)
-        assert.ok(lat > 49.5 && lat < 59 && lon > -10.7 && lon < 2, k + ' is in Ireland or Britain');
+        if (r.area === 'eu')
+          // the Camino Francés: across the north of Spain, from just inside France
+          assert.ok(lat > 42 && lat < 43.5 && lon > -9 && lon < -1, k + ' is on the Camino');
+        else assert.ok(lat > 49.5 && lat < 59 && lon > -10.7 && lon < 2, k + ' is in Ireland or Britain');
   }
   for (const old of ['waw', 'shannon', 'coast', 'lejog', 'climb'])
     assert.ok(ROUTES[old], 'journeys already saved keep ' + old);

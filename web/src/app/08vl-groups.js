@@ -202,26 +202,32 @@ const routeSpan = r => {
 };
 /* the route's name inside a sentence */
 const routeIn = r => r.name.replace(/^The /, 'the ');
-/* the routes as a choice, under Ireland and Britain: options for a select, or a list of buttons with drawings */
-const routeOptions = sel =>
-  ROUTE_AREAS.map(
-    ([a, label]) =>
-      `<optgroup label="${label}">${Object.entries(ROUTES)
-        .filter(([, r]) => r.area === a)
-        .map(([k, r]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(r.name)}</option>`)
-        .join('')}</optgroup>`,
-  ).join('');
+/* the routes as a choice, under Ireland and Britain: options for a select, or a list of buttons with drawings.
+   A route further afield (the Camino) is for Ember's own challenges, so only an admin's form asks for `all` */
+const routeAreas = all => ROUTE_AREAS.filter(([a]) => all || a !== 'eu');
+const routeOptions = (sel, all = false) =>
+  routeAreas(all)
+    .map(
+      ([a, label]) =>
+        `<optgroup label="${label}">${Object.entries(ROUTES)
+          .filter(([, r]) => r.area === a)
+          .map(([k, r]) => `<option value="${k}" ${sel === k ? 'selected' : ''}>${esc(r.name)}</option>`)
+          .join('')}</optgroup>`,
+    )
+    .join('');
 const routePick = (sel, act) =>
-  ROUTE_AREAS.map(
-    ([a, label]) =>
-      `<div class="jr-area"><h3 class="small muted">${label}</h3>${Object.entries(ROUTES)
-        .filter(([, r]) => r.area === a)
-        .map(
-          ([k, r]) =>
-            `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${routeSpan(r) === r.name ? '' : esc(routeSpan(r)) + ', '}${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
-        )
-        .join('')}</div>`,
-  ).join('');
+  routeAreas(false)
+    .map(
+      ([a, label]) =>
+        `<div class="jr-area"><h3 class="small muted">${label}</h3>${Object.entries(ROUTES)
+          .filter(([, r]) => r.area === a)
+          .map(
+            ([k, r]) =>
+              `<button class="chk jr-route" data-act="${act}" data-r="${k}" aria-pressed="${sel === k}">${routeThumb(k)}<span><b>${esc(r.name)}</b><small class="muted" style="display:block;font-weight:400">${routeSpan(r) === r.name ? '' : esc(routeSpan(r)) + ', '}${r.marks.length} stamps</small></span><span class="tb"></span></button>`,
+          )
+          .join('')}</div>`,
+    )
+    .join('');
 /* who is on which stretch, by the names they chose: the map in words, with no figures and no order within */
 function grStretches(ch, finish, people) {
   const marks = landmarks(ch, finish),

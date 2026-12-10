@@ -444,7 +444,7 @@ async function drawCard({ big, label, lines = [], foot = '' }) {
 async function shareCard(card, name) {
   let blob = null;
   try {
-    blob = await drawCard(card);
+    blob = card.blob ? await card.blob() : await drawCard(card); // a card may bring a picture of its own
   } catch (e) {}
   if (!blob) return toast('The picture could not be made here.');
   const file = new File([blob], name + '.png', { type: 'image/png' });

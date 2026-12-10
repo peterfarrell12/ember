@@ -504,6 +504,9 @@ declare global {
   const cleanOpen: typeof m40.cleanOpen;
   const stretches: typeof m40.stretches;
   const stretchOf: typeof m40.stretchOf;
+  const reachedBy: typeof m40.reachedBy;
+  const bestsOf: typeof m40.bestsOf;
+  const cleanWall: typeof m40.cleanWall;
   const togetherWords: typeof m40.togetherWords;
   const coachCopy: typeof m40.coachCopy;
   const cleanCoachCopy: typeof m40.cleanCoachCopy;
@@ -826,6 +829,7 @@ declare global {
   const appsSince: typeof m64.appsSince;
   const PUSH_COACH: typeof m65.PUSH_COACH;
   const PUSH_CLIENT: typeof m65.PUSH_CLIENT;
+  const PUSH_OWN: typeof m65.PUSH_OWN;
   const PUSH_LEVELS: typeof m65.PUSH_LEVELS;
   const levelsFor: typeof m65.levelsFor;
   const pushLevel: typeof m65.pushLevel;

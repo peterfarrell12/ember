@@ -14,6 +14,9 @@ import {
   adminDraft,
   suggestFinish,
   OPEN_MIN,
+  reachedBy,
+  bestsOf,
+  cleanWall,
 } from '../src/app/challenges.js';
 import { januaryTemplate, cleanChallenge, landmarks, dayKm, ROUTES } from '../src/app/groups.js';
 
@@ -144,4 +147,72 @@ test('the challenge the migration creates is the January template, stop for stop
     ),
     false,
   );
+});
+
+test('milestones count how many have been through each stop, from the same counts as the stretches', () => {
+  const ch = cleanOpen(row()),
+    legs = [5, 4, 0, 3, 0, 0, 0, 0, 0, 0, 0, 2],
+    by = reachedBy(ch, legs);
+  assert.equal(by.length, ROUTES.waw.marks.length);
+  assert.equal(by[0].n, 14, 'everyone has been at the start');
+  assert.equal(by[1].n, 9);
+  assert.equal(by[3].n, 5);
+  assert.equal(by[11].n, 2, 'the last stop: those who finished');
+  assert.ok(
+    by.every((m, i) => !i || m.n <= by[i - 1].n),
+    'never more further on',
+  );
+  assert.equal(reachedBy(ch, null), null, 'nothing with fewer than three travellers');
+});
+
+test("a traveller's bests are counted from their own days alone", () => {
+  const days = [
+    { d: '2027-01-04', km: 10, kept: 1 },
+    { d: '2027-01-05', km: 100, kept: 31 },
+    { d: '2027-01-06', km: 25, kept: 3 },
+    { d: '2027-01-08', km: 50, kept: 9 },
+    { d: '2027-01-09', km: 0, kept: 0 },
+  ];
+  assert.deepEqual(bestsOf(days, 15), { run: 3, full: 1, best: 100, bestOn: '2027-01-05', out: 4 });
+  assert.deepEqual(bestsOf([], 15), { run: 0, full: 0, best: 0, bestOn: '', out: 0 });
+  // across a month's end
+  assert.equal(
+    bestsOf(
+      [
+        { d: '2027-01-31', km: 10, kept: 1 },
+        { d: '2027-02-01', km: 10, kept: 1 },
+      ],
+      15,
+    ).run,
+    2,
+  );
+});
+
+test('the finishers wall keeps only names that may be shown, in the order given', () => {
+  assert.deepEqual(cleanWall([{ name: 'Early Bird' }, { name: 'me@mail.ie' }, { name: ' Deirdre ', me: true }, null]), [
+    { name: 'Early Bird', me: false },
+    { name: 'Deirdre', me: true },
+  ]);
+  assert.deepEqual(cleanWall(undefined), []);
+});
+
+test('the second migration adds the 2027 calendar as drafts, each stop for stop, and changes nothing joined', () => {
+  const sql = fs.readFileSync(
+    new URL('../../supabase/migrations/20261229100000_ember_challenge_extras.sql', import.meta.url),
+    'utf8',
+  );
+  const rows = [...sql.matchAll(/'([a-z]+)', '(2027-\d\d-\d\d)', (\d+), 15, (\d+), array\[([\d,]+)\], 'draft'\)/g)];
+  assert.equal(rows.length, 9);
+  for (const [, route, start, days, finish, stops] of rows) {
+    assert.ok(Object.prototype.hasOwnProperty.call(ROUTES, route), route);
+    assert.equal(Number(finish), suggestFinish(Number(days), 15), route + ': the suggested finish');
+    const d = adminDraft({ name: 'x', route, start, days: Number(days), counts: 15, finish: Number(finish) });
+    assert.deepEqual(stops.split(',').map(Number), d.stops, route + ': its stops');
+  }
+  assert.ok(ROUTES.camino && ROUTES.camino.marks.length === 12, 'the Camino is a route');
+  // the switch for notifications is off until someone turns it on
+  assert.match(sql, /add column notify boolean not null default false/);
+  // a notification names the challenge and never a figure
+  for (const m of sql.matchAll(/push_add\([^;]+;/g))
+    assert.equal(/km|kept|total \|\||m\.km/.test(m[0].replace(/total >= c\.finish/, '')), false, m[0]);
 });

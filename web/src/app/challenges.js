@@ -1,6 +1,6 @@
 // @ts-check
 // Ember challenges: journeys Ember itself sets up, that anyone with an account can join, with a coach or
-// without (supabase/migrations/20261228100000_ember_challenges.sql). The rules of a journey are in groups.js and
+// without (supabase/migrations/20261228100000_ember_challenges.sql, and 20261229100000 for the second round). The rules of a journey are in groups.js and
 // hold here unchanged: behaviours only, the database works out the kilometres from which of the four counted
 // things were kept each day, and nobody is ranked. This file holds what is particular to a challenge open to
 // everyone: the name others may see, the stretches of the route with how many travellers are on each, what
@@ -52,6 +52,7 @@ export function cleanOpen(row) {
           hidden: !!me.hidden,
           km: Math.max(0, Math.round(Number(me.km) || 0)),
           fin: /^\d{4}-\d\d-\d\d$/.test(String(me.fin || '')) ? String(me.fin) : '',
+          notify: !!me.notify,
         }
       : null,
   };
@@ -79,6 +80,77 @@ export function stretchOf(ch, km) {
   const marks = landmarks(ch),
     reached = marks.filter(m => m.km <= km).length;
   return reached >= marks.length ? -1 : Math.max(0, reached - 1);
+}
+
+/**
+ * Milestones: how many travellers have reached each stop, the start included (everyone). Counted from the same
+ * `legs` the stretches use, so nothing new is asked of the database; a count and never a name, and never an
+ * order. Returns null when the database gave no counts (fewer than three travellers).
+ * @param {ReturnType<typeof cleanOpen>} ch
+ * @param {any} legs
+ * @returns {{ name: string, km: number, i: number, n: number }[] | null}
+ */
+export function reachedBy(ch, legs) {
+  if (!ch || !Array.isArray(legs)) return null;
+  const marks = landmarks(ch),
+    out = [];
+  let run = 0;
+  for (let i = marks.length - 1; i >= 0; i--) {
+    run += Math.max(0, Math.round(Number(legs[i]) || 0));
+    out.unshift({ ...marks[i], n: run });
+  }
+  return out;
+}
+
+/**
+ * A traveller's own bests in a challenge, counted on their device from their own days: the longest run of days
+ * with something counted, the days on which every counted thing was kept, the furthest single day and the days
+ * on the road. Against nobody else: these are never sent or compared.
+ * @param {{ d: string, km: number, kept: number }[]} days
+ * @param {number} counts
+ */
+export function bestsOf(days, counts) {
+  const on = (Array.isArray(days) ? days : [])
+      .filter(x => x && x.km > 0 && /^\d{4}-\d\d-\d\d$/.test(String(x.d)))
+      .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)),
+    all = counts & 15 || 15,
+    next = d => {
+      const t = new Date(d + 'T12:00:00Z');
+      t.setUTCDate(t.getUTCDate() + 1);
+      return t.toISOString().slice(0, 10);
+    };
+  let run = 0,
+    cur = 0,
+    prev = '',
+    best = 0,
+    bestOn = '',
+    full = 0;
+  for (const x of on) {
+    cur = prev && next(prev) === x.d ? cur + 1 : 1;
+    prev = x.d;
+    if (cur > run) run = cur;
+    if (x.km > best) {
+      best = x.km;
+      bestOn = x.d;
+    }
+    if ((x.kept & all) === all) full++;
+  }
+  return { run, full, best, bestOn, out: on.length };
+}
+
+/**
+ * The finishers wall as the database gives it: the names of those who reached the finish and chose to be seen,
+ * in the order they joined (never the order they finished), each checked as a name is.
+ * @param {any} wall
+ * @returns {{ name: string, me: boolean }[]}
+ */
+export function cleanWall(wall) {
+  const out = [];
+  for (const x of Array.isArray(wall) ? wall : []) {
+    const name = x && openName(x.name);
+    if (name) out.push({ name, me: !!x.me });
+  }
+  return out.slice(0, 60);
 }
 
 /**
@@ -198,14 +270,18 @@ export function challengesApi(client) {
     leave: id => rpc('ember_challenge_leave', { p_id: id }),
     /** Send their own days: [{ d, kept }]. */
     publish: (id, days) => rpc('ember_challenge_publish', { p_id: id, p_days: days }),
-    /** { me, n, fin, week, total?, legs?, near }. */
+    /** { me, n, fin, week, total?, legs?, near, wall }. */
     view: id => rpc('ember_challenge_view', { p_id: id }),
     report: (id, name) => rpc('ember_challenge_report', { p_id: id, p_name: name }),
+    /** The person's own switch for the two notifications (the evening before, a stop reached). */
+    notify: (id, on) => rpc('ember_challenge_notify', { p_id: id, p_on: !!on }),
     /* ----- Ember's own side ----- */
     isAdmin: () => rpc('ember_is_admin'),
     adminList: () => rpc('ember_admin_challenges'),
     adminSave: draft => rpc('ember_admin_challenge_save', { p: draft }),
     adminDel: id => rpc('ember_admin_challenge_del', { p_id: id }),
+    /** How many reported names wait for an admin: a number for the bell, 0 for anyone else. */
+    adminWaiting: () => rpc('ember_admin_waiting'),
     adminName: (id, name, keep) => rpc('ember_admin_name', { p_id: id, p_name: name, p_keep: !!keep }),
   };
 }

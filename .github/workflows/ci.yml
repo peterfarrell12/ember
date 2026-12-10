@@ -115,6 +115,9 @@ jobs:
       - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
         working-directory: supabase
         run: npm run test:own
+      - name: Ember challenges (joining, what is seen, the finishers wall, notifications only when asked for)
+        working-directory: supabase
+        run: npm run test:challenges
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs
