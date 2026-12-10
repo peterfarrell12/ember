@@ -730,6 +730,32 @@ The week's figures from their diary: ${v.figures}.
 Their answers:\n${v.answers}
 The coach's reply to the previous check-in, for continuity: ${v.last || "none"}`,
   },
+  // A person's own check-in, drafted from their own words ("Check-ins for everyone", part C, Peter's approval of
+  // 10 December 2026). Only what they typed is sent: nothing from their diary, a watch or a coach.
+  myck_draft: {
+    tier: "default",
+    json: true,
+    check: formDraftCheck,
+    vars: ["ask"],
+    build: (v) =>
+      `You help someone write a short check-in they will answer themselves, on a schedule they choose, in a food and training app. It is private to them. Write 3 to 8 questions from what they ask for.
+Rules: plain, warm, short questions they can answer in a few seconds each. One thing per question. General guidance only: no diagnosis, nothing about medication or doses, no question that pushes eating less, judges a body or asks them to rate their appearance. Do not ask for figures the app already has: calories, protein, steps, sleep hours, weight or sessions done. No emoji.
+Each question has a kind, one of: "scale5" (1 to 5), "scale" (1 to 10), "num" (a number, give its unit in "u"), "yn" (yes or no), "text" (a few words), "long" (a written answer).
+Reply with only JSON: {"title": a short title, "qs": [{"t": the question, "k": its kind, "u": unit if num}]}
+What they ask for: ${v.ask}`,
+  },
+  // A person reading their own last month of answers to a check-in of their own, on a tap. Only the answers go,
+  // with the dates; nothing from the diary or a watch.
+  myck_read: {
+    tier: "default",
+    json: true,
+    check: (r) => (r && typeof r.read === "string" && r.read.trim() ? r : null),
+    vars: ["title", "answers"],
+    build: (v) =>
+      `Someone has answered a check-in of their own, "${v.title}", over the last month. Read their answers and tell them, kindly and plainly, what you notice: what moved, what held steady, and any pattern by day or week. Work only from the answers given; never invent a figure. Observations only: no diagnosis, no medical or diet advice, nothing that judges their body. No emoji, no markdown.
+Reply with only JSON: {"read": three to five short sentences addressed to them as "you", "notice": [up to three short lines, each one thing worth noticing]}
+Their answers, one line a date:\n${v.answers}`,
+  },
   // New in the web app: a week of meals to the person's own targets, with a shopping list.
   meal_plan: {
     tier: "default",

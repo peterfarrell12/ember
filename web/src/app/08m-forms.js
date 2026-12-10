@@ -888,7 +888,8 @@ A.cgCheckin = ({ kind } = {}) => {
    kept answers never leave the device until the person sends the form, and go when they sign out. */
 const fmPhone = () => isNative() || matchMedia('(max-width: 640px)').matches;
 let FST = null;
-const fmDraftKey = d => [d.kind, d.form.title || '', d.form.qs.length, d.kind === 'pkg' ? d.week : ''].join('|');
+const fmDraftKey = d =>
+  [d.kind, d.form.title || '', d.form.qs.length, d.kind === 'pkg' || d.kind === 'mine' ? d.week : ''].join('|');
 const fmDraftAt = () => 'ember:fmDraft:' + (Store.uid || 'me');
 function fmDraftGet(d) {
   const all = LS.get(fmDraftAt()) || {},
@@ -958,7 +959,7 @@ A.fmNext = () => {
     a = formRead(FST.qs, FST.pre).answers[i];
   if (q.r && !(a && a.a) && !pv) return toast('Please answer this one: it is needed.');
   const nx = [...Array(FST.qs.length).keys()].find(j => j > i && fmAsked(j));
-  if (nx == null) return pv ? closeSheet() : A.cgCheckinSend();
+  if (nx == null) return pv ? closeSheet() : FST.send ? A[FST.send]() : A.cgCheckinSend();
   if (!pv && FILL) fmDraftPut(FILL, nx);
   fmStep(nx);
 };
@@ -977,6 +978,7 @@ A.fmRestart = () => {
   if (!FILL) return;
   fmDraftDrop(FILL);
   closeSheet();
+  if (FILL.kind === 'mine') return A.mckAnswer({ id: FILL.id }); // a person's own check-in (08wp-myck.js)
   A.cgCheckin({ kind: FILL.kind });
 };
 A.cgCheckinSend = async () => {

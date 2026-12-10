@@ -2424,6 +2424,7 @@ async function boot() {
     await loadCO();
     await cyLoad(); // her cycle record, a document of its own (08wl-cycle.js)
     await shopLoad(); // the shopping list, a document of its own (05k-shop.js)
+    await mckLoad(); // a person's own check-ins, a document of their own (08wp-myck.js)
     S.days = {};
     S.days[today()] = { ...newDay(today()), ...((await Store.get('days', today())) || {}) };
   } catch (e) {

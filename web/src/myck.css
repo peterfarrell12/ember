@@ -1,0 +1,183 @@
+/* A person's own check-ins (08wp-myck.js): the list, a check-in's page, the builder */
+
+/* ---------- the list ---------- */
+.mck-list {
+  padding: 4px 0;
+}
+.mck-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 12px 0 0;
+}
+.mck-r + .mck-r {
+  border-top: 1px solid var(--line);
+}
+.mck-o {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mck-o .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mck-o .pill {
+  flex: none;
+}
+.mck-run {
+  color: var(--ember);
+  font-weight: 700;
+}
+#mckProg .entry {
+  width: 100%;
+  text-align: left;
+}
+
+/* ---------- a check-in's page ---------- */
+.mck-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 12px 14px;
+}
+.mck-sum {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin: var(--s3) 2px;
+}
+.mck-sum > div {
+  display: flex;
+  flex-direction: column;
+}
+.mck-sum b {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.mck-sum small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.mck-sum .btn {
+  margin-left: auto;
+  width: auto;
+}
+.mck-line h3,
+.mck-words h3 {
+  margin: 0;
+  font-size: 15px;
+  min-width: 0;
+}
+.mck-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--s4);
+  margin: 6px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.mck-figs b {
+  color: var(--ink);
+}
+.mck-ch {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  padding: 8px 0;
+  font-size: 14px;
+}
+.mck-ch + .mck-ch {
+  border-top: 1px solid var(--line);
+}
+.mck-ch .grow {
+  min-width: 0;
+}
+.mck-w {
+  padding: 8px 0;
+}
+.mck-w + .mck-w {
+  border-top: 1px solid var(--line);
+}
+.mck-w p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mck-cmp {
+  margin-top: var(--s3);
+}
+.mck-cr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s2);
+  padding: 8px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.mck-cr + .mck-cr {
+  border-top: 1px solid var(--line);
+}
+.mck-cr.head {
+  font-size: 12px;
+}
+.mck-notice {
+  margin: var(--s3) 0;
+  padding-left: 18px;
+}
+.mck-notice li + li {
+  margin-top: 4px;
+}
+
+/* ---------- the builder ---------- */
+.mck-q {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px auto;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 380px) {
+  .mck-q {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mck-q select {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .mck-q .icon-btn {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+.mck-qs {
+  margin-top: 6px;
+}
+.mck-days {
+  margin-top: -4px;
+}
+
+/* ---------- on a computer: the head of the page spans both columns; the cards flow under it ---------- */
+@media (min-width: 1000px) {
+  body.mew .mw > .mck-span,
+  body.mew .mw > #mckTop,
+  body.mew .mw > #mckSum,
+  body.mew .mw > #mckList,
+  body.mew .mw > #mckStart {
+    column-span: all;
+    max-width: 640px;
+  }
+}
