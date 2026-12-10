@@ -89,6 +89,7 @@ export const MODULES = [
   'progplan.js',
   'workout.js',
   'team.js',
+  'calfeed.js',
 ];
 
 export const numbered = dir =>

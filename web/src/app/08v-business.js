@@ -342,10 +342,12 @@ A.coRecommend = () => {
 };
 
 /* ---------- the fortnight ahead, across every client: calls, check-ins due, phases ending, leads to get back to ---------- */
-function coAgenda() {
+/* What is coming up for the coach, day by day: the dashboard's Today and fortnight (13 days on from today), and
+   the calendar link (calfeed). Each carries `k`, its kind on the calendar link, and `n`, the person's name. */
+function coAgenda(days = 13) {
   const out = [],
     tk = today(),
-    end = addDays(tk, 13);
+    end = addDays(tk, days);
   // calls booked into the times the coach put up
   if (coachingOn() && Store.durable) {
     if (!SL.list) slotsLoad();
@@ -361,6 +363,8 @@ function coAgenda() {
           s: 'Booked by them, ' + x.mins + ' min',
           id: c.id,
           tab: 'cal',
+          k: 'slot',
+          n: c.name,
         });
     }
   }
@@ -380,6 +384,9 @@ function coAgenda() {
             s: r ? 'In their calendar' : 'Offered, not answered yet',
             id: c.id,
             tab: 'cal',
+            k: 'call',
+            n: c.name,
+            mins: e.min,
           });
       }
     const f = rec.ck;
@@ -400,6 +407,8 @@ function coAgenda() {
             s: f.title || 'Check-in',
             id: c.id,
             tab: 'ck',
+            k: 'ck',
+            n: c.name,
           });
       }
     }
@@ -413,11 +422,22 @@ function coAgenda() {
         s: p.n,
         id: c.id,
         tab: 'prog',
+        k: 'phase',
+        n: c.name,
       });
   }
   for (const l of CO.leads || [])
     if (leadOpen(l) && l.follow && l.follow >= tk && l.follow <= end)
-      out.push({ d: l.follow, tm: '', icon: 'users', t: 'Get back to ' + l.n, s: 'Lead', lead: l.id });
+      out.push({
+        d: l.follow,
+        tm: '',
+        icon: 'users',
+        t: 'Get back to ' + l.n,
+        s: 'Lead',
+        lead: l.id,
+        k: 'lead',
+        n: l.n,
+      });
   return out.sort((a, b) => (a.d + (a.tm || '99') < b.d + (b.tm || '99') ? -1 : 1));
 }
 function coAgendaCard() {
