@@ -260,7 +260,7 @@ function meSidebar() {
     `<div class="sb-g">Your day</div>
     ${item('today', 'home', 'Overview')}
     ${item('nutrition', 'fork', 'Nutrition', ['nutrition', 'cookbook', 'shop'].includes(S.tab))}
-    ${item('train', 'dumbbell', 'Fitness')}
+    ${item('train', 'dumbbell', 'Fitness', ['train', 'pbuild'].includes(S.tab))}
     <button class="sb-i" data-act="tab" data-tab="hub" data-tour="nav.hub" ${S.tab === 'hub' ? 'aria-current="page"' : ''}>${ic('grid')}<span>Hub</span>${hubCount() ? `<b class="sb-n hot">${hubCount()}</b>` : ''}</button>
     <div class="sb-g">Your progress</div>
     ${item('progress', 'chart', 'Progress', S.tab === 'progress' && !ins && !hab)}
