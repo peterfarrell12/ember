@@ -198,7 +198,7 @@ test('the finishers wall keeps only names that may be shown, in the order given'
 
 test('the second migration adds the 2027 calendar as drafts, each stop for stop, and changes nothing joined', () => {
   const sql = fs.readFileSync(
-    new URL('../../supabase/migrations/20261229100000_ember_challenge_extras.sql', import.meta.url),
+    new URL('../../supabase/migrations/20261230100000_ember_challenge_extras.sql', import.meta.url),
     'utf8',
   );
   const rows = [...sql.matchAll(/'([a-z]+)', '(2027-\d\d-\d\d)', (\d+), 15, (\d+), array\[([\d,]+)\], 'draft'\)/g)];

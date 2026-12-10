@@ -77,6 +77,7 @@ import * as m74 from './roadplan.js';
 import * as m75 from './progplan.js';
 import * as m76 from './workout.js';
 import * as m77 from './team.js';
+import * as m78 from './calfeed.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -151,6 +152,7 @@ declare global {
   const recipeAccess: typeof m5.recipeAccess;
   const contextAccess: typeof m5.contextAccess;
   const inviteAccess: typeof m5.inviteAccess;
+  const calFeedUrl: typeof m5.calFeedUrl;
   const signInFromLink: typeof m5.signInFromLink;
   const signOut: typeof m5.signOut;
   const TASKS: typeof m6.TASKS;
@@ -1034,4 +1036,12 @@ declare global {
   const teamThread: typeof m77.teamThread;
   const teamConsent: typeof m77.teamConsent;
   const teamJoinWords: typeof m77.teamJoinWords;
+  const FEED_BACK: typeof m78.FEED_BACK;
+  const FEED_AHEAD: typeof m78.FEED_AHEAD;
+  const FEED_MAX: typeof m78.FEED_MAX;
+  const FEED_KINDS: typeof m78.FEED_KINDS;
+  const LATER_WHAT: typeof m78.LATER_WHAT;
+  const feedClean: typeof m78.feedClean;
+  const feedName: typeof m78.feedName;
+  const feedTitle: typeof m78.feedTitle;
 }

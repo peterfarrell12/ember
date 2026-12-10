@@ -188,7 +188,7 @@ function coSetSecs() {
         i: 'chat',
         g: 'Coaching',
         line: (CO.snips || []).length + ' saved replies',
-        find: ['When you reply', 'Saved replies', 'Times for calls'],
+        find: ['When you reply', 'Saved replies', 'Times for calls', 'Google Calendar', 'Calendar link', 'Outlook'],
         body: coSetMsg,
       },
       pushAcct() && {
@@ -509,6 +509,13 @@ function coSetMsg() {
             'Clients book one of your open times. Nobody sees who else has booked.',
             slots ? slots + ' open' : 'None open',
           ),
+          Store.durable &&
+            stLink(
+              'calFeed',
+              'Your calendar in Google',
+              'Calls, check-ins due and what you put off, in Google Calendar, Apple or Outlook',
+              CO.feed ? 'On' : 'Off',
+            ),
         ])
       : '')
   );

@@ -118,6 +118,9 @@ jobs:
       - name: Ember challenges (joining, what is seen, the finishers wall, notifications only when asked for)
         working-directory: supabase
         run: npm run test:challenges
+      - name: A coach's calendar link (what the key opens, replaced, turned off)
+        working-directory: supabase
+        run: npm run test:calfeed
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs
