@@ -203,6 +203,11 @@ function viewTraining() {
     ws = wk[7],
     ss = TR.sess.filter(s => s.kind === 'train');
   const inWk = (s, w) => s.d >= w && s.d < addDays(w, 7);
+  if (!ss.length && mineOn() && navNew()) {
+    // the person's own Progress: what to do to fill this, with their programme where they have one
+    const p = activeProg();
+    return `<section class="card stack" id="prTrainNone"><h2>Training</h2><p class="small muted">${p ? `You are on <b>${esc(p.n)}</b>, ${p.days.length} ${p.days.length === 1 ? 'day' : 'days'} a week. Finish its first session and your sessions, strength, volume and records build up here.` : 'Finish a session in Ember and your sessions, strength, volume and records build up here. A programme lays your weeks out for you.'}</p><button class="btn" data-act="tab" data-tab="train">${ic('dumbbell')} ${p ? 'Go to today’s session' : 'Go to Fitness'}</button></section>`;
+  }
   if (!ss.length)
     return `<section class="card stack"><h2>Training</h2><p class="empty">Finish a training session and your load, volume, muscle balance and records build up here.</p><button class="btn" data-act="tab" data-tab="train">${ic('dumbbell')} Go to Train</button></section>`;
   const load = wk.map(w => ss.filter(s => inWk(s, w)).reduce((a, s) => a + (s.load || (s.rpe || 6) * s.dur), 0)),

@@ -7,6 +7,12 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+// a part of Progress: a door on the summary, the list beside the page on a computer, or the switcher in a
+// section's header on a phone
+const pview = async (p, v) => {
+  if (!(await p.locator(`[data-act="pview"][data-v="${v}"]`).count())) await p.click('[data-act="prSwitch"]');
+  await p.click(`[data-act="pview"][data-v="${v}"] >> nth=0`);
+};
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
@@ -128,9 +134,9 @@ try {
     const pg = await open({ width: 390 });
     await pg.click('.tabs [data-tab="today"]');
     await pg.click('#fvProgress [data-tab="progress"]');
-    await pg.click('[data-act="pview"][data-v="weight"]');
-    await pg.waitForSelector('#pgStrip');
-    assert.equal(await pg.innerText('[data-act="pview"][data-v="weight"]'), 'Body');
+    await pview(pg, 'weight');
+    await pg.waitForSelector('#pgMeas');
+    assert.match(await pg.innerText('#nvProgress'), /Body/);
     assert.match(await text(pg, '#pgMeas'), /Measurements \| Log body stats/);
     await pg.click('#pgMeas [data-act="pgBody"]');
     await pg.fill('#pgFat', '22.5');
@@ -140,6 +146,7 @@ try {
     await pg.waitForSelector('.toast:has-text("Saved")');
     await pg.waitForFunction(() => /Waist[\s\S]*88 cm/.test(document.querySelector('#pgMeas').innerText));
     assert.match(await text(pg, '#pgMeas'), /Body fat \| 22\.5%/);
+    await pg.waitForSelector('#pgStrip');
     assert.match(await text(pg, '#pgStrip'), /Waist \| 88 cm \| Measured once in the period/);
     await noSideScroll(pg);
     await shot(pg, 'progress-mine-390');
