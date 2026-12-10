@@ -269,9 +269,11 @@ function render() {
                           ? questsHead() + viewQuests()
                           : S.tab === 'devices' && navNew()
                             ? viewDevices()
-                            : S.tab === 'settings' && guided()
-                              ? viewMySettings()
-                              : viewMore()) +
+                            : S.tab === 'cal' && navNew()
+                              ? viewCal()
+                              : S.tab === 'settings' && guided()
+                                ? viewMySettings()
+                                : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

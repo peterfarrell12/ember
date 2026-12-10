@@ -246,7 +246,31 @@ function calPattern() {
       <p class="tiny muted">${guided() ? '' : 'Ember does not send reminders yet. '}This puts the next four weeks, as planned today, into your own calendar, with an alert half an hour before anything that has a time. If the plan changes, add it again: the entries update rather than double up.</p></section>`;
 }
 let CAL = null;
+/* With the five-tab frame the calendar is a page of its own (owner's request, 10 December 2026: "Calendar needs
+   to be a page rather than a popup"), tab `cal`, with a way back to where it was opened from. The device-only
+   tests keep the sheet. */
+const calAsPage = () => navNew();
+/* picking a day folds the month back to its week on a phone; on a computer's page the month stays open, on the
+   day's month */
+function calKeepMonth() {
+  CAL.open = S.tab === 'cal' && calAsPage() && meDesk();
+  if (CAL.open) CAL.cur = CAL.sel.slice(0, 7);
+}
+const calFresh = date => {
+  const sel = date || (S.tab === 'today' ? S.date : today());
+  // on a computer the month is open beside the day, there is room for it
+  return { mode: 'new', fwd: 4, back: 0, sel, cur: sel.slice(0, 7), open: meDesk(), mv: '', dir: 0, from: 'today' };
+};
 A.cal = ({ date } = {}) => {
+  if (calAsPage()) {
+    const from = S.tab === 'cal' ? (CAL && CAL.from) || 'today' : S.tab;
+    closeAll(); // opened from a sheet (a session, Reminders, Ember AI): the page takes its place
+    if (!CAL || S.tab !== 'cal' || date) CAL = calFresh(date);
+    CAL.from = ['today', 'train', 'nutrition', 'hub', 'you', 'progress'].includes(from) ? from : 'today';
+    if (S.tab === 'cal') return render();
+    window.scrollTo(0, 0);
+    return A.tab({ tab: 'cal' });
+  }
   if (CAL) return;
   // with an account: the week strip with the day under it (calDraw, below); the device-only tests keep Plan and Month
   const nw = guided();
@@ -295,7 +319,7 @@ A.calSel = ({ date }) => {
     if (CAL.mv) return calMoveCan(CAL.mv, date) ? A.calMoveTo({ from: CAL.mv, to: date }) : toast(calMoveWhy(date));
     CAL.dir = date > CAL.sel ? 1 : date < CAL.sel ? -1 : 0;
     CAL.sel = date;
-    CAL.open = false;
+    calKeepMonth();
     return renderCal();
   }
   CAL.sel = date;
@@ -320,7 +344,7 @@ A.calToday = () => {
   if (calNew()) {
     CAL.dir = today() > CAL.sel ? 1 : -1;
     CAL.sel = today();
-    CAL.open = false;
+    calKeepMonth();
     return renderCal();
   }
   CAL.sel = CAL.cur = today();
@@ -482,10 +506,11 @@ A.calMove = ({ date }) => {
     // on the new calendar a session is moved by tapping the day it goes to
     calBack();
     CAL.mv = date;
-    CAL.open = false;
+    calKeepMonth();
     renderCal();
     const b = $('#calBody');
     if (b) b.scrollTop = 0; // the strip, where the day is tapped, is at the top
+    if (S.tab === 'cal') window.scrollTo(0, 0);
     return;
   }
   const opts = Array.from({ length: 10 }, (_, i) => addDays(today(), i)).filter(k => k !== date && !trainPlanned(k));
@@ -723,7 +748,8 @@ A.calItem = ({ date, i }) => {
    behind the button in the header. The strip, the month and the marks are shared with the coach's calendar of
    a client (07ca-calstrip.js, calview.js). Nothing new is stored: it draws what planFor, the habits, the cycle
    record and the day summaries already hold. */
-const calNew = () => !!CAL && CAL.mode === 'new';
+// the page keeps CAL while another tab is open, so it counts only while the page is the one on screen
+const calNew = () => !!CAL && CAL.mode === 'new' && (!calAsPage() || S.tab === 'cal');
 let calWas = ''; // the moved sessions as they stood before the last move, for Undo
 /* what counts on a day. On a day gone by, something that was neither done nor marked missed is left out of the
    ring: an event nobody ticked says nothing either way. */
@@ -782,7 +808,7 @@ CS_SWIPE.calDay = s => {
   if (!calNew() || !s.x || CAL.mv) return;
   CAL.dir = s.x;
   CAL.sel = addDays(CAL.sel, s.x);
-  CAL.open = false;
+  calKeepMonth();
   renderCal();
 };
 A.calSet = () => {
@@ -898,19 +924,31 @@ function calAhead() {
   return `<section class="card stack" id="calAhead"><h2>Coming up</h2>${head}${rows.length ? `<div>${rows.join('')}</div>` : p ? `<p class="small muted">Nothing else is planned in the next four weeks.</p>` : ''}</section>`;
 }
 function calDraw(b) {
-  const tk = today(),
-    keep = b.scrollTop,
+  const keep = b.scrollTop,
     sb = $('#calSetB');
   if (sb) sb.innerHTML = calPattern(); // the settings sheet, when it is open over the calendar
+  b.innerHTML = calHtml();
+  CAL.dir = 0;
+  b.scrollTop = keep;
+}
+/* the calendar as a page: the way back, the settings button, and on a computer the month and the day side by side
+   with what is coming up under the day */
+function viewCal() {
+  if (!CAL || CAL.mode !== 'new') CAL = calFresh(today());
+  const html = `${nvBackHead('Calendar', CAL.from || 'today', 'calHead', `<button class="icon-btn solid" data-act="calSet" aria-label="Calendar settings">${ic('sliders')}</button>`)}<div class="cal-pg" id="calBody">${calHtml()}</div>`;
+  CAL.dir = 0;
+  return html;
+}
+function calHtml() {
+  const tk = today();
   const shown = CAL.open ? CAL.cur : weekMonth(CAL.sel),
     can = CAL.mv ? moveTargets(CAL.open ? monthKeys(CAL.cur) : weekKeys(CAL.sel), k => calMoveCan(CAL.mv, k)) : null,
     mvName = CAL.mv && activeProg() ? sessionOn(CAL.mv).n : 'this session';
-  b.innerHTML = `${csHead({ title: monthTitle(shown), open: CAL.open, tog: 'calFold', nav: 'calNav', today: 'calToday', away: CAL.sel !== tk || (CAL.open && CAL.cur !== tk.slice(0, 7)) })}
+  const page = S.tab === 'cal' && calAsPage();
+  return `${page ? '<div class="cal-a">' : ''}${csHead({ title: monthTitle(shown), open: CAL.open, tog: 'calFold', nav: 'calNav', today: 'calToday', away: CAL.sel !== tk || (CAL.open && CAL.cur !== tk.slice(0, 7)) })}
     ${csDays({ sel: CAL.sel, open: CAL.open, month: CAL.cur, mark: calMarkOf, act: 'calSel', can, swipe: 'calStrip', dir: CAL.dir, tog: 'calFold' })}
     ${CAL.mv ? csMoving('Tap the day to move ' + mvName + ' to. Only this one moves.', 'calMoveX') : ''}
-    ${calDayHtml(CAL.sel)}
-    ${calAhead()}
-    ${csKey({ done: 'Trained, or all of it is done', miss: 'A planned session was missed', more: (P.hist && Object.values(P.hist).some(h => h.zn) ? `<span><span class="cs-n"><u class="cs-f zn"></u></span>Food closed inside your zone</span>` : '') + (cyOn() ? `<span><span class="cs-n"><i class="cs-sw cyp"></i></span>A period day</span><span><span class="cs-n"><i class="cs-sw cye"></i></span>A period expected. Estimate</span>` : '') })}`;
-  CAL.dir = 0;
-  b.scrollTop = keep;
+    ${page ? '</div><div class="cal-b">' : ''}${calDayHtml(CAL.sel)}
+    ${calAhead()}${page ? '</div><div class="cal-k">' : ''}
+    ${csKey({ done: 'Trained, or all of it is done', miss: 'A planned session was missed', more: (P.hist && Object.values(P.hist).some(h => h.zn) ? `<span><span class="cs-n"><u class="cs-f zn"></u></span>Food closed inside your zone</span>` : '') + (cyOn() ? `<span><span class="cs-n"><i class="cs-sw cyp"></i></span>A period day</span><span><span class="cs-n"><i class="cs-sw cye"></i></span>A period expected. Estimate</span>` : '') })}${page ? '</div>' : ''}`;
 }

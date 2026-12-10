@@ -507,3 +507,50 @@ i.cs-sw {
 .ccl-wk .ccl-it {
   padding: 6px 2px;
 }
+
+/* ---------- the calendar as a page (tab `cal`, with an account) ----------
+   On a phone: the strip, the day, what is coming up and the key, one under the other. On a computer the month
+   sits on the left with the key under it, and the chosen day with what is coming up on the right. */
+.cal-pg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4, 14px);
+  min-width: 0;
+}
+.cal-a,
+.cal-b,
+.cal-k {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4, 14px);
+  min-width: 0;
+}
+body.mew .mw > .cal-pg {
+  column-span: all;
+  grid-column: 1 / -1;
+}
+@media (min-width: 1000px) {
+  body.mew .cal-pg {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+    grid-template-areas: 'a b' 'k b';
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: var(--s5, 20px) 24px;
+  }
+  body.mew .cal-a {
+    grid-area: a;
+    position: sticky;
+    top: 16px;
+  }
+  body.mew .cal-b {
+    grid-area: b;
+  }
+  body.mew .cal-k {
+    grid-area: k;
+  }
+  /* the month has room to breathe on a computer */
+  body.mew .cal-a .cs-d {
+    padding: 10px 0 8px;
+  }
+}
