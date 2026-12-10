@@ -506,7 +506,17 @@ function cgOfferCard() {
     `<section class="card stack" style="border-color:var(--ember)"><div><div class="tiny muted">From your coach, ${who}</div><h2>${title}</h2></div><p class="small">${detail}</p><div class="two"><button class="btn sm ember" data-act="cgOfferYes" data-k="${k}">${yes}</button><button class="btn sm ghost" data-act="cgOfferNo" data-k="${k}">${no}</button></div></section>`;
   // a programme the coach set to start on a later day reaches the person on that day (08vr-schedule.js)
   const p = P.offer.prog && !(P.offer.prog.on > today()) && P.offer.prog.p;
-  if (p)
+  if (p && progSame(P.offer.prog))
+    out.push(
+      card(
+        'prog',
+        'Changes to your programme: ' + esc(p.n),
+        'Your coach has changed the programme you are on. Taking the changes keeps your place in it; your past sessions stay.',
+        'Take the changes',
+        'Not now',
+      ),
+    );
+  else if (p)
     out.push(
       card(
         'prog',
@@ -606,12 +616,19 @@ function tgTake(o) {
     else delete P.t[key];
   }
 }
+/* an offered programme that is the coach's programme the person is already on, sent again (by its name) */
+function progSame(o) {
+  const cur = P.prog && P.prog.id === 'coach' && S.progs && S.progs.coach;
+  return !!(cur && o && o.p && o.p.n && cur.n === o.p.n);
+}
 function cgAnswer(k, yes) {
   const o = P.offer && P.offer[k];
   if (!o) return;
+  // the programme they are on, sent again with changes (a switch for tempo, an edit): their place in it is kept
+  const same = k === 'prog' && progSame(o);
   if (yes && k === 'prog') {
     saveProg({ ...o.p, id: 'coach', src: 'coach' });
-    P.prog = { id: 'coach', at: 0, n: 0, started: today() };
+    if (!same) P.prog = { id: 'coach', at: 0, n: 0, started: today() };
   }
   if (yes && k === 'rehab') {
     TR.rplans.coach = { ...o.plan, id: 'coach', custom: true };
@@ -632,11 +649,13 @@ function cgAnswer(k, yes) {
   cgPublish(); // the coach sees the answer
   render();
   // a programme from the coach starts: which days it is trained on is asked, unless the coach suggested them
-  if (yes && k === 'prog' && guided() && !(P.offer && P.offer.days) && fitDaysAsk(S.progs.coach)) return;
+  if (yes && k === 'prog' && !same && guided() && !(P.offer && P.offer.days) && fitDaysAsk(S.progs.coach)) return;
   toast(
     yes
       ? k === 'prog'
-        ? 'Programme set. It is on the Train tab.'
+        ? same
+          ? 'Programme updated. You are where you were in it.'
+          : 'Programme set. It is on the Train tab.'
         : k === 'rehab'
           ? 'Rehab plan set. It is on the Train tab.'
           : k === 'days'

@@ -345,7 +345,8 @@ function fitStation(it, i) {
     s = it.sets[0],
     g = exg(it.ex),
     rp = repsOf(t.reps),
-    showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps') || s.w !== '',
+    // under a clock a station asks only for its reps: a weight only for a lift that carries one (not a burpee)
+    showW = (!['cond', 'mobility'].includes(g) && rp.u === 'reps' && EXS[it.ex]?.log !== 'br') || s.w !== '',
     cue = [t.cue, t.note].filter(Boolean).join(' ');
   return `<div class="ft-st ${s.done ? 'on' : ''}" data-ex="${i}">${fitTile(it, i, true)}<div class="ft-sb"><div class="ft-sn">${t.L ? `<span class="pb-l tn">${esc(t.L)}</span>` : ''}<button class="wkn" data-act="exInfo" data-id="${esc(it.ex)}">${esc(exn(it.ex))}</button><button class="icon-btn ft-sm" data-act="wkMenu" data-i="${i}" aria-label="Options for ${esc(exn(it.ex))}">${ic('more', 'fill')}</button></div>${cue ? `<p class="tiny muted ft-sc">${esc(cue)}</p>` : ''}<div class="ft-si">${showW ? `<input class="inp" inputmode="decimal" placeholder="kg" value="${s.w}" data-on="wk" data-i="${i}" data-j="0" data-f="w" aria-label="Weight for ${esc(exn(it.ex))}">` : ''}<input class="inp" inputmode="decimal" placeholder="${esc(t.reps || 'reps')}" value="${s.r}" data-on="wk" data-i="${i}" data-j="0" data-f="r" aria-label="${esc(exn(it.ex))}, each round"><span class="tiny muted">each round</span></div></div><span class="ft-sa"><button class="tick" data-act="wkTick" data-i="${i}" data-j="0" aria-label="${esc(exn(it.ex))} done" aria-pressed="${!!s.done}">${ic('check')}</button></span></div>`;
 }
