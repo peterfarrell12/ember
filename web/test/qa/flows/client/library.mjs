@@ -636,7 +636,8 @@ export default [
       await b.click('.tabs [data-tab="today"]');
       await b.click('#fvHead [data-act="cal"]');
       await ctx.settle(b, 800);
-      ctx.calText = await text(b, '.sheet >> nth=-1');
+      // the calendar is a page of its own now, not a sheet
+      ctx.calText = await text(b, (await b.locator('.sheet').count()) ? '.sheet >> nth=-1' : '#main');
       await snap(b, 'call.calendar', { name: "The client's calendar with the call on it", area: 'Calls' });
       await ctx.closeSheets(b);
       // the coach sees who booked
