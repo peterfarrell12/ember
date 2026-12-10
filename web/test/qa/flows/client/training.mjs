@@ -322,9 +322,10 @@ export default [
       assert.equal(after.prog && after.prog.at, was.at, 'their place in the programme is kept');
       assert.equal(after.prog && after.prog.started, was.started, 'and the day it started');
       // the session: a reps in reserve column, filled in
+      // today's session is already done (prog-today), so the next one is started as a second session would be
       await ctx.act(b, 'tab', { tab: 'train' });
-      await b.waitForSelector('[data-act="trainStart"]', { timeout: 15000 });
-      await b.click('[data-act="trainStart"]');
+      await settle(b, 600);
+      await ctx.act(b, 'trainStart');
       await b.waitForSelector('#wkBody [data-act="wkTick"]', { timeout: 15000 });
       const rir = b.locator('#wkBody input[data-i="0"][data-j="0"][data-f="rir"]');
       assert.equal(await rir.count(), 1, 'a reps in reserve column on the first lift');
