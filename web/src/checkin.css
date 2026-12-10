@@ -934,6 +934,14 @@
 .ckq-sch .entry .s {
   white-space: normal;
 }
+/* a client's daily check-in, under their weekly one */
+.ckq-sch .ckq-sch-d {
+  border-top: 0;
+  padding-top: 0;
+}
+.ckq-sch .ckq-sch-d .s {
+  grid-column: 1;
+}
 /* a phone: the week folds to one line, the figures three a row */
 @media (max-width: 760px) {
   .ckq-wkl {

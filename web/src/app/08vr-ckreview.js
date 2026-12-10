@@ -21,6 +21,7 @@ const CKQ_TABS = [
   ['late', 'Late'],
   ['due', 'Still to come'],
   ['done', 'Replied'],
+  ['daily', 'Daily'],
 ];
 const CKQ_BY = [
   ['need', 'Needs you most'],
@@ -110,6 +111,63 @@ function ckqFlagsOf(c, k, W) {
   return qFlags(W.days, W.t, W.shares, moves, { photos });
 }
 
+/* ---------- daily check-ins: one row a person, today's answers and how they moved ---------- */
+/* the daily check-in a client has: a sample's is the sample one */
+const ckqDailyForm = c => (c.kind === 'sample' ? sampleDailyForm(c) : (CO.clients[c.id] || {}).daily || null);
+/* a client's daily answers, newest first: read apart from the inbox (CG.daily), a fortnight of them */
+const ckqDailies = c =>
+  c.kind === 'sample'
+    ? sampleDailies(c)
+    : (CG.daily || []).filter(k => k.link_id === c.link).sort((a, b) => (a.week < b.week ? 1 : -1));
+function ckqDaily(clients) {
+  const now = today(),
+    from = addDays(now, -6);
+  return clients
+    .map(c => {
+      const f = ckqDailyForm(c);
+      if (!f || !f.qs || !f.qs.length) return null;
+      const list = ckqDailies(c),
+        s = schedOf(f),
+        asked = dueDays(s, from, now),
+        got = new Set(list.map(k => k.week)),
+        k = list.find(x => x.week === now) || null,
+        prev = list.find(x => x.week < now),
+        flags = k ? qFlags([], {}, {}, qDailyMoves(k.answers, prev && prev.answers)) : [],
+        figs = k
+          ? k.answers
+              .filter(a => /^\d{1,2}$/.test(String(a.a || '').trim()))
+              .slice(0, 4)
+              .map(a => [qShort(a.q), String(a.a)])
+          : [],
+        words = k ? (k.answers.find(a => a.a && !/^\d{1,2}$/.test(String(a.a).trim())) || {}).a || '' : '',
+        today_ = dueOn(s, now);
+      return {
+        k: null,
+        dk: k,
+        c,
+        name: c.name,
+        light: (tlOf(c) || {}).c || '',
+        worries: flags.filter(x => x.k === 'w').length,
+        at: k ? k.created_at : '',
+        d: now,
+        figs,
+        flags,
+        sub: [
+          words ? '“' + String(words).slice(0, 90) + '”' : '',
+          asked.length ? asked.filter(d => got.has(d)).length + ' of the last ' + asked.length + ' days' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        pill: k
+          ? `<span class="pill good">${esc(hm(Date.parse(k.created_at)))}</span>`
+          : today_
+            ? '<span class="pill">Not yet</span>'
+            : '<span class="pill">Not today</span>',
+      };
+    })
+    .filter(Boolean);
+}
+
 /* every row the page can show, by tab */
 function ckqRows() {
   const inbox = ckInbox(),
@@ -178,8 +236,11 @@ function ckqRows() {
         f = c && ckqForm(c);
       return ckLateDays(k, (f && f.wd) || 0) <= 1;
     }).length,
-    repliedWeek = inbox.filter(k => k.feedback_at && dkey(new Date(k.feedback_at)) >= ws).length;
+    repliedWeek = inbox.filter(k => k.feedback_at && dkey(new Date(k.feedback_at)) >= ws).length,
+    daily = ckqDaily(clients);
   return {
+    daily,
+    dailyToday: daily.filter(r => r.dk).length,
     wait,
     late,
     due,
@@ -216,7 +277,7 @@ function ckqBoardHtml(all) {
 function ckqNumsHtml(all) {
   const n = (v, l, k, hot) =>
     `<button class="ckq-num${hot ? ' hot' : ''}" ${k ? `data-act="ckqGo" data-k="${k}"` : 'disabled'}><b class="tn">${v}</b><small>${l}</small></button>`;
-  return `<div class="ckq-nums">${n(all.wait.length, 'To answer', 'wait', all.wait.length > 0)}${n(all.late.length, 'Late', 'late')}${n(all.due.length, 'Still to come', 'due')}${n(all.repliedWeek, 'Replied this week', 'done')}${all.onTime ? n(Math.round((all.onTime.on / all.onTime.of) * 100) + '%', 'In on time, 4 weeks') : ''}</div>`;
+  return `<div class="ckq-nums">${n(all.wait.length, 'To answer', 'wait', all.wait.length > 0)}${n(all.late.length, 'Late', 'late')}${n(all.due.length, 'Still to come', 'due')}${n(all.repliedWeek, 'Replied this week', 'done')}${all.onTime ? n(Math.round((all.onTime.on / all.onTime.of) * 100) + '%', 'In on time, 4 weeks') : ''}${all.daily.length ? n(all.dailyToday + ' of ' + all.daily.length, 'Daily answers today', 'daily') : ''}</div>`;
 }
 
 /* ---------- one row ---------- */
@@ -238,27 +299,31 @@ function ckqRowHtml(r) {
     sample = c.kind === 'sample' ? ' <span class="pill">Sample</span>' : '',
     // on a computer, a check-in to answer is chosen first and opens beside the list; on a phone it opens at once
     open =
-      r.k && CKQ.f === 'wait' && coDesk()
-        ? `data-act="ckqSel" data-id="${esc(r.k.id)}" aria-pressed="${CKQ.sel === r.k.id}"`
-        : r.k
-          ? `data-act="cgInboxOpen" data-link="${esc(r.k.link_id)}" data-id="${esc(r.k.id)}"`
-          : `data-act="coClient" data-id="${c.id}"`,
+      CKQ.f === 'daily'
+        ? `data-act="coClient" data-id="${c.id}"`
+        : r.k && CKQ.f === 'wait' && coDesk()
+          ? `data-act="ckqSel" data-id="${esc(r.k.id)}" aria-pressed="${CKQ.sel === r.k.id}"`
+          : r.k
+            ? `data-act="cgInboxOpen" data-link="${esc(r.k.link_id)}" data-id="${esc(r.k.id)}"`
+            : `data-act="coClient" data-id="${c.id}"`,
     sel = CKQ.f === 'wait' && r.k && CKQ.sel === r.k.id,
     pill =
-      CKQ.f === 'wait' && r.k
-        ? `<span class="pill ${qWaitTone(r.k.created_at)}">${esc(qWaited(r.k.created_at))}</span>`
-        : CKQ.f === 'late'
-          ? '<span class="pill bad">Late</span>'
-          : CKQ.f === 'done'
-            ? '<span class="pill good">Replied</span>'
-            : ckPill(c),
+      CKQ.f === 'daily'
+        ? r.pill
+        : CKQ.f === 'wait' && r.k
+          ? `<span class="pill ${qWaitTone(r.k.created_at)}">${esc(qWaited(r.k.created_at))}</span>`
+          : CKQ.f === 'late'
+            ? '<span class="pill bad">Late</span>'
+            : CKQ.f === 'done'
+              ? '<span class="pill good">Replied</span>'
+              : ckPill(c),
     figs = (r.figs || []).map(([l, v]) => `<span>${l ? esc(l) + ' ' : ''}<b>${esc(v)}</b></span>`).join(''),
     flags = (r.flags || []).map(f => `<span class="ckq-fl ${f.k}">${esc(f.t)}</span>`).join(''),
     remind =
       CKQ.f === 'late'
         ? `<button class="btn sm ghost" data-act="ckqRemind" data-id="${c.id}">${ic('bell')} Remind</button>`
         : '';
-  return `<div class="ckq-row${sel ? ' sel' : ''}" data-row="${esc(r.k ? r.k.id : c.id)}"><button class="entry" ${open}><span class="ckq-av" aria-hidden="true">${ckqInit(c.name)}${ckqLight(c)}</span><span class="ckq-m"><span class="n">${esc(c.name)}${sample}${tagPills(c)}</span><span class="s">${r.k ? esc(ckLabel(r.k)) + (r.sub ? ' · ' + esc(r.sub) : '') : esc(r.sub || '')}</span>${figs ? `<span class="ckq-figs">${figs}</span>` : ''}${flags ? `<span class="ckq-fls">${flags}</span>` : ''}</span><span class="k">${pill}</span></button>${remind}</div>`;
+  return `<div class="ckq-row${sel ? ' sel' : ''}" data-row="${esc(r.k ? r.k.id : c.id)}"><button class="entry" ${open}><span class="ckq-av" aria-hidden="true">${ckqInit(c.name)}${ckqLight(c)}</span><span class="ckq-m"><span class="n">${esc(c.name)}${sample}${tagPills(c)}</span><span class="s">${r.k ? esc(ckLabel(r.k)) + (r.sub ? ' · ' + esc(r.sub) : '') : r.dk ? esc((r.dk.title || 'Daily check-in') + (r.sub ? ' · ' + r.sub : '')) : esc(r.sub || '')}</span>${figs ? `<span class="ckq-figs">${figs}</span>` : ''}${flags ? `<span class="ckq-fls">${flags}</span>` : ''}</span><span class="k">${pill}</span></button>${remind}</div>`;
 }
 
 /* ---------- the preview beside the list, on a computer ---------- */
@@ -313,11 +378,15 @@ function coInboxQueue() {
       (!CKQ.form || (r.k && r.k.kind === CKQ.form)) &&
       (!CKQ.light || ((tlOf(r.c) || {}).c || '') === CKQ.light) &&
       (!CKQ.day || r.d === CKQ.day),
-    rows = qSort((all[CKQ.f] || []).filter(keep), /** @type {any} */ (CKQ.f === 'due' ? 'old' : CKQ.by)),
+    rows = qSort(
+      (all[CKQ.f] || []).filter(keep),
+      /** @type {any} */ (CKQ.f === 'due' ? 'old' : CKQ.f === 'daily' && CKQ.by === 'old' ? 'name' : CKQ.by),
+    ),
     rh = ckReplyHours(ckInbox().filter(k => k.feedback_at && !ckSample(k))),
     first = qSort(all.wait.filter(keep), 'old')[0],
     desk = coDesk() && CKQ.f === 'wait' && rows.length > 0;
   if (CKQ.tag && !tags.includes(CKQ.tag)) CKQ.tag = '';
+  if (CKQ.f === 'daily' && !all.daily.length) CKQ.f = 'wait';
   if (desk && !rows.some(r => r.k.id === CKQ.sel)) CKQ.sel = rows[0].k.id;
   const kindName = kd =>
       kd === 'checkin'
@@ -345,7 +414,7 @@ function coInboxQueue() {
       CKQ.f === 'late' && rows.length > 1
         ? `<button class="btn sm ghost" data-act="ckqRemindAll">${ic('bell')} Remind all ${rows.length}</button>`
         : '',
-    empty = `<p class="empty">${CKQ.f === 'wait' ? 'Nothing waiting for an answer.' : CKQ.f === 'late' ? 'Nobody is late.' : CKQ.f === 'due' ? 'Nothing more due this week.' : 'No replies in the last four weeks.'}${CKQ.tag || CKQ.form || CKQ.light || CKQ.day ? ' <button class="link" data-act="ckqClear">Show everyone</button>' : ''}</p>`;
+    empty = `<p class="empty">${CKQ.f === 'wait' ? 'Nothing waiting for an answer.' : CKQ.f === 'late' ? 'Nobody is late.' : CKQ.f === 'due' ? 'Nothing more due this week.' : CKQ.f === 'daily' ? 'Nobody has a daily check-in. Set one from a client’s page, Set up, Daily check-in.' : 'No replies in the last four weeks.'}${CKQ.tag || CKQ.form || CKQ.light || CKQ.day ? ' <button class="link" data-act="ckqClear">Show everyone</button>' : ''}</p>`;
   return `${cdHead(
     'Check-ins',
     esc(sub),
@@ -358,13 +427,18 @@ function coInboxQueue() {
   <div class="ckq" data-tour="ck.page">
   ${ckqBoardHtml(all)}
   ${ckqNumsHtml(all)}
-  <div class="ckq-tabs" role="tablist">${CKQ_TABS.map(([k, l]) => `<button role="tab" class="chip-b" data-act="ckqTab" data-k="${k}" aria-pressed="${CKQ.f === k}">${l} <span class="tn">${all[k].length}</span></button>`).join('')}</div>
+  <div class="ckq-tabs" role="tablist">${CKQ_TABS.filter(([k]) => k !== 'daily' || all.daily.length)
+    .map(
+      ([k, l]) =>
+        `<button role="tab" class="chip-b" data-act="ckqTab" data-k="${k}" aria-pressed="${CKQ.f === k}">${l} <span class="tn">${all[k].length}</span></button>`,
+    )
+    .join('')}</div>
   <div class="ckq-bar">${filters}${CKQ.day ? `<button class="chip-b" data-act="ckqDay" data-d="${CKQ.day}" aria-pressed="true">${esc(inDate(CKQ.day))} ${ic('x')}</button>` : ''}${tags.map(t => `<button class="chip-b" data-act="ckqTag" data-t="${esc(t)}" aria-pressed="${CKQ.tag === t}">${esc(t)}</button>`).join('')}${lateAll}</div>
   <div class="ckq-split${desk ? ' two' : ''}">
   <section class="card ckq-list">${rows.length ? rows.map(ckqRowHtml).join('') : empty}</section>
   ${desk ? ckqPreviewHtml(rows.find(r => r.k.id === CKQ.sel)) : ''}
   </div>
-  <p class="tiny muted">Counted by Ember from what each client shares; Ember AI is not asked. ${CKQ.f === 'wait' ? 'Finishing one opens the next.' : ''} <button class="link" data-act="cfForms">Your forms</button></p>
+  <p class="tiny muted">Counted by Ember from what each client shares; Ember AI is not asked. ${CKQ.f === 'wait' ? 'Finishing one opens the next.' : CKQ.f === 'daily' ? 'A daily check-in needs no reply, so it never waits in To answer. A drop of two or more since the day before is pointed out.' : ''} <button class="link" data-act="cfForms">Your forms</button></p>
   </div>`;
 }
 A.ckqTab = ({ k }) => {
@@ -453,33 +527,30 @@ A.ckqSched = () => {
     .filter(c => (c.kind === 'live' || c.kind === 'sample') && !coArchived(c))
     .sort((a, b) => a.name.localeCompare(b.name));
   openSheet(
-    `${sh('Schedules')}<div class="sheet-b"><p class="small muted">Each client's check-in: the form, how often, the day and the time it goes out. Tap one to change it.</p>
+    `${sh('Schedules')}<div class="sheet-b"><p class="small muted">Each client's check-ins: the form, how often, the day and the time it goes out, and a daily one where they have it. Tap one to change it.</p>
     <div class="ckq-sch" role="list">${cs
       .map(c => {
         const f = ckqForm(c),
-          set = f && f.qs && f.qs.length;
-        return `<button role="listitem" class="entry" data-act="ckqSchGo" data-id="${c.id}"><span class="n">${esc(c.name)}${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}</span><span class="s">${
-          set
-            ? esc(
-                [
-                  f.title || 'Check-in',
-                  EVERY[f.every || 1] || 'Every week',
-                  CK_DAYS[f.wd || 0] + (f.tm ? ' at ' + f.tm : ''),
-                ].join(' · '),
-              )
-            : 'No check-in set'
-        }</span><span class="k">${ic('chev-r')}</span></button>`;
+          set = f && f.qs && f.qs.length,
+          dy = ckqDailyForm(c),
+          line = x => esc((x.title || 'Check-in') + ' · ' + ckOftenWords(x)),
+          name = `<span class="n">${esc(c.name)}${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}</span>`;
+        return `<button role="listitem" class="entry" data-act="ckqSchGo" data-id="${c.id}">${name}<span class="k">${ic('chev-r')}</span><span class="s">${set ? line(f) : 'No check-in set'}</span></button>${
+          dy && dy.qs && dy.qs.length
+            ? `<button role="listitem" class="entry ckq-sch-d" data-act="ckqSchGo" data-id="${c.id}" data-k="daily" aria-label="${esc(c.name)}, daily check-in"><span class="s">${line(dy)}</span><span class="k">${ic('chev-r')}</span></button>`
+            : ''
+        }`;
       })
       .join('')}</div></div>`,
   );
 };
-A.ckqSchGo = ({ id }) => {
+A.ckqSchGo = ({ id, k }) => {
   const c = getClient(id);
   if (!c) return;
   if (c.kind === 'sample') return toast('A Sample client’s check-in is part of the sample.');
   closeSheet();
   CC = c.id;
-  A.cgCkForm({ kind: 'ck' });
+  A.cgCkForm({ kind: k === 'daily' ? 'daily' : 'ck' });
 };
 
 /* ---------- J, K and Enter on the list ---------- */

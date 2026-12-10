@@ -60,6 +60,7 @@ export const MODULES = [
   'ckweeks.js',
   'ckreview.js',
   'ckqueue.js',
+  'cksched.js',
   'ckareas.js',
   'recovery.js',
   'coachstart.js',

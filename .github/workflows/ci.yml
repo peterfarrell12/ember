@@ -85,6 +85,9 @@ jobs:
       - name: Check-ins that send themselves (the clock, against the real database)
         working-directory: supabase
         run: npm run test:checkins
+      - name: Daily and monthly check-ins (one a day, no push for a daily one, a monthly round on its date)
+        working-directory: supabase
+        run: npm run test:dailymonthly
       - name: The key a coach's widgets use (counts only, replaced, dropped)
         working-directory: supabase
         run: npm run test:widgets

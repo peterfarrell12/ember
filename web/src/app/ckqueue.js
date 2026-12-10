@@ -101,7 +101,10 @@ export function qShort(q) {
     .replace(/[?.:].*$/s, '')
     .replace(/,.*$/, '')
     .replace(/\b(out of|from) \d+.*$/i, '')
-    .replace(/^(how (was|were|is|are|would you rate|did you rate)|rate|what was|what were)\s+/i, '')
+    .replace(
+      /^(how (would you rate|did you rate|are you|did you|do you|was|were|is|are)|rate|what was|what were)\s+/i,
+      '',
+    )
     .replace(/^(your|the)\s+/i, '')
     .replace(/\s+(this|last) week$/i, '')
     .trim();
@@ -166,3 +169,21 @@ export const qRemindText = (text, name) =>
   String(text || '')
     .replace(/\{name\}/gi, String(name || '').split(' ')[0] || 'there')
     .slice(0, 600);
+
+/**
+ * How a day's answers to a daily check-in moved against the last day it was answered: the scores only (a whole
+ * number from 0 to 99), in the shape qFlags reads, so a drop of two or more is a worry and a rise of two a good
+ * sign. Words are not compared.
+ * @param {{ q: string, a: any }[]} now
+ * @param {{ q: string, a: any }[] | null | undefined} before
+ * @returns {{ q: string, sc: number | null, moved: number }[]}
+ */
+export function qDailyMoves(now, before) {
+  const sc = (/** @type {any} */ v) => (/^\d{1,2}$/.test(String(v == null ? '' : v).trim()) ? +v : null);
+  return (now || []).map(x => {
+    const n = sc(x && x.a),
+      p = before ? (before.find(y => y && y.q === x.q) || { a: null }).a : null,
+      w = sc(p);
+    return { q: String((x && x.q) || ''), sc: n, moved: n != null && w != null ? n - w : 0 };
+  });
+}

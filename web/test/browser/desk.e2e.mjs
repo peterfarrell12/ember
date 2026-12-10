@@ -133,7 +133,10 @@ try {
     await pg.waitForSelector('#ckqRemT', { state: 'detached' });
     // Schedules lists every client's check-in
     await pg.click('[data-act="ckqSched"]');
-    assert.match(await text(pg, '.ckq-sch'), /Aoife Brennan Sample \| Weekly check-in · Every week · Sunday/);
+    assert.match(
+      await text(pg, '.ckq-sch'),
+      /Aoife Brennan Sample \| Weekly check-in · Every week on Sunday \| Daily check-in · Every day at 07:00/,
+    );
     await pg.keyboard.press('Escape');
     await pg.click('.ckq-tabs [data-act="ckqTab"][data-k="wait"]');
   });

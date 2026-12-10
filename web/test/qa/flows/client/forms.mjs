@@ -605,6 +605,65 @@ export default [
     },
   },
   {
+    id: 'daily',
+    name: 'a daily check-in: set on chosen days, answered from To do today once a day, never in To answer, on the Daily view',
+    run: async ctx => {
+      const { a, b, L, act, assert, until, snap, text, closeSheets, settle } = ctx;
+      await ctx.openClient(a, 'ck');
+      await act(a, 'cgCkForm', { kind: 'daily' });
+      await a.waitForSelector('#ckDTm');
+      assert.match(await a.locator('#ckPick option:checked').innerText(), /Daily check-in/);
+      await a.click('[data-act="ckDays"][data-k="wk"]'); // weekdays, then today whatever day it is
+      const wd = (new Date().getDay() + 6) % 7;
+      const day = a.locator(`.ckd-days [data-i="${wd}"]`);
+      if ((await day.getAttribute('aria-pressed')) !== 'true') await day.click();
+      await a.fill('#ckDTm', '00:00');
+      await snap(a, 'forms.daily.coach', { name: 'Coach: a daily check-in on chosen days', area: 'Forms' });
+      await a.click('[data-act="cgCkFormSave"]');
+      await until('the daily check-in on the server', async () => {
+        const d = (await ctx.assign()).daily;
+        return !!(d && d.form && d.form.qs.length === 4 && d.days.includes(wd) && d.tm === '00:00');
+      });
+      await closeSheets(a);
+
+      const DUE = '[data-act="cgCheckin"][data-kind="daily"]';
+      await ctx.home(b);
+      await b.waitForSelector(DUE, { timeout: 20000 });
+      assert.match(await text(b, '#main'), /To do today[\s\S]*Daily check-in/);
+      await snap(b, 'forms.daily.today', { all: true, name: 'Today: the daily check-in to do', area: 'Forms' });
+      await b.click(DUE + ' >> nth=0');
+      await b.waitForSelector('#ckA0');
+      await showQ(b, 0);
+      await b.click('#ckA0 [data-v="4"]');
+      for (let n = 0; n < 8 && (await b.locator('#ckGo').count()); n++) {
+        await b.click('#ckGo');
+        await settle(b, 300);
+      }
+      await until('the daily answer on the server', async () => (await cks(ctx, 'daily')).length === 1);
+      const row = (await cks(ctx, 'daily'))[0];
+      const d = new Date(),
+        key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      assert.equal(row.week, key, 'the day is its period');
+      assert.equal(row.answers[0].a, '4');
+      await ctx.home(b);
+      assert.equal(await b.locator(DUE).count(), 0, 'not asked again today');
+      // ticked, with its run kept (To do today may have folded itself, everything in it being done)
+      await until("the day kept in the client's account", async () => (await profile(ctx)).dailySent === key);
+      assert.deepEqual((await profile(ctx)).dailyDays, [key]);
+
+      // the coach: nothing waits in To answer for it, and the Daily view has it with its answers
+      await L.fresh(a, true);
+      await act(a, 'tab', { tab: 'inbox' });
+      await a.waitForSelector('.ckq-tabs', { timeout: 15000 });
+      const live = '.ckq-list .ckq-row:has([data-id^="u:"])';
+      assert.equal(await a.locator(live).count(), 0, 'a daily answer never waits in To answer');
+      await a.click('.ckq-tabs [data-k="daily"]');
+      await a.waitForSelector(live, { timeout: 15000 });
+      assert.match(await a.locator(live).innerText(), /Daily check-in[\s\S]*Feeling today 4/);
+      await snap(a, 'forms.daily.view', { name: 'Coach: the Daily view on Check-ins', area: 'Forms' });
+    },
+  },
+  {
     id: 'askfirst',
     name: 'a client who asks to be asked first gets a quick change as an offer, and nothing moves until they accept',
     run: async ctx => {

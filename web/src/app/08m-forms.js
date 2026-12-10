@@ -8,7 +8,9 @@
    Kinds of form:
      consult  the consultation form, sent once when someone becomes a client
      checkin  a check-in on a schedule; the week's figures from the diary go with it
-     self     a check-in the client does for themselves on a schedule (their relationship with food, say) */
+     self     a check-in the client does for themselves on a schedule (their relationship with food, say)
+     daily    a short check-in (six questions at most) on the days the coach chooses, beside the weekly one;
+              nobody replies to it, so it never waits in To answer (plan "Check-ins for everyone", part B) */
 const Q_KINDS = {
   long: 'Long answer',
   text: 'Short answer',
@@ -22,9 +24,18 @@ const Q_KINDS = {
   meas: 'Measurement, cm',
   photo: 'Progress photos',
 };
-const FORM_KINDS = { consult: 'Consultation', checkin: 'Check-in', self: 'Self check-in', screen: 'Health screening' };
+const FORM_KINDS = {
+  consult: 'Consultation',
+  checkin: 'Check-in',
+  daily: 'Daily check-in',
+  self: 'Self check-in',
+  screen: 'Health screening',
+};
+/* the most questions a form of a kind can hold: a daily one is kept short */
+const DAILY_MAX = 6;
+const formMax = kind => (kind === 'daily' ? DAILY_MAX : 30);
 /* is a form answer waiting for the coach: not the client's own check-in, and not an agreement, which needs no reply */
-const ckWaits = k => !k.feedback && k.kind !== 'self' && k.kind !== 'agree';
+const ckWaits = k => !k.feedback && k.kind !== 'self' && k.kind !== 'agree' && k.kind !== 'daily';
 /* forms asked once rather than on a schedule */
 const FORM_ONCE = ['consult', 'screen'];
 const qNorm = q => (typeof q === 'string' ? { t: q, k: 'long' } : { k: 'long', ...q });
@@ -80,6 +91,15 @@ const FORM_STARTERS = {
       { t: 'Have you ever been told you have an eating disorder, or do you worry about your eating?', k: 'yn', r: 1 },
       { t: 'If you answered yes to any of these, tell me a little more', k: 'long' },
       { t: 'Anything else about your health I should know before we start?', k: 'long' },
+    ],
+  },
+  daily: {
+    title: 'Daily check-in',
+    qs: [
+      { t: 'How are you feeling today?', k: 'scale5', r: 1 },
+      { t: 'How did you sleep?', k: 'scale5' },
+      { t: 'Hunger yesterday', k: 'scale5' },
+      { t: 'Anything I should know?', k: 'text' },
     ],
   },
   self: {
@@ -368,7 +388,7 @@ I.fbFind = () => {
 A.fbAdd = ({ g, i }) => {
   const b = (FORM_BANK[+g] || { qs: [] }).qs[+i];
   if (!b) return;
-  if (FE.qs.length >= 30) return toast('Thirty questions is the most a form can hold.');
+  if (FE.qs.length >= formMax(FE.kind)) return toast(formFull(FE.kind));
   // an empty question left at the end is filled rather than added after
   const last = FE.qs[FE.qs.length - 1];
   if (last && !qNorm(last).t.trim()) FE.qs.pop();
@@ -408,13 +428,18 @@ function feHtml() {
       .join('')}
     <div class="row fe-add" style="gap:8px;flex-wrap:wrap"><button class="addline" data-act="feAdd">${ic('plus')} Add a question</button><button class="addline" data-act="fbOpen" id="fbOpen" data-tour="forms.bank">${ic('book')} From the question bank</button></div>`;
 }
+const formFull = kind =>
+  kind === 'daily'
+    ? 'Six questions is the most a daily check-in can hold.'
+    : 'Thirty questions is the most a form can hold.';
 I.feKind = () => {
   feKeep();
+  if (FE.kind === 'daily' && FE.qs.length > DAILY_MAX) toast('A daily check-in asks the first six of these.');
   feDraw();
 };
 A.feAdd = () => {
   feKeep();
-  if (FE.qs.length >= 30) return toast('Thirty questions is the most a form can hold.');
+  if (FE.qs.length >= formMax(FE.kind)) return toast(formFull(FE.kind));
   FE.qs.push({ t: '', k: 'long' });
   feDraw();
 };
@@ -594,6 +619,7 @@ const CO_PARTS = [
   'hold',
   'consult',
   'self',
+  'daily',
   'phases',
   'habits',
   'supps',
@@ -618,6 +644,8 @@ function cgApplyMore(a, seen) {
       qs: (f.qs || []).slice(0, 30),
       wd: a.checkin.wd || 0,
       every: a.checkin.every || 1,
+      // a monthly check-in keeps "every four weeks" for an older app, and says the date it really falls on
+      ...(a.checkin.mo ? { mo: 1, md: clamp(r0(num(a.checkin.md)), 0, 28) } : {}),
       tm: CK_TM.test(a.checkin.tm || '') ? a.checkin.tm : '',
       late: a.checkin.late && a.checkin.late.on ? clamp(r0(num(a.checkin.late.n)), 1, 3) : 0,
     };
@@ -684,6 +712,31 @@ const ckReady = f => {
   const now = new Date();
   return !f.tm || String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') >= f.tm;
 };
+const nowHm = () => {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+};
+/* a monthly check-in: its date this month (or the last one gone by) has come, and nothing was sent since that week */
+const ckMonthDue = f => {
+  const at = dueNow(schedOf(f), today(), nowHm(), '');
+  return !!at && !(P.ckSent && P.ckSent >= monday(at));
+};
+/* the coach's daily check-in, when today is one of its days, its time has come, and it is not answered yet */
+const dailyDue = () => {
+  const dy = (P.co || {}).daily;
+  return !!(
+    dy &&
+    dy.form &&
+    dy.form.qs &&
+    dy.form.qs.length &&
+    dueNow(schedOf(dy), today(), nowHm(), P.dailySent || '')
+  );
+};
+/* days in a row the daily check-in was answered, its own days only: a day it is not asked breaks nothing */
+const dailyRun = () => {
+  const dy = (P.co || {}).daily;
+  return dy && dy.form ? dueRun(schedOf(dy), new Set(P.dailyDays || []), today()) : 0;
+};
 /* which forms are waiting for this person, in the order to show them */
 function formsDue() {
   if (!coached()) return [];
@@ -698,8 +751,10 @@ function formsDue() {
       note: 'Your coach asks this before you train with them. It is not a medical assessment: if anything worries you, see your GP first.',
     });
   const f = P.ckForm;
-  if (f && f.qs.length && weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f))
+  if (f && f.qs.length && (f.mo ? ckMonthDue(f) : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f)))
     out.push({ kind: 'checkin', form: f, note: 'Your figures for the week are filled in for you.' });
+  if (dailyDue())
+    out.push({ kind: 'daily', form: co.daily.form, note: 'A minute a day. Your coach sees your answers.' });
   const s = co.self && co.self.form;
   if (s && s.qs.length && weeksSince(P.selfSent) >= (co.self.every || 1) && wdOf(today()) >= (co.self.wd || 0))
     out.push({ kind: 'self', form: s, note: 'A few questions for you. Your coach sees your answers.' });
@@ -933,7 +988,15 @@ A.cgCheckinSend = async () => {
   go.disabled = true;
   try {
     const week =
-      d.kind === 'consult' ? '1970-01-01' : d.kind === 'screen' ? '1970-01-02' : d.kind === 'pkg' ? d.week : ckWeek();
+      d.kind === 'consult'
+        ? '1970-01-01'
+        : d.kind === 'screen'
+          ? '1970-01-02'
+          : d.kind === 'pkg'
+            ? d.week
+            : d.kind === 'daily'
+              ? today() // one a day: the day is its period
+              : ckWeek();
     await (
       await cgApi()
     ).checkinSend(
@@ -947,7 +1010,10 @@ A.cgCheckinSend = async () => {
     if (d.kind === 'consult') P.consultSent = P.co.consult.v;
     else if (d.kind === 'screen') P.screenSent = P.co.screen.v;
     else if (d.kind === 'self') P.selfSent = week;
-    else if (d.kind === 'pkg')
+    else if (d.kind === 'daily') {
+      P.dailySent = week;
+      P.dailyDays = [...new Set([...(P.dailyDays || []), week])].sort().slice(-90);
+    } else if (d.kind === 'pkg')
       pkgMark(d.pkg, d.step, true); // a form in a package: that step is done
     else P.ckSent = week;
     // a measurement asked for in a form is also kept with the person's own measurements
@@ -965,6 +1031,66 @@ A.cgCheckinSend = async () => {
 
 /* ---------- the coach: setting forms for a client, and reading what comes back ---------- */
 const EVERY = { 1: 'Every week', 2: 'Every two weeks', 4: 'Every four weeks' };
+/* ---------- how often: one set of fields for a client's sheet and the Forms page ----------
+   A check-in is every one, two or four weeks on a weekday, or every month on a date (kept as every: 4 with
+   mo and md, so an older app still asks it every four weeks). A daily check-in is on the days chosen, from a
+   time. The rules are in cksched.js. */
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const ckOftenWords = f => schedWords(schedOf(f));
+function ckSchedFields(fk, cur, wdDefault = 0) {
+  if (FORM_ONCE.includes(fk)) return '';
+  if (fk === 'daily') {
+    const days = cur && Array.isArray(cur.days) && cur.days.length ? cur.days : ALL_DAYS,
+      tm = (cur && CK_TM.test(cur.tm || '') && cur.tm) || '07:00';
+    return `<div class="stack" id="ckSched" style="gap:8px"><span class="small b">Which days</span><div class="chips ckd-days" role="group" aria-label="Which days">${CK_DAYS.map((d, i) => `<button class="chip-b" data-act="ckDay" data-i="${i}" aria-pressed="${days.includes(i)}">${d.slice(0, 3)}</button>`).join('')}</div>
+      <div class="row" style="gap:14px"><button class="link" data-act="ckDays" data-k="all">Every day</button><button class="link" data-act="ckDays" data-k="wk">Weekdays</button></div>
+      <label class="f">Ready from<input class="inp" type="time" id="ckDTm" value="${tm}"></label>
+      <p class="tiny muted">It is ready from this time where they are and sits in their To do today until the day is over. It is short, at most six questions, and nobody needs to reply to it: their answers come to your Check-ins page under Daily.</p></div>`;
+  }
+  const mo = !!(cur && cur.mo),
+    ev = mo ? 'mo' : String((cur && cur.every) || 1),
+    wd = cur ? cur.wd || 0 : wdDefault,
+    md = cur && cur.mo ? (cur.md == null ? 1 : cur.md) : 1;
+  const often = [...Object.entries(EVERY), ['mo', 'Every month']]
+    .map(([n, l]) => `<option value="${n}" ${n === ev ? 'selected' : ''}>${l}</option>`)
+    .join('');
+  return `<div class="two" id="ckSched"><label class="f">How often<select class="inp" id="ckEvery" data-on="ckEvery">${often}</select></label>
+    <label class="f" id="ckWdF"${mo ? ' style="display:none"' : ''}>Ready from<select class="inp" id="ckWd">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+    <label class="f" id="ckMdF"${mo ? '' : ' style="display:none"'}>On the<select class="inp" id="ckMd">${Array.from(
+      { length: 28 },
+      (_, i) => i + 1,
+    )
+      .map(n => `<option value="${n}" ${n === md ? 'selected' : ''}>${nth(n)}</option>`)
+      .join('')}<option value="0" ${md === 0 ? 'selected' : ''}>Last day of the month</option></select></label></div>`;
+}
+I.ckEvery = el => {
+  const mo = el.value === 'mo';
+  if ($('#ckWdF')) $('#ckWdF').style.display = mo ? 'none' : '';
+  if ($('#ckMdF')) $('#ckMdF').style.display = mo ? '' : 'none';
+};
+A.ckDay = (_d, el) => {
+  el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true'));
+};
+A.ckDays = ({ k }) => {
+  $$('.ckd-days .chip-b').forEach(b => b.setAttribute('aria-pressed', String(k === 'all' || +b.dataset.i < 5)));
+};
+/* the schedule as the coach left it: { wd, every } with mo and md for a monthly one, { days, tm } for a daily
+   one; null (with a word why) when it cannot be used */
+function ckSchedRead(fk) {
+  if (FORM_ONCE.includes(fk) || !$('#ckSched')) return { wd: 0, every: 1 };
+  if (fk === 'daily') {
+    const days = $$('.ckd-days .chip-b')
+        .filter(b => b.getAttribute('aria-pressed') === 'true')
+        .map(b => +b.dataset.i),
+      tm = $('#ckDTm').value || '07:00';
+    if (!days.length) return (toast('Choose at least one day.'), null);
+    if (!CK_TM.test(tm)) return (toast('Choose a time, such as 07:00.'), null);
+    return { days, tm };
+  }
+  const v = $('#ckEvery').value;
+  if (v === 'mo') return { wd: 0, every: 4, mo: 1, md: clamp(r0(num($('#ckMd').value)), 0, 28) };
+  return { wd: clamp(r0(num($('#ckWd').value)), 0, 6), every: clamp(r0(num(v)), 1, 4) };
+}
 /* ---------- a check-in that sends itself ----------
    The server's clock (coach_ck_tick, every 15 minutes) opens each round at the coach's day and time in the
    client's own time zone and, if the coach asked, puts their own "ready" message in the conversation, then their
@@ -1036,15 +1162,7 @@ A.cgCkForm = async ({ kind } = {}) => {
   CKF = { kind, fk };
   openSheet(
     `${sh(FORM_KINDS[fk] + ' for ' + c.name)}<div class="sheet-b"><label class="f">Which form<select class="inp" id="ckPick">${ckPickOpts(fk, cur)}</select></label>
-    ${
-      FORM_ONCE.includes(fk)
-        ? ''
-        : `<div class="two"><label class="f">How often<select class="inp" id="ckEvery">${Object.entries(EVERY)
-            .map(([n, l]) => `<option value="${n}" ${+n === ((cur && cur.every) || 1) ? 'selected' : ''}>${l}</option>`)
-            .join(
-              '',
-            )}</select></label><label class="f">Ready from<select class="inp" id="ckWd">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === ((cur && cur.wd) || 0) ? 'selected' : ''}>${d}</option>`).join('')}</select></label></div>`
-    }
+    ${ckSchedFields(fk, cur)}
     ${fk === 'checkin' ? ckSendFields(cur) : ''}
     <div class="row" style="gap:16px;flex-wrap:wrap"><button class="link" data-act="cfNew" data-kind="${fk}">${ic('plus')} Write a new form</button><button class="link" data-act="cfForms">All your forms</button></div>
     <p class="tiny muted">They get the questions as they are now. When you change the form later, Ember asks whether to send them the new questions; what they have already answered stays as it was.</p></div>
@@ -1063,11 +1181,11 @@ A.cgCkFormSave = async () => {
           ? { title: '', qs: [] }
           : (FORMS || []).find(f => f.id === pick),
     form = { title: src.title, qs: clone(src.qs) },
-    every = $('#ckEvery') ? clamp(r0(num($('#ckEvery').value)), 1, 4) : 1,
-    wd = $('#ckWd') ? clamp(r0(num($('#ckWd').value)), 0, 6) : 0;
+    sched = ckSchedRead(fk);
+  if (!sched) return;
   const send = fk === 'checkin' ? ckSendRead() : {};
   if (send === null) return;
-  if (!(await ckSetFor(c, fk, form, src.id || '', wd, every, send))) return;
+  if (!(await ckSetFor(c, fk, form, src.id || '', sched, send))) return;
   // what was chosen here is what each new client gets too
   if (fk === 'checkin' && form.qs.length) CO.ckSend = { ...send, wd: (CO.ckSend || {}).wd };
   saveCO();
@@ -1076,12 +1194,18 @@ A.cgCkFormSave = async () => {
   toast(form.qs.length ? FORM_KINDS[fk] + ' set.' : 'Switched off.');
 };
 /* Send one client a form of one kind, and keep with the coach which form it was (fid), so a later change to the
-   form can be offered to them. An empty form switches it off. */
-async function ckSetFor(c, fk, form, fid, wd, every, send) {
-  if (!(await pushAssign(c.uid, fk, { form, wd, every, ...send }))) return false;
+   form can be offered to them. An empty form switches it off. `sched` is how often (ckSchedRead, or what the
+   client has now: ckSchedOf). A daily one asks its first six questions. */
+const ckSchedOf = r =>
+  r && Array.isArray(r.days)
+    ? { days: r.days, tm: r.tm || '' }
+    : { wd: (r && r.wd) || 0, every: (r && r.every) || 1, ...(r && r.mo ? { mo: 1, md: r.md || 0 } : {}) };
+async function ckSetFor(c, fk, form, fid, sched, send) {
+  if (fk === 'daily') form = { ...form, qs: form.qs.slice(0, DAILY_MAX) };
+  if (!(await pushAssign(c.uid, fk, { form, ...sched, ...send }))) return false;
   const rec = recOf(c.id),
     kind = FORM_REC[fk];
-  if (form.qs.length) rec[kind] = { ...form, fid, wd, every, ...send };
+  if (form.qs.length) rec[kind] = { ...form, fid, ...sched, ...send };
   else delete rec[kind];
   return true;
 }
@@ -1109,7 +1233,9 @@ const ckLabel = k =>
           ? (k.title || 'Form') + ', ' + inDate(k.week) // a form a package asked on that day
           : k.kind === 'form'
             ? (k.title || 'Form') + ', for ' + inDate(k.week) // a form put on a day of their calendar (08vl-calitems.js)
-            : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
+            : k.kind === 'daily'
+              ? (k.title || 'Daily check-in') + ', ' + inDate(k.week)
+              : (k.title || 'Check-in') + ', week of ' + wkDate(k.week);
 function cgClientCheckins(c, n = 6) {
   const sample = c.kind === 'sample';
   if (!sample && (c.kind !== 'live' || !c.link)) return '';
