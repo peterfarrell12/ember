@@ -99,23 +99,50 @@ try {
     const n = +(await pg.innerText('.sb-i[data-tab="inbox"] .sb-n'));
     assert.ok(n >= 2, n + ' waiting');
     await pg.click('.sb-i[data-tab="inbox"]');
-    await pg.waitForSelector('.ckq-list [data-act="cgInboxOpen"]');
+    await pg.waitForSelector('.ckq-list .ckq-row');
     await shot(pg, 'desk-inbox');
-    assert.equal(await pg.locator('.ckq-list [data-act="cgInboxOpen"]').count(), n);
+    assert.equal(await pg.locator('.ckq-list .ckq-row').count(), n);
     const t = await text(pg, '#main');
-    assert.match(t, new RegExp(`Check-ins \\| ${n} to answer[\\s\\S]*Review the oldest first`));
-    assert.match(t, /To answer \d+ \| Late \d+ \| Due this week \d+ \| Answered \d+/);
-    assert.match(t, /Aoife Brennan \| Sample[\s\S]*To answer \| Weekly check-in, week of [^|]*· Waiting/);
-    // the late ones are a tab of their own, each opening the client
-    await pg.click('[data-act="ckqTab"][data-k="late"]');
+    assert.match(
+      t,
+      new RegExp(`Check-ins \\| Week of [^|]*· ${n} to answer[\\s\\S]*Schedules \\| Review the oldest first`),
+    );
+    assert.match(t, /To answer \d+ \| Late \d+ \| Still to come \d+ \| Replied \d+/);
+    // each row says what came with it and what stands out, counted from what the client shares
+    assert.match(
+      await text(pg, '.ckq-list'),
+      /Aoife Brennan \| Sample[\s\S]*Weekly check-in, week of [^|]*\| Weight [^|]*\|[\s\S]*Calories \d+% on target/,
+    );
+    assert.ok(await pg.locator('.ckq-list .ckq-fl').count(), 'flags on the rows');
+    // on a computer the first is open beside the list, and J moves to the next
+    await pg.waitForSelector('.ckq-pv [data-act="cgInboxOpen"]');
+    const first = await text(pg, '.ckq-pv h2');
+    await pg.keyboard.press('j');
+    await pg.waitForFunction(f => document.querySelector('.ckq-pv h2').innerText !== f, first);
+    await pg.keyboard.press('k');
+    await pg.waitForFunction(f => document.querySelector('.ckq-pv h2').innerText === f, first);
+    // the week, a day at a time
+    assert.equal(await pg.locator('.ckq-days .ckq-day').count(), 7);
+    // the late ones are a tab of their own, with Remind in the coach's own words
+    await pg.click('.ckq-tabs [data-act="ckqTab"][data-k="late"]');
     assert.match(await text(pg, '.ckq-list'), /Niamh Kilroy \| Sample[\s\S]*Late/);
-    await pg.click('[data-act="ckqTab"][data-k="wait"]');
+    await pg.click('.ckq-list [data-act="ckqRemind"]');
+    await pg.waitForSelector('#ckqRemT');
+    assert.match(await pg.inputValue('#ckqRemT'), /^Hi Niamh, /);
+    await pg.click('[data-act="ckqRemindGo"]');
+    await pg.waitForSelector('#ckqRemT', { state: 'detached' });
+    // Schedules lists every client's check-in
+    await pg.click('[data-act="ckqSched"]');
+    assert.match(await text(pg, '.ckq-sch'), /Aoife Brennan Sample \| Weekly check-in · Every week · Sunday/);
+    await pg.keyboard.press('Escape');
+    await pg.click('.ckq-tabs [data-act="ckqTab"][data-k="wait"]');
   });
 
   await step(
     'a check-in opens on one screen: the answers, the week at a glance, what stands out, quick changes',
     async () => {
-      await pg.click('.ckq-list [data-act="cgInboxOpen"]:has-text("Aoife Brennan")');
+      await pg.click('.ckq-list [data-act="ckqSel"]:has-text("Aoife Brennan")');
+      await pg.click('.ckq-pv [data-act="cgInboxOpen"]');
       await pg.waitForSelector('#ckrBody');
       // it is the client's own page, on its first tab, with the conversation folded out of the way
       assert.match(

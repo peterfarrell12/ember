@@ -254,7 +254,7 @@ export const COACH_SCREENS = [
     area: 'Check-ins and Forms',
     name: 'Check-ins',
     go: tab('inbox'),
-    files: ['08ve-checkins.js', '08s-review.js', '08r-desk.js'],
+    files: ['08vr-ckreview.js', 'ckqueue.js', '08ve-checkins.js', '08s-review.js', '08r-desk.js'],
   },
   {
     id: 'inbox.review',

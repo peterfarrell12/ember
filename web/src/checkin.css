@@ -586,54 +586,405 @@
   color: var(--ink);
 }
 
-/* ---------- the Check-ins page ---------- */
+/* ---------- the Check-ins page (08vr-ckreview.js) ---------- */
 .ckq {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--s3);
 }
-.ckq-list {
-  padding-block: 4px;
-}
-.ckq-list .entry:first-of-type {
-  margin-top: 0;
-  border-top: 0;
-}
-.ckq-list .entry {
-  padding: 12px 0;
-}
-.ckq-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px 14px;
-  flex-wrap: wrap;
-}
-.ckq-bar .seg {
-  flex: 0 1 auto;
-}
-.ckq-bar .seg button {
+.pg-a .btn.nw {
   white-space: nowrap;
-  padding: 0 14px;
 }
-.ckq-bar .seg .tn {
+/* the week */
+.ckq-wkl {
+  display: none;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.ckq-wkl .grow {
+  flex: 1;
+}
+.ckq-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.ckq-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--s2) 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 84px;
+}
+.ckq-day:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.ckq-day b {
+  font-size: 13px;
+}
+.ckq-day small {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.ckq-day.today {
+  border-color: var(--ember);
+  box-shadow: inset 0 0 0 1px var(--ember);
+}
+.ckq-day.on {
+  background: var(--good-soft);
+  border-color: var(--good);
+}
+.ckq-pb {
+  display: flex;
+  height: 6px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface-2);
+  margin: 4px 0 2px;
+}
+.ckq-pb i {
+  display: block;
+}
+.ckq-pb i.d {
+  background: var(--good);
+}
+.ckq-pb i.w {
+  background: var(--gold);
+}
+.ckq-pb i.l {
+  background: var(--bad);
+}
+/* the figures */
+.ckq-nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s2);
+}
+.ckq-num {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ckq-num:disabled {
+  cursor: default;
+}
+.ckq-num b {
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.15;
+}
+.ckq-num small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.ckq-num.hot {
+  border-color: var(--ember);
+}
+/* the tabs and the filters */
+.ckq-tabs {
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.ckq-tabs::-webkit-scrollbar {
+  display: none;
+}
+.ckq-tabs .chip-b {
+  flex: none;
+  white-space: nowrap;
+}
+.ckq-tabs .tn {
   color: var(--muted);
   font-weight: 600;
   margin-left: 4px;
 }
-.ckq-bar .chip-b[aria-pressed='true'] {
+.ckq-tabs .chip-b[aria-pressed='true'],
+.ckq > .ckq-bar .chip-b[aria-pressed='true'] {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--on-primary);
 }
+.ckq-tabs .chip-b[aria-pressed='true'] .tn {
+  color: inherit;
+  opacity: 0.8;
+}
+.ckq > .ckq-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
 .ckq-sel select {
   height: 40px;
-  min-width: 160px;
+  min-width: 140px;
 }
-.ckq-list .entry .n {
+/* the list, and the preview beside it */
+.ckq-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: start;
+}
+.ckq-split.two {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+@media (max-width: 1100px) {
+  .ckq-split.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ckq-list {
+  padding: var(--s1) var(--s2);
+}
+.ckq-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+}
+.ckq-row:first-child {
+  border-top: 0;
+}
+.ckq-row.sel {
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+}
+.ckq-row .entry {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: var(--s3);
+  align-items: start;
+  border: 0;
+  margin: 0;
+  padding: var(--s3) var(--s2);
+  background: none;
+  text-align: left;
+}
+.ckq-row > .btn {
+  flex: none;
+  margin-right: var(--s2);
+}
+.ckq-av {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--good-soft);
+  color: var(--good-ink);
+  font-weight: 700;
+  font-size: 13px;
+}
+.ckq-tl {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--good);
+}
+.ckq-tl.a {
+  background: var(--gold);
+}
+.ckq-tl.r {
+  background: var(--bad);
+}
+.ckq-m {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ckq-m .n {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  font-weight: 700;
+}
+.ckq-m .s {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ckq-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.ckq-figs b {
+  font-weight: 700;
+}
+.ckq-fls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}
+.ckq-fl {
+  font-size: 12.5px;
+  line-height: 1.3;
+  border-radius: 8px;
+  padding: 3px 8px;
+  background: var(--surface-2);
+}
+.ckq-fl.w {
+  background: color-mix(in srgb, var(--bad) 14%, var(--surface));
+  color: var(--bad);
+}
+.ckq-fl.ok {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.ckq-row .k {
+  white-space: nowrap;
+}
+.ckq-pv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  position: sticky;
+  top: var(--s4);
+}
+.ckq-pv h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.ckq-sqs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.ckq-sq {
+  display: grid;
+  grid-template-columns: 72px repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.ckq-sq em {
+  grid-column: 2 / -1;
+  font-style: normal;
+}
+.ckq-sq i {
+  height: 16px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+.ckq-sq i.ok {
+  background: var(--good-soft);
+}
+.ckq-sq i.off {
+  background: color-mix(in srgb, var(--bad) 22%, var(--surface));
+}
+.ckq-sq i.plain {
+  background: color-mix(in srgb, var(--gold) 22%, var(--surface));
+}
+.ckq-qa {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  padding-top: var(--s2);
+  font-size: 14px;
+}
+.ckq-qa b {
+  font-weight: 600;
+}
+.ckq-pvf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+.ckq-sch .entry .s {
+  white-space: normal;
+}
+/* a phone: the week folds to one line, the figures three a row */
+@media (max-width: 760px) {
+  .ckq-wkl {
+    display: flex;
+  }
+  .ckq-wk:not(.open) .ckq-days {
+    display: none;
+  }
+  .ckq-wk.open .ckq-days {
+    margin-top: var(--s2);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ckq-wk.open .ckq-wkl svg:last-child {
+    transform: rotate(180deg);
+  }
+  .ckq-nums {
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 6px;
+  }
+  .ckq-num {
+    padding: 6px 8px;
+  }
+  .ckq-num small {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .ckq-num b {
+    font-size: 19px;
+  }
+  .ckq > .ckq-bar .ckq-sel {
+    flex: 1 1 130px;
+  }
+  .ckq > .ckq-bar .ckq-sel select {
+    width: 100%;
+    min-width: 0;
+  }
+  .ckq-row {
+    flex-wrap: wrap;
+  }
+  .ckq-row > .btn {
+    margin: 0 0 var(--s3) 52px;
+  }
+  .ckq-row .entry {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: var(--s3) 0;
+  }
+  .ckq-av {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 /* ---------- the client's side: the plan updated, the check-in in three steps, the Feedback page ---------- */

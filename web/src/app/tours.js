@@ -254,7 +254,7 @@ export const TOURS = {
     },
     {
       id: 'co-checkin',
-      v: 4,
+      v: 5,
       t: 'A check-in, start to finish',
       s: 'One screen for the whole check-in, a note for each area, and the pile worked down.',
       mins: 2,
@@ -307,7 +307,7 @@ export const TOURS = {
           go: 'co.inbox',
           wide: 'desk',
           t: 'Every check-in in one place',
-          s: 'To answer, late, due this week and answered, each a tab, with a filter by form and by your tags. Each client’s Check-in tab has all of theirs week by week.',
+          s: 'The week a day at a time, then each check-in with its figures and what stands out, so you see who needs you first. Late ones have Remind in your own words, and Schedules shows every client’s day and time.',
         },
       ],
     },
