@@ -745,3 +745,16 @@ nav.tabs .tab svg.fill {
   flex: 1 1 auto;
   width: auto;
 }
+
+/* Hub's tiles on a 320 phone: a title may take two lines and the line under it three, rather than be cut */
+@media (max-width: 359px) {
+  .hub-t > b {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .hub-t small {
+    -webkit-line-clamp: 3;
+  }
+}

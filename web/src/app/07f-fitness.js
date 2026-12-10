@@ -61,6 +61,8 @@ function fitTargets(tk) {
     steps = facts('steps').st || 0,
     mins = facts('move').xm || 0,
     hist = P.hist[tk] || {};
+  // nothing drawn with nothing in it (Cillian's P16): no target set and nothing counted yet today
+  if (!hs.length && !steps && !mins) return '';
   const cell = (k, icon, label, now, unit) => {
     const h = by(k),
       t = h ? Number(h.v) || 0 : 0,
