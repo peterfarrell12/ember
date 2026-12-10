@@ -1039,6 +1039,8 @@ const EVERY = { 1: 'Every week', 2: 'Every two weeks', 4: 'Every four weeks' };
    time. The rules are in cksched.js. */
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const ckOftenWords = f => schedWords(schedOf(f));
+/* the same inside a sentence: "every week on Monday", "weekdays at 08:00"; a day's name keeps its capital */
+const ckOftenLow = f => ckOftenWords(f).replace(/^(Every|Weekdays|Weekends)/, w => w.toLowerCase());
 function ckSchedFields(fk, cur, wdDefault = 0) {
   if (FORM_ONCE.includes(fk)) return '';
   if (fk === 'daily') {

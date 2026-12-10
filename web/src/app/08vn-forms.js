@@ -257,7 +257,7 @@ function fmHas(c, f) {
       : ((CG.ck || {})[c.link] || []).some(k => k.kind === 'screen')
         ? 'answered'
         : 'waiting for their answers'
-    : `${ckOftenWords(r).toLowerCase()}${ckSendOn(r) ? ', sends itself' : ''}`;
+    : `${ckOftenLow(r)}${ckSendOn(r) ? ', sends itself' : ''}`;
   return {
     k: 'this',
     t: 'This form, ' + when,

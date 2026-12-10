@@ -210,13 +210,13 @@ function ckpSet(c) {
       'ck',
       'Check-in',
       f =>
-        `${name(f)}, ${fmPlural(f.qs.length, 'question')}, ${ckOftenWords(f).toLowerCase()}${ckSendOn(f) ? '. Sends itself' + (f.late && f.late.on ? ', and reminds after ' + fmPlural(f.late.n || 2, 'day') : '') : ''}.`,
+        `${name(f)}, ${fmPlural(f.qs.length, 'question')}, ${ckOftenLow(f)}${ckSendOn(f) ? '. Sends itself' + (f.late && f.late.on ? ', and reminds after ' + fmPlural(f.late.n || 2, 'day') : '') : ''}.`,
       'Ask your own questions on a schedule. Their figures for the week come with the answers.',
     )}
     ${row(
       'daily',
       'Daily check-in',
-      f => `${name(f)}, ${fmPlural(f.qs.length, 'question')}, ${ckOftenWords(f).toLowerCase()}.`,
+      f => `${name(f)}, ${fmPlural(f.qs.length, 'question')}, ${ckOftenLow(f)}.`,
       'A few short questions on the days you choose, beside the weekly one. Nobody needs to reply.',
     )}
     ${row(
@@ -236,7 +236,7 @@ function ckpSet(c) {
     ${row(
       'self',
       'Self check-in',
-      f => `${name(f)}, ${fmPlural(f.qs.length, 'question')}, ${ckOftenWords(f).toLowerCase()}.`,
+      f => `${name(f)}, ${fmPlural(f.qs.length, 'question')}, ${ckOftenLow(f)}.`,
       'A few questions they answer for themselves on a schedule.',
     )}</section>`;
 }
