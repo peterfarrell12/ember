@@ -253,7 +253,7 @@ A.trSess = ({ i }) => {
         : `<p class="small muted">${D.live ? 'The sets of their last twelve sessions are shared; this one has only its summary.' : 'Only the summary was kept for this one.'}</p>`
     }
     ${c.link && s.id ? cmtMine(c, 'sess', s.id) : ''}</div>
-    <div class="sheet-f row" style="gap:8px">${s.id ? likeBtn(c, likeOfSess(s)) : ''}${c.link && s.id ? `<button class="btn ghost" data-act="cmtOn" data-k="sess" data-d="${s.d}" data-id="${esc(s.id)}" data-n="${esc(s.n)}">${ic('chat')} Comment</button>` : ''}<button class="btn ${rv ? 'ghost' : 'ember'}" data-act="trRev" data-id="${esc(s.id)}">${rv ? 'Reviewed ' + esc(niceDate(dkey(new Date(rv))).toLowerCase()) + '. Undo' : 'Mark reviewed'}</button></div>`,
+    <div class="sheet-f row trs-sf" style="gap:8px;flex-wrap:wrap">${s.id ? likeBtn(c, likeOfSess(s)) : ''}${c.link && s.id ? `<button class="btn ghost" data-act="cmtOn" data-k="sess" data-d="${s.d}" data-id="${esc(s.id)}" data-n="${esc(s.n)}">${ic('chat')} Comment</button>` : ''}<button class="btn ${rv ? 'ghost' : 'ember'}" data-act="trRev" data-id="${esc(s.id)}">${rv ? 'Reviewed ' + esc(niceDate(dkey(new Date(rv))).toLowerCase()) + '. Undo' : 'Mark reviewed'}</button></div>`,
     true,
   );
 };

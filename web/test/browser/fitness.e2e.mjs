@@ -465,8 +465,9 @@ try {
 
     await step(`${w} ${scheme}: Fitness opens on the day's movement, the block and what follows`, async () => {
       await pg.click('nav.tabs [data-tab="train"]');
-      await pg.waitForSelector('#ftTargets');
-      assert.match(await text(pg, '#ftTargets'), /Steps 0 Set a target Active minutes 0 Set a target/);
+      await pg.waitForSelector('.thero');
+      // no target and nothing counted yet today: no tile of zeros (nothing drawn with nothing in it)
+      assert.equal(await pg.locator('#ftTargets').count(), 0);
       const hero = await text(pg, '.thero');
       assert.match(hero, /Upper body A, Block 1, week 1 of 6/);
       assert.match(hero, /A ?Incline dumbbell press 3 × 8-12/);
@@ -478,7 +479,7 @@ try {
     });
 
     await step(`${w} ${scheme}: targets set from the page show against the day`, async () => {
-      await pg.click('#ftTargets .ft-c >> nth=0');
+      await act(pg, 'tgOpen');
       await pg.waitForSelector('.sheet');
       assert.match(await text(pg, '.sheet >> nth=-1'), /Daily targets/);
       await act(pg, 'close');

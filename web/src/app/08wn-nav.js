@@ -151,6 +151,7 @@ const nvHistRow = s =>
     : `<button class="entry" data-act="sessView" data-id="${s.id}"><span class="n">${esc(s.n)}</span><span class="k muted small">${s.dur} min</span><span class="s">${niceDate(s.d)} · ${s.sets} sets${s.vol ? ' · ' + fmt(s.vol) + ' kg' : ''}${s.prs ? ' · ' + s.prs + ' record' + (s.prs === 1 ? '' : 's') : ''}</span></button>`;
 function nvHistCard() {
   const all = nvHistAll();
+  if (!all.length) return ''; // nothing drawn with nothing in it (Cillian's P16): it appears with the first session
   return `<section class="nv-card" id="nvHist"><div class="nv-hd"><h2>History</h2>${all.length > 3 ? `<button class="link" data-act="trHistory">All ${all.length}</button>` : ''}</div>
     ${all.length ? all.slice(0, 3).map(nvHistRow).join('') : `<p class="empty">Finished sessions and logged activities are listed here.</p>`}</section>`;
 }
