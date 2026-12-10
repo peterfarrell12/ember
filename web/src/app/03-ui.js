@@ -253,25 +253,27 @@ function render() {
             ? viewHub()
             : S.tab === 'you' && navNew()
               ? viewMoreNew()
-              : S.tab === 'train'
-                ? navNew()
-                  ? viewTrainNew()
-                  : viewTrain()
-                : S.tab === 'nutrition' && navNew()
-                  ? viewNutrition()
-                  : S.tab === 'cookbook' && navNew()
-                    ? viewCookbook()
-                    : S.tab === 'shop' && navNew()
-                      ? viewShop()
-                      : S.tab === 'progress'
-                        ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
-                        : S.tab === 'quests'
-                          ? questsHead() + viewQuests()
-                          : S.tab === 'devices' && navNew()
-                            ? viewDevices()
-                            : S.tab === 'settings' && guided()
-                              ? viewMySettings()
-                              : viewMore()) +
+              : S.tab === 'pbuild' && guided()
+                ? viewMyBuild()
+                : S.tab === 'train'
+                  ? navNew()
+                    ? viewTrainNew()
+                    : viewTrain()
+                  : S.tab === 'nutrition' && navNew()
+                    ? viewNutrition()
+                    : S.tab === 'cookbook' && navNew()
+                      ? viewCookbook()
+                      : S.tab === 'shop' && navNew()
+                        ? viewShop()
+                        : S.tab === 'progress'
+                          ? (navNew() ? nvBackHead('Progress', 'today', 'nvProgress') : '') + viewProgress()
+                          : S.tab === 'quests'
+                            ? questsHead() + viewQuests()
+                            : S.tab === 'devices' && navNew()
+                              ? viewDevices()
+                              : S.tab === 'settings' && guided()
+                                ? viewMySettings()
+                                : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {
