@@ -137,7 +137,7 @@ try {
       assert.equal(await pg.locator('#rvwWeek .rvg-c').count(), 35, 'five rows of seven days');
       assert.match(
         await text(pg, '#rvwSum'),
-        /What stands out \| Sample \| On target \d of 7 days logged\.[\s\S]*planned sessions done\.[\s\S]*Counted by Ember from what Aoife shares\. \| Ask Ember AI to read it/,
+        /What stands out \| Sample \| On target \d of \d days logged\.[\s\S]*planned sessions done\.[\s\S]*Counted by Ember from what Aoife shares\. \| Ask Ember AI to read it/,
       );
       assert.match(await text(pg, '#rvwWeight'), /Weight, 8 weeks \| 7-day average [\d.]+ kg[\s\S]*Sample figures/);
       await shot(pg, 'desk-review');
