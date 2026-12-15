@@ -128,6 +128,259 @@ await step('a target set in Coach Command is read beside the figure, with its gr
 });
 await desk.context().close();
 
+// ---- what keeps a follow-up moving: the next touch, messages with no reply, did they show ----
+const day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA');
+const said = (dir, h) => ({ kind: 'talk', at: ago(h), body: { dir, t: dir === 'us' ? 'Hi, any thoughts?' : 'Hello' } });
+const follow = (more = {}) => ({
+  settings: {
+    cur: 'EUR',
+    reply: ALWAYS,
+    calls: {
+      tz: 'Europe/Dublin',
+      week: { 1: [['09:00', '17:00']] },
+      types: [{ id: 'intro', n: 'Intro call', mins: 30 }],
+    },
+  },
+  leads: [
+    lead('a', 'Aoife', 'ig', 'working', { phone: '+353871234567', _events: [said('them', 90), said('us', 80)] }),
+    lead('b', 'Brian', 'ig', 'working', { _events: [said('them', 90), said('us', 80), said('us', 50)] }),
+    lead('c', 'Ciara', 'ref', 'working', { _events: [said('us', 80), said('us', 50), said('us', 20)] }),
+    lead('d', 'Dara', 'ref', 'booked', {
+      phone: '+353871234568',
+      _calls: [{ id: 'k1', type: 'intro', n: 'Intro call', at: ago(0.3) }],
+    }),
+    lead('e', 'Eoin', 'ref', 'booked', { _calls: [{ id: 'k2', type: 'intro', n: 'Intro call', at: ago(0.05) }] }),
+    lead('f', 'Fionn', 'ig', 'working', { _tasks: [{ what: 'Message them', due: day(0) }] }),
+  ],
+  ...more,
+});
+const one = async (pg, id) => {
+  await open(pg, 'today');
+  await act(pg, 'slLeadOpen', { id });
+  await pg.waitForSelector('#slOne[data-id="' + id + '"]');
+  await pg.waitForSelector('#slTl, #slTimeline, .sl-tl', { timeout: 3000 }).catch(() => {});
+  await settle(pg, 250);
+};
+const say = async (pg, words) => {
+  await pg.fill('#slText', words);
+  await pg.click('#slLogGo');
+  await settle(pg, 400);
+};
+const flw = await coachPage(br, s.url, { width: 1440, init: seed(follow()) });
+await step(
+  'after a conversation is written down, the days to come back on are offered and none is chosen',
+  async () => {
+    await one(flw, 'a');
+    assert.equal(await flw.locator('#slnNext').count(), 0, 'nothing is asked until something is logged');
+    await say(flw, 'Sent her the details');
+    await flw.waitForSelector('#slnNext');
+    assert.match(await flw.innerText('#slnNext'), /When will you come back to Aoife\?/);
+    assert.deepEqual(await flw.$$eval('#slnNext .sl-pick', l => l.map(b => b.textContent.trim())), [
+      'Tomorrow',
+      'In 3 days',
+      'In a week',
+      'Pick a day',
+      'No follow-up',
+    ]);
+    assert.equal(await flw.locator('#slnNext .sl-pick[aria-pressed="true"]').count(), 0, 'nothing preselected');
+    assert.equal(await flw.locator('#slNext .sl-task').count(), 0, 'and nothing set yet');
+    await shot(flw, 'next-touch-1440');
+    await flw.click('#slnNext [data-act="slnNextGo"][data-n="3"]');
+    await flw.waitForSelector('#slNext .sl-task');
+    assert.match(await flw.innerText('#slNext .sl-task'), /Last try|Follow up/);
+    assert.equal(await flw.locator('#slnNext').count(), 0, 'the row goes once a day is chosen');
+  },
+);
+await step('"No follow-up" is a choice, and a note asks nothing', async () => {
+  await one(flw, 'b');
+  await flw.click('[data-act="slCompTab"][data-k="note"]');
+  await say(flw, 'Prefers mornings');
+  assert.equal(await flw.locator('#slnNext').count(), 0, 'a note is not a conversation');
+  await flw.click('[data-act="slCompTab"][data-k="talk"]');
+  await say(flw, 'Asked again');
+  await flw.waitForSelector('#slnNext');
+  await flw.click('#slnNext [data-said="1"]');
+  await settle(flw, 200);
+  assert.equal(await flw.locator('#slnNext').count(), 0);
+  assert.equal(await flw.locator('#slNext .sl-task').count(), 0, 'nothing was set');
+});
+await step('a follow-up that was due is ticked off by choosing the next day, and the row says so first', async () => {
+  await one(flw, 'f');
+  await say(flw, 'Messaged about the plan');
+  await flw.waitForSelector('#slnNextDue');
+  assert.match(await flw.innerText('#slnNextDue'), /also ticks off “Message them”/);
+  await flw.click('#slnNext [data-act="slnNextGo"][data-n="7"]');
+  await settle(flw, 500);
+  const tasks = await flw.$$eval('#slNext .sl-task b', l => l.map(b => b.textContent));
+  assert.deepEqual(tasks, ['Follow up']);
+});
+await flw.context().close();
+
+const lad = await coachPage(br, s.url, { width: 1440, init: seed(follow()) });
+await step('two messages with no reply: the next is the last try, with the closing words to copy', async () => {
+  await one(lad, 'b');
+  await lad.waitForSelector('#slnLadder[data-step="last"]');
+  assert.match(await lad.innerText('#slnLadder'), /2 messages with no reply/);
+  await lad.click('#slnLadder [data-act="slnLast"]');
+  await settle(lad, 300);
+  assert.match(await lad.inputValue('#slText'), /^Hi Brian, I have not heard back/);
+  assert.equal(await lad.$eval('#slOne', el => el.dataset.id), 'b', 'nobody was moved');
+  await one(lad, 'a');
+  assert.equal(await lad.locator('#slnLadder').count(), 0, 'one message: nothing said yet');
+});
+await step(
+  'three with no reply: Not now or Lost are offered, "Went quiet" is already picked, and nothing moves without a press',
+  async () => {
+    await one(lad, 'c');
+    await lad.waitForSelector('#slnLadder[data-step="done"]');
+    assert.match(await lad.innerText('#slnLadder'), /No reply after 3 messages/);
+    await shot(lad, 'ladder-done-1440');
+    await lad.click('#slnLadder [data-act="slnQuiet"]');
+    await lad.waitForSelector('#slWhy');
+    assert.equal(await lad.$eval('#slWhy [aria-pressed="true"]', b => b.dataset.k), 'quiet');
+    assert.match(
+      await lad.innerText('#slOneStage'),
+      /Talking|talk/i,
+      'still where they were until the sheet is pressed',
+    );
+    await lad.click('#slLostGo');
+    await settle(lad, 500);
+    await one(lad, 'c');
+    assert.match(await lad.innerText('#slOneStage'), /Lost/i);
+    assert.equal(await lad.locator('#slnLadder').count(), 0, 'someone lost is not on the ladder');
+  },
+);
+await step('"Keep going" puts the line away until another message goes unanswered', async () => {
+  const pg = await coachPage(br, s.url, { width: 1440, init: seed(follow()) });
+  await one(pg, 'c');
+  await pg.click('#slnLadder [data-act="slnKeep"]');
+  await settle(pg, 200);
+  assert.equal(await pg.locator('#slnLadder').count(), 0);
+  await say(pg, 'One more try');
+  await pg.waitForSelector('#slnLadder[data-step="done"]');
+  assert.match(await pg.innerText('#slnLadder'), /after 4 messages/);
+  assert.deepEqual(pg.qaErrors, []);
+  await pg.context().close();
+});
+await lad.context().close();
+
+for (const [w, dark] of [
+  [1440, false],
+  [390, true],
+  [320, false],
+]) {
+  const pg = await coachPage(br, s.url, { width: w, dark, init: seed(follow()) });
+  await step(`did they show (${w}): asked ten minutes in, not three; no show gives the words to send`, async () => {
+    await open(pg, 'today');
+    await pg.waitForSelector('#slnShow');
+    const rows = await pg.$$eval('#slnShow .sln-show-r', l => l.map(r => r.innerText.replace(/\s+/g, ' ')));
+    assert.equal(rows.length, 1, 'Eoin’s call began three minutes ago');
+    assert.match(rows[0], /Dara .*Intro call.*Showed.*No show.*Running late/);
+    assert.ok(
+      await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      'nothing runs off the side',
+    );
+    await shot(pg, `did-they-show-${w}${dark ? '-dark' : ''}`);
+    if (w === 390) {
+      await pg.click('#slnShow [data-act="slnLate"]');
+      await settle(pg, 250);
+      assert.equal(await pg.locator('#slnShow').count(), 0, 'running late: asked again in ten minutes');
+      return;
+    }
+    await pg.click('#slnShow [data-act="slnNoShow"]');
+    await pg.waitForSelector('#slnRbWords');
+    assert.match(await pg.innerText('#slnRbWords'), /^Hi Dara, sorry we missed each other/);
+    assert.doesNotMatch(await pg.innerText('#slnRbWords'), /lead\.html/, 'the booking page is not open, so no link');
+    assert.match(await pg.innerText('#slnRb'), /Ember tells them nothing/);
+    await shot(pg, `book-again-${w}`);
+    await act(pg, 'close');
+    await settle(pg, 300);
+    assert.equal(await pg.locator('#slnShow').count(), 0);
+    assert.deepEqual(pg.qaErrors, []);
+  });
+  await pg.context().close();
+}
+{
+  const pg = await coachPage(br, s.url, {
+    width: 1440,
+    init: seed(follow({ live: true, slug: 'dara', settings: { ...follow().settings, pub: { on: true } } })),
+  });
+  await step('with the booking page open, the words after a no show carry the link to book again', async () => {
+    await open(pg, 'today');
+    await pg.click('#slnShow [data-act="slnNoShow"]');
+    await pg.waitForFunction(() =>
+      /lead\.html\?b=dara&t=intro/.test((document.querySelector('#slnRbWords') || {}).textContent || ''),
+    );
+    await pg.click('#slnShow [data-act="slnShowed"]').catch(() => {});
+  });
+  await pg.context().close();
+}
+
+// ---- the booking window, booking emails, and Ember's own card ----
+const setup = await coachPage(br, s.url, { width: 1440, init: seed(follow({ admin: true })) });
+await step('a kind of call is booked from a short list of windows, and the figure saved stays among them', async () => {
+  await open(setup, 'calls');
+  await act(setup, 'slCallsEd', { tab: 'types' });
+  await setup.waitForSelector('#slcTypes');
+  const sel = p => `#slcTypes select[data-p="calls.types.0.${p}"]`;
+  if (!(await setup.locator(sel('ahead')).count())) await setup.click('#slcTypes [data-act="slcTypeOpen"]');
+  await setup.waitForSelector(sel('ahead'));
+  assert.deepEqual(await setup.$$eval(sel('ahead') + ' option', l => l.map(o => o.textContent)), [
+    '3 days',
+    '7 days',
+    '2 weeks',
+    '3 weeks',
+    '30 days',
+  ]);
+  assert.equal(await setup.inputValue(sel('ahead')), '21', 'what was saved before the list is kept');
+  assert.deepEqual(await setup.$$eval(sel('notice') + ' option', l => l.map(o => o.textContent)), [
+    '2 hours before',
+    '12 hours before',
+    '1 day before',
+    '2 days before',
+  ]);
+  await setup.selectOption(sel('ahead'), '7');
+  await setup.selectOption(sel('notice'), '2');
+  await act(setup, 'slcTab', { t: 'pages' });
+  await setup.waitForSelector('#slcMailNote');
+  assert.match(await setup.innerText('#slcMailNote'), /Not sending yet/);
+  assert.equal(await setup.getAttribute('[data-act="slcFlip"][data-p="calls.mail"]', 'aria-pressed'), 'true');
+  await setup.click('[data-act="slcFlip"][data-p="calls.mail"]');
+  await setup.click('#slcEdSave');
+  await setup.waitForSelector('#slcEd', { state: 'detached' });
+  const c = await setup.evaluate(async () => (await window.__salesStand.salesHome())[0].settings.calls);
+  assert.equal(c.mail, false);
+  assert.equal(c.types[0].ahead, 7);
+  assert.equal(c.types[0].notice, 2);
+});
+await step('an Ember admin reads what the lead’s side waits on; it switches nothing', async () => {
+  await act(setup, 'slnAdmin');
+  await setup.waitForSelector('#slnAdmRows');
+  const rows = await setup.$$eval('#slnAdmRows .sln-adm-r', l => l.map(r => [r.dataset.k, r.dataset.ok]));
+  assert.deepEqual(rows, [
+    ['consent', 'no'],
+    ['privacy', 'unknown'],
+    ['pub', 'no'],
+    ['email', 'no'],
+    ['pages', 'no'],
+  ]);
+  assert.match(await setup.innerText('#slnAdm'), /draft-1/);
+  assert.equal(await setup.locator('#slnAdm button, #slnAdm input').count(), 0, 'nothing to press');
+  await shot(setup, 'admin-lead-side-1440');
+  assert.deepEqual(setup.qaErrors, []);
+});
+await setup.context().close();
+{
+  const pg = await coachPage(br, s.url, { width: 1440, init: seed(follow()) });
+  await step('a coach who is not an Ember admin has no such card', async () => {
+    await open(pg, 'today');
+    await act(pg, 'slnAdmin');
+    await settle(pg, 200);
+    assert.equal(await pg.locator('#slnAdm').count(), 0);
+  });
+  await pg.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

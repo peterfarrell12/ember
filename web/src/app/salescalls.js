@@ -49,7 +49,7 @@ export function callTypeClean(t) {
 }
 /** A call type to begin with, for a coach who has none: one half-hour call, booked a day ahead. */
 export const CALL_STARTER = () =>
-  callTypeClean({ id: 'intro', n: 'Intro call', mins: 30, after: 15, notice: 24, ahead: 21, where: 'Video call' });
+  callTypeClean({ id: 'intro', n: 'Intro call', mins: 30, after: 15, notice: 24, ahead: 7, where: 'Video call' });
 
 export const slTzOk = tz => {
   try {

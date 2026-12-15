@@ -1977,3 +1977,64 @@ body.slseat #asFab {
   gap: var(--s2);
   flex-wrap: wrap;
 }
+
+/* ---- the researched feature set: next touch, messages with no reply, did they show, the admin's card ---- */
+.sln-next {
+  border-left: 3px solid var(--ember);
+}
+.sln-lad .sln-lad-a {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--s2);
+}
+.sln-show-r {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.sln-show-r:first-of-type {
+  border-top: 0;
+}
+.sln-show-w {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 160px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.sln-show-a {
+  display: flex;
+  gap: var(--s1);
+  flex-wrap: wrap;
+}
+.sln-adm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.sln-adm-r {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+.sln-adm-r p {
+  margin: 2px 0 0;
+}
+@media (max-width: 360px) {
+  .sln-adm-r {
+    grid-template-columns: 1fr;
+    gap: var(--s1);
+  }
+}

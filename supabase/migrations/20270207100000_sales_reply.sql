@@ -63,11 +63,13 @@ end;
 $$;
 revoke all on function public.sales_work_mins(uuid, timestamptz, timestamptz) from public, anon, authenticated;
 
--- A call booked for someone nobody had answered yet is their first reply.
+-- A call the team booked for someone nobody had answered yet is their first reply. A call the person booked
+-- themselves is not: the team has done nothing yet, and it would make the time to first reply look quicker.
 create function public.sales_on_call_first() returns trigger
   language plpgsql security definer set search_path = ''
 as $$
 begin
+  if coalesce(new.body ->> 'by', '') = 'lead' then return null; end if;
   update public.coach_leads set first_touch = new.booked_at
    where id = new.lead_id and first_touch is null;
   return null;

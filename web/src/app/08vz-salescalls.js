@@ -546,7 +546,11 @@ A.slCallsEd = ({ tab } = {}) => {
   const c = callsOf(SLS.settings),
     pub = SLS.settings.pub || {};
   const fresh = JSON.stringify({
-    calls: { ...c, tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz() },
+    calls: {
+      ...c,
+      mail: (SLS.settings.calls || {}).mail !== false,
+      tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz(),
+    },
     qual: qualOf(SLS.settings),
     forms: leadFormsOf(SLS.settings),
     pub: {
@@ -604,6 +608,12 @@ A.slcTab = ({ t }) => {
 };
 const slcSwitch = (p, label, on, draw) =>
   `<button class="chk" data-act="slcFlip" data-p="${p}" ${draw ? 'data-draw="1"' : ''} aria-pressed="${!!on}"><span class="tb"></span><span>${label}</span></button>`;
+/* a short list of choices, with the figure already saved kept among them */
+const slcPick = (list, v, words) =>
+  [...new Set([...list, v].filter(n => Number.isFinite(n)))]
+    .sort((a, b) => a - b)
+    .map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${esc(words(n))}</option>`)
+    .join('');
 const slcIn = (p, v, more = '') =>
   `<input class="inp" data-on="slcSet" data-p="${p}" value="${esc(v == null ? '' : v)}" ${more}>`;
 /* one question's row, wherever it is edited */
@@ -678,7 +688,7 @@ function slcEdDraw() {
               <div class="sl-two"><label class="f">Minutes${slcIn(p + '.mins', t.mins, 'inputmode="numeric" maxlength="3"')}</label><label class="f">Where<input class="inp" data-on="slcSet" data-p="${p}.where" maxlength="40" value="${esc(t.where || '')}" placeholder="Video call, phone, in the gym"></label></div>
               <label class="f">The link to join, if it is always the same<input class="inp" data-on="slcSet" data-p="${p}.link" maxlength="250" value="${esc(t.link || '')}" placeholder="https://" autocapitalize="none" inputmode="url"></label>
               <div class="sl-two"><label class="f">Minutes kept free before${slcIn(p + '.before', t.before, 'inputmode="numeric" maxlength="3"')}</label><label class="f">Minutes kept free after${slcIn(p + '.after', t.after, 'inputmode="numeric" maxlength="3"')}</label></div>
-              <div class="sl-two"><label class="f">Hours of notice you need${slcIn(p + '.notice', t.notice, 'inputmode="numeric" maxlength="3"')}</label><label class="f">How many days ahead it can be booked${slcIn(p + '.ahead', t.ahead, 'inputmode="numeric" maxlength="2"')}</label></div>
+              <div class="sl-two"><label class="f">The soonest it can be booked<select class="inp" data-on="slcSet" data-p="${p}.notice" data-num="1">${slcPick(SL_NOTICE_PICK, +t.notice, noticeWords)}</select></label><label class="f">How far ahead it can be booked<select class="inp" data-on="slcSet" data-p="${p}.ahead" data-num="1">${slcPick(SL_AHEAD_PICK, +t.ahead, aheadWords)}</select></label></div>
               ${slcSwitch(p + '.pub', 'A lead can book this themselves from your booking page', t.pub !== false)}
               ${ed.qual.length ? `<div class="grp">Asked when a lead books it themselves</div><div class="sl-picks">${ed.qual.map(q => `<button class="sl-pick" data-act="slcTypeQ" data-i="${i}" data-q="${esc(q.id)}" aria-pressed="${(t.qs || []).includes(q.id)}">${esc(q.q || 'A question')}</button>`).join('')}</div>` : ''}
               <div class="row" style="gap:8px;flex-wrap:wrap">${slcSwitch(p + '.on', 'On', t.on !== false)}<button class="btn sm ghost" data-act="slcTypeDrop" data-i="${i}">${ic('trash')} Remove</button></div></div>`
@@ -753,6 +763,9 @@ function slcEdDraw() {
           ? `${slug ? `<div class="bz-link"><span class="ell small">${esc(enquireLink(slcBase(), slug).replace(/^https?:\/\//, ''))}</span><button class="btn sm ghost" data-act="slcLinkCopy" data-u="${esc(enquireLink(slcBase(), slug))}">${ic('copy')} Copy</button></div>` : ''}${ed.qual.length ? `<div class="grp">Asked on the enquiry form</div><div class="sl-picks">${ed.qual.map(q => `<button class="sl-pick" data-act="slcPubQ" data-q="${esc(q.id)}" aria-pressed="${ed.pub.qs.includes(q.id)}">${esc(q.q || 'A question')}</button>`).join('')}</div>` : ''}`
           : ''
       }
+      <div class="grp">Emails about a booking</div>
+      ${slcSwitch('calls.mail', 'Email people about their call', ed.calls.mail !== false)}
+      <p class="tiny muted" id="slcMailNote">${esc(SL_MAIL_WORDS.what)} ${esc(st && st.live ? SL_MAIL_WORDS.on : SL_MAIL_WORDS.off)}</p>
       <label class="f">A line at the top of both pages<input class="inp" data-on="slcSet" data-p="pub.intro" maxlength="400" value="${esc(ed.pub.intro)}" placeholder="Such as: a 30 minute call to see if we are a fit"></label>
       <div class="grp">What they agree to before sending</div>
       <p class="small slc-consent">“${esc(LEAD_CONSENT.book(name))}”</p><p class="tiny muted">${esc(LEAD_CONSENT.foot)} This wording is Ember's and is the same for every coach. Add <b>&amp;from=instagram</b> to a link to see where people came from.</p>`;
@@ -771,7 +784,7 @@ A.slcTypeOpen = ({ i }) => {
 };
 A.slcTypeAdd = () => {
   SLC.ed.calls.types.push(
-    callTypeClean({ n: SLC.ed.calls.types.length ? 'Strategy call' : 'Intro call', after: 15, notice: 24 }),
+    callTypeClean({ n: SLC.ed.calls.types.length ? 'Strategy call' : 'Intro call', after: 15, notice: 24, ahead: 7 }),
   );
   SLC.open = SLC.ed.calls.types.length - 1;
   slcEdDraw();
@@ -907,6 +920,7 @@ function slcEdOut() {
         week: Object.fromEntries(Object.entries(ed.calls.week).filter(([, h]) => h.length)),
         off: ed.calls.off.filter(d => d >= today()),
         types: types.map(t => ({ ...t, qs: t.qs.filter(q => ids.includes(q)) })),
+        mail: ed.calls.mail !== false,
       },
       qual,
       forms,

@@ -72,7 +72,7 @@ export function srRates(row) {
       k: 'contact',
       label: 'Answered',
       ...srRate(x.contacted, x.leads),
-      how: 'Of the people who came in, those you have written or spoken to.',
+      how: 'Of the people who came in, those you have written to, spoken to or booked a call for.',
     },
     {
       k: 'show',

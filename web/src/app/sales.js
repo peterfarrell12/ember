@@ -801,7 +801,7 @@ const refuse = code => {
 };
 /**
  * Answers as the sales_* functions do, from a list in memory. Nothing it holds is sent anywhere.
- * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string }} seed
+ * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string, adminState?: any }} seed
  */
 export function salesLocal(seed) {
   const me = seed.me,
@@ -1240,7 +1240,7 @@ export function salesLocal(seed) {
         leadTz: l.tz || '',
       };
       db.calls.push(c);
-      if (!l.firstTouch) l.firstTouch = c.bookedAt;
+      if (!l.firstTouch && c.by !== 'lead') l.firstTouch = c.bookedAt;
       ev(lead, 'call', { call: c.id, n: t.n, at: c.at, mins: t.mins, by: 'team' });
       if (['new', 'working', 'nurture', 'lost'].includes(l.kind)) {
         const to = stageForKind(stages(), 'booked');
@@ -1336,6 +1336,8 @@ export function salesLocal(seed) {
         was.task = t.id;
       }
     },
+    salesAdminState: async () =>
+      seed.adminState || { pub: !!seed.live, email: false, pages: false, booking: 0, waiting: 0 },
     salesPubState: async () => ({
       live: !!seed.live,
       on: !!(db.settings.pub && db.settings.pub.on),

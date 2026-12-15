@@ -1,0 +1,209 @@
+// @ts-check
+// Sales, the researched feature set (16 December 2026): the rules behind what keeps a follow-up moving and
+// what a lead is emailed. The screens are in 08vz-salesnext.js, the database's side in
+// supabase/migrations/20270208100000_sales_mail.sql.
+//
+// The rules that hold through all of it:
+//   - nothing moves, is sent or is set without a press: a preset is offered and never chosen for the person
+//   - Ember sends a lead only fixed words about their own enquiry or booking, by email, once the owner has
+//     switched the lead's side on; everything else is words for the team to copy
+//   - every sentence here was drafted for the owner and Cillian to check
+
+/** How soon before its start a call can still be booked, in hours. */
+export const SL_NOTICE_PICK = [2, 12, 24, 48];
+/** How far ahead a call can be booked, in days. */
+export const SL_AHEAD_PICK = [3, 7, 14, 30];
+/** @param {number} h */
+export const noticeWords = h =>
+  h <= 0
+    ? 'Right up to the time'
+    : h % 24 === 0
+      ? `${h / 24} ${h === 24 ? 'day' : 'days'} before`
+      : `${h} ${h === 1 ? 'hour' : 'hours'} before`;
+/** @param {number} d */
+export const aheadWords = d => (d % 7 === 0 && d >= 14 ? `${d / 7} weeks` : `${d} ${d === 1 ? 'day' : 'days'}`);
+
+export const SL_MAIL_WORDS = {
+  what: 'A confirmation when a call is booked, a reminder the day before and an hour before, and a note if it moves or is cancelled. The words are Ember’s and the same for every coach: names, the time, where, and a link to move or cancel. Nothing else about them is in it.',
+  on: 'Sent to anyone whose email is on their page.',
+  off: 'Not sending yet: Ember switches these on together with the pages a lead can open. Until then you are given the words to send yourself.',
+};
+
+/**
+ * What the lead's side waits on, for an Ember admin: each line says whether it is in place and who acts.
+ * @param {{ pub?: boolean, email?: boolean, pages?: boolean, booking?: number, waiting?: number } | null} st
+ *   from sales_admin_state()
+ * @param {string} consentV the version of the wording a lead agrees to (LEAD_CONSENT.v)
+ */
+export function leadSideChecks(st, consentV) {
+  st = st || {};
+  const draft = /draft/i.test(String(consentV || '')) || !consentV;
+  return [
+    {
+      k: 'consent',
+      t: 'The wording a lead agrees to',
+      ok: !draft,
+      line: draft
+        ? `Still a draft (${consentV || 'no version'}). Once it is approved its version changes in the code.`
+        : `Approved, version ${consentV}.`,
+      who: 'The owner approves the words; a developer sets the version',
+    },
+    {
+      k: 'privacy',
+      t: 'The privacy notice’s paragraph on leads',
+      ok: null,
+      line: 'Drafted at privacy.html#leads. Ember cannot tell from here whether it has been approved.',
+      who: 'The owner, with a solicitor',
+    },
+    {
+      k: 'pub',
+      t: 'The pages a lead can open, and booking emails',
+      ok: !!st.pub,
+      line: st.pub
+        ? 'On: booking pages, enquiry forms and private links work for every coach who has opened theirs.'
+        : 'Off for everyone. Coaches can set everything up; no page opens and no email about a booking is queued.',
+      who: 'The owner, in SQL: ember_settings, sales_public, once the two above are approved',
+    },
+    {
+      k: 'email',
+      t: 'Email sending',
+      ok: !!st.email,
+      line: st.email
+        ? 'On: the email service’s key, sender and webhook secret are in place.'
+        : 'Off. Nothing is queued until the email service’s key, sender address and webhook secret are secrets of the Supabase project.',
+      who: 'The owner adds the secrets',
+    },
+    {
+      k: 'pages',
+      t: 'Coaches’ public pages and their form',
+      ok: !!st.pages,
+      line: st.pages
+        ? 'On. The form also needs the PAGE_KEY secret on the site’s Worker and the Supabase project, which Ember cannot check from here.'
+        : 'Off. The form on a coach’s page also needs the PAGE_KEY secret on the site’s Worker and the Supabase project.',
+      who: 'The owner',
+    },
+  ];
+}
+/** @param {{ booking?: number, waiting?: number } | null} st */
+export const leadSideCounts = st =>
+  `${Number((st && st.booking) || 0)} ${Number((st && st.booking) || 0) === 1 ? 'coach has' : 'coaches have'} switched their booking page on. ${Number((st && st.waiting) || 0)} ${Number((st && st.waiting) || 0) === 1 ? 'email' : 'emails'} about an enquiry or a booking ${Number((st && st.waiting) || 0) === 1 ? 'is' : 'are'} waiting to go.`;
+
+/* ---------- the next touch ---------- */
+/** The gaps a coach usually leaves between follow-ups, in days, until they set their own. */
+export const SL_CADENCE0 = [1, 3, 7];
+export const SL_TRIES0 = 3;
+/**
+ * How a workspace follows up: the days offered after something is logged, and how many messages go
+ * unanswered before the last try.
+ * @param {any} settings
+ * @returns {{ days: number[], tries: number }}
+ */
+export function followSet(settings) {
+  const f = (settings && settings.follow) || {},
+    days = [
+      ...new Set(
+        (Array.isArray(f.days) ? f.days : [])
+          .map(n => Math.round(Number(n)))
+          .filter(n => Number.isFinite(n) && n >= 1 && n <= 60),
+      ),
+    ]
+      .sort((a, b) => a - b)
+      .slice(0, 4),
+    tries = Math.round(Number(f.tries));
+  return {
+    days: days.length ? days : SL_CADENCE0.slice(),
+    tries: Number.isFinite(tries) && tries >= 2 && tries <= 8 ? tries : SL_TRIES0,
+  };
+}
+/** "1, 3, 7" as typed into the settings field. @param {string} text */
+export const followDays = text => followSet({ follow: { days: String(text || '').split(/[^0-9]+/) } }).days;
+/** @param {number} n */
+export const nextWords = n =>
+  n === 1 ? 'Tomorrow' : n === 7 ? 'In a week' : n % 7 === 0 ? `In ${n / 7} weeks` : `In ${n} days`;
+
+/* ---------- messages with no reply ---------- */
+const HEARD = new Set(['enquiry', 'applied', 'again', 'form_in', 'accepted']);
+/** Whether an event of the timeline is the lead saying or doing something. @param {any} e */
+export const fromThem = e =>
+  !!e &&
+  (HEARD.has(e.kind) ||
+    (e.kind === 'talk' && e.body && e.body.dir === 'them') ||
+    (['call', 'call_moved', 'call_off'].includes(e.kind) && e.body && e.body.by === 'lead') ||
+    (e.kind === 'call_went' && e.body && e.body.outcome === 'showed'));
+/**
+ * How many messages the team has sent since the lead was last heard from, from the timeline as loaded.
+ * @param {any[]} events
+ */
+export function triesSince(events) {
+  const list = (events || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  let n = 0;
+  for (const e of list) {
+    if (fromThem(e)) n = 0;
+    else if (e.kind === 'talk' && e.body && e.body.dir === 'us') n++;
+  }
+  return n;
+}
+/**
+ * Where someone stands on the ladder of unanswered messages. Only for people still being worked with and no
+ * call to come: '' nothing to say yet, 'last' the next message is the last try, 'done' the last try has gone.
+ * @param {any} lead
+ * @param {any[]} events
+ * @param {any} settings
+ * @param {boolean} [callAhead]
+ * @returns {{ n: number, max: number, step: '' | 'last' | 'done' }}
+ */
+export function ladderOf(lead, events, settings, callAhead = false) {
+  const max = followSet(settings).tries,
+    n = triesSince(events),
+    on = !!lead && ['new', 'working'].includes(lead.kind) && !callAhead;
+  return { n, max, step: !on ? '' : n >= max ? 'done' : n === max - 1 ? 'last' : '' };
+}
+/** The closing message: the coach's own script named for it, else Ember's example. */
+export const SL_LAST_SCRIPT = {
+  id: 'e6',
+  n: 'Last try',
+  kind: 'working',
+  t: 'Hi {first}, I have not heard back so I will leave it here and not keep messaging. If the time is ever right, just reply to this and we will pick it up. Wishing you well.',
+};
+/** @param {any[]} scripts */
+export const lastScript = scripts =>
+  (scripts || []).find(s => s && /last try|closing|close the loop|leave it here/i.test(String(s.n || ''))) ||
+  SL_LAST_SCRIPT;
+
+/* ---------- did they show ---------- */
+/** Minutes past a call's start, with nothing said about it, before Ember asks. */
+export const SHOW_ASK_MINS = 10;
+/**
+ * The calls to ask about now: started at least ten minutes ago, within the last day, not called off, nothing
+ * said yet, and not put off with "Running late" until a later moment.
+ * @param {any[]} calls
+ * @param {number} now
+ * @param {Record<string, number>} [late] call id -> the moment to ask again
+ */
+export function showAsks(calls, now, late = {}) {
+  return (calls || [])
+    .filter(c => {
+      const at = new Date(c.at).getTime();
+      return (
+        !c.cancelledAt &&
+        !c.outcome &&
+        at + SHOW_ASK_MINS * 6e4 <= now &&
+        at > now - 864e5 &&
+        !(late[c.id] && late[c.id] > now)
+      );
+    })
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+/**
+ * Words to send after a missed call. The coach's own script for it stands; the link to book again is added
+ * only when their booking page is open.
+ * @param {string} first
+ * @param {string} script with {first}
+ * @param {string} [link]
+ */
+export function rebookWords(first, script, link = '') {
+  const t = String(script || '')
+    .replace(/\{first\}/g, first || 'there')
+    .trim();
+  return link ? `${t} You can pick a time here: ${link}` : t;
+}

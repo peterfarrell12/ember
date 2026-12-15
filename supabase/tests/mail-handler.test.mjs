@@ -107,7 +107,35 @@ test("the layouts: an account kind is fixed words; a coach kind always ends in t
   assert.equal(render("nobody_wrote_this", "coach", {}, ctx), null);
   assert.equal(render("constructor", "coach", {}, ctx), null);
   assert.equal(bodyHtml("a\nb\n\n\nc"), bodyHtml("a\nb\n\nc"));
-  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["campaign", "coach_news", "magnet", "news_confirm", "reply_confirm", "sender_test", "sequence"]);
+  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["call_booked", "call_cancelled", "call_moved", "call_reminder", "campaign", "coach_news", "enquiry", "magnet", "news_confirm", "reply_confirm", "sender_test", "sequence"]);
+});
+
+test("Sales emails: a lead's booking in fixed words, with the one link that moves or cancels it", () => {
+  const ctx = { appUrl: "https://app.embertrain.test", sender: SENDER, unsubUrl: "" },
+    key = "0123456789abcdef0123456789abcdef0123",
+    v = { first: "Aoife Byrne", coach: "Dara Coaching", n: "Discovery call", when: "Tuesday 15 December at 14:30", tz: "Europe/Dublin", mins: 30, where: "Video call", join: "https://meet.example.test/abc", key, weight: "82 kg", worth: 1200 };
+  const b = render("call_booked", "account", v, ctx);
+  assert.equal(b.subject, "Your call with Dara Coaching is booked");
+  assert.match(b.text, /^Hi Aoife,/);
+  assert.match(b.text, /Discovery call with Dara Coaching is booked for Tuesday 15 December at 14:30 \(Europe\/Dublin time\)/);
+  assert.ok(b.text.includes("https://app.embertrain.test/lead.html?c=" + key) && b.html.includes("lead.html?c=" + key));
+  assert.ok(b.text.includes("https://meet.example.test/abc") && b.text.includes("about 30 minutes"));
+  assert.ok(!/82 kg|1200|Unsubscribe/.test(b.text + b.html), "only what the layout names, and no unsubscribe on an account email");
+  assert.equal(render("call_reminder", "account", { ...v, lead: "hour" }, ctx).subject, "Your call with Dara Coaching is in an hour");
+  assert.equal(render("call_reminder", "account", { ...v, lead: "day" }, ctx).subject, "Your call with Dara Coaching is tomorrow");
+  assert.match(render("call_moved", "account", v, ctx).text, /has moved\. It is now on Tuesday/);
+  const off = render("call_cancelled", "account", v, ctx);
+  assert.match(off.text, /has been cancelled/);
+  assert.ok(!off.text.includes("lead.html"), "a cancelled call has nothing to move");
+  // a link that is not https, markup in a name, and a key that is not one
+  const odd = render("call_booked", "account", { ...v, join: "javascript:alert(1)", coach: "Dara <script>" }, ctx);
+  assert.ok(!/javascript:|<script>/.test(odd.text + odd.html));
+  assert.equal(render("call_booked", "account", { ...v, key: "../../x" }, ctx), null);
+  assert.equal(render("call_booked", "account", { ...v, when: "" }, ctx), null);
+  const e = render("enquiry", "account", { first: "Aoife", coach: "Dara Coaching", link: "https://embertrain.com/dara" }, ctx);
+  assert.equal(e.subject, "Dara Coaching has your message");
+  assert.ok(e.text.includes("https://embertrain.com/dara"));
+  assert.ok(!render("enquiry", "account", { link: "https://evil.test/x" }, ctx).text.includes("evil.test"));
 });
 
 test("every kind a migration adds has a layout, and every layout a kind", () => {

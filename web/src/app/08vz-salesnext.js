@@ -1,0 +1,209 @@
+/* Sales, the researched feature set (16 December 2026; report https://claude.ai/artifact/G43s3rVTZBGLzM8YpmzMMU).
+   What keeps a follow-up moving, and Ember's own view of what the lead's side waits on. The rules are in
+   salesnext.js; the database's side is 20270208100000_sales_mail.sql.
+
+   - the next touch: after a conversation is written down or a follow-up ticked, one row of days to come back
+     on. Nothing is chosen for the person, and "No follow-up" is one of the choices
+   - messages with no reply: counted from the timeline. One short of the workspace's limit the page says the
+     next is the last try and offers the closing script; at the limit it offers Not now or Lost, with "Went
+     quiet" already picked in the Lost sheet. Nobody is moved without a press
+   - did they show: ten minutes into a call with nothing said, Today asks. No show gives the words to send
+     with the link to book again where the booking page is open
+   - an Ember admin's card: each switch and key the lead's side waits on, and who acts. It changes nothing
+
+   Ember sends nothing here: every word is for the team to copy. The sentences were drafted for the owner and
+   Cillian to check. */
+const SLN = {
+  next: null, // { id, why } the lead a "when next?" row is showing for
+  late: {}, // call id -> the moment to ask "did they show?" again
+  keep: {}, // lead id -> the count of unanswered messages at which "Keep going" was pressed
+  adm: null, // what sales_admin_state() answered
+  rb: null, // the words in the "book again" sheet
+};
+
+/* ---------- the next touch ---------- */
+const slnOpenTasks = one => (one ? one.tasks.filter(t => !t.doneAt) : []);
+/* called once something is logged or ticked on the page that is open */
+function slnAfter(id, why) {
+  const l = slLead(id);
+  SLN.next = l && SLS.open === id && SL_OPEN.includes(l.kind) ? { id, why } : null;
+}
+function slnNextStrip(l) {
+  const one = SLS.one[l.id];
+  if (!SLN.next || SLN.next.id !== l.id || !one || !SL_OPEN.includes(l.kind)) return '';
+  const open = slnOpenTasks(one),
+    due = open.filter(t => t.due <= today());
+  // something is already planned for a day to come: the page says so under Next step, and no more is asked
+  if (open.some(t => t.due > today())) return '';
+  const days = followSet(SLS.settings).days;
+  return `<section class="card stack sln-next" id="slnNext"><div class="between"><b>When will you come back to ${esc(l.first || 'them')}?</b><button class="icon-btn" data-act="slnNextNo" aria-label="Put this away">${ic('x')}</button></div>
+    <div class="sl-picks">${days.map(n => `<button class="sl-pick" data-act="slnNextGo" data-n="${n}">${esc(nextWords(n))}</button>`).join('')}<button class="sl-pick" data-act="slnNextPick">Pick a day</button><button class="sl-pick" data-act="slnNextNo" data-said="1">No follow-up</button></div>
+    ${due.length ? `<p class="tiny muted" id="slnNextDue">Choosing a day also ticks off “${esc(due[0].what)}”${due.length > 1 ? ' and ' + (due.length - 1) + ' more' : ''}, due ${due[0].due < today() ? 'before today' : 'today'}.</p>` : ''}</section>`;
+}
+A.slnNextGo = async ({ n }, el) => {
+  const id = SLN.next && SLN.next.id,
+    l = id && slLead(id),
+    one = id && SLS.one[id];
+  if (!l) return;
+  if (el) el.disabled = true;
+  const day = slDayIn(Math.max(1, +n || 1)),
+    lad = ladderOf(l, one ? one.events : [], SLS.settings, !!nextCall(SLS.calls, id));
+  try {
+    const api = await slApi();
+    for (const t of slnOpenTasks(one).filter(x => x.due <= today()))
+      await api.salesTaskDone(t.id, true).catch(() => {});
+    await api.salesTaskSave(id, null, {
+      what: lad.step === 'last' ? 'Last try' : 'Follow up',
+      due: day,
+      tm: '',
+      who: '',
+      why: '',
+    });
+    SLN.next = null;
+    await slOneFresh(id);
+    toast('Follow-up set for ' + inDate(day) + '.', 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    toast(slWhy(e));
+  }
+};
+A.slnNextPick = () => {
+  const id = SLN.next && SLN.next.id;
+  SLN.next = null;
+  if (id) A.slTask({ lead: id });
+};
+A.slnNextNo = () => {
+  SLN.next = null;
+  render();
+};
+
+/* ---------- messages with no reply ---------- */
+function slnLadder(l) {
+  const one = SLS.one[l.id];
+  if (!one || !one.events.length) return '';
+  const lad = ladderOf(l, one.events, SLS.settings, !!nextCall(SLS.calls, l.id)),
+    who = esc(l.first || 'They');
+  if (!lad.step || SLN.keep[l.id] === lad.n) return '';
+  if (lad.step === 'last')
+    return `<div class="banner sln-lad" id="slnLadder" data-step="last">${ic('clock')}<span><b>${lad.n} ${lad.n === 1 ? 'message' : 'messages'} with no reply.</b> Make the next one the last try: say you will leave it there, and that the door is open. <button class="link" data-act="slnLast" data-id="${esc(l.id)}">Use the last-try words</button></span></div>`;
+  const later = SLS.stages.find(s => s.kind === 'nurture'),
+    lost = SLS.stages.find(s => s.kind === 'lost');
+  return `<div class="banner sln-lad" id="slnLadder" data-step="done">${ic('clock')}<span><b>No reply after ${lad.n} messages.</b> ${who} can wait for a better time, or be closed off, so your list stays the people you are really talking to.
+    <span class="sln-lad-a">${later ? `<button class="btn sm" data-act="slMove" data-id="${esc(l.id)}" data-to="${esc(later.k)}">${esc(later.n)}</button>` : ''}${lost ? `<button class="btn sm ghost" data-act="slnQuiet" data-id="${esc(l.id)}" data-to="${esc(lost.k)}">${esc(lost.n)}</button>` : ''}<button class="link" data-act="slnKeep" data-id="${esc(l.id)}" data-n="${lad.n}">Keep going</button></span></span></div>`;
+}
+/* the closing words, into the box and on the clipboard: sent by the person, in the other app */
+A.slnLast = ({ id }) => {
+  const l = slLead(id);
+  if (!l) return;
+  const s = lastScript(scriptsOf(SLS.settings));
+  SLO.words = scriptFill(s.t, l, { coach: ((CG.page && CG.page.name) || P.coachName || '').split(' ')[0] });
+  SLO.tab = 'talk';
+  SLO.dir = 'us';
+  render();
+  copyText(SLO.words, 'Copied. Paste it into the chat, then add it to the timeline below.');
+};
+/* Lost, with "Went quiet" already picked: the sheet still asks, and nothing moves until it is pressed */
+A.slnQuiet = ({ id, to }) => {
+  slMoveTo(id, to);
+  const b = $('#slWhy [data-k="quiet"]');
+  if (b) A.slWhyPick({ k: 'quiet' }, b);
+};
+A.slnKeep = ({ id, n }) => {
+  SLN.keep[id] = +n;
+  render();
+};
+
+/* ---------- did they show ---------- */
+function slnShowCard() {
+  const asks = showAsks(slcCalls(), Date.now(), SLN.late);
+  if (!asks.length) return '';
+  return `<section class="card stack sln-show" id="slnShow"><h2>Did they show?</h2>${asks
+    .map(c => {
+      const l = slLead(c.lead),
+        name = c.name || (l ? leadName(l) : 'Someone');
+      return `<div class="sln-show-r" data-call="${esc(c.id)}"><button class="sln-show-w" data-act="slLeadOpen" data-id="${esc(c.lead)}" ${l ? '' : 'disabled'}><b class="ell">${esc(name)}</b><span class="tiny muted ell">${esc(c.n)} · ${esc(callWhen(c.at, slcMyTz()))}</span></button>
+        <div class="sln-show-a"><button class="btn sm" data-act="slnShowed" data-id="${esc(c.id)}">Showed</button><button class="btn sm ghost" data-act="slnNoShow" data-id="${esc(c.id)}">No show</button><button class="btn sm ghost" data-act="slnLate" data-id="${esc(c.id)}">Running late</button></div></div>`;
+    })
+    .join('')}</section>`;
+}
+A.slnShowed = ({ id }, el) => A.slcWent({ id, o: 'showed' }, el);
+A.slnLate = ({ id }) => {
+  SLN.late[id] = Date.now() + SHOW_ASK_MINS * 6e4;
+  render();
+  toast('Left for ten minutes.');
+};
+A.slnNoShow = async ({ id }, el) => {
+  const c = slcCall(id);
+  await A.slcWent({ id, o: 'no_show' }, el);
+  if (c && (slcCall(id) || {}).outcome === 'no_show') slnRebook(c);
+};
+/* the words to send after a missed call, with the link to book again where the booking page is open */
+function slnRebook(c) {
+  const l = slLead(c.lead);
+  if (!l) return;
+  SLN.rb = { lead: l.id, type: c.type, link: '' };
+  openSheet(
+    `${sh('Book again')}<div class="sheet-b stack" id="slnRb"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Done</button><button class="btn ember" data-act="slnRbCopy" id="slnRbCopy">${ic('copy')} Copy the words</button></div>`,
+  );
+  slnRbDraw();
+  if (!SLS.sample)
+    slcState().then(st => {
+      const t = callTypes(SLS.settings).find(x => x.id === c.type && x.pub) || callTypes(SLS.settings).find(x => x.pub);
+      if (!SLN.rb || SLN.rb.lead !== l.id || !st.live || !st.on || !st.slug || !t) return;
+      SLN.rb.link = bookLink(slcBase(), st.slug, t.id);
+      slnRbDraw();
+    });
+}
+const slnRbText = () => {
+  const l = SLN.rb && slLead(SLN.rb.lead),
+    list = scriptsOf(SLS.settings),
+    s = list.find(x => /miss/i.test(String(x.n || ''))) || SL_SCRIPTS.find(x => x.id === 'e4');
+  return l ? rebookWords(l.first, scriptFill(s.t, l), SLN.rb.link) : '';
+};
+function slnRbDraw() {
+  const box = $('#slnRb'),
+    l = SLN.rb && slLead(SLN.rb.lead);
+  if (!box || !l) return;
+  const ways = openChat(l);
+  box.innerHTML = `<p class="small muted">Marked as a no show, and a task to book again is on ${esc(l.first || 'their')}${l.first ? '’s' : ''} page. Ember tells them nothing: these are words to send yourself.</p>
+    <p class="slc-words" id="slnRbWords">${esc(slnRbText())}</p>
+    ${SLN.rb.link ? '' : `<p class="tiny muted">The link to book again is added once your booking page is open.</p>`}
+    ${ways.length ? `<div class="sl-ways">${ways.map(w => `<a class="btn sm ghost" href="${esc(w.href)}" target="_blank" rel="noopener noreferrer" data-act="slChatWent" data-id="${esc(l.id)}" data-ch="${w.ch}">${esc(w.label)}</a>`).join('')}</div>` : ''}`;
+}
+A.slnRbCopy = () => copyText(slnRbText(), 'Copied. Paste it into the chat.');
+
+/* ---------- what the lead's side waits on: Settings, Account, for an Ember admin ---------- */
+const slnAdminOn = () => slOn() && (slStand() ? !!window.__salesStand.admin : !!EC.admin);
+const slnAdminRow = () =>
+  slnAdminOn()
+    ? stLink(
+        'slnAdmin',
+        'Sales: the lead’s side',
+        'What booking pages, forms and booking emails are waiting on',
+        'Admin',
+      )
+    : '';
+A.slnAdmin = async () => {
+  if (!slnAdminOn()) return;
+  SLN.adm = null;
+  openSheet(`${sh('Sales: the lead’s side')}<div class="sheet-b stack" id="slnAdm">${slnAdmHtml()}</div>`, true);
+  try {
+    SLN.adm = (await (await slApi()).salesAdminState()) || {};
+  } catch (e) {
+    SLN.adm = { failed: true };
+  }
+  if ($('#slnAdm')) $('#slnAdm').innerHTML = slnAdmHtml();
+};
+function slnAdmHtml() {
+  const st = SLN.adm;
+  if (!st) return `<p class="small muted">Looking…</p>`;
+  if (st.failed) return `<p class="small">That could not be read just now. Try again in a moment.</p>`;
+  return `<p class="small muted">Everything a lead can open or be sent stays off until each of these is in place. This page only reads: nothing here switches anything on.</p>
+    <div class="sln-adm" id="slnAdmRows">${leadSideChecks(st, LEAD_CONSENT.v)
+      .map(
+        c =>
+          `<div class="sln-adm-r" data-k="${c.k}" data-ok="${c.ok === null ? 'unknown' : c.ok ? 'yes' : 'no'}"><span class="pill ${c.ok ? 'good' : c.ok === null ? '' : 'gold'}">${c.ok ? 'In place' : c.ok === null ? 'To check' : 'Waiting'}</span><div><b>${esc(c.t)}</b><p class="small">${esc(c.line)}</p><p class="tiny muted">${esc(c.who)}</p></div></div>`,
+      )
+      .join('')}</div>
+    <p class="tiny muted" id="slnAdmCounts">${esc(leadSideCounts(st))}</p>`;
+}

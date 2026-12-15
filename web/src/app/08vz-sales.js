@@ -61,8 +61,9 @@ function slStandApi() {
         settings: w.settings || {},
         live: !!w.live,
         slug: w.slug || '',
+        adminState: w.adminState,
       }),
-      { me: 'me', seatOnly: !!w.seatOnly },
+      { me: 'me', seatOnly: !!w.seatOnly, admin: !!w.admin },
     );
   }
   return window.__salesStand;
@@ -245,6 +246,7 @@ function slPage() {
               : view === 'list'
                 ? slToolsRow() + slList()
                 : slFigRow() +
+                  slnShowCard() +
                   slcTodayCard() +
                   slPoolCard() +
                   slxOwedCard() +
@@ -550,7 +552,9 @@ A.slTaskTick = async ({ id, lead }, el) => {
   try {
     await (await slApi()).salesTaskDone(id, true);
     delete SLS.one[lead];
+    slnAfter(lead, 'done');
     await slLoad(true);
+    if (SLS.open === lead) await slOneLoad(lead, true);
     render();
     toast('Follow-up done.', 'good', { act: 'slTaskUntick', label: 'Undo', data: { id, lead } });
   } catch (e) {
@@ -923,6 +927,7 @@ A.slStages = () => {
     stages: SLS.stages.map(s => ({ ...s })),
     quiet: slQuietDays(),
     reply: replySet(SLS.settings),
+    follow: followSet(SLS.settings),
     cur: slCur(),
     seatMoney: !!SLS.settings.seatMoney,
   };
@@ -951,6 +956,10 @@ function slEdDraw() {
     <div class="row" style="gap:8px;flex-wrap:wrap">${ed.stages.length < SL_STAGE_MAX && ed.stages.filter(s => s.kind === 'working').length < 4 ? `<button class="btn sm ghost" data-act="slEdAdd" data-kind="working">${ic('plus')} A stage for people you are talking to</button>` : ''}${ed.stages.length < SL_STAGE_MAX && !ed.stages.some(s => s.kind === 'offer') ? `<button class="btn sm ghost" data-act="slEdAdd" data-kind="offer">${ic('plus')} An “Offer made” stage</button>` : ''}</div>
     <div class="grp">Going quiet</div>
     <label class="f">Days with nothing said or planned before someone is “going quiet”<input class="inp" type="number" min="1" max="30" id="slEdQuiet" value="${ed.quiet}" style="max-width:120px"></label>
+    <div class="grp">Following up</div>
+    <p class="small muted">After you write down a conversation, Ember offers these days for the next follow-up. Nothing is set until you choose one.</p>
+    <label class="f">Days between follow-ups<input class="inp" id="slEdCad" inputmode="numeric" maxlength="20" value="${esc(ed.follow.days.join(', '))}" placeholder="1, 3, 7" style="max-width:180px"></label>
+    <label class="f">Messages with no reply before the last try<select class="inp" id="slEdTries" style="max-width:120px">${[2, 3, 4, 5, 6].map(n => `<option ${n === ed.follow.tries ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <div class="grp">Answering new people</div>
     <p class="small muted">Someone new shows how long they have waited, and turns amber past what you aim for. Only your working time counts: the clock stands still outside these hours.</p>
     <label class="f">Aim to answer within<select class="inp" id="slEdRm" style="max-width:180px">${SL_REPLY_PICK.concat(
@@ -981,6 +990,8 @@ I.slEdName = el => (SLS.ed.stages[+el.dataset.i].n = el.value);
 const slEdKeep = () => {
   if ($('#slEdQuiet')) SLS.ed.quiet = Math.max(1, Math.min(30, parseInt($('#slEdQuiet').value, 10) || SL_QUIET_DAYS));
   if ($('#slEdCur')) SLS.ed.cur = $('#slEdCur').value;
+  if ($('#slEdCad'))
+    SLS.ed.follow = { days: followDays($('#slEdCad').value), tries: parseInt($('#slEdTries').value, 10) || SL_TRIES0 };
   if ($('#slEdRm')) {
     const r = SLS.ed.reply,
       f = $('#slEdRf').value,
@@ -1040,6 +1051,7 @@ A.slEdSave = async (d, el) => {
       cur: ed.cur,
       seatMoney: ed.seatMoney,
       reply: { mins: ed.reply.mins, days: ed.reply.days, from: ed.reply.from, to: ed.reply.to },
+      follow: ed.follow,
     });
     closeAll();
     await slLoad(true);

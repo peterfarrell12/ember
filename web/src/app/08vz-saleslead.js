@@ -87,7 +87,7 @@ function slOnePage() {
               .join('')}</div>`
           : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned. People are won on the follow-up: set the next thing you will do.' : 'Nothing planned.'}</p>`
       }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
-  const body = `${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slTimeline(l, one)}`;
+  const body = `${slnLadder(l)}${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slnNextStrip(l)}${slTimeline(l, one)}`;
   const calls = slcLeadCard(l),
     more = slcQualCard(l) + slcFormsCard(l);
   const sale = slxSaleCard(l);
@@ -155,6 +155,8 @@ A.slLogGo = async (d, el) => {
     );
     SLO.words = '';
     if (SLS.went && SLS.went.id === id) SLS.went = null;
+    const talked = SLO.tab !== 'note';
+    if (talked) slnAfter(id, 'talk');
     await slOneFresh(id);
     const now = slLead(id);
     toast(

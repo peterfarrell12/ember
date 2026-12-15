@@ -1,0 +1,165 @@
+// The rules behind the researched Sales features: the next touch, messages with no reply, "did they show",
+// the booking window's choices and what the lead's side waits on (src/app/salesnext.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SL_NOTICE_PICK,
+  SL_AHEAD_PICK,
+  noticeWords,
+  aheadWords,
+  leadSideChecks,
+  leadSideCounts,
+  followSet,
+  followDays,
+  nextWords,
+  fromThem,
+  triesSince,
+  ladderOf,
+  lastScript,
+  SL_LAST_SCRIPT,
+  showAsks,
+  rebookWords,
+  SHOW_ASK_MINS,
+} from '../src/app/salesnext.js';
+
+const ev = (kind, body, at) => ({ kind, body: body || {}, at });
+const us = at => ev('talk', { dir: 'us', t: 'Hi' }, at),
+  them = at => ev('talk', { dir: 'them', t: 'Hello' }, at);
+
+test('the booking window is a short list of choices, said in words', () => {
+  assert.deepEqual(SL_NOTICE_PICK, [2, 12, 24, 48]);
+  assert.deepEqual(SL_AHEAD_PICK, [3, 7, 14, 30]);
+  assert.equal(noticeWords(2), '2 hours before');
+  assert.equal(noticeWords(24), '1 day before');
+  assert.equal(noticeWords(48), '2 days before');
+  assert.equal(noticeWords(0), 'Right up to the time');
+  assert.equal(aheadWords(3), '3 days');
+  assert.equal(aheadWords(14), '2 weeks');
+  assert.equal(aheadWords(30), '30 days');
+});
+
+test('following up: the days offered and the tries, cleaned', () => {
+  assert.deepEqual(followSet(null), { days: [1, 3, 7], tries: 3 });
+  assert.deepEqual(followSet({ follow: { days: [7, 2, 2, 0, 99, 'x', 14, 21, 28], tries: 5 } }), {
+    days: [2, 7, 14, 21],
+    tries: 5,
+  });
+  assert.equal(followSet({ follow: { tries: 1 } }).tries, 3);
+  assert.equal(followSet({ follow: { tries: 40 } }).tries, 3);
+  assert.deepEqual(followDays('2, 5 and 10'), [2, 5, 10]);
+  assert.deepEqual(followDays(''), [1, 3, 7]);
+  assert.deepEqual([1, 3, 7, 14, 10].map(nextWords), [
+    'Tomorrow',
+    'In 3 days',
+    'In a week',
+    'In 2 weeks',
+    'In 10 days',
+  ]);
+});
+
+test('messages with no reply are counted from the last time the person was heard from', () => {
+  assert.equal(triesSince([]), 0);
+  assert.equal(triesSince([us('2026-12-01'), us('2026-12-03')]), 2);
+  // out of order, as a paged timeline arrives
+  assert.equal(triesSince([us('2026-12-05'), them('2026-12-04'), us('2026-12-01'), us('2026-12-03')]), 1);
+  // a note, a stage change and a follow-up are not messages
+  assert.equal(triesSince([us('2026-12-01'), ev('note', { t: 'x' }, '2026-12-02'), ev('stage', {}, '2026-12-03')]), 1);
+  for (const e of [
+    ev('enquiry'),
+    ev('applied'),
+    ev('form_in'),
+    ev('call', { by: 'lead' }),
+    ev('call_moved', { by: 'lead' }),
+    ev('call_went', { outcome: 'showed' }),
+  ])
+    assert.ok(fromThem(e), e.kind);
+  for (const e of [ev('call', { by: 'team' }), ev('call_went', { outcome: 'no_show' }), ev('note'), us('x'), null])
+    assert.ok(!fromThem(e));
+});
+
+test('the ladder: quiet until one short of the limit, then the last try, then done', () => {
+  const l = { kind: 'working' };
+  assert.deepEqual(ladderOf(l, [us('1')], null), { n: 1, max: 3, step: '' });
+  assert.equal(ladderOf(l, [us('1'), us('2')], null).step, 'last');
+  assert.equal(ladderOf(l, [us('1'), us('2'), us('3')], null).step, 'done');
+  assert.equal(ladderOf(l, [us('1'), us('2'), us('3'), them('4')], null).step, '');
+  assert.equal(ladderOf(l, [us('1'), us('2')], { follow: { tries: 5 } }).step, '');
+  // someone booked, won, lost or parked is not on it, nor someone with a call to come
+  for (const kind of ['booked', 'showed', 'offer', 'won', 'lost', 'nurture'])
+    assert.equal(ladderOf({ kind }, [us('1'), us('2'), us('3')], null).step, '', kind);
+  assert.equal(ladderOf(l, [us('1'), us('2'), us('3')], null, true).step, '');
+  assert.equal(ladderOf({ kind: 'new' }, [us('1'), us('2'), us('3')], null).step, 'done');
+});
+
+test('the last-try words: the coach’s own script where one is named for it', () => {
+  assert.equal(lastScript([]), SL_LAST_SCRIPT);
+  assert.equal(
+    lastScript([
+      { n: 'First reply', t: 'a' },
+      { n: 'Closing the loop', t: 'b' },
+    ]).t,
+    'b',
+  );
+  assert.ok(!/guarantee|results|lose|kg/i.test(SL_LAST_SCRIPT.t), 'the example promises nothing');
+});
+
+test('did they show: asked ten minutes in, once, for a day, and not while running late', () => {
+  const now = Date.parse('2026-12-15T12:00:00Z'),
+    at = m => new Date(now - m * 6e4).toISOString(),
+    calls = [
+      { id: 'a', at: at(SHOW_ASK_MINS - 1) },
+      { id: 'b', at: at(SHOW_ASK_MINS) },
+      { id: 'c', at: at(45), outcome: 'showed' },
+      { id: 'd', at: at(45), cancelledAt: at(100) },
+      { id: 'e', at: at(25 * 60) },
+      { id: 'f', at: at(90) },
+      { id: 'g', at: at(-30) },
+    ];
+  assert.deepEqual(
+    showAsks(calls, now).map(c => c.id),
+    ['f', 'b'],
+  );
+  assert.deepEqual(
+    showAsks(calls, now, { f: now + 5 * 6e4 }).map(c => c.id),
+    ['b'],
+  );
+  assert.deepEqual(
+    showAsks(calls, now, { f: now - 1 }).map(c => c.id),
+    ['f', 'b'],
+  );
+  assert.deepEqual(showAsks(null, now), []);
+});
+
+test('words after a missed call carry the booking link only when there is one', () => {
+  assert.equal(
+    rebookWords('Aoife', 'Hi {first}, sorry we missed each other.'),
+    'Hi Aoife, sorry we missed each other.',
+  );
+  assert.equal(
+    rebookWords('Aoife', 'Hi Aoife, another time?', 'https://app.embertrain.com/lead.html?b=dara&t=intro'),
+    'Hi Aoife, another time? You can pick a time here: https://app.embertrain.com/lead.html?b=dara&t=intro',
+  );
+});
+
+test('what the lead’s side waits on: every line says whether it is in place and who acts', () => {
+  const off = leadSideChecks(null, 'draft-1');
+  assert.deepEqual(
+    off.map(c => c.k),
+    ['consent', 'privacy', 'pub', 'email', 'pages'],
+  );
+  assert.deepEqual(
+    off.map(c => c.ok),
+    [false, null, false, false, false],
+  );
+  assert.ok(off.every(c => c.t && c.line && c.who));
+  assert.match(off[0].line, /draft-1/);
+  const on = leadSideChecks({ pub: true, email: true, pages: true }, 'lead-1');
+  assert.deepEqual(
+    on.map(c => c.ok),
+    [true, null, true, true, true],
+  );
+  assert.match(on[4].line, /PAGE_KEY/, 'a key Ember cannot check is said to be unchecked');
+  assert.equal(leadSideChecks({}, '')[0].ok, false);
+  assert.match(leadSideCounts({ booking: 1, waiting: 2 }), /^1 coach has .* 2 emails .* are waiting/);
+  assert.match(leadSideCounts(null), /^0 coaches have .* 0 emails .* are waiting/);
+});
