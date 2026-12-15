@@ -2,6 +2,8 @@
 // The page a link in an email opens (email.html). Nobody is signed in here: the key in the link is what the
 // email carried. ?u= is the unsubscribe link at the foot of a coach's email: one press stops that coach's
 // email to that address, at once. ?c= is the link a coach is sent to confirm the address replies go to.
+// ?n= is the link someone is sent after ticking a coach's "email me news" box on a form: one press confirms it,
+// and nothing counts until then (a press, not the opening of the page, because mail scanners open links).
 // The sentences here were drafted for the owner and a solicitor to check.
 import { SUPABASE_URL } from './app/config.js';
 
@@ -9,6 +11,7 @@ const FN = SUPABASE_URL + '/functions/v1/mail';
 const q = new URLSearchParams(location.search);
 const u = q.get('u') || '';
 const c = q.get('c') || '';
+const n = q.get('n') || '';
 const root = /** @type {HTMLElement} */ (document.getElementById('mail'));
 
 /** @returns {HTMLElement} */
@@ -84,10 +87,45 @@ async function confirm() {
     'Replies to the emails you send from Ember Train will come to this address. You can close this page.',
   ]);
 }
+function newsDone(biz) {
+  page('You are on the list', [
+    `${biz} can now email you news and offers.`,
+    'Every email they send has an unsubscribe link at its foot. One press stops them. You can close this page.',
+  ]);
+}
+async function news() {
+  const r = await ask({ do: 'news_peek', n });
+  if (!r)
+    return page('This link is not valid', [
+      'It may have been cut short when it was copied, or it is more than two weeks old. Open it again from the email, or tick the box on their page again.',
+    ]);
+  if (r.done) return newsDone(r.biz);
+  const go = /** @type {HTMLButtonElement} */ (el('button', 'paybtn', 'Yes, email me'));
+  go.id = 'mailGo';
+  go.type = 'button';
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      const d = await ask({ do: 'news', n });
+      if (d) newsDone(d.biz);
+      else down();
+    } catch (_e) {
+      down();
+    }
+  };
+  page(
+    `Get email from ${r.biz}?`,
+    [
+      'You ticked the box to get their news and offers by email. One press confirms it. If that was not you, close this page and nothing happens.',
+    ],
+    go,
+  );
+}
 
 (async () => {
   try {
     if (/^[0-9a-f]{64}$/.test(u)) await unsub();
+    else if (/^[0-9a-f]{64}$/.test(n)) await news();
     else if (/^[0-9a-f]{64}$/.test(c)) await confirm();
     else
       page('This link is not valid', ['It may have been cut short when it was copied. Open it again from the email.']);

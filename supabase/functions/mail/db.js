@@ -28,6 +28,9 @@ export function makeDb(admin) {
     domainPut: (coach, domain, ref, state, records) =>
       rpc("email_domain_put", { p_coach: coach, p_domain: domain, p_ref: ref, p_state: state, p_records: records || [] }),
     domainSeen: (coach) => rpc("email_domain_seen", { p_coach: coach }),
+    campaignBody: (id) => rpc("mkt_campaign_body", { p_id: id }),
+    newsPeek: (token) => rpc("mkt_news_peek", { p_token: token }),
+    newsConfirm: (token) => rpc("mkt_news_confirm", { p_token: token }),
     domainsDue: async (n) => (await rpc("email_domains_due", { p_n: n })) || [],
   };
 }
