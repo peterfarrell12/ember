@@ -27,10 +27,13 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000041a4', 'stranger@ask.invalid'),
   ('00000000-0000-0000-0000-0000000041a5', 'coachseat@ask.invalid'),
   ('00000000-0000-0000-0000-0000000041a6', 'client@ask.invalid');
-insert into public.coach_sales_seats (ws, user_id, code, name, setter, closer, status, joined_at) values
-  ('00000000-0000-0000-0000-0000000041a1', '00000000-0000-0000-0000-0000000041a2', 'ASK1', 'Sam Setter', true, false, 'active', now()),
-  ('00000000-0000-0000-0000-0000000041a1', '00000000-0000-0000-0000-0000000041a3', 'ASK2', 'Second Setter', true, true, 'active', now()),
-  ('00000000-0000-0000-0000-0000000041a1', '00000000-0000-0000-0000-0000000041a5', 'ASK3', 'Coach With Seat', false, true, 'active', now());
+-- the owner's team (roles live with the team since the team was deepened)
+insert into public.coach_teams (id, owner_id, name, owner_name) values
+  ('00000000-0000-0000-0000-0000000041b0', '00000000-0000-0000-0000-0000000041a1', 'Ask test', 'Owner');
+insert into public.coach_team_members (team_id, coach_id, code, name, roles, status, joined_at) values
+  ('00000000-0000-0000-0000-0000000041b0', '00000000-0000-0000-0000-0000000041a2', 'ASKT0001', 'Sam Setter', array['setter'], 'active', now()),
+  ('00000000-0000-0000-0000-0000000041b0', '00000000-0000-0000-0000-0000000041a3', 'ASKT0002', 'Second Setter', array['setter', 'closer'], 'active', now()),
+  ('00000000-0000-0000-0000-0000000041b0', '00000000-0000-0000-0000-0000000041a5', 'ASKT0003', 'Coach With Seat', array['closer'], 'active', now());
 -- the fifth person is a coach in their own right, with a client
 insert into public.coach_links (coach_id, client_id, code, status, coach_name)
   values ('00000000-0000-0000-0000-0000000041a5', '00000000-0000-0000-0000-0000000041a6', 'ASKLNK01', 'active', 'Coach');
@@ -128,7 +131,7 @@ begin
   assert public.ai_seat_of(u_coachseat::uuid) is null, 'a coach with clients of their own keeps their own desk';
   assert public.ai_seat_of(u_stranger::uuid) is null, 'nobody else';
   assert public.ai_desk_of(u_setter::uuid) = 40, 'a seat`s allowance is the seat`s';
-  update public.coach_sales_seats set status = 'removed' where user_id = u_setter::uuid;
+  update public.coach_team_members set status = 'removed', removed_at = now(), gone_by = 'owner' where coach_id = u_setter::uuid;
   assert public.ai_seat_of(u_setter::uuid) is null, 'a seat taken away is no seat';
   set local role authenticated;
   assert pg_temp.refused(format('select public.ai_seat_of(%L)', u_owner), 'permission denied'), 'the app cannot ask who holds a seat';

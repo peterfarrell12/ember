@@ -177,6 +177,7 @@ try {
 
   await step('the owner now has the client under their coach, opens them and writes to them', async () => {
     await teamPage(o);
+    await act(o, 'tmTab', { t: 'clients' });
     await o.waitForSelector('.tm-tab tbody tr', { timeout: 20000 });
     assert.match(await o.innerText('.tm-tab tbody'), /Bee Walsh\s+Johnny/);
     await shot(o, 'owner-list');
@@ -228,6 +229,65 @@ try {
     await teamPage(o);
     assert.equal(await o.locator('#tmList').count(), 0);
     assert.doesNotMatch(await o.innerText('#tmPage'), /Bee/);
+  });
+
+  await step('the figures count the coach, and the coach sees only their own', async () => {
+    await teamPage(o);
+    await act(o, 'tmTab', { t: 'figures' });
+    await o.waitForSelector('.tm-ftab tbody tr', { timeout: 20000 });
+    assert.match(await o.innerText('#tmFigCard'), /Cillian\s*You[\s\S]*Johnny\s*1\b[\s\S]*Under 5 clients/);
+    await shot(o, 'owner-figures');
+    await teamPage(a);
+    await a.waitForSelector('#tmFigCard .tm-ftab tbody tr', { timeout: 20000 });
+    assert.equal(await a.locator('#tmFigCard .tm-ftab tbody tr').count(), 1);
+    assert.doesNotMatch(await a.innerText('#tmFigCard'), /Cillian/);
+  });
+
+  await step('the coach asks to move the client to the owner, who takes them on, and the client agrees', async () => {
+    await act(a, 'tmMoveNew');
+    await a.waitForSelector('#tmMvC');
+    assert.match(await a.innerText('#tmMvTo'), /Cillian/);
+    await a.selectOption('#tmMvWhy', 'capacity');
+    await a.fill('#tmMvNote', 'Training for a 10k in March.');
+    await a.click('[data-act="tmMoveGo"]');
+    await a.waitForSelector('#tmMoves .tm-mv', { timeout: 20000 });
+    assert.match(await a.innerText('#tmMoves'), /Bee Walsh[\s\S]*Waiting for Cillian to take them on/);
+    await shot(a, 'coach-move-asked');
+    // the owner is the coach taking them on, so is told who it is
+    await teamPage(o);
+    await o.waitForSelector('#tmNeeds', { timeout: 20000 });
+    assert.match(await o.innerText('#tmNeeds'), /Bee Walsh · asked to move to you by Johnny/);
+    await act(o, 'tmTab', { t: 'moves' });
+    await o.click('#tmMoves [data-act="tmMoveTake"]');
+    await until('the move taken on, on the server', async () => {
+      const { data } = await admin.from('coach_team_moves').select('state').eq('link_id', link.id);
+      return !!(data && data[0] && data[0].state === 'taken');
+    });
+    await home(b);
+    await b.waitForSelector('#tmMoveCard', { timeout: 20000 });
+    assert.match(await b.innerText('#tmMoveCard'), /Move to Cillian\?[\s\S]*Johnny would like Cillian/);
+    assert.equal(await b.getAttribute('#tmMvCk', 'aria-pressed'), 'false');
+    await shot(b, 'client-move-card');
+    await b.click('#tmMoveCard [data-act="tmMoveYes"]');
+    let moved = null;
+    await until('the new link on the server', async () => {
+      const { data } = await admin
+        .from('coach_links')
+        .select('*')
+        .eq('client_id', who.client.id)
+        .eq('status', 'active');
+      moved = (data || [])[0];
+      return !!(moved && moved.coach_id === who.owner.id);
+    });
+    assert.equal(moved.moved_from, link.id);
+    const { data: old } = await admin.from('coach_links').select('status, ended_by').eq('id', link.id);
+    assert.deepEqual(old[0], { status: 'ended', ended_by: 'move' });
+    // the old conversation stays with the old link
+    const { data: m2 } = await admin.from('coach_messages').select('id').eq('link_id', moved.id);
+    assert.equal((m2 || []).length, 0);
+    await settle(b, 800);
+    assert.equal(await b.locator('#tmMoveCard').count(), 0);
+    await shot(b, 'client-moved');
   });
 
   await step('nothing went wrong on any of the three', async () => {
