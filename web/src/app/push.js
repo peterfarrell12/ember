@@ -102,6 +102,7 @@ export function bellKind(key) {
       gone: 'joined',
       app: 'lead',
       lead: 'lead',
+      sl: 'lead',
       pay: 'pay',
       aiw: 'aiwarn',
     }[p] || ''

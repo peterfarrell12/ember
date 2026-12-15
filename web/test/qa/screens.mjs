@@ -21,6 +21,12 @@ const setting = sec => async pg => {
   await act(pg, 'tab', { tab: 'settings' });
   await act(pg, 'stGo', { sec });
 };
+const sales = v => async pg => {
+  await pg.evaluate(() => (window.__salesStand = window.__salesStand || { leads: 'people' }));
+  await act(pg, 'tab', { tab: 'biz' });
+  await pg.waitForSelector('#slPage', { timeout: 8000 });
+  await act(pg, 'slView', { v });
+};
 const click = (selector, before) => async pg => {
   if (before) await before(pg);
   await tap(pg, selector);
@@ -143,6 +149,43 @@ export const COACH_SCREENS = [
       await pg.waitForSelector('#tmRows', { timeout: 8000 });
     },
     files: ['08vw-team.js', 'team.js', 'team.css'],
+  },
+  // Sales lives on the server, so the pictures are of the stand-in the browser test uses (ten invented people)
+  ...[
+    ['sales', 'Sales: Today, who to answer and follow up', 'today'],
+    ['sales-board', 'Sales: the pipeline, a column a stage', 'board'],
+    ['sales-list', 'Sales: everyone as a list', 'list'],
+  ].map(([id, name, v]) => ({
+    id,
+    area: 'Sales',
+    name,
+    go: sales(v),
+    files: ['08vz-sales.js', 'sales.js', 'sales.css'],
+  })),
+  {
+    id: 'sales-lead',
+    area: 'Sales',
+    name: 'Sales: one person, their timeline, next step and details',
+    go: async pg => {
+      await sales('list')(pg);
+      await act(pg, 'slLeadOpen', { id: 'lead-5' });
+      await pg.waitForSelector('#slOne', { timeout: 8000 });
+    },
+    files: ['08vz-saleslead.js', '08vz-sales.js', 'sales.js', 'sales.css'],
+  },
+  {
+    id: 'sales-add',
+    area: 'Sales',
+    name: 'Sales: adding a lead',
+    go: async pg => (await sales('list')(pg), act(pg, 'slAdd')),
+    files: ['08vz-sales.js', 'sales.css'],
+  },
+  {
+    id: 'sales-stages',
+    area: 'Sales',
+    name: 'Sales: stages and settings',
+    go: async pg => (await sales('board')(pg), act(pg, 'slStages')),
+    files: ['08vz-sales.js', 'sales.css'],
   },
   {
     id: 'leads',

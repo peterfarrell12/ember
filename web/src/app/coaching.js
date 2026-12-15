@@ -511,6 +511,17 @@ const REASONS = [
   'not_signed_in',
   'in_team',
   'has_team',
+  // sales (sales.js)
+  'no_name',
+  'bad_email',
+  'no_reason',
+  'no_day',
+  'no_stage',
+  'bad_stages',
+  'stage_in_use',
+  'not_in_team',
+  'no_invite',
+  'empty',
 ];
 const fail = error => {
   const text = String((error && error.message) || '');
@@ -1123,6 +1134,33 @@ export function coachingApi(client, userId) {
     teamMessages: (linkId, afterId = 0) => rpc('coach_team_messages', { p_link: linkId, p_after: afterId }),
     /** Owner: write into that conversation, as the owner. */
     teamSend: (linkId, body) => rpc('coach_team_send', { p_link: linkId, p_body: body }),
+    /* ----- sales: a workspace's leads and pipeline (sales.js; nobody reads the tables, every call is checked) ----- */
+    /** The workspaces the caller works in: their own first, each with role, settings, stages and people. */
+    salesHome: () => rpc('sales_home', {}),
+    /** Owner: the workspace's settings, stages included. */
+    salesSettingsSave: body => rpc('sales_settings_save', { p: body }),
+    /** Every lead of a workspace the caller may see. */
+    salesLeads: ws => rpc('sales_leads', { p_ws: ws }),
+    /** One lead in full: { lead, tasks, events, more }; `before` pages back through its history. */
+    salesLead: (id, before = null) => rpc('sales_lead', { p_id: id, p_before: before }),
+    /** Add (id null) or change a lead. Returns { id }, with dup when the person was already there, or same. */
+    salesLeadSave: (ws, id, lead) => rpc('sales_lead_save', { p_ws: ws, p_id: id, p: lead }),
+    salesAssign: (id, setter, closer) => rpc('sales_lead_assign', { p_id: id, p_setter: setter, p_closer: closer }),
+    /** Move to a stage; Lost takes { why, note }, Not now { back }, Won { value, offer }. */
+    salesMove: (id, to, more = {}) => rpc('sales_lead_move', { p_id: id, p_to: to, p: more }),
+    /** A note, or a conversation had in another app: kind 'note' | 'talk', { t, ch, dir, at, paste }. */
+    salesLog: (id, kind, body) => rpc('sales_lead_log', { p_id: id, p_kind: kind, p: body }),
+    salesEventEdit: (eventId, text) => rpc('sales_event_edit', { p_event: eventId, p_t: text }),
+    salesPin: (id, eventId) => rpc('sales_lead_pin', { p_id: id, p_event: eventId }),
+    salesTaskSave: (leadId, id, task) => rpc('sales_task_save', { p_lead: leadId, p_id: id, p: task }),
+    salesTaskDone: (id, done) => rpc('sales_task_done', { p_id: id, p_done: !!done }),
+    /** Owner: delete a person and everything about them. */
+    salesDelete: id => rpc('sales_lead_delete', { p_id: id }),
+    /** Carry the coach's own list of enquiries over, once (each row keeps its old id). */
+    salesCarry: list => rpc('sales_carry', { p: list }),
+    salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
+    /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
+    salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
   };
 }
 

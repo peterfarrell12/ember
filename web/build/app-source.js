@@ -94,6 +94,7 @@ export const MODULES = [
   'progplan.js',
   'workout.js',
   'team.js',
+  'sales.js',
   'calfeed.js',
   'myprogress.js',
 ];

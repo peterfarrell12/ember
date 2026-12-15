@@ -292,6 +292,8 @@ function coQueue(opts = {}) {
           act: `data-act="chat" data-id="${c.id}"`,
         });
   }
+  // Sales: someone new to answer, a follow-up due, someone to come back to (08vz-sales.js)
+  if (typeof slQueueRows === 'function') for (const q of slQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,
@@ -902,7 +904,7 @@ const CK_GO = [
   ['groups', 'Group chats', 'users'],
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
-  ['biz', 'Business: your page, enquiries, money', 'flag'],
+  ['biz', 'Sales: leads, pipeline, follow-ups, your page', 'flag'],
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
