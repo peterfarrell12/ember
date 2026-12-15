@@ -98,6 +98,7 @@ export const MODULES = [
   'team.js',
   'salescalls.js',
   'salesclose.js',
+  'salesreport.js',
   'sales.js',
   'calfeed.js',
   'myprogress.js',

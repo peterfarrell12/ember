@@ -1596,3 +1596,117 @@ button.slx-off > .ic {
   border: 1.5px solid var(--primary);
   border-radius: var(--r-sm);
 }
+
+/* ---------- round 4: the report ---------- */
+.slr-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.slr-per {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 180px;
+}
+.slr-dates {
+  margin-right: auto;
+  padding-bottom: var(--s2);
+}
+.slr-fun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.slr-step {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 40px 150px;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 14px;
+}
+.slr-step > b {
+  text-align: right;
+}
+.slr-bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+.slr-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--good);
+}
+.slr-rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s4);
+}
+.slr-rate {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.slr-rate > b {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.slr-rate > b.slr-count {
+  font-size: 18px;
+  line-height: 1.6;
+}
+.slr-how {
+  margin-top: var(--s1);
+}
+.slr-ph {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.slr-tw {
+  overflow-x: auto;
+}
+.slr-t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.slr-t th,
+.slr-t td {
+  text-align: right;
+  padding: var(--s2) var(--s3);
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+.slr-t thead th {
+  border-top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.slr-t th:first-child {
+  text-align: left;
+  padding-left: 0;
+  font-weight: 500;
+}
+@media (max-width: 560px) {
+  .slr-step {
+    grid-template-columns: 96px minmax(0, 1fr) 32px;
+  }
+  .slr-step-m {
+    grid-column: 1 / 4;
+    margin-top: -4px;
+  }
+  .slr-step-m:empty {
+    display: none;
+  }
+  .slr-per {
+    flex: 1;
+  }
+}

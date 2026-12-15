@@ -11,6 +11,7 @@
 
 import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk } from './salescalls.js';
 import { closeLocal, slObjWords, slResultWords } from './salesclose.js';
+import { figuresLocal } from './salesreport.js';
 
 /** The eight kinds a stage can be, in the order a person travels. The database checks the same list. */
 export const SL_KINDS = /** @type {const} */ ([
@@ -1226,6 +1227,13 @@ export function salesLocal(seed) {
   };
   close = closeLocal({ db, me, find, ev, uid, refuse, api, stages, now, role: seed.role, leadName });
   Object.assign(api, close.api);
+  /** sales_figures, counted the same way (salesreport.js) */
+  api.salesFigures = async (ws, from, to, by = '') => {
+    if (!from || !to || to < from) refuse('bad_period');
+    if (!['', 'src', 'setter', 'closer'].includes(by)) refuse('bad_by');
+    const role = seed.role || 'owner';
+    return figuresLocal(db, { from, to, by, role, me, money: role === 'owner' || !!db.settings.seatMoney, now: now() });
+  };
   for (const l of seed.leads || []) {
     const { _events, _tasks, _calls, _sale, ...row } = l;
     const lead = { ...blank(), ...row, id: row.id || uid() };

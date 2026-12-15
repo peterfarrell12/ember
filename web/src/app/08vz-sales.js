@@ -229,7 +229,9 @@ function slPage() {
     `${slHead('Sales', sub, right)}${slSampleNote()}${slBar(view)}${
       view === 'calls'
         ? slCalls()
-        : !SLS.leads.length
+        : view === 'report'
+          ? slReport()
+          : !SLS.leads.length
           ? slEmpty()
           : view === 'board'
             ? slBoard()
@@ -281,6 +283,7 @@ function slBar(view) {
       ['board', 'Pipeline'],
       ['list', 'List'],
       ['calls', 'Calls'],
+      ['report', 'Report'],
     ]
       .map(
         ([v, l]) =>
@@ -288,7 +291,7 @@ function slBar(view) {
       )
       .join('')}</div>
     ${
-      SLS.leads.length && view !== 'calls'
+      SLS.leads.length && view !== 'calls' && view !== 'report'
         ? `<label class="sl-q">${ic('search')}<input type="search" id="slQ" data-on="slQ" placeholder="Search by name, phone, email, tag" value="${esc(SLS.q)}" aria-label="Search your leads" autocomplete="off"></label>
     <div class="sl-fs">${srcs.length ? `<button class="btn sm ghost ${f.src ? 'on' : ''}" data-act="slFilter" data-k="src">${ic('sliders')} Source</button>` : ''}${slTeam() ? `<button class="btn sm ghost ${f.who ? 'on' : ''}" data-act="slFilter" data-k="who">${ic('user')} Whose</button>` : ''}<button class="btn sm ghost ${f.quiet ? 'on' : ''}" data-act="slQuiet" aria-pressed="${!!f.quiet}">Going quiet</button></div>`
         : ''
