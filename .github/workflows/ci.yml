@@ -110,6 +110,9 @@ jobs:
       - name: Email sending (the one way in and every refusal, consent, the never-email list, limits, pausing, unsubscribe)
         working-directory: supabase
         run: npm run test:email
+      - name: Broadcasts on the server (who they reach, once only, weekly in each client's time, quiet hours, the outbox on time, email only with consent)
+        working-directory: supabase
+        run: npm run test:broadcasts
       - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
         working-directory: supabase
         run: npm run test:ends

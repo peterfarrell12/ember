@@ -7904,6 +7904,7 @@ img.av.ph {
 }
 @media (min-width: 1000px) {
   body.cow #castNew,
+  body.cow #castWeek,
   body.cow #castLog {
     max-width: 760px;
   }

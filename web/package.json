@@ -51,6 +51,7 @@
     "test:challenges": "vite build --logLevel error && node test/browser/challenges.e2e.mjs",
     "test:libask": "vite build --logLevel error && node test/browser/libask.e2e.mjs",
     "test:notify": "vite build --logLevel error && node test/browser/notify.e2e.mjs",
+    "test:casts": "vite build && node test/browser/casts.e2e.mjs",
     "test:mail": "vite build --logLevel error && node test/browser/mail.e2e.mjs",
     "test:widgets": "vite build --logLevel error && node test/browser/widgets.e2e.mjs",
     "test:habittalk": "vite build --logLevel error && node test/browser/habittalk.e2e.mjs",

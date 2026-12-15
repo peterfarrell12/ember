@@ -719,7 +719,7 @@ function coDeskView() {
         ? coMessagesDesk()
         : lbIsTab(S.tab)
           ? `<div class="pg-lib pg-lb ${S.tab === 'recipes' ? 'pg-kt' : ''}">${lbView(S.tab)}</div>`
-          : S.tab === 'casts' && coachingOn()
+          : S.tab === 'casts' && (coachingOn() || !!libStand())
             ? `<div class="pg-lib">${libCastsPage()}</div>`
             : S.tab === 'groups'
               ? `<div class="pg-lib pg-gr">${grPage()}</div>`
