@@ -3,7 +3,7 @@
    was sold, what it is worth, a deposit and instalments, payments typed in), what is overdue on Today, the
    offers a coach sells, inviting a won lead as a client with the offer's package and programme, and what came
    with a client from Sales on their page. The rules are in salesclose.js, the database's side in
-   20270122100000_sales_close.sql.
+   20270124100000_sales_close.sql.
 
    The rules that hold: money here is the team's own record, marked Typed in, and Ember takes no payment;
    amounts are drawn on the web only (slxCash), never inside the phone apps, and never for someone in a seat

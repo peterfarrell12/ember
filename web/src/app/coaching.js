@@ -1261,7 +1261,7 @@ export function coachingApi(client, userId) {
     /** Carry the coach's own list of enquiries over, once (each row keeps its old id). */
     salesCarry: list => rpc('sales_carry', { p: list }),
     salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
-    /* calls and forms for a lead (20270121100000_sales_calls.sql) */
+    /* calls and forms for a lead (20270123100000_sales_calls.sql) */
     salesCalls: (ws, from, to) => rpc('sales_calls', { p_ws: ws, p_from: from, p_to: to }),
     salesTimes: (ws, type, from, to, not = null) =>
       rpc('sales_times', { p_ws: ws, p_type: type, p_from: from, p_to: to, p_not: not }),
@@ -1277,7 +1277,7 @@ export function coachingApi(client, userId) {
     salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
     salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
     salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),
-    /* the close, the cash and the hand-over (20270122100000_sales_close.sql) */
+    /* the close, the cash and the hand-over (20270124100000_sales_close.sql) */
     /** one call with its notes, the objections heard and the sale it led to */
     salesCallGet: id => rpc('sales_call_get', { p_id: id }),
     salesCallNote: (id, body) => rpc('sales_call_note', { p_id: id, p: body }),
