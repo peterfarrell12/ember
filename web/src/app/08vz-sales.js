@@ -232,14 +232,14 @@ function slPage() {
         : view === 'report'
           ? slReport()
           : !SLS.leads.length
-          ? slEmpty()
-          : view === 'board'
-            ? slBoard()
-            : view === 'list'
-              ? slList()
-              : slcTodayCard() +
-                slxOwedCard() +
-                ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
+            ? slEmpty()
+            : view === 'board'
+              ? slBoard()
+              : view === 'list'
+                ? slList()
+                : slcTodayCard() +
+                  slxOwedCard() +
+                  ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
     }${slFoot()}`,
   );
 }
