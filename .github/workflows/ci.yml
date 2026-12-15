@@ -51,6 +51,7 @@ jobs:
           npm run test:switch
           npm run test:library
           npm run test:notify
+          npm run test:mail
           npm run test:widgets
           npm run test:targets
           npm run test:fitness
