@@ -1,4 +1,4 @@
--- A coach's page, deepened (20270115100000_coach_page_deeper.sql): offers and FAQs, results only with the
+-- A coach's page, deepened (20270121100000_coach_page_deeper.sql): offers and FAQs, results only with the
 -- client's yes, a team's listed coaches, lead magnets with seven-day download keys, forms on their own with a
 -- closing date and a cap, and who may call what.
 -- Runs in one transaction and rolls everything back. Against the local Supabase:
@@ -200,8 +200,9 @@ begin
     j := public.coach_page_take('deep-test-page', 'jan-group',
       '{"first": "Pat", "email": "pat@test.invalid", "answers": ["Weekends", "Maybe", "Mornings are best"]}', 'net-2');
     if not (j ->> 'ok')::boolean or j ? 'key' then raise exception 'the form send failed: %', j; end if;
-    if (select l.last_p -> 'answers' from public.coach_leads l where l.email = 'pat@test.invalid') is not null
-       and (select jsonb_array_length(l.last_p -> 'answers') from public.coach_leads l where l.email = 'pat@test.invalid') <> 2 then
+    if (select jsonb_array_length(e.body -> 'answers') from public.coach_lead_events e
+          join public.coach_leads l on l.id = e.lead_id
+         where l.email = 'pat@test.invalid' and e.kind = 'enquiry') is distinct from 2 then
       raise exception 'an answer outside the form''s choices was kept';
     end if;
     if not (public.coach_page_item('deep-test-page', 'jan-group') ->> 'full')::boolean then raise exception 'the form did not fill at its cap'; end if;
@@ -215,13 +216,13 @@ begin
     update public.coach_team_members set status = 'active' where team_id = tm;
     perform public.coach_page_enquire('deep-test-page', '{"first": "Ann", "email": "ann@test.invalid", "which": "Tom Ryan"}', 'net-4');
     perform public.coach_page_enquire('deep-test-page', '{"first": "Bob", "email": "bob@test.invalid", "which": "Not listed"}', 'net-5');
-    if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'coach_leads' and column_name = 'last_p') then
-      if (select l.last_p -> 'answers' -> 0 ->> 'a' from public.coach_leads l where l.email = 'ann@test.invalid') is distinct from 'Tom Ryan' then
-        raise exception 'the coach chosen on a team page was not kept';
-      end if;
-      if (select l.last_p ? 'answers' from public.coach_leads l where l.email = 'bob@test.invalid') then
-        raise exception 'a coach the page does not list was kept';
-      end if;
+    if (select e.body -> 'answers' -> 0 ->> 'a' from public.coach_lead_events e join public.coach_leads l on l.id = e.lead_id
+         where l.email = 'ann@test.invalid' and e.kind = 'enquiry') is distinct from 'Tom Ryan' then
+      raise exception 'the coach chosen on a team page was not kept';
+    end if;
+    if (select e.body ? 'answers' from public.coach_lead_events e join public.coach_leads l on l.id = e.lead_id
+         where l.email = 'bob@test.invalid' and e.kind = 'enquiry') then
+      raise exception 'a coach the page does not list was kept';
     end if;
     -- a form past its date is closed
     update public.coach_page_forms set cap = null, closes = current_date - 2 where id = fm;

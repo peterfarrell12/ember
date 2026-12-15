@@ -657,15 +657,9 @@ $$;
 revoke all on function public.coach_page_download(text) from public, anon, authenticated;
 grant execute on function public.coach_page_download(text) to service_role;
 
--- The download by email is an account-stream kind of the email area's list (its migration 20270112100000).
--- Added only where that list is in place; nothing here ever replaces email_kinds().
-do $$
-begin
-  if to_regclass('public.email_kind_list') is not null then
-    execute 'insert into public.email_kind_list (kind, stream) values (''magnet'', ''account'') on conflict (kind) do nothing';
-  end if;
-end;
-$$;
+-- The download by email is an account-stream kind of the email area's list (its migration 20270112100000,
+-- already in place). Nothing here ever replaces email_kinds().
+insert into public.email_kind_list (kind, stream) values ('magnet', 'account') on conflict (kind) do nothing;
 
 
 -- ---------- a team's page: "Which coach?" on the enquiry form ----------

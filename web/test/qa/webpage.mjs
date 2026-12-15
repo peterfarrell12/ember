@@ -254,8 +254,7 @@ try {
       .select('id')
       .single();
     if (le) throw le;
-    await L.fresh(pg, true);
-    await act(pg, 'tab', { tab: 'biz' });
+    await biz(pg);
     await pg.waitForSelector('#wpRes [data-act="wpResOpen"]', { timeout: 20000 });
     await pg.click('#wpRes [data-act="wpResOpen"]');
     await pg.fill('#wrW', 'Ran her first 5 km after twelve weeks, having never run before.');
@@ -293,8 +292,7 @@ try {
       .locator('#wrMine')
       .screenshot({ path: path.join(out, 'shots/web.client-your-coach-390.jpg'), type: 'jpeg', quality: 80 });
     await b.context().close();
-    await L.fresh(pg, true);
-    await act(pg, 'tab', { tab: 'biz' });
+    await biz(pg);
     await pg.waitForFunction(
       () => /Agreed, on your page/.test((document.querySelector('#wpRes') || {}).innerText || ''),
       null,

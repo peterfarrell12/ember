@@ -97,7 +97,8 @@ begin
   exception when others then
     if sqlerrm not like 'an email kind keeps%' then raise; end if;
   end;
-  if (select count(*) from public.email_kinds()) <> 6 then raise exception 'the kinds are not the five and the one added'; end if;
+  if (select count(*) from public.email_kinds() k
+      where k.kind in ('reply_confirm', 'sender_test', 'coach_news', 'campaign', 'sequence', 'test_kind')) <> 6 then raise exception 'the kinds are not the five and the one added'; end if;
   delete from public.email_kind_list where kind = 'test_kind';
   if public.email_add(coach, 'campaign', 'not an address') ->> 'no' <> 'bad_address' then raise exception 'a bad address was taken'; end if;
   -- lock 3: a coach with no sender, then with one whose reply address is not confirmed

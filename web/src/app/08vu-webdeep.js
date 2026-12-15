@@ -1,7 +1,7 @@
 /* ================= the coach's page, deepened: offers, questions, results, downloads, forms, pictures =================
    Build thread 38 (Marketing M4 to M6, M14, M17, M19, M22; plan "Coach page, deepened: the plan", approved by the
    owner as recommended on 15 December 2026). The rules are in webpage.js, the database's side in
-   supabase/migrations/20270115100000_coach_page_deeper.sql, and the page a visitor reads in site/src/page.js.
+   supabase/migrations/20270121100000_coach_page_deeper.sql, and the page a visitor reads in site/src/page.js.
    - Offers (up to three) and questions (up to ten) are written in the page's editor (A.webOpen). An offer's
      "from" figure is the coach's own words, and inside the phone apps it is neither shown nor asked for.
    - Results (up to six): the coach writes one about a client of theirs on Ember, and it goes on the page only
