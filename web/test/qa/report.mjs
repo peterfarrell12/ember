@@ -105,11 +105,13 @@ const feats = ((depth && depth.features) || []).map(f => {
   // with no verdict from the agent: only what can be said without trying it
   const v = VERDICTS.includes(j.verdict)
     ? j.verdict
-    : f.off
-      ? 'Off on purpose'
-      : f.paper === 'no-code' && !f.later
-        ? 'Missing'
-        : 'Not tested';
+    : f.later
+      ? 'Planned for later'
+      : f.off
+        ? 'Off on purpose'
+        : f.paper === 'no-code'
+          ? 'Missing'
+          : 'Not tested';
   return { ...f, verdict: v, why: j.note || (f.off && !j.verdict ? f.off : '') || '', finding: j.finding || '' };
 });
 const vCount = v => feats.filter(f => f.verdict === v).length;
@@ -117,9 +119,10 @@ const groups = [...new Set(feats.map(f => f.group || ''))];
 const featHtml = !feats.length
   ? ''
   : `<h2>Every feature in the plan</h2>
-<p class="small muted">${feats.length} features from the approved plan${depth.plan ? ` (<a href="${esc(depth.plan)}">the plan</a>)` : ''}. The verdict is given after trying the feature; "On paper" is only what the code and the tests show. ${VERDICTS.filter(
-      vCount,
+<p class="small muted">${feats.length} features from the approved plan${depth.plan ? ` (<a href="${esc(depth.plan)}">the plan</a>)` : ''}. The verdict is given after trying the feature; "On paper" is only what the code and the tests show. ${VERDICTS.concat(
+      'Planned for later',
     )
+      .filter(vCount)
       .map(v => `${vCount(v)} ${v.toLowerCase()}`)
       .join(', ')}.</p>
 <table><tr><th>Feature</th><th>Verdict</th><th>Why</th><th>On paper</th></tr>${groups
