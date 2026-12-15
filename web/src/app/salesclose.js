@@ -4,7 +4,7 @@
    A call that happened ends in one of five results; a sale says what was agreed (an offer's name, what it is
    worth over its term, a deposit and instalments) and a payment is typed in against it. Money here is the
    team's own record: Ember takes no payment in Sales. The database's side is
-   supabase/migrations/20270122100000_sales_close.sql, and closeLocal below answers as it does for the sample
+   supabase/migrations/20270124100000_sales_close.sql, and closeLocal below answers as it does for the sample
    pipeline and the browser test: change one, change the other. */
 
 /** What gets in the way, as words to tap during a call: [key, words, a question to ask]. The questions are
