@@ -43,7 +43,11 @@ const areaHead = (title, sub, right = '') =>
 /* ---------- Marketing: Your page, until the Marketing thread adds its other pages as chips ---------- */
 function mkPage() {
   bzPrep();
-  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mkPage">${areaHead('Marketing', 'Your page, and how people find you')}${bzPageCard()}</div>`;
+  /* Email (contacts and campaigns, 08vn-campaigns.js) sits beside Your page behind a row of chips, with an account */
+  const mail = typeof mkMailOn === 'function' && mkMailOn(),
+    v = mail ? mkView() : 'page',
+    open = mail && v === 'mail' && (MK.ed || MK.rep);
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : ''}" id="mkPage">${open ? '' : areaHead('Marketing', mail ? 'Your page, your contacts and the emails you send' : 'Your page, and how people find you')}${mail && !open ? mkChips(v) : ''}${v === 'mail' ? mkMail() : bzPageCard()}</div>`;
 }
 
 /* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */

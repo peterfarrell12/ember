@@ -135,11 +135,22 @@ begin
       raise exception 'the figures by link are wrong: %', (select json_agg(f) from public.coach_page_figs(current_date - 30) f);
     end if;
     if to_regclass('public.email_consents') is not null then
-      if not exists (select 1 from public.email_consents c where c.ws = me and c.email = 'aoife@test.invalid' and c.what = 'marketing' and c.how = 'form' and c.wording = 'enquiry-1') then
-        raise exception 'the marketing box was not recorded';
-      end if;
-      if (select count(*) from public.email_consents c where c.ws = me and c.email = 'aoife@test.invalid' and c.what = 'marketing') <> 1 then
-        raise exception 'marketing was recorded without the box ticked';
+      if to_regclass('public.email_confirms') is not null then
+        -- with email campaigns in place a ticked box waits for the person to confirm by email (once, however
+        -- many times the form is sent), and counts only then
+        if (select count(*) from public.email_confirms c where c.ws = me and c.email = 'aoife@test.invalid' and c.wording = 'enquiry-1' and c.done_at is null) <> 1 then
+          raise exception 'the marketing box was not kept waiting to be confirmed';
+        end if;
+        if exists (select 1 from public.email_consents c where c.ws = me and c.email = 'aoife@test.invalid' and c.what = 'marketing') then
+          raise exception 'the marketing box counted before it was confirmed';
+        end if;
+      else
+        if not exists (select 1 from public.email_consents c where c.ws = me and c.email = 'aoife@test.invalid' and c.what = 'marketing' and c.how = 'form' and c.wording = 'enquiry-1') then
+          raise exception 'the marketing box was not recorded';
+        end if;
+        if (select count(*) from public.email_consents c where c.ws = me and c.email = 'aoife@test.invalid' and c.what = 'marketing') <> 1 then
+          raise exception 'marketing was recorded without the box ticked';
+        end if;
       end if;
     end if;
   end if;
