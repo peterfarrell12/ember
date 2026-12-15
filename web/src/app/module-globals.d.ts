@@ -1185,6 +1185,7 @@ declare global {
   const SL_SCRIPT_MAX: typeof m84.SL_SCRIPT_MAX;
   const eventWords: typeof m84.eventWords;
   const SL_CUR: typeof m84.SL_CUR;
+  const moneyMark: typeof m84.moneyMark;
   const moneyWords: typeof m84.moneyWords;
   const carryList: typeof m84.carryList;
   const salesLocal: typeof m84.salesLocal;
