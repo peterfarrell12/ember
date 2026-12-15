@@ -80,6 +80,23 @@ export const LAYOUTS = {
       html: frame("Ember Train", `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Confirm this address")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>${EMBER_FOOT}</p>`),
     };
   },
+  // a free download asked for on a coach's page (build thread 38): the link to it, which lasts seven days
+  magnet(v) {
+    const link = String(v.link || ""),
+      ok = /^https:\/\/embertrain\.com\/_d\/[0-9a-f]{36}$/.test(link),
+      first = line(v.first, 40),
+      coach = line(v.coach, 60) || "your coach",
+      title = line(v.title, 80) || "your download",
+      hello = first ? `Hi ${first.split(" ")[0]},` : "Hello,",
+      what = `Here is ${title}, from ${coach}.`,
+      after = `The link works for seven days. You asked for it on ${coach}'s page at embertrain.com; if you did not, ignore this email.`;
+    if (!ok) return null;
+    return {
+      subject: title,
+      text: [hello, what, link, after, EMBER_FOOT].join("\n\n"),
+      html: frame(coach, `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Download it")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>${EMBER_FOOT}</p>`),
+    };
+  },
   // ---- coach: the coach's words, the server's footer ----
   sender_test(_v, c) {
     const says = [

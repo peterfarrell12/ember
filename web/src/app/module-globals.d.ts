@@ -1241,6 +1241,7 @@ declare global {
   const sampleFigures: typeof m87.sampleFigures;
   const WEB_SITE: typeof m88.WEB_SITE;
   const WP_SECS: typeof m88.WP_SECS;
+  const WP_LISTS: typeof m88.WP_LISTS;
   const wpOrder: typeof m88.wpOrder;
   const wpMove: typeof m88.wpMove;
   const WP_CH: typeof m88.WP_CH;
@@ -1253,4 +1254,21 @@ declare global {
   const wpMissing: typeof m88.wpMissing;
   const wpSeo: typeof m88.wpSeo;
   const figsByLink: typeof m88.figsByLink;
+  const cleanPlan: typeof m88.cleanPlan;
+  const cleanPlans: typeof m88.cleanPlans;
+  const cleanFaqs: typeof m88.cleanFaqs;
+  const FAQ_STARTERS: typeof m88.FAQ_STARTERS;
+  const PRICE_RE: typeof m88.PRICE_RE;
+  const planInApp: typeof m88.planInApp;
+  const faqInApp: typeof m88.faqInApp;
+  const resultWhy: typeof m88.resultWhy;
+  const resultState: typeof m88.resultState;
+  const itemCode: typeof m88.itemCode;
+  const itemCodeOk: typeof m88.itemCodeOk;
+  const ITEM_Q_KINDS: typeof m88.ITEM_Q_KINDS;
+  const cleanQs: typeof m88.cleanQs;
+  const HEALTH_RE: typeof m88.HEALTH_RE;
+  const itemState: typeof m88.itemState;
+  const SHARE_SIZES: typeof m88.SHARE_SIZES;
+  const wrapWords: typeof m88.wrapWords;
 }

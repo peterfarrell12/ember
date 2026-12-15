@@ -1090,6 +1090,8 @@ export function coachingApi(client, userId) {
       if (Array.isArray(page.ord)) row.ord = page.ord;
       if (page.listed !== undefined) row.listed = page.listed !== false;
       if (page.cover !== undefined) row.cover = page.cover || null;
+      if (Array.isArray(page.plans)) row.plans = page.plans;
+      if (Array.isArray(page.faqs)) row.faqs = page.faqs;
       const { error } = await client.from('coach_pages').upsert(row, { onConflict: 'coach_id' });
       if (error)
         throw {
@@ -1153,6 +1155,90 @@ export function coachingApi(client, userId) {
           .remove([path])
           .catch(() => {});
     },
+    /* ----- the page, deepened (build thread 38): results, lead magnets, forms of their own, a team's page ----- */
+    /** The coach's magnets and forms with their sends and downloads: { magnets: [...], forms: [...] }. */
+    pageItems: () => rpc('coach_page_items_mine'),
+    async magnetSave(m) {
+      const row = {
+        coach_id: userId,
+        code: m.code,
+        title: m.title,
+        line: m.line || '',
+        path: m.path || null,
+        file_name: m.file_name || '',
+        live: !!m.live,
+        thanks: m.thanks || '',
+      };
+      const q = m.id
+        ? client.from('coach_page_magnets').update(row).eq('id', m.id)
+        : client.from('coach_page_magnets').insert(row);
+      const { data, error } = await q.select('id').single();
+      if (error)
+        throw {
+          code: /code_taken|23505/.test(error.message + error.code)
+            ? 'taken'
+            : /too_many/.test(error.message)
+              ? 'too_many'
+              : /no_file/.test(error.message)
+                ? 'no_file'
+                : 'failed',
+          message: error.message,
+        };
+      return data.id;
+    },
+    async magnetDrop(id) {
+      const { error } = await client.from('coach_page_magnets').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    async formSave(f) {
+      const row = {
+        coach_id: userId,
+        code: f.code,
+        title: f.title,
+        line: f.line || '',
+        qs: f.qs || [],
+        thanks: f.thanks || '',
+        closes: f.closes || null,
+        cap: f.cap || null,
+        live: !!f.live,
+      };
+      const q = f.id
+        ? client.from('coach_page_forms').update(row).eq('id', f.id)
+        : client.from('coach_page_forms').insert(row);
+      const { data, error } = await q.select('id').single();
+      if (error)
+        throw {
+          code: /code_taken|23505/.test(error.message + error.code)
+            ? 'taken'
+            : /too_many/.test(error.message)
+              ? 'too_many'
+              : 'failed',
+          message: error.message,
+        };
+      return data.id;
+    },
+    async formDrop(id) {
+      const { error } = await client.from('coach_page_forms').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    /** The coach's results, each with where it stands (a client's no is shown as still waiting). */
+    resultsMine: () => rpc('coach_results_mine'),
+    resultPut: (id, linkId, r) =>
+      rpc('coach_result_put', {
+        p_id: id || null,
+        p_link: linkId,
+        p_words: r.words,
+        p_who: r.who || '',
+        p_fig: r.fig || '',
+      }),
+    resultDrop: id => rpc('coach_result_drop', { p_id: id }),
+    /** A client: what their coach would like to put on their page about them, exactly as it would read. */
+    resultsAboutMe: () => rpc('coach_results_about_me'),
+    /** A client says 'yes', 'no', or takes a yes 'back'. */
+    resultAnswer: (id, say) => rpc('coach_result_answer', { p_id: id, p_say: say }),
+    /** A coach in a team: whether they are on the owner's page, or null outside a team. */
+    teamListing: () => rpc('coach_team_listing'),
+    teamListMe: (on, line) => rpc('coach_team_list_me', { p_on: !!on, p_line: line || '' }),
     /** A coach's page by its address: { slug, name, about, offers, open, own, applied } or null. */
     page: slug => rpc('coach_page', { p_slug: slug }),
     /** `src` is where they heard of the coach (HEARD in business.js) or the link's mark; '' when not said. */

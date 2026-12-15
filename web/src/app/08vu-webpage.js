@@ -65,12 +65,12 @@ function wpCard() {
       pub
         ? `<button class="btn sm ghost" data-act="wpPublish" data-to="draft">Back to draft</button>`
         : `<button class="btn sm ${missing.length ? 'ghost' : ''}" data-act="wpPublish" data-to="published">Publish</button>`
-    }</div>
+    }<button class="btn sm ghost" data-act="wpPics">${ic('image')} Pictures to share</button></div>
     ${!pub && missing.length ? `<p class="tiny muted">To publish, add ${esc(missing.join(', '))}.</p>` : ''}
     <div class="bz-figs"><div><b class="tn">${f.total.v}</b><span class="tiny muted">Visits in ${WEB.days} days</span></div><div><b class="tn">${f.total.l}</b><span class="tiny muted">Enquiries from the page</span></div></div>
     <p class="tiny muted">Visits are counted, not people: the same person coming back counts again.</p>
     ${wpLinksHtml(f)}
-  </section>`;
+  </section>${wpDeepHtml()}`;
 }
 
 /* ---------- links and sources ---------- */
@@ -217,11 +217,11 @@ A.wpPublish = async d => {
 };
 
 /* ---------- the editor ---------- */
-let WPE = { ord: [] };
+let WPE = { ord: [], plans: [], faqs: [] };
 A.webOpen = () => {
   const p = CG.page;
   if (!p) return A.cgPage();
-  WPE = { ord: wpOrder(p.ord) };
+  WPE = { ord: wpOrder(p.ord), plans: cleanPlans(p.plans), faqs: cleanFaqs(p.faqs) };
   WEB.cover = undefined;
   openSheet(
     `${sh('Your page on the web')}<div class="sheet-b" id="wpEd">
@@ -240,18 +240,41 @@ A.webOpen = () => {
     true,
   );
 };
+/* the sections a coach can place: the written ones, and the lists (results, questions, and a team's coaches
+   for a team's owner only). A list is placed here and filled elsewhere: results from the card, questions below */
+const wpShown = () => WPE.ord.filter(k => k !== 'team' || (typeof tmOwner === 'function' && tmOwner()));
 function wpSecsHtml(p) {
-  return WPE.ord
+  const shown = wpShown();
+  return shown
     .map((k, i) => {
-      const [, h, ph, max] = WP_SECS.find(s => s[0] === k);
-      return `<div class="wp-sec" data-k="${k}"><div class="between"><b class="small">${esc(h)}</b><span class="row" style="gap:2px"><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="-1" aria-label="Move ${esc(h)} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="1" aria-label="Move ${esc(h)} down" ${i < WPE.ord.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button></span></div><textarea class="inp" id="wpS-${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}" aria-label="${esc(h)}">${esc(p[k] || '')}</textarea></div>`;
+      const moves = h =>
+        `<span class="row" style="gap:2px"><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="-1" aria-label="Move ${esc(h)} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="1" aria-label="Move ${esc(h)} down" ${i < shown.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button></span>`;
+      const sec = WP_SECS.find(s => s[0] === k);
+      if (!sec) {
+        const [, h] = WP_LISTS.find(s => s[0] === k);
+        return `<div class="wp-sec wp-list" data-k="${k}"><div class="between"><b class="small">${esc(h)}</b>${moves(h)}</div>${wpListBody(k)}</div>`;
+      }
+      const [, h, ph, max] = sec;
+      return `<div class="wp-sec" data-k="${k}"><div class="between"><b class="small">${esc(h)}</b>${moves(h)}</div><textarea class="inp" id="wpS-${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}" aria-label="${esc(h)}">${esc(p[k] || '')}</textarea>${k === 'offers' ? wpPlansHtml() : ''}</div>`;
     })
     .join('');
 }
-A.wpSecMove = d => {
+/* what the editor holds as typed, so moving a section or adding an offer redraws without losing a word */
+function wpEdRead() {
   const now = {};
-  for (const k of WPE.ord) now[k] = $('#wpS-' + k).value;
-  WPE.ord = wpMove(WPE.ord, d.k, Number(d.d));
+  for (const [k] of WP_SECS) {
+    const el = $('#wpS-' + k);
+    if (el) now[k] = el.value;
+  }
+  WPE.plans = wpPlansRead();
+  WPE.faqs = wpFaqsRead();
+  return now;
+}
+A.wpSecMove = d => {
+  const now = wpEdRead();
+  const shown = wpShown(),
+    moved = wpMove(shown, d.k, Number(d.d)).filter(k => shown.includes(k));
+  WPE.ord = [...moved, ...WPE.ord.filter(k => !shown.includes(k))];
   $('#wpSecs').innerHTML = wpSecsHtml(now);
 };
 const wpCoverHtml = path =>
@@ -315,6 +338,12 @@ A.wpEdSave = async d => {
     ord: WPE.ord,
   };
   for (const [k] of WP_SECS) patch[k] = $('#wpS-' + k).value.trim();
+  wpEdRead();
+  patch.plans = cleanPlans(WPE.plans).map((o, i) =>
+    // inside the phone apps the "from" figure is neither shown nor asked for, so the saved one is kept
+    isNative() ? { ...o, from: cleanPlans(p.plans)[i] ? cleanPlans(p.plans)[i].from : '' } : o,
+  );
+  patch.faqs = cleanFaqs(WPE.faqs);
   const old = p.cover || '';
   if (WEB.cover !== undefined) patch.cover = WEB.cover;
   const go = $('#wpGo');

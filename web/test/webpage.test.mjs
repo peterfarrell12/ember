@@ -15,14 +15,42 @@ import {
   wpChWords,
   WP_CH,
   WP_STARTERS,
+  cleanPlans,
+  cleanFaqs,
+  planInApp,
+  faqInApp,
+  resultWhy,
+  resultState,
+  itemCode,
+  itemCodeOk,
+  cleanQs,
+  HEALTH_RE,
+  itemState,
+  wrapWords,
 } from '../src/app/webpage.js';
 import { SECTION_KEYS_FOR_TEST } from './webpage-site-keys.mjs';
 
 test('the sections keep the coach order, each once, and move one place at a time', () => {
-  assert.deepEqual(wpOrder(), ['about', 'who', 'offers', 'how']);
-  assert.deepEqual(wpOrder(['how', 'nope', 'how', 'about']), ['how', 'about', 'who', 'offers']);
-  assert.deepEqual(wpMove(['about', 'who', 'offers', 'how'], 'offers', -1), ['about', 'offers', 'who', 'how']);
-  assert.deepEqual(wpMove(['about', 'who', 'offers', 'how'], 'about', -1), ['about', 'who', 'offers', 'how']);
+  assert.deepEqual(wpOrder(), ['about', 'who', 'offers', 'how', 'results', 'faqs', 'team']);
+  assert.deepEqual(wpOrder(['how', 'nope', 'how', 'faqs', 'about']), [
+    'how',
+    'faqs',
+    'about',
+    'who',
+    'offers',
+    'results',
+    'team',
+  ]);
+  assert.deepEqual(wpMove(['about', 'who', 'offers', 'how'], 'offers', -1), [
+    'about',
+    'offers',
+    'who',
+    'how',
+    'results',
+    'faqs',
+    'team',
+  ]);
+  assert.deepEqual(wpMove(['about', 'who', 'offers', 'how'], 'about', -1), wpOrder());
   assert.deepEqual(wpOrder(), SECTION_KEYS_FOR_TEST);
 });
 
@@ -110,4 +138,86 @@ test('every channel is one of the database list, and the starters are channels t
   for (const [, , ch] of WP_STARTERS) assert.ok(db.includes(ch), ch);
   assert.equal(wpChWords('ig'), 'Instagram');
   assert.equal(wpChWords('zz'), '');
+});
+
+/* ---------- the page, deepened (build thread 38) ---------- */
+test('offers are cut to their limits, three at most, and the phone apps never draw the from figure', () => {
+  const long = 'x'.repeat(200);
+  const plans = cleanPlans([
+    { n: ' 12 weeks ', l: long, pts: ['a', '', 'b', 'c', 'd', 'e', 'f', 'g'], from: '€149 a month' },
+    { n: '' },
+    { n: 'Two' },
+    { n: 'Three' },
+    { n: 'Four' },
+  ]);
+  assert.equal(plans.length, 3);
+  assert.equal(plans[0].n, '12 weeks');
+  assert.equal(plans[0].l.length, 120);
+  assert.deepEqual(plans[0].pts, ['a', 'b', 'c', 'd', 'e', 'f']);
+  assert.equal(planInApp(plans[0]).from, '');
+  assert.equal(faqInApp({ q: 'What does it cost?', a: '€100' }).a, '');
+  assert.equal(faqInApp({ q: 'Do I need a gym?', a: 'No.' }).a, 'No.');
+});
+
+test('questions keep the unanswered for the coach, ten at most', () => {
+  const f = cleanFaqs([
+    { q: 'One?', a: '' },
+    { q: '', a: 'lost' },
+    ...Array.from({ length: 12 }, (_, i) => ({ q: 'Q' + i, a: 'A' })),
+  ]);
+  assert.equal(f.length, 10);
+  assert.deepEqual(f[0], { q: 'One?', a: '' });
+});
+
+test('a result needs its words, no link, and a no reads as still waiting', () => {
+  assert.match(resultWhy({ words: '' }), /Write/);
+  assert.match(resultWhy({ words: 'See www.example.com' }), /link/);
+  assert.match(resultWhy({ words: 'Ran 5 km', who: 'me@x.ie' }), /link/);
+  assert.equal(resultWhy({ words: 'Ran 5 km after 8 weeks', who: 'Aoife, Galway' }), '');
+  assert.equal(resultState('no').k, 'asked');
+  assert.equal(resultState('asked').k, 'asked');
+  assert.equal(resultState('yes').k, 'yes');
+  assert.equal(resultState('back').k, 'back');
+});
+
+test('a download or form address is made from its title and never a word the page itself uses', () => {
+  assert.equal(itemCode('Seven High-Protein Breakfasts'), 'seven-high-protein-breakfasts');
+  assert.equal(itemCode('Enquire'), 'enquire-2');
+  assert.equal(itemCode('guide', ['guide']), 'guide-2');
+  assert.ok(itemCodeOk(itemCode('A')));
+  assert.equal(itemCodeOk('download'), false);
+  assert.equal(itemCodeOk('Has Caps'), false);
+  assert.equal(itemCodeOk('x'), false);
+});
+
+test('a form keeps five questions, a choice needs two options, and health questions are caught', () => {
+  const qs = cleanQs([
+    { q: 'Goal?', k: 'one', opts: ['Lose', 'Gain', 'Lose', ''] },
+    { q: 'Only one?', k: 'one', opts: ['A'] },
+    { q: 'Ready?', k: 'yn' },
+    { q: 'Anything else?', k: 'nope' },
+    { q: 'a', k: 'text' },
+    { q: 'b', k: 'text' },
+    { q: 'c', k: 'text' },
+  ]);
+  assert.equal(qs.length, 5);
+  assert.deepEqual(qs[0], { q: 'Goal?', k: 'one', opts: ['Lose', 'Gain'] });
+  assert.equal(qs[2].k, 'text');
+  for (const q of ['Any injuries?', 'Do you take medication?', 'Are you pregnant?', 'Any health conditions?'])
+    assert.ok(HEALTH_RE.test(q), q);
+  assert.equal(HEALTH_RE.test('What would you most like help with?'), false);
+});
+
+test('a form is closed after its date and full at its cap; a draft is a draft', () => {
+  assert.equal(itemState({ live: false }, '2027-01-01').k, 'draft');
+  assert.equal(itemState({ live: true, kind: 'form', closes: '2026-12-31' }, '2027-01-01').k, 'closed');
+  assert.equal(itemState({ live: true, kind: 'form', cap: 2, sent: 2 }, '2027-01-01').k, 'full');
+  assert.equal(itemState({ live: true, kind: 'magnet', cap: 2, sent: 9 }, '2027-01-01').k, 'live');
+});
+
+test('words wrap between words and the last line ends with dots when cut', () => {
+  assert.deepEqual(wrapWords('Strength coaching for busy parents', 18, 3), ['Strength coaching', 'for busy parents']);
+  const cut = wrapWords('one two three four five six seven', 9, 2);
+  assert.equal(cut.length, 2);
+  assert.ok(cut[1].endsWith('...'));
 });

@@ -107,7 +107,7 @@ test("the layouts: an account kind is fixed words; a coach kind always ends in t
   assert.equal(render("nobody_wrote_this", "coach", {}, ctx), null);
   assert.equal(render("constructor", "coach", {}, ctx), null);
   assert.equal(bodyHtml("a\nb\n\n\nc"), bodyHtml("a\nb\n\nc"));
-  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["campaign", "coach_news", "reply_confirm", "sender_test", "sequence"]);
+  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["campaign", "coach_news", "magnet", "reply_confirm", "sender_test", "sequence"]);
 });
 
 test("every kind a migration adds has a layout, and every layout a kind", () => {

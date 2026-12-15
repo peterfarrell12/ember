@@ -489,6 +489,7 @@ function coBox() {
       cgAskCards(),
       agreeCard(),
       tmAskCard(),
+      typeof wrAskCard === 'function' ? wrAskCard() : '',
       holdStrip(),
       reportCard(),
       cgCheckinCard(),
