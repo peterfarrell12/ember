@@ -565,3 +565,9 @@ button.cm-pn:active {
     flex: 0 0 auto;
   }
 }
+
+/* Community's two parts, above group chats and challenges (08vz-areas.js) */
+.cmy-seg {
+  max-width: 320px;
+  margin-bottom: var(--s3);
+}

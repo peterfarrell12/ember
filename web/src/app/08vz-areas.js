@@ -1,0 +1,68 @@
+/* ================= the coach's eight areas (build thread 35, December 2026) =================
+   The side bar (coSidebar in 08p-codesk.js) and the phone's More (cmMore in 08vq-command.js) are laid out as
+   Coach Command, then two headings, Coaching and Business, then Ember AI and Settings. This file holds the
+   pages that are new as entries: Marketing (tab `mkt`, Your page for now), Money (tab `money`, web only) and
+   Community (tab `community`, which shows group chats and challenges as one page with a row of chips).
+   Sales keeps the tab `biz`, so every older way into Business lands on it. Each area's own thread fills its
+   page; an entry with nothing behind it is not drawn (areaOn). */
+
+/* the count on Sales: the Sales area's own once it lands (slWaiting), else the Business page's */
+// eslint-disable-next-line no-undef
+const salesWaiting = () => (typeof slWaiting === 'function' ? slWaiting() : bzWaiting());
+
+/** the tabs this file draws @param {string} t */
+const areaTab = t => ['mkt', 'money', 'community'].includes(t) || (t === 'ai' && areaOn('ai'));
+
+/** whether an area's entry is drawn @param {string} a */
+function areaOn(a) {
+  if (a === 'community') return coachingOn() || grSample();
+  if (a === 'mkt') return true;
+  // Money is never drawn inside the phone apps, where nothing may be sold or priced
+  if (a === 'money') return !isNative();
+  // Ember AI gains its entry once its page exists (the Ember AI thread defines viewEmberAi)
+  // eslint-disable-next-line no-undef
+  if (a === 'ai') return typeof viewEmberAi === 'function';
+  return false;
+}
+
+/** the page for a tab of this file @param {string} t */
+function areaView(t) {
+  if (t === 'mkt') return mkPage();
+  if (t === 'money') return areaOn('money') ? viewMoney() : bzPage();
+  if (t === 'community') return cmyPage('groups');
+  // eslint-disable-next-line no-undef
+  if (t === 'ai') return viewEmberAi();
+  return '';
+}
+
+const areaHead = (title, sub, right = '') =>
+  coDesk()
+    ? cdHead(title, sub, right)
+    : `<div class="between"><h2 class="sec-h" style="font-size:22px">${title}</h2>${right}</div>`;
+
+/* ---------- Marketing: Your page, until the Marketing thread adds its other pages as chips ---------- */
+function mkPage() {
+  bzPrep();
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mkPage">${areaHead('Marketing', 'Your page, and how people find you')}${bzPageCard()}</div>`;
+}
+
+/* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */
+function viewMoney() {
+  bzPrep();
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mnPage">${areaHead('Money', 'Who is paying, what came in, and what needs a look')}${bzMoney()}</div>`;
+}
+A.mnOpen = () => A.tab({ tab: 'money' });
+
+/* ---------- Community: group chats and challenges as one entry ---------- */
+/** @param {'groups'|'journeys'} at */
+function cmyChips(at) {
+  const chip = (tab, label) =>
+    `<button data-act="cmyGo" data-to="${tab}" aria-pressed="${at === tab}">${label}</button>`;
+  return `<div class="seg cmy-seg" role="group" aria-label="Community">${chip('groups', 'Group chats')}${chip('journeys', 'Challenges')}</div>`;
+}
+/** @param {'groups'|'journeys'} at */
+function cmyPage(at) {
+  return `<div class="cmy">${cmyChips(at)}${at === 'journeys' ? jrPage() : grPage()}</div>`;
+}
+/* a chip goes to the page as the side bar's entry used to (A.tab sets which chat or journey is open) */
+A.cmyGo = d => A.tab({ tab: d.to });

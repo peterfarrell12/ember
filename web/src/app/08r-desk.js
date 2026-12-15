@@ -904,12 +904,21 @@ const CK_GO = [
   ['groups', 'Group chats', 'users'],
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
-  ['biz', 'Sales: leads, pipeline, follow-ups, your page', 'flag'],
+  ['biz', 'Sales: leads, pipeline, follow-ups', 'flag'],
+  ['mkt', 'Marketing: your page, how people find you', 'flag'],
+  ['money', 'Money: who is paying, income', 'chart'],
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'sliders'],
 ];
+/* the names the side bar of the eight areas gives (08vz-areas.js); the older words above still find them */
+const CK_AREA = {
+  home: 'Coach Command',
+  journeys: 'Community: challenges',
+  groups: 'Community: group chats',
+  biz: 'Sales: enquiries and leads',
+};
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
@@ -976,15 +985,13 @@ function ckFind(q) {
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
         (tab !== 'team' || teamOn()) &&
-        (!s ||
-          l.toLowerCase().includes(s) ||
-          (guided() && tab === 'home' && 'coach command'.includes(s)) ||
-          (guided() && tab === 'journeys' && 'challenges'.includes(s))) &&
+        (!['mkt', 'money'].includes(tab) || (guided() && areaOn(tab))) &&
+        (!s || l.toLowerCase().includes(s) || (guided() && (CK_AREA[tab] || '').toLowerCase().includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
       )
         out.push({
           icon,
-          t: guided() ? (tab === 'home' ? 'Coach Command' : tab === 'journeys' ? 'Challenges' : l) : l,
+          t: (guided() && CK_AREA[tab]) || l,
           s: 'Go to',
           act: 'tab',
           d: { tab },

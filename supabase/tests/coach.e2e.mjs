@@ -1205,11 +1205,8 @@ try {
   await step(
     "a coach's page: someone applies from the link, the coach accepts, and they are asked what to share",
     async () => {
-      // Your page is on the Business page, under More on a phone
-      await viaMore(a, '#main [data-tab="biz"]');
-      // the tab is Sales now; Your page opens from the line at its foot until it has its own entry
-      await a.waitForSelector('#slPage [data-act="slView"][data-v="page"]', { timeout: 20000 });
-      await a.click('#slPage [data-act="slView"][data-v="page"]');
+      // Your page is under Marketing, in the side bar or under More on a phone
+      await viaMore(a, '[data-tab="mkt"]');
       await a.click('[data-act="cgPage"]');
       assert.equal(await a.inputValue("#pgName"), "Coach Ann");
       await a.fill("#pgSlug", "coach-ann");
