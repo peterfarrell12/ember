@@ -126,6 +126,8 @@ function bellItems() {
   // listed, not counted (the device-only mode, where every client is a sample, keeps its count)
   // an Ember admin: names reported in an Ember challenge wait for a look (08vm-challenges.js)
   if (typeof ecBellRows === 'function') out.push(...ecBellRows());
+  // a coaching team: a move asked of this coach, how a move they asked went, and who joined or left (08vw-team.js)
+  if (coachingOn()) out.push(...tmBellRows());
   if (typeof aiBellRows === 'function') out.push(...aiBellRows());
   // the coach's own Ember plan: a payment that did not go through, once for each time it happens (08o-pay.js)
   out.push(...planBellRows());
@@ -276,6 +278,7 @@ A.bellGo = ({ key }) => {
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'sales') return A.slOpen({ lead: i.lead });
   if (i.go === 'pay') return A.payHome();
+  if (i.go === 'team') return A.tmGo();
   if (i.go === 'plan') return A.payPlan();
   if (i.c) A.coClient({ id: i.c.id });
 };

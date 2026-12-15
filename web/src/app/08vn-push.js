@@ -385,6 +385,7 @@ function pushGo(url) {
   if (go === 'gc' && id) return void A.grOpen({ id });
   if (go === 'gm' && id) return void pushGroup(id);
   if (go === 'former') return void A.fmOpen();
+  if (go === 'team' && A.tmGo) return void A.tmGo();
   if (go === 'c') {
     const c = byLink(id);
     if (c) return void A.coClient({ id: c.id });

@@ -29,10 +29,13 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000005a4', 'stranger@sales.invalid'),
   ('00000000-0000-0000-0000-0000000005a5', 'applicant@sales.invalid'),
   ('00000000-0000-0000-0000-0000000005a6', 'setter2@sales.invalid');
-insert into public.coach_sales_seats (ws, user_id, code, name, setter, closer, status, joined_at) values
-  ('00000000-0000-0000-0000-0000000005a1', '00000000-0000-0000-0000-0000000005a2', 'SLT1', 'Sam Setter', true, false, 'active', now()),
-  ('00000000-0000-0000-0000-0000000005a1', '00000000-0000-0000-0000-0000000005a3', 'SLT2', 'Clo Closer', false, true, 'active', now()),
-  ('00000000-0000-0000-0000-0000000005a1', '00000000-0000-0000-0000-0000000005a6', 'SLT3', 'Second Setter', true, false, 'active', now());
+-- the owner's team: a setter, a closer and a second setter, none of them a coach (roles live with the team)
+insert into public.coach_teams (id, owner_id, name, owner_name) values
+  ('00000000-0000-0000-0000-0000000005b0', '00000000-0000-0000-0000-0000000005a1', 'Sales test', 'Owner');
+insert into public.coach_team_members (team_id, coach_id, code, name, roles, status, joined_at) values
+  ('00000000-0000-0000-0000-0000000005b0', '00000000-0000-0000-0000-0000000005a2', 'SLT00001', 'Sam Setter', array['setter'], 'active', now()),
+  ('00000000-0000-0000-0000-0000000005b0', '00000000-0000-0000-0000-0000000005a3', 'SLT00002', 'Clo Closer', array['closer'], 'active', now()),
+  ('00000000-0000-0000-0000-0000000005b0', '00000000-0000-0000-0000-0000000005a6', 'SLT00003', 'Second Setter', array['setter'], 'active', now());
 
 do $$
 declare
