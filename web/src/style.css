@@ -9073,6 +9073,60 @@ table.ctab.kt-tab td:first-child {
 .st-tm {
   width: 132px;
 }
+/* Ember AI's allowance and an admin's limits (08vm-ailimits.js) */
+.ail-mr {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s3);
+}
+.ail-m {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+}
+.ail-m span,
+.ail-s {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ail-m span {
+  min-width: 88px;
+}
+.ail-m b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.ail-m small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ail-s + .ail-s {
+  margin-top: var(--s3);
+}
+.ail-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ail-bar i {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.ail-bar i.hot {
+  background: var(--ember);
+}
+.ail-n {
+  width: 96px;
+  text-align: right;
+}
+.ail-t {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
 /* quiet hours: two hours side by side, "22:00 to 07:00", at every width */
 .st-c .st-hr {
   width: 96px;

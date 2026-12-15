@@ -1294,7 +1294,9 @@ async function initAI() {
     if (!(window.claude && window.claude.use)) {
       // signed in: Claude is reached through the server function, by task name
       if (Store.durable) {
-        AI.sample = withAiConsent(serverSample(aiAccess));
+        AI.sample = withAiConsent(
+          serverSample({ ...aiAccess, side: () => (isCoach() ? 'coach' : 'me'), onLeft: aiLeftSeen }),
+        );
         AI.images = true;
         // the phone app listens through the phone's own recogniser; a browser through its own, where it has one
         AI.dict = isNative() ? nativeDictation() : browserDictation(); // null hides the microphone
@@ -1322,7 +1324,10 @@ async function initAI() {
 const AI_MSG = {
   rate_limited: 'Ember AI is busy or you have hit a usage limit. Try again in a bit.',
   daily_limit:
-    'Today’s AI allowance for Ember is used up. It starts again at midnight. You can still search and log by hand.',
+    'Ember AI has reached its limit for today. It starts again at midnight. You can still search and log by hand.',
+  desk_limit:
+    'You have used today’s Ember AI allowance for your clients. It starts again at midnight. Everything you typed is kept.',
+  ai_paused: 'Ember AI is paused for now. Everything you typed is kept, and search and logging by hand still work.',
   personal_limit:
     'You have used today’s free AI allowance (40 photo, voice and chat requests). It starts again at midnight. Searching, scanning and logging by hand are never limited.',
   session_expired: 'Sign in again, then retry.',
