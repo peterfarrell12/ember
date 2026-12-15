@@ -17011,3 +17011,39 @@ table.ctab.heat td.tn {
 .fin-btns .btn {
   flex: 1;
 }
+
+/* a coach's own plan needs a look: one line at the top of Coach Command (planNoteHtml in 08o-pay.js) */
+.plan-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  background: var(--gold-soft);
+  border-color: transparent;
+}
+.plan-note.bad {
+  background: transparent;
+  border-color: var(--bad);
+}
+.plan-note p {
+  margin: 0;
+  min-width: 0;
+}
+.plan-note-i {
+  display: flex;
+  color: var(--gold);
+  flex: none;
+}
+.plan-note.bad .plan-note-i {
+  color: var(--bad);
+}
+.plan-note .btn {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .plan-note {
+    flex-wrap: wrap;
+  }
+  .plan-note p {
+    flex: 1 1 70%;
+  }
+}

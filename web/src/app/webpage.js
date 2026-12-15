@@ -2,7 +2,7 @@
 // A coach's page on the web, at embertrain.com/<address> (build thread 3, Marketing M1 to M3, M7, M10 to M13, M15,
 // M16, M20, M23 to M29): the rules, so they can be tested on their own. The screens are in 08vu-webpage.js; the
 // page itself is drawn by the site's Worker (site/src/page.js), from what the database lets anyone read
-// (coach_page_web in supabase/migrations/20270114100000_coach_page_web.sql).
+// (coach_page_web in supabase/migrations/20270114110000_coach_page_web.sql).
 //
 // Nothing here reads a client's data. A visit is counted by the database as a number a link a day; an enquiry
 // from the page is a lead in the Sales area, with the link it came through as its first source.

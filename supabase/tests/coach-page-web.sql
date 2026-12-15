@@ -1,4 +1,4 @@
--- A coach's page on the web (20270114100000_coach_page_web.sql): the switch, what anyone may read, preview keys,
+-- A coach's page on the web (20270114110000_coach_page_web.sql): the switch, what anyone may read, preview keys,
 -- reserved and moved addresses, tracked links, visit counts, and an enquiry with its limits and first source.
 -- Runs in one transaction and rolls everything back. Against the local Supabase:
 --   psql "$(npx supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -v ON_ERROR_STOP=1 -f supabase/tests/coach-page-web.sql

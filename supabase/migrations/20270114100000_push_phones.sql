@@ -29,7 +29,7 @@ insert into public.push_kind_list (k)
 insert into public.push_kind_list (k, who) values
   ('msg', 'both'), ('checkin', 'coach'), ('cklate', 'coach'), ('call', 'coach'), ('callsoon', 'both'),
   ('lead', 'coach'), ('joined', 'coach'), ('pay', 'coach'), ('later', 'coach'), ('alert', 'coach'),
-  ('ckdue', 'client'), ('challenge', 'own'), ('group', 'both')
+  ('ckdue', 'client'), ('challenge', 'own'), ('group', 'both'), ('aiwarn', 'admin'), ('plan', 'coach')
   on conflict (k) do update set who = excluded.who;
 
 create or replace function public.push_kinds() returns text[]

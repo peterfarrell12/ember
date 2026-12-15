@@ -830,7 +830,7 @@ function csBringStep() {
     planNote =
       planIsOn() && !(PAY.plan && PAY.plan.coach && PAY.plan.coach.live)
         ? payCanBuy()
-          ? `<p class="tiny muted">Inviting a real client needs a plan, free for the first ${COACH_TRIAL_DAYS} days. It is on your list under Get set up.</p>`
+          ? `<p class="tiny muted">Inviting a real client needs a plan, free for the first ${trialDays()} days. It is on your list under Get set up.</p>`
           : `<p class="tiny muted">Inviting clients opens once your coach plan is active.</p>`
         : '';
   const big = (then, icon, t, s, primary) =>
@@ -1036,6 +1036,7 @@ const csSetupState = () => {
     samples: cs.some(c => c.kind === 'sample'),
     sampleSeen: !!CO.sampleSeen,
     plansOn: planIsOn() && payCanBuy(),
+    trialDays: trialDays(),
     plan: pc.live ? pc.tier || 'on' : '',
     clients: (CG.clients || []).filter(l => l.status !== 'invited').length,
     invited: (CG.clients || []).filter(l => l.status === 'invited').length,

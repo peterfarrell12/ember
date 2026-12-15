@@ -35,6 +35,12 @@ export const PUSH_COACH = [
   { k: 'pay', t: 'A payment starts, fails or stops', sub: 'Never with the amount', bell: true },
   { k: 'group', t: 'A message in one of your group chats', sub: GROUP_SUB },
   {
+    k: 'plan',
+    t: 'Your Ember plan',
+    sub: 'A payment for your own plan that did not go through. Never with the amount',
+    bell: true,
+  },
+  {
     k: 'alert',
     t: 'A client needs a look',
     sub: 'No activity, behind on sessions, pain. Worked out in Ember, so in the bell only for now',
@@ -111,6 +117,7 @@ export function bellKind(key) {
       sl: 'lead',
       pay: 'pay',
       aiw: 'aiwarn',
+      plan: 'plan',
     }[p] || ''
   );
 }
@@ -125,7 +132,7 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'aiw', 'gc', 'gm'];
+  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'aiw', 'gc', 'gm', 'plan'];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 

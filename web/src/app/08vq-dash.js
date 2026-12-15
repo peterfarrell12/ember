@@ -665,8 +665,8 @@ function dhDesk() {
         .filter(k => k !== 'act' && !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
         .map(k => card[k]())
         .join('');
-  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, false)}${bkHalf(false)}`;
-  return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
+  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, false)}${planNoteHtml()}${bkHalf(false)}`;
+  return `${dhHead(rows, false)}${planNoteHtml()}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
     cs.length
       ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
@@ -688,8 +688,8 @@ function dhPhone() {
         .filter(k => ks.includes(k) && !lay.off.includes(k))
         .map(k => card[k]())
         .join('');
-  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, true)}${bkHalf(true)}`;
-  return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${
+  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, true)}${planNoteHtml()}${bkHalf(true)}`;
+  return `${dhHead(rows, true)}${planNoteHtml()}${tuOfferCard()}${csSetupCard()}${dhWork()}${
     mine.length
       ? cmNumsPhone(infos, day)
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`

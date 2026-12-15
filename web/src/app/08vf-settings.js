@@ -253,7 +253,7 @@ function coSetSecs() {
         g: 'Business',
         line:
           pc && pc.tier && pc.status !== 'ended'
-            ? PLANS[pc.tier].name + ', ' + clientsWords(pc.used, PAY.plan.limits ? pc.limit : null)
+            ? planName(pc.tier) + ', ' + clientsWords(pc.used, PAY.plan.limits ? pc.limit : null)
             : 'No plan yet',
         find: ['Your Ember plan', 'Clients on your plan', 'Files uploaded', 'Payments from clients', 'Stripe'],
         body: coSetPlan,
@@ -585,7 +585,7 @@ function coSetPlan() {
           [
             stLink(
               'payPlan',
-              pc.tier && pc.status !== 'ended' ? esc(PLANS[pc.tier].name) : 'Choose a plan',
+              pc.tier && pc.status !== 'ended' ? esc(planName(pc.tier)) : 'Choose a plan',
               esc(coachPlanLine(pc, payDay).line),
             ),
             stRowHtml(

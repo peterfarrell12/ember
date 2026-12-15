@@ -370,5 +370,6 @@ function pushGo(url) {
   if (go === 'calls' && isCoach()) return void A.coSlots();
   if (go === 'leads') return void A.coLeads();
   if (go === 'pay') return void A.payHome();
+  if (go === 'plan') return void A.payPlan();
   if (isCoach() && bellOn()) A.bell();
 }
