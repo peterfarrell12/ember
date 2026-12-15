@@ -31,7 +31,7 @@ export const SL_KIND_WORDS = {
   booked: 'A call is booked',
   showed: 'Turned up to the call',
   offer: 'Has your offer',
-  won: 'Became a client',
+  won: 'Said yes',
   lost: 'Not going ahead',
   nurture: 'Not now: come back on a day',
 };
@@ -682,6 +682,8 @@ export function eventWords(e, ctx = {}) {
 /* ---------- money, said plainly ---------- */
 export const SL_CUR = ['EUR', 'GBP', 'USD', 'AED', 'AUD', 'CAD'];
 /** @param {number | string | null | undefined} n @param {string} [cur] */
+/** How a money figure is marked: a won lead's worth is what the team typed in, anyone else's is expected. */
+export const moneyMark = kind => (kind === 'won' ? 'Typed in' : 'Expected');
 export function moneyWords(n, cur = 'EUR') {
   const v = Number(n);
   if (n == null || n === '' || isNaN(v)) return '';
@@ -935,7 +937,11 @@ export function salesLocal(seed) {
       ev(id, 'stage', body);
       if (s.kind === 'nurture')
         db.tasks.push({ id: uid(), lead: id, what: 'Come back to them', due: p.back, tm: '', who: l.setter || me });
-      if (s.kind === 'won') ev(id, 'sale', l.value != null ? { value: l.value } : {});
+      if (s.kind === 'won')
+        ev(id, 'sale', {
+          ...(l.value != null ? { value: l.value } : {}),
+          ...(String(p.offer || '').trim() ? { offer: String(p.offer).trim().slice(0, 60) } : {}),
+        });
     },
     salesLog: async (id, kind, p) => {
       const l = find(id),

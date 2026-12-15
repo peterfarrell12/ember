@@ -153,6 +153,10 @@ begin
   perform public.sales_lead_move(b, 'won', '{"value":"1500","offer":"12 weeks"}');
   assert (select count(*) from public.coach_sales s where s.lead_id = b and s.void_at is null and s.value = 1500
             and s.closer = u_closer::uuid and s.setter = u_setter::uuid) = 1, 'a sale with who set and who closed';
+  reset role;
+  assert (select count(*) from public.coach_lead_events e where e.lead_id = b and e.kind = 'sale'
+            and e.body ->> 'offer' = '12 weeks' and (e.body ->> 'value')::numeric = 1500) = 1, 'the timeline says what was bought';
+  perform pg_temp.as_user(u_closer);
   perform public.sales_lead_move(b, 'showed');
   assert (select count(*) from public.coach_sales s where s.lead_id = b and s.void_at is null) = 0, 'moved back, the sale is set aside';
   perform public.sales_lead_move(b, 'won');

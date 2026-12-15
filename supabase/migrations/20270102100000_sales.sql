@@ -653,7 +653,8 @@ begin
     insert into public.coach_sales (lead_id, ws, value, setter, closer, offer)
       values (l.id, l.ws, coalesce(v_value, l.value), l.setter, coalesce(l.closer, case when role = 'setter' then null else me end),
               left(btrim(coalesce(p ->> 'offer', '')), 60));
-    perform public.sales_event(l.id, l.ws, 'sale', jsonb_strip_nulls(jsonb_build_object('value', coalesce(v_value, l.value))));
+    perform public.sales_event(l.id, l.ws, 'sale', jsonb_strip_nulls(jsonb_build_object('value', coalesce(v_value, l.value),
+      'offer', nullif(left(btrim(coalesce(p ->> 'offer', '')), 60), ''))));
   end if;
 end;
 $$;

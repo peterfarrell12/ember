@@ -181,9 +181,9 @@ function slTimeline(l, one) {
         mine = e.by === slMe() && ['note', 'talk'].includes(e.kind),
         text =
           e.kind === 'sale' && e.body && e.body.value != null && slMoney()
-            ? 'Worth ' + moneyWords(e.body.value, slCur())
+            ? [e.body.offer, 'Worth ' + moneyWords(e.body.value, slCur()) + ', typed in'].filter(Boolean).join(' · ')
             : e.kind === 'sale'
-              ? ''
+              ? (e.body && e.body.offer) || ''
               : w.text;
       last = d;
       return `${head}<div class="sl-ev ${w.tone} ${e.body && e.body.pin ? 'pinned' : ''}" data-ev="${e.id}"><div class="sl-ev-h"><b>${esc(w.head)}</b><span class="tiny muted">${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${e.body && e.body.ed ? ' · changed' : ''}</span>${e.kind === 'note' ? `<button class="link tiny" data-act="slPin" data-id="${esc(l.id)}" data-ev="${e.body && e.body.pin ? '' : e.id}">${e.body && e.body.pin ? 'Unpin' : 'Pin to their card'}</button>` : ''}${mine ? `<button class="link tiny" data-act="slEvEdit" data-ev="${e.id}">Change</button>` : ''}</div>${text ? `<p class="sl-ev-t">${esc(text)}</p>` : ''}</div>`;
@@ -306,7 +306,7 @@ function slDetails(l) {
     ${f('phone', 'Phone', l.phone, 'type="tel" maxlength="24"')}
     ${f('email', 'Email', l.email, 'type="email" maxlength="120" autocapitalize="none"')}
     ${l.contact ? f('contact', 'How to reach them, as you wrote it', l.contact, 'maxlength="80"') : ''}
-    ${slMoney() ? f('value', 'What they might be worth, in ' + esc(slCur()), l.value, 'inputmode="decimal" maxlength="10"') : ''}
+    ${slMoney() ? f('value', (l.kind === 'won' ? 'What it was worth, typed in, in ' : 'What they might be worth (expected), in ') + esc(slCur()), l.value, 'inputmode="decimal" maxlength="10"') : ''}
     ${f('tags', 'Tags, with commas between', (l.tags || []).join(', '), 'maxlength="200" placeholder="Such as: runner, new mum"')}
     <label class="f sl-df">Where they came from<select class="inp" data-slf="src" ${l.src ? 'disabled' : ''}><option value="">Not known</option>${SL_SRC.map(([k, w]) => `<option value="${k}" ${k === l.src ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
     ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}</section>`;
@@ -409,8 +409,21 @@ A.slInvite = async ({ id }) => {
     return slOneFresh(id);
   }
   A.cgInvite();
+  // the form remembers who it is for (a sample is on this device only, and is joined to nobody)
+  if (CI && !CI.made) CI.lead = l.sample ? '' : id;
   setTimeout(() => ciPrefill(leadName(l), l.email), 60);
 };
+/* the invitation made from a lead's page: the lead is told its code, which is what joins the two when it is accepted.
+   The invitation stands whatever happens here. */
+async function slInviteMade(id, code) {
+  try {
+    await (await slApi()).salesInvited(id, code);
+    if (SLS.open === id) await slOneFresh(id);
+    else slLoad(true);
+  } catch (e) {
+    toast('The invitation is made, but it could not be noted on their page in Sales.');
+  }
+}
 A.slDelAsk = ({ id }) => {
   const l = slLead(id);
   if (!l || !slOwner()) return;
