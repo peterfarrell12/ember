@@ -1379,6 +1379,9 @@ export function coachingApi(client, userId) {
     /** Money's figures for the caller's own business (client_terms migration): cash collected, recurring income,
      * renewals and the rest. by: null for the whole stretch, 'week' or 'month' for buckets. */
     moneyFigures: (from, to, by = null) => rpc('money_figures', { p_from: from, p_to: to, p_by: by }),
+    // Coach Command's targets and settings (biz_targets_get / biz_targets_put): the owner's, or a seat's read
+    bizTargets: (ws = null) => rpc('biz_targets_get', { p_ws: ws }),
+    bizTargetsPut: (set, tg) => rpc('biz_targets_put', { p_set: set, p_tg: tg }),
   };
 }
 

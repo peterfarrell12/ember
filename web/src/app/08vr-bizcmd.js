@@ -5,8 +5,8 @@
    left, a sample business, the strip on the Coaching half and the export. The rules are in bizkpi.js; figures
    that Sales and Money will count are defined there and drawn only once something is behind them.
    Nothing here reads a client's diary or is sent to Ember AI, a client, a widget or a notification. What the coach
-   sets (targets, settings, the strip's four, the cards' order, why someone left) is kept in their own record as
-   CO.biz; which half is open, the period and the sample switch are kept on the device. */
+   sets (the strip's four, the cards' order, why someone left) is kept in their own record as CO.biz, and targets
+   and settings by the server too (biz_targets, with CO.biz as the copy on the device); which half is open, the period and the sample switch are kept on the device. */
 
 const BK = { half: '', p: '', cmp: null, sample: null, fig: '', unit: 'w', lastKey: '', lastAt: 0 };
 const bkLocal = (k, d) => {
@@ -54,13 +54,82 @@ document.addEventListener('keydown', e => {
   A.cmHalf({ h: k });
 });
 
-/* ---------- the business's own settings and targets, in the coach's record ---------- */
+/* ---------- the business's own settings and targets ----------
+   Kept by the server (biz_targets_get, biz_targets_put), which also holds that a graded week or month keeps its
+   target; the coach's record (CO.biz) is the copy the page draws from, so it opens at once and works offline. The
+   first time the server has nothing, what the record held is carried over. A save the server has not taken yet is
+   marked (tgOwed) and sent again at the next look. */
 const bkRec = () => (CO.biz && typeof CO.biz === 'object' ? CO.biz : (CO.biz = {}));
 const bkSet = () => setClean(bkRec().set);
 const bkTargets = () => targetsClean(bkRec().tg);
 const bkSave = () => {
   saveCO();
 };
+const BK_TG_KEEP = 10 * 60e3;
+/* lay what the server answered into the record; true when it changed what is drawn */
+function bkTgTake(/** @type {any} */ got) {
+  if (!got || typeof got !== 'object') return false;
+  const rec = bkRec(),
+    was = JSON.stringify([rec.tg || [], rec.set || null]);
+  rec.tg = targetsClean(got.tg);
+  if (got.set) rec.set = setClean(got.set);
+  delete rec.tgOwed;
+  BK.tgAt = Date.now();
+  bkSave();
+  return JSON.stringify([rec.tg, rec.set || null]) !== was;
+}
+async function bkTgSync(force = false) {
+  if (DEMO || !coachingOn() || BK.tgBusy || (!force && Date.now() - (BK.tgAt || 0) < BK_TG_KEEP)) return;
+  BK.tgBusy = 1;
+  try {
+    const api = await cgApi();
+    if (!api || typeof api.bizTargets !== 'function') return;
+    const rec = bkRec();
+    let got = await api.bizTargets(null);
+    const empty = got && !got.set && !(got.tg || []).length,
+      held = rec.set || (rec.tg || []).length;
+    // carried over once, or a save that did not reach the server: send what the record holds
+    if ((empty && held) || rec.tgOwed) got = await api.bizTargetsPut(rec.set ? bkSet() : null, bkTargets());
+    if (bkTgTake(got) && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
+  } catch (e) {
+    // a list the server would not take (a graded week changed elsewhere): its own copy stands
+    if (/past_target|bad_targets/.test(String((e && e.message) || e))) {
+      delete bkRec().tgOwed;
+      BK.tgAt = 0;
+    }
+  } finally {
+    BK.tgBusy = 0;
+  }
+}
+/* send a save; until the server takes it the record's copy stands and is marked owed */
+async function bkTgSend() {
+  const rec = bkRec();
+  if (DEMO || !coachingOn()) return true;
+  rec.tgOwed = 1;
+  bkSave();
+  try {
+    const api = await cgApi();
+    if (!api || typeof api.bizTargetsPut !== 'function') return true;
+    bkTgTake(await api.bizTargetsPut(bkSet(), bkTargets()));
+    return true;
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/past_target/.test(m)) {
+      delete rec.tgOwed;
+      await bkTgSync(true);
+      toast('A target that has already graded a week or month cannot change. Ember has put back what it holds.');
+      render();
+      return false;
+    }
+    if (/bad_time_zone/.test(m)) {
+      delete rec.tgOwed;
+      toast('Ember does not know that time zone. Pick one from the list, such as Europe/Dublin.');
+      return false;
+    }
+    // offline: kept on the device and sent at the next look
+    return true;
+  }
+}
 
 /* ---------- what is counted: what the coach's app already holds ---------- */
 function bkInput() {
@@ -337,6 +406,7 @@ A.bkStartHide = () => {
 };
 
 function bkHalf(phone) {
+  bkTgSync();
   const m = bkModel();
   // the sample goes off by itself once the business has something real
   if (m.sample && bkReal(m.input)) {
@@ -543,6 +613,7 @@ function bkZones() {
   }
 }
 A.bkTargets = () => {
+  bkTgSync(true);
   BK.days = bkSet().days.slice();
   openSheet(
     `${sh('Targets')}<div class="sheet-b" id="bkTgB">${bkTargetsHtml()}</div><div class="sheet-f"><button class="btn" data-act="bkTargetsSave">Save</button></div>`,
@@ -587,7 +658,7 @@ A.bkTargetsSave = () => {
   bkSave();
   closeSheet();
   render();
-  toast('Targets saved');
+  bkTgSend().then(ok => ok && toast('Targets saved'));
 };
 
 /* ---------- arrange the cards ---------- */

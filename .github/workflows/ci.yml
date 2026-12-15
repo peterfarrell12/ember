@@ -137,6 +137,9 @@ jobs:
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms
+      - name: Coach Command's targets (owner writes, a Sales seat reads, a graded week keeps its target)
+        working-directory: supabase
+        run: npm run test:biztargets
       - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
         working-directory: supabase
         run: npm run test:own
