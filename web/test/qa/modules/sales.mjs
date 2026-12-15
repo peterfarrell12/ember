@@ -175,9 +175,13 @@ export default {
     f(
       'Calls',
       'Booking emails and reminders to the lead',
-      ['sql:email_add\\([^)]*(booking|sale_call|call_)', 'test:booking'],
-      { later: true },
+      ["sql:email_add\\([^)]*'call_(booked|reminder|moved|cancelled)'", 'test:call_booked|call_reminder'],
+      { off: 'nothing is queued until sales_public and email are both switched on by the owner' },
     ),
+    f('Calls', 'How much notice and how far ahead a call can be booked', ['src:slcMailNote', 'test:slcMailNote']),
+    f('The day', 'A day to come back, asked once a conversation is logged', ['src:id="slnNext"', 'test:slnNext']),
+    f('The day', 'A ladder of tries for someone who has not replied', ['src:id="slnLadder"', 'test:slnLadder']),
+    f('The day', 'Did they show, asked on Today ten minutes in', ['src:id="slnShow"', 'test:slnShow']),
     f('Calls', 'Round robin, away, and a shared booking page', ['sql:robin|sales_away'], { later: true }),
     // the close
     f('The close', 'A call screen with notes and the result', [
@@ -264,7 +268,12 @@ export default {
     }),
     // telling
     f('Telling', 'A tour chapter on the sample pipeline', ['src:co-sales', 'test:co-sales']),
-    f('Telling', 'A push when a call is booked', ['sql:sale_call', 'src:sale_call'], { later: true }),
+    f('Telling', 'A push for a new enquiry and for a call booked', [
+      'sql:sale_call',
+      'src:sale_call',
+      'test:sale_call',
+    ]),
+    f('Telling', "The admin's card of what keeps the lead's side off", ['src:slnAdmRows', 'test:slnAdmRows']),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
   ],
 };
