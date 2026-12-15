@@ -1,4 +1,6 @@
-// The `page` server function: an enquiry sent from a coach's public page at embertrain.com/<address>.
+// The `page` server function: an enquiry sent from a coach's public page at embertrain.com/<address>, a send
+// from one of the coach's lead magnets or forms on their own (embertrain.com/<address>/<code>), and a download
+// by the seven-day key a magnet gives (embertrain.com/_d/<key>).
 // The site's Worker posts the form here, with a key only it holds (PAGE_KEY); this checks it, scrambles the network address for the hourly limit and
 // asks the database (coach_page_enquire, server only), which makes the lead through the Sales area's function,
 // records consent through the email area's and queues one confirmation. Nothing about the visitor is kept here.
@@ -32,6 +34,7 @@ const KNOWN = new Set([
   "no_email",
   "too_many",
   "sales_off",
+  "gone",
 ]);
 const str = (v, n) =>
   String(v ?? "")
@@ -67,7 +70,20 @@ export function keyOk(sent, want) {
   return d === 0;
 }
 
-export function createHandler({ enquire, secret, pageKey, now = () => Date.now() }) {
+// a form's answers: one per question, in its order, each cut to 400 (the database checks them against the form)
+export function answersOf(v) {
+  if (!Array.isArray(v)) return undefined;
+  return v.slice(0, 5).map((a) => str(typeof a === "string" ? a : "", 400));
+}
+
+export function createHandler({
+  enquire,
+  take,
+  download,
+  secret,
+  pageKey,
+  now = () => Date.now(),
+}) {
   return async function handle({ method, body, net, key: sent }) {
     if (method === "OPTIONS") return { status: 204, body: null };
     if (method !== "POST") return { status: 405, body: { error: "method" } };
@@ -75,6 +91,21 @@ export function createHandler({ enquire, secret, pageKey, now = () => Date.now()
     // set on both sides nothing is taken, so the form says it could not send
     if (!keyOk(sent, pageKey)) return { status: 403, body: { error: "not_ready" } };
     const b = body && typeof body === "object" ? body : null;
+    // a download: the key is all there is; the answer is a short-lived link to the file, or gone
+    if (b && typeof b.download === "string") {
+      const k = b.download.trim().toLowerCase();
+      if (!/^[0-9a-f]{36}$/.test(k) || !download)
+        return { status: 404, body: { error: "gone" } };
+      try {
+        const out = await download(k);
+        return out && out.url
+          ? { status: 200, body: { ok: true, url: out.url, name: out.name } }
+          : { status: 404, body: { error: "gone" } };
+      } catch (e) {
+        console.error("page: download failed", String(e?.message || ""));
+        return { status: 500, body: { error: "failed" } };
+      }
+    }
     const slug = str(b?.slug, 40).toLowerCase();
     if (!b || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug))
       return { status: 400, body: { error: "bad_request" } };
@@ -91,6 +122,9 @@ export function createHandler({ enquire, secret, pageKey, now = () => Date.now()
       by: str(b.by, 40),
       tz: str(b.tz, 40),
     };
+    // a team's page: which of its coaches (the database keeps it only when it names one the page lists)
+    const which = str(b.which, 40);
+    if (which) p.which = which;
     if (!b.s && (utm.source || utm.campaign)) {
       p.utm = {
         source: str(utm.source, 40),
@@ -98,9 +132,31 @@ export function createHandler({ enquire, secret, pageKey, now = () => Date.now()
         src: utmSrc(utm.source),
       };
     }
+    const code = str(b.code, 40).toLowerCase();
+    if (code && !/^[a-z0-9][a-z0-9-]{1,39}$/.test(code))
+      return { status: 400, body: { error: "bad_request" } };
+    if (code) {
+      // a magnet's or a form's send: no note and no "how did you hear", answers for a form
+      delete p.note;
+      delete p.heard;
+      delete p.by;
+      delete p.which;
+      const a = answersOf(b.answers);
+      if (a) p.answers = a;
+    }
     const day = new Date(now()).toISOString().slice(0, 10);
     const key = await netKey(str(net, 64), secret || "", day);
     try {
+      if (code) {
+        const out = await take(slug, code, p, key);
+        const res = {
+          ok: true,
+          first: out?.first || p.first,
+          kind: out?.kind === "magnet" ? "magnet" : "form",
+        };
+        if (out?.key) res.key = String(out.key);
+        return { status: 200, body: res };
+      }
       const out = await enquire(slug, p, key);
       return { status: 200, body: { ok: true, first: out?.first || p.first } };
     } catch (e) {

@@ -243,7 +243,16 @@ function coSetSecs() {
           ' rule' +
           (rules === 1 ? '' : 's') +
           ' on',
-        find: ['How you write', 'Requests a day', 'Automations', 'Rules'],
+        find: [
+          'How you write',
+          'Requests a day',
+          'What Ember AI knows about you',
+          'Your business and your words',
+          'Words you never use',
+          'Forget everything',
+          'Automations',
+          'Rules',
+        ],
         body: coSetAI,
       },
       (pc || PAY.srv || on) && {
@@ -562,6 +571,7 @@ function coSetAI() {
       ],
       'Ember AI prepares and you send: nothing it writes goes out by itself.',
     ) +
+    aiMemoryGroup() +
     stGroup('Automations', [
       stLink(
         'coRules',

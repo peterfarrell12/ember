@@ -969,6 +969,7 @@ const CK_GO = [
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
+  ['ai', 'Ember AI: ask, today’s allowance, what it knows about you', 'spark'],
   ['settings', 'Settings', 'sliders'],
 ];
 /* the names the side bar of the eight areas gives (08vz-areas.js); the older words above still find them */
@@ -1008,6 +1009,8 @@ const CK_DO = [
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
+  ['askOpen', 'Ask Ember AI', 'spark'],
+  ['memOpen', 'What Ember AI knows about you', 'spark'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
   ['csShow', 'Show Get set up on Coach Command', 'check'],
@@ -1017,12 +1020,20 @@ function ckFind(q) {
   const s = q.trim().toLowerCase(),
     out = [],
     cs = clientList().filter(c => c.kind !== 'me'),
-    asks = AI.sample && s.length > 8 && (/^(who|whose|which|show|find|list|anyone|clients)\b/.test(s) || /\?$/.test(s)),
+    ask = guided() && askOn(),
+    // with an account, the words are sent to one place by rules (askRoute in ask.js); a name typed is a search
+    to = ask && AI.sample ? ckAskTo(q) : '',
+    asks =
+      !ask &&
+      AI.sample &&
+      s.length > 8 &&
+      (/^(who|whose|which|show|find|list|anyone|clients)\b/.test(s) || /\?$/.test(s)),
     verb = /^(message|msg|text|write to|chat with)\s+/.exec(s),
     name = verb ? s.slice(verb[0].length) : s;
   // a question about the whole list goes to Ember AI, which answers with a filter the app applies itself
   if (asks)
     out.push({ icon: 'spark', t: 'Ask: ' + q.trim().slice(0, 70), s: 'Ember AI', act: 'coAsk', d: { q: q.trim() } });
+  if (to) out.push({ icon: 'spark', t: 'Ask: ' + q.trim().slice(0, 70), s: to, act: 'askOpen', d: { q: q.trim() } });
   for (const c of cs) {
     if (name && !c.name.toLowerCase().includes(name) && !coTagsOf(c).some(t => t.toLowerCase().includes(name)))
       continue;
@@ -1044,6 +1055,7 @@ function ckFind(q) {
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
         (tab !== 'team' || teamOn()) &&
+        (tab !== 'ai' || (guided() && areaOn('ai'))) &&
         (!['mkt', 'money'].includes(tab) || (guided() && areaOn(tab))) &&
         (!s || l.toLowerCase().includes(s) || (guided() && (CK_AREA[tab] || '').toLowerCase().includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
@@ -1058,6 +1070,8 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
+        (act !== 'askOpen' || (guided() && askOn() && AI.sample)) &&
+        (act !== 'memOpen' || (guided() && memOn())) &&
         (act !== 'csShow' || (CO.setupHide && csSetupLeft())) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
@@ -1102,6 +1116,23 @@ function ckFind(q) {
       .slice(0, 16);
   return out.slice(0, 12);
 }
+/* what the command bar says a question will do, before Enter sends it: '' when the words are a search */
+function ckAskTo(q) {
+  const at = askCtx(),
+    { c, l } = askWho(at),
+    r = askRoute(q, { client: c ? c.name : '', lead: l ? l.first : '', sales: askSales(), seat: askSeat() }).to;
+  return r === 'none' || r === 'open'
+    ? ''
+    : {
+        help: 'Ember AI, from Ember’s notes',
+        build: 'Ember AI, in the builder',
+        client: 'Ember AI, about ' + (c ? c.name.split(' ')[0] : 'them'),
+        lead: 'Ember AI, about ' + (l ? l.first : 'them'),
+        clients: 'Ember AI, across your clients',
+        leads: 'Ember AI, across your pipeline',
+        figures: 'Ember AI',
+      }[r] || '';
+}
 function ckDraw() {
   const box = $('#ckList');
   if (!box) return;
@@ -1129,7 +1160,7 @@ A.cmdk = () => {
   const el = document.createElement('div');
   el.id = 'cmdk';
   el.className = 'cmdk';
-  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="${isCoach() ? 'Find a client, go somewhere, or ask: who has missed protein this week?' : 'Find a food, go somewhere, or do something'}" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
+  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="${isCoach() ? (guided() ? 'Find a client, go somewhere, or ask Ember AI anything' : 'Find a client, go somewhere, or ask: who has missed protein this week?') : 'Find a food, go somewhere, or do something'}" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
   document.body.appendChild(el);
   el.addEventListener('mousedown', e => e.target === el && ckClose());
   const q = $('#ckQ');

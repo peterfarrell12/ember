@@ -15,6 +15,7 @@
 //   claude                        -> an Anthropic SDK client
 import { TASKS } from '../_shared/ai-tasks.js';
 import { DEFAULT_LIMITS, cleanLimits, sideFor, kindOf, crossedWarn } from '../_shared/ai-limits.js';
+import { scopeOf, mayUse, leadForAsk, memoryLines } from '../_shared/ask.js';
 
 /** Which model runs each tier, and its price in US dollars per million tokens. */
 export const MODELS = {
@@ -41,10 +42,18 @@ export function costOf(model, usage) {
   const input =
     (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
   const output = usage.output_tokens || 0;
-  return { input, output, searches: 0, cost: (input * p.input + output * p.output) / 1e6 };
+  return {
+    input,
+    output,
+    searches: 0,
+    cost: (input * p.input + output * p.output) / 1e6,
+  };
 }
 
-const fail = (status, code, message) => ({ status, body: { error: { code, message } } });
+const fail = (status, code, message) => ({
+  status,
+  body: { error: { code, message } },
+});
 
 /* ----- product lookup on the web ----- */
 export const SEARCH_PRICE_USD = 0.01; // per web search, on top of tokens
@@ -138,7 +147,10 @@ export function readRequest(body) {
   }
   if (total > MAX_TOTAL_CHARS) return { error: fail(413, 'bad_request', 'Request too long.') };
   const images = Array.isArray(body.images) ? body.images : [];
-  if (images.length > (task.images || 0)) return { error: fail(400, 'bad_request', 'Too many photos for this task.') };
+  if (images.length > (task.images || 0))
+    return {
+      error: fail(400, 'bad_request', 'Too many photos for this task.'),
+    };
   for (const im of images) {
     if (
       !im ||
@@ -146,7 +158,9 @@ export function readRequest(body) {
       typeof im.data !== 'string' ||
       !/^[A-Za-z0-9+/]+=*$/.test(im.data)
     )
-      return { error: fail(400, 'image_rejected', 'A photo could not be read.') };
+      return {
+        error: fail(400, 'image_rejected', 'A photo could not be read.'),
+      };
     if (im.data.length > MAX_IMAGE_BASE64) return { error: fail(413, 'image_rejected', 'A photo is too large.') };
   }
   const docs = Array.isArray(body.docs) ? body.docs : [];
@@ -156,28 +170,45 @@ export function readRequest(body) {
       return { error: fail(400, 'file_rejected', 'A file could not be read.') };
     if (d.data.length > MAX_DOC_BASE64) return { error: fail(413, 'file_rejected', 'A file is too large.') };
   }
-  const built = task.build(vars);
-  const turns = typeof built === 'string' ? [{ role: 'user', content: built }] : built;
-  // files and photos go before the text of the first turn
-  const messages = turns.map((t, i) =>
-    i === 0 && (images.length || docs.length)
-      ? {
-          role: t.role,
-          content: [
-            ...docs.map(d => ({
-              type: 'document',
-              source: { type: 'base64', media_type: d.media_type, data: d.data },
-            })),
-            ...images.map(im => ({
-              type: 'image',
-              source: { type: 'base64', media_type: im.media_type, data: im.data },
-            })),
-            { type: 'text', text: t.content },
-          ],
-        }
-      : t,
-  );
-  return { task, name: body.task, messages };
+  // a task whose values the server fills in itself (`fill`) is built later, once it has them
+  const toMessages = all => {
+    const built = task.build(all);
+    const turns = typeof built === 'string' ? [{ role: 'user', content: built }] : built;
+    // files and photos go before the text of the first turn
+    return turns.map((t, i) =>
+      i === 0 && (images.length || docs.length)
+        ? {
+            role: t.role,
+            content: [
+              ...docs.map(d => ({
+                type: 'document',
+                source: {
+                  type: 'base64',
+                  media_type: d.media_type,
+                  data: d.data,
+                },
+              })),
+              ...images.map(im => ({
+                type: 'image',
+                source: {
+                  type: 'base64',
+                  media_type: im.media_type,
+                  data: im.data,
+                },
+              })),
+              { type: 'text', text: t.content },
+            ],
+          }
+        : t,
+    );
+  };
+  return {
+    task,
+    name: body.task,
+    vars,
+    toMessages,
+    messages: toMessages(vars),
+  };
 }
 
 /** Claude's failures, as the codes the app already has wording for. */
@@ -210,6 +241,9 @@ export function createHandler({
   limits = async () => null,
   allowance = async () => null,
   warn = async () => {},
+  seat = async () => null, // 'setter', 'closer' or 'both' for someone who only holds a seat in another's Sales
+  lead = async () => null, // (token, id) -> { lead, ws } as the database hands it over for that caller, or null
+  memory = async () => [], // (ws) -> that coach's saved business facts and words to avoid
   claim = null, // (userId, day, side, max) -> true when one request was held; null: read and count after (tests)
   release = async () => {},
 }) {
@@ -249,7 +283,9 @@ export function createHandler({
     // the app ignores it, but it is what makes a failing lookup diagnosable from outside
     const reply = (product, why) => ({
       status: 200,
-      body: { text: JSON.stringify(product || { found: false, ...(why ? { why } : {}) }) },
+      body: {
+        text: JSON.stringify(product || { found: false, ...(why ? { why } : {}) }),
+      },
     });
     if (!products) return reply(null, 'off');
     const key = productKey(vars.brand, vars.name);
@@ -306,7 +342,11 @@ export function createHandler({
       .join('');
     const product = message.stop_reason === 'end_turn' ? checkProduct(firstJson(text), seen) : null;
     await products
-      .put({ key, found: !!product, ...(product || { name: vars.name, brand: vars.brand }) })
+      .put({
+        key,
+        found: !!product,
+        ...(product || { name: vars.name, brand: vars.brand }),
+      })
       .catch(() => {});
     return reply(
       product,
@@ -321,7 +361,8 @@ export function createHandler({
     const day = now().toISOString().slice(0, 10);
     if (req.task.search) return lookup(user, req, body.vars, day);
     const L = await limitsNow();
-    let side = sideFor(req.name, req.task, body.side);
+    const taskSide = sideFor(req.name, req.task, body.side);
+    let side = taskSide;
     let mine = L.diary;
     if (side === 'coach') {
       const a = await Promise.resolve()
@@ -332,6 +373,42 @@ export function createHandler({
       else mine = typeof a === 'number' && isFinite(a) ? a : L.desk.none;
     }
     if (L.off[side]) return fail(503, 'ai_paused', 'Ember AI is paused for now.');
+    // who may use what: someone who only holds a seat gets lead tasks and help, whatever their screen shows
+    if (taskSide === 'coach') {
+      const s = await Promise.resolve()
+        .then(() => seat(user.id))
+        .catch(() => null);
+      if (!mayUse(scopeOf(req.name, req.task), s))
+        return fail(403, 'not_your_seat', 'This is not available on your seat.');
+    }
+    // a question about one lead: the server reads the lead itself, as the caller, and fills the values in. A
+    // lead that is not theirs to see is not found, and it is refused before anything is counted or spent.
+    if (req.task.fill === 'lead') {
+      let got = null;
+      if (/^sample/.test(req.vars.lead)) {
+        try {
+          got = { lead: JSON.parse(req.vars.sample || 'null'), ws: null };
+        } catch (e) {
+          got = null;
+        }
+      } else if (/^[0-9a-f-]{36}$/i.test(req.vars.lead))
+        got = await Promise.resolve()
+          .then(() => lead(token, req.vars.lead))
+          .catch(() => null);
+      const lv = got && leadForAsk(got.lead);
+      if (!lv) return fail(404, 'not_found', 'That lead could not be found.');
+      const mem = memoryLines(
+        await Promise.resolve()
+          .then(() => memory(got.ws || user.id))
+          .catch(() => []),
+      );
+      req.messages = req.toMessages({
+        question: req.vars.question,
+        tone: req.vars.tone,
+        ...lv,
+        ...mem,
+      });
+    }
     const before = Number(await spentToday(day, side)) || 0;
     if (before >= L.ceiling[side])
       return fail(429, 'daily_limit', 'Ember AI has reached its limit for today. It starts again at midnight UTC.');
@@ -393,8 +470,14 @@ export function createHandler({
       // a task with a check sends back only what passes it, as JSON, or says it did not work
       const ok = req.task.check(firstJson(text));
       if (!ok) return fail(422, 'invalid_json', 'Ember AI did not come back with anything usable. Try again.');
-      return { status: 200, body: { text: JSON.stringify(ok), truncated: false, left } };
+      return {
+        status: 200,
+        body: { text: JSON.stringify(ok), truncated: false, left },
+      };
     }
-    return { status: 200, body: { text, truncated: message.stop_reason === 'max_tokens', left } };
+    return {
+      status: 200,
+      body: { text, truncated: message.stop_reason === 'max_tokens', left },
+    };
   };
 }

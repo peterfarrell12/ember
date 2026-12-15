@@ -49,6 +49,9 @@ export const MODULES = [
   'habittalk.js',
   'automations.js',
   'ai-limits.js',
+  'ask.js',
+  'aitrust.js',
+  'aimemory.js',
   'addclient.js',
   'terms.js',
   'packages.js',
@@ -104,6 +107,7 @@ export const MODULES = [
   'myprogress.js',
   'bizkpi.js',
   'webpage.js',
+  'sitepreview.js',
 ];
 
 export const numbered = dir =>
