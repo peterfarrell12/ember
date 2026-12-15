@@ -210,6 +210,8 @@ export function createHandler({
   limits = async () => null,
   allowance = async () => null,
   warn = async () => {},
+  claim = null, // (userId, day, side, max) -> true when one request was held; null: read and count after (tests)
+  release = async () => {},
 }) {
   /* The setting is read at most once a minute; a setting that cannot be read leaves the defaults in force. */
   let lim = null,
@@ -229,12 +231,17 @@ export function createHandler({
   }
   /* Note one call's cost and tell an Ember admin when it carried a side past the warning share. Neither may
      lose the answer. */
-  async function noteUse(userId, day, used, name, task, side, before, L) {
-    await record(userId, day, { ...used, task: name, kind: kindOf(name, task), side }).catch(() => {});
-    if (crossedWarn(before, before + used.cost, L.ceiling[side], L.warn))
+  const warned = new Set(); // day:side already passed to warn() by this instance; the database keeps it to once
+  async function noteUse(userId, day, used, name, task, side, before, L, held = false) {
+    await record(userId, day, { ...used, task: name, kind: kindOf(name, task), side, held }).catch(() => {});
+    // past the mark at all, not only on the request that crossed it: requests that overlap can each start below
+    // it and end above it without any one of them crossing
+    if (crossedWarn(0, before + used.cost, L.ceiling[side], L.warn) && !warned.has(day + ':' + side)) {
+      warned.add(day + ':' + side);
       await Promise.resolve()
         .then(() => warn(day, side, L.warn))
-        .catch(() => {});
+        .catch(() => warned.delete(day + ':' + side));
+    }
   }
   /* Look a product up: from what an earlier search saved if there is one, otherwise with one paid web search. */
   async function lookup(user, req, vars, day) {
@@ -313,24 +320,40 @@ export function createHandler({
     if (req.error) return req.error;
     const day = now().toISOString().slice(0, 10);
     if (req.task.search) return lookup(user, req, body.vars, day);
-    const L = await limitsNow(),
-      side = sideFor(req.name, req.task, body.side);
-    if (L.off[side]) return fail(503, 'ai_paused', 'Ember AI is paused for now.');
-    const before = Number(await spentToday(day, side)) || 0;
-    if (before >= L.ceiling[side])
-      return fail(429, 'daily_limit', 'Ember AI has reached its limit for today. It starts again at midnight UTC.');
+    const L = await limitsNow();
+    let side = sideFor(req.name, req.task, body.side);
     let mine = L.diary;
     if (side === 'coach') {
       const a = await Promise.resolve()
         .then(() => allowance(user.id))
         .catch(() => null);
-      mine = typeof a === 'number' && isFinite(a) && a >= 0 ? a : L.desk.none;
+      // someone who does not coach (-1) has no desk: a coach-side task counts on their own diary
+      if (typeof a === 'number' && a < 0) side = 'me';
+      else mine = typeof a === 'number' && isFinite(a) ? a : L.desk.none;
     }
-    const usedCalls = Number(await callsToday(user.id, day, side)) || 0;
-    if (usedCalls >= mine)
-      return side === 'coach'
-        ? fail(429, 'desk_limit', 'Today`s Ember AI allowance for your clients is used up. It starts again at midnight UTC.')
+    if (L.off[side]) return fail(503, 'ai_paused', 'Ember AI is paused for now.');
+    const before = Number(await spentToday(day, side)) || 0;
+    if (before >= L.ceiling[side])
+      return fail(429, 'daily_limit', 'Ember AI has reached its limit for today. It starts again at midnight UTC.');
+    const usedOut = () =>
+      side === 'coach'
+        ? fail(429, 'desk_limit', "Today's Ember AI allowance for your clients is used up. It starts again at midnight UTC.")
         : fail(429, 'personal_limit', 'Your free allowance for today is used up. It starts again at midnight UTC.');
+    const usedCalls = Number(await callsToday(user.id, day, side)) || 0;
+    if (usedCalls >= mine) return usedOut();
+    // the request is held against the allowance before Ember AI is asked, so several at once cannot all pass
+    let held = false;
+    if (claim) {
+      let ok;
+      try {
+        ok = await claim(user.id, day, side, mine);
+      } catch (e) {
+        ok = null; // the database could not hold it: the count afterwards still records it
+      }
+      if (ok === false) return usedOut();
+      held = ok === true;
+    }
+    const giveBack = () => (held ? Promise.resolve().then(() => release(user.id, day, side)).catch(() => {}) : null);
     // what is left after this request, for the app's quiet "12 left today"
     const left = { side, n: Math.max(0, mine - usedCalls - 1), of: mine };
     const model = MODELS[req.task.tier] || MODELS.default;
@@ -356,10 +379,11 @@ export function createHandler({
       if (onText && !req.task.check) stream.on('text', delta => onText(delta));
       message = await stream.finalMessage();
     } catch (e) {
+      await giveBack(); // nothing was answered, so nothing of the allowance is used
       return claudeError(e);
     }
     const used = costOf(message.model || model.id, message.usage || {});
-    await noteUse(user.id, day, used, req.name, req.task, side, before, L); // a failed note must not lose the answer
+    await noteUse(user.id, day, used, req.name, req.task, side, before, L, held); // a failed note must not lose the answer
     if (message.stop_reason === 'refusal') return fail(422, 'refused', 'Ember AI could not work with that.');
     const text = (message.content || [])
       .filter(b => b.type === 'text')

@@ -69,8 +69,21 @@ as $$
   select null::text;
 $$;
 
+-- Someone who coaches: they have a page, a starter kit, a client or an invitation, a place in a team, or a plan.
+-- Only they have a desk allowance; anyone else's coach-side request counts on their own diary's.
+create function public.ai_is_coach(p_user uuid) returns boolean
+  language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.coach_pages x where x.coach_id = p_user)
+      or exists (select 1 from public.coach_starter x where x.coach_id = p_user)
+      or exists (select 1 from public.coach_links x where x.coach_id = p_user)
+      or exists (select 1 from public.coach_team_members x where x.coach_id = p_user)
+      or coalesce(public.coach_plan_now(p_user) ->> 'tier', '') <> '';
+$$;
+
 -- A person's desk allowance a day: a seat's figure, else their plan's once plans are on, else the figure for
--- every coach. Keep in step with deskAllowance in ai-limits.js.
+-- every coach; -1 for someone who does not coach (their coach-side requests count on their own diary).
+-- Keep in step with deskAllowance in ai-limits.js.
 create function public.ai_desk_of(p_user uuid) returns integer
   language plpgsql stable security definer set search_path = ''
 as $$
@@ -79,6 +92,7 @@ declare
   tier text;
 begin
   if public.ai_seat_of(p_user) is not null then return public.ai_lim_int(v -> 'seat', 40); end if;
+  if not public.ai_is_coach(p_user) then return -1; end if;
   if public.coach_limits_on() then
     tier := public.coach_plan_now(p_user) ->> 'tier';
   end if;
@@ -90,19 +104,52 @@ begin
 end;
 $$;
 
+-- Hold one request against a person's allowance before Ember AI is asked, in one statement, so requests sent at
+-- the same moment cannot all pass the last place: true when it was held. The row is locked while it is counted.
+create function public.ai_claim(p_user uuid, p_day date, p_side text, p_max integer) returns boolean
+  language plpgsql security definer set search_path = ''
+as $$
+declare
+  side text := case when p_side = 'coach' then 'coach' else 'me' end;
+  u public.ai_usage;
+begin
+  insert into public.ai_usage (user_id, day) values (p_user, p_day) on conflict (user_id, day) do nothing;
+  select * into u from public.ai_usage x where x.user_id = p_user and x.day = p_day for update;
+  if (case when side = 'coach' then u.desk_calls else u.calls - u.desk_calls end) >= coalesce(p_max, 0) then
+    return false;
+  end if;
+  update public.ai_usage x set calls = x.calls + 1,
+         desk_calls = x.desk_calls + case when side = 'coach' then 1 else 0 end
+   where x.user_id = p_user and x.day = p_day;
+  return true;
+end;
+$$;
+
+-- Give a held request back when Ember AI could not be reached: nothing was answered, so nothing is used.
+create function public.ai_release(p_user uuid, p_day date, p_side text) returns void
+  language sql security definer set search_path = ''
+as $$
+  update public.ai_usage x set calls = greatest(0, x.calls - 1),
+         desk_calls = greatest(0, x.desk_calls - case when p_side = 'coach' then 1 else 0 end)
+   where x.user_id = p_user and x.day = p_day;
+$$;
+
 -- One call: the day's total as before (calls counts every request, desk_calls the coach's), and its task.
+-- A request already held by ai_claim (p_held) adds only its cost and its task.
 create function public.record_ai_use(p_user uuid, p_day date, p_task text, p_kind text, p_side text,
-                                     p_input bigint, p_output bigint, p_searches integer, p_cost numeric)
+                                     p_input bigint, p_output bigint, p_searches integer, p_cost numeric,
+                                     p_held boolean default false)
   returns void
   language plpgsql security definer set search_path = ''
 as $$
 declare
   side text := case when p_side = 'coach' then 'coach' else 'me' end;
+  n integer := case when coalesce(p_held, false) then 0 else 1 end;
 begin
   insert into public.ai_usage (user_id, day, calls, desk_calls, input_tokens, output_tokens, searches, cost_usd)
-  values (p_user, p_day, 1, case when side = 'coach' then 1 else 0 end, p_input, p_output, p_searches, p_cost)
+  values (p_user, p_day, n, case when side = 'coach' then n else 0 end, p_input, p_output, p_searches, p_cost)
   on conflict (user_id, day) do update set
-    calls = public.ai_usage.calls + 1,
+    calls = public.ai_usage.calls + excluded.calls,
     desk_calls = public.ai_usage.desk_calls + excluded.desk_calls,
     input_tokens = public.ai_usage.input_tokens + excluded.input_tokens,
     output_tokens = public.ai_usage.output_tokens + excluded.output_tokens,
@@ -154,7 +201,7 @@ begin
   return jsonb_build_object(
     'day', d,
     'diary', jsonb_build_object('used', public.ai_calls_side(me, d, 'me'), 'of', public.ai_lim_int(v -> 'diary', 40)),
-    'desk', jsonb_build_object('used', public.ai_calls_side(me, d, 'coach'), 'of', public.ai_desk_of(me)),
+    'desk', jsonb_build_object('used', public.ai_calls_side(me, d, 'coach'), 'of', greatest(public.ai_desk_of(me), 0)),
     'off', jsonb_build_object('coach', coalesce(v -> 'off' ->> 'coach', 'false') = 'true',
                               'me', coalesce(v -> 'off' ->> 'me', 'false') = 'true'),
     'month', coalesce((
@@ -265,16 +312,21 @@ revoke all on function public.ai_limits_raw() from public, anon, authenticated;
 revoke all on function public.ai_lim_int(jsonb, integer) from public, anon, authenticated;
 revoke all on function public.ai_seat_of(uuid) from public, anon, authenticated;
 revoke all on function public.ai_desk_of(uuid) from public, anon, authenticated;
-revoke all on function public.record_ai_use(uuid, date, text, text, text, bigint, bigint, integer, numeric) from public, anon, authenticated;
+revoke all on function public.record_ai_use(uuid, date, text, text, text, bigint, bigint, integer, numeric, boolean) from public, anon, authenticated;
 revoke all on function public.ai_spend_side(date, text) from public, anon, authenticated;
 revoke all on function public.ai_calls_side(uuid, date, text) from public, anon, authenticated;
 revoke all on function public.ai_warn(date, text, numeric) from public, anon, authenticated;
+revoke all on function public.ai_claim(uuid, date, text, integer) from public, anon, authenticated;
+revoke all on function public.ai_release(uuid, date, text) from public, anon, authenticated;
+revoke all on function public.ai_is_coach(uuid) from public, anon, authenticated;
 grant execute on function public.ai_limits_raw() to service_role;
 grant execute on function public.ai_desk_of(uuid) to service_role;
-grant execute on function public.record_ai_use(uuid, date, text, text, text, bigint, bigint, integer, numeric) to service_role;
+grant execute on function public.record_ai_use(uuid, date, text, text, text, bigint, bigint, integer, numeric, boolean) to service_role;
 grant execute on function public.ai_spend_side(date, text) to service_role;
 grant execute on function public.ai_calls_side(uuid, date, text) to service_role;
 grant execute on function public.ai_warn(date, text, numeric) to service_role;
+grant execute on function public.ai_claim(uuid, date, text, integer) to service_role;
+grant execute on function public.ai_release(uuid, date, text) to service_role;
 
 revoke all on function public.ai_my_allowance() from public, anon;
 revoke all on function public.ai_admin_today() from public, anon;

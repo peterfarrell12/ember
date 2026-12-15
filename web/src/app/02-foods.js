@@ -1329,7 +1329,7 @@ const AI_MSG = {
     'You have used today’s Ember AI allowance for your clients. It starts again at midnight. Everything you typed is kept.',
   ai_paused: 'Ember AI is paused for now. Everything you typed is kept, and search and logging by hand still work.',
   personal_limit:
-    'You have used today’s free AI allowance (40 photo, voice and chat requests). It starts again at midnight. Searching, scanning and logging by hand are never limited.',
+    'You have used today’s free Ember AI allowance for photos, voice and chat. It starts again at midnight. Searching, scanning and logging by hand are never limited.',
   session_expired: 'Sign in again, then retry.',
   ai_declined: 'That needs Ember AI, so nothing was sent. Search, scanning and typing all still work.',
   get ai_off() {
