@@ -90,9 +90,51 @@ A.bkSample = () => {
   bkKeep('bzSample', BK.sample ? '1' : '');
   render();
 };
-const bkPeriod = () => BK.p || (BK.p = bkLocal('bzP', 'lw'));
+/* the period last chosen; the first time, last week if it had anything in it, else this week, so a coach who adds
+   their first enquiries today sees them */
+const bkPeriod = () => {
+  if (BK.p) return BK.p;
+  const kept = bkLocal('bzP', '');
+  if (kept) return (BK.p = kept);
+  const lw = bkCount(bkInput(), periodRange('lw', today()), false);
+  return (BK.p = Object.values(lw).some(x => x && (x.v || x.n || x.of)) ? 'lw' : 'tw');
+};
 const bkCmp = () => (BK.cmp == null ? (BK.cmp = bkLocal('bzCmp', '1') === '1') : BK.cmp);
-const bkCount = (input, r, sample) => (sample ? sampleFigures(r) : countFigures(input, r));
+const bkCount = (input, r, sample) => (sample ? sampleFigures(r) : bkSales(countFigures(input, r), r));
+
+/* ---------- the Sales area's figures, from its one function (sales_figures), once Sales is in the app ----------
+   Asked for once a stretch of days and kept for five minutes; the page is drawn again when they come. Until then,
+   or without Sales, what the device counted stands. */
+const BK_SF_KEEP = 5 * 60e3;
+function bkSales(v, r) {
+  if (DEMO || !coachingOn()) return v;
+  const key = r.from + '|' + r.to,
+    got = (BK.sf || (BK.sf = {}))[key];
+  if (!got || Date.now() - got.at > BK_SF_KEEP) bkSalesAsk(key, r);
+  return got && got.row ? salesMerge(v, got.row, got.src) : v;
+}
+async function bkSalesAsk(key, r) {
+  if (BK.sf[key] && BK.sf[key].busy) return;
+  const was = BK.sf[key];
+  BK.sf[key] = { ...(was || {}), busy: 1, at: (was && was.at) || 0 };
+  let row = null,
+    src = [];
+  try {
+    const api = await cgApi();
+    if (typeof api.salesFigures !== 'function') throw 0;
+    const [a, b] = await Promise.all([
+      api.salesFigures(Store.uid, r.from, r.to, ''),
+      api.salesFigures(Store.uid, r.from, r.to, 'src'),
+    ]);
+    row = (a && a.rows && a.rows[0]) || null;
+    src = (b && b.rows) || [];
+  } catch {
+    // no Sales area yet, or it could not be read: the device's own count stands
+  }
+  const changed = JSON.stringify([row, src]) !== JSON.stringify([was && was.row, was && was.src]);
+  BK.sf[key] = { row, src, at: Date.now() };
+  if (changed && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
+}
 
 /* everything a screen needs for one period: the values, the period before, targets, grades */
 function bkModel(p = bkPeriod()) {
@@ -102,12 +144,15 @@ function bkModel(p = bkPeriod()) {
     r = periodRange(p, t),
     pr = prevRange(r),
     input = bkInput(),
-    real = countFigures(input, r),
+    real = bkCount(input, r, false),
     sample = bkSample(),
     v = sample ? sampleFigures(r) : real,
     was = bkCount(input, pr, sample),
     share = paceShare(r, t, set),
-    figs = BIZ_FIGS.filter(f => v[f.k] && (v[f.k].v != null || v[f.k].of != null)),
+    // inside the phone apps the half shows counts only, never an amount of money (decision 8, until Peter rules)
+    figs = BIZ_FIGS.filter(
+      f => v[f.k] && (v[f.k].v != null || v[f.k].of != null) && !(f.kind === 'money' && isNative()),
+    ),
     tgt = {},
     g = {};
   for (const f of figs) {
@@ -128,10 +173,8 @@ function bkTile(m, f) {
       figSub(f, val),
       f.by === 'Typed' ? 'Typed in' : '',
       f.ahead ? 'Next 30 days' : '',
-      tgt != null
-        ? 'Target ' + (f.kind === 'rate' ? tgt + '%' : f.kind === 'money' ? bkMoney(tgt, m.set.cur) : tgt)
-        : '',
-      pace != null ? 'On pace for ' + pace : '',
+      tgt != null ? 'Target ' + bzAmount(f, tgt, m.set.cur) : '',
+      pace != null ? 'On pace for ' + bzAmount(f, pace, m.set.cur) : '',
     ].filter(Boolean),
     vs = bkCmp() ? vsText(f, val, m.was[f.k], m.set.cur) : '';
   return `<button class="bk-t" data-act="bkFig" data-k="${f.k}" data-tour="${f.k === m.figs[0].k ? 'biz.tile' : ''}"><span class="bk-tl">${esc(f.n)}</span><b class="tn">${esc(figText(f, val, m.set.cur))}</b>${
@@ -290,7 +333,7 @@ function bkHalf(phone) {
     m.sample
       ? `<div class="bk-sample" id="bkSample"><span class="pill">Sample</span><span class="grow small">Every figure here is made up to show the layout. None of it is your business.</span><button class="link" data-act="bkSample">Hide</button></div>`
       : ''
-  }<p class="bk-line" id="bkLine">${esc(m.r.label)}: ${esc(bizLine(m.v, m.g, { cur: m.set.cur, run: m.r.run }))}</p>${bkStartCard(m)}${
+  }<p class="bk-line" id="bkLine">${esc(m.r.label)}: ${esc(bizLine(m.v, m.g, { cur: m.set.cur }))}</p>${bkStartCard(m)}${
     tiles
       ? `<div class="bk-tiles" id="bkTiles" data-tour="biz.tiles">${tiles}</div>`
       : `<section class="card" id="bkNone"><p class="small muted">Nothing to count for this period yet. Clients, enquiries and check-ins are counted as soon as there are some.</p>${
@@ -373,9 +416,7 @@ function bkFigHtml(k) {
       val.rows.filter(x => !x.src).length + ' with no source: add one on the lead to see where people come from.',
     );
   return `<div class="bk-fig" id="bkFig">${m.sample ? '<div class="bk-sample"><span class="pill">Sample</span><span class="grow small">Made-up figures, to show the layout.</span></div>' : ''}<div class="bk-fh"><b class="tn bk-fv">${esc(figText(f, val, m.set.cur) || 'Nothing yet')}</b>${bkGradePill(g)}</div><p class="small">${esc(m.r.label)}${
-    tgt != null
-      ? ' · target ' + (f.kind === 'rate' ? tgt + '%' : f.kind === 'money' ? bkMoney(tgt, m.set.cur) : tgt)
-      : ' · no target set'
+    tgt != null ? ' · target ' + bzAmount(f, tgt, m.set.cur) : ' · no target set'
   }${bkCmp() && vsText(f, val, m.was[k], m.set.cur) ? ' · ' + vsText(f, val, m.was[k], m.set.cur) + ' ' + m.pr.label.toLowerCase() : ''}</p><div class="bk-how"><b>How it is counted</b><p class="small">${esc(f.how)}</p><span class="pill">${f.by}</span></div><div class="between"><h3>Over time</h3><div class="seg sm">${[
     ['w', 'Weeks'],
     ['m', 'Months'],
@@ -386,6 +427,10 @@ function bkFigHtml(k) {
     .join('')}</div></div>${bkBarsHtml(f, s, m)}${
     gaps.length
       ? `<div class="bk-miss"><b>What is missing</b>${gaps.map(x => `<p class="small">${esc(x)}</p>`).join('')}</div>`
+      : ''
+  }${
+    val && val.sales && !m.sample && A.slOpen
+      ? `<button class="btn ghost" data-act="bkToSales" data-from="${m.r.from}" data-to="${m.r.to}">See these leads in Sales</button>`
       : ''
   }${
     rows.length
@@ -399,6 +444,10 @@ function bkFigHtml(k) {
       : ''
   }</div>`;
 }
+A.bkToSales = ({ from, to }) => {
+  closeSheet();
+  if (A.slOpen) A.slOpen({ from, to });
+};
 A.bkFig = ({ k }) => {
   BK.fig = k;
   const f = figOf(k);
@@ -416,17 +465,30 @@ function bkTargetsHtml() {
   const tg = bkTargets(),
     set = bkSet(),
     t = today(),
-    cur = (k, per) => targetAt(tg, k, per, per === 'w' ? bzMonday(t) : t.slice(0, 8) + '01'),
+    now = { w: bzMonday(t), m: t.slice(0, 8) + '01' },
+    latest = (k, per) => targetLatest(tg, k, per),
+    shown = (k, per) => {
+      const l = latest(k, per);
+      return l && l.v > 0 ? l.v : null;
+    },
+    // a change waiting for the next week or month says so, with what this one keeps
+    waits = (f, per) => {
+      const l = latest(f.k, per);
+      if (!l || l.from <= now[per]) return '';
+      const was = targetAt(tg, f.k, per, now[per]);
+      return `<span class="tiny bk-tgw">${esc((l.v ? bzAmount(f, l.v, set.cur) : 'None') + ' from ' + shortDate(l.from) + (was != null ? '; this ' + (per === 'w' ? 'week' : 'month') + ' keeps ' + bzAmount(f, was, set.cur) : ''))}</span>`;
+    },
     unit = f =>
       f.kind === 'rate' ? '%' : f.kind === 'money' ? { EUR: '€', GBP: '£', USD: '$' }[set.cur] || set.cur : '',
     days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return `<p class="small muted">Type the number you are aiming at, for a week, a month or neither. Nothing is filled in for you and no figure is compared with anyone else's. Your first target counts from this week or month; a change counts from the next, so weeks already graded keep the target they had.</p><div class="bk-tg">${BIZ_FIGS.filter(
+  return `<p class="small muted">Type the number you are aiming at, for a week, a month or neither. Nothing is filled in for you and no figure is compared with anyone else's. A target counts from this week or month, and can be corrected until that period ends. A change to one that has already graded a week or month counts from the next, so what was graded keeps its target, and the box says when it starts.</p><div class="bk-tg">${BIZ_FIGS.filter(
     f => !f.ahead,
   )
     .map(f => {
-      const w = cur(f.k, 'w'),
-        mo = cur(f.k, 'm');
-      return `<div class="bk-tgr"><span class="grow"><b>${esc(f.n)}</b><span class="tiny muted" style="display:block">${f.dir === -1 ? 'At most' : 'At least'}${f.live ? '' : ' · counted once ' + f.from + ' is in use'}</span></span><label class="bk-tgi"><span class="tiny muted">A week</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="w" value="${w ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a week"><i class="tiny muted">${unit(f)}</i></label><label class="bk-tgi"><span class="tiny muted">A month</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="m" value="${mo ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a month"><i class="tiny muted">${unit(f)}</i></label></div>`;
+      const w = shown(f.k, 'w'),
+        mo = shown(f.k, 'm'),
+        note = waits(f, 'w') + waits(f, 'm');
+      return `<div class="bk-tgr"><span class="grow"><b>${esc(f.n)}</b><span class="tiny muted" style="display:block">${f.dir === -1 ? 'At most' : 'At least'}${f.live ? '' : ' · counted once ' + f.from + ' is in use'}</span></span><label class="bk-tgi"><span class="tiny muted">A week</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="w" value="${w ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a week"><i class="tiny muted">${unit(f)}</i></label><label class="bk-tgi"><span class="tiny muted">A month</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="m" value="${mo ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a month"><i class="tiny muted">${unit(f)}</i></label>${note ? `<span class="bk-tgn">${note}</span>` : ''}</div>`;
     })
     .join(
       '',
@@ -446,7 +508,17 @@ function bkTargetsHtml() {
     .map(c => `<option ${set.cur === c ? 'selected' : ''}>${c}</option>`)
     .join(
       '',
-    )}</select></label><label class="f grow">Time zone<input class="inp" id="bkTz" value="${esc(set.tz)}" maxlength="40" autocomplete="off"></label></div><p class="tiny muted">Weeks run Monday to Sunday in this time zone.</p>`;
+    )}</select></label><label class="f grow">Time zone<input class="inp" id="bkTz" value="${esc(set.tz)}" maxlength="40" autocomplete="off" list="bkTzL"></label><datalist id="bkTzL">${bkZones()
+    .map(z => `<option value="${esc(z)}">`)
+    .join('')}</datalist></div><p class="tiny muted">Weeks run Monday to Sunday in this time zone.</p>`;
+}
+/* the time zones this browser knows, for the list under the box */
+function bkZones() {
+  try {
+    return Intl.supportedValuesOf('timeZone');
+  } catch {
+    return ['Europe/Dublin', 'Europe/London', 'Asia/Dubai'];
+  }
 }
 A.bkTargets = () => {
   BK.days = bkSet().days.slice();
@@ -463,9 +535,9 @@ A.bkDay = ({ i }, el) => {
   el.setAttribute('aria-pressed', String(BK.days.includes(n)));
 };
 A.bkTargetsSave = () => {
-  const t = today(),
-    tg = bkTargets(),
-    next = { w: bzPlus(bzMonday(t), 7), m: bzPlus(periodRange('tm', t).to, 1) },
+  const t = today();
+  let tg = bkTargets();
+  const next = { w: bzPlus(bzMonday(t), 7), m: bzPlus(periodRange('tm', t).to, 1) },
     now = { w: bzMonday(t), m: t.slice(0, 8) + '01' };
   for (const el of document.querySelectorAll('#bkTgB [data-tg]')) {
     const k = el.dataset.tg,
@@ -474,19 +546,19 @@ A.bkTargetsSave = () => {
         .replace(/[€£$,\s%]/g, '')
         .trim(),
       v = raw === '' ? 0 : Number(raw),
-      had = targetAt(tg, k, per, now[per]);
+      l = targetLatest(tg, k, per);
     if (!isFinite(v) || v < 0) return toast('A target is a number, 0 or more.');
-    if ((had ?? 0) === v) continue;
-    // the first target for a figure counts from this period; a change from the next one
-    const first = !tg.some(x => x.k === k && x.per === per);
-    tg.push({ k, per, v, from: first ? now[per] : next[per] });
+    if ((l && l.v > 0 ? l.v : 0) === v) continue;
+    tg = targetPut(tg, k, per, v, now[per], next[per]);
   }
+  const tz = ($('#bkTz').value || '').trim();
+  if (!tzOk(tz)) return toast('Ember does not know that time zone. Pick one from the list, such as Europe/Dublin.');
   const set = setClean({
     on: num($('#bkOn').value),
     close: num($('#bkClose').value),
     days: BK.days,
     cur: $('#bkCur').value,
-    tz: ($('#bkTz').value || '').trim(),
+    tz,
   });
   bkRec().tg = targetsClean(tg);
   bkRec().set = set;

@@ -327,6 +327,7 @@ button.bk-r:hover {
 }
 .bk-tgr {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
   padding: var(--s3) 0;
@@ -437,4 +438,15 @@ button.bk-r:hover {
 .bk-start li .link {
   min-height: 32px;
   padding: 0;
+}
+
+/* a change of target that waits for the next week or month says so under its row */
+.bk-tgn {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bk-tgw {
+  color: var(--gold-ink);
 }

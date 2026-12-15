@@ -344,7 +344,7 @@ export function seriesRanges(unit, t, n = 12) {
  * @typedef {{ id?: string, kind?: string, created_at: string, feedback?: string, feedback_at?: string | null }} BizCk
  * @typedef {{ links?: BizLink[], former?: BizFormer[], apps?: BizApp[], leads?: BizLead[], hand?: BizHand[],
  *   checkins?: BizCk[], tz?: string }} BizInput
- * @typedef {{ v: number | null, of?: number, n?: number, rows?: { id: string, n: string, d: string, src?: string }[], src?: Record<string, number> }} Val
+ * @typedef {{ v: number | null, of?: number, n?: number, rows?: { id: string, n: string, d: string, src?: string }[], src?: Record<string, number>, sales?: number }} Val
  */
 
 const inR = (/** @type {string} */ d, /** @type {{ from: string, to: string }} */ r) => !!d && d >= r.from && d <= r.to;
@@ -449,6 +449,17 @@ export const BIZ_SET0 = /** @type {BizSet} */ ({
   cur: 'EUR',
 });
 
+/** A time zone the browser itself knows ("Europe/Dublin"), never a made-up one. */
+export function tzOk(/** @type {unknown} */ tz) {
+  if (typeof tz !== 'string' || tz.length > 40 || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Settings as kept, cleaned: thresholds between 1 and 200 with Close under On target, working days 0-6. */
 export function setClean(/** @type {any} */ s) {
   const o = { ...BIZ_SET0 };
@@ -456,12 +467,15 @@ export function setClean(/** @type {any} */ s) {
   const on = Math.round(+s.on),
     cl = Math.round(+s.close);
   if (on >= 1 && on <= 200) o.on = on;
-  if (cl >= 1 && cl < o.on) o.close = cl;
+  // Close always sits under On target: a Close at or above it is held just under, never thrown away
+  if (cl >= 1) o.close = Math.min(cl, o.on - 1);
+  else if (o.close >= o.on) o.close = Math.max(1, o.on - 1);
+  o.close = Math.max(1, o.close);
   if (Array.isArray(s.days)) {
     const d = [...new Set(s.days.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
     if (d.length) o.days = d;
   }
-  if (typeof s.tz === 'string' && /^[A-Za-z_]+(\/[A-Za-z_+-]+){0,2}$/.test(s.tz) && s.tz.length <= 40) o.tz = s.tz;
+  if (tzOk(s.tz)) o.tz = s.tz;
   if (typeof s.cur === 'string' && /^[A-Z]{3}$/.test(s.cur)) o.cur = s.cur;
   return o;
 }
@@ -499,6 +513,33 @@ export function targetAt(tg, k, per, d) {
   let best = /** @type {Target | null} */ (null);
   for (const t of tg) if (t.k === k && t.per === per && t.from <= d && (!best || t.from >= best.from)) best = t;
   return best && best.v > 0 ? best.v : best && best.v === 0 && figOf(k)?.dir === -1 ? 0 : null;
+}
+
+/** The newest target set for a figure and a kind of period, whether it has started or not. */
+export function targetLatest(/** @type {Target[]} */ tg, /** @type {string} */ k, /** @type {'w' | 'm'} */ per) {
+  let best = /** @type {Target | null} */ (null);
+  for (const t of tg) if (t.k === k && t.per === per && (!best || t.from >= best.from)) best = t;
+  return best;
+}
+
+/**
+ * A target typed in. The first counts from this period. A change to one that has already graded a whole period
+ * counts from the next, so that period keeps its grade; a target that has not yet seen a period end (set this
+ * period, or waiting for the next) is simply corrected in place.
+ * @param {Target[]} tg
+ * @param {string} k
+ * @param {'w' | 'm'} per
+ * @param {number} v
+ * @param {string} now the first day of the period running
+ * @param {string} next the first day of the next one
+ * @returns {Target[]}
+ */
+export function targetPut(tg, k, per, v, now, next) {
+  const last = targetLatest(tg, k, per);
+  if (last && last.v === v) return tg;
+  if (!last) return v ? tg.concat([{ k, per, v, from: now }]) : tg;
+  if (last.from >= now) return tg.map(t => (t === last ? { ...t, v } : t));
+  return tg.concat([{ k, per, v, from: next }]);
 }
 
 /** Working days from a to b, both kept, by the business's working days (0 Monday). */
@@ -633,7 +674,45 @@ export function vsText(f, now, was, cur) {
 }
 
 const plural = (/** @type {number} */ n, /** @type {string} */ one, /** @type {string} */ many) =>
-  n + ' ' + (n === 1 ? one : many);
+  n.toLocaleString('en-IE') + ' ' + (n === 1 ? one : many);
+
+/** A target or a pace written as the figure is: "€18,860", "1,159", "40%". */
+export function bzAmount(/** @type {Fig} */ f, /** @type {number} */ v, cur = 'EUR') {
+  if (f.kind === 'rate') return Math.round(v) + '%';
+  if (f.kind === 'money') return bkMoney(v, cur);
+  return v.toLocaleString('en-IE');
+}
+
+/**
+ * The Sales area's figures (one row of sales_figures, and its rows by source) laid over what the device counted.
+ * Leads come from Sales alone once it is in use, since Sales carries the coach's older list in. Show rate counts
+ * only no-shows against it (decision 3); close rate is leads won of leads whose first call showed. Money keys a
+ * setter's seat cannot see are absent, and an absent figure is not drawn. Cash collected is Money's, never Sales'.
+ * @param {Record<string, Val>} v
+ * @param {any} row
+ * @param {any[]} [bySrc]
+ * @returns {Record<string, Val>}
+ */
+export function salesMerge(v, row, bySrc = []) {
+  if (!row || typeof row !== 'object') return v;
+  const out = { ...v };
+  const n = (/** @type {unknown} */ x) =>
+    x == null || !isFinite(+(/** @type {any} */ (x))) ? null : +(/** @type {any} */ (x));
+  /** @type {Record<string, number>} */
+  const src = {};
+  for (const r of bySrc || [])
+    if (r && n(r.leads)) src[r.k || 'unknown'] = (src[r.k || 'unknown'] || 0) + (n(r.leads) || 0);
+  if (n(row.leads) != null) out.leads = { v: n(row.leads), src, sales: 1 };
+  if (n(row.booked) != null) out.calls = { v: n(row.booked) };
+  const sh = n(row.showed),
+    no = n(row.noout);
+  if (sh != null && no != null && sh + no > 0) out.show = { v: sh / (sh + no), n: sh, of: sh + no };
+  const wn = n(row.wonOfShowed),
+    of = n(row.showedLeads);
+  if (wn != null && of) out.close = { v: wn / of, n: wn, of };
+  if (n(row.contracted) != null) out.contracted = { v: n(row.contracted) };
+  return out;
+}
 
 /**
  * The period in one line, made by rules from the counts in a fixed order: enquiries, clients, then what slipped

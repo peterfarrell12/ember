@@ -1215,9 +1215,12 @@ declare global {
   const seriesRanges: typeof m87.seriesRanges;
   const countFigures: typeof m87.countFigures;
   const BIZ_SET0: typeof m87.BIZ_SET0;
+  const tzOk: typeof m87.tzOk;
   const setClean: typeof m87.setClean;
   const targetsClean: typeof m87.targetsClean;
   const targetAt: typeof m87.targetAt;
+  const targetLatest: typeof m87.targetLatest;
+  const targetPut: typeof m87.targetPut;
   const targetFor: typeof m87.targetFor;
   const paceShare: typeof m87.paceShare;
   const GRADE_WORD: typeof m87.GRADE_WORD;
@@ -1227,6 +1230,8 @@ declare global {
   const bkMoney: typeof m87.bkMoney;
   const figSub: typeof m87.figSub;
   const vsText: typeof m87.vsText;
+  const bzAmount: typeof m87.bzAmount;
+  const salesMerge: typeof m87.salesMerge;
   const bizLine: typeof m87.bizLine;
   const figuresCsv: typeof m87.figuresCsv;
   const sourcesCsv: typeof m87.sourcesCsv;
