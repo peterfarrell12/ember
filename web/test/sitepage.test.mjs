@@ -1,0 +1,205 @@
+// A coach's public page on embertrain.com (site/src/page.js) and the site's Worker (site/src/worker.js), with
+// stand-ins for Cloudflare's static files and Ember's database. No network.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  pageHtml,
+  thanksHtml,
+  sendError,
+  sitemapXml,
+  isBot,
+  slugOf,
+  codeOf,
+  seoOf,
+  inkOn,
+} from '../../site/src/page.js';
+import worker from '../../site/src/worker.js';
+
+const PAGE = {
+  slug: 'aoife-fit',
+  name: 'Aoife Brennan',
+  headline: 'Strength coaching for busy parents',
+  sub: 'Online, from Galway.',
+  about: 'I coach <b>real</b> people.',
+  who: 'Parents who want to get strong.',
+  offers: 'Twelve weeks, one call a fortnight.',
+  how: '',
+  ord: ['about', 'who', 'offers', 'how'],
+  open: true,
+  brand: '#1f6f50',
+  listed: true,
+};
+
+test('every word the coach wrote is escaped, and an empty section is not drawn', () => {
+  const h = pageHtml(PAGE, {});
+  assert.ok(h.includes('I coach &lt;b&gt;real&lt;/b&gt; people.'));
+  assert.ok(!h.includes('<b>real</b>'));
+  assert.ok(!/How it works/.test(h));
+  assert.match(h, /<link rel="canonical" href="https:\/\/embertrain.com\/aoife-fit">/);
+  assert.match(h, /index, follow/);
+});
+
+test('the form needs no account, carries the consent line and the tracked link, and nothing is pre-ticked', () => {
+  const h = pageHtml(PAGE, { code: 'bio', by: 'Ciara' });
+  assert.match(h, /action="\/aoife-fit\/enquire"/);
+  assert.match(h, /name="s" value="bio"/);
+  assert.match(h, /name="by" value="Ciara"/);
+  assert.ok(!/checked/.test(h));
+  assert.match(h, /may reply to you about your enquiry/);
+  assert.match(h, /privacy\.html#enquiries/);
+});
+
+test('a page that is not listed asks search engines to leave it, and a preview never sends', () => {
+  assert.match(pageHtml({ ...PAGE, listed: false }, {}), /noindex, nofollow/);
+  const pv = pageHtml(PAGE, { preview: true });
+  assert.match(pv, /noindex/);
+  assert.match(pv, /preview/i);
+});
+
+test('a closed page says so in place of the form', () => {
+  const h = pageHtml({ ...PAGE, open: false }, {});
+  assert.ok(!/action="\/aoife-fit\/enquire"/.test(h));
+  assert.match(h, /not taking on new clients/);
+});
+
+test('addresses, codes, search words, robots and the thank-you', () => {
+  assert.equal(slugOf('Aoife-Fit'), 'aoife-fit');
+  assert.equal(slugOf('a'), '');
+  assert.equal(slugOf('../etc'), '');
+  assert.equal(codeOf('Reel-2'), 'reel-2');
+  assert.equal(codeOf('a b'), '');
+  assert.equal(seoOf(PAGE).title, 'Aoife Brennan · Strength coaching for busy parents');
+  assert.ok(seoOf({ ...PAGE, sub: 'x '.repeat(200) }).desc.length <= 160);
+  assert.ok(isBot('Googlebot/2.1') && isBot('') && !isBot('Mozilla/5.0 (iPhone)'));
+  assert.match(inkOn('#1f6f50'), /^#(fff|111)/);
+  assert.match(thanksHtml(PAGE, '<Niamh>'), /Thank you, &lt;Niamh&gt;\./);
+  assert.match(thanksHtml(PAGE, 'Niamh'), /Aoife has your message/);
+  assert.equal(sendError('too_many').includes('hour'), true);
+  assert.equal(sendError('anything'), 'Your message could not be sent just now. Try again in a minute.');
+  const xml = sitemapXml([{ slug: 'aoife-fit', updated: '2026-12-16T10:00:00Z' }, { slug: '../x' }]);
+  assert.match(xml, /<loc>https:\/\/embertrain.com\/aoife-fit<\/loc><lastmod>2026-12-16<\/lastmod>/);
+  assert.ok(!xml.includes('../x'));
+});
+
+// ---------- the Worker ----------
+function env(rpc = {}) {
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init = {}) => {
+    const url = String(u);
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ url, body, headers: init.headers || {} });
+    const name = url.split('/').pop();
+    const out = rpc[name] ? rpc[name](body, init) : null;
+    return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const e = {
+    SUPABASE_URL: 'https://db.example',
+    SUPABASE_KEY: 'pub',
+    ASSETS: {
+      fetch: async () => new Response('<h1>404</h1>', { status: 200, headers: { 'Content-Type': 'text/html' } }),
+    },
+  };
+  const waits = [];
+  const ctx = { waitUntil: p => waits.push(p) };
+  const go = async (path, init) => {
+    const r = await worker.fetch(new Request('https://embertrain.com' + path, init), e, ctx);
+    await Promise.all(waits);
+    return r;
+  };
+  return { go, calls, done: () => (globalThis.fetch = realFetch) };
+}
+
+test('a published page is drawn and counted once; a robot is not counted', async () => {
+  const w = env({ coach_page_web: () => PAGE, coach_page_count: () => null });
+  try {
+    const r = await w.go('/aoife-fit?s=bio', { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('Content-Security-Policy'), /script-src 'self'/);
+    assert.equal(r.headers.get('Set-Cookie'), null);
+    assert.match(await r.text(), /Aoife Brennan/);
+    const counted = w.calls.filter(c => c.url.endsWith('coach_page_count'));
+    assert.deepEqual(counted[0].body, { p_slug: 'aoife-fit', p_code: 'bio' });
+    await w.go('/aoife-fit', { headers: { 'User-Agent': 'Googlebot' } });
+    assert.equal(w.calls.filter(c => c.url.endsWith('coach_page_count')).length, 1);
+  } finally {
+    w.done();
+  }
+});
+
+test('an unknown address is the 404 page, a capital or a slash is sent to the one address, a move is followed', async () => {
+  const w = env({ coach_page_web: b => (b.p_slug === 'old-name' ? { moved: 'aoife-fit' } : null) });
+  try {
+    assert.equal((await w.go('/nobody-here')).status, 404);
+    const up = await w.go('/Aoife-Fit/');
+    assert.equal(up.status, 301);
+    assert.equal(up.headers.get('Location'), 'https://embertrain.com/aoife-fit');
+    const mv = await w.go('/old-name?s=bio');
+    assert.equal(mv.status, 301);
+    assert.equal(mv.headers.get('Location'), 'https://embertrain.com/aoife-fit?s=bio');
+  } finally {
+    w.done();
+  }
+});
+
+const form = (o = {}) => {
+  const f = new URLSearchParams({ first: 'Niamh', email: 'niamh@example.ie', t0: '1', website: '', ...o });
+  return {
+    method: 'POST',
+    body: f,
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '203.0.113.9' },
+  };
+};
+
+test('an enquiry goes to the server function and ends on the thank-you page', async () => {
+  const w = env({ coach_page_web: () => PAGE, page: () => ({ ok: true, first: 'Niamh' }) });
+  try {
+    const r = await w.go('/aoife-fit/enquire', form({ s: 'bio' }));
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /Thank you, Niamh/);
+    const sent = w.calls.find(c => c.url.endsWith('/functions/v1/page'));
+    assert.equal(sent.body.slug, 'aoife-fit');
+    assert.equal(sent.body.s, 'bio');
+    assert.equal(sent.headers['X-Ember-Net'], '203.0.113.9');
+  } finally {
+    w.done();
+  }
+});
+
+test('a robot filling the hidden field is thanked and nothing is sent; a refusal is said on the form', async () => {
+  const w = env({ coach_page_web: () => PAGE, page: () => ({ error: 'no_email' }) });
+  try {
+    const bot = await w.go('/aoife-fit/enquire', form({ website: 'http://spam' }));
+    assert.equal(bot.status, 200);
+    assert.equal(w.calls.filter(c => c.url.endsWith('/functions/v1/page')).length, 0);
+    const bad = await w.go('/aoife-fit/enquire', form({ email: 'nope' }));
+    assert.equal(bad.status, 422);
+    const h = await bad.text();
+    assert.match(h, /does not look right/);
+    assert.match(h, /value="Niamh"/);
+  } finally {
+    w.done();
+  }
+});
+
+test('a preview is not counted, not indexed, and its form does not send', async () => {
+  const w = env({ coach_page_web: b => (b.p_key ? { ...PAGE, preview: true } : null) });
+  try {
+    const r = await w.go('/aoife-fit?preview=abcdefghijkl', { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('X-Robots-Tag'), 'noindex');
+    assert.equal(w.calls.filter(c => c.url.endsWith('coach_page_count')).length, 0);
+  } finally {
+    w.done();
+  }
+});
+
+test('robots.txt and the sitemap', async () => {
+  const w = env({ coach_page_sitemap: () => [{ slug: 'aoife-fit', updated: '2026-12-16' }] });
+  try {
+    assert.match(await (await w.go('/robots.txt')).text(), /Sitemap: https:\/\/embertrain.com\/sitemap.xml/);
+    assert.match(await (await w.go('/sitemap.xml')).text(), /embertrain.com\/aoife-fit/);
+  } finally {
+    w.done();
+  }
+});

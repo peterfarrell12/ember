@@ -1,0 +1,314 @@
+/* A coach's page on embertrain.com (site/src/page.js). Ember's own typefaces and colours; the coach's colour is
+   --brand, with --on-brand for the words on it. Spacing follows the app's steps (--s1 to --s7). */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 800;
+  src: url(/fonts/bricolage-grotesque-latin-opsz-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Figtree';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 800;
+  src: url(/fonts/figtree-latin-wght-normal.woff2) format('woff2');
+}
+:root {
+  color-scheme: light dark;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --bg: #ecefea;
+  --surface: #ffffff;
+  --surface-2: #f4f6f2;
+  --ink: #0f1f1a;
+  --muted: #5e6d66;
+  --line: #dce2db;
+  --bad: #b3261e;
+  --display: 'Bricolage Grotesque', 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'Figtree', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --r: 18px;
+  --r-sm: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a1310;
+    --surface: #121d19;
+    --surface-2: #182621;
+    --ink: #eaf0ec;
+    --muted: #93a39b;
+    --line: #25352f;
+    --bad: #ff8a80;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+a {
+  color: inherit;
+}
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(30px, 7vw, 44px);
+}
+h2 {
+  font-size: 22px;
+  margin-bottom: var(--s3);
+}
+p {
+  margin: 0 0 var(--s3);
+}
+p:last-child {
+  margin-bottom: 0;
+}
+.muted {
+  color: var(--muted);
+}
+
+.pv {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ink);
+  color: var(--bg);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  padding: var(--s2) var(--s4);
+}
+
+.top {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--s7) var(--s4) var(--s5);
+  border-top: 6px solid var(--brand);
+}
+.top.has-cover {
+  padding-top: 0;
+  border-top: 0;
+}
+.cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  border-radius: 0 0 var(--r) var(--r);
+  margin-bottom: var(--s5);
+  background: var(--surface-2);
+}
+.who {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+}
+.av {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: var(--brand);
+  color: var(--on-brand);
+  font: 700 30px var(--display);
+  border: 3px solid var(--surface);
+}
+.hl {
+  margin: var(--s1) 0 0;
+  color: var(--muted);
+  font-size: 19px;
+  font-weight: 500;
+}
+.sub {
+  margin: var(--s5) 0 0;
+  font-size: 19px;
+  max-width: 60ch;
+}
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin-top: var(--s5);
+}
+.go,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 var(--s5);
+  border-radius: 999px;
+  font: 700 16px var(--body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.go {
+  background: var(--brand);
+  color: var(--on-brand);
+  border: 0;
+}
+.go:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ghost {
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+  background: var(--surface);
+}
+.go:focus-visible,
+.ghost:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 var(--s4) var(--s6);
+  display: grid;
+  gap: var(--s4);
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: var(--s5);
+}
+.shut {
+  text-align: center;
+  color: var(--muted);
+}
+
+form {
+  display: grid;
+  gap: var(--s4);
+  margin-top: var(--s4);
+}
+label {
+  display: grid;
+  gap: var(--s1);
+  font-weight: 600;
+  font-size: 15px;
+}
+.opt {
+  font-weight: 400;
+  color: var(--muted);
+}
+input,
+textarea,
+select {
+  width: 100%;
+  font: 400 17px var(--body);
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: var(--s3);
+  min-height: 48px;
+}
+textarea {
+  resize: vertical;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+@media (max-width: 420px) {
+  .two {
+    grid-template-columns: 1fr;
+  }
+  .card {
+    padding: var(--s4);
+  }
+  .av {
+    width: 68px;
+    height: 68px;
+    font-size: 24px;
+  }
+}
+.tick {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  font-weight: 400;
+}
+.tick input {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--brand);
+}
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.fine {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+.err {
+  color: var(--bad);
+  font-weight: 600;
+}
+.form .go {
+  justify-self: start;
+  min-width: 160px;
+}
+
+footer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--s5) var(--s4) var(--s7);
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+footer p {
+  margin: 0 0 var(--s1);
+}
+
+body.done main {
+  padding-top: var(--s7);
+}
+.thanks {
+  text-align: center;
+  display: grid;
+  gap: var(--s3);
+  justify-items: center;
+}

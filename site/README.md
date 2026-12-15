@@ -22,4 +22,14 @@ no framework, no third-party scripts, fonts or trackers. It is served by its own
    `embertrain.ie` and `www.embertrain.ie` as custom domains (the zones must be on Cloudflare first).
 3. On the existing `ember` Worker: add `app.embertrain.com` as a custom domain. The workers.dev address keeps working.
 
+## Coaches' pages
+
+Since 15 December 2026 the site also has a Worker script (`src/worker.js`, `main` in `wrangler.jsonc`). Every file
+in `public/` is still served as before without it running; any other path comes to it: `/<address>` is a coach's
+page (drawn by `src/page.js` from `coach_page_web`), `/<address>/enquire` its form (sent on to the `page` server
+function), `/_c/...` a cover picture, `/sitemap.xml` and `/robots.txt`, and anything else is `404.html` with a 404.
+The publishable key in `wrangler.jsonc` is public by design, as in `index.html`. Pages show only once the owner turns
+on public pages (see `CLAUDE.md`). Any new top-level path on the site must be added to `coach_page_reserved` in a
+migration, so no coach can take it. Tests: `web/test/sitepage.test.mjs`.
+
 To look at it locally: `cd site/public && python3 -m http.server 8790`.

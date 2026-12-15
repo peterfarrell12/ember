@@ -95,6 +95,7 @@ export const MODULES = [
   'team.js',
   'calfeed.js',
   'myprogress.js',
+  'webpage.js',
 ];
 
 export const numbered = dir =>

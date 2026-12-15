@@ -11,3 +11,6 @@
 
 /sw.js
   Cache-Control: no-store
+
+/_p/*
+  Cache-Control: public, max-age=3600

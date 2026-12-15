@@ -128,6 +128,9 @@ jobs:
       - name: A coach's calendar link (what the key opens, replaced, turned off)
         working-directory: supabase
         run: npm run test:calfeed
+      - name: A coach's public page (draft, preview, published, moved addresses, links, counts, the enquiry and its limits)
+        working-directory: supabase
+        run: npm run test:page
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

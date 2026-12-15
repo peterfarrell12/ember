@@ -83,6 +83,7 @@ import * as m80 from './workout.js';
 import * as m81 from './team.js';
 import * as m82 from './calfeed.js';
 import * as m83 from './myprogress.js';
+import * as m84 from './webpage.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1112,4 +1113,18 @@ declare global {
   const prDayWord: typeof m83.prDayWord;
   const prDate: typeof m83.prDate;
   const prByWeek: typeof m83.prByWeek;
+  const WEB_SITE: typeof m84.WEB_SITE;
+  const WP_SECS: typeof m84.WP_SECS;
+  const wpOrder: typeof m84.wpOrder;
+  const wpMove: typeof m84.wpMove;
+  const WP_CH: typeof m84.WP_CH;
+  const chWords: typeof m84.chWords;
+  const WP_STARTERS: typeof m84.WP_STARTERS;
+  const linkCode: typeof m84.linkCode;
+  const codeOk: typeof m84.codeOk;
+  const webLink: typeof m84.webLink;
+  const wpState: typeof m84.wpState;
+  const wpMissing: typeof m84.wpMissing;
+  const wpSeo: typeof m84.wpSeo;
+  const figsByLink: typeof m84.figsByLink;
 }
