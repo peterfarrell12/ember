@@ -83,6 +83,7 @@ export const MODULES = [
   'business.js',
   'push.js',
   'mailsender.js',
+  'casts.js',
   'campaigns.js',
   'brief.js',
   'formlink.js',
