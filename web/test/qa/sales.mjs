@@ -107,7 +107,11 @@ try {
     await sales('board');
     await pg.waitForSelector('#slBoard .sl-c', { timeout: 20000 });
     assert.equal((await leads()).length, 3, 'opening it again adds nobody twice');
+    // Lost is folded to a strip on a computer: two cards are in view, and Emma is there once it is opened
+    assert.equal(await pg.locator('#slBoard .sl-c').count(), 2);
+    await pg.click('#slBoard .sl-fold[data-k="lost"]');
     assert.equal(await pg.locator('#slBoard .sl-c').count(), 3);
+    await pg.click('#slBoard .sl-col-f[data-k="lost"]');
     assert.match(await text(pg, '#slBoard'), /Aoife Brennan/);
     await shot('board-1280');
   });
