@@ -94,6 +94,7 @@ import * as m91 from './calfeed.js';
 import * as m92 from './myprogress.js';
 import * as m93 from './bizkpi.js';
 import * as m94 from './webpage.js';
+import * as m95 from './sitepreview.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1363,6 +1364,7 @@ declare global {
   const sampleFigures: typeof m93.sampleFigures;
   const WEB_SITE: typeof m94.WEB_SITE;
   const WP_SECS: typeof m94.WP_SECS;
+  const WP_LISTS: typeof m94.WP_LISTS;
   const wpOrder: typeof m94.wpOrder;
   const wpMove: typeof m94.wpMove;
   const WP_CH: typeof m94.WP_CH;
@@ -1375,4 +1377,24 @@ declare global {
   const wpMissing: typeof m94.wpMissing;
   const wpSeo: typeof m94.wpSeo;
   const figsByLink: typeof m94.figsByLink;
+  const cleanPlan: typeof m94.cleanPlan;
+  const cleanPlans: typeof m94.cleanPlans;
+  const cleanFaqs: typeof m94.cleanFaqs;
+  const FAQ_STARTERS: typeof m94.FAQ_STARTERS;
+  const PRICE_RE: typeof m94.PRICE_RE;
+  const planInApp: typeof m94.planInApp;
+  const faqInApp: typeof m94.faqInApp;
+  const resultWhy: typeof m94.resultWhy;
+  const resultState: typeof m94.resultState;
+  const itemCode: typeof m94.itemCode;
+  const itemCodeOk: typeof m94.itemCodeOk;
+  const ITEM_Q_KINDS: typeof m94.ITEM_Q_KINDS;
+  const cleanQs: typeof m94.cleanQs;
+  const HEALTH_RE: typeof m94.HEALTH_RE;
+  const itemState: typeof m94.itemState;
+  const SHARE_SIZES: typeof m94.SHARE_SIZES;
+  const wrapWords: typeof m94.wrapWords;
+  const previewDoc: typeof m94.previewDoc;
+  const coverSrc: typeof m95.coverSrc;
+  const pagePreview: typeof m95.pagePreview;
 }

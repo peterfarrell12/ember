@@ -106,6 +106,7 @@ export const MODULES = [
   'myprogress.js',
   'bizkpi.js',
   'webpage.js',
+  'sitepreview.js',
 ];
 
 export const numbered = dir =>
