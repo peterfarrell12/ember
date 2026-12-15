@@ -17,7 +17,7 @@ A.reLink = () => {
   if (!recipeLinkOn()) return toast('Sign in to bring a recipe in from a link.');
   openSheet(
     `${sh('Recipe from a link')}<div class="sheet-b"><label class="f">Link to the recipe<input class="inp" id="rlUrl" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste the web address"></label>
-    <p class="small muted">Ember reads the ingredients from the page and matches each one to its food data for you to check. The method stays on the site, with a link back to it.</p><p class="tiny muted">Counts as two of today's ${AI_DAILY} AI requests: one for reading the page, one for matching the foods.</p><div id="rlOut"></div></div>
+    <p class="small muted">Ember reads the ingredients from the page and matches each one to its food data for you to check. The method stays on the site, with a link back to it.</p><p class="tiny muted">Counts as two of today's ${aiDaily()} AI requests: one for reading the page, one for matching the foods.</p><div id="rlOut"></div></div>
     <div class="sheet-f"><button class="btn ember" data-act="reLinkGo" id="rlGo">${ic('link')} Read the recipe</button></div>`,
     true,
   );

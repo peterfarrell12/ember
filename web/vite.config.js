@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import singleScope from './build/single-scope.js';
 import foodData from './build/food-data.js';
 import serviceWorker from './build/service-worker.js';
@@ -18,8 +19,11 @@ try {
   // not a git checkout: leave it as 'dev'
 }
 
+// whether the Android app has Firebase's file: only then may it ask the phone for a push token (push.js)
+const fcm = existsSync(here('./android/app/google-services.json'));
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __EMBER_FCM__: JSON.stringify(fcm) },
   base: './', // relative paths, so the build works from any folder and later inside the phone shell
   plugins: [
     singleScope({ dir: here('./src/app') }),

@@ -6,6 +6,8 @@ import {
   newsWords,
   senderMissing,
   senderState,
+  senderWarn,
+  senderBell,
   ownInUse,
   fromLine,
   limitWords,
@@ -69,6 +71,31 @@ test('where a sender stands: what is missing first, then Ember’s two switches,
     assert.equal(p.k, 'paused');
     assert.match(p.say, /^Paused/);
   }
+});
+
+test('complaints at the warning line change what the page opens with, and the bell says so', () => {
+  const warm = { ...READY, limits: LIMITS, delivered: 1000, complaints: 2 };
+  assert.equal(senderWarn({ ...warm, complaints: 0 }), false);
+  assert.equal(senderWarn({ ...READY, limits: LIMITS, delivered: 0, complaints: 0 }), false);
+  assert.equal(senderWarn(warm), true);
+  const st = senderState(warm);
+  assert.equal(st.k, 'warn');
+  assert.equal(st.line, 'Ready, with a warning');
+  assert.match(st.say, /0\.2% of your last 1,000 emails were marked as spam\. Ember pauses a sender at 0\.3%/);
+  assert.deepEqual(senderBell(READY), []);
+  assert.deepEqual(senderBell({ err: 1 }), []);
+  const w = senderBell(warm);
+  assert.equal(w.length, 1);
+  assert.equal(w[0].key, 'mlw:2');
+  // a sender not switched on has nothing to warn about yet
+  assert.deepEqual(senderBell({ ...warm, on: false }), []);
+  const p = senderBell({ ...warm, paused_at: '2026-12-14T10:00:00Z', paused_why: 'complaints' });
+  assert.deepEqual(
+    p.map(r => [r.key, r.s]),
+    [['mlp:2026-12-14', 'Paused: too many spam complaints']],
+  );
+  assert.equal(senderBell({ ...READY, paused_at: '2026-12-14T10:00:00Z', paused_why: 'new' })[0].s, 'Paused by Ember');
+  for (const r of [...w, ...p]) assert.ok(!/@/.test(r.s), 'never an address');
 });
 
 test('the address email comes from: the coach’s own domain only once it is checked', () => {

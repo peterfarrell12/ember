@@ -9073,6 +9073,60 @@ table.ctab.kt-tab td:first-child {
 .st-tm {
   width: 132px;
 }
+/* Ember AI's allowance and an admin's limits (08vm-ailimits.js) */
+.ail-mr {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s3);
+}
+.ail-m {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+}
+.ail-m span,
+.ail-s {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ail-m span {
+  min-width: 88px;
+}
+.ail-m b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.ail-m small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ail-s + .ail-s {
+  margin-top: var(--s3);
+}
+.ail-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ail-bar i {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+.ail-bar i.hot {
+  background: var(--ember);
+}
+.ail-n {
+  width: 96px;
+  text-align: right;
+}
+.ail-t {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
 /* quiet hours: two hours side by side, "22:00 to 07:00", at every width */
 .st-c .st-hr {
   width: 96px;
@@ -17065,4 +17119,39 @@ table.ctab.heat td.tn {
 }
 .mt-adm .st-l {
   margin: 0;
+}
+/* a coach's own plan needs a look: one line at the top of Coach Command (planNoteHtml in 08o-pay.js) */
+.plan-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  background: var(--gold-soft);
+  border-color: transparent;
+}
+.plan-note.bad {
+  background: transparent;
+  border-color: var(--bad);
+}
+.plan-note p {
+  margin: 0;
+  min-width: 0;
+}
+.plan-note-i {
+  display: flex;
+  color: var(--gold);
+  flex: none;
+}
+.plan-note.bad .plan-note-i {
+  color: var(--bad);
+}
+.plan-note .btn {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .plan-note {
+    flex-wrap: wrap;
+  }
+  .plan-note p {
+    flex: 1 1 70%;
+  }
 }

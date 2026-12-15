@@ -56,7 +56,7 @@ function dhHead(rows, phone) {
     }),
     name = String(P.coachName || '').split(' ')[0];
   // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
-  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p></div><div class="dh-ha">${phone ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>`;
+  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p>${phone ? '' : cmSwitchHtml()}</div><div class="dh-ha">${phone || (bkOn() && cmHalf() === 'b') ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>${phone ? cmSwitchHtml(true) : ''}`;
 }
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
@@ -444,7 +444,7 @@ function dhTodayCard() {
     now = items.filter(x => x.d === tk),
     later = items.filter(x => x.d > tk),
     row = x =>
-      `<button class="crow dh-ag" ${x.lead ? `data-act="leadEdit" data-id="${x.lead}"` : `data-act="coClientAt" data-id="${x.id}" data-t="${x.tab}"`}><span class="dh-tm tn">${x.tm ? esc(x.tm) : ic(x.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.t)}</b><span class="small muted ell" style="display:block">${esc(x.s)}</span></span></button>`;
+      `<button class="crow dh-ag" ${x.lead ? (x.sl ? `data-act="slOpen" data-lead="${x.lead}"` : `data-act="leadEdit" data-id="${x.lead}"`) : `data-act="coClientAt" data-id="${x.id}" data-t="${x.tab}"`}><span class="dh-tm tn">${x.tm ? esc(x.tm) : ic(x.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.t)}</b><span class="small muted ell" style="display:block">${esc(x.s)}</span></span></button>`;
   let last = '';
   return `<section class="card" id="coAgenda"><div class="between"><h2>Today</h2><span class="row" style="gap:10px"><span class="muted small">${now.length ? now.length + ' in the diary' : ''}</span>${Store.durable && !CO.feed ? `<button class="link small" data-act="calFeed" id="dhCalFeed">Add to Google Calendar</button>` : ''}</span></div>${
     now.length
@@ -517,14 +517,20 @@ function dhBizCard() {
     plan = PAY.plan && PAY.plan.limits && PAY.plan.coach ? PAY.plan.coach : null,
     inv = coachingOn() ? (CG.clients || []).filter(l => l.status === 'invited').length : 0,
     leads = (CO.leads || []).filter(leadOpen),
-    due = leadsDue().length,
+    due = slOn() ? slWaiting() : leadsDue().length,
     sv = coachingOn() ? coService() : null,
     paying =
       PAY.srv && PAY.srv.set_up && !isNative()
         ? PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length
         : null,
-    board = typeof bzBoard === 'function' ? bzBoard() : null,
-    enq = board ? board.applied.length + board.talk.length + board.invited.length : leads.length,
+    /* with Sales on, the pipeline is the one count of who is still to become a client */
+    sales = slOn() && !SLS.sample,
+    board = sales ? null : typeof bzBoard === 'function' ? bzBoard() : null,
+    enq = sales
+      ? SLS.leads.filter(l => SL_OPEN.includes(l.kind)).length
+      : board
+        ? board.applied.length + board.talk.length + board.invited.length
+        : leads.length,
     bar = (pct, cls = '') =>
       `<span class="bar dh-bzbar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`,
     fig = (act, label, val, sub, extra = '') =>
@@ -541,10 +547,14 @@ function dhBizCard() {
     ),
     enqFig = fig(
       'data-act="tab" data-tab="biz"',
-      'Enquiries',
+      slOn() ? 'Pipeline' : 'Enquiries',
       enq,
-      due ? due + ' to get back to today' : enq ? 'Still to become clients' : 'People asking about coaching',
-      due ? `<span class="pill gold dh-bzdue">${due} today</span>` : '',
+      due
+        ? due + (slOn() ? ' waiting on you' : ' to get back to today')
+        : enq
+          ? 'Still to become clients'
+          : 'People asking about coaching',
+      due ? `<span class="pill gold dh-bzdue">${due} ${slOn() ? 'waiting' : 'today'}</span>` : '',
     ),
     pipe = board
       ? `<button class="dh-bzp" data-act="tab" data-tab="biz" aria-label="Enquiries, stage by stage">${ENQ_STAGES.map(
@@ -552,7 +562,7 @@ function dhBizCard() {
             `${i ? `<span class="dh-bzar" aria-hidden="true">${ic('chev-r')}</span>` : ''}<span class="dh-bzst ${board[k].length ? '' : 'nil'}"><b class="tn">${board[k].length}</b><span>${k === 'won' ? 'Clients' : l}</span></span>`,
         ).join('')}</button>`
       : '';
-  return `<section class="card dh-bz" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="tab" data-tab="biz">Open</button></div><div class="dh-bzg">${clientsFig}${enqFig}</div>${pipe}${
+  return `<section class="card dh-bz" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="${bkOn() ? 'cmHalf" data-h="b' : 'tab" data-tab="biz'}">Open</button></div>${bkStrip()}<div class="dh-bzg">${clientsFig}${enqFig}</div>${pipe}${
     inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''
   }${
     sv
@@ -655,7 +665,8 @@ function dhDesk() {
         .filter(k => k !== 'act' && !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
         .map(k => card[k]())
         .join('');
-  return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
+  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, false)}${planNoteHtml()}${bkHalf(false)}`;
+  return `${dhHead(rows, false)}${planNoteHtml()}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
     cs.length
       ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
@@ -677,7 +688,8 @@ function dhPhone() {
         .filter(k => ks.includes(k) && !lay.off.includes(k))
         .map(k => card[k]())
         .join('');
-  return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${
+  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, true)}${planNoteHtml()}${bkHalf(true)}`;
+  return `${dhHead(rows, true)}${planNoteHtml()}${tuOfferCard()}${csSetupCard()}${dhWork()}${
     mine.length
       ? cmNumsPhone(infos, day)
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`

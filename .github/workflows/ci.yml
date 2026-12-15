@@ -28,6 +28,7 @@ jobs:
           npm test -- --jobs 2
           npm install --no-save playwright
           npm run test:scanner
+          npm run test:site
           npm run test:voice
           npm run test:onboarding
           npm run test:coachstart
@@ -113,24 +114,42 @@ jobs:
       - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
         working-directory: supabase
         run: npm run test:ends
+      - name: Ember's plans from one place (the tiers' rows, the grace, who is offered a plan, the failed-payment push)
+        working-directory: supabase
+        run: npm run test:plans
       - name: Adding a client in one screen (what one invitation brings, handed over on accepting) and Remind me rules
         working-directory: supabase
         run: npm run test:addclient
       - name: Coaching teams (the owner sees a client only once they agree, never their cycle, and sets nothing)
         working-directory: supabase
         run: npm run test:teams
+      - name: Sales (the wall round a workspace's leads, moves that record their facts, one lead a person, figures)
+        working-directory: supabase
+        run: npm run test:sales
+      - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
+        working-directory: supabase
+        run: npm run test:terms
       - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
         working-directory: supabase
         run: npm run test:own
       - name: Moving to Ember, the tracker (a coach's own row, an admin's list, counts only, nobody reads the table)
         working-directory: supabase
         run: npm run test:moves
+      - name: Ember AI limits (use by task and side, the desk apart from the diary, an admin's figures and warning)
+        working-directory: supabase
+        run: npm run test:ailimits
       - name: Ember challenges (joining, what is seen, the finishers wall, notifications only when asked for)
         working-directory: supabase
         run: npm run test:challenges
       - name: A coach's calendar link (what the key opens, replaced, turned off)
         working-directory: supabase
         run: npm run test:calfeed
+      - name: The website's waitlist by source, the Playbook, and the site's own counts
+        working-directory: supabase
+        run: npm run test:site
+      - name: A coach's public page (draft, preview, published, moved addresses, links, counts, the enquiry and its limits)
+        working-directory: supabase
+        run: npm run test:page
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs

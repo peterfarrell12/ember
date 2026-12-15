@@ -100,7 +100,7 @@ function cvTabs(c) {
     ([k]) =>
       ((k !== 'road' && k !== 'sum') || cvSeven(c)) &&
       (k !== 'files' || live) &&
-      (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
+      (k !== 'bill' || trmCan(c) || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
       (k !== 'habits' || c.kind !== 'sample' || guided()) && // sample habits show with an account
       (k !== 'well' || c.kind !== 'me') &&
@@ -824,7 +824,7 @@ function cvBody(c, t) {
                   : t === 'notes'
                     ? cvNotes(c, D)
                     : t === 'bill'
-                      ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
+                      ? termCard(c) + (payClientCard(c) || '') || `<p class="empty">Nothing to show.</p>`
                       : t === 'road'
                         ? cvRoad(c, D)
                         : t === 'sum'

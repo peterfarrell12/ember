@@ -651,7 +651,7 @@ function renderMealPlan() {
         '4',
       )}</div>
       <button class="btn ember" data-act="mealPlanGo" data-n="4" id="mpGo">${ic('spark')} Plan my week</button>
-      <p class="tiny muted">Uses one of today's ${AI_DAILY} AI requests. Every figure in a plan is Ember AI's estimate; when you log a meal from it, the foods are matched to the database as usual.</p>`;
+      <p class="tiny muted">Uses one of today's ${aiDaily()} AI requests. Every figure in a plan is Ember AI's estimate; when you log a meal from it, the foods are matched to the database as usual.</p>`;
     SEG.mpMeals = v => ($('#mpGo').dataset.n = v);
     return;
   }
@@ -818,7 +818,7 @@ function renderNote() {
       ],
       n.tone,
     )}</div>
-    <div class="between"><span class="grow"><b>Write one each morning</b><p class="tiny muted">When you open Ember. Uses one of your ${AI_DAILY} daily AI requests.</p></span><button class="btn sm ${n.auto ? '' : 'ghost'}" data-act="noteAuto" aria-pressed="${n.auto}">${n.auto ? 'On' : 'Off'}</button></div>
+    <div class="between"><span class="grow"><b>Write one each morning</b><p class="tiny muted">When you open Ember. Uses one of your ${aiDaily()} daily AI requests.</p></span><button class="btn sm ${n.auto ? '' : 'ghost'}" data-act="noteAuto" aria-pressed="${n.auto}">${n.auto ? 'On' : 'Off'}</button></div>
     <p class="tiny muted">General guidance from your own numbers, not medical advice.</p>`;
   SEG.noteTone = v => {
     n.tone = v;
