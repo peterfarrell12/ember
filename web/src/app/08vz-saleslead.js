@@ -55,7 +55,7 @@ function slOnePage() {
   const head = `<div class="sl-one-h" id="slOneHead">
       <button class="icon-btn" data-act="slHome" aria-label="Back to Sales">${ic('chev-l')}</button>
       <span class="av lg">${esc(initials(leadName(l)))}</span>
-      <div class="sl-one-n"><h1 id="slOneName">${esc(leadName(l))}</h1><p class="small muted">${[l.src ? 'From ' + esc((srcWords(l.src) || l.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())) : '', 'came in ' + esc(inDate(leadDay(l.at))), l.link ? 'a client now' : ''].filter(Boolean).join(' · ')}</p></div>
+      <div class="sl-one-n"><h1 id="slOneName">${esc(leadName(l))}</h1><p class="small muted">${[l.src ? 'From ' + esc((srcWords(l.src) || l.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())) + (l.tag ? ' (' + esc(l.tag) + ')' : '') : '', 'came in ' + esc(inDate(leadDay(l.at))), l.link ? 'a client now' : ''].filter(Boolean).join(' · ')}</p></div>
       ${slPill(l)}
       <button class="sl-stbtn k-${esc(l.kind)}" data-act="slMoveMenu" data-id="${esc(l.id)}" id="slOneStage" aria-label="Stage: ${esc(st.n)}. Change it"><i></i>${esc(st.n)}${ic('chev-d')}</button>
     </div>${slSampleNote()}`;

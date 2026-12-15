@@ -542,7 +542,7 @@ export const LEAD_WHY = {
   no_name: 'Add your first name.',
   no_email: 'Add an email address that works.',
   details: 'Check your details and try again.',
-  answers: 'One of the questions marked needed has no answer yet.',
+  answers: 'One of the questions that needs an answer has none yet.',
   taken: 'That time has just gone. Choose another.',
   no_time: 'Choose a time.',
   no_type: 'That kind of call is no longer offered.',

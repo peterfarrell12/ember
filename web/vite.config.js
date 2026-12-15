@@ -26,7 +26,7 @@ export default defineConfig({
     foodData({ dir: here('../prototype/app'), own: here('./data') }),
     serviceWorker(),
   ],
-  // the app, the two plain reading pages beside it, and the page a payment link opens
+  // the app, the two plain reading pages beside it, the page a payment link opens, and the page a lead opens
   build: {
     rollupOptions: {
       input: {
@@ -34,6 +34,7 @@ export default defineConfig({
         privacy: here('./privacy.html'),
         terms: here('./terms.html'),
         pay: here('./pay.html'),
+        lead: here('./lead.html'),
       },
     },
   },

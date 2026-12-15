@@ -141,11 +141,13 @@ export const SL_SRC = [
   ['story', 'A story'],
   ['post', 'A post'],
   ['bio', 'The link in your bio'],
+  ['book', 'Your booking page'],
+  ['form', 'Your enquiry form'],
   ['other', 'Somewhere else'],
 ];
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
-export const SL_SRC_PICK = SL_SRC.filter(x => !['qr', 'story', 'post', 'bio', 'social'].includes(x[0]));
+export const SL_SRC_PICK = SL_SRC.filter(x => !['qr', 'story', 'post', 'bio', 'social', 'book', 'form'].includes(x[0]));
 
 /** How a conversation was had. */
 export const SL_CH = [

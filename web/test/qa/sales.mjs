@@ -1,7 +1,9 @@
 // The Sales area on one throwaway coach account on a LOCAL Supabase only (never the live app): the enquiries a
 // coach kept in their own record are carried into the database once, an application to their page arrives as a
 // lead, someone is added by hand, moved through the pipeline with a reason, written about, given a follow-up and
-// ticked, and all of it is still there after a reload. The accounts are deleted.
+// ticked, and all of it is still there after a reload; then calls: a call type and hours, a call booked for a
+// lead, the lead's own pages (shut until both switches are on, a booking with no account, moved and cancelled from
+// their own link, an enquiry) and a form sent to a lead and answered. The accounts are deleted.
 //   cd supabase && npm ci && npm run start && cd ../web && node test/qa/sales.mjs [--no-build] [--port 8796] [--out qa-out]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -214,6 +216,204 @@ try {
     },
   );
 
+  /* ----- round 2: calls, the lead's own pages, a form for a lead ----- */
+  const slug = 'qa-sales-' + String(stamp).slice(-8);
+  const calls = () => rows('coach_calls');
+  const settings = async () => ((await rows('coach_sales_settings'))[0] || {}).body || {};
+  const publicSwitch = on => admin.from('ember_settings').upsert({ key: 'sales_public', value: on });
+  const SITE = L.APP.replace(/index\.html$/, '');
+  const visitor = async (url, width = 390) => {
+    const ctx = await L.br.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
+    const v = await ctx.newPage();
+    v.outside = [];
+    v.on('request', r => {
+      const u = r.url();
+      if (!u.startsWith(SITE) && !u.startsWith(L.env.API_URL) && !u.startsWith('data:')) v.outside.push(u);
+    });
+    await v.goto(SITE + url);
+    await v.waitForSelector('#lead .ld-card', { timeout: 20000 });
+    return v;
+  };
+
+  await step('call types and hours are set in one tap, and a call is booked for a lead from their page', async () => {
+    await act(pg, 'slHome');
+    await sales('calls');
+    await pg.click('#slcStart');
+    await until(
+      'the call type on the server',
+      async () => ((await settings()).calls || { types: [] }).types.length === 1,
+    );
+    const t = await lead('Tom');
+    await act(pg, 'slLeadOpen', { id: t.id });
+    await pg.click('#slcBookBtn');
+    await pg.waitForSelector('#slcBkTimes .slc-time', { timeout: 20000 });
+    await pg.click('#slcBkDays .slc-day:nth-child(2)');
+    await pg.click('#slcBkTimes .slc-time:nth-child(2)');
+    await pg.click('#slcBkGo');
+    await until('the call on the server', async () => (await calls()).some(c => c.lead_id === t.id));
+    assert.equal((await lead('Tom')).kind, 'booked', 'booking a call moves them to Call booked');
+    await pg.waitForSelector('#slcWdT', { timeout: 20000 });
+    assert.match(await pg.inputValue('#slcWdT'), /Tom/);
+    await closeSheets(pg);
+    await pg.waitForSelector('#slcLead .slc-r');
+    await shot('lead-call-1280');
+    await act(pg, 'slHome');
+    await sales('calls');
+    assert.match(await text(pg, '#slCalls'), /Tom Gallagher/);
+    await shot('calls-1280');
+  });
+
+  await step('the lead’s pages stay shut until Ember opens them and the coach opens theirs', async () => {
+    const r = await admin.from('coach_pages').upsert({ coach_id: me.id, slug, name: 'Cillian McCahey' });
+    if (r.error) throw r.error;
+    let v = await visitor(`lead.html?b=${slug}`);
+    assert.match(await text(v, '#lead'), /not taking bookings here just now/);
+    await v.context().close();
+    const sw = await publicSwitch(true);
+    if (sw.error) throw sw.error;
+    v = await visitor(`lead.html?b=${slug}`);
+    assert.match(await text(v, '#lead'), /not taking bookings here just now/, 'the coach’s own switch is still off');
+    await v.context().close();
+    await act(pg, 'slCallsEd', { tab: 'pages' });
+    await pg.waitForSelector('#slcEd');
+    assert.equal(await pg.locator('#slcNotLive').count(), 0, 'the coach is no longer told the pages are shut');
+    await pg.click('#slcEd [data-p="pub.on"]');
+    await pg.click('#slcEd [data-p="pub.form"]');
+    await pg.click('#slcEdSave');
+    await until('the coach’s switch on the server', async () => ((await settings()).pub || {}).on === true);
+  });
+
+  let callUrl = '';
+  await step('a lead books a call with no account: details first, then a time, then the box they tick', async () => {
+    const v = await visitor(`lead.html?b=${slug}&from=instagram`);
+    assert.match(await text(v, '#lead'), /Cillian McCahey/);
+    await v.click('#ldNext');
+    assert.match(await text(v, '#ldErr'), /first name/);
+    await v.fill('#ldFirst', 'Saoirse');
+    await v.fill('#ldLast', 'Nolan');
+    await v.fill('#ldEmail', 'saoirse.qa@example.test');
+    await v.click('#ldNext');
+    await v.waitForSelector('#ldTimes .ld-time', { timeout: 20000 });
+    assert.equal(await v.isChecked('#ldAgree'), false, 'nothing is ticked for them');
+    await v.click('#ldTimes .ld-time:nth-child(1)');
+    await v.click('#ldBook');
+    assert.match(await text(v, '#ldErr'), /Tick the box/);
+    assert.equal((await leads()).filter(l => l.first === 'Saoirse').length, 0, 'nothing is kept before they agree');
+    await v.check('#ldAgree');
+    await v.click('#ldBook');
+    await v.waitForSelector('#ldBooked', { timeout: 20000 });
+    await v.screenshot({ path: path.join(out, 'shots/sales.lead-booked-390.png') });
+    callUrl = (await text(v, '#ldKeep')).trim();
+    assert.match(callUrl, /lead\.html\?c=[0-9a-f]{36}$/);
+    const s = await lead('Saoirse');
+    assert.equal(s.kind, 'booked');
+    assert.equal(s.src, 'book');
+    assert.equal(s.src_tag, 'instagram', 'the word on the link says where they came from');
+    assert.ok(s.consent && Object.keys(s.consent).length, 'what they agreed to is written down, with when');
+    const c = (await calls()).find(x => x.lead_id === s.id);
+    assert.ok(c && c.key_hash && !callUrl.includes(c.key_hash), 'only a hash of their link is kept');
+    assert.deepEqual(v.outside, [], 'the page loads nothing from any other site');
+    await v.context().close();
+  });
+
+  await step('from their own link the lead moves the call, then cancels it, and the coach sees both', async () => {
+    const s = await lead('Saoirse'),
+      was = (await calls()).find(x => x.lead_id === s.id).starts_at;
+    const ctx = await L.br.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const v = await ctx.newPage();
+    await v.goto(callUrl);
+    await v.waitForSelector('#ldCall', { timeout: 20000 });
+    await v.click('#ldMove');
+    await v.waitForSelector('#ldTimes .ld-time', { timeout: 20000 });
+    await v.click('#ldDays .ld-day:nth-child(2)');
+    await v.click('#ldTimes .ld-time:nth-child(3)');
+    await v.click('#ldMoveGo');
+    await v.waitForSelector('#ldSaid', { timeout: 20000 });
+    await until(
+      'the new time on the server',
+      async () => (await calls()).find(x => x.lead_id === s.id).starts_at !== was,
+    );
+    await v.click('#ldCancel');
+    await v.click('#ldCancelGo');
+    await v.waitForFunction(() => /was cancelled/.test(document.querySelector('#ldCall').innerText), null, {
+      timeout: 20000,
+    });
+    const c = (await calls()).find(x => x.lead_id === s.id);
+    assert.ok(c.cancelled_at);
+    assert.equal(c.cancelled_by, 'lead');
+    await ctx.close();
+    await L.fresh(pg, true);
+    await sales('calls');
+    await pg.waitForSelector('#slCalls', { timeout: 20000 });
+    assert.match(await text(pg, '#slCalls'), /Called off lately[\s\S]*Saoirse Nolan/);
+    await act(pg, 'slLeadOpen', { id: s.id });
+    await pg.waitForSelector('#slTl .sl-ev', { timeout: 20000 });
+    const tl = await text(pg, '#slTl');
+    assert.match(tl, /booked/i);
+    assert.match(tl, /moved/i);
+    assert.match(tl, /cancel|called off/i);
+  });
+
+  await step('someone not ready to book asks about coaching, and lands in the pipeline as new', async () => {
+    const v = await visitor(`lead.html?e=${slug}`);
+    await v.fill('#ldFirst', 'Padraig');
+    await v.fill('#ldEmail', 'padraig.qa@example.test');
+    await v.fill('#ldNote', 'Do you coach people who work shifts?');
+    await v.check('#ldAgree');
+    await v.click('#ldSend');
+    await v.waitForSelector('#ldSent', { timeout: 20000 });
+    const p = await lead('Padraig');
+    assert.equal(p.kind, 'new');
+    assert.match(p.last_line || '', /work shifts/);
+    await v.context().close();
+  });
+
+  await step('a form is made, sent to a lead as their own link, answered once, and read on their page', async () => {
+    await act(pg, 'slHome');
+    await act(pg, 'slCallsEd', { tab: 'forms' });
+    await pg.waitForSelector('#slcFormStarter');
+    await pg.click('#slcFormStarter');
+    await pg.click('#slcEdSave');
+    await until('the form in the settings', async () => ((await settings()).forms || []).length === 1);
+    const t = await lead('Tom');
+    await act(pg, 'slLeadOpen', { id: t.id });
+    await pg.waitForSelector('#slcFormBtn', { timeout: 20000 });
+    await pg.click('#slcFormBtn');
+    await pg.waitForSelector('#slcFmT', { timeout: 20000 });
+    const url = (await pg.inputValue('#slcFmT')).match(/\S+lead\.html\?f=[0-9a-f]+/)[0];
+    await closeSheets(pg);
+    const ctx = await L.br.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const v = await ctx.newPage();
+    await v.goto(url);
+    await v.waitForSelector('#ldSend', { timeout: 20000 });
+    await v.check('#ldAgree');
+    await v.click('#ldSend');
+    assert.match(await text(v, '#ldErr'), /needs an answer/);
+    await v.fill('#ldQ-goal', 'A first marathon in October.');
+    await v.selectOption('#ldQ-place', 'Outdoors');
+    await v.screenshot({ path: path.join(out, 'shots/sales.lead-form-390.png'), fullPage: true });
+    await v.click('#ldSend');
+    await v.waitForSelector('#ldSent', { timeout: 20000 });
+    await v.reload();
+    await v.waitForSelector('#lead .ld-card');
+    assert.match(await text(v, '#lead'), /Already answered/);
+    await ctx.close();
+    const f = (await rows('coach_lead_forms')).find(x => x.lead_id === t.id);
+    assert.ok(f.answered_at);
+    assert.equal(f.answers.goal, 'A first marathon in October.');
+    await L.fresh(pg, true);
+    await sales();
+    await act(pg, 'slLeadOpen', { id: t.id });
+    await pg.waitForFunction(() => /Answered/.test((document.querySelector('#slcForms') || {}).innerText || ''), null, {
+      timeout: 20000,
+    });
+    await pg.click('#slcForms .slc-form-b');
+    await pg.waitForSelector('#slcFormView');
+    assert.match(await text(pg, '#slcFormView'), /A first marathon in October/);
+    await closeSheets(pg);
+    await act(pg, 'slHome');
+  });
+
   await step('a reload shows the same pipeline, and the list, on a phone too', async () => {
     await L.fresh(pg, true);
     await sales('board');
@@ -233,6 +433,7 @@ try {
     await shot('list-390');
   });
 } finally {
+  await admin.from('ember_settings').upsert({ key: 'sales_public', value: false });
   for (const p of [me, them]) if (p.id) await admin.auth.admin.deleteUser(p.id).catch(() => {});
   await L.stop();
 }
