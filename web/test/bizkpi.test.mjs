@@ -264,11 +264,19 @@ test("the Sales area's figures: leads from Sales, show rate with only no-shows a
 test("Money's figures: cash collected from every payment, in the business's currency, nothing converted", async () => {
   const { moneyMerge } = await import('../src/app/bizkpi.js');
   const rows = [
-    { key: 'cash_collected', currency: 'EUR', bucket: null, value: 1100, n: 5, prev: null, left_out: null },
-    { key: 'cash_collected', currency: 'GBP', bucket: null, value: 300, n: 1, prev: null, left_out: null },
-    { key: 'mrr', currency: 'EUR', bucket: null, value: 2400, n: 12, prev: null, left_out: null },
-    { key: 'renewals_due_30', currency: '', bucket: null, value: 3, n: 3, prev: null, left_out: null },
-    { key: 'avg_client_value', currency: 'EUR', bucket: null, value: 180, n: 4, prev: null, left_out: 'estimate' },
+    { key: 'cash_collected', currency: 'EUR', bucket: '2026-10-01', value: 1100, n: 5, prev: null, left_out: null },
+    { key: 'cash_collected', currency: 'GBP', bucket: '2026-10-01', value: 300, n: 1, prev: null, left_out: null },
+    { key: 'mrr', currency: 'EUR', bucket: '2026-10-01', value: 2400, n: 12, prev: null, left_out: null },
+    { key: 'renewals_due_30', currency: '', bucket: '2026-10-01', value: 3, n: 3, prev: null, left_out: null },
+    {
+      key: 'avg_client_value',
+      currency: 'EUR',
+      bucket: '2026-10-01',
+      value: 180,
+      n: 4,
+      prev: null,
+      left_out: 'estimate',
+    },
   ];
   const v = moneyMerge({ leads: { v: 11 } }, rows, 'EUR');
   assert.equal(v.cash.v, 1100, 'the euro payments, Sales’ among them');

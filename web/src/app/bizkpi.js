@@ -838,7 +838,8 @@ export function sampleFigures(r) {
 /* ---------- the Money area's figures ---------- */
 
 /**
- * Money's figures (the rows of money_figures for one stretch of days) laid over the rest. Cash collected is every
+ * Money's figures (the rows of money_figures for one stretch of days, asked for with no grouping, so every row
+ * carries the period's first day as its bucket) laid over the rest. Cash collected is every
  * payment dated in the period less refunds, whoever typed it: Sales' payments, Money's own and Stripe's, so it is
  * the one figure for money in on every screen. Only amounts in the business's own currency are used; an amount
  * kept in another currency is not converted, and is not drawn. A figure Money left out (nothing behind it) is not
@@ -856,7 +857,6 @@ export function moneyMerge(v, rows, cur = 'EUR') {
       r =>
         r &&
         r.key === key &&
-        r.bucket == null &&
         (!money || String(r.currency || '').toUpperCase() === cur) &&
         r.value != null &&
         isFinite(+r.value),
