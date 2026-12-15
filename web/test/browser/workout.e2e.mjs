@@ -153,18 +153,28 @@ try {
       assert.match(t, /When will you train\?/);
       assert.match(t, /Hybrid upper lower has 2 sessions a week/);
       assert.match(await text(pg, '#fdSay'), /^Monday and Thursday\.$/, 'a spread is picked to start from');
-      await pg.click('#fdBody [data-wd="2"]');
-      assert.match(
+      /* the page shows a session only on a training day, so today is always one of the two that are kept */
+      const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+        today = (new Date().getDay() + 6) % 7,
+        add = today === 0 || today === 3 ? 2 : today,
+        drop = today === 0 ? 3 : 0,
+        three = [0, 3, add].sort((a, b) => a - b),
+        two = three.filter(d => d !== drop);
+      await pg.click(`#fdBody [data-wd="${add}"]`);
+      assert.equal(
         await text(pg, '#fdSay'),
-        /Monday, Wednesday and Thursday\. That is 1 more than the programme has\./,
+        `${NAMES[three[0]]}, ${NAMES[three[1]]} and ${NAMES[three[2]]}. That is 1 more than the programme has.`,
       );
-      await pg.click('#fdBody [data-wd="0"]');
-      assert.match(await text(pg, '#fdSay'), /^Wednesday and Thursday\.$/);
+      await pg.click(`#fdBody [data-wd="${drop}"]`);
+      assert.equal(await text(pg, '#fdSay'), `${NAMES[two[0]]} and ${NAMES[two[1]]}.`);
       assert.ok(await fits(pg));
       await shot(pg, `${w}-${scheme}-days`);
       await pg.click('[data-act="fdSave"]');
       await pg.waitForSelector('#fdBody', { state: 'detached' });
-      assert.ok(await stored(pg, /"plan":\{"days":\[2,3\]/), 'kept where the calendar keeps its training days');
+      assert.ok(
+        await stored(pg, new RegExp(`"plan":\\{"days":\\[${two[0]},${two[1]}\\]`)),
+        'kept where the calendar keeps its training days',
+      );
       await pg.waitForTimeout(300);
     });
 
