@@ -168,6 +168,9 @@ await step('the payments are laid out, a deposit is typed in, and the sums follo
   await desk.locator('#slxSaleVal').blur();
   await desk.fill('#slxSaleNote', 'Wants a first 10k in May. Promised a call in week one.');
   await shot(desk, 'sale-1440');
+  // Close with something changed asks first, and Save from there keeps it
+  await desk.click('#slxSaleShut');
+  await desk.waitForSelector('#slxSaleAsk');
   await desk.click('#slxSaleSave');
   await settle(desk, 400);
   assert.equal(
@@ -296,6 +299,8 @@ for (const [width, theme] of [
     await ph.waitForSelector('#slxSaleB #slxGen');
     await ph.click('#slxLay');
     await ph.waitForSelector('#slxParts');
+    const dateW = await ph.$eval('#slxParts .slx-part input[type=date]', el => el.getBoundingClientRect().width);
+    assert.ok(dateW >= 150, `a part's day has room to be read (${dateW})`);
     await ph.click('#slxParts [data-ref="dep"] [data-act="slxPayNew"]');
     await ph.waitForSelector('#slxPayF');
     assert.equal(await overflow(ph, '#slxSaleB *'), 0);

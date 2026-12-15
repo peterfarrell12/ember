@@ -703,11 +703,11 @@ export function eventWords(e, ctx = {}) {
     case 'paid':
       return {
         head: who + (b.refund ? ' typed in a refund' : ' typed in a payment'),
-        text: b.on ? 'Dated ' + b.on : '',
+        text: b.on ? 'Dated ' + dayShort(b.on) : '',
         tone: 'sys',
       };
     case 'unpaid':
-      return { head: who + ' took a typed payment off', text: b.on ? 'Dated ' + b.on : '', tone: 'sys' };
+      return { head: who + ' took a typed payment off', text: b.on ? 'Dated ' + dayShort(b.on) : '', tone: 'sys' };
     default:
       return { head: 'Something changed', text: '', tone: 'sys' };
   }

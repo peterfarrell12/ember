@@ -87,7 +87,7 @@ function slxEndHtml(c) {
   if (c.outcome === 'no_show')
     return `<p class="small">They did not show. A task to book another is on their page.</p><div class="row slx-row"><button class="btn sm" data-act="slBook" data-lead="${esc(c.lead)}">${ic('cal')} Book another</button><button class="btn sm ghost" data-act="slxUnshow" data-id="${esc(c.id)}">Take that back</button></div>`;
   if (c.result)
-    return `<p class="small" id="slxEnded">${ic('check')} It ended: ${esc(slResultWords(c.result).toLowerCase())}.</p>${c.result === 'won' && l && l.kind === 'won' ? `<button class="btn sm" data-act="slSaleOpen" data-lead="${esc(c.lead)}" style="align-self:flex-start">Open the sale</button>` : ''}`;
+    return `<p class="small" id="slxEnded">${ic('check')} It ended: ${esc(slResultWords(c.result).toLowerCase())}.</p>${c.result === 'won' && l && l.kind === 'won' && SLS.role !== 'setter' ? `<button class="btn sm" data-act="slSaleOpen" data-lead="${esc(c.lead)}" style="align-self:flex-start">Open the sale</button>` : ''}`;
   const r = SLX.res,
     offers = slOffersOf(SLS.settings),
     day = n => leadDay(Date.now() + n * 864e5);
@@ -133,7 +133,7 @@ function slxCallDraw() {
       <p class="small muted slx-when">${esc(callWhen(c.at, slcMyTz()))} · ${slcMins(c.mins)}${c.where ? ' · ' + esc(c.where) : ''}${l ? ` · <button class="link" data-act="slxLead" data-id="${esc(c.lead)}">Their page</button>` : ''}</p>
       <section class="stack"><h4 class="slx-h">What you know</h4>${slxKnown(c, l)}</section>
       <section class="stack"><div class="between"><h4 class="slx-h">Notes</h4><span class="tiny muted" id="slxSaved" aria-live="polite"></span></div>
-        <textarea class="inp slx-notes" id="slxNotes" data-on="slxNotes" maxlength="6000" rows="7" placeholder="What they want, what has stopped them, what you agreed." ${c.cancelledAt ? 'disabled' : ''}>${esc(c.notes)}</textarea>
+        <textarea class="inp slx-notes" id="slxNotes" aria-label="Notes from the call" data-on="slxNotes" maxlength="6000" rows="7" placeholder="What they want, what has stopped them, what you agreed." ${c.cancelledAt ? 'disabled' : ''}>${esc(c.notes)}</textarea>
         <p class="tiny muted">Only your sales team reads these. Keep health details for their consultation, once they are a client.</p></section>
     </div>
     <div class="stack slx-right">
@@ -178,6 +178,8 @@ A.slxObj = ({ k }) => {
   if (!c || c.cancelledAt) return;
   c.obj = c.obj.includes(k) ? c.obj.filter(x => x !== k) : [...c.obj, k].slice(0, 8);
   $('#slxObjBox').innerHTML = slxObjHtml(c);
+  const again = $(`#slxObj [data-k="${k}"]`);
+  if (again) again.focus();
   slxNoteSoon();
 };
 A.slxRes = ({ r }) => {
@@ -306,8 +308,8 @@ function slxSaleCard(l) {
   const cash = slxCash() && s.money,
     sums = cash ? slSaleSums(s, today()) : null,
     seat = SLS.role === 'setter';
-  return `<section class="card stack" id="slxSale"><div class="between"><h2>The sale</h2>${cash ? '<span class="pill slx-typed">Typed in</span>' : ''}</div>
-    <p class="small">${s.offer ? `<b>${esc(s.offer)}</b> · ` : ''}won ${esc(slxDay(leadDay(s.wonAt)))}</p>
+  return `<section class="card stack" id="slxSale"><div class="between"><h2>The sale</h2>${cash && (sums.value != null || sums.collected) ? '<span class="pill slx-typed">Typed in</span>' : ''}</div>
+    <p class="small">${s.offer ? `<b>${esc(s.offer)}</b> · won ` : 'Won '}${esc(slxDay(leadDay(s.wonAt)))}</p>
     ${
       cash
         ? `<div class="slx-sums">${[
@@ -327,6 +329,7 @@ function slxSaleCard(l) {
     ${seat ? '' : `<button class="btn sm ${cash && sums.value == null ? '' : 'ghost'}" data-act="slSaleOpen" data-lead="${esc(l.id)}" id="slxSaleBtn" style="align-self:flex-start">${cash ? 'Open the sale' : s.note ? 'Change the note for their coach' : 'Write a note for their coach'}</button>`}</section>`;
 }
 A.slSaleOpen = async ({ lead, offer }) => {
+  if (SLS.role === 'setter') return;
   const l = slLead(lead);
   if (!l) return;
   const s = await slxSaleLoad(lead, true);
@@ -352,7 +355,7 @@ A.slSaleOpen = async ({ lead, offer }) => {
     dirty: false,
   };
   const box = openSheet(
-    `${sh(leadName(l) + ': the sale')}<div class="sheet-b stack" id="slxSaleB"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Close</button><button class="btn ember" data-act="slxSaleSave" id="slxSaleSave">Save</button></div>`,
+    `${sh(leadName(l) + ': the sale')}<div class="sheet-b stack" id="slxSaleB"></div><div class="sheet-f" id="slxSaleFoot">${slxSaleFoot(false)}</div>`,
     true,
   );
   if (slxCash() && s.money) box.parentElement.classList.add('slx-dlg');
@@ -384,7 +387,7 @@ function slxPlanHtml(ed, s) {
         <input class="inp" type="date" aria-label="${esc(p.label)}: due" data-on="slxPart" data-i="${i}" data-k="due" value="${esc(p.due)}">
         <input class="inp tn" inputmode="decimal" maxlength="10" aria-label="${esc(p.label)}: amount in ${esc(slCur())}" data-on="slxPart" data-i="${i}" data-k="amount" value="${esc(String(p.amount))}">
         ${p.left > 0 ? `<button class="btn sm ghost" data-act="slxPayNew" data-ref="${esc(p.ref)}">Log it</button>` : `<span class="slx-part-ok">${ic('check')}</span>`}
-        <button class="icon-btn" data-act="slxPartDrop" data-i="${i}" aria-label="Take ${esc(p.label)} out of the plan" ${p.paid > 0 ? 'disabled' : ''}>${ic('x')}</button></div>`,
+        <button class="icon-btn" data-act="slxPartDrop" data-i="${i}" aria-label="Take ${esc(p.label)} out of the plan" ${p.paid > 0 ? 'disabled title="Something is paid against this one, so it stays in the plan"' : ''}>${ic('x')}</button></div>`,
     )
     .join(
       '',
@@ -457,7 +460,7 @@ function slxSaleDraw() {
         ${slOwner() ? `<button class="link" data-act="slOffers" style="align-self:flex-start">${ic('sliders')} ${offers.length ? 'Your offers' : 'Set up what you sell, to fill this in one tap'}</button>` : ''}
       </section>
       <section class="stack"><h4 class="slx-h">For whoever coaches them</h4>
-        <textarea class="inp" id="slxSaleNote" data-on="slxSaleF" data-k="note" maxlength="${SL_HAND_MAX}" rows="5" placeholder="Why they came, what they want, what you promised.">${esc(ed.note)}</textarea>
+        <textarea class="inp" id="slxSaleNote" aria-label="A note for whoever coaches them" data-on="slxSaleF" data-k="note" maxlength="${SL_HAND_MAX}" rows="5" placeholder="Why they came, what they want, what you promised.">${esc(ed.note)}</textarea>
         <p class="tiny muted">${esc(SL_HAND_HINT)} It shows on their page once they are a client, with the answers they gave you. No amount goes with it.</p>
         ${l && l.link ? `<p class="small">${ic('check')} They are a client now.</p>` : l && l.code ? `<p class="small">Invited, not in yet. <button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy their link</button></p>` : canInvite ? `<button class="btn sm" data-act="slxInvite" id="slxInvite" style="align-self:flex-start">${ic('send')} Invite as a client</button><p class="tiny muted">Saves this, then opens the invitation with their name${ed.oid && (offers.find(o => o.id === ed.oid) || {}).pkg ? ', the package' : ''}${ed.oid && (offers.find(o => o.id === ed.oid) || {}).prog ? ' and the programme' : ''} filled in.</p>` : ''}
       </section></div>
@@ -587,6 +590,18 @@ async function slxSalePut() {
     return false;
   }
 }
+function slxSaleFoot(ask) {
+  return ask
+    ? `<span class="small" id="slxSaleAsk" style="margin-right:auto">Close without saving what you changed?</span><button class="btn ghost" data-act="close" id="slxSaleDrop">Do not save</button><button class="btn ember" data-act="slxSaleSave" id="slxSaleSave">Save</button>`
+    : `<button class="btn ghost" data-act="slxSaleShut" id="slxSaleShut">Close</button><button class="btn ember" data-act="slxSaleSave" id="slxSaleSave">Save</button>`;
+}
+A.slxSaleShut = () => {
+  const f = $('#slxSaleFoot');
+  if (!SLX.ed || !SLX.ed.dirty || !f) return closeSheet();
+  f.innerHTML = slxSaleFoot(true);
+  const b = $('#slxSaleSave');
+  if (b) b.focus();
+};
 A.slxSaleSave = async (d, el) => {
   if (el) el.disabled = true;
   const ok = await slxSalePut(),
@@ -683,7 +698,8 @@ A.slxPayBack = async ({ p }) => {
   if (!ed) return;
   try {
     SLX.sale[ed.lead] = await (await slApi()).salesPayPut(ed.id, JSON.parse(p));
-    slxSaleDraw();
+    if ($('#slxSaleB')) slxSaleDraw();
+    else render();
   } catch (e) {
     toast(slWhy(e));
   }
