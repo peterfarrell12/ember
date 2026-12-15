@@ -80,13 +80,17 @@ await step('the pipeline has a column a stage with its people and what they are 
   // Lost and Not now are folded to a strip each, so the stages in play have the width; each opens and folds again
   assert.equal(await desk.locator('#slBoard .sl-fold').count(), 2);
   assert.equal(
-    await desk.evaluate(() => document.querySelector('#slBoard').scrollWidth <= document.querySelector('#slBoard').clientWidth + 1),
+    await desk.evaluate(
+      () => document.querySelector('#slBoard').scrollWidth <= document.querySelector('#slBoard').clientWidth + 1,
+    ),
     true,
     'every column is in view at 1440',
   );
   // what someone is worth is never cut short on a card
   assert.equal(
-    await desk.evaluate(() => [...document.querySelectorAll('#slBoard .sl-c-val')].every(e => e.scrollWidth <= e.clientWidth + 1)),
+    await desk.evaluate(() =>
+      [...document.querySelectorAll('#slBoard .sl-c-val')].every(e => e.scrollWidth <= e.clientWidth + 1),
+    ),
     true,
   );
   const shown = await desk.locator('#slBoard .sl-c').count();
@@ -281,7 +285,7 @@ await step(
     await none.click('#slSampleOn');
     await none.waitForSelector('#slSample');
     assert.match(await none.innerText('#slSample'), /invented/);
-    for (const f of await none.locator('#slBoard .sl-fold').all()) await none.locator('#slBoard .sl-fold').first().click();
+    while (await none.locator('#slBoard .sl-fold').count()) await none.locator('#slBoard .sl-fold').first().click();
     assert.equal(await none.locator('#slBoard .sl-c').count(), 10);
     assert.equal(await none.locator('#slBoard .sl-c:has-text("Sample")').count(), 10);
     await act(none, 'slMove', { id: 'sample-3', to: 'booked' });
