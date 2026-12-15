@@ -76,8 +76,26 @@ await step('the pipeline has a column a stage with its people and what they are 
   await desk.waitForSelector('#slBoard');
   const t = await desk.innerText('#slBoard');
   for (const w of ['New', 'Talking', 'Call booked', 'Showed', 'Won', 'Lost', 'Not now']) assert.match(t, new RegExp(w));
-  assert.match(t, /In conversation · €3,300/);
+  assert.match(t, /In conversation · €3,300 expected/);
+  // Lost and Not now are folded to a strip each, so the stages in play have the width; each opens and folds again
+  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 2);
+  assert.equal(
+    await desk.evaluate(() => document.querySelector('#slBoard').scrollWidth <= document.querySelector('#slBoard').clientWidth + 1),
+    true,
+    'every column is in view at 1440',
+  );
+  // what someone is worth is never cut short on a card
+  assert.equal(
+    await desk.evaluate(() => [...document.querySelectorAll('#slBoard .sl-c-val')].every(e => e.scrollWidth <= e.clientWidth + 1)),
+    true,
+  );
+  const shown = await desk.locator('#slBoard .sl-c').count();
+  for (const k of ['lost', 'later']) await desk.click(`#slBoard .sl-fold[data-k="${k}"]`);
   assert.equal(await desk.locator('#slBoard .sl-c').count(), 10);
+  assert.ok(shown < 10);
+  await desk.click('#slBoard .sl-col-f[data-k="lost"]');
+  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 1);
+  await desk.click('#slBoard .sl-col-f[data-k="later"]');
   await shot(desk, 'sales-board-1440');
 });
 await step('Lost asks why before it moves anyone, and the move can be undone', async () => {
@@ -109,12 +127,27 @@ await step('Not now asks for a day to come back, and Won asks what it was worth'
   await desk.waitForSelector('#slWonVal');
   assert.equal(await desk.inputValue('#slWonVal'), '1500');
   assert.match(await desk.innerText('.sheet'), /Ember takes no payment here/);
+  assert.match(await desk.innerText('#slWonStands'), /€1,500 you expected stands/);
+  // her follow-up is still open: the sheet offers to close it with the move, already ticked
+  assert.equal(await desk.getAttribute('#slMvShut', 'aria-pressed'), 'true');
   await desk.fill('#slWonVal', '1650');
+  await desk.fill('#slWonOffer', '12 weeks of coaching');
   await desk.click('[data-act="slWonGo"]');
   await desk.waitForFunction(() => !document.querySelector('#slWonVal'));
   const o = await lead(desk, 'Orla');
   assert.equal(o.stage, 'won');
   assert.equal(Number(o.value), 1650);
+  assert.equal(
+    (await db(desk)).tasks.filter(t => t.lead === o.id && !t.doneAt).length,
+    0,
+    'nothing is left overdue on someone who said yes',
+  );
+  await act(desk, 'slLeadOpen', { id: o.id });
+  await desk.waitForSelector('#slTl .sl-ev');
+  assert.match(await desk.innerText('#slTl'), /12 weeks of coaching · Worth €1,650, typed in/);
+  assert.match(await desk.innerText('#slDetails'), /What it was worth, typed in/);
+  await act(desk, 'slHome');
+  await act(desk, 'slView', { v: 'board' });
 });
 await step('a card is dragged from one column to another', async () => {
   const id = (await lead(desk, 'Aoife')).id;
@@ -248,6 +281,7 @@ await step(
     await none.click('#slSampleOn');
     await none.waitForSelector('#slSample');
     assert.match(await none.innerText('#slSample'), /invented/);
+    for (const f of await none.locator('#slBoard .sl-fold').all()) await none.locator('#slBoard .sl-fold').first().click();
     assert.equal(await none.locator('#slBoard .sl-c').count(), 10);
     assert.equal(await none.locator('#slBoard .sl-c:has-text("Sample")').count(), 10);
     await act(none, 'slMove', { id: 'sample-3', to: 'booked' });
