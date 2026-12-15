@@ -126,6 +126,8 @@ begin
          || jsonb_build_object('c', c.id::text)
          || case when p_many then '{"g": 1}'::jsonb else '{}'::jsonb end
          || case when c.mode = 'week' then '{"a": 1}'::jsonb else '{}'::jsonb end;
+  -- to one client, now or later, with nothing carried, it is an ordinary message and says nothing else
+  if not p_many and it.id is null and c.mode = 'once' then ref := null; end if;
   insert into public.coach_messages (link_id, sender, body, ref) values (l.id, c.coach_id, words, ref)
     returning id into mid;
 

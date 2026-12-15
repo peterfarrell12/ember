@@ -2832,14 +2832,18 @@ try {
       await a.waitForSelector("#caAt");
       assert.equal(await a.inputValue("#caT"), "See you on Friday.");
       await a.click("#caGo");
-      await until("lined up for both with its mark, and not in any conversation", async () => {
-        const box = (await admin.from("coach_outbox").select("body, ref")).data;
+      // a broadcast for later waits on the server's list, for everyone, and is in no conversation yet
+      await until("lined up on the server for everyone, and not in any conversation", async () => {
+        const casts = (await admin.from("coach_casts").select("body, everyone, mode, state, send_at").eq("body", "See you on Friday.")).data;
         const sent = (await admin.from("coach_messages").select("id").eq("body", "See you on Friday.")).data;
-        return box.length === 2 && box.every((o) => o.body === "See you on Friday." && o.ref.g === 1) && sent.length === 0;
+        return casts.length === 1 && casts[0].everyone && casts[0].mode === "once" && casts[0].state === "live" && !!casts[0].send_at && sent.length === 0;
       });
       await a.click('#castLog [data-act="castOpen"] >> nth=0');
       await a.click('[data-act="castCancel"]');
-      await until("taken back", async () => (await admin.from("coach_outbox").select("id")).data.length === 0);
+      await until("taken back", async () => {
+        const casts = (await admin.from("coach_casts").select("state").eq("body", "See you on Friday.")).data;
+        return casts.length === 1 && casts[0].state === "cancelled";
+      });
       await a.click('nav.tabs [data-tab="clients"]');
     },
   );
