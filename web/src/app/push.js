@@ -13,6 +13,10 @@
  * @typedef {{ k: string, t: string, sub?: string, bell?: boolean, push?: boolean }} PushKind
  */
 
+// A group chat's notification says the group's name and "New message", never who wrote it or the words (even
+// with previews on: they are another member's), and comes once a group until it is opened.
+const GROUP_SUB = 'The group\'s name and "New message", once until you open it';
+
 /** @type {PushKind[]} */
 export const PUSH_COACH = [
   { k: 'msg', t: 'A client messages you' },
@@ -29,6 +33,7 @@ export const PUSH_COACH = [
     bell: true,
   },
   { k: 'pay', t: 'A payment starts, fails or stops', sub: 'Never with the amount', bell: true },
+  { k: 'group', t: 'A message in one of your group chats', sub: GROUP_SUB },
   {
     k: 'alert',
     t: 'A client needs a look',
@@ -42,6 +47,7 @@ export const PUSH_CLIENT = [
   { k: 'msg', t: 'Your coach messages you' },
   { k: 'ckdue', t: 'Your check-in is ready', sub: 'On the day your coach set' },
   { k: 'callsoon', t: 'A call with your coach starts within the hour' },
+  { k: 'group', t: 'A message in a group chat you are in', sub: GROUP_SUB },
 ];
 
 /**
@@ -119,7 +125,7 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'aiw'];
+  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'aiw', 'gc', 'gm'];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 
@@ -176,9 +182,18 @@ const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i
 
 /**
  * The Android app can take push only once Firebase's file (google-services.json) is in the build: without it
- * asking the phone for a token stops the app. Turn this on in the same change that adds the file.
+ * asking the phone for a token stops the app. The build looks for the file (`__EMBER_FCM__` in vite.config.js,
+ * the same file android/app/build.gradle looks for), so adding it is the only step.
  */
-export const ANDROID_PUSH = false;
+export const ANDROID_PUSH = typeof __EMBER_FCM__ !== 'undefined' && __EMBER_FCM__ === true;
+
+/** The one channel Android files Ember's notifications under; the server names it (push/send.js). */
+export const ANDROID_CHANNEL = {
+  id: 'ember',
+  name: 'Ember',
+  description: 'Messages, check-ins and reminders',
+  importance: 4,
+};
 
 /**
  * How this device can be reached: 'web', 'ios', 'android', or '' with the reason.
@@ -251,10 +266,13 @@ const plugin = async () => {
 
 /**
  * The phone's token for Apple's or Google's service. Asks the person first if they have not been asked.
+ * @param {boolean} [android] make Ember's channel first
  * @returns {Promise<{ token: string } | { error: string }>}
  */
-export async function nativeRegister() {
+export async function nativeRegister(android = false) {
   const p = await plugin();
+  // Android files every notification under a channel, which the phone's own settings name
+  if (android) await p.createChannel(ANDROID_CHANNEL).catch(() => {});
   let perm = await p.checkPermissions();
   if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await p.requestPermissions();
   if (perm.receive !== 'granted') return { error: 'denied' };

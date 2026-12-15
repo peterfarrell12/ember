@@ -179,6 +179,9 @@ export async function sendApns(sub, msg, o) {
       "apns-priority": "10",
       "apns-expiration": String(Math.floor(o.now / 1000) + 86400),
       "content-type": "application/json",
+      // a newer notification about the same thing (the same conversation, the same group) takes the place of
+      // the last on the phone instead of stacking under it. Apple allows 64 bytes
+      ...(msg.tag ? { "apns-collapse-id": msg.tag.slice(0, 64) } : {}),
     },
     body: JSON.stringify({
       aps: { alert: { title: msg.title, body: msg.body }, sound: "default", "thread-id": msg.tag || "ember" },
@@ -255,7 +258,13 @@ export async function sendFcm(sub, msg, o) {
         token: sub.token,
         notification: { title: msg.title, body: msg.body },
         data: { url: msg.url || "" },
-        android: { priority: "high", ttl: "86400s", notification: { tag: msg.tag || "ember" } },
+        android: {
+          priority: "high",
+          ttl: "86400s",
+          // the channel the app makes (push.js, ANDROID_CHANNEL) and the white mark for the status bar; without
+          // the icon Android draws a grey square
+          notification: { tag: msg.tag || "ember", channel_id: "ember", icon: "ic_stat_ember", color: "#0F3D2E" },
+        },
       },
     }),
   });

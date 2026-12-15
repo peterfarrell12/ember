@@ -85,7 +85,8 @@ async function pushAsk() {
     if (!PU.key) return { error: 'nokey' };
     return { kind: 'web', r: await webSubscribe(PU.key) };
   }
-  if (how === 'ios' || how === 'android') return { kind: how === 'ios' ? 'apns' : 'fcm', r: await nativeRegister() };
+  if (how === 'ios' || how === 'android')
+    return { kind: how === 'ios' ? 'apns' : 'fcm', r: await nativeRegister(how === 'android') };
   return { error: 'none' };
 }
 
@@ -330,12 +331,19 @@ async function pushLaterDrop(key) {
 }
 
 /* ---------- a tap on a notification ---------- */
+// a member's group chat, once the list of their groups is in
+async function pushGroup(id) {
+  if (!grcFind(id)) await grcLoad(true).catch(() => {});
+  if (grcFind(id)) A.grClient({ id });
+  else A.msgHub();
+}
+
 function pushGo(url) {
   if (!S.ready) return void setTimeout(() => pushGo(url), 300);
   const { go, id } = pushRoute(url),
     byLink = l => clientList().find(c => ckLink(c) === l);
   // something for the coach opens the coach view; something from their own coach, their own
-  const coachSide = (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'aiw');
+  const coachSide = (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'gm' && go !== 'aiw');
   if (amCoach() && coachSide !== isCoach()) A.modeToggle();
   if (go === 'msg') {
     if (id && isCoach()) {
@@ -351,6 +359,9 @@ function pushGo(url) {
   if (go === 'ckdue') return void A.coachSpace();
   if (go === 'ech') return void ecGo(id);
   if (go === 'aiw') return void A.aiAdmin();
+  // a group chat: the coach's own group, or one they are a member of
+  if (go === 'gc' && id) return void A.grOpen({ id });
+  if (go === 'gm' && id) return void pushGroup(id);
   if (go === 'former') return void A.fmOpen();
   if (go === 'c') {
     const c = byLink(id);
