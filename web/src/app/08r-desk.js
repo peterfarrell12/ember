@@ -915,7 +915,7 @@ const CK_AREA = {
   home: 'Coach Command',
   journeys: 'Community: challenges',
   groups: 'Community: group chats',
-  biz: 'Sales: enquiries and leads',
+  biz: 'Sales: enquiries, leads, your business',
 };
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
