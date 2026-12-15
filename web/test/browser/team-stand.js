@@ -38,6 +38,8 @@
     S = {
       team: null,
       members: [],
+      moves: [],
+      invitedFor: [],
       clients: [
         {
           link: 'l1',
@@ -89,8 +91,10 @@
       };
     },
     seen = () => S.clients.filter(c => S.members.some(m => m.coach === c.coach && m.status === 'active'));
+  const ME = 'u-owner';
   window.__teamStand = {
     state: S,
+    me: ME,
     async teamMine() {
       if (!S.team) return null;
       if (S.team.role === 'coach') return S.team;
@@ -99,6 +103,7 @@
         id: 't1',
         name: S.team.name,
         owner_name: S.team.owner_name,
+        max: 20,
         members: S.members.map(m => ({
           ...m,
           code: m.status === 'invited' ? m.code : null,
@@ -114,10 +119,99 @@
     async teamSet(name, owner) {
       Object.assign(S.team, { name, owner_name: owner });
     },
-    async teamInvite(name) {
-      const m = { id: 'm' + ++seq, coach: null, name, status: 'invited', code: 'TEAM' + String(seq).padStart(4, '2') };
+    async teamInvite(name, roles = ['coach']) {
+      const m = {
+        id: 'm' + ++seq,
+        coach: null,
+        name,
+        roles,
+        status: 'invited',
+        code: 'TEAM' + String(seq).padStart(4, '2'),
+        created_at: iso(0),
+        expires_at: iso(-14),
+      };
       S.members.push(m);
-      return { id: m.id, code: m.code };
+      return { id: m.id, code: m.code, roles };
+    },
+    async teamRole(id, roles) {
+      const m = S.members.find(x => x.id === id);
+      if (!m) fail('not_found');
+      if (!roles.includes('coach') && (m.roles || ['coach']).includes('coach') && m.coach === 'u-johnny')
+        fail('has_clients');
+      m.roles = roles;
+      return roles;
+    },
+    async teamFigures(days) {
+      const f = (coach, name, clients, extra = {}) => ({
+        coach,
+        name,
+        status: 'active',
+        owner: coach === ME,
+        clients,
+        new: 1,
+        moved_in: 0,
+        moved_out: 0,
+        ended: 0,
+        ck_due: clients >= 5 ? 8 : 2,
+        ck_on_time: clients >= 5 ? 7 : null,
+        ck_late: 0,
+        reply_n: 4,
+        reply_mins: clients >= 5 ? 95 : null,
+        small: clients < 5,
+        ...extra,
+      });
+      return {
+        days,
+        owner: S.team && S.team.role !== 'coach',
+        coaches: (S.team && S.team.role === 'coach' ? [] : [f(ME, S.team ? S.team.owner_name : 'You', 6)]).concat(
+          S.team && S.team.role === 'coach' ? [f('u-me', S.team.my_name || 'You', 4)] : [],
+          S.members
+            .filter(
+              m =>
+                S.team && S.team.role !== 'coach' && m.status === 'active' && (m.roles || ['coach']).includes('coach'),
+            )
+            .map(m => f(m.coach, m.name, m.coach === 'u-johnny' ? 5 : 3, m.coach === 'u-liam' ? { ck_late: 1 } : {})),
+        ),
+      };
+    },
+    async teamMovesMine() {
+      return S.moves.map(v => ({ ...v }));
+    },
+    async teamMoveAsk(link, to, day, reason, note) {
+      if (S.moves.some(v => v.link === link && ['asked', 'taken', 'agreed'].includes(v.state))) fail('move_open');
+      const c = S.clients.find(x => x.link === link),
+        nm = id => (id === ME ? S.team.owner_name : (S.members.find(m => m.coach === id) || {}).name || 'A coach');
+      S.moves.push({
+        id: 'v' + ++seq,
+        link,
+        state: to === ME ? 'taken' : 'asked',
+        day,
+        reason,
+        note,
+        from: c ? c.coach : ME,
+        to,
+        asked_by: ME,
+        from_name: nm(c ? c.coach : ME),
+        to_name: nm(to),
+        client: c ? c.name : 'Your client',
+        created_at: iso(0),
+        updated_at: iso(0),
+      });
+      return 'v' + seq;
+    },
+    async teamMoveTake(id, yes) {
+      const v = S.moves.find(x => x.id === id);
+      v.state = yes ? 'taken' : 'declined';
+      if (!yes) v.declined_by = 'coach';
+      return v.state;
+    },
+    async teamMoveCancel(id) {
+      S.moves.find(x => x.id === id).state = 'cancelled';
+    },
+    async teamInviteFor(coach, name, email) {
+      if (!S.members.some(m => m.coach === coach && m.status === 'active')) fail('not_in_team');
+      S.invitedFor.push({ coach, name, email });
+      return [{ id: 'i' + ++seq, code: 'FORCOACH' }];
     },
     // a team already under way, for the QA agent's pictures: two coaches in, their three clients agreed
     async ready() {
@@ -142,11 +236,23 @@
     },
     async teamPeek(code) {
       if (code !== 'JOINTEAM') fail('not_found');
-      return { team: 'McCahey Coaching', owner: 'Cillian', own: false };
+      return { team: 'McCahey Coaching', owner: 'Cillian', own: false, roles: ['coach'] };
     },
     async teamJoin(code) {
       if (code !== 'JOINTEAM') fail('not_found');
-      S.team = { role: 'coach', id: 't9', name: 'McCahey Coaching', owner_name: 'Cillian', clients: 4, agreed: 1 };
+      S.team = {
+        role: 'coach',
+        id: 't9',
+        name: 'McCahey Coaching',
+        owner_name: 'Cillian',
+        roles: ['coach'],
+        clients: 4,
+        agreed: 1,
+        coaches: [
+          { coach: 'u-liam', name: 'Liam' },
+          { coach: ME, name: 'Cillian' },
+        ],
+      };
       return 't9';
     },
     async teamLeave() {
