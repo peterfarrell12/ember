@@ -41,6 +41,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--dot);
+  opacity: var(--dot-o, 1);
   flex: none;
 }
 .k-new {
@@ -62,7 +63,8 @@
   --dot: var(--good);
 }
 .k-lost {
-  --dot: var(--line);
+  --dot: var(--muted);
+  --dot-o: 0.55;
 }
 .k-nurture {
   --dot: var(--muted);
@@ -306,7 +308,7 @@
 /* the pipeline on a computer: a column a stage, scrolling sideways when there are many */
 .sl-board {
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(232px, 1fr));
+  grid-template-columns: repeat(var(--cols), minmax(196px, 1fr));
   gap: var(--s3);
   align-items: start;
   overflow-x: auto;
@@ -539,6 +541,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
+  align-items: end;
 }
 @media (max-width: 359px) {
   .sl-two {
@@ -554,12 +557,18 @@
 }
 .sl-edr {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s1);
 }
+/* the dot and the arrows sit on the name field's middle line, not on the field and its caption together */
 .sl-edr > .sl-st {
   width: 14px;
+  height: 46px;
   justify-content: center;
+  align-items: center;
+}
+.sl-edr > .icon-btn {
+  margin-top: 4px;
 }
 .sl-edr-b {
   flex: 1;
@@ -807,4 +816,29 @@ a.sl-r-a {
 .sl-sc .btn {
   width: auto;
   text-decoration: none;
+}
+
+/* a phone: the way to reach someone goes under their words, so a name is never cut to a few letters */
+@media (max-width: 480px) {
+  .sl-r {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .sl-r-a {
+    align-self: flex-start;
+    margin: 0 0 var(--s3) 52px;
+  }
+  .sl-comp .between {
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+}
+@media (pointer: coarse) {
+  .sl-c-mv {
+    width: 44px;
+    height: 44px;
+    top: 0;
+    right: 0;
+  }
 }

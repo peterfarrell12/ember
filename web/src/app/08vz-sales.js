@@ -406,9 +406,9 @@ function slCard(l) {
     drag = coDesk() ? `draggable="true" data-sl-drag="${esc(l.id)}"` : '';
   return `<div class="sl-c ${f.due || f.back ? 'due' : ''} ${f.fresh ? 'fresh' : ''}" ${drag} data-lead="${esc(l.id)}">
     <button class="sl-c-m" data-act="slLeadOpen" data-id="${esc(l.id)}">
-      <span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span>
+      <span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b></span>
       ${slLine(l)}
-      <span class="sl-c-ft">${slFlag(l)}<span class="tiny muted ell">${slMeta(l)}</span></span>
+      <span class="sl-c-ft">${slPill(l)}${slFlag(l)}<span class="tiny muted ell">${slMeta(l)}</span></span>
     </button>
     <button class="icon-btn sl-c-mv" data-act="slMoveMenu" data-id="${esc(l.id)}" aria-label="Move ${esc(leadName(l))} to another stage">${ic('swap')}</button>
   </div>`;
@@ -622,7 +622,7 @@ function slBackSheet(l, s) {
       )
       .join('')}</div>
     <label class="f">Or a day of your own<input class="inp" type="date" id="slBackDay" min="${slDayIn(1)}" value="${slDayIn(30)}"></label></div>
-    <div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slBackGo">Move to ${esc(s.n)}</button></div>`,
+    <div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slBackGo">Move them</button></div>`,
   );
 }
 A.slBackPick = ({ d }, el) => {
@@ -671,8 +671,7 @@ function slList() {
       .sort((SL_SORT[SLS.sort] || SL_SORT.last)[1]),
     money = slMoney(),
     cols = ['name', 'stage', 'last', 'next', ...(money ? ['value'] : []), 'at'];
-  if (!rows.length)
-    return `<section class="card" id="slList"><p class="empty">Nobody matches. <button class="link" data-act="slClear">Show everyone</button></p></section>`;
+  if (!rows.length) return `<section class="card" id="slList"><p class="empty">Nobody matches.</p></section>`;
   if (!coDesk())
     return `<section class="card sl-grp" id="slList" data-tour="sales.list"><div class="between"><p class="small muted">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</p><button class="link" data-act="slSortMenu">Sorted by ${SL_SORT[SLS.sort][0].toLowerCase()}</button></div><div class="sl-rows">${rows.map(l => slRow(l)).join('')}</div></section>`;
   const th = k =>

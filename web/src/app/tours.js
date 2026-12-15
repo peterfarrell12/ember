@@ -347,7 +347,7 @@ export const TOURS = {
           at: 'nav.biz',
           go: 'co.reach',
           t: 'Business',
-          s: 'Your page with a link people can apply from, and the enquiries it brings. You choose who becomes a client.',
+          s: 'Everyone who asked about coaching, what was said and what you do next, with your page and the link people apply from. You choose who becomes a client.',
         },
         {
           at: 'nav.rules',
