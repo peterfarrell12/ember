@@ -33,7 +33,7 @@ const listAt = files.findIndex(f => /create table public\.push_kind_list/.test(r
 /** Every kind a migration puts in push_kind_list. */
 function dbKinds() {
   const out = new Set();
-  for (const f of files.slice(listAt)) {
+  for (const f of files) {
     const sql = read(f).replace(/--[^\n]*/g, '');
     for (const m of sql.matchAll(/insert into public\.push_kind_list\s*\([^)]*\)\s*values([\s\S]*?);/g))
       for (const t of m[1].matchAll(/\(\s*'([a-z_]+)'/g)) out.add(t[1]);
