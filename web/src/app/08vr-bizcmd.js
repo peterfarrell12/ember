@@ -1,0 +1,568 @@
+/* ================= Coach Command, Business half =================
+   The switch at the top of Command (Coaching, Business), and the Business half: the period, the business in one
+   line made by rules, the figures as tiles graded only against the coach's own targets, a figure's page (twelve
+   periods, how it is counted, the rows behind it), targets and settings, the trend, where leads came from, who
+   left, a sample business, the strip on the Coaching half and the export. The rules are in bizkpi.js; figures
+   that Sales and Money will count are defined there and drawn only once something is behind them.
+   Nothing here reads a client's diary or is sent to Ember AI, a client, a widget or a notification. What the coach
+   sets (targets, settings, the strip's four, the cards' order, why someone left) is kept in their own record as
+   CO.biz; which half is open, the period and the sample switch are kept on the device. */
+
+const BK = { half: '', p: '', cmp: null, sample: null, fig: '', unit: 'w', lastKey: '', lastAt: 0 };
+const bkLocal = (k, d) => {
+  try {
+    const v = localStorage.getItem('ember:' + k);
+    return v == null ? d : v;
+  } catch (e) {
+    return d;
+  }
+};
+const bkKeep = (k, v) => {
+  try {
+    localStorage.setItem('ember:' + k, String(v));
+  } catch (e) {}
+};
+/* which half is open: the one last used on this device; Coaching the first time */
+const cmHalf = () => BK.half || (BK.half = bkLocal('cmHalf', 'c') === 'b' ? 'b' : 'c');
+/* the business switch is for whoever runs the business: a coach on their own Command (setters and closers come
+   with the Sales roles; a coach in someone else's team keeps the Coaching half until My numbers) */
+const bkOn = () => !DEMO && isCoach();
+A.cmHalf = ({ h }) => {
+  BK.half = h === 'b' ? 'b' : 'c';
+  bkKeep('cmHalf', BK.half);
+  if (S.tab !== 'home') A.tab({ tab: 'home' });
+  else render();
+};
+function cmSwitchHtml(phone = false) {
+  if (!bkOn()) return '';
+  const h = cmHalf(),
+    b = (k, l) =>
+      `<button role="tab" aria-selected="${h === k}" class="${h === k ? 'on' : ''}" data-act="cmHalf" data-h="${k}">${l}</button>`;
+  return `<div class="cm-sw${phone ? ' ph' : ''}" id="cmSwitch" role="tablist" aria-label="Coach Command" data-tour="dash.switch">${b('c', 'Coaching')}${b('b', 'Business')}</div>`;
+}
+/* C and B on a computer, when nothing is being typed and nothing is open over the page ("g" then "c" is Clients) */
+document.addEventListener('keydown', e => {
+  const k = (e.key || '').toLowerCase(),
+    prev = BK.lastKey,
+    soon = Date.now() - BK.lastAt < 1300;
+  BK.lastKey = k;
+  BK.lastAt = Date.now();
+  const el = /** @type {HTMLElement} */ (e.target),
+    typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  if (typing || e.metaKey || e.ctrlKey || e.altKey || (prev === 'g' && soon)) return;
+  if ((k !== 'c' && k !== 'b') || !bkOn() || !coDesk() || S.tab !== 'home' || sheets.length) return;
+  A.cmHalf({ h: k });
+});
+
+/* ---------- the business's own settings and targets, in the coach's record ---------- */
+const bkRec = () => (CO.biz && typeof CO.biz === 'object' ? CO.biz : (CO.biz = {}));
+const bkSet = () => setClean(bkRec().set);
+const bkTargets = () => targetsClean(bkRec().tg);
+const bkSave = () => {
+  saveCO();
+};
+
+/* ---------- what is counted: what the coach's app already holds ---------- */
+function bkInput() {
+  const on = coachingOn(),
+    set = bkSet();
+  return {
+    tz: set.tz,
+    links: on ? (CG.clients || []).map(l => ({ ...l, self: cgOwn(l) })) : [],
+    former: on ? CG.former || [] : [],
+    apps: on ? CG.inbox || [] : [],
+    leads: CO.leads || [],
+    hand: Object.values(CO.clients || {})
+      .filter(c => c.kind === 'manual')
+      .map(c => ({ id: c.id, name: c.name, since: c.since || '' })),
+    checkins: on ? CG.inbox2 || [] : [],
+  };
+}
+/* the sample business: on when the coach asks, and off by itself once there is something real to count */
+/* ten real enquiries (a real sale, once Sales counts them) and the sample has done its job */
+const bkReal = input => (input.apps || []).length + (input.leads || []).filter(l => !l.app).length >= 10;
+function bkSample() {
+  if (BK.sample == null) BK.sample = bkLocal('bzSample', '') === '1';
+  return BK.sample;
+}
+A.bkSample = () => {
+  BK.sample = !bkSample();
+  bkKeep('bzSample', BK.sample ? '1' : '');
+  render();
+};
+const bkPeriod = () => BK.p || (BK.p = bkLocal('bzP', 'lw'));
+const bkCmp = () => (BK.cmp == null ? (BK.cmp = bkLocal('bzCmp', '1') === '1') : BK.cmp);
+const bkCount = (input, r, sample) => (sample ? sampleFigures(r) : countFigures(input, r));
+
+/* everything a screen needs for one period: the values, the period before, targets, grades */
+function bkModel(p = bkPeriod()) {
+  const t = today(),
+    set = bkSet(),
+    tg = bkTargets(),
+    r = periodRange(p, t),
+    pr = prevRange(r),
+    input = bkInput(),
+    real = countFigures(input, r),
+    sample = bkSample(),
+    v = sample ? sampleFigures(r) : real,
+    was = bkCount(input, pr, sample),
+    share = paceShare(r, t, set),
+    figs = BIZ_FIGS.filter(f => v[f.k] && (v[f.k].v != null || v[f.k].of != null)),
+    tgt = {},
+    g = {};
+  for (const f of figs) {
+    tgt[f.k] = targetFor(tg, f, r, set);
+    g[f.k] = gradeOf(f, v[f.k], tgt[f.k], { share, set });
+  }
+  return { t, set, tg, r, pr, v, was, share, figs, tgt, g, sample, real, input };
+}
+
+/* ---------- a tile ---------- */
+const bkGradePill = g => (g ? `<span class="bk-g ${g}">${GRADE_WORD[g]}</span>` : '');
+function bkTile(m, f) {
+  const val = m.v[f.k],
+    tgt = m.tgt[f.k],
+    g = m.g[f.k],
+    pace = m.r.run && tgt != null ? onPace(f, val, m.share) : null,
+    sub = [
+      figSub(f, val),
+      f.by === 'Typed' ? 'Typed in' : '',
+      f.ahead ? 'Next 30 days' : '',
+      tgt != null
+        ? 'Target ' + (f.kind === 'rate' ? tgt + '%' : f.kind === 'money' ? bkMoney(tgt, m.set.cur) : tgt)
+        : '',
+      pace != null ? 'On pace for ' + pace : '',
+    ].filter(Boolean),
+    vs = bkCmp() ? vsText(f, val, m.was[f.k], m.set.cur) : '';
+  return `<button class="bk-t" data-act="bkFig" data-k="${f.k}" data-tour="${f.k === m.figs[0].k ? 'biz.tile' : ''}"><span class="bk-tl">${esc(f.n)}</span><b class="tn">${esc(figText(f, val, m.set.cur))}</b>${
+    sub.length ? `<span class="bk-ts tiny muted">${esc(sub.join(' · '))}</span>` : ''
+  }${vs ? `<span class="bk-tv tiny muted">${esc(vs)}</span>` : ''}${bkGradePill(g)}</button>`;
+}
+
+/* ---------- the half itself ---------- */
+function bkBar(m, phone) {
+  const opts = PERIODS.map(([k, l]) => `<option value="${k}" ${m.r.p === k ? 'selected' : ''}>${l}</option>`).join('');
+  return `<div class="bk-bar" id="bkBar"><label class="bk-per"><span class="sr">Period</span><select class="inp sm" id="bkP" aria-label="Period">${opts}</select></label>${
+    phone
+      ? ''
+      : `<button class="chip ${bkCmp() ? 'on' : ''}" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button>`
+  }<span class="grow"></span><button class="btn sm ghost" data-act="bkTargets" data-tour="biz.targets" aria-label="Targets">${ic('target')}<span class="bk-bl"> Targets</span></button><button class="btn sm ghost" data-act="bkExport" aria-label="Export">${ic('upload')}<span class="bk-bl"> Export</span></button>${
+    phone ? '' : `<button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button>`
+  }</div>`;
+}
+A.bkCmp = () => {
+  BK.cmp = !bkCmp();
+  bkKeep('bzCmp', BK.cmp ? '1' : '0');
+  render();
+};
+document.addEventListener('change', e => {
+  const el = /** @type {HTMLSelectElement} */ (e.target);
+  if (!el) return;
+  if (el.id === 'bkP') {
+    BK.p = el.value;
+    bkKeep('bzP', BK.p);
+    render();
+  } else if (el.id === 'bkTrendK') {
+    bkRec().trend = el.value;
+    bkSave();
+    render();
+  }
+});
+
+const BK_CARDS = /** @type {const} */ ([
+  ['trend', 'Trend of one figure'],
+  ['src', 'Where leads came from'],
+  ['left', 'Who left'],
+  ['soon', 'Figures still to come'],
+]);
+function bkLay() {
+  const l = bkRec().lay || {},
+    all = BK_CARDS.map(c => c[0]),
+    o = (Array.isArray(l.o) ? l.o.filter(k => all.includes(k)) : []).concat(all.filter(k => !(l.o || []).includes(k)));
+  return { o, off: Array.isArray(l.off) ? l.off.filter(k => all.includes(k)) : [] };
+}
+
+function bkTrendCard(m) {
+  const pick = bkRec().trend && m.figs.some(f => f.k === bkRec().trend) ? bkRec().trend : (m.figs[0] || {}).k;
+  const f = figOf(pick);
+  if (!f) return '';
+  const s = bkSeries(f, 'w', m);
+  return `<section class="card bk-c" id="bkTrend"><div class="between"><h3>Trend</h3><select class="inp sm" id="bkTrendK" aria-label="Figure">${m.figs
+    .filter(x => !x.ahead)
+    .map(x => `<option value="${x.k}" ${x.k === f.k ? 'selected' : ''}>${esc(x.n)}</option>`)
+    .join(
+      '',
+    )}</select></div>${bkBarsHtml(f, s, m)}<p class="tiny muted">Twelve weeks${m.sample ? ', sample figures' : ''}. A week before Ember held anything is left blank.</p></section>`;
+}
+function bkSrcCard(m) {
+  const v = m.v.leads;
+  if (!v || !v.src || !Object.keys(v.src).length) return '';
+  const rows = Object.entries(v.src).sort((a, b) => b[1] - a[1]),
+    max = Math.max(...rows.map(r => r[1]), 1);
+  return `<section class="card bk-c" id="bkSrc"><div class="between"><h3>Where leads came from</h3><span class="tiny muted">${esc(m.r.label)}</span></div><div class="bk-src">${rows
+    .map(
+      ([k, n]) =>
+        `<div class="bk-sr"><span>${esc(bkSrcName(k))}</span><span class="bar"><i style="width:${Math.round((n / max) * 100)}%"></i></span><b class="tn">${n}</b></div>`,
+    )
+    .join('')}</div>${v.v < RATE_MIN ? '<p class="tiny muted">Fewer than five leads: counts only.</p>' : ''}</section>`;
+}
+const bkSrcName = k =>
+  k === 'unknown' ? 'Not known' : ((LEAD_FROM.find(x => x[0] === k) || [])[1] || k).replace(/^./, c => c.toUpperCase());
+const BK_WHY = [
+  ['done', 'Reached their goal'],
+  ['money', 'Money'],
+  ['time', 'No time'],
+  ['fit', 'Not the right fit'],
+  ['other', 'Another coach or app'],
+  ['quiet', 'Went quiet'],
+];
+function bkLeftCard(m) {
+  if (m.sample) return '';
+  const c = m.v.churn;
+  if (!c || !c.rows || !c.rows.length) return '';
+  const why = bkRec().why || {};
+  return `<section class="card bk-c" id="bkLeft"><div class="between"><h3>Who left</h3><span class="tiny muted">${esc(m.r.label)}</span></div>${c.rows
+    .map(x => {
+      const f = (CG.former || []).find(y => 'f:' + y.id === x.id) || {},
+        long = f.started_at
+          ? Math.max(0, Math.round((Date.parse(f.ended_at) - Date.parse(f.started_at)) / 6048e5))
+          : null;
+      return `<div class="bk-lr"><span class="grow"><b>${esc(x.n || 'A former client')}</b><span class="tiny muted" style="display:block">${esc(
+        [
+          long != null ? (long === 1 ? '1 week' : long + ' weeks') + ' with you' : '',
+          f.why === 'coach' ? 'You ended it' : f.why === 'deleted' ? 'Deleted their account' : 'They ended it',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      )}</span></span><select class="inp sm" data-bkwhy="${esc(f.id || '')}" aria-label="Why they left"><option value="">Why, if you know</option>${BK_WHY.map(
+        ([k, l]) => `<option value="${k}" ${why[f.id] === k ? 'selected' : ''}>${l}</option>`,
+      ).join('')}</select></div>`;
+    })
+    .join(
+      '',
+    )}<p class="tiny muted">Why they left is your own note, kept with your record; it is never guessed.</p></section>`;
+}
+document.addEventListener('change', e => {
+  const el = /** @type {HTMLSelectElement} */ (e.target);
+  if (!el || !el.dataset || el.dataset.bkwhy == null || !el.dataset.bkwhy) return;
+  const w = { ...(bkRec().why || {}) };
+  if (el.value && BK_WHY.some(x => x[0] === el.value)) w[el.dataset.bkwhy] = el.value;
+  else delete w[el.dataset.bkwhy];
+  bkRec().why = w;
+  bkSave();
+  toast('Saved');
+});
+function bkSoonCard(m) {
+  if (m.sample) return '';
+  const soon = BIZ_FIGS.filter(f => !f.live);
+  return `<section class="card bk-c" id="bkSoon"><h3>Figures still to come</h3><p class="small muted">${esc(
+    soon.map(f => f.n).join(', '),
+  )} are counted from Sales and Money once you log calls, sales and what each client pays. Until then they are not drawn, so nothing reads zero for something you have not logged.</p><button class="link" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See them with sample figures'}</button></section>`;
+}
+
+/* the first time: what to do to make the half yours */
+function bkStartCard(m) {
+  if (m.tg.length || bkRec().started) return '';
+  return `<section class="card bk-start" id="bkStart"><h3>Make it yours</h3><ol class="small"><li><button class="link" data-act="bkTargets">Set your first targets</button>, so each figure says whether it is on target</li><li><button class="link" data-act="tab" data-tab="biz">Add your enquiries</button>, so leads and where they came from are counted</li><li>Enter what each client pays, once Money is ready, for recurring income and renewals</li></ol><div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See it with sample figures'}</button><button class="link" data-act="bkStartHide">Not now</button></div></section>`;
+}
+A.bkStartHide = () => {
+  bkRec().started = 1;
+  bkSave();
+  render();
+};
+
+function bkHalf(phone) {
+  const m = bkModel();
+  // the sample goes off by itself once the business has something real
+  if (m.sample && bkReal(m.input)) {
+    BK.sample = false;
+    bkKeep('bzSample', '');
+    return bkHalf(phone);
+  }
+  const lay = bkLay(),
+    card = { trend: bkTrendCard, src: bkSrcCard, left: bkLeftCard, soon: bkSoonCard },
+    cards = lay.o
+      .filter(k => !lay.off.includes(k))
+      .map(k => card[k](m))
+      .join(''),
+    tiles = m.figs.map(f => bkTile(m, f)).join('');
+  return `<div class="bk ${phone ? 'ph' : ''}" id="bkHalf">${bkBar(m, phone)}${
+    m.sample
+      ? `<div class="bk-sample" id="bkSample"><span class="pill">Sample</span><span class="grow small">Every figure here is made up to show the layout. None of it is your business.</span><button class="link" data-act="bkSample">Hide</button></div>`
+      : ''
+  }<p class="bk-line" id="bkLine">${esc(m.r.label)}: ${esc(bizLine(m.v, m.g, { cur: m.set.cur, run: m.r.run }))}</p>${bkStartCard(m)}${
+    tiles
+      ? `<div class="bk-tiles" id="bkTiles" data-tour="biz.tiles">${tiles}</div>`
+      : `<section class="card" id="bkNone"><p class="small muted">Nothing to count for this period yet. Clients, enquiries and check-ins are counted as soon as there are some.</p><button class="link" data-act="bkSample">See it with sample figures</button></section>`
+  }<div class="bk-cols">${cards}</div></div>`;
+}
+
+/* ---------- a figure's page ---------- */
+function bkSeries(f, unit, m) {
+  return seriesRanges(unit, m.t).map(r => {
+    const v = bkCount(m.input, r, m.sample)[f.k];
+    return { r, v, tgt: targetFor(m.tg, f, r, m.set) };
+  });
+}
+function bkBarsHtml(f, s, m) {
+  const pt = x =>
+      x.v == null || x.v.v == null
+        ? null
+        : f.kind === 'rate'
+          ? x.v.of >= RATE_MIN
+            ? Math.round(x.v.v * 100)
+            : null
+          : x.v.v,
+    tgts = s.map(x => x.tgt).filter(x => x != null),
+    guide = tgts.length ? tgts[tgts.length - 1] : 0;
+  return chBox(
+    chBars(
+      s.map(x => ({
+        v: pt(x),
+        tone: x.r.run ? 'ember' : '',
+        tip: x.r.label + ': ' + (x.v ? figText(f, x.v, m.set.cur) : 'nothing'),
+      })),
+      {
+        h: 120,
+        guide,
+        guideLabel: guide ? 'Target' : '',
+        labels: s.map((x, i) => (i % 3 === 2 || i === s.length - 1 ? x.r.label : '')),
+      },
+    ),
+    'bk-ch',
+  );
+}
+function bkRowOpen(id) {
+  const [kind, x] = [id.slice(0, 1), id.slice(2)];
+  if (kind === 'l') {
+    const c = clientList().find(c => c.link === x);
+    return c ? `data-act="coClient" data-id="${esc(c.id)}"` : '';
+  }
+  if (kind === 'h') return `data-act="coClient" data-id="${esc(x)}"`;
+  if (kind === 'd') return `data-act="leadEdit" data-id="${esc(x)}"`;
+  if (kind === 'a') return 'data-act="tab" data-tab="biz"';
+  if (kind === 'f') return 'data-act="fmOpen"';
+  return '';
+}
+function bkRowName(row) {
+  if (row.n) return row.n;
+  if (row.id.startsWith('l:')) {
+    const c = clientList().find(c => c.link === row.id.slice(2));
+    return c ? c.name : 'A client';
+  }
+  return 'Someone';
+}
+function bkFigHtml(k) {
+  const m = bkModel(),
+    f = figOf(k);
+  if (!f) return '';
+  const val = m.v[k],
+    tgt = m.tgt[k],
+    g = m.g[k],
+    s = bkSeries(f, BK.unit, m),
+    rows = !m.sample && val && val.rows ? val.rows.slice().sort((a, b) => (a.d < b.d ? 1 : -1)) : [],
+    gaps = [];
+  if (k === 'leads' && val && val.rows && val.rows.some(x => !x.src))
+    gaps.push(
+      val.rows.filter(x => !x.src).length + ' with no source: add one on the lead to see where people come from.',
+    );
+  return `<div class="bk-fig" id="bkFig">${m.sample ? '<div class="bk-sample"><span class="pill">Sample</span><span class="grow small">Made-up figures, to show the layout.</span></div>' : ''}<div class="bk-fh"><b class="tn bk-fv">${esc(figText(f, val, m.set.cur) || 'Nothing yet')}</b>${bkGradePill(g)}</div><p class="small">${esc(m.r.label)}${
+    tgt != null
+      ? ' · target ' + (f.kind === 'rate' ? tgt + '%' : f.kind === 'money' ? bkMoney(tgt, m.set.cur) : tgt)
+      : ' · no target set'
+  }${bkCmp() && vsText(f, val, m.was[k], m.set.cur) ? ' · ' + vsText(f, val, m.was[k], m.set.cur) + ' ' + m.pr.label.toLowerCase() : ''}</p><div class="bk-how"><b>How it is counted</b><p class="small">${esc(f.how)}</p><span class="pill">${f.by}</span></div><div class="between"><h3>Over time</h3><div class="seg sm">${[
+    ['w', 'Weeks'],
+    ['m', 'Months'],
+  ]
+    .map(
+      ([u, l]) =>
+        `<button class="${BK.unit === u ? 'on' : ''}" data-act="bkUnit" data-u="${u}" data-k="${k}">${l}</button>`,
+    )
+    .join('')}</div></div>${bkBarsHtml(f, s, m)}${
+    gaps.length
+      ? `<div class="bk-miss"><b>What is missing</b>${gaps.map(x => `<p class="small">${esc(x)}</p>`).join('')}</div>`
+      : ''
+  }${
+    rows.length
+      ? `<h3>Behind this figure</h3><div class="bk-rows">${rows
+          .slice(0, 50)
+          .map(x => {
+            const act = bkRowOpen(x.id);
+            return `<${act ? `button ${act}` : 'div'} class="bk-r"><span class="grow">${esc(bkRowName(x))}${x.src ? `<span class="tiny muted"> · ${esc(bkSrcName(x.src))}</span>` : ''}</span><span class="tiny muted">${esc(x.d ? shortDate(x.d) : '')}</span></${act ? 'button' : 'div'}>`;
+          })
+          .join('')}</div>`
+      : ''
+  }</div>`;
+}
+A.bkFig = ({ k }) => {
+  BK.fig = k;
+  const f = figOf(k);
+  if (!f) return;
+  openSheet(`${sh(f.n)}<div class="sheet-b" id="bkFigB">${bkFigHtml(k)}</div>`, true);
+};
+A.bkUnit = ({ u, k }) => {
+  BK.unit = u === 'm' ? 'm' : 'w';
+  const b = $('#bkFigB');
+  if (b) b.innerHTML = bkFigHtml(k);
+};
+
+/* ---------- targets and settings ---------- */
+function bkTargetsHtml() {
+  const tg = bkTargets(),
+    set = bkSet(),
+    t = today(),
+    cur = (k, per) => targetAt(tg, k, per, per === 'w' ? bzMonday(t) : t.slice(0, 8) + '01'),
+    unit = f =>
+      f.kind === 'rate' ? '%' : f.kind === 'money' ? { EUR: '€', GBP: '£', USD: '$' }[set.cur] || set.cur : '',
+    days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return `<p class="small muted">Type the number you are aiming at, for a week, a month or neither. Nothing is filled in for you and no figure is compared with anyone else's. A change counts from the next week or month, so weeks already graded keep the target they had.</p><div class="bk-tg">${BIZ_FIGS.filter(
+    f => !f.ahead,
+  )
+    .map(f => {
+      const w = cur(f.k, 'w'),
+        mo = cur(f.k, 'm');
+      return `<div class="bk-tgr"><span class="grow"><b>${esc(f.n)}</b><span class="tiny muted" style="display:block">${f.dir === -1 ? 'At most' : 'At least'}${f.live ? '' : ' · counted once ' + f.from + ' is in use'}</span></span><label class="bk-tgi"><span class="tiny muted">A week</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="w" value="${w ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a week">${unit(f) ? `<i class="tiny muted">${unit(f)}</i>` : ''}</label><label class="bk-tgi"><span class="tiny muted">A month</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="m" value="${mo ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a month">${unit(f) ? `<i class="tiny muted">${unit(f)}</i>` : ''}</label></div>`;
+    })
+    .join(
+      '',
+    )}</div><h3 style="margin-top:var(--s5)">How figures are graded</h3><div class="bk-tgr"><span class="grow"><b>On target</b><span class="tiny muted" style="display:block">At this share of the target or better</span></span><label class="bk-tgi"><input class="inp sm" id="bkOn" inputmode="numeric" value="${set.on}"><i class="tiny muted">%</i></label></div><div class="bk-tgr"><span class="grow"><b>Close</b><span class="tiny muted" style="display:block">From this share; under it is Behind</span></span><label class="bk-tgi"><input class="inp sm" id="bkClose" inputmode="numeric" value="${set.close}"><i class="tiny muted">%</i></label></div><div class="f"><span class="small">Working days, for pace while a week or month runs</span><div class="row" style="gap:var(--s1);flex-wrap:wrap">${days
+    .map(
+      (d, i) =>
+        `<button class="chip ${set.days.includes(i) ? 'on' : ''}" data-act="bkDay" data-i="${i}" aria-pressed="${set.days.includes(i)}">${d}</button>`,
+    )
+    .join(
+      '',
+    )}</div></div><div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="f grow">Currency<select class="inp" id="bkCur">${[
+    'EUR',
+    'GBP',
+    'USD',
+    'AED',
+  ]
+    .map(c => `<option ${set.cur === c ? 'selected' : ''}>${c}</option>`)
+    .join(
+      '',
+    )}</select></label><label class="f grow">Time zone<input class="inp" id="bkTz" value="${esc(set.tz)}" maxlength="40" autocomplete="off"></label></div><p class="tiny muted">Weeks run Monday to Sunday in this time zone.</p>`;
+}
+A.bkTargets = () => {
+  BK.days = bkSet().days.slice();
+  openSheet(
+    `${sh('Targets')}<div class="sheet-b" id="bkTgB">${bkTargetsHtml()}</div><div class="sheet-f"><button class="btn" data-act="bkTargetsSave">Save</button></div>`,
+    true,
+  );
+};
+A.bkDay = ({ i }, el) => {
+  const n = +i,
+    d = BK.days || [];
+  BK.days = d.includes(n) ? d.filter(x => x !== n) : d.concat([n]).sort();
+  el.classList.toggle('on', BK.days.includes(n));
+  el.setAttribute('aria-pressed', String(BK.days.includes(n)));
+};
+A.bkTargetsSave = () => {
+  const t = today(),
+    tg = bkTargets(),
+    next = { w: bzPlus(bzMonday(t), 7), m: bzPlus(periodRange('tm', t).to, 1) },
+    now = { w: bzMonday(t), m: t.slice(0, 8) + '01' };
+  for (const el of document.querySelectorAll('#bkTgB [data-tg]')) {
+    const k = el.dataset.tg,
+      per = el.dataset.per,
+      raw = String(el.value || '')
+        .replace(/[€£$,\s%]/g, '')
+        .trim(),
+      v = raw === '' ? 0 : Number(raw),
+      had = targetAt(tg, k, per, now[per]);
+    if (!isFinite(v) || v < 0) return toast('A target is a number, 0 or more.');
+    if ((had ?? 0) === v) continue;
+    // the first target for a figure counts from this period; a change from the next one
+    const first = !tg.some(x => x.k === k && x.per === per);
+    tg.push({ k, per, v, from: first ? now[per] : next[per] });
+  }
+  const set = setClean({
+    on: num($('#bkOn').value),
+    close: num($('#bkClose').value),
+    days: BK.days,
+    cur: $('#bkCur').value,
+    tz: ($('#bkTz').value || '').trim(),
+  });
+  bkRec().tg = targetsClean(tg);
+  bkRec().set = set;
+  bkSave();
+  closeSheet();
+  render();
+  toast('Targets saved');
+};
+
+/* ---------- arrange the cards ---------- */
+function bkArrHtml() {
+  const lay = bkLay();
+  return `<p class="small muted">The tiles stay in one order so each figure is always in the same place. The cards under them are yours to order and hide.</p><div class="dh-arl">${lay.o
+    .map((k, i) => {
+      const name = BK_CARDS.find(c => c[0] === k)[1],
+        on = !lay.off.includes(k);
+      return `<div class="dh-ar"><span class="grow">${name}</span><button class="btn sm ghost ic-only" data-act="bkMove" data-k="${k}" data-d="-1" aria-label="Move ${name} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="btn sm ghost ic-only" data-act="bkMove" data-k="${k}" data-d="1" aria-label="Move ${name} down" ${i < lay.o.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button>${stSwitch('bkFlip', on, 'Show ' + name, `data-k="${k}"`)}</div>`;
+    })
+    .join('')}</div>${bkRec().lay ? '<button class="link" data-act="bkLayReset">Put it back as it was</button>' : ''}`;
+}
+A.bkArrange = () =>
+  openSheet(
+    `${sh('Arrange the Business half')}<div class="sheet-b" id="bkArr">${bkArrHtml()}</div><div class="sheet-f"><button class="btn" data-act="close">Done</button></div>`,
+    true,
+  );
+const bkLaySave = lay => {
+  bkRec().lay = lay;
+  if (!lay) delete bkRec().lay;
+  bkSave();
+  const b = $('#bkArr');
+  if (b) b.innerHTML = bkArrHtml();
+  render();
+};
+A.bkMove = ({ k, d }) => {
+  const lay = bkLay(),
+    i = lay.o.indexOf(k),
+    j = i + +d;
+  if (i < 0 || j < 0 || j >= lay.o.length) return;
+  [lay.o[i], lay.o[j]] = [lay.o[j], lay.o[i]];
+  bkLaySave(lay);
+};
+A.bkFlip = ({ k }) => {
+  const lay = bkLay();
+  lay.off = lay.off.includes(k) ? lay.off.filter(x => x !== k) : lay.off.concat([k]);
+  bkLaySave(lay);
+};
+A.bkLayReset = () => bkLaySave(null);
+
+/* ---------- export ---------- */
+A.bkExport = () =>
+  openSheet(
+    `${sh('Export figures')}<div class="sheet-b"><p class="small muted">A spreadsheet of your figures, with how each is counted at the top. No client's or lead's name is in it.${bkSample() ? ' These are the sample figures, and the file says so.' : ''}</p><button class="crow" data-act="bkCsv" data-u="w"><span class="grow"><b>The last 12 weeks</b><span class="small muted" style="display:block">A row a week</span></span>${ic('upload')}</button><button class="crow" data-act="bkCsv" data-u="m"><span class="grow"><b>The last 12 months</b><span class="small muted" style="display:block">A row a month</span></span>${ic('upload')}</button><button class="crow" data-act="bkCsvSrc"><span class="grow"><b>Where leads came from</b><span class="small muted" style="display:block">${esc(periodRange(bkPeriod(), today()).label)}</span></span>${ic('upload')}</button></div>`,
+    true,
+  );
+A.bkCsv = ({ u }) => {
+  const m = bkModel(),
+    rs = seriesRanges(u === 'm' ? 'm' : 'w', m.t),
+    vals = rs.map(r => bkCount(m.input, r, m.sample));
+  saveFile(
+    'ember-figures-' + (u === 'm' ? 'months' : 'weeks') + '.csv',
+    figuresCsv(rs, vals, { cur: m.set.cur, sample: m.sample }),
+    'text/csv',
+  );
+};
+A.bkCsvSrc = () => {
+  const m = bkModel();
+  saveFile('ember-lead-sources.csv', sourcesCsv((m.v.leads && m.v.leads.src) || {}, bkSrcName), 'text/csv');
+};
+
+/* ---------- the strip on the Coaching half: four figures the coach picks ---------- */
+const BK_STRIP0 = ['leads', 'newc', 'active', 'reply'];
+function bkStrip() {
+  if (!bkOn()) return '';
+  const m = bkModel('tm'),
+    pick = (Array.isArray(bkRec().strip) ? bkRec().strip : BK_STRIP0).filter(k => figOf(k)),
+    figs = pick.map(figOf).filter(f => m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null));
+  if (!figs.length) return '';
+  return `<div class="bk-strip" id="bkStrip">${figs
+    .map(
+      f =>
+        `<button class="bk-st" data-act="cmHalf" data-h="b"><span class="tiny muted">${esc(f.n)}</span><b class="tn">${esc(figText(f, m.v[f.k], m.set.cur))}</b>${bkGradePill(m.g[f.k])}</button>`,
+    )
+    .join('')}</div><p class="tiny muted bk-stn">${esc(m.r.label)}${m.sample ? ', sample figures' : ''}</p>`;
+}

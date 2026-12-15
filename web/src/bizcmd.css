@@ -1,0 +1,403 @@
+/* ---------- Coach Command's Business half (08vr-bizcmd.js, bizkpi.js) ----------
+   The Coaching / Business switch, the period bar, the figure tiles with their grade, the cards under them,
+   a figure's page, the Targets sheet and the strip on the Business card. Spacing uses the tokens (--s1 to --s7). */
+
+/* the switch: two halves of one page */
+.cm-sw {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  flex: none;
+}
+.cm-sw button {
+  min-height: 34px;
+  padding: 0 var(--s4);
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cm-sw button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow);
+}
+.cm-sw button:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 1px;
+}
+/* on a phone the switch is the width of the page, two equal halves */
+.cm-sw.ph {
+  display: flex;
+  width: 100%;
+}
+.cm-sw.ph button {
+  flex: 1 1 0;
+}
+.dh-hl .cm-sw {
+  display: flex;
+  width: max-content;
+  margin-top: var(--s3);
+}
+
+/* the half */
+.bk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+.bk.ph {
+  gap: var(--s3);
+  padding-bottom: var(--s5);
+}
+.bk.ph .bk-bar {
+  flex-wrap: nowrap;
+}
+.bk.ph .bk-per {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bk.ph .bk-per select {
+  width: 100%;
+  min-width: 0;
+}
+.bk.ph .bk-bar .grow {
+  display: none;
+}
+.bk-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.bk-bar .grow {
+  flex: 1 1 0;
+}
+.bk-per select {
+  min-width: 150px;
+}
+.bk.ph .bk-bar .btn {
+  flex: none;
+  padding: 0 var(--s2);
+}
+.bk-sample {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-sm);
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.bk-sample .pill {
+  flex: none;
+}
+.bk-line {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* figure tiles: four across on a wide screen, two on a phone */
+.bk-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--s3);
+}
+.bk.ph .bk-tiles {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+.bk-t {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--s4);
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  color: var(--ink);
+}
+.bk.ph .bk-t {
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+}
+.bk-t:hover {
+  border-color: var(--muted);
+}
+.bk-t:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+.bk-tl {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bk-t > b {
+  font-family: var(--display);
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+.bk.ph .bk-t > b {
+  font-size: 22px;
+}
+.bk-ts,
+.bk-tv {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-t .bk-g {
+  margin-top: 2px;
+}
+
+/* the grade: a word in a pill, never colour alone */
+.bk-g {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bk-g.ok {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.bk-g.mid {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+.bk-g.low {
+  background: var(--surface-2);
+  color: var(--bad);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+
+/* cards under the tiles */
+.bk-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+.bk.ph .bk-cols {
+  grid-template-columns: 1fr;
+  gap: var(--s3);
+}
+.bk-c {
+  margin: 0;
+  min-width: 0;
+}
+.bk-c h3 {
+  margin: 0;
+}
+.bk-c .between {
+  margin-bottom: var(--s3);
+}
+.bk-src {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.bk-sr {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 14px;
+}
+.bk-sr > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-sr .bar {
+  margin: 0;
+}
+.bk-lr {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.bk-lr:first-of-type {
+  border-top: 0;
+}
+.bk-lr select {
+  max-width: 46%;
+}
+.bk-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.bk-start h3 {
+  margin: 0;
+}
+.bk-start ol {
+  margin: 0;
+  padding-left: 1.3em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bk-start .row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* a figure's page */
+.bk-fig {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.bk-fh {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.bk-fv {
+  font-family: var(--display);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+}
+.bk-how,
+.bk-miss {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.bk-how p,
+.bk-miss p {
+  margin: 4px 0 0;
+}
+.bk-fig h3 {
+  margin: 0;
+}
+.bk-rows {
+  display: flex;
+  flex-direction: column;
+}
+.bk-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-size: 14px;
+  color: var(--ink);
+}
+.bk-r:first-child {
+  border-top: 0;
+}
+button.bk-r:hover {
+  background: var(--surface-2);
+}
+
+/* Targets */
+.bk-tg {
+  display: flex;
+  flex-direction: column;
+}
+.bk-tgr {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.bk-tg .bk-tgr:first-child {
+  border-top: 0;
+}
+.bk-tgi {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.bk-tgi > span {
+  min-width: 46px;
+}
+.bk-tgi input {
+  width: 84px;
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .bk-tgr {
+    flex-wrap: wrap;
+  }
+  .bk-tgr > .grow {
+    flex: 1 1 100%;
+  }
+  .bk-tgi input {
+    width: 72px;
+  }
+}
+
+/* the strip on the coaching half's Business card */
+.bk-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+.bk-st {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  text-align: left;
+  color: var(--ink);
+}
+.bk-st > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-st > b {
+  font-size: 17px;
+}
+@media (max-width: 440px) {
+  .bk-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.bk-ch {
+  margin-top: var(--s2);
+}
+@media (max-width: 359px) {
+  .bk.ph .bk-bl {
+    display: none;
+  }
+}

@@ -98,7 +98,7 @@ export const TOURS = {
     },
     {
       id: 'co-desk',
-      v: 4,
+      v: 5,
       t: 'Your desk',
       s: 'Who needs you today, at a glance.',
       mins: 1,
@@ -140,6 +140,12 @@ export const TOURS = {
           wide: 'desk',
           t: 'Make it yours',
           s: 'Arrange hides the cards you do not use and puts the rest in your order, Get set up included, so it can always be brought back. It is kept with your account.',
+        },
+        {
+          at: 'dash.switch',
+          go: 'co.home',
+          t: 'Coaching and Business',
+          s: 'Business turns this page to your figures: leads, new clients, who is active, who left and how fast you reply, each against a target you set. C and B switch on a computer.',
         },
       ],
     },
