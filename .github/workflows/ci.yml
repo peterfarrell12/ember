@@ -143,6 +143,9 @@ jobs:
       - name: Sales kept tidy (people brought in from a file, two leads joined, one thing done to several)
         working-directory: supabase
         run: npm run test:salestidy
+      - name: Sales, the researched set (first reply in working time, the show rate, what follows)
+        working-directory: supabase
+        run: npm run test:salesnext
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms

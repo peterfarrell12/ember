@@ -617,7 +617,7 @@ function renderChrome() {
   }
   // a setter or closer who does not coach has Sales and Me where a coach has Coach and Me (08vz-salesseat.js)
   if (!sw && !co && slSeat()) seatChip(m, wide || mine);
-  document.body.classList.toggle('slseat', slSeatMode());
+  document.body.classList.toggle('slseat', !!slSeatMode());
   document.body.classList.toggle('amco', sw && !co);
   $('#brandTag').textContent = gy ? 'Gym' : 'Coach';
   $('#brandTag').style.borderColor = '';

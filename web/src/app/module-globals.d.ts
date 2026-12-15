@@ -1303,6 +1303,13 @@ declare global {
   const zoneParts: typeof m90.zoneParts;
   const zoneTime: typeof m90.zoneTime;
   const plusDay: typeof m90.plusDay;
+  const SL_REPLY0: typeof m90.SL_REPLY0;
+  const SL_REPLY_PICK: typeof m90.SL_REPLY_PICK;
+  const replySet: typeof m90.replySet;
+  const workMins: typeof m90.workMins;
+  const inHours: typeof m90.inHours;
+  const minsWords: typeof m90.minsWords;
+  const waitFacts: typeof m90.waitFacts;
   const callFree: typeof m90.callFree;
   const openTimes: typeof m90.openTimes;
   const dayWords: typeof m90.dayWords;
@@ -1364,6 +1371,7 @@ declare global {
   const srTotal: typeof m92.srTotal;
   const srRate: typeof m92.srRate;
   const srRates: typeof m92.srRates;
+  const srReply: typeof m92.srReply;
   const srFunnel: typeof m92.srFunnel;
   const srMoved: typeof m92.srMoved;
   const srBreak: typeof m92.srBreak;

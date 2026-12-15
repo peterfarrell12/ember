@@ -478,7 +478,11 @@ function slFlag(l) {
   if (f.late) return `<span class="sl-flag due">${esc(l.next.what)}: was ${esc(inDate(l.next.due))}</span>`;
   if (f.due)
     return `<span class="sl-flag due">${esc(l.next.what)}: today${l.next.tm ? ' ' + esc(l.next.tm) : ''}</span>`;
-  if (f.fresh) return `<span class="sl-flag new">New · ${slAgo(l.at)}</span>`;
+  if (f.fresh) {
+    // working time only: the clock stands still outside the owner's replying hours
+    const w = waitFacts(l.at, Date.now(), replySet(SLS.settings));
+    return `<span class="sl-flag new ${w.late ? 'late' : ''}" data-wait="${w.mins}">New · ${esc(w.words)}</span>`;
+  }
   if (f.waiting) return `<span class="sl-flag wait">They wrote ${slAgo(l.lastAt)} ago</span>`;
   if (f.quiet) return `<span class="sl-flag quiet">Quiet ${leadQuiet(l, Date.now())} days</span>`;
   if (l.next) return `<span class="sl-flag">${esc(l.next.what)}: ${esc(inDate(l.next.due))}</span>`;
@@ -918,6 +922,7 @@ A.slStages = () => {
   SLS.ed = {
     stages: SLS.stages.map(s => ({ ...s })),
     quiet: slQuietDays(),
+    reply: replySet(SLS.settings),
     cur: slCur(),
     seatMoney: !!SLS.settings.seatMoney,
   };
@@ -946,6 +951,28 @@ function slEdDraw() {
     <div class="row" style="gap:8px;flex-wrap:wrap">${ed.stages.length < SL_STAGE_MAX && ed.stages.filter(s => s.kind === 'working').length < 4 ? `<button class="btn sm ghost" data-act="slEdAdd" data-kind="working">${ic('plus')} A stage for people you are talking to</button>` : ''}${ed.stages.length < SL_STAGE_MAX && !ed.stages.some(s => s.kind === 'offer') ? `<button class="btn sm ghost" data-act="slEdAdd" data-kind="offer">${ic('plus')} An “Offer made” stage</button>` : ''}</div>
     <div class="grp">Going quiet</div>
     <label class="f">Days with nothing said or planned before someone is “going quiet”<input class="inp" type="number" min="1" max="30" id="slEdQuiet" value="${ed.quiet}" style="max-width:120px"></label>
+    <div class="grp">Answering new people</div>
+    <p class="small muted">Someone new shows how long they have waited, and turns amber past what you aim for. Only your working time counts: the clock stands still outside these hours.</p>
+    <label class="f">Aim to answer within<select class="inp" id="slEdRm" style="max-width:180px">${SL_REPLY_PICK.concat(
+      SL_REPLY_PICK.some(([m]) => m === ed.reply.mins) ? [] : [[ed.reply.mins, minsWords(ed.reply.mins)]],
+    )
+      .map(([m, w]) => `<option value="${m}" ${m === ed.reply.mins ? 'selected' : ''}>${w}</option>`)
+      .join('')}</select></label>
+    <div class="row" style="gap:var(--s2);flex-wrap:wrap"><label class="f">From<input class="inp" type="time" id="slEdRf" value="${esc(ed.reply.from)}" style="max-width:130px"></label><label class="f">To<input class="inp" type="time" id="slEdRt" value="${esc(ed.reply.to)}" style="max-width:130px"></label></div>
+    <div class="row" style="gap:var(--s1);flex-wrap:wrap" id="slEdRd">${[
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]
+      .map(
+        (d, i) =>
+          `<button type="button" class="chip ${ed.reply.days.includes(i) ? 'on' : ''}" data-act="slEdRday" data-i="${i}" aria-pressed="${ed.reply.days.includes(i)}">${d}</button>`,
+      )
+      .join('')}</div>
     <div class="grp">Money</div>
     <label class="f">Currency for your sales figures<select class="inp" id="slEdCur" style="max-width:160px">${SL_CUR.map(c => `<option ${c === ed.cur ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
     ${slTeam() ? `<button class="chk" id="slEdSeat" data-act="slEdSeat" aria-pressed="${ed.seatMoney}"><span class="tb"></span><span>Let setters and closers see what a lead is worth and the money in their own figures</span></button>` : ''}`;
@@ -954,6 +981,21 @@ I.slEdName = el => (SLS.ed.stages[+el.dataset.i].n = el.value);
 const slEdKeep = () => {
   if ($('#slEdQuiet')) SLS.ed.quiet = Math.max(1, Math.min(30, parseInt($('#slEdQuiet').value, 10) || SL_QUIET_DAYS));
   if ($('#slEdCur')) SLS.ed.cur = $('#slEdCur').value;
+  if ($('#slEdRm')) {
+    const r = SLS.ed.reply,
+      f = $('#slEdRf').value,
+      t = $('#slEdRt').value;
+    r.mins = parseInt($('#slEdRm').value, 10) || r.mins;
+    if (f && t && f < t) Object.assign(r, { from: f, to: t });
+  }
+};
+A.slEdRday = ({ i }, el) => {
+  const r = SLS.ed.reply,
+    n = +i;
+  r.days = r.days.includes(n) ? r.days.filter(x => x !== n) : r.days.concat([n]).sort();
+  if (!r.days.length) r.days = [n];
+  el.classList.toggle('on', r.days.includes(n));
+  el.setAttribute('aria-pressed', String(r.days.includes(n)));
 };
 const slEdSwap = (i, j) => {
   slEdKeep();
@@ -991,7 +1033,14 @@ A.slEdSave = async (d, el) => {
   try {
     await (
       await slApi()
-    ).salesSettingsSave({ ...SLS.settings, stages, quiet: ed.quiet, cur: ed.cur, seatMoney: ed.seatMoney });
+    ).salesSettingsSave({
+      ...SLS.settings,
+      stages,
+      quiet: ed.quiet,
+      cur: ed.cur,
+      seatMoney: ed.seatMoney,
+      reply: { mins: ed.reply.mins, days: ed.reply.days, from: ed.reply.from, to: ed.reply.to },
+    });
     closeAll();
     await slLoad(true);
     render();

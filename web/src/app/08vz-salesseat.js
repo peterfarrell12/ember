@@ -23,12 +23,14 @@ const SEAT = { first: true, at: 0, busy: false, team: /** @type {string|null} */
 const seatKey = () => 'ember:slSeat:' + (Store.uid || '');
 /* does this person work in someone's Sales without coaching themselves? (the browser test says so itself) */
 const slSeat = () =>
-  !DEMO &&
-  guided() &&
-  !amCoach() &&
-  (slStand()
-    ? !!(/** @type {any} */ (window).__salesStand.seatOnly)
-    : coachingOn() && !!Store.uid && LS.get(seatKey()) === '1');
+  !!(
+    !DEMO &&
+    guided() &&
+    !amCoach() &&
+    (slStand()
+      ? /** @type {any} */ (window).__salesStand.seatOnly
+      : coachingOn() && Store.uid && LS.get(seatKey()) === '1')
+  );
 /* and are they in it now, rather than in their own diary? */
 const slSeatMode = () => slSeat() && !isCoach() && !isGym() && LS.get('ember:slSeatMe') !== '1';
 /* Sales laid out for a computer: a coach's workspace, or a seat's own frame */

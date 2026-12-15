@@ -1240,6 +1240,7 @@ export function salesLocal(seed) {
         leadTz: l.tz || '',
       };
       db.calls.push(c);
+      if (!l.firstTouch) l.firstTouch = c.bookedAt;
       ev(lead, 'call', { call: c.id, n: t.n, at: c.at, mins: t.mins, by: 'team' });
       if (['new', 'working', 'nurture', 'lost'].includes(l.kind)) {
         const to = stageForKind(stages(), 'booked');
@@ -1374,7 +1375,16 @@ export function salesLocal(seed) {
     if (!from || !to || to < from) refuse('bad_period');
     if (!['', 'src', 'setter', 'closer'].includes(by)) refuse('bad_by');
     const role = seed.role || 'owner';
-    return figuresLocal(db, { from, to, by, role, me, money: role === 'owner' || !!db.settings.seatMoney, now: now() });
+    return figuresLocal(db, {
+      from,
+      to,
+      by,
+      role,
+      me,
+      money: role === 'owner' || !!db.settings.seatMoney,
+      now: now(),
+      settings: db.settings,
+    });
   };
   for (const l of seed.leads || []) {
     const { _events, _tasks, _calls, _sale, ...row } = l;

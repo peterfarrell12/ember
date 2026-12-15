@@ -23,7 +23,17 @@ test('a rate is a percentage only with five or more behind it', () => {
 });
 
 test('who showed is counted from calls with an answer', () => {
-  const r = srRates({ leads: 10, contacted: 8, due: 8, noout: 2, showed: 3, showedLeads: 6, wonOfShowed: 3 });
+  // eight due: three showed, three did not, two have no answer yet; a call still to come is in neither
+  const r = srRates({
+    leads: 10,
+    contacted: 8,
+    due: 9,
+    noout: 2,
+    noshow: 3,
+    showed: 3,
+    showedLeads: 6,
+    wonOfShowed: 3,
+  });
   assert.equal(r[0].words, '80%');
   assert.deepEqual([r[1].n, r[1].of, r[1].words], [3, 6, '50%']);
   assert.equal(r[2].words, '50%');
@@ -217,4 +227,83 @@ test('by source the rows add up to the whole, and a seat is given only its own r
   const seat = figuresLocal(db(), { ...dec, role: 'setter', me: 's1', money: false }).rows[0];
   assert.equal(seat.leads, 2);
   assert.equal('contracted' in seat, false);
+});
+
+test('time to first reply is a median of working time, and a count under five', async () => {
+  const { srReply, srTotal } = await import('../src/app/salesreport.js');
+  assert.equal(srReply({ replied: 0 }), null);
+  assert.deepEqual(
+    [srReply({ replied: 3, replyMed: 20 }).words, srReply({ replied: 3, replyMed: 20 }).med],
+    ['3 answered', null],
+  );
+  assert.equal(srReply({ replied: 6, replyMed: 200 }).words, '3 h 20 min');
+  // rows by source cannot be added into one median: the whole comes from the row asked for on its own
+  assert.equal(
+    srTotal([
+      { replied: 5, replyMed: 10 },
+      { replied: 5, replyMed: 90 },
+    ]).replyMed,
+    undefined,
+  );
+  assert.equal(srTotal([{ replied: 5, replyMed: 10 }]).replyMed, 10);
+});
+
+test('working minutes stand still outside the replying hours, as the database counts them', async () => {
+  const { workMins, replySet, waitFacts, inHours, minsWords } = await import('../src/app/salescalls.js');
+  const set = replySet({ calls: { tz: 'Europe/Dublin' } });
+  assert.deepEqual([set.mins, set.from, set.to, set.days], [60, '09:00', '18:00', [0, 1, 2, 3, 4]]);
+  // Monday 14 December 2026, Dublin is on UTC in winter
+  assert.equal(workMins('2026-12-14T10:00:00Z', '2026-12-14T10:45:00Z', set), 45);
+  assert.equal(workMins('2026-12-14T17:30:00Z', '2026-12-15T09:30:00Z', set), 60, 'overnight is not counted');
+  assert.equal(workMins('2026-12-11T17:00:00Z', '2026-12-14T10:00:00Z', set), 120, 'nor the weekend');
+  assert.equal(workMins('2026-12-12T10:00:00Z', '2026-12-13T10:00:00Z', set), 0, 'a weekend enquiry has no clock yet');
+  assert.equal(workMins('2026-12-14T10:00:00Z', '2026-12-14T09:00:00Z', set), 0);
+  // summer: 09:00 in Dublin is 08:00 UTC
+  assert.equal(workMins('2026-06-15T07:00:00Z', '2026-06-15T08:30:00Z', set), 30);
+  assert.equal(inHours('2026-12-14T08:59:00Z', set), false);
+  assert.equal(inHours('2026-12-14T09:00:00Z', set), true);
+  const now = Date.parse('2026-12-14T12:10:00Z');
+  assert.deepEqual(
+    [waitFacts('2026-12-14T09:00:00Z', now, set).words, waitFacts('2026-12-14T09:00:00Z', now, set).late],
+    ['waiting 3 h', true],
+  );
+  assert.equal(waitFacts('2026-12-14T11:40:00Z', now, set).late, false);
+  assert.equal(waitFacts('2026-12-12T20:00:00Z', Date.parse('2026-12-12T21:00:00Z'), set).words, 'out of hours');
+  // the owner's own hours and days; anything unsound falls back
+  const own = replySet({ reply: { mins: 15, days: [5, 6, 9], from: '10:00', to: '14:00' }, tz: 'Europe/London' });
+  assert.deepEqual([own.mins, own.days, own.from, own.tz], [15, [5, 6], '10:00', 'Europe/London']);
+  assert.equal(replySet({ reply: { from: '18:00', to: '09:00', mins: 1 } }).from, '09:00');
+  assert.equal(replySet({ reply: { mins: 1 } }).mins, 5);
+  assert.equal(minsWords(200), '3 h 20 min');
+  assert.equal(minsWords(12), '12 min');
+});
+
+test('the stand-in counts no shows and first replies as sales_figures does', async () => {
+  const { figuresLocal } = await import('../src/app/salesreport.js');
+  const at = h => new Date(Date.parse('2026-12-14T09:00:00Z') + h * 36e5).toISOString();
+  const lead = (id, inH, touchH, more = {}) => ({
+    id,
+    at: at(inH),
+    firstTouch: touchH == null ? null : at(touchH),
+    src: 'ig',
+    ...more,
+  });
+  const data = {
+    leads: [
+      lead('a', 0, 1),
+      lead('b', 0, 3),
+      lead('c', 1, 1.5),
+      lead('d', 2, null),
+      lead('e', 0, 0.2, { imported: true }),
+    ],
+    calls: [
+      { id: 'c1', lead: 'a', at: at(2), bookedAt: at(1), outcome: 'showed' },
+      { id: 'c2', lead: 'b', at: at(3), bookedAt: at(1), outcome: 'no_show' },
+      { id: 'c3', lead: 'c', at: at(4), bookedAt: at(1), outcome: null },
+      { id: 'c4', lead: 'd', at: at(200), bookedAt: at(1), outcome: null },
+    ],
+  };
+  const [x] = figuresLocal(data, { from: '2026-12-01', to: '2026-12-31', role: 'owner', now: Date.parse(at(30)) }).rows;
+  assert.deepEqual([x.due, x.showed, x.noshow, x.noout], [4, 1, 1, 1]);
+  assert.deepEqual([x.replied, x.replyMed], [3, 60], 'the imported one is not timed; the middle of 30, 60 and 180');
 });

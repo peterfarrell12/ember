@@ -29,6 +29,34 @@ const slrBys = () =>
 const slrBy = () => (slrBys().some(([k]) => k === SLR.by) ? SLR.by : 'src');
 const slrKey = () => [SLS.ws, slrPeriod(), slrBy(), today(), SLS.sample ? 's' : ''].join('|');
 
+/* Targets are Coach Command's (set there, kept in the coach's own record): the report only reads them, for
+   the owner, never for a seat or the sample. A figure with no target shows none; a running period is held
+   against its target scaled by the working days gone, as Command grades it. */
+const SLR_FIG = { leads: 'leads', booked: 'calls', show: 'show', close: 'close', contracted: 'contracted' };
+const slrTgOn = () => slOwner() && !SLS.sample && typeof bkTargets === 'function' && (coachingOn() || slStand());
+function slrGrade(k, val) {
+  if (!slrTgOn()) return null;
+  const f = figOf(SLR_FIG[k] || '');
+  if (!f || (f.kind === 'money' && !slrCash())) return null;
+  const { r } = srRanges(slrPeriod(), today()),
+    set = bkSet(),
+    tgt = targetFor(bkTargets(), f, r, set);
+  if (tgt == null) return null;
+  return { f, tgt, set, g: gradeOf(f, val, tgt, { share: paceShare(r, today(), set), set }) };
+}
+function slrGradeHtml(k, val) {
+  const x = slrGrade(k, val);
+  if (!x) return '';
+  return `<span class="slr-tg" data-tg="${k}"><span class="tiny muted">Target ${esc(bzAmount(x.f, x.tgt, x.set.cur))}</span>${x.g ? `<span class="bk-g ${x.g}">${GRADE_WORD[x.g]}</span>` : ''}</span>`;
+}
+const slrRateVal = q => (q.of ? { v: q.n / q.of, n: q.n, of: q.of } : undefined);
+function slrTargetsLine() {
+  if (!slrTgOn()) return '';
+  const tg = bkTargets(),
+    any = Object.values(SLR_FIG).some(k => targetLatest(tg, k, 'w') || targetLatest(tg, k, 'm'));
+  return `<p class="tiny muted" id="slrTgLine">${any ? 'Targets are the ones you set in Coach Command. A period still running is held against the working days gone.' : 'Set a target in Coach Command and it is shown here against each figure.'} <button class="link" data-act="bkTargets">${any ? 'Change targets' : 'Set targets'}</button></p>`;
+}
+
 async function slrLoad() {
   const key = slrKey();
   if (SLR.busy === key) return;
@@ -114,27 +142,28 @@ function slReport() {
       <div class="slr-fun">${funnel
         .map(s => {
           const moved = srMoved(s.n, d.was[s.k]);
-          return `<div class="slr-step" data-k="${s.k}"><span class="slr-step-n">${esc(s.label)}</span><span class="slr-bar"><i style="width:${s.n ? Math.max(3, s.w) : 0}%"></i></span><b class="tn">${s.n}</b><span class="tiny muted slr-step-m">${esc(moved)}</span></div>`;
+          return `<div class="slr-step" data-k="${s.k}"><span class="slr-step-n">${esc(s.label)}</span><span class="slr-bar"><i style="width:${s.n ? Math.max(3, s.w) : 0}%"></i></span><b class="tn">${s.n}</b><span class="tiny muted slr-step-m">${esc(moved)}</span>${slrGradeHtml(s.k, { v: s.n })}</div>`;
         })
         .join('')}</div>
       <p class="tiny muted">Before means ${esc(lowerFirst(prev.label))}. ${x.noout ? `${x.noout} ${x.noout === 1 ? 'call that is over has' : 'calls that are over have'} no answer yet, so ${x.noout === 1 ? 'it is' : 'they are'} left out of who showed.` : ''}</p>
+      ${slrTargetsLine()}
     </section>
-    <section class="card stack" id="slrRates"><h2>Three rates</h2><div class="slr-rates">${rates
+    <section class="card stack" id="slrRates"><h2>How it is going</h2><div class="slr-rates">${rates
       .map(
         q =>
-          `<div class="slr-rate" data-k="${q.k}"><span class="tiny muted">${esc(q.label)}</span><b class="${q.pct == null ? 'slr-count' : 'tn'}">${esc(q.words)}</b><span class="tiny muted">${q.pct == null ? (q.of ? 'Too few to call a rate' : '') : `${q.n} of ${q.of}`}</span><span class="tiny muted slr-how">${esc(q.how)}</span></div>`,
+          `<div class="slr-rate" data-k="${q.k}"><span class="tiny muted">${esc(q.label)}</span><b class="${q.pct == null ? 'slr-count' : 'tn'}">${esc(q.words)}</b><span class="tiny muted">${q.pct == null ? (q.of ? 'Too few to call a rate' : '') : `${q.n} of ${q.of}`}</span>${slrGradeHtml(q.k, slrRateVal(q))}<span class="tiny muted slr-how">${esc(q.how)}</span></div>`,
       )
-      .join('')}</div></section>
+      .join('')}${slrReplyHtml(x)}</div></section>
     ${
       cash
         ? `<section class="card stack" id="slrMoney"><div class="between"><h2>Money</h2><span class="pill slx-typed">Typed in</span></div><div class="slr-rates">${[
-            ['Agreed', x.contracted, 'What the sales made in this period were worth.', d.was.contracted],
+            ['Agreed', x.contracted, 'What the sales made in this period were worth.', d.was.contracted, 'contracted'],
             ['Collected', x.collected, 'Payments dated in this period, refunds taken off.', d.was.collected],
             ...(x.refunds ? [['Refunds', x.refunds, 'The refunds alone.', null]] : []),
           ]
             .map(
-              ([k, v, how, was]) =>
-                `<div class="slr-rate"><span class="tiny muted">${k}</span><b class="tn">${esc(moneyWords(v, slCur()))}</b><span class="tiny muted">${was == null ? '' : 'Before: ' + esc(moneyWords(was, slCur()))}</span><span class="tiny muted slr-how">${how}</span></div>`,
+              ([k, v, how, was, fig]) =>
+                `<div class="slr-rate"><span class="tiny muted">${k}</span><b class="tn">${esc(moneyWords(v, slCur()))}</b><span class="tiny muted">${was == null ? '' : 'Before: ' + esc(moneyWords(was, slCur()))}</span>${fig ? slrGradeHtml(fig, { v: Number(v) || 0 }) : ''}<span class="tiny muted slr-how">${how}</span></div>`,
             )
             .join(
               '',
@@ -144,6 +173,13 @@ function slReport() {
     ${slrParts(d, r, cash)}`;
 }
 const lowerFirst = s => srLower(s);
+/* Time to first reply, beside the rates: working time only, by the owner's replying hours */
+function slrReplyHtml(x) {
+  const q = srReply(x);
+  if (!q) return '';
+  const set = replySet(SLS.settings);
+  return `<div class="slr-rate" data-k="reply" id="slrReply"><span class="tiny muted">Time to first reply</span><b class="${q.med == null ? 'slr-count' : 'tn'}">${esc(q.words)}</b><span class="tiny muted">${esc(q.sub)}</span><span class="tiny muted slr-how">From someone coming in to the first message logged or call booked, counting only ${esc(set.from)} to ${esc(set.to)} on your working days. You aim for ${esc(minsWords(set.mins))}.</span></div>`;
+}
 
 function slrParts(d, r, cash) {
   const by = slrBy(),
@@ -155,10 +191,10 @@ function slrParts(d, r, cash) {
         : '';
   return `<section class="card stack" id="slrParts"><div class="between slr-ph"><h2>${bys.length > 1 ? 'Broken down' : 'Where they came from'}</h2>${seg}</div>${
     rows.length
-      ? `<div class="slr-tw"><table class="slr-t"><thead><tr><th scope="col">${by === 'src' ? 'Source' : 'Person'}</th><th scope="col">Came in</th><th scope="col">Calls</th><th scope="col">Showed</th><th scope="col">Said yes</th><th scope="col">Close</th>${cash ? '<th scope="col">Agreed</th><th scope="col">Collected</th>' : ''}</tr></thead><tbody>${rows
+      ? `<div class="slr-tw"><table class="slr-t"><thead><tr><th scope="col">${by === 'src' ? 'Source' : 'Person'}</th><th scope="col">Came in</th><th scope="col">Calls</th><th scope="col">Showed</th><th scope="col">Said yes</th><th scope="col">Close</th><th scope="col">First reply</th>${cash ? '<th scope="col">Agreed</th><th scope="col">Collected</th>' : ''}</tr></thead><tbody>${rows
           .map(
             x =>
-              `<tr data-k="${esc(x.k)}"><th scope="row">${x.k ? `<button class="link" data-act="slrRow" data-k="${esc(x.k)}">${esc(x.label)}</button>` : esc(x.label)}</th><td class="tn">${x.leads || 0}</td><td class="tn">${x.booked || 0}</td><td class="tn">${x.showed || 0}</td><td class="tn">${x.won || 0}</td><td>${esc(x.rates[2].of ? x.rates[2].words : '')}</td>${cash ? `<td class="tn">${esc(moneyWords(x.contracted, slCur()))}</td><td class="tn">${esc(moneyWords(x.collected, slCur()))}</td>` : ''}</tr>`,
+              `<tr data-k="${esc(x.k)}"><th scope="row">${x.k ? `<button class="link" data-act="slrRow" data-k="${esc(x.k)}">${esc(x.label)}</button>` : esc(x.label)}</th><td class="tn">${x.leads || 0}</td><td class="tn">${x.booked || 0}</td><td class="tn">${x.showed || 0}</td><td class="tn">${x.won || 0}</td><td>${esc(x.rates[2].of ? x.rates[2].words : '')}</td><td>${esc((srReply(x) || { words: '' }).words)}</td>${cash ? `<td class="tn">${esc(moneyWords(x.contracted, slCur()))}</td><td class="tn">${esc(moneyWords(x.collected, slCur()))}</td>` : ''}</tr>`,
           )
           .join(
             '',

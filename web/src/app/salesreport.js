@@ -8,6 +8,7 @@
    tests; it must count the way the database does, and web/test/salesreport.test.mjs holds it to the same
    cases as supabase/tests/sales.sql. */
 import { RATE_MIN, PERIODS, periodRange, prevRange } from './bizkpi.js';
+import { workMins, minsWords, replySet } from './salescalls.js';
 
 /** The periods the report offers: Coach Command's own, so a week means the same on both pages. */
 export const SR_PERIODS = PERIODS.filter(([k]) => ['tw', 'lw', 'tm', 'lm', 'tq', '12w'].includes(k));
@@ -18,7 +19,19 @@ export function srRanges(p, today) {
   return { r, prev: prevRange(r) };
 }
 
-const COUNT = ['leads', 'contacted', 'booked', 'due', 'showed', 'noout', 'showedLeads', 'wonOfShowed', 'won'];
+const COUNT = [
+  'leads',
+  'contacted',
+  'booked',
+  'due',
+  'showed',
+  'noout',
+  'noshow',
+  'replied',
+  'showedLeads',
+  'wonOfShowed',
+  'won',
+];
 const MONEY = ['contracted', 'collected', 'refunds', 'pipeline'];
 const num = (/** @type {unknown} */ v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -32,6 +45,8 @@ export function srTotal(rows) {
     out = /** @type {Record<string, any>} */ ({ k: '' });
   for (const k of COUNT) out[k] = list.reduce((n, x) => n + num(x[k]), 0);
   if (list.some(x => 'contracted' in x)) for (const k of MONEY) out[k] = list.reduce((n, x) => n + num(x[k]), 0);
+  // a median cannot be added up: one row carries its own, several rows have none for the whole
+  if (list.length === 1 && list[0].replyMed != null) out.replyMed = num(list[0].replyMed);
   return out;
 }
 
@@ -62,8 +77,8 @@ export function srRates(row) {
     {
       k: 'show',
       label: 'Showed up',
-      ...srRate(x.showed, num(x.due) - num(x.noout)),
-      how: 'Of the calls that were due and have an answer, those who showed.',
+      ...srRate(x.showed, num(x.showed) + num(x.noshow)),
+      how: 'Of the calls that were due and have an answer, those who showed. A call still to come is not counted.',
     },
     {
       k: 'close',
@@ -72,6 +87,21 @@ export function srRates(row) {
       how: 'Of the people whose first call they showed for fell in this period, those who became a sale.',
     },
   ];
+}
+
+/**
+ * Time to first reply: the median working time from someone coming in to the first thing the team did for
+ * them. With fewer than five answered it is a count, never a time.
+ * @param {any} row
+ * @returns {{ n: number, med: number | null, words: string, sub: string } | null}
+ */
+export function srReply(row) {
+  const x = row || {},
+    n = num(x.replied);
+  if (!n) return null;
+  if (n < RATE_MIN || x.replyMed == null)
+    return { n, med: null, words: n + ' answered', sub: n < RATE_MIN ? 'Too few to call a usual time' : '' };
+  return { n, med: num(x.replyMed), words: minsWords(x.replyMed), sub: 'The middle of ' + n + ' first replies' };
 }
 
 /** The funnel, widest first; each step's share of the first. @param {any} row */
@@ -155,6 +185,9 @@ export function srCsv(r, total, rows, byWord) {
       ['due', 'Calls due'],
       ['showed', 'Showed up'],
       ['noout', 'No answer yet'],
+      ['noshow', 'No show'],
+      ['replied', 'Answered, timed'],
+      ['replyMed', 'First reply, working minutes (median)'],
       ['won', 'Said yes'],
       ...(money
         ? [
@@ -165,7 +198,9 @@ export function srCsv(r, total, rows, byWord) {
         : []),
     ],
     line = (/** @type {string} */ name, /** @type {any} */ x) =>
-      [name, ...cols.map(([k]) => num(x[k]))].map(cell).join(',');
+      [name, ...cols.map(([k]) => (k === 'replyMed' && (x[k] == null || num(x.replied) < RATE_MIN) ? '' : num(x[k])))]
+        .map(cell)
+        .join(',');
   return [
     ['Sales report', r.label, r.from, r.to].map(cell).join(','),
     [byWord, ...cols.map(c => c[1])].map(cell).join(','),
@@ -177,7 +212,7 @@ export function srCsv(r, total, rows, byWord) {
 /**
  * sales_figures for the in-memory workspace. Days are read in the device's own time zone.
  * @param {{ leads: any[], calls: any[], sales?: any[], pays?: any[] }} db
- * @param {{ from: string, to: string, by?: string, role?: string, me?: string, money?: boolean, now?: number }} o
+ * @param {{ from: string, to: string, by?: string, role?: string, me?: string, money?: boolean, now?: number, settings?: any }} o
  */
 export function figuresLocal(db, o) {
   const by = o.by || '',
@@ -203,11 +238,18 @@ export function figuresLocal(db, o) {
   const shows = Object.values(first),
     keys = [...new Set([...ld, ...cl, ...sl].map(x => x.k))],
     due = (/** @type {any} */ c) => inT(c.at) && !c.cancelledAt,
+    rset = replySet(o.settings || {}),
+    median = (/** @type {number[]} */ a) => {
+      const s = a.slice().sort((p, q) => p - q),
+        m = s.length >> 1;
+      return !s.length ? null : Math.round(s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2);
+    },
     rows = keys.map(k => {
       const L = ld.filter(x => x.k === k),
         C = cl.filter(x => x.k === k),
         S = sl.filter(x => x.k === k),
         F = shows.filter(x => x.k === k && inT(x.at)),
+        R = L.filter(l => inT(l.at) && l.firstTouch && !l.imported && !l.old),
         P = (db.pays || []).filter(p => S.some(s => s.id === p.sale) && p.on >= o.from && p.on <= o.to),
         row = /** @type {Record<string, any>} */ ({
           k,
@@ -217,6 +259,9 @@ export function figuresLocal(db, o) {
           due: C.filter(due).length,
           showed: C.filter(c => due(c) && c.outcome === 'showed').length,
           noout: C.filter(c => due(c) && !c.outcome && new Date(c.at).getTime() < now).length,
+          noshow: C.filter(c => due(c) && c.outcome === 'no_show').length,
+          replied: R.length,
+          replyMed: median(R.map(l => workMins(l.at, l.firstTouch, rset))),
           showedLeads: F.length,
           wonOfShowed: F.filter(f => sl.some(s => s.lead === f.lead)).length,
           won: S.filter(s => inT(s.wonAt)).length,

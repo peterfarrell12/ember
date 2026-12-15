@@ -138,7 +138,7 @@ await step('someone in a seat reads their own figures and no money', async () =>
   await pg.waitForSelector('#slrFunnel');
   assert.equal(await pg.locator('#slrMoney').count(), 0);
   assert.doesNotMatch(await pg.innerText('#slPage'), /€/);
-  assert.equal(await pg.locator('#slrParts thead th').count(), 6);
+  assert.equal(await pg.locator('#slrParts thead th').count(), 7); // the six counts and the time to a first reply; no money columns
   assert.deepEqual(pg.qaErrors, []);
   await pg.context().close();
 });

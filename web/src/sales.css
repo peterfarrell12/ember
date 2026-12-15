@@ -1964,3 +1964,16 @@ body.slseat #chipYou {
 body.slseat #asFab {
   display: none;
 }
+
+/* someone new who has waited past what the owner aims for */
+.sl-flag.new.late {
+  color: var(--warn, #b45309);
+  font-weight: 600;
+}
+/* a target from Coach Command beside a figure of the report */
+.slr-tg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
