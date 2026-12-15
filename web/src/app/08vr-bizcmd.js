@@ -102,7 +102,7 @@ const bkPeriod = () => {
 const bkCmp = () => (BK.cmp == null ? (BK.cmp = bkLocal('bzCmp', '1') === '1') : BK.cmp);
 const bkCount = (input, r, sample) => (sample ? sampleFigures(r) : bkSales(countFigures(input, r), r));
 
-/* ---------- the Sales area's figures, from its one function (sales_figures), once Sales is in the app ----------
+/* ---------- the Sales and Money areas' figures, from their own functions (sales_figures, money_figures) ----------
    Asked for once a stretch of days and kept for five minutes; the page is drawn again when they come. Until then,
    or without Sales, what the device counted stands. */
 const BK_SF_KEEP = 5 * 60e3;
@@ -111,28 +111,49 @@ function bkSales(v, r) {
   const key = r.from + '|' + r.to,
     got = (BK.sf || (BK.sf = {}))[key];
   if (!got || Date.now() - got.at > BK_SF_KEEP) bkSalesAsk(key, r);
-  return got && got.row ? salesMerge(v, got.row, got.src) : v;
+  const withSales = got && got.row ? salesMerge(v, got.row, got.src) : v;
+  return got && got.money ? moneyMerge(withSales, got.money, bkSet().cur) : withSales;
 }
 async function bkSalesAsk(key, r) {
   if (BK.sf[key] && BK.sf[key].busy) return;
   const was = BK.sf[key];
   BK.sf[key] = { ...(was || {}), busy: 1, at: (was && was.at) || 0 };
   let row = null,
-    src = [];
+    src = [],
+    money = null;
+  let api = null;
   try {
-    const api = await cgApi();
-    if (typeof api.salesFigures !== 'function') throw 0;
-    const [a, b] = await Promise.all([
-      api.salesFigures(Store.uid, r.from, r.to, ''),
-      api.salesFigures(Store.uid, r.from, r.to, 'src'),
-    ]);
-    row = (a && a.rows && a.rows[0]) || null;
-    src = (b && b.rows) || [];
+    api = await cgApi();
   } catch {
-    // no Sales area yet, or it could not be read: the device's own count stands
+    // signed out or offline: the device's own count stands
   }
-  const changed = JSON.stringify([row, src]) !== JSON.stringify([was && was.row, was && was.src]);
-  BK.sf[key] = { row, src, at: Date.now() };
+  // Sales and Money are asked apart, so one that cannot be read leaves the other's figures standing
+  await Promise.all([
+    (async () => {
+      try {
+        if (!api || typeof api.salesFigures !== 'function') return;
+        const [a, b] = await Promise.all([
+          api.salesFigures(Store.uid, r.from, r.to, ''),
+          api.salesFigures(Store.uid, r.from, r.to, 'src'),
+        ]);
+        row = (a && a.rows && a.rows[0]) || null;
+        src = (b && b.rows) || [];
+      } catch {
+        // no Sales area yet, or it could not be read
+      }
+    })(),
+    (async () => {
+      try {
+        if (!api || typeof api.moneyFigures !== 'function') return;
+        money = (await api.moneyFigures(r.from, r.to, null)) || null;
+      } catch {
+        // no Money area yet, or it could not be read
+      }
+    })(),
+  ]);
+  const changed =
+    JSON.stringify([row, src, money]) !== JSON.stringify([was && was.row, was && was.src, was && was.money]);
+  BK.sf[key] = { row, src, money, at: Date.now() };
   if (changed && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
 }
 
@@ -173,6 +194,7 @@ function bkTile(m, f) {
       figSub(f, val),
       f.by === 'Typed' ? 'Typed in' : '',
       f.ahead ? 'Next 30 days' : '',
+      val && val.est ? 'Estimate, under 5 paying' : '',
       tgt != null ? 'Target ' + bzAmount(f, tgt, m.set.cur) : '',
       pace != null ? 'On pace for ' + bzAmount(f, pace, m.set.cur) : '',
     ].filter(Boolean),

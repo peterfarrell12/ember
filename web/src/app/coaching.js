@@ -1376,6 +1376,9 @@ export function coachingApi(client, userId) {
     salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
     /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
+    /** Money's figures for the caller's own business (client_terms migration): cash collected, recurring income,
+     * renewals and the rest. by: null for the whole stretch, 'week' or 'month' for buckets. */
+    moneyFigures: (from, to, by = null) => rpc('money_figures', { p_from: from, p_to: to, p_by: by }),
   };
 }
 

@@ -260,3 +260,23 @@ test("the Sales area's figures: leads from Sales, show rate with only no-shows a
   assert.match(bizLine({ leads: { v: 1159 } }, {}), /^1,159 leads in\./);
   assert.equal(bzAmount(figOf('cash'), 18860), '€18,860');
 });
+
+test("Money's figures: cash collected from every payment, in the business's currency, nothing converted", async () => {
+  const { moneyMerge } = await import('../src/app/bizkpi.js');
+  const rows = [
+    { key: 'cash_collected', currency: 'EUR', bucket: null, value: 1100, n: 5, prev: null, left_out: null },
+    { key: 'cash_collected', currency: 'GBP', bucket: null, value: 300, n: 1, prev: null, left_out: null },
+    { key: 'mrr', currency: 'EUR', bucket: null, value: 2400, n: 12, prev: null, left_out: null },
+    { key: 'renewals_due_30', currency: '', bucket: null, value: 3, n: 3, prev: null, left_out: null },
+    { key: 'avg_client_value', currency: 'EUR', bucket: null, value: 180, n: 4, prev: null, left_out: 'estimate' },
+  ];
+  const v = moneyMerge({ leads: { v: 11 } }, rows, 'EUR');
+  assert.equal(v.cash.v, 1100, 'the euro payments, Sales’ among them');
+  assert.equal(v.mrr.v, 2400);
+  assert.equal(v.renew.v, 3);
+  assert.deepEqual([v.acv.v, v.acv.est], [180, 1]);
+  assert.equal(v.leads.v, 11, 'what was there stays');
+  assert.equal(moneyMerge({}, rows, 'GBP').cash.v, 300);
+  assert.equal(moneyMerge({}, rows, 'USD').cash, undefined, 'another currency is not converted');
+  assert.deepEqual(moneyMerge({ a: 1 }, null), { a: 1 });
+});

@@ -1383,6 +1383,7 @@ declare global {
   const figuresCsv: typeof m93.figuresCsv;
   const sourcesCsv: typeof m93.sourcesCsv;
   const sampleFigures: typeof m93.sampleFigures;
+  const moneyMerge: typeof m93.moneyMerge;
   const WEB_SITE: typeof m94.WEB_SITE;
   const WP_SECS: typeof m94.WP_SECS;
   const WP_LISTS: typeof m94.WP_LISTS;
