@@ -12,7 +12,13 @@
 import { campaignMail } from "./campaign.js";
 
 export const esc = (s) =>
-  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  String(s == null ? "" : s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
 /** one line, no markup, not too long: a name or a subject */
 export const line = (s, max = 80) =>
   String(s == null ? "" : s)
@@ -43,7 +49,10 @@ export function bodyHtml(text) {
       (p) =>
         `<p ${P}>${esc(p)
           .replace(/\n/g, "<br>")
-          .replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#c2410c">${u}</a>`)}</p>`,
+          .replace(
+            /https:\/\/[^\s<]+[^\s<.,;:!?)]/g,
+            (u) => `<a href="${u}" style="color:#c2410c">${u}</a>`,
+          )}</p>`,
     )
     .join("");
 }
@@ -57,15 +66,30 @@ export function coachFoot(c) {
       : `You are getting this because you asked for email from ${biz}.`,
     out = c.unsubUrl ? "Unsubscribe" : "";
   return {
-    text: [why, [biz, where].filter(Boolean).join(", "), out ? `${out}: ${c.unsubUrl}` : "", "Sent with Ember Train"].filter(Boolean).join("\n"),
+    text: [
+      why,
+      [biz, where].filter(Boolean).join(", "),
+      out ? `${out}: ${c.unsubUrl}` : "",
+      "Sent with Ember Train",
+    ]
+      .filter(Boolean)
+      .join("\n"),
     html: `<p ${SMALL}>${esc(why)}<br>${esc([biz, where].filter(Boolean).join(", "))}${out ? `<br><a href="${esc(c.unsubUrl)}" style="color:#55635b">${out}</a>` : ""}<br>Sent with Ember Train</p>`,
   };
 }
 
 function coachWords(v, c) {
-  const subject = line(v.subject, 120) || `News from ${line(c.sender.from_name, 60)}`;
-  const body = String(v.body || "").slice(0, 20000);
-  return { subject, head: line(c.sender.biz || c.sender.from_name, 80), text: body.trim(), card: bodyHtml(body) };
+  const subject =
+    line(v.subject, 120) || `News from ${line(c.sender.from_name, 60)}`;
+  const body = String(v.body || "").slice(0, 20000),
+    // a broadcast's copy (coach_cast_deliver) says where the conversation is: the app, never a page of the coach's
+    app = v.app && c.appUrl ? `${c.appUrl}/` : "";
+  return {
+    subject,
+    head: line(c.sender.biz || c.sender.from_name, 80),
+    text: body.trim() + (app ? `\n\nReply in Ember: ${app}` : ""),
+    card: bodyHtml(body) + (app ? button(app, "Open Ember") : ""),
+  };
 }
 
 /**
@@ -85,12 +109,18 @@ export const LAYOUTS = {
     const link = `${c.appUrl}/email.html?c=${encodeURIComponent(String(v.code || ""))}`,
       name = line(v.name, 60),
       hello = name ? `Hi ${name.split(" ")[0]},` : "Hello,",
-      what = "Confirm that replies to the emails you send from Ember Train should come to this address.",
-      after = "The link works for one day. If you did not ask for this, ignore this email and nothing changes.";
+      what =
+        "Confirm that replies to the emails you send from Ember Train should come to this address.",
+      after =
+        "The link works for one day. If you did not ask for this, ignore this email and nothing changes.";
     return {
       subject: "Confirm your reply address",
       text: [hello, what, link, after, EMBER_FOOT].join("\n\n"),
-      html: frame("Ember Train", `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Confirm this address")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>${EMBER_FOOT}</p>`),
+      html: frame(
+        "Ember Train",
+        `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Confirm this address")}<p ${SMALL}>${esc(after)}</p>`,
+        `<p ${SMALL}>${EMBER_FOOT}</p>`,
+      ),
     };
   },
   // a marketing box ticked on a form: nothing counts until this one button is pressed
@@ -140,12 +170,20 @@ export const LAYOUTS = {
  * @returns {{ subject: string, text: string, html: string, fromName?: string } | null} null for a kind with no layout
  */
 export function render(kind, stream, vars, ctx) {
-  const make = Object.prototype.hasOwnProperty.call(LAYOUTS, kind) ? LAYOUTS[kind] : null;
+  const make = Object.prototype.hasOwnProperty.call(LAYOUTS, kind)
+    ? LAYOUTS[kind]
+    : null;
   if (!make) return null;
   const c = { ...ctx, sender: ctx.sender || {} },
     m = make(vars && typeof vars === "object" ? vars : {}, c);
   if (!m || !m.subject) return null;
-  if (stream !== "coach") return { subject: line(m.subject, 150), text: m.text, html: m.html, fromName: m.fromName };
+  if (stream !== "coach")
+    return {
+      subject: line(m.subject, 150),
+      text: m.text,
+      html: m.html,
+      fromName: m.fromName,
+    };
   const foot = coachFoot({ ...c, test: kind === "sender_test" });
   return {
     subject: line(m.subject, 150),
