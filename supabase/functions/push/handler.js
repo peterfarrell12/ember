@@ -2,7 +2,8 @@
 //
 // It is called only by the database (push_kick and the minute's push_tick in the migration
 // 20261222100000_push.sql), with the header x-ember-cron carrying the secret the schedule keeps in its vault.
-// A person's app never calls it: what to send, to whom and when is decided in the database, which also drops
+// A person's app calls it only to ask whether the phone services have their keys ({ ask: "phones" }, two
+// yes-or-no answers); what to send, to whom and when is decided in the database, which also drops
 // what the person turned off and holds what falls in their quiet hours.
 //
 // Each row is claimed before it is sent (push_claim marks it sent in the same step), so two runs at once never
@@ -46,7 +47,7 @@ export function makeSend(env, io) {
    * @param {{ title: string, body: string, url: string, tag: string }} msg
    * @returns {Promise<{ ok: boolean, gone?: boolean, skip?: boolean, status?: number }>}
    */
-  return async function send(sub, msg) {
+  async function send(sub, msg) {
     const now = io.now();
     if (sub.kind === "web") {
       vapid = vapid || (io.vapid ? await io.vapid() : null);
@@ -71,7 +72,10 @@ export function makeSend(env, io) {
       return sendFcm(sub, msg, { sa, fetch: io.fetch, now, cache: fcmCache });
     }
     return { ok: false, skip: true };
-  };
+  }
+  // which phone services have their keys, so the app does not offer a switch that would bring nothing
+  send.ready = { apns: !!apns, fcm: !!sa };
+  return send;
 }
 
 const fail = (status, code, message) => ({ status, body: { error: { code, message } } });
@@ -105,8 +109,13 @@ export function createHandler({ db, send, batch = 200 }) {
     };
   }
   return {
-    /** @param {{ cron: string }} req */
-    async handle({ cron }) {
+    /** @param {{ cron: string, ask?: string }} req */
+    async handle({ cron, ask }) {
+      // the app (or anyone: the function takes no sign-in) may ask only whether the phone services are set up: two yes-or-no answers, nothing else
+      if (ask === "phones") {
+        const r = /** @type {any} */ (send).ready || {};
+        return { status: 200, body: { apns: !!r.apns, fcm: !!r.fcm } };
+      }
       if (!cron || !(await db.cronOk(cron))) return fail(401, "not_allowed", "Only the schedule calls this.");
       // the first run makes Ember's web push key; the first one kept wins if two runs race
       if (!(await db.vapid())) {
