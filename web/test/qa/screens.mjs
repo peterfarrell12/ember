@@ -106,7 +106,7 @@ export const COACH_SCREENS = [
     area: 'Clients',
     name: 'Moving to Ember',
     go: async pg => (await tab('clients')(pg), act(pg, 'mvOpen')),
-    files: ['08vl-migrate.js', 'migrate.js'],
+    files: ['08vl-migrate.js', '08vl-movetrack.js', '08vl-mealread.js', 'migrate.js', 'mealread.js'],
   },
   {
     id: 'ccal',

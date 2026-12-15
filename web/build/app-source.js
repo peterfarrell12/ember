@@ -57,6 +57,7 @@ export const MODULES = [
   'nutriflow.js',
   'library.js',
   'mealplan.js',
+  'mealread.js',
   'ckweeks.js',
   'ckreview.js',
   'ckqueue.js',
