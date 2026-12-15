@@ -181,7 +181,7 @@ function mrDraw() {
     ${open ? `<p class="small mv-warn" id="mrOpen">${open} meal${open === 1 ? ' has' : 's have'} no calories yet. Tap ${open === 1 ? 'it' : 'each'} to type its figures or take it off: the plan cannot be saved until then.</p>` : ''}
     ${rd.notes.length ? `<div class="mv-missed" id="mrNotes"><b class="small">Worth a look</b>${rd.notes.map(n => `<span class="tiny muted">${esc(n)}</span>`).join('')}</div>` : ''}
     ${rd.missed.length ? `<div class="mv-missed" id="mrMissed"><b class="small">Not brought in</b>${rd.missed.map(n => `<span class="tiny muted">${esc(n)}</span>`).join('')}</div>` : ''}
-    <details class="mv-orig mr-orig"><summary><b class="small">The original</b><span class="small muted mv-show">Show</span></summary>${orig}${o.url ? `<a class="link small" href="${o.url}" target="_blank" rel="noopener">Open it in a new tab</a>` : ''}</details></div>`;
+    <details class="mv-orig mr-orig"${coDesk() ? ' open' : ''}><summary><b class="small">The original</b><span class="small muted mv-show">Show</span></summary>${orig}${o.url ? `<a class="link small" href="${o.url}" target="_blank" rel="noopener">Open it in a new tab</a>` : ''}</details></div>`;
 }
 /* a meal's line in the planner's grid: no figure yet, or an estimate, said on the meal itself */
 const mrSlotWord = x =>
