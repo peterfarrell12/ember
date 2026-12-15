@@ -381,9 +381,7 @@ button.bk-r:hover {
 }
 .bk-st > span {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
 }
 .bk-st > b {
   font-size: 17px;
@@ -393,6 +391,9 @@ button.bk-r:hover {
     grid-template-columns: 1fr 1fr;
   }
 }
+.bk-stn {
+  margin: var(--s2) 0 var(--s3);
+}
 .bk-ch {
   margin-top: var(--s2);
 }
@@ -400,4 +401,40 @@ button.bk-r:hover {
   .bk.ph .bk-bl {
     display: none;
   }
+}
+
+/* chosen states: the comparison, working days, Weeks or Months */
+.bk .chip[aria-pressed='true'],
+#bkTgB .chip[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.bk-fig .seg button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.bk-tgi > i {
+  display: inline-block;
+  width: 1.2em;
+  font-style: normal;
+}
+.bk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+/* links that are tapped get a phone-sized target */
+.bk-sample .link,
+.bk-start .link,
+#bkNone .link {
+  min-height: 44px;
+  padding: 0 4px;
+}
+.bk-start li .link {
+  min-height: 32px;
+  padding: 0;
 }

@@ -145,7 +145,7 @@ function bkBar(m, phone) {
   return `<div class="bk-bar" id="bkBar"><label class="bk-per"><span class="sr">Period</span><select class="inp sm" id="bkP" aria-label="Period">${opts}</select></label>${
     phone
       ? ''
-      : `<button class="chip ${bkCmp() ? 'on' : ''}" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button>`
+      : `<button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button>`
   }<span class="grow"></span><button class="btn sm ghost" data-act="bkTargets" data-tour="biz.targets" aria-label="Targets">${ic('target')}<span class="bk-bl"> Targets</span></button><button class="btn sm ghost" data-act="bkExport" aria-label="Export">${ic('upload')}<span class="bk-bl"> Export</span></button>${
     phone ? '' : `<button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button>`
   }</div>`;
@@ -257,7 +257,7 @@ function bkSoonCard(m) {
   const soon = BIZ_FIGS.filter(f => !f.live);
   return `<section class="card bk-c" id="bkSoon"><h3>Figures still to come</h3><p class="small muted">${esc(
     soon.map(f => f.n).join(', '),
-  )} are counted from Sales and Money once you log calls, sales and what each client pays. Until then they are not drawn, so nothing reads zero for something you have not logged.</p><button class="link" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See them with sample figures'}</button></section>`;
+  )} are counted from Sales and Money once you log calls, sales and what each client pays. Until then they are not drawn, so nothing reads zero for something you have not logged.</p></section>`;
 }
 
 /* the first time: what to do to make the half yours */
@@ -293,8 +293,14 @@ function bkHalf(phone) {
   }<p class="bk-line" id="bkLine">${esc(m.r.label)}: ${esc(bizLine(m.v, m.g, { cur: m.set.cur, run: m.r.run }))}</p>${bkStartCard(m)}${
     tiles
       ? `<div class="bk-tiles" id="bkTiles" data-tour="biz.tiles">${tiles}</div>`
-      : `<section class="card" id="bkNone"><p class="small muted">Nothing to count for this period yet. Clients, enquiries and check-ins are counted as soon as there are some.</p><button class="link" data-act="bkSample">See it with sample figures</button></section>`
-  }<div class="bk-cols">${cards}</div></div>`;
+      : `<section class="card" id="bkNone"><p class="small muted">Nothing to count for this period yet. Clients, enquiries and check-ins are counted as soon as there are some.</p>${
+          bkStartCard(m) ? '' : '<button class="link" data-act="bkSample">See it with sample figures</button>'
+        }</section>`
+  }<div class="bk-cols">${cards}</div>${
+    phone
+      ? `<div class="bk-foot"><button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button><button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button></div>`
+      : ''
+  }</div>`;
 }
 
 /* ---------- a figure's page ---------- */
@@ -375,8 +381,7 @@ function bkFigHtml(k) {
     ['m', 'Months'],
   ]
     .map(
-      ([u, l]) =>
-        `<button class="${BK.unit === u ? 'on' : ''}" data-act="bkUnit" data-u="${u}" data-k="${k}">${l}</button>`,
+      ([u, l]) => `<button aria-pressed="${BK.unit === u}" data-act="bkUnit" data-u="${u}" data-k="${k}">${l}</button>`,
     )
     .join('')}</div></div>${bkBarsHtml(f, s, m)}${
     gaps.length
@@ -415,13 +420,13 @@ function bkTargetsHtml() {
     unit = f =>
       f.kind === 'rate' ? '%' : f.kind === 'money' ? { EUR: '€', GBP: '£', USD: '$' }[set.cur] || set.cur : '',
     days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return `<p class="small muted">Type the number you are aiming at, for a week, a month or neither. Nothing is filled in for you and no figure is compared with anyone else's. A change counts from the next week or month, so weeks already graded keep the target they had.</p><div class="bk-tg">${BIZ_FIGS.filter(
+  return `<p class="small muted">Type the number you are aiming at, for a week, a month or neither. Nothing is filled in for you and no figure is compared with anyone else's. Your first target counts from this week or month; a change counts from the next, so weeks already graded keep the target they had.</p><div class="bk-tg">${BIZ_FIGS.filter(
     f => !f.ahead,
   )
     .map(f => {
       const w = cur(f.k, 'w'),
         mo = cur(f.k, 'm');
-      return `<div class="bk-tgr"><span class="grow"><b>${esc(f.n)}</b><span class="tiny muted" style="display:block">${f.dir === -1 ? 'At most' : 'At least'}${f.live ? '' : ' · counted once ' + f.from + ' is in use'}</span></span><label class="bk-tgi"><span class="tiny muted">A week</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="w" value="${w ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a week">${unit(f) ? `<i class="tiny muted">${unit(f)}</i>` : ''}</label><label class="bk-tgi"><span class="tiny muted">A month</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="m" value="${mo ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a month">${unit(f) ? `<i class="tiny muted">${unit(f)}</i>` : ''}</label></div>`;
+      return `<div class="bk-tgr"><span class="grow"><b>${esc(f.n)}</b><span class="tiny muted" style="display:block">${f.dir === -1 ? 'At most' : 'At least'}${f.live ? '' : ' · counted once ' + f.from + ' is in use'}</span></span><label class="bk-tgi"><span class="tiny muted">A week</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="w" value="${w ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a week"><i class="tiny muted">${unit(f)}</i></label><label class="bk-tgi"><span class="tiny muted">A month</span><input class="inp sm" inputmode="decimal" data-tg="${f.k}" data-per="m" value="${mo ?? ''}" placeholder="None" aria-label="${esc(f.n)}, a month"><i class="tiny muted">${unit(f)}</i></label></div>`;
     })
     .join(
       '',
@@ -558,11 +563,12 @@ function bkStrip() {
   const m = bkModel('tm'),
     pick = (Array.isArray(bkRec().strip) ? bkRec().strip : BK_STRIP0).filter(k => figOf(k)),
     figs = pick.map(figOf).filter(f => m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null));
-  if (!figs.length) return '';
+  // the sample lives on the Business half only, never beside the Coaching half's real counts
+  if (!figs.length || m.sample) return '';
   return `<div class="bk-strip" id="bkStrip">${figs
     .map(
       f =>
         `<button class="bk-st" data-act="cmHalf" data-h="b"><span class="tiny muted">${esc(f.n)}</span><b class="tn">${esc(figText(f, m.v[f.k], m.set.cur))}</b>${bkGradePill(m.g[f.k])}</button>`,
     )
-    .join('')}</div><p class="tiny muted bk-stn">${esc(m.r.label)}${m.sample ? ', sample figures' : ''}</p>`;
+    .join('')}</div><p class="tiny muted bk-stn">${esc(m.r.label)}</p>`;
 }

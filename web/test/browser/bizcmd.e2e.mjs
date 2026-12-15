@@ -204,6 +204,8 @@ try {
     await pg.waitForSelector('#bkHalf');
     await pg.click('#cmSwitch [data-h="c"]');
     await pg.waitForSelector('#coQueue');
+    // the sample stays on the Business half: never on the Coaching half beside real counts
+    assert.equal(await pg.locator('#bkStrip').count(), 0);
   });
 
   await step('1280 wide in the dark, nothing runs off the page', async () => {
@@ -221,7 +223,7 @@ try {
       .locator('#bkTiles .bk-t')
       .evaluateAll(t => t.slice(0, 2).map(x => x.getBoundingClientRect().top));
     assert.equal(Math.round(a), Math.round(b), 'two across');
-    assert.equal(await ph.locator('[data-act="bkArrange"]').count(), 0);
+    assert.equal(await ph.locator('.bk-foot [data-act="bkArrange"]').count(), 1, 'Arrange under the cards');
     assert.ok(await fits(ph));
     await shot(ph, 'biz-390-light');
     await ph.click('#bkTiles .bk-t >> nth=1');
