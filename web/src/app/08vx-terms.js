@@ -656,7 +656,7 @@ function trmMoneyCard() {
           const k = p.currency || 'EUR';
           o[k] = (o[k] || 0) + p.amount;
         });
-      return trmMoneyWords(o) || amountWords(0, 'EUR');
+      return trmMoneyWords(o);
     },
     sales = pays.filter(p => p.kind === 'sale').length,
     rows = pays
@@ -669,7 +669,16 @@ function trmMoneyCard() {
   const body = !TRN.at
     ? '<div class="busy"><div class="spinner"></div>Reading what you logged</div>'
     : pays.length
-      ? `<div class="bz-figs"><div><b class="tn">${esc(sum(mon))}</b><span class="tiny muted">Collected this month</span></div><div><b class="tn">${esc(sum(last))}</b><span class="tiny muted">Last month</span></div><div><b class="tn">${sales}</b><span class="tiny muted">Payment${sales === 1 ? '' : 's'} from Sales</span></div></div><div class="grp">Latest</div><div class="trm-pays">${rows}</div>${pays.length > 8 ? `<p class="tiny muted">And ${pays.length - 8} more.</p>` : ''}`
+      ? `<div class="bz-figs">${[
+          [sum(mon), 'Collected this month'],
+          [sum(last), 'Last month'],
+          [sales ? String(sales) : '', 'Payment' + (sales === 1 ? '' : 's') + ' from Sales'],
+        ]
+          .filter(x => x[0])
+          .map(x => `<div><b class="tn">${esc(x[0])}</b><span class="tiny muted">${x[1]}</span></div>`)
+          .join(
+            '',
+          )}</div><div class="grp">Latest</div><div class="trm-pays">${rows}</div>${pays.length > 8 ? `<p class="tiny muted">And ${pays.length - 8} more.</p>` : ''}`
       : '<p class="small muted">Nothing logged yet. A payment logged on a client\'s Billing, or with a sale in Sales, shows here.</p>';
   return `<section class="card stack" id="mnTyped"><div class="between"><h2>Payments you logged</h2><span class="pill">Typed in</span></div>${body}<p class="tiny muted">Fees, packs and sales you typed in, less refunds. Coach Command counts the same.</p></section>`;
 }

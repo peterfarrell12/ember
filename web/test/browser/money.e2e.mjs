@@ -106,6 +106,7 @@ await step('the Money page lists what was typed in, a sale from Sales among it',
   assert.match(t, /€1,100/);
   assert.match(t, /From Sales/);
   assert.match(t, /Collected this month/);
+  assert.doesNotMatch(t, /Last month/, 'a month with nothing logged is not drawn');
 });
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 
