@@ -197,12 +197,13 @@ export const COACH_SCREENS = [
     ['sales', 'Sales: Today, who to answer and follow up', 'today'],
     ['sales-board', 'Sales: the pipeline, a column a stage', 'board'],
     ['sales-list', 'Sales: everyone as a list', 'list'],
+    ['sales-calls', 'Sales: calls, and where call types, hours and booking are set', 'calls'],
   ].map(([id, name, v]) => ({
     id,
     area: 'Sales',
     name,
     go: sales(v),
-    files: ['08vz-sales.js', 'sales.js', 'sales.css'],
+    files: ['08vz-sales.js', '08vz-salescalls.js', 'sales.js', 'salescalls.js', 'sales.css'],
   })),
   {
     id: 'sales-lead',

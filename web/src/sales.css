@@ -878,3 +878,360 @@ a.sl-r-a {
     right: 0;
   }
 }
+
+/* ---------- calls, booking, questions and forms for a lead (08vz-salescalls.js) ---------- */
+.slc-rows {
+  display: flex;
+  flex-direction: column;
+}
+.slc-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  container-type: inline-size;
+}
+.slc-r:first-child {
+  border-top: 0;
+}
+.slc-r-m {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s1);
+  min-height: 56px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--r-sm);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.slc-r-m:hover {
+  background: var(--surface-2);
+}
+.slc-r-m:disabled {
+  cursor: default;
+  background: none;
+}
+.slc-when {
+  flex: none;
+  width: 9.5em;
+  font-weight: 600;
+  font-size: 14px;
+}
+.slc-r.over .slc-when {
+  color: var(--bad);
+}
+.slc-r.off .slc-when,
+.slc-r.off .slc-who b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.slc-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.slc-r-a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.slc-tz {
+  padding: 0 var(--s1);
+}
+.slc-g h2 .muted {
+  font-weight: 500;
+  margin-left: var(--s1);
+}
+/* a narrow card (a lead's page beside the timeline, a phone): the time above the name, the buttons under */
+#slcLead .slc-r,
+.sl:not(.sl-desk) .slc-r {
+  flex-wrap: wrap;
+}
+#slcLead .slc-r-m,
+.sl:not(.sl-desk) .slc-r-m {
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 0;
+  padding-bottom: var(--s2);
+}
+#slcLead .slc-when,
+.sl:not(.sl-desk) .slc-when {
+  width: auto;
+}
+#slcLead .slc-r-a,
+.sl:not(.sl-desk) .slc-r-a {
+  padding: 0 var(--s1) var(--s3);
+  flex-wrap: wrap;
+}
+
+/* booking: a strip of days, then the day's times */
+.slc-days {
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  padding-bottom: var(--s1);
+  scrollbar-width: thin;
+}
+.slc-day {
+  flex: none;
+  min-width: 64px;
+  min-height: 56px;
+  padding: var(--s2) var(--s3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.slc-day span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.slc-day[aria-selected='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.slc-day[aria-selected='true'] span {
+  color: inherit;
+  opacity: 0.8;
+}
+.slc-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: var(--s2);
+  max-height: 264px;
+  overflow-y: auto;
+}
+.slc-time {
+  min-height: 44px;
+  padding: var(--s1) var(--s2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.slc-time[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.slc-time[aria-pressed='true'] .muted {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* forms sent to a lead, and their answers */
+.slc-forms {
+  display: flex;
+  flex-direction: column;
+}
+.slc-form {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+}
+.slc-form:first-child {
+  border-top: 0;
+}
+.slc-form-b {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--s2) var(--s1);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.slc-qa {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.slc-qa p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* the owner's set-up */
+.slc-tabs {
+  overflow-x: auto;
+  max-width: 100%;
+  flex: none;
+}
+.slc-tabs button {
+  white-space: nowrap;
+}
+.slc-types,
+.slc-qs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.slc-type {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.slc-type-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding-right: var(--s1);
+}
+.slc-type-n {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: var(--s2) var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.slc-type-b {
+  padding: var(--s1) var(--s3) var(--s3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--s3);
+}
+.slc-week {
+  display: flex;
+  flex-direction: column;
+}
+.slc-wd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  min-height: 52px;
+}
+.slc-wd:first-child {
+  border-top: 0;
+}
+.slc-wd > .chk {
+  flex: none;
+  width: 7.5em;
+}
+.slc-wd-h {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.slc-win {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.slc-win .inp {
+  width: 7.6em;
+  min-width: 0;
+}
+@media (max-width: 479px) {
+  .slc-wd-h {
+    flex-basis: 100%;
+  }
+  .slc-win {
+    width: 100%;
+  }
+  .slc-win .inp {
+    flex: 1;
+    width: auto;
+  }
+}
+.slc-q {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.slc-q-top,
+.slc-q-b {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.slc-q-top .inp,
+.slc-q-b select {
+  flex: 1;
+  min-width: 0;
+}
+.slc-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.slc-consent {
+  margin: 0;
+  padding: var(--s3);
+  border-left: 3px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+@media (max-width: 359px) {
+  .slc-wd > .chk {
+    width: 100%;
+  }
+}
+
+/* a phone that writes the time with AM and PM needs more room than 320 px gives two fields on a line */
+@media (max-width: 359px) {
+  .slc-win {
+    flex-wrap: wrap;
+  }
+  .slc-win .inp {
+    flex: 1 1 6.8em;
+    padding-inline: var(--s2);
+  }
+}
+.slc-kept {
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}

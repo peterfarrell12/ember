@@ -26,9 +26,10 @@ const SLS = {
   settings: {},
   people: [],
   leads: [],
+  calls: [], // the workspace's calls from six weeks back to four months ahead (08vz-salescalls.js)
   at: 0,
   busy: false,
-  view: '', // today | board | list | page | money
+  view: '', // today | board | list | calls | page | money
   f: {}, // the filters: { stage, src, who, quiet, from, to, tag }
   q: '',
   sort: 'last',
@@ -51,7 +52,15 @@ function slStandApi() {
         ? sampleLeads(Date.now()).map(l => ({ ...l, sample: false, id: l.id.replace('sample-', 'lead-') }))
         : w.leads || [];
     window.__salesStand = Object.assign(
-      salesLocal({ me: 'me', leads, people: w.people || [], role: w.role || 'owner', settings: w.settings || {} }),
+      salesLocal({
+        me: 'me',
+        leads,
+        people: w.people || [],
+        role: w.role || 'owner',
+        settings: w.settings || {},
+        live: !!w.live,
+        slug: w.slug || '',
+      }),
       { me: 'me' },
     );
   }
@@ -99,7 +108,8 @@ function slAgo(at) {
 async function slLoad(force) {
   if (!slOn() || SLS.busy || (!force && Date.now() - SLS.at < 15000)) return;
   SLS.busy = true;
-  const before = SLS.home === undefined ? '' : JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads]);
+  const before =
+    SLS.home === undefined ? '' : JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls]);
   try {
     const api = await slApi();
     const home = (await api.salesHome()) || [];
@@ -114,13 +124,23 @@ async function slLoad(force) {
     SLS.people = mine.people || [];
     if (!SLS.sample && !slStand() && slOwner() && !SLS.carried) await slCarry(api);
     SLS.leads = (await api.salesLeads(SLS.ws)) || [];
+    // calls are a second question: an older database without them still opens the pipeline
+    try {
+      const day = 864e5,
+        at = Date.now();
+      SLS.calls =
+        (await api.salesCalls(SLS.ws, new Date(at - 45 * day).toISOString(), new Date(at + 120 * day).toISOString())) ||
+        [];
+    } catch (e) {
+      SLS.calls = SLS.calls || [];
+    }
     SLS.at = Date.now();
     if (SLS.open && !slLead(SLS.open)) SLS.open = '';
   } catch (e) {
     if (SLS.home === undefined) SLS.home = null;
   }
   SLS.busy = false;
-  if (JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads]) !== before) {
+  if (JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls]) !== before) {
     // the side bar's count and the bell are drawn with the page
     if (S.tab === 'biz') slRedraw();
     else if (
@@ -198,7 +218,15 @@ function slPage() {
   const right = `<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`;
   return wrap(
     `${slHead('Sales', sub, right)}${slSampleNote()}${slBar(view)}${
-      !SLS.leads.length ? slEmpty() : view === 'board' ? slBoard() : view === 'list' ? slList() : slToday(g)
+      view === 'calls'
+        ? slCalls()
+        : !SLS.leads.length
+          ? slEmpty()
+          : view === 'board'
+            ? slBoard()
+            : view === 'list'
+              ? slList()
+              : slcTodayCard() + (slcTodayCard() && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
     }${slFoot()}`,
   );
 }
@@ -220,7 +248,7 @@ A.slHome = () => {
 };
 A.slView = ({ v }) => {
   SLS.view = v;
-  if (['today', 'board', 'list'].includes(v)) LS.set('ember:slView', v);
+  if (['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
   render();
 };
 /* the sample pipeline says what it is on every screen it is on */
@@ -241,6 +269,7 @@ function slBar(view) {
       ['today', 'Today'],
       ['board', 'Pipeline'],
       ['list', 'List'],
+      ['calls', 'Calls'],
     ]
       .map(
         ([v, l]) =>
@@ -248,7 +277,7 @@ function slBar(view) {
       )
       .join('')}</div>
     ${
-      SLS.leads.length
+      SLS.leads.length && view !== 'calls'
         ? `<label class="sl-q">${ic('search')}<input type="search" id="slQ" data-on="slQ" placeholder="Search by name, phone, email, tag" value="${esc(SLS.q)}" aria-label="Search your leads" autocomplete="off"></label>
     <div class="sl-fs">${srcs.length ? `<button class="btn sm ghost ${f.src ? 'on' : ''}" data-act="slFilter" data-k="src">${ic('sliders')} Source</button>` : ''}${slTeam() ? `<button class="btn sm ghost ${f.who ? 'on' : ''}" data-act="slFilter" data-k="who">${ic('user')} Whose</button>` : ''}<button class="btn sm ghost ${f.quiet ? 'on' : ''}" data-act="slQuiet" aria-pressed="${!!f.quiet}">Going quiet</button></div>`
         : ''
@@ -329,6 +358,7 @@ A.slSampleOn = async () => {
   SLS.sample = salesLocal({ me: 'me', leads: sampleLeads(Date.now()) });
   SLS.keep = {
     leads: SLS.leads,
+    calls: SLS.calls,
     stages: SLS.stages,
     settings: SLS.settings,
     people: SLS.people,
@@ -358,6 +388,10 @@ function slFoot() {
   if (slOwner())
     links.push(
       `<button class="link" data-act="slStages" id="slStagesBtn">${ic('sliders')} Stages and settings</button>`,
+    );
+  if (slOwner() && !SLS.sample)
+    links.push(
+      `<button class="link" data-act="slCallsEd" id="slCallsEdBtn">${ic('cal')} Calls, booking and forms</button>`,
     );
   links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
   if (!SLS.sample && SLS.leads.length && slOwner())
@@ -624,6 +658,8 @@ async function slMoveGo(id, to, more, from, shut) {
     const back = from && stageOf(SLS.stages, from),
       undo = back && !moveNeeds(back.kind) ? { act: 'slMove', label: 'Undo', data: { id, to: from } } : null;
     toast(`${l ? leadName(l) : 'They'} moved to ${s ? s.n : 'that stage'}.`, s && s.kind === 'won' ? 'good' : '', undo);
+    // moved to a stage that means a call is booked, with none to come: offer to book it now
+    if (s && s.kind === 'booked' && callTypes(SLS.settings).length && !nextCall(SLS.calls, id)) A.slBook({ lead: id });
   } catch (e) {
     if (e && e.code === 'no_stage') await slLoad(true);
     toast(slWhy(e));
@@ -959,7 +995,29 @@ function slAgendaRows(from, to) {
       n: leadName(l),
     });
   }
-  return out;
+  // sales calls still to come, on the day and at the time they fall here; the calendar address names the
+  // first name and the kind of call, nothing else
+  for (const c of SLS.calls || []) {
+    if (c.cancelledAt || c.outcome) continue;
+    if (c.closer !== me && c.setter !== me && (c.closer || c.setter || !slOwner())) continue;
+    const at = new Date(c.at),
+      p2 = n => String(n).padStart(2, '0'),
+      d = `${at.getFullYear()}-${p2(at.getMonth() + 1)}-${p2(at.getDate())}`;
+    if (isNaN(at.getTime()) || d < from || d > to) continue;
+    out.push({
+      d,
+      tm: p2(at.getHours()) + ':' + p2(at.getMinutes()),
+      mins: c.mins,
+      icon: 'video',
+      t: `${c.n || 'Call'} with ${c.name || 'a lead'}`,
+      s: 'Sales call',
+      lead: c.lead,
+      sl: 1,
+      k: 'call',
+      n: c.name || 'A lead',
+    });
+  }
+  return out.sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || '')));
 }
 /* an application to the coach's page that has not been answered: it has a row of its own already */
 const slAppWaits = l => !!l.app && coachingOn() && (CG.inbox || []).some(a => a.id === l.app && a.status === 'new');
