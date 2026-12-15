@@ -39,7 +39,7 @@ const hours = h => new Date(Date.now() + h * 36e5);
 /* what the seed makes true, for a period that holds all of it */
 const WANT = {
   leads: 11,
-  contacted: 7,
+  contacted: 8, // seven written to, and one whose first reply was a call booked for them (20270207100000)
   booked: 8,
   due: 6,
   showed: 3,
@@ -172,10 +172,8 @@ try {
   void to;
 
   /* ---------- Sales: the report ---------- */
-  await pg.reload();
-  await pg.waitForSelector('.sb-i, nav.tabs .tab', { timeout: 30000 });
+  await L.fresh(pg, true);
   await closeSheets(pg);
-  await L.coachView(pg);
   await act(pg, 'tab', { tab: 'biz' });
   await pg.waitForSelector('#slPage', { timeout: 20000 });
   await act(pg, 'slView', { v: 'report' });

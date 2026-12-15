@@ -241,7 +241,12 @@ export default {
       'src:row\\.collected|cash: *\\{ *v: *n\\(row',
       'test:money_figures',
     ]),
-    f('Figures', 'Targets on the report', ['src:biz_targets|bizTargets'], { later: true }),
+    f('Figures', 'Targets from Coach Command on the report', ['src:slrTgLine', 'test:slrTgLine|slr-tg']),
+    f('Figures', 'Time to first reply, in working hours', [
+      'sql:replyMed',
+      'src:id="slrReply"',
+      'test:slrReply|replyMed',
+    ]),
     f('Figures', 'Export the report', ['src:slrExport|srCsv|reportCsv', 'test:slrExport|srCsv|reportCsv']),
     // Ember AI
     f('Ember AI', 'A reply drafted on a press, never sent', [

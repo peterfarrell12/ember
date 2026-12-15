@@ -236,6 +236,11 @@ ${featHtml}
 
 <h2>Findings</h2>
 ${af.length ? af.map(card).join('') : '<p class="muted">No reviewed findings.</p>'}
+${
+  agent.fixed && agent.fixed.length
+    ? `<h2>Fixed since the last run</h2><p class="small muted">Each was tried again on this head, not taken on the builder's word.</p><table><tr><th>Finding</th><th>How it was checked again</th></tr>${agent.fixed.map(x => `<tr><td><b>${esc(x.id)}</b> ${esc(x.title)}</td><td>${esc(x.how)}</td></tr>`).join('')}</table>`
+    : ''
+}
 
 ${liveHtml}
 

@@ -141,6 +141,7 @@ Write `<out>/agent.json`:
   "verdict": "One or two sentences: does it work, and how close is it to finished?",
   "tours": "No tour step points at anything this branch changed.",
   "notTested": ["Groups and Broadcasts: need a real account"],
+  "fixed": [{ "id": "H1", "title": "The show rate counted a call still to come", "how": "Seeded again: 3 of 4 on the report and on Command" }],
   "findings": [
     {
       "id": "f1",
