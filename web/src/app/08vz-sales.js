@@ -36,6 +36,7 @@ const SLS = {
   one: {}, // lead id -> what sales_lead gave
   sample: null, // the sample pipeline's own workspace, while it is being looked at
   col: '', // on a phone, the stage the board is showing
+  unfold: {}, // on a computer, the Lost and Not now columns that were opened (stage key -> true)
   carried: false,
 };
 const slStand = () => !Store.durable && guided() && !!window.__salesStand;
@@ -146,7 +147,9 @@ async function slCarry(api) {
 }
 /* for the side bar's count and the tile under More: people waiting on whoever is signed in */
 function slWaiting() {
-  if (!slOn() || SLS.sample) return 0;
+  // without Sales (the older Business page) the count is what that page always counted
+  if (!slOn()) return (coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new').length : 0) + leadsDue().length;
+  if (SLS.sample) return 0;
   if (SLS.home === undefined) slLoad();
   return waitingCount(SLS.leads, { me: slMe(), quietDays: slQuietDays() });
 }
@@ -392,15 +395,21 @@ function slFlag(l) {
   if (l.kind === 'lost' && l.lostWhy) return `<span class="sl-flag">${esc(lostWords(l.lostWhy))}</span>`;
   return '';
 }
-const slMeta = l =>
-  [
-    l.src ? srcWords(l.src) || l.src : '',
-    slMoney() && l.value != null ? moneyWords(l.value, slCur()) : '',
-    slTeam() && l.setter && l.setter !== slMe() ? slWho(l.setter) : '',
-  ]
-    .filter(Boolean)
-    .map(esc)
-    .join(' · ');
+/* where they came from and whose they are can be cut short on a narrow card; what they are worth never is */
+const slMeta = l => {
+  const words = [
+      l.src ? srcWords(l.src) || l.src : '',
+      slTeam() && l.setter && l.setter !== slMe() ? slWho(l.setter) : '',
+    ]
+      .filter(Boolean)
+      .map(esc)
+      .join(' · '),
+    worth =
+      slMoney() && l.value != null
+        ? `<span class="tiny tn sl-c-val" title="${moneyMark(l.kind)}">${esc(moneyWords(l.value, slCur()))}</span>`
+        : '';
+  return `${words ? `<span class="tiny muted ell">${words}</span>` : ''}${worth}`;
+};
 function slCard(l) {
   const f = cardFacts(l, Date.now(), slQuietDays()),
     drag = coDesk() ? `draggable="true" data-sl-drag="${esc(l.id)}"` : '';
@@ -408,7 +417,7 @@ function slCard(l) {
     <button class="sl-c-m" data-act="slLeadOpen" data-id="${esc(l.id)}">
       <span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b></span>
       ${slLine(l)}
-      <span class="sl-c-ft">${slPill(l)}${slFlag(l)}<span class="tiny muted ell">${slMeta(l)}</span></span>
+      <span class="sl-c-ft">${slPill(l)}${slFlag(l)}${slMeta(l)}</span>
     </button>
     <button class="icon-btn sl-c-mv" data-act="slMoveMenu" data-id="${esc(l.id)}" aria-label="Move ${esc(leadName(l))} to another stage">${ic('swap')}</button>
   </div>`;
@@ -416,7 +425,7 @@ function slCard(l) {
 function slRow(l, act = '') {
   return `<div class="sl-r" data-lead="${esc(l.id)}"><button class="sl-r-m" data-act="slLeadOpen" data-id="${esc(l.id)}">
       <span class="av sm">${esc(initials(leadName(l)))}</span>
-      <span class="sl-r-b"><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}${slStagePill(l)}</span>${slLine(l)}<span class="sl-c-ft">${slFlag(l)}<span class="tiny muted ell">${slMeta(l)}</span></span></span>
+      <span class="sl-r-b"><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}${slStagePill(l)}</span>${slLine(l)}<span class="sl-c-ft">${slFlag(l)}${slMeta(l)}</span></span>
     </button>${act}</div>`;
 }
 
@@ -471,19 +480,31 @@ A.slChatWent = ({ id, ch }) => {
 };
 
 /* ---------- the pipeline: a column a stage ---------- */
+const slFolds = c => c.kind === 'lost' || c.kind === 'nurture';
+A.slFold = ({ k }) => {
+  SLS.unfold[k] = !SLS.unfold[k];
+  render();
+  const b = $(`#slBoard [data-act="slFold"][data-k="${k}"]`);
+  if (b) b.focus();
+};
 function slBoard() {
   const cols = boardCols(SLS.stages, slShown(), { quietDays: slQuietDays() }),
     desk = coDesk();
   if (!desk && !cols.some(c => c.k === SLS.col)) SLS.col = (cols.find(c => c.rows.length) || cols[0]).k;
   const col = c =>
     `<div class="sl-col k-${c.kind} ${c.rows.length ? '' : 'none'}" data-stage="${esc(c.k)}" data-sl-drop="${esc(c.k)}">
-      <div class="sl-col-h"><span class="sl-st k-${c.kind}"><i></i><b>${esc(c.n)}</b></span><span class="tn muted">${c.total}</span></div>
-      <span class="tiny muted sl-col-s">${esc(SL_KIND_WORDS[c.kind])}${slMoney() && c.value ? ' · ' + esc(moneyWords(c.value, slCur())) : ''}</span>
+      <div class="sl-col-h"><span class="sl-st k-${c.kind}"><i></i><b>${esc(c.n)}</b></span><span class="tn muted">${c.total}</span>${desk && slFolds(c) ? `<button class="icon-btn sl-col-f" data-act="slFold" data-k="${esc(c.k)}" aria-expanded="true" aria-label="Fold ${esc(c.n)} away">${ic('chev-r')}</button>` : ''}</div>
+      <span class="tiny muted sl-col-s">${esc(SL_KIND_WORDS[c.kind])}${slMoney() && c.value && !slFolds(c) ? ` · ${esc(moneyWords(c.value, slCur()))} ${moneyMark(c.kind).toLowerCase()}` : ''}</span>
       <div class="sl-col-b">${c.rows.map(slCard).join('') || `<span class="sl-col-e tiny muted">${desk ? 'Drop someone here' : 'No one here'}</span>`}</div>
       ${c.more ? `<button class="link sl-col-m" data-act="slOpen" data-stage="${esc(c.k)}">${c.more} more, older than 30 days</button>` : ''}
     </div>`;
+  // on a computer the two columns nobody is working (Lost, Not now) are folded to a strip each until opened,
+  // so the stages in play have the width; a card can still be dropped on one
+  const shut = c => slFolds(c) && !SLS.unfold[c.k],
+    folded = c =>
+      `<button class="sl-col sl-fold k-${c.kind}" data-act="slFold" data-k="${esc(c.k)}" data-stage="${esc(c.k)}" data-sl-drop="${esc(c.k)}" aria-expanded="false" aria-label="${esc(c.n)}: ${c.total}. Show them"><span class="tn muted">${c.total}</span><span class="sl-st k-${c.kind}"><i></i><b>${esc(c.n)}</b></span></button>`;
   if (desk)
-    return `<div class="sl-board" id="slBoard" data-tour="sales.board" style="--cols:${cols.length}">${cols.map(col).join('')}</div>`;
+    return `<div class="sl-board" id="slBoard" data-tour="sales.board" style="grid-template-columns:${cols.map(c => (shut(c) ? '48px' : 'minmax(158px, 1fr)')).join(' ')}">${cols.map(c => (shut(c) ? folded(c) : col(c))).join('')}</div>`;
   // on a phone: the stages as a strip with their counts, and one column at a time
   return `<div id="slBoard" data-tour="sales.board"><div class="sl-strip" role="tablist" aria-label="Stages">${cols
     .map(
@@ -558,11 +579,36 @@ function slMoveTo(id, to) {
   if (needs === 'value') return slWonSheet(l, s);
   slMoveGo(id, to, {}, l.stage);
 }
-async function slMoveGo(id, to, more, from) {
+/* A follow-up still open on someone who has said yes or is not going ahead would sit overdue for good, so the
+   Won and Lost sheets offer to close it with the move (ticked; the coach can leave it open). */
+function slOpenTasks(l) {
+  const one = SLS.one[l.id],
+    open = one ? one.tasks.filter(t => !t.doneAt) : l.next ? [l.next] : [];
+  return open.filter(t => t && t.id);
+}
+function slShutHtml(l) {
+  const open = slOpenTasks(l);
+  SLS.mv.shut = open.map(t => t.id);
+  if (!open.length) return '';
+  const what =
+    open.length === 1
+      ? `Close their follow-up too: ${open[0].what}, ${inDate(open[0].due)}`
+      : `Close their ${open.length} open follow-ups too`;
+  return `<button class="chk" id="slMvShut" data-act="slMvShut" aria-pressed="true"><span class="tb"></span><span>${esc(what)}</span></button>`;
+}
+A.slMvShut = (d, el) => {
+  const on = el.getAttribute('aria-pressed') !== 'true';
+  el.setAttribute('aria-pressed', String(on));
+  SLS.mv.keep = !on;
+};
+async function slMoveGo(id, to, more, from, shut) {
   const l = slLead(id),
     s = stageOf(SLS.stages, to);
   try {
-    await (await slApi()).salesMove(id, to, more);
+    const api = await slApi();
+    await api.salesMove(id, to, more);
+    // the follow-ups the sheet offered to close; one that will not close is left as it was
+    for (const t of shut || []) await api.salesTaskDone(t, true).catch(() => {});
     // someone who applied from the coach's page and is not going ahead: their application is answered too
     if (s && s.kind === 'lost' && l && slAppWaits(l))
       await (
@@ -594,7 +640,7 @@ function slLostSheet(l, s) {
           `<button class="sl-pick" data-act="slWhyPick" data-k="${k}" aria-pressed="false">${esc(w)}</button>`,
       )
       .join('')}</div>
-    <label class="f">A note, if it helps<input class="inp" id="slLostNote" maxlength="200" placeholder="Such as: wants to try again in the spring"></label></div>
+    <label class="f">A note, if it helps<input class="inp" id="slLostNote" maxlength="200" placeholder="Such as: wants to try again in the spring"></label>${slShutHtml(l)}</div>
     <div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slLostGo" id="slLostGo">Move to ${esc(s.n)}</button></div>`,
   );
 }
@@ -604,7 +650,13 @@ A.slWhyPick = ({ k }, el) => {
 };
 A.slLostGo = () => {
   if (!SLS.mv.why) return toast(SL_WHY.no_reason);
-  slMoveGo(SLS.mv.id, SLS.mv.to, { why: SLS.mv.why, note: ($('#slLostNote').value || '').trim() }, SLS.mv.from);
+  slMoveGo(
+    SLS.mv.id,
+    SLS.mv.to,
+    { why: SLS.mv.why, note: ($('#slLostNote').value || '').trim() },
+    SLS.mv.from,
+    SLS.mv.keep ? [] : SLS.mv.shut,
+  );
 };
 const slDayIn = n => leadDay(Date.now() + n * 864e5);
 function slBackSheet(l, s) {
@@ -639,8 +691,8 @@ function slWonSheet(l, s) {
   const money = slMoney();
   openSheet(
     `${sh(leadName(l) + ': ' + s.n)}<div class="sheet-b stack"><p class="small muted">Well done. ${money ? 'What they agreed to pay goes into your figures as cash contracted. It is your own record: Ember takes no payment here.' : 'This goes into the team’s figures as a sale.'}</p>
-    ${money ? `<label class="f">What it is worth, in ${esc(slCur())}<input class="inp" id="slWonVal" inputmode="decimal" maxlength="10" value="${l.value != null ? esc(String(l.value)) : ''}" placeholder="Such as 1200"></label>` : ''}
-    <label class="f">What they bought, if you want to say<input class="inp" id="slWonOffer" maxlength="60" placeholder="Such as: 12 weeks of coaching"></label>
+    ${money ? `<label class="f">What it is worth, in ${esc(slCur())}<input class="inp" id="slWonVal" inputmode="decimal" maxlength="10" value="${l.value != null ? esc(String(l.value)) : ''}" placeholder="Such as 1200"></label>${l.value != null ? `<p class="tiny muted" id="slWonStands">Left empty, the ${esc(moneyWords(l.value, slCur()))} you expected stands as what it was worth.</p>` : ''}` : ''}
+    <label class="f">What they bought, if you want to say<input class="inp" id="slWonOffer" maxlength="60" placeholder="Such as: 12 weeks of coaching"></label>${slShutHtml(l)}
     ${l.link || l.sample ? '' : `<p class="tiny muted">They become a client in Ember once you invite them and they accept. You can invite them from their page.</p>`}</div>
     <div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slWonGo">Mark as ${esc(s.n)}</button></div>`,
   );
@@ -653,6 +705,7 @@ A.slWonGo = () => {
     SLS.mv.to,
     { ...(v ? { value: v } : {}), offer: ($('#slWonOffer').value || '').trim() },
     SLS.mv.from,
+    SLS.mv.keep ? [] : SLS.mv.shut,
   );
 };
 
@@ -679,7 +732,7 @@ function slList() {
   return `<section class="card sl-tblw" id="slList" data-tour="sales.list"><table class="sl-tbl"><thead><tr>${cols.map(th).join('')}<th>Source</th>${slTeam() ? '<th>Setter</th>' : ''}</tr></thead><tbody>${rows
     .map(
       l =>
-        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td><td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? esc(moneyWords(l.value, slCur())) : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
+        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td><td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
     )
     .join('')}</tbody></table></section>`;
 }
@@ -715,6 +768,13 @@ A.slAdd = () => {
   );
   setTimeout(() => $('#slFirst') && $('#slFirst').focus(), 50);
 };
+/* someone else in the pipeline under the same first and last name (a first name alone says nothing) */
+function slTwin(id) {
+  const l = slLead(id),
+    key = x => (x.first + ' ' + (x.last || '')).trim().toLowerCase();
+  if (!l || !(l.last || '').trim()) return null;
+  return SLS.leads.find(x => x.id !== id && !x.merged && key(x) === key(l)) || null;
+}
 A.slAddGo = async (d, el) => {
   const v = id => ($('#' + id) ? $('#' + id).value : ''),
     { lead, why } = leadClean({
@@ -737,12 +797,22 @@ A.slAddGo = async (d, el) => {
     delete SLS.one[r.id];
     render();
     window.scrollTo(0, 0);
-    toast(
-      r.dup
-        ? 'They were already here, so this was added to their page instead of making a second one.'
-        : lead.first + ' is in your pipeline.',
-      r.dup ? '' : 'good',
-    );
+    // the same name with another way to reach them is added, and pointed out: only the coach can say if it is
+    // one person (the same email, phone or Instagram name is what joins two by itself)
+    const twin = r.dup ? null : slTwin(r.id);
+    if (twin)
+      toast(`There is another ${leadName(twin)} in your pipeline. They may be the same person.`, '', {
+        act: 'slLeadOpen',
+        label: 'Open theirs',
+        data: { id: twin.id },
+      });
+    else
+      toast(
+        r.dup
+          ? 'They were already here, so this was added to their page instead of making a second one.'
+          : lead.first + ' is in your pipeline.',
+        r.dup ? '' : 'good',
+      );
   } catch (e) {
     if (el) el.disabled = false;
     toast(slWhy(e));

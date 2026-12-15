@@ -129,6 +129,8 @@ function bellItems() {
   if (typeof aiBellRows === 'function') out.push(...aiBellRows());
   // the coach's own Ember plan: a payment that did not go through, once for each time it happens (08o-pay.js)
   out.push(...planBellRows());
+  // a coach's email sender paused, or with a warning (08vn-mail.js)
+  if (typeof mlBellRows === 'function') out.push(...mlBellRows());
   if (coachingOn()) for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
   // a kind the coach turned off under Settings, Notifications is left out of the bell as well as push
   const prefs = pushAcct() ? PU.prefs : null,
@@ -270,6 +272,7 @@ A.bellGo = ({ key }) => {
   if (i.go === 'former') return A.fmOpen();
   if (i.go === 'ecadm') return A.ecAdmin();
   if (i.go === 'aiadm') return A.aiAdmin();
+  if (i.go === 'mail') return A.stOpen({ sec: 'mail' });
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'sales') return A.slOpen({ lead: i.lead });
   if (i.go === 'pay') return A.payHome();

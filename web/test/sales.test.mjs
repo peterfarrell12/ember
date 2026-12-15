@@ -305,11 +305,16 @@ test('the timeline says each thing in words', () => {
 });
 test('lists are whole: every source and reason has words', () => {
   for (const x of [...SL_SRC, ...SL_LOST]) assert.ok(x[0] && x[1]);
-  for (const k of ['li', 'email', 'partner', 'client', 'page']) assert.ok(srcWords(k), k + ' is a known source');
+  for (const k of ['li', 'email', 'partner', 'client', 'page', 'download'])
+    assert.ok(srcWords(k), k + ' is a known source');
   const asked = eventWords({ kind: 'enquiry', body: { t: 'Keen to start', heard: 'A friend', by: 'Sean' } }, {});
   assert.equal(asked.head, 'Asked about coaching');
   assert.match(asked.text, /Keen to start\nHeard about you: A friend\nSent by: Sean/);
   assert.match(eventWords({ kind: 'enquiry', body: { again: true, src: 'tt' } }, {}).text, /This time from TikTok/);
+  assert.match(
+    eventWords({ kind: 'enquiry', body: { answers: [{ q: 'Your goal?', a: 'A first 10k' }] } }, {}).text,
+    /Your goal\?: A first 10k/,
+  );
   assert.equal(new Set(SL_SRC.map(x => x[0])).size, SL_SRC.length);
   // every source a coach's page can record is one Sales can say
   for (const k of ['social', 'friend', 'gym', 'search', 'other', 'qr', 'story', 'post', 'bio'])

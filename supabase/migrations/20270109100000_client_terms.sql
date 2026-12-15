@@ -352,8 +352,8 @@ $$;
 --   renewals_due_30      fixed terms ending in the 30 days after the day with no outcome; value is the count,
 --                        and renewals_at_stake is their recurring income
 --   renewals_overdue     fixed terms whose end has passed with nothing recorded (currency '')
---   outstanding          fees fallen due up to the day with nothing logged towards them
---   missed               the part of that fallen due more than 3 days before the day
+--   outstanding          fees fallen due up to the day, less what was paid towards them
+--   missed               fees fallen due more than 3 days before the day, less what was paid towards them
 --   paying_left          paying clients whose coaching ended in the period (currency '')
 --   paying_churn         paying_left over clients paying on the period's first day, 0 to 1 (currency '')
 --   avg_client_value     all cash collected from clients who have left, over how many left; left_out says
@@ -377,17 +377,18 @@ begin
       from public.pay_receipts r left join public.pay_requests q on q.id = r.request_id
       where r.coach_id = p_ws
   ),
-  -- what has fallen due on each term up to the day, against what was paid towards it
+  -- what has fallen due on each term up to the day, and the late part of it, against what was paid towards it
+  -- (counted in money: a part payment takes off what it paid, a refund puts it back)
   owed as (
-    select t.id, t.currency, t.fee, dd.due,
-           row_number() over (partition by t.id order by dd.due desc) as from_last,
-           count(*) over (partition by t.id) as n_due,
-           floor(coalesce((select sum(p.amount) from pays p where p.term_id = t.id and p.kind = 'fee'
-                  and p.currency = t.currency), 0) / t.fee) as covered
+    select t.id, t.currency, t.fee,
+           count(dd.due) * t.fee as due_sum,
+           count(dd.due) filter (where dd.due < d - 3) * t.fee as late_sum,
+           coalesce((select sum(p.amount) from pays p where p.term_id = t.id and p.kind = 'fee'
+                  and p.currency = t.currency), 0) as paid
       from public.client_terms t, lateral public.money_due_dates(t, d) dd(due)
       where t.coach_id = p_ws and coalesce(t.fee, 0) > 0
+      group by t.id, t.currency, t.fee
   ),
-  unpaid as (select * from owed where from_last <= greatest(n_due - covered, 0)),
   -- clients who left, by the term that closed so
   gone as (
     select distinct on (t.client_ref) t.client_ref, t.ended_on, t.fee
@@ -435,11 +436,13 @@ begin
       and t.ends_on < d
     having count(*) > 0
   union all
-  select 'outstanding', u.currency, sum(u.fee), count(distinct u.id)::integer, null
-    from unpaid u group by u.currency
+  select 'outstanding', u.currency, sum(greatest(u.due_sum - u.paid, 0)),
+      (count(*) filter (where u.due_sum > u.paid))::integer, null
+    from owed u group by u.currency having sum(greatest(u.due_sum - u.paid, 0)) > 0
   union all
-  select 'missed', u.currency, sum(u.fee), count(distinct u.id)::integer, null
-    from unpaid u where u.due < d - 3 group by u.currency
+  select 'missed', u.currency, sum(greatest(u.late_sum - u.paid, 0)),
+      (count(*) filter (where u.late_sum > u.paid))::integer, null
+    from owed u group by u.currency having sum(greatest(u.late_sum - u.paid, 0)) > 0
   union all
   select 'paying_left', '', count(*), count(*)::integer, null
     from gone g where g.ended_on between p_from and p_to and coalesce(g.fee, 0) > 0

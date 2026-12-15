@@ -944,6 +944,8 @@ declare global {
   const senderMissing: typeof m71.senderMissing;
   const ownInUse: typeof m71.ownInUse;
   const senderState: typeof m71.senderState;
+  const senderWarn: typeof m71.senderWarn;
+  const senderBell: typeof m71.senderBell;
   const fromLine: typeof m71.fromLine;
   const limitWords: typeof m71.limitWords;
   const senderChecks: typeof m71.senderChecks;
@@ -1238,6 +1240,7 @@ declare global {
   const SL_SCRIPT_MAX: typeof m85.SL_SCRIPT_MAX;
   const eventWords: typeof m85.eventWords;
   const SL_CUR: typeof m85.SL_CUR;
+  const moneyMark: typeof m85.moneyMark;
   const moneyWords: typeof m85.moneyWords;
   const carryList: typeof m85.carryList;
   const salesLocal: typeof m85.salesLocal;
@@ -1270,9 +1273,12 @@ declare global {
   const seriesRanges: typeof m88.seriesRanges;
   const countFigures: typeof m88.countFigures;
   const BIZ_SET0: typeof m88.BIZ_SET0;
+  const tzOk: typeof m88.tzOk;
   const setClean: typeof m88.setClean;
   const targetsClean: typeof m88.targetsClean;
   const targetAt: typeof m88.targetAt;
+  const targetLatest: typeof m88.targetLatest;
+  const targetPut: typeof m88.targetPut;
   const targetFor: typeof m88.targetFor;
   const paceShare: typeof m88.paceShare;
   const GRADE_WORD: typeof m88.GRADE_WORD;
@@ -1282,6 +1288,8 @@ declare global {
   const bkMoney: typeof m88.bkMoney;
   const figSub: typeof m88.figSub;
   const vsText: typeof m88.vsText;
+  const bzAmount: typeof m88.bzAmount;
+  const salesMerge: typeof m88.salesMerge;
   const bizLine: typeof m88.bizLine;
   const figuresCsv: typeof m88.figuresCsv;
   const sourcesCsv: typeof m88.sourcesCsv;

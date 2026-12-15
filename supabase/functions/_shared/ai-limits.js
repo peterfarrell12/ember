@@ -36,7 +36,9 @@ const whole = (v, lo, hi, dflt) => {
 
 /**
  * Read a stored `ai_limits` value into a whole, safe set of figures. A figure that is missing or out of range
- * takes its default, so a mistyped setting can never lift a limit.
+ * takes its default, so a mistyped setting can never lift a limit. The ranges are the admin screen's (a ceiling
+ * of at least $1, since a side is stopped by its switch, never by a limit of nothing; the warning between 50
+ * and 99%; requests 0 to 2,000, as ai_lim_int in the database).
  * @param {any} raw
  */
 export function cleanLimits(raw) {
@@ -46,8 +48,8 @@ export function cleanLimits(raw) {
     k = r.desk && typeof r.desk === 'object' ? r.desk : {},
     o = r.off && typeof r.off === 'object' ? r.off : {};
   return {
-    ceiling: { coach: num(c.coach, 0, 1000, d.ceiling.coach), me: num(c.me, 0, 1000, d.ceiling.me) },
-    diary: whole(r.diary, 0, 1000, d.diary),
+    ceiling: { coach: num(c.coach, 1, 500, d.ceiling.coach), me: num(c.me, 1, 500, d.ceiling.me) },
+    diary: whole(r.diary, 0, 2000, d.diary),
     desk: {
       none: whole(k.none, 0, 2000, d.desk.none),
       starter: whole(k.starter, 0, 2000, d.desk.starter),
@@ -55,7 +57,7 @@ export function cleanLimits(raw) {
       unlimited: whole(k.unlimited, 0, 2000, d.desk.unlimited),
     },
     seat: whole(r.seat, 0, 2000, d.seat),
-    warn: num(r.warn, 0.1, 1, d.warn),
+    warn: num(r.warn, 0.5, 0.99, d.warn),
     off: { coach: o.coach === true, me: o.me === true },
   };
 }
@@ -72,7 +74,7 @@ export const sideOf = task => (task && (task.side === 'coach' || (!task.side && 
  * Tasks both sides use (a recipe's lines matched, a rehab sheet read): on the coach's side when the app says the
  * request comes from the coach view, else a person's own. Every other task's side is fixed.
  */
-export const EITHER = new Set(['recipe_items', 'recipe_from_page', 'read_rehab_plan', 'build_program']);
+export const EITHER = new Set(['recipe_items', 'recipe_from_page', 'read_rehab_plan', 'build_program', 'programme_talk']);
 /**
  * The side of one request: a task's own, or for one of EITHER the side the app asked for.
  * @param {string} name

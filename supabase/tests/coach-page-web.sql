@@ -89,6 +89,12 @@ begin
   select v.n into cnt from public.coach_page_visits v where v.coach_id = me and v.code = '';
   if cnt <> 2 then raise exception 'visits with no link counted %', cnt; end if;
   if exists (select 1 from public.coach_page_visits where code = 'nobody-made-this') then raise exception 'an unknown code was kept'; end if;
+  -- a page counts 5,000 visits a day at most, so a reload loop cannot run its figures up
+  update public.coach_page_visits set n = 5000 where coach_id = me and code = '';
+  perform public.coach_page_count('web-test-page', 'reel-2-dec');
+  select sum(v.n) into cnt from public.coach_page_visits v where v.coach_id = me;
+  if cnt <> 5002 then raise exception 'counted past the cap: %', cnt; end if;
+  update public.coach_page_visits set n = 2 where coach_id = me and code = '';
 
   -- the sitemap lists a listed page and leaves out an unlisted one
   if not exists (select 1 from public.coach_page_sitemap() s where s.slug = 'web-test-page') then raise exception 'not in the sitemap'; end if;

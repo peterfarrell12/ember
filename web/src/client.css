@@ -459,3 +459,16 @@ table.mini.rm-vs td.rm-on {
 .ci-term[open] summary {
   margin-bottom: var(--s2);
 }
+.trm-over {
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+.trm-pays .trm-p > .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.trm-pn {
+  overflow-wrap: anywhere;
+}

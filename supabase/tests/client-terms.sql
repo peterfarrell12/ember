@@ -29,7 +29,7 @@ insert into public.coach_links (id, coach_id, client_id, code, status, coach_nam
 do $$
 declare
   d date := (now() at time zone 'Europe/Dublin')::date;
-  t1 public.client_terms; t2 public.client_terms; t3 public.client_terms; t4 public.client_terms;
+  t1 public.client_terms; t2 public.client_terms; t3 public.client_terms; t4 public.client_terms; p2 public.coach_sale_payments; p3 public.coach_sale_payments;
   tn public.client_terms;
   p public.coach_sale_payments;
   v numeric; n integer; ok boolean;
@@ -115,6 +115,21 @@ begin
   if pg_temp.fig('missed', 'EUR', d, d) <> 100 + 60 + 200 then
     raise exception 'missed, got %', pg_temp.fig('missed', 'EUR', d, d);
   end if;
+  -- counted in money: a part payment towards Fiona's fee takes off what it paid, a refund puts it back
+  p2 := public.money_pay_put(jsonb_build_object('term_id', t4.id, 'kind', 'fee', 'amount', 50, 'paid_on', d - 1));
+  if pg_temp.fig('outstanding', 'EUR', d, d) <> 100 + 90 + 150 then
+    raise exception 'outstanding after a part payment, got %', pg_temp.fig('outstanding', 'EUR', d, d);
+  end if;
+  if pg_temp.fig('missed', 'EUR', d, d) <> 100 + 60 + 150 then
+    raise exception 'missed after a part payment, got %', pg_temp.fig('missed', 'EUR', d, d);
+  end if;
+  p3 := public.money_pay_put(jsonb_build_object('term_id', t4.id, 'kind', 'fee', 'amount', -20, 'paid_on', d));
+  if pg_temp.fig('outstanding', 'EUR', d, d) <> 100 + 90 + 170 then
+    raise exception 'outstanding after a refund, got %', pg_temp.fig('outstanding', 'EUR', d, d);
+  end if;
+  perform public.money_pay_drop(p2.id);
+  perform public.money_pay_drop(p3.id);
+  if pg_temp.fig('outstanding', 'EUR', d, d) <> 100 + 90 + 200 then raise exception 'payments removed'; end if;
 
   -- the other coach sees nothing of it, and nobody reads the table directly
   perform pg_temp.as_user('00000000-0000-0000-0000-00000000f105');

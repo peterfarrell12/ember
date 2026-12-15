@@ -200,3 +200,63 @@ test('sample figures are the same for the same period and fill every tile', () =
   const s = sampleFigures(r);
   for (const f of BIZ_FIGS.filter(f => !f.ahead)) assert.ok(s[f.k], 'sample has ' + f.k);
 });
+
+test('a target is corrected in place until it has graded a period; a later change waits for the next', async () => {
+  const { targetPut, targetAt, targetLatest } = await import('../src/app/bizkpi.js');
+  let tg = targetPut([], 'leads', 'w', 200, '2026-12-14', '2026-12-21');
+  assert.deepEqual(tg, [{ k: 'leads', per: 'w', v: 200, from: '2026-12-14' }]);
+  tg = targetPut(tg, 'leads', 'w', 20, '2026-12-14', '2026-12-21');
+  assert.equal(targetAt(tg, 'leads', 'w', '2026-12-14'), 20, 'a mistyped first target is put right for this week');
+  assert.equal(tg.length, 1);
+  tg = targetPut(tg, 'leads', 'w', 40, '2026-12-21', '2026-12-28');
+  assert.equal(targetAt(tg, 'leads', 'w', '2026-12-21'), 20, 'a graded week keeps its target');
+  assert.equal(targetAt(tg, 'leads', 'w', '2026-12-28'), 40);
+  assert.equal(targetLatest(tg, 'leads', 'w').v, 40, 'the box shows the change that waits');
+  tg = targetPut(tg, 'leads', 'w', 35, '2026-12-21', '2026-12-28');
+  assert.equal(tg.length, 2, 'a change still waiting is corrected, not stacked');
+  assert.equal(targetAt(tg, 'leads', 'w', '2026-12-28'), 35);
+});
+
+test('settings: Close is held under On target, and a made-up time zone is refused', async () => {
+  const { setClean, tzOk } = await import('../src/app/bizkpi.js');
+  assert.deepEqual([setClean({ on: 50, close: 90 }).on, setClean({ on: 50, close: 90 }).close], [50, 49]);
+  assert.equal(setClean({ on: 50 }).close, 49);
+  assert.equal(tzOk('Europe/Dublin'), true);
+  assert.equal(tzOk('Mars/Phobos'), false);
+  assert.equal(setClean({ tz: 'Mars/Phobos' }).tz, 'Europe/Dublin');
+});
+
+test("the Sales area's figures: leads from Sales, show rate with only no-shows against it, no cash", async () => {
+  const { salesMerge, bizLine, bzAmount, figOf } = await import('../src/app/bizkpi.js');
+  const v = salesMerge(
+    { leads: { v: 2 }, newc: { v: 1 } },
+    {
+      leads: 9,
+      booked: 6,
+      due: 7,
+      showed: 4,
+      noout: 1,
+      showedLeads: 4,
+      wonOfShowed: 1,
+      contracted: 1200,
+      collected: 900,
+    },
+    [
+      { k: 'ig', leads: 6 },
+      { k: '', leads: 3 },
+    ],
+  );
+  assert.equal(v.leads.v, 9);
+  assert.deepEqual(v.leads.src, { ig: 6, unknown: 3 });
+  assert.equal(v.calls.v, 6);
+  assert.deepEqual([v.show.n, v.show.of], [4, 5]);
+  assert.deepEqual([v.close.n, v.close.of], [1, 4]);
+  assert.equal(v.contracted.v, 1200);
+  assert.equal(v.cash, undefined, 'cash collected is Money’s alone');
+  assert.equal(v.newc.v, 1);
+  const seat = salesMerge({}, { leads: 3, booked: 1, showed: 0, noout: 0 });
+  assert.equal(seat.contracted, undefined, 'a seat without money gets no amount');
+  assert.equal(seat.show, undefined);
+  assert.match(bizLine({ leads: { v: 1159 } }, {}), /^1,159 leads in\./);
+  assert.equal(bzAmount(figOf('cash'), 18860), '€18,860');
+});

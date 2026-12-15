@@ -67,6 +67,8 @@ function setup(over = {}) {
     ...(over.limits ? { limits: over.limits } : {}),
     ...(over.allowance ? { allowance: over.allowance } : {}),
     ...(over.warn ? { warn: over.warn } : {}),
+    ...(over.claim ? { claim: over.claim } : {}),
+    ...(over.release ? { release: over.release } : {}),
   });
   return { handle, claude, recorded };
 }
@@ -200,6 +202,7 @@ test('each call`s cost is recorded against the person and the day', async () => 
       task: 'parse_text',
       kind: 'logging',
       side: 'me',
+      held: false,
     },
   ]);
   assert.equal(costOf(MODELS.quick.id, { input_tokens: 1_000_000, output_tokens: 1_000_000 }).cost, 0.6);
@@ -595,4 +598,66 @@ test('a task both sides use counts on the desk only when asked from the coach vi
   await ask(s.handle, { ...meAsk, side: 'coach' });
   assert.deepEqual(asked, ['me', 'coach', 'me'], 'parse_text cannot be moved onto the desk');
   for (const n of EITHER) assert.ok(TASKS[n], n);
+});
+
+test('requests sent at once cannot all pass the last place: each is held before Ember AI is asked', async () => {
+  let held = 0;
+  const given = [];
+  const s = setup({
+    calls: 0,
+    allowance: async () => 1,
+    claim: async (id, day, side, max) => (held < max ? (held++, true) : false),
+    release: async (id, day, side) => void given.push(side),
+  });
+  const all = await Promise.all([1, 2, 3, 4].map(() => ask(s.handle, coachAsk)));
+  assert.deepEqual(all.map(r => r.status).sort(), [200, 429, 429, 429]);
+  assert.equal(all.find(r => r.status === 429).body.error.code, 'desk_limit');
+  assert.equal(s.claude.calls.length, 1, 'Ember AI was asked once');
+  assert.equal(s.recorded[0].held, true, 'a held request is not counted a second time');
+  // Ember AI cannot be reached: the place is given back
+  const down = setup({
+    reply: { throw: Object.assign(new Error('overloaded'), { status: 529 }) },
+    claim: async () => true,
+    release: async (id, day, side) => void given.push(side),
+  });
+  assert.equal((await ask(down.handle, meAsk)).status, 429);
+  assert.deepEqual(given, ['me']);
+  // the database cannot hold it: the request still goes and is counted afterwards, as before
+  const odd = setup({ claim: async () => Promise.reject(new Error('db down')) });
+  const r = await ask(odd.handle, meAsk);
+  assert.equal(r.status, 200);
+  assert.equal(odd.recorded[0].held, false);
+});
+
+test('someone who does not coach has no desk: a coach task counts on their own diary', async () => {
+  const sides = [];
+  const s = setup({ allowance: async () => -1, callsToday: async (id, day, side) => (sides.push(side), 0) });
+  const r = await ask(s.handle, coachAsk);
+  assert.equal(r.status, 200);
+  assert.deepEqual(sides, ['me']);
+  assert.equal(r.body.left.of, DEFAULT_LIMITS.diary);
+  assert.equal(s.recorded[0].side, 'me');
+  const full = setup({ allowance: async () => -1, calls: DEFAULT_LIMITS.diary });
+  assert.equal((await ask(full.handle, coachAsk)).body.error.code, 'personal_limit');
+});
+
+test('a coach building a programme by talking uses the desk from the coach view, a person their own diary', async () => {
+  assert.ok(EITHER.has('programme_talk'));
+  const sides = [];
+  const s = setup({ callsToday: async (id, day, side) => (sides.push(side), 0) });
+  const talk = { task: 'programme_talk', vars: Object.fromEntries(TASKS.programme_talk.vars.map(n => [n, 'x'])) };
+  await ask(s.handle, { ...talk, side: 'coach' });
+  await ask(s.handle, talk);
+  assert.deepEqual(sides, ['coach', 'me']);
+});
+
+test('the 80% warning is not missed when requests overlap and none of them crosses the mark by itself', async () => {
+  const told = [];
+  const s = setup({
+    spentToday: async (day, side) => (side === 'coach' ? DEFAULT_LIMITS.ceiling.coach * 0.81 : 0),
+    warn: async (day, side, share) => void told.push([day, side, share]),
+  });
+  await ask(s.handle, coachAsk);
+  await ask(s.handle, coachAsk);
+  assert.deepEqual(told, [['2026-11-19', 'coach', 0.8]], 'told once by this server, and the database keeps it to once a day');
 });

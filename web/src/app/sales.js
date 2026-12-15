@@ -29,7 +29,7 @@ export const SL_KIND_WORDS = {
   booked: 'A call is booked',
   showed: 'Turned up to the call',
   offer: 'Has your offer',
-  won: 'Became a client',
+  won: 'Said yes',
   lost: 'Not going ahead',
   nurture: 'Not now: come back on a day',
 };
@@ -144,11 +144,14 @@ export const SL_SRC = [
   ['partner', 'A partner'],
   ['client', 'A client'],
   ['page', 'Your page'],
+  ['download', 'A download from your page'],
   ['other', 'Somewhere else'],
 ];
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
-export const SL_SRC_PICK = SL_SRC.filter(x => !['qr', 'story', 'post', 'bio', 'social', 'page'].includes(x[0]));
+export const SL_SRC_PICK = SL_SRC.filter(
+  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'download'].includes(x[0]),
+);
 
 /** How a conversation was had. */
 export const SL_CH = [
@@ -610,6 +613,7 @@ export function eventWords(e, ctx = {}) {
         head: b.again ? 'Asked about coaching again' : 'Asked about coaching',
         text: [
           b.t || '',
+          ...(Array.isArray(b.answers) ? b.answers.map(x => `${x.q}: ${x.a}`) : []),
           b.heard ? 'Heard about you: ' + b.heard : '',
           b.by ? 'Sent by: ' + b.by : '',
           b.again && b.src
@@ -632,6 +636,8 @@ export function eventWords(e, ctx = {}) {
 /* ---------- money, said plainly ---------- */
 export const SL_CUR = ['EUR', 'GBP', 'USD', 'AED', 'AUD', 'CAD'];
 /** @param {number | string | null | undefined} n @param {string} [cur] */
+/** How a money figure is marked: a won lead's worth is what the team typed in, anyone else's is expected. */
+export const moneyMark = kind => (kind === 'won' ? 'Typed in' : 'Expected');
 export function moneyWords(n, cur = 'EUR') {
   const v = Number(n);
   if (n == null || n === '' || isNaN(v)) return '';
@@ -863,7 +869,11 @@ export function salesLocal(seed) {
       ev(id, 'stage', body);
       if (s.kind === 'nurture')
         db.tasks.push({ id: uid(), lead: id, what: 'Come back to them', due: p.back, tm: '', who: l.setter || me });
-      if (s.kind === 'won') ev(id, 'sale', l.value != null ? { value: l.value } : {});
+      if (s.kind === 'won')
+        ev(id, 'sale', {
+          ...(l.value != null ? { value: l.value } : {}),
+          ...(String(p.offer || '').trim() ? { offer: String(p.offer).trim().slice(0, 60) } : {}),
+        });
     },
     salesLog: async (id, kind, p) => {
       const l = find(id),

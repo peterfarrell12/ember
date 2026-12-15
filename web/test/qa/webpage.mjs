@@ -41,7 +41,13 @@ const step = async (name, run) => {
 };
 const biz = async pg => {
   await L.fresh(pg, true);
-  await act(pg, 'tab', { tab: 'biz' });
+  // Your page is under Marketing (tab mkt) once the side bar is the eight areas, and under Business before it
+  await act(pg, 'tab', { tab: 'mkt' });
+  const onMkt = await pg.waitForSelector('#wpCard', { timeout: 6000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!onMkt) await act(pg, 'tab', { tab: 'biz' });
   await pg.waitForSelector('#wpCard', { timeout: 20000 });
   await pg.waitForSelector('#wpLinks .wp-l:not(.wp-l-h)', { timeout: 20000 });
   await settle(pg, 400);

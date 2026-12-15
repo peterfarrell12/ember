@@ -222,3 +222,16 @@ test("a service without its keys is left out, not tried", async () => {
   const bad = makeSend({ FCM_SERVICE_ACCOUNT: "{not json" }, { fetch: async () => assert.fail(), now: () => 0 });
   assert.equal((await bad({ kind: "fcm", token: "t" }, {})).skip, true);
 });
+
+test("anyone may ask only whether the phone services have their keys", async () => {
+  const db = { cronOk: async () => assert.fail("not asked"), claim: async () => assert.fail("nothing is sent") };
+  const none = createHandler({ db, send: makeSend({}, { fetch: async () => assert.fail(), now: () => 0 }) });
+  assert.deepEqual(await none.handle({ cron: "", ask: "phones" }), { status: 200, body: { apns: false, fcm: false } });
+  const both = makeSend(
+    { APNS_KEY: "pem", APNS_KEY_ID: "K", APNS_TEAM_ID: "T", FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: "p", client_email: "e", private_key: "k" }) },
+    { fetch: async () => assert.fail(), now: () => 0 },
+  );
+  assert.deepEqual((await createHandler({ db, send: both }).handle({ cron: "", ask: "phones" })).body, { apns: true, fcm: true });
+  // anything else still needs the schedule's secret
+  assert.equal((await createHandler({ db: { cronOk: async () => false }, send: both }).handle({ cron: "", ask: "other" })).status, 401);
+});

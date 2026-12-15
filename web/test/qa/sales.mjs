@@ -105,7 +105,11 @@ try {
     await sales('board');
     await pg.waitForSelector('#slBoard .sl-c', { timeout: 20000 });
     assert.equal((await leads()).length, 3, 'opening it again adds nobody twice');
+    // Lost is folded to a strip on a computer: two cards are in view, and Emma is there once it is opened
+    assert.equal(await pg.locator('#slBoard .sl-c').count(), 2);
+    await pg.click('#slBoard .sl-fold[data-k="lost"]');
     assert.equal(await pg.locator('#slBoard .sl-c').count(), 3);
+    await pg.click('#slBoard .sl-col-f[data-k="lost"]');
     assert.match(await text(pg, '#slBoard'), /Aoife Brennan/);
     await shot('board-1280');
   });
@@ -213,6 +217,33 @@ try {
       assert.equal(Number(s[0].value), 1500);
     },
   );
+
+  await step('invited from his page, the lead keeps the code, and joins the client when it is accepted', async () => {
+    const d = await lead('Darragh');
+    await act(pg, 'slOpen', { lead: d.id });
+    await pg.waitForSelector('#slEnd [data-act="slInvite"]', { timeout: 20000 });
+    await pg.click('#slEnd [data-act="slInvite"]');
+    await pg.waitForSelector('#ciFirst');
+    await until('his name is in the form', async () => (await pg.inputValue('#ciFirst')) === 'Darragh');
+    assert.equal(await pg.inputValue('#ciMail'), 'darragh.qa@example.test');
+    if (!(await pg.inputValue('#ciMe'))) await pg.fill('#ciMe', 'Cillian');
+    await pg.click('#ciGo');
+    await pg.waitForSelector('#ciOut .sq-code', { timeout: 20000 });
+    const code = (await text(pg, '#ciOut .sq-code')).trim();
+    await until('the lead has the code', async () => (await lead('Darragh')).invite_code === code);
+    await closeSheets(pg);
+    await until('his page says invited', async () => /Invited, not in yet/.test(await text(pg, '#slEnd')));
+    // the person accepts: the database joins the lead to the client and keeps the one sale
+    const up = await admin
+      .from('coach_links')
+      .update({ status: 'active', client_id: them.id, accepted_at: new Date().toISOString() })
+      .eq('code', code)
+      .select();
+    if (up.error) throw up.error;
+    await until('joined', async () => (await lead('Darragh')).link_id === up.data[0].id);
+    assert.equal((await rows('coach_sales')).filter(x => x.lead_id === d.id).length, 1);
+    await act(pg, 'slHome');
+  });
 
   await step('a reload shows the same pipeline, and the list, on a phone too', async () => {
     await L.fresh(pg, true);

@@ -653,7 +653,8 @@ begin
     insert into public.coach_sales (lead_id, ws, value, setter, closer, offer)
       values (l.id, l.ws, coalesce(v_value, l.value), l.setter, coalesce(l.closer, case when role = 'setter' then null else me end),
               left(btrim(coalesce(p ->> 'offer', '')), 60));
-    perform public.sales_event(l.id, l.ws, 'sale', jsonb_strip_nulls(jsonb_build_object('value', coalesce(v_value, l.value))));
+    perform public.sales_event(l.id, l.ws, 'sale', jsonb_strip_nulls(jsonb_build_object('value', coalesce(v_value, l.value),
+      'offer', nullif(left(btrim(coalesce(p ->> 'offer', '')), 60), ''))));
   end if;
 end;
 $$;
@@ -1131,7 +1132,8 @@ $$;
 -- is written on the lead they already are, and where they first came from is kept for good.
 --   p: first, last, email, phone, note, src (a word from the app's list, 'page' when no link said), tag (the
 --      link's own code), heard (how they say they heard), by (who they say sent them), utm { source, campaign },
---      v (the form's version), consent (what they agreed to, as the page recorded it), tz
+--      v (the form's version), consent (what they agreed to, as the page recorded it), tz, form (the code of
+--      the form or download they came through), answers (up to five { q, a } the page's own form asked)
 create function public.sales_lead_inbound(p_ws uuid, p jsonb) returns uuid
   language plpgsql security definer set search_path = ''
 as $$
@@ -1151,6 +1153,8 @@ declare
     'source', nullif(left(btrim(coalesce(p #>> '{utm,source}', '')), 60), ''),
     'campaign', nullif(left(btrim(coalesce(p #>> '{utm,campaign}', '')), 60), '')));
   consent_ jsonb := jsonb_build_object('at', now(), 'what', 'page', 'v', left(coalesce(p ->> 'v', ''), 16));
+  form_ text := left(regexp_replace(coalesce(p ->> 'form', ''), '[^A-Za-z0-9_.-]', '', 'g'), 40);
+  answers_ jsonb;
   same uuid;
   again boolean := false;
 begin
@@ -1160,6 +1164,14 @@ begin
   -- what they agreed to, as the page wrote it down, while it is small enough to keep
   if jsonb_typeof(p -> 'consent') = 'object' and pg_column_size(p -> 'consent') <= 1200 then
     consent_ := consent_ || jsonb_build_object('said', p -> 'consent');
+  end if;
+  -- what the page's own form asked, cut to five short answers; anything shaped another way is left out
+  if jsonb_typeof(p -> 'answers') = 'array' then
+    select jsonb_agg(jsonb_build_object('q', left(btrim(x ->> 'q'), 120), 'a', left(btrim(x ->> 'a'), 400)) order by i)
+      into answers_
+      from (select x, i from jsonb_array_elements(p -> 'answers') with ordinality as t(x, i)
+             where jsonb_typeof(x) = 'object' and btrim(coalesce(x ->> 'q', '')) <> '' and btrim(coalesce(x ->> 'a', '')) <> ''
+             order by i limit 5) y;
   end if;
   perform pg_advisory_xact_lock(hashtextextended('sales:' || p_ws::text, 0));
   same := public.sales_same(p_ws, email_, phone_, '');
@@ -1188,7 +1200,8 @@ begin
     values (l.id, l.ws, null, 'enquiry', jsonb_strip_nulls(jsonb_build_object(
       't', nullif(note_, ''), 'heard', nullif(heard_, ''), 'by', nullif(by_, ''),
       'src', case when again then src_ end, 'tag', case when again then nullif(tag_, '') end,
-      'utm', case when utm_ <> '{}'::jsonb then utm_ end, 'again', case when again then true end)));
+      'utm', case when utm_ <> '{}'::jsonb then utm_ end, 'again', case when again then true end,
+      'form', nullif(form_, ''), 'answers', answers_)));
   return l.id;
 end;
 $$;

@@ -271,6 +271,7 @@ export const sendError = (why) =>
     too_many:
       "Too many messages have been sent from here just now. Try again in an hour.",
     closed: "This coach is not taking on new clients at the moment.",
+    too_fast: "That was quick. Check your details and press Send again.",
   })[why] || "Your message could not be sent just now. Try again in a minute.";
 
 /** Ember's sitemap: the site's front page and each listed coach's page. */
