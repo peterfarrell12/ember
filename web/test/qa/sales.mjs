@@ -240,6 +240,9 @@ try {
     if (up.error) throw up.error;
     await until('joined', async () => (await lead('Darragh')).link_id === up.data[0].id);
     assert.equal((await rows('coach_sales')).filter(x => x.lead_id === d.id).length, 1);
+    await act(pg, 'slHome');
+  });
+
   /* ----- round 2: calls, the lead's own pages, a form for a lead ----- */
   const slug = 'qa-sales-' + String(stamp).slice(-8);
   const calls = () => rows('coach_calls');
