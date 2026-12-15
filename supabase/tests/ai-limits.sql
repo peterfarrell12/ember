@@ -65,6 +65,23 @@ begin
   s := public.ai_spend_side(d, 'me');
   if s <> 0.515 then raise exception 'everyday side spend is %', s; end if;
 
+  -- someone who does not coach has no desk (-1); a starter kit makes a coach
+  if public.ai_desk_of(person) <> -1 then raise exception 'someone who does not coach has a desk'; end if;
+  insert into public.coach_starter (coach_id) values (coach);
+
+  -- a request is held against the allowance before it is asked, and given back if nothing was answered
+  if not public.ai_claim(person, d, 'me', 3) then raise exception 'the first place was not held'; end if;
+  if public.ai_calls_side(person, d, 'me') <> 2 then raise exception 'a held request is not counted'; end if;
+  if not public.ai_claim(person, d, 'me', 3) then raise exception 'the last place was not held'; end if;
+  if public.ai_claim(person, d, 'me', 3) then raise exception 'a request past the allowance was held'; end if;
+  perform public.ai_release(person, d, 'me');
+  if public.ai_calls_side(person, d, 'me') <> 2 then raise exception 'a request was not given back'; end if;
+  perform public.record_ai_use(person, d, 'parse_text', 'logging', 'me', 1, 1, 0, 0.001, true);
+  if public.ai_calls_side(person, d, 'me') <> 2 then raise exception 'a held request was counted twice'; end if;
+  if not public.ai_claim(coach, d, 'coach', 3) then raise exception 'a desk request was not held'; end if;
+  if public.ai_calls_side(coach, d, 'coach') <> 3 then raise exception 'a desk request was not held on the desk'; end if;
+  perform public.ai_release(coach, d, 'coach');
+
   -- the desk allowance: everyone's figure while plans are off, the plan's once they are on, a broken figure
   -- falls back to the default and never lifts the limit
   if public.ai_desk_of(coach) <> 150 then raise exception 'desk is not 150 with plans off'; end if;
