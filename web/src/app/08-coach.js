@@ -775,7 +775,7 @@ function viewCoach() {
       ? coFeed()
       : S.tab === 'msgs' && guided()
         ? coMessagesPhone()
-        : S.tab === 'casts' && coachingOn()
+        : S.tab === 'casts' && (coachingOn() || !!libStand())
           ? libCastsPage()
           : S.tab === 'groups'
             ? guided()

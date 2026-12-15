@@ -7904,6 +7904,7 @@ img.av.ph {
 }
 @media (min-width: 1000px) {
   body.cow #castNew,
+  body.cow #castWeek,
   body.cow #castLog {
     max-width: 760px;
   }
@@ -17012,6 +17013,114 @@ table.ctab.heat td.tn {
   flex: 1;
 }
 
+/* Moving to Ember: what else comes in with a client, and the queue of programmes */
+.mv-more {
+  overflow-wrap: anywhere;
+}
+.mv-q {
+  display: flex;
+  flex-direction: column;
+}
+.mv-qr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+  min-height: 44px;
+}
+.mv-qr:first-child {
+  border-top: 0;
+}
+.mv-qn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mv-qr .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  white-space: nowrap;
+}
+.mv-qr .spinner.sm {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+}
+.mv-qr[data-st='saved'] b,
+.mv-qr[data-st='skip'] b {
+  font-weight: 500;
+}
+.mv-how summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.mv-how summary::-webkit-details-marker {
+  display: none;
+}
+.mv-how[open] .mv-show {
+  display: none;
+}
+@media (max-width: 360px) {
+  .mv-qr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .mv-qr > .btn,
+  .mv-qr > .link {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+/* Moving to Ember, the tracker: the stages of a coach's move, a line each */
+.mt-st {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.mt-st li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 14px;
+  min-width: 0;
+}
+.mt-st li small {
+  flex: none;
+  text-align: right;
+}
+.mt-d {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 60%, transparent);
+  display: grid;
+  place-items: center;
+}
+.mt-st li.on .mt-d {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.mt-d svg {
+  width: 12px;
+  height: 12px;
+}
+.mt-st li:not(.on) {
+  color: var(--muted);
+}
+.mt-adm .st-l {
+  margin: 0;
+}
 /* a coach's own plan needs a look: one line at the top of Coach Command (planNoteHtml in 08o-pay.js) */
 .plan-note {
   display: flex;

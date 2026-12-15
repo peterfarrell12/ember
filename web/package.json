@@ -57,6 +57,7 @@
     "test:ailimits": "vite build --logLevel error && node test/browser/ailimits.e2e.mjs",
     "test:libask": "vite build --logLevel error && node test/browser/libask.e2e.mjs",
     "test:notify": "vite build --logLevel error && node test/browser/notify.e2e.mjs",
+    "test:casts": "vite build && node test/browser/casts.e2e.mjs",
     "test:mail": "vite build --logLevel error && node test/browser/mail.e2e.mjs",
     "test:campaigns": "vite build --logLevel error && node test/browser/campaigns.e2e.mjs",
     "test:widgets": "vite build --logLevel error && node test/browser/widgets.e2e.mjs",
