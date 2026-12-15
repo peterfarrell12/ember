@@ -282,6 +282,17 @@ begin
   r := public.sales_figures(u_owner::uuid, (now() - interval '1 day')::date, (now() + interval '1 day')::date);
   assert (r #>> '{rows,0,due}')::int = 1 and (r #>> '{rows,0,showed}')::int = 0 and (r #>> '{rows,0,noout}')::int = 0,
     'the figures count it as a call that was due and did not show: ' || r::text;
+  -- taken back (a mis-tap, and the app's Undo sends an empty word): they are where they were
+  perform public.sales_call_outcome(c2, '');
+  assert (select l.kind = 'booked' and not l.noshow from public.coach_leads l where l.id = b), 'taken back, they are booked again and unmarked';
+  assert (select count(*) from public.coach_lead_tasks t where t.lead_id = b and t.what like 'They missed the call%') = 0, 'and the task to book again is gone';
+  assert (select c.outcome is null and c.outcome_at is null and not c.body ? 'was' from public.coach_calls c where c.id = c2), 'the call has no outcome';
+  perform public.sales_call_outcome(c2, 'showed');
+  assert (select l.kind = 'showed' from public.coach_leads l where l.id = b), 'showed moves them on';
+  perform public.sales_call_outcome(c2, null);
+  assert (select l.kind = 'booked' from public.coach_leads l where l.id = b), 'and that can be taken back too';
+  perform public.sales_call_outcome(c2, 'no_show');
+  assert (select l.kind = 'working' and l.noshow from public.coach_leads l where l.id = b), 'said again, it stands';
   r := public.sales_pub_state(u_owner::uuid);
   assert (r ->> 'live')::boolean and not (r ->> 'on')::boolean and r ->> 'slug' = 'coach-calls-test', 'the state of the lead''s pages: ' || r::text;
 

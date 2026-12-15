@@ -1072,35 +1072,55 @@ export function salesLocal(seed) {
       if (outcome && !['showed', 'no_show'].includes(outcome)) refuse('bad_outcome');
       if (outcome && new Date(c.at).getTime() > now() + 9e5) refuse('too_soon');
       if ((c.outcome || null) === (outcome || null)) return;
-      c.outcome = outcome || null;
-      ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at, ...(outcome ? { outcome } : {}) });
+      // taken back (a mis-tap): the lead goes back to where the outcome found them, unless moved since
+      if (!outcome) {
+        const was = c.was;
+        c.outcome = null;
+        delete c.was;
+        ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at });
+        if (!was) return;
+        if (was.task) db.tasks = db.tasks.filter(t => !(t.id === was.task && !t.doneAt));
+        if (was.to && l.stage === was.to && stages().some(x => x.k === was.stage)) {
+          ev(c.lead, 'stage', { from: l.stage, to: was.stage, fk: l.kind, tk: was.kind });
+          Object.assign(l, { stage: was.stage, kind: was.kind, stageAt: iso(), noshow: !!was.noshow });
+        } else l.noshow = !!was.noshow;
+        return;
+      }
+      c.outcome = outcome;
+      ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at, outcome });
       // the call has been: a reminder to confirm it that nobody ticked has nothing left to ask
-      if (outcome)
-        db.tasks = db.tasks.filter(
-          t =>
-            !(
-              t.lead === c.lead &&
-              !t.doneAt &&
-              t.what === CONFIRM &&
-              t.due <= zoneParts(c.at, callsOf(db.settings).tz).date
-            ),
-        );
-      if (l.kind !== 'booked' || !outcome) {
+      db.tasks = db.tasks.filter(
+        t =>
+          !(
+            t.lead === c.lead &&
+            !t.doneAt &&
+            t.what === CONFIRM &&
+            t.due <= zoneParts(c.at, callsOf(db.settings).tz).date
+          ),
+      );
+      // how the lead stood before the first outcome, kept with the call so taking it back can put them there
+      const was = c.was || { stage: l.stage, kind: l.kind, noshow: !!l.noshow };
+      c.was = was;
+      if (l.kind !== 'booked') {
         if (outcome === 'no_show') l.noshow = true;
         return;
       }
       const to = stageForKind(stages(), outcome === 'showed' ? 'showed' : 'working');
       ev(c.lead, 'stage', { from: l.stage, to: to.k, fk: 'booked', tk: to.kind });
       Object.assign(l, { stage: to.k, kind: to.kind, stageAt: iso(), noshow: outcome === 'no_show' });
-      if (outcome === 'no_show')
-        db.tasks.push({
+      was.to = to.k;
+      if (outcome === 'no_show') {
+        const t = {
           id: uid(),
           lead: c.lead,
           what: 'They missed the call: book another',
           due: zoneParts(now(), callsOf(db.settings).tz).date,
           tm: '',
           who: l.setter || c.closer || me,
-        });
+        };
+        db.tasks.push(t);
+        was.task = t.id;
+      }
     },
     salesPubState: async () => ({
       live: !!seed.live,

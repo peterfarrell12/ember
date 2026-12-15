@@ -183,7 +183,16 @@ test('the links a lead is given, and the words to paste, carry only what they ne
   assert.match(w, /Join here: https:\/\/meet\.example\.test\/x/);
   assert.match(w, /move or cancel it: https:\/\/app\.example\.test\/lead\.html\?c=k/);
   assert.match(callWords('moved', call), /has moved to Tue 5 Jan at 14:30/);
-  assert.match(callWords('tomorrow', call), /a reminder/);
+  assert.match(
+    callWords('tomorrow', { ...call, now: '2027-01-04T10:00:00Z' }),
+    /a reminder of your intro call tomorrow, Tue 5 Jan/,
+  );
+  assert.match(callWords('tomorrow', { ...call, now: '2027-01-05T08:00:00Z' }), /intro call today, Tue 5 Jan/);
+  assert.match(
+    callWords('tomorrow', { ...call, now: '2027-01-02T10:00:00Z' }),
+    /intro call on Tue 5 Jan/,
+    'two days off is not called tomorrow',
+  );
   assert.match(callWords('off', call), /has been cancelled/);
   for (const k of ['booked', 'moved', 'tomorrow', 'off']) assert.doesNotMatch(callWords(k, call), /€|price|pay/i);
 });
@@ -279,6 +288,18 @@ test('the workspace kept in memory books, moves, cancels and marks a call as the
   const l = (await ws.salesLeads(home.ws))[0];
   assert.equal(l.kind, 'working', 'a no show goes back to being worked');
   assert.match(l.next.what, /missed the call/i);
+  // a mis-tap taken back: booked again, unmarked, and the task to book another gone
+  await ws.salesCallOutcome(id, '');
+  let back = (await ws.salesLeads(home.ws))[0];
+  assert.equal(back.kind, 'booked', 'taken back, they are booked again');
+  assert.equal(!!back.noshow, false);
+  assert.doesNotMatch((back.next && back.next.what) || '', /missed the call/i);
+  await ws.salesCallOutcome(id, 'showed');
+  assert.equal((await ws.salesLeads(home.ws))[0].kind, 'showed');
+  await ws.salesCallOutcome(id, null);
+  back = (await ws.salesLeads(home.ws))[0];
+  assert.equal(back.kind, 'booked', 'and showed can be taken back too');
+  await ws.salesCallOutcome(id, 'no_show');
   const one = await ws.salesLead('l1'),
     kinds = one.events.map(e => e.kind);
   for (const k of ['call', 'call_moved', 'call_went']) assert.ok(kinds.includes(k), k);

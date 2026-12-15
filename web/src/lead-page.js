@@ -90,10 +90,36 @@ const who = (name, photo, line) =>
     h('div', null, h('h1', null, name || 'Your coach'), line ? h('p', null, line) : null),
   );
 const card = (...kids) => h('div', { class: 'ld-card' }, ...kids);
+const CAN_FOCUS = 'button, input, textarea, select, a[href]';
+let shown = '';
+/**
+ * Draws the page. A new screen starts at its top; the same screen drawn again (a day picked, a box left
+ * unticked) stays where the reader was, keeps the keyboard's place and the strip of days where it stood,
+ * and brings a refusal into view if it would be off the screen.
+ */
 const show = (...kids) => {
+  const y = window.scrollY,
+    strip = document.getElementById('ldDays'),
+    x = strip ? strip.scrollLeft : 0,
+    at = [...root.querySelectorAll(CAN_FOCUS)].indexOf(document.activeElement);
   root.textContent = '';
   root.append(...kids.filter(Boolean));
-  window.scrollTo(0, 0);
+  const sig = [...root.querySelectorAll('h1, h2')].map(e => e.textContent).join('|');
+  if (sig !== shown) {
+    shown = sig;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    return;
+  }
+  window.scrollTo({ top: y, behavior: 'instant' });
+  const days = document.getElementById('ldDays');
+  if (days) days.scrollLeft = x;
+  const el = at >= 0 ? root.querySelectorAll(CAN_FOCUS)[at] : null;
+  if (el && !el.disabled) el.focus({ preventScroll: true });
+  const err = document.getElementById('ldErr');
+  if (err) {
+    const r = err.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > window.innerHeight) err.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
 };
 const plain = (title, line) => show(card(h('h2', null, title), line ? h('p', null, line) : null));
 const field = (label, input, optional) =>
@@ -309,10 +335,12 @@ async function bookPage(slug) {
     st.times = null;
     draw();
     const s = span(type().ahead);
+    st.down = false;
     try {
       st.times = (await rpc('sales_pub_times', { p_slug: slug, p_type: st.type, p_from: s.from, p_to: s.to })) || [];
     } catch (e) {
       st.times = [];
+      st.down = true;
       st.err = why('');
     }
     if (st.at && !st.times.includes(st.at)) st.at = '';
@@ -408,7 +436,9 @@ async function bookPage(slug) {
                 h(
                   'p',
                   { id: 'ldNone' },
-                  `Nothing is open in the next few weeks. Ask ${pg.name} for another way to arrange it.`,
+                  st.down
+                    ? 'The open times could not be read just now.'
+                    : `Nothing is open in the next few weeks. Ask ${pg.name} for another way to arrange it.`,
                 ),
               ]),
         st.times && st.times.length ? agreeBox(LEAD_CONSENT.book(pg.name), st) : null,
@@ -534,6 +564,9 @@ async function callPage(key) {
       c && c.error === 'off' ? 'This page is not open at the moment' : 'This link does not open a call',
       'Check it, or ask your coach for a new one.',
     );
+  // a coach with no page of their own has no name to give here
+  const coachName = c.coach || '';
+  c.coach = coachName || 'your coach';
   document.title = `Your call with ${c.coach} · Ember`;
   const again = async () => {
     const r = await rpc('sales_pub_call', { p_key: key }).catch(() => null);
@@ -545,7 +578,12 @@ async function callPage(key) {
     st.err = '';
     draw();
     const s = span(31);
-    st.times = (await rpc('sales_pub_call_times', { p_key: key, p_from: s.from, p_to: s.to }).catch(() => [])) || [];
+    st.down = false;
+    st.times =
+      (await rpc('sales_pub_call_times', { p_key: key, p_from: s.from, p_to: s.to }).catch(() => {
+        st.down = true;
+        return [];
+      })) || [];
     draw();
   };
   const act = async (name, args, said) => {
@@ -570,7 +608,7 @@ async function callPage(key) {
   function draw() {
     const open = !c.cancelled && !c.done;
     show(
-      who(c.coach, c.photo, ''),
+      who(coachName, c.photo, ''),
       card(
         h(
           'h2',
@@ -578,7 +616,7 @@ async function callPage(key) {
           c.cancelled
             ? 'This call was cancelled'
             : c.done
-              ? 'This call has been'
+              ? 'This call has taken place'
               : (c.first ? c.first + ', your' : 'Your') + ' call is booked',
         ),
         h('p', { class: 'ld-when', id: 'ldWhen' }, callWhen(c.at, myTz)),
@@ -620,7 +658,15 @@ async function callPage(key) {
               ? [h('p', { class: 'ld-small' }, 'Finding the open times.')]
               : st.times.length
                 ? timePicker(st.times, st, draw)
-                : [h('p', null, `Nothing else is open just now. Message ${c.coach} to arrange it.`)]),
+                : [
+                    h(
+                      'p',
+                      null,
+                      st.down
+                        ? 'The open times could not be read just now. Check your connection and try again.'
+                        : `Nothing else is open just now. Message ${c.coach} to arrange it.`,
+                    ),
+                  ]),
             errLine(st.err),
             h(
               'div',
@@ -659,7 +705,7 @@ async function callPage(key) {
       st.mode === 'cancel'
         ? card(
             h('h2', null, 'Cancel this call?'),
-            h('p', null, `${c.coach} is told it was cancelled. The time opens up for someone else.`),
+            h('p', null, `${coachName || 'Your coach'} is told it was cancelled. The time opens up for someone else.`),
             errLine(st.err),
             h(
               'div',

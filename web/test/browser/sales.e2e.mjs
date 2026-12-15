@@ -546,6 +546,14 @@ for (const [width, theme] of [
       await pg.click('#ldTimes .ld-time:nth-child(2)');
       await pg.click('#ldBook');
       assert.match(await pg.innerText('#ldErr'), /Tick the box/);
+      assert.equal(
+        await pg.evaluate(() => {
+          const r = document.getElementById('ldErr').getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight;
+        }),
+        true,
+        'the refusal is on the screen, not above or below it',
+      );
       assert.equal(await pg.evaluate(() => window.__leadSaw.sent.includes('sales_pub_book')), false);
       assert.equal(await overflow(pg, 'main *:not(.ld-days *)'), 0);
       await shot(pg, `lead-book-${width}`);

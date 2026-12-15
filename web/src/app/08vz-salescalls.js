@@ -91,7 +91,7 @@ function slCalls() {
           )
           .join('')
       : `<section class="card"><p class="empty">No calls booked. Open a lead and choose Book a call.</p></section>`
-  }<p class="tiny muted slc-tz">Times are in ${esc(tzWords(slcMyTz()))}, yours on this device.${slOwner() ? ` <button class="link" data-act="slCallsEd">${ic('sliders')} Call types, hours and booking</button>` : ''}</p></div>`;
+  }<p class="tiny muted slc-tz">Times are in ${esc(tzWords(slcMyTz()))}, yours on this device.${slOwner() ? ` <button class="link" data-act="slCallsEd">${ic('sliders')} Calls, booking and forms</button>` : ''}</p></div>`;
 }
 /* on Today: what is over with no outcome, and today's calls */
 function slcTodayCard() {
@@ -131,16 +131,19 @@ A.slcMenu = ({ id }, el) => {
 A.slcWent = async ({ id, o }, el) => {
   if (el) el.disabled = true;
   try {
-    await (await slApi()).salesCallOutcome(id, o);
+    await (await slApi()).salesCallOutcome(id, o || null);
     const c = slcCall(id);
     if (c) delete SLS.one[c.lead];
     await slLoad(true);
+    if (c && SLS.open === c.lead) await slOneLoad(c.lead, true);
     render();
-    toast(
-      o === 'showed' ? 'Marked as showed.' : 'Marked as a no show. A task to book again is on their page.',
-      o === 'showed' ? 'good' : '',
-      { act: 'slcWent', label: 'Undo', data: { id, o: '' } },
-    );
+    if (!o) toast('Taken back. They are where they were.');
+    else
+      toast(
+        o === 'showed' ? 'Marked as showed.' : 'Marked as a no show. A task to book again is on their page.',
+        o === 'showed' ? 'good' : '',
+        { act: 'slcWent', label: 'Undo', data: { id, o: '' } },
+      );
   } catch (e) {
     if (el) el.disabled = false;
     toast(slWhy(e));
@@ -215,10 +218,35 @@ async function slcBkLoad() {
 }
 /* the days with something open, as the reader's own calendar has them */
 const slcBkDays = () => [...new Set((SLC.bk.times || []).map(t => zoneParts(t, slcMyTz()).date))];
+/* A sheet drawn again in place keeps the keyboard where it was, and a strip of days or tabs where it stood,
+   with the chosen one in view. Returns what to call once the new markup is in. */
+function slcHold(box) {
+  const CAN = 'button, input, textarea, select, a[href]',
+    a = document.activeElement,
+    inside = !!a && box.contains(a),
+    id = inside && a.id ? a.id : '',
+    at = inside ? [...box.querySelectorAll(CAN)].indexOf(a) : -1,
+    xs = [...box.querySelectorAll('[role="tablist"]')].map(e => e.scrollLeft);
+  return () => {
+    [...box.querySelectorAll('[role="tablist"]')].forEach((e, i) => {
+      e.scrollLeft = xs[i] || 0;
+      const on = e.querySelector('[aria-selected="true"]');
+      if (!on) return;
+      const r = on.getBoundingClientRect(),
+        b = e.getBoundingClientRect();
+      if (r.left < b.left) e.scrollLeft -= b.left - r.left + 8;
+      else if (r.right > b.right) e.scrollLeft += r.right - b.right + 8;
+    });
+    if (!inside) return;
+    const el = (id && document.getElementById(id)) || box.querySelectorAll(CAN)[at];
+    if (el && !el.disabled && box.contains(el)) el.focus({ preventScroll: true });
+  };
+}
 function slcBkDraw() {
   const box = $('#slcBk'),
     bk = SLC.bk;
   if (!box || !bk) return;
+  const back = slcHold(box);
   const l = slLead(bk.lead),
     types = callTypes(SLS.settings),
     t = callsOf(SLS.settings).types.find(x => x.id === bk.type),
@@ -239,7 +267,7 @@ function slcBkDraw() {
       : bk.times === null
         ? `<p class="empty">Finding the open times.</p>`
         : !days.length
-          ? `<p class="small" id="slcBkNone">Nothing is open in the next ${t ? t.ahead : 21} days${hasHours(SLS.settings) ? '' : ', because no hours are set yet'}. <button class="link" data-act="slcBkAny">Choose any time</button>${slOwner() ? ` or <button class="link" data-act="slCallsEd" data-tab="hours">set your hours</button>` : ''}.</p>`
+          ? `<p class="small" id="slcBkNone">${bk.call && !t ? 'This kind of call is no longer offered, so it has no open times' : `Nothing is open in the next ${t ? t.ahead : 21} days${hasHours(SLS.settings) ? '' : ', because no hours are set yet'}`}. <button class="link" data-act="slcBkAny">Choose any time</button>${slOwner() ? ` or <button class="link" data-act="slCallsEd" data-tab="hours">set your hours</button>` : ''}.</p>`
           : `<div class="slc-days" id="slcBkDays" role="tablist" aria-label="Day">${days
               .slice(0, 21)
               .map(
@@ -255,6 +283,7 @@ function slcBkDraw() {
               .join('')}</div>
             <p class="tiny muted">In ${esc(tzWords(mine))}${theirs ? `; ${esc(l.first)} is on ${esc(tzWords(theirs))}` : ''}. <button class="link" data-act="slcBkAny">Another time</button></p>`
   }`;
+  back();
   const go = $('#slcBkGo');
   if (go) go.disabled = !bk.at || bk.busy;
 }
@@ -357,7 +386,7 @@ function slcWdDraw() {
     l = slLead(c.lead),
     words = slcWdText(),
     ways = l ? openChat(l, words) : [];
-  box.innerHTML = `<p class="small">${w.kind === 'off' ? '' : `<b>${esc(c.n)}</b>, ${esc(callWhen(c.at, slcMyTz()))}. `}Ember sends them nothing. These are words to send yourself, with the time said in ${l && l.tz && tzOk(l.tz) ? 'their' : 'your'} time zone.</p>
+  box.innerHTML = `<p class="small">${w.kind === 'off' ? '' : `<b>${esc(c.n)}</b>, ${esc(callWhen(c.at, slcMyTz()))}. `}Ember sends them nothing. These are words to send yourself, with the time said in ${l && l.tz && tzOk(l.tz) ? 'their own time zone' : esc(tzWords(slcTz()))}.</p>
     <textarea class="inp" id="slcWdT" rows="5" aria-label="The words to send">${esc(words)}</textarea>
     ${ways.length ? `<div class="sl-ways">${ways.map(x => `<a class="btn sm ghost" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer" data-act="slChatWent" data-id="${esc(l.id)}" data-ch="${x.ch}">${esc(x.label)}</a>`).join('')}</div>` : ''}
     ${w.key ? `<p class="tiny muted">The last link is theirs alone: it opens this one call so they can move or cancel it.</p>` : ''}`;
@@ -515,24 +544,28 @@ A.slCallsEd = ({ tab } = {}) => {
   closeAll();
   const c = callsOf(SLS.settings),
     pub = SLS.settings.pub || {};
-  SLC.ed = JSON.parse(
-    JSON.stringify({
-      calls: { ...c, tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz() },
-      qual: qualOf(SLS.settings),
-      forms: leadFormsOf(SLS.settings),
-      pub: {
-        on: pub.on === true,
-        form: pub.form === true,
-        qs: Array.isArray(pub.qs) ? pub.qs : [],
-        intro: String(pub.intro || ''),
-      },
-    }),
-  );
-  SLC.tab = SLC_TABS.some(t => t[0] === tab) ? tab : 'types';
-  SLC.open = SLC.ed.calls.types.length === 1 ? 0 : -1;
-  SLC.fopen = -1;
+  const fresh = JSON.stringify({
+    calls: { ...c, tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz() },
+    qual: qualOf(SLS.settings),
+    forms: leadFormsOf(SLS.settings),
+    pub: {
+      on: pub.on === true,
+      form: pub.form === true,
+      qs: Array.isArray(pub.qs) ? pub.qs : [],
+      intro: String(pub.intro || ''),
+    },
+  });
+  // closed without saving (Escape, the cross): what was changed is still here when the sheet is opened again
+  SLC.kept = !!(SLC.ed && SLC.from === fresh && JSON.stringify(SLC.ed) !== fresh);
+  if (!SLC.kept) {
+    SLC.ed = JSON.parse(fresh);
+    SLC.from = fresh;
+    SLC.open = SLC.ed.calls.types.length === 1 ? 0 : -1;
+    SLC.fopen = -1;
+  }
+  SLC.tab = SLC_TABS.some(t => t[0] === tab) ? tab : SLC.kept && SLC.tab ? SLC.tab : 'types';
   openSheet(
-    `${sh('Calls and booking')}<div class="sheet-b stack" id="slcEd"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slcEdSave" id="slcEdSave">Save</button></div>`,
+    `${sh('Calls, booking and forms')}<div class="sheet-b stack" id="slcEd"></div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="slcEdSave" id="slcEdSave">Save</button></div>`,
   );
   slcEdDraw();
   if (!SLS.sample) slcState().then(() => SLC.tab === 'pages' && slcEdDraw());
@@ -559,6 +592,10 @@ A.slcFlip = ({ p }, el) => {
   o[k] = !o[k];
   if (el.dataset.draw) slcEdDraw();
   else el.setAttribute('aria-pressed', o[k]);
+};
+A.slcEdFresh = () => {
+  SLC.ed = null;
+  A.slCallsEd({ tab: SLC.tab });
 };
 A.slcTab = ({ t }) => {
   SLC.tab = t;
@@ -623,6 +660,7 @@ function slcEdDraw() {
   const box = $('#slcEd'),
     ed = SLC.ed;
   if (!box || !ed) return;
+  const back = slcHold(box);
   const tabs = `<div class="seg slc-tabs" role="tablist" aria-label="What to set up">${SLC_TABS.map(([k, w]) => `<button type="button" role="tab" data-act="slcTab" data-t="${k}" aria-selected="${SLC.tab === k}" aria-pressed="${SLC.tab === k}">${w}</button>`).join('')}</div>`;
   let body = '';
   if (SLC.tab === 'types') {
@@ -718,7 +756,13 @@ function slcEdDraw() {
       <div class="grp">What they agree to before sending</div>
       <p class="small slc-consent">“${esc(LEAD_CONSENT.book(name))}”</p><p class="tiny muted">${esc(LEAD_CONSENT.foot)} This wording is Ember's and is the same for every coach. Add <b>&amp;from=instagram</b> to a link to see where people came from.</p>`;
   }
-  box.innerHTML = tabs + body;
+  box.innerHTML =
+    (SLC.kept
+      ? `<p class="small slc-kept" id="slcKept">These are the changes you had not saved. <button class="link" data-act="slcEdFresh">Start again from what is saved</button></p>`
+      : '') +
+    tabs +
+    body;
+  back();
 }
 A.slcTypeOpen = ({ i }) => {
   SLC.open = SLC.open === +i ? -1 : +i;
@@ -732,7 +776,9 @@ A.slcTypeAdd = () => {
   slcEdDraw();
 };
 A.slcTypeDrop = ({ i }) => {
-  SLC.ed.calls.types.splice(+i, 1);
+  const [gone] = SLC.ed.calls.types.splice(+i, 1);
+  if (gone && slcCalls().some(c => c.type === gone.id && !c.cancelledAt && !c.outcome))
+    toast('Calls of this kind already booked stay booked. Nothing new can be booked once you save.');
   SLC.open = -1;
   slcEdDraw();
 };
@@ -884,6 +930,7 @@ A.slcEdSave = async (d, el) => {
   if (el) el.disabled = true;
   try {
     await (await slApi()).salesSettingsSave(out.body);
+    SLC.ed = null;
     closeAll();
     await slLoad(true);
     render();

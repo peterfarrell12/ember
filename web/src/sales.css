@@ -1183,3 +1183,19 @@ a.sl-r-a {
     width: 100%;
   }
 }
+
+/* a phone that writes the time with AM and PM needs more room than 320 px gives two fields on a line */
+@media (max-width: 359px) {
+  .slc-win {
+    flex-wrap: wrap;
+  }
+  .slc-win .inp {
+    flex: 1 1 6.8em;
+    padding-inline: var(--s2);
+  }
+}
+.slc-kept {
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}

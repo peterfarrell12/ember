@@ -410,43 +410,76 @@ declare
   me uuid := (select auth.uid());
   c public.coach_calls;
   l public.coach_leads;
+  o_ text := nullif(btrim(coalesce(p_outcome, '')), '');
+  was jsonb;
   to_ text;
   k_ text;
+  task_ uuid;
 begin
   select * into c from public.coach_calls x where x.id = p_id for update;
   select * into l from public.coach_leads x where x.id = c.lead_id for update;
   if c.id is null or l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
   if c.cancelled_at is not null then raise exception 'closed'; end if;
-  if p_outcome is not null and p_outcome not in ('showed', 'no_show') then raise exception 'bad_outcome'; end if;
-  if c.starts_at > now() + interval '15 minutes' and p_outcome is not null then raise exception 'too_soon'; end if;
-  if c.outcome is not distinct from p_outcome then return; end if;
-  update public.coach_calls set outcome = p_outcome, outcome_at = case when p_outcome is null then null else now() end
-   where id = c.id;
-  perform public.sales_event(l.id, l.ws, 'call_went', jsonb_strip_nulls(jsonb_build_object('call', c.id,
-    'n', c.body ->> 'n', 'at', c.starts_at, 'outcome', p_outcome)));
-  -- the call has been: a reminder to confirm it that nobody ticked has nothing left to ask
-  if p_outcome is not null then
-    delete from public.coach_lead_tasks t
-     where t.lead_id = c.lead_id and t.done_at is null and t.what = 'Confirm tomorrow''s call'
-       and t.due <= (c.starts_at at time zone public.sales_tz(public.sales_settings(c.ws) #>> '{calls,tz}'))::date;
-  end if;
-  if l.kind <> 'booked' then
-    if p_outcome = 'no_show' then update public.coach_leads set noshow = true where id = l.id; end if;
+  if o_ is not null and o_ not in ('showed', 'no_show') then raise exception 'bad_outcome'; end if;
+  if c.starts_at > now() + interval '15 minutes' and o_ is not null then raise exception 'too_soon'; end if;
+  if c.outcome is not distinct from o_ then return; end if;
+  was := c.body -> 'was';
+
+  -- Taken back (a mis-tap): the lead goes back to where the outcome found them, unless they have been
+  -- moved since, and the task a no show made goes with it.
+  if o_ is null then
+    update public.coach_calls set outcome = null, outcome_at = null, body = body - 'was' where id = c.id;
+    perform public.sales_event(l.id, l.ws, 'call_went', jsonb_strip_nulls(jsonb_build_object('call', c.id,
+      'n', c.body ->> 'n', 'at', c.starts_at)));
+    if was is null then return; end if;
+    if was ->> 'task' is not null then
+      delete from public.coach_lead_tasks t where t.id = (was ->> 'task')::uuid and t.done_at is null;
+    end if;
+    if was ->> 'to' is not null and l.stage = was ->> 'to' and exists (
+         select 1 from jsonb_array_elements(public.sales_stages(l.ws)) x where x ->> 'k' = was ->> 'stage') then
+      update public.coach_leads set stage = was ->> 'stage', kind = was ->> 'kind', stage_at = now(),
+             noshow = coalesce((was ->> 'noshow')::boolean, false)
+       where id = l.id;
+      perform public.sales_event(l.id, l.ws, 'stage', jsonb_build_object('from', l.stage, 'to', was ->> 'stage',
+        'fk', l.kind, 'tk', was ->> 'kind'));
+    else
+      update public.coach_leads set noshow = coalesce((was ->> 'noshow')::boolean, false) where id = l.id;
+    end if;
     return;
   end if;
-  k_ := case p_outcome when 'showed' then 'showed' when 'no_show' then 'working' end;
-  if k_ is null then return; end if;
+
+  update public.coach_calls set outcome = o_, outcome_at = now() where id = c.id;
+  perform public.sales_event(l.id, l.ws, 'call_went', jsonb_build_object('call', c.id,
+    'n', c.body ->> 'n', 'at', c.starts_at, 'outcome', o_));
+  -- the call has been: a reminder to confirm it that nobody ticked has nothing left to ask
+  delete from public.coach_lead_tasks t
+   where t.lead_id = c.lead_id and t.done_at is null and t.what = 'Confirm tomorrow''s call'
+     and t.due <= (c.starts_at at time zone public.sales_tz(public.sales_settings(c.ws) #>> '{calls,tz}'))::date;
+  -- how the lead stood before the first outcome, kept with the call so taking it back can put them there
+  if was is null then
+    was := jsonb_build_object('stage', l.stage, 'kind', l.kind, 'noshow', l.noshow);
+  end if;
+  if l.kind <> 'booked' then
+    if o_ = 'no_show' then update public.coach_leads set noshow = true where id = l.id; end if;
+    update public.coach_calls set body = body || jsonb_build_object('was', was) where id = c.id;
+    return;
+  end if;
+  k_ := case o_ when 'showed' then 'showed' else 'working' end;
   to_ := public.sales_stage_of(l.ws, k_);
   if to_ is not null then
-    update public.coach_leads set stage = to_, kind = k_, stage_at = now(), noshow = (p_outcome = 'no_show')
+    update public.coach_leads set stage = to_, kind = k_, stage_at = now(), noshow = (o_ = 'no_show')
      where id = l.id;
     perform public.sales_event(l.id, l.ws, 'stage', jsonb_build_object('from', l.stage, 'to', to_, 'fk', l.kind, 'tk', k_));
+    was := was || jsonb_build_object('to', to_);
   end if;
-  if p_outcome = 'no_show' then
+  if o_ = 'no_show' then
     insert into public.coach_lead_tasks (lead_id, ws, what, due, who, created_by)
       values (l.id, l.ws, 'They missed the call: book another', (now() at time zone
-        public.sales_tz(public.sales_settings(l.ws) #>> '{calls,tz}'))::date, coalesce(l.setter, c.closer, l.ws), me);
+        public.sales_tz(public.sales_settings(l.ws) #>> '{calls,tz}'))::date, coalesce(l.setter, c.closer, l.ws), me)
+      returning id into task_;
+    was := was || jsonb_build_object('task', task_);
   end if;
+  update public.coach_calls set body = body || jsonb_build_object('was', was) where id = c.id;
 end;
 $$;
 

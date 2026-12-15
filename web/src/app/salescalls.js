@@ -236,12 +236,22 @@ export function callWhen(at, tz, now = Date.now()) {
   return `${day}, ${p.tm}`;
 }
 /** A time zone as a person reads it: "Dublin time" from Europe/Dublin. */
-export const tzWords = tz =>
-  (
+const TZ_NOW = {
+  Calcutta: 'Kolkata',
+  Saigon: 'Ho Chi Minh City',
+  Kiev: 'Kyiv',
+  Rangoon: 'Yangon',
+  Katmandu: 'Kathmandu',
+};
+export const tzWords = tz => {
+  const city = (
     String(tz || '')
       .split('/')
       .pop() || ''
-  ).replace(/_/g, ' ') + ' time';
+  ).replace(/_/g, ' ');
+  // a browser may still give a city's older name
+  return (TZ_NOW[city] || city) + ' time';
+};
 /**
  * The week's hours in a line: "Mon to Fri, 09:00 to 17:00" or a day at a time when they differ.
  * @param {Record<string, string[][]>} week
@@ -316,7 +326,7 @@ export const formLink = (base, key) => `${base}lead.html?f=${encodeURIComponent(
  * The words to send someone about their call, for the team to paste into whatever they talk in. Fixed
  * words with the facts filled in; Ember sends nothing itself.
  * @param {'booked' | 'moved' | 'tomorrow' | 'off'} kind
- * @param {{ first: string, n: string, at: string, mins: number, tz: string, link?: string, own?: string, coach?: string }} c
+ * @param {{ first: string, n: string, at: string, mins: number, tz: string, link?: string, own?: string, coach?: string, now?: number | string }} c
  */
 export function callWords(kind, c) {
   const when = `${dayWords(zoneParts(c.at, c.tz).date)} at ${zoneParts(c.at, c.tz).tm} (${tzWords(c.tz)})`,
@@ -325,8 +335,13 @@ export function callWords(kind, c) {
   switch (kind) {
     case 'moved':
       return `Hi ${c.first}, your ${c.n.toLowerCase()} has moved to ${when}.${join}${own}`;
-    case 'tomorrow':
-      return `Hi ${c.first}, a reminder of your ${c.n.toLowerCase()} tomorrow, ${when}. It takes about ${c.mins} minutes.${join}${own}`;
+    case 'tomorrow': {
+      // said as it is for them on the day the words are made: today, tomorrow, or the date alone
+      const day = zoneParts(c.at, c.tz).date,
+        now = zoneParts(c.now || Date.now(), c.tz).date,
+        rel = day === now ? ' today,' : day === plusDay(now, 1) ? ' tomorrow,' : ' on';
+      return `Hi ${c.first}, a reminder of your ${c.n.toLowerCase()}${rel} ${when}. It takes about ${c.mins} minutes.${join}${own}`;
+    }
     case 'off':
       return `Hi ${c.first}, your ${c.n.toLowerCase()} on ${when} has been cancelled. Tell me when suits and I will book another.`;
     default:
