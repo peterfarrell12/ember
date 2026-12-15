@@ -1,6 +1,8 @@
 // Turns a QA run into one page: report.html beside the pictures, ready to publish as an Artifact.
 // Reads, from the run's folder: agent.json (the findings the agent reviewed, written by the agent after looking
-// at the pictures), walk.json, buttons.json, flows.json and e2e.json (whichever exist).
+// at the pictures), walk.json, buttons.json, flows.json and e2e.json (whichever exist). A Hawkeye run on a module
+// (hawkeye.mjs) adds module.json, wiring.json, depth.json, sql.json and live-<module>.json, and the agent adds a
+// verdict for every feature of the plan (agent.features) and one for the module (agent.module).
 //   node test/qa/report.mjs --out qa-out [--gallery 390,1440]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +19,11 @@ const buttons = read('buttons.json');
 const flows = read('flows.json');
 const accts = read('accounts.json');
 const e2e = read('e2e.json');
+const mod = read('module.json');
+const wiring = read('wiring.json');
+const depth = read('depth.json');
+const sql = read('sql.json');
+const live = mod ? read(`live-${mod.id}.json`) : null;
 const gallery = arg('gallery', '390,1440').split(',').map(Number);
 const esc = s =>
   String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -69,8 +76,128 @@ const card = f => `<article class="f" id="${esc(f.id || '')}">
     .join('')}
 </article>`;
 
+/* ---- a module run: verdicts by feature, the ledger, what was saved and read back, and the wiring ---- */
+// The verdicts a person would give. Only the agent gives one, after trying the feature; the paper check beside it
+// says what the code and the tests show, and is never passed off as a verdict.
+const VERDICTS = ['Works', 'Works with gaps', 'Thin', 'Broken', 'Missing', 'Off on purpose', 'Not tested'];
+const vClass = v =>
+  ({
+    Works: 'ok',
+    'Works with gaps': 'P1',
+    Thin: 'P1',
+    Broken: 'bad',
+    Missing: 'bad',
+    'Off on purpose': 'muted',
+    'Not tested': 'muted',
+  })[v] || 'muted';
+const PAPER = {
+  held: 'In the code, held by a test',
+  untested: 'In the code, no test names it',
+  part: 'Partly in the code',
+  'no-code': 'Not in the code',
+  later: 'Planned for later',
+  unlisted: 'No evidence listed',
+};
+const judged = {};
+for (const f of agent.features || []) judged[f.name] = f;
+const feats = ((depth && depth.features) || []).map(f => {
+  const j = judged[f.name] || {};
+  // with no verdict from the agent: only what can be said without trying it
+  const v = VERDICTS.includes(j.verdict)
+    ? j.verdict
+    : f.off
+      ? 'Off on purpose'
+      : f.paper === 'no-code' && !f.later
+        ? 'Missing'
+        : 'Not tested';
+  return { ...f, verdict: v, why: j.note || (f.off && !j.verdict ? f.off : '') || '', finding: j.finding || '' };
+});
+const vCount = v => feats.filter(f => f.verdict === v).length;
+const groups = [...new Set(feats.map(f => f.group || ''))];
+const featHtml = !feats.length
+  ? ''
+  : `<h2>Every feature in the plan</h2>
+<p class="small muted">${feats.length} features from the approved plan${depth.plan ? ` (<a href="${esc(depth.plan)}">the plan</a>)` : ''}. The verdict is given after trying the feature; "On paper" is only what the code and the tests show. ${VERDICTS.filter(
+      vCount,
+    )
+      .map(v => `${vCount(v)} ${v.toLowerCase()}`)
+      .join(', ')}.</p>
+<table><tr><th>Feature</th><th>Verdict</th><th>Why</th><th>On paper</th></tr>${groups
+      .map(
+        g =>
+          `<tr><th colspan="4">${esc(g)}</th></tr>` +
+          feats
+            .filter(f => (f.group || '') === g)
+            .map(
+              f =>
+                `<tr><td>${esc(f.name)}</td><td class="${vClass(f.verdict)}">${esc(f.verdict)}</td><td>${esc(f.why)}${f.finding ? ` <a href="#${esc(f.finding)}">${esc(f.finding)}</a>` : ''}</td><td class="small muted">${esc(PAPER[f.paper] || f.paper)}${f.absent && f.absent.length && f.paper === 'part' ? `<div class="mono">absent: ${esc(f.absent.join('  '))}</div>` : ''}</td></tr>`,
+            )
+            .join(''),
+      )
+      .join('')}</table>`;
+
+const show = v => (Array.isArray(v) ? `${v[0]} of ${v[1]}` : v == null ? 'not shown' : String(v));
+const led = (live && live.ledger) || [];
+const ledBad = led.filter(l => l.state === 'disagree'),
+  ledGap = led.filter(l => l.state === 'not-shown');
+const trips = (live && live.trips) || [];
+const st = t => t.steps || {};
+const liveHtml = !live
+  ? ''
+  : live.notRun
+    ? `<h2>One number, everywhere it is shown</h2><p class="bad">Not run. ${esc(live.notRun)}</p>`
+    : `<h2>One number, everywhere it is shown</h2>
+<p class="small muted">A known set of records was made through the module's own functions on a local Supabase, with figures that cannot agree by accident. Each figure was then read in every place that shows it. ${led.length - ledBad.length - ledGap.length} of ${led.length} agree everywhere; ${ledBad.length} disagree; ${ledGap.length} are missing from a place that should show them.</p>
+<table><tr><th>Figure</th><th>Seeded</th><th>Where it was read</th><th>Result</th></tr>${led
+        .map(
+          l =>
+            `<tr><td>${esc(l.name)}${l.note ? `<div class="small muted">${esc(l.note)}</div>` : ''}</td><td>${esc(show(l.want))}</td><td>${l.seen
+              .map(
+                x =>
+                  `${esc(x.where)}: <b class="${JSON.stringify(x.got) === JSON.stringify(l.want) ? '' : 'bad'}">${esc(show(x.got))}</b>`,
+              )
+              .join(
+                '<br>',
+              )}</td><td class="${l.state === 'agree' ? 'ok' : 'bad'}">${l.state === 'agree' ? 'Agrees' : l.state === 'disagree' ? 'Disagrees' : 'Not shown somewhere'}</td></tr>`,
+        )
+        .join('')}</table>
+<h2>Saved, and still there after a reload</h2>
+${
+  trips.length
+    ? `<table><tr><th>What was changed</th><th>Typed</th><th>Said Saved</th><th>In the database</th><th>On the screen after a reload</th><th>Result</th></tr>${trips
+        .map(
+          t =>
+            `<tr><td>${esc(t.name)}</td><td>${esc(t.want)}</td><td>${st(t).said == null ? '' : st(t).said ? 'Yes' : 'No'}</td><td>${esc(st(t).stored == null ? '' : st(t).stored)}</td><td>${esc(st(t).shown == null ? '' : st(t).shown)}</td><td class="${t.ok ? 'ok' : 'bad'}">${t.ok ? 'Kept' : esc(t.why || 'Lost')}</td></tr>`,
+        )
+        .join('')}</table>`
+    : '<p class="muted">Nothing was tried.</p>'
+}
+${(live.notes || []).length ? `<ul>${live.notes.map(n => `<li>${pill(n.sev)} ${esc(n.title)}: ${esc(n.detail)}</li>`).join('')}</ul>` : ''}`;
+
+const wBad = ((wiring && wiring.functions) || []).filter(f => f.state !== 'used');
+const W_STATE = {
+  orphan: 'Nothing calls it',
+  'tests-only': 'Only a test calls it',
+  'never-called': 'The app has a way to call it that no screen uses',
+};
+const wiringHtml = !wiring
+  ? ''
+  : `<h2>Is it joined up</h2>
+<p class="small muted">Read from the code without running it. Each line is a lead the agent confirmed or set aside in the findings above.</p>
+<table><tr><th>Where two areas meet</th><th>Result</th></tr>${(wiring.seams || [])
+      .map(
+        x =>
+          `<tr><td>${esc(x.name)}<div class="mono">${esc(x.source.join(', '))} in ${esc(x.readers.join(', '))}</div></td><td class="${x.ok ? 'ok' : 'bad'}">${x.ok ? 'Joined' : 'Not joined: no reader mentions the source'}</td></tr>`,
+      )
+      .join('')}</table>
+<p class="small">${wiring.functions.length} database functions: ${wBad.length} not reached by the app or the server. ${wiring.missing.length} calls from the app with no function behind them. ${wiring.deadButtons.length} buttons with no action. ${wiring.twinIds.length} ids written in more than one place.</p>
+${wBad.length ? `<table><tr><th>Function</th><th>State</th><th>Where</th></tr>${wBad.map(f => `<tr><td class="mono">${esc(f.name)}</td><td>${esc(W_STATE[f.state] || f.state)}</td><td class="mono">${esc(f.file)}:${f.line}</td></tr>`).join('')}</table>` : ''}
+${wiring.missing.length ? `<table><tr><th>Call with no function</th><th>Where</th></tr>${wiring.missing.map(f => `<tr><td class="mono">${esc(f.fn)}</td><td class="mono">${esc(f.file)}:${f.line}</td></tr>`).join('')}</table>` : ''}
+${wiring.deadButtons.length ? `<table><tr><th>Button with no action</th><th>Where</th></tr>${wiring.deadButtons.map(f => `<tr><td class="mono">${esc(f.act)}</td><td class="mono">${esc(f.file)}:${f.line}</td></tr>`).join('')}</table>` : ''}
+${wiring.twinIds.length ? `<details><summary>Ids written in more than one place (${wiring.twinIds.length}): fine when only one is ever drawn, a bug when both are</summary><table><tr><th>Id</th><th>Where</th></tr>${wiring.twinIds.map(t => `<tr><td class="mono">${esc(t.id)}</td><td class="mono">${esc((t.at || []).map(a => a.file.split('/').pop() + ':' + a.line).join(', '))}</td></tr>`).join('')}</table></details>` : ''}`;
+
 const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(agent.title || 'Ember QA report')}</title>
+<title>${esc(agent.title || (mod ? `Hawkeye on ${mod.name}` : 'Ember QA report'))}</title>
 <style>
 :root{--ink:#14201b;--muted:#5d6b64;--bg:#f6f5f1;--surface:#fff;--line:#e3e1da;--green:#0f3d2e;--ember:#c2410c;--gold:#8a6100;--blue:#1d4f91}
 @media (prefers-color-scheme:dark){:root{--ink:#eef1ee;--muted:#a3ada8;--bg:#101614;--surface:#18201d;--line:#2a3430;--green:#7fc8a9;--ember:#ff8a5c;--gold:#e0b25a;--blue:#8fb6ec}}
@@ -90,7 +217,7 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 .gal img{width:100%;height:220px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 details{margin:8px 0}summary{cursor:pointer;color:var(--muted)}
 </style></head><body><main>
-<h1>${esc(agent.title || 'Ember QA report')}</h1>
+<h1>${esc(agent.title || (mod ? `Hawkeye on ${mod.name}` : 'Ember QA report'))}</h1>
 <div class="muted small">${esc(agent.scope || '')}${walk ? ' · run ' + esc(walk.at.slice(0, 16).replace('T', ' ')) + ' UTC' : ''}${agent.commit ? ' · ' + esc(agent.commit) : ''}</div>
 ${agent.verdict ? `<p class="lead">${esc(agent.verdict)}</p>` : ''}
 <div class="sum">
@@ -101,12 +228,20 @@ ${agent.verdict ? `<p class="lead">${esc(agent.verdict)}</p>` : ''}
 </div>
 ${agent.tours ? `<p><b>Product tours:</b> ${esc(agent.tours)}</p>` : ''}
 
+${agent.module ? `<p class="lead"><b>${esc((mod && mod.name) || 'Module')}: ${esc(agent.module.verdict || '')}.</b> ${esc(agent.module.why || '')}</p>` : ''}
+${featHtml}
+
 <h2>Findings</h2>
 ${af.length ? af.map(card).join('') : '<p class="muted">No reviewed findings.</p>'}
+
+${liveHtml}
+
+${wiringHtml}
 
 <h2>Workflows</h2>
 <table><tr><th>Check</th><th>Width</th><th>Result</th></tr>
 ${((e2e && e2e.results) || []).map(r => `<tr><td>Browser test <span class="mono">test:${esc(r.test)}</span> (${r.passed} steps)</td><td>all</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Passed' : 'Failed: ' + esc(r.fails.join(' ').slice(0, 300))}</td></tr>`).join('')}
+${((sql && sql.results) || []).map(r => `<tr><td>Database test <span class="mono">${esc(r.test)}</span></td><td>local</td><td class="${r.state === 'passed' ? 'ok' : 'bad'}">${r.state === 'passed' ? 'Passed' : r.state === 'failed' ? 'Failed: ' + esc(r.note) : 'Not run: ' + esc(r.note)}</td></tr>`).join('')}
 ${((flows && flows.results) || []).map(r => `<tr><td>${esc(r.name)}</td><td>${r.w}</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Passed' : esc(r.why)}</td></tr>`).join('')}
 ${((accts && accts.steps) || []).map(r => `<tr><td>Two accounts: ${esc(r.name)}</td><td>local</td><td class="${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Passed' : esc(r.error)}</td></tr>`).join('')}
 </table>
