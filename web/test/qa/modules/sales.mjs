@@ -56,7 +56,21 @@ export default {
   // the checks that already exist for it
   e2e: ['sales', 'salesclose', 'salesround4', 'bizcmd', 'money', 'business'],
   sqlTests: ['test:sales', 'test:salescalls', 'test:salesclose', 'test:salestidy'],
-  screens: ['sales', 'sales-board', 'sales-list', 'sales-calls', 'sales-lead', 'sales-add', 'sales-stages'],
+  screens: [
+    'sales',
+    'sales-board',
+    'sales-list',
+    'sales-calls',
+    'sales-report',
+    'sales-call',
+    'sales-sale',
+    'sales-offers',
+    'sales-import',
+    'sales-bulk',
+    'sales-lead',
+    'sales-add',
+    'sales-stages',
+  ],
   live: 'modules/sales.live.mjs',
   older: ['sales.mjs'],
   features: [
@@ -274,6 +288,11 @@ export default {
       'test:sale_call',
     ]),
     f('Telling', "The admin's card of what keeps the lead's side off", ['src:slnAdmRows', 'test:slnAdmRows']),
+    f(
+      'The record',
+      "A lead's other account, country and time zone, on their page, in a file brought in and in the export",
+      ['src:SL_TZ_PICK', 'sql:Mars/Olympus', 'test:Mars/Olympus'],
+    ),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
   ],
 };
