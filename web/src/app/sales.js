@@ -146,6 +146,7 @@ export const SL_SRC = [
   ['partner', 'A partner'],
   ['client', 'A client'],
   ['page', 'Your page'],
+  ['download', 'A download from your page'],
   ['book', 'Your booking page'],
   ['form', 'Your enquiry form'],
   ['other', 'Somewhere else'],
@@ -153,7 +154,7 @@ export const SL_SRC = [
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
 export const SL_SRC_PICK = SL_SRC.filter(
-  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'book', 'form'].includes(x[0]),
+  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'download', 'book', 'form'].includes(x[0]),
 );
 
 /** How a conversation was had. */
@@ -654,6 +655,7 @@ export function eventWords(e, ctx = {}) {
         head: b.again ? 'Asked about coaching again' : 'Asked about coaching',
         text: [
           b.t || '',
+          ...(Array.isArray(b.answers) ? b.answers.map(x => `${x.q}: ${x.a}`) : []),
           b.heard ? 'Heard about you: ' + b.heard : '',
           b.by ? 'Sent by: ' + b.by : '',
           b.again && b.src

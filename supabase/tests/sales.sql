@@ -258,6 +258,12 @@ begin
             and e.body ->> 'src' = 'tt') = 1, 'the second enquiry is written on the same lead, with where it came from';
   inb := public.sales_lead_inbound(u_owner::uuid, '{"first":"Tomas","email":"tomas.page@example.test"}'::jsonb);
   assert (select l.src = 'page' and l.last_line = 'Asked about coaching' from public.coach_leads l where l.id = inb), 'no link is the page itself';
+  inb := public.sales_lead_inbound(u_owner::uuid, '{"first":"Orla","email":"orla.dl@example.test","src":"download","form":"meal-guide",
+    "answers":[{"q":"What is your goal?","a":"A first 10k"},{"q":"","a":"dropped"},"junk",{"q":"2","a":"b"},{"q":"3","a":"c"},{"q":"4","a":"d"},{"q":"5","a":"e"},{"q":"6","a":"f"}]}'::jsonb);
+  assert (select l.src = 'download' from public.coach_leads l where l.id = inb), 'a download is its own source';
+  assert (select e.body ->> 'form' = 'meal-guide' and jsonb_array_length(e.body -> 'answers') = 5
+            and e.body #>> '{answers,0,a}' = 'A first 10k' and e.body #>> '{answers,4,q}' = '5'
+            from public.coach_lead_events e where e.lead_id = inb and e.kind = 'enquiry'), 'five answers at most are kept, in order, with the form''s code';
   assert pg_temp.refused(format('select public.sales_lead_inbound(%L, %L)', u_owner, '{"first":"","email":"x@example.test"}'), 'no_name')
      and pg_temp.refused(format('select public.sales_lead_inbound(%L, %L)', u_owner, '{"first":"A","email":"nope"}'), 'no_email')
      and pg_temp.refused(format('select public.sales_lead_inbound(%L, %L)', gen_random_uuid(), '{"first":"A","email":"a@example.test"}'), 'not_found'),
