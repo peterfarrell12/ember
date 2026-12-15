@@ -1832,3 +1832,27 @@ body.slseat #chipYou {
 .seat-pool-n > b {
   max-width: 100%;
 }
+
+/* Ember AI in Sales: a draft is a script's card with a gold edge, a summary a quiet box over the timeline */
+.sl-ai {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+}
+.sl-ai-sum {
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line));
+  border-radius: 12px;
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sl-ai-sum ul {
+  margin: 0;
+  padding-left: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  font-size: 14px;
+}
+.sl-ai-sum p {
+  margin: 0;
+}

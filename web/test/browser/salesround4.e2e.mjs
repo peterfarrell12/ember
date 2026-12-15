@@ -1,7 +1,7 @@
 // Sales round 4 in a real browser, with the stand-in for the server the Sales tests use: the report (the
 // funnel, three rates said honestly, money marked Typed in and Expected, where people came from, a source
 // opening the list, another period), what someone in a seat is shown, and the phone at 390 and 320 in the
-// dark. The plain rules are in salesreport.test.mjs and the database's own figures in supabase/tests/sales.sql.
+// dark; and Ember AI on a press, with a stand-in for it. The plain rules are in salesreport.test.mjs and the database's own figures in supabase/tests/sales.sql.
 //   node web/test/browser/salesround4.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
 import assert from 'node:assert/strict';
 import { serve, browser, coachPage, mePage, act, settle } from '../qa/boot.mjs';
@@ -237,6 +237,166 @@ const seatWorld = () =>
     assert.deepEqual(pc.qaErrors, []);
   });
   await pc.context().close();
+}
+
+/* ---------- Ember AI on a press: a stand-in answers, and what it was sent is kept to look at ---------- */
+{
+  const aiStand = () => {
+    const use = window.claude.use;
+    window.claude.use = async n => {
+      const cap = await use(n);
+      if (n !== 'sample' || !cap) return cap;
+      const json = cap.json;
+      cap.json = async (input, o) => {
+        if (typeof input !== 'string' || !/sells fitness coaching/.test(input)) return json(input, o);
+        window.__slAiSent = (window.__slAiSent || []).concat([input]);
+        await new Promise(r => setTimeout(r, 80));
+        if (/sales call between/.test(input))
+          return {
+            notes: ['Wants to run a 10k by May', 'Ring 087 123 4567 on Friday'],
+            objections: ['price', 'nonsense'],
+          };
+        if (/catch up on one person/.test(input))
+          return { lines: ['Wants to get strong again.', 'Went quiet after the price.'], next: 'Ring her on Friday.' };
+        return {
+          replies: [
+            { label: 'Ask what matters', text: 'Hi Maeve, what would you most like to change by spring?' },
+            { label: 'A promise', text: 'Hi Maeve, I guarantee you will lose a stone.' },
+            { label: 'Offer a call', text: 'Hi Maeve, would a short call on Thursday suit?' },
+          ],
+        };
+      };
+      return cap;
+    };
+  };
+  const talk = (n, t) => ({ kind: 'talk', at: ago(30 - n), body: { t, ch: 'wa', dir: n % 2 ? 'them' : 'us' } });
+  const aiWorld = (more = {}) => ({
+    settings: { cur: 'EUR' },
+    leads: [
+      lead('m', 'Maeve', 'ig', 'working', {
+        last: 'Quinn',
+        email: 'maeve.quinn@example.com',
+        phone: '+353871234567',
+        value: 1500,
+        _events: [
+          { kind: 'created', at: ago(31), body: { how: 'hand', src: 'ig' } },
+          talk(1, 'I want to get strong again'),
+          talk(2, 'What has stopped you before?'),
+          talk(3, 'Time, mostly. Mail me at maeve.quinn@example.com'),
+          talk(4, 'Would three sessions a week work?'),
+          talk(5, 'Yes. What does it cost?'),
+          talk(6, 'It is 1500 for twelve weeks.'),
+          { kind: 'note', at: ago(20), body: { t: 'Maeve Quinn went quiet after the price. Ring 087 123 4567.' } },
+        ],
+        _calls: [{ id: 'c-m', at: ago(2), bookedAt: ago(9), outcome: 'showed' }],
+      }),
+      lead('n', 'Niall', 'ref', 'new', { firstTouch: null }),
+    ],
+    ...more,
+  });
+  const aiPage = async (o, feats) => {
+    const pg = await coachPage(br, s.url, {
+      ...o,
+      init: {
+        content:
+          `(${aiStand})();window.__salesStand = ${JSON.stringify(aiWorld())};` +
+          (feats ? `localStorage.setItem('ember:features', ${JSON.stringify(JSON.stringify(feats))});` : ''),
+      },
+    });
+    return pg;
+  };
+  const yes = async pg => {
+    // asked once before Ember AI is first used, and once more before the first task that reads business data
+    for (const sel of ['[data-act="aiYes"]', '#aiBizYes']) {
+      await settle(pg, 250);
+      const b = pg.locator(sel);
+      if (await b.count()) await b.click();
+    }
+  };
+  const sent = pg => pg.evaluate(() => window.__slAiSent || []);
+
+  const pg = await aiPage({ width: 390, height: 844 });
+  await step(
+    'reply drafts: three asked for on a press, a promise left out, and nothing that reaches her sent',
+    async () => {
+      await open(pg, 'list');
+      await act(pg, 'slLeadOpen', { id: 'm' });
+      await pg.waitForSelector('#slAiBtn');
+      assert.equal((await sent(pg)).length, 0, 'nothing is asked before the press');
+      await pg.click('#slAiBtn');
+      await pg.fill('#slAiAsk', 'get her back, her mail is maeve.quinn@example.com');
+      await pg.click('#slAiGo');
+      await yes(pg);
+      await pg.waitForSelector('#slAiList .sl-ai');
+      assert.equal(await pg.locator('#slAiList .sl-ai').count(), 2);
+      assert.doesNotMatch(await pg.locator('#slAiList').innerText(), /guarantee/);
+      assert.match(await pg.locator('#slAi').innerText(), /A draft that promised a result was left out/);
+      assert.match(await pg.locator('#slAi').innerText(), /Nothing is sent/);
+      const p = (await sent(pg))[0];
+      assert.match(p, /Their first name: Maeve\./);
+      assert.match(p, /I want to get strong again/);
+      assert.doesNotMatch(p, /Quinn|example\.com|353871234567|087 123|€|1500 EUR/);
+      assert.equal(await overflow(pg, '#slAi *'), 0);
+      await shot(pg, 'ai-replies-390');
+      await pg.click('#slAiList [data-act="slAiCopy"]');
+      assert.deepEqual(pg.qaErrors, []);
+    },
+  );
+  await step('a long timeline is summed up on a press, shown once and put away', async () => {
+    await act(pg, 'close');
+    await settle(pg, 150);
+    await pg.click('#slAiSumBtn');
+    await yes(pg);
+    await pg.waitForSelector('#slAiSum');
+    assert.match(await pg.locator('#slAiSum').innerText(), /Went quiet after the price/);
+    assert.match(await pg.locator('#slAiSum').innerText(), /Next: Ring her on Friday/);
+    assert.match(await pg.locator('#slAiSum').innerText(), /It is not kept/);
+    await shot(pg, 'ai-summary-390');
+    await pg.click('#slAiSum [data-act="slAiSumX"]');
+    assert.equal(await pg.locator('#slAiSum').count(), 0);
+    // a short timeline is not offered one, and the sample pipeline never is
+    await act(pg, 'slLeadOpen', { id: 'n' });
+    await settle(pg, 200);
+    assert.equal(await pg.locator('#slAiSumBtn').count(), 0);
+    assert.equal(await pg.locator('#slAiBtn').count(), 1);
+    assert.deepEqual(pg.qaErrors, []);
+  });
+  await step('notes from a transcript are not offered while the switch is off', async () => {
+    await act(pg, 'slCallOpen', { id: 'c-m' });
+    await pg.waitForSelector('#slxNotes');
+    assert.equal(await pg.locator('#slAiTrBtn').count(), 0);
+  });
+  await pg.context().close();
+
+  const on = await aiPage({ width: 1280 }, { salesTranscript: true });
+  await step(
+    'with the switch on: a tick first, the notes drafted, a number taken out, and only what is added is kept',
+    async () => {
+      await open(on, 'calls');
+      await act(on, 'slCallOpen', { id: 'c-m' });
+      await on.waitForSelector('#slAiTrBtn');
+      await on.click('#slAiTrBtn');
+      await on.fill('#slAiTrT', 'Coach: thanks for making time. Maeve: no bother. '.repeat(12));
+      assert.equal(await on.isChecked('#slAiTrOk'), false, 'nothing is ticked for them');
+      await on.click('#slAiTrGo');
+      await settle(on, 200);
+      assert.equal((await sent(on)).length, 0, 'nothing is read before the tick');
+      await on.check('#slAiTrOk');
+      await on.click('#slAiTrGo');
+      await yes(on);
+      await on.waitForSelector('#slAiTrOut');
+      assert.equal(await on.inputValue('#slAiTrOut'), 'Wants to run a 10k by May\nRing [number] on Friday');
+      assert.match(await on.locator('#slAiTr').innerText(), /In the way: The price/);
+      assert.match(await on.locator('#slAiTr').innerText(), /The transcript was not kept/);
+      await shot(on, 'ai-transcript-1280');
+      await on.click('#slAiTrKeep');
+      await settle(on, 200);
+      assert.match(await on.inputValue('#slxNotes'), /Wants to run a 10k by May/);
+      assert.equal(await on.getAttribute('#slxObj [data-k="price"]', 'aria-pressed'), 'true');
+      assert.deepEqual(on.qaErrors, []);
+    },
+  );
+  await on.context().close();
 }
 
 await br.close();

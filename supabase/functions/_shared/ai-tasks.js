@@ -338,6 +338,55 @@ Client: ${v.name}. It is ${v.day}.
 Why they are on the coach's list today: ${v.row}
 Their week, from what they share: ${v.week}`,
   },
+  // Sales: three replies a coach, setter or closer could send one lead, only on a press. It is told the first
+  // name, the stage, a few facts and the timeline with every email, number, account name and link taken out,
+  // and never an amount. Nothing is sent by Ember: the person copies one and sends it themselves.
+  lead_replies: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    business: true,
+    vars: ["first", "facts", "timeline", "ask", "coach", "tone"],
+    build: (v) =>
+      `You help someone who sells fitness coaching write their next message to one person who enquired. Give three different replies, each one to three sentences, written as the sender in the first person, addressed by first name, plain and warm, in the way people write in a chat. Make the three different in approach: for example one that asks a question about what they want, one that suggests a short call, one that picks up exactly where the last contact left off. Work only from what is given and do not invent anything about them. Never promise or guarantee a result, never name a price, never give medical or health advice, and do not mention anything about their health even if the notes do. No emoji, no markdown, no links.${v.tone}
+Reply with only JSON: {"replies": [{"label": two to five words naming the approach, "text": the message}]}
+Their first name: ${v.first}. The sender's name: ${v.coach}.
+${v.facts}
+What the sender wants from this message, if they said: ${v.ask}
+Their timeline, oldest first:
+${v.timeline}`,
+  },
+  // Sales: a long timeline in a few lines, only on a press, shown once and not kept. The same care over what
+  // is sent as lead_replies.
+  lead_summary: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    business: true,
+    vars: ["first", "facts", "timeline"],
+    build: (v) =>
+      `You help someone who sells fitness coaching catch up on one person who enquired. From the timeline, say where things stand in three to five short lines: what they want, what has been said or agreed, what is in the way, and how the last contact ended. Then one next step. Work only from what is given; if something is not there, leave it out and do not guess. Say nothing about their health, give no medical advice, and promise nothing. No emoji, no markdown.
+Reply with only JSON: {"lines": [short plain sentences], "next": one sentence saying the next step to take}
+Their first name: ${v.first}.
+${v.facts}
+Their timeline, oldest first:
+${v.timeline}`,
+  },
+  // Sales: notes from the transcript of a sales call the closer pasted, after ticking that the lead agreed to
+  // the recording. The transcript is read once and never stored; only what the closer saves is kept. Off in
+  // the app until the owner approves the recording wording.
+  call_notes: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    business: true,
+    vars: ["first", "objections", "transcript"],
+    build: (v) =>
+      `You are given the transcript of a sales call between someone who sells fitness coaching and a person thinking of joining, first name ${v.first}. Write the notes the seller would keep: up to ten short plain lines covering what the person wants, why now, what has stopped them before, what was offered, what was agreed and the next step. Copy nothing at length. Work only from the transcript and do not guess. Leave out anything about their health, injuries, medication or medical history: write only "raised something to cover in their consultation" if it came up. Leave out any price or amount, any phone number, email address or address, and anyone else's name. Then name which of these objections were raised, by key, or none: ${v.objections}. No emoji, no markdown.
+Reply with only JSON: {"notes": [short lines], "objections": [keys from the list]}
+The transcript:
+${v.transcript}`,
+  },
   // The recipes in the words of a coach's own document (a recipe book they uploaded), laid out for the coach to check.
   // The text is read on the coach's device and sent in parts; nothing is added that the document does not say.
   recipes_from_text: {
@@ -557,7 +606,9 @@ The coach's form now, as JSON: ${v.current}`
     vars: ["ask", "page", "group", "current", "tone"],
     build: (v) =>
       `You help a fitness and nutrition coach write one marketing email to people who asked to hear from them. ${
-        v.current === "none" ? "Write it from what the coach asks for." : "Change the coach's email below as they ask, and keep what they did not ask to change."
+        v.current === "none"
+          ? "Write it from what the coach asks for."
+          : "Change the coach's email below as they ask, and keep what they did not ask to change."
       }
 It is going to: ${v.group}.
 Rules: the coach's own voice, first person, plain, warm, short sentences; 80 to 180 words in all. One idea and one thing to do. Write only what the coach's words and their page support: never invent a price, a date, a number of places, a result, a testimonial or a qualification. Promise no results (no weight anyone will lose, no "guaranteed") and make no medical or health claims. Nothing that judges bodies or pushes eating very little. No emoji, no markdown, no capitals for emphasis, no more than one exclamation mark. Do not write a greeting line with a name typed in: use {first_name} where the person's first name goes, and {coach_name} for the coach's name. Do not write a sign-off address or an unsubscribe line: the app adds those.${v.tone}

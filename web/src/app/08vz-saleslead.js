@@ -32,6 +32,7 @@ A.slLeadOpen = ({ id }) => {
   SLS.open = id;
   SLO.tab = 'talk';
   SLO.words = '';
+  SLA.sum = null;
   slOneLoad(id);
   render();
   window.scrollTo(0, 0);
@@ -72,7 +73,7 @@ function slOnePage() {
               )}</div><p class="tiny muted">Each opens the other app. Ember sends nothing: write down what was said below, if you want it kept.</p>`
           : `<p class="small muted">Add their Instagram name, phone or email under Details and the buttons to open a chat appear here.</p>`
       }
-      <button class="link" data-act="slScripts" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('pen')} Use a script</button></section>`;
+      <button class="link" data-act="slScripts" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('pen')} Use a script</button>${slAiReachBtn(l)}</section>`;
   const tasks = (one ? one.tasks : []).filter(t => !t.doneAt),
     done = (one ? one.tasks : []).filter(t => t.doneAt).slice(0, 3);
   const next = `<section class="card stack" id="slNext"><div class="between"><h2>Next step</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
@@ -190,7 +191,7 @@ function slTimeline(l, one) {
       return `${head}<div class="sl-ev ${w.tone} ${e.body && e.body.pin ? 'pinned' : ''}" data-ev="${e.id}"><div class="sl-ev-h"><b>${esc(w.head)}</b><span class="tiny muted">${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${e.body && e.body.ed ? ' · changed' : ''}</span>${e.kind === 'note' ? `<button class="link tiny" data-act="slPin" data-id="${esc(l.id)}" data-ev="${e.body && e.body.pin ? '' : e.id}">${e.body && e.body.pin ? 'Unpin' : 'Pin to their card'}</button>` : ''}${mine ? `<button class="link tiny" data-act="slEvEdit" data-ev="${e.id}">Change</button>` : ''}</div>${text ? `<p class="sl-ev-t">${esc(text)}</p>` : ''}</div>`;
     })
     .join('');
-  return `<section class="card stack" id="slTl" data-tour="sales.timeline"><h2>Timeline</h2>${rows || '<p class="small muted">Nothing yet.</p>'}${one.more ? `<button class="link" data-act="slTlMore" style="align-self:flex-start">Earlier</button>` : ''}${one.failed ? '<p class="tiny muted">Their history could not be read just now.</p>' : ''}</section>`;
+  return `<section class="card stack" id="slTl" data-tour="sales.timeline"><div class="between"><h2>Timeline</h2>${slAiSumBtn(l, one)}</div>${slAiSumHtml(l)}${rows || '<p class="small muted">Nothing yet.</p>'}${one.more ? `<button class="link" data-act="slTlMore" style="align-self:flex-start">Earlier</button>` : ''}${one.failed ? '<p class="tiny muted">Their history could not be read just now.</p>' : ''}</section>`;
 }
 A.slTlMore = async (d, el) => {
   const id = SLS.open,
