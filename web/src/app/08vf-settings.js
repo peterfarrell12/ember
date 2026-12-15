@@ -670,6 +670,7 @@ function coSetAcct() {
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
     ecAdminRow(),
+    mtAdminRow(),
     aiAdminRow(),
     wpAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),

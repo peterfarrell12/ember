@@ -493,6 +493,9 @@ export function findMatch(filter, rows) {
 }
 
 const REASONS = [
+  'not_admin',
+  'no_account',
+  'bad_app',
   'not_found',
   'own_invite',
   'already_coached',
@@ -597,6 +600,19 @@ export function coachingApi(client, userId) {
     },
     /** Coach: what one waiting invitation brings with it when accepted (check-in day, programme, package, start photos). */
     inviteStart: (linkId, start) => rpc('coach_invite_start', { p_link: linkId, p_start: start }),
+    /* ----- Moving to Ember, the tracker: stages and counts only (coach_moves) ----- */
+    /** The coach's own move, or null when they are not being moved. */
+    moveMine: () => rpc('coach_move_mine', {}),
+    moveStart: from => rpc('coach_move_start', { p_from: from }),
+    /** What was just brought in: 'clients' | 'progs' | 'plans' | 'targets', and how many. */
+    moveTell: (kind, n) => rpc('coach_move_tell', { p_kind: kind, p_n: n }),
+    /** Forms and welcome set (kit), finished (done); null leaves either as it is. */
+    moveMark: (kit, done) => rpc('coach_move_mark', { p_kit: kit, p_done: done }),
+    /* Ember's own side: the database refuses anyone who is not an Ember admin */
+    moves: () => rpc('ember_moves', {}),
+    moveAdd: (email, from) => rpc('ember_move_add', { p_email: email, p_from: from }),
+    moveSet: (coach, p) => rpc('ember_move_set', { p_coach: coach, p }),
+    moveDrop: coach => rpc('ember_move_drop', { p_coach: coach }),
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
     /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
