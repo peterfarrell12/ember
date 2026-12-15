@@ -585,6 +585,13 @@ A.deleteAccountGo = async () => {
     await supabasePhotos(client, Store.uid).removeAll();
     await coachingApi(client, Store.uid).filesRemoveAll(); // what a coach uploaded for their clients goes too
     await groupsApi(client).photosRemoveAll(Store.uid); // photos posted in a group chat go too
+    // the pictures a coach put in their emails go too: they sit at a public address
+    for (;;) {
+      const r = await client.storage.from('mail-pictures').list(Store.uid, { limit: 100 });
+      if (r.error || !r.data || !r.data.length) break;
+      const gone = await client.storage.from('mail-pictures').remove(r.data.map(f => Store.uid + '/' + f.name));
+      if (gone.error) break;
+    }
     await deleteAccount(client);
   } catch (e) {
     go.disabled = false;
