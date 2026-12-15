@@ -72,7 +72,7 @@ const AS_B = {
     obj: () => MP.ed,
     shown: () => !!MP.ed && !!$('#mpT'),
     key: ed => asKey('menu', ed.id),
-    ai: ed => ed.drafted != null,
+    ai: ed => ed.drafted != null || !!ed.read,
     empty: ed => !ed.title && !(ed.b.days || []).some(d => (d.meals || []).length),
     live: ed => asReaches(ed.id),
     sync: () => mpSync(),
