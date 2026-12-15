@@ -668,7 +668,7 @@ begin
     values (p_ws, first_, last_, email_, phone_, ig_, left(coalesce(p ->> 'tz', ''), 40), p_src, tag_,
       public.sales_stage_of(p_ws, 'new'), 'new', jsonb_build_object(p_what, consent_))
     returning * into l;
-  perform public.sales_event(l.id, l.ws, 'added', jsonb_build_object('src', p_src, 'by', 'lead'));
+  perform public.sales_event(l.id, l.ws, 'created', jsonb_build_object('how', p_what, 'src', p_src));
   return l;
 end;
 $$;

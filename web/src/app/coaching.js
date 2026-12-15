@@ -520,6 +520,11 @@ const REASONS = [
   'bad_stages',
   'stage_in_use',
   'not_in_team',
+  'no_type',
+  'no_time',
+  'taken',
+  'no_screening',
+  'bad_form',
   'no_invite',
   'empty',
 ];
@@ -1159,6 +1164,18 @@ export function coachingApi(client, userId) {
     /** Carry the coach's own list of enquiries over, once (each row keeps its old id). */
     salesCarry: list => rpc('sales_carry', { p: list }),
     salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
+    /* calls and forms for a lead (20270104100000_sales_calls.sql) */
+    salesCalls: (ws, from, to) => rpc('sales_calls', { p_ws: ws, p_from: from, p_to: to }),
+    salesTimes: (ws, type, from, to, not = null) =>
+      rpc('sales_times', { p_ws: ws, p_type: type, p_from: from, p_to: to, p_not: not }),
+    salesCallBook: (leadId, call) => rpc('sales_call_book', { p_lead: leadId, p: call }),
+    salesCallMove: (id, at) => rpc('sales_call_move', { p_id: id, p_at: at }),
+    salesCallCancel: (id, why = '') => rpc('sales_call_cancel', { p_id: id, p_why: why }),
+    /** the key of the lead's own link to a call; a new one stops the old */
+    salesCallKey: id => rpc('sales_call_key', { p_id: id }),
+    salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
+    salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
+    salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),
     /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
   };
