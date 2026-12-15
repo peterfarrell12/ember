@@ -125,9 +125,23 @@ export const COACH_SCREENS = [
   {
     id: 'biz',
     area: 'Business',
-    name: 'Business: your page, enquiries, money',
+    name: 'Sales: the enquiries board',
     go: tab('biz'),
-    files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js'],
+    files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js', '08vz-areas.js'],
+  },
+  {
+    id: 'mkt',
+    area: 'Business',
+    name: 'Marketing: your page',
+    go: tab('mkt'),
+    files: ['08vu-business.js', '08vz-areas.js', 'business.css'],
+  },
+  {
+    id: 'money',
+    area: 'Business',
+    name: 'Money, on a page of its own (web only)',
+    go: tab('money'),
+    files: ['08vu-business.js', '08vz-areas.js', 'business.css'],
   },
   {
     id: 'team',
@@ -341,7 +355,7 @@ export const COACH_SCREENS = [
     area: 'Reach your clients',
     name: 'Group chats',
     go: tab('groups'),
-    files: ['08vl-groups.js', '08vn-groupchat.js', 'groups.js', 'groups.css'],
+    files: ['08vz-areas.js', '08vl-groups.js', '08vn-groupchat.js', 'groups.js', 'groups.css'],
   },
   {
     id: 'groups.det',

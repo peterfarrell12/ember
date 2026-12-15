@@ -32,12 +32,12 @@ const bzClientOfCode = code => {
   return l ? bzClientOfLink(l.id) : null;
 };
 
-function bzPage() {
-  const desk = coDesk();
+/* what the page, Marketing and Money ask for once a visit: Stripe's answer and the QR code */
+function bzPrep() {
   // the money part needs Stripe's answer; ask once a visit, then draw again
   if (!BZ.payAsked && payHere() && !isNative() && !DEMO) {
     BZ.payAsked = true;
-    payRefresh().then(() => S.tab === 'biz' && !sheets.length && render());
+    payRefresh().then(() => ['biz', 'money'].includes(S.tab) && !sheets.length && render());
   }
   if (bzQrLink() && BZ.qrFor !== bzQrLink())
     setTimeout(async () => {
@@ -49,13 +49,22 @@ function bzPage() {
         if (at) at.innerHTML = BZ.qr;
       } catch (e) {}
     }, 0);
+}
+
+function bzPage() {
+  const desk = coDesk();
+  bzPrep();
   const head = desk
     ? cdHead(
-        'Business',
-        'Your page, the people asking about coaching, and money',
+        guided() ? 'Sales' : 'Business',
+        guided()
+          ? 'The people asking about coaching, from first contact to client'
+          : 'Your page, the people asking about coaching, and money',
         `<button class="btn sm ember" data-act="leadEdit">${ic('plus')} Add someone</button>`,
       )
-    : `<div class="between"><h2 class="sec-h" style="font-size:22px">Business</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add someone</button></div>`;
+    : `<div class="between"><h2 class="sec-h" style="font-size:22px">${guided() ? 'Sales' : 'Business'}</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add someone</button></div>`;
+  // with an account Your page is under Marketing and Money is a page of its own (08vz-areas.js)
+  if (guided()) return `<div class="bz ${desk ? 'bz-desk' : ''}">${head}${bzEnquiries()}</div>`;
   return `<div class="bz ${desk ? 'bz-desk' : ''}">${head}${bzPageCard()}${bzEnquiries()}${isNative() ? '' : bzMoney()}</div>`;
 }
 
@@ -69,7 +78,7 @@ function bzPreview(p) {
 }
 function bzPageCard() {
   if (!coachingOn())
-    return `<section class="card stack" id="bzPage" data-tour="biz.page"><h2>Your page</h2><p class="small muted">A page people can apply from comes with a coach account. Until then, keep the people asking about coaching below.</p></section>`;
+    return `<section class="card stack" id="bzPage" data-tour="biz.page"><h2>Your page</h2><p class="small muted">A page people can apply from comes with a coach account. Until then, keep the people asking about coaching ${guided() ? 'under Sales' : 'below'}.</p></section>`;
   const p = CG.page;
   if (!p || !p.slug)
     return `<section class="card stack" id="bzPage" data-tour="biz.page"><h2>Your page</h2><p class="small">A short page people reach from a link in your bio, a story or a QR code on the gym wall. They read it and apply, and you choose who to take on.</p><button class="btn ember" data-act="cgPage" style="align-self:flex-start">${ic('flag')} Set up your page</button></section>`;

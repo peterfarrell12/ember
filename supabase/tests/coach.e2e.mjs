@@ -1205,8 +1205,8 @@ try {
   await step(
     "a coach's page: someone applies from the link, the coach accepts, and they are asked what to share",
     async () => {
-      // Your page is on the Business page, under More on a phone
-      await viaMore(a, '#main [data-tab="biz"]');
+      // Your page is under Marketing, in the side bar or under More on a phone
+      await viaMore(a, '[data-tab="mkt"]');
       await a.click('[data-act="cgPage"]');
       assert.equal(await a.inputValue("#pgName"), "Coach Ann");
       await a.fill("#pgSlug", "coach-ann");

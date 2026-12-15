@@ -20,10 +20,12 @@ const cdUnread = () =>
     .reduce((n, c) => n + (unreadFrom(c) ? 1 : 0), 0);
 
 /* the side bar: where the tab bar is on a phone.
-   With an account it is the coach's frame as Cillian drew it (8 December 2026): one flat list in his order and
-   names, Coach Command first, with Programmes, Nutrition and Vault each opening the Library at those shelves, and
-   Habits, Forms, Group chats, Broadcasts and Business kept (the owner's word). Search and Add client are in the
-   bar across the top (coTopHtml). The device-only tests keep the older list. */
+   With an account it is the eight areas (the owner's approval, 15 December 2026): Coach Command first, then a
+   Coaching heading (Clients and the tools used on clients, with Programmes, Nutrition and Vault each opening the
+   Library at those shelves, and Community for group chats and challenges), then a Business heading (Sales on the
+   tab `biz`, Marketing, Money, Team), then Ember AI once its page exists and Settings. An entry with nothing
+   behind it is not drawn (areaOn in 08vz-areas.js). Search and Add client are in the bar across the top
+   (coTopHtml). The device-only tests keep the older list. */
 function coSidebar() {
   const lib = lbIsTab(S.tab),
     here = lib
@@ -36,23 +38,28 @@ function coSidebar() {
               ? ''
               : 'vault'
         : 'library'
-      : [
-            'feed',
-            'clients',
-            'inbox',
-            'msgs',
-            'ccal',
-            'casts',
-            'groups',
-            'journeys',
-            'hbs',
-            'settings',
-            'forms',
-            'biz',
-            'team',
-          ].includes(S.tab)
-        ? S.tab
-        : 'home',
+      : ['groups', 'journeys', 'community'].includes(S.tab) && guided()
+        ? 'community'
+        : [
+              'feed',
+              'clients',
+              'inbox',
+              'msgs',
+              'ccal',
+              'casts',
+              'groups',
+              'journeys',
+              'hbs',
+              'settings',
+              'forms',
+              'biz',
+              'team',
+              'mkt',
+              'money',
+              'ai',
+            ].includes(S.tab)
+          ? S.tab
+          : 'home',
     item = (tab, icon, label, n, hot) =>
       `<button class="sb-i" data-act="tab" data-tab="${tab}" data-tour="nav.${tab}" ${here === tab ? 'aria-current="page"' : ''}>${ic(icon)}<span>${label}</span>${n ? `<b class="sb-n ${hot ? 'hot' : ''}">${n}</b>` : ''}</button>`,
     tool = (act, icon, label, name = '', more = '', on = false) =>
@@ -63,28 +70,26 @@ function coSidebar() {
     return sbFrame(
       '',
       `${item('home', 'target', 'Coach Command')}
+    <div class="sb-g">Coaching</div>
     ${item('clients', 'users', 'Clients', n)}
     ${coachingOn() || ckInbox().length ? item('inbox', 'edit', 'Check-ins', due, true) : ''}
     ${item('msgs', 'chat', 'Messages', cdUnread(), true)}
     ${item('ccal', 'cal', 'Calendar')}
-    <div class="sb-sep"></div>
     ${tool('lbShelf', 'dumbbell', 'Programmes', 'nav.ltrain', 'data-s="progs"', here === 'ltrain')}
     ${tool('lbShelf', 'fork', 'Nutrition', 'nav.recipes', 'data-s="recipe"', here === 'recipes')}
     ${tool('lbShelf', 'book', 'Vault', 'nav.vault', 'data-s="pkgs"', here === 'vault')}
     ${item('hbs', 'check', 'Habits', hbSlipCount(), true)}
     ${coachingOn() ? item('forms', 'pen', 'Forms') : ''}
-    <div class="sb-sep"></div>
-    ${
-      coachingOn() || grSample()
-        ? `${item('groups', 'users', 'Group chats')}
-    ${item('journeys', 'flag', 'Challenges')}`
-        : ''
-    }
+    ${areaOn('community') ? `<button class="sb-i" data-act="tab" data-tab="groups" data-tour="nav.community" ${here === 'community' ? 'aria-current="page"' : ''}>${ic('users')}<span>Community</span></button>` : ''}
     ${coachingOn() ? item('casts', 'send', 'Broadcasts') : ''}
-    ${teamOn() ? item('team', 'users', 'Team') : ''}
     ${tool('coRules', 'bolt', 'Automations', 'nav.rules')}
+    <div class="sb-g">Business</div>
+    ${item('biz', 'card', 'Sales', salesWaiting(), true)}
+    ${areaOn('mkt') ? item('mkt', 'flag', 'Marketing') : ''}
+    ${areaOn('money') ? item('money', 'chart', 'Money') : ''}
+    ${teamOn() ? item('team', 'users', 'Team') : ''}
     <div class="sb-sep"></div>
-    ${item('biz', 'card', 'Business', bzWaiting(), true)}
+    ${areaOn('ai') ? item('ai', 'spark', 'Ember AI') : ''}
     ${item('settings', 'sliders', 'Settings')}`,
       true,
     );
@@ -722,9 +727,9 @@ function coDeskView() {
           : S.tab === 'casts' && coachingOn()
             ? `<div class="pg-lib">${libCastsPage()}</div>`
             : S.tab === 'groups'
-              ? `<div class="pg-lib pg-gr">${grPage()}</div>`
+              ? `<div class="pg-lib pg-gr">${guided() ? cmyPage('groups') : grPage()}</div>`
               : S.tab === 'journeys'
-                ? `<div class="pg-lib pg-jr">${jrPage()}</div>`
+                ? `<div class="pg-lib pg-jr">${guided() ? cmyPage('journeys') : jrPage()}</div>`
                 : S.tab === 'hbs'
                   ? `<div class="pg-lib pg-hb">${coHabitsPage()}</div>`
                   : S.tab === 'settings'
@@ -733,13 +738,15 @@ function coDeskView() {
                       ? fmPage()
                       : S.tab === 'biz'
                         ? bzPage()
-                        : S.tab === 'ccal' && guided()
-                          ? cclPage()
-                          : S.tab === 'team' && teamOn()
-                            ? `<div class="pg-lib pg-tm">${tmPage()}</div>`
-                            : S.tab === 'feed'
-                              ? `<div class="pg-feed">${coFeed()}</div>`
-                              : guided()
-                                ? dhDesk()
-                                : coDashboard();
+                        : areaTab(S.tab)
+                          ? areaView(S.tab)
+                          : S.tab === 'ccal' && guided()
+                            ? cclPage()
+                            : S.tab === 'team' && teamOn()
+                              ? `<div class="pg-lib pg-tm">${tmPage()}</div>`
+                              : S.tab === 'feed'
+                                ? `<div class="pg-feed">${coFeed()}</div>`
+                                : guided()
+                                  ? dhDesk()
+                                  : coDashboard();
 }

@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 2,
+      v: 3,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -60,7 +60,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'phone',
           t: 'More',
-          s: 'Every other page: check-ins, your Library, habits, forms, group chats, your business and Settings.',
+          s: 'Every other page, under Coaching and Business: check-ins, your Library, habits, forms, Community, Sales, Marketing and Settings.',
         },
         {
           at: 'nav.msgs',
@@ -313,7 +313,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 5,
+      v: 6,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -332,22 +332,22 @@ export const TOURS = {
           s: 'One message to everyone, to a tag, or to the clients you choose. Each client is told it went to several people.',
         },
         {
-          at: 'nav.groups',
+          at: 'nav.community',
           go: 'co.reach',
-          t: 'Group chats',
-          s: 'Conversations with several clients at once, with members and files folded beside the chat. Each client says yes first and chooses the name others see.',
-        },
-        {
-          at: 'nav.journeys',
-          go: 'co.reach',
-          t: 'Challenges',
-          s: 'A journey is a route your clients travel by keeping their habits, for chosen clients, a tag or a group chat. Everyone can reach the finish and nobody is ranked.',
+          t: 'Community',
+          s: 'Group chats with several clients at once, and challenges: a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
         },
         {
           at: 'nav.biz',
           go: 'co.reach',
-          t: 'Business',
-          s: 'Your page with a link people can apply from, and the enquiries it brings. You choose who becomes a client.',
+          t: 'Sales',
+          s: 'Everyone asking about coaching, from the first message to becoming a client. You choose who becomes a client.',
+        },
+        {
+          at: 'nav.mkt',
+          go: 'co.reach',
+          t: 'Marketing',
+          s: 'Your page, with a link and a QR code people can apply from. What they send lands in Sales.',
         },
         {
           at: 'nav.rules',
@@ -695,6 +695,11 @@ export const TOUR_LEFT_OUT = {
     'nav.coToneEdit': 'How you write is set in the first run and Settings, and Ember AI uses it quietly',
     'nav.team':
       "Team is for a business with several coaches; a chapter for it is the owner's decision, and the Sample clients have no team",
+    'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
+    'nav.journeys': 'With an account challenges are part of Community, which the Reaching your clients chapter lights',
+    'nav.money':
+      'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
+    'nav.ai': 'Ember AI is drawn once its page is built, and that work gives it a step',
     'nav.dhArrange':
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },
