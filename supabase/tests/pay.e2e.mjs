@@ -526,7 +526,7 @@ try {
     // ticking clients brings up what can be done to several at once
     await a.click('#cdBody input[data-act="cdPick"] >> nth=0');
     await a.click('#cdBody input[data-act="cdPick"] >> nth=1');
-    assert.match(await text(a, "#cdBulk"), /2 selected \| Message \| Tag \| Programme \| Archive \| Clear/);
+    assert.match(await text(a, "#cdBulk"), /2 selected \| Message \| Tag \| Programme \| Term \| Archive \| Clear/);
     await a.click('[data-act="bulkTag"]');
     await a.fill("#tgNew", "Monday group");
     await a.click('[data-act="tagAdd"]');

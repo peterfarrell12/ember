@@ -332,6 +332,8 @@ function cdRows() {
         (!CD.tags.length || coTagsOf(c).some(t => CD.tags.includes(t))) &&
         (CD.f === 'all' ||
           CD.f === 'arch' ||
+          // a term near its end or past it (08vx-terms.js)
+          (CD.f === 'renew' && trmDue(c)) ||
           // one of the dashboard's states (08vq-dash.js)
           (CD.f.startsWith('st:') && c.kind !== 'me' && dhStateOf(c, al) === CD.f.slice(3))),
     );
@@ -482,7 +484,13 @@ function cdViewsBar() {
 }
 /* the controls over the list, in one row: search, Status, Tags, how it is laid out, and Add */
 const cdStatusName = () =>
-  CD.f === 'arch' ? 'Archived' : CD.f.startsWith('st:') ? dhStateName(CD.f.slice(3)) : 'Status';
+  CD.f === 'arch'
+    ? 'Archived'
+    : CD.f === 'renew'
+      ? 'Renewal due'
+      : CD.f.startsWith('st:')
+        ? dhStateName(CD.f.slice(3))
+        : 'Status';
 const cdTagsName = () => (CD.tags.length === 1 ? CD.tags[0] : CD.tags.length ? CD.tags.length + ' tags' : 'Tags');
 const cdDrop = (act, id, label, on) =>
   `<button class="btn sm ghost cd-dd${on ? ' on' : ''}" data-act="${act}" id="${id}" aria-haspopup="menu" aria-expanded="false">${esc(label)}${ic('chev-d')}</button>`;
@@ -533,7 +541,8 @@ A.cdStatus = (_, el) => {
     const k = dhStateOf(c);
     n[k] = (n[k] || 0) + 1;
   });
-  const arch = all.length - on.length;
+  const arch = all.length - on.length,
+    renew = on.filter(c => trmDue(c)).length;
   openMenu(
     el,
     [{ act: 'cdF', icon: 'users', label: 'Everyone', data: { f: 'all' }, on: CD.f === 'all', n: on.length }]
@@ -546,6 +555,11 @@ A.cdStatus = (_, el) => {
           on: CD.f === 'st:' + k,
           n: n[k] || 0,
         })),
+      )
+      .concat(
+        renew || CD.f === 'renew'
+          ? [{ act: 'cdF', icon: 'cal', label: 'Renewal due', data: { f: 'renew' }, on: CD.f === 'renew', n: renew }]
+          : [],
       )
       .concat(
         arch
@@ -681,6 +695,7 @@ A.cdColsPick = () =>
       CD_COLS,
     )
       .filter(([k]) => k !== 'pay' || (PAY.srv && PAY.srv.set_up))
+      .filter(([k]) => !['term', 'renew', 'fee'].includes(k) || trmCash()) // typed money: on the web only
       .map(
         ([k, d]) =>
           `<button class="chk" data-act="cdColFlip" data-k="${k}" aria-pressed="${cdCols().includes(k)}"><span class="tb"></span><span><b>${d[0]}</b></span></button>`,

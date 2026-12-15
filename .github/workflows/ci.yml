@@ -122,6 +122,9 @@ jobs:
       - name: Sales (the wall round a workspace's leads, moves that record their facts, one lead a person, figures)
         working-directory: supabase
         run: npm run test:sales
+      - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
+        working-directory: supabase
+        run: npm run test:terms
       - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
         working-directory: supabase
         run: npm run test:own

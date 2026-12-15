@@ -50,6 +50,7 @@ export const MODULES = [
   'automations.js',
   'ai-limits.js',
   'addclient.js',
+  'terms.js',
   'packages.js',
   'groups.js',
   'challenges.js',
