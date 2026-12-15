@@ -1,18 +1,18 @@
 /* A coach's page on embertrain.com (site/src/page.js). Ember's own typefaces and colours; the coach's colour is
    --brand, with --on-brand for the words on it. Spacing follows the app's steps (--s1 to --s7). */
 @font-face {
-  font-family: 'Bricolage Grotesque';
+  font-family: "Bricolage Grotesque";
   font-style: normal;
   font-display: swap;
   font-weight: 600 800;
-  src: url(/fonts/bricolage-grotesque-latin-opsz-normal.woff2) format('woff2');
+  src: url(/fonts/bricolage-grotesque-latin-opsz-normal.woff2) format("woff2");
 }
 @font-face {
-  font-family: 'Figtree';
+  font-family: "Figtree";
   font-style: normal;
   font-display: swap;
   font-weight: 400 800;
-  src: url(/fonts/figtree-latin-wght-normal.woff2) format('woff2');
+  src: url(/fonts/figtree-latin-wght-normal.woff2) format("woff2");
 }
 :root {
   color-scheme: light dark;
@@ -30,8 +30,10 @@
   --muted: #5e6d66;
   --line: #dce2db;
   --bad: #b3261e;
-  --display: 'Bricolage Grotesque', 'Avenir Next Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --body: 'Figtree', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --display:
+    "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", system-ui,
+    sans-serif;
+  --body: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --r: 18px;
   --r-sm: 12px;
 }
@@ -74,6 +76,11 @@ h2 {
 }
 h1 {
   font-size: clamp(30px, 7vw, 44px);
+}
+h1,
+h2,
+p {
+  overflow-wrap: anywhere;
 }
 h2 {
   font-size: 22px;

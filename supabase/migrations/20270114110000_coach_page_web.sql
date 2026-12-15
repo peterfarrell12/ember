@@ -243,6 +243,11 @@ begin
                             where l.coach_id = p.coach_id and l.code = c and not l.gone) then
     c := '';
   end if;
+  -- anyone can call this, so a page counts 5,000 visits a day at most: past that a reload loop adds nothing
+  if (select coalesce(sum(v.n), 0) from public.coach_page_visits v
+       where v.coach_id = p.coach_id and v.day = (now() at time zone 'Europe/Dublin')::date) >= 5000 then
+    return;
+  end if;
   insert into public.coach_page_visits (coach_id, code, day, n)
     values (p.coach_id, c, (now() at time zone 'Europe/Dublin')::date, 1)
     on conflict (coach_id, code, day) do update set n = public.coach_page_visits.n + 1;
@@ -318,6 +323,16 @@ begin
 end;
 $$;
 revoke all on function public.coach_page_limit(text, interval, integer) from public, anon, authenticated;
+
+-- The scrambled network address goes when its hour is up, not only when the next enquiry arrives: the schedule
+-- clears what has run out every quarter of an hour (where pg_cron is on, as it is on the hosted project).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('ember-page-limits', '*/15 * * * *', 'delete from public.coach_page_limits where until < now()');
+  end if;
+end;
+$$;
 
 -- The form's wording version. A new version of the words gets a new name, so every consent record says which
 -- words were shown.
