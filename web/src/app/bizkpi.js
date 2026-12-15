@@ -717,6 +717,39 @@ export function salesMerge(v, row, bySrc = []) {
 }
 
 /**
+ * From lead to client, as the Sales area counted the period (sales_figures' row): leads in, contacted, calls booked,
+ * calls showed, won. Each step is what happened in the period, not only to the leads who came in it, so a step can
+ * be larger than the one before; a share of the step before is given only where it is not, and only from
+ * RATE_MIN up. Null when Sales has nothing for the period.
+ * @param {any} row
+ * @returns {{ k: string, n: string, v: number, pct: number | null }[] | null}
+ */
+export function funnelOf(row) {
+  if (!row || typeof row !== 'object') return null;
+  const steps = [
+    ['leads', 'Leads in'],
+    ['contacted', 'Contacted'],
+    ['booked', 'Calls booked'],
+    ['showed', 'Calls showed'],
+    ['won', 'Won'],
+  ];
+  /** @type {{ k: string, n: string, v: number, pct: number | null }[]} */
+  const out = [];
+  let prev = /** @type {number | null} */ (null);
+  for (const [k, n] of steps) {
+    const x = row[k];
+    if (x == null || !isFinite(+x) || +x < 0) {
+      prev = null;
+      continue;
+    }
+    const v = Math.round(+x);
+    out.push({ k, n, v, pct: prev != null && prev >= RATE_MIN && v <= prev ? v / prev : null });
+    prev = v;
+  }
+  return out.length && out.some(s => s.v > 0) ? out : null;
+}
+
+/**
  * The period in one line, made by rules from the counts in a fixed order: enquiries, clients, then what slipped
  * against a target. Only what was counted is said.
  * @param {Record<string, Val>} v

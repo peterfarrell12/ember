@@ -338,6 +338,7 @@ A.bkDatesSave = () => {
 };
 
 const BK_CARDS = /** @type {const} */ ([
+  ['funnel', 'From lead to client'],
   ['trend', 'Trend of one figure'],
   ['src', 'Where leads came from'],
   ['left', 'Who left'],
@@ -361,6 +362,22 @@ function bkTrendCard(m) {
     .join(
       '',
     )}</select></div>${bkBarsHtml(f, s, m)}<p class="tiny muted">Twelve weeks${m.sample ? ', sample figures' : ''}. A week before Ember held anything is left blank.</p></section>`;
+}
+/* From lead to client, as Sales counted the period; drawn only once Sales has something, never for the sample */
+function bkFunnelCard(m) {
+  if (m.sample) return '';
+  const got = (BK.sf || {})[m.r.from + '|' + m.r.to],
+    steps = funnelOf(got && got.row);
+  if (!steps) return '';
+  const max = Math.max(...steps.map(x => x.v), 1);
+  return `<section class="card bk-c" id="bkFunnel"><div class="between"><h3>From lead to client</h3><span class="tiny muted">${esc(m.r.label)}</span></div><div class="bk-src">${steps
+    .map(
+      x =>
+        `<div class="bk-sr"><span>${esc(x.n)}</span><span class="bar"><i style="width:${Math.round((x.v / max) * 100)}%"></i></span><b class="tn">${x.v}</b><span class="tiny muted bk-fp">${x.pct == null ? '' : Math.round(x.pct * 100) + '%'}</span></div>`,
+    )
+    .join(
+      '',
+    )}</div><p class="tiny muted">Counted by Sales. Each step is what happened in this period, not only to the leads who came in it; a share of the step before is shown from five up.</p>${A.slOpen ? `<button class="link" data-act="bkToSales" data-from="${m.r.from}" data-to="${m.r.to}">See these leads in Sales</button>` : ''}</section>`;
 }
 function bkSrcCard(m) {
   const v = m.v.leads;
@@ -449,7 +466,7 @@ function bkHalf(phone) {
     return bkHalf(phone);
   }
   const lay = bkLay(),
-    card = { trend: bkTrendCard, src: bkSrcCard, left: bkLeftCard, soon: bkSoonCard },
+    card = { funnel: bkFunnelCard, trend: bkTrendCard, src: bkSrcCard, left: bkLeftCard, soon: bkSoonCard },
     cards = lay.o
       .filter(k => !lay.off.includes(k))
       .map(k => card[k](m))

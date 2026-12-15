@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  funnelOf,
   BIZ_FIGS,
   BIZ_SET0,
   figOf,
@@ -287,4 +288,33 @@ test("Money's figures: cash collected from every payment, in the business's curr
   assert.equal(moneyMerge({}, rows, 'GBP').cash.v, 300);
   assert.equal(moneyMerge({}, rows, 'USD').cash, undefined, 'another currency is not converted');
   assert.deepEqual(moneyMerge({ a: 1 }, null), { a: 1 });
+});
+
+test('from lead to client: Sales counts as steps, a share only where it can be one', () => {
+  assert.equal(funnelOf(null), null);
+  assert.equal(funnelOf({ leads: 0, contacted: 0, booked: 0, showed: 0, won: 0 }), null, 'nothing behind it');
+  const f = funnelOf({ leads: 20, contacted: 15, booked: 8, showed: 6, won: 2 });
+  assert.deepEqual(
+    f.map(x => [x.k, x.v]),
+    [
+      ['leads', 20],
+      ['contacted', 15],
+      ['booked', 8],
+      ['showed', 6],
+      ['won', 2],
+    ],
+  );
+  assert.equal(f[0].pct, null);
+  assert.equal(f[1].pct, 0.75);
+  assert.equal(f[4].pct, 2 / 6);
+  // calls showed this week for leads from last week: more than booked, so no share is made up
+  const g = funnelOf({ leads: 3, contacted: 3, booked: 2, showed: 4, won: 1 });
+  assert.equal(g[1].pct, null, 'under five: counts only');
+  assert.equal(g[3].pct, null, 'a step larger than the one before');
+  // a key Sales did not send is left out, never shown as nought
+  assert.deepEqual(
+    funnelOf({ leads: 9, booked: 4 }).map(x => x.k),
+    ['leads', 'booked'],
+  );
+  assert.equal(funnelOf({ leads: 9, booked: 4 })[1].pct, null, 'no share across a missing step');
 });

@@ -1380,6 +1380,7 @@ declare global {
   const vsText: typeof m93.vsText;
   const bzAmount: typeof m93.bzAmount;
   const salesMerge: typeof m93.salesMerge;
+  const funnelOf: typeof m93.funnelOf;
   const bizLine: typeof m93.bizLine;
   const figuresCsv: typeof m93.figuresCsv;
   const sourcesCsv: typeof m93.sourcesCsv;
