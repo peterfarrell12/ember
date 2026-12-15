@@ -975,7 +975,7 @@ try {
         ]),
       });
       await a.waitForSelector("#pdfGo", { timeout: 30000 });
-      assert.match(await text(a, "#pdfBody"), /Winter soups: 1 page with words on 1\.[\s\S]*It adds no calories or nutrition[\s\S]*This takes 1 of today's 40 requests[\s\S]*The text of the document is sent to Ember AI to be read/);
+      assert.match(await text(a, "#pdfBody"), /Winter soups: 1 page with words on 1\.[\s\S]*It adds no calories or nutrition[\s\S]*This takes 1 of today's 150 requests[\s\S]*The text of the document is sent to Ember AI to be read/);
       await a.click("#pdfGo");
       // the first use of Ember AI on this account asks first
       await Promise.race([a.waitForSelector('[data-act="aiYes"]'), a.waitForSelector("#pdfList")]);
@@ -1205,8 +1205,8 @@ try {
   await step(
     "a coach's page: someone applies from the link, the coach accepts, and they are asked what to share",
     async () => {
-      // Your page is on the Business page, under More on a phone
-      await viaMore(a, '#main [data-tab="biz"]');
+      // Your page is under Marketing, in the side bar or under More on a phone
+      await viaMore(a, '[data-tab="mkt"]');
       await a.click('[data-act="cgPage"]');
       assert.equal(await a.inputValue("#pgName"), "Coach Ann");
       await a.fill("#pgSlug", "coach-ann");
@@ -2533,15 +2533,29 @@ try {
       // a lead, with a day to get back to them: it is the coach's own list, and it lands in the queue on the day
       await a.click('nav.tabs [data-tab="more"]'); // under More on a phone
       await a.click('#main [data-tab="biz"]');
-      await a.click('#main [data-act="leadEdit"]');
-      await a.fill("#ldN", "Fiona Kelly");
-      await a.fill("#ldC", "fiona@example.test");
-      await a.fill("#ldF", today);
-      await a.fill("#ldNote", "Wants to run a 10 km in the spring");
-      await a.click('[data-act="leadSave"]');
-      // on the Business page's enquiries board, under Applied, marked to get back to today
-      await a.waitForSelector('#bzBoard [data-stage="applied"] .bz-c.due:has-text("Fiona Kelly")');
-      assert.match(await text(a, '#bzBoard [data-stage="applied"] .bz-c:has-text("Fiona Kelly")'), /Fiona Kelly[\s\S]*Get back to them today/);
+      // Sales: someone added by hand, with a follow-up for today, kept in the database and not in the coach's record
+      await a.waitForSelector("#slAddBtn", { timeout: 20000 });
+      await a.click("#slAddBtn");
+      await a.waitForSelector("#slFirst");
+      await a.fill("#slFirst", "Fiona");
+      await a.fill("#slLast", "Kelly");
+      await a.fill("#slEmail", "fiona@example.test");
+      await a.fill("#slNote", "Wants to run a 10 km in the spring");
+      await a.click("#slAddGo");
+      await a.waitForSelector("#slOne", { timeout: 20000 });
+      await a.click('#slNext [data-act="slTask"]');
+      await a.waitForSelector("#slTkWhat");
+      await a.fill("#slTkWhat", "Send the outline");
+      await a.fill("#slTkDue", today);
+      await a.click("#slTkSave");
+      await until("the lead and its follow-up on the server", async () => {
+        const { data } = await admin.from("coach_leads").select("id, first").eq("first", "Fiona");
+        if (!data || data.length !== 1) return false;
+        const t = await admin.from("coach_lead_tasks").select("what, due").eq("lead_id", data[0].id);
+        return (t.data || []).some((x) => x.what === "Send the outline" && x.due === today);
+      });
+      await a.waitForFunction(() => /Send the outline/.test(document.querySelector("#slNext")?.innerText || ""));
+      assert.match(await text(a, "#slTl"), /Wants to run a 10 km in the spring/);
       await shot(a, "coach-leads", true);
       await closeSheets(a);
       await a.click('nav.tabs [data-tab="clients"]');
@@ -2549,7 +2563,7 @@ try {
       await toHome(a);
       if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
       await a.waitForSelector('#coQueue .dh-row:has-text("Fiona Kelly")');
-      assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| Get back to this lead · Wants to run a 10 km/);
+      assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| (New lead to answer|Follow-up due)/);
       // an agreement in the coach's own words
       await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
@@ -2868,7 +2882,10 @@ try {
       await open("plan");
       await a.waitForFunction(() => /Files uploaded[\s\S]*1 of 300/.test(document.querySelector("#st-plan").innerText), null, { timeout: 15000 });
       await open("ai");
-      assert.match(await text(a, "#st-ai"), /Requests a day[\s\S]*40/);
+      // the coach's allowance for today: the desk (150 while plans are off) and their own diary (40)
+      await a.waitForSelector("#aiMine", { timeout: 15000 });
+      assert.match(await text(a, "#st-ai"), /\d+ of 150 left for your clients/);
+      assert.match(await text(a, "#st-ai"), /of 40 for your own diary/);
       await open("acct");
       assert.match(await text(a, "#st-acct"), /Signed in as/);
       await open("me");

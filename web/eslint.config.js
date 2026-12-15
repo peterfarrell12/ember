@@ -9,7 +9,13 @@ import globals from 'globals';
 // 'AI' is the app's own wrapper around Claude calls; the browser list also names an experimental built-in AI.
 const shared = {
   ecmaVersion: 2023,
-  globals: { ...globals.browser, AI: 'off', __FOOD_FILES__: 'readonly', __APP_VERSION__: 'readonly' },
+  globals: {
+    ...globals.browser,
+    AI: 'off',
+    __FOOD_FILES__: 'readonly',
+    __APP_VERSION__: 'readonly',
+    __EMBER_FCM__: 'readonly',
+  },
 };
 
 export default [
@@ -40,7 +46,11 @@ export default [
   },
   {
     files: ['src/main.js', 'src/app/[a-z]*.js', 'vite.config.js', 'eslint.config.js', 'build/**/*.js'],
-    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser, __EMBER_FCM__: 'readonly' },
+    },
     rules: {
       ...js.configs.recommended.rules,
       'no-empty': ['error', { allowEmptyCatch: true }],

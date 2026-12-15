@@ -131,7 +131,7 @@ function ctxHtml() {
         : ''
     }
     <p class="tiny muted">Bring your own templates, not a client’s filled-in copy. A list of clients is never sent to Ember AI: it is read on this device by Moving to Ember. Ember never asks for a password to another app. When you tap Read, the words of each source go to Ember AI, an outside AI service in the United States; your files stay on this computer.</p></div>
-    <div class="sheet-f stack"><button class="btn ember" data-act="ctxRead" id="cxGo" ${ready.length ? '' : 'disabled'}>${ic('spark')} Read ${ready.length ? (ready.length === 1 ? 'it' : 'all ' + ready.length) : 'it'}</button>${ready.length ? `<p class="tiny muted" style="text-align:center">Takes ${reqs} of today’s ${AI_DAILY} Ember AI requests.</p>` : ''}${CX.pieces.length ? `<button class="link" data-act="ctxToFound" style="align-self:center">Back to what was found</button>` : ''}</div>`;
+    <div class="sheet-f stack"><button class="btn ember" data-act="ctxRead" id="cxGo" ${ready.length ? '' : 'disabled'}>${ic('spark')} Read ${ready.length ? (ready.length === 1 ? 'it' : 'all ' + ready.length) : 'it'}</button>${ready.length ? `<p class="tiny muted" style="text-align:center">Takes ${reqs} of today’s ${aiDaily()} Ember AI requests.</p>` : ''}${CX.pieces.length ? `<button class="link" data-act="ctxToFound" style="align-self:center">Back to what was found</button>` : ''}</div>`;
 }
 
 /* ---------- adding sources ---------- */

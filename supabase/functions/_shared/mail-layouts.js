@@ -1,4 +1,4 @@
-// What each kind of email says. A new kind is a line in email_kinds() in the database and a layout here.
+// What each kind of email says. A new kind is a row in email_kind_list in the database and a layout here.
 //
 // Two rules hold for every layout:
 //   - an `account` kind is fixed words that take names, a link and a time only. Never a weight, a food, a

@@ -40,7 +40,9 @@
     "test:photo": "vite build --logLevel error && node test/browser/photo.e2e.mjs",
     "test:switch": "vite build --logLevel error && node test/browser/switch.e2e.mjs",
     "test:dash": "vite build --logLevel error && node test/browser/dash.e2e.mjs",
+    "test:bizcmd": "vite build --logLevel error && node test/browser/bizcmd.e2e.mjs",
     "test:like": "vite build --logLevel error && node test/browser/like.e2e.mjs",
+    "test:site": "node ../site/test/site.e2e.mjs",
     "test:tour": "vite build --logLevel error && node test/browser/tour.e2e.mjs",
     "test:library": "vite build --logLevel error && node test/browser/library.e2e.mjs",
     "test:rehab": "vite build --logLevel error && node test/browser/rehab.e2e.mjs",
@@ -48,7 +50,10 @@
     "test:progtalk": "vite build --logLevel error && node test/browser/progtalk.e2e.mjs",
     "test:business": "vite build --logLevel error && node test/browser/business.e2e.mjs",
     "test:team": "vite build --logLevel error && node test/browser/team.e2e.mjs",
+    "test:money": "vite build --logLevel error && node test/browser/money.e2e.mjs",
+    "test:sales": "vite build --logLevel error && node test/browser/sales.e2e.mjs",
     "test:challenges": "vite build --logLevel error && node test/browser/challenges.e2e.mjs",
+    "test:ailimits": "vite build --logLevel error && node test/browser/ailimits.e2e.mjs",
     "test:libask": "vite build --logLevel error && node test/browser/libask.e2e.mjs",
     "test:notify": "vite build --logLevel error && node test/browser/notify.e2e.mjs",
     "test:casts": "vite build && node test/browser/casts.e2e.mjs",
@@ -68,7 +73,9 @@
     "qa": "node test/qa/run.mjs",
     "qa:full": "node test/qa/run.mjs --full",
     "qa:client": "node test/qa/client.mjs",
-    "qa:own": "node test/qa/own.mjs"
+    "qa:own": "node test/qa/own.mjs",
+    "qa:sales": "node test/qa/sales.mjs",
+    "qa:webpage": "node test/qa/webpage.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.2",

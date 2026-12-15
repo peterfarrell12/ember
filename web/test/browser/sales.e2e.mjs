@@ -1,0 +1,366 @@
+// The Sales area in a real browser (08vz-sales.js, 08vz-saleslead.js), with a stand-in for the server made from
+// the same in-memory workspace the sample pipeline uses (salesLocal in sales.js): Today's five groups, the
+// pipeline with its columns and sums, a move that asks why (Lost), when (Not now) and what it was worth (Won),
+// a card dragged to another column, Undo, the list with its search and filters, someone added and the same
+// person not added twice, a lead's page (what was said, a note pinned, a follow-up set and done, a detail
+// changed, the chat opened with a script), stages renamed, an empty workspace with the sample pipeline, a
+// setter who sees no money, and the phone at 390 and 320 in the dark. The database's rules are tested in
+// supabase/tests/sales.sql and the plain rules in sales.test.mjs.
+//   node web/test/browser/sales.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
+import assert from 'node:assert/strict';
+import { serve, browser, coachPage, act, settle } from '../qa/boot.mjs';
+
+const seed = o => ({ content: `window.__salesStand = ${JSON.stringify(o)};` });
+const s = await serve(8817),
+  br = await browser(),
+  results = [];
+const step = async (name, run) => {
+  try {
+    await run();
+    results.push(['ok  ', name]);
+  } catch (e) {
+    results.push([
+      'FAIL',
+      name +
+        '\n      ' +
+        String(e && e.message)
+          .split('\n')
+          .slice(0, 6)
+          .join(' | '),
+    ]);
+  }
+};
+const shot = async (pg, name) =>
+  process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+const wide = pg =>
+  pg.evaluate(
+    () =>
+      [...document.querySelectorAll('#slPage *, #slOne *')].filter(
+        e => !e.closest('.sl-board, .sl-cols, .sl-strip') && e.getBoundingClientRect().right > innerWidth + 1,
+      ).length,
+  );
+const db = pg => pg.evaluate(() => JSON.parse(JSON.stringify(window.__salesStand._db)));
+const lead = async (pg, first) => (await db(pg)).leads.find(l => l.first === first);
+const open = async pg => {
+  await act(pg, 'tab', { tab: 'biz' });
+  await pg.waitForSelector('#slPage');
+};
+const home = async (pg, v) => {
+  await act(pg, 'close');
+  await act(pg, 'slHome');
+  await act(pg, 'slView', { v });
+  await settle(pg, 250);
+};
+
+const desk = await coachPage(br, s.url, { width: 1440, init: seed({ leads: 'people' }) });
+await step(
+  'the side bar opens Sales on Today: who to answer, follow up, who is waiting, going quiet, to come back to',
+  async () => {
+    await desk.click('.sb-i[data-tab="biz"]');
+    await desk.waitForSelector('#slToday');
+    const t = await desk.innerText('#slToday');
+    for (const w of ['New: answer first', 'Follow-ups due', 'Waiting on you', 'Going quiet', 'Come back to them'])
+      assert.match(t, new RegExp(w));
+    assert.match(await desk.innerText('#slPage'), /7 people in your pipeline/);
+    assert.match(t, /Aoife Brennan/);
+    assert.doesNotMatch(t, /Sample/);
+    assert.equal(
+      (await desk.locator('#slToday a[href*="ig.me"], #slToday a[href*="instagram.com"]').count()) > 0,
+      true,
+    );
+    await shot(desk, 'sales-today-1440');
+  },
+);
+await step('the pipeline has a column a stage with its people and what they are worth', async () => {
+  await act(desk, 'slView', { v: 'board' });
+  await desk.waitForSelector('#slBoard');
+  const t = await desk.innerText('#slBoard');
+  for (const w of ['New', 'Talking', 'Call booked', 'Showed', 'Won', 'Lost', 'Not now']) assert.match(t, new RegExp(w));
+  assert.match(t, /In conversation · €3,300 expected/);
+  // Lost and Not now are folded to a strip each, so the stages in play have the width; each opens and folds again
+  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 2);
+  assert.equal(
+    await desk.evaluate(
+      () => document.querySelector('#slBoard').scrollWidth <= document.querySelector('#slBoard').clientWidth + 1,
+    ),
+    true,
+    'every column is in view at 1440',
+  );
+  // what someone is worth is never cut short on a card
+  assert.equal(
+    await desk.evaluate(() =>
+      [...document.querySelectorAll('#slBoard .sl-c-val')].every(e => e.scrollWidth <= e.clientWidth + 1),
+    ),
+    true,
+  );
+  const shown = await desk.locator('#slBoard .sl-c').count();
+  for (const k of ['lost', 'later']) await desk.click(`#slBoard .sl-fold[data-k="${k}"]`);
+  assert.equal(await desk.locator('#slBoard .sl-c').count(), 10);
+  assert.ok(shown < 10);
+  await desk.click('#slBoard .sl-col-f[data-k="lost"]');
+  assert.equal(await desk.locator('#slBoard .sl-fold').count(), 1);
+  await desk.click('#slBoard .sl-col-f[data-k="later"]');
+  await shot(desk, 'sales-board-1440');
+});
+await step('Lost asks why before it moves anyone, and the move can be undone', async () => {
+  const id = (await lead(desk, 'Conor')).id;
+  await desk.click(`.sl-c[data-lead="${id}"] [data-act="slMoveMenu"]`);
+  await desk.click('.menu button:has-text("Lost")');
+  await desk.waitForSelector('#slWhy');
+  await desk.click('#slLostGo');
+  await settle(desk, 250);
+  assert.equal((await lead(desk, 'Conor')).stage, 'new');
+  await desk.click('#slWhy [data-act="slWhyPick"]');
+  await desk.click('#slLostGo');
+  await desk.waitForFunction(() => !document.querySelector('#slWhy'));
+  assert.equal((await lead(desk, 'Conor')).stage, 'lost');
+  await desk.click('.toast [data-act]');
+  await settle(desk, 400);
+  assert.equal((await lead(desk, 'Conor')).stage, 'new');
+});
+await step('Not now asks for a day to come back, and Won asks what it was worth', async () => {
+  await act(desk, 'slMove', { id: (await lead(desk, 'Niamh')).id, to: 'later' });
+  await desk.waitForSelector('#slBackDay');
+  await desk.click('[data-act="slBackPick"]');
+  await desk.click('[data-act="slBackGo"]');
+  await desk.waitForFunction(() => !document.querySelector('#slBackDay'));
+  const n = await lead(desk, 'Niamh');
+  assert.equal(n.stage, 'later');
+  assert.match(String(n.backOn), /^\d{4}-\d\d-\d\d$/);
+  await act(desk, 'slMove', { id: (await lead(desk, 'Orla')).id, to: 'won' });
+  await desk.waitForSelector('#slWonVal');
+  assert.equal(await desk.inputValue('#slWonVal'), '1500');
+  assert.match(await desk.innerText('.sheet'), /Ember takes no payment here/);
+  assert.match(await desk.innerText('#slWonStands'), /€1,500 you expected stands/);
+  // her follow-up is still open: the sheet offers to close it with the move, already ticked
+  assert.equal(await desk.getAttribute('#slMvShut', 'aria-pressed'), 'true');
+  await desk.fill('#slWonVal', '1650');
+  await desk.fill('#slWonOffer', '12 weeks of coaching');
+  await desk.click('[data-act="slWonGo"]');
+  await desk.waitForFunction(() => !document.querySelector('#slWonVal'));
+  const o = await lead(desk, 'Orla');
+  assert.equal(o.stage, 'won');
+  assert.equal(Number(o.value), 1650);
+  assert.equal(
+    (await db(desk)).tasks.filter(t => t.lead === o.id && !t.doneAt).length,
+    0,
+    'nothing is left overdue on someone who said yes',
+  );
+  await act(desk, 'slLeadOpen', { id: o.id });
+  await desk.waitForSelector('#slTl .sl-ev');
+  assert.match(await desk.innerText('#slTl'), /12 weeks of coaching · Worth €1,650, typed in/);
+  assert.match(await desk.innerText('#slDetails'), /What it was worth, typed in/);
+  await act(desk, 'slHome');
+  await act(desk, 'slView', { v: 'board' });
+});
+await step('a card is dragged from one column to another', async () => {
+  const id = (await lead(desk, 'Aoife')).id;
+  await desk.dragAndDrop(`.sl-c[data-lead="${id}"]`, '[data-sl-drop="talk"]');
+  await settle(desk, 500);
+  assert.equal((await lead(desk, 'Aoife')).stage, 'talk');
+});
+await step('the list is searched by name, phone and tag, and filtered by source and by going quiet', async () => {
+  await act(desk, 'slView', { v: 'list' });
+  await desk.waitForSelector('#slList');
+  assert.equal(await desk.locator('#slList tbody tr').count(), 10);
+  await desk.fill('#slQ', 'niamh kel');
+  await settle(desk, 400);
+  assert.equal(await desk.locator('#slList tbody tr').count(), 1);
+  await desk.fill('#slQ', '0860000104');
+  await settle(desk, 400);
+  assert.match(await desk.innerText('#slList tbody'), /Darragh Byrne/);
+  await desk.fill('#slQ', '');
+  await settle(desk, 400);
+  await desk.click('#slBar [data-act="slFilter"][data-k="src"]');
+  await desk.click('.menu button:has-text("A referral")');
+  await settle(desk, 300);
+  assert.equal(await desk.locator('#slList tbody tr').count(), 2);
+  await act(desk, 'slClear');
+  await act(desk, 'slQuiet');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#slList tbody'), /Darragh Byrne/);
+  assert.equal(await desk.locator('#slList tbody tr').count(), 1, await desk.innerText('#slList tbody'));
+  await act(desk, 'slClear');
+  await shot(desk, 'sales-list-1440');
+});
+await step('someone is added with one way to reach them, and the same person is not added twice', async () => {
+  await desk.click('#slAddBtn');
+  await desk.waitForSelector('#slFirst');
+  await desk.click('#slAddGo');
+  assert.equal(await desk.locator('#slFirst').count(), 1);
+  await desk.fill('#slFirst', 'Ciara');
+  await desk.fill('#slLast', 'Dunne');
+  await desk.fill('#slIg', '@ciara.dunne.sample');
+  await desk.selectOption('#slSrc', 'ig');
+  await desk.fill('#slNote', 'Asked about the spring group.');
+  await desk.click('#slAddGo');
+  await desk.waitForSelector('#slOne');
+  assert.match(await desk.innerText('#slOneName'), /Ciara Dunne/);
+  assert.match(await desk.innerText('#slTl'), /Asked about the spring group/);
+  const n = (await db(desk)).leads.length;
+  await home(desk, 'list');
+  await desk.click('#slAddBtn');
+  await desk.fill('#slFirst', 'Ciara');
+  await desk.fill('#slIg', 'https://instagram.com/Ciara.Dunne.Sample/');
+  await desk.click('#slAddGo');
+  await desk.waitForSelector('#slOne');
+  assert.equal((await db(desk)).leads.length, n);
+});
+await step(
+  'a lead’s page: what was said goes on the timeline, a note is pinned, a follow-up is set and done',
+  async () => {
+    await home(desk, 'list');
+    await act(desk, 'slLeadOpen', { id: (await lead(desk, 'Sinead')).id });
+    await desk.waitForSelector('#slText');
+    assert.match(await desk.innerText('#slTl'), /Sent the outline of the 12 weeks/);
+    await desk.fill('#slText', 'She is in. Wants to start in January.');
+    await desk.click('#slLogGo');
+    await desk.waitForFunction(() => /She is in/.test(document.querySelector('#slTl').innerText));
+    await act(desk, 'slCompTab', { k: 'note' });
+    await desk.fill('#slText', 'Prefers mornings.');
+    await desk.click('#slLogGo');
+    await desk.waitForFunction(() => /Prefers mornings/.test(document.querySelector('#slTl').innerText));
+    await desk.locator('#slTl .sl-ev', { hasText: 'Prefers mornings' }).locator('[data-act="slPin"]').click();
+    await settle(desk, 400);
+    assert.equal((await lead(desk, 'Sinead')).pin, 'Prefers mornings.');
+    await desk.click('#slNext [data-act="slTask"]');
+    await desk.waitForSelector('#slTkWhat');
+    await desk.fill('#slTkWhat', 'Send the start pack');
+    await desk.click('#slTkSave');
+    await desk.waitForFunction(() => /Send the start pack/.test(document.querySelector('#slNext').innerText));
+    await desk
+      .locator('#slNext .sl-task', { hasText: 'Send the start pack' })
+      .locator('[data-act="slTaskTick"]')
+      .click();
+    await settle(desk, 400);
+    const t = (await db(desk)).tasks.find(x => x.what === 'Send the start pack');
+    assert.ok(t && t.doneAt);
+    await shot(desk, 'sales-lead-1440');
+  },
+);
+await step(
+  'a detail is saved as its field is left, and the chat opens in the other app with a script ready',
+  async () => {
+    await desk.fill('#slDetails [data-slf="phone"]', '087 555 0199');
+    await desk.locator('#slDetails [data-slf="phone"]').blur();
+    await settle(desk, 500);
+    assert.equal((await lead(desk, 'Sinead')).phone.replace(/\D/g, '').slice(-7), '5550199');
+    assert.ok((await desk.locator('#slReach a[href^="https://wa.me/"]').count()) > 0);
+    await desk.click('#slReach [data-act="slScripts"]');
+    await desk.waitForSelector('#slSc');
+    assert.match(await desk.innerText('#slSc'), /Hi Sinead/);
+    assert.ok((await desk.locator('#slSc a[href*="text="]').count()) > 0);
+    assert.equal(await desk.locator('#slSc a:not([rel~="noopener"])').count(), 0);
+    await shot(desk, 'sales-scripts-1440');
+    await act(desk, 'close');
+  },
+);
+await step('a stage is renamed and the board follows; one with people in it cannot be taken away', async () => {
+  await home(desk, 'board');
+  await desk.click('#slStagesBtn');
+  await desk.waitForSelector('#slEd');
+  await desk.locator('#slEd input[value="Talking"]').fill('In the DMs');
+  await desk.click('#slEdSave');
+  await desk.waitForFunction(() => !document.querySelector('#slEd'));
+  assert.match(await desk.innerText('#slBoard'), /In the DMs/);
+  assert.deepEqual(desk.qaErrors, []);
+});
+await step('To do and the bell carry what the pipeline is waiting on', async () => {
+  const n = await desk.evaluate(() => document.querySelector('.sb-i[data-tab="biz"]').innerText);
+  assert.match(n, /\d/);
+  await act(desk, 'tab', { tab: 'home' });
+  await settle(desk, 500);
+  await shot(desk, 'sales-desk-1440');
+  assert.deepEqual(desk.qaErrors, []);
+});
+await desk.context().close();
+
+const none = await coachPage(br, s.url, { width: 1280, init: seed({ leads: [] }) });
+await step(
+  'with nobody yet the page says how to start, and the sample pipeline is marked Sample and saves nothing',
+  async () => {
+    await open(none);
+    await none.waitForSelector('#slEmpty');
+    await shot(none, 'sales-empty-1280');
+    await none.click('#slSampleOn');
+    await none.waitForSelector('#slSample');
+    assert.match(await none.innerText('#slSample'), /invented/);
+    while (await none.locator('#slBoard .sl-fold').count()) await none.locator('#slBoard .sl-fold').first().click();
+    assert.equal(await none.locator('#slBoard .sl-c').count(), 10);
+    assert.equal(await none.locator('#slBoard .sl-c:has-text("Sample")').count(), 10);
+    await act(none, 'slMove', { id: 'sample-3', to: 'booked' });
+    await settle(none, 400);
+    assert.equal((await db(none)).leads.length, 0);
+    await shot(none, 'sales-sample-1280');
+    await act(none, 'slSampleOff');
+    await none.waitForSelector('#slEmpty');
+    assert.deepEqual(none.qaErrors, []);
+  },
+);
+await none.context().close();
+
+const seat = await coachPage(br, s.url, { width: 1280, init: seed({ leads: 'people', role: 'setter' }) });
+await step('a setter sees the pipeline with no money on it and cannot change the stages', async () => {
+  await open(seat);
+  await act(seat, 'slView', { v: 'board' });
+  await seat.waitForSelector('#slBoard');
+  assert.doesNotMatch(await seat.innerText('#slPage'), /€/);
+  assert.equal(await seat.locator('#slStagesBtn').count(), 0);
+  await act(seat, 'slAdd');
+  assert.equal(await seat.locator('#slVal').count(), 0);
+  assert.deepEqual(seat.qaErrors, []);
+});
+await seat.context().close();
+
+for (const [w, theme] of [
+  [390, 'dark'],
+  [320, 'light'],
+]) {
+  const ph = await coachPage(br, s.url, { width: w, height: 844, theme, init: seed({ leads: 'people' }) });
+  await step(
+    `a phone at ${w}: Today, the pipeline a stage at a time, the list as rows and a lead's page, nothing off the side`,
+    async () => {
+      await open(ph);
+      await ph.waitForSelector('#slToday');
+      assert.equal(await wide(ph), 0);
+      await shot(ph, `sales-today-${w}-${theme}`);
+      await act(ph, 'slView', { v: 'board' });
+      await ph.waitForSelector('#slBoard');
+      await ph.click('[data-act="slCol"][data-k="talk"]');
+      await settle(ph, 300);
+      assert.equal(await ph.locator('#slBoard .sl-c').count(), 3);
+      assert.equal(await wide(ph), 0);
+      await shot(ph, `sales-board-${w}-${theme}`);
+      await ph.click('#slBoard .sl-c [data-act="slMoveMenu"]');
+      await ph.waitForSelector('.menu');
+      const m = await ph.evaluate(() => {
+        const r = document.querySelector('.menu').getBoundingClientRect();
+        return [r.left, r.right, innerWidth];
+      });
+      assert.ok(m[0] >= 0 && m[1] <= m[2]);
+      await ph.click('.menu button:has-text("Call booked")');
+      await settle(ph, 400);
+      assert.equal(await ph.locator('#slBoard .sl-c').count(), 2);
+      await act(ph, 'slView', { v: 'list' });
+      await ph.waitForSelector('#slList');
+      assert.equal(await wide(ph), 0);
+      await ph.click('#slBar [data-act="slFilter"][data-k="src"]');
+      await ph.waitForSelector('.menu');
+      assert.ok((await ph.evaluate(() => document.querySelector('.menu').getBoundingClientRect().left)) >= 0);
+      await ph.keyboard.press('Escape');
+      await act(ph, 'slLeadOpen', { id: (await lead(ph, 'Tom')).id });
+      await ph.waitForSelector('#slText');
+      assert.equal(await wide(ph), 0);
+      await shot(ph, `sales-lead-${w}-${theme}`);
+      assert.deepEqual(ph.qaErrors, []);
+    },
+  );
+  await ph.context().close();
+}
+
+await br.close();
+s.stop();
+for (const r of results) console.log(r.join(' '));
+const bad = results.filter(r => r[0] === 'FAIL').length;
+console.log(`\n${results.length} steps, ${bad ? bad + ' failing' : 'all passing'}`);
+process.exit(bad ? 1 : 0);

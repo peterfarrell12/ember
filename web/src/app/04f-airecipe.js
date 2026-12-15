@@ -36,7 +36,7 @@ A.airOpen = () => {
     <p class="small muted" id="airBud"></p>
     <label class="f">Fancy anything?<input class="inp" id="airWant" placeholder="Something spicy, ready in 20 minutes" autocomplete="off" maxlength="${AIR_WANT_MAX}"></label>
     <label class="f">Leave out<input class="inp" id="airAvoid" value="${esc(P.avoid || '')}" placeholder="Mushrooms, coriander" autocomplete="off" data-on="idAvoid"></label>
-    <p class="tiny muted">Counts as two of today's ${AI_DAILY} Ember AI requests: one to write it, one to match the foods. Ember AI is told what you have, the meal and the size of a serving, and nothing else from your diary.</p></div>
+    <p class="tiny muted">Counts as two of today's ${aiDaily()} Ember AI requests: one to write it, one to match the foods. Ember AI is told what you have, the meal and the size of a serving, and nothing else from your diary.</p></div>
     <div class="sheet-f"><button class="btn ember" data-act="airGo" id="airGo">${ic('spark')} Cook me something</button></div>`,
     true,
   );

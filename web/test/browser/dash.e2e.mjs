@@ -111,39 +111,50 @@ try {
     await shot(pg, 'dash-1440-light');
   });
 
-  await step('the side bar is one flat list in the new order, with search and Add client across the top', async () => {
-    const names = (await pg.locator('nav.tabs .sb-i').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
-    assert.deepEqual(names, [
-      'Coach Command',
-      'Clients',
-      'Check-ins',
-      'Messages',
-      'Calendar',
-      'Programmes',
-      'Nutrition',
-      'Vault',
-      'Habits',
-      'Group chats',
-      'Challenges',
-      'Automations',
-      'Business',
-      'Settings',
-    ]);
-    assert.equal(await pg.locator('nav.tabs .sb-g').count(), 0);
-    assert.equal(await pg.locator('nav.tabs [data-act="coAdd"], nav.tabs [data-act="cmdk"]').count(), 0);
-    assert.equal(await pg.locator('header.top #coTop [data-act="cmdk"]').count(), 1);
-    assert.match(await pg.innerText('header.top #coTopR [data-act="coAdd"]'), /Add client/);
-    // Programmes opens the Library at its shelf, and the entry is the one that is lit
-    await pg.click('nav.tabs [data-tour="nav.ltrain"]');
-    await pg.waitForSelector('#lbRail');
-    assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.ltrain"]', 'aria-current'), 'page');
-    assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Programmes/);
-    await pg.click('nav.tabs [data-tour="nav.vault"]');
-    assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.vault"]', 'aria-current'), 'page');
-    assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Packages/);
-    await pg.click('.sb-i[data-tab="home"]');
-    await pg.waitForSelector('#dhHead');
-  });
+  await step(
+    'the side bar is Coach Command, then Coaching and Business, with search and Add client across the top',
+    async () => {
+      const names = (await pg.locator('nav.tabs .sb-i').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
+      assert.deepEqual(names, [
+        'Coach Command',
+        'Clients',
+        'Check-ins',
+        'Messages',
+        'Calendar',
+        'Programmes',
+        'Nutrition',
+        'Vault',
+        'Habits',
+        'Community',
+        'Automations',
+        'Sales',
+        'Marketing',
+        'Money',
+        'Settings',
+      ]);
+      // the eight areas: Coach Command, then the Coaching and the Business headings
+      assert.deepEqual(
+        await pg
+          .locator('nav.tabs .sb-g')
+          .allInnerTexts()
+          .then(a => a.map(t => t.trim().toLowerCase())),
+        ['coaching', 'business'],
+      );
+      assert.equal(await pg.locator('nav.tabs [data-act="coAdd"], nav.tabs [data-act="cmdk"]').count(), 0);
+      assert.equal(await pg.locator('header.top #coTop [data-act="cmdk"]').count(), 1);
+      assert.match(await pg.innerText('header.top #coTopR [data-act="coAdd"]'), /Add client/);
+      // Programmes opens the Library at its shelf, and the entry is the one that is lit
+      await pg.click('nav.tabs [data-tour="nav.ltrain"]');
+      await pg.waitForSelector('#lbRail');
+      assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.ltrain"]', 'aria-current'), 'page');
+      assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Programmes/);
+      await pg.click('nav.tabs [data-tour="nav.vault"]');
+      assert.equal(await pg.getAttribute('nav.tabs [data-tour="nav.vault"]', 'aria-current'), 'page');
+      assert.match(await pg.innerText('#lbRail [aria-current="page"]'), /Packages/);
+      await pg.click('.sb-i[data-tab="home"]');
+      await pg.waitForSelector('#dhHead');
+    },
+  );
 
   await step("the day's numbers: due, done, overdue and missed, and no payments where none are set up", async () => {
     const t = (await pg.locator('#cmNums .cm-num').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
@@ -500,8 +511,10 @@ try {
       'Programmes',
       'Nutrition',
       'Vault',
-      'Challenges',
-      'Business',
+      'Community',
+      'Sales',
+      'Marketing',
+      'Money',
       'Settings',
     ])
       assert.ok(tiles.includes(want), want + ' is under More: ' + tiles.join(', '));

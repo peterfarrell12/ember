@@ -414,16 +414,19 @@ function cmMore() {
     grid = (name, tiles) => (tiles ? `<div class="grp">${name}</div><div class="dh-scs">${tiles}</div>` : '');
   return `<div class="between"><h1 class="sec-h" style="font-size:22px">More</h1></div>
   <div id="dhShort" class="stack">${grid(
-    'Your clients',
-    `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', cdToAnswer()) : ''}${tile('tab', 'cal', 'Calendar', 'data-tab="ccal" data-tour="nav.ccal"')}${tile('coHeat', 'pulse', 'Day by day', 'data-tour="nav.coHeat"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}`,
+    'Coaching',
+    `${on || ckInbox().length ? tile('tab', 'edit', 'Check-ins', 'data-tab="inbox" data-tour="nav.inbox"', cdToAnswer()) : ''}${tile('tab', 'cal', 'Calendar', 'data-tab="ccal" data-tour="nav.ccal"')}${tile('coHeat', 'pulse', 'Day by day', 'data-tour="nav.coHeat"')}${tile('tab', 'check', 'Habits', 'data-tab="hbs" data-tour="nav.hbs"', hbSlipCount())}${on ? tile('cfForms', 'pen', 'Forms', 'data-tour="nav.forms"') : ''}${areaOn('community') ? tile('tab', 'users', 'Community', 'data-tab="groups" data-tour="nav.community"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}`,
   )}${grid(
     'Your Library',
     `${tile('lbShelf', 'dumbbell', 'Programmes', 'data-s="progs" data-tour="nav.ltrain"')}${tile('lbShelf', 'fork', 'Nutrition', 'data-s="recipe" data-tour="nav.recipes"')}${tile('lbShelf', 'book', 'Vault', 'data-s="pkgs" data-tour="nav.vault"')}${tile('tab', 'search', 'Everything', 'data-tab="library" data-tour="nav.library"')}`,
   )}${grid(
-    'Reach your clients',
-    `${on || grSample() ? tile('tab', 'users', 'Group chats', 'data-tab="groups" data-tour="nav.groups"') + tile('tab', 'flag', 'Challenges', 'data-tab="journeys" data-tour="nav.journeys"') : ''}${on ? tile('coAll', 'send', 'Broadcasts', 'data-tour="nav.casts"') : ''}${tile('coRules', 'bolt', 'Automations', 'data-tour="nav.rules"')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,
+    'Business',
+    `${tile('tab', 'card', 'Sales', 'data-tab="biz" data-tour="nav.biz"', salesWaiting())}${areaOn('mkt') ? tile('tab', 'flag', 'Marketing', 'data-tab="mkt" data-tour="nav.mkt"') : ''}${areaOn('money') ? tile('tab', 'chart', 'Money', 'data-tab="money" data-tour="nav.money"') : ''}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}`,
   )}${grid(
-    'Your business',
-    `${tile('tab', 'card', 'Business', 'data-tab="biz" data-tour="nav.biz"', bzWaiting())}${teamOn() ? tile('tab', 'users', 'Team', 'data-tab="team" data-tour="nav.team"') : ''}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange Command')}`,
+    'Adding clients',
+    `${on ? tile('cgInvite', 'link', 'Invite a client') : tile('coProfile', 'shield', 'Your profile')}${tile('cdMany', 'plus', 'Add several')}${tile('mvOpen', 'upload', 'Move from another app')}${on ? tile('coSlots', 'clock', 'Times for calls') : ''}`,
+  )}${grid(
+    'You',
+    `${areaOn('ai') ? tile('tab', 'spark', 'Ember AI', 'data-tab="ai" data-tour="nav.ai"') : ''}${tile('coToneEdit', 'edit', 'How you write')}${tile('coExport', 'book', 'Export your work')}${tile('tab', 'sliders', 'Settings', 'data-tab="settings"')}${tile('dhArrange', 'menu', 'Arrange Command')}`,
   )}</div>${payKitTile()}`;
 }

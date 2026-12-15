@@ -335,7 +335,7 @@ function pbDraw() {
       ],
       PB.mode || 'straight',
     )}<small class="muted">Supersets pair the lighter exercises to save time. A circuit runs the whole session as rounds.</small></div>
-    ${AI.sample ? `<div class="card stack"><b>Or describe it</b><textarea class="inp" id="pbSay" rows="3" maxlength="600" placeholder="Four days, upper and lower. She plays camogie on Sundays, so keep Saturday light. Glutes and hamstrings are the priority.">${esc(PB.say || '')}</textarea><button class="btn sm ghost" data-act="pbDescribe" style="align-self:flex-start">${ic('spark')} Write it with Ember AI</button><p class="tiny muted">Ember AI is sent what you write here and the choices above, and picks from the same exercise library. Counts as one of today's ${AI_DAILY} requests.</p></div>` : ''}`;
+    ${AI.sample ? `<div class="card stack"><b>Or describe it</b><textarea class="inp" id="pbSay" rows="3" maxlength="600" placeholder="Four days, upper and lower. She plays camogie on Sundays, so keep Saturday light. Glutes and hamstrings are the priority.">${esc(PB.say || '')}</textarea><button class="btn sm ghost" data-act="pbDescribe" style="align-self:flex-start">${ic('spark')} Write it with Ember AI</button><p class="tiny muted">Ember AI is sent what you write here and the choices above, and picks from the same exercise library. Counts as one of today's ${aiDaily()} requests.</p></div>` : ''}`;
 }
 const pbRedraw = () => {
   const say = $('#pbSay');

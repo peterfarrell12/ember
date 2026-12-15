@@ -22,8 +22,15 @@
 .ml-say.ml-ready {
   border-left-color: var(--good);
 }
+.ml-say.ml-warn,
 .ml-say.ml-paused {
   border-left-color: var(--ember);
+}
+/* "1 of 3" is short and is the point of its row: it is never cut */
+#stMlClients .st-v {
+  max-width: none;
+  overflow: visible;
+  flex: none;
 }
 .ml-say.ml-paused p {
   color: inherit;
