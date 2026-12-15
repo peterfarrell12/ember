@@ -273,7 +273,31 @@ try {
     assert.equal(await p3.locator('#mlCk3.no').count(), 1);
     await shot(p3, 'mail-1280-paused');
   });
+  await step('paused: the bell says so, with the reason and no address, and leads to the section', async () => {
+    await p3.click('.sb-i[data-tab="home"]');
+    await p3.click('#chipBell');
+    await p3.waitForSelector('.bellp');
+    const row = p3.locator('.bellp .bell-r[data-key^="mlp:"]');
+    assert.equal(await row.count(), 1);
+    const t = (await row.innerText()).replace(/\s+/g, ' ');
+    assert.match(t, /Your email sender Paused: too many spam complaints/);
+    assert.ok(!/@/.test(t));
+    await row.click();
+    await p3.waitForSelector('#st-mail #mlSay');
+  });
   await p3.context().close();
+
+  const p4 = await coach(1280, { ...READY, complaints: 2, delivered: 1000 });
+  await step('complaints at the warning line: the page opens with the warning, not "Ready"', async () => {
+    await open(p4, false);
+    const say = await p4.innerText('#mlSay');
+    assert.match(say, /Ready, with a warning/);
+    assert.match(say, /0\.2% of your last 1,000 emails were marked as spam/);
+    assert.equal(await p4.locator('#mlSay.ml-warn').count(), 1);
+    assert.equal(await p4.locator('#mlCk3.no').count(), 1);
+    await shot(p4, 'mail-1280-warn');
+  });
+  await p4.context().close();
 
   for (const [w, scheme] of [
     [390, 'light'],
@@ -314,6 +338,11 @@ try {
       assert.ok(await p.locator('.st-back').count(), 'a way back to Settings');
       assert.equal(await p.locator('#mlRecs .ml-rec').count(), 2);
       assert.ok(await fits(p));
+      // the figure is whole: "1 of 3", never "1…"
+      assert.deepEqual(
+        await p.$eval('#stMlClients .st-v', e => [e.innerText.trim(), e.scrollWidth <= e.clientWidth + 1]),
+        ['1 of 3', true],
+      );
       await shot(p, `mail-${w}-${scheme}`);
       await p.click('[data-act="mlNever"]');
       await p.waitForSelector('#mlNeverB .ml-never');

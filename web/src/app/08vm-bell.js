@@ -125,6 +125,8 @@ function bellItems() {
   // listed, not counted (the device-only mode, where every client is a sample, keeps its count)
   // an Ember admin: names reported in an Ember challenge wait for a look (08vm-challenges.js)
   if (typeof ecBellRows === 'function') out.push(...ecBellRows());
+  // a coach's email sender paused, or with a warning (08vn-mail.js)
+  if (typeof mlBellRows === 'function') out.push(...mlBellRows());
   if (coachingOn()) for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
   // a kind the coach turned off under Settings, Notifications is left out of the bell as well as push
   const prefs = pushAcct() ? PU.prefs : null,
@@ -265,6 +267,7 @@ A.bellGo = ({ key }) => {
   }
   if (i.go === 'former') return A.fmOpen();
   if (i.go === 'ecadm') return A.ecAdmin();
+  if (i.go === 'mail') return A.stOpen({ sec: 'mail' });
   if (i.go === 'leads') return A.coLeads();
   if (i.go === 'pay') return A.payHome();
   if (i.c) A.coClient({ id: i.c.id });
