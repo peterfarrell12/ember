@@ -87,7 +87,9 @@ const base64 = blob =>
   });
 
 /**
- * @param {{ url: string, key: string, token: () => Promise<string | undefined>, fetch?: typeof fetch }} access
+ * `side()` says whether a request comes from the coach view ('coach'), which the server honours only for the few
+ * tasks both sides use; `onLeft` is told what is left of the day's allowance after each answer.
+ * @param {{ url: string, key: string, token: () => Promise<string | undefined>, fetch?: typeof fetch, side?: () => string, onLeft?: (left: any) => void }} access
  */
 export function serverSample(access) {
   const send = access.fetch || ((...a) => fetch(...a));
@@ -108,7 +110,14 @@ export function serverSample(access) {
       res = await send(access.url, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, apikey: access.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task, vars, images, ...(docs.length ? { docs } : {}), stream: !!o.onText }),
+        body: JSON.stringify({
+          task,
+          vars,
+          images,
+          ...(docs.length ? { docs } : {}),
+          ...(access.side && access.side() === 'coach' ? { side: 'coach' } : {}),
+          stream: !!o.onText,
+        }),
       });
     } catch (e) {
       throw { code: 'upstream_error', message: 'Could not reach the server.' };
@@ -117,6 +126,7 @@ export function serverSample(access) {
       const out = await res.json().catch(() => null);
       if (!res.ok || !out || out.error)
         throw (out && out.error) || { code: res.status === 401 ? 'session_expired' : 'upstream_error', message: '' };
+      if (access.onLeft && out.left) access.onLeft(out.left);
       if (o.onText) o.onText({ text: out.text });
       return { text: out.text };
     }
@@ -137,6 +147,7 @@ export function serverSample(access) {
       feed(dec.decode(value, { stream: true }));
     }
     if (!end || end.error) throw { ...((end && end.error) || { code: 'upstream_error', message: '' }), text };
+    if (access.onLeft && end.left) access.onLeft(end.left);
     return { text: end.text };
   };
   sample.json = async (input, o) => looseJson((await sample(input, o)).text);

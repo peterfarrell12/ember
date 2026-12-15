@@ -31,6 +31,7 @@ const KIND_OF = {
   app: 'biz', // an application from the coach's page
   pay: 'biz', // a payment that did not go through
   lead: 'biz', // a lead to get back to
+  sl: 'biz', // Sales: a new lead to answer, a follow-up due, someone to come back to
 };
 /**
  * Which filter a queue item belongs under.

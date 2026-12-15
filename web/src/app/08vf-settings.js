@@ -253,7 +253,7 @@ function coSetSecs() {
         g: 'Business',
         line:
           pc && pc.tier && pc.status !== 'ended'
-            ? PLANS[pc.tier].name + ', ' + clientsWords(pc.used, PAY.plan.limits ? pc.limit : null)
+            ? planName(pc.tier) + ', ' + clientsWords(pc.used, PAY.plan.limits ? pc.limit : null)
             : 'No plan yet',
         find: ['Your Ember plan', 'Clients on your plan', 'Files uploaded', 'Payments from clients', 'Stripe'],
         body: coSetPlan,
@@ -558,7 +558,7 @@ function coSetAI() {
       [
         stRowHtml('How you write', 'Ember AI follows this when it drafts a reply or a message for you', '', 'stTone'),
         `<div class="st-r st-full"><textarea class="inp" id="setTone" rows="3" maxlength="400" placeholder="Short and direct. First names. I never use exclamation marks. I always end with one thing to focus on." data-on="stDraft" data-save="setTone" aria-label="How you write">${esc(stVal('setTone', CO.tone))}</textarea></div>`,
-        stRowHtml('Requests a day', 'Your daily allowance', `<span class="st-v">${AI_DAILY}</span>`),
+        ...aiAllowanceRows(),
       ],
       'Ember AI prepares and you send: nothing it writes goes out by itself.',
     ) +
@@ -585,7 +585,7 @@ function coSetPlan() {
           [
             stLink(
               'payPlan',
-              pc.tier && pc.status !== 'ended' ? esc(PLANS[pc.tier].name) : 'Choose a plan',
+              pc.tier && pc.status !== 'ended' ? esc(planName(pc.tier)) : 'Choose a plan',
               esc(coachPlanLine(pc, payDay).line),
             ),
             stRowHtml(
@@ -670,6 +670,9 @@ function coSetAcct() {
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
     ecAdminRow(),
+    mtAdminRow(),
+    aiAdminRow(),
+    wpAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Removes your clients’ links to you, your library and your files</small></span>${ic('chev-r')}</button>`,

@@ -1,10 +1,17 @@
-// The Ember Train website (embertrain.com, embertrain.ie): static files only, no code runs on the server.
+// The Ember Train website (embertrain.com, embertrain.ie). The files in public/ are served as they are, without
+// any code running. Everything else (a coach's page at /<address>, its form, the sitemap) goes to the small
+// Worker in src/worker.js, which reads Ember's Supabase with the publishable key, public by design.
 // A second Cloudflare Worker beside the app's own ("ember"), so the site and the app deploy apart.
 {
   "name": "embertrain-site",
   "compatibility_date": "2026-11-01",
+  "main": "src/worker.js",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "SUPABASE_URL": "https://unltsodmqvtztqjyfvuq.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_tIqY0fAJyAtYyKGeTh8Ovw_X63bt4cg"
   }
 }

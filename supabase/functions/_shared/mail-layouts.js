@@ -1,4 +1,4 @@
-// What each kind of email says. A new kind is a line in email_kinds() in the database and a layout here.
+// What each kind of email says. A new kind is a row in email_kind_list in the database and a layout here.
 //
 // Two rules hold for every layout:
 //   - an `account` kind is fixed words that take names, a link and a time only. Never a weight, a food, a
@@ -9,8 +9,16 @@
 //
 // The sentences here were drafted for the owner and a solicitor to check.
 
+import { campaignMail } from "./campaign.js";
+
 export const esc = (s) =>
-  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  String(s == null ? "" : s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
 /** one line, no markup, not too long: a name or a subject */
 export const line = (s, max = 80) =>
   String(s == null ? "" : s)
@@ -41,7 +49,10 @@ export function bodyHtml(text) {
       (p) =>
         `<p ${P}>${esc(p)
           .replace(/\n/g, "<br>")
-          .replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#c2410c">${u}</a>`)}</p>`,
+          .replace(
+            /https:\/\/[^\s<]+[^\s<.,;:!?)]/g,
+            (u) => `<a href="${u}" style="color:#c2410c">${u}</a>`,
+          )}</p>`,
     )
     .join("");
 }
@@ -55,15 +66,41 @@ export function coachFoot(c) {
       : `You are getting this because you asked for email from ${biz}.`,
     out = c.unsubUrl ? "Unsubscribe" : "";
   return {
-    text: [why, [biz, where].filter(Boolean).join(", "), out ? `${out}: ${c.unsubUrl}` : "", "Sent with Ember Train"].filter(Boolean).join("\n"),
+    text: [
+      why,
+      [biz, where].filter(Boolean).join(", "),
+      out ? `${out}: ${c.unsubUrl}` : "",
+      "Sent with Ember Train",
+    ]
+      .filter(Boolean)
+      .join("\n"),
     html: `<p ${SMALL}>${esc(why)}<br>${esc([biz, where].filter(Boolean).join(", "))}${out ? `<br><a href="${esc(c.unsubUrl)}" style="color:#55635b">${out}</a>` : ""}<br>Sent with Ember Train</p>`,
   };
 }
 
 function coachWords(v, c) {
-  const subject = line(v.subject, 120) || `News from ${line(c.sender.from_name, 60)}`;
-  const body = String(v.body || "").slice(0, 20000);
-  return { subject, head: line(c.sender.biz || c.sender.from_name, 80), text: body.trim(), card: bodyHtml(body) };
+  const subject =
+    line(v.subject, 120) || `News from ${line(c.sender.from_name, 60)}`;
+  const body = String(v.body || "").slice(0, 20000),
+    // a broadcast's copy (coach_cast_deliver) says where the conversation is: the app, never a page of the coach's
+    app = v.app && c.appUrl ? `${c.appUrl}/` : "";
+  return {
+    subject,
+    head: line(c.sender.biz || c.sender.from_name, 80),
+    text: body.trim() + (app ? `\n\nReply in Ember: ${app}` : ""),
+    card: bodyHtml(body) + (app ? button(app, "Open Ember") : ""),
+  };
+}
+
+/**
+ * A campaign: its words are not in the queue's row (that names the campaign and the person's first name
+ * only); the mail function reads them once a run and hands them over as `c.body`. Without them there is
+ * nothing to send.
+ */
+function campaign(v, c) {
+  if (!v.c) return coachWords(v, c);
+  if (!c.body) return null;
+  return campaignMail(c.body, line(v.first, 40), { siteUrl: c.siteUrl, picBase: c.picBase, head: line(c.sender.biz || c.sender.from_name, 80) });
 }
 
 export const LAYOUTS = {
@@ -72,16 +109,41 @@ export const LAYOUTS = {
     const link = `${c.appUrl}/email.html?c=${encodeURIComponent(String(v.code || ""))}`,
       name = line(v.name, 60),
       hello = name ? `Hi ${name.split(" ")[0]},` : "Hello,",
-      what = "Confirm that replies to the emails you send from Ember Train should come to this address.",
-      after = "The link works for one day. If you did not ask for this, ignore this email and nothing changes.";
+      what =
+        "Confirm that replies to the emails you send from Ember Train should come to this address.",
+      after =
+        "The link works for one day. If you did not ask for this, ignore this email and nothing changes.";
     return {
       subject: "Confirm your reply address",
       text: [hello, what, link, after, EMBER_FOOT].join("\n\n"),
-      html: frame("Ember Train", `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Confirm this address")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>${EMBER_FOOT}</p>`),
+      html: frame(
+        "Ember Train",
+        `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Confirm this address")}<p ${SMALL}>${esc(after)}</p>`,
+        `<p ${SMALL}>${EMBER_FOOT}</p>`,
+      ),
+    };
+  },
+  // a marketing box ticked on a form: nothing counts until this one button is pressed
+  news_confirm(v, c) {
+    const link = `${c.appUrl}/email.html?n=${encodeURIComponent(String(v.n || ""))}`,
+      coach = line(v.coach, 80) || "your coach",
+      first = line(v.first, 40),
+      hello = first ? `Hi ${first},` : "Hello,",
+      what = `You ticked the box to get news and offers by email from ${coach}. Press the button to confirm, and they can email you.`,
+      after = "If you did not ask for this, ignore this email: you will not be added and you will hear nothing more. You can unsubscribe at any time from the foot of any email they send.";
+    return {
+      subject: `Confirm you want email from ${coach}`,
+      text: [hello, what, link, after, EMBER_FOOT].join("\n\n"),
+      html: frame(coach, `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Yes, email me")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>Sent for ${esc(coach)} by ${EMBER_FOOT}</p>`),
     };
   },
   // ---- coach: the coach's words, the server's footer ----
-  sender_test(_v, c) {
+  sender_test(v, c) {
+    // a test of one campaign: that campaign, as a person with no first name would get it
+    if (v.c) {
+      const m = campaign(v, c);
+      return m ? { ...m, subject: "Test: " + m.subject } : null;
+    }
     const says = [
       "This is your test email from Ember Train.",
       "It was sent the way your emails to clients and leads will be: from the name and address above, with replies coming to the address you confirmed, and with your business name and contact address at the foot.",
@@ -95,7 +157,7 @@ export const LAYOUTS = {
     };
   },
   coach_news: coachWords,
-  campaign: coachWords,
+  campaign,
   sequence: coachWords,
 };
 
@@ -104,16 +166,24 @@ export const LAYOUTS = {
  * @param {string} kind
  * @param {string} stream 'account' or 'coach'
  * @param {Record<string, unknown>} vars
- * @param {{ appUrl: string, sender: any, unsubUrl?: string }} ctx
+ * @param {{ appUrl: string, sender: any, unsubUrl?: string, body?: any, siteUrl?: string, picBase?: string }} ctx
  * @returns {{ subject: string, text: string, html: string, fromName?: string } | null} null for a kind with no layout
  */
 export function render(kind, stream, vars, ctx) {
-  const make = Object.prototype.hasOwnProperty.call(LAYOUTS, kind) ? LAYOUTS[kind] : null;
+  const make = Object.prototype.hasOwnProperty.call(LAYOUTS, kind)
+    ? LAYOUTS[kind]
+    : null;
   if (!make) return null;
   const c = { ...ctx, sender: ctx.sender || {} },
     m = make(vars && typeof vars === "object" ? vars : {}, c);
   if (!m || !m.subject) return null;
-  if (stream !== "coach") return { subject: line(m.subject, 150), text: m.text, html: m.html, fromName: m.fromName };
+  if (stream !== "coach")
+    return {
+      subject: line(m.subject, 150),
+      text: m.text,
+      html: m.html,
+      fromName: m.fromName,
+    };
   const foot = coachFoot({ ...c, test: kind === "sender_test" });
   return {
     subject: line(m.subject, 150),

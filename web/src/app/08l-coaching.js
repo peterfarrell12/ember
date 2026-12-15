@@ -133,6 +133,7 @@ async function cgLoad(force) {
         };
       }
       LIVE = next;
+      cgBroughtApply(linked, clients);
       await cgWelcome(api, linked);
       CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
       CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones
@@ -144,7 +145,7 @@ async function cgLoad(force) {
       // the coach's own rules: run on the server, and on the device for the clients only it can reach
       auLoad(true).then(() => !sheets.length && render());
       auLocalRun();
-      castsRun().catch(() => {}); // the next of each weekly broadcast is lined up
+      castsSync().catch(() => {}); // broadcasts: the old record moved once, who each reaches kept up to date
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);
@@ -1204,7 +1205,7 @@ A.cgPage = () => {
     <div class="pg-ph"><span id="pgPhAt">${pgPhotoHtml(p.photo, p.name)}</span><span class="stack" style="gap:6px;align-items:flex-start"><b class="small">Your photo</b><span class="row" style="gap:14px"><button class="link" data-act="pgPhotoPick">${p.photo ? 'Change' : 'Add a photo'}</button><button class="link ${p.photo ? '' : 'hide'}" id="pgPhX" data-act="pgPhotoX">Remove</button></span><small class="muted">Shown on your page, and to your clients in Hub and at the top of your conversation.</small></span></div>
     <input type="file" id="pgPhFile" accept="image/jpeg,image/png,image/webp" class="hide">
     <label class="f">Your name<input class="inp" id="pgName" maxlength="40" value="${esc(p.name)}"></label>
-    <label class="f">Address<input class="inp" id="pgSlug" maxlength="30" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" placeholder="your-name"><small class="muted">Small letters, numbers and hyphens. Your link ends with #c= and this.</small></label>
+    <label class="f">Address<input class="inp" id="pgSlug" maxlength="30" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" placeholder="your-name"><small class="muted">Small letters, numbers and hyphens. On the web your page is embertrain.com/ and this; if you change it, the old address still leads here for 90 days.</small></label>
     <label class="f">About you<textarea class="inp" id="pgAbout" rows="3" maxlength="600" placeholder="Who you coach and how">${esc(p.about)}</textarea></label>
     <label class="f">What you offer<textarea class="inp" id="pgOffers" rows="3" maxlength="600" placeholder="Online coaching, programmes, in person">${esc(p.offers)}</textarea></label>
     <label class="f">How it works<textarea class="inp" id="pgHow" rows="3" maxlength="800" placeholder="A first call, a plan within the week, a check-in every Sunday and messages answered on working days">${esc(p.how || '')}</textarea></label>
@@ -1318,10 +1319,16 @@ A.cgPageSave = async () => {
     toast('Saved. Your link is ready to copy.', 'good');
   } catch (e) {
     go.disabled = false;
-    toast(e && e.code === 'taken' ? 'Someone else has that address. Try another.' : cgWhy(e));
+    toast(
+      e && e.code === 'taken'
+        ? 'Someone else has that address. Try another.'
+        : e && e.code === 'bad_page' && /reserved/.test(e.message || '')
+          ? 'That address is kept for Ember Train itself. Try another.'
+          : cgWhy(e),
+    );
   }
 };
-A.cgPageCopy = () => CG.page && copyText(cgPageLink(CG.page.slug), 'Link copied.');
+A.cgPageCopy = () => CG.page && copyText(bzLink() || cgPageLink(CG.page.slug), 'Link copied.');
 function cgApplicationsCard() {
   if (!coachingOn()) return '';
   const fresh = (CG.inbox || []).filter(a => a.status === 'new');

@@ -87,6 +87,19 @@ begin
   if not public.email_on() then raise exception 'email_ready did not switch it on'; end if;
 
   if public.email_add(coach, 'nonsense', 'a@b.ie') ->> 'no' <> 'bad_kind' then raise exception 'a kind nobody knows was taken'; end if;
+  -- a feature adds its own kind with one insert, and a second insert of it changes nothing
+  insert into public.email_kind_list (kind, stream) values ('test_kind', 'account') on conflict (kind) do nothing;
+  insert into public.email_kind_list (kind, stream) values ('test_kind', 'coach') on conflict (kind) do nothing;
+  if (select k.stream from public.email_kinds() k where k.kind = 'test_kind') <> 'account' then raise exception 'a kind changed its stream'; end if;
+  begin
+    update public.email_kind_list set stream = 'account' where kind = 'campaign';
+    raise exception 'a coach kind was moved to the account stream';
+  exception when others then
+    if sqlerrm not like 'an email kind keeps%' then raise; end if;
+  end;
+  -- (the campaigns work adds `news_confirm` in its own migration, counted in its own test)
+  if (select count(*) from public.email_kinds() k where k.kind <> 'news_confirm') <> 6 then raise exception 'the kinds are not the five and the one added'; end if;
+  delete from public.email_kind_list where kind = 'test_kind';
   if public.email_add(coach, 'campaign', 'not an address') ->> 'no' <> 'bad_address' then raise exception 'a bad address was taken'; end if;
   -- lock 3: a coach with no sender, then with one whose reply address is not confirmed
   if public.email_add(coach, 'campaign', 'client@test.invalid') ->> 'no' <> 'no_sender' then raise exception 'sent with no sender'; end if;
@@ -280,6 +293,22 @@ begin
   end if;
   update public.ember_settings set value = 'true'::jsonb where key = 'email_marketing';
 
+  -- what must wait is never in front of what can go: 600 of a paused coach's emails, due first, and behind
+  -- them an account email and another coach's news
+  update public.email_senders set paused_at = now(), paused_why = 'ember' where coach_id = coach;
+  insert into public.email_queue (ws, kind, stream, to_email, ref, send_at)
+    select coach, 'campaign', 'coach', 'held' || g || '@test.invalid', 'held:' || g, now() - interval '1 hour'
+      from generate_series(1, 600) g;
+  insert into public.email_queue (ws, kind, stream, to_email, ref) values (null, 'reply_confirm', 'account', 'behind@test.invalid', 'behind');
+  if (select count(*) from public.email_claim(50) x where x.to_email = 'behind@test.invalid') <> 1 then
+    raise exception 'a paused coach''s waiting email held up an account email';
+  end if;
+  if (select count(*) from public.email_queue where ws = coach and ref like 'held:%' and state = 'queued') <> 600 then
+    raise exception 'a paused coach''s email did not wait';
+  end if;
+  update public.email_senders set paused_at = null, paused_why = null where coach_id = coach;
+  delete from public.email_queue where ref like 'held:%' or ref = 'behind';
+
   -- delivery notices
   delete from public.email_queue where ws = coach and state = 'queued';
   r := public.email_add(coach, 'campaign', 'client@test.invalid', '{}', '{"c": 40}');
@@ -383,7 +412,8 @@ begin
   if public.email_event('re_unknown', 'complained', 'who@else.test') <> 'unknown' then raise exception 'an unknown complaint did something'; end if;
 
   -- the unsubscribe link: one press, no sign-in, and a second press changes nothing
-  perform public.email_consent_put(coach, 'reader@test.invalid', 'marketing', 'form', 'form-1');
+  -- (marked confirmed: with email campaigns in place a form's box is first confirmed by email, see campaigns.sql)
+  perform public.email_consent_put(coach, 'reader@test.invalid', 'marketing', 'form', 'form-1', '{"confirmed_at": "test"}');
   r := public.email_add(coach, 'campaign', 'reader@test.invalid', '{}', '{"c": 60}');
   perform public.email_add(coach, 'sequence', 'reader@test.invalid', '{}', '{"s": 61}', now() + interval '3 days');
   perform public.email_claim(5);

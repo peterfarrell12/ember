@@ -154,13 +154,7 @@ alter table public.coach_former add constraint coach_former_why_check
 
 -- ---------- the notification kind ----------
 -- push_kind_list is 20270114100000_push_phones.sql's: a kind is one row there (never a new push_kinds())
-do $$
-begin
-  if to_regclass('public.push_kind_list') is not null then
-    insert into public.push_kind_list (k, who) values ('team', 'coach') on conflict do nothing;
-  end if;
-end;
-$$;
+insert into public.push_kind_list (k, who) values ('team', 'coach') on conflict do nothing;
 
 -- A first name for a member, as the team reads it.
 create function public.coach_team_first(p_team uuid, p_user uuid) returns text
@@ -908,3 +902,134 @@ begin
   end if;
 end;
 $$;
+
+
+-- ---------- the seam with Sales: who does what lives with the team ----------
+-- Agreed with "Build the Sales area" on 15 December 2026: Team owns people and roles. Sales keeps its contract
+-- (sales_role answers 'owner', 'setter', 'closer', 'both' or null; sales_sees and sales_money mean what they
+-- meant; sales_home's people are { id, seat, name, setter, closer, status }), now read from the team's
+-- members through team_roles, and the seats table it began with goes. A setter or closer who is not a coach
+-- never counts toward the twenty, a plan, or Team's clients.
+create or replace function public.sales_role(p_ws uuid) returns text
+  language sql stable security definer set search_path = ''
+as $$
+  select case
+    when (select auth.uid()) is null or p_ws is null then null
+    when p_ws = (select auth.uid()) then 'owner'
+    else (select case when 'setter' = any(r) and 'closer' = any(r) then 'both' when 'setter' = any(r) then 'setter'
+                      when 'closer' = any(r) then 'closer' end
+            from (select public.team_roles(p_ws, (select auth.uid())) as r) x)
+  end;
+$$;
+
+create or replace function public.sales_home() returns jsonb
+  language sql stable security definer set search_path = ''
+as $$
+  with me as (select (select auth.uid()) as id),
+  mine as (
+    select me.id as ws from me where me.id is not null
+    union
+    -- a team the caller works in as a setter or closer: the team's owner's workspace
+    select t.owner_id from public.coach_team_members s join public.coach_teams t on t.id = s.team_id, me
+     where s.coach_id = me.id and s.status = 'active' and s.roles && array['setter', 'closer']::text[]
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'ws', m.ws,
+    'role', public.sales_role(m.ws),
+    'settings', coalesce((select s.body from public.coach_sales_settings s where s.ws = m.ws), '{}'::jsonb),
+    'stages', public.sales_stages(m.ws),
+    -- the people as Sales has always had them, now read from the team: its setters and closers
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', s.coach_id, 'seat', s.id, 'name', s.name,
+                 'setter', 'setter' = any(s.roles), 'closer', 'closer' = any(s.roles), 'status', s.status)
+                 order by s.created_at)
+                 from public.coach_team_members s join public.coach_teams t on t.id = s.team_id
+                where t.owner_id = m.ws and s.status <> 'removed' and s.roles && array['setter', 'closer']::text[]
+                  and (s.status = 'active' or (public.sales_role(m.ws) = 'owner' and s.expires_at > now()))),
+                 '[]'::jsonb)
+  ) order by (m.ws = (select id from me)) desc), '[]'::jsonb)
+  from mine m;
+$$;
+
+create or replace function public.sales_lead_assign(p_id uuid, p_setter uuid, p_closer uuid) returns void
+  language plpgsql security definer set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  l public.coach_leads;
+  role text;
+  ok_setter boolean;
+  ok_closer boolean;
+begin
+  select * into l from public.coach_leads x where x.id = p_id for update;
+  if l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
+  role := public.sales_role(l.ws);
+  ok_setter := p_setter is null or p_setter = l.ws or 'setter' = any(public.team_roles(l.ws, p_setter));
+  ok_closer := p_closer is null or p_closer = l.ws or 'closer' = any(public.team_roles(l.ws, p_closer));
+  if not ok_setter or not ok_closer then raise exception 'not_in_team'; end if;
+  if role <> 'owner' then
+    -- a seat may take a lead nobody has, or hand on one that is theirs; the closer is the owner's to change
+    if p_closer is distinct from l.closer then raise exception 'not_allowed'; end if;
+    if not (l.setter is null and p_setter = me) and not (l.setter = me) then raise exception 'not_allowed'; end if;
+  end if;
+  if p_setter is not distinct from l.setter and p_closer is not distinct from l.closer then return; end if;
+  update public.coach_leads set setter = p_setter, closer = p_closer where id = l.id;
+  perform public.sales_event(l.id, l.ws, 'owner', jsonb_build_object('setter', p_setter, 'closer', p_closer,
+    'was', jsonb_build_object('setter', l.setter, 'closer', l.closer)));
+end;
+$$;
+
+create or replace function public.sales_task_save(p_lead uuid, p_id uuid, p jsonb) returns uuid
+  language plpgsql security definer set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  l public.coach_leads;
+  t public.coach_lead_tasks;
+  what_ text := left(btrim(coalesce(p ->> 'what', '')), 200);
+  due_ date := case when coalesce(p ->> 'due', '') ~ '^\d{4}-\d{2}-\d{2}$' then (p ->> 'due')::date end;
+  tm_ text := case when coalesce(p ->> 'tm', '') ~ '^[0-2][0-9]:[0-5][0-9]$' then p ->> 'tm' else '' end;
+  who_ uuid := case when coalesce(p ->> 'who', '') ~ '^[0-9a-f-]{36}$' then (p ->> 'who')::uuid end;
+  new_id uuid;
+begin
+  select * into l from public.coach_leads x where x.id = p_lead;
+  if l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
+  if what_ = '' then raise exception 'empty'; end if;
+  if due_ is null then raise exception 'no_day'; end if;
+  if who_ is not null and who_ <> l.ws and not (public.team_roles(l.ws, who_) && array['setter', 'closer']::text[]) then
+    raise exception 'not_in_team';
+  end if;
+  if p_id is null then
+    insert into public.coach_lead_tasks (lead_id, ws, what, due, tm, who, created_by)
+      values (l.id, l.ws, what_, due_, tm_, coalesce(who_, l.setter, me), me) returning id into new_id;
+    perform public.sales_event(l.id, l.ws, 'task', jsonb_build_object('what', what_, 'due', due_));
+    return new_id;
+  end if;
+  select * into t from public.coach_lead_tasks x where x.id = p_id and x.lead_id = l.id;
+  if t.id is null then raise exception 'not_found'; end if;
+  update public.coach_lead_tasks set what = what_, due = due_, tm = tm_, who = coalesce(who_, who) where id = t.id;
+  if due_ <> t.due then
+    perform public.sales_event(l.id, l.ws, 'task_moved', jsonb_strip_nulls(jsonb_build_object('what', what_, 'due', due_,
+      'was', t.due, 'why', nullif(left(btrim(coalesce(p ->> 'why', '')), 120), ''))));
+  end if;
+  return t.id;
+end;
+$$;
+
+-- Ask Ember AI (PR 133) read coach_sales_seats in ai_seat_of; same answers, now from team roles.
+create or replace function public.ai_seat_of(p_user uuid) returns text
+language sql stable security definer set search_path = public as $$
+  with r as (
+    select array_agg(distinct x) as roles
+    from public.coach_team_members m, unnest(m.roles) x
+    where m.coach_id = p_user and m.status = 'active' and x in ('setter', 'closer')
+  )
+  select case
+    when exists (select 1 from public.coach_links l where l.coach_id = p_user) then null
+    when r.roles @> array['setter', 'closer'] then 'both'
+    when r.roles @> array['setter'] then 'setter'
+    when r.roles @> array['closer'] then 'closer'
+  end
+  from r;
+$$;
+
+drop table public.coach_sales_seats;

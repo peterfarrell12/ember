@@ -39,16 +39,21 @@ export const PLAN_KEYS = {
   plus: "ember_plus_month",
 };
 export const COACH_TRIAL_DAYS = 14;
-/** Which plan a subscription is on: the tier of its price's lookup key, or the one Ember wrote on it. */
-export function tierOf(sub, prices = {}) {
+/** The lookup key of a coach tier's price at Stripe: the same shape for a tier added later. */
+export const coachKey = (tier) => PLAN_KEYS["coach_" + tier] || "ember_coach_" + tier + "_month";
+/**
+ * Which plan a subscription is on: the tier of its price's lookup key, or the one Ember wrote on it.
+ * `tiers` is every tier the database knows (ember_plans), on sale or not.
+ */
+export function tierOf(sub, prices = {}, tiers = TIERS) {
   const item = sub && sub.items && Array.isArray(sub.items.data) ? sub.items.data[0] : null;
   const price = (item && item.price) || {};
-  for (const t of TIERS) {
-    const want = prices["coach_" + t] || PLAN_KEYS["coach_" + t];
-    if (price.id === want || price.lookup_key === want || price.lookup_key === PLAN_KEYS["coach_" + t]) return t;
+  for (const t of tiers) {
+    const want = prices["coach_" + t] || coachKey(t);
+    if (price.id === want || price.lookup_key === want || price.lookup_key === coachKey(t)) return t;
   }
   const m = sub && sub.metadata && sub.metadata.tier;
-  return TIERS.includes(m) ? m : null;
+  return tiers.includes(m) ? m : null;
 }
 const TOLERANCE = 5 * 60 * 1000;
 const PRICE_LIFE = 10 * 60 * 1000;
@@ -150,6 +155,7 @@ const shown = (r) => ({
  *   feePercent?: number,               // Ember's share of what a client pays a coach; 0 unless the owner sets it
  *   whoIs: (token: string) => Promise<{ id: string } | null>,
  *   db: Record<string, (...args: any[]) => Promise<any>>,   // see index.ts for each
+ *   plansKeep?: number,                // how long the plans read from the database are kept, in ms (a minute)
  *   now?: () => number, random?: () => string,
  * }} deps
  */
@@ -278,9 +284,31 @@ export function createHandler(deps) {
 
   /* ---------- an account pays Ember ---------- */
   const priceSeen = {};
+  // The tiers, the free days and who is offered a plan are the database's (ember_plans, ember_settings): read
+  // there, kept for a minute. Without that part of the database (an older test), the figures above stand.
+  let planSeen = null;
+  const planSet = async () => {
+    if (planSeen && now() - planSeen.at < (deps.plansKeep ?? 60000)) return planSeen.set;
+    let set = { all: TIERS, tiers: TIERS, facts: null, trial_days: COACH_TRIAL_DAYS };
+    if (db.plans) {
+      const f = (await db.plans()) || {};
+      const rows = (Array.isArray(f.tiers) ? f.tiers : []).filter((t) => t && /^[a-z][a-z0-9]{1,23}$/.test(t.tier || ""));
+      if (rows.length)
+        set = {
+          all: rows.map((t) => t.tier),
+          tiers: rows.filter((t) => t.on_sale !== false).map((t) => t.tier),
+          facts: rows.map((t) => ({ tier: t.tier, name: String(t.name || t.tier), clients: t.clients == null ? null : Number(t.clients) })),
+          trial_days: Number.isFinite(Number(f.trial_days)) ? Math.max(0, Math.min(365, Math.round(Number(f.trial_days)))) : COACH_TRIAL_DAYS,
+        };
+    }
+    planSeen = { at: now(), set };
+    return set;
+  };
+  /** is this person offered a plan to buy (ember_settings plan_sales)? What they already pay for is never hidden. */
+  const maySell = async (userId) => !db.salesFor || !!(await db.salesFor(userId));
   /** what a product costs, read from Stripe so the app never shows a price Stripe would not charge */
   const priceOf = async (plan) => {
-    const id = prices[plan];
+    const id = prices[plan] || (/^coach_/.test(plan) ? coachKey(plan.slice(6)) : "");
     if (!ready() || !id) return null;
     const had = priceSeen[plan];
     if (had && now() - had.at < PRICE_LIFE) return had.price;
@@ -311,7 +339,7 @@ export function createHandler(deps) {
       state = {
         ...subState(sub),
         trial: sub.status === "trialing",
-        tier: ent.product === "coach" ? tierOf(sub, prices) || ent.tier || null : null,
+        tier: ent.product === "coach" ? tierOf(sub, prices, (await planSet()).all) || ent.tier || null : null,
       };
     } catch (e) {
       if (e.code !== "stripe_gone") throw e;
@@ -574,20 +602,24 @@ export function createHandler(deps) {
             tier: e.tier || null,
             trial: !!e.trial,
           }));
+          const set = await planSet(),
+            sell = await maySell(user.id);
           const coach = {};
-          for (const t of TIERS) coach[t] = await priceOf("coach_" + t);
+          if (sell) for (const t of set.tiers) coach[t] = await priceOf("coach_" + t);
           const told = (p) => (p ? { amount: p.amount, currency: p.currency, every: p.every, vat: p.vat } : null);
           return ok({
-            coach: Object.values(coach).some(Boolean) ? Object.fromEntries(TIERS.map((t) => [t, told(coach[t])])) : null,
-            plus: told(await priceOf("plus")),
-            trial_days: COACH_TRIAL_DAYS,
+            coach: Object.values(coach).some(Boolean) ? Object.fromEntries(set.tiers.map((t) => [t, told(coach[t])])) : null,
+            plus: sell ? told(await priceOf("plus")) : null,
+            trial_days: set.trial_days,
+            // every tier's name and client limit, in order, so the app writes none of them down itself
+            ...(set.facts ? { tiers: set.facts } : {}),
             mine,
           });
         }
         if (action === "change") {
           // a coach moves between plans: at once, with Stripe working out the difference
           const tier = String(body.tier || "");
-          if (!TIERS.includes(tier)) return fail(400, "bad_request", "Unknown plan.");
+          if (!(await planSet()).tiers.includes(tier)) return fail(400, "bad_request", "Unknown plan.");
           const ent = await db.getEntitlement(user.id, "coach");
           if (!ent || ent.source !== "stripe" || !ent.stripe_subscription || !["active", "cancelling"].includes(ent.status))
             return fail(409, "not_allowed", "There is nothing to change.");
@@ -620,14 +652,16 @@ export function createHandler(deps) {
           if (!PRODUCTS.includes(product)) return fail(400, "bad_request", "Unknown product.");
           const ent = await db.getEntitlement(user.id, product);
           if (action === "subscribe") {
-            const tier = product === "coach" ? String(body.tier || "starter") : "";
-            if (product === "coach" && !TIERS.includes(tier)) return fail(400, "bad_request", "Unknown plan.");
-            const price = ready() ? await priceOf(product === "coach" ? "coach_" + tier : product) : null;
+            const set = await planSet();
+            const tier = product === "coach" ? String(body.tier || set.tiers[0] || "") : "";
+            if (product === "coach" && !set.tiers.includes(tier)) return fail(400, "bad_request", "Unknown plan.");
+            const price =
+              ready() && (await maySell(user.id)) ? await priceOf(product === "coach" ? "coach_" + tier : product) : null;
             if (!price) return fail(503, "not_set_up", "That is not on sale yet.");
             if (ent && ent.status !== "ended" && ent.source !== "gift") return fail(409, "not_allowed", "You already have this.");
             const meta = { product, user: user.id, ...(tier ? { tier } : {}) };
             // the first coach plan starts with a free fortnight; the card is taken at the start
-            const trial = product === "coach" && !(ent && ent.source === "stripe");
+            const trial = product === "coach" && set.trial_days > 0 && !(ent && ent.source === "stripe");
             const founding = product === "coach" && deps.foundingCoupon && db.foundingOf ? await db.foundingOf(user.id) : null;
             const s = await stripe("POST", "/checkout/sessions", {
               mode: "subscription",
@@ -638,7 +672,7 @@ export function createHandler(deps) {
               line_items: [{ quantity: 1, price: price.id }],
               subscription_data: {
                 metadata: meta,
-                ...(trial ? { trial_period_days: COACH_TRIAL_DAYS, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}),
+                ...(trial ? { trial_period_days: set.trial_days, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}),
               },
               ...(trial ? { payment_method_collection: "always" } : {}),
               ...(founding ? { discounts: [{ coupon: deps.foundingCoupon }] } : {}),

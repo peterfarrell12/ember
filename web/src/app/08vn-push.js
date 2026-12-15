@@ -7,7 +7,7 @@
    Notifications (a section of its own for a coach, a group under Reminders for a client), turns this device on
    and off, asks for a Later notification, and opens the right screen when a notification is tapped.
    Only with an account: the device-only mode has nothing to push. */
-const PU = { prefs: null, key: null, busy: false, loading: false, started: false };
+const PU = { prefs: null, key: null, phones: null, busy: false, loading: false, started: false };
 /* The browser test stands in for the server with window.__pushStand, honoured only in the device-only mode
    (as __libStand is): never read it with an account */
 const pushStand = () => !Store.durable && guided() && !!window.__pushStand;
@@ -24,6 +24,12 @@ async function pushRpc(name, args) {
 /* true when this device takes Ember's push notifications: the old in-tab notice for messages then stands down */
 const pushHereOn = () => !!(pushAcct() && pushHere());
 const pushHowHere = () => pushHow(nativePlatform());
+/* false only once the server has said this phone's service has no key yet; unknown counts as ready */
+const pushPhoneReady = () => {
+  const how = pushHowHere().how;
+  if (!PU.phones || (how !== 'ios' && how !== 'android')) return true;
+  return how === 'ios' ? PU.phones.apns : PU.phones.fcm;
+};
 const pushKinds = () => (isCoach() ? PUSH_COACH : [...(coached() ? PUSH_CLIENT : []), ...PUSH_OWN]);
 const pushPrefs = () => Object.assign({}, PREFS_DEFAULT, PU.prefs || {});
 const pushTz = () => {
@@ -51,6 +57,13 @@ async function pushLoad() {
     ]);
     PU.prefs = (p && p.data) || Object.assign({}, PREFS_DEFAULT);
     PU.key = (k && k.data) || null;
+    // in the phone app: has Ember been given the key for Apple's or Google's service yet? Until it has, a
+    // device switched on would never be told anything, so the switch is not offered
+    const how = pushHowHere().how;
+    if (how === 'ios' || how === 'android') {
+      const r = await sb.functions.invoke('push', { body: { ask: 'phones' } });
+      if (r && r.data && !r.error) PU.phones = { apns: !!r.data.apns, fcm: !!r.data.fcm };
+    }
   } catch (e) {
     PU.prefs = PU.prefs || Object.assign({}, PREFS_DEFAULT);
   }
@@ -85,7 +98,8 @@ async function pushAsk() {
     if (!PU.key) return { error: 'nokey' };
     return { kind: 'web', r: await webSubscribe(PU.key) };
   }
-  if (how === 'ios' || how === 'android') return { kind: how === 'ios' ? 'apns' : 'fcm', r: await nativeRegister() };
+  if (how === 'ios' || how === 'android')
+    return { kind: how === 'ios' ? 'apns' : 'fcm', r: await nativeRegister(how === 'android') };
   return { error: 'none' };
 }
 
@@ -154,6 +168,7 @@ async function pushOnHere() {
 }
 A.pushHere = async () => {
   if (PU.busy || !pushAcct()) return;
+  if (!pushHere() && !pushPhoneReady()) return;
   PU.busy = true;
   try {
     if (pushHere()) {
@@ -225,6 +240,13 @@ function pushHereRow() {
           'stNotify',
         )
       : stRowHtml('Notifications on ' + where, h.why, '');
+  if (!on && !pushPhoneReady())
+    return stRowHtml(
+      'Notifications on ' + where,
+      'Not ready on phones yet. Until they are, you are told in the bell and in the app.',
+      '',
+      'stPushHere',
+    );
   return stRowHtml(
     'Notifications on ' + where,
     on ? 'On. They reach you even with Ember closed' : 'Off. Turn on to be told even with Ember closed',
@@ -330,12 +352,20 @@ async function pushLaterDrop(key) {
 }
 
 /* ---------- a tap on a notification ---------- */
+// a member's group chat, once the list of their groups is in
+async function pushGroup(id) {
+  if (!grcFind(id)) await grcLoad(true).catch(() => {});
+  if (grcFind(id)) A.grClient({ id });
+  else A.msgHub();
+}
+
 function pushGo(url) {
   if (!S.ready) return void setTimeout(() => pushGo(url), 300);
   const { go, id } = pushRoute(url),
     byLink = l => clientList().find(c => ckLink(c) === l);
   // something for the coach opens the coach view; something from their own coach, their own
-  const coachSide = (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech');
+  const coachSide =
+    (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'gm' && go !== 'aiw');
   if (amCoach() && coachSide !== isCoach()) A.modeToggle();
   if (go === 'msg') {
     if (id && isCoach()) {
@@ -350,6 +380,10 @@ function pushGo(url) {
   }
   if (go === 'ckdue') return void A.coachSpace();
   if (go === 'ech') return void ecGo(id);
+  if (go === 'aiw') return void A.aiAdmin();
+  // a group chat: the coach's own group, or one they are a member of
+  if (go === 'gc' && id) return void A.grOpen({ id });
+  if (go === 'gm' && id) return void pushGroup(id);
   if (go === 'former') return void A.fmOpen();
   if (go === 'team' && A.tmGo) return void A.tmGo();
   if (go === 'c') {
@@ -359,5 +393,6 @@ function pushGo(url) {
   if (go === 'calls' && isCoach()) return void A.coSlots();
   if (go === 'leads') return void A.coLeads();
   if (go === 'pay') return void A.payHome();
+  if (go === 'plan') return void A.payPlan();
   if (isCoach() && bellOn()) A.bell();
 }

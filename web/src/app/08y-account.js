@@ -215,10 +215,16 @@ function signInGate() {
             point('dumbbell', 'Follow a training programme and log your sets.') +
             point('flame', 'Keep a streak going with quests, and a weekly board with your friends.')
     }</ul>
-      <p class="small gate-free">${role === 'coach' ? `${COACH_TRIAL_DAYS} days free to try. Your clients use Ember free. No adverts and no trackers.` : 'Free to use. No adverts and no trackers.'}</p></div></div>`;
+      <p class="small gate-free">${role === 'coach' ? `<span id="siFreeDays">${trialDays()}</span> days free to try. Your clients use Ember free. No adverts and no trackers.` : 'Free to use. No adverts and no trackers.'}</p></div></div>`;
   siDraw();
   gateShow(0, true);
   if (SI.coach) siFromLoad();
+  // the free days are the server's figure (ember_plans): said from the last known, then set right
+  if (role === 'coach')
+    planFactsLoad().then(() => {
+      const d = $('#siFreeDays');
+      if (d) d.textContent = String(trialDays());
+    });
   if (signInLinkFailed) toast('That link has expired or was already used. Ask for a new one.');
 }
 /* Arrived by a coach's invite link: the screen says who it is from, with the photo from their page, before
@@ -579,6 +585,13 @@ A.deleteAccountGo = async () => {
     await supabasePhotos(client, Store.uid).removeAll();
     await coachingApi(client, Store.uid).filesRemoveAll(); // what a coach uploaded for their clients goes too
     await groupsApi(client).photosRemoveAll(Store.uid); // photos posted in a group chat go too
+    // the pictures a coach put in their emails go too: they sit at a public address
+    for (;;) {
+      const r = await client.storage.from('mail-pictures').list(Store.uid, { limit: 100 });
+      if (r.error || !r.data || !r.data.length) break;
+      const gone = await client.storage.from('mail-pictures').remove(r.data.map(f => Store.uid + '/' + f.name));
+      if (gone.error) break;
+    }
     await deleteAccount(client);
   } catch (e) {
     go.disabled = false;

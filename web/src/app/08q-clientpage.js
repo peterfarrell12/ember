@@ -100,7 +100,7 @@ function cvTabs(c) {
     ([k]) =>
       ((k !== 'road' && k !== 'sum') || cvSeven(c)) &&
       (k !== 'files' || live) &&
-      (k !== 'bill' || (live && PAY.srv && PAY.srv.set_up)) &&
+      (k !== 'bill' || trmCan(c) || (live && PAY.srv && PAY.srv.set_up)) &&
       (k !== 'ck' || live || c.kind === 'manual' || c.kind === 'sample') &&
       (k !== 'habits' || c.kind !== 'sample' || guided()) && // sample habits show with an account
       (k !== 'well' || c.kind !== 'me') &&
@@ -734,6 +734,30 @@ function cvHabits(c, D) {
 function cvFiles(c) {
   return `${cvPackages(c)}${cvCourses(c)}${cgListCard(c, 'extras')}<section class="card stack"><h2>Your vault</h2><p class="small muted">What every client of yours gets: links and notes in the folders you name.</p><button class="btn sm ghost" data-act="coVault" style="align-self:flex-start">${ic('db')} Open the vault</button></section>`;
 }
+/* a client's phone number: the coach's own note of it, brought over with their list or typed here; never sent */
+function cvContact(c, D) {
+  if (D.me || c.kind === 'sample' || !guided()) return '';
+  const ph = D.rec.ph || '',
+    tel = ph.replace(/[^\d+]/g, '');
+  return `<section class="card stack" id="cvContact"><h2>Contact</h2><label class="f">Phone<input class="inp" type="tel" inputmode="tel" maxlength="30" value="${esc(ph)}" data-on="cvPhone" placeholder="Add a number" autocomplete="off"></label>
+    <div class="row" style="gap:var(--s3);align-items:center"><a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall" ${ph && tel.length >= 6 ? '' : 'hidden'}>Call</a><span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div></section>`;
+}
+I.cvPhone = el => {
+  const rec = recOf(CC);
+  if (!rec || CC === 'me') return;
+  const v = el.value.replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (v) rec.ph = v;
+  else delete rec.ph;
+  // the Call link follows what is typed
+  const call = $('#cvCall'),
+    tel = v.replace(/[^\d+]/g, '');
+  if (call) {
+    call.hidden = tel.length < 6;
+    call.setAttribute('href', 'tel:' + tel);
+  }
+  clearTimeout(cvContact.t);
+  cvContact.t = setTimeout(saveCO, 500);
+};
 function cvNotes(c, D) {
   const notes = (c.notes || []).slice(0, 12),
     th = threadOf(c),
@@ -741,6 +765,7 @@ function cvNotes(c, D) {
     un = unreadFrom(c),
     log = (D.rec.log || []).slice(0, 20);
   return `<button class="pstrip ${un ? 'hot' : ''}" data-act="chat" data-id="${c.id}">${ic('chat')}<span class="grow" style="min-width:0"><b>${un ? un + ' unread from ' + esc(D.first) : 'Messages'}</b><small class="ell">${lm ? esc((lm.f === 'c' ? 'You: ' : D.first + ': ') + lm.t) : 'Start the thread with ' + esc(D.me ? 'yourself' : D.first)}</small></span>${un ? `<span class="pill bad">${un}</span>` : ic('chev-r')}</button>
+      ${cvContact(c, D)}
       <section class="card stack"><h2>Private notes</h2><textarea class="inp" id="ccMsg" style="min-height:72px" placeholder="Only you see these"></textarea>
         <div class="row" style="gap:8px"><button class="btn sm" data-act="coSend" data-as="note">Save note</button>${dictBtn('#ccMsg')}</div>
         ${notes.map((m, i) => `<div class="entry" style="cursor:default"><span class="n" style="white-space:pre-wrap;font-weight:500">${esc(m.t)}</span><span class="k">${D.me ? '' : `<button class="link" data-act="cvPin" data-i="${i}">${D.rec.pin === m.t ? 'Pinned' : 'Pin'}</button>`}</span><span class="s">${niceDate(m.d)}</span></div>`).join('')}</section>
@@ -799,7 +824,7 @@ function cvBody(c, t) {
                   : t === 'notes'
                     ? cvNotes(c, D)
                     : t === 'bill'
-                      ? payClientCard(c) || `<p class="empty">Nothing to show.</p>`
+                      ? termCard(c) + (payClientCard(c) || '') || `<p class="empty">Nothing to show.</p>`
                       : t === 'road'
                         ? cvRoad(c, D)
                         : t === 'sum'

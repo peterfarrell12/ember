@@ -110,6 +110,7 @@ function bellItems() {
       });
     }
   }
+  if (typeof slBellRows === 'function') out.push(...slBellRows());
   // a lead whose day to get back to them has come
   for (const l of leadsDue())
     out.push({
@@ -127,6 +128,11 @@ function bellItems() {
   if (typeof ecBellRows === 'function') out.push(...ecBellRows());
   // a coaching team: a move asked of this coach, how a move they asked went, and who joined or left (08vw-team.js)
   if (coachingOn()) out.push(...tmBellRows());
+  if (typeof aiBellRows === 'function') out.push(...aiBellRows());
+  // the coach's own Ember plan: a payment that did not go through, once for each time it happens (08o-pay.js)
+  out.push(...planBellRows());
+  // a coach's email sender paused, or with a warning (08vn-mail.js)
+  if (typeof mlBellRows === 'function') out.push(...mlBellRows());
   if (coachingOn()) for (const x of out) if (x.c && x.c.kind === 'sample') x.hot = false;
   // a kind the coach turned off under Settings, Notifications is left out of the bell as well as push
   const prefs = pushAcct() ? PU.prefs : null,
@@ -267,8 +273,12 @@ A.bellGo = ({ key }) => {
   }
   if (i.go === 'former') return A.fmOpen();
   if (i.go === 'ecadm') return A.ecAdmin();
+  if (i.go === 'aiadm') return A.aiAdmin();
+  if (i.go === 'mail') return A.stOpen({ sec: 'mail' });
   if (i.go === 'leads') return A.coLeads();
+  if (i.go === 'sales') return A.slOpen({ lead: i.lead });
   if (i.go === 'pay') return A.payHome();
   if (i.go === 'team') return A.tmGo();
+  if (i.go === 'plan') return A.payPlan();
   if (i.c) A.coClient({ id: i.c.id });
 };

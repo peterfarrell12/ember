@@ -19,6 +19,9 @@ const handler = createHandler({
   mailer: makeMailer(Deno.env.toObject(), { fetch: (u, i) => fetch(u, i) }),
   appUrl: APP,
   fnUrl: Deno.env.get("SUPABASE_URL")!.replace(/\/+$/, "") + "/functions/v1",
+  // where coaches' pages live ({page_link} in a campaign), and where a picture in an email is fetched from
+  siteUrl: Deno.env.get("EMBER_SITE_URL") || "https://embertrain.com",
+  picBase: Deno.env.get("SUPABASE_URL")!.replace(/\/+$/, "") + "/storage/v1/object/public/mail-pictures",
   async whoIs(token: string) {
     const { data, error } = await admin.auth.getUser(token);
     return error || !data.user ? null : { id: data.user.id };

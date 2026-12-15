@@ -21,6 +21,19 @@ const setting = sec => async pg => {
   await act(pg, 'tab', { tab: 'settings' });
   await act(pg, 'stGo', { sec });
 };
+const sales = v => async pg => {
+  await pg.evaluate(() => (window.__salesStand = window.__salesStand || { leads: 'people' }));
+  await act(pg, 'tab', { tab: 'biz' });
+  await pg.waitForSelector('#slPage', { timeout: 8000 });
+  await act(pg, 'slView', { v });
+};
+// Coach Command on one of its halves (kept on the device, so every screen sets the one it needs)
+const half = h => async pg => {
+  await act(pg, 'tab', { tab: 'home' });
+  await act(pg, 'cmHalf', { h });
+  if (h === 'b' && !(await pg.locator('#bkSample').count())) await act(pg, 'bkSample');
+  await settle(pg, 300);
+};
 const click = (selector, before) => async pg => {
   if (before) await before(pg);
   await tap(pg, selector);
@@ -32,15 +45,36 @@ export const COACH_SCREENS = [
     id: 'dash',
     area: 'Dashboard',
     name: 'Coach Command',
-    go: tab('home'),
+    go: half('c'),
     files: ['08vq-dash.js', 'dash.js', 'dash.css', '08p-codesk.js', '08vq-command.js', 'command.js', 'command.css'],
   },
   {
     id: 'dash.light',
     area: 'Dashboard',
     name: 'A client’s light and note',
-    go: click('#cmBoard .cm-set', tab('home')),
+    go: click('#cmBoard .cm-set', half('c')),
     files: ['08vq-command.js', 'command.css'],
+  },
+  {
+    id: 'dash.biz',
+    area: 'Dashboard',
+    name: 'Coach Command, Business half (sample figures)',
+    go: half('b'),
+    files: ['08vr-bizcmd.js', 'bizkpi.js', 'bizcmd.css', '08vq-dash.js'],
+  },
+  {
+    id: 'dash.biz.fig',
+    area: 'Dashboard',
+    name: 'A business figure’s page',
+    go: async pg => (await half('b')(pg), act(pg, 'bkFig', { k: 'leads' })),
+    files: ['08vr-bizcmd.js', 'bizkpi.js', 'bizcmd.css'],
+  },
+  {
+    id: 'dash.biz.targets',
+    area: 'Dashboard',
+    name: 'Business targets',
+    go: async pg => (await half('b')(pg), act(pg, 'bkTargets')),
+    files: ['08vr-bizcmd.js', 'bizcmd.css'],
   },
   {
     id: 'dash.more',
@@ -53,7 +87,7 @@ export const COACH_SCREENS = [
     id: 'dash.arrange',
     area: 'Dashboard',
     name: 'Arrange the dashboard',
-    go: async pg => (await tab('home')(pg), act(pg, 'dhArrange')),
+    go: async pg => (await half('c')(pg), act(pg, 'dhArrange')),
     files: ['08vq-dash.js'],
   },
   {
@@ -106,7 +140,7 @@ export const COACH_SCREENS = [
     area: 'Clients',
     name: 'Moving to Ember',
     go: async pg => (await tab('clients')(pg), act(pg, 'mvOpen')),
-    files: ['08vl-migrate.js', 'migrate.js'],
+    files: ['08vl-migrate.js', '08vl-movetrack.js', '08vl-mealread.js', 'migrate.js', 'mealread.js'],
   },
   {
     id: 'ccal',
@@ -125,9 +159,23 @@ export const COACH_SCREENS = [
   {
     id: 'biz',
     area: 'Business',
-    name: 'Business: your page, enquiries, money',
+    name: 'Sales: the enquiries board',
     go: tab('biz'),
-    files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js'],
+    files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js', '08vz-areas.js'],
+  },
+  {
+    id: 'mkt',
+    area: 'Business',
+    name: 'Marketing: your page',
+    go: tab('mkt'),
+    files: ['08vu-business.js', '08vz-areas.js', 'business.css', '08vn-campaigns.js', 'campaigns.js', 'campaigns.css'],
+  },
+  {
+    id: 'money',
+    area: 'Business',
+    name: 'Money, on a page of its own (web only)',
+    go: tab('money'),
+    files: ['08vu-business.js', '08vz-areas.js', 'business.css'],
   },
   {
     id: 'team',
@@ -143,6 +191,43 @@ export const COACH_SCREENS = [
       await pg.waitForSelector('#tmRows', { timeout: 8000 });
     },
     files: ['08vw-team.js', 'team.js', 'team.css'],
+  },
+  // Sales lives on the server, so the pictures are of the stand-in the browser test uses (ten invented people)
+  ...[
+    ['sales', 'Sales: Today, who to answer and follow up', 'today'],
+    ['sales-board', 'Sales: the pipeline, a column a stage', 'board'],
+    ['sales-list', 'Sales: everyone as a list', 'list'],
+  ].map(([id, name, v]) => ({
+    id,
+    area: 'Sales',
+    name,
+    go: sales(v),
+    files: ['08vz-sales.js', 'sales.js', 'sales.css'],
+  })),
+  {
+    id: 'sales-lead',
+    area: 'Sales',
+    name: 'Sales: one person, their timeline, next step and details',
+    go: async pg => {
+      await sales('list')(pg);
+      await act(pg, 'slLeadOpen', { id: 'lead-5' });
+      await pg.waitForSelector('#slOne', { timeout: 8000 });
+    },
+    files: ['08vz-saleslead.js', '08vz-sales.js', 'sales.js', 'sales.css'],
+  },
+  {
+    id: 'sales-add',
+    area: 'Sales',
+    name: 'Sales: adding a lead',
+    go: async pg => (await sales('list')(pg), act(pg, 'slAdd')),
+    files: ['08vz-sales.js', 'sales.css'],
+  },
+  {
+    id: 'sales-stages',
+    area: 'Sales',
+    name: 'Sales: stages and settings',
+    go: async pg => (await sales('board')(pg), act(pg, 'slStages')),
+    files: ['08vz-sales.js', 'sales.css'],
   },
   {
     id: 'leads',
@@ -341,7 +426,7 @@ export const COACH_SCREENS = [
     area: 'Reach your clients',
     name: 'Group chats',
     go: tab('groups'),
-    files: ['08vl-groups.js', '08vn-groupchat.js', 'groups.js', 'groups.css'],
+    files: ['08vz-areas.js', '08vl-groups.js', '08vn-groupchat.js', 'groups.js', 'groups.css'],
   },
   {
     id: 'groups.det',

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en-IE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Tagged links · Ember Train</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      /* For Peter and Cillian: makes a link to the site that says where it was shared. Linked from nowhere. */
+      @font-face {
+        font-family: 'Bricolage Grotesque';
+        font-display: swap;
+        font-weight: 600 800;
+        src: url(/fonts/bricolage-grotesque-latin-opsz-normal.woff2) format('woff2');
+      }
+      @font-face {
+        font-family: 'Figtree';
+        font-display: swap;
+        font-weight: 400 800;
+        src: url(/fonts/figtree-latin-wght-normal.woff2) format('woff2');
+      }
+      :root {
+        color-scheme: light dark;
+        --bg: #ecefea; --surface: #ffffff; --ink: #0f1f1a; --muted: #5e6d66; --line: #dce2db;
+        --ember: #e4511b; --btn: #c4410f; --edge: #8f2c08; --on: #ffffff; --soft: #f4f6f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a1310; --surface: #111c18; --ink: #eaf0ec; --muted: #93a39b; --line: #25352f;
+          --ember: #ff6b36; --btn: #ff6b36; --edge: #a93710; --on: #1a0d06; --soft: #0f1b17;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.5 'Figtree', system-ui, sans-serif; }
+      main { max-width: 680px; margin: 0 auto; padding: 40px 16px 64px; }
+      h1 { font: 750 clamp(28px, 6vw, 38px)/1.1 'Bricolage Grotesque', 'Figtree', sans-serif; margin: 0 0 10px; }
+      h2 { font: 750 20px/1.2 'Bricolage Grotesque', 'Figtree', sans-serif; margin: 0 0 10px; }
+      p { margin: 0 0 14px; color: var(--muted); }
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-top: 18px; }
+      label { display: block; font-size: 15px; font-weight: 700; margin: 14px 0 6px; }
+      label:first-child { margin-top: 0; }
+      input, select { width: 100%; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--soft);
+        color: var(--ink); font: 500 16px 'Figtree', system-ui, sans-serif; padding: 0 12px; }
+      input:focus, select:focus { outline: none; border-color: var(--ember); }
+      .hint { font-size: 14px; margin: 6px 0 0; }
+      .out { margin-top: 18px; padding: 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line);
+        font: 600 15px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 12px; }
+      button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 14px; font: 700 16px 'Figtree', system-ui, sans-serif;
+        background: var(--btn); color: var(--on); box-shadow: 0 3px 0 var(--edge); cursor: pointer; }
+      button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
+      :focus-visible { outline: 3px solid var(--ember); outline-offset: 2px; }
+      #said { font-size: 15px; color: var(--muted); min-height: 1.4em; }
+      ul { margin: 0; padding: 0; list-style: none; }
+      li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
+      li:first-child { border-top: 0; padding-top: 0; }
+      li b { display: block; }
+      li span { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+      code { font: 600 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Tagged links</h1>
+      <p>
+        Every link to embertrain.com that you post should say where it was posted, so sign-ups can be counted by
+        source. Pick where the link is going, give it a short label, and copy it.
+      </p>
+
+      <div class="card">
+        <label for="src">Where you are sharing it</label>
+        <select id="src"></select>
+        <label for="tag">A label of your own (optional)</label>
+        <input id="tag" maxlength="60" autocomplete="off" placeholder="reel 2 dec, protein myths" />
+        <p class="hint">Kept as small letters, digits and hyphens, 40 at most. Never put a person's name in it.</p>
+        <div class="out" id="out"></div>
+        <div class="row">
+          <button type="button" id="copy">Copy link</button>
+          <span id="said" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Usual ones</h2>
+        <ul id="usual"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Reading the counts</h2>
+        <p>
+          In the Supabase dashboard's SQL editor: <code>select * from pilot.waitlist_sources;</code> for every link from
+          visits to sign-ups, <code>select * from pilot.waitlist_weekly;</code> for sign-ups by week, and
+          <code>select * from pilot.site_daily;</code> for visits and Playbook downloads by day. A visit is one time the
+          page was opened, not one person.
+        </p>
+      </div>
+    </main>
+
+    <script src="/tags.js"></script>
+    <script>
+      const T = window.EmberTags;
+      const BASE = 'https://embertrain.com/';
+      const src = document.getElementById('src');
+      const tag = document.getElementById('tag');
+      const out = document.getElementById('out');
+      for (const [k, words] of T.SRC) src.add(new Option(words, k));
+      const draw = () => (out.textContent = T.link(BASE, src.value, tag.value));
+      src.addEventListener('change', draw);
+      tag.addEventListener('input', draw);
+      draw();
+      document.getElementById('copy').addEventListener('click', async () => {
+        const said = document.getElementById('said');
+        try {
+          await navigator.clipboard.writeText(out.textContent);
+          said.textContent = 'Copied.';
+        } catch {
+          said.textContent = 'Could not copy: select the link above and copy it.';
+        }
+      });
+      const usual = [
+        ['Instagram, the link in the bio', 'ig', 'bio'],
+        ['Instagram, a story', 'ig', 'story'],
+        ['TikTok, the link in the bio', 'tt', 'bio'],
+        ['YouTube, a video description', 'yt', 'description'],
+        ['LinkedIn, a post', 'li', 'post'],
+        ['WhatsApp, sent to someone', 'wa', ''],
+        ['An email signature', 'email', 'signature'],
+        ['A QR code on a poster', 'qr', 'poster'],
+      ];
+      document.getElementById('usual').append(
+        ...usual.map(([words, s, t]) => {
+          const li = document.createElement('li');
+          const b = document.createElement('b');
+          b.textContent = words;
+          const sp = document.createElement('span');
+          sp.textContent = T.link(BASE, s, t);
+          li.append(b, sp);
+          return li;
+        }),
+      );
+    </script>
+  </body>
+</html>

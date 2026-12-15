@@ -48,7 +48,9 @@ export const MODULES = [
   'habits.js',
   'habittalk.js',
   'automations.js',
+  'ai-limits.js',
   'addclient.js',
+  'terms.js',
   'packages.js',
   'groups.js',
   'challenges.js',
@@ -57,6 +59,7 @@ export const MODULES = [
   'nutriflow.js',
   'library.js',
   'mealplan.js',
+  'mealread.js',
   'ckweeks.js',
   'ckreview.js',
   'ckqueue.js',
@@ -81,6 +84,8 @@ export const MODULES = [
   'business.js',
   'push.js',
   'mailsender.js',
+  'casts.js',
+  'campaigns.js',
   'brief.js',
   'formlink.js',
   'links.js',
@@ -93,8 +98,11 @@ export const MODULES = [
   'progplan.js',
   'workout.js',
   'team.js',
+  'sales.js',
   'calfeed.js',
   'myprogress.js',
+  'bizkpi.js',
+  'webpage.js',
 ];
 
 export const numbered = dir =>

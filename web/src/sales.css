@@ -1,0 +1,880 @@
+/* ---------- Sales: leads and the pipeline (08vz-sales.js, 08vz-saleslead.js) ----------
+   One page with three views of the same people (Today, Pipeline, List) and a page for each person. On a
+   computer it sits beside the side bar and the pipeline is a row of columns; on a phone the pipeline shows one
+   stage at a time under a strip of stages. A stage's colour comes from its kind, never from its name. */
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+.sl-desk {
+  max-width: 1480px;
+}
+.sl .card h2 {
+  margin: 0;
+}
+.sl-sub {
+  margin-top: calc(var(--s2) * -1);
+}
+.sl-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+/* a stage's dot, by what the stage counts as */
+.sl-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  --dot: var(--muted);
+}
+.sl-st i,
+.sl-stbtn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+  opacity: var(--dot-o, 1);
+  flex: none;
+}
+.k-new {
+  --dot: var(--ember);
+}
+.k-working {
+  --dot: var(--ice);
+}
+.k-booked {
+  --dot: var(--gold);
+}
+.k-showed {
+  --dot: var(--m-f);
+}
+.k-offer {
+  --dot: var(--primary);
+}
+.k-won {
+  --dot: var(--good);
+}
+.k-lost {
+  --dot: var(--muted);
+  --dot-o: 0.55;
+}
+.k-nurture {
+  --dot: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  .k-offer {
+    --dot: var(--hero-good);
+  }
+  .k-lost {
+    --dot: var(--muted);
+  }
+}
+
+/* the views, the search and the filters */
+.sl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+.sl-views {
+  flex: 1 1 100%;
+}
+.sl-desk .sl-views {
+  flex: 0 0 300px;
+}
+.sl-q {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 0 var(--s3);
+  height: 44px;
+  color: var(--muted);
+}
+.sl-q:focus-within {
+  border-color: var(--primary);
+}
+.sl-q input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  height: 100%;
+}
+.sl-fs {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.sl-fs .btn {
+  width: auto;
+}
+.sl-fs .btn.on {
+  border-color: var(--primary);
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.sl-on {
+  margin: 0;
+}
+.sl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  padding: var(--s2) var(--s1) var(--s5);
+}
+.sl-foot .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.sl-foot .link svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* nobody yet, and nothing waiting */
+.sl-empty,
+.sl-clear {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s3);
+  padding: var(--s6) var(--s4);
+}
+.sl-empty p,
+.sl-clear p {
+  max-width: 520px;
+  margin: 0;
+}
+.sl-empty-i {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+}
+.sl-empty-i.good {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.sl-empty-i svg {
+  width: 26px;
+  height: 26px;
+}
+.sl-empty-a {
+  gap: var(--s2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sl-empty-a .btn {
+  width: auto;
+}
+
+/* a lead as a card (the pipeline) */
+.sl-c {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+  display: flex;
+}
+.sl-c.due {
+  border-color: var(--ember);
+}
+.sl-c.fresh {
+  box-shadow: inset 3px 0 0 var(--ember);
+}
+.sl-c.drag {
+  opacity: 0.45;
+}
+.sl-c[draggable='true'] {
+  cursor: grab;
+}
+.sl-c-m,
+.sl-r-m {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.sl-c-m {
+  flex-direction: column;
+  gap: 5px;
+  padding: var(--s3) 40px var(--s3) var(--s3);
+}
+.sl-c-m:hover,
+.sl-r-m:hover {
+  background: var(--surface-2);
+}
+.sl-c-mv {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+}
+.sl-c-mv svg {
+  width: 16px;
+  height: 16px;
+}
+.sl-c-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14.5px;
+}
+.sl-smp {
+  flex: none;
+  font-size: 11px;
+  padding: 2px 7px;
+}
+.sl-last,
+.sl-pin {
+  font-size: 13px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.sl-last.them {
+  color: var(--ink);
+}
+.sl-pin {
+  color: var(--gold-ink);
+}
+.sl-pin svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+.sl-c-ft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s2);
+  min-width: 0;
+}
+.sl-flag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sl-flag.due {
+  color: var(--bad);
+}
+.sl-flag.new {
+  color: var(--ember-ink);
+}
+.sl-flag.wait {
+  color: var(--ice-ink);
+}
+.sl-flag.quiet {
+  color: var(--gold-ink);
+}
+
+/* the pipeline on a computer: a column a stage, scrolling sideways when there are many */
+.sl-board {
+  display: grid;
+  gap: var(--s3);
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: var(--s2);
+}
+.sl-col {
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+.sl-col.over {
+  border-color: var(--primary);
+  background: var(--surface);
+}
+.sl-col-h {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  padding: 2px var(--s1) 0;
+}
+.sl-col-h .sl-st {
+  margin-right: auto;
+  font-size: 14px;
+  color: var(--ink);
+}
+.sl-col-s {
+  padding: 0 var(--s1);
+  min-height: 15px;
+}
+.sl-col-b {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-height: 56px;
+}
+/* Lost and Not now, folded to a strip on a computer: the count, then the name down the side */
+.sl-fold {
+  align-items: center;
+  align-self: stretch;
+  gap: var(--s2);
+  padding: var(--s3) 0;
+  min-height: 160px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sl-fold:hover {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.sl-fold .sl-st {
+  writing-mode: vertical-rl;
+  font-size: 13px;
+  color: var(--ink);
+}
+.sl-col-f {
+  width: 28px;
+  height: 28px;
+  margin: -4px -4px -4px 0;
+  color: var(--muted);
+}
+.sl-col-f svg {
+  width: 14px;
+  height: 14px;
+}
+.sl-c-val {
+  flex: none;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 700;
+}
+.sl-col-e {
+  padding: var(--s4) var(--s1);
+  text-align: center;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+}
+.sl-col-m {
+  align-self: flex-start;
+  font-size: 12.5px;
+  padding: 0 var(--s1);
+}
+/* on a phone: a strip of stages with their counts, then the one that is open */
+.sl-strip {
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  padding-bottom: var(--s2);
+  margin-bottom: var(--s2);
+  scrollbar-width: none;
+}
+.sl-strip::-webkit-scrollbar {
+  display: none;
+}
+.sl-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 40px;
+  padding: 0 var(--s3);
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sl-tab b {
+  color: var(--ink);
+}
+.sl-tab[aria-selected='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.sl-tab[aria-selected='true'] b {
+  color: var(--on-primary);
+}
+
+/* Today, and the list on a phone: a row a person */
+.sl-today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+.sl-desk .sl-today {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.sl-grp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+.sl-n {
+  font-family: var(--display, inherit);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.sl-rows {
+  display: flex;
+  flex-direction: column;
+}
+.sl-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.sl-r:first-child {
+  border-top: 0;
+}
+.sl-r-m {
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s1);
+}
+.sl-r-b {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.sl-r-b .sl-c-top {
+  flex-wrap: wrap;
+}
+.sl-r-a {
+  flex: none;
+  width: auto;
+}
+
+/* the list on a computer */
+.sl-tblw {
+  padding: 0;
+  overflow-x: auto;
+}
+.sl-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.sl-tbl th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: var(--s3) var(--s3);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.sl-tbl th button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sl-tbl th[aria-sort='descending'] button {
+  color: var(--ink);
+}
+.sl-tbl th svg {
+  width: 12px;
+  height: 12px;
+}
+.sl-tbl td {
+  padding: var(--s3);
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  max-width: 340px;
+}
+.sl-tbl tbody tr {
+  cursor: pointer;
+}
+.sl-tbl tbody tr:hover,
+.sl-tbl tbody tr:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+.sl-tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.sl-tbl-l .sl-last,
+.sl-tbl-l .sl-pin {
+  -webkit-line-clamp: 1;
+}
+
+/* choices in a sheet: a reason, a day */
+.sl-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.sl-pick {
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sl-pick[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.sl-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+  align-items: end;
+}
+@media (max-width: 359px) {
+  .sl-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* stages and settings */
+.sl-eds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sl-edr {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+}
+/* the dot and the arrows sit on the name field's middle line, not on the field and its caption together */
+.sl-edr > .sl-st {
+  width: 14px;
+  height: 46px;
+  justify-content: center;
+  align-items: center;
+}
+.sl-edr > .icon-btn {
+  margin-top: 4px;
+}
+.sl-edr-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sl-edr .icon-btn[disabled] {
+  opacity: 0.3;
+}
+
+/* one person's page */
+.sl-one-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.sl-one-n {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.sl-one-n h1 {
+  margin: 0;
+  font-family: var(--display, inherit);
+  font-size: 26px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.sl-one-n p {
+  margin: 2px 0 0;
+}
+.sl-stbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 40px;
+  padding: 0 var(--s3);
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sl-stbtn svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.sl-one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+.sl-one.wide {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: start;
+}
+.sl-one-main,
+.sl-one-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+.sl-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.sl-ways .btn {
+  width: auto;
+  text-decoration: none;
+}
+a.sl-r-a {
+  text-decoration: none;
+}
+.sl-comp-o {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+  align-items: end;
+}
+.sl-comp-o div.f {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.sl-comp textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.sl-comp .btn {
+  width: auto;
+  flex: none;
+}
+
+/* follow-ups */
+.sl-tasks {
+  display: flex;
+  flex-direction: column;
+}
+.sl-task {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-top: 1px solid var(--line);
+}
+.sl-task:first-child {
+  border-top: 0;
+}
+.sl-tick {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  position: relative;
+}
+.sl-tick::after {
+  content: '';
+  position: absolute;
+  inset: 11px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+.sl-tick:hover::after {
+  border-color: var(--good);
+}
+.sl-task-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: var(--s2) 0;
+  cursor: pointer;
+}
+.sl-task-b b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sl-task.late .tiny {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+/* the timeline */
+.sl-tl-d {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-top: var(--s2);
+}
+.sl-ev {
+  border-left: 2px solid var(--line);
+  padding: 2px 0 2px var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.sl-ev.us {
+  border-left-color: var(--primary);
+}
+.sl-ev.them {
+  border-left-color: var(--ice);
+}
+.sl-ev.note {
+  border-left-color: var(--gold);
+}
+.sl-ev.good {
+  border-left-color: var(--good);
+}
+.sl-ev-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s2);
+  font-size: 13.5px;
+}
+.sl-ev.sys .sl-ev-h b {
+  font-weight: 600;
+  color: var(--muted);
+}
+.sl-ev-t {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sl-ev.sys .sl-ev-t {
+  font-size: 13px;
+  color: var(--muted);
+}
+.sl-ev.pinned {
+  background: var(--gold-soft);
+  border-radius: 0 10px 10px 0;
+  padding: var(--s2) var(--s3);
+}
+
+/* details, saved as each is left */
+.sl-df {
+  min-width: 0;
+}
+.sl-del {
+  color: var(--bad);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sl-del svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* scripts */
+.sl-sc {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sl-sc-t {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sl-sc .btn {
+  width: auto;
+  text-decoration: none;
+}
+
+/* a phone: the way to reach someone goes under their words, so a name is never cut to a few letters */
+@media (max-width: 480px) {
+  .sl-r {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .sl-r-a {
+    align-self: flex-start;
+    margin: 0 0 var(--s3) 52px;
+  }
+  .sl-comp .between {
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+}
+@media (pointer: coarse) {
+  .sl-c-mv {
+    width: 44px;
+    height: 44px;
+    top: 0;
+    right: 0;
+  }
+}

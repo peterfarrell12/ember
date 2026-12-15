@@ -42,6 +42,7 @@ function tagSet(t, on) {
   }
   CO.tags = [...new Set((CO.tags || []).concat([t]))].slice(0, 40);
   saveCO();
+  castAudSoon(); // a waiting broadcast to a tag reaches whoever has it now
 }
 A.tagFlip = ({ t }, el) => {
   const on = el.getAttribute('aria-pressed') !== 'true';
@@ -73,6 +74,7 @@ A.coArchive = ({ id } = {}) => {
     was = !!r.arch;
   r.arch = !was;
   saveCO();
+  castAudSoon();
   closeAll();
   render();
   toast(
@@ -292,6 +294,8 @@ function coQueue(opts = {}) {
           act: `data-act="chat" data-id="${c.id}"`,
         });
   }
+  // Sales: someone new to answer, a follow-up due, someone to come back to (08vz-sales.js)
+  if (typeof slQueueRows === 'function') for (const q of slQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,
@@ -506,7 +510,7 @@ A.cgAskNo = () => cgAskAnswer(false);
 function bulkBar() {
   const n = CD.sel.size;
   return n
-    ? `<div class="bulk" id="cdBulk"><b>${n} selected</b><button class="btn sm ghost" data-act="bulkMsg">${ic('chat')} Message</button><button class="btn sm ghost" data-act="bulkTag">${ic('flag')} Tag</button><button class="btn sm ghost" data-act="bulkProg">${ic('dumbbell')} Programme</button><button class="btn sm ghost" data-act="bulkArch">${ic('db')} Archive</button><button class="link" data-act="bulkClear">Clear</button></div>`
+    ? `<div class="bulk" id="cdBulk"><b>${n} selected</b><button class="btn sm ghost" data-act="bulkMsg">${ic('chat')} Message</button><button class="btn sm ghost" data-act="bulkTag">${ic('flag')} Tag</button><button class="btn sm ghost" data-act="bulkProg">${ic('dumbbell')} Programme</button>${trmCash() ? `<button class="btn sm ghost" data-act="bulkTerm">${ic('cal')} Term</button>` : ''}<button class="btn sm ghost" data-act="bulkArch">${ic('db')} Archive</button><button class="link" data-act="bulkClear">Clear</button></div>`
     : '';
 }
 const bulkIds = () => [...CD.sel].filter(id => getClient(id) && id !== 'me');
@@ -530,6 +534,7 @@ A.bulkArch = () => {
   const ids = bulkIds();
   for (const id of ids) recOf(id).arch = true;
   saveCO();
+  castAudSoon();
   CD.sel.clear();
   render();
   toast(ids.length + ' archived. They are kept, and out of your list and queue.');
@@ -625,11 +630,15 @@ async function addClients(list, from = '') {
     me = P.coachName || 'Your coach';
   for (const p of list) {
     const name = String(p.name || '').slice(0, 40),
-      mail = String(p.email || '').toLowerCase();
+      mail = String(p.email || '').toLowerCase(),
+      more = broughtMore(p, from);
     if (!name) continue;
     if (api && mail) {
       try {
-        await api.invite(me, name, mail);
+        const inv = await api.invite(me, name, mail);
+        // their phone, note and status wait with the invitation in the coach's own record, and move onto the
+        // client when they accept (cgBroughtApply): none of it is sent to the client or the server
+        if (inv && inv.id && Object.keys(more).length) CO.invMore = { ...(CO.invMore || {}), [inv.id]: more };
         invited++;
       } catch (e) {
         failed++;
@@ -660,11 +669,63 @@ async function addClients(list, from = '') {
       ...(from ? { from } : {}),
       ...(mail ? { email: mail } : {}),
     };
+    broughtPut(CO.clients[id], more);
+    // someone the other app had as paused or no longer a client comes in archived: kept, and out of the desk
+    if (p.old) CO.clients[id].arch = true;
     added++;
   }
   saveCO();
   if (invited) await cgLoad(true);
   return { invited, added, failed };
+}
+/* what else a row of a client list held: a phone number, the coach's note, the status as the other app wrote it */
+function broughtMore(p, from) {
+  const ph = String(p.phone || '').slice(0, 30),
+    note = String(p.notes || '').slice(0, 1000),
+    was = String(p.status || '').slice(0, 30);
+  return {
+    ...(ph ? { ph } : {}),
+    ...(note ? { note } : {}),
+    ...(was ? { was } : {}),
+    ...((ph || note || was) && from ? { from } : {}),
+  };
+}
+/* laid into the coach's own record of that client; a phone number the coach already typed is left alone */
+function broughtPut(rec, more) {
+  if (!rec || !more) return;
+  if (more.ph && !rec.ph) rec.ph = more.ph;
+  if (more.was) {
+    rec.was = more.was;
+    rec.wasIn = more.from || '';
+  }
+  if (more.note) {
+    rec.notes = rec.notes || [];
+    rec.notes.unshift({ t: 'Brought over' + (more.from ? ' from ' + more.from : '') + ': ' + more.note, d: today() });
+  }
+  // the change record of a client tracked by hand; a client with an account has none of the coach's own
+  if (more.was && Array.isArray(rec.ev)) {
+    rec.ev.push({ d: today(), k: 'user', s: (more.from ? 'In ' + more.from : 'In the file') + ': ' + more.was });
+  }
+}
+/* an invitation accepted: what was brought over with it moves onto the client, once */
+function cgBroughtApply(linked, all) {
+  const own = CO.invMore;
+  if (!own || !Object.keys(own).length) return;
+  let any = false;
+  const live = new Set((all || linked).map(l => l.id));
+  for (const l of linked) {
+    if (!own[l.id] || !l.client_id || l.status === 'invited') continue;
+    broughtPut(recOf('u:' + l.client_id), own[l.id]);
+    delete own[l.id];
+    any = true;
+  }
+  // an invitation taken back leaves nothing behind
+  for (const id of Object.keys(own))
+    if (!live.has(id)) {
+      delete own[id];
+      any = true;
+    }
+  if (any) saveCO();
 }
 const addedWords = r =>
   [
@@ -902,12 +963,21 @@ const CK_GO = [
   ['groups', 'Group chats', 'users'],
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
-  ['biz', 'Business: your page, enquiries, money', 'flag'],
+  ['biz', 'Sales: leads, pipeline, follow-ups', 'flag'],
+  ['mkt', 'Marketing: your page, email campaigns, contacts', 'flag'],
+  ['money', 'Money: who is paying, income', 'chart'],
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
   ['settings', 'Settings', 'sliders'],
 ];
+/* the names the side bar of the eight areas gives (08vz-areas.js); the older words above still find them */
+const CK_AREA = {
+  home: 'Coach Command',
+  journeys: 'Community: challenges',
+  groups: 'Community: group chats',
+  biz: 'Sales: enquiries, leads, your business',
+};
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['cdMany', 'Add several clients', 'plus'],
@@ -974,15 +1044,13 @@ function ckFind(q) {
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
         (tab !== 'team' || teamOn()) &&
-        (!s ||
-          l.toLowerCase().includes(s) ||
-          (guided() && tab === 'home' && 'coach command'.includes(s)) ||
-          (guided() && tab === 'journeys' && 'challenges'.includes(s))) &&
+        (!['mkt', 'money'].includes(tab) || (guided() && areaOn(tab))) &&
+        (!s || l.toLowerCase().includes(s) || (guided() && (CK_AREA[tab] || '').toLowerCase().includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
       )
         out.push({
           icon,
-          t: guided() ? (tab === 'home' ? 'Coach Command' : tab === 'journeys' ? 'Challenges' : l) : l,
+          t: (guided() && CK_AREA[tab]) || l,
           s: 'Go to',
           act: 'tab',
           d: { tab },

@@ -1135,6 +1135,62 @@
       .done h3 {
         font-size: 26px;
       }
+      .done .btn {
+        margin-top: 18px;
+        white-space: normal;
+        text-align: center;
+        line-height: 1.25;
+        padding: 12px 24px;
+      }
+      /* The Playbook: shown only once its file is on the site. */
+      .pb {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px 24px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        padding: 20px 24px;
+      }
+      .pb .k {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ember-ink);
+      }
+      .pb h2 {
+        font-size: 24px;
+        margin-top: 4px;
+      }
+      .pb p {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 16px;
+        max-width: 56ch;
+      }
+      .pb > div {
+        flex: 1 1 280px;
+        min-width: 0;
+      }
+      .pb .btn {
+        flex: none;
+      }
+      @media (max-width: 480px) {
+        .pb {
+          padding: 18px;
+        }
+        .pb .btn {
+          width: 100%;
+        }
+      }
+      .pbline {
+        font-size: 15px;
+        font-weight: 600;
+      }
       .done p {
         margin-top: 10px;
         color: var(--muted);
@@ -1347,6 +1403,16 @@
                 <picture><source srcset="/img/today-dark.webp" media="(prefers-color-scheme: dark)" /><img src="/img/today.webp" width="780" height="1688" alt="" /></picture>
               </div>
             </div>
+          </div>
+
+          <!-- Draft wording, for Peter and Cillian: what the Playbook covers is Cillian's to say once it is written. -->
+          <div class="pb" id="pbOffer" hidden>
+            <div>
+              <div class="k">Free for coaches<span id="pbTest" hidden> · Test file</span></div>
+              <h2>The 30-Client Playbook</h2>
+              <p>How to get to thirty clients, step by step. Free when you join the pilot list.</p>
+            </div>
+            <a class="btn" href="#join" data-kind="coach" id="pbAsk">Get the Playbook</a>
           </div>
 
           <div class="proof">
@@ -1771,11 +1837,13 @@
                 <label for="wlWeb">Leave this empty</label>
                 <input type="text" id="wlWeb" name="web" tabindex="-1" autocomplete="off" />
               </div>
+              <p class="pbline" id="pbLine" hidden>The 30-Client Playbook is yours to download as soon as you join.</p>
               <label class="consent">
                 <input type="checkbox" id="wlOk" name="ok" />
                 <span>
                   Email me about Ember Train. My details are kept in Ember's own database in the EU, used only for this, and
-                  deleted whenever I ask at <a href="mailto:hello@embertrain.com">hello@embertrain.com</a>.
+                  deleted whenever I ask at <a href="mailto:hello@embertrain.com">hello@embertrain.com</a>. We also note
+                  which link brought you here.
                   <a href="https://app.embertrain.com/privacy.html#waitlist">Privacy notice</a>
                 </span>
               </label>
@@ -1785,6 +1853,10 @@
             <div class="card done" id="wlDone" hidden tabindex="-1">
               <h3>You are on the list.</h3>
               <p id="wlDoneText">Thank you. We will email you when there is a place for you in the pilot.</p>
+              <div id="pbGet" hidden>
+                <p>Your Playbook is ready.</p>
+                <a class="btn" id="pbFile" href="/playbook/30-client-playbook.pdf" download>Download the Playbook (PDF)</a>
+              </div>
             </div>
           </div>
         </div>
@@ -1869,6 +1941,7 @@
       </div>
     </footer>
 
+    <script src="/tags.js"></script>
     <script>
       // Where the waitlist goes. The key is the project's publishable one, public by design (web/src/app/config.js):
       // with it the page can call waitlist_join and nothing else that matters, and nobody can read the list through it
@@ -1930,6 +2003,49 @@
         });
       check();
 
+      // Calls one of the two things a visitor's page may do in Ember's database: join the waitlist, or add one to a count.
+      const rpc = (name, body, keepalive) =>
+        fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
+          method: 'POST',
+          keepalive: !!keepalive,
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+          body: JSON.stringify(body),
+        });
+
+      // Where this visit came from (tags.js): ?s=ig&t=bio on the link, kept for this tab only, no cookie.
+      const from = window.EmberTags ? EmberTags.visit() : { s: '', t: '' };
+      // Ember's own counts: a number a day for each link, nothing about the visitor (site_count in
+      // supabase/migrations/20270113100000_site_sources.sql). Only on the real site, once a tab, and not for a
+      // browser driven by a script.
+      const LIVE = /(^|\.)embertrain\.(com|ie)$/.test(location.hostname) && !navigator.webdriver;
+      const count = kind => {
+        if (!LIVE && !window.__emberCount) return;
+        rpc('site_count', { p_kind: kind, p_src: from.s, p_tag: from.t }, true).catch(() => {});
+      };
+      try {
+        if (!sessionStorage.getItem('ember:seen')) {
+          sessionStorage.setItem('ember:seen', '1');
+          count('visit');
+        }
+      } catch {
+        count('visit');
+      }
+
+      // The 30-Client Playbook is offered only once its file is on the site: put the PDF at
+      // site/public/playbook/30-client-playbook.pdf and the offer shows by itself. Until then ?playbook=test shows
+      // the whole flow with a one-page placeholder, for trying it out.
+      const PB_FILE = '/playbook/30-client-playbook.pdf';
+      const PB_TEST = '/playbook/PLACEHOLDER.pdf';
+      let pbOn = false;
+      const pbShow = file => {
+        pbOn = true;
+        document.getElementById('pbFile').href = file;
+        document.getElementById('pbTest').hidden = file !== PB_TEST;
+        document.getElementById('pbOffer').hidden = false;
+        showKind();
+      };
+      document.getElementById('pbFile').addEventListener('click', () => count('download'));
+
       // The waitlist
       const f = document.getElementById('wl');
       const msg = document.getElementById('msg');
@@ -1939,7 +2055,8 @@
       const showKind = () => {
         const c = kind() === 'coach';
         coachOnly.hidden = !c;
-        go.textContent = c ? 'Join the pilot' : 'Tell me when the apps are out';
+        go.textContent = c ? (pbOn ? 'Join and get the Playbook' : 'Join the pilot') : 'Tell me when the apps are out';
+        document.getElementById('pbLine').hidden = !(c && pbOn);
       };
       for (const r of f.querySelectorAll('input[name="kind"]')) r.addEventListener('change', showKind);
       for (const a of document.querySelectorAll('a[data-kind]'))
@@ -1948,6 +2065,11 @@
           showKind();
         });
       showKind();
+      if (new URLSearchParams(location.search).get('playbook') === 'test') pbShow(PB_TEST);
+      else
+        fetch(PB_FILE, { method: 'HEAD' })
+          .then(r => r.ok && /pdf/i.test(r.headers.get('content-type') || '') && pbShow(PB_FILE))
+          .catch(() => {});
 
       const say = (t, bad) => {
         msg.textContent = t;
@@ -1963,19 +2085,20 @@
         go.disabled = true;
         say('Sending…');
         try {
-          const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/waitlist_join', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
-            body: JSON.stringify({
-              p_email: email,
-              p_kind: kind(),
-              p_consent: true,
-              p_name: f.name.value.trim(),
-              p_clients: c ? f.clients.value : '',
-              p_app: c ? f.app.value : '',
-            }),
-          });
+          const pb = c && pbOn;
+          const who = {
+            p_email: email,
+            p_kind: kind(),
+            p_consent: true,
+            p_name: f.name.value.trim(),
+            p_clients: c ? f.clients.value : '',
+            p_app: c ? f.app.value : '',
+          };
+          let r = await rpc('waitlist_join', { ...who, p_src: from.s, p_tag: from.t, p_playbook: pb });
+          // A database that does not know about sources yet (the site can go out before it) still takes the join.
+          if (r.status === 404) r = await rpc('waitlist_join', who);
           if (!r.ok) throw new Error(String(r.status));
+          document.getElementById('pbGet').hidden = !pb;
           f.hidden = true;
           const done = document.getElementById('wlDone');
           if (!c) document.getElementById('wlDoneText').textContent = 'Thank you. We will email you when the iPhone and Android apps are out. Until then, the app works in your browser.';

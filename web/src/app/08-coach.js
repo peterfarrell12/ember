@@ -737,7 +737,22 @@ const coTabLit = t =>
       : S.tab === t;
 /* a page that is reached from More on a phone: More is the tab that is lit while it is open */
 const coMoreTab = () =>
-  lbIsTab(S.tab) || ['inbox', 'ccal', 'casts', 'groups', 'journeys', 'hbs', 'settings', 'forms', 'biz'].includes(S.tab);
+  lbIsTab(S.tab) ||
+  [
+    'inbox',
+    'ccal',
+    'casts',
+    'groups',
+    'journeys',
+    'hbs',
+    'settings',
+    'forms',
+    'biz',
+    'mkt',
+    'money',
+    'community',
+    'ai',
+  ].includes(S.tab);
 /** @param {(t: string, i: string, l: string) => string} tab */
 function meTabs(tab) {
   // with an account: Nutrition, Fitness, Overview, Hub, More (08wo-frame.js)
@@ -759,12 +774,16 @@ function viewCoach() {
       ? coFeed()
       : S.tab === 'msgs' && guided()
         ? coMessagesPhone()
-        : S.tab === 'casts' && coachingOn()
+        : S.tab === 'casts' && (coachingOn() || !!libStand())
           ? libCastsPage()
           : S.tab === 'groups'
-            ? grPage()
+            ? guided()
+              ? cmyPage('groups')
+              : grPage()
             : S.tab === 'journeys'
-              ? jrPage()
+              ? guided()
+                ? cmyPage('journeys')
+                : jrPage()
               : S.tab === 'hbs'
                 ? coHabitsPage()
                 : S.tab === 'settings'
@@ -773,19 +792,21 @@ function viewCoach() {
                     ? fmPage()
                     : S.tab === 'biz'
                       ? bzPage()
-                      : S.tab === 'team' && teamOn()
-                        ? tmPage()
-                        : S.tab === 'ccal' && guided()
-                          ? cclPage()
-                          : !guided()
-                            ? coClients()
-                            : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
-                              ? coInboxQueue()
-                              : S.tab === 'clients'
-                                ? cmClientsPhone()
-                                : S.tab === 'more'
-                                  ? cmMore()
-                                  : dhPhone();
+                      : areaTab(S.tab)
+                        ? areaView(S.tab)
+                        : S.tab === 'team' && teamOn()
+                          ? tmPage()
+                          : S.tab === 'ccal' && guided()
+                            ? cclPage()
+                            : !guided()
+                              ? coClients()
+                              : S.tab === 'inbox' && (coachingOn() || ckInbox().length)
+                                ? coInboxQueue()
+                                : S.tab === 'clients'
+                                  ? cmClientsPhone()
+                                  : S.tab === 'more'
+                                    ? cmMore()
+                                    : dhPhone();
 }
 
 /* ---------- clients ---------- */
