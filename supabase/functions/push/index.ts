@@ -1,5 +1,5 @@
 // Supabase Edge Function entry point for `push`. The logic is in handler.js, the sending in send.js, the
-// tables in db.js. Called only by the database, with the header x-ember-cron (see handler.js).
+// tables in db.js. Called by the database, with the header x-ember-cron, and by the app only to ask { ask: "phones" } (see handler.js).
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { createHandler, makeSend } from "./handler.js";
 import { makeDb } from "./db.js";
@@ -21,7 +21,14 @@ const json = (status: number, body: unknown) =>
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: { code: "bad_request", message: "POST only." } });
   try {
-    const r = await handler.handle({ cron: req.headers.get("x-ember-cron") || "" });
+    let ask = "";
+    try {
+      const b = await req.json();
+      ask = b && typeof b.ask === "string" ? b.ask : "";
+    } catch (_) {
+      ask = "";
+    }
+    const r = await handler.handle({ cron: req.headers.get("x-ember-cron") || "", ask });
     return json(r.status, r.body);
   } catch (e) {
     console.error(e);
