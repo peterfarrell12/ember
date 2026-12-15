@@ -143,7 +143,7 @@ function slReport() {
     }
     ${slrParts(d, r, cash)}`;
 }
-const lowerFirst = s => String(s).charAt(0).toLowerCase() + String(s).slice(1);
+const lowerFirst = s => srLower(s);
 
 function slrParts(d, r, cash) {
   const by = slrBy(),

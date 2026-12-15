@@ -539,7 +539,7 @@ export const TOURS = {
           at: 'sales.views',
           go: 'co.sales',
           t: 'Sales, five ways',
-          s: 'Today, the pipeline, a list, your calls and a report. The people you are looking at are a sample pipeline: invented, marked Sample, and never saved, sent anything or counted.',
+          s: 'Today, the pipeline, a list, your calls and a report. The people you are looking at are a sample pipeline: invented and marked Sample. Nothing here is saved, sent or counted.',
         },
         {
           at: 'sales.today',
@@ -551,7 +551,7 @@ export const TOURS = {
           at: 'sales.board',
           go: 'co.salesBoard',
           t: 'The pipeline',
-          s: 'A column a stage, from new to a yes. Move someone as things change: a no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
+          s: 'Every stage, from new to a yes, with who is in it. Move someone as things change: a no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
         },
         {
           at: 'sales.add',
@@ -563,7 +563,7 @@ export const TOURS = {
           at: 'sales.reach',
           go: 'co.salesLead',
           t: 'Reach them',
-          s: 'These open WhatsApp, Instagram or email with your own script ready to change. Ember sends nothing to a lead by itself: you send it, then note what was said.',
+          s: 'These open WhatsApp, Instagram or email. Use a script fills in your own words first, ready to change. Ember sends nothing to a lead by itself: you send it, then note what was said.',
         },
         {
           at: 'sales.next',

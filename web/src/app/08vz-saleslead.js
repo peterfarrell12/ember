@@ -396,6 +396,8 @@ function slEnd(l) {
     SLS.ws === Store.uid &&
     !l.link &&
     ['working', 'booked', 'showed', 'offer', 'won', 'new'].includes(l.kind);
+  // someone in a seat with nothing to read here gets no empty card
+  if (!slOwner() && !l.link && !l.code && !canInvite) return '';
   return `<section class="card stack" id="slEnd">
     ${l.link ? `<p class="small">${ic('check')} They accepted your invitation and are a client.</p>` : l.code ? `<p class="small">Invited, not in yet. <button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy their link</button></p>` : canInvite ? `<div class="stack" style="gap:6px"><b class="small">Ready to start?</b><span class="tiny muted">An invitation makes them a client once they accept. They choose what to share with you.</span><button class="btn sm ghost" data-act="slInvite" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('send')} Invite them to Ember</button></div>` : ''}
     ${slOwner() ? `<button class="link sl-del" data-act="slDelAsk" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('trash')} Delete this person</button>` : ''}</section>`;

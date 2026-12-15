@@ -1310,6 +1310,7 @@ declare global {
   const srMoved: typeof m89.srMoved;
   const srBreak: typeof m89.srBreak;
   const srLine: typeof m89.srLine;
+  const srLower: typeof m89.srLower;
   const srCsv: typeof m89.srCsv;
   const figuresLocal: typeof m89.figuresLocal;
   const AI_TL_MAX: typeof m90.AI_TL_MAX;

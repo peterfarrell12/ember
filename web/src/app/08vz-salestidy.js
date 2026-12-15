@@ -75,7 +75,12 @@ A.slViewDrop = ({ id }) => {
 function sltCsv(leads) {
   saveFile(
     'ember-leads-' + today() + '.csv',
-    leadsCsv(leads, { stages: SLS.stages, names: slNames(), money: slMoney() && slxCash(), team: slTeam() }),
+    leadsCsv(leads, {
+      stages: SLS.stages,
+      names: { ...slNames(), [slMe()]: 'You' },
+      money: slMoney() && slxCash(),
+      team: slTeam(),
+    }),
     'text/csv',
   );
 }
@@ -106,6 +111,7 @@ A.slImport = () => {
   openSheet(`${sh('Bring in a list')}<div class="sheet-b stack" id="slImp"></div>`);
   sltImpDraw();
 };
+const lowerSrc = k => (srcWords(k) || k).replace(/^(A|An|The|Your) /, m => m.toLowerCase());
 function sltImpDraw() {
   const box = $('#slImp'),
     im = SLT.imp;
@@ -115,7 +121,7 @@ function sltImpDraw() {
     box.innerHTML = `<div class="stack" id="slImpDone"><h3>${d.added} ${d.added === 1 ? 'person' : 'people'} brought in</h3>
       ${d.same ? `<p class="small">${d.same} already in your pipeline, so not added again.</p>` : ''}${d.bad ? `<p class="small">${d.bad} left out: no name, or an email that does not look right.</p>` : ''}
       <p class="small muted">They are in your first stage, marked as brought in. Nobody was emailed or told.</p>
-      <button class="btn ember" data-act="slImpShow" id="slImpShow">Show them</button></div>`;
+      <button class="btn ember" data-act="slImpShow" id="slImpShow">${d.src ? 'Show everyone from ' + esc(lowerSrc(d.src)) : 'Open the list, newest first'}</button></div>`;
     return;
   }
   if (im.step === 'pick') {
@@ -314,6 +320,7 @@ function sltBulkDraw() {
     people = n === 1 ? '1 person' : n + ' people';
   if (b.step) {
     const st = b.step === 'stage' ? SLS.stages.find(s => s.k === b.p.to) : null,
+      won = b.step === 'stage' ? SLS.leads.filter(l => b.sel.has(l.id) && l.kind === 'won').length : 0,
       form =
         b.step === 'assign'
           ? `<label class="f">Who sets them<select class="inp" id="slBkWho"><option value="">Nobody yet</option>${slSetters()
@@ -326,7 +333,7 @@ function sltBulkDraw() {
                   .map(s => `<option value="${esc(s.k)}" ${b.p.to === s.k ? 'selected' : ''}>${esc(s.n)}</option>`)
                   .join(
                     '',
-                  )}</select></label>${st && st.kind === 'lost' ? `<label class="f">Why they are not going ahead<select class="inp" id="slBkWhy">${SL_LOST.map(([k, w]) => `<option value="${k}">${esc(w)}</option>`).join('')}</select></label>` : ''}${st && st.kind === 'nurture' ? `<label class="f">Come back to them on<input class="inp" type="date" id="slBkBack" min="${today()}"></label>` : ''}`
+                  )}</select></label>${st && st.kind === 'lost' ? `<label class="f">Why they are not going ahead<select class="inp" id="slBkWhy">${SL_LOST.map(([k, w]) => `<option value="${k}">${esc(w)}</option>`).join('')}</select></label>` : ''}${st && st.kind === 'nurture' ? `<label class="f">Come back to them on<input class="inp" type="date" id="slBkBack" min="${today()}"></label>` : ''}${won ? `<p class="small muted" id="slBkWon">${won === 1 ? '1 of them said yes and stays' : won + ' of them said yes and stay'} where they are. Move someone who said yes from their own page.</p>` : ''}`
               : `<p class="banner" id="slBkWarn">${ic('alert')}<span>This deletes ${people} and everything kept about them: their timeline, follow-ups, calls and any sale. It cannot be undone.</span></p>`;
     box.innerHTML = `<p class="small"><b>${people}</b> chosen.</p>${form}<div class="sheet-f"><button class="btn ghost" data-act="slBkBack">Back</button><button class="btn ember" data-act="slBkGo" id="slBkGo" ${b.busy ? 'disabled' : ''}>${b.step === 'delete' ? 'Delete ' + people : 'Do it'}</button></div>`;
     return;

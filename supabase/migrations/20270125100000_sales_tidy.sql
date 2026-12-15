@@ -170,7 +170,8 @@ begin
         continue when not tag = any(l.tags);
         update public.coach_leads set tags = array_remove(tags, tag) where id = l.id;
       elsif what = 'stage' then
-        continue when l.stage = p ->> 'to';
+        -- someone who said yes is moved one at a time, on their own page, never with a group
+        continue when l.stage = p ->> 'to' or l.kind = 'won';
         perform public.sales_lead_move(l.id, p ->> 'to', p);
       else
         perform public.sales_lead_delete(l.id);

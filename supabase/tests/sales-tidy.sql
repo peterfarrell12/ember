@@ -166,6 +166,14 @@ begin
   reset role;
   if n <> 2 or (select count(*) from public.coach_leads where id in (a, b) and kind = 'lost' and lost_reason = 'price') <> 2 then
     raise exception 'two were not moved to lost with the reason'; end if;
+  -- someone who said yes is never moved with a group
+  perform pg_temp.as_user(u_owner);
+  update public.coach_leads set kind = 'won', stage = public.sales_stage_of(u_owner::uuid, 'won') where id = a;
+  n := public.sales_leads_bulk(u_owner::uuid, array[a], jsonb_build_object('do', 'stage', 'to', public.sales_stage_of(u_owner::uuid, 'lost'), 'why', 'price'));
+  reset role;
+  if n <> 0 or (select kind from public.coach_leads where id = a) <> 'won' then
+    raise exception 'someone who said yes was moved with a group'; end if;
+  update public.coach_leads set kind = 'lost', stage = public.sales_stage_of(u_owner::uuid, 'lost') where id = a;
   -- another workspace's leads are never touched
   perform pg_temp.as_user(u_other);
   x := (public.sales_lead_save(u_other::uuid, null, '{"first":"Theirs"}') ->> 'id')::uuid;

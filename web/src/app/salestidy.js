@@ -191,38 +191,23 @@ export const importRows = (people, picked, more = {}) =>
 
 /* ---------- the same person twice ---------- */
 /**
- * Leads who are the same person: joined by the same email, phone or Instagram name, never by name. Each
- * group is oldest first, since the oldest is usually the one to keep.
+ * Leads who look to be the same person, two at a time: the same email, phone or Instagram name, never a name.
+ * Each pair says its own reason and is joined by its own press; the older is first, as the one usually kept.
  * @param {any[]} leads @returns {any[][]}
  */
 export function dupGroups(leads) {
-  const list = (leads || []).filter(l => l && !l.merged),
-    parent = new Map(list.map(l => [l.id, l.id])),
-    root = id => {
-      while (parent.get(id) !== id) id = parent.get(id);
-      return id;
-    },
-    by = new Map();
-  for (const l of list) {
-    const keys = [
-      l.email ? 'e:' + String(l.email).trim().toLowerCase() : '',
-      phoneKey(l.phone) ? 'p:' + phoneKey(l.phone) : '',
-      igKey(l.ig) ? 'g:' + igKey(l.ig) : '',
-    ].filter(Boolean);
-    for (const k of keys) {
-      if (by.has(k)) parent.set(root(l.id), root(by.get(k)));
-      else by.set(k, l.id);
+  const list = (leads || []).filter(l => l && !l.merged).sort((a, b) => String(a.at).localeCompare(String(b.at))),
+    out = [],
+    used = new Set();
+  // a pair at a time, never a chain: two people who each share something with a third are not one person
+  for (let j = 1; j < list.length; j++)
+    for (let i = 0; i < j; i++) {
+      if (used.has(list[i].id) || used.has(list[j].id) || !dupWhy(list[i], list[j])) continue;
+      out.push([list[i], list[j]]);
+      used.add(list[i].id).add(list[j].id);
+      break;
     }
-  }
-  const groups = new Map();
-  for (const l of list) {
-    const r = root(l.id);
-    groups.set(r, (groups.get(r) || []).concat([l]));
-  }
-  return [...groups.values()]
-    .filter(g => g.length > 1)
-    .map(g => g.sort((a, b) => String(a.at).localeCompare(String(b.at))))
-    .sort((a, b) => String(a[0].at).localeCompare(String(b[0].at)));
+  return out;
 }
 /** What makes two leads the same person, in words. */
 export function dupWhy(a, b) {
@@ -256,7 +241,7 @@ export function leadsCsv(leads, ctx = {}) {
       'Next step',
       'Next step due',
       ...(ctx.team ? ['Setter', 'Closer'] : []),
-      ...(ctx.money ? ['Worth (typed in)'] : []),
+      ...(ctx.money ? ['Worth', 'Worth is'] : []),
     ];
   return [
     head,
@@ -275,7 +260,9 @@ export function leadsCsv(leads, ctx = {}) {
       l.next ? l.next.what : '',
       l.next ? l.next.due : '',
       ...(ctx.team ? [who(l.setter), who(l.closer)] : []),
-      ...(ctx.money ? [l.value == null ? '' : l.value] : []),
+      ...(ctx.money
+        ? [l.value == null ? '' : l.value, l.value == null ? '' : l.kind === 'won' ? 'Typed in' : 'Expected']
+        : []),
     ]),
   ]
     .map(r => r.map(slCsvCell).join(','))

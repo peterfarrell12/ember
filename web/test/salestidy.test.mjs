@@ -113,10 +113,20 @@ test('the same person twice is found by how they are reached, never by name, and
     { id: 'e', first: 'Eoin', ig: '@eoin', at: '2026-12-01' },
   ];
   const g = dupGroups(leads);
-  assert.equal(g.length, 1);
+  // a pair at a time: a shares an email with c, and is offered once b and c are settled
   assert.deepEqual(
-    g[0].map(l => l.id),
-    ['b', 'c', 'a'],
+    g.map(p => p.map(l => l.id)),
+    [['b', 'c']],
+  );
+  // two people who each share something with a third are never put in one group
+  const chain = dupGroups([
+    { id: 'x', first: 'Aoife', email: 'a@example.com', at: '2026-12-01' },
+    { id: 'y', first: 'Aoife B', email: 'a@example.com', phone: '0871234567', at: '2026-12-02' },
+    { id: 'z', first: 'Maeve', phone: '0871234567', at: '2026-12-03' },
+  ]);
+  assert.deepEqual(
+    chain.map(p => p.map(l => l.id)),
+    [['x', 'y']],
   );
   assert.equal(dupWhy(leads[1], leads[2]), 'the same phone number');
   assert.deepEqual(dupGroups([]), []);
@@ -140,8 +150,8 @@ test('the list as a file: an amount only for someone who may see it, and a cell 
   assert.doesNotMatch(plain, /1200|Worth|Setter/);
   assert.match(plain.split('\r\n')[1], /^'=cmd\(\),Byrne,a@example\.com,,,New,Instagram,,mum; runner,2026-12-01/);
   const full = leadsCsv(leads, { money: true, team: true, names: { s1: 'Sam' } });
-  assert.match(full.split('\r\n')[0], /Setter,Closer,Worth \(typed in\)$/);
-  assert.match(full.split('\r\n')[1], /Sam,,1200$/);
+  assert.match(full.split('\r\n')[0], /Setter,Closer,Worth,Worth is$/);
+  assert.match(full.split('\r\n')[1], /Sam,,1200,Expected$/);
 });
 
 test('a saved view holds choices and a name, never people, and knows when it is the one on the screen', () => {
@@ -201,6 +211,13 @@ test('the stand-in brings people in, joins two and changes several as the databa
   const lost = (await api.salesHome())[0].stages.find(s => s.kind === 'lost').k;
   assert.equal(await api.salesBulk('me', ['a', f.id], { do: 'stage', to: lost }), 0, 'lost needs a reason');
   assert.equal(await api.salesBulk('me', ['a', f.id], { do: 'stage', to: lost, why: 'price' }), 2);
+  // someone who said yes is never moved with a group
+  const wonK = (await api.salesHome())[0].stages.find(s => s.kind === 'won').k,
+    talk = (await api.salesHome())[0].stages.find(s => s.kind === 'working').k;
+  await api.salesMove('a', talk, {});
+  await api.salesMove('a', wonK, { value: 100 });
+  assert.equal(await api.salesBulk('me', ['a'], { do: 'stage', to: lost, why: 'price' }), 0);
+  assert.equal((await api.salesLeads('me')).find(l => l.id === 'a').kind, 'won');
   assert.equal(await api.salesBulk('me', [f.id], { do: 'delete' }), 1);
   assert.equal((await api.salesLeads('me')).length, 1);
   await assert.rejects(api.salesBulk('me', ['a'], { do: 'burn' }), { code: 'bad_do' });

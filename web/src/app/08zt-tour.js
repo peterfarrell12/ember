@@ -87,18 +87,18 @@ function tuHome() {
   if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() === 'b') A.cmHalf({ h: 'c' });
 }
 /* a Sales screen for the tour, always on the sample pipeline and never on the coach's own people */
-function tuSales(then) {
+async function tuSales(then) {
   closeAll();
   ckClose();
   if (typeof slOn !== 'function' || !slOn()) return;
+  // the sample first, the page after: the coach's own people are never on the screen under a tour card
+  if (!SLS.sample) {
+    TU.sales = true;
+    await A.slSampleOn();
+  }
   if (S.tab !== 'biz') A.tab({ tab: 'biz' });
-  const go = () => {
-    SLS.open = '';
-    then();
-  };
-  if (SLS.sample) return go();
-  TU.sales = true;
-  A.slSampleOn().then(go);
+  SLS.open = '';
+  then();
 }
 const TOUR_GO = {
   'co.home': () => tuHome(),
@@ -321,9 +321,13 @@ async function tuGoto(i, dir = 1) {
         await tuWait(60);
       }
       let ok = step.at ? tuReach(el) : !step.go || tuAt(step.go);
+      // the Sales chapter is only ever shown on the sample pipeline: its move switches it on first
+      if (ok && step.go && TU.ch.needs === 'pipeline' && typeof SLS === 'object' && !SLS.sample) ok = false;
       if (!ok && step.go && TOUR_GO[step.go]) {
         try {
-          TOUR_GO[step.go]();
+          // a move that has something to wait for says so; never for long, so nobody is left behind the dim
+          const moved = /** @type {any} */ (TOUR_GO[step.go]());
+          if (moved && typeof moved.then === 'function') await Promise.race([moved, tuWait(4000)]);
         } catch (e) {
           console.warn('tour move failed', step.go, e);
         }
@@ -460,6 +464,8 @@ A.tuStart = ({ id, from } = {}) => {
     ch = (id && list.find(c => c.id === id)) || tourNext(side, st, tuWho(side)) || list[0];
   if (!ch) return;
   closeAll();
+  // someone in a Sales seat takes the tour of their own Ember in their own view, where its screens are
+  if (side === 'me' && typeof slSeatMode === 'function' && slSeatMode()) LS.set('ember:slSeatMe', '1');
   if (!tuReady(ch))
     return openSheet(
       `${sh('The tour uses the Sample clients')}<div class="sheet-b stack"><p>You removed the Sample clients. The tour walks round them, so that nothing in it touches a real client.</p><p class="small muted">They are invented, marked Sample, and can be removed again from Clients when you are done.</p></div><div class="sheet-f row" style="gap:10px"><button class="btn ember" data-act="tuSamples" data-id="${ch.id}">Show them and start</button><button class="btn ghost" data-act="close">Not now</button></div>`,

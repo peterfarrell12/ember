@@ -223,7 +223,10 @@ function slPage() {
       `<div class="bz ${desk ? 'bz-desk' : ''}">${slBack('Sales')}${view === 'page' ? bzPageCard() : isNative() ? '' : bzMoney()}</div>`,
     );
   }
-  const g = todayGroups(SLS.leads, { me: slMe(), mine: slTeam() && !slOwner(), quietDays: slQuietDays() }),
+  // for a setter the people nobody has taken are in the pool card, so Today lists only their own
+  const pooled = slTeam() && typeof slSetsLeads === 'function' && slSetsLeads(),
+    mineNow = pooled ? SLS.leads.filter(l => l.setter || l.closer || (l.next && l.next.who === slMe())) : SLS.leads;
+  const g = todayGroups(mineNow, { me: slMe(), mine: slTeam() && !slOwner(), quietDays: slQuietDays() }),
     open = SLS.leads.filter(l => SL_OPEN.includes(l.kind)).length;
   const sub = SLS.leads.length
     ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`

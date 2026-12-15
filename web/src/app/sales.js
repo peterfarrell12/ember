@@ -1188,7 +1188,8 @@ export function salesLocal(seed) {
             if (!l.tags.includes(tag)) continue;
             l.tags = l.tags.filter(t => t !== tag);
           } else if (p.do === 'stage') {
-            if (l.stage === p.to) continue;
+            // someone who said yes is moved one at a time, never with a group
+            if (l.stage === p.to || l.kind === 'won') continue;
             await api.salesMove(id, p.to, p);
           } else await api.salesDelete(id);
           n++;

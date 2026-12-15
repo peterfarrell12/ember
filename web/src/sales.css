@@ -1955,3 +1955,12 @@ body.slseat #chipYou {
 .sl-dup .btn {
   width: auto;
 }
+
+/* round 4, after QA: the report's switch wraps on a narrow phone, and a seat's Sales has no diary microphone */
+.slr-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+body.slseat #asFab {
+  display: none;
+}

@@ -585,6 +585,29 @@ const seatWorld = () =>
   await solo.context().close();
 }
 
+// the tour's Sales chapter never stands over a coach's own people, wherever it is started
+{
+  const pg = await coachPage(br, s.url, { width: 1280, init: seed(world()) });
+  await step(
+    'the Sales chapter started from the coach’s own list shows the sample pipeline, and puts it away',
+    async () => {
+      await open(pg, 'list');
+      assert.match(await pg.innerText('#slList'), /Aoife/);
+      await pg.evaluate(() => window.__tourStart('co-sales'));
+      await pg.waitForSelector('#tour .tu-card');
+      await settle(pg, 300);
+      assert.equal(await pg.locator('#slSample').count(), 1, 'the sample banner is up under the first card');
+      assert.match(await pg.innerText('#tour .tu-card'), /sample pipeline/);
+      await pg.evaluate(() => window.__tourAct('tuClose'));
+      await pg.waitForSelector('#slSample', { state: 'detached' });
+      await act(pg, 'slView', { v: 'list' });
+      await settle(pg, 250);
+      assert.match(await pg.innerText('#slList'), /Aoife/);
+    },
+  );
+  await pg.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

@@ -127,7 +127,12 @@ export function srLine(row, prev, label) {
   const moved = prev ? srMoved(x.won, prev.won) : '';
   return `${label}: ${parts.join(', ')}${moved && moved !== 'the same as before' ? ' (' + moved + ')' : ''}.`;
 }
-const lower = (/** @type {string} */ s) => s.charAt(0).toLowerCase() + s.slice(1);
+/** a label inside a sentence: its first letter small, unless it is a month's name */
+export const srLower = (/** @type {string} */ s) =>
+  /^(January|February|March|April|May|June|July|August|September|October|November|December)\b/.test(String(s))
+    ? String(s)
+    : String(s).charAt(0).toLowerCase() + String(s).slice(1);
+const lower = srLower;
 
 const cell = (/** @type {unknown} */ v) => {
   const s = String(v == null ? '' : v);
