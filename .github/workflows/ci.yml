@@ -57,6 +57,7 @@ jobs:
           npm run test:targets
           npm run test:fitness
           npm run test:workout
+          npm run test:askai
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4

@@ -164,6 +164,13 @@ export const COACH_SCREENS = [
     files: ['08vu-business.js', 'business.js', 'business.css', '08v-business.js', '08vz-areas.js'],
   },
   {
+    id: 'ai',
+    area: 'Ember AI',
+    name: 'Ember AI: ask, today’s allowance, where it works, what it knows',
+    go: tab('ai'),
+    files: ['08vz-askai.js', '08vz-aimemory.js', 'ask.js', 'aitrust.js', 'aimemory.js', 'askai.css'],
+  },
+  {
     id: 'mkt',
     area: 'Business',
     name: 'Marketing: your page',

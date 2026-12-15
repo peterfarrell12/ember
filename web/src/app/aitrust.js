@@ -42,7 +42,9 @@ export function sourceParts(kind, f = {}) {
   }
   if (kind === 'brief')
     return {
-      from: `one line of counts for each of ${n(f.clients || 0, 'client', 'clients')}`,
+      from: f.clients
+        ? `one line of counts for each of ${n(f.clients, 'client', 'clients')}`
+        : 'one line of counts for each client',
       not: `${NOT_SENT}, what any message says`,
     };
   if (kind === 'checkin')
