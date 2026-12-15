@@ -47,6 +47,12 @@ const open = async (width, height = 900, { guided = true, colorScheme = 'light' 
     colorScheme,
     deviceScaleFactor: process.env.SHOTS ? 2 : 1,
   });
+  // the training days picked below are Wednesday and Thursday, so the page has today's session only on one of
+  // them: the clock is set to the coming Wednesday, mid-morning, and runs on from there
+  const wed = new Date();
+  wed.setDate(wed.getDate() + ((3 - wed.getDay() + 7) % 7));
+  wed.setHours(10, 0, 0, 0);
+  await ctx.clock.install({ time: wed });
   await ctx.addInitScript({ path: proto + 'seed.js' });
   // a programme of the person's own, not yet started: a lift with a tempo, a superset, a hold, an AMRAP with
   // calories and metres, and two stations done for time over three rounds
