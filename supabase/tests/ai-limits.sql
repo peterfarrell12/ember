@@ -95,6 +95,13 @@ begin
   if public.ai_desk_of(coach) <> 100 then raise exception 'a figure out of range lifted the allowance'; end if;
   update public.ember_settings set value = jsonb_set(value, '{desk,starter}', '120') where key = 'ai_limits';
   if public.ai_desk_of(coach) <> 120 then raise exception 'a changed figure was not read'; end if;
+  -- a plan added as a row needs no release: with no figure of its own it takes everyone's, then its own
+  insert into public.ember_plans (tier, name, amount, clients, sort) values ('studio', 'Studio', 49900, null, 4);
+  update public.entitlements set tier = 'studio' where user_id = coach and product = 'coach';
+  if public.ai_desk_of(coach) <> 150 then raise exception 'a new plan did not take everyone''s figure: %', public.ai_desk_of(coach); end if;
+  update public.ember_settings set value = jsonb_set(value, '{desk,studio}', '300') where key = 'ai_limits';
+  if public.ai_desk_of(coach) <> 300 then raise exception 'a new plan''s own figure was not read'; end if;
+  update public.entitlements set tier = 'starter' where user_id = coach and product = 'coach';
 
   -- a person reads their own allowance, never anyone else's
   perform pg_temp.as_user(coach::text);

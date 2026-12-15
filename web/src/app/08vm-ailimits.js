@@ -167,6 +167,10 @@ async function aiAdmLoad(quiet) {
       at: Date.now(),
       day: String(r.day || today()),
       limits: aiLimitsClean(r.limits),
+      // the plans as the database has them: a plan added or renamed gets a row with no release
+      tiers: (Array.isArray(r.tiers) ? r.tiers : [])
+        .filter(x => x && /^[a-z][a-z0-9]{1,23}$/.test(x.tier) && x.tier !== 'none')
+        .map(x => ({ tier: String(x.tier), name: String(x.name || x.tier), sale: x.on_sale !== false })),
       spend: { coach: Number(r.spend && r.spend.coach) || 0, me: Number(r.spend && r.spend.me) || 0 },
       people: { coach: Number(r.people && r.people.coach) || 0, me: Number(r.people && r.people.me) || 0 },
       month: (Array.isArray(r.month) ? r.month : []).map(x => ({
@@ -191,6 +195,11 @@ A.aiAdmin = () => {
   openSheet(`${sh('Ember AI limits')}<div class="sheet-b stack" id="ailAdmB">${aiAdmHtml()}</div>`, true);
   aiAdmLoad();
 };
+/* a row for each plan: the database's list, else Ember's own three */
+const aiAdmTiers = a =>
+  a.tiers && a.tiers.length
+    ? a.tiers
+    : ['starter', 'pro', 'unlimited'].map(t => ({ tier: t, name: t[0].toUpperCase() + t.slice(1), sale: true }));
 const usd = v => '$' + (Number(v) || 0).toFixed(2);
 function aiAdmHtml() {
   const a = AIL.adm;
@@ -237,9 +246,16 @@ function aiAdmHtml() {
     [
       num('ailD', 'Own diary', 'Everyone, coach or not', L.diary, 0, 2000),
       num('ailK0', 'A coach’s clients', 'While coach plans are not switched on', L.desk.none, 0, 2000),
-      num('ailK1', 'On Starter', '', L.desk.starter, 0, 2000),
-      num('ailK2', 'On Pro', '', L.desk.pro, 0, 2000),
-      num('ailK3', 'On Unlimited', '', L.desk.unlimited, 0, 2000),
+      ...aiAdmTiers(a).map(t =>
+        num(
+          'ailK-' + t.tier,
+          'On ' + t.name,
+          t.sale ? '' : 'Not on sale',
+          t.tier in L.desk ? L.desk[t.tier] : L.desk.none,
+          0,
+          2000,
+        ),
+      ),
       num('ailS', 'A setter or closer', 'Once sales seats exist', L.seat, 0, 2000),
     ],
     'A coach’s clients and their own diary are counted apart.',
@@ -286,17 +302,15 @@ STV.aiLim = el => {
     if (b && AIL.adm) b.innerHTML = aiAdmHtml();
     return;
   }
-  const p = {
-    ailCC: { ceiling: { coach: v } },
-    ailCM: { ceiling: { me: v } },
-    ailW: { warn: v / 100 },
-    ailD: { diary: v },
-    ailK0: { desk: { none: v } },
-    ailK1: { desk: { starter: v } },
-    ailK2: { desk: { pro: v } },
-    ailK3: { desk: { unlimited: v } },
-    ailS: { seat: v },
-  }[el.id];
+  const p =
+    {
+      ailCC: { ceiling: { coach: v } },
+      ailCM: { ceiling: { me: v } },
+      ailW: { warn: v / 100 },
+      ailD: { diary: v },
+      ailK0: { desk: { none: v } },
+      ailS: { seat: v },
+    }[el.id] || (el.id.startsWith('ailK-') ? { desk: { [el.id.slice(5)]: v } } : null);
   if (p) aiAdmSave(p);
 };
 A.aiOff = ({ side }) => {
