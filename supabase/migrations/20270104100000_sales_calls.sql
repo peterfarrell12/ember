@@ -400,6 +400,62 @@ begin
 end;
 $$;
 
+-- How a call went: they showed, or they did not. Showing moves the lead to the first Showed stage; not
+-- showing marks them, puts them back to being worked and leaves a task to book again. What was said and what
+-- they bought are the call screen's (round 3); this is the one fact the figures need.
+create function public.sales_call_outcome(p_id uuid, p_outcome text) returns void
+  language plpgsql security definer set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  c public.coach_calls;
+  l public.coach_leads;
+  to_ text;
+  k_ text;
+begin
+  select * into c from public.coach_calls x where x.id = p_id for update;
+  select * into l from public.coach_leads x where x.id = c.lead_id for update;
+  if c.id is null or l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
+  if c.cancelled_at is not null then raise exception 'closed'; end if;
+  if p_outcome is not null and p_outcome not in ('showed', 'no_show') then raise exception 'bad_outcome'; end if;
+  if c.starts_at > now() + interval '15 minutes' and p_outcome is not null then raise exception 'too_soon'; end if;
+  if c.outcome is not distinct from p_outcome then return; end if;
+  update public.coach_calls set outcome = p_outcome, outcome_at = case when p_outcome is null then null else now() end
+   where id = c.id;
+  perform public.sales_event(l.id, l.ws, 'call_went', jsonb_strip_nulls(jsonb_build_object('call', c.id,
+    'n', c.body ->> 'n', 'at', c.starts_at, 'outcome', p_outcome)));
+  if l.kind <> 'booked' then
+    if p_outcome = 'no_show' then update public.coach_leads set noshow = true where id = l.id; end if;
+    return;
+  end if;
+  k_ := case p_outcome when 'showed' then 'showed' when 'no_show' then 'working' end;
+  if k_ is null then return; end if;
+  to_ := public.sales_stage_of(l.ws, k_);
+  if to_ is not null then
+    update public.coach_leads set stage = to_, kind = k_, stage_at = now(), noshow = (p_outcome = 'no_show')
+     where id = l.id;
+    perform public.sales_event(l.id, l.ws, 'stage', jsonb_build_object('from', l.stage, 'to', to_, 'fk', l.kind, 'tk', k_));
+  end if;
+  if p_outcome = 'no_show' then
+    insert into public.coach_lead_tasks (lead_id, ws, what, due, who, created_by)
+      values (l.id, l.ws, 'They missed the call: book another', (now() at time zone
+        public.sales_tz(public.sales_settings(l.ws) #>> '{calls,tz}'))::date, coalesce(l.setter, c.closer, l.ws), me);
+  end if;
+end;
+$$;
+
+-- What someone in the team needs to hand out a link: whether Ember's owner has switched the lead's pages on,
+-- whether this workspace has, and the address of the owner's page.
+create function public.sales_pub_state(p_ws uuid) returns jsonb
+  language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if public.sales_role(p_ws) is null then raise exception 'not_allowed'; end if;
+  return jsonb_build_object('live', public.sales_pub_live(), 'on', public.sales_pub_on(p_ws),
+    'slug', (select g.slug from public.coach_pages g where g.coach_id = p_ws));
+end;
+$$;
+
 -- The lead's own link to a call the team booked for them: made when asked for, and a new one stops the old.
 create function public.sales_call_key(p_id uuid) returns text
   language plpgsql security definer set search_path = ''
@@ -906,6 +962,8 @@ revoke all on function public.sales_call_book(uuid, jsonb) from public, anon;
 revoke all on function public.sales_call_move(uuid, timestamptz) from public, anon;
 revoke all on function public.sales_call_cancel(uuid, text) from public, anon;
 revoke all on function public.sales_call_key(uuid) from public, anon;
+revoke all on function public.sales_call_outcome(uuid, text) from public, anon;
+revoke all on function public.sales_pub_state(uuid) from public, anon;
 revoke all on function public.sales_form_send(uuid, jsonb) from public, anon;
 revoke all on function public.sales_forms(uuid, uuid) from public, anon;
 revoke all on function public.sales_form_drop(uuid) from public, anon;
@@ -915,6 +973,8 @@ grant execute on function public.sales_call_book(uuid, jsonb) to authenticated;
 grant execute on function public.sales_call_move(uuid, timestamptz) to authenticated;
 grant execute on function public.sales_call_cancel(uuid, text) to authenticated;
 grant execute on function public.sales_call_key(uuid) to authenticated;
+grant execute on function public.sales_call_outcome(uuid, text) to authenticated;
+grant execute on function public.sales_pub_state(uuid) to authenticated;
 grant execute on function public.sales_form_send(uuid, jsonb) to authenticated;
 grant execute on function public.sales_forms(uuid, uuid) to authenticated;
 grant execute on function public.sales_form_drop(uuid) to authenticated;

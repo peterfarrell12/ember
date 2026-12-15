@@ -332,7 +332,7 @@ export function callWords(kind, c) {
 }
 
 /* ---------- qualifying questions and forms for a lead ---------- */
-export const Q_KINDS = [
+export const LEAD_Q_KINDS = [
   ['text', 'A short answer'],
   ['long', 'A longer answer'],
   ['num', 'A number'],
@@ -345,7 +345,7 @@ export const Q_KINDS = [
  */
 export function qClean(q) {
   q = q || {};
-  const k = Q_KINDS.some(x => x[0] === q.k) ? q.k : 'text',
+  const k = LEAD_Q_KINDS.some(x => x[0] === q.k) ? q.k : 'text',
     text = String(q.q || '')
       .trim()
       .slice(0, 200);

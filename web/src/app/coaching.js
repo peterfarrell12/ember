@@ -525,6 +525,8 @@ const REASONS = [
   'taken',
   'no_screening',
   'bad_form',
+  'bad_outcome',
+  'too_soon',
   'no_invite',
   'empty',
 ];
@@ -1173,6 +1175,10 @@ export function coachingApi(client, userId) {
     salesCallCancel: (id, why = '') => rpc('sales_call_cancel', { p_id: id, p_why: why }),
     /** the key of the lead's own link to a call; a new one stops the old */
     salesCallKey: id => rpc('sales_call_key', { p_id: id }),
+    /** how a call went: 'showed', 'no_show', or null to take it back */
+    salesCallOutcome: (id, outcome) => rpc('sales_call_outcome', { p_id: id, p_outcome: outcome }),
+    /** whether the lead's pages are on (Ember's switch and the workspace's own), and the owner's page address */
+    salesPubState: ws => rpc('sales_pub_state', { p_ws: ws }),
     salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
     salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
     salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),

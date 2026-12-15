@@ -266,6 +266,25 @@ begin
   n := jsonb_array_length(public.sales_forms(u_owner::uuid, b));
   assert n = 0, 'a setter reads no form of another setter''s lead';
 
+  -- ---- how a call went ----
+  perform pg_temp.as_user(u_owner);
+  assert pg_temp.refused(format('select public.sales_call_outcome(%L, %L)', c2, 'showed'), 'too_soon'), 'not before the call';
+  update public.coach_calls set starts_at = now() - interval '2 hours' where id = c2;
+  perform pg_temp.as_user(u_setter);
+  assert pg_temp.refused(format('select public.sales_call_outcome(%L, %L)', c2, 'showed'), 'not_found'), 'not by someone who cannot see the lead';
+  perform pg_temp.as_user(u_owner);
+  perform public.sales_call_outcome(c2, 'no_show');
+  assert (select l.kind = 'working' and l.noshow from public.coach_leads l where l.id = b), 'a no-show goes back to being worked, marked';
+  assert (select count(*) from public.coach_lead_tasks t where t.lead_id = b and t.what like 'They missed the call%' and t.who = u_setter2::uuid) = 1,
+    'with a task for their setter to book again';
+  perform public.sales_call_outcome(c2, 'no_show');
+  assert (select count(*) from public.coach_lead_tasks t where t.lead_id = b and t.what like 'They missed the call%') = 1, 'said twice, done once';
+  r := public.sales_figures(u_owner::uuid, (now() - interval '1 day')::date, (now() + interval '1 day')::date);
+  assert (r #>> '{rows,0,due}')::int = 1 and (r #>> '{rows,0,showed}')::int = 0 and (r #>> '{rows,0,noout}')::int = 0,
+    'the figures count it as a call that was due and did not show: ' || r::text;
+  r := public.sales_pub_state(u_owner::uuid);
+  assert (r ->> 'live')::boolean and not (r ->> 'on')::boolean and r ->> 'slug' = 'coach-calls-test', 'the state of the lead''s pages: ' || r::text;
+
   -- ---- nobody reads the tables ----
   assert not has_table_privilege('authenticated', 'public.coach_lead_forms', 'select')
      and not has_table_privilege('anon', 'public.coach_lead_forms', 'select')

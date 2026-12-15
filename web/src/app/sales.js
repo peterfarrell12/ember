@@ -545,11 +545,11 @@ export function eventWords(e, ctx = {}) {
               ? 'Booked a call from your booking page'
               : b.how === 'enquire'
                 ? 'Asked from your enquiry form'
-            : b.how === 'carried'
-              ? 'Carried over from your enquiries'
-              : b.how === 'import'
-                ? 'Brought in from a file'
-                : who + ' added them',
+                : b.how === 'carried'
+                  ? 'Carried over from your enquiries'
+                  : b.how === 'import'
+                    ? 'Brought in from a file'
+                    : who + ' added them',
         text: b.src ? 'From ' + (srcWords(b.src) || b.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase()) : '',
         tone: 'sys',
       };
@@ -629,6 +629,17 @@ export function eventWords(e, ctx = {}) {
         text: [b.n || '', b.at ? 'was ' + whenShort(b.at, ctx.tz) : '', b.why || ''].filter(Boolean).join(' · '),
         tone: b.by === 'lead' ? 'them' : 'sys',
       };
+    case 'call_went':
+      return {
+        head:
+          b.outcome === 'showed'
+            ? 'They showed for the call'
+            : b.outcome === 'no_show'
+              ? 'They did not show for the call'
+              : who + ' took back how the call went',
+        text: [b.n || '', b.at ? whenShort(b.at, ctx.tz) : ''].filter(Boolean).join(' · '),
+        tone: b.outcome === 'showed' ? 'good' : 'sys',
+      };
     case 'enquiry':
       return { head: 'Asked from your enquiry form', text: b.t || '', tone: 'them' };
     case 'form_sent':
@@ -697,7 +708,7 @@ const refuse = code => {
 };
 /**
  * Answers as the sales_* functions do, from a list in memory. Nothing it holds is sent anywhere.
- * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number }} seed
+ * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string }} seed
  */
 export function salesLocal(seed) {
   const me = seed.me,
@@ -764,7 +775,14 @@ export function salesLocal(seed) {
   const confirmTask = c => {
     const l = find(c.lead);
     if (callDay(c) > zoneParts(now(), callsOf(db.settings).tz).date)
-      db.tasks.push({ id: uid(), lead: c.lead, what: CONFIRM, due: plusDay(callDay(c), -1), tm: '', who: l.setter || c.closer || me });
+      db.tasks.push({
+        id: uid(),
+        lead: c.lead,
+        what: CONFIRM,
+        due: plusDay(callDay(c), -1),
+        tm: '',
+        who: l.setter || c.closer || me,
+      });
   };
   const confirmDrop = c => {
     const due = plusDay(callDay(c), -1);
@@ -845,6 +863,10 @@ export function salesLocal(seed) {
         else ev(l.id, 'src', { src: p.src });
       }
       if ('value' in p) set('value', p.value === '' || p.value == null ? null : Number(p.value), 'expected value');
+      if (p.qual && typeof p.qual === 'object' && JSON.stringify(p.qual) !== JSON.stringify(l.qual || {})) {
+        l.qual = p.qual;
+        changed.push('qualifying answers');
+      }
       if ('tags' in p && JSON.stringify(tagsClean(p.tags)) !== JSON.stringify(l.tags)) {
         l.tags = tagsClean(p.tags);
         changed.push('tags');
@@ -1041,6 +1063,37 @@ export function salesLocal(seed) {
         Object.assign(l, { stage: to.k, kind: 'working', stageAt: iso() });
       }
     },
+    salesCallOutcome: async (id, outcome) => {
+      const c = db.calls.find(x => x.id === id) || refuse('not_found'),
+        l = find(c.lead);
+      if (c.cancelledAt) refuse('closed');
+      if (outcome && !['showed', 'no_show'].includes(outcome)) refuse('bad_outcome');
+      if (outcome && new Date(c.at).getTime() > now() + 9e5) refuse('too_soon');
+      if ((c.outcome || null) === (outcome || null)) return;
+      c.outcome = outcome || null;
+      ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at, ...(outcome ? { outcome } : {}) });
+      if (l.kind !== 'booked' || !outcome) {
+        if (outcome === 'no_show') l.noshow = true;
+        return;
+      }
+      const to = stageForKind(stages(), outcome === 'showed' ? 'showed' : 'working');
+      ev(c.lead, 'stage', { from: l.stage, to: to.k, fk: 'booked', tk: to.kind });
+      Object.assign(l, { stage: to.k, kind: to.kind, stageAt: iso(), noshow: outcome === 'no_show' });
+      if (outcome === 'no_show')
+        db.tasks.push({
+          id: uid(),
+          lead: c.lead,
+          what: 'They missed the call: book another',
+          due: zoneParts(now(), callsOf(db.settings).tz).date,
+          tm: '',
+          who: l.setter || c.closer || me,
+        });
+    },
+    salesPubState: async () => ({
+      live: !!seed.live,
+      on: !!(db.settings.pub && db.settings.pub.on),
+      slug: seed.slug || '',
+    }),
     salesCallKey: async id => {
       const c = db.calls.find(x => x.id === id) || refuse('not_found');
       c.key = 'sample' + uid().replace(/-/g, '').slice(0, 30);

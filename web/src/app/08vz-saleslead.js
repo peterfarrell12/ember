@@ -87,8 +87,10 @@ function slOnePage() {
           : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned. People are won on the follow-up: set the next thing you will do.' : 'Nothing planned.'}</p>`
       }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
   const body = `${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slTimeline(l, one)}`;
-  const side = `${reach}${next}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
-  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : reach + next + body}</div><div class="sl-one-side">${desk ? side : slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
+  const calls = slcLeadCard(l),
+    more = slcQualCard(l) + slcFormsCard(l);
+  const side = `${reach}${calls}${next}${more}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
+  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : reach + calls + next + body}</div><div class="sl-one-side">${desk ? side : more + slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
 }
 A.slWentNo = () => {
   SLS.went = null;
@@ -168,7 +170,7 @@ A.slLogGo = async (d, el) => {
 /* ---------- the timeline ---------- */
 function slTimeline(l, one) {
   if (!one) return `<section class="card" id="slTl"><p class="empty">Opening their history.</p></section>`;
-  const ctx = { stages: SLS.stages, names: slNames(), me: slMe() },
+  const ctx = { stages: SLS.stages, names: slNames(), me: slMe(), tz: slcMyTz() },
     day = at => inDate(leadDay(at));
   let last = '';
   const rows = one.events
