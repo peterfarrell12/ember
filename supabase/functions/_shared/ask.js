@@ -152,6 +152,12 @@ const day = (v) =>
  * @param {any} row what `sales_lead_for_ai` returned
  * @returns {{ first: string, stage: string, src: string, days: string, wrote: string, notes: string, calls: string } | null}
  */
+/** An email address or a phone number someone wrote into a note or an enquiry is taken out before it is sent. */
+const noContact = (t) =>
+  String(t || "")
+    .replace(/[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}/gi, "[email]")
+    .replace(/\+?\d[\d ()./-]{6,}\d/g, "[number]");
+
 export function leadForAsk(row) {
   if (!row || typeof row !== "object") return null;
   const first = str(row.first, 40).split(" ")[0];
@@ -159,7 +165,7 @@ export function leadForAsk(row) {
   const list = (v, n, each) =>
     (Array.isArray(v) ? v : []).slice(0, n).map(each).filter(Boolean);
   const notes = list(row.notes, LEAD_ASK.notes, (x) => {
-    const t = str(x && x.t, LEAD_ASK.note);
+    const t = noContact(str(x && x.t, LEAD_ASK.note));
     return t ? `${day(x.at) || "undated"}: ${t}` : "";
   });
   const calls = list(row.calls, 6, (x) => {
@@ -172,7 +178,7 @@ export function leadForAsk(row) {
     stage: str(row.stage, 40) || "not said",
     src: str(row.src, 40) || "not said",
     days: isFinite(days) && days >= 0 ? String(Math.round(days)) : "not known",
-    wrote: str(row.wrote, LEAD_ASK.wrote) || "nothing",
+    wrote: noContact(str(row.wrote, LEAD_ASK.wrote)) || "nothing",
     notes: notes.length ? notes.join("\n") : "none",
     calls: calls.length ? calls.join("\n") : "none",
   };

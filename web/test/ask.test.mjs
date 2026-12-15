@@ -288,3 +288,13 @@ test('the source line says what was sent and what was not', () => {
   assert.match(aiFailWords('part_way', { made: 4, of: 10 }), /4 of 10/);
   assert.equal(aiFailWords('nope'), '');
 });
+
+test('an email or a phone number written into a note or an enquiry is taken out before it is sent', () => {
+  const v = leadForAsk({
+    first: 'Aoife',
+    wrote: 'Ring me on 087 123 4567 or aoife.b@example.com, I am 34 and train 3 days.',
+    notes: [{ at: '2026-12-10', t: 'Her work line is +353 (0)1 555-0199.' }],
+  });
+  assert.ok(!/087|4567|example\.com|555/.test(JSON.stringify(v)));
+  assert.match(v.wrote, /\[number\] or \[email\], I am 34 and train 3 days/);
+});

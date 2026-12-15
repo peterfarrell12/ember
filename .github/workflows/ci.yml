@@ -135,6 +135,9 @@ jobs:
       - name: Ember AI limits (use by task and side, the desk apart from the diary, an admin's figures and warning)
         working-directory: supabase
         run: npm run test:ailimits
+      - name: Ask Ember AI (a coach's memory, a lead as Ember AI may be told it, who only holds a seat)
+        working-directory: supabase
+        run: npm run test:askai
       - name: Ember challenges (joining, what is seen, the finishers wall, notifications only when asked for)
         working-directory: supabase
         run: npm run test:challenges
