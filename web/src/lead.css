@@ -290,3 +290,15 @@ textarea.ld-in {
 .ld-foot a:not(.brand) {
   color: var(--muted);
 }
+@media (prefers-color-scheme: dark) {
+  .ld-type[aria-pressed='true'],
+  .ld-day[aria-selected='true'],
+  .ld-time[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .ld-agree input {
+    accent-color: var(--ember);
+  }
+}

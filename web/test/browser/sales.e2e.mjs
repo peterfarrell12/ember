@@ -4,7 +4,9 @@
 // a card dragged to another column, Undo, the list with its search and filters, someone added and the same
 // person not added twice, a lead's page (what was said, a note pinned, a follow-up set and done, a detail
 // changed, the chat opened with a script), stages renamed, an empty workspace with the sample pipeline, a
-// setter who sees no money, and the phone at 390 and 320 in the dark. The database's rules are tested in
+// setter who sees no money, and the phone at 390 and 320 in the dark. Then calls: a call type from one tap, a
+// call booked from a lead, the Calls view, an outcome, questions, a form, the pages' set-up, the phone; and the
+// pages a lead opens (lead.html) with a stand-in for the database: booking, their own link, an enquiry, a form. The database's rules are tested in
 // supabase/tests/sales.sql and the plain rules in sales.test.mjs.
 //   node web/test/browser/sales.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
 import assert from 'node:assert/strict';
@@ -318,6 +320,287 @@ for (const [w, theme] of [
     },
   );
   await ph.context().close();
+}
+
+/* ----- round 2: calls, questions and forms in Sales, and the pages a lead opens ----- */
+const overflow = (pg, sel) =>
+  pg.evaluate(
+    q => [...document.querySelectorAll(q)].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length,
+    sel,
+  );
+const calls = await coachPage(br, s.url, { width: 1280, init: seed({ leads: 'people', slug: 'coach-test' }) });
+await step(
+  'Calls starts from one tap: a 30 minute intro call on weekdays, then a call booked from a lead',
+  async () => {
+    await open(calls);
+    await act(calls, 'slView', { v: 'calls' });
+    await calls.waitForSelector('#slcEmpty');
+    await calls.click('#slcStart');
+    await calls.waitForSelector('#slCalls');
+    const a = await lead(calls, 'Aoife');
+    await act(calls, 'slLeadOpen', { id: a.id });
+    await calls.click('#slcBookBtn');
+    await calls.waitForSelector('#slcBkTimes .slc-time');
+    await calls.click('#slcBkDays .slc-day:nth-child(2)');
+    await calls.click('#slcBkTimes .slc-time:nth-child(3)');
+    await calls.click('#slcBkGo');
+    await calls.waitForSelector('#slcWdT');
+    assert.match(await calls.inputValue('#slcWdT'), /^Hi Aoife, your intro call is booked for /);
+    await act(calls, 'close');
+    await settle(calls, 300);
+    assert.equal((await lead(calls, 'Aoife')).kind, 'booked');
+    assert.match(await calls.innerText('#slcLead'), /Intro call · 30 min/);
+    await calls.waitForFunction(() => /You booked a call/.test(document.querySelector('#slTl').innerText));
+    await shot(calls, 'sales-lead-call-1280');
+  },
+);
+await step('the Calls view lists it, moves it, and a call that is over asks how it went', async () => {
+  await home(calls, 'calls');
+  await calls.waitForSelector('#slCalls .slc-r');
+  assert.match(await calls.innerText('#slCalls'), /Aoife Brennan/);
+  await shot(calls, 'sales-calls-1280');
+  const a = await lead(calls, 'Aoife');
+  // the call is put in the past, as if its hour had gone by
+  await calls.evaluate(id => {
+    const c = window.__salesStand._db.calls.find(x => x.lead === id);
+    c.at = new Date(Date.now() - 2 * 36e5).toISOString();
+  }, a.id);
+  await act(calls, 'slRetry');
+  await calls.waitForSelector('#slCalls [data-g="needs"]');
+  await calls.click('#slCalls [data-g="needs"] [data-o="no_show"]');
+  await settle(calls, 400);
+  const now = await lead(calls, 'Aoife');
+  assert.equal(now.kind, 'working', 'a no show goes back to being worked');
+  assert.equal(now.noshow, true);
+  await act(calls, 'slView', { v: 'today' });
+  assert.match(await calls.innerText('#slToday'), /They missed the call: book another/);
+});
+await step('the owner sets questions, a form and the lead’s pages, which say they are not open yet', async () => {
+  await act(calls, 'slCallsEd', { tab: 'qs' });
+  await calls.waitForSelector('#slcQStarter');
+  await calls.click('#slcQStarter');
+  assert.equal(await calls.locator('#slcQs .slc-q').count(), 4);
+  await act(calls, 'slcTab', { t: 'forms' });
+  await calls.click('#slcFormStarter');
+  await act(calls, 'slcTab', { t: 'pages' });
+  await calls.waitForSelector('#slcNotLive');
+  assert.match(await calls.innerText('#slcEd'), /I agree to .* keeping my details/);
+  assert.match(await calls.innerText('#slcLinks'), /lead\.html\?b=coach-test&t=intro/);
+  await shot(calls, 'sales-pages-1280');
+  await calls.click('#slcEdSave');
+  await settle(calls, 400);
+  const set = (await db(calls)).settings;
+  assert.equal(set.qual.length, 4);
+  assert.equal(set.forms.length, 1);
+  assert.equal(!!(set.pub && set.pub.on), false, 'nothing is switched on for them');
+});
+await step('a lead’s page has their answers and a form sent as words to paste, never sent by Ember', async () => {
+  const t = await lead(calls, 'Tom');
+  await act(calls, 'slLeadOpen', { id: t.id });
+  await calls.waitForSelector('#slcQual');
+  await calls.selectOption('#slcQual select', { index: 1 });
+  await settle(calls, 300);
+  assert.equal(Object.keys((await lead(calls, 'Tom')).qual || {}).length, 1);
+  await calls.click('#slcFormBtn');
+  await calls.waitForSelector('#slcFmT');
+  assert.match(await calls.inputValue('#slcFmT'), /^Hi Tom, .*lead\.html\?f=/);
+  assert.match(await calls.innerText('#slcNotLive'), /will not open yet/);
+  await act(calls, 'close');
+  await settle(calls, 300);
+  assert.match(await calls.innerText('#slcForms'), /Application[\s\S]*not opened yet/);
+  assert.deepEqual(calls.qaErrors, []);
+});
+await calls.context().close();
+
+for (const [width, theme] of [
+  [390, 'dark'],
+  [320, 'light'],
+]) {
+  const ph = await coachPage(br, s.url, {
+    width,
+    height: 760,
+    theme,
+    init: seed({ leads: 'people', slug: 'coach-test' }),
+  });
+  await step(`calls on a phone at ${width}: booking, the list and the set-up fit the screen`, async () => {
+    await open(ph);
+    await act(ph, 'slView', { v: 'calls' });
+    await ph.click('#slcStart');
+    await ph.waitForSelector('#slCalls');
+    const a = await lead(ph, 'Aoife');
+    await act(ph, 'slBook', { lead: a.id });
+    await ph.waitForSelector('#slcBkTimes .slc-time');
+    assert.equal(await overflow(ph, '#slcBk *:not(.slc-days *)'), 0);
+    await shot(ph, `sales-book-${width}`);
+    await ph.click('#slcBkTimes .slc-time:nth-child(2)');
+    await ph.click('#slcBkGo');
+    await ph.waitForSelector('#slcWdT');
+    await act(ph, 'close');
+    await settle(ph, 300);
+    assert.equal(await wide(ph), 0);
+    await shot(ph, `sales-calls-${width}`);
+    for (const tab of ['types', 'hours', 'qs', 'forms', 'pages']) {
+      await act(ph, 'slCallsEd', { tab });
+      await ph.waitForSelector('#slcEd');
+      if (tab === 'types') await ph.click('.slc-type-n');
+      await settle(ph, 150);
+      assert.equal(await overflow(ph, '#slcEd *:not(.slc-tabs *)'), 0, tab + ' fits');
+      if (tab === 'hours') await shot(ph, `sales-hours-${width}`);
+      await act(ph, 'close');
+    }
+    assert.deepEqual(ph.qaErrors, []);
+  });
+  await ph.context().close();
+}
+
+/* the pages a lead opens (lead.html), with a stand-in for the database's sales_pub_* functions */
+const leadStand = () => {
+  const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const times = [1, 2, 3].flatMap(n => ['10:00', '10:30', '14:00'].map(t => `${day(n)}T${t}:00+00:00`));
+  const q = [{ id: 'goal', q: 'What do you want to achieve?', k: 'long', r: true }];
+  const st = { call: null, sent: [], form: false };
+  window.__leadSaw = st;
+  window.__leadStand = async (name, a) => {
+    st.sent.push(name);
+    if (name === 'sales_pub_page')
+      return a.p_slug === 'shut'
+        ? { error: 'off', name: 'Cillian McCahey' }
+        : {
+            name: 'Cillian McCahey',
+            photo: '',
+            tz: 'Europe/Dublin',
+            intro: 'A 30 minute call to see if we are a fit',
+            types: [{ id: 'intro', n: 'Intro call', mins: 30, where: 'Video call', ahead: 21, qs: q }],
+            enquiry: { qs: [] },
+          };
+    if (name === 'sales_pub_times' || name === 'sales_pub_call_times') return times;
+    if (name === 'sales_pub_book') {
+      if (!a.p.agree) return { error: 'no_consent' };
+      st.call = { at: a.p.at, cancelled: false, p: a.p };
+      return { ok: true, key: 'a'.repeat(36), at: a.p.at, mins: 30, n: 'Intro call' };
+    }
+    if (name === 'sales_pub_call')
+      return st.call
+        ? {
+            n: 'Intro call',
+            at: st.call.at,
+            mins: 30,
+            where: 'Video call',
+            link: '',
+            cancelled: st.call.cancelled,
+            done: false,
+            type: 'intro',
+            coach: 'Cillian McCahey',
+            photo: '',
+            tz: 'Europe/Dublin',
+            first: 'Saoirse',
+          }
+        : { error: 'not_found' };
+    if (name === 'sales_pub_move') return ((st.call.at = a.p_at), { ok: true, at: a.p_at });
+    if (name === 'sales_pub_cancel') return ((st.call.cancelled = true), { ok: true });
+    if (name === 'sales_pub_enquire') return a.p.agree ? { ok: true } : { error: 'no_consent' };
+    if (name === 'sales_pub_form')
+      return {
+        form: { title: 'Application', intro: '', secs: [{ t: 'What you want', qs: q }] },
+        done: st.form,
+        coach: 'Cillian McCahey',
+        photo: '',
+        first: 'Tom',
+      };
+    if (name === 'sales_pub_form_answer') return ((st.form = true), { ok: true });
+    return { error: 'not_found' };
+  };
+};
+const site = s.url.replace(/index\.html$/, '');
+for (const [width, theme] of [
+  [390, 'light'],
+  [320, 'dark'],
+]) {
+  const ctx = await br.newContext({ viewport: { width, height: 760 }, colorScheme: theme });
+  await ctx.addInitScript(leadStand);
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', e => errs.push(String(e.message)));
+  const go = async url => {
+    await pg.goto(site + url);
+    await pg.waitForSelector('#lead .ld-card');
+  };
+  await step(
+    `a lead books at ${width}: details first, a needed answer, a time, and nothing sent until the box is ticked`,
+    async () => {
+      await go('lead.html?b=shut');
+      assert.match(await pg.innerText('#lead'), /Cillian McCahey is not taking bookings here just now/);
+      await go('lead.html?b=coach-test&t=intro&from=instagram');
+      await pg.fill('#ldFirst', 'Saoirse');
+      await pg.fill('#ldEmail', 'not-an-email');
+      await pg.click('#ldNext');
+      assert.match(await pg.innerText('#ldErr'), /email address that works/);
+      await pg.fill('#ldEmail', 'saoirse@example.test');
+      await pg.click('#ldNext');
+      assert.match(await pg.innerText('#ldErr'), /needs an answer/);
+      await pg.fill('#ldQ-goal', 'A first 10k');
+      await pg.click('#ldNext');
+      await pg.waitForSelector('#ldTimes .ld-time');
+      assert.equal(await pg.isChecked('#ldAgree'), false);
+      assert.equal(await pg.isDisabled('#ldBook'), true, 'no time chosen yet');
+      await pg.click('#ldTimes .ld-time:nth-child(2)');
+      await pg.click('#ldBook');
+      assert.match(await pg.innerText('#ldErr'), /Tick the box/);
+      assert.equal(await pg.evaluate(() => window.__leadSaw.sent.includes('sales_pub_book')), false);
+      assert.equal(await overflow(pg, 'main *:not(.ld-days *)'), 0);
+      await shot(pg, `lead-book-${width}`);
+      await pg.check('#ldAgree');
+      await pg.click('#ldBook');
+      await pg.waitForSelector('#ldBooked');
+      const sent = await pg.evaluate(() => window.__leadSaw.call.p);
+      assert.equal(sent.tag, 'instagram');
+      assert.equal(sent.cv, 'draft-1');
+      assert.deepEqual(sent.answers, { goal: 'A first 10k' });
+      assert.match(await pg.innerText('#ldKeep'), /lead\.html\?c=a{36}$/);
+      assert.equal(await overflow(pg, 'main *'), 0);
+    },
+  );
+  await step(
+    `their own link at ${width} moves the call and cancels it; an enquiry and a form are sent once agreed`,
+    async () => {
+      // the same page keeps the stand-in's call: the lead's link is opened in place
+      await pg.evaluate(() => history.replaceState(null, '', 'lead.html?c=' + 'a'.repeat(36)));
+      const was = await pg.evaluate(() => window.__leadSaw.call.at);
+      await pg.evaluate(async () => {
+        const m = await import(document.querySelector('script[type=module]').src + '?again=' + Date.now());
+        return !!m;
+      });
+      await pg.waitForSelector('#ldCall');
+      await pg.click('#ldMove');
+      await pg.waitForSelector('#ldTimes .ld-time');
+      await pg.click('#ldDays .ld-day:nth-child(2)');
+      await pg.click('#ldTimes .ld-time:nth-child(1)');
+      await pg.click('#ldMoveGo');
+      await pg.waitForSelector('#ldSaid');
+      assert.notEqual(await pg.evaluate(() => window.__leadSaw.call.at), was);
+      await pg.click('#ldCancel');
+      await pg.click('#ldCancelGo');
+      await pg.waitForFunction(() => /was cancelled/.test(document.querySelector('#ldCall').innerText));
+      assert.equal(await pg.locator('#ldMove').count(), 0);
+      await go('lead.html?e=coach-test');
+      await pg.fill('#ldFirst', 'Padraig');
+      await pg.fill('#ldEmail', 'padraig@example.test');
+      await pg.click('#ldSend');
+      assert.match(await pg.innerText('#ldErr'), /Tick the box/);
+      await pg.check('#ldAgree');
+      await pg.click('#ldSend');
+      await pg.waitForSelector('#ldSent');
+      await go('lead.html?f=' + 'b'.repeat(36));
+      await pg.fill('#ldQ-goal', 'To feel strong');
+      await pg.check('#ldAgree');
+      assert.equal(await overflow(pg, 'main *'), 0);
+      await shot(pg, `lead-form-${width}`);
+      await pg.click('#ldSend');
+      await pg.waitForSelector('#ldSent');
+      assert.deepEqual(errs, []);
+    },
+  );
+  await ctx.close();
 }
 
 await br.close();

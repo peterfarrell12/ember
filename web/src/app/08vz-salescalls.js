@@ -293,9 +293,9 @@ A.slcBkGo = async (d, el) => {
     let id = bk.call;
     if (bk.call) await api.salesCallMove(bk.call, bk.at);
     else id = await api.salesCallBook(bk.lead, { type: bk.type, at: bk.at });
-    delete SLS.one[bk.lead];
     closeAll();
-    await slLoad(true);
+    // read before the words to paste open over the page: nothing redraws under a sheet
+    await Promise.all([slLoad(true), SLS.open === bk.lead ? slOneLoad(bk.lead, true) : delete SLS.one[bk.lead]]);
     render();
     const c = slcCall(id);
     if (c) slcWordsOpen(c, bk.call ? 'moved' : 'booked');
@@ -464,8 +464,7 @@ A.slcFormSend = async ({ lead, fid }) => {
       st = SLS.sample ? { live: false } : await slcState(),
       link = formLink(slcBase(), r.key),
       words = `Hi ${l.first}, before we talk, could you answer a few questions? It takes about five minutes: ${link}`;
-    delete SLS.one[lead];
-    await slcFormsLoad(lead, true);
+    await Promise.all([slcFormsLoad(lead, true), SLS.open === lead ? slOneLoad(lead, true) : delete SLS.one[lead]]);
     render();
     openSheet(
       `${sh(f.title + ' for ' + l.first)}<div class="sheet-b stack"><p class="small">This link is theirs alone and is shown once. Ember sends them nothing: copy the words and send them yourself.</p>${st.live ? '' : `<div class="banner" id="slcNotLive">${ic('lock')}<span>${SLS.sample ? 'A sample: this link opens nothing.' : 'The link will not open yet. Ember is finishing the wording people agree to on the pages a lead sees; you are told here when they open.'}</span></div>`}<textarea class="inp" id="slcFmT" rows="4" aria-label="The words to send">${esc(words)}</textarea></div><div class="sheet-f"><button class="btn ghost" data-act="close">Done</button><button class="btn ember" data-act="slcFmCopy" id="slcFmCopy">${ic('copy')} Copy the words</button></div>`,
