@@ -519,7 +519,9 @@ const coHomeTab = () => (coDesk() || guided() ? 'home' : 'clients');
 const modeSideHtml = () =>
   amCoach()
     ? `<button class="sb-mode" data-act="modeToggle" data-tour="nav.mode" role="switch" aria-checked="${isCoach() ? 'true' : 'false'}" aria-label="${isCoach() ? 'Coach view. Switch to your own view' : 'Your own view. Switch to coach view'}">${modeSegHtml()}</button>`
-    : '';
+    : slSeat()
+      ? seatSideHtml()
+      : '';
 A.modeToggle = () => {
   // a coach who agreed only to the coach terms is asked about their own health information before their diary
   if (P.mode === 'coach' && guided() && !DEMO && !consentOf(CONSENT).health) {
@@ -613,6 +615,9 @@ function renderChrome() {
     m.removeAttribute('role');
     m.removeAttribute('aria-checked');
   }
+  // a setter or closer who does not coach has Sales and Me where a coach has Coach and Me (08vz-salesseat.js)
+  if (!sw && !co && slSeat()) seatChip(m, wide || mine);
+  document.body.classList.toggle('slseat', slSeatMode());
   document.body.classList.toggle('amco', sw && !co);
   $('#brandTag').textContent = gy ? 'Gym' : 'Coach';
   $('#brandTag').style.borderColor = '';
@@ -635,7 +640,9 @@ function renderChrome() {
   $('nav.tabs').innerHTML = wide
     ? coSidebar()
     : mine
-      ? meSidebar()
+      ? slSeatMode()
+        ? seatSidebar()
+        : meSidebar()
       : gy
         ? tab('gday', 'home', 'Today') +
           tab('gtime', 'cal', 'Timetable') +
@@ -644,7 +651,9 @@ function renderChrome() {
           `<button class="tab" data-act="modeBack">${ic('swap')}My view</button>`
         : co
           ? coTabs(tab)
-          : meTabs(tab);
+          : slSeatMode()
+            ? seatTabs()
+            : meTabs(tab);
   msegSlide();
 }
 /* On a computer a coach's photo beside the bell opens a small menu: their page (in the coach view, once

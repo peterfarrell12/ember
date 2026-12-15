@@ -186,7 +186,7 @@ A.slxRes = ({ r }) => {
   SLX.res = SLX.res === r ? '' : r;
   slxEndDraw();
   const f = $('#slxMore input, #slxMore select');
-  if (f && coDesk()) f.focus();
+  if (f && slDesk()) f.focus();
 };
 A.slxWhy = ({ k }, el) => {
   SLX.why = k;
@@ -632,7 +632,7 @@ A.slxPayNew = ({ ref }) => {
   };
   slxSaleDraw();
   if ($('#slxPayF')) $('#slxPayF').scrollIntoView({ block: 'nearest' });
-  if ($('#slxPayAmt') && coDesk()) $('#slxPayAmt').focus();
+  if ($('#slxPayAmt') && slDesk()) $('#slxPayAmt').focus();
 };
 A.slxPayEd = ({ id }) => {
   const ed = SLX.ed,

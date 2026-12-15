@@ -46,7 +46,7 @@ function slOnePage() {
   const l = slLead(SLS.open),
     one = SLS.one[l.id];
   if (!one) slOneLoad(l.id);
-  const desk = coDesk(),
+  const desk = slDesk(),
     st = slStageOf(l),
     ways = openChat(l),
     // back from another app after a tap on a way to reach them: offer to write down what was said
@@ -369,7 +369,7 @@ function slPeople(l) {
             `<option value="${esc(p.id)}" ${cur === p.id ? 'selected' : ''}>${esc(p.id === slMe() ? 'You' : p.name)}</option>`,
         )
         .join('')}</select></label>`;
-  return `<section class="card stack" id="slPeople"><h2>Who looks after them</h2><div class="sl-two">${sel('setter', l.setter, setters, slOwner() || !l.setter || l.setter === slMe())}${sel('closer', l.closer, closers, slOwner())}</div></section>`;
+  return `<section class="card stack" id="slPeople"><div class="between"><h2>Who looks after them</h2>${slTakeBtn(l)}</div><div class="sl-two">${sel('setter', l.setter, setters, slOwner() || !l.setter || l.setter === slMe())}${sel('closer', l.closer, closers, slOwner())}</div></section>`;
 }
 I.slAssign = async el => {
   const id = SLS.open,

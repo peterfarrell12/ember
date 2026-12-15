@@ -4,7 +4,7 @@
 // dark. The plain rules are in salesreport.test.mjs and the database's own figures in supabase/tests/sales.sql.
 //   node web/test/browser/salesround4.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
 import assert from 'node:assert/strict';
-import { serve, browser, coachPage, act, settle } from '../qa/boot.mjs';
+import { serve, browser, coachPage, mePage, act, settle } from '../qa/boot.mjs';
 
 const ago = h => new Date(Date.now() - h * 36e5).toISOString();
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -155,6 +155,88 @@ for (const width of [390, 320]) {
     assert.deepEqual(ph.qaErrors, []);
   });
   await ph.context().close();
+}
+
+// the test's own way in waits for the everyday bar, so the seat is switched on once the page is up
+const seatPage = async o => {
+  const pg = await mePage(br, s.url, o);
+  await pg.evaluate(() => (window.__salesStand.seatOnly = true));
+  await act(pg, 'tab', { tab: 'today' });
+  return pg;
+};
+// a setter who does not coach: Sales is where they open, with a bar of their own and the pool to take from
+const team = [{ id: 'me', seat: 's1', name: 'Sam Setter', setter: true, closer: false, status: 'active' }];
+const seatWorld = () =>
+  world({
+    role: 'setter',
+    people: team,
+    leads: [
+      lead('p1', 'Paula', 'ig', 'new', { firstTouch: null, setter: null }),
+      lead('p2', 'Quinn', 'ref', 'working', { setter: null }),
+      lead('m1', 'Mine', 'ig', 'working', { setter: 'me' }),
+    ],
+  });
+{
+  const ph = await seatPage({ width: 390, height: 780, init: seed(seatWorld()) });
+  await step('a setter who does not coach opens in Sales, with Today, Leads, Add, Calls and More', async () => {
+    await ph.waitForSelector('#slPage');
+    const bar = await ph.$$eval('nav.tabs .tab', l => l.map(b => b.textContent.replace(/\d+/g, '').trim()));
+    assert.deepEqual(bar, ['Today', 'Leads', 'Calls', 'More']);
+    assert.equal(await ph.locator('nav.tabs #seatAdd').count(), 1);
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="sl-today"]', 'aria-current'), 'page');
+    assert.equal(await ph.getAttribute('#chipMode', 'role'), 'switch');
+    assert.match(await ph.innerText('#chipMode'), /Sales\s*Me/);
+    assert.doesNotMatch(await ph.innerText('#slPage'), /€|Invite as a client|Stages and settings/);
+    await shot(ph, 'seat-today-390');
+  });
+  await step('the pool: people nobody has taken, and Take makes one theirs', async () => {
+    await ph.waitForSelector('#slPool');
+    assert.equal(await ph.locator('#slPool .seat-pool-r').count(), 2);
+    await ph.click('#slPool .seat-pool-r[data-lead="p1"] [data-act="slTake"]');
+    await ph.waitForFunction(() => document.querySelectorAll('#slPool .seat-pool-r').length === 1);
+    const mine = await ph.evaluate(() =>
+      window.__salesStand.salesLeads('me').then(l => l.find(x => x.id === 'p1').setter),
+    );
+    assert.equal(mine, 'me');
+  });
+  await step('the bar moves between the pipeline, calls and More, and More leads to their own Ember', async () => {
+    await ph.click('nav.tabs [data-tab="sl-board"]');
+    await ph.waitForSelector('#slBoard');
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="sl-board"]', 'aria-current'), 'page');
+    await ph.click('nav.tabs [data-tab="sl-calls"]');
+    await settle(ph, 200);
+    assert.equal(await ph.getAttribute('nav.tabs [data-tab="sl-calls"]', 'aria-current'), 'page');
+    await ph.click('nav.tabs [data-tab="sl-more"]');
+    await ph.waitForSelector('#seatMore');
+    assert.match(await ph.innerText('#seatWho'), /as a setter.*never its clients/);
+    assert.equal(await overflow(ph, '#seatMore *'), 0);
+    await shot(ph, 'seat-more-390');
+    await ph.click('#seatMore [data-act="slSeatToggle"]');
+    await ph.waitForSelector('nav.tabs [data-tab="today"]');
+    assert.equal(await ph.locator('#slPage, #seatMore').count(), 0);
+    assert.equal(await ph.locator('nav.tabs [data-tab="hub"]').count(), 1);
+    await ph.click('#chipMode');
+    await ph.waitForSelector('#slPage');
+    assert.deepEqual(ph.qaErrors, []);
+  });
+  await ph.context().close();
+  const pc = await seatPage({ width: 1280, init: seed(seatWorld()) });
+  await step('on a computer a seat has a short side bar of Sales and nothing of a coach’s', async () => {
+    await pc.waitForSelector('#slPage');
+    const items = await pc.$$eval('nav.tabs .sb-i', l => l.map(b => b.textContent.replace(/\d+/g, '').trim()));
+    assert.deepEqual(items, ['Today', 'Pipeline', 'Leads', 'Calls', 'Report', 'More', 'Settings']);
+    assert.equal(await pc.locator('#seatSwitch').count(), 1);
+    await pc.click('nav.tabs .sb-i[data-v="board"]');
+    await pc.waitForSelector('#slBoard');
+    await pc.click('nav.tabs .sb-i[data-v="list"]');
+    await pc.click('#slList tr[data-lead="p2"]');
+    await pc.waitForSelector('#slTakeBtn');
+    await shot(pc, 'seat-lead-1280');
+    assert.equal(await pc.locator('#slEnd [data-act="slInvite"]').count(), 0);
+    assert.equal(await pc.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    assert.deepEqual(pc.qaErrors, []);
+  });
+  await pc.context().close();
 }
 
 await br.close();

@@ -5,7 +5,15 @@
    percentage. Money is the coach's own typing (Typed in), what is expected is marked Expected, and neither
    is drawn inside the phone apps or for a seat the owner has not shown money to. The export names sources
    and the team, never a lead. Nothing here goes to Ember AI. */
-const SLR = { p: '', by: 'src', data: {}, busy: '', err: '' };
+const SLR = {
+  row: /** @type {any} */ (null),
+  rowBusy: '',
+  p: '',
+  by: 'src',
+  data: {},
+  busy: '',
+  err: '',
+};
 const slrPeriod = () => SLR.p || LS.get('ember:slrP') || 'tm';
 const slrCash = () => slMoney() && !isNative();
 const slrBys = () =>
@@ -44,7 +52,41 @@ async function slrLoad() {
 /** After anything in the pipeline changes, the report is asked for again when it is next opened. */
 const slrStale = () => {
   SLR.data = {};
+  SLR.row = null;
 };
+
+/* The figures row at the top of Today: this month so far in four numbers, each counted by sales_figures like
+   the report under it. Nothing is drawn until there is something to count, and money only where the report
+   would show it. */
+async function slFigLoad(key) {
+  if (SLR.rowBusy === key) return;
+  SLR.rowBusy = key;
+  const { r } = srRanges('tm', today());
+  try {
+    const got = await (await slApi()).salesFigures(SLS.ws, r.from, r.to, '');
+    SLR.row = { key, x: srTotal(got.rows) };
+  } catch (e) {
+    SLR.row = { key, x: null }; // not counted: the row is left out, and the report says why when opened
+  }
+  SLR.rowBusy = '';
+  if (S.tab === 'biz' && slView() === 'today') render();
+}
+function slFigRow() {
+  if (SLS.sample || !SLS.leads.length) return '';
+  const key = [SLS.ws, today()].join('|');
+  if (!SLR.row || SLR.row.key !== key) {
+    slFigLoad(key);
+    return '';
+  }
+  const x = SLR.row.x;
+  if (!x || !(x.leads || x.showed || x.won || x.collected)) return '';
+  const cell = (k, n, label) =>
+    `<div class="slf-c" data-k="${k}"><b class="tn">${n}</b><span class="tiny muted">${label}</span></div>`;
+  return `<button class="card slf" id="slFigs" data-act="slView" data-v="report" aria-label="This month so far. Open the report">
+    <span class="tiny muted slf-t">This month so far</span>
+    <span class="slf-row">${cell('leads', x.leads, x.leads === 1 ? 'new lead' : 'new leads')}${cell('showed', x.showed, x.showed === 1 ? 'call held' : 'calls held')}${cell('won', x.won, 'said yes')}${slrCash() && x.collected != null ? cell('cash', esc(moneyWords(x.collected, slCur())), 'collected <i class="slf-m">Typed in</i>') : ''}</span>
+    <span class="slf-go">${ic('chev-r')}</span></button>`;
+}
 
 function slReport() {
   const p = slrPeriod(),

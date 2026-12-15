@@ -201,6 +201,7 @@ function openMenu(anchor, items) {
 /* ---------- main render ---------- */
 function render() {
   if (!S.ready) return;
+  slSeatSync(); // a setter or closer who does not coach opens in Sales (08vz-salesseat.js)
   renderChrome();
   asFab();
   remSync();
@@ -216,7 +217,7 @@ function render() {
   cs.querySelector('span').textContent = st.count;
   cs.title = st.atRisk ? 'Log something today to keep your streak' : 'Day streak';
   $('#chipGems span').textContent = fmt(P.gems);
-  const curTab = navNew() ? nvCur() : S.tab;
+  const curTab = slSeatMode() ? seatLit() : navNew() ? nvCur() : S.tab;
   $$('nav.tabs .tab, nav.tabs .fab.home').forEach(b =>
     b.dataset.tab === curTab ||
     (b.dataset.tab === 'library' && typeof lbIsTab === 'function' && isCoach() && lbIsTab(S.tab)) ||
@@ -227,7 +228,7 @@ function render() {
   const m = $('#main');
   $('#chipYou').classList.toggle('on', S.tab === 'you' || S.tab === 'settings');
   applyTheme();
-  const cols = meDesk();
+  const cols = meDesk() && !(slSeatMode() && ['biz', 'slmore'].includes(S.tab));
   // a box being typed in on the page keeps its place when the page is drawn again under it
   const at = /** @type {HTMLInputElement} */ (document.activeElement),
     typing = at && at.id && m.contains(at) && /^(INPUT|TEXTAREA)$/.test(at.tagName) ? at.id : '';
@@ -250,38 +251,40 @@ function render() {
       ? viewGym()
       : isCoach()
         ? viewCoach()
-        : S.tab === 'today'
-          ? viewToday()
-          : S.tab === 'hub' && navNew()
-            ? viewHub()
-            : S.tab === 'you' && navNew()
-              ? viewMoreNew()
-              : S.tab === 'pbuild' && guided()
-                ? viewMyBuild()
-                : S.tab === 'train'
-                  ? navNew()
-                    ? viewTrainNew()
-                    : viewTrain()
-                  : S.tab === 'nutrition' && navNew()
-                    ? viewNutrition()
-                    : S.tab === 'cookbook' && navNew()
-                      ? viewCookbook()
-                      : S.tab === 'shop' && navNew()
-                        ? viewShop()
-                        : S.tab === 'myck' && navNew()
-                          ? viewMyCk()
-                          : S.tab === 'progress'
-                            ? (navNew() && !mineOn() ? nvBackHead('Progress', 'today', 'nvProgress') : '') +
-                              viewProgress()
-                            : S.tab === 'quests'
-                              ? questsHead() + viewQuests()
-                              : S.tab === 'devices' && navNew()
-                                ? viewDevices()
-                                : S.tab === 'cal' && navNew()
-                                  ? viewCal()
-                                  : S.tab === 'settings' && guided()
-                                    ? viewMySettings()
-                                    : viewMore()) +
+        : slSeatMode() && ['biz', 'slmore'].includes(S.tab)
+          ? viewSeat()
+          : S.tab === 'today'
+            ? viewToday()
+            : S.tab === 'hub' && navNew()
+              ? viewHub()
+              : S.tab === 'you' && navNew()
+                ? viewMoreNew()
+                : S.tab === 'pbuild' && guided()
+                  ? viewMyBuild()
+                  : S.tab === 'train'
+                    ? navNew()
+                      ? viewTrainNew()
+                      : viewTrain()
+                    : S.tab === 'nutrition' && navNew()
+                      ? viewNutrition()
+                      : S.tab === 'cookbook' && navNew()
+                        ? viewCookbook()
+                        : S.tab === 'shop' && navNew()
+                          ? viewShop()
+                          : S.tab === 'myck' && navNew()
+                            ? viewMyCk()
+                            : S.tab === 'progress'
+                              ? (navNew() && !mineOn() ? nvBackHead('Progress', 'today', 'nvProgress') : '') +
+                                viewProgress()
+                              : S.tab === 'quests'
+                                ? questsHead() + viewQuests()
+                                : S.tab === 'devices' && navNew()
+                                  ? viewDevices()
+                                  : S.tab === 'cal' && navNew()
+                                    ? viewCal()
+                                    : S.tab === 'settings' && guided()
+                                      ? viewMySettings()
+                                      : viewMore()) +
     (cols ? '</div>' : '');
 }
 function bar(cur, goal, cls = '') {

@@ -208,6 +208,7 @@ export const COACH_SCREENS = [
       '08vz-salescalls.js',
       '08vz-salesclose.js',
       '08vz-salesreport.js',
+      '08vz-salesseat.js',
       'sales.js',
       'salescalls.js',
       'salesclose.js',
