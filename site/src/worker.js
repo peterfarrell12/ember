@@ -2,6 +2,8 @@
 // before, by Cloudflare's static assets, without this code running. Anything else comes here:
 //   /<address>           a coach's page (site/src/page.js), read through coach_page_web, counted as a visit
 //   /<address>/enquire   the page's form, sent on to the `page` server function, then the thank-you page
+//   /<address>/<code>    one of the coach's lead magnets or forms on their own, and its send
+//   /_d/<key>            a magnet's download: the key (seven days) is turned into a six-hour link to the file
 //   /_c/<path>           a coach's cover picture, read from the page-covers bucket and served from here
 //   /sitemap.xml         Ember's sitemap, with each listed coach's page
 //   /robots.txt          where the sitemap is
@@ -12,12 +14,16 @@
 import {
   pageHtml,
   thanksHtml,
+  itemHtml,
+  itemThanksHtml,
+  goneHtml,
   sendError,
   sitemapXml,
   isBot,
   formOf,
   slugOf,
   codeOf,
+  itemCodeOf,
 } from "./page.js";
 
 const CSP = [
@@ -67,6 +73,33 @@ const rest = (env, path, body) =>
     },
     body: JSON.stringify(body || {}),
   });
+
+const toFunction = (env, req, body) =>
+  fetch(`${env.SUPABASE_URL}/functions/v1/page`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: env.SUPABASE_KEY,
+      Authorization: "Bearer " + env.SUPABASE_KEY,
+      "X-Ember-Net": req.headers.get("CF-Connecting-IP") || "",
+      "X-Ember-Page": env.PAGE_KEY || "",
+    },
+    body: JSON.stringify(body),
+  })
+    .then((r) => r.json().catch(() => ({ error: "failed" })))
+    .catch(() => ({ error: "failed" }));
+
+async function readItem(env, slug, code, key) {
+  const r = await rest(
+    env,
+    "coach_page_item",
+    key
+      ? { p_slug: slug, p_code: code, p_key: key }
+      : { p_slug: slug, p_code: code },
+  );
+  if (!r.ok) throw new Error("item " + r.status);
+  return r.json();
+}
 
 async function readPage(env, slug, key) {
   const r = await rest(
@@ -130,6 +163,25 @@ export default {
       });
     }
 
+    // a magnet's download: never cached, never indexed, and the file's own link only ever in the redirect
+    if (parts[0] === "_d" && parts.length === 2) {
+      const k = parts[1].toLowerCase();
+      if (!/^[0-9a-f]{36}$/.test(k)) return html(goneHtml(), 410);
+      if (req.method !== "GET") return new Response(null, { status: 405 });
+      const out = await toFunction(env, req, { download: k });
+      if (out && out.ok && /^https:\/\//.test(out.url || ""))
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: out.url,
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Robots-Tag": "noindex",
+          },
+        });
+      return html(goneHtml(), 410, { "X-Robots-Tag": "noindex" });
+    }
+
     if (parts.length < 1 || parts.length > 2) return notFound(env, req);
     const asked = decodeURIComponent(parts[0]);
     const slug = slugOf(asked);
@@ -170,11 +222,74 @@ export default {
         campaign: url.searchParams.get("utm_campaign") || "",
       },
       preview: !!page.preview,
+      previewKey: page.preview ? key : "",
       now: Date.now(),
     };
 
+    // a lead magnet or a form on its own
+    if (parts.length === 2 && parts[1] !== "enquire") {
+      const code = itemCodeOf(decodeURIComponent(parts[1]));
+      if (!code) return notFound(env, req);
+      let it;
+      try {
+        it = await readItem(env, slug, code, page.preview ? key : "");
+      } catch (e) {
+        it = null;
+      }
+      if (!it) return notFound(env, req);
+      const noIndex = { "X-Robots-Tag": "noindex" };
+      if (req.method === "GET" || req.method === "HEAD")
+        return html(itemHtml(it, opts), 200, noIndex);
+      if (req.method !== "POST") return new Response(null, { status: 405 });
+      const f = formOf(await req.formData());
+      if (it.page && it.page.preview)
+        return html(
+          itemHtml(it, {
+            ...opts,
+            form: {
+              values: f,
+              error: "This is a preview, so the form does not send.",
+            },
+          }),
+          200,
+          noIndex,
+        );
+      if (f.hp)
+        return html(itemThanksHtml(it, { first: f.first }), 200, noIndex);
+      if (f.t0 && Date.now() - f.t0 < 2500)
+        return html(
+          itemHtml(it, {
+            ...opts,
+            code: f.s,
+            form: { values: f, error: sendError("too_fast", true) },
+          }),
+          422,
+          noIndex,
+        );
+      const out = await toFunction(env, req, {
+        slug,
+        code,
+        first: f.first,
+        last: f.last,
+        email: f.email,
+        news: f.news,
+        s: f.s,
+        answers: f.answers,
+        tz: (req.cf && req.cf.timezone) || "",
+      });
+      if (out && out.ok) return html(itemThanksHtml(it, out), 200, noIndex);
+      return html(
+        itemHtml(it, {
+          ...opts,
+          code: f.s,
+          form: { values: f, error: sendError(out && out.error, true) },
+        }),
+        422,
+        noIndex,
+      );
+    }
+
     if (parts.length === 2) {
-      if (parts[1] !== "enquire") return notFound(env, req);
       if (req.method !== "POST")
         return Response.redirect(`${url.origin}/${slug}#enquire`, 303);
       const f = formOf(await req.formData());

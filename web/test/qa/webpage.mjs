@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { act, settle } from './boot.mjs';
-import { local, closeSheets } from './local.mjs';
+import { local, closeSheets, until, celebrations } from './local.mjs';
 import { pageHtml, thanksHtml } from '../../../site/src/page.js';
 
 const arg = (k, d) => {
@@ -19,6 +19,7 @@ fs.mkdirSync(path.join(out, 'shots'), { recursive: true });
 const L = await local({ port: +arg('port', 8797), build: !process.argv.includes('--no-build') });
 const { admin } = L;
 const me = { tag: 'coach', email: `qa-web-${Date.now()}@example.test` };
+const cl = { tag: 'client', email: `qa-webc-${Date.now()}@example.test`, name: 'Niamh' };
 const shot = (pg, name) =>
   pg.screenshot({ path: path.join(out, `shots/web.${name}.jpg`), type: 'jpeg', quality: 80, fullPage: true });
 let fails = 0;
@@ -75,6 +76,8 @@ try {
       () => {},
     );
   const pg = await L.signIn(me, { width: 1280, height: 860 });
+  pg.on('pageerror', e => console.log('     page error:', e.message));
+  pg.on('console', m => m.type() === 'error' && console.log('     console:', m.text().slice(0, 200)));
   await L.firstRun(pg);
 
   await step('On the web shows the draft, the address and the four starter links', async () => {
@@ -93,12 +96,22 @@ try {
     await pg.fill('#wpSub', 'Online, from Galway.');
     await pg.fill('#wpS-who', 'Parents with an hour three times a week.');
     await pg.click('[data-act="wpSecMove"][data-k="who"][data-d="-1"]');
+    // the page is drawn beside the editor as it is typed, with no request to the site
+    const pv = pg.frameLocator('#wpPv');
+    await pv.locator('.hl').filter({ hasText: 'Strength coaching for busy parents' }).waitFor({ timeout: 5000 });
+    const order = await pv.locator('section h2').allTextContents();
+    assert.ok(order.length >= 2, 'the sections are drawn');
+    await pg.fill('#wpH', 'Strength coaching for busy parents, online');
+    await pv.locator('.hl').filter({ hasText: 'online' }).waitFor({ timeout: 5000 });
+    await pg.click('[data-act="wpPvW"][data-w="1280"]');
+    await settle(pg, 300);
     await shot(pg, 'editor-1280');
+    await pg.fill('#wpH', 'Strength coaching for busy parents');
     await pg.click('#wpGo');
     await settle(pg, 1200);
     const { data: row } = await admin.from('coach_pages').select('*').eq('coach_id', me.id).single();
     assert.equal(row.headline, 'Strength coaching for busy parents');
-    assert.deepEqual(row.ord, ['who', 'about', 'offers', 'how']);
+    assert.deepEqual(row.ord, ['who', 'about', 'offers', 'how', 'results', 'faqs', 'team']);
     assert.equal(row.state, 'draft');
   });
   await step('Publish: it says it waits for Ember to open public pages', async () => {
@@ -121,6 +134,173 @@ try {
     await shot(pg, 'qr-1280');
     await closeSheets(pg);
   });
+  await step('the editor keeps an offer and a question, and leaves an unanswered starter off the page', async () => {
+    await act(pg, 'webOpen');
+    await pg.waitForSelector('#wpEd');
+    await pg.click('[data-act="wpPlanAdd"]');
+    await pg.fill('#wpPlans .wp-plan [data-pf="n"]', '12 weeks online');
+    await pg.fill('#wpPlans .wp-plan [data-pf="l"]', 'For anyone starting again');
+    await pg.fill('#wpPlans .wp-plan [data-pf="pts"]', 'A programme built for you\nA check-in every week');
+    await pg.fill('#wpPlans .wp-plan [data-pf="from"]', '€149 a month');
+    await pg.click('[data-act="wpFaqAdd"][data-q="Do I need a gym?"]');
+    await pg.fill('#wpFaqs .wp-faq [data-ff="a"]', 'No. A pair of dumbbells is enough to start.');
+    await pg.click('[data-act="wpFaqAdd"][data-q="What does it cost?"]');
+    // moving a section keeps what was typed
+    await pg.click('[data-act="wpSecMove"][data-k="faqs"][data-d="-1"]');
+    assert.equal(await pg.inputValue('#wpFaqs .wp-faq [data-ff="a"]'), 'No. A pair of dumbbells is enough to start.');
+    await shot(pg, 'editor-deeper-1280');
+    await pg.click('#wpGo');
+    await settle(pg, 1200);
+    const { data: row } = await admin.from('coach_pages').select('plans, faqs, ord').eq('coach_id', me.id).single();
+    assert.deepEqual(row.plans, [
+      {
+        n: '12 weeks online',
+        l: 'For anyone starting again',
+        pts: ['A programme built for you', 'A check-in every week'],
+        from: '€149 a month',
+      },
+    ]);
+    assert.equal(row.faqs.length, 2);
+    assert.deepEqual(row.ord.slice(4), ['faqs', 'results', 'team']);
+    const { data: web } = await admin.rpc('coach_page_web', { p_slug: slug, p_key: null }).then(
+      x => x,
+      () => ({ data: null }),
+    );
+    if (web) assert.equal((web.faqs || []).length, 1, 'only the answered question is public');
+  });
+  await step('a free download and a form of its own are made, refused a health question, and listed', async () => {
+    await act(pg, 'wpMagOpen');
+    await pg.fill('#wmT', 'Seven high-protein breakfasts');
+    await pg.click('#wmLive');
+    await pg.click('#wmGo');
+    await settle(pg, 500);
+    assert.ok(await pg.locator('#wmGo').count(), 'a live download without a file is not saved');
+    await pg.setInputFiles('#wmFi', {
+      name: 'breakfasts.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'),
+    });
+    await pg.waitForFunction(() => /breakfasts\.pdf/.test(document.querySelector('#wmF').innerText), null, {
+      timeout: 20000,
+    });
+    await shot(pg, 'download-1280');
+    await pg.click('#wmGo');
+    await pg.waitForSelector('#wpItems .wp-i', { timeout: 20000 });
+    await act(pg, 'wpFormOpen');
+    await pg.fill('#wfT', 'January group');
+    await act(pg, 'wpQAdd');
+    await pg.fill('#wfQs .wp-q [data-qf="q"]', 'Any injuries we should know about?');
+    await pg.click('#wfLive');
+    await pg.click('#wfGo');
+    await settle(pg, 500);
+    assert.ok(await pg.locator('#wfGo').count(), 'a health question is refused');
+    await pg.fill('#wfQs .wp-q [data-qf="q"]', 'What would you most like help with?');
+    await pg.selectOption('#wfQs .wp-q [data-qf="k"]', 'one');
+    await pg.waitForSelector('#wfQs [data-qf="opts"]');
+    await pg.fill('#wfQs [data-qf="opts"]', 'Getting stronger\nLosing weight\nFeeling better');
+    await pg.fill('#wfN', '12');
+    await shot(pg, 'form-1280');
+    await pg.click('#wfGo');
+    await until('both listed', async () => (await pg.locator('#wpItems .wp-i').count()) === 2);
+    const t = await pg.innerText('#wpItems');
+    assert.match(t, /seven-high-protein-breakfasts/);
+    assert.match(t, /january-group/);
+    const { data: f } = await admin.from('coach_page_forms').select('qs, cap, live').eq('coach_id', me.id).single();
+    assert.deepEqual(f.qs, [
+      {
+        q: 'What would you most like help with?',
+        k: 'one',
+        opts: ['Getting stronger', 'Losing weight', 'Feeling better'],
+      },
+    ]);
+    assert.equal(f.cap, 12);
+    assert.equal(f.live, true);
+  });
+  await step('pictures to share are drawn in three sizes', async () => {
+    await act(pg, 'wpPics');
+    await pg.waitForSelector('#wppPv img', { timeout: 20000 });
+    for (const k of ['square', 'story', 'card']) {
+      await pg.click(`[data-act="wpPicSize"][data-k="${k}"]`);
+      await pg.waitForFunction(
+        want => {
+          const im = document.querySelector('#wppPv img');
+          return im && im.naturalWidth === want;
+        },
+        k === 'card' ? 1240 : 1080,
+        { timeout: 20000 },
+      );
+      await settle(pg, 400);
+      await pg
+        .locator('#wppPv')
+        .screenshot({ path: path.join(out, `shots/web.picture-${k}.jpg`), type: 'jpeg', quality: 80 });
+    }
+    await closeSheets(pg);
+  });
+  await step('a result is asked of a client, who agrees in their app; then it is on the page', async () => {
+    const { data: u, error } = await admin.auth.admin.createUser({ email: cl.email, email_confirm: true });
+    if (error) throw error;
+    cl.id = u.user.id;
+    const { data: lk, error: le } = await admin
+      .from('coach_links')
+      .insert({
+        coach_id: me.id,
+        client_id: cl.id,
+        code: 'QW' + String(Date.now()).slice(-6),
+        status: 'active',
+        coach_name: 'Aoife',
+        client_name: 'Niamh Kelly',
+        accepted_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single();
+    if (le) throw le;
+    await biz(pg);
+    await pg.waitForSelector('#wpRes [data-act="wpResOpen"]', { timeout: 20000 });
+    await pg.click('#wpRes [data-act="wpResOpen"]');
+    await pg.fill('#wrW', 'Ran her first 5 km after twelve weeks, having never run before.');
+    await pg.fill('#wrWho', 'Niamh, Galway');
+    await pg.fill('#wrF', '12 weeks');
+    await pg.click('#wrGo');
+    await pg.waitForSelector('#wpRes .wp-r', { timeout: 20000 });
+    assert.match(await pg.innerText('#wpRes'), /Waiting for their answer/);
+    await shot(pg, 'results-asked-1280');
+    const b = await L.signIn(cl, { width: 390, height: 844 });
+    await L.firstRun(b).catch(() => {});
+    await b.goto(L.APP + '#today').catch(() => {});
+    await L.fresh(b, false);
+    await act(b, 'tab', { tab: 'today' }).catch(() => {});
+    await settle(b, 1500);
+    await celebrations(b);
+    await b.waitForSelector('#wrAsk', { timeout: 30000 });
+    assert.match(await b.innerText('#wrAsk'), /May Aoife share this on their page\?/);
+    assert.match(await b.innerText('#wrAsk'), /Ran her first 5 km/);
+    await b.locator('#wrAsk').scrollIntoViewIfNeeded();
+    await b
+      .locator('#wrAsk')
+      .screenshot({ path: path.join(out, 'shots/web.client-asked-390.jpg'), type: 'jpeg', quality: 80 });
+    await b.click('#wrAsk [data-act="wrSay"][data-say="yes"]');
+    await until('the yes on the server', async () => {
+      const { data } = await admin.from('coach_page_results').select('state').eq('link_id', lk.id);
+      return data && data[0] && data[0].state === 'yes';
+    });
+    await settle(b, 500);
+    assert.equal(await b.locator('#wrAsk').count(), 0);
+    await act(b, 'myCoach');
+    await b.waitForSelector('#wrMine', { timeout: 15000 });
+    await b.locator('#wrMine').scrollIntoViewIfNeeded();
+    await b
+      .locator('#wrMine')
+      .screenshot({ path: path.join(out, 'shots/web.client-your-coach-390.jpg'), type: 'jpeg', quality: 80 });
+    await b.context().close();
+    await biz(pg);
+    await pg.waitForFunction(
+      () => /Agreed, on your page/.test((document.querySelector('#wpRes') || {}).innerText || ''),
+      null,
+      {
+        timeout: 20000,
+      },
+    );
+  });
   await step('the card at every width, light and dark', async () => {
     for (const [w, h] of [
       [1280, 860],
@@ -130,16 +310,30 @@ try {
       for (const theme of ['light', 'dark']) {
         const p2 = await L.signIn(me, { width: w, height: h, theme, first: false });
         await biz(p2);
-        await p2.locator('#wpCard').scrollIntoViewIfNeeded();
-        await p2
-          .locator('#wpCard')
-          .screenshot({ path: path.join(out, `shots/web.card-${w}-${theme}.jpg`), type: 'jpeg', quality: 80 });
+        await p2.waitForSelector('#wpItems .wp-i', { timeout: 20000 });
+        for (const id of ['wpCard', 'wpRes', 'wpItems']) {
+          await p2.locator('#' + id).scrollIntoViewIfNeeded();
+          await p2
+            .locator('#' + id)
+            .screenshot({ path: path.join(out, `shots/web.${id}-${w}-${theme}.jpg`), type: 'jpeg', quality: 80 });
+        }
         const over = await p2.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         assert.ok(!over, `the page scrolls sideways at ${w}`);
         if (w === 390) {
           await act(p2, 'webOpen');
           await p2.waitForSelector('#wpEd');
           await shot(p2, `editor-390-${theme}`);
+          // on a phone the editor and the page take turns
+          await p2.click('#wpPvT');
+          await p2.frameLocator('#wpPv').locator('h1').waitFor({ timeout: 5000 });
+          await settle(p2, 300);
+          await shot(p2, `editor-page-390-${theme}`);
+          await closeSheets(p2);
+          await act(p2, 'wpFormOpen', {
+            id: (await admin.from('coach_page_forms').select('id').eq('coach_id', me.id).single()).data.id,
+          });
+          await p2.waitForSelector('#wfQs');
+          await shot(p2, `form-390-${theme}`);
         }
         await p2.context().close();
       }
@@ -193,6 +387,7 @@ try {
     }
   });
 } finally {
+  if (cl.id) await admin.auth.admin.deleteUser(cl.id).catch(() => {});
   if (me.id) await admin.auth.admin.deleteUser(me.id).catch(() => {});
   await L.stop();
 }
