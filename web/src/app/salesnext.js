@@ -207,3 +207,25 @@ export function rebookWords(first, script, link = '') {
     .trim();
   return link ? `${t} You can pick a time here: ${link}` : t;
 }
+
+/** Time zones offered on a lead's page: where Irish and UK coaches' leads most often are. Any other the browser knows can be typed. */
+export const SL_TZ_PICK = [
+  'Europe/Dublin',
+  'Europe/London',
+  'Europe/Lisbon',
+  'Europe/Madrid',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Europe/Athens',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Australia/Perth',
+  'Australia/Sydney',
+  'Pacific/Auckland',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Toronto',
+  'America/Vancouver',
+];

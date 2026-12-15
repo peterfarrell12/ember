@@ -1425,6 +1425,7 @@ declare global {
   const SHOW_ASK_MINS: typeof m95.SHOW_ASK_MINS;
   const showAsks: typeof m95.showAsks;
   const rebookWords: typeof m95.rebookWords;
+  const SL_TZ_PICK: typeof m95.SL_TZ_PICK;
   const SL_KINDS: typeof m96.SL_KINDS;
   const SL_OPEN: typeof m96.SL_OPEN;
   const SL_KIND_WORDS: typeof m96.SL_KIND_WORDS;

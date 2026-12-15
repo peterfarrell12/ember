@@ -791,7 +791,7 @@ function slWonSheet(l, s) {
   SLS.mv = { id: l.id, to: s.k, from: l.stage };
   const money = slMoney();
   openSheet(
-    `${sh(leadName(l) + ': ' + s.n)}<div class="sheet-b stack"><p class="small muted">Well done. ${money ? 'What they agreed to pay goes into your figures as cash contracted. It is your own record: Ember takes no payment here.' : 'This goes into the team’s figures as a sale.'}</p>
+    `${sh(leadName(l) + ': ' + s.n)}<div class="sheet-b stack"><p class="small muted">Well done. ${money ? 'What they agreed to pay goes into your figures as cash contracted. It is your own record: Ember takes no payment here.' : 'This goes into the figures as a sale.'}</p>
     ${money ? `<label class="f">What it is worth, in ${esc(slCur())}<input class="inp" id="slWonVal" inputmode="decimal" maxlength="10" value="${l.value != null ? esc(String(l.value)) : ''}" placeholder="Such as 1200"></label>${l.value != null ? `<p class="tiny muted" id="slWonStands">Left empty, the ${esc(moneyWords(l.value, slCur()))} you expected stands as what it was worth.</p>` : ''}` : ''}
     <label class="f">What they bought, if you want to say<input class="inp" id="slWonOffer" maxlength="60" placeholder="Such as: 12 weeks of coaching"></label>${slShutHtml(l)}
     ${l.link || l.sample ? '' : `<p class="tiny muted">They become a client in Ember once you invite them and they accept. You can invite them from their page.</p>`}</div>

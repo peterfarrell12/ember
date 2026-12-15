@@ -9,7 +9,7 @@
 // answers as those functions do from a list kept in memory, for the sample pipeline (made on the device,
 // marked Sample, sent to nobody and never counted) and for the browser test.
 
-import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk } from './salescalls.js';
+import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk, slTzOk } from './salescalls.js';
 import { closeLocal, slObjWords, slResultWords } from './salesclose.js';
 import { figuresLocal } from './salesreport.js';
 
@@ -1114,6 +1114,10 @@ export function salesLocal(seed) {
             phone: String(x.phone || '').trim(),
             ig: igKey(x.ig),
             country: String(x.country || '').trim(),
+            handle: String(x.handle || '')
+              .trim()
+              .slice(0, 60),
+            tz: slTzOk(x.tz) ? x.tz : '',
             src: String(x.src || '').slice(0, 24),
             tag: String(x.tag || '')
               .trim()

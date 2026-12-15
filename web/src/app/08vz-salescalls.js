@@ -95,8 +95,12 @@ function slCalls() {
 }
 /* on Today: what is over with no outcome, and today's calls */
 function slcTodayCard() {
-  const g = callGroups(slcCalls(), { tz: slcMyTz() }),
-    rows = [...g.needs.map(c => slcRow(c, 'needs')), ...g.today.map(c => slcRow(c, 'today'))];
+  // a call "Did they show?" is asking about just above is not asked about a second time here
+  const asked = new Set(showAsks(slcCalls(), Date.now(), SLN.late).map(c => c.id)),
+    g = callGroups(slcCalls(), { tz: slcMyTz() }),
+    rows = [...g.needs.map(c => [c, 'needs']), ...g.today.map(c => [c, 'today'])]
+      .filter(([c]) => !asked.has(c.id))
+      .map(([c, k]) => slcRow(c, k));
   if (!rows.length) return '';
   return `<section class="card stack slc-g" id="slcToday"><div class="between"><h2>Calls <span class="muted tn">${rows.length}</span></h2><button class="link" data-act="slView" data-v="calls">All calls</button></div><div class="slc-rows">${rows.join('')}</div></section>`;
 }

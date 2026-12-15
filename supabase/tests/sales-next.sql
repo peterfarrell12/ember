@@ -220,6 +220,13 @@ begin
   assert (select count(*) from public.email_queue q where q.ws = ws and q.kind = 'enquiry' and q.to_email = 'fiona@next.invalid') = 1, 'one "we got your message", however often they ask';
   assert (select q.title || '|' || q.body || '|' || q.url from public.push_queue q where q.key = 'sle:' || l) = 'Fiona|Asked about coaching|sl:' || l, 'and the owner is told once';
 
+  -- someone who took a download is sent it by the coach's page, so no second email goes from here
+  select count(*) into n from public.email_queue;
+  update public.coach_leads x set email = 'gary@next.invalid', src = 'download' where x.id = l2;
+  insert into public.coach_lead_events (lead_id, ws, kind, body) values (l2, ws, 'enquiry', '{}');
+  assert (select count(*) from public.email_queue) = n, 'a download asks for no confirmation of its own';
+  assert (select q.body from public.push_queue q where q.key = 'sle:' || l2) = 'Took your download', 'and the owner is told what it was';
+
   -- what keeps it off is an admin's to read
   assert pg_temp.refused('select public.sales_admin_state()', 'not_allowed'), 'not a coach''s';
   insert into public.ember_admins (user_id) values (ws);

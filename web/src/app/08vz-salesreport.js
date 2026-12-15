@@ -238,5 +238,9 @@ A.slrCsv = () => {
     srCsv(r, strip(d.now), rows.map(strip), by === 'src' ? 'Source' : 'Person'),
     'text/csv',
   );
-  toast('Saved as a file. It names sources and your team, never a lead.');
+  toast(
+    slTeam()
+      ? 'Saved as a file. It names sources and your team, never a lead.'
+      : 'Saved as a file. It names sources, never a lead.',
+  );
 };

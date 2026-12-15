@@ -324,18 +324,22 @@ declare
   e text;
   slug text;
   u uuid;
+  dl boolean;
 begin
   if new.kind <> 'enquiry' then return new; end if;
   select * into l from public.coach_leads x where x.id = new.lead_id;
   if l.id is null then return new; end if;
+  -- someone who took a download from the coach's page is sent that download by the page itself (kind
+  -- 'magnet'), so no second email goes from here
+  dl := coalesce(new.body ->> 'src', l.src) = 'download';
   if coalesce(new.body ->> 'again', '') <> 'true' then
     for u in select distinct x from unnest(array[l.setter, l.ws]) x where x is not null loop
       perform public.push_add(u, 'sale_lead', 'sle:' || l.id, public.push_first(l.first, 'Someone'),
-        'Asked about coaching', 'sl:' || l.id, 'sle:' || l.id);
+        case when dl then 'Took your download' else 'Asked about coaching' end, 'sl:' || l.id, 'sle:' || l.id);
     end loop;
   end if;
   e := public.email_clean(l.email);
-  if e is not null and public.sales_mail_on(l.ws) then
+  if e is not null and not dl and public.sales_mail_on(l.ws) then
     select g.slug into slug from public.coach_pages g where g.coach_id = l.ws;
     perform public.email_add(l.ws, 'enquiry', e, jsonb_strip_nulls(jsonb_build_object('first', l.first,
         'coach', (select g.name from public.coach_pages g where g.coach_id = l.ws),

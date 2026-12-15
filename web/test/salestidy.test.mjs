@@ -63,6 +63,8 @@ test('a file with headings: each column by its heading, nothing guessed, and wha
       note: 'Wants strength, twice a week',
       at: '2026-11-02',
       country: '',
+      handle: '',
+      tz: '',
       row: 2,
       issues: undefined,
       same: '',
@@ -148,7 +150,7 @@ test('the list as a file: an amount only for someone who may see it, and a cell 
   ];
   const plain = leadsCsv(leads, { stages: [{ k: 'new', n: 'New' }] });
   assert.doesNotMatch(plain, /1200|Worth|Setter/);
-  assert.match(plain.split('\r\n')[1], /^'=cmd\(\),Byrne,a@example\.com,,,New,Instagram,,mum; runner,2026-12-01/);
+  assert.match(plain.split('\r\n')[1], /^'=cmd\(\),Byrne,a@example\.com,,,,,,New,Instagram,,mum; runner,2026-12-01/);
   const full = leadsCsv(leads, { money: true, team: true, names: { s1: 'Sam' } });
   assert.match(full.split('\r\n')[0], /Setter,Closer,Worth,Worth is$/);
   assert.match(full.split('\r\n')[1], /Sam,,1200,Expected$/);
@@ -225,4 +227,31 @@ test('the stand-in brings people in, joins two and changes several as the databa
   await assert.rejects(seat.salesImport('me', [{ first: 'X' }]), { code: 'not_allowed' });
   await assert.rejects(seat.salesBulk('me', ['a'], { do: 'delete' }), { code: 'not_allowed' });
   await assert.rejects(seat.salesMerge('a', 'b'), { code: 'not_found' });
+});
+
+test('a file brings in a second account, a country and a time zone, and the export carries them', () => {
+  const r = importRead(
+    parseCsv(
+      'First name,Email,TikTok,Country,Time zone\nNiamh,niamh@example.com,@niamh.tt,Spain,Europe/Madrid\nOwen,owen@example.com,,,Mars/Olympus\n',
+    ),
+  );
+  assert.deepEqual(
+    r.people.map(p => [p.handle, p.country, p.tz]),
+    [
+      ['@niamh.tt', 'Spain', 'Europe/Madrid'],
+      ['', '', ''],
+    ],
+  );
+  const out = leadsCsv([
+    {
+      first: 'Niamh',
+      handle: '@niamh.tt',
+      country: 'Spain',
+      tz: 'Europe/Madrid',
+      stage: 'new',
+      at: '2026-12-01T10:00:00Z',
+    },
+  ]);
+  assert.match(out.split('\r\n')[0], /Instagram,Other account,Country,Time zone,Stage/);
+  assert.match(out.split('\r\n')[1], /^Niamh,,,,,'@niamh\.tt,Spain,Europe\/Madrid,/);
 });

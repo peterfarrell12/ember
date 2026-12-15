@@ -60,12 +60,12 @@ declare
   x uuid;
   n integer;
   rows_ jsonb := '[
-    {"first":"Fiona","last":"Daly","email":"fiona@tidy.invalid","phone":"087 555 0101","src":"event","tag":"expo","note":"Met at the expo","at":"2026-11-02","tags":["expo"]},
+    {"first":"Fiona","last":"Daly","email":"fiona@tidy.invalid","phone":"087 555 0101","src":"event","tag":"expo","note":"Met at the expo","at":"2026-11-02","tags":["expo"],"handle":"@fiona.tt","tz":"Europe/London"},
     {"first":"","email":"noname@tidy.invalid"},
     {"first":"Gary","email":"not an email"},
     {"first":"Aoife again","email":"AOIFE@tidy.invalid"},
     {"first":"Fiona D","phone":"+353 87 555 0101"},
-    {"first":"Hugh","at":"2999-01-01"}
+    {"first":"Hugh","at":"2999-01-01","tz":"Mars/Olympus"}
   ]';
 begin
   perform pg_temp.as_user(u_owner);
@@ -93,6 +93,10 @@ begin
             and created_at::date = date '2026-11-02' and last_line = 'Met at the expo' and tags = '{expo}'
             from public.coach_leads where id = b) then
     raise exception 'the lead brought in is not as the file gave it'; end if;
+  if not (select handle = '@fiona.tt' and tz = 'Europe/London' from public.coach_leads where id = b) then
+    raise exception 'the second account and the time zone did not come in'; end if;
+  if (select tz from public.coach_leads where ws = u_owner::uuid and first = 'Hugh') <> '' then
+    raise exception 'a time zone nobody knows was kept as typed'; end if;
   if (select body ->> 'how' from public.coach_lead_events where lead_id = b and kind = 'created') <> 'import' then
     raise exception 'the timeline does not say they came from a file'; end if;
   -- a day to come is not a day they came in, and being in the file wrote nothing on the person already there

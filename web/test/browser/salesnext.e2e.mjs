@@ -277,6 +277,10 @@ for (const [w, dark] of [
     assert.equal(rows.length, 1, 'Eoin’s call began three minutes ago');
     assert.match(rows[0], /Dara .*Intro call.*Showed.*No show.*Running late/);
     assert.ok(
+      !(await pg.locator('#slcToday').count()) || !/Dara/.test(await pg.innerText('#slcToday')),
+      'the Calls card does not ask about the same call again',
+    );
+    assert.ok(
       await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       'nothing runs off the side',
     );
@@ -379,6 +383,72 @@ await setup.context().close();
     assert.equal(await pg.locator('#slnAdm').count(), 0);
   });
   await pg.context().close();
+}
+
+/* a coach working alone never meets team words: every Sales screen is read for them */
+{
+  const TEAM = /\b(setters?|closers?|pool|seats?|hand(ed)? (on|to)|your team|by person)\b/i;
+  const walk = async pg => {
+    let all = '';
+    const take = async sel => {
+      all += '\n' + (await pg.innerText(sel));
+    };
+    for (const v of ['today', 'board', 'list', 'calls', 'report']) {
+      await open(pg, v);
+      await take('#slPage');
+    }
+    await act(pg, 'slLeadOpen', { id: 'a' });
+    await pg.waitForSelector('#slOne');
+    await take('#slOne');
+    await act(pg, 'slTask', { lead: 'a' });
+    await pg.waitForSelector('.scrim .sheet');
+    await take('.scrim .sheet');
+    await act(pg, 'close');
+    await open(pg, 'list');
+    await act(pg, 'slStages');
+    await pg.waitForSelector('.scrim .sheet');
+    await take('.scrim .sheet');
+    await act(pg, 'close');
+    await act(pg, 'slAdd');
+    await pg.waitForSelector('.scrim .sheet');
+    await take('.scrim .sheet');
+    await act(pg, 'close');
+    const call = await pg.evaluate(async () => {
+      const at = new Date(Math.ceil((Date.now() + 26 * 36e5) / 18e5) * 18e5).toISOString();
+      return window.__salesStand.salesCallBook('a', { type: 'intro', at, any: true });
+    });
+    await act(pg, 'slCallOpen', { id: call });
+    await pg.waitForSelector('#slxCall section');
+    await take('#slxCall');
+    await act(pg, 'close');
+    all +=
+      '\n' +
+      (await pg.evaluate(() =>
+        [...document.querySelectorAll('#slPage [placeholder], #slOne [placeholder]')]
+          .map(e => e.getAttribute('placeholder'))
+          .join('\n'),
+      ));
+    return all;
+  };
+  const solo = await coachPage(br, s.url, { width: 1440, init: seed(follow()) });
+  await step('a coach working alone: no screen of Sales says setter, closer, whose, pool or seat', async () => {
+    const all = await walk(solo);
+    assert.ok(all.length > 2000, 'the screens were read');
+    const hit = all.split('\n').filter(l => TEAM.test(l) || /^\s*Whose\s*$/.test(l));
+    assert.deepEqual(hit, []);
+    assert.deepEqual(solo.qaErrors, []);
+  });
+  await solo.context().close();
+  const team = await coachPage(br, s.url, {
+    width: 1440,
+    init: seed(follow({ people: [{ id: 'u2', name: 'Sam Setter', setter: true, closer: false, status: 'active' }] })),
+  });
+  await step('once a setter has joined, the same screens have Whose and the setter column', async () => {
+    const all = await walk(team);
+    assert.match(all, /Whose/);
+    assert.match(all, /Setter/);
+  });
+  await team.context().close();
 }
 
 await br.close();

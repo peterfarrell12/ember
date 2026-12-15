@@ -134,7 +134,7 @@ function slxCallDraw() {
       <section class="stack"><h4 class="slx-h">What you know</h4>${slxKnown(c, l)}</section>
       <section class="stack"><div class="between"><h4 class="slx-h">Notes</h4><span class="tiny muted" id="slxSaved" aria-live="polite"></span></div>
         <textarea class="inp slx-notes" id="slxNotes" aria-label="Notes from the call" data-on="slxNotes" maxlength="6000" rows="7" placeholder="What they want, what has stopped them, what you agreed." ${c.cancelledAt ? 'disabled' : ''}>${esc(c.notes)}</textarea>
-        <p class="tiny muted">Only your sales team reads these. Keep health details for their consultation, once they are a client.</p>${slAiTrBtn(c)}</section>
+        <p class="tiny muted">${slTeam() ? 'Only your sales team reads these.' : 'Only you read these.'} Keep health details for their consultation, once they are a client.</p>${slAiTrBtn(c)}</section>
     </div>
     <div class="stack slx-right">
       <section class="stack"><h4 class="slx-h">What is in the way</h4><div id="slxObjBox" class="stack">${slxObjHtml(c)}</div></section>

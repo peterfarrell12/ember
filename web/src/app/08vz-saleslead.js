@@ -126,7 +126,7 @@ function slComposer(l) {
       )}</div></div>`
         : ''
     }
-    <textarea class="inp" id="slText" rows="${talk ? 3 : 2}" maxlength="${talk ? 4000 : 2000}" data-on="slText" placeholder="${talk ? 'What was said. Paste the messages, or write the gist of a call.' : 'Something worth remembering about them. Only your team sees notes.'}">${esc(SLO.words)}</textarea>
+    <textarea class="inp" id="slText" rows="${talk ? 3 : 2}" maxlength="${talk ? 4000 : 2000}" data-on="slText" placeholder="${talk ? 'What was said. Paste the messages, or write the gist of a call.' : 'Something worth remembering about them. ' + (slTeam() ? 'Only your team sees notes.' : 'Only you see notes.')}">${esc(SLO.words)}</textarea>
     <div class="between"><span class="tiny muted">${talk ? 'Your own record of a conversation had outside Ember.' : 'A note never moves them along the pipeline.'}</span><button class="btn sm ember" data-act="slLogGo" id="slLogGo">${talk ? 'Add to the timeline' : 'Save the note'}</button></div></section>`;
 }
 I.slText = el => (SLO.words = el.value);
@@ -310,9 +310,14 @@ function slDetails(l) {
     ${f('phone', 'Phone', l.phone, 'type="tel" maxlength="24"')}
     ${f('email', 'Email', l.email, 'type="email" maxlength="120" autocapitalize="none"')}
     ${l.contact ? f('contact', 'How to reach them, as you wrote it', l.contact, 'maxlength="80"') : ''}
+    ${f('handle', 'Another account, such as TikTok or LinkedIn', l.handle, 'maxlength="60" autocapitalize="none"')}
+    <div class="sl-two">${f('country', 'Country', l.country, 'maxlength="40"')}${f('tz', 'Their time zone', l.tz, 'maxlength="40" autocapitalize="none" list="slTzList" placeholder="Such as Europe/London"')}</div>
+    <datalist id="slTzList">${SL_TZ_PICK.map(z => `<option value="${z}"></option>`).join('')}</datalist>
+    <p class="tiny muted">A call's time is said to them in their own time zone once you add it.</p>
     ${slMoney() ? f('value', (l.kind === 'won' ? 'What it was worth, typed in, in ' : 'What they might be worth (expected), in ') + esc(slCur()), l.value, 'inputmode="decimal" maxlength="10"') : ''}
     ${f('tags', 'Tags, with commas between', (l.tags || []).join(', '), 'maxlength="200" placeholder="Such as: runner, new mum"')}
     <label class="f sl-df">Where they came from<select class="inp" data-slf="src" ${l.src ? 'disabled' : ''}><option value="">Not known</option>${SL_SRC.map(([k, w]) => `<option value="${k}" ${k === l.src ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
+    ${l.tag ? `<p class="small" id="slLinkTag">Came in on the link tagged <b>${esc(l.tag)}</b>.</p>` : ''}
     ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}</section>`;
 }
 document.addEventListener('change', async e => {
@@ -333,6 +338,10 @@ document.addEventListener('change', async e => {
   } else if (k === 'email') {
     if (el.value.trim() && !emailOk(el.value)) return toast(SL_WHY.bad_email);
     patch.email = el.value.trim();
+  } else if (k === 'tz') {
+    if (el.value.trim() && !slTzOk(el.value.trim()))
+      return toast('Choose a time zone from the list, such as Europe/London.');
+    patch.tz = el.value.trim();
   } else if (k === 'first' && !el.value.trim()) {
     el.value = l.first;
     return toast(SL_WHY.no_name);

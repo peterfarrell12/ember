@@ -2038,3 +2038,24 @@ body.slseat #asFab {
     gap: var(--s1);
   }
 }
+
+/* on the board a name takes two lines before it is cut: seven columns at 1280 leave a card about 135 px */
+.sl-col .sl-c-top {
+  align-items: flex-start;
+}
+.sl-col .sl-c-top b.ell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@media (max-width: 1360px) {
+  .sl-board {
+    gap: var(--s2);
+  }
+  .sl-col {
+    padding: var(--s2);
+  }
+}
