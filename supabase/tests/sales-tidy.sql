@@ -23,8 +23,30 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000008a1', 'owner@tidy.invalid'),
   ('00000000-0000-0000-0000-0000000008a2', 'setter@tidy.invalid'),
   ('00000000-0000-0000-0000-0000000008a3', 'other@tidy.invalid');
-insert into public.coach_sales_seats (ws, user_id, code, name, setter, closer, status, joined_at) values
-  ('00000000-0000-0000-0000-0000000008a1', '00000000-0000-0000-0000-0000000008a2', 'STD1', 'Sam Setter', true, false, 'active', now());
+-- a seat in the workspace: the Sales table while it exists, the team's roles once the Team area has replaced it
+create function pg_temp.seat(p_ws uuid, p_user uuid, p_code text, p_name text, p_setter boolean, p_closer boolean)
+returns void language plpgsql as $$
+declare
+  t uuid;
+begin
+  if to_regclass('public.coach_sales_seats') is not null then
+    execute 'insert into public.coach_sales_seats (ws, user_id, code, name, setter, closer, status, joined_at)
+             values ($1, $2, $3, $4, $5, $6, ''active'', now())'
+      using p_ws, p_user, p_code, p_name, p_setter, p_closer;
+    return;
+  end if;
+  execute 'select id from public.coach_teams where owner_id = $1' into t using p_ws;
+  if t is null then
+    execute 'insert into public.coach_teams (owner_id, name, owner_name) values ($1, ''Sales test'', ''Owner'') returning id'
+      into t using p_ws;
+  end if;
+  execute 'insert into public.coach_team_members (team_id, coach_id, code, name, roles, status, joined_at)
+           values ($1, $2, $3, $4, $5, ''active'', now())'
+    using t, p_user, rpad(p_code, 8, '0'), p_name,
+      array_remove(array[case when p_setter then 'setter' end, case when p_closer then 'closer' end], null);
+end;
+$$;
+select pg_temp.seat('00000000-0000-0000-0000-0000000008a1', '00000000-0000-0000-0000-0000000008a2', 'STD1', 'Sam Setter', true, false);
 
 do $$
 declare

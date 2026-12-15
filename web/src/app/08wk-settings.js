@@ -381,6 +381,7 @@ function meSetAcct() {
     amCoach() && stLink('modeToggle', 'Open coach view', 'Your clients, check-ins and messages'),
     openInRow(),
     ecAdminRow(),
+    mtAdminRow(),
     aiAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&

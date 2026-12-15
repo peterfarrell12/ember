@@ -113,6 +113,7 @@ export const KIND_OF = {
   coach_setup: 'builder',
   read_programme: 'reader',
   read_rehab_plan: 'reader',
+  read_meal_plan: 'reader',
   recipes_from_text: 'reader',
   context_read: 'reader',
   recipe_items: 'reader',

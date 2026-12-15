@@ -630,11 +630,15 @@ async function addClients(list, from = '') {
     me = P.coachName || 'Your coach';
   for (const p of list) {
     const name = String(p.name || '').slice(0, 40),
-      mail = String(p.email || '').toLowerCase();
+      mail = String(p.email || '').toLowerCase(),
+      more = broughtMore(p, from);
     if (!name) continue;
     if (api && mail) {
       try {
-        await api.invite(me, name, mail);
+        const inv = await api.invite(me, name, mail);
+        // their phone, note and status wait with the invitation in the coach's own record, and move onto the
+        // client when they accept (cgBroughtApply): none of it is sent to the client or the server
+        if (inv && inv.id && Object.keys(more).length) CO.invMore = { ...(CO.invMore || {}), [inv.id]: more };
         invited++;
       } catch (e) {
         failed++;
@@ -665,11 +669,63 @@ async function addClients(list, from = '') {
       ...(from ? { from } : {}),
       ...(mail ? { email: mail } : {}),
     };
+    broughtPut(CO.clients[id], more);
+    // someone the other app had as paused or no longer a client comes in archived: kept, and out of the desk
+    if (p.old) CO.clients[id].arch = true;
     added++;
   }
   saveCO();
   if (invited) await cgLoad(true);
   return { invited, added, failed };
+}
+/* what else a row of a client list held: a phone number, the coach's note, the status as the other app wrote it */
+function broughtMore(p, from) {
+  const ph = String(p.phone || '').slice(0, 30),
+    note = String(p.notes || '').slice(0, 1000),
+    was = String(p.status || '').slice(0, 30);
+  return {
+    ...(ph ? { ph } : {}),
+    ...(note ? { note } : {}),
+    ...(was ? { was } : {}),
+    ...((ph || note || was) && from ? { from } : {}),
+  };
+}
+/* laid into the coach's own record of that client; a phone number the coach already typed is left alone */
+function broughtPut(rec, more) {
+  if (!rec || !more) return;
+  if (more.ph && !rec.ph) rec.ph = more.ph;
+  if (more.was) {
+    rec.was = more.was;
+    rec.wasIn = more.from || '';
+  }
+  if (more.note) {
+    rec.notes = rec.notes || [];
+    rec.notes.unshift({ t: 'Brought over' + (more.from ? ' from ' + more.from : '') + ': ' + more.note, d: today() });
+  }
+  // the change record of a client tracked by hand; a client with an account has none of the coach's own
+  if (more.was && Array.isArray(rec.ev)) {
+    rec.ev.push({ d: today(), k: 'user', s: (more.from ? 'In ' + more.from : 'In the file') + ': ' + more.was });
+  }
+}
+/* an invitation accepted: what was brought over with it moves onto the client, once */
+function cgBroughtApply(linked, all) {
+  const own = CO.invMore;
+  if (!own || !Object.keys(own).length) return;
+  let any = false;
+  const live = new Set((all || linked).map(l => l.id));
+  for (const l of linked) {
+    if (!own[l.id] || !l.client_id || l.status === 'invited') continue;
+    broughtPut(recOf('u:' + l.client_id), own[l.id]);
+    delete own[l.id];
+    any = true;
+  }
+  // an invitation taken back leaves nothing behind
+  for (const id of Object.keys(own))
+    if (!live.has(id)) {
+      delete own[id];
+      any = true;
+    }
+  if (any) saveCO();
 }
 const addedWords = r =>
   [
