@@ -509,7 +509,7 @@ export const FORM_STARTER = () => ({
 /** The hint beside every place a question for a lead is written. */
 export const LEAD_Q_HINT =
   'Ask about goals, time and experience. Leave health questions for the consultation, once they are your client.';
-const csvCell = v => {
+export const slCsvCell = v => {
   const s = String(v == null ? '' : v);
   // a cell that would be read as a formula is kept as text
   const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
@@ -534,7 +534,7 @@ export function answersCsv(forms, title) {
       ...qs.map(q => answerWords(q, (f.answers || {})[q.id])),
     ]),
   ]
-    .map(r => r.map(csvCell).join(','))
+    .map(r => r.map(slCsvCell).join(','))
     .join('\r\n');
 }
 

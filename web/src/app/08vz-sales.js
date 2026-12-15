@@ -81,6 +81,9 @@ const slWho = id =>
 const slView = () => SLS.view || LS.get('ember:slView') || 'today';
 const SL_WHY = {
   not_allowed: 'That is not yours to do in this workspace.',
+  two_sales: 'Both of these have a sale that counts. Move one out of Won first, then join them.',
+  two_clients: 'These are two different clients, so they are not joined.',
+  bad_list: 'That is too many at once. Do it in parts.',
   not_found: 'That person is no longer here, or is not yours to see.',
   no_name: 'Add their first name.',
   bad_email: 'That email address does not look right.',
@@ -237,7 +240,7 @@ function slPage() {
             : view === 'board'
               ? slBoard()
               : view === 'list'
-                ? slList()
+                ? slToolsRow() + slList()
                 : slFigRow() +
                   slcTodayCard() +
                   slPoolCard() +

@@ -399,6 +399,156 @@ const seatWorld = () =>
   await on.context().close();
 }
 
+/* ---------- keeping it tidy: saved views, a list brought in, the same person twice, several at once ---------- */
+{
+  const tidyWorld = (more = {}) => ({
+    settings: { cur: 'EUR' },
+    leads: [
+      lead('a', 'Aoife', 'ig', 'working', { last: 'Byrne', email: 'aoife@example.com', stage: 'working' }),
+      lead('b', 'Aoife', 'ref', 'new', {
+        last: 'B',
+        email: 'AOIFE@example.com',
+        phone: '087 123 4567',
+        stage: 'new',
+        at: ago(50),
+      }),
+      lead('c', 'Brian', 'ig', 'new', { stage: 'new' }),
+      lead('d', 'Ciara', 'ref', 'working', { stage: 'working' }),
+    ],
+    ...more,
+  });
+  const count = pg => pg.locator('#slList [data-lead]').count();
+  for (const width of [1280, 390]) {
+    const pg = await coachPage(br, s.url, { width, height: 900, init: seed(tidyWorld()) });
+    await step(`at ${width}: a view is saved, used again and removed`, async () => {
+      await open(pg, 'list');
+      await pg.waitForSelector('#slTools');
+      assert.equal(await pg.locator('#slViewSave').count(), 0, 'nothing to save with no filter on');
+      await act(pg, 'slFilterSet', { k: 'src', v: 'ig' });
+      await settle(pg, 200);
+      assert.equal(await count(pg), 2);
+      await pg.click('#slViewSave');
+      await pg.fill('#slViewN', 'From Instagram');
+      await pg.click('#slViewSaveGo');
+      await pg.waitForSelector('#slViews .sl-vw.on');
+      await act(pg, 'slClear');
+      await settle(pg, 200);
+      assert.equal(await count(pg), 4);
+      await pg.click('#slViews .sl-vw');
+      await settle(pg, 200);
+      assert.equal(await count(pg), 2);
+      await shot(pg, `tidy-list-${width}`);
+      assert.equal(await overflow(pg, '#slTools *'), 0);
+      await pg.click('#slViewDrop');
+      await settle(pg, 200);
+      assert.equal(await pg.locator('#slViews .sl-vw').count(), 0);
+      await act(pg, 'slClear');
+    });
+    await step(
+      `at ${width}: a pasted list is checked a row at a time, and only new people are brought in`,
+      async () => {
+        await pg.click('#slImportBtn');
+        await pg.fill(
+          '#slImpT',
+          'Name,Email,Phone,Created\nFiona Daly,fiona@example.com,086 555 0101,02/11/2026\n,noname@example.com,,\nAoife Again,aoife@example.com,,\nGary,,,\n',
+        );
+        await pg.click('#slImpPaste');
+        await pg.waitForSelector('#slImpList');
+        assert.match(await pg.locator('#slImpSum').innerText(), /2 to bring in, 2 left out/);
+        const text = await pg.locator('#slImpList').innerText();
+        assert.match(text, /No name/);
+        assert.match(text, /Already in your pipeline as Aoife/);
+        assert.equal(await pg.locator('#slImpList input:disabled').count(), 2);
+        await pg.selectOption('#slImpSrc', 'event');
+        await pg.fill('#slImpTag', 'January expo');
+        await shot(pg, `tidy-import-${width}`);
+        assert.equal(await overflow(pg, '#slImp *'), 0);
+        assert.equal((await pg.locator('#slImpGo').innerText()).trim(), 'Bring in 2');
+        await pg.click('#slImpGo');
+        await pg.waitForSelector('#slImpDone');
+        assert.match(await pg.locator('#slImpDone').innerText(), /2 people brought in/);
+        assert.match(await pg.locator('#slImpDone').innerText(), /Nobody was emailed or told/);
+        await pg.click('#slImpShow');
+        await settle(pg, 250);
+        assert.equal(await count(pg), 2);
+        assert.match(await pg.locator('#slList').innerText(), /Fiona Daly/);
+        await act(pg, 'slClear');
+        assert.deepEqual(pg.qaErrors, []);
+      },
+    );
+    await step(`at ${width}: the same person twice is pointed out, and joining keeps one`, async () => {
+      await settle(pg, 200);
+      assert.match(await pg.locator('#slDupNote').innerText(), /One person looks to be here twice/);
+      await pg.click('#slDupNote [data-act="slDups"]');
+      await pg.waitForSelector('#slDup .sl-dup');
+      assert.match(await pg.locator('#slDup .sl-dup').innerText(), /the same email/);
+      assert.equal(
+        await pg.locator('#slDup input[type=radio]:checked').getAttribute('value'),
+        'b',
+        'the older one is kept unless told',
+      );
+      await shot(pg, `tidy-dups-${width}`);
+      await pg.click('#slDup [data-act="slDupJoin"]');
+      await pg.waitForSelector('#slDupNone');
+      await act(pg, 'close');
+      await settle(pg, 250);
+      assert.equal(await pg.locator('#slDupNote').count(), 0);
+      assert.equal(await count(pg), 5);
+      await act(pg, 'slLeadOpen', { id: 'b' });
+      await pg.waitForSelector('#slTl');
+      assert.match(await pg.locator('#slTl').innerText(), /joined another entry to this one/);
+      await act(pg, 'slHome');
+      assert.deepEqual(pg.qaErrors, []);
+    });
+    await step(`at ${width}: several are tagged at once, and deleting several says what goes first`, async () => {
+      await open(pg, 'list');
+      await pg.click('#slBulkBtn');
+      await pg.waitForSelector('#slBkList');
+      assert.equal(await pg.locator('#slBkActs button:disabled').count(), await pg.locator('#slBkActs button').count());
+      assert.equal(
+        await pg.locator('#slBkActs [data-k="assign"]').count(),
+        0,
+        'no team words for a coach working alone',
+      );
+      await pg.click('#slBkAll');
+      await pg.click('#slBkActs [data-k="tag"]');
+      await pg.fill('#slBkTag', 'january');
+      await pg.click('#slBkGo');
+      await settle(pg, 300);
+      await pg.fill('#slQ', 'january');
+      await settle(pg, 500);
+      assert.equal(await count(pg), 5);
+      await pg.click('#slBulkBtn');
+      await pg.check('#slBkList input[data-id="c"]');
+      await pg.check('#slBkList input[data-id="d"]');
+      await pg.click('#slBkActs [data-k="delete"]');
+      assert.match(await pg.locator('#slBkWarn').innerText(), /deletes 2 people and everything kept about them/);
+      await shot(pg, `tidy-bulk-${width}`);
+      assert.equal(await overflow(pg, '#slBk *'), 0);
+      await pg.click('#slBkGo');
+      await settle(pg, 300);
+      await act(pg, 'slClear');
+      await settle(pg, 200);
+      assert.equal(await count(pg), 3);
+      assert.deepEqual(pg.qaErrors, []);
+    });
+    await pg.context().close();
+  }
+  const seat = await coachPage(br, s.url, {
+    width: 1280,
+    init: seed(tidyWorld({ role: 'setter', people: [{ id: 'me', name: 'Sam', setter: true, closer: false }] })),
+  });
+  await step('a setter can save a view, and is offered none of the owner’s tools', async () => {
+    await open(seat, 'list');
+    await act(seat, 'slFilterSet', { k: 'src', v: 'ig' });
+    await settle(seat, 200);
+    assert.equal(await seat.locator('#slViewSave').count(), 1);
+    for (const id of ['#slBulkBtn', '#slImportBtn', '#slExportBtn', '#slDupNote'])
+      assert.equal(await seat.locator(id).count(), 0, id);
+  });
+  await seat.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

@@ -567,6 +567,8 @@ export function eventWords(e, ctx = {}) {
       };
     case 'applied':
       return { head: 'What they wrote', text: b.t || '', tone: 'them' };
+    case 'merged':
+      return { head: who + ' joined another entry to this one', text: b.n ? 'It was under ' + b.n : '', tone: 'sys' };
     case 'again':
       return {
         head: 'Got in touch again',
@@ -1057,6 +1059,115 @@ export function salesLocal(seed) {
       db.pays = db.pays.filter(x => !gone.includes(x.sale));
     },
     salesCarry: async () => 0,
+    /* ----- keeping it tidy, as 20270125100000_sales_tidy.sql answers: the owner only ----- */
+    salesImport: async (ws, rows) => {
+      if ((seed.role || 'owner') !== 'owner') refuse('not_allowed');
+      if (!Array.isArray(rows) || rows.length > 500) refuse('bad_list');
+      const out = { added: 0, same: [], bad: [] };
+      rows.forEach((x, i) => {
+        const first = String((x && x.first) || '').trim(),
+          email = String((x && x.email) || '')
+            .trim()
+            .toLowerCase();
+        if (!first || (email && !emailOk(email))) return void out.bad.push(i);
+        if (sameLead(db.leads, { email, phone: x.phone, ig: x.ig })) return void out.same.push(i);
+        const day =
+            /^\d{4}-\d{2}-\d{2}$/.test(x.at || '') && x.at <= iso().slice(0, 10) ? x.at + 'T12:00:00.000Z' : iso(),
+          l = {
+            ...blank(),
+            id: uid(),
+            first: first.slice(0, 40),
+            last: String(x.last || '')
+              .trim()
+              .slice(0, 40),
+            email,
+            phone: String(x.phone || '').trim(),
+            ig: igKey(x.ig),
+            country: String(x.country || '').trim(),
+            src: String(x.src || '').slice(0, 24),
+            tag: String(x.tag || '')
+              .trim()
+              .slice(0, 40),
+            imported: true,
+            at: day,
+            stageAt: day,
+          };
+        db.leads.push(l);
+        ev(l.id, 'created', { src: l.src, how: 'import' }, day);
+        if (x.note) {
+          ev(l.id, 'note', { t: String(x.note).slice(0, 2000) });
+          Object.assign(l, { lastAt: iso(), lastLine: String(x.note).slice(0, 140), lastDir: 'note' });
+        }
+        out.added++;
+      });
+      return out;
+    },
+    salesMerge: async (keep, drop) => {
+      if ((seed.role || 'owner') !== 'owner' || !keep || keep === drop) refuse('not_found');
+      const k = find(keep),
+        d = find(drop),
+        live = id => db.sales.some(x => x.lead === id && !x.void);
+      if (live(keep) && live(drop)) refuse('two_sales');
+      if (k.link && d.link && k.link !== d.link) refuse('two_clients');
+      for (const t of [db.events, db.tasks, db.calls, db.forms, db.sales])
+        for (const x of t) if (x.lead === drop) x.lead = keep;
+      db.leads = db.leads.filter(l => l.id !== drop);
+      const older = d.src && d.at < k.at;
+      for (const f of ['last', 'email', 'phone', 'ig', 'handle', 'contact', 'country', 'tz'])
+        if (!k[f]) k[f] = d[f] || '';
+      if (!k.src || older) Object.assign(k, { src: d.src, tag: d.tag });
+      Object.assign(k, {
+        value: k.value == null ? d.value : k.value,
+        tags: [...new Set([...(k.tags || []), ...(d.tags || [])])].slice(0, 8),
+        qual: { ...(d.qual || {}), ...(k.qual || {}) },
+        pin: k.pin || d.pin || null,
+        code: k.code || d.code || null,
+        link: k.link || d.link || null,
+        noshow: !!(k.noshow || d.noshow),
+        firstTouch: [k.firstTouch, d.firstTouch].filter(Boolean).sort()[0] || null,
+        at: [k.at, d.at].sort()[0],
+      });
+      if (d.lastAt && (!k.lastAt || d.lastAt > k.lastAt))
+        Object.assign(k, { lastAt: d.lastAt, lastLine: d.lastLine, lastDir: d.lastDir });
+      ev(keep, 'merged', { n: leadName(d) });
+    },
+    salesBulk: async (ws, ids, p = {}) => {
+      if ((seed.role || 'owner') !== 'owner') refuse('not_allowed');
+      if (!Array.isArray(ids) || !ids.length || ids.length > 200) refuse('bad_list');
+      if (!['assign', 'tag', 'untag', 'stage', 'delete'].includes(p.do)) refuse('bad_do');
+      const tag = String(p.tag || '')
+        .trim()
+        .slice(0, 24);
+      if (['tag', 'untag'].includes(p.do) && !tag) refuse('bad_do');
+      if (p.do === 'stage' && !stageOf(stages(), p.to)) refuse('no_stage');
+      let n = 0;
+      for (const id of ids) {
+        const l = db.leads.find(x => x.id === id);
+        if (!l) continue;
+        try {
+          if (p.do === 'assign')
+            await api.salesAssign(
+              id,
+              'setter' in p ? p.setter || null : l.setter,
+              'closer' in p ? p.closer || null : l.closer,
+            );
+          else if (p.do === 'tag') {
+            if (l.tags.includes(tag) || l.tags.length >= 8) continue;
+            l.tags = [...l.tags, tag];
+          } else if (p.do === 'untag') {
+            if (!l.tags.includes(tag)) continue;
+            l.tags = l.tags.filter(t => t !== tag);
+          } else if (p.do === 'stage') {
+            if (l.stage === p.to) continue;
+            await api.salesMove(id, p.to, p);
+          } else await api.salesDelete(id);
+          n++;
+        } catch (e) {
+          // refused for this one: the rest still go
+        }
+      }
+      return n;
+    },
     salesInvited: async (id, code) => {
       find(id).code = code;
       ev(id, 'invited', {});

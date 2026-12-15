@@ -1856,3 +1856,102 @@ body.slseat #chipYou {
 .sl-ai-sum p {
   margin: 0;
 }
+
+/* keeping it tidy: saved views and the owner's tools over the list, and the lists inside their sheets */
+.sl-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.sl-vws,
+.sl-tools-r,
+.sl-bk-a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.sl-tools-r .btn,
+.sl-bk-a .btn {
+  width: auto;
+}
+.sl-vw {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sl-vw.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.sl-dupn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+}
+.sl-dupn svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.sl-imp-l {
+  display: flex;
+  flex-direction: column;
+  max-height: 42vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sl-imp-r,
+.sl-dup-r {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.sl-imp-r:last-child {
+  border-bottom: 0;
+}
+.sl-imp-r.off {
+  cursor: default;
+  opacity: 0.75;
+}
+.sl-imp-r input,
+.sl-dup-r input {
+  flex: none;
+  margin-top: 3px;
+}
+.sl-imp-b {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sl-imp-w {
+  color: var(--bad);
+}
+.sl-dup {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.sl-dup-r {
+  padding: var(--s2) 0;
+}
+.sl-dup .btn {
+  width: auto;
+}
