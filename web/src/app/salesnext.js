@@ -282,3 +282,43 @@ export function chatSplit(text, o = {}) {
   for (const p of parts) p.t = p.t.slice(0, 4000);
   return { parts, them: parts.filter(p => p.dir === 'them').length, us: parts.filter(p => p.dir === 'us').length };
 }
+
+/* ---------- the end of the day, made by counting ---------- */
+/**
+ * Whether the working day is over: past the hour the owner's working time ends, by the clock given.
+ * @param {{ to?: string }} reply @param {string} hhmm the time now, "17:45"
+ */
+export const dayOver = (reply, hhmm) => {
+  const to = /^\d{2}:\d{2}$/.test((reply && reply.to) || '') ? reply.to : '18:00';
+  return /^\d{2}:\d{2}$/.test(hhmm || '') && hhmm >= to;
+};
+/**
+ * The day in lines, from one row of sales_figures for today and what waits tomorrow. A line with nothing
+ * behind it is left out; money only when the row carries it (the database leaves it out for a seat).
+ * @param {Record<string, any> | null} x @param {{ tasks?: number, calls?: number, cash?: boolean, cur?: string, money?: (n: number) => string }} [o]
+ * @returns {{ k: string, n: string, w: string }[]}
+ */
+export function dayLines(x, o = {}) {
+  if (!x) return [];
+  const n = k => Math.max(0, Math.round(Number(x[k]) || 0)),
+    out = [],
+    add = (k, v, one, many) => v > 0 && out.push({ k, n: String(v), w: v === 1 ? one : many });
+  add('leads', n('leads'), 'new lead', 'new leads');
+  if (n('leads') > 0)
+    out.push({ k: 'replied', n: `${Math.min(n('replied'), n('leads'))} of ${n('leads')}`, w: 'answered' });
+  add('booked', n('booked'), 'call booked', 'calls booked');
+  add('showed', n('showed'), 'call held', 'calls held');
+  add('noshow', n('noshow'), 'no show', 'no shows');
+  add('won', n('won'), 'said yes', 'said yes');
+  if (o.cash && x.collected != null && Number(x.collected) !== 0 && o.money)
+    out.push({ k: 'cash', n: o.money(Number(x.collected)), w: 'collected' });
+  return out;
+}
+/** What is left for tomorrow, in words; '' when nothing is. */
+export const tomorrowWords = (tasks, calls) =>
+  [
+    tasks > 0 ? `${tasks} ${tasks === 1 ? 'follow-up' : 'follow-ups'}` : '',
+    calls > 0 ? `${calls} ${calls === 1 ? 'call' : 'calls'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');

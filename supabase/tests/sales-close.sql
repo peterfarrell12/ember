@@ -105,6 +105,13 @@ begin
   r := public.sales_call_get(c1);
   if r ->> 'notes' <> 'Wants to start in January.' then raise exception 'the notes were not kept: %', r; end if;
   if jsonb_array_length(r -> 'obj') <> 2 then raise exception 'objections are words from the list, once each: %', r -> 'obj'; end if;
+  -- a recording's link: https only, and a save that does not name it leaves it as it was
+  if r ->> 'rec' <> '' then raise exception 'a recording link from nowhere'; end if;
+  perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"],"rec":"https://www.loom.com/share/abc"}');
+  perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"]}');
+  if public.sales_call_get(c1) ->> 'rec' <> 'https://www.loom.com/share/abc' then raise exception 'the recording link was lost'; end if;
+  perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"],"rec":"javascript:alert(1)"}');
+  if public.sales_call_get(c1) ->> 'rec' <> '' then raise exception 'a link that is not https was kept'; end if;
   perform pg_temp.as_user(u_stranger);
   if not pg_temp.refused(format('select public.sales_call_get(%L)', c1), 'not_found') then
     raise exception 'a stranger read a call'; end if;

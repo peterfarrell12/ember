@@ -42,7 +42,7 @@ A.slCallOpen = async ({ id }) => {
     return toast(slWhy(e));
   }
   closeAll();
-  SLX.call = { ...c, obj: Array.isArray(c.obj) ? c.obj : [], notes: c.notes || '' };
+  SLX.call = { ...c, obj: Array.isArray(c.obj) ? c.obj : [], notes: c.notes || '', rec: c.rec || '' };
   SLX.res = '';
   SLX.why = '';
   const box = openSheet(
@@ -123,6 +123,21 @@ function slxEndHtml(c) {
     ${r ? `<div class="stack slx-more" id="slxMore">${more}<button class="btn ember" data-act="slxEndGo" id="slxEndGo">${r === 'won' ? 'Mark as won' : r === 'lost' || r === 'not_fit' ? 'Move to lost' : 'Save'}</button></div>` : ''}
     ${c.outcome ? '' : `<button class="link slx-ns" data-act="slxNoShow" id="slxNoShow">They did not show</button>`}`;
 }
+/* a recording made elsewhere (Zoom, Meet, Loom): the link only, opened outside Ember */
+const slxRecNote = c =>
+  slRecUrl(c.rec)
+    ? `<a class="link" href="${esc(slRecUrl(c.rec))}" target="_blank" rel="noopener noreferrer">Open the recording</a> It opens outside Ember, which records nothing itself.`
+    : c.rec && c.rec.trim()
+      ? 'A link starts with https://'
+      : 'Ember records nothing. Only record a call the other person agreed to.';
+I.slxRec = el => {
+  const c = SLX.call;
+  if (!c) return;
+  c.rec = el.value;
+  c.dirty = true;
+  if ($('#slxRecNote')) $('#slxRecNote').innerHTML = slxRecNote(c);
+  slxNoteSoon();
+};
 function slxCallDraw() {
   const c = SLX.call,
     box = $('#slxCall');
@@ -134,7 +149,9 @@ function slxCallDraw() {
       <section class="stack"><h4 class="slx-h">What you know</h4>${slxKnown(c, l)}</section>
       <section class="stack"><div class="between"><h4 class="slx-h">Notes</h4><span class="tiny muted" id="slxSaved" aria-live="polite"></span></div>
         <textarea class="inp slx-notes" id="slxNotes" aria-label="Notes from the call" data-on="slxNotes" maxlength="6000" rows="7" placeholder="What they want, what has stopped them, what you agreed." ${c.cancelledAt ? 'disabled' : ''}>${esc(c.notes)}</textarea>
-        <p class="tiny muted">${slTeam() ? 'Only your sales team reads these.' : 'Only you read these.'} Keep health details for their consultation, once they are a client.</p>${slAiTrBtn(c)}</section>
+        <p class="tiny muted">${slTeam() ? 'Only your sales team reads these.' : 'Only you read these.'} Keep health details for their consultation, once they are a client.</p>${slAiTrBtn(c)}
+        <label class="f">A link to your recording, if you made one<input class="inp" id="slxRec" type="url" data-on="slxRec" maxlength="250" autocapitalize="none" value="${esc(c.rec)}" placeholder="https://" ${c.cancelledAt ? 'disabled' : ''}></label>
+        <p class="tiny muted" id="slxRecNote">${slxRecNote(c)}</p></section>
     </div>
     <div class="stack slx-right">
       <section class="stack"><h4 class="slx-h">What is in the way</h4><div id="slxObjBox" class="stack">${slxObjHtml(c)}</div></section>
@@ -155,7 +172,7 @@ async function slxNoteNow() {
   if (!c || c.cancelledAt || !c.dirty) return;
   c.dirty = false;
   try {
-    await (await slApi()).salesCallNote(c.id, { notes: c.notes, obj: c.obj });
+    await (await slApi()).salesCallNote(c.id, { notes: c.notes, obj: c.obj, rec: slRecUrl(c.rec) });
     if ($('#slxSaved')) $('#slxSaved').textContent = 'Saved';
   } catch (e) {
     c.dirty = true;

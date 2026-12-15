@@ -111,6 +111,11 @@ export function slPayUrl(u) {
     return '';
   }
 }
+/** A link to a recording made elsewhere: https only, else nothing. Ember records nothing itself. */
+export const slRecUrl = u => {
+  const s = String(u || '').trim();
+  return /^https:\/\//i.test(s) && s.length <= 258 ? slPayUrl(s) : '';
+};
 /** The words to paste with the link. No amount is in them: what was agreed was said on the call. */
 export const slPayWords = (first, offer, link) =>
   `Hi ${String(first || '').trim() || 'there'}, great to have you on board${offer ? ' for ' + offer : ''}. Here is the link to pay: ${link}`;
@@ -397,6 +402,7 @@ export function closeLocal(ctx) {
           ...c,
           name: ctx.leadName(find(c.lead)),
           notes: c.notes || '',
+          rec: c.rec || '',
           obj: c.obj || [],
           result: c.result || null,
           sale: s ? s.id : null,
@@ -406,6 +412,7 @@ export function closeLocal(ctx) {
         const c = call(id);
         if (c.cancelledAt) refuse('closed');
         c.notes = String((p && p.notes) || '').slice(0, 6000);
+        if (p && 'rec' in p) c.rec = slRecUrl(p.rec);
         c.obj = slObjClean(p && p.obj);
       },
       salesCallClose: async (id, p = {}) => {

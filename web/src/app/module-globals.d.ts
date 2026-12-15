@@ -1354,6 +1354,7 @@ declare global {
   const SL_OFFER_MAX: typeof m91.SL_OFFER_MAX;
   const slOfferClean: typeof m91.slOfferClean;
   const slPayUrl: typeof m91.slPayUrl;
+  const slRecUrl: typeof m91.slRecUrl;
   const slPayWords: typeof m91.slPayWords;
   const SL_SALE_STATE: typeof m91.SL_SALE_STATE;
   const slSaleState: typeof m91.slSaleState;
@@ -1433,6 +1434,9 @@ declare global {
   const SL_TZ_PICK: typeof m95.SL_TZ_PICK;
   const SL_SPLIT_MAX: typeof m95.SL_SPLIT_MAX;
   const chatSplit: typeof m95.chatSplit;
+  const dayOver: typeof m95.dayOver;
+  const dayLines: typeof m95.dayLines;
+  const tomorrowWords: typeof m95.tomorrowWords;
   const SL_KINDS: typeof m96.SL_KINDS;
   const SL_OPEN: typeof m96.SL_OPEN;
   const SL_KIND_WORDS: typeof m96.SL_KIND_WORDS;

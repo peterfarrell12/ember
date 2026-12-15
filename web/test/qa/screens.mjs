@@ -265,7 +265,7 @@ export const COACH_SCREENS = [
     id: 'sales-sale',
     area: 'Sales',
     name: 'Sales: a sale, what was agreed and its payment plan',
-    go: async pg => (await sales('list')(pg), act(pg, 'slSaleOpen', { lead: 'lead-5' })),
+    go: async pg => (await sales('list')(pg), act(pg, 'slSaleOpen', { lead: 'lead-8' })),
     files: ['08vz-salesclose.js', 'salesclose.js', 'sales.css'],
   },
   {

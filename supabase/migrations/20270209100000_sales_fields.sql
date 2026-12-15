@@ -131,3 +131,47 @@ begin
   return public.sales_sale_json(s);
 end;
 $$;
+
+-- ---------- a recording's link on a call (feature C6) ----------
+-- The team's own link to a recording made elsewhere (Zoom, Meet, Loom): https only, opened outside Ember.
+-- Ember records and transcribes nothing. A call saved by an app that does not send it keeps the link it had.
+create or replace function public.sales_call_get(p_id uuid) returns jsonb
+  language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  c public.coach_calls;
+  l public.coach_leads;
+begin
+  select * into c from public.coach_calls x where x.id = p_id;
+  select * into l from public.coach_leads x where x.id = c.lead_id;
+  if c.id is null or l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
+  return public.sales_call_json(c) || jsonb_build_object('notes', coalesce(c.body ->> 'notes', ''), 'rec', coalesce(c.body ->> 'rec', ''),
+    'obj', coalesce(c.body -> 'obj', '[]'::jsonb), 'sale', (select s.id from public.coach_sales s
+       where s.call_id = c.id and s.void_at is null limit 1));
+end;
+$$;
+
+create or replace function public.sales_call_note(p_id uuid, p jsonb) returns void
+  language plpgsql security definer set search_path = ''
+as $$
+declare
+  c public.coach_calls;
+  l public.coach_leads;
+  obj jsonb;
+begin
+  select * into c from public.coach_calls x where x.id = p_id for update;
+  select * into l from public.coach_leads x where x.id = c.lead_id;
+  if c.id is null or l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
+  if c.cancelled_at is not null then raise exception 'closed'; end if;
+  select coalesce(jsonb_agg(v), '[]'::jsonb) into obj
+    from (select distinct left(v, 16) as v from jsonb_array_elements_text(
+            case when jsonb_typeof(p -> 'obj') = 'array' then p -> 'obj' else '[]'::jsonb end) v
+           where v ~ '^[a-z_]{2,16}$' limit 8) q;
+  update public.coach_calls
+     set body = body || jsonb_build_object('notes', left(coalesce(p ->> 'notes', ''), 6000), 'obj', obj)
+           || case when p ? 'rec' then jsonb_build_object('rec',
+                case when btrim(p ->> 'rec') ~ '^https://[^\s<>"'']{4,250}$' then btrim(p ->> 'rec') else '' end)
+              else '{}'::jsonb end
+   where id = c.id;
+end;
+$$;

@@ -1671,6 +1671,12 @@ button.slx-off > .ic {
 }
 .slr-tw {
   overflow-x: auto;
+  /* a soft edge wherever there is more of the table to the side, so a phone shows it scrolls */
+  background:
+    linear-gradient(to right, var(--surface), transparent) left / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--surface), transparent) right / 28px 100% no-repeat local,
+    linear-gradient(to right, rgba(0, 0, 0, 0.16), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(0, 0, 0, 0.16), transparent) right / 12px 100% no-repeat scroll;
 }
 .slr-t {
   width: 100%;
@@ -2080,4 +2086,17 @@ body.slseat #asFab {
   padding: var(--s2) var(--s3);
   border-radius: 12px;
   background: var(--surface-2);
+}
+
+.sln-day-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+}
+.sln-day-by {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  border-top: 1px solid var(--line);
+  padding-top: var(--s3);
 }

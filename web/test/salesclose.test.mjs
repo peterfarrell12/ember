@@ -495,3 +495,10 @@ test('a payment link is the coach\u2019s own http or https address, and the word
   assert.equal(slSaleState({ value: 1200, pays: [{ amount: 1200 }, { amount: -200 }] }), 'part', 'a refund counts');
   assert.deepEqual(slAgrOf({ agr: { sent: '2026-12-15', signed: 'yes' } }), { sent: '2026-12-15', signed: '' });
 });
+
+test('a recording is a link kept as typed when it is https, and nothing else', async () => {
+  const { slRecUrl } = await import('../src/app/salesclose.js');
+  assert.equal(slRecUrl(' https://www.loom.com/share/abc '), 'https://www.loom.com/share/abc');
+  for (const bad of ['http://zoom.us/rec/1', 'javascript:alert(1)', 'loom.com/share/abc', ''])
+    assert.equal(slRecUrl(bad), '', bad);
+});

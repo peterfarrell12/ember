@@ -201,3 +201,30 @@ test('a pasted chat is split into theirs and yours only when it reads as one, an
   assert.equal(chatSplit('Aoife: Hi\nAoife: Are you there?', { first: 'Aoife' }), null, 'only one speaker');
   assert.equal(chatSplit('Aoife: Hi\nDara: Hello', {}), null);
 });
+
+test('the end of the day: over once the working hours end, lines only with something behind them', async () => {
+  const { dayOver, dayLines, tomorrowWords } = await import('../src/app/salesnext.js');
+  assert.equal(dayOver({ to: '17:30' }, '17:29'), false);
+  assert.equal(dayOver({ to: '17:30' }, '17:30'), true);
+  assert.equal(dayOver({}, '18:05'), true);
+  assert.equal(dayOver({}, ''), false);
+  const x = { leads: 3, replied: 2, booked: 1, showed: 0, noshow: 1, won: 1, collected: 300 };
+  assert.deepEqual(
+    dayLines(x, { cash: true, money: n => '€' + n }).map(l => `${l.n} ${l.w}`),
+    ['3 new leads', '2 of 3 answered', '1 call booked', '1 no show', '1 said yes', '€300 collected'],
+  );
+  assert.deepEqual(
+    dayLines(x, {}).some(l => l.k === 'cash'),
+    false,
+    'no money unless asked for',
+  );
+  const seat = { leads: 1, replied: 1 };
+  assert.deepEqual(
+    dayLines(seat, { cash: true, money: n => '€' + n }).map(l => l.k),
+    ['leads', 'replied'],
+  );
+  assert.deepEqual(dayLines({ leads: 0, won: 0 }, {}), []);
+  assert.deepEqual(dayLines(null), []);
+  assert.equal(tomorrowWords(2, 1), '2 follow-ups and 1 call');
+  assert.equal(tomorrowWords(0, 0), '');
+});

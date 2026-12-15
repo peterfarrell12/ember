@@ -81,6 +81,7 @@ async function slrLoad() {
 const slrStale = () => {
   SLR.data = {};
   SLR.row = null;
+  SLN.day = null;
 };
 
 /* The figures row at the top of Today: this month so far in four numbers, each counted by sales_figures like

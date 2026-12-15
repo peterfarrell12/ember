@@ -14,6 +14,8 @@
    Ember sends nothing here: every word is for the team to copy. The sentences were drafted for the owner and
    Cillian to check. */
 const SLN = {
+  day: null, // today's figures for the end of the day: { key, x, by }
+  dayBusy: '',
   next: null, // { id, why } the lead a "when next?" row is showing for
   late: {}, // call id -> the moment to ask "did they show?" again
   keep: {}, // lead id -> the count of unanswered messages at which "Keep going" was pressed
@@ -241,3 +243,47 @@ A.slnSplitGo = async (d, el) => {
     toast(done ? `${done} of ${sp.parts.length} were added. ${slWhy(e)}` : slWhy(e));
   }
 };
+
+/* ---------- the end of the day: today in numbers, counted by sales_figures, and what waits tomorrow ----------
+   Drawn on Today once the working day is over (the hours under Stages and settings). It is the person's own:
+   a setter's row is theirs, since the database answers a seat with their own figures; the owner of a team
+   also gets a line a person. Nothing is drawn with nothing behind it, and it is never the sample's. */
+async function slnDayLoad(key) {
+  if (SLN.dayBusy === key) return;
+  SLN.dayBusy = key;
+  try {
+    const api = await slApi(),
+      d = today(),
+      all = await api.salesFigures(SLS.ws, d, d, ''),
+      by = slOwner() && slTeam() ? await api.salesFigures(SLS.ws, d, d, 'setter').catch(() => null) : null;
+    SLN.day = { key, x: srTotal(all.rows), by: by ? by.rows || [] : [] };
+  } catch (e) {
+    SLN.day = { key, x: null, by: [] };
+  }
+  SLN.dayBusy = '';
+  if (S.tab === 'biz' && slView() === 'today') render();
+}
+function slnDayCard() {
+  if (SLS.sample || !SLS.leads.length) return '';
+  const now = new Date(),
+    hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  if (!dayOver(replySet(SLS.settings), hhmm)) return '';
+  const key = [SLS.ws, today()].join('|');
+  if (!SLN.day || SLN.day.key !== key) {
+    slnDayLoad(key);
+    if (!SLN.day) return '';
+  }
+  const tmr = plusDay(today(), 1),
+    tasks = SLS.leads.filter(l => l.next && l.next.due === tmr).length,
+    calls = slcCalls().filter(c => !c.cancelledAt && zoneParts(c.at, slcMyTz()).date === tmr).length,
+    lines = dayLines(SLN.day.x, { cash: slrCash(), money: n => moneyWords(n, slCur()) }),
+    left = tomorrowWords(tasks, calls);
+  if (!lines.length && !left) return '';
+  const people = (SLN.day.by || [])
+    .map(r => [r.k ? slWho(r.k) : 'Nobody yet', dayLines(r, {})])
+    .filter(([, l]) => l.length);
+  return `<section class="card stack sln-day" id="slnDay"><div class="between"><h2>Today in numbers</h2><button class="link" data-act="slView" data-v="report">The report</button></div>
+    ${lines.length ? `<div class="sln-day-row">${lines.map(l => `<div class="slf-c" data-k="${l.k}"><b class="tn">${esc(l.n)}</b><span class="tiny muted">${esc(l.w)}${l.k === 'cash' ? ' <i class="slf-m">Typed in</i>' : ''}</span></div>`).join('')}</div>` : '<p class="small muted">Nothing new came in or moved today.</p>'}
+    ${people.length > 1 ? `<div class="sln-day-by" id="slnDayBy">${people.map(([w, l]) => `<p class="small"><b>${esc(w)}</b> <span class="muted">${esc(l.map(x => x.n + ' ' + x.w).join(', '))}</span></p>`).join('')}</div>` : ''}
+    ${left ? `<p class="small" id="slnDayLeft">For tomorrow: ${esc(left)}.</p>` : ''}</section>`;
+}

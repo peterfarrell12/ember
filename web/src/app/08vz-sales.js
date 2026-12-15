@@ -247,6 +247,7 @@ function slPage() {
                 ? slToolsRow() + slList()
                 : slFigRow() +
                   slnShowCard() +
+                  slnDayCard() +
                   slcTodayCard() +
                   slPoolCard() +
                   slxOwedCard() +

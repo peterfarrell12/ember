@@ -542,6 +542,53 @@ for (const w of [1440, 320]) {
   await pg.context().close();
 }
 
+{
+  const over = { ...ALWAYS, to: '00:00' };
+  const day = more =>
+    world({
+      settings: { cur: 'EUR', reply: over },
+      leads: [
+        lead('a', 'Aoife', 'ig', 'working', { at: ago(0.1), firstTouch: ago(0.05) }),
+        lead('f', 'Fionn', 'ig', 'new', { at: ago(0.05), firstTouch: null }),
+        lead('w', 'Orla', 'ig', 'won', {
+          at: ago(0.2),
+          firstTouch: ago(0.1),
+          stageAt: ago(0.05),
+          value: 900,
+          _sale: { value: 900, pays: [{ on: new Date().toISOString().slice(0, 10), amount: 300 }] },
+        }),
+      ],
+      ...more,
+    });
+  for (const w of [1440, 320]) {
+    const pg = await coachPage(br, s.url, { width: w, init: seed(day()) });
+    await step(`the end of the day (${w}): today in numbers, counted, once the working hours are over`, async () => {
+      await open(pg, 'today');
+      await pg.waitForSelector('#slnDay');
+      const t = (await pg.innerText('#slnDay')).replace(/\s+/g, ' ');
+      assert.match(t, /Today in numbers/);
+      assert.match(t, /3 new leads/);
+      assert.match(t, /2 of 3 answered/);
+      assert.match(t, /1 said yes/);
+      assert.match(t, /€300 collected Typed in/);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await shot(pg, `day-end-${w}`);
+      assert.deepEqual(pg.qaErrors, []);
+    });
+    await pg.context().close();
+  }
+  const early = await coachPage(br, s.url, {
+    width: 1440,
+    init: seed(day({ settings: { cur: 'EUR', reply: ALWAYS } })),
+  });
+  await step('before the working day ends there is no such card', async () => {
+    await open(early, 'today');
+    await settle(early, 500);
+    assert.equal(await early.locator('#slnDay').count(), 0);
+  });
+  await early.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));
