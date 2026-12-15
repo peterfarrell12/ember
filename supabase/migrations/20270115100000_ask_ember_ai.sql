@@ -144,7 +144,7 @@ begin
                from (select e.id, e.at, left(e.body ->> 't', 800) as t
                        from public.coach_lead_events e
                       where e.lead_id = l.id
-                        and (e.kind = 'applied' or (e.kind = 'talk' and e.body ->> 'dir' = 'them'))
+                        and (e.kind in ('applied', 'enquiry') or (e.kind = 'talk' and e.body ->> 'dir' = 'them'))
                         and coalesce(e.body ->> 't', '') <> ''
                       order by e.at desc, e.id desc limit 6) w), ''), 1500),
     'notes', coalesce((select jsonb_agg(jsonb_build_object('at', n.at::date, 't', public.sales_ai_clean(n.t, l.last))

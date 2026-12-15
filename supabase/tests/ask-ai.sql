@@ -95,6 +95,7 @@ begin
   perform public.sales_lead_log(a, 'talk', '{"t":"Our own reply to her","dir":"us","ch":"ig"}');
   insert into public.coach_calls (lead_id, ws, starts_at, outcome, result) values (a, u_owner::uuid, now() - interval '2 days', 'showed', 'follow_up');
   insert into public.coach_calls (lead_id, ws, starts_at, outcome) values (a, u_owner::uuid, now() - interval '9 days', 'no_show');
+  insert into public.coach_lead_events (lead_id, ws, by, kind, body) values (a, u_owner::uuid, null, 'enquiry', '{"t":"Do you take beginners on your page offer"}');
   b := (public.sales_lead_save(u_owner::uuid, null, '{"first":"Brian","last":"Li","email":"brian@example.com"}') ->> 'id')::uuid;
   perform public.sales_lead_assign(b, u_setter2::uuid, null);
 
@@ -105,6 +106,7 @@ begin
   assert r ->> 'src' = 'ig', 'where they came from';
   assert r ->> 'wrote' like '%stronger before my wedding%', 'what they wrote';
   assert r ->> 'wrote' not like '%Our own reply%', 'not what the coach said';
+  assert r ->> 'wrote' like '%take beginners%', 'an enquiry from their page is what they wrote too';
   assert jsonb_array_length(r -> 'notes') = 1 and r #>> '{notes,0,t}' like 'Asked about price%', 'the dated notes';
   assert r #>> '{calls,0,outcome}' = 'no show' and r #>> '{calls,1,outcome}' = 'showed, follow up', 'call outcomes, oldest first: ' || (r -> 'calls')::text;
   assert r::text !~* 'brennan', 'never the surname, even where it was written: ' || r::text;

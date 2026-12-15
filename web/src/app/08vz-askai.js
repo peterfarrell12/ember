@@ -275,7 +275,9 @@ async function askRun(x) {
       x.sample = sample;
       x.src = sourceLine('lead', {
         name: l.first,
-        wrote: one.events.some(e => e.kind === 'applied' || (e.kind === 'talk' && e.body && e.body.dir === 'them')),
+        wrote: one.events.some(
+          e => e.kind === 'applied' || e.kind === 'enquiry' || (e.kind === 'talk' && e.body && e.body.dir === 'them'),
+        ),
         notes: Math.min(LEAD_ASK.notes, one.events.filter(e => e.kind === 'note').length),
         facts: (typeof MEMO === 'object' && MEMO.rows ? MEMO.rows : []).filter(m => m.kind === 'fact').length,
       });
@@ -355,7 +357,9 @@ function askSampleLead(l, one) {
     src: l.src,
     days: leadFacts(l, { now: Date.now() }).stage,
     wrote: ev
-      .filter(e => e.kind === 'applied' || (e.kind === 'talk' && e.body && e.body.dir === 'them'))
+      .filter(
+        e => e.kind === 'applied' || e.kind === 'enquiry' || (e.kind === 'talk' && e.body && e.body.dir === 'them'),
+      )
       .map(e => (e.body && e.body.t) || '')
       .reverse()
       .join('\n')
