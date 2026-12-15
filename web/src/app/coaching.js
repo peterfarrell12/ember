@@ -1083,12 +1083,75 @@ export function coachingApi(client, userId) {
         photo: photoOk(page.photo) ? page.photo : null,
         updated_at: new Date().toISOString(),
       };
+      // the page on the web (webpage.js): sent only when the coach's app knows them, so an older page keeps its own
+      for (const k of ['headline', 'sub', 'who', 'thanks', 'seo_title', 'seo_desc'])
+        if (page[k] !== undefined) row[k] = String(page[k] || '');
+      if (page.state === 'draft' || page.state === 'published') row.state = page.state;
+      if (Array.isArray(page.ord)) row.ord = page.ord;
+      if (page.listed !== undefined) row.listed = page.listed !== false;
+      if (page.cover !== undefined) row.cover = page.cover || null;
       const { error } = await client.from('coach_pages').upsert(row, { onConflict: 'coach_id' });
       if (error)
         throw {
           code: error.code === '23505' ? 'taken' : error.code === '23514' ? 'bad_page' : 'failed',
           message: error.message,
         };
+    },
+    /* ----- the page on the web, at embertrain.com/<address> (webpage.js, 08vu-webpage.js) ----- */
+    /** A key that shows the coach's own page, whatever its state, for an hour. */
+    pagePreviewKey: () => rpc('coach_page_preview_key'),
+    /** Whether Ember has opened public pages yet (the owner's switch). */
+    pagesPublic: () => rpc('coach_pages_public'),
+    /** The owner's switch for public pages; refused for anyone but an admin. */
+    pagesPublicSet: on => rpc('coach_pages_public_set', { p_on: !!on }),
+    isAdmin: () => rpc('ember_is_admin'),
+    /** The coach's tracked links, newest first. */
+    async pageLinks() {
+      const { data, error } = await client
+        .from('coach_page_links')
+        .select('id, code, label, ch, gone, created_at')
+        .order('created_at', { ascending: false });
+      if (error) fail(error);
+      return data;
+    },
+    async pageLinkAdd(l) {
+      const { data, error } = await client
+        .from('coach_page_links')
+        .insert({ coach_id: userId, code: l.code, label: l.label, ch: l.ch })
+        .select('id, code, label, ch, gone, created_at')
+        .single();
+      if (error) throw { code: error.code === '23505' ? 'taken' : 'failed', message: error.message };
+      return data;
+    },
+    async pageLinkSet(id, patch) {
+      const row = {};
+      if (patch.label !== undefined) row.label = patch.label;
+      if (patch.ch !== undefined) row.ch = patch.ch;
+      if (patch.gone !== undefined) row.gone = !!patch.gone;
+      const { error } = await client.from('coach_page_links').update(row).eq('id', id);
+      if (error) fail(error);
+    },
+    /** Visits and enquiries by link since a day: [{ code, visits, leads }]. */
+    pageFigs: from => rpc('coach_page_figs', { p_from: from }),
+    /** The cover picture: one file in the coach's own folder of the public page-covers bucket; returns its path. */
+    async pageCover(blob) {
+      const path = `${userId}/${Math.random()
+        .toString(36)
+        .slice(2, 12)
+        .replace(/[^a-z0-9]/g, 'x')
+        .padEnd(10, 'x')}.jpg`;
+      const { error } = await client.storage
+        .from('page-covers')
+        .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (error) fail(error);
+      return path;
+    },
+    async pageCoverDrop(path) {
+      if (path)
+        await client.storage
+          .from('page-covers')
+          .remove([path])
+          .catch(() => {});
     },
     /** A coach's page by its address: { slug, name, about, offers, open, own, applied } or null. */
     page: slug => rpc('coach_page', { p_slug: slug }),

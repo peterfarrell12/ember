@@ -671,6 +671,7 @@ function coSetAcct() {
     openInRow(),
     ecAdminRow(),
     aiAdminRow(),
+    wpAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Removes your clients’ links to you, your library and your files</small></span>${ic('chev-r')}</button>`,

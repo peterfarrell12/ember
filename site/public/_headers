@@ -16,3 +16,5 @@
   X-Robots-Tag: noindex, nofollow
 /playbook/PLACEHOLDER.pdf
   X-Robots-Tag: noindex, nofollow
+/_p/*
+  Cache-Control: public, max-age=3600

@@ -12,9 +12,10 @@
    Tab `biz`; on a phone it is a Home shortcut, on a computer one side bar entry. */
 const BZ = { qr: '', qrFor: '', payAsked: false, lost: false };
 
-const bzLink = () => (CG.page && CG.page.slug ? cgPageLink(CG.page.slug) : '');
+// once the page is live on the web, its link is the web address; until then the in-app one
+const bzLink = () => (CG.page && CG.page.slug ? (wpLive() ? webLink(CG.page.slug) : cgPageLink(CG.page.slug)) : '');
 // the QR code's link is marked, so an application made from it says it came from the QR code
-const bzQrLink = () => (bzLink() ? bzLink() + '&from=qr' : '');
+const bzQrLink = () => (!bzLink() ? '' : wpLive() ? webLink(CG.page.slug, 'qr') : bzLink() + '&from=qr');
 const bzSrcWords = s => (LEAD_FROM.find(x => x[0] === s) || [])[1] || '';
 const bzBoard = () =>
   enquiryBoard({
@@ -95,7 +96,7 @@ function bzPageCard() {
       <button class="chk" id="bzOpen" data-act="bzOpen" aria-pressed="${p.open !== false ? 'true' : 'false'}"><span class="tb"></span><span>Taking applications</span></button>
       <div class="bz-figs"><div><b class="tn">${n30}</b><span class="tiny muted">Applied in the last 30 days</span></div><div><b class="tn">${(CG.inbox || []).filter(a => a.status === 'new').length}</b><span class="tiny muted">Waiting for your answer</span></div></div>
       <div class="bz-qr-row"><div class="bz-qr" id="bzQr">${BZ.qrFor === bzQrLink() ? BZ.qr : ''}</div><div class="stack" style="gap:6px"><b class="small">A QR code</b><span class="tiny muted">For a poster, a card or a screen at the gym. Applications from it say they came from the QR code.</span><button class="link" data-act="bzQrSave" style="align-self:flex-start">Save it as a picture</button><button class="link" data-act="csShare" style="align-self:flex-start">Captions to post with it</button></div></div>
-    </div></section>`;
+    </div></section>${wpCard()}`;
 }
 A.bzOpen = async (d, el) => {
   const p = CG.page;
