@@ -30,7 +30,9 @@ export function sourceParts(kind, f = {}) {
   const who = f.name ? String(f.name).split(' ')[0] : 'this client';
   if (kind === 'client') {
     const sh = f.shared || {},
-      what = [sh.food !== false && 'food', sh.train !== false && 'training', sh.weight !== false && 'weigh-ins'].filter(Boolean),
+      what = [sh.food !== false && 'food', sh.train !== false && 'training', sh.weight !== false && 'weigh-ins'].filter(
+        Boolean,
+      ),
       span = f.days ? `the last ${f.days} days` : n(f.weeks || 0, 'week', 'weeks'),
       parts = [];
     if (what.length && (f.days || f.weeks)) parts.push(`${span} of ${join(what)} ${who} shares`);
@@ -39,16 +41,30 @@ export function sourceParts(kind, f = {}) {
     return { from: parts.length ? join(parts) : `what ${who} shares`, not: NOT_SENT };
   }
   if (kind === 'brief')
-    return { from: `one line of counts for each of ${n(f.clients || 0, 'client', 'clients')}`, not: `${NOT_SENT}, what any message says` };
+    return {
+      from: `one line of counts for each of ${n(f.clients || 0, 'client', 'clients')}`,
+      not: `${NOT_SENT}, what any message says`,
+    };
   if (kind === 'checkin')
     return {
-      from: join([`${who}'s ${n(f.answers || 0, 'answer', 'answers')} and the figures the check-in carried`, ...(f.last ? ['your last reply'] : [])]),
+      from: join([
+        `${who}'s ${n(f.answers || 0, 'answer', 'answers')} and the figures the check-in carried`,
+        ...(f.last ? ['your last reply'] : []),
+      ]),
       not: 'anything outside this check-in',
     };
   if (kind === 'row') return { from: `why ${who} is on your list and the week they share`, not: NOT_SENT };
-  if (kind === 'chat') return { from: join([`the week ${who} shares`, `the last ${n(f.messages || 0, 'message', 'messages')}`]), not: NOT_SENT };
+  if (kind === 'chat')
+    return {
+      from: join([`the week ${who} shares`, `the last ${n(f.messages || 0, 'message', 'messages')}`]),
+      not: NOT_SENT,
+    };
   if (kind === 'words') return { from: 'your own words', not: "any client's data" };
-  if (kind === 'question') return { from: 'your question only. Ember works out who matches from what it already holds', not: f.leads ? "any lead's data" : "any client's data" };
+  if (kind === 'question')
+    return {
+      from: 'your question only. Ember works out who matches from what it already holds',
+      not: f.leads ? "any lead's data" : "any client's data",
+    };
   if (kind === 'help') return { from: "Ember's own help notes", not: 'anything about you or your clients' };
   if (kind === 'lead') {
     const parts = [`${who}'s first name, stage and source`];
@@ -86,8 +102,10 @@ export const AI_CAN_BE_WRONG = 'Ember AI can be wrong. Check it against the page
  */
 export function aiFailWords(code, o = {}) {
   if (code === 'not_your_seat') return 'This is not available on your seat.';
-  if (code === 'cut') return `One part was left out because it did not pass Ember's check${o.part ? ': ' + o.part : ''}.`;
-  if (code === 'part_way') return `Stopped part-way: ${o.made || 0} of ${o.of || 0} were made. The rest are as you left them.`;
+  if (code === 'cut')
+    return `One part was left out because it did not pass Ember's check${o.part ? ': ' + o.part : ''}.`;
+  if (code === 'part_way')
+    return `Stopped part-way: ${o.made || 0} of ${o.of || 0} were made. The rest are as you left them.`;
   if (code === 'sample') return 'This is a Sample, so nothing was sent and nothing is saved.';
   if (code === 'not_found') return 'That person is no longer in your pipeline, or is not yours to see.';
   return '';

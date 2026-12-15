@@ -29,8 +29,11 @@ const SCOPE_OF = {
  */
 export function scopeOf(name, task) {
   const s = (task && task.scope) || SCOPE_OF[name];
-  if (s === "client" || s === "lead" || s === "business" || s === "own") return s;
-  return task && (task.side === "coach" || task.feature === "coach") ? "client" : "own";
+  if (s === "client" || s === "lead" || s === "business" || s === "own")
+    return s;
+  return task && (task.side === "coach" || task.feature === "coach")
+    ? "client"
+    : "own";
 }
 
 /**
@@ -49,26 +52,54 @@ export function mayUse(scope, seat) {
 /* ---------- a question about the pipeline ---------- */
 
 /** The eight kinds of stage, as the Sales area fixes them. */
-export const LEAD_KINDS = ["new", "working", "booked", "showed", "offer", "won", "lost", "nurture"];
+export const LEAD_KINDS = [
+  "new",
+  "working",
+  "booked",
+  "showed",
+  "offer",
+  "won",
+  "lost",
+  "nurture",
+];
 
 /**
  * The fields a pipeline question can filter on. `t` is 'num' (a number compared), 'flag' (1 or 0) or 'word'
  * (one word matched exactly).
  */
 export const LEAD_FIELDS = {
-  kind: { t: "word", says: 'the kind of stage they are in: "new", "working", "booked", "showed", "offer", "won", "lost" or "nurture" (not now)' },
-  src: { t: "word", says: 'where they came from, one word in lower case such as "instagram", "referral", "page", "form", "import"' },
+  kind: {
+    t: "word",
+    says: 'the kind of stage they are in: "new", "working", "booked", "showed", "offer", "won", "lost" or "nurture" (not now)',
+  },
+  src: {
+    t: "word",
+    says: 'where they came from, one word in lower case such as "instagram", "referral", "page", "form", "import"',
+  },
   tag: { t: "word", says: "one of the coach's own tags on a lead, as a word" },
-  mine: { t: "flag", says: "1 if the lead is assigned to the person asking, otherwise 0" },
-  touch: { t: "num", says: "days since anything was last said or noted with them" },
+  mine: {
+    t: "flag",
+    says: "1 if the lead is assigned to the person asking, otherwise 0",
+  },
+  touch: {
+    t: "num",
+    says: "days since anything was last said or noted with them",
+  },
   stage: { t: "num", says: "days they have been in their present stage" },
-  due: { t: "flag", says: "1 if a follow-up with them is due today or overdue, otherwise 0" },
+  due: {
+    t: "flag",
+    says: "1 if a follow-up with them is due today or overdue, otherwise 0",
+  },
   booked: { t: "flag", says: "1 if a call is booked with them, otherwise 0" },
-  quiet: { t: "flag", says: "1 if they are going quiet (open, and nothing said for a few days), otherwise 0" },
+  quiet: {
+    t: "flag",
+    says: "1 if they are going quiet (open, and nothing said for a few days), otherwise 0",
+  },
   value: { t: "num", says: "what the sale is worth, as a number" },
 };
 
-const str = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
+const str = (v, n) =>
+  typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
 
 /**
  * The check on a `lead_find` reply: one filter on one of the fields, or a sentence saying what can be asked.
@@ -84,12 +115,17 @@ export function leadFindCheck(r) {
   if (!f || !words) return null;
   if (f.t === "word") {
     const value = str(r.value, 24).toLowerCase();
-    if (!value || (r.field === "kind" && !LEAD_KINDS.includes(value))) return null;
+    if (!value || (r.field === "kind" && !LEAD_KINDS.includes(value)))
+      return null;
     return { field: r.field, op: "eq", value, words };
   }
-  const n = typeof r.value === "string" && r.value.trim() !== "" ? Number(r.value) : r.value;
+  const n =
+    typeof r.value === "string" && r.value.trim() !== ""
+      ? Number(r.value)
+      : r.value;
   if (typeof n !== "number" || !isFinite(n)) return null;
-  if (f.t === "flag") return { field: r.field, op: "eq", value: n ? 1 : 0, words };
+  if (f.t === "flag")
+    return { field: r.field, op: "eq", value: n ? 1 : 0, words };
   if (!["lt", "gt", "eq"].includes(r.op) || n < 0 || n > 9999999) return null;
   return { field: r.field, op: r.op, value: n, words };
 }
@@ -97,9 +133,17 @@ export function leadFindCheck(r) {
 /* ---------- a question about one lead ---------- */
 
 /** How much of a lead Ember AI is given. */
-export const LEAD_ASK = { notes: 12, note: 400, wrote: 1500, q: 300, answer: 900, reply: 600 };
+export const LEAD_ASK = {
+  notes: 12,
+  note: 400,
+  wrote: 1500,
+  q: 300,
+  answer: 900,
+  reply: 600,
+};
 
-const day = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "");
+const day = (v) =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "";
 
 /**
  * What the database handed over for one lead, cleaned once more and laid out as the values `lead_ask` takes.
@@ -113,15 +157,12 @@ export function leadForAsk(row) {
   const first = str(row.first, 40).split(" ")[0];
   if (!first) return null;
   const list = (v, n, each) =>
-    (Array.isArray(v) ? v : [])
-      .slice(0, n)
-      .map(each)
-      .filter(Boolean);
-  const notes = list(row.notes, LEAD_ASK.notes, x => {
+    (Array.isArray(v) ? v : []).slice(0, n).map(each).filter(Boolean);
+  const notes = list(row.notes, LEAD_ASK.notes, (x) => {
     const t = str(x && x.t, LEAD_ASK.note);
     return t ? `${day(x.at) || "undated"}: ${t}` : "";
   });
-  const calls = list(row.calls, 6, x => {
+  const calls = list(row.calls, 6, (x) => {
     const o = str(x && x.outcome, 24);
     return o ? `${day(x.at) || "undated"}: ${o}` : "";
   });
@@ -138,7 +179,8 @@ export function leadForAsk(row) {
 }
 
 /** Words a reply about a lead may not carry: a promise of results, or a medical claim. */
-const CLAIMS = /\b(guarantee[ds]?|guaranteed results|promise you|cure[sd]?|diagnos(e|is|ed)|will definitely|100%)\b/i;
+const CLAIMS =
+  /\b(guarantee[ds]?|guaranteed results|promise you|cure[sd]?|diagnos(e|is|ed)|will definitely|100%)\b/i;
 
 /**
  * The check on a `lead_ask` reply: an answer for the coach and, where it fits, words to copy to the lead. A
@@ -175,15 +217,15 @@ export const MEM_MAX = { facts: 12, fact: 300, avoid: 20, word: 40 };
  */
 export function memoryLines(rows) {
   const list = Array.isArray(rows) ? rows : [];
-  const head = k => (FACT_HEADS.find(h => h[0] === k) || ["", "Also"])[1];
+  const head = (k) => (FACT_HEADS.find((h) => h[0] === k) || ["", "Also"])[1];
   const facts = list
-    .filter(x => x && x.kind === "fact" && str(x.t, MEM_MAX.fact))
+    .filter((x) => x && x.kind === "fact" && str(x.t, MEM_MAX.fact))
     .slice(0, MEM_MAX.facts)
-    .map(x => `${head(x.head)}: ${str(x.t, MEM_MAX.fact)}`);
+    .map((x) => `${head(x.head)}: ${str(x.t, MEM_MAX.fact)}`);
   const avoid = list
-    .filter(x => x && x.kind === "avoid" && str(x.t, MEM_MAX.word))
+    .filter((x) => x && x.kind === "avoid" && str(x.t, MEM_MAX.word))
     .slice(0, MEM_MAX.avoid)
-    .map(x => str(x.t, MEM_MAX.word));
+    .map((x) => str(x.t, MEM_MAX.word));
   return {
     facts: facts.length ? facts.join("\n") : "none saved",
     avoid: avoid.length ? avoid.join(", ") : "none",

@@ -44,7 +44,10 @@ export function memCheck(line, have = {}) {
   if (!replaces && same.length >= (kind === 'fact' ? MEM_MAX.facts : MEM_MAX.avoid))
     return {
       ok: false,
-      why: kind === 'fact' ? `You have ${MEM_MAX.facts} facts saved, which is the most. Delete one first.` : `You have ${MEM_MAX.avoid} words saved, which is the most. Delete one first.`,
+      why:
+        kind === 'fact'
+          ? `You have ${MEM_MAX.facts} facts saved, which is the most. Delete one first.`
+          : `You have ${MEM_MAX.avoid} words saved, which is the most. Delete one first.`,
     };
   return { ok: true, line: { kind, head, t } };
 }
@@ -69,7 +72,48 @@ export function memNames(text, names) {
   }
   return '';
 }
-const EVERYDAY = new Set(['grace', 'faith', 'hope', 'will', 'rose', 'mark', 'bill', 'jack', 'dawn', 'summer', 'april', 'june', 'august', 'holly', 'ivy', 'sunny', 'rich', 'drew', 'chase', 'page', 'joy', 'iris', 'olive', 'pearl', 'ruby', 'amber', 'ember', 'coach', 'penny', 'frank', 'earnest', 'miles', 'chip', 'dash', 'lance', 'pat', 'rob', 'sue', 'max', 'may']);
+const EVERYDAY = new Set([
+  'grace',
+  'faith',
+  'hope',
+  'will',
+  'rose',
+  'mark',
+  'bill',
+  'jack',
+  'dawn',
+  'summer',
+  'april',
+  'june',
+  'august',
+  'holly',
+  'ivy',
+  'sunny',
+  'rich',
+  'drew',
+  'chase',
+  'page',
+  'joy',
+  'iris',
+  'olive',
+  'pearl',
+  'ruby',
+  'amber',
+  'ember',
+  'coach',
+  'penny',
+  'frank',
+  'earnest',
+  'miles',
+  'chip',
+  'dash',
+  'lance',
+  'pat',
+  'rob',
+  'sue',
+  'max',
+  'may',
+]);
 
 /** A summary for the page: "How you write, 6 business facts, 3 words to avoid", or '' with nothing saved. */
 export function memSummary(rows, tone) {
@@ -92,7 +136,9 @@ export function memSummary(rows, tone) {
 export function rememberOffer(text) {
   const t = tidy(text, 600);
   if (!t) return null;
-  const never = /\b(?:i )?(?:never|don'?t|do not|wouldn'?t) (?:say|use|write)\s+["'“‘]?([^"'”’.,;]{2,40})["'”’]?/i.exec(t);
+  const never = /\b(?:i )?(?:never|don'?t|do not|wouldn'?t) (?:say|use|write)\s+["'“‘]?([^"'”’.,;]{2,40})["'”’]?/i.exec(
+    t,
+  );
   if (never) return { kind: 'avoid', head: '', t: tidy(never[1], MEM_MAX.word) };
   return { kind: 'fact', head: 'free', t: tidy(t, MEM_MAX.fact) };
 }

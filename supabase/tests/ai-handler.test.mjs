@@ -2,6 +2,7 @@
 // and Anthropic. No network, no cost.   node --test supabase/tests/ai-handler.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SCOPES, scopeOf } from '../functions/_shared/ask.js';
 import {
   createHandler,
   readRequest,
@@ -67,6 +68,9 @@ function setup(over = {}) {
     ...(over.limits ? { limits: over.limits } : {}),
     ...(over.allowance ? { allowance: over.allowance } : {}),
     ...(over.warn ? { warn: over.warn } : {}),
+    ...(over.seat ? { seat: over.seat } : {}),
+    ...(over.lead ? { lead: over.lead } : {}),
+    ...(over.memory ? { memory: over.memory } : {}),
   });
   return { handle, claude, recorded };
 }
@@ -278,7 +282,7 @@ test('every task builds from exactly the values it declares', () => {
     const r = readRequest({ task: name, vars });
     assert.ok(!r.error, name);
     const text = r.messages.map(m => (typeof m.content === 'string' ? m.content : '')).join('\n');
-    for (const n of t.vars) assert.ok(text.includes('<' + n + '>'), `${name} uses ${n}`);
+    for (const n of t.vars) if (!(t.server || []).includes(n)) assert.ok(text.includes('<' + n + '>'), `${name} uses ${n}`);
     assert.ok(!text.includes('undefined'), `${name} has no missing value`);
   }
 });
@@ -294,7 +298,7 @@ test('an optional value may be left out, and is used when given', () => {
     const all = { ...vars, ...Object.fromEntries(t.optional.map(n => [n, '<' + n + '>'])) };
     const withAll = readRequest({ task: name, vars: all });
     assert.ok(!withAll.error, name + ' with them');
-    for (const n of t.optional) assert.ok(textOf(withAll).includes('<' + n + '>'), `${name} uses ${n}`);
+    for (const n of t.optional) if (!(t.server || []).includes(n)) assert.ok(textOf(withAll).includes('<' + n + '>'), `${name} uses ${n}`);
   }
   assert.match(readRequest({ task: 'parse_text', vars: { text: 'x', nope: 'y' } }).error.body.error.message, /Unexpected value: nope/);
 });
@@ -595,4 +599,83 @@ test('a task both sides use counts on the desk only when asked from the coach vi
   await ask(s.handle, { ...meAsk, side: 'coach' });
   assert.deepEqual(asked, ['me', 'coach', 'me'], 'parse_text cannot be moved onto the desk');
   for (const n of EITHER) assert.ok(TASKS[n], n);
+});
+
+// Ask Ember AI (build thread 41): who may use what, and a lead read by the server itself.
+const LEAD_ID = '6f1b2c3d-0000-4000-8000-000000000001';
+const leadRow = {
+  ws: 'w1', first: 'Aoife', last: 'Brennan', email: 'aoife@example.com', phone: '0871234567', ig: '@aoife',
+  stage: 'Talking', src: 'Instagram', days: 4, wrote: 'I want to get stronger before my wedding in June.',
+  notes: [{ at: '2026-12-10', t: 'Asked about price. Said she would think about it.' }],
+  calls: [{ at: '2026-12-11', outcome: 'No show' }],
+};
+const leadAsk = { task: 'lead_ask', vars: { lead: LEAD_ID, question: 'What should I say next?' } };
+const leadReply = { text: JSON.stringify({ answer: 'She went quiet after price.', reply: 'Hi Aoife, still keen?' }) };
+
+test('every task has a scope, and a coach`s task that is not about leads or help is a client`s', () => {
+  for (const [name, task] of Object.entries(TASKS)) assert.ok(SCOPES.includes(scopeOf(name, task)), name);
+  assert.equal(scopeOf('lead_ask', TASKS.lead_ask), 'lead');
+  assert.equal(scopeOf('lead_find', TASKS.lead_find), 'lead');
+  assert.equal(scopeOf('coach_help', TASKS.coach_help), 'own');
+  assert.equal(scopeOf('client_ask', TASKS.client_ask), 'client');
+  assert.equal(scopeOf('coach_find', TASKS.coach_find), 'client');
+});
+
+test('someone who only holds a seat is refused a client`s task on the server, and nothing is spent', async () => {
+  for (const seat of ['setter', 'closer', 'both']) {
+    const s = setup({ seat: async () => seat, reply: { text: JSON.stringify({ field: 'quiet', op: 'eq', value: 1, words: 'Leads gone quiet' }) } });
+    const r = await ask(s.handle, coachAsk);
+    assert.equal(r.status, 403);
+    assert.equal(r.body.error.code, 'not_your_seat');
+    assert.equal(s.claude.calls.length, 0);
+    assert.equal(s.recorded.length, 0);
+    assert.equal((await ask(s.handle, { task: 'lead_find', vars: { question: 'who went quiet' } })).status, 200, 'a pipeline question is theirs');
+    
+  }
+  const coach = setup({ seat: async () => null });
+  assert.equal((await ask(coach.handle, coachAsk)).status, 200);
+  const down = setup({ seat: async () => Promise.reject(new Error('db down')) });
+  assert.equal((await ask(down.handle, coachAsk)).status, 200, 'a coach is not locked out when the seat cannot be read');
+});
+
+test('a question about a lead is filled in by the server: first name and what they wrote, never a surname, email or phone', async () => {
+  const seen = [];
+  const s = setup({
+    reply: leadReply,
+    lead: async (token, id) => (seen.push([token, id]), { lead: leadRow, ws: 'w1' }),
+    memory: async owner => (seen.push(owner), [{ kind: 'fact', head: 'price', t: 'From 199 euro a month' }, { kind: 'avoid', t: 'journey' }]),
+  });
+  const r = await ask(s.handle, { ...leadAsk, vars: { ...leadAsk.vars, sample: JSON.stringify({ first: 'Mallory' }) } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(seen, [['good', LEAD_ID], 'w1'], 'read as the caller, and the memory is the workspace`s');
+  const sent = JSON.stringify(s.claude.calls[0]);
+  for (const w of ['Aoife', 'Talking', 'Instagram', 'stronger before my wedding', 'Asked about price', 'No show', '199 euro', 'journey'])
+    assert.ok(sent.includes(w), 'told ' + w);
+  for (const w of ['Brennan', 'aoife@example.com', '0871234567', '@aoife', LEAD_ID, 'Mallory'])
+    assert.ok(!sent.includes(w), 'never told ' + w);
+});
+
+test('a lead that is not theirs to see is not found, before anything is counted or spent', async () => {
+  for (const lead of [async () => null, async () => Promise.reject(new Error('no')), async () => ({ lead: {}, ws: 'w1' })]) {
+    const s = setup({ lead });
+    const r = await ask(s.handle, leadAsk);
+    assert.equal(r.status, 404);
+    assert.equal(r.body.error.code, 'not_found');
+    assert.equal(s.claude.calls.length, 0);
+    assert.equal(s.recorded.length, 0);
+  }
+  const s = setup({ lead: async () => ({ lead: leadRow, ws: 'w1' }) });
+  assert.equal((await ask(s.handle, { ...leadAsk, vars: { ...leadAsk.vars, lead: 'not-an-id' } })).status, 404);
+});
+
+test('a Sample lead is read from what the app sends and the database is never asked', async () => {
+  let asked = 0;
+  const s = setup({ reply: leadReply, lead: async () => (asked++, null) });
+  const sample = JSON.stringify({ first: 'Sample Sam', stage: 'New', wrote: 'Looking for a coach.', last: 'Hidden', email: 'x@example.com' });
+  const r = await ask(s.handle, { task: 'lead_ask', vars: { lead: 'sample-1', question: 'Next step?', sample } });
+  assert.equal(r.status, 200);
+  assert.equal(asked, 0);
+  const sent = JSON.stringify(s.claude.calls[0]);
+  assert.ok(sent.includes('Looking for a coach.'));
+  assert.ok(!sent.includes('Hidden') && !sent.includes('x@example.com'));
 });

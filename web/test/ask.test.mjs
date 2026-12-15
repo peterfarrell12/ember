@@ -3,8 +3,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  askRoute, leadFindCheck, leadFacts, leadMatch, leadForAsk, leadAskCheck, scopeOf, mayUse, askSuggest, askFollow,
-  ASK_FOLLOW, memoryLines, LEAD_FIELDS,
+  askRoute,
+  leadFindCheck,
+  leadFacts,
+  leadMatch,
+  leadForAsk,
+  leadAskCheck,
+  scopeOf,
+  mayUse,
+  askSuggest,
+  askFollow,
+  ASK_FOLLOW,
+  memoryLines,
+  LEAD_FIELDS,
 } from '../src/app/ask.js';
 import { sourceLine, aiFailWords } from '../src/app/aitrust.js';
 import { memCheck, memNames, memSummary, rememberOffer, forgetWords } from '../src/app/aimemory.js';
@@ -64,18 +75,37 @@ test('a task has a scope and a seat gets only leads and help', () => {
 
 test('a pipeline filter is one of the ten fields or it is no answer', () => {
   assert.equal(Object.keys(LEAD_FIELDS).length, 10);
-  assert.deepEqual(leadFindCheck({ field: 'touch', op: 'gt', value: 3, words: 'Leads with nothing said for more than 3 days' }), {
-    field: 'touch', op: 'gt', value: 3, words: 'Leads with nothing said for more than 3 days',
-  });
+  assert.deepEqual(
+    leadFindCheck({ field: 'touch', op: 'gt', value: 3, words: 'Leads with nothing said for more than 3 days' }),
+    {
+      field: 'touch',
+      op: 'gt',
+      value: 3,
+      words: 'Leads with nothing said for more than 3 days',
+    },
+  );
   assert.deepEqual(leadFindCheck({ field: 'kind', value: 'Booked', words: 'Leads with a call booked' }), {
-    field: 'kind', op: 'eq', value: 'booked', words: 'Leads with a call booked',
+    field: 'kind',
+    op: 'eq',
+    value: 'booked',
+    words: 'Leads with a call booked',
   });
   assert.equal(leadFindCheck({ field: 'due', value: '1', words: 'Leads with a follow-up due' }).value, 1);
-  assert.equal(leadFindCheck({ field: 'none', words: 'You can ask about stage, source or days since you last spoke.' }).field, 'none');
+  assert.equal(
+    leadFindCheck({ field: 'none', words: 'You can ask about stage, source or days since you last spoke.' }).field,
+    'none',
+  );
   for (const bad of [
-    null, [], {}, { field: 'email', op: 'eq', value: 'a@b.ie', words: 'Leads' }, { field: 'kind', value: 'hot', words: 'Leads' },
-    { field: 'touch', op: 'between', value: 3, words: 'Leads' }, { field: 'touch', op: 'gt', value: 'soon', words: 'Leads' },
-    { field: 'touch', op: 'gt', value: 3 }, { field: 'none' }, { field: 'value', op: 'gt', value: -1, words: 'Leads' },
+    null,
+    [],
+    {},
+    { field: 'email', op: 'eq', value: 'a@b.ie', words: 'Leads' },
+    { field: 'kind', value: 'hot', words: 'Leads' },
+    { field: 'touch', op: 'between', value: 3, words: 'Leads' },
+    { field: 'touch', op: 'gt', value: 'soon', words: 'Leads' },
+    { field: 'touch', op: 'gt', value: 3 },
+    { field: 'none' },
+    { field: 'value', op: 'gt', value: -1, words: 'Leads' },
   ])
     assert.equal(leadFindCheck(bad), null, JSON.stringify(bad));
 });
@@ -84,11 +114,34 @@ test('the filter is applied to the leads the app holds', () => {
   const now = Date.parse('2026-12-15T12:00:00Z'),
     o = { now, me: 'u1', today: '2026-12-15' },
     leads = [
-      { id: 'a', kind: 'working', src: 'Instagram', tags: ['Fat loss'], lastAt: '2026-12-10T09:00:00Z', stageAt: '2026-12-01T09:00:00Z', setter: 'u1', next: { due: '2026-12-14' }, value: 900 },
-      { id: 'b', kind: 'booked', src: 'referral', tags: [], lastAt: '2026-12-15T09:00:00Z', stageAt: '2026-12-14T09:00:00Z', closer: 'u2', next: { due: '2026-12-20' } },
+      {
+        id: 'a',
+        kind: 'working',
+        src: 'Instagram',
+        tags: ['Fat loss'],
+        lastAt: '2026-12-10T09:00:00Z',
+        stageAt: '2026-12-01T09:00:00Z',
+        setter: 'u1',
+        next: { due: '2026-12-14' },
+        value: 900,
+      },
+      {
+        id: 'b',
+        kind: 'booked',
+        src: 'referral',
+        tags: [],
+        lastAt: '2026-12-15T09:00:00Z',
+        stageAt: '2026-12-14T09:00:00Z',
+        closer: 'u2',
+        next: { due: '2026-12-20' },
+      },
       { id: 'c', kind: 'lost', src: 'page', tags: [], lastAt: '2026-11-01T09:00:00Z', stageAt: '2026-11-02T09:00:00Z' },
     ],
-    who = f => leads.filter(l => leadMatch(f, leadFacts(l, o))).map(l => l.id).join('');
+    who = f =>
+      leads
+        .filter(l => leadMatch(f, leadFacts(l, o)))
+        .map(l => l.id)
+        .join('');
   assert.equal(who({ field: 'touch', op: 'gt', value: 3 }), 'ac');
   assert.equal(who({ field: 'quiet', op: 'eq', value: 1 }), 'a'); // a lost lead is not "going quiet"
   assert.equal(who({ field: 'due', op: 'eq', value: 1 }), 'a');
@@ -104,8 +157,16 @@ test('the filter is applied to the leads the app holds', () => {
 
 test('what is told about a lead never carries a surname, an email or a phone number', () => {
   const row = {
-    first: 'Orla Kelly', last: 'Kelly', email: 'orla@example.ie', phone: '+353871234567', ig: '@orla', value: 1200,
-    stage: 'Talking', src: 'Instagram', days: 4.2, wrote: 'I want to lose a stone before June.',
+    first: 'Orla Kelly',
+    last: 'Kelly',
+    email: 'orla@example.ie',
+    phone: '+353871234567',
+    ig: '@orla',
+    value: 1200,
+    stage: 'Talking',
+    src: 'Instagram',
+    days: 4.2,
+    wrote: 'I want to lose a stone before June.',
     notes: [{ at: '2026-12-12T10:00:00Z', t: 'Asked about price.' }, { at: 'x', t: '' }, { t: 'Rang, no answer' }],
     calls: [{ at: '2026-12-13T15:00:00Z', outcome: 'showed' }],
   };
@@ -123,7 +184,9 @@ test('what is told about a lead never carries a surname, an email or a phone num
 
 test('a suggested message to a lead that promises a result is left out, and the answer says so', () => {
   assert.deepEqual(leadAskCheck({ answer: 'She asked about price.', reply: 'Hi Orla, happy to talk it through.' }), {
-    answer: 'She asked about price.', reply: 'Hi Orla, happy to talk it through.', cut: false,
+    answer: 'She asked about price.',
+    reply: 'Hi Orla, happy to talk it through.',
+    cut: false,
   });
   const r = leadAskCheck({ answer: 'She wants a stone off.', reply: 'Hi Orla, I guarantee you will lose a stone.' });
   assert.equal(r.reply, '');
@@ -133,7 +196,11 @@ test('a suggested message to a lead that promises a result is left out, and the 
 });
 
 test('suggestions are made only from what is waiting', () => {
-  assert.deepEqual(askSuggest({ notLogged: 2, late: 1, dueLeads: 3 }), ['Who has not logged food this week?', 'Whose check-in is late?', 'Which leads have a follow-up due?']);
+  assert.deepEqual(askSuggest({ notLogged: 2, late: 1, dueLeads: 3 }), [
+    'Who has not logged food this week?',
+    'Whose check-in is late?',
+    'Which leads have a follow-up due?',
+  ]);
   assert.deepEqual(askSuggest({}), ['How do I set a check-in for a client?']);
   assert.deepEqual(askSuggest({ seat: true, notLogged: 5, quietLeads: 1 }), ['Which leads are going quiet?']);
   assert.equal(askSuggest({ lead: 'Orla', client: 'Aoife', notLogged: 1, late: 1, unread: 1, dueLeads: 1 }).length, 4);
@@ -172,16 +239,31 @@ test('memory never holds a person, and never more than the form allows', () => {
 });
 
 test('memory is summed up, offered on a tap and named before it is forgotten', () => {
-  const rows = [{ kind: 'fact', head: 'who', t: 'a' }, { kind: 'fact', head: 'free', t: 'b' }, { kind: 'avoid', t: 'journey' }];
+  const rows = [
+    { kind: 'fact', head: 'who', t: 'a' },
+    { kind: 'fact', head: 'free', t: 'b' },
+    { kind: 'avoid', t: 'journey' },
+  ];
   assert.equal(memSummary(rows, 'Short and direct'), 'How you write, 2 business facts, 1 word to avoid');
   assert.equal(memSummary([], ''), '');
   assert.deepEqual(rememberOffer("I never say 'journey'."), { kind: 'avoid', head: '', t: 'journey' });
-  assert.deepEqual(rememberOffer('First calls are 20 minutes on Zoom'), { kind: 'fact', head: 'free', t: 'First calls are 20 minutes on Zoom' });
+  assert.deepEqual(rememberOffer('First calls are 20 minutes on Zoom'), {
+    kind: 'fact',
+    head: 'free',
+    t: 'First calls are 20 minutes on Zoom',
+  });
   assert.equal(rememberOffer('  '), null);
   assert.match(forgetWords(rows, 'x'), /how you write, 2 business facts, 1 word to avoid/);
   assert.equal(forgetWords([], ''), 'There is nothing saved to forget.');
-  const m = memoryLines([...rows, { kind: 'sample', t: 'a post' }, { kind: 'fact', head: 'price', t: 'Never mention price' }]);
-  assert.equal(m.facts, 'Who you help: a\nAnything else worth knowing: b\nThe price you are content to see in a draft: Never mention price');
+  const m = memoryLines([
+    ...rows,
+    { kind: 'sample', t: 'a post' },
+    { kind: 'fact', head: 'price', t: 'Never mention price' },
+  ]);
+  assert.equal(
+    m.facts,
+    'Who you help: a\nAnything else worth knowing: b\nThe price you are content to see in a draft: Never mention price',
+  );
   assert.equal(m.avoid, 'journey');
   assert.deepEqual(memoryLines(null), { facts: 'none saved', avoid: 'none' });
 });

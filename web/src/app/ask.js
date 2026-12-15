@@ -36,7 +36,8 @@ const FIGURES =
   /\b(show(-| )?up rate|show rate|close rate|closing rate|conversion|cash( collected| contracted)?|revenue|income|turnover|churn|mrr|retention rate|sales figures|my (numbers|figures|kpis)|how much (did|have) (i|we) (make|made|collect|collected|earn|earned|take|taken))\b/;
 const LEADS =
   /\b(leads?|enquir(y|ies)|inquir(y|ies)|pipeline|prospects?|follow[- ]?ups?|going (quiet|cold)|gone (quiet|cold)|(calls?|call) booked|booked (a |in )?calls?|not (been )?answered|no reply)\b/;
-const ASKS = /^(who|whose|which|show|find|list|anyone|any|clients|leads|how many|what|when|why|is|are|has|have|did|does|do|should|could|would)\b/;
+const ASKS =
+  /^(who|whose|which|show|find|list|anyone|any|clients|leads|how many|what|when|why|is|are|has|have|did|does|do|should|could|would)\b/;
 const THEM = /\b(he|she|they|them|her|him|his|hers|their|theirs)\b/;
 
 /**
@@ -62,10 +63,12 @@ export function askRoute(text, ctx = {}) {
     name = low(ctx.lead || ctx.client || '').split(' ')[0],
     aboutThem = !!who && (THEM.test(t) || (!!name && t.includes(name))),
     seat = !!ctx.seat;
-  const person = () => (who === 'client' && seat ? { to: /** @type {const} */ ('none') } : { to: /** @type {'client'|'lead'} */ (who) });
+  const person = () =>
+    who === 'client' && seat ? { to: /** @type {const} */ ('none') } : { to: /** @type {'client'|'lead'} */ (who) };
   // a message to someone: the person who is open, never a builder
   if (MAKE.test(t) && TO_SOMEONE.test(t) && !THING.test(t)) return who ? person() : { to: 'open' };
-  if (MAKE.test(t) || (THING.test(t) && !ASKS.test(t) && !/\?$/.test(t))) return seat ? { to: 'none' } : { to: 'build' };
+  if (MAKE.test(t) || (THING.test(t) && !ASKS.test(t) && !/\?$/.test(t)))
+    return seat ? { to: 'none' } : { to: 'build' };
   if (HELP.test(t) && !aboutThem) return { to: 'help' };
   if (FIGURES.test(t)) return seat ? { to: 'none' } : { to: 'figures' };
   if (aboutThem) return person();
@@ -169,4 +172,5 @@ export const ASK_FOLLOW = {
 export const ASK_NO_FIGURES =
   'Ember AI cannot read your business figures yet. You can ask about your clients, your pipeline, one person who is open, or how to do something in Ember.';
 /** What it says when the words are for one person and nobody is open. */
-export const ASK_OPEN_FIRST = 'Open the client or lead this is for, then ask again: Ember AI works from what is on their page.';
+export const ASK_OPEN_FIRST =
+  'Open the client or lead this is for, then ask again: Ember AI works from what is on their page.';
