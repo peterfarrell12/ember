@@ -8,7 +8,8 @@
 
 /* the count on Sales: the Sales area's own once it lands (slWaiting), else the Business page's */
 // eslint-disable-next-line no-undef
-const salesWaiting = () => (typeof slWaiting === 'function' ? slWaiting() : bzWaiting());
+const salesWaiting = () =>
+  typeof slWaiting === 'function' && typeof slOn === 'function' && slOn() ? slWaiting() : bzWaiting();
 
 /** the tabs this file draws @param {string} t */
 const areaTab = t => ['mkt', 'money', 'community'].includes(t) || (t === 'ai' && areaOn('ai'));
