@@ -42,6 +42,7 @@
     "test:dash": "vite build --logLevel error && node test/browser/dash.e2e.mjs",
     "test:bizcmd": "vite build --logLevel error && node test/browser/bizcmd.e2e.mjs",
     "test:like": "vite build --logLevel error && node test/browser/like.e2e.mjs",
+    "test:site": "node ../site/test/site.e2e.mjs",
     "test:tour": "vite build --logLevel error && node test/browser/tour.e2e.mjs",
     "test:library": "vite build --logLevel error && node test/browser/library.e2e.mjs",
     "test:rehab": "vite build --logLevel error && node test/browser/rehab.e2e.mjs",

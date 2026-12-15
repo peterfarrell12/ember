@@ -28,6 +28,7 @@ jobs:
           npm test -- --jobs 2
           npm install --no-save playwright
           npm run test:scanner
+          npm run test:site
           npm run test:voice
           npm run test:onboarding
           npm run test:coachstart
@@ -137,6 +138,9 @@ jobs:
       - name: A coach's calendar link (what the key opens, replaced, turned off)
         working-directory: supabase
         run: npm run test:calfeed
+      - name: The website's waitlist by source, the Playbook, and the site's own counts
+        working-directory: supabase
+        run: npm run test:site
       - name: Groups and journeys (who can read and write what)
         working-directory: supabase
         run: node tests/groups.test.mjs
