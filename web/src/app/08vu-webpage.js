@@ -223,8 +223,8 @@ A.webOpen = () => {
   if (!p) return A.cgPage();
   WPE = { ord: wpOrder(p.ord), plans: cleanPlans(p.plans), faqs: cleanFaqs(p.faqs) };
   WEB.cover = undefined;
-  openSheet(
-    `${sh('Your page on the web')}<div class="sheet-b" id="wpEd">
+  const box = openSheet(
+    `${sh('Your page on the web')}<div class="sheet-b wp-edb" id="wpEdB"><div id="wpEd" class="wp-edl">
     <p class="small muted">What visitors read at ${esc(webLink(p.slug).replace(/^https:\/\//, ''))}. Your name, photo, colour and booking link come from <button class="link" data-act="cgPage">Your page</button>.</p>
     <label class="f">Headline<input class="inp" id="wpH" maxlength="80" value="${esc(p.headline || '')}" placeholder="Strength coaching for busy parents"></label>
     <label class="f">A line under it<input class="inp" id="wpSub" maxlength="160" value="${esc(p.sub || '')}" placeholder="Online, from Galway. Twelve weeks at a time."></label>
@@ -236,9 +236,90 @@ A.webOpen = () => {
       <label class="f">Title<input class="inp" id="wpSt" maxlength="70" value="${esc(p.seo_title || '')}" placeholder="${esc(wpSeo(p).title)}"></label>
       <label class="f">Description<textarea class="inp" id="wpSd" rows="2" maxlength="160" placeholder="${esc(wpSeo(p).desc)}">${esc(p.seo_desc || '')}</textarea><small class="muted">Left empty, they are made from your headline and the line under it.</small></label>
     </div>
-    </div><div class="sheet-f row" style="gap:var(--s2)"><button class="btn ghost" data-act="wpEdSave" data-then="preview">Save and preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Save</button></div>`,
+    </div>${wpPvPane()}</div><div class="sheet-f row" style="gap:var(--s2)"><button class="btn ghost wp-pvt" data-act="wpPvFlip" id="wpPvT" aria-pressed="false">See the page</button><button class="btn ghost" data-act="wpEdSave" data-then="preview">Save and preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Save</button></div>`,
     true,
   );
+  box.parentElement.classList.add('wp-edw');
+  // the picture follows every word typed, every move and every offer or question added
+  box.addEventListener('input', wpPvSoon);
+  box.addEventListener('click', e => {
+    if (!(/** @type {HTMLElement} */ (e.target).closest('#wpPvBox'))) wpPvSoon();
+  });
+  wpPvSoon();
+};
+/* ---------- the page beside the editor (review of 15 Dec, P1): drawn here from the Worker's own drawing, so
+   the coach sees it before the site is reached, and it changes as they type. Beside the editor on a computer, a
+   press away on a phone; a phone's width or a computer's, scaled to fit. Nothing in it is sent or saved. */
+const WPV = { w: 390, t: 0 };
+const wpPvPane = () =>
+  `<div class="wp-pv" id="wpPvBox"><div class="between" style="gap:var(--s2)"><b class="small">How it looks to a visitor</b><div class="seg" role="group" aria-label="Width">${[
+    [390, 'Phone'],
+    [1280, 'Computer'],
+  ]
+    .map(([w, n]) => `<button type="button" data-act="wpPvW" data-w="${w}" aria-pressed="${WPV.w === w}">${n}</button>`)
+    .join(
+      '',
+    )}</div></div><div class="wp-pvf" id="wpPvF"><iframe id="wpPv" title="Your page as a visitor will see it" sandbox="allow-same-origin" tabindex="-1"></iframe></div><p class="tiny muted">As you type. Nobody sees it until you press Save and the page is published.</p></div>`;
+/** the page as the editor holds it now: what is saved, with every typed change laid over it */
+function wpPvPage() {
+  const p = CG.page || {};
+  const now = wpEdRead();
+  const val = id => {
+    const el = /** @type {HTMLInputElement} */ ($(id));
+    return el ? el.value.trim() : '';
+  };
+  const items = (typeof WPD !== 'undefined' && WPD.items) || { magnets: [], forms: [] };
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    ...p,
+    ...now,
+    headline: val('#wpH'),
+    sub: val('#wpSub'),
+    thanks: val('#wpThx'),
+    ord: WPE.ord,
+    plans: cleanPlans(WPE.plans),
+    faqs: cleanFaqs(WPE.faqs),
+    cover: WEB.cover !== undefined ? WEB.cover : p.cover,
+    results: ((typeof WPD !== 'undefined' && WPD.results) || []).filter(r => r.state === 'yes'),
+    magnets: (items.magnets || []).filter(m => m.live),
+    forms: (items.forms || []).filter(f => f.live && !(f.closes && f.closes < today)),
+  };
+}
+function wpPvSoon() {
+  clearTimeout(WPV.t);
+  WPV.t = setTimeout(wpPvDraw, 250);
+}
+function wpPvDraw() {
+  const fr = /** @type {HTMLIFrameElement} */ ($('#wpPv'));
+  if (!fr || !$('#wpEd')) return;
+  wpPvFit();
+  fr.srcdoc = pagePreview(wpPvPage(), isNative());
+}
+/** a phone's width or a computer's, made smaller to fit the space it has */
+function wpPvFit() {
+  const fr = /** @type {HTMLIFrameElement} */ ($('#wpPv')),
+    box = $('#wpPvF');
+  if (!fr || !box || !box.clientWidth) return;
+  const k = Math.min(1, box.clientWidth / WPV.w);
+  fr.style.width = WPV.w + 'px';
+  fr.style.height = Math.round(box.clientHeight / k) + 'px';
+  fr.style.transform = `scale(${k})`;
+  fr.style.marginLeft = k < 1 ? '0' : Math.round((box.clientWidth - WPV.w) / 2) + 'px';
+}
+addEventListener('resize', () => $('#wpPv') && wpPvFit());
+A.wpPvW = d => {
+  WPV.w = Number(d.w) === 1280 ? 1280 : 390;
+  for (const b of document.querySelectorAll('#wpPvBox [data-act="wpPvW"]'))
+    b.setAttribute('aria-pressed', String(Number(/** @type {HTMLElement} */ (b).dataset.w) === WPV.w));
+  wpPvFit();
+};
+/* on a phone the editor and the picture take turns */
+A.wpPvFlip = () => {
+  const on = !$('#wpEdB').classList.contains('pv');
+  $('#wpEdB').classList.toggle('pv', on);
+  $('#wpPvT').setAttribute('aria-pressed', String(on));
+  $('#wpPvT').textContent = on ? 'Back to editing' : 'See the page';
+  if (on) wpPvDraw();
 };
 /* the sections a coach can place: the written ones, and the lists (results, questions, and a team's coaches
    for a team's owner only). A list is placed here and filled elsewhere: results from the card, questions below */
@@ -279,7 +360,7 @@ A.wpSecMove = d => {
 };
 const wpCoverHtml = path =>
   path
-    ? `<img src="${esc(WEB_SITE)}/_c/${esc(path)}" alt="" loading="lazy"><span class="row" style="gap:var(--s3)"><button class="link" data-act="wpCovPick">Change</button><button class="link" data-act="wpCovX">Remove</button></span>`
+    ? `<img src="${esc(coverSrc(path))}" alt="" loading="lazy"><span class="row" style="gap:var(--s3)"><button class="link" data-act="wpCovPick">Change</button><button class="link" data-act="wpCovX">Remove</button></span>`
     : `<button class="btn sm ghost" data-act="wpCovPick">${ic('image')} Add a cover picture</button>`;
 /* a cover is made smaller here (1600 wide at most, a JPEG), and what is uploaded carries none of the photo's
    place or camera details, since only the drawn pixels are kept */
@@ -316,6 +397,7 @@ A.wpCovPick = () => {
       const path = await (await cgApi()).pageCover(blob);
       WEB.cover = path;
       $('#wpCov').innerHTML = wpCoverHtml(path);
+      wpPvSoon();
     } catch (e) {
       toast('That picture could not be used. Try a JPEG or a PNG under 10 MB.');
     }

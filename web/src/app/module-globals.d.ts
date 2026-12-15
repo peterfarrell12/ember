@@ -88,6 +88,7 @@ import * as m85 from './calfeed.js';
 import * as m86 from './myprogress.js';
 import * as m87 from './bizkpi.js';
 import * as m88 from './webpage.js';
+import * as m89 from './sitepreview.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1271,4 +1272,7 @@ declare global {
   const itemState: typeof m88.itemState;
   const SHARE_SIZES: typeof m88.SHARE_SIZES;
   const wrapWords: typeof m88.wrapWords;
+  const previewDoc: typeof m88.previewDoc;
+  const coverSrc: typeof m89.coverSrc;
+  const pagePreview: typeof m89.pagePreview;
 }

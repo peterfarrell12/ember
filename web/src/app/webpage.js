@@ -6,6 +6,7 @@
 //
 // Nothing here reads a client's data. A visit is counted by the database as a number a link a day; an enquiry
 // from the page is a lead in the Sales area, with the link it came through as its first source.
+import { pageHtml } from '../../../site/src/page.js';
 
 export const WEB_SITE = 'https://embertrain.com';
 
@@ -312,4 +313,30 @@ export function wrapWords(text, n, max) {
     return keep;
   }
   return lines;
+}
+
+/**
+ * The page as a visitor will see it, drawn beside the editor from what the coach has typed so far: the Worker's
+ * own drawing (site/src/page.js) with its stylesheet and fonts written in, the cover read from storage, no script
+ * and nothing in it that can be pressed. Inside the phone apps an offer's "from" and a priced answer are left out,
+ * as they are everywhere there. It stays on the device: a picture, never sent.
+ * @param {any} p the page, with what the editor holds laid over it
+ * @param {{ css?: string, fonts?: Record<string, string>, coverBase?: string, inApp?: boolean }} [a]
+ */
+export function previewDoc(p, a = {}) {
+  const list = v => (Array.isArray(v) ? v : []);
+  const faqs = list(p.faqs).map(f => (a.inApp ? faqInApp(f) : f));
+  const page = {
+    ...p,
+    plans: list(p.plans).map(o => (a.inApp ? planInApp(o) : o)),
+    faqs: faqs.filter(f => f && String(f.q || '').trim() && String(f.a || '').trim()),
+  };
+  let css = a.css || '';
+  for (const [from, to] of Object.entries(a.fonts || {})) css = css.split(from).join(to);
+  return pageHtml(page, { now: 0 })
+    .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${css}</style>`)
+    .replace(/<link rel="(?:preload|icon)"[^>]*>/g, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
+    .replace(/ (src|href)="\/_c\//g, (_, at) => ` ${at}="${a.coverBase || ''}`)
+    .replace('</head>', '<style>a,button,input,select,textarea,summary,label{pointer-events:none}</style></head>');
 }

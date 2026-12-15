@@ -221,3 +221,38 @@ test('words wrap between words and the last line ends with dots when cut', () =>
   assert.equal(cut.length, 2);
   assert.ok(cut[1].endsWith('...'));
 });
+
+test('the page beside the editor: the Worker drawing, styles written in, cover from storage, nothing to press, no script', async () => {
+  const { previewDoc } = await import('../src/app/webpage.js');
+  const p = {
+    slug: 'aoife-fit',
+    name: 'Aoife Brennan',
+    headline: 'Strength for busy parents',
+    about: 'I coach online.',
+    cover: '0b8c2a3e-1f4d-4c55-9a77-0123456789ab/abcdefgh12.jpg',
+    open: true,
+    plans: [{ n: 'Twelve weeks', l: 'One to one', pts: ['A plan'], from: 'from €120 a month' }],
+    faqs: [
+      { q: 'Where?', a: 'Online.' },
+      { q: 'Not answered yet', a: '' },
+      { q: 'How much?', a: 'It is €120 a month.' },
+    ],
+  };
+  const css = 'body{font:url(/fonts/figtree-latin-wght-normal.woff2)}';
+  const doc = previewDoc(p, {
+    css,
+    fonts: { '/fonts/figtree-latin-wght-normal.woff2': 'https://app.test/f.woff2' },
+    coverBase: 'https://db.test/page-covers/',
+  });
+  assert.match(doc, /Strength for busy parents/);
+  assert.match(doc, /<style>body\{font:url\(https:\/\/app\.test\/f\.woff2\)\}<\/style>/);
+  assert.doesNotMatch(doc, /<script|href="\/_p\/|rel="preload"/);
+  assert.match(doc, /src="https:\/\/db\.test\/page-covers\/0b8c2a3e/);
+  assert.match(doc, /pointer-events:none/);
+  assert.match(doc, /from €120 a month/);
+  assert.doesNotMatch(doc, /Not answered yet/);
+  // inside the phone apps an offer's "from" and a priced answer are left out
+  const app = previewDoc(p, { inApp: true });
+  assert.doesNotMatch(app, /€120/);
+  assert.match(app, /Where\?/);
+});

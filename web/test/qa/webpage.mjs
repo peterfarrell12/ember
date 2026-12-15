@@ -96,7 +96,17 @@ try {
     await pg.fill('#wpSub', 'Online, from Galway.');
     await pg.fill('#wpS-who', 'Parents with an hour three times a week.');
     await pg.click('[data-act="wpSecMove"][data-k="who"][data-d="-1"]');
+    // the page is drawn beside the editor as it is typed, with no request to the site
+    const pv = pg.frameLocator('#wpPv');
+    await pv.locator('.hl').filter({ hasText: 'Strength coaching for busy parents' }).waitFor({ timeout: 5000 });
+    const order = await pv.locator('section h2').allTextContents();
+    assert.ok(order.length >= 2, 'the sections are drawn');
+    await pg.fill('#wpH', 'Strength coaching for busy parents, online');
+    await pv.locator('.hl').filter({ hasText: 'online' }).waitFor({ timeout: 5000 });
+    await pg.click('[data-act="wpPvW"][data-w="1280"]');
+    await settle(pg, 300);
     await shot(pg, 'editor-1280');
+    await pg.fill('#wpH', 'Strength coaching for busy parents');
     await pg.click('#wpGo');
     await settle(pg, 1200);
     const { data: row } = await admin.from('coach_pages').select('*').eq('coach_id', me.id).single();
@@ -315,6 +325,11 @@ try {
           await act(p2, 'webOpen');
           await p2.waitForSelector('#wpEd');
           await shot(p2, `editor-390-${theme}`);
+          // on a phone the editor and the page take turns
+          await p2.click('#wpPvT');
+          await p2.frameLocator('#wpPv').locator('h1').waitFor({ timeout: 5000 });
+          await settle(p2, 300);
+          await shot(p2, `editor-page-390-${theme}`);
           await closeSheets(p2);
           await act(p2, 'wpFormOpen', {
             id: (await admin.from('coach_page_forms').select('id').eq('coach_id', me.id).single()).data.id,
