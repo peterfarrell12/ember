@@ -31,21 +31,25 @@ const MV = {
   err: '',
   skipped: 0,
   q: [],
-  busy: '',
+  cur: '',
+  running: false,
   saved: 0,
   box: null,
   tg: {},
   tgNote: '',
+  left: [],
 };
 
 A.mvOpen = () => {
-  const waiting = MV.q.length && !MV.busy;
-  Object.assign(MV, { file: '', found: [], pick: new Set(), res: null, err: '', skipped: 0 });
+  const waiting = MV.q.some(x => ['wait', 'read', 'check'].includes(x.st));
+  Object.assign(MV, { file: '', found: [], pick: new Set(), res: null, err: '', skipped: 0, left: [] });
   // the app they said they come from in their set-up is not asked for again ("Choose another app" is still there)
   const said = (CO.about && CO.about.from) || '';
   if (platformOf(said)) MV.pf = said;
-  MV.step = waiting ? 'check' : MV.busy ? 'progs' : platformOf(said) ? 'hub' : 'from';
+  MV.cur = '';
+  MV.step = waiting ? 'progs' : platformOf(said) ? 'hub' : 'from';
   mvOpenSheet();
+  mtLoad();
 };
 /* the screen's own sheet: another (Ember AI's consent question) can open above it while a programme is read */
 const mvOpenSheet = () => {
@@ -68,8 +72,10 @@ function mvHtml() {
       <p class="tiny muted">Set each client's nutrition targets from their page for now.</p></div>`;
   if (MV.step === 'hub')
     return `${sh('Moving from ' + (pf ? pf.n : 'another app'))}<div class="sheet-b">
+      ${mtCard()}
       <div class="card stack"><h2>Your clients</h2><p class="small muted">Your client list, from a file or pasted. Each one is checked before they are added.</p><button class="btn" data-act="mvClients">Bring your clients</button></div>
       <div class="card stack"><h2>Your programmes</h2><p class="small muted">Ember AI reads each programme from a PDF, photos or text, and you check it against the original before it is saved.</p>${MV.saved ? `<p class="small">${MV.saved} programme${MV.saved === 1 ? '' : 's'} saved so far.</p>` : ''}<button class="btn" data-act="mvProgs">Bring your programmes</button></div>
+      ${mrOn() ? `<div class="card stack" id="mvMeal"><h2>Your meal plans</h2><p class="small muted">A meal plan you already use, from a PDF, a Word or Excel file, photos or text. It opens in the planner as you wrote it, and you check it against the original before it is saved.</p><button class="btn" data-act="mrOpen">Bring a meal plan</button></div>` : ''}
       <div class="card stack"><h2>Nutrition targets</h2><p class="small muted">Each client's calories, protein, carbohydrate and fat, as you had them. Ember copies them exactly, checks that they add up, and sends them for the client to accept.</p><button class="btn" data-act="mvTargets">Bring your targets</button></div>
       <button class="link" data-act="mvBack" style="align-self:center">Choose another app</button></div>`;
   if (MV.step === 'targets') return mvTargetsHtml(pf);
@@ -92,6 +98,7 @@ function mvHtml() {
     return `${sh('Check your clients')}<div class="sheet-b">
       <p class="small">${MV.found.length} client${MV.found.length === 1 ? '' : 's'} found${MV.file ? ' in ' + esc(MV.file) : ''}. Untick anyone you do not want to bring.</p>
       ${MV.skipped ? `<p class="tiny muted">${MV.skipped} row${MV.skipped === 1 ? ' was' : 's were'} left out: empty, or the same client again.</p>` : ''}
+      ${mvLeftHtml()}
       <div class="row" style="gap:14px"><button class="link" data-act="mvAll" data-on="1">Tick all new</button><button class="link" data-act="mvAll">Untick all</button></div>
       <div class="card mv-list">${MV.found
         .map((c, i) => {
@@ -100,10 +107,10 @@ function mvHtml() {
             : (c.same ? ['You already have a client with this name. Tick only if this is someone else.'] : []).concat(
                 c.issues,
               );
-          return `<label class="mv-r${c.have ? ' have' : ''}"><input type="checkbox" data-act="mvTick" data-i="${i}" ${MV.pick.has(i) ? 'checked' : ''} ${c.have ? 'disabled' : ''} aria-label="Bring ${esc(c.name)}"><span class="mv-c"><b>${esc(c.name)}</b>${c.email ? `<span class="muted small ell">${esc(c.email)}</span>` : ''}${notes.length ? `<span class="tiny ${c.have ? 'muted' : 'mv-warn'}">${notes.map(esc).join(' ')}</span>` : ''}</span></label>`;
+          return `<label class="mv-r${c.have ? ' have' : ''}"><input type="checkbox" data-act="mvTick" data-i="${i}" ${MV.pick.has(i) ? 'checked' : ''} ${c.have ? 'disabled' : ''} aria-label="Bring ${esc(c.name)}"><span class="mv-c"><b>${esc(c.name)}</b>${c.email ? `<span class="muted small ell">${esc(c.email)}</span>` : ''}${mvMoreLine(c)}${notes.length ? `<span class="tiny ${c.have ? 'muted' : 'mv-warn'}">${notes.map(esc).join(' ')}</span>` : ''}</span></label>`;
         })
         .join('')}</div>
-      <p class="tiny muted">${on ? 'With an email, an invitation waits for that person when they sign in to Ember with that address, and they choose what to share with you. Ember does not email them for you yet, so tell them to sign up. Without an email, a client is added for you to track yourself.' : 'Each is added as a client you track yourself.'}</p>
+      <p class="tiny muted">${on ? 'With an email, an invitation waits for that person when they sign in to Ember with that address, and they choose what to share with you. Ember does not email them for you yet, so tell them to sign up. Without an email, a client is added for you to track yourself. A phone number and your note are kept in your own record of that client and are never sent to them.' : 'Each is added as a client you track yourself.'}</p>
       ${fresh.length ? '' : '<p class="small">Everyone in this list is already your client.</p>'}</div>
       <div class="sheet-f"><button class="btn ghost" data-act="mvBack">Back</button><button class="btn ember" data-act="mvGo" id="mvGo" ${n ? '' : 'disabled'}>Bring ${n} in</button></div>`;
   }
@@ -121,6 +128,7 @@ A.mvFrom = ({ id }) => {
   MV.step = 'hub';
   MV.err = '';
   mvDraw();
+  mtLoad();
 };
 A.mvClients = () => {
   MV.step = 'clients';
@@ -154,6 +162,22 @@ function mvFail(msg) {
   MV.err = msg;
   mvDraw();
 }
+/* what else comes in with a client: their phone number, the status the other app gave them, the start of the note */
+const mvMoreLine = c => {
+  const bits = [
+    c.phone ? esc(c.phone) : '',
+    c.status ? 'Status: ' + esc(c.status) : '',
+    c.notes ? 'Note: ' + esc(c.notes.length > 70 ? c.notes.slice(0, 70).trim() + '…' : c.notes) : '',
+  ].filter(Boolean);
+  return bits.length ? `<span class="tiny muted mv-more">${bits.join(' · ')}</span>` : '';
+};
+/* the columns of the file that are not brought in, so nothing goes missing without a word */
+const mvLeftHtml = () =>
+  MV.left && MV.left.length
+    ? `<div class="mv-missed" id="mvLeft"><b class="small">Not brought in</b><span class="tiny muted">Ember keeps the name, email, phone, status and notes. These columns of your file are left where they are:</span>${MV.left
+        .map(l => `<span class="tiny muted">${esc(l.h)} (${l.n} row${l.n === 1 ? '' : 's'})</span>`)
+        .join('')}</div>`
+    : '';
 function mvRead(rows, file) {
   const r = readClients(rows);
   if (!r.clients.length)
@@ -166,6 +190,7 @@ function mvRead(rows, file) {
     names: list.map(c => c.name),
   });
   MV.skipped = r.skipped + Math.max(0, r.clients.length - 300);
+  MV.left = r.left;
   MV.file = file;
   MV.pick = new Set(MV.found.map((c, i) => (!c.have && !c.same && !c.old ? i : -1)).filter(i => i >= 0));
   MV.step = 'review';
@@ -198,6 +223,7 @@ A.mvGo = async () => {
   MV.step = 'done';
   mvDraw();
   render();
+  mvMoveTell('clients', (MV.res.invited || 0) + (MV.res.added || 0));
 };
 A.mvCopy = () =>
   copyText(
@@ -205,29 +231,79 @@ A.mvCopy = () =>
     'Copied. Paste it into a message to your clients.',
   );
 
-/* ---------- step 2: programmes, read by Ember AI and checked against the original ---------- */
+/* ---------- step 2: programmes, read by Ember AI and checked against the original ----------
+   One queue (thread 6, "Import on real exports: the plan", approved 15 December 2026): every file or pasted
+   text is a row that is Waiting, Reading, To check, Saved, Skipped or Could not be read. Reading goes on behind
+   the list, one at a time, so a programme already read can be checked while the next is read. The rules in
+   migrate.js (`queueCounts`, `queueNext`, `QUEUE_MAX`); the check screen and what it refuses are unchanged. */
+const mvJob = id => MV.q.find(x => x.id === id) || null;
+const mvChecking = () => mvJob(MV.cur);
+const mvQWord = {
+  wait: 'Waiting',
+  read: 'Reading',
+  check: 'To check',
+  saved: 'Saved',
+  skip: 'Skipped',
+  fail: 'Could not be read',
+};
+const mvQPill = { wait: '', read: 'ice', check: 'gold', saved: 'good', skip: '', fail: 'bad' };
+function mvQueueHtml() {
+  if (!MV.q.length) return '';
+  const c = queueCounts(MV.q),
+    line = [
+      c.check ? c.check + ' to check' : '',
+      c.read + c.wait ? c.read + c.wait + ' still to read' : '',
+      c.saved ? c.saved + ' saved' : '',
+      c.fail ? c.fail + ' could not be read' : '',
+      c.skip ? c.skip + ' skipped' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  return `<div class="card stack" id="mvQ"><h2>Your queue</h2><p class="small muted" id="mvQLine">${esc(line)}</p><div class="mv-q">${MV.q
+    .map(
+      x =>
+        `<div class="mv-qr" data-st="${x.st}"><span class="mv-qn"><b class="ell">${esc(x.st === 'saved' && x.as ? x.as : x.name)}</b>${x.err ? `<span class="tiny mv-warn">${esc(x.err)}</span>` : x.st === 'saved' && x.as && x.as !== x.name ? `<span class="tiny muted ell">From ${esc(x.name)}</span>` : ''}</span><span class="pill ${mvQPill[x.st]}">${x.st === 'read' ? '<span class="spinner sm"></span>' : ''}${mvQWord[x.st]}</span>${
+          x.st === 'check'
+            ? `<button class="btn sm" data-act="mvQOpen" data-id="${x.id}">Check</button>`
+            : x.st === 'fail'
+              ? `<button class="btn sm ghost" data-act="mvQRetry" data-id="${x.id}">Try again</button>`
+              : x.st === 'skip' && x.p
+                ? `<button class="btn sm ghost" data-act="mvQOpen" data-id="${x.id}">Check</button>`
+                : x.st === 'wait'
+                  ? `<button class="link small" data-act="mvQDrop" data-id="${x.id}" aria-label="Take ${esc(x.name)} off the queue">Remove</button>`
+                  : '<span></span>'
+        }</div>`,
+    )
+    .join(
+      '',
+    )}</div>${c.saved + c.skip + c.fail ? `<button class="link small" data-act="mvQClear" style="align-self:flex-start">Clear what is finished</button>` : ''}</div>`;
+}
 function mvProgsHtml(pf) {
-  if (MV.busy)
-    return `${sh('Your programmes')}<div class="sheet-b"><div class="busy"><div class="spinner"></div>${esc(MV.busy)}</div><p class="tiny muted">You can close this. What has been read waits here for you to check.</p></div>`;
-  const ai = !!AI.sample;
+  const ai = !!AI.sample,
+    room = QUEUE_MAX - queueCounts(MV.q).open;
   return `${sh('Your programmes from ' + (pf ? pf.n : 'another app'))}<div class="sheet-b">
-    <div class="card stack"><h2>Get your programmes out</h2><ol class="small mv-steps">${(pf ? pf.progSteps : [])
+    ${mvQueueHtml()}
+    <details class="card stack mv-how" ${MV.q.length ? '' : 'open'}><summary><h2>Get your programmes out</h2><span class="small muted mv-show">Show</span></summary><ol class="small mv-steps">${(pf
+      ? pf.progSteps
+      : []
+    )
       .map(s => `<li>${esc(s)}</li>`)
-      .join('')}</ol>${pf ? `<p class="tiny muted">${esc(pf.progNote)}</p>` : ''}</div>
+      .join('')}</ol>${pf ? `<p class="tiny muted">${esc(pf.progNote)}</p>` : ''}</details>
     ${
       ai
-        ? `<div class="card stack"><h2>Bring them in</h2><button class="btn" data-act="mvProgPick">${ic('upload')} Choose PDFs or photos</button>
-      <p class="tiny muted">Each PDF is one programme. Photos chosen together, up to four, are the pages of one programme.</p>
-      <label class="f">Or paste one programme as text<textarea class="inp" id="mvPT" rows="6" placeholder="Day 1, Lower: back squat 4 x 6-8, rest 2 min. Romanian deadlift 3 x 10..."></textarea></label>
-      <button class="btn ghost" data-act="mvProgText">Read it</button>
+        ? `<div class="card stack" id="mvDrop"><h2>${MV.q.length ? 'Add more' : 'Bring them in'}</h2><button class="btn" data-act="mvProgPick" ${room > 0 ? '' : 'disabled'}>${ic('upload')} Choose PDFs or photos</button>
+      <p class="tiny muted">Each PDF is one programme. Photos chosen together, up to four, are the pages of one programme. You can also drop files here. Up to ${QUEUE_MAX} at a time.</p>
+      <label class="f">Or paste one programme as text<textarea class="inp" id="mvPT" rows="4" placeholder="Day 1, Lower: back squat 4 x 6-8, rest 2 min. Romanian deadlift 3 x 10..."></textarea></label>
+      <button class="btn ghost" data-act="mvProgText" ${room > 0 ? '' : 'disabled'}>Add it to the queue</button>
       <div id="mvOut">${MV.err ? `<div class="banner">${ic('label')}<span>${esc(MV.err)}</span></div>` : ''}</div>
-      <p class="tiny muted">Ember AI reads each one exactly as written and adds nothing. Anything it cannot read is marked for you to fill in, and nothing is saved until you have checked it.</p></div>`
+      <p class="tiny muted">Ember AI reads each one exactly as written and adds nothing. Anything it cannot read is marked for you to fill in, and nothing is saved until you have checked it. Each programme read counts toward your Ember AI allowance for today. You can close this: the queue waits here for this visit.</p></div>`
         : `<div class="banner">${ic('label')}<span>Reading a programme needs Ember AI, which is not available here. Write it in Ember with Write a programme instead.</span></div>`
     }
     <button class="link" data-act="mvBack" style="align-self:center">Back</button></div>`;
 }
 A.mvProgs = () => {
-  MV.step = MV.q.length && !MV.busy ? 'check' : 'progs';
+  MV.step = 'progs';
+  MV.cur = '';
   MV.err = '';
   if (!MV.pf) MV.pf = 'other';
   if (MV.box && MV.box.isConnected) mvDraw();
@@ -251,72 +327,182 @@ function mvPickMany(accept) {
     f.click();
   });
 }
-A.mvProgPick = async () => {
-  const files = await mvPickMany('application/pdf,.pdf,image/jpeg,image/png,image/webp');
-  if (!files.length) return;
+/* files chosen or dropped: each PDF a programme, the photos together the pages of one */
+function mvAddFiles(files) {
   const pdfs = files.filter(f => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name)),
-    pics = files.filter(f => /^image\//.test(f.type)).slice(0, 4);
-  if (pdfs.some(f => f.size > 6 * 1048576))
-    return mvFail('A PDF over 6 MB is too big to read. Print just the programme pages.');
-  const jobs = pdfs.slice(0, 12).map(f => ({ kind: 'pdf', name: f.name, files: [f] }));
+    pics = files.filter(f => /^image\/(jpeg|png|webp)/.test(f.type)).slice(0, 4),
+    big = pdfs.filter(f => f.size > 6 * 1048576),
+    jobs = pdfs.filter(f => f.size <= 6 * 1048576).map(f => ({ kind: 'pdf', name: f.name, files: [f] }));
   if (pics.length)
     jobs.push({ kind: 'img', name: pics.length === 1 ? pics[0].name : pics.length + ' photos', files: pics });
-  if (!jobs.length) return mvFail('Choose PDFs or photos (JPEG or PNG).');
-  mvReadAll(jobs);
+  if (!jobs.length && !big.length) return mvFail('Choose PDFs or photos (JPEG or PNG).');
+  mvQueueAdd(
+    jobs,
+    big.length
+      ? (big.length === 1 ? big[0].name + ' is' : big.length + ' PDFs are') +
+          ' over 6 MB, which is too big to read. Print just the programme pages.'
+      : '',
+  );
+}
+A.mvProgPick = async () => {
+  const files = await mvPickMany('application/pdf,.pdf,image/jpeg,image/png,image/webp');
+  if (files.length) mvAddFiles(files);
 };
 A.mvProgText = () => {
   const t = (($('#mvPT') || {}).value || '').trim();
   if (t.length < 20) return toast('Paste the programme first.');
-  mvReadAll([{ kind: 'text', name: 'Pasted text', text: t.slice(0, 12000) }]);
+  const n = MV.q.filter(x => x.kind === 'text').length + 1;
+  mvQueueAdd([{ kind: 'text', name: 'Pasted text' + (n > 1 ? ' ' + n : ''), text: t.slice(0, 12000) }], '');
 };
-async function mvReadAll(jobs) {
+/* a drop anywhere on the programmes screen is the same as choosing the files */
+document.addEventListener('dragover', e => {
+  if (
+    MV.box &&
+    MV.box.isConnected &&
+    MV.step === 'progs' &&
+    e.dataTransfer &&
+    [...e.dataTransfer.types].includes('Files')
+  )
+    e.preventDefault();
+});
+document.addEventListener('drop', e => {
+  if (!(MV.box && MV.box.isConnected && MV.step === 'progs' && MV.box.contains(e.target))) return;
+  const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+  if (!files.length) return;
+  e.preventDefault();
+  mvAddFiles(files);
+});
+function mvQueueAdd(jobs, note) {
+  const room = Math.max(0, QUEUE_MAX - queueCounts(MV.q).open),
+    take = jobs.slice(0, room),
+    over = jobs.length - take.length;
+  for (const j of take)
+    MV.q.push({
+      id: 'q' + newId(),
+      st: 'wait',
+      err: '',
+      p: null,
+      url: '',
+      urls: [],
+      text: '',
+      files: null,
+      as: '',
+      ...j,
+    });
+  MV.err = [
+    note,
+    over ? over + ' left out: the queue holds ' + QUEUE_MAX + ' at a time. Add them once some are saved.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  MV.step = 'progs';
+  mvDraw();
+  mvQueueRun();
+}
+A.mvQOpen = ({ id }) => {
+  const x = mvJob(id);
+  if (!x || !x.p) return;
+  if (x.st === 'skip') x.st = 'check';
+  MV.cur = id;
+  MV.step = 'check';
   MV.err = '';
-  const ids = new Set(Object.keys(EXS));
-  let failed = 0,
-    lastErr = '';
-  for (let i = 0; i < jobs.length; i++) {
-    const j = jobs[i];
-    MV.busy = `Reading ${jobs.length > 1 ? i + 1 + ' of ' + jobs.length + ': ' : ''}${j.name}`;
-    MV.step = 'progs';
-    mvDraw();
-    try {
-      const opts = { cache: false };
-      if (j.kind === 'pdf') opts.docs = j.files;
-      if (j.kind === 'img') opts.images = await prepImages(j.files);
-      const r = await AI.sample.json(
-        [
-          'read_programme',
-          {
-            intro: j.kind === 'pdf' ? 'The document is' : j.kind === 'img' ? 'The photos show' : 'Below is',
-            catalog: CATALOG(),
-            plan: j.kind === 'text' ? '\n\nProgramme:\n"""' + j.text + '"""' : '',
-          },
-        ],
-        opts,
-      );
-      const p = cleanProgramme(r, ids);
-      if (!p) throw { code: 'nothing' };
-      MV.q.push({
-        name: j.name,
-        kind: j.kind,
-        url: j.files ? URL.createObjectURL(j.files[0]) : '',
-        urls: j.kind === 'img' ? j.files.map(f => URL.createObjectURL(f)) : [],
-        text: j.text || '',
-        p,
-      });
-    } catch (e) {
-      failed++;
-      lastErr = e && e.code === 'nothing' ? 'No days or exercises could be read from ' + j.name + '.' : aiError(e);
+  mvDraw();
+};
+A.mvQRetry = ({ id }) => {
+  const x = mvJob(id);
+  if (!x || x.st !== 'fail') return;
+  x.st = 'wait';
+  x.err = '';
+  mvQDraw();
+  mvQueueRun();
+};
+A.mvQDrop = ({ id }) => {
+  const x = mvJob(id);
+  if (!x || x.st !== 'wait') return;
+  MV.q = MV.q.filter(y => y !== x);
+  mvQDraw();
+};
+A.mvQClear = () => {
+  const gone = MV.q.filter(x => ['saved', 'skip', 'fail'].includes(x.st));
+  MV.q = MV.q.filter(x => !gone.includes(x));
+  gone.forEach(mvFree);
+  mvQDraw();
+};
+/* the original's copy in memory goes once it is off the screen for good */
+const mvFree = x => [x.url, ...(x.urls || [])].filter(Boolean).forEach(u => URL.revokeObjectURL(u));
+/* the list is redrawn only while it is the screen: a programme being checked is never redrawn under the coach */
+const mvQDraw = () => {
+  if (MV.step !== 'progs') return;
+  // text being pasted while the reader works is kept, with the place in it
+  const t = $('#mvPT'),
+    keep = t ? { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd } : null;
+  mvDraw();
+  const n = $('#mvPT');
+  if (keep && n && keep.v) {
+    n.value = keep.v;
+    if (keep.on) {
+      n.focus();
+      n.setSelectionRange(keep.a, keep.b);
     }
   }
-  MV.busy = '';
-  MV.err = failed ? (failed > 1 ? failed + ' could not be read. ' : '') + lastErr : '';
-  MV.step = MV.q.length ? 'check' : 'progs';
-  if (MV.box && MV.box.isConnected) mvDraw();
-  else if (MV.q.length)
-    toast(
-      MV.q.length + ' programme' + (MV.q.length === 1 ? '' : 's') + ' read. Open Moving from another app to check.',
-    );
+};
+/* one reader at a time: it takes the next waiting row until none is left, or today's allowance runs out */
+async function mvQueueRun() {
+  if (MV.running) return;
+  MV.running = true;
+  const ids = new Set(Object.keys(EXS));
+  try {
+    for (;;) {
+      const j = queueNext(MV.q);
+      if (!j) break;
+      j.st = 'read';
+      j.err = '';
+      mvQDraw();
+      try {
+        const opts = { cache: false };
+        if (j.kind === 'pdf') opts.docs = j.files;
+        if (j.kind === 'img') opts.images = await prepImages(j.files);
+        const r = await AI.sample.json(
+          [
+            'read_programme',
+            {
+              intro: j.kind === 'pdf' ? 'The document is' : j.kind === 'img' ? 'The photos show' : 'Below is',
+              catalog: CATALOG(),
+              plan: j.kind === 'text' ? '\n\nProgramme:\n"""' + j.text + '"""' : '',
+            },
+          ],
+          opts,
+        );
+        const p = cleanProgramme(r, ids);
+        if (!p) throw { code: 'nothing' };
+        j.p = p;
+        if (j.files && !j.url) {
+          j.url = URL.createObjectURL(j.files[0]);
+          j.urls = j.kind === 'img' ? j.files.map(f => URL.createObjectURL(f)) : [];
+        }
+        j.st = 'check';
+      } catch (e) {
+        const code = e && e.code;
+        j.st = 'fail';
+        j.err = code === 'nothing' ? 'No days or exercises could be read from it.' : aiError(e);
+        // out of allowance, or Ember AI declined or off: the rest wait rather than each failing in turn
+        if (queueStops(code)) {
+          for (const w of MV.q) if (w.st === 'wait') Object.assign(w, { st: 'fail', err: 'Not read: ' + j.err });
+          break;
+        }
+      }
+      mvQDraw();
+    }
+  } finally {
+    MV.running = false;
+  }
+  const c = queueCounts(MV.q);
+  // one programme on its own, still on the list: it opens to be checked, as it did before there was a queue
+  if (MV.q.length === 1 && c.check === 1 && MV.step === 'progs' && MV.box && MV.box.isConnected)
+    return A.mvQOpen({ id: MV.q[0].id });
+  mvQDraw();
+  if (!(MV.box && MV.box.isConnected) && c.check)
+    toast(c.check + ' programme' + (c.check === 1 ? '' : 's') + ' read. Open Moving to Ember to check.');
 }
 const mvItemLine = it =>
   [
@@ -328,8 +514,8 @@ const mvItemLine = it =>
     .join(' ');
 const mvOwnEx = it => !it.ex && !exNamed(it.name);
 function mvCheckHtml() {
-  const x = MV.q[0];
-  if (!x) return mvProgsHtml(platformOf(MV.pf));
+  const x = mvChecking();
+  if (!x || !x.p) return mvProgsHtml(platformOf(MV.pf));
   const p = x.p,
     open = p.days.reduce((n, d) => n + d.items.filter(it => it.sets == null || !it.reps).length, 0);
   const orig =
@@ -361,7 +547,8 @@ function mvCheckHtml() {
     )
     .join('');
   return `${sh('Check this programme')}<div class="sheet-b">
-    <p class="small">${MV.q.length > 1 ? `1 of ${MV.q.length} read. ` : ''}From ${esc(x.name)}. Compare Ember’s reading with the original, fix anything marked, then save.</p>
+    <button class="link small" data-act="mvProgs" id="mvToQ" style="align-self:flex-start">Back to the queue</button>
+    <p class="small">${mvCheckLeft()}From ${esc(x.name)}. Compare Ember’s reading with the original, fix anything marked, then save.</p>
     <div class="mv-cmp"><details class="card mv-orig" ${innerWidth >= 900 ? 'open' : ''}><summary><h2>The original</h2><span class="small muted mv-show">Show</span></summary>${orig}${x.url ? `<a class="link small" href="${x.url}" target="_blank" rel="noopener">Open it in a new tab</a>` : ''}</details>
     <div class="card stack"><h2>Ember’s reading</h2><label class="f">Programme name<input class="inp" value="${esc(p.n)}" maxlength="50" data-on="mvProgN"></label>${p.weeks ? `<p class="small muted">${p.weeks} weeks</p>` : ''}${days}
     ${p.missed.length ? `<div class="mv-missed"><b class="small">Not brought in</b>${p.missed.map(m => `<span class="tiny muted">${esc(m)}</span>`).join('')}</div>` : ''}</div></div>
@@ -369,7 +556,11 @@ function mvCheckHtml() {
     <p class="tiny muted" id="mvNeed">${open ? `Fill in the ${open} marked exercise${open === 1 ? '' : 's'}: the original did not say, or Ember could not read it.` : 'Saved to your programmes, marked as brought over. You can change it there and give it to clients.'}</p></div>
     <div class="sheet-f"><button class="btn ghost" data-act="mvSkip">Skip this one</button><button class="btn ember" data-act="mvSaveProg" id="mvSave" ${open ? 'disabled' : ''}>Save</button></div>`;
 }
-const mvCur = () => MV.q[0] && MV.q[0].p;
+const mvCheckLeft = () => {
+  const n = queueCounts(MV.q).check;
+  return n > 1 ? n + ' to check. ' : '';
+};
+const mvCur = () => (mvChecking() ? mvChecking().p : null);
 I.mvProgN = el => {
   if (mvCur()) mvCur().n = el.value.slice(0, 50);
 };
@@ -402,15 +593,25 @@ I.mvReps = el => {
   it.reps = el.value.trim().slice(0, 14);
   mvNeedNote();
 };
-const mvDone = () => {
-  const x = MV.q.shift();
+/* this one is settled: on to the next that is read and waiting, else back to the queue */
+const mvDone = (st, as = '') => {
+  const x = mvChecking();
+  if (x) {
+    x.st = st;
+    x.as = as;
+    if (st === 'saved') {
+      x.p = null;
+      x.files = null;
+      setTimeout(() => mvFree(x), 1000);
+    }
+  }
+  const next = MV.q.find(y => y.st === 'check');
   MV.err = '';
-  MV.step = MV.q.length ? 'check' : 'hub';
+  MV.cur = next ? next.id : '';
+  MV.step = next ? 'check' : 'progs';
   mvDraw();
-  // the original is off the screen now, so its copy in memory can go
-  if (x) setTimeout(() => [x.url, ...x.urls].filter(Boolean).forEach(u => URL.revokeObjectURL(u)), 1000);
 };
-A.mvSkip = () => mvDone();
+A.mvSkip = () => mvDone('skip');
 A.mvSaveProg = () => {
   const p = mvCur();
   if (!p || mvOpenCount()) return;
@@ -448,7 +649,8 @@ A.mvSaveProg = () => {
   saveTR();
   MV.saved++;
   toast('Saved: ' + prog.n);
-  mvDone();
+  mvMoveTell('progs');
+  mvDone('saved', prog.n);
   render();
 };
 
@@ -576,6 +778,7 @@ A.mvTgGo = async () => {
   MV.step = 'hub';
   mvDraw();
   render();
+  mvMoveTell('targets', done);
   toast((coachingOn() ? done + ' sent' : done + ' saved') + (failed ? ', ' + failed + ' could not be sent' : '') + '.');
 };
 

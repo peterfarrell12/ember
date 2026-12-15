@@ -620,6 +620,7 @@ function renderChrome() {
   cgBrandTag();
   if (sw && co) $('#brandTag').classList.add('hide'); // the switch already says Coach
   bellChip();
+  askChip();
   // with an account, a coach's workspace on a computer has the search and Add client across the top (08p-codesk.js)
   for (const [id, html] of [
     ['#coTop', coTopFind],
@@ -774,7 +775,7 @@ function viewCoach() {
       ? coFeed()
       : S.tab === 'msgs' && guided()
         ? coMessagesPhone()
-        : S.tab === 'casts' && coachingOn()
+        : S.tab === 'casts' && (coachingOn() || !!libStand())
           ? libCastsPage()
           : S.tab === 'groups'
             ? guided()

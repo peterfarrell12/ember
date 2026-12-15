@@ -493,6 +493,9 @@ export function findMatch(filter, rows) {
 }
 
 const REASONS = [
+  'not_admin',
+  'no_account',
+  'bad_app',
   'not_found',
   'own_invite',
   'already_coached',
@@ -597,6 +600,19 @@ export function coachingApi(client, userId) {
     },
     /** Coach: what one waiting invitation brings with it when accepted (check-in day, programme, package, start photos). */
     inviteStart: (linkId, start) => rpc('coach_invite_start', { p_link: linkId, p_start: start }),
+    /* ----- Moving to Ember, the tracker: stages and counts only (coach_moves) ----- */
+    /** The coach's own move, or null when they are not being moved. */
+    moveMine: () => rpc('coach_move_mine', {}),
+    moveStart: from => rpc('coach_move_start', { p_from: from }),
+    /** What was just brought in: 'clients' | 'progs' | 'plans' | 'targets', and how many. */
+    moveTell: (kind, n) => rpc('coach_move_tell', { p_kind: kind, p_n: n }),
+    /** Forms and welcome set (kit), finished (done); null leaves either as it is. */
+    moveMark: (kit, done) => rpc('coach_move_mark', { p_kit: kit, p_done: done }),
+    /* Ember's own side: the database refuses anyone who is not an Ember admin */
+    moves: () => rpc('ember_moves', {}),
+    moveAdd: (email, from) => rpc('ember_move_add', { p_email: email, p_from: from }),
+    moveSet: (coach, p) => rpc('ember_move_set', { p_coach: coach, p }),
+    moveDrop: coach => rpc('ember_move_drop', { p_coach: coach }),
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
     /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
@@ -730,6 +746,38 @@ export function coachingApi(client, userId) {
       const { error } = await client.from('coach_outbox').delete().eq('id', id);
       if (error) fail(error);
     },
+    /** Coach: their broadcasts, newest first (supabase/migrations/20270118100000_broadcasts.sql). */
+    async casts() {
+      const { data, error } = await client
+        .from('coach_casts')
+        .select(
+          'id, body, aud, everyone, links, names, item_id, item_n, mode, send_at, wd, tm, email, state, skip_on, legacy, created_at',
+        )
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) fail(error);
+      return data || [];
+    },
+    /** Coach: who each of these broadcasts went to, and whether an email copy was queued or why not. */
+    async castSends(ids) {
+      if (!ids.length) return [];
+      const { data, error } = await client
+        .from('coach_cast_sends')
+        .select('cast_id, occ, link_id, email, at')
+        .in('cast_id', ids)
+        .limit(5000);
+      if (error) fail(error);
+      return data || [];
+    },
+    /** Coach: a new broadcast (mode now, later or week), or a change to a weekly one (with id). */
+    castSave: p => rpc('coach_cast_save', { p }),
+    castState: (id, state) => rpc('coach_cast_state', { p_id: id, p_state: state }),
+    castSkip: (id, on) => rpc('coach_cast_skip', { p_id: id, p_on: on || null }),
+    castAuds: list => rpc('coach_cast_auds', { p: list }),
+    castDelete: id => rpc('coach_cast_delete', { p_id: id }),
+    castImport: list => rpc('coach_cast_import', { p: list }),
+    /** Coach: for each client, whether they take email from them (never the address). */
+    newsClients: () => rpc('coach_news_clients', {}),
     /** Deliver whatever is due on the caller's links. Either person's app calls it; returns how many arrived. */
     flush: () => rpc('coach_outbox_flush', {}),
     /** Mark the conversation on a link as read by the caller, now. */

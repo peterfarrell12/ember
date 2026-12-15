@@ -133,6 +133,7 @@ async function cgLoad(force) {
         };
       }
       LIVE = next;
+      cgBroughtApply(linked, clients);
       await cgWelcome(api, linked);
       CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
       CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones
@@ -144,7 +145,7 @@ async function cgLoad(force) {
       // the coach's own rules: run on the server, and on the device for the clients only it can reach
       auLoad(true).then(() => !sheets.length && render());
       auLocalRun();
-      castsRun().catch(() => {}); // the next of each weekly broadcast is lined up
+      castsSync().catch(() => {}); // broadcasts: the old record moved once, who each reaches kept up to date
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);

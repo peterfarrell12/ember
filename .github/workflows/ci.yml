@@ -53,10 +53,12 @@ jobs:
           npm run test:library
           npm run test:notify
           npm run test:mail
+          npm run test:casts
           npm run test:widgets
           npm run test:targets
           npm run test:fitness
           npm run test:workout
+          npm run test:askai
       - name: Keep the test output when a test fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -111,6 +113,9 @@ jobs:
       - name: Email sending (the one way in and every refusal, consent, the never-email list, limits, pausing, unsubscribe)
         working-directory: supabase
         run: npm run test:email
+      - name: Broadcasts on the server (who they reach, once only, weekly in each client's time, quiet hours, the outbox on time, email only with consent)
+        working-directory: supabase
+        run: npm run test:broadcasts
       - name: Email campaigns (contacts, a list with the coach's statement, confirm by email, who it reaches, test, send, schedule, stop, the log)
         working-directory: supabase
         run: npm run test:campaigns
@@ -135,9 +140,15 @@ jobs:
       - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
         working-directory: supabase
         run: npm run test:own
+      - name: Moving to Ember, the tracker (a coach's own row, an admin's list, counts only, nobody reads the table)
+        working-directory: supabase
+        run: npm run test:moves
       - name: Ember AI limits (use by task and side, the desk apart from the diary, an admin's figures and warning)
         working-directory: supabase
         run: npm run test:ailimits
+      - name: Ask Ember AI (a coach's memory, a lead as Ember AI may be told it, who only holds a seat)
+        working-directory: supabase
+        run: npm run test:askai
       - name: Ember challenges (joining, what is seen, the finishers wall, notifications only when asked for)
         working-directory: supabase
         run: npm run test:challenges

@@ -5,7 +5,8 @@
 //
 // A plan is a library item of kind 'menu' (the older menus are plans of one week or less that go round):
 //   body = { about, fit, days: [{ n, meals: [Slot] }], wk?, rep?, tg? }
-//   Slot = { m: meal, n: name, k, p, c?, f?, rid?: a recipe of the coach's, alt?: [{ n, k, p, c?, f?, rid? }] }
+//   Slot = { m: meal, n: name, k, p, c?, f?, rid?: a recipe of the coach's, e?: 1 an estimate from the food data
+//            (a plan read from a file, mealread.js), alt?: [{ n, k, p, c?, f?, rid? }] }
 //   wk    how many weeks the plan has, 1 to 4. With it, days are Monday to Sunday of each week in order
 //         (wk * 7 of them) and the plan runs from a client's start date. Without it the menu is the older
 //         kind: seven days follow the weekday, fewer go round, and it never ends.
@@ -190,6 +191,8 @@ export function slotClean(x) {
     ...(y.c != null ? { c: Math.round(Math.min(900, n0(y.c))) } : {}),
     ...(y.f != null ? { f: Math.round(Math.min(400, n0(y.f))) } : {}),
     ...(y.rid ? { rid: String(y.rid).slice(0, 40) } : {}),
+    // a typed meal whose figure was added up from Ember's food data when a plan was read from a file: an estimate
+    ...(y.e && !y.rid ? { e: 1 } : {}),
   });
   const alt = (x.alt || [])
     .map(one)

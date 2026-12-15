@@ -39,6 +39,7 @@ async function aiMineLoad(force) {
     };
     AIL.at = Date.now();
     if (S.tab === 'settings') render();
+    else if (S.tab === 'ai' && $('#aiPage') && !$('#aiMeter b')) render();
   } catch (e) {
     AIL.at = Date.now();
   } finally {

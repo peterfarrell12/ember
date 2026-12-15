@@ -97,7 +97,7 @@ export const PLATFORMS = [
       'Save your client list as CSV (in Excel or Google Sheets: File, Save as or Download, CSV).',
       'Choose the file below, or copy the rows and paste them.',
     ],
-    note: 'Ember looks for columns headed name (or first and last name), email and phone.',
+    note: 'Ember looks for columns headed name (or first and last name), email, phone, status and notes. Any other column is named and left out.',
     progSteps: [
       'Save each programme as a PDF (File, Download or Print, PDF), or copy it as text.',
       'Choose the PDFs below, or paste the text.',
@@ -124,6 +124,8 @@ export const platformOf = (/** @type {string} */ id) => PLATFORMS.find(p => p.id
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE = /^\+?[\d\s()./-]{7,}$/;
+/** the most of a client's note that is brought over */
+export const NOTE_MAX = 1000;
 const norm = (/** @type {string} */ s) =>
   String(s || '')
     .toLowerCase()
@@ -136,8 +138,54 @@ const HEAD = {
   name: ['fullname', 'clientname', 'name', 'client', 'athlete', 'athletename'],
   email: ['email', 'emailaddress', 'clientemail', 'mail'],
   phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'cell', 'cellphone', 'telephone', 'tel'],
-  status: ['status', 'clientstatus', 'state'],
+  status: ['status', 'clientstatus', 'state', 'accountstatus'],
+  notes: ['notes', 'note', 'clientnotes', 'coachnotes', 'privatenotes', 'comments', 'comment', 'about'],
 };
+
+/**
+ * What a status written in another app means for the list: who starts ticked, and nothing more. Ember makes
+ * no status of its own from it; the coach's record keeps the word as it was written.
+ * @param {string} status
+ * @returns {'' | 'active' | 'pending' | 'paused' | 'old'}
+ */
+export function statusKind(status) {
+  const s = String(status || '').toLowerCase();
+  if (!s.trim()) return '';
+  if (/deactiv|inactiv|not active|archiv|cancel|former|ended|expired|deleted|lost/.test(s)) return 'old';
+  if (/paus|hold|frozen|suspend/.test(s)) return 'paused';
+  if (/pending|invit|not started|notstarted|waiting|lead|trial|new/.test(s)) return 'pending';
+  if (/activ|current|live|connected|accepted|client/.test(s)) return 'active';
+  return '';
+}
+
+/**
+ * The columns of a file that Ember does not bring in, each with how many rows had something in it, so
+ * nothing is dropped without a word.
+ * @param {string[][]} rows
+ * @param {Record<string, number>} at
+ * @param {number} head the row the headings are on
+ * @returns {{ h: string, n: number }[]}
+ */
+export function columnsLeft(rows, at, head) {
+  const used = new Set(Object.values(at)),
+    heads = rows[head] || [];
+  /** @type {{ h: string, n: number }[]} */
+  const out = [];
+  let width = heads.length;
+  for (let r = head + 1; r < rows.length; r++) width = Math.max(width, rows[r].length);
+  for (let i = 0; i < width; i++) {
+    if (used.has(i)) continue;
+    let n = 0;
+    for (let r = head + 1; r < rows.length; r++) if (String(rows[r][i] == null ? '' : rows[r][i]).trim()) n++;
+    if (!n) continue;
+    const h = String(heads[i] == null ? '' : heads[i])
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
+    out.push({ h: h || 'Column ' + (i + 1) + ' (no heading)', n });
+  }
+  return out;
+}
 
 /**
  * Which column holds what, from a heading row. Returns null when the row does not look like headings.
@@ -163,8 +211,8 @@ export function headingsOf(row) {
 }
 
 /**
- * @typedef {{ name: string, email: string, phone: string, status: string, old: boolean, row: number,
- *   issues: string[] }} Found
+ * @typedef {{ name: string, email: string, phone: string, status: string, notes: string, old: boolean,
+ *   sk: '' | 'active' | 'pending' | 'paused' | 'old', row: number, issues: string[] }} Found
  */
 
 const tidyName = (/** @type {string} */ s) =>
@@ -177,7 +225,7 @@ const tidyName = (/** @type {string} */ s) =>
  * With headings, each column is read by its heading. Without, each row is a name and maybe an email and a
  * phone number, in any order (what the old "Add several clients" box took).
  * @param {string[][]} rows
- * @returns {{ clients: Found[], headed: boolean, skipped: number }}
+ * @returns {{ clients: Found[], headed: boolean, skipped: number, left: { h: string, n: number }[] }}
  */
 export function readClients(rows) {
   /** @type {Found[]} */
@@ -185,10 +233,12 @@ export function readClients(rows) {
   let skipped = 0;
   let start = 0;
   /** @type {Record<string, number> | null} */
-  let at = null;
+  let at = null,
+    head = -1;
   for (let i = 0; i < Math.min(rows.length, 5); i++) {
     at = headingsOf(rows[i]);
     if (at) {
+      head = i;
       start = i + 1;
       break;
     }
@@ -197,6 +247,7 @@ export function readClients(rows) {
   for (let r = start; r < rows.length; r++) {
     const cells = rows[r].map(c => String(c == null ? '' : c).trim());
     let name, email, phone, status;
+    let notes = '';
     if (at) {
       const get = (/** @type {string} */ k) => (at && at[k] !== undefined ? cells[at[k]] || '' : '');
       name = tidyName(get('first') || get('last') ? get('first') + ' ' + get('last') : get('name'));
@@ -204,6 +255,7 @@ export function readClients(rows) {
       email = get('email');
       phone = get('phone');
       status = get('status');
+      notes = get('notes');
     } else {
       email = cells.find(c => EMAIL.test(c)) || '';
       phone = cells.find(c => c !== email && PHONE.test(c) && /\d{6,}/.test(c.replace(/\D/g, ''))) || '';
@@ -235,11 +287,24 @@ export function readClients(rows) {
       continue;
     }
     seen.add(key);
-    const old = /deactiv|inactiv|archiv|cancel|former|ended|paused/i.test(status);
+    // a phone number is kept as it was written, or left out and said: never mended
+    phone = phone.replace(/\s+/g, ' ').trim();
+    if (phone && !(PHONE.test(phone) && phone.replace(/\D/g, '').length >= 6 && phone.length <= 30)) {
+      issues.push('That phone number does not look right, so it is left out.');
+      phone = '';
+    }
+    notes = notes.replace(/[ \t]+/g, ' ').trim();
+    if (notes.length > NOTE_MAX) {
+      notes = notes.slice(0, NOTE_MAX).trim();
+      issues.push('Their note is long: the first ' + NOTE_MAX + ' characters are kept.');
+    }
+    status = status.replace(/\s+/g, ' ').trim().slice(0, 30);
+    const sk = statusKind(status),
+      old = sk === 'old' || sk === 'paused';
     if (old) issues.push('Marked ' + status.toLowerCase() + ' in the file.');
-    clients.push({ name, email, phone, status, old, row: r + 1, issues });
+    clients.push({ name, email, phone, status, notes, old, sk, row: r + 1, issues });
   }
-  return { clients, headed: !!at, skipped };
+  return { clients, headed: !!at, skipped, left: at && head >= 0 ? columnsLeft(rows, at, head) : [] };
 }
 
 /**
@@ -431,4 +496,199 @@ export function readTargets(rows) {
     return out;
   }
   return null;
+}
+
+/* ---------- the queue of programmes being read ---------- */
+
+/** How many programmes can be waiting, being read or waiting to be checked at once. */
+export const QUEUE_MAX = 30;
+
+/**
+ * @typedef {'wait' | 'read' | 'check' | 'saved' | 'skip' | 'fail'} QueueState
+ * Waiting to be read, being read, read and waiting for the coach, saved to the Library, put aside by the coach,
+ * or could not be read (with the reason, and a way to try again).
+ */
+
+/**
+ * How the queue stands. `open` is what still takes a place in it.
+ * @param {{ st: QueueState }[]} q
+ */
+export function queueCounts(q) {
+  const c = { wait: 0, read: 0, check: 0, saved: 0, skip: 0, fail: 0, open: 0 };
+  for (const x of q || []) if (x && c[x.st] !== undefined) c[x.st]++;
+  c.open = c.wait + c.read + c.check;
+  return c;
+}
+
+/**
+ * The next to read: the first still waiting, and never a second while one is being read.
+ * @template {{ st: QueueState }} T
+ * @param {T[]} q
+ * @returns {T | null}
+ */
+export function queueNext(q) {
+  if ((q || []).some(x => x.st === 'read')) return null;
+  return (q || []).find(x => x.st === 'wait') || null;
+}
+
+/**
+ * A failure that the next file would only repeat (the day's allowance used up, Ember AI off or declined, signed
+ * out), so the reader stops and the rest are left to try again.
+ * @param {string | undefined} code
+ */
+export const queueStops = code =>
+  [
+    'daily_limit',
+    'personal_limit',
+    'ai_off',
+    'ai_declined',
+    'session_expired',
+    'not_granted',
+    'sampling_disabled',
+    'not_declared',
+    'capability_disabled',
+    'capability_removed',
+  ].includes(String(code || ''));
+
+/* ---------- the move tracker: how far a coach has got ---------- */
+
+/**
+ * @typedef {object} Move one coach's move, as the database gives it: stages and counts only, never a client
+ * @property {string} from the app they are leaving (a platform's id)
+ * @property {string} started
+ * @property {string} updated
+ * @property {number} clients brought in from a list
+ * @property {number} progs programmes saved after checking
+ * @property {number} plans meal plans saved after checking
+ * @property {number} targets sets of targets sent or saved
+ * @property {boolean} kit their forms and welcome are set
+ * @property {boolean} exports Ember has their export files (an admin's mark)
+ * @property {boolean} done
+ * @property {number} invited invitations made since the move started
+ * @property {number} accepted of those, how many were accepted
+ * @property {string} [coach] for an admin only: the coach's id
+ * @property {string} [email] for an admin only
+ * @property {string} [note] for an admin only
+ */
+
+const count = v => Math.max(0, Math.min(5000, Math.round(Number(v) || 0)));
+
+/**
+ * A row from the server, made safe to draw. Anything that is not a row is null.
+ * @param {any} r
+ * @returns {Move | null}
+ */
+export function moveClean(r) {
+  if (!r || typeof r !== 'object' || typeof r.from !== 'string' || !/^[a-z0-9]{2,12}$/.test(r.from)) return null;
+  /** @type {Move} */
+  const m = {
+    from: r.from,
+    started: String(r.started || ''),
+    updated: String(r.updated || ''),
+    clients: count(r.clients),
+    progs: count(r.progs),
+    plans: count(r.plans),
+    targets: count(r.targets),
+    kit: r.kit === true,
+    exports: r.exports === true,
+    done: r.done === true,
+    invited: count(r.invited),
+    accepted: count(r.accepted),
+  };
+  m.accepted = Math.min(m.accepted, m.invited);
+  if (typeof r.coach === 'string') {
+    m.coach = r.coach;
+    m.email = String(r.email || '').slice(0, 200);
+    m.note = String(r.note || '').slice(0, 280);
+  }
+  return m;
+}
+
+const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+
+/**
+ * The nine stages of a move, in order, each done or not with a few words. Made by counting: a stage is done when
+ * the thing was really brought in, and "Done" only when the coach or Ember said so.
+ * @param {Move} m
+ * @returns {{ id: string, n: string, done: boolean, line: string }[]}
+ */
+export function moveStages(m) {
+  const any = m.clients + m.progs + m.plans + m.targets > 0;
+  return [
+    {
+      id: 'exports',
+      n: 'Exports received',
+      done: m.exports || any,
+      line: m.exports ? 'Ember has the files' : any ? 'Read on your device' : 'Not yet',
+    },
+    {
+      id: 'clients',
+      n: 'Clients in',
+      done: m.clients > 0,
+      line: m.clients ? many(m.clients, 'client', 'clients') : 'Not yet',
+    },
+    {
+      id: 'progs',
+      n: 'Programmes in',
+      done: m.progs > 0,
+      line: m.progs ? many(m.progs, 'programme', 'programmes') : 'Not yet',
+    },
+    {
+      id: 'plans',
+      n: 'Meal plans in',
+      done: m.plans > 0,
+      line: m.plans ? many(m.plans, 'meal plan', 'meal plans') : 'Not yet',
+    },
+    {
+      id: 'targets',
+      n: 'Targets in',
+      done: m.targets > 0,
+      line: m.targets ? many(m.targets, 'client', 'clients') : 'Not yet',
+    },
+    { id: 'kit', n: 'Forms and welcome set', done: m.kit, line: m.kit ? 'Set' : 'Not yet' },
+    {
+      id: 'invited',
+      n: 'Clients invited',
+      done: m.invited > 0,
+      line: m.invited ? many(m.invited, 'invitation', 'invitations') : 'Not yet',
+    },
+    {
+      id: 'accepted',
+      n: 'Clients accepted',
+      done: m.invited > 0 && m.accepted >= m.invited,
+      line: m.invited ? m.accepted + ' of ' + m.invited : 'Not yet',
+    },
+    { id: 'done', n: 'Done', done: m.done, line: m.done ? 'Finished' : 'Not yet' },
+  ];
+}
+
+/**
+ * The first stage still open that the coach can do something about, or '' when there is none. Meal plans and
+ * targets are never "next" by themselves once clients and programmes are in: not every coach has them.
+ * @param {Move} m
+ */
+export function moveNext(m) {
+  if (m.done) return '';
+  if (!m.clients) return 'clients';
+  if (!m.progs) return 'progs';
+  if (!m.kit) return 'kit';
+  if (m.invited > m.accepted) return 'accepted';
+  return '';
+}
+
+/**
+ * A move in one line, for a list of coaches: how many stages are done and the counts.
+ * @param {Move} m
+ */
+export function moveLine(m) {
+  const st = moveStages(m),
+    parts = [
+      m.clients ? many(m.clients, 'client', 'clients') : '',
+      m.progs ? many(m.progs, 'programme', 'programmes') : '',
+      m.plans ? many(m.plans, 'meal plan', 'meal plans') : '',
+      m.invited ? m.accepted + ' of ' + m.invited + ' accepted' : '',
+    ].filter(Boolean);
+  return (
+    st.filter(x => x.done).length + ' of ' + st.length + ' stages' + (parts.length ? ' · ' + parts.join(' · ') : '')
+  );
 }

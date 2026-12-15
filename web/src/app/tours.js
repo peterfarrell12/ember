@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 3,
+      v: 4,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -79,8 +79,8 @@ export const TOURS = {
           at: 'nav.find',
           go: 'co.shut',
           wide: 'desk',
-          t: 'Search or jump',
-          s: 'Ctrl K finds a client, a page or an action from anywhere in the coach view.',
+          t: 'Search, jump or ask',
+          s: 'Ctrl K finds a client, a page or an action from anywhere in the coach view. Type a question instead and it goes to Ember AI, which answers from your clients, your pipeline or Ember’s own notes.',
         },
         {
           at: 'nav.bell',
@@ -705,7 +705,8 @@ export const TOUR_LEFT_OUT = {
     'nav.journeys': 'With an account challenges are part of Community, which the Reaching your clients chapter lights',
     'nav.money':
       'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
-    'nav.ai': 'Ember AI is drawn once its page is built, and that work gives it a step',
+    'nav.ai':
+      'Getting around already has eight steps; its Search step says where to ask, and the page names its own parts',
     'nav.dhArrange':
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },

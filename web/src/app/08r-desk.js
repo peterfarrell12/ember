@@ -42,6 +42,7 @@ function tagSet(t, on) {
   }
   CO.tags = [...new Set((CO.tags || []).concat([t]))].slice(0, 40);
   saveCO();
+  castAudSoon(); // a waiting broadcast to a tag reaches whoever has it now
 }
 A.tagFlip = ({ t }, el) => {
   const on = el.getAttribute('aria-pressed') !== 'true';
@@ -73,6 +74,7 @@ A.coArchive = ({ id } = {}) => {
     was = !!r.arch;
   r.arch = !was;
   saveCO();
+  castAudSoon();
   closeAll();
   render();
   toast(
@@ -532,6 +534,7 @@ A.bulkArch = () => {
   const ids = bulkIds();
   for (const id of ids) recOf(id).arch = true;
   saveCO();
+  castAudSoon();
   CD.sel.clear();
   render();
   toast(ids.length + ' archived. They are kept, and out of your list and queue.');
@@ -627,11 +630,15 @@ async function addClients(list, from = '') {
     me = P.coachName || 'Your coach';
   for (const p of list) {
     const name = String(p.name || '').slice(0, 40),
-      mail = String(p.email || '').toLowerCase();
+      mail = String(p.email || '').toLowerCase(),
+      more = broughtMore(p, from);
     if (!name) continue;
     if (api && mail) {
       try {
-        await api.invite(me, name, mail);
+        const inv = await api.invite(me, name, mail);
+        // their phone, note and status wait with the invitation in the coach's own record, and move onto the
+        // client when they accept (cgBroughtApply): none of it is sent to the client or the server
+        if (inv && inv.id && Object.keys(more).length) CO.invMore = { ...(CO.invMore || {}), [inv.id]: more };
         invited++;
       } catch (e) {
         failed++;
@@ -662,11 +669,63 @@ async function addClients(list, from = '') {
       ...(from ? { from } : {}),
       ...(mail ? { email: mail } : {}),
     };
+    broughtPut(CO.clients[id], more);
+    // someone the other app had as paused or no longer a client comes in archived: kept, and out of the desk
+    if (p.old) CO.clients[id].arch = true;
     added++;
   }
   saveCO();
   if (invited) await cgLoad(true);
   return { invited, added, failed };
+}
+/* what else a row of a client list held: a phone number, the coach's note, the status as the other app wrote it */
+function broughtMore(p, from) {
+  const ph = String(p.phone || '').slice(0, 30),
+    note = String(p.notes || '').slice(0, 1000),
+    was = String(p.status || '').slice(0, 30);
+  return {
+    ...(ph ? { ph } : {}),
+    ...(note ? { note } : {}),
+    ...(was ? { was } : {}),
+    ...((ph || note || was) && from ? { from } : {}),
+  };
+}
+/* laid into the coach's own record of that client; a phone number the coach already typed is left alone */
+function broughtPut(rec, more) {
+  if (!rec || !more) return;
+  if (more.ph && !rec.ph) rec.ph = more.ph;
+  if (more.was) {
+    rec.was = more.was;
+    rec.wasIn = more.from || '';
+  }
+  if (more.note) {
+    rec.notes = rec.notes || [];
+    rec.notes.unshift({ t: 'Brought over' + (more.from ? ' from ' + more.from : '') + ': ' + more.note, d: today() });
+  }
+  // the change record of a client tracked by hand; a client with an account has none of the coach's own
+  if (more.was && Array.isArray(rec.ev)) {
+    rec.ev.push({ d: today(), k: 'user', s: (more.from ? 'In ' + more.from : 'In the file') + ': ' + more.was });
+  }
+}
+/* an invitation accepted: what was brought over with it moves onto the client, once */
+function cgBroughtApply(linked, all) {
+  const own = CO.invMore;
+  if (!own || !Object.keys(own).length) return;
+  let any = false;
+  const live = new Set((all || linked).map(l => l.id));
+  for (const l of linked) {
+    if (!own[l.id] || !l.client_id || l.status === 'invited') continue;
+    broughtPut(recOf('u:' + l.client_id), own[l.id]);
+    delete own[l.id];
+    any = true;
+  }
+  // an invitation taken back leaves nothing behind
+  for (const id of Object.keys(own))
+    if (!live.has(id)) {
+      delete own[id];
+      any = true;
+    }
+  if (any) saveCO();
 }
 const addedWords = r =>
   [
@@ -910,6 +969,7 @@ const CK_GO = [
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
   ['feed', 'Activity', 'pulse'],
+  ['ai', 'Ember AI: ask, today’s allowance, what it knows about you', 'spark'],
   ['settings', 'Settings', 'sliders'],
 ];
 /* the names the side bar of the eight areas gives (08vz-areas.js); the older words above still find them */
@@ -949,6 +1009,8 @@ const CK_DO = [
   ['snips', 'Saved replies', 'book'],
   ['coHours', 'When you reply', 'clock'],
   ['coToneEdit', 'How you write', 'pen'],
+  ['askOpen', 'Ask Ember AI', 'spark'],
+  ['memOpen', 'What Ember AI knows about you', 'spark'],
   ['ckKeys', 'Keyboard shortcuts', 'bolt'],
   ['tuOpen', 'Take the tour', 'flag'],
   ['csShow', 'Show Get set up on Coach Command', 'check'],
@@ -958,12 +1020,20 @@ function ckFind(q) {
   const s = q.trim().toLowerCase(),
     out = [],
     cs = clientList().filter(c => c.kind !== 'me'),
-    asks = AI.sample && s.length > 8 && (/^(who|whose|which|show|find|list|anyone|clients)\b/.test(s) || /\?$/.test(s)),
+    ask = guided() && askOn(),
+    // with an account, the words are sent to one place by rules (askRoute in ask.js); a name typed is a search
+    to = ask && AI.sample ? ckAskTo(q) : '',
+    asks =
+      !ask &&
+      AI.sample &&
+      s.length > 8 &&
+      (/^(who|whose|which|show|find|list|anyone|clients)\b/.test(s) || /\?$/.test(s)),
     verb = /^(message|msg|text|write to|chat with)\s+/.exec(s),
     name = verb ? s.slice(verb[0].length) : s;
   // a question about the whole list goes to Ember AI, which answers with a filter the app applies itself
   if (asks)
     out.push({ icon: 'spark', t: 'Ask: ' + q.trim().slice(0, 70), s: 'Ember AI', act: 'coAsk', d: { q: q.trim() } });
+  if (to) out.push({ icon: 'spark', t: 'Ask: ' + q.trim().slice(0, 70), s: to, act: 'askOpen', d: { q: q.trim() } });
   for (const c of cs) {
     if (name && !c.name.toLowerCase().includes(name) && !coTagsOf(c).some(t => t.toLowerCase().includes(name)))
       continue;
@@ -985,6 +1055,7 @@ function ckFind(q) {
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
         (tab !== 'team' || teamOn()) &&
+        (tab !== 'ai' || (guided() && areaOn('ai'))) &&
         (!['mkt', 'money'].includes(tab) || (guided() && areaOn(tab))) &&
         (!s || l.toLowerCase().includes(s) || (guided() && (CK_AREA[tab] || '').toLowerCase().includes(s))) &&
         (coachingOn() || !['inbox', 'vault', 'casts', 'recipes', 'pkgs', 'learn'].includes(tab))
@@ -999,6 +1070,8 @@ function ckFind(q) {
     for (const [act, l, icon] of CK_DO)
       if (
         (act !== 'bell' || guided()) &&
+        (act !== 'askOpen' || (guided() && askOn() && AI.sample)) &&
+        (act !== 'memOpen' || (guided() && memOn())) &&
         (act !== 'csShow' || (CO.setupHide && csSetupLeft())) &&
         (!s || l.toLowerCase().includes(s)) &&
         (coachingOn() ||
@@ -1043,6 +1116,23 @@ function ckFind(q) {
       .slice(0, 16);
   return out.slice(0, 12);
 }
+/* what the command bar says a question will do, before Enter sends it: '' when the words are a search */
+function ckAskTo(q) {
+  const at = askCtx(),
+    { c, l } = askWho(at),
+    r = askRoute(q, { client: c ? c.name : '', lead: l ? l.first : '', sales: askSales(), seat: askSeat() }).to;
+  return r === 'none' || r === 'open'
+    ? ''
+    : {
+        help: 'Ember AI, from Ember’s notes',
+        build: 'Ember AI, in the builder',
+        client: 'Ember AI, about ' + (c ? c.name.split(' ')[0] : 'them'),
+        lead: 'Ember AI, about ' + (l ? l.first : 'them'),
+        clients: 'Ember AI, across your clients',
+        leads: 'Ember AI, across your pipeline',
+        figures: 'Ember AI',
+      }[r] || '';
+}
 function ckDraw() {
   const box = $('#ckList');
   if (!box) return;
@@ -1070,7 +1160,7 @@ A.cmdk = () => {
   const el = document.createElement('div');
   el.id = 'cmdk';
   el.className = 'cmdk';
-  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="${isCoach() ? 'Find a client, go somewhere, or ask: who has missed protein this week?' : 'Find a food, go somewhere, or do something'}" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
+  el.innerHTML = `<div class="cmdk-b" role="dialog" aria-label="Search and commands"><div class="cmdk-q">${ic('search')}<input id="ckQ" class="inp" placeholder="${isCoach() ? (guided() ? 'Find a client, go somewhere, or ask Ember AI anything' : 'Find a client, go somewhere, or ask: who has missed protein this week?') : 'Find a food, go somewhere, or do something'}" autocomplete="off" aria-label="Search"></div><div id="ckList" class="cmdk-l"></div><div class="cmdk-f tiny muted"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></div></div>`;
   document.body.appendChild(el);
   el.addEventListener('mousedown', e => e.target === el && ckClose());
   const q = $('#ckQ');
