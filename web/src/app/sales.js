@@ -1074,6 +1074,17 @@ export function salesLocal(seed) {
       if ((c.outcome || null) === (outcome || null)) return;
       c.outcome = outcome || null;
       ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at, ...(outcome ? { outcome } : {}) });
+      // the call has been: a reminder to confirm it that nobody ticked has nothing left to ask
+      if (outcome)
+        db.tasks = db.tasks.filter(
+          t =>
+            !(
+              t.lead === c.lead &&
+              !t.doneAt &&
+              t.what === CONFIRM &&
+              t.due <= zoneParts(c.at, callsOf(db.settings).tz).date
+            ),
+        );
       if (l.kind !== 'booked' || !outcome) {
         if (outcome === 'no_show') l.noshow = true;
         return;

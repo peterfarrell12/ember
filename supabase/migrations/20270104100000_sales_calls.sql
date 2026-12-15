@@ -424,6 +424,12 @@ begin
    where id = c.id;
   perform public.sales_event(l.id, l.ws, 'call_went', jsonb_strip_nulls(jsonb_build_object('call', c.id,
     'n', c.body ->> 'n', 'at', c.starts_at, 'outcome', p_outcome)));
+  -- the call has been: a reminder to confirm it that nobody ticked has nothing left to ask
+  if p_outcome is not null then
+    delete from public.coach_lead_tasks t
+     where t.lead_id = c.lead_id and t.done_at is null and t.what = 'Confirm tomorrow''s call'
+       and t.due <= (c.starts_at at time zone public.sales_tz(public.sales_settings(c.ws) #>> '{calls,tz}'))::date;
+  end if;
   if l.kind <> 'booked' then
     if p_outcome = 'no_show' then update public.coach_leads set noshow = true where id = l.id; end if;
     return;

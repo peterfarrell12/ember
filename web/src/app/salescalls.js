@@ -68,7 +68,10 @@ export function hoursClean(list) {
     out.push([w[0], w[1]]);
   }
   out.sort((a, b) => a[0].localeCompare(b[0]));
-  return out.filter((w, i) => !i || w[0] >= out[i - 1][1]).slice(0, 4);
+  // each is kept only if it starts once the last one kept has ended
+  const kept = [];
+  for (const w of out) if (!kept.length || w[0] >= kept[kept.length - 1][1]) kept.push(w);
+  return kept.slice(0, 4);
 }
 /**
  * The calls part of a workspace's settings, made sound.
@@ -359,7 +362,7 @@ export function qClean(q) {
   if (k === 'pick') {
     out.o = (Array.isArray(q.o) ? q.o : [])
       .map(o => String(o).trim().slice(0, 60))
-      .filter(Boolean)
+      .filter((o, i, all) => o && all.indexOf(o) === i)
       .slice(0, 8);
     if (out.o.length < 2) return null;
   }
