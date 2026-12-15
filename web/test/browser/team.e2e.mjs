@@ -62,6 +62,7 @@ const makeTeam = async pg => {
     t.accept(t.state.members[1].id, 'u-liam');
   });
   await again(pg);
+  await act(pg, 'tmTab', { t: 'clients' });
 };
 
 const desk = await coachPage(br, s.url, { width: 1440, init: stand });
@@ -78,14 +79,16 @@ await step('a team is made, a coach invited by a link, and nobody is seen before
   await desk.fill('#tmMe', 'Cillian');
   await desk.click('[data-act="tmMake"]');
   await desk.waitForSelector('#tmCoaches');
+  await act(desk, 'tmTab', { t: 'clients' });
   assert.match(await desk.innerText('#tmEmpty'), /Invite a coach to begin/);
+  await act(desk, 'tmTab', { t: 'people' });
   await act(desk, 'tmInvite');
   await desk.fill('#tmInvN', 'Johnny');
   await desk.click('[data-act="tmInviteGo"]');
   await desk.waitForSelector('#tmInvText');
   assert.match(await desk.inputValue('#tmInvText'), /#team=TEAM\d{4}/);
   await act(desk, 'close');
-  assert.match(await desk.innerText('#tmCoaches'), /Johnny[\s\S]*Invited\. Code TEAM/);
+  assert.match(await desk.innerText('#tmCoaches'), /Johnny[\s\S]*Invited · Runs out in 1[34] days · code TEAM/);
   for (const n of ['Liam', 'Stephen']) {
     await act(desk, 'tmInvite');
     await desk.fill('#tmInvN', n);
@@ -101,15 +104,20 @@ await step('once coaches join, the owner has the clients who agreed in one list,
     t.accept(t.state.members[1].id, 'u-liam');
   });
   await again(desk);
+  await act(desk, 'tmTab', { t: 'clients' });
   assert.equal(await desk.locator('.tm-tab tbody tr').count(), 3);
   assert.match(
     await desk.innerText('#tmFigs'),
     /2\s*Coaches\s*1 invited[\s\S]*8\s*Clients in the team[\s\S]*3\s*You can see\s*5 have not switched it on/,
   );
   assert.match(await desk.locator('.tm-tab tbody tr').first().innerText(), /Aoife Byrne\s+Johnny/);
-  // a client who has not agreed is counted against their coach and never named
-  assert.match(await desk.innerText('#tmCoaches'), /Johnny\s*5 clients · 3 clients have not switched this on/);
   await shot(desk, 'team-owner-1440');
+  // a client who has not agreed is counted against their coach and never named
+  await act(desk, 'tmTab', { t: 'people' });
+  assert.match(await desk.innerText('#tmCoaches'), /Johnny\s*Coach\s*5 clients · 3 clients have not switched this on/);
+  assert.match(await desk.innerText('#tmCount'), /2 of 20 coaches/);
+  await shot(desk, 'team-people-1440');
+  await act(desk, 'tmTab', { t: 'clients' });
 });
 await step('All coaches narrows to one coach, and the search finds a client by name', async () => {
   await desk.click('.tm-p[data-id="u-liam"]');
@@ -162,12 +170,89 @@ await step('See their app shows their own screens read-only, and coming back lan
   await desk.click('[data-act="tmBack"]');
   await desk.waitForSelector('#tmList');
 });
+await step(
+  'someone is invited as a setter, the Roles screen says what each does, and a setter is no coach',
+  async () => {
+    await act(desk, 'tmTab', { t: 'people' });
+    await act(desk, 'tmRoles');
+    assert.match(
+      await desk.innerText('#tmRolesB'),
+      /Coach[\s\S]*Setter[\s\S]*Closer[\s\S]*do not count toward that or toward a plan/,
+    );
+    await act(desk, 'close');
+    await act(desk, 'tmInvite');
+    await desk.fill('#tmInvN', 'Orla');
+    await desk.click('#tmRoleF [data-k="coach"]');
+    await desk.click('[data-act="tmInviteGo"]');
+    await desk.waitForFunction(() => /Choose at least one/.test(document.body.innerText));
+    await desk.click('#tmRoleF [data-k="setter"]');
+    await desk.click('[data-act="tmInviteGo"]');
+    await desk.waitForSelector('#tmInvText');
+    await act(desk, 'close');
+    await settle(desk);
+    assert.match(await desk.innerText('#tmCoaches'), /Orla\s*Setter\s*Invited/);
+    assert.equal(
+      await desk.evaluate(() => window.__teamStand.state.members.find(m => m.name === 'Orla').roles.join()),
+      'setter',
+    );
+  },
+);
+await step('a coach who still has clients cannot be made only a closer', async () => {
+  await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).locator('[data-act="tmRoleAsk"]').click();
+  await desk.click('#tmRoleF [data-k="coach"]');
+  await desk.click('#tmRoleF [data-k="closer"]');
+  await desk.click('[data-act="tmRoleGo"]');
+  await desk.waitForFunction(() => /Move their clients first/.test(document.body.innerText));
+  await act(desk, 'close');
+});
+await step(
+  'Figures by coach: counted, a rate left out under five clients, and late check-ins in Needs you',
+  async () => {
+    await act(desk, 'tmTab', { t: 'figures' });
+    await desk.waitForSelector('.tm-ftab tbody tr');
+    const t = await desk.innerText('#tmFigCard');
+    assert.match(t, /Cillian\s*You[\s\S]*Johnny[\s\S]*7 of 8 \(88%\)[\s\S]*1\.5 h/);
+    assert.match(t, /Liam[\s\S]*Under 5 clients/);
+    await act(desk, 'tmFigDays', { d: 7 });
+    await settle(desk);
+    assert.match(await desk.innerText('#tmFigCard'), /Check-ins on time/);
+    assert.match(await desk.innerText('#tmNeeds'), /Liam has 1 check-in waiting over 48 hours/);
+    await shot(desk, 'team-figures-1440');
+  },
+);
+await step('a client who agreed is moved to another coach: asked, waiting for them, and taken back', async () => {
+  await act(desk, 'tmTab', { t: 'moves' });
+  assert.match(await desk.innerText('#tmMoves'), /No move under way/);
+  await act(desk, 'tmMoveNew');
+  await desk.selectOption('#tmMvC', 'l1');
+  await desk.selectOption('#tmMvTo', 'u-liam');
+  await desk.selectOption('#tmMvWhy', 'capacity');
+  await desk.fill('#tmMvNote', 'Training for a marathon in May.');
+  await desk.click('[data-act="tmMoveGo"]');
+  await desk.waitForFunction(() => !document.querySelector('.sheet'));
+  await settle(desk);
+  assert.match(
+    await desk.innerText('#tmMoves'),
+    /Aoife Byrne\s*Johnny to Liam · Their coach is full[\s\S]*Waiting for Liam to take them on/,
+  );
+  assert.match(await desk.innerText('.tm-tabs'), /Moves\s*1/);
+  await shot(desk, 'team-moves-1440');
+  // a client already moving is not offered again
+  await act(desk, 'tmMoveNew');
+  assert.equal(await desk.locator('#tmMvC option[value="l1"]').count(), 0);
+  await act(desk, 'close');
+  await desk.click('#tmMoves [data-act="tmMoveCancel"]');
+  await settle(desk);
+  assert.match(await desk.innerText('#tmMoves'), /No move under way[\s\S]*Earlier \(1\)/);
+  await act(desk, 'tmTab', { t: 'people' });
+});
 await step('removing a coach says what it does, and their clients leave the list', async () => {
   await desk.locator('#tmCoaches .tm-m', { hasText: 'Liam' }).locator('[data-act="tmRemoveAsk"]').click();
   assert.match(await desk.innerText('.sheet'), /Liam keeps every client/);
   await desk.click('[data-act="tmRemove"]');
   await desk.waitForFunction(() => !document.querySelector('.sheet'));
   await settle(desk);
+  await act(desk, 'tmTab', { t: 'clients' });
   assert.equal(await desk.locator('.tm-tab tbody tr').count(), 2);
   assert.doesNotMatch(await desk.innerText('#tmList'), /Ciara Walsh/);
 });
@@ -191,6 +276,11 @@ await step('a coach joins with a code, reads what it means first, and can leave'
   await coach.click('#tjGo');
   await coach.waitForSelector('#tmMine');
   assert.match(await coach.innerText('#tmMineN'), /1 of your 4 clients has switched on sharing with Cillian/);
+  // their own figures, and nobody else's
+  await coach.waitForSelector('#tmFigCard .tm-ftab tbody tr');
+  assert.equal(await coach.locator('#tmFigCard .tm-ftab tbody tr').count(), 1);
+  assert.match(await coach.innerText('#tmFigCard'), /Your figures[\s\S]*Under 5 clients/);
+  assert.equal(await coach.locator('#tmMoves [data-act="tmMoveNew"]').count(), 1);
   // a coach in a team has no list of anyone else's clients
   assert.equal(await coach.locator('#tmList, .tm-tab, #tmCoaches').count(), 0);
   await shot(coach, 'team-coach-1280');

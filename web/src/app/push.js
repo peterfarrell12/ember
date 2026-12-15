@@ -35,6 +35,12 @@ export const PUSH_COACH = [
   { k: 'pay', t: 'A payment starts, fails or stops', sub: 'Never with the amount', bell: true },
   { k: 'group', t: 'A message in one of your group chats', sub: GROUP_SUB },
   {
+    k: 'team',
+    t: 'Your coaching team',
+    sub: 'A client move, a role changed, someone joining or leaving. A first name and the kind of thing only',
+    bell: true,
+  },
+  {
     k: 'plan',
     t: 'Your Ember plan',
     sub: 'A payment for your own plan that did not go through. Never with the amount',
@@ -132,7 +138,22 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'aiw', 'gc', 'gm', 'plan'];
+  const known = [
+    'msg',
+    'ck',
+    'ckdue',
+    'c',
+    'calls',
+    'leads',
+    'pay',
+    'former',
+    'ech',
+    'aiw',
+    'gc',
+    'gm',
+    'plan',
+    'team',
+  ];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 
