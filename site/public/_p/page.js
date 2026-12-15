@@ -3,8 +3,8 @@
 // back through another link in the same tab. No cookie, nothing sent anywhere, gone when the tab closes.
 (function () {
   try {
-    var slug = location.pathname.split('/')[1] || '';
-    var k = 'ember:s:' + slug;
+    var slug = location.pathname.split("/")[1] || "";
+    var k = "ember:s:" + slug;
     var f = document.querySelector('form input[name="s"]');
     if (!f) return;
     var kept = sessionStorage.getItem(k);

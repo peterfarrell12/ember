@@ -1,5 +1,6 @@
 // A coach's page on embertrain.com, drawn as plain HTML (build thread 3, Marketing M1 to M3, M7, M11 to M13,
-// M15, M16, M20, M24 to M29). Pure functions with no Cloudflare in them, so Node's tests can run them
+// M15, M16, M20, M24 to M29; build thread 38 added offers, results, FAQs, a team's coaches, lead magnets and
+// forms on their own, M4 to M6, M17, M19, M22). Pure functions with no Cloudflare in them, so Node's tests can run them
 // (site/test/page.test.mjs). Every word a coach or a visitor wrote goes through esc() before it is drawn.
 //
 // The page carries no script but Ember's own (/_p/page.js, which only keeps the first tracked link of the visit
@@ -9,6 +10,8 @@ export const SITE = "https://embertrain.com";
 export const APP = "https://app.embertrain.com";
 /** the version of the form's words; the database records it with every consent (coach_page_form_v) */
 export const FORM_V = "enquiry-1";
+/** the version of a lead magnet's words (coach_page_take_v); a form on its own uses FORM_V */
+export const TAKE_V = "download-1";
 
 /** How did you hear about me: the same five answers as the app's application (HEARD in web/src/app/business.js). */
 export const HEARD = [
@@ -41,6 +44,17 @@ export const codeOf = (s) => {
     .trim()
     .toLowerCase();
   return /^[a-z0-9][a-z0-9-]{0,23}$/.test(v) ? v : "";
+};
+
+/** a lead magnet's or a form's code (coach_page_code_ok), or '' */
+export const itemCodeOf = (s) => {
+  const v = String(s || "")
+    .trim()
+    .toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{1,39}$/.test(v) &&
+    !["enquire", "thanks", "download"].includes(v)
+    ? v
+    : "";
 };
 
 // paragraphs from the coach's words: a blank line starts a new one, a single line break stays a break
@@ -89,19 +103,105 @@ const SECTION_TITLES = {
   who: "Who it is for",
   offers: "What I offer",
   how: "How it works",
+  results: "Results",
+  faqs: "Questions",
+  team: "Coaches",
 };
+const LIST_SECS = { results: "results", faqs: "faqs", team: "team" };
+const arr = (v) => (Array.isArray(v) ? v : []);
+/** offers with a name, as the database keeps them: {n, l, pts, from} */
+export const plansOf = (p) =>
+  arr(p.plans).filter((o) => o && String(o.n || "").trim());
 
-/** The sections with words in them, in the coach's order. */
+/** The sections with something in them, in the coach's order. */
 export function sectionsOf(p) {
   const ord =
     Array.isArray(p.ord) && p.ord.length
       ? p.ord
       : ["about", "who", "offers", "how"];
   const seen = new Set();
-  return ord
+  const has = (k) =>
+    LIST_SECS[k]
+      ? arr(p[LIST_SECS[k]]).length > 0
+      : k === "offers"
+        ? plansOf(p).length > 0 || String(p.offers || "").trim()
+        : String(p[k] || "").trim();
+  // results, FAQs and coaches the coach has but did not place go at the end, so nothing agreed is lost
+  const all = [
+    ...ord,
+    ...["results", "faqs", "team"].filter((k) => !ord.includes(k)),
+  ];
+  return all
     .filter((k) => SECTION_TITLES[k] && !seen.has(k) && seen.add(k))
-    .filter((k) => String(p[k] || "").trim())
+    .filter(has)
     .map((k) => ({ k, h: SECTION_TITLES[k], t: p[k] }));
+}
+
+/** a section's inside: words, offer cards, results, folded questions or the team's coaches */
+function secBody(p, s) {
+  if (s.k === "offers" && plansOf(p).length) {
+    const cards = plansOf(p)
+      .map(
+        (o) => `<div class="offer">
+  <h3>${esc(o.n)}</h3>
+  ${o.l ? `<p class="muted">${esc(o.l)}</p>` : ""}
+  ${
+    arr(o.pts).filter(Boolean).length
+      ? `<ul>${arr(o.pts)
+          .filter(Boolean)
+          .map((x) => `<li>${esc(x)}</li>`)
+          .join("")}</ul>`
+      : ""
+  }
+  ${o.from ? `<p class="from">${esc(o.from)}</p>` : ""}
+  ${p.open ? `<a class="ghost" href="#enquire">Ask about this</a>` : ""}
+</div>`,
+      )
+      .join("");
+    return `${String(p.offers || "").trim() ? paras(p.offers) : ""}<div class="offers">${cards}</div>`;
+  }
+  if (s.k === "results")
+    return `<p class="note">Shared by ${esc(p.name)}. Not checked by Ember.</p><ul class="results">${arr(
+      p.results,
+    )
+      .map(
+        (r) =>
+          `<li>${r.fig ? `<b class="fig">${esc(r.fig)}</b>` : ""}<p>${esc(r.words)}</p><span class="muted">${esc(r.who || "A client")}</span></li>`,
+      )
+      .join("")}</ul>`;
+  if (s.k === "faqs")
+    return arr(p.faqs)
+      .map(
+        (f) =>
+          `<details class="faq"><summary>${esc(f.q)}</summary>${paras(f.a)}</details>`,
+      )
+      .join("");
+  if (s.k === "team")
+    return `<ul class="team">${arr(p.team)
+      .map(
+        (c) =>
+          `<li>${photoOk(c.photo) ? `<img class="av sm" src="${c.photo}" alt="" width="56" height="56">` : `<span class="av sm" aria-hidden="true">${esc(initials(c.name))}</span>`}<div><b>${esc(c.name)}</b>${c.line ? `<p class="muted">${esc(c.line)}</p>` : ""}</div></li>`,
+      )
+      .join("")}</ul>`;
+  return paras(s.t);
+}
+
+/** the coach's free downloads and forms, as links from the page */
+function extrasHtml(p, slug, preview) {
+  const q = preview ? "?preview=" + encodeURIComponent(preview) : "";
+  const rows = [
+    ...arr(p.magnets).map(
+      (m) =>
+        `<li><a href="/${esc(slug)}/${esc(m.code)}${q}"><b>${esc(m.title)}</b>${m.line ? `<span class="muted">${esc(m.line)}</span>` : ""}</a><span class="tag">Free download</span></li>`,
+    ),
+    ...arr(p.forms).map(
+      (f) =>
+        `<li><a href="/${esc(slug)}/${esc(f.code)}${q}"><b>${esc(f.title)}</b></a></li>`,
+    ),
+  ];
+  return rows.length
+    ? `<section class="card" id="more"><h2>Also from ${esc(firstWord(p.name) || p.name)}</h2><ul class="extras">${rows.join("")}</ul></section>`
+    : "";
 }
 
 /** The title and description for search engines and shares: the coach's own, else made from the page. */
@@ -191,6 +291,16 @@ export function pageHtml(p, opts = {}) {
     ([k, w]) =>
       `<option value="${k}"${v.heard === k ? " selected" : ""}>${esc(w)}</option>`,
   ).join("");
+  // a team's page: which of its listed coaches they would like, if they have a mind to
+  const team = arr(p.team).filter((t) => t && t.name);
+  const which = team.length
+    ? `<label>Which coach? <span class="opt">optional</span><select name="which"><option value="">Any of us</option>${team
+        .map(
+          (t) =>
+            `<option${v.which === t.name ? " selected" : ""}>${esc(String(t.name).slice(0, 40))}</option>`,
+        )
+        .join("")}</select></label>`
+    : "";
   const form = p.open
     ? `<section class="card form" id="enquire" aria-labelledby="fh">
   <h2 id="fh">Get in touch</h2>
@@ -205,7 +315,7 @@ export function pageHtml(p, opts = {}) {
     <label>Email<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(v.email)}"></label>
     <label>Phone <span class="opt">optional</span><input name="phone" type="tel" maxlength="24" autocomplete="tel" value="${esc(v.phone)}"></label>
     <label>What would you like help with?<textarea name="note" rows="4" maxlength="800">${esc(v.note)}</textarea></label>
-    <label>How did you hear about me? <span class="opt">optional</span><select name="heard"><option value="">Choose one</option>${heard}</select></label>
+    ${which}<label>How did you hear about me? <span class="opt">optional</span><select name="heard"><option value="">Choose one</option>${heard}</select></label>
     <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
     <label class="tick"><input type="checkbox" name="news" value="1"${v.news ? " checked" : ""}><span>Email me news and offers from ${esc(p.name)}. I can stop these at any time.</span></label>
     <button class="go" type="submit"${preview ? " disabled" : ""}>Send</button>
@@ -230,7 +340,8 @@ ${preview ? `<div class="pv" role="status">${p.state === "published" ? "Preview"
   <div class="cta">${p.open ? `<a class="go" href="#enquire">Get in touch</a>` : ""}${book ? `<a class="ghost" href="${esc(book)}" rel="noopener nofollow">Book a first call</a>` : ""}</div>
 </header>
 <main>
-${secs.map((s) => `<section class="card" id="${s.k}"><h2>${esc(s.h)}</h2>${paras(s.t)}</section>`).join("\n")}
+${secs.map((s) => `<section class="card" id="${s.k}"><h2>${esc(s.h)}</h2>${secBody(p, s)}</section>`).join("\n")}
+${extrasHtml(p, slug, preview ? opts.previewKey || "" : "")}
 ${form}
 </main>
 <footer><p>Coaching by ${esc(p.name)}. Page hosted by <a href="${SITE}/">Ember Train</a>.</p><p><a href="${APP}/privacy.html#enquiries">Privacy notice</a></p></footer>
@@ -262,9 +373,138 @@ export function thanksHtml(p, first) {
 </html>`;
 }
 
+/**
+ * A lead magnet's or a form's own page (embertrain.com/<address>/<code>). item is coach_page_item's answer:
+ * {kind, page {slug, name, brand, photo, open, preview}, code, title, line, qs, closed, full}.
+ * opts as pageHtml's. Never indexed: it is reached from the coach's page and their links.
+ */
+export function itemHtml(it, opts = {}) {
+  const pg = it.page || {};
+  const slug = slugOf(pg.slug);
+  const brand = brandOf(pg.brand);
+  const preview = !!pg.preview;
+  const v = (opts.form && opts.form.values) || {};
+  const err = opts.form && opts.form.error;
+  const magnet = it.kind === "magnet";
+  const shut = !magnet && (it.closed || it.full);
+  const avatar = photoOk(pg.photo)
+    ? `<img class="av sm" src="${pg.photo}" alt="" width="56" height="56">`
+    : `<span class="av sm" aria-hidden="true">${esc(initials(pg.name))}</span>`;
+  const hidden = [
+    ["s", codeOf(opts.code)],
+    ["t0", String(opts.now || Date.now())],
+  ]
+    .map(([n, x]) => `<input type="hidden" name="${n}" value="${esc(x)}">`)
+    .join("");
+  const qs = magnet
+    ? ""
+    : arr(it.qs)
+        .map((q, i) => {
+          const name = "a" + i,
+            val = arr(v.answers)[i] || "";
+          if (q.k === "yn")
+            return `<fieldset><legend>${esc(q.q)}</legend><label class="tick"><input type="radio" name="${name}" value="Yes"${val === "Yes" ? " checked" : ""}><span>Yes</span></label><label class="tick"><input type="radio" name="${name}" value="No"${val === "No" ? " checked" : ""}><span>No</span></label></fieldset>`;
+          if (q.k === "one")
+            return `<label>${esc(q.q)}<select name="${name}"><option value="">Choose one</option>${arr(
+              q.opts,
+            )
+              .map(
+                (o) =>
+                  `<option value="${esc(o)}"${val === o ? " selected" : ""}>${esc(o)}</option>`,
+              )
+              .join("")}</select></label>`;
+          return `<label>${esc(q.q)}<textarea name="${name}" rows="3" maxlength="400">${esc(val)}</textarea></label>`;
+        })
+        .join("");
+  const q = preview
+    ? "?preview=" + encodeURIComponent(opts.previewKey || "")
+    : "";
+  const body = shut
+    ? `<p>${it.full ? "This is full." : "This has closed."} <a href="/${esc(slug)}${q}">See ${esc(pg.name)}'s page</a>.</p>`
+    : `${err ? `<p class="err" role="alert">${esc(err)}</p>` : ""}
+  <form method="post" action="/${esc(slug)}/${esc(it.code)}${preview ? "?preview=1" : ""}" novalidate>
+    ${hidden}
+    <div class="two">
+      <label>First name<input name="first" required maxlength="40" autocomplete="given-name" value="${esc(v.first)}"></label>
+      <label>Last name <span class="opt">optional</span><input name="last" maxlength="40" autocomplete="family-name" value="${esc(v.last)}"></label>
+    </div>
+    <label>Email<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(v.email)}"></label>
+    ${qs}
+    <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <label class="tick"><input type="checkbox" name="news" value="1"${v.news ? " checked" : ""}><span>Email me news and tips from ${esc(pg.name)}. I can stop these at any time.</span></label>
+    <button class="go" type="submit"${preview ? " disabled" : ""}>${magnet ? "Get the download" : "Send"}</button>
+    <p class="fine">${
+      magnet
+        ? `By sending this you agree that ${esc(pg.name)} may send you this download and reply to you about it.`
+        : `By sending this you agree that ${esc(pg.name)} may reply to you about it.`
+    } Ember Train keeps what you send for ${esc(firstWord(pg.name) || pg.name)}, in the EU. <a href="${APP}/privacy.html#enquiries">Privacy notice</a></p>
+    ${preview ? '<p class="fine">This is a preview, so the form does not send.</p>' : ""}
+  </form>`;
+  return `${head({ title: `${it.title} · ${pg.name}`, desc: it.line || "", canonical: "", index: false, brand, image: "" })}
+<body class="item">
+${preview ? `<div class="pv" role="status">Preview: only you can see this page.</div>` : ""}
+<main>
+<section class="card form">
+  <p class="by"><a href="/${esc(slug)}${q}">${avatar}<span>${esc(pg.name)}</span></a></p>
+  ${magnet ? '<p class="tag">Free download</p>' : ""}
+  <h1>${esc(it.title)}</h1>
+  ${it.line ? `<p class="muted">${esc(it.line)}</p>` : ""}
+  ${body}
+</section>
+</main>
+<footer><p>From ${esc(pg.name)}. Page hosted by <a href="${SITE}/">Ember Train</a>.</p><p><a href="${APP}/privacy.html#enquiries">Privacy notice</a></p></footer>
+</body>
+</html>`;
+}
+
+/** After a magnet's or a form's send: the download, which lasts seven days, or the coach's own line. */
+export function itemThanksHtml(it, out) {
+  const pg = it.page || {};
+  const brand = brandOf(pg.brand);
+  const key = /^[0-9a-f]{36}$/.test((out && out.key) || "") ? out.key : "";
+  const first = (out && out.first) || "";
+  const line = String(it.thanks || "").trim();
+  return `${head({ title: `Thank you · ${pg.name}`, desc: "", canonical: "", index: false, brand, image: "" })}
+<body class="done">
+<main>
+<section class="card thanks" role="status">
+  <h1>Thank you${first ? ", " + esc(first) : ""}.</h1>
+  ${line ? `<p>${esc(line)}</p>` : ""}
+  ${
+    key
+      ? `<a class="go" href="/_d/${key}">Download ${esc(it.title)}</a><p class="fine">This link works for seven days.</p>`
+      : line
+        ? ""
+        : `<p>${esc(firstWord(pg.name) || pg.name)} has your answers and will be in touch.</p>`
+  }
+  <p><a href="/${esc(slugOf(pg.slug))}">See ${esc(pg.name)}'s page</a></p>
+</section>
+</main>
+<footer><p>From ${esc(pg.name)}. Page hosted by <a href="${SITE}/">Ember Train</a>.</p></footer>
+</body>
+</html>`;
+}
+
+/** A download link that no longer holds. */
+export function goneHtml() {
+  return `${head({ title: "This link has expired · Ember Train", desc: "", canonical: "", index: false, brand: "#0f3d2e", image: "" })}
+<body class="done">
+<main>
+<section class="card thanks" role="status">
+  <h1>This link has expired.</h1>
+  <p>A download link works for seven days. Go back to the coach's page and ask for it again.</p>
+</section>
+</main>
+</body>
+</html>`;
+}
+
 /** The words a visitor sees when a send was refused, by the server's reason. */
-export const sendError = (why) =>
-  ({
+export const sendError = (why, item) =>
+  (item && why === "closed"
+    ? "This has closed, so it cannot take any more."
+    : "") ||
+  {
     no_name: "Add your first name.",
     bad_name: "A name cannot have a link in it.",
     no_email: "That email does not look right. Check it and send again.",
@@ -272,7 +512,8 @@ export const sendError = (why) =>
       "Too many messages have been sent from here just now. Try again in an hour.",
     closed: "This coach is not taking on new clients at the moment.",
     too_fast: "That was quick. Check your details and press Send again.",
-  })[why] || "Your message could not be sent just now. Try again in a minute.";
+  }[why] ||
+  "Your message could not be sent just now. Try again in a minute.";
 
 /** Ember's sitemap: the site's front page and each listed coach's page. */
 export function sitemapXml(rows) {
@@ -304,10 +545,12 @@ export function formOf(fd) {
     phone: g("phone").slice(0, 24),
     note: g("note").slice(0, 800),
     heard: HEARD.some((h) => h[0] === g("heard")) ? g("heard") : "",
+    which: g("which").slice(0, 40),
     news: g("news") === "1",
     s: codeOf(g("s")),
     by: g("by").slice(0, 40),
     utm: { source: g("us").slice(0, 40), campaign: g("uc").slice(0, 40) },
+    answers: [0, 1, 2, 3, 4].map((i) => g("a" + i).slice(0, 400)),
     hp: g("website"),
     t0: Number(g("t0")) || 0,
   };
