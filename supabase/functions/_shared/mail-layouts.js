@@ -1,0 +1,123 @@
+// What each kind of email says. A new kind is a line in email_kinds() in the database and a layout here.
+//
+// Two rules hold for every layout:
+//   - an `account` kind is fixed words that take names, a link and a time only. Never a weight, a food, a
+//     training figure, a check-in answer or anything about health or a cycle, whatever `vars` holds
+//   - a `coach` kind is the coach's own words, and the server adds the footer: who it is from, their
+//     business name and contact address, why the person is getting it, and the unsubscribe link. A layout
+//     cannot leave the footer out, because `render` adds it
+//
+// The sentences here were drafted for the owner and a solicitor to check.
+
+export const esc = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** one line, no markup, not too long: a name or a subject */
+export const line = (s, max = 80) =>
+  String(s == null ? "" : s)
+    .replace(/[\u0000-\u001f\u007f<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+const P = 'style="margin:0 0 12px;font-size:15px;line-height:1.5"';
+const SMALL = 'style="margin:0;font-size:12px;line-height:1.5;color:#55635b"';
+const button = (href, label) =>
+  `<p style="margin:8px 0 20px"><a href="${esc(href)}" style="display:inline-block;background:#c2410c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:12px">${esc(label)}</a></p>`;
+/** the page every email sits in: a heading, a white card, a quiet foot */
+function frame(head, card, foot) {
+  return `<!doctype html><html><body style="margin:0;background:#f4f1ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17231d"><div style="max-width:480px;margin:0 auto;padding:32px 20px"><div style="font-weight:700;font-size:18px;margin-bottom:24px">${esc(head)}</div><div style="background:#ffffff;border-radius:16px;padding:24px">${card}</div><div style="margin:20px 4px 0">${foot}</div></div></body></html>`;
+}
+const EMBER_FOOT = "Ember Train · hello@embertrain.com";
+
+/** a coach's words as paragraphs: escaped, a blank line starts a new one, an https address becomes a link */
+export function bodyHtml(text) {
+  return String(text || "")
+    .replace(/\r\n?/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 60)
+    .map(
+      (p) =>
+        `<p ${P}>${esc(p)
+          .replace(/\n/g, "<br>")
+          .replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:#c2410c">${u}</a>`)}</p>`,
+    )
+    .join("");
+}
+
+/** the foot of every coach-stream email */
+export function coachFoot(c) {
+  const biz = line(c.sender.biz || c.sender.from_name, 80),
+    where = line(c.sender.addr, 200),
+    why = c.test
+      ? "This is a test you sent to yourself from Ember Train."
+      : `You are getting this because you asked for email from ${biz}.`,
+    out = c.unsubUrl ? "Unsubscribe" : "";
+  return {
+    text: [why, [biz, where].filter(Boolean).join(", "), out ? `${out}: ${c.unsubUrl}` : "", "Sent with Ember Train"].filter(Boolean).join("\n"),
+    html: `<p ${SMALL}>${esc(why)}<br>${esc([biz, where].filter(Boolean).join(", "))}${out ? `<br><a href="${esc(c.unsubUrl)}" style="color:#55635b">${out}</a>` : ""}<br>Sent with Ember Train</p>`,
+  };
+}
+
+function coachWords(v, c) {
+  const subject = line(v.subject, 120) || `News from ${line(c.sender.from_name, 60)}`;
+  const body = String(v.body || "").slice(0, 20000);
+  return { subject, head: line(c.sender.biz || c.sender.from_name, 80), text: body.trim(), card: bodyHtml(body) };
+}
+
+export const LAYOUTS = {
+  // ---- account: fixed words ----
+  reply_confirm(v, c) {
+    const link = `${c.appUrl}/email.html?c=${encodeURIComponent(String(v.code || ""))}`,
+      name = line(v.name, 60),
+      hello = name ? `Hi ${name.split(" ")[0]},` : "Hello,",
+      what = "Confirm that replies to the emails you send from Ember Train should come to this address.",
+      after = "The link works for one day. If you did not ask for this, ignore this email and nothing changes.";
+    return {
+      subject: "Confirm your reply address",
+      text: [hello, what, link, after, EMBER_FOOT].join("\n\n"),
+      html: frame("Ember Train", `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Confirm this address")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>${EMBER_FOOT}</p>`),
+    };
+  },
+  // ---- coach: the coach's words, the server's footer ----
+  sender_test(_v, c) {
+    const says = [
+      "This is your test email from Ember Train.",
+      "It was sent the way your emails to clients and leads will be: from the name and address above, with replies coming to the address you confirmed, and with your business name and contact address at the foot.",
+      "An email to anyone else also carries an unsubscribe link, which a test to yourself does not need.",
+    ];
+    return {
+      subject: "Your test email from Ember Train",
+      head: line(c.sender.biz || c.sender.from_name, 80),
+      text: says.join("\n\n"),
+      card: says.map((s) => `<p ${P}>${esc(s)}</p>`).join(""),
+    };
+  },
+  coach_news: coachWords,
+  campaign: coachWords,
+  sequence: coachWords,
+};
+
+/**
+ * One email, ready to send.
+ * @param {string} kind
+ * @param {string} stream 'account' or 'coach'
+ * @param {Record<string, unknown>} vars
+ * @param {{ appUrl: string, sender: any, unsubUrl?: string }} ctx
+ * @returns {{ subject: string, text: string, html: string, fromName?: string } | null} null for a kind with no layout
+ */
+export function render(kind, stream, vars, ctx) {
+  const make = Object.prototype.hasOwnProperty.call(LAYOUTS, kind) ? LAYOUTS[kind] : null;
+  if (!make) return null;
+  const c = { ...ctx, sender: ctx.sender || {} },
+    m = make(vars && typeof vars === "object" ? vars : {}, c);
+  if (!m || !m.subject) return null;
+  if (stream !== "coach") return { subject: line(m.subject, 150), text: m.text, html: m.html, fromName: m.fromName };
+  const foot = coachFoot({ ...c, test: kind === "sender_test" });
+  return {
+    subject: line(m.subject, 150),
+    text: [m.text, "--", foot.text].join("\n\n"),
+    html: frame(m.head || "", m.card || "", foot.html),
+  };
+}

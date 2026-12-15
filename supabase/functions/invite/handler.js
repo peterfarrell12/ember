@@ -7,8 +7,9 @@
 // goes (coach_invite_email_claim): the coach's own invitation, still waiting, at most three times, never
 // twice in twelve hours.
 //
-// The sender is the owner's to set up: with no RESEND_API_KEY or EMAIL_FROM this answers `email_off` and the
-// app tells the coach to send the link themselves, as before.
+// The sender is the owner's to set up: until the email service's key and EMAIL_FROM are in (the adapter,
+// ../_shared/mail.js, says so) this answers `email_off` and the app tells the coach to send the link
+// themselves, as before. It goes at once, not through the queue, because the coach is waiting for the answer.
 
 const WHY = {
   not_found: [404, "That invitation is not yours, or it is gone."],

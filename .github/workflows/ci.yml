@@ -106,6 +106,9 @@ jobs:
       - name: Push notifications (devices, settings, quiet hours, what each happening queues, nothing twice)
         working-directory: supabase
         run: npm run test:push
+      - name: Email sending (the one way in and every refusal, consent, the never-email list, limits, pausing, unsubscribe)
+        working-directory: supabase
+        run: npm run test:email
       - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
         working-directory: supabase
         run: npm run test:ends
