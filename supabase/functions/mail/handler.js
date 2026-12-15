@@ -8,6 +8,7 @@
 //   - by the email service with a delivery notice (delivered, bounced, complained), checked by its signature
 //   - by anyone holding the key in an unsubscribe link or a confirmation link, with no sign-in
 //     ({ do: "peek" | "unsub", u } and { do: "confirm", c }; a mail app's one-click POST to ?u=)
+//     ({ do: "news_peek" | "news", n } is the link in "confirm you want this coach's email")
 //   - by a signed-in coach setting up a domain of their own ({ do: "domain_add" | "domain_check" | "domain_remove" })
 //
 // With no key it sends nothing and says so. It never decides who may be emailed: the database did that when
@@ -26,12 +27,13 @@ export const sharedLocal = (coachId) => "c" + String(coachId || "").replace(/-/g
  * One claimed row as a message for the adapter, or null when it cannot be sent as it stands.
  * @param {any} row a row from email_claim
  * @param {{ from: { name: string, email: string }, shared: string }} mailer
- * @param {{ appUrl: string, fnUrl: string }} urls
+ * @param {{ appUrl: string, fnUrl: string, siteUrl?: string, picBase?: string }} urls
+ * @param {any} [body] a campaign's words, for a row that names one (vars.c)
  */
-export function messageFor(row, mailer, urls) {
+export function messageFor(row, mailer, urls, body) {
   const sender = row.sender || {},
     unsubUrl = row.token ? `${urls.appUrl}/email.html?u=${row.token}` : "",
-    m = render(row.kind, row.stream, row.vars, { appUrl: urls.appUrl, sender, unsubUrl });
+    m = render(row.kind, row.stream, row.vars, { appUrl: urls.appUrl, sender, unsubUrl, body, siteUrl: urls.siteUrl, picBase: urls.picBase });
   if (!m) return null;
   const base = { to: row.to_email, subject: m.subject, text: m.text, html: m.html, stream: row.stream, key: "ember-mail-" + row.id };
   if (row.stream !== "coach") {
@@ -64,7 +66,13 @@ export function messageFor(row, mailer, urls) {
  */
 export function createHandler(deps) {
   const { db, mailer } = deps,
-    urls = { appUrl: String(deps.appUrl || "").replace(/\/+$/, ""), fnUrl: String(deps.fnUrl || "").replace(/\/+$/, "") },
+    urls = {
+      appUrl: String(deps.appUrl || "").replace(/\/+$/, ""),
+      fnUrl: String(deps.fnUrl || "").replace(/\/+$/, ""),
+      // where coaches' pages live, and where a picture in an email is fetched from
+      siteUrl: String(deps.siteUrl || "https://embertrain.com").replace(/\/+$/, ""),
+      picBase: String(deps.picBase || "").replace(/\/+$/, ""),
+    },
     wait = deps.wait || ((ms) => new Promise((r) => setTimeout(r, ms))),
     now = deps.now || (() => Date.now());
 
@@ -79,9 +87,17 @@ export function createHandler(deps) {
     const rows = await db.claim(40);
     let sent = 0,
       failed = 0;
+    // a campaign's words are read once a run, however many people it is going to
+    const bodies = new Map(),
+      bodyOf = async (id) => {
+        if (!/^[0-9a-f-]{36}$/.test(String(id || "")) || !db.campaignBody) return null;
+        if (!bodies.has(id)) bodies.set(id, await db.campaignBody(id).catch(() => null));
+        return bodies.get(id);
+      };
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i],
-        msg = messageFor(row, mailer, urls);
+        cid = row.vars && (row.kind === "campaign" || row.kind === "sender_test") ? row.vars.c : null,
+        msg = messageFor(row, mailer, urls, cid ? await bodyOf(cid) : null);
       if (!msg) {
         await db.failed(row.id, false);
         failed++;
@@ -191,6 +207,12 @@ export function createHandler(deps) {
           return (await db.replyConfirm(body.c))
             ? out(200, { done: true })
             : fail(404, "not_found", "That link is not one of ours, or it is more than a day old.");
+        }
+        case "news_peek":
+        case "news": {
+          if (!KEY.test(String(body.n || ""))) return fail(404, "not_found", "That link is not one of ours.");
+          const r = body.do === "news_peek" ? await db.newsPeek(body.n) : await db.newsConfirm(body.n);
+          return r ? out(200, { biz: String(r.biz || ""), done: !!r.done }) : fail(404, "not_found", "That link is not one of ours.");
         }
         case "domain_add":
         case "domain_check":

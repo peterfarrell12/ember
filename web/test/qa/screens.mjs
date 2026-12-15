@@ -168,7 +168,7 @@ export const COACH_SCREENS = [
     area: 'Business',
     name: 'Marketing: your page',
     go: tab('mkt'),
-    files: ['08vu-business.js', '08vz-areas.js', 'business.css'],
+    files: ['08vu-business.js', '08vz-areas.js', 'business.css', '08vn-campaigns.js', 'campaigns.js', 'campaigns.css'],
   },
   {
     id: 'money',

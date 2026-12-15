@@ -115,6 +115,9 @@ jobs:
       - name: Broadcasts on the server (who they reach, once only, weekly in each client's time, quiet hours, the outbox on time, email only with consent)
         working-directory: supabase
         run: npm run test:broadcasts
+      - name: Email campaigns (contacts, a list with the coach's statement, confirm by email, who it reaches, test, send, schedule, stop, the log)
+        working-directory: supabase
+        run: npm run test:campaigns
       - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
         working-directory: supabase
         run: npm run test:ends
