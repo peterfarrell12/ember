@@ -104,6 +104,8 @@ test("Apple: a token from the .p8 key, reused, and the test service tried for a 
   assert.equal(header(tok).kid, "ABC123DEFG");
   assert.equal(claims(tok).iss, "TEAM123456");
   assert.deepEqual(JSON.parse(first.init.body).aps.alert, { title: "Aoife", body: "Sent a check-in" });
+  // the same thing again takes the last one's place on the phone
+  assert.equal(first.init.headers["apns-collapse-id"], "ck:l");
   // the next one, ten minutes on: the same token; refused as a development token, then sent to the test service
   t += 10 * 60 * 1000;
   assert.equal((await send({ kind: "apns", token: "devtoken" }, msg)).ok, true);
@@ -145,6 +147,8 @@ test("Google: an access token from the service account, then the message; an unr
   const m = JSON.parse(calls[1].init.body).message;
   assert.deepEqual(m.notification, { title: "Dara Coach", body: "Your check-in is ready" });
   assert.equal(m.data.url, "ckdue");
+  // the app's channel and the white mark for the status bar
+  assert.deepEqual(m.android.notification, { tag: "ckdue:l", channel_id: "ember", icon: "ic_stat_ember", color: "#0F3D2E" });
   // the access token is kept: the second message asks Google once more only for the send
   await sendFcm({ token: "phone" }, msg, { sa, fetch, now: now + 60000, cache });
   assert.equal(calls.filter((x) => x.url.includes("oauth2")).length, 1);

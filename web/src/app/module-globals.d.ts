@@ -888,6 +888,7 @@ declare global {
   const quietWords: typeof m68.quietWords;
   const keyBytes: typeof m68.keyBytes;
   const ANDROID_PUSH: typeof m68.ANDROID_PUSH;
+  const ANDROID_CHANNEL: typeof m68.ANDROID_CHANNEL;
   const pushHow: typeof m68.pushHow;
   const webSubscribe: typeof m68.webSubscribe;
   const webUnsubscribe: typeof m68.webUnsubscribe;

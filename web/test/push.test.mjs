@@ -19,22 +19,40 @@ import {
   ANDROID_PUSH,
 } from '../src/app/push.js';
 
-// the kinds are whatever the newest migration that defines push_kinds() says
+// the kinds are the rows of push_kind_list: each migration adds its own with one line,
+//   insert into public.push_kind_list (k, who) values ('sale_call', 'coach') on conflict do nothing;
 const dir = new URL('../../supabase/migrations/', import.meta.url);
-const migration = fs
+const files = fs
   .readdirSync(dir)
-  .sort()
-  .map(f => fs.readFileSync(new URL(f, dir), 'utf8'))
-  .filter(t => /create (or replace )?function public\.push_kinds\(\)/.test(t))
-  .pop();
+  .filter(f => f.endsWith('.sql'))
+  .sort();
+const read = f => fs.readFileSync(new URL(f, dir), 'utf8');
+const listAt = files.findIndex(f => /create table public\.push_kind_list/.test(read(f)));
+
+/** Every kind a migration puts in push_kind_list. */
+function dbKinds() {
+  const out = new Set();
+  for (const f of files.slice(listAt)) {
+    const sql = read(f).replace(/--[^\n]*/g, '');
+    for (const m of sql.matchAll(/insert into public\.push_kind_list\s*\([^)]*\)\s*values([\s\S]*?);/g))
+      for (const t of m[1].matchAll(/\(\s*'([a-z_]+)'/g)) out.add(t[1]);
+  }
+  return out;
+}
 
 test('every kind the app offers is one the database keeps, and the other way round', () => {
-  const db = /array\[([^\]]+)\]/
-    .exec(migration.slice(migration.indexOf('function public.push_kinds()')))[1]
-    .match(/'([a-z]+)'/g);
-  const kinds = new Set(db.map(x => x.replace(/'/g, '')));
+  assert.ok(listAt >= 0, 'push_kind_list is made by a migration');
   const app = new Set([...PUSH_COACH, ...PUSH_CLIENT, ...PUSH_OWN].map(k => k.k));
-  assert.deepEqual([...app].sort(), [...kinds].sort());
+  assert.deepEqual([...app].sort(), [...dbKinds()].sort());
+});
+
+test('no migration after the list writes push_kinds() out whole again', () => {
+  for (const f of files.slice(listAt + 1))
+    assert.doesNotMatch(
+      read(f),
+      /function public\.push_kinds\(\)/,
+      `${f}: add a kind with one line, insert into public.push_kind_list (k, who) values ('kind', 'coach') on conflict do nothing;`,
+    );
 });
 
 test('a kind in the bell can be Bell only; one worked out in Ember cannot be pushed', () => {
@@ -73,7 +91,14 @@ test('a tap goes where the database said, and nowhere it did not', () => {
   assert.deepEqual(pushRoute('javascript:alert(1)'), { go: '', id: '' });
   assert.deepEqual(pushRoute(''), { go: '', id: '' });
   // every url the database writes is one the app knows
-  for (const m of migration.matchAll(/'(msg|ck|ckdue|c|calls|leads|pay)(:'|')/g)) assert.ok(pushRoute(m[1]).go, m[1]);
+  for (const m of read('20261222100000_push.sql').matchAll(/'(msg|ck|ckdue|c|calls|leads|pay)(:'|')/g))
+    assert.ok(pushRoute(m[1]).go, m[1]);
+  // a group chat's message: the coach's side and a member's
+  assert.deepEqual(pushRoute('gc:42000000-0000-0000-0000-000000000001').go, 'gc');
+  assert.deepEqual(pushRoute('gm:42000000-0000-0000-0000-000000000001').go, 'gm');
+  const groups = read(files[listAt]);
+  for (const m of groups.matchAll(/'(g[cm]):' \|\|/g)) assert.equal(pushRoute(m[1] + ':x').go, m[1]);
+  assert.match(groups, /'New message'/);
 });
 
 test('Later comes back at 9:00 on its day, and says only what kind of row it was', () => {
@@ -113,7 +138,12 @@ test('what this device can do', () => {
   assert.deepEqual(pushHow('web', iphone), { how: '', why: 'On an iPhone, notifications come through the Ember app.' });
 });
 
-test('Android takes push only with Firebase’s file in the build', () => {
-  const has = fs.existsSync(new URL('../android/app/google-services.json', import.meta.url));
-  assert.equal(ANDROID_PUSH, has, 'turn ANDROID_PUSH on in the same change that adds google-services.json');
+test('Android takes push only with Firebase’s file in the build, which the build looks for itself', () => {
+  // outside a build the flag is not defined, so it is off
+  assert.equal(ANDROID_PUSH, false);
+  const vite = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
+  assert.match(vite, /existsSync\(here\('\.\/android\/app\/google-services\.json'\)\)/);
+  assert.match(vite, /__EMBER_FCM__: JSON\.stringify\(fcm\)/);
+  const gradle = fs.readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+  assert.match(gradle, /file\('google-services\.json'\)/, 'the Android build applies Google’s plugin by the same file');
 });

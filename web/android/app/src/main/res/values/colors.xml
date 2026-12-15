@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the app's green, behind Ember's mark on a notification -->
+    <color name="ember_push">#0F3D2E</color>
+</resources>
