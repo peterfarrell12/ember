@@ -68,6 +68,7 @@ function wpCard() {
     }</div>
     ${!pub && missing.length ? `<p class="tiny muted">To publish, add ${esc(missing.join(', '))}.</p>` : ''}
     <div class="bz-figs"><div><b class="tn">${f.total.v}</b><span class="tiny muted">Visits in ${WEB.days} days</span></div><div><b class="tn">${f.total.l}</b><span class="tiny muted">Enquiries from the page</span></div></div>
+    <p class="tiny muted">Visits are counted, not people: the same person coming back counts again.</p>
     ${wpLinksHtml(f)}
   </section>`;
 }

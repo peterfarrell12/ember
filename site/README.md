@@ -28,7 +28,10 @@ Since 15 December 2026 the site also has a Worker script (`src/worker.js`, `main
 in `public/` is still served as before without it running; any other path comes to it: `/<address>` is a coach's
 page (drawn by `src/page.js` from `coach_page_web`), `/<address>/enquire` its form (sent on to the `page` server
 function), `/_c/...` a cover picture, `/sitemap.xml` and `/robots.txt`, and anything else is `404.html` with a 404.
-The publishable key in `wrangler.jsonc` is public by design, as in `index.html`. Pages show only once the owner turns
+The publishable key in `wrangler.jsonc` is public by design, as in `index.html`. The form also needs `PAGE_KEY`, a long random
+secret set twice: on this Worker (Settings, Variables and Secrets, as a Secret, never in `wrangler.jsonc`) and on
+the Supabase project (`supabase secrets set PAGE_KEY=...`). The `page` function takes nothing without it, so nobody
+can call it around the Worker's robot checks. Pages show only once the owner turns
 on public pages (see `CLAUDE.md`). Any new top-level path on the site must be added to `coach_page_reserved` in a
 migration, so no coach can take it. Tests: `web/test/sitepage.test.mjs`.
 

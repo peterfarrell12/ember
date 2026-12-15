@@ -1,5 +1,5 @@
 // The `page` server function: an enquiry sent from a coach's public page at embertrain.com/<address>.
-// The site's Worker posts the form here; this checks it, scrambles the network address for the hourly limit and
+// The site's Worker posts the form here, with a key only it holds (PAGE_KEY); this checks it, scrambles the network address for the hourly limit and
 // asks the database (coach_page_enquire, server only), which makes the lead through the Sales area's function,
 // records consent through the email area's and queues one confirmation. Nothing about the visitor is kept here.
 
@@ -57,10 +57,23 @@ export async function netKey(net, secret, day) {
     .join("");
 }
 
-export function createHandler({ enquire, secret, now = () => Date.now() }) {
-  return async function handle({ method, body, net }) {
+// the key the Worker sends (PAGE_KEY, a secret of the project and of the Worker): compared in full whatever matches
+export function keyOk(sent, want) {
+  const a = String(sent || "");
+  const b = String(want || "");
+  if (!b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < b.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export function createHandler({ enquire, secret, pageKey, now = () => Date.now() }) {
+  return async function handle({ method, body, net, key: sent }) {
     if (method === "OPTIONS") return { status: 204, body: null };
     if (method !== "POST") return { status: 405, body: { error: "method" } };
+    // only the Worker may call this: it holds the robot checks and gives the visitor's network. Without the key
+    // set on both sides nothing is taken, so the form says it could not send
+    if (!keyOk(sent, pageKey)) return { status: 403, body: { error: "not_ready" } };
     const b = body && typeof body === "object" ? body : null;
     const slug = str(b?.slug, 40).toLowerCase();
     if (!b || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug))

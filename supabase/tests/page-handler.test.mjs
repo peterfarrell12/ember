@@ -1,13 +1,15 @@
 // Tests for the `page` server function: an enquiry from a coach's public page. A stand-in for the database.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHandler, utmSrc, netKey } from "../functions/page/handler.js";
+import { createHandler, utmSrc, netKey, keyOk } from "../functions/page/handler.js";
 
 const NOW = Date.parse("2026-12-16T10:00:00Z");
-function setup(fail) {
+const KEY = "worker-key-0123456789";
+function setup(fail, pageKey = KEY) {
   const asked = [];
-  const handle = createHandler({
+  const raw = createHandler({
     secret: "test-secret",
+    pageKey,
     now: () => NOW,
     enquire: async (slug, p, net) => {
       asked.push({ slug, p, net });
@@ -15,7 +17,9 @@ function setup(fail) {
       return { ok: true, first: p.first };
     },
   });
-  return { handle, asked };
+  // the Worker's key on every call unless a test says otherwise
+  const handle = (r) => raw({ key: KEY, ...r });
+  return { handle, asked, raw };
 }
 const FORM = {
   slug: "aoife-fit",
@@ -104,4 +108,18 @@ test("the database's refusals come back as a code the page can say", async () =>
     assert.equal(out.status, status, msg);
     assert.equal(out.body.error, code);
   }
+});
+
+test("only the Worker's key gets in: without it, or with the function's key unset, nothing is taken", async () => {
+  const { raw, asked } = setup();
+  for (const key of [undefined, "", "worker-key-0123456788", KEY + "x"]) {
+    const out = await raw({ method: "POST", body: FORM, net: "203.0.113.9", key });
+    assert.equal(out.status, 403);
+    assert.equal(out.body.error, "not_ready");
+  }
+  const unset = setup(null, "");
+  assert.equal((await unset.handle({ method: "POST", body: FORM })).status, 403);
+  assert.equal(asked.length + unset.asked.length, 0);
+  assert.equal(keyOk(KEY, KEY), true);
+  assert.equal(keyOk("", ""), false);
 });

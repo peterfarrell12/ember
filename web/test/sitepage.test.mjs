@@ -96,6 +96,7 @@ function env(rpc = {}) {
   const e = {
     SUPABASE_URL: 'https://db.example',
     SUPABASE_KEY: 'pub',
+    PAGE_KEY: 'worker-key',
     ASSETS: {
       fetch: async () => new Response('<h1>404</h1>', { status: 200, headers: { 'Content-Type': 'text/html' } }),
     },
@@ -161,6 +162,7 @@ test('an enquiry goes to the server function and ends on the thank-you page', as
     assert.equal(sent.body.slug, 'aoife-fit');
     assert.equal(sent.body.s, 'bio');
     assert.equal(sent.headers['X-Ember-Net'], '203.0.113.9');
+    assert.equal(sent.headers['X-Ember-Page'], 'worker-key');
   } finally {
     w.done();
   }
@@ -177,6 +179,21 @@ test('a robot filling the hidden field is thanked and nothing is sent; a refusal
     const h = await bad.text();
     assert.match(h, /does not look right/);
     assert.match(h, /value="Niamh"/);
+  } finally {
+    w.done();
+  }
+});
+
+test('a send faster than a person types is shown back to check, never thanked and dropped', async () => {
+  const w = env({ coach_page_web: () => PAGE, page: () => ({ ok: true, first: 'Niamh' }) });
+  try {
+    const r = await w.go('/aoife-fit/enquire', form({ t0: String(Date.now()), s: 'bio' }));
+    assert.equal(r.status, 422);
+    const h = await r.text();
+    assert.match(h, /That was quick/);
+    assert.match(h, /value="Niamh"/);
+    assert.doesNotMatch(h, /Thank you/);
+    assert.equal(w.calls.filter(c => c.url.endsWith('/functions/v1/page')).length, 0);
   } finally {
     w.done();
   }
