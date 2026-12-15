@@ -975,7 +975,7 @@ try {
         ]),
       });
       await a.waitForSelector("#pdfGo", { timeout: 30000 });
-      assert.match(await text(a, "#pdfBody"), /Winter soups: 1 page with words on 1\.[\s\S]*It adds no calories or nutrition[\s\S]*This takes 1 of today's 40 requests[\s\S]*The text of the document is sent to Ember AI to be read/);
+      assert.match(await text(a, "#pdfBody"), /Winter soups: 1 page with words on 1\.[\s\S]*It adds no calories or nutrition[\s\S]*This takes 1 of today's 150 requests[\s\S]*The text of the document is sent to Ember AI to be read/);
       await a.click("#pdfGo");
       // the first use of Ember AI on this account asks first
       await Promise.race([a.waitForSelector('[data-act="aiYes"]'), a.waitForSelector("#pdfList")]);
@@ -2864,7 +2864,10 @@ try {
       await open("plan");
       await a.waitForFunction(() => /Files uploaded[\s\S]*1 of 300/.test(document.querySelector("#st-plan").innerText), null, { timeout: 15000 });
       await open("ai");
-      assert.match(await text(a, "#st-ai"), /Requests a day[\s\S]*40/);
+      // the coach's allowance for today: the desk (150 while plans are off) and their own diary (40)
+      await a.waitForSelector("#aiMine", { timeout: 15000 });
+      assert.match(await text(a, "#st-ai"), /\d+ of 150 left for your clients/);
+      assert.match(await text(a, "#st-ai"), /of 40 for your own diary/);
       await open("acct");
       assert.match(await text(a, "#st-acct"), /Signed in as/);
       await open("me");

@@ -66,9 +66,23 @@ const handle = createHandler({
       if (error) throw error;
     },
   },
-  async callsToday(userId: string, day: string) {
-    const { data } = await admin.from('ai_usage').select('calls').eq('user_id', userId).eq('day', day).maybeSingle();
-    return data ? data.calls : 0;
+  async callsToday(userId: string, day: string, side: string) {
+    const { data, error } = await admin.rpc('ai_calls_side', { p_user: userId, p_day: day, p_side: side });
+    if (error) throw error;
+    return Number(data) || 0;
+  },
+  async limits() {
+    const { data, error } = await admin.rpc('ai_limits_raw');
+    if (error) throw error;
+    return data;
+  },
+  async allowance(userId: string) {
+    const { data, error } = await admin.rpc('ai_desk_of', { p_user: userId });
+    if (error) throw error;
+    return Number(data);
+  },
+  async warn(day: string, side: string, share: number) {
+    await admin.rpc('ai_warn', { p_day: day, p_side: side, p_share: share });
   },
   async searchesToday(userId: string, day: string) {
     const { data } = await admin.from('ai_usage').select('searches').eq('user_id', userId).eq('day', day).maybeSingle();
@@ -78,15 +92,22 @@ const handle = createHandler({
     const { data, error } = await admin.auth.getUser(token);
     return error || !data.user ? null : { id: data.user.id };
   },
-  async spentToday(day: string) {
-    const { data, error } = await admin.rpc('ai_spend_on', { p_day: day });
+  async spentToday(day: string, side: string) {
+    const { data, error } = await admin.rpc('ai_spend_side', { p_day: day, p_side: side });
     if (error) throw error;
     return Number(data) || 0;
   },
-  async record(userId: string, day: string, u: { input: number; output: number; searches: number; cost: number }) {
-    const { error } = await admin.rpc('record_ai_usage', {
+  async record(
+    userId: string,
+    day: string,
+    u: { input: number; output: number; searches: number; cost: number; task: string; kind: string; side: string },
+  ) {
+    const { error } = await admin.rpc('record_ai_use', {
       p_user: userId,
       p_day: day,
+      p_task: u.task,
+      p_kind: u.kind,
+      p_side: u.side,
       p_input: u.input,
       p_output: u.output,
       p_searches: u.searches,

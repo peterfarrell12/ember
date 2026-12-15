@@ -423,11 +423,13 @@ function aiConsent(input) {
 function withAiConsent(sample) {
   const run = async (input, o) => {
     await aiConsent(input);
+    await aiBizConsent(input);
     usageCount('ai_used');
     return sample(input, o);
   };
   run.json = async (input, o) => {
     await aiConsent(input);
+    await aiBizConsent(input);
     usageCount('ai_used');
     return sample.json(input, o);
   };

@@ -48,6 +48,7 @@ export const MODULES = [
   'habits.js',
   'habittalk.js',
   'automations.js',
+  'ai-limits.js',
   'addclient.js',
   'packages.js',
   'groups.js',

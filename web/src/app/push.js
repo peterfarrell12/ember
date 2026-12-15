@@ -53,6 +53,13 @@ export const PUSH_OWN = [
   { k: 'challenge', t: 'An Ember challenge you are in', sub: 'The evening before it starts, and a stop reached' },
 ];
 
+/**
+ * What Ember tells its own admins (a row of ember_admins): Ember AI past 80% of a side's daily limit, once a day
+ * a side. Never a person or a figure of anyone's.
+ * @type {PushKind[]}
+ */
+export const PUSH_ADMIN = [{ k: 'aiwarn', t: 'Ember AI near its daily limit', sub: 'For Ember admins only' }];
+
 /** The words for each level. 'bell' is "in Ember only". */
 export const PUSH_LEVELS = { push: 'Push', bell: 'Bell only', off: 'Off' };
 
@@ -96,6 +103,7 @@ export function bellKind(key) {
       app: 'lead',
       lead: 'lead',
       pay: 'pay',
+      aiw: 'aiwarn',
     }[p] || ''
   );
 }
@@ -110,7 +118,7 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech'];
+  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'aiw'];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 

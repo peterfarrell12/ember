@@ -239,7 +239,7 @@ async function laPlanSay(text) {
 A.laRecipeAsk = () => {
   closeAll();
   openSheet(
-    `${sh('Draft a recipe with Ember AI')}<div class="sheet-b"><p class="small muted">Say the dish, how many it serves and anything to keep in mind. Ember AI writes it, and every ingredient is matched to Ember's food data for you to check.</p><div class="pt-box big"><textarea class="inp" id="laRecT" rows="3" placeholder="A high protein chicken curry for four, with rice" aria-label="Describe the recipe" autocomplete="off" maxlength="${TALK_ASK_MAX}"></textarea>${ptMic('#laRecT')}</div><p class="tiny muted">Counts as two of today's ${AI_DAILY} Ember AI requests: one to write it, one to match the foods.</p></div>
+    `${sh('Draft a recipe with Ember AI')}<div class="sheet-b"><p class="small muted">Say the dish, how many it serves and anything to keep in mind. Ember AI writes it, and every ingredient is matched to Ember's food data for you to check.</p><div class="pt-box big"><textarea class="inp" id="laRecT" rows="3" placeholder="A high protein chicken curry for four, with rice" aria-label="Describe the recipe" autocomplete="off" maxlength="${TALK_ASK_MAX}"></textarea>${ptMic('#laRecT')}</div><p class="tiny muted">Counts as two of today's ${aiDaily()} Ember AI requests: one to write it, one to match the foods.</p></div>
     <div class="sheet-f"><button class="btn ember" data-act="laRecipeGo" id="laRecGo">${ic('spark')} Draft it</button></div>`,
     true,
   );

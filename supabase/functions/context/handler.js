@@ -19,6 +19,7 @@ import { publicUrl, plain, AGENT, MAX_BYTES } from "../recipe/handler.js";
 
 export const MAX_TEXT = 60000;
 const MAX_HOPS = 5;
+const DAILY_USES_FALLBACK = 150; // a coach's desk allowance when the database cannot say (ai-limits.js)
 const SIGN_IN = /^(accounts\.google\.com|login\.microsoftonline\.com|www\.dropbox\.com\/login)/;
 
 /**
@@ -151,7 +152,7 @@ async function readStart(res) {
 const fail = (status, code, message) => ({ status, body: { error: { code, message } } });
 
 /**
- * @param {{ whoIs: Function, fetch: typeof fetch, callsToday: Function, record: Function, limit: number, today?: () => string }} deps
+ * @param {{ whoIs: Function, fetch: typeof fetch, callsToday: Function, record: Function, limit: number | ((userId: string) => Promise<number>), today?: () => string }} deps
  */
 export function createHandler({
   whoIs,
@@ -167,7 +168,8 @@ export function createHandler({
     const asked = publicUrl(body && body.url);
     if (!asked) return fail(400, "not_a_link", "That is not a web address this can read.");
     const day = today();
-    if ((await callsToday(user.id, day)) >= limit) return fail(429, "personal_limit", "Daily allowance reached.");
+    const max = typeof limit === "function" ? await Promise.resolve(limit(user.id)).catch(() => DAILY_USES_FALLBACK) : limit;
+    if ((await callsToday(user.id, day)) >= max) return fail(429, "personal_limit", "Daily allowance reached.");
     await record(user.id, day); // counted before the page is asked for, whatever comes back
     const plan = linkPlan(asked);
     let url = plan.url,

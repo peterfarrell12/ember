@@ -7,6 +7,7 @@ import {
   PUSH_COACH,
   PUSH_CLIENT,
   PUSH_OWN,
+  PUSH_ADMIN,
   levelsFor,
   pushLevel,
   bellKind,
@@ -33,7 +34,7 @@ test('every kind the app offers is one the database keeps, and the other way rou
     .exec(migration.slice(migration.indexOf('function public.push_kinds()')))[1]
     .match(/'([a-z]+)'/g);
   const kinds = new Set(db.map(x => x.replace(/'/g, '')));
-  const app = new Set([...PUSH_COACH, ...PUSH_CLIENT, ...PUSH_OWN].map(k => k.k));
+  const app = new Set([...PUSH_COACH, ...PUSH_CLIENT, ...PUSH_OWN, ...PUSH_ADMIN].map(k => k.k));
   assert.deepEqual([...app].sort(), [...kinds].sort());
 });
 
