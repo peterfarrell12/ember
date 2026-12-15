@@ -1041,9 +1041,10 @@ try {
       await b.click("#brandTag");
       await b.waitForSelector('.sheet [data-act="suppTick"]');
       const space = await text(b, ".sheet >> nth=-1");
+      // the broadcast, and the check-in's own message if the server's 15-minute tick opened Monday's round meanwhile
       assert.match(
         space,
-        /Your coach: Coach Ann[\s\S]*Messages · 1 new \| No sessions on Monday\.[\s\S]*Your roadmap \| Your roadmap \| Phase 1: Ignite · week 1 of 4/i,
+        /Your coach: Coach Ann[\s\S]*Messages · [12] new \| No sessions on Monday\.[\s\S]*Your roadmap \| Your roadmap \| Phase 1: Ignite · week 1 of 4/i,
       );
       // the roadmap is a page of its own (08vr-roadmap.js), opened from the Coach space
       await b.click('#csBody [data-act="rmMine"]');
