@@ -382,4 +382,44 @@ export default [
       await ctx.home(b);
     },
   },
+  {
+    id: 'msg.news',
+    name: 'Email me news from my coach: off until the client turns it on, a consent record each way, and nothing is queued',
+    run: async ctx => {
+      const { b, assert, snap, until, text } = ctx;
+      const records = async () =>
+        (await ctx.admin.from('email_consents').select('*').eq('ws', ctx.link.coach_id).order('id')).data || [];
+      await ctx.home(b);
+      await ctx.act(b, 'tab', { tab: 'settings' });
+      await ctx.act(b, 'stGo', { sec: 'coach' });
+      await b.waitForSelector('#stNews [data-act="newsFlip"]', { timeout: 15000 });
+      assert.equal(await b.getAttribute('[data-act="newsFlip"]', 'aria-checked'), 'false', 'it starts off');
+      assert.match(await text(b, '#stNews'), /Email me news from[\s\S]*Off\.[\s\S]*only if you turn this on/);
+      assert.equal((await records()).length, 0, 'nothing is recorded before they choose');
+      await snap(b, 'msg.news.off', { name: 'Settings, Your coach: Email me news, off', area: 'Messages' });
+      await b.click('[data-act="newsFlip"]');
+      await until('the consent recorded', async () => (await records()).length === 1);
+      let r = (await records())[0];
+      assert.deepEqual(
+        [r.what, r.agreed, r.how, r.wording, r.detail.link],
+        ['marketing', true, 'app', 'client-news-1', ctx.link.id],
+      );
+      await b.waitForSelector('[data-act="newsFlip"][aria-checked="true"]');
+      assert.match(await text(b, '#stNews'), /On\.[\s\S]*Turn it off here, or from the link in any of those emails/);
+      await snap(b, 'msg.news.on', { name: 'Settings, Your coach: Email me news, on', area: 'Messages' });
+      // it is on after a reload, and off again adds a second record: the first is never changed
+      await ctx.home(b);
+      await ctx.act(b, 'tab', { tab: 'settings' });
+      await ctx.act(b, 'stGo', { sec: 'coach' });
+      await b.waitForSelector('[data-act="newsFlip"][aria-checked="true"]', { timeout: 15000 });
+      await b.click('[data-act="newsFlip"]');
+      await until('the withdrawal recorded', async () => (await records()).length === 2);
+      r = (await records())[1];
+      assert.deepEqual([r.agreed, r.how], [false, 'app']);
+      assert.equal((await records())[0].agreed, true);
+      const q = (await ctx.admin.from('email_queue').select('id')).data || [];
+      assert.equal(q.length, 0, 'turning the switch on or off sends nothing');
+      await ctx.home(b);
+    },
+  },
 ];

@@ -126,6 +126,7 @@ function meSetSecs() {
           'Premium',
           'Messages with your coach',
           'Ask me before my targets change',
+          'Email me news from my coach',
         ],
         body: meSetCoach,
       },
@@ -318,6 +319,7 @@ function meSetCoach() {
         stSwitch('tgAskFlip', !!P.tgAsk, 'Ask me before my targets change'),
         'stTgAsk',
       ),
+    newsRow(), // "Email me news from my coach": off until they turn it on (08vn-mail.js)
     payYouRow(row),
   ]);
 }
