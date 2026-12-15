@@ -864,6 +864,33 @@ function slQueueRows() {
     ...g.back.map(l => row(l, 'Come back to this lead', (l.lastLine || '').slice(0, 90), 44)),
   ];
 }
+/* the fortnight ahead (coAgenda) and the calendar feed: a follow-up on its day, a day to come back on. Only the
+   signed-in person's own, as the To do rows; a sample is never there. */
+function slAgendaRows(from, to) {
+  if (!slOn() || SLS.sample) return [];
+  if (SLS.home === undefined) slLoad();
+  const me = slMe(),
+    out = [];
+  for (const l of SLS.leads || []) {
+    const taskMine = l.next && l.next.who === me;
+    if (l.setter !== me && l.closer !== me && !taskMine && (l.setter || l.closer)) continue;
+    const open = SL_OPEN.includes(l.kind),
+      d = open && l.next && l.next.due ? l.next.due : l.kind === 'nurture' ? l.backOn : '';
+    if (!d || d < from || d > to) continue;
+    out.push({
+      d,
+      tm: (open && l.next && l.next.tm) || '',
+      icon: 'users',
+      t: (open ? 'Get back to ' : 'Come back to ') + leadName(l),
+      s: 'Lead',
+      lead: l.id,
+      sl: 1,
+      k: 'lead',
+      n: leadName(l),
+    });
+  }
+  return out;
+}
 /* an application to the coach's page that has not been answered: it has a row of its own already */
 const slAppWaits = l => !!l.app && coachingOn() && (CG.inbox || []).some(a => a.id === l.app && a.status === 'new');
 function slBellRows() {
