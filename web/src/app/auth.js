@@ -113,6 +113,8 @@ export const contextAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/c
 
 /** How the app reaches the `invite` server function (Ember emails a coach's invitation). */
 export const inviteAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/invite' };
+/** the mail server function: a coach's own sending domain (mailsender.js) */
+export const mailAccess = { ...aiAccess, url: SUPABASE_URL + '/functions/v1/mail' };
 
 /** A coach's calendar link: the address a calendar app fetches, with the key in it and no sign-in. */
 export const calFeedUrl = key => SUPABASE_URL + '/functions/v1/calendar?k=' + key;

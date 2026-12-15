@@ -1,6 +1,7 @@
 // Supabase Edge Function entry point for `invite`. The logic is in handler.js.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { createHandler } from "./handler.js";
+import { makeMailer } from "../_shared/mail.js";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -15,9 +16,9 @@ const admin = createClient(
     auth: { persistSession: false, autoRefreshToken: false },
   },
 );
-// the email sender is the owner's to set up: both are secrets of the project, never in the app or in git
-const KEY = Deno.env.get("RESEND_API_KEY") || "";
-const FROM = Deno.env.get("EMAIL_FROM") || "";
+// the email service is behind Ember's one adapter (../_shared/mail.js), on the account stream: an invitation
+// is about the person's own coaching, in fixed words. Its secrets are the project's, never in the app or git
+const mailer = makeMailer(Deno.env.toObject(), { fetch: (u, i) => fetch(u, i) });
 const APP = (
   Deno.env.get("EMBER_APP_URL") ||
   (Deno.env.get("EMBER_APP_URLS") || "").split(",")[0] ||
@@ -25,7 +26,7 @@ const APP = (
 ).trim();
 
 const handle = createHandler({
-  on: !!(KEY && FROM),
+  on: mailer.on,
   appUrl: APP,
   async whoIs(token: string) {
     const { data, error } = await admin.auth.getUser(token);
@@ -40,21 +41,7 @@ const handle = createHandler({
     return data;
   },
   async send(mail: { to: string; subject: string; text: string; html: string }) {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: FROM,
-        to: [mail.to],
-        subject: mail.subject,
-        text: mail.text,
-        html: mail.html,
-      }),
-    });
-    if (!r.ok) throw new Error("send " + r.status);
+    await mailer.send({ ...mail, from: mailer.from, stream: "account" });
   },
 });
 
