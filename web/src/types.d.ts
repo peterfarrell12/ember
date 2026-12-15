@@ -147,4 +147,6 @@ interface Window {
 }
 
 declare const __APP_VERSION__: string;
+/** True when the Android build has Firebase's file (vite.config.js). */
+declare const __EMBER_FCM__: boolean;
 declare const __FOOD_FILES__: { gen: string; br: string; more: string; uk: string };

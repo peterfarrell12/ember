@@ -12,9 +12,10 @@
    Tab `biz`; on a phone it is a Home shortcut, on a computer one side bar entry. */
 const BZ = { qr: '', qrFor: '', payAsked: false, lost: false };
 
-const bzLink = () => (CG.page && CG.page.slug ? cgPageLink(CG.page.slug) : '');
+// once the page is live on the web, its link is the web address; until then the in-app one
+const bzLink = () => (CG.page && CG.page.slug ? (wpLive() ? webLink(CG.page.slug) : cgPageLink(CG.page.slug)) : '');
 // the QR code's link is marked, so an application made from it says it came from the QR code
-const bzQrLink = () => (bzLink() ? bzLink() + '&from=qr' : '');
+const bzQrLink = () => (!bzLink() ? '' : wpLive() ? webLink(CG.page.slug, 'qr') : bzLink() + '&from=qr');
 const bzSrcWords = s => (LEAD_FROM.find(x => x[0] === s) || [])[1] || '';
 const bzBoard = () =>
   enquiryBoard({
@@ -25,19 +26,21 @@ const bzBoard = () =>
   });
 /* for the side bar's count: new applications and leads whose day has come */
 const bzWaiting = () =>
-  (coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new').length : 0) + leadsDue().length;
+  typeof slOn === 'function' && slOn()
+    ? slWaiting()
+    : (coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new').length : 0) + leadsDue().length;
 const bzClientOfLink = id => id && clientList().find(c => c.link === id);
 const bzClientOfCode = code => {
   const l = code && (CG.clients || []).find(x => x.code === code);
   return l ? bzClientOfLink(l.id) : null;
 };
 
-function bzPage() {
-  const desk = coDesk();
+/* what the page, Marketing and Money ask for once a visit: Stripe's answer and the QR code */
+function bzPrep() {
   // the money part needs Stripe's answer; ask once a visit, then draw again
   if (!BZ.payAsked && payHere() && !isNative() && !DEMO) {
     BZ.payAsked = true;
-    payRefresh().then(() => S.tab === 'biz' && !sheets.length && render());
+    payRefresh().then(() => ['biz', 'money'].includes(S.tab) && !sheets.length && render());
   }
   if (bzQrLink() && BZ.qrFor !== bzQrLink())
     setTimeout(async () => {
@@ -49,13 +52,24 @@ function bzPage() {
         if (at) at.innerHTML = BZ.qr;
       } catch (e) {}
     }, 0);
+}
+
+function bzPage() {
+  // with an account this tab is Sales (08vz-sales.js); the device-only tests keep the Business page
+  if (typeof slOn === 'function' && slOn()) return slPage();
+  const desk = coDesk();
+  bzPrep();
   const head = desk
     ? cdHead(
-        'Business',
-        'Your page, the people asking about coaching, and money',
+        guided() ? 'Sales' : 'Business',
+        guided()
+          ? 'The people asking about coaching, from first contact to client'
+          : 'Your page, the people asking about coaching, and money',
         `<button class="btn sm ember" data-act="leadEdit">${ic('plus')} Add someone</button>`,
       )
-    : `<div class="between"><h2 class="sec-h" style="font-size:22px">Business</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add someone</button></div>`;
+    : `<div class="between"><h2 class="sec-h" style="font-size:22px">${guided() ? 'Sales' : 'Business'}</h2><button class="btn sm ghost" data-act="leadEdit">${ic('plus')} Add someone</button></div>`;
+  // with an account Your page is under Marketing and Money is a page of its own (08vz-areas.js)
+  if (guided()) return `<div class="bz ${desk ? 'bz-desk' : ''}">${head}${bzEnquiries()}</div>`;
   return `<div class="bz ${desk ? 'bz-desk' : ''}">${head}${bzPageCard()}${bzEnquiries()}${isNative() ? '' : bzMoney()}</div>`;
 }
 
@@ -69,7 +83,7 @@ function bzPreview(p) {
 }
 function bzPageCard() {
   if (!coachingOn())
-    return `<section class="card stack" id="bzPage" data-tour="biz.page"><h2>Your page</h2><p class="small muted">A page people can apply from comes with a coach account. Until then, keep the people asking about coaching below.</p></section>`;
+    return `<section class="card stack" id="bzPage" data-tour="biz.page"><h2>Your page</h2><p class="small muted">A page people can apply from comes with a coach account. Until then, keep the people asking about coaching ${guided() ? 'under Sales' : 'below'}.</p></section>`;
   const p = CG.page;
   if (!p || !p.slug)
     return `<section class="card stack" id="bzPage" data-tour="biz.page"><h2>Your page</h2><p class="small">A short page people reach from a link in your bio, a story or a QR code on the gym wall. They read it and apply, and you choose who to take on.</p><button class="btn ember" data-act="cgPage" style="align-self:flex-start">${ic('flag')} Set up your page</button></section>`;
@@ -82,7 +96,7 @@ function bzPageCard() {
       <button class="chk" id="bzOpen" data-act="bzOpen" aria-pressed="${p.open !== false ? 'true' : 'false'}"><span class="tb"></span><span>Taking applications</span></button>
       <div class="bz-figs"><div><b class="tn">${n30}</b><span class="tiny muted">Applied in the last 30 days</span></div><div><b class="tn">${(CG.inbox || []).filter(a => a.status === 'new').length}</b><span class="tiny muted">Waiting for your answer</span></div></div>
       <div class="bz-qr-row"><div class="bz-qr" id="bzQr">${BZ.qrFor === bzQrLink() ? BZ.qr : ''}</div><div class="stack" style="gap:6px"><b class="small">A QR code</b><span class="tiny muted">For a poster, a card or a screen at the gym. Applications from it say they came from the QR code.</span><button class="link" data-act="bzQrSave" style="align-self:flex-start">Save it as a picture</button><button class="link" data-act="csShare" style="align-self:flex-start">Captions to post with it</button></div></div>
-    </div></section>`;
+    </div></section>${wpCard()}`;
 }
 A.bzOpen = async (d, el) => {
   const p = CG.page;

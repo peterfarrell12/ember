@@ -1,7 +1,6 @@
 // Supabase Edge Function entry point for `context`. The logic is in handler.js.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { createHandler } from "./handler.js";
-import { DAILY_USES } from "../recipe/handler.js";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -19,25 +18,27 @@ const admin = createClient(
 
 const handle = createHandler({
   fetch: (url: string, init?: RequestInit) => fetch(url, init),
-  limit: DAILY_USES,
+  // a link read counts on the coach's desk allowance (ai-limits.js), apart from their own diary's
+  async limit(userId: string) {
+    const { data, error } = await admin.rpc("ai_desk_of", { p_user: userId });
+    if (error) throw error;
+    return Number(data);
+  },
   async whoIs(token: string) {
     const { data, error } = await admin.auth.getUser(token);
     return error || !data.user ? null : { id: data.user.id };
   },
-  // a link read shares the daily allowance that Claude calls count against
   async callsToday(userId: string, day: string) {
-    const { data } = await admin
-      .from("ai_usage")
-      .select("calls")
-      .eq("user_id", userId)
-      .eq("day", day)
-      .maybeSingle();
-    return data ? data.calls : 0;
+    const { data } = await admin.rpc("ai_calls_side", { p_user: userId, p_day: day, p_side: "coach" });
+    return Number(data) || 0;
   },
   async record(userId: string, day: string) {
-    const { error } = await admin.rpc("record_ai_usage", {
+    const { error } = await admin.rpc("record_ai_use", {
       p_user: userId,
       p_day: day,
+      p_task: "context_link",
+      p_kind: "reader",
+      p_side: "coach",
       p_input: 0,
       p_output: 0,
       p_searches: 0,

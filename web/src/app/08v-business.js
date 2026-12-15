@@ -87,7 +87,11 @@ A.leadInvite = () => {
   setTimeout(() => ciPrefill(l.n, l.contact), 60);
 };
 /* leads whose day to get back to them has come: for the queue */
-const leadsDue = () => (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());
+// once Sales holds them (08vz-sales.js) the coach's own list stands down, so nobody is asked about twice
+const leadsDue = () =>
+  typeof slOn === 'function' && slOn()
+    ? []
+    : (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());
 
 /* ---------- a coaching agreement, signed in the app by typing a name ---------- */
 const AGREE_START = `What we are agreeing to
@@ -426,18 +430,21 @@ function coAgenda(days = 13) {
         n: c.name,
       });
   }
-  for (const l of CO.leads || [])
-    if (leadOpen(l) && l.follow && l.follow >= tk && l.follow <= end)
-      out.push({
-        d: l.follow,
-        tm: '',
-        icon: 'users',
-        t: 'Get back to ' + l.n,
-        s: 'Lead',
-        lead: l.id,
-        k: 'lead',
-        n: l.n,
-      });
+  // with Sales on, a follow-up or a day to come back is a lead's in Sales; the old list was carried over once
+  if (slOn()) out.push(...slAgendaRows(tk, end));
+  else
+    for (const l of CO.leads || [])
+      if (leadOpen(l) && l.follow && l.follow >= tk && l.follow <= end)
+        out.push({
+          d: l.follow,
+          tm: '',
+          icon: 'users',
+          t: 'Get back to ' + l.n,
+          s: 'Lead',
+          lead: l.id,
+          k: 'lead',
+          n: l.n,
+        });
   return out.sort((a, b) => (a.d + (a.tm || '99') < b.d + (b.tm || '99') ? -1 : 1));
 }
 function coAgendaCard() {
@@ -452,7 +459,7 @@ function coAgendaCard() {
           ? `<div class="tiny muted" style="padding:8px 0 2px;font-weight:700">${x.d === today() ? 'Today' : longDate(x.d)}</div>`
           : '';
       last = x.d;
-      return `${head}<button class="crow" ${x.lead ? `data-act="leadEdit" data-id="${x.lead}"` : `data-act="coClientAt" data-id="${x.id}" data-t="${x.tab}"`}><span class="av sm">${ic(x.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.t)}</b><span class="small muted ell" style="display:block">${esc([x.tm, x.s].filter(Boolean).join(' · '))}</span></span></button>`;
+      return `${head}<button class="crow" ${x.lead ? (x.sl ? `data-act="slOpen" data-lead="${x.lead}"` : `data-act="leadEdit" data-id="${x.lead}"`) : `data-act="coClientAt" data-id="${x.id}" data-t="${x.tab}"`}><span class="av sm">${ic(x.icon)}</span><span class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(x.t)}</b><span class="small muted ell" style="display:block">${esc([x.tm, x.s].filter(Boolean).join(' · '))}</span></span></button>`;
     })
     .join('')}</section>`;
 }

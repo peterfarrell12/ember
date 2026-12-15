@@ -101,6 +101,11 @@ export function payDb(admin) {
         await admin.from("coach_founding").select("coach_id").eq("coach_id", userId).gt("until", stamp()).maybeSingle(),
       ),
 
+    /** the tiers, the free days and the grace, from the one place they are kept (ember_plans, ember_settings) */
+    plans: async () => must(await admin.rpc("plan_facts")),
+    /** is this person offered a plan to buy (ember_settings plan_sales)? */
+    salesFor: async (userId) => (UUID.test(userId) ? !!must(await admin.rpc("plan_sales_for", { p_user: userId })) : false),
+
     /* Stripe's notices already dealt with */
     seenEvent: async (id) => !!must(await admin.from("pay_events").select("id").eq("id", id).maybeSingle()),
     markEvent: async (id) => {

@@ -147,7 +147,7 @@ export function inviteMessage(name, coach, link) {
  * "Get set up": the things a new coach does, each done by itself when the work is done.
  * @param {{ samples?: boolean, sampleSeen?: boolean, plan?: string, clients?: number, invited?: number,
  *   from?: string, page?: { about?: string, photo?: string } | null, progs?: number, app?: boolean,
- *   plansOn?: boolean, nutOnly?: boolean, recipes?: number, tour?: { done: number, n: number, all: boolean } }} s
+ *   plansOn?: boolean, trialDays?: number, nutOnly?: boolean, recipes?: number, tour?: { done: number, n: number, all: boolean } }} s
  * @returns {{ k: string, t: string, s: string, done: boolean, act: string }[]}
  */
 export function setupItems(s) {
@@ -172,7 +172,7 @@ export function setupItems(s) {
     items.push({
       k: 'plan',
       t: 'Choose your plan',
-      s: 'Free for the first fortnight. Needed before you invite a real client.',
+      s: `Free for the first ${s.trialDays == null ? 14 : s.trialDays} days. Needed before you invite a real client.`,
       done: !!s.plan && s.plan !== 'none',
       act: 'csPlan',
     });

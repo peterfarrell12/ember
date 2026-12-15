@@ -41,6 +41,31 @@ const payClientName = r => {
   return l ? l.client_name || 'Client' : r.client_id ? 'A former client' : 'Someone not on Ember yet';
 };
 
+/* The tiers and the free days as the server last gave them (the pay function's `plans` reply signed in,
+   plan_facts() before that): no person is in them. The sign-in screen says the free days, so it asks once. */
+const PLAN_FACTS = 'ember:planFacts';
+function planFactsKeep(f) {
+  LS.set(PLAN_FACTS, JSON.stringify({ tiers: f.tiers || [], trial_days: f.trial_days, grace_days: f.grace_days }));
+}
+(() => {
+  try {
+    setPlans(JSON.parse(LS.get(PLAN_FACTS) || 'null'));
+  } catch (e) {
+    /* the starting figures stand */
+  }
+})();
+let planFactsAsked = false;
+async function planFactsLoad() {
+  if (planFactsAsked || DEMO) return;
+  planFactsAsked = true;
+  try {
+    const { data } = await (await supabaseClient()).rpc('plan_facts');
+    if (data && setPlans(data)) planFactsKeep(data);
+  } catch (e) {
+    planFactsAsked = false;
+  }
+}
+
 /* What the database holds for this person, under its own rules: read here, never written. */
 async function payLoad(force) {
   if (!payHere() || PAY.busy || DEMO || (!force && Date.now() - PAY.at < 20000)) return;
@@ -59,6 +84,9 @@ async function payLoad(force) {
     // where this person stands with Ember's own plans; before that part of the server exists, nothing changes
     PAY.plan = await api.myPlan().catch(() => PAY.plan);
     if (!PAY.plans && isCoach()) PAY.plans = await payCall(payAccess, 'plans').catch(() => null);
+    // the tiers' names and limits, and the free days, are the server's (ember_plans): laid over what the app
+    // starts with, and kept on the device for the next time it opens
+    if (PAY.plans && setPlans(PAY.plans)) planFactsKeep(PAY.plans);
     // a coach's way in is shown only once the server says card payments are switched on: asked once
     if (!PAY.srv && isCoach()) PAY.srv = await payCall(payAccess, 'account').catch(() => null);
   } catch (e) {
@@ -493,7 +521,10 @@ const planPrice = pr =>
   ' a month' +
   (pr.vat === 'added' ? ' plus VAT' : pr.vat === 'included' ? ', VAT included' : '');
 /* The plan to suggest, from how many clients the coach said they have in the first run (CO.about.size). */
-const planSuggested = () => (CO.about && suggestTier(CO.about.size)) || '';
+const planSuggested = () => {
+  const n = { none: 1, few: 5, some: 50, many: 51 }[(CO.about && CO.about.size) || ''];
+  return n ? tierFor(n) : '';
+};
 function coachPlanHtml(inSheet) {
   if (!planIsOn()) return '';
   const p = PAY.plan,
@@ -503,11 +534,12 @@ function coachPlanHtml(inSheet) {
     paying = !!(mine && mine.source === 'stripe'),
     movable = paying && mine.status !== 'late',
     st = coachPlanLine(c, payDay),
-    trial = c.source !== 'stripe',
-    days = (PAY.plans && PAY.plans.trial_days) || COACH_TRIAL_DAYS;
+    trial0 = c.source !== 'stripe',
+    days = PAY.plans && PAY.plans.trial_days != null ? PAY.plans.trial_days : trialDays();
+  const trial = trial0 && days > 0;
   const options =
     prices && payCanBuy() && (!paying || movable)
-      ? TIERS.filter(t => prices[t])
+      ? TIERS.filter(t => prices[t] && PLANS[t])
           .map(t => {
             const pr = prices[t],
               here = mine && mine.tier === t,
@@ -540,7 +572,28 @@ function coachPlanHtml(inSheet) {
           : `<button class="link" data-act="payUnsub" data-product="coach">Stop this plan</button>`
       }</div>`
     : '';
-  return `${inSheet ? '' : `<div class="grp">Your Ember plan</div>`}<section class="card stack" id="payCoachPlan"><div class="between"><h2>${mine ? esc(PLANS[mine.tier] ? PLANS[mine.tier].name : 'Your plan') : 'Plans'}</h2>${mine || c.used ? `<span class="pill">${esc(clientsWords(c.used, p.limits && mine ? c.limit : null))}</span>` : ''}</div>${mine ? `<p class="small" id="payPlanLine">${esc(st.line)}</p>` : ''}<p class="tiny muted">Invitations not yet accepted count as clients. Sample clients never do. Clients have Premium included while you have a plan.</p>${options}${manage}${notes.map(n => `<p class="tiny muted">${esc(n)}</p>`).join('')}<div id="paySubOut"></div></section>`;
+  return `${inSheet ? '' : `<div class="grp">Your Ember plan</div>`}<section class="card stack" id="payCoachPlan"><div class="between"><h2>${mine ? esc(planName(mine.tier)) : 'Plans'}</h2>${mine || c.used ? `<span class="pill">${esc(clientsWords(c.used, p.limits && mine ? c.limit : null))}</span>` : ''}</div>${mine ? `<p class="small" id="payPlanLine">${esc(st.line)}</p>` : ''}<p class="tiny muted">Invitations not yet accepted count as clients. Sample clients never do. Clients have Premium included while you have a plan.</p>${options}${manage}${notes.map(n => `<p class="tiny muted">${esc(n)}</p>`).join('')}<div id="paySubOut"></div></section>`;
+}
+/* A payment for the coach's own plan that did not go through: one line at the top of Coach Command and one
+   row in the bell, from the same rule (planAlert in plans.js). Paid again, both go by themselves. On the
+   website the line has the way to put it right; inside the phone apps it is words only, with no button and no
+   link to a payment page. The bell row carries no figure, no plan's name and no date. */
+const planAlertNow = () => (payHere() && isCoach() && !DEMO ? planAlert(PAY.plan, payDay) : null);
+function planNoteHtml() {
+  const a = planAlertNow();
+  if (!a) return '';
+  const btn = !payCanBuy()
+    ? ''
+    : a.act === 'card'
+      ? `<button class="btn sm" data-act="payBilling">Update card</button>`
+      : `<button class="btn sm" data-act="payPlan">Choose a plan</button>`;
+  return `<section class="card plan-note ${a.tone}" id="planNote" role="status"><span class="plan-note-i">${ic('alert')}</span><p class="small grow">${esc(a.line)}${payCanBuy() ? '' : ' Your plan is managed on the Ember website.'}</p>${btn}</section>`;
+}
+function planBellRows() {
+  const a = planAlertNow();
+  return a && a.at
+    ? [{ key: a.key, at: a.at, hot: true, icon: 'card', who: 'Your Ember plan', s: a.bell, go: 'plan' }]
+    : [];
 }
 A.payPlan = async () => {
   if (!payHere()) return;
@@ -578,7 +631,7 @@ A.payPlanAgain = async () => {
 A.payChange = async ({ tier }) => {
   try {
     await payCall(payAccess, 'change', { tier });
-    toast(`Moved to ${PLANS[tier].name}.`, 'good');
+    toast(`Moved to ${planName(tier)}.`, 'good');
   } catch (e) {
     toast(payWhy(e));
   }

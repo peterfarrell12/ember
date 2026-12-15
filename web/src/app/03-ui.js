@@ -188,6 +188,9 @@ function openMenu(anchor, items) {
   $('#app').appendChild(m);
   m.style.top = Math.min(r.bottom - app.top + 6, app.height - m.offsetHeight - 12) + 'px';
   m.style.right = Math.max(12, app.right - r.right) + 'px';
+  // a menu from a button near the left edge would run off the screen: bring it back in
+  const over = app.left + 12 - m.getBoundingClientRect().left;
+  if (over > 0) m.style.right = Math.max(12, app.right - r.right - over) + 'px';
   setTimeout(() => {
     if (!m.isConnected || menuOff) return;
     menuOff = () => closeMenu();

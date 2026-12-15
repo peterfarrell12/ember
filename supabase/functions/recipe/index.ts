@@ -23,20 +23,18 @@ const handle = createHandler({
     const { data, error } = await admin.auth.getUser(token);
     return error || !data.user ? null : { id: data.user.id };
   },
-  // a recipe read shares the daily allowance that Claude calls count against
+  // a recipe read counts on the same daily allowance as a person's own Ember AI requests
   async callsToday(userId: string, day: string) {
-    const { data } = await admin
-      .from("ai_usage")
-      .select("calls")
-      .eq("user_id", userId)
-      .eq("day", day)
-      .maybeSingle();
-    return data ? data.calls : 0;
+    const { data } = await admin.rpc("ai_calls_side", { p_user: userId, p_day: day, p_side: "me" });
+    return Number(data) || 0;
   },
   async record(userId: string, day: string) {
-    const { error } = await admin.rpc("record_ai_usage", {
+    const { error } = await admin.rpc("record_ai_use", {
       p_user: userId,
       p_day: day,
+      p_task: "recipe_link",
+      p_kind: "reader",
+      p_side: "me",
       p_input: 0,
       p_output: 0,
       p_searches: 0,

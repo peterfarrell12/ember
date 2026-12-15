@@ -240,3 +240,82 @@
   padding: 0 8px;
   margin: -12px -8px -12px 0;
 }
+
+/* ---------- the page on the web (08vu-webpage.js) ---------- */
+.wp-st {
+  white-space: normal;
+  text-align: right;
+}
+.wp-live {
+  color: var(--ok, #1f6f50);
+}
+.wp-l {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.4em 5em 3em 120px;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.wp-l-h {
+  border-top: 0;
+  padding-bottom: 0;
+}
+.wp-l-n {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wp-l-n .tiny {
+  overflow-wrap: anywhere;
+}
+.wp-l-f {
+  text-align: right;
+}
+.wp-l-a {
+  display: flex;
+  justify-content: flex-end;
+}
+.wp-l.gone .wp-l-n b {
+  color: var(--muted);
+}
+.bz-qr.wp-qr {
+  width: 220px;
+  height: 220px;
+}
+.wp-cov img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  border-radius: var(--r, 12px);
+  margin-bottom: var(--s2);
+}
+.wp-sec .icon-btn[disabled] {
+  opacity: 0.3;
+}
+/* on a phone the name has the width, and the figures and buttons sit on the line under it */
+@media (max-width: 480px) {
+  .wp-l {
+    grid-template-columns: minmax(0, 1fr) 3.4em 5em auto;
+    row-gap: var(--s1);
+  }
+  .wp-l > .wp-l-n {
+    grid-column: 1 / -1;
+  }
+  .wp-l > .wp-v {
+    grid-column: 2;
+  }
+  .wp-l > .wp-e {
+    grid-column: 3;
+  }
+  .wp-l > .wp-r {
+    display: none;
+  }
+  .wp-l > .wp-l-a {
+    grid-column: 4;
+  }
+  .wp-l-h > span:first-child {
+    grid-column: 1;
+  }
+}

@@ -36,12 +36,20 @@ const addLead = async (pg, n, src, follow = '') => {
 const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 
 const desk = await coachPage(br, s.url, { width: 1440 });
-await step('the side bar has one Business entry in place of Your page and Leads', async () => {
+await step('under Business, Sales holds the enquiries, Marketing Your page and Money a page of its own', async () => {
   assert.equal(await desk.locator('.sb-i[data-tab="biz"]').count(), 1);
+  assert.match(await desk.innerText('.sb-i[data-tab="biz"]'), /Sales/);
   assert.equal(await desk.locator('.sb-i[data-act="coLeads"], .sb-i[data-act="cgPage"]').count(), 0);
+  await desk.click('.sb-i[data-tab="mkt"]');
+  await settle(desk);
+  assert.equal(await desk.locator('#mkPage #bzPage').count(), 1);
+  await desk.click('.sb-i[data-tab="money"]');
+  await settle(desk);
+  assert.equal(await desk.locator('#mnPage #bzMoney').count(), 1);
   await desk.click('.sb-i[data-tab="biz"]');
   await settle(desk);
-  for (const id of ['#bzPage', '#bzEnq', '#bzMoney']) assert.equal(await desk.locator(id).count(), 1, id);
+  assert.equal(await desk.locator('#bzEnq').count(), 1);
+  assert.equal(await desk.locator('#bzPage, #bzMoney').count(), 0, 'Your page and Money have moved');
   assert.match(await desk.innerText('#bzEnq'), /Nobody yet/);
 });
 await step('someone added lands in Applied, says where they came from, and moves to Talking', async () => {
@@ -71,9 +79,10 @@ await step('a card opens the lead, and the dashboard card and the old Leads acti
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
-await step('on a phone Business is under More, and at 320 in the dark nothing runs off the screen', async () => {
+await step('on a phone Sales is under More, and at 320 in the dark nothing runs off the screen', async () => {
   await act(ph, 'tab', { tab: 'more' });
   assert.equal(await ph.locator('#dhShort [data-tab="biz"]').count(), 1);
+  assert.equal(await ph.locator('#dhShort [data-tab="mkt"]').count(), 1);
   assert.equal(await ph.locator('#dhShort [data-act="coLeads"], #dhShort [data-act="cgPage"]').count(), 0);
   await ph.click('#dhShort [data-tab="biz"]');
   await settle(ph);

@@ -5,11 +5,16 @@
 // call cost, and returns the text (streamed for the tasks that stream). It never accepts a prompt.
 //
 // Everything it needs from outside is passed in, so it runs unchanged in the tests with stand-ins:
-//   whoIs(token)            -> { id } for a valid session, or null
-//   spentToday(day)         -> US dollars everyone has spent that day
-//   record(userId, day, u)  -> stores { input, output, searches, cost } for that call
-//   claude                  -> an Anthropic SDK client
+//   whoIs(token)                  -> { id } for a valid session, or null
+//   spentToday(day, side)         -> US dollars everyone has spent that day on that side ('coach' or 'me')
+//   callsToday(userId, day, side) -> that person's requests today on that side (desk or diary)
+//   record(userId, day, u)        -> stores { input, output, searches, cost, task, side } for that call
+//   limits()                      -> the stored `ai_limits` setting (cleaned here), or null for the defaults
+//   allowance(userId)             -> that person's desk allowance a day (by plan, or a seat's), or null
+//   warn(day, side, share)        -> an Ember admin is told a side has reached `share` of its ceiling
+//   claude                        -> an Anthropic SDK client
 import { TASKS } from '../_shared/ai-tasks.js';
+import { DEFAULT_LIMITS, cleanLimits, sideFor, kindOf, crossedWarn } from '../_shared/ai-limits.js';
 
 /** Which model runs each tier, and its price in US dollars per million tokens. */
 export const MODELS = {
@@ -18,8 +23,9 @@ export const MODELS = {
 };
 const PRICES = Object.fromEntries(Object.values(MODELS).map(m => [m.id, m]));
 
-/** The most everyone together may spend in one day (UTC), in US dollars. The owner's decision. */
-export const DAILY_CEILING_USD = 10;
+/** The most everyone together may spend in one day (UTC) on a person's own use, in US dollars, when nothing is
+    set. Coaches' use has a ceiling of its own. Both are settings now (../_shared/ai-limits.js). */
+export const DAILY_CEILING_USD = DEFAULT_LIMITS.ceiling.me;
 
 const MAX_VALUE_CHARS = 60000; // the longest single value a task takes (a fortnight of wearable data)
 const MAX_TOTAL_CHARS = 120000;
@@ -46,7 +52,7 @@ export const SEARCHES_PER_PERSON_PER_DAY = 20;
 /* The free allowance: how many times one person can call on Claude in a day (a photo, a spoken or described
    meal, a chat message, a meal plan each count as one). Searching, scanning a barcode and logging by hand never
    touch Claude and are never limited. The owner's decision of 24 November 2026; change it here. */
-export const CALLS_PER_PERSON_PER_DAY = 40;
+export const CALLS_PER_PERSON_PER_DAY = DEFAULT_LIMITS.diary; // the default; the setting `diary` wins
 const RECHECK_MISS_DAYS = 30; // a product that was not found is searched for again after this long
 const productKey = (brand, name) => (brand + '|' + name).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 200);
 const host = u => {
@@ -188,7 +194,7 @@ function claudeError(e) {
 }
 
 /**
- * @param {{ whoIs: Function, spentToday: Function, record: Function, claude: any, now?: () => Date, ceiling?: number }} deps
+ * @param {{ whoIs: Function, spentToday: Function, record: Function, claude: any, now?: () => Date, ceiling?: number | null, products?: any, searchesToday?: Function, callsToday?: Function, limits?: Function, allowance?: Function, warn?: Function }} deps
  * @returns {(req: { token: string, body: any, onText?: (delta: string) => void }) => Promise<{ status: number, body: any }>}
  */
 export function createHandler({
@@ -200,8 +206,43 @@ export function createHandler({
   searchesToday = async () => 0,
   callsToday = async () => 0,
   now = () => new Date(),
-  ceiling = DAILY_CEILING_USD,
+  ceiling = null, // tests only: one ceiling for both sides
+  limits = async () => null,
+  allowance = async () => null,
+  warn = async () => {},
+  claim = null, // (userId, day, side, max) -> true when one request was held; null: read and count after (tests)
+  release = async () => {},
 }) {
+  /* The setting is read at most once a minute; a setting that cannot be read leaves the defaults in force. */
+  let lim = null,
+    limAt = 0;
+  async function limitsNow() {
+    if (lim && now().getTime() - limAt < 60000) return lim;
+    let raw = null;
+    try {
+      raw = await limits();
+    } catch (e) {
+      raw = null;
+    }
+    lim = cleanLimits(raw);
+    if (ceiling != null) lim.ceiling = { coach: ceiling, me: ceiling };
+    limAt = now().getTime();
+    return lim;
+  }
+  /* Note one call's cost and tell an Ember admin when it carried a side past the warning share. Neither may
+     lose the answer. */
+  const warned = new Set(); // day:side already passed to warn() by this instance; the database keeps it to once
+  async function noteUse(userId, day, used, name, task, side, before, L, held = false) {
+    await record(userId, day, { ...used, task: name, kind: kindOf(name, task), side, held }).catch(() => {});
+    // past the mark at all, not only on the request that crossed it: requests that overlap can each start below
+    // it and end above it without any one of them crossing
+    if (crossedWarn(0, before + used.cost, L.ceiling[side], L.warn) && !warned.has(day + ':' + side)) {
+      warned.add(day + ':' + side);
+      await Promise.resolve()
+        .then(() => warn(day, side, L.warn))
+        .catch(() => warned.delete(day + ':' + side));
+    }
+  }
   /* Look a product up: from what an earlier search saved if there is one, otherwise with one paid web search. */
   async function lookup(user, req, vars, day) {
     // `why` says why nothing came back (a limit, a failed search, an answer that did not pass the checks);
@@ -219,7 +260,10 @@ export function createHandler({
           ? Object.fromEntries(PRODUCT_FIELDS.map(k => [k, saved[k] ?? (k === 'found' ? true : null)]))
           : null,
       );
-    if ((await spentToday(day)) >= ceiling) return reply(null, 'daily_limit');
+    const L = await limitsNow();
+    if (L.off.me) return reply(null, 'off');
+    const before = Number(await spentToday(day, 'me')) || 0;
+    if (before >= L.ceiling.me) return reply(null, 'daily_limit');
     if ((await searchesToday(user.id, day)) >= SEARCHES_PER_PERSON_PER_DAY) return reply(null, 'lookup_limit');
     let message;
     try {
@@ -252,7 +296,7 @@ export function createHandler({
     const used = costOf(message.model || MODELS.quick.id, message.usage || {});
     used.searches = ((message.usage || {}).server_tool_use || {}).web_search_requests || 0;
     used.cost += used.searches * SEARCH_PRICE_USD;
-    await record(user.id, day, used).catch(() => {});
+    await noteUse(user.id, day, used, 'find_product', req.task, 'me', before, L);
     const seen = blocks
       .filter(b => b.type === 'web_search_tool_result' && Array.isArray(b.content))
       .flatMap(b => b.content.map(r => r && r.url).filter(Boolean));
@@ -276,10 +320,42 @@ export function createHandler({
     if (req.error) return req.error;
     const day = now().toISOString().slice(0, 10);
     if (req.task.search) return lookup(user, req, body.vars, day);
-    if ((await spentToday(day)) >= ceiling)
-      return fail(429, 'daily_limit', 'Today`s allowance is used up. It starts again at midnight UTC.');
-    if ((await callsToday(user.id, day)) >= CALLS_PER_PERSON_PER_DAY)
-      return fail(429, 'personal_limit', 'Your free allowance for today is used up. It starts again at midnight UTC.');
+    const L = await limitsNow();
+    let side = sideFor(req.name, req.task, body.side);
+    let mine = L.diary;
+    if (side === 'coach') {
+      const a = await Promise.resolve()
+        .then(() => allowance(user.id))
+        .catch(() => null);
+      // someone who does not coach (-1) has no desk: a coach-side task counts on their own diary
+      if (typeof a === 'number' && a < 0) side = 'me';
+      else mine = typeof a === 'number' && isFinite(a) ? a : L.desk.none;
+    }
+    if (L.off[side]) return fail(503, 'ai_paused', 'Ember AI is paused for now.');
+    const before = Number(await spentToday(day, side)) || 0;
+    if (before >= L.ceiling[side])
+      return fail(429, 'daily_limit', 'Ember AI has reached its limit for today. It starts again at midnight UTC.');
+    const usedOut = () =>
+      side === 'coach'
+        ? fail(429, 'desk_limit', "Today's Ember AI allowance for your clients is used up. It starts again at midnight UTC.")
+        : fail(429, 'personal_limit', 'Your free allowance for today is used up. It starts again at midnight UTC.');
+    const usedCalls = Number(await callsToday(user.id, day, side)) || 0;
+    if (usedCalls >= mine) return usedOut();
+    // the request is held against the allowance before Ember AI is asked, so several at once cannot all pass
+    let held = false;
+    if (claim) {
+      let ok;
+      try {
+        ok = await claim(user.id, day, side, mine);
+      } catch (e) {
+        ok = null; // the database could not hold it: the count afterwards still records it
+      }
+      if (ok === false) return usedOut();
+      held = ok === true;
+    }
+    const giveBack = () => (held ? Promise.resolve().then(() => release(user.id, day, side)).catch(() => {}) : null);
+    // what is left after this request, for the app's quiet "12 left today"
+    const left = { side, n: Math.max(0, mine - usedCalls - 1), of: mine };
     const model = MODELS[req.task.tier] || MODELS.default;
     let message;
     try {
@@ -303,10 +379,11 @@ export function createHandler({
       if (onText && !req.task.check) stream.on('text', delta => onText(delta));
       message = await stream.finalMessage();
     } catch (e) {
+      await giveBack(); // nothing was answered, so nothing of the allowance is used
       return claudeError(e);
     }
     const used = costOf(message.model || model.id, message.usage || {});
-    await record(user.id, day, used).catch(() => {}); // a failed note of the cost must not lose the answer
+    await noteUse(user.id, day, used, req.name, req.task, side, before, L, held); // a failed note must not lose the answer
     if (message.stop_reason === 'refusal') return fail(422, 'refused', 'Ember AI could not work with that.');
     const text = (message.content || [])
       .filter(b => b.type === 'text')
@@ -316,8 +393,8 @@ export function createHandler({
       // a task with a check sends back only what passes it, as JSON, or says it did not work
       const ok = req.task.check(firstJson(text));
       if (!ok) return fail(422, 'invalid_json', 'Ember AI did not come back with anything usable. Try again.');
-      return { status: 200, body: { text: JSON.stringify(ok), truncated: false } };
+      return { status: 200, body: { text: JSON.stringify(ok), truncated: false, left } };
     }
-    return { status: 200, body: { text, truncated: message.stop_reason === 'max_tokens' } };
+    return { status: 200, body: { text, truncated: message.stop_reason === 'max_tokens', left } };
   };
 }

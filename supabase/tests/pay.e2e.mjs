@@ -97,6 +97,7 @@ const handler = createHandler({
     return error || !data.user ? null : { id: data.user.id };
   },
   db: payDb(admin),
+  plansKeep: 0, // so a change of figures is seen at once here
 });
 let seq = 0;
 /** a notice as Stripe would send it, signed for the right endpoint */
@@ -222,6 +223,12 @@ async function signIn(tag, email, { native = false } = {}) {
   await pg.goto(link.data.properties.action_link);
   return pg;
 }
+/* the access token of whoever is signed in on a page, to ask the server as them */
+const tokenOf = (pg) =>
+  pg.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x));
+    return JSON.parse(localStorage.getItem(k)).access_token;
+  });
 /** A new person, signed in and through setup. */
 async function person(tag) {
   const email = `pay-${tag}-${Date.now()}@example.test`;
@@ -251,15 +258,8 @@ async function person(tag) {
 const shot = async (pg, name, desk) => {
   if (!process.env.SHOTS) return;
   const was = pg.viewportSize();
-  for (const [width, height, colorScheme] of desk
-    ? [
-        [390, 844, "light"],
-        [1280, 800, "dark"],
-      ]
-    : [
-        [320, 700, "dark"],
-        [390, 844, "light"],
-      ]) {
+  const sizes = { all: [[320, 700, "dark"], [390, 844, "light"], [1280, 800, "dark"], [1440, 900, "light"]], true: [[390, 844, "light"], [1280, 800, "dark"]], false: [[320, 700, "dark"], [390, 844, "light"]] };
+  for (const [width, height, colorScheme] of sizes[desk === "all" ? "all" : !!desk]) {
     await pg.setViewportSize({ width, height });
     await pg.emulateMedia({ colorScheme });
     await pg.waitForTimeout(300);
@@ -493,7 +493,7 @@ try {
     assert.equal(await a.locator("nav.tabs .tab").count(), 0, "no phone tab bar");
     assert.match(
       await text(a, "nav.tabs"),
-      /Coach Command[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Programmes[\s\S]*Forms[\s\S]*Broadcasts[\s\S]*Business[\s\S]*Settings/i,
+      /Coach Command[\s\S]*Clients[\s\S]*Check-ins[\s\S]*Messages[\s\S]*Programmes[\s\S]*Forms[\s\S]*Broadcasts[\s\S]*Sales[\s\S]*Settings/i,
     );
     // Payments is a row in Settings, Plan and payments, and a Home shortcut on a phone: not in the side bar
     assert.equal(await a.locator('nav.tabs [data-act="payHome"]').count(), 0);
@@ -526,7 +526,7 @@ try {
     // ticking clients brings up what can be done to several at once
     await a.click('#cdBody input[data-act="cdPick"] >> nth=0');
     await a.click('#cdBody input[data-act="cdPick"] >> nth=1');
-    assert.match(await text(a, "#cdBulk"), /2 selected \| Message \| Tag \| Programme \| Archive \| Clear/);
+    assert.match(await text(a, "#cdBulk"), /2 selected \| Message \| Tag \| Programme \| Term \| Archive \| Clear/);
     await a.click('[data-act="bulkTag"]');
     await a.fill("#tgNew", "Monday group");
     await a.click('[data-act="tagAdd"]');
@@ -743,6 +743,24 @@ try {
     await pp.close();
   });
 
+  await step("plans are offered only to the people the owner lists, until they are switched on for everyone", async () => {
+    // the database starts with plan_sales on 'testers', and this coach is not one: nothing is offered
+    assert.deepEqual((await admin.from("ember_settings").select("value").eq("key", "plan_sales")).data[0], { value: "testers" });
+    await a.reload();
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 });
+    await a.waitForTimeout(1500);
+    await openPayments(a);
+    assert.equal(await a.locator("#payCoachPlan").count(), 0, "no plan card for someone who is not a tester");
+    const refused = await handler.handle({ token: await tokenOf(a), body: { action: "subscribe", product: "coach", tier: "starter" } });
+    assert.equal(refused.body.error.code, "not_set_up", "and the server refuses whatever the app asks");
+    // listed as a tester, the same coach is offered the plans
+    await admin.from("ember_plan_testers").insert({ user_id: coach.id, note: "pay.e2e" });
+    await closeSheets(a);
+    await a.reload();
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 });
+    await a.waitForTimeout(1500);
+  });
+
   await step("a coach chooses a plan: on sale only because the prices exist at Stripe, granted only by Stripe's notice, with the limit kept by the database", async () => {
     await openPayments(a);
     await a.waitForSelector("#payCoachPlan");
@@ -775,7 +793,59 @@ try {
     await a.click('[data-act="payChange"][data-tier="pro"]');
     await a.waitForFunction(() => /5 of 50 clients/.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
     assert.equal((await admin.from("entitlements").select("tier")).data[0].tier, "pro");
+    // a pricing decision is a change of figures: the row changes and the screen follows, with no release
+    await admin.from("ember_plans").update({ clients: 30, name: "Studio" }).eq("tier", "pro");
+    await closeSheets(a);
+    await a.reload();
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 });
+    await a.waitForTimeout(1500);
+    await openPayments(a);
+    await a.waitForFunction(() => /5 of 30 clients/.test((document.querySelector("#payCoachPlan") || {}).innerText || ""), null, { timeout: 30000 });
+    assert.match(await text(a, "#payCoachPlan"), /^Studio/);
+    await admin.from("ember_plans").update({ clients: 50, name: "Pro" }).eq("tier", "pro");
+
+    // the card fails: Stripe says so, and the coach is told on Coach Command and in the bell without going to look
+    const subId = session.sub;
+    S.subs[subId].status = "past_due";
+    await notice("customer.subscription.updated", S.subs[subId]);
+    assert.equal((await admin.from("entitlements").select("status")).data[0].status, "late");
+    await closeSheets(a);
+    await a.reload();
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 });
+    await a.click('nav.tabs [data-tab="home"]');
+    await a.waitForSelector("#planNote", { timeout: 30000 });
+    const said = await text(a, "#planNote");
+    assert.match(said, /Your Ember plan: the last payment did not go through\. Nothing changes until \d+ \w+\./);
+    assert.match(said, /Update card/);
+    assert.doesNotMatch(said, /€|\d+\.\d\d/, "no figure");
+    await shot(a, "pay-plan-late", "all");
+    await a.click("#chipBell");
+    await a.waitForSelector(".bell-r");
+    const bell = await a.locator('.bell-r[data-key^="plan:late:"]').innerText();
+    assert.match(bell.replace(/\s+/g, " "), /Your Ember plan The last payment did not go through/);
+    assert.equal(await a.locator('.bell-r[data-key^="plan:late:"]').count(), 1, "one row");
+    await a.keyboard.press("Escape");
+    await closeSheets(a);
+    // fourteen days on, still unpaid: reading and messages go on, inviting and sending new things wait
+    await admin.from("entitlements").update({ late_since: new Date(Date.now() - 15 * 86400000).toISOString() }).eq("user_id", coach.id);
+    await a.reload();
+    await a.waitForSelector("#planNote.bad", { timeout: 30000 });
+    assert.match(await text(a, "#planNote"), /inviting and sending new things wait until it is paid/);
+    await shot(a, "pay-plan-lapsed", "all");
+    const asCoach = createClient(env.API_URL, env.ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: "Bearer " + (await tokenOf(a)) } } });
+    const { error: lapsed } = await asCoach.rpc("coach_invite", { p_coach_name: "Cillian", p_client_name: "One More", p_email: null });
+    assert.match((lapsed && lapsed.message) || "", /plan_limit/);
+    // paid: both go by themselves
+    S.subs[subId].status = "active";
+    await notice("invoice.paid", { id: "in_e2e" + ++S.n, amount_paid: 9900, currency: "eur", parent: { subscription_details: { subscription: subId } } });
+    assert.equal((await admin.from("entitlements").select("status, late_since")).data[0].late_since, null);
+    await a.reload();
+    await a.waitForSelector('[data-act="coClient"]', { timeout: 20000 });
+    await a.waitForTimeout(2500);
+    assert.equal(await a.locator("#planNote").count(), 0);
+
     await admin.from("ember_settings").update({ value: false }).eq("key", "coach_limits");
+    await openPayments(a);
     await a.click('[data-act="payUnsub"][data-product="coach"]');
     await a.waitForFunction(() => /Stops on \d+ \w+\./.test((document.querySelector("#payCoachPlan") || {}).innerText || ""));
     assert.equal(S.subs[session.sub].cancel_at_period_end, true);
