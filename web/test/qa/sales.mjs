@@ -445,6 +445,94 @@ try {
     await act(pg, 'slHome');
   });
 
+  /* ----- round 3: the close, the cash and the hand-over ----- */
+  await step(
+    'a call that is over ends in a yes: notes, the sale, its plan and a deposit are all on the server',
+    async () => {
+      const t = await lead('Tom'),
+        c = (await calls()).find(x => x.lead_id === t.id && !x.cancelled_at);
+      assert.ok(c, 'Tom has a call');
+      // its hour has gone by
+      const moved = await admin
+        .from('coach_calls')
+        .update({ starts_at: new Date(Date.now() - 2 * 36e5).toISOString() })
+        .eq('id', c.id);
+      if (moved.error) throw moved.error;
+      await act(pg, 'slHome');
+      await act(pg, 'slCallOpen', { id: c.id });
+      await pg.waitForSelector('#slxCall #slxNotes', { timeout: 20000 });
+      await pg.fill('#slxNotes', 'Wants to be ready for a spring marathon.');
+      await pg.click('#slxObj [data-k="price"]');
+      await until('the notes on the server', async () => {
+        const row = (await calls()).find(x => x.id === c.id);
+        return row.body.notes === 'Wants to be ready for a spring marathon.' && row.body.obj[0] === 'price';
+      });
+      await shot('call-screen-1280');
+      await pg.click('#slxRes [data-r="won"]');
+      await pg.fill('#slxOfferName', 'Sixteen weeks to a marathon');
+      await pg.fill('#slxVal', '1800');
+      await pg.click('#slxEndGo');
+      await pg.waitForSelector('#slxSaleB #slxGen', { timeout: 20000 });
+      const row = (await calls()).find(x => x.id === c.id);
+      assert.deepEqual([row.outcome, row.result], ['showed', 'won']);
+      assert.equal((await lead('Tom')).kind, 'won');
+      await pg.fill('#slxGen [data-k="dep"]', '300');
+      await pg.selectOption('#slxGen [data-k="n"]', '3');
+      await pg.click('#slxLay');
+      await pg.waitForSelector('#slxParts .slx-part');
+      await pg.click('#slxParts [data-ref="dep"] [data-act="slxPayNew"]');
+      await pg.waitForSelector('#slxPayF');
+      await pg.selectOption('#slxPayHow', 'bank');
+      await pg.click('#slxPayGo');
+      await pg.waitForSelector('#slxPays .slx-pay', { timeout: 20000 });
+      const sale = (await rows('coach_sales')).find(x => x.lead_id === t.id && !x.void_at);
+      assert.deepEqual(
+        [Number(sale.value), sale.offer, sale.call_id, sale.body.plan.inst.length, Number(sale.body.plan.dep.amount)],
+        [1800, 'Sixteen weeks to a marathon', c.id, 3, 300],
+      );
+      const pays = (await rows('coach_sale_payments')).filter(x => x.sale_id === sale.id);
+      assert.deepEqual(
+        pays.map(x => [Number(x.amount), x.ref, x.kind, x.src, x.how]),
+        [[300, 'dep', 'sale', 'typed', 'bank']],
+      );
+      assert.match(await text(pg, '#slxSums'), /Collected[\s|]*€300/);
+      await shot('sale-1280');
+      await pg.click('#slxSaleSave');
+      await closeSheets(pg);
+    },
+  );
+
+  await step(
+    'the note left for their coach, and what they answered, follow a won lead onto their client page',
+    async () => {
+      const d = await lead('Darragh');
+      await act(pg, 'slHome');
+      await act(pg, 'slLeadOpen', { id: d.id });
+      await pg.waitForSelector('#slxSale #slxSaleBtn', { timeout: 20000 });
+      await pg.click('#slxSaleBtn');
+      await pg.waitForSelector('#slxSaleNote');
+      await pg.fill('#slxSaleNote', 'Came from the parkrun talk. Wants three sessions a week.');
+      await pg.click('#slxSaleSave');
+      await until('the note on the server', async () =>
+        (await rows('coach_sales')).some(
+          x => x.lead_id === d.id && x.body.note === 'Came from the parkrun talk. Wants three sessions a week.',
+        ),
+      );
+      await closeSheets(pg);
+      await L.fresh(pg, true);
+      await act(pg, 'tab', { tab: 'clients' });
+      await pg.waitForSelector(`[data-act="coClient"][data-id="u:${them.id}"]`, { timeout: 20000 });
+      await act(pg, 'coClient', { id: 'u:' + them.id });
+      await act(pg, 'ccTab', { t: 'road' });
+      await pg.waitForSelector('#slxHand', { timeout: 20000 });
+      const h = await text(pg, '#slxHand');
+      assert.match(h, /Came from the parkrun talk/);
+      assert.doesNotMatch(h, /€|\b1800\b/);
+      await shot('handover-1280');
+      await closeSheets(pg);
+    },
+  );
+
   await step('a reload shows the same pipeline, and the list, on a phone too', async () => {
     await L.fresh(pg, true);
     await sales('board');

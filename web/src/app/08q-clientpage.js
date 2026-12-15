@@ -771,7 +771,7 @@ function cvSum(c, D) {
   return `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}${cgClientEngage(c)}`;
 }
 function cvRoad(c, D) {
-  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}`;
+  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}${slxHandCard(c, D)}`;
 }
 /* the body of the section that is open */
 function cvBody(c, t) {

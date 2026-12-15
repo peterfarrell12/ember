@@ -203,7 +203,15 @@ export const COACH_SCREENS = [
     area: 'Sales',
     name,
     go: sales(v),
-    files: ['08vz-sales.js', '08vz-salescalls.js', 'sales.js', 'salescalls.js', 'sales.css'],
+    files: [
+      '08vz-sales.js',
+      '08vz-salescalls.js',
+      '08vz-salesclose.js',
+      'sales.js',
+      'salescalls.js',
+      'salesclose.js',
+      'sales.css',
+    ],
   })),
   {
     id: 'sales-lead',

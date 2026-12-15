@@ -26,6 +26,7 @@ const SLS = {
   settings: {},
   people: [],
   leads: [],
+  owed: [], // every part of a payment plan not yet covered (08vz-salesclose.js)
   calls: [], // the workspace's calls from six weeks back to four months ahead (08vz-salescalls.js)
   at: 0,
   busy: false,
@@ -109,7 +110,9 @@ async function slLoad(force) {
   if (!slOn() || SLS.busy || (!force && Date.now() - SLS.at < 15000)) return;
   SLS.busy = true;
   const before =
-    SLS.home === undefined ? '' : JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls]);
+    SLS.home === undefined
+      ? ''
+      : JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls, SLS.owed]);
   try {
     const api = await slApi();
     const home = (await api.salesHome()) || [];
@@ -134,13 +137,19 @@ async function slLoad(force) {
     } catch (e) {
       SLS.calls = SLS.calls || [];
     }
+    // what is owed on payment plans: only for someone who may see money, and an older database has none
+    try {
+      SLS.owed = slMoney() && api.salesOwed ? (await api.salesOwed(SLS.ws)) || [] : [];
+    } catch (e) {
+      SLS.owed = SLS.owed || [];
+    }
     SLS.at = Date.now();
     if (SLS.open && !slLead(SLS.open)) SLS.open = '';
   } catch (e) {
     if (SLS.home === undefined) SLS.home = null;
   }
   SLS.busy = false;
-  if (JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls]) !== before) {
+  if (JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls, SLS.owed]) !== before) {
     // the side bar's count and the bell are drawn with the page
     if (S.tab === 'biz') slRedraw();
     else if (
@@ -226,7 +235,9 @@ function slPage() {
             ? slBoard()
             : view === 'list'
               ? slList()
-              : slcTodayCard() + (slcTodayCard() && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
+              : slcTodayCard() +
+                slxOwedCard() +
+                ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
     }${slFoot()}`,
   );
 }
@@ -393,6 +404,8 @@ function slFoot() {
     links.push(
       `<button class="link" data-act="slCallsEd" id="slCallsEdBtn">${ic('cal')} Calls, booking and forms</button>`,
     );
+  if (slOwner() && !SLS.sample)
+    links.push(`<button class="link" data-act="slOffers" id="slOffersBtn">${ic('card')} What you sell</button>`);
   links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
   if (!SLS.sample && SLS.leads.length && slOwner())
     links.push(`<button class="link" data-act="slSampleOn">See the sample pipeline</button>`);
@@ -968,6 +981,7 @@ function slQueueRows() {
       .map(l => row(l, 'New lead to answer', (l.lastLine || srcWords(l.src) || '').slice(0, 90), 46)),
     ...g.due.map(l => row(l, 'Follow-up due', l.next.what.slice(0, 90), 45)),
     ...g.back.map(l => row(l, 'Come back to this lead', (l.lastLine || '').slice(0, 90), 44)),
+    ...slxQueueRows(),
   ];
 }
 /* the fortnight ahead (coAgenda) and the calendar feed: a follow-up on its day, a day to come back on. Only the

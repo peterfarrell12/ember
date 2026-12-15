@@ -255,7 +255,7 @@ begin
    where id = s.id returning * into s;
   if money and p ? 'value' then update public.coach_leads set value = v where id = l.id; end if;
   perform public.sales_event(l.id, l.ws, 'sale_set', jsonb_strip_nulls(jsonb_build_object('offer', nullif(s.offer, ''),
-    'value', case when p ? 'value' then v end,
+    'value', case when money and p ? 'value' then true end,
     'inst', case when p ? 'plan' then jsonb_array_length(coalesce(body_ #> '{plan,inst}', '[]'::jsonb)) end,
     'note', case when p ? 'note' then true end)));
   return public.sales_sale_json(s);
@@ -300,7 +300,8 @@ begin
     insert into public.coach_sale_payments (sale_id, ws, kind, paid_on, amount, currency, how, note, ref, src, by)
       values (s.id, l.ws, 'sale', on_, amt, cur_, left(coalesce(p ->> 'how', ''), 16),
               nullif(left(btrim(coalesce(p ->> 'note', '')), 300), ''), ref_, 'typed', me);
-    perform public.sales_event(l.id, l.ws, 'paid', jsonb_build_object('amount', amt, 'on', on_));
+    -- no amount in the timeline: someone who may not see money reads it too
+    perform public.sales_event(l.id, l.ws, 'paid', jsonb_build_object('on', on_, 'refund', amt < 0));
   end if;
   return public.sales_sale_json(s);
 end;
@@ -320,7 +321,7 @@ begin
   if pay.id is null or l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
   if public.sales_role(l.ws) = 'setter' or not public.sales_money(l.ws) then raise exception 'not_allowed'; end if;
   delete from public.coach_sale_payments where id = pay.id;
-  perform public.sales_event(l.id, l.ws, 'unpaid', jsonb_build_object('amount', pay.amount, 'on', pay.paid_on));
+  perform public.sales_event(l.id, l.ws, 'unpaid', jsonb_build_object('on', pay.paid_on));
   return public.sales_sale_json(s);
 end;
 $$;
