@@ -302,10 +302,13 @@ const cdMsgBtn = (c, bare) => {
   return `<button class="icon-btn cd-mb" data-act="cpMsg" data-id="${c.id}" aria-label="Message ${esc(c.name)}${n ? ', ' + n + ' unread' : ''}">${ic('chat')}${n && !bare ? `<b class="tab-n">${n}</b>` : ''}</button>`;
 };
 const CD_DEFAULT = ['prog', 'ck', 'sess', 'food', 'kg', 'look'];
-const cdCols = () =>
-  (CO.cols && CO.cols.length ? CO.cols : CD_DEFAULT).filter(
+const cdCols = () => {
+  const cols = (CO.cols && CO.cols.length ? CO.cols : CD_DEFAULT).filter(
     k => CD_COLS[k] && (k !== 'pay' || (PAY.srv && PAY.srv.set_up)),
   );
+  // filtered to renewals due, when each renews leads the table
+  return CD.f === 'renew' && CD_COLS.renew && trmCash() ? ['renew', ...cols.filter(k => k !== 'renew')] : cols;
+};
 const cdLastCk = c =>
   c.link
     ? (CG.inbox2 || [])

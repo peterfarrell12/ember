@@ -191,6 +191,7 @@ function chWhere(c) {
     wk = chWeeksWith(c);
   return [
     c.kind === 'live' && !c.link ? 'Invited, not joined yet' : '',
+    trmWhere(c),
     idle == null
       ? ''
       : idle <= 0
@@ -202,7 +203,6 @@ function chWhere(c) {
     st.progN ? st.progN + (st.progWk ? ', week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '') : '',
     st.streak ? st.streak + '-day streak' : '',
     chCkDay(c),
-    trmWhere(c),
     chTheirTime(c),
   ].filter(Boolean);
 }
@@ -222,6 +222,7 @@ A.chSetUp = (_, el) => {
       it('coHabits', 'check', 'Habits'),
       linked && it('mpStartFor', 'book', 'Meal plan', { c: c.id }),
       linked && it('pkgStartFor', 'flag', 'Package', { c: c.id }),
+      trmCan(c) && it('trmEdit', 'cal', 'Term and fee', { c: c.id }),
       (linked || own) && it('rmEdit', 'flag', 'Roadmap'),
       calCan(c, cvData(c)) && it('calAdd', 'cal', 'Something on a day'),
       linked && it('coEv', 'clock', 'Call or event'),

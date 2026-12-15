@@ -38,7 +38,7 @@ await step('a sample client paid monthly: the card says Sample, the fee and what
   await billing(desk, 's0');
   const card = await desk.innerText('#trmCard');
   assert.match(card, /Term and fee[\s\S]*Sample/);
-  assert.match(await desk.innerText('#trmFee'), /€150 a month/);
+  assert.match(await desk.innerText('#trmFeeRow'), /€150 a month/);
   assert.match(await desk.innerText('#trmOwed'), /€150/);
   assert.equal(await desk.locator('#trmPays .trm-p').count(), 3);
 });
@@ -54,7 +54,7 @@ await step('logging the month that was owed leaves nothing owed', async () => {
 await step('a block paid in full that ends this week: the card and the header say so', async () => {
   await billing(desk, 's1');
   assert.match(await desk.innerText('#trmEnds'), /This week/);
-  assert.match(await desk.innerText('#trmFee'), /€450 paid in full/);
+  assert.match(await desk.innerText('#trmFeeRow'), /€450 paid in full/);
   assert.match(await desk.innerText('#chHd .ch-line'), /Term ends/);
 });
 await step('changing a term on a sample client is kept on this device', async () => {
@@ -63,9 +63,11 @@ await step('changing a term on a sample client is kept on this device', async ()
   await desk.selectOption('#trmKind', 'months');
   await settle(desk, 200);
   await desk.fill('#trmLen', '6');
+  await desk.fill('#trmFee', '480');
   await act(desk, 'trmSave');
   await settle(desk, 400);
   assert.match(await desk.innerText('#trmCard'), /6 months/);
+  assert.match(await desk.innerText('#trmFeeRow'), /€480/, 'a changed fee is the fee kept');
   assert.doesNotMatch(await desk.innerText('#trmCard'), /This week/);
 });
 await step('the clients table filters to renewals due and has Term, Renews and Fee columns', async () => {

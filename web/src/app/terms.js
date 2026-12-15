@@ -184,14 +184,16 @@ export function dueDates(/** @type {Term} */ t, /** @type {string} */ d) {
 /** What a term is owed on day d, given what was paid towards it (its fee payments in its currency): the dates
  *  still unpaid (the latest periods, since a payment pays the oldest first), the amount, and what of it is missed. */
 export function owedOn(/** @type {Term} */ t, /** @type {number} */ paid, /** @type {string} */ d) {
+  // counted in money, not whole periods: a part payment takes off what it paid, a refund puts it back
   const due = dueDates(t, d),
     fee = Number(t.fee) || 0,
-    covered = fee > 0 ? Math.floor((paid || 0) / fee + 1e-9) : 0,
-    left = Math.max(due.length - covered, 0),
-    unpaid = left ? due.slice(-left) : [],
+    got = Number(paid) || 0,
     late = plusDays(d, -MISSED_AFTER),
-    missed = unpaid.filter(x => x < late);
-  return { due: due.length, unpaid, out: unpaid.length * fee, missed: missed.length * fee, missedN: missed.length };
+    nLate = due.filter(x => x < late).length,
+    out = fee > 0 ? r2(Math.max(due.length * fee - got, 0)) : 0,
+    missed = fee > 0 ? r2(Math.max(nLate * fee - got, 0)) : 0,
+    unpaid = fee > 0 ? due.slice(Math.min(Math.max(Math.floor(got / fee + 1e-9), 0), due.length)) : [];
+  return { due: due.length, unpaid, out, missed, missedN: unpaid.filter(x => x < late).length };
 }
 
 /** When a term renews or ends after d: a fixed term's end; a rolling fee's next due day; null with neither. */
