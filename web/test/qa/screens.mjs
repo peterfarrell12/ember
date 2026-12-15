@@ -416,6 +416,14 @@ export const COACH_SCREENS = [
     go: setting(sec),
     files: ['08vf-settings.js'],
   })),
+  {
+    id: 'settings.mail',
+    area: 'Settings',
+    name: 'Settings: Email sender',
+    go: setting('mail'),
+    files: ['08vn-mail.js', 'mailsender.js', 'mail.css'],
+    acct: true,
+  },
   // Tour
   {
     id: 'tour',

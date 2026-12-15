@@ -532,6 +532,7 @@ A.signOut = async () => {
   try {
     await pushDropHere(); // this device stops taking the person's notifications
     await wgKeyDrop(); // a coach's widgets can no longer ask the server for counts
+    mailForget(); // the email sender and the news switch are read again by whoever signs in next
     await widgetsClear(); // the widgets show nothing of anyone's once they are signed out
     await signOut();
   } catch (e) {}

@@ -1,0 +1,159 @@
+/* Email sender (Settings, a coach): where the sender stands, the DNS records of a domain of their own, and
+   what Gmail and Yahoo ask of senders. The rows themselves are the Settings layout's (style.css, .st-). */
+.ml-say {
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--muted);
+  border-radius: var(--r);
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  background: var(--surface);
+}
+.ml-say b {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+}
+.ml-say p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ml-say.ml-ready {
+  border-left-color: var(--good);
+}
+.ml-say.ml-paused {
+  border-left-color: var(--ember);
+}
+.ml-say.ml-paused p {
+  color: inherit;
+}
+
+/* a domain's records: one box a record, its name and value each on a line with Copy */
+.ml-recs {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.ml-rec {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 12px 16px;
+  background: var(--surface);
+  min-width: 0;
+}
+.ml-rh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.ml-rh b {
+  font-weight: 700;
+}
+.ml-rh span {
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+}
+.ml-rh em {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ml-rh em .ic {
+  width: 14px;
+  height: 14px;
+}
+.ml-rec.ok .ml-rh em {
+  color: var(--good-ink);
+}
+.ml-rv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.ml-rv small {
+  width: 44px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ml-rv code {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: all;
+}
+.ml-rv .btn {
+  width: auto;
+  flex: none;
+}
+
+/* what is asked of senders: a tick, the rule, and where this sender stands */
+.ml-ck {
+  align-items: flex-start;
+}
+.ml-tick {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.ml-tick .ic {
+  width: 13px;
+  height: 13px;
+}
+.ml-ck.ok .ml-tick {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.ml-ck.na .ml-tick {
+  border-style: dashed;
+}
+.ml-ckw {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.ml-ck.ok .ml-ckw {
+  color: var(--good-ink);
+}
+.ml-never .st-r {
+  min-height: 0;
+}
+@media (max-width: 380px) {
+  .ml-ck {
+    flex-wrap: wrap;
+  }
+  .ml-ck .st-k {
+    flex-basis: calc(100% - 34px);
+  }
+  .ml-ckw {
+    margin-left: 34px;
+  }
+  .ml-rv {
+    flex-wrap: wrap;
+  }
+  .ml-rv code {
+    flex-basis: calc(100% - 54px);
+  }
+}

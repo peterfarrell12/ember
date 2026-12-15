@@ -191,6 +191,27 @@ function coSetSecs() {
         find: ['When you reply', 'Saved replies', 'Times for calls', 'Google Calendar', 'Calendar link', 'Outlook'],
         body: coSetMsg,
       },
+      mailAcct() && {
+        id: 'mail',
+        t: 'Email sender',
+        i: 'send',
+        g: 'Coaching',
+        sub: 'How your emails are signed, where they come from, and your limits. Nothing is sent from this page.',
+        line: mailLine(),
+        find: [
+          'From name',
+          'Reply address',
+          'Business name',
+          'Contact address',
+          'Your own domain',
+          'DNS records',
+          'Sending limit',
+          'Unsubscribe',
+          'Never email again',
+          'Send yourself a test',
+        ],
+        body: coSetMail,
+      },
       pushAcct() && {
         id: 'notif',
         t: 'Notifications',
@@ -498,6 +519,14 @@ function coSetMsg() {
           'Lines you send often, a tap away when you reply',
           String((CO.snips || []).length),
         ),
+        mailAcct() &&
+          stLink(
+            'stGo',
+            'Email sender',
+            'How your emails are signed, and where they come from',
+            esc(mailLine()),
+            'data-sec="mail"',
+          ),
       ],
       '',
     ) +
