@@ -780,7 +780,13 @@ function castStand() {
     },
     castState: async (id, s) => {
       const x = st.casts.find(c => c.id === id);
-      if (x.mode === 'week' ? ['live', 'paused', 'stopped'].includes(s) : s === 'cancelled' && x.state === 'live')
+      if (
+        x.mode === 'week'
+          ? x.state === 'stopped'
+            ? s === 'live'
+            : ['live', 'paused', 'stopped'].includes(s)
+          : s === 'cancelled' && x.state === 'live'
+      )
         x.state = s;
       return x.state;
     },
@@ -1197,6 +1203,8 @@ A.castState = async ({ id, s }) => {
         : now === 'live'
           ? 'Started again. The next one goes on its day.'
           : 'Stopped. Nothing more will go.',
+      now === 'stopped' ? 'good' : '',
+      now === 'stopped' ? { label: 'Undo', act: 'castState', data: { id, s: 'live' } } : null,
     );
   } catch (e) {
     toast(cgWhy(e));

@@ -345,7 +345,9 @@ declare
 begin
   select * into c from public.coach_casts x where x.id = p_id and x.coach_id = me for update;
   if c.id is null then raise exception 'not_found'; end if;
+  -- a weekly one stopped by mistake can be taken back (the Undo on the toast) within ten minutes
   if c.mode = 'week' and c.state in ('live', 'paused') and p_state in ('live', 'paused', 'stopped')
+     or c.mode = 'week' and c.state = 'stopped' and p_state = 'live' and c.updated_at > now() - interval '10 minutes'
      or c.mode = 'once' and c.state = 'live' and p_state = 'cancelled' then
     update public.coach_casts set state = p_state, updated_at = now() where id = c.id;
     return p_state;

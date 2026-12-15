@@ -204,8 +204,14 @@ begin
   perform public.coach_cast_state(wk, 'live');
   perform public.coach_cast_tick();
   if pg_temp.msgs(la) <> before + 1 then raise exception 'starting it again did not send this week'; end if;
-  if public.coach_cast_state(wk, 'stopped') <> 'stopped' or public.coach_cast_state(wk, 'live') <> 'stopped' then
-    raise exception 'a stopped weekly one came back';
+  -- stopped by mistake, it can be taken back for ten minutes, and not after
+  if public.coach_cast_state(wk, 'stopped') <> 'stopped' or public.coach_cast_state(wk, 'live') <> 'live' then
+    raise exception 'a weekly one stopped by mistake could not be taken back';
+  end if;
+  perform public.coach_cast_state(wk, 'stopped');
+  update public.coach_casts set updated_at = now() - interval '11 minutes' where id = wk;
+  if public.coach_cast_state(wk, 'live') <> 'stopped' then
+    raise exception 'a weekly one stopped long ago came back';
   end if;
 
   -- who a weekly one reaches is kept up to date by the app

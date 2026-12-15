@@ -193,6 +193,12 @@ await step(
     await pg.click('#castWeek [data-act="castState"][data-s="stopped"]');
     await pg.waitForTimeout(400);
     assert.equal(await pg.locator('#castWeek').count(), 0, 'a stopped one is gone from Every week');
+    // stopped by mistake: the toast's Undo starts it again
+    await pg.click('.toast [data-act="castState"][data-s="live"]');
+    await pg.waitForSelector('#castWeek');
+    await pg.click('#castWeek [data-act="castState"][data-s="stopped"]');
+    await pg.waitForTimeout(400);
+    assert.equal(await pg.locator('#castWeek').count(), 0, 'stopped again');
   },
 );
 await step('later: waiting in the log, and taken back', async () => {
