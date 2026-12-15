@@ -116,6 +116,8 @@ export const KIND_OF = {
   recipe_items: 'reader',
   recipe_from_page: 'reader',
   coach_help: 'help',
+  lead_find: 'sales',
+  lead_ask: 'sales',
   // a person's own
   parse_text: 'logging',
   parse_photo: 'logging',

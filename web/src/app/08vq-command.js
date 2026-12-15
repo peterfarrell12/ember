@@ -350,9 +350,9 @@ function cmBriefCard(infos, day) {
       total: on.length,
     }),
     b = AI.sample && CO.brief && CO.brief.d === today() ? CO.brief : null;
-  return `<section class="card cm-brief" id="cmBrief" data-tour="dash.brief"><div class="between"><h2>${cmDayName(day)} in brief</h2></div><ul class="cm-bl" id="cmBriefL">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${
+  return `<section class="card cm-brief" id="cmBrief" data-tour="dash.brief"><div class="between"><h2>${cmDayName(day)} in brief</h2>${askOn() && AI.sample ? `<button class="link" data-act="askOpen" id="cmAsk">${ic('spark')} Ask Ember AI</button>` : ''}</div><ul class="cm-bl" id="cmBriefL">${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${
     b
-      ? `<div class="cm-ai" id="coBrief"><div class="between"><b class="small">A longer read</b><span class="src e">Ember AI</span></div>${b.lines.map(l => `<p class="small">${esc(l)}</p>`).join('')}<p class="tiny muted">Ember AI's reading of what your clients share. It can be wrong: the board is the record. <button class="link" data-act="coBriefGo">Write it again</button></p></div>`
+      ? `<div class="cm-ai" id="coBrief"><div class="between"><b class="small">A longer read</b><span class="src e">Ember AI</span></div>${b.lines.map(l => `<p class="small">${esc(l)}</p>`).join('')}<p class="tiny muted">${esc(sourceLine('brief', { clients: b.n || 0 }))} It can be wrong: the board is the record. <button class="link" data-act="coBriefGo">Write it again</button></p></div>`
       : AI.sample
         ? `<button class="btn sm ghost" data-act="coBriefGo" id="coBriefGo" style="align-self:flex-start">${ic('spark')} Ask Ember AI for a longer read</button>`
         : ''

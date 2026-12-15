@@ -1024,7 +1024,10 @@ language sql stable security definer set search_path = public as $$
     where m.coach_id = p_user and m.status = 'active' and x in ('setter', 'closer')
   )
   select case
-    when exists (select 1 from public.coach_links l where l.coach_id = p_user) then null
+    when exists (select 1 from public.coach_links l
+                  where l.coach_id = p_user and l.status in ('invited', 'active', 'paused')) then null
+    when exists (select 1 from public.coach_team_members m
+                  where m.coach_id = p_user and m.status = 'active' and 'coach' = any(m.roles)) then null
     when r.roles @> array['setter', 'closer'] then 'both'
     when r.roles @> array['setter'] then 'setter'
     when r.roles @> array['closer'] then 'closer'
