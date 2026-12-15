@@ -30,7 +30,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000072a7', 'dara@test.invalid');
 -- Johnny coaches Aoife, Brian and four more (six clients, so his rates show); Liam coaches nobody yet
 insert into public.coach_links (id, coach_id, client_id, code, status, coach_name, client_name, share, accepted_at) values
-  ('10000000-0000-0000-0000-0000000072b1', '00000000-0000-0000-0000-0000000072a2', '00000000-0000-0000-0000-0000000072a4', 'TD1', 'active', 'Johnny', 'Aoife Byrne', '{"food":true,"weight":true}', now() - interval '30 days'),
+  ('10000000-0000-0000-0000-0000000072b1', '00000000-0000-0000-0000-0000000072a2', '00000000-0000-0000-0000-0000000072a4', 'TD1', 'active', 'Johnny', 'Aoife Byrne', '{"food":true,"weight":true,"cycle":1}', now() - interval '30 days'),
   ('10000000-0000-0000-0000-0000000072b2', '00000000-0000-0000-0000-0000000072a2', '00000000-0000-0000-0000-0000000072a5', 'TD2', 'active', 'Johnny', 'Brian Kelly', '{"food":true}', now() - interval '3 days');
 insert into auth.users (id, email)
   select ('00000000-0000-0000-0000-0000000073' || lpad(i::text, 2, '0'))::uuid, 'c' || i || '@test.invalid'
@@ -40,9 +40,9 @@ insert into public.coach_links (coach_id, client_id, code, status, coach_name, c
          'TDX' || i, 'active', 'Johnny', 'Client ' || i, now() - interval '60 days'
     from generate_series(1, 4) i;
 insert into public.coach_assign (link_id, data) values
-  ('10000000-0000-0000-0000-0000000072b1', '{"t":{"k":1900}}');
+  ('10000000-0000-0000-0000-0000000072b1', '{"t":{"k":1900},"cyask":{"at":"2026-12-01"}}');
 insert into public.coach_status (link_id, data) values
-  ('10000000-0000-0000-0000-0000000072b1', '{"name":"Aoife Byrne","st":{"logged7":6}}');
+  ('10000000-0000-0000-0000-0000000072b1', '{"name":"Aoife Byrne","st":{"logged7":6},"cy":{"lv":1,"p":["2026-11-20"]}}');
 -- two check-ins: one answered within a day, one waiting three days
 insert into public.coach_checkins (link_id, week, kind, answers, feedback, created_at, feedback_at) values
   ('10000000-0000-0000-0000-0000000072b1', current_date - 7, 'checkin', '[{"q":"How was the week?","a":"Good"}]', 'Well done', now() - interval '7 days', now() - interval '6 days 12 hours'),
@@ -240,6 +240,15 @@ begin
   if (select data -> 't' ->> 'k' from public.coach_assign where link_id = nl) <> '1900' then
     raise exception 'what was set for her carries over';
   end if;
+  -- a cycle she shares with Johnny is never passed on: not the level, not the copy, not his question
+  if (select share ? 'cycle' from public.coach_links where id = nl)
+     or (select data ? 'cy' from public.coach_status where link_id = nl)
+     or (select data ? 'cyask' from public.coach_assign where link_id = nl) then
+    raise exception 'a move never hands her cycle to the new coach';
+  end if;
+  if (select share ->> 'weight' from public.coach_links where id = nl) <> 'true' then
+    raise exception 'the rest of what she shares carries over';
+  end if;
   if (select count(*) from public.coach_checkins where link_id = nl) <> 1
      or (select count(*) from public.coach_checkins where link_id = aoife_link) <> 1 then
     raise exception 'her check-ins are copied, and Johnny keeps his';
@@ -268,11 +277,25 @@ begin
   perform pg_temp.as_user(brian);
   if public.coach_team_move_answer(mv, true, false) <> 'agreed' then raise exception 'a later day waits'; end if;
   if (select status from public.coach_links where id = brian_link) <> 'active' then raise exception 'nothing moves before the day'; end if;
+  -- he can take an agreed move back before its day
+  if public.coach_team_move_answer(mv, false) <> 'declined' then raise exception 'an agreed move can be taken back'; end if;
+  if (select state from public.coach_team_moves where id = mv) <> 'declined' then raise exception 'taken back'; end if;
+  perform pg_temp.as_user(johnny);
+  mv := public.coach_team_move_ask(brian_link, liam::uuid, current_date + 3, 'fit', '');
+  perform pg_temp.as_user(liam);
+  perform public.coach_team_move_take(mv, true);
+  perform pg_temp.as_user(brian);
+  perform public.coach_team_move_answer(mv, true, false);
+  -- he stops sharing before the day: the move goes ahead and he is still not sharing with Liam
+  update public.coach_links set status = 'paused', paused_at = now() where id = brian_link;
   update public.coach_team_moves set on_day = current_date where id = mv;
   if public.coach_team_move_tick() <> 1 then raise exception 'the clock moves him on his day'; end if;
   if (select count(*) from public.coach_checkins c join public.coach_links l on l.id = c.link_id
-       where l.client_id = brian::uuid and l.status = 'active') <> 0 then
+       where l.client_id = brian::uuid and l.status in ('active', 'paused')) <> 0 then
     raise exception 'check-ins go across only when ticked';
+  end if;
+  if (select status from public.coach_links where client_id = brian::uuid and moved_from = brian_link) <> 'paused' then
+    raise exception 'a link he paused stays paused with the new coach';
   end if;
 
   -- a no from the new coach, and a no from the client

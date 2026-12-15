@@ -1103,6 +1103,7 @@ declare global {
   const replyWords: typeof m81.replyWords;
   const figWords: typeof m81.figWords;
   const FIG_NOTES: typeof m81.FIG_NOTES;
+  const FIG_HELP: typeof m81.FIG_HELP;
   const MOVE_REASONS: typeof m81.MOVE_REASONS;
   const moveReason: typeof m81.moveReason;
   const moveState: typeof m81.moveState;

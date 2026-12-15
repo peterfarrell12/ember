@@ -155,7 +155,7 @@ export function figWords(f) {
         ? (f.ck_on_time || 0) + ' of ' + f.ck_due + ' (' + Math.round((100 * (f.ck_on_time || 0)) / f.ck_due) + '%)'
         : 'None due',
     late: String(f.ck_late || 0),
-    reply: small ? 'Under 5 clients' : f.reply_n ? replyWords(f.reply_mins) || '–' : 'No messages',
+    reply: small ? 'Left out' : f.reply_n ? replyWords(f.reply_mins) || '–' : 'No messages',
   };
 }
 /** What each figure means, said under the table. Counted, never estimated. */
@@ -164,6 +164,21 @@ export const FIG_NOTES = [
   'Reply time: the middle of how long a client waited from their first message to their coach’s next one.',
   'A rate is left out for a coach with fewer than five clients, so it never points at one client.',
 ];
+
+/** Each heading of the figures, opened: what it counts. */
+export const FIG_HELP = {
+  came: ['Came', 'Clients who accepted an invitation from this coach in the period, and clients moved to them.'],
+  went: ['Went', 'Coaching that ended in the period, and clients moved on to another coach.'],
+  ontime: [
+    'Check-ins on time',
+    'Weekly check-ins that came in during the period, and how many the coach answered within 48 hours. Left out for a coach with fewer than five clients.',
+  ],
+  late: ['Waiting over 48 h', 'Weekly check-ins that came in and have waited more than 48 hours for an answer.'],
+  reply: [
+    'Reply time',
+    'For each client message that opened a conversation, how long until the coach’s next message; the middle one of those. Left out for a coach with fewer than five clients.',
+  ],
+};
 
 /* ---------- moving a client to another coach ---------- */
 /** Why a client is moved: the database's own list. */
@@ -226,13 +241,18 @@ export function moveWords(w) {
     keeps:
       'What you share stays as you set it, and goes to ' +
       w.to +
-      ' instead. Your programme, targets, habits and plan come with you. ' +
+      ' instead, except a cycle you share, which you can choose again for ' +
+      w.to +
+      '. Your programme, targets and habits come with you; guides, files, meal plans and packages from ' +
+      (w.from || 'your coach') +
+      ' do not. ' +
       (w.from || 'Your coach') +
       ' stops seeing anything of yours on that day.',
+    note: 'A note for ' + w.to + ' from ' + asker,
     ck: 'Let ' + w.to + ' read my past check-ins',
     ckSub:
       'Off unless you tick it. Your conversation with ' + (w.from || 'your coach') + ' stays where it is either way.',
-    no: 'Nothing changes unless you agree, and you can say not now.',
+    no: 'Nothing changes unless you agree. You can say not now, and take back a yes until the day.',
   };
 }
 

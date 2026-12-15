@@ -110,7 +110,7 @@ export function pushRoute(url) {
     i = s.indexOf(':'),
     go = i < 0 ? s : s.slice(0, i),
     id = i < 0 ? '' : s.slice(i + 1);
-  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech'];
+  const known = ['msg', 'ck', 'ckdue', 'c', 'calls', 'leads', 'pay', 'former', 'ech', 'team'];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }
 

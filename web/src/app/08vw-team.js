@@ -309,7 +309,12 @@ function tmCoachesCard() {
     const sub = isTeamCoach(m)
       ? `${m.clients || 0} ${m.clients === 1 ? 'client' : 'clients'}${notAgreedWords(m) ? ' · ' + notAgreedWords(m) : m.clients ? ' · all switched on' : ''}`
       : 'Works in Sales, has no clients';
-    return `<div class="tm-m" data-id="${esc(m.id)}"><span class="av sm">${esc(initials(m.name || 'Coach'))}</span><span class="grow"><b class="ell" style="display:block">${esc(m.name || 'Someone')}</b><span class="tm-rs">${tmRolePills(m)}</span><span class="small muted" style="display:block">${sub}</span></span><button class="btn sm ghost" data-act="tmRoleAsk" data-id="${esc(m.id)}">Change role</button><button class="icon-btn" data-act="tmRemoveAsk" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name || 'them')}">${ic('x')}</button></div>`;
+    const fr = isTeamCoach(m) && TM.figs && (TM.figs.coaches || []).find(f => f.coach === m.coach),
+      fw = fr && figWords(fr),
+      figs = fw
+        ? `<span class="small muted" style="display:block">${fr.small ? `Rates left out under 5 clients` : `On time ${esc(fw.ontime)} · reply ${esc(fw.reply)}`} · last ${TM.figs.days} days</span>`
+        : '';
+    return `<div class="tm-m" data-id="${esc(m.id)}"><span class="av sm">${esc(initials(m.name || 'Coach'))}</span><span class="grow"><b class="ell" style="display:block">${esc(m.name || 'Someone')}</b><span class="tm-rs">${tmRolePills(m)}</span><span class="small muted" style="display:block">${sub}</span>${figs}</span><button class="btn sm ghost" data-act="tmRoleAsk" data-id="${esc(m.id)}">Change role</button><button class="icon-btn" data-act="tmRemoveAsk" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name || 'them')}">${ic('x')}</button></div>`;
   };
   const inv = m => {
     const gone = inviteGone(m);
@@ -448,13 +453,24 @@ function tmFigRows(rows) {
         return `<div class="tm-fr"><div class="between"><b>${esc(f.name)}${f.owner ? ' <span class="pill">You</span>' : ''}${f.status === 'removed' ? ' <span class="pill">Removed</span>' : ''}</b><span class="small">${w.clients} ${f.clients === 1 ? 'client' : 'clients'}</span></div><dl class="tm-dl small"><dt>Came</dt><dd>${esc(w.came)}</dd><dt>Went</dt><dd>${esc(w.went)}</dd><dt>On time</dt><dd>${esc(w.ontime)}</dd><dt>Waiting over 48 h</dt><dd>${esc(w.late)}</dd><dt>Reply time</dt><dd>${esc(w.reply)}</dd></dl></div>`;
       })
       .join('');
-  return `<div class="ctab-w"><table class="ctab tm-ftab"><thead><tr><th>Coach</th><th>Clients</th><th>Came</th><th>Went</th><th>Check-ins on time</th><th>Waiting over 48 h</th><th>Reply time</th></tr></thead><tbody>${rows
+  const hd = (t, k) =>
+      k ? `<th><button class="link" data-act="tmFigHelp" data-k="${k}">${t}</button></th>` : `<th>${t}</th>`,
+    sum = k => rows.reduce((a, f) => a + (num(f[k]) || 0), 0),
+    total =
+      tmOwner() && rows.length > 1
+        ? `<tfoot><tr><td><b>Team</b></td><td class="tn">${sum('clients')}</td><td>${esc(figWords({ new: sum('new'), moved_in: sum('moved_in') }).came)}</td><td>${esc(figWords({ ended: sum('ended'), moved_out: sum('moved_out') }).went)}</td><td></td><td class="tn">${sum('ck_late')}</td><td></td></tr></tfoot>`
+        : '';
+  return `<div class="ctab-w"><table class="ctab tm-ftab"><thead><tr>${hd('Coach')}${hd('Clients')}${hd('Came', 'came')}${hd('Went', 'went')}${hd('Check-ins on time', 'ontime')}${hd('Waiting over 48 h', 'late')}${hd('Reply time', 'reply')}</tr></thead><tbody>${rows
     .map(f => {
       const w = figWords(f);
       return `<tr><td><b>${esc(f.name)}</b>${f.owner ? ' <span class="pill">You</span>' : ''}${f.status === 'removed' ? ' <span class="pill">Removed</span>' : ''}</td><td class="tn">${w.clients}</td><td>${esc(w.came)}</td><td>${esc(w.went)}</td><td>${esc(w.ontime)}</td><td class="tn">${esc(w.late)}</td><td>${esc(w.reply)}</td></tr>`;
     })
-    .join('')}</tbody></table></div>`;
+    .join('')}</tbody>${total}</table></div>`;
 }
+A.tmFigHelp = ({ k }) => {
+  const w = FIG_HELP[k];
+  if (w) openSheet(`${sh(w[0])}<div class="sheet-b stack"><p class="small">${esc(w[1])}</p></div>`);
+};
 function tmFigCard() {
   if (!TM.figs || TM.figs.days !== TM.figDays) tmFigLoad();
   const seg = `<div class="seg tm-seg2" role="group" aria-label="Period">${FIG_DAYS.map(d => `<button data-act="tmFigDays" data-d="${d}" aria-pressed="${TM.figDays === d}">${d} days</button>`).join('')}</div>`,
@@ -484,7 +500,7 @@ function tmMovesCard() {
   return `<section class="card stack" id="tmMoves" data-tour="team.moves"><div class="between"><h2>Moves</h2><button class="btn sm ember" data-act="tmMoveNew">${ic('users')} Move a client</button></div>
     ${open.length ? open.map(tmMoveRow).join('') : '<p class="empty">No move under way.</p>'}
     ${past.length ? `<details class="tm-left"><summary class="small">Earlier (${past.length})</summary>${past.map(tmMoveRow).join('')}</details>` : ''}
-    <p class="tiny muted">A move needs the new coach to take the client on and the client to agree in their app. On the day, what was set for them comes with them; their conversation and notes with the old coach stay where they are, and their past check-ins come only if they tick it.</p></section>`;
+    <p class="tiny muted">A move needs the new coach to take the client on and the client to agree in their app. The client reads the note before agreeing. On the day, their programme, targets and habits come with them (not Library items, and never a cycle they share); their conversation and notes with the old coach stay where they are, and their past check-ins come only if they tick it.</p></section>`;
 }
 /* who a client can be moved to: another coach in the team, or the owner */
 function tmMoveTargets(from) {
@@ -523,7 +539,7 @@ A.tmMoveNew = ({ link } = {}) => {
         .map(x => `<option value="${esc(x.coach)}">${esc(x.name)}</option>`)
         .join('')}</select></label>
       <div class="two"><label class="f">From<input class="inp" type="date" id="tmMvDay" value="${today()}" min="${today()}"></label><label class="f">Why<select class="inp" id="tmMvWhy">${MOVE_REASONS.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select></label></div>
-      <label class="f">A note for the new coach <span class="muted">Optional</span><textarea class="inp" id="tmMvNote" rows="3" maxlength="2000" placeholder="What they should know"></textarea></label>
+      <label class="f">A note for the new coach <span class="muted">Optional. The client reads it too</span><textarea class="inp" id="tmMvNote" rows="3" maxlength="2000" placeholder="What they should know"></textarea></label>
       <p class="tiny muted">The new coach reads the note once the client agrees. The client is asked in their app and nothing changes unless they agree.</p></div>
       <div class="sheet-f"><button class="btn ember" data-act="tmMoveGo">Ask</button></div>`,
   );
@@ -948,8 +964,11 @@ function tmMoveCard() {
     by_owner: v.by_owner,
   });
   if (v.state === 'agreed')
-    return `<section class="card stack" id="tmMoveCard"><div class="tiny muted">About your coaching</div><p class="small">You agreed to move to <b>${esc(v.to)}</b>. ${esc(v.from)} stays your coach until ${esc(niceDate(v.day).toLowerCase())}.</p></section>`;
-  return `<section class="card stack" id="tmMoveCard"><div><div class="tiny muted">About your coaching</div><h2>${esc(w.title)}</h2></div><p class="small">${esc(w.lead)}</p><p class="small">${esc(w.keeps)}</p><button class="chk" id="tmMvCk" data-act="tmTick" aria-pressed="false"><span class="tb"></span><span><b>${esc(w.ck)}</b><small class="muted" style="display:block;font-weight:400">${esc(w.ckSub)}</small></span></button><p class="tiny muted">${esc(w.no)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="tmMoveYes">Agree</button><button class="btn sm ghost" data-act="tmMoveNotNow">Not now</button></div></section>`;
+    return `<section class="card stack" id="tmMoveCard"><div class="tiny muted">About your coaching</div><p class="small">You agreed to move to <b>${esc(v.to)}</b>. ${esc(v.from)} stays your coach until ${esc(niceDate(v.day).toLowerCase())}.</p><div class="row"><button class="btn sm ghost" data-act="tmMoveNotNow">Take back my yes</button></div></section>`;
+  const note = v.note
+    ? `<div class="tm-mvnote"><div class="tiny muted">${esc(w.note)}</div><p class="small">“${esc(v.note)}”</p></div>`
+    : '';
+  return `<section class="card stack" id="tmMoveCard"><div><div class="tiny muted">About your coaching</div><h2>${esc(w.title)}</h2></div><p class="small">${esc(w.lead)}</p>${note}<p class="small">${esc(w.keeps)}</p><button class="chk" id="tmMvCk" data-act="tmTick" aria-pressed="false"><span class="tb"></span><span><b>${esc(w.ck)}</b><small class="muted" style="display:block;font-weight:400">${esc(w.ckSub)}</small></span></button><p class="tiny muted">${esc(w.no)}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="tmMoveYes">Agree</button><button class="btn sm ghost" data-act="tmMoveNotNow">Not now</button></div></section>`;
 }
 const tmMoveAnswer = yes => async (d, el) => {
   const v = CG.move;

@@ -199,7 +199,7 @@ test('figures: reply time in words, and a rate left out under five clients', () 
   });
   const small = figWords({ ...base, clients: 3, small: true, ck_on_time: null, reply_mins: null });
   assert.equal(small.ontime, 'Under 5 clients');
-  assert.equal(small.reply, 'Under 5 clients');
+  assert.equal(small.reply, 'Left out');
   assert.equal(figWords({ ...base, ck_due: 0, reply_n: 0 }).ontime, 'None due');
 });
 
@@ -226,6 +226,11 @@ test('the client is told who asks, who takes them on, what comes with them, and 
   assert.match(w.keeps, /Johnny stops seeing anything of yours on that day/);
   assert.equal(w.ck, 'Let Liam read my past check-ins');
   assert.match(w.ckSub, /Off unless you tick it/);
+  // a cycle is never passed on, and Library items from the old coach are not said to come along
+  assert.match(w.keeps, /except a cycle you share/);
+  assert.match(w.keeps, /guides, files, meal plans and packages from Johnny do not/);
+  assert.equal(w.note, 'A note for Liam from Cillian');
+  assert.match(w.no, /take back a yes until the day/);
   assert.match(
     moveWords({ from: 'Johnny', to: 'Liam', team: 'T', owner: 'C', day: 'today' }).lead,
     /^Johnny would like/,

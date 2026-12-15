@@ -439,3 +439,11 @@
     gap: var(--s2);
   }
 }
+
+.tm-mvnote {
+  border-left: 2px solid var(--line, #ddd);
+  padding-left: 10px;
+}
+.tm-mvnote p {
+  margin: 2px 0 0;
+}

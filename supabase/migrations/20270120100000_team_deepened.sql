@@ -677,10 +677,13 @@ begin
   for attempt in 1..8 loop
     new_code := public.new_coach_code();
     begin
+      -- a link paused by the client ("Stop sharing") stays paused with the new coach; a shared cycle is a
+      -- choice made for one coach on its own screen, so it is never passed on
       insert into public.coach_links (coach_id, client_id, code, status, coach_name, client_name, share, email,
-                                      accepted_at, team_ok, team_ok_at, tz, welcomed_at, moved_from)
-        values (v.to_coach, l.client_id, new_code, 'active', cname, l.client_name, l.share, l.email,
-                now(), l.team_ok, l.team_ok_at, l.tz, now(), l.id)
+                                      accepted_at, paused_at, team_ok, team_ok_at, tz, welcomed_at, moved_from)
+        values (v.to_coach, l.client_id, new_code, l.status, cname, l.client_name,
+                coalesce(l.share, '{}'::jsonb) - 'cycle', l.email,
+                now(), l.paused_at, l.team_ok, l.team_ok_at, l.tz, now(), l.id)
         returning coach_links.id into new_id;
       exit;
     exception when unique_violation then
@@ -690,11 +693,11 @@ begin
   if new_id is null then raise exception 'no_code'; end if;
   -- what was set for them stays in place until the new coach changes it; the copy their app sends carries on
   insert into public.coach_assign (link_id, data)
-    select new_id, a.data from public.coach_assign a where a.link_id = l.id
+    select new_id, coalesce(a.data, '{}'::jsonb) - 'cyask' from public.coach_assign a where a.link_id = l.id
     on conflict (link_id) do update set data = excluded.data;
   insert into public.coach_assign (link_id) values (new_id) on conflict do nothing;
   insert into public.coach_status (link_id, data, updated_at)
-    select new_id, s.data, s.updated_at from public.coach_status s where s.link_id = l.id
+    select new_id, coalesce(s.data, '{}'::jsonb) - 'cy', s.updated_at from public.coach_status s where s.link_id = l.id
     on conflict (link_id) do nothing;
   -- past check-ins and the replies to them, only when the client ticked it: copies, so the old coach keeps theirs
   if v.ck then
@@ -739,7 +742,8 @@ as $$
    order by v.created_at desc limit 1;
 $$;
 
--- The client agrees, or says not now. Agreeing on or after the day moves them at once.
+-- The client agrees, or says not now; an agreed move can still be taken back until its day.
+-- Agreeing on or after the day moves them at once.
 create function public.coach_team_move_answer(p_id uuid, p_yes boolean, p_ck boolean default false) returns text
   language plpgsql security definer set search_path = ''
 as $$
@@ -748,12 +752,17 @@ declare
   v public.coach_team_moves;
 begin
   select x.* into v from public.coach_team_moves x join public.coach_links l on l.id = x.link_id
-   where x.id = p_id and l.client_id = me and x.state = 'taken' for update of x;
+   where x.id = p_id and l.client_id = me and x.state in ('taken', 'agreed') for update of x;
   if v.id is null then raise exception 'not_found'; end if;
+  if v.state = 'agreed' and coalesce(p_yes, false) then return 'agreed'; end if;
   if not coalesce(p_yes, false) then
     update public.coach_team_moves x set state = 'declined', declined_by = 'client', updated_at = now() where x.id = v.id;
     perform public.push_add(v.asked_by, 'team', 'movedone:' || v.id, 'A client', 'Said not now to a move',
                             'team', 'team');
+    if v.to_coach <> v.asked_by then
+      perform public.push_add(v.to_coach, 'team', 'movedone:' || v.id, 'A client', 'Said not now to a move',
+                              'team', 'team');
+    end if;
     return 'declined';
   end if;
   update public.coach_team_moves x set state = 'agreed', ck = coalesce(p_ck, false), updated_at = now()
