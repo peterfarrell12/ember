@@ -943,6 +943,8 @@ declare global {
   const senderMissing: typeof m71.senderMissing;
   const ownInUse: typeof m71.ownInUse;
   const senderState: typeof m71.senderState;
+  const senderWarn: typeof m71.senderWarn;
+  const senderBell: typeof m71.senderBell;
   const fromLine: typeof m71.fromLine;
   const limitWords: typeof m71.limitWords;
   const senderChecks: typeof m71.senderChecks;

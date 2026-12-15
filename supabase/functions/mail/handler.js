@@ -71,7 +71,9 @@ export function createHandler(deps) {
   async function due(cron) {
     if (!(await db.cronOk(cron))) return fail(401, "not_allowed", "Not for you.");
     // the database learns here whether email is switched on, and refuses to queue anything until it is
-    const on = !!(mailer.on && urls.appUrl);
+    // It is on only with the secret that signs delivery notices as well: without it no bounce or complaint
+    // would ever reach the never-email list or the pause rule
+    const on = !!(mailer.on && mailer.hooks && urls.appUrl);
     await db.ready(on, mailer.provider, mailer.shared);
     if (!on) return out(200, { on: false, sent: 0 });
     const rows = await db.claim(40);
