@@ -42,7 +42,7 @@ export const ownInUse = s => s.mode === 'own' && s.domain_state === 'ok' && !!s.
 /**
  * Where a coach's sender stands, as one word and one sentence.
  * @param {Sender | null} s
- * @returns {{ k: 'load' | 'off' | 'setup' | 'paused' | 'hold' | 'ready', line: string, say: string }}
+ * @returns {{ k: 'load' | 'off' | 'setup' | 'paused' | 'hold' | 'warn' | 'ready', line: string, say: string }}
  */
 export function senderState(s) {
   if (!s) return { k: 'load', line: '', say: '' };
@@ -90,7 +90,7 @@ export function senderWarn(s) {
 /**
  * The coach's bell: a sender that was paused, or one with a warning. Counts and reasons only, never an address.
  * The key carries the day it was paused, so a later pause comes up again.
- * @param {Sender} s
+ * @param {Sender & { err?: number }} s
  * @returns {{ key: string, at: string, s: string }[]}
  */
 export function senderBell(s) {
