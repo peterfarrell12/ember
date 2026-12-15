@@ -2,6 +2,7 @@
 // and the email service. No network, and nothing is sent.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { createHandler, messageFor, sharedLocal } from "../functions/mail/handler.js";
 import { makeMailer, parseFrom, domainOk, fromName } from "../functions/_shared/mail.js";
 import { render, bodyHtml, LAYOUTS } from "../functions/_shared/mail-layouts.js";
@@ -109,6 +110,18 @@ test("the layouts: an account kind is fixed words; a coach kind always ends in t
   assert.deepEqual(Object.keys(LAYOUTS).sort(), ["campaign", "coach_news", "reply_confirm", "sender_test", "sequence"]);
 });
 
+test("every kind a migration adds has a layout, and every layout a kind", () => {
+  const dir = new URL("../migrations/", import.meta.url),
+    kinds = new Set();
+  for (const f of readdirSync(dir)) {
+    const sql = readFileSync(new URL(f, dir), "utf8").replace(/--.*$/gm, "");
+    for (const m of sql.matchAll(/insert\s+into\s+public\.email_kind_list\s*\([^)]*\)\s*values([\s\S]*?)(?:on\s+conflict|;)/gi))
+      for (const v of m[1].matchAll(/\(\s*'([a-z][a-z0-9_]*)'\s*,\s*'(account|coach)'\s*\)/g)) kinds.add(v[1]);
+  }
+  assert.ok(kinds.size >= 5, "the kinds were read from the migrations");
+  assert.deepEqual([...kinds].sort(), Object.keys(LAYOUTS).sort(), "a kind with no layout is queued and then fails; a layout with no kind is never used");
+});
+
 test("a message: who it is from on each stream, where replies go, and the one-click unsubscribe", () => {
   const mailer = makeMailer(ENV, {}),
     urls = { appUrl: "https://app.embertrain.test", fnUrl: "https://x.supabase.test/functions/v1" };
@@ -135,6 +148,11 @@ test("the due run: only the database may ask; with no key it says so and sends n
   assert.deepEqual(log, [["ready", false, "", ""]]);
   assert.equal(svc.calls.length, 0);
   assert.equal(state.rows.length, 1, "nothing was claimed");
+  // the key without the secret that signs delivery notices is not on either: bounces would never be heard
+  const half = setup({}, { ...ENV, MAIL_WEBHOOK_SECRET: "" });
+  half.state.rows = [row()];
+  assert.deepEqual((await half.handler.handle({ cron: "cron", body: { do: "due" } })).body, { on: false, sent: 0 });
+  assert.equal(half.svc.calls.length, 0);
 });
 
 test("the due run: each claimed row goes once, paced, with tracking off and its own key", async () => {

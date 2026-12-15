@@ -42,7 +42,7 @@ export const ownInUse = s => s.mode === 'own' && s.domain_state === 'ok' && !!s.
 /**
  * Where a coach's sender stands, as one word and one sentence.
  * @param {Sender | null} s
- * @returns {{ k: 'load' | 'off' | 'setup' | 'paused' | 'hold' | 'ready', line: string, say: string }}
+ * @returns {{ k: 'load' | 'off' | 'setup' | 'paused' | 'hold' | 'warn' | 'ready', line: string, say: string }}
  */
 export function senderState(s) {
   if (!s) return { k: 'load', line: '', say: '' };
@@ -70,7 +70,53 @@ export function senderState(s) {
       line: 'Set up, not switched on',
       say: 'Your sender is ready. Emails to clients and leads are not switched on yet; a test to yourself works.',
     };
+  if (senderWarn(s))
+    return {
+      k: 'warn',
+      line: 'Ready, with a warning',
+      say: `Your sender is working, but ${pct(complaintRate(s))} of your last ${fmt(Number(s.delivered) || 0)} emails were marked as spam. Ember pauses a sender at ${pct(pauseAt(s))}. Email only people who asked for it, and less often for a while.`,
+    };
   return { k: 'ready', line: 'Ready', say: 'Your sender is ready.' };
+}
+const complaintRate = s => {
+  const del = Number(s.delivered) || 0;
+  return del ? (Number(s.complaints) || 0) / del : 0;
+};
+const pauseAt = s => Number((s.limits || {}).pause) || 0.003;
+/** complaints have reached the line Ember warns at (0.1% unless the owner's settings say otherwise) */
+export function senderWarn(s) {
+  return !!s && !s.paused_at && complaintRate(s) >= (Number((s.limits || {}).warn) || 0.001) && complaintRate(s) > 0;
+}
+/**
+ * The coach's bell: a sender that was paused, or one with a warning. Counts and reasons only, never an address.
+ * The key carries the day it was paused, so a later pause comes up again.
+ * @param {Sender & { err?: number }} s
+ * @returns {{ key: string, at: string, s: string }[]}
+ */
+export function senderBell(s) {
+  if (!s || s.err) return [];
+  if (s.paused_at)
+    return [
+      {
+        key: 'mlp:' + String(s.paused_at).slice(0, 10),
+        at: new Date(Date.parse(s.paused_at) || Date.now()).toISOString(),
+        s:
+          {
+            complaints: 'Paused: too many spam complaints',
+            bounces: 'Paused: too many addresses that failed',
+            dns: 'Paused: a DNS record has gone missing',
+          }[s.paused_why] || 'Paused by Ember',
+      },
+    ];
+  if (senderWarn(s) && senderState(s).k === 'warn')
+    return [
+      {
+        key: 'mlw:' + (Number(s.complaints) || 0),
+        at: new Date().toISOString(),
+        s: 'Spam complaints are near the line where sending pauses',
+      },
+    ];
+  return [];
 }
 const PAUSED = {
   complaints:

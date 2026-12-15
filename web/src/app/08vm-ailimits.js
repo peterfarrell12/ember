@@ -236,7 +236,7 @@ function aiAdmHtml() {
   ${stGroup(
     'Requests a day, for each person',
     [
-      num('ailD', 'Own diary', 'Everyone, coach or not', L.diary, 0, 500),
+      num('ailD', 'Own diary', 'Everyone, coach or not', L.diary, 0, 2000),
       num('ailK0', 'A coach’s clients', 'While coach plans are not switched on', L.desk.none, 0, 2000),
       num('ailK1', 'On Starter', '', L.desk.starter, 0, 2000),
       num('ailK2', 'On Pro', '', L.desk.pro, 0, 2000),
@@ -278,7 +278,15 @@ async function aiAdmSave(patch) {
 }
 STV.aiLim = el => {
   const v = Number(el.value);
-  if (!Number.isFinite(v)) return;
+  const lo = Number(el.getAttribute('min')),
+    hi = Number(el.getAttribute('max'));
+  if (!Number.isFinite(v) || el.value === '' || v < lo || v > hi) {
+    // never saved, and never quietly put back as if it had been
+    toast(`Not saved: it has to be between ${fmt(lo)} and ${fmt(hi)}.`, 'bad');
+    const b = document.getElementById('ailAdmB');
+    if (b && AIL.adm) b.innerHTML = aiAdmHtml();
+    return;
+  }
   const p = {
     ailCC: { ceiling: { coach: v } },
     ailCM: { ceiling: { me: v } },

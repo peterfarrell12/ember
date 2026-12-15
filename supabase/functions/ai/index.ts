@@ -104,6 +104,14 @@ const handle = createHandler({
     if (error) throw error;
     return Array.isArray(data) ? data : [];
   },
+  async claim(userId: string, day: string, side: string, max: number) {
+    const { data, error } = await admin.rpc('ai_claim', { p_user: userId, p_day: day, p_side: side, p_max: max });
+    if (error) throw error;
+    return data === true;
+  },
+  async release(userId: string, day: string, side: string) {
+    await admin.rpc('ai_release', { p_user: userId, p_day: day, p_side: side });
+  },
   async warn(day: string, side: string, share: number) {
     await admin.rpc('ai_warn', { p_day: day, p_side: side, p_share: share });
   },
@@ -123,7 +131,7 @@ const handle = createHandler({
   async record(
     userId: string,
     day: string,
-    u: { input: number; output: number; searches: number; cost: number; task: string; kind: string; side: string },
+    u: { input: number; output: number; searches: number; cost: number; task: string; kind: string; side: string; held?: boolean },
   ) {
     const { error } = await admin.rpc('record_ai_use', {
       p_user: userId,
@@ -135,6 +143,7 @@ const handle = createHandler({
       p_output: u.output,
       p_searches: u.searches,
       p_cost: u.cost,
+      p_held: !!u.held,
     });
     if (error) throw error;
   },

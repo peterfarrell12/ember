@@ -253,6 +253,8 @@ A.cgInviteGo = async () => {
     if (!CO.starter.startWhy) delete CO.starter.startWhy;
     saveCO();
     await cgLoad(true);
+    // made for someone in the Sales pipeline: the lead keeps the code, so it joins the client when they accept
+    if (CI.lead) await slInviteMade(CI.lead, inv.code);
     render(); // the invitation shows on the Clients screen behind this sheet
     const msg = inviteMessage(name, me, cgInviteLink(inv.code));
     // with an email, Ember sends the invitation itself once the owner has set up an email sender
@@ -277,7 +279,7 @@ A.cgInviteGo = async () => {
 A.ciAgain = () => {
   for (const id of ['ciFirst', 'ciLast', 'ciMail']) $('#' + id).value = '';
   $('#ciProg').value = '';
-  Object.assign(CI, { first: '', last: '', mail: '', pid: '', made: 0 });
+  Object.assign(CI, { first: '', last: '', mail: '', pid: '', made: 0, lead: '' });
   $('#ciOut').innerHTML = '';
   const go = $('#ciGo');
   go.textContent = 'Add and send the invitation';

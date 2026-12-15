@@ -93,6 +93,11 @@ test('the days a fee fell due, and what is owed and missed', () => {
   assert.equal(owedOn(fiona, 200, d).out, 0);
   // a payment early covers the next period
   assert.equal(owedOn(aoife, 200, d).out, 0);
+  // counted in money: a part payment takes off what it paid, and a refund puts it back
+  assert.equal(owedOn(aoife, 150, d).out, 50);
+  assert.equal(owedOn(aoife, 150, d).missed, 50);
+  assert.equal(owedOn(aoife, 100 - 50, d).out, 150);
+  assert.equal(owedOn({ ...aoife, fee: 250 }, 100, d).out, 400);
   // a closed term stops falling due the day it closed
   assert.deepEqual(dueDates({ ...aoife, ended_on: '2026-12-05', closed: 'left' }, d), ['2026-11-05']);
 });

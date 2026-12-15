@@ -75,7 +75,9 @@ async function mailLoad() {
     ML.s = ML.s || { err: 1 };
   }
   ML.loading = false;
-  mailDraw();
+  // something for the bell is drawn wherever the coach is
+  if (senderBell(ML.s).length) render();
+  else mailDraw();
 }
 /* how it stands, on the row that leads to it */
 function mailLine() {
@@ -85,6 +87,16 @@ function mailLine() {
     return '';
   }
   return ML.s.err ? '' : senderState(ML.s).line;
+}
+/* the coach's bell: their sender paused, or its complaints near the line (mailsender.js). Only for a coach who
+   has set a sender up, and never an address */
+function mlBellRows() {
+  if (!mailAcct()) return [];
+  if (ML.s === null) {
+    mailLoad();
+    return [];
+  }
+  return senderBell(ML.s).map(r => ({ ...r, hot: true, icon: 'flag', who: 'Your email sender', go: 'mail' }));
 }
 const mailWhyOf = e => mailWhy(String((e && e.message) || '').match(/[a-z_]+$/)?.[0] || '');
 async function mailSave(change, rowId) {

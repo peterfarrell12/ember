@@ -81,7 +81,7 @@ async function readPage(env, slug, key) {
 export default {
   /**
    * @param {Request} req
-   * @param {{ ASSETS: { fetch: (u: URL | Request) => Promise<Response> }, SUPABASE_URL: string, SUPABASE_KEY: string }} env
+   * @param {{ ASSETS: { fetch: (u: URL | Request) => Promise<Response> }, SUPABASE_URL: string, SUPABASE_KEY: string, PAGE_KEY?: string }} env
    * @param {{ waitUntil: (p: Promise<unknown>) => void }} ctx
    */
   async fetch(req, env, ctx) {
@@ -189,8 +189,19 @@ export default {
             },
           }),
         );
-      if (f.hp || (f.t0 && Date.now() - f.t0 < 2500))
-        return html(thanksHtml(page, f.first));
+      // a robot's hidden field is thanked and dropped; a send faster than a person types is shown back to check
+      if (f.hp) return html(thanksHtml(page, f.first));
+      if (f.t0 && Date.now() - f.t0 < 2500)
+        return html(
+          pageHtml(page, {
+            ...opts,
+            code: f.s,
+            by: f.by,
+            utm: f.utm,
+            form: { values: f, error: sendError("too_fast") },
+          }),
+          422,
+        );
       let out;
       try {
         const r = await fetch(`${env.SUPABASE_URL}/functions/v1/page`, {
@@ -200,6 +211,8 @@ export default {
             apikey: env.SUPABASE_KEY,
             Authorization: "Bearer " + env.SUPABASE_KEY,
             "X-Ember-Net": req.headers.get("CF-Connecting-IP") || "",
+            // the key the function asks for: only the Worker holds it, so nobody can call it around the checks here
+            "X-Ember-Page": env.PAGE_KEY || "",
           },
           body: JSON.stringify({
             slug,

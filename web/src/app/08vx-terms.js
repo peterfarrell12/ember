@@ -184,7 +184,7 @@ function termCard(c) {
       ${row('Started', esc(trmFmt(t.starts_on)))}
       ${row('Term', t.kind === 'rolling' ? 'Rolling' : esc(t.len + ' ' + (t.kind === 'weeks' ? 'week' : 'month') + (t.len === 1 ? '' : 's')))}
       ${rn ? row(t.kind === 'rolling' ? 'Next due' : 'Ends', esc(trmFmt(rn)) + (band === 'over' ? ' <span class="pill bad">Passed</span>' : band ? ` <span class="pill gold">${band === '7' ? 'This week' : 'Soon'}</span>` : ''), 'trmEnds') : ''}
-      ${trmCash() ? row('Fee', t.fee ? esc(feeWords(t)) : '<span class="muted">None set</span>', 'trmFee') : ''}
+      ${trmCash() ? row('Fee', t.fee ? esc(feeWords(t)) : '<span class="muted">None set</span>', 'trmFeeRow') : ''}
       ${t.fee && trmCash() ? row('Owed', o.out ? esc(amountWords(o.out, t.currency)) + (o.missed ? ` <span class="pill bad">${o.missed === o.out ? 'Late' : esc(amountWords(o.missed, t.currency)) + ' late'}</span>` : '') : 'Nothing', 'trmOwed') : ''}
     </div>
     ${t.note ? `<p class="small" style="white-space:pre-wrap">${esc(t.note)}</p>` : ''}
@@ -204,7 +204,7 @@ function trmPaysHtml(c) {
     .slice(0, 6)
     .map(
       p =>
-        `<div class="trm-p"><span class="grow"><b class="tn">${esc(amountWords(p.amount, p.currency))}</b> <span class="small muted">${esc(trmFmt(p.paid_on))}${word(p.how) ? ' · ' + esc(word(p.how)) : ''}${p.kind && p.kind !== 'fee' ? ' · ' + esc((PAY_FOR.find(f => f[0] === p.kind) || [0, p.kind])[1].toLowerCase()) : ''}</span></span>${p.sale_id || p.sample ? '' : `<button class="link small" data-act="trmPayDrop" data-id="${esc(p.id)}">Remove</button>`}</div>`,
+        `<div class="trm-p"><span class="grow"><b class="tn">${esc(amountWords(p.amount, p.currency))}</b> <span class="small muted">${esc(trmFmt(p.paid_on))}${word(p.how) ? ' · ' + esc(word(p.how)) : ''}${p.kind && p.kind !== 'fee' ? ' · ' + esc((PAY_FOR.find(f => f[0] === p.kind) || [0, p.kind])[1].toLowerCase()) : ''}${p.ref ? ' · Ref ' + esc(p.ref) : ''}</span>${p.note ? `<span class="tiny muted trm-pn">${esc(p.note)}</span>` : ''}</span>${p.sale_id || p.sample ? '' : `<button class="link small" data-act="trmPayDrop" data-id="${esc(p.id)}">Remove</button>`}</div>`,
     )
     .join(
       '',
@@ -488,7 +488,12 @@ A.bulkTerm = () => {
   };
   TRE.many = ids;
   openSheet(
-    `${sh('A term for ' + ids.length + ' client' + (ids.length === 1 ? '' : 's'))}<div class="sheet-b" id="trmForm">${trmFormHtml(false)}<p class="tiny muted">Each gets the same term from the same day. Anyone who already has one has it changed, and a new fee keeps their old one with its dates.</p></div><div class="sheet-f"><button class="btn" data-act="trmBulkGo" id="trmGo">Set for ${ids.length}</button></div>`,
+    `${sh('A term for ' + ids.length + ' client' + (ids.length === 1 ? '' : 's'))}<div class="sheet-b" id="trmForm">${trmFormHtml(false)}${(() => {
+      const had = ids.filter(id => termOf(getClient(id))).length;
+      return had
+        ? `<label class="row small trm-over"><input type="checkbox" id="trmOver"> Also change the term of the ${had === 1 ? 'one who has one' : had + ' who have one'} already</label><p class="tiny muted">Left unticked, anyone with a term keeps it. Ticked, theirs is changed, and a new fee keeps their old one with its dates.</p>`
+        : '<p class="tiny muted">Each gets the same term from the same day.</p>';
+    })()}</div><div class="sheet-f"><button class="btn" data-act="trmBulkGo" id="trmGo">Set for ${ids.length}</button></div>`,
   );
 };
 A.trmBulkGo = async () => {
@@ -497,10 +502,16 @@ A.trmBulkGo = async () => {
   if (!r.ok) return toast(r.err);
   const go = $('#trmGo');
   go.disabled = true;
-  let n = 0;
+  let n = 0,
+    kept = 0;
+  const over = !!($('#trmOver') || {}).checked;
   for (const id of TRE.many || []) {
     const c = getClient(id);
     if (!c) continue;
+    if (!over && termOf(c)) {
+      kept++;
+      continue;
+    }
     if (c.kind === 'sample') {
       const s = trmSample(c);
       s.terms[0] = { ...s.terms[0], ...r.p };
@@ -521,10 +532,10 @@ A.trmBulkGo = async () => {
   }
   await trmLoad(true);
   closeSheet();
+  const want = (TRE.many || []).length - kept;
   toast(
-    n === (TRE.many || []).length
-      ? 'Term set for ' + n
-      : 'Set for ' + n + ' of ' + (TRE.many || []).length + '. Try the rest again.',
+    (n === want ? 'Term set for ' + n : 'Set for ' + n + ' of ' + want + '. Try the rest again.') +
+      (kept ? '. ' + kept + ' kept the term they had.' : ''),
   );
   trmRedraw();
 };
