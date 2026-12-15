@@ -141,13 +141,20 @@ export const SL_SRC = [
   ['story', 'A story'],
   ['post', 'A post'],
   ['bio', 'The link in your bio'],
+  ['li', 'LinkedIn'],
+  ['email', 'An email'],
+  ['partner', 'A partner'],
+  ['client', 'A client'],
+  ['page', 'Your page'],
   ['book', 'Your booking page'],
   ['form', 'Your enquiry form'],
   ['other', 'Somewhere else'],
 ];
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
-export const SL_SRC_PICK = SL_SRC.filter(x => !['qr', 'story', 'post', 'bio', 'social', 'book', 'form'].includes(x[0]));
+export const SL_SRC_PICK = SL_SRC.filter(
+  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'book', 'form'].includes(x[0]),
+);
 
 /** How a conversation was had. */
 export const SL_CH = [
@@ -643,7 +650,20 @@ export function eventWords(e, ctx = {}) {
         tone: b.outcome === 'showed' ? 'good' : 'sys',
       };
     case 'enquiry':
-      return { head: 'Asked from your enquiry form', text: b.t || '', tone: 'them' };
+      return {
+        head: b.again ? 'Asked about coaching again' : 'Asked about coaching',
+        text: [
+          b.t || '',
+          b.heard ? 'Heard about you: ' + b.heard : '',
+          b.by ? 'Sent by: ' + b.by : '',
+          b.again && b.src
+            ? 'This time from ' + (srcWords(b.src) || b.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        tone: 'them',
+      };
     case 'form_sent':
       return { head: who + ' sent them a form', text: b.title || '', tone: 'sys' };
     case 'form_in':

@@ -48,6 +48,7 @@ declare
   c uuid;
   d uuid;
   ev bigint;
+  inb uuid;
   t uuid;
   n integer;
   app uuid;
@@ -234,6 +235,34 @@ begin
   assert r -> 'rows' -> 0 -> 'contracted' is null and r -> 'rows' -> 0 -> 'collected' is null, 'and sees no money until the owner says so';
   update public.coach_sales_settings set body = body || '{"seatMoney":true}' where ws = u_owner::uuid;
   assert (public.sales_figures(u_owner::uuid, today - 1, today, '') -> 'rows' -> 0 ->> 'contracted')::numeric = 1500, 'with the switch on, their own sale''s figure';
+
+  -- ---- an enquiry from the coach's public page: the service role's alone ----
+  assert not has_function_privilege('authenticated', 'public.sales_lead_inbound(uuid, jsonb)', 'execute')
+     and not has_function_privilege('anon', 'public.sales_lead_inbound(uuid, jsonb)', 'execute')
+     and has_function_privilege('service_role', 'public.sales_lead_inbound(uuid, jsonb)', 'execute'),
+    'nobody signed in, and nobody signed out, can hand in an enquiry';
+  inb := public.sales_lead_inbound(u_owner::uuid, '{"first":"Niamh","last":"Daly","email":"Niamh@Example.test","phone":"087 555 0101",
+    "note":"Looking to get strong again","src":"ig","tag":"reel-12","heard":"A friend","by":"Sean","v":"p1",
+    "utm":{"source":"instagram","campaign":"jan"},"consent":{"contact":true}}'::jsonb);
+  assert (select l.kind = 'new' and l.src = 'ig' and l.src_tag = 'reel-12' and l.email = 'niamh@example.test'
+            and l.last_dir = 'them' and l.last_line = 'Looking to get strong again'
+            and l.consent #>> '{page,v}' = 'p1' and (l.consent #>> '{page,said,contact}')::boolean
+            from public.coach_leads l where l.id = inb), 'a new lead, with where they came from and what they agreed to';
+  assert (select e.body ->> 'heard' = 'A friend' and e.body ->> 'by' = 'Sean' and e.body #>> '{utm,campaign}' = 'jan'
+            from public.coach_lead_events e where e.lead_id = inb and e.kind = 'enquiry'), 'what they wrote and how they heard is on their timeline';
+  assert public.sales_lead_inbound(u_owner::uuid, '{"first":"Niamh","email":"niamh@example.test","src":"tt","tag":"other","note":"Still keen"}'::jsonb) = inb,
+    'the same email is the same lead';
+  assert (select l.src = 'ig' and l.src_tag = 'reel-12' and l.last_line = 'Still keen' from public.coach_leads l where l.id = inb),
+    'where they first came from is kept';
+  assert (select count(*) from public.coach_lead_events e where e.lead_id = inb and e.kind = 'enquiry' and (e.body ->> 'again')::boolean
+            and e.body ->> 'src' = 'tt') = 1, 'the second enquiry is written on the same lead, with where it came from';
+  inb := public.sales_lead_inbound(u_owner::uuid, '{"first":"Tomas","email":"tomas.page@example.test"}'::jsonb);
+  assert (select l.src = 'page' and l.last_line = 'Asked about coaching' from public.coach_leads l where l.id = inb), 'no link is the page itself';
+  assert pg_temp.refused(format('select public.sales_lead_inbound(%L, %L)', u_owner, '{"first":"","email":"x@example.test"}'), 'no_name')
+     and pg_temp.refused(format('select public.sales_lead_inbound(%L, %L)', u_owner, '{"first":"A","email":"nope"}'), 'no_email')
+     and pg_temp.refused(format('select public.sales_lead_inbound(%L, %L)', gen_random_uuid(), '{"first":"A","email":"a@example.test"}'), 'not_found'),
+    'a name, an email that could work and a real coach are needed';
+  perform pg_temp.as_user(u_owner);
 
   -- ---- deleting is the owner's, and takes everything about the person ----
   perform pg_temp.as_user(u_setter);
