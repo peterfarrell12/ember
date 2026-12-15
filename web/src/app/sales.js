@@ -510,6 +510,13 @@ export function scriptsOf(settings) {
 export const SL_SCRIPT_MAX = 30;
 
 /* ---------- the timeline ---------- */
+/* a day kept as 2026-12-16, said as Wed 16 Dec */
+const dayShort = d => {
+  const x = new Date(String(d) + 'T12:00:00');
+  return isNaN(x.getTime())
+    ? String(d)
+    : x.toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' });
+};
 /**
  * One line of a lead's history in words.
  * @param {{ kind: string, body?: Record<string, any>, by?: string | null }} e
@@ -578,11 +585,15 @@ export function eventWords(e, ctx = {}) {
     case 'src':
       return { head: 'Also came from ' + (srcWords(b.src) || b.src || 'somewhere else'), text: '', tone: 'sys' };
     case 'task':
-      return { head: who + ' set a follow-up', text: (b.what || '') + (b.due ? ' · ' + b.due : ''), tone: 'sys' };
+      return {
+        head: who + ' set a follow-up',
+        text: (b.what || '') + (b.due ? ' · for ' + dayShort(b.due) : ''),
+        tone: 'sys',
+      };
     case 'task_moved':
       return {
         head: who + ' moved a follow-up',
-        text: (b.what || '') + (b.due ? ' · now ' + b.due : '') + (b.why ? ' · ' + b.why : ''),
+        text: (b.what || '') + (b.due ? ' · now ' + dayShort(b.due) : '') + (b.why ? ' · ' + b.why : ''),
         tone: 'sys',
       };
     case 'task_done':

@@ -67,7 +67,8 @@
     "qa": "node test/qa/run.mjs",
     "qa:full": "node test/qa/run.mjs --full",
     "qa:client": "node test/qa/client.mjs",
-    "qa:own": "node test/qa/own.mjs"
+    "qa:own": "node test/qa/own.mjs",
+    "qa:sales": "node test/qa/sales.mjs"
   },
   "devDependencies": {
     "@capacitor/android": "8.6.2",
