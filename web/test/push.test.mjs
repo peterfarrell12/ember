@@ -18,6 +18,7 @@ import {
   pushHow,
   ANDROID_PUSH,
 } from '../src/app/push.js';
+import * as pushMod from '../src/app/push.js';
 
 // the kinds are the rows of push_kind_list: each migration adds its own with one line,
 //   insert into public.push_kind_list (k, who) values ('sale_call', 'coach') on conflict do nothing;
@@ -42,7 +43,11 @@ function dbKinds() {
 
 test('every kind the app offers is one the database keeps, and the other way round', () => {
   assert.ok(listAt >= 0, 'push_kind_list is made by a migration');
-  const app = new Set([...PUSH_COACH, ...PUSH_CLIENT, ...PUSH_OWN].map(k => k.k));
+  // every list of kinds push.js exports (PUSH_COACH, PUSH_CLIENT, PUSH_OWN, and any a later thread adds)
+  const lists = Object.entries(pushMod).filter(
+    ([n, v]) => /^PUSH_[A-Z]+$/.test(n) && n !== 'PUSH_LEVELS' && Array.isArray(v),
+  );
+  const app = new Set(lists.flatMap(([, v]) => v.map(k => k.k)));
   assert.deepEqual([...app].sort(), [...dbKinds()].sort());
 });
 
