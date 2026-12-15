@@ -131,7 +131,7 @@ try {
       assert.equal(await pg.locator('#coQueue').count(), 0, 'the coaching cards are not drawn');
       assert.match(await pg.innerText('#bkSample'), /Sample/);
       assert.ok((await pg.locator('#bkTiles .bk-t').count()) >= 5);
-      assert.match(await pg.innerText('#bkLine'), /^Last week/);
+      assert.match(await pg.innerText('#bkLine'), /^This week so far: [^:]*\d+ leads in, /);
       assert.ok(await fits(pg));
       await shot(pg, 'biz-1440-light');
     },
@@ -163,6 +163,30 @@ try {
     assert.match(await tile.innerText(), /Target 500/);
     assert.match(await tile.innerText(), /Behind|Close|On target/);
     assert.match(await pg.innerText('#bkLine'), /Behind target on leads in/i);
+  });
+
+  await step('a mistyped first target is put right this week; Close stays under On target', async () => {
+    await pg.click('[data-act="bkTargets"]');
+    await pg.waitForSelector('#bkTgB');
+    assert.equal(await pg.inputValue('#bkTgB [data-tg="leads"][data-per="w"]'), '500');
+    await pg.fill('#bkTgB [data-tg="leads"][data-per="w"]', '20');
+    await pg.fill('#bkOn', '50');
+    await pg.fill('#bkClose', '90');
+    await pg.fill('#bkTz', 'Mars/Phobos');
+    await pg.click('[data-act="bkTargetsSave"]');
+    assert.match(await pg.innerText('.toast >> nth=-1'), /does not know that time zone/);
+    await pg.fill('#bkTz', 'Europe/Dublin');
+    await pg.click('[data-act="bkTargetsSave"]');
+    await pg.waitForSelector('#bkTgB', { state: 'detached' });
+    assert.match(await pg.locator('#bkTiles .bk-t[data-k="leads"]').innerText(), /Target 20\b/);
+    await pg.click('[data-act="bkTargets"]');
+    await pg.waitForSelector('#bkTgB');
+    assert.equal(await pg.inputValue('#bkTgB [data-tg="leads"][data-per="w"]'), '20');
+    assert.deepEqual([await pg.inputValue('#bkOn'), await pg.inputValue('#bkClose')], ['50', '49']);
+    await pg.fill('#bkOn', '100');
+    await pg.fill('#bkClose', '80');
+    await pg.click('[data-act="bkTargetsSave"]');
+    await pg.waitForSelector('#bkTgB', { state: 'detached' });
   });
 
   await step('Arrange hides a card and puts it back', async () => {
