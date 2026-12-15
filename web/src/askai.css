@@ -1,0 +1,234 @@
+/* Ask Ember AI and the Ember AI page (08vz-askai.js, 08vz-aimemory.js). Spacing is the --s1..--s7 scale. */
+.aip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.aip-g {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: minmax(0, 1fr);
+}
+.aip-m,
+.aip-s {
+  min-width: 0;
+  gap: var(--s4);
+}
+.aip-desk .aip-g {
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  align-items: start;
+  gap: var(--s5);
+}
+.aip-foot {
+  margin: 0;
+}
+.aip .st-l .st-k b {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.aip .st-l .st-k b .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+/* the box */
+.ask-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.ask-in {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.ask-in .inp {
+  flex: 1;
+  min-width: 0;
+}
+.ask-in .btn {
+  flex: none;
+  width: auto;
+}
+.ask-a .link {
+  align-self: flex-start;
+}
+.ask-sug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.ask-sug .chip {
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  padding: var(--s1) var(--s3);
+  line-height: 1.3;
+}
+.ask-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+/* an answer */
+.ask-l {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.ask-l:empty {
+  display: none;
+}
+.ask-a {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  min-width: 0;
+}
+.ask-a > * {
+  margin: 0;
+}
+.ask-q {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ask-t {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.ask-w {
+  gap: var(--s2);
+  align-items: baseline;
+}
+.ask-r {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3);
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px dashed var(--line);
+}
+.ask-r p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ask-rows {
+  display: flex;
+  flex-direction: column;
+}
+.ask-rows .crow {
+  padding-left: 0;
+  padding-right: 0;
+}
+.ask-f {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding-top: var(--s1);
+}
+.ask-src {
+  padding-top: var(--s2);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ask-err {
+  color: var(--bad);
+}
+
+/* today's allowance */
+.ai-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.ai-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ai-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+}
+.ai-bar i.hot {
+  background: var(--ember);
+}
+
+/* what Ember AI knows */
+.mem {
+  gap: var(--s5);
+}
+.mem section {
+  gap: var(--s3);
+}
+.mem .st-gh {
+  margin: 0;
+}
+.mem-f {
+  gap: var(--s1);
+}
+.mem-in {
+  display: flex;
+  gap: var(--s1);
+  align-items: center;
+}
+.mem-in .inp {
+  flex: 1;
+  min-width: 0;
+}
+.mem-l {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.mem-l .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mem-add {
+  gap: var(--s2);
+}
+.mem-w {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.mem-w .chip {
+  gap: var(--s1);
+  padding-right: var(--s1);
+}
+.mem-w .chip .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.chip.ask .ic {
+  width: 18px;
+  height: 18px;
+}
+
+/* on a phone the Ask button takes the place of the word beside the mark: the bar below already says Coach */
+@media (max-width: 439px) {
+  body:has(#chipAsk:not(.hide)) #brandTag {
+    display: none;
+  }
+}

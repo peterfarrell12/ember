@@ -1,4 +1,5 @@
-// Supabase Edge Function entry point for `page`: an enquiry from a coach's public page. The logic is in
+// Supabase Edge Function entry point for `page`: an enquiry, a magnet's or a form's send, or a download, from a
+// coach's public page. The logic is in
 // handler.js. It is called only by the site's Worker, which sends PAGE_KEY (verify_jwt is off in config.toml, as the visitor
 // has no account); the database function it asks is open to the service role alone.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -19,6 +20,20 @@ const handle = createHandler({
     const { data, error } = await admin.rpc("coach_page_enquire", { p_slug: slug, p, p_net: net });
     if (error) throw new Error(error.message);
     return data;
+  },
+  async take(slug: string, code: string, p: unknown, net: string) {
+    const { data, error } = await admin.rpc("coach_page_take", { p_slug: slug, p_code: code, p, p_net: net });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+  // a magnet's file: a link of six hours to the private file, made only for a key that still holds
+  async download(key: string) {
+    const { data, error } = await admin.rpc("coach_page_download", { p_key: key });
+    if (error) throw new Error(error.message);
+    if (!data || !data.path) return null;
+    const signed = await admin.storage.from("coach-files").createSignedUrl(data.path, 6 * 3600, { download: data.name });
+    if (signed.error || !signed.data) throw new Error(signed.error?.message || "sign");
+    return { url: signed.data.signedUrl, name: data.name };
   },
 });
 

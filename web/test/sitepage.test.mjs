@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   pageHtml,
+  formOf,
   thanksHtml,
   sendError,
   sitemapXml,
@@ -12,6 +13,10 @@ import {
   codeOf,
   seoOf,
   inkOn,
+  itemHtml,
+  itemThanksHtml,
+  sectionsOf,
+  itemCodeOf,
 } from '../../site/src/page.js';
 import worker from '../../site/src/worker.js';
 
@@ -219,4 +224,133 @@ test('robots.txt and the sitemap', async () => {
   } finally {
     w.done();
   }
+});
+
+// offers, results, FAQs, a team's coaches, lead magnets and forms on their own (build thread 38)
+const DEEP = {
+  ...PAGE,
+  ord: ['about', 'offers', 'results', 'faqs'],
+  plans: [
+    { n: 'Online coaching', l: 'Weekly check-ins', pts: ['A programme', '<b>Food</b>'], from: 'from €120 a month' },
+  ],
+  results: [{ words: 'Deadlift up 40 kg in 12 weeks.', who: 'Sean', fig: '+40 kg' }],
+  faqs: [{ q: 'Do I need a gym?', a: 'No.' }],
+  team: [{ name: 'Tom Ryan', line: 'Running' }],
+  magnets: [{ code: 'meal-guide', title: 'The 5-day meal guide', line: 'Simple meals' }],
+  forms: [{ code: 'jan-group', title: 'January group' }],
+};
+
+test("offers are cards with the coach's own figure, results say who checked them, and FAQs fold", () => {
+  const h = pageHtml(DEEP, {});
+  assert.match(h, /class="offer"/);
+  assert.match(h, /from €120 a month/);
+  assert.ok(h.includes('&lt;b&gt;Food&lt;/b&gt;'));
+  assert.match(h, /Shared by Aoife Brennan\. Not checked by Ember\./);
+  assert.match(h, /\+40 kg/);
+  assert.match(h, /<details class="faq"><summary>Do I need a gym\?/);
+  assert.ok(!/star|rating|review/i.test(h.replace(/preview/gi, '')));
+  // the team's coaches were not placed by the coach, so they come at the end rather than being lost
+  assert.deepEqual(
+    sectionsOf(DEEP).map(s => s.k),
+    ['about', 'offers', 'results', 'faqs', 'team'],
+  );
+  assert.match(h, /href="\/aoife-fit\/meal-guide"/);
+  assert.match(h, /Free download/);
+});
+
+test("a magnet's page asks two things apart, nothing ticked, and is never indexed", () => {
+  const it = {
+    kind: 'magnet',
+    page: { slug: 'aoife-fit', name: 'Aoife Brennan', open: true },
+    code: 'meal-guide',
+    title: 'The 5-day meal guide',
+  };
+  const h = itemHtml(it, { code: 'bio' });
+  assert.match(h, /action="\/aoife-fit\/meal-guide"/);
+  assert.match(h, /may send you this download/);
+  assert.ok(!/checked/.test(h));
+  assert.match(h, /noindex/);
+  const done = itemThanksHtml(it, { first: 'Orla', key: 'a'.repeat(36) });
+  assert.match(done, /href="\/_d\/a{36}"/);
+  assert.match(done, /seven days/);
+  assert.ok(!/_d\//.test(itemThanksHtml(it, { first: 'Orla', key: '../x' })));
+});
+
+test('a form on its own draws its questions, and says when it is full or closed', () => {
+  const it = {
+    kind: 'form',
+    page: { slug: 'aoife-fit', name: 'Aoife Brennan' },
+    code: 'jan-group',
+    title: 'January group',
+    qs: [
+      { q: 'Which days?', k: 'one', opts: ['Weekdays', 'Weekends'] },
+      { q: 'Trained before?', k: 'yn' },
+      { q: 'Anything else?', k: 'text' },
+    ],
+  };
+  const h = itemHtml(it, {});
+  assert.match(h, /name="a0"/);
+  assert.match(h, /type="radio" name="a1" value="Yes"/);
+  assert.match(h, /<textarea name="a2"/);
+  assert.match(itemHtml({ ...it, full: true }, {}), /This is full\./);
+  assert.ok(!/<form/.test(itemHtml({ ...it, closed: true }, {})));
+  assert.equal(itemCodeOf('enquire'), '');
+  assert.equal(itemCodeOf('Jan-Group'), 'jan-group');
+});
+
+test("a magnet's send goes to the server function with its code, and the thank-you gives the download", async () => {
+  const it = { kind: 'magnet', page: { slug: 'aoife-fit', name: 'Aoife Brennan' }, code: 'meal-guide', title: 'Guide' };
+  const w = env({
+    coach_page_web: () => PAGE,
+    coach_page_item: () => it,
+    page: () => ({ ok: true, first: 'Orla', kind: 'magnet', key: 'b'.repeat(36) }),
+  });
+  try {
+    const g = await w.go('/aoife-fit/meal-guide');
+    assert.equal(g.status, 200);
+    assert.equal(g.headers.get('X-Robots-Tag'), 'noindex');
+    const r = await w.go('/aoife-fit/meal-guide', form({ s: 'bio', news: '1' }));
+    assert.match(await r.text(), /href="\/_d\/b{36}"/);
+    const sent = w.calls.find(c => c.url.endsWith('/functions/v1/page'));
+    assert.equal(sent.body.code, 'meal-guide');
+    assert.equal(sent.body.news, true);
+    assert.equal(sent.body.note, undefined);
+  } finally {
+    w.done();
+  }
+});
+
+test('a download key turns into a redirect to the file, and an old key says it has expired', async () => {
+  const w = env({
+    page: b =>
+      b.download === 'c'.repeat(36)
+        ? { ok: true, url: 'https://db.example/storage/x?token=t', name: 'G.pdf' }
+        : { error: 'gone' },
+  });
+  try {
+    const ok = await w.go('/_d/' + 'c'.repeat(36));
+    assert.equal(ok.status, 302);
+    assert.equal(ok.headers.get('Location'), 'https://db.example/storage/x?token=t');
+    assert.equal(ok.headers.get('Cache-Control'), 'no-store');
+    const old = await w.go('/_d/' + 'd'.repeat(36));
+    assert.equal(old.status, 410);
+    assert.match(await old.text(), /expired/);
+    assert.equal((await w.go('/_d/nope')).status, 410);
+  } finally {
+    w.done();
+  }
+});
+
+test("a team's page asks which coach, optionally, from the coaches it lists only", () => {
+  const h = pageHtml({ ...DEEP, open: true }, {});
+  assert.match(
+    h,
+    /Which coach\? <span class="opt">optional<\/span><select name="which"><option value="">Any of us<\/option><option>Tom Ryan<\/option>/,
+  );
+  assert.doesNotMatch(pageHtml({ ...DEEP, open: true, team: [] }, {}), /name="which"/);
+  const fd = new Map([
+    ['first', 'Ann'],
+    ['which', 'Tom Ryan'],
+  ]);
+  assert.equal(formOf({ get: k => fd.get(k) }).which, 'Tom Ryan');
 });

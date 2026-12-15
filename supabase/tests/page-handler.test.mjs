@@ -123,3 +123,76 @@ test("only the Worker's key gets in: without it, or with the function's key unse
   assert.equal(keyOk(KEY, KEY), true);
   assert.equal(keyOk("", ""), false);
 });
+
+// lead magnets, forms on their own and downloads (build thread 38)
+function setup2() {
+  const asked = [];
+  const raw = createHandler({
+    secret: "test-secret",
+    pageKey: KEY,
+    now: () => NOW,
+    enquire: async () => {
+      throw new Error("not this one");
+    },
+    take: async (slug, code, p, net) => {
+      asked.push({ slug, code, p, net });
+      return code === "guide"
+        ? { ok: true, first: p.first, kind: "magnet", key: "a".repeat(36) }
+        : { ok: true, first: p.first, kind: "form" };
+    },
+    download: async (k) => (k === "b".repeat(36) ? { url: "https://files.example/x", name: "Guide.pdf" } : null),
+  });
+  const handle = (r) => raw({ key: KEY, ...r });
+  return { handle, asked };
+}
+
+test("a magnet's send goes to take, without a note, and gives its key back once", async () => {
+  const { handle, asked } = setup2();
+  const out = await handle({ method: "POST", body: { ...FORM, code: "guide" }, net: "198.51.100.1" });
+  assert.equal(out.status, 200);
+  assert.deepEqual(out.body, { ok: true, first: "Niamh", kind: "magnet", key: "a".repeat(36) });
+  assert.equal(asked[0].code, "guide");
+  assert.equal(asked[0].p.note, undefined);
+  assert.equal(asked[0].p.heard, undefined);
+});
+
+test("a form's answers are cut to five, each a string of 400 at most", async () => {
+  const { handle, asked } = setup2();
+  const answers = ["Weekends", 7, "x".repeat(900), "", "Yes", "sixth"];
+  const out = await handle({ method: "POST", body: { ...FORM, code: "jan-group", answers }, net: "" });
+  assert.equal(out.body.kind, "form");
+  assert.equal(out.body.key, undefined);
+  assert.deepEqual(asked[0].p.answers.length, 5);
+  assert.equal(asked[0].p.answers[1], "");
+  assert.equal(asked[0].p.answers[2].length, 400);
+});
+
+test("a bad code is refused before the database is asked", async () => {
+  const { handle, asked } = setup2();
+  const out = await handle({ method: "POST", body: { ...FORM, code: "../x" }, net: "" });
+  assert.equal(out.status, 400);
+  assert.equal(asked.length, 0);
+});
+
+test("a download gives a link for a key that holds, and gone for any other", async () => {
+  const { handle } = setup2();
+  const ok = await handle({ method: "POST", body: { download: "b".repeat(36) }, net: "" });
+  assert.deepEqual(ok.body, { ok: true, url: "https://files.example/x", name: "Guide.pdf" });
+  const no = await handle({ method: "POST", body: { download: "c".repeat(36) }, net: "" });
+  assert.equal(no.status, 404);
+  const bad = await handle({ method: "POST", body: { download: "not-a-key" }, net: "" });
+  assert.equal(bad.body.error, "gone");
+});
+
+// the email a free download sends (build thread 38): fixed words, the link to the download, and nothing more
+import { render as mailRender } from "../functions/_shared/mail-layouts.js";
+test("the download email carries only the link, the title and the names", () => {
+  const link = "https://embertrain.com/_d/" + "a".repeat(36);
+  const m = mailRender("magnet", "account", { first: "Niamh Kelly", coach: "Aoife <b>B</b>", title: "Seven breakfasts", link, weight: "82 kg" }, { appUrl: "https://app.embertrain.test" });
+  assert.equal(m.subject, "Seven breakfasts");
+  assert.match(m.text, /^Hi Niamh,/);
+  assert.ok(m.text.includes(link));
+  assert.ok(m.html.includes(link));
+  assert.doesNotMatch(m.text + m.html, /82 kg|<b>/);
+  assert.equal(mailRender("magnet", "account", { link: "https://evil.example/x" }, { appUrl: "" }), null);
+});
