@@ -1355,6 +1355,7 @@ declare global {
   const RATE_MIN: typeof m93.RATE_MIN;
   const bzPlus: typeof m93.bzPlus;
   const bzMonday: typeof m93.bzMonday;
+  const bzDays: typeof m93.bzDays;
   const bzDayIn: typeof m93.bzDayIn;
   const PERIODS: typeof m93.PERIODS;
   const periodRange: typeof m93.periodRange;

@@ -1,4 +1,4 @@
--- Coach Command's targets and settings on the server (20270209100000_biz_targets.sql): who may read and write
+-- Coach Command's targets and settings on the server (20270210100000_biz_targets.sql): who may read and write
 -- them, what is checked, and that a target which has graded a week or month can never change.
 -- Runs in one transaction and rolls everything back. Against the local Supabase:
 --   psql "$(npx supabase status -o env | sed -n 's/^DB_URL="\(.*\)"/\1/p')" -v ON_ERROR_STOP=1 -f supabase/tests/biz-targets.sql

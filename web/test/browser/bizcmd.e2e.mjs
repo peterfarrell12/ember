@@ -200,6 +200,44 @@ try {
     await pg.keyboard.press('Escape');
   });
 
+  await step('two dates the coach chooses: counted between them and compared with as many days before', async () => {
+    const t = new Date(),
+      iso = d => d.toISOString().slice(0, 10),
+      to = iso(t),
+      from = iso(new Date(t.getTime() - 13 * 864e5));
+    await pg.selectOption('#bkP', 'x');
+    await pg.waitForSelector('#bkDa');
+    await pg.fill('#bkDa', from);
+    await pg.fill('#bkDb', to);
+    await pg.click('[data-act="bkDatesSave"]');
+    await pg.waitForFunction(() => /^x:/.test(document.querySelector('#bkP').value));
+    assert.equal(await pg.inputValue('#bkP'), 'x:' + from + ':' + to);
+    assert.match(await pg.innerText('#bkBar [data-act="bkCmp"]'), /Against the 14 days before/);
+    // the second date cannot be after today
+    await pg.selectOption('#bkP', 'x');
+    await pg.waitForSelector('#bkDa');
+    await pg.evaluate(() => (document.querySelector('#bkDb').value = '2999-01-01'));
+    await pg.click('[data-act="bkDatesSave"]');
+    await pg.waitForSelector('.toast >> text=cannot be after today');
+    await pg.keyboard.press('Escape');
+    await pg.selectOption('#bkP', 'tw');
+    await pg.waitForFunction(() => document.querySelector('#bkP').value === 'tw');
+  });
+
+  await step('Arrange chooses the four figures on the Coaching half, and puts the usual four back', async () => {
+    await pg.click('[data-act="bkArrange"]');
+    await pg.waitForSelector('#bkStripPick');
+    const on = () => pg.locator('#bkStripPick [aria-pressed="true"]').count();
+    assert.equal(await on(), 4);
+    assert.ok((await pg.locator('#bkStripPick button[disabled]').count()) > 0, 'a fifth cannot be added');
+    await pg.click('#bkStripPick [aria-pressed="true"] >> nth=0');
+    await pg.waitForFunction(() => document.querySelectorAll('#bkStripPick [aria-pressed="true"]').length === 3);
+    assert.equal(await pg.locator('#bkStripPick button[disabled]').count(), 0);
+    await pg.click('#bkArr [data-act="bkStripReset"]');
+    await pg.waitForFunction(() => document.querySelectorAll('#bkStripPick [aria-pressed="true"]').length === 4);
+    await pg.keyboard.press('Escape');
+  });
+
   await step('Export gives a spreadsheet that says it is sample figures and names nobody', async () => {
     await pg.click('[data-act="bkExport"]');
     const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-act="bkCsv"][data-u="w"]')]);

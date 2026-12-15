@@ -275,11 +275,15 @@ function bkTile(m, f) {
 
 /* ---------- the half itself ---------- */
 function bkBar(m, phone) {
-  const opts = PERIODS.map(([k, l]) => `<option value="${k}" ${m.r.p === k ? 'selected' : ''}>${l}</option>`).join('');
+  const own = m.r.p.startsWith('x:'),
+    opts =
+      PERIODS.map(([k, l]) => `<option value="${k}" ${m.r.p === k ? 'selected' : ''}>${l}</option>`).join('') +
+      (own ? `<option value="${esc(m.r.p)}" selected>${esc(m.r.label)}</option>` : '') +
+      `<option value="x">${own ? 'Other dates…' : 'Two dates…'}</option>`;
   return `<div class="bk-bar" id="bkBar"><label class="bk-per"><span class="sr">Period</span><select class="inp sm" id="bkP" aria-label="Period">${opts}</select></label>${
     phone
       ? ''
-      : `<button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button>`
+      : `<button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : m.r.unit === 'x' ? 'the ' + bzDays(m.r.from, m.r.to) + ' days' : 'the week'} before</button>`
   }<span class="grow"></span><button class="btn sm ghost" data-act="bkTargets" data-tour="biz.targets" aria-label="Targets">${ic('target')}<span class="bk-bl"> Targets</span></button><button class="btn sm ghost" data-act="bkExport" aria-label="Export">${ic('upload')}<span class="bk-bl"> Export</span></button>${
     phone ? '' : `<button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button>`
   }</div>`;
@@ -293,6 +297,10 @@ document.addEventListener('change', e => {
   const el = /** @type {HTMLSelectElement} */ (e.target);
   if (!el) return;
   if (el.id === 'bkP') {
+    if (el.value === 'x') {
+      el.value = bkPeriod();
+      return A.bkDates();
+    }
     BK.p = el.value;
     bkKeep('bzP', BK.p);
     render();
@@ -302,6 +310,32 @@ document.addEventListener('change', e => {
     render();
   }
 });
+
+/* two dates of the coach's own: up to two years apart, and never past today */
+const BK_SPAN_MAX = 731;
+A.bkDates = () => {
+  const r = periodRange(bkPeriod(), today()),
+    t = today();
+  openSheet(
+    `${sh('Two dates')}<div class="sheet-b"><p class="small muted">Every figure is counted from the first day to the second, both kept. A stretch that runs to today is graded by how much of it has gone.</p><div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="f grow">From<input class="inp" type="date" id="bkDa" value="${r.from}" max="${t}"></label><label class="f grow">To<input class="inp" type="date" id="bkDb" value="${r.to > t ? t : r.to}" max="${t}"></label></div></div><div class="sheet-f"><button class="btn" data-act="bkDatesSave">Show these dates</button></div>`,
+    true,
+  );
+};
+A.bkDatesSave = () => {
+  const a = $('#bkDa').value,
+    b = $('#bkDb').value,
+    t = today(),
+    ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!ok(a) || !ok(b)) return toast('Choose both dates.');
+  const from = a <= b ? a : b,
+    to = a <= b ? b : a;
+  if (to > t) return toast('The second date cannot be after today.');
+  if (bzDays(from, to) > BK_SPAN_MAX) return toast('Two years apart at most.');
+  BK.p = 'x:' + from + ':' + to;
+  bkKeep('bzP', BK.p);
+  closeSheet();
+  render();
+};
 
 const BK_CARDS = /** @type {const} */ ([
   ['trend', 'Trend of one figure'],
@@ -433,7 +467,7 @@ function bkHalf(phone) {
         }</section>`
   }<div class="bk-cols">${cards}</div>${
     phone
-      ? `<div class="bk-foot"><button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button><button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button></div>`
+      ? `<div class="bk-foot"><button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : m.r.unit === 'x' ? 'the ' + bzDays(m.r.from, m.r.to) + ' days' : 'the week'} before</button><button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button></div>`
       : ''
   }</div>`;
 }
@@ -670,8 +704,37 @@ function bkArrHtml() {
         on = !lay.off.includes(k);
       return `<div class="dh-ar"><span class="grow">${name}</span><button class="btn sm ghost ic-only" data-act="bkMove" data-k="${k}" data-d="-1" aria-label="Move ${name} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="btn sm ghost ic-only" data-act="bkMove" data-k="${k}" data-d="1" aria-label="Move ${name} down" ${i < lay.o.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button>${stSwitch('bkFlip', on, 'Show ' + name, `data-k="${k}"`)}</div>`;
     })
-    .join('')}</div>${bkRec().lay ? '<button class="link" data-act="bkLayReset">Put it back as it was</button>' : ''}`;
+    .join(
+      '',
+    )}</div>${bkRec().lay ? '<button class="link" data-act="bkLayReset">Put it back as it was</button>' : ''}${bkStripPickHtml()}`;
 }
+/* the four figures on the Coaching half's Business card, the coach's choice; this month's */
+function bkStripPickHtml() {
+  const pick = bkStripKeys(),
+    figs = BIZ_FIGS.filter(f => !f.ahead && !(f.kind === 'money' && isNative()));
+  return `<h3 style="margin-top:var(--s5)">On the Coaching half</h3><p class="small muted">Up to ${BK_STRIP_MAX} figures for this month on the Business card. One with nothing behind it yet is left off until it has.</p><div class="row" style="gap:var(--s1);flex-wrap:wrap" id="bkStripPick">${figs
+    .map(f => {
+      const on = pick.includes(f.k);
+      return `<button class="chip ${on ? 'on' : ''}" data-act="bkStripFlip" data-k="${f.k}" aria-pressed="${on}" ${!on && pick.length >= BK_STRIP_MAX ? 'disabled' : ''}>${esc(f.n)}</button>`;
+    })
+    .join(
+      '',
+    )}</div>${Array.isArray(bkRec().strip) ? '<button class="link" data-act="bkStripReset">Back to the usual four</button>' : ''}`;
+}
+A.bkStripFlip = ({ k }) => {
+  const pick = bkStripKeys();
+  const next = pick.includes(k) ? pick.filter(x => x !== k) : pick.length < BK_STRIP_MAX ? pick.concat([k]) : pick;
+  bkRec().strip = next;
+  bkSave();
+  const b = $('#bkArr');
+  if (b) b.innerHTML = bkArrHtml();
+};
+A.bkStripReset = () => {
+  delete bkRec().strip;
+  bkSave();
+  const b = $('#bkArr');
+  if (b) b.innerHTML = bkArrHtml();
+};
 A.bkArrange = () =>
   openSheet(
     `${sh('Arrange the Business half')}<div class="sheet-b" id="bkArr">${bkArrHtml()}</div><div class="sheet-f"><button class="btn" data-act="close">Done</button></div>`,
@@ -722,12 +785,18 @@ A.bkCsvSrc = () => {
 };
 
 /* ---------- the strip on the Coaching half: four figures the coach picks ---------- */
-const BK_STRIP0 = ['leads', 'newc', 'active', 'reply'];
+const BK_STRIP0 = ['leads', 'newc', 'active', 'reply'],
+  BK_STRIP_MAX = 4;
+/* the strip's figures as chosen, known ones only */
+function bkStripKeys() {
+  return (Array.isArray(bkRec().strip) ? bkRec().strip : BK_STRIP0).filter(k => figOf(k)).slice(0, BK_STRIP_MAX);
+}
 function bkStrip() {
   if (!bkOn()) return '';
   const m = bkModel('tm'),
-    pick = (Array.isArray(bkRec().strip) ? bkRec().strip : BK_STRIP0).filter(k => figOf(k)),
-    figs = pick.map(figOf).filter(f => m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null));
+    figs = bkStripKeys()
+      .map(figOf)
+      .filter(f => m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null) && !(f.kind === 'money' && isNative()));
   // the sample lives on the Business half only, never beside the Coaching half's real counts
   if (!figs.length || m.sample) return '';
   return `<div class="bk-strip" id="bkStrip">${figs

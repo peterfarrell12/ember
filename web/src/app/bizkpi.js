@@ -180,6 +180,8 @@ const addMonths = (/** @type {string} */ k, /** @type {number} */ n) => {
 };
 const daysIn = (/** @type {string} */ a, /** @type {string} */ b) =>
   Math.round((dt(b).getTime() - dt(a).getTime()) / 864e5) + 1;
+/** Days from a to b, both kept. */
+export const bzDays = daysIn;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH = [
   'January',
