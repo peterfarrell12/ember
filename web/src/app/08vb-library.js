@@ -30,6 +30,8 @@ async function libLoad(force) {
   if (libStand()) {
     LIB.items = LIB.items || libStand().items || [];
     LIB.sends = libStand().sends || [];
+    // clients with an account, for the broadcasts test (castStand), which has no server to read them from
+    if (libStand().live && !Object.keys(LIVE).length) LIVE = clone(libStand().live);
     return;
   }
   if (!libOn() || LIB.busy || (LIB.items && !force)) return;
@@ -688,98 +690,323 @@ A.libTick = ({ id, i }) => {
 
 /* ---------- broadcasts: one message to a chosen group, now, later or every week, with a record ----------
    Each client gets it in their own conversation and nobody sees who else did. It is marked as sent to
-   several clients, so nothing is passed off as written to one person when it was not. */
-const CAST = { aud: { all: true, tags: [], ids: [] }, item: '', when: 'now', at: '', wd: 0, tm: '07:00', open: '' };
-const castText = (text, c) => text.replace(/\{name\}/gi, c.name.split(' ')[0]);
-/* what a broadcast says about itself: what it carries, and that it went to several clients, which is only
-   said when it did */
-const castRef = (item, n) => {
-  const it = item && (LIB.items || []).find(x => x.id === item),
-    g = n > 1 ? { g: 1 } : {};
-  return it ? { k: 'item', id: it.id, n: it.title, ...g } : n > 1 ? { k: 'cast', g: 1 } : null;
+   several clients, so nothing is passed off as written to one person when it was not.
+   Since 15 December 2026 broadcasts are rows in the database and the server sends them on its own clock
+   (coach_cast_tick, supabase/migrations/20270118100000_broadcasts.sql), so a weekly one goes whether or not
+   the coach opens Ember. Who each is for stays the coach's business: the app works it out from the coach's
+   tags and archive (castResolve in casts.js) and hands the server only link ids and first names. */
+const CAST = {
+  aud: { all: true, tags: [], ids: [] },
+  item: '',
+  when: 'now',
+  at: '',
+  wd: 0,
+  tm: '07:00',
+  open: '',
+  email: false,
+  edit: '',
 };
+const CSB = { list: null, sends: [], loading: false, mail: null, at: 0 };
+const castText = (text, c) => text.replace(/\{name\}/gi, c.name.split(' ')[0]);
+/* every client with an account, as castResolve takes them */
+const castClients = () =>
+  clientList()
+    .filter(c => c.kind === 'live' && c.link)
+    .map(c => ({ link: c.link, name: c.name, tags: coTagsOf(c), arch: coArchived(c) }));
+
+/* the stand-in for the browser tests, honoured only in the device-only mode (libStand) */
+function castStand() {
+  const st = libStand();
+  st.casts = st.casts || [];
+  st.castSends = st.castSends || [];
+  const targets = x =>
+    castClients()
+      .filter(c => !c.arch)
+      .map(c => c.link)
+      .filter(l => (x.everyone ? !x.links.includes(l) : x.links.includes(l)));
+  return {
+    casts: async () => st.casts.slice().sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
+    castSends: async ids => st.castSends.filter(s => ids.includes(s.cast_id)),
+    castSave: async p => {
+      const now = new Date().toISOString();
+      if (p.id) {
+        Object.assign(
+          st.casts.find(x => x.id === p.id),
+          {
+            body: p.body,
+            aud: p.aud,
+            everyone: !!p.everyone,
+            links: p.links,
+            names: p.names,
+            wd: p.wd,
+            tm: p.tm,
+            email: !!p.email,
+          },
+        );
+        return { id: p.id };
+      }
+      const x = {
+        id: 'c' + Math.random().toString(36).slice(2, 10),
+        body: p.body,
+        aud: p.aud,
+        everyone: !!p.everyone,
+        links: p.links || [],
+        names: p.names || {},
+        item_id: p.item || null,
+        item_n: null,
+        mode: p.mode === 'week' ? 'week' : 'once',
+        send_at: p.mode === 'later' ? p.send_at : p.mode === 'now' ? now : null,
+        wd: p.mode === 'week' ? p.wd : null,
+        tm: p.mode === 'week' ? p.tm : null,
+        email: !!p.email,
+        state: p.mode === 'now' ? 'done' : 'live',
+        skip_on: null,
+        legacy: null,
+        created_at: now,
+      };
+      st.casts.push(x);
+      if (p.mode !== 'now') return { id: x.id };
+      const to = targets(x),
+        news = Object.fromEntries((st.news || []).map(n => [n.link_id, n.news]));
+      for (const l of to)
+        st.castSends.push({
+          cast_id: x.id,
+          occ: 'once',
+          link_id: l,
+          email: p.email ? (news[l] ? 'q' : 'no_consent') : null,
+          at: now,
+        });
+      return { id: x.id, sent: to.length, emailed: to.filter(l => p.email && news[l]).length };
+    },
+    castState: async (id, s) => {
+      const x = st.casts.find(c => c.id === id);
+      if (
+        x.mode === 'week'
+          ? x.state === 'stopped'
+            ? s === 'live'
+            : ['live', 'paused', 'stopped'].includes(s)
+          : s === 'cancelled' && x.state === 'live'
+      )
+        x.state = s;
+      return x.state;
+    },
+    castSkip: async (id, on) => {
+      st.casts.find(c => c.id === id).skip_on = on || null;
+    },
+    castAuds: async list => list.length,
+    castDelete: async id => {
+      st.casts = st.casts.filter(c => c.id !== id);
+    },
+    castImport: async () => 0,
+    newsClients: async () => st.news || [],
+  };
+}
+const castApi = async () => (libStand() ? castStand() : await cgApi());
+
+/* the list, who each went to, and whether a copy by email can go */
+async function castLoad(force) {
+  if (CSB.loading || (!force && CSB.list && Date.now() - CSB.at < 60000)) return;
+  CSB.loading = true;
+  try {
+    const api = await castApi(),
+      list = await api.casts();
+    CSB.sends = await api.castSends(list.map(x => x.id));
+    CSB.list = list;
+    CSB.at = Date.now();
+    CSB.mail = await castMailState(api);
+  } catch (e) {
+    CSB.list = CSB.list || [];
+  }
+  CSB.loading = false;
+  if (S.tab === 'casts' && !sheets.length) render();
+}
+/* email: on only when the service, the owner's switch and the coach's own sender are all ready */
+async function castMailState(api) {
+  let s = null;
+  try {
+    s = libStand() ? libStand().mail || null : await mailRpc('email_sender_get');
+  } catch (e) {}
+  const news = await api.newsClients().catch(() => []);
+  return {
+    on: !!(s && s.on && s.marketing),
+    ready: !!(
+      s &&
+      s.on &&
+      s.marketing &&
+      s.reply_ok &&
+      (s.from_name || '').trim() &&
+      (s.biz || '').trim() &&
+      (s.addr || '').trim()
+    ),
+    news: Object.fromEntries((news || []).map(n => [n.link_id, !!n.news])),
+  };
+}
+
+/* once on the coach's next open: what the coach's own record kept moves to the server, then who each waiting
+   broadcast reaches is brought up to date */
+async function castsSync() {
+  if (!libOn() || libStand()) return;
+  const api = await cgApi();
+  if ((CO.casts || []).length || (CO.castRepeat || []).length) {
+    const list = castLegacy(CO.casts || [], CO.castRepeat || [], aud => castResolve(aud, castClients()));
+    await api.castImport(list);
+    delete CO.casts;
+    delete CO.castRepeat;
+    saveCO();
+  }
+  await castLoad(true);
+  await castAudSync();
+}
+/* the server holds link ids; the coach's tags and archive decide them. Sent only when something differs. */
+async function castAudSync() {
+  if (!CSB.list || !libOn()) return;
+  const cl = castClients(),
+    out = [];
+  for (const x of CSB.list)
+    if (['live', 'paused'].includes(x.state) && x.aud && Object.keys(x.aud).length) {
+      const r = castResolve(x.aud, cl);
+      if (!castSame(x, r)) {
+        out.push({ id: x.id, ...r });
+        Object.assign(x, r);
+      }
+    }
+  if (out.length) await (await castApi()).castAuds(out).catch(() => {});
+}
+let castAudT = 0;
+/* saveCO calls this: a tag or an archive changed may change who a waiting broadcast reaches */
+const castAudSoon = () => {
+  clearTimeout(castAudT);
+  castAudT = setTimeout(() => castAudSync().catch(() => {}), 1500);
+};
+
 function libCastsPage() {
   if (!libOn())
     return `${libHead('Broadcasts', '', '')}<p class="empty">Broadcasts work between real accounts: sign in, and invite a client.</p>`;
   if (LIB.items === null) libLoad();
   if (!CAST.reads) {
     CAST.reads = 1;
-    cgApi()
-      .then(api => api.reads())
-      .then(r => {
-        CG.reads = r;
-        if (S.tab === 'casts' && !sheets.length) render();
-      })
-      .catch(() => {});
+    if (!libStand())
+      cgApi()
+        .then(api => api.reads())
+        .then(r => {
+          CG.reads = r;
+          if (S.tab === 'casts' && !sheets.length) render();
+        })
+        .catch(() => {});
   }
+  castLoad();
   const cs = libClients(),
     to = audLinks(CAST.aud),
     first = cs.find(c => to.includes(c.link)),
     items = (LIB.items || []).filter(it => libReachAll(it, to)),
-    log = CO.casts || [],
-    rep = CO.castRepeat || [];
+    list = CSB.list || [],
+    weekly = list.filter(x => x.mode === 'week' && ['live', 'paused'].includes(x.state)),
+    log = list.filter(x => x.mode === 'once' && x.state !== 'cancelled'),
+    ed = CAST.edit && weekly.find(x => x.id === CAST.edit),
+    mail = CSB.mail || { on: false, ready: false, news: {} },
+    agreed = to.filter(l => mail.news[l]).length;
   return `${libHead('Broadcasts', 'One message to a group of clients, each in their own conversation', '')}
     <section class="card stack" id="castNew">
-      <label class="f">Your message<textarea class="inp" id="caT" rows="5" maxlength="2000" autocapitalize="sentences" data-on="castPrev" placeholder="Morning {name}. No sessions on the bank holiday Monday, back as normal on Tuesday.">${esc(CAST.text || '')}</textarea><small class="muted">{name} becomes each client's first name.</small></label>
+      ${ed ? `<div class="between"><b class="small">Changing your weekly broadcast</b><button class="link" data-act="castEditOff">Cancel</button></div>` : ''}
+      <label class="f"><span class="between"><span>Your message</span><button class="link" type="button" data-act="castTpl">Templates</button></span><textarea class="inp" id="caT" rows="5" maxlength="2000" autocapitalize="sentences" data-on="castPrev" placeholder="Morning {name}. No sessions on the bank holiday Monday, back as normal on Tuesday.">${esc(CAST.text || '')}</textarea><small class="muted">{name} becomes each client's first name.</small></label>
       ${AI.sample ? `<button class="btn sm ghost" data-act="castDraft" style="align-self:flex-start">${ic('spark')} Draft it with Ember AI</button>` : ''}
-      <div class="between"><span><b class="small">Who gets it</b><span class="small muted" style="display:block" id="castAud">${esc(audWords(CAST.aud).replace(', and each new client', ''))}</span></span><button class="link" data-act="castAud">Change</button></div>
+      <div class="between"><span><b class="small">Who gets it</b><span class="small muted" style="display:block" id="castAud">${esc(audWords(CAST.aud))}</span></span><button class="link" data-act="castAud">Change</button></div>
       ${items.length ? `<label class="f">Send something from your vault with it, optional<select class="inp" id="caI" data-on="castKeep"><option value="">Nothing</option>${items.map(it => `<option value="${it.id}" ${CAST.item === it.id ? 'selected' : ''}>${esc(it.title)}</option>`).join('')}</select></label>` : ''}
-      <div class="f">When${segHtml(
-        'castWhen',
-        [
-          ['now', 'Now'],
-          ['later', 'Later'],
-          ['week', 'Every week'],
-        ],
-        CAST.when,
-      )}</div>
+      ${
+        ed
+          ? ''
+          : `<div class="f">When${segHtml(
+              'castWhen',
+              [
+                ['now', 'Now'],
+                ['later', 'Later'],
+                ['week', 'Every week'],
+              ],
+              CAST.when,
+            )}</div>`
+      }
       ${
         CAST.when === 'later'
           ? `<label class="f">Send at<input class="inp" type="datetime-local" id="caAt" data-on="castKeep" value="${esc(CAST.at || castSoon())}"></label>`
           : CAST.when === 'week'
-            ? `<div class="grid2"><label class="f">Every<select class="inp" id="caWd" data-on="castKeep">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === CAST.wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label><label class="f">At<input class="inp" type="time" id="caTm" data-on="castKeep" value="${esc(CAST.tm)}"></label></div><p class="tiny muted">Each week's message is lined up the next time you open Ember, so open it at least once a week.</p>`
+            ? `<div class="grid2"><label class="f">Every<select class="inp" id="caWd" data-on="castKeep">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === CAST.wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label><label class="f">At<input class="inp" type="time" id="caTm" data-on="castKeep" value="${esc(CAST.tm)}"></label></div><p class="tiny muted">${esc(CAST_WORDS.week)}</p>`
             : ''
       }
+      <div class="cast-mail" id="castMail">${
+        mail.ready
+          ? `<label class="row" style="gap:var(--s2);align-items:flex-start"><input type="checkbox" id="caMail" data-on="castKeep" ${CAST.email ? 'checked' : ''}><span><span class="small">${esc(CAST_WORDS.mailLine)}</span><span class="tiny muted" style="display:block">${agreed} of ${to.length} ${to.length === 1 ? 'has' : 'have'} agreed to email from you</span></span></label>`
+          : `<p class="tiny muted">${esc(mail.on ? CAST_WORDS.mailSetup : CAST_WORDS.mailOff)}</p>`
+      }</div>
       ${first ? `<div class="cast-pv"><div class="tiny muted">As ${esc(first.name.split(' ')[0])} will see it</div><div class="bub" id="castPrev"><p>${esc((CAST.text || '').trim() ? castText(CAST.text.trim(), first) : 'Your message')}</p></div>${to.length > 1 ? `<div class="ch-st" style="align-self:flex-start">Sent to several clients</div>` : ''}</div>` : ''}
-      <button class="btn ember" data-act="coAllGo" id="caGo" ${to.length ? '' : 'disabled'}>${ic('send')} ${CAST.when === 'now' ? 'Send to ' + to.length : CAST.when === 'later' ? 'Send later to ' + to.length : 'Start sending weekly to ' + to.length}</button>
+      <div class="row" style="gap:var(--s3);flex-wrap:wrap;align-items:center">
+        <button class="btn ember" data-act="coAllGo" id="caGo" ${to.length ? '' : 'disabled'}>${ic('send')} ${ed ? 'Save changes' : CAST.when === 'now' ? 'Send to ' + to.length : CAST.when === 'later' ? 'Send later to ' + to.length : 'Start sending weekly to ' + to.length}</button>
+        <button class="link" data-act="castTplSave">Save as a template</button>
+      </div>
     </section>
     ${
-      rep.length
-        ? `<div class="grp">Every week</div><section class="card" style="padding:4px 14px">${rep.map(r => `<div class="entry" style="cursor:default;grid-template-columns:1fr auto;align-items:center"><span class="n">${CK_DAYS[r.wd]} at ${esc(r.tm)}</span><button class="link" data-act="castStop" data-id="${r.id}">Stop</button><span class="s" style="white-space:normal">${esc(r.text.slice(0, 140))} · ${esc(audWords(r.aud).replace(', and each new client', ''))}</span></div>`).join('')}</section>`
+      weekly.length
+        ? `<div class="grp">Every week</div><section class="card" style="padding:4px 14px" id="castWeek">${weekly.map(castWeekRow).join('')}</section>`
         : ''
     }
     <div class="grp">What you have sent</div>
     ${
-      log.length
-        ? `<section class="card" style="padding:4px 14px" id="castLog">${log
-            .slice(0, 30)
-            .map(b => {
-              const due = b.at > Date.now(),
-                seen = b.to.filter(l => ((CG.reads || {})[l] || {}).theirs >= b.at).length,
-                open = CAST.open === b.id;
-              return `<button class="entry" data-act="castOpen" data-id="${b.id}" style="grid-template-columns:1fr auto"><span class="n" style="white-space:normal">${esc(b.text.slice(0, 110))}</span><span class="k"><span class="pill ${due ? 'gold' : ''}">${due ? 'Goes ' + esc(whenWordsAt(new Date(b.at).toISOString())) : 'Seen by ' + seen + ' of ' + b.to.length}</span></span><span class="s">${due ? 'Waiting' : inDate(dkey(new Date(b.at))) + ' at ' + hm(b.at)} · ${b.to.length} client${b.to.length === 1 ? '' : 's'}${b.n ? ' · with ' + esc(b.n) : ''}</span></button>${
-                open
-                  ? `<div class="cast-who">${b.to
-                      .map(l => {
-                        const c = cs.find(x => x.link === l);
-                        return c
-                          ? `<div class="between small"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="muted">${due ? 'Waiting' : ((CG.reads || {})[l] || {}).theirs >= b.at ? 'Seen' : 'Not seen yet'}</span><button class="link" data-act="chat" data-id="${c.id}">Open</button></span></div>`
-                          : '';
-                      })
-                      .join('')}${
-                      due
-                        ? `<button class="link" data-act="castCancel" data-id="${b.id}">Take it back</button>`
-                        : seen < b.to.length
-                          ? `<button class="link" data-act="castAgain" data-id="${b.id}">Write again to the ${b.to.length - seen} who ${b.to.length - seen === 1 ? 'has' : 'have'} not seen it</button>`
-                          : ''
-                    }</div>`
-                  : ''
-              }`;
-            })
-            .join('')}</section>`
-        : `<p class="empty">Nothing yet. What you send is kept here, with who has seen it.</p>`
+      CSB.list === null
+        ? `<p class="empty">Loading…</p>`
+        : log.length
+          ? `<section class="card" style="padding:4px 14px" id="castLog">${log
+              .slice(0, CAST.more ? 200 : 30)
+              .map(b => castLogRow(b, cs))
+              .join(
+                '',
+              )}</section>${log.length > 30 && !CAST.more ? `<button class="link" data-act="castMore">Show older</button>` : ''}`
+          : `<p class="empty">Nothing yet. What you send is kept here, with who has seen it.</p>`
     }
-    <p class="tiny muted">Each client sees it in their own conversation with you. When it goes to more than one, it says "Sent to several clients". Nobody sees who else received it.</p>`;
+    <p class="tiny muted">${esc(CAST_WORDS.foot)}</p>`;
+}
+const castSeen = (l, at) => ((CG.reads || {})[l] || {}).theirs >= at;
+/* one weekly broadcast: when, who, the last time it went and how many have seen that, and its buttons */
+function castWeekRow(r) {
+  const sends = CSB.sends.filter(s => s.cast_id === r.id),
+    lastOcc = sends.reduce((m, s) => (s.occ > m ? s.occ : m), ''),
+    last = sends.filter(s => s.occ === lastOcc),
+    seen = last.filter(s => castSeen(s.link_id, Date.parse(s.at))).length,
+    next = castNextDate(r.wd, r.tm),
+    skipped = r.skip_on === next,
+    paused = r.state === 'paused';
+  return `<div class="entry cast-wk" style="cursor:default;grid-template-columns:1fr auto;align-items:center" data-cast="${r.id}"><span class="n">${CK_DAYS[r.wd]}s at ${esc(r.tm)}${paused ? ' <span class="pill">Paused</span>' : ''}</span><span class="k"><button class="link" data-act="castEdit" data-id="${r.id}">Change</button></span><span class="s" style="white-space:normal">${esc(r.body.slice(0, 140))} · ${esc(audWords(r.aud && Object.keys(r.aud).length ? r.aud : { all: !!r.everyone }))}${r.email ? ' · with an email copy' : ''}</span>
+    <span class="s" style="white-space:normal;grid-column:1/-1">${paused ? 'Nothing goes until you start it again.' : `Next: ${esc(inDate(next))}${skipped ? ', skipped' : ''}.`}${last.length ? ` Last went ${esc(inDate(lastOcc))}, seen by ${seen} of ${last.length}.` : ''}</span>
+    <span class="row" style="gap:var(--s3);grid-column:1/-1;flex-wrap:wrap;padding-bottom:var(--s2)">${
+      paused
+        ? `<button class="link" data-act="castState" data-id="${r.id}" data-s="live">Start again</button>`
+        : `<button class="link" data-act="castState" data-id="${r.id}" data-s="paused">Pause</button><button class="link" data-act="castSkip" data-id="${r.id}" data-d="${skipped ? '' : next}">${skipped ? 'Send it next time after all' : 'Skip the next one'}</button>`
+    }<button class="link" data-act="castState" data-id="${r.id}" data-s="stopped">Stop</button></span></div>`;
+}
+/* one broadcast sent or waiting: who has seen it, the email copy, and what can still be done */
+function castLogRow(b, cs) {
+  const at = Date.parse(b.send_at || b.created_at),
+    due = (b.state === 'live' || b.legacy) && at > Date.now(),
+    sends = CSB.sends.filter(s => s.cast_id === b.id),
+    tos = sends.map(s => s.link_id),
+    seen = tos.filter(l => castSeen(l, at)).length,
+    open = CAST.open === b.id,
+    mailSum = castMailSum(sends.map(s => (b.email ? s.email : null))),
+    n = due && !tos.length ? castResolve(b.aud || { all: b.everyone }, castClients()).links.length : tos.length;
+  return `<button class="entry" data-act="castOpen" data-id="${b.id}" style="grid-template-columns:1fr auto"><span class="n" style="white-space:normal">${esc(b.body.slice(0, 110))}</span><span class="k"><span class="pill ${due ? 'gold' : ''}">${due ? 'Goes ' + esc(whenWordsAt(new Date(at).toISOString())) : 'Seen by ' + seen + ' of ' + tos.length}</span></span><span class="s">${due ? 'Waiting' : inDate(dkey(new Date(at))) + ' at ' + hm(at)}${due ? '' : ` · ${n} client${n === 1 ? '' : 's'}`}${b.item_n ? ' · with ' + esc(b.item_n) : ''}${mailSum ? ' · ' + esc(mailSum) : ''}</span></button>${
+    open
+      ? `<div class="cast-who">${tos
+          .map(l => {
+            const c = cs.find(x => x.link === l);
+            return c
+              ? `<div class="between small"><span>${esc(c.name)}</span><span class="row" style="gap:8px"><span class="muted">${castSeen(l, at) ? 'Seen' : 'Not seen yet'}</span><button class="link" data-act="chat" data-id="${c.id}">Open</button></span></div>`
+              : '';
+          })
+          .join('')}<span class="row" style="gap:var(--s3);flex-wrap:wrap">${
+          due
+            ? `<button class="link" data-act="castCancel" data-id="${b.id}">Take it back</button>`
+            : `${seen < tos.length ? `<button class="link" data-act="castAgain" data-id="${b.id}">Write again to the ${tos.length - seen} who ${tos.length - seen === 1 ? 'has' : 'have'} not seen it</button>` : ''}<button class="link" data-act="castTplSave" data-id="${b.id}">Save as a template</button><button class="link" data-act="castRemove" data-id="${b.id}">Remove from this list</button>`
+        }</span></div>`
+      : ''
+  }`;
 }
 /* something from the vault can ride along only if everyone getting the message can open it */
 const libReachAll = (it, links) =>
@@ -794,6 +1021,7 @@ function castKeep() {
   if ($('#caAt')) CAST.at = $('#caAt').value;
   if ($('#caWd')) CAST.wd = +$('#caWd').value;
   if ($('#caTm')) CAST.tm = $('#caTm').value || '07:00';
+  if ($('#caMail')) CAST.email = !!(/** @type {HTMLInputElement} */ ($('#caMail')).checked);
 }
 /* what is being written is kept as it is typed: the page can be drawn again under it at any moment, when a
    message arrives for instance, and must come back as it was */
@@ -846,57 +1074,65 @@ A.coAll = () => {
   closeAll();
   A.tab({ tab: 'casts' });
 };
+const castClear = () => Object.assign(CAST, { text: '', item: '', when: 'now', at: '', email: false, edit: '' });
 A.coAllGo = async () => {
   castKeep();
   const text = (CAST.text || '').trim();
   if (text.length < 2) return toast('Write the message first.');
-  const cs = libClients().filter(c => audLinks(CAST.aud).includes(c.link));
-  if (!cs.length) return toast('Choose who gets it.');
-  const go = $('#caGo'),
-    api = await cgApi(),
-    ref = castRef(CAST.item, cs.length),
-    it = (LIB.items || []).find(x => x.id === CAST.item);
-  if (CAST.when === 'week') {
+  const to = audLinks(CAST.aud);
+  if (!to.length) return toast('Choose who gets it.');
+  const p = {
+    body: text,
+    aud: clone(CAST.aud),
+    ...castResolve(CAST.aud, castClients()),
+    item: CAST.item || '',
+    mode: CAST.edit ? 'week' : CAST.when,
+    email: !!(CAST.email && CSB.mail && CSB.mail.ready),
+    ...(CAST.edit ? { id: CAST.edit } : {}),
+  };
+  if (p.mode === 'week') {
     if (!/^\d\d:\d\d$/.test(CAST.tm)) return toast('Pick a time.');
-    CO.castRepeat = (CO.castRepeat || [])
-      .concat([{ id: newId(), text, aud: clone(CAST.aud), wd: CAST.wd, tm: CAST.tm, item: CAST.item || '', q: '' }])
-      .slice(-6);
-    saveCO();
-    Object.assign(CAST, { text: '', item: '', when: 'now' });
-    await castsRun();
-    render();
-    return toast('Started. The first one is lined up.', 'good');
+    Object.assign(p, { wd: CAST.wd, tm: CAST.tm });
   }
-  let at = Date.now();
-  if (CAST.when === 'later') {
-    at = Date.parse(CAST.at || '');
+  if (p.mode === 'later') {
+    const at = Date.parse(CAST.at || '');
     if (!(at > Date.now() + 60000 && at < Date.now() + 90 * 86400000))
       return toast('Pick a time from a few minutes from now, within three months.');
+    p.send_at = new Date(at).toISOString();
   }
-  go.disabled = true;
-  const to = [];
-  for (const c of cs)
-    try {
-      if (CAST.when === 'later') await api.sendLater(c.link, castText(text, c), new Date(at).toISOString(), ref);
-      else await api.send(c.link, castText(text, c), ref);
-      to.push(c.link);
-    } catch (e) {}
-  if (!to.length) {
-    go.disabled = false;
-    return toast('That did not send. Check your connection and try again.');
+  const go = $('#caGo'),
+    was = CAST.edit,
+    mode = p.mode;
+  if (go) go.disabled = true;
+  try {
+    const r = await (await castApi()).castSave(p);
+    castClear();
+    await castLoad(true);
+    if (mode === 'now' && !libStand()) await cgMsgs().catch(() => {});
+    render();
+    toast(
+      was
+        ? 'Changed. The next one goes with your changes.'
+        : mode === 'week'
+          ? 'Started. It goes every week on Ember\u2019s own clock.'
+          : mode === 'later'
+            ? `Lined up for ${to.length} client${to.length === 1 ? '' : 's'}.`
+            : `Sent to ${(r && r.sent) || 0} client${r && r.sent === 1 ? '' : 's'}${r && r.emailed ? `, and emailed ${r.emailed}` : ''}.`,
+      'good',
+    );
+  } catch (e) {
+    if (go) go.disabled = false;
+    toast(
+      /too_many/.test(String(e && e.message))
+        ? 'That is the most broadcasts for now. Stop one you no longer need first.'
+        : cgWhy(e),
+    );
   }
-  CO.casts = [{ id: newId(), at, text, to, ...(it ? { n: it.title } : {}) }].concat(CO.casts || []).slice(0, 60);
-  saveCO();
-  Object.assign(CAST, { text: '', item: '', when: 'now', at: '' });
-  await cgMsgs();
-  await outboxLoad();
+};
+A.castMore = () => {
+  castKeep();
+  CAST.more = 1;
   render();
-  toast(
-    CAST.when === 'later' || at > Date.now()
-      ? `Lined up for ${to.length} client${to.length === 1 ? '' : 's'}.`
-      : `Sent to ${to.length} client${to.length === 1 ? '' : 's'}.`,
-    'good',
-  );
 };
 A.castOpen = ({ id }) => {
   castKeep();
@@ -904,65 +1140,161 @@ A.castOpen = ({ id }) => {
   render();
 };
 A.castAgain = ({ id }) => {
-  const b = (CO.casts || []).find(x => x.id === id);
+  const b = (CSB.list || []).find(x => x.id === id);
   if (!b) return;
-  CAST.aud = { all: false, tags: [], ids: b.to.filter(l => !(((CG.reads || {})[l] || {}).theirs >= b.at)) };
-  CAST.text = b.text;
+  const at = Date.parse(b.send_at || b.created_at);
+  CAST.aud = {
+    all: false,
+    tags: [],
+    ids: CSB.sends.filter(s => s.cast_id === id && !castSeen(s.link_id, at)).map(s => s.link_id),
+  };
+  CAST.text = b.body;
   CAST.when = 'now';
   CAST.open = '';
+  CAST.edit = '';
   render();
   I.castPrev();
   $('#main').scrollTop = 0;
 };
 A.castCancel = async ({ id }) => {
-  const b = (CO.casts || []).find(x => x.id === id);
+  const b = (CSB.list || []).find(x => x.id === id);
   if (!b) return;
   try {
-    const api = await cgApi(),
-      iso = new Date(b.at).toISOString().slice(0, 16);
-    for (const o of await api.outbox())
-      if (b.to.includes(o.link_id) && String(o.send_at).slice(0, 16) === iso.slice(0, 16)) await api.outboxCancel(o.id);
-    CO.casts = CO.casts.filter(x => x.id !== id);
-    saveCO();
-    await outboxLoad();
+    const api = await castApi();
+    if (b.legacy) {
+      // one lined up before broadcasts moved to the server: its messages wait in the outbox
+      const iso = new Date(b.send_at).toISOString().slice(0, 16);
+      for (const o of await api.outbox())
+        if ((b.links || []).includes(o.link_id) && String(o.send_at).slice(0, 16) === iso) await api.outboxCancel(o.id);
+      await api.castDelete(id);
+      await outboxLoad();
+    } else if ((await api.castState(id, 'cancelled')) !== 'cancelled') {
+      await castLoad(true);
+      render();
+      return toast('It has already gone.');
+    }
+    await castLoad(true);
     render();
     toast('Taken back. Nobody was sent it.');
   } catch (e) {
     toast(cgWhy(e));
   }
 };
-A.castStop = ({ id }) => {
-  CO.castRepeat = (CO.castRepeat || []).filter(r => r.id !== id);
-  saveCO();
-  render();
-  toast('Stopped. One already lined up still goes; take it back below if you would rather it did not.');
-};
-/* line up the next of each weekly broadcast: run when the coach opens Ember, and when one is started */
-async function castsRun() {
-  if (!libOn() || !(CO.castRepeat || []).length) return;
-  let changed = false;
-  const api = await cgApi();
-  for (const r of CO.castRepeat) {
-    const [h, m] = r.tm.split(':').map(Number),
-      d = new Date();
-    d.setHours(h, m, 0, 0);
-    while (wdOf(dkey(d)) !== r.wd || d.getTime() < Date.now() + 120000) d.setDate(d.getDate() + 1);
-    const iso = d.toISOString();
-    if (r.q === iso) continue;
-    const cs = libClients().filter(c => audLinks(r.aud).includes(c.link)),
-      to = [];
-    for (const c of cs)
-      try {
-        await api.sendLater(c.link, castText(r.text, c), iso, castRef(r.item, cs.length));
-        to.push(c.link);
-      } catch (e) {}
-    r.q = iso; // marked as lined up before anything else, so a second look does not line it up twice
-    if (to.length)
-      CO.casts = [{ id: newId(), at: d.getTime(), text: r.text, to, rep: 1 }].concat(CO.casts || []).slice(0, 60);
-    changed = true;
+A.castRemove = async ({ id }) => {
+  try {
+    await (await castApi()).castDelete(id);
+    CAST.open = '';
+    await castLoad(true);
+    render();
+    toast('Taken off this list. The messages stay in each conversation.');
+  } catch (e) {
+    toast(cgWhy(e));
   }
-  if (changed) saveCO();
-}
+};
+A.castState = async ({ id, s }) => {
+  try {
+    const now = await (await castApi()).castState(id, s);
+    if (CAST.edit === id && now === 'stopped') castClear();
+    await castLoad(true);
+    render();
+    toast(
+      now === 'paused'
+        ? 'Paused. Nothing goes until you start it again.'
+        : now === 'live'
+          ? 'Started again. The next one goes on its day.'
+          : 'Stopped. Nothing more will go.',
+      now === 'stopped' ? 'good' : '',
+      now === 'stopped' ? { label: 'Undo', act: 'castState', data: { id, s: 'live' } } : null,
+    );
+  } catch (e) {
+    toast(cgWhy(e));
+  }
+};
+A.castSkip = async ({ id, d: on }) => {
+  try {
+    await (await castApi()).castSkip(id, on || null);
+    await castLoad(true);
+    render();
+    toast(on ? `Skipped. Nothing goes on ${inDate(on)}.` : 'It goes next time after all.');
+  } catch (e) {
+    toast(cgWhy(e));
+  }
+};
+A.castEdit = ({ id }) => {
+  const r = (CSB.list || []).find(x => x.id === id);
+  if (!r) return;
+  Object.assign(CAST, {
+    edit: id,
+    text: r.body,
+    aud:
+      r.aud && Object.keys(r.aud).length
+        ? clone(r.aud)
+        : { all: !!r.everyone, tags: [], ids: r.everyone ? [] : r.links || [] },
+    item: r.item_id || '',
+    when: 'week',
+    wd: r.wd,
+    tm: r.tm,
+    email: !!r.email,
+    open: '',
+  });
+  render();
+  I.castPrev();
+  $('#main').scrollTop = 0;
+};
+A.castEditOff = () => {
+  castClear();
+  render();
+};
+
+/* templates: the coach's own, kept in their record, and Ember's starters */
+A.castTpl = () => {
+  castKeep();
+  const mine = CO.castTpl || [];
+  openSheet(
+    `${sh('Templates')}<div class="sheet-b stack" id="castTplB">${
+      mine.length
+        ? `<div class="grp">Yours</div><section class="card" style="padding:4px 14px">${mine
+            .map(
+              t =>
+                `<div class="entry" style="grid-template-columns:1fr auto;align-items:center"><button class="link" style="text-align:left" data-act="castTplUse" data-id="${esc(t.id)}"><span class="n">${esc(t.n)}</span><span class="s" style="display:block;white-space:normal">${esc(t.text.slice(0, 120))}</span></button><button class="link" data-act="castTplDel" data-id="${esc(t.id)}" aria-label="Delete ${esc(t.n)}">Delete</button></div>`,
+            )
+            .join('')}</section>`
+        : `<p class="small muted">Write a message and press Save as a template to keep it here.</p>`
+    }<div class="grp">From Ember, to make your own</div><section class="card" style="padding:4px 14px">${CAST_STARTERS.map(
+      t =>
+        `<button class="entry" data-act="castTplUse" data-id="${t.id}" style="grid-template-columns:1fr"><span class="n">${esc(t.n)}</span><span class="s" style="white-space:normal">${esc(t.text)}</span></button>`,
+    ).join('')}</section></div>`,
+  );
+};
+A.castTplUse = ({ id }) => {
+  const t = (CO.castTpl || []).find(x => x.id === id) || CAST_STARTERS.find(x => x.id === id);
+  if (!t) return;
+  CAST.text = t.text;
+  if (t.item && (LIB.items || []).some(x => x.id === t.item)) CAST.item = t.item;
+  if (t.email) CAST.email = true;
+  closeSheet();
+  render();
+  I.castPrev();
+};
+A.castTplSave = ({ id } = {}) => {
+  if (!id) castKeep();
+  const b = id && (CSB.list || []).find(x => x.id === id),
+    text = b ? b.body : (CAST.text || '').trim();
+  if (text.length < 2) return toast('Write the message first.');
+  const mine = CO.castTpl || [];
+  if (mine.some(t => t.text === text)) return toast('That one is already in your templates.');
+  CO.castTpl = [castTpl(text, b ? b.item_id || '' : CAST.item, b ? b.email : CAST.email)]
+    .concat(mine)
+    .slice(0, TPL_MAX);
+  saveCO();
+  toast('Saved to your templates.', 'good');
+};
+A.castTplDel = ({ id }) => {
+  CO.castTpl = (CO.castTpl || []).filter(t => t.id !== id);
+  saveCO();
+  closeSheet();
+  A.castTpl();
+};
 
 /* the card in a message: opens what it carries, for the client; the coach is taken to it in the vault */
 A.libOpenRef = async ({ id }) => {
