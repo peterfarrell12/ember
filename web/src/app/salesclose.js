@@ -94,8 +94,40 @@ export function slOfferClean(o) {
     dep: dep != null && dep > 0 && (value == null || dep <= value) ? dep : null,
     pkg: String(o.pkg || '').slice(0, 60),
     prog: String(o.prog || '').slice(0, 60),
+    pay: slPayUrl(o.pay),
   };
 }
+/**
+ * A coach's own payment link (Stripe, PayPal, Revolut or any page of theirs): http or https only, nothing a
+ * browser would run, else nothing. Ember opens it for nobody and takes no payment: it is copied and pasted.
+ */
+export function slPayUrl(u) {
+  const s = String(u || '').trim();
+  if (!/^https?:\/\/[^\s<>"'`]{4,280}$/i.test(s)) return '';
+  try {
+    const x = new URL(s);
+    return /^https?:$/.test(x.protocol) && x.hostname.includes('.') && !x.username && !x.password ? s : '';
+  } catch (e) {
+    return '';
+  }
+}
+/** The words to paste with the link. No amount is in them: what was agreed was said on the call. */
+export const slPayWords = (first, offer, link) =>
+  `Hi ${String(first || '').trim() || 'there'}, great to have you on board${offer ? ' for ' + offer : ''}. Here is the link to pay: ${link}`;
+/** Where a sale stands, from what was typed in: agreed (no figure yet), awaiting payment, paid in part, paid. */
+export const SL_SALE_STATE = { agreed: 'Agreed', await: 'Awaiting payment', part: 'Paid in part', paid: 'Paid' };
+export function slSaleState(sale) {
+  const value = sale && sale.value != null ? Number(sale.value) : null,
+    got = ((sale && sale.pays) || []).reduce((a, p) => a + cents(p.amount), 0);
+  if (value == null || !(value > 0)) return got > 0 ? 'part' : 'agreed';
+  return got >= cents(value) ? 'paid' : got > 0 ? 'part' : 'await';
+}
+/** The agreement's two ticks as kept: the day each was ticked, or nothing. */
+export const slAgrOf = sale => {
+  const a = (sale && sale.agr) || {};
+  return { sent: DAY.test(a.sent || '') ? a.sent : '', signed: DAY.test(a.signed || '') ? a.signed : '' };
+};
+
 /** @param {any} settings */
 export const slOffersOf = settings =>
   (Array.isArray(settings && settings.offers) ? settings.offers : [])
@@ -315,6 +347,7 @@ export function closeLocal(ctx) {
       setter: s.setter,
       closer: s.closer,
       note: s.note || '',
+      agr: s.agr || {},
     };
     return money()
       ? {
@@ -446,7 +479,15 @@ export function closeLocal(ctx) {
           s.offer = String(p.offer || '')
             .trim()
             .slice(0, 60);
+        if (p.agr && typeof p.agr === 'object') {
+          const was = slAgrOf(s);
+          s.agr = {
+            ...(p.agr.sent === true ? { sent: was.sent || today() } : {}),
+            ...(p.agr.signed === true ? { signed: was.signed || today() } : {}),
+          };
+        }
         ev(lead, 'sale_set', {
+          ...('agr' in p ? { agr: s.agr } : {}),
           ...(s.offer ? { offer: s.offer } : {}),
           ...(money() && 'value' in p ? { value: true } : {}),
           ...('plan' in p ? { inst: (s.plan.inst || []).length } : {}),

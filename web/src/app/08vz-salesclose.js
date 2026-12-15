@@ -423,6 +423,71 @@ function slxPaysHtml(ed, s) {
           : `<p class="small muted">Nothing typed in yet.</p>`
     }`;
 }
+/* signed and paid: the agreement's two ticks (the team's own note), the coach's own payment link to copy where
+   the owner has switched that on (FEATURES.salesPayLink), and one press to type in the rest as paid today.
+   Ember takes no payment, opens no link for the person and says no amount in the words to paste. */
+const slxPayLinkOn = () => FEATURES.salesPayLink === true;
+function slxGetPaid(ed, s, l, cash, sums) {
+  const agr = slAgrOf(s),
+    o = slOffersOf(SLS.settings).find(x => x.id === ed.oid),
+    link = slxPayLinkOn() && o ? o.pay : '',
+    tick = (k, w) =>
+      `<button class="chk" data-act="slxAgr" data-k="${k}" aria-pressed="${!!agr[k]}"><span class="tb"></span><span>${w}${agr[k] ? ` <span class="tiny muted">${esc(slxDay(agr[k]))}</span>` : ''}</span></button>`;
+  return `<section class="stack" id="slxGetPaid"><h4 class="slx-h">Signed and paid</h4>
+    ${tick('sent', 'Agreement sent')}${tick('signed', 'Agreement signed')}
+    <p class="tiny muted">Your own note of where the paperwork stands. Ember sends and signs nothing.</p>
+    ${
+      link
+        ? `<div class="slx-link" id="slxLink"><span class="small ell">${esc(link)}</span><div class="row slx-row"><button class="btn sm" data-act="slxLinkCopy" data-w="link">${ic('copy')} Copy the link</button><button class="btn sm ghost" data-act="slxLinkCopy" data-w="words">Copy the words</button></div></div><p class="tiny muted">Your own payment link, from this offer. Ember takes no payment and sends them nothing: paste it where you talk.</p>`
+        : slxPayLinkOn() && o && slOwner()
+          ? `<button class="link" data-act="slOffers" style="align-self:flex-start">${ic('plus')} Add your payment link to this offer</button>`
+          : ''
+    }
+    ${cash && sums && sums.left > 0 && !ed.pay ? `<button class="btn sm ghost" data-act="slxPaidAll" id="slxPaidAll" style="align-self:flex-start">${ic('check')} Mark the rest as paid today</button>` : ''}</section>`;
+}
+A.slxAgr = async ({ k }) => {
+  const ed = SLX.ed;
+  if (!ed || !['sent', 'signed'].includes(k)) return;
+  const agr = slAgrOf(SLX.sale[ed.lead]),
+    next = { sent: !!agr.sent, signed: !!agr.signed, [k]: !agr[k] };
+  try {
+    const got = await (await slApi()).salesSaleSave(ed.lead, { agr: next });
+    SLX.sale[ed.lead] = { ...SLX.sale[ed.lead], agr: (got && got.agr) || {} };
+    delete SLS.one[ed.lead];
+    slxSaleDraw();
+  } catch (e) {
+    toast(slWhy(e));
+  }
+};
+A.slxLinkCopy = ({ w }) => {
+  const ed = SLX.ed,
+    l = ed && slLead(ed.lead),
+    o = ed && slOffersOf(SLS.settings).find(x => x.id === ed.oid);
+  if (!slxPayLinkOn() || !l || !o || !o.pay) return;
+  if (w === 'words') copyText(slPayWords(l.first, o.n, o.pay), 'Copied. Paste it into the chat.');
+  else copyText(o.pay, 'Link copied.');
+};
+A.slxPaidAll = async (d, el) => {
+  const ed = SLX.ed;
+  if (!ed || !slxCash()) return;
+  if (el) el.disabled = true;
+  try {
+    if (ed.dirty && !(await slxSalePut())) throw null;
+    const s = SLX.sale[ed.lead],
+      sums = slSaleSums(s, today());
+    if (!(sums.left > 0)) return slxSaleDraw();
+    SLX.sale[ed.lead] = await (
+      await slApi()
+    ).salesPayPut(ed.id, { amount: String(sums.left), on: today(), how: '', ref: '', note: '' });
+    delete SLS.one[ed.lead];
+    SLS.at = 0;
+    slxSaleDraw();
+    toast('Typed in as paid today.', 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    if (e) toast(slWhy(e));
+  }
+};
 function slxSaleDraw() {
   const ed = SLX.ed,
     box = $('#slxSaleB');
@@ -449,7 +514,7 @@ function slxSaleDraw() {
           )
           .join(
             '',
-          )}<span class="pill slx-typed">Typed in</span></div><p class="tiny muted">Your own record of what was agreed and what came in. Ember takes no payment here, and tells them nothing.</p>`
+          )}<span class="pill slx-typed">Typed in</span><span class="pill ${{ paid: 'good', await: 'gold', part: 'gold', agreed: '' }[slSaleState({ ...s, value: slMoneyNum(ed.value) })]}" id="slxState">${SL_SALE_STATE[slSaleState({ ...s, value: slMoneyNum(ed.value) })]}</span></div><p class="tiny muted">Your own record of what was agreed and what came in. Ember takes no payment here, and tells them nothing.</p>`
       : ''
   }
     <div class="${cash ? 'slx-cols' : 'stack'}"><div class="stack slx-left">
@@ -459,6 +524,7 @@ function slxSaleDraw() {
         ${cash ? `<label class="f">What it is worth over its term, in ${esc(slCur())}<input class="inp" id="slxSaleVal" data-on="slxSaleF" data-k="value" inputmode="decimal" maxlength="10" value="${esc(ed.value)}" placeholder="Such as 1800"></label>` : ''}
         ${slOwner() ? `<button class="link" data-act="slOffers" style="align-self:flex-start">${ic('sliders')} ${offers.length ? 'Your offers' : 'Set up what you sell, to fill this in one tap'}</button>` : ''}
       </section>
+      ${slxGetPaid(ed, s, l, cash, sums)}
       <section class="stack"><h4 class="slx-h">For whoever coaches them</h4>
         <textarea class="inp" id="slxSaleNote" aria-label="A note for whoever coaches them" data-on="slxSaleF" data-k="note" maxlength="${SL_HAND_MAX}" rows="5" placeholder="Why they came, what they want, what you promised.">${esc(ed.note)}</textarea>
         <p class="tiny muted">${esc(SL_HAND_HINT)} It shows on their page once they are a client, with the answers they gave you. No amount goes with it.</p>
@@ -827,6 +893,7 @@ function slxOffDraw() {
                 .join('')}</select></label></div>`
                   : ''
               }
+              ${slxPayLinkOn() ? `<label class="f">Your payment link for it, if you have one<input class="inp" data-on="slxOffF" data-i="${i}" data-k="pay" type="url" maxlength="280" autocapitalize="none" value="${esc(o.pay || '')}" placeholder="https://"></label><p class="tiny muted">A link of your own, such as Stripe, PayPal or Revolut. Ember takes no payment: you copy it from the sale and paste it to them.</p>` : ''}
               ${pk.length ? `<label class="f">The package they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="pkg"><option value="">None chosen</option>${pk.map(x => `<option value="${esc(x.id)}" ${x.id === o.pkg ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>` : ''}
               ${progs.length ? `<label class="f">The programme they start on<select class="inp" data-on="slxOffF" data-i="${i}" data-k="prog"><option value="">Decide later</option>${progs.map(([id, n, k]) => `<option value="${esc(id)}" ${id === o.prog ? 'selected' : ''}>${esc(n)} · ${k}</option>`).join('')}</select></label>` : ''}
               <button class="link sl-del" data-act="slxOffDrop" data-i="${i}" style="align-self:flex-start">${ic('trash')} Remove this offer</button></div>`
@@ -846,7 +913,7 @@ A.slxOffOpen = ({ i }) => {
   slxOffDraw();
 };
 A.slxOffAdd = () => {
-  SLX.off.push({ id: '', n: '', value: '', months: '', inst: 1, dep: '', pkg: '', prog: '' });
+  SLX.off.push({ id: '', n: '', value: '', months: '', inst: 1, dep: '', pkg: '', prog: '', pay: '' });
   SLX.offOpen = SLX.off.length - 1;
   slxOffDraw();
   const f = $('#slxOff .slx-off.open input');
@@ -864,6 +931,8 @@ A.slxOffSave = async (d, el) => {
       return toast(`Write what “${o.n}” is worth as a number, such as 1800.`);
     if (String(o.dep).trim() && (slMoneyNum(o.dep) == null || slMoneyNum(o.dep) < 0))
       return toast(`Write the deposit of “${o.n}” as a number.`);
+    if (String(o.pay || '').trim() && !slPayUrl(o.pay))
+      return toast(`The payment link of “${o.n}” should start with https://`);
   }
   const offers = named.map(slOfferClean).filter(Boolean);
   if (el) el.disabled = true;

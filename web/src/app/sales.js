@@ -728,6 +728,7 @@ export function eventWords(e, ctx = {}) {
           b.offer || '',
           b.inst ? b.inst + (b.inst === 1 ? ' payment planned' : ' payments planned') : '',
           b.note ? 'a note for their coach' : '',
+          b.agr ? (b.agr.signed ? 'agreement signed' : b.agr.sent ? 'agreement sent' : '') : '',
         ]
           .filter(Boolean)
           .join(' · '),

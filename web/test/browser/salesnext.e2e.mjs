@@ -451,6 +451,63 @@ await setup.context().close();
   await team.context().close();
 }
 
+/* a sale from yes to paid on one sheet; the coach's own payment link only where it is switched on */
+{
+  const OFFER = {
+    id: 'twelve',
+    n: '12 weeks of coaching',
+    value: 1800,
+    months: 3,
+    inst: 1,
+    pay: 'https://buy.stripe.com/test_abc123',
+  };
+  const won = (feats, width = 1440) =>
+    coachPage(br, s.url, {
+      width,
+      init: {
+        content:
+          `window.__salesStand = ${JSON.stringify(
+            world({
+              settings: { cur: 'EUR', reply: ALWAYS, offers: [OFFER] },
+              leads: [lead('w', 'Orla', 'ig', 'won', { value: 1800, _sale: { offer: OFFER.n, value: 1800 } })],
+            }),
+          )};` + (feats ? `localStorage.setItem('ember:features', ${JSON.stringify(JSON.stringify(feats))});` : ''),
+      },
+    });
+  const sale = async pg => {
+    await open(pg, 'list');
+    await act(pg, 'slSaleOpen', { lead: 'w' });
+    await pg.waitForSelector('#slxGetPaid');
+  };
+  const off = await won(null);
+  await step('a sale says where it stands; the agreement is ticked; the rest is marked paid in one press', async () => {
+    await sale(off);
+    assert.equal(await off.innerText('#slxState'), 'Awaiting payment');
+    assert.equal(await off.locator('#slxLink').count(), 0, 'no payment link until it is switched on');
+    await off.click('#slxGetPaid [data-k="sent"]');
+    await off.waitForSelector('#slxGetPaid [data-k="sent"][aria-pressed="true"]');
+    assert.equal(await off.getAttribute('#slxGetPaid [data-k="signed"]', 'aria-pressed'), 'false');
+    await off.click('#slxPaidAll');
+    await off.waitForFunction(() => document.querySelector('#slxState').textContent === 'Paid');
+    assert.match(await off.innerText('#slxSums'), /Collected\s*€1,800/);
+    assert.equal(await off.locator('#slxPaidAll').count(), 0);
+    await shot(off, 'sale-paid-1440');
+    assert.deepEqual(off.qaErrors, []);
+  });
+  await off.context().close();
+  const on = await won({ salesPayLink: true }, 390);
+  await step('switched on: the offer’s own link is there to copy, with words that say no amount', async () => {
+    await sale(on);
+    assert.match(await on.innerText('#slxLink'), /buy\.stripe\.com\/test_abc123/);
+    assert.match(await on.innerText('#slxGetPaid'), /Ember takes no payment/);
+    assert.equal(await on.locator('#slxGetPaid a[href]').count(), 0, 'copied, never opened from here');
+    assert.ok(await on.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await shot(on, 'sale-link-390');
+    assert.deepEqual(on.qaErrors, []);
+  });
+  await on.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

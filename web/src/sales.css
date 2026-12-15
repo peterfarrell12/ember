@@ -2059,3 +2059,14 @@ body.slseat #asFab {
     padding: var(--s2);
   }
 }
+
+/* a sale: the coach's own payment link to copy */
+.slx-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}

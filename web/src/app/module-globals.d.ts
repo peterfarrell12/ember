@@ -1353,6 +1353,11 @@ declare global {
   const slAddMonths: typeof m91.slAddMonths;
   const SL_OFFER_MAX: typeof m91.SL_OFFER_MAX;
   const slOfferClean: typeof m91.slOfferClean;
+  const slPayUrl: typeof m91.slPayUrl;
+  const slPayWords: typeof m91.slPayWords;
+  const SL_SALE_STATE: typeof m91.SL_SALE_STATE;
+  const slSaleState: typeof m91.slSaleState;
+  const slAgrOf: typeof m91.slAgrOf;
   const slOffersOf: typeof m91.slOffersOf;
   const slOfferLine: typeof m91.slOfferLine;
   const SL_PLAN_EVERY: typeof m91.SL_PLAN_EVERY;

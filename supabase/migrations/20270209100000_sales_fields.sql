@@ -60,3 +60,74 @@ begin
   return jsonb_build_object('added', added, 'same', to_jsonb(same), 'bad', to_jsonb(bad));
 end;
 $$;
+
+-- ---------- the agreement's two ticks on a sale (feature B5) ----------
+-- "Agreement sent" and "Agreement signed" are the team's own notes, kept with the day each was ticked. No
+-- amount is in them, so a seat with no money reads them too. What an offer's payment link is stays in the
+-- workspace's settings body with the offer; Ember takes no payment and opens no link for a lead.
+create or replace function public.sales_sale_json(s public.coach_sales) returns jsonb
+  language sql stable security definer set search_path = ''
+as $$
+  select case when s.id is null then null
+    when not public.sales_money(s.ws) then
+      jsonb_build_object('id', s.id, 'lead', s.lead_id, 'wonAt', s.won_at, 'offer', s.offer, 'call', s.call_id,
+        'setter', s.setter, 'closer', s.closer, 'note', coalesce(s.body ->> 'note', ''), 'agr', coalesce(s.body -> 'agr', '{}'::jsonb), 'money', false)
+    else
+      jsonb_build_object('id', s.id, 'lead', s.lead_id, 'wonAt', s.won_at, 'offer', s.offer, 'call', s.call_id,
+        'setter', s.setter, 'closer', s.closer, 'note', coalesce(s.body ->> 'note', ''), 'agr', coalesce(s.body -> 'agr', '{}'::jsonb), 'money', true,
+        'value', s.value, 'plan', coalesce(s.body -> 'plan', '{}'::jsonb),
+        'pays', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'on', p.paid_on, 'amount', p.amount,
+                   'cur', p.currency, 'how', p.how, 'note', coalesce(p.note, ''), 'ref', coalesce(p.ref, ''),
+                   'src', p.src) order by p.paid_on, p.created_at)
+                   from public.coach_sale_payments p where p.sale_id = s.id), '[]'::jsonb))
+  end;
+$$;
+
+create or replace function public.sales_sale_save(p_lead uuid, p jsonb) returns jsonb
+  language plpgsql security definer set search_path = ''
+as $$
+declare
+  l public.coach_leads;
+  s public.coach_sales;
+  role text;
+  money boolean;
+  v numeric;
+  body_ jsonb;
+begin
+  select * into l from public.coach_leads x where x.id = p_lead for update;
+  if l.id is null or not public.sales_sees(l) then raise exception 'not_found'; end if;
+  role := public.sales_role(l.ws);
+  if role = 'setter' then raise exception 'not_allowed'; end if;
+  select * into s from public.coach_sales x where x.lead_id = l.id and x.void_at is null
+   order by x.won_at desc limit 1 for update;
+  if s.id is null then raise exception 'no_sale'; end if;
+  money := public.sales_money(l.ws);
+  body_ := s.body;
+  if p ? 'note' then
+    body_ := body_ || jsonb_build_object('note', left(btrim(coalesce(p ->> 'note', '')), 1200));
+  end if;
+  -- the agreement: two ticks, each the team's own note of the day it was sent and the day it was signed
+  if jsonb_typeof(p -> 'agr') = 'object' then
+    body_ := body_ || jsonb_build_object('agr', jsonb_strip_nulls(jsonb_build_object(
+      'sent', case when coalesce(p #>> '{agr,sent}', '') = 'true' then coalesce(body_ #>> '{agr,sent}', current_date::text) end,
+      'signed', case when coalesce(p #>> '{agr,signed}', '') = 'true' then coalesce(body_ #>> '{agr,signed}', current_date::text) end)));
+  end if;
+  if money and p ? 'plan' then
+    body_ := body_ || jsonb_build_object('plan', public.sales_plan_clean(p -> 'plan'));
+  end if;
+  v := s.value;
+  if money and p ? 'value' then
+    v := case when public.sales_money_num(p ->> 'value') >= 0 then public.sales_money_num(p ->> 'value') end;
+  end if;
+  update public.coach_sales
+     set value = v, body = body_,
+         offer = case when p ? 'offer' then left(btrim(coalesce(p ->> 'offer', '')), 60) else offer end
+   where id = s.id returning * into s;
+  if money and p ? 'value' then update public.coach_leads set value = v where id = l.id; end if;
+  perform public.sales_event(l.id, l.ws, 'sale_set', jsonb_strip_nulls(jsonb_build_object('offer', nullif(s.offer, ''),
+    'value', case when money and p ? 'value' then true end,
+    'inst', case when p ? 'plan' then jsonb_array_length(coalesce(body_ #> '{plan,inst}', '[]'::jsonb)) end,
+    'note', case when p ? 'note' then true end, 'agr', case when p ? 'agr' then body_ -> 'agr' end)));
+  return public.sales_sale_json(s);
+end;
+$$;

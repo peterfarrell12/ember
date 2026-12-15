@@ -167,6 +167,15 @@ begin
   s := public.sales_sale(a);
   if s ? 'value' or s ? 'pays' or (s ->> 'money')::boolean then raise exception 'a closer saw money with the switch off: %', s; end if;
   if s ->> 'offer' <> '12 week coaching' then raise exception 'the offer is not on the sale'; end if;
+  -- the agreement's two ticks are the team's own note, with the day each was ticked and no amount near them
+  s := public.sales_sale_save(a, '{"agr":{"sent":true}}');
+  if s #>> '{agr,sent}' <> current_date::text or s -> 'agr' ? 'signed' or s ? 'value' then
+    raise exception 'agreement sent was not kept as a day: %', s; end if;
+  s := public.sales_sale_save(a, '{"agr":{"sent":true,"signed":true}}');
+  if s #>> '{agr,signed}' <> current_date::text or s #>> '{agr,sent}' <> current_date::text then
+    raise exception 'agreement signed was not kept: %', s; end if;
+  s := public.sales_sale_save(a, '{"agr":{"sent":true,"signed":false}}');
+  if s -> 'agr' ? 'signed' then raise exception 'a tick taken off stayed on'; end if;
   s := public.sales_sale_save(a, '{"note":"Vegetarian. Trains at 6am. Wedding in June.","value":"5","plan":{"dep":{"amount":"1","due":"2027-01-01"}}}');
   reset role;
   if (select value from public.coach_sales where id = sale) <> 1800 or (select body -> 'plan' from public.coach_sales where id = sale) is not null then
