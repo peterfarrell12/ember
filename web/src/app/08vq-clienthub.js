@@ -202,6 +202,7 @@ function chWhere(c) {
     st.progN ? st.progN + (st.progWk ? ', week ' + st.progWk + (st.progWeeks ? ' of ' + st.progWeeks : '') : '') : '',
     st.streak ? st.streak + '-day streak' : '',
     chCkDay(c),
+    trmWhere(c),
     chTheirTime(c),
   ].filter(Boolean);
 }

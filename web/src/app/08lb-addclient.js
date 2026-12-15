@@ -84,6 +84,7 @@ function ciHtml() {
       ${ciPkgHtml()}
       <button class="chk" id="ciPh" data-act="ciPhotos" aria-pressed="${CI.photos}"><span class="tb">${CI.photos ? ic('check') : ''}</span><span>Ask for start photos and measurements<small class="muted" style="display:block;font-weight:400">On their Today once they accept. Photos stay private until they choose to share one.</small></span></button>
       <label class="f ${CI.photos ? '' : 'hide'}" id="ciWhyF">Your line with it<input class="inp" id="ciWhy" maxlength="120" value="${esc(CI.why)}" data-on="ciChange"></label>
+      ${ciTermHtml()}
     </div>
     <aside class="ci-r" id="ciNext" data-tour="add.next" aria-live="polite">${ciNextHtml()}</aside>
   </div>
@@ -245,6 +246,8 @@ A.cgInviteGo = async () => {
     } catch (e) {
       kept = false;
     }
+    // a fee and term typed with them (08vx-terms.js), starting today
+    if (!(await ciTermPut(inv.id, name))) kept = false;
     // remembered for the next client: the start photos and the coach's line with them
     CO.starter = { ...(CO.starter || {}), startPhotos: CI.photos, startWhy: CI.why === START_WHY ? '' : CI.why };
     if (!CO.starter.startWhy) delete CO.starter.startWhy;

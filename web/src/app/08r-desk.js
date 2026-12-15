@@ -508,7 +508,7 @@ A.cgAskNo = () => cgAskAnswer(false);
 function bulkBar() {
   const n = CD.sel.size;
   return n
-    ? `<div class="bulk" id="cdBulk"><b>${n} selected</b><button class="btn sm ghost" data-act="bulkMsg">${ic('chat')} Message</button><button class="btn sm ghost" data-act="bulkTag">${ic('flag')} Tag</button><button class="btn sm ghost" data-act="bulkProg">${ic('dumbbell')} Programme</button><button class="btn sm ghost" data-act="bulkArch">${ic('db')} Archive</button><button class="link" data-act="bulkClear">Clear</button></div>`
+    ? `<div class="bulk" id="cdBulk"><b>${n} selected</b><button class="btn sm ghost" data-act="bulkMsg">${ic('chat')} Message</button><button class="btn sm ghost" data-act="bulkTag">${ic('flag')} Tag</button><button class="btn sm ghost" data-act="bulkProg">${ic('dumbbell')} Programme</button>${trmCash() ? `<button class="btn sm ghost" data-act="bulkTerm">${ic('cal')} Term</button>` : ''}<button class="btn sm ghost" data-act="bulkArch">${ic('db')} Archive</button><button class="link" data-act="bulkClear">Clear</button></div>`
     : '';
 }
 const bulkIds = () => [...CD.sel].filter(id => getClient(id) && id !== 'me');

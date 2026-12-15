@@ -412,3 +412,50 @@ table.mini.rm-vs td.rm-on {
   border-top: 1px dashed var(--muted);
   opacity: 0.6;
 }
+
+/* a client's term and fee, payments a coach logged (08vx-terms.js) */
+.trm-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--s2) var(--s4);
+}
+.trm-r {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.trm-r .muted {
+  font-size: 12px;
+}
+.trm-r b {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.trm-old .trm-r,
+.trm-pays .trm-p {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  border-bottom: 1px solid var(--line);
+}
+.trm-pays {
+  display: flex;
+  flex-direction: column;
+}
+.trm-p {
+  display: flex;
+}
+.trm-p .tn {
+  font-variant-numeric: tabular-nums;
+}
+.trm-old summary,
+.ci-term summary {
+  cursor: pointer;
+  padding: var(--s1) 0;
+}
+.ci-term[open] summary {
+  margin-bottom: var(--s2);
+}
