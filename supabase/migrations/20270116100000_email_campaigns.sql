@@ -1004,11 +1004,23 @@ $$;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('mail-pictures', 'mail-pictures', true, 1048576, array['image/jpeg', 'image/png'])
   on conflict (id) do nothing;
+-- how many pictures the caller keeps: asked from the insert rule, which cannot count its own table
+create function public.mail_pictures_count() returns bigint
+  language sql stable security definer set search_path = ''
+as $$
+  select count(*) from storage.objects o
+   where o.bucket_id = 'mail-pictures' and (storage.foldername(o.name))[1] = (select auth.uid())::text;
+$$;
+revoke all on function public.mail_pictures_count() from public, anon;
+grant execute on function public.mail_pictures_count() to authenticated;
 create policy "mail pictures: a coach adds to their own folder" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'mail-pictures' and (storage.foldername(name))[1] = (select auth.uid())::text
-              and (select count(*) from storage.objects o
-                     where o.bucket_id = 'mail-pictures' and (storage.foldername(o.name))[1] = (select auth.uid())::text) < 300);
+              and public.mail_pictures_count() < 300);
+-- listed by their owner only, so that deleting an account can remove them
+create policy "mail pictures: a coach lists their own" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'mail-pictures' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "mail pictures: a coach removes their own" on storage.objects
   for delete to authenticated
   using (bucket_id = 'mail-pictures' and (storage.foldername(name))[1] = (select auth.uid())::text);
