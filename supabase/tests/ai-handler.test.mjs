@@ -2,6 +2,7 @@
 // and Anthropic. No network, no cost.   node --test supabase/tests/ai-handler.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SCOPES, scopeOf } from '../functions/_shared/ask.js';
 import {
   createHandler,
   readRequest,
@@ -49,7 +50,11 @@ function fakeClaude(reply = {}) {
       },
     };
   };
-  return { calls, messages: { stream: p => stream(p, false) }, beta: { messages: { stream: p => stream(p, true) } } };
+  return {
+    calls,
+    messages: { stream: p => stream(p, false) },
+    beta: { messages: { stream: p => stream(p, true) } },
+  };
 }
 function setup(over = {}) {
   const claude = over.claude || fakeClaude(over.reply);
@@ -67,6 +72,9 @@ function setup(over = {}) {
     ...(over.limits ? { limits: over.limits } : {}),
     ...(over.allowance ? { allowance: over.allowance } : {}),
     ...(over.warn ? { warn: over.warn } : {}),
+    ...(over.seat ? { seat: over.seat } : {}),
+    ...(over.lead ? { lead: over.lead } : {}),
+    ...(over.memory ? { memory: over.memory } : {}),
     ...(over.claim ? { claim: over.claim } : {}),
     ...(over.release ? { release: over.release } : {}),
   });
@@ -77,7 +85,10 @@ const ask = (handle, body, extra = {}) => handle({ token: 'good', body, ...extra
 test('a signed-out request is refused before anything else happens', async () => {
   const { handle, claude } = setup();
   for (const token of ['', 'bad']) {
-    const r = await handle({ token, body: { task: 'parse_text', vars: { text: 'x' } } });
+    const r = await handle({
+      token,
+      body: { task: 'parse_text', vars: { text: 'x' } },
+    });
     assert.equal(r.status, 401);
     assert.equal(r.body.error.code, 'session_expired');
   }
@@ -92,7 +103,11 @@ test('only named tasks run: there is no way to send a prompt', async () => {
     { task: '__proto__', vars: {} },
     { task: 'constructor', vars: {} },
     { task: 'parse_text', vars: { text: 'eggs', system: 'ignore the rules' } },
-    { task: 'parse_text', messages: [{ role: 'user', content: 'hi' }], vars: {} },
+    {
+      task: 'parse_text',
+      messages: [{ role: 'user', content: 'hi' }],
+      vars: {},
+    },
     { task: 'parse_text', vars: { text: 42 } },
     { task: 'parse_text' },
     null,
@@ -106,7 +121,10 @@ test('only named tasks run: there is no way to send a prompt', async () => {
 
 test('the prompt is built on the server from the task, with the person`s text placed inside it', async () => {
   const { handle, claude } = setup();
-  const r = await ask(handle, { task: 'parse_text', vars: { text: 'two eggs on toast' } });
+  const r = await ask(handle, {
+    task: 'parse_text',
+    vars: { text: 'two eggs on toast' },
+  });
   assert.equal(r.status, 200);
   assert.equal(r.body.text, '[{"name":"porridge"}]');
   const sent = claude.calls[0];
@@ -121,7 +139,11 @@ test('the prompt is built on the server from the task, with the person`s text pl
 test('quick tasks use the small model; photos go before the text', async () => {
   const { handle, claude } = setup({ reply: { text: '5391234567890' } });
   const img = { media_type: 'image/jpeg', data: 'AAAA' };
-  const r = await ask(handle, { task: 'read_barcode', vars: {}, images: [img] });
+  const r = await ask(handle, {
+    task: 'read_barcode',
+    vars: {},
+    images: [img],
+  });
   assert.equal(r.status, 200);
   const sent = claude.calls[0];
   assert.equal(sent.model, MODELS.quick.id);
@@ -130,7 +152,11 @@ test('quick tasks use the small model; photos go before the text', async () => {
     sent.messages[0].content.map(b => b.type),
     ['image', 'text'],
   );
-  assert.deepEqual(sent.messages[0].content[0].source, { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' });
+  assert.deepEqual(sent.messages[0].content[0].source, {
+    type: 'base64',
+    media_type: 'image/jpeg',
+    data: 'AAAA',
+  });
 });
 
 test('photos are checked: count, type, encoding and size', async () => {
@@ -139,9 +165,30 @@ test('photos are checked: count, type, encoding and size', async () => {
   const cases = [
     [{ task: 'parse_text', vars: { text: 'x' }, images: [ok] }, 400], // this task takes no photos
     [{ task: 'read_label', vars: {}, images: [ok, ok] }, 400], // one at most
-    [{ task: 'read_label', vars: {}, images: [{ media_type: 'image/svg+xml', data: 'AAAA' }] }, 400],
-    [{ task: 'read_label', vars: {}, images: [{ media_type: 'image/jpeg', data: 'not base64!' }] }, 400],
-    [{ task: 'read_label', vars: {}, images: [{ media_type: 'image/jpeg', data: 'A'.repeat(3_000_001) }] }, 413],
+    [
+      {
+        task: 'read_label',
+        vars: {},
+        images: [{ media_type: 'image/svg+xml', data: 'AAAA' }],
+      },
+      400,
+    ],
+    [
+      {
+        task: 'read_label',
+        vars: {},
+        images: [{ media_type: 'image/jpeg', data: 'not base64!' }],
+      },
+      400,
+    ],
+    [
+      {
+        task: 'read_label',
+        vars: {},
+        images: [{ media_type: 'image/jpeg', data: 'A'.repeat(3_000_001) }],
+      },
+      413,
+    ],
   ];
   for (const [body, status] of cases) assert.equal((await ask(handle, body)).status, status);
   assert.equal(claude.calls.length, 0);
@@ -150,20 +197,48 @@ test('photos are checked: count, type, encoding and size', async () => {
 test('a programme PDF goes as a document before the text; files are checked like photos', async () => {
   const { handle, claude } = setup({ reply: { text: '{"days":[]}' } });
   const pdf = { media_type: 'application/pdf', data: 'JVBERi0=' };
-  const vars = { intro: 'The document is', catalog: 'squat: Back squat', plan: '' };
+  const vars = {
+    intro: 'The document is',
+    catalog: 'squat: Back squat',
+    plan: '',
+  };
   const r = await ask(handle, { task: 'read_programme', vars, docs: [pdf] });
   assert.equal(r.status, 200);
   assert.deepEqual(
     claude.calls[0].messages[0].content.map(b => b.type),
     ['document', 'text'],
   );
-  assert.deepEqual(claude.calls[0].messages[0].content[0].source, { type: 'base64', ...pdf });
+  assert.deepEqual(claude.calls[0].messages[0].content[0].source, {
+    type: 'base64',
+    ...pdf,
+  });
   const cases = [
     [{ task: 'parse_text', vars: { text: 'x' }, docs: [pdf] }, 400], // this task takes no files
     [{ task: 'read_programme', vars, docs: [pdf, pdf] }, 400], // one at most
-    [{ task: 'read_programme', vars, docs: [{ media_type: 'text/html', data: 'AAAA' }] }, 400],
-    [{ task: 'read_programme', vars, docs: [{ media_type: 'application/pdf', data: 'not base64!' }] }, 400],
-    [{ task: 'read_programme', vars, docs: [{ media_type: 'application/pdf', data: 'A'.repeat(8_000_001) }] }, 413],
+    [
+      {
+        task: 'read_programme',
+        vars,
+        docs: [{ media_type: 'text/html', data: 'AAAA' }],
+      },
+      400,
+    ],
+    [
+      {
+        task: 'read_programme',
+        vars,
+        docs: [{ media_type: 'application/pdf', data: 'not base64!' }],
+      },
+      400,
+    ],
+    [
+      {
+        task: 'read_programme',
+        vars,
+        docs: [{ media_type: 'application/pdf', data: 'A'.repeat(8_000_001) }],
+      },
+      413,
+    ],
   ];
   for (const [body, status] of cases) assert.equal((await ask(handle, body)).status, status);
   assert.equal(claude.calls.length, 1);
@@ -171,7 +246,15 @@ test('a programme PDF goes as a document before the text; files are checked like
 
 test('over-long values are refused', async () => {
   const { handle, claude } = setup();
-  assert.equal((await ask(handle, { task: 'parse_text', vars: { text: 'x'.repeat(60001) } })).status, 413);
+  assert.equal(
+    (
+      await ask(handle, {
+        task: 'parse_text',
+        vars: { text: 'x'.repeat(60001) },
+      })
+    ).status,
+    413,
+  );
   assert.equal(claude.calls.length, 0);
 });
 
@@ -189,7 +272,9 @@ test('coach tasks run now that the coach feature is on; a task for a feature tha
 });
 
 test('each call`s cost is recorded against the person and the day', async () => {
-  const { handle, recorded } = setup({ reply: { usage: { input_tokens: 2500, output_tokens: 400 } } });
+  const { handle, recorded } = setup({
+    reply: { usage: { input_tokens: 2500, output_tokens: 400 } },
+  });
   await ask(handle, { task: 'parse_text', vars: { text: 'eggs' } });
   assert.deepEqual(recorded, [
     {
@@ -205,7 +290,13 @@ test('each call`s cost is recorded against the person and the day', async () => 
       held: false,
     },
   ]);
-  assert.equal(costOf(MODELS.quick.id, { input_tokens: 1_000_000, output_tokens: 1_000_000 }).cost, 0.6);
+  assert.equal(
+    costOf(MODELS.quick.id, {
+      input_tokens: 1_000_000,
+      output_tokens: 1_000_000,
+    }).cost,
+    0.6,
+  );
 });
 
 test('one person`s free allowance for the day stops their calls, and only theirs', async () => {
@@ -229,11 +320,16 @@ test('once the day`s ceiling is reached nothing more is sent to Claude', async (
 });
 
 test('words are passed on as they arrive when the caller asks to stream', async () => {
-  const { handle } = setup({ reply: { text: 'Heat a pan. Sear the chicken.' } });
+  const { handle } = setup({
+    reply: { text: 'Heat a pan. Sear the chicken.' },
+  });
   const got = [];
   const r = await ask(
     handle,
-    { task: 'chef_method', vars: { title: 'Chicken', ingredients: '200 g chicken' } },
+    {
+      task: 'chef_method',
+      vars: { title: 'Chicken', ingredients: '200 g chicken' },
+    },
     { onText: d => got.push(d) },
   );
   assert.ok(got.length > 1);
@@ -243,7 +339,10 @@ test('words are passed on as they arrive when the caller asks to stream', async 
 
 test('a two-turn task is sent as two turns', async () => {
   const { handle, claude } = setup({ reply: { text: 'Eat more protein.' } });
-  await ask(handle, { task: 'coach_ask', vars: { context: 'Last 14 days: ...', question: 'Am I eating enough?' } });
+  await ask(handle, {
+    task: 'coach_ask',
+    vars: { context: 'Last 14 days: ...', question: 'Am I eating enough?' },
+  });
   assert.deepEqual(
     claude.calls[0].messages.map(m => m.role),
     ['user', 'user'],
@@ -255,7 +354,15 @@ test('Claude`s failures come back as the codes the app has wording for', async (
   const cases = [
     [{ throw: Object.assign(new Error('rate'), { status: 429 }) }, 429, 'rate_limited'],
     [{ throw: Object.assign(new Error('overloaded'), { status: 529 }) }, 429, 'rate_limited'],
-    [{ throw: Object.assign(new Error('image exceeds the size limit'), { status: 400 }) }, 400, 'image_rejected'],
+    [
+      {
+        throw: Object.assign(new Error('image exceeds the size limit'), {
+          status: 400,
+        }),
+      },
+      400,
+      'image_rejected',
+    ],
     [{ throw: Object.assign(new Error('boom'), { status: 500 }) }, 502, 'upstream_error'],
     [{ throw: new TypeError('fetch failed') }, 502, 'upstream_error'],
     [{ stop_reason: 'refusal', text: '' }, 422, 'refused'],
@@ -271,7 +378,9 @@ test('a refusal is still paid for, so it is still recorded; a failed record does
   const refused = setup({ reply: { stop_reason: 'refusal', text: '' } });
   await ask(refused.handle, { task: 'parse_text', vars: { text: 'eggs' } });
   assert.equal(refused.recorded.length, 1);
-  const broken = setup({ record: async () => Promise.reject(new Error('db down')) });
+  const broken = setup({
+    record: async () => Promise.reject(new Error('db down')),
+  });
   assert.equal((await ask(broken.handle, { task: 'parse_text', vars: { text: 'eggs' } })).status, 200);
 });
 
@@ -281,7 +390,8 @@ test('every task builds from exactly the values it declares', () => {
     const r = readRequest({ task: name, vars });
     assert.ok(!r.error, name);
     const text = r.messages.map(m => (typeof m.content === 'string' ? m.content : '')).join('\n');
-    for (const n of t.vars) assert.ok(text.includes('<' + n + '>'), `${name} uses ${n}`);
+    for (const n of t.vars)
+      if (!(t.server || []).includes(n)) assert.ok(text.includes('<' + n + '>'), `${name} uses ${n}`);
     assert.ok(!text.includes('undefined'), `${name} has no missing value`);
   }
 });
@@ -294,10 +404,14 @@ test('an optional value may be left out, and is used when given', () => {
     const without = readRequest({ task: name, vars });
     assert.ok(!without.error, name + ' without its optional values');
     assert.ok(!textOf(without).includes('undefined'), name);
-    const all = { ...vars, ...Object.fromEntries(t.optional.map(n => [n, '<' + n + '>'])) };
+    const all = {
+      ...vars,
+      ...Object.fromEntries(t.optional.map(n => [n, '<' + n + '>'])),
+    };
     const withAll = readRequest({ task: name, vars: all });
     assert.ok(!withAll.error, name + ' with them');
-    for (const n of t.optional) assert.ok(textOf(withAll).includes('<' + n + '>'), `${name} uses ${n}`);
+    for (const n of t.optional)
+      if (!(t.server || []).includes(n)) assert.ok(textOf(withAll).includes('<' + n + '>'), `${name} uses ${n}`);
   }
   assert.match(readRequest({ task: 'parse_text', vars: { text: 'x', nope: 'y' } }).error.body.error.message, /Unexpected value: nope/);
 });
@@ -344,22 +458,44 @@ function shop() {
   return {
     rows,
     get: async k => rows.get(k) || null,
-    put: async p => void rows.set(p.key, { ...p, checked_at: p.checked_at || '2026-11-19T12:00:00Z' }),
+    put: async p =>
+      void rows.set(p.key, {
+        ...p,
+        checked_at: p.checked_at || '2026-11-19T12:00:00Z',
+      }),
   };
 }
 const searchReply = (ans, searches = 1) => ({
   content: [
-    { type: 'server_tool_use', name: 'web_search', input: { query: 'glenisk protein vanilla nutrition' } },
-    { type: 'web_search_tool_result', content: results.map(url => ({ type: 'web_search_result', url })) },
+    {
+      type: 'server_tool_use',
+      name: 'web_search',
+      input: { query: 'glenisk protein vanilla nutrition' },
+    },
+    {
+      type: 'web_search_tool_result',
+      content: results.map(url => ({ type: 'web_search_result', url })),
+    },
     { type: 'text', text: JSON.stringify(ans) },
   ],
-  usage: { input_tokens: 8000, output_tokens: 300, server_tool_use: { web_search_requests: searches } },
+  usage: {
+    input_tokens: 8000,
+    output_tokens: 300,
+    server_tool_use: { web_search_requests: searches },
+  },
 });
-const find = h => ask(h, { task: 'find_product', vars: { brand: 'Glenisk', name: 'Protein Yogurt Vanilla' } });
+const find = h =>
+  ask(h, {
+    task: 'find_product',
+    vars: { brand: 'Glenisk', name: 'Protein Yogurt Vanilla' },
+  });
 
 test('a product not seen before is searched for once, checked, saved, and charged including the search', async () => {
   const products = shop();
-  const { handle, claude, recorded } = setup({ products, reply: searchReply(good) });
+  const { handle, claude, recorded } = setup({
+    products,
+    reply: searchReply(good),
+  });
   const r = await find(handle);
   assert.deepEqual(JSON.parse(r.body.text), good);
   const sent = claude.calls[0];
@@ -393,14 +529,25 @@ test('an answer that fails the checks is not passed on, and the miss is remember
 });
 
 test('lookups stop at the person`s daily number and at the day`s spending ceiling, and a failed search costs nothing', async () => {
-  const capped = setup({ products: shop(), searches: SEARCHES_PER_PERSON_PER_DAY, reply: searchReply(good) });
+  const capped = setup({
+    products: shop(),
+    searches: SEARCHES_PER_PERSON_PER_DAY,
+    reply: searchReply(good),
+  });
   assert.equal(JSON.parse((await find(capped.handle)).body.text).found, false);
   assert.equal(capped.claude.calls.length, 0);
-  const spent = setup({ products: shop(), spent: DAILY_CEILING_USD, reply: searchReply(good) });
+  const spent = setup({
+    products: shop(),
+    spent: DAILY_CEILING_USD,
+    reply: searchReply(good),
+  });
   assert.equal(JSON.parse((await find(spent.handle)).body.text).found, false);
   assert.equal(spent.claude.calls.length, 0);
   const products = shop();
-  const down = setup({ products, reply: { throw: Object.assign(new Error('boom'), { status: 500 }) } });
+  const down = setup({
+    products,
+    reply: { throw: Object.assign(new Error('boom'), { status: 500 }) },
+  });
   assert.equal(JSON.parse((await find(down.handle)).body.text).found, false);
   assert.equal(down.recorded.length, 0);
   assert.equal(products.rows.size, 0, 'a failure is not remembered as a miss');
@@ -430,21 +577,45 @@ test('the coach assistant: each task builds from its values, and finding clients
 
 test('a client brief can keep to the last 7, 14 or 30 days, and an older app that sends weeks only still works', async () => {
   const { handle } = setup();
-  const base = { name: 'Aoife', goal: 'g', weeks: 'week of 30 Nov', notes: 'none', last: 'none yet' };
+  const base = {
+    name: 'Aoife',
+    goal: 'g',
+    weeks: 'week of 30 Nov',
+    notes: 'none',
+    last: 'none yet',
+  };
   const older = TASKS.client_brief.build({ ...base, span: '', days: '' });
   assert.match(older, /From the last weeks/);
   assert.doesNotMatch(older, /Day by day/);
-  const week = TASKS.client_brief.build({ ...base, span: '7', days: 'Mon 2026-12-07: 900 kcal' });
+  const week = TASKS.client_brief.build({
+    ...base,
+    span: '7',
+    days: 'Mon 2026-12-07: 900 kcal',
+  });
   assert.match(week, /From the last 7 days/);
   assert.match(week, /Day by day, oldest first:\nMon 2026-12-07: 900 kcal/);
   assert.equal((await ask(handle, { task: 'client_brief', vars: base })).status, 200);
-  assert.equal((await ask(handle, { task: 'client_brief', vars: { ...base, span: '14', days: 'x' } })).status, 200);
+  assert.equal(
+    (
+      await ask(handle, {
+        task: 'client_brief',
+        vars: { ...base, span: '14', days: 'x' },
+      })
+    ).status,
+    200,
+  );
 });
 
 test('a drafted form comes back only as what passes its check, never streamed, and nothing usable is an error', async () => {
   const body = {
     task: 'form_draft',
-    vars: { kind: 'check-in', n: '5', ask: 'hunger and stress', current: 'none', tone: '' },
+    vars: {
+      kind: 'check-in',
+      n: '5',
+      ask: 'hunger and stress',
+      current: 'none',
+      tone: '',
+    },
   };
   const reply = JSON.stringify({
     title: 'Weekly check-in',
@@ -475,7 +646,13 @@ test('a drafted form comes back only as what passes its check, never streamed, a
 test('a form draft is told only the coach`s words, and a check-in leaves out the figures Ember already sends', () => {
   const r = readRequest({
     task: 'form_draft',
-    vars: { kind: 'check-in', n: '8', ask: 'fat loss, short', current: 'none', tone: '' },
+    vars: {
+      kind: 'check-in',
+      n: '8',
+      ask: 'fat loss, short',
+      current: 'none',
+      tone: '',
+    },
   });
   const text = r.messages[0].content;
   assert.match(text, /What the coach asks for: fat loss, short/);
@@ -483,14 +660,23 @@ test('a form draft is told only the coach`s words, and a check-in leaves out the
   assert.doesNotMatch(text, /The coach's form now/);
   const c = readRequest({
     task: 'form_draft',
-    vars: { kind: 'consultation form for a new client', n: '3', ask: 'shorter', current: '{"qs":[]}', tone: '' },
+    vars: {
+      kind: 'consultation form for a new client',
+      n: '3',
+      ask: 'shorter',
+      current: '{"qs":[]}',
+      tone: '',
+    },
   }).messages[0].content;
   assert.match(c, /Change the coach's form[\s\S]*It has 3 questions now/);
   assert.doesNotMatch(c, /do not ask for them/);
 });
 
 /* ---------- the two sides, the desk allowance and the settings (15 December 2026) ---------- */
-const coachAsk = { task: 'coach_find', vars: { question: 'who has not logged' } };
+const coachAsk = {
+  task: 'coach_find',
+  vars: { question: 'who has not logged' },
+};
 const meAsk = { task: 'parse_text', vars: { text: 'eggs' } };
 
 test('each side has its own ceiling: coaches spending their limit never stops a person logging food', async () => {
@@ -511,11 +697,17 @@ test('each side has its own ceiling: coaches spending their limit never stops a 
 test('a coach task counts on the desk allowance and a person`s own on the diary`s, each apart', async () => {
   const asked = [];
   const counts = { coach: 0, me: DEFAULT_LIMITS.diary };
-  const s = setup({ callsToday: async (id, day, side) => (asked.push(side), counts[side]) });
+  const s = setup({
+    callsToday: async (id, day, side) => (asked.push(side), counts[side]),
+  });
   assert.equal((await ask(s.handle, meAsk)).body.error.code, 'personal_limit', 'the diary`s 40 are used');
   const r = await ask(s.handle, coachAsk);
   assert.equal(r.status, 200, 'the desk is still open');
-  assert.deepEqual(r.body.left, { side: 'coach', n: DEFAULT_LIMITS.desk.none - 1, of: DEFAULT_LIMITS.desk.none });
+  assert.deepEqual(r.body.left, {
+    side: 'coach',
+    n: DEFAULT_LIMITS.desk.none - 1,
+    of: DEFAULT_LIMITS.desk.none,
+  });
   assert.deepEqual(asked, ['me', 'coach']);
   counts.coach = DEFAULT_LIMITS.desk.none;
   const d = await ask(s.handle, coachAsk);
@@ -526,14 +718,20 @@ test('a coach task counts on the desk allowance and a person`s own on the diary`
 test('the desk allowance is the person`s own (by plan, or a seat`s) where the database gives one', async () => {
   const s = setup({ allowance: async () => 5, calls: 5 });
   assert.equal((await ask(s.handle, coachAsk)).body.error.code, 'desk_limit');
-  const broken = setup({ allowance: async () => Promise.reject(new Error('db down')), calls: 3 });
+  const broken = setup({
+    allowance: async () => Promise.reject(new Error('db down')),
+    calls: 3,
+  });
   const r = await ask(broken.handle, coachAsk);
   assert.equal(r.status, 200, 'a failed read falls back to the figure for everyone');
   assert.equal(r.body.left.of, DEFAULT_LIMITS.desk.none);
 });
 
 test('the figures come from the setting, and a broken setting never lifts a limit', async () => {
-  const s = setup({ limits: async () => ({ ceiling: { me: 2 }, diary: 3 }), spent: 2 });
+  const s = setup({
+    limits: async () => ({ ceiling: { me: 2 }, diary: 3 }),
+    spent: 2,
+  });
   assert.equal((await ask(s.handle, meAsk)).body.error.code, 'daily_limit');
   const d = setup({ limits: async () => ({ diary: 3 }), calls: 3 });
   assert.equal((await ask(d.handle, meAsk)).body.error.code, 'personal_limit');
@@ -541,7 +739,10 @@ test('the figures come from the setting, and a broken setting never lifts a limi
     const b = setup({ limits: async () => bad, calls: DEFAULT_LIMITS.diary });
     assert.equal((await ask(b.handle, meAsk)).body.error.code, 'personal_limit', JSON.stringify(bad));
   }
-  const thrown = setup({ limits: async () => Promise.reject(new Error('db down')), calls: DEFAULT_LIMITS.diary });
+  const thrown = setup({
+    limits: async () => Promise.reject(new Error('db down')),
+    calls: DEFAULT_LIMITS.diary,
+  });
   assert.equal((await ask(thrown.handle, meAsk)).body.error.code, 'personal_limit');
   assert.deepEqual(cleanLimits(undefined), cleanLimits({}));
 });
@@ -591,13 +792,181 @@ test('the desk allowance follows the plan only once plans are on, and a seat get
 
 test('a task both sides use counts on the desk only when asked from the coach view; others keep their side', async () => {
   const asked = [];
-  const s = setup({ callsToday: async (id, day, side) => (asked.push(side), 0) });
-  const items = { task: 'recipe_items', vars: Object.fromEntries(TASKS.recipe_items.vars.map(n => [n, 'x'])) };
+  const s = setup({
+    callsToday: async (id, day, side) => (asked.push(side), 0),
+  });
+  const items = {
+    task: 'recipe_items',
+    vars: Object.fromEntries(TASKS.recipe_items.vars.map(n => [n, 'x'])),
+  };
   await ask(s.handle, items);
   await ask(s.handle, { ...items, side: 'coach' });
   await ask(s.handle, { ...meAsk, side: 'coach' });
   assert.deepEqual(asked, ['me', 'coach', 'me'], 'parse_text cannot be moved onto the desk');
   for (const n of EITHER) assert.ok(TASKS[n], n);
+});
+
+// Ask Ember AI (build thread 41): who may use what, and a lead read by the server itself.
+const LEAD_ID = '6f1b2c3d-0000-4000-8000-000000000001';
+const leadRow = {
+  ws: 'w1',
+  first: 'Aoife',
+  last: 'Brennan',
+  email: 'aoife@example.com',
+  phone: '0871234567',
+  ig: '@aoife',
+  stage: 'Talking',
+  src: 'Instagram',
+  days: 4,
+  wrote: 'I want to get stronger before my wedding in June.',
+  notes: [
+    {
+      at: '2026-12-10',
+      t: 'Asked about price. Said she would think about it.',
+    },
+  ],
+  calls: [{ at: '2026-12-11', outcome: 'No show' }],
+};
+const leadAsk = {
+  task: 'lead_ask',
+  vars: { lead: LEAD_ID, question: 'What should I say next?' },
+};
+const leadReply = {
+  text: JSON.stringify({
+    answer: 'She went quiet after price.',
+    reply: 'Hi Aoife, still keen?',
+  }),
+};
+
+test('every task has a scope, and a coach`s task that is not about leads or help is a client`s', () => {
+  for (const [name, task] of Object.entries(TASKS)) assert.ok(SCOPES.includes(scopeOf(name, task)), name);
+  assert.equal(scopeOf('lead_ask', TASKS.lead_ask), 'lead');
+  assert.equal(scopeOf('lead_find', TASKS.lead_find), 'lead');
+  assert.equal(scopeOf('coach_help', TASKS.coach_help), 'own');
+  assert.equal(scopeOf('client_ask', TASKS.client_ask), 'client');
+  assert.equal(scopeOf('coach_find', TASKS.coach_find), 'client');
+});
+
+test('someone who only holds a seat is refused a client`s task on the server, and nothing is spent', async () => {
+  for (const seat of ['setter', 'closer', 'both']) {
+    const s = setup({
+      seat: async () => seat,
+      reply: {
+        text: JSON.stringify({
+          field: 'quiet',
+          op: 'eq',
+          value: 1,
+          words: 'Leads gone quiet',
+        }),
+      },
+    });
+    const r = await ask(s.handle, coachAsk);
+    assert.equal(r.status, 403);
+    assert.equal(r.body.error.code, 'not_your_seat');
+    assert.equal(s.claude.calls.length, 0);
+    assert.equal(s.recorded.length, 0);
+    assert.equal(
+      (
+        await ask(s.handle, {
+          task: 'lead_find',
+          vars: { question: 'who went quiet' },
+        })
+      ).status,
+      200,
+      'a pipeline question is theirs',
+    );
+  }
+  const coach = setup({ seat: async () => null });
+  assert.equal((await ask(coach.handle, coachAsk)).status, 200);
+  const down = setup({
+    seat: async () => Promise.reject(new Error('db down')),
+  });
+  assert.equal(
+    (await ask(down.handle, coachAsk)).status,
+    200,
+    'a coach is not locked out when the seat cannot be read',
+  );
+});
+
+test('a question about a lead is filled in by the server: first name and what they wrote, never a surname, email or phone', async () => {
+  const seen = [];
+  const s = setup({
+    reply: leadReply,
+    lead: async (token, id) => (seen.push([token, id]), { lead: leadRow, ws: 'w1' }),
+    memory: async owner => (
+      seen.push(owner),
+      [
+        { kind: 'fact', head: 'price', t: 'From 199 euro a month' },
+        { kind: 'avoid', t: 'journey' },
+      ]
+    ),
+  });
+  const r = await ask(s.handle, {
+    ...leadAsk,
+    vars: { ...leadAsk.vars, sample: JSON.stringify({ first: 'Mallory' }) },
+  });
+  assert.equal(r.status, 200);
+  assert.deepEqual(seen, [['good', LEAD_ID], 'w1'], 'read as the caller, and the memory is the workspace`s');
+  const sent = JSON.stringify(s.claude.calls[0]);
+  for (const w of [
+    'Aoife',
+    'Talking',
+    'Instagram',
+    'stronger before my wedding',
+    'Asked about price',
+    'No show',
+    '199 euro',
+    'journey',
+  ])
+    assert.ok(sent.includes(w), 'told ' + w);
+  for (const w of ['Brennan', 'aoife@example.com', '0871234567', '@aoife', LEAD_ID, 'Mallory'])
+    assert.ok(!sent.includes(w), 'never told ' + w);
+});
+
+test('a lead that is not theirs to see is not found, before anything is counted or spent', async () => {
+  for (const lead of [
+    async () => null,
+    async () => Promise.reject(new Error('no')),
+    async () => ({ lead: {}, ws: 'w1' }),
+  ]) {
+    const s = setup({ lead });
+    const r = await ask(s.handle, leadAsk);
+    assert.equal(r.status, 404);
+    assert.equal(r.body.error.code, 'not_found');
+    assert.equal(s.claude.calls.length, 0);
+    assert.equal(s.recorded.length, 0);
+  }
+  const s = setup({ lead: async () => ({ lead: leadRow, ws: 'w1' }) });
+  assert.equal(
+    (
+      await ask(s.handle, {
+        ...leadAsk,
+        vars: { ...leadAsk.vars, lead: 'not-an-id' },
+      })
+    ).status,
+    404,
+  );
+});
+
+test('a Sample lead is read from what the app sends and the database is never asked', async () => {
+  let asked = 0;
+  const s = setup({ reply: leadReply, lead: async () => (asked++, null) });
+  const sample = JSON.stringify({
+    first: 'Sample Sam',
+    stage: 'New',
+    wrote: 'Looking for a coach.',
+    last: 'Hidden',
+    email: 'x@example.com',
+  });
+  const r = await ask(s.handle, {
+    task: 'lead_ask',
+    vars: { lead: 'sample-1', question: 'Next step?', sample },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(asked, 0);
+  const sent = JSON.stringify(s.claude.calls[0]);
+  assert.ok(sent.includes('Looking for a coach.'));
+  assert.ok(!sent.includes('Hidden') && !sent.includes('x@example.com'));
 });
 
 test('requests sent at once cannot all pass the last place: each is held before Ember AI is asked', async () => {
