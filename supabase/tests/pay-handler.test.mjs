@@ -37,7 +37,7 @@ const ON_SALE = [
   PRICE("price_pro", "ember_coach_pro_month", 9900, "exclusive"),
   PRICE("price_unlimited", "ember_coach_unlimited_month", 29900, "exclusive"),
 ];
-function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false } = {}) {
+function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundingCoupon = "", founding = [], tax = false, plans = null, sellTo = null } = {}) {
   const t = {
     accounts: new Map(), // coach id -> row
     offers: new Map([
@@ -98,6 +98,9 @@ function setup({ set = true, connect = true, prices = {}, feePercent = 0, foundi
       entitlementsOf: async (u) => [...t.ents.values()].filter((e) => e.user_id === u).map(copy),
       putEntitlement: async (e) => void t.ents.set(e.user_id + ":" + e.product, { ...e }),
       foundingOf: async (u) => (founding.includes(u) ? { coach_id: u } : null),
+      // the one place the figures live (ember_plans, ember_settings), when the test gives it
+      ...(plans ? { plans: async () => plans } : {}),
+      ...(sellTo ? { salesFor: async (u) => sellTo.includes(u) } : {}),
       seenEvent: async (id) => t.events.has(id),
       markEvent: async (id) => void t.events.add(id),
     },
@@ -633,7 +636,9 @@ test("the price setup makes the coach plans once, in whichever account the key b
       return { ok: true, json: async () => ({ data: have.filter((p) => p.lookup_key === key) }) };
     }
     const body = Object.fromEntries(new URLSearchParams(init.body));
-    const p = { id: "price_" + have.length, lookup_key: body.lookup_key, unit_amount: Number(body.unit_amount), tax_behavior: body.tax_behavior };
+    const p = { id: "price_" + have.length, product: body.product || "prod_" + have.length, lookup_key: body.lookup_key, unit_amount: Number(body.unit_amount), currency: body.currency, tax_behavior: body.tax_behavior };
+    // a key moved to a new price leaves the old one without it, as at Stripe
+    if (body.transfer_lookup_key === "true") for (const old of have) if (old.lookup_key === p.lookup_key) old.lookup_key = null;
     have.push(p);
     return { ok: true, json: async () => p };
   };
@@ -644,4 +649,91 @@ test("the price setup makes the coach plans once, in whichever account the key b
   const again = await setupPrices({ key: "sk_test_x", fetch, log: () => {}, premium: true });
   assert.deepEqual(again.map((p) => p.created), [false, false, false, true]);
   assert.deepEqual([have[3].unit_amount, have[3].tax_behavior], [1499, "inclusive"]);
+
+  // a pricing decision: the rows change (ember_plans), the script is run once more. A changed price is a new
+  // price on the same product that takes the key over; a new tier is made; one off sale is left alone
+  const decided = [
+    { tier: "starter", name: "Starter", amount: 2999, currency: "eur", clients: 5 },
+    { tier: "pro", name: "Pro", amount: 7900, currency: "eur", clients: 30 },
+    { tier: "studio", name: "Studio", amount: 14900, currency: "eur", clients: null },
+    { tier: "unlimited", name: "Unlimited", amount: 29900, currency: "eur", clients: null, on_sale: false },
+  ];
+  const moved = await setupPrices({ key: "sk_test_x", fetch, log: () => {}, plans: decided });
+  assert.deepEqual(moved.map((p) => [p.key, p.created]), [[PLAN_KEYS.coach_starter, false], [PLAN_KEYS.coach_pro, true], ["ember_coach_studio_month", true]]);
+  assert.equal(moved[1].replaced, "price_1");
+  const pro = have.find((p) => p.lookup_key === PLAN_KEYS.coach_pro);
+  assert.deepEqual([pro.unit_amount, pro.product], [7900, "prod_1"], "the same product, so invoices keep its name");
+  assert.equal(have[1].lookup_key, null, "the old price is kept for whoever pays it, without the key");
+  assert.deepEqual((await setupPrices({ key: "sk_test_x", fetch, log: () => {}, plans: decided })).map((p) => p.created), [false, false, false]);
+});
+
+test("the price script reads the project's figures, and starts from the migration's without them", async () => {
+  const { projectPlans, seedPlans, catalogue } = await import("../functions/pay/setup-prices.mjs");
+  assert.deepEqual(seedPlans().map((p) => [p.tier, p.amount, p.clients]), [["starter", 2999, 5], ["pro", 9900, 50], ["unlimited", 29900, null]]);
+  assert.equal(await projectPlans({ url: "", anonKey: "" }), null);
+  let asked;
+  const got = await projectPlans({
+    url: "https://project.example/",
+    anonKey: "public-key",
+    fetch: async (url, init) => {
+      asked = { url, key: init.headers.apikey };
+      return { ok: true, json: async () => ({ trial_days: 14, tiers: [{ tier: "solo", name: "Solo", amount: 7900, currency: "eur", clients: 25 }] }) };
+    },
+  });
+  assert.deepEqual(asked, { url: "https://project.example/rest/v1/rpc/plan_facts", key: "public-key" });
+  assert.deepEqual(catalogue(got), [{ key: "ember_coach_solo_month", product: "Ember for coaches: Solo", note: "Up to 25 clients", amount: 7900, currency: "eur", tax: "exclusive" }]);
+  await assert.rejects(projectPlans({ url: "https://project.example", anonKey: "k", fetch: async () => ({ ok: false, status: 401 }) }), /401/);
+});
+
+test("the tiers, the free days and who is offered a plan are the database's", async () => {
+  const PLANS = {
+    trial_days: 30,
+    tiers: [
+      { tier: "starter", name: "Starter", amount: 2999, clients: 5 },
+      { tier: "studio", name: "Studio", amount: 14900, clients: null },
+      { tier: "pro", name: "Pro", amount: 9900, clients: 50, on_sale: false },
+    ],
+  };
+  // a tester is offered the tiers on sale, in the table's order, with each one's name and limit
+  const { h, t, notice } = setup({ plans: PLANS, sellTo: [COACH] });
+  t.stripe.prices.push(PRICE("price_studio", "ember_coach_studio_month", 14900, "exclusive"));
+  const plans = (await post(h, "coach-token", { action: "plans" })).body;
+  assert.deepEqual(Object.keys(plans.coach), ["starter", "studio"]);
+  assert.equal(plans.coach.studio.amount, 14900);
+  assert.equal(plans.trial_days, 30);
+  assert.deepEqual(plans.tiers, [
+    { tier: "starter", name: "Starter", clients: 5 },
+    { tier: "studio", name: "Studio", clients: null },
+    { tier: "pro", name: "Pro", clients: 50 },
+  ]);
+  // a tier off sale cannot be bought, though the database still knows it
+  assert.equal((await post(h, "coach-token", { action: "subscribe", product: "coach", tier: "pro" })).body.error.code, "bad_request");
+  const r = await post(h, "coach-token", { action: "subscribe", product: "coach", tier: "studio", back: APP });
+  assert.equal(r.status, 200);
+  const s = last(t, "/checkout/sessions").body;
+  assert.equal(s["line_items[0][price]"], "price_studio");
+  assert.equal(s["subscription_data[trial_period_days]"], "30");
+  // Stripe's notice puts them on the new tier, read from the price's key
+  t.stripe.subs.sub_s = { id: "sub_s", status: "trialing", trial_end: END, items: { data: [{ price: { id: "price_studio", lookup_key: "ember_coach_studio_month" } }] }, metadata: { product: "coach", user: COACH, tier: "studio" } };
+  await notice(ev("checkout.session.completed", { id: "cs_s", mode: "subscription", subscription: "sub_s", customer: "cus_s", client_reference_id: COACH, metadata: { product: "coach", user: COACH, tier: "studio" } }));
+  assert.deepEqual([t.ents.get(COACH + ":coach").tier, t.ents.get(COACH + ":coach").trial], ["studio", true]);
+  // someone on a tier since taken off sale stays on it when Stripe's notice comes
+  t.stripe.subs.sub_p = { id: "sub_p", status: "active", current_period_end: END, items: { data: [{ price: { id: "price_pro", lookup_key: "ember_coach_pro_month" } }] } };
+  t.ents.set(OTHER + ":coach", { user_id: OTHER, product: "coach", source: "stripe", status: "active", tier: "pro", stripe_subscription: "sub_p", stripe_customer: "cus_p" });
+  await notice(ev("customer.subscription.updated", t.stripe.subs.sub_p));
+  assert.equal(t.ents.get(OTHER + ":coach").tier, "pro");
+
+  // anyone else is offered nothing and cannot start a checkout, but what they already pay for is still theirs
+  const other = (await post(h, "other-token", { action: "plans" })).body;
+  assert.deepEqual([other.coach, other.plus, other.mine.length], [null, null, 1]);
+  assert.equal((await post(h, "other-token", { action: "subscribe", product: "coach", tier: "studio" })).body.error.code, "not_set_up");
+  assert.equal((await post(h, "client-token", { action: "subscribe", product: "coach", tier: "studio" })).body.error.code, "not_set_up");
+  assert.equal((await post(h, "other-token", { action: "billing" })).status, 200, "the billing page is never hidden");
+
+  // no free days set: no trial is asked of Stripe
+  const z = setup({ plans: { ...PLANS, trial_days: 0 }, sellTo: [COACH] });
+  await post(z.h, "coach-token", { action: "subscribe", product: "coach", tier: "starter", back: APP });
+  const zs = last(z.t, "/checkout/sessions").body;
+  assert.equal(zs["subscription_data[trial_period_days]"], undefined);
+  assert.equal(zs.payment_method_collection, undefined);
 });

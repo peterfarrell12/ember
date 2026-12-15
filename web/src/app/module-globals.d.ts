@@ -278,11 +278,16 @@ declare global {
   const PREMIUM: typeof m26.PREMIUM;
   const COACH_TRIAL_DAYS: typeof m26.COACH_TRIAL_DAYS;
   const GRACE_DAYS: typeof m26.GRACE_DAYS;
+  const trialDays: typeof m26.trialDays;
+  const graceDays: typeof m26.graceDays;
+  const planName: typeof m26.planName;
+  const setPlans: typeof m26.setPlans;
   const limitOf: typeof m26.limitOf;
   const clientsWords: typeof m26.clientsWords;
   const canAddClient: typeof m26.canAddClient;
   const tierFor: typeof m26.tierFor;
   const coachPlanLine: typeof m26.coachPlanLine;
+  const planAlert: typeof m26.planAlert;
   const premiumLine: typeof m26.premiumLine;
   const formDraftCheck: typeof m27.formDraftCheck;
   const FORM_Q_KINDS: typeof m27.FORM_Q_KINDS;

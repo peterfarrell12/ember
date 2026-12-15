@@ -109,6 +109,9 @@ jobs:
       - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
         working-directory: supabase
         run: npm run test:ends
+      - name: Ember's plans from one place (the tiers' rows, the grace, who is offered a plan, the failed-payment push)
+        working-directory: supabase
+        run: npm run test:plans
       - name: Adding a client in one screen (what one invitation brings, handed over on accepting) and Remind me rules
         working-directory: supabase
         run: npm run test:addclient

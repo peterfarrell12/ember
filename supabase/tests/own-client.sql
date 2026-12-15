@@ -35,6 +35,8 @@ declare
 begin
   -- the limits are on and the coach is on Starter (5 clients), with five people already invited
   update public.ember_settings set value = 'true'::jsonb where key = 'coach_limits';
+  -- and plans are on sale to everyone, so a coach with none is held to the limit too
+  update public.ember_settings set value = '"on"'::jsonb where key = 'plan_sales';
   insert into public.entitlements (user_id, product, source, status, tier)
     values (me::uuid, 'coach', 'stripe', 'active', 'starter'),
            ('00000000-0000-0000-0000-00000000aa03', 'coach', 'stripe', 'active', 'starter');
