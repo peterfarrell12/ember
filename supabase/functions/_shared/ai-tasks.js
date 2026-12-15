@@ -15,6 +15,7 @@ import { habitTalkCheck } from "./habit-talk.js";
 import { contextReadCheck } from "./context-read.js";
 import { mealPlanReadCheck } from "./meal-plan-read.js";
 import { coachSetupCheck, COACH_HELP } from "./coach-setup.js";
+import { campaignDraftCheck } from "./campaign.js";
 
 export const ITEM_FORMAT = `Reply with only a JSON array, no other text. One object per distinct food or drink:
 {"name": short plain food name usable as a database search phrase, including cooking state where it matters (e.g. "white rice, cooked", "chicken breast, grilled"),
@@ -561,6 +562,34 @@ What the coach asks for: ${v.ask}${
           ? ""
           : `
 The coach's form now, as JSON: ${v.current}`
+      }`,
+  },
+  // An email campaign for a coach, drafted from what they say it is for (build thread 16, December 2026). Only
+  // the coach's own words, the words on their page, who it is for as a kind of group ("leads", "clients",
+  // "everyone") and their style are sent: never a contact's name, address or anything a client shares. The
+  // reply is checked (campaign.js) on the server before it goes back: a sentence that promises a result or
+  // makes a medical claim is taken out, and a button only ever goes to the coach's own page or booking link.
+  // It opens unsaved in the editor, marked "Drafted by Ember AI", and nothing is sent until the coach sends it.
+  campaign_draft: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    check: campaignDraftCheck,
+    vars: ["ask", "page", "group", "current", "tone"],
+    build: (v) =>
+      `You help a fitness and nutrition coach write one marketing email to people who asked to hear from them. ${
+        v.current === "none" ? "Write it from what the coach asks for." : "Change the coach's email below as they ask, and keep what they did not ask to change."
+      }
+It is going to: ${v.group}.
+Rules: the coach's own voice, first person, plain, warm, short sentences; 80 to 180 words in all. One idea and one thing to do. Write only what the coach's words and their page support: never invent a price, a date, a number of places, a result, a testimonial or a qualification. Promise no results (no weight anyone will lose, no "guaranteed") and make no medical or health claims. Nothing that judges bodies or pushes eating very little. No emoji, no markdown, no capitals for emphasis, no more than one exclamation mark. Do not write a greeting line with a name typed in: use {first_name} where the person's first name goes, and {coach_name} for the coach's name. Do not write a sign-off address or an unsubscribe line: the app adds those.${v.tone}
+The email is a list of blocks, each one of: {"t": "h", "x": a short heading}, {"t": "p", "x": text, with a blank line between paragraphs}, {"t": "btn", "x": two to four words for a button, "u": "{page_link}" or "{booking_link}"}. At most one heading and one button. A button goes only to {page_link} (the coach's page) or {booking_link} (to book a call), never to any other address.
+Reply with only JSON: {"subject": a subject line under 50 characters, with no capitals for emphasis, "preview": one short line a mail app shows beside the subject, "blocks": [the blocks]}
+What the coach asks for: ${v.ask}
+The words on the coach's page, for their voice and what they offer: ${v.page}${
+        v.current === "none"
+          ? ""
+          : `
+The coach's email now, as JSON: ${v.current}`
       }`,
   },
   // A new coach's whole set-up from their own description (the coach's first run, December 2026). Only the coach's
