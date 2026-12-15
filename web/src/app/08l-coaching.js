@@ -145,7 +145,7 @@ async function cgLoad(force) {
       // the coach's own rules: run on the server, and on the device for the clients only it can reach
       auLoad(true).then(() => !sheets.length && render());
       auLocalRun();
-      castsRun().catch(() => {}); // the next of each weekly broadcast is lined up
+      castsSync().catch(() => {}); // broadcasts: the old record moved once, who each reaches kept up to date
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);

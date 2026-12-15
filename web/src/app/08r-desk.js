@@ -42,6 +42,7 @@ function tagSet(t, on) {
   }
   CO.tags = [...new Set((CO.tags || []).concat([t]))].slice(0, 40);
   saveCO();
+  castAudSoon(); // a waiting broadcast to a tag reaches whoever has it now
 }
 A.tagFlip = ({ t }, el) => {
   const on = el.getAttribute('aria-pressed') !== 'true';
@@ -73,6 +74,7 @@ A.coArchive = ({ id } = {}) => {
     was = !!r.arch;
   r.arch = !was;
   saveCO();
+  castAudSoon();
   closeAll();
   render();
   toast(
@@ -532,6 +534,7 @@ A.bulkArch = () => {
   const ids = bulkIds();
   for (const id of ids) recOf(id).arch = true;
   saveCO();
+  castAudSoon();
   CD.sel.clear();
   render();
   toast(ids.length + ' archived. They are kept, and out of your list and queue.');
