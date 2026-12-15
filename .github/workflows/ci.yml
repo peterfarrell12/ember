@@ -129,6 +129,9 @@ jobs:
       - name: Sales calls (open times, no time given twice, the lead's own link, the public pages off until switched on, a form answered once)
         working-directory: supabase
         run: npm run test:salescalls
+      - name: Sales' close (call notes, a call's result, the sale with instalments, payments typed in, what is owed, the hand-over)
+        working-directory: supabase
+        run: npm run test:salesclose
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms
