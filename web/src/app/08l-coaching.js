@@ -133,6 +133,7 @@ async function cgLoad(force) {
         };
       }
       LIVE = next;
+      cgBroughtApply(linked, clients);
       await cgWelcome(api, linked);
       CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
       CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones

@@ -145,6 +145,9 @@ jobs:
       - name: A coach as their own client (never counted, both sides of one conversation, nobody told about themselves)
         working-directory: supabase
         run: npm run test:own
+      - name: Moving to Ember, the tracker (a coach's own row, an admin's list, counts only, nobody reads the table)
+        working-directory: supabase
+        run: npm run test:moves
       - name: Ember AI limits (use by task and side, the desk apart from the diary, an admin's figures and warning)
         working-directory: supabase
         run: npm run test:ailimits
