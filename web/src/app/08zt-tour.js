@@ -82,6 +82,8 @@ function tuHome() {
   ckClose();
   const tab = TU.side === 'coach' ? coHomeTab() : 'today';
   if (S.tab !== tab) A.tab({ tab });
+  // the coaching cards are on the Coaching half of Command
+  if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() === 'b') A.cmHalf({ h: 'c' });
 }
 const TOUR_GO = {
   'co.home': () => tuHome(),
@@ -336,7 +338,8 @@ async function tuGoto(i, dir = 1) {
 }
 /* a step with no name of its own (an opening card) is "there" when its move has nothing left to do */
 function tuAt(go) {
-  if (go === 'co.home') return !sheets.length && S.tab === coHomeTab();
+  if (go === 'co.home')
+    return !sheets.length && S.tab === coHomeTab() && !(typeof cmHalf === 'function' && cmHalf() === 'b');
   if (go === 'me.today') return !sheets.length && S.tab === 'today' && S.date === today();
   return false;
 }

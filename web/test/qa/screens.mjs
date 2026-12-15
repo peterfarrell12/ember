@@ -27,6 +27,13 @@ const sales = v => async pg => {
   await pg.waitForSelector('#slPage', { timeout: 8000 });
   await act(pg, 'slView', { v });
 };
+// Coach Command on one of its halves (kept on the device, so every screen sets the one it needs)
+const half = h => async pg => {
+  await act(pg, 'tab', { tab: 'home' });
+  await act(pg, 'cmHalf', { h });
+  if (h === 'b' && !(await pg.locator('#bkSample').count())) await act(pg, 'bkSample');
+  await settle(pg, 300);
+};
 const click = (selector, before) => async pg => {
   if (before) await before(pg);
   await tap(pg, selector);
@@ -38,15 +45,36 @@ export const COACH_SCREENS = [
     id: 'dash',
     area: 'Dashboard',
     name: 'Coach Command',
-    go: tab('home'),
+    go: half('c'),
     files: ['08vq-dash.js', 'dash.js', 'dash.css', '08p-codesk.js', '08vq-command.js', 'command.js', 'command.css'],
   },
   {
     id: 'dash.light',
     area: 'Dashboard',
     name: 'A client’s light and note',
-    go: click('#cmBoard .cm-set', tab('home')),
+    go: click('#cmBoard .cm-set', half('c')),
     files: ['08vq-command.js', 'command.css'],
+  },
+  {
+    id: 'dash.biz',
+    area: 'Dashboard',
+    name: 'Coach Command, Business half (sample figures)',
+    go: half('b'),
+    files: ['08vr-bizcmd.js', 'bizkpi.js', 'bizcmd.css', '08vq-dash.js'],
+  },
+  {
+    id: 'dash.biz.fig',
+    area: 'Dashboard',
+    name: 'A business figure’s page',
+    go: async pg => (await half('b')(pg), act(pg, 'bkFig', { k: 'leads' })),
+    files: ['08vr-bizcmd.js', 'bizkpi.js', 'bizcmd.css'],
+  },
+  {
+    id: 'dash.biz.targets',
+    area: 'Dashboard',
+    name: 'Business targets',
+    go: async pg => (await half('b')(pg), act(pg, 'bkTargets')),
+    files: ['08vr-bizcmd.js', 'bizcmd.css'],
   },
   {
     id: 'dash.more',
@@ -59,7 +87,7 @@ export const COACH_SCREENS = [
     id: 'dash.arrange',
     area: 'Dashboard',
     name: 'Arrange the dashboard',
-    go: async pg => (await tab('home')(pg), act(pg, 'dhArrange')),
+    go: async pg => (await half('c')(pg), act(pg, 'dhArrange')),
     files: ['08vq-dash.js'],
   },
   {

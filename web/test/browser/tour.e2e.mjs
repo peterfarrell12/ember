@@ -305,7 +305,7 @@ try {
       await pg.click('#tuList + .sheet-f [data-act="tuStart"], .sheet-f [data-act="tuStart"]');
       c = await card(pg, '');
       assert.equal(c.at, 'dash.board');
-      assert.equal(await pg.innerText('#tour .tu-n'), '3 of 6');
+      assert.equal(await pg.innerText('#tour .tu-n'), '3 of 7');
       assert.match(await pg.innerText('#tour .tu-chn'), /^Chapter \d+ of \d+, about 1 min left$/);
       assert.match(await pg.innerText('#tour .tu-ch'), /^Chapter 2 of \d+/);
     });

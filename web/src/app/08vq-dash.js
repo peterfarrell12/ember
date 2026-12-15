@@ -56,7 +56,7 @@ function dhHead(rows, phone) {
     }),
     name = String(P.coachName || '').split(' ')[0];
   // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
-  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p></div><div class="dh-ha">${phone ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>`;
+  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p>${phone ? '' : cmSwitchHtml()}</div><div class="dh-ha">${phone || (bkOn() && cmHalf() === 'b') ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>${phone ? cmSwitchHtml(true) : ''}`;
 }
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
@@ -562,7 +562,7 @@ function dhBizCard() {
             `${i ? `<span class="dh-bzar" aria-hidden="true">${ic('chev-r')}</span>` : ''}<span class="dh-bzst ${board[k].length ? '' : 'nil'}"><b class="tn">${board[k].length}</b><span>${k === 'won' ? 'Clients' : l}</span></span>`,
         ).join('')}</button>`
       : '';
-  return `<section class="card dh-bz" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="tab" data-tab="biz">Open</button></div><div class="dh-bzg">${clientsFig}${enqFig}</div>${pipe}${
+  return `<section class="card dh-bz" id="dhBiz"><div class="between"><h2>Your business</h2><button class="link" data-act="${bkOn() ? 'cmHalf" data-h="b' : 'tab" data-tab="biz'}">Open</button></div>${bkStrip()}<div class="dh-bzg">${clientsFig}${enqFig}</div>${pipe}${
     inv ? row('data-act="dhInvites"', 'Invitations waiting', inv, 'Sent, not accepted yet') : ''
   }${
     sv
@@ -665,6 +665,7 @@ function dhDesk() {
         .filter(k => k !== 'act' && !lay.off.includes(k) && DASH_CARDS.find(c => c[0] === k)[2] === n)
         .map(k => card[k]())
         .join('');
+  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, false)}${bkHalf(false)}`;
   return `${dhHead(rows, false)}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
     cs.length
       ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
@@ -687,6 +688,7 @@ function dhPhone() {
         .filter(k => ks.includes(k) && !lay.off.includes(k))
         .map(k => card[k]())
         .join('');
+  if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, true)}${bkHalf(true)}`;
   return `${dhHead(rows, true)}${tuOfferCard()}${csSetupCard()}${dhWork()}${
     mine.length
       ? cmNumsPhone(infos, day)

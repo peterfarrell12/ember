@@ -98,6 +98,7 @@ export const MODULES = [
   'sales.js',
   'calfeed.js',
   'myprogress.js',
+  'bizkpi.js',
 ];
 
 export const numbered = dir =>
