@@ -192,7 +192,15 @@ begin
     update public.coach_page_dl_keys set until = now() - interval '1 second';
     if public.coach_page_download(k) is not null then raise exception 'an old key downloaded'; end if;
     if (select sum(dl) from public.coach_page_item_figs where item = mg) <> 1 then raise exception 'the download was not counted once'; end if;
-    if to_regclass('public.email_consents') is not null and not exists (
+    -- with email campaigns in place the ticked box waits for the person to confirm by email
+    if to_regclass('public.email_confirms') is not null then
+      if not exists (select 1 from public.email_confirms c where c.ws = me and c.email = 'orla@test.invalid' and c.wording = 'download-1' and c.done_at is null) then
+        raise exception 'the marketing box on a download was not kept waiting to be confirmed';
+      end if;
+      if exists (select 1 from public.email_consents c where c.ws = me and c.email = 'orla@test.invalid' and c.what = 'marketing') then
+        raise exception 'the marketing box on a download counted before it was confirmed';
+      end if;
+    elsif to_regclass('public.email_consents') is not null and not exists (
          select 1 from public.email_consents c where c.ws = me and c.email = 'orla@test.invalid' and c.what = 'marketing' and c.wording = 'download-1') then
       raise exception 'the marketing box on a download was not recorded';
     end if;
