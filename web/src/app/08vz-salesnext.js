@@ -207,3 +207,37 @@ function slnAdmHtml() {
       .join('')}</div>
     <p class="tiny muted" id="slnAdmCounts">${esc(leadSideCounts(st))}</p>`;
 }
+
+/* ---------- a pasted chat: offered as separate messages, theirs and yours ---------- */
+function slnSplitHtml(l) {
+  const sp = chatSplit(SLO.words, { first: l.first });
+  if (!sp) return '';
+  const n = (k, w) => `${k} from ${w}`;
+  return `<div class="sln-split" id="slSplit"><span class="small">This reads as a chat: ${esc(n(sp.them, l.first))}, ${n(sp.us, 'you')}.</span><button class="btn sm" data-act="slnSplitGo" id="slSplitGo">Add as ${sp.parts.length} messages</button></div>`;
+}
+A.slnSplitGo = async (d, el) => {
+  const id = SLS.open,
+    l = slLead(id),
+    sp = l && chatSplit(SLO.words, { first: l.first });
+  if (!sp) return;
+  if (el) el.disabled = true;
+  const ch = ($('#slCh') || {}).value || SLO.ch || 'other';
+  let done = 0;
+  try {
+    const api = await slApi();
+    // one at a time, in the order they were said, so the timeline and "who spoke last" read true
+    for (const p of sp.parts) {
+      await api.salesLog(id, 'talk', { t: p.t, ch, dir: p.dir, paste: true });
+      done++;
+    }
+    SLO.words = '';
+    if (SLS.went && SLS.went.id === id) SLS.went = null;
+    slnAfter(id, 'talk');
+    await slOneFresh(id);
+    toast(`Added ${done} messages to their timeline.`, 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    if (done) await slOneFresh(id).catch(() => {});
+    toast(done ? `${done} of ${sp.parts.length} were added. ${slWhy(e)}` : slWhy(e));
+  }
+};

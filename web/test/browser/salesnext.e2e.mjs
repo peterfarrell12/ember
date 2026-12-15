@@ -508,6 +508,40 @@ await setup.context().close();
   await on.context().close();
 }
 
+for (const w of [1440, 320]) {
+  const pg = await coachPage(br, s.url, { width: w, init: seed(follow()) });
+  await step(
+    `a pasted chat (${w}) is offered as separate messages, theirs and yours, and nothing is split unasked`,
+    async () => {
+      await one(pg, 'a');
+      await pg.fill('#slText', 'She asked about price. I said from January.');
+      assert.equal(await pg.locator('#slSplit').count(), 0, 'plain words are one entry');
+      await pg.fill(
+        '#slText',
+        '[15/12/2026, 14:03:11] Aoife Test: Hi, is the January group full?\n[15/12/2026, 14:10:02] Dara: Two places left.\n[15/12/2026, 14:12:00] Aoife Test: Put me down',
+      );
+      await pg.waitForSelector('#slSplit');
+      assert.match(await pg.innerText('#slSplit'), /2 from Aoife, 1 from you/);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      const before = await pg.evaluate(async () => (await window.__salesStand.salesLead('a')).events.length);
+      await pg.click('#slSplitGo');
+      await settle(pg, 600);
+      const ev = await pg.evaluate(async () => (await window.__salesStand.salesLead('a')).events);
+      assert.equal(ev.length - before >= 3, true);
+      const talks = ev.filter(e => e.kind === 'talk' && e.body && e.body.paste).map(e => [e.body.dir, e.body.t]);
+      assert.deepEqual(talks.slice().sort(), [
+        ['them', 'Hi, is the January group full?'],
+        ['them', 'Put me down'],
+        ['us', 'Two places left.'],
+      ]);
+      assert.equal(await pg.inputValue('#slText'), '');
+      await shot(pg, `chat-split-${w}`);
+      assert.deepEqual(pg.qaErrors, []);
+    },
+  );
+  await pg.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

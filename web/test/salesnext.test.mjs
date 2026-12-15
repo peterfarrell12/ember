@@ -163,3 +163,41 @@ test('what the lead’s side waits on: every line says whether it is in place an
   assert.match(leadSideCounts({ booking: 1, waiting: 2 }), /^1 coach has .* 2 emails .* are waiting/);
   assert.match(leadSideCounts(null), /^0 coaches have .* 0 emails .* are waiting/);
 });
+
+test('a pasted chat is split into theirs and yours only when it reads as one, and nothing is guessed', async () => {
+  const { chatSplit } = await import('../src/app/salesnext.js');
+  const wa = [
+    '[15/12/2026, 14:03:11] Aoife Byrne: Hi, saw your reel',
+    '[15/12/2026, 14:03:40] Aoife Byrne: Do you do online coaching?',
+    '[15/12/2026, 14:10:02] Dara Coach: I do. What are you training for?',
+    'Happy to send the outline.',
+    '[15/12/2026, 14:12:00] Aoife Byrne: A 10k in May. Call at 10:30 works',
+  ].join('\n');
+  const a = chatSplit(wa, { first: 'Aoife' });
+  assert.deepEqual(
+    a.parts.map(p => [p.dir, p.t]),
+    [
+      ['them', 'Hi, saw your reel\nDo you do online coaching?'],
+      ['us', 'I do. What are you training for?\nHappy to send the outline.'],
+      ['them', 'A 10k in May. Call at 10:30 works'],
+    ],
+  );
+  assert.deepEqual([a.them, a.us], [2, 1]);
+  const android =
+    '15/12/2026, 14:03 - Messages and calls are end-to-end encrypted.\n15/12/2026, 14:03 - Aoife: Hi\n15/12/2026, 14:05 - You: Hello Aoife';
+  assert.deepEqual(chatSplit(android, { first: 'aoife' }).parts, [
+    { dir: 'them', t: 'Hi' },
+    { dir: 'us', t: 'Hello Aoife' },
+  ]);
+  assert.deepEqual(
+    chatSplit('Aoife: Hi\nMe: Hello', { first: 'Aoife' }).parts.map(p => p.dir),
+    ['them', 'us'],
+  );
+  // not a chat, or not theirs: left as one piece of text
+  assert.equal(chatSplit('She asked about price. I said from January.', { first: 'Aoife' }), null);
+  assert.equal(chatSplit('Note: call her back\nhttps://example.com: no', { first: 'Aoife' }), null);
+  assert.equal(chatSplit('Brian: Hi\nDara: Hello', { first: 'Aoife' }), null, 'neither speaker is the lead');
+  assert.equal(chatSplit('Aoife: Hi\nDara: Hello\nSam: Hey', { first: 'Aoife' }), null, 'three people');
+  assert.equal(chatSplit('Aoife: Hi\nAoife: Are you there?', { first: 'Aoife' }), null, 'only one speaker');
+  assert.equal(chatSplit('Aoife: Hi\nDara: Hello', {}), null);
+});

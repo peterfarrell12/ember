@@ -229,3 +229,56 @@ export const SL_TZ_PICK = [
   'America/Toronto',
   'America/Vancouver',
 ];
+
+/* ---------- a pasted chat, split into who said what ---------- */
+export const SL_SPLIT_MAX = 40;
+const CHAT_STAMP =
+  /^‎?\[?\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\.?)?\]?\s*(?:-\s*)?/i;
+const CHAT_WHO = /^([^:\n]{1,30}):\s+(\S[\s\S]*)$/;
+/**
+ * A pasted conversation as the messages it holds, each marked theirs or yours, or null when it does not
+ * read as a chat between two people one of whom is the lead. Nothing is guessed: a speaker is the lead only
+ * by their first name, and "you" only by You or Me, or by being the one other speaker.
+ * It reads what WhatsApp exports ("[15/12/2026, 14:03] Aoife: hi", "15/12/2026, 14:03 - Aoife: hi") and plain
+ * "Aoife: hi" lines; a line with no speaker belongs to the message above it.
+ * @param {string} text @param {{ first?: string }} [o]
+ * @returns {{ parts: { dir: 'them' | 'us', t: string }[], them: number, us: number } | null}
+ */
+export function chatSplit(text, o = {}) {
+  const first = String(o.first || '')
+    .trim()
+    .toLowerCase();
+  if (!first) return null;
+  /** @type {{ who: string, t: string }[]} */
+  const msgs = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const stamped = CHAT_STAMP.test(line),
+      m = line.replace(CHAT_STAMP, '').match(CHAT_WHO);
+    // a web address or a time ("https://…", "at 10:30 works") is not a speaker
+    if (m && !/\d/.test(m[1]) && !/^https?$/i.test(m[1].trim()) && m[1].trim().split(/\s+/).length <= 4)
+      msgs.push({ who: m[1].trim(), t: m[2].trim() });
+    else if (stamped)
+      continue; // WhatsApp's own lines ("Messages are end-to-end encrypted")
+    else if (msgs.length) msgs[msgs.length - 1].t += '\n' + line;
+    else return null;
+  }
+  if (msgs.length < 2) return null;
+  const names = [...new Set(msgs.map(x => x.who.toLowerCase()))];
+  if (names.length !== 2) return null;
+  const isThem = n => n === first || n.split(/\s+/)[0] === first,
+    them = names.filter(isThem);
+  if (them.length !== 1) return null;
+  /** @type {{ dir: 'them' | 'us', t: string }[]} */
+  const parts = [];
+  for (const x of msgs) {
+    const dir = isThem(x.who.toLowerCase()) ? 'them' : 'us',
+      last = parts[parts.length - 1];
+    if (last && last.dir === dir) last.t += '\n' + x.t;
+    else parts.push({ dir, t: x.t });
+  }
+  if (parts.length < 2 || parts.length > SL_SPLIT_MAX) return null;
+  for (const p of parts) p.t = p.t.slice(0, 4000);
+  return { parts, them: parts.filter(p => p.dir === 'them').length, us: parts.filter(p => p.dir === 'us').length };
+}

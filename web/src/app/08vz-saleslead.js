@@ -127,9 +127,15 @@ function slComposer(l) {
         : ''
     }
     <textarea class="inp" id="slText" rows="${talk ? 3 : 2}" maxlength="${talk ? 4000 : 2000}" data-on="slText" placeholder="${talk ? 'What was said. Paste the messages, or write the gist of a call.' : 'Something worth remembering about them. ' + (slTeam() ? 'Only your team sees notes.' : 'Only you see notes.')}">${esc(SLO.words)}</textarea>
+    ${talk ? `<div id="slSplitBox">${slnSplitHtml(l)}</div>` : ''}
     <div class="between"><span class="tiny muted">${talk ? 'Your own record of a conversation had outside Ember.' : 'A note never moves them along the pipeline.'}</span><button class="btn sm ember" data-act="slLogGo" id="slLogGo">${talk ? 'Add to the timeline' : 'Save the note'}</button></div></section>`;
 }
-I.slText = el => (SLO.words = el.value);
+I.slText = el => {
+  SLO.words = el.value;
+  const box = $('#slSplitBox'),
+    l = slLead(SLS.open);
+  if (box && l) box.innerHTML = slnSplitHtml(l);
+};
 I.slCh = el => (SLO.ch = el.value);
 SEG.slDir = v => (SLO.dir = v);
 A.slCompTab = ({ k }) => {

@@ -2070,3 +2070,14 @@ body.slseat #asFab {
   border-radius: 12px;
   min-width: 0;
 }
+
+.sln-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
