@@ -112,6 +112,9 @@ jobs:
       - name: Email sending (the one way in and every refusal, consent, the never-email list, limits, pausing, unsubscribe)
         working-directory: supabase
         run: npm run test:email
+      - name: Email campaigns (contacts, a list with the coach's statement, confirm by email, who it reaches, test, send, schedule, stop, the log)
+        working-directory: supabase
+        run: npm run test:campaigns
       - name: How coaching ends (who ended it, the coach told, a former client's short record, a deleted account)
         working-directory: supabase
         run: npm run test:ends

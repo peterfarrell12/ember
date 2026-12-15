@@ -101,6 +101,7 @@ export const KIND_OF = {
   cast_draft: 'draft',
   guide_draft: 'draft',
   form_draft: 'builder',
+  campaign_draft: 'draft',
   programme_talk: 'builder',
   build_program: 'builder',
   plan_draft: 'builder',
