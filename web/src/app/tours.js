@@ -22,7 +22,7 @@
    the new one once. */
 
 /** @typedef {{ at?: string, t: string, s: string, try?: boolean, until?: string, go?: string, wide?: 'desk' | 'phone' }} TourStep */
-/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples', who?: 'coached', steps: TourStep[] }} TourChapter */
+/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples' | 'pipeline', who?: 'coached', steps: TourStep[] }} TourChapter */
 /** @typedef {{ coached?: boolean }} TourWho who is taking it: a chapter marked `who: 'coached'` is only for someone with a coach */
 /** @typedef {{ done?: Record<string, number>, at?: { c: string, i: number } | null, off?: number, began?: number, xp?: number }} TourState */
 
@@ -522,6 +522,66 @@ export const TOURS = {
           go: 'co.cal',
           t: 'The month in figures',
           s: 'Sessions done against planned, days with food logged and weigh-ins, from what the client shares.',
+        },
+      ],
+    },
+    {
+      /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
+         invented people, marked Sample, kept in memory only. No step presses anything. */
+      id: 'co-sales',
+      v: 1,
+      t: 'Your sales pipeline',
+      s: 'Everyone asking about coaching, from the first message to a yes.',
+      mins: 2,
+      needs: 'pipeline',
+      steps: [
+        {
+          at: 'sales.views',
+          go: 'co.sales',
+          t: 'Sales, five ways',
+          s: 'Today, the pipeline, a list, your calls and a report. The people you are looking at are a sample pipeline: invented, marked Sample, and never saved, sent anything or counted.',
+        },
+        {
+          at: 'sales.today',
+          go: 'co.sales',
+          t: 'Today: who is waiting on you',
+          s: 'New enquiries to answer, follow-ups that fall due and people going quiet, in the order to work through them. When it is empty you are up to date.',
+        },
+        {
+          at: 'sales.board',
+          go: 'co.salesBoard',
+          t: 'The pipeline',
+          s: 'A column a stage, from new to a yes. Move someone as things change: a no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
+        },
+        {
+          at: 'sales.add',
+          go: 'co.salesBoard',
+          t: 'Adding someone',
+          s: 'Anyone who asks about coaching, with where they came from. Someone who applies from your page arrives by themselves, and the same person is never added twice.',
+        },
+        {
+          at: 'sales.reach',
+          go: 'co.salesLead',
+          t: 'Reach them',
+          s: 'These open WhatsApp, Instagram or email with your own script ready to change. Ember sends nothing to a lead by itself: you send it, then note what was said.',
+        },
+        {
+          at: 'sales.next',
+          go: 'co.salesLead',
+          t: 'Always a next step',
+          s: 'What you promised to do and by when. It shows on Today on its day, so nobody is forgotten after a good first chat.',
+        },
+        {
+          at: 'sales.timeline',
+          go: 'co.salesLead',
+          t: 'Everything that happened',
+          s: 'Each message you noted, each call and each move, newest first. It is your own record and the lead never sees it.',
+        },
+        {
+          at: 'sales.report',
+          go: 'co.salesReport',
+          t: 'The report',
+          s: 'Leads in, calls booked, who showed and who said yes for the period you choose. A rate with only a few people behind it is shown as a count, never as a percentage.',
         },
       ],
     },

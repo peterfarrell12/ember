@@ -230,7 +230,7 @@ function slPage() {
     : 'Everyone who asks about coaching, from the first message to the day they start';
   const right = `<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`;
   return wrap(
-    `${slHead('Sales', sub, right)}${slSampleNote()}${slBar(view)}${
+    `${slHead('Sales', sub, right)}${slSampleNote()}${slNineNote()}${slBar(view)}${
       view === 'calls'
         ? slCalls()
         : view === 'report'
@@ -269,6 +269,32 @@ A.slView = ({ v }) => {
   SLS.view = v;
   if (['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
   render();
+};
+/* The first setter or closer: the owner is offered the two stages a team works with, once. Nothing is added
+   until they say so, and Not now puts the offer away on this device. */
+const slNineKey = () => 'ember:slNine:' + (Store.uid || '');
+function slNineNote() {
+  if (SLS.sample || !slOwner() || !slTeam() || LS.get(slNineKey()) || !teamStages(SLS.stages)) return '';
+  return `<div class="banner" id="slNine">${ic('users')}<span><b>You have a team now.</b> Add two stages, Qualified and Offer made, so a setter’s hand-over and a closer’s offer each have a place on the board? Nobody moves and no figure changes, and you can rename or remove them under Stages and settings. <span class="row" style="gap:8px;margin-top:8px"><button class="btn sm ember" data-act="slNineAdd" id="slNineAdd">Add the two stages</button><button class="btn sm ghost" data-act="slNineNo" id="slNineNo">Not now</button></span></span></div>`;
+}
+A.slNineNo = () => {
+  LS.set(slNineKey(), 1);
+  render();
+};
+A.slNineAdd = async (d, el) => {
+  const stages = teamStages(SLS.stages);
+  if (!stages || !slOwner()) return;
+  if (el) el.disabled = true;
+  try {
+    await (await slApi()).salesSettingsSave({ ...SLS.settings, stages });
+    LS.set(slNineKey(), 1);
+    await slLoad(true);
+    render();
+    toast('Two stages added.', 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    toast(slWhy(e));
+  }
 };
 /* the sample pipeline says what it is on every screen it is on */
 const slSampleNote = () =>
@@ -374,6 +400,10 @@ function slEmpty() {
     <p class="tiny muted">Sample people are invented and marked Sample. They are never saved or counted.</p>
   </section>`;
 }
+/* a read already under way finishes first, or the one asked for here would be passed over */
+async function slIdle() {
+  for (let t = 0; t < 60 && SLS.busy; t++) await new Promise(r => setTimeout(r, 50));
+}
 A.slSampleOn = async () => {
   SLS.sample = salesLocal({ me: 'me', leads: sampleLeads(Date.now()) });
   SLS.keep = {
@@ -388,6 +418,7 @@ A.slSampleOn = async () => {
   SLS.view = 'board';
   SLS.open = '';
   SLS.one = {};
+  await slIdle();
   await slLoad(true);
   render();
 };
@@ -399,6 +430,7 @@ A.slSampleOff = async () => {
   if (SLS.keep) Object.assign(SLS, SLS.keep);
   SLS.keep = null;
   SLS.at = 0;
+  await slIdle();
   await slLoad(true);
   render();
 };

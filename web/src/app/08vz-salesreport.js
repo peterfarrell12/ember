@@ -92,7 +92,7 @@ function slReport() {
   const p = slrPeriod(),
     { r, prev } = srRanges(p, today()),
     d = SLR.data[slrKey()],
-    head = `<div class="slr-top" id="slrTop"><label class="slr-per"><span class="tiny muted">Period</span><select class="inp" id="slrP" data-on="slrP" aria-label="The period the report covers">${SR_PERIODS.map(
+    head = `<div class="slr-top" id="slrTop" data-tour="sales.report"><label class="slr-per"><span class="tiny muted">Period</span><select class="inp" id="slrP" data-on="slrP" aria-label="The period the report covers">${SR_PERIODS.map(
       ([k, w]) => `<option value="${k}" ${k === p ? 'selected' : ''}>${esc(w)}</option>`,
     ).join(
       '',

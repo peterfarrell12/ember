@@ -62,6 +62,36 @@ export const SL_STAGES_TEAM = [
 export const SL_STAGE_MAX = 12;
 
 /**
+ * The owner's stages with the two a team adds, Qualified and Offer made, each put where it belongs: Qualified
+ * after the last stage for people being worked with, Offer made after Showed. Every stage the owner has keeps
+ * its key, name and place, so nobody moves and no figure changes. Null when there is nothing to add or no room.
+ * @param {{ k: string, n: string, kind: string }[]} stages
+ * @returns {{ k: string, n: string, kind: string }[] | null} */
+export function teamStages(stages) {
+  const out = (stages || []).map(s => ({ ...s })),
+    has = k => out.some(s => s.k === k),
+    pick = k => /** @type {{ k: string, n: string, kind: string }} */ (SL_STAGES_TEAM.find(s => s.k === k)),
+    after = (kind, st) => {
+      let i = -1;
+      out.forEach((s, j) => {
+        if (s.kind === kind) i = j;
+      });
+      out.splice(i < 0 ? out.length : i + 1, 0, { ...st });
+    };
+  let added = 0;
+  if (!has('qual') && out.filter(s => s.kind === 'working').length === 1) {
+    after('working', pick('qual'));
+    added++;
+  }
+  if (!has('offer') && !out.some(s => s.kind === 'offer')) {
+    after('showed', pick('offer'));
+    added++;
+  }
+  if (!added || out.length > SL_STAGE_MAX || stagesWrong(out)) return null;
+  return out;
+}
+
+/**
  * @typedef {{ k: string, n: string, kind: string }} Stage
  * @typedef {Record<string, any>} Lead a lead as sales_lead_json gives it
  * @typedef {{ id: string, what: string, due: string, tm?: string, who?: string | null, doneAt?: string | null }} Task

@@ -60,7 +60,7 @@ function slOnePage() {
       ${slPill(l)}
       <button class="sl-stbtn k-${esc(l.kind)}" data-act="slMoveMenu" data-id="${esc(l.id)}" id="slOneStage" aria-label="Stage: ${esc(st.n)}. Change it"><i></i>${esc(st.n)}${ic('chev-d')}</button>
     </div>${slSampleNote()}`;
-  const reach = `<section class="card stack" id="slReach"><h2>Reach them</h2>
+  const reach = `<section class="card stack" id="slReach" data-tour="sales.reach"><h2>Reach them</h2>
       ${
         ways.length
           ? `<div class="sl-ways">${ways
@@ -76,7 +76,7 @@ function slOnePage() {
       <button class="link" data-act="slScripts" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('pen')} Use a script</button>${slAiReachBtn(l)}</section>`;
   const tasks = (one ? one.tasks : []).filter(t => !t.doneAt),
     done = (one ? one.tasks : []).filter(t => t.doneAt).slice(0, 3);
-  const next = `<section class="card stack" id="slNext"><div class="between"><h2>Next step</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
+  const next = `<section class="card stack" id="slNext" data-tour="sales.next"><div class="between"><h2>Next step</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
       ${
         tasks.length
           ? `<div class="sl-tasks">${tasks

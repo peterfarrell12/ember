@@ -1343,6 +1343,7 @@ declare global {
   const SL_STAGES: typeof m92.SL_STAGES;
   const SL_STAGES_TEAM: typeof m92.SL_STAGES_TEAM;
   const SL_STAGE_MAX: typeof m92.SL_STAGE_MAX;
+  const teamStages: typeof m92.teamStages;
   const stagesWrong: typeof m92.stagesWrong;
   const stageOf: typeof m92.stageOf;
   const stageForKind: typeof m92.stageForKind;

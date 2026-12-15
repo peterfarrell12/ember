@@ -23,6 +23,7 @@ const TU = {
   n: 0, // goes up with every step shown, so a wait that has been overtaken stops
   raf: 0,
   seen: [], // the steps shown this run, for the tests
+  sales: false, // the Sales chapter switched the sample pipeline on
 };
 const tuOn = () => guided();
 const tuSide = () => (isCoach() ? 'coach' : 'me');
@@ -84,6 +85,20 @@ function tuHome() {
   if (S.tab !== tab) A.tab({ tab });
   // the coaching cards are on the Coaching half of Command
   if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() === 'b') A.cmHalf({ h: 'c' });
+}
+/* a Sales screen for the tour, always on the sample pipeline and never on the coach's own people */
+function tuSales(then) {
+  closeAll();
+  ckClose();
+  if (typeof slOn !== 'function' || !slOn()) return;
+  if (S.tab !== 'biz') A.tab({ tab: 'biz' });
+  const go = () => {
+    SLS.open = '';
+    then();
+  };
+  if (SLS.sample) return go();
+  TU.sales = true;
+  A.slSampleOn().then(go);
 }
 const TOUR_GO = {
   'co.home': () => tuHome(),
@@ -163,6 +178,17 @@ const TOUR_GO = {
     closeAll();
     A.coRules();
   },
+  /* Sales, on the sample pipeline: the first of these switches it on, and tuEnd puts it away again */
+  'co.sales': () => tuSales(() => A.slView({ v: 'today' })),
+  'co.salesBoard': () => tuSales(() => A.slView({ v: 'board' })),
+  'co.salesReport': () => tuSales(() => A.slView({ v: 'report' })),
+  // one sample person with something said and something to do, so every card on their page has something in it
+  'co.salesLead': () =>
+    tuSales(() => {
+      const open = SLS.leads.filter(l => !['won', 'lost', 'nurture'].includes(l.kind)),
+        l = open.find(x => x.next) || open[0] || SLS.leads[0];
+      if (l) A.slLeadOpen({ id: l.id });
+    }),
   'co.add': () => {
     tuHome();
     A.coAdd();
@@ -379,6 +405,11 @@ function tuEnd() {
   const root = $('#tour');
   if (root) root.remove();
   document.documentElement.classList.remove('touring');
+  // the sample pipeline the Sales chapter switched on goes away with it
+  if (TU.sales) {
+    TU.sales = false;
+    if (typeof SLS === 'object' && SLS.sample) A.slSampleOff();
+  }
 }
 function tuFinish() {
   const side = TU.side,

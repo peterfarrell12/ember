@@ -549,6 +549,42 @@ const seatWorld = () =>
   await seat.context().close();
 }
 
+// the first setter: the owner is offered the two stages a team works with
+{
+  const own = await coachPage(br, s.url, {
+    width: 1280,
+    init: seed({
+      settings: { cur: 'EUR' },
+      leads: [
+        lead('n1', 'Niamh', 'ig', 'new', { firstTouch: null }),
+        lead('n2', 'Oisin', 'ref', 'working', { stage: 'talk' }),
+      ],
+      people: [{ id: 'u2', name: 'Sam Setter', setter: true, closer: false, status: 'active' }],
+    }),
+  });
+  await step('an owner with a first setter is offered two more stages, and adding them moves nobody', async () => {
+    await open(own, 'board');
+    const cols = () => own.locator('#slBoard .sl-col').count();
+    const before = await cols(),
+      cards = await own.locator('#slBoard .sl-card').count();
+    assert.match(await own.innerText('#slNine'), /Qualified and Offer made[\s\S]*Nobody moves/);
+    await own.click('#slNineAdd');
+    await own.waitForSelector('#slNine', { state: 'detached' });
+    await settle(own, 250);
+    assert.equal(await cols(), before + 2);
+    assert.equal(await own.locator('#slBoard .sl-card').count(), cards);
+    assert.match(await own.innerText('#slBoard'), /Qualified[\s\S]*Offer made/);
+    await shot(own, 'nine-stages-1280');
+  });
+  await own.context().close();
+  const solo = await coachPage(br, s.url, { width: 1280, init: seed(world()) });
+  await step('a coach working alone is never offered them', async () => {
+    await open(solo, 'board');
+    assert.equal(await solo.locator('#slNine').count(), 0);
+  });
+  await solo.context().close();
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));
