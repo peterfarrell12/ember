@@ -158,3 +158,15 @@ th {
   padding: 10px 14px;
   margin: 16px 0 0;
 }
+
+/* the page a link in an email opens (email.html) */
+.paycard .say {
+  margin: 0 0 12px;
+}
+.paycard .say:last-child {
+  margin-bottom: 4px;
+}
+.paybtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
