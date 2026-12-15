@@ -1125,6 +1125,76 @@ begin
 end;
 $$;
 
+-- An enquiry from the coach's public page, handed over by the server function that serves that page (which has
+-- already checked the form, the consent boxes and how often it is asked). Nobody signed in can call this: it
+-- is the service role's alone. The same person (the same email or phone) is the same lead: a second enquiry
+-- is written on the lead they already are, and where they first came from is kept for good.
+--   p: first, last, email, phone, note, src (a word from the app's list, 'page' when no link said), tag (the
+--      link's own code), heard (how they say they heard), by (who they say sent them), utm { source, campaign },
+--      v (the form's version), consent (what they agreed to, as the page recorded it), tz
+create function public.sales_lead_inbound(p_ws uuid, p jsonb) returns uuid
+  language plpgsql security definer set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  l public.coach_leads;
+  first_ text := left(btrim(coalesce(p ->> 'first', '')), 40);
+  last_ text := left(btrim(coalesce(p ->> 'last', '')), 40);
+  email_ text := lower(left(btrim(coalesce(p ->> 'email', '')), 120));
+  phone_ text := left(btrim(coalesce(p ->> 'phone', '')), 24);
+  note_ text := left(btrim(coalesce(p ->> 'note', '')), 800);
+  src_ text := coalesce(nullif(left(regexp_replace(lower(coalesce(p ->> 'src', '')), '[^a-z0-9_]', '', 'g'), 24), ''), 'page');
+  tag_ text := left(regexp_replace(coalesce(p ->> 'tag', ''), '[^A-Za-z0-9_.-]', '', 'g'), 40);
+  heard_ text := left(btrim(coalesce(p ->> 'heard', '')), 40);
+  by_ text := left(btrim(coalesce(p ->> 'by', '')), 80);
+  utm_ jsonb := jsonb_strip_nulls(jsonb_build_object(
+    'source', nullif(left(btrim(coalesce(p #>> '{utm,source}', '')), 60), ''),
+    'campaign', nullif(left(btrim(coalesce(p #>> '{utm,campaign}', '')), 60), '')));
+  consent_ jsonb := jsonb_build_object('at', now(), 'what', 'page', 'v', left(coalesce(p ->> 'v', ''), 16));
+  same uuid;
+  again boolean := false;
+begin
+  if p_ws is null or not exists (select 1 from auth.users u where u.id = p_ws) then raise exception 'not_found'; end if;
+  if first_ = '' then raise exception 'no_name'; end if;
+  if email_ !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'no_email'; end if;
+  -- what they agreed to, as the page wrote it down, while it is small enough to keep
+  if jsonb_typeof(p -> 'consent') = 'object' and pg_column_size(p -> 'consent') <= 1200 then
+    consent_ := consent_ || jsonb_build_object('said', p -> 'consent');
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('sales:' || p_ws::text, 0));
+  same := public.sales_same(p_ws, email_, phone_, '');
+  if same is not null then
+    again := true;
+    update public.coach_leads
+       set phone = case when phone = '' then phone_ else phone end,
+           last = case when last = '' then last_ else last end,
+           tz = case when tz = '' then left(coalesce(p ->> 'tz', ''), 40) else tz end,
+           src = case when src = '' then src_ else src end,
+           src_tag = case when src = '' and src_tag = '' then tag_ else src_tag end,
+           consent = consent || jsonb_build_object('page', consent_)
+     where id = same returning * into l;
+  else
+    insert into public.coach_leads (ws, first, last, email, phone, tz, src, src_tag, stage, kind, consent)
+      values (p_ws, first_, last_, email_, phone_, left(coalesce(p ->> 'tz', ''), 40), src_, tag_,
+        public.sales_stage_of(p_ws, 'new'), 'new', jsonb_build_object('page', consent_))
+      returning * into l;
+    insert into public.coach_lead_events (lead_id, ws, by, kind, body)
+      values (l.id, l.ws, null, 'created', jsonb_build_object('how', 'page', 'src', src_));
+  end if;
+  update public.coach_leads
+     set last_at = now(), last_dir = 'them', last_line = left(coalesce(nullif(note_, ''), 'Asked about coaching'), 140)
+   where id = l.id;
+  insert into public.coach_lead_events (lead_id, ws, by, kind, body)
+    values (l.id, l.ws, null, 'enquiry', jsonb_strip_nulls(jsonb_build_object(
+      't', nullif(note_, ''), 'heard', nullif(heard_, ''), 'by', nullif(by_, ''),
+      'src', case when again then src_ end, 'tag', case when again then nullif(tag_, '') end,
+      'utm', case when utm_ <> '{}'::jsonb then utm_ end, 'again', case when again then true end)));
+  return l.id;
+end;
+$$;
+revoke all on function public.sales_lead_inbound(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.sales_lead_inbound(uuid, jsonb) to service_role;
+
 do $$
 declare
   f text;

@@ -139,11 +139,16 @@ export const SL_SRC = [
   ['story', 'A story'],
   ['post', 'A post'],
   ['bio', 'The link in your bio'],
+  ['li', 'LinkedIn'],
+  ['email', 'An email'],
+  ['partner', 'A partner'],
+  ['client', 'A client'],
+  ['page', 'Your page'],
   ['other', 'Somewhere else'],
 ];
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
-export const SL_SRC_PICK = SL_SRC.filter(x => !['qr', 'story', 'post', 'bio', 'social'].includes(x[0]));
+export const SL_SRC_PICK = SL_SRC.filter(x => !['qr', 'story', 'post', 'bio', 'social', 'page'].includes(x[0]));
 
 /** How a conversation was had. */
 export const SL_CH = [
@@ -600,6 +605,21 @@ export function eventWords(e, ctx = {}) {
       return { head: who + ' did a follow-up', text: b.what || '', tone: 'sys' };
     case 'invited':
       return { head: who + ' invited them to Ember', text: '', tone: 'sys' };
+    case 'enquiry':
+      return {
+        head: b.again ? 'Asked about coaching again' : 'Asked about coaching',
+        text: [
+          b.t || '',
+          b.heard ? 'Heard about you: ' + b.heard : '',
+          b.by ? 'Sent by: ' + b.by : '',
+          b.again && b.src
+            ? 'This time from ' + (srcWords(b.src) || b.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        tone: 'them',
+      };
     case 'accepted':
       return { head: 'Accepted the invitation', text: 'They are a client now.', tone: 'good' };
     case 'sale':
