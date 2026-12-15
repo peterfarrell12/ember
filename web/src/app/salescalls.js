@@ -1,7 +1,7 @@
 // @ts-check
 // Sales calls and the lead's side: the rules, so they can be tested on their own. The screens are in
 // 08vz-salescalls.js, the lead's pages in src/lead-page.js, and the database's side in
-// supabase/migrations/20270116100000_sales_calls.sql.
+// supabase/migrations/20270121100000_sales_calls.sql.
 //
 // A call type has a length, a gap before and after, how much notice it needs and how far ahead it can be
 // booked. Availability is hours by weekday in the owner's time zone, with days off. The database works out

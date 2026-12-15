@@ -2,7 +2,7 @@
    Calls a lead can book, and what the team does with them: the Calls view, booking for a lead, moving and
    calling off, saying whether they showed, the words to send about a call, qualifying answers, forms sent to
    a lead by private link, and the owner's set-up of call types, hours, questions, forms and the lead's own
-   pages. The rules are in salescalls.js, the database's side in 20270116100000_sales_calls.sql and the
+   pages. The rules are in salescalls.js, the database's side in 20270121100000_sales_calls.sql and the
    pages a lead sees, which need no account, in src/lead-page.js.
 
    - Open times come from the server (sales_times), so the team's sheet and a lead's page never disagree.

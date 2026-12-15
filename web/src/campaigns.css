@@ -1,0 +1,748 @@
+/* Email under Marketing: a coach's contacts and campaigns (08vn-campaigns.js). Spacing is the tokens
+   --s1 to --s7; the cards, fields, buttons and sheets are the app's own (style.css). */
+.mk-seg {
+  max-width: 320px;
+  margin-bottom: var(--s4);
+}
+.mk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  margin-bottom: var(--s4);
+}
+.mk-subs {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+.mk-n {
+  font-weight: 600;
+  opacity: 0.7;
+  margin-left: 2px;
+}
+.mk-snd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 44px;
+}
+.mk-snd svg {
+  width: 16px;
+  height: 16px;
+}
+.mk-why {
+  margin-bottom: var(--s4);
+}
+.mk .card + .card,
+.mk-ed .card + .card,
+.mk-rep .card + .card {
+  margin-top: var(--s4);
+}
+.mk .card h2 {
+  margin: 0;
+}
+
+/* where someone stands with the coach's email: said in words, the colour only backs it up */
+.mk-st {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 4px var(--s2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mk-st.t-good {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
+}
+.mk-st.t-wait {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ember) 14%, var(--surface));
+}
+.mk-st.t-stop {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 11%, var(--surface));
+}
+
+.mk-acts {
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.mk-acts .btn svg,
+.mk-add .btn svg {
+  width: 16px;
+  height: 16px;
+}
+.mk-empty .mk-acts {
+  margin-top: var(--s2);
+}
+.mk-ph {
+  gap: var(--s3);
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.mk-ph p {
+  margin: var(--s1) 0 0;
+}
+.mk-find {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  margin-top: var(--s4);
+}
+.mk-q {
+  flex: 1 1 240px;
+}
+.mk-sel {
+  flex: 0 1 220px;
+  min-width: 0;
+  height: 44px;
+}
+.mk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.mk-people > .mk-chips {
+  margin: var(--s3) 0 var(--s4);
+}
+.mk-chip {
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.mk-chip[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* the list: a table on a computer, a row a person on a phone */
+.mk-tblw {
+  overflow-x: auto;
+  margin: 0 calc(var(--s2) * -1);
+}
+.mk-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  table-layout: fixed;
+}
+.mk-tbl th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.mk-tbl th:nth-child(1) {
+  width: 20%;
+}
+.mk-tbl th:nth-child(2) {
+  width: 26%;
+}
+.mk-tbl th:nth-child(5) {
+  width: 170px;
+}
+.mk-tbl td {
+  padding: var(--s3) var(--s2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mk-tbl td.ell,
+.mk-tbl td b.ell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mk-tbl td b.ell {
+  display: block;
+}
+.mk-tbl tbody tr {
+  cursor: pointer;
+}
+.mk-tbl tbody tr:hover,
+.mk-tbl tbody tr:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+.mk-tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+.mk-rows {
+  display: grid;
+}
+.mk-row {
+  display: grid;
+  gap: var(--s1);
+  text-align: left;
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  color: inherit;
+}
+.mk-row:last-child {
+  border-bottom: 0;
+}
+.mk-row-t {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+}
+.mk-row-t > b,
+.mk-row-t > h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-row .ell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.mk-row-g {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+.mk-camps .mk-rows {
+  margin-top: var(--s3);
+}
+.mk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px var(--s2);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  margin: 0 var(--s1) var(--s1) 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-tag button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: calc(var(--s1) * -1);
+  color: var(--muted);
+}
+.mk-tag button svg {
+  width: 12px;
+  height: 12px;
+}
+.mk-more {
+  margin: var(--s3) 0 0;
+}
+
+/* one person's sheet */
+.mk-one-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.mk-tags-ed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+.mk-tags-ed .mk-tag {
+  font-size: 13px;
+  padding: var(--s1) var(--s2);
+  margin: 0;
+}
+.mk-tag-add {
+  display: flex;
+  gap: var(--s2);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.mk-tag-add .inp {
+  flex: 1;
+  min-width: 0;
+}
+.mk-hist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.mk-hist li {
+  padding-left: var(--s3);
+  border-left: 3px solid var(--good);
+  overflow-wrap: anywhere;
+}
+.mk-hist li.off {
+  border-left-color: var(--bad);
+}
+.mk-hist li.muted,
+.mk-imp-l li {
+  border-left-color: var(--line);
+}
+.mk-del {
+  color: var(--bad);
+  margin-top: var(--s2);
+}
+.mk-say {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+.mk-say .grp {
+  margin: 0;
+}
+.mk-say p {
+  margin: 0;
+}
+
+/* bringing a list in */
+.mk-imp-n,
+.mk-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s3);
+}
+.mk-imp-n > div,
+.mk-figs > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.mk-imp-n b,
+.mk-figs b {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.mk-imp-c {
+  display: grid;
+  gap: var(--s2);
+}
+.mk-done {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--s2);
+  padding: var(--s5) 0;
+}
+.mk-done svg {
+  width: 32px;
+  height: 32px;
+  color: var(--good);
+}
+.mk-done h3,
+.mk-done p {
+  margin: 0;
+}
+
+/* campaigns */
+.mk-ask {
+  display: grid;
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+}
+.mk-ask-l {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 15px;
+}
+.mk-ask-l svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ember);
+}
+.mk-ask-r {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-end;
+}
+.mk-ask-r textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+.mk-ask p {
+  margin: 0;
+}
+.mk-pick {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+}
+.mk-pick:hover {
+  border-color: var(--primary);
+}
+.mk-pick-w {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.mk-pick-w .mk-pick {
+  flex: 1;
+}
+
+/* the editor: the email on the left, how it arrives and the checks on the right */
+.mk-ed-h {
+  margin-bottom: var(--s4);
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.mk-ed-g {
+  display: grid;
+  gap: var(--s4);
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-ed-l,
+.mk-ed-r {
+  min-width: 0;
+}
+.mk-ed-desk .mk-ed-g {
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  align-items: start;
+}
+.mk-ed-desk .mk-ed-r {
+  position: sticky;
+  top: var(--s4);
+  max-height: calc(100vh - var(--s6));
+  overflow-y: auto;
+}
+.mk-ai svg {
+  color: var(--ember);
+}
+.mk-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.mk-fields .mk-chip {
+  min-height: 32px;
+  font-size: 12px;
+}
+.mk-blocks {
+  display: grid;
+  gap: var(--s3);
+}
+.mk-b {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 0;
+}
+.mk-b:focus-within {
+  border-color: var(--primary);
+}
+.mk-bh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.mk-b-a {
+  display: inline-flex;
+  gap: 2px;
+}
+.mk-b-a .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.mk-b-a .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.mk-b-a .icon-btn[disabled] {
+  opacity: 0.3;
+}
+.mk-b textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+.mk-bh + .inp,
+.mk-b .inp {
+  width: 100%;
+  min-width: 0;
+}
+.mk-b-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.mk-b p {
+  margin: 0;
+}
+.mk-hr {
+  border: 0;
+  border-top: 2px solid var(--line);
+  margin: var(--s2) 0;
+}
+.mk-add {
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.mk-fb {
+  margin-top: var(--s2);
+}
+.mk-who {
+  max-width: 460px;
+}
+.mk-aud-g {
+  display: grid;
+  gap: var(--s2);
+}
+.mk-aud-d {
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--s3);
+}
+.mk-lists {
+  gap: var(--s3);
+  flex-wrap: wrap;
+  min-height: 44px;
+  align-items: center;
+}
+.mk-count {
+  padding: var(--s4);
+  border-radius: 14px;
+  background: var(--surface-2);
+  display: grid;
+  gap: var(--s2);
+}
+.mk-count p,
+.mk-count-n {
+  margin: 0;
+}
+.mk-count-n b {
+  font-size: 28px;
+  line-height: 1;
+}
+.mk-count-n span {
+  font-weight: 650;
+}
+.mk-out {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+  font-size: 13px;
+  color: var(--muted);
+}
+.mk-out b {
+  color: var(--ink);
+}
+
+/* as it will arrive: drawn as the email is, on white in either theme, because that is how it lands */
+.mk-pv {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  color: #0f1f1a;
+}
+.mk-pv-m {
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid #dce2db;
+  display: grid;
+  gap: 2px;
+  background: #f5f7f4;
+}
+.mk-pv-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2);
+  font-size: 13px;
+}
+.mk-pv .muted {
+  color: #5e6d66;
+}
+.mk-pv-s {
+  font-weight: 700;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.mk-pv-p {
+  overflow-wrap: anywhere;
+}
+.mk-pv-b {
+  padding: var(--s4);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mk-pv-b img {
+  max-width: 100%;
+  height: auto;
+}
+.mk-pv-b p {
+  margin: 0 0 var(--s3);
+}
+.mk-pv-f {
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid #dce2db;
+  color: #5e6d66;
+  line-height: 1.5;
+}
+.mk-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.mk-checks li {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+}
+.mk-checks svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.mk-checks .stop svg {
+  color: var(--bad);
+}
+.mk-checks .warn svg {
+  color: var(--ember);
+}
+.mk-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--good);
+  margin: 0;
+}
+.mk-ok svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+#mkSendBox {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+#mkSendBox p {
+  margin: 0;
+}
+.mk-send-r {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.mk-send-r .btn {
+  flex: 1 1 160px;
+}
+.mk-send-r .btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* what happened to one that went */
+.mk-figs {
+  margin-top: var(--s2);
+}
+.mk-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mk-log li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  min-width: 0;
+}
+.mk-log li:last-child {
+  border-bottom: 0;
+}
+.mk-log .ell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .mk-ask-r {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mk-b-2,
+  .mk-aud-d {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mk-sel {
+    flex: 1 1 100%;
+  }
+  .mk-acts {
+    width: 100%;
+  }
+  .mk-acts .btn {
+    flex: 1 1 140px;
+  }
+  .mk-log li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s1);
+  }
+  .mk-log .ell {
+    max-width: 100%;
+  }
+}

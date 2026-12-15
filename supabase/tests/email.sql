@@ -97,7 +97,8 @@ begin
   exception when others then
     if sqlerrm not like 'an email kind keeps%' then raise; end if;
   end;
-  if (select count(*) from public.email_kinds()) <> 6 then raise exception 'the kinds are not the five and the one added'; end if;
+  -- (the campaigns work adds `news_confirm` in its own migration, counted in its own test)
+  if (select count(*) from public.email_kinds() k where k.kind <> 'news_confirm') <> 6 then raise exception 'the kinds are not the five and the one added'; end if;
   delete from public.email_kind_list where kind = 'test_kind';
   if public.email_add(coach, 'campaign', 'not an address') ->> 'no' <> 'bad_address' then raise exception 'a bad address was taken'; end if;
   -- lock 3: a coach with no sender, then with one whose reply address is not confirmed
@@ -411,7 +412,8 @@ begin
   if public.email_event('re_unknown', 'complained', 'who@else.test') <> 'unknown' then raise exception 'an unknown complaint did something'; end if;
 
   -- the unsubscribe link: one press, no sign-in, and a second press changes nothing
-  perform public.email_consent_put(coach, 'reader@test.invalid', 'marketing', 'form', 'form-1');
+  -- (marked confirmed: with email campaigns in place a form's box is first confirmed by email, see campaigns.sql)
+  perform public.email_consent_put(coach, 'reader@test.invalid', 'marketing', 'form', 'form-1', '{"confirmed_at": "test"}');
   r := public.email_add(coach, 'campaign', 'reader@test.invalid', '{}', '{"c": 60}');
   perform public.email_add(coach, 'sequence', 'reader@test.invalid', '{}', '{"s": 61}', now() + interval '3 days');
   perform public.email_claim(5);

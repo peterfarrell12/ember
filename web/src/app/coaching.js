@@ -1229,7 +1229,7 @@ export function coachingApi(client, userId) {
     /** Carry the coach's own list of enquiries over, once (each row keeps its old id). */
     salesCarry: list => rpc('sales_carry', { p: list }),
     salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
-    /* calls and forms for a lead (20270116100000_sales_calls.sql) */
+    /* calls and forms for a lead (20270121100000_sales_calls.sql) */
     salesCalls: (ws, from, to) => rpc('sales_calls', { p_ws: ws, p_from: from, p_to: to }),
     salesTimes: (ws, type, from, to, not = null) =>
       rpc('sales_times', { p_ws: ws, p_type: type, p_from: from, p_to: to, p_not: not }),
