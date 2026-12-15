@@ -343,7 +343,8 @@ function pushGo(url) {
   const { go, id } = pushRoute(url),
     byLink = l => clientList().find(c => ckLink(c) === l);
   // something for the coach opens the coach view; something from their own coach, their own
-  const coachSide = (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'gm' && go !== 'aiw');
+  const coachSide =
+    (go === 'msg' && !!id) || (go !== 'msg' && go !== 'ckdue' && go !== 'ech' && go !== 'gm' && go !== 'aiw');
   if (amCoach() && coachSide !== isCoach()) A.modeToggle();
   if (go === 'msg') {
     if (id && isCoach()) {

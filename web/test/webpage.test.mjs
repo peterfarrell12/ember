@@ -12,7 +12,7 @@ import {
   wpMissing,
   wpSeo,
   figsByLink,
-  chWords,
+  wpChWords,
   WP_CH,
   WP_STARTERS,
 } from '../src/app/webpage.js';
@@ -108,6 +108,6 @@ test('every channel is one of the database list, and the starters are channels t
   ];
   for (const [k] of WP_CH) assert.ok(db.includes(k), k);
   for (const [, , ch] of WP_STARTERS) assert.ok(db.includes(ch), ch);
-  assert.equal(chWords('ig'), 'Instagram');
-  assert.equal(chWords('zz'), '');
+  assert.equal(wpChWords('ig'), 'Instagram');
+  assert.equal(wpChWords('zz'), '');
 });

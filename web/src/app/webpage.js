@@ -59,7 +59,7 @@ export const WP_CH = /** @type {const} */ ([
   ['social', 'Social media'],
   ['other', 'Somewhere else'],
 ]);
-export const chWords = ch => {
+export const wpChWords = ch => {
   const c = WP_CH.find(x => x[0] === ch);
   return c ? c[1] : '';
 };

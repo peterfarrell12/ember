@@ -78,7 +78,7 @@ function wpLinksHtml(f) {
   const rows = f.rows
     .map(
       r =>
-        `<div class="wp-l${r.gone ? ' gone' : ''}"><span class="wp-l-n"><b class="small ell">${esc(r.label)}</b><span class="tiny muted">${r.code ? esc(chWords(r.ch)) + ' · ?s=' + esc(r.code) : 'The plain address'}${r.gone ? ' · Retired' : ''}</span></span><span class="tn small wp-l-f wp-v" title="Visits">${r.v}</span><span class="tn small wp-l-f wp-e" title="Enquiries">${r.l}</span><span class="tiny muted wp-l-f wp-r">${r.rate === null ? '' : r.rate + '%'}</span><span class="wp-l-a">${
+        `<div class="wp-l${r.gone ? ' gone' : ''}"><span class="wp-l-n"><b class="small ell">${esc(r.label)}</b><span class="tiny muted">${r.code ? esc(wpChWords(r.ch)) + ' · ?s=' + esc(r.code) : 'The plain address'}${r.gone ? ' · Retired' : ''}</span></span><span class="tn small wp-l-f wp-v" title="Visits">${r.v}</span><span class="tn small wp-l-f wp-e" title="Enquiries">${r.l}</span><span class="tiny muted wp-l-f wp-r">${r.rate === null ? '' : r.rate + '%'}</span><span class="wp-l-a">${
           r.code && !r.gone
             ? `<button class="icon-btn" data-act="wpLinkCopy" data-code="${esc(r.code)}" aria-label="Copy the link for ${esc(r.label)}">${ic('copy')}</button><button class="icon-btn" data-act="wpQr" data-code="${esc(r.code)}" aria-label="QR code for ${esc(r.label)}">${ic('grid')}</button><button class="icon-btn" data-act="wpLinkGone" data-code="${esc(r.code)}" aria-label="Retire ${esc(r.label)}">${ic('x')}</button>`
             : ''
