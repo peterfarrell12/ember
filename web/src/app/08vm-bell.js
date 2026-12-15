@@ -110,6 +110,7 @@ function bellItems() {
       });
     }
   }
+  if (typeof slBellRows === 'function') out.push(...slBellRows());
   // a lead whose day to get back to them has come
   for (const l of leadsDue())
     out.push({
@@ -266,6 +267,7 @@ A.bellGo = ({ key }) => {
   if (i.go === 'former') return A.fmOpen();
   if (i.go === 'ecadm') return A.ecAdmin();
   if (i.go === 'leads') return A.coLeads();
+  if (i.go === 'sales') return A.slOpen({ lead: i.lead });
   if (i.go === 'pay') return A.payHome();
   if (i.c) A.coClient({ id: i.c.id });
 };

@@ -87,7 +87,11 @@ A.leadInvite = () => {
   setTimeout(() => ciPrefill(l.n, l.contact), 60);
 };
 /* leads whose day to get back to them has come: for the queue */
-const leadsDue = () => (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());
+// once Sales holds them (08vz-sales.js) the coach's own list stands down, so nobody is asked about twice
+const leadsDue = () =>
+  typeof slOn === 'function' && slOn()
+    ? []
+    : (CO.leads || []).filter(l => leadOpen(l) && l.follow && l.follow <= today());
 
 /* ---------- a coaching agreement, signed in the app by typing a name ---------- */
 const AGREE_START = `What we are agreeing to

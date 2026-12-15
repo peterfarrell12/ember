@@ -104,7 +104,8 @@ export function stageKey(stages) {
  * @param {string} kind
  * @returns {'' | 'why' | 'back' | 'value'}
  */
-export const moveNeeds = kind => (kind === 'lost' ? 'why' : kind === 'nurture' ? 'back' : kind === 'won' ? 'value' : '');
+export const moveNeeds = kind =>
+  kind === 'lost' ? 'why' : kind === 'nurture' ? 'back' : kind === 'won' ? 'value' : '';
 
 /** Why someone did not go ahead: a fixed list, so the reasons can be counted. */
 export const SL_LOST = [
@@ -257,22 +258,28 @@ const fold = s =>
 export function leadSearch(leads, q) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return leads || [];
-  const digits = String(q || '').replace(/\D/g, '');
+  /* 086 000 0104 typed finds +353 86 000 0104 kept: the leading nought is the country's, not the number's */
+  const digits = String(q || '')
+    .replace(/\D/g, '')
+    .replace(/^0+/, '');
   return (leads || []).filter(l => {
     const hay = fold(
       [leadName(l), l.email, l.ig, l.handle, l.contact, (l.tags || []).join(' '), l.lastLine, l.pin].join(' '),
     );
     if (words.every(w => hay.includes(w))) return true;
-    return digits.length >= 4 && String(l.phone || '').replace(/\D/g, '').includes(digits);
+    return (
+      digits.length >= 4 &&
+      String(l.phone || '')
+        .replace(/\D/g, '')
+        .includes(digits)
+    );
   });
 }
 /** The day of a moment, as YYYY-MM-DD in local time. @param {string | number | Date} at */
-export function dayOf(at) {
+export function leadDay(at) {
   const d = new Date(at);
   if (isNaN(d.getTime())) return '';
-  return (
-    d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
-  );
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 /**
  * @param {Lead[]} leads
@@ -289,7 +296,7 @@ export function leadFilter(leads, f = {}, opts = {}) {
     if (f.who && (f.who === 'none' ? l.setter || l.closer : l.setter !== f.who && l.closer !== f.who)) return false;
     if (f.tag && !(l.tags || []).some(t => t.toLowerCase() === f.tag.toLowerCase())) return false;
     if (f.open && !SL_OPEN.includes(l.kind)) return false;
-    const day = dayOf(l.at);
+    const day = leadDay(l.at);
     if (f.from && day < f.from) return false;
     if (f.to && day > f.to) return false;
     if (f.quiet && !isQuiet(l, opts.now || Date.now(), opts.quietDays)) return false;
@@ -317,7 +324,7 @@ export const SL_QUIET_DAYS = 3;
  * Whole days since anything was said, noted or moved (or since they came in, if nothing has been).
  * @param {Lead} l @param {number} now
  */
-export function quietFor(l, now) {
+export function leadQuiet(l, now) {
   const from = Math.max(...[l.lastAt, l.stageAt, l.at].map(x => new Date(x || 0).getTime() || 0));
   return Math.max(0, Math.floor((now - from) / 864e5));
 }
@@ -328,8 +335,8 @@ export function quietFor(l, now) {
  */
 export function isQuiet(l, now, days = SL_QUIET_DAYS) {
   if (!['new', 'working', 'showed', 'offer'].includes(l.kind)) return false;
-  if (l.next && l.next.due >= dayOf(now)) return false;
-  return quietFor(l, now) >= (days > 0 ? days : SL_QUIET_DAYS);
+  if (l.next && l.next.due >= leadDay(now)) return false;
+  return leadQuiet(l, now) >= (days > 0 ? days : SL_QUIET_DAYS);
 }
 
 /* ---------- the board ---------- */
@@ -341,8 +348,9 @@ export function isQuiet(l, now, days = SL_QUIET_DAYS) {
  */
 export function boardCols(stages, leads, opts = {}) {
   const now = opts.now || Date.now(),
-    today = dayOf(now);
-  const rank = l => (l.next && l.next.due <= today ? 0 : l.kind === 'new' && !l.firstTouch ? 1 : l.lastDir === 'them' ? 2 : 3);
+    today = leadDay(now);
+  const rank = l =>
+    l.next && l.next.due <= today ? 0 : l.kind === 'new' && !l.firstTouch ? 1 : l.lastDir === 'them' ? 2 : 3;
   const when = l => new Date(l.lastAt || l.stageAt || l.at).getTime() || 0;
   return (stages || []).map(s => {
     let rows = (leads || []).filter(l => l.stage === s.k);
@@ -360,7 +368,7 @@ export function boardCols(stages, leads, opts = {}) {
 }
 /** A lead's card in three facts the board and the list both read. @param {Lead} l @param {number} now */
 export function cardFacts(l, now, quietDays) {
-  const today = dayOf(now),
+  const today = leadDay(now),
     due = !!(l.next && l.next.due <= today),
     late = !!(l.next && l.next.due < today);
   return {
@@ -382,7 +390,7 @@ export function cardFacts(l, now, quietDays) {
  */
 export function todayGroups(leads, opts = {}) {
   const now = opts.now || Date.now(),
-    today = dayOf(now),
+    today = leadDay(now),
     me = opts.me || '';
   const groups = { fresh: [], due: [], waiting: [], quiet: [], back: [] };
   for (const l of leads || []) {
@@ -540,7 +548,9 @@ export function eventWords(e, ctx = {}) {
     case 'talk': {
       const ch = chWords(b.ch).replace(/^(A|An|In) /, m => m.toLowerCase());
       return {
-        head: (b.dir === 'them' ? 'They said' : who + ' said') + (ch && b.ch !== 'other' ? ', ' + (/^(a|an|in) /.test(ch) ? ch : 'on ' + ch) : ''),
+        head:
+          (b.dir === 'them' ? 'They said' : who + ' said') +
+          (ch && b.ch !== 'other' ? ', ' + (/^(a|an|in) /.test(ch) ? ch : 'on ' + ch) : ''),
         text: b.t || '',
         tone: b.dir === 'them' ? 'them' : 'us',
       };
@@ -548,7 +558,9 @@ export function eventWords(e, ctx = {}) {
     case 'stage':
       return {
         head: (e.by ? who + ' moved them' : 'Moved') + ' to ' + stage(b.to),
-        text: [b.why ? lostWords(b.why) || b.why : '', b.back ? 'Come back on ' + b.back : ''].filter(Boolean).join(' · '),
+        text: [b.why ? lostWords(b.why) || b.why : '', b.back ? 'Come back on ' + b.back : '']
+          .filter(Boolean)
+          .join(' · '),
         tone: 'sys',
       };
     case 'owner':
@@ -647,7 +659,8 @@ export function salesLocal(seed) {
     iso = () => new Date(now()).toISOString();
   /** @type {{ settings: any, leads: Lead[], events: any[], tasks: any[], n: number }} */
   const db = { settings: seed.settings || {}, leads: [], events: [], tasks: [], n: 0 };
-  const stages = () => (Array.isArray(db.settings.stages) && db.settings.stages.length ? db.settings.stages : SL_STAGES);
+  const stages = () =>
+    Array.isArray(db.settings.stages) && db.settings.stages.length ? db.settings.stages : SL_STAGES;
   const ev = (lead, kind, body, at) => {
     const e = { id: ++db.n, lead, at: at || iso(), by: me, kind, body: body || {} };
     db.events.push(e);
@@ -760,7 +773,13 @@ export function salesLocal(seed) {
       if ('first' in p && !String(p.first || '').trim()) refuse('no_name');
       set('first', String(p.first || '').trim(), 'name');
       set('last', String(p.last || '').trim(), 'name');
-      set('email', String(p.email || '').trim().toLowerCase(), 'email');
+      set(
+        'email',
+        String(p.email || '')
+          .trim()
+          .toLowerCase(),
+        'email',
+      );
       set('phone', String(p.phone || '').trim(), 'phone');
       set('ig', igKey(p.ig), 'Instagram');
       set('contact', String(p.contact || '').trim(), 'how to reach them');
@@ -830,7 +849,14 @@ export function salesLocal(seed) {
       if (dir === 'us' || p.paste) l.firstTouch = l.firstTouch && l.firstTouch < at ? l.firstTouch : at;
       if (l.kind === 'new') {
         const to = stageForKind(stages(), 'working').k;
-        db.events.push({ id: ++db.n, lead: id, at: iso(), by: null, kind: 'stage', body: { from: l.stage, to, fk: 'new', tk: 'working' } });
+        db.events.push({
+          id: ++db.n,
+          lead: id,
+          at: iso(),
+          by: null,
+          kind: 'stage',
+          body: { from: l.stage, to, fk: 'new', tk: 'working' },
+        });
         Object.assign(l, { stage: to, kind: 'working', stageAt: iso() });
       }
       return id2;
@@ -859,7 +885,8 @@ export function salesLocal(seed) {
         return t.id;
       }
       const t = db.tasks.find(x => x.id === id && x.lead === lead) || refuse('not_found');
-      if (p.due !== t.due) ev(lead, 'task_moved', { what: p.what, due: p.due, was: t.due, ...(p.why ? { why: p.why } : {}) });
+      if (p.due !== t.due)
+        ev(lead, 'task_moved', { what: p.what, due: p.due, was: t.due, ...(p.why ? { why: p.why } : {}) });
       Object.assign(t, { what: p.what.trim(), due: p.due, tm: p.tm || '', who: p.who || t.who });
       return id;
     },
@@ -900,7 +927,7 @@ export function salesLocal(seed) {
  */
 export function sampleLeads(now) {
   const ago = (d, h = 0) => new Date(now - d * 864e5 - h * 36e5).toISOString(),
-    day = d => dayOf(now + d * 864e5);
+    day = d => leadDay(now + d * 864e5);
   const mk = (id, first, last, kind, stage, o = {}) => ({
     id: 'sample-' + id,
     sample: true,
@@ -910,7 +937,8 @@ export function sampleLeads(now) {
     stage,
     ...o,
   });
-  return [
+  /** @type {any[]} */
+  const all = [
     mk(1, 'Aoife', 'Brennan', 'new', 'new', {
       src: 'ig',
       ig: 'aoife.brennan.sample',
@@ -921,7 +949,12 @@ export function sampleLeads(now) {
       lastLine: 'Hi, I saw your reel about strength for runners. Do you take beginners?',
       _events: [
         { kind: 'created', at: ago(0, 2), body: { how: 'page', src: 'ig' }, by: null },
-        { kind: 'applied', at: ago(0, 2), body: { t: 'Hi, I saw your reel about strength for runners. Do you take beginners?' }, by: null },
+        {
+          kind: 'applied',
+          at: ago(0, 2),
+          body: { t: 'Hi, I saw your reel about strength for runners. Do you take beginners?' },
+          by: null,
+        },
       ],
     }),
     mk(2, 'Conor', 'Walsh', 'new', 'new', {
@@ -944,7 +977,11 @@ export function sampleLeads(now) {
       tags: ['Runner'],
       _events: [
         { kind: 'created', at: ago(4), body: { how: 'hand', src: 'ig' } },
-        { kind: 'talk', at: ago(3), body: { t: 'Hi Niamh, thanks for the message. What are you training for?', ch: 'ig', dir: 'us' } },
+        {
+          kind: 'talk',
+          at: ago(3),
+          body: { t: 'Hi Niamh, thanks for the message. What are you training for?', ch: 'ig', dir: 'us' },
+        },
         { kind: 'talk', at: ago(0, 5), body: { t: 'Evenings suit me best, after seven.', ch: 'ig', dir: 'them' } },
       ],
     }),
@@ -960,7 +997,11 @@ export function sampleLeads(now) {
       lastLine: 'No rush at all. Shout when you have had a think.',
       _events: [
         { kind: 'created', at: ago(9), body: { how: 'hand', src: 'gym' } },
-        { kind: 'talk', at: ago(5), body: { t: 'No rush at all. Shout when you have had a think.', ch: 'wa', dir: 'us' } },
+        {
+          kind: 'talk',
+          at: ago(5),
+          body: { t: 'No rush at all. Shout when you have had a think.', ch: 'wa', dir: 'us' },
+        },
       ],
     }),
     mk(5, 'Sinead', 'Murphy', 'working', 'talk', {
@@ -1041,4 +1082,16 @@ export function sampleLeads(now) {
       _tasks: [{ what: 'Come back to them', due: day(0) }],
     }),
   ];
+  /* the last thing said is always on the timeline too, so a card and the page it opens agree */
+  for (const l of all) {
+    if (!l.lastLine || l._events.some(e => e.body && e.body.t === l.lastLine)) continue;
+    const ch = l.ig ? 'ig' : l.phone ? 'wa' : l.email ? 'email' : 'person';
+    l._events.push(
+      l.lastDir === 'note'
+        ? { kind: 'note', at: l.lastAt, body: { t: l.lastLine } }
+        : { kind: 'talk', at: l.lastAt, body: { t: l.lastLine, ch, dir: l.lastDir } },
+    );
+    l._events.sort((a, b) => (a.at < b.at ? -1 : 1));
+  }
+  return all;
 }

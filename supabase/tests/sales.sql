@@ -107,6 +107,13 @@ begin
   c := (public.sales_lead_save(u_owner::uuid, null, '{"first":"Ciara"}') ->> 'id')::uuid;
   assert jsonb_array_length(public.sales_leads(u_owner::uuid)) = 1, 'a closer keeps the lead they add';
 
+  -- money is the owner's until they say otherwise
+  perform pg_temp.as_user(u_owner);
+  perform public.sales_lead_save(u_owner::uuid, b, '{"value":"1500"}');
+  assert (public.sales_lead(b) -> 'lead' ->> 'value')::numeric = 1500, 'the owner sees what a lead might be worth';
+  perform pg_temp.as_user(u_setter);
+  assert public.sales_lead(b) -> 'lead' ->> 'value' is null, 'a seat does not';
+
   -- handing over
   perform pg_temp.as_user(u_setter);
   assert pg_temp.refused(format('select public.sales_lead_assign(%L, %L, %L)', b, u_setter, u_closer), 'not_allowed'), 'a setter does not choose the closer';

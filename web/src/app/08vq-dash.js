@@ -517,14 +517,20 @@ function dhBizCard() {
     plan = PAY.plan && PAY.plan.limits && PAY.plan.coach ? PAY.plan.coach : null,
     inv = coachingOn() ? (CG.clients || []).filter(l => l.status === 'invited').length : 0,
     leads = (CO.leads || []).filter(leadOpen),
-    due = leadsDue().length,
+    due = slOn() ? slWaiting() : leadsDue().length,
     sv = coachingOn() ? coService() : null,
     paying =
       PAY.srv && PAY.srv.set_up && !isNative()
         ? PAY.reqs.filter(r => r.coach_id === Store.uid && stillPaying(r)).length
         : null,
-    board = typeof bzBoard === 'function' ? bzBoard() : null,
-    enq = board ? board.applied.length + board.talk.length + board.invited.length : leads.length,
+    /* with Sales on, the pipeline is the one count of who is still to become a client */
+    sales = slOn() && !SLS.sample,
+    board = sales ? null : typeof bzBoard === 'function' ? bzBoard() : null,
+    enq = sales
+      ? SLS.leads.filter(l => SL_OPEN.includes(l.kind)).length
+      : board
+        ? board.applied.length + board.talk.length + board.invited.length
+        : leads.length,
     bar = (pct, cls = '') =>
       `<span class="bar dh-bzbar ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`,
     fig = (act, label, val, sub, extra = '') =>
@@ -541,10 +547,14 @@ function dhBizCard() {
     ),
     enqFig = fig(
       'data-act="tab" data-tab="biz"',
-      'Enquiries',
+      slOn() ? 'Pipeline' : 'Enquiries',
       enq,
-      due ? due + ' to get back to today' : enq ? 'Still to become clients' : 'People asking about coaching',
-      due ? `<span class="pill gold dh-bzdue">${due} today</span>` : '',
+      due
+        ? due + (slOn() ? ' waiting on you' : ' to get back to today')
+        : enq
+          ? 'Still to become clients'
+          : 'People asking about coaching',
+      due ? `<span class="pill gold dh-bzdue">${due} ${slOn() ? 'waiting' : 'today'}</span>` : '',
     ),
     pipe = board
       ? `<button class="dh-bzp" data-act="tab" data-tab="biz" aria-label="Enquiries, stage by stage">${ENQ_STAGES.map(

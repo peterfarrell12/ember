@@ -246,6 +246,18 @@ as $$
 $$;
 revoke all on function public.sales_sees(public.coach_leads) from public, anon, authenticated;
 
+-- May the caller see money here? The owner always; someone in a seat only once the owner switched it on.
+create function public.sales_money(p_ws uuid) returns boolean
+  language sql stable security definer set search_path = ''
+as $$
+  select case public.sales_role(p_ws)
+    when 'owner' then true
+    when null then false
+    else coalesce((select (s.body ->> 'seatMoney')::boolean from public.coach_sales_settings s where s.ws = p_ws), false)
+  end;
+$$;
+revoke all on function public.sales_money(uuid) from public, anon, authenticated;
+
 -- ---------- settings ----------
 create function public.sales_default_stages() returns jsonb
   language sql immutable set search_path = ''
@@ -370,7 +382,7 @@ as $$
     'id', l.id, 'first', l.first, 'last', l.last, 'email', l.email, 'phone', l.phone, 'ig', l.ig,
     'handle', l.handle, 'contact', l.contact, 'country', l.country, 'tz', l.tz, 'src', l.src, 'tag', l.src_tag,
     'stage', l.stage, 'kind', l.kind, 'stageAt', l.stage_at, 'setter', l.setter, 'closer', l.closer,
-    'value', l.value, 'tags', to_jsonb(l.tags), 'qual', l.qual, 'lostWhy', l.lost_reason, 'lostNote', l.lost_note,
+    'value', case when public.sales_money(l.ws) then l.value end, 'tags', to_jsonb(l.tags), 'qual', l.qual, 'lostWhy', l.lost_reason, 'lostNote', l.lost_note,
     'backOn', l.back_on, 'pin', l.pin, 'app', l.app, 'code', l.invite_code, 'link', l.link_id,
     'imported', l.imported, 'noshow', l.noshow, 'consent', l.consent, 'lastAt', l.last_at, 'lastLine', l.last_line,
     'lastDir', l.last_dir, 'firstTouch', l.first_touch, 'at', l.created_at,
@@ -410,7 +422,8 @@ begin
                from (select * from public.coach_lead_tasks t0 where t0.lead_id = l.id
                       order by (t0.done_at is not null), t0.due limit 40) t), '[]'::jsonb),
     'events', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'at', e.at, 'by', e.by, 'kind', e.kind,
-               'body', e.body) order by e.at desc, e.id desc)
+               'body', case when e.kind = 'sale' and not public.sales_money(l.ws) then '{}'::jsonb else e.body end)
+               order by e.at desc, e.id desc)
                from (select * from public.coach_lead_events e0
                       where e0.lead_id = l.id and (p_before is null or e0.at < p_before)
                       order by e0.at desc, e0.id desc limit 30) e), '[]'::jsonb),
@@ -1104,8 +1117,7 @@ begin
       order by r.leads desc, r.k), '[]'::jsonb)
     into res from rows r;
   -- someone in a seat sees money only when the owner has switched that on
-  if role <> 'owner' and not coalesce((select (st.body ->> 'seatMoney')::boolean
-       from public.coach_sales_settings st where st.ws = p_ws), false) then
+  if not public.sales_money(p_ws) then
     select coalesce(jsonb_agg(x - 'contracted' - 'collected' - 'refunds' - 'pipeline'), '[]'::jsonb)
       into res from jsonb_array_elements(res) x;
   end if;

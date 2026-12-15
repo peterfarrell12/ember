@@ -25,15 +25,17 @@ const bzBoard = () =>
   });
 /* for the side bar's count: new applications and leads whose day has come */
 const bzWaiting = () =>
-  (coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new').length : 0) + leadsDue().length;
+  typeof slOn === 'function' && slOn()
+    ? slWaiting()
+    : (coachingOn() ? (CG.inbox || []).filter(a => a.status === 'new').length : 0) + leadsDue().length;
 const bzClientOfLink = id => id && clientList().find(c => c.link === id);
 const bzClientOfCode = code => {
   const l = code && (CG.clients || []).find(x => x.code === code);
   return l ? bzClientOfLink(l.id) : null;
 };
 
-function bzPage() {
-  const desk = coDesk();
+/* what Your page and Money ask for before they are drawn: Stripe's answer once a visit, and the QR code */
+function bzPrep() {
   // the money part needs Stripe's answer; ask once a visit, then draw again
   if (!BZ.payAsked && payHere() && !isNative() && !DEMO) {
     BZ.payAsked = true;
@@ -49,6 +51,13 @@ function bzPage() {
         if (at) at.innerHTML = BZ.qr;
       } catch (e) {}
     }, 0);
+}
+
+function bzPage() {
+  // with an account this tab is Sales (08vz-sales.js); the device-only tests keep the Business page
+  if (typeof slOn === 'function' && slOn()) return slPage();
+  const desk = coDesk();
+  bzPrep();
   const head = desk
     ? cdHead(
         'Business',
