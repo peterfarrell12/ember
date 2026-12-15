@@ -58,7 +58,8 @@ function ckqMarks(clients, st) {
         ? here.feedback
           ? 'done'
           : 'in'
-        : s.k === 'late' || d < now
+        : // late only once this week's day has gone by: last week's missed one never marks a day still to come
+          d < now
           ? 'late'
           : s.k === 'sent'
             ? 'out'

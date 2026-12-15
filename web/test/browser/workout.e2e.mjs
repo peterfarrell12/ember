@@ -47,6 +47,10 @@ const open = async (width, height = 900, { guided = true, colorScheme = 'light' 
     colorScheme,
     deviceScaleFactor: process.env.SHOTS ? 2 : 1,
   });
+  // a Thursday, so the training days chosen below (Wednesday and Thursday) make today a training day whatever day
+  // the test runs on; time then runs as normal, so the clocks and rests still count
+  await ctx.clock.install({ time: new Date('2026-12-10T10:00:00') });
+  await ctx.clock.resume();
   await ctx.addInitScript({ path: proto + 'seed.js' });
   // a programme of the person's own, not yet started: a lift with a tempo, a superset, a hold, an AMRAP with
   // calories and metres, and two stations done for time over three rounds

@@ -540,6 +540,21 @@ export const ME_SCREENS = [
     go: then(on('today', 'cal'), pg => act(pg, 'calAddMenu')),
     files: ['07d-calendar.js'],
   },
+  // A person's own check-ins
+  {
+    id: 'myck',
+    area: 'Check-ins',
+    name: 'Your check-ins',
+    go: tab('myck'),
+    files: ['08wp-myck.js', 'myck.js', 'myck.css'],
+  },
+  {
+    id: 'myck.new',
+    area: 'Check-ins',
+    name: 'A check-in of your own, from a starter',
+    go: then(tab('myck'), pg => act(pg, 'mckNew', { k: 'weekly' })),
+    files: ['08wp-myck.js', 'myck.js'],
+  },
   // You and Settings
   { id: 'you', area: 'More and Settings', name: 'More', go: tab('you'), files: ['08wo-frame.js', '08i-user.js'] },
   {
