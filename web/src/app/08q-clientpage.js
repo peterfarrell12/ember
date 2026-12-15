@@ -740,7 +740,7 @@ function cvContact(c, D) {
   const ph = D.rec.ph || '',
     tel = ph.replace(/[^\d+]/g, '');
   return `<section class="card stack" id="cvContact"><h2>Contact</h2><label class="f">Phone<input class="inp" type="tel" inputmode="tel" maxlength="30" value="${esc(ph)}" data-on="cvPhone" placeholder="Add a number" autocomplete="off"></label>
-    <div class="row" style="gap:var(--s3);align-items:center">${ph && tel.length >= 6 ? `<a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall">Call</a>` : ''}<span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div></section>`;
+    <div class="row" style="gap:var(--s3);align-items:center"><a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall" ${ph && tel.length >= 6 ? '' : 'hidden'}>Call</a><span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div></section>`;
 }
 I.cvPhone = el => {
   const rec = recOf(CC);
@@ -748,6 +748,13 @@ I.cvPhone = el => {
   const v = el.value.replace(/\s+/g, ' ').trim().slice(0, 30);
   if (v) rec.ph = v;
   else delete rec.ph;
+  // the Call link follows what is typed
+  const call = $('#cvCall'),
+    tel = v.replace(/[^\d+]/g, '');
+  if (call) {
+    call.hidden = tel.length < 6;
+    call.setAttribute('href', 'tel:' + tel);
+  }
   clearTimeout(cvContact.t);
   cvContact.t = setTimeout(saveCO, 500);
 };

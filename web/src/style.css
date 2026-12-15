@@ -17047,7 +17047,7 @@ table.ctab.heat td.tn {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid color-mix(in srgb, var(--muted) 60%, transparent);
   display: grid;
   place-items: center;
 }

@@ -432,7 +432,19 @@ A.mvQClear = () => {
 const mvFree = x => [x.url, ...(x.urls || [])].filter(Boolean).forEach(u => URL.revokeObjectURL(u));
 /* the list is redrawn only while it is the screen: a programme being checked is never redrawn under the coach */
 const mvQDraw = () => {
-  if (MV.step === 'progs') mvDraw();
+  if (MV.step !== 'progs') return;
+  // text being pasted while the reader works is kept, with the place in it
+  const t = $('#mvPT'),
+    keep = t ? { v: t.value, on: document.activeElement === t, a: t.selectionStart, b: t.selectionEnd } : null;
+  mvDraw();
+  const n = $('#mvPT');
+  if (keep && n && keep.v) {
+    n.value = keep.v;
+    if (keep.on) {
+      n.focus();
+      n.setSelectionRange(keep.a, keep.b);
+    }
+  }
 };
 /* one reader at a time: it takes the next waiting row until none is left, or today's allowance runs out */
 async function mvQueueRun() {
@@ -535,13 +547,14 @@ function mvCheckHtml() {
     )
     .join('');
   return `${sh('Check this programme')}<div class="sheet-b">
+    <button class="link small" data-act="mvProgs" id="mvToQ" style="align-self:flex-start">Back to the queue</button>
     <p class="small">${mvCheckLeft()}From ${esc(x.name)}. Compare Ember’s reading with the original, fix anything marked, then save.</p>
     <div class="mv-cmp"><details class="card mv-orig" ${innerWidth >= 900 ? 'open' : ''}><summary><h2>The original</h2><span class="small muted mv-show">Show</span></summary>${orig}${x.url ? `<a class="link small" href="${x.url}" target="_blank" rel="noopener">Open it in a new tab</a>` : ''}</details>
     <div class="card stack"><h2>Ember’s reading</h2><label class="f">Programme name<input class="inp" value="${esc(p.n)}" maxlength="50" data-on="mvProgN"></label>${p.weeks ? `<p class="small muted">${p.weeks} weeks</p>` : ''}${days}
     ${p.missed.length ? `<div class="mv-missed"><b class="small">Not brought in</b>${p.missed.map(m => `<span class="tiny muted">${esc(m)}</span>`).join('')}</div>` : ''}</div></div>
     ${MV.err ? `<div class="banner">${ic('label')}<span>${esc(MV.err)}</span></div>` : ''}
     <p class="tiny muted" id="mvNeed">${open ? `Fill in the ${open} marked exercise${open === 1 ? '' : 's'}: the original did not say, or Ember could not read it.` : 'Saved to your programmes, marked as brought over. You can change it there and give it to clients.'}</p></div>
-    <div class="sheet-f"><button class="btn ghost" data-act="mvProgs">Back to the queue</button><button class="btn ghost" data-act="mvSkip">Skip this one</button><button class="btn ember" data-act="mvSaveProg" id="mvSave" ${open ? 'disabled' : ''}>Save</button></div>`;
+    <div class="sheet-f"><button class="btn ghost" data-act="mvSkip">Skip this one</button><button class="btn ember" data-act="mvSaveProg" id="mvSave" ${open ? 'disabled' : ''}>Save</button></div>`;
 }
 const mvCheckLeft = () => {
   const n = queueCounts(MV.q).check;

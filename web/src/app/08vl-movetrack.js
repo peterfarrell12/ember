@@ -99,9 +99,25 @@ A.mtAdmin = () => {
   openSheet(`${sh('Coaches moving')}<div class="sheet-b stack" id="mtAdmB">${mtAdmHtml()}</div>`, true);
   mtAdmLoad();
 };
-const mtAdmDraw = () => {
+/* redrawn without losing what the admin has open or is typing: the email, a note, a folded-out list of stages */
+const mtAdmDraw = (clear = false) => {
   const b = $('#mtAdmB');
-  if (b) b.innerHTML = mtAdmHtml();
+  if (!b) return;
+  const cards = () => [...b.querySelectorAll('.mt-adm')],
+    email = clear ? '' : ($('#mtAddE') || {}).value || '',
+    from = ($('#mtAddF') || {}).value || '',
+    open = cards()
+      .filter(x => x.querySelector('details[open]'))
+      .map(x => x.dataset.id),
+    notes = Object.fromEntries(cards().map(x => [x.dataset.id, (x.querySelector('input.inp') || {}).value]));
+  b.innerHTML = mtAdmHtml();
+  if ($('#mtAddE')) $('#mtAddE').value = email;
+  if (from && $('#mtAddF')) $('#mtAddF').value = from;
+  for (const x of cards()) {
+    if (open.includes(x.dataset.id)) x.querySelector('details').open = true;
+    const n = x.querySelector('input.inp');
+    if (n && notes[x.dataset.id] != null) n.value = notes[x.dataset.id];
+  }
 };
 async function mtAdmLoad() {
   try {
@@ -118,8 +134,8 @@ function mtAdmHtml() {
     const pf = platformOf(m.from),
       id = esc(m.coach);
     return `<section class="card stack mt-adm" data-id="${id}"><div class="row" style="gap:var(--s2);flex-wrap:wrap"><b class="grow ell">${esc(m.email || 'A coach')}</b>${m.done ? '<span class="pill good">Done</span>' : '<span class="pill">Under way</span>'}</div>
-      <p class="small muted">From ${esc(pf ? pf.n : m.from)}${m.started ? ' · started ' + esc(niceDate(m.started.slice(0, 10))) : ''} · ${esc(moveLine(m))}</p>
-      <details class="mv-how"><summary class="small">Every stage</summary>${mtStagesHtml(m)}</details>
+      <p class="small muted">From ${esc(pf ? pf.n : m.from)}${m.started ? ' · started ' + esc(niceDate(m.started.slice(0, 10)).replace(/^(Today|Yesterday|Tomorrow)$/, w => w.toLowerCase())) : ''} · ${esc(moveLine(m))}</p>
+      <details class="mv-how"><summary><b class="small">Every stage</b><span class="small muted mv-show">Show</span></summary>${mtStagesHtml(m)}</details>
       <div class="st-l">${stRowHtml('Exports received', 'Ember has their files', stSwitch('mtAdmSet', m.exports, 'Exports received', `data-id="${id}" data-k="exports"`))}${stRowHtml('Done', '', stSwitch('mtAdmSet', m.done, 'Done', `data-id="${id}" data-k="done"`))}</div>
       <label class="f">Ember's note (the coach never sees it)<input class="inp" maxlength="280" value="${esc(m.note || '')}" data-on="mtAdmNote" data-id="${id}" aria-label="Note about ${esc(m.email || 'this coach')}"></label>
       <button class="link" data-act="mtAdmDrop" data-id="${id}" style="align-self:flex-start">Take off this list</button></section>`;
@@ -144,15 +160,17 @@ A.mtAdmAdd = async () => {
     from = ($('#mtAddF') || {}).value || 'other';
   if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Type the email of their Ember account.');
   MT.err = '';
+  let ok = true;
   try {
     mtAdmPut(await (await mtApi()).moveAdd(email, from));
   } catch (e) {
+    ok = false;
     MT.err =
       e && e.code === 'no_account'
         ? 'No Ember account has that email. Ask the coach to sign up first, then add them.'
         : 'That could not be added. Check your connection and try again.';
   }
-  mtAdmDraw();
+  mtAdmDraw(ok);
 };
 A.mtAdmSet = async ({ id, k }) => {
   const m = (MT.adm || []).find(x => x.coach === id);

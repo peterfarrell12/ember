@@ -377,9 +377,13 @@ try {
       await (await chooser).setFiles(['push.pdf', 'pull.pdf', 'broken.pdf', 'legs.pdf'].map(pdf));
       await pg.waitForSelector('#mvQ');
       assert.equal(await pg.locator('.mv-qr').count(), 4);
+      // text being pasted while the reader works is not wiped as the rows change
+      await pg.fill('#mvPT', 'Day 1: squat 3 x 5');
       // read one at a time, behind the list
       await pg.waitForFunction(() => !document.querySelector('.mv-qr[data-st="wait"], .mv-qr[data-st="read"]'));
       assert.equal(await pg.locator('.mv-qr[data-st="check"]').count(), 3);
+      assert.equal(await pg.inputValue('#mvPT'), 'Day 1: squat 3 x 5');
+      await pg.fill('#mvPT', '');
       assert.match(
         await text(pg, '.mv-qr[data-st="fail"]'),
         /broken\.pdf[\s\S]*No days or exercises could be read[\s\S]*Try again/,
@@ -394,18 +398,22 @@ try {
       await pg.click('.mv-qr[data-st="check"] [data-act="mvQOpen"]');
       await pg.waitForSelector('.mv-cmp');
       assert.match(await text(pg, '.sheet'), /The original[\s\S]*Back squat[\s\S]*3 × 8/);
+      // Save is on the screen, not off its side
+      const sv = await pg.locator('#mvSave').boundingBox();
+      assert.ok(sv && sv.x + sv.width <= w, 'Save fits the screen');
+      assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await pg.click('#mvSave');
       await pg.waitForSelector('.toast:has-text("Saved: push day")');
       // the next one to check opens by itself; the list is one press away
       await pg.waitForSelector('.mv-cmp');
-      await pg.click('.sheet-f [data-act="mvProgs"]');
+      await pg.click('#mvToQ');
       await pg.waitForSelector('#mvQ');
       assert.equal(await pg.locator('.mv-qr[data-st="saved"]').count(), 1);
       await pg.click('.mv-qr[data-st="check"] [data-act="mvQOpen"]');
       await pg.waitForSelector('.mv-cmp');
       await pg.click('[data-act="mvSkip"]');
       await pg.waitForSelector('.mv-cmp');
-      await pg.click('.sheet-f [data-act="mvProgs"]');
+      await pg.click('#mvToQ');
       await pg.waitForSelector('#mvQ');
       assert.match(await pg.innerText('#mvQLine'), /2 to check · 1 saved · 1 skipped/);
       // closing the screen keeps the queue for this visit, and it opens where it was left

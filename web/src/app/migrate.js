@@ -619,7 +619,7 @@ export function moveStages(m) {
       id: 'exports',
       n: 'Exports received',
       done: m.exports || any,
-      line: m.exports ? 'Ember has your files' : any ? 'Read on your device' : 'Not yet',
+      line: m.exports ? 'Ember has the files' : any ? 'Read on your device' : 'Not yet',
     },
     {
       id: 'clients',
