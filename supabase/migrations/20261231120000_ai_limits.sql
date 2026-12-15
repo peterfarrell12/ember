@@ -219,12 +219,25 @@ alter table public.ai_warnings enable row level security;
 revoke all on public.ai_warnings from anon, authenticated;
 
 -- one more kind of notification, for Ember admins only. The app's lists (push.js) must match
+-- Push kinds became rows of push_kind_list (push thread, 20270114100000_push_phones.sql). Where that table is
+-- there, 'aiwarn' is one row of it; on a database that does not have it yet, push_kinds() is written out with
+-- 'aiwarn' added, and the later migration copies what it returns into the table. Either order ends the same.
+do $do$
+begin
+  if to_regclass('public.push_kind_list') is not null then
+    insert into public.push_kind_list (k, who) values ('aiwarn', 'admin') on conflict do nothing;
+  else
+    execute $f$
 create or replace function public.push_kinds() returns text[]
   language sql immutable set search_path = ''
 as $$
   select array['msg', 'checkin', 'cklate', 'call', 'callsoon', 'lead', 'joined', 'pay', 'later', 'alert', 'ckdue',
                'challenge', 'aiwarn'];
 $$;
+$f$;
+  end if;
+end
+$do$;
 
 -- Called by the server function on the request that carries a side past the share: once a day per side.
 create function public.ai_warn(p_day date, p_side text, p_share numeric) returns void
