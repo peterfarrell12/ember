@@ -1102,8 +1102,26 @@ export function coachingApi(client, userId) {
     teamMine: () => rpc('coach_team_mine', {}),
     teamMake: (name, ownerName) => rpc('coach_team_make', { p_name: name, p_owner_name: ownerName }),
     teamSet: (name, ownerName) => rpc('coach_team_set', { p_name: name, p_owner_name: ownerName }),
-    /** Owner: invite a coach. Returns { id, code }. */
-    teamInvite: name => rpc('coach_team_invite', { p_name: name || '' }),
+    /** Owner: invite someone with their roles (coach, setter, closer). Returns { id, code, roles }. */
+    teamInvite: (name, roles) => rpc('coach_team_invite', { p_name: name || '', p_roles: roles || ['coach'] }),
+    /** Owner: change what someone in the team does. Refused (has_clients) when taking coach from someone with clients. */
+    teamRole: (memberId, roles) => rpc('coach_team_role', { p_member: memberId, p_roles: roles }),
+    /** The figures by coach over 7, 28 or 90 days: every coach for the owner, a coach's own row for a coach. */
+    teamFigures: days => rpc('coach_team_figures', { p_days: days || 28 }),
+    /** Owner: add a client for a coach in the team; the invitation is that coach's. Returns [{ id, code }]. */
+    teamInviteFor: (coachId, name, email) =>
+      rpc('coach_team_invite_for', { p_coach: coachId, p_client_name: name, p_email: email || null }),
+    /** Moving a client to another coach in the team (or the owner): asked, taken on, agreed by the client, done. */
+    teamMoveAsk: (linkId, to, day, reason, note) =>
+      rpc('coach_team_move_ask', { p_link: linkId, p_to: to, p_day: day, p_reason: reason, p_note: note || '' }),
+    teamMoveTake: (id, yes) => rpc('coach_team_move_take', { p_id: id, p_yes: !!yes }),
+    teamMoveCancel: id => rpc('coach_team_move_cancel', { p_id: id }),
+    teamMovesMine: () => rpc('coach_team_moves_mine', {}),
+    /** Client: a move waiting on them, or agreed and waiting for its day, or null. */
+    teamMoveForMe: () => rpc('coach_team_move_for_me', {}),
+    teamMoveAnswer: (id, yes, ck) => rpc('coach_team_move_answer', { p_id: id, p_yes: !!yes, p_ck: !!ck }),
+    /** Who an invitation is from, and the team their coach is in, if any: { coach_name, photo, team, team_owner }. */
+    invitePeek: code => rpc('coach_invite_peek', { p_code: code }),
     /** Owner: take a coach out of the team, or take an invitation back. */
     teamRemove: memberId => rpc('coach_team_remove', { p_member: memberId }),
     teamDrop: () => rpc('coach_team_drop', {}),

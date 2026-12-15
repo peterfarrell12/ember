@@ -75,6 +75,7 @@ function ciHtml() {
           ? `<p class="small muted" id="ciFrom">From <b>${esc(P.coachName)}</b>. <button class="link" data-act="cgInviteName">Change</button></p><label class="f hide" id="ciMeF">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(P.coachName)}" autocomplete="name"></label>`
           : `<label class="f">Your name, as they will see it<input class="inp" id="ciMe" maxlength="40" value="${esc(CI.me || '')}" autocomplete="name"></label>`
       }
+      ${tmCoachField()}
       <div class="two"><label class="f">First name<input class="inp" id="ciFirst" maxlength="30" autocomplete="off" data-on="ciChange" value="${esc(CI.first)}"></label><label class="f">Last name<input class="inp" id="ciLast" maxlength="30" autocomplete="off" data-on="ciChange" value="${esc(CI.last)}"></label></div>
       <label class="f">Email<input class="inp" id="ciMail" type="email" maxlength="120" placeholder="Optional" autocomplete="off" autocapitalize="none" data-on="ciChange" value="${esc(CI.mail || '')}"></label>
       ${st.ck ? `<label class="f">Check-in day<select class="inp" id="ciWd" data-on="ciChange">${CK_DAYS.map((d, i) => `<option value="${i}" ${i === CI.wd ? 'selected' : ''}>${d}</option>`).join('')}</select></label>` : ''}
@@ -126,6 +127,7 @@ function ciKeep() {
   if ($('#ciPkg')) CI.pkg = v('ciPkg');
   CI.why = (v('ciWhy') ?? CI.why).slice(0, 120);
   if ($('#ciMe') && !P.coachName) CI.me = v('ciMe');
+  if ($('#ciCoach')) CI.coach = v('ciCoach') || '';
 }
 function ciDraw() {
   const b = $('#ciNext');
@@ -228,6 +230,8 @@ A.cgInviteGo = async () => {
   if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return toast('That email does not look right.');
   const go = $('#ciGo');
   go.disabled = true;
+  // a team's owner adding a client for one of their coaches: the invitation is that coach's (08vw-team.js)
+  if (CI.coach) return tmInviteForGo(CI, name, mail, go);
   try {
     const api = await cgApi(),
       inv = await api.invite(me, name, mail || null);

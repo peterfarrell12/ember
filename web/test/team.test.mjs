@@ -14,6 +14,19 @@ import {
   teamThread,
   teamConsent,
   teamJoinWords,
+  roleWords,
+  rolesClean,
+  isTeamCoach,
+  inviteGone,
+  inviteLeft,
+  inviteStale,
+  replyWords,
+  figWords,
+  moveState,
+  moveOpen,
+  moveWords,
+  teamNeeds,
+  teamAcceptAsk,
 } from '../src/app/team.js';
 
 const members = [
@@ -35,8 +48,8 @@ test('an invitation link carries an eight-character code and nothing else', () =
 });
 
 test('the team in figures counts only coaches who joined', () => {
-  assert.deepEqual(teamCounts(members), { coaches: 2, invited: 1, clients: 8, agreed: 5 });
-  assert.deepEqual(teamCounts([]), { coaches: 0, invited: 0, clients: 0, agreed: 0 });
+  assert.deepEqual(teamCounts(members), { coaches: 2, invited: 1, sales: 0, removed: 0, clients: 8, agreed: 5 });
+  assert.deepEqual(teamCounts([]), { coaches: 0, invited: 0, sales: 0, removed: 0, clients: 0, agreed: 0 });
 });
 
 test('the list is everyone by name, one coach, or what was typed', () => {
@@ -122,4 +135,134 @@ test('a team client never joins the owner’s own clients, and the cycle never r
   assert.match(sql, /- 'cy'/);
   assert.match(sql, /l\.share - 'cycle'/);
   assert.doesNotMatch(sql, /coach_photos/);
+});
+
+const NOW = Date.parse('2026-12-20T12:00:00Z'),
+  at = d => new Date(NOW + d * 864e5).toISOString();
+
+test('a setter or closer who is not a coach does not count toward the coaches, and an expired invitation is not out', () => {
+  const ms = [
+    { id: 'a', coach: 'j', name: 'Johnny', status: 'active', roles: ['coach', 'closer'], clients: 4, agreed: 1 },
+    { id: 'b', coach: 's', name: 'Orla', status: 'active', roles: ['setter'], clients: 0, agreed: 0 },
+    { id: 'c', name: 'Pat', status: 'invited', roles: ['coach'], expires_at: at(3) },
+    { id: 'd', name: 'Old', status: 'invited', roles: ['coach'], expires_at: at(-1) },
+    { id: 'e', coach: 'x', name: 'Gone', status: 'removed', roles: ['coach'], removed_at: at(-2) },
+  ];
+  assert.deepEqual(teamCounts(ms, NOW), { coaches: 1, invited: 1, sales: 1, removed: 1, clients: 4, agreed: 1 });
+  assert.equal(isTeamCoach({}), true, 'a row from before roles is a coach');
+  assert.equal(isTeamCoach({ roles: ['setter'] }), false);
+});
+
+test('roles read in words and in their usual order', () => {
+  assert.equal(roleWords(['coach']), 'Coach');
+  assert.equal(roleWords(['closer', 'setter']), 'Setter and closer');
+  assert.equal(roleWords(['setter', 'coach', 'closer']), 'Coach, setter and closer');
+  assert.deepEqual(rolesClean(['closer', 'boss', 'coach']), ['coach', 'closer']);
+});
+
+test('an invitation runs out after its day, says how long is left, and is stale after five days unused', () => {
+  assert.equal(inviteGone({ status: 'invited', expires_at: at(-0.1) }, NOW), true);
+  assert.equal(inviteGone({ status: 'active', expires_at: at(-1) }, NOW), false);
+  assert.equal(inviteLeft({ expires_at: at(3.5) }, NOW), 'Runs out in 3 days');
+  assert.equal(inviteLeft({ expires_at: at(1.2) }, NOW), 'Runs out tomorrow');
+  assert.equal(inviteLeft({ expires_at: at(0.2) }, NOW), 'Runs out today');
+  assert.equal(inviteLeft({ expires_at: at(-1) }, NOW), 'Ran out');
+  assert.equal(inviteStale({ status: 'invited', created_at: at(-6), expires_at: at(8) }, NOW), true);
+  assert.equal(inviteStale({ status: 'invited', created_at: at(-2), expires_at: at(12) }, NOW), false);
+  assert.equal(inviteStale({ status: 'invited', created_at: at(-15), expires_at: at(-1) }, NOW), false);
+});
+
+test('figures: reply time in words, and a rate left out under five clients', () => {
+  assert.equal(replyWords(null), '');
+  assert.equal(replyWords(25), '25 min');
+  assert.equal(replyWords(95), '1.5 h');
+  assert.equal(replyWords(60 * 30), '1½ days');
+  const base = {
+    clients: 6,
+    new: 2,
+    moved_in: 1,
+    moved_out: 0,
+    ended: 1,
+    ck_due: 10,
+    ck_on_time: 8,
+    ck_late: 1,
+    reply_n: 3,
+    reply_mins: 40,
+  };
+  assert.deepEqual(figWords(base), {
+    clients: '6',
+    came: '2 new, 1 moved in',
+    went: '1 ended',
+    ontime: '8 of 10 (80%)',
+    late: '1',
+    reply: '40 min',
+  });
+  const small = figWords({ ...base, clients: 3, small: true, ck_on_time: null, reply_mins: null });
+  assert.equal(small.ontime, 'Under 5 clients');
+  assert.equal(small.reply, 'Under 5 clients');
+  assert.equal(figWords({ ...base, ck_due: 0, reply_n: 0 }).ontime, 'None due');
+});
+
+test('a move says where it stands for whoever reads it', () => {
+  const v = { state: 'asked', from: 'j', to: 'l', from_name: 'Johnny', to_name: 'Liam' };
+  assert.equal(moveState(v, 'l'), 'Waiting for you to take them on');
+  assert.equal(moveState(v, 'o'), 'Waiting for Liam to take them on');
+  assert.equal(moveState({ ...v, state: 'declined', declined_by: 'client' }, 'o'), 'The client said not now');
+  assert.equal(moveState({ ...v, state: 'declined', declined_by: 'coach' }, 'o'), 'Liam could not take them on');
+  assert.equal(moveOpen({ state: 'agreed' }), true);
+  assert.equal(moveOpen({ state: 'done' }), false);
+});
+
+test('the client is told who asks, who takes them on, what comes with them, and the tick is about check-ins only', () => {
+  const w = moveWords({
+    from: 'Johnny',
+    to: 'Liam',
+    team: 'McCahey Coaching',
+    owner: 'Cillian',
+    day: '4 Jan',
+    by_owner: true,
+  });
+  assert.match(w.lead, /^Cillian would like Liam, who also coaches in McCahey Coaching, to be your coach from 4 Jan\./);
+  assert.match(w.keeps, /Johnny stops seeing anything of yours on that day/);
+  assert.equal(w.ck, 'Let Liam read my past check-ins');
+  assert.match(w.ckSub, /Off unless you tick it/);
+  assert.match(
+    moveWords({ from: 'Johnny', to: 'Liam', team: 'T', owner: 'C', day: 'today' }).lead,
+    /^Johnny would like/,
+  );
+});
+
+test("Needs you: a move waiting on me, an invitation unused, late check-ins; never the owner's own row", () => {
+  const mine = {
+    role: 'owner',
+    members: [{ id: 'm', name: 'Pat', status: 'invited', code: 'ABCD2345', created_at: at(-6), expires_at: at(8) }],
+  };
+  const rows = teamNeeds(
+    mine,
+    [
+      { id: 'v1', state: 'asked', to: 'o', client: 'Aoife', from_name: 'Johnny' },
+      { id: 'v2', state: 'asked', to: 'l' },
+    ],
+    [
+      { coach: 'o', name: 'Cillian', owner: true, ck_late: 2 },
+      { coach: 'l', name: 'Liam', ck_late: 1 },
+    ],
+    'o',
+    NOW,
+  );
+  assert.deepEqual(
+    rows.map(r => r.k + ':' + r.id),
+    ['move:v1', 'inv:ABCD2345', 'late:l'],
+  );
+  assert.match(rows[2].t, /Liam has 1 check-in waiting over 48 hours/);
+  // a coach sees only the moves waiting on them
+  assert.equal(teamNeeds({ role: 'coach' }, [{ id: 'v', state: 'asked', to: 'l' }], null, 'l', NOW).length, 1);
+});
+
+test('join words follow the roles: a setter is told about Sales and not about clients', () => {
+  const w = teamJoinWords({ team: 'T', owner: 'Cillian', roles: ['setter'] }).join(' ');
+  assert.match(w, /As a setter you work in T’s Sales/);
+  assert.doesNotMatch(w, /Your clients stay yours/);
+  assert.match(teamJoinWords({ team: 'T', owner: 'Cillian' }).join(' '), /Your clients stay yours/);
+  assert.match(teamAcceptAsk({ coach: 'Johnny', team: 'T', owner: 'Cillian' }).sub, /Off unless you tick it/);
 });
