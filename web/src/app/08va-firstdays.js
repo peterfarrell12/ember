@@ -94,7 +94,7 @@ function fdInvitesHtml() {
   return `<section class="card" id="fdInv"><h2>Invitations waiting</h2>${w
     .map(
       l =>
-        `<div class="fd-inv"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(l.client_name || 'No name')}</b><span class="tiny ${fdInvLate(l) ? 'fd-stall' : 'muted'}">${fdInvAge(l)}${fdInvLate(l) ? ', not accepted yet' : ''} · code ${esc(l.code)}</span></div><button class="btn sm ghost" data-act="fdNudge" data-code="${esc(l.code)}" data-name="${esc(l.client_name || '')}">Copy a reminder</button><button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy link</button><button class="icon-btn" data-act="cgInviteCancel" data-id="${l.id}" aria-label="Withdraw the invitation for ${esc(l.client_name || 'this client')}">${ic('x')}</button></div>`,
+        `<div class="fd-inv"><div class="grow" style="min-width:0"><b class="ell" style="display:block">${esc(l.client_name || 'No name')}</b><span class="tiny ${fdInvLate(l) ? 'fd-stall' : 'muted'}">${fdInvAge(l)}${fdInvLate(l) ? ', not accepted yet' : ''} · Code ${esc(l.code)}</span></div><button class="btn sm ghost" data-act="fdNudge" data-code="${esc(l.code)}" data-name="${esc(l.client_name || '')}">Copy a reminder</button><button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy link</button><button class="icon-btn" data-act="cgInviteCancel" data-id="${l.id}" aria-label="Withdraw the invitation for ${esc(l.client_name || 'this client')}">${ic('x')}</button></div>`,
     )
     .join('')}<p class="tiny muted">A reminder is words for you to send yourself: Ember sends nothing.</p></section>`;
 }
