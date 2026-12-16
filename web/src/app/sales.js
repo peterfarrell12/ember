@@ -10,6 +10,7 @@
 // marked Sample, sent to nobody and never counted) and for the browser test.
 
 import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk } from './salescalls.js';
+import { closeLocal, slObjWords, slResultWords } from './salesclose.js';
 
 /** The eight kinds a stage can be, in the order a person travels. The database checks the same list. */
 export const SL_KINDS = /** @type {const} */ ([
@@ -593,7 +594,7 @@ export function eventWords(e, ctx = {}) {
       };
     case 'owner':
       return {
-        head: who + ' changed who looks after them',
+        head: who + (b.handed ? ' handed their leads on' : ' changed who looks after them'),
         text: 'Setter: ' + name(b.setter) + '. Closer: ' + name(b.closer) + '.',
         tone: 'sys',
       };
@@ -674,6 +675,39 @@ export function eventWords(e, ctx = {}) {
       return { head: 'Accepted the invitation', text: 'They are a client now.', tone: 'good' };
     case 'sale':
       return { head: 'Won', text: b.value != null ? 'Worth ' + b.value : '', tone: 'good' };
+    case 'call_result':
+      return {
+        head: 'The call: ' + (slResultWords(b.result) || 'it ended').toLowerCase(),
+        text: [
+          b.n || '',
+          Array.isArray(b.obj) && b.obj.length
+            ? 'In the way: ' + b.obj.map(slObjWords).filter(Boolean).join(', ').toLowerCase()
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        tone: b.result === 'won' ? 'good' : 'sys',
+      };
+    case 'sale_set':
+      return {
+        head: who + ' wrote up the sale',
+        text: [
+          b.offer || '',
+          b.inst ? b.inst + (b.inst === 1 ? ' payment planned' : ' payments planned') : '',
+          b.note ? 'a note for their coach' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        tone: 'sys',
+      };
+    case 'paid':
+      return {
+        head: who + (b.refund ? ' typed in a refund' : ' typed in a payment'),
+        text: b.on ? 'Dated ' + dayShort(b.on) : '',
+        tone: 'sys',
+      };
+    case 'unpaid':
+      return { head: who + ' took a typed payment off', text: b.on ? 'Dated ' + dayShort(b.on) : '', tone: 'sys' };
     default:
       return { head: 'Something changed', text: '', tone: 'sys' };
   }
@@ -740,7 +774,7 @@ export function salesLocal(seed) {
   const me = seed.me,
     now = seed.now || (() => Date.now()),
     iso = () => new Date(now()).toISOString();
-  /** @type {{ settings: any, leads: Lead[], events: any[], tasks: any[], calls: any[], forms: any[], n: number }} */
+  /** @type {{ settings: any, leads: Lead[], events: any[], tasks: any[], calls: any[], forms: any[], n: number, sales?: any, pays?: any }} */
   const db = { settings: seed.settings || {}, leads: [], events: [], tasks: [], calls: [], forms: [], n: 0 };
   const stages = () =>
     Array.isArray(db.settings.stages) && db.settings.stages.length ? db.settings.stages : SL_STAGES;
@@ -814,6 +848,8 @@ export function salesLocal(seed) {
     const due = plusDay(callDay(c), -1);
     db.tasks = db.tasks.filter(t => !(t.lead === c.lead && !t.doneAt && t.what === CONFIRM && t.due === due));
   };
+  /** the round 3 half (salesclose.js): sales, payments, a call's result */
+  let close = /** @type {any} */ (null);
   const api = {
     salesHome: async () => [
       { ws: me, role: seed.role || 'owner', settings: db.settings, stages: stages(), people: seed.people || [] },
@@ -923,6 +959,8 @@ export function salesLocal(seed) {
       if (s.kind === 'lost' && !p.why) refuse('no_reason');
       if (s.kind === 'nurture' && !/^\d{4}-\d{2}-\d{2}$/.test(p.back || '')) refuse('no_day');
       const body = { from: l.stage, to, fk: l.kind, tk: s.kind };
+      // out of Won: the sale is set aside and counts nowhere
+      if (l.kind === 'won' && s.kind !== 'won') close.unwon(l);
       if (p.why) body.why = p.why;
       if (s.kind === 'nurture') body.back = p.back;
       Object.assign(l, {
@@ -937,6 +975,7 @@ export function salesLocal(seed) {
       ev(id, 'stage', body);
       if (s.kind === 'nurture')
         db.tasks.push({ id: uid(), lead: id, what: 'Come back to them', due: p.back, tm: '', who: l.setter || me });
+      if (s.kind === 'won') close.won(l, p);
       if (s.kind === 'won')
         ev(id, 'sale', {
           ...(l.value != null ? { value: l.value } : {}),
@@ -1012,6 +1051,9 @@ export function salesLocal(seed) {
       db.tasks = db.tasks.filter(t => t.lead !== id);
       db.calls = db.calls.filter(c => c.lead !== id);
       db.forms = db.forms.filter(f => f.lead !== id);
+      const gone = db.sales.filter(x => x.lead === id).map(x => x.id);
+      db.sales = db.sales.filter(x => x.lead !== id);
+      db.pays = db.pays.filter(x => !gone.includes(x.sale));
     },
     salesCarry: async () => 0,
     salesInvited: async (id, code) => {
@@ -1182,12 +1224,30 @@ export function salesLocal(seed) {
     /** what the test and the sample read directly */
     _db: db,
   };
+  close = closeLocal({ db, me, find, ev, uid, refuse, api, stages, now, role: seed.role, leadName });
+  Object.assign(api, close.api);
   for (const l of seed.leads || []) {
-    const { _events, _tasks, _calls, ...row } = l;
+    const { _events, _tasks, _calls, _sale, ...row } = l;
     const lead = { ...blank(), ...row, id: row.id || uid() };
     db.leads.push(lead);
     for (const e of _events || []) db.events.push({ id: ++db.n, lead: lead.id, by: me, body: {}, ...e });
     for (const t of _tasks || []) db.tasks.push({ id: uid(), lead: lead.id, tm: '', who: me, ...t });
+    // someone already won has the sale that says so; a seed can give it a plan and payments
+    if (lead.kind === 'won') {
+      const { pays, ...more } = _sale || {},
+        sale = Object.assign(close.won(lead, {}), { wonAt: lead.stageAt || lead.at }, more);
+      for (const p of pays || [])
+        db.pays.push({
+          id: uid(),
+          sale: sale.id,
+          cur: db.settings.cur || 'EUR',
+          src: 'typed',
+          how: '',
+          note: '',
+          ref: '',
+          ...p,
+        });
+    }
     for (const c of _calls || [])
       db.calls.push({
         id: uid(),

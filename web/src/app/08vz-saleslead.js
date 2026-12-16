@@ -89,8 +89,9 @@ function slOnePage() {
   const body = `${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slTimeline(l, one)}`;
   const calls = slcLeadCard(l),
     more = slcQualCard(l) + slcFormsCard(l);
-  const side = `${reach}${calls}${next}${more}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
-  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : reach + calls + next + body}</div><div class="sl-one-side">${desk ? side : more + slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
+  const sale = slxSaleCard(l);
+  const side = `${sale}${reach}${calls}${next}${more}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
+  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : sale + reach + calls + next + body}</div><div class="sl-one-side">${desk ? side : more + slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
 }
 A.slWentNo = () => {
   SLS.went = null;

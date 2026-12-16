@@ -1397,6 +1397,24 @@ export function coachingApi(client, userId) {
     salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
     salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
     salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),
+    /* the close, the cash and the hand-over (20270124100000_sales_close.sql) */
+    /** one call with its notes, the objections heard and the sale it led to */
+    salesCallGet: id => rpc('sales_call_get', { p_id: id }),
+    salesCallNote: (id, body) => rpc('sales_call_note', { p_id: id, p: body }),
+    /** how a call that happened ended: { result, value, offer, why, note, due }; answers { sale } */
+    salesCallClose: (id, body) => rpc('sales_call_close', { p_id: id, p: body }),
+    /** the sale a lead stands won by, or null; amounts only for someone who may see money */
+    salesSale: leadId => rpc('sales_sale', { p_lead: leadId }),
+    salesSaleSave: (leadId, body) => rpc('sales_sale_save', { p_lead: leadId, p: body }),
+    /** a payment typed in against a sale: { id, on, amount, how, note, ref }; answers the sale */
+    salesPayPut: (saleId, pay) => rpc('sales_pay_put', { p_sale: saleId, p: pay }),
+    salesPayDrop: id => rpc('sales_pay_drop', { p_id: id }),
+    /** every part of a payment plan not yet covered by the payments that name it */
+    salesOwed: ws => rpc('sales_owed', { p_ws: ws }),
+    /** for whoever coaches the client: the offer, the note left for them and the answers the lead gave */
+    salesHandover: linkId => rpc('sales_handover', { p_link: linkId }),
+    /** Owner: hand one person's open leads to another (or to nobody); answers how many moved */
+    salesHandOn: (ws, from, to) => rpc('sales_leads_hand_on', { p_ws: ws, p_from: from, p_to: to }),
     /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
   };

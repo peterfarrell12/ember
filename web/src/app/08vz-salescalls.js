@@ -70,10 +70,10 @@ function slcRow(c, grp) {
     </button>
     <div class="slc-r-a">${
       over
-        ? `<button class="btn sm" data-act="slcWent" data-id="${esc(c.id)}" data-o="showed">They showed</button><button class="btn sm ghost" data-act="slcWent" data-id="${esc(c.id)}" data-o="no_show">No show</button>`
+        ? `<button class="btn sm" data-act="slCallOpen" data-id="${esc(c.id)}">How did it go?</button><button class="btn sm ghost" data-act="slcWent" data-id="${esc(c.id)}" data-o="no_show">No show</button>`
         : off
           ? `<button class="btn sm ghost" data-act="slBook" data-lead="${esc(c.lead)}">Book again</button>`
-          : `${c.link ? `<a class="btn sm ${soon ? 'ember' : 'ghost'}" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${ic('video')} Join</a>` : ''}<button class="icon-btn" data-act="slcMenu" data-id="${esc(c.id)}" aria-label="More for this call">${ic('more')}</button>`
+          : `${c.link ? `<a class="btn sm ${soon ? 'ember' : 'ghost'}" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${ic('video')} Join</a>` : ''}${soon ? `<button class="btn sm ghost" data-act="slCallOpen" data-id="${esc(c.id)}">Open</button>` : ''}<button class="icon-btn" data-act="slcMenu" data-id="${esc(c.id)}" aria-label="More for this call">${ic('more')}</button>`
     }</div></div>`;
 }
 function slCalls() {
@@ -122,6 +122,7 @@ A.slcMenu = ({ id }, el) => {
   const c = slcCall(id);
   if (!c) return;
   openMenu(el, [
+    { label: 'Open the call screen', act: 'slCallOpen', data: { id: c.id } },
     { label: 'Move it', act: 'slBook', data: { lead: c.lead, call: c.id } },
     { label: 'Words to send them', act: 'slcWords', data: { id: c.id, kind: 'booked' } },
     { label: 'A reminder to send', act: 'slcWords', data: { id: c.id, kind: 'tomorrow' } },
@@ -405,7 +406,7 @@ function slcLeadCard(l) {
       up.length || over.length
         ? `<div class="slc-rows">${over.map(c => slcRow(c, 'needs')).join('')}${up.map(c => slcRow(c, 'up')).join('')}</div>`
         : `<p class="small muted">No call booked.</p>`
-    }${past.length ? `<p class="tiny muted">Before: ${past.map(c => esc(`${c.n}, ${callWhen(c.at, slcMyTz())}: ${c.cancelledAt ? 'called off' : c.outcome === 'showed' ? 'showed' : 'no show'}`)).join(' · ')}</p>` : ''}</section>`;
+    }${past.length ? `<div class="slx-past" id="slcPast">${past.map(c => `<button class="link" data-act="slCallOpen" data-id="${esc(c.id)}">${esc(`${c.n}, ${callWhen(c.at, slcMyTz())}: ${c.cancelledAt ? 'called off' : c.outcome === 'showed' ? (c.result ? slResultWords(c.result).toLowerCase() : 'showed, no result yet') : 'no show'}`)}</button>`).join('')}</div>` : ''}</section>`;
 }
 function slcQualCard(l) {
   const qs = qualOf(SLS.settings);
