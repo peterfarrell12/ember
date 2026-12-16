@@ -9,6 +9,8 @@
 // answers as those functions do from a list kept in memory, for the sample pipeline (made on the device,
 // marked Sample, sent to nobody and never counted) and for the browser test.
 
+import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk } from './salescalls.js';
+
 /** The eight kinds a stage can be, in the order a person travels. The database checks the same list. */
 export const SL_KINDS = /** @type {const} */ ([
   'new',
@@ -145,12 +147,14 @@ export const SL_SRC = [
   ['client', 'A client'],
   ['page', 'Your page'],
   ['download', 'A download from your page'],
+  ['book', 'Your booking page'],
+  ['form', 'Your enquiry form'],
   ['other', 'Somewhere else'],
 ];
 export const srcWords = k => (SL_SRC.find(x => x[0] === k) || ['', ''])[1];
 /** Sources offered when adding someone by hand (the page's own marks are set by the page). */
 export const SL_SRC_PICK = SL_SRC.filter(
-  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'download'].includes(x[0]),
+  x => !['qr', 'story', 'post', 'bio', 'social', 'page', 'download', 'book', 'form'].includes(x[0]),
 );
 
 /** How a conversation was had. */
@@ -519,6 +523,11 @@ export const SL_SCRIPT_MAX = 30;
 
 /* ---------- the timeline ---------- */
 /* a day kept as 2026-12-16, said as Wed 16 Dec */
+/* a moment in a few words, in a reader's time zone: "Thu 17 Dec, 10:00" */
+const whenShort = (at, tz) => {
+  const p = zoneParts(at, tz || 'Europe/Dublin');
+  return dayShort(p.date) + ', ' + p.tm;
+};
 const dayShort = d => {
   const x = new Date(String(d) + 'T12:00:00');
   return isNaN(x.getTime())
@@ -528,7 +537,7 @@ const dayShort = d => {
 /**
  * One line of a lead's history in words.
  * @param {{ kind: string, body?: Record<string, any>, by?: string | null }} e
- * @param {{ stages?: Stage[], names?: Record<string, string>, me?: string }} [ctx]
+ * @param {{ stages?: Stage[], names?: Record<string, string>, me?: string, tz?: string }} [ctx]
  * @returns {{ head: string, text: string, tone: string }}
  */
 export function eventWords(e, ctx = {}) {
@@ -542,11 +551,15 @@ export function eventWords(e, ctx = {}) {
         head:
           b.how === 'page'
             ? 'Applied from your page'
-            : b.how === 'carried'
-              ? 'Carried over from your enquiries'
-              : b.how === 'import'
-                ? 'Brought in from a file'
-                : who + ' added them',
+            : b.how === 'book'
+              ? 'Booked a call from your booking page'
+              : b.how === 'enquire'
+                ? 'Asked from your enquiry form'
+                : b.how === 'carried'
+                  ? 'Carried over from your enquiries'
+                  : b.how === 'import'
+                    ? 'Brought in from a file'
+                    : who + ' added them',
         text: b.src ? 'From ' + (srcWords(b.src) || b.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase()) : '',
         tone: 'sys',
       };
@@ -608,6 +621,35 @@ export function eventWords(e, ctx = {}) {
       return { head: who + ' did a follow-up', text: b.what || '', tone: 'sys' };
     case 'invited':
       return { head: who + ' invited them to Ember', text: '', tone: 'sys' };
+    case 'call':
+      return {
+        head: (b.by === 'lead' ? 'They booked' : who + ' booked') + ' a call',
+        text: [b.n || '', b.at ? whenShort(b.at, ctx.tz) : ''].filter(Boolean).join(' · '),
+        tone: b.by === 'lead' ? 'them' : 'sys',
+      };
+    case 'call_moved':
+      return {
+        head: (b.by === 'lead' ? 'They moved' : who + ' moved') + ' the call',
+        text: [b.n || '', b.at ? 'now ' + whenShort(b.at, ctx.tz) : ''].filter(Boolean).join(' · '),
+        tone: b.by === 'lead' ? 'them' : 'sys',
+      };
+    case 'call_off':
+      return {
+        head: (b.by === 'lead' ? 'They cancelled' : who + ' cancelled') + ' the call',
+        text: [b.n || '', b.at ? 'was ' + whenShort(b.at, ctx.tz) : '', b.why || ''].filter(Boolean).join(' · '),
+        tone: b.by === 'lead' ? 'them' : 'sys',
+      };
+    case 'call_went':
+      return {
+        head:
+          b.outcome === 'showed'
+            ? 'They showed for the call'
+            : b.outcome === 'no_show'
+              ? 'They did not show for the call'
+              : who + ' took back how the call went',
+        text: [b.n || '', b.at ? whenShort(b.at, ctx.tz) : ''].filter(Boolean).join(' · '),
+        tone: b.outcome === 'showed' ? 'good' : 'sys',
+      };
     case 'enquiry':
       return {
         head: b.again ? 'Asked about coaching again' : 'Asked about coaching',
@@ -624,6 +666,10 @@ export function eventWords(e, ctx = {}) {
           .join('\n'),
         tone: 'them',
       };
+    case 'form_sent':
+      return { head: who + ' sent them a form', text: b.title || '', tone: 'sys' };
+    case 'form_in':
+      return { head: 'They answered a form', text: b.title || '', tone: 'them' };
     case 'accepted':
       return { head: 'Accepted the invitation', text: 'They are a client now.', tone: 'good' };
     case 'sale':
@@ -688,14 +734,14 @@ const refuse = code => {
 };
 /**
  * Answers as the sales_* functions do, from a list in memory. Nothing it holds is sent anywhere.
- * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number }} seed
+ * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string }} seed
  */
 export function salesLocal(seed) {
   const me = seed.me,
     now = seed.now || (() => Date.now()),
     iso = () => new Date(now()).toISOString();
-  /** @type {{ settings: any, leads: Lead[], events: any[], tasks: any[], n: number }} */
-  const db = { settings: seed.settings || {}, leads: [], events: [], tasks: [], n: 0 };
+  /** @type {{ settings: any, leads: Lead[], events: any[], tasks: any[], calls: any[], forms: any[], n: number }} */
+  const db = { settings: seed.settings || {}, leads: [], events: [], tasks: [], calls: [], forms: [], n: 0 };
   const stages = () =>
     Array.isArray(db.settings.stages) && db.settings.stages.length ? db.settings.stages : SL_STAGES;
   const ev = (lead, kind, body, at) => {
@@ -750,6 +796,24 @@ export function salesLocal(seed) {
     firstTouch: null,
     at: iso(),
   });
+  const CONFIRM = "Confirm tomorrow's call";
+  const callDay = c => zoneParts(c.at, callsOf(db.settings).tz).date;
+  const confirmTask = c => {
+    const l = find(c.lead);
+    if (callDay(c) > zoneParts(now(), callsOf(db.settings).tz).date)
+      db.tasks.push({
+        id: uid(),
+        lead: c.lead,
+        what: CONFIRM,
+        due: plusDay(callDay(c), -1),
+        tm: '',
+        who: l.setter || c.closer || me,
+      });
+  };
+  const confirmDrop = c => {
+    const due = plusDay(callDay(c), -1);
+    db.tasks = db.tasks.filter(t => !(t.lead === c.lead && !t.doneAt && t.what === CONFIRM && t.due === due));
+  };
   const api = {
     salesHome: async () => [
       { ws: me, role: seed.role || 'owner', settings: db.settings, stages: stages(), people: seed.people || [] },
@@ -825,6 +889,10 @@ export function salesLocal(seed) {
         else ev(l.id, 'src', { src: p.src });
       }
       if ('value' in p) set('value', p.value === '' || p.value == null ? null : Number(p.value), 'expected value');
+      if (p.qual && typeof p.qual === 'object' && JSON.stringify(p.qual) !== JSON.stringify(l.qual || {})) {
+        l.qual = p.qual;
+        changed.push('qualifying answers');
+      }
       if ('tags' in p && JSON.stringify(tagsClean(p.tags)) !== JSON.stringify(l.tags)) {
         l.tags = tagsClean(p.tags);
         changed.push('tags');
@@ -942,21 +1010,207 @@ export function salesLocal(seed) {
       db.leads = db.leads.filter(l => l.id !== id);
       db.events = db.events.filter(e => e.lead !== id);
       db.tasks = db.tasks.filter(t => t.lead !== id);
+      db.calls = db.calls.filter(c => c.lead !== id);
+      db.forms = db.forms.filter(f => f.lead !== id);
     },
     salesCarry: async () => 0,
     salesInvited: async (id, code) => {
       find(id).code = code;
       ev(id, 'invited', {});
     },
+    /* ----- calls and forms for a lead, as 20270123100000_sales_calls.sql answers ----- */
+    salesCalls: async (ws, from, to) =>
+      db.calls
+        .filter(c => c.at >= new Date(from).toISOString() && c.at < new Date(to).toISOString())
+        .map(c => ({ ...c, name: leadName(find(c.lead)) }))
+        .sort((a, b) => a.at.localeCompare(b.at)),
+    salesTimes: async (ws, type, from, to, not) =>
+      openTimes({ settings: db.settings, type, from, to, taken: db.calls, now: now(), not }),
+    salesCallBook: async (lead, p) => {
+      const l = find(lead),
+        t = callsOf(db.settings).types.find(x => x.id === p.type && x.on) || refuse('no_type'),
+        at = new Date(p.at).getTime();
+      if (isNaN(at) || at < now() - 3e5) refuse('no_time');
+      if (!callFree(db.calls, at - t.before * 6e4, at + (t.mins + t.after) * 6e4)) refuse('taken');
+      const c = {
+        id: uid(),
+        lead,
+        type: t.id,
+        n: t.n,
+        at: new Date(at).toISOString(),
+        mins: t.mins,
+        before: t.before,
+        after: t.after,
+        first: !db.calls.some(x => x.lead === lead && !x.cancelledAt),
+        setter: l.setter || null,
+        closer: l.closer || me,
+        bookedAt: iso(),
+        bookedBy: me,
+        by: 'team',
+        cancelledAt: null,
+        outcome: null,
+        link: linkOk(p.link) ? p.link : t.link,
+        where: t.where,
+        answers: {},
+        leadTz: l.tz || '',
+      };
+      db.calls.push(c);
+      ev(lead, 'call', { call: c.id, n: t.n, at: c.at, mins: t.mins, by: 'team' });
+      if (['new', 'working', 'nurture', 'lost'].includes(l.kind)) {
+        const to = stageForKind(stages(), 'booked');
+        if (to) {
+          ev(lead, 'stage', { from: l.stage, to: to.k, fk: l.kind, tk: 'booked' });
+          Object.assign(l, { stage: to.k, kind: 'booked', stageAt: iso(), backOn: null, lostWhy: '', lostNote: '' });
+        }
+      }
+      confirmTask(c);
+      return c.id;
+    },
+    salesCallMove: async (id, when) => {
+      const c = db.calls.find(x => x.id === id) || refuse('not_found'),
+        at = new Date(when).getTime();
+      if (c.cancelledAt || c.outcome) refuse('closed');
+      if (isNaN(at) || at < now() - 3e5) refuse('no_time');
+      if (!callFree(db.calls, at - c.before * 6e4, at + (c.mins + c.after) * 6e4, id)) refuse('taken');
+      confirmDrop(c);
+      ev(c.lead, 'call_moved', { call: id, n: c.n, at: new Date(at).toISOString(), was: c.at, by: 'team' });
+      Object.assign(c, { at: new Date(at).toISOString(), movedAt: iso() });
+      confirmTask(c);
+    },
+    salesCallCancel: async (id, why) => {
+      const c = db.calls.find(x => x.id === id) || refuse('not_found'),
+        l = find(c.lead);
+      if (c.cancelledAt || c.outcome) refuse('closed');
+      confirmDrop(c);
+      Object.assign(c, { cancelledAt: iso(), cancelledBy: 'team' });
+      ev(c.lead, 'call_off', { call: id, n: c.n, at: c.at, by: 'team', ...(why ? { why } : {}) });
+      const other = db.calls.some(
+        x => x.lead === c.lead && !x.cancelledAt && !x.outcome && new Date(x.at).getTime() > now(),
+      );
+      if (l.kind === 'booked' && !other) {
+        const to = stageForKind(stages(), 'working');
+        ev(c.lead, 'stage', { from: l.stage, to: to.k, fk: 'booked', tk: 'working' });
+        Object.assign(l, { stage: to.k, kind: 'working', stageAt: iso() });
+      }
+    },
+    salesCallOutcome: async (id, outcome) => {
+      const c = db.calls.find(x => x.id === id) || refuse('not_found'),
+        l = find(c.lead);
+      if (c.cancelledAt) refuse('closed');
+      if (outcome && !['showed', 'no_show'].includes(outcome)) refuse('bad_outcome');
+      if (outcome && new Date(c.at).getTime() > now() + 9e5) refuse('too_soon');
+      if ((c.outcome || null) === (outcome || null)) return;
+      // taken back (a mis-tap): the lead goes back to where the outcome found them, unless moved since
+      if (!outcome) {
+        const was = c.was;
+        c.outcome = null;
+        delete c.was;
+        ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at });
+        if (!was) return;
+        if (was.task) db.tasks = db.tasks.filter(t => !(t.id === was.task && !t.doneAt));
+        if (was.to && l.stage === was.to && stages().some(x => x.k === was.stage)) {
+          ev(c.lead, 'stage', { from: l.stage, to: was.stage, fk: l.kind, tk: was.kind });
+          Object.assign(l, { stage: was.stage, kind: was.kind, stageAt: iso(), noshow: !!was.noshow });
+        } else l.noshow = !!was.noshow;
+        return;
+      }
+      c.outcome = outcome;
+      ev(c.lead, 'call_went', { call: id, n: c.n, at: c.at, outcome });
+      // the call has been: a reminder to confirm it that nobody ticked has nothing left to ask
+      db.tasks = db.tasks.filter(
+        t =>
+          !(
+            t.lead === c.lead &&
+            !t.doneAt &&
+            t.what === CONFIRM &&
+            t.due <= zoneParts(c.at, callsOf(db.settings).tz).date
+          ),
+      );
+      // how the lead stood before the first outcome, kept with the call so taking it back can put them there
+      const was = c.was || { stage: l.stage, kind: l.kind, noshow: !!l.noshow };
+      c.was = was;
+      if (l.kind !== 'booked') {
+        if (outcome === 'no_show') l.noshow = true;
+        return;
+      }
+      const to = stageForKind(stages(), outcome === 'showed' ? 'showed' : 'working');
+      ev(c.lead, 'stage', { from: l.stage, to: to.k, fk: 'booked', tk: to.kind });
+      Object.assign(l, { stage: to.k, kind: to.kind, stageAt: iso(), noshow: outcome === 'no_show' });
+      was.to = to.k;
+      if (outcome === 'no_show') {
+        const t = {
+          id: uid(),
+          lead: c.lead,
+          what: 'They missed the call: book another',
+          due: zoneParts(now(), callsOf(db.settings).tz).date,
+          tm: '',
+          who: l.setter || c.closer || me,
+        };
+        db.tasks.push(t);
+        was.task = t.id;
+      }
+    },
+    salesPubState: async () => ({
+      live: !!seed.live,
+      on: !!(db.settings.pub && db.settings.pub.on),
+      slug: seed.slug || '',
+    }),
+    salesCallKey: async id => {
+      const c = db.calls.find(x => x.id === id) || refuse('not_found');
+      c.key = 'sample' + uid().replace(/-/g, '').slice(0, 30);
+      return c.key;
+    },
+    salesFormSend: async (lead, form) => {
+      find(lead);
+      if (form && form.kind === 'screen') refuse('no_screening');
+      const f = formClean(form) || refuse('bad_form');
+      const row = { id: uid(), lead, form: f, at: iso(), openedAt: null, answeredAt: null, answers: {} };
+      db.forms.push(row);
+      ev(lead, 'form_sent', { form: row.id, title: f.title });
+      return { id: row.id, key: 'sample' + uid().replace(/-/g, '').slice(0, 30) };
+    },
+    salesForms: async (ws, lead) =>
+      db.forms
+        .filter(f => (lead ? f.lead === lead : f.answeredAt))
+        .map(f => ({ ...f, name: leadName(find(f.lead)) }))
+        .sort((a, b) => b.at.localeCompare(a.at)),
+    salesFormDrop: async id => {
+      const f = db.forms.find(x => x.id === id) || refuse('not_found');
+      if (f.answeredAt) refuse('closed');
+      db.forms = db.forms.filter(x => x.id !== id);
+    },
     /** what the test and the sample read directly */
     _db: db,
   };
   for (const l of seed.leads || []) {
-    const { _events, _tasks, ...row } = l;
+    const { _events, _tasks, _calls, ...row } = l;
     const lead = { ...blank(), ...row, id: row.id || uid() };
     db.leads.push(lead);
     for (const e of _events || []) db.events.push({ id: ++db.n, lead: lead.id, by: me, body: {}, ...e });
     for (const t of _tasks || []) db.tasks.push({ id: uid(), lead: lead.id, tm: '', who: me, ...t });
+    for (const c of _calls || [])
+      db.calls.push({
+        id: uid(),
+        lead: lead.id,
+        type: '',
+        n: 'Call',
+        mins: 30,
+        before: 0,
+        after: 0,
+        first: true,
+        setter: lead.setter || null,
+        closer: lead.closer || me,
+        bookedAt: iso(),
+        bookedBy: me,
+        by: 'team',
+        cancelledAt: null,
+        outcome: null,
+        link: '',
+        where: '',
+        answers: {},
+        leadTz: '',
+        ...c,
+      });
   }
   return api;
 }

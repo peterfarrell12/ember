@@ -55,7 +55,7 @@ function slOnePage() {
   const head = `<div class="sl-one-h" id="slOneHead">
       <button class="icon-btn" data-act="slHome" aria-label="Back to Sales">${ic('chev-l')}</button>
       <span class="av lg">${esc(initials(leadName(l)))}</span>
-      <div class="sl-one-n"><h1 id="slOneName">${esc(leadName(l))}</h1><p class="small muted">${[l.src ? 'From ' + esc((srcWords(l.src) || l.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())) : '', 'came in ' + esc(inDate(leadDay(l.at))), l.link ? 'a client now' : ''].filter(Boolean).join(' · ')}</p></div>
+      <div class="sl-one-n"><h1 id="slOneName">${esc(leadName(l))}</h1><p class="small muted">${[l.src ? 'From ' + esc((srcWords(l.src) || l.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())) + (l.tag ? ' (' + esc(l.tag) + ')' : '') : '', 'came in ' + esc(inDate(leadDay(l.at))), l.link ? 'a client now' : ''].filter(Boolean).join(' · ')}</p></div>
       ${slPill(l)}
       <button class="sl-stbtn k-${esc(l.kind)}" data-act="slMoveMenu" data-id="${esc(l.id)}" id="slOneStage" aria-label="Stage: ${esc(st.n)}. Change it"><i></i>${esc(st.n)}${ic('chev-d')}</button>
     </div>${slSampleNote()}`;
@@ -87,8 +87,10 @@ function slOnePage() {
           : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned. People are won on the follow-up: set the next thing you will do.' : 'Nothing planned.'}</p>`
       }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
   const body = `${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slTimeline(l, one)}`;
-  const side = `${reach}${next}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
-  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : reach + next + body}</div><div class="sl-one-side">${desk ? side : slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
+  const calls = slcLeadCard(l),
+    more = slcQualCard(l) + slcFormsCard(l);
+  const side = `${reach}${calls}${next}${more}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
+  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : reach + calls + next + body}</div><div class="sl-one-side">${desk ? side : more + slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
 }
 A.slWentNo = () => {
   SLS.went = null;
@@ -168,7 +170,7 @@ A.slLogGo = async (d, el) => {
 /* ---------- the timeline ---------- */
 function slTimeline(l, one) {
   if (!one) return `<section class="card" id="slTl"><p class="empty">Opening their history.</p></section>`;
-  const ctx = { stages: SLS.stages, names: slNames(), me: slMe() },
+  const ctx = { stages: SLS.stages, names: slNames(), me: slMe(), tz: slcMyTz() },
     day = at => inDate(leadDay(at));
   let last = '';
   const rows = one.events

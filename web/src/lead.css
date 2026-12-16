@@ -1,0 +1,304 @@
+/* The pages a lead opens with no account (lead.html): book a call, ask about coaching, move or cancel their
+   own call, answer a form. Plain, in the app's colours, built on legal.css. */
+body.lead main {
+  max-width: 560px;
+  padding-top: 32px;
+}
+.ld-who {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 20px;
+}
+.ld-av {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #123d2e;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font:
+    700 20px/1 'Bricolage Grotesque',
+    system-ui,
+    sans-serif;
+  object-fit: cover;
+}
+.ld-who h1 {
+  font-size: 26px;
+  margin: 0 0 2px;
+}
+.ld-who p {
+  margin: 0;
+  color: var(--muted);
+}
+.ld-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  margin: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ld-card h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.ld-card p {
+  margin: 0;
+}
+.ld-step {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0;
+}
+.ld-f {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ld-f .opt {
+  font-weight: 400;
+  color: var(--muted);
+}
+.ld-in {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+}
+textarea.ld-in {
+  min-height: 96px;
+  resize: vertical;
+}
+.ld-in:focus-visible,
+.ld-btn:focus-visible,
+.ld-day:focus-visible,
+.ld-time:focus-visible,
+.ld-link:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+.ld-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 359px) {
+  .ld-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ld-types {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ld-type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 56px;
+  padding: 12px 14px;
+  text-align: left;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.ld-type[aria-pressed='true'],
+.ld-day[aria-selected='true'],
+.ld-time[aria-pressed='true'] {
+  border-color: #123d2e;
+  background: #123d2e;
+  color: #fff;
+}
+.ld-type span {
+  font-size: 14px;
+  opacity: 0.75;
+}
+.ld-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+.ld-day {
+  flex: none;
+  min-width: 64px;
+  min-height: 58px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ld-day span {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.ld-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+.ld-time {
+  min-height: 46px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ld-small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.ld-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ld-agree input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: #123d2e;
+}
+.ld-btn {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 16px;
+  text-align: center;
+  background: var(--ember);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.ld-btn.quiet {
+  background: none;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+}
+.ld-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ld-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ld-row .ld-btn {
+  flex: 1 1 160px;
+  width: auto;
+}
+.ld-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ld-err {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ember);
+  border-radius: 10px;
+  font-size: 15px;
+}
+.ld-when {
+  font:
+    700 24px/1.2 'Bricolage Grotesque',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.ld-keep {
+  word-break: break-all;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.ld-sec {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 6px 0 0;
+}
+/* a field for machines only: people never see or reach it */
+.ld-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.ld-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 28px 0 0;
+  font-size: 14px;
+}
+.ld-foot .brand {
+  font-size: 16px;
+}
+.ld-foot a:not(.brand) {
+  color: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  .ld-type[aria-pressed='true'],
+  .ld-day[aria-selected='true'],
+  .ld-time[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .ld-agree input {
+    accent-color: var(--ember);
+  }
+}
