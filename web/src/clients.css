@@ -281,3 +281,28 @@ p.fd-stall svg {
 .fe-sec .inp {
   font-weight: 600;
 }
+
+/* C3: a client's page on a phone is the whole screen, with a way back at the top left, not a sheet over the list */
+.scrim.cc-ph {
+  align-items: stretch;
+}
+.scrim.cc-ph .sheet.full {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  animation: cc-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.scrim.cc-ph .sheet-h {
+  padding-left: 6px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+}
+@keyframes cc-in {
+  from {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrim.cc-ph .sheet.full {
+    animation: none;
+  }
+}

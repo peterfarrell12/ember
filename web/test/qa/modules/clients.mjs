@@ -184,5 +184,11 @@ export default {
       ['src:A.chWinShare', 'src:chWinAskable', 'src:winAsk'],
       { off: true },
     ),
+    // ---- C3: the client page on a phone as a page ----
+    f('C3 Phone page', 'On a phone a client’s page is the whole screen with a way back, not a sheet over the list', [
+      'src:phPage',
+      'src:cc-ph',
+      'test:on a phone the header is short',
+    ]),
   ],
 };
