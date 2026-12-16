@@ -1,42 +1,61 @@
 {
   "built": "2026-12-16",
   "read": 4966876,
-  "passed": 417600,
+  "passed": 417144,
   "left": {
     "code": 71817,
     "figures": 1600983,
     "name": 210,
-    "twice": 5049,
-    "elsewhere": 2871217
+    "twice": 5042,
+    "elsewhere": 2871680,
+    "quiet": 30875
   },
-  "soldHere": 158439,
-  "soldElsewhere": 259161,
+  "soldHere": 127119,
+  "soldElsewhere": 259150,
   "first": 45000,
-  "second": 123439,
-  "ireland": 28318,
-  "irelandOnly": 26618,
-  "uk": 131821,
+  "second": 92119,
+  "ireland": 28232,
+  "irelandOnly": 26532,
+  "uk": 100587,
   "elsewhere": 10000,
-  "notScanned": 57821,
-  "irishBarcode": 3623,
+  "notScanned": 26503,
+  "irishBarcode": 3325,
   "shops": {
-    "Tesco": 9569,
-    "Dunnes Stores": 1859,
-    "SuperValu": 798,
+    "Tesco": 8978,
+    "Dunnes Stores": 1851,
+    "SuperValu": 797,
     "Centra": 176,
-    "Spar": 707,
-    "Aldi": 4117,
-    "Lidl": 3900,
-    "Sainsbury's": 6082,
-    "Marks & Spencer": 6587,
-    "Asda": 5429,
-    "Morrisons": 4979,
-    "Waitrose": 4796,
-    "Co-op": 2671,
-    "Iceland": 1392,
-    "Ocado": 374,
+    "Spar": 667,
+    "Aldi": 3877,
+    "Lidl": 3270,
+    "Sainsbury's": 5982,
+    "Marks & Spencer": 6550,
+    "Asda": 5313,
+    "Morrisons": 4833,
+    "Waitrose": 4587,
+    "Co-op": 2657,
+    "Iceland": 1373,
+    "Ocado": 373,
     "Londis": 3,
     "Mace": 3,
-    "Boots": 100
+    "Boots": 99
+  },
+  "ownLabels": {
+    "Spar": [
+      "despar"
+    ],
+    "Lidl": [
+      "bon gelati",
+      "inter biscuits",
+      "flamische keksfabrik",
+      "conditess",
+      "argus"
+    ],
+    "Marks & Spencer": [
+      "cook with m s"
+    ],
+    "Co-op": [
+      "gro"
+    ]
   }
 }
