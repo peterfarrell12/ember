@@ -347,3 +347,36 @@ test('a Sales filter becomes a group only from what a group can hold', async () 
     tags: ['vip'],
   });
 });
+
+test('a referral link carries a token and never a name; the count is words, and nought is nothing', async () => {
+  const { referLink, referCount, referState, REFER_WORDS } = await import('../src/app/refer.js');
+  const t = 'r0123456789abcdef0123';
+  assert.equal(referLink('dara', t), 'https://embertrain.com/dara?by=' + t);
+  assert.equal(referLink('dara', 'Ciara'), '');
+  assert.equal(referLink('', t), '');
+  assert.equal(referCount(0), '');
+  assert.equal(referCount(1), '1 person has got in touch through your link');
+  assert.equal(referCount(3), '3 people have got in touch through your link');
+  assert.equal(referState(null), null);
+  assert.equal(referState({ coach: 'Mara' }), null);
+  assert.deepEqual(referState({ slug: 'dara', coach: 'Mara', line: 'Thanks', on: true, token: t, n: 2 }), {
+    slug: 'dara',
+    coach: 'Mara',
+    line: 'Thanks',
+    on: true,
+    token: t,
+    n: 2,
+  });
+  // a token that is not one is no link, whatever "on" says
+  assert.equal(referState({ slug: 'dara', on: true, token: 'x' }).on, false);
+  // the words promise nothing and name no reward of Ember's
+  const all = Object.values(REFER_WORDS)
+    .map(w => (typeof w === 'function' ? w('Mara') : w))
+    .join(' ');
+  assert.doesNotMatch(all, /\b(earn|free month|discount|commission|€|\$)\b/i);
+});
+
+test('the referral link is built switched off', async () => {
+  const { FEATURES } = await import('../src/app/features.js');
+  assert.equal(FEATURES.referLink, false);
+});

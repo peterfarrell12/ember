@@ -1139,7 +1139,7 @@ export function coachingApi(client, userId) {
         updated_at: new Date().toISOString(),
       };
       // the page on the web (webpage.js): sent only when the coach's app knows them, so an older page keeps its own
-      for (const k of ['headline', 'sub', 'who', 'thanks', 'seo_title', 'seo_desc'])
+      for (const k of ['headline', 'sub', 'who', 'thanks', 'seo_title', 'seo_desc', 'refer_line'])
         if (page[k] !== undefined) row[k] = String(page[k] || '');
       if (page.state === 'draft' || page.state === 'published') row.state = page.state;
       if (Array.isArray(page.ord)) row.ord = page.ord;
@@ -1190,6 +1190,10 @@ export function coachingApi(client, userId) {
     },
     /** Visits and enquiries by link since a day: [{ code, visits, leads }]. */
     pageFigs: from => rpc('coach_page_figs', { p_from: from }),
+    // a client's own link to their coach's page (refer.js)
+    refMine: () => rpc('coach_ref_mine'),
+    refOn: () => rpc('coach_ref_on'),
+    refOff: () => rpc('coach_ref_off'),
     /** The cover picture: one file in the coach's own folder of the public page-covers bucket; returns its path. */
     async pageCover(blob) {
       const path = `${userId}/${Math.random()

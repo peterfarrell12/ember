@@ -241,6 +241,7 @@ A.webOpen = () => {
     <div class="f"><span>Cover picture</span><div class="wp-cov" id="wpCov">${wpCoverHtml(p.cover)}</div><input type="file" id="wpCovF" accept="image/jpeg,image/png,image/webp" class="hide"><small class="muted">A wide picture across the top. Use one you took or have the rights to.</small></div>
     <div class="stack" id="wpSecs" style="gap:var(--s3)">${wpSecsHtml(p)}</div>
     <label class="f">After someone sends the form<input class="inp" id="wpThx" maxlength="200" value="${esc(p.thanks || '')}" placeholder="${esc((p.name || '').split(' ')[0] || 'I')} has your message and will be in touch."></label>
+    ${FEATURES.referLink ? `<label class="f">A thank-you line for clients who pass your page on<input class="inp" id="wpRefer" maxlength="140" value="${esc(p.refer_line || '')}" placeholder="Thank you for passing my name on."><small class="muted">${esc(REFER_WORDS.lineHint)}</small></label>` : ''}
     <div class="card stack"><h3 class="small">In search results</h3>
       <button class="chk" id="wpList" data-act="cgPageOpen" aria-pressed="${p.listed !== false ? 'true' : 'false'}"><span class="tb"></span><span>Let search engines show my page</span></button>
       <label class="f">Title<input class="inp" id="wpSt" maxlength="70" value="${esc(p.seo_title || '')}" placeholder="${esc(wpSeo(p).title)}"></label>
@@ -429,6 +430,7 @@ A.wpEdSave = async d => {
     listed: $('#wpList').getAttribute('aria-pressed') === 'true',
     ord: WPE.ord,
   };
+  if ($('#wpRefer')) patch.refer_line = $('#wpRefer').value.trim();
   for (const [k] of WP_SECS) patch[k] = $('#wpS-' + k).value.trim();
   wpEdRead();
   patch.plans = cleanPlans(WPE.plans).map((o, i) =>
