@@ -1,0 +1,235 @@
+// Money, wave A (terms.js): one schedule of what is owed, renewals and their outcomes, the alerts, who left,
+// a won sale's term, and the export. The same cases as supabase/tests/money.sql, so the Money page's figures for
+// a sample and money_figures on the server agree.
+//   cd web && npm run test:unit
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  plusDays,
+  owedRows,
+  owedGroups,
+  owedFor,
+  trmFigures,
+  renewRows,
+  renewalRate,
+  applyOutcome,
+  moneyAlerts,
+  leftRows,
+  leftCounts,
+  byClient,
+  saleTerm,
+  ledgerCsv,
+  termsCsv,
+  currentTerm,
+} from '../src/app/terms.js';
+
+const d = '2027-03-10';
+// Aoife: a sale of 1,200 (deposit 200, then two of 500) and a term made from it at 400 a month for 3 months
+const sale = {
+  id: 's1',
+  lead: 'l1',
+  name: 'Aoife Byrne',
+  plan: {
+    dep: { amount: 200, due: '2027-01-01' },
+    inst: [
+      { id: 'i1', due: '2027-02-01', amount: 500 },
+      { id: 'i2', due: '2027-03-08', amount: 500 },
+    ],
+  },
+};
+const aoife = {
+  id: 't1',
+  client_ref: 'a',
+  name: 'Aoife',
+  starts_on: '2027-01-01',
+  kind: 'months',
+  len: 3,
+  ends_on: '2027-04-01',
+  fee: 400,
+  currency: 'EUR',
+  every: 'month',
+  sale_id: 's1',
+};
+const brian = {
+  id: 't2',
+  client_ref: 'b',
+  name: 'Brian',
+  starts_on: '2027-02-01',
+  kind: 'rolling',
+  fee: 100,
+  currency: 'EUR',
+  every: 'month',
+};
+const pays = [
+  { sale_id: 's1', ref: 'dep', kind: 'sale', amount: 200, paid_on: '2027-01-01', currency: 'EUR' },
+  { term_id: 't2', client_ref: 'b', kind: 'fee', amount: 100, paid_on: '2027-02-01', currency: 'EUR' },
+];
+
+test('one schedule: a sale’s plan parts once, and a term from that sale owes nothing until its plan ends', () => {
+  const rows = owedRows([aoife, brian], pays, [sale], d);
+  assert.deepEqual(
+    rows.map(o => [o.k, o.ref, o.due, o.left, o.late]),
+    [
+      ['part', 'i1', '2027-02-01', 500, 500],
+      ['fee', null, '2027-03-01', 100, 100],
+      ['part', 'i2', '2027-03-08', 500, 0],
+    ],
+  );
+  assert.equal(rows[0].client_ref, 'a', 'the part is filed under the client the sale became');
+  // once the plan's last part is past, the term's own periods count from there
+  const later = owedRows([aoife], pays, [sale], '2027-03-31');
+  assert.ok(
+    later.every(o => o.k === 'part'),
+    'her fee days of January, February and March fall inside the plan, which covers them',
+  );
+  // past the plan's last part the term's own days count again (1 April: a renewal still unsettled)
+  assert.equal(owedRows([aoife], pays, [sale], '2027-04-02').filter(o => o.k === 'fee').length, 1);
+  // a voided sale is not owed
+  assert.equal(owedRows([], [], [{ ...sale, void: true }], d).length, 0);
+  // a part payment takes off what it paid
+  const part = owedRows([], [{ sale_id: 's1', ref: 'i1', amount: 200 }], [sale], d);
+  assert.equal(part.find(o => o.ref === 'i1').left, 300);
+});
+
+test('the figures count what is owed once, from the same schedule', () => {
+  const f = trmFigures([aoife, brian], pays, '2027-03-01', '2027-03-31', d, [sale]);
+  assert.equal(f.out.EUR, 500 + 100 + 500);
+  assert.equal(f.missed.EUR, 500 + 100);
+  assert.equal(f.mrr.EUR, 500);
+  // without the sale the term would have owed three months of 400 on top: never both
+  assert.equal(trmFigures([aoife], [], '2027-03-01', '2027-03-31', d).out.EUR, 1200);
+});
+
+test('the list in the order a coach works it, and one client’s share of it', () => {
+  const g = owedGroups(owedRows([aoife, brian], pays, [sale], d), d);
+  assert.deepEqual(
+    [g.missed.length, g.due.length, g.week.length, g.later.length],
+    [2, 1, 0, 0],
+    'i2 fell due two days ago: due, not yet missed',
+  );
+  const a = owedFor(owedRows([aoife, brian], pays, [sale], d), 'a', d);
+  assert.deepEqual(a, { out: { EUR: 1000 }, missed: { EUR: 500 } });
+});
+
+test('renewals: fixed terms near their end with nothing settled, soonest first', () => {
+  const soon = { ...aoife, id: 't3', ends_on: '2027-03-20' };
+  assert.deepEqual(
+    renewRows([aoife, soon, brian], d, 30).map(t => t.id),
+    ['t3', 't1'],
+  );
+  assert.deepEqual(renewRows([{ ...soon, outcome: 'not' }], d, 30), [], 'not renewing is settled');
+  assert.equal(renewRows([{ ...soon, outcome: 'talk' }], d, 30).length, 1, 'talking is still to settle');
+});
+
+test('an outcome: renewed starts the next term from the old one’s last day; talk and not stay open', () => {
+  const r = applyOutcome([aoife], 't1', { outcome: 'renewed', len: 3, fee: 450 }, d);
+  assert.ok(r.ok);
+  const [next, old] = r.terms;
+  assert.equal(old.ended_on, '2027-04-01');
+  assert.equal(old.closed, 'renewed');
+  assert.equal(old.next_id, next.id);
+  assert.deepEqual([next.starts_on, next.ends_on, next.fee], ['2027-04-01', '2027-07-01', 450]);
+  // the old term counts to its own end and the next from that day: never both on a day
+  assert.equal(currentTerm(r.terms, '2027-03-31').id, 't1');
+  assert.equal(currentTerm(r.terms, '2027-04-01').id, next.id);
+  const t = applyOutcome([aoife], 't1', { outcome: 'talk', follow_on: '2027-03-15' }, d);
+  assert.deepEqual([t.terms[0].outcome, t.terms[0].follow_on, t.terms[0].ended_on], ['talk', '2027-03-15', undefined]);
+  const n = applyOutcome([aoife], 't1', { outcome: 'not', why: 'price' }, d);
+  assert.deepEqual([n.terms[0].outcome, n.terms[0].left_why], ['not', 'price']);
+  assert.equal(applyOutcome([brian], 't2', { outcome: 'renewed' }, d).ok, false, 'a rolling term has no end');
+  assert.equal(applyOutcome([aoife], 't1', { outcome: 'maybe' }, d).ok, false);
+});
+
+test('renewal rate: of the settled terms that ended in the period, the share kept; none under five', () => {
+  const t = (i, outcome, extra = {}) => ({
+    ...aoife,
+    id: 'r' + i,
+    sale_id: null,
+    ends_on: '2027-02-0' + (i + 1),
+    outcome,
+    ...extra,
+  });
+  const four = [t(1, 'renewed'), t(2, 'extended'), t(3, 'not'), t(4, 'renewed')];
+  assert.equal(renewalRate(four, '2027-02-01', '2027-02-28'), null);
+  const five = [...four, t(5, null, { closed: 'left', ended_on: '2027-02-06' })];
+  assert.deepEqual(renewalRate(five, '2027-02-01', '2027-02-28'), { v: 0.6, n: 5 });
+  // a term with nothing recorded and still open is not settled
+  assert.equal(renewalRate([...four, t(6, null)], '2027-02-01', '2027-02-28'), null);
+});
+
+test('alerts: a payment that looks missed and a term ending, a first name and the kind of thing, never an amount', () => {
+  const soon = { ...brian, id: 't4', name: 'Ciara', kind: 'weeks', len: 12, ends_on: '2027-03-18' };
+  const a = moneyAlerts([aoife, soon], owedRows([aoife, brian], pays, [sale], d), d);
+  assert.deepEqual(
+    a.map(x => x.k),
+    ['missed', 'missed', 'r14', 'r30'],
+  );
+  for (const x of a) assert.doesNotMatch(x.words, /[€£$]|\d+[.,]\d/, x.words);
+  assert.ok(new Set(a.map(x => x.key)).size === a.length, 'each alert has its own key');
+  // a talk with a day to come back to waits until that day
+  assert.equal(moneyAlerts([{ ...soon, outcome: 'talk', follow_on: '2027-03-15' }], [], d).length, 0);
+  assert.equal(moneyAlerts([{ ...soon, ends_on: '2027-03-01' }], [], d)[0].k, 'over');
+});
+
+test('who left, counted by the fixed reasons', () => {
+  const gone = [
+    { ...brian, id: 'x1', client_ref: 'c1', closed: 'left', ended_on: '2027-02-01', left_why: 'price' },
+    { ...brian, id: 'x2', client_ref: 'c2', closed: 'left', ended_on: '2027-03-01', left_why: 'price' },
+    { ...brian, id: 'x3', client_ref: 'c3', closed: 'left', ended_on: '2027-03-02', left_why: 'goal' },
+    { ...brian, id: 'x4', client_ref: 'c3', closed: 'changed', ended_on: '2027-02-02' },
+  ];
+  const rows = leftRows(gone);
+  assert.deepEqual(
+    rows.map(t => t.id),
+    ['x3', 'x2', 'x1'],
+  );
+  assert.deepEqual(leftCounts(rows), [
+    ['price', 'Price', 2],
+    ['goal', 'Reached their goal', 1],
+  ]);
+});
+
+test('by client: what each pays a month now, what came in, and what is owed', () => {
+  const rows = byClient([aoife, brian], pays, owedRows([aoife, brian], pays, [sale], d), d);
+  const b = rows.find(r => r.ref === 'b');
+  assert.deepEqual([b.month, b.paid, b.out, b.missed], [{ EUR: 100 }, { EUR: 100 }, { EUR: 100 }, true]);
+});
+
+test('a won sale’s term: the offer’s own fee, else a sale paid in one go, else only the length', () => {
+  assert.deepEqual(saleTerm({ months: 3, fee: 150, every: 'month' }, { value: 450 }), {
+    fee: '150',
+    every: 'month',
+    len: '3',
+  });
+  assert.deepEqual(saleTerm({ months: 6 }, { value: 900, plan: { inst: [{ id: 'x' }] } }), {
+    fee: '900',
+    every: 'full',
+    len: '6',
+  });
+  assert.deepEqual(
+    saleTerm({ months: 3, inst: 3 }, { value: 900, plan: { dep: { amount: 100 }, inst: [{}, {}] } }),
+    { fee: '', every: 'month', len: '3' },
+    'nothing is worked out from instalments',
+  );
+  assert.equal(saleTerm({ months: 4 }, { value: 100 }).len, '', 'only 3, 6 or 12 months are offered');
+});
+
+test('the export: one row a payment or term, and a cell a spreadsheet would run is kept as text', () => {
+  const p = ledgerCsv(
+    [
+      { paid_on: d, amount: -50, kind: 'fee', how: 'bank', note: '=HYPERLINK("x")', currency: 'EUR' },
+      { paid_on: d, amount: 120, kind: 'fee', src: 'stripe', currency: 'GBP' },
+    ],
+    () => 'Aoife, B',
+  ).split('\r\n');
+  assert.equal(p[0], 'Date,Who,For,Amount,Currency,How,Reference,Note,Source');
+  assert.equal(p[1], `${d},"Aoife, B",Fee,-50.00,EUR,Bank transfer,,"'=HYPERLINK(""x"")",Typed in`);
+  assert.match(p[2], /,Stripe,,,From Stripe$/);
+  const t = termsCsv([
+    { ...aoife, outcome: 'renewed' },
+    { ...brian, closed: 'left', ended_on: d, left_why: 'time' },
+  ]);
+  assert.match(t, /Aoife,2027-01-01,3 months,2027-04-01,400.00,EUR,Every month,,,Renewed,/);
+  assert.match(t, /Brian,2027-02-01,Rolling,,100.00,EUR,Every month,2027-03-10,Left,,Time/);
+  assert.ok(plusDays(d, 0) === d);
+});

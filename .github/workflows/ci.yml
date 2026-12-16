@@ -152,6 +152,9 @@ jobs:
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms
+      - name: Money (a won sale's term, one schedule of owed, one ledger with Stripe in it, renewals, why left, the daily alerts)
+        working-directory: supabase
+        run: npm run test:money
       - name: Coach Command's targets (owner writes, a Sales seat reads, a graded week keeps its target)
         working-directory: supabase
         run: npm run test:biztargets

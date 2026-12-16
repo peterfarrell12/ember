@@ -90,25 +90,87 @@ await step('the clients table filters to renewals due and has Term, Renews and F
   await settle(desk, 300);
   assert.match(await desk.innerText('#cdMainAt'), /Fee[\s\S]*€/);
 });
-await step('the Money page lists what was typed in, a sale from Sales among it', async () => {
+await step('the Money page lists one ledger: a sale names its lead, the tiles count it once', async () => {
   await desk.evaluate(() => {
     const d = new Date().toISOString().slice(0, 10);
     window.__termStand = {
       client_terms_mine: () => [],
-      money_pays: () => [
-        { id: 'p1', kind: 'sale', sale_id: 'x1', amount: 1100, currency: 'EUR', paid_on: d, client_ref: null },
+      money_ledger: () => [
+        {
+          id: 'p1',
+          kind: 'sale',
+          sale_id: 'x1',
+          amount: 1100,
+          currency: 'EUR',
+          paid_on: d,
+          client_ref: null,
+          who: 'Orla Kane',
+          src: 'typed',
+        },
       ],
+      money_owed: () => [],
     };
   });
   await desk.click('.sb-i[data-tab="money"]');
   await settle(desk, 800);
-  const t = await desk.innerText('#mnTyped');
+  assert.match(await desk.innerText('#mnCash'), /€1,100/);
+  const t = await desk.innerText('#mnPays');
+  assert.match(t, /Orla Kane/, 'a sale with no client yet is named by its lead');
   assert.match(t, /€1,100/);
-  assert.match(t, /From Sales/);
-  assert.match(t, /Collected this month/);
-  assert.doesNotMatch(t, /Last month/, 'a month with nothing logged is not drawn');
+  assert.equal(await desk.locator('[data-tour="money.figs"]').count(), 1);
 });
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
+
+const dk = await coachPage(br, s.url, { width: 1280 });
+await step('an empty Money page offers the sample, and the sample is marked Sample everywhere', async () => {
+  await dk.evaluate(() => {
+    window.__termStand = { client_terms_mine: () => [], money_ledger: () => [], money_owed: () => [] };
+  });
+  await dk.click('.sb-i[data-tab="money"]');
+  await settle(dk, 800);
+  assert.equal(await dk.locator('#mnEmpty').count(), 1);
+  assert.doesNotMatch(await dk.innerText('#mnBody'), /€0/, 'nothing behind a figure is not drawn as nought');
+  await dk.click('#mnSampleOn');
+  await settle(dk, 500);
+  assert.equal(await dk.locator('#mnSampleBar').count(), 1);
+  assert.match(await dk.innerText('#mnTiles'), /Sample/);
+  assert.ok((await dk.locator('#mnRenew').count()) === 1, 'renewals are drawn');
+});
+await step('a renewal outcome on a sample client: Renewed settles that term, kept on this device', async () => {
+  const btn = dk.locator('#mnRenew [data-act="mnOutcome"]').first();
+  assert.ok((await btn.count()) === 1, 'a term to settle');
+  const id = await btn.getAttribute('data-id');
+  await btn.click();
+  await settle(dk, 300);
+  assert.equal(await dk.locator('#mnOutB').count(), 1);
+  await dk.click('#mnOutGo');
+  await settle(dk, 200);
+  assert.match(await dk.innerText('body'), /Kept on this device/);
+  await settle(dk, 400);
+  assert.equal(await dk.locator(`[data-act="mnOutcome"][data-id="${id}"]`).count(), 0, 'it is no longer to settle');
+});
+await step('Export offers payments and terms as spreadsheets', async () => {
+  await dk.click('#mnExportB');
+  await settle(dk, 300);
+  assert.equal(await dk.locator('[data-act="mnCsv"]').count(), 2);
+  await act(dk, 'close');
+  await settle(dk, 200);
+});
+await step('a payment filter and a search narrow the ledger', async () => {
+  await dk.click('[data-act="mnF"][data-f="stripe"]');
+  await settle(dk, 300);
+  const rows = await dk.innerText('#mnPayRows');
+  assert.ok(/From Stripe|No payment fits/.test(rows));
+  await dk.click('[data-act="mnF"][data-f="all"]');
+  await settle(dk, 300);
+  await dk.fill('#mnQ', 'zzzz');
+  await settle(dk, 200);
+  assert.match(await dk.innerText('#mnPayRows'), /No payment fits/);
+  await dk.fill('#mnQ', '');
+  await dk.click('[data-act="mnSample"]');
+  await settle(dk, 300);
+});
+await step('no errors on the second computer', async () => assert.deepEqual(dk.qaErrors, []));
 
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
 await step('on a phone at 320 in the dark the card fits and nothing runs off the screen', async () => {
@@ -117,6 +179,23 @@ await step('on a phone at 320 in the dark the card fits and nothing runs off the
   const wide = await ph.evaluate(
     () =>
       [...document.querySelectorAll('#trmCard *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length,
+  );
+  assert.equal(wide, 0);
+  assert.deepEqual(ph.qaErrors, []);
+});
+await step('the Money page at 320 in the dark: the sample fits and nothing runs off the screen', async () => {
+  await ph.evaluate(() => {
+    window.__termStand = { client_terms_mine: () => [], money_ledger: () => [], money_owed: () => [] };
+  });
+  await act(ph, 'close');
+  await settle(ph, 300);
+  await act(ph, 'mnOpen');
+  await settle(ph, 800);
+  if (await ph.locator('#mnSampleOn').count()) await ph.click('#mnSampleOn');
+  await settle(ph, 500);
+  const wide = await ph.evaluate(
+    () =>
+      [...document.querySelectorAll('#mnBody *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length,
   );
   assert.equal(wide, 0);
   assert.deepEqual(ph.qaErrors, []);

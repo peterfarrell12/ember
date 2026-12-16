@@ -296,6 +296,8 @@ function coQueue(opts = {}) {
   }
   // Sales: someone new to answer, a follow-up due, someone to come back to (08vz-sales.js)
   if (typeof slQueueRows === 'function') for (const q of slQueueRows()) add(q);
+  // Money: a payment that looks missed, a term ending with nothing recorded (08vy-money.js); no amount
+  for (const q of mnQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,
