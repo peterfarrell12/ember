@@ -89,6 +89,15 @@ test('one row a barcode, Ireland in the first list, and only the most scanned fr
     ),
     line(
       product({
+        code: '5000000000003',
+        product_name: 'Unscanned',
+        brands: 'Acme',
+        countries_tags: 'en:united-kingdom',
+        unique_scans_n: '0',
+      }),
+    ),
+    line(
+      product({
         code: '3000000000001',
         product_name: 'Fromage',
         brands: 'Picard',
