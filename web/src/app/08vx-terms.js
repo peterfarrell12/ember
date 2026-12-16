@@ -75,6 +75,8 @@ function trmWant() {
   trmLoad().then(() => trmRedraw());
 }
 function trmRedraw() {
+  const mn = $('#mnTyped');
+  if (mn) mn.outerHTML = trmMoneyCard();
   if (S.tab === 'clients' && typeof cdRedrawRows === 'function' && $('#cdMainAt')) cdRedrawRows();
   const b = $('#trmCard');
   if (b && CC) {
@@ -629,4 +631,54 @@ async function ciTermPut(linkId, name) {
   } catch (e) {
     return false;
   }
+}
+
+/* ---------- the Money page: what was typed in, fees and Sales' payments alike (web only) ---------- */
+const TRM_KIND = { sale: 'A sale', fee: 'Fee', pack: 'Session pack', other: 'Something else' };
+function trmWho(p) {
+  const ref = p.client_ref || '';
+  const c = ref
+    ? clientList().find(x => (x.kind === 'live' && x.link === ref) || (x.kind === 'manual' && 'h:' + x.id === ref))
+    : null;
+  return c ? c.name : p.sale_id ? 'From Sales' : 'A client';
+}
+function trmMoneyCard() {
+  if (!trmCash() || !trmServer()) return '';
+  trmWant();
+  const pays = TRN.pays || [],
+    mon = today().slice(0, 7),
+    last = addDays(mon + '-01', -1).slice(0, 7),
+    sum = (/** @type {string} */ m) => {
+      const o = {};
+      pays
+        .filter(p => (p.paid_on || '').slice(0, 7) === m)
+        .forEach(p => {
+          const k = p.currency || 'EUR';
+          o[k] = (o[k] || 0) + p.amount;
+        });
+      return trmMoneyWords(o);
+    },
+    sales = pays.filter(p => p.kind === 'sale').length,
+    rows = pays
+      .slice(0, 8)
+      .map(
+        p =>
+          `<div class="trm-p"><span class="grow"><b>${esc(trmWho(p))}</b><span class="small muted">${esc(trmFmt(p.paid_on))} · ${esc(TRM_KIND[p.kind] || 'Payment')}${p.ref ? ' · Ref ' + esc(p.ref) : ''}</span></span><b class="tn">${esc(amountWords(p.amount, p.currency))}</b></div>`,
+      )
+      .join('');
+  const body = !TRN.at
+    ? '<div class="busy"><div class="spinner"></div>Reading what you logged</div>'
+    : pays.length
+      ? `<div class="bz-figs">${[
+          [sum(mon), 'Collected this month'],
+          [sum(last), 'Last month'],
+          [sales ? String(sales) : '', 'Payment' + (sales === 1 ? '' : 's') + ' from Sales'],
+        ]
+          .filter(x => x[0])
+          .map(x => `<div><b class="tn">${esc(x[0])}</b><span class="tiny muted">${x[1]}</span></div>`)
+          .join(
+            '',
+          )}</div><div class="grp">Latest</div><div class="trm-pays">${rows}</div>${pays.length > 8 ? `<p class="tiny muted">And ${pays.length - 8} more.</p>` : ''}`
+      : '<p class="small muted">Nothing logged yet. A payment logged on a client\'s Billing, or with a sale in Sales, shows here.</p>';
+  return `<section class="card stack" id="mnTyped"><div class="between"><h2>Payments you logged</h2><span class="pill">Typed in</span></div>${body}<p class="tiny muted">Fees, packs and sales you typed in, less refunds. Coach Command counts the same.</p></section>`;
 }
