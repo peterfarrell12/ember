@@ -362,13 +362,13 @@ await step('an Ember admin reads what the lead’s side waits on; it switches no
   await setup.waitForSelector('#slnAdmRows');
   const rows = await setup.$$eval('#slnAdmRows .sln-adm-r', l => l.map(r => [r.dataset.k, r.dataset.ok]));
   assert.deepEqual(rows, [
-    ['consent', 'no'],
+    ['consent', 'yes'],
     ['privacy', 'unknown'],
     ['pub', 'no'],
     ['email', 'no'],
     ['pages', 'no'],
   ]);
-  assert.match(await setup.innerText('#slnAdm'), /draft-1/);
+  assert.match(await setup.innerText('#slnAdm'), /version lead-1/);
   assert.equal(await setup.locator('#slnAdm button, #slnAdm input').count(), 0, 'nothing to press');
   await shot(setup, 'admin-lead-side-1440');
   assert.deepEqual(setup.qaErrors, []);
@@ -479,7 +479,7 @@ await setup.context().close();
     await act(pg, 'slSaleOpen', { lead: 'w' });
     await pg.waitForSelector('#slxGetPaid');
   };
-  const off = await won(null);
+  const off = await won({ salesPayLink: false });
   await step('a sale says where it stands; the agreement is ticked; the rest is marked paid in one press', async () => {
     await sale(off);
     assert.equal(await off.innerText('#slxState'), 'Awaiting payment');

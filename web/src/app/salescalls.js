@@ -626,18 +626,19 @@ export function answersCsv(forms, title) {
 }
 
 /* ---------- the words a lead agrees to ---------- */
-/* Drafts for the owner to approve: until he has, the lead's pages stay switched off for everyone
-   (ember_settings 'sales_public'). The version is kept with each lead's consent, so a change of wording is
-   a change of version. */
+/* The owner said to switch the lead's pages on with wording written for him (16 December 2026), so these are
+   version lead-1: his and Cillian's to adjust, and a solicitor's to read. The version is kept with each
+   lead's consent, so a change of wording is a change of version. Ember's own switch is ember_settings
+   'sales_public'. */
 export const LEAD_CONSENT = {
-  v: 'draft-1',
+  v: 'lead-1',
   book: name =>
-    `I agree to ${name} keeping my details and answers to arrange and hold this call, and to contact me about it. They are kept in Ember, the app ${name} uses.`,
+    `I agree to ${name} keeping my details and answers to arrange and hold this call, and to contacting me about it, by email included. They are kept in Ember, the app ${name} uses.`,
   enquire: name =>
     `I agree to ${name} keeping my details and what I wrote so they can reply to me. They are kept in Ember, the app ${name} uses.`,
   form: name =>
     `I agree to ${name} keeping my answers to plan my coaching. They are kept in Ember, the app ${name} uses.`,
-  foot: 'You can ask for your details to be deleted at any time. Please leave out medical details: this is not a health form.',
+  foot: 'You can ask for your details to be deleted at any time. Please leave out medical details: this is not a health form. The privacy notice says how your details are kept.',
 };
 /** What a refusal from the lead's side means, in words for the lead. */
 export const LEAD_WHY = {

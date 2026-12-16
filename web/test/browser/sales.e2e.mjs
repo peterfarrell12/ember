@@ -608,7 +608,7 @@ for (const [width, theme] of [
       await pg.waitForSelector('#ldBooked');
       const sent = await pg.evaluate(() => window.__leadSaw.call.p);
       assert.equal(sent.tag, 'instagram');
-      assert.equal(sent.cv, 'draft-1');
+      assert.equal(sent.cv, 'lead-1');
       assert.deepEqual(sent.answers, { goal: 'A first 10k' });
       assert.match(await pg.innerText('#ldKeep'), /lead\.html\?c=a{36}$/);
       // after they book: the coach's line as text, and their link as a link that opens elsewhere

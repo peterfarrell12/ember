@@ -45,14 +45,14 @@ export function leadSideChecks(st, consentV) {
       ok: !draft,
       line: draft
         ? `Still a draft (${consentV || 'no version'}). Once it is approved its version changes in the code.`
-        : `Approved, version ${consentV}.`,
-      who: 'The owner approves the words; a developer sets the version',
+        : `In use, version ${consentV}. A change of words is a change of version.`,
+      who: 'The owner changes the words; a developer sets the version',
     },
     {
       k: 'privacy',
       t: 'The privacy notice’s paragraph on leads',
       ok: null,
-      line: 'Drafted at privacy.html#leads. Ember cannot tell from here whether it has been approved.',
+      line: 'Written at privacy.html#leads. A solicitor has not read it yet, as far as Ember can tell from here.',
       who: 'The owner, with a solicitor',
     },
     {
@@ -62,7 +62,7 @@ export function leadSideChecks(st, consentV) {
       line: st.pub
         ? 'On: booking pages, enquiry forms and private links work for every coach who has opened theirs.'
         : 'Off for everyone. Coaches can set everything up; no page opens and no email about a booking is queued.',
-      who: 'The owner, in SQL: ember_settings, sales_public, once the two above are approved',
+      who: 'The owner, in SQL: ember_settings, sales_public',
     },
     {
       k: 'email',

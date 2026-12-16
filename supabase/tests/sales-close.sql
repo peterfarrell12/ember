@@ -112,6 +112,15 @@ begin
   if public.sales_call_get(c1) ->> 'rec' <> 'https://www.loom.com/share/abc' then raise exception 'the recording link was lost'; end if;
   perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"],"rec":"javascript:alert(1)"}');
   if public.sales_call_get(c1) ->> 'rec' <> '' then raise exception 'a link that is not https was kept'; end if;
+  -- the tick about a recording: kept once with its day and the version of the words, and only a sound version
+  if (select body ? 'recok' from public.coach_calls where id = c1) then raise exception 'a tick from nowhere'; end if;
+  perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"],"recok":"NOT A VERSION"}');
+  if (select body ? 'recok' from public.coach_calls where id = c1) then raise exception 'a bad version was kept'; end if;
+  perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"],"recok":"rec-1"}');
+  perform public.sales_call_note(c1, '{"notes":"Wants to start in January.","obj":["price","partner"]}');
+  if (select body #>> '{recok,v}' from public.coach_calls where id = c1) is distinct from 'rec-1'
+     or (select body #>> '{recok,at}' from public.coach_calls where id = c1) is null then
+    raise exception 'the tick about the recording was not kept'; end if;
   perform pg_temp.as_user(u_stranger);
   if not pg_temp.refused(format('select public.sales_call_get(%L)', c1), 'not_found') then
     raise exception 'a stranger read a call'; end if;

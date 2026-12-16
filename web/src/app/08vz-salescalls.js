@@ -10,8 +10,9 @@
      top of another call.
    - Ember sends nothing to a lead. After a booking the team is given the words to paste into whatever they
      talk in, with the lead's own link to move or cancel once the lead's pages are open.
-   - The lead's pages are off for everyone until Ember's owner has approved the words people agree to on
-     them (ember_settings 'sales_public'); a coach sets everything up meanwhile and is told so.
+   - The lead's pages are off for everyone while Ember's owner has them off; the words people agree to on
+     them are LEAD_CONSENT (ember_settings 'sales_public', on since 16 December 2026). With it off a coach
+     sets everything up and is told so.
    - Questions for a lead are about goals, never health: a lead has agreed to nothing yet. */
 const SLC = {
   bk: null, // the booking sheet: { lead, call, type, day, times, at, any, busy }
@@ -517,7 +518,7 @@ A.slcFormSend = async ({ lead, fid }) => {
     await Promise.all([slcFormsLoad(lead, true), SLS.open === lead ? slOneLoad(lead, true) : delete SLS.one[lead]]);
     render();
     openSheet(
-      `${sh(f.title + ' for ' + l.first)}<div class="sheet-b stack"><p class="small">This link is theirs alone and is shown once. Ember sends them nothing: copy the words and send them yourself.</p>${st.live ? '' : `<div class="banner" id="slcNotLive">${ic('lock')}<span>${SLS.sample ? 'A sample: this link opens nothing.' : 'The link will not open yet. Ember is finishing the wording people agree to on the pages a lead sees; you are told here when they open.'}</span></div>`}<textarea class="inp" id="slcFmT" rows="4" aria-label="The words to send">${esc(words)}</textarea></div><div class="sheet-f"><button class="btn ghost" data-act="close">Done</button><button class="btn ember" data-act="slcFmCopy" id="slcFmCopy">${ic('copy')} Copy the words</button></div>`,
+      `${sh(f.title + ' for ' + l.first)}<div class="sheet-b stack"><p class="small">This link is theirs alone and is shown once. Ember sends them nothing: copy the words and send them yourself.</p>${st.live ? '' : `<div class="banner" id="slcNotLive">${ic('lock')}<span>${SLS.sample ? 'A sample: this link opens nothing.' : 'The link will not open yet. Ember has the pages a lead sees switched off for now; you are told here when they open.'}</span></div>`}<textarea class="inp" id="slcFmT" rows="4" aria-label="The words to send">${esc(words)}</textarea></div><div class="sheet-f"><button class="btn ghost" data-act="close">Done</button><button class="btn ember" data-act="slcFmCopy" id="slcFmCopy">${ic('copy')} Copy the words</button></div>`,
     );
   } catch (e) {
     toast(slWhy(e));
@@ -842,7 +843,7 @@ function slcEdDraw() {
     body = `${
       st && st.live
         ? ''
-        : `<div class="banner" id="slcNotLive">${ic('lock')}<span><b>Not open yet.</b> Ember is finishing the wording people agree to on these pages. Set everything up now: your links start working the day they open, and you are told here.</span></div>`
+        : `<div class="banner" id="slcNotLive">${ic('lock')}<span><b>Not open yet.</b> Ember has these pages switched off for now. Set everything up now: your links start working the day they open, and you are told here.</span></div>`
     }
       <p class="small muted">Two pages a lead can open with no Ember account: one to book a call, one to ask about coaching. Whoever uses them lands in your pipeline as a new lead.</p>
       ${slcSwitch('pub.on', 'My booking page is open', ed.pub.on, true)}
