@@ -1596,3 +1596,371 @@ button.slx-off > .ic {
   border: 1.5px solid var(--primary);
   border-radius: var(--r-sm);
 }
+
+/* ---------- round 4: the report ---------- */
+.slr-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.slr-per {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 180px;
+}
+.slr-dates {
+  margin-right: auto;
+  padding-bottom: var(--s2);
+}
+.slr-fun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.slr-step {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 40px 150px;
+  align-items: center;
+  gap: var(--s3);
+  font-size: 14px;
+}
+.slr-step > b {
+  text-align: right;
+}
+.slr-bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+.slr-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--good);
+}
+.slr-rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s4);
+}
+.slr-rate {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.slr-rate > b {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.slr-rate > b.slr-count {
+  font-size: 18px;
+  line-height: 1.6;
+}
+.slr-how {
+  margin-top: var(--s1);
+}
+.slr-ph {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.slr-tw {
+  overflow-x: auto;
+}
+.slr-t {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.slr-t th,
+.slr-t td {
+  text-align: right;
+  padding: var(--s2) var(--s3);
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+.slr-t thead th {
+  border-top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.slr-t th:first-child {
+  text-align: left;
+  padding-left: 0;
+  font-weight: 500;
+}
+@media (max-width: 560px) {
+  .slr-step {
+    grid-template-columns: 96px minmax(0, 1fr) 32px;
+  }
+  .slr-step-m {
+    grid-column: 1 / 4;
+    margin-top: -4px;
+  }
+  .slr-step-m:empty {
+    display: none;
+  }
+  .slr-per {
+    flex: 1;
+  }
+}
+
+/* ---------- round 4: the figures row on Today ---------- */
+.slf {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.slf-t {
+  grid-column: 1 / -1;
+}
+.slf-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: var(--s3) var(--s4);
+  min-width: 0;
+}
+.slf-c {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.slf-c > b {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.slf-m {
+  font-style: normal;
+  color: var(--gold);
+}
+.slf-go {
+  color: var(--muted);
+  display: flex;
+}
+.slf:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+/* ---------- round 4: a setter's or closer's own frame ---------- */
+body.slseat #chipStreak,
+body.slseat #chipGems,
+body.slseat #chipAdd,
+body.slseat #chipCal,
+body.slseat #chipYou {
+  display: none;
+}
+.sl-seat {
+  min-width: 0;
+}
+.sl-seat-desk {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--s5) var(--s6) var(--s7);
+}
+.seat-rows {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s1) 0;
+}
+.seat-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 56px;
+}
+.seat-row:last-child {
+  border-bottom: 0;
+}
+.seat-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.seat-row small {
+  font-size: 13px;
+}
+.seat-row > svg:last-child {
+  color: var(--muted);
+}
+.seat-pool {
+  display: flex;
+  flex-direction: column;
+}
+.seat-pool-r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.seat-pool-n {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+}
+.seat-pool-n > b {
+  max-width: 100%;
+}
+
+/* Ember AI in Sales: a draft is a script's card with a gold edge, a summary a quiet box over the timeline */
+.sl-ai {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--line));
+}
+.sl-ai-sum {
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line));
+  border-radius: 12px;
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sl-ai-sum ul {
+  margin: 0;
+  padding-left: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  font-size: 14px;
+}
+.sl-ai-sum p {
+  margin: 0;
+}
+
+/* keeping it tidy: saved views and the owner's tools over the list, and the lists inside their sheets */
+.sl-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.sl-vws,
+.sl-tools-r,
+.sl-bk-a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.sl-tools-r .btn,
+.sl-bk-a .btn {
+  width: auto;
+}
+.sl-vw {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sl-vw.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.sl-dupn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+}
+.sl-dupn svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.sl-imp-l {
+  display: flex;
+  flex-direction: column;
+  max-height: 42vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sl-imp-r,
+.sl-dup-r {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.sl-imp-r:last-child {
+  border-bottom: 0;
+}
+.sl-imp-r.off {
+  cursor: default;
+  opacity: 0.75;
+}
+.sl-imp-r input,
+.sl-dup-r input {
+  flex: none;
+  margin-top: 3px;
+}
+.sl-imp-b {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sl-imp-w {
+  color: var(--bad);
+}
+.sl-dup {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.sl-dup-r {
+  padding: var(--s2) 0;
+}
+.sl-dup .btn {
+  width: auto;
+}
+
+/* round 4, after QA: the report's switch wraps on a narrow phone, and a seat's Sales has no diary microphone */
+.slr-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+body.slseat #asFab {
+  display: none;
+}

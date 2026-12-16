@@ -32,6 +32,7 @@ A.slLeadOpen = ({ id }) => {
   SLS.open = id;
   SLO.tab = 'talk';
   SLO.words = '';
+  SLA.sum = null;
   slOneLoad(id);
   render();
   window.scrollTo(0, 0);
@@ -46,7 +47,7 @@ function slOnePage() {
   const l = slLead(SLS.open),
     one = SLS.one[l.id];
   if (!one) slOneLoad(l.id);
-  const desk = coDesk(),
+  const desk = slDesk(),
     st = slStageOf(l),
     ways = openChat(l),
     // back from another app after a tap on a way to reach them: offer to write down what was said
@@ -59,7 +60,7 @@ function slOnePage() {
       ${slPill(l)}
       <button class="sl-stbtn k-${esc(l.kind)}" data-act="slMoveMenu" data-id="${esc(l.id)}" id="slOneStage" aria-label="Stage: ${esc(st.n)}. Change it"><i></i>${esc(st.n)}${ic('chev-d')}</button>
     </div>${slSampleNote()}`;
-  const reach = `<section class="card stack" id="slReach"><h2>Reach them</h2>
+  const reach = `<section class="card stack" id="slReach" data-tour="sales.reach"><h2>Reach them</h2>
       ${
         ways.length
           ? `<div class="sl-ways">${ways
@@ -72,10 +73,10 @@ function slOnePage() {
               )}</div><p class="tiny muted">Each opens the other app. Ember sends nothing: write down what was said below, if you want it kept.</p>`
           : `<p class="small muted">Add their Instagram name, phone or email under Details and the buttons to open a chat appear here.</p>`
       }
-      <button class="link" data-act="slScripts" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('pen')} Use a script</button></section>`;
+      <button class="link" data-act="slScripts" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('pen')} Use a script</button>${slAiReachBtn(l)}</section>`;
   const tasks = (one ? one.tasks : []).filter(t => !t.doneAt),
     done = (one ? one.tasks : []).filter(t => t.doneAt).slice(0, 3);
-  const next = `<section class="card stack" id="slNext"><div class="between"><h2>Next step</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
+  const next = `<section class="card stack" id="slNext" data-tour="sales.next"><div class="between"><h2>Next step</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
       ${
         tasks.length
           ? `<div class="sl-tasks">${tasks
@@ -190,7 +191,7 @@ function slTimeline(l, one) {
       return `${head}<div class="sl-ev ${w.tone} ${e.body && e.body.pin ? 'pinned' : ''}" data-ev="${e.id}"><div class="sl-ev-h"><b>${esc(w.head)}</b><span class="tiny muted">${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${e.body && e.body.ed ? ' · changed' : ''}</span>${e.kind === 'note' ? `<button class="link tiny" data-act="slPin" data-id="${esc(l.id)}" data-ev="${e.body && e.body.pin ? '' : e.id}">${e.body && e.body.pin ? 'Unpin' : 'Pin to their card'}</button>` : ''}${mine ? `<button class="link tiny" data-act="slEvEdit" data-ev="${e.id}">Change</button>` : ''}</div>${text ? `<p class="sl-ev-t">${esc(text)}</p>` : ''}</div>`;
     })
     .join('');
-  return `<section class="card stack" id="slTl" data-tour="sales.timeline"><h2>Timeline</h2>${rows || '<p class="small muted">Nothing yet.</p>'}${one.more ? `<button class="link" data-act="slTlMore" style="align-self:flex-start">Earlier</button>` : ''}${one.failed ? '<p class="tiny muted">Their history could not be read just now.</p>' : ''}</section>`;
+  return `<section class="card stack" id="slTl" data-tour="sales.timeline"><div class="between"><h2>Timeline</h2>${slAiSumBtn(l, one)}</div>${slAiSumHtml(l)}${rows || '<p class="small muted">Nothing yet.</p>'}${one.more ? `<button class="link" data-act="slTlMore" style="align-self:flex-start">Earlier</button>` : ''}${one.failed ? '<p class="tiny muted">Their history could not be read just now.</p>' : ''}</section>`;
 }
 A.slTlMore = async (d, el) => {
   const id = SLS.open,
@@ -369,7 +370,7 @@ function slPeople(l) {
             `<option value="${esc(p.id)}" ${cur === p.id ? 'selected' : ''}>${esc(p.id === slMe() ? 'You' : p.name)}</option>`,
         )
         .join('')}</select></label>`;
-  return `<section class="card stack" id="slPeople"><h2>Who looks after them</h2><div class="sl-two">${sel('setter', l.setter, setters, slOwner() || !l.setter || l.setter === slMe())}${sel('closer', l.closer, closers, slOwner())}</div></section>`;
+  return `<section class="card stack" id="slPeople"><div class="between"><h2>Who looks after them</h2>${slTakeBtn(l)}</div><div class="sl-two">${sel('setter', l.setter, setters, slOwner() || !l.setter || l.setter === slMe())}${sel('closer', l.closer, closers, slOwner())}</div></section>`;
 }
 I.slAssign = async el => {
   const id = SLS.open,
@@ -395,6 +396,8 @@ function slEnd(l) {
     SLS.ws === Store.uid &&
     !l.link &&
     ['working', 'booked', 'showed', 'offer', 'won', 'new'].includes(l.kind);
+  // someone in a seat with nothing to read here gets no empty card
+  if (!slOwner() && !l.link && !l.code && !canInvite) return '';
   return `<section class="card stack" id="slEnd">
     ${l.link ? `<p class="small">${ic('check')} They accepted your invitation and are a client.</p>` : l.code ? `<p class="small">Invited, not in yet. <button class="link" data-act="cgInviteCopy" data-code="${esc(l.code)}">Copy their link</button></p>` : canInvite ? `<div class="stack" style="gap:6px"><b class="small">Ready to start?</b><span class="tiny muted">An invitation makes them a client once they accept. They choose what to share with you.</span><button class="btn sm ghost" data-act="slInvite" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('send')} Invite them to Ember</button></div>` : ''}
     ${slOwner() ? `<button class="link sl-del" data-act="slDelAsk" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('trash')} Delete this person</button>` : ''}</section>`;

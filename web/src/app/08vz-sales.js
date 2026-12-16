@@ -62,7 +62,7 @@ function slStandApi() {
         live: !!w.live,
         slug: w.slug || '',
       }),
-      { me: 'me' },
+      { me: 'me', seatOnly: !!w.seatOnly },
     );
   }
   return window.__salesStand;
@@ -81,6 +81,9 @@ const slWho = id =>
 const slView = () => SLS.view || LS.get('ember:slView') || 'today';
 const SL_WHY = {
   not_allowed: 'That is not yours to do in this workspace.',
+  two_sales: 'Both of these have a sale that counts. Move one out of Won first, then join them.',
+  two_clients: 'These are two different clients, so they are not joined.',
+  bad_list: 'That is too many at once. Do it in parts.',
   not_found: 'That person is no longer here, or is not yours to see.',
   no_name: 'Add their first name.',
   bad_email: 'That email address does not look right.',
@@ -93,7 +96,7 @@ const SL_WHY = {
   empty: 'Write something first.',
 };
 const slWhy = e => SL_WHY[e && e.code] || 'That did not go through. Check your connection and try again.';
-const slRedraw = () => S.tab === 'biz' && isCoach() && !sheets.length && render();
+const slRedraw = () => S.tab === 'biz' && (isCoach() || slSeatMode()) && !sheets.length && render();
 const slLead = id => SLS.leads.find(l => l.id === id) || null;
 /* how long ago, in a few letters: "now", "3h", "2d", "5w" */
 function slAgo(at) {
@@ -150,10 +153,11 @@ async function slLoad(force) {
   }
   SLS.busy = false;
   if (JSON.stringify([SLS.stages, SLS.settings, SLS.people, SLS.leads, SLS.calls, SLS.owed]) !== before) {
+    slrStale(); // the figures are counted again when they are next looked at
     // the side bar's count and the bell are drawn with the page
     if (S.tab === 'biz') slRedraw();
     else if (
-      isCoach() &&
+      (isCoach() || (slSeatMode() && S.tab === 'slmore')) &&
       !sheets.length &&
       !(document.activeElement && document.activeElement.matches('input, textarea, select'))
     )
@@ -203,7 +207,7 @@ A.slOpen = (d = {}) => {
 /* ---------- the page ---------- */
 function slPage() {
   if (SLS.home === undefined || Date.now() - SLS.at > 15000) slLoad();
-  const desk = coDesk(),
+  const desk = slDesk(),
     wrap = inner => `<div class="sl ${desk ? 'sl-desk' : ''}" id="slPage" data-tour="sales.page">${inner}</div>`;
   if (SLS.home === undefined)
     return wrap(`${slHead('Sales', '')}<section class="card"><p class="empty">Opening your pipeline.</p></section>`);
@@ -219,30 +223,37 @@ function slPage() {
       `<div class="bz ${desk ? 'bz-desk' : ''}">${slBack('Sales')}${view === 'page' ? bzPageCard() : isNative() ? '' : bzMoney()}</div>`,
     );
   }
-  const g = todayGroups(SLS.leads, { me: slMe(), mine: slTeam() && !slOwner(), quietDays: slQuietDays() }),
+  // for a setter the people nobody has taken are in the pool card, so Today lists only their own
+  const pooled = slTeam() && typeof slSetsLeads === 'function' && slSetsLeads(),
+    mineNow = pooled ? SLS.leads.filter(l => l.setter || l.closer || (l.next && l.next.who === slMe())) : SLS.leads;
+  const g = todayGroups(mineNow, { me: slMe(), mine: slTeam() && !slOwner(), quietDays: slQuietDays() }),
     open = SLS.leads.filter(l => SL_OPEN.includes(l.kind)).length;
   const sub = SLS.leads.length
     ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`
     : 'Everyone who asks about coaching, from the first message to the day they start';
   const right = `<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`;
   return wrap(
-    `${slHead('Sales', sub, right)}${slSampleNote()}${slBar(view)}${
+    `${slHead('Sales', sub, right)}${slSampleNote()}${slNineNote()}${slBar(view)}${
       view === 'calls'
         ? slCalls()
-        : !SLS.leads.length
-          ? slEmpty()
-          : view === 'board'
-            ? slBoard()
-            : view === 'list'
-              ? slList()
-              : slcTodayCard() +
-                slxOwedCard() +
-                ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
+        : view === 'report'
+          ? slReport()
+          : !SLS.leads.length
+            ? slEmpty()
+            : view === 'board'
+              ? slBoard()
+              : view === 'list'
+                ? slToolsRow() + slList()
+                : slFigRow() +
+                  slcTodayCard() +
+                  slPoolCard() +
+                  slxOwedCard() +
+                  ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
     }${slFoot()}`,
   );
 }
 const slHead = (title, sub, right = '') =>
-  coDesk()
+  slDesk()
     ? cdHead(title, sub, right)
     : `<div class="between sl-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${right}</div></div>${sub ? `<p class="small muted sl-sub">${sub}</p>` : ''}`;
 const slBack = label => `<button class="link sl-back" data-act="slHome">${ic('chev-l')} ${esc(label)}</button>`;
@@ -261,6 +272,32 @@ A.slView = ({ v }) => {
   SLS.view = v;
   if (['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
   render();
+};
+/* The first setter or closer: the owner is offered the two stages a team works with, once. Nothing is added
+   until they say so, and Not now puts the offer away on this device. */
+const slNineKey = () => 'ember:slNine:' + (Store.uid || '');
+function slNineNote() {
+  if (SLS.sample || !slOwner() || !slTeam() || LS.get(slNineKey()) || !teamStages(SLS.stages)) return '';
+  return `<div class="banner" id="slNine">${ic('users')}<span><b>You have a team now.</b> Add two stages, Qualified and Offer made, so a setter’s hand-over and a closer’s offer each have a place on the board? Nobody moves and no figure changes, and you can rename or remove them under Stages and settings. <span class="row" style="gap:8px;margin-top:8px"><button class="btn sm ember" data-act="slNineAdd" id="slNineAdd">Add the two stages</button><button class="btn sm ghost" data-act="slNineNo" id="slNineNo">Not now</button></span></span></div>`;
+}
+A.slNineNo = () => {
+  LS.set(slNineKey(), 1);
+  render();
+};
+A.slNineAdd = async (d, el) => {
+  const stages = teamStages(SLS.stages);
+  if (!stages || !slOwner()) return;
+  if (el) el.disabled = true;
+  try {
+    await (await slApi()).salesSettingsSave({ ...SLS.settings, stages });
+    LS.set(slNineKey(), 1);
+    await slLoad(true);
+    render();
+    toast('Two stages added.', 'good');
+  } catch (e) {
+    if (el) el.disabled = false;
+    toast(slWhy(e));
+  }
 };
 /* the sample pipeline says what it is on every screen it is on */
 const slSampleNote = () =>
@@ -281,6 +318,7 @@ function slBar(view) {
       ['board', 'Pipeline'],
       ['list', 'List'],
       ['calls', 'Calls'],
+      ['report', 'Report'],
     ]
       .map(
         ([v, l]) =>
@@ -288,7 +326,7 @@ function slBar(view) {
       )
       .join('')}</div>
     ${
-      SLS.leads.length && view !== 'calls'
+      SLS.leads.length && view !== 'calls' && view !== 'report'
         ? `<label class="sl-q">${ic('search')}<input type="search" id="slQ" data-on="slQ" placeholder="Search by name, phone, email, tag" value="${esc(SLS.q)}" aria-label="Search your leads" autocomplete="off"></label>
     <div class="sl-fs">${srcs.length ? `<button class="btn sm ghost ${f.src ? 'on' : ''}" data-act="slFilter" data-k="src">${ic('sliders')} Source</button>` : ''}${slTeam() ? `<button class="btn sm ghost ${f.who ? 'on' : ''}" data-act="slFilter" data-k="who">${ic('user')} Whose</button>` : ''}<button class="btn sm ghost ${f.quiet ? 'on' : ''}" data-act="slQuiet" aria-pressed="${!!f.quiet}">Going quiet</button></div>`
         : ''
@@ -365,6 +403,10 @@ function slEmpty() {
     <p class="tiny muted">Sample people are invented and marked Sample. They are never saved or counted.</p>
   </section>`;
 }
+/* a read already under way finishes first, or the one asked for here would be passed over */
+async function slIdle() {
+  for (let t = 0; t < 60 && SLS.busy; t++) await new Promise(r => setTimeout(r, 50));
+}
 A.slSampleOn = async () => {
   SLS.sample = salesLocal({ me: 'me', leads: sampleLeads(Date.now()) });
   SLS.keep = {
@@ -379,6 +421,7 @@ A.slSampleOn = async () => {
   SLS.view = 'board';
   SLS.open = '';
   SLS.one = {};
+  await slIdle();
   await slLoad(true);
   render();
 };
@@ -390,6 +433,7 @@ A.slSampleOff = async () => {
   if (SLS.keep) Object.assign(SLS, SLS.keep);
   SLS.keep = null;
   SLS.at = 0;
+  await slIdle();
   await slLoad(true);
   render();
 };
@@ -459,7 +503,7 @@ const slMeta = l => {
 };
 function slCard(l) {
   const f = cardFacts(l, Date.now(), slQuietDays()),
-    drag = coDesk() ? `draggable="true" data-sl-drag="${esc(l.id)}"` : '';
+    drag = slDesk() ? `draggable="true" data-sl-drag="${esc(l.id)}"` : '';
   return `<div class="sl-c ${f.due || f.back ? 'due' : ''} ${f.fresh ? 'fresh' : ''}" ${drag} data-lead="${esc(l.id)}">
     <button class="sl-c-m" data-act="slLeadOpen" data-id="${esc(l.id)}">
       <span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b></span>
@@ -536,7 +580,7 @@ A.slFold = ({ k }) => {
 };
 function slBoard() {
   const cols = boardCols(SLS.stages, slShown(), { quietDays: slQuietDays() }),
-    desk = coDesk();
+    desk = slDesk();
   if (!desk && !cols.some(c => c.k === SLS.col)) SLS.col = (cols.find(c => c.rows.length) || cols[0]).k;
   const col = c =>
     `<div class="sl-col k-${c.kind} ${c.rows.length ? '' : 'none'}" data-stage="${esc(c.k)}" data-sl-drop="${esc(c.k)}">
@@ -774,7 +818,7 @@ function slList() {
     money = slMoney(),
     cols = ['name', 'stage', 'last', 'next', ...(money ? ['value'] : []), 'at'];
   if (!rows.length) return `<section class="card" id="slList"><p class="empty">Nobody matches.</p></section>`;
-  if (!coDesk())
+  if (!slDesk())
     return `<section class="card sl-grp" id="slList" data-tour="sales.list"><div class="between"><p class="small muted">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</p><button class="link" data-act="slSortMenu">Sorted by ${SL_SORT[SLS.sort][0].toLowerCase()}</button></div><div class="sl-rows">${rows.map(l => slRow(l)).join('')}</div></section>`;
   const th = k =>
     `<th aria-sort="${SLS.sort === k ? 'descending' : 'none'}"><button data-act="slSort" data-k="${k}">${SL_SORT[k][0]}${SLS.sort === k ? ic('chev-d') : ''}</button></th>`;

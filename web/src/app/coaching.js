@@ -1416,6 +1416,10 @@ export function coachingApi(client, userId) {
     /** Owner: hand one person's open leads to another (or to nobody); answers how many moved */
     salesHandOn: (ws, from, to) => rpc('sales_leads_hand_on', { p_ws: ws, p_from: from, p_to: to }),
     /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
+    // keeping a pipeline tidy (the owner only): people from a file, two leads joined, one thing done to several
+    salesImport: (ws, rows) => rpc('sales_leads_import', { p_ws: ws, p: rows }),
+    salesMerge: (keep, drop) => rpc('sales_lead_merge', { p_keep: keep, p_drop: drop }),
+    salesBulk: (ws, ids, what) => rpc('sales_leads_bulk', { p_ws: ws, p_ids: ids, p: what }),
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
   };
 }
