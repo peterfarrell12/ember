@@ -91,6 +91,7 @@ export const MODULES = [
   'campaigns.js',
   'marketing.js',
   'refer.js',
+  'sets.js',
   'brief.js',
   'formlink.js',
   'links.js',

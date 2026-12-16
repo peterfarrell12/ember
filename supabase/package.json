@@ -32,7 +32,7 @@
     "test:salesclose": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales-close.sql",
     "test:salestidy": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales-tidy.sql",
     "test:salesnext": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales-next.sql",
-    "test:marketing": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/marketing.sql -f tests/marketing-groups.sql -f tests/marketing-refer.sql",
+    "test:marketing": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/marketing.sql -f tests/marketing-groups.sql -f tests/marketing-refer.sql -f tests/marketing-sets.sql",
     "test:challenges": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/challenges.sql -f tests/challenge-extras.sql",
     "test:moves": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/coach-moves.sql",
     "test:terms": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/client-terms.sql",

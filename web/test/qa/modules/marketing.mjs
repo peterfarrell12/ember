@@ -222,7 +222,23 @@ export default {
       'src:filterAud',
       'test:filterAud',
     ]),
-    f('B2 Follow-up sets', 'Three fixed follow-up sets', ['sql:mkt_sequence|kind.*sequence.*mkt'], { later: true }),
+    f(
+      'B2 Follow-up sets',
+      'Three fixed follow-up sets, each up to five emails with a gap, weekdays and a time',
+      ['sql:mkt_set_tick', 'src:SET_STARTERS', 'test:follow-up set'],
+      {
+        off: 'email_marketing is false: a set can be written, tested and switched on, and nothing is sent',
+      },
+    ),
+    f(
+      'B2 Follow-up sets',
+      'A run stops for good on a call, a stage change, a client, an unsubscribe, a bounce or Stop',
+      ['sql:mkt_set_stop_why', 'test:each way a run stops|stops'],
+    ),
+    f('B2 Follow-up sets', 'A lead’s page in Sales says which set they are on, with Stop', [
+      'src:mkSetLeadRow',
+      'test:msLeadRow',
+    ]),
     f(
       'B3 Referrals',
       'A client’s referral link in Hub, counted for them, "Sent by" for the coach',

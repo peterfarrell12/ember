@@ -380,3 +380,65 @@ test('the referral link is built switched off', async () => {
   const { FEATURES } = await import('../src/app/features.js');
   assert.equal(FEATURES.referLink, false);
 });
+
+// ---------- follow-up sets (round 2, B2) ----------
+test('a follow-up set: three of them, starters that cannot be sent as they are, and why one will not switch on', async () => {
+  const {
+    SETS,
+    SET_STARTERS,
+    SET_MAX,
+    setPromptLeft,
+    setOnWhy,
+    setEmailState,
+    setGapWords,
+    setWhenWords,
+    setLine,
+    runLine,
+    setLeadLine,
+  } = await import('../src/app/sets.js');
+  const { campaignChecks } = await import('../../supabase/functions/_shared/campaign.js');
+  assert.deepEqual(
+    SETS.map(s => s[0]),
+    ['download', 'enquiry', 'notnow'],
+  );
+  for (const [k] of SETS) {
+    const list = SET_STARTERS[k];
+    assert.ok(list.length >= 2 && list.length <= SET_MAX, k);
+    for (const s of list) {
+      // every starter holds a prompt, so none can go out as Ember wrote it
+      assert.ok(setPromptLeft(s), s.n + ' has no prompt');
+      assert.ok(
+        campaignChecks({ ...s, preview: '', fallback: 'there' }, { slug: 'dara', book: 'x' }).some(
+          c => c.level === 'stop',
+        ),
+        s.n,
+      );
+      // and none promises a result or names a price
+      assert.doesNotMatch(JSON.stringify(s), /guarantee|lose \d|€|\bkg\b|in \d+ weeks/i, s.n);
+    }
+  }
+  assert.equal(setPromptLeft({ subject: 'Thanks', blocks: [{ t: 'p', x: 'Hi {first_name}' }] }), false);
+  assert.equal(setPromptLeft({ subject: 'Thanks', blocks: [{ t: 'p', x: 'Hi [name them]' }] }), true);
+  assert.match(setOnWhy({ no: 'empty', step: 0 }), /Add an email/);
+  assert.match(setOnWhy({ no: 'prompt', step: 2 }), /^Email 2 still has a prompt/);
+  assert.match(setOnWhy({ no: 'no_test', step: 1 }), /^Email 1 has not been tested/);
+  assert.equal(setEmailState({ subject: '' }).w, 'Not written');
+  assert.equal(setEmailState({ subject: 'x', prompt: true }).w, 'Prompts left');
+  assert.equal(setEmailState({ subject: 'x', tested: false }).w, 'Needs a test');
+  assert.equal(setEmailState({ subject: 'x', tested: true }).w, 'Ready');
+  assert.equal(setGapWords(0, 0), 'The next sending time after they start');
+  assert.equal(setGapWords(1, 0), '1 day after they start');
+  // after the first, a gap is a day at least
+  assert.equal(setGapWords(0, 1), '1 day after the one before');
+  assert.equal(setWhenWords({ days: [0, 1, 2, 3, 4], tm: '09:00' }), 'Monday to Friday, at 09:00');
+  assert.equal(setWhenWords({ days: [5, 1], tm: '18:30' }), 'Tue, Sat, at 18:30');
+  assert.equal(setLine({ emails: [] }), 'No emails yet');
+  assert.equal(
+    setLine({ on: true, emails: [1, 2], n: { on: 1, done: 3 } }),
+    '2 emails · 1 person on it now, 3 finished',
+  );
+  assert.equal(runLine({ st: 'stopped', why: 'booked', sent: 1 }, 3).line, 'Booked a call · 1 of 3 sent');
+  assert.equal(runLine({ st: 'on', sent: 3 }, 3).line, 'Email 3 of 3 is next');
+  assert.equal(setLeadLine({ k: 'enquiry', sent: 1, of: 4 }), 'On: After an enquiry, email 2 of 4 is next');
+  assert.equal(setLeadLine(null), '');
+});

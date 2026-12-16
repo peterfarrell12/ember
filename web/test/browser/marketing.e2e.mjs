@@ -346,6 +346,103 @@ try {
     assert.equal(await desk.locator('#slMailGroup').count(), 0);
     await mkt(desk, 'links');
   });
+  await step(
+    'a follow-up set: an email from a starter, refused while a prompt is left or untested, then on; a lead’s page says which',
+    async () => {
+      const said = async re =>
+        desk.waitForFunction(
+          r => [...document.querySelectorAll('.toast')].some(t => new RegExp(r).test(t.textContent)),
+          re,
+        );
+      await desk.evaluate(() => {
+        window.__campStand.reply = 'dara@studio.test';
+        window.__campStand.setRuns = {
+          enquiry: [
+            { id: 'r1', name: 'Quinn Test', email: 'q@x.test', st: 'on', sent: 1 },
+            { id: 'r2', name: 'Sile Test', email: 's@x.test', st: 'stopped', why: 'booked', sent: 1 },
+          ],
+        };
+      });
+      await mkt(desk, 'mail');
+      await desk.click('.mk-subs [data-v="sets"]');
+      await desk.waitForSelector('#ms-enquiry');
+      assert.equal(await desk.locator('.ms-card').count(), 3);
+      assert.match(await desk.textContent('#ms-enquiry'), /No emails yet/);
+      // nothing to switch on yet
+      await desk.click('#msOn-enquiry');
+      await said('Add an email to this set first');
+      await desk.click('#ms-enquiry [data-act="msAdd"]');
+      await desk.click('#msAddList [data-i="0"]');
+      // the campaign editor, without a group to choose or a Send button
+      await desk.waitForSelector('#mkSetCard');
+      assert.equal(await desk.locator('#mkAudCard, #mkSendBtn').count(), 0);
+      assert.match(await desk.textContent('#mkChecks'), /prompt in square brackets/);
+      await act(desk, 'mkEdBack');
+      await desk.waitForSelector('#ms-enquiry .ms-e');
+      assert.match(await desk.textContent('#ms-enquiry .ms-e'), /Prompts left/);
+      await desk.click('#msOn-enquiry');
+      await said('Email 1 still has a prompt');
+      // the coach writes over the prompts (done here in the stand-in), and it still needs its test
+      await desk.evaluate(() => {
+        const c = window.__campStand.camps.find(x => x.set_k === 'enquiry');
+        c.subject = 'Thanks for asking';
+        c.blocks = [{ t: 'p', x: 'Hi {first_name}, good to hear from you.' }];
+      });
+      await act(desk, 'msRetry');
+      await desk.waitForFunction(() =>
+        /Needs a test/.test((document.querySelector('#ms-enquiry .ms-e') || {}).textContent || ''),
+      );
+      await desk.click('#msOn-enquiry');
+      await said('Email 1 has not been tested');
+      await desk.click('#ms-enquiry .ms-e-b');
+      await desk.waitForSelector('#mkTestBtn');
+      await desk.click('#mkTestBtn');
+      await desk.waitForSelector('#mkTested');
+      await act(desk, 'mkEdBack');
+      await desk.waitForFunction(() =>
+        /Ready/.test((document.querySelector('#ms-enquiry .ms-e') || {}).textContent || ''),
+      );
+      await fits(desk);
+      await shot(desk, 'sets-1440');
+      await desk.click('#msOn-enquiry');
+      await desk.waitForSelector('#msOn-enquiry[aria-checked="true"]');
+      assert.match(await desk.textContent('#ms-enquiry'), /1 email · 1 person on it now/);
+      // on, its words stand
+      await desk.click('#ms-enquiry .ms-e-b');
+      await said('Switch the set off to change');
+      assert.equal(await desk.locator('#ms-enquiry [data-act="msAdd"], #ms-enquiry .ms-gap').count(), 0);
+      // who is on it, and why someone stopped
+      await desk.click('#ms-enquiry [data-act="msLog"]');
+      await desk.waitForSelector('#msLog .mk-row');
+      const log = await desk.textContent('#msLog');
+      assert.match(log, /Quinn Test[\s\S]*On it/);
+      assert.match(log, /Booked a call · 1 of 1 sent/);
+      await act(desk, 'close');
+      // the campaigns list is campaigns only
+      await desk.click('.mk-subs [data-v="camps"]');
+      assert.doesNotMatch(await desk.textContent('#mkCamps'), /Thanks for asking/);
+      // a lead's page in Sales says which set they are on, with Stop
+      await desk.evaluate(() => {
+        window.__campStand.setLead = { a: { run: 'r1', k: 'enquiry', sent: 1, of: 3 } };
+      });
+      await act(desk, 'slOpen', { lead: 'a' });
+      await desk.waitForSelector('p#msLeadRow');
+      assert.match(await desk.textContent('#msLeadRow'), /On: After an enquiry, email 2 of 3 is next/);
+      await desk.click('#msLeadRow [data-act="msLeadStop"]');
+      await said('Nothing more from that set');
+      assert.equal(await desk.locator('p#msLeadRow').count(), 0);
+      await act(desk, 'closeAll');
+      // switched off, with the count of who stops
+      await mkt(desk, 'mail');
+      await desk.click('.mk-subs [data-v="sets"]');
+      await desk.click('#msOn-enquiry');
+      await desk.waitForSelector('#msOffGo');
+      await desk.click('#msOffGo');
+      await desk.waitForSelector('#msOn-enquiry[aria-checked="false"]');
+      await desk.click('.mk-subs [data-v="camps"]');
+      assert.deepEqual(desk.qaErrors, []);
+    },
+  );
   await step('the period can be changed, and the table is asked for again', async () => {
     await mkt(desk, 'links');
     await desk.selectOption('#mhPer', '7');
@@ -467,6 +564,28 @@ try {
           assert.equal(await pg.locator('#mhTbl .mh-r[data-code="bio"] .mh-cw').first().isVisible(), true);
         }
         await shot(pg, `links-${width}-${theme}`);
+        // the follow-up sets, with an email in one
+        await pg.evaluate(() => {
+          window.__campStand.camps.push({
+            id: 's1',
+            name: 'Thanks for asking',
+            subject: 'Thanks for getting in touch, and what happens next',
+            preview: '',
+            blocks: [{ t: 'p', x: 'Hi {first_name}' }],
+            fallback: 'there',
+            aud: {},
+            state: 'draft',
+            n: {},
+            set_k: 'enquiry',
+            step: 1,
+            gap: 0,
+          });
+        });
+        await pg.click('#mkSeg [data-v="mail"]');
+        await pg.click('.mk-subs [data-v="sets"]');
+        await pg.waitForSelector('#ms-enquiry .ms-e');
+        await fits(pg);
+        await shot(pg, `sets-${width}-${theme}`);
         assert.deepEqual(pg.qaErrors, []);
       });
       await pg.context().close();

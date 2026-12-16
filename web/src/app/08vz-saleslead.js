@@ -325,7 +325,8 @@ function slDetails(l) {
     <label class="f sl-df">Where they came from<select class="inp" data-slf="src" ${l.src ? 'disabled' : ''}><option value="">Not known</option>${SL_SRC.map(([k, w]) => `<option value="${k}" ${k === l.src ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
     ${slnRefField(l)}
     ${l.tag ? `<p class="small" id="slLinkTag">Came in on the link ${slLinkLabel(l.tag) ? `<b>${esc(slLinkLabel(l.tag))}</b> (tagged ${esc(l.tag)})` : `tagged <b>${esc(l.tag)}</b>`}.</p>` : ''}
-    ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}</section>`;
+    ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}
+    ${typeof mkSetLeadRow === 'function' ? mkSetLeadRow(l) : ''}</section>`;
 }
 document.addEventListener('change', async e => {
   const el = /** @type {HTMLInputElement} */ (e.target),

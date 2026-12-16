@@ -96,7 +96,7 @@ export function createHandler(deps) {
       };
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i],
-        cid = row.vars && (row.kind === "campaign" || row.kind === "sender_test") ? row.vars.c : null,
+        cid = row.vars && (row.kind === "campaign" || row.kind === "sequence" || row.kind === "sender_test") ? row.vars.c : null,
         msg = messageFor(row, mailer, urls, cid ? await bodyOf(cid) : null);
       if (!msg) {
         await db.failed(row.id, false);
