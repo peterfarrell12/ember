@@ -193,7 +193,7 @@ try {
     const before = await pg.locator('#bkHalf .bk-c').count();
     await pg.click('[data-act="bkArrange"]');
     await pg.waitForSelector('#bkArr');
-    await pg.click('#bkArr [data-act="bkFlip"] >> nth=0');
+    await pg.click('#bkArr [data-act="bkFlip"][data-k="trend"]');
     await pg.waitForFunction(n => document.querySelectorAll('#bkHalf .bk-c').length === n - 1, before);
     await pg.click('#bkArr [data-act="bkLayReset"]');
     await pg.waitForFunction(n => document.querySelectorAll('#bkHalf .bk-c').length === n, before);
