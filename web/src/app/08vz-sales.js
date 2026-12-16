@@ -50,7 +50,12 @@ function slStandApi() {
   if (!w.salesHome) {
     const leads =
       w.leads === 'people'
-        ? sampleLeads(Date.now()).map(l => ({ ...l, sample: false, id: l.id.replace('sample-', 'lead-') }))
+        ? // the tests' own world starts with no call booked; the sample itself has the calls its board shows
+          sampleLeads(Date.now()).map(({ _calls, ...l }) => ({
+            ...l,
+            sample: false,
+            id: l.id.replace('sample-', 'lead-'),
+          }))
         : w.leads || [];
     window.__salesStand = Object.assign(
       salesLocal({

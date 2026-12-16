@@ -513,7 +513,6 @@ function booked(pg, t, r) {
         `In ${tzWords(myTz)}. Keep this link: it is how you move or cancel the call. Anyone who has it can do the same, so keep it to yourself.`,
       ),
       h('p', { class: 'ld-keep', id: 'ldKeep' }, link),
-      afterBox(pg.after, pg.name),
       h(
         'div',
         { class: 'ld-row' },
@@ -545,6 +544,7 @@ function booked(pg, t, r) {
           'Add to my calendar',
         ),
       ),
+      afterBox(pg.after, pg.name),
     ),
   );
 }

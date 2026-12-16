@@ -1443,6 +1443,7 @@ declare global {
   const FIT_KINDS: typeof m95.FIT_KINDS;
   const FIT_WORDS: typeof m95.FIT_WORDS;
   const FIT_NOTE: typeof m95.FIT_NOTE;
+  const FIT_NOTE_SOLO: typeof m95.FIT_NOTE_SOLO;
   const fitRule: typeof m95.fitRule;
   const fitOf: typeof m95.fitOf;
   const fitWants: typeof m95.fitWants;

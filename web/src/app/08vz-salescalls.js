@@ -142,8 +142,11 @@ A.slcWent = async ({ id, o }, el) => {
     await slLoad(true);
     if (c && SLS.open === c.lead) await slOneLoad(c.lead, true);
     render();
-    if (!o) toast('Taken back. They are where they were.');
-    else
+    if (!o) {
+      // the words to send after a no show no longer hold
+      if ($('#slnRb')) closeAll();
+      toast('Taken back. They are where they were.');
+    } else
       toast(
         o === 'showed' ? 'Marked as showed.' : 'Marked as a no show. A task to book again is on their page.',
         o === 'showed' ? 'good' : '',
@@ -421,7 +424,7 @@ function slcFitMark(l, qs) {
       r =>
         `<li><span>${esc(r.q)}</span><span class="tiny ${r.ok ? '' : 'muted'}">${r.ok == null ? 'Not answered yet' : `${esc(r.a)}: ${r.ok ? 'counts' : `does not count (a good fit answers ${esc(r.wants)})`}`}</span></li>`,
     )
-    .join('')}</ul><p class="tiny muted">${esc(FIT_NOTE)}</p></details>`;
+    .join('')}</ul><p class="tiny muted">${esc(slTeam() ? FIT_NOTE : FIT_NOTE_SOLO)}</p></details>`;
 }
 function slcQualCard(l) {
   const qs = qualOf(SLS.settings);

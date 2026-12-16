@@ -329,6 +329,8 @@ export const FIT_KINDS = ['pick', 'yn', 'num'];
 export const FIT_WORDS = { strong: 'Strong fit', possible: 'Possible fit', unlikely: 'Unlikely fit' };
 export const FIT_NOTE =
   'Counted from the answers you marked as a good fit. Only your team sees it, and nobody is hidden by it.';
+export const FIT_NOTE_SOLO =
+  'Counted from the answers you marked as a good fit. Only you see it, and nobody is hidden by it.';
 const fitNum = v => (/^-?\d{1,7}(\.\d{1,2})?$/.test(String(v == null ? '' : v).trim()) ? Number(v) : null);
 /**
  * What a good fit answers to one question, made safe against that question: a list question keeps choices it

@@ -443,7 +443,8 @@ function slxPaysHtml(ed, s) {
 /* signed and paid: the agreement's two ticks (the team's own note), the coach's own payment link to copy where
    the owner has switched that on (FEATURES.salesPayLink), and one press to type in the rest as paid today.
    Ember takes no payment, opens no link for the person and says no amount in the words to paste. */
-const slxPayLinkOn = () => FEATURES.salesPayLink === true;
+// never inside the phone apps, where no way to pay may be shown or handed on
+const slxPayLinkOn = () => FEATURES.salesPayLink === true && !isNative();
 function slxGetPaid(ed, s, l, cash, sums) {
   const agr = slAgrOf(s),
     o = slOffersOf(SLS.settings).find(x => x.id === ed.oid),

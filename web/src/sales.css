@@ -1973,8 +1973,8 @@ body.slseat #asFab {
 
 /* someone new who has waited past what the owner aims for */
 .sl-flag.new.late {
-  color: var(--warn, #b45309);
-  font-weight: 600;
+  color: var(--bad);
+  font-weight: 700;
 }
 /* a target from Coach Command beside a figure of the report */
 .slr-tg {
@@ -2108,6 +2108,8 @@ body.slseat #asFab {
 }
 .sl-fit-p[data-k='unlikely'] {
   color: var(--muted);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .sl-fit summary {
   display: flex;

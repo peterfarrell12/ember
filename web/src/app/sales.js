@@ -1583,6 +1583,8 @@ export function sampleLeads(now) {
       pin: 'Works shifts: confirm the day before.',
       _events: [{ kind: 'created', at: ago(7), body: { how: 'hand', src: 'ig' } }],
       _tasks: [{ what: 'Confirm the call', due: day(1) }],
+      // the sample's board and its report agree: someone in Call booked has a call
+      _calls: [{ at: ago(-2), bookedAt: ago(1) }],
     }),
     mk(7, 'Orla', 'Doyle', 'showed', 'showed', {
       src: 'search',
@@ -1596,6 +1598,7 @@ export function sampleLeads(now) {
       lastLine: 'Good call. Wants to talk to her partner first.',
       _events: [{ kind: 'created', at: ago(12), body: { how: 'hand', src: 'search' } }],
       _tasks: [{ what: 'Follow up after the call', due: day(-1) }],
+      _calls: [{ at: ago(2), bookedAt: ago(5), outcome: 'showed' }],
     }),
     mk(8, 'Paddy', 'Nolan', 'won', 'won', {
       src: 'ref',
