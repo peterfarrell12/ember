@@ -906,6 +906,7 @@ function libCastsPage() {
     mail = CSB.mail || { on: false, ready: false, news: {} },
     agreed = to.filter(l => mail.news[l]).length;
   return `${libHead('Broadcasts', 'One message to a group of clients, each in their own conversation', '')}
+    ${typeof mkMailOn === 'function' && mkMailOn() ? `<p class="tiny muted" id="castElse">Broadcasts go to your clients, inside Ember. For people who are not clients yet, use <button class="link" data-act="mkOpen">Email under Marketing</button>.</p>` : ''}
     <section class="card stack" id="castNew">
       ${ed ? `<div class="between"><b class="small">Changing your weekly broadcast</b><button class="link" data-act="castEditOff">Cancel</button></div>` : ''}
       <label class="f"><span class="between"><span>Your message</span><button class="link" type="button" data-act="castTpl">Templates</button></span><textarea class="inp" id="caT" rows="5" maxlength="2000" autocapitalize="sentences" data-on="castPrev" placeholder="Morning {name}. No sessions on the bank holiday Monday, back as normal on Tuesday.">${esc(CAST.text || '')}</textarea><small class="muted">{name} becomes each client's first name.</small></label>

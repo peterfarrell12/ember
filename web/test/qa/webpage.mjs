@@ -44,13 +44,19 @@ const biz = async pg => {
   await L.fresh(pg, true);
   // Your page is under Marketing (tab mkt) once the side bar is the eight areas, and under Business before it
   await act(pg, 'tab', { tab: 'mkt' });
+  // Marketing opens on its Overview: Your page is the second chip
+  await pg.waitForSelector('#mkSeg [data-v="page"]', { timeout: 6000 }).then(
+    () => pg.click('#mkSeg [data-v="page"]'),
+    () => {},
+  );
   const onMkt = await pg.waitForSelector('#wpCard', { timeout: 6000 }).then(
     () => true,
     () => false,
   );
   if (!onMkt) await act(pg, 'tab', { tab: 'biz' });
   await pg.waitForSelector('#wpCard', { timeout: 20000 });
-  await pg.waitForSelector('#wpLinks .wp-l:not(.wp-l-h)', { timeout: 20000 });
+  // with Marketing's own Links and sources the card points there; before it, it lists the links itself
+  await pg.waitForSelector('#wpLinks .wp-l:not(.wp-l-h), #wpToLinks', { timeout: 20000 });
   await settle(pg, 400);
 };
 
@@ -85,7 +91,15 @@ try {
     const t = await pg.innerText('#wpCard');
     assert.match(t, /Draft/);
     assert.match(t, new RegExp('embertrain.com/' + slug));
-    for (const w of ['Link in bio', 'Stories', 'Posts', 'QR code', 'No link']) assert.match(t, new RegExp(w));
+    if (await pg.locator('#wpToLinks').count()) {
+      // the links are on Marketing's Links and sources, one table
+      await pg.click('#mkSeg [data-v="links"]');
+      await pg.waitForSelector('#mhTbl');
+      const lt = await pg.innerText('#mhLinks');
+      for (const w of ['Link in bio', 'Stories', 'Posts', 'QR code']) assert.match(lt, new RegExp(w));
+      await pg.click('#mkSeg [data-v="page"]');
+      await pg.waitForSelector('#wpCard');
+    } else for (const w of ['Link in bio', 'Stories', 'Posts', 'QR code', 'No link']) assert.match(t, new RegExp(w));
     assert.match(t, /To publish, add a headline/);
     await shot(pg, 'card-draft-1280');
   });
@@ -94,6 +108,10 @@ try {
     await pg.waitForSelector('#wpEd');
     await pg.fill('#wpH', 'Strength coaching for busy parents');
     await pg.fill('#wpSub', 'Online, from Galway.');
+    // the editor is cards: a section is a line until it is opened, in place
+    assert.equal(await pg.locator('#wpS-who').isVisible(), false);
+    assert.match(await pg.innerText('.wp-card[data-c="who"]'), /Empty, so not on your page/);
+    await pg.click('.wp-card[data-c="who"] .wp-card-t');
     await pg.fill('#wpS-who', 'Parents with an hour three times a week.');
     await pg.click('[data-act="wpSecMove"][data-k="who"][data-d="-1"]');
     // the page is drawn beside the editor as it is typed, with no request to the site
@@ -107,10 +125,33 @@ try {
     await settle(pg, 300);
     await shot(pg, 'editor-1280');
     await pg.fill('#wpH', 'Strength coaching for busy parents');
+    // a draft page is written as it is typed: nothing is pressed, and a half-typed section survives a reload
+    await pg.click('.wp-card[data-c="about"] .wp-card-t');
+    await pg.fill('#wpS-about', 'I coach parents who');
+    let typed = {};
+    for (let k = 0; k < 40 && typed.about !== 'I coach parents who'; k++) {
+      await settle(pg, 250);
+      typed = (await admin.from('coach_pages').select('about, headline, state').eq('coach_id', me.id).single()).data;
+    }
+    assert.equal(await pg.getAttribute('#asSt', 'data-st'), 'saved');
+    assert.equal(typed.about, 'I coach parents who');
+    assert.equal(typed.state, 'draft');
+    await pg.reload();
+    await pg.waitForSelector('#dhHead, #mkPage, #coTop, #wpCard');
+    await settle(pg, 1500);
+    await act(pg, 'webOpen');
+    await pg.waitForSelector('#wpEd');
+    assert.match(await pg.innerText('.wp-card[data-c="about"]'), /I coach parents who/);
+    await pg.click('.wp-card[data-c="about"] .wp-card-t');
+    assert.equal(await pg.inputValue('#wpS-about'), 'I coach parents who');
+    await pg.fill('#wpS-about', '');
+    assert.equal(await pg.innerText('#wpGo'), 'Done');
     await pg.click('#wpGo');
     await settle(pg, 1200);
+    await biz(pg);
     const { data: row } = await admin.from('coach_pages').select('*').eq('coach_id', me.id).single();
     assert.equal(row.headline, 'Strength coaching for busy parents');
+    assert.equal(row.about, '');
     assert.deepEqual(row.ord, ['who', 'about', 'offers', 'how', 'results', 'faqs', 'team']);
     assert.equal(row.state, 'draft');
   });
@@ -128,8 +169,15 @@ try {
     await pg.selectOption('#wpLc', 'ig');
     await pg.click('#wpLgo');
     await settle(pg, 1000);
-    assert.match(await pg.innerText('#wpLinks'), /Reel, 2 December/);
-    await pg.click('[data-act="wpQr"][data-code="reel-2-december"]');
+    if (await pg.locator('#mkSeg').count()) {
+      await pg.click('#mkSeg [data-v="links"]');
+      await pg.waitForSelector('#mhTbl');
+      await pg.waitForFunction(() => /Reel, 2 December/.test(document.querySelector('#mhLinks').textContent));
+      await act(pg, 'wpQr', { code: 'reel-2-december' });
+    } else {
+      assert.match(await pg.innerText('#wpLinks'), /Reel, 2 December/);
+      await pg.click('[data-act="wpQr"][data-code="reel-2-december"]');
+    }
     await pg.waitForSelector('.wp-qr svg');
     await shot(pg, 'qr-1280');
     await closeSheets(pg);
@@ -137,11 +185,13 @@ try {
   await step('the editor keeps an offer and a question, and leaves an unanswered starter off the page', async () => {
     await act(pg, 'webOpen');
     await pg.waitForSelector('#wpEd');
+    await pg.click('.wp-card[data-c="offers"] .wp-card-t');
     await pg.click('[data-act="wpPlanAdd"]');
     await pg.fill('#wpPlans .wp-plan [data-pf="n"]', '12 weeks online');
     await pg.fill('#wpPlans .wp-plan [data-pf="l"]', 'For anyone starting again');
     await pg.fill('#wpPlans .wp-plan [data-pf="pts"]', 'A programme built for you\nA check-in every week');
     await pg.fill('#wpPlans .wp-plan [data-pf="from"]', '€149 a month');
+    await pg.click('.wp-card[data-c="faqs"] .wp-card-t');
     await pg.click('[data-act="wpFaqAdd"][data-q="Do I need a gym?"]');
     await pg.fill('#wpFaqs .wp-faq [data-ff="a"]', 'No. A pair of dumbbells is enough to start.');
     await pg.click('[data-act="wpFaqAdd"][data-q="What does it cost?"]');
@@ -149,8 +199,27 @@ try {
     await pg.click('[data-act="wpSecMove"][data-k="faqs"][data-d="-1"]');
     assert.equal(await pg.inputValue('#wpFaqs .wp-faq [data-ff="a"]'), 'No. A pair of dumbbells is enough to start.');
     await shot(pg, 'editor-deeper-1280');
+    // the page is published: what is typed is kept as the coach's own draft, and the public page is untouched
+    await pg.waitForFunction(() => (document.querySelector('#asSt') || {}).dataset?.st === 'draft', null, {
+      timeout: 8000,
+    });
+    assert.match(await pg.innerText('#asSt'), /Draft saved.*Your published page has not changed/);
+    const { data: before } = await admin.from('coach_pages').select('plans, faqs').eq('coach_id', me.id).single();
+    assert.deepEqual(before.plans, []);
+    assert.deepEqual(before.faqs, []);
+    // the draft survives a reload, and can be put away or published
+    await settle(pg, 600);
+    await pg.reload();
+    await pg.waitForSelector('#dhHead, #mkPage, #coTop, #wpCard');
+    await settle(pg, 1500);
+    await act(pg, 'webOpen');
+    await pg.waitForSelector('#wpEd');
+    assert.match(await pg.innerText('.wp-card[data-c="offers"]'), /1 offer/);
+    assert.equal(await pg.locator('#asUpd').isVisible(), true);
+    assert.equal(await pg.innerText('#wpGo'), 'Publish changes');
     await pg.click('#wpGo');
     await settle(pg, 1200);
+    await biz(pg);
     const { data: row } = await admin.from('coach_pages').select('plans, faqs, ord').eq('coach_id', me.id).single();
     assert.deepEqual(row.plans, [
       {
@@ -319,6 +388,22 @@ try {
         }
         const over = await p2.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         assert.ok(!over, `the page scrolls sideways at ${w}`);
+        if (w === 320) {
+          // the editor's cards on the narrowest phone, one opened in place
+          await act(p2, 'webOpen');
+          await p2.waitForSelector('#wpEd');
+          await p2.click('.wp-card[data-c="offers"] .wp-card-t');
+          await settle(p2, 300);
+          assert.ok(!(await p2.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
+          const wide = await p2.$$eval(
+            '#wpEd .wp-card',
+            (cs, vw) => cs.filter(c => c.getBoundingClientRect().right > vw + 0.5).length,
+            w,
+          );
+          assert.equal(wide, 0, 'a card is wider than the phone');
+          await shot(p2, `editor-320-${theme}`);
+          await closeSheets(p2);
+        }
         if (w === 390) {
           await act(p2, 'webOpen');
           await p2.waitForSelector('#wpEd');

@@ -482,3 +482,103 @@
 .wp-edw .sheet-f .btn {
   flex: 1 1 120px;
 }
+
+/* the page editor as cards (Marketing round 2, B6): a line a card until it is opened, in place */
+.wp-ed-top {
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+.wp-ed-top p {
+  margin: 0;
+}
+.wp-ed-top .as-st {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+#wpEdLive {
+  margin: 0 0 var(--s3);
+}
+.wp-edl > .wp-card {
+  margin: var(--s2) 0;
+}
+.wp-card {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  min-width: 0;
+}
+.wp-card[data-open='1'] {
+  border-color: color-mix(in srgb, var(--ink) 28%, var(--line));
+}
+.wp-card-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s2) 0 0;
+  min-width: 0;
+}
+.wp-card-h[draggable='true'] {
+  cursor: grab;
+}
+.wp-card-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  min-height: 56px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 14px;
+}
+.wp-card-t b {
+  font-size: 15px;
+}
+.wp-card-s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wp-card[data-open='1'] .wp-card-s {
+  display: none;
+}
+.wp-card-ch {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.wp-card-ch svg {
+  width: 18px;
+  height: 18px;
+}
+.wp-card[data-open='1'] .wp-card-ch {
+  transform: rotate(180deg);
+}
+.wp-card-b {
+  padding: 0 var(--s4) var(--s4);
+  gap: var(--s3);
+}
+.wp-card-b[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-card-ch {
+    transition: none;
+  }
+}
+/* the fold arrow leads the card, so it is never read as one of the arrows that move a section */
+.wp-card-ch {
+  order: -1;
+  margin-left: var(--s3);
+}
+.wp-card-t {
+  padding-left: var(--s1);
+}
+#wpEdF [hidden] {
+  display: none;
+}

@@ -226,37 +226,236 @@ A.wpPublish = async d => {
   }
 };
 
-/* ---------- the editor ---------- */
-let WPE = { ord: [], plans: [], faqs: [] };
-A.webOpen = () => {
+/* ---------- the editor ----------
+   A page of cards (Marketing round 2, B6: `wpEdCards`): the headline and cover, then each section in the page's
+   own order, then the thank-you line and the search words. A card is one line saying what it holds until it is
+   opened, in place. It saves as the coach types (the engine in 08vw-autosave.js, builder `page`): a page still a
+   draft is written as they work; a published page is kept as a draft in the coach's own account and reaches
+   visitors only on Publish changes. The device-only tests keep one Save button. */
+let WPE = { id: 'page', on: false, ord: [], plans: [], faqs: [], v: {}, open: {} };
+const WP_FIELDS = [
+  ['headline', '#wpH'],
+  ['sub', '#wpSub'],
+  ['thanks', '#wpThx'],
+  ['seo_title', '#wpSt'],
+  ['seo_desc', '#wpSd'],
+  ['refer_line', '#wpRefer'],
+];
+const wpEdLive = () => !!CG.page && CG.page.state === 'published';
+/* the screen into what the editor holds */
+function wpKeep() {
+  if (!$('#wpEd')) return;
+  for (const [k, id] of WP_FIELDS) if ($(id)) WPE.v[k] = /** @type {HTMLInputElement} */ ($(id)).value;
+  if ($('#wpList')) WPE.v.listed = $('#wpList').getAttribute('aria-pressed') === 'true';
+  Object.assign(WPE.v, wpEdRead());
+  if (WEB.cover !== undefined) WPE.v.cover = WEB.cover;
+}
+/* what the editor holds, as it is saved */
+function wpPatch() {
+  const p = CG.page || {},
+    v = WPE.v,
+    t = k => String(v[k] || '').trim();
+  const out = {
+    headline: t('headline'),
+    sub: t('sub'),
+    thanks: t('thanks'),
+    seo_title: t('seo_title'),
+    seo_desc: t('seo_desc'),
+    listed: v.listed !== false,
+    ord: WPE.ord,
+  };
+  if (FEATURES.referLink) out.refer_line = t('refer_line');
+  for (const [k] of WP_SECS) out[k] = t(k);
+  out.plans = cleanPlans(WPE.plans).map((o, i) =>
+    // inside the phone apps the "from" figure is neither shown nor asked for, so the saved one is kept
+    isNative() ? { ...o, from: cleanPlans(p.plans)[i] ? cleanPlans(p.plans)[i].from : '' } : o,
+  );
+  out.faqs = cleanFaqs(WPE.faqs);
+  out.cover = v.cover || '';
+  return out;
+}
+/* a draft kept in the coach's account, laid back into the editor */
+function wpTake(d) {
+  for (const k of Object.keys(d)) if (!['ord', 'plans', 'faqs'].includes(k)) WPE.v[k] = d[k];
+  if (Array.isArray(d.ord)) WPE.ord = wpOrder(d.ord);
+  if (Array.isArray(d.plans)) WPE.plans = cleanPlans(d.plans);
+  if (Array.isArray(d.faqs)) WPE.faqs = cleanFaqs(d.faqs);
+  if ((d.cover || '') !== ((CG.page || {}).cover || '')) WEB.cover = d.cover || '';
+}
+/* the page's record written as the coach works: no toast, and the page behind the sheet is drawn on closing */
+async function wpWrite(patch) {
+  const api = await cgApi(),
+    old = (CG.page || {}).cover || '';
+  await api.savePage({ ...CG.page, ...patch });
+  CG.page = { ...CG.page, ...patch, cover: patch.cover || null };
+  if (old && old !== (patch.cover || '')) api.pageCoverDrop(old);
+}
+/* one line under a card's name: what it holds now */
+function wpCardSum(k) {
+  const v = WPE.v,
+    cut = t => {
+      const x = String(t || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return x.length > 70 ? x.slice(0, 69).trimEnd() + '…' : x;
+    },
+    n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
+  if (k === 'head') return cut(v.headline) || 'No headline yet';
+  if (k === 'thanks') return cut(v.thanks) || 'Ember’s own line';
+  if (k === 'seo')
+    return v.listed === false ? 'Hidden from search engines' : cut(v.seo_title) || 'Made from your headline';
+  if (k === 'faqs') {
+    const c = cleanFaqs(WPE.faqs).filter(f => f.a).length;
+    return c ? n(c, 'question answered', 'questions answered') : 'No questions yet';
+  }
+  if (k === 'results') {
+    const c = ((typeof WPD !== 'undefined' && WPD.results) || []).filter(r => r.state === 'yes').length;
+    return c ? n(c, 'result', 'results') : 'None yet';
+  }
+  if (k === 'team') return 'The coaches who chose to be on your page';
+  const offers = k === 'offers' ? cleanPlans(WPE.plans).length : 0;
+  return (
+    [cut(v[k]), offers ? n(offers, 'offer', 'offers') : ''].filter(Boolean).join(' · ') || 'Empty, so not on your page'
+  );
+}
+function wpSums() {
+  wpKeep();
+  for (const el of document.querySelectorAll('#wpEd .wp-card')) {
+    const k = /** @type {HTMLElement} */ (el).dataset.c,
+      to = el.querySelector('.wp-card-s');
+    if (to) to.textContent = wpCardSum(k);
+  }
+}
+/** one card: its name and what it holds, opened in place. @param {string} k @param {string} h @param {string} body
+ *  @param {string} [extra] buttons beside the name @param {string} [cls] */
+function wpCardHtml(k, h, body, extra, cls) {
+  const open = !!WPE.open[k];
+  return `<div class="wp-card ${cls || ''}" data-c="${k}" ${cls ? `data-k="${k}"` : ''} data-open="${open ? 1 : 0}"><div class="wp-card-h" ${cls ? 'draggable="true"' : ''}><button class="wp-card-t" type="button" data-act="wpCard" data-c="${k}" aria-expanded="${open}" aria-controls="wpC-${k}"><b>${esc(h)}</b><span class="tiny muted wp-card-s">${esc(wpCardSum(k))}</span></button>${extra || ''}<span class="wp-card-ch" aria-hidden="true">${ic('chev-d')}</span></div><div class="wp-card-b stack" id="wpC-${k}" ${open ? '' : 'hidden'}>${body}</div></div>`;
+}
+A.wpCard = d => {
+  const el = document.querySelector(`#wpEd .wp-card[data-c="${d.c}"]`);
+  if (!el) return;
+  const open = !WPE.open[d.c];
+  WPE.open[d.c] = open;
+  /** @type {HTMLElement} */ (el).dataset.open = open ? '1' : '0';
+  el.querySelector('.wp-card-t').setAttribute('aria-expanded', String(open));
+  /** @type {HTMLElement} */ (el.querySelector('.wp-card-b')).hidden = !open;
+  if (open) {
+    const f = el.querySelector('.wp-card-b input, .wp-card-b textarea');
+    if (f && coDesk()) /** @type {HTMLElement} */ (f).focus();
+  } else wpSums();
+};
+function wpEdCards() {
+  const p = CG.page,
+    v = WPE.v,
+    live = wpEdLive();
+  return `<div id="wpEd" class="wp-edl">
+    <div class="between wp-ed-top"><p class="small muted">What visitors read at ${esc(webLink(p.slug).replace(/^https:\/\//, ''))}. Your name, photo, colour and booking link come from <button class="link" data-act="cgPage">Your page</button>.</p>${asStatusHtml('page')}</div>
+    ${asFor('page') && live ? `<p class="tiny muted" id="wpEdLive">Your page is published. What you change here is kept as a draft, and visitors see it when you press Publish changes.</p>` : ''}
+    ${wpCardHtml(
+      'head',
+      'Headline and cover',
+      `<label class="f">Headline<input class="inp" id="wpH" maxlength="80" value="${esc(v.headline || '')}" placeholder="Strength coaching for busy parents"></label>
+    <label class="f">A line under it<input class="inp" id="wpSub" maxlength="160" value="${esc(v.sub || '')}" placeholder="Online, from Galway. Twelve weeks at a time."></label>
+    <div class="f"><span>Cover picture</span><div class="wp-cov" id="wpCov">${wpCoverHtml(v.cover)}</div><input type="file" id="wpCovF" accept="image/jpeg,image/png,image/webp" class="hide"><small class="muted">A wide picture across the top. Use one you took or have the rights to.</small></div>`,
+    )}
+    <div class="stack" id="wpSecs" style="gap:var(--s2)">${wpSecsHtml(v)}</div>
+    ${wpCardHtml(
+      'thanks',
+      'After someone sends the form',
+      `<label class="f">What they read<input class="inp" id="wpThx" maxlength="200" value="${esc(v.thanks || '')}" placeholder="${esc((p.name || '').split(' ')[0] || 'I')} has your message and will be in touch."></label>
+    ${FEATURES.referLink ? `<label class="f">A thank-you line for clients who pass your page on<input class="inp" id="wpRefer" maxlength="140" value="${esc(v.refer_line || '')}" placeholder="Thank you for passing my name on."><small class="muted">${esc(REFER_WORDS.lineHint)}</small></label>` : ''}`,
+    )}
+    ${wpCardHtml(
+      'seo',
+      'In search results',
+      `<button class="chk" id="wpList" data-act="cgPageOpen" aria-pressed="${v.listed !== false ? 'true' : 'false'}"><span class="tb"></span><span>Let search engines show my page</span></button>
+      <label class="f">Title<input class="inp" id="wpSt" maxlength="70" value="${esc(v.seo_title || '')}" placeholder="${esc(wpSeo(p).title)}"></label>
+      <label class="f">Description<textarea class="inp" id="wpSd" rows="2" maxlength="160" placeholder="${esc(wpSeo(p).desc)}">${esc(v.seo_desc || '')}</textarea><small class="muted">Left empty, they are made from your headline and the line under it.</small></label>`,
+    )}
+    </div>`;
+}
+function wpEdFoot() {
+  const auto = asFor('page'),
+    live = wpEdLive(),
+    draft = auto && live && AV.st === 'draft';
+  return `<button class="btn ghost wp-pvt" data-act="wpPvFlip" id="wpPvT" aria-pressed="false">See the page</button>${
+    !auto
+      ? `<button class="btn ghost" data-act="wpEdSave" data-then="preview">Save and preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Save</button>`
+      : live
+        ? `<button class="btn ghost" data-act="wpEdDiscard" id="asUpd" ${draft ? '' : 'hidden'}>Discard changes</button><button class="btn" data-act="wpEdSave" id="wpGo">Publish changes</button>`
+        : `<button class="btn ghost" data-act="wpEdSave" data-then="preview">Preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Done</button>`
+  }`;
+}
+A.webOpen = async () => {
   const p = CG.page;
   if (!p) return A.cgPage();
-  WPE = { ord: wpOrder(p.ord), plans: cleanPlans(p.plans), faqs: cleanFaqs(p.faqs) };
+  if (asOn()) await asDraftsLoad();
   WEB.cover = undefined;
+  WPE = {
+    id: 'page',
+    on: true,
+    ord: wpOrder(p.ord),
+    plans: cleanPlans(p.plans),
+    faqs: cleanFaqs(p.faqs),
+    v: { ...p },
+    open: { head: 1 },
+  };
+  // a published page with changes waiting: the coach's own draft is what opens
+  if (asOn() && wpEdLive()) asDraftInto('page', WPE);
+  else if (asOn()) asDraftDrop(asKey('page', 'me'));
   const box = openSheet(
-    `${sh('Your page on the web')}<div class="sheet-b wp-edb" id="wpEdB"><div id="wpEd" class="wp-edl">
-    <p class="small muted">What visitors read at ${esc(webLink(p.slug).replace(/^https:\/\//, ''))}. Your name, photo, colour and booking link come from <button class="link" data-act="cgPage">Your page</button>.</p>
-    <label class="f">Headline<input class="inp" id="wpH" maxlength="80" value="${esc(p.headline || '')}" placeholder="Strength coaching for busy parents"></label>
-    <label class="f">A line under it<input class="inp" id="wpSub" maxlength="160" value="${esc(p.sub || '')}" placeholder="Online, from Galway. Twelve weeks at a time."></label>
-    <div class="f"><span>Cover picture</span><div class="wp-cov" id="wpCov">${wpCoverHtml(p.cover)}</div><input type="file" id="wpCovF" accept="image/jpeg,image/png,image/webp" class="hide"><small class="muted">A wide picture across the top. Use one you took or have the rights to.</small></div>
-    <div class="stack" id="wpSecs" style="gap:var(--s3)">${wpSecsHtml(p)}</div>
-    <label class="f">After someone sends the form<input class="inp" id="wpThx" maxlength="200" value="${esc(p.thanks || '')}" placeholder="${esc((p.name || '').split(' ')[0] || 'I')} has your message and will be in touch."></label>
-    ${FEATURES.referLink ? `<label class="f">A thank-you line for clients who pass your page on<input class="inp" id="wpRefer" maxlength="140" value="${esc(p.refer_line || '')}" placeholder="Thank you for passing my name on."><small class="muted">${esc(REFER_WORDS.lineHint)}</small></label>` : ''}
-    <div class="card stack"><h3 class="small">In search results</h3>
-      <button class="chk" id="wpList" data-act="cgPageOpen" aria-pressed="${p.listed !== false ? 'true' : 'false'}"><span class="tb"></span><span>Let search engines show my page</span></button>
-      <label class="f">Title<input class="inp" id="wpSt" maxlength="70" value="${esc(p.seo_title || '')}" placeholder="${esc(wpSeo(p).title)}"></label>
-      <label class="f">Description<textarea class="inp" id="wpSd" rows="2" maxlength="160" placeholder="${esc(wpSeo(p).desc)}">${esc(p.seo_desc || '')}</textarea><small class="muted">Left empty, they are made from your headline and the line under it.</small></label>
-    </div>
-    </div>${wpPvPane()}</div><div class="sheet-f row" style="gap:var(--s2)"><button class="btn ghost wp-pvt" data-act="wpPvFlip" id="wpPvT" aria-pressed="false">See the page</button><button class="btn ghost" data-act="wpEdSave" data-then="preview">Save and preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Save</button></div>`,
+    `${sh('Your page on the web')}<div class="sheet-b wp-edb" id="wpEdB">${wpEdCards()}${wpPvPane()}</div><div class="sheet-f row" style="gap:var(--s2)" id="wpEdF">${wpEdFoot()}</div>`,
     true,
   );
   box.parentElement.classList.add('wp-edw');
+  /** @type {any} */ (box.parentElement)._onClose = () => {
+    // what was typed in the last moment is saved too, then the page behind is drawn as it now stands
+    if (WPE.on) wpKeep();
+    const done = asOn() ? asFlush() : Promise.resolve();
+    done.then(() => {
+      WPE.on = false;
+      render();
+    });
+  };
   // the picture follows every word typed, every move and every offer or question added
   box.addEventListener('input', wpPvSoon);
   box.addEventListener('click', e => {
     if (!(/** @type {HTMLElement} */ (e.target).closest('#wpPvBox'))) wpPvSoon();
   });
+  // on a computer a section is dragged by its heading; on a phone its arrows move it
+  box.addEventListener('dragstart', e => {
+    const h = /** @type {HTMLElement} */ (e.target).closest('.wp-card-h'),
+      card = h && h.closest('.wp-card[data-k]');
+    if (!card) return;
+    WPE.drag = /** @type {HTMLElement} */ (card).dataset.k;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', WPE.drag);
+  });
+  box.addEventListener('dragover', e => {
+    if (WPE.drag && /** @type {HTMLElement} */ (e.target).closest('#wpSecs .wp-card[data-k]')) e.preventDefault();
+  });
+  box.addEventListener('dragend', () => (WPE.drag = ''));
+  box.addEventListener('drop', e => {
+    const card = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest('#wpSecs .wp-card[data-k]')),
+      k = WPE.drag;
+    WPE.drag = '';
+    if (!card || !k || card.dataset.k === k) return;
+    e.preventDefault();
+    const r = card.getBoundingClientRect();
+    wpSecPlace(k, card.dataset.k, e.clientY > r.top + r.height / 2);
+  });
   wpPvSoon();
+};
+/* the changes waiting on a published page are put away, and the editor opens on the page as visitors see it */
+A.wpEdDiscard = () => {
+  asDraftDrop(asKey('page', 'me'));
+  AV.n = '';
+  AV.obj = null;
+  WPE.on = false;
+  closeSheet();
+  toast('Changes put away. Your page is as it was.');
+  A.webOpen();
 };
 /* ---------- the page beside the editor (review of 15 Dec, P1): drawn here from the Worker's own drawing, so
    the coach sees it before the site is reached, and it changes as they type. Beside the editor on a computer, a
@@ -270,27 +469,18 @@ const wpPvPane = () =>
     .map(([w, n]) => `<button type="button" data-act="wpPvW" data-w="${w}" aria-pressed="${WPV.w === w}">${n}</button>`)
     .join(
       '',
-    )}</div></div><div class="wp-pvf" id="wpPvF"><iframe id="wpPv" title="Your page as a visitor will see it" sandbox="allow-same-origin" tabindex="-1"></iframe></div><p class="tiny muted">As you type. Nobody sees it until you press Save and the page is published.</p></div>`;
+    )}</div></div><div class="wp-pvf" id="wpPvF"><iframe id="wpPv" title="Your page as a visitor will see it" sandbox="allow-same-origin" tabindex="-1"></iframe></div><p class="tiny muted">${wpEdLive() && asFor('page') ? 'As you type. Visitors see the changes when you press Publish changes.' : 'As you type. Nobody sees it until the page is saved and published.'}</p></div>`;
 /** the page as the editor holds it now: what is saved, with every typed change laid over it */
 function wpPvPage() {
   const p = CG.page || {};
-  const now = wpEdRead();
-  const val = id => {
-    const el = /** @type {HTMLInputElement} */ ($(id));
-    return el ? el.value.trim() : '';
-  };
+  wpKeep();
+  const now = wpPatch();
   const items = (typeof WPD !== 'undefined' && WPD.items) || { magnets: [], forms: [] };
   const today = new Date().toISOString().slice(0, 10);
   return {
     ...p,
     ...now,
-    headline: val('#wpH'),
-    sub: val('#wpSub'),
-    thanks: val('#wpThx'),
-    ord: WPE.ord,
     plans: cleanPlans(WPE.plans),
-    faqs: cleanFaqs(WPE.faqs),
-    cover: WEB.cover !== undefined ? WEB.cover : p.cover,
     results: ((typeof WPD !== 'undefined' && WPD.results) || []).filter(r => r.state === 'yes'),
     magnets: (items.magnets || []).filter(m => m.live),
     forms: (items.forms || []).filter(f => f.live && !(f.closes && f.closes < today)),
@@ -340,14 +530,20 @@ function wpSecsHtml(p) {
   return shown
     .map((k, i) => {
       const moves = h =>
-        `<span class="row" style="gap:2px"><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="-1" aria-label="Move ${esc(h)} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="1" aria-label="Move ${esc(h)} down" ${i < shown.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button></span>`;
+        `<span class="row wp-mv" style="gap:2px"><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="-1" aria-label="Move ${esc(h)} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="icon-btn" data-act="wpSecMove" data-k="${k}" data-d="1" aria-label="Move ${esc(h)} down" ${i < shown.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button></span>`;
       const sec = WP_SECS.find(s => s[0] === k);
       if (!sec) {
         const [, h] = WP_LISTS.find(s => s[0] === k);
-        return `<div class="wp-sec wp-list" data-k="${k}"><div class="between"><b class="small">${esc(h)}</b>${moves(h)}</div>${wpListBody(k)}</div>`;
+        return wpCardHtml(k, h, wpListBody(k), moves(h), 'wp-sec wp-list');
       }
       const [, h, ph, max] = sec;
-      return `<div class="wp-sec" data-k="${k}"><div class="between"><b class="small">${esc(h)}</b>${moves(h)}</div><textarea class="inp" id="wpS-${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}" aria-label="${esc(h)}">${esc(p[k] || '')}</textarea>${k === 'offers' ? wpPlansHtml() : ''}</div>`;
+      return wpCardHtml(
+        k,
+        h,
+        `<textarea class="inp" id="wpS-${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}" aria-label="${esc(h)}">${esc(p[k] || '')}</textarea>${k === 'offers' ? wpPlansHtml() : ''}`,
+        moves(h),
+        'wp-sec',
+      );
     })
     .join('');
 }
@@ -362,13 +558,25 @@ function wpEdRead() {
   WPE.faqs = wpFaqsRead();
   return now;
 }
+function wpSecsPut(moved) {
+  const shown = wpShown();
+  WPE.ord = [...moved.filter(k => shown.includes(k)), ...WPE.ord.filter(k => !shown.includes(k))];
+  $('#wpSecs').innerHTML = wpSecsHtml(WPE.v);
+}
 A.wpSecMove = d => {
-  const now = wpEdRead();
-  const shown = wpShown(),
-    moved = wpMove(shown, d.k, Number(d.d)).filter(k => shown.includes(k));
-  WPE.ord = [...moved, ...WPE.ord.filter(k => !shown.includes(k))];
-  $('#wpSecs').innerHTML = wpSecsHtml(now);
+  wpKeep();
+  wpSecsPut(wpMove(wpShown(), d.k, Number(d.d)));
 };
+/* a section dropped on another: it lands before or after it */
+function wpSecPlace(k, at, after) {
+  wpKeep();
+  const rest = wpShown().filter(x => x !== k),
+    i = rest.indexOf(at);
+  if (i < 0) return;
+  rest.splice(i + (after ? 1 : 0), 0, k);
+  wpSecsPut(rest);
+  wpPvSoon();
+}
 const wpCoverHtml = path =>
   path
     ? `<img src="${esc(coverSrc(path))}" alt="" loading="lazy"><span class="row" style="gap:var(--s3)"><button class="link" data-act="wpCovPick">Change</button><button class="link" data-act="wpCovX">Remove</button></span>`
@@ -419,34 +627,29 @@ A.wpCovX = () => {
   WEB.cover = '';
   $('#wpCov').innerHTML = wpCoverHtml('');
 };
+/* Done on a draft, Publish changes on a published page, Save without an account: the page's record is written
+   with what the editor holds, and any draft of it in the coach's account is put away */
 A.wpEdSave = async d => {
-  const p = CG.page;
-  const patch = {
-    headline: $('#wpH').value.trim(),
-    sub: $('#wpSub').value.trim(),
-    thanks: $('#wpThx').value.trim(),
-    seo_title: $('#wpSt').value.trim(),
-    seo_desc: $('#wpSd').value.trim(),
-    listed: $('#wpList').getAttribute('aria-pressed') === 'true',
-    ord: WPE.ord,
-  };
-  if ($('#wpRefer')) patch.refer_line = $('#wpRefer').value.trim();
-  for (const [k] of WP_SECS) patch[k] = $('#wpS-' + k).value.trim();
-  wpEdRead();
-  patch.plans = cleanPlans(WPE.plans).map((o, i) =>
-    // inside the phone apps the "from" figure is neither shown nor asked for, so the saved one is kept
-    isNative() ? { ...o, from: cleanPlans(p.plans)[i] ? cleanPlans(p.plans)[i].from : '' } : o,
-  );
-  patch.faqs = cleanFaqs(WPE.faqs);
-  const old = p.cover || '';
-  if (WEB.cover !== undefined) patch.cover = WEB.cover;
+  wpKeep();
+  const patch = wpPatch(),
+    live = wpEdLive(),
+    auto = asFor('page');
   const go = $('#wpGo');
   go.disabled = true;
   try {
-    await wpSave(patch);
-    if (WEB.cover !== undefined && old && old !== WEB.cover) (await cgApi()).pageCoverDrop(old);
+    if (auto) {
+      clearTimeout(AV.t);
+      for (let i = 0; i < 20 && AV.busy; i++) await new Promise(r => setTimeout(r, 100));
+    }
+    await wpWrite(patch);
+    CG.page = await (await cgApi()).myPage();
+    if (auto) {
+      asDraftDrop(asKey('page', 'me'));
+      AV.last = JSON.stringify(patch);
+      AV.st = 'saved';
+    }
     closeSheet();
-    toast('Saved.', 'good');
+    toast(auto && live ? 'Published. Visitors see the changes.' : 'Saved.', 'good');
     if (d.then === 'preview') A.wpPreview();
   } catch (e) {
     go.disabled = false;

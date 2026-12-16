@@ -259,9 +259,20 @@ export default {
     ),
     f('B5 Copy for a message', 'Copy for a message, and the dm channel', ["sql:'dm'", 'src:msgLink', 'test:msgLink']),
     f('B5 Copy for a message', 'Get in touch is on a phone’s first screen of the public page', ['test:first screen']),
-    f('B6 Page editor', 'The page editor as cards', ['src:wpEdCards'], { later: true }),
-    f('B7 Consent', 'A lead’s consent carried on becoming a client, proved', ['test:lead.*becomes a client.*consent'], {
-      later: true,
-    }),
+    f('B6 Page editor', 'The page editor is cards in the page’s order, each a line until opened in place', [
+      'src:wpEdCards',
+      'src:wpCardSum',
+    ]),
+    f(
+      'B6 Page editor',
+      'A draft page saves as typed; a published page keeps a draft of the coach’s own until Publish changes',
+      ['src:wpWrite', 'src:draftWords', 'test:survives a reload'],
+    ),
+    f(
+      'B7 Consent',
+      'A lead who agreed to email and becomes a client is one contact: not emailed twice, not dropped, their switch as they left it',
+      ['test:B7: a lead who became a client'],
+    ),
+    f('B7 Consent', 'Broadcasts and Campaigns each say what the other is for', ['src:castElse', 'src:mkElse']),
   ],
 };

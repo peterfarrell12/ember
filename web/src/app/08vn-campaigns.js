@@ -678,15 +678,17 @@ function mkCamps() {
   const ask = ptOn()
     ? `<section class="card mk-ask" id="mkAsk"><label class="mk-ask-l" for="mkAskT">${ic('spark')} <b>Start one with Ember AI</b></label><div class="mk-ask-r"><textarea class="inp" id="mkAskT" rows="2" maxlength="400" placeholder="Say what this email is for. “Tell my leads I have three places from January, and ask them to book a call.”"></textarea><button class="btn ember" data-act="mkAskGo" id="mkAskGo">Draft it</button></div><p class="tiny muted">${esc(AI_NOTE)}</p></section>`
     : '';
+  // the other way round is said on Broadcasts
+  const mkElse = `<p class="tiny muted" id="mkElse">Campaigns are emails to leads and contacts who agreed. For a message to your clients inside Ember, use <button class="link" data-act="tab" data-tab="casts">Broadcasts</button>.</p>`;
   const right = `<button class="btn sm ember" data-act="mkNew" id="mkNewBtn">${ic('plus')} New campaign</button>`;
   if (!list.length)
-    return `${ask}<section class="card stack mk-empty" id="mkCamps"><div class="between"><h2>Campaigns</h2>${right}</div><p class="small">One email to a group you choose: all your leads, people with a tag, your clients who take your news. You write it, send yourself a test, see exactly who it goes to and who is left out, then send it or pick a time.</p><p class="small muted">Every email carries your business name, your contact address and an unsubscribe link, added by Ember. It only goes to people who agreed to your email.</p></section>`;
+    return `${ask}<section class="card stack mk-empty" id="mkCamps"><div class="between"><h2>Campaigns</h2>${right}</div><p class="small">One email to a group you choose: all your leads, people with a tag, your clients who take your news. You write it, send yourself a test, see exactly who it goes to and who is left out, then send it or pick a time.</p><p class="small muted">Every email carries your business name, your contact address and an unsubscribe link, added by Ember. It only goes to people who agreed to your email.</p></section>${mkElse}`;
   return `${ask}<section class="card mk-camps" id="mkCamps"><div class="between"><div><h2>Campaigns</h2><p class="small muted">${list.length} so far${tpl ? `, and ${tpl} ${tpl === 1 ? 'template' : 'templates'} of your own` : ''}</p></div>${right}</div><div class="mk-rows">${list
     .map(c => {
       const l = campLine(c);
       return `<button class="mk-row mk-camp" data-act="mkCamp" data-id="${esc(c.id)}"><span class="mk-row-t"><b class="ell">${esc(c.name || c.subject || 'No name yet')}</b>${mkPill(l)}</span><span class="small muted">${esc(l.line)}</span></button>`;
     })
-    .join('')}</div></section>`;
+    .join('')}</div></section>${mkElse}`;
 }
 A.mkNew = (d, el) => {
   openSheet(

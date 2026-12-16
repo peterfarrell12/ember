@@ -561,6 +561,12 @@ try {
       assert.deepEqual(desk.qaErrors, []);
     },
   );
+  await step('Campaigns says what Broadcasts is for', async () => {
+    await mkt(desk, 'mail');
+    await desk.click('.mk-subs [data-v="camps"]');
+    assert.match(await desk.textContent('#mkElse'), /For a message to your clients inside Ember, use Broadcasts/);
+    assert.equal(await desk.locator('#mkElse [data-act="tab"][data-tab="casts"]').count(), 1);
+  });
   await step('the period can be changed, and the table is asked for again', async () => {
     await mkt(desk, 'links');
     await desk.selectOption('#mhPer', '7');
