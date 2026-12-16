@@ -472,3 +472,8 @@ table.mini.rm-vs td.rm-on {
 .trm-pn {
   overflow-wrap: anywhere;
 }
+/* Clients C1: the steps on one timeline, a day's first line opening it */
+.ci-days li.ci-d1:not(:first-child) {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s3, 12px);
+}

@@ -112,10 +112,36 @@ function ciNextHtml() {
       rules: auPaused() ? [] : auRules(),
       acts: AUTO_ACTS,
     });
+  // laid on one timeline through the first fortnight (Clients C1): the package's own first steps and the day the
+  // first check-in falls due join the list, each on its day, counted as if they accept today
+  const t0 = pdate(today()),
+    toMon = (8 - t0.getDay()) % 7 || 7,
+    pkBody = pk && pk.body ? pkgClean(pk.body) : null,
+    days = firstTimeline(steps, {
+      pkgStart: pk && st.pkgWhen === 'mon' ? toMon : 0,
+      pkgSteps: pkBody
+        ? pkBody.steps.map(x => ({
+            d: x.d,
+            k: x.k,
+            t: pkgStepTitle(x, pkBody, iid => ((LIB.items || []).find(i => i.id === iid) || {}).title || ''),
+          }))
+        : [],
+      ckFirst: st.ck ? (((CI.wd + 1) % 7) - t0.getDay() + 7) % 7 || 7 : null,
+      names: PKG_KIND_NAME,
+    });
   return `<h3 class="ci-h">What happens next, automatically</h3>
-    <ol class="ci-steps">${steps.map(s => `<li data-k="${s.k}"><span class="ci-when">${esc(s.when)}</span><span class="ci-t">${esc(s.t)}</span></li>`).join('')}</ol>
+    <ol class="ci-steps ci-days" id="ciDays">${days
+      .map(g =>
+        g.items
+          .map(
+            (s, i) =>
+              `<li data-k="${esc(s.k)}" data-d="${g.d}"${i ? '' : ' class="ci-d1"'}><span class="ci-when">${i ? '' : esc(g.when)}</span><span class="ci-t">${esc(s.t)}</span></li>`,
+          )
+          .join(''),
+      )
+      .join('')}</ol>
     ${auPaused() ? '<p class="tiny muted">Your automations are paused, so none of them is listed.</p>' : ''}
-    <p class="tiny muted">Read from what you have set, so this is what will happen. <button class="link" data-act="ciEveryone">What every new client gets</button> · <button class="link" data-act="ciRules">Your automations</button></p>`;
+    <p class="tiny muted">Read from what you have set, so this is what will happen, day by day through their first fortnight as if they accept today. <button class="link" data-act="ciEveryone">What every new client gets</button> · <button class="link" data-act="ciRules">Your automations</button></p>`;
 }
 function ciKeep() {
   if (!CI) return;

@@ -171,5 +171,18 @@ export default {
       'src:A.fmAnsCsv',
       'test:a row an answer',
     ]),
+    // ---- C1: what a new client gets, on one timeline ----
+    f(
+      'C1 Timeline',
+      'Add a client lays what happens next day by day through the first fortnight, the package and first check-in on their days',
+      ['src:export function firstTimeline', 'src:id="ciDays"', 'test:one timeline through the first fortnight'],
+    ),
+    // ---- C2: a win offered as a result (off) ----
+    f(
+      'C2 Win to share',
+      'Ask to share this on a client’s win opens the coach page’s results ask, unchanged',
+      ['src:A.chWinShare', 'src:chWinAskable', 'src:winAsk'],
+      { off: true },
+    ),
   ],
 };

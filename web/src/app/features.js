@@ -15,6 +15,9 @@
    referLink  off. A client's own link to their coach's page, "Share your coach" in Hub (08wo-refer.js), and
               the coach's thank-you line beside it. It stays off until the owner decides whether clients are
               offered it and approves the wording.
+   winAsk     off. "Ask to share this" on a client's win (Clients C2, 08vq-clienthub.js): it opens the results ask
+              of the coach's page (A.wpResOpen) for that client, unchanged. Off until the owner decides whether a
+              coach is prompted to ask (decision 10 of the Clients report).
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -27,6 +30,7 @@ export const FEATURES = {
   salesTranscript: true,
   salesPayLink: true,
   referLink: false,
+  winAsk: false,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

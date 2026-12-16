@@ -535,6 +535,8 @@ declare global {
   const START_WHAT: typeof m43.START_WHAT;
   const fullName: typeof m43.fullName;
   const nextSteps: typeof m43.nextSteps;
+  const START_DAYS: typeof m43.START_DAYS;
+  const firstTimeline: typeof m43.firstTimeline;
   const TERM_KINDS: typeof m44.TERM_KINDS;
   const TERM_EVERY: typeof m44.TERM_EVERY;
   const CURRENCIES: typeof m44.CURRENCIES;

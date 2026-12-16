@@ -2,7 +2,7 @@
 //   cd web && npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSteps, fullName, START_WHY, START_WHAT } from '../src/app/addclient.js';
+import { nextSteps, firstTimeline, fullName, START_WHY, START_WHAT } from '../src/app/addclient.js';
 import { ACTS } from '../../supabase/functions/_shared/automations.js';
 
 test('a name from the two boxes, kept to forty characters', () => {
@@ -61,4 +61,43 @@ test('a package that waits for Monday says so', () => {
 test('the start request asks for photos and measurements only, with a line that fits the card', () => {
   assert.deepEqual(START_WHAT, ['photo', 'meas']);
   assert.ok(START_WHY.length <= 120);
+});
+
+test('one timeline through the first fortnight: the package and the first check-in on their days', () => {
+  const steps = nextSteps({
+    name: 'Aoife',
+    msg: 'Welcome {name}',
+    pkg: { name: 'Ignite', mon: true },
+    rules: [
+      { kind: 'joined', n: 3, act: 'msg', body: 'How is it going?' },
+      { kind: 'joined', n: 28, act: 'coach', body: 'Review' },
+    ],
+  });
+  const days = firstTimeline(steps, {
+    pkgStart: 2,
+    pkgSteps: [
+      { d: 0, k: 'lesson', t: 'Start here' },
+      { d: 5, k: 'habit', t: 'Water' },
+      { d: 20, k: 'note', t: 'Too late' },
+    ],
+    ckFirst: 4,
+    names: { lesson: 'Lesson', habit: 'Habit' },
+  });
+  assert.deepEqual(
+    days.map(g => [g.d, g.when, g.items.map(i => i.k)]),
+    [
+      [-1, 'Now', ['invite']],
+      [0, 'When they accept', ['msg']],
+      [2, 'Day 2', ['pkg', 'pkg:lesson']],
+      [3, 'Day 3', ['rule']],
+      [4, 'Day 4', ['ckdue']],
+      [7, 'Day 7', ['pkg:habit']],
+    ],
+  );
+  assert.equal(days[2].items[1].t, 'Lesson: Start here');
+  // with nothing after the fortnight, and no check-in set, nothing is invented
+  assert.deepEqual(
+    firstTimeline(nextSteps({ name: 'B' })).map(g => g.d),
+    [-1],
+  );
 });

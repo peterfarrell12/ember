@@ -116,3 +116,53 @@ export function nextSteps(p) {
     });
   return out;
 }
+
+/** How far ahead the timeline of a new client's start reads: their first fortnight. */
+export const START_DAYS = 14;
+
+/**
+ * "What happens next" laid on one timeline, day by day through the first fortnight (Clients C1): the lines of
+ * nextSteps, the first steps of the package they start and the day their first check-in falls due. Day 0 is the
+ * day they accept; a package's steps count from the day it starts. Read only from what is set, as nextSteps is.
+ * @param {{ when: string, t: string, k: string }[]} steps what nextSteps gave
+ * @param {{
+ *   pkgStart?: number,
+ *   pkgSteps?: { d: number, k: string, t: string }[],
+ *   ckFirst?: number | null,
+ *   names?: Record<string, string>
+ * }} [x]
+ * @returns {{ d: number, when: string, items: { k: string, t: string }[] }[]}
+ */
+export function firstTimeline(steps, x = {}) {
+  const days = new Map(),
+    put = (d, when, k, t) => {
+      if (!days.has(d)) days.set(d, { d, when, items: [] });
+      days.get(d).items.push({ k, t });
+    },
+    dayWord = d => (d === 0 ? 'When they accept' : 'Day ' + d),
+    start = Math.max(0, Math.round(x.pkgStart || 0));
+  for (const s of steps || []) {
+    const m = /^Day (\d+)$/.exec(s.when),
+      d =
+        s.when === 'Now'
+          ? -1
+          : m
+            ? +m[1]
+            : s.when === 'The Monday after'
+              ? start
+              : s.when === 'Along the way'
+                ? 999
+                : 0;
+    if (d > START_DAYS && d !== 999) continue;
+    put(d, d === start && s.when === 'The Monday after' ? dayWord(d) : s.when, s.k, s.t);
+  }
+  const names = x.names || {};
+  for (const s of x.pkgSteps || []) {
+    const d = start + Math.max(0, Math.round(s.d || 0));
+    if (d > START_DAYS || !String(s.t || '').trim()) continue;
+    put(d, dayWord(d), 'pkg:' + s.k, (names[s.k] || 'Step') + ': ' + clip(s.t, 60));
+  }
+  if (x.ckFirst != null && x.ckFirst >= 0 && x.ckFirst <= START_DAYS)
+    put(x.ckFirst, dayWord(x.ckFirst), 'ckdue', 'Their first check-in falls due');
+  return [...days.values()].sort((a, b) => a.d - b.d);
+}

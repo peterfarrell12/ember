@@ -703,13 +703,18 @@ function chWinsFor(c) {
     );
   return out.slice(0, 4);
 }
+/* a win may be offered as a result for the coach's page (Clients C2, behind FEATURES.winAsk): only for a client
+   with an account, never a sample or the coach themselves, and it opens the results ask as it is */
+const chWinAskable = c =>
+  FEATURES.winAsk === true && guided() && c && c.kind === 'live' && !!c.link && !c.self && !c.sample;
 function chWins(c) {
   const wins = chWinsFor(c);
   if (!wins.length) return '';
+  const ask = chWinAskable(c);
   return `<section class="card stack" id="chWins"><div class="between"><h2>Wins</h2><span class="muted small">Worth a word</span></div><div>${wins
     .map(
       w =>
-        `<div class="ov-n"><span class="av sm">${ic('trophy')}</span><span class="grow small" style="min-width:0">${esc(w.what)}</span><button class="btn sm ghost" data-act="chCheer" data-id="${esc(w.id)}" data-say="${esc(w.say)}">Say well done</button><button class="icon-btn" data-act="chWinOff" data-id="${esc(w.id)}" aria-label="Put this one aside">${ic('x')}</button></div>`,
+        `<div class="ov-n"><span class="av sm">${ic('trophy')}</span><span class="grow small" style="min-width:0">${esc(w.what)}</span><button class="btn sm ghost" data-act="chCheer" data-id="${esc(w.id)}" data-say="${esc(w.say)}">Say well done</button>${ask ? `<button class="btn sm ghost" data-act="chWinShare" data-link="${esc(c.link)}" data-what="${esc(w.what)}">Ask to share this</button>` : ''}<button class="icon-btn" data-act="chWinOff" data-id="${esc(w.id)}" aria-label="Put this one aside">${ic('x')}</button></div>`,
     )
     .join(
       '',
@@ -719,6 +724,10 @@ A.chCheer = ({ id, say }) => {
   queueHide(id, 14);
   chatWith(CC, say);
   renderClient();
+};
+A.chWinShare = ({ link, what }) => {
+  if (FEATURES.winAsk !== true) return;
+  A.wpResOpen({ link, what });
 };
 A.chWinOff = ({ id }) => {
   queueHide(id, 14);

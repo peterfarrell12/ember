@@ -44,6 +44,9 @@ export default [
       const next = await text(a, '#ciNext');
       assert.match(next, /What happens next, automatically/);
       assert.match(next, /An invitation to Fin/);
+      // one timeline through the first fortnight: a day's first line carries its name, the rest sit under it
+      assert.equal(await a.locator('#ciDays li[data-d="-1"].ci-d1').count(), 1);
+      assert.ok((await a.locator('#ciDays li.ci-d1').count()) >= 2, 'more than one day');
       assert.match(next, /start photos and measurements/);
       assert.ok(next.includes(prog + ', offered to them to accept'), next);
       await snap(a, 'add.one.sheet', { all: true, name: 'Coach: add a client in one screen', area: 'Adding a client' });
