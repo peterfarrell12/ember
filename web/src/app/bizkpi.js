@@ -180,6 +180,8 @@ const addMonths = (/** @type {string} */ k, /** @type {number} */ n) => {
 };
 const daysIn = (/** @type {string} */ a, /** @type {string} */ b) =>
   Math.round((dt(b).getTime() - dt(a).getTime()) / 864e5) + 1;
+/** Days from a to b, both kept. */
+export const bzDays = daysIn;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH = [
   'January',
@@ -344,7 +346,7 @@ export function seriesRanges(unit, t, n = 12) {
  * @typedef {{ id?: string, kind?: string, created_at: string, feedback?: string, feedback_at?: string | null }} BizCk
  * @typedef {{ links?: BizLink[], former?: BizFormer[], apps?: BizApp[], leads?: BizLead[], hand?: BizHand[],
  *   checkins?: BizCk[], tz?: string }} BizInput
- * @typedef {{ v: number | null, of?: number, n?: number, rows?: { id: string, n: string, d: string, src?: string }[], src?: Record<string, number>, sales?: number }} Val
+ * @typedef {{ v: number | null, of?: number, n?: number, rows?: { id: string, n: string, d: string, src?: string }[], src?: Record<string, number>, sales?: number, est?: number }} Val
  */
 
 const inR = (/** @type {string} */ d, /** @type {{ from: string, to: string }} */ r) => !!d && d >= r.from && d <= r.to;
@@ -717,6 +719,39 @@ export function salesMerge(v, row, bySrc = []) {
 }
 
 /**
+ * From lead to client, as the Sales area counted the period (sales_figures' row): leads in, contacted, calls booked,
+ * calls showed, won. Each step is what happened in the period, not only to the leads who came in it, so a step can
+ * be larger than the one before; a share of the step before is given only where it is not, and only from
+ * RATE_MIN up. Null when Sales has nothing for the period.
+ * @param {any} row
+ * @returns {{ k: string, n: string, v: number, pct: number | null }[] | null}
+ */
+export function funnelOf(row) {
+  if (!row || typeof row !== 'object') return null;
+  const steps = [
+    ['leads', 'Leads in'],
+    ['contacted', 'Contacted'],
+    ['booked', 'Calls booked'],
+    ['showed', 'Calls showed'],
+    ['won', 'Won'],
+  ];
+  /** @type {{ k: string, n: string, v: number, pct: number | null }[]} */
+  const out = [];
+  let prev = /** @type {number | null} */ (null);
+  for (const [k, n] of steps) {
+    const x = row[k];
+    if (x == null || !isFinite(+x) || +x < 0) {
+      prev = null;
+      continue;
+    }
+    const v = Math.round(+x);
+    out.push({ k, n, v, pct: prev != null && prev >= RATE_MIN && v <= prev ? v / prev : null });
+    prev = v;
+  }
+  return out.length && out.some(s => s.v > 0) ? out : null;
+}
+
+/**
  * The period in one line, made by rules from the counts in a fixed order: enquiries, clients, then what slipped
  * against a target. Only what was counted is said.
  * @param {Record<string, Val>} v
@@ -835,4 +870,41 @@ export function sampleFigures(r) {
     acv: { v: 149 },
     reply: { v: 0.86, n: 31, of: 36 },
   };
+}
+
+/* ---------- the Money area's figures ---------- */
+
+/**
+ * Money's figures (the rows of money_figures for one stretch of days, asked for with no grouping, so every row
+ * carries the period's first day as its bucket) laid over the rest. Cash collected is every
+ * payment dated in the period less refunds, whoever typed it: Sales' payments, Money's own and Stripe's, so it is
+ * the one figure for money in on every screen. Only amounts in the business's own currency are used; an amount
+ * kept in another currency is not converted, and is not drawn. A figure Money left out (nothing behind it) is not
+ * drawn either. Average client value under five paying clients is marked as an estimate.
+ * @param {Record<string, Val>} v
+ * @param {any[]} rows
+ * @param {string} [cur]
+ * @returns {Record<string, Val>}
+ */
+export function moneyMerge(v, rows, cur = 'EUR') {
+  if (!Array.isArray(rows) || !rows.length) return v;
+  const out = { ...v };
+  const one = (/** @type {string} */ key, /** @type {boolean} */ money) =>
+    rows.find(
+      r =>
+        r &&
+        r.key === key &&
+        (!money || String(r.currency || '').toUpperCase() === cur) &&
+        r.value != null &&
+        isFinite(+r.value),
+    );
+  const cash = one('cash_collected', true);
+  if (cash) out.cash = { v: +cash.value, n: cash.n ?? undefined };
+  const mrr = one('mrr', true);
+  if (mrr) out.mrr = { v: +mrr.value, n: mrr.n ?? undefined };
+  const due = one('renewals_due_30', false);
+  if (due) out.renew = { v: +due.value };
+  const acv = one('avg_client_value', true);
+  if (acv) out.acv = { v: +acv.value, n: acv.n ?? undefined, est: acv.left_out === 'estimate' ? 1 : undefined };
+  return out;
 }
