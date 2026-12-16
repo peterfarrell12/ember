@@ -494,6 +494,99 @@ try {
   await pg.emulateMedia({ colorScheme: 'light' });
   await pg.setViewportSize({ width: 1440, height: 900 });
 
+  /* ---------- round 2: the page editor as cards; a published page keeps a draft until Publish changes ---------- */
+  const edit = {
+    name: 'A published page: a new headline waits as a draft through a reload, then goes live on Publish changes',
+    want: 'Hawkeye was here',
+    ok: false,
+    steps: {},
+  };
+  try {
+    const headline = async () =>
+      ((await admin.from('coach_pages').select('headline').eq('coach_id', ws)).data || [{}])[0].headline || '';
+    const openEd = async () => {
+      await act(pg, 'tab', { tab: 'mkt' });
+      await act(pg, 'mhGo', { v: 'page' });
+      await settle(pg, 1500);
+      await act(pg, 'webOpen');
+      await pg.waitForSelector('#wpEd .wp-card', { timeout: 15000 });
+      if (
+        !(await pg
+          .locator('#wpH')
+          .isVisible()
+          .catch(() => false))
+      )
+        await pg.click('#wpEd .wp-card[data-c="head"] .wp-card-t');
+      await pg.waitForSelector('#wpH', { state: 'visible', timeout: 8000 });
+    };
+    const before = await headline();
+    await pg.setViewportSize({ width: 320, height: 700 });
+    await L.fresh(pg, true);
+    await openEd();
+    await settle(pg, 500);
+    const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (wide > 2)
+      note('P1', 'The page editor scrolls sideways at 320 with a card open', `${wide}px wider than the screen`);
+    await shot('editor-320', false);
+    await pg.fill('#wpH', edit.want);
+    await pg.locator('#wpH').blur();
+    await settle(pg, 3500);
+    await shot('editor-320-draft', false);
+    await closeSheets(pg);
+    await settle(pg, 2500);
+    edit.steps.whileDraft = (await headline()) === before ? 'visitors still read the old one' : 'went live at once';
+    await pg.setViewportSize({ width: 1440, height: 900 });
+    await L.fresh(pg, true);
+    await openEd();
+    edit.steps.afterReload = await pg.inputValue('#wpH');
+    await shot('editor-1440', false);
+    await pg.click('#wpGo');
+    await until('the headline published', async () => (await headline()) === edit.want, 10000).catch(() => {});
+    edit.steps.stored = await headline();
+    await closeSheets(pg);
+    edit.ok =
+      edit.steps.whileDraft === 'visitors still read the old one' &&
+      edit.steps.afterReload === edit.want &&
+      edit.steps.stored === edit.want;
+    if (!edit.ok) edit.why = JSON.stringify(edit.steps);
+  } catch (e) {
+    edit.why = String((e && e.message) || e)
+      .split('\n')[0]
+      .slice(0, 240);
+    await shot('editor-stopped', false);
+    await closeSheets(pg).catch(() => {});
+  }
+  console.log(`${edit.ok ? 'ok  ' : 'FAIL'} saved and read back: ${edit.name}${edit.ok ? '' : ' :: ' + edit.why}`);
+  trips.push(edit);
+
+  /* ---------- round 2: Content, and Email's follow-up sets, at a phone's width and a computer's ---------- */
+  for (const [w, h] of [
+    [320, 700],
+    [1280, 800],
+  ]) {
+    await pg.setViewportSize({ width: w, height: h });
+    await L.fresh(pg, true);
+    for (const [v, name] of [
+      ['content', 'Content'],
+      ['mail', 'Email'],
+    ]) {
+      await act(pg, 'tab', { tab: 'mkt' });
+      await act(pg, 'mhGo', { v }).catch(() => {});
+      await settle(pg, 2000);
+      const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (wide > 2) note('P1', `Marketing ${name} scrolls sideways at ${w}`, `${wide}px wider than the screen`);
+      await pg
+        .screenshot({
+          path: path.join(out, `shots/mkt-${v}@${w}-light.jpg`),
+          type: 'jpeg',
+          quality: 70,
+          fullPage: true,
+        })
+        .catch(() => {});
+    }
+  }
+  await pg.setViewportSize({ width: 1440, height: 900 });
+
   /* ---------- an Ember admin's list of what is switched on ---------- */
   try {
     must(await admin.from('ember_admins').insert({ user_id: ws }));
