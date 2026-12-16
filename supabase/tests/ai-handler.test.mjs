@@ -788,6 +788,16 @@ test('the desk allowance follows the plan only once plans are on, and a seat get
   assert.equal(deskAllowance(L, { tier: 'unlimited', limitsOn: true }), L.desk.unlimited);
   assert.equal(deskAllowance(L, { tier: 'nonsense', limitsOn: true }), L.desk.none);
   assert.equal(deskAllowance(L, { seat: 'setter' }), L.seat);
+  // a plan added as a row keeps the figure an admin gives it, and a stray key is dropped
+  const M = cleanLimits({
+    desk: { studio: 300, Bad: 5, starter: 'x', none: 'lots' },
+  });
+  assert.equal(M.desk.studio, 300);
+  assert.equal(M.desk.starter, DEFAULT_LIMITS.desk.starter);
+  assert.equal(M.desk.none, DEFAULT_LIMITS.desk.none);
+  assert.ok(!('Bad' in M.desk));
+  assert.equal(deskAllowance(M, { tier: 'studio', limitsOn: true }), 300);
+  assert.equal(deskAllowance(M, { tier: 'gym', limitsOn: true }), M.desk.none);
 });
 
 test('a task both sides use counts on the desk only when asked from the coach view; others keep their side', async () => {
@@ -992,7 +1002,9 @@ test('requests sent at once cannot all pass the last place: each is held before 
   assert.equal((await ask(down.handle, meAsk)).status, 429);
   assert.deepEqual(given, ['me']);
   // the database cannot hold it: the request still goes and is counted afterwards, as before
-  const odd = setup({ claim: async () => Promise.reject(new Error('db down')) });
+  const odd = setup({
+    claim: async () => Promise.reject(new Error('db down')),
+  });
   const r = await ask(odd.handle, meAsk);
   assert.equal(r.status, 200);
   assert.equal(odd.recorded[0].held, false);
@@ -1000,21 +1012,32 @@ test('requests sent at once cannot all pass the last place: each is held before 
 
 test('someone who does not coach has no desk: a coach task counts on their own diary', async () => {
   const sides = [];
-  const s = setup({ allowance: async () => -1, callsToday: async (id, day, side) => (sides.push(side), 0) });
+  const s = setup({
+    allowance: async () => -1,
+    callsToday: async (id, day, side) => (sides.push(side), 0),
+  });
   const r = await ask(s.handle, coachAsk);
   assert.equal(r.status, 200);
   assert.deepEqual(sides, ['me']);
   assert.equal(r.body.left.of, DEFAULT_LIMITS.diary);
   assert.equal(s.recorded[0].side, 'me');
-  const full = setup({ allowance: async () => -1, calls: DEFAULT_LIMITS.diary });
+  const full = setup({
+    allowance: async () => -1,
+    calls: DEFAULT_LIMITS.diary,
+  });
   assert.equal((await ask(full.handle, coachAsk)).body.error.code, 'personal_limit');
 });
 
 test('a coach building a programme by talking uses the desk from the coach view, a person their own diary', async () => {
   assert.ok(EITHER.has('programme_talk'));
   const sides = [];
-  const s = setup({ callsToday: async (id, day, side) => (sides.push(side), 0) });
-  const talk = { task: 'programme_talk', vars: Object.fromEntries(TASKS.programme_talk.vars.map(n => [n, 'x'])) };
+  const s = setup({
+    callsToday: async (id, day, side) => (sides.push(side), 0),
+  });
+  const talk = {
+    task: 'programme_talk',
+    vars: Object.fromEntries(TASKS.programme_talk.vars.map(n => [n, 'x'])),
+  };
   await ask(s.handle, { ...talk, side: 'coach' });
   await ask(s.handle, talk);
   assert.deepEqual(sides, ['coach', 'me']);
