@@ -84,6 +84,7 @@ export default {
       'src:attnWhyHtml',
       'src:A.attnOpen',
       'src:A.attnReset',
+      'test:who needs the coach is one rule',
     ]),
     f('A5 One rule', 'A cycle is never a reason; paused and the coach as their own client are left out', [
       'test:a cycle is never a reason',
@@ -93,11 +94,12 @@ export default {
     f(
       'A1 Hand-over',
       'From sales leads a new client’s Check-in tab for their first fortnight, with a dot until read and a To do row',
-      ['src:function hoFirst', 'src:hoQueueRows', 'src:data-tour="client.hand"'],
+      ['src:function hoFirst', 'src:hoQueueRows', 'src:data-tour="client.hand"', 'test:Joined from sales'],
     ),
     f('A1 Hand-over', 'Qualifying answers linked to the profile can be ticked into the coach’s record', [
       'src:LEAD_LINKS',
       'src:A.hoCopy',
+      'test:hoCopy',
     ]),
     // ---- A2: the first fortnight for the coach ----
     f('A2 First fortnight', 'Day of 14 and the first marks on a new client’s page', [
