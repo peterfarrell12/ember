@@ -154,9 +154,14 @@ test('snacks and drinks are core foods, and drinks are poured in millilitres', (
    each line is a search and what the product and its brand must read like. Add a line when one is found wanting. */
 test('branded searches find a product of that brand first', () => {
   const X = loadSearch();
-  X.DB.br = JSON.parse(fs.readFileSync(new URL('../../prototype/app/foods-brands.json', import.meta.url), 'utf8'));
-  X.DB.L.br = X.DB.br.map(r => X.norm(r[0] + ' ' + r[1]));
-  X.DB.st.br = 'ready';
+  for (const [k, file] of [
+    ['br', 'foods-brands.json'],
+    ['more', 'foods-brands-more.json'],
+  ]) {
+    X.DB[k] = JSON.parse(fs.readFileSync(new URL('../data/' + file, import.meta.url), 'utf8'));
+    X.DB.L[k] = X.DB[k].map(r => X.norm(r[0] + ' ' + r[1]));
+    X.DB.st[k] = 'ready';
+  }
   const cases = JSON.parse(fs.readFileSync(new URL('./brand-searches.json', import.meta.url), 'utf8'));
   let first = 0;
   const misses = [];

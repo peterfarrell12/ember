@@ -1,7 +1,9 @@
-// Vite plugin: serve and ship the food lists. Three come from prototype/app, so there is no second
-// 12 MB copy in git; the UK list (web/data/foods-uk.json, made by web/scripts/build-uk-foods.py from
-// the UK government's food composition dataset) is the web app's own, and so is the core ingredients list
-// (web/data/foods-core.json, made by web/scripts/build-core-foods.mjs from web/data/core-foods.txt).
+// Vite plugin: serve and ship the food lists. The everyday list (USDA) comes from prototype/app. The rest are
+// the web app's own, under web/data: the UK list (foods-uk.json, made by web/scripts/build-uk-foods.py from
+// the UK government's food composition dataset), the core ingredients list (foods-core.json, made by
+// web/scripts/build-core-foods.mjs from core-foods.txt) and the two branded lists (foods-brands.json and
+// foods-brands-more.json, made by web/scripts/build-brand-foods.mjs from Open Food Facts: products sold in
+// Ireland and the UK first). The prototype keeps its own older branded lists.
 //
 // In a build each list is written with a fingerprint of its contents in its name
 // (foods-generic.3fa9c1d2.json), so a browser can be told to keep it for a year: the name only
@@ -27,7 +29,7 @@ const HEADERS = `/sw.js
 `;
 
 export default function foodData({ dir, own }) {
-  const where = name => path.join(name === LISTS.uk || name === LISTS.core ? own : dir, name);
+  const where = name => path.join(name === LISTS.gen ? dir : own, name);
   const read = name => fs.readFileSync(where(name));
   const stamped = name =>
     name.replace(/\.json$/, '.' + crypto.createHash('sha256').update(read(name)).digest('hex').slice(0, 8) + '.json');
