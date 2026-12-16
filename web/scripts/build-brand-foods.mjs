@@ -1,0 +1,302 @@
+// Builds the two branded food lists (web/data/foods-brands.json and foods-brands-more.json) from Open Food
+// Facts' full export, choosing products by where they are sold: Ireland and the UK first (owner's approval,
+// 16 December 2026, of "More Irish and UK foods: the plan": https://claude.ai/artifact/4vrbH3cfFXAYhCtwR2K7YR).
+//
+//   curl -sL https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz | gunzip \
+//     | node web/scripts/build-brand-foods.mjs
+//   node web/scripts/build-brand-foods.mjs path/to/en.openfoodfacts.org.products.csv
+//
+// The export is about 1 GB compressed, so it is read as a stream and never kept. The "Food lists" workflow
+// (.github/workflows/food-lists.yml) runs this on GitHub and puts the result on a branch to review.
+//
+// The rules:
+//   - Every figure is the label's as Open Food Facts holds it, per 100 g or 100 ml. Nothing is typed in or
+//     worked out, and a figure the product does not give is left unknown.
+//   - A product is kept only if it passes the checks a scanned barcode passes (`fromOpenFoodFacts` in the
+//     `product` server function): a name, energy, protein, carbohydrate and fat, with the energy agreeing
+//     with the macros. Its name is tidied the same way.
+//   - "Sold in Ireland" and "sold in the UK" are Open Food Facts' own countries tags. Only a product with no
+//     country at all is placed by its barcode (539 is Irish-registered, 50 is the UK range).
+//   - One row a barcode. The same product entered twice under the same name, brand, figures and pack is one row.
+//   - Most products sold only elsewhere are left out; the most scanned of them are kept for holidays and
+//     imported food. A product left out is still found by scanning its barcode.
+//
+// A row: [name, brand, kcal, protein, carbs, fat, fibre, sugars, saturates, salt, serving g, pack g,
+//         barcode, scans, sold]. Sugars, saturates and salt are -1 when unknown. `sold` is 1 for Ireland,
+//         2 for the UK, 3 for both and 0 for elsewhere.
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { cleanCode, fromOpenFoodFacts } from '../../supabase/functions/product/handler.js';
+
+export const SOLD_IE = 1;
+export const SOLD_UK = 2;
+export const DEFAULTS = { first: 45000, local: 160000, world: 12000 };
+
+const plain = s =>
+  String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/* The shops whose own-brand food people search for by the shop's name. Each is written many ways by the
+   volunteers who type products in; these are folded to one spelling so "tesco" finds them all. A sub-brand
+   keeps its name with the shop in front ("Lidl Milbona"), since that is how people look for it. */
+export const RETAILERS = [
+  ['Tesco', ['tesco', 'tesco ireland', 'tesco stores', 'tesco stores ltd']],
+  ['Dunnes Stores', ['dunnes stores', 'dunnes', 'dunnes store']],
+  ['SuperValu', ['supervalu', 'super valu', 'supervalue']],
+  ['Centra', ['centra']],
+  ['Spar', ['spar']],
+  ['Aldi', ['aldi', 'aldi stores', 'aldi ireland', 'aldi uk']],
+  ['Lidl', ['lidl', 'lidl ireland', 'lidl uk', 'lidl gb']],
+  ["Sainsbury's", ['sainsbury s', 'sainsburys', 'sainsbury', 'by sainsbury s', 'j sainsbury']],
+  ['Marks & Spencer', ['marks spencer', 'marks spencers', 'marks and spencer', 'm s', 'm s food', 'marks spencer food']],
+  ['Asda', ['asda']],
+  ['Morrisons', ['morrisons', 'morrison', 'wm morrison', 'morrison s']],
+  ['Waitrose', ['waitrose', 'waitrose partners', 'waitrose and partners', 'waitrose ltd']],
+  ['Co-op', ['co op', 'coop', 'the co operative', 'co operative', 'the co op', 'co op food']],
+  ['Iceland', ['iceland', 'iceland foods']],
+  ['Ocado', ['ocado']],
+  ['Londis', ['londis']],
+  ['Mace', ['mace']],
+  ['Boots', ['boots']],
+];
+const RETAILER_OF = new Map(RETAILERS.flatMap(([name, ways]) => ways.map(w => [w, name])));
+
+/** The brand shown beside a product: the first one given, with a shop's name folded to one spelling. */
+export function brandOf(brands) {
+  const list = String(brands || '')
+    .split(',')
+    .map(b => b.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  if (!list.length) return '';
+  const shopAt = list.findIndex(b => RETAILER_OF.has(plain(b)));
+  if (shopAt < 0) return list[0].slice(0, 40);
+  const shop = RETAILER_OF.get(plain(list[shopAt]));
+  if (shopAt === 0) return shop;
+  const sub = list[0];
+  // "Tesco Finest" already names its shop
+  return (plain(sub).startsWith(plain(shop)) ? sub : shop + ' ' + sub).slice(0, 40);
+}
+
+/** Where a product is sold, from Open Food Facts' countries tags; by its barcode only when it has none. */
+export function soldIn(tags, code) {
+  const t = String(tags || '')
+    .toLowerCase()
+    .split(',')
+    .map(x => x.trim())
+    .filter(Boolean);
+  if (!t.length) {
+    const c = String(code || '');
+    if (c.length !== 13) return 0;
+    return c.startsWith('539') ? SOLD_IE : c.startsWith('50') ? SOLD_UK : 0;
+  }
+  let sold = 0;
+  if (t.includes('en:ireland')) sold |= SOLD_IE;
+  if (t.includes('en:united-kingdom')) sold |= SOLD_UK;
+  return sold;
+}
+
+const r1 = x => Math.round(x * 10) / 10;
+const r2 = x => Math.round(x * 100) / 100;
+const orUnknown = (x, round) => (x == null ? -1 : round(x));
+
+/**
+ * One product of the export, as an object of its named columns, to a row; or null with the reason it was
+ * left out. The checks are the `product` server function's, so the lists and a scan agree.
+ */
+export function rowFrom(p) {
+  const code = cleanCode(p.code);
+  if (!code) return { no: 'code' };
+  const brand = brandOf(p.brands);
+  const got = fromOpenFoodFacts({
+    product_name: p.product_name,
+    brands: brand,
+    serving_quantity: p.serving_quantity,
+    product_quantity: p.product_quantity,
+    nutriments: {
+      'energy-kcal_100g': p['energy-kcal_100g'],
+      'energy-kj_100g': p['energy-kj_100g'] !== '' && p['energy-kj_100g'] != null ? p['energy-kj_100g'] : p.energy_100g,
+      proteins_100g: p.proteins_100g,
+      carbohydrates_100g: p.carbohydrates_100g,
+      fat_100g: p.fat_100g,
+      'saturated-fat_100g': p['saturated-fat_100g'],
+      sugars_100g: p.sugars_100g,
+      fiber_100g: p.fiber_100g,
+      salt_100g: p.salt_100g,
+    },
+  });
+  if (!got) return { no: 'figures' };
+  if (got.name.length < 2) return { no: 'name' };
+  const scans = Math.max(0, Math.round(Number(p.unique_scans_n) || 0));
+  return {
+    row: [
+      got.name,
+      brand,
+      Math.round(got.kcal),
+      r1(got.p),
+      r1(got.c),
+      r1(got.f),
+      got.fi == null ? 0 : r1(got.fi),
+      orUnknown(got.su, r1),
+      orUnknown(got.sf, r1),
+      orUnknown(got.salt, r2),
+      got.serving_g ? r1(got.serving_g) : 0,
+      got.pack_g ? r1(got.pack_g) : 0,
+      code,
+      scans,
+      soldIn(p.countries_tags, code),
+    ],
+  };
+}
+
+const bare = code => String(code).replace(/^0+/, '');
+const sameAs = r => [plain(r[0]), plain(r[1]), r[2], r[3], r[4], r[5], r[11]].join('|');
+/* of two entries for one product, the more scanned; then the one that says more */
+const fuller = r => r[13] * 10 + (r[1] ? 2 : 0) + (r[7] >= 0 ? 1 : 0) + (r[8] >= 0 ? 1 : 0) + (r[9] >= 0 ? 1 : 0) + (r[10] ? 1 : 0);
+const better = (a, b) => (fuller(b) > fuller(a) ? b : a);
+
+/** Takes rows as they come and gives back the two lists and what was counted on the way. */
+export function collector(opts = {}) {
+  const { first, local, world } = { ...DEFAULTS, ...opts };
+  const byCode = new Map();
+  const left = { code: 0, figures: 0, name: 0, twice: 0 };
+  let read = 0;
+  return {
+    add(p) {
+      read++;
+      const got = rowFrom(p);
+      if (!got.row) return void left[got.no]++;
+      const k = bare(got.row[12]),
+        was = byCode.get(k);
+      if (was) left.twice++;
+      byCode.set(k, was ? better(was, got.row) : got.row);
+    },
+    done() {
+      const once = new Map();
+      for (const r of byCode.values()) {
+        const k = sameAs(r),
+          was = once.get(k);
+        if (was) left.twice++;
+        once.set(k, was ? better(was, r) : r);
+      }
+      const byScans = (a, b) => b[13] - a[13] || (a[12] < b[12] ? -1 : 1);
+      const all = [...once.values()];
+      const here = all.filter(r => r[14]).sort(byScans),
+        away = all.filter(r => !r[14]).sort(byScans);
+      const kept = here.slice(0, local);
+      /* the first list is what loads first: every product sold in Ireland, then the most scanned of the UK's */
+      const irish = kept.filter(r => r[14] & SOLD_IE),
+        uk = kept.filter(r => !(r[14] & SOLD_IE));
+      const room = Math.max(0, first - irish.length);
+      const br = irish.concat(uk.slice(0, room)).sort(byScans),
+        more = uk
+          .slice(room)
+          .concat(away.slice(0, world))
+          .sort(byScans);
+      const count = (rows, test) => rows.reduce((n, r) => n + (test(r) ? 1 : 0), 0);
+      const both = br.concat(more);
+      const shops = Object.fromEntries(
+        RETAILERS.map(([name]) => [name, count(both, r => r[1] === name || r[1].startsWith(name + ' '))]),
+      );
+      return {
+        br,
+        more,
+        stats: {
+          read,
+          passed: all.length,
+          left,
+          soldHere: here.length,
+          soldElsewhere: away.length,
+          first: br.length,
+          second: more.length,
+          ireland: count(both, r => r[14] & SOLD_IE),
+          irelandOnly: count(both, r => r[14] === SOLD_IE),
+          uk: count(both, r => r[14] & SOLD_UK),
+          elsewhere: count(both, r => !r[14]),
+          irishBarcode: count(both, r => r[12].length === 13 && r[12].startsWith('539')),
+          shops,
+        },
+      };
+    },
+  };
+}
+
+const NEEDED = ['code', 'product_name', 'brands', 'countries_tags', 'proteins_100g', 'carbohydrates_100g', 'fat_100g'];
+const WANTED = [
+  'energy-kcal_100g',
+  'energy-kj_100g',
+  'energy_100g',
+  'saturated-fat_100g',
+  'sugars_100g',
+  'fiber_100g',
+  'salt_100g',
+  'serving_quantity',
+  'product_quantity',
+  'unique_scans_n',
+];
+
+/** Reads the export (tab-separated, one product a line, its first line the column names) from a stream. */
+export async function readExport(input, each) {
+  const lines = readline.createInterface({ input, crlfDelay: Infinity });
+  let at = null;
+  for await (const line of lines) {
+    const cells = line.split('\t');
+    if (!at) {
+      const cols = new Map(cells.map((c, i) => [c.trim(), i]));
+      const missing = NEEDED.filter(c => !cols.has(c));
+      if (missing.length) throw new Error('The export has no column named ' + missing.join(', '));
+      if (!cols.has('energy-kcal_100g') && !cols.has('energy_100g') && !cols.has('energy-kj_100g'))
+        throw new Error('The export has no energy column');
+      const absent = WANTED.filter(c => !cols.has(c));
+      if (absent.length) console.error('Columns not in this export, left unknown: ' + absent.join(', '));
+      at = NEEDED.concat(WANTED)
+        .filter(c => cols.has(c))
+        .map(c => [c, cols.get(c)]);
+      continue;
+    }
+    const p = {};
+    for (const [name, i] of at) p[name] = cells[i] ?? '';
+    each(p);
+  }
+  if (!at) throw new Error('The export was empty');
+}
+
+const write = (file, rows) => fs.writeFileSync(file, '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n');
+
+async function main() {
+  const args = process.argv.slice(2);
+  const opt = name => {
+    const i = args.indexOf('--' + name);
+    return i >= 0 ? Number(args.splice(i, 2)[1]) : undefined;
+  };
+  const opts = Object.fromEntries(
+    Object.keys(DEFAULTS)
+      .map(k => [k, opt(k)])
+      .filter(([, v]) => Number.isFinite(v)),
+  );
+  const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../data');
+  const c = collector(opts);
+  await readExport(args[0] ? fs.createReadStream(args[0]) : process.stdin, p => c.add(p));
+  const { br, more, stats } = c.done();
+  /* a broken or cut-off download must never replace good lists */
+  if (stats.read < 1000000 || br.length < 20000)
+    throw new Error(`Only ${stats.read} products read and ${br.length} kept: the export looks cut short. Nothing written.`);
+  write(path.join(out, 'foods-brands.json'), br);
+  write(path.join(out, 'foods-brands-more.json'), more);
+  fs.writeFileSync(
+    path.join(out, 'foods-brands-stats.json'),
+    JSON.stringify({ built: new Date().toISOString().slice(0, 10), ...stats }, null, 2) + '\n',
+  );
+  console.log(JSON.stringify(stats, null, 2));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main().catch(e => {
+    console.error(e.message);
+    process.exit(1);
+  });
