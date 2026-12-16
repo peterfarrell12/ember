@@ -704,8 +704,10 @@ export function salesMerge(v, row, bySrc = []) {
     if (r && n(r.leads)) src[r.k || 'unknown'] = (src[r.k || 'unknown'] || 0) + (n(r.leads) || 0);
   if (n(row.leads) != null) out.leads = { v: n(row.leads), src, sales: 1 };
   if (n(row.booked) != null) out.calls = { v: n(row.booked) };
+  // showed out of showed and no shows, as the Sales report says it: a call with no answer yet, or still to
+  // come, is in neither
   const sh = n(row.showed),
-    no = n(row.noout);
+    no = n(row.noshow);
   if (sh != null && no != null && sh + no > 0) out.show = { v: sh / (sh + no), n: sh, of: sh + no };
   const wn = n(row.wonOfShowed),
     of = n(row.showedLeads);

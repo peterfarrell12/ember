@@ -49,7 +49,7 @@ export function callTypeClean(t) {
 }
 /** A call type to begin with, for a coach who has none: one half-hour call, booked a day ahead. */
 export const CALL_STARTER = () =>
-  callTypeClean({ id: 'intro', n: 'Intro call', mins: 30, after: 15, notice: 24, ahead: 21, where: 'Video call' });
+  callTypeClean({ id: 'intro', n: 'Intro call', mins: 30, after: 15, notice: 24, ahead: 7, where: 'Video call' });
 
 export const slTzOk = tz => {
   try {
@@ -155,6 +155,93 @@ export function zoneTime(date, tm, tz) {
   return Math.max(ms, was);
 }
 export const plusDay = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+/* ---------- time to first reply: working time only ---------- */
+/** Until the owner says otherwise: answer within an hour, Monday to Friday, nine to six. Monday is 0. */
+export const SL_REPLY0 = { mins: 60, days: [0, 1, 2, 3, 4], from: '09:00', to: '18:00' };
+export const SL_REPLY_PICK = /** @type {[number, string][]} */ ([
+  [15, '15 minutes'],
+  [30, '30 minutes'],
+  [60, '1 hour'],
+  [120, '2 hours'],
+  [240, '4 hours'],
+]);
+/**
+ * The owner's replying hours, made safe, as the database's sales_reply_set reads them.
+ * @param {any} settings
+ * @returns {{ mins: number, days: number[], from: string, to: string, tz: string }}
+ */
+export function replySet(settings) {
+  const r = (settings && typeof settings.reply === 'object' && settings.reply) || {},
+    days = Array.isArray(r.days)
+      ? [...new Set(r.days.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort()
+      : [],
+    hours = HHMM.test(r.from) && HHMM.test(r.to) && r.from < r.to,
+    tz = (settings && settings.calls && settings.calls.tz) || (settings && settings.tz) || '';
+  return {
+    mins: int(r.mins, SL_REPLY0.mins, 5, 2880),
+    days: days.length ? days : SL_REPLY0.days.slice(),
+    from: hours ? r.from : SL_REPLY0.from,
+    to: hours ? r.to : SL_REPLY0.to,
+    tz: slTzOk(tz) ? tz : 'Europe/Dublin',
+  };
+}
+/**
+ * Working minutes between two moments by those hours: the clock stands still outside them. It must count as
+ * the database's sales_work_mins does (at most 60 days are walked).
+ * @param {string | number | Date} a @param {string | number | Date} b @param {ReturnType<typeof replySet>} set
+ */
+export function workMins(a, b, set) {
+  const t0 = new Date(a).getTime(),
+    t1 = new Date(b).getTime();
+  if (!isFinite(t0) || !isFinite(t1) || t1 <= t0) return 0;
+  const d0 = zoneParts(t0, set.tz).date,
+    dEnd = zoneParts(t1, set.tz).date;
+  let n = 0;
+  for (let i = 0, d = d0; i <= 60 && d <= dEnd; i++, d = plusDay(d, 1)) {
+    // Monday is 0 here; a date's own weekday is read at noon so no clock change moves it
+    const dow = (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    if (!set.days.includes(dow)) continue;
+    const s = Math.max(zoneTime(d, set.from, set.tz), t0),
+      e = Math.min(zoneTime(d, set.to, set.tz), t1);
+    if (e > s) n += (e - s) / 6e4;
+  }
+  return Math.round(n);
+}
+/** Is this moment inside the replying hours? */
+export function inHours(at, set) {
+  const p = zoneParts(at, set.tz),
+    dow = (new Date(p.date + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  return set.days.includes(dow) && p.tm >= set.from && p.tm < set.to;
+}
+/** A stretch of working time in words: "12 min", "3 h", "3 h 20 min". */
+export function minsWords(m) {
+  const n = Math.max(0, Math.round(Number(m) || 0));
+  if (n < 1) return 'under a minute';
+  if (n < 60) return n + ' min';
+  const h = Math.floor(n / 60),
+    r = n % 60;
+  return h + ' h' + (r && h < 10 ? ' ' + r + ' min' : '');
+}
+/**
+ * How long someone new has waited, in working time, and whether that is past what the owner aims for.
+ * Out of hours with nothing on the clock yet, it says so and never warns.
+ * @param {string} at when they came in @param {number} now @param {ReturnType<typeof replySet>} set
+ */
+export function waitFacts(at, now, set) {
+  const mins = workMins(at, now, set),
+    open = inHours(now, set);
+  return {
+    mins,
+    late: mins >= set.mins,
+    words:
+      mins < 1
+        ? open
+          ? 'just in'
+          : 'out of hours'
+        : 'waiting ' + (mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h'),
+  };
+}
 
 /* ---------- what is free ---------- */
 /**

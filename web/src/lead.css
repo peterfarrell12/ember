@@ -302,3 +302,18 @@ textarea.ld-in {
     accent-color: var(--ember);
   }
 }
+
+/* after they book: the coach's own line and link */
+.ld-after {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ld-after h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.ld-after p {
+  margin: 0;
+}

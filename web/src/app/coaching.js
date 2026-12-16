@@ -1394,6 +1394,8 @@ export function coachingApi(client, userId) {
     salesCallOutcome: (id, outcome) => rpc('sales_call_outcome', { p_id: id, p_outcome: outcome }),
     /** whether the lead's pages are on (Ember's switch and the workspace's own), and the owner's page address */
     salesPubState: ws => rpc('sales_pub_state', { p_ws: ws }),
+    /** An Ember admin: the switches and keys the lead's side waits on, and two counts. Names nobody. */
+    salesAdminState: () => rpc('sales_admin_state', {}),
     salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
     salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
     salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),
@@ -1421,6 +1423,7 @@ export function coachingApi(client, userId) {
     salesMerge: (keep, drop) => rpc('sales_lead_merge', { p_keep: keep, p_drop: drop }),
     salesBulk: (ws, ids, what) => rpc('sales_leads_bulk', { p_ws: ws, p_ids: ids, p: what }),
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
+    salesWhy: (ws, from, to) => rpc('sales_why', { p_ws: ws, p_from: from, p_to: to }),
   };
 }
 

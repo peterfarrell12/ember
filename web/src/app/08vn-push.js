@@ -392,6 +392,9 @@ function pushGo(url) {
   }
   if (go === 'calls' && isCoach()) return void A.coSlots();
   if (go === 'leads') return void A.coLeads();
+  // Sales: one person's page, or the Calls view
+  if (go === 'sl' && A.slOpen) return void A.slOpen(id ? { lead: id } : {});
+  if (go === 'slc' && A.slOpen) return void A.slOpen({ view: 'calls' });
   if (go === 'pay') return void A.payHome();
   if (go === 'plan') return void A.payPlan();
   if (isCoach() && bellOn()) A.bell();

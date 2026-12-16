@@ -50,7 +50,12 @@ function slStandApi() {
   if (!w.salesHome) {
     const leads =
       w.leads === 'people'
-        ? sampleLeads(Date.now()).map(l => ({ ...l, sample: false, id: l.id.replace('sample-', 'lead-') }))
+        ? // the tests' own world starts with no call booked; the sample itself has the calls its board shows
+          sampleLeads(Date.now()).map(({ _calls, ...l }) => ({
+            ...l,
+            sample: false,
+            id: l.id.replace('sample-', 'lead-'),
+          }))
         : w.leads || [];
     window.__salesStand = Object.assign(
       salesLocal({
@@ -61,8 +66,9 @@ function slStandApi() {
         settings: w.settings || {},
         live: !!w.live,
         slug: w.slug || '',
+        adminState: w.adminState,
       }),
-      { me: 'me', seatOnly: !!w.seatOnly },
+      { me: 'me', seatOnly: !!w.seatOnly, admin: !!w.admin },
     );
   }
   return window.__salesStand;
@@ -147,6 +153,7 @@ async function slLoad(force) {
       SLS.owed = SLS.owed || [];
     }
     SLS.at = Date.now();
+    slnRefTidy();
     if (SLS.open && !slLead(SLS.open)) SLS.open = '';
   } catch (e) {
     if (SLS.home === undefined) SLS.home = null;
@@ -245,6 +252,8 @@ function slPage() {
               : view === 'list'
                 ? slToolsRow() + slList()
                 : slFigRow() +
+                  slnShowCard() +
+                  slnDayCard() +
                   slcTodayCard() +
                   slPoolCard() +
                   slxOwedCard() +
@@ -478,7 +487,11 @@ function slFlag(l) {
   if (f.late) return `<span class="sl-flag due">${esc(l.next.what)}: was ${esc(inDate(l.next.due))}</span>`;
   if (f.due)
     return `<span class="sl-flag due">${esc(l.next.what)}: today${l.next.tm ? ' ' + esc(l.next.tm) : ''}</span>`;
-  if (f.fresh) return `<span class="sl-flag new">New · ${slAgo(l.at)}</span>`;
+  if (f.fresh) {
+    // working time only: the clock stands still outside the owner's replying hours
+    const w = waitFacts(l.at, Date.now(), replySet(SLS.settings));
+    return `<span class="sl-flag new ${w.late ? 'late' : ''}" data-wait="${w.mins}">New · ${esc(w.words)}</span>`;
+  }
   if (f.waiting) return `<span class="sl-flag wait">They wrote ${slAgo(l.lastAt)} ago</span>`;
   if (f.quiet) return `<span class="sl-flag quiet">Quiet ${leadQuiet(l, Date.now())} days</span>`;
   if (l.next) return `<span class="sl-flag">${esc(l.next.what)}: ${esc(inDate(l.next.due))}</span>`;
@@ -546,7 +559,9 @@ A.slTaskTick = async ({ id, lead }, el) => {
   try {
     await (await slApi()).salesTaskDone(id, true);
     delete SLS.one[lead];
+    slnAfter(lead, 'done');
     await slLoad(true);
+    if (SLS.open === lead) await slOneLoad(lead, true);
     render();
     toast('Follow-up done.', 'good', { act: 'slTaskUntick', label: 'Undo', data: { id, lead } });
   } catch (e) {
@@ -783,7 +798,7 @@ function slWonSheet(l, s) {
   SLS.mv = { id: l.id, to: s.k, from: l.stage };
   const money = slMoney();
   openSheet(
-    `${sh(leadName(l) + ': ' + s.n)}<div class="sheet-b stack"><p class="small muted">Well done. ${money ? 'What they agreed to pay goes into your figures as cash contracted. It is your own record: Ember takes no payment here.' : 'This goes into the team’s figures as a sale.'}</p>
+    `${sh(leadName(l) + ': ' + s.n)}<div class="sheet-b stack"><p class="small muted">Well done. ${money ? 'What they agreed to pay goes into your figures as cash contracted. It is your own record: Ember takes no payment here.' : 'This goes into the figures as a sale.'}</p>
     ${money ? `<label class="f">What it is worth, in ${esc(slCur())}<input class="inp" id="slWonVal" inputmode="decimal" maxlength="10" value="${l.value != null ? esc(String(l.value)) : ''}" placeholder="Such as 1200"></label>${l.value != null ? `<p class="tiny muted" id="slWonStands">Left empty, the ${esc(moneyWords(l.value, slCur()))} you expected stands as what it was worth.</p>` : ''}` : ''}
     <label class="f">What they bought, if you want to say<input class="inp" id="slWonOffer" maxlength="60" placeholder="Such as: 12 weeks of coaching"></label>${slShutHtml(l)}
     ${l.link || l.sample ? '' : `<p class="tiny muted">They become a client in Ember once you invite them and they accept. You can invite them from their page.</p>`}</div>
@@ -810,13 +825,29 @@ const SL_SORT = {
   next: ['Next step', (a, b) => String((a.next || {}).due || '9').localeCompare(String((b.next || {}).due || '9'))],
   value: ['Worth', (a, b) => (Number(b.value) || 0) - (Number(a.value) || 0)],
   at: ['Came in', (a, b) => String(b.at).localeCompare(String(a.at))],
+  fit: [
+    'Best fit',
+    (a, b) => slFitRank(a) - slFitRank(b) || String(b.lastAt || b.at).localeCompare(String(a.lastAt || a.at)),
+  ],
 };
+/* the fit mark, by the workspace's own rules; offered as a way to sort only once rules are set */
+function slFitOf(l) {
+  const qs = qualOf(SLS.settings);
+  return fitMark(l.qual, fitOf(SLS.settings, qs), qs);
+}
+const slFitRank = l => fitRank(slFitOf(l));
+function slFitPill(l) {
+  const m = slFitOf(l);
+  return m ? `<span class="pill sl-fit-p" data-k="${m.k}">${FIT_WORDS[m.k]}</span>` : '';
+}
+const slFitOn = () => fitOf(SLS.settings, qualOf(SLS.settings)).length > 0;
 function slList() {
   const rows = slShown()
       .slice()
       .sort((SL_SORT[SLS.sort] || SL_SORT.last)[1]),
     money = slMoney(),
-    cols = ['name', 'stage', 'last', 'next', ...(money ? ['value'] : []), 'at'];
+    fit = slFitOn(),
+    cols = ['name', 'stage', ...(fit ? ['fit'] : []), 'last', 'next', ...(money ? ['value'] : []), 'at'];
   if (!rows.length) return `<section class="card" id="slList"><p class="empty">Nobody matches.</p></section>`;
   if (!slDesk())
     return `<section class="card sl-grp" id="slList" data-tour="sales.list"><div class="between"><p class="small muted">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</p><button class="link" data-act="slSortMenu">Sorted by ${SL_SORT[SLS.sort][0].toLowerCase()}</button></div><div class="sl-rows">${rows.map(l => slRow(l)).join('')}</div></section>`;
@@ -825,7 +856,7 @@ function slList() {
   return `<section class="card sl-tblw" id="slList" data-tour="sales.list"><table class="sl-tbl"><thead><tr>${cols.map(th).join('')}<th>Source</th>${slTeam() ? '<th>Setter</th>' : ''}</tr></thead><tbody>${rows
     .map(
       l =>
-        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td><td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
+        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td>${fit ? `<td>${slFitPill(l)}</td>` : ''}<td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
     )
     .join('')}</tbody></table></section>`;
 }
@@ -837,7 +868,7 @@ A.slSortMenu = (d, el) =>
   openMenu(
     el,
     Object.entries(SL_SORT)
-      .filter(([k]) => k !== 'value' || slMoney())
+      .filter(([k]) => (k !== 'value' || slMoney()) && (k !== 'fit' || slFitOn()))
       .map(([k, v]) => ({ act: 'slSort', data: { k }, label: v[0], on: SLS.sort === k })),
   );
 document.addEventListener('keydown', e => {
@@ -918,6 +949,8 @@ A.slStages = () => {
   SLS.ed = {
     stages: SLS.stages.map(s => ({ ...s })),
     quiet: slQuietDays(),
+    reply: replySet(SLS.settings),
+    follow: followSet(SLS.settings),
     cur: slCur(),
     seatMoney: !!SLS.settings.seatMoney,
   };
@@ -946,6 +979,32 @@ function slEdDraw() {
     <div class="row" style="gap:8px;flex-wrap:wrap">${ed.stages.length < SL_STAGE_MAX && ed.stages.filter(s => s.kind === 'working').length < 4 ? `<button class="btn sm ghost" data-act="slEdAdd" data-kind="working">${ic('plus')} A stage for people you are talking to</button>` : ''}${ed.stages.length < SL_STAGE_MAX && !ed.stages.some(s => s.kind === 'offer') ? `<button class="btn sm ghost" data-act="slEdAdd" data-kind="offer">${ic('plus')} An “Offer made” stage</button>` : ''}</div>
     <div class="grp">Going quiet</div>
     <label class="f">Days with nothing said or planned before someone is “going quiet”<input class="inp" type="number" min="1" max="30" id="slEdQuiet" value="${ed.quiet}" style="max-width:120px"></label>
+    <div class="grp">Following up</div>
+    <p class="small muted">After you write down a conversation, Ember offers these days for the next follow-up. Nothing is set until you choose one.</p>
+    <label class="f">Days between follow-ups<input class="inp" id="slEdCad" inputmode="numeric" maxlength="20" value="${esc(ed.follow.days.join(', '))}" placeholder="1, 3, 7" style="max-width:180px"></label>
+    <label class="f">Messages with no reply before the last try<select class="inp" id="slEdTries" style="max-width:120px">${[2, 3, 4, 5, 6].map(n => `<option ${n === ed.follow.tries ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <div class="grp">Answering new people</div>
+    <p class="small muted">Someone new shows how long they have waited, and turns amber past what you aim for. Only your working time counts: the clock stands still outside these hours.</p>
+    <label class="f">Aim to answer within<select class="inp" id="slEdRm" style="max-width:180px">${SL_REPLY_PICK.concat(
+      SL_REPLY_PICK.some(([m]) => m === ed.reply.mins) ? [] : [[ed.reply.mins, minsWords(ed.reply.mins)]],
+    )
+      .map(([m, w]) => `<option value="${m}" ${m === ed.reply.mins ? 'selected' : ''}>${w}</option>`)
+      .join('')}</select></label>
+    <div class="row" style="gap:var(--s2);flex-wrap:wrap"><label class="f">From<input class="inp" type="time" id="slEdRf" value="${esc(ed.reply.from)}" style="max-width:130px"></label><label class="f">To<input class="inp" type="time" id="slEdRt" value="${esc(ed.reply.to)}" style="max-width:130px"></label></div>
+    <div class="row" style="gap:var(--s1);flex-wrap:wrap" id="slEdRd">${[
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+    ]
+      .map(
+        (d, i) =>
+          `<button type="button" class="chip ${ed.reply.days.includes(i) ? 'on' : ''}" data-act="slEdRday" data-i="${i}" aria-pressed="${ed.reply.days.includes(i)}">${d}</button>`,
+      )
+      .join('')}</div>
     <div class="grp">Money</div>
     <label class="f">Currency for your sales figures<select class="inp" id="slEdCur" style="max-width:160px">${SL_CUR.map(c => `<option ${c === ed.cur ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
     ${slTeam() ? `<button class="chk" id="slEdSeat" data-act="slEdSeat" aria-pressed="${ed.seatMoney}"><span class="tb"></span><span>Let setters and closers see what a lead is worth and the money in their own figures</span></button>` : ''}`;
@@ -954,6 +1013,23 @@ I.slEdName = el => (SLS.ed.stages[+el.dataset.i].n = el.value);
 const slEdKeep = () => {
   if ($('#slEdQuiet')) SLS.ed.quiet = Math.max(1, Math.min(30, parseInt($('#slEdQuiet').value, 10) || SL_QUIET_DAYS));
   if ($('#slEdCur')) SLS.ed.cur = $('#slEdCur').value;
+  if ($('#slEdCad'))
+    SLS.ed.follow = { days: followDays($('#slEdCad').value), tries: parseInt($('#slEdTries').value, 10) || SL_TRIES0 };
+  if ($('#slEdRm')) {
+    const r = SLS.ed.reply,
+      f = $('#slEdRf').value,
+      t = $('#slEdRt').value;
+    r.mins = parseInt($('#slEdRm').value, 10) || r.mins;
+    if (f && t && f < t) Object.assign(r, { from: f, to: t });
+  }
+};
+A.slEdRday = ({ i }, el) => {
+  const r = SLS.ed.reply,
+    n = +i;
+  r.days = r.days.includes(n) ? r.days.filter(x => x !== n) : r.days.concat([n]).sort();
+  if (!r.days.length) r.days = [n];
+  el.classList.toggle('on', r.days.includes(n));
+  el.setAttribute('aria-pressed', String(r.days.includes(n)));
 };
 const slEdSwap = (i, j) => {
   slEdKeep();
@@ -991,7 +1067,15 @@ A.slEdSave = async (d, el) => {
   try {
     await (
       await slApi()
-    ).salesSettingsSave({ ...SLS.settings, stages, quiet: ed.quiet, cur: ed.cur, seatMoney: ed.seatMoney });
+    ).salesSettingsSave({
+      ...SLS.settings,
+      stages,
+      quiet: ed.quiet,
+      cur: ed.cur,
+      seatMoney: ed.seatMoney,
+      reply: { mins: ed.reply.mins, days: ed.reply.days, from: ed.reply.from, to: ed.reply.to },
+      follow: ed.follow,
+    });
     closeAll();
     await slLoad(true);
     render();

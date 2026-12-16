@@ -103,6 +103,43 @@ function campaign(v, c) {
   return campaignMail(c.body, line(v.first, 40), { siteUrl: c.siteUrl, picBase: c.picBase, head: line(c.sender.biz || c.sender.from_name, 80) });
 }
 
+/** who a Sales email greets and who it is from */
+function salesHello(v) {
+  const first = line(v.first, 40).split(" ")[0],
+    coach = line(v.coach, 60) || "your coach";
+  return { coach, hello: first ? `Hi ${first},` : "Hello," };
+}
+/**
+ * An email about one sales call. It says the call's name, when it is in the person's own time zone, how long,
+ * where, and gives the one link that moves or cancels it. Nothing else in `vars` is read.
+ */
+function salesCall(v, c, o) {
+  const key = String(v.key || "");
+  if (!/^[0-9a-f]{36}$/.test(key) || !line(v.when, 60)) return null;
+  const h = salesHello(v),
+    tz = line(v.tz, 40),
+    mins = Math.round(Number(v.mins)) || 0,
+    m = { ...h, n: line(v.n, 60) || "call", when: line(v.when, 60) + (tz ? ` (${tz} time)` : "") },
+    join = /^https:\/\/[^\s<>"']{4,300}$/.test(String(v.join || "")) ? String(v.join) : "",
+    where = line(v.where, 120),
+    link = `${c.appUrl}/lead.html?c=${key}`,
+    facts = o.off
+      ? []
+      : [mins ? `It takes about ${mins} minutes.` : "", where ? `Where: ${where}` : "", join ? `Join here: ${join}` : ""].filter(Boolean),
+    what = o.what(m),
+    change = o.off ? "" : "If the time no longer suits, you can move or cancel the call with the button below.",
+    after = `You are getting this because a call was booked for you with ${m.coach}. If that was not you, ignore this email.`;
+  return {
+    subject: o.subject(m),
+    text: [m.hello, what, ...facts, change, o.off ? "" : link, after, EMBER_FOOT].filter(Boolean).join("\n\n"),
+    html: frame(
+      m.coach,
+      `<p ${P}>${esc(m.hello)}</p><p ${P}>${esc(what)}</p>${facts.map((f) => `<p ${P}>${esc(f)}</p>`).join("")}${o.off ? "" : `<p ${P}>${esc(change)}</p>${button(link, "Move or cancel")}`}<p ${SMALL}>${esc(after)}</p>`,
+      `<p ${SMALL}>Sent for ${esc(m.coach)} by ${EMBER_FOOT}</p>`,
+    ),
+  };
+}
+
 export const LAYOUTS = {
   // ---- account: fixed words ----
   reply_confirm(v, c) {
@@ -153,6 +190,45 @@ export const LAYOUTS = {
       text: [hello, what, link, after, EMBER_FOOT].join("\n\n"),
       html: frame(coach, `<p ${P}>${esc(hello)}</p><p ${P}>${esc(what)}</p>${button(link, "Yes, email me")}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>Sent for ${esc(coach)} by ${EMBER_FOOT}</p>`),
     };
+  },
+  // ---- Sales: a lead's own enquiry and booking (fixed words; a name, a time, where, and one link) ----
+  enquiry(v) {
+    const m = salesHello(v),
+      link = String(v.link || ""),
+      ok = /^https:\/\/embertrain\.com\/[a-z0-9-]{1,60}$/.test(link),
+      what = `Thanks for getting in touch. ${m.coach} has your message and will come back to you.`,
+      after = `You are getting this because you asked ${m.coach} about coaching. If that was not you, ignore this email.`;
+    return {
+      subject: `${m.coach} has your message`,
+      text: [m.hello, what, ok ? link : "", after, EMBER_FOOT].filter(Boolean).join("\n\n"),
+      html: frame(m.coach, `<p ${P}>${esc(m.hello)}</p><p ${P}>${esc(what)}</p>${ok ? button(link, `See ${m.coach}'s page`) : ""}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>Sent for ${esc(m.coach)} by ${EMBER_FOOT}</p>`),
+    };
+  },
+  call_booked(v, c) {
+    return salesCall(v, c, {
+      subject: (m) => `Your call with ${m.coach} is booked`,
+      what: (m) => `Your ${m.n} with ${m.coach} is booked for ${m.when}.`,
+    });
+  },
+  call_reminder(v, c) {
+    const soon = v.lead === "hour";
+    return salesCall(v, c, {
+      subject: (m) => (soon ? `Your call with ${m.coach} is in an hour` : `Your call with ${m.coach} is tomorrow`),
+      what: (m) => `A reminder that your ${m.n} with ${m.coach} is on ${m.when}.`,
+    });
+  },
+  call_moved(v, c) {
+    return salesCall(v, c, {
+      subject: (m) => `Your call with ${m.coach} has moved`,
+      what: (m) => `Your ${m.n} with ${m.coach} has moved. It is now on ${m.when}.`,
+    });
+  },
+  call_cancelled(v, c) {
+    return salesCall(v, c, {
+      off: true,
+      subject: (m) => `Your call with ${m.coach} is cancelled`,
+      what: (m) => `Your ${m.n} with ${m.coach} on ${m.when} has been cancelled. Nothing more is needed from you.`,
+    });
   },
   // ---- coach: the coach's words, the server's footer ----
   sender_test(v, c) {

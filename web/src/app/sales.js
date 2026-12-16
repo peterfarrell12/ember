@@ -9,7 +9,7 @@
 // answers as those functions do from a list kept in memory, for the sample pipeline (made on the device,
 // marked Sample, sent to nobody and never counted) and for the browser test.
 
-import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk } from './salescalls.js';
+import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk, slTzOk } from './salescalls.js';
 import { closeLocal, slObjWords, slResultWords } from './salesclose.js';
 import { figuresLocal } from './salesreport.js';
 
@@ -728,6 +728,7 @@ export function eventWords(e, ctx = {}) {
           b.offer || '',
           b.inst ? b.inst + (b.inst === 1 ? ' payment planned' : ' payments planned') : '',
           b.note ? 'a note for their coach' : '',
+          b.agr ? (b.agr.signed ? 'agreement signed' : b.agr.sent ? 'agreement sent' : '') : '',
         ]
           .filter(Boolean)
           .join(' · '),
@@ -801,7 +802,7 @@ const refuse = code => {
 };
 /**
  * Answers as the sales_* functions do, from a list in memory. Nothing it holds is sent anywhere.
- * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string }} seed
+ * @param {{ me: string, leads?: Lead[], settings?: any, people?: any[], role?: string, now?: () => number, live?: boolean, slug?: string, adminState?: any }} seed
  */
 export function salesLocal(seed) {
   const me = seed.me,
@@ -1114,6 +1115,10 @@ export function salesLocal(seed) {
             phone: String(x.phone || '').trim(),
             ig: igKey(x.ig),
             country: String(x.country || '').trim(),
+            handle: String(x.handle || '')
+              .trim()
+              .slice(0, 60),
+            tz: slTzOk(x.tz) ? x.tz : '',
             src: String(x.src || '').slice(0, 24),
             tag: String(x.tag || '')
               .trim()
@@ -1240,6 +1245,7 @@ export function salesLocal(seed) {
         leadTz: l.tz || '',
       };
       db.calls.push(c);
+      if (!l.firstTouch && c.by !== 'lead') l.firstTouch = c.bookedAt;
       ev(lead, 'call', { call: c.id, n: t.n, at: c.at, mins: t.mins, by: 'team' });
       if (['new', 'working', 'nurture', 'lost'].includes(l.kind)) {
         const to = stageForKind(stages(), 'booked');
@@ -1335,6 +1341,8 @@ export function salesLocal(seed) {
         was.task = t.id;
       }
     },
+    salesAdminState: async () =>
+      seed.adminState || { pub: !!seed.live, email: false, pages: false, booking: 0, waiting: 0 },
     salesPubState: async () => ({
       live: !!seed.live,
       on: !!(db.settings.pub && db.settings.pub.on),
@@ -1374,7 +1382,47 @@ export function salesLocal(seed) {
     if (!from || !to || to < from) refuse('bad_period');
     if (!['', 'src', 'setter', 'closer'].includes(by)) refuse('bad_by');
     const role = seed.role || 'owner';
-    return figuresLocal(db, { from, to, by, role, me, money: role === 'owner' || !!db.settings.seatMoney, now: now() });
+    return figuresLocal(db, {
+      from,
+      to,
+      by,
+      role,
+      me,
+      money: role === 'owner' || !!db.settings.seatMoney,
+      now: now(),
+      settings: db.settings,
+    });
+  };
+  /** sales_why, counted the same way: lost reasons and objections on calls in the period, by their words */
+  api.salesWhy = async (ws, from, to) => {
+    if (!from || !to || to < from) refuse('bad_period');
+    const role = seed.role || 'owner',
+      t0 = new Date(from + 'T00:00:00').getTime(),
+      t1 = new Date(to + 'T00:00:00').getTime() + 864e5,
+      inT = at => {
+        const t = at ? new Date(at).getTime() : NaN;
+        return t >= t0 && t < t1;
+      },
+      mine = x => role === 'owner' || [x.setter, x.closer].includes(me),
+      tally = list => {
+        const n = {};
+        for (const k of list) n[k] = (n[k] || 0) + 1;
+        return Object.entries(n)
+          .map(([k, v]) => ({ k, n: v }))
+          .sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
+      };
+    return {
+      from,
+      to,
+      lost: tally(
+        db.leads.filter(l => l.kind === 'lost' && l.lostWhy && inT(l.stageAt) && mine(l)).map(l => l.lostWhy),
+      ),
+      obj: tally(
+        db.calls
+          .filter(c => !c.cancelledAt && inT(c.at) && mine(c))
+          .flatMap(c => [...new Set(Array.isArray(c.obj) ? c.obj : [])]),
+      ),
+    };
   };
   for (const l of seed.leads || []) {
     const { _events, _tasks, _calls, _sale, ...row } = l;
@@ -1535,6 +1583,8 @@ export function sampleLeads(now) {
       pin: 'Works shifts: confirm the day before.',
       _events: [{ kind: 'created', at: ago(7), body: { how: 'hand', src: 'ig' } }],
       _tasks: [{ what: 'Confirm the call', due: day(1) }],
+      // the sample's board and its report agree: someone in Call booked has a call
+      _calls: [{ at: ago(-2), bookedAt: ago(1) }],
     }),
     mk(7, 'Orla', 'Doyle', 'showed', 'showed', {
       src: 'search',
@@ -1548,6 +1598,7 @@ export function sampleLeads(now) {
       lastLine: 'Good call. Wants to talk to her partner first.',
       _events: [{ kind: 'created', at: ago(12), body: { how: 'hand', src: 'search' } }],
       _tasks: [{ what: 'Follow up after the call', due: day(-1) }],
+      _calls: [{ at: ago(2), bookedAt: ago(5), outcome: 'showed' }],
     }),
     mk(8, 'Paddy', 'Nolan', 'won', 'won', {
       src: 'ref',
@@ -1558,6 +1609,8 @@ export function sampleLeads(now) {
       lastAt: ago(3),
       lastDir: 'note',
       lastLine: 'Paid in full. Starts Monday.',
+      // the sample's sale agrees with its own note: one payment, the whole of it
+      _sale: { value: 1200, pays: [{ on: day(-3), amount: 1200 }] },
       _events: [
         { kind: 'created', at: ago(20), body: { how: 'hand', src: 'ref' } },
         { kind: 'sale', at: ago(3), body: { value: 1200 } },

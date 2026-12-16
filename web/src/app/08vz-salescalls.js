@@ -95,8 +95,12 @@ function slCalls() {
 }
 /* on Today: what is over with no outcome, and today's calls */
 function slcTodayCard() {
-  const g = callGroups(slcCalls(), { tz: slcMyTz() }),
-    rows = [...g.needs.map(c => slcRow(c, 'needs')), ...g.today.map(c => slcRow(c, 'today'))];
+  // a call "Did they show?" is asking about just above is not asked about a second time here
+  const asked = new Set(showAsks(slcCalls(), Date.now(), SLN.late).map(c => c.id)),
+    g = callGroups(slcCalls(), { tz: slcMyTz() }),
+    rows = [...g.needs.map(c => [c, 'needs']), ...g.today.map(c => [c, 'today'])]
+      .filter(([c]) => !asked.has(c.id))
+      .map(([c, k]) => slcRow(c, k));
   if (!rows.length) return '';
   return `<section class="card stack slc-g" id="slcToday"><div class="between"><h2>Calls <span class="muted tn">${rows.length}</span></h2><button class="link" data-act="slView" data-v="calls">All calls</button></div><div class="slc-rows">${rows.join('')}</div></section>`;
 }
@@ -138,8 +142,11 @@ A.slcWent = async ({ id, o }, el) => {
     await slLoad(true);
     if (c && SLS.open === c.lead) await slOneLoad(c.lead, true);
     render();
-    if (!o) toast('Taken back. They are where they were.');
-    else
+    if (!o) {
+      // the words to send after a no show no longer hold
+      if ($('#slnRb')) closeAll();
+      toast('Taken back. They are where they were.');
+    } else
       toast(
         o === 'showed' ? 'Marked as showed.' : 'Marked as a no show. A task to book again is on their page.',
         o === 'showed' ? 'good' : '',
@@ -408,11 +415,22 @@ function slcLeadCard(l) {
         : `<p class="small muted">No call booked.</p>`
     }${past.length ? `<div class="slx-past" id="slcPast">${past.map(c => `<button class="link" data-act="slCallOpen" data-id="${esc(c.id)}">${esc(`${c.n}, ${callWhen(c.at, slcMyTz())}: ${c.cancelledAt ? 'called off' : c.outcome === 'showed' ? (c.result ? slResultWords(c.result).toLowerCase() : 'showed, no result yet') : 'no show'}`)}</button>`).join('')}</div>` : ''}</section>`;
 }
+/* the fit mark on a lead's page: the word, and which answers counted one tap away */
+function slcFitMark(l, qs) {
+  const m = fitMark(l.qual, fitOf(SLS.settings, qs), qs);
+  if (!m) return '<div id="slFit" hidden></div>';
+  return `<details class="sl-fit" id="slFit" data-k="${m.k}"><summary><span class="pill sl-fit-p" data-k="${m.k}">${FIT_WORDS[m.k]}</span><span class="tiny muted">${m.hit} of ${m.of} ${ic('chev-d')}</span></summary><ul class="sl-fit-l">${m.rows
+    .map(
+      r =>
+        `<li><span>${esc(r.q)}</span><span class="tiny ${r.ok ? '' : 'muted'}">${r.ok == null ? 'Not answered yet' : `${esc(r.a)}: ${r.ok ? 'counts' : `does not count (a good fit answers ${esc(r.wants)})`}`}</span></li>`,
+    )
+    .join('')}</ul><p class="tiny muted">${esc(slTeam() ? FIT_NOTE : FIT_NOTE_SOLO)}</p></details>`;
+}
 function slcQualCard(l) {
   const qs = qualOf(SLS.settings);
   if (!qs.length) return '';
   const a = l.qual || {};
-  return `<section class="card stack" id="slcQual"><h2>Qualifying answers</h2>${qs
+  return `<section class="card stack" id="slcQual"><h2>Qualifying answers</h2>${slcFitMark(l, qs)}${qs
     .map(q => {
       const v = a[q.id] == null ? '' : String(a[q.id]),
         at = `data-on="slcQual" data-id="${esc(l.id)}" data-q="${esc(q.id)}"`;
@@ -443,6 +461,8 @@ document.addEventListener(
     try {
       await (await slApi()).salesLeadSave(SLS.ws, l.id, { qual });
       l.qual = qual;
+      const fit = $('#slFit');
+      if (fit) fit.outerHTML = slcFitMark(l, qs);
       const note = $('#slcQualSaved');
       if (note) note.textContent = 'Saved.';
     } catch (err) {
@@ -546,14 +566,20 @@ A.slCallsEd = ({ tab } = {}) => {
   const c = callsOf(SLS.settings),
     pub = SLS.settings.pub || {};
   const fresh = JSON.stringify({
-    calls: { ...c, tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz() },
-    qual: qualOf(SLS.settings),
+    calls: {
+      ...c,
+      mail: (SLS.settings.calls || {}).mail !== false,
+      tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz(),
+    },
+    qual: slcFitLay(qualOf(SLS.settings)),
     forms: leadFormsOf(SLS.settings),
     pub: {
       on: pub.on === true,
       form: pub.form === true,
       qs: Array.isArray(pub.qs) ? pub.qs : [],
       intro: String(pub.intro || ''),
+      after: String(pub.after || ''),
+      afterLink: String(pub.afterLink || ''),
     },
   });
   // closed without saving (Escape, the cross): what was changed is still here when the sheet is opened again
@@ -604,14 +630,94 @@ A.slcTab = ({ t }) => {
 };
 const slcSwitch = (p, label, on, draw) =>
   `<button class="chk" data-act="slcFlip" data-p="${p}" ${draw ? 'data-draw="1"' : ''} aria-pressed="${!!on}"><span class="tb"></span><span>${label}</span></button>`;
+/* a short list of choices, with the figure already saved kept among them */
+const slcPick = (list, v, words) =>
+  [...new Set([...list, v].filter(n => Number.isFinite(n)))]
+    .sort((a, b) => a - b)
+    .map(n => `<option value="${n}" ${n === v ? 'selected' : ''}>${esc(words(n))}</option>`)
+    .join('');
 const slcIn = (p, v, more = '') =>
   `<input class="inp" data-on="slcSet" data-p="${p}" value="${esc(v == null ? '' : v)}" ${more}>`;
 /* one question's row, wherever it is edited */
 function slcQRow(p, q, i, n) {
   return `<div class="slc-q"><div class="slc-q-top"><input class="inp" data-on="slcSet" data-p="${p}.q" maxlength="200" value="${esc(q.q || '')}" placeholder="The question" aria-label="Question ${i + 1}"><button class="icon-btn" data-act="slcQDrop" data-p="${p}" aria-label="Remove this question">${ic('trash')}</button></div>
     <div class="slc-q-b"><select class="inp" data-on="slcQKind" data-p="${p}" aria-label="How question ${i + 1} is answered">${LEAD_Q_KINDS.map(([k, w]) => `<option value="${k}" ${k === (q.k || 'text') ? 'selected' : ''}>${w}</option>`).join('')}</select>${slcSwitch(p + '.r', 'Needed', q.r)}</div>
-    ${q.k === 'pick' ? `<input class="inp" data-on="slcSet" data-list="1" data-p="${p}.o" value="${esc((q.o || []).join(', '))}" placeholder="The choices, with commas between" aria-label="Choices for question ${i + 1}">` : ''}</div>`;
+    ${q.k === 'pick' ? `<input class="inp" data-on="slcSet" data-list="1" data-p="${p}.o" value="${esc((q.o || []).join(', '))}" placeholder="The choices, with commas between" aria-label="Choices for question ${i + 1}">` : ''}${p.startsWith('qual.') ? slcFitHtml(q, i) : ''}</div>`;
 }
+/* what a good fit answers: up to three of the workspace's questions, kept apart from them (settings.fit) so
+   it is never part of what a lead's page is given */
+function slcFitLay(qs) {
+  const rules = fitOf(SLS.settings, qs);
+  return qs.map(q => {
+    const f = rules.find(x => x.q === q.id);
+    return f
+      ? {
+          ...q,
+          fit: {
+            on: true,
+            ok: f.ok || [],
+            min: f.min == null ? '' : String(f.min),
+            max: f.max == null ? '' : String(f.max),
+          },
+        }
+      : q;
+  });
+}
+function slcFitHtml(q, i) {
+  if (!FIT_KINDS.includes(q.k)) return '';
+  const f = q.fit || {},
+    on = f.on === true,
+    used = SLC.ed.qual.filter(x => x.fit && x.fit.on && FIT_KINDS.includes(x.k)).length;
+  if (!on && used >= FIT_MAX) return `<div class="slc-fit" id="slcFit${i}"></div>`;
+  const opts =
+    q.k === 'yn'
+      ? [
+          ['yes', 'Yes'],
+          ['no', 'No'],
+        ]
+      : (q.o || []).map(o => [o, o]);
+  return `<div class="slc-fit" id="slcFit${i}"><button class="sl-pick" data-act="slcFitOn" data-i="${i}" aria-pressed="${on}">Counts toward fit</button>${
+    !on
+      ? ''
+      : q.k === 'num'
+        ? `<span class="slc-fit-r"><span class="tiny muted">A good fit answers from</span><input class="inp" inputmode="decimal" maxlength="10" data-on="slcFitNum" data-i="${i}" data-k="min" value="${esc(f.min || '')}" aria-label="Lowest number that is a good fit, question ${i + 1}"><span class="tiny muted">to</span><input class="inp" inputmode="decimal" maxlength="10" data-on="slcFitNum" data-i="${i}" data-k="max" value="${esc(f.max || '')}" aria-label="Highest number that is a good fit, question ${i + 1}"></span>`
+        : opts.length < 2
+          ? `<span class="tiny muted">Add the choices first.</span>`
+          : `<span class="slc-fit-r"><span class="tiny muted">A good fit answers</span>${opts.map(([v, w]) => `<button class="sl-pick" data-act="slcFitOk" data-i="${i}" data-v="${esc(v)}" aria-pressed="${(f.ok || []).includes(v)}">${esc(w)}</button>`).join('')}</span>`
+  }</div>`;
+}
+A.slcFitOn = ({ i }) => {
+  const q = SLC.ed.qual[+i];
+  if (!q) return;
+  q.fit = { ok: [], min: '', max: '', ...(q.fit || {}), on: !(q.fit && q.fit.on) };
+  slcEdDraw();
+};
+A.slcFitOk = ({ i, v }, el) => {
+  const q = SLC.ed.qual[+i];
+  if (!q || !q.fit) return;
+  const ok = q.fit.ok || [];
+  q.fit.ok = ok.includes(v) ? ok.filter(x => x !== v) : [...ok, v];
+  el.setAttribute('aria-pressed', String(q.fit.ok.includes(v)));
+};
+I.slcFitNum = el => {
+  const q = SLC.ed.qual[+el.dataset.i];
+  if (q && q.fit) q.fit[el.dataset.k] = el.value.trim();
+};
+/* the choices of a list were changed: its good-fit choices follow, without redrawing the sheet under a press */
+document.addEventListener(
+  'change',
+  e => {
+    const el = /** @type {any} */ (e.target);
+    if (!el || !el.matches || !el.matches('#slcQs [data-list][data-p^="qual."]') || !SLC.ed) return;
+    const i = +el.dataset.p.split('.')[1],
+      q = SLC.ed.qual[i],
+      box = $('#slcFit' + i);
+    if (!q || !box) return;
+    if (q.fit) q.fit.ok = (q.fit.ok || []).filter(o => (q.o || []).includes(o));
+    box.outerHTML = slcFitHtml(q, i);
+  },
+  true,
+);
 I.slcQKind = el => {
   const [o, k] = slcAt(el.dataset.p);
   o[k].k = el.value;
@@ -678,7 +784,7 @@ function slcEdDraw() {
               <div class="sl-two"><label class="f">Minutes${slcIn(p + '.mins', t.mins, 'inputmode="numeric" maxlength="3"')}</label><label class="f">Where<input class="inp" data-on="slcSet" data-p="${p}.where" maxlength="40" value="${esc(t.where || '')}" placeholder="Video call, phone, in the gym"></label></div>
               <label class="f">The link to join, if it is always the same<input class="inp" data-on="slcSet" data-p="${p}.link" maxlength="250" value="${esc(t.link || '')}" placeholder="https://" autocapitalize="none" inputmode="url"></label>
               <div class="sl-two"><label class="f">Minutes kept free before${slcIn(p + '.before', t.before, 'inputmode="numeric" maxlength="3"')}</label><label class="f">Minutes kept free after${slcIn(p + '.after', t.after, 'inputmode="numeric" maxlength="3"')}</label></div>
-              <div class="sl-two"><label class="f">Hours of notice you need${slcIn(p + '.notice', t.notice, 'inputmode="numeric" maxlength="3"')}</label><label class="f">How many days ahead it can be booked${slcIn(p + '.ahead', t.ahead, 'inputmode="numeric" maxlength="2"')}</label></div>
+              <div class="sl-two"><label class="f">The soonest it can be booked<select class="inp" data-on="slcSet" data-p="${p}.notice" data-num="1">${slcPick(SL_NOTICE_PICK, +t.notice, noticeWords)}</select></label><label class="f">How far ahead it can be booked<select class="inp" data-on="slcSet" data-p="${p}.ahead" data-num="1">${slcPick(SL_AHEAD_PICK, +t.ahead, aheadWords)}</select></label></div>
               ${slcSwitch(p + '.pub', 'A lead can book this themselves from your booking page', t.pub !== false)}
               ${ed.qual.length ? `<div class="grp">Asked when a lead books it themselves</div><div class="sl-picks">${ed.qual.map(q => `<button class="sl-pick" data-act="slcTypeQ" data-i="${i}" data-q="${esc(q.id)}" aria-pressed="${(t.qs || []).includes(q.id)}">${esc(q.q || 'A question')}</button>`).join('')}</div>` : ''}
               <div class="row" style="gap:8px;flex-wrap:wrap">${slcSwitch(p + '.on', 'On', t.on !== false)}<button class="btn sm ghost" data-act="slcTypeDrop" data-i="${i}">${ic('trash')} Remove</button></div></div>`
@@ -753,7 +859,14 @@ function slcEdDraw() {
           ? `${slug ? `<div class="bz-link"><span class="ell small">${esc(enquireLink(slcBase(), slug).replace(/^https?:\/\//, ''))}</span><button class="btn sm ghost" data-act="slcLinkCopy" data-u="${esc(enquireLink(slcBase(), slug))}">${ic('copy')} Copy</button></div>` : ''}${ed.qual.length ? `<div class="grp">Asked on the enquiry form</div><div class="sl-picks">${ed.qual.map(q => `<button class="sl-pick" data-act="slcPubQ" data-q="${esc(q.id)}" aria-pressed="${ed.pub.qs.includes(q.id)}">${esc(q.q || 'A question')}</button>`).join('')}</div>` : ''}`
           : ''
       }
+      <div class="grp">Emails about a booking</div>
+      ${slcSwitch('calls.mail', 'Email people about their call', ed.calls.mail !== false)}
+      <p class="tiny muted" id="slcMailNote">${esc(SL_MAIL_WORDS.what)} ${esc(st && st.live ? SL_MAIL_WORDS.on : SL_MAIL_WORDS.off)}</p>
       <label class="f">A line at the top of both pages<input class="inp" data-on="slcSet" data-p="pub.intro" maxlength="400" value="${esc(ed.pub.intro)}" placeholder="Such as: a 30 minute call to see if we are a fit"></label>
+      <div class="grp">After they book</div>
+      <label class="f">How to prepare for the call<textarea class="inp" rows="2" data-on="slcSet" data-p="pub.after" maxlength="300" id="slcAfter" placeholder="Such as: have a think about what a good three months would look like">${esc(ed.pub.after || '')}</textarea></label>
+      <label class="f">A link of your own for them to open first<input class="inp" data-on="slcSet" data-p="pub.afterLink" maxlength="250" id="slcAfterLink" value="${esc(ed.pub.afterLink || '')}" placeholder="https://" autocapitalize="none" autocomplete="off"></label>
+      <p class="tiny muted">Shown once a call is booked, and on the page their own link opens. The link is shown as a link: Ember loads nothing from the other site.</p>
       <div class="grp">What they agree to before sending</div>
       <p class="small slc-consent">“${esc(LEAD_CONSENT.book(name))}”</p><p class="tiny muted">${esc(LEAD_CONSENT.foot)} This wording is Ember's and is the same for every coach. Add <b>&amp;from=instagram</b> to a link to see where people came from.</p>`;
   }
@@ -771,7 +884,7 @@ A.slcTypeOpen = ({ i }) => {
 };
 A.slcTypeAdd = () => {
   SLC.ed.calls.types.push(
-    callTypeClean({ n: SLC.ed.calls.types.length ? 'Strategy call' : 'Intro call', after: 15, notice: 24 }),
+    callTypeClean({ n: SLC.ed.calls.types.length ? 'Strategy call' : 'Intro call', after: 15, notice: 24, ahead: 7 }),
   );
   SLC.open = SLC.ed.calls.types.length - 1;
   slcEdDraw();
@@ -888,6 +1001,17 @@ function slcEdOut() {
       };
   if (ed.qual.some(q => String(q.q || '').trim() && !qClean(q)) || ed.qual.some(q => !String(q.q || '').trim()))
     return { wrong: 'Each question needs its words, and a list needs at least two choices.', tab: 'qs' };
+  const fit = [];
+  for (const q of ed.qual) {
+    if (!q.fit || !q.fit.on || !FIT_KINDS.includes(q.k)) continue;
+    const r = fitRule(q.fit, qClean(q));
+    if (!r)
+      return {
+        wrong: `“${q.q}”: say what a good fit answers (some of the choices, not all, or a range that adds up), or switch it off.`,
+        tab: 'qs',
+      };
+    if (fit.length < FIT_MAX) fit.push(r);
+  }
   for (const f of ed.forms) {
     const c = formClean(f);
     if (!String(f.title || '').trim()) return { wrong: 'Give each form a title.', tab: 'forms' };
@@ -898,6 +1022,9 @@ function slcEdOut() {
       };
     forms.push({ ...c, fid: f.fid });
   }
+  const afterLink = String(ed.pub.afterLink || '').trim();
+  if (afterLink && !linkOk(afterLink))
+    return { wrong: 'The link for after they book starts with https://', tab: 'pages' };
   const ids = qual.map(q => q.id);
   return {
     body: {
@@ -907,8 +1034,10 @@ function slcEdOut() {
         week: Object.fromEntries(Object.entries(ed.calls.week).filter(([, h]) => h.length)),
         off: ed.calls.off.filter(d => d >= today()),
         types: types.map(t => ({ ...t, qs: t.qs.filter(q => ids.includes(q)) })),
+        mail: ed.calls.mail !== false,
       },
       qual,
+      fit,
       forms,
       pub: {
         on: !!ed.pub.on,
@@ -917,6 +1046,10 @@ function slcEdOut() {
         intro: String(ed.pub.intro || '')
           .trim()
           .slice(0, 400),
+        after: String(ed.pub.after || '')
+          .trim()
+          .slice(0, 300),
+        afterLink,
       },
     },
   };

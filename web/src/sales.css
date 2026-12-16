@@ -1671,6 +1671,12 @@ button.slx-off > .ic {
 }
 .slr-tw {
   overflow-x: auto;
+  /* a soft edge wherever there is more of the table to the side, so a phone shows it scrolls */
+  background:
+    linear-gradient(to right, var(--surface), transparent) left / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--surface), transparent) right / 28px 100% no-repeat local,
+    linear-gradient(to right, rgba(0, 0, 0, 0.16), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(0, 0, 0, 0.16), transparent) right / 12px 100% no-repeat scroll;
 }
 .slr-t {
   width: 100%;
@@ -1963,4 +1969,219 @@ body.slseat #chipYou {
 }
 body.slseat #asFab {
   display: none;
+}
+
+/* someone new who has waited past what the owner aims for */
+.sl-flag.new.late {
+  color: var(--bad);
+  font-weight: 700;
+}
+/* a target from Coach Command beside a figure of the report */
+.slr-tg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+/* ---- the researched feature set: next touch, messages with no reply, did they show, the admin's card ---- */
+.sln-next {
+  border-left: 3px solid var(--ember);
+}
+.sln-lad .sln-lad-a {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--s2);
+}
+.sln-show-r {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.sln-show-r:first-of-type {
+  border-top: 0;
+}
+.sln-show-w {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 160px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.sln-show-a {
+  display: flex;
+  gap: var(--s1);
+  flex-wrap: wrap;
+}
+.sln-adm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.sln-adm-r {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+.sln-adm-r p {
+  margin: 2px 0 0;
+}
+@media (max-width: 360px) {
+  .sln-adm-r {
+    grid-template-columns: 1fr;
+    gap: var(--s1);
+  }
+}
+
+/* on the board a name takes two lines before it is cut: seven columns at 1280 leave a card about 135 px */
+.sl-col .sl-c-top {
+  align-items: flex-start;
+}
+.sl-col .sl-c-top b.ell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@media (max-width: 1360px) {
+  .sl-board {
+    gap: var(--s2);
+  }
+  .sl-col {
+    padding: var(--s2);
+  }
+}
+
+/* a sale: the coach's own payment link to copy */
+.slx-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.sln-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.sln-day-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+}
+.sln-day-by {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  border-top: 1px solid var(--line);
+  padding-top: var(--s3);
+}
+
+/* the fit mark: a word by rules, with which answers counted one tap away */
+.sl-fit-p[data-k='strong'] {
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.sl-fit-p[data-k='unlikely'] {
+  color: var(--muted);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.sl-fit summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+  list-style: none;
+  min-height: 32px;
+}
+.sl-fit summary::-webkit-details-marker {
+  display: none;
+}
+.sl-fit summary .tiny {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.sl-fit[open] summary svg {
+  transform: rotate(180deg);
+}
+.sl-fit-l {
+  list-style: none;
+  margin: var(--s2) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.sl-fit-l li {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.slc-fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.slc-fit:empty {
+  display: none;
+}
+.slc-fit-r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.slc-fit-r .inp {
+  width: 84px;
+}
+
+/* the report: what stood in the way, counted */
+.slr-why {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s4);
+}
+.slr-why-l {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.slr-why-l li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: 14px;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.slr-why-l li:last-child {
+  border-bottom: 0;
 }
