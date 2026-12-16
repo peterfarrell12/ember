@@ -819,13 +819,29 @@ const SL_SORT = {
   next: ['Next step', (a, b) => String((a.next || {}).due || '9').localeCompare(String((b.next || {}).due || '9'))],
   value: ['Worth', (a, b) => (Number(b.value) || 0) - (Number(a.value) || 0)],
   at: ['Came in', (a, b) => String(b.at).localeCompare(String(a.at))],
+  fit: [
+    'Best fit',
+    (a, b) => slFitRank(a) - slFitRank(b) || String(b.lastAt || b.at).localeCompare(String(a.lastAt || a.at)),
+  ],
 };
+/* the fit mark, by the workspace's own rules; offered as a way to sort only once rules are set */
+function slFitOf(l) {
+  const qs = qualOf(SLS.settings);
+  return fitMark(l.qual, fitOf(SLS.settings, qs), qs);
+}
+const slFitRank = l => fitRank(slFitOf(l));
+function slFitPill(l) {
+  const m = slFitOf(l);
+  return m ? `<span class="pill sl-fit-p" data-k="${m.k}">${FIT_WORDS[m.k]}</span>` : '';
+}
+const slFitOn = () => fitOf(SLS.settings, qualOf(SLS.settings)).length > 0;
 function slList() {
   const rows = slShown()
       .slice()
       .sort((SL_SORT[SLS.sort] || SL_SORT.last)[1]),
     money = slMoney(),
-    cols = ['name', 'stage', 'last', 'next', ...(money ? ['value'] : []), 'at'];
+    fit = slFitOn(),
+    cols = ['name', 'stage', ...(fit ? ['fit'] : []), 'last', 'next', ...(money ? ['value'] : []), 'at'];
   if (!rows.length) return `<section class="card" id="slList"><p class="empty">Nobody matches.</p></section>`;
   if (!slDesk())
     return `<section class="card sl-grp" id="slList" data-tour="sales.list"><div class="between"><p class="small muted">${rows.length} ${rows.length === 1 ? 'person' : 'people'}</p><button class="link" data-act="slSortMenu">Sorted by ${SL_SORT[SLS.sort][0].toLowerCase()}</button></div><div class="sl-rows">${rows.map(l => slRow(l)).join('')}</div></section>`;
@@ -834,7 +850,7 @@ function slList() {
   return `<section class="card sl-tblw" id="slList" data-tour="sales.list"><table class="sl-tbl"><thead><tr>${cols.map(th).join('')}<th>Source</th>${slTeam() ? '<th>Setter</th>' : ''}</tr></thead><tbody>${rows
     .map(
       l =>
-        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td><td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
+        `<tr data-act="slLeadOpen" data-id="${esc(l.id)}" data-lead="${esc(l.id)}" tabindex="0"><td><span class="sl-c-top"><b class="ell">${esc(leadName(l))}</b>${slPill(l)}</span><span class="sl-tbl-l">${slLine(l)}</span></td><td>${slStagePill(l)}</td>${fit ? `<td>${slFitPill(l)}</td>` : ''}<td class="tn">${l.lastAt ? slAgo(l.lastAt) + ' ago' : '<span class="muted">Nothing yet</span>'}</td><td>${slFlag(l) || '<span class="muted">None set</span>'}</td>${money ? `<td class="tn">${l.value != null ? `${esc(moneyWords(l.value, slCur()))} <span class="tiny muted">${moneyMark(l.kind)}</span>` : ''}</td>` : ''}<td class="tn">${esc(inDate(leadDay(l.at)))}</td><td>${esc(srcWords(l.src) || '')}</td>${slTeam() ? `<td>${esc(slWho(l.setter)) || '<span class="muted">Nobody yet</span>'}</td>` : ''}</tr>`,
     )
     .join('')}</tbody></table></section>`;
 }
@@ -846,7 +862,7 @@ A.slSortMenu = (d, el) =>
   openMenu(
     el,
     Object.entries(SL_SORT)
-      .filter(([k]) => k !== 'value' || slMoney())
+      .filter(([k]) => (k !== 'value' || slMoney()) && (k !== 'fit' || slFitOn()))
       .map(([k, v]) => ({ act: 'slSort', data: { k }, label: v[0], on: SLS.sort === k })),
   );
 document.addEventListener('keydown', e => {

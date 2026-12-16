@@ -322,3 +322,87 @@ export const tomorrowWords = (tasks, calls) =>
   ]
     .filter(Boolean)
     .join(' and ');
+
+/* ---------- the fit mark: counted by rules, never by Ember AI ---------- */
+export const FIT_MAX = 3;
+export const FIT_KINDS = ['pick', 'yn', 'num'];
+export const FIT_WORDS = { strong: 'Strong fit', possible: 'Possible fit', unlikely: 'Unlikely fit' };
+export const FIT_NOTE =
+  'Counted from the answers you marked as a good fit. Only your team sees it, and nobody is hidden by it.';
+const fitNum = v => (/^-?\d{1,7}(\.\d{1,2})?$/.test(String(v == null ? '' : v).trim()) ? Number(v) : null);
+/**
+ * What a good fit answers to one question, made safe against that question: a list question keeps choices it
+ * still offers, a yes or no keeps one of them, a number keeps a range. Null when nothing is left to count.
+ * @param {any} f @param {any} q
+ */
+export function fitRule(f, q) {
+  if (!f || !q || !FIT_KINDS.includes(q.k)) return null;
+  if (q.k === 'num') {
+    const min = fitNum(f.min),
+      max = fitNum(f.max);
+    if (min == null && max == null) return null;
+    if (min != null && max != null && min > max) return null;
+    return { q: q.id, ...(min != null ? { min } : {}), ...(max != null ? { max } : {}) };
+  }
+  const all = q.k === 'yn' ? ['yes', 'no'] : q.o || [],
+    ok = (Array.isArray(f.ok) ? f.ok : []).map(String).filter((o, i, a) => all.includes(o) && a.indexOf(o) === i);
+  // every choice a good fit is no rule at all
+  return ok.length && ok.length < all.length ? { q: q.id, ok } : null;
+}
+/**
+ * The workspace's fit rules (settings.fit), three at most, each for a question it still asks.
+ * @param {any} settings @param {any[]} qs the workspace's questions, already cleaned
+ */
+export function fitOf(settings, qs) {
+  const seen = new Set();
+  return (Array.isArray(settings && settings.fit) ? settings.fit : [])
+    .map(f =>
+      fitRule(
+        f,
+        (qs || []).find(q => f && q.id === f.q),
+      ),
+    )
+    .filter(f => f && !seen.has(f.q) && seen.add(f.q))
+    .slice(0, FIT_MAX);
+}
+/** What a rule asks for, in words: "Now or Within a month", "Yes", "500 or more", "1 to 3". */
+export function fitWants(f, q) {
+  if (!f) return '';
+  if (q && q.k === 'num') {
+    if (f.min != null && f.max != null) return f.min === f.max ? String(f.min) : `${f.min} to ${f.max}`;
+    return f.min != null ? `${f.min} or more` : `${f.max} or less`;
+  }
+  return (f.ok || []).map(o => (q && q.k === 'yn' ? (o === 'yes' ? 'Yes' : 'No') : o)).join(' or ');
+}
+/**
+ * Where one lead stands against the rules: Strong when every marked question is answered as a good fit,
+ * Unlikely when none of those answered is, Possible between. Null when there are no rules or the lead has
+ * answered none of the marked questions: no answer is never read as a poor fit.
+ * @param {any} answers the lead's qualifying answers @param {any[]} rules @param {any[]} qs
+ * @returns {{ k: 'strong' | 'possible' | 'unlikely', hit: number, of: number, rows: { q: string, a: string, wants: string, ok: boolean | null }[] } | null}
+ */
+export function fitMark(answers, rules, qs) {
+  if (!rules || !rules.length) return null;
+  const rows = [];
+  let hit = 0,
+    done = 0;
+  for (const f of rules) {
+    const q = (qs || []).find(x => x.id === f.q);
+    if (!q) continue;
+    const v = answers && answers[q.id] != null ? String(answers[q.id]).trim() : '';
+    let ok = null;
+    if (v) {
+      if (q.k === 'num') {
+        const n = fitNum(v);
+        ok = n != null && (f.min == null || n >= f.min) && (f.max == null || n <= f.max);
+      } else ok = (f.ok || []).includes(v);
+      done++;
+      if (ok) hit++;
+    }
+    rows.push({ q: q.q, a: v ? (q.k === 'yn' ? (v === 'yes' ? 'Yes' : 'No') : v) : '', wants: fitWants(f, q), ok });
+  }
+  if (!done) return null;
+  return { k: hit === rows.length ? 'strong' : hit === 0 ? 'unlikely' : 'possible', hit, of: rows.length, rows };
+}
+/** For sorting: strong first, then possible, unlikely, and those with nothing to go on last. */
+export const fitRank = m => (m ? { strong: 0, possible: 1, unlikely: 2 }[m.k] : 3);

@@ -1437,6 +1437,15 @@ declare global {
   const dayOver: typeof m95.dayOver;
   const dayLines: typeof m95.dayLines;
   const tomorrowWords: typeof m95.tomorrowWords;
+  const FIT_MAX: typeof m95.FIT_MAX;
+  const FIT_KINDS: typeof m95.FIT_KINDS;
+  const FIT_WORDS: typeof m95.FIT_WORDS;
+  const FIT_NOTE: typeof m95.FIT_NOTE;
+  const fitRule: typeof m95.fitRule;
+  const fitOf: typeof m95.fitOf;
+  const fitWants: typeof m95.fitWants;
+  const fitMark: typeof m95.fitMark;
+  const fitRank: typeof m95.fitRank;
   const SL_KINDS: typeof m96.SL_KINDS;
   const SL_OPEN: typeof m96.SL_OPEN;
   const SL_KIND_WORDS: typeof m96.SL_KIND_WORDS;

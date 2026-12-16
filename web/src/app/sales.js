@@ -1575,6 +1575,8 @@ export function sampleLeads(now) {
       lastAt: ago(3),
       lastDir: 'note',
       lastLine: 'Paid in full. Starts Monday.',
+      // the sample's sale agrees with its own note: one payment, the whole of it
+      _sale: { value: 1200, pays: [{ on: day(-3), amount: 1200 }] },
       _events: [
         { kind: 'created', at: ago(20), body: { how: 'hand', src: 'ref' } },
         { kind: 'sale', at: ago(3), body: { value: 1200 } },

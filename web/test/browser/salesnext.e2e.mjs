@@ -543,7 +543,11 @@ for (const w of [1440, 320]) {
 }
 
 {
-  const over = { ...ALWAYS, to: '00:00' };
+  // the hours must end after they start, so this day is over from a minute past midnight
+  const over = { ...ALWAYS, to: '00:01' };
+  // just after midnight "twelve minutes ago" is yesterday: keep these people inside today
+  const dawn = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z').getTime();
+  const ago = h => new Date(Math.max(dawn + (1 - h) * 1000, Date.now() - h * 36e5)).toISOString();
   const day = more =>
     world({
       settings: { cur: 'EUR', reply: over },
@@ -587,6 +591,79 @@ for (const w of [1440, 320]) {
     assert.equal(await early.locator('#slnDay').count(), 0);
   });
   await early.context().close();
+}
+
+// ---------- the fit mark ----------
+{
+  const QS = [
+    { id: 'when', q: 'When do you want to start?', k: 'pick', o: ['Now', 'Within a month', 'Later'] },
+    { id: 'coach', q: 'Have you worked with a coach before?', k: 'yn' },
+    { id: 'goal', q: 'What do you want to achieve?', k: 'long' },
+  ];
+  const fitWorld = () =>
+    world({
+      settings: { cur: 'EUR', reply: ALWAYS, qual: QS },
+      leads: [
+        lead('a', 'Aoife', 'ig', 'working', { qual: { when: 'Later' } }),
+        lead('b', 'Brian', 'ig', 'working', { qual: { when: 'Now', coach: 'yes' } }),
+        lead('c', 'Ciara', 'ref', 'working'),
+      ],
+    });
+  for (const w of [1440, 320]) {
+    const pg = await coachPage(br, s.url, { width: w, init: seed(fitWorld()) });
+    await step(
+      `the fit mark (${w}): the coach says what a good fit answers; a lead is marked by counting`,
+      async () => {
+        await one(pg, 'b');
+        assert.equal(await pg.locator('#slFit:not([hidden])').count(), 0, 'no rules, no mark');
+        await act(pg, 'closeAll', {}).catch(() => {});
+        await open(pg, 'calls');
+        await act(pg, 'slCallsEd', { tab: 'qs' });
+        await pg.waitForSelector('#slcQs');
+        assert.equal(await pg.locator('#slcQs [data-act="slcFitOn"]').count(), 2, 'a written answer cannot count');
+        await pg.click('#slcFit0 [data-act="slcFitOn"]');
+        await pg.click('#slcFit0 [data-act="slcFitOk"][data-v="Now"]');
+        await pg.click('#slcFit1 [data-act="slcFitOn"]');
+        await pg.click('#slcFit1 [data-act="slcFitOk"][data-v="yes"]');
+        assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await shot(pg, `fit-setup-${w}`);
+        await pg.click('#slcEdSave');
+        await settle(pg, 500);
+        const st = await pg.evaluate(async () => (await window.__salesStand.salesHome())[0].settings);
+        assert.deepEqual(st.fit, [
+          { q: 'when', ok: ['Now'] },
+          { q: 'coach', ok: ['yes'] },
+        ]);
+        assert.ok(
+          st.qual.every(q => !('fit' in q)),
+          'the questions a lead’s page is given carry nothing about fit',
+        );
+        await one(pg, 'b');
+        await pg.waitForSelector('#slFit[data-k="strong"]');
+        await pg.click('#slFit summary');
+        const t = (await pg.innerText('#slFit')).replace(/\s+/g, ' ');
+        assert.match(t, /Strong fit/);
+        assert.match(t, /2 of 2/);
+        assert.match(t, /Now: counts/);
+        await shot(pg, `fit-lead-${w}`);
+        // an answer changed is counted again at once
+        await pg.selectOption('#slcQual select[data-q="coach"]', 'no');
+        await pg.waitForSelector('#slFit[data-k="possible"]');
+        await one(pg, 'a');
+        await pg.waitForSelector('#slFit[data-k="unlikely"]');
+        await one(pg, 'c');
+        assert.equal(await pg.locator('#slFit:not([hidden])').count(), 0, 'no answer is not a poor fit');
+        await act(pg, 'slHome', {});
+        await open(pg, 'list');
+        await act(pg, 'slSort', { k: 'fit' });
+        await settle(pg, 250);
+        const names = await pg.$$eval('#slList [data-lead]', l => l.map(x => x.dataset.lead));
+        assert.deepEqual(names, ['b', 'a', 'c']);
+        assert.deepEqual(pg.qaErrors, []);
+      },
+    );
+    await pg.context().close();
+  }
 }
 
 await br.close();

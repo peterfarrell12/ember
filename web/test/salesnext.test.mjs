@@ -228,3 +228,48 @@ test('the end of the day: over once the working hours end, lines only with somet
   assert.equal(tomorrowWords(2, 1), '2 follow-ups and 1 call');
   assert.equal(tomorrowWords(0, 0), '');
 });
+
+test('the fit mark is counted by rules and never guesses from no answer', async () => {
+  const { fitRule, fitOf, fitMark, fitRank, fitWants } = await import('../src/app/salesnext.js');
+  const qs = [
+    { id: 'when', q: 'When do you want to start?', k: 'pick', o: ['Now', 'Within a month', 'Later'] },
+    { id: 'coach', q: 'Worked with a coach before?', k: 'yn' },
+    { id: 'days', q: 'Days a week you can train', k: 'num' },
+    { id: 'goal', q: 'Your goal', k: 'long' },
+  ];
+  // a rule is kept only for a question that can be counted, with something to count
+  assert.equal(fitRule({ ok: ['x'] }, qs[3]), null);
+  assert.equal(fitRule({ ok: ['Now', 'Within a month', 'Later'] }, qs[0]), null, 'every choice is no rule');
+  assert.equal(fitRule({ ok: ['Soon'] }, qs[0]), null, 'a choice no longer offered');
+  assert.equal(fitRule({ min: '5', max: '3' }, qs[2]), null);
+  assert.deepEqual(fitRule({ min: '3', max: '' }, qs[2]), { q: 'days', min: 3 });
+  const settings = {
+    fit: [
+      { q: 'when', ok: ['Now', 'Within a month'] },
+      { q: 'coach', ok: ['yes'] },
+      { q: 'days', min: 3 },
+      { q: 'when', ok: ['Later'] },
+      { q: 'gone', ok: ['a'] },
+    ],
+  };
+  const rules = fitOf(settings, qs);
+  assert.equal(rules.length, 3);
+  assert.equal(fitWants(rules[0], qs[0]), 'Now or Within a month');
+  assert.equal(fitWants(rules[1], qs[1]), 'Yes');
+  assert.equal(fitWants(rules[2], qs[2]), '3 or more');
+  assert.equal(fitMark({}, rules, qs), null, 'no answer is never a poor fit');
+  assert.equal(fitMark({ goal: 'lose weight' }, rules, qs), null);
+  assert.equal(fitMark({ when: 'Now' }, [], qs), null);
+  const strong = fitMark({ when: 'Now', coach: 'yes', days: '4' }, rules, qs);
+  assert.equal(strong.k, 'strong');
+  assert.equal(strong.hit, 3);
+  const some = fitMark({ when: 'Now', days: '1' }, rules, qs);
+  assert.equal(some.k, 'possible');
+  assert.deepEqual(
+    some.rows.map(r => r.ok),
+    [true, null, false],
+  );
+  assert.equal(fitMark({ when: 'Now' }, rules, qs).k, 'possible', 'one good answer of three is not yet strong');
+  assert.equal(fitMark({ when: 'Later', coach: 'no' }, rules, qs).k, 'unlikely');
+  assert.ok(fitRank(strong) < fitRank(some) && fitRank(some) < fitRank(null));
+});

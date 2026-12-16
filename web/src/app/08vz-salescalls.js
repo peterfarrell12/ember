@@ -412,11 +412,22 @@ function slcLeadCard(l) {
         : `<p class="small muted">No call booked.</p>`
     }${past.length ? `<div class="slx-past" id="slcPast">${past.map(c => `<button class="link" data-act="slCallOpen" data-id="${esc(c.id)}">${esc(`${c.n}, ${callWhen(c.at, slcMyTz())}: ${c.cancelledAt ? 'called off' : c.outcome === 'showed' ? (c.result ? slResultWords(c.result).toLowerCase() : 'showed, no result yet') : 'no show'}`)}</button>`).join('')}</div>` : ''}</section>`;
 }
+/* the fit mark on a lead's page: the word, and which answers counted one tap away */
+function slcFitMark(l, qs) {
+  const m = fitMark(l.qual, fitOf(SLS.settings, qs), qs);
+  if (!m) return '<div id="slFit" hidden></div>';
+  return `<details class="sl-fit" id="slFit" data-k="${m.k}"><summary><span class="pill sl-fit-p" data-k="${m.k}">${FIT_WORDS[m.k]}</span><span class="tiny muted">${m.hit} of ${m.of} ${ic('chev-d')}</span></summary><ul class="sl-fit-l">${m.rows
+    .map(
+      r =>
+        `<li><span>${esc(r.q)}</span><span class="tiny ${r.ok ? '' : 'muted'}">${r.ok == null ? 'Not answered yet' : `${esc(r.a)}: ${r.ok ? 'counts' : `does not count (a good fit answers ${esc(r.wants)})`}`}</span></li>`,
+    )
+    .join('')}</ul><p class="tiny muted">${esc(FIT_NOTE)}</p></details>`;
+}
 function slcQualCard(l) {
   const qs = qualOf(SLS.settings);
   if (!qs.length) return '';
   const a = l.qual || {};
-  return `<section class="card stack" id="slcQual"><h2>Qualifying answers</h2>${qs
+  return `<section class="card stack" id="slcQual"><h2>Qualifying answers</h2>${slcFitMark(l, qs)}${qs
     .map(q => {
       const v = a[q.id] == null ? '' : String(a[q.id]),
         at = `data-on="slcQual" data-id="${esc(l.id)}" data-q="${esc(q.id)}"`;
@@ -447,6 +458,8 @@ document.addEventListener(
     try {
       await (await slApi()).salesLeadSave(SLS.ws, l.id, { qual });
       l.qual = qual;
+      const fit = $('#slFit');
+      if (fit) fit.outerHTML = slcFitMark(l, qs);
       const note = $('#slcQualSaved');
       if (note) note.textContent = 'Saved.';
     } catch (err) {
@@ -555,7 +568,7 @@ A.slCallsEd = ({ tab } = {}) => {
       mail: (SLS.settings.calls || {}).mail !== false,
       tz: (SLS.settings.calls || {}).tz ? c.tz : slcMyTz(),
     },
-    qual: qualOf(SLS.settings),
+    qual: slcFitLay(qualOf(SLS.settings)),
     forms: leadFormsOf(SLS.settings),
     pub: {
       on: pub.on === true,
@@ -624,8 +637,82 @@ const slcIn = (p, v, more = '') =>
 function slcQRow(p, q, i, n) {
   return `<div class="slc-q"><div class="slc-q-top"><input class="inp" data-on="slcSet" data-p="${p}.q" maxlength="200" value="${esc(q.q || '')}" placeholder="The question" aria-label="Question ${i + 1}"><button class="icon-btn" data-act="slcQDrop" data-p="${p}" aria-label="Remove this question">${ic('trash')}</button></div>
     <div class="slc-q-b"><select class="inp" data-on="slcQKind" data-p="${p}" aria-label="How question ${i + 1} is answered">${LEAD_Q_KINDS.map(([k, w]) => `<option value="${k}" ${k === (q.k || 'text') ? 'selected' : ''}>${w}</option>`).join('')}</select>${slcSwitch(p + '.r', 'Needed', q.r)}</div>
-    ${q.k === 'pick' ? `<input class="inp" data-on="slcSet" data-list="1" data-p="${p}.o" value="${esc((q.o || []).join(', '))}" placeholder="The choices, with commas between" aria-label="Choices for question ${i + 1}">` : ''}</div>`;
+    ${q.k === 'pick' ? `<input class="inp" data-on="slcSet" data-list="1" data-p="${p}.o" value="${esc((q.o || []).join(', '))}" placeholder="The choices, with commas between" aria-label="Choices for question ${i + 1}">` : ''}${p.startsWith('qual.') ? slcFitHtml(q, i) : ''}</div>`;
 }
+/* what a good fit answers: up to three of the workspace's questions, kept apart from them (settings.fit) so
+   it is never part of what a lead's page is given */
+function slcFitLay(qs) {
+  const rules = fitOf(SLS.settings, qs);
+  return qs.map(q => {
+    const f = rules.find(x => x.q === q.id);
+    return f
+      ? {
+          ...q,
+          fit: {
+            on: true,
+            ok: f.ok || [],
+            min: f.min == null ? '' : String(f.min),
+            max: f.max == null ? '' : String(f.max),
+          },
+        }
+      : q;
+  });
+}
+function slcFitHtml(q, i) {
+  if (!FIT_KINDS.includes(q.k)) return '';
+  const f = q.fit || {},
+    on = f.on === true,
+    used = SLC.ed.qual.filter(x => x.fit && x.fit.on && FIT_KINDS.includes(x.k)).length;
+  if (!on && used >= FIT_MAX) return `<div class="slc-fit" id="slcFit${i}"></div>`;
+  const opts =
+    q.k === 'yn'
+      ? [
+          ['yes', 'Yes'],
+          ['no', 'No'],
+        ]
+      : (q.o || []).map(o => [o, o]);
+  return `<div class="slc-fit" id="slcFit${i}"><button class="sl-pick" data-act="slcFitOn" data-i="${i}" aria-pressed="${on}">Counts toward fit</button>${
+    !on
+      ? ''
+      : q.k === 'num'
+        ? `<span class="slc-fit-r"><span class="tiny muted">A good fit answers from</span><input class="inp" inputmode="decimal" maxlength="10" data-on="slcFitNum" data-i="${i}" data-k="min" value="${esc(f.min || '')}" aria-label="Lowest number that is a good fit, question ${i + 1}"><span class="tiny muted">to</span><input class="inp" inputmode="decimal" maxlength="10" data-on="slcFitNum" data-i="${i}" data-k="max" value="${esc(f.max || '')}" aria-label="Highest number that is a good fit, question ${i + 1}"></span>`
+        : opts.length < 2
+          ? `<span class="tiny muted">Add the choices first.</span>`
+          : `<span class="slc-fit-r"><span class="tiny muted">A good fit answers</span>${opts.map(([v, w]) => `<button class="sl-pick" data-act="slcFitOk" data-i="${i}" data-v="${esc(v)}" aria-pressed="${(f.ok || []).includes(v)}">${esc(w)}</button>`).join('')}</span>`
+  }</div>`;
+}
+A.slcFitOn = ({ i }) => {
+  const q = SLC.ed.qual[+i];
+  if (!q) return;
+  q.fit = { ok: [], min: '', max: '', ...(q.fit || {}), on: !(q.fit && q.fit.on) };
+  slcEdDraw();
+};
+A.slcFitOk = ({ i, v }, el) => {
+  const q = SLC.ed.qual[+i];
+  if (!q || !q.fit) return;
+  const ok = q.fit.ok || [];
+  q.fit.ok = ok.includes(v) ? ok.filter(x => x !== v) : [...ok, v];
+  el.setAttribute('aria-pressed', String(q.fit.ok.includes(v)));
+};
+I.slcFitNum = el => {
+  const q = SLC.ed.qual[+el.dataset.i];
+  if (q && q.fit) q.fit[el.dataset.k] = el.value.trim();
+};
+/* the choices of a list were changed: its good-fit choices follow, without redrawing the sheet under a press */
+document.addEventListener(
+  'change',
+  e => {
+    const el = /** @type {any} */ (e.target);
+    if (!el || !el.matches || !el.matches('#slcQs [data-list][data-p^="qual."]') || !SLC.ed) return;
+    const i = +el.dataset.p.split('.')[1],
+      q = SLC.ed.qual[i],
+      box = $('#slcFit' + i);
+    if (!q || !box) return;
+    if (q.fit) q.fit.ok = (q.fit.ok || []).filter(o => (q.o || []).includes(o));
+    box.outerHTML = slcFitHtml(q, i);
+  },
+  true,
+);
 I.slcQKind = el => {
   const [o, k] = slcAt(el.dataset.p);
   o[k].k = el.value;
@@ -905,6 +992,17 @@ function slcEdOut() {
       };
   if (ed.qual.some(q => String(q.q || '').trim() && !qClean(q)) || ed.qual.some(q => !String(q.q || '').trim()))
     return { wrong: 'Each question needs its words, and a list needs at least two choices.', tab: 'qs' };
+  const fit = [];
+  for (const q of ed.qual) {
+    if (!q.fit || !q.fit.on || !FIT_KINDS.includes(q.k)) continue;
+    const r = fitRule(q.fit, qClean(q));
+    if (!r)
+      return {
+        wrong: `“${q.q}”: say what a good fit answers (some of the choices, not all, or a range that adds up), or switch it off.`,
+        tab: 'qs',
+      };
+    if (fit.length < FIT_MAX) fit.push(r);
+  }
   for (const f of ed.forms) {
     const c = formClean(f);
     if (!String(f.title || '').trim()) return { wrong: 'Give each form a title.', tab: 'forms' };
@@ -927,6 +1025,7 @@ function slcEdOut() {
         mail: ed.calls.mail !== false,
       },
       qual,
+      fit,
       forms,
       pub: {
         on: !!ed.pub.on,
