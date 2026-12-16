@@ -982,6 +982,7 @@ const CK_AREA = {
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
   ['mhSources', 'Links and sources: which place brings people', 'chart'],
+  ['mcPlan', 'Content plan: what to post this week', 'edit'],
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
   ['ctxOpen', 'Set up from what you already use (your forms, guides, links)', 'upload'],

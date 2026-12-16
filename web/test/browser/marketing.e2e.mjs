@@ -94,6 +94,37 @@ const LEADS = [
 const s = await serve(8826),
   br = await browser();
 /* a coach who agreed to the coach terms and put the set-up aside (as the Email pages' test makes one) */
+/* the stand-in for Ember AI: ideas for the content plan, one with a promise in it */
+const aiStand = () => {
+  const use = window.claude.use;
+  window.claude.use = async n => {
+    const cap = await use(n);
+    if (n !== 'sample' || !cap) return cap;
+    const json = cap.json;
+    cap.json = async (input, o) => {
+      const p = String(input);
+      if (!/^You help a fitness and nutrition coach plan what to post/.test(p)) return json(input, o);
+      window.__mcPrompt = p;
+      return {
+        ideas: [
+          {
+            title: 'Protein at breakfast',
+            platform: 'ig',
+            hook: 'Breakfast is where most people fall short.',
+            caption: 'Start the day with eggs or yoghurt. You will lose 10 kg in 4 weeks. Tell me what you had today.',
+          },
+          {
+            title: 'A walk counts',
+            platform: 'tt',
+            hook: 'Ten minutes is a start.',
+            caption: 'Walk after dinner.',
+          },
+        ],
+      };
+    };
+    return cap;
+  };
+};
 async function coachPage(br, base, { width = 1280, height = 900, theme = 'light', scale = 1, init } = {}) {
   const ctx = await br.newContext({ viewport: { width, height }, colorScheme: theme, deviceScaleFactor: scale });
   ctx.setDefaultTimeout(8000);
@@ -102,6 +133,7 @@ async function coachPage(br, base, { width = 1280, height = 900, theme = 'light'
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
   });
+  await ctx.addInitScript(aiStand);
   await ctx.addInitScript(init);
   const pg = await ctx.newPage();
   pg.qaErrors = [];
@@ -172,9 +204,15 @@ const fits = async pg => {
 try {
   /* ---------- a new coach: no page, nobody yet ---------- */
   const fresh = await coachPage(br, s.url, { width: 1280, init: seed(camp()) });
-  await step('Marketing opens on Overview, with four chips', async () => {
+  await step('Marketing opens on Overview, with five chips', async () => {
     await mkt(fresh);
-    assert.deepEqual(await text(fresh, '#mkSeg button'), ['Overview', 'Your page', 'Links and sources', 'Email']);
+    assert.deepEqual(await text(fresh, '#mkSeg button'), [
+      'Overview',
+      'Your page',
+      'Links and sources',
+      'Content',
+      'Email',
+    ]);
     assert.equal(await fresh.getAttribute('#mkSeg [aria-pressed="true"]', 'data-v'), 'home');
     assert.equal(await fresh.getAttribute('#mkPage', 'data-v'), 'home');
   });
@@ -443,6 +481,86 @@ try {
       assert.deepEqual(desk.qaErrors, []);
     },
   );
+  await step(
+    'the content plan: a piece by hand in its week, ideas from Ember AI with a promise left out, one kept, copied and marked posted',
+    async () => {
+      const said = async re =>
+        desk.waitForFunction(
+          r => [...document.querySelectorAll('.toast')].some(t => new RegExp(r).test(t.textContent)),
+          re,
+        );
+      await desk.evaluate(() => {
+        // a clipboard that says what it was given
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: async t => void (window.__mcCopied = t) },
+        });
+      });
+      await mkt(desk, 'content');
+      await desk.waitForSelector('#mcHead');
+      assert.equal(await desk.getAttribute('#mkPage', 'data-v'), 'content');
+      // by hand, on a day next week
+      const next = await desk.evaluate(() => {
+        const t = new Date(Date.now() + 7 * 864e5);
+        return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      });
+      await desk.click('#mcNew');
+      await desk.waitForSelector('#mcEd');
+      await desk.click('#mcKeep');
+      await said('Give it a title');
+      await desk.fill('#mcTitle', 'Why I stopped counting steps');
+      await desk.selectOption('#mcPf', 'tt');
+      await desk.fill('#mcD', next);
+      await desk.fill('#mcCap', 'A short story about walking the dog.');
+      await desk.click('#mcKeep');
+      await desk.waitForSelector('.mc-week[data-k] .mc-row');
+      assert.deepEqual(await text(desk, '.mc-week .grp'), ['Next week']);
+      assert.match(await desk.textContent('.mc-row'), /Why I stopped counting steps[\s\S]*Idea[\s\S]*TikTok/);
+      // ideas, only on a press
+      assert.equal(await desk.evaluate(() => window.__mcPrompt), undefined);
+      await desk.click('#mcIdeasGo');
+      await said('Say in a sentence');
+      await desk.fill('#mcAskT', 'Three posts for busy parents about eating enough protein');
+      await desk.click('#mcIdeasGo');
+      // the first use asks first
+      await desk.waitForSelector('[data-act="aiYes"], #mcIdeas .mc-idea');
+      if (await desk.locator('[data-act="aiYes"]').count()) await desk.click('[data-act="aiYes"]');
+      await desk.waitForSelector('#mcIdeas .mc-idea');
+      const prompt = await desk.evaluate(() => window.__mcPrompt);
+      assert.match(prompt, /busy parents/);
+      assert.doesNotMatch(prompt, /Quinn|@|€/);
+      const ideas = await desk.textContent('#mcIdeas');
+      assert.match(ideas, /Drafted by Ember AI/);
+      assert.match(ideas, /left out a sentence[\s\S]*10 kg/);
+      assert.doesNotMatch(await desk.textContent('#mcIdeas .mc-idea[data-i="0"]'), /10 kg/);
+      // nothing joined the plan until one is kept
+      assert.equal(await desk.locator('.mc-row').count(), 1);
+      await desk.click('#mcIdeas .mc-idea[data-i="0"] [data-act="mcIdeaKeep"]');
+      await desk.waitForSelector('#mcIdeas .mc-idea[data-i="0"] .mk-ok');
+      await act(desk, 'close');
+      assert.deepEqual(await text(desk, '.mc-week .grp'), ['Next week', 'No day yet']);
+      // opened, copied and marked posted
+      await desk.click('.mc-week[data-k="none"] .mc-row');
+      await desk.waitForSelector('#mcEd');
+      await desk.click('#mcCopy');
+      await said('Copied');
+      const copied = await desk.evaluate(() => window.__mcCopied);
+      assert.match(copied, /^Breakfast is where most people fall short\.\n\nStart the day with eggs or yoghurt\./);
+      assert.doesNotMatch(copied, /10 kg/);
+      await desk.click('#mcSt [data-v="posted"]');
+      await desk.click('#mcKeep');
+      await desk.waitForFunction(() =>
+        /Posted/.test((document.querySelector('.mc-week[data-k="none"] .mc-row') || {}).textContent || ''),
+      );
+      await fits(desk);
+      await shot(desk, 'content-1440');
+      // it is the coach's own record, kept: there after the page is drawn again
+      await mkt(desk, 'home');
+      await mkt(desk, 'content');
+      assert.equal(await desk.locator('.mc-row').count(), 2);
+      assert.deepEqual(desk.qaErrors, []);
+    },
+  );
   await step('the period can be changed, and the table is asked for again', async () => {
     await mkt(desk, 'links');
     await desk.selectOption('#mhPer', '7');
@@ -586,6 +704,19 @@ try {
         await pg.waitForSelector('#ms-enquiry .ms-e');
         await fits(pg);
         await shot(pg, `sets-${width}-${theme}`);
+        // the content plan, with a piece in it
+        await pg.click('#mkSeg [data-v="content"]');
+        await pg.click('#mcNew');
+        await pg.waitForSelector('#mcEd');
+        await pg.fill('#mcTitle', 'What I would tell myself in week one of coaching');
+        await pg.fill('#mcCap', 'A longer caption, to see how the sheet holds it at this width.');
+        await settle(pg, 400);
+        await fits(pg);
+        await shot(pg, `content-ed-${width}-${theme}`);
+        await pg.click('#mcKeep');
+        await pg.waitForSelector('.mc-row');
+        await fits(pg);
+        await shot(pg, `content-${width}-${theme}`);
         assert.deepEqual(pg.qaErrors, []);
       });
       await pg.context().close();

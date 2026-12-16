@@ -17,6 +17,7 @@ export const MKT_VIEWS = /** @type {const} */ ([
   ['home', 'Overview'],
   ['page', 'Your page'],
   ['links', 'Links and sources'],
+  ['content', 'Content'],
   ['mail', 'Email'],
 ]);
 /**

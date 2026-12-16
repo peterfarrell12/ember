@@ -62,7 +62,7 @@ const RES = {
 test('the chips, and where an older choice lands', () => {
   assert.deepEqual(
     MKT_VIEWS.map(v => v[1]),
-    ['Overview', 'Your page', 'Links and sources', 'Email'],
+    ['Overview', 'Your page', 'Links and sources', 'Content', 'Email'],
   );
   assert.equal(mktView('', true), 'home');
   assert.equal(mktView('page', true), 'page');
@@ -441,4 +441,109 @@ test('a follow-up set: three of them, starters that cannot be sent as they are, 
   assert.equal(runLine({ st: 'on', sent: 3 }, 3).line, 'Email 3 of 3 is next');
   assert.equal(setLeadLine({ k: 'enquiry', sent: 1, of: 4 }), 'On: After an enquiry, email 2 of 4 is next');
   assert.equal(setLeadLine(null), '');
+});
+
+// ---------- the content plan (round 2, B4) ----------
+test('the content plan: a piece, the weeks, what Copy copies, and what Ember AI may say', async () => {
+  const {
+    contentPiece,
+    contentClean,
+    contentWeeks,
+    contentMonday,
+    contentCopy,
+    contentFromCaptions,
+    contentFromWin,
+    contentFromIdea,
+    contentDraftCheck,
+    CONTENT_KEEP,
+  } = await import('../src/app/content.js');
+  // a piece needs a title, and holds nothing it was not given a place for
+  assert.equal(contentPiece({ cap: 'words' }), null);
+  const p = contentPiece({ title: ' Protein at breakfast ', pf: 'x', st: 'viral', d: '2027-13-40', reach: 900 });
+  assert.equal(p.title, 'Protein at breakfast');
+  assert.equal(p.pf, 'other');
+  assert.equal(p.st, 'idea');
+  assert.equal(p.d, '');
+  assert.ok(!('reach' in p));
+  // the newest 200, each id once
+  const many = Array.from({ length: 230 }, (_, i) => ({ id: 'a' + i, title: 'T' + i, at: i }));
+  assert.equal(contentClean([...many, many[0]]).length, CONTENT_KEEP);
+  assert.equal(contentClean(many)[0].id, 'a229');
+  // by week: this week, the weeks ahead, no day, then the weeks gone by
+  assert.equal(contentMonday('2027-01-13'), '2027-01-11');
+  assert.equal(contentMonday('2027-01-17'), '2027-01-11');
+  const weeks = contentWeeks(
+    [
+      { id: 'a', title: 'Gone', d: '2027-01-05' },
+      { id: 'b', title: 'Now', d: '2027-01-14' },
+      { id: 'c', title: 'Next', d: '2027-01-18' },
+      { id: 'd', title: 'Some day' },
+      { id: 'e', title: 'Later', d: '2027-02-03' },
+      { id: 'f', title: 'Now, earlier', d: '2027-01-12' },
+    ],
+    '2027-01-13',
+  );
+  assert.deepEqual(
+    weeks.map(w => w.name),
+    ['This week', 'Next week', 'Week of 1 Feb', 'No day yet', 'Last week'],
+  );
+  assert.deepEqual(
+    weeks[0].rows.map(r => r.id),
+    ['f', 'b'],
+  );
+  assert.deepEqual(contentWeeks([], '2027-01-13'), []);
+  // Copy: the first line, the caption, the link on its own line; nothing for nothing
+  assert.equal(
+    contentCopy({ hook: 'Eat first.', cap: 'Then train.' }, 'https://embertrain.com/dara?s=post'),
+    'Eat first.\n\nThen train.\n\nhttps://embertrain.com/dara?s=post',
+  );
+  assert.equal(contentCopy({ hook: '', cap: '' }, ''), '');
+  // the first run's captions join once
+  const caps = contentFromCaptions(['Start small. It adds up.', '', 'Second one'], []);
+  assert.deepEqual(
+    caps.map(c => [c.id, c.title, c.st]),
+    [
+      ['cap1', 'Start small', 'idea'],
+      ['cap3', 'Second one', 'idea'],
+    ],
+  );
+  assert.equal(contentFromCaptions(['Start small. It adds up.'], caps).length, 0);
+  // a client's words only where their yes stands, and never their name
+  assert.equal(contentFromWin({ state: 'ask', words: 'I feel great' }), null);
+  assert.equal(contentFromWin({ state: 'yes', words: ' ' }), null);
+  const win = contentFromWin({ state: 'yes', words: 'I feel great', name: 'Aoife Byrne' });
+  assert.equal(win.cap, '“I feel great”');
+  assert.ok(!JSON.stringify(win).includes('Aoife'));
+  // Ember AI's ideas: five at most, a promise or a claim dropped and said, a made-up platform filed as other
+  const got = contentDraftCheck({
+    ideas: [
+      {
+        title: 'Protein first',
+        platform: 'ig',
+        hook: 'Breakfast is where most people fall short.',
+        caption: 'Start the day with eggs or yoghurt. You will lose 10 kg in 4 weeks. Tell me what you had today.',
+      },
+      {
+        title: 'Walks',
+        platform: 'threads',
+        hook: 'A walk counts.',
+        caption: 'Ten minutes after dinner is a fine start.',
+      },
+      ...Array.from({ length: 6 }, (_, i) => ({
+        title: 'More ' + i,
+        platform: 'fb',
+        hook: 'h',
+        caption: 'Plain words.',
+      })),
+    ],
+  });
+  assert.equal(got.ideas.length, 5);
+  assert.ok(!/10 kg/.test(got.ideas[0].caption));
+  assert.match(got.ideas[0].caption, /eggs or yoghurt/);
+  assert.ok(got.dropped.some(d => /10 kg/.test(d)));
+  assert.equal(got.ideas[1].platform, 'other');
+  assert.equal(contentDraftCheck('nonsense'), null);
+  const kept = contentFromIdea(got.ideas[0]);
+  assert.equal(kept.st, 'idea');
+  assert.equal(kept.pf, 'ig');
 });

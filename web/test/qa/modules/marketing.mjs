@@ -146,7 +146,7 @@ export default {
     f('A2 Sources', 'Coach Command’s "Where clients came from" card', ['src:mkt_sources.*BK_CARDS|bkSources'], {
       later: true,
     }),
-    f('A3 Marketing home', 'Marketing opens on Overview with four chips; older ways in still land', [
+    f('A3 Marketing home', 'Marketing opens on Overview with five chips; older ways in still land', [
       'src:MKT_VIEWS',
       'src:mktView',
       'test:older ways in still land',
@@ -247,7 +247,16 @@ export default {
         off: 'FEATURES.referLink is false: the link, its wording and any reward are the owner’s decisions',
       },
     ),
-    f('B4 Content', 'A light content plan and an Ember AI draft', ['fn:content_draft'], { later: true }),
+    f('B4 Content', 'A piece in the plan by week, copied with its link and marked posted; Ember posts nothing', [
+      'src:contentWeeks',
+      'src:mkContent',
+      'test:content plan',
+    ]),
+    f(
+      'B4 Content',
+      'Ideas from Ember AI only on a press, from the coach’s words and page, a promise or claim left out and said',
+      ['fn:content_draft', 'src:contentDraftCheck', 'test:promise left out'],
+    ),
     f('B5 Copy for a message', 'Copy for a message, and the dm channel', ["sql:'dm'", 'src:msgLink', 'test:msgLink']),
     f('B5 Copy for a message', 'Get in touch is on a phone’s first screen of the public page', ['test:first screen']),
     f('B6 Page editor', 'The page editor as cards', ['src:wpEdCards'], { later: true }),

@@ -17,6 +17,7 @@ import { mealPlanReadCheck } from "./meal-plan-read.js";
 import { coachSetupCheck, COACH_HELP } from "./coach-setup.js";
 import { leadFindCheck, leadAskCheck, LEAD_FIELDS, LEAD_ASK } from "./ask.js";
 import { campaignDraftCheck } from "./campaign.js";
+import { contentDraftCheck } from "./content-draft.js";
 
 export const ITEM_FORMAT = `Reply with only a JSON array, no other text. One object per distinct food or drink:
 {"name": short plain food name usable as a database search phrase, including cooking state where it matters (e.g. "white rice, cooked", "chicken breast, grilled"),
@@ -643,6 +644,26 @@ The words on the coach's page, for their voice and what they offer: ${v.page}${
           : `
 The coach's email now, as JSON: ${v.current}`
       }`,
+  },
+  // Ideas for a coach's content plan (Marketing round 2, B4), only on a press. Only the coach's own words, the
+  // words on their page, the words they never use and their style are sent: never a lead's or a client's name
+  // or anything either shared, and no figure from Sales. The reply is checked (content-draft.js) on the
+  // server and again in the app: a promised result or a health claim is taken out. Ember posts nothing: an
+  // idea opens unsaved, marked "Drafted by Ember AI", for the coach to keep as their own.
+  content_draft: {
+    tier: "default",
+    json: true,
+    feature: "coach",
+    check: contentDraftCheck,
+    vars: ["ask", "page", "avoid", "n", "tone"],
+    build: (v) =>
+      `You help a fitness and nutrition coach plan what to post. Give ${v.n} ideas for short posts, each one thing the coach could say this week, from what the coach asks for and the words on their page.
+Rules: the coach's own voice, first person, plain, warm, short sentences. Write only what the coach's words and their page support: never invent a price, a date, a number of places, a result, a client, a testimonial or a qualification. Promise no results (no weight anyone will lose, no "guaranteed", no time by which anything happens) and make no medical or health claims; it is general guidance. Nothing that judges bodies or pushes eating very little. Never name a person. No emoji, no hashtags, no markdown, no capitals for emphasis.${v.tone}
+Words the coach never uses, so leave them out: ${v.avoid}
+Each idea is {"title": a few words for the coach's own list, "platform": one of "ig", "tt", "fb", "yt", "li", "email", "hook": the first line someone sees, under 120 characters, "caption": 40 to 120 words, ending with one plain thing to do, with no link typed in}.
+Reply with only JSON: {"ideas": [the ideas]}
+What the coach asks for: ${v.ask}
+The words on the coach's page, for their voice and what they offer: ${v.page}`,
   },
   // A new coach's whole set-up from their own description (the coach's first run, December 2026). Only the coach's
   // own words go: their description, name, how many clients and where they coach now. There are no clients yet.

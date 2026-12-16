@@ -223,3 +223,17 @@
     display: none;
   }
 }
+
+/* the content plan (round 2, B4): the ask box's button keeps its own width beside the words on a computer */
+#mcAsk .mk-ask-r .btn {
+  flex: 0 0 auto;
+  width: auto;
+}
+@media (max-width: 720px) {
+  #mcAsk .mk-ask-r .btn {
+    width: 100%;
+  }
+}
+.mc-week .grp {
+  margin-bottom: var(--s2);
+}
