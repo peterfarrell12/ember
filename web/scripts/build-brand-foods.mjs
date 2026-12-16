@@ -87,10 +87,33 @@ export function brandOf(brands) {
     .map(b => b.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   if (!list.length) return { brand: '', shop: '' };
-  const shopAt = list.findIndex(b => RETAILER_OF.has(plain(b)));
-  if (shopAt < 0) return { brand: list[0].slice(0, 40), shop: '' };
-  const shop = RETAILER_OF.get(plain(list[shopAt]));
-  return shopAt === 0 ? { brand: shop, shop } : { brand: list[0].slice(0, 40), shop };
+  if (RETAILER_OF.has(plain(list[0]))) {
+    const shop = RETAILER_OF.get(plain(list[0]));
+    return { brand: shop, shop };
+  }
+  return { brand: list[0].slice(0, 40), shop: list.map(shopIn).find(Boolean) || '' };
+}
+
+/* The shop a piece of text names: all of it ("lidl"), or as words inside it ("Milbona (Lidl)", "Simply Better
+   by Dunnes Stores"). The two-letter "m s" is only taken whole: M&M's would read as M&S. */
+const INSIDE = [...RETAILER_OF].filter(([way]) => way.length >= 4).sort((a, b) => b[0].length - a[0].length);
+function shopIn(text) {
+  const t = plain(text);
+  if (RETAILER_OF.has(t)) return RETAILER_OF.get(t);
+  const hit = INSIDE.find(([way]) => (' ' + t + ' ').includes(' ' + way + ' '));
+  return hit ? hit[1] : '';
+}
+
+/** The shop a product's name starts with ("Centra Ketchup", "Aldi Hot Spicy Chicken"), and the name without it. */
+export function shopFirst(name) {
+  const words = String(name || '')
+    .trim()
+    .split(/\s+/);
+  for (let n = Math.min(3, words.length - 1); n >= 1; n--) {
+    const shop = RETAILER_OF.get(plain(words.slice(0, n).join(' ')));
+    if (shop) return { shop, rest: words.slice(n).join(' ') };
+  }
+  return null;
 }
 
 /**
@@ -168,9 +191,21 @@ const unescape = s =>
 export function rowFrom(p) {
   const code = cleanCode(p.code);
   if (!code) return { no: 'code' };
-  const { brand, shop } = brandOf(unescape(p.brands));
+  const name = unescape(p.product_name);
+  /* A name nobody here could type (Chinese, Cyrillic, Greek, Arabic and the like) is left to the scanner. */
+  if (
+    /[\u0370-\u03ff\u0400-\u052f\u0590-\u06ff\u0900-\u0dff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(
+      name,
+    )
+  )
+    return { no: 'script' };
+  let { brand, shop } = brandOf(unescape(p.brands));
+  /* a shop at the start of the name is the brand when none was given, and says whose label another brand is */
+  const led = shopFirst(name);
+  if (led && !brand) brand = led.shop;
+  if (led && !shop) shop = led.shop;
   const got = fromOpenFoodFacts({
-    product_name: unescape(p.product_name),
+    product_name: name,
     brands: brand,
     serving_quantity: p.serving_quantity,
     product_quantity: p.product_quantity,
@@ -224,7 +259,7 @@ const better = (a, b) => (fuller(b) > fuller(a) ? b : a);
 export function collector(opts = {}) {
   const { first, local, world } = { ...DEFAULTS, ...opts };
   const byCode = new Map();
-  const left = { code: 0, figures: 0, name: 0, twice: 0, elsewhere: 0, quiet: 0 };
+  const left = { code: 0, figures: 0, name: 0, script: 0, twice: 0, elsewhere: 0, quiet: 0 };
   let read = 0;
   return {
     add(p) {

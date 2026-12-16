@@ -38,6 +38,17 @@ test('a shop is one spelling, and its own label carries its name', () => {
   assert.equal(brandOf('Dunnes').brand, 'Dunnes Stores');
   assert.deepEqual(brandOf("Kellogg's, Kelloggs"), { brand: "Kellogg's", shop: '' });
   assert.deepEqual(brandOf(''), { brand: '', shop: '' });
+  assert.deepEqual(brandOf('Milbona (Lidl)'), { brand: 'Milbona (Lidl)', shop: 'Lidl' });
+  assert.equal(brandOf('Simply Better by Dunnes Stores').shop, 'Dunnes Stores');
+  assert.equal(brandOf("M&M's").shop, '', "M&M's is not M&S");
+  assert.equal(brandOf('Sparkling Ice').shop, '');
+  // a shop at the start of the name stands in for a brand nobody gave
+  assert.deepEqual(rowFrom(product({ product_name: 'Centra Ketchup', brands: '' })).row.slice(0, 2), [
+    'Ketchup',
+    'Centra',
+  ]);
+  assert.equal(rowFrom(product({ product_name: 'Aldi Hot Chicken', brands: 'Everyday Essentials' })).row[15], 'Aldi');
+  assert.equal(rowFrom(product({ product_name: '黑醋', brands: 'M&S' })).no, 'script');
   // a label is a shop's own when most of its products name that shop; Heinz beside Morrisons is still Heinz
   const row = (brand, shop) => Object.assign(Array(16).fill(0), { 1: brand, 15: shop });
   const own = ownLabels([
