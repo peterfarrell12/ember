@@ -232,6 +232,12 @@
 .bk-sr .bar {
   margin: 0;
 }
+#bkFunnel .bk-sr {
+  grid-template-columns: minmax(90px, 140px) 1fr auto 3.2em;
+}
+.bk-fp {
+  text-align: right;
+}
 .bk-lr {
   display: flex;
   align-items: center;

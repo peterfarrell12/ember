@@ -90,6 +90,24 @@ await step('the clients table filters to renewals due and has Term, Renews and F
   await settle(desk, 300);
   assert.match(await desk.innerText('#cdMainAt'), /Fee[\s\S]*€/);
 });
+await step('the Money page lists what was typed in, a sale from Sales among it', async () => {
+  await desk.evaluate(() => {
+    const d = new Date().toISOString().slice(0, 10);
+    window.__termStand = {
+      client_terms_mine: () => [],
+      money_pays: () => [
+        { id: 'p1', kind: 'sale', sale_id: 'x1', amount: 1100, currency: 'EUR', paid_on: d, client_ref: null },
+      ],
+    };
+  });
+  await desk.click('.sb-i[data-tab="money"]');
+  await settle(desk, 800);
+  const t = await desk.innerText('#mnTyped');
+  assert.match(t, /€1,100/);
+  assert.match(t, /From Sales/);
+  assert.match(t, /Collected this month/);
+  assert.doesNotMatch(t, /Last month/, 'a month with nothing logged is not drawn');
+});
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
