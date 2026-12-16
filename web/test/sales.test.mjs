@@ -8,6 +8,7 @@ import {
   SL_KINDS,
   SL_STAGES,
   SL_STAGES_TEAM,
+  teamStages,
   SL_SCRIPTS,
   SL_SRC,
   SL_LOST,
@@ -431,4 +432,23 @@ test('the sample pipeline: every one marked, something in each of Today’s grou
     'no empty column in the sample',
   );
   assert.ok((await api.salesLead('sample-3')).events.length >= 3);
+});
+
+test('the first setter: the two team stages are added in place, and the owner’s own names and stages stay', () => {
+  assert.deepEqual(teamStages(SL_STAGES), SL_STAGES_TEAM);
+  const own = SL_STAGES.map(s => (s.k === 'talk' ? { ...s, n: 'In the DMs' } : s));
+  const got = teamStages(own);
+  assert.deepEqual(
+    got.map(s => s.n),
+    ['New', 'In the DMs', 'Qualified', 'Call booked', 'Showed', 'Offer made', 'Won', 'Lost', 'Not now'],
+  );
+  assert.equal(stagesWrong(got), '');
+  // nothing to add: already a team's stages, or the owner made their own second stage and an offer stage
+  assert.equal(teamStages(SL_STAGES_TEAM), null);
+  const two = [...SL_STAGES];
+  two.splice(2, 0, { k: 'x1', n: 'Warm', kind: 'working' });
+  assert.deepEqual(
+    teamStages(two).map(s => s.k),
+    ['new', 'talk', 'x1', 'booked', 'showed', 'offer', 'won', 'lost', 'later'],
+  );
 });

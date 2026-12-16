@@ -236,7 +236,8 @@ test("the Sales area's figures: leads from Sales, show rate with only no-shows a
       booked: 6,
       due: 7,
       showed: 4,
-      noout: 1,
+      noout: 2,
+      noshow: 1,
       showedLeads: 4,
       wonOfShowed: 1,
       contracted: 1200,
@@ -255,7 +256,7 @@ test("the Sales area's figures: leads from Sales, show rate with only no-shows a
   assert.equal(v.contracted.v, 1200);
   assert.equal(v.cash, undefined, 'cash collected is Money’s alone');
   assert.equal(v.newc.v, 1);
-  const seat = salesMerge({}, { leads: 3, booked: 1, showed: 0, noout: 0 });
+  const seat = salesMerge({}, { leads: 3, booked: 1, showed: 0, noout: 0, noshow: 0 });
   assert.equal(seat.contracted, undefined, 'a seat without money gets no amount');
   assert.equal(seat.show, undefined);
   assert.match(bizLine({ leads: { v: 1159 } }, {}), /^1,159 leads in\./);

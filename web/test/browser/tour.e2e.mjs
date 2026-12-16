@@ -62,6 +62,8 @@ const person = async (width, height = 900, colorScheme = 'light', fresh = false)
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
+    // Sales lives on the server: an empty stand-in switches the area on, and the tour brings its own sample pipeline
+    window.__salesStand = { leads: [] };
   });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errs.push(String(e)));

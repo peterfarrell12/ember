@@ -740,7 +740,7 @@ function cvContact(c, D) {
   const ph = D.rec.ph || '',
     tel = ph.replace(/[^\d+]/g, '');
   return `<section class="card stack" id="cvContact"><h2>Contact</h2><label class="f">Phone<input class="inp" type="tel" inputmode="tel" maxlength="30" value="${esc(ph)}" data-on="cvPhone" placeholder="Add a number" autocomplete="off"></label>
-    <div class="row" style="gap:var(--s3);align-items:center"><a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall" ${ph && tel.length >= 6 ? '' : 'hidden'}>Call</a><span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div></section>`;
+    <div class="row" style="gap:var(--s3);align-items:center"><a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall" ${ph && tel.length >= 6 ? '' : 'hidden'}>Call</a><span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div>${typeof slnRefLine === 'function' ? slnRefLine(c) : ''}</section>`;
 }
 I.cvPhone = el => {
   const rec = recOf(CC);
@@ -796,7 +796,7 @@ function cvSum(c, D) {
   return `<div class="between wide ov-per" id="ovPer"><h2>Where they stand</h2>${ovSeg()}</div><div class="ov-grid stat4 wide" id="ovAreas">${ovFood(c, D)}${ovTrain(c, D)}${ovWeight(c, D)}${ovWell(c, D)}${ovCheckin(c)}</div>${chFortnight(c, D)}${cgClientEngage(c)}`;
 }
 function cvRoad(c, D) {
-  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}`;
+  return `${rvwRoad(c, D) || cgPhasesCard(c)}${chPlan(c, D)}${cvGoals(c, D)}${fcCard(c, D)}${slxHandCard(c, D)}`;
 }
 /* the body of the section that is open */
 function cvBody(c, t) {

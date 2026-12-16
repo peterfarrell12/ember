@@ -29,7 +29,7 @@ function calfItems() {
     if (x.k === 'call' && x.tm) {
       const at = new Date(x.d + 'T' + x.tm + ':00').getTime();
       if (Number.isFinite(at)) {
-        out.push({ k: 'call', n: feedName(x.n), at, mins: x.mins || 30 });
+        out.push({ k: 'call', n: feedName(x.n), at, mins: x.mins || 30, ...(x.sl ? { l: 'Sales call' } : {}) });
         continue;
       }
     }

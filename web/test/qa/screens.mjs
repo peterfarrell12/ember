@@ -204,13 +204,91 @@ export const COACH_SCREENS = [
     ['sales', 'Sales: Today, who to answer and follow up', 'today'],
     ['sales-board', 'Sales: the pipeline, a column a stage', 'board'],
     ['sales-list', 'Sales: everyone as a list', 'list'],
+    ['sales-calls', 'Sales: calls, and where call types, hours and booking are set', 'calls'],
+    ['sales-report', 'Sales: the report, a period against the one before', 'report'],
   ].map(([id, name, v]) => ({
     id,
     area: 'Sales',
     name,
     go: sales(v),
-    files: ['08vz-sales.js', 'sales.js', 'sales.css'],
+    files: [
+      '08vz-sales.js',
+      '08vz-salescalls.js',
+      '08vz-salesclose.js',
+      '08vz-salesreport.js',
+      '08vz-salesseat.js',
+      '08vz-salesai.js',
+      '08vz-salestidy.js',
+      'sales.js',
+      'salescalls.js',
+      'salesclose.js',
+      'salesreport.js',
+      'salesai.js',
+      'salestidy.js',
+      '08vz-salesnext.js',
+      'salesnext.js',
+      'sales.css',
+    ],
   })),
+  {
+    id: 'sales-call',
+    area: 'Sales',
+    name: 'Sales: the call screen, with notes, objections and End the call',
+    go: async pg => {
+      await sales('calls')(pg);
+      const id = await pg.evaluate(async () => {
+        const api = window.__salesStand;
+        await api.salesSettingsSave({
+          calls: {
+            tz: 'Europe/Dublin',
+            week: {
+              0: [['00:00', '23:59']],
+              1: [['00:00', '23:59']],
+              2: [['00:00', '23:59']],
+              3: [['00:00', '23:59']],
+              4: [['00:00', '23:59']],
+              5: [['00:00', '23:59']],
+              6: [['00:00', '23:59']],
+            },
+            types: [{ id: 'intro', n: 'Intro call', mins: 30, notice: 0, ahead: 14 }],
+          },
+        });
+        const at = new Date(Math.ceil((Date.now() + 26 * 36e5) / 18e5) * 18e5).toISOString();
+        return api.salesCallBook('lead-5', { type: 'intro', at });
+      });
+      await act(pg, 'slCallOpen', { id });
+      await pg.waitForSelector('#slxCall', { timeout: 8000 });
+    },
+    files: ['08vz-salesclose.js', 'salesclose.js', 'sales.css'],
+  },
+  {
+    id: 'sales-sale',
+    area: 'Sales',
+    name: 'Sales: a sale, what was agreed and its payment plan',
+    go: async pg => (await sales('list')(pg), act(pg, 'slSaleOpen', { lead: 'lead-8' })),
+    files: ['08vz-salesclose.js', 'salesclose.js', 'sales.css'],
+  },
+  {
+    id: 'sales-offers',
+    area: 'Sales',
+    name: 'Sales: what you sell',
+    go: async pg => (await sales('list')(pg), act(pg, 'slOffers')),
+    files: ['08vz-salesclose.js', 'sales.css'],
+  },
+  {
+    id: 'sales-import',
+    area: 'Sales',
+    name: 'Sales: bringing leads in from a file or a paste',
+    go: async pg => (await sales('list')(pg), act(pg, 'slImport')),
+    files: ['08vz-salestidy.js', 'salestidy.js', 'sales.css'],
+  },
+  {
+    id: 'sales-bulk',
+    area: 'Sales',
+    name: 'Sales: changing several people at once',
+    go: async pg => (await sales('list')(pg), act(pg, 'slBulk')),
+    files: ['08vz-salestidy.js', 'salestidy.js', 'sales.css'],
+  },
   {
     id: 'sales-lead',
     area: 'Sales',

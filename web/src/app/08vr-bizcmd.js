@@ -392,7 +392,9 @@ function bkSrcCard(m) {
     .join('')}</div>${v.v < RATE_MIN ? '<p class="tiny muted">Fewer than five leads: counts only.</p>' : ''}</section>`;
 }
 const bkSrcName = k =>
-  k === 'unknown' ? 'Not known' : ((LEAD_FROM.find(x => x[0] === k) || [])[1] || k).replace(/^./, c => c.toUpperCase());
+  k === 'unknown'
+    ? 'Not known'
+    : ((LEAD_FROM.find(x => x[0] === k) || [])[1] || srcWords(k) || k).replace(/^./, c => c.toUpperCase());
 const BK_WHY = [
   ['done', 'Reached their goal'],
   ['money', 'Money'],
@@ -439,7 +441,9 @@ document.addEventListener('change', e => {
 });
 function bkSoonCard(m) {
   if (m.sample) return '';
-  const soon = BIZ_FIGS.filter(f => !f.live);
+  // a figure Sales or Money already gave is drawn above, so it is no longer "to come"
+  const soon = BIZ_FIGS.filter(f => !f.live && !(m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null)));
+  if (!soon.length) return '';
   return `<section class="card bk-c" id="bkSoon"><h3>Figures still to come</h3><p class="small muted">${esc(
     soon.map(f => f.n).join(', '),
   )} are counted from Sales and Money once you log calls, sales and what each client pays. Until then they are not drawn, so nothing reads zero for something you have not logged.</p></section>`;
@@ -448,7 +452,7 @@ function bkSoonCard(m) {
 /* the first time: what to do to make the half yours */
 function bkStartCard(m) {
   if (m.tg.length || bkRec().started) return '';
-  return `<section class="card bk-start" id="bkStart"><h3>Make it yours</h3><ol class="small"><li><button class="link" data-act="bkTargets">Set your first targets</button>, so each figure says whether it is on target</li><li><button class="link" data-act="tab" data-tab="biz">Add your enquiries</button>, so leads and where they came from are counted</li><li>Enter what each client pays, once Money is ready, for recurring income and renewals</li></ol><div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See it with sample figures'}</button><button class="link" data-act="bkStartHide">Not now</button></div></section>`;
+  return `<section class="card bk-start" id="bkStart"><h3>Make it yours</h3><ol class="small"><li><button class="link" data-act="bkTargets">Set your first targets</button>, so each figure says whether it is on target</li>${m.real.leads && m.real.leads.v ? '' : `<li><button class="link" data-act="tab" data-tab="biz">Add your enquiries</button>, so leads and where they came from are counted</li>`}<li>Enter what each client pays, once Money is ready, for recurring income and renewals</li></ol><div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="bkSample">${m.sample ? 'Hide the sample figures' : 'See it with sample figures'}</button><button class="link" data-act="bkStartHide">Not now</button></div></section>`;
 }
 A.bkStartHide = () => {
   bkRec().started = 1;

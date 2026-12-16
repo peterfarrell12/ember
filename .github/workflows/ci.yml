@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version: "3.13"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -134,6 +134,18 @@ jobs:
       - name: Sales (the wall round a workspace's leads, moves that record their facts, one lead a person, figures)
         working-directory: supabase
         run: npm run test:sales
+      - name: Sales calls (open times, no time given twice, the lead's own link, the public pages off until switched on, a form answered once)
+        working-directory: supabase
+        run: npm run test:salescalls
+      - name: Sales' close (call notes, a call's result, the sale with instalments, payments typed in, what is owed, the hand-over)
+        working-directory: supabase
+        run: npm run test:salesclose
+      - name: Sales kept tidy (people brought in from a file, two leads joined, one thing done to several)
+        working-directory: supabase
+        run: npm run test:salestidy
+      - name: Sales, the researched set (first reply in working time, the show rate, what follows)
+        working-directory: supabase
+        run: npm run test:salesnext
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms
