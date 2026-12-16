@@ -117,12 +117,14 @@ export function shopFirst(name) {
 }
 
 /**
- * Which brands are a shop's own label: a brand on at least eight products, at least a quarter of them naming
- * the same shop beside it (volunteers often leave the shop out; a maker's brand almost never has one). Rows carry the brand at 1 and the shop named with it at 15. Gives a map from the
- * brand, plainly spelt, to its shop.
+ * Which brands are a shop's own label: the same shop is named with it on at least six of its products and
+ * at least one in twelve. The line was set by reading the export's own counts (`withShop` in the stats):
+ * volunteers leave the shop out nine times in ten (Milbona is named with Lidl on a tenth of its products),
+ * while a maker's brand is named with a shop on a handful at most (Greggs with Iceland on four).
+ * Rows carry the brand at 1 and the shop named with it at 15. Gives a map from the brand, plainly spelt, to its shop.
  */
-const OWN_MIN = 8;
-const OWN_SHARE = 0.25;
+const OWN_MIN = 6;
+const OWN_SHARE = 0.08;
 export function ownLabels(rows, tally) {
   const seen = new Map();
   for (const r of rows) {
@@ -138,7 +140,7 @@ export function ownLabels(rows, tally) {
     const [shop, n] = [...t.shops].sort((a, b) => b[1] - a[1])[0] || [];
     if (!shop) continue;
     if (tally) tally.push([k, t.n, shop, n]);
-    if (t.n >= OWN_MIN && n / t.n >= OWN_SHARE) own.set(k, shop);
+    if (n >= OWN_MIN && n / t.n >= OWN_SHARE) own.set(k, shop);
   }
   return own;
 }

@@ -52,8 +52,10 @@ test('a shop is one spelling, and its own label carries its name', () => {
   // a label is a shop's own when most of its products name that shop; Heinz beside Morrisons is still Heinz
   const row = (brand, shop) => Object.assign(Array(16).fill(0), { 1: brand, 15: shop });
   const own = ownLabels([
-    ...Array(4).fill(row('Milbona', 'Lidl')),
-    ...Array(6).fill(row('Milbona', '')),
+    ...Array(6).fill(row('Milbona', 'Lidl')),
+    ...Array(54).fill(row('Milbona', '')),
+    ...Array(4).fill(row('Greggs', 'Iceland')),
+    ...Array(30).fill(row('Greggs', '')),
     row('Heinz', 'Morrisons'),
     ...Array(19).fill(row('Heinz', '')),
     ...Array(3).fill(row('Tiny', 'Aldi')),
