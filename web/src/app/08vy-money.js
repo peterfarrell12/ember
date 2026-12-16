@@ -25,7 +25,14 @@ const MNS = {
 
 /* what the page counts from: the coach's own, or the Sample clients' when asked */
 function mnData() {
-  if (!MNS.sample) return { terms: TRN.rows || [], pays: TRN.pays || [], owed: TRN.owed || [], sample: false };
+  if (!MNS.sample)
+    return {
+      terms: TRN.rows || [],
+      pays: TRN.pays || [],
+      owed: TRN.owed || [],
+      offers: TRN.offers || [],
+      sample: false,
+    };
   const cs = clientList().filter(c => c.kind === 'sample'),
     terms = [],
     pays = [];
@@ -35,7 +42,7 @@ function mnData() {
     pays.push(...s.pays.map(p => ({ ...p, who: c.name })));
   });
   pays.sort((a, b) => (a.paid_on > b.paid_on ? -1 : 1));
-  return { terms, pays, owed: owedRows(terms, pays, [], today()), sample: true };
+  return { terms, pays, owed: owedRows(terms, pays, [], today()), offers: TRM_SAMPLE_OFFERS, sample: true };
 }
 const mnFmt = k => (k ? trmFmt(k) : '');
 const mnMoney = o => trmMoneyWords(o) || '';
@@ -68,7 +75,7 @@ function mnPageBody() {
     D.sample
       ? `<section class="card between" id="mnSampleBar"><span class="small"><span class="pill">Sample</span> Made-up figures from the Sample clients, on this device only. None of it is counted.</span><button class="btn sm ghost" data-act="mnSample">Put the sample away</button></section>`
       : ''
-  }${mnTiles(D, d)}${mnNeeds(D, d)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnLeft(D)}</div>`;
+  }${mnTiles(D, d)}${mnNeeds(D, d)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnByOffer(D, d)}${mnLeft(D)}</div>`;
 }
 A.mnSample = () => {
   MNS.sample = !MNS.sample;
@@ -567,3 +574,19 @@ function mnAttn(c) {
 /* global ATTN_MORE, HO_MORE -- the Clients area's lists (08va-attention.js, 08va-handover.js), there once it lands */
 if (typeof ATTN_MORE !== 'undefined') ATTN_MORE.push(mnAttn);
 if (typeof HO_MORE !== 'undefined') HO_MORE.push(trmHandRow);
+
+/* ---------- B4: by offer. Sales keeps the list; a term names one by its id, so a name changed in Sales is the name
+   here. "No offer" holds the rest, so the rows add up to the page's own figures. Drawn only once Sales has an offer. ---------- */
+function mnByOffer(D, d) {
+  if (!(D.offers || []).length || !D.terms.length) return '';
+  const rows = byOffer(D.terms, D.offers, d, addDays(d, -365), d);
+  if (!rows.some(r => r.id)) return '';
+  return `<section class="card stack" id="mnByOffer"><div class="between"><h2>By offer</h2><span class="pill">${D.sample ? 'Sample' : 'Typed in'}</span></div><div class="mn-tab" role="table"><div class="mn-th" role="row"><span role="columnheader">Offer</span><span role="columnheader">Clients now</span><span role="columnheader">A month now</span><span role="columnheader">Renewed, last year</span></div>${rows
+    .map(
+      r =>
+        `<div class="mn-tr" role="row" data-offer="${esc(r.id)}"><span role="cell">${esc(r.n)}</span><span role="cell" class="tn" data-h="Clients now">${r.clients}</span><span role="cell" class="tn" data-h="A month now">${esc(mnMoney(r.month) || '–')}</span><span role="cell" class="tn" data-h="Renewed, last year">${r.rate ? Math.round(r.rate.v * 100) + '% of ' + r.rate.n : '–'}</span></div>`,
+    )
+    .join(
+      '',
+    )}</div><p class="tiny muted">Offers are the ones you set up in Sales, and a term names one from its Billing. A renewal rate shows once five terms of an offer have come to their end.</p></section>`;
+}

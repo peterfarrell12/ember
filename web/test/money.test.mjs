@@ -299,3 +299,47 @@ test('B3: a pack counts down by dated uses, runs out on its day, renews like the
   assert.equal(JSON.stringify(cl).includes('240'), false);
   assert.equal(packClean({ of: 5, exp: 'soon' }).exp, undefined, 'a day that is not a date is dropped');
 });
+
+import { byOffer } from '../src/app/terms.js';
+
+test("B4: by offer names each by Sales' list, puts the rest under No offer, and the rows add up to the whole", () => {
+  const offers = [
+    { id: 'o12wk', n: '12 weeks of coaching' },
+    { id: 'omon', n: 'Monthly' },
+  ];
+  const d = '2027-03-01',
+    T = (ref, o, fee, extra = {}) => ({
+      client_ref: ref,
+      starts_on: '2027-01-01',
+      kind: 'rolling',
+      fee,
+      every: 'month',
+      currency: 'EUR',
+      offer_id: o,
+      ...extra,
+    });
+  const terms = [
+    T('a', 'o12wk', 400),
+    T('b', 'o12wk', 300),
+    T('c', 'omon', 150),
+    T('d', 'gone', 100),
+    T('e', null, 50),
+    T('f', 'omon', 150, { ended_on: '2027-02-01' }),
+  ];
+  const rows = byOffer(terms, offers, d, '2026-03-01', d);
+  assert.deepEqual(
+    rows.map(r => [r.n, r.clients, r.month.EUR]),
+    [
+      ['12 weeks of coaching', 2, 700],
+      ['Monthly', 1, 150],
+      ['No offer', 2, 150],
+    ],
+  );
+  assert.equal(
+    rows.reduce((a, r) => a + r.clients, 0),
+    5,
+  );
+  // renamed in Sales: the same id, the new name
+  assert.equal(byOffer(terms, [{ id: 'o12wk', n: 'Twelve weeks' }], d, d, d)[0].n, 'Twelve weeks');
+  assert.equal(rows[0].rate, null, 'no rate under five');
+});

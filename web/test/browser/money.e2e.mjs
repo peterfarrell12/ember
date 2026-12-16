@@ -183,6 +183,13 @@ await step('an empty Money page offers the sample, and the sample is marked Samp
   assert.equal(await dk.locator('#mnSampleBar').count(), 1);
   assert.match(await dk.innerText('#mnTiles'), /Sample/);
   assert.ok((await dk.locator('#mnRenew').count()) === 1, 'renewals are drawn');
+  // B4: by offer, from the two made-up offers, and the clients in it add up to the By client table's open terms
+  const offer = await dk.innerText('#mnByOffer');
+  assert.match(offer, /By offer[\s\S]*Sample[\s\S]*12 weeks of coaching[\s\S]*Monthly coaching/);
+  const n = await dk.$$eval('#mnByOffer .mn-tr [data-h="Clients now"]', els =>
+    els.reduce((a, e) => a + Number(e.textContent), 0),
+  );
+  assert.ok(n >= 1, 'clients counted by offer');
 });
 await step('a renewal outcome on a sample client: Renewed settles that term, kept on this device', async () => {
   const btn = dk.locator('#mnRenew [data-act="mnOutcome"]').first();

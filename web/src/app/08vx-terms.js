@@ -19,6 +19,7 @@ const TRN = {
   pays: [], // the coach's payments, newest first: the one ledger, typed in and from Stripe (money_ledger)
   owed: [], // the one schedule of what is owed (money_owed): a sale's plan parts and fee periods, each once
   sample: {}, // sample client id -> { terms, pays }, on this device only
+  offers: [], // B4: what Sales sells, ids and names (money_offers)
   del: '', // a term waiting for a second tap to be removed
 };
 const trmStand = () => !Store.durable && guided() && !!window.__termStand;
@@ -69,6 +70,8 @@ async function trmLoad(force) {
       TRN.owed = owed
         ? owed.map(o => ({ ...o, amount: Number(o.amount), left: Number(o.left), late: Number(o.late) }))
         : owedRows(TRN.rows, TRN.pays, [], today());
+      TRN.offers = await trmRpc('money_offers').catch(() => []);
+      if (!Array.isArray(TRN.offers)) TRN.offers = [];
       TRN.at = Date.now();
       if (typeof trmShareAll === 'function') trmShareAll(); // B1: what a client is shown follows a change
     } catch (e) {
@@ -108,6 +111,12 @@ const SAMPLE_TERMS = [
   // a weekly fee
   { kind: 'rolling', every: 'week', fee: 40, ago: 30, paidN: 4 },
 ];
+/* B4: what Sales sells, as Money reads it (money_offers: ids and names only); the Sample clients' two made-up ones */
+const TRM_SAMPLE_OFFERS = [
+  { id: 'o12wk', n: '12 weeks of coaching' },
+  { id: 'omon', n: 'Monthly coaching' },
+];
+const trmOffers = c => (c && c.kind === 'sample' ? TRM_SAMPLE_OFFERS : TRN.offers || []);
 function trmSample(c) {
   if (TRN.sample[c.id]) return TRN.sample[c.id];
   const i = Math.max(0, parseInt(String(c.id).replace(/\D/g, ''), 10) || 0) % SAMPLE_TERMS.length,
@@ -125,6 +134,7 @@ function trmSample(c) {
       currency: 'EUR',
       every: s.every,
       note: '',
+      offer_id: s.kind === 'rolling' ? 'omon' : 'o12wk',
       sample: true,
     },
     due = dueDates(t, today()),
@@ -289,6 +299,12 @@ function trmFormHtml(has) {
     )}</select></label>`
         : `<p class="tiny muted">The fee is set and changed on Ember on the web.</p>`
     }
+    ${(o =>
+      o.length
+        ? `<label class="f">Offer<select class="inp" id="trmOffer" data-on="trmF"><option value="">None</option>${o
+            .map(x => `<option value="${esc(x.id)}" ${x.id === f.offer_id ? 'selected' : ''}>${esc(x.n)}</option>`)
+            .join('')}</select></label>`
+        : '')(trmOffers(getClient(TRE.c)))}
     <label class="f">Note<textarea class="inp" id="trmNote" rows="2" maxlength="500" placeholder="Optional, for you">${esc(f.note || '')}</textarea></label>
     <p class="tiny muted">${has ? 'Changing the fee keeps the old one with its dates, so your figures stay right. ' : ''}Only you see this: it is never sent to your client or to Ember AI.</p>
     ${has ? `<button class="link small" data-act="trmDrop" style="align-self:flex-start">${TRN.del === TRE.f.id ? 'Tap again to remove this term' : 'Remove this term'}</button>` : ''}`;
@@ -310,6 +326,7 @@ const trmRead = () => {
   f.every = v('trmEvery') ?? f.every;
   f.currency = v('trmCur') ?? f.currency;
   f.note = v('trmNote') ?? f.note;
+  f.offer_id = v('trmOffer') ?? f.offer_id;
 };
 I.trmF = (_, el) => {
   const kind = TRE.f.kind;
@@ -334,20 +351,24 @@ A.trmSave = async () => {
   if (c.kind === 'sample') {
     // a sample client's term changes on this device only
     const s = trmSample(c);
-    s.terms[0] = { ...s.terms[0], ...r.p };
+    s.terms[0] = { ...s.terms[0], ...r.p, offer_id: TRE.f.offer_id || null };
     closeSheet();
     toast('Saved on this device. A sample client is never sent anywhere.');
     return trmRedraw();
   }
   if (go) go.disabled = true;
   try {
-    await trmRpc('client_term_put', {
+    const row = await trmRpc('client_term_put', {
       p: {
         ...r.p,
         ...(was ? { id: was.id } : c.kind === 'live' ? { link_id: c.link } : { client_ref: trmRef(c) }),
         name: shortName(c.name),
       },
     });
+    // B4: the offer it names, set apart so an older server without it still saves the term
+    const want = TRE.f.offer_id || '';
+    if ($('#trmOffer') && row && row.id && want !== (row.offer_id || ''))
+      await trmRpc('client_term_offer', { p_id: row.id, p_offer: want }).catch(() => null);
     if (CO.trmCur !== r.p.currency) {
       CO.trmCur = r.p.currency; // what the next term or new client starts with
       saveCO();

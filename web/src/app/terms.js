@@ -82,7 +82,7 @@ export const RENEW_AHEAD = 30;
  *   ends_on?: string|null, fee?: number|null, currency?: string, every?: string, note?: string|null,
  *   outcome?: string|null, outcome_on?: string|null, follow_on?: string|null, ended_on?: string|null,
  *   closed?: string|null, next_id?: string|null, sale_id?: string|null, left_why?: string|null,
- *   left_note?: string|null, sample?: boolean }} Term
+ *   left_note?: string|null, offer_id?: string|null, sample?: boolean }} Term
  * @typedef {{ id?: string, term_id?: string|null, client_ref?: string|null, kind?: string, paid_on: string,
  *   amount: number, currency?: string, how?: string, src?: string, sale_id?: string|null, ref?: string|null,
  *   who?: string|null, note?: string|null }} Pay
@@ -559,6 +559,7 @@ export function applyOutcome(terms, id, p, today) {
     currency: p.currency || t.currency,
     every,
     note: t.note,
+    offer_id: t.offer_id || null,
     sample: t.sample,
   };
   return {
@@ -824,4 +825,37 @@ export function termLines(part, d, cash, fmtDay = s => s) {
   }
   if (cash && t.fee > 0) out.push({ k: 'Fee', v: feeWords(t) });
   return out;
+}
+
+/* ---------- B4: by offer. Sales keeps the list of offers; a term names one by its id, so a name changed in Sales
+   is the name here. A term naming no offer, or one since removed, is under "No offer", so the rows add up. ---------- */
+/**
+ * @param {Term[]} terms @param {{ id: string, n: string }[]} offers @param {string} d @param {string} from @param {string} to
+ * @returns {{ id: string, n: string, clients: number, month: Record<string, number>, rate: { v: number, n: number } | null }[]}
+ */
+export function byOffer(terms, offers, d, from, to) {
+  const names = new Map((offers || []).map(o => [o.id, o.n])),
+    groups = new Map();
+  for (const t of terms || []) {
+    const id = t.offer_id && names.has(t.offer_id) ? t.offer_id : '';
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(t);
+  }
+  const rows = [];
+  for (const [id, ts] of groups) {
+    const on = ts.filter(t => activeOn(t, d)),
+      month = /** @type {Record<string, number>} */ ({});
+    for (const t of on) {
+      const c = t.currency || 'EUR';
+      month[c] = Math.round(((month[c] || 0) + monthWorth(t)) * 100) / 100;
+    }
+    rows.push({
+      id,
+      n: id ? /** @type {string} */ (names.get(id)) : 'No offer',
+      clients: new Set(on.map(t => t.client_ref)).size,
+      month,
+      rate: renewalRate(ts, from, to),
+    });
+  }
+  return rows.sort((a, b) => (!a.id ? 1 : !b.id ? -1 : b.clients - a.clients || a.n.localeCompare(b.n)));
 }
