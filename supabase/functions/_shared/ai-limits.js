@@ -34,6 +34,32 @@ const whole = (v, lo, hi, dflt) => {
   return isNaN(n) ? dflt : Math.round(n);
 };
 
+/** A plan's key, as `ember_plans.tier` allows it. */
+export const TIER_KEY = /^[a-z][a-z0-9]{1,23}$/;
+const DESK_TIERS_MAX = 20;
+/**
+ * The desk figures by plan. The plans are rows of `ember_plans` and can be added or renamed without a release,
+ * so any plan's key is kept (`none` is the figure while plans are off, and for a plan with no figure of its own);
+ * Ember's own three always have a figure.
+ * @param {Record<string, any>} k
+ * @returns {Record<string, number>}
+ */
+function deskClean(k) {
+  const d = DEFAULT_LIMITS.desk;
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const t of Object.keys(d)) out[t] = whole(k[t], 0, 2000, d[t]);
+  let more = 0;
+  for (const t of Object.keys(k)) {
+    if (t in out || !TIER_KEY.test(t) || more >= DESK_TIERS_MAX) continue;
+    const n = whole(k[t], 0, 2000, NaN);
+    if (isNaN(n)) continue;
+    out[t] = n;
+    more++;
+  }
+  return out;
+}
+
 /**
  * Read a stored `ai_limits` value into a whole, safe set of figures. A figure that is missing or out of range
  * takes its default, so a mistyped setting can never lift a limit. The ranges are the admin screen's (a ceiling
@@ -48,14 +74,12 @@ export function cleanLimits(raw) {
     k = r.desk && typeof r.desk === 'object' ? r.desk : {},
     o = r.off && typeof r.off === 'object' ? r.off : {};
   return {
-    ceiling: { coach: num(c.coach, 1, 500, d.ceiling.coach), me: num(c.me, 1, 500, d.ceiling.me) },
-    diary: whole(r.diary, 0, 2000, d.diary),
-    desk: {
-      none: whole(k.none, 0, 2000, d.desk.none),
-      starter: whole(k.starter, 0, 2000, d.desk.starter),
-      pro: whole(k.pro, 0, 2000, d.desk.pro),
-      unlimited: whole(k.unlimited, 0, 2000, d.desk.unlimited),
+    ceiling: {
+      coach: num(c.coach, 1, 500, d.ceiling.coach),
+      me: num(c.me, 1, 500, d.ceiling.me),
     },
+    diary: whole(r.diary, 0, 2000, d.diary),
+    desk: deskClean(k),
     seat: whole(r.seat, 0, 2000, d.seat),
     warn: num(r.warn, 0.5, 0.99, d.warn),
     off: { coach: o.coach === true, me: o.me === true },
@@ -173,7 +197,8 @@ export const kindOf = (name, task) => (task && task.kind) || KIND_OF[name] || 'o
  */
 export function deskAllowance(lim, who = {}) {
   if (who.seat) return lim.seat;
-  const t = who.limitsOn && who.tier && Object.hasOwn(lim.desk, who.tier) ? who.tier : 'none';
+  // a plan with no figure of its own (one added since) takes the figure for everyone
+  const t = who.limitsOn && who.tier && Object.hasOwn(lim.desk, who.tier) && who.tier !== 'none' ? who.tier : 'none';
   return lim.desk[t];
 }
 
