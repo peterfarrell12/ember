@@ -15,6 +15,9 @@
    referLink  off. A client's own link to their coach's page, "Share your coach" in Hub (08wo-refer.js), and
               the coach's thank-you line beside it. It stays off until the owner decides whether clients are
               offered it and approves the wording.
+   renewTalk  off. The renewal conversation (Money B2, 08vy-moneyb.js): from 30 days before their term ends a client
+              who is shown their term has "I'd like to carry on" and "Talk to my coach", each one message to the
+              coach about their coaching. It stays off until the owner approves the wording.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -27,6 +30,7 @@ export const FEATURES = {
   salesTranscript: true,
   salesPayLink: true,
   referLink: false,
+  renewTalk: false,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

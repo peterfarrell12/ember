@@ -871,6 +871,10 @@ function myPlanCard() {
       'data-act="myPlanGo" data-to="targets"',
     ),
   );
+  if (typeof myTermRow === 'function') {
+    const tr = myTermRow(row);
+    if (tr) out.push(tr);
+  }
   if (p)
     out.push(
       row(

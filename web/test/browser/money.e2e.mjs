@@ -70,6 +70,79 @@ await step('changing a term on a sample client is kept on this device', async ()
   assert.match(await desk.innerText('#trmFeeRow'), /€480/, 'a changed fee is the fee kept');
   assert.doesNotMatch(await desk.innerText('#trmCard'), /This week/);
 });
+await step('B1: showing a sample client their term is a switch, off until pressed, the fee a second one', async () => {
+  await billing(desk, 's0');
+  assert.match(await desk.innerText('#trmShow'), /Off\. They see nothing/);
+  await desk.click('#trmShow [data-act="trmShow"][data-k="on"]');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#trmShow'), /They see when they started/);
+  await desk.click('#trmShow [data-act="trmShow"][data-k="fee"]');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#trmShow'), /and the fee/);
+  assert.match(await desk.innerText('#trmShow'), /sent to nobody/);
+  await desk.click('#trmShow [data-act="trmShow"][data-k="on"]');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#trmShow'), /Off/);
+  await act(desk, 'close');
+});
+await step(
+  'B3: a pack with a price and a last day counts down by dated uses and offers Renew when used up',
+  async () => {
+    await act(desk, 'coClient', { id: 's3' });
+    await settle(desk, 500);
+    await desk.click('[data-act="ccTab"][data-t="train"]');
+    await settle(desk, 300);
+    await desk.click('#cgPack [data-act="coPack"]');
+    await settle(desk, 200);
+    await desk.fill('#pkOf', '2');
+    await desk.fill('#pkUsed', '0');
+    const d = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+    await desk.fill('#pkExp', d);
+    await desk.fill('#pkPrice', '120');
+    await act(desk, 'coPackSave');
+    await settle(desk, 300);
+    const card = await desk.innerText('#cgPack');
+    assert.match(card, /2\s*of 2 sessions left/);
+    assert.match(card, /Runs out soon/);
+    assert.match(await desk.innerText('#cgPackPrice'), /120[\s\S]*Typed in/);
+    await desk.click('#cgPack [data-act="coPackUse"]');
+    await settle(desk, 300);
+    assert.match(await desk.innerText('#cgPackLog'), /Used/);
+    await desk.click('#cgPack [data-act="coPackUse"]');
+    await settle(desk, 300);
+    assert.equal(await desk.locator('#cgPackRenew').count(), 1, 'used up offers Renew');
+    await desk.click('#cgPackRenew');
+    await settle(desk, 400);
+    assert.match(await desk.innerText('#cgPack'), /2\s*of 2 sessions left/);
+    await act(desk, 'close');
+    await settle(desk, 200);
+  },
+);
+await step('B7: a break moves the end or pauses the fee, and starting again opens the next term', async () => {
+  await billing(desk, 's2');
+  const ends = await desk.innerText('#trmEnds');
+  await desk.click('#trmPauseB');
+  await settle(desk, 300);
+  await desk.check('#tpzB input[value="move"]');
+  await settle(desk, 200);
+  await desk.fill('#tpzN', '14');
+  await act(desk, 'trmPauseGo');
+  await settle(desk, 400);
+  assert.notEqual(await desk.innerText('#trmEnds'), ends, 'the end moved by the days of the break');
+  await desk.click('#trmPauseB');
+  await settle(desk, 300);
+  await act(desk, 'trmPauseGo');
+  await settle(desk, 400);
+  assert.match(await desk.innerText('#trmPaused'), /Fee paused since/);
+  assert.match(await desk.innerText('#trmCard'), /not counted in your recurring income/);
+  assert.equal(await desk.locator('#trmMove').count(), 0, 'paused today: no days to move the end by');
+  await desk.click('#trmResumeB');
+  await settle(desk, 400);
+  assert.equal(await desk.locator('#trmPaused').count(), 0);
+  assert.match(await desk.innerText('#trmCard'), /Earlier fees \(1\)/);
+  assert.match(await desk.locator('#trmCard .trm-old').textContent(), /paused/);
+  await act(desk, 'close');
+});
 await step('the clients table filters to renewals due and has Term, Renews and Fee columns', async () => {
   await desk.click('.sb-i[data-tab="clients"]');
   await settle(desk, 500);
@@ -90,25 +163,162 @@ await step('the clients table filters to renewals due and has Term, Renews and F
   await settle(desk, 300);
   assert.match(await desk.innerText('#cdMainAt'), /Fee[\s\S]*€/);
 });
-await step('the Money page lists what was typed in, a sale from Sales among it', async () => {
+await step('the Money page lists one ledger: a sale names its lead, the tiles count it once', async () => {
   await desk.evaluate(() => {
     const d = new Date().toISOString().slice(0, 10);
     window.__termStand = {
       client_terms_mine: () => [],
-      money_pays: () => [
-        { id: 'p1', kind: 'sale', sale_id: 'x1', amount: 1100, currency: 'EUR', paid_on: d, client_ref: null },
+      money_ledger: () => [
+        {
+          id: 'p1',
+          kind: 'sale',
+          sale_id: 'x1',
+          amount: 1100,
+          currency: 'EUR',
+          paid_on: d,
+          client_ref: null,
+          who: 'Orla Kane',
+          src: 'typed',
+        },
       ],
+      money_owed: () => [],
     };
   });
   await desk.click('.sb-i[data-tab="money"]');
   await settle(desk, 800);
-  const t = await desk.innerText('#mnTyped');
+  assert.match(await desk.innerText('#mnCash'), /€1,100/);
+  const t = await desk.innerText('#mnPays');
+  assert.match(t, /Orla Kane/, 'a sale with no client yet is named by its lead');
   assert.match(t, /€1,100/);
-  assert.match(t, /From Sales/);
-  assert.match(t, /Collected this month/);
-  assert.doesNotMatch(t, /Last month/, 'a month with nothing logged is not drawn');
+  assert.equal(await desk.locator('[data-tour="money.figs"]').count(), 1);
 });
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
+
+const dk = await coachPage(br, s.url, { width: 1280 });
+await step('an empty Money page offers the sample, and the sample is marked Sample everywhere', async () => {
+  await dk.evaluate(() => {
+    window.__termStand = { client_terms_mine: () => [], money_ledger: () => [], money_owed: () => [] };
+  });
+  await dk.click('.sb-i[data-tab="money"]');
+  await settle(dk, 800);
+  assert.equal(await dk.locator('#mnEmpty').count(), 1);
+  assert.doesNotMatch(await dk.innerText('#mnBody'), /€0/, 'nothing behind a figure is not drawn as nought');
+  await dk.click('#mnSampleOn');
+  await settle(dk, 500);
+  assert.equal(await dk.locator('#mnSampleBar').count(), 1);
+  assert.match(await dk.innerText('#mnTiles'), /Sample/);
+  assert.ok((await dk.locator('#mnRenew').count()) === 1, 'renewals are drawn');
+  // B4: by offer, from the two made-up offers, and the clients in it add up to the By client table's open terms
+  const offer = await dk.innerText('#mnByOffer');
+  assert.match(offer, /By offer[\s\S]*Sample[\s\S]*12 weeks of coaching[\s\S]*Monthly coaching/);
+  const n = await dk.$$eval('#mnByOffer .mn-tr [data-h="Clients now"]', els =>
+    els.reduce((a, e) => a + Number(e.textContent), 0),
+  );
+  assert.ok(n >= 1, 'clients counted by offer');
+});
+await step('a renewal outcome on a sample client: Renewed settles that term, kept on this device', async () => {
+  const btn = dk.locator('#mnRenew [data-act="mnOutcome"]').first();
+  assert.ok((await btn.count()) === 1, 'a term to settle');
+  const id = await btn.getAttribute('data-id');
+  await btn.click();
+  await settle(dk, 300);
+  assert.equal(await dk.locator('#mnOutB').count(), 1);
+  await dk.click('#mnOutGo');
+  await settle(dk, 200);
+  assert.match(await dk.innerText('body'), /Kept on this device/);
+  await settle(dk, 400);
+  assert.equal(await dk.locator(`[data-act="mnOutcome"][data-id="${id}"]`).count(), 0, 'it is no longer to settle');
+});
+await step('Export offers payments and terms as spreadsheets', async () => {
+  await dk.click('#mnExportB');
+  await settle(dk, 300);
+  assert.equal(await dk.locator('[data-act="mnCsv"]').count(), 2);
+  await act(dk, 'close');
+  await settle(dk, 200);
+});
+await step('a payment filter and a search narrow the ledger', async () => {
+  await dk.click('[data-act="mnF"][data-f="stripe"]');
+  await settle(dk, 300);
+  const rows = await dk.innerText('#mnPayRows');
+  assert.ok(/From Stripe|No payment fits/.test(rows));
+  await dk.click('[data-act="mnF"][data-f="all"]');
+  await settle(dk, 300);
+  await dk.fill('#mnQ', 'zzzz');
+  await settle(dk, 200);
+  assert.match(await dk.innerText('#mnPayRows'), /No payment fits/);
+  await dk.fill('#mnQ', '');
+  await dk.click('[data-act="mnSample"]');
+  await settle(dk, 300);
+});
+await step(
+  "B5: a bank file brings in a client's payment matched by their full name, and twice adds nothing",
+  async () => {
+    await act(dk, 'coAdd');
+    await settle(dk, 300);
+    await dk.fill('#caN', 'Aoife Byrne');
+    await act(dk, 'coAddGo');
+    await settle(dk, 400);
+    await act(dk, 'close');
+    await dk.evaluate(() => {
+      const held = new Set();
+      window.__termStand = {
+        client_terms_mine: () => [],
+        money_ledger: () =>
+          [...held].map((k, i) => ({
+            id: 'i' + i,
+            kind: 'fee',
+            amount: 100,
+            currency: 'EUR',
+            paid_on: '2026-11-03',
+            ref: k,
+            src: 'typed',
+          })),
+        money_owed: () => [],
+        money_pays_import: ({ p_rows }) => {
+          window.__impSent = p_rows;
+          let added = 0,
+            had = 0;
+          p_rows.forEach(r => (held.has(r.key) ? had++ : (held.add(r.key), added++)));
+          return { added, had, bad: 0 };
+        },
+      };
+    });
+    await dk.click('.sb-i[data-tab="clients"]');
+    await settle(dk, 300);
+    await dk.click('.sb-i[data-tab="money"]');
+    await settle(dk, 800);
+    const file =
+      'Date,Description,Paid out,Paid in\n03/11/2026,AOIFE BYRNE,,100.00\n04/11/2026,TESCO STORES,42.10,\n05/11/2026,Someone Else,,60.00\n';
+    const bring = async () => {
+      await dk.click('#mnImportB');
+      await settle(dk, 200);
+      const [fc] = await Promise.all([dk.waitForEvent('filechooser'), dk.click('#mniPick')]);
+      await fc.setFiles({ name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
+      await settle(dk, 400);
+    };
+    await bring();
+    const b = await dk.innerText('#mniB');
+    assert.match(b, /2 payments came in in bank\.csv; 1 matched/);
+    assert.match(b, /1 row left out/);
+    assert.match(await dk.innerText('#mniGo'), /Bring in 1/);
+    await dk.click('#mniGo');
+    await settle(dk, 500);
+    const sent = await dk.evaluate(() => window.__impSent);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(
+      Object.keys(sent[0]).sort(),
+      ['amount', 'client_ref', 'currency', 'key', 'paid_on'],
+      'nothing of the file but the payment',
+    );
+    assert.match(sent[0].client_ref, /^h:/);
+    await bring();
+    assert.match(await dk.innerText('#mniB'), /Already in/);
+    assert.match(await dk.innerText('#mniGo'), /Tick what to bring in/);
+    await act(dk, 'close');
+    await settle(dk, 200);
+  },
+);
+await step('no errors on the second computer', async () => assert.deepEqual(dk.qaErrors, []));
 
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
 await step('on a phone at 320 in the dark the card fits and nothing runs off the screen', async () => {
@@ -120,6 +330,67 @@ await step('on a phone at 320 in the dark the card fits and nothing runs off the
   );
   assert.equal(wide, 0);
   assert.deepEqual(ph.qaErrors, []);
+});
+await step('the Money page at 320 in the dark: the sample fits and nothing runs off the screen', async () => {
+  await ph.evaluate(() => {
+    window.__termStand = { client_terms_mine: () => [], money_ledger: () => [], money_owed: () => [] };
+  });
+  await act(ph, 'close');
+  await settle(ph, 300);
+  await act(ph, 'mnOpen');
+  await settle(ph, 800);
+  if (await ph.locator('#mnSampleOn').count()) await ph.click('#mnSampleOn');
+  await settle(ph, 500);
+  const wide = await ph.evaluate(
+    () =>
+      [...document.querySelectorAll('#mnBody *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length,
+  );
+  assert.equal(wide, 0);
+  assert.deepEqual(ph.qaErrors, []);
+});
+
+await step('by client on the sample: a row a client, late and left said, and the month adds up', async () => {
+  const rows = await ph.locator('#mnClients .mn-tr').count();
+  assert.ok(rows >= 4, 'a row for each sample client: ' + rows);
+  assert.match(await ph.innerText('#mnClients'), /Late/);
+});
+await step('B3: a pack used up joins Needs a look, with no price beside it', async () => {
+  await dk.click('.sb-i[data-tab="clients"]');
+  await settle(dk, 400);
+  await dk.getByText('Aoife Byrne', { exact: true }).first().click();
+  await settle(dk, 500);
+  await dk.click('[data-act="ccTab"][data-t="train"]');
+  await settle(dk, 300);
+  await dk.click('#cgPack [data-act="coPack"]');
+  await settle(dk, 200);
+  await dk.fill('#pkOf', '2');
+  await dk.fill('#pkUsed', '2');
+  await dk.fill('#pkPrice', '200');
+  await act(dk, 'coPackSave');
+  await settle(dk, 300);
+  await act(dk, 'close');
+  await settle(dk, 200);
+  await dk.click('.sb-i[data-tab="money"]');
+  await settle(dk, 600);
+  const row = dk.locator('#mnNeeds [data-k="pk-renew"]');
+  assert.equal(await row.count(), 1);
+  assert.match(await row.innerText(), /Aoife Byrne[\s\S]*Pack used up/);
+  assert.doesNotMatch(await row.innerText(), /€|200/);
+});
+await step('inside the phone apps Money is never drawn, and a term shows no amount', async () => {
+  await ph.evaluate(() => {
+    const cap = {};
+    Object.defineProperty(cap, 'isNativePlatform', { get: () => () => true, set() {}, enumerable: true });
+    window.Capacitor = cap;
+  });
+  await act(ph, 'mnOpen');
+  await settle(ph, 600);
+  assert.equal(await ph.locator('#mnBody').count(), 0, 'the Money page is not drawn');
+  await billing(ph, 's0');
+  assert.equal(await ph.locator('#trmCard').count(), 1);
+  assert.equal(await ph.locator('#trmFeeRow').count(), 0, 'no fee row');
+  assert.doesNotMatch(await ph.innerText('#trmCard'), /€/);
+  assert.equal(await ph.locator('#trmCard [data-act="trmPay"]').count(), 0, 'no Log a payment');
 });
 
 await br.close();

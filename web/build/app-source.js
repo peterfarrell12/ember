@@ -54,6 +54,7 @@ export const MODULES = [
   'aimemory.js',
   'addclient.js',
   'terms.js',
+  'payimport.js',
   'packages.js',
   'groups.js',
   'challenges.js',
