@@ -253,7 +253,7 @@ export default {
     f(
       'B2 Renewal talk',
       'The coach sees what it is about and it opens their term; the renewal row offers the outcome',
-      ["src:k === 'term' ? 'bill'", 'test:On their coaching'],
+      ["src:k === 'term' \\? 'bill'", 'test:On their coaching'],
     ),
     f('B6 Agreements', 'Signed as sent and never changed; its end offers to set the term; not legal advice', [
       'src:function agrTermLine',
