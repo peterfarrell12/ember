@@ -18,6 +18,8 @@
 //   - "Sold in Ireland" and "sold in the UK" are Open Food Facts' own countries tags. Only a product with no
 //     country at all is placed by its barcode (539 is Irish-registered, 50 is the UK range).
 //   - One row a barcode. The same product entered twice under the same name, brand, figures and pack is one row.
+//   - A country tag alone is not always believed (see `soldIn`), and a product sold only in the UK that nobody
+//     has scanned is kept only when it is a shop's own, which holds the download near what it was.
 //   - Most products sold only elsewhere are left out; the most scanned of them are kept for holidays and
 //     imported food. A product left out is still found by scanning its barcode.
 //
@@ -70,6 +72,9 @@ export const RETAILERS = [
 ];
 const RETAILER_OF = new Map(RETAILERS.flatMap(([name, ways]) => ways.map(w => [w, name])));
 
+/** True for a shop's own product ("Tesco", "Lidl Milbona"). */
+const ofShop = brand => RETAILERS.some(([name]) => brand === name || brand.startsWith(name + ' '));
+
 /** The brand shown beside a product: the first one given, with a shop's name folded to one spelling. */
 export function brandOf(brands) {
   const list = String(brands || '')
@@ -113,7 +118,7 @@ export function soldIn(tags, code, { scans = 1, brand = '' } = {}) {
   if (t.includes('en:ireland')) sold |= SOLD_IE;
   if (t.includes('en:united-kingdom')) sold |= SOLD_UK;
   if (!sold || sold === (SOLD_IE | SOLD_UK) || scans >= 1 || homeCode(c)) return sold;
-  return RETAILERS.some(([name]) => brand === name || brand.startsWith(name + ' ')) ? sold : 0;
+  return ofShop(brand) ? sold : 0;
 }
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -124,12 +129,19 @@ const orUnknown = (x, round) => (x == null ? -1 : round(x));
  * One product of the export, as an object of its named columns, to a row; or null with the reason it was
  * left out. The checks are the `product` server function's, so the lists and a scan agree.
  */
+const ENTITY = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
+/* Some names were saved with a web page's escapes in them ("Farina tipo &quot;00&quot;"). Only those are undone. */
+const unescape = s =>
+  String(s || '')
+    .replace(/&(amp|quot|apos|lt|gt|nbsp);/g, (_, k) => ENTITY[k])
+    .replace(/&#(\d{2,5});/g, (_, n) => String.fromCodePoint(Number(n)));
+
 export function rowFrom(p) {
   const code = cleanCode(p.code);
   if (!code) return { no: 'code' };
-  const brand = brandOf(p.brands);
+  const brand = brandOf(unescape(p.brands));
   const got = fromOpenFoodFacts({
-    product_name: p.product_name,
+    product_name: unescape(p.product_name),
     brands: brand,
     serving_quantity: p.serving_quantity,
     product_quantity: p.product_quantity,
@@ -182,7 +194,7 @@ const better = (a, b) => (fuller(b) > fuller(a) ? b : a);
 export function collector(opts = {}) {
   const { first, local, world } = { ...DEFAULTS, ...opts };
   const byCode = new Map();
-  const left = { code: 0, figures: 0, name: 0, twice: 0, elsewhere: 0 };
+  const left = { code: 0, figures: 0, name: 0, twice: 0, elsewhere: 0, quiet: 0 };
   let read = 0;
   return {
     add(p) {
@@ -210,7 +222,11 @@ export function collector(opts = {}) {
       const near = r => (r[14] & SOLD_IE ? 2 : 0) + (homeCode(r[12]) ? 1 : 0);
       const byScans = (a, b) => b[13] - a[13] || near(b) - near(a) || (a[12] < b[12] ? -1 : 1);
       const all = [...once.values()];
-      const here = all.filter(r => r[14]).sort(byScans),
+      /* To keep the download near what it was: a product sold only in the UK that nobody has scanned stays
+         only when it is a shop's own. (About 30,000 are left out this way; a scan still finds each.) */
+      const quiet = r => r[14] === SOLD_UK && !r[13] && !ofShop(r[1]);
+      left.quiet = all.reduce((n, r) => n + (quiet(r) ? 1 : 0), 0);
+      const here = all.filter(r => r[14] && !quiet(r)).sort(byScans),
         away = all.filter(r => !r[14]).sort(byScans);
       const kept = here.slice(0, local);
       /* the first list is what loads first: every product sold in Ireland, then the most scanned of the UK's */

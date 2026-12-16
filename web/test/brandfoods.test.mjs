@@ -53,6 +53,10 @@ test('a row holds the label figures and nothing made up', () => {
   assert.deepEqual(row, ['Cheese & onion', 'Tayto', 526, 6.1, 50, 33, 0, 2.1, -1, -1, 0, 37, '5391234567890', 40, 1]);
   // kilojoules stand in when the label gives no kilocalories
   assert.equal(rowFrom(product({ 'energy-kcal_100g': '', energy_100g: '2201' })).row[2], 526);
+  assert.equal(
+    rowFrom(product({ product_name: 'Farina tipo &quot;00&quot; &amp; more' })).row[0],
+    'Farina tipo "00" & more',
+  );
   assert.equal(rowFrom(product({ proteins_100g: '' })).no, 'figures', 'no protein, no row');
   assert.equal(rowFrom(product({ 'energy-kcal_100g': '52' })).no, 'figures', 'calories that cannot be the macros');
   assert.equal(rowFrom(product({ code: '123' })).no, 'code');
@@ -114,6 +118,7 @@ test('one row a barcode, Ireland in the first list, and only the most scanned fr
     ['Fromage', 'Quark'],
   );
   assert.equal(stats.left.twice, 1);
+  assert.equal(stats.left.quiet, 1, 'a UK product nobody has scanned, not a shop own-brand, is left out');
   await assert.rejects(
     readExport(Readable.from(['code\tproduct_name\n1\tx']), () => {}),
     /no column named/,
