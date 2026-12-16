@@ -1,0 +1,41 @@
+{
+  "built": "2026-12-16",
+  "read": 4966876,
+  "passed": 463139,
+  "left": {
+    "code": 71817,
+    "figures": 1600983,
+    "name": 210,
+    "twice": 6632,
+    "elsewhere": 2824095
+  },
+  "soldHere": 203978,
+  "soldElsewhere": 259161,
+  "first": 45242,
+  "second": 126758,
+  "ireland": 45242,
+  "irelandOnly": 43548,
+  "uk": 116452,
+  "elsewhere": 12000,
+  "irishBarcode": 1460,
+  "shops": {
+    "Tesco": 6978,
+    "Dunnes Stores": 849,
+    "SuperValu": 383,
+    "Centra": 55,
+    "Spar": 586,
+    "Aldi": 4095,
+    "Lidl": 3884,
+    "Sainsbury's": 5433,
+    "Marks & Spencer": 6522,
+    "Asda": 3596,
+    "Morrisons": 4948,
+    "Waitrose": 4217,
+    "Co-op": 2624,
+    "Iceland": 1375,
+    "Ocado": 241,
+    "Londis": 1,
+    "Mace": 2,
+    "Boots": 50
+  }
+}
