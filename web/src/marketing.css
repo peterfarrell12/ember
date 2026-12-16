@@ -10,15 +10,16 @@
 .mh .card h2 {
   margin: 0;
 }
-/* four chips do not fit a 320 px phone on one line: they scroll sideways inside their own row */
+/* four chips do not fit a 320 px phone on one line: they wrap to a second row, so none is hidden */
 @media (max-width: 480px) {
   #mkPage .mk-seg {
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
+    height: auto;
   }
   #mkPage .mk-seg button {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     white-space: nowrap;
+    min-height: 40px;
     padding-inline: var(--s3);
   }
 }

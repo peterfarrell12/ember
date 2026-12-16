@@ -288,7 +288,7 @@ function mhLinks() {
     ${line ? `<p class="small" id="mhLine">${esc(line)}</p>` : ''}
     ${
       rows.length
-        ? `<div class="mh-tbl" id="mhTbl" role="group" aria-label="Sources"><div class="mh-r mh-h tiny muted" aria-hidden="true"><span class="mh-n">Source</span><span class="mh-c">Visits</span><span class="mh-c">Enquiries</span><span class="mh-c">Calls booked</span><span class="mh-c">Showed</span><span class="mh-c">Clients</span>${cash ? '<span class="mh-c">Collected</span>' : ''}<span class="mh-a"></span></div>${body}${foot}</div>`
+        ? `<div class="mh-tbl" id="mhTbl" role="group" aria-label="Sources"><div class="mh-r mh-h tiny muted" aria-hidden="true"><span class="mh-n">Source</span><span class="mh-c">Visits</span><span class="mh-c">Enquiries</span><span class="mh-c">Booked</span><span class="mh-c">Showed</span><span class="mh-c">Clients</span>${cash ? '<span class="mh-c">Collected</span>' : ''}<span class="mh-a"></span></div>${body}${foot}</div>`
         : `<p class="empty">Nobody has come in during ${esc(p.words)}.</p>`
     }
     <p class="tiny muted">A visit is counted only for a link or your page’s plain address, so only those rows have one. Visits are counted, not people. Enquiries, calls and clients are the same ones Sales counts${cash ? '; what was collected is what you typed in there' : ''}. A source’s name opens those people in Sales.</p>

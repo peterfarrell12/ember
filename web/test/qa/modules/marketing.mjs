@@ -9,6 +9,8 @@ const f = (group, name, evidence, more = {}) => ({ group, name, evidence, ...mor
 
 export default {
   id: 'marketing',
+  // Hawkeye's seeded pass on a local database (the file lives with the agent)
+  live: 'modules/marketing.live.mjs',
   name: 'Marketing',
   plan: 'https://claude.ai/artifact/UevdTFhRDz1WmtVJyPcZsU',
   scope: 'https://claude.ai/artifact/Y4mqADTuWiZeYuxaKWjrYh',
@@ -207,15 +209,31 @@ export default {
     f('Email', 'No open or click is counted', ['src:NO_TRACK']),
 
     // ---- Wave B and C: not built yet ----
-    f('B1 Groups from Sales', 'Groups from Sales outcomes, and "Email this group"', ['src:mhGroups|mkGroupFrom'], {
-      later: true,
-    }),
+    f(
+      'B1 Groups from Sales',
+      'Four ready-made groups from what happened in Sales',
+      ['src:AUD_READY', 'sql:notnow|nobook', 'test:ready'],
+      {
+        off: 'email_marketing is false: a group can be built and counted, nothing is sent',
+      },
+    ),
+    f('B1 Groups from Sales', '"Email this group" from a filtered list in Sales', [
+      'src:slMailGroup',
+      'src:filterAud',
+      'test:filterAud',
+    ]),
     f('B2 Follow-up sets', 'Three fixed follow-up sets', ['sql:mkt_sequence|kind.*sequence.*mkt'], { later: true }),
-    f('B3 Referrals', 'A client’s referral link in Hub', ['src:referLink'], { later: true }),
+    f(
+      'B3 Referrals',
+      'A client’s referral link in Hub, counted for them, "Sent by" for the coach',
+      ['src:hubRefer', 'sql:coach_ref_on', 'test:referLink'],
+      {
+        off: 'FEATURES.referLink is false: the link, its wording and any reward are the owner’s decisions',
+      },
+    ),
     f('B4 Content', 'A light content plan and an Ember AI draft', ['fn:content_draft'], { later: true }),
-    f('B5 Copy for a message', 'Copy for a message, and the dm channel', ["sql:'dm'", 'src:mhCopyMsg'], {
-      later: true,
-    }),
+    f('B5 Copy for a message', 'Copy for a message, and the dm channel', ["sql:'dm'", 'src:msgLink', 'test:msgLink']),
+    f('B5 Copy for a message', 'Get in touch is on a phone’s first screen of the public page', ['test:first screen']),
     f('B6 Page editor', 'The page editor as cards', ['src:wpEdCards'], { later: true }),
     f('B7 Consent', 'A lead’s consent carried on becoming a client, proved', ['test:lead.*becomes a client.*consent'], {
       later: true,

@@ -1207,6 +1207,8 @@ try {
     async () => {
       // Your page is under Marketing, in the side bar or under More on a phone
       await viaMore(a, '[data-tab="mkt"]');
+      // Marketing opens on its Overview: the page is the second chip
+      await a.click('#mkSeg [data-v="page"]');
       await a.click('[data-act="cgPage"]');
       assert.equal(await a.inputValue("#pgName"), "Coach Ann");
       await a.fill("#pgSlug", "coach-ann");

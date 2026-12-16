@@ -449,6 +449,14 @@ try {
         await mkt(pg, 'home');
         await pg.waitForSelector('#mhFigs');
         await fits(pg);
+        // every chip is on the screen in full: none is cut off or left to a sideways scroll
+        const cut = await pg.$$eval(
+          '#mkSeg button',
+          (bs, w) =>
+            bs.filter(b => b.getBoundingClientRect().right > w + 0.5 || b.getBoundingClientRect().left < 0).length,
+          width,
+        );
+        assert.equal(cut, 0);
         await shot(pg, `home-${width}-${theme}`);
         await pg.click('#mkSeg [data-v="links"]');
         await pg.waitForSelector('#mhTbl');
