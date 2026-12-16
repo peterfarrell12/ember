@@ -22,7 +22,9 @@ function attnCk(c) {
       .filter(k => k.kind === 'checkin')
       .sort((a, b) => (a.week < b.week ? 1 : -1))[0],
     every = (form && form.every) || 1,
-    since = weeksSince(last && last.week),
+    xl = excLast(coMeta(c.id).exc, ckWeek()),
+    // a week the coach excused counts as one that came in (B2), so it is never a missed check-in
+    since = weeksSince(xl && !(last && last.week >= xl) ? xl : last && last.week),
     stand = ckStand({ set, k: ck.k, since, every });
   return { ck, form, set, stand, missed: stand === 'missed' ? Math.max(1, Math.floor((since - 1) / every)) : 0 };
 }

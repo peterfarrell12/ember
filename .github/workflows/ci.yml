@@ -155,6 +155,9 @@ jobs:
       - name: Emails to a client about their own coaching (off until Ember's switch, the client's own switch, never a coach's own link)
         working-directory: supabase
         run: npm run test:clientmail
+      - name: A check-in excused (no round, no reminder for the week a coach excused)
+        working-directory: supabase
+        run: npm run test:ckexcused
       - name: Coach Command's targets (owner writes, a Sales seat reads, a graded week keeps its target)
         working-directory: supabase
         run: npm run test:biztargets

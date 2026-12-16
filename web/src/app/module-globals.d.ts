@@ -771,6 +771,9 @@ declare global {
   const qWaitTone: typeof m56.qWaitTone;
   const qRemindText: typeof m56.qRemindText;
   const qDailyMoves: typeof m56.qDailyMoves;
+  const EXC_KEEP: typeof m56.EXC_KEEP;
+  const excWeeks: typeof m56.excWeeks;
+  const excLast: typeof m56.excLast;
   const plusDays: typeof m57.plusDays;
   const wday: typeof m57.wday;
   const monday: typeof m57.monday;

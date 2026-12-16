@@ -47,7 +47,8 @@
     "test:packages": "node tests/packages.e2e.mjs",
     "test:mealplans": "node tests/mealplans.e2e.mjs",
     "test:page": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/coach-page-web.sql -f tests/coach-page-deeper.sql",
-    "test:calfeed": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/calendar-feed.sql"
+    "test:calfeed": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/calendar-feed.sql",
+    "test:ckexcused": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/checkin-excused.sql"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.119.2",

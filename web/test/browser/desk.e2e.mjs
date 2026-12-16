@@ -131,6 +131,14 @@ try {
     assert.match(await pg.inputValue('#ckqRemT'), /^Hi Niamh, /);
     await pg.click('[data-act="ckqRemindGo"]');
     await pg.waitForSelector('#ckqRemT', { state: 'detached' });
+    // a late check-in can be excused for the week, with a reason only the coach sees, and taken back (B2)
+    await pg.click('.ckq-list .ckq-row:has-text("Niamh Kilroy") [data-act="ckExcuse"]');
+    await pg.fill('#excWhy', 'Away at a wedding');
+    await pg.click('[data-act="ckExcuseGo"]');
+    await pg.waitForSelector('#excWhy', { state: 'detached' });
+    await pg.waitForFunction(() => !/Niamh Kilroy/.test(document.querySelector('.ckq-list')?.innerText || ''));
+    await pg.click('#toasts [data-act="ckExcuseUndo"]');
+    await pg.waitForFunction(() => /Niamh Kilroy/.test(document.querySelector('.ckq-list')?.innerText || ''));
     // Schedules lists every client's check-in
     await pg.click('[data-act="ckqSched"]');
     assert.match(

@@ -648,6 +648,8 @@ function cgApplyMore(a, seen) {
       ...(a.checkin.mo ? { mo: 1, md: clamp(r0(num(a.checkin.md)), 0, 28) } : {}),
       tm: CK_TM.test(a.checkin.tm || '') ? a.checkin.tm : '',
       late: a.checkin.late && a.checkin.late.on ? clamp(r0(num(a.checkin.late.n)), 1, 3) : 0,
+      // weeks the coach excused: nothing is asked those weeks
+      exc: excWeeks(a.checkin.exc),
     };
     seen.checkin = a.checkin.v;
     changed = true;
@@ -751,7 +753,12 @@ function formsDue() {
       note: 'Your coach asks this before you train with them. It is not a medical assessment: if anything worries you, see your GP first.',
     });
   const f = P.ckForm;
-  if (f && f.qs.length && (f.mo ? ckMonthDue(f) : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f)))
+  if (
+    f &&
+    f.qs.length &&
+    !(f.exc || []).includes(ckWeek()) &&
+    (f.mo ? ckMonthDue(f) : weeksSince(P.ckSent) >= (f.every || 1) && ckReady(f))
+  )
     out.push({ kind: 'checkin', form: f, note: 'Your figures for the week are filled in for you.' });
   if (dailyDue())
     out.push({ kind: 'daily', form: co.daily.form, note: 'A minute a day. Your coach sees your answers.' });
@@ -1206,7 +1213,9 @@ const ckSchedOf = r =>
     : { wd: (r && r.wd) || 0, every: (r && r.every) || 1, ...(r && r.mo ? { mo: 1, md: r.md || 0 } : {}) };
 async function ckSetFor(c, fk, form, fid, sched, send) {
   if (fk === 'daily') form = { ...form, qs: form.qs.slice(0, DAILY_MAX) };
-  if (!(await pushAssign(c.uid, fk, { form, ...sched, ...send }))) return false;
+  // the weeks the coach excused travel with the check-in, never the reasons (Clients, B2)
+  const exc = fk === 'checkin' ? excWeeks(recOf(c.id).exc) : [];
+  if (!(await pushAssign(c.uid, fk, { form, ...sched, ...send, ...(exc.length ? { exc } : {}) }))) return false;
   const rec = recOf(c.id),
     kind = FORM_REC[fk];
   if (form.qs.length) rec[kind] = { ...form, fid, ...sched, ...send };

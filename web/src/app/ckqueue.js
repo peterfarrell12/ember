@@ -187,3 +187,36 @@ export function qDailyMoves(now, before) {
     return { q: String((x && x.q) || ''), sc: n, moved: n != null && w != null ? n - w : 0 };
   });
 }
+
+/** How many excused weeks a client's check-in keeps: the newest, enough for a quarter. */
+export const EXC_KEEP = 13;
+
+/**
+ * The weeks a coach excused a client's check-in, as Monday date keys, oldest first, without repeats and only the
+ * newest EXC_KEEP (Clients, B2). The coach keeps a reason with each in their own record; only the weeks travel to
+ * the client's app and the server's round, which then ask nothing and remind nobody that week.
+ * @param {any} list `{ p }` rows from the coach's record, or plain week keys from the client's offer
+ * @returns {string[]}
+ */
+export function excWeeks(list) {
+  const out = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    const p = typeof x === 'string' ? x : x && x.p;
+    if (typeof p !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(p)) continue;
+    const d = new Date(p + 'T12:00:00Z');
+    if (isNaN(+d) || d.getUTCDay() !== 1) continue;
+    out.add(p);
+  }
+  return [...out].sort().slice(-EXC_KEEP);
+}
+
+/**
+ * The newest excused week up to a given week (both Monday keys), or ''. An excused week stands in for a check-in
+ * that came in when working out whether one is late or how many have gone by, so a week excused is never "missed".
+ * @param {any} list
+ * @param {string} upTo
+ */
+export function excLast(list, upTo) {
+  const w = excWeeks(list).filter(p => p <= upTo);
+  return w.length ? w[w.length - 1] : '';
+}

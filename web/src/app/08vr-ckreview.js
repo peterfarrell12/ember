@@ -43,7 +43,7 @@ function ckqMarks(clients, st) {
   return clients.flatMap(c => {
     const f = ckqForm(c),
       s = st.get(c.id);
-    if (!f || !f.qs || !f.qs.length || !s || s.k === 'off' || s.k === 'none') return [];
+    if (!f || !f.qs || !f.qs.length || !s || s.k === 'off' || s.k === 'none' || s.k === 'exc') return [];
     const mine = inbox.filter(k => k.link_id === ckLink(c) && k.kind === 'checkin'),
       here = mine.find(k => k.week === ws),
       last = mine
@@ -322,10 +322,15 @@ function ckqRowHtml(r) {
                 : ckPill(c),
     figs = (r.figs || []).map(([l, v]) => `<span>${l ? esc(l) + ' ' : ''}<b>${esc(v)}</b></span>`).join(''),
     flags = (r.flags || []).map(f => `<span class="ckq-fl ${f.k}">${esc(f.t)}</span>`).join(''),
+    // a late or coming check-in can be excused for the week (B2); a sample one too, kept on this device
+    excuse =
+      (CKQ.f === 'late' || CKQ.f === 'due') && !r.k && !ckExcused(c)
+        ? `<button class="btn sm ghost" data-act="ckExcuse" data-id="${c.id}">Excuse</button>`
+        : '',
     remind =
-      CKQ.f === 'late'
+      (CKQ.f === 'late'
         ? `<button class="btn sm ghost" data-act="ckqRemind" data-id="${c.id}">${ic('bell')} Remind</button>`
-        : '';
+        : '') + excuse;
   return `<div class="ckq-row${sel ? ' sel' : ''}" data-row="${esc(r.k ? r.k.id : c.id)}"><button class="entry" ${open}><span class="ckq-av" aria-hidden="true">${ckqInit(c.name)}${ckqLight(c)}</span><span class="ckq-m"><span class="n">${esc(c.name)}${sample}${tagPills(c)}</span><span class="s">${r.k ? esc(ckLabel(r.k)) + (r.sub ? ' · ' + esc(r.sub) : '') : r.dk ? esc((r.dk.title || 'Daily check-in') + (r.sub ? ' · ' + r.sub : '')) : esc(r.sub || '')}</span>${figs ? `<span class="ckq-figs">${figs}</span>` : ''}${flags ? `<span class="ckq-fls">${flags}</span>` : ''}</span><span class="k">${pill}</span></button>${remind}</div>`;
 }
 

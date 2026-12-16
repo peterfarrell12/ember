@@ -230,6 +230,10 @@ A.chSetUp = (_, el) => {
       wpCan(c) && it('wpOpen', 'scale', 'Weigh-ins and photos'),
       linked && it('cgCkForm', 'edit', 'Check-in schedule', { kind: 'ck' }),
       linked && it('cgCkForm', 'edit', 'Daily check-in', { kind: 'daily' }),
+      ckExcCan(c) &&
+        (ckExcused(c)
+          ? it('ckExcuseUndo', 'edit', "Ask for this week's check-in after all", { id: c.id })
+          : it('ckExcuse', 'edit', "Excuse this week's check-in", { id: c.id })),
       fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),
