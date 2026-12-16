@@ -158,6 +158,9 @@ jobs:
       - name: A check-in excused (no round, no reminder for the week a coach excused)
         working-directory: supabase
         run: npm run test:ckexcused
+      - name: A coach's own service figures (any coach, and the same as the team's for an owner)
+        working-directory: supabase
+        run: npm run test:servicefigs
       - name: Coach Command's targets (owner writes, a Sales seat reads, a graded week keeps its target)
         working-directory: supabase
         run: npm run test:biztargets

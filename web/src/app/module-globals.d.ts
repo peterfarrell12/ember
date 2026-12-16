@@ -399,6 +399,9 @@ declare global {
   const inviteNudge: typeof m34.inviteNudge;
   const START_STEPS: typeof m34.START_STEPS;
   const startSteps: typeof m34.startSteps;
+  const SERVICE_MIN: typeof m34.SERVICE_MIN;
+  const svcMins: typeof m34.svcMins;
+  const serviceLines: typeof m34.serviceLines;
   const PLATFORMS: typeof m35.PLATFORMS;
   const platformOf: typeof m35.platformOf;
   const NOTE_MAX: typeof m35.NOTE_MAX;

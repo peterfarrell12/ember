@@ -10,6 +10,9 @@ import {
   marksCount,
   inviteNudge,
   startSteps,
+  serviceLines,
+  svcMins,
+  SERVICE_MIN,
 } from '../src/app/firstdays.js';
 
 const T = '2027-02-20';
@@ -94,4 +97,50 @@ test('Getting started lists only what the coach sent, the next first, and goes w
   assert.equal(g.steps.at(-1).sub, 'Falls on Monday 1 March');
   assert.equal(startSteps({ day: 2, has: { welcome: true, checkin: true }, done: { welcome: true } }).next, null);
   assert.equal(startSteps({ day: 0, has: { consult: true }, done: {} }).next, null);
+});
+
+test('service figures: a rate from five, a median only from five, nothing for nothing', () => {
+  assert.deepEqual(serviceLines(null), []);
+  assert.deepEqual(serviceLines({ ck_due: 0, reply_n: 0, first_n: 0, ck_late: 0 }), []);
+  const few = serviceLines({
+    ck_due: 4,
+    ck_ok: 3,
+    reply_n: 2,
+    reply_day: 2,
+    reply_mins: 60,
+    first_n: 1,
+    first_days: 2,
+  });
+  assert.deepEqual(
+    few.map(l => [l.k, l.value]),
+    [
+      ['ck48', '3 of 4'],
+      ['reply', '2 of 2'],
+      ['mins', ''],
+      ['first', ''],
+    ],
+  );
+  const many = serviceLines({
+    ck_due: 10,
+    ck_ok: 8,
+    reply_n: 6,
+    reply_day: 5,
+    reply_mins: 190,
+    first_n: 5,
+    first_days: 1,
+    ck_late: 2,
+  });
+  assert.deepEqual(
+    many.map(l => [l.k, l.value, l.sub]),
+    [
+      ['ck48', '80%', '8 of 10'],
+      ['reply', '83%', '5 of 6'],
+      ['mins', '3 h 10 min', 'Median of 6'],
+      ['first', '1 day', 'Median of 5'],
+      ['late', '2', 'Last fortnight'],
+    ],
+  );
+  assert.equal(svcMins(45), '45 min');
+  assert.equal(svcMins(3000), '2 days');
+  assert.equal(SERVICE_MIN, 5);
 });

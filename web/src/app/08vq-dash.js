@@ -651,6 +651,7 @@ function dhCards(rows, cs, phone) {
     week: () => dhWeekCard(cs, 8),
     today: dhTodayCard,
     newc: () => (typeof fdCard === 'function' ? fdCard() : ''),
+    svc: () => (typeof svcCard === 'function' ? svcCard() : ''),
     biz: dhBizCard,
     phases: coPhasesCard,
     act: dhActCard,

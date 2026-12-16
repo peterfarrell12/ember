@@ -163,3 +163,77 @@ export function startSteps(c) {
   if (!todo.length) return { steps: [], next: null, left: 0 };
   return { steps, next: todo[0], left: todo.length };
 }
+
+/** The fewest behind a service figure before it is said as a rate or a median (as Command's rates). */
+export const SERVICE_MIN = 5;
+
+/**
+ * Minutes as a coach reads them: "45 min", "3 h 10 min", "2 days".
+ * @param {number} m
+ */
+export function svcMins(m) {
+  const n = Math.max(0, Math.round(m));
+  if (n < 60) return n + ' min';
+  if (n < 48 * 60) {
+    const h = Math.floor(n / 60),
+      r = n % 60;
+    return h + ' h' + (r ? ' ' + r + ' min' : '');
+  }
+  const d = Math.round(n / 1440);
+  return d + ' days';
+}
+
+/**
+ * A coach's own service figures as lines (Clients, B3), from coach_service_figures: check-ins answered within 48
+ * hours, replies within a day, the median reply time, and days from accepting to a first check-in. A figure with
+ * nothing behind it is left out, never nought; with fewer than SERVICE_MIN behind it a rate is said as "3 of 4"
+ * and a median is not said at all, only how many there are so far. The coach's own; nobody is named.
+ * @param {any} f
+ * @returns {{ k: string, label: string, value: string, sub: string }[]}
+ */
+export function serviceLines(f) {
+  if (!f || typeof f !== 'object') return [];
+  const out = /** @type {{ k: string, label: string, value: string, sub: string }[]} */ ([]),
+    n = (/** @type {any} */ v) => (typeof v === 'number' && isFinite(v) ? v : Number(v) || 0),
+    rate = (
+      /** @type {string} */ k,
+      /** @type {string} */ label,
+      /** @type {number} */ on,
+      /** @type {number} */ of,
+    ) => {
+      if (!of) return;
+      out.push(
+        of >= SERVICE_MIN
+          ? { k, label, value: Math.round((on / of) * 100) + '%', sub: on + ' of ' + of }
+          : { k, label, value: on + ' of ' + of, sub: 'Too few for a percentage yet' },
+      );
+    },
+    median = (
+      /** @type {string} */ k,
+      /** @type {string} */ label,
+      /** @type {any} */ v,
+      /** @type {number} */ of,
+      /** @type {(x: number) => string} */ say,
+    ) => {
+      if (!of) return;
+      out.push(
+        of >= SERVICE_MIN && v != null
+          ? { k, label, value: say(n(v)), sub: 'Median of ' + of }
+          : { k, label, value: '', sub: of + ' so far, too few to say' },
+      );
+    };
+  rate('ck48', 'Check-ins answered within 48 hours', n(f.ck_ok), n(f.ck_due));
+  rate('reply', 'Messages answered within a day', n(f.reply_day), n(f.reply_n));
+  median('mins', 'Usual time to answer a message', f.reply_mins, n(f.reply_n), svcMins);
+  median('first', 'Joining to first check-in', f.first_days, n(f.first_n), d =>
+    d < 1 ? 'Under a day' : (Math.round(d * 10) / 10 + ' days').replace(/^1 days$/, '1 day'),
+  );
+  if (n(f.ck_late))
+    out.push({
+      k: 'late',
+      label: 'Check-ins waiting over 48 hours',
+      value: String(n(f.ck_late)),
+      sub: 'Last fortnight',
+    });
+  return out;
+}

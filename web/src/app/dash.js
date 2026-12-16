@@ -195,6 +195,7 @@ export const DASH_CARDS = /** @type {const} */ ([
   ['today', 'Today and the fortnight', 1],
   ['wins', 'Wins', 1],
   ['newc', 'New this fortnight', 1],
+  ['svc', 'Your service', 1],
   ['biz', 'Your business', 1],
   ['phases', 'Phases', 1],
   ['act', 'Recent activity', 1],

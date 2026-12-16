@@ -1327,6 +1327,7 @@ export function coachingApi(client, userId) {
     teamRole: (memberId, roles) => rpc('coach_team_role', { p_member: memberId, p_roles: roles }),
     /** The figures by coach over 7, 28 or 90 days: every coach for the owner, a coach's own row for a coach. */
     teamFigures: days => rpc('coach_team_figures', { p_days: days || 28 }),
+    serviceFigures: days => rpc('coach_service_figures', { p_days: days || 28 }),
     /** Owner: add a client for a coach in the team; the invitation is that coach's. Returns [{ id, code }]. */
     teamInviteFor: (coachId, name, email) =>
       rpc('coach_team_invite_for', { p_coach: coachId, p_client_name: name, p_email: email || null }),
