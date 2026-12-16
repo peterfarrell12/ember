@@ -241,7 +241,7 @@ function slrParts(d, r, cash) {
         : '';
   return `<section class="card stack" id="slrParts"><div class="between slr-ph"><h2>${bys.length > 1 ? 'Broken down' : 'Where they came from'}</h2>${seg}</div>${
     rows.length
-      ? `<div class="slr-tw"><table class="slr-t"><thead><tr><th scope="col">${by === 'src' ? 'Source' : 'Person'}</th><th scope="col">Came in</th><th scope="col">Calls</th><th scope="col">Showed</th><th scope="col">Said yes</th><th scope="col">Close</th><th scope="col">First reply</th>${cash ? '<th scope="col">Agreed</th><th scope="col">Collected</th>' : ''}</tr></thead><tbody>${rows
+      ? `<div class="slr-tw tscroll"><table class="slr-t"><thead><tr><th scope="col">${by === 'src' ? 'Source' : 'Person'}</th><th scope="col">Came in</th><th scope="col">Calls</th><th scope="col">Showed</th><th scope="col">Said yes</th><th scope="col">Close</th><th scope="col">First reply</th>${cash ? '<th scope="col">Agreed</th><th scope="col">Collected</th>' : ''}</tr></thead><tbody>${rows
           .map(
             x =>
               `<tr data-k="${esc(x.k)}"><th scope="row">${x.k ? `<button class="link" data-act="slrRow" data-k="${esc(x.k)}">${esc(x.label)}</button>` : esc(x.label)}</th><td class="tn">${x.leads || 0}</td><td class="tn">${x.booked || 0}</td><td class="tn">${x.showed || 0}</td><td class="tn">${x.won || 0}</td><td>${esc(x.rates[2].of ? x.rates[2].words : '')}</td><td>${esc((srReply(x) || { words: '' }).words)}</td>${cash ? `<td class="tn">${esc(moneyWords(x.contracted, slCur()))}</td><td class="tn">${esc(moneyWords(x.collected, slCur()))}</td>` : ''}</tr>`,

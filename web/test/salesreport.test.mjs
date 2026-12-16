@@ -265,7 +265,7 @@ test('working minutes stand still outside the replying hours, as the database co
   const now = Date.parse('2026-12-14T12:10:00Z');
   assert.deepEqual(
     [waitFacts('2026-12-14T09:00:00Z', now, set).words, waitFacts('2026-12-14T09:00:00Z', now, set).late],
-    ['waiting 3 h', true],
+    ['waiting 3\u00a0h', true],
   );
   assert.equal(waitFacts('2026-12-14T11:40:00Z', now, set).late, false);
   assert.equal(waitFacts('2026-12-12T20:00:00Z', Date.parse('2026-12-12T21:00:00Z'), set).words, 'out of hours');

@@ -1670,13 +1670,8 @@ button.slx-off > .ic {
   gap: var(--s2);
 }
 .slr-tw {
-  overflow-x: auto;
-  /* a soft edge wherever there is more of the table to the side, so a phone shows it scrolls */
-  background:
-    linear-gradient(to right, var(--surface), transparent) left / 28px 100% no-repeat local,
-    linear-gradient(to left, var(--surface), transparent) right / 28px 100% no-repeat local,
-    linear-gradient(to right, rgba(0, 0, 0, 0.16), transparent) left / 12px 100% no-repeat scroll,
-    linear-gradient(to left, rgba(0, 0, 0, 0.16), transparent) right / 12px 100% no-repeat scroll;
+  /* scrolls sideways inside its card with the name column kept and a shadow at the edge (.tscroll) */
+  margin-inline: calc(-1 * var(--s3));
 }
 .slr-t {
   width: 100%;
@@ -1937,6 +1932,18 @@ body.slseat #chipYou {
 .sl-dup-r input {
   flex: none;
   margin-top: 3px;
+}
+/* the whole row is the tick's target; on a phone the box itself is big enough to hit too */
+.sl-imp-r {
+  cursor: pointer;
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .sl-imp-r input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+    margin-top: 0;
+  }
 }
 .sl-imp-b {
   display: flex;

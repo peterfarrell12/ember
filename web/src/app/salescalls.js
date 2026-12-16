@@ -239,7 +239,7 @@ export function waitFacts(at, now, set) {
         ? open
           ? 'just in'
           : 'out of hours'
-        : 'waiting ' + (mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h'),
+        : 'waiting ' + (mins < 60 ? mins + '\u00a0min' : Math.floor(mins / 60) + '\u00a0h'),
   };
 }
 
