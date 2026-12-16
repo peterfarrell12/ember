@@ -353,16 +353,14 @@ try {
     const web = (await admin.rpc('coach_page_web', { p_slug: slug })).data || {};
     check('m7', 'The coach’s public page says it books through Ember', web.booking === true, `booking: ${web.booking}`);
     // a device that would hear a push
-    await admin
-      .from('push_subs')
-      .insert({
-        user_id: ws,
-        kind: 'web',
-        token: `https://push.example.test/${stamp}`,
-        p256dh: 'x',
-        auth: 'y',
-        label: 'Seams',
-      });
+    await admin.from('push_subs').insert({
+      user_id: ws,
+      kind: 'web',
+      token: `https://push.example.test/${stamp}`,
+      p256dh: 'x',
+      auth: 'y',
+      label: 'Seams',
+    });
     const p0 = (await sql('push_queue', q => q.eq('user_id', ws))).length;
     const q0 = await queued('call_booked');
     const at = t => (typeof t === 'string' ? t : t.at || t.t || t.start);
