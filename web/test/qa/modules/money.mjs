@@ -16,7 +16,15 @@ export default {
   sql: ['money_', 'client_term'],
   tables: ['client_terms', 'coach_sale_payments', 'pay_requests', 'pay_receipts'],
   // the app's side (file names under web/src, matched from the start)
-  files: ['app/terms', 'app/08vx-terms', 'app/08vy-money', 'client.css'],
+  files: [
+    'app/terms',
+    'app/08vx-terms',
+    'app/08vy-money',
+    'app/payimport',
+    'app/business',
+    'app/08v-business',
+    'client.css',
+  ],
   // one area reading another: a word of the source must be in a file that reads it
   seams: [
     {
@@ -58,6 +66,16 @@ export default {
       name: 'Ending the coaching asks why, onto the closed term',
       source: ['trmWhyField', 'trmWhyKeep'],
       readers: ['08vq-ending.js'],
+    },
+    {
+      name: 'Offers are Sales’ list: a term names one by its id',
+      source: ['coach_sales_settings'],
+      readers: ['20270219100000_money_offers.sql'],
+    },
+    {
+      name: 'What a client is shown travels in the coach’s offers to them (coach_assign part term)',
+      source: ["'term'"],
+      readers: ['08m-forms.js', '08vy-moneyb.js'],
     },
     {
       name: 'Money’s rows in the coach’s To do and bell',
@@ -151,12 +169,57 @@ export default {
       off: 'waits on the owner’s Stripe test key in the project’s secrets',
     }),
     f('A8 Tests', 'The same cases in SQL and in the app', ['test:money.sql', 'test:money.test']),
-    // ---- Wave B and C (later in the feature set) ----
-    f('B Client side', 'A client’s Your coaching card, behind a per-client switch', ['src:mnClientCard'], {
-      later: true,
-    }),
-    f('B Packs', 'Packs with a price and an expiry', ['src:mnPack'], { later: true }),
-    f('B Import', 'Past payments from a CSV', ['src:mnImport'], { later: true }),
+    // ---- Wave B ----
+    f(
+      'B1 Client side',
+      'A client sees their term only once the coach switches it on for them; the fee is a second switch',
+      [
+        'src:export function termForClient',
+        'src:A.trmShow',
+        'src:myTermRow',
+        'test:B1: a client is sent dates only',
+        'test:B1: showing a sample client',
+      ],
+    ),
+    f('B1 Client side', 'What the client is sent never holds what is owed or the coach’s note', [
+      'test:never the note',
+      'test:no fee unless shown',
+    ]),
+    f('B3 Packs', 'A pack has a price (web only), a last day and dated uses; used up or past its date offers Renew', [
+      'src:export function packState',
+      'src:A.coPackRenew',
+      'test:B3: a pack counts down',
+      'test:B3: a pack with a price',
+    ]),
+    f('B3 Packs', 'The client sees sessions left and the last day, never the price', [
+      'src:export function packForClient',
+      'test:the client never gets the price',
+    ]),
+    f('B3 Packs', 'Low, running out and used-up packs join Needs a look', ['src:function mnPackRows']),
+    f('B4 Offers', 'A term names Sales’ offer by its id; a new fee or a renewal carries it', [
+      'sql:client_terms_offer_in',
+      'sql:function public\\.money_offers',
+      'test:carried on a renewal',
+    ]),
+    f('B4 Offers', 'By offer on the Money page adds up to the whole, with No offer for the rest', [
+      'src:export function byOffer',
+      'src:function mnByOffer',
+      'test:B4: by offer',
+    ]),
+    f('B5 Import', 'Past payments from a bank or Stripe CSV, matched by email or exact full name only', [
+      'src:export function readPays',
+      'src:export function matchPays',
+      'test:matched by email or exact full name only',
+    ]),
+    f('B5 Import', 'The same file brought in twice adds nothing', [
+      'sql:coach_sale_payments_import',
+      'test:the same file again adds nothing',
+      'test:twice adds nothing',
+    ]),
+    f('A6 Alerts', 'A missed payment shows in To do on a fresh open, before the Money page was opened (Hawkeye)', [
+      'src:read them, and draw again then',
+      'test:money.fresh',
+    ]),
     f('C Connect', 'Clients paying through Ember for testers', ['src:connect_testers'], { later: true }),
   ],
 };
