@@ -297,6 +297,17 @@ export default {
     f('The record', 'A pasted chat split into messages on a lead\u2019s page', ['src:slSplitBox', 'test:slSplitBox']),
     f('Calls', 'A link to a call\u2019s recording on the call screen', ['src:slxRec', 'test:slxRec']),
     f('The close', 'From yes to paid on the sale sheet', ['src:slxGetPaid', 'test:slxGetPaid']),
+    f('The record', 'A fit mark from up to three qualifying questions, and the list sorted by best fit', [
+      'src:slcFitOn',
+      'test:slFit',
+    ]),
+    f('Figures', 'What stood in the way: objections and reasons lost, on the report', [
+      'src:slrWhy',
+      'sql:sales_why',
+      'test:slrWhy',
+    ]),
+    f('Calls', 'A line and a link shown to the lead after they book', ['src:slcAfter', 'test:ldAfter']),
+    f('The record', 'Referred by a client, as the coach\u2019s own note', ['src:slRefBy', 'test:cvRefs']),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
   ],
 };
