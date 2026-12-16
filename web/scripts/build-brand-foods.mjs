@@ -157,7 +157,9 @@ export function rowFrom(p) {
   };
 }
 
-const bare = code => String(code).replace(/^0+/, '');
+/* A barcode without its leading zeros, as text of its own: a key cut from a line of the export would keep
+   that whole piece of the export in memory, and there are millions. */
+const bare = code => Buffer.from(String(code).replace(/^0+/, ''), 'latin1').toString('latin1');
 const sameAs = r => [plain(r[0]), plain(r[1]), r[2], r[3], r[4], r[5], r[11]].join('|');
 /* of two entries for one product, the more scanned; then the one that says more */
 const fuller = r =>

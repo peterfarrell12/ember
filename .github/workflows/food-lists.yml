@@ -21,13 +21,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Show how the export starts
-        run: |
-          curl -sSL -A "EmberTrain-food-lists/1.0 (https://embertrain.com)" https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz \
-            | gunzip 2>/dev/null | head -c 400000 > /tmp/head.txt || true
-          wc -lc /tmp/head.txt
-          head -c 6000 /tmp/head.txt | cat -A | cut -c1-6000
-          echo; echo ---; sed -n 2,3p /tmp/head.txt | cut -c1-1500 | cat -A
       - name: Read the export and build the lists
         run: |
           set -o pipefail
