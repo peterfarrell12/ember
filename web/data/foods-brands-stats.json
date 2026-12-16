@@ -1,26 +1,26 @@
 {
   "built": "2026-12-16",
   "read": 4966876,
-  "passed": 413309,
+  "passed": 413586,
   "left": {
     "code": 71817,
     "figures": 1560095,
     "name": 180,
     "script": 122190,
-    "twice": 4884,
+    "twice": 4607,
     "elsewhere": 2794401,
-    "quiet": 29542
+    "quiet": 29593
   },
-  "soldHere": 129025,
-  "soldElsewhere": 254742,
+  "soldHere": 129129,
+  "soldElsewhere": 254864,
   "first": 45000,
-  "second": 94025,
-  "ireland": 28393,
-  "irelandOnly": 26695,
-  "uk": 102330,
+  "second": 94129,
+  "ireland": 28414,
+  "irelandOnly": 26716,
+  "uk": 102413,
   "elsewhere": 10000,
-  "notScanned": 28692,
-  "irishBarcode": 3324,
+  "notScanned": 28702,
+  "irishBarcode": 3327,
   "shops": {
     "Tesco": 9585,
     "Dunnes Stores": 1886,
@@ -28,7 +28,7 @@
     "Centra": 192,
     "Spar": 751,
     "Aldi": 4215,
-    "Lidl": 6530,
+    "Lidl": 6529,
     "Sainsbury's": 6233,
     "Marks & Spencer": 6620,
     "Asda": 5601,
@@ -44,7 +44,7 @@
   "withShop": [
     [
       "milbona",
-      1528,
+      1529,
       "Lidl",
       169
     ],
@@ -200,13 +200,13 @@
     ],
     [
       "eridanous",
-      142,
+      143,
       "Lidl",
       32
     ],
     [
       "freeway",
-      141,
+      143,
       "Lidl",
       13
     ],
