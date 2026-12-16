@@ -195,7 +195,7 @@ try {
         await niamh.locator('.cm-pct').getAttribute('title'),
         /^Compliance: .*Counted from what Niamh shares\.$/,
       );
-      assert.match(await niamh.locator('.cm-flag').innerText(), /Missed their last check-in/);
+      assert.match(await niamh.locator('.cm-flag').innerText(), /A check-in missed|No check-in for \d+ in a row/);
       assert.match(await niamh.innerText(), /Sample/);
       // the tabs are the days a check-in falls on; the Sample clients' is Sunday
       assert.deepEqual(
@@ -414,7 +414,11 @@ try {
   });
 
   await step('the coach arranges the page: hide a card, move one, put it back', async () => {
-    const order = () => pg.locator('.dash.dh > .stack:last-child > section').evaluateAll(els => els.map(e => e.id));
+    // New this fortnight (fdCard) shows only while someone is new, so the order is read without it
+    const order = () =>
+      pg
+        .locator('.dash.dh > .stack:last-child > section')
+        .evaluateAll(els => els.map(e => e.id).filter(id => id !== 'fdCard'));
     assert.deepEqual(await order(), ['coAgenda', 'coWins', 'dhBiz']);
     assert.deepEqual(
       await pg.locator('.dash.dh > .stack:first-child > section').evaluateAll(els => els.map(e => e.id)),
