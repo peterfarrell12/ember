@@ -1526,6 +1526,7 @@ declare global {
   const RATE_MIN: typeof m99.RATE_MIN;
   const bzPlus: typeof m99.bzPlus;
   const bzMonday: typeof m99.bzMonday;
+  const bzDays: typeof m99.bzDays;
   const bzDayIn: typeof m99.bzDayIn;
   const PERIODS: typeof m99.PERIODS;
   const periodRange: typeof m99.periodRange;
@@ -1550,10 +1551,12 @@ declare global {
   const vsText: typeof m99.vsText;
   const bzAmount: typeof m99.bzAmount;
   const salesMerge: typeof m99.salesMerge;
+  const funnelOf: typeof m99.funnelOf;
   const bizLine: typeof m99.bizLine;
   const figuresCsv: typeof m99.figuresCsv;
   const sourcesCsv: typeof m99.sourcesCsv;
   const sampleFigures: typeof m99.sampleFigures;
+  const moneyMerge: typeof m99.moneyMerge;
   const WEB_SITE: typeof m100.WEB_SITE;
   const WP_SECS: typeof m100.WP_SECS;
   const WP_LISTS: typeof m100.WP_LISTS;
