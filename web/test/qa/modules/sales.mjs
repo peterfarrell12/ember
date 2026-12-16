@@ -178,9 +178,8 @@ export default {
       'sql:function public\\.sales_call_outcome',
       'test:sales_call_outcome',
     ]),
-    f('Calls', 'The lead’s own booking page', ['src:lead-page|ld-card', 'sql:sales_pub', 'test:sales_pub'], {
-      off: 'sales_public is false until the owner approves the consent wording',
-    }),
+    // on since 16 December 2026 (sales_public true, LEAD_CONSENT 'lead-1')
+    f('Calls', 'The lead’s own booking page', ['src:lead-page|ld-card', 'sql:sales_pub', 'test:sales_pub']),
     f('Calls', 'Forms sent to a lead by private link', [
       'src:salesFormSend',
       'sql:function public\\.sales_form_send',
@@ -190,7 +189,7 @@ export default {
       'Calls',
       'Booking emails and reminders to the lead',
       ["sql:email_add\\([^)]*'call_(booked|reminder|moved|cancelled)'", 'test:call_booked|call_reminder'],
-      { off: 'nothing is queued until sales_public and email are both switched on by the owner' },
+      { off: 'nothing is queued until email is switched on by the owner (the lead’s pages are on)' },
     ),
     f('Calls', 'How much notice and how far ahead a call can be booked', ['src:slcMailNote', 'test:slcMailNote']),
     f('The day', 'A day to come back, asked once a conversation is logged', ['src:id="slnNext"', 'test:slnNext']),
@@ -277,9 +276,8 @@ export default {
       'fn:call_notes',
       'test:lead_summary|call_notes',
     ]),
-    f('Ember AI', 'Notes from a call recording', ['src:salesTranscript'], {
-      off: 'FEATURES.salesTranscript is false until the owner approves the recording wording',
-    }),
+    // on since 16 December 2026 (FEATURES.salesTranscript true, recording wording 'rec-1')
+    f('Ember AI', 'Notes from a call recording', ['src:salesTranscript']),
     // telling
     f('Telling', 'A tour chapter on the sample pipeline', ['src:co-sales', 'test:co-sales']),
     f('Telling', 'A push for a new enquiry and for a call booked', [
