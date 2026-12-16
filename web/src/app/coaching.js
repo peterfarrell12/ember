@@ -55,7 +55,7 @@ const HIST_BY_AREA = {
 export const photoOk = v =>
   typeof v === 'string' && v.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v);
 export function msgRef(ref) {
-  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto', 'hb', 'ex'].includes(
+  const k = ['meal', 'sess', 'wt', 'photo', 'day', 'ck', 'msg', 'item', 'cast', 'auto', 'hb', 'ex', 'term'].includes(
     String(ref.k),
   )
     ? String(ref.k)

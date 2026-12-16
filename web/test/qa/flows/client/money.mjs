@@ -184,4 +184,54 @@ export default [
       await until('the term ends with the agreement', async () => (await open()).ends_on === day(100), 15000);
     },
   },
+  {
+    id: 'money.renew',
+    name: 'the renewal conversation (switch on): near the end the client says carry on, one message about their coaching',
+    run: async ctx => {
+      const { a, b, assert, admin, until } = ctx;
+      const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      const t = ((await admin.from('client_terms').select('*').eq('link_id', ctx.link.id).is('ended_on', null)).data ||
+        [])[0];
+      assert.ok(t, 'the term from the steps before');
+      await admin
+        .from('client_terms')
+        .update({ ends_on: day(20) })
+        .eq('id', t.id);
+      // the coach shows them their term; opening the page reads the terms and sends the new end
+      await bill(ctx);
+      if (!/They see when they started/.test(await a.innerText('#trmShow')))
+        await a.click('#trmShow [data-act="trmShow"][data-k="on"]');
+      await until('the new end sent', async () => ((await ctx.assign()).term || {}).ends_on === day(20), 20000);
+
+      await b.evaluate(() => localStorage.setItem('ember:features', JSON.stringify({ renewTalk: true })));
+      await hub(ctx, b);
+      await b.click('#myTermRow');
+      await b.waitForSelector('#myRenew [data-k="carry"]', { timeout: 10000 });
+      assert.doesNotMatch(await b.innerText('#myRenew'), /€|£/);
+      await b.click('#myRenew [data-k="carry"]');
+      await until(
+        'one message about their coaching',
+        async () =>
+          ((await admin.from('coach_messages').select('ref').eq('link_id', ctx.link.id)).data || []).filter(
+            m => m.ref && m.ref.k === 'term',
+          ).length === 1,
+        15000,
+      );
+      await b.waitForFunction(() =>
+        /Nothing changes until/.test((document.querySelector('#myRenew') || {}).textContent || ''),
+      );
+      assert.match(await b.innerText('#myRenew'), /Nothing changes until/);
+      assert.equal(await b.locator('#myRenew [data-k]').count(), 0, 'not offered twice');
+      await ctx.closeSheets(b);
+      await b.evaluate(() => localStorage.removeItem('ember:features'));
+
+      // the coach: the message says what it is about and opens their term
+      await ctx.openClient(a);
+      await ctx.act(a, 'chat', { id: ctx.clientId });
+      await a.waitForSelector('#chBody .bub-ref.go[data-k="term"]', { timeout: 15000 });
+      assert.match(await a.innerText('#chBody .bub-ref.go[data-k="term"]'), /On their coaching/);
+      await a.click('#chBody .bub-ref.go[data-k="term"]');
+      await a.waitForSelector('#trmCard', { timeout: 10000 });
+    },
+  },
 ];

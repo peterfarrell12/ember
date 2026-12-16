@@ -924,3 +924,17 @@ export function termResume(terms, id, move, d) {
   };
   return { ok: true, next, terms: [next, ...terms.map(x => (x === t ? { ...t, next_id: next.id } : x))] };
 }
+
+/* ---------- B2: the renewal conversation (behind FEATURES.renewTalk) ---------- */
+/** The two things a client can say, each one message in the conversation; nothing is agreed by a tap. */
+export const RENEW_SAY = /** @type {const} */ ([
+  ['carry', 'I\u2019d like to carry on', 'I\u2019d like to carry on after my current block ends.'],
+  ['talk', 'Talk to my coach', 'Can we talk about what happens after my current block ends?'],
+]);
+/** Should the client's card offer them? From RENEW_AHEAD days before a fixed term ends until two weeks after.
+ *  @param {any} part the `term` part the client was given @param {string} d */
+export function renewAsk(part, d) {
+  if (!part || !part.on || part.none || !/^\d{4}-\d{2}-\d{2}$/.test(String(part.ends_on || ''))) return false;
+  const left = daysBetween(d, part.ends_on);
+  return left <= RENEW_AHEAD && left >= -14;
+}

@@ -85,8 +85,36 @@ A.myTerm = () => {
     who = esc(CG.coach.coach_name || 'your coach');
   if (!lines.length) return;
   openSheet(
-    `${sh('Your coaching')}<div class="sheet-b stack" id="myTermB"><div class="trm-g">${lines.map(l => `<div class="trm-r"><span class="muted">${esc(l.k)}</span><b>${esc(l.v)}</b></div>`).join('')}</div><p class="small muted">As ${who} set it. Anything about paying is between you and ${who}${trmCash() ? '' : '; amounts are not shown in the app'}.</p><button class="btn ghost" data-act="chat">Message ${who}</button></div>`,
+    `${sh('Your coaching')}<div class="sheet-b stack" id="myTermB"><div class="trm-g">${lines.map(l => `<div class="trm-r"><span class="muted">${esc(l.k)}</span><b>${esc(l.v)}</b></div>`).join('')}</div><p class="small muted">As ${who} set it. Anything about paying is between you and ${who}${trmCash() ? '' : '; amounts are not shown in the app'}.</p>${myRenewHtml(who)}<button class="btn ghost" data-act="chat">Message ${who}</button></div>`,
   );
+};
+/* B2, behind FEATURES.renewTalk: near the end the client can say they would like to carry on, or ask to talk.
+   Each is one message about their coaching (ref k 'term'); no price, no payment, nothing agreed by a tap: the
+   coach records the outcome. What was said is remembered for that end date, so it is not offered twice. */
+function myRenewHtml(who) {
+  const part = myTerm();
+  if (!FEATURES.renewTalk || !renewAsk(part, today())) return '';
+  const said = P.trmSaid && P.trmSaid.e === part.ends_on ? P.trmSaid.k : '';
+  if (said)
+    return `<p class="small" id="myRenew">You told ${who} ${said === 'carry' ? 'you would like to carry on' : 'you would like to talk'}. Nothing changes until ${who} sets it.</p>`;
+  return `<div class="stack" id="myRenew"><p class="small">Your block ends ${esc(trmFmt(part.ends_on))}. What would you like to do?</p><div class="row" style="gap:var(--s2);flex-wrap:wrap">${RENEW_SAY.map(([k, l]) => `<button class="btn sm${k === 'carry' ? '' : ' ghost'}" data-act="myRenew" data-k="${k}">${esc(l)}</button>`).join('')}</div><p class="tiny muted">Either one sends ${who} a message. Nothing is agreed or paid by it.</p></div>`;
+}
+A.myRenew = async ({ k }, el) => {
+  const part = myTerm(),
+    say = RENEW_SAY.find(x => x[0] === k);
+  if (!FEATURES.renewTalk || !say || !renewAsk(part, today())) return;
+  if (el) el.disabled = true;
+  // msgSend answers false when nothing went
+  const ok = await msgSend(null, say[2], { k: 'term', id: 'term', d: part.ends_on });
+  if (ok === false) {
+    if (el) el.disabled = false;
+    return;
+  }
+  P.trmSaid = { e: part.ends_on, k };
+  saveProfile();
+  const b = $('#myRenew');
+  if (b) b.outerHTML = myRenewHtml(esc(CG.coach.coach_name || 'your coach'));
+  toast('Sent to ' + (CG.coach.coach_name || 'your coach'));
 };
 
 /* B7: a pause moves the term. When a client takes a break the coach chooses what happens to the money, and nothing

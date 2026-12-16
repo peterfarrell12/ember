@@ -406,3 +406,15 @@ test('B6: an agreement template fills its fields, leaves one with nothing to fil
   const many = Array.from({ length: 8 }, (_, i) => ({ id: 'a' + i, n: 'T' + i, text: 'x'.repeat(50) }));
   assert.equal(agrTpls(many).length, AGR_TPL_MAX);
 });
+
+test('B2: the renewal words are offered from 30 days before a fixed end until two weeks after, never on a rolling term', async () => {
+  const { renewAsk, RENEW_SAY } = await import('../src/app/terms.js');
+  const part = { on: 1, starts_on: '2027-01-01', kind: 'weeks', len: 12, ends_on: '2027-03-26' };
+  assert.equal(renewAsk(part, '2027-02-20'), false, '34 days out');
+  assert.equal(renewAsk(part, '2027-02-24'), true, '30 days out');
+  assert.equal(renewAsk(part, '2027-04-09'), true, 'two weeks after');
+  assert.equal(renewAsk(part, '2027-04-10'), false);
+  assert.equal(renewAsk({ ...part, kind: 'rolling', ends_on: null }, '2027-03-20'), false);
+  assert.equal(renewAsk({ on: 0 }, '2027-03-20'), false, 'not shown their term: nothing offered');
+  for (const [, , words] of RENEW_SAY) assert.doesNotMatch(words, /€|£|\d/, 'no price in the words');
+});

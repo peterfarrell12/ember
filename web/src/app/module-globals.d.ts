@@ -560,6 +560,8 @@ declare global {
   const termPause: typeof m42.termPause;
   const pauseDays: typeof m42.pauseDays;
   const termResume: typeof m42.termResume;
+  const RENEW_SAY: typeof m42.RENEW_SAY;
+  const renewAsk: typeof m42.renewAsk;
   const IMPORT_MAX: typeof m43.IMPORT_MAX;
   const payColumns: typeof m43.payColumns;
   const impKey: typeof m43.impKey;

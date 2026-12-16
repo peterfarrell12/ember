@@ -240,6 +240,21 @@ export default {
       'Up to five templates; {name}, {start}, {end} and {fee} filled; a field with nothing to fill it named',
       ['src:export function agrFill', 'src:AGR_TPL_MAX = 5', 'test:B6: an agreement template fills its fields'],
     ),
+    f(
+      'B2 Renewal talk',
+      'Behind a switch: near the end the client says carry on or talk, one message about their coaching, no price',
+      [
+        'src:renewTalk: false',
+        'src:export function renewAsk',
+        'test:B2: the renewal words are offered',
+        'test:money.renew',
+      ],
+    ),
+    f(
+      'B2 Renewal talk',
+      'The coach sees what it is about and it opens their term; the renewal row offers the outcome',
+      ["src:k === 'term' ? 'bill'", 'test:On their coaching'],
+    ),
     f('B6 Agreements', 'Signed as sent and never changed; its end offers to set the term; not legal advice', [
       'src:function agrTermLine',
       'src:not legal advice',
