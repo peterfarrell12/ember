@@ -1423,6 +1423,7 @@ export function coachingApi(client, userId) {
     salesMerge: (keep, drop) => rpc('sales_lead_merge', { p_keep: keep, p_drop: drop }),
     salesBulk: (ws, ids, what) => rpc('sales_leads_bulk', { p_ws: ws, p_ids: ids, p: what }),
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
+    salesWhy: (ws, from, to) => rpc('sales_why', { p_ws: ws, p_from: from, p_to: to }),
   };
 }
 

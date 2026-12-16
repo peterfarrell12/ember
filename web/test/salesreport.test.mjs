@@ -307,3 +307,29 @@ test('the stand-in counts no shows and first replies as sales_figures does', asy
   assert.deepEqual([x.due, x.showed, x.noshow, x.noout], [4, 1, 1, 1]);
   assert.deepEqual([x.replied, x.replyMed], [3, 60], 'the imported one is not timed; the middle of 30, 60 and 180');
 });
+
+test('what stood in the way: counted, most common first, and the notes name nobody', async () => {
+  const { whyRows, whyBrief } = await import('../src/app/salesreport.js');
+  const words = k => ({ price: 'The price', timing: 'Not the right time', think: 'Wants to think about it' })[k] || '';
+  const obj = whyRows(
+    [
+      { k: 'timing', n: 2 },
+      { k: 'price', n: 5 },
+      { k: 'gone', n: 9 },
+      { k: 'think', n: 0 },
+    ],
+    words,
+  );
+  assert.deepEqual(
+    obj.map(x => [x.w, x.n]),
+    [
+      ['The price', 5],
+      ['Not the right time', 2],
+    ],
+  );
+  assert.deepEqual(whyRows(null, words), []);
+  const t = whyBrief(obj, [], 'this month');
+  assert.match(t, /^What people raised on calls this month: the price \(5\), not the right time \(2\)\./);
+  assert.match(t, /no promise of a result/);
+  assert.equal(whyBrief([], [], 'this month'), '');
+});

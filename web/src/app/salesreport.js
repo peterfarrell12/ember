@@ -280,3 +280,40 @@ export function figuresLocal(db, o) {
   rows.sort((a, b) => b.leads - a.leads || String(a.k).localeCompare(String(b.k)));
   return { from: o.from, to: o.to, by, tz: '', rows };
 }
+
+/* ---------- what stood in the way: lost reasons and objections, counted ---------- */
+/**
+ * The rows of one list of sales_why, most common first, in the coach's words. A key with no words (a list
+ * that has since changed) is left out rather than shown as a code.
+ * @param {any} list @param {(k: string) => string} words
+ * @returns {{ k: string, n: number, w: string }[]}
+ */
+export function whyRows(list, words) {
+  return (Array.isArray(list) ? list : [])
+    .map(x => ({ k: String((x && x.k) || ''), n: Math.max(0, Math.round(Number(x && x.n) || 0)), w: '' }))
+    .map(x => ({ ...x, w: words(x.k) || '' }))
+    .filter(x => x.w && x.n > 0)
+    .sort((a, b) => b.n - a.n || a.w.localeCompare(b.w))
+    .slice(0, 8);
+}
+/**
+ * The same counts as plain words to write a post or an email from. It holds counts and the fixed words only:
+ * never a lead's name, a note or anything a lead said.
+ * @param {{ w: string, n: number }[]} obj @param {{ w: string, n: number }[]} lost @param {string} label the period, "this month"
+ */
+export function whyBrief(obj, lost, label) {
+  const line = (/** @type {{ w: string, n: number }[]} */ rows) =>
+    rows
+      .slice(0, 4)
+      .map(r => `${r.w.toLowerCase()} (${r.n})`)
+      .join(', ');
+  return [
+    obj.length ? `What people raised on calls ${label}: ${line(obj)}.` : '',
+    lost.length ? `Why people did not go ahead ${label}: ${line(lost)}.` : '',
+    obj.length || lost.length
+      ? `Write something that answers "${(obj[0] || lost[0]).w.toLowerCase()}" honestly, with no promise of a result.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}

@@ -1386,6 +1386,8 @@ declare global {
   const srLower: typeof m92.srLower;
   const srCsv: typeof m92.srCsv;
   const figuresLocal: typeof m92.figuresLocal;
+  const whyRows: typeof m92.whyRows;
+  const whyBrief: typeof m92.whyBrief;
   const AI_TL_MAX: typeof m93.AI_TL_MAX;
   const AI_TR_MAX: typeof m93.AI_TR_MAX;
   const AI_TR_MIN: typeof m93.AI_TR_MIN;

@@ -65,12 +65,14 @@ async function slrLoad() {
   const { r, prev } = srRanges(slrPeriod(), today());
   try {
     const api = await slApi(),
-      [now, was, parts] = await Promise.all([
+      [now, was, parts, why] = await Promise.all([
         api.salesFigures(SLS.ws, r.from, r.to, ''),
         api.salesFigures(SLS.ws, prev.from, prev.to, ''),
         api.salesFigures(SLS.ws, r.from, r.to, slrBy()),
+        // counted apart, and left out if it cannot be: the report stands without it
+        typeof api.salesWhy === 'function' ? api.salesWhy(SLS.ws, r.from, r.to).catch(() => null) : null,
       ]);
-    SLR.data = { [key]: { now: srTotal(now.rows), was: srTotal(was.rows), parts: parts.rows || [] } };
+    SLR.data = { [key]: { now: srTotal(now.rows), was: srTotal(was.rows), parts: parts.rows || [], why } };
   } catch (e) {
     SLR.err = slWhy(e);
   }
@@ -171,8 +173,55 @@ function slReport() {
             )}<div class="slr-rate"><span class="tiny muted">Standing in the pipeline <span class="pill">Expected</span></span><b class="tn">${esc(moneyWords(x.pipeline, slCur()))}</b><span class="tiny muted slr-how">What the people booked, shown and offered are expected to be worth, as of now.</span></div></div><p class="tiny muted">Your own record. Ember takes no payment here.</p></section>`
         : ''
     }
+    ${slrWhy(d, r)}
     ${slrParts(d, r, cash)}`;
 }
+/* What stood in the way: the objections ticked on calls and the reasons given for a lost lead, counted, most
+   common first. The words to write from are counts and the fixed words only, and go nowhere but the
+   clipboard or, on a press, Marketing's own draft box. */
+function slrWhyRows(d) {
+  const why = (d && d.why) || {};
+  return { obj: whyRows(why.obj, slObjWords), lost: whyRows(why.lost, lostWords) };
+}
+function slrWhy(d, r) {
+  const { obj, lost } = slrWhyRows(d);
+  if (!obj.length && !lost.length) return '';
+  const list = (rows, id, h) =>
+      rows.length
+        ? `<div class="slr-why-c" id="${id}"><div class="grp">${h}</div><ul class="slr-why-l">${rows.map(x => `<li><span>${esc(x.w)}</span><b class="tn">${x.n}</b></li>`).join('')}</ul></div>`
+        : '',
+    mail = slOwner() && !SLS.sample && typeof A.mkOpen === 'function' && areaOn('mkt');
+  return `<section class="card stack" id="slrWhy"><h2>What stood in the way, ${esc(lowerFirst(r.label))}</h2>
+    <div class="slr-why">${list(obj, 'slrWhyObj', 'Raised on calls')}${list(lost, 'slrWhyLost', 'Why people did not go ahead')}</div>
+    <p class="tiny muted">Counted from what was ticked on calls and chosen when a lead was lost. What comes up most is worth answering in what you post.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-act="slrWhyCopy" id="slrWhyCopy">${ic('copy')} Copy as notes for a post</button>${mail ? `<button class="btn sm ghost" data-act="slrWhyMail" id="slrWhyMail">Draft an email about it</button>` : ''}</div></section>`;
+}
+function slrWhyWords() {
+  const d = SLR.data[slrKey()],
+    { r } = srRanges(slrPeriod(), today()),
+    { obj, lost } = slrWhyRows(d);
+  return whyBrief(obj, lost, lowerFirst(r.label));
+}
+A.slrWhyCopy = () => {
+  const t = slrWhyWords();
+  if (t) copyText(t, 'Copied. It holds counts only, nobody’s name or words.');
+};
+/* Marketing's own box, with the notes in it for the coach to read and change: nothing is asked of Ember AI
+   until they press Draft it there */
+A.slrWhyMail = () => {
+  const t = slrWhyWords();
+  if (!t) return;
+  A.mkOpen({ sub: 'camps' });
+  let tries = 0;
+  const put = () => {
+    const box = /** @type {any} */ ($('#mkAskT'));
+    if (box) {
+      box.value = t.slice(0, 400);
+      box.focus();
+    } else if (++tries < 20) setTimeout(put, 150);
+  };
+  setTimeout(put, 150);
+};
 const lowerFirst = s => srLower(s);
 /* Time to first reply, beside the rates: working time only, by the owner's replying hours */
 function slrReplyHtml(x) {

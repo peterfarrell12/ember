@@ -666,6 +666,44 @@ for (const w of [1440, 320]) {
   }
 }
 
+// ---------- what stood in the way, on the report ----------
+{
+  const whyWorld = () =>
+    world({
+      leads: [
+        lead('a', 'Aoife', 'ig', 'showed', {
+          _calls: [{ at: ago(5), outcome: 'showed', obj: ['price', 'timing'] }],
+        }),
+        lead('b', 'Brian', 'ig', 'showed', { _calls: [{ at: ago(6), outcome: 'showed', obj: ['price'] }] }),
+        lead('c', 'Ciara', 'ref', 'lost', { lostWhy: 'price', stageAt: ago(4) }),
+        lead('d', 'Dara', 'ref', 'lost', { lostWhy: 'quiet', stageAt: ago(3) }),
+        lead('e', 'Eoin', 'ref', 'working'),
+      ],
+    });
+  for (const w of [1440, 320]) {
+    const pg = await coachPage(br, s.url, { width: w, init: seed(whyWorld()) });
+    await step(
+      `what stood in the way (${w}): objections and lost reasons counted, with notes that name nobody`,
+      async () => {
+        await open(pg, 'report');
+        await pg.selectOption('#slrP', '12w');
+        await pg.waitForSelector('#slrWhy');
+        const obj = (await pg.innerText('#slrWhyObj')).replace(/\s+/g, ' ');
+        assert.match(obj, /The price 2/);
+        assert.match(obj, /Not the right time 1/);
+        assert.ok(obj.indexOf('The price') < obj.indexOf('Not the right time'), 'most common first');
+        assert.equal(await pg.locator('#slrWhyLost li').count(), 2);
+        const all = await pg.innerText('#slrWhy');
+        for (const n of ['Aoife', 'Brian', 'Ciara', 'Dara']) assert.ok(!all.includes(n), 'no name on the card');
+        assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await shot(pg, `why-${w}`);
+        assert.deepEqual(pg.qaErrors, []);
+      },
+    );
+    await pg.context().close();
+  }
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

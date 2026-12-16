@@ -2158,3 +2158,28 @@ body.slseat #asFab {
 .slc-fit-r .inp {
   width: 84px;
 }
+
+/* the report: what stood in the way, counted */
+.slr-why {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s4);
+}
+.slr-why-l {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.slr-why-l li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: 14px;
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.slr-why-l li:last-child {
+  border-bottom: 0;
+}

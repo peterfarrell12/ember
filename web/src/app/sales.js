@@ -1393,6 +1393,37 @@ export function salesLocal(seed) {
       settings: db.settings,
     });
   };
+  /** sales_why, counted the same way: lost reasons and objections on calls in the period, by their words */
+  api.salesWhy = async (ws, from, to) => {
+    if (!from || !to || to < from) refuse('bad_period');
+    const role = seed.role || 'owner',
+      t0 = new Date(from + 'T00:00:00').getTime(),
+      t1 = new Date(to + 'T00:00:00').getTime() + 864e5,
+      inT = at => {
+        const t = at ? new Date(at).getTime() : NaN;
+        return t >= t0 && t < t1;
+      },
+      mine = x => role === 'owner' || [x.setter, x.closer].includes(me),
+      tally = list => {
+        const n = {};
+        for (const k of list) n[k] = (n[k] || 0) + 1;
+        return Object.entries(n)
+          .map(([k, v]) => ({ k, n: v }))
+          .sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
+      };
+    return {
+      from,
+      to,
+      lost: tally(
+        db.leads.filter(l => l.kind === 'lost' && l.lostWhy && inT(l.stageAt) && mine(l)).map(l => l.lostWhy),
+      ),
+      obj: tally(
+        db.calls
+          .filter(c => !c.cancelledAt && inT(c.at) && mine(c))
+          .flatMap(c => [...new Set(Array.isArray(c.obj) ? c.obj : [])]),
+      ),
+    };
+  };
   for (const l of seed.leads || []) {
     const { _events, _tasks, _calls, _sale, ...row } = l;
     const lead = { ...blank(), ...row, id: row.id || uid() };

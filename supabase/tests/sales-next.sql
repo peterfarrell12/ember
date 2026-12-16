@@ -233,6 +233,16 @@ begin
   r := public.sales_admin_state();
   assert (r ->> 'pub')::boolean and (r ->> 'email')::boolean and (r ->> 'waiting')::int >= 1, 'the switches as they stand';
 
+  -- what stood in the way, counted: lost reasons and the objections raised on calls, by their fixed words
+  update public.coach_leads x set kind = 'lost', stage = 'lost', lost_reason = 'price', stage_at = now() where x.id = l2;
+  update public.coach_calls c set body = c.body || '{"obj":["price","timing"]}'
+   where c.id = (select c2.id from public.coach_calls c2 where c2.lead_id = l and c2.cancelled_at is null order by c2.starts_at limit 1);
+  r := public.sales_why(ws, current_date - 1, current_date + 30);
+  assert r -> 'lost' = '[{"k":"price","n":1}]'::jsonb, 'one lost to the price: ' || r::text;
+  assert r -> 'obj' = '[{"k":"price","n":1},{"k":"timing","n":1}]'::jsonb, 'two objections on one call: ' || r::text;
+  assert public.sales_why(ws, current_date - 30, current_date - 20) = jsonb_build_object('from', current_date - 30, 'to', current_date - 20, 'lost', '[]'::jsonb, 'obj', '[]'::jsonb), 'nothing in a period nothing happened in';
+  assert pg_temp.refused(format('select public.sales_why(%L, current_date, current_date - 1)', ws), 'bad_period'), 'a period runs forwards';
+
   set local role authenticated;
   assert pg_temp.refused(format('select public.sales_mail_key(%L)', k), 'permission denied'), 'nobody works out a key';
   assert pg_temp.refused('select * from public.sales_mail_secret', 'permission denied'), 'or reads the secret';
