@@ -1448,6 +1448,11 @@ declare global {
   const fitWants: typeof m95.fitWants;
   const fitMark: typeof m95.fitMark;
   const fitRank: typeof m95.fitRank;
+  const SL_REF_MAX: typeof m95.SL_REF_MAX;
+  const slRefOf: typeof m95.slRefOf;
+  const slRefPut: typeof m95.slRefPut;
+  const slRefPrune: typeof m95.slRefPrune;
+  const slRefWords: typeof m95.slRefWords;
   const SL_KINDS: typeof m96.SL_KINDS;
   const SL_OPEN: typeof m96.SL_OPEN;
   const SL_KIND_WORDS: typeof m96.SL_KIND_WORDS;

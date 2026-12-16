@@ -287,3 +287,43 @@ function slnDayCard() {
     ${people.length > 1 ? `<div class="sln-day-by" id="slnDayBy">${people.map(([w, l]) => `<p class="small"><b>${esc(w)}</b> <span class="muted">${esc(l.map(x => x.n + ' ' + x.w).join(', '))}</span></p>`).join('')}</div>` : ''}
     ${left ? `<p class="small" id="slnDayLeft">For tomorrow: ${esc(left)}.</p>` : ''}</section>`;
 }
+
+/* ---------- referred by a client ----------
+   Which client sent a lead is the owner's own note, kept on their record of that client (rec.refs, lead ids):
+   never sent to the lead, the client, a setter or closer, or Ember AI. A client's Notes tab says how many. */
+const slnRefOn = () => slOwner() && !SLS.sample && typeof CO === 'object' && !!CO && !!CO.clients;
+function slnRefField(l) {
+  if (!slnRefOn() || l.src !== 'client') return '';
+  const cur = slRefOf(CO.clients, l.id),
+    list = clientList()
+      .filter(c => c.kind !== 'me' && c.kind !== 'sample' && !c.self)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  if (!list.length) return '';
+  return `<label class="f sl-df" id="slRefBox">Which client sent them<select class="inp" id="slRefBy" data-on="slnRefBy" data-id="${esc(l.id)}"><option value="">Not said</option>${list.map(c => `<option value="${esc(c.id)}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><p class="tiny muted">Only you see this. Neither of them is told.</p>`;
+}
+I.slnRefBy = el => {
+  if (!slnRefOn()) return;
+  if (el.value) recOf(el.value);
+  if (slRefPut(CO.clients, el.dataset.id, el.value)) {
+    saveCO();
+    toast(el.value ? 'Noted.' : 'Taken off.');
+  }
+};
+/* once the pipeline is read: a lead that is gone is forgotten here too */
+function slnRefTidy() {
+  if (!slnRefOn() || !SLS.at) return;
+  if (
+    slRefPrune(
+      CO.clients,
+      SLS.leads.map(l => l.id),
+    )
+  )
+    saveCO();
+}
+/* on a client's Notes tab, for the coach alone */
+function slnRefLine(c) {
+  const rec = typeof CO === 'object' && CO && CO.clients ? CO.clients[c.id] : null,
+    n = rec && Array.isArray(rec.refs) ? rec.refs.length : 0;
+  if (!n || c.kind === 'sample' || !guided()) return '';
+  return `<p class="small" id="cvRefs"><b>${esc(slRefWords(n))}</b> <button class="link" data-act="slOpen" data-src="client">See who came from clients</button><br><span class="tiny muted">Your own note from Sales. ${esc(String(c.name || '').split(' ')[0])} is not told.</span></p>`;
+}

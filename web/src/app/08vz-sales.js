@@ -148,6 +148,7 @@ async function slLoad(force) {
       SLS.owed = SLS.owed || [];
     }
     SLS.at = Date.now();
+    slnRefTidy();
     if (SLS.open && !slLead(SLS.open)) SLS.open = '';
   } catch (e) {
     if (SLS.home === undefined) SLS.home = null;

@@ -273,3 +273,24 @@ test('the fit mark is counted by rules and never guesses from no answer', async 
   assert.equal(fitMark({ when: 'Later', coach: 'no' }, rules, qs).k, 'unlikely');
   assert.ok(fitRank(strong) < fitRank(some) && fitRank(some) < fitRank(null));
 });
+
+test('which client sent a lead is one client at most, and a lead that is gone is forgotten', async () => {
+  const { slRefOf, slRefPut, slRefPrune, slRefWords } = await import('../src/app/salesnext.js');
+  const clients = { m1: { id: 'm1' }, m2: { id: 'm2' } };
+  assert.equal(slRefOf(clients, 'l1'), '');
+  assert.equal(slRefPut(clients, 'l1', 'm1'), true);
+  assert.equal(slRefPut(clients, 'l1', 'm1'), false, 'said twice changes nothing');
+  assert.equal(slRefPut(clients, 'l2', 'm1'), true);
+  assert.equal(slRefOf(clients, 'l1'), 'm1');
+  assert.equal(slRefPut(clients, 'l1', 'm2'), true, 'moved to the other client');
+  assert.deepEqual([clients.m1.refs, clients.m2.refs], [['l2'], ['l1']]);
+  assert.equal(slRefPut(clients, 'l1', ''), true);
+  assert.equal('refs' in clients.m2, false, 'nothing left is nothing kept');
+  assert.equal(slRefPut(clients, 'l3', 'nobody'), false, 'a client that is not there');
+  assert.equal(slRefPrune(clients, ['l9']), true);
+  assert.equal('refs' in clients.m1, false);
+  assert.equal(slRefPrune(clients, []), false);
+  assert.equal(slRefWords(1), 'Sent you 1 person');
+  assert.equal(slRefWords(3), 'Sent you 3 people');
+  assert.equal(slRefWords(0), '');
+});

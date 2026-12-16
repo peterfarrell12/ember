@@ -704,6 +704,53 @@ for (const w of [1440, 320]) {
   }
 }
 
+// ---------- referred by a client ----------
+{
+  const refWorld = () =>
+    world({
+      leads: [lead('a', 'Aoife', 'client', 'working'), lead('b', 'Brian', 'ig', 'working')],
+    });
+  for (const w of [1440, 390]) {
+    const pg = await coachPage(br, s.url, { width: w, init: seed(refWorld()) });
+    await step(
+      `referred by a client (${w}): the coach says which client, and that client's notes count it`,
+      async () => {
+        // a client the coach keeps by hand: the Sample clients are never offered
+        await act(pg, 'coAdd', { hand: '1' });
+        await pg.waitForSelector('#caN');
+        await pg.fill('#caN', 'Maeve Kelly');
+        await act(pg, 'coAddGo', {});
+        await settle(pg, 400);
+        await act(pg, 'closeAll', {}).catch(() => {});
+        await one(pg, 'b');
+        await act(pg, 'slTab', { t: 'details' }).catch(() => {});
+        assert.equal(await pg.locator('#slRefBy').count(), 0, 'only for someone who came from a client');
+        await one(pg, 'a');
+        if (!(await pg.locator('#slRefBy').count()))
+          await pg.click('[data-act="slOneTab"][data-t="details"]').catch(() => {});
+        await pg.waitForSelector('#slRefBy');
+        const names = await pg.$$eval('#slRefBy option', l => l.map(o => o.textContent));
+        assert.deepEqual(names, ['Not said', 'Maeve Kelly'], 'no Sample client, and not the coach');
+        await pg.selectOption('#slRefBy', { label: 'Maeve Kelly' });
+        await settle(pg, 300);
+        assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+        await shot(pg, `ref-lead-${w}`);
+        const id = await pg.inputValue('#slRefBy');
+        await act(pg, 'slHome', {});
+        await act(pg, 'coClient', { id });
+        await settle(pg, 500);
+        await act(pg, 'ccTab', { t: 'notes' });
+        await pg.waitForSelector('#cvRefs');
+        assert.match(await pg.innerText('#cvRefs'), /Sent you 1 person/);
+        assert.match(await pg.innerText('#cvRefs'), /Maeve is not told/);
+        await shot(pg, `ref-client-${w}`);
+        assert.deepEqual(pg.qaErrors, []);
+      },
+    );
+    await pg.context().close();
+  }
+}
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));

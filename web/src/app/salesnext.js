@@ -406,3 +406,49 @@ export function fitMark(answers, rules, qs) {
 }
 /** For sorting: strong first, then possible, unlikely, and those with nothing to go on last. */
 export const fitRank = m => (m ? { strong: 0, possible: 1, unlikely: 2 }[m.k] : 3);
+
+/* ---------- referred by a client: the coach's own note, kept on their record of that client ---------- */
+export const SL_REF_MAX = 60;
+/**
+ * Which client sent a lead, from the coach's own records ({ id: { refs: [lead ids] } }); '' when none.
+ * @param {Record<string, any>} clients @param {string} lead
+ */
+export const slRefOf = (clients, lead) =>
+  Object.keys(clients || {}).find(
+    id => Array.isArray(clients[id] && clients[id].refs) && clients[id].refs.includes(lead),
+  ) || '';
+/**
+ * Say which client sent a lead, or with no client that nobody did. A lead is one client's at most.
+ * @param {Record<string, any>} clients @param {string} lead @param {string} client @returns {boolean} whether anything changed
+ */
+export function slRefPut(clients, lead, client) {
+  if (!clients || !lead) return false;
+  const was = slRefOf(clients, lead);
+  if (client && !clients[client]) client = '';
+  if (was === (client || '')) return false;
+  if (was) {
+    clients[was].refs = clients[was].refs.filter(x => x !== lead);
+    if (!clients[was].refs.length) delete clients[was].refs;
+  }
+  if (client) clients[client].refs = [...(clients[client].refs || []), lead].slice(-SL_REF_MAX);
+  return true;
+}
+/**
+ * Forget leads that are no longer in the pipeline (deleted, or joined to another).
+ * @param {Record<string, any>} clients @param {string[]} leads every lead there is @returns {boolean} whether anything changed
+ */
+export function slRefPrune(clients, leads) {
+  const live = new Set(leads || []);
+  let changed = false;
+  for (const c of Object.values(clients || {})) {
+    if (!c || !Array.isArray(c.refs)) continue;
+    const keep = c.refs.filter(x => live.has(x));
+    if (keep.length !== c.refs.length) {
+      changed = true;
+      if (keep.length) c.refs = keep;
+      else delete c.refs;
+    }
+  }
+  return changed;
+}
+export const slRefWords = n => (n > 0 ? `Sent you ${n} ${n === 1 ? 'person' : 'people'}` : '');

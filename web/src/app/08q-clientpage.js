@@ -740,7 +740,7 @@ function cvContact(c, D) {
   const ph = D.rec.ph || '',
     tel = ph.replace(/[^\d+]/g, '');
   return `<section class="card stack" id="cvContact"><h2>Contact</h2><label class="f">Phone<input class="inp" type="tel" inputmode="tel" maxlength="30" value="${esc(ph)}" data-on="cvPhone" placeholder="Add a number" autocomplete="off"></label>
-    <div class="row" style="gap:var(--s3);align-items:center"><a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall" ${ph && tel.length >= 6 ? '' : 'hidden'}>Call</a><span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div></section>`;
+    <div class="row" style="gap:var(--s3);align-items:center"><a class="btn sm ghost" href="tel:${esc(tel)}" id="cvCall" ${ph && tel.length >= 6 ? '' : 'hidden'}>Call</a><span class="tiny muted">Only you see this. It is not sent to ${esc(D.first)} or to Ember AI.${D.rec.was ? ' Status in ' + esc(D.rec.wasIn || 'the file you brought over') + ': ' + esc(D.rec.was) + '.' : ''}</span></div>${typeof slnRefLine === 'function' ? slnRefLine(c) : ''}</section>`;
 }
 I.cvPhone = el => {
   const rec = recOf(CC);
