@@ -8,31 +8,31 @@
     "name": 210,
     "twice": 5042,
     "elsewhere": 2871680,
-    "quiet": 30875
+    "quiet": 30846
   },
-  "soldHere": 127119,
+  "soldHere": 127148,
   "soldElsewhere": 259150,
   "first": 45000,
-  "second": 92119,
+  "second": 92148,
   "ireland": 28232,
   "irelandOnly": 26532,
-  "uk": 100587,
+  "uk": 100616,
   "elsewhere": 10000,
-  "notScanned": 26503,
+  "notScanned": 26532,
   "irishBarcode": 3325,
   "shops": {
-    "Tesco": 8978,
+    "Tesco": 8998,
     "Dunnes Stores": 1851,
     "SuperValu": 797,
     "Centra": 176,
     "Spar": 667,
     "Aldi": 3877,
-    "Lidl": 3270,
+    "Lidl": 3401,
     "Sainsbury's": 5982,
-    "Marks & Spencer": 6550,
-    "Asda": 5313,
+    "Marks & Spencer": 6560,
+    "Asda": 5323,
     "Morrisons": 4833,
-    "Waitrose": 4587,
+    "Waitrose": 4845,
     "Co-op": 2657,
     "Iceland": 1373,
     "Ocado": 373,
@@ -40,19 +40,1188 @@
     "Mace": 3,
     "Boots": 99
   },
+  "withShop": [
+    [
+      "milbona",
+      1539,
+      "Lidl",
+      153
+    ],
+    [
+      "deluxe",
+      781,
+      "Lidl",
+      193
+    ],
+    [
+      "chef select",
+      688,
+      "Lidl",
+      133
+    ],
+    [
+      "vemondo",
+      511,
+      "Lidl",
+      119
+    ],
+    [
+      "freshona",
+      507,
+      "Lidl",
+      57
+    ],
+    [
+      "alesto",
+      443,
+      "Lidl",
+      54
+    ],
+    [
+      "crownfield",
+      413,
+      "Lidl",
+      88
+    ],
+    [
+      "solevita",
+      381,
+      "Lidl",
+      49
+    ],
+    [
+      "kania",
+      370,
+      "Lidl",
+      51
+    ],
+    [
+      "sondey",
+      341,
+      "Lidl",
+      38
+    ],
+    [
+      "italiamo",
+      317,
+      "Lidl",
+      60
+    ],
+    [
+      "dulano",
+      302,
+      "Lidl",
+      53
+    ],
+    [
+      "snack day",
+      296,
+      "Lidl",
+      30
+    ],
+    [
+      "vitasia",
+      227,
+      "Lidl",
+      32
+    ],
+    [
+      "essential waitrose",
+      225,
+      "Waitrose",
+      90
+    ],
+    [
+      "gelatelli",
+      204,
+      "Lidl",
+      39
+    ],
+    [
+      "combino",
+      192,
+      "Lidl",
+      26
+    ],
+    [
+      "belbake",
+      190,
+      "Lidl",
+      25
+    ],
+    [
+      "favorina",
+      186,
+      "Lidl",
+      69
+    ],
+    [
+      "envia",
+      179,
+      "Lidl",
+      24
+    ],
+    [
+      "birchwood",
+      179,
+      "Lidl",
+      16
+    ],
+    [
+      "baresa",
+      156,
+      "Lidl",
+      16
+    ],
+    [
+      "eridanous",
+      143,
+      "Lidl",
+      29
+    ],
+    [
+      "freeway",
+      142,
+      "Lidl",
+      12
+    ],
+    [
+      "s budget",
+      138,
+      "Spar",
+      23
+    ],
+    [
+      "tastino",
+      126,
+      "Lidl",
+      16
+    ],
+    [
+      "despar",
+      110,
+      "Spar",
+      67
+    ],
+    [
+      "bellarom",
+      108,
+      "Lidl",
+      15
+    ],
+    [
+      "l etal du boucher",
+      103,
+      "Lidl",
+      9
+    ],
+    [
+      "golden sun",
+      102,
+      "Lidl",
+      7
+    ],
+    [
+      "karma",
+      101,
+      "Co-op",
+      15
+    ],
+    [
+      "sol mar",
+      98,
+      "Lidl",
+      19
+    ],
+    [
+      "batts",
+      96,
+      "Lidl",
+      7
+    ],
+    [
+      "chene d argent",
+      90,
+      "Lidl",
+      22
+    ],
+    [
+      "fin carre",
+      79,
+      "Lidl",
+      27
+    ],
+    [
+      "betty bossi",
+      78,
+      "Co-op",
+      4
+    ],
+    [
+      "grafschafter",
+      73,
+      "Lidl",
+      6
+    ],
+    [
+      "harvest basket",
+      72,
+      "Lidl",
+      8
+    ],
+    [
+      "deluxe lidl",
+      72,
+      "Lidl",
+      4
+    ],
+    [
+      "l etal du volailler",
+      69,
+      "Lidl",
+      9
+    ],
+    [
+      "vita d or",
+      67,
+      "Lidl",
+      8
+    ],
+    [
+      "lord nelson",
+      64,
+      "Lidl",
+      4
+    ],
+    [
+      "tesco finest",
+      58,
+      "Tesco",
+      6
+    ],
+    [
+      "j d gross",
+      58,
+      "Lidl",
+      16
+    ],
+    [
+      "bon gelati",
+      54,
+      "Lidl",
+      28
+    ],
+    [
+      "tgi fridays",
+      54,
+      "Iceland",
+      3
+    ],
+    [
+      "trattoria alfredo",
+      53,
+      "Lidl",
+      3
+    ],
+    [
+      "sainsbury s taste the difference",
+      52,
+      "Sainsbury's",
+      4
+    ],
+    [
+      "la cestera",
+      52,
+      "Lidl",
+      6
+    ],
+    [
+      "qualite prix",
+      52,
+      "Co-op",
+      4
+    ],
+    [
+      "alpenfest style",
+      48,
+      "Lidl",
+      7
+    ],
+    [
+      "dairy manor",
+      48,
+      "Lidl",
+      3
+    ],
+    [
+      "campo largo",
+      46,
+      "Lidl",
+      7
+    ],
+    [
+      "gourmet finest cuisine",
+      45,
+      "Aldi",
+      6
+    ],
+    [
+      "duc de coeur",
+      44,
+      "Lidl",
+      10
+    ],
+    [
+      "el tequito",
+      43,
+      "Lidl",
+      3
+    ],
+    [
+      "culinea",
+      41,
+      "Lidl",
+      5
+    ],
+    [
+      "certossa",
+      41,
+      "Lidl",
+      4
+    ],
+    [
+      "m s food collection",
+      40,
+      "Marks & Spencer",
+      3
+    ],
+    [
+      "glensallagh",
+      40,
+      "Lidl",
+      2
+    ],
+    [
+      "1001 delights",
+      39,
+      "Lidl",
+      7
+    ],
+    [
+      "creamfields",
+      36,
+      "Tesco",
+      4
+    ],
+    [
+      "confiserie firenze",
+      35,
+      "Lidl",
+      6
+    ],
+    [
+      "kong strong",
+      35,
+      "Lidl",
+      7
+    ],
+    [
+      "natur pur",
+      35,
+      "Spar",
+      4
+    ],
+    [
+      "bio organic",
+      34,
+      "Lidl",
+      7
+    ],
+    [
+      "latteria",
+      34,
+      "Lidl",
+      3
+    ],
+    [
+      "kuljanka",
+      34,
+      "Lidl",
+      13
+    ],
+    [
+      "anglamark",
+      34,
+      "Co-op",
+      7
+    ],
+    [
+      "greggs",
+      34,
+      "Iceland",
+      4
+    ],
+    [
+      "metzgerfrisch",
+      33,
+      "Lidl",
+      7
+    ],
+    [
+      "delikato",
+      33,
+      "Aldi",
+      3
+    ],
+    [
+      "duchy organic",
+      33,
+      "Waitrose",
+      16
+    ],
+    [
+      "crusti croc",
+      31,
+      "Lidl",
+      4
+    ],
+    [
+      "coop qualite prix",
+      31,
+      "Co-op",
+      4
+    ],
+    [
+      "hearty food co",
+      31,
+      "Tesco",
+      2
+    ],
+    [
+      "dal salumiere",
+      28,
+      "Lidl",
+      3
+    ],
+    [
+      "m s bakery",
+      26,
+      "Marks & Spencer",
+      2
+    ],
+    [
+      "brannan s",
+      25,
+      "Aldi",
+      2
+    ],
+    [
+      "american style",
+      22,
+      "Lidl",
+      2
+    ],
+    [
+      "cote marche",
+      21,
+      "Lidl",
+      6
+    ],
+    [
+      "rathdaragh",
+      21,
+      "Lidl",
+      2
+    ],
+    [
+      "stockwell co",
+      21,
+      "Tesco",
+      9
+    ],
+    [
+      "birchwood farm",
+      20,
+      "Lidl",
+      3
+    ],
+    [
+      "ashfield farm",
+      20,
+      "Aldi",
+      2
+    ],
+    [
+      "lovilio",
+      19,
+      "Lidl",
+      1
+    ],
+    [
+      "alesto lidl",
+      19,
+      "Lidl",
+      2
+    ],
+    [
+      "solesta",
+      19,
+      "Aldi",
+      1
+    ],
+    [
+      "plant pioneers",
+      19,
+      "Sainsbury's",
+      1
+    ],
+    [
+      "sprouts",
+      19,
+      "Sainsbury's",
+      1
+    ],
+    [
+      "lindhouse",
+      18,
+      "Lidl",
+      1
+    ],
+    [
+      "dmk",
+      18,
+      "Lidl",
+      1
+    ],
+    [
+      "plant chef",
+      18,
+      "Tesco",
+      3
+    ],
+    [
+      "etoile d or",
+      17,
+      "Lidl",
+      1
+    ],
+    [
+      "fumadinho",
+      17,
+      "Lidl",
+      2
+    ],
+    [
+      "landjunker",
+      17,
+      "Lidl",
+      1
+    ],
+    [
+      "alpengut",
+      17,
+      "Lidl",
+      1
+    ],
+    [
+      "alfredo",
+      17,
+      "Lidl",
+      4
+    ],
+    [
+      "gro",
+      17,
+      "Co-op",
+      15
+    ],
+    [
+      "braemoor",
+      17,
+      "Lidl",
+      1
+    ],
+    [
+      "co",
+      16,
+      "Co-op",
+      1
+    ],
+    [
+      "sushi daily",
+      16,
+      "Waitrose",
+      1
+    ],
+    [
+      "ashfield",
+      16,
+      "Aldi",
+      1
+    ],
+    [
+      "chipita",
+      16,
+      "Lidl",
+      1
+    ],
+    [
+      "plant kitchen",
+      15,
+      "Marks & Spencer",
+      2
+    ],
+    [
+      "matriket",
+      15,
+      "Lidl",
+      3
+    ],
+    [
+      "healthyfit",
+      15,
+      "Lidl",
+      1
+    ],
+    [
+      "bio 365",
+      15,
+      "Co-op",
+      1
+    ],
+    [
+      "chef select to go",
+      14,
+      "Lidl",
+      3
+    ],
+    [
+      "holly lane",
+      14,
+      "Aldi",
+      2
+    ],
+    [
+      "stockwell",
+      14,
+      "Tesco",
+      1
+    ],
+    [
+      "skinny whip",
+      14,
+      "Morrisons",
+      1
+    ],
+    [
+      "le cesarin",
+      13,
+      "Lidl",
+      2
+    ],
+    [
+      "fairglobe",
+      13,
+      "Lidl",
+      2
+    ],
+    [
+      "morrison s the best",
+      13,
+      "Morrisons",
+      2
+    ],
+    [
+      "higher welfare",
+      13,
+      "Lidl",
+      5
+    ],
+    [
+      "simply m s",
+      12,
+      "Marks & Spencer",
+      3
+    ],
+    [
+      "hatherwood",
+      12,
+      "Lidl",
+      2
+    ],
+    [
+      "helaes",
+      12,
+      "Aldi",
+      1
+    ],
+    [
+      "meine metzgerei",
+      12,
+      "Aldi",
+      1
+    ],
+    [
+      "free from",
+      12,
+      "Spar",
+      1
+    ],
+    [
+      "nice",
+      12,
+      "Lidl",
+      1
+    ],
+    [
+      "kuchenzauber",
+      11,
+      "Lidl",
+      4
+    ],
+    [
+      "amanie",
+      11,
+      "Lidl",
+      3
+    ],
+    [
+      "la finesse",
+      11,
+      "Aldi",
+      1
+    ],
+    [
+      "perlenbacher",
+      11,
+      "Lidl",
+      1
+    ],
+    [
+      "essential",
+      11,
+      "Tesco",
+      1
+    ],
+    [
+      "alpen fest",
+      11,
+      "Lidl",
+      3
+    ],
+    [
+      "bioland",
+      11,
+      "Lidl",
+      1
+    ],
+    [
+      "ballino",
+      11,
+      "Lidl",
+      3
+    ],
+    [
+      "grillmeister",
+      11,
+      "Lidl",
+      3
+    ],
+    [
+      "zwagerman",
+      11,
+      "Lidl",
+      1
+    ],
+    [
+      "cook with m s",
+      10,
+      "Marks & Spencer",
+      9
+    ],
+    [
+      "fischerstolz",
+      10,
+      "Lidl",
+      1
+    ],
+    [
+      "plant based by asda",
+      10,
+      "Asda",
+      3
+    ],
+    [
+      "choco nussa",
+      9,
+      "Lidl",
+      2
+    ],
+    [
+      "acentino",
+      9,
+      "Lidl",
+      2
+    ],
+    [
+      "olisone",
+      9,
+      "Lidl",
+      1
+    ],
+    [
+      "dmk eis",
+      9,
+      "Lidl",
+      4
+    ],
+    [
+      "ocean rise",
+      9,
+      "Aldi",
+      1
+    ],
+    [
+      "sokolow",
+      9,
+      "Tesco",
+      1
+    ],
+    [
+      "snacktastic",
+      9,
+      "Lidl",
+      1
+    ],
+    [
+      "birchwood lidl",
+      9,
+      "Lidl",
+      4
+    ],
+    [
+      "nature s glen",
+      9,
+      "Aldi",
+      1
+    ],
+    [
+      "m s cafe",
+      9,
+      "Marks & Spencer",
+      1
+    ],
+    [
+      "mark spencer",
+      8,
+      "Marks & Spencer",
+      1
+    ],
+    [
+      "what s cooking",
+      8,
+      "Lidl",
+      1
+    ],
+    [
+      "dor",
+      8,
+      "Lidl",
+      3
+    ],
+    [
+      "brennan s",
+      8,
+      "Aldi",
+      1
+    ],
+    [
+      "braemoor red hen",
+      8,
+      "Lidl",
+      1
+    ],
+    [
+      "sainsbury s so organic",
+      7,
+      "Sainsbury's",
+      2
+    ],
+    [
+      "dulano lidl",
+      7,
+      "Lidl",
+      1
+    ],
+    [
+      "flamische keksfabrik",
+      7,
+      "Lidl",
+      7
+    ],
+    [
+      "oceansea",
+      7,
+      "Tesco",
+      1
+    ],
+    [
+      "chef to go select",
+      7,
+      "Lidl",
+      1
+    ],
+    [
+      "french style",
+      7,
+      "Lidl",
+      3
+    ],
+    [
+      "abbelen",
+      7,
+      "Lidl",
+      1
+    ],
+    [
+      "asda extra special",
+      7,
+      "Asda",
+      1
+    ],
+    [
+      "ms molly s",
+      7,
+      "Tesco",
+      1
+    ],
+    [
+      "greenvale",
+      7,
+      "Aldi",
+      1
+    ],
+    [
+      "mark s and spencer",
+      7,
+      "Marks & Spencer",
+      2
+    ],
+    [
+      "four seasons gourmet foods",
+      7,
+      "Aldi",
+      1
+    ],
+    [
+      "dakota s pride",
+      7,
+      "Aldi",
+      1
+    ],
+    [
+      "m s food plant kitchen",
+      7,
+      "Marks & Spencer",
+      1
+    ],
+    [
+      "the bakery",
+      7,
+      "Asda",
+      1
+    ],
+    [
+      "aachener zucker und backwaren paul schae",
+      7,
+      "Lidl",
+      1
+    ],
+    [
+      "kopparberg",
+      6,
+      "Sainsbury's",
+      1
+    ],
+    [
+      "best",
+      6,
+      "Lidl",
+      1
+    ],
+    [
+      "goldessa",
+      6,
+      "Lidl",
+      1
+    ],
+    [
+      "edulis",
+      6,
+      "Lidl",
+      1
+    ],
+    [
+      "the village bakery",
+      6,
+      "Aldi",
+      1
+    ],
+    [
+      "paterson s",
+      6,
+      "Tesco",
+      1
+    ],
+    [
+      "pur aqua",
+      6,
+      "Aldi",
+      1
+    ],
+    [
+      "kania lidl",
+      6,
+      "Lidl",
+      1
+    ],
+    [
+      "argus",
+      6,
+      "Lidl",
+      3
+    ],
+    [
+      "morrisons the best",
+      6,
+      "Morrisons",
+      1
+    ],
+    [
+      "morisons",
+      6,
+      "Morrisons",
+      1
+    ],
+    [
+      "eisbar eis",
+      6,
+      "Lidl",
+      2
+    ],
+    [
+      "hazank kincsei",
+      6,
+      "Lidl",
+      1
+    ],
+    [
+      "simply better by dunnes stores",
+      6,
+      "Dunnes Stores",
+      1
+    ],
+    [
+      "disney",
+      5,
+      "Marks & Spencer",
+      1
+    ],
+    [
+      "inter biscuits",
+      5,
+      "Lidl",
+      5
+    ],
+    [
+      "borggreve",
+      5,
+      "Lidl",
+      2
+    ],
+    [
+      "terra do vento",
+      5,
+      "Lidl",
+      1
+    ],
+    [
+      "conditess",
+      5,
+      "Lidl",
+      4
+    ],
+    [
+      "delicorn",
+      5,
+      "Co-op",
+      1
+    ],
+    [
+      "nevill s",
+      5,
+      "Waitrose",
+      1
+    ],
+    [
+      "biotiful dairy",
+      5,
+      "Waitrose",
+      1
+    ],
+    [
+      "zuivelmeester",
+      5,
+      "Lidl",
+      1
+    ],
+    [
+      "food festival",
+      5,
+      "Lidl",
+      1
+    ],
+    [
+      "asia green garden aldi",
+      5,
+      "Aldi",
+      1
+    ]
+  ],
   "ownLabels": {
+    "Tesco": [
+      "stockwell co"
+    ],
     "Spar": [
       "despar"
     ],
     "Lidl": [
       "bon gelati",
-      "inter biscuits",
-      "flamische keksfabrik",
-      "conditess",
-      "argus"
+      "fin carre",
+      "j d gross",
+      "favorina",
+      "dmk eis",
+      "kuchenzauber",
+      "cote marche",
+      "amanie",
+      "kuljanka",
+      "alpen fest",
+      "dor",
+      "ballino",
+      "birchwood lidl",
+      "grillmeister",
+      "higher welfare"
     ],
     "Marks & Spencer": [
+      "simply m s",
       "cook with m s"
+    ],
+    "Asda": [
+      "plant based by asda"
+    ],
+    "Waitrose": [
+      "essential waitrose",
+      "duchy organic"
     ],
     "Co-op": [
       "gro"
