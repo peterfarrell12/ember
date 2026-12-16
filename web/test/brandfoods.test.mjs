@@ -58,10 +58,42 @@ test('one row a barcode, Ireland in the first list, and only the most scanned fr
     head.join('\t'),
     line(product({ unique_scans_n: '1' })),
     line(product({ code: '05391234567890', product_name: 'Cheese and onion crisps', unique_scans_n: '9' })),
-    line(product({ code: '5000000000001', product_name: 'Skyr', brands: 'Lidl', countries_tags: 'en:united-kingdom', unique_scans_n: '500' })),
-    line(product({ code: '5000000000002', product_name: 'Quark', brands: 'Lidl', countries_tags: 'en:united-kingdom', unique_scans_n: '5' })),
-    line(product({ code: '3000000000001', product_name: 'Fromage', brands: 'Picard', countries_tags: 'en:france', unique_scans_n: '900' })),
-    line(product({ code: '3000000000002', product_name: 'Beurre', brands: 'Picard', countries_tags: 'en:france', unique_scans_n: '4' })),
+    line(
+      product({
+        code: '5000000000001',
+        product_name: 'Skyr',
+        brands: 'Lidl',
+        countries_tags: 'en:united-kingdom',
+        unique_scans_n: '500',
+      }),
+    ),
+    line(
+      product({
+        code: '5000000000002',
+        product_name: 'Quark',
+        brands: 'Lidl',
+        countries_tags: 'en:united-kingdom',
+        unique_scans_n: '5',
+      }),
+    ),
+    line(
+      product({
+        code: '3000000000001',
+        product_name: 'Fromage',
+        brands: 'Picard',
+        countries_tags: 'en:france',
+        unique_scans_n: '900',
+      }),
+    ),
+    line(
+      product({
+        code: '3000000000002',
+        product_name: 'Beurre',
+        brands: 'Picard',
+        countries_tags: 'en:france',
+        unique_scans_n: '4',
+      }),
+    ),
   ].join('\n');
   const c = collector({ first: 2, world: 1 });
   await readExport(Readable.from([text]), p => c.add(p));
@@ -75,7 +107,10 @@ test('one row a barcode, Ireland in the first list, and only the most scanned fr
     ['Fromage', 'Quark'],
   );
   assert.equal(stats.left.twice, 1);
-  await assert.rejects(readExport(Readable.from(['code\tproduct_name\n1\tx']), () => {}), /no column named/);
+  await assert.rejects(
+    readExport(Readable.from(['code\tproduct_name\n1\tx']), () => {}),
+    /no column named/,
+  );
 });
 
 test('the lists that ship: mostly sold here, every row whole, no barcode twice', () => {
@@ -95,7 +130,10 @@ test('the lists that ship: mostly sold here, every row whole, no barcode twice',
     assert.ok(!seen.has(k), 'barcode twice: ' + r[12]);
     seen.add(k);
   }
-  assert.ok(br.every(r => r[14]), 'the first list is all sold in Ireland or the UK');
+  assert.ok(
+    br.every(r => r[14]),
+    'the first list is all sold in Ireland or the UK',
+  );
   const here = all.filter(r => r[14]).length;
   assert.ok(here / all.length >= 0.8, `${here} of ${all.length} sold in Ireland or the UK`);
   const stats = list('foods-brands-stats.json');

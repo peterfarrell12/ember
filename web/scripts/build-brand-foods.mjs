@@ -26,7 +26,6 @@
 //         2 for the UK, 3 for both and 0 for elsewhere.
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { cleanCode, fromOpenFoodFacts } from '../../supabase/functions/product/handler.js';
 
@@ -55,7 +54,10 @@ export const RETAILERS = [
   ['Aldi', ['aldi', 'aldi stores', 'aldi ireland', 'aldi uk']],
   ['Lidl', ['lidl', 'lidl ireland', 'lidl uk', 'lidl gb']],
   ["Sainsbury's", ['sainsbury s', 'sainsburys', 'sainsbury', 'by sainsbury s', 'j sainsbury']],
-  ['Marks & Spencer', ['marks spencer', 'marks spencers', 'marks and spencer', 'm s', 'm s food', 'marks spencer food']],
+  [
+    'Marks & Spencer',
+    ['marks spencer', 'marks spencers', 'marks and spencer', 'm s', 'm s food', 'marks spencer food'],
+  ],
   ['Asda', ['asda']],
   ['Morrisons', ['morrisons', 'morrison', 'wm morrison', 'morrison s']],
   ['Waitrose', ['waitrose', 'waitrose partners', 'waitrose and partners', 'waitrose ltd']],
@@ -158,7 +160,8 @@ export function rowFrom(p) {
 const bare = code => String(code).replace(/^0+/, '');
 const sameAs = r => [plain(r[0]), plain(r[1]), r[2], r[3], r[4], r[5], r[11]].join('|');
 /* of two entries for one product, the more scanned; then the one that says more */
-const fuller = r => r[13] * 10 + (r[1] ? 2 : 0) + (r[7] >= 0 ? 1 : 0) + (r[8] >= 0 ? 1 : 0) + (r[9] >= 0 ? 1 : 0) + (r[10] ? 1 : 0);
+const fuller = r =>
+  r[13] * 10 + (r[1] ? 2 : 0) + (r[7] >= 0 ? 1 : 0) + (r[8] >= 0 ? 1 : 0) + (r[9] >= 0 ? 1 : 0) + (r[10] ? 1 : 0);
 const better = (a, b) => (fuller(b) > fuller(a) ? b : a);
 
 /** Takes rows as they come and gives back the two lists and what was counted on the way. */
@@ -199,10 +202,7 @@ export function collector(opts = {}) {
         uk = kept.filter(r => !(r[14] & SOLD_IE));
       const room = Math.max(0, first - irish.length);
       const br = irish.concat(uk.slice(0, room)).sort(byScans),
-        more = uk
-          .slice(room)
-          .concat(away.slice(0, world))
-          .sort(byScans);
+        more = uk.slice(room).concat(away.slice(0, world)).sort(byScans);
       const count = (rows, test) => rows.reduce((n, r) => n + (test(r) ? 1 : 0), 0);
       const both = br.concat(more);
       const shops = Object.fromEntries(
@@ -247,9 +247,8 @@ const WANTED = [
 
 /** Reads the export (tab-separated, one product a line, its first line the column names) from a stream. */
 export async function readExport(input, each) {
-  const lines = readline.createInterface({ input, crlfDelay: Infinity });
   let at = null;
-  for await (const line of lines) {
+  const take = line => {
     const cells = line.split('\t');
     if (!at) {
       const cols = new Map(cells.map((c, i) => [c.trim(), i]));
@@ -262,12 +261,21 @@ export async function readExport(input, each) {
       at = NEEDED.concat(WANTED)
         .filter(c => cols.has(c))
         .map(c => [c, cols.get(c)]);
-      continue;
+      return;
     }
     const p = {};
     for (const [name, i] of at) p[name] = cells[i] ?? '';
     each(p);
+  };
+  /* read piece by piece, so the stream waits for us: a line reader that queues lines fills the memory */
+  input.setEncoding?.('utf8');
+  let rest = '';
+  for await (const piece of input) {
+    const lines = (rest + piece).split('\n');
+    rest = lines.pop();
+    for (const line of lines) if (line) take(line.endsWith('\r') ? line.slice(0, -1) : line);
   }
+  if (rest) take(rest);
   if (!at) throw new Error('The export was empty');
 }
 
@@ -290,7 +298,9 @@ async function main() {
   const { br, more, stats } = c.done();
   /* a broken or cut-off download must never replace good lists */
   if (stats.read < 1000000 || br.length < 20000)
-    throw new Error(`Only ${stats.read} products read and ${br.length} kept: the export looks cut short. Nothing written.`);
+    throw new Error(
+      `Only ${stats.read} products read and ${br.length} kept: the export looks cut short. Nothing written.`,
+    );
   write(path.join(out, 'foods-brands.json'), br);
   write(path.join(out, 'foods-brands-more.json'), more);
   fs.writeFileSync(
