@@ -73,6 +73,8 @@ begin
   dow := extract(dow from day_)::int::text;
   t0 := (day_ + time '09:00') at time zone 'Europe/Dublin';
   update public.ember_settings set value = 'true'::jsonb where key = 'pages_public';
+  -- Sales switched the lead's side on (20270217100000): this test starts from Ember's switch off, to walk both
+  update public.ember_settings set value = 'false'::jsonb where key = 'sales_public';
 
   -- ---- what came in: three visits through the bio link, one to the plain address, one to a code nobody made
   perform public.coach_page_count('mkt-test-page', 'bio');
