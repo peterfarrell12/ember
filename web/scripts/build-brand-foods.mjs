@@ -94,11 +94,13 @@ export function brandOf(brands) {
 }
 
 /**
- * Which brands are a shop's own label: a brand on at least five products, at least half of them naming the
- * same shop beside it. Rows carry the brand at 1 and the shop named with it at 15. Gives a map from the
+ * Which brands are a shop's own label: a brand on at least eight products, at least a quarter of them naming
+ * the same shop beside it (volunteers often leave the shop out; a maker's brand almost never has one). Rows carry the brand at 1 and the shop named with it at 15. Gives a map from the
  * brand, plainly spelt, to its shop.
  */
-export function ownLabels(rows) {
+const OWN_MIN = 8;
+const OWN_SHARE = 0.25;
+export function ownLabels(rows, tally) {
   const seen = new Map();
   for (const r of rows) {
     if (!r[1] || ofShop(r[1])) continue;
@@ -110,9 +112,10 @@ export function ownLabels(rows) {
   }
   const own = new Map();
   for (const [k, t] of seen) {
-    if (t.n < 5) continue;
     const [shop, n] = [...t.shops].sort((a, b) => b[1] - a[1])[0] || [];
-    if (shop && n / t.n >= 0.5) own.set(k, shop);
+    if (!shop) continue;
+    if (tally) tally.push([k, t.n, shop, n]);
+    if (t.n >= OWN_MIN && n / t.n >= OWN_SHARE) own.set(k, shop);
   }
   return own;
 }
@@ -246,7 +249,8 @@ export function collector(opts = {}) {
         once.set(k, was ? better(was, r) : r);
       }
       /* a shop's own label carries the shop's name in front ("Lidl Milbona"): that is how people look for it */
-      const own = ownLabels(once.values());
+      const tally = [];
+      const own = ownLabels(once.values(), tally);
       for (const r of once.values()) {
         const shop = own.get(plain(r[1]));
         if (!shop) continue;
@@ -294,6 +298,11 @@ export function collector(opts = {}) {
           notScanned: count(both, r => !r[13]),
           irishBarcode: count(both, r => r[12].length === 13 && r[12].startsWith('539')),
           shops,
+          /* brands often named with a shop: [brand, products, shop, products naming it], to judge the line by */
+          withShop: tally
+            .filter(t => t[1] >= 5 && t[3] / t[1] >= 0.05)
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, 400),
           ownLabels: Object.fromEntries(
             RETAILERS.map(([name]) => [name, [...own].filter(([, s]) => s === name).map(([k]) => k)]).filter(
               ([, l]) => l.length,

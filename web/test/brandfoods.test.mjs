@@ -42,9 +42,9 @@ test('a shop is one spelling, and its own label carries its name', () => {
   const row = (brand, shop) => Object.assign(Array(16).fill(0), { 1: brand, 15: shop });
   const own = ownLabels([
     ...Array(4).fill(row('Milbona', 'Lidl')),
-    ...Array(2).fill(row('Milbona', '')),
+    ...Array(6).fill(row('Milbona', '')),
     row('Heinz', 'Morrisons'),
-    ...Array(9).fill(row('Heinz', '')),
+    ...Array(19).fill(row('Heinz', '')),
     ...Array(3).fill(row('Tiny', 'Aldi')),
   ]);
   assert.deepEqual([...own], [['milbona', 'Lidl']]);
