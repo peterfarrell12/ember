@@ -28,7 +28,7 @@ const slSeat = () =>
   !amCoach() &&
   (slStand()
     ? !!(/** @type {any} */ (window).__salesStand.seatOnly)
-    : coachingOn() && !!Store.uid && LS.get(seatKey()) === '1');
+    : !!coachingOn() && !!Store.uid && LS.get(seatKey()) === '1');
 /* and are they in it now, rather than in their own diary? */
 const slSeatMode = () => slSeat() && !isCoach() && !isGym() && LS.get('ember:slSeatMe') !== '1';
 /* Sales laid out for a computer: a coach's workspace, or a seat's own frame */
