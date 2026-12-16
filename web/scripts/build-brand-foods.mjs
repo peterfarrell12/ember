@@ -33,6 +33,7 @@ import { cleanCode, fromOpenFoodFacts } from '../../supabase/functions/product/h
 export const SOLD_IE = 1;
 export const SOLD_UK = 2;
 export const DEFAULTS = { first: 45000, local: 160000, world: 12000 };
+const WORLD_MIN = 3; // a product sold only elsewhere needs this many scans to be in the running
 
 const plain = s =>
   String(s || '')
@@ -164,21 +165,25 @@ const better = (a, b) => (fuller(b) > fuller(a) ? b : a);
 export function collector(opts = {}) {
   const { first, local, world } = { ...DEFAULTS, ...opts };
   const byCode = new Map();
-  const left = { code: 0, figures: 0, name: 0, twice: 0 };
+  const left = { code: 0, figures: 0, name: 0, twice: 0, elsewhere: 0 };
   let read = 0;
   return {
     add(p) {
       read++;
       const got = rowFrom(p);
       if (!got.row) return void left[got.no]++;
+      /* of the millions sold only elsewhere a few thousand are kept, so the barely scanned are not held */
+      if (!got.row[14] && got.row[13] < WORLD_MIN) return void left.elsewhere++;
       const k = bare(got.row[12]),
         was = byCode.get(k);
       if (was) left.twice++;
-      byCode.set(k, was ? better(was, got.row) : got.row);
+      /* held as text: a cell cut from a line would keep the whole line in memory */
+      byCode.set(k, JSON.stringify(was ? better(JSON.parse(was), got.row) : got.row));
     },
     done() {
       const once = new Map();
-      for (const r of byCode.values()) {
+      for (const text of byCode.values()) {
+        const r = JSON.parse(text);
         const k = sameAs(r),
           was = once.get(k);
         if (was) left.twice++;

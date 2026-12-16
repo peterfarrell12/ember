@@ -26,7 +26,7 @@ jobs:
           set -o pipefail
           curl -sSL --fail --retry 3 -A "EmberTrain-food-lists/1.0 (https://embertrain.com)" \
             https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz \
-            | gunzip | node web/scripts/build-brand-foods.mjs
+            | gunzip | node --max-old-space-size=8192 web/scripts/build-brand-foods.mjs
       - name: Show the sizes
         run: ls -l web/data/foods-brands*.json && gzip -9 -c web/data/foods-brands.json | wc -c && gzip -9 -c web/data/foods-brands-more.json | wc -c
       - name: Put the lists on a branch

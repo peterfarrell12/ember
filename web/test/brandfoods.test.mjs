@@ -1,0 +1,104 @@
+// The branded food lists (web/data/foods-brands.json and foods-brands-more.json) and the script that builds
+// them from Open Food Facts (web/scripts/build-brand-foods.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { Readable } from 'node:stream';
+import { brandOf, collector, readExport, rowFrom, soldIn, SOLD_IE, SOLD_UK } from '../scripts/build-brand-foods.mjs';
+
+const list = f => JSON.parse(fs.readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
+const product = over => ({
+  code: '5391234567890',
+  product_name: 'TAYTO CHEESE & ONION',
+  brands: 'Tayto',
+  countries_tags: 'en:ireland',
+  'energy-kcal_100g': '526',
+  proteins_100g: '6.1',
+  carbohydrates_100g: '50',
+  fat_100g: '33',
+  ...over,
+});
+
+test('a shop is one spelling, and a sub-brand keeps its shop in front', () => {
+  assert.equal(brandOf('tesco'), 'Tesco');
+  assert.equal(brandOf('Tesco Finest,Tesco'), 'Tesco Finest');
+  assert.equal(brandOf('Milbona, Lidl'), 'Lidl Milbona');
+  assert.equal(brandOf('M&S'), 'Marks & Spencer');
+  assert.equal(brandOf('marks and spencer'), 'Marks & Spencer');
+  assert.equal(brandOf('By Sainsbury’s'), "Sainsbury's");
+  assert.equal(brandOf('Dunnes'), 'Dunnes Stores');
+  assert.equal(brandOf("Kellogg's, Kelloggs"), "Kellogg's");
+  assert.equal(brandOf(''), '');
+});
+
+test('where a product is sold comes from its countries, and from its barcode only when it has none', () => {
+  assert.equal(soldIn('en:ireland', '3000000000000'), SOLD_IE);
+  assert.equal(soldIn('en:france,en:united-kingdom', '3000000000000'), SOLD_UK);
+  assert.equal(soldIn('en:ireland,en:united-kingdom', ''), SOLD_IE | SOLD_UK);
+  assert.equal(soldIn('en:france', '5391234567890'), 0, 'a country that is given is believed');
+  assert.equal(soldIn('', '5391234567890'), SOLD_IE);
+  assert.equal(soldIn('', '5000000000001'), SOLD_UK);
+  assert.equal(soldIn('', '3000000000000'), 0);
+});
+
+test('a row holds the label figures and nothing made up', () => {
+  const { row } = rowFrom(product({ sugars_100g: '2.1', product_quantity: '37', unique_scans_n: '40' }));
+  assert.deepEqual(row, ['Cheese & onion', 'Tayto', 526, 6.1, 50, 33, 0, 2.1, -1, -1, 0, 37, '5391234567890', 40, 1]);
+  // kilojoules stand in when the label gives no kilocalories
+  assert.equal(rowFrom(product({ 'energy-kcal_100g': '', energy_100g: '2201' })).row[2], 526);
+  assert.equal(rowFrom(product({ proteins_100g: '' })).no, 'figures', 'no protein, no row');
+  assert.equal(rowFrom(product({ 'energy-kcal_100g': '52' })).no, 'figures', 'calories that cannot be the macros');
+  assert.equal(rowFrom(product({ code: '123' })).no, 'code');
+});
+
+test('one row a barcode, Ireland in the first list, and only the most scanned from elsewhere', async () => {
+  const head = Object.keys(product({ unique_scans_n: '' }));
+  const line = p => head.map(k => p[k] ?? '').join('\t');
+  const text = [
+    head.join('\t'),
+    line(product({ unique_scans_n: '1' })),
+    line(product({ code: '05391234567890', product_name: 'Cheese and onion crisps', unique_scans_n: '9' })),
+    line(product({ code: '5000000000001', product_name: 'Skyr', brands: 'Lidl', countries_tags: 'en:united-kingdom', unique_scans_n: '500' })),
+    line(product({ code: '5000000000002', product_name: 'Quark', brands: 'Lidl', countries_tags: 'en:united-kingdom', unique_scans_n: '5' })),
+    line(product({ code: '3000000000001', product_name: 'Fromage', brands: 'Picard', countries_tags: 'en:france', unique_scans_n: '900' })),
+    line(product({ code: '3000000000002', product_name: 'Beurre', brands: 'Picard', countries_tags: 'en:france', unique_scans_n: '4' })),
+  ].join('\n');
+  const c = collector({ first: 2, world: 1 });
+  await readExport(Readable.from([text]), p => c.add(p));
+  const { br, more, stats } = c.done();
+  assert.deepEqual(
+    br.map(r => r[0]),
+    ['Skyr', 'Cheese and onion crisps'],
+  );
+  assert.deepEqual(
+    more.map(r => r[0]),
+    ['Fromage', 'Quark'],
+  );
+  assert.equal(stats.left.twice, 1);
+  await assert.rejects(readExport(Readable.from(['code\tproduct_name\n1\tx']), () => {}), /no column named/);
+});
+
+test('the lists that ship: mostly sold here, every row whole, no barcode twice', () => {
+  const br = list('foods-brands.json'),
+    more = list('foods-brands-more.json'),
+    all = br.concat(more);
+  assert.ok(br.length >= 30000 && all.length >= 60000, `${br.length} and ${more.length} rows`);
+  const seen = new Set();
+  for (const r of all) {
+    assert.equal(r.length, 15, JSON.stringify(r));
+    assert.ok(typeof r[0] === 'string' && r[0].length >= 2 && typeof r[1] === 'string', JSON.stringify(r));
+    for (let i = 2; i <= 11; i++) assert.ok(Number.isFinite(r[i]), JSON.stringify(r));
+    assert.ok(r[2] >= 0 && r[2] <= 900 && r[3] >= 0 && r[4] >= 0 && r[5] >= 0, JSON.stringify(r));
+    assert.match(r[12], /^\d{8,14}$/);
+    assert.ok([0, 1, 2, 3].includes(r[14]));
+    const k = r[12].replace(/^0+/, '');
+    assert.ok(!seen.has(k), 'barcode twice: ' + r[12]);
+    seen.add(k);
+  }
+  assert.ok(br.every(r => r[14]), 'the first list is all sold in Ireland or the UK');
+  const here = all.filter(r => r[14]).length;
+  assert.ok(here / all.length >= 0.8, `${here} of ${all.length} sold in Ireland or the UK`);
+  const stats = list('foods-brands-stats.json');
+  assert.equal(stats.first, br.length);
+  assert.equal(stats.second, more.length);
+});
