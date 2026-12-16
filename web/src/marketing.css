@@ -158,14 +158,14 @@
 }
 .mh-r {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) repeat(5, 76px) 116px;
+  grid-template-columns: minmax(150px, 1fr) repeat(5, 76px) 152px;
   gap: var(--s2);
   align-items: center;
   padding: var(--s2) 0;
   border-top: 1px solid var(--line);
 }
 .mh-src.cash .mh-r {
-  grid-template-columns: minmax(150px, 1fr) repeat(5, 72px) 92px 116px;
+  grid-template-columns: minmax(150px, 1fr) repeat(5, 72px) 92px 152px;
 }
 .mh-h {
   border-top: 0;
@@ -185,6 +185,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 2px;
+  min-width: 0;
+}
+.mh-a .icon-btn {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
 }
 .mh-r.gone .mh-n {
   opacity: 0.6;
@@ -193,7 +199,7 @@
   border-top: 2px solid var(--line);
   font-weight: 700;
 }
-@container mhs (max-width: 760px) {
+@container mhs (max-width: 860px) {
   .mh-h {
     display: none;
   }

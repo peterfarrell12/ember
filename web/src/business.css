@@ -496,6 +496,15 @@
   flex: 0 0 auto;
   white-space: nowrap;
 }
+@media (max-width: 560px) {
+  .wp-ed-top {
+    flex-direction: column;
+    gap: var(--s1);
+  }
+  .wp-ed-top .as-st {
+    white-space: normal;
+  }
+}
 #wpEdLive {
   margin: 0 0 var(--s3);
 }

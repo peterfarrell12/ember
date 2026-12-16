@@ -287,8 +287,11 @@ try {
   await step('the period in four figures, what brought them, and a line made by counting', async () => {
     assert.deepEqual(await text(desk, '#mhFigs .mh-figs b'), ['286', '7', '4', '2']);
     assert.equal((await text(desk, '#mhTop .mh-top-r')).length, 3);
-    assert.match(await desk.textContent('#mhLine'), /Most enquiries came through your link “Instagram bio”: 3 of 7\./);
-    assert.match(await desk.textContent('#mhLine'), /Your two new clients came through/);
+    assert.match(
+      await desk.textContent('#mhTopLine'),
+      /Most enquiries came through your link “Instagram bio”: 3 of 7\./,
+    );
+    assert.match(await desk.textContent('#mhTopLine'), /Your two new clients came through/);
     await shot(desk, 'home-1440');
   });
   await step('one switch flips one word', async () => {

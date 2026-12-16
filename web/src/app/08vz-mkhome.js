@@ -120,7 +120,7 @@ function mhHome() {
         )}</div>${figs.some(f => f.k === 'visits') ? `<p class="tiny muted">Visits are counted, not people: the same person coming back counts again.</p>` : ''}</section>`
     : '';
   const topHtml = top.length
-    ? `<section class="card stack" id="mhTop"><div class="between"><h2>What brought them</h2><button class="btn sm ghost" data-act="mhGo" data-v="links">See every source</button></div>${line ? `<p class="small" id="mhLine">${esc(line)}</p>` : ''}<div class="mh-top">${top
+    ? `<section class="card stack" id="mhTop"><div class="between"><h2>What brought them</h2><button class="btn sm ghost" data-act="mhGo" data-v="links">See every source</button></div>${line ? `<p class="small" id="mhTopLine">${esc(line)}</p>` : ''}<div class="mh-top">${top
         .map(
           r =>
             `<div class="mh-top-r"><span class="mh-n"><b class="small ell">${esc(srcRowName(r, mhSrcName))}</b><span class="tiny muted ell">${esc(srcRowNote(r, mhSrcName))}</span></span><span class="small tn">${r.leads} ${r.leads === 1 ? 'enquiry' : 'enquiries'}</span><span class="small tn">${r.won} ${r.won === 1 ? 'client' : 'clients'}</span></div>`,
