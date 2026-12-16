@@ -61,7 +61,7 @@ export const RETAILERS = [
     ['marks spencer', 'marks spencers', 'marks and spencer', 'm s', 'm s food', 'marks spencer food'],
   ],
   ['Asda', ['asda']],
-  ['Morrisons', ['morrisons', 'morrison', 'wm morrison', 'morrison s']],
+  ['Morrisons', ['morrisons', 'morrison', 'morrissons', 'wm morrison', 'morrison s']],
   ['Waitrose', ['waitrose', 'waitrose partners', 'waitrose and partners', 'waitrose ltd']],
   ['Co-op', ['co op', 'coop', 'the co operative', 'co operative', 'the co op', 'co op food']],
   ['Iceland', ['iceland', 'iceland foods']],
@@ -75,20 +75,46 @@ const RETAILER_OF = new Map(RETAILERS.flatMap(([name, ways]) => ways.map(w => [w
 /** True for a shop's own product ("Tesco", "Lidl Milbona"). */
 const ofShop = brand => RETAILERS.some(([name]) => brand === name || brand.startsWith(name + ' '));
 
-/** The brand shown beside a product: the first one given, with a shop's name folded to one spelling. */
+/**
+ * The brand shown beside a product, and the shop named with it. The brand is the first one given, with a
+ * shop's name folded to one spelling. A shop named after another brand ("Milbona, Lidl") is given back apart:
+ * whether that brand is the shop's own label is decided from the whole export (`ownLabels`), not from one row,
+ * because "Heinz, Morrisons" is Heinz.
+ */
 export function brandOf(brands) {
   const list = String(brands || '')
     .split(',')
     .map(b => b.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-  if (!list.length) return '';
+  if (!list.length) return { brand: '', shop: '' };
   const shopAt = list.findIndex(b => RETAILER_OF.has(plain(b)));
-  if (shopAt < 0) return list[0].slice(0, 40);
+  if (shopAt < 0) return { brand: list[0].slice(0, 40), shop: '' };
   const shop = RETAILER_OF.get(plain(list[shopAt]));
-  if (shopAt === 0) return shop;
-  const sub = list[0];
-  // "Tesco Finest" already names its shop
-  return (plain(sub).startsWith(plain(shop)) ? sub : shop + ' ' + sub).slice(0, 40);
+  return shopAt === 0 ? { brand: shop, shop } : { brand: list[0].slice(0, 40), shop };
+}
+
+/**
+ * Which brands are a shop's own label: a brand on at least five products, at least half of them naming the
+ * same shop beside it. Rows carry the brand at 1 and the shop named with it at 15. Gives a map from the
+ * brand, plainly spelt, to its shop.
+ */
+export function ownLabels(rows) {
+  const seen = new Map();
+  for (const r of rows) {
+    if (!r[1] || ofShop(r[1])) continue;
+    const k = plain(r[1]);
+    if (!seen.has(k)) seen.set(k, { n: 0, shops: new Map() });
+    const t = seen.get(k);
+    t.n++;
+    if (r[15]) t.shops.set(r[15], (t.shops.get(r[15]) || 0) + 1);
+  }
+  const own = new Map();
+  for (const [k, t] of seen) {
+    if (t.n < 5) continue;
+    const [shop, n] = [...t.shops].sort((a, b) => b[1] - a[1])[0] || [];
+    if (shop && n / t.n >= 0.5) own.set(k, shop);
+  }
+  return own;
 }
 
 /* A barcode from the Irish or UK ranges, or a short one (shops' own products and small packs carry those). */
@@ -101,9 +127,9 @@ const homeCode = code => (code.length === 13 ? code.startsWith('539') || code.st
  * Ireland that plainly are not (French hypermarkets' own lines, American imports of records): nobody has ever
  * scanned them, and their barcodes are from somewhere else. So a product marked for one of the two countries
  * only counts when something else agrees: it is marked for both, somebody has scanned it, its barcode is
- * from the Irish or UK ranges, or its brand is one of the shops here.
+ * from the Irish or UK ranges, or one of the shops here is named on it.
  */
-export function soldIn(tags, code, { scans = 1, brand = '' } = {}) {
+export function soldIn(tags, code, { scans = 1, shop = '' } = {}) {
   const t = String(tags || '')
     .toLowerCase()
     .split(',')
@@ -118,7 +144,7 @@ export function soldIn(tags, code, { scans = 1, brand = '' } = {}) {
   if (t.includes('en:ireland')) sold |= SOLD_IE;
   if (t.includes('en:united-kingdom')) sold |= SOLD_UK;
   if (!sold || sold === (SOLD_IE | SOLD_UK) || scans >= 1 || homeCode(c)) return sold;
-  return ofShop(brand) ? sold : 0;
+  return shop ? sold : 0;
 }
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -139,7 +165,7 @@ const unescape = s =>
 export function rowFrom(p) {
   const code = cleanCode(p.code);
   if (!code) return { no: 'code' };
-  const brand = brandOf(unescape(p.brands));
+  const { brand, shop } = brandOf(unescape(p.brands));
   const got = fromOpenFoodFacts({
     product_name: unescape(p.product_name),
     brands: brand,
@@ -176,7 +202,8 @@ export function rowFrom(p) {
       got.pack_g ? r1(got.pack_g) : 0,
       code,
       scans,
-      soldIn(p.countries_tags, code, { scans, brand }),
+      soldIn(p.countries_tags, code, { scans, shop }),
+      shop, // put away before the lists are written
     ],
   };
 }
@@ -218,13 +245,21 @@ export function collector(opts = {}) {
         if (was) left.twice++;
         once.set(k, was ? better(was, r) : r);
       }
+      /* a shop's own label carries the shop's name in front ("Lidl Milbona"): that is how people look for it */
+      const own = ownLabels(once.values());
+      for (const r of once.values()) {
+        const shop = own.get(plain(r[1]));
+        if (!shop) continue;
+        if (!plain(r[1]).startsWith(plain(shop))) r[1] = (shop + ' ' + r[1]).slice(0, 40);
+        r[15] = shop;
+      }
       /* the most scanned first; of two scanned as often, Ireland's, then a barcode from here */
       const near = r => (r[14] & SOLD_IE ? 2 : 0) + (homeCode(r[12]) ? 1 : 0);
       const byScans = (a, b) => b[13] - a[13] || near(b) - near(a) || (a[12] < b[12] ? -1 : 1);
       const all = [...once.values()];
       /* To keep the download near what it was: a product sold only in the UK that nobody has scanned stays
          only when it is a shop's own. (About 30,000 are left out this way; a scan still finds each.) */
-      const quiet = r => r[14] === SOLD_UK && !r[13] && !ofShop(r[1]);
+      const quiet = r => r[14] === SOLD_UK && !r[13] && !r[15];
       left.quiet = all.reduce((n, r) => n + (quiet(r) ? 1 : 0), 0);
       const here = all.filter(r => r[14] && !quiet(r)).sort(byScans),
         away = all.filter(r => !r[14]).sort(byScans);
@@ -233,6 +268,7 @@ export function collector(opts = {}) {
       const irish = kept.filter(r => r[14] & SOLD_IE),
         uk = kept.filter(r => !(r[14] & SOLD_IE));
       const room = Math.max(0, first - irish.length);
+      for (const r of all) r.length = 15;
       const br = irish.concat(uk.slice(0, room)).sort(byScans),
         more = uk.slice(room).concat(away.slice(0, world)).sort(byScans);
       const count = (rows, test) => rows.reduce((n, r) => n + (test(r) ? 1 : 0), 0);
@@ -258,6 +294,11 @@ export function collector(opts = {}) {
           notScanned: count(both, r => !r[13]),
           irishBarcode: count(both, r => r[12].length === 13 && r[12].startsWith('539')),
           shops,
+          ownLabels: Object.fromEntries(
+            RETAILERS.map(([name]) => [name, [...own].filter(([, s]) => s === name).map(([k]) => k)]).filter(
+              ([, l]) => l.length,
+            ),
+          ),
         },
       };
     },

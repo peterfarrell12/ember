@@ -4,7 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
-import { brandOf, collector, readExport, rowFrom, soldIn, SOLD_IE, SOLD_UK } from '../scripts/build-brand-foods.mjs';
+import {
+  brandOf,
+  collector,
+  ownLabels,
+  readExport,
+  rowFrom,
+  soldIn,
+  SOLD_IE,
+  SOLD_UK,
+} from '../scripts/build-brand-foods.mjs';
 
 const list = f => JSON.parse(fs.readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const product = over => ({
@@ -19,16 +28,26 @@ const product = over => ({
   ...over,
 });
 
-test('a shop is one spelling, and a sub-brand keeps its shop in front', () => {
-  assert.equal(brandOf('tesco'), 'Tesco');
-  assert.equal(brandOf('Tesco Finest,Tesco'), 'Tesco Finest');
-  assert.equal(brandOf('Milbona, Lidl'), 'Lidl Milbona');
-  assert.equal(brandOf('M&S'), 'Marks & Spencer');
-  assert.equal(brandOf('marks and spencer'), 'Marks & Spencer');
-  assert.equal(brandOf('By Sainsbury’s'), "Sainsbury's");
-  assert.equal(brandOf('Dunnes'), 'Dunnes Stores');
-  assert.equal(brandOf("Kellogg's, Kelloggs"), "Kellogg's");
-  assert.equal(brandOf(''), '');
+test('a shop is one spelling, and its own label carries its name', () => {
+  assert.deepEqual(brandOf('tesco'), { brand: 'Tesco', shop: 'Tesco' });
+  assert.deepEqual(brandOf('Tesco Finest,Tesco'), { brand: 'Tesco Finest', shop: 'Tesco' });
+  assert.deepEqual(brandOf('Milbona, Lidl'), { brand: 'Milbona', shop: 'Lidl' });
+  assert.equal(brandOf('M&S').brand, 'Marks & Spencer');
+  assert.equal(brandOf('marks and spencer').brand, 'Marks & Spencer');
+  assert.equal(brandOf('By Sainsbury’s').brand, "Sainsbury's");
+  assert.equal(brandOf('Dunnes').brand, 'Dunnes Stores');
+  assert.deepEqual(brandOf("Kellogg's, Kelloggs"), { brand: "Kellogg's", shop: '' });
+  assert.deepEqual(brandOf(''), { brand: '', shop: '' });
+  // a label is a shop's own when most of its products name that shop; Heinz beside Morrisons is still Heinz
+  const row = (brand, shop) => Object.assign(Array(16).fill(0), { 1: brand, 15: shop });
+  const own = ownLabels([
+    ...Array(4).fill(row('Milbona', 'Lidl')),
+    ...Array(2).fill(row('Milbona', '')),
+    row('Heinz', 'Morrisons'),
+    ...Array(9).fill(row('Heinz', '')),
+    ...Array(3).fill(row('Tiny', 'Aldi')),
+  ]);
+  assert.deepEqual([...own], [['milbona', 'Lidl']]);
 });
 
 test('where a product is sold comes from its countries, and from its barcode only when it has none', () => {
@@ -40,9 +59,9 @@ test('where a product is sold comes from its countries, and from its barcode onl
   assert.equal(soldIn('', '5000000000001'), SOLD_UK);
   assert.equal(soldIn('', '3000000000000'), 0);
   // a tag on its own is not believed for a product nobody has scanned, with a barcode from elsewhere
-  assert.equal(soldIn('en:ireland', '3000000000000', { scans: 0, brand: 'Leclerc' }), 0);
-  assert.equal(soldIn('en:ireland', '3000000000000', { scans: 1, brand: 'Leclerc' }), SOLD_IE);
-  assert.equal(soldIn('en:ireland', '4056489422365', { scans: 0, brand: 'Lidl Freeway' }), SOLD_IE);
+  assert.equal(soldIn('en:ireland', '3000000000000', { scans: 0 }), 0);
+  assert.equal(soldIn('en:ireland', '3000000000000', { scans: 1 }), SOLD_IE);
+  assert.equal(soldIn('en:ireland', '4056489422365', { scans: 0, shop: 'Lidl' }), SOLD_IE);
   assert.equal(soldIn('en:ireland', '5391536661649', { scans: 0 }), SOLD_IE);
   assert.equal(soldIn('en:united-kingdom', '20173005', { scans: 0 }), SOLD_UK);
   assert.equal(soldIn('en:ireland,en:united-kingdom', '3000000000000', { scans: 0 }), SOLD_IE | SOLD_UK);
@@ -50,7 +69,24 @@ test('where a product is sold comes from its countries, and from its barcode onl
 
 test('a row holds the label figures and nothing made up', () => {
   const { row } = rowFrom(product({ sugars_100g: '2.1', product_quantity: '37', unique_scans_n: '40' }));
-  assert.deepEqual(row, ['Cheese & onion', 'Tayto', 526, 6.1, 50, 33, 0, 2.1, -1, -1, 0, 37, '5391234567890', 40, 1]);
+  assert.deepEqual(row, [
+    'Cheese & onion',
+    'Tayto',
+    526,
+    6.1,
+    50,
+    33,
+    0,
+    2.1,
+    -1,
+    -1,
+    0,
+    37,
+    '5391234567890',
+    40,
+    1,
+    '',
+  ]);
   // kilojoules stand in when the label gives no kilocalories
   assert.equal(rowFrom(product({ 'energy-kcal_100g': '', energy_100g: '2201' })).row[2], 526);
   assert.equal(
