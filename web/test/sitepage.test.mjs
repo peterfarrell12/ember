@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   pageHtml,
+  bookOf,
   formOf,
   thanksHtml,
   sendError,
@@ -353,4 +354,65 @@ test("a team's page asks which coach, optionally, from the coaches it lists only
     ['which', 'Tom Ryan'],
   ]);
   assert.equal(formOf({ get: k => fd.get(k) }).which, 'Tom Ryan');
+});
+
+test("Book a first call: Ember's own booking when the coach's is open, with the link the visit came through", () => {
+  const out = 'https://cal.example.com/aoife';
+  // nothing set: no button at all
+  assert.deepEqual(bookOf(PAGE, 'bio'), { href: '', own: false });
+  assert.doesNotMatch(pageHtml(PAGE, { code: 'bio' }), /Book a first call/);
+  assert.doesNotMatch(thanksHtml(PAGE, 'Niamh', 'bio'), /Book a first call/);
+  // booking not open: the coach's own outside link, exactly as before
+  const off = { ...PAGE, book: out, booking: false };
+  assert.deepEqual(bookOf(off, 'bio'), { href: out, own: false });
+  assert.match(
+    pageHtml(off, { code: 'bio' }),
+    /href="https:\/\/cal\.example\.com\/aoife" rel="noopener nofollow">Book a first call/,
+  );
+  assert.match(
+    thanksHtml(off, 'Niamh', 'bio'),
+    /href="https:\/\/cal\.example\.com\/aoife" rel="noopener nofollow">Book a first call/,
+  );
+  assert.doesNotMatch(pageHtml(off, { code: 'bio' }), /lead\.html/);
+  // booking open: Ember's page, the outside link not used, the link's code carried
+  const on = { ...PAGE, book: out, booking: true };
+  assert.deepEqual(bookOf(on, 'bio'), { href: 'https://app.embertrain.com/lead.html?b=aoife-fit&from=bio', own: true });
+  assert.equal(bookOf(on, '').href, 'https://app.embertrain.com/lead.html?b=aoife-fit');
+  assert.equal(bookOf(on, '"><script>').href.includes('<'), false);
+  const h = pageHtml(on, { code: 'bio' });
+  assert.match(
+    h,
+    /href="https:\/\/app\.embertrain\.com\/lead\.html\?b=aoife-fit&amp;from=bio" data-book>Book a first call/,
+  );
+  assert.doesNotMatch(h, /cal\.example\.com/);
+  assert.match(thanksHtml(on, 'Niamh', 'bio'), /lead\.html\?b=aoife-fit&amp;from=bio" data-book>Book a first call/);
+  // only a real yes opens it: anything else from the database is the outside link
+  assert.equal(bookOf({ ...PAGE, book: out, booking: 'true' }, 'bio').own, false);
+  // the page still loads no script but Ember's own
+  assert.deepEqual(
+    [...h.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(x => !x.startsWith('/_p/')),
+    [],
+  );
+});
+
+test("/_k says whether the form's key is in place on both sides, and never the key", async () => {
+  const w = env({
+    page: (b, init) => (b.ask === 'key' ? { has: true, match: init.headers['X-Ember-Page'] === 'worker-key' } : null),
+  });
+  try {
+    const r = await w.go('/_k');
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://app.embertrain.com');
+    const text = await r.text();
+    assert.deepEqual(JSON.parse(text), { worker: true, project: true, match: true });
+    assert.ok(!text.includes('worker-key'));
+  } finally {
+    w.done();
+  }
+  // the function could not be reached, or is an older one: the project's half is not known, never guessed
+  const w2 = env({ page: () => ({ error: 'not_ready' }) });
+  try {
+    assert.deepEqual(await (await w2.go('/_k')).json(), { worker: true, project: null, match: null });
+  } finally {
+    w2.done();
+  }
 });

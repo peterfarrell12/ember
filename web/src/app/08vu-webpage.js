@@ -67,9 +67,10 @@ function wpCard() {
         : `<button class="btn sm ${missing.length ? 'ghost' : ''}" data-act="wpPublish" data-to="published">Publish</button>`
     }<button class="btn sm ghost" data-act="wpPics">${ic('image')} Pictures to share</button></div>
     ${!pub && missing.length ? `<p class="tiny muted">To publish, add ${esc(missing.join(', '))}.</p>` : ''}
+    ${typeof wpBookLine === 'function' ? wpBookLine() : ''}
     <div class="bz-figs"><div><b class="tn">${f.total.v}</b><span class="tiny muted">Visits in ${WEB.days} days</span></div><div><b class="tn">${f.total.l}</b><span class="tiny muted">Enquiries from the page</span></div></div>
     <p class="tiny muted">Visits are counted, not people: the same person coming back counts again.</p>
-    ${wpLinksHtml(f)}
+    ${typeof mhOn === 'function' && mhOn() ? `<button class="link" data-act="mhGo" data-v="links" id="wpToLinks" style="align-self:flex-start">Links and sources: which place brings people</button>` : wpLinksHtml(f)}
   </section>${wpDeepHtml()}`;
 }
 

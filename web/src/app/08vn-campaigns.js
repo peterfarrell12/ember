@@ -30,7 +30,7 @@ const campStand = () => (!Store.durable && guided() && window.__campStand ? wind
 const campAcct = () => (!!(Store.durable && Store.uid) && !DEMO) || !!campStand();
 /** whether Marketing has its Email pages: a coach with an account */
 const mkMailOn = () => campAcct() && amCoach();
-const mkView = () => (mkMailOn() ? MK.v || LS.get('ember:mkV') || 'page' : 'page');
+const mkView = () => (mkMailOn() ? mktView(MK.v || LS.get('ember:mkV') || 'home', true) : 'page');
 
 /* ---------- the stand-in's answers: an in-memory list, just enough for the screens to be walked ---------- */
 function campStandRpc(st, name, a) {
@@ -126,6 +126,16 @@ function campStandRpc(st, name, a) {
     const by = {};
     for (const p of rows(a.p_aud)) by[p.st] = (by[p.st] || 0) + 1;
     return { n: by.ok || 0, by, left: st.left ?? 200, cap: st.cap ?? 200, ready: st.ready || 'ok' };
+  }
+  // Marketing's home (08vz-mkhome.js): the report, the strip and the admin's list, as the seed gives them
+  if (name === 'mkt_sources') {
+    const src = st.sources || { rows: [], total: { visits: 0, leads: 0, booked: 0, showed: 0, won: 0 }, role: 'owner' };
+    return { ...src, from: a.p_from, to: a.p_to };
+  }
+  if (name === 'mkt_live') return st.live || { page: 'none', form: 'none', booking: 'none', email: 'none', slug: '' };
+  if (name === 'mkt_admin_state') {
+    if (!st.admin) throw new Error('not_allowed');
+    return st.admin;
   }
   if (name === 'mkt_campaigns') return st.camps.map(c => ({ ...shape(c), blocks: undefined }));
   if (name === 'mkt_campaign') return find(a.p_id) ? shape(find(a.p_id)) : null;
@@ -245,7 +255,7 @@ const mkSrcName = k => (typeof srcWords === 'function' && srcWords(k)) || k;
 /* ---------- the chips on Marketing, and the Email page ---------- */
 function mkChips(at) {
   const chip = (v, l) => `<button type="button" data-act="mkV" data-v="${v}" aria-pressed="${at === v}">${l}</button>`;
-  return `<div class="seg mk-seg" role="group" aria-label="Marketing" id="mkSeg">${chip('page', 'Your page')}${chip('mail', 'Email')}</div>`;
+  return `<div class="seg mk-seg" role="group" aria-label="Marketing" id="mkSeg">${MKT_VIEWS.map(([v, l]) => chip(v, l)).join('')}</div>`;
 }
 A.mkV = ({ v }) => {
   MK.v = v;

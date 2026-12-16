@@ -350,3 +350,52 @@ end;
 $$;
 revoke all on function public.mkt_admin_state() from public, anon;
 grant execute on function public.mkt_admin_state() to authenticated;
+
+-- The coach's own strip at the top of Marketing: four words, one for each thing a visitor can meet. A word is
+-- 'none' (not set up), 'draft', 'closed', 'waiting' (the coach's part is done and Ember has not opened it yet),
+-- 'paused' or 'live'. It names no setting and nobody at Ember: the app says only "Not open yet".
+create function public.mkt_live() returns jsonb
+  language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.coach_pages;
+  pages boolean := public.coach_pages_public();
+  page_ text;
+  form_ text;
+  book_ text;
+  mail_ text;
+  own_on boolean;
+  has_type boolean;
+begin
+  if me is null then raise exception 'not_signed_in'; end if;
+  select * into p from public.coach_pages x where x.coach_id = me;
+  page_ := case when p.coach_id is null or coalesce(p.slug, '') = '' then 'none'
+                when p.state <> 'published' then 'draft'
+                when not pages then 'waiting' else 'live' end;
+  form_ := case when page_ in ('none', 'draft') then page_
+                when p.open is false then 'closed'
+                else page_ end;
+  own_on := coalesce(public.sales_settings(me) #>> '{pub,on}', '') = 'true';
+  has_type := exists (
+    select 1
+      from jsonb_array_elements(case when jsonb_typeof(public.sales_settings(me) #> '{calls,types}') = 'array'
+             then public.sales_settings(me) #> '{calls,types}' else '[]'::jsonb end) x,
+           lateral (select public.sales_call_type(me, x ->> 'id') as t) z
+     where z.t is not null and (z.t ->> 'pub')::boolean);
+  book_ := case when not has_type then 'none'
+                when not own_on then 'closed'
+                when not public.sales_pub_live() then 'waiting' else 'live' end;
+  -- the coach's own part first (a sender whose reply address is confirmed), then whether email is open at all
+  mail_ := case when not exists (select 1 from public.email_senders x
+                                  where x.coach_id = me and x.reply_ok and btrim(x.from_name) <> ''
+                                    and btrim(x.biz) <> '' and btrim(x.addr) <> '') then 'none'
+                else case public.mkt_ready(me)
+                       when 'ok' then 'live' when 'paused' then 'paused' when 'no_sender' then 'none' else 'waiting' end
+           end;
+  return jsonb_build_object('page', page_, 'form', form_, 'booking', book_, 'email', mail_,
+    'slug', coalesce(p.slug, ''));
+end;
+$$;
+revoke all on function public.mkt_live() from public, anon;
+grant execute on function public.mkt_live() to authenticated;

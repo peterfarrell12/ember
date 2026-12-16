@@ -5,6 +5,8 @@
 //   /<address>/<code>    one of the coach's lead magnets or forms on their own, and its send
 //   /_d/<key>            a magnet's download: the key (seven days) is turned into a six-hour link to the file
 //   /_c/<path>           a coach's cover picture, read from the page-covers bucket and served from here
+//   /_k                  whether the key the form needs is in place here and in the project: three yes-or-no
+//                        answers for Ember's own switch-on list, never the key
 //   /sitemap.xml         Ember's sitemap, with each listed coach's page
 //   /robots.txt          where the sitemap is
 // and everything else is the site's own 404 page.
@@ -142,6 +144,35 @@ export default {
         headers: {
           "Content-Type": "application/xml; charset=utf-8",
           "Cache-Control": "public, max-age=3600",
+        },
+      });
+    }
+
+    if (url.pathname === "/_k") {
+      const out = { worker: !!env.PAGE_KEY, project: null, match: null };
+      try {
+        const r = await fetch(`${env.SUPABASE_URL}/functions/v1/page`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: env.SUPABASE_KEY,
+            Authorization: "Bearer " + env.SUPABASE_KEY,
+            "X-Ember-Page": env.PAGE_KEY || "",
+          },
+          body: JSON.stringify({ ask: "key" }),
+        });
+        const j = await r.json().catch(() => null);
+        if (j && typeof j.has === "boolean") {
+          out.project = j.has;
+          out.match = j.match === true;
+        }
+      } catch (e) {}
+      return new Response(JSON.stringify(out), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "Access-Control-Allow-Origin": "https://app.embertrain.com",
+          "X-Robots-Tag": "noindex",
         },
       });
     }
@@ -305,7 +336,7 @@ export default {
           }),
         );
       // a robot's hidden field is thanked and dropped; a send faster than a person types is shown back to check
-      if (f.hp) return html(thanksHtml(page, f.first));
+      if (f.hp) return html(thanksHtml(page, f.first, f.s));
       if (f.t0 && Date.now() - f.t0 < 2500)
         return html(
           pageHtml(page, {
@@ -339,7 +370,7 @@ export default {
       } catch (e) {
         out = { error: "failed" };
       }
-      if (out && out.ok) return html(thanksHtml(page, out.first || f.first));
+      if (out && out.ok) return html(thanksHtml(page, out.first || f.first, f.s));
       const back = { ...opts, code: f.s, by: f.by, utm: f.utm };
       return html(
         pageHtml(page, {

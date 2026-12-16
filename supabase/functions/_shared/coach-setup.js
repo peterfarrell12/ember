@@ -7,18 +7,27 @@
 // Only the coach's own words are sent for it: their description, their name, how many clients they said they
 // have and the app they come from. There are no clients yet, so no client's data can be in it.
 
-import { formDraftCheck } from './form-draft.js';
+import { formDraftCheck } from "./form-draft.js";
 
 const clean = (s, n) =>
-  String(s == null ? '' : s)
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
+  String(s == null ? "" : s)
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
     .trim()
     .slice(0, n);
-const line = (s, n) => clean(s, n).replace(/\s*\n\s*/g, ' ');
-const SIZES = ['none', 'few', 'some', 'many'],
-  FROMS = ['trainerize', 'kahunas', '1fit', 'everfit', 'truecoach', 'sheet', 'other', 'none'];
+const line = (s, n) => clean(s, n).replace(/\s*\n\s*/g, " ");
+const SIZES = ["none", "few", "some", "many"],
+  FROMS = [
+    "trainerize",
+    "kahunas",
+    "1fit",
+    "everfit",
+    "truecoach",
+    "sheet",
+    "other",
+    "none",
+  ];
 // words that would make a promise or a medical claim on the coach's behalf: a lesson or caption holding one is dropped
 const CLAIMS =
   /\b(guarantee[ds]?|cure[sd]?|diagnos\w*|prescri\w*|lose \d+ ?(kg|lbs?|pounds|stone) in|detox|miracle|clinically proven)\b/i;
@@ -35,42 +44,74 @@ const CLAIMS =
  *   captions: string[], size: string, from: string }}
  */
 export function coachSetupCheck(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const p = raw.page && typeof raw.page === 'object' ? raw.page : {};
-  const page = { about: clean(p.about, 600), offers: clean(p.offers, 600), how: clean(p.how, 800) };
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw.page && typeof raw.page === "object" ? raw.page : {};
+  const page = {
+    about: clean(p.about, 600),
+    offers: clean(p.offers, 600),
+    how: clean(p.how, 800),
+  };
   const welcome = clean(raw.welcome, 600),
     hours = line(raw.hours, 100);
   let ck = null;
-  if (raw.ck && typeof raw.ck === 'object') {
+  if (raw.ck && typeof raw.ck === "object") {
     const wd = Number(raw.ck.wd),
-      tm = String(raw.ck.tm || '');
-    if (Number.isInteger(wd) && wd >= 0 && wd <= 6 && /^([01]\d|2[0-3]):[0-5]\d$/.test(tm)) ck = { wd, tm };
+      tm = String(raw.ck.tm || "");
+    if (
+      Number.isInteger(wd) &&
+      wd >= 0 &&
+      wd <= 6 &&
+      /^([01]\d|2[0-3]):[0-5]\d$/.test(tm)
+    )
+      ck = { wd, tm };
   }
   // the forms pass the same check as any form Ember AI drafts; a screening is never among them
   const consult = raw.consult ? formDraftCheck(raw.consult) : null,
     checkin = raw.checkin ? formDraftCheck(raw.checkin) : null;
   let pkg = null;
-  if (raw.pkg && typeof raw.pkg === 'object') {
+  if (raw.pkg && typeof raw.pkg === "object") {
     const lessons = (Array.isArray(raw.pkg.lessons) ? raw.pkg.lessons : [])
-      .map(l => ({ t: line(l && l.t, 80), nt: clean(l && l.nt, 1200), key: line(l && l.key, 200) }))
-      .filter(l => l.t.length >= 3 && l.nt.length >= 40 && !CLAIMS.test(l.t + ' ' + l.nt + ' ' + l.key))
+      .map((l) => ({
+        t: line(l && l.t, 80),
+        nt: clean(l && l.nt, 1200),
+        key: line(l && l.key, 200),
+      }))
+      .filter(
+        (l) =>
+          l.t.length >= 3 &&
+          l.nt.length >= 40 &&
+          !CLAIMS.test(l.t + " " + l.nt + " " + l.key),
+      )
       .slice(0, 4);
     const habits = [
       ...new Set(
-        (Array.isArray(raw.pkg.habits) ? raw.pkg.habits : []).map(h => line(h, 80)).filter(h => h.length >= 3),
+        (Array.isArray(raw.pkg.habits) ? raw.pkg.habits : [])
+          .map((h) => line(h, 80))
+          .filter((h) => h.length >= 3),
       ),
     ].slice(0, 3);
     const title = line(raw.pkg.title, 80);
-    if (title && (lessons.length || habits.length)) pkg = { title, about: clean(raw.pkg.about, 300), lessons, habits };
+    if (title && (lessons.length || habits.length))
+      pkg = { title, about: clean(raw.pkg.about, 300), lessons, habits };
   }
   const captions = (Array.isArray(raw.captions) ? raw.captions : [])
-    .map(c => clean(c, 500))
-    .filter(c => c.length >= 20 && !CLAIMS.test(c))
+    .map((c) => clean(c, 500))
+    .filter((c) => c.length >= 20 && !CLAIMS.test(c))
     .slice(0, 3);
-  const size = SIZES.includes(raw.size) ? raw.size : '',
-    from = FROMS.includes(raw.from) ? raw.from : '';
-  const any = page.about || page.offers || page.how || welcome || consult || checkin || pkg || captions.length;
-  return any ? { page, welcome, hours, ck, consult, checkin, pkg, captions, size, from } : null;
+  const size = SIZES.includes(raw.size) ? raw.size : "",
+    from = FROMS.includes(raw.from) ? raw.from : "";
+  const any =
+    page.about ||
+    page.offers ||
+    page.how ||
+    welcome ||
+    consult ||
+    checkin ||
+    pkg ||
+    captions.length;
+  return any
+    ? { page, welcome, hours, ck, consult, checkin, pkg, captions, size, from }
+    : null;
 }
 
 /* What "Stuck? Ask" answers from, and nothing else. Short and plain; each note is one thing a new coach asks. */
@@ -84,6 +125,7 @@ Check-ins: set under Forms. Choose the form, the day and time, "Send it for me" 
 Consultation form: sent once when someone first becomes your client. Ember's starter is ready; change it or write your own under Forms. Ember AI can draft a form from what you describe, but never a health screening.
 What a client shares: each client chooses areas (Food, Training, Weight, Recovery and more) and can change them any time. You only ever see what they switch on.
 Your page: a short page people reach from a link, for example in your Instagram bio. They read it and apply; applications land in Sales and you choose who to take on.
+Marketing: in the side bar, or under More on a phone. Overview says what is live (your page, its form, booking, email) and what to do next; Links and sources counts each link you share from the visit to the client, and a link's name opens those people in Sales; Your page and Email are beside them. A figure Ember cannot count is left out, never shown as nought.
 Sales: in the side bar, or under More on a phone. Everyone asking about coaching is a lead, from the first message to a yes. Today lists who is waiting on you, the pipeline is a column a stage (rename the stages under Stages and settings; your figures do not move), and a lead's page keeps what was said, the next step and their calls. Ember sends nothing to a lead by itself: the buttons open WhatsApp, Instagram or email with your own script, and you note what was said. "See the sample pipeline" shows it working with invented people, marked Sample.
 Sales calls: set your hours and call types under Sales, Calls, booking and forms, then book a call from a lead's page. When a call is over, say how it went; a yes opens the sale, with what was agreed and a payment plan you type in yourself. Ember takes no payment in Sales. The page a lead books on themselves is not open yet.
 The Sales report: Sales, Report. Leads in, answered, booked, showed and said yes for the period you choose, and where they came from. A rate with fewer than five people behind it is shown as a count. Money there is what you typed in, and is shown on the website only.

@@ -327,7 +327,7 @@ export function leadDay(at) {
 }
 /**
  * @param {Lead[]} leads
- * @param {{ stage?: string, kind?: string, src?: string, who?: string, from?: string, to?: string, tag?: string,
+ * @param {{ stage?: string, kind?: string, src?: string, who?: string, from?: string, to?: string, tag?: string, link?: string,
  *   open?: boolean, quiet?: boolean, q?: string }} f who: a person's id, or 'none' for nobody's
  * @param {{ now?: number, quietDays?: number }} [opts]
  */
@@ -339,6 +339,8 @@ export function leadFilter(leads, f = {}, opts = {}) {
     if (f.src && (f.src === 'none' ? l.src : l.src !== f.src)) return false;
     if (f.who && (f.who === 'none' ? l.setter || l.closer : l.setter !== f.who && l.closer !== f.who)) return false;
     if (f.tag && !(l.tags || []).some(t => t.toLowerCase() === f.tag.toLowerCase())) return false;
+    // the tracked link they came in on (Marketing's sources report opens the list by it)
+    if (f.link && String(l.tag || '').toLowerCase() !== String(f.link).toLowerCase()) return false;
     if (f.open && !SL_OPEN.includes(l.kind)) return false;
     const day = leadDay(l.at);
     if (f.from && day < f.from) return false;
@@ -356,6 +358,7 @@ export function filterWords(f, ctx = {}) {
   if (f.src) out.push(f.src === 'none' ? 'No source' : 'From ' + (srcWords(f.src) || f.src));
   if (f.who) out.push(f.who === 'none' ? 'Nobody’s yet' : (ctx.names && ctx.names[f.who]) || 'One person’s');
   if (f.tag) out.push('Tagged ' + f.tag);
+  if (f.link) out.push('Through the link ' + ((ctx.links && ctx.links[f.link]) || f.linkName || f.link));
   if (f.quiet) out.push('Going quiet');
   if (f.open) out.push('Still open');
   if (f.from || f.to) out.push('Came in ' + [f.from, f.to].filter(Boolean).join(' to '));

@@ -216,7 +216,24 @@ begin
   assert not (r ->> 'pages')::boolean and not (r ->> 'email')::boolean and not (r ->> 'marketing')::boolean
      and not (r ->> 'sales')::boolean and (r ->> 'confirm')::boolean and (r ->> 'published')::int >= 1,
     'every lock reads off, and the confirmation rule on: ' || r::text;
+  -- the coach's own strip: a word each, and never which setting it waits on
+  perform pg_temp.as_user(u_owner);
+  r := public.mkt_live();
+  assert r - 'slug' = '{"page":"waiting","form":"waiting","booking":"closed","email":"none"}'::jsonb,
+    'published and waiting on Ember; booking set up and switched off by the coach; no sender yet: ' || r::text;
+  perform public.sales_settings_save(public.sales_settings(ws_) || '{"pub":{"on":true}}');
+  assert public.mkt_live() ->> 'booking' = 'waiting', 'the coach''s switch on: booking waits on Ember';
+  perform pg_temp.as_user(u_admin);
+  assert public.mkt_live() - 'slug' = '{"page":"none","form":"none","booking":"none","email":"none"}'::jsonb,
+    'someone with nothing set up is told so';
   update public.ember_settings set value = 'true'::jsonb where key = 'pages_public';
+  perform pg_temp.as_user(u_owner);
+  r := public.mkt_live();
+  assert r ->> 'page' = 'live' and r ->> 'form' = 'live' and r ->> 'booking' = 'waiting', 'one switch flips the page and its form only: ' || r::text;
+  update public.coach_pages set open = false where coach_id = ws_;
+  assert public.mkt_live() ->> 'form' = 'closed' and public.mkt_live() ->> 'page' = 'live', 'a page not taking enquiries says so';
+  assert not has_function_privilege('anon', 'public.mkt_live()', 'execute'), 'signed out, nothing';
+  perform pg_temp.as_user(u_admin);
   r := public.mkt_admin_state();
   assert (r ->> 'pages')::boolean and not (r ->> 'sales')::boolean, 'one switch turned on flips one answer';
   assert not has_function_privilege('anon', 'public.mkt_admin_state()', 'execute')

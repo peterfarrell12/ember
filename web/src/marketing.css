@@ -1,0 +1,224 @@
+/* Marketing's home: the Overview and the sources report (08vz-mkhome.js). Spacing is the tokens --s1 to --s7;
+   the cards, pills, buttons and sheets are the app's own (style.css). */
+.mh .mk-seg,
+#mkPage .mk-seg {
+  max-width: 560px;
+}
+.mh .card + .card {
+  margin-top: var(--s4);
+}
+.mh .card h2 {
+  margin: 0;
+}
+/* four chips do not fit a 320 px phone on one line: they scroll sideways inside their own row */
+@media (max-width: 480px) {
+  #mkPage .mk-seg {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #mkPage .mk-seg button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding-inline: var(--s3);
+  }
+}
+
+/* what is live: four things a visitor can meet, each in a word */
+.mh-live {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.mh-live-i {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r, 14px);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.mh-live-i b {
+  line-height: 1.25;
+}
+.mh-t-good {
+  color: var(--good, var(--green));
+}
+.mh-t-wait {
+  color: var(--ink);
+}
+.mh-t-none {
+  color: var(--muted);
+}
+.mh-live-n {
+  margin: 0 0 var(--s4);
+}
+.mh-live + .card,
+.mh-live-n + .card {
+  margin-top: var(--s4);
+}
+@media (max-width: 700px) {
+  .mh-live {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mh-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s6);
+}
+.mh-figs > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+}
+.mh-figs b {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.mh-per .inp {
+  min-height: 36px;
+  padding-block: 4px;
+  width: auto;
+}
+.mh-bar {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.mh-ask {
+  margin-top: var(--s4);
+}
+
+/* a row that opens something: the Overview's next steps and campaigns */
+.mh-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s2) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mh-next > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mh-next svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  opacity: 0.5;
+}
+
+.mh-n {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mh-n .mh-open {
+  text-align: left;
+  font-weight: 700;
+  max-width: 100%;
+  min-height: 24px;
+}
+.mh-top-r {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--s4);
+  align-items: center;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+
+/* the sources table: laid out by the width of its own card, a card a row when it is narrow */
+.mh-src {
+  container: mhs / inline-size;
+}
+.mh-r {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) repeat(5, 76px) 116px;
+  gap: var(--s2);
+  align-items: center;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.mh-src.cash .mh-r {
+  grid-template-columns: minmax(150px, 1fr) repeat(5, 72px) 92px 116px;
+}
+.mh-h {
+  border-top: 0;
+  padding-bottom: var(--s1);
+}
+.mh-c {
+  text-align: right;
+  font-size: 14px;
+}
+.mh-h .mh-c {
+  font-size: inherit;
+}
+.mh-cw {
+  display: none;
+}
+.mh-a {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.mh-r.gone .mh-n {
+  opacity: 0.6;
+}
+.mh-tot {
+  border-top: 2px solid var(--line);
+  font-weight: 700;
+}
+@container mhs (max-width: 760px) {
+  .mh-h {
+    display: none;
+  }
+  .mh-r,
+  .mh-src.cash .mh-r {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s2) var(--s3);
+    padding: var(--s3) 0;
+  }
+  .mh-r .mh-n {
+    grid-column: 1 / -1;
+  }
+  .mh-c {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .mh-cw {
+    display: block;
+  }
+  .mh-a {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .mh-a:empty {
+    display: none;
+  }
+}

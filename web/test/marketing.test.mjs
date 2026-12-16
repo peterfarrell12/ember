@@ -1,0 +1,322 @@
+// Marketing's home: the rules in src/app/marketing.js. The rows here are the ones supabase/tests/marketing.sql
+// lands in the database (a lead through ?s=bio, one through utm words only, one from the plain address, two
+// added by hand of whom one became a client with a typed payment), so both tests hold the same cases.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MKT_VIEWS,
+  mktView,
+  mktPeriod,
+  mktRate,
+  srcRowName,
+  srcRowNote,
+  srcRowOpen,
+  mktSourcesLine,
+  mktFigures,
+  mkLive,
+  mkNext,
+  mktAdminChecks,
+  mktAdminCounts,
+  sampleMarketing,
+  mktSourcesCsv,
+  MKT_NOT_OPEN,
+} from '../src/app/marketing.js';
+
+const name = k =>
+  ({ ig: 'Instagram', tt: 'TikTok', ref: 'A referral', page: 'Your page', qr: 'Your QR code' })[k] || '';
+// what mkt_sources answers for the owner after the database test's five people
+const RES = {
+  role: 'owner',
+  rows: [
+    { kind: 'hand', src: 'ref', leads: 2, booked: 0, showed: 0, won: 1, collected: 300 },
+    {
+      kind: 'link',
+      code: 'bio',
+      src: 'ig',
+      label: 'Instagram bio',
+      visits: 7,
+      leads: 1,
+      booked: 0,
+      showed: 0,
+      won: 0,
+      collected: 0,
+    },
+    { kind: 'page', src: 'page', visits: 3, leads: 1, booked: 0, showed: 0, won: 0, collected: 0 },
+    { kind: 'nolink', src: 'tt', leads: 1, booked: 0, showed: 0, won: 0, collected: 0 },
+    {
+      kind: 'link',
+      code: 'story',
+      src: 'story',
+      label: 'A story',
+      visits: 0,
+      leads: 0,
+      booked: 0,
+      showed: 0,
+      won: 0,
+      collected: 0,
+    },
+  ],
+  total: { visits: 10, leads: 5, booked: 0, showed: 0, won: 1, collected: 300 },
+};
+
+test('the chips, and where an older choice lands', () => {
+  assert.deepEqual(
+    MKT_VIEWS.map(v => v[1]),
+    ['Overview', 'Your page', 'Links and sources', 'Email'],
+  );
+  assert.equal(mktView('', true), 'home');
+  assert.equal(mktView('page', true), 'page');
+  assert.equal(mktView('mail', true), 'mail');
+  assert.equal(mktView('mail', false), 'home');
+  assert.equal(mktView('anything', true), 'home');
+});
+
+test('a period is two dates, both counted', () => {
+  assert.deepEqual(mktPeriod('7', '2026-12-16'), {
+    k: '7',
+    from: '2026-12-10',
+    to: '2026-12-16',
+    words: 'the last 7 days',
+  });
+  assert.equal(mktPeriod('30', '2026-12-16').from, '2026-11-17');
+  assert.equal(mktPeriod('90', '2026-12-16').from, '2026-09-18');
+  assert.deepEqual(mktPeriod('m', '2026-12-16'), { k: 'm', from: '2026-12-01', to: '2026-12-16', words: 'this month' });
+  assert.deepEqual(mktPeriod('pm', '2027-01-03'), {
+    k: 'pm',
+    from: '2026-12-01',
+    to: '2026-12-31',
+    words: 'last month',
+  });
+  assert.equal(mktPeriod('nonsense', '2026-12-16').k, '30');
+});
+
+test('a rate needs five behind it, and a row with no visits never has one', () => {
+  assert.equal(mktRate(1, 4), null);
+  assert.equal(mktRate(1, 5), 20);
+  assert.equal(mktRate(1, 7), 14);
+  assert.equal(mktRate(3, undefined), null);
+  assert.equal(mktRate(3, 0), null);
+});
+
+test('each row is named for how its people got there', () => {
+  const [hand, bio, page, tt] = RES.rows;
+  assert.equal(srcRowName(bio, name), 'Instagram bio');
+  assert.equal(srcRowNote(bio, name), 'Instagram · ?s=bio');
+  assert.equal(srcRowName(page, name), 'Your page, the plain address');
+  assert.equal(srcRowName(tt, name), 'TikTok');
+  assert.equal(srcRowNote(tt, name), 'No link: the source came with them');
+  assert.equal(srcRowName(hand, name), 'A referral');
+  assert.equal(srcRowNote(hand, name), 'Added by hand');
+  assert.equal(
+    srcRowName({ kind: 'hand', src: 'other', leads: 1, booked: 0, showed: 0, won: 0 }, name),
+    'No source given',
+  );
+  assert.equal(
+    srcRowName({ kind: 'gone', code: 'old', src: 'other', leads: 0, booked: 0, showed: 0, won: 0 }, name),
+    '?s=old',
+  );
+  assert.match(srcRowNote({ ...bio, gone: true }, name), /Retired$/);
+  assert.equal(
+    srcRowName({ kind: 'page', src: 'book', leads: 1, booked: 1, showed: 0, won: 0 }, name),
+    'Your booking page',
+  );
+});
+
+test('a row opens Sales on the same people for the same dates; a row with nobody opens nothing', () => {
+  const p = { from: '2026-12-10', to: '2026-12-16' };
+  const [hand, bio, , tt, story] = RES.rows;
+  assert.deepEqual(srcRowOpen(bio, p), { link: 'bio', ...p });
+  assert.deepEqual(srcRowOpen(tt, p), { src: 'tt', ...p });
+  assert.deepEqual(srcRowOpen(hand, p), { src: 'ref', ...p });
+  assert.equal(srcRowOpen(story, p), null);
+  assert.equal(srcRowOpen({ kind: 'gone', code: 'x', src: 'other', leads: 0, booked: 0, showed: 0, won: 0 }, p), null);
+});
+
+test('the line in words is made by counting, and says nothing about nothing', () => {
+  assert.equal(
+    mktSourcesLine(RES, name),
+    'Most enquiries came through a referral (added by hand): 2 of 5. Your new client came through a referral (added by hand).',
+  );
+  assert.equal(mktSourcesLine({ rows: [RES.rows[4]], total: {} }, name), '');
+  assert.equal(
+    mktSourcesLine({ rows: [RES.rows[1]], total: {} }, name),
+    'Your one enquiry came through your link “Instagram bio”.',
+  );
+  const tie = [
+    { ...RES.rows[1], leads: 2 },
+    { ...RES.rows[3], leads: 2 },
+  ];
+  assert.match(
+    mktSourcesLine({ rows: tie, total: {} }, name),
+    /^4 enquiries, with no one source ahead: your link “Instagram bio” and TikTok brought two each\.$/,
+  );
+  const two = [
+    { ...RES.rows[1], leads: 3, won: 2 },
+    { ...RES.rows[0], leads: 1, won: 1 },
+  ];
+  assert.match(
+    mktSourcesLine({ rows: two, total: {} }, name),
+    /Your three new clients came through your link “Instagram bio” \(2\), a referral \(added by hand\) \(1\)\.$/,
+  );
+});
+
+test('the four figures: only what was counted, and never four noughts', () => {
+  assert.deepEqual(
+    mktFigures(RES).map(f => [f.k, f.n]),
+    [
+      ['visits', 10],
+      ['leads', 5],
+      ['booked', 0],
+      ['won', 1],
+    ],
+  );
+  // a setter is given no visits, so none is drawn
+  assert.deepEqual(
+    mktFigures({ total: { leads: 2, booked: 1, showed: 0, won: 0 } }).map(f => f.k),
+    ['leads', 'booked', 'won'],
+  );
+  assert.deepEqual(mktFigures({ total: { visits: 0, leads: 0, booked: 0, showed: 0, won: 0 } }), []);
+  assert.deepEqual(mktFigures(null), []);
+});
+
+test('the coach’s strip: a word each, "Not open yet" for what waits on Ember, and never a setting’s name', () => {
+  const off = mkLive({ page: 'waiting', form: 'waiting', booking: 'waiting', email: 'waiting' });
+  assert.deepEqual(
+    off.map(r => r.t),
+    ['Your page', 'Enquiry form', 'Booking', 'Email'],
+  );
+  assert.ok(off.every(r => /Not open yet$/.test(r.w) && r.tone === 'wait'));
+  const on = mkLive({ page: 'live', form: 'waiting', booking: 'waiting', email: 'waiting' });
+  assert.equal(on.filter(r => !/Not open yet/.test(r.w)).length, 1);
+  assert.equal(on[0].w, 'Live');
+  assert.deepEqual(
+    mkLive(null).map(r => r.w),
+    ['Not set up', 'Not set up', 'Not set up', 'Not set up'],
+  );
+  assert.equal(
+    mkLive({ page: 'draft', form: 'draft', booking: 'closed', email: 'paused' })[2].w,
+    'Set up · Switched off',
+  );
+  assert.equal(mkLive({ page: 'made-up' })[0].st, 'none');
+  const said = JSON.stringify([off, on, MKT_NOT_OPEN]);
+  for (const word of [
+    'pages_public',
+    'sales_public',
+    'email_marketing',
+    'PAGE_KEY',
+    'admin',
+    'Peter',
+    'Cillian',
+    'solicitor',
+  ])
+    assert.ok(!said.includes(word), word);
+});
+
+test('next steps: three at most, the first thing first', () => {
+  assert.deepEqual(
+    mkNext({ live: null, rows: [], mail: true, contacts: 0 }).map(n => n.k),
+    ['page', 'contact'],
+  );
+  assert.deepEqual(
+    mkNext({
+      live: { page: 'draft', booking: 'none', email: 'none' },
+      rows: [],
+      waiting: 4,
+      mail: true,
+      contacts: 0,
+    }).map(n => n.k),
+    ['publish', 'answer', 'booking'],
+  );
+  const links = [
+    { kind: 'link', code: 'bio', src: 'ig', label: 'Bio', visits: 0, leads: 0, booked: 0, showed: 0, won: 0 },
+  ];
+  assert.deepEqual(
+    mkNext({ live: { page: 'live', booking: 'live', email: 'live' }, rows: links, mail: true, contacts: 3 }).map(
+      n => n.k,
+    ),
+    ['share'],
+  );
+  assert.deepEqual(
+    mkNext({
+      live: { page: 'live', booking: 'live', email: 'live' },
+      rows: RES.rows,
+      waiting: 2,
+      mail: true,
+      contacts: 3,
+    }),
+    [],
+  );
+  assert.ok(!JSON.stringify(mkNext({ live: null, rows: [], mail: true, contacts: 0 })).match(/€|plan|upgrade/i));
+});
+
+test('the admin’s list: every lock off reads off, one switch flips one row, and no key is ever in it', () => {
+  const v = { form: 'enquiry-1', take: 'download-1', ask: 'result-ask-1', news: 'client-news-1', lead: 'draft-1' };
+  const off = mktAdminChecks(
+    { pages: false, email: false, marketing: false, confirm: true, sales: false },
+    { worker: false, project: false, match: false },
+    v,
+  );
+  const by = k => off.find(c => c.k === k);
+  for (const k of ['pages', 'key', 'email', 'marketing', 'sales']) assert.equal(by(k).ok, false, k);
+  assert.equal(by('confirm').ok, true);
+  assert.equal(by('w-lead').ok, false);
+  assert.equal(by('w-form').ok, null);
+  assert.match(by('w-form').line, /^Version enquiry-1\./);
+  assert.ok(off.every(c => c.stops && c.who));
+  const on = mktAdminChecks(
+    { pages: true, email: false, marketing: false, confirm: true, sales: false },
+    { worker: false, project: false, match: false },
+    v,
+  );
+  assert.deepEqual(
+    on.filter((c, i) => c.ok !== off[i].ok).map(c => c.k),
+    ['pages'],
+  );
+  // the key: both halves and that they match, as yes or no; unknown when the site could not be asked
+  const k = keys => mktAdminChecks({}, keys, v).find(c => c.k === 'key');
+  assert.equal(k({ worker: true, project: true, match: true }).ok, true);
+  assert.equal(k({ worker: true, project: false, match: false }).ok, false);
+  assert.match(k({ worker: true, project: true, match: false }).line, /not the same/);
+  assert.equal(k({ worker: null, project: null, match: null }).ok, null);
+  assert.equal(k(null).ok, null);
+  assert.equal(
+    mktAdminCounts({ published: 1, booking: 0, senders: 2 }),
+    '1 coach has published a page, 0 have opened booking and 2 have a confirmed email sender.',
+  );
+});
+
+test('the sample adds up and says it is one', () => {
+  const s = sampleMarketing('2026-12-16');
+  assert.equal(s.sample, true);
+  for (const k of ['visits', 'leads', 'booked', 'showed', 'won', 'collected'])
+    assert.equal(
+      s.total[k],
+      s.rows.reduce((n, r) => n + (r[k] || 0), 0),
+      k,
+    );
+  assert.ok(s.rows.every(r => r.booked <= r.leads && r.won <= r.leads));
+});
+
+test('the export names sources, never a person, shows money only where asked, and keeps a formula as text', () => {
+  const csv = mktSourcesCsv(RES, name, false);
+  assert.equal(csv.split('\n')[0], 'Source,How,Visits,Enquiries,Calls booked,Calls showed,New clients');
+  assert.equal(csv.split('\n')[1], 'A referral,Added by hand,,2,0,0,1');
+  assert.ok(!csv.includes('300'));
+  assert.match(mktSourcesCsv(RES, name, true).split('\n')[1], /,300$/);
+  const bad = {
+    rows: [
+      {
+        kind: 'link',
+        code: 'x',
+        src: 'ig',
+        label: '=HYPERLINK("http://x")',
+        visits: 1,
+        leads: 0,
+        booked: 0,
+        showed: 0,
+        won: 0,
+      },
+    ],
+  };
+  assert.match(mktSourcesCsv(bad, name, false).split('\n')[1], /^"'=HYPERLINK/);
+});

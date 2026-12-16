@@ -964,7 +964,7 @@ const CK_GO = [
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
   ['biz', 'Sales: leads, pipeline, follow-ups', 'flag'],
-  ['mkt', 'Marketing: your page, email campaigns, contacts', 'flag'],
+  ['mkt', 'Marketing: your page, links and sources, email campaigns, contacts', 'flag'],
   ['money', 'Money: who is paying, income', 'chart'],
   ['team', 'Team: your coaches and their clients', 'users'],
   ['recipes', 'Recipes and menus', 'fork'],
@@ -981,6 +981,7 @@ const CK_AREA = {
 };
 const CK_DO = [
   ['coAdd', 'Add a client', 'plus'],
+  ['mhSources', 'Links and sources: which place brings people', 'chart'],
   ['cdMany', 'Add several clients', 'plus'],
   ['mvOpen', 'Move clients from another app', 'swap'],
   ['ctxOpen', 'Set up from what you already use (your forms, guides, links)', 'upload'],
