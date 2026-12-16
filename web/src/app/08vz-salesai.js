@@ -3,8 +3,8 @@
    - reply drafts on a lead's page (Reach them): three to copy or open a chat with, as a script is;
    - a long timeline summed up in a few lines, shown once and not kept;
    - notes from a pasted transcript on the call screen, after a tick that the lead agreed to the recording.
-     The transcript is read once and never stored. This one is OFF (FEATURES.salesTranscript) until the owner
-     approves the recording wording (SL_AI_WORDS.rec).
+     The transcript is read once and never stored. On since 16 December 2026 (FEATURES.salesTranscript); the
+     tick about the recording (SL_AI_WORDS.rec) is kept on the call.
    What is sent is built in salesai.js: a first name, the stage, a few facts and the timeline with every
    email, number, account name and link taken out; never an amount, never anything of a client's. Each task
    is marked business in ai-tasks.js, so the person is asked once before the first (aiBizConsent). The sample
@@ -150,7 +150,7 @@ A.slAiSumX = () => {
   render();
 };
 
-/* ---------- notes from a pasted transcript, on the call screen (off until the wording is approved) ---------- */
+/* ---------- notes from a pasted transcript, on the call screen ---------- */
 const slAiTrBtn = c =>
   slAiTrOn() && c && !c.cancelledAt
     ? `<button class="link" data-act="slAiTr" id="slAiTrBtn" style="align-self:flex-start">${ic('spark')} Notes from a transcript</button>`
@@ -229,6 +229,8 @@ A.slAiTrKeep = () => {
   const words = (($('#slAiTrOut') || {}).value || tr.out.notes).trim();
   c.notes = ((c.notes ? c.notes.replace(/\s*$/, '\n\n') : '') + words).slice(0, 6000);
   c.obj = [...new Set([...(c.obj || []), ...tr.out.obj])].slice(0, 8);
+  // the tick about the recording is kept on the call, with its wording's version
+  c.recok = SL_AI_WORDS.recV;
   SLA.tr = null;
   closeSheet();
   slxCallDraw();

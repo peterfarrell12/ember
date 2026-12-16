@@ -172,7 +172,14 @@ async function slxNoteNow() {
   if (!c || c.cancelledAt || !c.dirty) return;
   c.dirty = false;
   try {
-    await (await slApi()).salesCallNote(c.id, { notes: c.notes, obj: c.obj, rec: slRecUrl(c.rec) });
+    await (
+      await slApi()
+    ).salesCallNote(c.id, {
+      notes: c.notes,
+      obj: c.obj,
+      rec: slRecUrl(c.rec),
+      ...(c.recok ? { recok: c.recok } : {}),
+    });
     if ($('#slxSaved')) $('#slxSaved').textContent = 'Saved';
   } catch (e) {
     c.dirty = true;

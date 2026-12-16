@@ -139,7 +139,9 @@ test('the three tasks are the coach side, marked business, and told what never t
   assert.match(TASKS.call_notes.build({}), /Leave out any price or amount/);
 });
 
-test('notes from a transcript are off until the recording wording is approved', () => {
-  assert.equal(FEATURES.salesTranscript, false);
-  assert.equal(SL_AI_WORDS.recV, 'draft-1');
+test('notes from a transcript are on, behind a tick whose wording has a version', () => {
+  assert.equal(FEATURES.salesTranscript, true);
+  assert.equal(SL_AI_WORDS.recV, 'rec-1');
+  assert.match(SL_AI_WORDS.rec, /recorded/);
+  assert.match(SL_AI_WORDS.rec, /agreed/);
 });

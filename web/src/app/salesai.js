@@ -167,11 +167,12 @@ export const SL_AI_WORDS = {
   told: 'Ember AI is given their first name, their stage and the timeline with emails, numbers and links taken out. No amount goes.',
   dropped: 'A draft that promised a result was left out.',
   short: 'There is not enough on their timeline yet for a summary.',
-  // the recording wording is the owner's to approve: transcript notes stay off until he has (version below)
-  rec: 'They agreed to this call being recorded and to notes being made from it.',
-  recV: 'draft-1',
+  // written for the owner at his word (16 December 2026): his and Cillian's to adjust. The version is kept
+  // on the call with the day it was ticked (sales_call_note, recok)
+  rec: 'I told them this call was being recorded and that Ember AI would help make notes from it, and they agreed.',
+  recV: 'rec-1',
   paste:
-    'Paste the transcript of this call. It is read once to draft notes and is not kept: only the notes you save stay.',
+    'Paste the transcript of this call. It is read once to draft notes and is not kept: only the notes you save stay. Ember records nothing itself.',
   cut: 'This transcript is long, so the middle was left out of what Ember AI read.',
   notes: 'Drafted by Ember AI from the transcript. Check them against what was said before you rely on them.',
 };

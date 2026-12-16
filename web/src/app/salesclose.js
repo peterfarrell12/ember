@@ -413,6 +413,7 @@ export function closeLocal(ctx) {
         if (c.cancelledAt) refuse('closed');
         c.notes = String((p && p.notes) || '').slice(0, 6000);
         if (p && 'rec' in p) c.rec = slRecUrl(p.rec);
+        if (p && /^[a-z0-9-]{1,16}$/.test(p.recok || '')) c.recok = { v: p.recok };
         c.obj = slObjClean(p && p.obj);
       },
       salesCallClose: async (id, p = {}) => {

@@ -21,6 +21,7 @@ import {
   rebookWords,
   SHOW_ASK_MINS,
 } from '../src/app/salesnext.js';
+import { LEAD_CONSENT } from '../src/app/salescalls.js';
 
 const ev = (kind, body, at) => ({ kind, body: body || {}, at });
 const us = at => ev('talk', { dir: 'us', t: 'Hi' }, at),
@@ -153,6 +154,9 @@ test('what the lead’s side waits on: every line says whether it is in place an
   );
   assert.ok(off.every(c => c.t && c.line && c.who));
   assert.match(off[0].line, /draft-1/);
+  // the wording in use is not a draft
+  assert.equal(leadSideChecks(null, LEAD_CONSENT.v)[0].ok, true);
+  assert.equal(LEAD_CONSENT.v, 'lead-1');
   const on = leadSideChecks({ pub: true, email: true, pages: true }, 'lead-1');
   assert.deepEqual(
     on.map(c => c.ok),

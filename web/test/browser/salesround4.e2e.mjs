@@ -315,7 +315,7 @@ const seatWorld = () =>
   };
   const sent = pg => pg.evaluate(() => window.__slAiSent || []);
 
-  const pg = await aiPage({ width: 390, height: 844 });
+  const pg = await aiPage({ width: 390, height: 844 }, { salesTranscript: false });
   await step(
     'reply drafts: three asked for on a press, a promise left out, and nothing that reaches her sent',
     async () => {
