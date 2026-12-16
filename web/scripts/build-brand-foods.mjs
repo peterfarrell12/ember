@@ -208,7 +208,9 @@ export function rowFrom(p) {
   if (led && !shop) shop = led.shop;
   const got = fromOpenFoodFacts({
     product_name: name,
-    brands: brand,
+    /* A shop's name in front of its own product is dropped, as the brand beside it says it ("Tesco Greek
+       Style Yogurt"). A maker's is kept: "Heineken 0.0" and "Guinness Draught" are what the product is called. */
+    brands: ofShop(brand) ? brand : '',
     serving_quantity: p.serving_quantity,
     product_quantity: p.product_quantity,
     nutriments: {

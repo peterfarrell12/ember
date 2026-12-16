@@ -49,6 +49,11 @@ test('a shop is one spelling, and its own label carries its name', () => {
   ]);
   assert.equal(rowFrom(product({ product_name: 'Aldi Hot Chicken', brands: 'Everyday Essentials' })).row[15], 'Aldi');
   assert.equal(rowFrom(product({ product_name: '黑醋', brands: 'M&S' })).no, 'script');
+  assert.equal(
+    rowFrom(product({ product_name: 'Tesco Greek Style Yogurt', brands: 'Tesco' })).row[0],
+    'Greek Style Yogurt',
+  );
+  assert.equal(rowFrom(product({ product_name: 'Heineken 0.0', brands: 'Heineken' })).row[0], 'Heineken 0.0');
   // a label is a shop's own when most of its products name that shop; Heinz beside Morrisons is still Heinz
   const row = (brand, shop) => Object.assign(Array(16).fill(0), { 1: brand, 15: shop });
   const own = ownLabels([
@@ -83,7 +88,7 @@ test('where a product is sold comes from its countries, and from its barcode onl
 test('a row holds the label figures and nothing made up', () => {
   const { row } = rowFrom(product({ sugars_100g: '2.1', product_quantity: '37', unique_scans_n: '40' }));
   assert.deepEqual(row, [
-    'Cheese & onion',
+    'Tayto cheese & onion',
     'Tayto',
     526,
     6.1,
