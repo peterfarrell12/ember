@@ -243,7 +243,17 @@ begin
   assert public.sales_why(ws, current_date - 30, current_date - 20) = jsonb_build_object('from', current_date - 30, 'to', current_date - 20, 'lost', '[]'::jsonb, 'obj', '[]'::jsonb), 'nothing in a period nothing happened in';
   assert pg_temp.refused(format('select public.sales_why(%L, current_date, current_date - 1)', ws), 'bad_period'), 'a period runs forwards';
 
+  -- after they book: the coach's line as text, and a link only when it is https
+  perform public.sales_settings_save('{"pub":{"after":"  Bring a week of what you eat.  ","afterLink":"http://plain.example/x"}}');
+  assert public.sales_pub_after(ws) = '{"line":"Bring a week of what you eat.","link":""}'::jsonb, 'a link that is not https is not shown: ' || coalesce(public.sales_pub_after(ws)::text, 'null');
+  perform public.sales_settings_save('{"pub":{"after":"","afterLink":"https://video.example/intro"}}');
+  assert public.sales_pub_after(ws) ->> 'link' = 'https://video.example/intro', 'the coach''s own link';
+  assert public.sales_pub_call(mk) #>> '{after,link}' = 'https://video.example/intro', 'and it is on the lead''s own call page';
+  perform public.sales_settings_save('{}');
+  assert public.sales_pub_after(ws) is null, 'nothing written, nothing shown';
+
   set local role authenticated;
+  assert pg_temp.refused(format('select public.sales_pub_after(%L)', ws), 'permission denied'), 'the helper is the server''s';
   assert pg_temp.refused(format('select public.sales_mail_key(%L)', k), 'permission denied'), 'nobody works out a key';
   assert pg_temp.refused('select * from public.sales_mail_secret', 'permission denied'), 'or reads the secret';
   assert pg_temp.refused(format('select public.sales_call_by_key(%L)', mk), 'permission denied'), 'or looks a call up by one';

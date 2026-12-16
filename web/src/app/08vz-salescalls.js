@@ -575,6 +575,8 @@ A.slCallsEd = ({ tab } = {}) => {
       form: pub.form === true,
       qs: Array.isArray(pub.qs) ? pub.qs : [],
       intro: String(pub.intro || ''),
+      after: String(pub.after || ''),
+      afterLink: String(pub.afterLink || ''),
     },
   });
   // closed without saving (Escape, the cross): what was changed is still here when the sheet is opened again
@@ -858,6 +860,10 @@ function slcEdDraw() {
       ${slcSwitch('calls.mail', 'Email people about their call', ed.calls.mail !== false)}
       <p class="tiny muted" id="slcMailNote">${esc(SL_MAIL_WORDS.what)} ${esc(st && st.live ? SL_MAIL_WORDS.on : SL_MAIL_WORDS.off)}</p>
       <label class="f">A line at the top of both pages<input class="inp" data-on="slcSet" data-p="pub.intro" maxlength="400" value="${esc(ed.pub.intro)}" placeholder="Such as: a 30 minute call to see if we are a fit"></label>
+      <div class="grp">After they book</div>
+      <label class="f">How to prepare for the call<textarea class="inp" rows="2" data-on="slcSet" data-p="pub.after" maxlength="300" id="slcAfter" placeholder="Such as: have a think about what a good three months would look like">${esc(ed.pub.after || '')}</textarea></label>
+      <label class="f">A link of your own for them to open first<input class="inp" data-on="slcSet" data-p="pub.afterLink" maxlength="250" id="slcAfterLink" value="${esc(ed.pub.afterLink || '')}" placeholder="https://" autocapitalize="none" autocomplete="off"></label>
+      <p class="tiny muted">Shown once a call is booked, and on the page their own link opens. The link is shown as a link: Ember loads nothing from the other site.</p>
       <div class="grp">What they agree to before sending</div>
       <p class="small slc-consent">“${esc(LEAD_CONSENT.book(name))}”</p><p class="tiny muted">${esc(LEAD_CONSENT.foot)} This wording is Ember's and is the same for every coach. Add <b>&amp;from=instagram</b> to a link to see where people came from.</p>`;
   }
@@ -1013,6 +1019,9 @@ function slcEdOut() {
       };
     forms.push({ ...c, fid: f.fid });
   }
+  const afterLink = String(ed.pub.afterLink || '').trim();
+  if (afterLink && !linkOk(afterLink))
+    return { wrong: 'The link for after they book starts with https://', tab: 'pages' };
   const ids = qual.map(q => q.id);
   return {
     body: {
@@ -1034,6 +1043,10 @@ function slcEdOut() {
         intro: String(ed.pub.intro || '')
           .trim()
           .slice(0, 400),
+        after: String(ed.pub.after || '')
+          .trim()
+          .slice(0, 300),
+        afterLink,
       },
     },
   };
