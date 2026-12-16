@@ -553,6 +553,7 @@ declare global {
   const trmMoneyWords: typeof m42.trmMoneyWords;
   const termForClient: typeof m42.termForClient;
   const termLines: typeof m42.termLines;
+  const byOffer: typeof m42.byOffer;
   const PKG_KINDS: typeof m43.PKG_KINDS;
   const PKG_CAL: typeof m43.PKG_CAL;
   const PKG_COVERS: typeof m43.PKG_COVERS;
