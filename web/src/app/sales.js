@@ -162,6 +162,7 @@ export const SL_SRC = [
   ['fb', 'Facebook'],
   ['yt', 'YouTube'],
   ['wa', 'WhatsApp'],
+  ['dm', 'A direct message'],
   ['ref', 'A referral'],
   ['friend', 'A friend or client'],
   ['gym', 'At the gym'],
@@ -324,6 +325,22 @@ export function leadDay(at) {
   const d = new Date(at);
   if (isNaN(d.getTime())) return '';
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+/**
+ * A list's filter as a group for Marketing's email ("Email this group"): only the choices a group can
+ * hold (a stage, a source, one of the coach's tags), and '' when the filter has nothing a group can keep.
+ * It is the choices, never the people: the database counts the group again when a campaign goes.
+ * @param {{ stage?: string, src?: string, tag?: string }} f
+ */
+export function filterAud(f) {
+  const x = f || {},
+    a = {
+      who: 'lead',
+      ...(x.stage ? { stages: [x.stage] } : {}),
+      ...(x.src && x.src !== 'none' ? { src: [x.src] } : {}),
+      ...(x.tag ? { tags: [x.tag] } : {}),
+    };
+  return a.stages || a.src || a.tags ? a : null;
 }
 /**
  * @param {Lead[]} leads

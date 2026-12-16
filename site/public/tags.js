@@ -13,6 +13,7 @@
     ['yt', 'YouTube'],
     ['li', 'LinkedIn'],
     ['wa', 'WhatsApp'],
+    ['dm', 'A direct message'],
     ['email', 'An email'],
     ['ref', 'A referral'],
     ['partner', 'A partner'],

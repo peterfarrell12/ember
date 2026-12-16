@@ -132,6 +132,7 @@ test('every channel is one of the database list, and the starters are channels t
     'story',
     'post',
     'bio',
+    'dm',
     'other',
   ];
   for (const [k] of WP_CH) assert.ok(db.includes(k), k);
@@ -255,4 +256,12 @@ test('the page beside the editor: the Worker drawing, styles written in, cover f
   const app = previewDoc(p, { inApp: true });
   assert.doesNotMatch(app, /€120/);
   assert.match(app, /Where\?/);
+});
+
+test('a link for a message is the address alone, and DMs is one of the links a page starts with', async () => {
+  const { msgLink, WP_STARTERS: st, wpChWords: words } = await import('../src/app/webpage.js');
+  assert.equal(msgLink('dara', 'dm'), 'embertrain.com/dara?s=dm');
+  assert.equal(msgLink('dara'), 'embertrain.com/dara');
+  assert.ok(st.some(x => x[0] === 'dm' && x[2] === 'dm'));
+  assert.equal(words('dm'), 'Direct messages');
 });

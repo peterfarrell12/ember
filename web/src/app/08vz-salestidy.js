@@ -32,7 +32,7 @@ function slToolsRow() {
       ? `<button class="link" data-act="slViewDrop" data-id="${esc(cur.id)}" id="slViewDrop">Remove this view</button>`
       : '',
     tools = sltOn()
-      ? `<div class="sl-tools-r"><button class="btn sm ghost" data-act="slBulk" id="slBulkBtn">${ic('check')} Change several</button><button class="btn sm ghost" data-act="slImport" id="slImportBtn">${ic('upload')} Bring in a list</button><button class="btn sm ghost" data-act="slExport" id="slExportBtn">${ic('out')} Export</button></div>`
+      ? `<div class="sl-tools-r"><button class="btn sm ghost" data-act="slBulk" id="slBulkBtn">${ic('check')} Change several</button><button class="btn sm ghost" data-act="slImport" id="slImportBtn">${ic('upload')} Bring in a list</button><button class="btn sm ghost" data-act="slExport" id="slExportBtn">${ic('out')} Export</button>${typeof mkMailOn === 'function' && mkMailOn() && filterAud(SLS.f) ? `<button class="btn sm ghost" data-act="slMailGroup" id="slMailGroup">${ic('send')} Email this group</button>` : ''}</div>`
       : '';
   if (!chips && !save && !tools && !dups) return '';
   return `<div class="sl-tools" id="slTools">${chips || save || drop ? `<div class="sl-vws" id="slViews" aria-label="Saved views">${chips}${save}${drop}</div>` : ''}${tools}${
@@ -437,4 +437,10 @@ A.slBkGo = async () => {
     sltBulkDraw();
     toast(slWhy(e));
   }
+};
+
+/** the list as filtered, handed to Marketing as a group: nothing is sent, a campaign is started for it */
+A.slMailGroup = () => {
+  const aud = filterAud(SLS.f);
+  if (aud) A.mkOpen({ aud });
 };

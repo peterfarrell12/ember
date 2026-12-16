@@ -51,6 +51,7 @@ export const WP_CH = /** @type {const} */ ([
   ['fb', 'Facebook'],
   ['yt', 'YouTube'],
   ['wa', 'WhatsApp'],
+  ['dm', 'Direct messages'],
   ['li', 'LinkedIn'],
   ['email', 'Email'],
   ['bio', 'Link in bio'],
@@ -73,13 +74,19 @@ export const wpChWords = ch => {
   return c ? c[1] : '';
 };
 
-/** The four links every page starts with, so what the old page counted (bio, story, post, QR) carries on. */
+/** The links every page starts with: what the old page counted (bio, story, post, QR), and one for direct messages. */
 export const WP_STARTERS = /** @type {const} */ ([
   ['bio', 'Link in bio', 'bio'],
   ['story', 'Stories', 'story'],
   ['post', 'Posts', 'post'],
   ['qr', 'QR code', 'qr'],
+  ['dm', 'DMs', 'dm'],
 ]);
+/**
+ * A link as it reads best pasted into a message: the address alone, with no "https://" in front and no
+ * words around it. Message apps make it a link by themselves.
+ */
+export const msgLink = (slug, code) => webLink(slug, code).replace(/^https?:\/\//, '');
 
 /** A link's code from its name: small letters, numbers and hyphens, 24 at most, not one already taken. */
 export function linkCode(label, taken = []) {

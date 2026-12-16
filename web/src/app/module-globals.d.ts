@@ -1063,6 +1063,8 @@ declare global {
   const importWords: typeof m77.importWords;
   const AUD_WHO: typeof m77.AUD_WHO;
   const AUD_DAYS: typeof m77.AUD_DAYS;
+  const AUD_READY: typeof m77.AUD_READY;
+  const audReadyName: typeof m77.audReadyName;
   const audClean: typeof m77.audClean;
   const mkAudWords: typeof m77.mkAudWords;
   const audCount: typeof m77.audCount;
@@ -1502,6 +1504,7 @@ declare global {
   const sameLead: typeof m97.sameLead;
   const leadSearch: typeof m97.leadSearch;
   const leadDay: typeof m97.leadDay;
+  const filterAud: typeof m97.filterAud;
   const leadFilter: typeof m97.leadFilter;
   const filterWords: typeof m97.filterWords;
   const SL_QUIET_DAYS: typeof m97.SL_QUIET_DAYS;
@@ -1582,6 +1585,7 @@ declare global {
   const WP_CH: typeof m101.WP_CH;
   const wpChWords: typeof m101.wpChWords;
   const WP_STARTERS: typeof m101.WP_STARTERS;
+  const msgLink: typeof m101.msgLink;
   const linkCode: typeof m101.linkCode;
   const codeOk: typeof m101.codeOk;
   const webLink: typeof m101.webLink;

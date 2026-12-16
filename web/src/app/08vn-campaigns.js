@@ -43,6 +43,7 @@ function campStandRpc(st, name, a) {
       const x = audClean(aud);
       return st.people.filter(
         p =>
+          (!x.ready || (p.rd || []).includes(x.ready)) &&
           (!x.who || p.kind === x.who) &&
           (!x.stages.length || x.stages.includes(p.stage)) &&
           (!x.src.length || x.src.includes(p.src)) &&
@@ -273,15 +274,20 @@ A.mkRetry = () => {
   render();
 };
 A.mkSender = () => A.stOpen({ sec: 'mail' });
-/** Email, opened from elsewhere: A.mkOpen({ sub: 'people' | 'camps', tag }) */
+/**
+ * Email, opened from elsewhere: A.mkOpen({ sub: 'people' | 'camps', tag }), or with { aud } (a group's
+ * choices, as Sales' "Email this group" hands over) to start a campaign for that group.
+ */
 A.mkOpen = (d = {}) => {
   closeAll();
   MK.v = 'mail';
   MK.sub = d.sub === 'people' ? 'people' : 'camps';
   MK.ed = MK.rep = null;
   if (d.tag) MK.f = { st: '', kind: '', tag: d.tag };
-  if (S.tab !== 'mkt') return A.tab({ tab: 'mkt' });
-  render();
+  MK.nextAud = d.aud && mkMailOn() ? audClean(d.aud) : null;
+  if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+  else render();
+  if (MK.nextAud) setTimeout(() => MK.nextAud && A.mkNew(), 60);
 };
 const mkPill = s => `<span class="mk-st t-${s.tone}">${esc(s.w)}</span>`;
 
@@ -681,7 +687,7 @@ function mkCamps() {
 }
 A.mkNew = (d, el) => {
   openSheet(
-    `${sh('New campaign')}<div class="sheet-b stack" id="mkNewList"><button class="mk-pick" data-act="mkNewGo" data-from="blank"><b>Blank</b><span class="small muted">Start from an empty page</span></button>
+    `${sh('New campaign')}<div class="sheet-b stack" id="mkNewList">${MK.nextAud ? `<p class="small" id="mkNewFor"><b>For:</b> ${esc(mkAudWords(MK.nextAud, { stages: mkStages(), srcWords: mkSrcName }))}. You can change who it goes to before anything is sent.</p>` : ''}<button class="mk-pick" data-act="mkNewGo" data-from="blank"><b>Blank</b><span class="small muted">Start from an empty page</span></button>
     <div class="grp">Starters</div>${CAMP_STARTERS.map(s => `<button class="mk-pick" data-act="mkNewGo" data-from="s:${s.id}"><b>${esc(s.n)}</b><span class="small muted">${esc(s.d)}</span></button>`).join('')}
     <p class="tiny muted">A starter is a shape with prompts in square brackets for you to write over. It cannot be sent until every prompt is replaced.</p>
     ${(CO.mailTpl || []).length ? `<div class="grp">Your templates</div>${CO.mailTpl.map(t => `<div class="mk-pick-w"><button class="mk-pick" data-act="mkNewGo" data-from="t:${esc(t.id)}"><b>${esc(t.n)}</b><span class="small muted ell">${esc(t.subject || 'No subject')}</span></button><button class="icon-btn" data-act="mkTplDrop" data-id="${esc(t.id)}" aria-label="Remove the template ${esc(t.n)}">${ic('trash')}</button></div>`).join('')}` : ''}</div>`,
@@ -699,17 +705,20 @@ A.mkNewGo = async ({ from }) => {
     : from.startsWith('t:')
       ? (CO.mailTpl || []).find(t => 't:' + t.id === from)
       : null;
+  const aud = MK.nextAud;
+  MK.nextAud = null;
   closeAll();
-  await mkCreate(
-    src
+  await mkCreate({
+    ...(src
       ? { name: src.n, subject: src.subject, preview: src.preview, blocks: JSON.parse(JSON.stringify(src.blocks)) }
-      : { blocks: [{ t: 'p', x: 'Hi {first_name},\n\n' }] },
-  );
+      : { blocks: [{ t: 'p', x: 'Hi {first_name},\n\n' }] }),
+    ...(aud ? { aud } : {}),
+  });
 };
 async function mkCreate(p, extra) {
   try {
     const c = await mkRpc('mkt_campaign_save', { p_id: null, p });
-    MK.camps.unshift({ ...c, blocks: undefined });
+    (MK.camps = MK.camps || []).unshift({ ...c, blocks: undefined });
     mkEdOpen(c, extra);
   } catch (e) {
     toast(
@@ -957,13 +966,15 @@ function mkAudHtml() {
   const ed = MK.ed,
     a = ed.c.aud,
     all = MK.people || [],
-    stages = [...new Set(all.map(p => p.stage).filter(Boolean))],
-    srcs = [...new Set(all.map(p => p.src).filter(Boolean))],
-    tags = tagsOf(all),
+    // a choice the group already holds is always shown, even when nobody on the list has it today
+    stages = [...new Set([...all.map(p => p.stage), ...a.stages].filter(Boolean))],
+    srcs = [...new Set([...all.map(p => p.src), ...a.src].filter(Boolean))],
+    tags = [...new Set([...tagsOf(all), ...a.tags])],
     lists = CO.mailLists || [],
     chip = (k, v, l) =>
       `<button type="button" class="mk-chip" data-act="mkAudT" data-k="${k}" data-v="${esc(v)}" aria-pressed="${a[k].includes(v)}">${esc(l)}</button>`;
-  return `<div class="seg mk-who" role="group" aria-label="Who">${AUD_WHO.map(([v, l]) => `<button type="button" data-act="mkAudWho" data-v="${v}" aria-pressed="${a.who === v}">${l}</button>`).join('')}</div>
+  return `<div class="seg mk-who" role="group" aria-label="Who">${AUD_WHO.map(([v, l]) => `<button type="button" data-act="mkAudWho" data-v="${v}" aria-pressed="${!a.ready && a.who === v}">${l}</button>`).join('')}</div>
+    <div class="mk-aud-g" id="mkReady"><span class="tiny muted">Or a ready-made group from Sales</span><div class="mk-chips">${AUD_READY.map(([k, l, d]) => `<button type="button" class="mk-chip" data-act="mkAudReady" data-v="${k}" aria-pressed="${a.ready === k}" title="${esc(d)}">${esc(l)}</button>`).join('')}</div></div>
     ${stages.length && a.who !== 'own' ? `<div class="mk-aud-g"><span class="tiny muted">At the stage</span><div class="mk-chips">${stages.map(k => chip('stages', k, mkStageName(k))).join('')}</div></div>` : ''}
     ${srcs.length && a.who !== 'own' ? `<div class="mk-aud-g"><span class="tiny muted">Who came from</span><div class="mk-chips">${srcs.map(k => chip('src', k, mkSrcName(k))).join('')}</div></div>` : ''}
     ${
@@ -1014,7 +1025,14 @@ function mkAudChanged() {
 A.mkAudWho = ({ v }) => {
   const a = MK.ed.c.aud;
   a.who = v;
+  delete a.ready;
   if (v === 'own') a.stages = a.src = [];
+  mkAudChanged();
+};
+A.mkAudReady = ({ v }) => {
+  const a = MK.ed.c.aud;
+  // one ready-made group at a time; pressing it again goes back to everyone
+  MK.ed.c.aud = audClean(a.ready === v ? { tags: a.tags } : { ready: v, tags: a.tags });
   mkAudChanged();
 };
 A.mkAudT = ({ k, v }) => {

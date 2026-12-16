@@ -8,6 +8,7 @@
 //   node web/test/browser/marketing.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { serve, browser, act, settle } from '../qa/boot.mjs';
 
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
@@ -310,6 +311,41 @@ try {
     assert.match(await desk.textContent('#slOn'), /From TikTok/);
     assert.equal(await desk.locator('#mhTbl .mh-r[data-code="story"] .mh-open').count(), 0);
   });
+  await step('Sales hands a filtered list to Email as a group, and a ready-made group is one press', async () => {
+    await desk.evaluate(() => {
+      window.__campStand.people = [
+        { k: 'e:q@x.test', kind: 'lead', first: 'Quinn', last: 'Test', st: 'ok', src: 'ig', rd: ['quiet'] },
+        { k: 'e:r@x.test', kind: 'lead', first: 'Rory', last: 'Test', st: 'none', src: 'ig', rd: ['quiet'] },
+        { k: 'e:s@x.test', kind: 'lead', first: 'Sile', last: 'Test', st: 'ok', src: 'ig' },
+      ];
+    });
+    await act(desk, 'slOpen', { src: 'ig' });
+    await desk.waitForSelector('#slMailGroup');
+    await desk.click('#slMailGroup');
+    await desk.waitForSelector('#mkNewFor');
+    assert.match(await desk.textContent('#mkNewFor'), /Your leads, who came from Instagram/);
+    await desk.click('#mkNewList [data-from="blank"]');
+    await desk.waitForSelector('#mkAud');
+    assert.equal(
+      await desk.getAttribute('#mkAud [data-act="mkAudT"][data-k="src"][data-v="ig"]', 'aria-pressed'),
+      'true',
+    );
+    await desk.waitForFunction(() => /2\s*people get it/.test(document.querySelector('#mkCount').textContent));
+    await desk.click('#mkReady [data-v="quiet"]');
+    assert.equal(await desk.getAttribute('#mkReady [data-v="quiet"]', 'aria-pressed'), 'true');
+    await desk.waitForFunction(() => /1\s*person gets it/.test(document.querySelector('#mkCount').textContent));
+    const count = await desk.textContent('#mkCount');
+    assert.match(count, /Went quiet/);
+    assert.match(count, /1 left out/);
+    await shot(desk, 'group-ready-1440');
+    await act(desk, 'mkEdBack');
+    await settle(desk, 300);
+    // with no filter a group can hold, Sales offers nothing
+    await act(desk, 'slOpen', { link: 'bio', linkName: 'Instagram bio' });
+    await desk.waitForSelector('#slOn');
+    assert.equal(await desk.locator('#slMailGroup').count(), 0);
+    await mkt(desk, 'links');
+  });
   await step('the period can be changed, and the table is asked for again', async () => {
     await mkt(desk, 'links');
     await desk.selectOption('#mhPer', '7');
@@ -427,6 +463,45 @@ try {
       });
       await pg.context().close();
     }
+  // the public page as the site draws it, with the longest head a coach is likely to write: Get in touch is on
+  // the first screen of a phone (inside the first 700 px), so a tap from a message needs no scroll
+  for (const width of [390, 320])
+    await step(`the public page keeps Get in touch on the first screen at ${width}`, async () => {
+      const { pageHtml } = await import('../../../site/src/page.js');
+      const css = readFileSync(new URL('../../../site/public/_p/page.css', import.meta.url), 'utf8');
+      const cx = await br.newContext({ viewport: { width, height: 700 } });
+      const pg = await cx.newPage();
+      await pg.route('**/*', r =>
+        r.fulfill({
+          status: 200,
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#888"/></svg>',
+        }),
+      );
+      const html = pageHtml(
+        {
+          slug: 'dara',
+          name: 'Dara Ni Bhriain Coaching',
+          headline: 'Strength coaching for busy parents who want to feel strong again',
+          sub: 'Online, from Galway. Twelve week blocks, one call a fortnight, and a plan that fits your week.',
+          about: 'About',
+          ord: ['about'],
+          open: true,
+          brand: '#1f6f50',
+          listed: true,
+          book: 'https://cal.example.test/x',
+          cover: '00000000-0000-0000-0000-000000000001/abcdefgh.jpg',
+          photo:
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        },
+        {},
+      );
+      await pg.setContent(html.replace('<link rel="stylesheet" href="/_p/page.css">', `<style>${css}</style>`));
+      const b = await pg.locator('.cta .go').boundingBox();
+      assert.ok(b && b.y + b.height <= 700, `Get in touch ends at ${b && Math.round(b.y + b.height)}`);
+      assert.ok((await pg.locator('.who h1').boundingBox()).y < b.y);
+      await cx.close();
+    });
   for (const pg of [fresh, desk, sp, adm]) assert.deepEqual(pg.qaErrors, []);
 } finally {
   await br.close();

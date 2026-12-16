@@ -320,3 +320,30 @@ test('the export names sources, never a person, shows money only where asked, an
   };
   assert.match(mktSourcesCsv(bad, name, false).split('\n')[1], /^"'=HYPERLINK/);
 });
+
+test('a ready-made group is a choice kept with the group, and an unknown word is dropped', async () => {
+  const { audClean, mkAudWords, groupWords, AUD_READY } = await import('../src/app/campaigns.js');
+  assert.deepEqual(
+    AUD_READY.map(r => r[0]),
+    ['notnow', 'nobook', 'quiet', 'past'],
+  );
+  assert.equal(audClean({ ready: 'notnow' }).ready, 'notnow');
+  assert.equal('ready' in audClean({ ready: 'everyone-please' }), false);
+  assert.equal('ready' in audClean({ who: 'lead' }), false);
+  assert.match(mkAudWords({ ready: 'quiet' }), /^Went quiet/);
+  assert.match(mkAudWords({ ready: 'past', tags: ['vip'] }), /^Past clients.*tagged vip/);
+  assert.equal(groupWords({ ready: 'nobook' }), 'people who enquired but never booked a call');
+});
+
+test('a Sales filter becomes a group only from what a group can hold', async () => {
+  const { filterAud } = await import('../src/app/sales.js');
+  assert.equal(filterAud({}), null);
+  assert.equal(filterAud({ who: 'u1', from: '2026-12-01', link: 'bio' }), null);
+  assert.equal(filterAud({ src: 'none' }), null);
+  assert.deepEqual(filterAud({ stage: 'nurture', src: 'ig', tag: 'vip' }), {
+    who: 'lead',
+    stages: ['nurture'],
+    src: ['ig'],
+    tags: ['vip'],
+  });
+});

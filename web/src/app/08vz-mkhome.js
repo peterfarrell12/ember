@@ -275,7 +275,7 @@ function mhLinks() {
         ${num(r.visits, 'Visits')}${num(r.leads, 'Enquiries')}${num(r.booked, 'Calls booked')}${num(r.showed, 'Showed')}${num(r.won, 'Clients')}${cash ? `<span class="mh-c tn" data-w="Collected"><span class="mh-cw tiny muted">Collected</span>${typeof r.collected === 'number' && r.collected ? esc(mhMoney(r.collected)) : '<span class="muted">–</span>'}</span>` : ''}
         <span class="mh-a">${
           live
-            ? `<button class="icon-btn" data-act="wpLinkCopy" data-code="${esc(r.code)}" aria-label="Copy the link for ${name}">${ic('copy')}</button><button class="icon-btn" data-act="wpQr" data-code="${esc(r.code)}" aria-label="QR code for ${name}">${ic('grid')}</button><button class="icon-btn" data-act="wpLinkGone" data-code="${esc(r.code)}" aria-label="Retire ${name}">${ic('x')}</button>`
+            ? `<button class="icon-btn" data-act="wpLinkCopy" data-code="${esc(r.code)}" aria-label="Copy the link for ${name}">${ic('copy')}</button><button class="icon-btn" data-act="wpLinkMsg" data-code="${esc(r.code)}" aria-label="Copy ${name} for a message" title="Copy for a message">${ic('chat')}</button><button class="icon-btn" data-act="wpQr" data-code="${esc(r.code)}" aria-label="QR code for ${name}">${ic('grid')}</button><button class="icon-btn" data-act="wpLinkGone" data-code="${esc(r.code)}" aria-label="Retire ${name}">${ic('x')}</button>`
             : ''
         }</span></div>`;
     })

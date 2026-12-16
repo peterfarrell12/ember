@@ -34,6 +34,13 @@ async function wpLoad(force) {
         const made = await api.pageLinkAdd({ code, label, ch }).catch(() => null);
         if (made) WEB.links.push(made);
       }
+    } else if (CG.page && CG.page.slug && !(CO.wpDm || WEB.links.some(l => l.code === 'dm' || l.ch === 'dm'))) {
+      // a page made before the DMs link existed gets it once; retired or renamed, it is not made again
+      const dm = WP_STARTERS.find(x => x[0] === 'dm');
+      const made = await api.pageLinkAdd({ code: dm[0], label: dm[1], ch: dm[2] }).catch(() => null);
+      if (made) WEB.links.push(made);
+      CO.wpDm = 1;
+      saveCO();
     }
   } catch (e) {
     WEB.links = WEB.links || [];
@@ -82,7 +89,7 @@ function wpLinksHtml(f) {
       r =>
         `<div class="wp-l${r.gone ? ' gone' : ''}"><span class="wp-l-n"><b class="small ell">${esc(r.label)}</b><span class="tiny muted">${r.code ? esc(wpChWords(r.ch)) + ' · ?s=' + esc(r.code) : 'The plain address'}${r.gone ? ' · Retired' : ''}</span></span><span class="tn small wp-l-f wp-v" title="Visits">${r.v}</span><span class="tn small wp-l-f wp-e" title="Enquiries">${r.l}</span><span class="tiny muted wp-l-f wp-r">${r.rate === null ? '' : r.rate + '%'}</span><span class="wp-l-a">${
           r.code && !r.gone
-            ? `<button class="icon-btn" data-act="wpLinkCopy" data-code="${esc(r.code)}" aria-label="Copy the link for ${esc(r.label)}">${ic('copy')}</button><button class="icon-btn" data-act="wpQr" data-code="${esc(r.code)}" aria-label="QR code for ${esc(r.label)}">${ic('grid')}</button><button class="icon-btn" data-act="wpLinkGone" data-code="${esc(r.code)}" aria-label="Retire ${esc(r.label)}">${ic('x')}</button>`
+            ? `<button class="icon-btn" data-act="wpLinkCopy" data-code="${esc(r.code)}" aria-label="Copy the link for ${esc(r.label)}">${ic('copy')}</button><button class="icon-btn" data-act="wpLinkMsg" data-code="${esc(r.code)}" aria-label="Copy ${esc(r.label)} for a message" title="Copy for a message">${ic('chat')}</button><button class="icon-btn" data-act="wpQr" data-code="${esc(r.code)}" aria-label="QR code for ${esc(r.label)}">${ic('grid')}</button><button class="icon-btn" data-act="wpLinkGone" data-code="${esc(r.code)}" aria-label="Retire ${esc(r.label)}">${ic('x')}</button>`
             : ''
         }</span></div>`,
     )
@@ -97,6 +104,8 @@ function wpLinksHtml(f) {
 const wpCodeLink = code => (CG.page ? webLink(CG.page.slug, code) : '');
 A.wpCopy = () => CG.page && copyText(webLink(CG.page.slug), 'Link copied.');
 A.wpLinkCopy = d => copyText(wpCodeLink(d.code), 'Link copied.');
+/** the address alone, for pasting into a direct message */
+A.wpLinkMsg = d => CG.page && copyText(msgLink(CG.page.slug, d.code), 'Copied, ready to paste into a message.');
 A.wpLinkNew = () => {
   openSheet(
     `${sh('A new link')}<div class="sheet-b">
