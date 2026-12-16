@@ -360,6 +360,17 @@ test("a campaign: laid out from its blocks for each person, every word escaped, 
   assert.equal(r2("coach_news", "coach", { subject: "March news", body: "Hello" }, ctx).subject, "March news");
 });
 
+test("an email of a follow-up set is the campaign's layout: the same words, the server's footer and unsubscribe", async () => {
+  const { render: r2 } = await import("../functions/_shared/mail-layouts.js");
+  const ctx = { appUrl: "https://app.embertrain.test", sender: SENDER, unsubUrl: "https://app.embertrain.test/email.html?u=" + KEY, body: BODY, siteUrl: "https://embertrain.test", picBase: "https://x.supabase.test/storage/v1/object/public/mail-pictures" };
+  const m = r2("sequence", "coach", { c: CID, first: "Aoife" }, ctx);
+  assert.equal(m.subject, "Spring places, Aoife");
+  assert.match(m.html, /Unsubscribe/);
+  assert.match(m.text, /Unsubscribe: /);
+  // its words gone (the email was taken out of the set): nothing is sent
+  assert.equal(r2("sequence", "coach", { c: CID, first: "Aoife" }, { ...ctx, body: null }), null);
+});
+
 test("the due run: a campaign's words are read once for everyone it goes to, and a row whose words are gone fails", async () => {
   const { handler, svc, log, state } = setup();
   let reads = 0;

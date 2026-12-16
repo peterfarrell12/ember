@@ -202,7 +202,7 @@ A.slOpen = (d = {}) => {
   else if (d.view) SLS.view = d.view;
   else {
     SLS.f = {};
-    for (const k of ['stage', 'from', 'to', 'who', 'src', 'tag']) if (d[k]) SLS.f[k] = d[k];
+    for (const k of ['stage', 'from', 'to', 'who', 'src', 'tag', 'link', 'linkName']) if (d[k]) SLS.f[k] = d[k];
     if (d.quiet) SLS.f.quiet = true;
     SLS.q = '';
     SLS.view = 'list';

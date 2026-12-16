@@ -324,8 +324,9 @@ function slDetails(l) {
     ${f('tags', 'Tags, with commas between', (l.tags || []).join(', '), 'maxlength="200" placeholder="Such as: runner, new mum"')}
     <label class="f sl-df">Where they came from<select class="inp" data-slf="src" ${l.src ? 'disabled' : ''}><option value="">Not known</option>${SL_SRC.map(([k, w]) => `<option value="${k}" ${k === l.src ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select></label>
     ${slnRefField(l)}
-    ${l.tag ? `<p class="small" id="slLinkTag">Came in on the link tagged <b>${esc(l.tag)}</b>.</p>` : ''}
-    ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}</section>`;
+    ${l.tag ? `<p class="small" id="slLinkTag">Came in on the link ${slLinkLabel(l.tag) ? `<b>${esc(slLinkLabel(l.tag))}</b> (tagged ${esc(l.tag)})` : `tagged <b>${esc(l.tag)}</b>`}.</p>` : ''}
+    ${l.src ? '<p class="tiny muted">Where someone first came from is kept as it was.</p>' : ''}
+    ${typeof mkSetLeadRow === 'function' ? mkSetLeadRow(l) : ''}</section>`;
 }
 document.addEventListener('change', async e => {
   const el = /** @type {HTMLInputElement} */ (e.target),
@@ -565,3 +566,9 @@ A.slScDel = async ({ id }) => {
     toast(slWhy(e));
   }
 };
+
+/* the coach's own name for a tracked link of their page (Marketing's Links and sources), where the page's list
+   has been read on this device; otherwise the tag stands as it is */
+// eslint-disable-next-line no-undef
+const slLinkLabel = code =>
+  ((typeof WEB !== 'undefined' && WEB.links) || []).find(x => x.code === String(code || '').toLowerCase())?.label || '';

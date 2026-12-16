@@ -1053,3 +1053,32 @@ test('the 80% warning is not missed when requests overlap and none of them cross
   await ask(s.handle, coachAsk);
   assert.deepEqual(told, [['2026-11-19', 'coach', 0.8]], 'told once by this server, and the database keeps it to once a day');
 });
+
+test('content_draft: a coach-side draft with a check that drops a promised result and keeps the rest', async () => {
+  const { contentDraftCheck, CONTENT_PLATFORMS } = await import('../functions/_shared/content-draft.js');
+  const t = TASKS.content_draft;
+  assert.equal(t.feature, 'coach');
+  assert.equal(t.check, contentDraftCheck);
+  assert.ok(!t.business, 'it is given no lead, figure or transcript');
+  const said = t.build({ ask: 'three posts on protein', page: 'I coach busy parents.', avoid: 'journey', n: '3', tone: '' });
+  assert.match(said, /Never name a person/);
+  assert.match(said, /journey/);
+  const got = contentDraftCheck(
+    JSON.stringify({
+      ideas: [
+        { title: 'Protein at breakfast', platform: 'ig', hook: 'Most breakfasts are missing one thing.', caption: 'Add eggs or yoghurt to breakfast. You will lose 10 kg in 4 weeks. Try it tomorrow.' },
+        { title: 'A made-up place', platform: 'snapchat', hook: 'Hello', caption: '' },
+        { title: '', hook: 'No title', caption: 'x' },
+        'not an idea',
+      ],
+    }),
+  );
+  assert.equal(got.ideas.length, 2);
+  assert.doesNotMatch(got.ideas[0].caption, /10 kg/);
+  assert.match(got.ideas[0].caption, /Add eggs or yoghurt to breakfast\. Try it tomorrow\./);
+  assert.ok(got.dropped.length >= 1, 'what was taken out is said');
+  assert.equal(got.ideas[1].platform, 'other', 'a place outside the list is never kept as typed');
+  assert.ok(CONTENT_PLATFORMS.some(p => p[0] === 'ig'));
+  assert.equal(contentDraftCheck('no json here'), null);
+  assert.equal(contentDraftCheck({ ideas: [] }), null);
+});

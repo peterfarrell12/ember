@@ -10,7 +10,8 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000ca0c1', 'coach@camp.invalid'),
   ('00000000-0000-0000-0000-0000000ca0c2', 'Aoife@Camp.invalid'),
   ('00000000-0000-0000-0000-0000000ca0c3', 'cian@camp.invalid'),
-  ('00000000-0000-0000-0000-0000000ca0c4', 'coach2@camp.invalid');
+  ('00000000-0000-0000-0000-0000000ca0c4', 'coach2@camp.invalid'),
+  ('00000000-0000-0000-0000-0000000ca0c5', 'Lena@Lead.test');
 insert into public.coach_links (id, coach_id, client_id, code, status, coach_name, client_name) values
   ('ca000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000ca0c1', '00000000-0000-0000-0000-0000000ca0c2',
    'CAMPAAA1', 'active', 'Dara Coach', 'Aoife Byrne'),
@@ -40,6 +41,7 @@ declare
   coach uuid := '00000000-0000-0000-0000-0000000ca0c1';
   aoife uuid := '00000000-0000-0000-0000-0000000ca0c2';
   coach2 uuid := '00000000-0000-0000-0000-0000000ca0c4';
+  lena uuid := '00000000-0000-0000-0000-0000000ca0c5';
   link1 text := 'l:ca000000-0000-0000-0000-000000000001';
   say jsonb := '{"how":"site","when":"2025 to 2026","note":"My old newsletter form","v":"import-1","yes":true}';
   r jsonb;
@@ -451,6 +453,47 @@ begin
   if not exists (select 1 from public.email_consents c where c.ws = coach and c.email = 'niamh@list.test') then
     raise exception 'removing a contact removed their consent record';
   end if;
+
+  -- ---------- a lead becomes a client: their consent neither doubles nor drops (round 2, B7) ----------
+  -- Lena ticked the box on a form and pressed the link, as a lead. She then accepts an invitation with the
+  -- same address. From that moment she is one contact, a client, and her own switch starts as she left it.
+  perform public.email_consent_put(coach, 'lena@lead.test', 'marketing', 'form', 'enquiry-1', '{"first":"Lena"}', true);
+  select c.token into tok from public.email_confirms c where c.ws = coach and c.email = 'lena@lead.test' and c.done_at is null;
+  perform public.mkt_news_confirm(tok);
+  if has_leads then
+    insert into public.coach_leads (ws, first, last, email, stage, kind, src)
+      values (coach, 'Lena', 'Lead', 'lena@lead.test', 'won', 'won', 'ig');
+  else
+    perform public.mkt_contact_save('{"first":"Lena","email":"lena@lead.test"}'::jsonb);
+  end if;
+  n := (public.mkt_audience('{}'::jsonb) ->> 'n')::bigint;
+  if public.mkt_state(coach, 'lena@lead.test') <> 'ok' then raise exception 'B7: the lead''s consent does not stand'; end if;
+  insert into public.coach_links (id, coach_id, client_id, code, status, coach_name, client_name, accepted_at) values
+    ('ca000000-0000-0000-0000-000000000005', coach, lena, 'CAMPAAA5', 'active', 'Dara Coach', 'Lena Lead', now());
+  -- one row, and it is the client's: the address no longer reaches the coach's app
+  j := public.mkt_contacts();
+  if (select count(*) from jsonb_array_elements(j) x where x ->> 'k' = 'l:ca000000-0000-0000-0000-000000000005') <> 1 then
+    raise exception 'B7: a lead who became a client is not one client row: %', j;
+  end if;
+  if j::text ilike '%lena@lead.test%' then raise exception 'B7: a new client''s address still reaches the coach''s app'; end if;
+  -- not dropped: still in the group, counted once
+  if (public.mkt_audience('{}'::jsonb) ->> 'n')::bigint <> n then
+    raise exception 'B7: becoming a client changed who a campaign reaches: % then %', n, public.mkt_audience('{}'::jsonb) ->> 'n';
+  end if;
+  if (select count(*) from public.mkt_audience_rows(coach, '{}'::jsonb) x where x.email = 'lena@lead.test' and x.st = 'ok') <> 1 then
+    raise exception 'B7: a lead who became a client would be emailed twice, or not at all';
+  end if;
+  -- her own switch starts as she left it, and from here it decides
+  perform pg_temp.as_user(lena);
+  if not public.coach_news_get() then raise exception 'B7: the client''s switch did not start as the lead left it'; end if;
+  perform public.coach_news_set(false);
+  perform pg_temp.as_user(coach);
+  if (select count(*) from public.mkt_audience_rows(coach, '{}'::jsonb) x where x.email = 'lena@lead.test' and x.st = 'ok') <> 0 then
+    raise exception 'B7: a client who switched news off is still in the group';
+  end if;
+  -- and the coach's statement cannot switch it back on for her
+  perform public.mkt_contact_save(jsonb_build_object('k', 'l:ca000000-0000-0000-0000-000000000005', 'tags', '[]'::jsonb, 'say', say));
+  if public.mkt_state(coach, 'lena@lead.test') = 'ok' then raise exception 'B7: a coach''s statement stood for a client'; end if;
 
   raise notice 'all checks passed';
 end;

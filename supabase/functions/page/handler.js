@@ -89,8 +89,12 @@ export function createHandler({
     if (method !== "POST") return { status: 405, body: { error: "method" } };
     // only the Worker may call this: it holds the robot checks and gives the visitor's network. Without the key
     // set on both sides nothing is taken, so the form says it could not send
-    if (!keyOk(sent, pageKey)) return { status: 403, body: { error: "not_ready" } };
     const b = body && typeof body === "object" ? body : null;
+    // "is the key in place?" (the admin's switch-on list asks through the Worker): two yes-or-no answers, never
+    // the key, and nothing else is done for this request
+    if (b && b.ask === "key")
+      return { status: 200, body: { has: !!pageKey, match: keyOk(sent, pageKey) } };
+    if (!keyOk(sent, pageKey)) return { status: 403, body: { error: "not_ready" } };
     // a download: the key is all there is; the answer is a short-lived link to the file, or gone
     if (b && typeof b.download === "string") {
       const k = b.download.trim().toLowerCase();

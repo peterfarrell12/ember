@@ -258,6 +258,22 @@ function schemaOf(p, url) {
 }
 
 /**
+ * Where "Book a first call" goes. Ember's own booking page when the coach's is open (`booking`, one yes or no
+ * from coach_page_web), carrying the link this visit came through so the call keeps its source; else the coach's
+ * own outside link; else nowhere, and no button is drawn.
+ * @returns {{ href: string, own: boolean }}
+ */
+export function bookOf(p, code) {
+  const slug = slugOf(p && p.slug);
+  if (p && p.booking === true && slug) {
+    const c = codeOf(code);
+    return { href: `${APP}/lead.html?b=${encodeURIComponent(slug)}${c ? "&from=" + encodeURIComponent(c) : ""}`, own: true };
+  }
+  const out = /^https:\/\/[^\s<>"']{4,290}$/.test((p && p.book) || "") ? p.book : "";
+  return { href: out, own: false };
+}
+
+/**
  * The page. opts: { code, by, utm: {source, campaign}, preview, form: {values, error}, now }
  * A preview is a draft seen by its coach: never indexed, never counted, and its form does not send.
  */
@@ -277,7 +293,7 @@ export function pageHtml(p, opts = {}) {
   const avatar = photoOk(p.photo)
     ? `<img class="av" src="${p.photo}" alt="" width="88" height="88">`
     : `<span class="av" aria-hidden="true">${esc(initials(p.name))}</span>`;
-  const book = /^https:\/\/[^\s<>"']{4,290}$/.test(p.book || "") ? p.book : "";
+  const book = bookOf(p, opts.code);
   const hidden = [
     ["s", codeOf(opts.code)],
     ["by", String(opts.by || "").slice(0, 40)],
@@ -337,7 +353,7 @@ ${preview ? `<div class="pv" role="status">${p.state === "published" ? "Preview"
     </div>
   </div>
   ${p.sub ? `<p class="sub">${esc(p.sub)}</p>` : ""}
-  <div class="cta">${p.open ? `<a class="go" href="#enquire">Get in touch</a>` : ""}${book ? `<a class="ghost" href="${esc(book)}" rel="noopener nofollow">Book a first call</a>` : ""}</div>
+  <div class="cta">${p.open ? `<a class="go" href="#enquire">Get in touch</a>` : ""}${book.href ? `<a class="ghost" href="${esc(book.href)}"${book.own ? " data-book" : ' rel="noopener nofollow"'}>Book a first call</a>` : ""}</div>
 </header>
 <main>
 ${secs.map((s) => `<section class="card" id="${s.k}"><h2>${esc(s.h)}</h2>${secBody(p, s)}</section>`).join("\n")}
@@ -352,9 +368,9 @@ ${preview ? "" : schemaOf(p, url)}
 }
 
 /** After a send: the coach's own line, and booking where they have it. */
-export function thanksHtml(p, first) {
+export function thanksHtml(p, first, code) {
   const brand = brandOf(p.brand);
-  const book = /^https:\/\/[^\s<>"']{4,290}$/.test(p.book || "") ? p.book : "";
+  const book = bookOf(p, code);
   const line =
     String(p.thanks || "").trim() ||
     `${esc(firstWord(p.name) || p.name)} has your message and will be in touch.`;
@@ -364,7 +380,7 @@ export function thanksHtml(p, first) {
 <section class="card thanks" role="status">
   <h1>Thank you${first ? ", " + esc(first) : ""}.</h1>
   <p>${String(p.thanks || "").trim() ? esc(line) : line}</p>
-  ${book ? `<a class="go" href="${esc(book)}" rel="noopener nofollow">Book a first call</a>` : ""}
+  ${book.href ? `<a class="go" href="${esc(book.href)}"${book.own ? " data-book" : ' rel="noopener nofollow"'}>Book a first call</a>` : ""}
   <p><a href="/${esc(slugOf(p.slug))}">Back to ${esc(p.name)}'s page</a></p>
 </section>
 </main>

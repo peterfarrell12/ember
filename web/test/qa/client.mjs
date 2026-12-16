@@ -32,6 +32,7 @@ const ALL = [
   'groups',
   'messages',
   'media',
+  'refer',
   'sharing',
   'deeper',
   'addclient',

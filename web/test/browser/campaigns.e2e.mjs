@@ -197,20 +197,23 @@ const stand = pg => pg.evaluate(() => JSON.parse(JSON.stringify(window.__campSta
 try {
   const pg = await coach(1280, STAND());
 
-  await step('Marketing has Your page and Email; Email opens on Campaigns with what a campaign is', async () => {
-    await pg.click('.sb-i[data-tab="mkt"]');
-    await pg.waitForSelector('#mkSeg');
-    assert.equal(await pg.getAttribute('#mkSeg [data-v="page"]', 'aria-pressed'), 'true');
-    await pg.click('#mkSeg [data-v="mail"]');
-    await pg.waitForSelector('#mkCamps');
-    const t = await pg.innerText('#mkCamps');
-    assert.match(t, /One email to a group you choose/);
-    assert.match(t, /an unsubscribe link, added by Ember/);
-    assert.match(t, /only goes to people who agreed/);
-    assert.equal(await pg.locator('#mkWhy').count(), 0);
-    assert.ok(await fits(pg));
-    await shot(pg, 'camp-1280-empty');
-  });
+  await step(
+    'Marketing opens on Overview with Email as a chip; Email opens on Campaigns with what a campaign is',
+    async () => {
+      await pg.click('.sb-i[data-tab="mkt"]');
+      await pg.waitForSelector('#mkSeg');
+      assert.equal(await pg.getAttribute('#mkSeg [data-v="home"]', 'aria-pressed'), 'true');
+      await pg.click('#mkSeg [data-v="mail"]');
+      await pg.waitForSelector('#mkCamps');
+      const t = await pg.innerText('#mkCamps');
+      assert.match(t, /One email to a group you choose/);
+      assert.match(t, /an unsubscribe link, added by Ember/);
+      assert.match(t, /only goes to people who agreed/);
+      assert.equal(await pg.locator('#mkWhy').count(), 0);
+      assert.ok(await fits(pg));
+      await shot(pg, 'camp-1280-empty');
+    },
+  );
 
   await step(
     'Contacts: leads, clients and the coach’s own in one list; a client by name, never an address',

@@ -245,7 +245,10 @@ await step('the link maker makes a tagged link and is kept out of search engines
 });
 
 await step('the page and the database have the same list of sources', async () => {
-  const sql = fs.readFileSync(path.join(here, '../../supabase/migrations/20270113100000_site_sources.sql'), 'utf8');
+  // the list as the newest migration that writes site_src leaves it (a later one may widen it)
+  const dir = path.join(here, '../../supabase/migrations');
+  const sql = fs.readdirSync(dir).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8'))
+    .filter(t => /function public\.site_src\(/.test(t)).pop();
   const inSql = /lower\(btrim\(p\)\) in \(([^)]+)\)/.exec(sql)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1));
   const { ctx, page } = await visitor();
   await page.goto(SITE + 'links.html');

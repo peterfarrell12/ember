@@ -30,7 +30,7 @@ const campStand = () => (!Store.durable && guided() && window.__campStand ? wind
 const campAcct = () => (!!(Store.durable && Store.uid) && !DEMO) || !!campStand();
 /** whether Marketing has its Email pages: a coach with an account */
 const mkMailOn = () => campAcct() && amCoach();
-const mkView = () => (mkMailOn() ? MK.v || LS.get('ember:mkV') || 'page' : 'page');
+const mkView = () => (mkMailOn() ? mktView(MK.v || LS.get('ember:mkV') || 'home', true) : 'page');
 
 /* ---------- the stand-in's answers: an in-memory list, just enough for the screens to be walked ---------- */
 function campStandRpc(st, name, a) {
@@ -43,6 +43,7 @@ function campStandRpc(st, name, a) {
       const x = audClean(aud);
       return st.people.filter(
         p =>
+          (!x.ready || (p.rd || []).includes(x.ready)) &&
           (!x.who || p.kind === x.who) &&
           (!x.stages.length || x.stages.includes(p.stage)) &&
           (!x.src.length || x.src.includes(p.src)) &&
@@ -50,6 +51,8 @@ function campStandRpc(st, name, a) {
       );
     },
     shape = c => ({ ...c, tested: !!c.testedV && c.testedV === ver(c), testedV: undefined });
+  // follow-up sets (08vn-sets.js)
+  if (name.startsWith('mkt_set')) return setStandRpc(st, name, a, { find, shape });
   if (name === 'mkt_contacts') return st.people.map(p => ({ ...p, consents: undefined, sent: undefined }));
   if (name === 'mkt_contact') {
     const p = st.people.find(x => x.k === a.p_k) || {};
@@ -127,7 +130,17 @@ function campStandRpc(st, name, a) {
     for (const p of rows(a.p_aud)) by[p.st] = (by[p.st] || 0) + 1;
     return { n: by.ok || 0, by, left: st.left ?? 200, cap: st.cap ?? 200, ready: st.ready || 'ok' };
   }
-  if (name === 'mkt_campaigns') return st.camps.map(c => ({ ...shape(c), blocks: undefined }));
+  // Marketing's home (08vz-mkhome.js): the report, the strip and the admin's list, as the seed gives them
+  if (name === 'mkt_sources') {
+    const src = st.sources || { rows: [], total: { visits: 0, leads: 0, booked: 0, showed: 0, won: 0 }, role: 'owner' };
+    return { ...src, from: a.p_from, to: a.p_to };
+  }
+  if (name === 'mkt_live') return st.live || { page: 'none', form: 'none', booking: 'none', email: 'none', slug: '' };
+  if (name === 'mkt_admin_state') {
+    if (!st.admin) throw new Error('not_allowed');
+    return st.admin;
+  }
+  if (name === 'mkt_campaigns') return st.camps.filter(c => !c.set_k).map(c => ({ ...shape(c), blocks: undefined }));
   if (name === 'mkt_campaign') return find(a.p_id) ? shape(find(a.p_id)) : null;
   if (name === 'mkt_campaign_save') {
     let c = find(a.p_id);
@@ -148,6 +161,7 @@ function campStandRpc(st, name, a) {
       st.camps.unshift(c);
     }
     if (!['draft', 'scheduled'].includes(c.state)) throw new Error('locked');
+    if (c.set_k && ((st.sets || {})[c.set_k] || {}).on) throw new Error('locked');
     const was = ver(c);
     for (const k of ['name', 'subject', 'preview', 'blocks', 'fallback', 'aud']) if (a.p && k in a.p) c[k] = a.p[k];
     c.updated_at = now();
@@ -245,7 +259,7 @@ const mkSrcName = k => (typeof srcWords === 'function' && srcWords(k)) || k;
 /* ---------- the chips on Marketing, and the Email page ---------- */
 function mkChips(at) {
   const chip = (v, l) => `<button type="button" data-act="mkV" data-v="${v}" aria-pressed="${at === v}">${l}</button>`;
-  return `<div class="seg mk-seg" role="group" aria-label="Marketing" id="mkSeg">${chip('page', 'Your page')}${chip('mail', 'Email')}</div>`;
+  return `<div class="seg mk-seg" role="group" aria-label="Marketing" id="mkSeg">${MKT_VIEWS.map(([v, l]) => chip(v, l)).join('')}</div>`;
 }
 A.mkV = ({ v }) => {
   MK.v = v;
@@ -263,15 +277,20 @@ A.mkRetry = () => {
   render();
 };
 A.mkSender = () => A.stOpen({ sec: 'mail' });
-/** Email, opened from elsewhere: A.mkOpen({ sub: 'people' | 'camps', tag }) */
+/**
+ * Email, opened from elsewhere: A.mkOpen({ sub: 'people' | 'camps', tag }), or with { aud } (a group's
+ * choices, as Sales' "Email this group" hands over) to start a campaign for that group.
+ */
 A.mkOpen = (d = {}) => {
   closeAll();
   MK.v = 'mail';
   MK.sub = d.sub === 'people' ? 'people' : 'camps';
   MK.ed = MK.rep = null;
   if (d.tag) MK.f = { st: '', kind: '', tag: d.tag };
-  if (S.tab !== 'mkt') return A.tab({ tab: 'mkt' });
-  render();
+  MK.nextAud = d.aud && mkMailOn() ? audClean(d.aud) : null;
+  if (S.tab !== 'mkt') A.tab({ tab: 'mkt' });
+  else render();
+  if (MK.nextAud) setTimeout(() => MK.nextAud && A.mkNew(), 60);
 };
 const mkPill = s => `<span class="mk-st t-${s.tone}">${esc(s.w)}</span>`;
 
@@ -291,7 +310,7 @@ function mkMail() {
     why
       ? `<div class="banner mk-why" id="mkWhy">${ic('alert')}<span>${esc(why)} ${MK.ready === 'no_sender' || MK.ready === 'paused' ? `<button class="link" data-act="mkSender">Open your Email sender</button>` : ''}</span></div>`
       : ''
-  }<div class="mk-bar"><div class="seg mk-subs" role="tablist" aria-label="Email">${sub('camps', 'Campaigns', MK.camps.length)}${sub('people', 'Contacts', MK.people.length)}</div><button class="link mk-snd" data-act="mkSender">${ic('sliders')} Email sender</button></div>${MK.sub === 'people' ? mkPeople() : mkCamps()}`;
+  }<div class="mk-bar"><div class="seg mk-subs" role="tablist" aria-label="Email">${sub('camps', 'Campaigns', MK.camps.length)}${sub('sets', 'Follow-ups', 0)}${sub('people', 'Contacts', MK.people.length)}</div><button class="link mk-snd" data-act="mkSender">${ic('sliders')} Email sender</button></div>${MK.sub === 'people' ? mkPeople() : MK.sub === 'sets' ? mkSetsHtml() : mkCamps()}`;
 }
 
 /* ================= contacts ================= */
@@ -659,19 +678,21 @@ function mkCamps() {
   const ask = ptOn()
     ? `<section class="card mk-ask" id="mkAsk"><label class="mk-ask-l" for="mkAskT">${ic('spark')} <b>Start one with Ember AI</b></label><div class="mk-ask-r"><textarea class="inp" id="mkAskT" rows="2" maxlength="400" placeholder="Say what this email is for. “Tell my leads I have three places from January, and ask them to book a call.”"></textarea><button class="btn ember" data-act="mkAskGo" id="mkAskGo">Draft it</button></div><p class="tiny muted">${esc(AI_NOTE)}</p></section>`
     : '';
+  // the other way round is said on Broadcasts
+  const mkElse = `<p class="tiny muted" id="mkElse">Campaigns are emails to leads and contacts who agreed. For a message to your clients inside Ember, use <button class="link" data-act="tab" data-tab="casts">Broadcasts</button>.</p>`;
   const right = `<button class="btn sm ember" data-act="mkNew" id="mkNewBtn">${ic('plus')} New campaign</button>`;
   if (!list.length)
-    return `${ask}<section class="card stack mk-empty" id="mkCamps"><div class="between"><h2>Campaigns</h2>${right}</div><p class="small">One email to a group you choose: all your leads, people with a tag, your clients who take your news. You write it, send yourself a test, see exactly who it goes to and who is left out, then send it or pick a time.</p><p class="small muted">Every email carries your business name, your contact address and an unsubscribe link, added by Ember. It only goes to people who agreed to your email.</p></section>`;
+    return `${ask}<section class="card stack mk-empty" id="mkCamps"><div class="between"><h2>Campaigns</h2>${right}</div><p class="small">One email to a group you choose: all your leads, people with a tag, your clients who take your news. You write it, send yourself a test, see exactly who it goes to and who is left out, then send it or pick a time.</p><p class="small muted">Every email carries your business name, your contact address and an unsubscribe link, added by Ember. It only goes to people who agreed to your email.</p></section>${mkElse}`;
   return `${ask}<section class="card mk-camps" id="mkCamps"><div class="between"><div><h2>Campaigns</h2><p class="small muted">${list.length} so far${tpl ? `, and ${tpl} ${tpl === 1 ? 'template' : 'templates'} of your own` : ''}</p></div>${right}</div><div class="mk-rows">${list
     .map(c => {
       const l = campLine(c);
       return `<button class="mk-row mk-camp" data-act="mkCamp" data-id="${esc(c.id)}"><span class="mk-row-t"><b class="ell">${esc(c.name || c.subject || 'No name yet')}</b>${mkPill(l)}</span><span class="small muted">${esc(l.line)}</span></button>`;
     })
-    .join('')}</div></section>`;
+    .join('')}</div></section>${mkElse}`;
 }
 A.mkNew = (d, el) => {
   openSheet(
-    `${sh('New campaign')}<div class="sheet-b stack" id="mkNewList"><button class="mk-pick" data-act="mkNewGo" data-from="blank"><b>Blank</b><span class="small muted">Start from an empty page</span></button>
+    `${sh('New campaign')}<div class="sheet-b stack" id="mkNewList">${MK.nextAud ? `<p class="small" id="mkNewFor"><b>For:</b> ${esc(mkAudWords(MK.nextAud, { stages: mkStages(), srcWords: mkSrcName }))}. You can change who it goes to before anything is sent.</p>` : ''}<button class="mk-pick" data-act="mkNewGo" data-from="blank"><b>Blank</b><span class="small muted">Start from an empty page</span></button>
     <div class="grp">Starters</div>${CAMP_STARTERS.map(s => `<button class="mk-pick" data-act="mkNewGo" data-from="s:${s.id}"><b>${esc(s.n)}</b><span class="small muted">${esc(s.d)}</span></button>`).join('')}
     <p class="tiny muted">A starter is a shape with prompts in square brackets for you to write over. It cannot be sent until every prompt is replaced.</p>
     ${(CO.mailTpl || []).length ? `<div class="grp">Your templates</div>${CO.mailTpl.map(t => `<div class="mk-pick-w"><button class="mk-pick" data-act="mkNewGo" data-from="t:${esc(t.id)}"><b>${esc(t.n)}</b><span class="small muted ell">${esc(t.subject || 'No subject')}</span></button><button class="icon-btn" data-act="mkTplDrop" data-id="${esc(t.id)}" aria-label="Remove the template ${esc(t.n)}">${ic('trash')}</button></div>`).join('')}` : ''}</div>`,
@@ -689,17 +710,20 @@ A.mkNewGo = async ({ from }) => {
     : from.startsWith('t:')
       ? (CO.mailTpl || []).find(t => 't:' + t.id === from)
       : null;
+  const aud = MK.nextAud;
+  MK.nextAud = null;
   closeAll();
-  await mkCreate(
-    src
+  await mkCreate({
+    ...(src
       ? { name: src.n, subject: src.subject, preview: src.preview, blocks: JSON.parse(JSON.stringify(src.blocks)) }
-      : { blocks: [{ t: 'p', x: 'Hi {first_name},\n\n' }] },
-  );
+      : { blocks: [{ t: 'p', x: 'Hi {first_name},\n\n' }] }),
+    ...(aud ? { aud } : {}),
+  });
 };
 async function mkCreate(p, extra) {
   try {
     const c = await mkRpc('mkt_campaign_save', { p_id: null, p });
-    MK.camps.unshift({ ...c, blocks: undefined });
+    (MK.camps = MK.camps || []).unshift({ ...c, blocks: undefined });
     mkEdOpen(c, extra);
   } catch (e) {
     toast(
@@ -918,6 +942,9 @@ function mkSendHtml() {
           : !n.n
             ? 'Nobody in this group can be emailed yet.'
             : '';
+  // an email of a follow-up set is only ever tested from here: its set's own clock sends it
+  if (ed.set)
+    return `<div class="mk-send-r"><button class="btn ember" data-act="mkTest" id="mkTestBtn" ${stops || MK.busy ? 'disabled' : ''}>${ic('send')} ${c.tested ? 'Send another test' : 'Send myself a test'}</button></div>${c.tested && !stops ? `<p class="tiny mk-ok" id="mkTested">${ic('check')} A test of this version went to you.</p>` : ''}<p class="tiny muted" id="mkSendWhy">${esc(stops ? 'Fix what the checks list first.' : SET_WORDS.testNote)}</p>`;
   return `<div class="mk-send-r"><button class="btn ghost" data-act="mkTest" id="mkTestBtn" ${stops || MK.busy ? 'disabled' : ''}>${ic('send')} ${c.tested ? 'Send another test' : 'Send myself a test'}</button><button class="btn ember" data-act="mkSendAsk" id="mkSendBtn" ${why || MK.busy ? 'disabled' : ''}>Send or schedule</button></div>${
     c.tested && !stops
       ? `<p class="tiny mk-ok" id="mkTested">${ic('check')} A test of this version went to you.</p>`
@@ -947,13 +974,15 @@ function mkAudHtml() {
   const ed = MK.ed,
     a = ed.c.aud,
     all = MK.people || [],
-    stages = [...new Set(all.map(p => p.stage).filter(Boolean))],
-    srcs = [...new Set(all.map(p => p.src).filter(Boolean))],
-    tags = tagsOf(all),
+    // a choice the group already holds is always shown, even when nobody on the list has it today
+    stages = [...new Set([...all.map(p => p.stage), ...a.stages].filter(Boolean))],
+    srcs = [...new Set([...all.map(p => p.src), ...a.src].filter(Boolean))],
+    tags = [...new Set([...tagsOf(all), ...a.tags])],
     lists = CO.mailLists || [],
     chip = (k, v, l) =>
       `<button type="button" class="mk-chip" data-act="mkAudT" data-k="${k}" data-v="${esc(v)}" aria-pressed="${a[k].includes(v)}">${esc(l)}</button>`;
-  return `<div class="seg mk-who" role="group" aria-label="Who">${AUD_WHO.map(([v, l]) => `<button type="button" data-act="mkAudWho" data-v="${v}" aria-pressed="${a.who === v}">${l}</button>`).join('')}</div>
+  return `<div class="seg mk-who" role="group" aria-label="Who">${AUD_WHO.map(([v, l]) => `<button type="button" data-act="mkAudWho" data-v="${v}" aria-pressed="${!a.ready && a.who === v}">${l}</button>`).join('')}</div>
+    <div class="mk-aud-g" id="mkReady"><span class="tiny muted">Or a ready-made group from Sales</span><div class="mk-chips">${AUD_READY.map(([k, l, d]) => `<button type="button" class="mk-chip" data-act="mkAudReady" data-v="${k}" aria-pressed="${a.ready === k}" title="${esc(d)}">${esc(l)}</button>`).join('')}</div></div>
     ${stages.length && a.who !== 'own' ? `<div class="mk-aud-g"><span class="tiny muted">At the stage</span><div class="mk-chips">${stages.map(k => chip('stages', k, mkStageName(k))).join('')}</div></div>` : ''}
     ${srcs.length && a.who !== 'own' ? `<div class="mk-aud-g"><span class="tiny muted">Who came from</span><div class="mk-chips">${srcs.map(k => chip('src', k, mkSrcName(k))).join('')}</div></div>` : ''}
     ${
@@ -1004,7 +1033,14 @@ function mkAudChanged() {
 A.mkAudWho = ({ v }) => {
   const a = MK.ed.c.aud;
   a.who = v;
+  delete a.ready;
   if (v === 'own') a.stages = a.src = [];
+  mkAudChanged();
+};
+A.mkAudReady = ({ v }) => {
+  const a = MK.ed.c.aud;
+  // one ready-made group at a time; pressing it again goes back to everyone
+  MK.ed.c.aud = audClean(a.ready === v ? { tags: a.tags } : { ready: v, tags: a.tags });
   mkAudChanged();
 };
 A.mkAudT = ({ k, v }) => {
@@ -1053,7 +1089,7 @@ function mkEditor() {
   const left = `<section class="card stack mk-ed-w" id="mkEdCard">
       ${ed.ai ? `<p class="banner mk-ai" id="mkAiNote">${ic('spark')}<span><b>Drafted by Ember AI.</b> Read every line: it is yours once you send it.${(ed.dropped || []).length ? ` It left out ${ed.dropped.length === 1 ? 'a sentence' : 'some sentences'} that read as a promise or a claim (“${esc(ed.dropped[0])}”).` : ''}</span></p>` : ''}
       ${c.again_of ? `<p class="banner" id="mkAgainNote">${ic('undo')}<span><b>A second send.</b> It goes only to people the first one did not reach: a bounce that may clear, or anyone who joined the group since.</span></p>` : ''}
-      <label class="f">Name, for your own list of campaigns<input class="inp" data-on="mkC" data-k="name" maxlength="80" value="${esc(c.name)}" id="mkName" autocomplete="off"></label>
+      <label class="f">${ed.set ? 'Name, for your own list' : 'Name, for your own list of campaigns'}<input class="inp" data-on="mkC" data-k="name" maxlength="80" value="${esc(c.name)}" id="mkName" autocomplete="off"></label>
       <label class="f">Subject<input class="inp" data-on="mkC" data-k="subject" maxlength="${CAMP_MAX.subject}" value="${esc(c.subject)}" id="mkSubject" autocomplete="off"></label>
       <label class="f">The line shown beside the subject (optional)<input class="inp" data-on="mkC" data-k="preview" maxlength="${CAMP_MAX.preview}" value="${esc(c.preview)}" id="mkPreview" autocomplete="off"></label>
       <div class="grp">The email</div>
@@ -1062,10 +1098,10 @@ function mkEditor() {
       <div class="row mk-add">${['p', 'h', 'btn', 'img', 'hr'].map(t => `<button class="btn sm ghost" data-act="mkBAdd" data-t="${t}" ${c.blocks.length >= CAMP_MAX_BLOCKS ? 'disabled' : ''}>${ic('plus')} ${BLOCK_WORDS[t]}</button>`).join('')}${ptOn() ? `<button class="btn sm ghost" data-act="mkAiChange">${ic('spark')} Change it with Ember AI</button>` : ''}</div>
       <label class="f mk-fb">If someone’s first name is not known, write<input class="inp" data-on="mkC" data-k="fallback" maxlength="${CAMP_MAX.fallback}" value="${esc(c.fallback)}" style="max-width:200px" autocomplete="off"></label>
     </section>
-    <section class="card stack" id="mkAudCard"><h2>Who it goes to</h2><div id="mkAud" class="stack">${mkAudHtml()}</div></section>`;
+    ${ed.set ? `<section class="card stack" id="mkSetCard"><h2>Part of ${esc(setName(ed.set))}</h2><p class="small">${esc((SETS.find(x => x[0] === ed.set) || [])[2] || '')} ${esc((SETS.find(x => x[0] === ed.set) || [])[3] || '')}</p></section>` : `<section class="card stack" id="mkAudCard"><h2>Who it goes to</h2><div id="mkAud" class="stack">${mkAudHtml()}</div></section>`}`;
   const right = `<section class="card stack mk-pv-card"><div class="between"><h2>As it will arrive</h2><button class="link" data-act="mkPvWho" id="mkPvWho">${ed.pvNo ? 'Show with a first name' : 'Show with no first name'}</button></div><div class="mk-pv" id="mkPv">${mkPvHtml()}</div><p class="tiny muted">The foot is added by Ember to every email, with your own business name and address from your Email sender.</p></section>
     <section class="card stack" id="mkCheckCard"><h2>Checks</h2><div id="mkChecks">${mkChecksHtml()}</div><div id="mkSendBox">${mkSendHtml()}</div><p class="tiny muted">${esc(NO_TRACK)}</p></section>`;
-  return `<div class="mk-ed ${desk ? 'mk-ed-desk' : ''}" id="mkEd"><div class="between mk-ed-h"><button class="link sl-back" data-act="mkEdBack">${ic('chev-l')} Campaigns</button><span class="row" style="gap:12px"><span class="as-st" id="mkSt" role="status" aria-live="polite" data-st="${ed.st}">${esc(mkStWords())}</span><button class="icon-btn" data-act="mkEdMenu" aria-label="More">${ic('more')}</button></span></div><div class="mk-ed-g"><div class="mk-ed-l">${left}</div><div class="mk-ed-r">${right}</div></div></div>`;
+  return `<div class="mk-ed ${desk ? 'mk-ed-desk' : ''}" id="mkEd"><div class="between mk-ed-h"><button class="link sl-back" data-act="mkEdBack">${ic('chev-l')} ${ed.set ? 'Follow-ups' : 'Campaigns'}</button><span class="row" style="gap:12px"><span class="as-st" id="mkSt" role="status" aria-live="polite" data-st="${ed.st}">${esc(mkStWords())}</span><button class="icon-btn" data-act="mkEdMenu" aria-label="More">${ic('more')}</button></span></div><div class="mk-ed-g"><div class="mk-ed-l">${left}</div><div class="mk-ed-r">${right}</div></div></div>`;
 }
 let mkFocus = null;
 document.addEventListener('focusin', e => {
@@ -1212,7 +1248,12 @@ A.mkBPic = async ({ i }) => {
 };
 A.mkEdBack = async () => {
   await mkEdFlush();
+  const set = MK.ed && MK.ed.set;
   MK.ed = null;
+  if (set) {
+    MK.sub = 'sets';
+    MS.at = 0;
+  }
   render();
   mkLoad(true);
 };
@@ -1256,6 +1297,10 @@ A.mkDelGo = async () => {
     return toast(mkErr(e));
   }
   closeAll();
+  if (MK.ed && MK.ed.set) {
+    MK.sub = 'sets';
+    MS.at = 0;
+  }
   MK.ed = MK.rep = null;
   MK.camps = (MK.camps || []).filter(c => c.id !== id);
   render();

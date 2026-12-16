@@ -146,6 +146,9 @@ jobs:
       - name: Sales, the researched set (first reply in working time, the show rate, what follows)
         working-directory: supabase
         run: npm run test:salesnext
+      - name: Marketing (one sources report from visit to client, a booking that keeps its link, one enquiry email, the admin's switch-on list)
+        working-directory: supabase
+        run: npm run test:marketing
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms

@@ -251,7 +251,8 @@ export const LAYOUTS = {
   },
   coach_news: coachWords,
   campaign,
-  sequence: coachWords,
+  // an email of a follow-up set is a campaign by another clock: the same words, laid out the same way
+  sequence: campaign,
 };
 
 /**

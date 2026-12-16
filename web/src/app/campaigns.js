@@ -307,7 +307,18 @@ export const AUD_DAYS = [
   [30, 'In the last 30 days'],
   [90, 'In the last 90 days'],
 ];
-/** @param {any} a @returns {{ who: string, stages: string[], src: string[], tags: string[], days: number }} */
+/**
+ * Ready-made groups from what happened in Sales. Each is a choice the database works out afresh at the
+ * send (`ready` in mkt_audience_rows): a group is the choices, never the people.
+ */
+export const AUD_READY = [
+  ['notnow', 'Said not now', 'Leads you parked to come back to'],
+  ['nobook', 'Enquired, never booked', 'In for more than a week with no call booked'],
+  ['quiet', 'Went quiet', 'Lost because they stopped replying, over 30 days ago'],
+  ['past', 'Past clients', 'People whose coaching with you ended'],
+];
+export const audReadyName = k => (AUD_READY.find(r => r[0] === k) || ['', ''])[1];
+/** @param {any} a @returns {{ who: string, stages: string[], src: string[], tags: string[], days: number, ready?: string }} */
 export function audClean(a) {
   const arr = (v, n) => (Array.isArray(v) ? [...new Set(v.map(x => String(x)).filter(Boolean))].slice(0, n) : []);
   const x = a && typeof a === 'object' ? a : {};
@@ -317,6 +328,7 @@ export function audClean(a) {
     src: arr(x.src, 30),
     tags: arr(x.tags, 50),
     days: AUD_DAYS.some(d => d[0] === +x.days) ? +x.days : 0,
+    ...(AUD_READY.some(r => r[0] === x.ready) ? { ready: x.ready } : {}),
   };
 }
 /**
@@ -328,12 +340,14 @@ export function mkAudWords(aud, names) {
   const a = audClean(aud),
     st = (names && names.stages) || [],
     sw = (names && names.srcWords) || (k => k),
-    who = {
-      '': 'Everyone you hold an email for',
-      lead: 'Your leads',
-      client: 'Your clients',
-      own: 'People on your own list',
-    }[a.who],
+    who =
+      {
+        '': 'Everyone you hold an email for',
+        lead: 'Your leads',
+        client: 'Your clients',
+        own: 'People on your own list',
+      }[a.ready ? 'r' : a.who] ||
+      `${audReadyName(a.ready)} (${AUD_READY.find(r => r[0] === a.ready)[2].toLowerCase()})`,
     parts = [];
   if (a.stages.length) parts.push('at ' + a.stages.map(k => (st.find(s => s.k === k) || { n: k }).n).join(' or '));
   if (a.src.length) parts.push('who came from ' + a.src.map(k => sw(k) || k).join(' or '));
@@ -575,6 +589,13 @@ export const picName = () => Date.now().toString(36) + Math.random().toString(36
 /** what Ember AI is told about who an email is for: the kind of group, never a person */
 export const groupWords = aud => {
   const a = audClean(aud);
+  if (a.ready)
+    return {
+      notnow: 'people who enquired and said not now',
+      nobook: 'people who enquired but never booked a call',
+      quiet: 'people who enquired and then stopped replying',
+      past: 'people the coach used to coach',
+    }[a.ready];
   return {
     '': 'everyone who asked for the coach’s email',
     lead: 'people who enquired but are not clients yet',

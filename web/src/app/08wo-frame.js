@@ -486,6 +486,8 @@ function viewHub() {
   }
   // journeys of one's own, with a coach or without, and the tile to start one
   // Ember's own challenges, open to everyone (08vm-challenges.js), then journeys of one's own
+  // a link of their own to their coach's page (08wo-refer.js): drawn only with something to share
+  if (co) tiles.push(...hubRefer(tile));
   tiles.push(...ecTiles(tile));
   tiles.push(...myJrTiles(tile));
   const squads = squadsOn() ? squadsCard() : '';

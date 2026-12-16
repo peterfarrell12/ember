@@ -12,6 +12,9 @@
               screen (08vz-salesai.js). The closer ticks that the person agreed to the recording first.
    salesPayLink  on (owner's word, 16 December 2026). A coach's own payment link on an offer, copied from a
               sale to paste to the person (08vz-salesclose.js). Never inside the phone apps.
+   referLink  off. A client's own link to their coach's page, "Share your coach" in Hub (08wo-refer.js), and
+              the coach's thank-you line beside it. It stays off until the owner decides whether clients are
+              offered it and approves the wording.
    With a switch off, the entry points are hidden, the actions do nothing (08z-features.js) and nothing is read
    from or written to the documents the feature relies on. A browser can override the switches with the
    localStorage key below, which is how the tests pin the set of features each was written for. */
@@ -23,6 +26,7 @@ export const FEATURES = {
   recipeMethod: true,
   salesTranscript: true,
   salesPayLink: true,
+  referLink: false,
 };
 try {
   Object.assign(FEATURES, JSON.parse(localStorage.getItem('ember:features') || '{}'));

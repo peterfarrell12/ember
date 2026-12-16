@@ -6,9 +6,17 @@
     var slug = location.pathname.split("/")[1] || "";
     var k = "ember:s:" + slug;
     var f = document.querySelector('form input[name="s"]');
-    if (!f) return;
     var kept = sessionStorage.getItem(k);
-    if (kept) f.value = kept;
-    else if (f.value) sessionStorage.setItem(k, f.value);
+    if (f) {
+      if (kept) f.value = kept;
+      else if (f.value) sessionStorage.setItem(k, (kept = f.value));
+    }
+    // Ember's own booking page is told the same first link, so a call booked from here keeps its source
+    var b = document.querySelectorAll("a[data-book]");
+    for (var i = 0; kept && /^[a-z0-9-]{1,24}$/.test(kept) && i < b.length; i++) {
+      var u = new URL(b[i].href);
+      u.searchParams.set("from", kept);
+      b[i].href = u.toString();
+    }
   } catch (e) {}
 })();

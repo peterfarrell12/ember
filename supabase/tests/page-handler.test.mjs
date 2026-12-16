@@ -124,6 +124,18 @@ test("only the Worker's key gets in: without it, or with the function's key unse
   assert.equal(keyOk("", ""), false);
 });
 
+test("asked whether the key is in place, it answers yes or no twice and does nothing else", async () => {
+  const { raw, asked } = setup();
+  const ok = await raw({ method: "POST", body: { ask: "key" }, key: KEY });
+  assert.deepEqual(ok, { status: 200, body: { has: true, match: true } });
+  const wrong = await raw({ method: "POST", body: { ask: "key" }, key: "another" });
+  assert.deepEqual(wrong.body, { has: true, match: false });
+  assert.ok(!JSON.stringify([ok, wrong]).includes(KEY));
+  const unset = setup(null, "");
+  assert.deepEqual((await unset.handle({ method: "POST", body: { ask: "key" } })).body, { has: false, match: false });
+  assert.equal(asked.length + unset.asked.length, 0);
+});
+
 // lead magnets, forms on their own and downloads (build thread 38)
 function setup2() {
   const asked = [];

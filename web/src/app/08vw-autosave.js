@@ -110,6 +110,22 @@ const AS_B = {
       Object.assign(ed, b, { title: d.t, steps: b.steps.map(s => ({ ...s })), wk: { ...b.wk } });
     },
   },
+  /* a coach's page on the web (08vu-webpage.js): a draft page is written as the coach works; a published one is
+     public, so its changes are kept as the coach's own draft until Publish changes */
+  page: {
+    server: true,
+    obj: () => (typeof WPE !== 'undefined' && WPE.on ? WPE : null),
+    shown: () => !!$('#wpEd'),
+    key: () => asKey('page', 'me'),
+    ai: () => false,
+    empty: () => false,
+    live: () => wpEdLive(),
+    sync: () => wpKeep(),
+    snap: () => JSON.stringify(wpPatch()),
+    write: () => wpWrite(wpPatch()),
+    load: (ed, snap) => wpTake(JSON.parse(snap)),
+    draftWords: 'Your published page has not changed',
+  },
 };
 const asOn = () => guided();
 /* whether autosave is what this builder does now: with an account, and not a draft from Ember AI */
@@ -317,7 +333,7 @@ function asStart(n, o = {}) {
 /* which builder is in front: the one already started, else the first on the screen */
 function asWhich() {
   if (AV.n && AS_B[AV.n].obj() === AV.obj && AV.obj) return AV.n;
-  for (const n of ['pkg', 'menu', 'form', 'lb'])
+  for (const n of ['page', 'pkg', 'menu', 'form', 'lb'])
     if (AS_B[n].shown()) {
       asStart(n);
       return '';
@@ -399,7 +415,8 @@ const asBeforeClose = () => {
 
 /* ---------- what the header says ---------- */
 function asWordsNow() {
-  if (AV.st === 'draft' && AV.at) return `Draft saved ${asWhen(AV.at)}. Clients still have the last version`;
+  if (AV.st === 'draft' && AV.at)
+    return `Draft saved ${asWhen(AV.at)}. ${(AS_B[AV.n] && AS_B[AV.n].draftWords) || 'Clients still have the last version'}`;
   return asWords(AV.st);
 }
 function asStatusHtml(n) {

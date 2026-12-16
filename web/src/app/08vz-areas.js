@@ -49,7 +49,18 @@ function mkPage() {
   const mail = typeof mkMailOn === 'function' && mkMailOn(),
     v = mail ? mkView() : 'page',
     open = mail && v === 'mail' && (MK.ed || MK.rep);
-  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : ''}" id="mkPage">${open ? '' : areaHead('Marketing', mail ? 'Your page, your contacts and the emails you send' : 'Your page, and how people find you')}${mail && !open ? mkChips(v) : ''}${v === 'mail' ? mkMail() : bzPageCard()}</div>`;
+  /* with an account Marketing opens on its Overview (08vz-mkhome.js): Overview, Your page, Links and sources, Email */
+  const body =
+    v === 'mail'
+      ? mkMail()
+      : v === 'home'
+        ? mhHome()
+        : v === 'links'
+          ? mhLinks()
+          : v === 'content'
+            ? mkContent()
+            : bzPageCard();
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : ''} ${v === 'home' || v === 'links' || v === 'content' ? 'mh' : ''}" id="mkPage" data-v="${v}">${open ? '' : areaHead('Marketing', mail ? 'Who is finding you, your page, and the emails you send' : 'Your page, and how people find you')}${mail && !open ? mkChips(v) : ''}${body}</div>`;
 }
 
 /* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */
