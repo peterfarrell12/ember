@@ -101,10 +101,42 @@ function mnTiles(D, d) {
 }
 
 /* what needs a look, made by rules: a payment that looks missed, a term ending with nothing recorded */
+/* packs of sessions (B3) that are used up, past their date or running out: from the coach's own record, never a sample's */
+function mnPackRows(D, d) {
+  if (D.sample || typeof packState !== 'function') return [];
+  return clientList()
+    .filter(c => c.kind !== 'sample' && c.kind !== 'me' && !c.self)
+    .map(c => {
+      const pk = packClean((CO.clients[c.id] || {}).pack),
+        st = pk && packState(pk, d);
+      if (!st || !(st.renew || st.soon || st.left === 1)) return null;
+      return {
+        c,
+        k: st.renew ? 'pk-renew' : 'pk-soon',
+        words:
+          st.left <= 0
+            ? 'Pack used up'
+            : st.expired
+              ? 'Pack past its date'
+              : st.soon
+                ? 'Pack runs out soon'
+                : 'One session left in the pack',
+        day: pk.exp || '',
+      };
+    })
+    .filter(Boolean);
+}
 function mnNeeds(D, d) {
-  const rows = moneyAlerts(D.terms, D.owed, d);
-  if (!rows.length) return '';
-  return `<section class="card stack" id="mnNeeds"><div class="between"><h2>Needs a look</h2><span class="pill gold">${rows.length}</span></div><div class="mn-list">${rows
+  const rows = moneyAlerts(D.terms, D.owed, d),
+    packs = mnPackRows(D, d);
+  if (!rows.length && !packs.length) return '';
+  const packHtml = packs
+    .map(
+      p =>
+        `<div class="mn-r" data-k="${p.k}"><span class="grow"><b>${esc(p.c.name)}</b><span class="small muted">${esc(p.words)}${p.day ? ' · use by ' + esc(mnFmt(p.day)) : ''}</span></span><span class="row mn-b"><button class="btn sm" data-act="coClient" data-id="${esc(p.c.id)}">Open</button></span></div>`,
+    )
+    .join('');
+  return `<section class="card stack" id="mnNeeds"><div class="between"><h2>Needs a look</h2><span class="pill gold">${rows.length + packs.length}</span></div><div class="mn-list">${packHtml}${rows
     .slice(0, 12)
     .map(a => {
       const c = trmClientOf(a.ref || ''),

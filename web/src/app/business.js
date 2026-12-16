@@ -176,3 +176,69 @@ export const packLow = pk => !!(pk && pk.of && pk.of - (pk.used || 0) <= 1);
  */
 export const appsSince = (apps, now, days = 30) =>
   (apps || []).filter(a => Date.parse(a.created_at) > now - days * 864e5).length;
+
+/* ---------- Money wave B3: a sessions pack that holds its value ---------- */
+/** How many days before a pack's last day it is said to be running out. */
+export const PACK_SOON = 14;
+/**
+ * A pack as the coach keeps it: how many, how many used, each use dated, and (on the web only) what it cost and
+ * when it runs out. A pack from before this had only `of` and `used`, and still reads.
+ * @param {any} pk @returns {{ of: number, used: number, log: string[], price?: number, cur?: string, exp?: string, from?: string } | null}
+ */
+export function packClean(pk) {
+  if (!pk || !(Number(pk.of) > 0)) return null;
+  const of = Math.min(200, Math.round(Number(pk.of))),
+    used = Math.max(0, Math.min(of, Math.round(Number(pk.used) || 0))),
+    day = (/** @type {any} */ s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : ''),
+    log = (Array.isArray(pk.log) ? pk.log : []).map(day).filter(Boolean).slice(-200),
+    out = /** @type {any} */ ({ of, used, log });
+  if (Number(pk.price) > 0) {
+    out.price = Math.round(Number(pk.price) * 100) / 100;
+    out.cur = /^[A-Z]{3}$/.test(String(pk.cur || '')) ? pk.cur : 'EUR';
+  }
+  if (day(pk.exp)) out.exp = day(pk.exp);
+  if (day(pk.from)) out.from = day(pk.from);
+  return out;
+}
+/** Where a pack stands on day d. @param {any} pk @param {string} d */
+export function packState(pk, d) {
+  const p = packClean(pk);
+  if (!p) return null;
+  const left = p.of - p.used,
+    expired = !!p.exp && p.exp < d,
+    soonBy = p.exp ? Math.round((Date.parse(p.exp) - Date.parse(d)) / 864e5) : null;
+  return {
+    left,
+    expired,
+    soon: !expired && soonBy != null && soonBy <= PACK_SOON,
+    low: left <= 1,
+    renew: left <= 0 || expired,
+  };
+}
+/** One session used on day d, dated. @param {any} pk @param {string} d */
+export function packUse(pk, d) {
+  const p = packClean(pk);
+  if (!p || p.used >= p.of) return p;
+  return { ...p, used: p.used + 1, log: [...p.log, d].slice(-200) };
+}
+/** The last session taken back. @param {any} pk */
+export function packUndo(pk) {
+  const p = packClean(pk);
+  if (!p || !p.used) return p;
+  return { ...p, used: p.used - 1, log: p.log.slice(0, -1) };
+}
+/** A new pack like the last one from day d, running out `days` later (none when 0). @param {any} pk @param {string} d @param {number} days */
+export function packRenew(pk, d, days) {
+  const p = packClean(pk);
+  if (!p) return null;
+  const out = /** @type {any} */ ({ ...p, used: 0, log: [], from: d });
+  delete out.exp;
+  if (days > 0) out.exp = new Date(Date.parse(d) + days * 864e5).toISOString().slice(0, 10);
+  return out;
+}
+/** What the client is sent: how many and when it runs out. Never the price or the dated log. @param {any} pk */
+export function packForClient(pk) {
+  const p = packClean(pk);
+  if (!p) return { of: 0, used: 0 };
+  return p.exp ? { of: p.of, used: p.used, exp: p.exp } : { of: p.of, used: p.used };
+}

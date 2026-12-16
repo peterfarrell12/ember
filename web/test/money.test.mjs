@@ -233,3 +233,69 @@ test('the export: one row a payment or term, and a cell a spreadsheet would run 
   assert.match(t, /Brian,2027-02-01,Rolling,,100.00,EUR,Every month,2027-03-10,Left,,Time/);
   assert.ok(plusDays(d, 0) === d);
 });
+
+test('B1: a client is sent dates only, the fee only when shown, and nothing with the switch off', async () => {
+  const { termForClient, termLines } = await import('../src/app/terms.js');
+  const t = {
+    id: 't',
+    client_ref: 'r',
+    starts_on: '2026-11-01',
+    kind: 'months',
+    len: 3,
+    ends_on: '2027-02-01',
+    every: 'month',
+    fee: 150,
+    currency: 'EUR',
+    note: 'private',
+  };
+  assert.deepEqual(termForClient(t, null), { on: 0 });
+  assert.deepEqual(termForClient(t, { on: 0, fee: 1 }), { on: 0 });
+  const p = termForClient(t, { on: 1 });
+  assert.equal(p.fee, undefined, 'no fee unless the coach shows it');
+  assert.equal(p.note, undefined);
+  assert.equal(p.id, undefined);
+  assert.equal(termForClient(t, { on: 1, fee: 1 }).fee, 150);
+  assert.deepEqual(termForClient({ ...t, ended_on: '2026-12-01' }, { on: 1 }), { on: 1, none: 1 });
+  assert.deepEqual(termForClient(null, { on: 1 }), { on: 1, none: 1 });
+  // the client's lines: no amount inside the phone apps, nothing for an empty part
+  const withFee = termForClient(t, { on: 1, fee: 1 });
+  assert.ok(termLines(withFee, '2026-12-15', true).some(l => l.k === 'Fee'));
+  assert.ok(!termLines(withFee, '2026-12-15', false).some(l => l.k === 'Fee' || /150|€/.test(l.v)));
+  assert.deepEqual(termLines({ on: 1, none: 1 }, '2026-12-15', true), []);
+  assert.deepEqual(termLines({ on: 0 }, '2026-12-15', true), []);
+  assert.deepEqual(termLines(undefined, '2026-12-15', true), []);
+  assert.equal(termLines(p, '2027-03-01', true).find(l => l.k === 'Ended').v, '2027-02-01');
+  const roll = termForClient({ ...t, kind: 'rolling', len: null, ends_on: null }, { on: 1 });
+  assert.equal(termLines(roll, '2026-12-15', true)[1].k, 'Runs');
+});
+
+import { packClean, packState, packUse, packUndo, packRenew, packForClient } from '../src/app/business.js';
+
+test('B3: a pack counts down by dated uses, runs out on its day, renews like the last, and the client never gets the price', () => {
+  assert.equal(packClean(null), null);
+  assert.deepEqual(packClean({ of: 10, used: 3 }), { of: 10, used: 3, log: [] }, 'an older pack still reads');
+  let pk = packClean({ of: 3, used: 0, exp: '2027-02-10', from: '2027-01-10', price: 240, cur: 'EUR' });
+  pk = packUse(pk, '2027-01-12');
+  pk = packUse(pk, '2027-01-19');
+  assert.deepEqual(pk.log, ['2027-01-12', '2027-01-19']);
+  let st = packState(pk, '2027-01-20');
+  assert.equal(st.left, 1);
+  assert.equal(st.low, true);
+  assert.equal(st.renew, false);
+  assert.equal(st.soon, false, 'more than 14 days left');
+  assert.equal(packState(pk, '2027-01-30').soon, true);
+  assert.equal(packState(pk, '2027-02-11').expired, true);
+  assert.equal(packState(pk, '2027-02-11').renew, true);
+  pk = packUndo(pk);
+  assert.deepEqual(pk.log, ['2027-01-12']);
+  pk = packUse(packUse(pk, '2027-01-26'), '2027-01-27');
+  assert.equal(packUse(pk, '2027-01-28').used, 3, 'never past the count');
+  assert.equal(packState(pk, '2027-01-28').renew, true);
+  const nw = packRenew(pk, '2027-01-28', 31);
+  assert.deepEqual([nw.used, nw.log.length, nw.from, nw.exp, nw.price], [0, 0, '2027-01-28', '2027-02-28', 240]);
+  assert.equal(packRenew(pk, '2027-01-28', 0).exp, undefined, 'no last day when the last had none');
+  const cl = packForClient(pk);
+  assert.deepEqual(cl, { of: 3, used: 3, exp: '2027-02-10' });
+  assert.equal(JSON.stringify(cl).includes('240'), false);
+  assert.equal(packClean({ of: 5, exp: 'soon' }).exp, undefined, 'a day that is not a date is dropped');
+});

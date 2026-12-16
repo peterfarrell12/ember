@@ -176,20 +176,31 @@ A.agreeSign = async () => {
   }
 };
 
-/* ---------- a pack of sessions that counts down ---------- */
+/* ---------- a pack of sessions that counts down (Money B3: dated uses, a price on the web, a last day) ---------- */
+const packOf = c => packClean((CO.clients[c.id] || {}).pack);
 function cgPackCard(c) {
   if (c.kind === 'me') return '';
-  const pk = (CO.clients[c.id] || {}).pack;
+  const pk = packOf(c),
+    st = pk && packState(pk, today()),
+    cash = typeof trmCash === 'function' && trmCash();
   return `<section class="card stack" id="cgPack"><div class="between"><h2>Sessions pack</h2><button class="link" data-act="coPack">${pk ? 'Change' : 'Set'}</button></div>${
-    pk
-      ? `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${Math.max(0, pk.of - pk.used)}</span><span class="muted small">of ${pk.of} sessions left</span></div><div class="bar ${pk.of - pk.used <= 1 ? 'ember' : ''}"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div><div class="row" style="gap:10px"><button class="btn sm" data-act="coPackUse" ${pk.used >= pk.of ? 'disabled' : ''}>${ic('check')} One done</button>${pk.used ? `<button class="link" data-act="coPackUndo">Take one back</button>` : ''}</div>`
-      : `<p class="small muted">For in-person or call sessions bought as a block: how many there are and how many are left. They see the count too.</p>`
+    pk && st
+      ? `<div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:34px;line-height:1">${Math.max(0, st.left)}</span><span class="muted small">of ${pk.of} sessions left${pk.exp ? ' · ' + (st.expired ? 'ran out ' : 'use by ') + esc(niceDate(pk.exp)) : ''}</span>${st.expired ? '<span class="pill bad">Past its date</span>' : st.soon ? '<span class="pill gold">Runs out soon</span>' : ''}</div><div class="bar ${st.low ? 'ember' : ''}"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div>${cash && pk.price ? `<p class="small muted" id="cgPackPrice">${esc(amountWords(pk.price, pk.cur))} a pack <span class="pill">Typed in</span></p>` : ''}${
+          pk.log.length
+            ? `<p class="tiny muted" id="cgPackLog">Used ${pk.log
+                .slice(-4)
+                .map(x => esc(niceDate(x)))
+                .join(', ')}${pk.log.length > 4 ? ' and ' + (pk.log.length - 4) + ' more' : ''}</p>`
+            : ''
+        }<div class="row" style="gap:10px;flex-wrap:wrap">${st.renew ? `<button class="btn sm" data-act="coPackRenew" id="cgPackRenew">${ic('plus')} Renew the pack</button>` : `<button class="btn sm" data-act="coPackUse">${ic('check')} One done</button>`}${pk.used ? `<button class="link" data-act="coPackUndo">Take one back</button>` : ''}</div>`
+      : `<p class="small muted">For in-person or call sessions bought as a block: how many there are, how many are left and when it runs out. They see the count and the date, never the price.</p>`
   }</section>`;
 }
 async function packSave(c, pk) {
-  const r = recOf(c.id);
-  if (c.kind === 'live' && c.link && !(await pushAssign(c.uid, 'pack', pk || { of: 0, used: 0 }))) return false;
-  if (pk) r.pack = pk;
+  const r = recOf(c.id),
+    p = packClean(pk);
+  if (c.kind === 'live' && c.link && !(await pushAssign(c.uid, 'pack', packForClient(p)))) return false;
+  if (p) r.pack = p;
   else delete r.pack;
   saveCO();
   renderClient();
@@ -197,34 +208,66 @@ async function packSave(c, pk) {
 }
 A.coPack = () => {
   const c = getClient(CC),
-    pk = (CO.clients[c.id] || {}).pack;
+    pk = packOf(c),
+    cash = typeof trmCash === 'function' && trmCash();
   openSheet(
-    `${sh('Sessions pack for ' + c.name.split(' ')[0])}<div class="sheet-b"><div class="grid2"><label class="f">Sessions in the pack<input class="inp" id="pkOf" inputmode="numeric" value="${pk ? pk.of : 10}"></label><label class="f">Already done<input class="inp" id="pkUsed" inputmode="numeric" value="${pk ? pk.used : 0}"></label></div><p class="tiny muted">Set the pack to 0 to remove it. Ember only counts: paying for a pack happens where you take payment.</p></div><div class="sheet-f"><button class="btn" data-act="coPackSave">Save</button></div>`,
+    `${sh('Sessions pack for ' + c.name.split(' ')[0])}<div class="sheet-b"><div class="grid2"><label class="f">Sessions in the pack<input class="inp" id="pkOf" inputmode="numeric" value="${pk ? pk.of : 10}"></label><label class="f">Already done<input class="inp" id="pkUsed" inputmode="numeric" value="${pk ? pk.used : 0}"></label></div><label class="f">Use by <span class="muted">(optional)</span><input class="inp" type="date" id="pkExp" value="${esc((pk && pk.exp) || '')}"></label>${cash ? `<div class="grid2"><label class="f">Price of the pack <span class="muted">(optional, only you see it)</span><input class="inp" id="pkPrice" inputmode="decimal" maxlength="12" value="${pk && pk.price ? esc(String(pk.price)) : ''}"></label><label class="f">Currency<select class="inp" id="pkCur">${CURRENCIES.map(([k, s]) => `<option value="${k}" ${k === ((pk && pk.cur) || CO.trmCur || 'EUR') ? 'selected' : ''}>${esc(s + ' ' + k)}</option>`).join('')}</select></label></div>` : ''}<p class="tiny muted">Set the pack to 0 to remove it. The price is what you charge for it; money counts only when you log a payment for it.</p></div><div class="sheet-f"><button class="btn" data-act="coPackSave">Save</button></div>`,
   );
 };
 A.coPackSave = async () => {
   const of = clamp(r0(num($('#pkOf').value)), 0, 200),
     used = clamp(r0(num($('#pkUsed').value)), 0, of),
-    c = getClient(CC);
-  if (await packSave(c, of ? { of, used } : null)) closeSheet();
+    c = getClient(CC),
+    was = packOf(c),
+    price = $('#pkPrice') ? parseAmount($('#pkPrice').value.trim() || '0') : was && was.price,
+    exp = $('#pkExp').value;
+  if ($('#pkPrice') && $('#pkPrice').value.trim() && !(price > 0)) return toast('The price is not an amount.');
+  if (exp && exp < today() && !(was && was.exp === exp)) return toast('The last day is already past.');
+  const log = was ? was.log.slice(0, used) : [];
+  const pk = of
+    ? {
+        of,
+        used,
+        log,
+        exp,
+        from: (was && was.from) || today(),
+        price,
+        cur: $('#pkCur') ? $('#pkCur').value : was && was.cur,
+      }
+    : null;
+  if (await packSave(c, pk)) closeSheet();
 };
 A.coPackUse = async () => {
   const c = getClient(CC),
-    pk = (CO.clients[c.id] || {}).pack;
+    pk = packOf(c);
   if (!pk || pk.used >= pk.of) return;
-  if (!(await packSave(c, { of: pk.of, used: pk.used + 1 }))) return;
-  toast(pk.of - pk.used - 1 ? pk.of - pk.used - 1 + ' left in the pack.' : 'That was the last one in the pack.');
+  if (!(await packSave(c, packUse(pk, today())))) return;
+  const left = pk.of - pk.used - 1;
+  toast(left ? left + ' left in the pack.' : 'That was the last one in the pack.');
 };
 A.coPackUndo = async () => {
   const c = getClient(CC),
-    pk = (CO.clients[c.id] || {}).pack;
-  if (pk && pk.used > 0) await packSave(c, { of: pk.of, used: pk.used - 1 });
+    pk = packOf(c);
+  if (pk && pk.used > 0) await packSave(c, packUndo(pk));
 };
-/* the client's Coach space: how many are left */
+/* Renew: the same pack again from today, running for as long as the last one did; then Log a payment opens with
+   its price, for the coach to log when the money comes in. Nothing is counted until then. */
+A.coPackRenew = async () => {
+  const c = getClient(CC),
+    pk = packOf(c);
+  if (!pk) return;
+  const days = pk.exp && pk.from ? Math.max(1, Math.round((Date.parse(pk.exp) - Date.parse(pk.from)) / 864e5)) : 0;
+  if (!(await packSave(c, packRenew(pk, today(), days)))) return;
+  toast('A new pack of ' + pk.of + ' started today');
+  if (typeof trmCan === 'function' && trmCan(c) && trmCash())
+    A.trmPay({ c: c.id, amt: pk.price ? String(pk.price) : '', for: 'pack', cur: pk.cur || '' });
+};
+/* the client's Coach space: how many are left, and the last day where there is one */
 const packLine = () => {
-  const pk = coached() && P.co && P.co.pack;
-  return pk && pk.of
-    ? `<div class="grp">Your sessions</div><section class="card stack"><div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:30px;line-height:1">${Math.max(0, pk.of - pk.used)}</span><span class="muted small">of ${pk.of} sessions left in your pack</span></div><div class="bar"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div></section>`
+  const pk = coached() && P.co && P.co.pack,
+    st = pk && pk.of ? packState(pk, today()) : null;
+  return pk && pk.of && st
+    ? `<div class="grp">Your sessions</div><section class="card stack" id="myPack"><div class="row" style="align-items:baseline;gap:8px"><span class="num" style="font-size:30px;line-height:1">${Math.max(0, st.left)}</span><span class="muted small">of ${pk.of} sessions left in your pack${pk.exp ? ' · ' + (st.expired ? 'ran out ' : 'use by ') + esc(niceDate(pk.exp)) : ''}</span></div><div class="bar"><i style="width:${Math.round((pk.used / pk.of) * 100)}%"></i></div></section>`
     : '';
 };
 

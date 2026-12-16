@@ -70,6 +70,54 @@ await step('changing a term on a sample client is kept on this device', async ()
   assert.match(await desk.innerText('#trmFeeRow'), /€480/, 'a changed fee is the fee kept');
   assert.doesNotMatch(await desk.innerText('#trmCard'), /This week/);
 });
+await step('B1: showing a sample client their term is a switch, off until pressed, the fee a second one', async () => {
+  await billing(desk, 's0');
+  assert.match(await desk.innerText('#trmShow'), /Off\. They see nothing/);
+  await desk.click('#trmShow [data-act="trmShow"][data-k="on"]');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#trmShow'), /They see when they started/);
+  await desk.click('#trmShow [data-act="trmShow"][data-k="fee"]');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#trmShow'), /and the fee/);
+  assert.match(await desk.innerText('#trmShow'), /sent to nobody/);
+  await desk.click('#trmShow [data-act="trmShow"][data-k="on"]');
+  await settle(desk, 300);
+  assert.match(await desk.innerText('#trmShow'), /Off/);
+  await act(desk, 'close');
+});
+await step(
+  'B3: a pack with a price and a last day counts down by dated uses and offers Renew when used up',
+  async () => {
+    await act(desk, 'coClient', { id: 's3' });
+    await settle(desk, 500);
+    await desk.click('[data-act="ccTab"][data-t="train"]');
+    await settle(desk, 300);
+    await desk.click('#cgPack [data-act="coPack"]');
+    await settle(desk, 200);
+    await desk.fill('#pkOf', '2');
+    await desk.fill('#pkUsed', '0');
+    const d = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+    await desk.fill('#pkExp', d);
+    await desk.fill('#pkPrice', '120');
+    await act(desk, 'coPackSave');
+    await settle(desk, 300);
+    const card = await desk.innerText('#cgPack');
+    assert.match(card, /2\s*of 2 sessions left/);
+    assert.match(card, /Runs out soon/);
+    assert.match(await desk.innerText('#cgPackPrice'), /120[\s\S]*Typed in/);
+    await desk.click('#cgPack [data-act="coPackUse"]');
+    await settle(desk, 300);
+    assert.match(await desk.innerText('#cgPackLog'), /Used/);
+    await desk.click('#cgPack [data-act="coPackUse"]');
+    await settle(desk, 300);
+    assert.equal(await desk.locator('#cgPackRenew').count(), 1, 'used up offers Renew');
+    await desk.click('#cgPackRenew');
+    await settle(desk, 400);
+    assert.match(await desk.innerText('#cgPack'), /2\s*of 2 sessions left/);
+    await act(desk, 'close');
+    await settle(desk, 200);
+  },
+);
 await step('the clients table filters to renewals due and has Term, Renews and Fee columns', async () => {
   await desk.click('.sb-i[data-tab="clients"]');
   await settle(desk, 500);

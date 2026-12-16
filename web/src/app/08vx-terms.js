@@ -70,6 +70,7 @@ async function trmLoad(force) {
         ? owed.map(o => ({ ...o, amount: Number(o.amount), left: Number(o.left), late: Number(o.late) }))
         : owedRows(TRN.rows, TRN.pays, [], today());
       TRN.at = Date.now();
+      if (typeof trmShareAll === 'function') trmShareAll(); // B1: what a client is shown follows a change
     } catch (e) {
       TRN.at = Date.now() - 50e3; // try again in a little while
     } finally {
@@ -212,6 +213,7 @@ function termCard(c) {
     ${t.note ? `<p class="small" style="white-space:pre-wrap">${esc(t.note)}</p>` : ''}
     ${band === 'over' ? `<p class="small" id="trmOver">${first}'s term ended ${esc(trmFmt(t.ends_on))} and nothing is recorded yet. Say what happened: renewed, talking about it, or not renewing.</p>` : ''}
     ${trmOutcomeLine(c, t)}
+    ${typeof trmShowHtml === 'function' ? trmShowHtml(c) : ''}
     <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button></div>
     ${old.length ? `<details class="trm-old"><summary class="small">Earlier fees (${old.length})</summary>${old.map(x => `<div class="trm-r small"><span class="muted">${esc(trmFmt(x.starts_on))} to ${esc(trmFmt(x.ended_on))}</span><span>${trmCash() ? esc(feeWords(x) || 'No fee') : x.fee ? 'Fee' : 'No fee'}${x.closed === 'left' ? ' · left' : ''}</span></div>`).join('')}</details>` : ''}
     ${trmPaysHtml(c)}
@@ -391,7 +393,7 @@ A.trmDrop = async () => {
 
 /* ---------- logging a payment ---------- */
 const TRP = { c: '' };
-A.trmPay = ({ c: id }) => {
+A.trmPay = ({ c: id, amt, for: fk, cur }) => {
   const c = getClient(id || CC);
   if (!trmCan(c) || !trmCash()) return;
   const t = termOf(c);
@@ -401,14 +403,14 @@ A.trmPay = ({ c: id }) => {
   const last = paysOf(c)[0];
   openSheet(
     `${sh('A payment from ' + c.name.split(' ')[0])}<div class="sheet-b">
-      <div class="two"><label class="f">Amount<input class="inp" id="trpAmt" inputmode="decimal" maxlength="12" value="${t && t.fee ? esc(String(t.fee)) : ''}" autocomplete="off"></label>
+      <div class="two"><label class="f">Amount<input class="inp" id="trpAmt" inputmode="decimal" maxlength="12" value="${amt != null && amt !== '' ? esc(String(amt)) : !fk && t && t.fee ? esc(String(t.fee)) : ''}" autocomplete="off"></label>
         <label class="f">Currency<select class="inp" id="trpCur">${opt(
           CURRENCIES.map(([k, s]) => [k, s + ' ' + k]),
-          (t && t.currency) || 'EUR',
+          cur || (t && t.currency) || 'EUR',
         )}</select></label></div>
       <div class="two"><label class="f">Received<input class="inp" type="date" id="trpOn" value="${today()}" max="${today()}"></label>
         <label class="f">How<select class="inp" id="trpHow">${opt(PAY_HOW, (last && last.how) || 'bank')}</select></label></div>
-      <label class="f">For<select class="inp" id="trpFor">${opt(PAY_FOR, 'fee')}</select></label>
+      <label class="f">For<select class="inp" id="trpFor">${opt(PAY_FOR, PAY_FOR.some(f => f[0] === fk) ? fk : 'fee')}</select></label>
       <label class="f">Reference<input class="inp" id="trpRef" maxlength="80" placeholder="Optional, such as the bank's"></label>
       <label class="f">Note<input class="inp" id="trpNote" maxlength="300" placeholder="Optional"></label>
       <p class="tiny muted">Marked Typed in. Only you see it; nothing is sent to ${esc(c.name.split(' ')[0])}. A refund is the amount with a minus in front.</p>

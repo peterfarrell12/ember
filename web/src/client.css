@@ -546,3 +546,16 @@ table.mini.rm-vs td.rm-on {
   align-items: center;
   padding-top: var(--s2);
 }
+/* Money B1: the switch that shows a client their term (08vy-moneyb.js) */
+.trm-show {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.trm-show .between {
+  gap: var(--s3);
+  align-items: center;
+}

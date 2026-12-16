@@ -634,6 +634,7 @@ const CO_PARTS = [
   'trv',
   'load',
   'like',
+  'term', // Money B1: their term, dates only (and the fee where the coach shows it), 08vy-moneyb.js
 ];
 function cgApplyMore(a, seen) {
   let changed = false;

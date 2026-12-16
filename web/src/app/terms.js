@@ -773,3 +773,55 @@ export function trmMoneyWords(/** @type {Record<string, number>} */ o) {
     .map(([k, v]) => amountWords(v, k))
     .join(' and ');
 }
+
+/* ---------- Money wave B1: the client's side, "Your coaching" ---------- */
+
+/**
+ * What a client is sent about their term, as the part `term` of coach_assign: dates and how it runs, and the fee
+ * only where the coach chose to show it. Never what was paid, what is owed, a note or why anyone left. With the
+ * switch off, or no open term, the part says only that: the client's app then draws nothing.
+ * @param {Term|null} t the open term
+ * @param {{ on?: any, fee?: any } | null | undefined} show the coach's switch for that client
+ * @returns {Record<string, any>}
+ */
+export function termForClient(t, show) {
+  if (!show || !show.on) return { on: 0 };
+  if (!t || t.ended_on) return { on: 1, none: 1 };
+  const out = /** @type {Record<string, any>} */ ({
+    on: 1,
+    starts_on: t.starts_on,
+    kind: t.kind,
+    len: t.kind === 'rolling' ? null : t.len || null,
+    ends_on: t.kind === 'rolling' ? null : t.ends_on || null,
+    every: t.every,
+  });
+  if (show.fee && Number(t.fee) > 0) Object.assign(out, { fee: Number(t.fee), currency: t.currency || 'EUR' });
+  return out;
+}
+
+/**
+ * The lines of the client's "Your coaching" card, from the part their app was given. `cash` is false inside the
+ * phone apps, where no amount is ever drawn. Returns [] when there is nothing to draw.
+ * @param {any} part @param {string} d @param {boolean} cash @param {(s: string) => string} [fmtDay]
+ * @returns {{ k: string, v: string }[]}
+ */
+export function termLines(part, d, cash, fmtDay = s => s) {
+  if (!part || !part.on || part.none || !/^\d{4}-\d{2}-\d{2}$/.test(String(part.starts_on || ''))) return [];
+  const t = /** @type {any} */ ({
+    starts_on: part.starts_on,
+    kind: TERM_KINDS.some(k => k[0] === part.kind) ? part.kind : 'rolling',
+    len: Number(part.len) || null,
+    ends_on: part.ends_on || null,
+    every: TERM_EVERY.some(e => e[0] === part.every) ? part.every : 'month',
+    fee: Number(part.fee) || 0,
+    currency: CURRENCIES.some(c => c[0] === part.currency) ? part.currency : 'EUR',
+  });
+  const out = [{ k: 'Started', v: fmtDay(t.starts_on) }];
+  if (t.kind === 'rolling') out.push({ k: 'Runs', v: 'Until you or your coach stop' });
+  else {
+    out.push({ k: 'Length', v: t.len + ' ' + (t.kind === 'weeks' ? 'week' : 'month') + (t.len === 1 ? '' : 's') });
+    if (t.ends_on) out.push({ k: t.ends_on < d ? 'Ended' : 'Ends', v: fmtDay(t.ends_on) });
+  }
+  if (cash && t.fee > 0) out.push({ k: 'Fee', v: feeWords(t) });
+  return out;
+}

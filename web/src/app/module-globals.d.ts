@@ -551,6 +551,8 @@ declare global {
   const ledgerCsv: typeof m42.ledgerCsv;
   const termsCsv: typeof m42.termsCsv;
   const trmMoneyWords: typeof m42.trmMoneyWords;
+  const termForClient: typeof m42.termForClient;
+  const termLines: typeof m42.termLines;
   const PKG_KINDS: typeof m43.PKG_KINDS;
   const PKG_CAL: typeof m43.PKG_CAL;
   const PKG_COVERS: typeof m43.PKG_COVERS;
@@ -1001,6 +1003,13 @@ declare global {
   const enquiryBoard: typeof m73.enquiryBoard;
   const packLow: typeof m73.packLow;
   const appsSince: typeof m73.appsSince;
+  const PACK_SOON: typeof m73.PACK_SOON;
+  const packClean: typeof m73.packClean;
+  const packState: typeof m73.packState;
+  const packUse: typeof m73.packUse;
+  const packUndo: typeof m73.packUndo;
+  const packRenew: typeof m73.packRenew;
+  const packForClient: typeof m73.packForClient;
   const PUSH_COACH: typeof m74.PUSH_COACH;
   const PUSH_CLIENT: typeof m74.PUSH_CLIENT;
   const PUSH_OWN: typeof m74.PUSH_OWN;
