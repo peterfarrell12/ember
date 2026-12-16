@@ -183,7 +183,7 @@ export default {
     f(
       'C2 Win to share',
       'Ask to share this on a client’s win opens the coach page’s results ask, unchanged',
-      ['src:A.chWinShare', 'src:chWinAskable', 'src:winAsk'],
+      ['src:A.chWinShare', 'src:chWinAskable', 'src:winAsk', 'test:with it on it opens the results ask'],
       { off: true },
     ),
     // ---- C3: the client page on a phone as a page ----
