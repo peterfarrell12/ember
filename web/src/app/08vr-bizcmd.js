@@ -5,8 +5,8 @@
    left, a sample business, the strip on the Coaching half and the export. The rules are in bizkpi.js; figures
    that Sales and Money will count are defined there and drawn only once something is behind them.
    Nothing here reads a client's diary or is sent to Ember AI, a client, a widget or a notification. What the coach
-   sets (targets, settings, the strip's four, the cards' order, why someone left) is kept in their own record as
-   CO.biz; which half is open, the period and the sample switch are kept on the device. */
+   sets (the strip's four, the cards' order, why someone left) is kept in their own record as CO.biz, and targets
+   and settings by the server too (biz_targets, with CO.biz as the copy on the device); which half is open, the period and the sample switch are kept on the device. */
 
 const BK = { half: '', p: '', cmp: null, sample: null, fig: '', unit: 'w', lastKey: '', lastAt: 0 };
 const bkLocal = (k, d) => {
@@ -54,13 +54,82 @@ document.addEventListener('keydown', e => {
   A.cmHalf({ h: k });
 });
 
-/* ---------- the business's own settings and targets, in the coach's record ---------- */
+/* ---------- the business's own settings and targets ----------
+   Kept by the server (biz_targets_get, biz_targets_put), which also holds that a graded week or month keeps its
+   target; the coach's record (CO.biz) is the copy the page draws from, so it opens at once and works offline. The
+   first time the server has nothing, what the record held is carried over. A save the server has not taken yet is
+   marked (tgOwed) and sent again at the next look. */
 const bkRec = () => (CO.biz && typeof CO.biz === 'object' ? CO.biz : (CO.biz = {}));
 const bkSet = () => setClean(bkRec().set);
 const bkTargets = () => targetsClean(bkRec().tg);
 const bkSave = () => {
   saveCO();
 };
+const BK_TG_KEEP = 10 * 60e3;
+/* lay what the server answered into the record; true when it changed what is drawn */
+function bkTgTake(/** @type {any} */ got) {
+  if (!got || typeof got !== 'object') return false;
+  const rec = bkRec(),
+    was = JSON.stringify([rec.tg || [], rec.set || null]);
+  rec.tg = targetsClean(got.tg);
+  if (got.set) rec.set = setClean(got.set);
+  delete rec.tgOwed;
+  BK.tgAt = Date.now();
+  bkSave();
+  return JSON.stringify([rec.tg, rec.set || null]) !== was;
+}
+async function bkTgSync(force = false) {
+  if (DEMO || !coachingOn() || BK.tgBusy || (!force && Date.now() - (BK.tgAt || 0) < BK_TG_KEEP)) return;
+  BK.tgBusy = 1;
+  try {
+    const api = await cgApi();
+    if (!api || typeof api.bizTargets !== 'function') return;
+    const rec = bkRec();
+    let got = await api.bizTargets(null);
+    const empty = got && !got.set && !(got.tg || []).length,
+      held = rec.set || (rec.tg || []).length;
+    // carried over once, or a save that did not reach the server: send what the record holds
+    if ((empty && held) || rec.tgOwed) got = await api.bizTargetsPut(rec.set ? bkSet() : null, bkTargets());
+    if (bkTgTake(got) && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
+  } catch (e) {
+    // a list the server would not take (a graded week changed elsewhere): its own copy stands
+    if (/past_target|bad_targets/.test(String((e && e.message) || e))) {
+      delete bkRec().tgOwed;
+      BK.tgAt = 0;
+    }
+  } finally {
+    BK.tgBusy = 0;
+  }
+}
+/* send a save; until the server takes it the record's copy stands and is marked owed */
+async function bkTgSend() {
+  const rec = bkRec();
+  if (DEMO || !coachingOn()) return true;
+  rec.tgOwed = 1;
+  bkSave();
+  try {
+    const api = await cgApi();
+    if (!api || typeof api.bizTargetsPut !== 'function') return true;
+    bkTgTake(await api.bizTargetsPut(bkSet(), bkTargets()));
+    return true;
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/past_target/.test(m)) {
+      delete rec.tgOwed;
+      await bkTgSync(true);
+      toast('A target that has already graded a week or month cannot change. Ember has put back what it holds.');
+      render();
+      return false;
+    }
+    if (/bad_time_zone/.test(m)) {
+      delete rec.tgOwed;
+      toast('Ember does not know that time zone. Pick one from the list, such as Europe/Dublin.');
+      return false;
+    }
+    // offline: kept on the device and sent at the next look
+    return true;
+  }
+}
 
 /* ---------- what is counted: what the coach's app already holds ---------- */
 function bkInput() {
@@ -102,7 +171,7 @@ const bkPeriod = () => {
 const bkCmp = () => (BK.cmp == null ? (BK.cmp = bkLocal('bzCmp', '1') === '1') : BK.cmp);
 const bkCount = (input, r, sample) => (sample ? sampleFigures(r) : bkSales(countFigures(input, r), r));
 
-/* ---------- the Sales area's figures, from its one function (sales_figures), once Sales is in the app ----------
+/* ---------- the Sales and Money areas' figures, from their own functions (sales_figures, money_figures) ----------
    Asked for once a stretch of days and kept for five minutes; the page is drawn again when they come. Until then,
    or without Sales, what the device counted stands. */
 const BK_SF_KEEP = 5 * 60e3;
@@ -111,28 +180,49 @@ function bkSales(v, r) {
   const key = r.from + '|' + r.to,
     got = (BK.sf || (BK.sf = {}))[key];
   if (!got || Date.now() - got.at > BK_SF_KEEP) bkSalesAsk(key, r);
-  return got && got.row ? salesMerge(v, got.row, got.src) : v;
+  const withSales = got && got.row ? salesMerge(v, got.row, got.src) : v;
+  return got && got.money ? moneyMerge(withSales, got.money, bkSet().cur) : withSales;
 }
 async function bkSalesAsk(key, r) {
   if (BK.sf[key] && BK.sf[key].busy) return;
   const was = BK.sf[key];
   BK.sf[key] = { ...(was || {}), busy: 1, at: (was && was.at) || 0 };
   let row = null,
-    src = [];
+    src = [],
+    money = null;
+  let api = null;
   try {
-    const api = await cgApi();
-    if (typeof api.salesFigures !== 'function') throw 0;
-    const [a, b] = await Promise.all([
-      api.salesFigures(Store.uid, r.from, r.to, ''),
-      api.salesFigures(Store.uid, r.from, r.to, 'src'),
-    ]);
-    row = (a && a.rows && a.rows[0]) || null;
-    src = (b && b.rows) || [];
+    api = await cgApi();
   } catch {
-    // no Sales area yet, or it could not be read: the device's own count stands
+    // signed out or offline: the device's own count stands
   }
-  const changed = JSON.stringify([row, src]) !== JSON.stringify([was && was.row, was && was.src]);
-  BK.sf[key] = { row, src, at: Date.now() };
+  // Sales and Money are asked apart, so one that cannot be read leaves the other's figures standing
+  await Promise.all([
+    (async () => {
+      try {
+        if (!api || typeof api.salesFigures !== 'function') return;
+        const [a, b] = await Promise.all([
+          api.salesFigures(Store.uid, r.from, r.to, ''),
+          api.salesFigures(Store.uid, r.from, r.to, 'src'),
+        ]);
+        row = (a && a.rows && a.rows[0]) || null;
+        src = (b && b.rows) || [];
+      } catch {
+        // no Sales area yet, or it could not be read
+      }
+    })(),
+    (async () => {
+      try {
+        if (!api || typeof api.moneyFigures !== 'function') return;
+        money = (await api.moneyFigures(r.from, r.to, null)) || null;
+      } catch {
+        // no Money area yet, or it could not be read
+      }
+    })(),
+  ]);
+  const changed =
+    JSON.stringify([row, src, money]) !== JSON.stringify([was && was.row, was && was.src, was && was.money]);
+  BK.sf[key] = { row, src, money, at: Date.now() };
   if (changed && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
 }
 
@@ -173,6 +263,7 @@ function bkTile(m, f) {
       figSub(f, val),
       f.by === 'Typed' ? 'Typed in' : '',
       f.ahead ? 'Next 30 days' : '',
+      val && val.est ? 'Estimate, under 5 paying' : '',
       tgt != null ? 'Target ' + bzAmount(f, tgt, m.set.cur) : '',
       pace != null ? 'On pace for ' + bzAmount(f, pace, m.set.cur) : '',
     ].filter(Boolean),
@@ -184,11 +275,15 @@ function bkTile(m, f) {
 
 /* ---------- the half itself ---------- */
 function bkBar(m, phone) {
-  const opts = PERIODS.map(([k, l]) => `<option value="${k}" ${m.r.p === k ? 'selected' : ''}>${l}</option>`).join('');
+  const own = m.r.p.startsWith('x:'),
+    opts =
+      PERIODS.map(([k, l]) => `<option value="${k}" ${m.r.p === k ? 'selected' : ''}>${l}</option>`).join('') +
+      (own ? `<option value="${esc(m.r.p)}" selected>${esc(m.r.label)}</option>` : '') +
+      `<option value="x">${own ? 'Other dates…' : 'Two dates…'}</option>`;
   return `<div class="bk-bar" id="bkBar"><label class="bk-per"><span class="sr">Period</span><select class="inp sm" id="bkP" aria-label="Period">${opts}</select></label>${
     phone
       ? ''
-      : `<button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button>`
+      : `<button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : m.r.unit === 'x' ? 'the ' + bzDays(m.r.from, m.r.to) + ' days' : 'the week'} before</button>`
   }<span class="grow"></span><button class="btn sm ghost" data-act="bkTargets" data-tour="biz.targets" aria-label="Targets">${ic('target')}<span class="bk-bl"> Targets</span></button><button class="btn sm ghost" data-act="bkExport" aria-label="Export">${ic('upload')}<span class="bk-bl"> Export</span></button>${
     phone ? '' : `<button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button>`
   }</div>`;
@@ -202,6 +297,10 @@ document.addEventListener('change', e => {
   const el = /** @type {HTMLSelectElement} */ (e.target);
   if (!el) return;
   if (el.id === 'bkP') {
+    if (el.value === 'x') {
+      el.value = bkPeriod();
+      return A.bkDates();
+    }
     BK.p = el.value;
     bkKeep('bzP', BK.p);
     render();
@@ -212,7 +311,34 @@ document.addEventListener('change', e => {
   }
 });
 
+/* two dates of the coach's own: up to two years apart, and never past today */
+const BK_SPAN_MAX = 731;
+A.bkDates = () => {
+  const r = periodRange(bkPeriod(), today()),
+    t = today();
+  openSheet(
+    `${sh('Two dates')}<div class="sheet-b"><p class="small muted">Every figure is counted from the first day to the second, both kept. A stretch that runs to today is graded by how much of it has gone.</p><div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="f grow">From<input class="inp" type="date" id="bkDa" value="${r.from}" max="${t}"></label><label class="f grow">To<input class="inp" type="date" id="bkDb" value="${r.to > t ? t : r.to}" max="${t}"></label></div></div><div class="sheet-f"><button class="btn" data-act="bkDatesSave">Show these dates</button></div>`,
+    true,
+  );
+};
+A.bkDatesSave = () => {
+  const a = $('#bkDa').value,
+    b = $('#bkDb').value,
+    t = today(),
+    ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!ok(a) || !ok(b)) return toast('Choose both dates.');
+  const from = a <= b ? a : b,
+    to = a <= b ? b : a;
+  if (to > t) return toast('The second date cannot be after today.');
+  if (bzDays(from, to) > BK_SPAN_MAX) return toast('Two years apart at most.');
+  BK.p = 'x:' + from + ':' + to;
+  bkKeep('bzP', BK.p);
+  closeSheet();
+  render();
+};
+
 const BK_CARDS = /** @type {const} */ ([
+  ['funnel', 'From lead to client'],
   ['trend', 'Trend of one figure'],
   ['src', 'Where leads came from'],
   ['left', 'Who left'],
@@ -236,6 +362,22 @@ function bkTrendCard(m) {
     .join(
       '',
     )}</select></div>${bkBarsHtml(f, s, m)}<p class="tiny muted">Twelve weeks${m.sample ? ', sample figures' : ''}. A week before Ember held anything is left blank.</p></section>`;
+}
+/* From lead to client, as Sales counted the period; drawn only once Sales has something, never for the sample */
+function bkFunnelCard(m) {
+  if (m.sample) return '';
+  const got = (BK.sf || {})[m.r.from + '|' + m.r.to],
+    steps = funnelOf(got && got.row);
+  if (!steps) return '';
+  const max = Math.max(...steps.map(x => x.v), 1);
+  return `<section class="card bk-c" id="bkFunnel"><div class="between"><h3>From lead to client</h3><span class="tiny muted">${esc(m.r.label)}</span></div><div class="bk-src">${steps
+    .map(
+      x =>
+        `<div class="bk-sr"><span>${esc(x.n)}</span><span class="bar"><i style="width:${Math.round((x.v / max) * 100)}%"></i></span><b class="tn">${x.v}</b><span class="tiny muted bk-fp">${x.pct == null ? '' : Math.round(x.pct * 100) + '%'}</span></div>`,
+    )
+    .join(
+      '',
+    )}</div><p class="tiny muted">Counted by Sales. Each step is what happened in this period, not only to the leads who came in it; a share of the step before is shown from five up.</p>${A.slOpen ? `<button class="link" data-act="bkToSales" data-from="${m.r.from}" data-to="${m.r.to}">See these leads in Sales</button>` : ''}</section>`;
 }
 function bkSrcCard(m) {
   const v = m.v.leads;
@@ -319,6 +461,7 @@ A.bkStartHide = () => {
 };
 
 function bkHalf(phone) {
+  bkTgSync();
   const m = bkModel();
   // the sample goes off by itself once the business has something real
   if (m.sample && bkReal(m.input)) {
@@ -327,7 +470,7 @@ function bkHalf(phone) {
     return bkHalf(phone);
   }
   const lay = bkLay(),
-    card = { trend: bkTrendCard, src: bkSrcCard, left: bkLeftCard, soon: bkSoonCard },
+    card = { funnel: bkFunnelCard, trend: bkTrendCard, src: bkSrcCard, left: bkLeftCard, soon: bkSoonCard },
     cards = lay.o
       .filter(k => !lay.off.includes(k))
       .map(k => card[k](m))
@@ -345,7 +488,7 @@ function bkHalf(phone) {
         }</section>`
   }<div class="bk-cols">${cards}</div>${
     phone
-      ? `<div class="bk-foot"><button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : 'the week'} before</button><button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button></div>`
+      ? `<div class="bk-foot"><button class="chip" data-act="bkCmp" aria-pressed="${bkCmp()}">Against ${m.r.unit === 'm' ? 'the month' : m.r.unit === 'q' ? 'the quarter' : m.r.unit === 'x' ? 'the ' + bzDays(m.r.from, m.r.to) + ' days' : 'the week'} before</button><button class="btn sm ghost" data-act="bkArrange">${ic('sliders')} Arrange</button></div>`
       : ''
   }</div>`;
 }
@@ -525,6 +668,7 @@ function bkZones() {
   }
 }
 A.bkTargets = () => {
+  bkTgSync(true);
   BK.days = bkSet().days.slice();
   openSheet(
     `${sh('Targets')}<div class="sheet-b" id="bkTgB">${bkTargetsHtml()}</div><div class="sheet-f"><button class="btn" data-act="bkTargetsSave">Save</button></div>`,
@@ -569,7 +713,7 @@ A.bkTargetsSave = () => {
   bkSave();
   closeSheet();
   render();
-  toast('Targets saved');
+  bkTgSend().then(ok => ok && toast('Targets saved'));
 };
 
 /* ---------- arrange the cards ---------- */
@@ -581,8 +725,37 @@ function bkArrHtml() {
         on = !lay.off.includes(k);
       return `<div class="dh-ar"><span class="grow">${name}</span><button class="btn sm ghost ic-only" data-act="bkMove" data-k="${k}" data-d="-1" aria-label="Move ${name} up" ${i ? '' : 'disabled'}>${ic('chev-u')}</button><button class="btn sm ghost ic-only" data-act="bkMove" data-k="${k}" data-d="1" aria-label="Move ${name} down" ${i < lay.o.length - 1 ? '' : 'disabled'}>${ic('chev-d')}</button>${stSwitch('bkFlip', on, 'Show ' + name, `data-k="${k}"`)}</div>`;
     })
-    .join('')}</div>${bkRec().lay ? '<button class="link" data-act="bkLayReset">Put it back as it was</button>' : ''}`;
+    .join(
+      '',
+    )}</div>${bkRec().lay ? '<button class="link" data-act="bkLayReset">Put it back as it was</button>' : ''}${bkStripPickHtml()}`;
 }
+/* the four figures on the Coaching half's Business card, the coach's choice; this month's */
+function bkStripPickHtml() {
+  const pick = bkStripKeys(),
+    figs = BIZ_FIGS.filter(f => !f.ahead && !(f.kind === 'money' && isNative()));
+  return `<h3 style="margin-top:var(--s5)">On the Coaching half</h3><p class="small muted">Up to ${BK_STRIP_MAX} figures for this month on the Business card. One with nothing behind it yet is left off until it has.</p><div class="row" style="gap:var(--s1);flex-wrap:wrap" id="bkStripPick">${figs
+    .map(f => {
+      const on = pick.includes(f.k);
+      return `<button class="chip ${on ? 'on' : ''}" data-act="bkStripFlip" data-k="${f.k}" aria-pressed="${on}" ${!on && pick.length >= BK_STRIP_MAX ? 'disabled' : ''}>${esc(f.n)}</button>`;
+    })
+    .join(
+      '',
+    )}</div>${Array.isArray(bkRec().strip) ? '<button class="link" data-act="bkStripReset">Back to the usual four</button>' : ''}`;
+}
+A.bkStripFlip = ({ k }) => {
+  const pick = bkStripKeys();
+  const next = pick.includes(k) ? pick.filter(x => x !== k) : pick.length < BK_STRIP_MAX ? pick.concat([k]) : pick;
+  bkRec().strip = next;
+  bkSave();
+  const b = $('#bkArr');
+  if (b) b.innerHTML = bkArrHtml();
+};
+A.bkStripReset = () => {
+  delete bkRec().strip;
+  bkSave();
+  const b = $('#bkArr');
+  if (b) b.innerHTML = bkArrHtml();
+};
 A.bkArrange = () =>
   openSheet(
     `${sh('Arrange the Business half')}<div class="sheet-b" id="bkArr">${bkArrHtml()}</div><div class="sheet-f"><button class="btn" data-act="close">Done</button></div>`,
@@ -633,12 +806,18 @@ A.bkCsvSrc = () => {
 };
 
 /* ---------- the strip on the Coaching half: four figures the coach picks ---------- */
-const BK_STRIP0 = ['leads', 'newc', 'active', 'reply'];
+const BK_STRIP0 = ['leads', 'newc', 'active', 'reply'],
+  BK_STRIP_MAX = 4;
+/* the strip's figures as chosen, known ones only */
+function bkStripKeys() {
+  return (Array.isArray(bkRec().strip) ? bkRec().strip : BK_STRIP0).filter(k => figOf(k)).slice(0, BK_STRIP_MAX);
+}
 function bkStrip() {
   if (!bkOn()) return '';
   const m = bkModel('tm'),
-    pick = (Array.isArray(bkRec().strip) ? bkRec().strip : BK_STRIP0).filter(k => figOf(k)),
-    figs = pick.map(figOf).filter(f => m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null));
+    figs = bkStripKeys()
+      .map(figOf)
+      .filter(f => m.v[f.k] && (m.v[f.k].v != null || m.v[f.k].of != null) && !(f.kind === 'money' && isNative()));
   // the sample lives on the Business half only, never beside the Coaching half's real counts
   if (!figs.length || m.sample) return '';
   return `<div class="bk-strip" id="bkStrip">${figs
