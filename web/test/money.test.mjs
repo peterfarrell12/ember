@@ -391,3 +391,18 @@ test('B7: a pause closes the fee today, starting again opens the next term and m
   assert.equal(row.paused, true);
   assert.equal(row.left, false);
 });
+
+test('B6: an agreement template fills its fields, leaves one with nothing to fill it named, and keeps five', async () => {
+  const { agrFill, agrTpls, agrTplClean, AGR_TPL_MAX } = await import('../src/app/business.js');
+  const text = 'I, {name}, agree to coaching from {start} to {end} at {fee}. {other} stays as the coach wrote it.';
+  const f = agrFill(text, { name: 'Aoife Byrne', start: '1 March 2027', end: '', fee: '€400 a month' });
+  assert.equal(
+    f.text,
+    'I, Aoife Byrne, agree to coaching from 1 March 2027 to {end} at €400 a month. {other} stays as the coach wrote it.',
+  );
+  assert.deepEqual(f.left, ['end'], 'a rolling term has no end: the coach fills it in by hand');
+  assert.deepEqual(agrFill(text, {}).left.sort(), ['end', 'fee', 'name', 'start']);
+  assert.equal(agrTplClean({ id: 'a1', n: 'Short', text: 'too short' }), null);
+  const many = Array.from({ length: 8 }, (_, i) => ({ id: 'a' + i, n: 'T' + i, text: 'x'.repeat(50) }));
+  assert.equal(agrTpls(many).length, AGR_TPL_MAX);
+});

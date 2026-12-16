@@ -242,3 +242,50 @@ export function packForClient(pk) {
   if (!p) return { of: 0, used: 0 };
   return p.exp ? { of: p.of, used: p.used, exp: p.exp } : { of: p.of, used: p.used };
 }
+
+/* ---------- Money wave B6: agreement templates ---------- */
+/** How many agreement templates a coach keeps. */
+export const AGR_TPL_MAX = 5;
+/** The fields a template can carry, filled in for each client: their name, the start, the end and the fee. */
+export const AGR_FIELDS = /** @type {const} */ ([
+  ['name', 'their full name'],
+  ['start', 'the day it starts'],
+  ['end', 'the day it ends'],
+  ['fee', 'the fee, in words'],
+]);
+/** A template as the coach keeps it, or null. @param {any} t @returns {{ id: string, n: string, text: string } | null} */
+export function agrTplClean(t) {
+  const n = String((t && t.n) || '')
+      .trim()
+      .slice(0, 40),
+    text = String((t && t.text) || '')
+      .trim()
+      .slice(0, 6000),
+    id = /^[a-z0-9]{2,16}$/.test(String((t && t.id) || '')) ? String(t.id) : '';
+  return n && id && text.length >= 40 ? { id, n, text } : null;
+}
+/** The coach's templates, cleaned, at most AGR_TPL_MAX. @param {any} list */
+export const agrTpls = list => (Array.isArray(list) ? list : []).map(agrTplClean).filter(Boolean).slice(0, AGR_TPL_MAX);
+/**
+ * The words a client reads: each {field} the template names filled from what is known. A field with nothing to
+ * fill it (a rolling term has no end; the fee inside the phone apps) is left as written and named in `left`, so
+ * the coach fills it in by hand before sending. Anything else in braces is the coach's own and stays.
+ * @param {string} text @param {{ name?: string, start?: string, end?: string, fee?: string }} vals
+ * @returns {{ text: string, used: string[], left: string[] }}
+ */
+export function agrFill(text, vals) {
+  const used = new Set(),
+    left = new Set(),
+    keys = AGR_FIELDS.map(f => f[0]);
+  const out = String(text || '').replace(/\{(\w+)\}/g, (all, k) => {
+    if (!keys.includes(k)) return all;
+    used.add(k);
+    const v = String((vals && /** @type {any} */ (vals)[k]) || '').trim();
+    if (!v) {
+      left.add(k);
+      return all;
+    }
+    return v;
+  });
+  return { text: out, used: [...used], left: [...left] };
+}

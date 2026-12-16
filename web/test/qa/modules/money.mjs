@@ -235,6 +235,17 @@ export default {
       'src:read them, and draw again then',
       'test:money.fresh',
     ]),
+    f(
+      'B6 Agreements',
+      'Up to five templates; {name}, {start}, {end} and {fee} filled; a field with nothing to fill it named',
+      ['src:export function agrFill', 'src:AGR_TPL_MAX = 5', 'test:B6: an agreement template fills its fields'],
+    ),
+    f('B6 Agreements', 'Signed as sent and never changed; its end offers to set the term; not legal advice', [
+      'src:function agrTermLine',
+      'src:not legal advice',
+      'test:money.agree',
+      'test:what was signed is what was sent',
+    ]),
     f('B7 Pause', 'A pause closes the fee today as paused; never counted as lost or new; paid in full never paused', [
       'sql:function public\\.client_term_pause',
       'src:export function termPause',

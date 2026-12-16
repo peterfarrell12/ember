@@ -1022,6 +1022,11 @@ declare global {
   const packUndo: typeof m74.packUndo;
   const packRenew: typeof m74.packRenew;
   const packForClient: typeof m74.packForClient;
+  const AGR_TPL_MAX: typeof m74.AGR_TPL_MAX;
+  const AGR_FIELDS: typeof m74.AGR_FIELDS;
+  const agrTplClean: typeof m74.agrTplClean;
+  const agrTpls: typeof m74.agrTpls;
+  const agrFill: typeof m74.agrFill;
   const PUSH_COACH: typeof m75.PUSH_COACH;
   const PUSH_CLIENT: typeof m75.PUSH_CLIENT;
   const PUSH_OWN: typeof m75.PUSH_OWN;

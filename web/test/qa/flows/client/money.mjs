@@ -124,4 +124,64 @@ export default [
       await a.waitForSelector('#trmPauseB', { timeout: 15000 });
     },
   },
+  {
+    id: 'money.agree',
+    name: 'an agreement from a template: fields filled, signed as sent, and its end sets the term',
+    run: async ctx => {
+      const { a, b, assert, admin, until } = ctx;
+      const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      const open = async () =>
+        ((await admin.from('client_terms').select('*').eq('link_id', ctx.link.id).is('ended_on', null)).data || [])[0];
+      const t = await open();
+      assert.ok(t, 'the term from the steps before');
+      await admin
+        .from('client_terms')
+        .update({ kind: 'weeks', len: 12, ends_on: day(80) })
+        .eq('id', t.id);
+      await ctx.openClient(a, 'ck');
+      await a.waitForSelector('#cgAgree [data-act="coAgree"]', { timeout: 15000 });
+      await a.click('#cgAgree [data-act="coAgree"]');
+      await a.waitForSelector('#agT');
+      await a.fill(
+        '#agT',
+        'I, {name}, agree to twelve weeks of coaching from {start} to {end}. My guidance is general fitness guidance.',
+      );
+      await a.fill('#agE', day(100));
+      await a.fill('#agTn', 'Twelve weeks');
+      await ctx.act(a, 'agTplSave');
+      await ctx.settle(a, 300);
+      assert.match(await a.innerText('#agTpl'), /Twelve weeks/);
+      await ctx.act(a, 'coAgreeSend');
+      await until('the agreement sent', async () => !!((await ctx.assign()).agree || {}).text, 15000);
+      const sent = (await ctx.assign()).agree.text;
+      assert.doesNotMatch(sent, /\{name\}|\{start\}|\{end\}/, 'every field filled');
+      assert.match(sent, /^I, \S+/);
+
+      await ctx.home(b);
+      await b.waitForSelector('#agreeCard [data-act="agreeOpen"]', { timeout: 20000 });
+      await b.click('#agreeCard [data-act="agreeOpen"]');
+      await b.waitForSelector('#agName');
+      assert.equal((await b.innerText('.sheet-b p.small')).trim(), sent.trim(), 'they read exactly what was sent');
+      await b.fill('#agName', 'Bee Tester');
+      await b.click('#agGo');
+      await until(
+        'signed',
+        async () =>
+          (
+            (await admin.from('coach_checkins').select('answers').eq('link_id', ctx.link.id).eq('kind', 'agree'))
+              .data || []
+          ).length === 1,
+        15000,
+      );
+      const kept = (await admin.from('coach_checkins').select('answers').eq('link_id', ctx.link.id).eq('kind', 'agree'))
+        .data[0].answers;
+      assert.equal(kept[0].a, sent, 'what was signed is what was sent');
+
+      await ctx.openClient(a, 'ck');
+      await a.waitForSelector('#agTerm', { timeout: 15000 });
+      assert.match(await a.innerText('#cgAgree'), /Signed by Bee Tester/);
+      await a.click('#agTerm [data-act="agTerm"]');
+      await until('the term ends with the agreement', async () => (await open()).ends_on === day(100), 15000);
+    },
+  },
 ];
