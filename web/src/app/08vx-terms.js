@@ -211,6 +211,8 @@ function termCard(c) {
     mark = sample ? '<span class="pill">Sample</span>' : '<span class="pill">Typed in</span>';
   if (loading)
     return `<section class="card stack" id="trmCard" data-tour="client.term"><h2>Term and fee</h2><div class="busy"><div class="spinner"></div>Reading</div></section>`;
+  const pz = !t && typeof trmPausedOf === 'function' ? trmPausedOf(c) : null;
+  if (pz) return trmPausedCard(c, pz);
   if (!t)
     return `<section class="card stack" id="trmCard" data-tour="client.term"><div class="between"><h2>Term and fee</h2></div><p class="small muted">No term set for ${first} yet. Add when they started, how long for and what they pay, and their renewal and what is owed follow from it. Only you see it.</p><div class="row" style="gap:var(--s2);flex-wrap:wrap"><button class="btn sm" data-act="trmEdit" data-c="${esc(c.id)}">Set a term</button>${paysOf(c).length || !trmCash() ? '' : `<button class="btn sm ghost" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>`}</div>${trmPaysHtml(c)}</section>`;
   const d = today(),
@@ -231,9 +233,10 @@ function termCard(c) {
     ${t.note ? `<p class="small" style="white-space:pre-wrap">${esc(t.note)}</p>` : ''}
     ${band === 'over' ? `<p class="small" id="trmOver">${first}'s term ended ${esc(trmFmt(t.ends_on))} and nothing is recorded yet. Say what happened: renewed, talking about it, or not renewing.</p>` : ''}
     ${trmOutcomeLine(c, t)}
+    ${typeof trmPauseLine === 'function' ? trmPauseLine(c, t) : ''}
     ${typeof trmShowHtml === 'function' ? trmShowHtml(c) : ''}
-    <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button></div>
-    ${old.length ? `<details class="trm-old"><summary class="small">Earlier fees (${old.length})</summary>${old.map(x => `<div class="trm-r small"><span class="muted">${esc(trmFmt(x.starts_on))} to ${esc(trmFmt(x.ended_on))}</span><span>${trmCash() ? esc(feeWords(x) || 'No fee') : x.fee ? 'Fee' : 'No fee'}${x.closed === 'left' ? ' · left' : ''}</span></div>`).join('')}</details>` : ''}
+    <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button>${typeof trmPauseBtn === 'function' ? trmPauseBtn(c, t) : ''}</div>
+    ${old.length ? `<details class="trm-old"><summary class="small">Earlier fees (${old.length})</summary>${old.map(x => `<div class="trm-r small"><span class="muted">${esc(trmFmt(x.starts_on))} to ${esc(trmFmt(x.ended_on))}</span><span>${trmCash() ? esc(feeWords(x) || 'No fee') : x.fee ? 'Fee' : 'No fee'}${x.closed === 'left' ? ' · left' : x.closed === 'paused' ? ' · paused' : ''}</span></div>`).join('')}</details>` : ''}
     ${trmPaysHtml(c)}
     <p class="tiny muted">Only you see this. Figures are what you typed in${sample ? '; a sample client’s are made up on this device' : ''}.</p></section>`;
 }

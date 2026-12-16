@@ -279,7 +279,7 @@ function mnByClient(D, d) {
     .slice(0, 60)
     .map(r => {
       const c = trmClientOf(r.ref);
-      return `<div class="mn-tr" role="row"><span role="cell">${c && !D.sample ? `<button class="link" data-act="coClient" data-id="${esc(c.id)}">${esc(r.name || c.name)}</button>` : esc(r.name || (c && c.name) || 'A client')}${r.left ? ' <span class="pill">Left</span>' : ''}</span><span role="cell" class="tn" data-h="A month now">${esc(mnMoney(r.month) || '–')}</span><span role="cell" class="tn" data-h="Paid in all">${esc(mnMoney(r.paid) || '–')}</span><span role="cell" class="tn" data-h="Owed">${esc(mnMoney(r.out) || 'Nothing')}${r.missed ? ' <span class="pill bad">Late</span>' : ''}</span></div>`;
+      return `<div class="mn-tr" role="row"><span role="cell">${c && !D.sample ? `<button class="link" data-act="coClient" data-id="${esc(c.id)}">${esc(r.name || c.name)}</button>` : esc(r.name || (c && c.name) || 'A client')}${r.left ? ' <span class="pill">Left</span>' : r.paused ? ' <span class="pill gold">Fee paused</span>' : ''}</span><span role="cell" class="tn" data-h="A month now">${esc(mnMoney(r.month) || '–')}</span><span role="cell" class="tn" data-h="Paid in all">${esc(mnMoney(r.paid) || '–')}</span><span role="cell" class="tn" data-h="Owed">${esc(mnMoney(r.out) || 'Nothing')}${r.missed ? ' <span class="pill bad">Late</span>' : ''}</span></div>`;
     })
     .join('')}</div></section>`;
 }

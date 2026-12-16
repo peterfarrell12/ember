@@ -94,4 +94,34 @@ export default [
       assert.doesNotMatch(await a.innerText('#main'), /A payment looks missed[^\n]*€/, 'no amount beside it');
     },
   },
+  {
+    id: 'money.pause',
+    name: 'a break: the coach pauses the fee, the term closes as paused, and starting again opens the next from today',
+    run: async ctx => {
+      const { a, assert, admin, until } = ctx;
+      const d = new Date().toISOString().slice(0, 10);
+      const open = async () =>
+        (await admin.from('client_terms').select('*').eq('link_id', ctx.link.id).is('ended_on', null)).data || [];
+      const was = (await open())[0];
+      assert.ok(was, 'the term from the steps before');
+      await ctx.openClient(a, 'notes');
+      await ctx.act(a, 'ccSub', { t: 'bill' });
+      await a.waitForSelector('#trmPauseB', { timeout: 15000 });
+      await a.click('#trmPauseB');
+      await a.waitForSelector('#tpzGo');
+      await a.click('#tpzGo');
+      await a.waitForSelector('#trmPaused', { timeout: 15000 });
+      const p = (await admin.from('client_terms').select('*').eq('id', was.id).single()).data;
+      assert.equal(p.closed, 'paused');
+      assert.equal(p.ended_on, d);
+      assert.equal((await open()).length, 0, 'nothing open while paused');
+      await a.click('#trmResumeB');
+      await until('started again', async () => (await open()).length === 1, 15000);
+      const now = (await open())[0];
+      assert.equal(now.starts_on, d);
+      assert.equal(Number(now.fee), Number(was.fee));
+      assert.equal((await admin.from('client_terms').select('next_id').eq('id', was.id).single()).data.next_id, now.id);
+      await a.waitForSelector('#trmPauseB', { timeout: 15000 });
+    },
+  },
 ];

@@ -21,6 +21,11 @@ import {
   ledgerCsv,
   termsCsv,
   currentTerm,
+  pausedTerm,
+  canPause,
+  termPause,
+  termResume,
+  pauseDays,
 } from '../src/app/terms.js';
 
 const d = '2027-03-10';
@@ -342,4 +347,47 @@ test("B4: by offer names each by Sales' list, puts the rest under No offer, and 
   // renamed in Sales: the same id, the new name
   assert.equal(byOffer(terms, [{ id: 'o12wk', n: 'Twelve weeks' }], d, d, d)[0].n, 'Twelve weeks');
   assert.equal(rows[0].rate, null, 'no rate under five');
+});
+
+test('B7: a pause closes the fee today, starting again opens the next term and moves a fixed end by the days away', () => {
+  const fixed = {
+    id: 'f1',
+    client_ref: 'r1',
+    name: 'Aoife',
+    starts_on: '2027-02-01',
+    kind: 'months',
+    len: 3,
+    ends_on: '2027-05-01',
+    fee: 400,
+    currency: 'EUR',
+    every: 'month',
+    offer_id: 'o12wk',
+  };
+  const full = { ...fixed, id: 'f2', client_ref: 'r2', every: 'full' };
+  assert.equal(canPause(fixed, d), true);
+  assert.equal(canPause(full, d), false, 'a fee paid in full is never paused');
+  assert.equal(canPause({ ...fixed, ends_on: '2027-03-01' }, d), false, 'a term already over');
+  assert.deepEqual(termPause([full], 'f2', d), { ok: false, err: 'full' });
+  const p = termPause([fixed], 'f1', '2027-03-01');
+  assert.ok(p.ok);
+  const paused = p.terms[0];
+  assert.equal(paused.closed, 'paused');
+  assert.equal(paused.ended_on, '2027-03-01');
+  assert.equal(pausedTerm(p.terms), paused);
+  assert.equal(currentTerm(p.terms, d), null, 'no open term while paused');
+  assert.equal(pauseDays(paused, d), 9);
+  const r = termResume(p.terms, 'f1', true, d);
+  assert.ok(r.ok);
+  assert.equal(r.next.starts_on, d);
+  assert.equal(r.next.ends_on, '2027-05-10', 'moved by the nine days paused');
+  assert.equal(r.next.offer_id, 'o12wk');
+  assert.equal(pausedTerm(r.terms), null);
+  assert.equal(r.terms.find(t => t.id === 'f1').next_id, r.next.id);
+  const kept = termResume(p.terms, 'f1', false, d);
+  assert.ok(kept.ok && kept.next.ends_on === '2027-05-01', 'without moving, the end stays');
+  assert.deepEqual(termResume(r.terms, 'f1', true, d), { ok: false, err: 'not_paused' });
+  // by client: a paused fee is said, and is not a client who left
+  const row = byClient(p.terms, [], [], d)[0];
+  assert.equal(row.paused, true);
+  assert.equal(row.left, false);
 });

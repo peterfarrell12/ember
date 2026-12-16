@@ -21,6 +21,8 @@ export default {
     'app/08vx-terms',
     'app/08vy-money',
     'app/payimport',
+    'app/08vy-moneyb',
+    'app/08vy-moneyimp',
     'app/business',
     'app/08v-business',
     'client.css',
@@ -66,6 +68,11 @@ export default {
       name: 'Ending the coaching asks why, onto the closed term',
       source: ['trmWhyField', 'trmWhyKeep'],
       readers: ['08vq-ending.js'],
+    },
+    {
+      name: 'A client who stops sharing is offered a pause of the fee (the link’s paused state)',
+      source: ['c.paused'],
+      readers: ['08vy-moneyb.js'],
     },
     {
       name: 'Offers are Sales’ list: a term names one by its id',
@@ -219,6 +226,21 @@ export default {
     f('A6 Alerts', 'A missed payment shows in To do on a fresh open, before the Money page was opened (Hawkeye)', [
       'src:read them, and draw again then',
       'test:money.fresh',
+    ]),
+    f('B7 Pause', 'A pause closes the fee today as paused; never counted as lost or new; paid in full never paused', [
+      'sql:function public\\.client_term_pause',
+      'src:export function termPause',
+      'test:a pause is not lost',
+      'test:B7: a pause closes the fee today',
+    ]),
+    f('B7 Pause', 'Starting again opens the next term from today, moving a fixed end by the days away if ticked', [
+      'sql:function public\\.client_term_resume',
+      'src:export function termResume',
+      'test:money.pause',
+      'test:moved by ten',
+    ]),
+    f('B7 Pause', 'Coaching ended while the fee is paused counts the client as left', [
+      'test:paused then ended is left',
     ]),
     f('C Connect', 'Clients paying through Ember for testers', ['src:connect_testers'], { later: true }),
   ],

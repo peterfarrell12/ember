@@ -118,6 +118,31 @@ await step(
     await settle(desk, 200);
   },
 );
+await step('B7: a break moves the end or pauses the fee, and starting again opens the next term', async () => {
+  await billing(desk, 's2');
+  const ends = await desk.innerText('#trmEnds');
+  await desk.click('#trmPauseB');
+  await settle(desk, 300);
+  await desk.check('#tpzB input[value="move"]');
+  await settle(desk, 200);
+  await desk.fill('#tpzN', '14');
+  await act(desk, 'trmPauseGo');
+  await settle(desk, 400);
+  assert.notEqual(await desk.innerText('#trmEnds'), ends, 'the end moved by the days of the break');
+  await desk.click('#trmPauseB');
+  await settle(desk, 300);
+  await act(desk, 'trmPauseGo');
+  await settle(desk, 400);
+  assert.match(await desk.innerText('#trmPaused'), /Fee paused since/);
+  assert.match(await desk.innerText('#trmCard'), /not counted in your recurring income/);
+  assert.equal(await desk.locator('#trmMove').count(), 0, 'paused today: no days to move the end by');
+  await desk.click('#trmResumeB');
+  await settle(desk, 400);
+  assert.equal(await desk.locator('#trmPaused').count(), 0);
+  assert.match(await desk.innerText('#trmCard'), /Earlier fees \(1\)/);
+  assert.match(await desk.locator('#trmCard .trm-old').textContent(), /paused/);
+  await act(desk, 'close');
+});
 await step('the clients table filters to renewals due and has Term, Renews and Fee columns', async () => {
   await desk.click('.sb-i[data-tab="clients"]');
   await settle(desk, 500);

@@ -652,10 +652,21 @@ export function leftCounts(rows) {
  */
 export function byClient(terms, pays, owed, d) {
   /** @type {Record<string, { ref: string, name: string, since: string, term: Term|null, month: Record<string, number>,
-   *   paid: Record<string, number>, out: Record<string, number>, missed: boolean, left: boolean }>} */
+   *   paid: Record<string, number>, out: Record<string, number>, missed: boolean, left: boolean, paused: boolean }>} */
   const m = {};
   const row = (/** @type {string} */ ref, name = '') =>
-    (m[ref] = m[ref] || { ref, name, since: '', term: null, month: {}, paid: {}, out: {}, missed: false, left: false });
+    (m[ref] = m[ref] || {
+      ref,
+      name,
+      since: '',
+      term: null,
+      month: {},
+      paid: {},
+      out: {},
+      missed: false,
+      left: false,
+      paused: false,
+    });
   terms.forEach(t => {
     if (!t.client_ref) return;
     const r = row(t.client_ref, t.name);
@@ -667,6 +678,7 @@ export function byClient(terms, pays, owed, d) {
     const mine = terms.filter(t => t.client_ref === r.ref);
     r.term = currentTerm(mine, d);
     r.left = !r.term && mine.some(t => t.closed === 'left');
+    r.paused = !r.term && !r.left && !!pausedTerm(mine);
   });
   pays.forEach(p => {
     if (!p.client_ref) return;
@@ -858,4 +870,57 @@ export function byOffer(terms, offers, d, from, to) {
     });
   }
   return rows.sort((a, b) => (!a.id ? 1 : !b.id ? -1 : b.clients - a.clients || a.n.localeCompare(b.n)));
+}
+
+/* ---------- B7: a pause moves the term ---------- */
+/** The term whose fee is paused now: closed as paused and not yet started again. @param {Term[]} terms */
+export function pausedTerm(terms) {
+  return terms.some(t => !t.ended_on) ? null : terms.find(t => t.closed === 'paused' && !t.next_id) || null;
+}
+/** Can this term's fee be paused on day d? Not one paid in full, nor a fixed term already over. @param {Term|null} t */
+export function canPause(t, /** @type {string} */ d) {
+  return !!t && !t.ended_on && t.every !== 'full' && (t.kind === 'rolling' || (!!t.ends_on && t.ends_on > d));
+}
+/**
+ * The fee paused, as client_term_pause does it: the term closes today as paused.
+ * @param {Term[]} terms @param {string} id @param {string} d
+ * @returns {{ ok: true, terms: Term[] } | { ok: false, err: string }}
+ */
+export function termPause(terms, id, d) {
+  const t = terms.find(x => x.id === id);
+  if (!t) return { ok: false, err: 'not found' };
+  if (t.ended_on) return { ok: false, err: 'closed' };
+  if (t.every === 'full') return { ok: false, err: 'full' };
+  if (!canPause(t, d)) return { ok: false, err: 'ended' };
+  const ended_on = t.starts_on > d ? t.starts_on : d;
+  return { ok: true, terms: terms.map(x => (x === t ? { ...t, ended_on, closed: 'paused' } : x)) };
+}
+/** How many days a paused term's end would move if the fee started again on day d. @param {Term} t */
+export const pauseDays = (t, /** @type {string} */ d) =>
+  t && t.ended_on ? Math.max(0, daysBetween(t.ended_on, d)) : 0;
+/**
+ * The fee started again, as client_term_resume does it: a new term from today with the same fee, offer and sale;
+ * a fixed term's end moves by the days paused when `move`, else stays.
+ * @param {Term[]} terms @param {string} id @param {boolean} move @param {string} d
+ * @returns {{ ok: true, terms: Term[], next: Term } | { ok: false, err: string }}
+ */
+export function termResume(terms, id, move, d) {
+  const t = terms.find(x => x.id === id);
+  if (!t) return { ok: false, err: 'not found' };
+  if (t.closed !== 'paused' || t.next_id) return { ok: false, err: 'not_paused' };
+  const ends_on = t.kind === 'rolling' || !t.ends_on ? null : plusDays(t.ends_on, move ? pauseDays(t, d) : 0);
+  if (ends_on && ends_on <= d) return { ok: false, err: 'ended' };
+  /** @type {Term} */ const next = {
+    ...t,
+    id: 'r:' + t.id + ':' + d,
+    starts_on: d,
+    ends_on,
+    ended_on: null,
+    closed: null,
+    next_id: null,
+    outcome: null,
+    outcome_on: null,
+    follow_on: null,
+  };
+  return { ok: true, next, terms: [next, ...terms.map(x => (x === t ? { ...t, next_id: next.id } : x))] };
 }

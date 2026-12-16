@@ -555,6 +555,11 @@ declare global {
   const termForClient: typeof m42.termForClient;
   const termLines: typeof m42.termLines;
   const byOffer: typeof m42.byOffer;
+  const pausedTerm: typeof m42.pausedTerm;
+  const canPause: typeof m42.canPause;
+  const termPause: typeof m42.termPause;
+  const pauseDays: typeof m42.pauseDays;
+  const termResume: typeof m42.termResume;
   const IMPORT_MAX: typeof m43.IMPORT_MAX;
   const payColumns: typeof m43.payColumns;
   const impKey: typeof m43.impKey;
