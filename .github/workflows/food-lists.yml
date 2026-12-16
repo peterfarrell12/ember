@@ -1,0 +1,36 @@
+name: Food lists
+# Rebuilds the branded food lists (web/data/foods-brands*.json) from Open Food Facts' full export, keeping
+# products sold in Ireland and the UK (web/scripts/build-brand-foods.mjs has the rules).
+#
+# Run it by hand, about once a month. It never changes the branch it runs on: the new lists go to a branch
+# named food-lists/<date> for a pull request, so the search scorecard and the tests judge them first.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: food-lists
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read the export and build the lists
+        run: |
+          set -o pipefail
+          curl -sSL --fail --retry 3 -A "EmberTrain-food-lists/1.0 (https://embertrain.com)" \
+            https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz \
+            | gunzip | node --max-old-space-size=8192 web/scripts/build-brand-foods.mjs
+      - name: Show the sizes
+        run: ls -l web/data/foods-brands*.json && gzip -9 -c web/data/foods-brands.json | wc -c && gzip -9 -c web/data/foods-brands-more.json | wc -c
+      - name: Put the lists on a branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/data/foods-brands.json web/data/foods-brands-more.json web/data/foods-brands-stats.json
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -q -m "Branded food lists rebuilt from Open Food Facts"
+          git push origin HEAD:refs/heads/food-lists/$(date +%Y-%m-%d)

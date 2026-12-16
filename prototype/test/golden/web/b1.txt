@@ -9,8 +9,8 @@ Guinness | Guinness 0.0
     SURE 1.00 Guinness 0.0% (Guinness) 17
     => B Guinness 0.0% 17
 Guinness | Draught stout
-    maybe 0.45 Guinness draught (Guiness) 35
-    => AK Draught stout 36 [ask: Guinness draught / Guinness Draught Alcohol Free Stout]
+    SURE 1.00 Guinness Draught Stout (Guinness) 35
+    => B Guinness Draught Stout 35
 Coca-Cola | Zero Sugar
     SURE 1.00 Coca-Cola Zero Sugar (Coca Cola) 0
     => B Coca-Cola Zero Sugar 0
@@ -33,11 +33,11 @@ Avonmore | Protein Milk
     SURE 1.00 Protein Milk (Avonmore) 49
     => B Protein Milk 49
 Brennans | Wholemeal bread
-    SURE 1.00 wholemeal sandwich breads (Brennans) 240
-    => B wholemeal sandwich breads 240
+    SURE 1.00 Wholemeal sandwich breads (Brennans) 240
+    => B Wholemeal sandwich breads 240
 Glenisk | Organic Greek style natural yoghurt 0% fat
-    maybe 0.42 Greek style yoghurt (Glenisk) 121
-    => AK Organic Greek style natural yoghurt 0% fat 60 [ask: Greek style yoghurt / Whole Bio Organic natural live yoghurt / Natural Yogurt / Baby yoghurt / Organic 0% Fat Strained Protein Yogurt / Glenisk bio or]
+    maybe 0.43 Greek style yoghurt (Glenisk) 121
+    => AK Organic Greek style natural yoghurt 0% fat 60 [ask: Greek style yoghurt / Whole Bio Organic natural live yoghurt / Natural Yogurt / Baby yoghurt / Glenisk bio organic vanilla yoghurt / Organic 0% Fat St]
 Kerrygold | Butter
     SURE 1.00 Irische Butter (Kerrygold) 748
     => B Irische Butter 748
@@ -46,37 +46,37 @@ Pret A Manger | Chicken Caesar and bacon baguette
     => B Chicken Caesar Bacon Baguette 273
 Red Bull | Sugarfree energy drink
     maybe 0.57 Energy drink (Red Bull) 3
-    => AK Sugarfree energy drink 3 [ask: Energy drink / The Peach Edition Sugarfree White Peach Energy Drink / Red bull sugar free / Energy Drink / Energy Drink with sweeteners / Red Bull Zer]
+    => AK Sugarfree energy drink 3 [ask: Energy drink / The Peach Edition Sugarfree White Peach Energy Drink / Red bull sugar free / Red Bull Zero / Energy Drink / Energy Drink with sweetener]
 Monster | Ultra Zero energy drink
     maybe 0.74 Zero Ultra (Monster Energy) 2
-    => B Zero Ultra 2 [ask: Zero Ultra / Zero suga monste energ ultra / Ultra Watermelon Zero Sugar / Ultra Zero Sugar / Monster Energy Zero Sugar / Monster Energy Zero Sugar]
+    => B Zero Ultra 2 [ask: Zero Ultra / Zero suga monste energ ultra / Ultra Watermelon Zero Sugar / Ultra Zero Sugar / Monster Energy Zero Sugar / Energy zero sugar]
 Flahavan's | Progress Oatlets porridge oats
     maybe 0.63 Progress Oatlets (Flahavan's) 371
-    => B Progress Oatlets 371 [ask: Progress Oatlets / Flahavan's Progress Oatlets / Organic Porridge Oats / Organic Porridge Oats / Irish Porridge Oats / Flahavan's Organic Porridge Oat]
+    => B Progress Oatlets 371 [ask: Progress Oatlets / Flahavan's Progress Oatlets / Progress Oatlets / Organic Porridge Oats / Organic Porridge Oats / Irish Porridge Oats]
 Lucozade | Sport Orange
     SURE 1.00 Lucozade Sport Orange (Lucozade) 27
     => B Lucozade Sport Orange 27
 Barry's | Gold Blend tea
-    SURE 1.00 Barry’s Tea Gold Blend (Barry’s Tea) 0
-    => B Barry’s Tea Gold Blend 0
+    maybe 0.52 Master blend (Barry's) 1
+    => AK Gold Blend tea 1 [ask: Master blend / Barry's tea / Barrys tea gren and lemon]
 Heineken | 0.0 alcohol free lager
-    maybe 0.77 Heineken 0 alcohol (Heineken) 21
-    => B Heineken 0 alcohol 21 [ask: Heineken 0 alcohol / Heineken 0.0 / Heineken 0.0% Boks Alkoholfri, 6 x 0,33l, 1,98 l]
+    maybe 0.47 Heineken 0 alcohol (Heineken) 21
+    => AK 0.0 alcohol free lager 21 [ask: Heineken 0 alcohol / Heineken 0.0 / Lager Beer / Heineken 0.0% Boks Alkoholfri, 6 x 0,33l, 1,98 l]
 Dunnes Stores | Chicken tikka masala with rice ready meal
     maybe 0.33 Chicken Tikka Pieces (Dunnes Stores) 121
-    => AK Chicken tikka masala with rice ready meal 130 [ask: Chicken Tikka Pieces / Chicken / Basmati Rice / Vegetable Rice / Thai Green Chicken Curry & Basmati Rice / chicken curry]
+    => AK Chicken tikka masala with rice ready meal 130 [ask: Chicken Tikka Pieces / Rice With Chicken Bowl / Chicken Korma With Pilau Rice / Butter Chicken With Pilau Rice / Mango Chicken With Jasmine Rice / Chi]
 Zzyzx Farms | Mystery bar
     no brand
     => AK Mystery bar 400
 Ballygowan | Still water
-    maybe 0.81 Sports Water (Ballygowan) 0
-    => B Sports Water 0 [ask: Sports Water / Ballygowan water]
+    SURE 1.00 Ballygowan still water () 0
+    => B Ballygowan still water 0
 Nutella | Hazelnut spread
     SURE 1.00 Nutella Hazelnut Spread (Nutella) 539
     => B Nutella Hazelnut Spread 539
 Weetabix | Original
     maybe 1.00 Original (Weetabix) 362
-    => B Original 362 [ask: Original / Original / Weetabix Original / Weetabix Original / Alpen Original Muesli / Ready Brek Original]
+    => B Original 362 [ask: Original / Original / Weetabix Original / Weetabix Original / Alpen Original Muesli / Crunch original]
 Koka | Chicken noodles
     SURE 1.00 Signature Instant Noodle Chicken Flavor (Koka) 444
     => B Signature Instant Noodle Chicken Flavor 444
@@ -84,8 +84,8 @@ Pringles | Sour Cream & Onion
     SURE 1.00 Sour Cream & Onion (Pringles) 525
     => B Sour Cream & Onion 525
 Red Bull | Energy Drink
-    SURE 1.00 Red Bull Energy Drink (Red Bull GmbH) 46
-    => B Red Bull Energy Drink 46
+    SURE 1.00 Energy Drink (Red Bull) 46
+    => B Energy Drink 46
 Coca-Cola | Coke
     SURE 1.00 Coke (Coca cola) 38
     => B Coke 38
@@ -93,8 +93,8 @@ Coca-Cola | Diet Coke
     SURE 1.00 Diet Coke (Coca-Cola) 0
     => B Diet Coke 0
 Guinness | Draught
-    SURE 1.00 Guinness draught (Guiness) 35
-    => B Guinness draught 35
+    SURE 1.00 Guinness Draught Stout (Guinness) 35
+    => B Guinness Draught Stout 35
 Jacob's | Cream Crackers
     SURE 1.00 Cream Crackers (Jacob’s) 440
     => B Cream Crackers 440
@@ -108,8 +108,8 @@ Fulfil | Peanut Butter protein bar
     SURE 1.00 Chocolate and Peanut Butter Flavour Vitamin & Protein Bar (Fulfil) 373
     => B Chocolate and Peanut Butter Flavour Vitamin & Protein Bar 373
 Cadbury | Dairy Milk Caramel
-    SURE 1.00 Dairy Milk Caramel (Cadbury) 496
-    => B Dairy Milk Caramel 496
+    SURE 1.00 Dairy Milk Caramel (Cadbury) 500
+    => B Dairy Milk Caramel 500
 Avonmore | Fresh Milk
     maybe 1.00 Fresh 3.5% Fat Milk (Avonmore) 64
     => B Fresh 3.5% Fat Milk 64 [ask: Fresh 3.5% Fat Milk / Fresh Banana Milk / Avonmore Milk 2 Litre]
