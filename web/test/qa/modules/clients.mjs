@@ -1,0 +1,135 @@
+// What Hawkeye needs to know about the Clients area to test it in depth: where it lives, which other areas
+// must read from it, and every feature, with the evidence that would show it exists.
+// The features follow "Clients: the research and the improved feature set" (Doctor Strange, 16 December 2026),
+// by its ids (A1 to A5 are Wave A; B and C follow as they are built).
+// `off` is built and switched off until the owner acts.
+// When a round adds a feature, add its line here in the same pull request: a feature with no line is not checked.
+const f = (group, name, evidence, more = {}) => ({ group, name, evidence, ...more });
+
+export default {
+  id: 'clients',
+  name: 'Clients',
+  plan: 'https://claude.ai/artifact/5uMB8YD7h1oe89fNg6KvU9',
+  scope: 'https://claude.ai/artifact/4aWWANzAbTbt3wx7Z2XY7Q',
+  // the database's side: functions whose names start with these, and its tables
+  sql: ['client_mail_', 'coach_client_mail_'],
+  tables: ['email_queue', 'email_kind_list'],
+  // the app's side (file names under web/src, matched from the start)
+  files: [
+    'app/attention',
+    'app/08va-attention',
+    'app/firstdays',
+    'app/08va-firstdays',
+    'app/08va-handover',
+    'app/08va-started',
+    'app/formlink',
+    'clients.css',
+  ],
+  // one area reading another: a word of the source must be in a file that reads it
+  seams: [
+    {
+      name: 'Every place that judges a client reads the one attention rule',
+      source: ['attnStateOf', 'attnOf'],
+      readers: ['08vq-dash.js', '08vq-command.js', '08r-desk.js', '08p-codesk.js', '08vq-clienthub.js'],
+    },
+    {
+      name: 'Money adds its reasons (a payment missed, a term ending) to the same rule, with no amount',
+      source: ['ATTN_MORE'],
+      readers: ['08va-attention.js'],
+    },
+    {
+      name: 'Money adds its line to the hand-over card from Sales',
+      source: ['HO_MORE'],
+      readers: ['08va-handover.js'],
+    },
+    {
+      name: 'The hand-over reads what Sales kept for the new client, never an amount or the timeline',
+      source: ['sales_handover'],
+      readers: ['08va-handover.js'],
+    },
+    {
+      name: 'A Sales qualifying question can be linked to a part of the client profile',
+      source: ['LEAD_LINKS'],
+      readers: ['08vz-salescalls.js'],
+    },
+    {
+      name: 'A client email goes through the one email door and its locks',
+      source: ['email_add'],
+      readers: ['20270223100000_client_mail.sql'],
+    },
+  ],
+  // the checks that already exist for it
+  e2e: ['dash', 'desk', 'client', 'sales', 'mail', 'tour'],
+  sqlTests: ['test:clientmail', 'test:email'],
+  screens: ['dash', 'clients'],
+  features: [
+    // ---- A5: one attention rule ----
+    f('A5 One rule', 'One rule gives every client counted reasons, at three thresholds the coach sets; no score', [
+      'src:export function attentionOf',
+      'src:ATTN_DEF',
+      'src:ATTN_RANGE',
+      'test:reasons come in one order',
+    ]),
+    f('A5 One rule', 'Dashboard state, alerts, the suggested light and the client header all read it', [
+      'src:attnStateOf',
+      'src:attnLight',
+      'test:at the default thresholds',
+    ]),
+    f('A5 One rule', 'The coach sees why, in words, and can change the three numbers or reset them', [
+      'src:attnWhyHtml',
+      'src:A.attnOpen',
+      'src:A.attnReset',
+    ]),
+    f('A5 One rule', 'A cycle is never a reason; paused and the coach as their own client are left out', [
+      'test:a cycle is never a reason',
+      'test:paused, a coach as their own client',
+    ]),
+    // ---- A1: the hand-over from Sales ----
+    f(
+      'A1 Hand-over',
+      'From sales leads a new client’s Check-in tab for their first fortnight, with a dot until read and a To do row',
+      ['src:function hoFirst', 'src:hoQueueRows', 'src:data-tour="client.hand"'],
+    ),
+    f('A1 Hand-over', 'Qualifying answers linked to the profile can be ticked into the coach’s record', [
+      'src:LEAD_LINKS',
+      'src:A.hoCopy',
+    ]),
+    // ---- A2: the first fortnight for the coach ----
+    f('A2 First fortnight', 'Day of 14 and the first marks on a new client’s page', [
+      'src:function fdStrip',
+      'src:firstMarks',
+      'src:data-tour="client.first"',
+      'test:the first fortnight runs from the day they accepted',
+    ]),
+    f('A2 First fortnight', 'Stalled by rules at 3, 2, 5 and 3 days; a part not shared is left out, never "not done"', [
+      'src:firstStalled',
+      'test:stalled: each rule at its day count',
+      'test:a mark for an area not shared',
+    ]),
+    f('A2 First fortnight', 'New this fortnight on the dashboard, with invitations waiting and words to send again', [
+      'src:function fdCard',
+      'src:data-tour="dash.first"',
+      'src:inviteNudge',
+      'test:the words to send again',
+    ]),
+    // ---- A3: Getting started for the client ----
+    f('A3 Getting started', 'The client’s list holds only what the coach sent, the next first, and goes when done', [
+      'src:function gsCard',
+      'src:startSteps',
+      'test:Getting started lists only what the coach sent',
+    ]),
+    // ---- A4: three account emails to a client (off) ----
+    f(
+      'A4 Client emails',
+      'Check-in ready, coach replied and a message waiting, in fixed words, queued only once switched on',
+      [
+        "sql:'checkin_ready'",
+        "sql:'coach_replied'",
+        "sql:'msg_waiting'",
+        'sql:function public\\.client_mail_on',
+        'test:coach_client_mail_set',
+      ],
+      { off: true },
+    ),
+  ],
+};
