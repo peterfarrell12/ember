@@ -2,7 +2,17 @@
 // thresholds, and what a paused client, a coach as their own client and someone who shares nothing get.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ATTN_DEF, attnSet, statusReasons, attentionOf, attnLine, attnState, attnLight } from '../src/app/attention.js';
+import {
+  ATTN_DEF,
+  attnSet,
+  statusReasons,
+  attentionOf,
+  attnLine,
+  attnState,
+  attnLight,
+  lineupGaps,
+  LINEUP_DAYS,
+} from '../src/app/attention.js';
 
 test("thresholds: a missing or broken figure is Ember's own, and each is held inside its range", () => {
   assert.deepEqual(attnSet(null), ATTN_DEF);
@@ -111,4 +121,27 @@ test("the desk's word and the light come from the same rule", () => {
   assert.equal(attnLight(attentionOf({ st: {}, idle: 4 })), 'a');
   assert.equal(attnLight(attentionOf({})), 'g');
   assert.equal(attnLight(attentionOf({}), { paused: true }), '');
+});
+
+test('nothing lined up: a programme in its last week, a plan or a package ending within a week with nothing after', () => {
+  const t = '2027-01-13';
+  assert.deepEqual(lineupGaps({ prog: { n: 'Strength', wk: 8, weeks: 8 } }, t), [
+    { k: 'prog', name: 'Strength', ends: '' },
+  ]);
+  assert.deepEqual(lineupGaps({ prog: { n: 'Strength', wk: 7, weeks: 8 } }, t), []);
+  assert.deepEqual(lineupGaps({ prog: { n: 'Rolling', wk: 9, weeks: 0 } }, t), [], 'no end, no gap');
+  const plan = { title: 'Lean month', from: '2026-12-21', to: '2027-01-17', state: 'now' };
+  assert.deepEqual(lineupGaps({ plans: [plan] }, t), [{ k: 'plan', name: 'Lean month', ends: '2027-01-17' }]);
+  assert.deepEqual(
+    lineupGaps({ plans: [plan, { title: 'Next', from: '2027-01-18', to: '', state: 'next' }] }, t),
+    [],
+    'lining up the next clears it',
+  );
+  assert.deepEqual(lineupGaps({ plans: [{ ...plan, to: '2027-01-31' }] }, t), [], 'more than a week away');
+  const pkg = { title: 'Ignite', start: '2026-12-20', len: 28, next: false };
+  assert.deepEqual(lineupGaps({ pkgs: [pkg] }, t), [{ k: 'pkg', name: 'Ignite', ends: '2027-01-16' }]);
+  assert.deepEqual(lineupGaps({ pkgs: [{ ...pkg, next: true }] }, t), [], 'a package set to follow');
+  assert.deepEqual(lineupGaps({ pkgs: [pkg, { title: 'Build', start: '2027-01-17', len: 28 }] }, t), []);
+  assert.deepEqual(lineupGaps({ pkgs: [{ ...pkg, paused: true }] }, t), [], 'a paused package says nothing');
+  assert.equal(LINEUP_DAYS, 7);
 });

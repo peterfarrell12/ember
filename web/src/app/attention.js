@@ -12,6 +12,7 @@
 //  - other areas add reasons through `more` (Money: a payment missed, a term ending), as flags with no amount;
 //  - a cycle is never a reason, and nothing here is asked of Ember AI.
 import { readyLow, readyWords } from './recovery.js';
+import { addDays } from './util.js';
 
 /** The coach's three thresholds, as Ember used them before they could be changed. */
 export const ATTN_DEF = Object.freeze({ quiet: 4, missed: 1, sess: 50 });
@@ -213,4 +214,40 @@ export function attnState(a, o) {
 export function attnLight(a, o = {}) {
   if (o.paused) return '';
   return a.level === 'act' ? 'r' : a.level === 'watch' || a.level === 'unknown' ? 'a' : 'g';
+}
+
+/** How far ahead an ending with nothing after it is said (Clients, B5). */
+export const LINEUP_DAYS = 7;
+
+/**
+ * What a client has that ends within LINEUP_DAYS with nothing lined up after it (Clients, B5): a programme in its
+ * last week, a dated meal plan whose last day comes with no plan after it, and a package whose last day comes with
+ * no package to follow and none starting after it. Each is a reason for the one rule ('lined', a flag to watch)
+ * and a To do row with the way to set the next. Counted from what the coach's app already holds; nothing is sent.
+ * @param {{
+ *   prog?: { n: string, wk?: number, weeks?: number } | null,
+ *   plans?: { title: string, from: string, to?: string, state: string }[],
+ *   pkgs?: { title: string, start: string, len: number, next?: boolean, paused?: boolean }[],
+ * }} x
+ * @param {string} today
+ * @returns {{ k: 'prog' | 'plan' | 'pkg', name: string, ends: string }[]}
+ */
+export function lineupGaps(x, today) {
+  const out = /** @type {{ k: 'prog' | 'plan' | 'pkg', name: string, ends: string }[]} */ ([]),
+    by = addDays(today, LINEUP_DAYS);
+  const p = x && x.prog;
+  if (p && p.n && p.weeks && (p.wk || 0) >= p.weeks) out.push({ k: 'prog', name: p.n, ends: '' });
+  const plans = (x && x.plans) || [],
+    now = plans.find(m => m.state === 'now');
+  if (now && now.to && now.to >= today && now.to <= by && !plans.some(m => m.from > /** @type {string} */ (now.to)))
+    out.push({ k: 'plan', name: now.title, ends: now.to });
+  const pkgs = (x && x.pkgs) || [];
+  for (const r of pkgs) {
+    if (r.paused || !r.len || !r.start || r.start > today || r.next) continue;
+    const end = addDays(r.start, r.len - 1);
+    if (end < today || end > by) continue;
+    if (pkgs.some(o => o !== r && o.start > r.start)) continue;
+    out.push({ k: 'pkg', name: r.title, ends: end });
+  }
+  return out;
 }

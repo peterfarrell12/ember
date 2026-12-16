@@ -389,6 +389,8 @@ declare global {
   const attnLine: typeof m33.attnLine;
   const attnState: typeof m33.attnState;
   const attnLight: typeof m33.attnLight;
+  const LINEUP_DAYS: typeof m33.LINEUP_DAYS;
+  const lineupGaps: typeof m33.lineupGaps;
   const FIRST_DAYS: typeof m34.FIRST_DAYS;
   const firstDay: typeof m34.firstDay;
   const firstMarks: typeof m34.firstMarks;

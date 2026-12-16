@@ -27,6 +27,7 @@ const KIND_OF = {
   hbm: 'look', // a habit that has slipped
   pkg: 'look', // behind on a package
   prog: 'plan', // a programme in its last week
+  lined: 'plan', // a meal plan or package ending with nothing after it
   phase: 'plan', // a phase about to end
   hbn: 'plan', // a habit that has run its course
   no: 'plan', // an offer they turned down
