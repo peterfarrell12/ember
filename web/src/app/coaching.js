@@ -523,6 +523,13 @@ const REASONS = [
   'bad_stages',
   'stage_in_use',
   'not_in_team',
+  'no_type',
+  'no_time',
+  'taken',
+  'no_screening',
+  'bad_form',
+  'bad_outcome',
+  'too_soon',
   'no_invite',
   'empty',
 ];
@@ -1374,8 +1381,49 @@ export function coachingApi(client, userId) {
     /** Carry the coach's own list of enquiries over, once (each row keeps its old id). */
     salesCarry: list => rpc('sales_carry', { p: list }),
     salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
+    /* calls and forms for a lead (20270123100000_sales_calls.sql) */
+    salesCalls: (ws, from, to) => rpc('sales_calls', { p_ws: ws, p_from: from, p_to: to }),
+    salesTimes: (ws, type, from, to, not = null) =>
+      rpc('sales_times', { p_ws: ws, p_type: type, p_from: from, p_to: to, p_not: not }),
+    salesCallBook: (leadId, call) => rpc('sales_call_book', { p_lead: leadId, p: call }),
+    salesCallMove: (id, at) => rpc('sales_call_move', { p_id: id, p_at: at }),
+    salesCallCancel: (id, why = '') => rpc('sales_call_cancel', { p_id: id, p_why: why }),
+    /** the key of the lead's own link to a call; a new one stops the old */
+    salesCallKey: id => rpc('sales_call_key', { p_id: id }),
+    /** how a call went: 'showed', 'no_show', or null to take it back */
+    salesCallOutcome: (id, outcome) => rpc('sales_call_outcome', { p_id: id, p_outcome: outcome }),
+    /** whether the lead's pages are on (Ember's switch and the workspace's own), and the owner's page address */
+    salesPubState: ws => rpc('sales_pub_state', { p_ws: ws }),
+    /** An Ember admin: the switches and keys the lead's side waits on, and two counts. Names nobody. */
+    salesAdminState: () => rpc('sales_admin_state', {}),
+    salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
+    salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
+    salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),
+    /* the close, the cash and the hand-over (20270124100000_sales_close.sql) */
+    /** one call with its notes, the objections heard and the sale it led to */
+    salesCallGet: id => rpc('sales_call_get', { p_id: id }),
+    salesCallNote: (id, body) => rpc('sales_call_note', { p_id: id, p: body }),
+    /** how a call that happened ended: { result, value, offer, why, note, due }; answers { sale } */
+    salesCallClose: (id, body) => rpc('sales_call_close', { p_id: id, p: body }),
+    /** the sale a lead stands won by, or null; amounts only for someone who may see money */
+    salesSale: leadId => rpc('sales_sale', { p_lead: leadId }),
+    salesSaleSave: (leadId, body) => rpc('sales_sale_save', { p_lead: leadId, p: body }),
+    /** a payment typed in against a sale: { id, on, amount, how, note, ref }; answers the sale */
+    salesPayPut: (saleId, pay) => rpc('sales_pay_put', { p_sale: saleId, p: pay }),
+    salesPayDrop: id => rpc('sales_pay_drop', { p_id: id }),
+    /** every part of a payment plan not yet covered by the payments that name it */
+    salesOwed: ws => rpc('sales_owed', { p_ws: ws }),
+    /** for whoever coaches the client: the offer, the note left for them and the answers the lead gave */
+    salesHandover: linkId => rpc('sales_handover', { p_link: linkId }),
+    /** Owner: hand one person's open leads to another (or to nobody); answers how many moved */
+    salesHandOn: (ws, from, to) => rpc('sales_leads_hand_on', { p_ws: ws, p_from: from, p_to: to }),
     /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
+    // keeping a pipeline tidy (the owner only): people from a file, two leads joined, one thing done to several
+    salesImport: (ws, rows) => rpc('sales_leads_import', { p_ws: ws, p: rows }),
+    salesMerge: (keep, drop) => rpc('sales_lead_merge', { p_keep: keep, p_drop: drop }),
+    salesBulk: (ws, ids, what) => rpc('sales_leads_bulk', { p_ws: ws, p_ids: ids, p: what }),
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
+    salesWhy: (ws, from, to) => rpc('sales_why', { p_ws: ws, p_from: from, p_to: to }),
   };
 }
 

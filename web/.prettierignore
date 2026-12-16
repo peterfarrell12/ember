@@ -12,3 +12,6 @@ data/foods-uk.json
 data/foods-core.json
 src/app/density-data.js
 dist-try
+data/foods-brands.json
+data/foods-brands-more.json
+data/foods-brands-stats.json
