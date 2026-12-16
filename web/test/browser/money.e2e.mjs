@@ -225,6 +225,74 @@ await step('a payment filter and a search narrow the ledger', async () => {
   await dk.click('[data-act="mnSample"]');
   await settle(dk, 300);
 });
+await step(
+  "B5: a bank file brings in a client's payment matched by their full name, and twice adds nothing",
+  async () => {
+    await act(dk, 'coAdd');
+    await settle(dk, 300);
+    await dk.fill('#caN', 'Aoife Byrne');
+    await act(dk, 'coAddGo');
+    await settle(dk, 400);
+    await act(dk, 'close');
+    await dk.evaluate(() => {
+      const held = new Set();
+      window.__termStand = {
+        client_terms_mine: () => [],
+        money_ledger: () =>
+          [...held].map((k, i) => ({
+            id: 'i' + i,
+            kind: 'fee',
+            amount: 100,
+            currency: 'EUR',
+            paid_on: '2026-11-03',
+            ref: k,
+            src: 'typed',
+          })),
+        money_owed: () => [],
+        money_pays_import: ({ p_rows }) => {
+          window.__impSent = p_rows;
+          let added = 0,
+            had = 0;
+          p_rows.forEach(r => (held.has(r.key) ? had++ : (held.add(r.key), added++)));
+          return { added, had, bad: 0 };
+        },
+      };
+    });
+    await dk.click('.sb-i[data-tab="clients"]');
+    await settle(dk, 300);
+    await dk.click('.sb-i[data-tab="money"]');
+    await settle(dk, 800);
+    const file =
+      'Date,Description,Paid out,Paid in\n03/11/2026,AOIFE BYRNE,,100.00\n04/11/2026,TESCO STORES,42.10,\n05/11/2026,Someone Else,,60.00\n';
+    const bring = async () => {
+      await dk.click('#mnImportB');
+      await settle(dk, 200);
+      const [fc] = await Promise.all([dk.waitForEvent('filechooser'), dk.click('#mniPick')]);
+      await fc.setFiles({ name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(file) });
+      await settle(dk, 400);
+    };
+    await bring();
+    const b = await dk.innerText('#mniB');
+    assert.match(b, /2 payments came in in bank\.csv; 1 matched/);
+    assert.match(b, /1 row left out/);
+    assert.match(await dk.innerText('#mniGo'), /Bring in 1/);
+    await dk.click('#mniGo');
+    await settle(dk, 500);
+    const sent = await dk.evaluate(() => window.__impSent);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(
+      Object.keys(sent[0]).sort(),
+      ['amount', 'client_ref', 'currency', 'key', 'paid_on'],
+      'nothing of the file but the payment',
+    );
+    assert.match(sent[0].client_ref, /^h:/);
+    await bring();
+    assert.match(await dk.innerText('#mniB'), /Already in/);
+    assert.match(await dk.innerText('#mniGo'), /Tick what to bring in/);
+    await act(dk, 'close');
+    await settle(dk, 200);
+  },
+);
 await step('no errors on the second computer', async () => assert.deepEqual(dk.qaErrors, []));
 
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });

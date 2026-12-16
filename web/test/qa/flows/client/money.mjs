@@ -72,4 +72,26 @@ export default [
       assert.equal(await b.locator('#myTermRow').count(), 0, 'switched off, the row goes');
     },
   },
+  {
+    id: 'money.fresh',
+    name: 'a payment that looks missed is in To do on a fresh open, before the Money page was ever opened',
+    run: async ctx => {
+      const { a, assert, admin, until } = ctx;
+      const ago = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+      // the term from the step before, started 40 days back and paid nothing since: a fee period is missed
+      const { error } = await admin
+        .from('client_terms')
+        .update({ starts_on: ago, kind: 'rolling', len: null, ends_on: null })
+        .eq('link_id', ctx.link.id)
+        .is('ended_on', null);
+      assert.equal(error, null, error && error.message);
+      await ctx.home(a);
+      await until(
+        'the missed payment in To do',
+        async () => /A payment looks missed/.test(await a.innerText('#main')),
+        20000,
+      );
+      assert.doesNotMatch(await a.innerText('#main'), /A payment looks missed[^\n]*€/, 'no amount beside it');
+    },
+  },
 ];

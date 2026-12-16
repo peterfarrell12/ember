@@ -59,7 +59,7 @@ const mnFirst = n => esc(String(n || 'A client').split(' ')[0]);
 /* ---------- the page ---------- */
 function mnHeadRight() {
   if (!trmCash() || !trmServer()) return '';
-  return `<div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
+  return `<div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="mnImport" id="mnImportB">Bring in</button><button class="btn sm ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
 }
 function mnPageBody() {
   if (!trmCash() || !trmServer()) return '';
@@ -484,7 +484,12 @@ async function trmWhyKeep(c) {
 
 /* ---------- To do and the bell: a first name and the kind of thing, never an amount ---------- */
 function mnAlertsNow() {
-  if (!trmCash() || !coachingOn() || !TRN.at) return [];
+  if (!trmCash() || !coachingOn()) return [];
+  // To do, the bell and the Clients area ask before anything has read the terms: read them, and draw again then
+  if (!TRN.at) {
+    trmWant();
+    return [];
+  }
   return moneyAlerts(TRN.rows || [], TRN.owed || [], today());
 }
 function mnQueueRows() {
