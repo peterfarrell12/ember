@@ -291,8 +291,12 @@ export default {
     f(
       'The record',
       "A lead's other account, country and time zone, on their page, in a file brought in and in the export",
-      ['src:SL_TZ_PICK', 'sql:Mars/Olympus', 'test:Mars/Olympus'],
+      ['src:SL_TZ_PICK', 'sql:x ->> .handle.', 'test:Mars/Olympus'],
     ),
+    f('The day', 'The end of the day in numbers, on Today after working hours', ['src:slnDay', 'test:slnDay']),
+    f('The record', 'A pasted chat split into messages on a lead\u2019s page', ['src:slSplitBox', 'test:slSplitBox']),
+    f('Calls', 'A link to a call\u2019s recording on the call screen', ['src:slxRec', 'test:slxRec']),
+    f('The close', 'From yes to paid on the sale sheet', ['src:slxGetPaid', 'test:slxGetPaid']),
     f('Telling', 'Sales lines in Stuck? Ask', ['fn:COACH_HELP[\\s\\S]{0,80000}pipeline']),
   ],
 };
