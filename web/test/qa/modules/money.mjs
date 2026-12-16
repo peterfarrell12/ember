@@ -133,6 +133,8 @@ export default {
       'src:function mnRenewals',
       'src:function mnPaysCard',
       'src:function mnByClient',
+      'test:a payment filter and a search narrow the ledger',
+      'test:by client on the sample',
     ]),
     f('A4 Money page', 'A payment with no client says whose it is (H13)', ['src:p.who', 'test:Orla Kane']),
     f('A4 Money page', 'Empty says so; the sample is asked for and marked Sample', [
@@ -143,7 +145,10 @@ export default {
       'src:export function ledgerCsv',
       'test:ledgerCsv|CSV',
     ]),
-    f('A4 Money page', 'Never drawn inside the phone apps', ['src:trmCash']),
+    f('A4 Money page', 'Never drawn inside the phone apps', [
+      'src:trmCash',
+      'test:inside the phone apps Money is never drawn',
+    ]),
     f('A5 Renewals', 'Renewed, extended, talking about it, not renewing; renewed starts the next term', [
       'sql:function public\\.client_term_outcome',
       'src:export function applyOutcome',
@@ -202,7 +207,10 @@ export default {
       'src:export function packForClient',
       'test:the client never gets the price',
     ]),
-    f('B3 Packs', 'Low, running out and used-up packs join Needs a look', ['src:function mnPackRows']),
+    f('B3 Packs', 'Low, running out and used-up packs join Needs a look', [
+      'src:function mnPackRows',
+      'test:a pack used up joins Needs a look',
+    ]),
     f('B4 Offers', 'A term names Sales’ offer by its id; a new fee or a renewal carries it', [
       'sql:client_terms_offer_in',
       'sql:function public\\.money_offers',

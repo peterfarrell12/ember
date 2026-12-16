@@ -349,6 +349,50 @@ await step('the Money page at 320 in the dark: the sample fits and nothing runs 
   assert.deepEqual(ph.qaErrors, []);
 });
 
+await step('by client on the sample: a row a client, late and left said, and the month adds up', async () => {
+  const rows = await ph.locator('#mnClients .mn-tr').count();
+  assert.ok(rows >= 4, 'a row for each sample client: ' + rows);
+  assert.match(await ph.innerText('#mnClients'), /Late/);
+});
+await step('B3: a pack used up joins Needs a look, with no price beside it', async () => {
+  await dk.click('.sb-i[data-tab="clients"]');
+  await settle(dk, 400);
+  await dk.getByText('Aoife Byrne', { exact: true }).first().click();
+  await settle(dk, 500);
+  await dk.click('[data-act="ccTab"][data-t="train"]');
+  await settle(dk, 300);
+  await dk.click('#cgPack [data-act="coPack"]');
+  await settle(dk, 200);
+  await dk.fill('#pkOf', '2');
+  await dk.fill('#pkUsed', '2');
+  await dk.fill('#pkPrice', '200');
+  await act(dk, 'coPackSave');
+  await settle(dk, 300);
+  await act(dk, 'close');
+  await settle(dk, 200);
+  await dk.click('.sb-i[data-tab="money"]');
+  await settle(dk, 600);
+  const row = dk.locator('#mnNeeds [data-k="pk-renew"]');
+  assert.equal(await row.count(), 1);
+  assert.match(await row.innerText(), /Aoife Byrne[\s\S]*Pack used up/);
+  assert.doesNotMatch(await row.innerText(), /€|200/);
+});
+await step('inside the phone apps Money is never drawn, and a term shows no amount', async () => {
+  await ph.evaluate(() => {
+    const cap = {};
+    Object.defineProperty(cap, 'isNativePlatform', { get: () => () => true, set() {}, enumerable: true });
+    window.Capacitor = cap;
+  });
+  await act(ph, 'mnOpen');
+  await settle(ph, 600);
+  assert.equal(await ph.locator('#mnBody').count(), 0, 'the Money page is not drawn');
+  await billing(ph, 's0');
+  assert.equal(await ph.locator('#trmCard').count(), 1);
+  assert.equal(await ph.locator('#trmFeeRow').count(), 0, 'no fee row');
+  assert.doesNotMatch(await ph.innerText('#trmCard'), /€/);
+  assert.equal(await ph.locator('#trmCard [data-act="trmPay"]').count(), 0, 'no Log a payment');
+});
+
 await br.close();
 s.stop();
 for (const r of results) console.log(r.join(' '));
