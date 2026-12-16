@@ -82,6 +82,7 @@ test('an offer is made safe, and a workspace keeps twelve at most', () => {
     dep: 300,
     pkg: 'p1',
     prog: 'g1',
+    pay: '',
   });
   assert.equal(slOfferClean({ n: '' }), null);
   const loose = slOfferClean({ n: 'Loose', value: 'lots', months: 99, inst: 0, dep: 5000 });
@@ -464,4 +465,40 @@ test('the hand-over follows the lead onto the client, and leads are handed on', 
   assert.equal(api._db.leads.find(l => l.id === 'b').setter, 'kim');
   assert.equal(api._db.leads.find(l => l.id === 'w').setter, 'sam', 'someone won stays as they were');
   assert.equal(eventWords((await api.salesLead('b')).events[0], { me: 'me' }).head, 'You handed their leads on');
+});
+
+test('a payment link is the coach\u2019s own http or https address, and the words to paste say no amount', async () => {
+  const { slPayUrl, slPayWords, slOfferClean, slSaleState, slAgrOf } = await import('../src/app/salesclose.js');
+  assert.equal(slPayUrl(' https://buy.stripe.com/abc123 '), 'https://buy.stripe.com/abc123');
+  assert.equal(slPayUrl('http://paypal.me/coach'), 'http://paypal.me/coach');
+  for (const bad of [
+    'javascript:alert(1)',
+    'data:text/html,hi',
+    'https://user:pw@evil.example/x',
+    'buy.stripe.com/abc',
+    'https://localhost',
+    'https://a.b/"onx',
+  ])
+    assert.equal(slPayUrl(bad), '', bad);
+  assert.equal(slOfferClean({ n: 'Twelve weeks', pay: 'ftp://x.example/a' }).pay, '');
+  assert.equal(
+    slOfferClean({ n: 'Twelve weeks', pay: 'https://buy.stripe.com/abc123' }).pay,
+    'https://buy.stripe.com/abc123',
+  );
+  const w = slPayWords('Orla', 'Twelve weeks', 'https://buy.stripe.com/abc123');
+  assert.match(w, /^Hi Orla, .*Twelve weeks.*https:\/\/buy\.stripe\.com\/abc123$/);
+  assert.doesNotMatch(w, /€|\d{3,}(?!$)/);
+  assert.equal(slSaleState({ value: null, pays: [] }), 'agreed');
+  assert.equal(slSaleState({ value: 1200, pays: [] }), 'await');
+  assert.equal(slSaleState({ value: 1200, pays: [{ amount: 400 }] }), 'part');
+  assert.equal(slSaleState({ value: 1200, pays: [{ amount: 400 }, { amount: 800 }] }), 'paid');
+  assert.equal(slSaleState({ value: 1200, pays: [{ amount: 1200 }, { amount: -200 }] }), 'part', 'a refund counts');
+  assert.deepEqual(slAgrOf({ agr: { sent: '2026-12-15', signed: 'yes' } }), { sent: '2026-12-15', signed: '' });
+});
+
+test('a recording is a link kept as typed when it is https, and nothing else', async () => {
+  const { slRecUrl } = await import('../src/app/salesclose.js');
+  assert.equal(slRecUrl(' https://www.loom.com/share/abc '), 'https://www.loom.com/share/abc');
+  for (const bad of ['http://zoom.us/rec/1', 'javascript:alert(1)', 'loom.com/share/abc', ''])
+    assert.equal(slRecUrl(bad), '', bad);
 });

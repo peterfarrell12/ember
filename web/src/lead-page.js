@@ -475,6 +475,30 @@ async function bookPage(slug) {
   }
   draw();
 }
+/**
+ * What the coach wants read before the call: their own line as text, and one link of their own as a link.
+ * Nothing is loaded from the other site, and nothing plays until the person opens it.
+ * @param {any} a @param {string} name
+ */
+function afterBox(a, name) {
+  const line = String((a && a.line) || '').trim(),
+    link = /^https:\/\/[^\s<>"']{4,250}$/.test((a && a.link) || '') ? a.link : '';
+  if (!line && !link) return null;
+  return h(
+    'div',
+    { class: 'ld-after', id: 'ldAfter' },
+    h('h3', null, 'Before the call'),
+    line ? h('p', null, line) : null,
+    link
+      ? h(
+          'a',
+          { class: 'ld-btn quiet', id: 'ldAfterLink', href: link, rel: 'noopener noreferrer', target: '_blank' },
+          `Open what ${name} shared`,
+        )
+      : null,
+    link ? h('p', { class: 'ld-small' }, 'It opens on another site, which is not Ember’s.') : null,
+  );
+}
 function booked(pg, t, r) {
   const link = callLink(base, r.key);
   show(
@@ -520,6 +544,7 @@ function booked(pg, t, r) {
           'Add to my calendar',
         ),
       ),
+      afterBox(pg.after, pg.name),
     ),
   );
 }
@@ -623,6 +648,7 @@ async function callPage(key) {
         h('p', null, `${c.n} with ${c.coach} · ${mins(c.mins)}${c.where ? ' · ' + c.where : ''}`),
         h('p', { class: 'ld-small' }, `In ${tzWords(myTz)}, from this device.`),
         st.said ? h('p', { id: 'ldSaid', role: 'status' }, h('b', null, st.said)) : null,
+        open ? afterBox(c.after, c.coach) : null,
         open && /^https:\/\//.test(c.link || '')
           ? h('a', { class: 'ld-btn', href: c.link, rel: 'noopener noreferrer', target: '_blank' }, 'Join the call')
           : null,

@@ -508,6 +508,10 @@ const leadStand = () => {
             photo: '',
             tz: 'Europe/Dublin',
             intro: 'A 30 minute call to see if we are a fit',
+            after: {
+              line: 'Have a think about what a good three months would look like.',
+              link: 'https://video.example/intro',
+            },
             types: [{ id: 'intro', n: 'Intro call', mins: 30, where: 'Video call', ahead: 21, qs: q }],
             enquiry: { qs: [] },
           };
@@ -531,6 +535,10 @@ const leadStand = () => {
             coach: 'Cillian McCahey',
             photo: '',
             tz: 'Europe/Dublin',
+            after: {
+              line: 'Have a think about what a good three months would look like.',
+              link: 'javascript:alert(1)',
+            },
             first: 'Saoirse',
           }
         : { error: 'not_found' };
@@ -603,6 +611,13 @@ for (const [width, theme] of [
       assert.equal(sent.cv, 'draft-1');
       assert.deepEqual(sent.answers, { goal: 'A first 10k' });
       assert.match(await pg.innerText('#ldKeep'), /lead\.html\?c=a{36}$/);
+      // after they book: the coach's line as text, and their link as a link that opens elsewhere
+      assert.match(await pg.innerText('#ldAfter'), /Before the call/);
+      assert.match(await pg.innerText('#ldAfter'), /what a good three months would look like/);
+      assert.equal(await pg.getAttribute('#ldAfterLink', 'href'), 'https://video.example/intro');
+      assert.equal(await pg.getAttribute('#ldAfterLink', 'rel'), 'noopener noreferrer');
+      assert.equal(await pg.locator('#ldAfter iframe, #ldAfter img, #ldAfter video').count(), 0);
+      await shot(pg, `lead-booked-${width}`);
       assert.equal(await overflow(pg, 'main *'), 0);
     },
   );
@@ -617,6 +632,8 @@ for (const [width, theme] of [
         return !!m;
       });
       await pg.waitForSelector('#ldCall');
+      assert.match(await pg.innerText('#ldAfter'), /what a good three months/);
+      assert.equal(await pg.locator('#ldAfterLink').count(), 0, 'a link that is not https is never drawn');
       await pg.click('#ldMove');
       await pg.waitForSelector('#ldTimes .ld-time');
       await pg.click('#ldDays .ld-day:nth-child(2)');

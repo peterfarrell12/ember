@@ -33,6 +33,16 @@ export const PUSH_COACH = [
     bell: true,
   },
   { k: 'pay', t: 'A payment starts, fails or stops', sub: 'Never with the amount', bell: true },
+  {
+    k: 'sale_lead',
+    t: 'Someone new asks about coaching',
+    sub: 'In Sales. A first name only',
+  },
+  {
+    k: 'sale_call',
+    t: 'A sales call',
+    sub: 'One booked, one starting in 15 minutes, and ten minutes in with nothing said about it',
+  },
   { k: 'group', t: 'A message in one of your group chats', sub: GROUP_SUB },
   {
     k: 'team',
@@ -153,6 +163,8 @@ export function pushRoute(url) {
     'gm',
     'plan',
     'team',
+    'sl',
+    'slc',
   ];
   return known.includes(go) ? { go, id } : { go: '', id: '' };
 }

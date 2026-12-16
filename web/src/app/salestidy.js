@@ -4,7 +4,7 @@
 // people in, joins two leads, changes several at once or takes a list away; the database refuses anyone else
 // (supabase/migrations/20270125100000_sales_tidy.sql). The screens are in 08vz-salestidy.js.
 import { emailOk, phoneKey, igKey, leadName, sameLead, srcWords, stageOf, leadDay } from './sales.js';
-import { slCsvCell } from './salescalls.js';
+import { slCsvCell, slTzOk } from './salescalls.js';
 
 /** As many people as one file brings in; a longer one is brought in in parts. */
 export const SL_IMPORT_MAX = 500;
@@ -32,6 +32,18 @@ const HEAD = {
   note: ['note', 'notes', 'comment', 'comments', 'message', 'enquiry', 'about'],
   at: ['date', 'created', 'createdat', 'datecreated', 'dateadded', 'added', 'enquired', 'camein', 'submitted'],
   country: ['country'],
+  handle: [
+    'tiktok',
+    'tiktokhandle',
+    'otheraccount',
+    'otherhandle',
+    'secondhandle',
+    'linkedin',
+    'facebook',
+    'twitter',
+    'x',
+  ],
+  tz: ['timezone', 'tz', 'zone'],
 };
 
 /**
@@ -78,7 +90,7 @@ export function importDay(s, today = new Date().toISOString().slice(0, 10)) {
 
 /**
  * @typedef {{ first: string, last: string, email: string, phone: string, ig: string, note: string, at: string,
- *   country: string, row: number, issues: string[], same: string, ok: boolean }} Found
+ *   country: string, handle: string, tz: string, row: number, issues: string[], same: string, ok: boolean }} Found
  */
 
 /**
@@ -103,7 +115,9 @@ export function importRead(rows, o = {}) {
       ig = '',
       note = '',
       at = '',
-      country = '';
+      country = '',
+      handle = '',
+      tz = '';
     if (head) {
       first = cell('first');
       last = cell('last');
@@ -118,6 +132,8 @@ export function importRead(rows, o = {}) {
       note = cell('note');
       at = importDay(cell('at'), o.today);
       country = cell('country');
+      handle = cell('handle');
+      tz = cell('tz');
     } else {
       const names = [];
       for (const c of r.map(x => String(x || '').trim()).filter(Boolean)) {
@@ -144,6 +160,8 @@ export function importRead(rows, o = {}) {
       note: tidy(note, 2000),
       at,
       country: tidy(country, 40),
+      handle: tidy(handle, 60),
+      tz: slTzOk(tz) ? tz : '',
       row: i + (head ? 2 : 1),
       issues,
       same: '',
@@ -185,6 +203,8 @@ export const importRows = (people, picked, more = {}) =>
       note: p.note,
       at: p.at,
       country: p.country,
+      handle: p.handle,
+      tz: p.tz,
       src: more.src || '',
       tag: tidy(more.tag, 40),
     }));
@@ -232,6 +252,9 @@ export function leadsCsv(leads, ctx = {}) {
       'Email',
       'Phone',
       'Instagram',
+      'Other account',
+      'Country',
+      'Time zone',
       'Stage',
       'Source',
       'Link tag',
@@ -251,6 +274,9 @@ export function leadsCsv(leads, ctx = {}) {
       l.email,
       l.phone,
       l.ig,
+      l.handle || '',
+      l.country || '',
+      l.tz || '',
       (stageOf(ctx.stages || [], l.stage) || { n: l.stage }).n,
       l.src ? srcWords(l.src) || l.src : '',
       l.tag,
