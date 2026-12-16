@@ -39,6 +39,13 @@ test('where a product is sold comes from its countries, and from its barcode onl
   assert.equal(soldIn('', '5391234567890'), SOLD_IE);
   assert.equal(soldIn('', '5000000000001'), SOLD_UK);
   assert.equal(soldIn('', '3000000000000'), 0);
+  // a tag on its own is not believed for a product nobody has scanned, with a barcode from elsewhere
+  assert.equal(soldIn('en:ireland', '3000000000000', { scans: 0, brand: 'Leclerc' }), 0);
+  assert.equal(soldIn('en:ireland', '3000000000000', { scans: 1, brand: 'Leclerc' }), SOLD_IE);
+  assert.equal(soldIn('en:ireland', '4056489422365', { scans: 0, brand: 'Lidl Freeway' }), SOLD_IE);
+  assert.equal(soldIn('en:ireland', '5391536661649', { scans: 0 }), SOLD_IE);
+  assert.equal(soldIn('en:united-kingdom', '20173005', { scans: 0 }), SOLD_UK);
+  assert.equal(soldIn('en:ireland,en:united-kingdom', '3000000000000', { scans: 0 }), SOLD_IE | SOLD_UK);
 });
 
 test('a row holds the label figures and nothing made up', () => {

@@ -31,7 +31,7 @@ import { cleanCode, fromOpenFoodFacts } from '../../supabase/functions/product/h
 
 export const SOLD_IE = 1;
 export const SOLD_UK = 2;
-export const DEFAULTS = { first: 45000, local: 160000, world: 12000 };
+export const DEFAULTS = { first: 45000, local: 160000, world: 10000 };
 const WORLD_MIN = 3; // a product sold only elsewhere needs this many scans to be in the running
 
 const plain = s =>
@@ -86,22 +86,34 @@ export function brandOf(brands) {
   return (plain(sub).startsWith(plain(shop)) ? sub : shop + ' ' + sub).slice(0, 40);
 }
 
-/** Where a product is sold, from Open Food Facts' countries tags; by its barcode only when it has none. */
-export function soldIn(tags, code) {
+/* A barcode from the Irish or UK ranges, or a short one (shops' own products and small packs carry those). */
+const homeCode = code => (code.length === 13 ? code.startsWith('539') || code.startsWith('50') : code.length === 8);
+
+/**
+ * Where a product is sold, from Open Food Facts' countries tags; by its barcode only when it has none.
+ *
+ * A tag alone is not always believed. Open Food Facts holds tens of thousands of products marked as sold in
+ * Ireland that plainly are not (French hypermarkets' own lines, American imports of records): nobody has ever
+ * scanned them, and their barcodes are from somewhere else. So a product marked for one of the two countries
+ * only counts when something else agrees: it is marked for both, somebody has scanned it, its barcode is
+ * from the Irish or UK ranges, or its brand is one of the shops here.
+ */
+export function soldIn(tags, code, { scans = 1, brand = '' } = {}) {
   const t = String(tags || '')
     .toLowerCase()
     .split(',')
     .map(x => x.trim())
     .filter(Boolean);
+  const c = String(code || '');
   if (!t.length) {
-    const c = String(code || '');
     if (c.length !== 13) return 0;
     return c.startsWith('539') ? SOLD_IE : c.startsWith('50') ? SOLD_UK : 0;
   }
   let sold = 0;
   if (t.includes('en:ireland')) sold |= SOLD_IE;
   if (t.includes('en:united-kingdom')) sold |= SOLD_UK;
-  return sold;
+  if (!sold || sold === (SOLD_IE | SOLD_UK) || scans >= 1 || homeCode(c)) return sold;
+  return RETAILERS.some(([name]) => brand === name || brand.startsWith(name + ' ')) ? sold : 0;
 }
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -152,7 +164,7 @@ export function rowFrom(p) {
       got.pack_g ? r1(got.pack_g) : 0,
       code,
       scans,
-      soldIn(p.countries_tags, code),
+      soldIn(p.countries_tags, code, { scans, brand }),
     ],
   };
 }
@@ -194,7 +206,9 @@ export function collector(opts = {}) {
         if (was) left.twice++;
         once.set(k, was ? better(was, r) : r);
       }
-      const byScans = (a, b) => b[13] - a[13] || (a[12] < b[12] ? -1 : 1);
+      /* the most scanned first; of two scanned as often, Ireland's, then a barcode from here */
+      const near = r => (r[14] & SOLD_IE ? 2 : 0) + (homeCode(r[12]) ? 1 : 0);
+      const byScans = (a, b) => b[13] - a[13] || near(b) - near(a) || (a[12] < b[12] ? -1 : 1);
       const all = [...once.values()];
       const here = all.filter(r => r[14]).sort(byScans),
         away = all.filter(r => !r[14]).sort(byScans);
@@ -225,6 +239,7 @@ export function collector(opts = {}) {
           irelandOnly: count(both, r => r[14] === SOLD_IE),
           uk: count(both, r => r[14] & SOLD_UK),
           elsewhere: count(both, r => !r[14]),
+          notScanned: count(both, r => !r[13]),
           irishBarcode: count(both, r => r[12].length === 13 && r[12].startsWith('539')),
           shops,
         },
