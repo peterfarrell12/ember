@@ -642,9 +642,35 @@ const slcIn = (p, v, more = '') =>
 /* one question's row, wherever it is edited */
 function slcQRow(p, q, i, n) {
   return `<div class="slc-q"><div class="slc-q-top"><input class="inp" data-on="slcSet" data-p="${p}.q" maxlength="200" value="${esc(q.q || '')}" placeholder="The question" aria-label="Question ${i + 1}"><button class="icon-btn" data-act="slcQDrop" data-p="${p}" aria-label="Remove this question">${ic('trash')}</button></div>
-    <div class="slc-q-b"><select class="inp" data-on="slcQKind" data-p="${p}" aria-label="How question ${i + 1} is answered">${LEAD_Q_KINDS.map(([k, w]) => `<option value="${k}" ${k === (q.k || 'text') ? 'selected' : ''}>${w}</option>`).join('')}</select>${slcSwitch(p + '.r', 'Needed', q.r)}</div>
-    ${q.k === 'pick' ? `<input class="inp" data-on="slcSet" data-list="1" data-p="${p}.o" value="${esc((q.o || []).join(', '))}" placeholder="The choices, with commas between" aria-label="Choices for question ${i + 1}">` : ''}${p.startsWith('qual.') ? slcFitHtml(q, i) : ''}</div>`;
+    <div class="slc-q-b"><select class="inp" data-on="slcQKind" data-p="${p}" aria-label="How question ${i + 1} is answered"${slcLinkFixed(q) ? ' disabled' : ''}>${LEAD_Q_KINDS.map(([k, w]) => `<option value="${k}" ${k === (q.k || 'text') ? 'selected' : ''}>${w}</option>`).join('')}</select>${slcSwitch(p + '.r', 'Needed', q.r)}</div>
+    ${q.k === 'pick' && !slcLinkFixed(q) ? `<input class="inp" data-on="slcSet" data-list="1" data-p="${p}.o" value="${esc((q.o || []).join(', '))}" placeholder="The choices, with commas between" aria-label="Choices for question ${i + 1}">` : ''}${p.startsWith('qual.') ? slcLinkHtml(p, q, i) + slcFitHtml(q, i) : ''}</div>`;
 }
+/* a qualifying question can be linked to a part of a client's profile (LEAD_LINKS in formlink.js), so that when
+   the lead becomes a client their coach can tick the answer into their own record. A linked question with fixed
+   choices is asked with Ember's own, so the answer reads back exactly. Never a health question. */
+const slcLinkFixed = q => LEAD_LINKS.includes(q.f) && !!FORM_LINKS[q.f].o;
+function slcLinkHtml(p, q, i) {
+  if (!guided()) return '';
+  return `<label class="slc-link tiny muted">When they become a client, offer the answer for <select class="inp" data-on="slcQLink" data-p="${p}" aria-label="What question ${i + 1} fills in on a client's profile"><option value="">Nothing</option>${LEAD_LINKS.map(f => `<option value="${f}" ${q.f === f ? 'selected' : ''}>${esc(FORM_LINKS[f].l)}</option>`).join('')}</select></label>${slcLinkFixed(q) ? `<p class="tiny muted">Asked with Ember's own choices (${esc(FORM_LINKS[q.f].o.join(', '))}), so the answer can be copied exactly.</p>` : ''}`;
+}
+I.slcQLink = el => {
+  const [o, k] = slcAt(el.dataset.p),
+    q = o[k],
+    f = el.value;
+  if (f && SLC.ed.qual.some(x => x !== q && x.f === f)) {
+    el.value = q.f || '';
+    return toast('Another question already fills that in.');
+  }
+  if (f) q.f = f;
+  else delete q.f;
+  if (f && FORM_LINKS[f].o) {
+    q.k = 'pick';
+    q.o = FORM_LINKS[f].o.slice();
+    if (q.fit) q.fit.ok = (q.fit.ok || []).filter(x => q.o.includes(x));
+  }
+  if (f && !String(q.q || '').trim()) q.q = FORM_LINKS[f].t;
+  slcEdDraw();
+};
 /* what a good fit answers: up to three of the workspace's questions, kept apart from them (settings.fit) so
    it is never part of what a lead's page is given */
 function slcFitLay(qs) {

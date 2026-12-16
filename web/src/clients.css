@@ -1,0 +1,239 @@
+/* The Clients area: who needs the coach and why (attention.js), a client's first fortnight (firstdays.js),
+   the hand-over from sales, and Getting started on the client's side. */
+
+/* ---------- why a client needs the coach ---------- */
+.at-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+  margin-top: var(--s1);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.at-line b {
+  font-weight: 650;
+}
+.at-line[data-attn='act'] b,
+.at-cell[data-attn='act'] {
+  color: var(--bad);
+}
+.at-line[data-attn='watch'] b,
+.at-cell[data-attn='watch'],
+.at-cell[data-attn='unknown'] {
+  color: var(--gold-ink);
+}
+.at-line[data-attn='unknown'] b {
+  color: var(--muted);
+}
+.at-why {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s2);
+  color: var(--muted);
+}
+.at-why span + span::before {
+  content: '·';
+  margin-right: var(--s2);
+}
+.at-set {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.at-set .grow {
+  min-width: 0;
+}
+.at-step {
+  flex: none;
+}
+.at-step .tn {
+  min-width: 44px;
+  text-align: center;
+}
+.at-u {
+  width: 58px;
+  flex: none;
+}
+
+/* ---------- the first fortnight ---------- */
+.fd-strip {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card, transparent);
+  margin-bottom: var(--s3);
+}
+.fd-h {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.fd-h .fd-x {
+  margin-left: auto;
+}
+.fd-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+}
+.fd-m {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fd-m svg {
+  width: 13px;
+  height: 13px;
+}
+.fd-m.on {
+  color: var(--good-ink);
+  border-color: transparent;
+  background: var(--good-soft);
+}
+.fd-stall {
+  color: var(--bad);
+}
+p.fd-stall {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  margin: 0;
+}
+p.fd-stall svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+}
+.fd-card .fd-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.fd-card .between + .fd-row {
+  border-top: 0;
+}
+.fd-bar {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.fd-bar i {
+  flex: 1;
+  max-width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fd-bar i.on {
+  background: var(--good);
+}
+.fd-n {
+  flex: none;
+  color: var(--muted);
+}
+.fd-invrow svg {
+  width: 16px;
+  height: 16px;
+}
+.fd-inv {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.fd-inv .grow {
+  flex: 1 1 160px;
+}
+
+/* ---------- from sales ---------- */
+.ho-ticks {
+  display: grid;
+  gap: var(--s2);
+}
+.ho-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+/* ---------- getting started, for the client ---------- */
+.gs-box {
+  display: grid;
+  gap: var(--s2);
+}
+.gs-next {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.gs-next .gs-i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--good-soft);
+  color: var(--good-ink);
+}
+.gs-next .gs-i svg {
+  width: 16px;
+  height: 16px;
+}
+.gs-rest {
+  display: grid;
+  gap: 2px;
+}
+.gs-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.gs-r.done {
+  color: var(--muted);
+  cursor: default;
+}
+.gs-r svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}

@@ -294,11 +294,19 @@ const CD_COLS = {
   ],
   look: [
     'Status',
-    x => x.al.length,
+    x =>
+      guided() && x.c.kind !== 'me' ? attnOf(x.c).why.length + (attnOf(x.c).level === 'act' ? 10 : 0) : x.al.length,
     (c, st, al) =>
-      al.length
-        ? `<span class="small" style="color:var(--bad)">${esc(al[0])}${al.length > 1 ? ' and ' + (al.length - 1) + ' more' : ''}</span>`
-        : '<span class="muted small">On track</span>',
+      guided() && c.kind !== 'me'
+        ? (a =>
+            a.level === 'ok'
+              ? '<span class="muted small">On track</span>'
+              : `<span class="small at-cell" data-attn="${a.level}" title="${esc(attnWhyWords(a).join(' · '))}">${esc(attnLine(a))}</span>`)(
+            attnOf(c),
+          )
+        : al.length
+          ? `<span class="small" style="color:var(--bad)">${esc(al[0])}${al.length > 1 ? ' and ' + (al.length - 1) + ' more' : ''}</span>`
+          : '<span class="muted small">On track</span>',
   ],
 };
 /* a client's conversation from their row, with what is unread on it: their page opens with the cursor in the box */
@@ -312,6 +320,8 @@ const cdCols = () => {
     k => CD_COLS[k] && (k !== 'pay' || (PAY.srv && PAY.srv.set_up)),
   );
   // filtered to renewals due, when each renews leads the table
+  // filtered to New, the first fortnight's marks lead the table
+  if (CD.f === 'st:new' && CD_COLS.first) return ['first', ...cols.filter(k => k !== 'first')];
   return CD.f === 'renew' && CD_COLS.renew && trmCash() ? ['renew', ...cols.filter(k => k !== 'renew')] : cols;
 };
 const cdLastCk = c =>
@@ -437,6 +447,7 @@ const CD_STAGES = [
 ];
 function cdStage(c, al) {
   if (c.paused) return 'paused';
+  if (guided()) return (k => (k === 'look' || k === 'quiet' ? 'look' : k === 'new' ? 'new' : 'active'))(attnStateOf(c));
   const e = c.kind === 'live' && c.link && coachingOn() ? engOf(c) : null;
   if (al.length || (e && (e.state === 'Slipping' || e.state === 'Behind'))) return 'look';
   const l = c.link ? CG.clients.find(x => x.id === c.link) : null,

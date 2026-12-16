@@ -152,6 +152,9 @@ jobs:
       - name: A client's term and fee, payments a coach logs, and every money figure (money_figures)
         working-directory: supabase
         run: npm run test:terms
+      - name: Emails to a client about their own coaching (off until Ember's switch, the client's own switch, never a coach's own link)
+        working-directory: supabase
+        run: npm run test:clientmail
       - name: Coach Command's targets (owner writes, a Sales seat reads, a graded week keeps its target)
         working-directory: supabase
         run: npm run test:biztargets

@@ -110,6 +110,21 @@ function salesHello(v) {
   return { coach, hello: first ? `Hi ${first},` : "Hello," };
 }
 /**
+ * An email to a coach's client about their own coaching. It says who it is from and what is waiting, and gives one
+ * link into the app. It never holds a figure, an answer or a word of a message: nothing else in `vars` is read.
+ */
+function clientNote(v, c, o) {
+  const m = salesHello(v),
+    link = c.appUrl ? `${c.appUrl}/` : "",
+    what = o.what(m),
+    after = `You are getting this because ${m.coach} coaches you on Ember. To stop these emails, open Ember, then Settings, Your coach.`;
+  return {
+    subject: o.subject(m),
+    text: [m.hello, what, link, after, EMBER_FOOT].filter(Boolean).join("\n\n"),
+    html: frame(m.coach, `<p ${P}>${esc(m.hello)}</p><p ${P}>${esc(what)}</p>${link ? button(link, o.go) : ""}<p ${SMALL}>${esc(after)}</p>`, `<p ${SMALL}>Sent for ${esc(m.coach)} by ${EMBER_FOOT}</p>`),
+  };
+}
+/**
  * An email about one sales call. It says the call's name, when it is in the person's own time zone, how long,
  * where, and gives the one link that moves or cancels it. Nothing else in `vars` is read.
  */
@@ -228,6 +243,28 @@ export const LAYOUTS = {
       off: true,
       subject: (m) => `Your call with ${m.coach} is cancelled`,
       what: (m) => `Your ${m.n} with ${m.coach} on ${m.when} has been cancelled. Nothing more is needed from you.`,
+    });
+  },
+  // ---- Clients: a client's own coaching (fixed words; two names and a way into the app, nothing else) ----
+  checkin_ready(v, c) {
+    return clientNote(v, c, {
+      subject: (m) => `Your check-in for ${m.coach} is ready`,
+      what: (m) => `Your check-in for ${m.coach} is ready to fill in. It takes a few minutes.`,
+      go: "Open your check-in",
+    });
+  },
+  coach_replied(v, c) {
+    return clientNote(v, c, {
+      subject: (m) => `${m.coach} replied to your check-in`,
+      what: (m) => `${m.coach} has replied to your check-in. The reply is waiting for you in Ember.`,
+      go: "Read the reply",
+    });
+  },
+  msg_waiting(v, c) {
+    return clientNote(v, c, {
+      subject: (m) => `A message from ${m.coach} is waiting`,
+      what: (m) => `${m.coach} sent you a message in Ember and it has not been read yet.`,
+      go: "Open your messages",
     });
   },
   // ---- coach: the coach's words, the server's footer ----

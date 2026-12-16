@@ -53,29 +53,22 @@ function cmCompliance(c) {
   return compliance({ food, sess, hab });
 }
 function cmInfo(c) {
-  const ck = ckStatus(c),
-    sample = c.kind === 'sample',
-    form = sample ? { qs: SAMPLE_CK_QS, every: 1, wd: 6 } : coMeta(c.id).ck,
-    set = !!(form && form.qs && form.qs.length),
-    last = (sample ? sampleCheckins(c) : (CG.inbox2 || []).filter(k => k.link_id === c.link))
-      .filter(k => k.kind === 'checkin')
-      .sort((a, b) => (a.week < b.week ? 1 : -1))[0],
-    stand = ck ? ckStand({ set, k: ck.k, since: weeksSince(last && last.week), every: (form && form.every) || 1 }) : '',
+  const x = attnCk(c) || { ck: null, form: null, stand: '' },
+    ck = x.ck,
+    form = x.form,
+    stand = x.stand,
     al = alertsFor(c.st),
-    state = dhStateOf(c, al),
+    at = attnOf(c),
     tl = lightOf(c),
-    sug = lightSuggest({
-      state,
-      missed: stand === 'missed',
-      late: stand === 'over',
-      idle: daysAgo((c.st || {}).upd),
-    });
+    // the one rule suggests the colour (attention.js); the coach's own choice always stands in its place
+    sug = attnLight(at, { paused: !!c.paused });
   return {
     c,
     ck,
     wd: stand ? (form && form.wd) || 0 : -1, // the weekday their check-in falls on, -1 when none is asked
     stand,
     al,
+    at,
     tl,
     own: !!(tl && tl.c), // the coach chose this colour
     light: (tl && tl.c) || sug,
@@ -174,12 +167,10 @@ const CM_STAND = {
   missed: ['Missed', 'bad'],
 };
 function cmFlag(x) {
-  // one line when something stands out, said by rules from what the desk already knows
-  return x.stand === 'missed'
-    ? 'Missed their last check-in'
-    : x.stand === 'over'
-      ? 'Check-in overdue' + (x.ck && x.ck.sub ? ' · ' + x.ck.sub.toLowerCase() : '')
-      : x.al[0] || '';
+  // why they are where they are: the first reason the one rule gives, and how many more
+  return x.stand === 'over' && x.ck && x.ck.sub && x.at.why.length === 1
+    ? 'Check-in overdue · ' + x.ck.sub.toLowerCase()
+    : attnLine(x.at) || x.al[0] || '';
 }
 /* a first name and an initial, as a card has room for: "Aoife B." */
 const cmShort = name => {
@@ -199,7 +190,9 @@ function cmCard(x) {
       ? `<span class="cm-pct tn" title="Compliance: ${esc(x.comp.parts.join(', '))}. Counted from what ${esc(dhFirst(c))} shares.">${x.comp.pct}%</span>`
       : ''
   }</span>${note ? `<span class="cm-note"><span class="muted">${old ? 'Last week' : 'Note'}:</span> ${esc(note)}</span>` : ''}${
-    flag ? `<span class="cm-flag">${ic('alert')}<span>${esc(flag)}</span></span>` : ''
+    flag
+      ? `<span class="cm-flag" data-why title="${esc(attnWhyWords(x.at).join(' · '))}">${ic('alert')}<span>${esc(flag)}</span></span>`
+      : ''
   }${
     st || c.kind === 'sample' || c.self
       ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${youPill(c)}</span>`
@@ -334,7 +327,7 @@ function lightPill(c) {
   const x = cmInfo(c),
     l = LIGHTS.find(v => v[0] === x.light);
   return l
-    ? `<span class="cm-lp" title="${l[1]}${x.own ? '' : ", Ember's suggestion"}"><i class="cm-dot ${x.light}${x.own ? '' : ' sug'}"></i>${l[1]}</span>`
+    ? `<span class="cm-lp" title="${esc(l[1] + (x.own ? '' : ", Ember's suggestion") + (attnWhyWords(x.at).length ? ': ' + attnWhyWords(x.at).join(' · ') : ''))}"><i class="cm-dot ${x.light}${x.own ? '' : ' sug'}"></i>${l[1]}</span>`
     : '';
 }
 

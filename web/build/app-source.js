@@ -44,6 +44,8 @@ export const MODULES = [
   'usage.js',
   'bell.js',
   'command.js',
+  'attention.js',
+  'firstdays.js',
   'migrate.js',
   'habits.js',
   'habittalk.js',

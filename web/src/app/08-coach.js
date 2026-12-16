@@ -113,21 +113,15 @@ function habitDayEvents() {
     .slice(-3)
     .map(x => ({ id: 'h:' + x.k, d: x.k, k: 'check', s: 'Did every habit you set' }));
 }
+/* a client's alerts in words: the reasons their own status gives, by the one rule (attention.js) at the coach's
+   thresholds. Who needs the coach is attnOf (08va-attention.js), which adds check-ins and the first fortnight. */
 function alertsFor(st) {
-  const a = [];
-  if (!st) return a;
-  const idle = daysAgo(st.upd),
-    ls = daysAgo(st.lastSess);
-  if (idle != null && idle >= 4) a.push('No activity for ' + idle + ' days');
-  if (st.plan7 > 0 && st.sess7 < st.plan7 * 0.5)
-    a.push('Behind on sessions: ' + st.sess7 + ' of ' + st.plan7 + ' in the last 7 days');
-  else if (ls != null && ls >= 6) a.push('No session for ' + ls + ' days');
-  if (st.pain != null && st.pain >= 5) a.push('Pain at ' + st.pain + ' out of 10');
-  else if (st.pain != null && st.painPrev != null && st.pain > st.painPrev + 1) a.push('Pain is rising');
-  if (readyLow(st))
-    a.push(st.readyK && st.readyK !== 'ck' ? 'Low recovery: ' + readyWords(st) : 'Low recovery score: ' + st.ready);
-  if (st.logged7 != null && st.logged7 <= 2) a.push('Food logged on ' + st.logged7 + ' of the last 7 days');
-  return a;
+  if (!st) return [];
+  return statusReasons(st, {
+    set: typeof CO === 'object' && CO ? CO.attn : null,
+    idle: daysAgo(st.upd),
+    lastSess: daysAgo(st.lastSess),
+  }).map(r => r.words);
 }
 const SEED_V = 3;
 const SAMPLES = [
@@ -949,6 +943,7 @@ async function assignItem(cid, what, id, start) {
         ...(guided() ? { show: showOf(prog, r.show) } : {}),
       });
       if (r.progId !== id) r.progAt = 0; // the same programme sent again keeps its place
+      if (r.progId !== id || !r.progSent) r.progSent = today(); // the day it went, for the first fortnight's marks
       r.progId = id;
       if (on) r.progOn = on;
       else delete r.progOn;
@@ -1173,6 +1168,7 @@ async function setTargets(c, t) {
   if (c.kind === 'live' && !(await pushAssign(c.uid, 't', t))) return false;
   const r = recOf(c.id);
   r.t = t;
+  r.tSent = today(); // the day they went, for the first fortnight's marks
   if (c.kind === 'sample') r.tSet = 1;
   if (c.kind !== 'live' && r.st) {
     r.st.kcalT = t.k;

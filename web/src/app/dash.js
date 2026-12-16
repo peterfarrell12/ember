@@ -21,6 +21,8 @@ const KIND_OF = {
   rule: 'msg', // a message one of the coach's rules has prepared
   pkm: 'msg', // a package's message step, waiting to be sent or skipped
   flag: 'look', // slipping, with the reason
+  hand: 'look', // joined from sales: the hand-over note to read
+  newc: 'look', // a new client who has stalled in their first fortnight
   intake: 'look', // very low intake or fast loss
   hbm: 'look', // a habit that has slipped
   pkg: 'look', // behind on a package
@@ -190,6 +192,7 @@ export const DASH_CARDS = /** @type {const} */ ([
   ['todo', 'To do', 0],
   ['week', 'This week, everyone', 0],
   ['today', 'Today and the fortnight', 1],
+  ['newc', 'New this fortnight', 1],
   ['wins', 'Wins', 1],
   ['biz', 'Your business', 1],
   ['phases', 'Phases', 1],

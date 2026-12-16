@@ -319,6 +319,7 @@ function meSetCoach() {
         stSwitch('tgAskFlip', !!P.tgAsk, 'Ask me before my targets change'),
         'stTgAsk',
       ),
+    clientMailRow(), // a check-in ready, a reply, a message waiting: shown once Ember sends them (08vn-mail.js)
     newsRow(), // "Email me news from my coach": off until they turn it on (08vn-mail.js)
     payYouRow(row),
   ]);
