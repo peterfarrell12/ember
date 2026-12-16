@@ -243,7 +243,16 @@ function coSetSecs() {
           ' rule' +
           (rules === 1 ? '' : 's') +
           ' on',
-        find: ['How you write', 'Requests a day', 'Automations', 'Rules'],
+        find: [
+          'How you write',
+          'Requests a day',
+          'What Ember AI knows about you',
+          'Your business and your words',
+          'Words you never use',
+          'Forget everything',
+          'Automations',
+          'Rules',
+        ],
         body: coSetAI,
       },
       (pc || PAY.srv || on) && {
@@ -562,6 +571,7 @@ function coSetAI() {
       ],
       'Ember AI prepares and you send: nothing it writes goes out by itself.',
     ) +
+    aiMemoryGroup() +
     stGroup('Automations', [
       stLink(
         'coRules',
@@ -670,8 +680,10 @@ function coSetAcct() {
     stLink('modeToggle', 'Open my own view', 'Your own diary, training and progress'),
     openInRow(),
     ecAdminRow(),
+    mtAdminRow(),
     aiAdminRow(),
     wpAdminRow(),
+    slnAdminRow(),
     Store.account && stLink('signOut', 'Sign out'),
     Store.account &&
       `<button class="st-r st-a st-bad" data-act="deleteAccount"><span class="st-k"><b>Delete account</b><small>Removes your clients’ links to you, your library and your files</small></span>${ic('chev-r')}</button>`,

@@ -107,7 +107,35 @@ test("the layouts: an account kind is fixed words; a coach kind always ends in t
   assert.equal(render("nobody_wrote_this", "coach", {}, ctx), null);
   assert.equal(render("constructor", "coach", {}, ctx), null);
   assert.equal(bodyHtml("a\nb\n\n\nc"), bodyHtml("a\nb\n\nc"));
-  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["campaign", "coach_news", "reply_confirm", "sender_test", "sequence"]);
+  assert.deepEqual(Object.keys(LAYOUTS).sort(), ["call_booked", "call_cancelled", "call_moved", "call_reminder", "campaign", "coach_news", "enquiry", "magnet", "news_confirm", "reply_confirm", "sender_test", "sequence"]);
+});
+
+test("Sales emails: a lead's booking in fixed words, with the one link that moves or cancels it", () => {
+  const ctx = { appUrl: "https://app.embertrain.test", sender: SENDER, unsubUrl: "" },
+    key = "0123456789abcdef0123456789abcdef0123",
+    v = { first: "Aoife Byrne", coach: "Dara Coaching", n: "Discovery call", when: "Tuesday 15 December at 14:30", tz: "Europe/Dublin", mins: 30, where: "Video call", join: "https://meet.example.test/abc", key, weight: "82 kg", worth: 1200 };
+  const b = render("call_booked", "account", v, ctx);
+  assert.equal(b.subject, "Your call with Dara Coaching is booked");
+  assert.match(b.text, /^Hi Aoife,/);
+  assert.match(b.text, /Discovery call with Dara Coaching is booked for Tuesday 15 December at 14:30 \(Europe\/Dublin time\)/);
+  assert.ok(b.text.includes("https://app.embertrain.test/lead.html?c=" + key) && b.html.includes("lead.html?c=" + key));
+  assert.ok(b.text.includes("https://meet.example.test/abc") && b.text.includes("about 30 minutes"));
+  assert.ok(!/82 kg|1200|Unsubscribe/.test(b.text + b.html), "only what the layout names, and no unsubscribe on an account email");
+  assert.equal(render("call_reminder", "account", { ...v, lead: "hour" }, ctx).subject, "Your call with Dara Coaching is in an hour");
+  assert.equal(render("call_reminder", "account", { ...v, lead: "day" }, ctx).subject, "Your call with Dara Coaching is tomorrow");
+  assert.match(render("call_moved", "account", v, ctx).text, /has moved\. It is now on Tuesday/);
+  const off = render("call_cancelled", "account", v, ctx);
+  assert.match(off.text, /has been cancelled/);
+  assert.ok(!off.text.includes("lead.html"), "a cancelled call has nothing to move");
+  // a link that is not https, markup in a name, and a key that is not one
+  const odd = render("call_booked", "account", { ...v, join: "javascript:alert(1)", coach: "Dara <script>" }, ctx);
+  assert.ok(!/javascript:|<script>/.test(odd.text + odd.html));
+  assert.equal(render("call_booked", "account", { ...v, key: "../../x" }, ctx), null);
+  assert.equal(render("call_booked", "account", { ...v, when: "" }, ctx), null);
+  const e = render("enquiry", "account", { first: "Aoife", coach: "Dara Coaching", link: "https://embertrain.com/dara" }, ctx);
+  assert.equal(e.subject, "Dara Coaching has your message");
+  assert.ok(e.text.includes("https://embertrain.com/dara"));
+  assert.ok(!render("enquiry", "account", { link: "https://evil.test/x" }, ctx).text.includes("evil.test"));
 });
 
 test("every kind a migration adds has a layout, and every layout a kind", () => {
@@ -281,4 +309,109 @@ test("a coach's own domain: added in the EU with tracking off, checked, removed;
   assert.equal((await handler.handle({ token: "good", body: { do: "domain_check" } })).body.error.code, "no_domain");
   const { handler: off } = setup({}, {});
   assert.equal((await off.handle({ token: "good", body: { do: "domain_add", domain: "mail.studio.test" } })).body.error.code, "email_off");
+});
+
+// ---------- campaigns (build thread 16) ----------
+const CID = "9c1f0e0b-aaaa-4bbb-8ccc-ddddeeeeffff";
+const BODY = {
+  subject: "Spring places, {first_name}",
+  preview: "Three left",
+  fallback: "there",
+  coach: "Dara Coach",
+  slug: "dara",
+  book: "https://cal.example.test/dara",
+  blocks: [
+    { t: "h", x: "Hi {first_name} <b>" },
+    { t: "p", x: "Three places left.\n\nRead more at https://embertrain.test/x." },
+    { t: "btn", x: "See my page", u: "{page_link}" },
+    { t: "btn", x: "Nowhere", u: "javascript:alert(1)" },
+    { t: "img", p: COACH + "/spring.jpg", alt: "The studio" },
+    { t: "img", p: "../../etc/passwd", alt: "no" },
+    { t: "script", x: "alert(1)" },
+    { t: "hr" },
+  ],
+};
+
+test("a campaign: laid out from its blocks for each person, every word escaped, the footer still the server's", async () => {
+  const { render: r2 } = await import("../functions/_shared/mail-layouts.js");
+  const ctx = { appUrl: "https://app.embertrain.test", sender: SENDER, unsubUrl: "https://app.embertrain.test/email.html?u=" + KEY, body: BODY, siteUrl: "https://embertrain.test", picBase: "https://x.supabase.test/storage/v1/object/public/mail-pictures" };
+  const m = r2("campaign", "coach", { c: CID, first: "Aoife" }, ctx);
+  assert.equal(m.subject, "Spring places, Aoife");
+  assert.match(m.html, /Hi Aoife &lt;b&gt;/);
+  assert.doesNotMatch(m.html, /<b>|javascript:|passwd|alert\(1\)/);
+  assert.match(m.html, /href="https:\/\/embertrain\.test\/dara"/);
+  assert.match(m.html, /src="https:\/\/x\.supabase\.test\/storage\/v1\/object\/public\/mail-pictures\/0b7c1f0e-1111-4222-8333-444455556666\/spring\.jpg" alt="The studio"/);
+  assert.match(m.html, /Three left/, "the preview line is in the email");
+  assert.match(m.html, /Unsubscribe/);
+  assert.match(m.text, /See my page: https:\/\/embertrain\.test\/dara/);
+  assert.match(m.text, /Unsubscribe: /);
+  // nobody's first name known: the coach's fallback word
+  assert.equal(r2("campaign", "coach", { c: CID, first: "" }, ctx).subject, "Spring places, there");
+  // a name that tries to be markup or a field is only ever text
+  const x = r2("campaign", "coach", { c: CID, first: "<i>{coach_name}" }, ctx);
+  assert.doesNotMatch(x.html, /<i>/);
+  // the words missing (the campaign was removed): nothing to send, never an empty email
+  assert.equal(r2("campaign", "coach", { c: CID, first: "Aoife" }, { ...ctx, body: null }), null);
+  // a test is the same email, marked, and with no unsubscribe link of its own
+  const t = r2("sender_test", "coach", { c: CID, first: "" }, { ...ctx, unsubUrl: "" });
+  assert.equal(t.subject, "Test: Spring places, there");
+  assert.match(t.html, /This is a test you sent to yourself/);
+  // the older shape (a coach's news with its words in the row) still goes
+  assert.equal(r2("coach_news", "coach", { subject: "March news", body: "Hello" }, ctx).subject, "March news");
+});
+
+test("the due run: a campaign's words are read once for everyone it goes to, and a row whose words are gone fails", async () => {
+  const { handler, svc, log, state } = setup();
+  let reads = 0;
+  // the stand-in database has no campaignBody of its own: give it one
+  const h2 = createHandler({
+    db: {
+      cronOk: async (s) => s === "cron",
+      ready: async () => {},
+      claim: async () => state.rows.splice(0),
+      sent: async (...a) => void log.push(["sent", ...a]),
+      failed: async (...a) => void log.push(["failed", ...a]),
+      domainsDue: async () => [],
+      campaignBody: async (id) => (reads++, id === CID ? BODY : null),
+    },
+    mailer: makeMailer(ENV, { fetch: svc.fetch }),
+    appUrl: "https://app.embertrain.test/",
+    fnUrl: "https://x.supabase.test/functions/v1",
+    picBase: "https://x.supabase.test/storage/v1/object/public/mail-pictures",
+    wait: async () => {},
+  });
+  void handler;
+  state.rows = [
+    row({ id: 1, vars: { c: CID, first: "Aoife" } }),
+    row({ id: 2, to_email: "cian@example.test", vars: { c: CID, first: "Cian" } }),
+    row({ id: 3, vars: { c: "00000000-0000-4000-8000-000000000000", first: "Gone" } }),
+  ];
+  const r = await h2.handle({ cron: "cron", body: { do: "due" } });
+  assert.deepEqual([r.body.sent, r.body.failed], [2, 1]);
+  assert.equal(reads, 2, "one read a campaign, not one a person");
+  const sends = svc.calls.filter((c) => c.key === "POST /emails");
+  assert.deepEqual(sends.map((c) => c.body.subject), ["Spring places, Aoife", "Spring places, Cian"]);
+  assert.match(sends[0].body.html, /embertrain\.com\/dara/, "the page link falls back to Ember's own site");
+});
+
+test("confirm by email: fixed words with one button; the link works with no sign-in and only with a real key", async () => {
+  const m = render("news_confirm", "account", { n: KEY, first: "Tara", coach: "Dara Coaching", weight: "71 kg" }, { appUrl: "https://app.embertrain.test", sender: {} });
+  assert.equal(m.subject, "Confirm you want email from Dara Coaching");
+  assert.match(m.html, new RegExp("email\\.html\\?n=" + KEY));
+  assert.doesNotMatch(m.html + m.text, /71 kg/);
+  const { log } = setup();
+  const h = createHandler({
+    db: {
+      newsPeek: async (t) => (t === KEY ? { biz: "Dara Coaching", done: false } : null),
+      newsConfirm: async (t) => (log.push(["news", t]), t === KEY ? { biz: "Dara Coaching", done: true } : null),
+    },
+    mailer: makeMailer(ENV, {}),
+    appUrl: "https://app.embertrain.test",
+    fnUrl: "https://x.supabase.test/functions/v1",
+  });
+  assert.deepEqual((await h.handle({ body: { do: "news_peek", n: KEY } })).body, { biz: "Dara Coaching", done: false });
+  assert.equal(log.length, 0, "looking confirms nothing");
+  assert.deepEqual((await h.handle({ body: { do: "news", n: KEY } })).body, { biz: "Dara Coaching", done: true });
+  assert.equal((await h.handle({ body: { do: "news", n: "cd".repeat(32) } })).status, 404);
+  assert.equal((await h.handle({ body: { do: "news", n: "short" } })).status, 404);
 });

@@ -598,11 +598,14 @@ A.ctxHand = ({ id }) => {
   }
   closeAll();
   A.mvOpen();
-  mvReadAll([
-    s.type === 'image'
-      ? { kind: 'img', name: s.name, files: s.files }
-      : s.scan || (s.type === 'pdf' && s.file && s.file.size <= 6 * 1048576)
-        ? { kind: 'pdf', name: s.name, files: [s.file] }
-        : { kind: 'text', name: s.name, text: (s.text || '').slice(0, 12000) },
-  ]);
+  mvQueueAdd(
+    [
+      s.type === 'image'
+        ? { kind: 'img', name: s.name, files: s.files }
+        : s.scan || (s.type === 'pdf' && s.file && s.file.size <= 6 * 1048576)
+          ? { kind: 'pdf', name: s.name, files: [s.file] }
+          : { kind: 'text', name: s.name, text: (s.text || '').slice(0, 12000) },
+    ],
+    '',
+  );
 };

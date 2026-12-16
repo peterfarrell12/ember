@@ -354,6 +354,9 @@ const POOR = [
   [' restaurant', 6],
   [' fast food', 6],
 ];
+/* Where a branded product is sold (the last figure of its row, from Open Food Facts' countries tags: 1 Ireland,
+   2 the UK, 3 both, 0 elsewhere) lifts it in the results. The first users are in Ireland and the UK. */
+const SOLD_LIFT = [0, 10, 7, 10];
 const FOREIGN =
   /[äöüßàâçèéêëîïôùûñ]|\b(mit|und|ohne|avec|pour|sans|aux|con|para|sin|geschmack|fromage|beurre|käse|queso|leche|lait|zucker|sucre)\b/i;
 const UK_COOKED =
@@ -409,6 +412,7 @@ function searchSet(which, toks, raw, limit) {
     } else {
       if (DB.off[which] && DB.off[which].has(i)) continue;
       s += Math.min(34, Math.log2(1 + rows[i][13]) * 5) + (which === 'br' ? 6 : 0) - (rows[i][1] ? 0 : 6);
+      s += SOLD_LIFT[rows[i][14] || 0]; // of products that fit the words equally: Ireland's, then the UK's, then the rest
       if (FOREIGN.test(rows[i][0])) s -= 25; // a product named in another language is rarely the one meant here
     }
     out.push([s, i]);
@@ -838,7 +842,10 @@ function searchMine(toks, raw) {
   }
   return out.sort((a, b) => b.s - a.s);
 }
+/* "m&s" is how people write Marks & Spencer, and its letters alone would match half the list */
+const shopWords = q => String(q).replace(/\bm\s*(&|and|n)\s*s\b/gi, 'marks spencer');
 function searchAll(q, n = 14, opts = {}) {
+  q = shopWords(q);
   let toks = tokens(q);
   if (!toks.length) return { mine: [], gen: [], br: [] };
   let raw = norm(q).trim();
@@ -1331,6 +1338,8 @@ const AI_MSG = {
   personal_limit:
     'You have used today’s free Ember AI allowance for photos, voice and chat. It starts again at midnight. Searching, scanning and logging by hand are never limited.',
   session_expired: 'Sign in again, then retry.',
+  not_your_seat: 'This is not available on your seat.',
+  not_found: 'That person is no longer in your pipeline, or is not yours to see.',
   ai_declined: 'That needs Ember AI, so nothing was sent. Search, scanning and typing all still work.',
   get ai_off() {
     return 'Ember AI is switched off. Turn it on under ' + setAt('data') + '.';

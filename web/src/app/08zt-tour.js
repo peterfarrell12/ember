@@ -23,6 +23,7 @@ const TU = {
   n: 0, // goes up with every step shown, so a wait that has been overtaken stops
   raf: 0,
   seen: [], // the steps shown this run, for the tests
+  sales: false, // the Sales chapter switched the sample pipeline on
 };
 const tuOn = () => guided();
 const tuSide = () => (isCoach() ? 'coach' : 'me');
@@ -84,6 +85,20 @@ function tuHome() {
   if (S.tab !== tab) A.tab({ tab });
   // the coaching cards are on the Coaching half of Command
   if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() === 'b') A.cmHalf({ h: 'c' });
+}
+/* a Sales screen for the tour, always on the sample pipeline and never on the coach's own people */
+async function tuSales(then) {
+  closeAll();
+  ckClose();
+  if (typeof slOn !== 'function' || !slOn()) return;
+  // the sample first, the page after: the coach's own people are never on the screen under a tour card
+  if (!SLS.sample) {
+    TU.sales = true;
+    await A.slSampleOn();
+  }
+  if (S.tab !== 'biz') A.tab({ tab: 'biz' });
+  SLS.open = '';
+  then();
 }
 const TOUR_GO = {
   'co.home': () => tuHome(),
@@ -163,6 +178,17 @@ const TOUR_GO = {
     closeAll();
     A.coRules();
   },
+  /* Sales, on the sample pipeline: the first of these switches it on, and tuEnd puts it away again */
+  'co.sales': () => tuSales(() => A.slView({ v: 'today' })),
+  'co.salesBoard': () => tuSales(() => A.slView({ v: 'board' })),
+  'co.salesReport': () => tuSales(() => A.slView({ v: 'report' })),
+  // one sample person with something said and something to do, so every card on their page has something in it
+  'co.salesLead': () =>
+    tuSales(() => {
+      const open = SLS.leads.filter(l => !['won', 'lost', 'nurture'].includes(l.kind)),
+        l = open.find(x => x.next) || open[0] || SLS.leads[0];
+      if (l) A.slLeadOpen({ id: l.id });
+    }),
   'co.add': () => {
     tuHome();
     A.coAdd();
@@ -295,9 +321,13 @@ async function tuGoto(i, dir = 1) {
         await tuWait(60);
       }
       let ok = step.at ? tuReach(el) : !step.go || tuAt(step.go);
+      // the Sales chapter is only ever shown on the sample pipeline: its move switches it on first
+      if (ok && step.go && TU.ch.needs === 'pipeline' && typeof SLS === 'object' && !SLS.sample) ok = false;
       if (!ok && step.go && TOUR_GO[step.go]) {
         try {
-          TOUR_GO[step.go]();
+          // a move that has something to wait for says so; never for long, so nobody is left behind the dim
+          const moved = /** @type {any} */ (TOUR_GO[step.go]());
+          if (moved && typeof moved.then === 'function') await Promise.race([moved, tuWait(4000)]);
         } catch (e) {
           console.warn('tour move failed', step.go, e);
         }
@@ -379,6 +409,11 @@ function tuEnd() {
   const root = $('#tour');
   if (root) root.remove();
   document.documentElement.classList.remove('touring');
+  // the sample pipeline the Sales chapter switched on goes away with it
+  if (TU.sales) {
+    TU.sales = false;
+    if (typeof SLS === 'object' && SLS.sample) A.slSampleOff();
+  }
 }
 function tuFinish() {
   const side = TU.side,
@@ -429,6 +464,8 @@ A.tuStart = ({ id, from } = {}) => {
     ch = (id && list.find(c => c.id === id)) || tourNext(side, st, tuWho(side)) || list[0];
   if (!ch) return;
   closeAll();
+  // someone in a Sales seat takes the tour of their own Ember in their own view, where its screens are
+  if (side === 'me' && typeof slSeatMode === 'function' && slSeatMode()) LS.set('ember:slSeatMe', '1');
   if (!tuReady(ch))
     return openSheet(
       `${sh('The tour uses the Sample clients')}<div class="sheet-b stack"><p>You removed the Sample clients. The tour walks round them, so that nothing in it touches a real client.</p><p class="small muted">They are invented, marked Sample, and can be removed again from Clients when you are done.</p></div><div class="sheet-f row" style="gap:10px"><button class="btn ember" data-act="tuSamples" data-id="${ch.id}">Show them and start</button><button class="btn ghost" data-act="close">Not now</button></div>`,

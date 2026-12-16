@@ -22,7 +22,7 @@
    the new one once. */
 
 /** @typedef {{ at?: string, t: string, s: string, try?: boolean, until?: string, go?: string, wide?: 'desk' | 'phone' }} TourStep */
-/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples', who?: 'coached', steps: TourStep[] }} TourChapter */
+/** @typedef {{ id: string, v: number, t: string, s: string, mins: number, needs?: 'samples' | 'pipeline', who?: 'coached', steps: TourStep[] }} TourChapter */
 /** @typedef {{ coached?: boolean }} TourWho who is taking it: a chapter marked `who: 'coached'` is only for someone with a coach */
 /** @typedef {{ done?: Record<string, number>, at?: { c: string, i: number } | null, off?: number, began?: number, xp?: number }} TourState */
 
@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 3,
+      v: 4,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -79,8 +79,8 @@ export const TOURS = {
           at: 'nav.find',
           go: 'co.shut',
           wide: 'desk',
-          t: 'Search or jump',
-          s: 'Ctrl K finds a client, a page or an action from anywhere in the coach view.',
+          t: 'Search, jump or ask',
+          s: 'Ctrl K finds a client, a page or an action from anywhere in the coach view. Type a question instead and it goes to Ember AI, which answers from your clients, your pipeline or Ember’s own notes.',
         },
         {
           at: 'nav.bell',
@@ -526,6 +526,66 @@ export const TOURS = {
       ],
     },
     {
+      /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
+         invented people, marked Sample, kept in memory only. No step presses anything. */
+      id: 'co-sales',
+      v: 1,
+      t: 'Your sales pipeline',
+      s: 'Everyone asking about coaching, from the first message to a yes.',
+      mins: 2,
+      needs: 'pipeline',
+      steps: [
+        {
+          at: 'sales.views',
+          go: 'co.sales',
+          t: 'Sales, five ways',
+          s: 'Today, the pipeline, a list, your calls and a report. The people you are looking at are a sample pipeline: invented and marked Sample. Nothing here is saved, sent or counted.',
+        },
+        {
+          at: 'sales.today',
+          go: 'co.sales',
+          t: 'Today: who is waiting on you',
+          s: 'New enquiries to answer, follow-ups that fall due and people going quiet, in the order to work through them. When it is empty you are up to date.',
+        },
+        {
+          at: 'sales.board',
+          go: 'co.salesBoard',
+          t: 'The pipeline',
+          s: 'Every stage, from new to a yes, with who is in it. Move someone as things change: a no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
+        },
+        {
+          at: 'sales.add',
+          go: 'co.salesBoard',
+          t: 'Adding someone',
+          s: 'Anyone who asks about coaching, with where they came from. Someone who applies from your page arrives by themselves, and the same person is never added twice.',
+        },
+        {
+          at: 'sales.reach',
+          go: 'co.salesLead',
+          t: 'Reach them',
+          s: 'These open WhatsApp, Instagram or email. Use a script fills in your own words first, ready to change. Ember sends nothing to a lead by itself: you send it, then note what was said.',
+        },
+        {
+          at: 'sales.next',
+          go: 'co.salesLead',
+          t: 'Always a next step',
+          s: 'What you promised to do and by when. It shows on Today on its day, so nobody is forgotten after a good first chat.',
+        },
+        {
+          at: 'sales.timeline',
+          go: 'co.salesLead',
+          t: 'Everything that happened',
+          s: 'Each message you noted, each call and each move, newest first. It is your own record and the lead never sees it.',
+        },
+        {
+          at: 'sales.report',
+          go: 'co.salesReport',
+          t: 'The report',
+          s: 'Leads in, calls booked, who showed and who said yes for the period you choose. A rate with only a few people behind it is shown as a count, never as a percentage.',
+        },
+      ],
+    },
+    {
       id: 'co-first',
       v: 2,
       t: 'Your first real client',
@@ -705,7 +765,8 @@ export const TOUR_LEFT_OUT = {
     'nav.journeys': 'With an account challenges are part of Community, which the Reaching your clients chapter lights',
     'nav.money':
       'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
-    'nav.ai': 'Ember AI is drawn once its page is built, and that work gives it a step',
+    'nav.ai':
+      'Getting around already has eight steps; its Search step says where to ask, and the page names its own parts',
     'nav.dhArrange':
       'The phone copy of Arrange, under More, which the Your desk chapter lights on the desk (dash.arrange)',
   },

@@ -54,7 +54,9 @@ function mpEditor(it, opts = {}) {
     fresh: !it.id, // a plan this editor made: Done says to start a client on it
   };
   // with an account it saves as the coach works (08vw-autosave.js); a draft of the coach's own opens if there is one
-  if (asOn() && !asDraftInto('menu', MP.ed)) asStart('menu');
+  // a plan read from the coach's own file (08vl-mealread.js) is not saved until kept, and no older draft is laid over it
+  if (opts.read) MP.ed.read = opts.read;
+  if (asOn() && (MP.ed.read || !asDraftInto('menu', MP.ed))) asStart('menu');
   MP.wk = 0;
   MP.day = 0;
   MP.q = opts.q || '';
@@ -70,6 +72,7 @@ function mpEditor(it, opts = {}) {
         <label class="f">A line about it, optional<input class="inp" id="mpAbout" maxlength="600" value="${esc(ed.b.about || '')}" placeholder="Swap any dinner for another. Eat out once and enjoy it."></label></div>
       <div class="card mp-tg"><div class="mp-tgh"><b>What a day is built to</b><span class="tiny muted">For building the plan: a client's own targets stay as they are.</span>${libClients().length ? `<button class="link" data-act="mpTgFrom">Use a client's targets</button>` : ''}</div><div class="mp-tgi">${tgIn('k', 'kcal', '2,000')}${tgIn('p', 'Protein, g', 'Optional')}${tgIn('c', 'Carbs, g', 'Optional')}${tgIn('f', 'Fat, g', 'Optional')}</div></div>
       <div class="row mp-bar" id="mpBar"></div>
+      <div id="mpRead"></div>
       <div id="mpTalk"></div>
       <div class="mp-main"><div id="mpGrid"></div><aside class="mp-side" id="mpSide"><div class="searchbar">${ic('search')}<input id="mpQ" type="text" placeholder="Search your recipes" autocomplete="off" data-on="mpQ" value="${esc(MP.q)}"></div><div id="mpRecipes"></div><p class="tiny muted">Drag a recipe onto a meal, or use Add in a meal.</p></aside></div>
       <button class="chk" id="mpFit" data-act="mpFit" aria-pressed="${ed.b.fit ? 'true' : 'false'}"><span class="tb"></span><span>Size each day to the client's own calories<small class="muted" style="display:block;font-weight:400">A day of three meals or more, to the nearest quarter of a serving, never under half or over double, marked Estimate. Off: everyone sees the servings as you set them.</small></span></button>
@@ -129,6 +132,7 @@ function mpDraw() {
   mpGridDraw();
   mpSideDraw();
   mpWhoDraw();
+  mrDraw(); // a plan read from the coach's own file says so, beside the original (08vl-mealread.js)
   mpTalkDraw(); // with an account, Ember AI lays the week out and changes it by talking (08vu-libask.js)
 }
 function mpTotHtml(d, tg) {
@@ -159,7 +163,7 @@ function mpGridDraw() {
               .filter(([x]) => x.m === m)
               .map(
                 ([x, xi]) =>
-                  `<button class="mp-slot ${mpMarked(x) ? 'pt-chg' : ''}" draggable="true" data-act="mpSlot" data-d="${di}" data-i="${xi}"><span class="n">${esc(x.n)}${mpMarked(x) ? ' <span class="pt-chgw">Changed</span>' : ''}</span><small class="tn">${fmt(x.k)} kcal · ${r0(x.p)} g${(x.alt || []).length ? ` · ${ktPlural(x.alt.length, 'swap')}` : ''}</small></button>`,
+                  `<button class="mp-slot ${mpMarked(x) ? 'pt-chg' : ''}" draggable="true" data-act="mpSlot" data-d="${di}" data-i="${xi}"><span class="n">${esc(x.n)}${mpMarked(x) ? ' <span class="pt-chgw">Changed</span>' : ''}</span><small class="tn">${mrSlotWord(x)}${(x.alt || []).length ? ` · ${ktPlural(x.alt.length, 'swap')}` : ''}</small></button>`,
               )
               .join(
                 '',
@@ -365,7 +369,8 @@ A.mpSlot = ({ d, i }, _el, again) => {
   if (again && sheets.length > 1) closeSheet();
   MP.slot = { d: +d, i: +i };
   openSheet(
-    `${sh(x.n)}<div class="sheet-b" id="mpSl"><p class="small muted">${MEALS[x.m]}, ${esc(mpDayWord(b, +d))} · ${mpFig(x)}${x.rid ? '' : ' · your own figures'}</p>
+    `${sh(x.n)}<div class="sheet-b" id="mpSl"><p class="small muted">${MEALS[x.m]}, ${esc(mpDayWord(b, +d))} · ${x.k > 0 ? mpFig(x) : 'No figure yet'}${x.rid || !(x.k > 0) ? '' : x.e ? ' · ' + srcBadge('AI') : ' · your own figures'}</p>
+      ${mrSlotHtml(x)}
       <div class="card stack" style="gap:6px"><b>Swaps the client may choose instead</b>${
         (x.alt || []).length
           ? x.alt
@@ -615,6 +620,17 @@ A.mpSave = async () => {
     body = planClean(ed.b);
   if (!ed.title) return toast('Give the plan a name.');
   if (!body.days.some(d => d.meals.length)) return toast('Add at least one meal to a day.');
+  // a meal read from a file with no figure: typed, or taken off, before anyone can be given the plan
+  const bare = mrOpenMeals();
+  if (bare)
+    return toast(
+      bare +
+        ' meal' +
+        (bare === 1 ? ' has' : 's have') +
+        ' no calories yet. Tap ' +
+        (bare === 1 ? 'it' : 'each') +
+        ' to type them, or take it off.',
+    );
   if (JSON.stringify(body).length > 110000) return toast('That is too large to save. Take a week off, or shorten it.');
   const go = $('#mpGo');
   go.disabled = true;
@@ -622,6 +638,7 @@ A.mpSave = async () => {
     const isNew = ed.fresh != null ? ed.fresh : !ed.id,
       id = await libPut(ed.id, { kind: 'menu', title: ed.title, body, folder: '', pinned: false }, ed.aud);
     asDraftDrop(asKey('menu', id)); // clients have it now: no draft of it is left
+    mrKept(ed);
     await ktSpread(mpRids(body), ed.aud);
     KT.tab = 'menu';
     const forC = MP.forC;
@@ -1025,7 +1042,7 @@ function mpDayHtml(it, i, k, live) {
         .map(({ x, y, xi }) => {
           const done = live && slotLogged(x, es),
             r = y.rid && live && ktItem(y.rid);
-          return `<div class="entry mp-e" style="cursor:default"><span class="n">${r ? `<button class="link" data-act="foodOpen" data-id="${y.rid}" style="text-align:left">${esc(y.n)}</button>` : esc(y.n)}</span><span class="k">${fmt(y.k * sv)}</span>${done ? '<span class="pill good">Logged</span>' : can ? `<button class="btn sm ghost" data-act="mpLog" data-id="${it.id}" data-i="${i}" data-x="${xi}">Log</button>` : '<span></span>'}<span class="s">${MEALS[m]} · ${sv === 1 ? '1 serving' : sv + ' servings'} · ${r0((y.p || 0) * sv)} g protein${sv !== 1 ? ' ' + srcBadge('AI') : ''}${(x.alt || []).length ? (live && !done && k >= today() ? ` · <button class="link" data-act="mpSwap" data-id="${it.id}" data-i="${i}" data-x="${xi}" data-k="${k}">Swap</button>` : live ? '' : ` · ${ktPlural(x.alt.length, 'swap')} allowed`) : ''}</span></div>`;
+          return `<div class="entry mp-e" style="cursor:default"><span class="n">${r ? `<button class="link" data-act="foodOpen" data-id="${y.rid}" style="text-align:left">${esc(y.n)}</button>` : esc(y.n)}</span><span class="k">${fmt(y.k * sv)}</span>${done ? '<span class="pill good">Logged</span>' : can ? `<button class="btn sm ghost" data-act="mpLog" data-id="${it.id}" data-i="${i}" data-x="${xi}">Log</button>` : '<span></span>'}<span class="s">${MEALS[m]} · ${sv === 1 ? '1 serving' : sv + ' servings'} · ${r0((y.p || 0) * sv)} g protein${sv !== 1 || y.e ? ' ' + srcBadge('AI') : ''}${(x.alt || []).length ? (live && !done && k >= today() ? ` · <button class="link" data-act="mpSwap" data-id="${it.id}" data-i="${i}" data-x="${xi}" data-k="${k}">Swap</button>` : live ? '' : ` · ${ktPlural(x.alt.length, 'swap')} allowed`) : ''}</span></div>`;
         })
         .join(''),
     )

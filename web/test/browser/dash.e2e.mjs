@@ -130,6 +130,7 @@ try {
         'Sales',
         'Marketing',
         'Money',
+        'Ember AI',
         'Settings',
       ]);
       // the eight areas: Coach Command, then the Coaching and the Business headings

@@ -265,3 +265,185 @@
     flex-wrap: wrap;
   }
 }
+
+/* the owner's four tabs; on a phone they scroll sideways */
+.tm-tabs {
+  display: flex;
+  gap: var(--s1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+}
+.tm-tb {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tm-tb[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--primary);
+}
+.tm-n {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Needs you */
+.tm-need {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s2) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tm-need:first-of-type {
+  border-top: 0;
+}
+.tm-need .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.tm-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.tm-dot.tm-late {
+  background: var(--bad);
+}
+.tm-dot.tm-inv {
+  background: var(--muted);
+}
+
+/* people, their roles, who left */
+.tm-rs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0;
+}
+.pill.tm-role {
+  font-size: 11.5px;
+}
+.tm-sub {
+  margin-top: var(--s2);
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tm-gone {
+  opacity: 0.7;
+}
+.tm-left summary {
+  cursor: pointer;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+.tm-rl + .tm-rl {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s3);
+}
+.tm-rl h3 {
+  margin-bottom: 4px;
+}
+
+/* figures by coach */
+.tm-seg2 {
+  flex: none;
+}
+.tm-ftab td {
+  vertical-align: middle;
+}
+.tm-fr {
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.tm-fr:first-of-type {
+  border-top: 0;
+}
+.tm-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px var(--s3);
+  margin: var(--s2) 0 0;
+}
+.tm-dl dt {
+  color: var(--muted);
+}
+.tm-dl dd {
+  margin: 0;
+  text-align: right;
+}
+.tm-notes {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* moves */
+.tm-mv {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.tm-mv:first-of-type {
+  border-top: 0;
+}
+.tm-note {
+  font-style: italic;
+}
+@media (max-width: 480px) {
+  .tm-mv,
+  .tm-m {
+    flex-wrap: wrap;
+  }
+  .tm-mv > .row,
+  .tm-m > .btn {
+    margin-left: calc(36px + var(--s3));
+  }
+  #tmFigCard > .between {
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+}
+
+.tm-mvnote {
+  border-left: 2px solid var(--line, #ddd);
+  padding-left: 10px;
+}
+.tm-mvnote p {
+  margin: 2px 0 0;
+}

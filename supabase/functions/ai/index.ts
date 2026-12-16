@@ -81,6 +81,29 @@ const handle = createHandler({
     if (error) throw error;
     return Number(data);
   },
+  // who only holds a seat in another coach's Sales: they get lead tasks and help, never a client task
+  async seat(userId: string) {
+    const { data, error } = await admin.rpc('ai_seat_of', { p_user: userId });
+    if (error) throw error;
+    return data || null;
+  },
+  // One lead, as the database hands it to THIS caller: the call is made with the person's own session, so
+  // sales_sees decides, and the function returns only what Ember AI may be told (never a surname, an email or
+  // a phone number).
+  async lead(token: string, id: string) {
+    const mine = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: 'Bearer ' + token } },
+    });
+    const { data, error } = await mine.rpc('sales_lead_for_ai', { p_id: id });
+    if (error || !data) return null;
+    return { lead: data, ws: data.ws };
+  },
+  async memory(ws: string) {
+    const { data, error } = await admin.rpc('ai_memory_of', { p_owner: ws });
+    if (error) throw error;
+    return Array.isArray(data) ? data : [];
+  },
   async claim(userId: string, day: string, side: string, max: number) {
     const { data, error } = await admin.rpc('ai_claim', { p_user: userId, p_day: day, p_side: side, p_max: max });
     if (error) throw error;

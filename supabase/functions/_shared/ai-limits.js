@@ -22,12 +22,12 @@ export const DEFAULT_LIMITS = Object.freeze({
   off: Object.freeze({ coach: false, me: false }), // a side switched off for everyone
 });
 
-export const SIDES = ["coach", "me"];
-export const SIDE_NAMES = { coach: "Coaches", me: "Everyday use" };
+export const SIDES = ['coach', 'me'];
+export const SIDE_NAMES = { coach: 'Coaches', me: 'Everyday use' };
 
 const num = (v, lo, hi, dflt) => {
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  return typeof n === "number" && isFinite(n) && n >= lo && n <= hi ? n : dflt;
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && isFinite(n) && n >= lo && n <= hi ? n : dflt;
 };
 const whole = (v, lo, hi, dflt) => {
   const n = num(v, lo, hi, NaN);
@@ -68,11 +68,11 @@ function deskClean(k) {
  * @param {any} raw
  */
 export function cleanLimits(raw) {
-  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const d = DEFAULT_LIMITS,
-    c = r.ceiling && typeof r.ceiling === "object" ? r.ceiling : {},
-    k = r.desk && typeof r.desk === "object" ? r.desk : {},
-    o = r.off && typeof r.off === "object" ? r.off : {};
+    c = r.ceiling && typeof r.ceiling === 'object' ? r.ceiling : {},
+    k = r.desk && typeof r.desk === 'object' ? r.desk : {},
+    o = r.off && typeof r.off === 'object' ? r.off : {};
   return {
     ceiling: {
       coach: num(c.coach, 1, 500, d.ceiling.coach),
@@ -92,22 +92,13 @@ export function cleanLimits(raw) {
  * @param {{ side?: string, feature?: string } | null | undefined} task
  * @returns {'coach' | 'me'}
  */
-export const sideOf = (task) =>
-  task && (task.side === "coach" || (!task.side && task.feature === "coach"))
-    ? "coach"
-    : "me";
+export const sideOf = task => (task && (task.side === 'coach' || (!task.side && task.feature === 'coach')) ? 'coach' : 'me');
 
 /**
  * Tasks both sides use (a recipe's lines matched, a rehab sheet read): on the coach's side when the app says the
  * request comes from the coach view, else a person's own. Every other task's side is fixed.
  */
-export const EITHER = new Set([
-  "recipe_items",
-  "recipe_from_page",
-  "read_rehab_plan",
-  "build_program",
-  "programme_talk",
-]);
+export const EITHER = new Set(['recipe_items', 'recipe_from_page', 'read_rehab_plan', 'build_program', 'programme_talk']);
 /**
  * The side of one request: a task's own, or for one of EITHER the side the app asked for.
  * @param {string} name
@@ -115,8 +106,7 @@ export const EITHER = new Set([
  * @param {any} asked the request's `side`
  * @returns {'coach' | 'me'}
  */
-export const sideFor = (name, task, asked) =>
-  EITHER.has(name) && asked === "coach" ? "coach" : sideOf(task);
+export const sideFor = (name, task, asked) => (EITHER.has(name) && asked === 'coach' ? 'coach' : sideOf(task));
 
 /**
  * The kind of use a task is, for "this month by kind". A new task names its own `kind`; the ones that do not
@@ -124,73 +114,79 @@ export const sideFor = (name, task, asked) =>
  */
 export const KIND_OF = {
   // the coach's desk
-  checkin_read: "read",
-  client_brief: "read",
-  coach_brief: "read",
-  client_ask: "read",
-  coach_find: "read",
-  chat_draft: "draft",
-  coach_draft: "draft",
-  msg_ideas: "draft",
-  cast_draft: "draft",
-  guide_draft: "draft",
-  form_draft: "builder",
-  programme_talk: "builder",
-  build_program: "builder",
-  plan_draft: "builder",
-  recipe_draft: "builder",
-  habit_talk: "builder",
-  coach_setup: "builder",
-  read_programme: "reader",
-  read_rehab_plan: "reader",
-  recipes_from_text: "reader",
-  context_read: "reader",
-  recipe_items: "reader",
-  recipe_from_page: "reader",
-  coach_help: "help",
+  checkin_read: 'read',
+  client_brief: 'read',
+  coach_brief: 'read',
+  client_ask: 'read',
+  coach_find: 'read',
+  chat_draft: 'draft',
+  coach_draft: 'draft',
+  msg_ideas: 'draft',
+  cast_draft: 'draft',
+  guide_draft: 'draft',
+  form_draft: 'builder',
+  campaign_draft: 'draft',
+  lead_replies: 'sales',
+  lead_summary: 'sales',
+  call_notes: 'sales',
+  programme_talk: 'builder',
+  build_program: 'builder',
+  plan_draft: 'builder',
+  recipe_draft: 'builder',
+  habit_talk: 'builder',
+  coach_setup: 'builder',
+  read_programme: 'reader',
+  read_rehab_plan: 'reader',
+  read_meal_plan: 'reader',
+  recipes_from_text: 'reader',
+  context_read: 'reader',
+  recipe_items: 'reader',
+  recipe_from_page: 'reader',
+  coach_help: 'help',
+  lead_find: 'sales',
+  lead_ask: 'sales',
   // a person's own
-  parse_text: "logging",
-  parse_photo: "logging",
-  read_label: "logging",
-  read_barcode: "logging",
-  pick_product: "logging",
-  find_product: "logging",
-  fix_items: "logging",
-  wearable_convert: "logging",
-  assistant_turn: "chat",
-  coach_ask: "chat",
-  coach_review: "chat",
-  daily_note: "chat",
-  chef_ideas: "meals",
-  menu_ideas: "meals",
-  chef_method: "meals",
-  meal_plan: "meals",
-  fridge_recipe: "meals",
-  myck_draft: "check-ins",
-  myck_read: "check-ins",
+  parse_text: 'logging',
+  parse_photo: 'logging',
+  read_label: 'logging',
+  read_barcode: 'logging',
+  pick_product: 'logging',
+  find_product: 'logging',
+  fix_items: 'logging',
+  wearable_convert: 'logging',
+  assistant_turn: 'chat',
+  coach_ask: 'chat',
+  coach_review: 'chat',
+  daily_note: 'chat',
+  chef_ideas: 'meals',
+  menu_ideas: 'meals',
+  chef_method: 'meals',
+  meal_plan: 'meals',
+  fridge_recipe: 'meals',
+  myck_draft: 'check-ins',
+  myck_read: 'check-ins',
 };
 /** The words for each kind, as a coach or Ember admin reads them. */
 export const KIND_NAMES = {
-  read: "Reads and briefs",
-  draft: "Drafted messages",
-  builder: "Building with Ember AI",
-  reader: "Reading documents",
-  help: "Help answers",
-  logging: "Logging food",
-  chat: "Questions and notes",
-  meals: "Meals and recipes",
-  "check-ins": "Own check-ins",
-  sales: "Sales",
-  numbers: "Business figures",
-  content: "Content",
-  other: "Other",
+  read: 'Reads and briefs',
+  draft: 'Drafted messages',
+  builder: 'Building with Ember AI',
+  reader: 'Reading documents',
+  help: 'Help answers',
+  logging: 'Logging food',
+  chat: 'Questions and notes',
+  meals: 'Meals and recipes',
+  'check-ins': 'Own check-ins',
+  sales: 'Sales',
+  numbers: 'Business figures',
+  content: 'Content',
+  other: 'Other',
 };
 /**
  * @param {string} name the task's name
  * @param {{ kind?: string } | null | undefined} [task]
  */
-export const kindOf = (name, task) =>
-  (task && task.kind) || KIND_OF[name] || "other";
+export const kindOf = (name, task) => (task && task.kind) || KIND_OF[name] || 'other';
 
 /**
  * A coach's desk allowance a day: by their plan while plans are on, else the figure for everyone (`none`).
@@ -201,13 +197,7 @@ export const kindOf = (name, task) =>
 export function deskAllowance(lim, who = {}) {
   if (who.seat) return lim.seat;
   // a plan with no figure of its own (one added since) takes the figure for everyone
-  const t =
-    who.limitsOn &&
-    who.tier &&
-    Object.hasOwn(lim.desk, who.tier) &&
-    who.tier !== "none"
-      ? who.tier
-      : "none";
+  const t = who.limitsOn && who.tier && Object.hasOwn(lim.desk, who.tier) && who.tier !== 'none' ? who.tier : 'none';
   return lim.desk[t];
 }
 

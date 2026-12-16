@@ -493,6 +493,9 @@ export function findMatch(filter, rows) {
 }
 
 const REASONS = [
+  'not_admin',
+  'no_account',
+  'bad_app',
   'not_found',
   'own_invite',
   'already_coached',
@@ -520,6 +523,13 @@ const REASONS = [
   'bad_stages',
   'stage_in_use',
   'not_in_team',
+  'no_type',
+  'no_time',
+  'taken',
+  'no_screening',
+  'bad_form',
+  'bad_outcome',
+  'too_soon',
   'no_invite',
   'empty',
 ];
@@ -597,6 +607,19 @@ export function coachingApi(client, userId) {
     },
     /** Coach: what one waiting invitation brings with it when accepted (check-in day, programme, package, start photos). */
     inviteStart: (linkId, start) => rpc('coach_invite_start', { p_link: linkId, p_start: start }),
+    /* ----- Moving to Ember, the tracker: stages and counts only (coach_moves) ----- */
+    /** The coach's own move, or null when they are not being moved. */
+    moveMine: () => rpc('coach_move_mine', {}),
+    moveStart: from => rpc('coach_move_start', { p_from: from }),
+    /** What was just brought in: 'clients' | 'progs' | 'plans' | 'targets', and how many. */
+    moveTell: (kind, n) => rpc('coach_move_tell', { p_kind: kind, p_n: n }),
+    /** Forms and welcome set (kit), finished (done); null leaves either as it is. */
+    moveMark: (kit, done) => rpc('coach_move_mark', { p_kit: kit, p_done: done }),
+    /* Ember's own side: the database refuses anyone who is not an Ember admin */
+    moves: () => rpc('ember_moves', {}),
+    moveAdd: (email, from) => rpc('ember_move_add', { p_email: email, p_from: from }),
+    moveSet: (coach, p) => rpc('ember_move_set', { p_coach: coach, p }),
+    moveDrop: coach => rpc('ember_move_drop', { p_coach: coach }),
     /** Invitations waiting for this person's own email address: [{ code, coach_name }]. */
     invitesForMe: () => rpc('coach_invites_for_me', {}),
     /** Coach: what every new client gets the moment they accept (the starter kit), kept on the server. */
@@ -730,6 +753,38 @@ export function coachingApi(client, userId) {
       const { error } = await client.from('coach_outbox').delete().eq('id', id);
       if (error) fail(error);
     },
+    /** Coach: their broadcasts, newest first (supabase/migrations/20270118100000_broadcasts.sql). */
+    async casts() {
+      const { data, error } = await client
+        .from('coach_casts')
+        .select(
+          'id, body, aud, everyone, links, names, item_id, item_n, mode, send_at, wd, tm, email, state, skip_on, legacy, created_at',
+        )
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) fail(error);
+      return data || [];
+    },
+    /** Coach: who each of these broadcasts went to, and whether an email copy was queued or why not. */
+    async castSends(ids) {
+      if (!ids.length) return [];
+      const { data, error } = await client
+        .from('coach_cast_sends')
+        .select('cast_id, occ, link_id, email, at')
+        .in('cast_id', ids)
+        .limit(5000);
+      if (error) fail(error);
+      return data || [];
+    },
+    /** Coach: a new broadcast (mode now, later or week), or a change to a weekly one (with id). */
+    castSave: p => rpc('coach_cast_save', { p }),
+    castState: (id, state) => rpc('coach_cast_state', { p_id: id, p_state: state }),
+    castSkip: (id, on) => rpc('coach_cast_skip', { p_id: id, p_on: on || null }),
+    castAuds: list => rpc('coach_cast_auds', { p: list }),
+    castDelete: id => rpc('coach_cast_delete', { p_id: id }),
+    castImport: list => rpc('coach_cast_import', { p: list }),
+    /** Coach: for each client, whether they take email from them (never the address). */
+    newsClients: () => rpc('coach_news_clients', {}),
     /** Deliver whatever is due on the caller's links. Either person's app calls it; returns how many arrived. */
     flush: () => rpc('coach_outbox_flush', {}),
     /** Mark the conversation on a link as read by the caller, now. */
@@ -1090,6 +1145,8 @@ export function coachingApi(client, userId) {
       if (Array.isArray(page.ord)) row.ord = page.ord;
       if (page.listed !== undefined) row.listed = page.listed !== false;
       if (page.cover !== undefined) row.cover = page.cover || null;
+      if (Array.isArray(page.plans)) row.plans = page.plans;
+      if (Array.isArray(page.faqs)) row.faqs = page.faqs;
       const { error } = await client.from('coach_pages').upsert(row, { onConflict: 'coach_id' });
       if (error)
         throw {
@@ -1153,6 +1210,90 @@ export function coachingApi(client, userId) {
           .remove([path])
           .catch(() => {});
     },
+    /* ----- the page, deepened (build thread 38): results, lead magnets, forms of their own, a team's page ----- */
+    /** The coach's magnets and forms with their sends and downloads: { magnets: [...], forms: [...] }. */
+    pageItems: () => rpc('coach_page_items_mine'),
+    async magnetSave(m) {
+      const row = {
+        coach_id: userId,
+        code: m.code,
+        title: m.title,
+        line: m.line || '',
+        path: m.path || null,
+        file_name: m.file_name || '',
+        live: !!m.live,
+        thanks: m.thanks || '',
+      };
+      const q = m.id
+        ? client.from('coach_page_magnets').update(row).eq('id', m.id)
+        : client.from('coach_page_magnets').insert(row);
+      const { data, error } = await q.select('id').single();
+      if (error)
+        throw {
+          code: /code_taken|23505/.test(error.message + error.code)
+            ? 'taken'
+            : /too_many/.test(error.message)
+              ? 'too_many'
+              : /no_file/.test(error.message)
+                ? 'no_file'
+                : 'failed',
+          message: error.message,
+        };
+      return data.id;
+    },
+    async magnetDrop(id) {
+      const { error } = await client.from('coach_page_magnets').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    async formSave(f) {
+      const row = {
+        coach_id: userId,
+        code: f.code,
+        title: f.title,
+        line: f.line || '',
+        qs: f.qs || [],
+        thanks: f.thanks || '',
+        closes: f.closes || null,
+        cap: f.cap || null,
+        live: !!f.live,
+      };
+      const q = f.id
+        ? client.from('coach_page_forms').update(row).eq('id', f.id)
+        : client.from('coach_page_forms').insert(row);
+      const { data, error } = await q.select('id').single();
+      if (error)
+        throw {
+          code: /code_taken|23505/.test(error.message + error.code)
+            ? 'taken'
+            : /too_many/.test(error.message)
+              ? 'too_many'
+              : 'failed',
+          message: error.message,
+        };
+      return data.id;
+    },
+    async formDrop(id) {
+      const { error } = await client.from('coach_page_forms').delete().eq('id', id);
+      if (error) fail(error);
+    },
+    /** The coach's results, each with where it stands (a client's no is shown as still waiting). */
+    resultsMine: () => rpc('coach_results_mine'),
+    resultPut: (id, linkId, r) =>
+      rpc('coach_result_put', {
+        p_id: id || null,
+        p_link: linkId,
+        p_words: r.words,
+        p_who: r.who || '',
+        p_fig: r.fig || '',
+      }),
+    resultDrop: id => rpc('coach_result_drop', { p_id: id }),
+    /** A client: what their coach would like to put on their page about them, exactly as it would read. */
+    resultsAboutMe: () => rpc('coach_results_about_me'),
+    /** A client says 'yes', 'no', or takes a yes 'back'. */
+    resultAnswer: (id, say) => rpc('coach_result_answer', { p_id: id, p_say: say }),
+    /** A coach in a team: whether they are on the owner's page, or null outside a team. */
+    teamListing: () => rpc('coach_team_listing'),
+    teamListMe: (on, line) => rpc('coach_team_list_me', { p_on: !!on, p_line: line || '' }),
     /** A coach's page by its address: { slug, name, about, offers, open, own, applied } or null. */
     page: slug => rpc('coach_page', { p_slug: slug }),
     /** `src` is where they heard of the coach (HEARD in business.js) or the link's mark; '' when not said. */
@@ -1176,8 +1317,26 @@ export function coachingApi(client, userId) {
     teamMine: () => rpc('coach_team_mine', {}),
     teamMake: (name, ownerName) => rpc('coach_team_make', { p_name: name, p_owner_name: ownerName }),
     teamSet: (name, ownerName) => rpc('coach_team_set', { p_name: name, p_owner_name: ownerName }),
-    /** Owner: invite a coach. Returns { id, code }. */
-    teamInvite: name => rpc('coach_team_invite', { p_name: name || '' }),
+    /** Owner: invite someone with their roles (coach, setter, closer). Returns { id, code, roles }. */
+    teamInvite: (name, roles) => rpc('coach_team_invite', { p_name: name || '', p_roles: roles || ['coach'] }),
+    /** Owner: change what someone in the team does. Refused (has_clients) when taking coach from someone with clients. */
+    teamRole: (memberId, roles) => rpc('coach_team_role', { p_member: memberId, p_roles: roles }),
+    /** The figures by coach over 7, 28 or 90 days: every coach for the owner, a coach's own row for a coach. */
+    teamFigures: days => rpc('coach_team_figures', { p_days: days || 28 }),
+    /** Owner: add a client for a coach in the team; the invitation is that coach's. Returns [{ id, code }]. */
+    teamInviteFor: (coachId, name, email) =>
+      rpc('coach_team_invite_for', { p_coach: coachId, p_client_name: name, p_email: email || null }),
+    /** Moving a client to another coach in the team (or the owner): asked, taken on, agreed by the client, done. */
+    teamMoveAsk: (linkId, to, day, reason, note) =>
+      rpc('coach_team_move_ask', { p_link: linkId, p_to: to, p_day: day, p_reason: reason, p_note: note || '' }),
+    teamMoveTake: (id, yes) => rpc('coach_team_move_take', { p_id: id, p_yes: !!yes }),
+    teamMoveCancel: id => rpc('coach_team_move_cancel', { p_id: id }),
+    teamMovesMine: () => rpc('coach_team_moves_mine', {}),
+    /** Client: a move waiting on them, or agreed and waiting for its day, or null. */
+    teamMoveForMe: () => rpc('coach_team_move_for_me', {}),
+    teamMoveAnswer: (id, yes, ck) => rpc('coach_team_move_answer', { p_id: id, p_yes: !!yes, p_ck: !!ck }),
+    /** Who an invitation is from, and the team their coach is in, if any: { coach_name, photo, team, team_owner }. */
+    invitePeek: code => rpc('coach_invite_peek', { p_code: code }),
     /** Owner: take a coach out of the team, or take an invitation back. */
     teamRemove: memberId => rpc('coach_team_remove', { p_member: memberId }),
     teamDrop: () => rpc('coach_team_drop', {}),
@@ -1222,8 +1381,49 @@ export function coachingApi(client, userId) {
     /** Carry the coach's own list of enquiries over, once (each row keeps its old id). */
     salesCarry: list => rpc('sales_carry', { p: list }),
     salesInvited: (id, code) => rpc('sales_lead_invited', { p_id: id, p_code: code }),
+    /* calls and forms for a lead (20270123100000_sales_calls.sql) */
+    salesCalls: (ws, from, to) => rpc('sales_calls', { p_ws: ws, p_from: from, p_to: to }),
+    salesTimes: (ws, type, from, to, not = null) =>
+      rpc('sales_times', { p_ws: ws, p_type: type, p_from: from, p_to: to, p_not: not }),
+    salesCallBook: (leadId, call) => rpc('sales_call_book', { p_lead: leadId, p: call }),
+    salesCallMove: (id, at) => rpc('sales_call_move', { p_id: id, p_at: at }),
+    salesCallCancel: (id, why = '') => rpc('sales_call_cancel', { p_id: id, p_why: why }),
+    /** the key of the lead's own link to a call; a new one stops the old */
+    salesCallKey: id => rpc('sales_call_key', { p_id: id }),
+    /** how a call went: 'showed', 'no_show', or null to take it back */
+    salesCallOutcome: (id, outcome) => rpc('sales_call_outcome', { p_id: id, p_outcome: outcome }),
+    /** whether the lead's pages are on (Ember's switch and the workspace's own), and the owner's page address */
+    salesPubState: ws => rpc('sales_pub_state', { p_ws: ws }),
+    /** An Ember admin: the switches and keys the lead's side waits on, and two counts. Names nobody. */
+    salesAdminState: () => rpc('sales_admin_state', {}),
+    salesFormSend: (leadId, form) => rpc('sales_form_send', { p_lead: leadId, p_form: form }),
+    salesForms: (ws, leadId = null) => rpc('sales_forms', { p_ws: ws, p_lead: leadId }),
+    salesFormDrop: id => rpc('sales_form_drop', { p_id: id }),
+    /* the close, the cash and the hand-over (20270124100000_sales_close.sql) */
+    /** one call with its notes, the objections heard and the sale it led to */
+    salesCallGet: id => rpc('sales_call_get', { p_id: id }),
+    salesCallNote: (id, body) => rpc('sales_call_note', { p_id: id, p: body }),
+    /** how a call that happened ended: { result, value, offer, why, note, due }; answers { sale } */
+    salesCallClose: (id, body) => rpc('sales_call_close', { p_id: id, p: body }),
+    /** the sale a lead stands won by, or null; amounts only for someone who may see money */
+    salesSale: leadId => rpc('sales_sale', { p_lead: leadId }),
+    salesSaleSave: (leadId, body) => rpc('sales_sale_save', { p_lead: leadId, p: body }),
+    /** a payment typed in against a sale: { id, on, amount, how, note, ref }; answers the sale */
+    salesPayPut: (saleId, pay) => rpc('sales_pay_put', { p_sale: saleId, p: pay }),
+    salesPayDrop: id => rpc('sales_pay_drop', { p_id: id }),
+    /** every part of a payment plan not yet covered by the payments that name it */
+    salesOwed: ws => rpc('sales_owed', { p_ws: ws }),
+    /** for whoever coaches the client: the offer, the note left for them and the answers the lead gave */
+    salesHandover: linkId => rpc('sales_handover', { p_link: linkId }),
+    /** Owner: hand one person's open leads to another (or to nobody); answers how many moved */
+    salesHandOn: (ws, from, to) => rpc('sales_leads_hand_on', { p_ws: ws, p_from: from, p_to: to }),
     /** Every sales figure, from the one function that defines them. by: '' | 'src' | 'setter' | 'closer'. */
+    // keeping a pipeline tidy (the owner only): people from a file, two leads joined, one thing done to several
+    salesImport: (ws, rows) => rpc('sales_leads_import', { p_ws: ws, p: rows }),
+    salesMerge: (keep, drop) => rpc('sales_lead_merge', { p_keep: keep, p_drop: drop }),
+    salesBulk: (ws, ids, what) => rpc('sales_leads_bulk', { p_ws: ws, p_ids: ids, p: what }),
     salesFigures: (ws, from, to, by = '') => rpc('sales_figures', { p_ws: ws, p_from: from, p_to: to, p_by: by }),
+    salesWhy: (ws, from, to) => rpc('sales_why', { p_ws: ws, p_from: from, p_to: to }),
   };
 }
 

@@ -56,7 +56,7 @@ function coBriefCard() {
   return `<section class="card stack" id="coBrief"><div class="between"><h2>Today, in brief</h2>${b ? `<span class="src e">Ember AI</span>` : ''}</div>${
     b
       ? b.lines.map(l => `<p class="small">${esc(l)}</p>`).join('') +
-        `<p class="tiny muted">Ember AI's reading of what your clients share. It can be wrong: the queue beside it is the record. <button class="link" data-act="coBriefGo">Write it again</button></p>`
+        `<p class="tiny muted">${esc(sourceLine('brief', { clients: b.n || 0 }))} It can be wrong: the queue beside it is the record. <button class="link" data-act="coBriefGo">Write it again</button></p>`
       : `<p class="small muted">A few lines on who needs you today and who has earned a word, written from what your clients share.</p><button class="btn sm ghost" data-act="coBriefGo" id="coBriefGo" style="align-self:flex-start">${ic('spark')} Write today's brief</button>`
   }</section>`;
 }
@@ -75,7 +75,7 @@ A.coBriefGo = async () => {
         .filter(Boolean)
         .slice(0, 6);
     if (!lines.length) throw { code: 'bad_reply' };
-    CO.brief = { d: today(), lines };
+    CO.brief = { d: today(), lines, n: Math.min(40, cs.length) };
     saveCO();
   } catch (e) {
     toast(aiError(e));

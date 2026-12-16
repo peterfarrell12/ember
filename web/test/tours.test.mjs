@@ -73,8 +73,8 @@ test('chapters and steps are well formed, and the words keep the house rules', (
         assert.doesNotMatch(words, /—/, 'no long dashes: ' + words);
       }
     }
-  // a coach's tour is walked on the Sample clients
-  for (const ch of TOURS.coach) assert.equal(ch.needs, 'samples', ch.id);
+  // a coach's tour is walked on the Sample clients, or on the sample pipeline for Sales: never on real people
+  for (const ch of TOURS.coach) assert.ok(ch.needs === 'samples' || ch.needs === 'pipeline', ch.id);
 });
 
 test('what is kept: chapters done, the place in one left part-way, and nothing odd', () => {

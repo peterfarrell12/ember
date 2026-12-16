@@ -39,6 +39,8 @@ type BrandRow = [
   pack_g: number,
   barcode: string,
   popularity: number,
+  /** Where it is sold, from Open Food Facts' countries tags: 1 Ireland, 2 the UK, 3 both, 0 elsewhere. */
+  sold?: number,
 ];
 
 /** A food as the app handles it once a row, a custom food or a Claude answer has been read. Figures per 100 g or ml. */

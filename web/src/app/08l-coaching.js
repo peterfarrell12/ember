@@ -133,6 +133,7 @@ async function cgLoad(force) {
         };
       }
       LIVE = next;
+      cgBroughtApply(linked, clients);
       await cgWelcome(api, linked);
       CG.inbox2 = await api.inbox(200); // every client's form answers, for the inbox and the overdue list
       CG.daily = api.dailies ? await api.dailies(addDays(today(), -13)).catch(() => CG.daily || []) : []; // a fortnight of daily ones
@@ -144,7 +145,7 @@ async function cgLoad(force) {
       // the coach's own rules: run on the server, and on the device for the clients only it can reach
       auLoad(true).then(() => !sheets.length && render());
       auLocalRun();
-      castsRun().catch(() => {}); // the next of each weekly broadcast is lined up
+      castsSync().catch(() => {}); // broadcasts: the old record moved once, who each reaches kept up to date
     } else if (!linked.length) LIVE = {};
     if (coach && coach.status !== 'invited') {
       const set = await api.assigned(coach.id);
@@ -164,10 +165,12 @@ async function cgLoad(force) {
       if (P.ckForm || (P.co && (P.co.consult || P.co.self || P.co.screen))) CG.cks = await api.checkins(coach.id, 4);
       // the team their coach works in, if any, and whether they agreed to its owner seeing what they share
       CG.team = await api.teamForMe().catch(() => CG.team || null);
+      // a move to another coach in that team, waiting on them or agreed for a day ahead (08vw-team.js)
+      CG.move = CG.team ? await api.teamMoveForMe().catch(() => CG.move || null) : null;
       cgPublish();
       cgWeeksSend();
     }
-    if (!coach || coach.status === 'invited') CG.team = null;
+    if (!coach || coach.status === 'invited') CG.team = CG.move = null;
     if (P.mode === 'coach') await tmLoad(force); // the team this coach owns or is in (08vw-team.js)
     await cgMsgs();
     // an invitation a coach addressed to this person's email shows up without a code being passed along
@@ -729,6 +732,7 @@ async function cjLook() {
     CJ.from = info.coach_name;
     CJ.own = !!info.own;
     CJ.err = '';
+    CJ.team = info.own ? null : await tmJoinPeek(CJ.code); // their coach's team, if any: asked here, unticked
   } catch (e) {
     if (!CJ) return;
     CJ.from = '';
@@ -743,11 +747,16 @@ function cjDraw() {
   b.innerHTML = `${CJ.first ? `<p class="small">Before anything else, choose what your coach can see. Nothing is switched on until you switch it on, and you can change it at any time.</p>` : ''}${CJ.own ? `<div class="banner" id="cjOwn">${ic('users')}<span>${OWN_JOIN}</span></div>` : CJ.from ? `<div class="banner">${ic('users')}<span><b>${esc(CJ.from)}</b> has invited you to work with them on Ember.</span></div>` : ''}${CJ.err ? `<div class="banner">${ic('label')}<span>${esc(CJ.err)}</span></div>` : ''}
     <label class="f">Code from your coach<input class="inp" id="cjCode" value="${esc(CJ.code)}" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" style="letter-spacing:.12em;text-transform:uppercase" data-on="cjCode"></label>
     <label class="f">Your name, as your coach will see it<input class="inp" id="cjName" maxlength="40" value="${esc(name)}" autocomplete="name"></label>
-    <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}</div></div>${CG_PROMISE}`;
+    <div class="f">What your coach can see<div class="stack" style="gap:8px;margin-top:6px">${cgToggles(CJ.share)}${tmJoinAsk(CJ, CJ.from)}</div></div>${CG_PROMISE}`;
 }
 I.cjCode = el => {
   CJ.code = el.value.trim().toUpperCase();
   if (CJ.code.length === 8) cjLook();
+};
+A.cgJoinTeam = (d, el) => {
+  const on = el.getAttribute('aria-pressed') !== 'true';
+  el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (CJ) CJ.teamOk = on;
 };
 A.cgShare = async ({ area }, el) => {
   // on the join sheet this only changes the choice; under Your coach it is saved at once
@@ -780,12 +789,21 @@ A.cgJoinGo = async () => {
   const go = $('#cjGo');
   go.disabled = true;
   try {
-    await (await cgApi()).accept(code, name, CJ.share);
+    const api = await cgApi(),
+      teamOk = !!(CJ.team && CJ.teamOk),
+      teamAsked = !!CJ.team;
+    await api.accept(code, name, CJ.share);
+    // the team's question, answered yes on this screen: switched on once they are linked
+    if (teamOk) await api.teamAgree(true).catch(() => {});
     if (!P.coachName) P.coachName = name;
     saveProfile();
     CJ = null;
     closeAll();
     await cgLoad(true);
+    if (teamAsked && CG.team) {
+      P.tmSeen = CG.team.id; // asked on this screen: Today does not ask again
+      saveProfile();
+    }
     lastPub = 0;
     cgPublish();
     render();
@@ -867,7 +885,7 @@ A.myCoach = () => {
   const paused = l.status === 'paused';
   openSheet(
     `${sh('Your coach')}<div class="sheet-b"><div class="card stack" data-tour="coach.share"><div class="between"><h2>${esc(l.coach_name)}</h2>${paused ? '<span class="pill">Not sharing</span>' : '<span class="pill good">Linked</span>'}</div>
-      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}${tmShareRow()}</div>`}
+      ${paused ? `<p class="small">You have stopped sharing. ${esc(l.coach_name)} sees nothing until you share again. What they set for you is still in your app.</p><button class="btn" data-act="cgResume">Share again</button>` : `<div class="stack" style="gap:8px">${cgToggles(l.share)}${cyShareRow()}${tmShareRow()}${wrShareRow()}</div>`}
       ${CG_PROMISE}</div>
     ${paused || !guided() ? '' : tgAskRow()}
     <button class="btn ghost" data-act="cgSees" data-tour="coach.sees">${ic('search')} See exactly what your coach sees</button>
