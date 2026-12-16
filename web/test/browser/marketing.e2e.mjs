@@ -629,9 +629,10 @@ try {
           [...document.querySelectorAll('#mhAdmRows .sln-adm-r')].map(r => [r.dataset.k, r.dataset.ok]),
         ),
       );
-      for (const k of ['pages', 'key', 'email', 'marketing', 'sales', 'w-lead']) assert.equal(rows[k], 'no', k);
+      for (const k of ['pages', 'key', 'email', 'marketing', 'sales']) assert.equal(rows[k], 'no', k);
       assert.equal(rows.confirm, 'yes');
-      for (const k of ['w-form', 'w-take', 'w-ask', 'w-news', 'p-enq', 'p-res', 'p-mail', 'p-lead'])
+      // The lead's wording is version lead-1 since Sales switched on: no longer a draft, so Ember cannot say.
+      for (const k of ['w-form', 'w-take', 'w-ask', 'w-news', 'w-lead', 'p-enq', 'p-res', 'p-mail', 'p-lead'])
         assert.equal(rows[k], 'unknown', k);
       assert.match(
         await adm.textContent('#mhAdmCounts'),
