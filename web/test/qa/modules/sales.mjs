@@ -29,7 +29,16 @@ export default {
     },
     {
       name: 'Money shows what Sales took in',
-      source: ['salesOwed', 'sales_owed', 'salesFigures', 'money_figures', 'moneyFigures', 'moneyPayList'],
+      // the Money page lists Sales' payments through money_pays ("Payments you logged")
+      source: [
+        'salesOwed',
+        'sales_owed',
+        'salesFigures',
+        'money_figures',
+        'moneyFigures',
+        'moneyPayList',
+        'money_pays',
+      ],
       readers: ['08vz-areas.js', '08vx-terms.js', '08vz-money.js'],
     },
     {

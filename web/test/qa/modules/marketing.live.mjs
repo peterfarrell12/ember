@@ -11,6 +11,7 @@ import path from 'node:path';
 import { act, settle } from '../boot.mjs';
 import { local, closeSheets, until } from '../local.mjs';
 import { asUser, ledger, num, words } from '../probe.mjs';
+import { CALL_STARTER } from '../../../src/app/salescalls.js';
 
 const arg = (k, d) => {
   const i = process.argv.indexOf('--' + k);
@@ -586,6 +587,119 @@ try {
     }
   }
   await pg.setViewportSize({ width: 1440, height: 900 });
+
+  /* ---------- the handoff: a call booked from the public page's button, through a tracked link ---------- */
+  // The coach's page sends a visitor who came in on a link to lead.html?b=<address>&from=<the link's code>.
+  // The booking must land in Sales as a booked call, filed under that link, and Marketing's table must count it.
+  const hand = {
+    name: 'A call booked from the page’s button keeps its link: Sales has the call, Marketing counts it',
+    want: `one more enquiry and one more call booked on "Hawkeye bio"`,
+    ok: false,
+    steps: {},
+  };
+  const pubWas = ((await admin.from('ember_settings').select('value').eq('key', 'sales_public')).data || [])[0];
+  try {
+    must(await admin.from('ember_settings').upsert({ key: 'sales_public', value: true }));
+    const st0 = (((await db.call('sales_home')) || []).find(h => h.ws === ws) || {}).settings || {};
+    const all = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(d => [d, [['00:00', '23:45']]]));
+    await db.call('sales_settings_save', {
+      p: {
+        ...st0,
+        calls: {
+          ...(st0.calls || {}),
+          tz: 'Europe/Dublin',
+          week: all,
+          off: [],
+          types: [{ ...CALL_STARTER(), notice: 1, ahead: 7 }],
+        },
+        pub: { ...(st0.pub || {}), on: true },
+      },
+    });
+    // what the site's Worker is told about this page, asked as a visitor would be
+    const web = await fetch(`${L.env.API_URL}/rest/v1/rpc/coach_page_web`, {
+      method: 'POST',
+      headers: {
+        apikey: L.env.ANON_KEY,
+        Authorization: 'Bearer ' + L.env.ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_slug: slug }),
+    })
+      .then(r => r.json())
+      .catch(() => null);
+    hand.steps.pageSaysBooking = !!(web && (web.booking === true || (web.page && web.page.booking === true)));
+    await act(pg, 'tab', { tab: 'mkt' });
+    await act(pg, 'mhGo', { v: 'links' });
+    await until('the sources table', async () => (await pg.locator('#mhTbl .mh-r').count()) > 1, 20000).catch(() => {});
+    await settle(pg, 600);
+    const before = await rowOf('.mh-r[data-code="hkbio"]');
+    const SITE = L.APP.replace(/index\.html$/, '');
+    const ctx = await L.br.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const v = await ctx.newPage();
+    await v.goto(`${SITE}lead.html?b=${slug}&from=hkbio`);
+    await v.waitForSelector('#lead .ld-card', { timeout: 20000 });
+    await v.fill('#ldFirst', 'Ivy');
+    await v.fill('#ldLast', 'Handoff');
+    await v.fill('#ldEmail', `ivy.${stamp}@example.test`);
+    await v.click('#ldNext');
+    await v.waitForSelector('#ldTimes .ld-time', { timeout: 20000 });
+    hand.steps.nothingTicked = !(await v.isChecked('#ldAgree'));
+    await v.click('#ldTimes .ld-time:nth-child(1)');
+    await v.check('#ldAgree');
+    await v.click('#ldBook');
+    await v.waitForSelector('#ldBooked', { timeout: 20000 });
+    await v
+      .screenshot({ path: path.join(out, 'shots/live-marketing.handoff-booked-390.jpg'), type: 'jpeg', quality: 70 })
+      .catch(() => {});
+    await ctx.close();
+    const ivy =
+      ((await admin.from('coach_leads').select('id,kind,src,src_tag').eq('ws', ws).eq('first', 'Ivy')).data || [])[0] ||
+      {};
+    hand.steps.lead = `${ivy.kind} · src ${ivy.src} · tag ${ivy.src_tag}`;
+    const ivyCalls = ivy.id
+      ? ((await admin.from('coach_calls').select('id').eq('lead_id', ivy.id)).data || []).length
+      : 0;
+    hand.steps.calls = ivyCalls;
+    await L.fresh(pg, true);
+    await act(pg, 'tab', { tab: 'mkt' });
+    await act(pg, 'mhGo', { v: 'links' });
+    await until('the sources table', async () => (await pg.locator('#mhTbl .mh-r').count()) > 1, 20000).catch(() => {});
+    await settle(pg, 800);
+    const after = await rowOf('.mh-r[data-code="hkbio"]');
+    hand.steps.table = `enquiries ${before.leads} to ${after.leads}, calls booked ${before.booked} to ${after.booked}`;
+    await shot('handoff-sources');
+    // and Sales shows the person, under the link's name, with the call
+    await act(pg, 'slOpen', { lead: ivy.id });
+    await until('her page', async () => (await pg.locator('#slTl').count()) > 0, 15000).catch(() => {});
+    await settle(pg, 800);
+    const her = await pg.evaluate(() => document.body.innerText);
+    hand.steps.salesNamesLink = /Hawkeye bio/.test(her);
+    hand.steps.salesHasCall = /Intro call/i.test(her);
+    await shot('handoff-lead');
+    await closeSheets(pg);
+    hand.ok =
+      hand.steps.pageSaysBooking &&
+      ivy.kind === 'booked' &&
+      ivy.src === 'ig' &&
+      ivy.src_tag === 'hkbio' &&
+      ivyCalls === 1 &&
+      after.leads === (before.leads || 0) + 1 &&
+      after.booked === (before.booked || 0) + 1 &&
+      hand.steps.salesNamesLink &&
+      hand.steps.salesHasCall;
+    if (!hand.ok) hand.why = JSON.stringify(hand.steps);
+  } catch (e) {
+    hand.why =
+      String((e && e.message) || e)
+        .split('\n')[0]
+        .slice(0, 240) +
+      ' ' +
+      JSON.stringify(hand.steps);
+  } finally {
+    if (pubWas) await admin.from('ember_settings').update({ value: pubWas.value }).eq('key', 'sales_public');
+  }
+  console.log(`${hand.ok ? 'ok  ' : 'FAIL'} saved and read back: ${hand.name}${hand.ok ? '' : ' :: ' + hand.why}`);
+  trips.push(hand);
 
   /* ---------- an Ember admin's list of what is switched on ---------- */
   try {

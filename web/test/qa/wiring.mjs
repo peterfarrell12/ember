@@ -236,6 +236,8 @@ export function wiring(mod, root = ROOT) {
     const where = s.readers.map(r => {
       const hit = walk(path.join(root, 'web/src'), /\.(js|mjs)$/)
         .concat(walk(path.join(root, 'supabase'), /\.(js|mjs|ts|sql)$/))
+        // the website's Worker reads some seams too (the page's booking button, the form's key)
+        .concat(walk(path.join(root, 'site/src'), /\.(js|mjs|ts)$/))
         .filter(p => path.basename(p) === r);
       // a word in a comment is not a read: "Cash collected is Money's" once passed for Command reading the money
       const code = p =>
@@ -246,7 +248,11 @@ export function wiring(mod, root = ROOT) {
       return {
         reader: r,
         found: hit.length > 0,
-        reads: hit.some(p => s.source.some(w => new RegExp(`\\b${esc(w)}\\b`).test(code(p)))),
+        reads: hit.some(p =>
+          s.source.some(w =>
+            new RegExp(`${/^\w/.test(w) ? '\\b' : ''}${esc(w)}${/\w$/.test(w) ? '\\b' : ''}`).test(code(p)),
+          ),
+        ),
       };
     });
     return { ...s, where, ok: where.some(w => w.reads) };
