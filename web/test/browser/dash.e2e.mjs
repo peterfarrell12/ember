@@ -462,6 +462,32 @@ try {
     },
   );
 
+  await step("who needs the coach is one rule: its three figures change, and go back to Ember's own", async () => {
+    await pg.evaluate(() =>
+      document.body.insertAdjacentHTML('beforeend', '<button id="__attn" data-act="attnOpen">Who</button>'),
+    );
+    await pg.click('#__attn');
+    await pg.waitForSelector('#attnSet');
+    assert.equal(await pg.innerText('#attn-quiet'), '4');
+    assert.equal(await pg.locator('[data-act="attnReset"]').count(), 0, 'nothing to put back yet');
+    await pg.click('[data-act="attnStep"][data-k="quiet"][data-d="1"]');
+    await pg.click('[data-act="attnStep"][data-k="sess"][data-d="-10"]');
+    assert.equal(await pg.innerText('#attn-quiet'), '5');
+    assert.equal(await pg.innerText('#attn-sess'), '40%');
+    // a figure stops at its end of the range
+    for (let i = 0; i < 5; i++) await pg.click('[data-act="attnStep"][data-k="missed"][data-d="1"]').catch(() => {});
+    assert.equal(await pg.innerText('#attn-missed'), '4');
+    assert.notEqual(await pg.getAttribute('[data-act="attnStep"][data-k="missed"][data-d="1"]', 'disabled'), null);
+    await pg.click('[data-act="attnReset"]');
+    assert.deepEqual(
+      [await pg.innerText('#attn-quiet'), await pg.innerText('#attn-missed'), await pg.innerText('#attn-sess')],
+      ['4', '1', '50%'],
+    );
+    assert.equal(await pg.locator('[data-act="attnReset"]').count(), 0);
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => document.querySelector('#__attn').remove());
+  });
+
   await step('at 1280 wide and in the dark it still fits', async () => {
     const dk = await coach(1280, 1700, 'dark');
     assert.ok(await fits(dk));

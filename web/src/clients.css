@@ -263,3 +263,21 @@ p.fd-stall svg {
     gap: 8px;
   }
 }
+
+/* B4: a section heading in a form, as the client fills it and as the coach previews it */
+.fq-sec {
+  font-size: 15px;
+  font-weight: 700;
+  margin: var(--s4, 16px) 0 var(--s1, 4px);
+  padding-top: var(--s3, 12px);
+  border-top: 1px solid var(--line);
+}
+.fq-sec:first-child,
+.fq-st > .fq-sec {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.fe-sec .inp {
+  font-weight: 600;
+}

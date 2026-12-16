@@ -757,6 +757,9 @@ declare global {
   const ckHoursWords: typeof m54.ckHoursWords;
   const formQsKey: typeof m54.formQsKey;
   const formHolders: typeof m54.formHolders;
+  const SEC_MAX: typeof m54.SEC_MAX;
+  const secClean: typeof m54.secClean;
+  const ckAnswersCsv: typeof m54.ckAnswersCsv;
   const RV_NEAR: typeof m55.RV_NEAR;
   const RV_SLEEP: typeof m55.RV_SLEEP;
   const rvCell: typeof m55.rvCell;

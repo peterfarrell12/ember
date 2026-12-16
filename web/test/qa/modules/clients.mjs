@@ -12,7 +12,7 @@ export default {
   plan: 'https://claude.ai/artifact/5uMB8YD7h1oe89fNg6KvU9',
   scope: 'https://claude.ai/artifact/4aWWANzAbTbt3wx7Z2XY7Q',
   // the database's side: functions whose names start with these, and its tables
-  sql: ['client_mail_', 'coach_client_mail_'],
+  sql: ['client_mail_', 'coach_client_mail_', 'coach_ck_excused', 'coach_service_figures'],
   tables: ['email_queue', 'email_kind_list'],
   // the app's side (file names under web/src, matched from the start)
   files: [
@@ -22,6 +22,11 @@ export default {
     'app/08va-firstdays',
     'app/08va-handover',
     'app/08va-started',
+    'app/08va-excuse',
+    'app/08va-lineup',
+    'app/08va-service',
+    'app/ckqueue',
+    'app/ckweeks',
     'app/formlink',
     'clients.css',
   ],
@@ -44,7 +49,7 @@ export default {
     },
     {
       name: 'The hand-over reads what Sales kept for the new client, never an amount or the timeline',
-      source: ['sales_handover'],
+      source: ['sales_handover', 'salesHandover'],
       readers: ['08va-handover.js'],
     },
     {
@@ -59,8 +64,8 @@ export default {
     },
   ],
   // the checks that already exist for it
-  e2e: ['dash', 'desk', 'client', 'sales', 'mail', 'tour'],
-  sqlTests: ['test:clientmail', 'test:email'],
+  e2e: ['dash', 'desk', 'client', 'forms', 'sales', 'mail', 'tour'],
+  sqlTests: ['test:clientmail', 'test:email', 'test:ckexcused', 'test:servicefigs', 'test:checkins'],
   screens: ['dash', 'clients'],
   features: [
     // ---- A5: one attention rule ----
@@ -131,5 +136,40 @@ export default {
       ],
       { off: true },
     ),
+    // ---- B2: a check-in excused ----
+    f('B2 Excused', 'A week excused by the coach is never late or missed, opens no round and sends no reminder', [
+      'src:A.ckExcuse',
+      'src:excWeeks',
+      'sql:function public\\.coach_ck_excused',
+      'test:an excused week',
+    ]),
+    // ---- B1: daily answers in the weekly review ----
+    f('B1 Daily in weekly', 'The week at a glance in a check-in review has a row a daily question', [
+      'src:function rvwDailyRows',
+      'test:with a daily check-in, its answers follow',
+    ]),
+    // ---- B5: nothing lined up ----
+    f(
+      'B5 Nothing lined up',
+      'A meal plan, package or programme ending with nothing after it is a reason and a To do row',
+      ['src:lineupGaps', 'src:lineupQueueRows', 'test:nothing lined up'],
+    ),
+    // ---- B3: a solo coach's service figures ----
+    f(
+      'B3 Your service',
+      'Your service on Command: check-ins on time, reply time, first check-in, counted as a team is',
+      ['src:function svcCard', 'sql:function public\\.coach_service_figures', 'test:service figures'],
+    ),
+    // ---- B4: forms with sections and their answers as a file ----
+    f('B4 Forms', 'A form in sections, as the coach writes it and as a client fills it on a phone', [
+      'src:A.feSec',
+      'src:fq-sec',
+      'test:a form in two sections',
+    ]),
+    f('B4 Forms', 'A form’s answers as a CSV, cell-safe, on the web only', [
+      'src:ckAnswersCsv',
+      'src:A.fmAnsCsv',
+      'test:a row an answer',
+    ]),
   ],
 };

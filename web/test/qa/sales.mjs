@@ -519,10 +519,37 @@ try {
         ),
       );
       await closeSheets(pg);
+      // a qualifying question linked to their goal, and what Darragh answered to it
+      const st = (await rows('coach_sales_settings'))[0];
+      const qual = (st.body.qual || []).concat([{ id: 'qgoal', q: 'What is your goal?', k: 'text', f: 'goal' }]);
+      let up = await admin
+        .from('coach_sales_settings')
+        .update({ body: { ...st.body, qual } })
+        .eq('ws', me.id);
+      if (up.error) throw up.error;
+      up = await admin
+        .from('coach_leads')
+        .update({ qual: { ...(d.qual || {}), qgoal: 'A spring marathon' } })
+        .eq('id', d.id);
+      if (up.error) throw up.error;
       await L.fresh(pg, true);
+      // the coach's To do says someone joined from sales until their page has been read
+      await act(pg, 'tab', { tab: 'dash' });
+      await pg.waitForFunction(() => /Joined from sales/.test(document.body.innerText), null, { timeout: 20000 });
       await act(pg, 'tab', { tab: 'clients' });
       await pg.waitForSelector(`[data-act="coClient"][data-id="u:${them.id}"]`, { timeout: 20000 });
       await act(pg, 'coClient', { id: 'u:' + them.id });
+      // for their first fortnight it leads the Check-in tab, with the answer that can fill their record
+      await pg.waitForSelector('#hoFirst', { timeout: 20000 });
+      assert.match(await text(pg, '#hoFirst'), /Came from the parkrun talk[\s\S]*A spring marathon/);
+      assert.doesNotMatch(await text(pg, '#hoFirst'), /€|\b1800\b/);
+      await pg.click('#hoFirst [data-act="hoOpen"]');
+      await pg.waitForSelector('#hoP0');
+      assert.equal(await pg.getAttribute('#hoP0', 'aria-pressed'), 'true');
+      await pg.click('[data-act="hoCopy"]');
+      await pg.waitForSelector('#hoFirst');
+      assert.equal(await pg.locator('#hoFirst [data-act="hoOpen"]').count(), 0, 'nothing left to copy');
+      await shot('handover-first-1280');
       await act(pg, 'ccTab', { t: 'road' });
       await pg.waitForSelector('#slxHand', { timeout: 20000 });
       const h = await text(pg, '#slxHand');
@@ -530,6 +557,10 @@ try {
       assert.doesNotMatch(h, /€|\b1800\b/);
       await shot('handover-1280');
       await closeSheets(pg);
+      // read, it leaves To do
+      await act(pg, 'tab', { tab: 'dash' });
+      await pg.waitForTimeout(1500);
+      assert.doesNotMatch(await pg.innerText('body'), /Joined from sales/);
     },
   );
 

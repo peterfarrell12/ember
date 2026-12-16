@@ -226,12 +226,54 @@ try {
       assert.match(t, /Answers marked Sample are invented/);
       if (desk) assert.match(await pg.innerText('#fmAnsT thead'), /Client\s+Week of\s+How did the week go/);
       await shot(pg, 'forms-answers-' + tag);
+      // the answers as a file for a spreadsheet, a row an answer, the client and date first
+      const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#fmAnsCsv')]);
+      const csv = await new Promise((ok, no) => {
+        let b = '';
+        dl.createReadStream()
+          .then(r => r.on('data', d => (b += d)).on('end', () => ok(b)))
+          .catch(no);
+      });
+      assert.match(dl.suggestedFilename(), /^ember-weekly-check-in-answers\.csv$/);
+      assert.match(csv.split('\r\n')[0], /^\uFEFF?Client,Date,"?How did the week go/);
+      assert.match(csv, /\(Sample\)/);
       await pg.click('#fmAnsT [data-act="fmAnsOpen"] >> nth=0');
       // the check-in opens on that client's own page; closing it comes back to Clients
       await pg.waitForSelector('#ckrBody');
       await pg.click('.sheet-h [data-act="close"]');
       await pg.click('#__forms');
       await pg.waitForSelector('#fmStart');
+    });
+
+    await step(tag + ': a form in two sections, as the coach writes it and as a client fills it', async () => {
+      await pg.click('#fmStart [data-act="cfNew"][data-kind="checkin"]');
+      await pg.fill('#feTitle', 'Two parts');
+      await pg.click('[data-act="feSec"][data-i="0"]');
+      await pg.fill('#feS0', 'Your week');
+      await pg.click('[data-act="feSec"][data-i="2"]');
+      await pg.fill('#feS2', 'Your training');
+      await pg.waitForSelector('#asSt[data-st="saved"]');
+      // a question with no heading carries none
+      assert.equal(await pg.locator('#feS1').count(), 0);
+      if (desk) {
+        assert.equal(await pg.locator('#fmPv .fq-sec').count(), 2);
+        assert.match(await pg.innerText('#fmPv'), /Your week[\s\S]*Your training/);
+      } else {
+        // on a phone the form is filled one question a screen, and a heading leads its question's screen
+        await pg.click('[data-act="cfPreview"]');
+        await pg.waitForSelector('.fq-st[data-st="0"] .fq-sec');
+        assert.match(await pg.innerText('.fq-st[data-st="0"]'), /Your week/);
+        await pg.click('#ckGo');
+        assert.equal(await pg.locator('.fq-st[data-st="1"] .fq-sec').count(), 0);
+        await pg.click('#ckGo');
+        assert.match(await pg.innerText('.fq-st[data-st="2"]'), /Your training/);
+        await shot(pg, 'forms-sections-' + tag);
+        await pg.click('.sheet-h [data-act="close"]');
+      }
+      // taken away, it is gone
+      await pg.click('[data-act="feSec"][data-i="2"][data-off="1"]');
+      assert.equal(await pg.locator('#feS2').count(), 0);
+      await back(pg);
     });
 
     await step(tag + ': Ember AI changes a form, marking only what is new', async () => {
