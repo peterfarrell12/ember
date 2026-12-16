@@ -396,8 +396,8 @@ Their timeline, oldest first:
 ${v.timeline}`,
   },
   // Sales: notes from the transcript of a sales call the closer pasted, after ticking that the lead agreed to
-  // the recording. The transcript is read once and never stored; only what the closer saves is kept. Off in
-  // the app until the owner approves the recording wording.
+  // the recording. The transcript is read once and never stored; only what the closer saves is kept. On in
+  // the app since 16 December 2026 (FEATURES.salesTranscript); the tick is kept on the call.
   call_notes: {
     tier: "default",
     json: true,

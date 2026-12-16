@@ -163,7 +163,9 @@ begin
   assert pg_temp.refused(format('select public.sales_call_move(%L, %L)', c1, t1), 'closed'), 'a cancelled call does not move';
   assert jsonb_array_length(public.sales_times(u_owner::uuid, 'disc', day_, day_)) = 4, 'and its time is free again';
 
-  -- ---- the lead's side is off until Ember's owner switches it on ----
+  -- ---- the lead's side is off whenever Ember's owner has it off (it is on since 20270217100000) ----
+  assert (select (value)::text = 'true' from public.ember_settings where key = 'sales_public'), 'on as shipped';
+  update public.ember_settings set value = 'false'::jsonb where key = 'sales_public';
   perform pg_temp.as_nobody();
   assert public.sales_pub_page('coach-calls-test') ->> 'error' = 'off', 'the page says it is off';
   assert public.sales_pub_times('coach-calls-test', 'disc', day_, day_) = '[]'::jsonb, 'no times';
@@ -192,7 +194,7 @@ begin
   f := jsonb_build_object('type', 'disc', 'at', t0, 'first', 'Cara', 'last', 'Daly', 'email', 'Cara@Calls.invalid',
     'tz', 'America/New_York', 'answers', '{"goal":"A marathon","budget":"made up"}'::jsonb);
   assert public.sales_pub_book('coach-calls-test', f) ->> 'error' = 'no_consent', 'nothing without the tick';
-  f := f || '{"agree":true,"cv":"draft-1"}';
+  f := f || '{"agree":true,"cv":"lead-1"}';
   assert public.sales_pub_book('coach-calls-test', f || jsonb_build_object('at', t0 + interval '10 min')) ->> 'error' = 'taken',
     'a time that is not one of the open ones';
   assert public.sales_pub_book('coach-calls-test', f - 'answers') ->> 'error' = 'answers', 'a needed answer is needed';
@@ -205,7 +207,7 @@ begin
   k := r ->> 'key';
   assert (select count(*) from public.coach_leads l where l.ws = u_owner::uuid and l.email = 'cara@calls.invalid'
             and l.kind = 'booked' and l.src = 'book' and l.qual = '{"goal":"A marathon"}'::jsonb
-            and l.consent #>> '{book,v}' = 'draft-1' and l.last_dir = 'them') = 1,
+            and l.consent #>> '{book,v}' = 'lead-1' and l.last_dir = 'them') = 1,
     'a lead, in Call booked, with the answer that was asked for and the consent recorded';
   assert (select c.body ->> 'by' = 'lead' and c.lead_tz = 'America/New_York' and c.key_hash <> k
             from public.coach_calls c join public.coach_leads l on l.id = c.lead_id where l.email = 'cara@calls.invalid'),

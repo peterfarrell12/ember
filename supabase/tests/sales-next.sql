@@ -137,6 +137,7 @@ begin
   l2 := (public.sales_lead_save(ws, null, '{"first":"Gary","src":"ig"}') ->> 'id')::uuid;
 
   -- with Ember's switch off, or email not switched on, a booking queues no email
+  update public.ember_settings set value = 'false'::jsonb where key = 'sales_public';
   insert into public.coach_calls (lead_id, ws, starts_at, body) values (l, ws, t0, '{"n":"Discovery call"}') returning id into k;
   assert not exists (select 1 from public.email_queue q where q.ws = ws), 'nothing queued while the lead''s side is off';
   assert (select mail_hash from public.coach_calls where id = k) is not null, 'the call has its email key all the same';

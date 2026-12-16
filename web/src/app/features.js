@@ -8,10 +8,10 @@
    squads     on. Invite-only weekly boards for signed-in people.
    recipeMethod  on. A recipe a person shares into Ember keeps the method from the page, in their own recipe
               book only (04d-share.js). Off, the method always stays on the site. A coach's Library never takes it.
-   salesTranscript  off. Notes from a pasted transcript on a sales call's screen (08vz-salesai.js). It stays
-              off until the owner approves the wording a closer ticks about the recording.
-   salesPayLink  off. A coach's own payment link on an offer, copied from a sale to paste to the person
-              (08vz-salesclose.js). It stays off until the owner says a coach's link belongs in Sales.
+   salesTranscript  on (owner's word, 16 December 2026). Notes from a pasted transcript on a sales call's
+              screen (08vz-salesai.js). The closer ticks that the person agreed to the recording first.
+   salesPayLink  on (owner's word, 16 December 2026). A coach's own payment link on an offer, copied from a
+              sale to paste to the person (08vz-salesclose.js). Never inside the phone apps.
    referLink  off. A client's own link to their coach's page, "Share your coach" in Hub (08wo-refer.js), and
               the coach's thank-you line beside it. It stays off until the owner decides whether clients are
               offered it and approves the wording.
@@ -24,8 +24,8 @@ export const FEATURES = {
   squads: true,
   community: false,
   recipeMethod: true,
-  salesTranscript: false,
-  salesPayLink: false,
+  salesTranscript: true,
+  salesPayLink: true,
   referLink: false,
 };
 try {

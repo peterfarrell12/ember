@@ -255,8 +255,9 @@ test('answers as a CSV: a row a lead, and nothing a spreadsheet would run', () =
   assert.match(csv[2], /^"Tom, G",2027-01-06,"Run ""far"""/);
 });
 
-test('the words a lead agrees to are drafts with a version, and every refusal has words', () => {
-  assert.match(LEAD_CONSENT.v, /^draft-/);
+test('the words a lead agrees to have a version of at most 16 characters, and every refusal has words', () => {
+  assert.match(LEAD_CONSENT.v, /^[a-z0-9-]{1,16}$/);
+  assert.doesNotMatch(LEAD_CONSENT.v, /draft/);
   for (const k of ['book', 'enquire', 'form']) assert.match(LEAD_CONSENT[k]('Cillian'), /^I agree to Cillian keeping/);
   assert.match(LEAD_CONSENT.foot, /deleted at any time/);
   for (const k of ['off', 'not_found', 'no_consent', 'no_name', 'no_email', 'answers', 'taken', 'has_call'])
