@@ -193,6 +193,7 @@ function bkSales(v, r) {
   return got && got.money ? moneyMerge(withSales, got.money, bkSet().cur) : withSales;
 }
 async function bkSalesAsk(key, r) {
+  if (!BK.sf) BK.sf = {};
   if (BK.sf[key] && BK.sf[key].busy) return;
   const was = BK.sf[key];
   BK.sf[key] = { ...(was || {}), busy: 1, at: (was && was.at) || 0 };
