@@ -1,0 +1,147 @@
+// What Hawkeye needs to know about Coach Command to test it in depth: where it lives, which other areas it reads,
+// and every feature, with the evidence that would show it exists.
+// The features follow "Coach Command: research and the feature set" (17 December 2026), by its ids (A1 to A8 are
+// round 1; B round 2), after what the earlier approved plans built (Cillian's frame, the dashboard, the Business half).
+// `later: true` is something the feature set itself put later; `off` is built and switched off until the owner acts.
+// When a round adds a feature, add its line here in the same pull request: a feature with no line is not checked.
+const f = (group, name, evidence, more = {}) => ({ group, name, evidence, ...more });
+
+export default {
+  id: 'command',
+  name: 'Coach Command',
+  plan: 'https://claude.ai/artifact/5zyRifzshwJLHa97DB81dg',
+  scope: 'https://claude.ai/artifact/1ghvXBP3RhegzqPu7hr7UW',
+  sql: ['biz_'],
+  tables: ['biz_targets', 'biz_settings'],
+  files: [
+    'app/08vq-dash',
+    'app/08vq-command',
+    'app/08vr-bizcmd',
+    'app/08vr-cmweek',
+    'app/command',
+    'app/cmweek',
+    'app/dash',
+    'app/bizkpi',
+    'dash.css',
+    'command.css',
+    'bizcmd.css',
+  ],
+  seams: [
+    {
+      name: 'Numbers takes leads, calls, show and close rates from Sales',
+      source: ['salesFigures'],
+      readers: ['08vr-bizcmd.js'],
+    },
+    {
+      name: 'Numbers takes cash and recurring income from Money',
+      source: ['moneyFigures'],
+      readers: ['08vr-bizcmd.js'],
+    },
+    {
+      name: 'Needs you holds Sales’ waiting leads',
+      source: ['slQueueRows'],
+      readers: ['08r-desk.js'],
+    },
+    {
+      name: 'Where the figures come from opens Sales’ own Setup',
+      source: ['slSetup'],
+      readers: ['08vr-cmweek.js'],
+    },
+    {
+      name: 'Where the figures come from reads whether the coach’s page is live',
+      source: ['MH.live'],
+      readers: ['08vr-cmweek.js'],
+    },
+    {
+      name: 'The Sales report reads Command’s targets',
+      source: ['bkTargets', 'bkSet'],
+      readers: ['08vz-salesreport.js'],
+    },
+  ],
+  e2e: ['dash', 'bizcmd', 'tour'],
+  sqlTests: ['test:biztargets'],
+  screens: ['home'],
+  features: [
+    // ---- round 1 ----
+    f('A1 Needs you first', 'Today leads with Needs you, above the board and the day’s numbers', [
+      'src:Needs you',
+      'test:Today leads with Needs you',
+    ]),
+    f('A1 Needs you first', 'Each row names its area once the list holds more than one', [
+      'src:export const rowArea',
+      'src:dh-area',
+      'test:rowArea',
+    ]),
+    f('A2 Three views', 'Today, This week and Numbers on one switch, and T, W and N on a computer', [
+      'src:CM_VIEWS',
+      'test:three views',
+    ]),
+    f('A3 This week', 'Last week’s one improvement with Did you do it', ['src:REV_DID', 'src:A.cmRevDid']),
+    f('A3 This week', 'The coaching week: check-ins answered, the lights against last week', [
+      'src:function cmWeekView',
+      'src:weekCompare',
+      'test:weekCompare|a count against the week before',
+    ]),
+    f('A3 This week', 'The business week against the week before, only what is counted, no money in the phone apps', [
+      'src:function cmWeekBiz',
+      'src:isNative',
+    ]),
+    f('A3 This week', 'One improvement kept in the coach’s own record, twelve weeks; Mark the week reviewed', [
+      'src:export function revClean',
+      'src:A.cmRevDone',
+      'test:the review is in the coach',
+    ]),
+    f('A3 This week', 'The review day is the coach’s, Friday until chosen', [
+      'src:REV_DAY',
+      'src:cmRevDay',
+      'test:review day',
+    ]),
+    f('A4 Sources', 'Each area that feeds Command, whether it counts, and its one step', [
+      'src:export function cmSources',
+      'src:function cmSourcesCard',
+      'test:where the figures come from',
+    ]),
+    f('A4 Sources', '“Not counted yet” under Today at a glance, never a nought', [
+      'src:export function notCountedLine',
+      'test:names only what is not counted',
+    ]),
+    f('A5 Who moved', 'Each client’s light kept by week, ids and one letter, eight weeks', [
+      'src:export function snapPut',
+      'src:CO.cmSnap',
+      'test:one letter a client',
+    ]),
+    f('A5 Who moved', 'Moved this week in the review, and “Was … last week” on a board card', [
+      'src:export function movedThisWeek',
+      'src:cm-was',
+      'test:who moved',
+    ]),
+    f('A6 Why this colour', 'A dashed card and the light sheet say why Ember suggests its colour', [
+      'src:export function lightWhy',
+      'src:cmWhy',
+      'test:says why Ember suggests',
+    ]),
+    f(
+      'A7 Today at a glance',
+      'Check-ins, messages, leads, calls and late payments, each opening its list, drawn only with a source',
+      ['src:function cmGlance', 'src:A.cmGlanceGo'],
+    ),
+    f('A8 The review in Needs you', 'From the review day until the week is marked reviewed', [
+      'src:function cmRevQueue',
+      'src:export function revDue',
+      'test:the review waits',
+    ]),
+    // ---- round 2 ----
+    f(
+      'B1 Contact this week',
+      'How many clients the coach spoke to this week, and who is owed a word',
+      ['src:contactWeek'],
+      {
+        later: true,
+      },
+    ),
+    f('B2 Renewal radar', 'Terms ending in the next four weeks, from Money', ['src:renewRadar'], { later: true }),
+    f('B3 Months 3 to 6', 'Clients in the riskiest stretch', ['src:riskyStretch'], { later: true }),
+    f('B4 Set up', 'Command’s rows in its Set up checklist', ['src:commandSetup'], { later: true }),
+    f('B5 Review reminder', 'The review by push on the chosen day', ['src:cmRevPush'], { off: true, later: true }),
+  ],
+};
