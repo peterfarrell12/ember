@@ -581,7 +581,8 @@ button.bk-r:hover {
   gap: var(--s2);
   align-items: center;
 }
-.cmw-m {
+.cmw-m,
+.cmw-r {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -609,4 +610,18 @@ button.bk-r:hover {
 .cmw-sd.on {
   background: var(--good, #2e7d4f);
   border-color: var(--good, #2e7d4f);
+}
+
+/* round 2: the rows of who has not been written to, renewals and months 3 to 6 */
+.cmw-m .grow,
+.cmw-r .grow {
+  min-width: 0;
+}
+.cmw-q h3,
+.cmw-rn h3,
+.cmw-dp h3 {
+  margin-bottom: 2px;
+}
+.cm-mo {
+  background: var(--ember-soft);
 }

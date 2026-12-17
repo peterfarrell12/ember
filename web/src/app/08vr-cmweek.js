@@ -150,6 +150,7 @@ function cmWeekView(phone) {
     wasN = snap[lw] ? lightCounts(snap[lw]) : null,
     moved = cmMoved(),
     t = ckTally(infos.map(x => x.stand)),
+    con = cmContact(infos),
     day = cmRevDay(),
     head = `<div class="cmw-hd"><div><h2>Week of ${esc(niceDate(wk))}</h2><p class="small muted">${
       mine.at
@@ -170,7 +171,7 @@ function cmWeekView(phone) {
   };
   const coaching = `<section class="card cmw-co" id="cmWkCoach"><h3>Coaching this week</h3>${
     infos.length
-      ? `<div class="cmw-kv"><span>Check-ins answered</span><b class="tn">${t.done} of ${t.due}</b></div>${t.in ? `<div class="cmw-kv"><span>In and waiting for you</span><b class="tn">${t.in}</b></div>` : ''}${t.missed ? `<div class="cmw-kv"><span>Missed altogether</span><b class="tn">${t.missed}</b></div>` : ''}<div class="cmw-ls">${['g', 'a', 'r'].map(lightRow).join('')}</div>${
+      ? `<div class="cmw-kv"><span>Check-ins answered</span><b class="tn">${t.done} of ${t.due}</b></div>${t.in ? `<div class="cmw-kv"><span>In and waiting for you</span><b class="tn">${t.in}</b></div>` : ''}${t.missed ? `<div class="cmw-kv"><span>Missed altogether</span><b class="tn">${t.missed}</b></div>` : ''}<div class="cmw-kv" id="cmContact"><span>Clients you messaged</span><b class="tn">${con.reached.length} of ${con.of}</b></div><div class="cmw-ls">${['g', 'a', 'r'].map(lightRow).join('')}</div>${
           wasN
             ? ''
             : `<p class="tiny muted">Who moved shows from next week: Ember starts keeping your lights this week.</p>`
@@ -186,7 +187,10 @@ function cmWeekView(phone) {
         })
         .join('')}${moved.length > 8 ? `<p class="tiny muted">and ${moved.length - 8} more</p>` : ''}</section>`
     : '';
-  const biz = cmWeekBiz();
+  const biz = cmWeekBiz(),
+    quiet = cmQuietCard(con),
+    renew = cmRenewCard(infos),
+    drop = cmDropCard(infos);
   const ahead = coAgenda(13).filter(x => x.d > addDays(wk, 6) && x.d <= addDays(wk, 13)),
     aheadCk = ahead.filter(x => x.icon === 'edit').length,
     aheadCalls = ahead.filter(x => x.icon === 'clock').length,
@@ -200,7 +204,7 @@ function cmWeekView(phone) {
       ? `<span class="pill good">${ic('check')} Reviewed</span><button class="link" data-act="cmRevUndo">Not done yet</button>`
       : `<button class="btn ember" data-act="cmRevDone" id="cmRevDone">${ic('check')} Mark the week reviewed</button>`
   }</div></section>`;
-  return `<div class="cmw${phone ? ' ph' : ''}" id="cmWeek" data-tour="dash.week">${head}${lastCard}<div class="cmw-grid">${coaching}${biz}${movedCard}${coming}</div>${imp}${cmSourcesCard()}</div>`;
+  return `<div class="cmw${phone ? ' ph' : ''}" id="cmWeek" data-tour="dash.week">${head}${lastCard}<div class="cmw-grid">${coaching}${biz}${movedCard}${quiet}${renew}${drop}${coming}</div>${imp}${cmSourcesCard()}</div>`;
 }
 /* the business this week against the week before, from Coach Command's own figures: only what is counted */
 function cmWeekBiz() {
@@ -266,4 +270,77 @@ function cmRevQueue() {
       act: `data-act="cmHalf" data-h="w"`,
     },
   ];
+}
+
+/* ---------- round 2: contact this week, the renewal radar, months 3 to 6, the review reminder ---------- */
+/* who the coach wrote to this week, from the conversations the app already holds: a count, never a target */
+function cmContact(infos) {
+  return contactWeek(
+    infos.map(x => ({ id: x.c.id, th: threadOf(x.c) })),
+    Date.parse(cmWk() + 'T00:00:00'),
+  );
+}
+function cmQuietCard(con) {
+  if (!con.quiet.length) return '';
+  const rows = con.quiet.slice(0, 5).map(q => {
+    const c = getClient(q.id);
+    if (!c) return '';
+    const when = q.last ? 'You last wrote ' + niceDate(dkey(new Date(q.last))) : 'Nothing from you yet';
+    return `<div class="cmw-r"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b>${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}<span class="small muted" style="display:block">${esc(when)}</span></span><button class="btn sm ghost" data-act="chat" data-id="${c.id}">Message</button></div>`;
+  });
+  return `<section class="card cmw-q" id="cmQuiet"><h3>Not written to this week</h3><p class="tiny muted">Counted from the messages you sent in Ember. How many to write to is up to you.</p>${rows.join('')}${
+    con.quiet.length > 5 ? `<p class="tiny muted">and ${con.quiet.length - 5} more</p>` : ''
+  }</section>`;
+}
+/* the terms ending in the next 30 days, from the terms typed in Money (08vx-terms.js); no amount, anywhere */
+function cmRenewRows(infos) {
+  if (typeof termOf !== 'function') return [];
+  return renewRadar(
+    infos.map(x => ({ id: x.c.id, t: termOf(x.c) })),
+    today(),
+  );
+}
+function cmRenewCard(infos) {
+  const rows = cmRenewRows(infos);
+  if (!rows.length) return '';
+  return `<section class="card cmw-rn" id="cmRenew"><h3>Renewals coming up</h3><p class="tiny muted">Terms ending in the next 30 days, from the terms you typed in.</p>${rows
+    .slice(0, 6)
+    .map(r => {
+      const c = getClient(r.id),
+        line = r.band === 'over' ? 'Ended ' + niceDate(r.on) + ', nothing recorded yet' : 'Ends ' + niceDate(r.on);
+      return `<button class="cmw-m" data-act="coClient" data-id="${c.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b>${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}<span class="small ${r.band === 'over' || r.band === '7' ? '' : 'muted'}" style="display:block">${esc(line)}</span></span>${ic('chev-r')}</button>`;
+    })
+    .join('')}<button class="link" data-act="cmRenewAll">All renewals in Clients</button></section>`;
+}
+A.cmRenewAll = () => {
+  CD.f = 'renew';
+  A.tab({ tab: 'clients' });
+};
+/* months 3 to 6: the month a client is in, where it is one of those, else 0 */
+function cmDropMonth(c) {
+  if (c.self) return 0;
+  const m = monthOf(chSince0(c), today());
+  return inDropWindow(m) ? m : 0;
+}
+function cmDropCard(infos) {
+  const rank = { r: 0, a: 1, g: 2 },
+    rows = infos
+      .map(x => ({ x, m: cmDropMonth(x.c) }))
+      .filter(r => r.m)
+      .sort((a, b) => rank[a.x.light] - rank[b.x.light] || b.m - a.m);
+  if (!rows.length) return '';
+  return `<section class="card cmw-dp" id="cmDrop"><h3>In months 3 to 6</h3><p class="tiny muted">The months coaching most often stops. Worth a closer look, whatever their light.</p>${rows
+    .slice(0, 6)
+    .map(
+      ({ x, m }) =>
+        `<button class="cmw-m" data-act="coClient" data-id="${x.c.id}"><span class="av sm">${esc(initials(x.c.name))}</span><span class="grow"><b>${esc(x.c.name)}</b>${x.c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}<span class="small muted" style="display:block">Month ${m}, ${esc(cmLightName(x.light).toLowerCase())}</span></span><i class="cm-dot ${x.light}"></i></button>`,
+    )
+    .join('')}${rows.length > 6 ? `<p class="tiny muted">and ${rows.length - 6} more</p>` : ''}</section>`;
+}
+/* the phone's reminder on the review day, with the other reminders (remInput in 05e-extras.js); off until the
+   owner switches FEATURES.cmRevPush on. It says only that the review is ready. */
+// eslint-disable-next-line no-unused-vars -- called from remInput
+function cmRevReminders() {
+  if (!FEATURES.cmRevPush || typeof amCoach !== 'function' || !amCoach()) return [];
+  return revReminders(cmRevs(), today(), cmRevDay());
 }

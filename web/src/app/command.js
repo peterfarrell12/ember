@@ -168,4 +168,9 @@ export {
   revDue,
   cmSources,
   notCountedLine,
+  contactWeek,
+  monthOf,
+  inDropWindow,
+  renewRadar,
+  revReminders,
 } from './cmweek.js';

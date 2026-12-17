@@ -193,6 +193,7 @@ function cmCard(x) {
     flag = cmFlag(x),
     st = CM_STAND[x.stand],
     was = cmWasOf(c.id),
+    mo = cmDropMonth(c),
     tip = x.own ? '' : "Ember's suggestion, until you set it: " + x.why.join(', ').toLowerCase();
   return `<div class="cm-card${x.own ? '' : ' sug'}" draggable="true" data-tlc="${c.id}"${tip ? ` title="${esc(tip)}"` : ''}><button class="cm-open" data-act="coClient" data-id="${c.id}" aria-label="Open ${esc(c.name)}"><span class="cm-top"><b class="ell">${esc(cmShort(c.name))}</b>${
     x.comp
@@ -201,8 +202,8 @@ function cmCard(x) {
   }</span>${was && was !== x.light ? `<span class="cm-was tiny muted">Was ${esc(cmLightName(was))} last week</span>` : ''}${note ? `<span class="cm-note"><span class="muted">${old ? 'Last week' : 'Note'}:</span> ${esc(note)}</span>` : ''}${
     flag ? `<span class="cm-flag">${ic('alert')}<span>${esc(flag)}</span></span>` : ''
   }${
-    st || c.kind === 'sample' || c.self
-      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${youPill(c)}</span>`
+    st || c.kind === 'sample' || c.self || mo
+      ? `<span class="cm-foot">${st ? `<span class="pill ${st[1]}">${st[0]}</span>` : ''}${mo ? `<span class="pill cm-mo" title="Months 3 to 6, when coaching most often stops">Month ${mo}</span>` : ''}${c.kind === 'sample' ? '<span class="pill">Sample</span>' : ''}${youPill(c)}</span>`
       : ''
   }</button><button class="icon-btn cm-set" data-act="cmLight" data-id="${c.id}" aria-label="Set the light and note for ${esc(c.name)}" title="Light and note">${ic('more')}</button></div>`;
 }

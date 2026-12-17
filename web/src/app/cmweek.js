@@ -7,6 +7,7 @@
 // week, never a figure of a client's.
 
 import { bzMonday, bzPlus } from './bizkpi.js';
+import { renewBand, renewsOn } from './terms.js';
 
 /** How many weeks of reviews are kept. */
 export const REV_WEEKS = 12;
@@ -236,4 +237,80 @@ export function notCountedLine(rows) {
   const off = rows.filter(r => !r.on && r.k !== 'clients' && r.go).map(r => r.name);
   if (!off.length) return '';
   return 'Not counted yet: ' + (off.length < 2 ? off[0] : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1]);
+}
+
+/* ---------- round 2: contact this week, the renewal radar, months 3 to 6, the review reminder ---------- */
+
+/**
+ * Who the coach has written to since the week began, counted from the conversations the coach's app already holds
+ * (a message the coach sent, `f` 'c'). Said as a count, never against a target: how many is the coach's own call.
+ * `quiet` is everyone not written to this week, longest since the coach last wrote first (0 is never).
+ * @param {{ id: string, th: { f: string, ts: number }[] }[]} rows
+ * @param {number} from the week's start, in milliseconds
+ */
+export function contactWeek(rows, from) {
+  const reached = [],
+    quiet = [];
+  for (const r of rows) {
+    const mine = (r.th || []).filter(m => m && m.f === 'c' && Number(m.ts) > 0),
+      last = mine.length ? Math.max(...mine.map(m => Number(m.ts))) : 0;
+    if (last >= from) reached.push(r.id);
+    else quiet.push({ id: r.id, last });
+  }
+  quiet.sort((a, b) => a.last - b.last);
+  return { reached, quiet, of: rows.length };
+}
+
+/**
+ * Which month of coaching a client is in, counted from the day they started (1 is their first month), or 0 when
+ * the start is not known.
+ * @param {string} since YYYY-MM-DD
+ * @param {string} d today, YYYY-MM-DD
+ */
+export function monthOf(since, d) {
+  if (!DAY.test(since || '') || !DAY.test(d || '')) return 0;
+  const days = Math.round((Date.parse(d) - Date.parse(since)) / 864e5);
+  return days < 0 ? 0 : Math.floor(days / 30.44) + 1;
+}
+/** Months 3 to 6, when coaching most often stops: the time to look closest. */
+export const DROP_FROM = 3;
+export const DROP_TO = 6;
+/** @param {number} m */
+export const inDropWindow = m => m >= DROP_FROM && m <= DROP_TO;
+
+/**
+ * The renewals coming up: each client's open term ending or renewing in the next 30 days, or already past with
+ * nothing recorded, soonest first. A rolling fee is not a renewal and is left out. No amount is carried.
+ * @param {{ id: string, t: any }[]} rows
+ * @param {string} d today
+ */
+export function renewRadar(rows, d) {
+  const out = [];
+  for (const r of rows) {
+    if (!r.t) continue;
+    const band = renewBand(r.t, d);
+    if (!band) continue;
+    out.push({ id: r.id, band, on: renewsOn(r.t, d) || r.t.ends_on || '' });
+  }
+  return out.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+}
+
+/**
+ * The phone's reminder for the weekly review: the review days in the next fortnight not yet marked reviewed. Says
+ * only that the review is ready, never a figure or a name.
+ * @param {Record<string, { at?: number }>} rev the coach's reviews, by Monday
+ * @param {string} d today
+ * @param {number} day the review day, 0 Monday … 6 Sunday
+ * @param {string} [time] HH:MM
+ */
+export function revReminders(rev, d, day, time = '16:00') {
+  const out = [];
+  for (let i = 0; i < 14; i++) {
+    const k = bzPlus(d, i),
+      wk = cmWeekKey(k);
+    if (Math.round((Date.parse(k) - Date.parse(wk)) / 864e5) !== day) continue;
+    if (rev && rev[wk] && rev[wk].at) continue;
+    out.push({ date: k, time, title: 'Your weekly review is ready', body: 'Fifteen minutes in Coach Command.' });
+  }
+  return out;
 }

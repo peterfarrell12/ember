@@ -18,6 +18,11 @@ import {
   weekCompare,
   revDue,
   cmSources,
+  contactWeek,
+  monthOf,
+  inDropWindow,
+  renewRadar,
+  revReminders,
   notCountedLine,
 } from '../src/app/cmweek.js';
 import { lightWhy, lightSuggest } from '../src/app/command.js';
@@ -214,4 +219,91 @@ test('the weekly review files under Business in Needs you and is named as your w
   assert.equal(rowArea('pay:1'), 'Money');
   assert.equal(rowArea('sl:new:1'), 'Sales');
   assert.equal(rowArea('lead:1:2026-12-01'), 'Sales');
+});
+
+test('contact this week: written to since Monday, the rest longest-quiet first', () => {
+  const mon = Date.parse('2026-12-14T00:00:00Z');
+  const r = contactWeek(
+    [
+      { id: 'a', th: [{ f: 'c', ts: mon + 3600e3 }] },
+      {
+        id: 'b',
+        th: [
+          { f: 'u', ts: mon + 3600e3 },
+          { f: 'c', ts: mon - 864e5 },
+        ],
+      },
+      { id: 'c', th: [] },
+      { id: 'd', th: [{ f: 'c', ts: mon - 5 * 864e5 }] },
+    ],
+    mon,
+  );
+  assert.deepEqual(r.reached, ['a']);
+  assert.deepEqual(
+    r.quiet.map(q => q.id),
+    ['c', 'd', 'b'],
+  );
+  assert.equal(r.of, 4);
+  assert.equal(r.quiet[0].last, 0);
+});
+
+test('months of coaching and months 3 to 6', () => {
+  assert.equal(monthOf('2026-12-01', '2026-12-17'), 1);
+  assert.equal(monthOf('2026-10-01', '2026-12-17'), 3);
+  assert.equal(monthOf('2026-06-01', '2026-12-17'), 7);
+  assert.equal(monthOf('', '2026-12-17'), 0);
+  assert.equal(monthOf('2027-01-01', '2026-12-17'), 0);
+  assert.equal(inDropWindow(2), false);
+  assert.equal(inDropWindow(3), true);
+  assert.equal(inDropWindow(6), true);
+  assert.equal(inDropWindow(7), false);
+});
+
+test('the renewal radar: fixed terms ending within 30 days or past, soonest first; rolling left out', () => {
+  const d = '2026-12-17',
+    t = (ends_on, extra = {}) => ({
+      kind: 'weeks',
+      len: 12,
+      starts_on: '2026-09-01',
+      ends_on,
+      every: 'full',
+      fee: 300,
+      ...extra,
+    });
+  const rows = renewRadar(
+    [
+      { id: 'late', t: t('2026-12-10') },
+      { id: 'soon', t: t('2026-12-20') },
+      { id: 'month', t: t('2027-01-10') },
+      { id: 'far', t: t('2027-03-01') },
+      { id: 'roll', t: { kind: 'rolling', starts_on: '2026-09-01', every: 'month', fee: 100 } },
+      { id: 'kept', t: t('2026-12-20', { outcome: 'renewed' }) },
+      { id: 'none', t: null },
+    ],
+    d,
+  );
+  assert.deepEqual(
+    rows.map(r => [r.id, r.band]),
+    [
+      ['late', 'over'],
+      ['soon', '7'],
+      ['month', '30'],
+    ],
+  );
+  assert.ok(rows.every(r => !('fee' in r) && !('amount' in r)));
+});
+
+test('the review reminder: on the review day in the next fortnight, not once that week is reviewed, no figure', () => {
+  // 17 Dec 2026 is a Thursday; Friday is day 4
+  const r = revReminders({}, '2026-12-17', 4);
+  assert.deepEqual(
+    r.map(x => x.date),
+    ['2026-12-18', '2026-12-25'],
+  );
+  assert.equal(r[0].title, 'Your weekly review is ready');
+  assert.ok(!/\d/.test(r[0].title + r[0].body));
+  assert.deepEqual(
+    revReminders({ '2026-12-14': { at: 1 } }, '2026-12-17', 4).map(x => x.date),
+    ['2026-12-25'],
+  );
 });

@@ -548,6 +548,30 @@ try {
     },
   );
 
+  await step(
+    'This week, round 2: who was messaged, who was not, renewals coming up and months 3 to 6, with no amount',
+    async () => {
+      // a count, never against a target
+      assert.match(await pg.innerText('#cmContact'), /Clients you messaged\s*\d+ of \d+/);
+      assert.doesNotMatch(await pg.innerText('#cmContact'), /target|goal/i);
+      if (await pg.locator('#cmQuiet').count()) {
+        assert.match(await pg.innerText('#cmQuiet'), /Not written to this week[\s\S]*Message/);
+        assert.ok((await pg.locator('#cmQuiet [data-act="chat"]').count()) > 0);
+      }
+      // the sample terms include a 12-week block ending this week: it is on the radar, marked Sample, with no money
+      const rn = await pg.innerText('#cmRenew');
+      assert.match(rn, /Renewals coming up[\s\S]*(Ends|Ended)[\s\S]*Sample/);
+      assert.doesNotMatch(rn, /€|EUR|\d+\.\d\d/);
+      // samples started two months and more ago: some are in months 3 to 6, on the card and the board
+      assert.match(await pg.innerText('#cmDrop'), /In months 3 to 6[\s\S]*Month [3-6]/);
+      await pg.click('[data-act="cmRenewAll"]');
+      await pg.waitForFunction(() => /Renewal due/.test(document.body.innerText));
+      await pg.click('.sb-i[data-tab="home"]');
+      await pg.waitForSelector('#cmWeek');
+      await shot(pg, 'dash-week-2');
+    },
+  );
+
   await step('the review waits in Needs you from its day until it is done', async () => {
     // the review day set to today: the row is there, under Business, and opens This week
     await pg.evaluate(() => {

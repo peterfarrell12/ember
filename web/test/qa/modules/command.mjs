@@ -131,17 +131,25 @@ export default {
       'test:the review waits',
     ]),
     // ---- round 2 ----
-    f(
-      'B1 Contact this week',
-      'How many clients the coach spoke to this week, and who is owed a word',
-      ['src:contactWeek'],
-      {
-        later: true,
-      },
-    ),
-    f('B2 Renewal radar', 'Terms ending in the next four weeks, from Money', ['src:renewRadar'], { later: true }),
-    f('B3 Months 3 to 6', 'Clients in the riskiest stretch', ['src:riskyStretch'], { later: true }),
+    f('B1 Contact this week', 'How many clients the coach messaged this week, as a count, and who was not', [
+      'src:export function contactWeek',
+      'src:function cmQuietCard',
+      'test:This week, round 2',
+    ]),
+    f('B2 Renewal radar', 'Terms ending in the next 30 days, from the terms typed in, with no amount', [
+      'src:export function renewRadar',
+      'src:function cmRenewCard',
+    ]),
+    f('B3 Months 3 to 6', 'Clients in months 3 to 6, on This week and as a pill on their board card', [
+      'src:export function monthOf',
+      'src:function cmDropCard',
+    ]),
     f('B4 Set up', 'Command’s rows in its Set up checklist', ['src:commandSetup'], { later: true }),
-    f('B5 Review reminder', 'The review by push on the chosen day', ['src:cmRevPush'], { off: true, later: true }),
+    f(
+      'B5 Review reminder',
+      'A phone reminder on the review day, built and switched off',
+      ['src:cmRevPush: false', 'src:export function revReminders'],
+      { off: true },
+    ),
   ],
 };

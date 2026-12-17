@@ -393,6 +393,11 @@ declare global {
   const revDue: typeof m32.revDue;
   const cmSources: typeof m32.cmSources;
   const notCountedLine: typeof m32.notCountedLine;
+  const contactWeek: typeof m32.contactWeek;
+  const monthOf: typeof m32.monthOf;
+  const inDropWindow: typeof m32.inDropWindow;
+  const renewRadar: typeof m32.renewRadar;
+  const revReminders: typeof m32.revReminders;
   const PLATFORMS: typeof m33.PLATFORMS;
   const platformOf: typeof m33.platformOf;
   const NOTE_MAX: typeof m33.NOTE_MAX;
