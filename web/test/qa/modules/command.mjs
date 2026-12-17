@@ -76,7 +76,11 @@ export default {
       'src:CM_VIEWS',
       'test:three views',
     ]),
-    f('A3 This week', 'Last week’s one improvement with Did you do it', ['src:REV_DID', 'src:A.cmRevDid']),
+    f('A3 This week', 'Last week’s one improvement with Did you do it', [
+      'src:REV_DID',
+      'src:A.cmRevDid',
+      'test:improvement asks Did you do it',
+    ]),
     f('A3 This week', 'The coaching week: check-ins answered, the lights against last week', [
       'src:function cmWeekView',
       'src:weekCompare',
@@ -85,6 +89,7 @@ export default {
     f('A3 This week', 'The business week against the week before, only what is counted, no money in the phone apps', [
       'src:function cmWeekBiz',
       'src:isNative',
+      'test:the business week is set against the week before',
     ]),
     f('A3 This week', 'One improvement kept in the coach’s own record, twelve weeks; Mark the week reviewed', [
       'src:export function revClean',
@@ -123,7 +128,7 @@ export default {
     f(
       'A7 Today at a glance',
       'Check-ins, messages, leads, calls and late payments, each opening its list, drawn only with a source',
-      ['src:function cmGlance', 'src:A.cmGlanceGo'],
+      ['src:function cmGlance', 'src:A.cmGlanceGo', 'test:the glance draws only what is counted'],
     ),
     f('A8 The review in Needs you', 'From the review day until the week is marked reviewed', [
       'src:function cmRevQueue',
@@ -139,10 +144,12 @@ export default {
     f('B2 Renewal radar', 'Terms ending in the next 30 days, from the terms typed in, with no amount', [
       'src:export function renewRadar',
       'src:function cmRenewCard',
+      'test:This week, round 2',
     ]),
     f('B3 Months 3 to 6', 'Clients in months 3 to 6, on This week and as a pill on their board card', [
       'src:export function monthOf',
       'src:function cmDropCard',
+      'test:This week, round 2',
     ]),
     f('B4 Set up', 'Command’s rows in its Set up checklist', ['src:commandSetup'], { later: true }),
     f(
