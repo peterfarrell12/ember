@@ -9,7 +9,7 @@
 // sample pipeline and the browser test, and a unit test keeps the two honest on the cases that matter (the
 // gap, the notice, a clock change).
 
-/** @typedef {{ id: string, n: string, mins: number, before: number, after: number, notice: number, ahead: number, where: string, link: string, pub: boolean, on: boolean, qs: string[] }} CallType */
+/** @typedef {{ id: string, n: string, mins: number, before: number, after: number, notice: number, ahead: number, where: string, link: string, pub: boolean, on: boolean, qs: string[], about?: string }} CallType */
 /** @typedef {{ id?: string, at: string, mins: number, before?: number, after?: number, cancelledAt?: string | null }} Taken */
 
 export const CALL_TYPE_MAX = 8;
@@ -45,6 +45,7 @@ export function callTypeClean(t) {
     pub: t.pub !== false,
     on: t.on !== false,
     qs: Array.isArray(t.qs) ? t.qs.filter(x => typeof x === 'string').slice(0, QUAL_MAX) : [],
+    ...(t.about ? { about: String(t.about).trim().slice(0, 300) } : {}),
   };
 }
 /** A call type to begin with, for a coach who has none: one half-hour call, booked a day ahead. */
@@ -656,3 +657,47 @@ export const LEAD_WHY = {
   busy: 'A lot of people are booking right now. Try again in a little while.',
   closed: 'This can no longer be changed.',
 };
+
+/**
+ * Booking in one step, as sales_call_type_quick does it in the database: one kind of call with the id
+ * 'quick' added or brought up to date, hours written only where none are (or when asked), a time zone only
+ * where none is, and the coach's booking page switched on. Every other setting is left as it was.
+ * @param {any} body the workspace's settings
+ * @param {{ len: number, week?: any, name?: string, desc?: string, tz?: string, replace?: boolean }} o
+ */
+export function quickType(body, o) {
+  const b = JSON.parse(JSON.stringify(body || {}));
+  const calls = b.calls && typeof b.calls === 'object' ? b.calls : {};
+  const types = Array.isArray(calls.types) ? calls.types : [];
+  if (!Number.isFinite(+o.len)) throw new Error('bad_length');
+  let wk = null;
+  if (o.week != null) {
+    wk = {};
+    for (const [d, list] of Object.entries(o.week)) {
+      if (!/^[0-6]$/.test(d) || !Array.isArray(list) || list.length > 6) throw new Error('bad_week');
+      for (const w of list)
+        if (!Array.isArray(w) || w.length !== 2 || !HHMM.test(w[0]) || !HHMM.test(w[1]) || w[0] >= w[1])
+          throw new Error('bad_week');
+      wk[d] = list.map(w => [w[0], w[1]]);
+    }
+  }
+  const had = types.find(x => x && x.id === 'quick');
+  if (!had && types.length >= CALL_TYPE_MAX) throw new Error('too_many');
+  const t = {
+    ...(had || { before: 0, after: 10, notice: 24, ahead: 14, where: 'Video call', link: '', qs: [] }),
+    id: 'quick',
+    n: (String(o.name || '').trim() || (had && had.n) || 'First call').slice(0, 40),
+    mins: Math.min(240, Math.max(5, Math.round(+o.len))),
+    pub: true,
+    on: true,
+  };
+  if (o.desc != null) t.about = String(o.desc).trim().slice(0, 300);
+  calls.types = had ? types.map(x => (x && x.id === 'quick' ? t : x)) : [...types, t];
+  const hoursSet = !!calls.week && Object.values(calls.week).some(v => Array.isArray(v) && v.length);
+  const hours = !!wk && (!!o.replace || !hoursSet);
+  if (hours) calls.week = wk;
+  if (!calls.tz && o.tz && slTzOk(o.tz)) calls.tz = o.tz;
+  b.calls = calls;
+  b.pub = { ...(b.pub && typeof b.pub === 'object' ? b.pub : {}), on: true };
+  return { body: b, type: t, hours };
+}

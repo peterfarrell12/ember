@@ -53,7 +53,7 @@ await step(
     for (const w of ['Someone asks', 'You talk', 'A call', 'A yes', 'A client']) assert.match(t, new RegExp(w));
     assert.equal(await desk.locator('#ahHow').count(), 1);
     assert.equal(await desk.locator('#ahSetBtn').count(), 1);
-    assert.match(await desk.getAttribute('#ahSetBtn', 'aria-label'), /0 of 4 done/);
+    assert.match(await desk.getAttribute('#ahSetBtn', 'aria-label'), /1 of 3 done/);
     assert.equal(await desk.locator('#slStagesBtn, #slCallsEdBtn, #slOffersBtn').count(), 0);
     assert.equal(await desk.locator('#slEmptySet').count(), 1);
     await shot(desk, 'ah-sales-welcome-1440');
@@ -61,35 +61,27 @@ await step(
 );
 await step('Set up lists what gets Sales working, what makes it yours and what it is connected to', async () => {
   await desk.click('#ahSetBtn');
-  await desk.waitForSelector('#ahSetup');
-  const t = await desk.innerText('#ahSetup');
-  for (const w of [
-    'Get it working',
-    'Make it yours',
-    'Connected to',
-    'Your stages',
-    'What you sell',
-    'How people reach you',
-    'Marketing',
-    'Clients',
-  ])
+  await desk.waitForSelector('#slSetup'); // Sales' own Setup page
+  const t = await desk.innerText('#slSetup');
+  for (const w of ['Get it working', 'Make it yours', 'Connected to', 'Your booking', 'What you sell', 'Stages'])
     assert.match(t, new RegExp(w, 'i'));
-  assert.match(t, /0 of 4 to get it working/);
   await settle(desk, 500);
   await shot(desk, 'ah-sales-setup-1440');
 });
 await step('a row opens the editor that was there, and once an offer is saved its row and the ring tick', async () => {
-  await desk.click('#ahR-offers');
+  await desk.click('#slOffersBtn');
   await desk.waitForSelector('#slxOff');
   await desk.click('#slxOffAdd');
   await desk.fill('#slxOff .slx-off.open [data-k="n"]', 'Twelve weeks');
   await desk.click('#slxOffSave');
   await desk.waitForFunction(() => !document.querySelector('#slxOff'));
+  await desk.waitForSelector('#slOffersBtn.did');
+  await act(desk, 'slHome');
   await settle(desk, 300);
-  assert.match(await desk.getAttribute('#ahSetBtn', 'aria-label'), /1 of 4 done/);
+  assert.match(await desk.getAttribute('#ahSetBtn', 'aria-label'), /2 of 3 done/);
   await desk.click('#ahSetBtn');
-  await desk.waitForSelector('#ahR-offers.done');
-  await act(desk, 'close');
+  await desk.waitForSelector('#slOffersBtn.did');
+  await act(desk, 'slHome');
 });
 await step('Got it puts the card away, and How this works brings it back', async () => {
   await desk.click('#ahGot');
@@ -172,7 +164,7 @@ for (const [width, theme] of [
     assert.ok(r.a <= width && r.b <= width && r.top < 4, 'the three buttons sit on one line');
     await shot(ph, `ah-sales-welcome-${width}-${theme}`);
     await ph.click('#ahSetBtn');
-    await ph.waitForSelector('#ahSetup');
+    await ph.waitForSelector('#slSetup');
     await settle(ph, 500);
     assert.equal(await wide(ph), 0);
     await shot(ph, `ah-sales-setup-${width}-${theme}`);
