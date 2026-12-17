@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 4,
+      v: 5,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -60,7 +60,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'phone',
           t: 'More',
-          s: 'Every other page, under Coaching and Business: check-ins, your Library, habits, forms, Community, Sales, Marketing and Settings.',
+          s: 'Every other page, in the side bar’s groups: Clients, Library, Community and Business, then adding clients and Settings. A heading folds its group away.',
         },
         {
           at: 'nav.msgs',
@@ -340,8 +340,8 @@ export const TOURS = {
         {
           at: 'nav.community',
           go: 'co.reach',
-          t: 'Community',
-          s: 'Group chats with several clients at once, and challenges: a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
+          t: 'Group chats and challenges',
+          s: 'Under Community: group chats with several clients at once, and beside them Challenges, a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
         },
         {
           at: 'nav.biz',
@@ -529,7 +529,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 1,
+      v: 3,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,
@@ -538,50 +538,50 @@ export const TOURS = {
         {
           at: 'sales.views',
           go: 'co.sales',
-          t: 'Sales, five ways',
-          s: 'Today, the pipeline, a list, your calls and a report. The people you are looking at are a sample pipeline: invented and marked Sample. Nothing here is saved, sent or counted.',
+          t: 'Sales, three ways',
+          s: 'Today, the pipeline and your numbers. The people you are looking at are a sample pipeline: invented and marked Sample. Nothing here is saved, sent or counted.',
         },
         {
-          at: 'sales.today',
+          at: 'sales.work',
           go: 'co.sales',
-          t: 'Today: who is waiting on you',
-          s: 'New enquiries to answer, follow-ups that fall due and people going quiet, in the order to work through them. When it is empty you are up to date.',
+          t: 'Work my list',
+          s: 'Everyone waiting on you, new first, one after another. Each opens with the one thing to do, and Next takes you to the following person.',
         },
         {
           at: 'sales.board',
           go: 'co.salesBoard',
           t: 'The pipeline',
-          s: 'Every stage, from new to a yes, with who is in it. Move someone as things change: a no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
+          s: 'Every stage, from new to a yes, with who is in it. A no asks for the reason, not now asks for a day to come back, and a yes asks what was agreed.',
         },
         {
           at: 'sales.add',
           go: 'co.salesBoard',
-          t: 'Adding someone',
-          s: 'Anyone who asks about coaching, with where they came from. Someone who applies from your page arrives by themselves, and the same person is never added twice.',
+          t: 'Adding someone in one line',
+          s: 'Type or paste what you know: a name, their Instagram, a number, where they saw you. Ember sorts it into fields for you to check. Someone who applies from your page arrives by themselves.',
         },
         {
-          at: 'sales.reach',
+          at: 'sales.journey',
           go: 'co.salesLead',
-          t: 'Reach them',
-          s: 'These open WhatsApp, Instagram or email. Use a script fills in your own words first, ready to change. Ember sends nothing to a lead by itself: you send it, then note what was said.',
+          t: 'Where they are',
+          s: 'Every stage they have been through and how long each took. Tap a stage ahead to move them there.',
         },
         {
-          at: 'sales.next',
+          at: 'sales.move',
           go: 'co.salesLead',
-          t: 'Always a next step',
-          s: 'What you promised to do and by when. It shows on Today on its day, so nobody is forgotten after a good first chat.',
+          t: 'The next move',
+          s: 'The one thing to do now, worked out by rules from what is on their page: reply, book the call, get ready for it, or follow up. Ember sends nothing to a lead by itself.',
         },
         {
           at: 'sales.timeline',
           go: 'co.salesLead',
-          t: 'Everything that happened',
-          s: 'Each message you noted, each call and each move, newest first. It is your own record and the lead never sees it.',
+          t: 'One conversation',
+          s: 'What you and they said reads down like a chat, with calls and moves between. It is your own record and the lead never sees it.',
         },
         {
-          at: 'sales.report',
-          go: 'co.salesReport',
-          t: 'The report',
-          s: 'Leads in, calls booked, who showed and who said yes for the period you choose. A rate with only a few people behind it is shown as a count, never as a percentage.',
+          at: 'area.setup',
+          go: 'co.sales',
+          t: 'Set up, always here',
+          s: 'Your booking, what you sell, your stages, scripts and questions in one place, each ticked once it is saved. Set up stays at the top of Sales, and How this works beside it brings this tour back.',
         },
       ],
     },
@@ -762,7 +762,8 @@ export const TOUR_LEFT_OUT = {
     'nav.team':
       "Team is for a business with several coaches; a chapter for it is the owner's decision, and the Sample clients have no team",
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
-    'nav.journeys': 'With an account challenges are part of Community, which the Reaching your clients chapter lights',
+    'nav.journeys':
+      'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
     'nav.money':
       'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
     'nav.ai':

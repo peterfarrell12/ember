@@ -1367,6 +1367,17 @@ export function coachingApi(client, userId) {
     salesHome: () => rpc('sales_home', {}),
     /** Owner: the workspace's settings, stages included. */
     salesSettingsSave: body => rpc('sales_settings_save', { p: body }),
+    /** Owner: booking in one step. One kind of call ('quick'), hours where none are, the booking page on;
+     *  nothing else in the settings is touched. Returns { ok, type_id, booking, hours, type }. */
+    salesCallTypeQuick: (len, week = null, name = null, desc = null, tz = null, replace = false) =>
+      rpc('sales_call_type_quick', {
+        p_len: len,
+        p_week: week,
+        p_name: name,
+        p_desc: desc,
+        p_tz: tz,
+        p_replace: replace,
+      }),
     /** Every lead of a workspace the caller may see. */
     salesLeads: ws => rpc('sales_leads', { p_ws: ws }),
     /** One lead in full: { lead, tasks, events, more }; `before` pages back through its history. */

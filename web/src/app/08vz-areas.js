@@ -1,6 +1,7 @@
 /* ================= the coach's eight areas (build thread 35, December 2026) =================
    The side bar (coSidebar in 08p-codesk.js) and the phone's More (cmMore in 08vq-command.js) are laid out as
-   Coach Command, then two headings, Coaching and Business, then Ember AI and Settings. This file holds the
+   Coach Command, then four folding groups (Clients, Library, Community, Business; sbGroup in 08p-codesk.js),
+   then Ember AI and Settings. This file holds the
    pages that are new as entries: Marketing (tab `mkt`, Your page for now), Money (tab `money`, web only) and
    Community (tab `community`, which shows group chats and challenges as one page with a row of chips).
    Sales keeps the tab `biz`, so every older way into Business lands on it. Each area's own thread fills its
