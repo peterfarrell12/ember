@@ -48,6 +48,25 @@ export function lightSuggest(c) {
 }
 
 /**
+ * Why Ember suggests a colour, in the words of the signals that made it, so a dashed card says where it came from.
+ * The same rules as lightSuggest, in the same order; a paused client has none.
+ * @param {{ state?: string, missed?: boolean, late?: boolean, idle?: number | null }} c
+ * @returns {string[]}
+ */
+export function lightWhy(c) {
+  if (c.state === 'paused') return [];
+  const out = [];
+  if (c.missed) out.push('Missed a whole check-in');
+  if (c.idle != null && c.idle >= 7) out.push('Nothing from them for ' + c.idle + ' days');
+  if (out.length) return out;
+  if (c.late) out.push('Check-in overdue');
+  if (c.state === 'look') out.push('Something they share needs a look');
+  if (c.state === 'quiet') out.push('Gone quiet');
+  if (out.length) return out;
+  return ['Check-ins in and nothing flagged'];
+}
+
+/**
  * Compliance: how much of the week's plan was kept, as a whole percentage, from what the client shares. It is
  * the average of the parts there are figures for: days of food on target, sessions done against planned, and
  * habits kept against asked. A part with nothing asked or nothing shared is left out; with no part at all there
@@ -130,3 +149,23 @@ export function briefLines(d) {
     );
   return out.slice(0, 5);
 }
+
+// Coach Command's week (cmweek.js) reaches the numbered files through this module, so the generated
+// module-globals.d.ts is not renumbered while other branches change it; give it its own line in build/app-source.js
+// once they are merged, and take this out.
+export {
+  REV_DID,
+  REV_MAX,
+  cmWeekKey,
+  cmWeekBefore,
+  revDayClean,
+  revClean,
+  snapClean,
+  snapPut,
+  movedThisWeek,
+  lightCounts,
+  weekCompare,
+  revDue,
+  cmSources,
+  notCountedLine,
+} from './cmweek.js';

@@ -84,7 +84,7 @@ function tuHome() {
   const tab = TU.side === 'coach' ? coHomeTab() : 'today';
   if (S.tab !== tab) A.tab({ tab });
   // the coaching cards are on the Coaching half of Command
-  if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() === 'b') A.cmHalf({ h: 'c' });
+  if (TU.side === 'coach' && typeof cmHalf === 'function' && cmHalf() !== 'c') A.cmHalf({ h: 'c' });
 }
 /* a Sales screen for the tour, always on the sample pipeline and never on the coach's own people */
 async function tuSales(then) {
@@ -369,7 +369,7 @@ async function tuGoto(i, dir = 1) {
 /* a step with no name of its own (an opening card) is "there" when its move has nothing left to do */
 function tuAt(go) {
   if (go === 'co.home')
-    return !sheets.length && S.tab === coHomeTab() && !(typeof cmHalf === 'function' && cmHalf() === 'b');
+    return !sheets.length && S.tab === coHomeTab() && !(typeof cmHalf === 'function' && cmHalf() !== 'c');
   if (go === 'me.today') return !sheets.length && S.tab === 'today' && S.date === today();
   return false;
 }
