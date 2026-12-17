@@ -168,6 +168,23 @@ for (const [tab, a, name, rows] of AREAS3)
     await shot(d3, `ah-${a}-setup-1440`);
     await act(d3, 'close');
   });
+for (const [tab, name] of [
+  ['money', 'Money'],
+  ['ai', 'Ember AI'],
+  ['team', 'Team'],
+  ['mkt', 'Marketing'],
+])
+  await step(`${name}'s welcome card has Show me round, which starts its own chapter`, async () => {
+    await act(d3, 'tab', { tab });
+    await settle(d3, 500);
+    await d3.click('#ahTour');
+    await d3.waitForSelector('#tour .tu-card');
+    await settle(d3, 500);
+    assert.match(await d3.innerText('#tour .tu-ch'), new RegExp(name + ', [0-9]+ of'));
+    await shot(d3, `ah-${tab}-tour-1440`);
+    await d3.keyboard.press('Escape');
+    await d3.waitForFunction(() => !document.querySelector('#tour'));
+  });
 await step('Money: a fee and a term asks whose, then opens the term sheet that was there', async () => {
   await act(d3, 'tab', { tab: 'money' });
   await settle(d3, 400);

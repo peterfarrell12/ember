@@ -439,11 +439,12 @@ function askMeterHtml() {
   if (!ailOn()) return '';
   aiMineLoad();
   const m = AIL.mine;
-  if (!m) return `<div class="ai-meter" id="aiMeter"><span class="tiny muted">Today’s allowance…</span></div>`;
+  if (!m)
+    return `<div class="ai-meter" id="aiMeter" data-tour="ai.meter"><span class="tiny muted">Today’s allowance…</span></div>`;
   const b = m.desk,
     left = Math.max(0, b.of - b.used),
     pct = b.of ? Math.min(100, Math.round((b.used / b.of) * 100)) : 0;
-  return `<div class="ai-meter" id="aiMeter" role="img" aria-label="${fmt(left)} of ${fmt(b.of)} Ember AI requests left today"><div class="between"><b>${fmt(left)} left today</b><span class="tiny muted">of ${fmt(b.of)}${askSeat() ? '' : ' for your clients'}</span></div><div class="ai-bar"><i class="${pct >= 80 ? 'hot' : ''}" style="width:${pct}%"></i></div><span class="tiny muted">It starts again at midnight. <button class="link" data-act="stOpen" data-sec="ai">This month by kind</button></span></div>`;
+  return `<div class="ai-meter" id="aiMeter" data-tour="ai.meter" role="img" aria-label="${fmt(left)} of ${fmt(b.of)} Ember AI requests left today"><div class="between"><b>${fmt(left)} left today</b><span class="tiny muted">of ${fmt(b.of)}${askSeat() ? '' : ' for your clients'}</span></div><div class="ai-bar"><i class="${pct >= 80 ? 'hot' : ''}" style="width:${pct}%"></i></div><span class="tiny muted">It starts again at midnight. <button class="link" data-act="stOpen" data-sec="ai">This month by kind</button></span></div>`;
 }
 function askMeterDraw() {
   const el = $('#aiMeter');
@@ -560,13 +561,13 @@ function askWhereHtml() {
       ),
       row(true, 'search', 'How do I', 'Answers from Ember’s own notes on how it works', 'askOpen', 'data-q=""'),
     ].join('');
-  return `<section class="card stack" id="aiWhere"><h2>Where Ember AI works</h2><div class="st-l">${rows}</div></section>`;
+  return `<section class="card stack" id="aiWhere" data-tour="ai.where"><h2>Where Ember AI works</h2><div class="st-l">${rows}</div></section>`;
 }
 function askKnowsHtml() {
   const on = typeof memOn === 'function' && memOn();
   if (on) memLoad();
   const s = memSummary(on && MEMO.rows ? MEMO.rows : [], !!CO.tone);
-  return `<section class="card stack" id="aiKnows"><h2>What Ember AI knows about you</h2><p class="small ${s ? '' : 'muted'}">${s ? esc(s) + '.' : 'Nothing yet. Tell it how you write and a few facts about your business, and its drafts will sound like you and get your offer right.'}</p><p class="tiny muted">Only what you type in yourself, or save with Remember this. Nothing about a client or a lead is kept, and you can read and delete every line.</p><button class="btn sm ghost" data-act="${on ? 'memOpen' : 'coToneEdit'}" id="aiKnowsGo" style="align-self:flex-start">${s ? 'See and change it' : 'Set it up'}</button></section>`;
+  return `<section class="card stack" id="aiKnows" data-tour="ai.knows"><h2>What Ember AI knows about you</h2><p class="small ${s ? '' : 'muted'}">${s ? esc(s) + '.' : 'Nothing yet. Tell it how you write and a few facts about your business, and its drafts will sound like you and get your offer right.'}</p><p class="tiny muted">Only what you type in yourself, or save with Remember this. Nothing about a client or a lead is kept, and you can read and delete every line.</p><button class="btn sm ghost" data-act="${on ? 'memOpen' : 'coToneEdit'}" id="aiKnowsGo" style="align-self:flex-start">${s ? 'See and change it' : 'Set it up'}</button></section>`;
 }
 function viewEmberAi() {
   const desk = coDesk(),
@@ -580,7 +581,7 @@ function viewEmberAi() {
   return `<div class="aip ${desk ? 'aip-desk' : ''}" id="aiPage" data-tour="ai.page">${areaHead('Ember AI', 'Ask it anything about your coaching. It prepares, and you send.', `<span class="row ah-bar">${ahButtons('ai')}</span>`)}${ahWelcome('ai')}
     ${askStateHtml()}
     <div class="aip-g"><div class="aip-m stack">
-      <section class="card stack" id="aiAsk"><div class="between"><h2>Ask</h2><span class="src e">Ember AI</span></div>${AI.sample ? askBoxHtml({ cid: '', lid: '' }) + askListHtml() : `<p class="small muted">Asking is off while Ember AI is not available.</p>`}</section>
+      <section class="card stack" id="aiAsk" data-tour="ai.ask"><div class="between"><h2>Ask</h2><span class="src e">Ember AI</span></div>${AI.sample ? askBoxHtml({ cid: '', lid: '' }) + askListHtml() : `<p class="small muted">Asking is off while Ember AI is not available.</p>`}</section>
       ${cards}${askTrayHtml()}
     </div><div class="aip-s stack">
       ${askMeterHtml() ? `<section class="card stack" id="aiToday"><h2>Today</h2>${askMeterHtml()}</section>` : ''}

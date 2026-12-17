@@ -160,7 +160,7 @@ const tmHead = (title, sub, right = '') => {
 function tmNone() {
   const me = (CG.page && CG.page.name) || P.coachName || '';
   return `${tmHead('Team', 'For a coaching business with more than one coach')}
-  <section class="card stack" id="tmMake"><h2>Start a team</h2>
+  <section class="card stack" id="tmMake" data-tour="team.start"><h2>Start a team</h2>
     <p class="small">You invite your coaches, and each keeps their own clients. A client who switches it on can also be seen by you: where they stand, their check-ins and the conversation with their coach, which you can write in. Nothing is shared until a client says yes.</p>
     <label class="f">The team’s name<input class="inp" id="tmName" maxlength="40" placeholder="Your business" autocomplete="organization"></label>
     <label class="f">Your name, as coaches and clients will read it<input class="inp" id="tmMe" maxlength="40" value="${esc(me)}" autocomplete="name"></label>

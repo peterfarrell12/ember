@@ -59,6 +59,8 @@ const person = async (width, height = 900, colorScheme = 'light', fresh = false)
   await ctx.addInitScript({ path: proto + 'mock.js' });
   // Ember challenges live on the server: the stand-in gives Hub one to join, so the tour's step on it is walked
   await ctx.addInitScript({ path: fileURLToPath(new URL('./challenges-stand.js', import.meta.url)) });
+  // a team lives on the server too: the stand-in switches the Team page on, with no team yet, for its chapter
+  await ctx.addInitScript({ path: fileURLToPath(new URL('./team-stand.js', import.meta.url)) });
   await ctx.addInitScript(() => {
     localStorage.setItem('ember:device-only', '1');
     localStorage.setItem('ember:guided', '1');
@@ -173,7 +175,22 @@ const clientsNow = pg =>
 /* what this mode can show: without a real account there are no Forms or Broadcasts to point at, and the side
    bar on a computer has no "Reach your clients" (a phone's Library still has the sample group and Automations) */
 // (Your page, the one-screen Add a client and Get set up need coaching on; the switch needs the coach terms)
-const NO_ACCOUNT = ['nav.forms', 'nav.casts', 'add.form', 'add.next', 'add.pick', 'setup.card'];
+// Marketing's own views, the payments logged, today's allowance and a team's own page need an account and a team
+const NO_ACCOUNT = [
+  'nav.forms',
+  'nav.casts',
+  'add.form',
+  'add.next',
+  'add.pick',
+  'setup.card',
+  'mkt.live',
+  'mkt.sources',
+  'mkt.views',
+  'money.typed',
+  'ai.meter',
+  'team.tabs',
+  'team.coaches',
+];
 const expected = (id, desk) =>
   tourSteps(
     [...TOURS.coach, ...TOURS.me].find(c => c.id === id),

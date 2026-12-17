@@ -697,5 +697,5 @@ function trmMoneyCard() {
             '',
           )}</div><div class="grp">Latest</div><div class="trm-pays">${rows}</div>${pays.length > 8 ? `<p class="tiny muted">And ${pays.length - 8} more.</p>` : ''}`
       : '<p class="small muted">Nothing logged yet. A payment logged on a client\'s Billing, or with a sale in Sales, shows here.</p>';
-  return `<section class="card stack" id="mnTyped"><div class="between"><h2>Payments you logged</h2><span class="pill">Typed in</span></div>${body}<p class="tiny muted">Fees, packs and sales you typed in, less refunds. Coach Command counts the same.</p></section>`;
+  return `<section class="card stack" id="mnTyped" data-tour="money.typed"><div class="between"><h2>Payments you logged</h2><span class="pill">Typed in</span></div>${body}<p class="tiny muted">Fees, packs and sales you typed in, less refunds. Coach Command counts the same.</p></section>`;
 }

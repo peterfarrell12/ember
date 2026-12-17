@@ -50,7 +50,7 @@ export const AREA_HELP = {
     tab: 'mkt',
     s: 'How people find you: your page, a tracked link for each place you post, what to post each week, and email to people who said yes to it. Ember posts nothing for you.',
     flow: ['You post', 'They visit', 'They enquire', 'Sales'],
-    ch: '',
+    ch: 'co-mkt',
     ready: true,
   },
   money: {
@@ -58,7 +58,7 @@ export const AREA_HELP = {
     tab: 'money',
     s: 'What each client pays you and when: their term and fee, what is owed and who renews soon. Every amount is your own typing unless a client pays through Ember.',
     flow: ['Agree a fee', 'Log or take payment', 'See what is owed', 'Renewals'],
-    ch: '',
+    ch: 'co-money',
     ready: true,
   },
   ai: {
@@ -66,7 +66,7 @@ export const AREA_HELP = {
     tab: 'ai',
     s: 'Ember AI drafts and you decide. Ask it about a client, a lead or your week; it never sends anything by itself, and you can see and wipe what it knows about your business.',
     flow: ['You ask', 'It drafts', 'You check', 'You send'],
-    ch: '',
+    ch: 'co-ai',
     ready: true,
   },
   community: {
@@ -82,7 +82,7 @@ export const AREA_HELP = {
     tab: 'team',
     s: 'Coaches, setters and closers working with you. Each coach keeps their own clients; you see their figures, and a client only if they agreed.',
     flow: ['Invite', 'They coach', 'You see the figures', 'You help'],
-    ch: '',
+    ch: 'co-team',
     ready: true,
   },
 };
