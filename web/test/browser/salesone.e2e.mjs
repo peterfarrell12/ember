@@ -157,7 +157,7 @@ await step('Work my list: from Today, one person after another, to its end', asy
 
 await step('one Setup page: rows ticked from what is saved, each opening its editor', async () => {
   await act(desk, 'slHome');
-  await desk.click('#slSetupBtn');
+  await desk.click('#ahSetBtn');
   await desk.waitForSelector('#slSetup');
   assert.match(await desk.innerText('#slSetup'), /Get it working/);
   assert.match(await desk.innerText('#slSetup'), /Make it yours/);

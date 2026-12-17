@@ -239,9 +239,9 @@ function slPage() {
   const sub = SLS.leads.length
     ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`
     : 'Everyone who asks about coaching, from the first message to the day they start';
-  const right = `${slOwner() ? `<button class="btn sm ghost" data-act="slSetup" id="slSetupBtn" data-tour="sales.setup">${ic('sliders')} Set up</button>` : ''}<button class="btn sm ember" data-act="slQuick" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`;
+  const right = `${ahButtons('sales')}<button class="btn sm ember" data-act="slQuick" id="slAddBtn" data-tour="sales.add" aria-label="Add a lead">${ic('plus')}<span class="ah-w"> Add a lead</span></button>`;
   return wrap(
-    `${slHead('Sales', sub, right)}${slSampleNote()}${slNineNote()}${slBar(view)}${
+    `${slHead('Sales', sub, right)}${ahWelcome('sales')}${slSampleNote()}${slNineNote()}${slBar(view)}${
       view === 'calls'
         ? slCalls()
         : view === 'report'
@@ -425,6 +425,7 @@ function slEmpty() {
     <p class="muted">Add someone who asked about coaching, and Ember keeps what was said, what you promised to do next and where they stand. ${page ? 'Anyone who applies from your page arrives here by themselves.' : ''}</p>
     <div class="row sl-empty-a"><button class="btn ember" data-act="slAdd">${ic('plus')} Add your first lead</button>${SLS.sample ? '' : `<button class="btn ghost" data-act="slSampleOn" id="slSampleOn">See it with sample people</button>`}</div>
     <p class="tiny muted">Sample people are invented and marked Sample. They are never saved or counted.</p>
+    ${ahCanSet('sales') && !SLS.sample && !setupCount(ahRows('sales')).all ? `<p class="small sl-empty-set">People can also arrive by themselves once your booking page or enquiry form is on. <button class="link" data-act="ahSetup" data-a="sales" id="slEmptySet">Set up Sales</button></p>` : ''}
   </section>`;
 }
 /* a read already under way finishes first, or the one asked for here would be passed over */
@@ -469,7 +470,8 @@ function slFoot() {
     links.push(`<button class="link" data-act="slView" data-v="page">${ic('flag')} Your page</button>`);
   if (!SLS.sample && slOwner() && coachingOn() && !isNative() && typeof moneyPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Money</button>`);
-  // stages, booking, what you sell and scripts are on the Setup page now
+  // the owner's stages, booking, what you sell and scripts are on the Setup page (Set up in the header)
+  if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
   return links.length ? `<div class="sl-foot">${links.join('')}</div>` : '';
 }
 

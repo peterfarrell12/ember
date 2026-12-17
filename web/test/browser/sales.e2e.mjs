@@ -264,7 +264,8 @@ await step(
 );
 await step('a stage is renamed and the board follows; one with people in it cannot be taken away', async () => {
   await home(desk, 'board');
-  await act(desk, 'slSetup');
+  await desk.click('#ahSetBtn');
+  await desk.waitForSelector('#slSetup');
   await desk.click('#slStagesBtn');
   await desk.waitForSelector('#slEd');
   await desk.locator('#slEd input[value="Talking"]').fill('In the DMs');
@@ -315,7 +316,8 @@ await step('a setter sees the pipeline with no money on it and cannot change the
   await act(seat, 'slView', { v: 'board' });
   await seat.waitForSelector('#slBoard');
   assert.doesNotMatch(await seat.innerText('#slPage'), /€/);
-  assert.equal(await seat.locator('#slStagesBtn').count(), 0);
+  assert.equal(await seat.locator('#ahSetBtn').count(), 0);
+  assert.equal(await seat.locator('#ahHow').count(), 1);
   await act(seat, 'slAdd');
   assert.equal(await seat.locator('#slVal').count(), 0);
   assert.deepEqual(seat.qaErrors, []);
@@ -478,6 +480,8 @@ for (const [width, theme] of [
     await ph.waitForSelector('#slcBkTimes .slc-time');
     assert.equal(await overflow(ph, '#slcBk *:not(.slc-days *)'), 0);
     await shot(ph, `sales-book-${width}`);
+    // tomorrow, as the computer's step does: late in the day today may have fewer than two times left
+    await ph.click('#slcBkDays .slc-day:nth-child(2)');
     await ph.click('#slcBkTimes .slc-time:nth-child(2)');
     await ph.click('#slcBkGo');
     await ph.waitForSelector('#slcWdT');

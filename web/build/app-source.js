@@ -112,6 +112,7 @@ export const MODULES = [
   'salestidy.js',
   'salesnext.js',
   'salesone.js',
+  'areahelp.js',
   'sales.js',
   'calfeed.js',
   'myprogress.js',

@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 4,
+      v: 5,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -60,7 +60,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'phone',
           t: 'More',
-          s: 'Every other page, under Coaching and Business: check-ins, your Library, habits, forms, Community, Sales, Marketing and Settings.',
+          s: 'Every other page, in the side bar’s groups: Clients, Library, Community and Business, then adding clients and Settings. A heading folds its group away.',
         },
         {
           at: 'nav.msgs',
@@ -319,7 +319,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 6,
+      v: 7,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -340,8 +340,8 @@ export const TOURS = {
         {
           at: 'nav.community',
           go: 'co.reach',
-          t: 'Community',
-          s: 'Group chats with several clients at once, and challenges: a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
+          t: 'Group chats and challenges',
+          s: 'Under Community: group chats with several clients at once, and beside them Challenges, a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
         },
         {
           at: 'nav.biz',
@@ -529,7 +529,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 2,
+      v: 3,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,
@@ -578,10 +578,10 @@ export const TOURS = {
           s: 'What you and they said reads down like a chat, with calls and moves between. It is your own record and the lead never sees it.',
         },
         {
-          at: 'sales.setup',
+          at: 'area.setup',
           go: 'co.sales',
-          t: 'Setup in one place',
-          s: 'Your booking, what you sell, your stages, scripts and questions, each ticked once it is done.',
+          t: 'Set up, always here',
+          s: 'Your booking, what you sell, your stages, scripts and questions in one place, each ticked once it is saved. Set up stays at the top of Sales, and How this works beside it brings this tour back.',
         },
       ],
     },
@@ -762,7 +762,8 @@ export const TOUR_LEFT_OUT = {
     'nav.team':
       "Team is for a business with several coaches; a chapter for it is the owner's decision, and the Sample clients have no team",
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
-    'nav.journeys': 'With an account challenges are part of Community, which the Reaching your clients chapter lights',
+    'nav.journeys':
+      'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
     'nav.money':
       'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
     'nav.ai':
