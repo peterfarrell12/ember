@@ -143,6 +143,6 @@ test('group lines are counted, and a welcome is only a start for the coach to fi
   assert.equal(welcomeWords('Conor B'), 'Welcome, Conor B! ');
   assert.equal(welcomeWords(''), 'Welcome! ');
   assert.equal(agoWords(ago(30), NOW), 'yesterday');
-  assert.deepEqual(communityFacts(h), { chats: 2, joined: 2, pinned: 1, journeys: 1, everyone: 0 });
-  assert.deepEqual(communityFacts(null), { chats: 0, joined: 0, pinned: 0, journeys: 0, everyone: 0 });
+  assert.deepEqual(communityFacts(h), { chats: 2, joined: 2, pinned: 1, journeys: 1, everyone: 0, rhythm: 0 });
+  assert.deepEqual(communityFacts(null), { chats: 0, joined: 0, pinned: 0, journeys: 0, everyone: 0, rhythm: 0 });
 });

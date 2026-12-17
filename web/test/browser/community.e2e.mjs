@@ -110,13 +110,53 @@ await step('Got it puts the welcome away; How this works brings it back', async 
 await step('Set up: three rows to get it working, none ticked by the sample, and where it connects', async () => {
   await desk.click('#ahSetBtn');
   await desk.waitForSelector('#ahSetup');
-  for (const k of ['chat', 'people', 'pin', 'journey', 'everyone'])
+  for (const k of ['chat', 'people', 'pin', 'rhythm', 'journey', 'everyone'])
     assert.equal(await desk.locator('#ahR-' + k).count(), 1, k);
   assert.equal(await desk.locator('#ahSetup .ah-row.done').count(), 0);
   assert.match(await desk.innerText('#ahSetup'), /0 of 3 to get it working/);
   for (const k of ['clients', 'habits', 'library']) assert.equal(await desk.locator('#ahL-' + k).count(), 1, k);
   await shot(desk, 'cmy-setup-1440-light');
   await act(desk, 'closeAll');
+  assert.deepEqual(desk.qaErrors, []);
+});
+await step('the sample chat has a poll and a live call; an answer shows the shares and is not kept', async () => {
+  await act(desk, 'tab', { tab: 'groups' });
+  await act(desk, 'grOpen', { id: 'sample' });
+  await desk.waitForSelector('#gcBody .gc-poll');
+  assert.match(await desk.innerText('#gcBody .gc-call'), /Live Q and A: your first month/);
+  assert.match(await desk.innerText('#gcBody .gc-call'), /4 going/);
+  assert.match(await desk.innerText('#gcBody .gc-poll'), /Saturday\s*50%/);
+  assert.match(await desk.innerText('#gcBody .gc-poll'), /Nobody sees who chose what/);
+  // the coach's composer offers both, and a poll's sheet checks its options before anything is posted
+  assert.equal(await desk.locator('.gc-opts [data-act="gcCall"]').count(), 0); // a sample has no composer options
+  await act(desk, 'gcPoll');
+  await desk.waitForSelector('#gqPq');
+  await desk.fill('#gqPq', 'Which day?');
+  await desk.locator('.gq-po').first().fill('Saturday');
+  await act(desk, 'gcPollGo');
+  await settle(desk, 150);
+  assert.equal(await desk.locator('#gqPq').count(), 1, 'one option is not a poll');
+  await desk.locator('.gq-po').nth(1).fill('Sunday');
+  await act(desk, 'gcPollGo');
+  await settle(desk, 200);
+  assert.equal(await desk.locator('#gqPq').count(), 0);
+  await shot(desk, 'cmy-chat-ask-1440-light');
+  await act(desk, 'closeAll');
+  assert.deepEqual(desk.qaErrors, []);
+});
+await step('an answer on the sample: counts change, an answer is taken back, and nothing is kept', async () => {
+  await act(desk, 'tab', { tab: 'groups' });
+  await act(desk, 'grOpen', { id: 'sample' });
+  await desk.waitForSelector('#gcBody .gc-poll');
+  await act(desk, 'gcVote', { id: '80', c: '1' });
+  await settle(desk, 150);
+  assert.match(await desk.innerText('#gcBody .gc-poll'), /7 answers/);
+  await act(desk, 'gcVote', { id: '80', c: '1' });
+  await settle(desk, 150);
+  assert.match(await desk.innerText('#gcBody .gc-poll'), /6 answers/);
+  await act(desk, 'gcVote', { id: '81', c: '0' });
+  await settle(desk, 150);
+  assert.match(await desk.innerText('#gcBody .gc-call'), /5 going/);
   assert.deepEqual(desk.qaErrors, []);
 });
 await step('the command bar finds the Overview by its name', async () => {

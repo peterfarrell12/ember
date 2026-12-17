@@ -222,7 +222,7 @@ export function salesLinks(f) {
 
 /**
  * What Community needs, read from the home's own answer (community_home, or the sample worked out on the device).
- * @param {{ chats?: number, joined?: number, pinned?: number, journeys?: number, everyone?: number }} f
+ * @param {{ chats?: number, joined?: number, pinned?: number, journeys?: number, everyone?: number, rhythm?: number }} f
  * @returns {SetupRow[]}
  */
 export function communitySetup(f) {
@@ -254,6 +254,15 @@ export function communitySetup(f) {
       done: n(f.pinned) > 0,
       go: 'Write it',
       act: 'cmhPin',
+    },
+    {
+      k: 'rhythm',
+      part: 'yours',
+      t: 'A weekly post',
+      s: 'Your own words, posted by itself on a day and time each week: a Monday question, a Friday photo. Nothing is written for you.',
+      done: n(f.rhythm) > 0,
+      go: 'Set one',
+      act: 'cmhRhythm',
     },
     {
       k: 'journey',

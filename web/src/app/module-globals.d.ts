@@ -608,6 +608,12 @@ declare global {
   const ownJourney: typeof m44.ownJourney;
   const REACTS: typeof m44.REACTS;
   const cleanRef: typeof m44.cleanRef;
+  const cleanCall: typeof m44.cleanCall;
+  const cleanPoll: typeof m44.cleanPoll;
+  const callState: typeof m44.callState;
+  const pollShares: typeof m44.pollShares;
+  const rhythmWhen: typeof m44.rhythmWhen;
+  const cleanRhythm: typeof m44.cleanRhythm;
   const groupsApi: typeof m44.groupsApi;
   const OPEN_MAX: typeof m45.OPEN_MAX;
   const OPEN_MIN: typeof m45.OPEN_MIN;

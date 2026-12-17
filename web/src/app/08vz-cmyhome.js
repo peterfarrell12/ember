@@ -17,7 +17,9 @@ async function cmhLoad(force = false) {
   if (!grOn() || CMH.busy || (!force && CMH.home !== undefined && Date.now() - CMH.at < 20000)) return;
   CMH.busy = true;
   try {
-    CMH.home = await (await grApi()).home();
+    const api = await grApi(),
+      [home, rhythms] = await Promise.all([api.home(), api.rhythms(null).catch(() => [])]);
+    CMH.home = home ? { ...home, rhythms: rhythms || [] } : home;
   } catch (e) {
     CMH.home = CMH.home || null;
   }
@@ -139,7 +141,12 @@ function cmhHome() {
       ? `<div class="cmh-gs">${lines
           .map(
             l =>
-              `<button class="cmh-g" data-act="${l.kind === 'journey' ? 'jrOpen' : 'grOpen'}" data-id="${esc(String(l.id))}"><span class="cmh-ic">${l.kind === 'journey' ? wayIcon('train') : ic('chat')}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="small ell">${esc(l.name)}</b>${l.kind === 'journey' ? '<span class="pill">Journey</span>' : ''}${l.to_all && l.kind === 'chat' ? '<span class="pill">Everyone</span>' : ''}</span><span class="tiny muted" style="display:block">${esc(groupLine(l, now, td))}</span></span>${ic('chev-r')}</button>`,
+              `<button class="cmh-g" data-act="${l.kind === 'journey' ? 'jrOpen' : 'grOpen'}" data-id="${esc(String(l.id))}"><span class="cmh-ic">${l.kind === 'journey' ? wayIcon('train') : ic('chat')}</span><span class="grow" style="min-width:0"><span class="row" style="gap:6px"><b class="small ell">${esc(l.name)}</b>${l.kind === 'journey' ? '<span class="pill">Journey</span>' : ''}${l.to_all && l.kind === 'chat' ? '<span class="pill">Everyone</span>' : ''}</span><span class="tiny muted" style="display:block">${esc(groupLine(l, now, td))}${(
+                h.rhythms || []
+              )
+                .filter(r => r.on && r.group === l.id && !l.closed)
+                .map(r => ` Weekly post ${rhythmWhen(r)}.`)
+                .join('')}</span></span>${ic('chev-r')}</button>`,
           )
           .join('')}</div>`
       : cmhStart(true)

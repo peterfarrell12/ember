@@ -305,9 +305,17 @@ export function groupLine(l, now, today) {
 export const welcomeWords = name =>
   `Welcome, ${String(name || '').trim() || 'and welcome'}! `.replace('Welcome, and welcome! ', 'Welcome! ');
 
-/** the counts the Set up page reads, from the home's own answer @param {{ setup?: any, groups?: any[] } | null | undefined} home */
+/** the counts the Set up page reads, from the home's own answer @param {{ setup?: any, groups?: any[], rhythms?: any[] } | null | undefined} home */
 export function communityFacts(home) {
   const s = (home && home.setup) || {},
     everyone = ((home && home.groups) || []).filter(l => l.kind === 'chat' && l.to_all && !l.closed).length;
-  return { chats: s.chats || 0, joined: s.joined || 0, pinned: s.pinned || 0, journeys: s.journeys || 0, everyone };
+  const rhythm = ((home && home.rhythms) || []).filter((/** @type {any} */ r) => r.on).length;
+  return {
+    chats: s.chats || 0,
+    joined: s.joined || 0,
+    pinned: s.pinned || 0,
+    journeys: s.journeys || 0,
+    everyone,
+    rhythm,
+  };
 }

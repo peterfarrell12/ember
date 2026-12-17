@@ -99,6 +99,9 @@
   .cmh-r {
     flex-wrap: wrap;
   }
+  .cmh-r > .grow {
+    flex: 1 1 calc(100% - 34px - var(--s3) - 1px);
+  }
   .cmh-r .btn {
     margin-left: calc(34px + var(--s3));
   }
@@ -106,4 +109,94 @@
   .cmy-bar .ah-n {
     display: none;
   }
+}
+
+/* round 2: a call and a poll inside a group chat's bubble */
+.gc-ask {
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  min-width: min(240px, 100%);
+}
+.bub.me .gc-ask {
+  color: var(--ink);
+}
+.gc-ask .cmh-ic {
+  width: 30px;
+  height: 30px;
+}
+.gc-call[data-st='over'] {
+  opacity: 0.7;
+}
+.gc-tally {
+  color: var(--muted);
+}
+.gc-opts-l {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gc-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  width: 100%;
+}
+button.gc-opt {
+  cursor: pointer;
+}
+.gc-opt.on {
+  border-color: var(--ember);
+}
+.gc-opt > :not(.gc-bar) {
+  position: relative;
+}
+.gc-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ember-soft);
+}
+.gc-opt .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--ember);
+}
+.gc-ans button {
+  min-height: 36px;
+}
+
+.gc-ask a.btn {
+  text-decoration: none;
+  align-self: flex-start;
+}
+.gc-ask .grow {
+  text-align: left;
+}
+.gc-ask .gc-opt .grow {
+  font-size: 14px;
+}
+.bub.me .gc-ask span {
+  opacity: 1;
+}
+.gc-ask small {
+  font-size: 12px;
 }

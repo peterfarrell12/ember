@@ -95,7 +95,7 @@ test('Community: three rows get it working, each ticks from what is saved, and e
   const none = communitySetup({});
   assert.ok(none.every(r => !r.done));
   assert.deepEqual(setupCount(none), { done: 0, n: 3, all: false });
-  const all = communitySetup({ chats: 1, joined: 1, pinned: 1, journeys: 1, everyone: 1 });
+  const all = communitySetup({ chats: 1, joined: 1, pinned: 1, journeys: 1, everyone: 1, rhythm: 1 });
   assert.ok(all.every(r => r.done));
   // asking clients in is not done by a chat with nobody in it
   assert.equal(communitySetup({ chats: 2 }).find(r => r.k === 'people').done, false);

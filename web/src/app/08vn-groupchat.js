@@ -81,8 +81,45 @@ function gcSampleData(g) {
       body: "Is it fine to swap Thursday's session to Saturday this week?",
       at: addDays(today(), -1) + 'T20:30:00Z',
     });
+  // a poll and a live call from the coach, with invented answers, so a coach sees how both read
+  out.push(
+    {
+      id: 80,
+      coach: true,
+      mine: true,
+      name: '',
+      body: 'Which morning suits for the group walk?',
+      ref: { k: 'poll', o: ['Saturday', 'Sunday', 'Either is fine'] },
+      at: addDays(today(), -8) + 'T09:00:00Z',
+      sample: true,
+    },
+    {
+      id: 81,
+      coach: true,
+      mine: true,
+      name: '',
+      body: '',
+      ref: {
+        k: 'call',
+        t: 'Live Q and A: your first month',
+        at: addDays(today(), 3) + 'T19:00:00Z',
+        mins: 30,
+        url: 'https://meet.example.com/sample',
+      },
+      at: addDays(today(), -8) + 'T09:05:00Z',
+      sample: true,
+    },
+  );
   out.sort((a, b) => a.at.localeCompare(b.at));
-  return { msgs: out, rx: { 1: { flame: 2, heart: 1 }, 90: { up: 1 } }, mine: {}, typing: [], talk: 'all', last: 92 };
+  return {
+    msgs: out,
+    rx: { 1: { flame: 2, heart: 1 }, 90: { up: 1 } },
+    mine: {},
+    typing: [],
+    talk: 'all',
+    last: 92,
+    tally: { 80: { n: [3, 2, 1], mine: null, shown: true }, 81: { n: [4, 1], mine: null, shown: true } },
+  };
 }
 
 /* the data for a group, the sample's made up on the device */
@@ -128,10 +165,12 @@ async function gcFetch(full) {
     silenced: v.silenced || null,
     at: Date.now(),
   });
-  if (JSON.stringify([d.msgs.length, d.last, d.rx, d.typing, d.talk, d.closed, d.silenced]) !== was || full) {
+  const changed = JSON.stringify([d.msgs.length, d.last, d.rx, d.typing, d.talk, d.closed, d.silenced]) !== was;
+  if (changed || full) {
     gcDraw();
     gcFootDraw();
   }
+  if (changed || full || GQ.tick % 4 === 0) gcTallyLoad(id);
   gcPhotos();
 }
 function gcStop() {
@@ -188,7 +227,8 @@ function gcBubble(m, prev, next, d) {
     my = (d.mine || {})[m.id],
     kinds = Object.keys(rx),
     later = new Date(m.at).getTime() > Date.now() + 30000,
-    ref = m.ref ? cleanRef(m.ref) : null;
+    ref = m.ref ? cleanRef(m.ref) : null,
+    ask = ref && (ref.k === 'call' || ref.k === 'poll');
   const who =
     !mine && !run
       ? `<small class="gc-who ${m.coach ? 'gc-coach' : ''}">${gcWho(m)}${m.coach ? ' <span class="pill">Coach</span>' : ''}</small>`
@@ -199,11 +239,14 @@ function gcBubble(m, prev, next, d) {
   const photo = m.photo
     ? `<button class="gc-ph" data-act="gcPhoto" data-p="${esc(m.photo)}" aria-label="Open the photo"><img alt="A photo" data-ph="${esc(m.photo)}" ${GQ.urls[m.photo] ? `src="${GQ.urls[m.photo]}"` : ''}></button>`
     : '';
-  const link = ref
-    ? `<a class="gr-ref gc-ref" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${ic(ref.k === 'video' ? 'play' : 'link')}<span class="grow"><b>${esc(ref.n || (ref.k === 'video' ? 'Watch the video' : 'Open the link'))}</b><small>${esc(new URL(ref.url).hostname.replace(/^www\./, ''))}</small></span></a>`
-    : '';
+  const link = ask
+    ? gcAskCard(m, ref, d)
+    : ref
+      ? `<a class="gr-ref gc-ref" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${ic(ref.k === 'video' ? 'play' : 'link')}<span class="grow"><b>${esc(ref.n || (ref.k === 'video' ? 'Watch the video' : 'Open the link'))}</b><small>${esc(new URL(ref.url).hostname.replace(/^www\./, ''))}</small></span></a>`
+      : '';
   const flags = [
     m.pinned ? `${ic('flag')} Pinned` : '',
+    m.ref && m.ref.k === 'auto' ? 'Weekly post' : '',
     later ? 'For ' + niceDate(dkey(new Date(m.at))) + ' ' + hm(new Date(m.at).getTime()) : '',
     GQ.side === 'coach' && m.reports
       ? `<b class="gc-rep">Reported${m.reports > 1 ? ' ' + m.reports + ' times' : ''}</b>`
@@ -312,7 +355,7 @@ function gcFootHtml(g) {
   return `<div class="chat-f gc-f">
     <div id="gcRp">${GQ.reply ? `<div class="ch-rp"><span class="grow ell"><b>Replying to</b> ${esc(GQ.reply.n)}</span><button class="icon-btn" data-act="gcReplyX" aria-label="Cancel the reply">${ic('x')}</button></div>` : ''}</div>
     <div id="gcPrev">${gcPrevHtml()}</div>
-    ${coach ? `<div class="ch-x gc-opts"><button class="link" data-act="gcLink">${GQ.ref ? 'Change the link' : 'Add a video or link'}</button><button class="link" data-act="gcPinTog" aria-pressed="${GQ.pin}">${GQ.pin ? 'Will be pinned' : 'Pin it'}</button><button class="link" data-act="gcLater">${GQ.later ? 'For ' + esc(niceDate(GQ.later.slice(0, 10)) + ' ' + GQ.later.slice(11, 16)) : 'Send later'}</button></div>` : ''}
+    ${coach ? `<div class="ch-x gc-opts"><button class="link" data-act="gcLink">${GQ.ref ? 'Change the link' : 'Add a video or link'}</button><button class="link" data-act="gcPinTog" aria-pressed="${GQ.pin}">${GQ.pin ? 'Will be pinned' : 'Pin it'}</button><button class="link" data-act="gcCall">Live call</button><button class="link" data-act="gcPoll">Poll</button><button class="link" data-act="gcLater">${GQ.later ? 'For ' + esc(niceDate(GQ.later.slice(0, 10)) + ' ' + GQ.later.slice(11, 16)) : 'Send later'}</button></div>` : ''}
     <div class="row" style="align-items:flex-end;gap:8px"><label class="icon-btn gc-up" aria-label="Add a photo">${ic('camera')}<input type="file" id="gqF" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" data-on="gcFile" hidden></label><textarea class="inp" id="gcT" rows="1" maxlength="${coach ? 4000 : 2000}" placeholder="Write to the group" autocapitalize="sentences" data-on="gcT">${esc(dr)}</textarea><button class="btn sm ember" data-act="gcSend" aria-label="Send">${ic('send')}</button></div></div>`;
 }
 function gcPrevHtml() {
