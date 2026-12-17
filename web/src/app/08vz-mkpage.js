@@ -287,15 +287,22 @@ A.mkpBookGo = async () => {
   if (!(MPG.from < MPG.to)) return toast('The end of your hours should be after the start.');
   const b = $('#mkpBookGo');
   if (b) b.disabled = true;
-  // the week as Sales keeps it: hours by weekday, 1 is Monday
+  // the week as Sales keeps it: hours by Postgres weekday, '0' is Sunday (the chips count Monday as 1, Sunday as 7)
   const week = {};
-  for (const d of MPG.days) week[d] = [[MPG.from, MPG.to]];
+  for (const d of MPG.days) week[String(d % 7)] = [[MPG.from, MPG.to]];
+  let tz = '';
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    tz = '';
+  }
   try {
     await mkRpc('sales_call_type_quick', {
       p_len: MPG.len,
       p_week: week,
       p_name: MPG.name || 'Free first call',
       p_desc: MPG.desc || '',
+      p_tz: tz || null,
     });
     toast('Your free call is set up. Your page shows its next times.', 'good');
     MH.live = undefined;
@@ -309,7 +316,9 @@ A.mkpBookGo = async () => {
       toast('Set your call up in Sales: it opens there with the same choices.');
       if (typeof A.slCallsEd === 'function') A.slCallsEd({});
       else A.mkpGo({ to: 'calls' });
-    } else toast(cgWhy(e));
+    } else if (/too_many/.test(String((e && e.message) || '')))
+      toast('You already have eight kinds of call. Remove one in Sales, then try again.');
+    else toast(cgWhy(e));
   }
 };
 /* an outside booking page: its name, length and description are read so the call is made the same in Ember.
