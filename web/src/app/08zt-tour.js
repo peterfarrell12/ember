@@ -189,6 +189,12 @@ const TOUR_GO = {
         l = open.find(x => x.next) || open[0] || SLS.leads[0];
       if (l) A.slLeadOpen({ id: l.id });
     }),
+  // Community's Overview: on the samples while the chapter runs (cmhData reads TU.ch)
+  'co.cmy': () => {
+    closeAll();
+    ckClose();
+    if (S.tab !== 'community') A.tab({ tab: 'community' });
+  },
   'co.add': () => {
     tuHome();
     A.coAdd();

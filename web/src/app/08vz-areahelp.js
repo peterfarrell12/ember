@@ -11,6 +11,8 @@
 /** an area whose Setup page is built, and which this person may set up */
 function ahCanSet(/** @type {string} */ a) {
   if (a === 'sales') return typeof slOn === 'function' && slOn() && slOwner();
+  if (a === 'community')
+    return !DEMO && guided() && isCoach() && !(typeof slSeatMode === 'function' && slSeatMode()) && areaOn('community');
   return false;
 }
 /** the rows of an area's setup, read from what it has saved */
@@ -34,10 +36,12 @@ function ahRows(/** @type {string} */ a) {
       team: slTeam(),
       seats: SLS.people.filter(p => p.status === 'active' && p.id !== SLS.ws).length,
     });
+  if (a === 'community') return communitySetup(cmhFacts());
   return [];
 }
 function ahLinks(/** @type {string} */ a) {
   if (a === 'sales') return salesLinks({ money: typeof areaOn === 'function' && areaOn('money') });
+  if (a === 'community') return communityLinks({ casts: coachingOn() });
   return [];
 }
 /** the area's chapter, if this person can take it */

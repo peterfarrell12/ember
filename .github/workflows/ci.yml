@@ -131,6 +131,9 @@ jobs:
       - name: Coaching teams (the owner sees a client only once they agree, never their cycle, and sets nothing)
         working-directory: supabase
         run: npm run test:teams
+      - name: Community's home (the coach's own groups only, a question unanswered, someone to welcome, quiet chats and travellers, names they chose)
+        working-directory: supabase
+        run: npm run test:community
       - name: Sales (the wall round a workspace's leads, moves that record their facts, one lead a person, figures)
         working-directory: supabase
         run: npm run test:sales

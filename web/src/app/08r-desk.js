@@ -960,6 +960,7 @@ const CK_GO = [
   ['vault', 'Vault', 'db'],
   ['casts', 'Broadcasts', 'send'],
   ['pkgs', 'Packages', 'cal'],
+  ['community', 'Community overview: who is waiting on you in your groups', 'grid'],
   ['groups', 'Group chats', 'users'],
   ['journeys', 'Journeys', 'flag'],
   ['hbs', 'Habits', 'check'],
@@ -975,6 +976,7 @@ const CK_GO = [
 /* the names the side bar of the eight areas gives (08vz-areas.js); the older words above still find them */
 const CK_AREA = {
   home: 'Coach Command',
+  community: 'Community: overview, needs you, set up',
   journeys: 'Community: challenges',
   groups: 'Community: group chats',
   biz: 'Sales: enquiries, leads, your business',
@@ -1057,6 +1059,7 @@ function ckFind(q) {
         !(tab === 'feed' && guided()) &&
         !(tab === 'ccal' && !guided()) &&
         (tab !== 'team' || teamOn()) &&
+        (tab !== 'community' || (guided() && areaOn('community'))) &&
         (tab !== 'ai' || (guided() && areaOn('ai'))) &&
         (!['mkt', 'money'].includes(tab) || (guided() && areaOn(tab))) &&
         (!s || l.toLowerCase().includes(s) || (guided() && (CK_AREA[tab] || '').toLowerCase().includes(s))) &&

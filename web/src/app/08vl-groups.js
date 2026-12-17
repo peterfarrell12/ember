@@ -324,6 +324,8 @@ function grSampleMembers(id, cs) {
     state: 'joined',
     name: c.name.split(' ')[0],
     private: id === 'samplej' && i === 4,
+    // the fourth sample joined the chat yesterday, so the Overview has someone to welcome
+    joined_at: addDays(today(), i === 3 && id === 'sample' ? -1 : -20) + 'T12:00:00Z',
     c,
   }));
 }
@@ -508,6 +510,7 @@ function grDetails(g) {
           g.talk === 'coach' ? 'coach' : 'all',
         )
   }<small class="muted">With Only you, members read and react.</small></section>
+  ${gcRhythmHtml(g)}
   ${gcFilesHtml(g)}
   <section class="card stack"><h2>Journey</h2>${js.length ? js.map(j => `<button class="crow gx-jr" data-act="jrOpen" data-id="${j.id}">${wayIcon('train')}<span class="grow"><b>${esc(j.name)}</b><small class="muted" style="display:block">${esc(jrWhen(j))}</small></span>${ic('chev-r')}</button>`).join('') : '<p class="small muted">No journey for these members yet.</p>'}${g.sample ? '' : `<button class="btn sm ghost" data-act="jrNew" data-chat="${g.id}" style="align-self:flex-start">${ic('flag')} Start a journey for them</button>`}</section>
   ${g.sample ? '' : `<section class="card stack"><h2>The chat</h2><p class="small muted">Members who joined see new messages in their Messages, and each can mute the chat.</p><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-act="grEdit" data-id="${g.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="grClose" data-id="${g.id}">${ic('lock')} ${g.closed ? 'Open it again' : 'Close it'}</button><button class="btn sm ghost" data-act="grDel" data-id="${g.id}">${ic('trash')} Delete</button></div></section>`}`;
