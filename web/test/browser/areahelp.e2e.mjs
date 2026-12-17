@@ -163,7 +163,10 @@ for (const [tab, a, name, rows] of AREAS3)
     await d3.waitForSelector('#ahSetup');
     await settle(d3, 400);
     const t = await d3.innerText('#ahSetup');
-    for (const w of ['Get it working', 'Make it yours', 'Connected to', ...rows]) assert.match(t, new RegExp(w, 'i'));
+    // a part with nothing in it has no heading (Money's card payments only where they can be switched on)
+    for (const w of ['Get it working', ...(a === 'money' ? [] : ['Make it yours']), 'Connected to', ...rows])
+      assert.match(t, new RegExp(w, 'i'));
+    if (a === 'money') assert.doesNotMatch(t, /Make it yours/);
     assert.doesNotMatch(t, /Claude|Anthropic/);
     await shot(d3, `ah-${a}-setup-1440`);
     await act(d3, 'close');

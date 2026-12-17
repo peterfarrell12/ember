@@ -239,7 +239,7 @@ function ahSetupHtml(/** @type {string} */ a) {
       : '';
   return `${sample}<div class="row ah-sum" style="gap:12px">${ahRing(rows.filter(r => r.part === 'work'))}<p class="small muted">${esc(setupLine(c))}</p></div>
     <h3 class="ah-h">Get it working</h3><div class="cs-items ah-items">${part('work')}</div>
-    <h3 class="ah-h">Make it yours</h3><div class="cs-items ah-items">${part('yours')}</div>
+    ${(y => (y ? `<h3 class="ah-h">Make it yours</h3><div class="cs-items ah-items">${y}</div>` : ''))(part('yours'))}
     ${links.length ? `<h3 class="ah-h">Connected to</h3><div class="ah-links">${links.map(l => `<button class="ah-link" data-act="ahTab" data-tab="${esc(l.tab)}" id="ahL-${esc(l.k)}"><b>${esc(l.t)}</b><small>${esc(l.s)}</small></button>`).join('')}</div>` : ''}`;
 }
 A.ahSetup = ({ a }) => {
