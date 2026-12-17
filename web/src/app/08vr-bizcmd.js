@@ -232,7 +232,8 @@ async function bkSalesAsk(key, r) {
   const changed =
     JSON.stringify([row, src, money]) !== JSON.stringify([was && was.row, was && was.src, was && was.money]);
   BK.sf[key] = { row, src, money, at: Date.now() };
-  if (changed && bkOn() && cmHalf() === 'b' && S.tab === 'home') render();
+  // Numbers draws the figures; This week and Today's glance say where they come from
+  if (changed && bkOn() && S.tab === 'home' && !sheets.length) render();
 }
 
 /* everything a screen needs for one period: the values, the period before, targets, grades */

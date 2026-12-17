@@ -59,12 +59,19 @@ function cmSourcesRows() {
     state = has => (!asked ? '' : !got ? 'wait' : has ? 'on' : 'off'),
     // eslint-disable-next-line no-undef
     live = typeof MH === 'object' && MH.live ? MH.live.page || '' : '';
+  // asked for here as well as on Numbers and Marketing, so the line under the glance is right on a fresh Today
+  if (asked && !got) bkSalesAsk(r.from + '|' + r.to, r);
+  // eslint-disable-next-line no-undef
+  if (asked && typeof MH === 'object' && MH.live === undefined && !MH.loading && typeof mhLoad === 'function')
+    // eslint-disable-next-line no-undef
+    setTimeout(() => mhLoad().then(() => S.tab === 'home' && !sheets.length && render()), 0);
   return cmSources({
     clients: real.length,
     samples: dhClients().filter(c => c.kind === 'sample').length,
     ckSet,
     sales: state(got && got.row),
-    money: state(got && got.money),
+    // Money counts only once it has given a figure: an empty answer is nothing typed in yet
+    money: state(got && Array.isArray(got.money) && got.money.some(m => m && m.value != null)),
     mkt: live,
     native: isNative(),
   });
@@ -94,11 +101,13 @@ function cmSourcesCard() {
 }
 
 /* ---------- Today at a glance ---------- */
+/* the Sample clients are on the board: a count that includes them says so */
+const cmHasSample = () => dhClients().some(c => c.kind === 'sample' && !c.paused);
 function cmGlanceItems() {
   const tk = today(),
     on = coachingOn() || ckInbox().length,
     out = [];
-  if (on) out.push({ k: 'ck', n: cdToAnswer(), l: 'Check-ins to answer', icon: 'edit' });
+  if (on) out.push({ k: 'ck', n: cdToAnswer(), l: 'Check-ins to answer', icon: 'edit', sample: cmHasSample() });
   if (coachingOn()) out.push({ k: 'msg', n: cdUnread(), l: 'Unread messages', icon: 'chat' });
   if (typeof slOn === 'function' && slOn())
     out.push({ k: 'lead', n: salesWaiting(), l: 'Leads waiting', icon: 'card' });
@@ -121,7 +130,7 @@ function cmGlance(phone) {
   return `<div class="cmw-gl${phone ? ' ph' : ''}" id="cmGlance" aria-label="Today at a glance">${items
     .map(
       x =>
-        `<button class="cmw-g${x.n ? '' : ' nil'}" data-act="cmGlanceGo" data-k="${x.k}"><b class="tn">${x.n}</b><span>${esc(x.l)}</span></button>`,
+        `<button class="cmw-g${x.n ? '' : ' nil'}" data-act="cmGlanceGo" data-k="${x.k}"><b class="tn">${x.n}</b><span>${esc(x.l)}${x.sample ? ' <span class="pill">Sample</span>' : ''}</span></button>`,
     )
     .join('')}</div>${
     off
@@ -169,7 +178,7 @@ function cmWeekView(phone) {
       cmp = wasN ? weekCompare(n, wasN[k]) : '';
     return `<div class="cmw-l"><i class="cm-dot ${k}"></i><span class="grow">${cmLightName(k)}</span><b class="tn">${n}</b>${cmp ? `<span class="tiny muted">${esc(cmp)}</span>` : ''}</div>`;
   };
-  const coaching = `<section class="card cmw-co" id="cmWkCoach"><h3>Coaching this week</h3>${
+  const coaching = `<section class="card cmw-co" id="cmWkCoach"><div class="between"><h3>Coaching this week</h3>${infos.some(x => x.c.kind === 'sample') ? '<span class="pill">Sample</span>' : ''}</div>${
     infos.length
       ? `<div class="cmw-kv"><span>Check-ins answered</span><b class="tn">${t.done} of ${t.due}</b></div>${t.in ? `<div class="cmw-kv"><span>In and waiting for you</span><b class="tn">${t.in}</b></div>` : ''}${t.missed ? `<div class="cmw-kv"><span>Missed altogether</span><b class="tn">${t.missed}</b></div>` : ''}<div class="cmw-kv" id="cmContact"><span>Clients you messaged</span><b class="tn">${con.reached.length} of ${con.of}</b></div><div class="cmw-ls">${['g', 'a', 'r'].map(lightRow).join('')}</div>${
           wasN
@@ -183,7 +192,7 @@ function cmWeekView(phone) {
         .slice(0, 8)
         .map(m => {
           const c = getClient(m.id);
-          return `<button class="cmw-m" data-act="coClient" data-id="${m.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b>${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}<span class="small muted" style="display:block">${cmLightName(m.from)} to ${cmLightName(m.to)}</span></span><i class="cm-dot ${m.to}"></i></button>`;
+          return `<button class="cmw-m" data-act="coClient" data-id="${m.id}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b>${c.kind === 'sample' ? ' <span class="pill">Sample</span>' : ''}<span class="small muted" style="display:block">${cmLightName(m.from)} to ${cmLightName(m.to)}${(lightOf(c) || {}).c ? '' : ", Ember's suggestion"}</span></span><i class="cm-dot ${m.to}"></i></button>`;
         })
         .join('')}${moved.length > 8 ? `<p class="tiny muted">and ${moved.length - 8} more</p>` : ''}</section>`
     : '';

@@ -572,6 +572,62 @@ try {
     },
   );
 
+  await step('the business week is set against the week before, and is marked Sample', async () => {
+    await pg.click('#cmSwitch [data-h="b"]');
+    await pg.waitForSelector('#bkHalf');
+    if (await pg.locator('#bkHalf [data-act="bkSample"]').count())
+      await pg.click('#bkHalf [data-act="bkSample"] >> nth=0');
+    await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmWkBiz');
+    const bz = await pg.innerText('#cmWkBiz');
+    assert.match(bz, /Business this week[\s\S]*Sample/);
+    assert.match(bz, /Leads in\s*\d+\s*from \d+/, 'each figure says last week beside it');
+    assert.match(await pg.innerText('#cmWkCoach'), /Coaching this week\s*Sample/, 'a count of Sample clients says so');
+  });
+
+  await step("last week's improvement asks Did you do it, and the answer is kept", async () => {
+    const lw = await pg.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('mockdb') || '{}'),
+        k = Object.keys(d).find(x => d[x] && d[x].cmRev),
+        t = new Date(),
+        m = new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7) - 7),
+        key = [m.getFullYear(), String(m.getMonth() + 1).padStart(2, '0'), String(m.getDate()).padStart(2, '0')].join(
+          '-',
+        );
+      d[k].cmRev[key] = { imp: 'Answer every check-in within a day', did: '', at: Date.now() - 6048e5 };
+      localStorage.setItem('mockdb', JSON.stringify(d));
+      return key;
+    });
+    await pg.reload();
+    await pg.waitForSelector('.sb-i[data-tab="home"]');
+    await pg.click('.sb-i[data-tab="home"]');
+    await pg.waitForSelector('#cmSwitch');
+    if (!(await pg.locator('#cmWeek').count())) await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmLast');
+    assert.match(
+      await pg.innerText('#cmLast'),
+      /Last week you planned[\s\S]*Answer every check-in within a day[\s\S]*Did you do it/,
+    );
+    await pg.click('#cmLast [data-act="cmRevDid"][data-v="p"]');
+    await pg.waitForSelector('#cmLast [data-v="p"][aria-pressed="true"]');
+    await pg.waitForTimeout(600);
+    const did = await pg.evaluate(k => {
+      const d = JSON.parse(localStorage.getItem('mockdb') || '{}');
+      const x = Object.values(d).find(v => v && v.cmRev);
+      return x.cmRev[k].did;
+    }, lw);
+    assert.equal(did, 'p');
+  });
+
+  await step('the glance draws only what is counted: no payments tile where payments are not set up', async () => {
+    await pg.click('#cmSwitch [data-h="c"]');
+    await pg.waitForSelector('#cmGlance');
+    assert.equal(await pg.locator('#cmGlance [data-k="pay"]').count(), 0);
+    assert.match(await pg.innerText('#cmGlance [data-k="ck"]'), /Check-ins to answer\s*Sample/);
+    await pg.click('#cmSwitch [data-h="w"]');
+    await pg.waitForSelector('#cmWeek');
+  });
+
   await step('the review waits in Needs you from its day until it is done', async () => {
     // the review day set to today: the row is there, under Business, and opens This week
     await pg.evaluate(() => {
