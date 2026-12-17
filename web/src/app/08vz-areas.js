@@ -63,7 +63,7 @@ function mkPage() {
             : mail
               ? mkpPage()
               : bzPageCard();
-  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : mail ? 'mh' : ''}" id="mkPage" data-v="${v}">${open ? '' : areaHead('Marketing', mail ? 'Your page, every way people find you, and what brings them' : 'Your page, and how people find you')}${mail && !open ? mkpChips(v) : ''}${body}</div>`;
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : mail ? 'mh' : ''}" id="mkPage" data-v="${v}">${open ? '' : areaHead('Marketing', mail ? 'Your page, every way people find you, and what brings them' : 'Your page, and how people find you', `<span class="row ah-bar">${ahButtons('marketing')}</span>`) + ahWelcome('marketing')}${mail && !open ? mkpChips(v) : ''}${body}</div>`;
 }
 
 /* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */

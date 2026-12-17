@@ -3,7 +3,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { AREA_HELP, areaOfTab, salesSetup, salesLinks, setupCount, setupLine } from '../src/app/areahelp.js';
+import {
+  AREA_HELP,
+  areaOfTab,
+  salesSetup,
+  salesLinks,
+  marketingSetup,
+  marketingLinks,
+  clientsSetup,
+  clientsLinks,
+  commandSetup,
+  commandLinks,
+  setupCount,
+  setupLine,
+} from '../src/app/areahelp.js';
 import { TOURS } from '../src/app/tours.js';
 
 test('every area has its words, a flow, and a chapter that exists where it names one', () => {
@@ -79,5 +92,83 @@ test('every action a Sales row opens is one the app has', () => {
     .filter(f => f.endsWith('.js'))
     .map(f => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8'))
     .join('\n');
-  for (const r of salesSetup({ team: true })) assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
+  for (const r of [
+    ...salesSetup({ team: true }),
+    ...marketingSetup({ mail: true }),
+    ...clientsSetup({}),
+    ...clientsSetup({ moving: true }),
+    ...commandSetup({ canPush: true, biz: true, canFeed: true, tour: { all: false, done: 0, n: 11 } }),
+  ])
+    assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
+  for (const l of [...marketingLinks(), ...clientsLinks(), ...commandLinks({ money: true })])
+    assert.ok(Object.values(AREA_HELP).some(h => h.tab === l.tab) || ['forms', 'library'].includes(l.tab), l.tab);
+});
+
+test('round 2: Marketing, Clients and Command have Set up, and start with nothing done', () => {
+  for (const a of ['marketing', 'clients', 'command']) assert.equal(AREA_HELP[a].ready, true, a);
+  for (const rows of [
+    marketingSetup({ mail: true }),
+    clientsSetup({}),
+    commandSetup({ canPush: true, biz: true, canFeed: true, tour: { all: false, done: 0, n: 11 } }),
+  ]) {
+    assert.ok(rows.every(r => !r.done && r.t && r.s && r.go));
+    assert.ok(setupCount(rows).n >= 1 && setupCount(rows).n <= 4, 'four things or fewer get an area working');
+    assert.ok(!rows.some(r => /Claude|Anthropic/.test(r.t + r.s)));
+  }
+});
+
+test('Marketing ticks from the page, a link that brought someone, the sender and what follows', () => {
+  const by = f => Object.fromEntries(marketingSetup(f).map(r => [r.k, r.done]));
+  // a draft page with words and a photo is written, not published
+  const draft = { slug: 'ann', about: 'Hi', photo: 'p', state: 'draft' };
+  assert.deepEqual(by({ page: draft }), { page: true, publish: false, links: false, offers: false, content: false });
+  const pub = { ...draft, state: 'published', plans: [{ n: 'Twelve weeks' }] };
+  assert.deepEqual(by({ page: pub, links: 1, mail: true, email: 'waiting', content: 2, sets: 1 }), {
+    page: true,
+    publish: true,
+    links: true,
+    email: true,
+    offers: true,
+    content: true,
+    sets: true,
+  });
+  // an email sender not set up is not done, and without email there is no row for it
+  assert.equal(by({ mail: true, email: 'none' }).email, false);
+  assert.ok(!('email' in by({})));
+});
+
+test('Clients ticks from what each new client gets and the first person invited', () => {
+  const by = f => Object.fromEntries(clientsSetup(f).map(r => [r.k, r.done]));
+  const all = by({
+    starter: { consult: true, ck: true, msg: 'Welcome', pkg: 'p1' },
+    people: 1,
+    forms: 1,
+    snips: 2,
+    progs: 1,
+    habits: 3,
+  });
+  assert.ok(Object.values(all).every(Boolean));
+  assert.equal(clientsSetup({ moving: true }).find(r => r.k === 'first').act, 'csBring');
+  assert.equal(clientsSetup({}).find(r => r.k === 'first').act, 'cgInvite');
+  assert.deepEqual(setupCount(clientsSetup({ starter: { consult: true, ck: true } })), {
+    done: 2,
+    n: 4,
+    all: false,
+  });
+});
+
+test('Command asks for notifications and targets only where they exist', () => {
+  const ks = f => commandSetup(f).map(r => r.k);
+  assert.deepEqual(ks({}), ['app', 'arrange']);
+  assert.deepEqual(ks({ canPush: true, biz: true, canFeed: true, tour: { all: true, done: 11, n: 11 } }), [
+    'app',
+    'push',
+    'targets',
+    'arrange',
+    'feed',
+    'tour',
+  ]);
+  const rows = commandSetup({ app: true, canPush: true, push: true, biz: true, targets: 2 });
+  assert.ok(setupCount(rows).all);
+  assert.ok(!commandLinks({}).some(l => l.k === 'money'));
 });

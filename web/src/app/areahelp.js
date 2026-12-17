@@ -27,7 +27,7 @@ export const AREA_HELP = {
     s: 'Your day in one place: who needs you, what is due and how the business is doing. Switch between Coaching and Business at the top. Everything on it is counted from what Ember already holds.',
     flow: ['Your day in a line', 'Who needs you', 'The board', 'The business'],
     ch: 'co-desk',
-    ready: false,
+    ready: true,
   },
   clients: {
     n: 'Clients',
@@ -35,7 +35,7 @@ export const AREA_HELP = {
     s: 'Everyone you coach. You invite them, they choose what to share, and you check in, reply and adjust their plan from their page.',
     flow: ['Invite', 'They share', 'Weekly check-in', 'You adjust'],
     ch: 'co-list',
-    ready: false,
+    ready: true,
   },
   sales: {
     n: 'Sales',
@@ -48,10 +48,10 @@ export const AREA_HELP = {
   marketing: {
     n: 'Marketing',
     tab: 'mkt',
-    s: 'How people find you: your page, a tracked link for each place you post, a plan for what to post, and email to people who said yes to it. Ember posts nothing for you.',
+    s: 'How people find you: your page, a tracked link for each place you post, what to post each week, and email to people who said yes to it. Ember posts nothing for you.',
     flow: ['You post', 'They visit', 'They enquire', 'Sales'],
     ch: '',
-    ready: false,
+    ready: true,
   },
   money: {
     n: 'Money',
@@ -219,6 +219,292 @@ export function salesLinks(f) {
     { k: 'command', t: 'Coach Command', s: 'Targets for calls and sales, and how you are doing.', tab: 'home' },
   ];
 }
+
+/**
+ * What Marketing needs, read from what is saved: the page, its links, the email sender and what follows.
+ * `links` counts the tracked links that have brought a visit or an enquiry: every page starts with four.
+ * @param {{ page?: any, links?: number, mail?: boolean, email?: string, content?: number, sets?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function marketingSetup(f) {
+  const p = (f && f.page) || null,
+    has = !!(p && p.slug);
+  /** @type {SetupRow[]} */
+  const rows = [
+    {
+      k: 'page',
+      part: 'work',
+      t: 'Your page',
+      s: 'A short page about you and your coaching, with your photo, that people reach from your bio.',
+      done: has && !!p.about && !!p.photo,
+      go: 'Write it',
+      act: 'cgPage',
+    },
+    {
+      k: 'publish',
+      part: 'work',
+      t: 'Publish it',
+      s: 'Until it is published it is a draft that only you can see.',
+      done: has && p.state === 'published',
+      go: 'Open',
+      act: 'mhGo',
+      data: { v: 'page' },
+    },
+    {
+      k: 'links',
+      part: 'work',
+      t: 'Put your link where you post',
+      s: 'Your bio, stories and posts each have a link of their own, so you can see which one brings people.',
+      done: (f.links || 0) > 0,
+      go: 'Links',
+      act: 'mhGo',
+      data: { v: 'links' },
+    },
+  ];
+  if (f.mail)
+    rows.push({
+      k: 'email',
+      part: 'work',
+      t: 'Your email sender',
+      s: 'The name and reply address your emails come from. Nothing is sent from it until you send.',
+      done: !!f.email && f.email !== 'none',
+      go: 'Set it',
+      act: 'mkSender',
+    });
+  rows.push(
+    {
+      k: 'offers',
+      part: 'yours',
+      t: 'Offers and questions on your page',
+      s: 'What you offer and the questions people ask before they enquire, in your own words.',
+      done: has && ((Array.isArray(p.plans) && p.plans.length > 0) || (Array.isArray(p.faqs) && p.faqs.length > 0)),
+      go: 'Add them',
+      act: 'webOpen',
+    },
+    {
+      k: 'content',
+      part: 'yours',
+      t: 'What to post, week by week',
+      s: 'Ideas and pieces by week, each with its caption and link ready to copy. Ember posts nothing for you.',
+      done: (f.content || 0) > 0,
+      go: 'Plan',
+      act: 'mhGo',
+      data: { v: 'content' },
+    },
+  );
+  if (f.mail)
+    rows.push({
+      k: 'sets',
+      part: 'yours',
+      t: 'Follow-up emails',
+      s: 'A few emails after someone enquires or downloads, to people who said yes to your emails.',
+      done: (f.sets || 0) > 0,
+      go: 'Follow-ups',
+      act: 'mkOpen',
+      data: { sub: 'sets' },
+    });
+  return rows;
+}
+/** @returns {SetupLink[]} */
+export const marketingLinks = () => [
+  { k: 'sales', t: 'Sales', s: 'Everyone who enquires or books lands in your pipeline.', tab: 'biz' },
+  { k: 'command', t: 'Coach Command', s: 'Where people came from, beside your other figures.', tab: 'home' },
+];
+
+/**
+ * What Clients needs: what each new client gets, and the first one.
+ * @param {{ starter?: any, people?: number, moving?: boolean, forms?: number, snips?: number, progs?: number, habits?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function clientsSetup(f) {
+  const st = (f && f.starter) || {};
+  return [
+    {
+      k: 'consult',
+      part: 'work',
+      t: 'A consultation form',
+      s: 'What a new client answers once when they join: goals, training, food and what to work around.',
+      done: !!st.consult,
+      go: 'Set it',
+      act: 'stOpen',
+      data: { sec: 'new' },
+    },
+    {
+      k: 'checkin',
+      part: 'work',
+      t: 'A weekly check-in',
+      s: 'The day and time it goes out, and whether Ember sends it and reminds them for you.',
+      done: !!st.ck,
+      go: 'Set it',
+      act: 'stOpen',
+      data: { sec: 'new' },
+    },
+    {
+      k: 'welcome',
+      part: 'work',
+      t: 'A welcome message',
+      s: 'The first thing a new client reads from you, the moment they accept.',
+      done: !!st.msg,
+      go: 'Write it',
+      act: 'stOpen',
+      data: { sec: 'new' },
+    },
+    f.moving
+      ? {
+          k: 'first',
+          part: 'work',
+          t: 'Bring your clients over',
+          s: 'Your client list, programmes and targets, from the files your old app lets you export.',
+          done: (f.people || 0) > 0,
+          go: 'Bring them',
+          act: 'csBring',
+        }
+      : {
+          k: 'first',
+          part: 'work',
+          t: 'Invite your first client',
+          s: 'By email, a link or a QR code. They choose what to share with you.',
+          done: (f.people || 0) > 0,
+          go: 'Invite',
+          act: 'cgInvite',
+        },
+    {
+      k: 'forms',
+      part: 'yours',
+      t: 'Forms in your own words',
+      s: "Your own consultation and check-in questions in place of Ember's starters.",
+      done: (f.forms || 0) > 0,
+      go: 'Forms',
+      act: 'cfForms',
+    },
+    {
+      k: 'pkg',
+      part: 'yours',
+      t: 'A package every new client starts',
+      s: 'Lessons, habits and forms laid out by day, started for each client the day they join.',
+      done: !!st.pkg,
+      go: 'Choose one',
+      act: 'stOpen',
+      data: { sec: 'new' },
+    },
+    {
+      k: 'prog',
+      part: 'yours',
+      t: 'A programme to give them',
+      s: 'Build one in a minute, or read one from a PDF.',
+      done: (f.progs || 0) > 0,
+      go: 'Programmes',
+      act: 'csProg',
+    },
+    {
+      k: 'habits',
+      part: 'yours',
+      t: 'Your habits',
+      s: 'The habits you set most, saved once and given to one client or many.',
+      done: (f.habits || 0) > 0,
+      go: 'Habits',
+      act: 'tab',
+      data: { tab: 'hbs' },
+    },
+    {
+      k: 'snips',
+      part: 'yours',
+      t: 'Saved replies',
+      s: 'The things you say often, one tap away when you reply.',
+      done: (f.snips || 0) > 0,
+      go: 'Add some',
+      act: 'stOpen',
+      data: { sec: 'msg' },
+    },
+  ];
+}
+/** @returns {SetupLink[]} */
+export const clientsLinks = () => [
+  { k: 'sales', t: 'Sales', s: 'A yes in your pipeline becomes a client here.', tab: 'biz' },
+  { k: 'forms', t: 'Forms', s: 'The consultation and check-ins they answer.', tab: 'forms' },
+  { k: 'lib', t: 'Library', s: 'Programmes, meal plans and guides you give them.', tab: 'library' },
+  { k: 'command', t: 'Coach Command', s: 'Who needs you today, across every client.', tab: 'home' },
+];
+
+/**
+ * What Coach Command needs: Ember with you, told when something needs you, and what you aim for.
+ * @param {{ app?: boolean, push?: boolean, canPush?: boolean, targets?: number, biz?: boolean, dash?: boolean, feed?: boolean, canFeed?: boolean, tour?: { all: boolean, done: number, n: number } }} f
+ * @returns {SetupRow[]}
+ */
+export function commandSetup(f) {
+  /** @type {SetupRow[]} */
+  const rows = [
+    {
+      k: 'app',
+      part: 'work',
+      t: 'Ember on your phone',
+      s: 'Your day, messages and check-ins wherever you are.',
+      done: !!f.app,
+      go: 'Get it',
+      act: 'csApp',
+    },
+  ];
+  if (f.canPush)
+    rows.push({
+      k: 'push',
+      part: 'work',
+      t: 'Notifications on this device',
+      s: 'Told when a check-in comes in, a message arrives or a call is near. You choose which.',
+      done: !!f.push,
+      go: 'Turn on',
+      act: 'stOpen',
+      data: { sec: 'notif' },
+    });
+  if (f.biz)
+    rows.push({
+      k: 'targets',
+      part: 'work',
+      t: 'Targets for the business',
+      s: 'What you aim for each week or month, so the Business half can say On target, Close or Behind.',
+      done: (f.targets || 0) > 0,
+      go: 'Set them',
+      act: 'bkTargets',
+    });
+  rows.push({
+    k: 'arrange',
+    part: 'yours',
+    t: 'Arrange your Command',
+    s: 'Show the cards you use, hide the rest, and put them in your order.',
+    done: !!f.dash,
+    go: 'Arrange',
+    act: 'dhArrange',
+  });
+  if (f.canFeed)
+    rows.push({
+      k: 'feed',
+      part: 'yours',
+      t: 'Ember in your own calendar',
+      s: 'Calls, check-ins due and follow-ups in Google, Apple or Outlook, from one private link.',
+      done: !!f.feed,
+      go: 'Add it',
+      act: 'calFeed',
+    });
+  if (f.tour)
+    rows.push({
+      k: 'tour',
+      part: 'yours',
+      t: 'The tour',
+      s: f.tour.all
+        ? 'Every chapter done.'
+        : 'A walk round the coach view on your Sample clients, a chapter at a time.',
+      done: !!f.tour.all,
+      go: f.tour.done ? 'Carry on' : 'Start',
+      act: 'tuOpen',
+    });
+  return rows;
+}
+/** @param {{ money?: boolean }} f @returns {SetupLink[]} */
+export const commandLinks = f => [
+  { k: 'clients', t: 'Clients', s: 'Everyone on the board, and their check-ins.', tab: 'clients' },
+  { k: 'sales', t: 'Sales', s: 'Calls, show rate and sales on the Business half.', tab: 'biz' },
+  ...(f && f.money ? [{ k: 'money', t: 'Money', s: 'What came in and what is owed.', tab: 'money' }] : []),
+  { k: 'mkt', t: 'Marketing', s: 'Where people are finding you.', tab: 'mkt' },
+];
 
 /**
  * How far an area's setup has got: only "Get it working" counts, since the rest is optional.

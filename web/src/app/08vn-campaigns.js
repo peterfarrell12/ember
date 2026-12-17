@@ -283,7 +283,7 @@ A.mkSender = () => A.stOpen({ sec: 'mail' });
 A.mkOpen = (d = {}) => {
   closeAll();
   MK.v = 'mail';
-  MK.sub = d.sub === 'people' ? 'people' : 'camps';
+  MK.sub = d.sub === 'people' || d.sub === 'sets' ? d.sub : 'camps';
   MK.ed = MK.rep = null;
   if (d.tag) MK.f = { st: '', kind: '', tag: d.tag };
   MK.nextAud = d.aud && mkMailOn() ? audClean(d.aud) : null;
