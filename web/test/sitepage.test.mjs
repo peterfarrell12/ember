@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   pageHtml,
+  stepsOf,
   bookOf,
   formOf,
   thanksHtml,
@@ -360,14 +361,14 @@ test("Book a first call: Ember's own booking when the coach's is open, with the 
   const out = 'https://cal.example.com/aoife';
   // nothing set: no button at all
   assert.deepEqual(bookOf(PAGE, 'bio'), { href: '', own: false });
-  assert.doesNotMatch(pageHtml(PAGE, { code: 'bio' }), /Book a first call/);
+  assert.doesNotMatch(pageHtml(PAGE, { code: 'bio' }), /Book a free call/);
   assert.doesNotMatch(thanksHtml(PAGE, 'Niamh', 'bio'), /Book a first call/);
   // booking not open: the coach's own outside link, exactly as before
   const off = { ...PAGE, book: out, booking: false };
   assert.deepEqual(bookOf(off, 'bio'), { href: out, own: false });
   assert.match(
     pageHtml(off, { code: 'bio' }),
-    /href="https:\/\/cal\.example\.com\/aoife" rel="noopener nofollow">Book a first call/,
+    /href="https:\/\/cal\.example\.com\/aoife" rel="noopener nofollow">See open times/,
   );
   assert.match(
     thanksHtml(off, 'Niamh', 'bio'),
@@ -382,7 +383,7 @@ test("Book a first call: Ember's own booking when the coach's is open, with the 
   const h = pageHtml(on, { code: 'bio' });
   assert.match(
     h,
-    /href="https:\/\/app\.embertrain\.com\/lead\.html\?b=aoife-fit&amp;from=bio" data-book>Book a first call/,
+    /href="https:\/\/app\.embertrain\.com\/lead\.html\?b=aoife-fit&amp;from=bio" data-book>See open times/,
   );
   assert.doesNotMatch(h, /cal\.example\.com/);
   assert.match(thanksHtml(on, 'Niamh', 'bio'), /lead\.html\?b=aoife-fit&amp;from=bio" data-book>Book a first call/);
@@ -415,4 +416,48 @@ test("/_k says whether the form's key is in place on both sides, and never the k
   } finally {
     w2.done();
   }
+});
+
+test("the next open times are on the page, each one tap to Ember's booking page with that time picked", () => {
+  const at = ['2027-01-05T09:30:00+00:00', '2027-01-05T10:30:00+00:00'];
+  const p = { ...PAGE, booking: true, times: { type: 'tA', n: 'Free intro call', mins: 20, tz: 'Europe/Dublin', at } };
+  const h = pageHtml(p, { code: 'bio' });
+  assert.match(h, /id="book"/);
+  assert.match(h, /Free intro call, 20 minutes/);
+  assert.match(h, /lead\.html\?b=aoife-fit&amp;t=tA&amp;at=2027-01-05T09%3A30%3A00%2B00%3A00&amp;from=bio/);
+  assert.match(h, /<time datetime="2027-01-05T09:30:00\+00:00">Tue 5 Jan · 09:30<\/time>/);
+  assert.match(h, /Times in Irish time/);
+  // a bad time is left out, never drawn as Invalid Date
+  assert.doesNotMatch(pageHtml({ ...p, times: { ...p.times, at: ['nope'] } }, {}), /Invalid/);
+  // times only while Ember's own booking is open
+  assert.doesNotMatch(pageHtml({ ...p, booking: false }, {}), /class="times"/);
+  // a page closed to new clients offers no time
+  assert.doesNotMatch(pageHtml({ ...p, open: false }, {}), /class="times"/);
+});
+
+test('how it works a step a line is numbered steps, the first download has room of its own, the app is shown as Example', () => {
+  assert.deepEqual(stepsOf('1. Book a call\n2. Get your plan\n3. Check in weekly'), [
+    'Book a call',
+    'Get your plan',
+    'Check in weekly',
+  ]);
+  assert.equal(stepsOf('One paragraph about how it works.'), null);
+  const p = {
+    ...PAGE,
+    how: '- Book a call\n- Get your plan',
+    magnets: [{ code: 'meal-guide', title: 'The 5-day meal guide', line: 'Five days of food' }],
+  };
+  const h = pageHtml(p, {});
+  assert.match(h, /class="card steps"/);
+  assert.match(h, /<li>Book a call<\/li><li>Get your plan<\/li>/);
+  assert.match(h, /class="card free"[\s\S]*href="\/aoife-fit\/meal-guide">Get it free/);
+  const ex = (h.match(/class="ex">Example</g) || []).length;
+  assert.equal(ex, 3);
+  assert.doesNotMatch(pageHtml({ ...p, peek: false }, {}), /class="card peek"/);
+  // the three looks, and anything else is clean
+  assert.match(pageHtml({ ...p, look: 'bold' }, {}), /<body class="look-bold/);
+  assert.match(pageHtml({ ...p, look: 'neon' }, {}), /<body class="look-clean/);
+  // the question box asks three things, the rest folded
+  assert.match(h, /<details class="more"><summary>More about you/);
+  assert.match(h, /class="bar"/);
 });

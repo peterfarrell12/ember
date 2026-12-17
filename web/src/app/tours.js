@@ -319,7 +319,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 6,
+      v: 7,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -353,7 +353,7 @@ export const TOURS = {
           at: 'nav.mkt',
           go: 'co.reach',
           t: 'Marketing',
-          s: 'Your page, with a link and a QR code people can apply from. What they send lands in Sales.',
+          s: 'Your page, which Ember AI can write from your Instagram, every way people find you, and a free call they book in Ember. Your link and QR code appear once the page is live. What people send lands in Sales.',
         },
         {
           at: 'nav.rules',

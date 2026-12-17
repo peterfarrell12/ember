@@ -62,17 +62,16 @@ function wpCard() {
   const pub = p.state === 'published';
   return `<section class="card stack wp" id="wpCard" data-tour="biz.web">
     <div class="between"><h2>On the web</h2><span class="pill wp-st wp-${st.k}">${esc(st.w)}</span></div>
-    <div class="bz-link"><span class="ell small">${esc(link.replace(/^https:\/\//, ''))}</span><button class="btn sm ghost" data-act="wpCopy">${ic('copy')} Copy</button><button class="btn sm ghost" data-act="wpPreview">${ic('screen')} Preview</button></div>
     ${
-      WEB.pub === false
-        ? `<p class="tiny muted">Public pages are not open yet. Build and preview yours now; it goes live once Ember opens them.</p>`
-        : ''
+      wpLive()
+        ? `<div class="bz-link"><span class="ell small">${esc(link.replace(/^https:\/\//, ''))}</span><button class="btn sm ghost" data-act="wpCopy">${ic('copy')} Copy</button><button class="btn sm ghost" data-act="wpPreview">${ic('screen')} Preview</button></div>`
+        : `<p class="small muted" id="wpShut">${esc(wpShut())}</p><button class="btn sm ghost" data-act="wpPreview" style="align-self:flex-start">${ic('screen')} Preview</button>`
     }
     <div class="row wrap" style="gap:var(--s2)"><button class="btn sm ${pub ? 'ghost' : 'ember'}" data-act="webOpen">${ic('edit')} ${p.headline ? 'Edit the page' : 'Build the page'}</button>${
       pub
         ? `<button class="btn sm ghost" data-act="wpPublish" data-to="draft">Back to draft</button>`
         : `<button class="btn sm ${missing.length ? 'ghost' : ''}" data-act="wpPublish" data-to="published">Publish</button>`
-    }<button class="btn sm ghost" data-act="wpPics">${ic('image')} Pictures to share</button></div>
+    }${wpLive() ? `<button class="btn sm ghost" data-act="wpPics">${ic('image')} Pictures to share</button>` : ''}</div>
     ${!pub && missing.length ? `<p class="tiny muted">To publish, add ${esc(missing.join(', '))}.</p>` : ''}
     ${typeof wpBookLine === 'function' ? wpBookLine() : ''}
     <div class="bz-figs"><div><b class="tn">${f.total.v}</b><span class="tiny muted">Visits in ${WEB.days} days</span></div><div><b class="tn">${f.total.l}</b><span class="tiny muted">Enquiries from the page</span></div></div>
@@ -102,10 +101,30 @@ function wpLinksHtml(f) {
   </div>`;
 }
 const wpCodeLink = code => (CG.page ? webLink(CG.page.slug, code) : '');
-A.wpCopy = () => CG.page && copyText(webLink(CG.page.slug), 'Link copied.');
-A.wpLinkCopy = d => copyText(wpCodeLink(d.code), 'Link copied.');
+/**
+ * Why the page's address on the web does not open yet, or '' once it does. Until then no web link, QR code or
+ * picture with one is handed out at all (the owner, 17 December 2026: "as a user I would think its already
+ * published"), so a coach never shares an address that says "not found".
+ */
+const wpShut = () =>
+  !CG.page || wpLive()
+    ? ''
+    : CG.page.state !== 'published'
+      ? 'Your page is still a draft, so it has no link to share yet. Publish it first; Preview shows it now.'
+      : WEB.pub === undefined
+        ? 'Checking whether your page is open yet.'
+        : 'Your page is published and not open yet, so its link would say “not found”. It appears the moment your page opens.';
+/** true when the link can go; otherwise says why and hands nothing out */
+const wpShareOk = () => {
+  const why = wpShut();
+  if (why) toast(why);
+  return !why;
+};
+A.wpCopy = () => CG.page && wpShareOk() && copyText(webLink(CG.page.slug), 'Link copied.');
+A.wpLinkCopy = d => wpShareOk() && copyText(wpCodeLink(d.code), 'Link copied.');
 /** the address alone, for pasting into a direct message */
-A.wpLinkMsg = d => CG.page && copyText(msgLink(CG.page.slug, d.code), 'Copied, ready to paste into a message.');
+A.wpLinkMsg = d =>
+  CG.page && wpShareOk() && copyText(msgLink(CG.page.slug, d.code), 'Copied, ready to paste into a message.');
 A.wpLinkNew = () => {
   openSheet(
     `${sh('A new link')}<div class="sheet-b">
@@ -163,6 +182,7 @@ A.wpLinkBack = async d => {
   render();
 };
 A.wpQr = async d => {
+  if (!wpShareOk()) return;
   const l = (WEB.links || []).find(x => x.code === d.code);
   const link = wpCodeLink(d.code);
   if (!l || !link) return;
@@ -173,6 +193,7 @@ A.wpQr = async d => {
   );
 };
 A.wpQrSave = async d => {
+  if (!wpShareOk()) return;
   const link = wpCodeLink(d.code);
   const svg = link && (await qrSvg(link, 1024).catch(() => ''));
   if (!svg) return toast('The QR code could not be made.');
@@ -272,6 +293,8 @@ function wpPatch() {
   );
   out.faqs = cleanFaqs(WPE.faqs);
   out.cover = v.cover || '';
+  out.look = WP_LOOKS.some(l => l[0] === v.look) ? v.look : 'clean';
+  out.peek = v.peek !== false;
   return out;
 }
 /* a draft kept in the coach's account, laid back into the editor */
@@ -302,6 +325,8 @@ function wpCardSum(k) {
     n = (c, one, many) => `${c} ${c === 1 ? one : many}`;
   if (k === 'head') return cut(v.headline) || 'No headline yet';
   if (k === 'thanks') return cut(v.thanks) || 'Ember’s own line';
+  if (k === 'look')
+    return `${(WP_LOOKS.find(l => l[0] === v.look) || WP_LOOKS[0])[1]}${v.peek === false ? '' : ' · shows the app'}`;
   if (k === 'seo')
     return v.listed === false ? 'Hidden from search engines' : cut(v.seo_title) || 'Made from your headline';
   if (k === 'faqs') {
@@ -329,8 +354,10 @@ function wpSums() {
 /** one card: its name and what it holds, opened in place. @param {string} k @param {string} h @param {string} body
  *  @param {string} [extra] buttons beside the name @param {string} [cls] */
 function wpCardHtml(k, h, body, extra, cls) {
-  const open = !!WPE.open[k];
-  return `<div class="wp-card ${cls || ''}" data-c="${k}" ${cls ? `data-k="${k}"` : ''} data-open="${open ? 1 : 0}"><div class="wp-card-h" ${cls ? 'draggable="true"' : ''}><button class="wp-card-t" type="button" data-act="wpCard" data-c="${k}" aria-expanded="${open}" aria-controls="wpC-${k}"><b>${esc(h)}</b><span class="tiny muted wp-card-s">${esc(wpCardSum(k))}</span></button>${extra || ''}<span class="wp-card-ch" aria-hidden="true">${ic('chev-d')}</span></div><div class="wp-card-b stack" id="wpC-${k}" ${open ? '' : 'hidden'}>${body}</div></div>`;
+  const open = !!WPE.open[k],
+    from = WPE.from && WPE.from[k === 'head' ? 'headline' : k];
+  const fromW = from ? (PAGE_FROM.find(f => f[0] === from) || ['', ''])[1] : '';
+  return `<div class="wp-card ${cls || ''}" data-c="${k}" ${cls ? `data-k="${k}"` : ''} data-open="${open ? 1 : 0}"><div class="wp-card-h" ${cls ? 'draggable="true"' : ''}><button class="wp-card-t" type="button" data-act="wpCard" data-c="${k}" aria-expanded="${open}" aria-controls="wpC-${k}"><b>${esc(h)}${fromW ? ` <span class="pill sm wp-from" data-from="${esc(from)}">${esc(fromW)}</span>` : ''}</b><span class="tiny muted wp-card-s">${esc(wpCardSum(k))}</span></button>${extra || ''}<span class="wp-card-ch" aria-hidden="true">${ic('chev-d')}</span></div><div class="wp-card-b stack" id="wpC-${k}" ${open ? '' : 'hidden'}>${body}</div></div>`;
 }
 A.wpCard = d => {
   const el = document.querySelector(`#wpEd .wp-card[data-c="${d.c}"]`);
@@ -351,6 +378,7 @@ function wpEdCards() {
     live = wpEdLive();
   return `<div id="wpEd" class="wp-edl">
     <div class="between wp-ed-top"><p class="small muted">What visitors read at ${esc(webLink(p.slug).replace(/^https:\/\//, ''))}. Your name, photo, colour and booking link come from <button class="link" data-act="cgPage">Your page</button>.</p>${asStatusHtml('page')}</div>
+    ${WPE.ai ? `<div class="banner" id="wpEdAi">${ic('spark')}<span><b>Drafted by Ember AI · not saved.</b> Each part says where it came from. Read it through, change anything that is not how you would say it, then Save.${WPE.dropped && WPE.dropped.length ? ` Left out: ${esc(WPE.dropped.join(', '))}.` : ''}${WPE.missed && WPE.missed.length ? ` Still to add: ${esc(WPE.missed.join('; '))}.` : ''}</span></div>` : ''}
     ${asFor('page') && live ? `<p class="tiny muted" id="wpEdLive">Your page is published. What you change here is kept as a draft, and visitors see it when you press Publish changes.</p>` : ''}
     ${wpCardHtml(
       'head',
@@ -359,6 +387,7 @@ function wpEdCards() {
     <label class="f">A line under it<input class="inp" id="wpSub" maxlength="160" value="${esc(v.sub || '')}" placeholder="Online, from Galway. Twelve weeks at a time."></label>
     <div class="f"><span>Cover picture</span><div class="wp-cov" id="wpCov">${wpCoverHtml(v.cover)}</div><input type="file" id="wpCovF" accept="image/jpeg,image/png,image/webp" class="hide"><small class="muted">A wide picture across the top. Use one you took or have the rights to.</small></div>`,
     )}
+    ${wpCardHtml('look', 'How it looks', wpLookBody(v))}
     <div class="stack" id="wpSecs" style="gap:var(--s2)">${wpSecsHtml(v)}</div>
     ${wpCardHtml(
       'thanks',
@@ -387,9 +416,10 @@ function wpEdFoot() {
         : `<button class="btn ghost" data-act="wpEdSave" data-then="preview">Preview</button><button class="btn" data-act="wpEdSave" id="wpGo">Done</button>`
   }`;
 }
-A.webOpen = async () => {
+A.webOpen = async (d = {}) => {
   const p = CG.page;
   if (!p) return A.cgPage();
+  const draft = d && d.draft;
   if (asOn()) await asDraftsLoad();
   WEB.cover = undefined;
   WPE = {
@@ -404,6 +434,18 @@ A.webOpen = async () => {
   // a published page with changes waiting: the coach's own draft is what opens
   if (asOn() && wpEdLive()) asDraftInto('page', WPE);
   else if (asOn()) asDraftDrop(asKey('page', 'me'));
+  // a page Ember AI drafted from where the coach is online (08vz-mkpage.js): laid in unsaved, each part marked
+  if (draft && draft.page) {
+    const g = draft.page;
+    for (const k of ['headline', 'sub', 'about', 'who', 'offers', 'how']) if (g[k]) WPE.v[k] = g[k];
+    if (Array.isArray(g.plans) && g.plans.length) WPE.plans = cleanPlans(g.plans);
+    if (Array.isArray(g.faqs) && g.faqs.length) WPE.faqs = cleanFaqs(g.faqs);
+    WPE.ai = true;
+    WPE.from = draft.from || {};
+    WPE.dropped = draft.dropped || [];
+    WPE.missed = draft.missed || [];
+    WPE.open = { head: 1 };
+  }
   const box = openSheet(
     `${sh('Your page on the web')}<div class="sheet-b wp-edb" id="wpEdB">${wpEdCards()}${wpPvPane()}</div><div class="sheet-f row" style="gap:var(--s2)" id="wpEdF">${wpEdFoot()}</div>`,
     true,
@@ -540,7 +582,7 @@ function wpSecsHtml(p) {
       return wpCardHtml(
         k,
         h,
-        `<textarea class="inp" id="wpS-${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}" aria-label="${esc(h)}">${esc(p[k] || '')}</textarea>${k === 'offers' ? wpPlansHtml() : ''}`,
+        `<textarea class="inp" id="wpS-${k}" rows="3" maxlength="${max}" placeholder="${esc(ph)}" aria-label="${esc(h)}">${esc(p[k] || '')}</textarea>${wpRwHtml(k)}${k === 'offers' ? wpPlansHtml() : ''}`,
         moves(h),
         'wp-sec',
       );
@@ -643,6 +685,8 @@ A.wpEdSave = async d => {
     }
     await wpWrite(patch);
     CG.page = await (await cgApi()).myPage();
+    WPE.ai = false;
+    WPE.from = null;
     if (auto) {
       asDraftDrop(asKey('page', 'me'));
       AV.last = JSON.stringify(patch);
@@ -682,4 +726,95 @@ A.wpPublicSet = async d => {
   } catch (e) {
     toast(cgWhy(e));
   }
+};
+
+/* ---------- the look, the app's example screens, and Ember AI rewriting one section (the Marketing rethink) ---------- */
+const WP_LOOKS = [
+  ['clean', 'Clean', 'Your colour as a line along the top'],
+  ['bold', 'Bold', 'Your colour across the whole top'],
+  ['photo', 'Photo-led', 'Your cover picture, full width, with your words over it'],
+];
+function wpLookBody(v) {
+  const look = WP_LOOKS.some(l => l[0] === v.look) ? v.look : 'clean';
+  return `<div class="wp-looks" role="radiogroup" aria-label="How your page looks">${WP_LOOKS.map(
+    ([k, n, line]) =>
+      `<button type="button" class="wp-look" role="radio" data-act="wpLook" data-k="${k}" aria-checked="${look === k}"><span class="wp-look-i wp-look-${k}" aria-hidden="true"><i></i><b></b><b></b></span><b class="small">${n}</b><span class="tiny muted">${esc(line)}</span></button>`,
+  ).join(
+    '',
+  )}</div>${look === 'photo' && !(WEB.cover !== undefined ? WEB.cover : v.cover) ? '<p class="tiny muted">Photo-led needs a cover picture: add one under Headline and cover. Until then it looks Clean.</p>' : ''}
+  <button class="chk" id="wpPeek" data-act="wpPeek" aria-pressed="${v.peek === false ? 'false' : 'true'}"><span class="tb"></span><span>Show the app clients would use</span></button>
+  <p class="tiny muted">Three example screens of Ember (a session, a check-in, a message), each marked Example. No real client is in them.</p>`;
+}
+A.wpLook = d => {
+  wpKeep();
+  WPE.v.look = d.k;
+  const b = $('#wpC-look');
+  if (b) b.innerHTML = wpLookBody(WPE.v);
+  wpSums();
+  wpPvSoon();
+  asPoke();
+};
+A.wpPeek = (d, el) => {
+  wpKeep();
+  WPE.v.peek = el.getAttribute('aria-pressed') !== 'true';
+  el.setAttribute('aria-pressed', String(WPE.v.peek));
+  wpSums();
+  wpPvSoon();
+  asPoke();
+};
+/** Under a written section: Ember AI rewrites it, on a press, shown before it replaces anything */
+const wpRwHtml = k =>
+  !DEMO && guided()
+    ? `<div class="row wrap wp-rw" id="wpRw-${k}" style="gap:var(--s1)"><span class="tiny muted">${ic('spark')} Ember AI:</span>${REWRITE_HOW.map(
+        ([h, w]) =>
+          `<button type="button" class="btn xs ghost" data-act="wpRw" data-k="${k}" data-how="${h}">${w}</button>`,
+      ).join('')}</div>`
+    : '';
+A.wpRw = async d => {
+  wpKeep();
+  const el = /** @type {HTMLTextAreaElement} */ ($('#wpS-' + d.k)),
+    box = $('#wpRw-' + d.k);
+  const text = String(WPE.v[d.k] || '').trim();
+  if (!el || !box) return;
+  if (text.length < 20) return toast('Write a line or two first, then Ember AI can rework it.');
+  const sec = WP_SECS.find(s => s[0] === d.k),
+    max = sec ? sec[3] : 800;
+  box.innerHTML = `<span class="tiny muted">${ic('spark')} Rewriting…</span>`;
+  try {
+    const raw = await AI.sample.json(
+      [
+        'page_rewrite',
+        {
+          how: d.how,
+          part: sec ? sec[1] : d.k,
+          max: String(max),
+          avoid: typeof mcAvoid === 'function' ? mcAvoid() : 'none',
+          text,
+        },
+      ],
+      { cache: false },
+    );
+    const ok = pageRewriteCheck(raw, max);
+    if (!ok || !ok.text) throw { code: 'nothing' };
+    box.outerHTML = `<div class="wp-rw-new stack" id="wpRw-${d.k}" style="gap:var(--s2)"><span class="tiny muted">${ic('spark')} Drafted by Ember AI · not used yet</span><p class="small wp-rw-t">${esc(ok.text)}</p>${ok.dropped.length ? `<p class="tiny muted">Left out: ${esc(ok.dropped.join(', '))}.</p>` : ''}<div class="row" style="gap:var(--s2)"><button type="button" class="btn sm" data-act="wpRwKeep" data-k="${d.k}">Use this</button><button type="button" class="btn sm ghost" data-act="wpRwNo" data-k="${d.k}">Keep mine</button></div></div>`;
+    WPE.rw = { ...(WPE.rw || {}), [d.k]: ok.text };
+  } catch (e) {
+    box.outerHTML = wpRwHtml(d.k);
+    toast(e && e.code === 'nothing' ? 'Ember AI could not rework that. Try another way.' : aiError(e));
+  }
+};
+A.wpRwKeep = d => {
+  const t = WPE.rw && WPE.rw[d.k],
+    el = /** @type {HTMLTextAreaElement} */ ($('#wpS-' + d.k));
+  if (!t || !el) return;
+  el.value = t;
+  WPE.v[d.k] = t;
+  const box = $('#wpRw-' + d.k);
+  if (box) box.outerHTML = wpRwHtml(d.k);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  wpSums();
+};
+A.wpRwNo = d => {
+  const box = $('#wpRw-' + d.k);
+  if (box) box.outerHTML = wpRwHtml(d.k);
 };

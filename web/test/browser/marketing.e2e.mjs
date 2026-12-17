@@ -171,10 +171,19 @@ const step = async (name, run) => {
 };
 const shot = async (pg, name) =>
   process.env.SHOTS && pg.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+/* Marketing's four tabs: Content and Email sit inside Grow, Links and sources inside Capture */
+const go = async (pg, v) => {
+  if (v === 'links') v = 'capture';
+  if (v === 'content' || v === 'mail') {
+    await go(pg, 'grow');
+    await pg.waitForSelector('#mkGrow');
+    await pg.click(`#mkGrow [data-v="${v}"]`);
+  } else await pg.click(`#mkSeg [data-v="${v}"]`);
+};
 const mkt = async (pg, v) => {
   await act(pg, 'tab', { tab: 'mkt' });
   await pg.waitForSelector('#mkPage');
-  if (v) await pg.click(`#mkSeg [data-v="${v}"]`);
+  if (v) await go(pg, v);
   await settle(pg, 350);
 };
 const text = (pg, sel) =>
@@ -204,15 +213,10 @@ const fits = async pg => {
 try {
   /* ---------- a new coach: no page, nobody yet ---------- */
   const fresh = await coachPage(br, s.url, { width: 1280, init: seed(camp()) });
-  await step('Marketing opens on Overview, with five chips', async () => {
+  await step('Marketing opens on Home, with four tabs and Grow holding Content and Email', async () => {
     await mkt(fresh);
-    assert.deepEqual(await text(fresh, '#mkSeg button'), [
-      'Overview',
-      'Your page',
-      'Links and sources',
-      'Content',
-      'Email',
-    ]);
+    assert.deepEqual(await text(fresh, '#mkSeg button'), ['Home', 'Your page', 'Capture', 'Grow']);
+    assert.equal(await fresh.locator('#mkGrow').count(), 0);
     assert.equal(await fresh.getAttribute('#mkSeg [aria-pressed="true"]', 'data-v'), 'home');
     assert.equal(await fresh.getAttribute('#mkPage', 'data-v'), 'home');
   });
@@ -223,12 +227,14 @@ try {
       'Not set up',
       'Not set up',
     ]);
-    assert.equal(await fresh.locator('#mhFigs').count(), 0);
+    assert.equal(await fresh.locator('#mkpPath').count(), 0);
     assert.equal(await fresh.locator('#mhTop').count(), 0);
     assert.equal(await fresh.locator('#mkLiveNote').count(), 0);
-    const next = await text(fresh, '#mhNext .mh-next b');
-    assert.equal(next[0], 'Set up your page');
-    assert.ok(next.length <= 3);
+    const steps = await text(fresh, '#mkpStart .mkp-step b, #mkpStart .mp-step b');
+    assert.deepEqual(steps, ['Build your page', 'Let people in', 'Share your link']);
+    // no link to share before there is a live page
+    assert.equal(await fresh.locator('#mkpStart [data-to="share"]').count(), 0);
+    assert.match(await fresh.textContent('#mkpToday'), /Nothing waiting on you here today/);
     assert.ok(!(await fresh.textContent('#mkPage')).match(/€|upgrade|plan\b/i));
     await shot(fresh, 'new-1280');
   });
@@ -236,11 +242,11 @@ try {
     await fresh.click('#mhAsk [data-act="mhSample"]');
     await fresh.waitForSelector('#mhSample');
     assert.match(await fresh.textContent('#mhSample'), /Sample\. These figures are invented/);
-    assert.equal(await fresh.locator('#mhFigs .pill.gold').count(), 1);
-    assert.equal((await text(fresh, '#mhFigs .mh-figs > div')).length, 4);
-    assert.equal(await fresh.locator('#mhNext').count(), 0);
+    assert.equal(await fresh.locator('#mkpPath .pill.gold').count(), 1);
+    assert.equal((await text(fresh, '#mkpPath .mp-p')).length, 4);
+    assert.equal(await fresh.locator('#mkpToday').count(), 0);
     await shot(fresh, 'sample-1280');
-    await fresh.click('#mkSeg [data-v="links"]');
+    await go(fresh, 'links');
     await fresh.waitForSelector('#mhTbl');
     assert.equal(await fresh.locator('#mhSample').count(), 1);
     assert.equal(await fresh.locator('#mhTbl .mh-open').count(), 0, 'a sample row opens nothing');
@@ -250,7 +256,7 @@ try {
     assert.match(await fresh.textContent('#mhLinks'), /Nobody has come in during the last 30 days/);
   });
   await step('the older ways in still land: a kept "mail" opens Email, A.mkOpen opens Contacts', async () => {
-    await fresh.click('#mkSeg [data-v="mail"]');
+    await go(fresh, 'mail');
     await fresh.waitForSelector('#mkCamps, #mkPeople');
     await act(fresh, 'tab', { tab: 'home' });
     await mkt(fresh);
@@ -258,14 +264,14 @@ try {
     await act(fresh, 'tab', { tab: 'home' });
     await act(fresh, 'mkOpen', { sub: 'people' });
     await fresh.waitForSelector('#mkPeople');
-    await fresh.click('#mkSeg [data-v="home"]');
+    await go(fresh, 'home');
     await fresh.waitForSelector('#mkLive');
   });
   await step('the search finds "sources"', async () => {
     await act(fresh, 'tab', { tab: 'home' });
     await act(fresh, 'mhSources');
     await fresh.waitForSelector('#mhLinks');
-    assert.equal(await fresh.getAttribute('#mkPage', 'data-v'), 'links');
+    assert.equal(await fresh.getAttribute('#mkPage', 'data-v'), 'capture');
     const src = await fresh.evaluate(() => document.documentElement.innerHTML.length > 0);
     assert.ok(src);
   });
@@ -285,7 +291,7 @@ try {
     assert.ok(!/pages_public|sales_public|email_marketing|PAGE_KEY|admin|solicitor/i.test(said));
   });
   await step('the period in four figures, what brought them, and a line made by counting', async () => {
-    assert.deepEqual(await text(desk, '#mhFigs .mh-figs b'), ['286', '7', '4', '2']);
+    assert.deepEqual(await text(desk, '#mkpPath .mp-p b'), ['286', '7', '4', '2']);
     assert.equal((await text(desk, '#mhTop .mh-top-r')).length, 3);
     assert.match(
       await desk.textContent('#mhTopLine'),
@@ -305,7 +311,7 @@ try {
   await step(
     'Links and sources is one table: visits only where a link has them, a rate only with five behind it',
     async () => {
-      await desk.click('#mhTop [data-act="mhGo"]');
+      await desk.click('#mhTop [data-act="mkV"]');
       await desk.waitForSelector('#mhTbl');
       const rows = await desk.evaluate(() =>
         [...document.querySelectorAll('#mhTbl .mh-r:not(.mh-h)')].map(r => ({
@@ -595,9 +601,10 @@ try {
     assert.ok(!(await sp.textContent('#mhTbl')).includes('€'));
     assert.equal((await text(sp, '#mhTbl .mh-r[data-code="bio"] .mh-c'))[0].replace('Visits', ''), '–');
     assert.equal(await sp.locator('#mhLinks [data-act="wpLinkNew"]').count(), 0);
-    await sp.click('#mkSeg [data-v="home"]');
-    await sp.waitForSelector('#mhFigs');
-    assert.deepEqual(await text(sp, '#mhFigs .mh-figs span'), ['Enquiries', 'Calls booked', 'New clients']);
+    await go(sp, 'home');
+    await sp.waitForSelector('#mkpPath');
+    // visits are not the setter's to see: the step says so with no figure, never nought
+    assert.equal((await text(sp, '#mkpPath .mp-p b'))[0], '–');
   });
 
   /* ---------- Ember's own list ---------- */
@@ -672,7 +679,7 @@ try {
       });
       await step(`the Overview and the table fit at ${width} ${theme}`, async () => {
         await mkt(pg, 'home');
-        await pg.waitForSelector('#mhFigs');
+        await pg.waitForSelector('#mkpPath');
         await fits(pg);
         // every chip is on the screen in full: none is cut off or left to a sideways scroll
         const cut = await pg.$$eval(
@@ -683,7 +690,7 @@ try {
         );
         assert.equal(cut, 0);
         await shot(pg, `home-${width}-${theme}`);
-        await pg.click('#mkSeg [data-v="links"]');
+        await go(pg, 'links');
         await pg.waitForSelector('#mhTbl');
         await fits(pg);
         if (width < 500) {
@@ -709,13 +716,13 @@ try {
             gap: 0,
           });
         });
-        await pg.click('#mkSeg [data-v="mail"]');
+        await go(pg, 'mail');
         await pg.click('.mk-subs [data-v="sets"]');
         await pg.waitForSelector('#ms-enquiry .ms-e');
         await fits(pg);
         await shot(pg, `sets-${width}-${theme}`);
         // the content plan, with a piece in it
-        await pg.click('#mkSeg [data-v="content"]');
+        await go(pg, 'content');
         await pg.click('#mcNew');
         await pg.waitForSelector('#mcEd');
         await pg.fill('#mcTitle', 'What I would tell myself in week one of coaching');

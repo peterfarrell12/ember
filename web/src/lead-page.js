@@ -326,6 +326,7 @@ async function bookPage(slug) {
     times: /** @type {string[] | null} */ (null),
     day: '',
     at: '',
+    want: q.get('at') || '',
     agree: false,
     err: '',
     busy: false,
@@ -342,6 +343,14 @@ async function bookPage(slug) {
       st.times = [];
       st.down = true;
       st.err = why('');
+    }
+    // a time picked on the coach's page comes with the link (&at=): kept while it is still open
+    const want = st.want ? new Date(st.want).getTime() : NaN;
+    st.want = '';
+    const hit = isNaN(want) ? '' : st.times.find(t => new Date(t).getTime() === want) || '';
+    if (hit) {
+      st.at = hit;
+      st.day = zoneParts(hit, myTz).date;
     }
     if (st.at && !st.times.includes(st.at)) st.at = '';
     draw();

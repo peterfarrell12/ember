@@ -104,7 +104,8 @@ import * as m101 from './calfeed.js';
 import * as m102 from './myprogress.js';
 import * as m103 from './bizkpi.js';
 import * as m104 from './webpage.js';
-import * as m105 from './sitepreview.js';
+import * as m105 from './pagedraft.js';
+import * as m106 from './sitepreview.js';
 declare global {
   const $: typeof m0.$;
   const $$: typeof m0.$$;
@@ -1090,7 +1091,9 @@ declare global {
   const groupWords: typeof m77.groupWords;
   const AI_NOTE: typeof m77.AI_NOTE;
   const MKT_VIEWS: typeof m78.MKT_VIEWS;
+  const MKT_GROW: typeof m78.MKT_GROW;
   const mktView: typeof m78.mktView;
+  const mktChip: typeof m78.mktChip;
   const MKT_PERIODS: typeof m78.MKT_PERIODS;
   const mktPeriod: typeof m78.mktPeriod;
   const MKT_RATE_MIN: typeof m78.MKT_RATE_MIN;
@@ -1104,6 +1107,14 @@ declare global {
   const mkLive: typeof m78.mkLive;
   const MKT_NOT_OPEN: typeof m78.MKT_NOT_OPEN;
   const mkNext: typeof m78.mkNext;
+  const mktPageState: typeof m78.mktPageState;
+  const mktPath: typeof m78.mktPath;
+  const mktPathLine: typeof m78.mktPathLine;
+  const mktStart: typeof m78.mktStart;
+  const mktToday: typeof m78.mktToday;
+  const mktTip: typeof m78.mktTip;
+  const mktWays: typeof m78.mktWays;
+  const bookingFromText: typeof m78.bookingFromText;
   const mktAdminChecks: typeof m78.mktAdminChecks;
   const mktAdminCounts: typeof m78.mktAdminCounts;
   const sampleMarketing: typeof m78.sampleMarketing;
@@ -1652,6 +1663,11 @@ declare global {
   const SHARE_SIZES: typeof m104.SHARE_SIZES;
   const wrapWords: typeof m104.wrapWords;
   const previewDoc: typeof m104.previewDoc;
-  const coverSrc: typeof m105.coverSrc;
-  const pagePreview: typeof m105.pagePreview;
+  const pageDraftCheck: typeof m105.pageDraftCheck;
+  const pageRewriteCheck: typeof m105.pageRewriteCheck;
+  const PAGE_FROM: typeof m105.PAGE_FROM;
+  const PAGE_PARTS: typeof m105.PAGE_PARTS;
+  const REWRITE_HOW: typeof m105.REWRITE_HOW;
+  const coverSrc: typeof m106.coverSrc;
+  const pagePreview: typeof m106.pagePreview;
 }

@@ -481,3 +481,257 @@ legend {
   font-size: 15px;
   margin-bottom: var(--s1);
 }
+
+/* How it works as numbered steps */
+.steps ol {
+  list-style: none;
+  counter-reset: st;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s3);
+}
+.steps li {
+  counter-increment: st;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+.steps li::before {
+  content: counter(st);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--brand);
+  color: var(--on-brand);
+  font: 700 16px var(--display);
+}
+
+/* the next open times, one tap each */
+.times {
+  list-style: none;
+  margin: var(--s3) 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  gap: var(--s2);
+}
+.time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: var(--s2) var(--s3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+.time:hover,
+.time:focus-visible {
+  border-color: var(--brand);
+  outline: none;
+}
+
+/* the free download */
+.free {
+  border: 2px solid var(--brand);
+}
+.free .go {
+  margin-top: var(--s2);
+}
+
+/* the question box's extra fields */
+details.more {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s3);
+}
+details.more summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+}
+details.more[open] summary {
+  margin-bottom: var(--s3);
+}
+details.more > * + * {
+  margin-top: var(--s3);
+}
+
+/* example screens of the app */
+.screens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s3);
+  margin-top: var(--s4);
+}
+@media (max-width: 640px) {
+  .screens {
+    grid-template-columns: 1fr;
+  }
+}
+.scr {
+  position: relative;
+  margin: 0;
+  padding: var(--s6) var(--s3) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  font-size: 14px;
+}
+.scr .ex {
+  position: absolute;
+  top: var(--s2);
+  left: var(--s3);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px var(--s2);
+  background: var(--surface);
+}
+.scr b {
+  font-family: var(--display);
+  font-size: 16px;
+}
+.scr ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+}
+.scr li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2);
+  background: var(--surface);
+  border-radius: var(--r-sm);
+}
+.scr .btn {
+  align-self: flex-start;
+  padding: var(--s1) var(--s4);
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 700;
+}
+.scr .bub {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: 14px;
+  max-width: 85%;
+}
+.scr .them {
+  background: var(--surface);
+}
+.scr .me {
+  align-self: flex-end;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.scr figcaption {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* the bar at a phone's foot */
+.bar {
+  display: none;
+}
+@media (max-width: 640px) {
+  .bar {
+    display: flex;
+    gap: var(--s2);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .bar a {
+    flex: 1;
+    padding: 0 var(--s3);
+  }
+  body:has(.bar) {
+    padding-bottom: 72px;
+  }
+}
+
+/* the three looks: clean is the default above */
+.look-bold .top {
+  max-width: none;
+  border-top: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  padding-left: 0;
+  padding-right: 0;
+}
+.look-bold .hero {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 var(--s4);
+}
+.look-bold .hl,
+.look-bold .sub {
+  color: inherit;
+  opacity: 0.92;
+}
+.look-bold .top .go {
+  background: var(--on-brand);
+  color: var(--brand);
+}
+.look-bold .top .ghost {
+  background: transparent;
+  color: var(--on-brand);
+  border-color: currentColor;
+}
+.look-bold main {
+  margin-top: var(--s5);
+}
+.look-photo .top.has-cover {
+  position: relative;
+  max-width: none;
+  padding: 0;
+  margin-bottom: var(--s5);
+}
+.look-photo .top.has-cover .cover {
+  aspect-ratio: auto;
+  height: min(70vh, 560px);
+  border-radius: 0;
+  margin: 0;
+}
+.look-photo .top.has-cover .hero {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: var(--s7) var(--s4) var(--s5);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.62);
+}
+.look-photo .top.has-cover .hero > * {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.look-photo .top.has-cover .hl,
+.look-photo .top.has-cover .sub {
+  color: #fff;
+}

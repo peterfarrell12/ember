@@ -257,11 +257,10 @@ const mkStageName = k =>
 const mkSrcName = k => (typeof srcWords === 'function' && srcWords(k)) || k;
 
 /* ---------- the chips on Marketing, and the Email page ---------- */
-function mkChips(at) {
-  const chip = (v, l) => `<button type="button" data-act="mkV" data-v="${v}" aria-pressed="${at === v}">${l}</button>`;
-  return `<div class="seg mk-seg" role="group" aria-label="Marketing" id="mkSeg">${MKT_VIEWS.map(([v, l]) => chip(v, l)).join('')}</div>`;
-}
 A.mkV = ({ v }) => {
+  // Grow opens on whichever of its two pages was open last
+  if (v === 'grow') v = LS.get('ember:mkGrow') === 'mail' && mkMailOn() ? 'mail' : 'content';
+  if (v === 'content' || v === 'mail') LS.set('ember:mkGrow', v);
   MK.v = v;
   LS.set('ember:mkV', v);
   MK.ed = MK.rep = null;
