@@ -238,9 +238,9 @@ function slPage() {
   const sub = SLS.leads.length
     ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`
     : 'Everyone who asks about coaching, from the first message to the day they start';
-  const right = `<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`;
+  const right = `${ahButtons('sales')}<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add" aria-label="Add a lead">${ic('plus')}<span class="ah-w"> Add a lead</span></button>`;
   return wrap(
-    `${slHead('Sales', sub, right)}${slSampleNote()}${slNineNote()}${slBar(view)}${
+    `${slHead('Sales', sub, right)}${ahWelcome('sales')}${slSampleNote()}${slNineNote()}${slBar(view)}${
       view === 'calls'
         ? slCalls()
         : view === 'report'
@@ -410,6 +410,7 @@ function slEmpty() {
     <p class="muted">Add someone who asked about coaching, and Ember keeps what was said, what you promised to do next and where they stand. ${page ? 'Anyone who applies from your page arrives here by themselves.' : ''}</p>
     <div class="row sl-empty-a"><button class="btn ember" data-act="slAdd">${ic('plus')} Add your first lead</button>${SLS.sample ? '' : `<button class="btn ghost" data-act="slSampleOn" id="slSampleOn">See it with sample people</button>`}</div>
     <p class="tiny muted">Sample people are invented and marked Sample. They are never saved or counted.</p>
+    ${ahCanSet('sales') && !SLS.sample && !setupCount(ahRows('sales')).all ? `<p class="small sl-empty-set">People can also arrive by themselves once your booking page or enquiry form is on. <button class="link" data-act="ahSetup" data-a="sales" id="slEmptySet">Set up Sales</button></p>` : ''}
   </section>`;
 }
 /* a read already under way finishes first, or the one asked for here would be passed over */
@@ -449,17 +450,8 @@ A.slSampleOff = async () => {
 /* the foot of the page: what else is here, said quietly */
 function slFoot() {
   const links = [];
-  if (slOwner())
-    links.push(
-      `<button class="link" data-act="slStages" id="slStagesBtn">${ic('sliders')} Stages and settings</button>`,
-    );
-  if (slOwner() && !SLS.sample)
-    links.push(
-      `<button class="link" data-act="slCallsEd" id="slCallsEdBtn">${ic('cal')} Calls, booking and forms</button>`,
-    );
-  if (slOwner() && !SLS.sample)
-    links.push(`<button class="link" data-act="slOffers" id="slOffersBtn">${ic('card')} What you sell</button>`);
-  links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
+  // the owner's stages, calls, offers and scripts are under Set up in the header (08vz-areahelp.js)
+  if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
   if (!SLS.sample && SLS.leads.length && slOwner())
     links.push(`<button class="link" data-act="slSampleOn">See the sample pipeline</button>`);
   // Your page and Money sat on this tab as Business. Until their own side bar entries land they open from here.
