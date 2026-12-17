@@ -2537,7 +2537,9 @@ try {
       await a.click('#main [data-tab="biz"]');
       // Sales: someone added by hand, with a follow-up for today, kept in the database and not in the coach's record
       await a.waitForSelector("#slAddBtn", { timeout: 20000 });
-      await a.click("#slAddBtn");
+      await a.click("#slAddBtn"); // adding is one line now; the full form is a press away
+      await a.waitForSelector("#slQaFull");
+      await a.click("#slQaFull");
       await a.waitForSelector("#slFirst");
       await a.fill("#slFirst", "Fiona");
       await a.fill("#slLast", "Kelly");
