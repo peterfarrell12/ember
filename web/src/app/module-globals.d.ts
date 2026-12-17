@@ -612,6 +612,7 @@ declare global {
   const cleanPoll: typeof m44.cleanPoll;
   const callState: typeof m44.callState;
   const pollShares: typeof m44.pollShares;
+  const hubAsks: typeof m44.hubAsks;
   const rhythmWhen: typeof m44.rhythmWhen;
   const cleanRhythm: typeof m44.cleanRhythm;
   const groupsApi: typeof m44.groupsApi;

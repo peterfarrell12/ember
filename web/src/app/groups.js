@@ -568,6 +568,39 @@ export function pollShares(n) {
   return out;
 }
 
+/**
+ * Hub's Community card for a member: the calls to come and the polls they have not answered, across the group
+ * chats they joined, most pressing first (a call on now or within 15 minutes, a poll, then calls further ahead),
+ * three at most. Only their own answers are known here; nothing about anyone else's.
+ * @param {any[]} asks rows of coach_group_asks_mine()
+ * @param {number} now
+ */
+export function hubAsks(asks, now) {
+  const rows = [];
+  for (const a of asks || []) {
+    if (!a || !a.group || !a.post) continue;
+    if (a.k === 'call') {
+      const c = cleanCall({ t: a.t, at: a.at, mins: a.mins, url: a.url });
+      if (!c) continue;
+      const st = callState(c, now);
+      if (st === 'over') continue;
+      rows.push({
+        k: 'call',
+        group: a.group,
+        post: a.post,
+        st,
+        at: c.at,
+        t: c.t,
+        g: String(a.gname || ''),
+        mine: a.mine == null ? null : Number(a.mine),
+        rank: st === 'live' || st === 'soon' ? 0 : 2,
+      });
+    } else if (a.k === 'poll' && a.mine == null)
+      rows.push({ k: 'poll', group: a.group, post: a.post, t: String(a.t || ''), g: String(a.gname || ''), rank: 1 });
+  }
+  return rows.sort((x, y) => x.rank - y.rank || String(x.at || '').localeCompare(String(y.at || ''))).slice(0, 3);
+}
+
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 /** a weekly post's day and time in words: "Mondays at 09:00" @param {{ wd: number, tm: string }} r */
 export const rhythmWhen = r => `${DAY_NAMES[r.wd] || 'Monday'}s at ${String(r.tm || '09:00').slice(0, 5)}`;
@@ -772,6 +805,7 @@ export function groupsApi(client) {
     rhythmDel: id => rpc('coach_group_rhythm_delete', { p_id: id }),
     vote: (postId, choice) => rpc('coach_group_vote', { p_post: postId, p_choice: choice }),
     tallies: groupId => rpc('coach_group_tallies', { p_group: groupId }),
+    asksMine: () => rpc('coach_group_asks_mine', {}),
     /** A group's files, uploads and Library items: [{ id, name, mime, size, path, at, item }]. */
     files: groupId => rpc('coach_group_files_for', { p_group: groupId }),
     async fileAdd(row) {

@@ -134,7 +134,19 @@ begin
   end;
   if not ok then raise exception 'only one of the options'; end if;
 
+  -- Hub's list: the call to come and the poll, with Aoife's own answers only; the call that has ended is not in it
+  r := public.coach_group_asks_mine();
+  if jsonb_array_length(r) <> 2 then raise exception 'one call and one poll in Hub, got %', r; end if;
+  if (select (x ->> 'mine')::int from jsonb_array_elements(r) x where x ->> 'k' = 'poll') <> 0
+     or (select x ->> 'name' from jsonb_array_elements(r) x where x ->> 'k' = 'poll') <> 'Aoife' then
+    raise exception 'her own answer and the name she chose, %', r;
+  end if;
+
   perform pg_temp.as_user(u_conor);
+  r := public.coach_group_asks_mine();
+  if (select x -> 'mine' from jsonb_array_elements(r) x where x ->> 'k' = 'poll') <> 'null'::jsonb then
+    raise exception 'Conor has not answered yet, and is not told Aoife did: %', r;
+  end if;
   perform public.coach_group_vote(poll, 2);
   perform public.coach_group_vote(call, 1);
 

@@ -834,7 +834,12 @@ async function grcLoad(force) {
   CG.grBusy = true;
   const was = grcKey();
   try {
-    CG.groups = (await (await grApi()).groupsFor(CG.coach.id)) || [];
+    const api = await grApi();
+    CG.groups = (await api.groupsFor(CG.coach.id)) || [];
+    // the calls to come and polls not yet answered, for Hub's Community card (08vn-gcplus.js)
+    CG.grAsks = CG.groups.some(g => g.state === 'joined' && !grcIsJ(g))
+      ? (await api.asksMine().catch(() => [])) || []
+      : [];
   } catch (e) {
     CG.groups = CG.groups || [];
   }
@@ -844,14 +849,16 @@ async function grcLoad(force) {
   grPublishSoon();
   /* Today and the chat button are drawn before the list comes back: draw them again when it changes */
   if (grcKey() !== was) {
-    if (S.tab === 'today' && !isCoach() && !sheets.length) render();
+    if ((S.tab === 'today' || S.tab === 'hub') && !isCoach() && !sheets.length) render();
     else msgFab();
   }
 }
 const grcKey = () =>
   (CG.groups || [])
     .map(g => [g.id, g.state, g.closed ? 1 : 0, +g.new || 0, g.challenge ? g.challenge.start : ''].join(':'))
-    .join('|');
+    .join('|') +
+  '#' +
+  (CG.grAsks || []).map(a => a.post + ':' + a.mine).join(',');
 const grcList = () => {
   if (grcOn() && (!CG.groups || Date.now() - (CG.grAt || 0) > 60000)) grcLoad();
   return CG.groups || [];

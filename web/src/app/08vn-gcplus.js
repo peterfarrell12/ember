@@ -95,6 +95,7 @@ A.gcVote = async ({ id, c }) => {
   try {
     const v = await (await grApi()).vote(id, again ? null : choice);
     if (v) d.tally[id] = { n: v.n || [], mine: v.mine, shown: !!v.shown };
+    for (const a of CG.grAsks || []) if (a.post === id) a.mine = v ? v.mine : null; // Hub's card follows at once
     gcDraw();
   } catch (e) {
     toast(
@@ -266,3 +267,20 @@ A.cmhRhythm = () => {
   if (!g) return A.grNew();
   A.gcRhythmEd({ g: g.id, id: '' });
 };
+
+/* ---------- Hub: the member's Community card ---------- */
+/** the calls to come and polls not yet answered in the chats they joined; nothing is drawn with nothing in it */
+function hubCmy() {
+  const rows = hubAsks(CG.grAsks || [], Date.now());
+  if (!rows.length) return '';
+  const row = r => {
+    const at = r.at ? new Date(r.at) : null,
+      when = at ? `${niceDate(dkey(at))}, ${hm(at.getTime())}` : '';
+    const sub =
+      r.k === 'poll'
+        ? `${esc(r.g)} · ${esc(r.t)}`
+        : `${esc(r.g)} · ${r.st === 'live' ? 'On now' : esc(when)} · ${r.mine === 0 ? 'You are going' : r.mine === 1 ? 'You said not going' : 'Are you going?'}`;
+    return `<button class="pstrip ${r.mine == null || r.st === 'live' ? 'hot' : ''}" data-act="grClient" data-id="${esc(r.group)}" data-k="${r.k}">${ic(r.k === 'poll' ? 'chart' : 'cal')}<span class="grow" style="min-width:0"><b>${r.k === 'poll' ? 'A poll to answer' : 'Live call: ' + esc(r.t)}</b><small class="ell" style="display:block">${sub}</small></span>${ic('chev-r')}</button>`;
+  };
+  return `<section class="card stack" id="hubCmy"><h2>In your groups</h2>${rows.map(row).join('')}<p class="tiny muted">Others see how many answered, never who.</p></section>`;
+}

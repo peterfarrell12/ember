@@ -79,3 +79,41 @@ test('Set up ticks "A weekly post" from one that is on', () => {
   assert.equal(row({ rhythms: [{ on: true }] }).done, true);
   assert.equal(row({ rhythms: [{ on: true }] }).part, 'yours');
 });
+
+test('Hub’s card: a call soon first, then a poll not answered, then calls ahead; three at most', async () => {
+  const { hubAsks } = await import('../src/app/groups.js');
+  const now = Date.parse('2027-03-14T18:50:00Z'),
+    call = (post, at, mine = null) => ({
+      group: 'g1',
+      gname: 'January group',
+      post,
+      k: 'call',
+      t: 'Q and A',
+      at,
+      mins: 30,
+      mine,
+    }),
+    poll = (post, mine = null) => ({ group: 'g1', gname: 'January group', post, k: 'poll', t: 'Which day?', mine });
+  const rows = hubAsks(
+    [
+      call(1, '2027-03-16T19:00:00Z', 0),
+      poll(2),
+      call(3, '2027-03-14T19:00:00Z'),
+      poll(4, 1),
+      call(5, '2027-03-13T19:00:00Z'),
+      call(6, '2027-03-17T19:00:00Z'),
+    ],
+    now,
+  );
+  assert.deepEqual(
+    rows.map(r => [r.post, r.k, r.st || '']),
+    [
+      [3, 'call', 'soon'],
+      [2, 'poll', ''],
+      [1, 'call', 'ahead'],
+    ],
+  );
+  assert.equal(rows[2].mine, 0);
+  assert.deepEqual(hubAsks([], now), []);
+  assert.deepEqual(hubAsks([poll(4, 1)], now), [], 'an answered poll is not asked again');
+});
