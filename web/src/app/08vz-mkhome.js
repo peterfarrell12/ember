@@ -173,7 +173,8 @@ function mhPageCard() {
   const st = mkLive(MH.live).find(r => r.k === 'page'),
     link = webLink(p.slug);
   return `<section class="card stack" id="mhPage"><div class="between"><h2>Your page</h2><span class="pill ${st.tone === 'good' ? 'good' : ''}">${esc(st.w)}</span></div>
-    <div class="bz-link"><span class="ell small">${esc(link.replace(/^https:\/\//, ''))}</span><button class="btn sm ghost" data-act="wpCopy">${ic('copy')} Copy</button></div>
+    <div class="bz-link"><span class="ell small">${esc(link.replace(/^https:\/\//, ''))}</span><button class="btn sm ghost" data-act="wpCopy">${ic('copy')} Copy</button><button class="btn sm ghost" data-act="wpPreview">${ic('screen')} Preview</button></div>
+    ${wpShut() ? `<p class="tiny muted" id="mhShut">${esc(wpShut())}</p>` : ''}
     <div class="row wrap" style="gap:var(--s2)"><button class="btn sm ghost" data-act="webOpen">${ic('edit')} ${p.headline ? 'Edit the page' : 'Build the page'}</button><button class="btn sm ghost" data-act="mhGo" data-v="page">Open Your page</button></div></section>`;
 }
 /* Under "On the web": where the page's "Book a first call" goes now, and why. Ember's own booking once it is open
@@ -255,7 +256,7 @@ function mhLinks() {
     cash = mhCash() && !!res && !!res.total && 'collected' in res.total,
     own = !res || res.role === 'owner',
     canLink = own && !MH.sample && coachingOn() && CG.page && CG.page.slug;
-  const head = `<div class="between mh-bar"><div><h2>Links and sources</h2><p class="tiny muted">From ${esc(inDate(MH.sample ? res.from : p.from))} to ${esc(inDate(MH.sample ? res.to : p.to))} ${mhPill()}</p></div><div class="row" style="gap:var(--s2)">${MH.sample ? '' : mhPerSeg()}${canLink ? `<button class="btn sm ghost" data-act="wpLinkNew">${ic('plus')} New link</button>` : ''}</div></div>`;
+  const head = `<div class="between mh-bar"><div><h2>Links and sources</h2><p class="tiny muted">From ${esc(inDate(MH.sample ? res.from : p.from))} to ${esc(inDate(MH.sample ? res.to : p.to))} ${mhPill()}</p></div><div class="row" style="gap:var(--s2)">${MH.sample ? '' : mhPerSeg()}${canLink ? `<button class="btn sm ghost" data-act="wpLinkNew">${ic('plus')} New link</button>` : ''}</div></div>${canLink && wpShut() ? `<p class="tiny muted" id="mhLinksShut">${esc(wpShut())}</p>` : ''}`;
   if (res === undefined)
     return `<section class="card stack" id="mhLinks">${head}<p class="empty">Counting.</p></section>`;
   if (res === null)
