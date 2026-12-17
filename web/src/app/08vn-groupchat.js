@@ -70,7 +70,19 @@ function gcSampleData(g) {
       reply: { id: 90, body: 'Logged everything yesterday, even the takeaway.', name: ms[0] ? ms[0].name : '' },
       at: today() + 'T07:40:00Z',
     });
-  return { msgs: out, rx: { 1: { flame: 2, heart: 1 }, 90: { up: 1 } }, mine: {}, typing: [], talk: 'all', last: 91 };
+  // a question nobody has answered yet, so the Overview has one to show
+  if (ms[2])
+    out.push({
+      id: 92,
+      coach: false,
+      mine: false,
+      name: ms[2].name,
+      l: ms[2].link_id,
+      body: "Is it fine to swap Thursday's session to Saturday this week?",
+      at: addDays(today(), -1) + 'T20:30:00Z',
+    });
+  out.sort((a, b) => a.at.localeCompare(b.at));
+  return { msgs: out, rx: { 1: { flame: 2, heart: 1 }, 90: { up: 1 } }, mine: {}, typing: [], talk: 'all', last: 92 };
 }
 
 /* the data for a group, the sample's made up on the device */
@@ -285,8 +297,11 @@ function gcFootHtml(g) {
   const d = gcData(g),
     coach = GQ.side === 'coach',
     who = hasCoach() ? CG.coach.coach_name : 'Your coach';
+  // a sample can show how a reply starts (Welcome and Reply on Community's Overview), and still sends nothing
   if (g.sample)
-    return `<div class="chat-f gc-f"><p class="small muted">A sample group: nothing can be sent from here.</p></div>`;
+    return GQ.draft.sample
+      ? `<div class="chat-f gc-f"><p class="tiny muted">A sample group: this is how your reply starts, and nothing is sent from here.</p><div class="row" style="align-items:flex-end;gap:8px"><textarea class="inp" id="gcT" rows="1" maxlength="4000" data-on="gcT">${esc(GQ.draft.sample)}</textarea><button class="btn sm ember" data-act="gcSend" aria-label="Send">${ic('send')}</button></div></div>`
+      : `<div class="chat-f gc-f"><p class="small muted">A sample group: nothing can be sent from here.</p></div>`;
   if (g.closed || d.closed)
     return `<div class="chat-f gc-f"><p class="small muted">${coach ? 'This group is closed. Open it again to write.' : esc(who) + ' has closed this group. You can still read it.'}</p></div>`;
   if (!coach && d.talk === 'coach')
@@ -435,7 +450,8 @@ const GC_WHY = {
   not_found: 'You are no longer in that group.',
 };
 A.gcSend = async () => {
-  if (GQ.busy || !GQ.id || GQ.id === 'sample') return;
+  if (GQ.id === 'sample') return toast('A sample group: nothing is sent.');
+  if (GQ.busy || !GQ.id) return;
   const t = /** @type {HTMLTextAreaElement} */ ($('#gcT'));
   if (!t) return;
   const body = t.value.trim(),

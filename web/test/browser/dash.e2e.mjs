@@ -125,6 +125,7 @@ try {
         'Programmes',
         'Nutrition',
         'Vault',
+        'Overview',
         'Group chats',
         'Challenges',
         'Automations',

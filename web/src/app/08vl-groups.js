@@ -324,6 +324,8 @@ function grSampleMembers(id, cs) {
     state: 'joined',
     name: c.name.split(' ')[0],
     private: id === 'samplej' && i === 4,
+    // the fourth sample joined the chat yesterday, so the Overview has someone to welcome
+    joined_at: addDays(today(), i === 3 && id === 'sample' ? -1 : -20) + 'T12:00:00Z',
     c,
   }));
 }

@@ -3,7 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { AREA_HELP, areaOfTab, salesSetup, salesLinks, setupCount, setupLine } from '../src/app/areahelp.js';
+import {
+  AREA_HELP,
+  areaOfTab,
+  salesSetup,
+  salesLinks,
+  communitySetup,
+  communityLinks,
+  setupCount,
+  setupLine,
+} from '../src/app/areahelp.js';
 import { TOURS } from '../src/app/tours.js';
 
 test('every area has its words, a flow, and a chapter that exists where it names one', () => {
@@ -80,4 +89,23 @@ test('every action a Sales row opens is one the app has', () => {
     .map(f => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8'))
     .join('\n');
   for (const r of salesSetup({ team: true })) assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
+});
+
+test('Community: three rows get it working, each ticks from what is saved, and every action exists', () => {
+  const none = communitySetup({});
+  assert.ok(none.every(r => !r.done));
+  assert.deepEqual(setupCount(none), { done: 0, n: 3, all: false });
+  const all = communitySetup({ chats: 1, joined: 1, pinned: 1, journeys: 1, everyone: 1 });
+  assert.ok(all.every(r => r.done));
+  // asking clients in is not done by a chat with nobody in it
+  assert.equal(communitySetup({ chats: 2 }).find(r => r.k === 'people').done, false);
+  assert.ok(AREA_HELP.community.ready);
+  const src = fs
+    .readdirSync(new URL('../src/app', import.meta.url))
+    .filter(f => f.endsWith('.js'))
+    .map(f => fs.readFileSync(new URL('../src/app/' + f, import.meta.url), 'utf8'))
+    .join('\n');
+  for (const r of none) assert.match(src, new RegExp('A\\.' + r.act + ' = '), r.act);
+  assert.ok(!communityLinks({}).some(l => l.k === 'casts'));
+  assert.ok(communityLinks({ casts: true }).some(l => l.k === 'casts'));
 });

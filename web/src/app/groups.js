@@ -663,6 +663,8 @@ export function groupsApi(client) {
     },
     /** Coach: for each of their groups, { new, reports, last }. */
     unread: () => rpc('coach_groups_unread', {}),
+    /** Coach: Community's home, what needs them, the week in four counts and a line a group (community_home). */
+    home: () => rpc('community_home', {}),
     /** A group's files, uploads and Library items: [{ id, name, mime, size, path, at, item }]. */
     files: groupId => rpc('coach_group_files_for', { p_group: groupId }),
     async fileAdd(row) {

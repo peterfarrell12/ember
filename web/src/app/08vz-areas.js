@@ -3,7 +3,7 @@
    Coach Command, then four folding groups (Clients, Library, Community, Business; sbGroup in 08p-codesk.js),
    then Ember AI and Settings. This file holds the
    pages that are new as entries: Marketing (tab `mkt`, Your page for now), Money (tab `money`, web only) and
-   Community (tab `community`, which shows group chats and challenges as one page with a row of chips).
+   Community (tab `community`, its Overview in 08vz-cmyhome.js, with Group chats and Challenges behind a row of chips).
    Sales keeps the tab `biz`, so every older way into Business lands on it. Each area's own thread fills its
    page; an entry with nothing behind it is not drawn (areaOn). */
 
@@ -32,7 +32,7 @@ function areaOn(a) {
 function areaView(t) {
   if (t === 'mkt') return mkPage();
   if (t === 'money') return areaOn('money') ? viewMoney() : bzPage();
-  if (t === 'community') return cmyPage('groups');
+  if (t === 'community') return cmyPage('community');
   // eslint-disable-next-line no-undef
   if (t === 'ai') return viewEmberAi();
   return '';
@@ -71,15 +71,11 @@ function viewMoney() {
 }
 A.mnOpen = () => A.tab({ tab: 'money' });
 
-/* ---------- Community: group chats and challenges as one entry ---------- */
-/** @param {'groups'|'journeys'} at */
-function cmyChips(at) {
-  const chip = (tab, label) =>
-    `<button data-act="cmyGo" data-to="${tab}" aria-pressed="${at === tab}">${label}</button>`;
-  return `<div class="seg cmy-seg" role="group" aria-label="Community">${chip('groups', 'Group chats')}${chip('journeys', 'Challenges')}</div>`;
-}
-/** @param {'groups'|'journeys'} at */
+/* ---------- Community: its Overview, group chats and challenges as one area ---------- */
+/* the bar of Overview, Group chats and Challenges, with How this works and Set up, is cmyChips in 08vz-cmyhome.js */
+/** @param {'community'|'groups'|'journeys'} at */
 function cmyPage(at) {
+  if (at === 'community') return cmhHome();
   const page = (at === 'journeys' ? jrPage() : grPage())
     // the page is reached from Community, not the Library, and the journeys page is Challenges here
     .replace(/^<button class="link lb-back"[^>]*>[\s\S]*?<\/button>/, '')
