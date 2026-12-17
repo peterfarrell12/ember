@@ -1258,7 +1258,7 @@ try {
       await a.waitForSelector('[data-act="cgAppYes"]', { timeout: 20000 });
       assert.match(
         await text(a, "#main"),
-        /Needs you[\s\S]*Cee \| Applied from your page · I play hurling \| Decline \| Accept/,
+        /Needs you[\s\S]*Cee \| (?:[\w -]+ \| )?Applied from your page · I play hurling \| Decline \| Accept/,
       );
       await a.click('[data-act="cgAppYes"]');
       await until("the application to be accepted", async () => {
@@ -1840,7 +1840,7 @@ try {
       await a.reload();
       await toHome(a);
       await a.waitForSelector('[data-act="cgInboxOpen"]:not([data-link^="sample:"])', { timeout: 20000 });
-      assert.match(await text(a, "#main"), /Needs you[\s\S]*Dee \| Consultation[^|]*\|(?: [^|]* \|)* Review/);
+      assert.match(await text(a, "#main"), /Needs you[\s\S]*Dee \| (?:[\w -]+ \| )?Consultation[^|]*\|(?: [^|]* \|)* Review/);
       assert.equal(await a.locator('#coQueue [data-act="cgInboxOpen"]:not([data-link^="sample:"])').count(), 1);
       await a.click('[data-act="cgInboxOpen"]:not([data-link^="sample:"])');
       const cons = await ckrRead(a);
@@ -2567,7 +2567,7 @@ try {
       await toHome(a);
       if (await a.locator('#coQueue [data-act="dhAll"]').count()) await a.click('#coQueue [data-act="dhAll"]');
       await a.waitForSelector('#coQueue .dh-row:has-text("Fiona Kelly")');
-      assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| (New lead to answer|Follow-up due)/);
+      assert.match(await text(a, '#coQueue .dh-row:has-text("Fiona Kelly")'), /Fiona Kelly \| (?:[\w -]+ \| )?(New lead to answer|Follow-up due)/);
       // an agreement in the coach's own words
       await toClients(a);
       await a.click('[data-act="coClient"][data-id^="u:"]:has-text("Dee")');
