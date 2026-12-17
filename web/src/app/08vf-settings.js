@@ -168,6 +168,7 @@ function coSetSecs() {
           (st.ck ? 'check-in ' + CK_DAYS[ckNewDay(CO.ckSend)] + 's at ' + k.tm : 'no weekly check-in'),
         find: [
           'Get set up',
+          'Set up each area',
           'Run the set-up',
           'Set up from what you already use',
           'Upload your forms',
@@ -397,6 +398,9 @@ function coSetNew() {
       )}<option value="" ${formsOf(kind).some(f => f.id === nf[kind]) ? '' : 'selected'}>Ember's starter: ${esc(FORM_STARTERS[kind].title)}</option></select>`;
   return (
     stGroup('', [
+      ahAny()
+        ? stLink('ahAll', 'Set up each area', 'What Sales and the other areas need to work for you, and what is done')
+        : '',
       stLink(
         'coachSetup',
         CO.starter ? 'Run the set-up again' : 'Run the set-up',

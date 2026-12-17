@@ -529,7 +529,7 @@ export const TOURS = {
       /* on the sample pipeline, which the first move switches on and the end of the chapter puts away again:
          invented people, marked Sample, kept in memory only. No step presses anything. */
       id: 'co-sales',
-      v: 1,
+      v: 2,
       t: 'Your sales pipeline',
       s: 'Everyone asking about coaching, from the first message to a yes.',
       mins: 2,
@@ -539,7 +539,7 @@ export const TOURS = {
           at: 'sales.views',
           go: 'co.sales',
           t: 'Sales, five ways',
-          s: 'Today, the pipeline, a list, your calls and a report. The people you are looking at are a sample pipeline: invented and marked Sample. Nothing here is saved, sent or counted.',
+          s: 'People arrive from your page, your booking link or a message. Today, the pipeline, a list, calls and a report show them; this is a sample pipeline, never saved or sent.',
         },
         {
           at: 'sales.today',
@@ -569,19 +569,19 @@ export const TOURS = {
           at: 'sales.next',
           go: 'co.salesLead',
           t: 'Always a next step',
-          s: 'What you promised to do and by when. It shows on Today on its day, so nobody is forgotten after a good first chat.',
-        },
-        {
-          at: 'sales.timeline',
-          go: 'co.salesLead',
-          t: 'Everything that happened',
-          s: 'Each message you noted, each call and each move, newest first. It is your own record and the lead never sees it.',
+          s: 'What you promised to do and by when, shown on Today on its day so nobody is forgotten. Below it is everything that happened, newest first: your own record, which the lead never sees.',
         },
         {
           at: 'sales.report',
           go: 'co.salesReport',
           t: 'The report',
           s: 'Leads in, calls booked, who showed and who said yes for the period you choose. A rate with only a few people behind it is shown as a count, never as a percentage.',
+        },
+        {
+          at: 'area.setup',
+          go: 'co.sales',
+          t: 'Set up, always here',
+          s: 'Your stages, a kind of call and your hours, what you sell and how people reach you, each ticked once it is saved. Set up stays at the top of Sales, and How this works beside it brings this tour back.',
         },
       ],
     },

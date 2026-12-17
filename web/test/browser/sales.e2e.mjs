@@ -259,7 +259,9 @@ await step(
 );
 await step('a stage is renamed and the board follows; one with people in it cannot be taken away', async () => {
   await home(desk, 'board');
-  await desk.click('#slStagesBtn');
+  await desk.click('#ahSetBtn');
+  await desk.waitForSelector('#ahSetup');
+  await desk.click('#ahR-stages');
   await desk.waitForSelector('#slEd');
   await desk.locator('#slEd input[value="Talking"]').fill('In the DMs');
   await desk.click('#slEdSave');
@@ -307,7 +309,8 @@ await step('a setter sees the pipeline with no money on it and cannot change the
   await act(seat, 'slView', { v: 'board' });
   await seat.waitForSelector('#slBoard');
   assert.doesNotMatch(await seat.innerText('#slPage'), /€/);
-  assert.equal(await seat.locator('#slStagesBtn').count(), 0);
+  assert.equal(await seat.locator('#ahSetBtn').count(), 0);
+  assert.equal(await seat.locator('#ahHow').count(), 1);
   await act(seat, 'slAdd');
   assert.equal(await seat.locator('#slVal').count(), 0);
   assert.deepEqual(seat.qaErrors, []);
