@@ -118,6 +118,7 @@ export const MODULES = [
   'myprogress.js',
   'bizkpi.js',
   'webpage.js',
+  'pagedraft.js',
   'sitepreview.js',
 ];
 

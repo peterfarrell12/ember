@@ -273,6 +273,101 @@ export function bookOf(p, code) {
   return { href: out, own: false };
 }
 
+/** The page's look: one of three, in the coach's own colour. */
+export const LOOKS = ["clean", "bold", "photo"];
+const lookOf = (l) => (LOOKS.includes(l) ? l : "clean");
+
+/**
+ * "How it works" as steps, when the coach wrote it a step a line (two to four of them); else null and it stays a
+ * section of words. A step's leading number or dash is the page's to draw.
+ */
+export function stepsOf(how) {
+  const lines = String(how || "")
+    .split("\n")
+    .map((l) => l.replace(/^\s*(?:\d+[.)]|[-–•*])\s*/, "").trim())
+    .filter(Boolean);
+  return lines.length >= 2 && lines.length <= 4 && lines.every((l) => l.length <= 160) ? lines : null;
+}
+
+/** A time zone in words a visitor reads: Irish time, UK time, else the city. */
+export const zoneWords = (tz) =>
+  tz === "Europe/Dublin"
+    ? "Irish time"
+    : tz === "Europe/London"
+      ? "UK time"
+      : String(tz || "").split("/").pop().replace(/_/g, " ") + " time";
+
+/** an open time as a visitor reads it, in the coach's zone: "Tue 6 Jan · 09:30" */
+export function timeWords(iso, tz) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  try {
+    const f = (o) => new Intl.DateTimeFormat("en-IE", { timeZone: tz || "Europe/Dublin", ...o }).format(d);
+    return `${f({ weekday: "short" })} ${f({ day: "numeric" })} ${f({ month: "short" })} · ${f({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+  } catch (_e) {
+    return d.toISOString().slice(0, 16).replace("T", " ");
+  }
+}
+
+/** The next open times of a first call, on the page itself: one tap books it on Ember's booking page. */
+export function timesHtml(p, code) {
+  const book = bookOf(p, code);
+  const t = p && p.booking === true ? p.times : null;
+  const slug = slugOf(p && p.slug);
+  const c = codeOf(code);
+  const at = t && Array.isArray(t.at) ? t.at.filter((x) => !isNaN(new Date(x).getTime())).slice(0, 6) : [];
+  if (t && at.length && slug) {
+    const href = (x) =>
+      `${APP}/lead.html?b=${encodeURIComponent(slug)}&t=${encodeURIComponent(t.type || "")}&at=${encodeURIComponent(x)}${c ? "&from=" + encodeURIComponent(c) : ""}`;
+    return `<section class="card book" id="book" aria-labelledby="bh">
+  <h2 id="bh">Book a free call</h2>
+  <p class="muted">${esc(t.n || "A first call")}, ${Number(t.mins) || 30} minutes. Pick a time and add your details on the next page.</p>
+  <ul class="times">${at
+    .map(
+      (x) =>
+        `<li><a class="time" data-book href="${esc(href(x))}"><time datetime="${esc(x)}">${esc(timeWords(x, t.tz))}</time></a></li>`,
+    )
+    .join("")}</ul>
+  <p class="fine"><span data-zone>Times in ${esc(zoneWords(t.tz))}.</span> <a data-book href="${esc(book.href || href(at[0]).replace(/&at=[^&]*/, ""))}">See every open time</a></p>
+</section>`;
+  }
+  if (book.href)
+    return `<section class="card book" id="book"><h2>Book a free call</h2><p class="muted">Pick a time that suits you.</p><a class="go" href="${esc(book.href)}"${book.own ? " data-book" : ' rel="noopener nofollow"'}>See open times</a></section>`;
+  return "";
+}
+
+/** The coach's first free download, given room of its own: the easiest yes on the page. */
+function freebieHtml(p, slug, preview) {
+  const m = arr(p.magnets)[0];
+  if (!m) return "";
+  const q = preview ? "?preview=" + encodeURIComponent(preview) : "";
+  return `<section class="card free" id="free">
+  <p class="tag">Free download</p>
+  <h2>${esc(m.title)}</h2>
+  ${m.line ? `<p class="muted">${esc(m.line)}</p>` : ""}
+  <a class="go" href="/${esc(slug)}/${esc(m.code)}${q}">Get it free</a>
+</section>`;
+}
+
+/**
+ * "See the app you'd use": three example screens of Ember, each marked Example. Nothing in them is anyone's
+ * real data. The coach can take it off their page (peek).
+ */
+function peekHtml(p) {
+  if (p.peek === false) return "";
+  const coach = esc(firstWord(p.name) || p.name);
+  const ex = '<span class="ex">Example</span>';
+  return `<section class="card peek" id="app" aria-labelledby="ah">
+  <h2 id="ah">The app you would use</h2>
+  <p class="muted">Your plan, your check-ins and ${coach} are all in one app on your phone.</p>
+  <div class="screens">
+    <figure class="scr">${ex}<b>Today’s session</b><ul><li><span>Goblet squat</span><span>3 × 10</span></li><li><span>Romanian deadlift</span><span>3 × 8</span></li><li><span>Push-up</span><span>3 × 12</span></li></ul><span class="btn">Begin</span><figcaption>Your training, set by ${coach}</figcaption></figure>
+    <figure class="scr">${ex}<b>Weekly check-in</b><ul><li><span>Energy this week</span><span>4 of 5</span></li><li><span>Sessions done</span><span>3 of 3</span></li><li><span>Average steps</span><span>8,200</span></li></ul><span class="btn">Send</span><figcaption>A few minutes each week</figcaption></figure>
+    <figure class="scr">${ex}<b>${coach}</b><p class="bub them">Great week. Let’s add a set to your squats.</p><p class="bub me">Sounds good, thanks!</p><figcaption>Messages with your coach</figcaption></figure>
+  </div>
+</section>`;
+}
+
 /**
  * The page. opts: { code, by, utm: {source, campaign}, preview, form: {values, error}, now }
  * A preview is a draft seen by its coach: never indexed, never counted, and its form does not send.
@@ -286,7 +381,9 @@ export function pageHtml(p, opts = {}) {
   const index = !preview && p.listed !== false;
   const cover = coverUrl(p.cover);
   const image = cover ? SITE + cover : "";
-  const secs = sectionsOf(p);
+  const steps = stepsOf(p.how);
+  const secs = sectionsOf(p).filter((x) => !(steps && x.k === "how"));
+  const look = lookOf(p.look);
   const v = (opts.form && opts.form.values) || {};
   const err = opts.form && opts.form.error;
   const coach = firstWord(p.name) || p.name;
@@ -317,21 +414,27 @@ export function pageHtml(p, opts = {}) {
         )
         .join("")}</select></label>`
     : "";
+  // a short question box: three things, and the rest only if they want to say more
+  const more = v.last || v.phone || v.heard || v.which;
   const form = p.open
     ? `<section class="card form" id="enquire" aria-labelledby="fh">
-  <h2 id="fh">Get in touch</h2>
-  <p class="muted">Tell ${esc(coach)} a little about what you would like help with.</p>
+  <h2 id="fh">Ask ${esc(coach)} a question</h2>
+  <p class="muted">Not ready to book? Say what you would like help with and ${esc(coach)} will reply.</p>
   ${err ? `<p class="err" role="alert">${esc(err)}</p>` : ""}
   <form method="post" action="/${esc(slug)}/enquire${preview ? "?preview=1" : ""}" novalidate>
     ${hidden}
     <div class="two">
       <label>First name<input name="first" required maxlength="40" autocomplete="given-name" value="${esc(v.first)}"></label>
-      <label>Last name<input name="last" maxlength="40" autocomplete="family-name" value="${esc(v.last)}"></label>
+      <label>Email<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(v.email)}"></label>
     </div>
-    <label>Email<input name="email" type="email" required maxlength="120" autocomplete="email" value="${esc(v.email)}"></label>
-    <label>Phone <span class="opt">optional</span><input name="phone" type="tel" maxlength="24" autocomplete="tel" value="${esc(v.phone)}"></label>
-    <label>What would you like help with?<textarea name="note" rows="4" maxlength="800">${esc(v.note)}</textarea></label>
-    ${which}<label>How did you hear about me? <span class="opt">optional</span><select name="heard"><option value="">Choose one</option>${heard}</select></label>
+    <label>What would you like help with?<textarea name="note" rows="3" maxlength="800">${esc(v.note)}</textarea></label>
+    <details class="more"${more ? " open" : ""}><summary>More about you <span class="opt">optional</span></summary>
+      <div class="two">
+        <label>Last name<input name="last" maxlength="40" autocomplete="family-name" value="${esc(v.last)}"></label>
+        <label>Phone<input name="phone" type="tel" maxlength="24" autocomplete="tel" value="${esc(v.phone)}"></label>
+      </div>
+      ${which}<label>How did you hear about me?<select name="heard"><option value="">Choose one</option>${heard}</select></label>
+    </details>
     <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
     <label class="tick"><input type="checkbox" name="news" value="1"${v.news ? " checked" : ""}><span>Email me news and offers from ${esc(p.name)}. I can stop these at any time.</span></label>
     <button class="go" type="submit"${preview ? " disabled" : ""}>Send</button>
@@ -340,11 +443,22 @@ export function pageHtml(p, opts = {}) {
   </form>
 </section>`
     : `<section class="card shut"><p>${esc(p.name)} is not taking on new clients at the moment.</p></section>`;
+  const times = p.open !== false ? timesHtml(p, opts.code) : "";
+  const stepsHtml = steps
+    ? `<section class="card steps" id="how" aria-labelledby="hh"><h2 id="hh">How it works</h2><ol>${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>`
+    : "";
+  const bookTo = times ? "#book" : "";
+  // a bar that stays at the foot on a phone: the two things a visitor can do
+  const bar =
+    p.open
+      ? `<nav class="bar" aria-label="Get in touch">${bookTo ? `<a class="go" href="${bookTo}">Book a free call</a>` : ""}<a class="${bookTo ? "ghost" : "go"}" href="#enquire">Ask a question</a></nav>`
+      : "";
   return `${head({ title, desc, canonical: preview ? "" : url, index, brand, image })}
-<body>
+<body class="look-${look}${cover ? " has-cover" : ""}">
 ${preview ? `<div class="pv" role="status">${p.state === "published" ? "Preview" : "Draft"}: only you can see this page.</div>` : ""}
 <header class="top${cover ? " has-cover" : ""}">
   ${cover ? `<img class="cover" src="${cover}" alt="">` : ""}
+  <div class="hero">
   <div class="who">
     ${avatar}
     <div>
@@ -353,13 +467,19 @@ ${preview ? `<div class="pv" role="status">${p.state === "published" ? "Preview"
     </div>
   </div>
   ${p.sub ? `<p class="sub">${esc(p.sub)}</p>` : ""}
-  <div class="cta">${p.open ? `<a class="go" href="#enquire">Get in touch</a>` : ""}${book.href ? `<a class="ghost" href="${esc(book.href)}"${book.own ? " data-book" : ' rel="noopener nofollow"'}>Book a first call</a>` : ""}</div>
+  <div class="cta">${bookTo ? `<a class="go" href="${bookTo}">Book a free call</a>` : ""}${p.open ? `<a class="${bookTo ? "ghost" : "go"}" href="#enquire">Ask a question</a>` : ""}</div>
+  </div>
 </header>
 <main>
+${stepsHtml}
+${times}
+${freebieHtml(p, slug, preview ? opts.previewKey || "" : "")}
 ${secs.map((s) => `<section class="card" id="${s.k}"><h2>${esc(s.h)}</h2>${secBody(p, s)}</section>`).join("\n")}
-${extrasHtml(p, slug, preview ? opts.previewKey || "" : "")}
+${peekHtml(p)}
+${extrasHtml({ ...p, magnets: arr(p.magnets).slice(1) }, slug, preview ? opts.previewKey || "" : "")}
 ${form}
 </main>
+${bar}
 <footer><p>Coaching by ${esc(p.name)}. Page hosted by <a href="${SITE}/">Ember Train</a>.</p><p><a href="${APP}/privacy.html#enquiries">Privacy notice</a></p></footer>
 ${preview ? "" : schemaOf(p, url)}
 <script src="/_p/page.js" defer></script>

@@ -40,24 +40,20 @@ const step = async (name, run) => {
     );
   }
 };
+let pagesWas;
 const biz = async pg => {
   await L.fresh(pg, true);
-  // Your page is under Marketing (tab mkt) once the side bar is the eight areas, and under Business before it
+  // Your page is a tab of Marketing (tab mkt): its state card says Draft, Published or Live
   await act(pg, 'tab', { tab: 'mkt' });
-  // Marketing opens on its Overview: Your page is the second chip
-  await pg.waitForSelector('#mkSeg [data-v="page"]', { timeout: 6000 }).then(
-    () => pg.click('#mkSeg [data-v="page"]'),
-    () => {},
-  );
-  const onMkt = await pg.waitForSelector('#wpCard', { timeout: 6000 }).then(
-    () => true,
-    () => false,
-  );
-  if (!onMkt) await act(pg, 'tab', { tab: 'biz' });
-  await pg.waitForSelector('#wpCard', { timeout: 20000 });
-  // with Marketing's own Links and sources the card points there; before it, it lists the links itself
-  await pg.waitForSelector('#wpLinks .wp-l:not(.wp-l-h), #wpToLinks', { timeout: 20000 });
+  await pg.waitForSelector('#mkSeg [data-v="page"]', { timeout: 20000 });
+  await pg.click('#mkSeg [data-v="page"]');
+  await pg.waitForSelector('#mkpState', { timeout: 20000 });
   await settle(pg, 400);
+};
+// the links are on Capture, one table
+const capture = async pg => {
+  await pg.click('#mkSeg [data-v="capture"]');
+  await pg.waitForSelector('#mhTbl', { timeout: 20000 });
 };
 
 try {
@@ -86,22 +82,20 @@ try {
   pg.on('console', m => m.type() === 'error' && console.log('     console:', m.text().slice(0, 200)));
   await L.firstRun(pg);
 
-  await step('On the web shows the draft, the address and the four starter links', async () => {
+  await step('Your page says Draft plainly, shows no link to share, and the starter links are on Capture', async () => {
     await biz(pg);
-    const t = await pg.innerText('#wpCard');
-    assert.match(t, /Draft/);
-    assert.match(t, new RegExp('embertrain.com/' + slug));
-    if (await pg.locator('#wpToLinks').count()) {
-      // the links are on Marketing's Links and sources, one table
-      await pg.click('#mkSeg [data-v="links"]');
-      await pg.waitForSelector('#mhTbl');
-      const lt = await pg.innerText('#mhLinks');
-      for (const w of ['Link in bio', 'Stories', 'Posts', 'QR code']) assert.match(lt, new RegExp(w));
-      await pg.click('#mkSeg [data-v="page"]');
-      await pg.waitForSelector('#wpCard');
-    } else for (const w of ['Link in bio', 'Stories', 'Posts', 'QR code', 'No link']) assert.match(t, new RegExp(w));
-    assert.match(t, /To publish, add a headline/);
+    assert.equal(await pg.getAttribute('#mkpState', 'data-st'), 'draft');
+    assert.match(await pg.innerText('#mkpStW'), /Draft/);
+    assert.match(await pg.innerText('#mkpReady'), /Before you publish, add/);
+    assert.equal(await pg.locator('#mkpLink').count(), 0, 'no link to share while a draft');
+    assert.equal(await pg.locator('#mkpState [data-act="wpCopy"]').count(), 0);
     await shot(pg, 'card-draft-1280');
+    await capture(pg);
+    const lt = await pg.innerText('#mhLinks');
+    for (const w of ['Link in bio', 'Stories', 'Posts', 'QR code']) assert.match(lt, new RegExp(w));
+    assert.equal(await pg.locator('#mhLinks [data-act="wpQr"]').count(), 0, 'no QR code before the page is live');
+    await pg.click('#mkSeg [data-v="page"]');
+    await pg.waitForSelector('#mkpState');
   });
   await step('the editor saves a headline, the order of sections and the search words', async () => {
     await act(pg, 'webOpen');
@@ -137,7 +131,7 @@ try {
     assert.equal(typed.about, 'I coach parents who');
     assert.equal(typed.state, 'draft');
     await pg.reload();
-    await pg.waitForSelector('#dhHead, #mkPage, #coTop, #wpCard');
+    await pg.waitForSelector('#dhHead, #mkPage, #coTop, #mkpState');
     await settle(pg, 1500);
     await act(pg, 'webOpen');
     await pg.waitForSelector('#wpEd');
@@ -155,32 +149,35 @@ try {
     assert.deepEqual(row.ord, ['who', 'about', 'offers', 'how', 'results', 'faqs', 'team']);
     assert.equal(row.state, 'draft');
   });
-  await step('Publish: it says it waits for Ember to open public pages', async () => {
-    await pg.click('#wpCard [data-act="wpPublish"][data-to="published"]');
-    await settle(pg, 1200);
-    assert.match(await pg.innerText('#wpCard'), /waiting for Ember to open public pages/);
+  await step('Publish is one step with a confirm, then says plainly it is not open yet, with no link', async () => {
+    await pg.click('#mkpPub');
+    await pg.waitForSelector('#mkpPubGo');
+    await shot(pg, 'publish-confirm-1280');
+    await pg.click('#mkpPubGo');
+    await until('published', async () => (await pg.getAttribute('#mkpState', 'data-st').catch(() => '')) === 'waiting');
+    assert.match(await pg.innerText('#mkpStW'), /not open yet/i);
+    assert.equal(await pg.locator('#mkpWait').count(), 1);
+    assert.equal(await pg.locator('#mkpLink').count(), 0, 'no link while public pages are shut');
+    await shot(pg, 'card-waiting-1280');
     const { data: row } = await admin.from('coach_pages').select('state, published_at').eq('coach_id', me.id).single();
     assert.equal(row.state, 'published');
     assert.ok(row.published_at);
   });
-  await step('a new link is made, listed, and has a QR code', async () => {
+  await step('a new link is made and listed on Capture; its QR code waits for the page to be live', async () => {
     await act(pg, 'wpLinkNew');
     await pg.fill('#wpLn', 'Reel, 2 December');
     await pg.selectOption('#wpLc', 'ig');
     await pg.click('#wpLgo');
     await settle(pg, 1000);
-    if (await pg.locator('#mkSeg').count()) {
-      await pg.click('#mkSeg [data-v="links"]');
-      await pg.waitForSelector('#mhTbl');
-      await pg.waitForFunction(() => /Reel, 2 December/.test(document.querySelector('#mhLinks').textContent));
-      await act(pg, 'wpQr', { code: 'reel-2-december' });
-    } else {
-      assert.match(await pg.innerText('#wpLinks'), /Reel, 2 December/);
-      await pg.click('[data-act="wpQr"][data-code="reel-2-december"]');
-    }
-    await pg.waitForSelector('.wp-qr svg');
-    await shot(pg, 'qr-1280');
+    await capture(pg);
+    await pg.waitForFunction(() => /Reel, 2 December/.test(document.querySelector('#mhLinks').textContent));
+    // a QR code is refused until the page is live, and says why
+    await act(pg, 'wpQr', { code: 'reel-2-december' });
+    await settle(pg, 400);
+    assert.equal(await pg.locator('.wp-qr svg').count(), 0, 'no QR code before the page is live');
     await closeSheets(pg);
+    await pg.click('#mkSeg [data-v="page"]');
+    await pg.waitForSelector('#mkpState');
   });
   await step('the editor keeps an offer and a question, and leaves an unanswered starter off the page', async () => {
     await act(pg, 'webOpen');
@@ -210,7 +207,7 @@ try {
     // the draft survives a reload, and can be put away or published
     await settle(pg, 600);
     await pg.reload();
-    await pg.waitForSelector('#dhHead, #mkPage, #coTop, #wpCard');
+    await pg.waitForSelector('#dhHead, #mkPage, #coTop, #mkpState');
     await settle(pg, 1500);
     await act(pg, 'webOpen');
     await pg.waitForSelector('#wpEd');
@@ -285,26 +282,46 @@ try {
     assert.equal(f.cap, 12);
     assert.equal(f.live, true);
   });
-  await step('pictures to share are drawn in three sizes', async () => {
-    await act(pg, 'wpPics');
-    await pg.waitForSelector('#wppPv img', { timeout: 20000 });
-    for (const k of ['square', 'story', 'card']) {
-      await pg.click(`[data-act="wpPicSize"][data-k="${k}"]`);
-      await pg.waitForFunction(
-        want => {
-          const im = document.querySelector('#wppPv img');
-          return im && im.naturalWidth === want;
-        },
-        k === 'card' ? 1240 : 1080,
-        { timeout: 20000 },
-      );
+  await step(
+    'once public pages open, it says Live, the link and share appear, and pictures are drawn in three sizes',
+    async () => {
+      // pictures wait for the page to be live, like the link
+      await act(pg, 'wpPics');
       await settle(pg, 400);
-      await pg
-        .locator('#wppPv')
-        .screenshot({ path: path.join(out, `shots/web.picture-${k}.jpg`), type: 'jpeg', quality: 80 });
-    }
-    await closeSheets(pg);
-  });
+      assert.equal(await pg.locator('#wppPv').count(), 0, 'no pictures before the page is live');
+      await closeSheets(pg);
+      // open public pages on this local database only, as the owner's switch would, and put it back after
+      const { data: was } = await admin.from('ember_settings').select('value').eq('key', 'pages_public').maybeSingle();
+      pagesWas = was ? was.value : false;
+      await admin.from('ember_settings').upsert({ key: 'pages_public', value: true });
+      await pg.reload();
+      await pg.waitForSelector('#dhHead, #mkPage, #coTop, #mkpState');
+      await settle(pg, 1500);
+      await biz(pg);
+      await until('live', async () => (await pg.getAttribute('#mkpState', 'data-st').catch(() => '')) === 'live');
+      assert.match(await pg.innerText('#mkpStW'), /Live/);
+      assert.match(await pg.innerText('#mkpLink'), /embertrain\.com\//);
+      await shot(pg, 'card-live-1280');
+      await act(pg, 'wpPics');
+      await pg.waitForSelector('#wppPv img', { timeout: 20000 });
+      for (const k of ['square', 'story', 'card']) {
+        await pg.click(`[data-act="wpPicSize"][data-k="${k}"]`);
+        await pg.waitForFunction(
+          want => {
+            const im = document.querySelector('#wppPv img');
+            return im && im.naturalWidth === want;
+          },
+          k === 'card' ? 1240 : 1080,
+          { timeout: 20000 },
+        );
+        await settle(pg, 400);
+        await pg
+          .locator('#wppPv')
+          .screenshot({ path: path.join(out, `shots/web.picture-${k}.jpg`), type: 'jpeg', quality: 80 });
+      }
+      await closeSheets(pg);
+    },
+  );
   await step('a result is asked of a client, who agrees in their app; then it is on the page', async () => {
     const { data: u, error } = await admin.auth.admin.createUser({ email: cl.email, email_confirm: true });
     if (error) throw error;
@@ -380,7 +397,7 @@ try {
         const p2 = await L.signIn(me, { width: w, height: h, theme, first: false });
         await biz(p2);
         await p2.waitForSelector('#wpItems .wp-i', { timeout: 20000 });
-        for (const id of ['wpCard', 'wpRes', 'wpItems']) {
+        for (const id of ['mkpState', 'mkpBook', 'wpRes', 'wpItems']) {
           await p2.locator('#' + id).scrollIntoViewIfNeeded();
           await p2
             .locator('#' + id)
@@ -472,6 +489,7 @@ try {
     }
   });
 } finally {
+  if (pagesWas !== undefined) await admin.from('ember_settings').upsert({ key: 'pages_public', value: pagesWas });
   if (cl.id) await admin.auth.admin.deleteUser(cl.id).catch(() => {});
   if (me.id) await admin.auth.admin.deleteUser(me.id).catch(() => {});
   await L.stop();

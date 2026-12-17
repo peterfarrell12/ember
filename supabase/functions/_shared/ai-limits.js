@@ -141,6 +141,8 @@ export const KIND_OF = {
   read_meal_plan: 'reader',
   recipes_from_text: 'reader',
   context_read: 'reader',
+  page_from_profile: 'builder',
+  page_rewrite: 'draft',
   recipe_items: 'reader',
   recipe_from_page: 'reader',
   coach_help: 'help',

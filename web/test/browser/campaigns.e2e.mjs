@@ -12,6 +12,14 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
+// Email is under Grow: the Grow tab, then Email in its switch
+const toMail = async pg => {
+  await pg.click('#mkSeg [data-v="grow"]');
+  await pg.waitForSelector('#mkGrow');
+  await pg.click('#mkGrow [data-v="mail"]');
+  await pg.waitForSelector('.mk-subs');
+};
+
 const { chromium } = createRequire(import.meta.url)('playwright');
 const web = fileURLToPath(new URL('../..', import.meta.url));
 const proto = fileURLToPath(new URL('../../../prototype/test/', import.meta.url));
@@ -169,7 +177,7 @@ const open = async (pg, phone) => {
     await pg.click('#dhShort [data-tab="mkt"]');
   } else await pg.click('.sb-i[data-tab="mkt"]');
   await pg.waitForSelector('#mkSeg');
-  await pg.click('#mkSeg [data-v="mail"]');
+  await toMail(pg);
   await pg.waitForSelector('#mkCamps, #mkPeople');
 };
 const shot = async (pg, name) =>
@@ -198,12 +206,12 @@ try {
   const pg = await coach(1280, STAND());
 
   await step(
-    'Marketing opens on Overview with Email as a chip; Email opens on Campaigns with what a campaign is',
+    'Marketing opens on Home with Email under Grow; Email opens on Campaigns with what a campaign is',
     async () => {
       await pg.click('.sb-i[data-tab="mkt"]');
       await pg.waitForSelector('#mkSeg');
       assert.equal(await pg.getAttribute('#mkSeg [data-v="home"]', 'aria-pressed'), 'true');
-      await pg.click('#mkSeg [data-v="mail"]');
+      await toMail(pg);
       await pg.waitForSelector('#mkCamps');
       const t = await pg.innerText('#mkCamps');
       assert.match(t, /One email to a group you choose/);

@@ -50,18 +50,20 @@ function mkPage() {
   const mail = typeof mkMailOn === 'function' && mkMailOn(),
     v = mail ? mkView() : 'page',
     open = mail && v === 'mail' && (MK.ed || MK.rep);
-  /* with an account Marketing opens on its Overview (08vz-mkhome.js): Overview, Your page, Links and sources, Email */
+  /* with an account Marketing has four tabs (08vz-mkpage.js): Home, Your page, Capture and Grow (Content, Email) */
   const body =
     v === 'mail'
       ? mkMail()
       : v === 'home'
-        ? mhHome()
-        : v === 'links'
-          ? mhLinks()
+        ? mkpHome()
+        : v === 'capture'
+          ? mkpCapture()
           : v === 'content'
             ? mkContent()
-            : bzPageCard();
-  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : ''} ${v === 'home' || v === 'links' || v === 'content' ? 'mh' : ''}" id="mkPage" data-v="${v}">${open ? '' : areaHead('Marketing', mail ? 'Who is finding you, your page, and the emails you send' : 'Your page, and how people find you')}${mail && !open ? mkChips(v) : ''}${body}</div>`;
+            : mail
+              ? mkpPage()
+              : bzPageCard();
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''} ${v === 'mail' ? 'mk' : mail ? 'mh' : ''}" id="mkPage" data-v="${v}">${open ? '' : areaHead('Marketing', mail ? 'Your page, every way people find you, and what brings them' : 'Your page, and how people find you')}${mail && !open ? mkpChips(v) : ''}${body}</div>`;
 }
 
 /* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */

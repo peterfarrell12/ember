@@ -1316,7 +1316,10 @@ A.cgPageSave = async () => {
         .catch(() => {});
     closeSheet();
     render();
-    toast('Saved. Your link is ready to copy.', 'good');
+    toast(
+      typeof wpLive === 'function' && !wpLive() ? 'Saved. Your page is a draft until you publish it.' : 'Saved.',
+      'good',
+    );
   } catch (e) {
     go.disabled = false;
     toast(
