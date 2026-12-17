@@ -1,4 +1,5 @@
-// How each coach area is learnt and set up (08vz-areahelp.js), on Sales, with the stand-in for the server that
+// How each coach area is learnt and set up (08vz-areahelp.js), on Sales (and since round 2 on Coach Command,
+// Clients and Marketing), with the stand-in for the server that
 // the Sales tests use: the welcome card on a first visit and Got it, How this works bringing it back, Set up with
 // its ring, a row opening the editor that was there before and ticking once it is saved, the tour from the
 // welcome card, a setter with no Set up, and the phone at 390 and 320 in light and dark.
@@ -111,6 +112,38 @@ await step('Show me round starts the Sales chapter on the sample pipeline', asyn
   assert.deepEqual(desk.qaErrors, []);
 });
 
+/* round 2: Coach Command, Clients and Marketing have the same two buttons, card and sheet */
+const AREAS = [
+  ['home', 'command', 'Coach Command', ['Ember on your phone', 'Arrange your Command']],
+  ['clients', 'clients', 'Clients', ['A consultation form', 'A weekly check-in', 'Invite your first client']],
+  ['mkt', 'marketing', 'Marketing', ['Your page', 'Publish it', 'Put your link where you post']],
+];
+for (const [tab, a, name, rows] of AREAS)
+  await step(`${name} has How this works and Set up in its header, and a Set up sheet of its own`, async () => {
+    await act(desk, 'tab', { tab });
+    await settle(desk, 400);
+    assert.equal(await desk.locator('#ahHow').count(), 1);
+    assert.equal(await desk.locator('#ahSetBtn').count(), 1);
+    // Command's first visit offers the tour instead of a second card saying the same
+    if (a !== 'command') assert.match(await desk.innerText('#ahWel'), new RegExp('Welcome to ' + name));
+    await desk.click('#ahSetBtn');
+    await desk.waitForSelector('#ahSetup');
+    const t = await desk.innerText('#ahSetup');
+    for (const w of ['Get it working', 'Make it yours', 'Connected to', ...rows]) assert.match(t, new RegExp(w, 'i'));
+    await settle(desk, 400);
+    await shot(desk, `ah-${a}-setup-1440`);
+    await act(desk, 'close');
+  });
+await step('a Command row opens the editor that was there: Arrange', async () => {
+  await act(desk, 'tab', { tab: 'home' });
+  await settle(desk, 300);
+  await desk.click('#ahSetBtn');
+  await desk.click('#ahR-arrange');
+  await desk.waitForSelector('#dhArr');
+  await act(desk, 'close');
+  assert.deepEqual(desk.qaErrors, []);
+});
+
 const seat = await coachPage(br, s.url, { width: 1280, init: seed({ leads: 'people', role: 'setter' }) });
 await step('a setter has How this works and no Set up, which is the owner’s', async () => {
   await open(seat);
@@ -143,6 +176,24 @@ for (const [width, theme] of [
     await settle(ph, 500);
     assert.equal(await wide(ph), 0);
     await shot(ph, `ah-sales-setup-${width}-${theme}`);
+    await act(ph, 'close');
+    for (const [tab, a] of AREAS) {
+      await act(ph, 'tab', { tab });
+      await settle(ph, 400);
+      const over = await ph.evaluate(
+        () =>
+          [...document.querySelectorAll('#ahHow, #ahSetBtn, #ahWel, #ahWel *')].filter(
+            e => e.getBoundingClientRect().right > innerWidth + 1,
+          ).length,
+      );
+      assert.equal(over, 0, a + ': the buttons and card fit');
+      await shot(ph, `ah-${a}-${width}-${theme}`);
+      await ph.click('#ahSetBtn');
+      await ph.waitForSelector('#ahSetup');
+      await settle(ph, 400);
+      assert.equal(await wide(ph), 0, a + ': the sheet fits');
+      await act(ph, 'close');
+    }
     assert.deepEqual(ph.qaErrors, []);
   });
   await ph.context().close();

@@ -18,13 +18,28 @@
 /* the header is short on a phone: the words step aside and the icons keep their names for a screen reader */
 @media (max-width: 479px) {
   .sl-h .ah-w,
-  .sl-h .ah-n {
+  .sl-h .ah-n,
+  .ah-bar .ah-w,
+  .ah-bar .ah-n,
+  #dhList .ah-w,
+  #dhList .ah-n,
+  .dh-ha .ah-w,
+  .dh-ha .ah-n {
     display: none;
   }
-  .sl-h .btn.sm {
+  .sl-h .btn.sm,
+  .ah-bar .btn.sm,
+  #dhList .ah-set,
+  #dhList .ah-how,
+  .dh-ha .ah-set,
+  .dh-ha .ah-how {
     padding-left: 10px;
     padding-right: 10px;
   }
+}
+.ah-bar {
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* the welcome card on a first visit */
@@ -155,4 +170,12 @@
 }
 .sl-empty-set {
   margin-top: 4px;
+}
+
+/* on Coach Command's phone header the two buttons sit side by side beside the greeting */
+@media (max-width: 520px) {
+  .dh-h .dh-ha {
+    flex-direction: row;
+    align-items: flex-start;
+  }
 }

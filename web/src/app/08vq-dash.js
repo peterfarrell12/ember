@@ -56,7 +56,7 @@ function dhHead(rows, phone) {
     }),
     name = String(P.coachName || '').split(' ')[0];
   // on a computer the page is named, as its side bar entry is; on a phone it greets, as Cillian drew it
-  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p>${phone ? '' : cmSwitchHtml()}</div><div class="dh-ha">${phone || (bkOn() && cmHalf() === 'b') ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>${phone ? cmSwitchHtml(true) : ''}`;
+  return `<header class="dh-h" id="dhHead" data-tour="dash.line"><div class="dh-hl"><div class="tiny muted dh-d">${longDate(tk)}</div><h1>${phone ? dayGreeting(new Date().getHours()) + (name ? ', ' + esc(name) : '') : 'Coach Command'}</h1><p id="dhLine">${esc(line)}</p>${phone ? '' : cmSwitchHtml()}</div><div class="dh-ha">${ahButtons('command')}${phone || (bkOn() && cmHalf() === 'b') ? '' : `<button class="btn sm ghost" data-act="dhArrange" data-tour="dash.arrange">${ic('sliders')} Arrange</button>`}</div></header>${phone ? cmSwitchHtml(true) : ''}`;
 }
 /* the clients in one state: the table on a computer, a sheet on a phone */
 A.dhState = ({ k }) => {
@@ -653,6 +653,11 @@ function dhCards(rows, cs, phone) {
 }
 /* Coach Command on a computer: the day's numbers, then the board with the brief, Activity and group chats down
    its right side (08vq-command.js), then the cards the coach arranges, from the same queue as before. */
+/* the tour's offer on a first visit, else Command's welcome card (never both: they say the same thing) */
+function dhWelcome() {
+  const offer = tuOfferCard();
+  return offer || ahWelcome('command');
+}
 function dhDesk() {
   const cs = dhClients(),
     rows = groupQueue(coQueue()),
@@ -666,7 +671,7 @@ function dhDesk() {
         .map(k => card[k]())
         .join('');
   if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, false)}${planNoteHtml()}${bkHalf(false)}`;
-  return `${dhHead(rows, false)}${planNoteHtml()}${tuOfferCard()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
+  return `${dhHead(rows, false)}${planNoteHtml()}${dhWelcome()}${cdSampleNote(cs)}${csSetupCard()}${dhWork()}${
     cs.length
       ? `${cmNums(infos, day)}<div class="cm-main"><div class="cm-l">${cmBoard(infos, day)}</div><div class="cm-r stack">${cmBriefCard(infos, day)}${lay.off.includes('act') ? '' : dhActCard()}${cmGroupsCard()}</div></div>`
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you: their check-ins by day, and a light you set for each of them.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`
@@ -689,7 +694,7 @@ function dhPhone() {
         .map(k => card[k]())
         .join('');
   if (bkOn() && cmHalf() === 'b') return `${dhHead(rows, true)}${planNoteHtml()}${bkHalf(true)}`;
-  return `${dhHead(rows, true)}${planNoteHtml()}${tuOfferCard()}${csSetupCard()}${dhWork()}${
+  return `${dhHead(rows, true)}${planNoteHtml()}${dhWelcome()}${csSetupCard()}${dhWork()}${
     mine.length
       ? cmNumsPhone(infos, day)
       : `<section class="card stack" id="cmEmpty"><h2>Your clients</h2><p class="small muted">Nobody here yet. When you add or invite a client, this is where you see who needs you.</p><button class="btn sm ember" data-act="coAdd" style="align-self:flex-start">${ic('plus')} Add a client</button></section>`

@@ -11,7 +11,48 @@
 /** an area whose Setup page is built, and which this person may set up */
 function ahCanSet(/** @type {string} */ a) {
   if (a === 'sales') return typeof slOn === 'function' && slOn() && slOwner();
+  // the other areas are the coach's own, in the coach view (a setter or closer who does not coach has none of them)
+  if (a === 'marketing' || a === 'clients' || a === 'command')
+    return !DEMO && guided() && isCoach() && !(typeof slSeatMode === 'function' && slSeatMode());
   return false;
+}
+/* what each area has saved, gathered for its rows */
+const ahMoving = () => !!(CO.about && CO.about.from && CO.about.from !== 'none');
+function ahMktFacts() {
+  const rows = (MH.res && MH.res.rows) || [];
+  return {
+    page: CG.page || null,
+    links: rows.filter(r => r.kind === 'link' && !r.gone && ((r.visits || 0) > 0 || (r.leads || 0) > 0)).length,
+    mail: mhOn(),
+    email: (MH.live && MH.live.email) || '',
+    content: (CO.content || []).length,
+    sets: typeof MS !== 'undefined' ? (MS.sets || []).filter(x => x && x.on).length : 0,
+  };
+}
+function ahClientFacts() {
+  const links = CG.clients || [];
+  return {
+    starter: CO.starter || {},
+    people: links.filter(l => !cgOwn(l)).length,
+    moving: ahMoving(),
+    forms: (FORMS || []).filter(x => !x.arch && (x.kind === 'consult' || x.kind === 'checkin')).length,
+    snips: (CO.snips || []).length,
+    progs: lbProgs().length,
+    habits: (CO.hlib || []).length,
+  };
+}
+function ahCmdFacts() {
+  return {
+    app: isNative() || !!CO.appSeen,
+    canPush: pushAcct(),
+    push: pushHereOn(),
+    biz: bkOn(),
+    targets: bkTargets().length,
+    dash: !!CO.dash,
+    canFeed: calfCan(),
+    feed: !!CO.feed,
+    tour: tuOn() ? tourProgress('coach', CO.tour) : undefined,
+  };
 }
 /** the rows of an area's setup, read from what it has saved */
 function ahRows(/** @type {string} */ a) {
@@ -23,10 +64,16 @@ function ahRows(/** @type {string} */ a) {
       team: slTeam(),
       seats: SLS.people.filter(p => p.status === 'active' && p.id !== SLS.ws).length,
     });
+  if (a === 'marketing') return marketingSetup(ahMktFacts());
+  if (a === 'clients') return clientsSetup(ahClientFacts());
+  if (a === 'command') return commandSetup(ahCmdFacts());
   return [];
 }
 function ahLinks(/** @type {string} */ a) {
   if (a === 'sales') return salesLinks({ money: typeof areaOn === 'function' && areaOn('money') });
+  if (a === 'marketing') return marketingLinks();
+  if (a === 'clients') return clientsLinks();
+  if (a === 'command') return commandLinks({ money: areaOn('money') });
   return [];
 }
 /** the area's chapter, if this person can take it */
@@ -154,6 +201,12 @@ A.ahSetup = ({ a }) => {
   closeAll();
   const ch = ahChapter(a),
     ask = typeof askOn === 'function' && askOn();
+  // Marketing's rows read what its pages load: fetched once here, then the sheet is drawn again
+  if (a === 'marketing')
+    Promise.all([mhLoad(), typeof msLoad === 'function' ? msLoad() : null]).then(() => {
+      const box = $('#ahSetup');
+      if (box && AH.a === a) box.innerHTML = ahSetupHtml(a);
+    });
   openSheet(
     `${sh('Set up ' + AREA_HELP[a].n)}<div class="sheet-b stack" id="ahSetup">${ahSetupHtml(a)}</div><div class="sheet-f row ah-foot">${ch ? `<button class="link" data-act="ahTour" data-a="${a}">${ic('play')} Show me round</button>` : ''}${ask ? `<button class="link" data-act="ahAsk" data-a="${a}">${ic('spark')} Ask Ember AI how</button>` : ''}</div>`,
   );

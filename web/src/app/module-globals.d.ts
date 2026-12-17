@@ -1519,6 +1519,12 @@ declare global {
   const areaOfTab: typeof m100.areaOfTab;
   const salesSetup: typeof m100.salesSetup;
   const salesLinks: typeof m100.salesLinks;
+  const marketingSetup: typeof m100.marketingSetup;
+  const marketingLinks: typeof m100.marketingLinks;
+  const clientsSetup: typeof m100.clientsSetup;
+  const clientsLinks: typeof m100.clientsLinks;
+  const commandSetup: typeof m100.commandSetup;
+  const commandLinks: typeof m100.commandLinks;
   const setupCount: typeof m100.setupCount;
   const setupLine: typeof m100.setupLine;
   const SL_KINDS: typeof m101.SL_KINDS;
