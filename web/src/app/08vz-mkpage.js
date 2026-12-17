@@ -297,14 +297,21 @@ A.mkpBookGo = async () => {
     tz = '';
   }
   try {
-    await mkRpc('sales_call_type_quick', {
+    const r = await mkRpc('sales_call_type_quick', {
       p_len: MPG.len,
       p_week: week,
       p_name: MPG.name || 'Free first call',
       p_desc: MPG.desc || '',
       p_tz: tz || null,
     });
-    toast('Your free call is set up. Your page shows its next times.', 'good');
+    // Sales keeps hours already set: say so when what was chosen here did not replace them
+    const kept = r && r.hours && JSON.stringify(r.hours) !== JSON.stringify({ ...r.hours, ...week });
+    toast(
+      kept
+        ? 'Your free call is set up. It uses the hours you already have in Sales; change them there.'
+        : 'Your free call is set up. Your page shows its next times.',
+      'good',
+    );
     MH.live = undefined;
     mhLoad(true);
   } catch (e) {
