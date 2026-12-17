@@ -63,11 +63,7 @@ function wpCard() {
   return `<section class="card stack wp" id="wpCard" data-tour="biz.web">
     <div class="between"><h2>On the web</h2><span class="pill wp-st wp-${st.k}">${esc(st.w)}</span></div>
     <div class="bz-link"><span class="ell small">${esc(link.replace(/^https:\/\//, ''))}</span><button class="btn sm ghost" data-act="wpCopy">${ic('copy')} Copy</button><button class="btn sm ghost" data-act="wpPreview">${ic('screen')} Preview</button></div>
-    ${
-      WEB.pub === false
-        ? `<p class="tiny muted">Public pages are not open yet. Build and preview yours now; it goes live once Ember opens them.</p>`
-        : ''
-    }
+    ${wpShut() ? `<p class="tiny muted" id="wpShut">${esc(wpShut())}</p>` : ''}
     <div class="row wrap" style="gap:var(--s2)"><button class="btn sm ${pub ? 'ghost' : 'ember'}" data-act="webOpen">${ic('edit')} ${p.headline ? 'Edit the page' : 'Build the page'}</button>${
       pub
         ? `<button class="btn sm ghost" data-act="wpPublish" data-to="draft">Back to draft</button>`
@@ -102,10 +98,20 @@ function wpLinksHtml(f) {
   </div>`;
 }
 const wpCodeLink = code => (CG.page ? webLink(CG.page.slug, code) : '');
-A.wpCopy = () => CG.page && copyText(webLink(CG.page.slug), 'Link copied.');
-A.wpLinkCopy = d => copyText(wpCodeLink(d.code), 'Link copied.');
+/** why the page's address on the web does not open yet, or '' once it does: said wherever its link or QR code is handed out */
+const wpShut = () =>
+  !CG.page || wpLive()
+    ? ''
+    : CG.page.state !== 'published'
+      ? 'Your page is still a draft, so this link says "not found" until you publish it. Preview shows it now.'
+      : WEB.pub === false
+        ? 'Public pages are not open yet, so this link says "not found" until Ember opens them. Preview shows it now.'
+        : '';
+const wpCopied = (text, said) => copyText(text, wpShut() ? 'Copied. ' + wpShut() : said);
+A.wpCopy = () => CG.page && wpCopied(webLink(CG.page.slug), 'Link copied.');
+A.wpLinkCopy = d => wpCopied(wpCodeLink(d.code), 'Link copied.');
 /** the address alone, for pasting into a direct message */
-A.wpLinkMsg = d => CG.page && copyText(msgLink(CG.page.slug, d.code), 'Copied, ready to paste into a message.');
+A.wpLinkMsg = d => CG.page && wpCopied(msgLink(CG.page.slug, d.code), 'Copied, ready to paste into a message.');
 A.wpLinkNew = () => {
   openSheet(
     `${sh('A new link')}<div class="sheet-b">
@@ -168,7 +174,7 @@ A.wpQr = async d => {
   if (!l || !link) return;
   const svg = await qrSvg(link, 220).catch(() => '');
   openSheet(
-    `${sh('QR code')}<div class="sheet-b stack" style="align-items:center;text-align:center"><div class="bz-qr wp-qr">${svg}</div><b>${esc(l.label)}</b><span class="tiny muted ell">${esc(link.replace(/^https:\/\//, ''))}</span><p class="tiny muted">For a poster, a flyer or a screen. Visits and enquiries from it are counted under this link.</p></div>
+    `${sh('QR code')}<div class="sheet-b stack" style="align-items:center;text-align:center"><div class="bz-qr wp-qr">${svg}</div><b>${esc(l.label)}</b><span class="tiny muted ell">${esc(link.replace(/^https:\/\//, ''))}</span><p class="tiny muted">For a poster, a flyer or a screen. Visits and enquiries from it are counted under this link.</p>${wpShut() ? `<div class="banner" id="wpQrShut">${ic('lock')}<span>${esc(wpShut())}</span></div>` : ''}</div>
     <div class="sheet-f"><button class="btn" data-act="wpQrSave" data-code="${esc(d.code)}">Save it as a picture</button></div>`,
   );
 };
