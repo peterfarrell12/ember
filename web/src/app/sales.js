@@ -9,7 +9,17 @@
 // answers as those functions do from a list kept in memory, for the sample pipeline (made on the device,
 // marked Sample, sent to nobody and never counted) and for the browser test.
 
-import { callsOf, openTimes, callFree, zoneParts, plusDay, formClean, linkOk, slTzOk } from './salescalls.js';
+import {
+  callsOf,
+  openTimes,
+  callFree,
+  zoneParts,
+  plusDay,
+  formClean,
+  linkOk,
+  slTzOk,
+  quickType,
+} from './salescalls.js';
 import { closeLocal, slObjWords, slResultWords } from './salesclose.js';
 import { figuresLocal } from './salesreport.js';
 
@@ -914,6 +924,16 @@ export function salesLocal(seed) {
         if (db.leads.some(l => !p.stages.some(s => s.k === l.stage && s.kind === l.kind))) refuse('stage_in_use');
       }
       db.settings = JSON.parse(JSON.stringify(p));
+    },
+    salesCallTypeQuick: async (len, week = null, name = null, desc = null, tz = null, replace = false) => {
+      let r;
+      try {
+        r = quickType(db.settings, { len, week, name: name || '', desc: desc ?? undefined, tz: tz || '', replace });
+      } catch (e) {
+        return refuse(/** @type {Error} */ (e).message);
+      }
+      db.settings = r.body;
+      return { ok: true, type_id: 'quick', booking: !!seed.live, hours: r.hours, type: r.type };
     },
     salesLeads: async () => db.leads.map(view).sort((a, b) => String(b.at).localeCompare(String(a.at))),
     salesLead: async id => {

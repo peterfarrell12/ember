@@ -145,6 +145,7 @@ try {
 
   await step('someone is added by hand, and the same email again is the same person', async () => {
     await pg.click('#slAddBtn');
+    await pg.click('#slQaFull');
     await pg.waitForSelector('#slFirst');
     await pg.fill('#slFirst', 'Darragh');
     await pg.fill('#slLast', 'Byrne');
@@ -160,9 +161,8 @@ try {
     assert.match(await text(pg, '#slTl'), /Asked about the 12 weeks/);
     await act(pg, 'slHome');
     await pg.click('#slAddBtn');
-    await pg.fill('#slFirst', 'Darragh');
-    await pg.fill('#slEmail', 'Darragh.QA@example.test');
-    await pg.click('#slAddGo');
+    await pg.fill('#slQa', 'Darragh Darragh.QA@example.test');
+    await pg.click('#slQaGo');
     await pg.waitForSelector('#slOne', { timeout: 20000 });
     assert.equal((await leads()).filter(l => l.first === 'Darragh').length, 1);
   });

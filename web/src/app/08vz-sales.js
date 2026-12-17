@@ -224,6 +224,7 @@ function slPage() {
     );
   if (SLS.open && slLead(SLS.open)) return wrap(slOnePage());
   const view = slView();
+  if (view === 'setup') return wrap(slSetupPage());
   if (view === 'page' || view === 'money') {
     bzPrep();
     return wrap(
@@ -238,7 +239,7 @@ function slPage() {
   const sub = SLS.leads.length
     ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`
     : 'Everyone who asks about coaching, from the first message to the day they start';
-  const right = `${ahButtons('sales')}<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add" aria-label="Add a lead">${ic('plus')}<span class="ah-w"> Add a lead</span></button>`;
+  const right = `${ahButtons('sales')}<button class="btn sm ember" data-act="slQuick" id="slAddBtn" data-tour="sales.add" aria-label="Add a lead">${ic('plus')}<span class="ah-w"> Add a lead</span></button>`;
   return wrap(
     `${slHead('Sales', sub, right)}${ahWelcome('sales')}${slSampleNote()}${slNineNote()}${slBar(view)}${
       view === 'calls'
@@ -252,6 +253,7 @@ function slPage() {
               : view === 'list'
                 ? slToolsRow() + slList()
                 : slFigRow() +
+                  slWorkCard(g) +
                   slnShowCard() +
                   slnDayCard() +
                   slcTodayCard() +
@@ -273,13 +275,14 @@ A.slRetry = () => {
 };
 A.slHome = () => {
   SLS.open = '';
-  if (['page', 'money'].includes(SLS.view)) SLS.view = '';
+  if (['page', 'money', 'setup'].includes(SLS.view)) SLS.view = '';
   render();
   window.scrollTo(0, 0);
 };
 A.slView = ({ v }) => {
   SLS.view = v;
   if (['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
+  if (['board', 'list', 'calls'].includes(v)) LS.set('ember:slPipe', v);
   render();
 };
 /* The first setter or closer: the owner is offered the two stages a team works with, once. Nothing is added
@@ -323,17 +326,29 @@ function slBar(view) {
     on = chips.length || SLS.q;
   return `<div class="sl-bar" id="slBar">
     <div class="seg sl-views" role="tablist" aria-label="Views" data-tour="sales.views">${[
-      ['today', 'Today'],
-      ['board', 'Pipeline'],
-      ['list', 'List'],
-      ['calls', 'Calls'],
-      ['report', 'Report'],
+      ['today', 'Today', ['today']],
+      ['board', 'Pipeline', ['board', 'list', 'calls']],
+      ['report', 'Numbers', ['report']],
     ]
       .map(
-        ([v, l]) =>
-          `<button type="button" role="tab" data-act="slView" data-v="${v}" aria-selected="${view === v}" aria-pressed="${view === v}">${l}</button>`,
+        ([v, l, all]) =>
+          `<button type="button" role="tab" data-act="slView" data-v="${all.includes(view) ? view : v === 'board' ? LS.get('ember:slPipe') || 'board' : v}" aria-selected="${all.includes(view)}" aria-pressed="${all.includes(view)}">${l}</button>`,
       )
       .join('')}</div>
+    ${
+      ['board', 'list', 'calls'].includes(view)
+        ? `<div class="seg sl-sub" role="tablist" aria-label="Pipeline as" id="slSub">${[
+            ['board', 'Board'],
+            ['list', 'List'],
+            ['calls', 'Calls'],
+          ]
+            .map(
+              ([v, l]) =>
+                `<button type="button" role="tab" data-act="slView" data-v="${v}" aria-selected="${view === v}" aria-pressed="${view === v}">${l}</button>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
     ${
       SLS.leads.length && view !== 'calls' && view !== 'report'
         ? `<label class="sl-q">${ic('search')}<input type="search" id="slQ" data-on="slQ" placeholder="Search by name, phone, email, tag" value="${esc(SLS.q)}" aria-label="Search your leads" autocomplete="off"></label>
@@ -450,16 +465,14 @@ A.slSampleOff = async () => {
 /* the foot of the page: what else is here, said quietly */
 function slFoot() {
   const links = [];
-  // the owner's stages, calls, offers and scripts are under Set up in the header (08vz-areahelp.js)
-  if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
-  if (!SLS.sample && SLS.leads.length && slOwner())
-    links.push(`<button class="link" data-act="slSampleOn">See the sample pipeline</button>`);
   // Your page and Money sat on this tab as Business. Until their own side bar entries land they open from here.
   if (!SLS.sample && slOwner() && coachingOn() && typeof mkPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="page">${ic('flag')} Your page</button>`);
   if (!SLS.sample && slOwner() && coachingOn() && !isNative() && typeof moneyPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Money</button>`);
-  return `<div class="sl-foot">${links.join('')}</div>`;
+  // the owner's stages, booking, what you sell and scripts are on the Setup page (Set up in the header)
+  if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
+  return links.length ? `<div class="sl-foot">${links.join('')}</div>` : '';
 }
 
 /* ---------- a lead as a card or a row ---------- */

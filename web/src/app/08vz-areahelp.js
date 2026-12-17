@@ -15,6 +15,17 @@ function ahCanSet(/** @type {string} */ a) {
 }
 /** the rows of an area's setup, read from what it has saved */
 function ahRows(/** @type {string} */ a) {
+  // Sales has a Setup page of its own (A.slSetup, setupRows in salesone.js): the ring counts its rows
+  if (a === 'sales' && typeof setupRows === 'function' && typeof slSetupFacts === 'function')
+    return setupRows(SLS.settings, slSetupFacts()).map(r => ({
+      k: r.k,
+      part: r.grp,
+      t: r.n,
+      s: r.say,
+      done: !!r.did,
+      go: 'Set it',
+      act: 'slSetup',
+    }));
   if (a === 'sales')
     return salesSetup({
       settings: SLS.sample ? (SLS.keep && SLS.keep.settings) || {} : SLS.settings,
@@ -150,6 +161,14 @@ function ahSetupHtml(/** @type {string} */ a) {
 }
 A.ahSetup = ({ a }) => {
   if (!ahCanSet(a)) return;
+  // one Setup for Sales: its own page, where every row opens the editor that was already there
+  if (a === 'sales' && typeof A.slSetup === 'function') {
+    if (S.tab === 'biz') {
+      closeAll();
+      return A.slSetup();
+    }
+    return A.slOpen({ view: 'setup' }); // from Settings: to Sales, then its Setup page
+  }
   AH.a = a;
   closeAll();
   const ch = ahChapter(a),
