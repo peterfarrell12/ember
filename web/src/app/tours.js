@@ -32,7 +32,7 @@ export const TOURS = {
   coach: [
     {
       id: 'co-around',
-      v: 4,
+      v: 5,
       t: 'Getting around',
       s: 'Where everything is, and the few buttons you will use every day.',
       mins: 1,
@@ -60,7 +60,7 @@ export const TOURS = {
           go: 'co.home',
           wide: 'phone',
           t: 'More',
-          s: 'Every other page, under Coaching and Business: check-ins, your Library, habits, forms, Community, Sales, Marketing and Settings.',
+          s: 'Every other page, in the side bar’s groups: Clients, Library, Community and Business, then adding clients and Settings. A heading folds its group away.',
         },
         {
           at: 'nav.msgs',
@@ -319,7 +319,7 @@ export const TOURS = {
     },
     {
       id: 'co-reach',
-      v: 6,
+      v: 7,
       t: 'Reaching your clients',
       s: 'One message to many, and what can happen by itself.',
       mins: 1,
@@ -340,8 +340,8 @@ export const TOURS = {
         {
           at: 'nav.community',
           go: 'co.reach',
-          t: 'Community',
-          s: 'Group chats with several clients at once, and challenges: a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
+          t: 'Group chats and challenges',
+          s: 'Under Community: group chats with several clients at once, and beside them Challenges, a route your clients travel by keeping their habits. Each client says yes first, and nobody is ranked.',
         },
         {
           at: 'nav.biz',
@@ -762,7 +762,8 @@ export const TOUR_LEFT_OUT = {
     'nav.team':
       "Team is for a business with several coaches; a chapter for it is the owner's decision, and the Sample clients have no team",
     'nav.groups': 'With an account group chats are part of Community, which the Reaching your clients chapter lights',
-    'nav.journeys': 'With an account challenges are part of Community, which the Reaching your clients chapter lights',
+    'nav.journeys':
+      'Challenges sits beside Group chats under Community, and the Reaching your clients chapter names it on that step',
     'nav.money':
       'Money is filled by its own work on client fees and renewals, which gives it a step; never inside the phone apps',
     'nav.ai':
