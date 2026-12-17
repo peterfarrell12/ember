@@ -2192,3 +2192,432 @@ body.slseat #asFab {
 .slr-why-l li:last-child {
   border-bottom: 0;
 }
+
+/* ---------- Sales, rebuilt (round 1): 08vz-salesone.js ---------- */
+/* the journey: a stage a step, done ones filled, where they are now ringed */
+.sl-jr {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+.sl-jr::-webkit-scrollbar {
+  display: none;
+}
+.sl-jr-s {
+  flex: 1 0 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 8px;
+  border: 0;
+  border-top: 4px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+}
+.sl-jr-s i {
+  display: none;
+}
+.sl-jr-s b {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-jr-s .tiny {
+  min-height: 16px;
+}
+.sl-jr-s.done {
+  border-top-color: var(--dot);
+  color: var(--ink);
+}
+.sl-jr-s.done b {
+  font-weight: 600;
+}
+.sl-jr-s.now {
+  border-top-color: var(--dot);
+  background: var(--surface-2);
+  border-radius: 0 0 10px 10px;
+  color: var(--ink);
+}
+.sl-jr-s.now .tiny {
+  color: var(--ink);
+  font-weight: 700;
+}
+button.sl-jr-s {
+  cursor: pointer;
+  border-radius: 0 0 10px 10px;
+}
+button.sl-jr-s:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+button.sl-jr-s:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
+/* the next move: one card, in the app's own green */
+.sl-mv {
+  background: var(--hero, #00463c);
+  color: #fff;
+  border-color: transparent;
+  gap: 6px;
+}
+.sl-mv h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.sl-mv .muted,
+.sl-mv-l {
+  color: rgba(255, 255, 255, 0.78) !important;
+  margin: 0;
+}
+.sl-mv-l {
+  font-weight: 700;
+}
+.sl-mv-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.sl-mv-a .btn {
+  width: auto;
+  text-decoration: none;
+}
+.sl-mv-a .btn.ghost {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+.sl-mv.k-lost,
+.sl-mv.k-later,
+.sl-mv.k-client,
+.sl-mv.k-call,
+.sl-mv.k-wait {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.sl-mv.k-lost h2,
+.sl-mv.k-later h2,
+.sl-mv.k-client h2,
+.sl-mv.k-call h2,
+.sl-mv.k-wait h2 {
+  color: var(--ink);
+}
+.sl-mv.k-lost .muted,
+.sl-mv.k-later .muted,
+.sl-mv.k-client .muted,
+.sl-mv.k-call .muted,
+.sl-mv.k-wait .muted,
+.sl-mv.k-lost .sl-mv-l,
+.sl-mv.k-later .sl-mv-l,
+.sl-mv.k-client .sl-mv-l,
+.sl-mv.k-call .sl-mv-l,
+.sl-mv.k-wait .sl-mv-l {
+  color: var(--muted) !important;
+}
+.sl-mv.k-call .btn.ghost,
+.sl-mv.k-wait .btn.ghost {
+  background: none;
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* the conversation: theirs on the left, the team's on the right, everything else a quiet line */
+.sl-convo .sl-ev.sys,
+.sl-convo .sl-ev.good,
+.sl-convo .sl-ev.note {
+  margin: 2px 0;
+}
+.sl-ev.sl-say {
+  border-left: 0;
+  padding: 0;
+  max-width: 82%;
+  align-self: flex-start;
+}
+.sl-ev.sl-say.us {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.sl-bub {
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--surface-2);
+  font-size: 14.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sl-say.us .sl-bub,
+.sl-bub.us {
+  border-radius: 16px 16px 4px 16px;
+  background: var(--ice-soft);
+}
+.sl-say .sl-ev-h {
+  font-size: 12px;
+  padding: 0 4px;
+}
+.sl-say.us .sl-ev-h {
+  justify-content: flex-end;
+}
+.sl-convo + .sl-comp,
+.sl-convo + .banner + .sl-comp {
+  margin-top: calc(var(--s3) * -1);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* At a glance */
+.sl-gl-f {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+  margin: 0;
+}
+.sl-gl-f div {
+  min-width: 0;
+}
+.sl-gl-f dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* the next and last person */
+.sl-step {
+  display: flex;
+  gap: 2px;
+}
+.sl-step .icon-btn[disabled] {
+  opacity: 0.3;
+}
+
+/* Work my list */
+.sl-wkc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.sl-wkc h2 {
+  margin: 0;
+}
+.sl-wkc .btn {
+  width: auto;
+}
+.sl-wk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  padding: var(--s2) var(--s3);
+  border-radius: 12px;
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+  font-size: 14px;
+}
+.sl-wk .btn {
+  width: auto;
+}
+
+/* the pipeline's three ways, under the views */
+.sl-sub {
+  margin-top: var(--s2);
+}
+
+/* quick add */
+.sl-qa-in {
+  font-size: 16px;
+  resize: vertical;
+}
+.sl-qa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 8px;
+}
+.sl-qa-c {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.sl-qa-c i {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* call prep */
+.sl-prep-said {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sl-prep-said .sl-bub.us {
+  align-self: flex-end;
+}
+.sl-prep-said .sl-bub {
+  max-width: 88%;
+}
+.sl-prep-obj {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.sl-prep-obj li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* the Setup page */
+.sl-su {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-width: 760px;
+}
+.sl-su-rows {
+  display: flex;
+  flex-direction: column;
+}
+.sl-su-r {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 60px;
+  padding: var(--s2) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sl-su-r:first-child {
+  border-top: 0;
+}
+.sl-su-r[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+.sl-su-r > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  flex: none;
+}
+.sl-su-t {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.sl-su-r.did .sl-su-t {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.sl-su-t svg {
+  width: 14px;
+  height: 14px;
+}
+.sl-su-b {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* the phone's bar at the foot of a lead's page */
+.sl-ab {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: var(--s3) calc(var(--s3) * -1) 0;
+  padding: 6px 64px 6px 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.sl-ab a,
+.sl-ab button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sl-ab svg {
+  width: 20px;
+  height: 20px;
+}
+.sl-ab [disabled] {
+  opacity: 0.35;
+}
+/* on a phone the journey is one row that fits: the stage they are in, named, and the rest as short bars */
+@media (max-width: 560px) {
+  .sl-jr {
+    overflow: hidden;
+  }
+  .sl-jr-s {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 4px;
+  }
+  .sl-jr-s:not(.now) b,
+  .sl-jr-s:not(.now) .tiny {
+    display: none;
+  }
+  .sl-jr-s.now {
+    flex: 4 1 0;
+    padding: 6px 10px;
+  }
+}

@@ -187,6 +187,9 @@ await step('the list is searched by name, phone and tag, and filtered by source 
 });
 await step('someone is added with one way to reach them, and the same person is not added twice', async () => {
   await desk.click('#slAddBtn');
+  await desk.waitForSelector('#slQa');
+  assert.equal(await desk.locator('#slQaGo').isDisabled(), true, 'nothing to add until a first name');
+  await desk.click('#slQaFull');
   await desk.waitForSelector('#slFirst');
   await desk.click('#slAddGo');
   assert.equal(await desk.locator('#slFirst').count(), 1);
@@ -202,9 +205,11 @@ await step('someone is added with one way to reach them, and the same person is 
   const n = (await db(desk)).leads.length;
   await home(desk, 'list');
   await desk.click('#slAddBtn');
-  await desk.fill('#slFirst', 'Ciara');
-  await desk.fill('#slIg', 'https://instagram.com/Ciara.Dunne.Sample/');
-  await desk.click('#slAddGo');
+  await desk.waitForSelector('#slQa');
+  await desk.fill('#slQa', 'Ciara instagram.com/Ciara.Dunne.Sample/');
+  await desk.waitForFunction(() => !document.querySelector('#slQaGo').disabled);
+  assert.match(await desk.innerText('#slQaChips'), /ciara\.dunne\.sample/i);
+  await desk.click('#slQaGo');
   await desk.waitForSelector('#slOne');
   assert.equal((await db(desk)).leads.length, n);
 });
@@ -259,11 +264,14 @@ await step(
 );
 await step('a stage is renamed and the board follows; one with people in it cannot be taken away', async () => {
   await home(desk, 'board');
+  await act(desk, 'slSetup');
   await desk.click('#slStagesBtn');
   await desk.waitForSelector('#slEd');
   await desk.locator('#slEd input[value="Talking"]').fill('In the DMs');
   await desk.click('#slEdSave');
   await desk.waitForFunction(() => !document.querySelector('#slEd'));
+  await act(desk, 'slView', { v: 'board' });
+  await desk.waitForSelector('#slBoard');
   assert.match(await desk.innerText('#slBoard'), /In the DMs/);
   assert.deepEqual(desk.qaErrors, []);
 });

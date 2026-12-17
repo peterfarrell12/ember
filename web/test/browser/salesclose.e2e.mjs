@@ -242,7 +242,7 @@ await step('the other results: a follow-up with its day, a no with its reason, a
   );
 });
 await step('what you sell: an offer added, kept, and offered on the next sale', async () => {
-  await act(desk, 'slHome');
+  await act(desk, 'slSetup');
   await desk.click('#slOffersBtn');
   await desk.waitForSelector('#slxOff');
   await desk.click('#slxOffAdd');
