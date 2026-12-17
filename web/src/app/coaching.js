@@ -1147,6 +1147,8 @@ export function coachingApi(client, userId) {
       if (page.cover !== undefined) row.cover = page.cover || null;
       if (Array.isArray(page.plans)) row.plans = page.plans;
       if (Array.isArray(page.faqs)) row.faqs = page.faqs;
+      if (['clean', 'bold', 'photo'].includes(page.look)) row.look = page.look;
+      if (page.peek !== undefined) row.peek = page.peek !== false;
       const { error } = await client.from('coach_pages').upsert(row, { onConflict: 'coach_id' });
       if (error)
         throw {

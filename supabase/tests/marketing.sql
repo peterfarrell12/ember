@@ -162,6 +162,15 @@ begin
   update public.ember_settings set value = 'true'::jsonb where key = 'sales_public';
   assert (public.coach_page_web('mkt-test-page') ->> 'booking')::boolean, 'with Ember''s switch too, the page books through Ember';
   assert public.coach_page_web('mkt-test-page') ->> 'book' = 'https://cal.example.test/mara', 'and the outside link is still told';
+  -- the page draws the next open times itself (round 1 of the rethink): Sales' own times, six at most, no name
+  j := public.coach_page_web('mkt-test-page') -> 'times';
+  assert j ->> 'type' = 'disc' and (j ->> 'mins')::int = 30 and j ->> 'tz' = 'Europe/Dublin', 'the times say which call: ' || coalesce(j::text, 'null');
+  assert jsonb_array_length(j -> 'at') between 1 and 6, 'some times, never more than six';
+  assert (j -> 'at') = (select jsonb_agg(q.e) from (select e.e from jsonb_array_elements(public.sales_pub_times('mkt-test-page', 'disc',
+            (now() at time zone 'UTC')::date, (now() at time zone 'UTC')::date + 14)) e(e) limit 6) q),
+    'the same times a lead is shown on the booking page';
+  assert public.coach_page_web('mkt-test-page') ->> 'look' = 'clean' and (public.coach_page_web('mkt-test-page') ->> 'peek')::boolean,
+    'a page starts on the clean look, with the app shown';
 
   -- Aoife enquired through the bio link; now she books through the same link: one lead, in the booked stage
   j := public.sales_pub_book('mkt-test-page', jsonb_build_object('type', 'disc', 'at', t0, 'first', 'Aoife',
@@ -190,6 +199,7 @@ begin
   -- with booking switched off again the page goes back to the outside link
   perform public.sales_settings_save(public.sales_settings(ws_) || '{"pub":{"on":false}}');
   assert not (public.coach_page_web('mkt-test-page') ->> 'booking')::boolean, 'booking off: the outside link again';
+  assert public.coach_page_web('mkt-test-page') -> 'times' = 'null'::jsonb, 'and no times are drawn';
 
   -- ---- the enquiry's one confirmation ----
   -- with email off nothing is queued
