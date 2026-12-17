@@ -469,6 +469,23 @@ A.trmPayAny = () => {
       .join('')}</div></div>`,
   );
 };
+/* from Money's Set up: whose fee, then the term sheet */
+A.trmEditAny = () => {
+  const cs = clientsShown().filter(c => trmCan(c) && !coArchived(c));
+  if (!cs.length) return toast('Add a client first.');
+  openSheet(
+    `${sh('A fee and a term')}<div class="sheet-b"><p class="small muted">For whom?</p><div class="stack" style="gap:var(--s1)">${cs
+      .map(
+        c =>
+          `<button class="crow" data-act="trmEditWho" data-c="${esc(c.id)}"><span class="av sm">${esc(initials(c.name))}</span><span class="grow"><b>${esc(c.name)}</b>${(t => (t ? `<span class="small muted" style="display:block">${esc(t.fee ? feeWords(t) : 'A term is set')}</span>` : ''))(termOf(c))}</span>${kindPill(c)}</button>`,
+      )
+      .join('')}</div></div>`,
+  );
+};
+A.trmEditWho = ({ c }) => {
+  closeSheet();
+  A.trmEdit({ c });
+};
 A.trmPayWho = ({ c }) => {
   closeSheet();
   A.trmPay({ c });

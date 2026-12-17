@@ -145,10 +145,16 @@ function tmPage() {
   if (TM.open && tmClient(TM.open)) return wrap(tmOne());
   return wrap(tmOwnerPage());
 }
-const tmHead = (title, sub, right = '') =>
-  coDesk()
-    ? cdHead(title, sub, right)
-    : `<div class="between tm-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${right}</div></div>${sub ? `<p class="small muted">${sub}</p>` : ''}`;
+// How this works and Set up lead the header on every Team page; the welcome card follows it on a first visit
+const tmHead = (title, sub, right = '') => {
+  const r = `<span class="row ah-bar">${ahButtons('team')}${right}</span>`;
+  return (
+    (coDesk()
+      ? cdHead(title, sub, r)
+      : `<div class="between tm-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${r}</div></div>${sub ? `<p class="small muted">${sub}</p>` : ''}`) +
+    ahWelcome('team')
+  );
+};
 
 /* nobody's team yet: make one, or join one with a code */
 function tmNone() {

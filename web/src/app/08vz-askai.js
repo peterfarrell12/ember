@@ -577,7 +577,7 @@ function viewEmberAi() {
         return '';
       }
     }).join('');
-  return `<div class="aip ${desk ? 'aip-desk' : ''}" id="aiPage" data-tour="ai.page">${areaHead('Ember AI', 'Ask it anything about your coaching. It prepares, and you send.')}
+  return `<div class="aip ${desk ? 'aip-desk' : ''}" id="aiPage" data-tour="ai.page">${areaHead('Ember AI', 'Ask it anything about your coaching. It prepares, and you send.', `<span class="row ah-bar">${ahButtons('ai')}</span>`)}${ahWelcome('ai')}
     ${askStateHtml()}
     <div class="aip-g"><div class="aip-m stack">
       <section class="card stack" id="aiAsk"><div class="between"><h2>Ask</h2><span class="src e">Ember AI</span></div>${AI.sample ? askBoxHtml({ cid: '', lid: '' }) + askListHtml() : `<p class="small muted">Asking is off while Ember AI is not available.</p>`}</section>

@@ -12,8 +12,12 @@
 function ahCanSet(/** @type {string} */ a) {
   if (a === 'sales') return typeof slOn === 'function' && slOn() && slOwner();
   // the other areas are the coach's own, in the coach view (a setter or closer who does not coach has none of them)
-  if (a === 'marketing' || a === 'clients' || a === 'command')
-    return !DEMO && guided() && isCoach() && !(typeof slSeatMode === 'function' && slSeatMode());
+  const coach = !DEMO && guided() && isCoach() && !(typeof slSeatMode === 'function' && slSeatMode());
+  if (a === 'marketing' || a === 'clients' || a === 'command') return coach;
+  // Money is never drawn inside the phone apps; a team is set up by its owner, or by a coach with none yet
+  if (a === 'money') return coach && areaOn('money') && trmServer();
+  if (a === 'ai') return coach && areaOn('ai');
+  if (a === 'team') return coach && teamOn() && TM.mine !== undefined && (!TM.mine || tmOwner());
   return false;
 }
 /* what each area has saved, gathered for its rows */
@@ -39,6 +43,32 @@ function ahClientFacts() {
     snips: (CO.snips || []).length,
     progs: lbProgs().length,
     habits: (CO.hlib || []).length,
+  };
+}
+function ahMoneyFacts() {
+  const s = PAY.srv;
+  return {
+    terms: (TRN.rows || []).length,
+    pays: (TRN.pays || []).length,
+    connect: !!(s && s.set_up && s.connect !== false),
+    cards: !!(PAY.acct && PAY.acct.ready),
+    offers: (PAY.offers || []).length,
+  };
+}
+function ahAiFacts() {
+  const rows = MEMO.rows || [];
+  return {
+    tone: !!CO.tone,
+    facts: rows.filter(r => r.kind === 'fact').length,
+    avoid: rows.filter(r => r.kind === 'avoid').length,
+  };
+}
+function ahTeamFacts() {
+  const ms = ((TM.mine && TM.mine.members) || []).filter(m => m.status !== 'removed' && !inviteGone(m));
+  return {
+    team: !!TM.mine,
+    coaches: ms.filter(isTeamCoach).length,
+    sales: ms.filter(m => !isTeamCoach(m)).length,
   };
 }
 function ahCmdFacts() {
@@ -78,6 +108,9 @@ function ahRows(/** @type {string} */ a) {
   if (a === 'marketing') return marketingSetup(ahMktFacts());
   if (a === 'clients') return clientsSetup(ahClientFacts());
   if (a === 'command') return commandSetup(ahCmdFacts());
+  if (a === 'money') return moneySetup(ahMoneyFacts());
+  if (a === 'ai') return aiSetup(ahAiFacts());
+  if (a === 'team') return teamSetup(ahTeamFacts());
   return [];
 }
 function ahLinks(/** @type {string} */ a) {
@@ -85,6 +118,9 @@ function ahLinks(/** @type {string} */ a) {
   if (a === 'marketing') return marketingLinks();
   if (a === 'clients') return clientsLinks();
   if (a === 'command') return commandLinks({ money: areaOn('money') });
+  if (a === 'money') return moneyLinks();
+  if (a === 'ai') return aiLinks();
+  if (a === 'team') return teamLinks();
   return [];
 }
 /** the area's chapter, if this person can take it */
@@ -220,9 +256,17 @@ A.ahSetup = ({ a }) => {
   closeAll();
   const ch = ahChapter(a),
     ask = typeof askOn === 'function' && askOn();
-  // Marketing's rows read what its pages load: fetched once here, then the sheet is drawn again
-  if (a === 'marketing')
-    Promise.all([mhLoad(), typeof msLoad === 'function' ? msLoad() : null]).then(() => {
+  // some rows read what their pages load: fetched once here, then the sheet is drawn again
+  const load =
+    a === 'marketing'
+      ? [mhLoad(), typeof msLoad === 'function' ? msLoad() : null]
+      : a === 'ai'
+        ? [memLoad()]
+        : a === 'money'
+          ? [trmLoad()]
+          : null;
+  if (load)
+    Promise.all(load).then(() => {
       const box = $('#ahSetup');
       if (box && AH.a === a) box.innerHTML = ahSetupHtml(a);
     });

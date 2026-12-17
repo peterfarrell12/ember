@@ -5,6 +5,7 @@
 // welcome card, a setter with no Set up, and the phone at 390 and 320 in light and dark.
 //   node web/test/browser/areahelp.e2e.mjs  (after a build)      SHOTS=dir keeps pictures of each screen
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { serve, browser, coachPage, act, settle } from '../qa/boot.mjs';
 
 const seed = o => ({ content: `window.__salesStand = ${JSON.stringify(o)};` });
@@ -136,6 +137,76 @@ await step('a Command row opens the editor that was there: Arrange', async () =>
   assert.deepEqual(desk.qaErrors, []);
 });
 
+/* round 3: Money, Ember AI and Team, with the stand-ins their own tests use */
+const stands = {
+  content: [
+    fs.readFileSync(new URL('./askai-stand.js', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('./team-stand.js', import.meta.url), 'utf8'),
+    'window.__termStand = { client_terms_mine: () => [], money_pays: () => [] };',
+  ].join('\n;\n'),
+};
+const AREAS3 = [
+  ['money', 'money', 'Money', ['A fee and a term for each client', 'Log a payment']],
+  ['ai', 'ai', 'Ember AI', ['How you write', 'Your business, in a few lines', 'Words you never use']],
+  ['team', 'team', 'Team', ['Start your team', 'Invite a coach', 'A setter or closer']],
+];
+const d3 = await coachPage(br, s.url, { width: 1440, init: stands });
+for (const [tab, a, name, rows] of AREAS3)
+  await step(`${name} has How this works and Set up in its header, its welcome card and a Set up sheet`, async () => {
+    await act(d3, 'tab', { tab });
+    await settle(d3, 700);
+    assert.equal(await d3.locator('#ahHow').count(), 1);
+    assert.equal(await d3.locator('#ahSetBtn').count(), 1);
+    assert.match(await d3.innerText('#ahWel'), new RegExp('Welcome to ' + name));
+    await shot(d3, `ah-${a}-welcome-1440`);
+    await d3.click('#ahSetBtn');
+    await d3.waitForSelector('#ahSetup');
+    await settle(d3, 400);
+    const t = await d3.innerText('#ahSetup');
+    for (const w of ['Get it working', 'Make it yours', 'Connected to', ...rows]) assert.match(t, new RegExp(w, 'i'));
+    assert.doesNotMatch(t, /Claude|Anthropic/);
+    await shot(d3, `ah-${a}-setup-1440`);
+    await act(d3, 'close');
+  });
+await step('Money: a fee and a term asks whose, then opens the term sheet that was there', async () => {
+  await act(d3, 'tab', { tab: 'money' });
+  await settle(d3, 400);
+  await d3.click('#ahSetBtn');
+  await d3.click('#ahR-terms');
+  await d3.waitForSelector('[data-act="trmEditWho"]');
+  await d3.click('[data-act="trmEditWho"] >> nth=0');
+  await d3.waitForSelector('#trmFee, [data-act="trmSave"], .sheet');
+  await settle(d3, 300);
+  await act(d3, 'close');
+});
+await step('Ember AI: how you write ticks once it is saved', async () => {
+  await act(d3, 'tab', { tab: 'ai' });
+  await settle(d3, 400);
+  await d3.click('#ahSetBtn');
+  await d3.click('#ahR-tone');
+  await d3.fill('#toneT', 'Short, warm, no jargon');
+  await d3.click('[data-act="coToneSave"]');
+  await settle(d3, 300);
+  await d3.click('#ahSetBtn');
+  await d3.waitForSelector('#ahR-tone.done');
+  await act(d3, 'close');
+});
+await step('Team: starting a team ticks its row, and Invite a coach then opens the invitation', async () => {
+  await act(d3, 'tab', { tab: 'team' });
+  await d3.waitForSelector('#tmMake');
+  await d3.fill('#tmName', 'Test Coaching');
+  await d3.fill('#tmMe', 'Ann');
+  await d3.click('[data-act="tmMake"]');
+  await settle(d3, 700);
+  await d3.click('#ahSetBtn');
+  await d3.waitForSelector('#ahR-make.done');
+  await d3.click('#ahR-coach');
+  await d3.waitForSelector('#tmInvN');
+  await act(d3, 'close');
+  assert.deepEqual(d3.qaErrors, []);
+});
+await d3.context().close();
+
 const seat = await coachPage(br, s.url, { width: 1280, init: seed({ leads: 'people', role: 'setter' }) });
 await step('a setter has How this works and no Set up, which is the owner’s', async () => {
   await open(seat);
@@ -151,7 +222,12 @@ for (const [width, theme] of [
   [320, 'dark'],
   [320, 'light'],
 ]) {
-  const ph = await coachPage(br, s.url, { width, height: 844, theme, init: seed({ leads: [] }) });
+  const ph = await coachPage(br, s.url, {
+    width,
+    height: 844,
+    theme,
+    init: { content: seed({ leads: [] }).content + '\n;\n' + stands.content },
+  });
   await step(`on a phone at ${width} in ${theme}: the header, the card and the Set up sheet fit`, async () => {
     await open(ph);
     await ph.waitForSelector('#ahWel');
@@ -169,7 +245,7 @@ for (const [width, theme] of [
     assert.equal(await wide(ph), 0);
     await shot(ph, `ah-sales-setup-${width}-${theme}`);
     await act(ph, 'close');
-    for (const [tab, a] of AREAS) {
+    for (const [tab, a] of [...AREAS, ...AREAS3]) {
       await act(ph, 'tab', { tab });
       await settle(ph, 400);
       const over = await ph.evaluate(

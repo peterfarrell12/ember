@@ -59,7 +59,7 @@ export const AREA_HELP = {
     s: 'What each client pays you and when: their term and fee, what is owed and who renews soon. Every amount is your own typing unless a client pays through Ember.',
     flow: ['Agree a fee', 'Log or take payment', 'See what is owed', 'Renewals'],
     ch: '',
-    ready: false,
+    ready: true,
   },
   ai: {
     n: 'Ember AI',
@@ -67,7 +67,7 @@ export const AREA_HELP = {
     s: 'Ember AI drafts and you decide. Ask it about a client, a lead or your week; it never sends anything by itself, and you can see and wipe what it knows about your business.',
     flow: ['You ask', 'It drafts', 'You check', 'You send'],
     ch: '',
-    ready: false,
+    ready: true,
   },
   community: {
     n: 'Community',
@@ -83,7 +83,7 @@ export const AREA_HELP = {
     s: 'Coaches, setters and closers working with you. Each coach keeps their own clients; you see their figures, and a client only if they agreed.',
     flow: ['Invite', 'They coach', 'You see the figures', 'You help'],
     ch: '',
-    ready: false,
+    ready: true,
   },
 };
 
@@ -504,6 +504,154 @@ export const commandLinks = f => [
   { k: 'sales', t: 'Sales', s: 'Calls, show rate and sales on the Business half.', tab: 'biz' },
   ...(f && f.money ? [{ k: 'money', t: 'Money', s: 'What came in and what is owed.', tab: 'money' }] : []),
   { k: 'mkt', t: 'Marketing', s: 'Where people are finding you.', tab: 'mkt' },
+];
+
+/**
+ * What Money needs: a fee for each client and the payments you log; taking cards where Ember offers it.
+ * Every amount here is the coach's own typing, and Money is never drawn inside the phone apps.
+ * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, offers?: number, clients?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function moneySetup(f) {
+  /** @type {SetupRow[]} */
+  const rows = [
+    {
+      k: 'terms',
+      part: 'work',
+      t: 'A fee and a term for each client',
+      s: 'What each client pays, how often, and for how long, so Ember can say what is owed and who renews soon.',
+      done: (f.terms || 0) > 0,
+      go: 'Add one',
+      act: 'trmEditAny',
+    },
+    {
+      k: 'pays',
+      part: 'work',
+      t: 'Log a payment',
+      s: 'A fee, a pack or something else a client paid you, typed in. Coach Command counts the same.',
+      done: (f.pays || 0) > 0,
+      go: 'Log one',
+      act: 'trmPayAny',
+    },
+  ];
+  if (f.connect)
+    rows.push(
+      {
+        k: 'cards',
+        part: 'yours',
+        t: 'Take payment by card',
+        s: 'Connect a Stripe account of your own. Clients pay you directly and Ember never holds the money.',
+        done: !!f.cards,
+        go: 'Connect',
+        act: 'payConnect',
+      },
+      {
+        k: 'offers',
+        part: 'yours',
+        t: 'What clients can pay for',
+        s: 'Your coaching as something a client pays for by card, once or every month.',
+        done: (f.offers || 0) > 0,
+        go: 'Add one',
+        act: 'payOfferNew',
+      },
+    );
+  return rows;
+}
+/** @returns {SetupLink[]} */
+export const moneyLinks = () => [
+  { k: 'clients', t: 'Clients', s: 'Each client’s fee and term is on their Notes tab, under Billing.', tab: 'clients' },
+  { k: 'sales', t: 'Sales', s: 'A sale’s payment plan and what is owed land here.', tab: 'biz' },
+  { k: 'command', t: 'Coach Command', s: 'What came in, beside your other figures.', tab: 'home' },
+];
+
+/**
+ * What Ember AI needs: how you write and a few lines about your business, both yours to read and wipe.
+ * @param {{ tone?: boolean, facts?: number, avoid?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function aiSetup(f) {
+  return [
+    {
+      k: 'tone',
+      part: 'work',
+      t: 'How you write',
+      s: 'A line or two on your style, so a draft sounds like you before you change a word.',
+      done: !!f.tone,
+      go: 'Describe it',
+      act: 'coToneEdit',
+    },
+    {
+      k: 'facts',
+      part: 'work',
+      t: 'Your business, in a few lines',
+      s: 'Who you coach, what you offer, how you work. Never anything about a client or a lead.',
+      done: (f.facts || 0) > 0,
+      go: 'Add them',
+      act: 'memOpen',
+    },
+    {
+      k: 'avoid',
+      part: 'yours',
+      t: 'Words you never use',
+      s: 'Words Ember AI leaves out of every draft it writes for you.',
+      done: (f.avoid || 0) > 0,
+      go: 'Add some',
+      act: 'memOpen',
+    },
+  ];
+}
+/** @returns {SetupLink[]} */
+export const aiLinks = () => [
+  { k: 'clients', t: 'Clients', s: 'Brief me and Ask on a client’s page.', tab: 'clients' },
+  { k: 'sales', t: 'Sales', s: 'Replies and call notes for a lead, on a press.', tab: 'biz' },
+  { k: 'mkt', t: 'Marketing', s: 'Ideas for what to post, and campaign drafts.', tab: 'mkt' },
+];
+
+/**
+ * What a team needs: the team itself, a coach in it, and anyone who works your leads.
+ * @param {{ team?: boolean, coaches?: number, sales?: number }} f
+ * @returns {SetupRow[]}
+ */
+export function teamSetup(f) {
+  const go = f.team ? 'tmInvite' : 'tab',
+    data = f.team ? undefined : { tab: 'team' };
+  return [
+    {
+      k: 'make',
+      part: 'work',
+      t: 'Start your team',
+      s: 'A name, and yours as coaches and clients will read it.',
+      done: !!f.team,
+      go: 'Start it',
+      act: 'tab',
+      data: { tab: 'team' },
+    },
+    {
+      k: 'coach',
+      part: 'work',
+      t: 'Invite a coach',
+      s: 'They keep their own clients. Each client chooses whether you may see what they share.',
+      done: (f.coaches || 0) > 0,
+      go: 'Invite',
+      act: go,
+      ...(data ? { data } : {}),
+    },
+    {
+      k: 'sales',
+      part: 'yours',
+      t: 'A setter or closer',
+      s: 'Someone who works your leads in Sales, with no clients of their own.',
+      done: (f.sales || 0) > 0,
+      go: 'Invite',
+      act: go,
+      ...(data ? { data } : {}),
+    },
+  ];
+}
+/** @returns {SetupLink[]} */
+export const teamLinks = () => [
+  { k: 'sales', t: 'Sales', s: 'Setters and closers see the leads that are theirs.', tab: 'biz' },
+  { k: 'clients', t: 'Clients', s: 'Add a client for one of your coaches.', tab: 'clients' },
 ];
 
 /**
