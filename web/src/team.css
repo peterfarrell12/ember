@@ -447,3 +447,120 @@
 .tm-mvnote p {
   margin: 2px 0 0;
 }
+
+/* running a team (08vw-teamrun.js): the sample, states, room, away, hand-over, spot checks, activity */
+.tm-dot.tm-full {
+  background: var(--bad);
+}
+.tm-dot.tm-away,
+.tm-dot.tm-hand {
+  background: var(--gold);
+}
+.tm-dot.tm-spot {
+  background: var(--muted);
+}
+.tm-sample {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  margin-bottom: var(--s3);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.pill.tm-st {
+  font-size: 11.5px;
+}
+.tm-man {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.tm-man:first-of-type {
+  border-top: 0;
+}
+.tm-hide {
+  padding: var(--s3);
+  border-radius: 12px;
+  background: var(--chip, rgba(127, 127, 127, 0.08));
+}
+.tm-hide p {
+  margin: 0 0 var(--s2);
+}
+.tm-awayc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--s2) 0;
+}
+.tm-awayc .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.tm-spk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+.tm-qa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  margin: 0;
+}
+.tm-qa dd {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.tm-reply {
+  padding: var(--s2) var(--s3);
+  border-left: 3px solid var(--primary);
+  overflow-wrap: anywhere;
+}
+.tm-spn {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px var(--s2);
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+.tm-acts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tm-acts li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: var(--s3);
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.tm-acts li:first-child {
+  border-top: 0;
+}
+@media (min-width: 900px) {
+  .tm-qa {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--s3);
+  }
+}
+/* six tabs on a phone: two rows of three, so none is out of sight */
+@media (max-width: 599px) {
+  .tm-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+  .tm-tb {
+    justify-content: center;
+    padding: 0 var(--s1);
+    font-size: 14px;
+  }
+}

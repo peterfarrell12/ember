@@ -32,6 +32,7 @@ const KIND_OF = {
   pay: 'biz', // a payment that did not go through
   lead: 'biz', // a lead to get back to
   sl: 'biz', // Sales: a new lead to answer, a follow-up due, someone to come back to
+  tm: 'look', // Team: a coach full or away, a move or hand-over waiting, spot checks
 };
 /**
  * Which filter a queue item belongs under.

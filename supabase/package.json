@@ -26,7 +26,7 @@
     "test:broadcasts": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/broadcasts.sql",
     "test:campaigns": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/campaigns.sql",
     "test:ends": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/coaching-ends.sql",
-    "test:teams": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/teams.sql -f tests/team-deepened.sql",
+    "test:teams": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/teams.sql -f tests/team-deepened.sql -f tests/team-run.sql",
     "test:sales": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales.sql",
     "test:salescalls": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales-calls.sql",
     "test:salesclose": "psql \"$(npx supabase status -o env | sed -n 's/^DB_URL=\"\\(.*\\)\"/\\1/p')\" -v ON_ERROR_STOP=1 -q -f tests/sales-close.sql",

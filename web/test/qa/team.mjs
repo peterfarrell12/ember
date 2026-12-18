@@ -2,11 +2,15 @@
 // in their team and that coach's client. The coach invites the client; the owner makes a team and invites the
 // coach; the owner sees nobody until the client switches it on in their own app; then the owner sees what the
 // client shares, writes into the conversation, and both the client and the coach read it under the owner's
-// name; the client switches it off and is gone from the owner's list. All three accounts are deleted.
+// name; the owner sets the coach's room and marks them away, covering the client; the coach marks themselves
+// away with a note the client receives on the first day; the owner looks at the coach's reply to a check-in and
+// the coach reads the note; the activity names no client; the client switches it off and is gone from the
+// owner's list. All three accounts are deleted.
 //   cd supabase && npm ci && npm run start && cd ../web && node test/qa/team.mjs [--no-build] [--port 8796] [--out qa-out]
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { act, settle } from './boot.mjs';
 import { local, until, closeSheets, celebrations } from './local.mjs';
 
@@ -213,6 +217,112 @@ try {
     assert.equal(await a.locator('#chBody .bub.me').count(), 0); // it is not shown as the coach's own
     await shot(a, 'coach-chat');
     await closeSheets(a);
+  });
+
+  /* running the team (08vw-teamrun.js) */
+  const sql = q =>
+    execFileSync(
+      'psql',
+      [process.env.EMBER_DB || 'postgresql://postgres:postgres@127.0.0.1:54322/postgres', '-qtAc', q],
+      {
+        encoding: 'utf8',
+      },
+    ).trim();
+  const manage = async (pg, k) => {
+    await act(pg, 'tmTab', { t: 'people' });
+    await pg.locator('#tmCoaches .tm-m', { hasText: who.coach.name }).locator('[data-act="tmMan"]').click();
+    await pg.click(`#tmManB [data-k="${k}"]`);
+  };
+  await step('the owner sets the coach’s room and marks them away, and covers the client who agreed', async () => {
+    await teamPage(o);
+    await manage(o, 'tmRoom');
+    await o.fill('#tmRoomN', '1');
+    await o.click('[data-act="tmRoomGo"]:not([data-clear])');
+    await o.waitForFunction(() => /Johnny is full: 1 of 1/.test(document.body.innerText), null, { timeout: 20000 });
+    await manage(o, 'tmAway');
+    assert.match(await o.innerText('#tmAwayB'), /\(1 of 1\)/);
+    await o.click('[data-act="tmAwayGo"]:not([data-clear])');
+    await o.waitForFunction(() => /You cover 1 client who agreed/.test(document.body.innerText), null, {
+      timeout: 20000,
+    });
+    await shot(o, 'owner-away');
+    await o.locator('#tmNeeds .tm-need', { hasText: 'You cover' }).click();
+    await o.waitForSelector('#tmList', { timeout: 20000 });
+    assert.match(await o.innerText('#tmList'), /Bee Walsh/);
+    const { data } = await admin
+      .from('coach_team_members')
+      .select('cap, away_from, away_tell')
+      .eq('coach_id', who.coach.id);
+    assert.equal(data[0].cap, 1);
+    assert.ok(data[0].away_from);
+    assert.equal(data[0].away_tell, false); // only the coach tells their own clients
+    await manage(o, 'tmAway');
+    await o.click('[data-act="tmAwayGo"][data-clear]');
+    await o.waitForFunction(() => !/You cover/.test(document.body.innerText), null, { timeout: 20000 });
+  });
+
+  await step('the coach marks themselves away with a note, and the client gets it on the first day', async () => {
+    await teamPage(a);
+    assert.match(await a.innerText('#tmRoomMine'), /1 of 1 · full/);
+    await a.click('#tmAwayMine [data-act="tmAway"]');
+    await a.click('#tmAwTell');
+    await a.fill('#tmAwN', 'Off for a few days, back on Monday. Keep logging.');
+    await a.click('[data-act="tmAwayGo"]:not([data-clear])');
+    await a.waitForFunction(() => /Your clients get your note/.test(document.body.innerText), null, { timeout: 20000 });
+    await shot(a, 'coach-away');
+    assert.equal(sql('select public.coach_team_away_tick()'), '1');
+    assert.equal(sql('select public.coach_team_away_tick()'), '0'); // once
+    await home(b);
+    await b.waitForSelector('#tmAwayC', { timeout: 20000 });
+    assert.match(await b.innerText('#tmAwayC'), /Johnny is away until[\s\S]*Cillian is looking after things/);
+    await shot(b, 'client-away');
+    await act(b, 'chat');
+    await until('the note in the conversation', async () => /back on Monday/.test(await b.innerText('#chBody')));
+    await closeSheets(b);
+    await teamPage(a);
+    await a.click('#tmAwayMine [data-act="tmAway"]');
+    await a.click('[data-act="tmAwayGo"][data-clear]');
+    await a.waitForFunction(() => /Mark away/.test(document.querySelector('#tmAwayMine').innerText), null, {
+      timeout: 20000,
+    });
+  });
+
+  await step('the owner looks at a check-in reply, and the coach reads the note', async () => {
+    sql(
+      `insert into public.coach_checkins (link_id, week, kind, answers, feedback, created_at, feedback_at) values ('${link.id}', current_date - 6, 'checkin', '[{"q":"How was the week?","a":"Tired but I trained three times."}]', 'Good work, sleep is the next thing to look at.', now() - interval '2 days', now() - interval '1 day')`,
+    );
+    await teamPage(o);
+    await act(o, 'tmTab', { t: 'spots' });
+    await o.waitForSelector('#tmSpots .tm-spk', { timeout: 20000 });
+    assert.match(await o.innerText('#tmSpots'), /Bee Walsh[\s\S]*Tired but I trained[\s\S]*sleep is the next thing/);
+    await shot(o, 'owner-spots');
+    await o.click('#tmSpots [data-act="tmSpotWord"]');
+    await o.fill('#tmSpN', 'Give her one thing to try for sleep this week.');
+    await o.click('#tmSpots [data-act="tmSpotGo"]');
+    await o.waitForFunction(() => /1 of 5 this week/.test(document.querySelector('#tmSpotLine').innerText), null, {
+      timeout: 20000,
+    });
+    await teamPage(a);
+    await a.waitForSelector('#tmNotes', { timeout: 20000 });
+    assert.match(await a.innerText('#tmNotes'), /Worth a word[\s\S]*Bee Walsh[\s\S]*one thing to try for sleep/);
+    await shot(a, 'coach-notes');
+  });
+
+  await step('the activity says what happened and names no client', async () => {
+    await teamPage(o);
+    await act(o, 'tmTab', { t: 'activity' });
+    await o.waitForSelector('#tmAct .tm-acts li', { timeout: 20000 });
+    const t = await o.innerText('#tmAct');
+    for (const re of [
+      /Johnny joined the team/,
+      /set Johnny’s room to 1 client/,
+      /Johnny is away/,
+      /Johnny’s check-in replies: worth a word/,
+    ])
+      assert.match(t, re);
+    assert.doesNotMatch(t, /Bee/);
+    await shot(o, 'owner-activity');
+    await act(o, 'tmTab', { t: 'people' });
   });
 
   await step('the client switches it off, and is gone from the owner at once', async () => {

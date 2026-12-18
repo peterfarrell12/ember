@@ -296,6 +296,8 @@ function coQueue(opts = {}) {
   }
   // Sales: someone new to answer, a follow-up due, someone to come back to (08vz-sales.js)
   if (typeof slQueueRows === 'function') for (const q of slQueueRows()) add(q);
+  // Team: a coach full or away, a move or hand-over waiting, this week's spot checks (08vw-teamrun.js)
+  if (typeof tmQueueRows === 'function') for (const q of tmQueueRows()) add(q);
   for (const l of leadsDue())
     add({
       id: 'lead:' + l.id + ':' + l.follow,

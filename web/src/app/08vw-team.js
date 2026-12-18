@@ -37,9 +37,9 @@ const TM = {
 };
 const tmStand = () => !Store.durable && guided() && !!window.__teamStand;
 const teamOn = () => (coachingOn() || tmStand()) && !DEMO;
-const tmApi = async () => (tmStand() ? window.__teamStand : await cgApi());
+const tmApi = async () => (TM.sample ? tmSampleApi() : tmStand() ? window.__teamStand : await cgApi());
 /* who is looking: the signed-in coach, or the stand-in's owner in the browser test */
-const tmMe = () => (tmStand() && window.__teamStand.me) || Store.uid || '';
+const tmMe = () => (TM.sample && 'sx-owner') || (tmStand() && window.__teamStand.me) || Store.uid || '';
 const tmOwner = () => !!TM.mine && TM.mine.role === 'owner';
 const tmLink = code => siteBase() + TEAM_HASH + code;
 const TM_WHY = {
@@ -64,12 +64,14 @@ const tmRedraw = () => S.tab === 'team' && isCoach() && !sheets.length && render
 async function tmLoad(force) {
   if (!teamOn() || TM.busy || (!force && Date.now() - TM.at < 5000)) return;
   TM.busy = true;
-  const before = TM.mine === undefined ? '' : JSON.stringify([TM.mine, TM.clients, TM.moves]); // the first answer always draws
+  const before =
+    TM.mine === undefined ? '' : JSON.stringify([TM.mine, TM.clients, TM.moves, TM.spot, TM.spots, TM.act]); // the first answer always draws
   try {
     const api = await tmApi();
     TM.mine = (await api.teamMine()) || null;
     TM.clients = tmOwner() ? (await api.teamClients()) || [] : [];
     TM.moves = TM.mine ? (await api.teamMovesMine().catch(() => TM.moves)) || [] : [];
+    await tmRunLoad(api); // room, away, spot checks and notes (08vw-teamrun.js)
     TM.at = Date.now();
     if (TM.mine && (tmOwner() || isTeamCoach(TM.mine))) tmFigLoad(force); // Needs you reads late check-ins
     if (TM.open && !TM.clients.some(c => c.link === TM.open)) tmShut(); // they switched it off, or their coach left
@@ -77,7 +79,7 @@ async function tmLoad(force) {
     if (TM.mine === undefined) TM.mine = null;
   }
   TM.busy = false;
-  if (JSON.stringify([TM.mine, TM.clients, TM.moves]) !== before) tmRedraw();
+  if (JSON.stringify([TM.mine, TM.clients, TM.moves, TM.spot, TM.spots, TM.act]) !== before) tmRedraw();
 }
 /* a team client in the shape the coach's cards read: the copy their app sends, and nothing of the owner's own */
 function tmClient(link) {
@@ -165,7 +167,7 @@ function tmNone() {
     <label class="f">The team’s name<input class="inp" id="tmName" maxlength="40" placeholder="Your business" autocomplete="organization"></label>
     <label class="f">Your name, as coaches and clients will read it<input class="inp" id="tmMe" maxlength="40" value="${esc(me)}" autocomplete="name"></label>
     <button class="btn ember" data-act="tmMake" style="align-self:flex-start">${ic('users')} Start the team</button></section>
-  <section class="card stack" id="tmJoinCard"><h2>Join a team</h2><p class="small muted">Has the owner of a team sent you a link or a code? Your clients stay yours.</p><button class="btn ghost" data-act="tmJoin" style="align-self:flex-start">${ic('link')} Enter a code</button></section>`;
+  <section class="card stack" id="tmJoinCard"><h2>Join a team</h2><p class="small muted">Has the owner of a team sent you a link or a code? Your clients stay yours.</p><button class="btn ghost" data-act="tmJoin" style="align-self:flex-start">${ic('link')} Enter a code</button></section>${tmSampleOffer()}`;
 }
 A.tmMake = async (d, el) => {
   const name = ($('#tmName').value || '').trim(),
@@ -209,6 +211,8 @@ const TM_TABS = [
   ['clients', 'Clients'],
   ['figures', 'Figures'],
   ['moves', 'Moves'],
+  ['spots', 'Spot checks'],
+  ['activity', 'Activity'],
 ];
 function tmTabs() {
   const open = TM.moves.filter(moveOpen).length;
@@ -220,11 +224,12 @@ function tmTabs() {
 A.tmTab = ({ t }) => {
   TM.tab = t || 'people';
   if (TM.tab === 'figures') tmFigLoad(true);
+  if (TM.tab === 'spots' || TM.tab === 'activity') tmTabLoad(TM.tab);
   render();
 };
 /* Needs you: a short list, each row going where it is dealt with */
 function tmNeedsCard() {
-  const rows = teamNeeds(TM.mine, TM.moves, TM.figs && TM.figs.coaches, tmMe());
+  const rows = tmAllNeeds();
   if (!rows.length) return '';
   return `<section class="card stack tm-needs" id="tmNeeds"><h2>Needs you</h2>${rows
     .map(
@@ -253,8 +258,12 @@ function tmOwnerPage() {
         ? tmFigCard()
         : TM.tab === 'moves'
           ? tmMovesCard()
-          : tmCoachesCard();
-  return `${tmHead(esc(t.name), 'Your coaches, what each does, and the clients who chose to share with you', `<button class="btn sm ghost" data-act="tmEdit">${ic('edit')} Edit</button><button class="btn sm ember" data-act="tmInvite">${ic('plus')} Invite someone</button>`)}${figs}${tmNeedsCard()}${tmTabs()}<div id="tmTabBody">${body}</div>`;
+          : TM.tab === 'spots'
+            ? tmSpotCard()
+            : TM.tab === 'activity'
+              ? tmActCard()
+              : tmCoachesCard();
+  return `${tmSampleBar()}${tmHead(esc(t.name), 'Your coaches, what each does, and the clients who chose to share with you', `<button class="btn sm ghost" data-act="tmEdit">${ic('edit')} Edit</button><button class="btn sm ember" data-act="tmInvite">${ic('plus')} Invite someone</button>`)}${figs}${tmNeedsCard()}${tmTabs()}<div id="tmTabBody">${body}</div>`;
 }
 function tmClientsCard() {
   const on = TM.mine.members.filter(m => m.status === 'active' && isTeamCoach(m)),
@@ -264,7 +273,7 @@ function tmClientsCard() {
   if (!TM.clients.length)
     return `<section class="card stack" id="tmEmpty"><h2>Clients</h2><p class="empty">${on.length ? 'No client has switched this on yet. Each client of a coach in your team is asked once in their app, on Today, and can switch it on under Your coach.' : 'Invite a coach to begin. Their clients are then asked, one by one, whether you may see what they share.'}</p></section>`;
   return `<section class="card stack tm-list" id="tmList"><div class="between"><h2>Clients</h2><label class="tm-q">${ic('search')}<input class="inp" id="tmQ" type="search" placeholder="Find a client" value="${esc(TM.q)}" data-on="tmQ" aria-label="Find a client"></label></div>
-      <div class="tm-ps" role="group" aria-label="Filter by coach" data-tour="team.filter">${pill('', 'All coaches', TM.clients.length)}${on.map(m => pill(m.coach, m.name || 'A coach', TM.clients.filter(c => c.coach === m.coach).length)).join('')}</div>
+      <div class="tm-ps" role="group" aria-label="Filter by coach" data-tour="team.filter">${pill('', 'All coaches', TM.clients.length)}${on.map(m => pill(m.coach, (m.name || 'A coach') + (awayOf(m, today()).k === 'now' ? ' · away' : ''), TM.clients.filter(c => c.coach === m.coach).length)).join('')}</div>
       <div id="tmRows">${tmRows(rows)}</div>
       <p class="tiny muted">Only clients who switched this on are here. You see what each shares with their own coach; what their coach set for them stays the coach’s to change.</p></section>`;
 }
@@ -320,7 +329,7 @@ function tmCoachesCard() {
       figs = fw
         ? `<span class="small muted" style="display:block">${fr.small ? `Rates left out under 5 clients` : `On time ${esc(fw.ontime)} · reply ${esc(fw.reply)}`} · last ${TM.figs.days} days</span>`
         : '';
-    return `<div class="tm-m" data-id="${esc(m.id)}"><span class="av sm">${esc(initials(m.name || 'Coach'))}</span><span class="grow"><b class="ell" style="display:block">${esc(m.name || 'Someone')}</b><span class="tm-rs">${tmRolePills(m)}</span><span class="small muted" style="display:block">${sub}</span>${figs}</span><button class="btn sm ghost" data-act="tmRoleAsk" data-id="${esc(m.id)}">Change role</button><button class="icon-btn" data-act="tmRemoveAsk" data-id="${esc(m.id)}" aria-label="Remove ${esc(m.name || 'them')}">${ic('x')}</button></div>`;
+    return `<div class="tm-m" data-id="${esc(m.id)}"><span class="av sm">${esc(initials(m.name || 'Coach'))}</span><span class="grow"><b class="ell" style="display:block">${esc(m.name || 'Someone')}</b><span class="tm-rs">${tmRolePills(m)}${tmStatePill(m)}</span><span class="small muted" style="display:block">${sub}</span>${tmRoomLine(m)}${figs}</span><button class="btn sm ghost" data-act="tmMan" data-id="${esc(m.id)}" aria-label="Manage ${esc(m.name || 'them')}">Manage</button></div>`;
   };
   const inv = m => {
     const gone = inviteGone(m);
@@ -416,7 +425,7 @@ A.tmRemoveAsk = ({ id }) => {
   const on = m.status === 'active',
     n = esc(m.name || 'them');
   openSheet(
-    `${sh(on ? 'Remove ' + (m.name || 'them') + '?' : 'Take the invitation back?')}<div class="sheet-b"><p>${on ? (isTeamCoach(m) ? `You stop seeing ${n}’s clients at once and can no longer write to them. ${n} keeps every client and everything set for them; nothing changes for the clients. Any move under way for them is taken back.` : `${n} stops working in the team’s Sales at once.`) : `The link you sent ${n} stops working.`}</p>${on ? '<p class="small muted">They stay under People, marked Removed with the date, so the figures for the time they were in the team still add up.</p>' : ''}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="tmRemove" data-id="${esc(m.id)}">${on ? 'Remove from the team' : 'Take it back'}</button></div>`,
+    `${sh(on ? 'Remove ' + (m.name || 'them') + '?' : 'Take the invitation back?')}<div class="sheet-b"><p>${on ? (isTeamCoach(m) ? `You stop seeing ${n}’s clients at once and can no longer write to them. ${n} keeps every client and everything set for them; nothing changes for the clients. Any move under way for them is taken back.` : `${n} stops working in the team’s Sales at once.`) : `The link you sent ${n} stops working.`}</p>${on ? '<p class="small muted">They stay under People, marked Removed with the date, so the figures for the time they were in the team still add up.</p>' + tmRemoveHand(m) : ''}</div><div class="sheet-f"><button class="btn ghost" data-act="close">Cancel</button><button class="btn ember" data-act="tmRemove" data-id="${esc(m.id)}">${on ? 'Remove from the team' : 'Take it back'}</button></div>`,
   );
 };
 A.tmRemove = async ({ id }, el) => {
@@ -516,10 +525,13 @@ function tmMoveTargets(from) {
       .concat(
         t.members
           .filter(m => m.status === 'active' && isTeamCoach(m) && m.coach && m.coach !== from)
-          .map(m => ({ coach: m.coach, name: m.name || 'A coach' })),
+          .map(m => ({
+            coach: m.coach,
+            name: (m.name || 'A coach') + tmRoomTag({ ...m, away: awayOf(m, today()).k === 'now' }),
+          })),
       )
       .filter(x => x.coach !== from);
-  return (t.coaches || []).filter(x => x.coach !== from);
+  return (t.coaches || []).filter(x => x.coach !== from).map(x => ({ ...x, name: x.name + tmRoomTag(x) }));
 }
 /* the clients that can be moved: an owner's, those who agreed (and their own); a coach's, their own */
 function tmMovable() {
@@ -614,7 +626,7 @@ function tmMember() {
       .map(w => `<li>${esc(w)}</li>`)
       .join('')}</ul>
     <div class="row" style="gap:12px"><button class="link" data-act="tmRoles">What each role does</button><button class="btn ghost" data-act="tmLeaveAsk">Leave the team</button></div></section>
-  ${coach ? tmFigCard() : ''}${moves}`;
+  ${tmMemberRun()}${coach ? tmFigCard() : ''}${moves}`;
 }
 A.tmLeaveAsk = () => {
   const t = TM.mine;
@@ -1029,7 +1041,7 @@ function tmCoachField() {
   const cs = TM.mine.members.filter(m => m.status === 'active' && isTeamCoach(m) && m.coach);
   if (!cs.length) return '';
   const sel = (CI && CI.coach) || '';
-  return `<label class="f" id="ciCoachF">Coach<select class="inp" id="ciCoach" data-on="ciCoach"><option value="">You</option>${cs.map(m => `<option value="${esc(m.coach)}" ${m.coach === sel ? 'selected' : ''}>${esc(m.name || 'A coach')}</option>`).join('')}</select></label><p class="tiny muted ${sel ? '' : 'hide'}" id="ciCoachNote">The invitation is in their name and counts toward them. What they give every new client applies; they are told you added someone.</p>`;
+  return `<label class="f" id="ciCoachF">Coach<select class="inp" id="ciCoach" data-on="ciCoach"><option value="">You</option>${cs.map(m => `<option value="${esc(m.coach)}" ${m.coach === sel ? 'selected' : ''}>${esc((m.name || 'A coach') + tmRoomTag({ ...m, away: awayOf(m, today()).k === 'now' }))}</option>`).join('')}</select></label><p class="tiny muted ${sel ? '' : 'hide'}" id="ciCoachNote">The invitation is in their name and counts toward them. What they give every new client applies; they are told you added someone.</p>`;
 }
 I.ciCoach = el => {
   if (!CI) return;
