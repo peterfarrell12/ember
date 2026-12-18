@@ -145,16 +145,22 @@ function tmPage() {
   if (TM.open && tmClient(TM.open)) return wrap(tmOne());
   return wrap(tmOwnerPage());
 }
-const tmHead = (title, sub, right = '') =>
-  coDesk()
-    ? cdHead(title, sub, right)
-    : `<div class="between tm-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${right}</div></div>${sub ? `<p class="small muted">${sub}</p>` : ''}`;
+// How this works and Set up lead the header on every Team page; the welcome card follows it on a first visit
+const tmHead = (title, sub, right = '') => {
+  const r = `<span class="row ah-bar">${ahButtons('team')}${right}</span>`;
+  return (
+    (coDesk()
+      ? cdHead(title, sub, r)
+      : `<div class="between tm-h"><h2 class="sec-h" style="font-size:22px">${title}</h2><div class="row" style="gap:8px">${r}</div></div>${sub ? `<p class="small muted">${sub}</p>` : ''}`) +
+    ahWelcome('team')
+  );
+};
 
 /* nobody's team yet: make one, or join one with a code */
 function tmNone() {
   const me = (CG.page && CG.page.name) || P.coachName || '';
   return `${tmHead('Team', 'For a coaching business with more than one coach')}
-  <section class="card stack" id="tmMake"><h2>Start a team</h2>
+  <section class="card stack" id="tmMake" data-tour="team.start"><h2>Start a team</h2>
     <p class="small">You invite your coaches, and each keeps their own clients. A client who switches it on can also be seen by you: where they stand, their check-ins and the conversation with their coach, which you can write in. Nothing is shared until a client says yes.</p>
     <label class="f">The team’s name<input class="inp" id="tmName" maxlength="40" placeholder="Your business" autocomplete="organization"></label>
     <label class="f">Your name, as coaches and clients will read it<input class="inp" id="tmMe" maxlength="40" value="${esc(me)}" autocomplete="name"></label>

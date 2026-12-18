@@ -91,10 +91,14 @@ test('what is kept: chapters done, the place in one left part-way, and nothing o
   assert.equal(tourNext('coach', st).id, 'co-around', 'the tour starts with the way round');
   assert.deepEqual((({ done, n, all, began }) => ({ done, n, all, began }))(tourProgress('coach', st)), {
     done: 0,
-    n: TOURS.coach.length,
+    n: TOURS.coach.filter(c => !c.area).length,
     all: false,
     began: false,
   });
+  // a chapter about an area of the business is offered only where that area's page is drawn
+  const ALL = { areas: ['mkt', 'money', 'ai', 'team'] };
+  assert.equal(tourProgress('coach', st, ALL).n, TOURS.coach.length);
+  assert.ok(!tourList('coach', st, { areas: ['mkt'] }).some(c => c.id === 'co-money' || c.id === 'co-team'));
   st = tourKeep(st, 'co-client', 3);
   assert.equal(tourNext('coach', st).id, 'co-client', 'the one left part-way is offered first');
   assert.equal(tourList('coach', st).find(c => c.id === 'co-client').at, 3);
@@ -108,6 +112,7 @@ test('what is kept: chapters done, the place in one left part-way, and nothing o
   assert.equal(old.fresh, true);
   for (const ch of TOURS.coach) st = tourDone('coach', st, ch.id);
   assert.equal(tourProgress('coach', st).all, true);
+  assert.equal(tourProgress('coach', st, ALL).all, true);
   assert.equal(tourNext('coach', st), null);
   assert.equal(tourProgress('coach', st).mins, 0);
 });
