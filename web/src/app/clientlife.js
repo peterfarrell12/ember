@@ -193,19 +193,22 @@ export const SILENT_DAYS = 30;
  * Who the conversation waits on, from its messages (oldest first; f 'u' the client, 'c' the coach).
  *  - 'you': the client wrote last and the coach has not answered;
  *  - 'them': the coach wrote last, NO_REPLY_DAYS or more ago, and the client has not answered;
- *  - 'silent': nothing either way for SILENT_DAYS (or nothing ever);
+ *  - 'silent': nothing either way for SILENT_DAYS, counted from the last message or, where `since` is later
+ *    (the day they started with the coach), from then: someone who joined today is not yet silent;
  *  - '' otherwise.
  * `at` is when the last message went. Messages a rule or a broadcast sent count as the coach's.
  * @param {Array<{ f?: string, ts?: number }>} thread
  * @param {number} now
+ * @param {number} [since] when they started with the coach, in ms (0 or left out: not known)
  * @returns {{ k: '' | 'you' | 'them' | 'silent', at: number }}
  */
-export function replyState(thread, now) {
+export function replyState(thread, now, since = 0) {
   const ms = (thread || []).filter(m => m && (m.f === 'u' || m.f === 'c') && Number.isFinite(m.ts));
-  const last = ms[ms.length - 1];
-  if (!last) return { k: 'silent', at: 0 };
+  const last = ms[ms.length - 1],
+    quiet = from => now - Math.max(from, since || 0) >= SILENT_DAYS * DAY;
+  if (!last) return { k: quiet(0) ? 'silent' : '', at: 0 };
   const at = /** @type {number} */ (last.ts);
-  if (now - at >= SILENT_DAYS * DAY) return { k: 'silent', at };
+  if (quiet(at)) return { k: 'silent', at };
   if (last.f === 'u') return { k: 'you', at };
   if (now - at >= NO_REPLY_DAYS * DAY) return { k: 'them', at };
   return { k: '', at };

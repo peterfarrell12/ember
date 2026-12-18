@@ -370,7 +370,7 @@ table.ctab tr.lf-grp td {
   position: static;
 }
 .lf-av {
-  color: var(--muted);
+  color: var(--ink);
 }
 .lf-av svg {
   width: 16px;
@@ -401,10 +401,14 @@ table.ctab tr.lf-grp td {
     flex-wrap: wrap;
     row-gap: var(--s2);
   }
+  .crow .cr {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
   .crow .cr .cm-lab {
-    white-space: normal;
-    text-align: right;
-    max-width: 76px;
+    white-space: nowrap;
+    font-size: 11px;
   }
   .crow .grow > .row {
     flex-wrap: wrap;
@@ -516,4 +520,32 @@ table.ctab tr.pv-on > td {
 .pv-k {
   padding: 0 var(--s3) var(--s3);
   margin: 0;
+}
+/* the name cell: the words take what is left, the two buttons stand one above the other */
+.ctab .cd-who {
+  flex: 1;
+  min-width: 0;
+}
+.ctab .cd-btns {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ctab .cd-btns:empty {
+  display: none;
+}
+/* the break's two dates side by side, never wider than the sheet; one above the other on a narrow phone */
+.brk-dates {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.brk-dates .inp {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 360px) {
+  .brk-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

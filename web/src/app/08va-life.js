@@ -26,7 +26,12 @@ const LIFE_TONE = { invited: '', joining: 'ice', active: '', break: 'gold', stop
 /* the pill: Active, being what most clients are, is left unsaid; `all` says it too (a client's header) */
 function lifePill(l, all) {
   if (!l || (l.k === 'active' && !all && !l.from)) return '';
-  const t = l.k === 'active' && l.from ? 'Break from ' + lifeDay(l.from) : l.k === 'joining' ? l.words : l.name;
+  const t =
+    l.k === 'active' && l.from
+      ? 'Break from ' + lifeDay(l.from)
+      : l.k === 'joining' && l.n
+        ? 'Joining, day ' + l.n
+        : l.name;
   return `<span class="pill lf-p ${LIFE_TONE[l.k] || ''}" data-life="${l.k}" title="${esc(l.words)}">${esc(t)}</span>`;
 }
 
@@ -78,7 +83,18 @@ function cdInvRows(cols) {
     .join('')}`;
 }
 const lifeInvActs = (l, name) =>
-  `<button class="btn sm ghost" data-act="cgInviteCopy" data-code="${esc(l.code)}">${ic('link')} Copy link</button><button class="btn sm ghost" data-act="fdNudge" data-code="${esc(l.code)}" data-name="${esc(name)}">${ic('copy')} Copy a reminder</button><button class="btn sm ghost" data-act="lfEmail" data-id="${l.id}">${ic('send')} Email it again</button><button class="icon-btn" data-act="cgInviteCancel" data-id="${l.id}" aria-label="Withdraw the invitation for ${esc(name)}" title="Withdraw">${ic('x')}</button>`;
+  `<button class="btn sm ghost" data-act="cgInviteCopy" data-code="${esc(l.code)}">${ic('link')} Copy link</button><button class="btn sm ghost" data-act="fdNudge" data-code="${esc(l.code)}" data-name="${esc(name)}">${ic('copy')} Copy a reminder</button><button class="btn sm ghost" data-act="lfEmail" data-id="${l.id}">${ic('send')} Email it again</button><button class="icon-btn" data-act="lfWithdraw" data-id="${l.id}" aria-label="Withdraw the invitation for ${esc(name)}" title="Withdraw">${ic('x')}</button>`;
+/* withdrawing asks once, in the row itself: the code stops working and cannot be brought back */
+A.lfWithdraw = ({ id }, el) => {
+  const box = el && el.parentElement;
+  if (!box) return;
+  box.dataset.was = box.innerHTML;
+  box.innerHTML = `<span class="small">Withdraw it? The link stops working.</span><button class="btn sm ghost" style="color:var(--bad)" data-act="cgInviteCancel" data-id="${esc(id)}">Withdraw</button><button class="btn sm ghost" data-act="lfKeep">Keep it</button>`;
+};
+A.lfKeep = (_d, el) => {
+  const box = el && el.parentElement;
+  if (box && box.dataset.was != null) box.innerHTML = box.dataset.was;
+};
 /* email an invitation again: the server knows the address the coach gave, and refuses a fourth send or one
    within twelve hours; until the owner has set up an email sender it says so */
 A.lfEmail = async ({ id }, el) => {

@@ -128,6 +128,10 @@ test('who the conversation waits on, and the words for how long', async () => {
   );
   assert.equal(replyState([{ f: 'c', ts: now - NO_REPLY_DAYS * 24 * h }], now).k, 'them');
   assert.equal(replyState([{ f: 'u', ts: now - 31 * 24 * h }], now).k, 'silent');
+  // someone who started today is not silent for want of a message; one who started 40 days ago is
+  assert.equal(replyState([], now, now - 2 * h).k, '');
+  assert.equal(replyState([], now, now - 40 * 24 * h).k, 'silent');
+  assert.equal(replyState([{ f: 'u', ts: now - 31 * 24 * h }], now, now - 3 * 24 * h).k, 'you');
   // anything else in a thread (a note of the app's own) is not a message either way
   assert.equal(
     replyState(

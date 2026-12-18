@@ -165,6 +165,27 @@ await step('a quick look from a row: the panel, J to the next client, Esc to clo
   assert.equal(await desk.locator('#cdPeek').count(), 0);
   assert.ok(await desk.locator('#chHd').count(), 'their page opened');
   await act(desk, 'close');
+  // leaving Clients by any way puts the look away
+  await clients(desk);
+  await desk.click('#cdBody tr[data-act="coClient"] [data-act="cdPeek"]');
+  await settle(desk, 300);
+  await act(desk, 'tab', { tab: 'dash' });
+  await settle(desk, 400);
+  assert.equal(await desk.locator('#cdPeek').count(), 0, 'the look went with the page');
+});
+await step('the name cell keeps its words clear of the buttons, and the table fits its card', async () => {
+  await clients(desk);
+  const r = await desk.evaluate(() => {
+    const row = [...document.querySelectorAll('#cdBody tr[data-act="coClient"]')].find(r =>
+        r.querySelector('.cd-btns:not(:empty)'),
+      ),
+      who = row.querySelector('.cd-who').getBoundingClientRect(),
+      btns = row.querySelector('.cd-btns').getBoundingClientRect(),
+      t = document.querySelector('table.ctab'),
+      wrap = t.parentElement;
+    return { gap: btns.left - who.right, over: t.scrollWidth - wrap.clientWidth };
+  });
+  assert.ok(r.gap >= 0, 'words run under the buttons by ' + -r.gap);
 });
 await step('no errors on the computer', async () => assert.deepEqual(desk.qaErrors, []));
 

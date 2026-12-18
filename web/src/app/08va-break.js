@@ -39,7 +39,7 @@ A.brkOpen = ({ id }) => {
   openSheet(
     `${sh(b && now !== 'over' ? 'Their break' : 'A break for ' + c.name.split(' ')[0])}<div class="sheet-b stack" id="brkSheet">
       ${b && now !== 'over' ? `<div class="banner" id="brkNow">${ic('clock')}<span>${now === 'on' ? first + ' is on a break until ' + esc(lifeDay(b.to)) : 'A break from ' + esc(lifeDay(b.from)) + ' to ' + esc(lifeDay(b.to))}.</span></div>` : ''}
-      <div class="grid2"><label class="f">First day<input class="inp" id="brkFrom" type="date" value="${from}" min="${today()}" max="${addDays(today(), BREAK_AHEAD_DAYS)}" data-on="brkDates"></label><label class="f">Last day<input class="inp" id="brkTo" type="date" value="${to}" min="${today()}" data-on="brkDates"></label></div>
+      <div class="grid2 brk-dates"><label class="f">First day<input class="inp" id="brkFrom" type="date" value="${from}" min="${today()}" max="${addDays(today(), BREAK_AHEAD_DAYS)}" data-on="brkDates"></label><label class="f">Last day<input class="inp" id="brkTo" type="date" value="${to}" min="${today()}" data-on="brkDates"></label></div>
       <div class="stack" style="gap:6px"><span class="small muted">Why, for you</span><div class="chips" id="cbrWhy">${Object.entries(
         CO_BREAK_WHY,
       )
@@ -62,8 +62,8 @@ function brkWhatHtml(c, from, to) {
   const wks = brkWeeksFor(c, from, to),
     n = daysBetweenKeys(from, to) + 1;
   return `<b class="small">${n} day${n === 1 ? '' : 's'}, ${esc(lifeDay(from))} to ${esc(lifeDay(to))}</b>
-    <span class="small">${wks.length ? wks.length + ' check-in' + (wks.length === 1 ? ' is' : 's are') + ' not asked for' : 'No check-in falls in it'}. Their programme holds where it is, and nothing is counted as missed.</span>
-    <span class="small">Ember does not count them as quiet, and your rules leave them alone. It ends by itself after ${esc(lifeDay(to))}, and your To do reminds you two days before.</span>`;
+    <span class="small">${wks.length ? wks.length + ' check-in' + (wks.length === 1 ? ' is' : 's are') + ' not asked for' : 'No check-in falls in it'}. Their programme holds where it is.</span>
+    <span class="small">You are not told they have gone quiet, and your rules leave them alone. Habits you set carry on as usual, so pause one yourself if it should stop too. It ends by itself after ${esc(lifeDay(to))}, and your To do reminds you two days before.</span>`;
 }
 const daysBetweenKeys = (a, b) => Math.round((pdate(b).getTime() - pdate(a).getTime()) / 864e5);
 /* the weeks whose check-in falls inside the dates: only for a weekly check-in the coach set */

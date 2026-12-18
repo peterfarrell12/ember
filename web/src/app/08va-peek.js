@@ -4,7 +4,11 @@
    or asked of Ember AI. With an account, on a computer. */
 
 /* who the conversation waits on (replyState in clientlife.js) */
-const replyOf = c => (c && c.kind !== 'me' ? replyState(threadOf(c), Date.now()) : { k: '', at: 0 });
+const replyOf = c => {
+  if (!c || c.kind === 'me') return { k: '', at: 0 };
+  const d = attnSince(c);
+  return replyState(threadOf(c), Date.now(), d ? new Date(d + 'T00:00:00').getTime() : 0);
+};
 /* the ready views: a client counts in one only while they are coached (not archived, not stopped sharing,
    not on a break) */
 const readyIn = (c, k) => {
@@ -44,7 +48,7 @@ function rvWaitLine(c) {
 }
 
 /* ---------- a look at one client from their row ---------- */
-const PEEK = { id: '' };
+const PEEK = { id: '', /** @type {MutationObserver | null} */ obs: null };
 const peekBtn = c =>
   guided() && coDesk() && c.kind !== 'me'
     ? `<button class="icon-btn pv-btn" data-act="cdPeek" data-id="${c.id}" aria-label="A quick look at ${esc(c.name)}" title="Quick look (Space)">${ic('search')}</button>`
@@ -64,6 +68,11 @@ function peekDraw() {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'A quick look');
     $('#app').appendChild(el);
+    /* leaving the clients table, by any way at all, puts the look away */
+    PEEK.obs = new MutationObserver(() => {
+      if (!$('#cdBody')) peekShut();
+    });
+    PEEK.obs.observe($('#app'), { childList: true, subtree: true });
   }
   el.innerHTML = peekHtml(c);
   document.querySelectorAll('#cdBody tr[data-id]').forEach(r => r.classList.toggle('pv-on', r.dataset.id === c.id));
@@ -73,6 +82,8 @@ function peekDraw() {
 function peekShut() {
   const el = $('#cdPeek');
   if (el) el.remove();
+  if (PEEK.obs) PEEK.obs.disconnect();
+  PEEK.obs = null;
   PEEK.id = '';
   document.querySelectorAll('#cdBody tr.pv-on').forEach(r => r.classList.remove('pv-on'));
 }
