@@ -81,7 +81,7 @@ function ahCmdFacts() {
     dash: !!CO.dash,
     canFeed: calfCan(),
     feed: !!CO.feed,
-    tour: tuOn() ? tourProgress('coach', CO.tour) : undefined,
+    tour: tuOn() ? tourProgress('coach', CO.tour, tuWho('coach')) : undefined,
   };
 }
 /** the rows of an area's setup, read from what it has saved */
