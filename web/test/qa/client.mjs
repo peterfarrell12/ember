@@ -33,8 +33,9 @@ const ALL = [
   'messages',
   'media',
   'refer',
-  'life',
   'sharing',
+  // after sharing: an ended break changes what the client's page draws, and sharing compares its cards before and after
+  'life',
   'deeper',
   'addclient',
   'winask',

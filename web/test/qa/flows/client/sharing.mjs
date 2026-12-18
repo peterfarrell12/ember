@@ -251,7 +251,7 @@ export default [
           assert.deepEqual(
             shape(after)[t].filter(x => !/banner/.test(x)),
             shape(before)[t].filter(x => !/banner/.test(x)),
-            `the coach's "${t}" section has the same cards as before she ever tracked a cycle`,
+            `the coach's "${t}" section has the same cards as before she ever tracked a cycle: ${JSON.stringify(shape(before)[t])} then ${JSON.stringify(shape(after)[t])}`,
           );
       await ctx.act(a, 'ccTab', { t: 'well' });
       await ctx.settle(a, 500);
