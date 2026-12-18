@@ -49,6 +49,8 @@ function ahCmdFacts() {
     biz: bkOn(),
     targets: bkTargets().length,
     dash: !!CO.dash,
+    lights: Object.values(CO.clients || {}).filter(r => r && r.tl && r.tl.c).length,
+    revDay: CO.cmRevDay != null,
     canFeed: calfCan(),
     feed: !!CO.feed,
     tour: tuOn() ? tourProgress('coach', CO.tour) : undefined,

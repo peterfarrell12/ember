@@ -159,11 +159,13 @@ test('Clients ticks from what each new client gets and the first person invited'
 
 test('Command asks for notifications and targets only where they exist', () => {
   const ks = f => commandSetup(f).map(r => r.k);
-  assert.deepEqual(ks({}), ['app', 'arrange']);
+  assert.deepEqual(ks({}), ['app', 'lights', 'arrange']);
   assert.deepEqual(ks({ canPush: true, biz: true, canFeed: true, tour: { all: true, done: 11, n: 11 } }), [
     'app',
     'push',
     'targets',
+    'lights',
+    'revday',
     'arrange',
     'feed',
     'tour',
@@ -171,4 +173,9 @@ test('Command asks for notifications and targets only where they exist', () => {
   const rows = commandSetup({ app: true, canPush: true, push: true, biz: true, targets: 2 });
   assert.ok(setupCount(rows).all);
   assert.ok(!commandLinks({}).some(l => l.k === 'money'));
+  // the light and the review day are the coach's own: optional, so they never hold the ring back
+  const own = commandSetup({ biz: true, lights: 2, revDay: true });
+  assert.ok(own.find(r => r.k === 'lights').done && own.find(r => r.k === 'revday').done);
+  assert.equal(own.find(r => r.k === 'revday').part, 'yours');
+  assert.deepEqual(own.find(r => r.k === 'revday').data, { h: 'w' });
 });

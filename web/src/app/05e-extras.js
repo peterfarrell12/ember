@@ -540,7 +540,12 @@ function remInput() {
       };
     }),
     checkin: ckNextDue(),
-    habits: [...hbReminders(), ...cyReminders(), ...(typeof mckReminders === 'function' ? mckReminders() : [])], // and a reminder she set for the day before a period
+    habits: [
+      ...hbReminders(),
+      ...cyReminders(),
+      ...(typeof mckReminders === 'function' ? mckReminders() : []),
+      ...(typeof cmRevReminders === 'function' ? cmRevReminders() : []),
+    ], // and a reminder she set for the day before a period
   };
 }
 /* the next day a coach's check-in falls due in the coming week, if it has not been sent for that week */
