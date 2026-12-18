@@ -414,3 +414,13 @@ table.ctab tr.lf-grp td {
     max-width: 100%;
   }
 }
+
+/* ---------- a break the coach sets (08va-break.js) ---------- */
+#cbrWhy .chip-b[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.brk-what {
+  background: var(--surface-2);
+}

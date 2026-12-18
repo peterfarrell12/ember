@@ -28,6 +28,7 @@ const KIND_OF = {
   pkg: 'look', // behind on a package
   prog: 'plan', // a programme in its last week
   lined: 'plan', // a meal plan or package ending with nothing after it
+  brk: 'plan', // a break the coach set, ending soon or just over
   phase: 'plan', // a phase about to end
   hbn: 'plan', // a habit that has run its course
   no: 'plan', // an offer they turned down

@@ -35,6 +35,8 @@ function attnSince(c) {
 }
 function attnOf(c) {
   if (!c || c.kind === 'me') return { level: 'ok', why: [] };
+  // on a break the coach set, nothing about them is a reason (08va-break.js)
+  if (brkOnFor(c)) return { level: 'ok', why: [] };
   const st = c.st || {},
     live = c.kind === 'live' && c.link && !c.paused && coachingOn(),
     e = live ? engOf(c) : null,
@@ -78,7 +80,8 @@ function attnOf(c) {
     attnCfg(),
   );
 }
-const attnStateOf = c => attnState(attnOf(c), { paused: !!c.paused, since: attnSince(c), today: today() });
+const attnStateOf = c =>
+  attnState(attnOf(c), { paused: !!c.paused || brkOnFor(c), since: attnSince(c), today: today() });
 /* the reasons in words, for a title or a line under a name */
 const attnWhyWords = a => (a.level === 'unknown' ? [ATTN_NAME.unknown] : a.why.map(r => r.words));
 /* "Why" as a small list, for a card or a page */

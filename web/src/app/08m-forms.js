@@ -650,6 +650,8 @@ const CO_PARTS = [
   'trv',
   'load',
   'like',
+  // a break the coach set: its first and last day only, never the reason (08va-break.js)
+  'brk',
 ];
 function cgApplyMore(a, seen) {
   let changed = false;

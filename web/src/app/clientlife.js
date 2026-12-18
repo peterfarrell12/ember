@@ -123,3 +123,62 @@ export function lifeCounts(lives) {
   }
   return n;
 }
+
+/* ---------- a break the coach sets (08va-break.js) ---------- */
+/** The longest break, in days: thirteen weeks, as many weeks as an excused check-in list holds (EXC_KEEP). */
+export const BREAK_MAX_DAYS = 91;
+/** How far ahead a break can start. */
+export const BREAK_AHEAD_DAYS = 90;
+/** The reasons a coach can give, kept for the coach alone and never sent. Drafts for the owner and Cillian. */
+export const CO_BREAK_WHY = Object.freeze({
+  away: 'Holiday or away',
+  ill: 'Illness',
+  injury: 'Injury',
+  life: 'Life got busy',
+  other: 'Something else',
+});
+
+/**
+ * Is a break the coach typed one that can be set? '' when it can, else the reason in words.
+ * @param {{ from?: string, to?: string }} b
+ * @param {string} today
+ */
+export function breakCheck(b, today) {
+  const ok = (/** @type {any} */ k) => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k);
+  if (!b || !ok(b.from) || !ok(b.to)) return 'Choose the first and last day.';
+  const from = /** @type {string} */ (b.from),
+    to = /** @type {string} */ (b.to);
+  if (to < from) return 'The last day comes before the first.';
+  if (to < today) return 'That break is already over.';
+  if (from > addDays(today, BREAK_AHEAD_DAYS)) return 'A break can start at most ' + BREAK_AHEAD_DAYS + ' days ahead.';
+  if (daysBetween(from, to) + 1 > BREAK_MAX_DAYS) return 'A break can be at most 13 weeks.';
+  return '';
+}
+
+/**
+ * The weeks (Monday keys) whose check-in falls inside a break: those are excused. `due` is every day a check-in
+ * falls due in the break (dueDays in cksched.js), so a fortnightly or monthly check-in excuses only its own weeks.
+ * @param {string[]} due
+ */
+export function breakWeeks(due) {
+  const out = new Set();
+  for (const k of due || []) {
+    const d = new Date(k + 'T12:00:00Z');
+    if (isNaN(+d)) continue;
+    out.add(addDays(k, -((d.getUTCDay() + 6) % 7)));
+  }
+  return [...out].sort();
+}
+
+/**
+ * What the coach's To do says as a break ends: two days before its last day, and on the day after it.
+ * @param {{ from?: string, to?: string } | null | undefined} b
+ * @param {string} today
+ * @returns {'' | 'soon' | 'back'}
+ */
+export function breakEnding(b, today) {
+  if (!b || !b.to || !b.from) return '';
+  if (today >= addDays(b.to, -2) && today <= b.to && today >= b.from) return 'soon';
+  if (today > b.to && today <= addDays(b.to, 3)) return 'back';
+  return '';
+}

@@ -507,7 +507,7 @@ const CD_STAGES = [
   ['paused', 'Paused'],
 ];
 function cdStage(c, al) {
-  if (c.paused) return 'paused';
+  if (c.paused || brkOnFor(c)) return 'paused';
   if (guided()) return (k => (k === 'look' || k === 'quiet' ? 'look' : k === 'new' ? 'new' : 'active'))(attnStateOf(c));
   const e = c.kind === 'live' && c.link && coachingOn() ? engOf(c) : null;
   if (al.length || (e && (e.state === 'Slipping' || e.state === 'Behind'))) return 'look';

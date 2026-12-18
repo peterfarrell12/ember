@@ -262,6 +262,8 @@ function coQueue(opts = {}) {
     for (const q of pkgQueue(c)) add(q);
     // a meal plan or package ending with nothing lined up after it (08va-lineup.js)
     if (typeof lineupQueueRows === 'function') for (const q of lineupQueueRows(c)) add(q);
+    // a break the coach set, ending soon or just over (08va-break.js)
+    if (typeof brkQueueRows === 'function') for (const q of brkQueueRows(c)) add(q);
     // 5. a programme or a phase about to end
     const st = c.st || {};
     if (st.progN && st.progWeeks && st.progWk >= st.progWeeks)

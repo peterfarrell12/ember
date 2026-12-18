@@ -78,3 +78,25 @@ test('every state has a name and a line', () => {
   }
   assert.equal(lifeDay('2027-01-03'), 'Sun 3 Jan');
 });
+
+test('a break: the dates that can be set, the weeks it excuses, and the To do as it ends', async () => {
+  const { breakCheck, breakWeeks, breakEnding, CO_BREAK_WHY } = await import('../src/app/clientlife.js');
+  assert.equal(breakCheck({ from: T, to: '2026-12-24' }, T), '');
+  assert.match(breakCheck({ from: '2026-12-24', to: T }, T), /before/);
+  assert.match(breakCheck({ from: '2026-12-01', to: '2026-12-10' }, T), /over/);
+  assert.match(breakCheck({ from: T, to: '2027-03-20' }, T), /13 weeks/);
+  assert.equal(breakCheck({ from: T, to: '2027-03-18' }, T), '');
+  assert.match(breakCheck({ from: T, to: '2027-03-19' }, T), /13 weeks/);
+  assert.match(breakCheck({ from: '2027-03-20', to: '2027-03-25' }, T), /ahead/);
+  assert.match(breakCheck({ from: '', to: T }, T), /Choose/);
+  // a Friday and a Sunday check-in fall in the weeks of their Mondays
+  assert.deepEqual(breakWeeks(['2026-12-18', '2026-12-27', '2027-01-01']), ['2026-12-14', '2026-12-21', '2026-12-28']);
+  assert.deepEqual(breakWeeks([]), []);
+  const b = { from: '2026-12-10', to: '2026-12-20' };
+  assert.equal(breakEnding(b, '2026-12-17'), '');
+  assert.equal(breakEnding(b, T), 'soon');
+  assert.equal(breakEnding(b, '2026-12-20'), 'soon');
+  assert.equal(breakEnding(b, '2026-12-21'), 'back');
+  assert.equal(breakEnding(b, '2026-12-24'), '');
+  assert.ok(CO_BREAK_WHY.away && CO_BREAK_WHY.other);
+});

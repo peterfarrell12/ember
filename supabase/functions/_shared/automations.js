@@ -369,7 +369,7 @@ function phaseDates(ph, fallbackStart) {
 /**
  * Does a rule apply to one client today, and if so which occasion is it? The answer names the occasion, so
  * that each one is acted on once however often the server looks: '' when it does not apply.
- * @param {{ kind: Kind, n?: number }} r
+ * @param {{ kind: Kind, n?: number, act?: string }} r
  * @param {Ctx} c
  */
 export function occasion(r, c) {
@@ -382,6 +382,18 @@ export function occasion(r, c) {
       : KINDS[r.kind]
         ? KINDS[r.kind].n
         : 0;
+  // on a break the coach set (coach_assign part brk, its first and last day), no rule acts on them; the coach's
+  // own "Remind me" still comes, since it reaches only the coach (Clients round two, 08va-break.js)
+  if (
+    a.brk &&
+    typeof a.brk.from === "string" &&
+    typeof a.brk.to === "string" &&
+    a.brk.from &&
+    today >= a.brk.from &&
+    today <= a.brk.to &&
+    r.act !== "coach"
+  )
+    return "";
   const need = KINDS[r.kind] && KINDS[r.kind].area;
   if (need && !share[need]) return "";
   const since = dayOfTime(c.link && c.link.accepted_at);

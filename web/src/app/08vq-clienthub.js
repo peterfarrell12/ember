@@ -191,6 +191,8 @@ function chWhere(c) {
     wk = chWeeksWith(c);
   return [
     c.kind === 'live' && !c.link ? 'Invited, not joined yet' : '',
+    // a break the coach set leads the line while it runs (08va-break.js)
+    guided() && brkOnFor(c) ? lifeFor(c).words : '',
     trmWhere(c),
     idle == null
       ? ''
@@ -234,6 +236,7 @@ A.chSetUp = (_, el) => {
         (ckExcused(c)
           ? it('ckExcuseUndo', 'edit', "Ask for this week's check-in after all", { id: c.id })
           : it('ckExcuse', 'edit', "Excuse this week's check-in", { id: c.id })),
+      brkCan(c) && it('brkOpen', 'clock', brkOf(c) ? 'Their break' : 'A break', { id: c.id }),
       fcOf(c) && it('fcOpen', 'edit', 'From their consultation'),
       linked && it('pgAsk', 'camera', 'Ask for an update'),
       own && it('coWeigh', 'scale', 'Add a weigh-in'),

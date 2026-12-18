@@ -414,6 +414,12 @@ declare global {
   const breakNow: typeof m35.breakNow;
   const lifeOf: typeof m35.lifeOf;
   const lifeCounts: typeof m35.lifeCounts;
+  const BREAK_MAX_DAYS: typeof m35.BREAK_MAX_DAYS;
+  const BREAK_AHEAD_DAYS: typeof m35.BREAK_AHEAD_DAYS;
+  const CO_BREAK_WHY: typeof m35.CO_BREAK_WHY;
+  const breakCheck: typeof m35.breakCheck;
+  const breakWeeks: typeof m35.breakWeeks;
+  const breakEnding: typeof m35.breakEnding;
   const PLATFORMS: typeof m36.PLATFORMS;
   const platformOf: typeof m36.platformOf;
   const NOTE_MAX: typeof m36.NOTE_MAX;
