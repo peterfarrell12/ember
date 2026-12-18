@@ -74,3 +74,13 @@
     grid-template-columns: 1fr;
   }
 }
+.mn-howck {
+  gap: var(--s2);
+  align-items: flex-start;
+}
+.mn-howck input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+}

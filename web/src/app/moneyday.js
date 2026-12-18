@@ -203,15 +203,20 @@ export const paidWords = (/** @type {string} */ dueWords) => (dueWords ? `I've p
  * (written by them, ref k 'term', id 'paid'), later than their last logged payment and than one put aside.
  * @param {{ f: string, ts: number, id: string, ref?: any }[]} thread @param {string} lastPaid the newest paid_on logged for them, or ''
  * @param {string} aside the id of a message the coach put aside, or ''
+ * @param {number} [lastAt] when the newest payment for them was logged (ms), 0 if not known
  * @returns {{ id: string, ts: number, d: string } | null}
  */
-export function saysPaid(thread, lastPaid, aside) {
+export function saysPaid(thread, lastPaid, aside, lastAt = 0) {
   const m = (thread || [])
     .filter(x => x && x.f === 'u' && x.ref && x.ref.k === 'term' && x.ref.id === 'paid')
     .sort((a, b) => b.ts - a.ts)[0];
   if (!m || m.id === aside) return null;
-  const day = new Date(m.ts).toISOString().slice(0, 10);
-  if (lastPaid && lastPaid >= day) return null;
+  const day = new Date(m.ts).toISOString().slice(0, 10),
+    forDay = (m.ref && DAY.test(m.ref.d) && m.ref.d) || day;
+  // anything logged after the message was sent, or dated on or after the day it was for (a payment ticked off on
+  // its own due day, or brought in from a bank file, is dated before the message)
+  if (lastAt && lastAt > m.ts) return null;
+  if (lastPaid && lastPaid >= (forDay < day ? forDay : day)) return null;
   return { id: m.id, ts: m.ts, d: (m.ref && m.ref.d) || '' };
 }
 

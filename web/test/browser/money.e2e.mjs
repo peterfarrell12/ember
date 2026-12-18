@@ -386,7 +386,7 @@ await step('round two: the strip says what is switched on, and card payments wai
 await step(
   'This month: a late fee ticked off with one press is logged as typed in, and Undo takes it back',
   async () => {
-    assert.match(await m2.innerText('#mnMonthCard'), /1 to tick off, 1 due now, 1 late/);
+    assert.match(await m2.innerText('#mnMonthCard'), /1 to tick off, 1 late\b/);
     await m2.click('#mnMonthB');
     await settle(m2, 300);
     assert.match(await m2.innerText('#mnMonthS'), /Aoife Byrne[\s\S]*late, due[\s\S]*€80/);

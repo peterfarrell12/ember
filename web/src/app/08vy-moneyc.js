@@ -26,6 +26,7 @@ const MNC = {
   when: 'due', // logged on its own day, or today
   busy: '', // the row being logged
   undo: null, // { id } of the last payment logged here
+  asked: 0, // when the strip last asked where card payments stand
 };
 
 /* ---------- round 1: what is switched on ---------- */
@@ -33,7 +34,7 @@ function mnLiveFacts() {
   const cs = clientList().filter(c => c.kind === 'live' && !c.self && !coArchived(c));
   return {
     srv: PAY.srv,
-    asked: !coachingOn() || !!PAY.at || !!PAY.srv,
+    asked: !coachingOn() || !!PAY.at || !!PAY.srv || (!!MNC.asked && !PAY.busy),
     how: CO.payHow || null,
     shown: cs.filter(c => (trmShowOf(c) || {}).on).length,
     clients: cs.length,
@@ -41,11 +42,14 @@ function mnLiveFacts() {
 }
 function mnLiveStrip() {
   if (!trmCash() || !trmServer()) return '';
-  if (coachingOn() && !PAY.at && !PAY.busy && typeof payLoad === 'function')
+  // asked once, and again at most every 20 seconds while it has no answer: a failed read never loops
+  if (coachingOn() && !PAY.at && !PAY.busy && typeof payLoad === 'function' && Date.now() - MNC.asked > 20e3) {
+    MNC.asked = Date.now();
     payLoad().then(() => {
       const s = $('#mnLive');
-      if (s) s.outerHTML = mnLiveStrip();
+      if (s && PAY.at) s.outerHTML = mnLiveStrip();
     });
+  }
   const rows = moneyLive(mnLiveFacts()),
     acts = { how: 'mnHow', shown: 'mnShown', cards: 'mnCards' },
     cards = rows.find(r => r.k === 'cards');
@@ -122,15 +126,19 @@ function mnAgreeRows(D) {
 /* ---------- round 3, the coach's side: clients who said they paid ---------- */
 function mnSaidRows(D) {
   if (D.sample) return [];
-  const last = {};
+  const last = {},
+    at = {};
   (D.pays || []).forEach(p => {
-    if (p.client_ref && (!last[p.client_ref] || p.paid_on > last[p.client_ref])) last[p.client_ref] = p.paid_on;
+    if (!p.client_ref) return;
+    if (!last[p.client_ref] || p.paid_on > last[p.client_ref]) last[p.client_ref] = p.paid_on;
+    const t = Date.parse(p.created_at || '') || 0;
+    if (t > (at[p.client_ref] || 0)) at[p.client_ref] = t;
   });
   return clientList()
-    .filter(c => c.kind === 'live' && c.link && !c.self)
+    .filter(c => c.kind === 'live' && c.link && !c.self && !coArchived(c))
     .map(c => {
       const r = CO.clients[c.id] || {},
-        s = saysPaid(r.thread || [], last[c.link] || '', r.paidAside || '');
+        s = saysPaid(r.thread || [], last[c.link] || '', r.paidAside || '', at[c.link] || 0);
       return s ? { c, k: 'said', words: 'Says they’ve paid', day: s.d || dkey(new Date(s.ts)), msg: s.id } : null;
     })
     .filter(Boolean);
@@ -183,7 +191,7 @@ function mnEmptyHtml() {
   </div><button class="link" data-act="mnSample" id="mnSampleOn" style="align-self:flex-start">See it with sample figures</button></section></div>`;
 }
 function mnHeadPhone() {
-  return `<div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="mnMore" id="mnMoreB" aria-label="More">More</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
+  return `<div class="row" style="gap:var(--s2)"><button class="icon-btn" data-act="mnMore" id="mnMoreB" aria-label="More">${ic('more', 'fill')}</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
 }
 A.mnMore = () => {
   openSheet(
@@ -204,7 +212,7 @@ function mnMonthCard(D) {
   const now = rows.filter(r => !r.soon),
     late = rows.filter(r => r.late),
     left = trmMoneyWords(mnSum(rows, r => r.take));
-  return `<section class="card between" id="mnMonthCard" data-tour="money.month"><span class="grow"><b>This month</b><span class="small muted" style="display:block">${rows.length} to tick off${now.length ? ', ' + now.length + ' due now' : ''}${late.length ? ', ' + late.length + ' late' : ''} · ${esc(left)} ${D.sample ? 'Sample' : 'Expected'}</span></span><button class="btn sm" data-act="mnMonth" id="mnMonthB">Tick them off</button></section>`;
+  return `<section class="card between" id="mnMonthCard" data-tour="money.month"><span class="grow"><b>This month</b><span class="small muted" style="display:block">${rows.length} to tick off${late.length ? ', ' + late.length + ' late' : ''}${now.length > late.length ? ', ' + (now.length - late.length) + ' due now' : ''} · ${esc(left)} ${D.sample ? 'Sample' : 'Expected'}</span></span><button class="btn sm" data-act="mnMonth" id="mnMonthB">Tick them off</button></section>`;
 }
 A.mnMonth = () => {
   MNC.undo = null;
@@ -300,7 +308,7 @@ function mnComingCard(D) {
 A.mnHow = () => {
   const h = CO.payHow || {};
   openSheet(
-    `${sh('Your payment details')}<div class="sheet-b stack" id="mnHowS"><p class="small muted">How clients pay you, in your own words. Ember adds them to a reminder you send and never takes a payment.</p><label class="f">Details<textarea class="inp" id="mnHowT" rows="4" maxlength="${HOW_MAX}" placeholder="IBAN IE00 0000 0000 0000 0000 00, Revolut @yourname">${esc(h.t || '')}</textarea></label><label class="f">A link of your own <span class="tiny muted">(optional, https)</span><input class="inp" id="mnHowU" type="url" value="${esc(h.url || '')}" placeholder="https://"></label><label class="row small" style="gap:var(--s2)"><input type="checkbox" id="mnHowShow" ${h.show ? 'checked' : ''}> Show them to clients who see their term <span class="tiny muted">(on the web only)</span></label><p class="tiny muted" id="mnHowSay"></p><div class="row" style="gap:var(--s2)"><button class="btn" data-act="mnHowSave">Save</button>${h.t || h.url ? `<button class="btn ghost" data-act="mnHowDrop">Remove them</button>` : ''}</div></div>`,
+    `${sh('Your payment details')}<div class="sheet-b stack" id="mnHowS"><p class="small muted">How clients pay you, in your own words. Ember adds them to a reminder you send and never takes a payment.</p><label class="f">Details<textarea class="inp" id="mnHowT" rows="4" maxlength="${HOW_MAX}" placeholder="IBAN IE00 0000 0000 0000 0000 00, Revolut @yourname">${esc(h.t || '')}</textarea></label><label class="f">A link of your own <span class="tiny muted">(optional, https)</span><input class="inp" id="mnHowU" type="url" value="${esc(h.url || '')}" placeholder="https://"></label><label class="row small mn-howck"><input type="checkbox" id="mnHowShow" ${h.show ? 'checked' : ''}><span>Show them to clients who see their term, on the web only</span></label><p class="tiny muted" id="mnHowSay"></p><div class="row" style="gap:var(--s2)"><button class="btn" data-act="mnHowSave">Save</button>${h.t || h.url ? `<button class="btn ghost" data-act="mnHowDrop">Remove them</button>` : ''}</div></div>`,
   );
 };
 A.mnHowSave = async () => {

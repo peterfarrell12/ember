@@ -1,6 +1,6 @@
 // Money B1, both ends: a client sees nothing of their term until the coach switches it on for them; then a Your
 // coaching row in Your plan (Hub) with dates and no amount; the fee only once the coach also shows it, and only on
-// the web; switched off, the row goes. What the client is sent is dates and the fee, never what is owed or a note.
+// the web; switched off, the row goes. Round two: the next payment's day and "I've paid", a message with no amount. What the client is sent is dates and the fee, never what is owed or a note.
 const hub = async (ctx, b) => {
   await ctx.home(b);
   await b.click('.tabs [data-tab="hub"]');
@@ -54,6 +54,18 @@ export default [
       await b.click('#myTermRow');
       await b.waitForSelector('#myTermB');
       assert.doesNotMatch(await b.innerText('#myTermB'), /€|150/);
+      // round two: the next payment's day, never its amount, and "I've paid" as one message with no amount
+      assert.match(await b.innerText('#myTermB'), /Next payment due/);
+      await b.click('#myPaidB');
+      await until(
+        'the message saying they paid',
+        async () => {
+          const { data } = await admin.from('coach_messages').select('ref, body').eq('link_id', ctx.link.id);
+          return (data || []).some(m => m.ref && m.ref.k === 'term' && m.ref.id === 'paid' && !/€|150/.test(m.body));
+        },
+        15000,
+      );
+      await b.waitForSelector('#myPaidSaid', { timeout: 10000 });
       await snap(b, 'money.term.client', { name: 'Client: Your coaching', area: 'Money' });
       await ctx.closeSheets(b);
 

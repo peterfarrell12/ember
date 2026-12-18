@@ -195,6 +195,10 @@ test('"I\'ve paid" is a message about their coaching with no amount, and the coa
   assert.equal(saysPaid(th, '2026-12-17', ''), null, 'logged that day or later');
   assert.equal(saysPaid(th, '', 'b'), null, 'put aside');
   assert.equal(saysPaid([], '', ''), null);
+  // ticked off in This month on its own due day, before the message: still cleared (Hawkeye's P1)
+  assert.equal(saysPaid(th, '2026-12-03', ''), null, 'dated on the day it was for');
+  assert.ok(saysPaid(th, '2026-12-02', ''), 'dated before the day it was for, logged before: still shown');
+  assert.equal(saysPaid(th, '2026-12-02', '', ts + 5000), null, 'logged after the message was sent');
 });
 
 test('the strip says Live for card payments only on Stripe’s word, and never promises a date', () => {
