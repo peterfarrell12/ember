@@ -795,9 +795,10 @@ export function trmMoneyWords(/** @type {Record<string, number>} */ o) {
  * switch off, or no open term, the part says only that: the client's app then draws nothing.
  * @param {Term|null} t the open term
  * @param {{ on?: any, fee?: any } | null | undefined} show the coach's switch for that client
+ * @param {{ t?: string, url?: string, show?: any } | null} [how] the coach's own payment details
  * @returns {Record<string, any>}
  */
-export function termForClient(t, show) {
+export function termForClient(t, show, how) {
   if (!show || !show.on) return { on: 0 };
   if (!t || t.ended_on) return { on: 1, none: 1 };
   const out = /** @type {Record<string, any>} */ ({
@@ -809,6 +810,14 @@ export function termForClient(t, show) {
     every: t.every,
   });
   if (show.fee && Number(t.fee) > 0) Object.assign(out, { fee: Number(t.fee), currency: t.currency || 'EUR' });
+  // round two (18 Dec 2026): that a fee falls due, with no amount, so their app can say the next day; and the
+  // coach's own payment details where the coach chose to show them (drawn on the web only on the client's side)
+  if (Number(t.fee) > 0 && t.every !== 'full') out.due = 1;
+  if (how && how.show && (how.t || how.url))
+    out.how = {
+      t: String(how.t || '').slice(0, 300),
+      url: /^https:\/\//i.test(String(how.url || '')) ? String(how.url) : '',
+    };
   return out;
 }
 

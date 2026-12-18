@@ -20,6 +20,7 @@ const TRN = {
   owed: [], // the one schedule of what is owed (money_owed): a sale's plan parts and fee periods, each once
   sample: {}, // sample client id -> { terms, pays }, on this device only
   offers: [], // B4: what Sales sells, ids and names (money_offers)
+  ahead: [], // round two: the schedule read 31 days ahead (money_owed_ahead), for This month and Coming in
   del: '', // a term waiting for a second tap to be removed
 };
 const trmStand = () => !Store.durable && guided() && !!window.__termStand;
@@ -70,6 +71,13 @@ async function trmLoad(force) {
       TRN.owed = owed
         ? owed.map(o => ({ ...o, amount: Number(o.amount), left: Number(o.left), late: Number(o.late) }))
         : owedRows(TRN.rows, TRN.pays, [], today());
+      // round two: the schedule a month ahead, for This month and Coming in; a stand-in without it, or an older
+      // server, is counted here from the same rules
+      const ahead =
+        stand && !stand.money_owed_ahead ? null : await trmRpc('money_owed_ahead', { p_days: 31 }).catch(() => null);
+      TRN.ahead = Array.isArray(ahead)
+        ? ahead.map(o => ({ ...o, amount: Number(o.amount), left: Number(o.left), late: Number(o.late) }))
+        : owedRows(TRN.rows, TRN.pays, [], addDays(today(), 31));
       TRN.offers = await trmRpc('money_offers').catch(() => []);
       if (!Array.isArray(TRN.offers)) TRN.offers = [];
       TRN.at = Date.now();

@@ -35,7 +35,7 @@ async function trmShareOne(c, loud) {
   const r = recOf(c.id),
     s = r.trmShow;
   if (!s) return; // never switched: nothing is sent, as an older app would have it
-  const part = termForClient(termOf(c), s),
+  const part = termForClient(termOf(c), s, CO.payHow || null),
     key = JSON.stringify(part);
   if (r.trmSent === key) return;
   const ok = loud ? await pushAssign(c.uid, 'term', part) : await cgAssignQuiet(c.uid, 'term', part);
@@ -85,7 +85,7 @@ A.myTerm = () => {
     who = esc(CG.coach.coach_name || 'your coach');
   if (!lines.length) return;
   openSheet(
-    `${sh('Your coaching')}<div class="sheet-b stack" id="myTermB"><div class="trm-g">${lines.map(l => `<div class="trm-r"><span class="muted">${esc(l.k)}</span><b>${esc(l.v)}</b></div>`).join('')}</div><p class="small muted">As ${who} set it. Anything about paying is between you and ${who}${trmCash() ? '' : '; amounts are not shown in the app'}.</p>${myRenewHtml(who)}<button class="btn ghost" data-act="chat">Message ${who}</button></div>`,
+    `${sh('Your coaching')}<div class="sheet-b stack" id="myTermB"><div class="trm-g">${lines.map(l => `<div class="trm-r"><span class="muted">${esc(l.k)}</span><b>${esc(l.v)}</b></div>`).join('')}</div>${myPayHtml(who)}<p class="small muted">As ${who} set it. Anything about paying is between you and ${who}${trmCash() ? '' : '; amounts are not shown in the app'}.</p>${myRenewHtml(who)}<button class="btn ghost" data-act="chat">Message ${who}</button></div>`,
   );
 };
 /* B2, behind FEATURES.renewTalk: near the end the client can say they would like to carry on, or ask to talk.

@@ -59,6 +59,7 @@ const mnFirst = n => esc(String(n || 'A client').split(' ')[0]);
 /* ---------- the page ---------- */
 function mnHeadRight() {
   if (!trmCash() || !trmServer()) return '';
+  if (!coDesk()) return mnHeadPhone();
   return `<div class="row" style="gap:var(--s2)"><button class="btn sm ghost" data-act="mnImport" id="mnImportB">Bring in</button><button class="btn sm ghost" data-act="mnExport" id="mnExportB">Export</button><button class="btn sm" data-act="trmPayAny">${ic('plus')} Log a payment</button></div>`;
 }
 function mnPageBody() {
@@ -69,13 +70,12 @@ function mnPageBody() {
   const D = mnData(),
     d = today(),
     none = !D.terms.length && !D.pays.length && !D.owed.length;
-  if (none)
-    return `<div id="mnBody" class="stack"><section class="card stack" id="mnEmpty"><h2>Nothing here yet</h2><p class="small muted">Give a client a term and fee from their Billing, log a payment, or win a sale in Sales, and what came in, what is owed and who renews soon show here. Only you see it.</p><div class="row" style="gap:var(--s2);flex-wrap:wrap"><button class="btn sm" data-act="trmPayAny">Log a payment</button><button class="btn sm ghost" data-act="mnSample" id="mnSampleOn">See it with sample figures</button></div></section></div>`;
+  if (none) return mnEmptyHtml();
   return `<div id="mnBody" class="stack">${
     D.sample
       ? `<section class="card between" id="mnSampleBar"><span class="small"><span class="pill">Sample</span> Made-up figures from the Sample clients, on this device only. None of it is counted.</span><button class="btn sm ghost" data-act="mnSample">Put the sample away</button></section>`
       : ''
-  }${mnTiles(D, d)}${mnNeeds(D, d)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnByOffer(D, d)}${mnLeft(D)}</div>`;
+  }${mnTiles(D, d)}${mnMonthCard(D)}${mnNeeds(D, d)}${mnComingCard(D)}${mnRenewals(D, d)}${mnPaysCard(D)}${mnByClient(D, d)}${mnByOffer(D, d)}${mnLeft(D)}${D.sample ? '' : mnCardsCard()}</div>`;
 }
 A.mnSample = () => {
   MNS.sample = !MNS.sample;
@@ -135,15 +135,16 @@ function mnPackRows(D, d) {
 }
 function mnNeeds(D, d) {
   const rows = moneyAlerts(D.terms, D.owed, d),
-    packs = mnPackRows(D, d);
-  if (!rows.length && !packs.length) return '';
+    packs = mnPackRows(D, d),
+    more = mnMoreNeeds(D);
+  if (!rows.length && !packs.length && !more.n) return '';
   const packHtml = packs
     .map(
       p =>
         `<div class="mn-r" data-k="${p.k}"><span class="grow"><b>${esc(p.c.name)}</b><span class="small muted">${esc(p.words)}${p.day ? ' · use by ' + esc(mnFmt(p.day)) : ''}</span></span><span class="row mn-b"><button class="btn sm" data-act="coClient" data-id="${esc(p.c.id)}">Open</button></span></div>`,
     )
     .join('');
-  return `<section class="card stack" id="mnNeeds"><div class="between"><h2>Needs a look</h2><span class="pill gold">${rows.length + packs.length}</span></div><div class="mn-list">${packHtml}${rows
+  return `<section class="card stack" id="mnNeeds"><div class="between"><h2>Needs a look</h2><span class="pill gold">${rows.length + packs.length + more.n}</span></div><div class="mn-list">${more.html}${packHtml}${rows
     .slice(0, 12)
     .map(a => {
       const c = trmClientOf(a.ref || ''),
@@ -166,8 +167,8 @@ function mnNeeds(D, d) {
     .join('')}</div></section>`;
 }
 /* Remind: the conversation opens with words to start from, nothing sent and no amount in them */
-const MN_REMIND = first =>
-  `Hi ${first}, a quick note that your payment is due. Let me know if anything has changed or if it is easier another way.`;
+/* round two: the coach's own payment details go under the words where they set them (moneyday.js) */
+const MN_REMIND = first => remindWords(first, CO.payHow || null);
 A.mnRemind = ({ c: id }) => {
   const c = getClient(id);
   if (!c) return;
@@ -493,30 +494,53 @@ function mnAlertsNow() {
   return moneyAlerts(TRN.rows || [], TRN.owed || [], today());
 }
 function mnQueueRows() {
-  return mnAlertsNow().map(a => {
-    const c = trmClientOf(a.ref || '');
-    return {
-      id: 'money:' + a.key,
-      pri: a.k === 'missed' ? 42 : a.k === 'over' ? 44 : 47,
-      ...(c ? { c } : { name: a.name || 'A client' }),
-      tone: a.k === 'missed' || a.k === 'over' ? 'gold' : '',
-      what: a.words,
-      why: a.k === 'missed' ? 'Due ' + mnFmt(a.day) : 'Term ends ' + mnFmt(a.day),
-      go: a.k === 'missed' ? 'Money' : 'What happened?',
-      act: a.k === 'missed' ? `data-act="mnOpen"` : `data-act="mnOutcome" data-id="${esc(a.id)}"`,
-    };
-  });
+  const said = mnSaidNow().map(s => ({
+    id: 'money:said:' + s.msg,
+    pri: 43,
+    c: s.c,
+    tone: 'gold',
+    what: s.words,
+    why: s.day ? 'For ' + mnFmt(s.day) : 'In a message',
+    go: 'Log it',
+    act: `data-act="trmPay" data-c="${esc(s.c.id)}"`,
+  }));
+  return said.concat(
+    mnAlertsNow().map(a => {
+      const c = trmClientOf(a.ref || '');
+      return {
+        id: 'money:' + a.key,
+        pri: a.k === 'missed' ? 42 : a.k === 'over' ? 44 : 47,
+        ...(c ? { c } : { name: a.name || 'A client' }),
+        tone: a.k === 'missed' || a.k === 'over' ? 'gold' : '',
+        what: a.words,
+        why: a.k === 'missed' ? 'Due ' + mnFmt(a.day) : 'Term ends ' + mnFmt(a.day),
+        go: a.k === 'missed' ? 'Money' : 'What happened?',
+        act: a.k === 'missed' ? `data-act="mnOpen"` : `data-act="mnOutcome" data-id="${esc(a.id)}"`,
+      };
+    }),
+  );
 }
 function mnBellRows() {
-  return mnAlertsNow().map(a => ({
-    key: a.key,
-    at: a.day,
-    hot: a.k !== 'r30',
+  const said = mnSaidNow().map(s => ({
+    key: 'mn:said:' + s.msg,
+    at: s.day,
+    hot: true,
     icon: 'users',
-    who: (trmClientOf(a.ref || '') || {}).name || a.name || 'A client',
-    s: a.words,
+    who: s.c.name,
+    s: s.words,
     go: 'money',
   }));
+  return said.concat(
+    mnAlertsNow().map(a => ({
+      key: a.key,
+      at: a.day,
+      hot: a.k !== 'r30',
+      icon: 'users',
+      who: (trmClientOf(a.ref || '') || {}).name || a.name || 'A client',
+      s: a.words,
+      go: 'money',
+    })),
+  );
 }
 
 /* ---------- export: payments and terms as CSV ---------- */

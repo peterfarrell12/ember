@@ -23,6 +23,9 @@ export default {
     'app/payimport',
     'app/08vy-moneyb',
     'app/08vy-moneyimp',
+    'app/moneyday',
+    'app/08vy-moneyc',
+    'money.css',
     'app/business',
     'app/08v-business',
     'client.css',
@@ -276,6 +279,56 @@ export default {
     f('B7 Pause', 'Coaching ended while the fee is paused counts the client as left', [
       'test:paused then ended is left',
     ]),
+    // round two (18 December 2026, "Money: research, round two"): say what is on, the monthly job, the client's side
+    f(
+      'R1 Live strip',
+      'A strip says what is switched on; card payments read Live only on Stripe’s word, no date promised',
+      [
+        'src:export function moneyLive',
+        'src:function mnLiveStrip',
+        'test:card payments wait without a date',
+        'test:only on Stripe',
+      ],
+    ),
+    f('R1 Empty page', 'An empty Money page is one card with three ways to start and no empty lines', [
+      'src:function mnEmptyHtml',
+      'test:three ways to start',
+    ]),
+    f('R1 Phone header', 'On a phone the header is More and Log a payment, and fits at 320', [
+      'src:function mnHeadPhone',
+      'test:the header fits at 320',
+    ]),
+    f('R2 This month', 'Everything owed before the month ends, each ticked off with one press, with Undo', [
+      'sql:function public\\.money_owed_ahead',
+      'src:export function monthRows',
+      'src:export function tickPlan',
+      'test:ticked off with one press',
+      'test:one period a tick',
+    ]),
+    f('R2 Coming in', 'The next 30 days by week, marked Expected, paid-ahead taken off, a sale plan counted once', [
+      'src:export function comingIn',
+      'test:Coming in: the next 30 days',
+      'test:a sale plan not counted twice',
+    ]),
+    f(
+      'R2 Payment details',
+      'The coach’s own payment details (https link only) go under a reminder’s words, no amount',
+      ['src:export function remindWords', 'src:A.mnHowSave', 'test:an http link is refused', 'test:never an amount'],
+    ),
+    f(
+      'R3 Client side',
+      'A client shown their term sees the next payment date (no amount) and the details only if ticked',
+      [
+        'src:export function nextDueOf',
+        'src:function myPayHtml',
+        'test:never its amount, and the details only where the coach ticked them',
+      ],
+    ),
+    f(
+      'R3 Client side',
+      '“I’ve paid” is one message about their coaching; the coach sees Says they’ve paid until something is logged',
+      ['src:export function saysPaid', 'src:function mnSaidRows', 'test:the coach is told until something is logged'],
+    ),
     f('C Connect', 'Clients paying through Ember for testers', ['src:connect_testers'], { later: true }),
   ],
 };

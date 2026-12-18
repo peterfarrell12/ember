@@ -509,7 +509,7 @@ export const commandLinks = f => [
 /**
  * What Money needs: a fee for each client and the payments you log; taking cards where Ember offers it.
  * Every amount here is the coach's own typing, and Money is never drawn inside the phone apps.
- * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, offers?: number, clients?: number }} f
+ * @param {{ terms?: number, pays?: number, connect?: boolean, cards?: boolean, offers?: number, clients?: number, how?: boolean }} f
  * @returns {SetupRow[]}
  */
 export function moneySetup(f) {
@@ -532,6 +532,15 @@ export function moneySetup(f) {
       done: (f.pays || 0) > 0,
       go: 'Log one',
       act: 'trmPayAny',
+    },
+    {
+      k: 'how',
+      part: 'yours',
+      t: 'Your payment details',
+      s: 'How clients pay you (an IBAN, a Revolut name, a link of your own), added to a reminder when you send one.',
+      done: !!f.how,
+      go: 'Add them',
+      act: 'mnHow',
     },
   ];
   if (f.connect)

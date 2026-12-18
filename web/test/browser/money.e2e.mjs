@@ -202,6 +202,8 @@ await step('an empty Money page offers the sample, and the sample is marked Samp
   await dk.click('.sb-i[data-tab="money"]');
   await settle(dk, 800);
   assert.equal(await dk.locator('#mnEmpty').count(), 1);
+  assert.equal(await dk.locator('#mnEmpty .mn-start').count(), 3, 'three ways to start');
+  assert.doesNotMatch(await dk.innerText('#mnPage'), /No sessions pack|None waiting/, 'no empty lines');
   assert.doesNotMatch(await dk.innerText('#mnBody'), /€0/, 'nothing behind a figure is not drawn as nought');
   await dk.click('#mnSampleOn');
   await settle(dk, 500);
@@ -320,6 +322,113 @@ await step(
 );
 await step('no errors on the second computer', async () => assert.deepEqual(dk.qaErrors, []));
 
+const m2 = await coachPage(br, s.url, { width: 1440 });
+await step('round two: the strip says what is switched on, and card payments wait without a date', async () => {
+  await m2.evaluate(() => {
+    const d = new Date(),
+      day = n => new Date(d.getTime() + n * 864e5).toISOString().slice(0, 10),
+      logged = [];
+    window.__mnLogged = logged;
+    window.__mnDropped = [];
+    const term = {
+      id: 'tA',
+      client_ref: 'h:zz',
+      name: 'Aoife Byrne',
+      kind: 'rolling',
+      every: 'week',
+      fee: 80,
+      currency: 'EUR',
+      starts_on: day(-5),
+    };
+    window.__termStand = {
+      client_terms_mine: () => [term],
+      money_ledger: () => logged.map(p => ({ ...p, src: 'typed', who: 'Aoife Byrne' })),
+      money_owed: () => [],
+      money_owed_ahead: () =>
+        logged.length
+          ? []
+          : [
+              {
+                k: 'fee',
+                id: 'tA',
+                client_ref: 'h:zz',
+                name: 'Aoife Byrne',
+                due: day(-5),
+                amount: 80,
+                left: 80,
+                late: 80,
+                currency: 'EUR',
+              },
+            ],
+      money_pay_put: ({ p }) => {
+        logged.push({ id: 'np' + logged.length, ...p });
+        return { id: 'np' + (logged.length - 1), sale_id: null };
+      },
+      money_pay_drop: ({ p_id }) => {
+        window.__mnDropped.push(p_id);
+        logged.splice(
+          logged.findIndex(x => x.id === p_id),
+          1,
+        );
+      },
+    };
+  });
+  await m2.click('.sb-i[data-tab="money"]');
+  await settle(m2, 900);
+  const live = await m2.innerText('#mnLive');
+  assert.match(live, /Payments you log\s*Live/);
+  assert.match(live, /Card payments in Ember\s*Not open yet/);
+  assert.match(live, /Your payment details\s*Not set/);
+  assert.match(await m2.innerText('#mnCardsLine'), /not switched on yet/);
+  assert.equal(await m2.locator('#bzMoney').count(), 0, 'the old card with its empty lines is gone');
+  assert.equal(await m2.locator('[data-tour="money.live"]').count(), 1);
+});
+await step(
+  'This month: a late fee ticked off with one press is logged as typed in, and Undo takes it back',
+  async () => {
+    assert.match(await m2.innerText('#mnMonthCard'), /1 to tick off, 1 due now, 1 late/);
+    await m2.click('#mnMonthB');
+    await settle(m2, 300);
+    assert.match(await m2.innerText('#mnMonthS'), /Aoife Byrne[\s\S]*late, due[\s\S]*€80/);
+    await m2.selectOption('#mnMonthHow', 'revolut');
+    await m2.click('#mnMonthS [data-act="mnTick"]');
+    await settle(m2, 600);
+    const sent = await m2.evaluate(() => window.__mnLogged.map(p => ({ ...p })));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].amount, 80);
+    assert.equal(sent[0].term_id, 'tA');
+    assert.equal(sent[0].how, 'revolut');
+    assert.equal(sent[0].kind, 'fee');
+    assert.match(await m2.innerText('#mnMonthS'), /Logged Aoife Byrne[\s\S]*Nothing left to tick off/);
+    await m2.click('#mnUndo [data-act="mnTickUndo"]');
+    await settle(m2, 600);
+    assert.deepEqual(await m2.evaluate(() => window.__mnDropped), ['np0']);
+    assert.match(await m2.innerText('#mnMonthS'), /Aoife Byrne/, 'back to tick off');
+    await act(m2, 'close');
+    await settle(m2, 200);
+  },
+);
+await step('Coming in: the next 30 days by week, marked Expected', async () => {
+  const c = await m2.innerText('#mnComing');
+  assert.match(c, /Coming in[\s\S]*Expected/);
+  assert.match(c, /€80/);
+  assert.equal(await m2.locator('#mnComing .mn-wk').count(), 5);
+});
+await step('your payment details: an http link is refused, an https one kept, and the strip says Set', async () => {
+  await m2.click('#mnLive [data-k="how"]');
+  await settle(m2, 300);
+  await m2.fill('#mnHowT', 'Revolut @coachaoife');
+  await m2.fill('#mnHowU', 'http://pay.example');
+  await act(m2, 'mnHowSave');
+  await settle(m2, 200);
+  assert.match(await m2.innerText('#mnHowSay'), /https/);
+  await m2.fill('#mnHowU', 'https://revolut.me/coachaoife');
+  await act(m2, 'mnHowSave');
+  await settle(m2, 400);
+  assert.match(await m2.innerText('#mnLive'), /Your payment details\s*Set/);
+});
+await step('no errors on the third computer', async () => assert.deepEqual(m2.qaErrors, []));
+
 const ph = await coachPage(br, s.url, { width: 320, height: 700, theme: 'dark' });
 await step('on a phone at 320 in the dark the card fits and nothing runs off the screen', async () => {
   await billing(ph, 's2');
@@ -339,6 +448,22 @@ await step('the Money page at 320 in the dark: the sample fits and nothing runs 
   await settle(ph, 300);
   await act(ph, 'mnOpen');
   await settle(ph, 800);
+  // round one: the phone's header is More and Log a payment, and fits
+  assert.equal(await ph.locator('#mnMoreB').count(), 1);
+  const head = await ph.evaluate(
+    () =>
+      [...document.querySelectorAll('#mnPage .ah-bar *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1)
+        .length,
+  );
+  assert.equal(head, 0, 'the header fits at 320');
+  await ph.click('#mnMoreB');
+  await settle(ph, 300);
+  assert.match(
+    await ph.innerText('#mnMoreS'),
+    /This month[\s\S]*Bring in past payments[\s\S]*Export[\s\S]*Your payment details/,
+  );
+  await act(ph, 'close');
+  await settle(ph, 200);
   if (await ph.locator('#mnSampleOn').count()) await ph.click('#mnSampleOn');
   await settle(ph, 500);
   const wide = await ph.evaluate(

@@ -71,6 +71,12 @@ begin
   if (select count(*) from jsonb_array_elements(j) x where x ->> 'k' = 'part') <> 2 then raise exception 'two parts: %', j; end if;
   if (select (x ->> 'client_ref') from jsonb_array_elements(j) x where x ->> 'ref' = 'i1')
        <> '20000000-0000-0000-0000-0000000000e1' then raise exception 'a part is filed under the client: %', j; end if;
+  -- round two: the same schedule read ahead; today's is the same as money_owed, a month on Brian owes one more
+  if public.money_owed_ahead(0) <> j then raise exception 'ahead by nought is money_owed: %', public.money_owed_ahead(0); end if;
+  if public.money_owed_ahead(-9) <> j then raise exception 'a day gone by is read as today'; end if;
+  if (select (x ->> 'left')::numeric from jsonb_array_elements(public.money_owed_ahead(31)) x where x ->> 'name' = 'Brian')
+       is distinct from 200 then raise exception 'a month ahead Brian owes two months: %', public.money_owed_ahead(31); end if;
+  if public.money_owed_ahead(500) <> public.money_owed_ahead(62) then raise exception 'no further than 62 days'; end if;
   v := pg_temp.fig('outstanding', 'EUR', d, d);
   if v is distinct from 600 then raise exception 'outstanding is i1 and one month of Brian, once: %', v; end if;
   v := pg_temp.fig('missed', 'EUR', d, d);
