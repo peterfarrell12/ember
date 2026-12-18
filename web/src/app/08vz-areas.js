@@ -69,7 +69,7 @@ function mkPage() {
 /* ---------- Money: today's money card on a page of its own; the Money thread fills it ---------- */
 function viewMoney() {
   bzPrep();
-  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mnPage">${areaHead('Money', 'Who is paying, what came in, and what needs a look')}${trmMoneyCard()}${bzMoney().replace('<h2>Money</h2>', '<h2>Payments from clients</h2>')}</div>`;
+  return `<div class="bz ${coDesk() ? 'bz-desk' : ''}" id="mnPage">${areaHead('Money', 'Who is paying, what came in, and what needs a look', mnHeadRight())}${mnPageBody()}${bzMoney().replace('<h2>Money</h2>', '<h2>Payments through Ember</h2>')}</div>`;
 }
 A.mnOpen = () => A.tab({ tab: 'money' });
 

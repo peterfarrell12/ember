@@ -16,7 +16,8 @@ const TRN = {
   busy: null,
   rows: [], // every term of the coach's, newest first
   paid: {}, // term id -> what has been paid towards it
-  pays: [], // the coach's payments, newest first
+  pays: [], // the coach's payments, newest first: the one ledger, typed in and from Stripe (money_ledger)
+  owed: [], // the one schedule of what is owed (money_owed): a sale's plan parts and fee periods, each once
   sample: {}, // sample client id -> { terms, pays }, on this device only
   del: '', // a term waiting for a second tap to be removed
 };
@@ -53,13 +54,21 @@ async function trmLoad(force) {
   if (!force && TRN.at && Date.now() - TRN.at < 60e3) return;
   TRN.busy = (async () => {
     try {
-      const [rows, pays] = await Promise.all([
-        trmRpc('client_terms_mine'),
-        trmRpc('money_pays', { p_from: '2000-01-01', p_to: addDays(today(), 1) }),
-      ]);
+      // the stand-in of an older test may offer only money_pays: the ledger and the schedule then come from it
+      const stand = trmStand() ? window.__termStand : null,
+        [rows, pays, owed] = await Promise.all([
+          trmRpc('client_terms_mine'),
+          stand && !stand.money_ledger
+            ? trmRpc('money_pays', { p_from: '2000-01-01', p_to: addDays(today(), 1) })
+            : trmRpc('money_ledger', { p_from: '2000-01-01', p_to: addDays(today(), 1) }),
+          stand && !stand.money_owed ? Promise.resolve(null) : trmRpc('money_owed'),
+        ]);
       TRN.rows = (rows || []).map(r => r.term || r);
       TRN.paid = Object.fromEntries((rows || []).map(r => [(r.term || r).id, Number(r.paid) || 0]));
       TRN.pays = (pays || []).map(p => ({ ...p, amount: Number(p.amount) }));
+      TRN.owed = owed
+        ? owed.map(o => ({ ...o, amount: Number(o.amount), left: Number(o.left), late: Number(o.late) }))
+        : owedRows(TRN.rows, TRN.pays, [], today());
       TRN.at = Date.now();
     } catch (e) {
       TRN.at = Date.now() - 50e3; // try again in a little while
@@ -77,6 +86,8 @@ function trmWant() {
 function trmRedraw() {
   const mn = $('#mnTyped');
   if (mn) mn.outerHTML = trmMoneyCard();
+  const mb = $('#mnBody');
+  if (mb) mb.outerHTML = mnPageBody();
   if (S.tab === 'clients' && typeof cdRedrawRows === 'function' && $('#cdMainAt')) cdRedrawRows();
   const b = $('#trmCard');
   if (b && CC) {
@@ -152,6 +163,15 @@ const paidTo = (c, t) =>
         .pays.filter(p => p.term_id === t.id)
         .reduce((s, p) => s + p.amount, 0)
     : TRN.paid[t.id] || 0;
+/* what one term is owed: from the one schedule for a real client (so a sale's plan is counted once), else as
+   before for a sample client */
+function trmOwedOn(c, t, d) {
+  if (c.kind === 'sample' || !TRN.at) return owedOn(t, paidTo(c, t), d);
+  const rows = (TRN.owed || []).filter(o => o.client_ref === t.client_ref && o.due <= d),
+    out = rows.reduce((a, o) => a + (o.currency === t.currency ? o.left : 0), 0),
+    missed = rows.reduce((a, o) => a + (o.currency === t.currency ? o.late : 0), 0);
+  return { out: Math.round(out * 100) / 100, missed: Math.round(missed * 100) / 100 };
+}
 /* one line for the header of a client's page: where the term stands, when it is near its end or past it */
 function trmWhere(c) {
   const t = termOf(c);
@@ -175,7 +195,7 @@ function termCard(c) {
   if (!t)
     return `<section class="card stack" id="trmCard" data-tour="client.term"><div class="between"><h2>Term and fee</h2></div><p class="small muted">No term set for ${first} yet. Add when they started, how long for and what they pay, and their renewal and what is owed follow from it. Only you see it.</p><div class="row" style="gap:var(--s2);flex-wrap:wrap"><button class="btn sm" data-act="trmEdit" data-c="${esc(c.id)}">Set a term</button>${paysOf(c).length || !trmCash() ? '' : `<button class="btn sm ghost" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>`}</div>${trmPaysHtml(c)}</section>`;
   const d = today(),
-    o = owedOn(t, paidTo(c, t), d),
+    o = trmOwedOn(c, t, d),
     rn = renewsOn(t, d),
     band = renewBand(t, d),
     old = termsOf(c).filter(x => x.ended_on),
@@ -190,7 +210,8 @@ function termCard(c) {
       ${t.fee && trmCash() ? row('Owed', o.out ? esc(amountWords(o.out, t.currency)) + (o.missed ? ` <span class="pill bad">${o.missed === o.out ? 'Late' : esc(amountWords(o.missed, t.currency)) + ' late'}</span>` : '') : 'Nothing', 'trmOwed') : ''}
     </div>
     ${t.note ? `<p class="small" style="white-space:pre-wrap">${esc(t.note)}</p>` : ''}
-    ${band === 'over' ? `<p class="small" id="trmOver">${first}'s term ended ${esc(trmFmt(t.ends_on))} and nothing is recorded yet. Set a new term if they carried on, or end their coaching from Set up.</p>` : ''}
+    ${band === 'over' ? `<p class="small" id="trmOver">${first}'s term ended ${esc(trmFmt(t.ends_on))} and nothing is recorded yet. Say what happened: renewed, talking about it, or not renewing.</p>` : ''}
+    ${trmOutcomeLine(c, t)}
     <div class="row" style="gap:var(--s2);flex-wrap:wrap">${trmCash() ? `<button class="btn sm" data-act="trmPay" data-c="${esc(c.id)}">Log a payment</button>` : ''}<button class="btn sm ghost" data-act="trmEdit" data-c="${esc(c.id)}">Change</button></div>
     ${old.length ? `<details class="trm-old"><summary class="small">Earlier fees (${old.length})</summary>${old.map(x => `<div class="trm-r small"><span class="muted">${esc(trmFmt(x.starts_on))} to ${esc(trmFmt(x.ended_on))}</span><span>${trmCash() ? esc(feeWords(x) || 'No fee') : x.fee ? 'Fee' : 'No fee'}${x.closed === 'left' ? ' · left' : ''}</span></div>`).join('')}</details>` : ''}
     ${trmPaysHtml(c)}
@@ -591,7 +612,7 @@ function ciTermHtml() {
   if (!trmCash() || !coachingOn()) return '';
   const opt = (list, v) =>
     list.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  return `<details class="ci-term" id="ciTerm"${CIT.fee ? ' open' : ''}><summary class="small">Fee and term <span class="muted">(optional, only you see it)</span></summary>
+  return `<details class="ci-term" id="ciTerm"${CIT.fee || CIT.len ? ' open' : ''}><summary class="small">Fee and term <span class="muted">(optional, only you see it)</span></summary>${CI && CI.sale ? '<p class="tiny muted" id="ciFromSale">Filled in from the sale. Check it: it is what Money counts as owed after their payment plan.</p>' : ''}
     <div class="two"><label class="f">Fee<input class="inp" id="ciFee" inputmode="decimal" maxlength="12" placeholder="${esc(CURRENCIES.find(c => c[0] === (CO.trmCur || 'EUR'))[1])}" value="${esc(CIT.fee)}"></label>
       <label class="f">Paid<select class="inp" id="ciEvery">${opt(TERM_EVERY, CIT.every)}</select></label></div>
     <label class="f">Term<select class="inp" id="ciLen">${opt(
@@ -624,7 +645,9 @@ async function ciTermPut(linkId, name) {
   );
   if (!r.ok) return false;
   try {
-    await trmRpc('client_term_put', { p: { ...r.p, link_id: linkId, name: shortName(name) } });
+    await trmRpc('client_term_put', {
+      p: { ...r.p, link_id: linkId, name: shortName(name), ...(CI && CI.sale ? { sale_id: CI.sale } : {}) },
+    });
     TRN.at = 0;
     CIT.fee = '';
     return true;
@@ -635,13 +658,16 @@ async function ciTermPut(linkId, name) {
 
 /* ---------- the Money page: what was typed in, fees and Sales' payments alike (web only) ---------- */
 const TRM_KIND = { sale: 'A sale', fee: 'Fee', pack: 'Session pack', other: 'Something else' };
+/* whose a payment is: the client by name, else the lead the sale was made with (Hawkeye H13), never "From Sales" */
 function trmWho(p) {
-  const ref = p.client_ref || '';
-  const c = ref
-    ? clientList().find(x => (x.kind === 'live' && x.link === ref) || (x.kind === 'manual' && 'h:' + x.id === ref))
-    : null;
-  return c ? c.name : p.sale_id ? 'From Sales' : 'A client';
+  const c = trmClientOf(p.client_ref || '');
+  return c ? c.name : p.who || (p.sale_id ? 'A sale' : 'A client');
 }
+const trmClientOf = ref =>
+  ref
+    ? clientList().find(x => (x.kind === 'live' && x.link === ref) || (x.kind === 'manual' && 'h:' + x.id === ref)) ||
+      null
+    : null;
 function trmMoneyCard() {
   if (!trmCash() || !trmServer()) return '';
   trmWant();
