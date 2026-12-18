@@ -12,24 +12,33 @@
 //   - a sample is marked Sample, invented here, kept nowhere and counted in nothing
 //   - every sentence here was drafted for the owner and Cillian to check
 
-/** The pages of Marketing, in the order of its chips. */
+/** The pages of Marketing, in the order of its chips (the rethink of 17 December 2026: the path a coach works
+ * along, from the page people find, to every way they come in, to what keeps them warm). */
 export const MKT_VIEWS = /** @type {const} */ ([
-  ['home', 'Overview'],
+  ['home', 'Home'],
   ['page', 'Your page'],
-  ['links', 'Links and sources'],
-  ['content', 'Content'],
+  ['capture', 'Capture'],
+  ['grow', 'Grow'],
+]);
+/** What Grow holds, behind a switch of its own. */
+export const MKT_GROW = /** @type {const} */ ([
+  ['content', 'Content plan'],
   ['mail', 'Email'],
 ]);
+const VIEWS = ['home', 'page', 'capture', 'content', 'mail'];
 /**
- * The page a kept choice or an older way in lands on. Before the Overview there were two chips, 'page' and
- * 'mail', and both still land where they did.
+ * The page a kept choice or an older way in lands on. Links and sources is now inside Capture, and Content and
+ * Email inside Grow, so a kept 'links' opens Capture and 'grow' opens the content plan.
  * @param {string} v
  * @param {boolean} mail whether this coach has the Email pages
  */
 export function mktView(v, mail) {
-  const k = MKT_VIEWS.some(x => x[0] === v) ? v : 'home';
+  let k = v === 'links' ? 'capture' : v === 'grow' ? 'content' : v;
+  if (!VIEWS.includes(k)) k = 'home';
   return k === 'mail' && !mail ? 'home' : k;
 }
+/** The chip lit for a page. @param {string} v */
+export const mktChip = v => (v === 'content' || v === 'mail' ? 'grow' : v === 'links' ? 'capture' : v);
 
 /** The periods the report offers. */
 export const MKT_PERIODS = /** @type {const} */ ([
@@ -307,6 +316,284 @@ export function mkNext(x) {
       act: 'contacts',
     });
   return out.slice(0, 3);
+}
+
+/**
+ * Where the page stands, said one way everywhere (Peter, 17 December 2026: a draft must never look published).
+ * `share` is true only once a visitor can open it: until then no link or QR code is handed out.
+ * @param {Record<string, string>|null|undefined} live mkt_live's answer
+ * @returns {{ k: 'none'|'draft'|'waiting'|'live', w: string, line: string, share: boolean, tone: 'good'|'wait'|'none' }}
+ */
+export function mktPageState(live) {
+  const st = (live && live.page) || 'none';
+  if (st === 'live')
+    return { k: 'live', w: 'Live', line: 'Anyone with your link can open it.', share: true, tone: 'good' };
+  if (st === 'waiting')
+    return {
+      k: 'waiting',
+      w: 'Published, not open yet',
+      line: 'Your part is done. Ember opens coach pages for everyone together, and yours goes live that moment. Until then only you can see it, with Preview.',
+      share: false,
+      tone: 'wait',
+    };
+  if (st === 'draft')
+    return {
+      k: 'draft',
+      w: 'Draft',
+      line: 'Nobody else can see it. Press Publish when it reads well.',
+      share: false,
+      tone: 'none',
+    };
+  return {
+    k: 'none',
+    w: 'Not built yet',
+    line: 'Build it in a minute from where you are online.',
+    share: false,
+    tone: 'none',
+  };
+}
+
+/**
+ * The path from a visit to a client: four steps, each counted only where Ember counts it, and a step it cannot
+ * count is a step to set up, never nought.
+ * @param {{ total?: Record<string, number> }|null} res
+ * @returns {{ k: string, w: string, n: number|null, to: string }[]}
+ */
+export function mktPath(res) {
+  const t = (res && res.total) || {};
+  return [
+    ['visits', 'Visited your page', 'capture'],
+    ['leads', 'Enquired', 'sales'],
+    ['booked', 'Booked a call', 'calls'],
+    ['won', 'Became a client', 'won'],
+  ].map(([k, w, to]) => ({ k, w, n: typeof t[k] === 'number' ? t[k] : null, to }));
+}
+/** The path in words, made by counting: "8 enquired, 3 booked a call, 1 became a client". Empty for nothing. */
+export function mktPathLine(path) {
+  const by = Object.fromEntries(path.map(s => [s.k, s.n]));
+  const bits = [];
+  if (typeof by.visits === 'number' && by.visits > 0) bits.push(`${by.visits} ${by.visits === 1 ? 'visit' : 'visits'}`);
+  if (typeof by.leads === 'number' && (by.leads > 0 || bits.length)) bits.push(`${by.leads} enquired`);
+  if (typeof by.booked === 'number' && by.leads > 0) bits.push(`${by.booked} booked a call`);
+  if (typeof by.won === 'number' && (by.won > 0 || by.booked > 0))
+    bits.push(`${by.won} became ${by.won === 1 ? 'a client' : 'clients'}`);
+  return bits.length > 1 || (bits.length === 1 && by.leads > 0) ? bits.join(', ') + '.' : '';
+}
+/**
+ * Three steps to start, for a coach with nothing counted yet: build the page, open a way in, share the link.
+ * @param {Record<string, string>|null|undefined} live
+ * @param {{ shared?: boolean }} [x] whether anyone has come in yet
+ */
+export function mktStart(live, x = {}) {
+  live = live || {};
+  const page = mktPageState(live).k;
+  return [
+    {
+      k: 'page',
+      t: 'Build your page',
+      line: 'From your Instagram screenshots, a Linktree or website, or a few lines.',
+      done: page === 'live' || page === 'waiting',
+      act: 'build',
+    },
+    {
+      k: 'capture',
+      t: 'Let people in',
+      line: 'Your enquiry form and a first call they can book, on the page.',
+      done: ['live', 'waiting'].includes(live.form || '') && ['live', 'waiting'].includes(live.booking || ''),
+      act: 'capture',
+    },
+    {
+      k: 'share',
+      t: 'Share your link',
+      line: 'In your bio, your stories and your messages, each counted on its own.',
+      done: !!x.shared,
+      act: 'share',
+    },
+  ];
+}
+
+/**
+ * Today's jobs on Marketing's Home, each one press: four at most, the most pressing first. Nothing when there is
+ * nothing to do (the screen says so in one line).
+ * @param {{ waiting?: number, posts?: number, page?: string, mags?: { title: string, n: number }[], answered?: boolean }} x
+ * @returns {{ k: string, t: string, line: string, act: string }[]}
+ */
+export function mktToday(x) {
+  x = x || {};
+  const out = [];
+  const w = Number(x.waiting) || 0;
+  if (w > 0)
+    out.push({
+      k: 'reply',
+      t: w === 1 ? 'Someone new is waiting for a first reply' : `${w} people are waiting for a first reply`,
+      line: 'The sooner someone hears back, the likelier they are to book.',
+      act: 'sales',
+    });
+  const posts = Number(x.posts) || 0;
+  if (posts > 0)
+    out.push({
+      k: 'post',
+      t: posts === 1 ? 'A post is planned for today' : `${posts} posts are planned for today`,
+      line: 'Copy the words and your link, post it, and tick it done.',
+      act: 'content',
+    });
+  if (x.page === 'draft')
+    out.push({
+      k: 'publish',
+      t: 'Your page is still a draft',
+      line: 'Nobody can see it until you publish it.',
+      act: 'build',
+    });
+  for (const m of x.mags || [])
+    if (out.length < 4 && m && m.n === 0)
+      out.push({
+        k: 'mag',
+        t: `Nobody took “${m.title}” this month`,
+        line: 'Share its link in a story or your bio: it is the easiest yes on your page.',
+        act: 'capture',
+      });
+  return out.slice(0, 4);
+}
+
+/**
+ * One suggestion made by rules from the report, or null. It names a place and says what to try; it never guesses.
+ * @param {SrcRow[]} rows
+ * @param {(r: SrcRow) => string} nameOf
+ * @param {{ freebie?: boolean }} [x]
+ */
+export function mktTip(rows, nameOf, x = {}) {
+  const links = (rows || []).filter(r => r.kind === 'link' && !r.gone);
+  const quiet = links
+    .filter(r => (r.visits || 0) >= 20 && r.leads === 0)
+    .sort((a, b) => (b.visits || 0) - (a.visits || 0))[0];
+  if (quiet)
+    return {
+      k: 'quiet',
+      line: `${nameOf(quiet)} brought ${quiet.visits} visits and no enquiries: ${x.freebie ? 'point that link at your free download instead' : 'a free download there gives people an easier first yes'}.`,
+    };
+  const stuck = (rows || []).filter(r => r.leads >= 5 && r.booked === 0).sort((a, b) => b.leads - a.leads)[0];
+  if (stuck)
+    return {
+      k: 'stuck',
+      line: `${stuck.leads} people enquired from ${nameOf(stuck)} and none booked a call: offer them a time in your first reply.`,
+    };
+  return null;
+}
+
+/**
+ * Every way someone comes in, as Capture's cards: what it is, whether it is on, how many came in by it where Ember
+ * counts that exactly, where they land and what happens next. A way not built is not listed.
+ * @param {{ live?: Record<string, string>|null, rows?: SrcRow[]|null, links?: number, mags?: number,
+ *   refer?: boolean, email?: boolean }} x
+ */
+export function mktWays(x) {
+  x = x || {};
+  const live = x.live || {},
+    rows = x.rows || [],
+    sum = f => rows.filter(f).reduce((n, r) => n + (r.leads || 0), 0),
+    on = s => ['live', 'waiting'].includes(s || ''),
+    st = (s, words) => ({
+      w: words[s] || words.none,
+      tone: s === 'live' ? 'good' : s === 'waiting' ? 'wait' : 'none',
+      on: on(s),
+    });
+  const ways = [
+    {
+      k: 'form',
+      t: 'Your page’s enquiry form',
+      st: st(live.form, {
+        live: 'On',
+        waiting: 'On, not open yet',
+        closed: 'Off',
+        draft: 'On your draft page',
+        none: 'Not set up',
+      }),
+      n: null,
+      lands: 'In Sales as someone new, tagged with the link they came in on.',
+      next: `You are told at once.${x.email ? ' “After an enquiry” emails start if you switched that set on.' : ' Reply from their page in Sales.'}`,
+      act: 'form',
+    },
+    {
+      k: 'booking',
+      t: 'A first call they book themselves',
+      st: st(live.booking, { live: 'On', waiting: 'On, not open yet', closed: 'Off', none: 'Not set up' }),
+      n: null,
+      lands: 'In Sales at Call booked, with the call on your calendar.',
+      next: x.email
+        ? 'They get a confirmation and a reminder by email.'
+        : 'You confirm it with them; Sales reminds you the day before.',
+      act: 'booking',
+    },
+    {
+      k: 'freebie',
+      t: 'A free download',
+      st: {
+        w: x.mags ? (x.mags === 1 ? '1 on your page' : `${x.mags} on your page`) : 'Not set up',
+        tone: x.mags ? 'good' : 'none',
+        on: !!x.mags,
+      },
+      n: sum(r => r.src === 'download'),
+      lands: 'In Sales as someone new, tagged Download.',
+      next: `They get the file straight away${x.email ? ', and by email' : ''}. “After a download” emails start if that set is on.`,
+      act: 'freebie',
+    },
+    {
+      k: 'links',
+      t: 'Tracked links and QR codes',
+      st: {
+        w: x.links ? `${x.links} ${x.links === 1 ? 'link' : 'links'}` : 'None yet',
+        tone: x.links ? 'good' : 'none',
+        on: !!x.links,
+      },
+      n: sum(r => r.kind === 'link'),
+      lands: 'Wherever they go on your page, counted under the link they used.',
+      next: 'Each link shows its visits, enquiries, calls and clients below.',
+      act: 'links',
+    },
+  ];
+  if (x.refer)
+    ways.push({
+      k: 'refer',
+      t: 'Your clients’ own link',
+      st: { w: 'On', tone: 'good', on: true },
+      n: sum(r => r.src === 'ref' && r.kind !== 'hand'),
+      lands: 'In Sales as someone new, “Sent by” the client’s first name.',
+      next: 'The client sees how many came by their link, and nothing about them.',
+      act: 'refer',
+    });
+  ways.push({
+    k: 'hand',
+    t: 'Added by hand, or from a chat',
+    st: { w: 'Always on', tone: 'good', on: true },
+    n: sum(r => r.kind === 'hand'),
+    lands: 'In Sales, where you add them, with where they came from.',
+    next: 'Someone who messaged you on Instagram or WhatsApp goes in here.',
+    act: 'hand',
+  });
+  return ways;
+}
+
+/**
+ * A call on an outside booking page, read from its words: its name, its length in minutes and a line about it.
+ * Only what the page says is taken; anything it does not say is left empty, never guessed. Free times are never
+ * read.
+ * @param {string} title the page's title
+ * @param {string} text the page's words
+ */
+export function bookingFromText(title, text) {
+  const t = String(text || ''),
+    tt = String(title || '')
+      .replace(/\s*[|·–-]\s*(Calendly|Cal\.com|TidyCal|Acuity.*|Google.*|Book.*)$/i, '')
+      .trim();
+  const m = t.match(/\b(\d{1,3})\s*(?:min|mins|minutes)\b/i) || tt.match(/\b(\d{1,3})\s*(?:min|mins|minutes)\b/i);
+  const mins = m && Number(m[1]) >= 5 && Number(m[1]) <= 180 ? Number(m[1]) : 0;
+  const name = tt.slice(0, 60);
+  const line =
+    t
+      .split(/\n+/)
+      .map(x => x.trim())
+      .find(x => x.length >= 30 && x.length <= 300 && !/cookie|privacy|javascript|sign in|log in/i.test(x)) || '';
+  return { name, mins, desc: line.slice(0, 300) };
 }
 
 /**

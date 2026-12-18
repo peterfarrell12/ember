@@ -1,4 +1,4 @@
--- Money, wave A (20270218100000_money_seams.sql): a term named by its sale, one schedule of what is owed, one
+-- Money, wave A (20270415100000_money_seams.sql): a term named by its sale, one schedule of what is owed, one
 -- ledger with Stripe in it, renewal outcomes and the renewal rate, why a client left, a fee logged towards a
 -- sale's plan, the daily alerts with no amount, and an admin's card. The same cases as web/test/money.test.mjs.
 -- Runs in one transaction and rolls everything back. Against the local Supabase:

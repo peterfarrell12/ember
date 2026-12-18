@@ -1,4 +1,4 @@
--- Money wave B5 (20270220100000_money_import.sql): past payments brought in from a file. Each row becomes a typed
+-- Money wave B5 (20270417100000_money_import.sql): past payments brought in from a file. Each row becomes a typed
 -- fee filed to the client's term on its day; the same rows sent twice add nothing; another coach's client, a day
 -- ahead, a nought or a key not made by the app is refused and counted as bad. Rolls everything back.
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/money-import.sql

@@ -243,3 +243,337 @@
 .mc-week .grp {
   margin-bottom: var(--s2);
 }
+
+/* ---------- Marketing, rethought (08vz-mkpage.js) ---------- */
+.mp-st {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px var(--s2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.mp-st.t-good {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
+}
+.mp-st.t-wait {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ember) 14%, var(--surface));
+}
+#mkGrow {
+  margin-top: var(--s2);
+  max-width: 320px;
+}
+/* the page's state: said large, with where it is on the way to live */
+.mp-big {
+  margin: 0;
+  font: 700 26px/1.15 var(--display, inherit);
+  letter-spacing: -0.01em;
+}
+.mp-state.t-good .mp-big {
+  color: var(--good);
+}
+.mp-state.t-none {
+  border-style: dashed;
+}
+.mp-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  font-size: 14px;
+  color: var(--muted);
+}
+.mp-track li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.mp-track li > span:first-child {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1.5px solid var(--line);
+}
+.mp-track li > span svg {
+  width: 14px;
+  height: 14px;
+}
+.mp-track li.done {
+  color: var(--ink);
+}
+.mp-track li.done > span:first-child {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.mp-track li.now {
+  color: var(--ink);
+  font-weight: 700;
+}
+.mp-track li.now > span:first-child {
+  border-color: var(--ink);
+}
+#mkpReady svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+/* three steps to a first enquiry */
+.mp-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.mp-step {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s3);
+  border-radius: var(--r-sm, 12px);
+  background: var(--surface-2);
+}
+.mp-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+}
+.mp-step.done .mp-num {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.mp-step.done b {
+  color: var(--muted);
+}
+@media (max-width: 420px) {
+  .mp-step {
+    grid-template-columns: 32px 1fr;
+  }
+  .mp-step > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+/* from a visit to a client */
+.mp-path {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s2);
+}
+@media (max-width: 480px) {
+  .mp-path {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mp-arr {
+    display: none;
+  }
+}
+.mp-p {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm, 12px);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.mp-p b {
+  font-size: 22px;
+}
+.mp-arr {
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.mp-arr svg {
+  width: 14px;
+  height: 14px;
+}
+.mp-tip svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+/* sharing, once live */
+.mp-sh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.mp-shot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  max-width: 200px;
+  padding: 2px 2px 2px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.mp-days .chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+/* every way in */
+.mp-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s3);
+}
+.mh .mp-ways .card + .card {
+  margin-top: 0;
+}
+.mp-way[data-on='0'] {
+  border-style: dashed;
+}
+.mp-dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+}
+.mp-dl dd {
+  margin: 0;
+}
+#mkpWays + .card {
+  margin-top: var(--s4);
+}
+/* the page editor's look, where a part came from, and a section rewritten */
+.wp-looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.wp-look {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--s2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-sm, 12px);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wp-look[aria-checked='true'] {
+  border-color: var(--ink);
+}
+.wp-look-i {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  height: 44px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.wp-look-i i {
+  display: block;
+  height: 3px;
+  background: var(--ember);
+}
+.wp-look-i b {
+  display: block;
+  height: 5px;
+  width: 70%;
+  border-radius: 3px;
+  background: var(--line);
+}
+.wp-look-bold i {
+  height: 16px;
+}
+.wp-look-photo {
+  background: var(--muted);
+}
+.wp-look-photo i {
+  display: none;
+}
+.wp-look-photo b {
+  background: rgba(255, 255, 255, 0.7);
+}
+@media (max-width: 420px) {
+  .wp-looks {
+    grid-template-columns: 1fr;
+  }
+}
+.wp-from {
+  font-weight: 600;
+  margin-left: var(--s1);
+}
+.wp-from[data-from='ember'] {
+  background: color-mix(in srgb, var(--ember) 14%, var(--surface));
+}
+.wp-rw .btn.xs {
+  min-height: 28px;
+  padding: 0 var(--s2);
+  font-size: 12px;
+}
+.wp-rw svg,
+.wp-rw-new svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.wp-rw-new {
+  padding: var(--s3);
+  border-radius: var(--r-sm, 12px);
+  background: var(--surface-2);
+}
+.mp-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.mp-acts .btn {
+  flex: 1 1 auto;
+}
+.mp-acts .link {
+  white-space: nowrap;
+}
+.mp-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+#mkpState > .between h2 {
+  white-space: nowrap;
+}
+#mkpState > .between {
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

@@ -117,7 +117,7 @@ const AS_B = {
     obj: () => (typeof WPE !== 'undefined' && WPE.on ? WPE : null),
     shown: () => !!$('#wpEd'),
     key: () => asKey('page', 'me'),
-    ai: () => false,
+    ai: o => !!o.ai,
     empty: () => false,
     live: () => wpEdLive(),
     sync: () => wpKeep(),

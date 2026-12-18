@@ -112,7 +112,7 @@ try {
   });
 
   await step(
-    'the side bar is Coach Command, then Coaching and Business, with search and Add client across the top',
+    'the side bar is Coach Command, then Clients, Library, Community and Business, with search and Add client across the top',
     async () => {
       const names = (await pg.locator('nav.tabs .sb-i').allInnerTexts()).map(t => t.replace(/\s*\d+$/, '').trim());
       assert.deepEqual(names, [
@@ -121,11 +121,12 @@ try {
         'Check-ins',
         'Messages',
         'Calendar',
+        'Habits',
         'Programmes',
         'Nutrition',
         'Vault',
-        'Habits',
-        'Community',
+        'Group chats',
+        'Challenges',
         'Automations',
         'Sales',
         'Marketing',
@@ -133,14 +134,32 @@ try {
         'Ember AI',
         'Settings',
       ]);
-      // the eight areas: Coach Command, then the Coaching and the Business headings
+      // four groups of the eight areas under Coach Command, each folding by its heading
       assert.deepEqual(
         await pg
-          .locator('nav.tabs .sb-g')
+          .locator('nav.tabs .sb-gb')
           .allInnerTexts()
-          .then(a => a.map(t => t.trim().toLowerCase())),
-        ['coaching', 'business'],
+          .then(a => a.map(t => t.replace(/\d+/g, '').trim().toLowerCase())),
+        ['clients', 'library', 'community', 'business'],
       );
+      // a folded group hides its entries, says what waits in it, and stays folded after a redraw
+      await pg.click('nav.tabs .sb-gb[data-g="clients"]');
+      assert.equal(await pg.locator('nav.tabs [data-tab="msgs"]').isVisible(), false);
+      assert.equal(await pg.getAttribute('nav.tabs .sb-gb[data-g="clients"]', 'aria-expanded'), 'false');
+      assert.match(
+        await pg.innerText('nav.tabs .sb-gb[data-g="clients"]'),
+        /\d/,
+        'the folded heading carries the count',
+      );
+      await pg.click('nav.tabs [data-tour="nav.biz"]');
+      await pg.waitForSelector('nav.tabs [data-tour="nav.biz"][aria-current="page"]');
+      assert.equal(
+        await pg.locator('nav.tabs [data-tab="msgs"]').isVisible(),
+        false,
+        'still folded after the page changed',
+      );
+      await pg.click('nav.tabs .sb-gb[data-g="clients"]');
+      assert.equal(await pg.locator('nav.tabs [data-tab="msgs"]').isVisible(), true);
       assert.equal(await pg.locator('nav.tabs [data-act="coAdd"], nav.tabs [data-act="cmdk"]').count(), 0);
       assert.equal(await pg.locator('header.top #coTop [data-act="cmdk"]').count(), 1);
       assert.match(await pg.innerText('header.top #coTopR [data-act="coAdd"]'), /Add client/);
@@ -512,7 +531,8 @@ try {
       'Programmes',
       'Nutrition',
       'Vault',
-      'Community',
+      'Group chats',
+      'Challenges',
       'Sales',
       'Marketing',
       'Money',

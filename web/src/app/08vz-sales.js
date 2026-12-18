@@ -224,6 +224,7 @@ function slPage() {
     );
   if (SLS.open && slLead(SLS.open)) return wrap(slOnePage());
   const view = slView();
+  if (view === 'setup') return wrap(slSetupPage());
   if (view === 'page' || view === 'money') {
     bzPrep();
     return wrap(
@@ -238,9 +239,9 @@ function slPage() {
   const sub = SLS.leads.length
     ? `${open} ${open === 1 ? 'person' : 'people'} in your pipeline. ${esc(todayLine(g))}`
     : 'Everyone who asks about coaching, from the first message to the day they start';
-  const right = `<button class="btn sm ember" data-act="slAdd" id="slAddBtn" data-tour="sales.add">${ic('plus')} Add a lead</button>`;
+  const right = `${ahButtons('sales')}<button class="btn sm ember" data-act="slQuick" id="slAddBtn" data-tour="sales.add" aria-label="Add a lead">${ic('plus')}<span class="ah-w"> Add a lead</span></button>`;
   return wrap(
-    `${slHead('Sales', sub, right)}${slSampleNote()}${slNineNote()}${slBar(view)}${
+    `${slHead('Sales', sub, right)}${ahWelcome('sales')}${slSampleNote()}${slNineNote()}${slBar(view)}${
       view === 'calls'
         ? slCalls()
         : view === 'report'
@@ -252,12 +253,16 @@ function slPage() {
               : view === 'list'
                 ? slToolsRow() + slList()
                 : slFigRow() +
+                  slWorkCard(g) +
                   slnShowCard() +
                   slnDayCard() +
+                  slcBookedCard() +
                   slcTodayCard() +
                   slPoolCard() +
                   slxOwedCard() +
-                  ((slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length) ? '' : slToday(g))
+                  ((slcBookedCard() || slcTodayCard() || slxOwedCard()) && !SL_TODAY.some(([k]) => g[k].length)
+                    ? ''
+                    : slToday(g))
     }${slFoot()}`,
   );
 }
@@ -273,13 +278,14 @@ A.slRetry = () => {
 };
 A.slHome = () => {
   SLS.open = '';
-  if (['page', 'money'].includes(SLS.view)) SLS.view = '';
+  if (['page', 'money', 'setup'].includes(SLS.view)) SLS.view = '';
   render();
   window.scrollTo(0, 0);
 };
 A.slView = ({ v }) => {
   SLS.view = v;
   if (['today', 'board', 'list', 'calls'].includes(v)) LS.set('ember:slView', v);
+  if (['board', 'list', 'calls'].includes(v)) LS.set('ember:slPipe', v);
   render();
 };
 /* The first setter or closer: the owner is offered the two stages a team works with, once. Nothing is added
@@ -323,17 +329,29 @@ function slBar(view) {
     on = chips.length || SLS.q;
   return `<div class="sl-bar" id="slBar">
     <div class="seg sl-views" role="tablist" aria-label="Views" data-tour="sales.views">${[
-      ['today', 'Today'],
-      ['board', 'Pipeline'],
-      ['list', 'List'],
-      ['calls', 'Calls'],
-      ['report', 'Report'],
+      ['today', 'Today', ['today']],
+      ['board', 'Pipeline', ['board', 'list', 'calls']],
+      ['report', 'Numbers', ['report']],
     ]
       .map(
-        ([v, l]) =>
-          `<button type="button" role="tab" data-act="slView" data-v="${v}" aria-selected="${view === v}" aria-pressed="${view === v}">${l}</button>`,
+        ([v, l, all]) =>
+          `<button type="button" role="tab" data-act="slView" data-v="${all.includes(view) ? view : v === 'board' ? LS.get('ember:slPipe') || 'board' : v}" aria-selected="${all.includes(view)}" aria-pressed="${all.includes(view)}">${l}</button>`,
       )
       .join('')}</div>
+    ${
+      ['board', 'list', 'calls'].includes(view)
+        ? `<div class="seg sl-sub" role="tablist" aria-label="Pipeline as" id="slSub">${[
+            ['board', 'Board'],
+            ['list', 'List'],
+            ['calls', 'Calls'],
+          ]
+            .map(
+              ([v, l]) =>
+                `<button type="button" role="tab" data-act="slView" data-v="${v}" aria-selected="${view === v}" aria-pressed="${view === v}">${l}</button>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
     ${
       SLS.leads.length && view !== 'calls' && view !== 'report'
         ? `<label class="sl-q">${ic('search')}<input type="search" id="slQ" data-on="slQ" placeholder="Search by name, phone, email, tag" value="${esc(SLS.q)}" aria-label="Search your leads" autocomplete="off"></label>
@@ -410,6 +428,7 @@ function slEmpty() {
     <p class="muted">Add someone who asked about coaching, and Ember keeps what was said, what you promised to do next and where they stand. ${page ? 'Anyone who applies from your page arrives here by themselves.' : ''}</p>
     <div class="row sl-empty-a"><button class="btn ember" data-act="slAdd">${ic('plus')} Add your first lead</button>${SLS.sample ? '' : `<button class="btn ghost" data-act="slSampleOn" id="slSampleOn">See it with sample people</button>`}</div>
     <p class="tiny muted">Sample people are invented and marked Sample. They are never saved or counted.</p>
+    ${ahCanSet('sales') && !SLS.sample && !setupCount(ahRows('sales')).all ? `<p class="small sl-empty-set">People can also arrive by themselves once your booking page or enquiry form is on. <button class="link" data-act="ahSetup" data-a="sales" id="slEmptySet">Set up Sales</button></p>` : ''}
   </section>`;
 }
 /* a read already under way finishes first, or the one asked for here would be passed over */
@@ -449,25 +468,14 @@ A.slSampleOff = async () => {
 /* the foot of the page: what else is here, said quietly */
 function slFoot() {
   const links = [];
-  if (slOwner())
-    links.push(
-      `<button class="link" data-act="slStages" id="slStagesBtn">${ic('sliders')} Stages and settings</button>`,
-    );
-  if (slOwner() && !SLS.sample)
-    links.push(
-      `<button class="link" data-act="slCallsEd" id="slCallsEdBtn">${ic('cal')} Calls, booking and forms</button>`,
-    );
-  if (slOwner() && !SLS.sample)
-    links.push(`<button class="link" data-act="slOffers" id="slOffersBtn">${ic('card')} What you sell</button>`);
-  links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
-  if (!SLS.sample && SLS.leads.length && slOwner())
-    links.push(`<button class="link" data-act="slSampleOn">See the sample pipeline</button>`);
   // Your page and Money sat on this tab as Business. Until their own side bar entries land they open from here.
   if (!SLS.sample && slOwner() && coachingOn() && typeof mkPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="page">${ic('flag')} Your page</button>`);
   if (!SLS.sample && slOwner() && coachingOn() && !isNative() && typeof moneyPage !== 'function')
     links.push(`<button class="link" data-act="slView" data-v="money">${ic('card')} Money</button>`);
-  return `<div class="sl-foot">${links.join('')}</div>`;
+  // the owner's stages, booking, what you sell and scripts are on the Setup page (Set up in the header)
+  if (!slOwner()) links.push(`<button class="link" data-act="slScripts">${ic('pen')} Scripts</button>`);
+  return links.length ? `<div class="sl-foot">${links.join('')}</div>` : '';
 }
 
 /* ---------- a lead as a card or a row ---------- */
@@ -487,6 +495,9 @@ function slFlag(l) {
   if (f.late) return `<span class="sl-flag due">${esc(l.next.what)}: was ${esc(inDate(l.next.due))}</span>`;
   if (f.due)
     return `<span class="sl-flag due">${esc(l.next.what)}: today${l.next.tm ? ' ' + esc(l.next.tm) : ''}</span>`;
+  // a call to come says so on the card, whatever stage they are in: a lead already won who books shows here
+  const call = nextCall(SLS.calls, l.id);
+  if (call) return `<span class="sl-flag call">${ic('video')} Call ${esc(callWhen(call.at, slcMyTz()))}</span>`;
   if (f.fresh) {
     // working time only: the clock stands still outside the owner's replying hours
     const w = waitFacts(l.at, Date.now(), replySet(SLS.settings));
@@ -1165,8 +1176,23 @@ function slAgendaRows(from, to) {
 const slAppWaits = l => !!l.app && coachingOn() && (CG.inbox || []).some(a => a.id === l.app && a.status === 'new');
 function slBellRows() {
   if (!slOn() || SLS.sample) return [];
-  const g = todayGroups(SLS.leads, { me: slMe(), mine: true, quietDays: slQuietDays() });
+  if (SLS.home === undefined) slLoad();
+  const g = todayGroups(SLS.leads, { me: slMe(), mine: true, quietDays: slQuietDays() }),
+    me = slMe();
   return [
+    // a call a lead booked themselves, whatever stage they were in
+    ...freshBookings(SLS.calls)
+      .filter(c => !c.closer || c.closer === me || c.setter === me || slOwner())
+      .map(c => ({
+        key: 'sl:bk:' + c.id,
+        at: c.bookedAt,
+        hot: true,
+        icon: 'video',
+        who: c.name || 'Someone',
+        s: `Booked a call: ${c.n || 'Call'}, ${callWhen(c.at, slcMyTz())}`,
+        go: 'sales',
+        lead: c.lead,
+      })),
     ...g.fresh
       .filter(l => !slAppWaits(l))
       .map(l => ({

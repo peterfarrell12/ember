@@ -89,9 +89,9 @@ export default {
       readers: ['20270116100000_email_campaigns.sql'],
     },
     {
-      name: 'The Overview says how many enquiries wait in Sales',
+      name: 'Home says how many enquiries wait in Sales',
       source: ['salesWaiting'],
-      readers: ['08vz-mkhome.js'],
+      readers: ['08vz-mkpage.js'],
     },
     {
       name: 'The site says whether the form’s key is in place, for the admin’s list',

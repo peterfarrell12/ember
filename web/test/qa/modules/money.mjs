@@ -32,7 +32,7 @@ export default {
     {
       name: 'A won sale names the client’s term',
       source: ['coach_sales'],
-      readers: ['20270218100000_money_seams.sql'],
+      readers: ['20270415100000_money_seams.sql'],
     },
     {
       name: 'Add a client from a sale is given the offer’s fee and how often',
@@ -42,12 +42,12 @@ export default {
     {
       name: 'A fee logged on a sale’s term pays the sale’s plan the way Sales logs it',
       source: ['sales_pay_put', 'sales_pay_drop'],
-      readers: ['20270218100000_money_seams.sql'],
+      readers: ['20270415100000_money_seams.sql'],
     },
     {
       name: 'A payment Stripe took comes off the client’s term',
       source: ['pay_receipts'],
-      readers: ['20270218100000_money_seams.sql'],
+      readers: ['20270415100000_money_seams.sql'],
     },
     {
       name: 'Coach Command’s cash, recurring income and renewals come from money_figures',
@@ -77,7 +77,7 @@ export default {
     {
       name: 'Offers are Sales’ list: a term names one by its id',
       source: ['coach_sales_settings'],
-      readers: ['20270219100000_money_offers.sql'],
+      readers: ['20270416100000_money_offers.sql'],
     },
     {
       name: 'What a client is shown travels in the coach’s offers to them (coach_assign part term)',

@@ -1,4 +1,4 @@
--- Money wave B4 (20270219100000_money_offers.sql): offers as one list. A term takes its offer from its won sale by
+-- Money wave B4 (20270416100000_money_offers.sql): offers as one list. A term takes its offer from its won sale by
 -- the sale's offer name, carries it through a fee change and a renewal, is set or cleared only with an id on the
 -- owner's own list, and money_offers() gives the owner's list and nobody else's. Rolls everything back.
 --   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/money-offers.sql

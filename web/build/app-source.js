@@ -112,11 +112,14 @@ export const MODULES = [
   'salesai.js',
   'salestidy.js',
   'salesnext.js',
+  'salesone.js',
+  'areahelp.js',
   'sales.js',
   'calfeed.js',
   'myprogress.js',
   'bizkpi.js',
   'webpage.js',
+  'pagedraft.js',
   'sitepreview.js',
 ];
 

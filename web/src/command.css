@@ -571,3 +571,81 @@ button.cm-pn:active {
   max-width: 320px;
   margin-bottom: var(--s3);
 }
+
+/* ---------- the coach's side bar and More in folding groups (sbGroup in 08p-codesk.js) ---------- */
+.sb-grp,
+.sb-gi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-gb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.sb-gb:hover {
+  color: var(--ink);
+}
+.sb-gb svg,
+.cm-gb svg {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  flex: none;
+  transition: transform 0.15s;
+}
+.sb-grp.shut .sb-gb svg,
+.cm-grp.shut .cm-gb svg {
+  transform: rotate(-90deg);
+}
+.sb-gn {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ember);
+  color: #fff;
+}
+.shut > button > .sb-gn {
+  display: inline-block;
+}
+.shut > .sb-gi,
+.shut > .cm-gi {
+  display: none;
+}
+.sb-gb:focus-visible,
+.cm-gb:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.cm-gb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-gb svg,
+  .cm-gb svg {
+    transition: none;
+  }
+}
+.sb-list .sb-grp > .sb-gb {
+  padding-top: 14px;
+}

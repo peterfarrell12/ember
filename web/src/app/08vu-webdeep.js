@@ -253,7 +253,7 @@ function wpItemsCard() {
     ${it === null ? `<p class="tiny muted">Reading…</p>` : mags.length + forms.length ? mags.map(x => row(x, 'magnet')).join('') + forms.map(x => row(x, 'form')).join('') : ''}
   </section>`;
 }
-A.wpItemCopy = d => copyText(wpItemLink(d.code), 'Link copied.');
+A.wpItemCopy = d => wpShareOk() && copyText(wpItemLink(d.code), 'Link copied.');
 const wpCodeField = (id, code) =>
   `<label class="f">Its address<span class="wp-addr"><span class="tiny muted ell">embertrain.com/${esc(CG.page.slug)}/</span><input class="inp" id="${id}" maxlength="40" value="${esc(code || '')}" placeholder="made from the title" autocapitalize="off" spellcheck="false"></span></label>`;
 /* the code typed, else the one it has, else one made from the title */
@@ -510,7 +510,7 @@ I.wpTeamLine = () => {
 /* ---------- pictures to share (M14): drawn here, never stored or sent ---------- */
 const WPP = { size: 'square', code: '', n: 0, url: '' };
 A.wpPics = () => {
-  if (!CG.page || !CG.page.slug) return;
+  if (!CG.page || !CG.page.slug || !wpShareOk()) return;
   const links = (WEB.links || []).filter(l => l.code && !l.gone);
   if (!WPP.code && links.some(l => l.code === 'qr')) WPP.code = 'qr';
   openSheet(

@@ -30,6 +30,7 @@ import {
   weekWords,
   callGroups,
   nextCall,
+  freshBookings,
   bookLink,
   enquireLink,
   callLink,
@@ -168,6 +169,23 @@ test('calls are grouped by what they need: an outcome, today, tomorrow, this wee
     '2027-01-06T09:00:00Z',
   );
   assert.equal(nextCall([c('a', '2027-01-06T09:00:00Z', { cancelledAt: 'x' })], 'l-a', NOW), null);
+});
+
+test('a call a lead booked themselves this week is heard about, whatever stage they are in', () => {
+  const NOW = Date.parse('2027-01-04T10:00:00Z'),
+    b = (id, at, bookedAt, more = {}) => ({ id, lead: 'l-' + id, at, mins: 30, by: 'lead', bookedAt, ...more });
+  const got = freshBookings(
+    [
+      b('old', '2027-01-08T09:00:00Z', '2026-12-20T09:00:00Z'),
+      b('mine', '2027-01-08T09:00:00Z', '2027-01-03T09:00:00Z', { by: 'team' }),
+      b('first', '2027-01-07T09:00:00Z', '2027-01-02T09:00:00Z'),
+      b('newest', '2027-01-09T09:00:00Z', '2027-01-04T09:00:00Z'),
+      b('off', '2027-01-09T09:00:00Z', '2027-01-04T09:00:00Z', { cancelledAt: '2027-01-04T09:30:00Z' }),
+      b('been', '2027-01-04T09:00:00Z', '2027-01-03T09:00:00Z'),
+    ],
+    NOW,
+  ).map(c => c.id);
+  assert.deepEqual(got, ['newest', 'first']);
 });
 
 test('the links a lead is given, and the words to paste, carry only what they need', () => {

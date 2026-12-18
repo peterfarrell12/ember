@@ -2,7 +2,7 @@
    From "Money: the research and the improved feature set" (Doctor Strange, 16 Dec 2026), built at Peter's word
    overnight without the usual approval step: A2 one list of what is owed, A3 one ledger, A4 the page, A5 renewal
    outcomes and why a client left, A6 To do, bell and push, A7's admin card. The rules are in terms.js; the server
-   keeps them in supabase/migrations/20270218100000_money_seams.sql.
+   keeps them in supabase/migrations/20270415100000_money_seams.sql.
 
    The page reads three things the terms file loads (08vx-terms.js): the coach's terms (client_terms_mine), the one
    ledger (money_ledger: what was typed in and what Stripe took) and the one schedule (money_owed: a won sale's plan

@@ -1,4 +1,4 @@
--- Money wave B7 (20270221100000_money_pause.sql): a pause moves the term. Pausing the fee closes the term today as
+-- Money wave B7 (20270418100000_money_pause.sql): a pause moves the term. Pausing the fee closes the term today as
 -- 'paused' (no new fee falls due, recurring income leaves it out, nobody counted as lost); starting again opens the
 -- next term from today with the same fee, offer and sale, and with p_move a fixed term's end moves by the days
 -- away. A fee paid in full is never paused, another coach cannot touch it, and a coaching ended while paused is a

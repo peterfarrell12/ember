@@ -49,34 +49,20 @@ function slOnePage() {
   if (!one) slOneLoad(l.id);
   const desk = slDesk(),
     st = slStageOf(l),
-    ways = openChat(l),
     // back from another app after a tap on a way to reach them: offer to write down what was said
     went = SLS.went && SLS.went.id === l.id && Date.now() - SLS.went.at < 30 * 6e4 ? SLS.went : null;
   if (went && !SLO.ch) SLO.ch = went.ch;
-  const head = `<div class="sl-one-h" id="slOneHead">
+  const head = `${slWorkBar(l)}<div class="sl-one-h" id="slOneHead">
       <button class="icon-btn" data-act="slHome" aria-label="Back to Sales">${ic('chev-l')}</button>
       <span class="av lg">${esc(initials(leadName(l)))}</span>
       <div class="sl-one-n"><h1 id="slOneName">${esc(leadName(l))}</h1><p class="small muted">${[l.src ? 'From ' + esc((srcWords(l.src) || l.src).replace(/^(A|An|The|Your) /, m => m.toLowerCase())) + (l.tag ? ' (' + esc(l.tag) + ')' : '') : '', 'came in ' + esc(inDate(leadDay(l.at))), l.link ? 'a client now' : ''].filter(Boolean).join(' · ')}</p></div>
       ${slPill(l)}
       <button class="sl-stbtn k-${esc(l.kind)}" data-act="slMoveMenu" data-id="${esc(l.id)}" id="slOneStage" aria-label="Stage: ${esc(st.n)}. Change it"><i></i>${esc(st.n)}${ic('chev-d')}</button>
-    </div>${slSampleNote()}`;
-  const reach = `<section class="card stack" id="slReach" data-tour="sales.reach"><h2>Reach them</h2>
-      ${
-        ways.length
-          ? `<div class="sl-ways">${ways
-              .map(
-                w =>
-                  `<a class="btn sm ${w === ways[0] ? '' : 'ghost'}" href="${esc(w.href)}" target="_blank" rel="noopener noreferrer" data-act="slChatWent" data-id="${esc(l.id)}" data-ch="${w.ch}">${esc(w.label)}</a>`,
-              )
-              .join(
-                '',
-              )}</div><p class="tiny muted">Each opens the other app. Ember sends nothing: write down what was said below, if you want it kept.</p>`
-          : `<p class="small muted">Add their Instagram name, phone or email under Details and the buttons to open a chat appear here.</p>`
-      }
-      <button class="link" data-act="slScripts" data-id="${esc(l.id)}" style="align-self:flex-start">${ic('pen')} Use a script</button>${slAiReachBtn(l)}</section>`;
+      ${slStepBtns(l)}
+    </div>${slSampleNote()}${slJourney(l, one)}`;
   const tasks = (one ? one.tasks : []).filter(t => !t.doneAt),
     done = (one ? one.tasks : []).filter(t => t.doneAt).slice(0, 3);
-  const next = `<section class="card stack" id="slNext" data-tour="sales.next"><div class="between"><h2>Next step</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
+  const next = `<section class="card stack" id="slNext" data-tour="sales.next"><div class="between"><h2>Follow-ups</h2><button class="btn sm ghost" data-act="slTask" data-lead="${esc(l.id)}">${ic('plus')} Follow-up</button></div>
       ${
         tasks.length
           ? `<div class="sl-tasks">${tasks
@@ -85,14 +71,12 @@ function slOnePage() {
                 return `<div class="sl-task ${late ? 'late' : ''}"><button class="sl-tick" data-act="slTaskTick" data-id="${esc(t.id)}" data-lead="${esc(l.id)}" aria-label="Done: ${esc(t.what)}"></button><button class="sl-task-b" data-act="slTask" data-lead="${esc(l.id)}" data-id="${esc(t.id)}"><b>${esc(t.what)}</b><span class="tiny ${late ? '' : 'muted'}">${late ? 'Was ' : ''}${esc(inDate(t.due))}${t.tm ? ' at ' + esc(t.tm) : ''}${slTeam() && t.who && t.who !== slMe() ? ' · ' + esc(slWho(t.who)) : ''}</span></button></div>`;
               })
               .join('')}</div>`
-          : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned. People are won on the follow-up: set the next thing you will do.' : 'Nothing planned.'}</p>`
+          : `<p class="small muted">${SL_OPEN.includes(l.kind) ? 'Nothing planned yet.' : 'Nothing planned.'}</p>`
       }${done.length ? `<p class="tiny muted">Done lately: ${done.map(t => esc(t.what)).join(' · ')}</p>` : ''}</section>`;
-  const body = `${slnLadder(l)}${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slnNextStrip(l)}${slTimeline(l, one)}`;
-  const calls = slcLeadCard(l),
-    more = slcQualCard(l) + slcFormsCard(l);
-  const sale = slxSaleCard(l);
-  const side = `${sale}${reach}${calls}${next}${more}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
-  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${desk ? body : sale + reach + calls + next + body}</div><div class="sl-one-side">${desk ? side : more + slDetails(l) + slPeople(l) + slEnd(l)}</div></div>`;
+  // the main column reads down: the next move, then the conversation to the box where what was said is kept
+  const main = `${slMoveCard(l, one)}${slnLadder(l)}${slTimeline(l, one)}${went ? `<div class="banner" id="slWent">${ic('chat')}<span>Back from ${esc(chWords(went.ch) || 'the chat')}? Write down what was said, so the next person to open this page knows. <button class="link" data-act="slWentNo">Not now</button></span></div>` : ''}${slComposer(l)}${slnNextStrip(l)}`;
+  const side = `${slGlance(l, one)}${slxSaleCard(l)}${slcLeadCard(l)}${next}${slcQualCard(l)}${slcFormsCard(l)}${slDetails(l)}${slPeople(l)}${slEnd(l)}`;
+  return `${head}<div class="sl-one ${desk ? 'wide' : ''}" id="slOne" data-id="${esc(l.id)}"><div class="sl-one-main">${main}</div><div class="sl-one-side">${side}</div></div>${slActBar(l)}`;
 }
 A.slWentNo = () => {
   SLS.went = null;
@@ -181,14 +165,17 @@ A.slLogGo = async (d, el) => {
 function slTimeline(l, one) {
   if (!one) return `<section class="card" id="slTl"><p class="empty">Opening their history.</p></section>`;
   const ctx = { stages: SLS.stages, names: slNames(), me: slMe(), tz: slcMyTz() },
-    day = at => inDate(leadDay(at));
+    day = at => inDate(leadDay(at)),
+    tm = at => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   let last = '';
-  const rows = one.events
+  // oldest first, so it reads down to the box where the next thing said is written
+  const rows = convoOrder(one.events)
     .map(e => {
       const w = eventWords(e, ctx),
         d = day(e.at),
         head = d !== last ? `<div class="sl-tl-d">${esc(d.charAt(0).toUpperCase() + d.slice(1))}</div>` : '',
         mine = e.by === slMe() && ['note', 'talk'].includes(e.kind),
+        pin = e.body && e.body.pin,
         text =
           e.kind === 'sale' && e.body && e.body.value != null && slMoney()
             ? [e.body.offer, 'Worth ' + moneyWords(e.body.value, slCur()) + ', typed in'].filter(Boolean).join(' · ')
@@ -196,10 +183,14 @@ function slTimeline(l, one) {
               ? (e.body && e.body.offer) || ''
               : w.text;
       last = d;
-      return `${head}<div class="sl-ev ${w.tone} ${e.body && e.body.pin ? 'pinned' : ''}" data-ev="${e.id}"><div class="sl-ev-h"><b>${esc(w.head)}</b><span class="tiny muted">${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${e.body && e.body.ed ? ' · changed' : ''}</span>${e.kind === 'note' ? `<button class="link tiny" data-act="slPin" data-id="${esc(l.id)}" data-ev="${e.body && e.body.pin ? '' : e.id}">${e.body && e.body.pin ? 'Unpin' : 'Pin to their card'}</button>` : ''}${mine ? `<button class="link tiny" data-act="slEvEdit" data-ev="${e.id}">Change</button>` : ''}</div>${text ? `<p class="sl-ev-t">${esc(text)}</p>` : ''}</div>`;
+      const tools = `${e.kind === 'note' ? `<button class="link tiny" data-act="slPin" data-id="${esc(l.id)}" data-ev="${pin ? '' : e.id}">${pin ? 'Unpin' : 'Pin to their card'}</button>` : ''}${mine ? `<button class="link tiny" data-act="slEvEdit" data-ev="${e.id}">Change</button>` : ''}`;
+      // what was said is a bubble, theirs on the left and the team's on the right; everything else a quiet line
+      if (BUBBLE_KINDS.includes(e.kind) && text)
+        return `${head}<div class="sl-ev sl-say ${w.tone}" data-ev="${e.id}"><p class="sl-bub">${esc(text)}</p><div class="sl-ev-h tiny muted"><span>${esc(w.head)} · ${tm(e.at)}${e.body && e.body.ed ? ' · changed' : ''}</span>${tools}</div></div>`;
+      return `${head}<div class="sl-ev ${w.tone} ${pin ? 'pinned' : ''}" data-ev="${e.id}"><div class="sl-ev-h"><b>${esc(w.head)}</b><span class="tiny muted">${tm(e.at)}${e.body && e.body.ed ? ' · changed' : ''}</span>${tools}</div>${text ? `<p class="sl-ev-t">${esc(text)}</p>` : ''}</div>`;
     })
     .join('');
-  return `<section class="card stack" id="slTl" data-tour="sales.timeline"><div class="between"><h2>Timeline</h2>${slAiSumBtn(l, one)}</div>${slAiSumHtml(l)}${rows || '<p class="small muted">Nothing yet.</p>'}${one.more ? `<button class="link" data-act="slTlMore" style="align-self:flex-start">Earlier</button>` : ''}${one.failed ? '<p class="tiny muted">Their history could not be read just now.</p>' : ''}</section>`;
+  return `<section class="card stack sl-convo" id="slTl" data-tour="sales.timeline"><div class="between"><h2>Conversation</h2>${slAiSumBtn(l, one)}</div>${slAiSumHtml(l)}${one.more ? `<button class="link" data-act="slTlMore" style="align-self:center">Earlier</button>` : ''}${rows || '<p class="small muted">Nothing yet. What you and they say goes here.</p>'}${one.failed ? '<p class="tiny muted">Their history could not be read just now.</p>' : ''}</section>`;
 }
 A.slTlMore = async (d, el) => {
   const id = SLS.open,
