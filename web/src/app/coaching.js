@@ -1362,6 +1362,28 @@ export function coachingApi(client, userId) {
     teamMessages: (linkId, afterId = 0) => rpc('coach_team_messages', { p_link: linkId, p_after: afterId }),
     /** Owner: write into that conversation, as the owner. */
     teamSend: (linkId, body) => rpc('coach_team_send', { p_link: linkId, p_body: body }),
+    /** Owner: how many clients a coach has room for (a warning, never a block); null takes it away. */
+    teamCap: (memberId, cap) => rpc('coach_team_cap', { p_member: memberId, p_cap: cap == null ? null : +cap }),
+    /** Away: the owner for a coach, or a coach for themselves (memberId null). from null clears it. */
+    teamAway: (memberId, from, to, note, tell) =>
+      rpc('coach_team_away', {
+        p_member: memberId || null,
+        p_from: from || null,
+        p_to: to || null,
+        p_note: note || '',
+        p_tell: !!tell,
+      }),
+    /** Owner: ask a coach to hand their clients over; a coach: say it is done. */
+    teamHandAsk: memberId => rpc('coach_team_hand_ask', { p_member: memberId }),
+    teamHandDone: () => rpc('coach_team_hand_done', {}),
+    /** Owner: this week's spot checks (answered check-ins from clients who agreed). */
+    teamSpotPick: () => rpc('coach_team_spot_pick', {}),
+    teamSpotPut: (checkinId, verdict, note) =>
+      rpc('coach_team_spot_put', { p_checkin: checkinId, p_verdict: verdict, p_note: note || '' }),
+    /** The owner's spot checks of the last 90 days, or a coach's own notes (marked seen). */
+    teamSpots: () => rpc('coach_team_spots', {}),
+    /** Owner: what happened in the team, newest first; never names a client. */
+    teamActivity: days => rpc('coach_team_activity', { p_days: days || 28 }),
     /* ----- sales: a workspace's leads and pipeline (sales.js; nobody reads the tables, every call is checked) ----- */
     /** The workspaces the caller works in: their own first, each with role, settings, stages and people. */
     salesHome: () => rpc('sales_home', {}),

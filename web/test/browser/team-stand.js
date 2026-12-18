@@ -40,6 +40,8 @@
       members: [],
       moves: [],
       invitedFor: [],
+      spots: [],
+      events: [],
       clients: [
         {
           link: 'l1',
@@ -297,6 +299,86 @@
     async teamMessages(link) {
       if (!seen().some(x => x.link === link)) fail('not_found');
       return S.msgs[link] || [];
+    },
+    // running the team (08vw-teamrun.js): room, away, the hand-over ask, spot checks, activity
+    async teamCap(id, cap) {
+      const m = S.members.find(x => x.id === id);
+      if (!m) fail('not_found');
+      if (cap != null && !(cap >= 1 && cap <= 300)) fail('bad_cap');
+      m.cap = cap;
+      S.events.unshift({ id: ++seq, at: iso(0), kind: 'cap', who: 'You', about: m.name, detail: { cap } });
+    },
+    async teamAway(id, from, to, note, tell) {
+      const m = id ? S.members.find(x => x.id === id) : S.team;
+      if (!m) fail('not_found');
+      if (from && (to < from || from < day(0))) fail('bad_day');
+      if (tell && !note) fail('no_note');
+      Object.assign(
+        m,
+        from
+          ? { away_from: from, away_to: to, away_note: note, away_tell: !!tell }
+          : { away_from: null, away_to: null, away_tell: false },
+      );
+      S.events.unshift({
+        id: ++seq,
+        at: iso(0),
+        kind: from ? 'away' : 'back',
+        who: 'You',
+        about: m.name || m.my_name,
+        detail: from ? { from, until: to, tell } : {},
+      });
+    },
+    async teamHandAsk(id) {
+      const m = S.members.find(x => x.id === id);
+      if (!m) fail('not_found');
+      m.hand_asked_at = iso(0);
+    },
+    async teamHandDone() {
+      if (S.team) S.team.hand_asked_at = null;
+    },
+    async teamSpotPick() {
+      const rows = seen()
+        .filter(c => c.link === 'l1' && !S.spots.some(x => x.checkin === 'k1'))
+        .map(c => ({
+          id: 'k1',
+          link: c.link,
+          client: c.name,
+          coach: c.coach,
+          coach_name: 'Johnny',
+          week: day(6),
+          title: 'Weekly check-in',
+          answers: [
+            { q: 'How was the week?', a: 'Busy at work but I got every session in.' },
+            { q: 'Anything you want to change?', a: 'More protein at breakfast.' },
+          ],
+          feedback: 'Great week. Eggs or yoghurt at breakfast will cover it.',
+          created_at: iso(1),
+          feedback_at: iso(0.5),
+        }));
+      return { week: day(0), done: S.spots.length, goal: 5, pool: rows.length + S.spots.length, rows };
+    },
+    async teamSpotPut(id, verdict, note) {
+      if (verdict === 'word' && !note) fail('no_note');
+      S.spots.unshift({
+        id: 'sp' + ++seq,
+        checkin: id,
+        coach: 'u-johnny',
+        coach_name: 'Johnny',
+        client: 'Aoife Byrne',
+        week: day(6),
+        verdict,
+        note,
+        at: iso(0),
+        seen: false,
+      });
+      S.events.unshift({ id: ++seq, at: iso(0), kind: 'spot', who: 'You', about: 'Johnny', detail: { verdict } });
+      return 'sp' + seq;
+    },
+    async teamSpots() {
+      return S.spots.map(x => ({ ...x }));
+    },
+    async teamActivity() {
+      return S.events.map(x => ({ ...x }));
     },
     async teamSend(link, body) {
       (S.msgs[link] = S.msgs[link] || []).push({ id: ++seq, body, created_at: iso(0), by: 'me' });

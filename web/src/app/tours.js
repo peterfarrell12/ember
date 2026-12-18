@@ -706,7 +706,7 @@ export const TOURS = {
     },
     {
       id: 'co-team',
-      v: 1,
+      v: 2,
       t: 'Team',
       s: 'More than one coach, or someone working your leads.',
       mins: 2,
@@ -722,14 +722,14 @@ export const TOURS = {
         {
           at: 'team.tabs',
           go: 'co.team',
-          t: 'People, clients, figures and moves',
-          s: 'Who is in the team and what each does, the clients who chose to share with you, each coach’s figures, and clients moving between coaches.',
+          t: 'Running the team',
+          s: 'Who is in the team and where each stands, the clients who chose to share with you, each coach’s figures, clients moving between coaches, a few check-in replies to look at each week, and what happened lately.',
         },
         {
           at: 'team.coaches',
           go: 'co.team',
-          t: 'Roles',
-          s: 'A coach holds clients. A setter or closer works your leads in Sales and sees no client of yours.',
+          t: 'Roles, room and away',
+          s: 'A coach holds clients; a setter or closer works your leads in Sales. Manage beside each person sets their room, marks them away and hands their clients over.',
         },
         {
           at: 'area.how',
