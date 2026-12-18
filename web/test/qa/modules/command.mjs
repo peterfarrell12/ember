@@ -151,7 +151,11 @@ export default {
       'src:function cmDropCard',
       'test:This week, round 2',
     ]),
-    f('B4 Set up', 'Command’s rows in its Set up checklist', ['src:commandSetup'], { later: true }),
+    f('B4 Set up', 'Command’s own rows in Set up: your own lights and the weekly review day, optional', [
+      "src:k: 'revday'",
+      "src:k: 'lights'",
+      'test:the light and the review day are the coach',
+    ]),
     f(
       'B5 Review reminder',
       'A phone reminder on the review day, built and switched off',

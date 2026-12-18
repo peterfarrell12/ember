@@ -18,5 +18,23 @@
       u.searchParams.set("from", kept);
       b[i].href = u.toString();
     }
+    // the open times are written in the coach's time zone; a visitor somewhere else reads them in their own
+    var ts = document.querySelectorAll(".times time[datetime]");
+    var here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    var z = document.querySelector("[data-zone]");
+    if (ts.length && here && z && z.textContent.indexOf(here.split("/").pop().replace(/_/g, " ")) < 0 &&
+      !(here === "Europe/Dublin" && /Irish/.test(z.textContent)) && !(here === "Europe/London" && /UK/.test(z.textContent))) {
+      var f = function (o, d) {
+        return new Intl.DateTimeFormat("en-IE", o).format(d);
+      };
+      for (var j = 0; j < ts.length; j++) {
+        var d = new Date(ts[j].getAttribute("datetime"));
+        if (isNaN(d.getTime())) continue;
+        ts[j].textContent =
+          f({ weekday: "short" }, d) + " " + f({ day: "numeric" }, d) + " " + f({ month: "short" }, d) + " · " +
+          f({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, d);
+      }
+      z.textContent = "Times shown where you are.";
+    }
   } catch (e) {}
 })();

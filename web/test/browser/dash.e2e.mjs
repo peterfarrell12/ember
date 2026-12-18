@@ -35,6 +35,12 @@ const step = async (name, run) => {
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox'] });
 const errs = [];
+/* this week's Wednesday at the time it is now: the review (Friday) is not yet due on it */
+const midweek = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 2);
+  return d;
+};
 /* a person with a diary, past the first run, switched to the coach view with its sample clients */
 const coach = async (width, height = 900, colorScheme = 'light') => {
   const ctx = await browser.newContext({
@@ -42,6 +48,9 @@ const coach = async (width, height = 900, colorScheme = 'light') => {
     colorScheme,
     deviceScaleFactor: process.env.SHOTS ? 2 : 1,
   });
+  // the weekly review is due from its day (Friday until chosen) and is then a row in Needs you; these steps count
+  // that list, so the page's clock is put on this week's Wednesday, at the time it is now, whatever day the run is
+  await ctx.clock.install({ time: midweek() });
   for (const f of ['seed.js', 'mock.js']) await ctx.addInitScript({ path: proto + f });
   // a stand-in for Ember AI's ideas for a message, which keeps what it was told; everything else as before
   await ctx.addInitScript(() => {

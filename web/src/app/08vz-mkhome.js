@@ -100,82 +100,12 @@ A.mhLiveGo = d => {
 };
 const mhSender = () => (typeof A.mkSender === 'function' ? A.mkSender() : A.mhGo({ v: 'mail' }));
 
-/* ---------- the Overview ---------- */
-function mhHome() {
-  if (MH.res === undefined || Date.now() - MH.at > 20000 || MH.key !== mhPer().from + ':' + mhPer().to) mhLoad();
-  if (typeof mkLoad === 'function' && (MK.people === undefined || Date.now() - MK.at > 20000)) mkLoad();
-  const res = mhData(),
-    p = mhPer(),
-    figs = mktFigures(res),
-    top = ((res && res.rows) || []).filter(r => r.kind !== 'gone' && (r.leads > 0 || r.won > 0)).slice(0, 3),
-    line = res ? mktSourcesLine(res, mhSrcName) : '';
-  const figsHtml = figs.length
-    ? `<section class="card stack" id="mhFigs"><div class="between"><h2>${esc(p.words.replace(/^./, c => c.toUpperCase()))}</h2>${mhPill()}${mhPerSeg()}</div><div class="mh-figs">${figs
-        .map(
-          f =>
-            `<div data-k="${f.k}"><b class="tn">${f.n.toLocaleString('en-IE')}</b><span class="tiny muted">${esc(f.w)}</span></div>`,
-        )
-        .join(
-          '',
-        )}</div>${figs.some(f => f.k === 'visits') ? `<p class="tiny muted">Visits are counted, not people: the same person coming back counts again.</p>` : ''}</section>`
-    : '';
-  const topHtml = top.length
-    ? `<section class="card stack" id="mhTop"><div class="between"><h2>What brought them</h2><button class="btn sm ghost" data-act="mhGo" data-v="links">See every source</button></div>${line ? `<p class="small" id="mhTopLine">${esc(line)}</p>` : ''}<div class="mh-top">${top
-        .map(
-          r =>
-            `<div class="mh-top-r"><span class="mh-n"><b class="small ell">${esc(srcRowName(r, mhSrcName))}</b><span class="tiny muted ell">${esc(srcRowNote(r, mhSrcName))}</span></span><span class="small tn">${r.leads} ${r.leads === 1 ? 'enquiry' : 'enquiries'}</span><span class="small tn">${r.won} ${r.won === 1 ? 'client' : 'clients'}</span></div>`,
-        )
-        .join('')}</div></section>`
-    : '';
-  const next = MH.sample
-    ? []
-    : mkNext({
-        live: MH.live,
-        rows: MH.res ? MH.res.rows : [],
-        waiting: salesWaiting(),
-        contacts: Array.isArray(MK.people) ? MK.people.length : null,
-        mail: true,
-      });
-  const nextHtml = next.length
-    ? `<section class="card stack" id="mhNext"><h2>Next steps</h2>${next
-        .map(
-          n =>
-            `<button type="button" class="mh-next" data-act="mhNextGo" data-to="${n.act}" data-k="${n.k}"><span><b class="small">${esc(n.t)}</b><span class="tiny muted">${esc(n.line)}</span></span>${ic('chev-r')}</button>`,
-        )
-        .join('')}</section>`
-    : '';
-  const ask =
-    !MH.sample && MH.res !== undefined && !figs.length
-      ? `<p class="small muted mh-ask" id="mhAsk">Nothing to count yet. <button class="link" data-act="mhSample" data-on="1">See a sample of this page</button></p>`
-      : '';
-  return `${mhSampleBar()}${mhStrip()}${figsHtml}${topHtml}${MH.sample ? '' : mhPageCard() + mhMailCard()}${nextHtml}${ask}`;
-}
 const mhPerSeg = () =>
   `<label class="mh-per"><select class="inp sm" id="mhPer" data-on="mhPer" aria-label="The period this covers">${MKT_PERIODS.map(
     ([k, w]) => `<option value="${k}"${MH.per === k ? ' selected' : ''}>${w}</option>`,
   ).join('')}</select></label>`;
 I.mhPer = el => A.mhPer({ v: el.value });
 
-A.mhNextGo = d => {
-  const to = d.to;
-  if (to === 'page') return CG.page && CG.page.slug ? A.mhGo({ v: 'page' }) : A.cgPage();
-  if (to === 'sales') return typeof A.slOpen === 'function' ? A.slOpen({ view: 'today' }) : A.tab({ tab: 'biz' });
-  if (to === 'links') return A.mhGo({ v: 'links' });
-  if (to === 'calls') return typeof A.slOpen === 'function' ? A.slOpen({ view: 'calls' }) : A.tab({ tab: 'biz' });
-  if (to === 'sender') return mhSender();
-  if (to === 'contacts') return A.mkOpen({ sub: 'people' });
-};
-
-/* Your page, on the Overview: its state, its address, Copy and Edit. The page itself is one chip away. */
-function mhPageCard() {
-  const p = CG.page;
-  if (!coachingOn() || !p || !p.slug) return '';
-  const st = mkLive(MH.live).find(r => r.k === 'page'),
-    link = webLink(p.slug);
-  return `<section class="card stack" id="mhPage"><div class="between"><h2>Your page</h2><span class="pill ${st.tone === 'good' ? 'good' : ''}">${esc(st.w)}</span></div>
-    <div class="bz-link"><span class="ell small">${esc(link.replace(/^https:\/\//, ''))}</span><button class="btn sm ghost" data-act="wpCopy">${ic('copy')} Copy</button></div>
-    <div class="row wrap" style="gap:var(--s2)"><button class="btn sm ghost" data-act="webOpen">${ic('edit')} ${p.headline ? 'Edit the page' : 'Build the page'}</button><button class="btn sm ghost" data-act="mhGo" data-v="page">Open Your page</button></div></section>`;
-}
 /* Under "On the web": where the page's "Book a first call" goes now, and why. Ember's own booking once it is open
    (mkt_live says so), else the coach's outside link, else there is no button. */
 function wpBookLine() {
@@ -269,7 +199,7 @@ function mhLinks() {
       const open = MH.sample ? null : srcRowOpen(r, p),
         rate = r.kind === 'gone' ? null : mktRate(r.leads, r.visits),
         name = esc(srcRowName(r, mhSrcName)),
-        live = r.kind === 'link' && !r.gone && !MH.sample && (WEB.links || []).some(l => l.code === r.code);
+        live = r.kind === 'link' && !r.gone && !MH.sample && wpLive() && (WEB.links || []).some(l => l.code === r.code);
       return `<div class="mh-r${r.gone ? ' gone' : ''}" data-kind="${r.kind}" data-code="${esc(r.code || '')}" data-src="${esc(r.src)}">
         <span class="mh-n">${open ? `<button type="button" class="link small mh-open ell" data-act="mhRow" data-i="${i}" aria-label="Open ${name} in Sales">${name}</button>` : `<b class="small ell">${name}</b>`}<span class="tiny muted ell">${esc(srcRowNote(r, mhSrcName))}${rate === null ? '' : ` · ${rate}% of visits enquired`}</span></span>
         ${num(r.visits, 'Visits')}${num(r.leads, 'Enquiries')}${num(r.booked, 'Calls booked')}${num(r.showed, 'Showed')}${num(r.won, 'Clients')}${cash ? `<span class="mh-c tn" data-w="Collected"><span class="mh-cw tiny muted">Collected</span>${typeof r.collected === 'number' && r.collected ? esc(mhMoney(r.collected)) : '<span class="muted">–</span>'}</span>` : ''}
@@ -292,6 +222,7 @@ function mhLinks() {
         : `<p class="empty">Nobody has come in during ${esc(p.words)}.</p>`
     }
     <p class="tiny muted">A visit is counted only for a link or your page’s plain address, so only those rows have one. Visits are counted, not people. Enquiries, calls and clients are the same ones Sales counts${cash ? '; what was collected is what you typed in there' : ''}. A source’s name opens those people in Sales.</p>
+    ${canLink && !wpLive() ? `<p class="tiny muted" id="mhLinksShut">${esc(wpShut())} Copy and QR buttons appear on each link then.</p>` : ''}
     ${canLink ? `<p class="tiny muted">A link for each place you share your page shows which one brings people. To credit someone who sent a person your way, add <b>?by=</b> and their name to any link.</p>` : ''}
     <div class="row wrap" style="gap:var(--s3)">${any && !MH.sample ? `<button class="link" data-act="mhCsv">Export as a spreadsheet</button>` : ''}${!MH.sample && !any ? `<button class="link" data-act="mhSample" data-on="1" id="mhAskS">See a sample</button>` : ''}</div>
   </section>`;

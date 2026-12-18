@@ -574,7 +574,7 @@ function cdCtlRest() {
 }
 function coClientsDesk() {
   const cs = clientList();
-  return `${cdHead('Clients', cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace', `<div id="cdCtlAt">${cdControls()}</div>`)}
+  return `${cdHead('Clients', cs.filter(c => c.kind !== 'me' && !coArchived(c)).length + ' in your workspace', `<span class="row ah-bar">${ahButtons('clients')}</span><div id="cdCtlAt">${cdControls()}</div>`)}${ahWelcome('clients')}
   <div id="cdBarAt">${cdViewsBar()}</div><div id="cdBulkAt">${bulkBar()}</div>
   <div id="cdMainAt">${cdMain()}</div>
   ${cdSampleNote(cs)}${fmrLink()}
