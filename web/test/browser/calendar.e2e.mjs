@@ -92,8 +92,11 @@ const swipe = (pg, sel, dx, dy) =>
   );
 /* on a phone: bring a day into the strip, stepping a week at a time, and return its tile */
 const tile = async (pg, k, nav) => {
-  for (let i = 0; i < 6 && !(await pg.locator(`.cs-d[data-d="${k}"]`).count()); i++)
-    await pg.click(`[data-act="${nav}"][data-n="${k > today() ? 1 : -1}"]`);
+  // step towards the day from the week shown, not from today: the strip may already be past it
+  for (let i = 0; i < 6 && !(await pg.locator(`.cs-d[data-d="${k}"]`).count()); i++) {
+    const first = await pg.locator('.cs-d').first().getAttribute('data-d');
+    await pg.click(`[data-act="${nav}"][data-n="${k > (first || today()) ? 1 : -1}"]`);
+  }
   return pg.locator(`.cs-d[data-d="${k}"]`);
 };
 const today = () => {
@@ -172,6 +175,9 @@ try {
   await step('dragging an item to another day moves it; with Ctrl it is copied', async () => {
     const k3 = plus(today(), 3),
       chip = pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co[draggable="true"]`, { hasText: 'Run, 25 min' });
+    // the day it goes to can be a row further down, below the window on some days of the week: a drag does not
+    // scroll the page, so bring that row into view first
+    await pg.locator(`.cal-c[data-d="${k3}"]`).scrollIntoViewIfNeeded();
     await chip.dragTo(pg.locator(`.cal-c[data-d="${k3}"]`));
     await pg.waitForSelector('.toast >> text=/Moved to/');
     assert.equal(await pg.locator(`.cal-c[data-d="${k1}"] .cal-ch.co >> text=Run, 25 min`).count(), 0);
