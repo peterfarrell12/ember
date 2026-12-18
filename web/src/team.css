@@ -500,7 +500,7 @@
   height: 16px;
   flex: none;
 }
-.tm-spot {
+.tm-spk {
   display: flex;
   flex-direction: column;
   gap: var(--s2);

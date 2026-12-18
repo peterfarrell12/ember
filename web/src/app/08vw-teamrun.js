@@ -17,7 +17,7 @@ let TMS = null; // the sample team, while it is shown
 TM_WHY.sample = 'This is the sample team. Start your own team to do this for real.';
 TM_WHY.bad_cap = 'Room is a number of clients from 1 to ' + ROOM_MAX + '.';
 TM_WHY.no_note = 'Write the note first.';
-Object.assign(TM, { spot: null, spots: [], act: null, actDays: 28, qAt: 0 });
+Object.assign(TM, { spot: null, spots: [], act: null, actDays: 28, qAt: 0, spAt: 0 });
 
 /* ---------- the sample team: every read answers from it, every write is refused ---------- */
 function tmSampleApi() {
@@ -74,6 +74,8 @@ A.tmSample = async () => {
   TM.at = 0;
   await tmLoad(true);
   render();
+  scrollTo(0, 0);
+  if ($('#main')) $('#main').scrollTop = 0;
 };
 A.tmSampleOff = async () => {
   TMS = null;
@@ -84,6 +86,8 @@ A.tmSampleOff = async () => {
   TM.at = 0;
   await tmLoad(true);
   render();
+  scrollTo(0, 0);
+  if ($('#main')) $('#main').scrollTop = 0;
 };
 const tmSampleBar = () =>
   TM.sample
@@ -151,8 +155,22 @@ const tmStatePill = m => {
 /* the line under a coach's name: their room, and an away coming up */
 function tmRoomLine(m) {
   if (!isTeamCoach(m)) return '';
-  const a = awayOf(m, today());
-  return `<span class="small muted tm-room" style="display:block">${esc(roomWords(m.clients || 0, m.cap))}${a.k !== 'none' ? ' · away ' + esc(tmDay(a.from)) + ' to ' + esc(tmDay(a.to)) : ''}</span>`;
+  const a = awayOf(m, today()),
+    r = roomOf(m.clients || 0, m.cap),
+    room =
+      r.k === 'none'
+        ? ''
+        : 'Room for ' +
+          r.cap +
+          ' · ' +
+          (r.k === 'full'
+            ? 'full'
+            : r.k === 'over'
+              ? -(r.left || 0) + ' over'
+              : r.left + (r.left === 1 ? ' place left' : ' places left')),
+    away = a.k === 'none' ? '' : 'Away ' + tmDay(a.from) + ' to ' + tmDay(a.to);
+  const line = [room, away].filter(Boolean).join(' · ');
+  return line ? `<span class="small muted tm-room" style="display:block">${esc(line)}</span>` : '';
 }
 /* a short room tag for the lists of coaches to choose from */
 const tmRoomTag = c => {
@@ -367,6 +385,17 @@ const tmRemoveHand = m =>
 function tmMemberRun() {
   const t = TM.mine;
   if (!isTeamCoach(t)) return '';
+  // the team may have been loaded from Coach Command, where a coach's notes are not read: read them now
+  if (!TM.spAt) {
+    TM.spAt = Date.now();
+    tmApi()
+      .then(api => api.teamSpots())
+      .then(r => {
+        TM.spots = r || [];
+        if (TM.spots.length) tmRedraw();
+      })
+      .catch(() => {});
+  }
   const a = awayOf(t, today()),
     hand = t.hand_asked_at
       ? `<section class="card stack tm-needs" id="tmHandMine"><h2>${esc(t.owner_name)} asked you to hand your clients over</h2><p class="small">Move each client to another coach in the team. The new coach takes them on, then each client agrees in their app.</p><div class="row" style="gap:8px"><button class="btn sm ember" data-act="tmMoveNew">Move a client</button><button class="btn sm ghost" data-act="tmHandDone">Done, or talked it over</button></div></section>`
@@ -399,7 +428,7 @@ function tmSpotCard() {
   const rows = (p.rows || [])
     .map(r => {
       const open = TSP.word === r.id;
-      return `<article class="tm-spot" data-id="${esc(r.id)}"><div class="between"><div><b>${esc(r.client || 'A client')}</b><span class="small muted" style="display:block">With ${esc(r.coach_name || 'a coach')} · week of ${esc(shortDate(r.week))} · answered ${esc(niceDate(dkey(new Date(r.feedback_at))).toLowerCase())}</span></div>${TM.sample ? '<span class="pill gold">Sample</span>' : ''}</div>
+      return `<article class="tm-spk" data-id="${esc(r.id)}"><div class="between"><div><b>${esc(r.client || 'A client')}</b><span class="small muted" style="display:block">With ${esc(r.coach_name || 'a coach')} · week of ${esc(shortDate(r.week))} · answered ${esc(niceDate(dkey(new Date(r.feedback_at))).toLowerCase())}</span></div>${TM.sample ? '<span class="pill gold">Sample</span>' : ''}</div>
         <dl class="tm-qa">${(r.answers || [])
           .slice(0, 8)
           .map(

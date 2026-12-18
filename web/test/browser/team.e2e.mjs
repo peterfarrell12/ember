@@ -274,8 +274,8 @@ await step('room is set for a coach, and a full coach is one state and a row in 
   await desk.waitForFunction(() => !document.querySelector('.sheet'));
   await settle(desk);
   const row = await desk.locator('#tmCoaches .tm-m', { hasText: 'Johnny' }).innerText();
-  assert.match(row, /Full[\s\S]*5 of 5 · full/);
-  assert.match(await desk.innerText('#tmNeeds'), /Johnny is full: 5 of 5 · full/);
+  assert.match(row, /Full[\s\S]*Room for 5 · full/);
+  assert.match(await desk.innerText('#tmNeeds'), /Johnny is full: 5 of 5 clients/);
 });
 await step('a coach marked away: one state, Needs you says whom you cover, and it opens them', async () => {
   await manage(desk, 'Johnny', 'tmAway');
@@ -319,7 +319,7 @@ await step('handing over: the agreed clients spread by room, the rest asked of t
 });
 await step('spot checks: a reply read beside its answers, Worth a word needs a note, and it is kept', async () => {
   await act(desk, 'tmTab', { t: 'spots' });
-  await desk.waitForSelector('#tmSpots .tm-spot');
+  await desk.waitForSelector('#tmSpots .tm-spk');
   const t = await desk.innerText('#tmSpots');
   assert.match(t, /0 of 5 this week[\s\S]*Aoife Byrne[\s\S]*More protein at breakfast[\s\S]*Johnny’s reply/);
   await desk.click('#tmSpots [data-act="tmSpotWord"]');
@@ -350,7 +350,7 @@ await step('with no team a sample team can be looked round, refuses changes, and
   await coach.click('[data-act="tmSample"]');
   await coach.waitForSelector('#tmSample');
   const t = await coach.innerText('#tmCoaches');
-  assert.match(t, /Niamh[\s\S]*Nearly full[\s\S]*18 of 20/);
+  assert.match(t, /Niamh[\s\S]*Nearly full[\s\S]*Room for 20 · 2 places left/);
   assert.match(t, /Dara[\s\S]*Away until/);
   assert.match(t, /Ruth[\s\S]*Full/);
   const needs = await coach.innerText('#tmNeeds');
@@ -363,7 +363,7 @@ await step('with no team a sample team can be looked round, refuses changes, and
   await coach.waitForFunction(() => /This is the sample team/.test(document.body.innerText));
   await act(coach, 'close');
   await act(coach, 'tmTab', { t: 'spots' });
-  await coach.waitForSelector('#tmSpots .tm-spot');
+  await coach.waitForSelector('#tmSpots .tm-spk');
   await act(coach, 'tmTab', { t: 'activity' });
   await coach.waitForSelector('#tmAct .tm-acts li');
   await coach.click('[data-act="tmSampleOff"]');

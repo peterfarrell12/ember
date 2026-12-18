@@ -170,7 +170,10 @@ export function runNeeds(mine, o) {
             ' is ' +
             (s.word === 'Full' ? 'full' : 'over their room') +
             ': ' +
-            roomWords(m.clients, m.cap),
+            (m.clients || 0) +
+            ' of ' +
+            m.cap +
+            ' clients',
           act: 'tmMan',
           id: m.id,
         });
@@ -268,7 +271,7 @@ export function activityWords(e) {
       return who + ' changed what ' + about + ' does';
     case 'cap':
       return d.cap
-        ? who + ' set ' + possess(about) + ' room to ' + d.cap + ' clients'
+        ? who + ' set ' + possess(about) + ' room to ' + d.cap + (d.cap === 1 ? ' client' : ' clients')
         : who + ' took ' + possess(about) + ' room away';
     case 'away':
       return d.from
