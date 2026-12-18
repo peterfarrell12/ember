@@ -94,6 +94,16 @@ function slCalls() {
       : `<section class="card"><p class="empty">No calls booked. Open a lead and choose Book a call.</p></section>`
   }<p class="tiny muted slc-tz">Times are in ${esc(tzWords(slcMyTz()))}, yours on this device.${slOwner() ? ` <button class="link" data-act="slCallsEd">${ic('sliders')} Calls, booking and forms</button>` : ''}</p></div>`;
 }
+/* on Today: calls people booked themselves this week, still to come (today's are in the card below). A lead who
+   was already in the pipeline moves no stage when they book, so this is where the booking is seen. */
+function slcBookedCard() {
+  const today = new Set(callGroups(slcCalls(), { tz: slcMyTz() }).today.map(c => c.id)),
+    rows = freshBookings(slcCalls())
+      .filter(c => !today.has(c.id))
+      .map(c => slcRow(c, 'later'));
+  if (!rows.length) return '';
+  return `<section class="card stack slc-g" id="slcBooked"><div class="between"><h2>Just booked <span class="muted tn">${rows.length}</span></h2><button class="link" data-act="slView" data-v="calls">All calls</button></div><p class="tiny muted">Booked by them in the last week.</p><div class="slc-rows">${rows.join('')}</div></section>`;
+}
 /* on Today: what is over with no outcome, and today's calls */
 function slcTodayCard() {
   // a call "Did they show?" is asking about just above is not asked about a second time here

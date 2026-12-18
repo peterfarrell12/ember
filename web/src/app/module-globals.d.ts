@@ -1450,6 +1450,7 @@ declare global {
   const callGroups: typeof m97.callGroups;
   const CALL_GROUPS: typeof m97.CALL_GROUPS;
   const nextCall: typeof m97.nextCall;
+  const freshBookings: typeof m97.freshBookings;
   const bookLink: typeof m97.bookLink;
   const enquireLink: typeof m97.enquireLink;
   const callLink: typeof m97.callLink;
